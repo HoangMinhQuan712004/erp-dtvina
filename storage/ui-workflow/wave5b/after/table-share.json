@@ -1,0 +1,334 @@
+[
+ {
+  "screen": "general-ledger",
+  "width": 1440,
+  "height": 900,
+  "top": 249,
+  "visible": 651,
+  "vh": 900,
+  "pct": 72
+ },
+ {
+  "screen": "aging-receivable",
+  "width": 1440,
+  "height": 900,
+  "top": 250,
+  "visible": 650,
+  "vh": 900,
+  "pct": 72
+ },
+ {
+  "screen": "trial-balance",
+  "width": 1440,
+  "height": 900,
+  "top": 252,
+  "visible": 648,
+  "vh": 900,
+  "pct": 72
+ },
+ {
+  "screen": "balance-sheet",
+  "width": 1440,
+  "height": 900,
+  "top": 664,
+  "visible": 236,
+  "vh": 900,
+  "pct": 26
+ },
+ {
+  "screen": "profit-and-loss",
+  "width": 1440,
+  "height": 900,
+  "top": 664,
+  "visible": 236,
+  "vh": 900,
+  "pct": 26
+ },
+ {
+  "screen": "tt99-b01",
+  "width": 1440,
+  "height": 900,
+  "top": 230,
+  "visible": 670,
+  "vh": 900,
+  "pct": 74
+ },
+ {
+  "screen": "vat-return",
+  "width": 1440,
+  "height": 900,
+  "top": 231,
+  "visible": 669,
+  "vh": 900,
+  "pct": 74
+ },
+ {
+  "screen": "asset-register",
+  "width": 1440,
+  "height": 900,
+  "top": 462,
+  "visible": 91,
+  "vh": 900,
+  "pct": 10
+ },
+ {
+  "screen": "general-ledger",
+  "width": 1166,
+  "height": 762,
+  "top": 253,
+  "visible": 509,
+  "vh": 762,
+  "pct": 67
+ },
+ {
+  "screen": "aging-receivable",
+  "width": 1166,
+  "height": 762,
+  "top": 254,
+  "visible": 508,
+  "vh": 762,
+  "pct": 67
+ },
+ {
+  "screen": "trial-balance",
+  "width": 1166,
+  "height": 762,
+  "top": 260,
+  "visible": 502,
+  "vh": 762,
+  "pct": 66
+ },
+ {
+  "screen": "balance-sheet",
+  "width": 1166,
+  "height": 762,
+  "top": 704,
+  "visible": 58,
+  "vh": 762,
+  "pct": 8
+ },
+ {
+  "screen": "profit-and-loss",
+  "width": 1166,
+  "height": 762,
+  "top": 704,
+  "visible": 58,
+  "vh": 762,
+  "pct": 8
+ },
+ {
+  "screen": "tt99-b01",
+  "width": 1166,
+  "height": 762,
+  "top": 270,
+  "visible": 492,
+  "vh": 762,
+  "pct": 65
+ },
+ {
+  "screen": "vat-return",
+  "width": 1166,
+  "height": 762,
+  "top": 275,
+  "visible": 487,
+  "vh": 762,
+  "pct": 64
+ },
+ {
+  "screen": "asset-register",
+  "width": 1166,
+  "height": 762,
+  "top": 466,
+  "visible": 115,
+  "vh": 762,
+  "pct": 15
+ },
+ {
+  "screen": "general-ledger",
+  "width": 1024,
+  "height": 768,
+  "top": 253,
+  "visible": 515,
+  "vh": 768,
+  "pct": 67
+ },
+ {
+  "screen": "aging-receivable",
+  "width": 1024,
+  "height": 768,
+  "top": 294,
+  "visible": 474,
+  "vh": 768,
+  "pct": 62
+ },
+ {
+  "screen": "trial-balance",
+  "width": 1024,
+  "height": 768,
+  "top": 264,
+  "visible": 504,
+  "vh": 768,
+  "pct": 66
+ },
+ {
+  "screen": "balance-sheet",
+  "width": 1024,
+  "height": 768,
+  "top": 704,
+  "visible": 64,
+  "vh": 768,
+  "pct": 8
+ },
+ {
+  "screen": "profit-and-loss",
+  "width": 1024,
+  "height": 768,
+  "top": 708,
+  "visible": 60,
+  "vh": 768,
+  "pct": 8
+ },
+ {
+  "screen": "tt99-b01",
+  "width": 1024,
+  "height": 768,
+  "top": 270,
+  "visible": 498,
+  "vh": 768,
+  "pct": 65
+ },
+ {
+  "screen": "vat-return",
+  "width": 1024,
+  "height": 768,
+  "top": 275,
+  "visible": 493,
+  "vh": 768,
+  "pct": 64
+ },
+ {
+  "screen": "asset-register",
+  "width": 1024,
+  "height": 768,
+  "top": 466,
+  "visible": 147,
+  "vh": 768,
+  "pct": 19
+ },
+ {
+  "screen": "general-ledger",
+  "width": 768,
+  "height": 1024,
+  "top": 333,
+  "visible": 691,
+  "vh": 1024,
+  "pct": 68
+ },
+ {
+  "screen": "aging-receivable",
+  "width": 768,
+  "height": 1024,
+  "top": 334,
+  "visible": 690,
+  "vh": 1024,
+  "pct": 67
+ },
+ {
+  "screen": "trial-balance",
+  "width": 768,
+  "height": 1024,
+  "top": 352,
+  "visible": 672,
+  "vh": 1024,
+  "pct": 66
+ },
+ {
+  "screen": "balance-sheet",
+  "width": 768,
+  "height": 1024,
+  "top": 850,
+  "visible": 174,
+  "vh": 1024,
+  "pct": 17
+ },
+ {
+  "screen": "profit-and-loss",
+  "width": 768,
+  "height": 1024,
+  "top": 902,
+  "visible": 122,
+  "vh": 1024,
+  "pct": 12
+ },
+ {
+  "screen": "tt99-b01",
+  "width": 768,
+  "height": 1024,
+  "top": 294,
+  "visible": 730,
+  "vh": 1024,
+  "pct": 71
+ },
+ {
+  "screen": "vat-return",
+  "width": 768,
+  "height": 1024,
+  "top": 455,
+  "visible": 569,
+  "vh": 1024,
+  "pct": 56
+ },
+ {
+  "screen": "asset-register",
+  "width": 768,
+  "height": 1024,
+  "top": 546,
+  "visible": 189,
+  "vh": 1024,
+  "pct": 18
+ },
+ {
+  "screen": "general-ledger",
+  "width": 390,
+  "height": 844
+ },
+ {
+  "screen": "aging-receivable",
+  "width": 390,
+  "height": 844
+ },
+ {
+  "screen": "trial-balance",
+  "width": 390,
+  "height": 844
+ },
+ {
+  "screen": "balance-sheet",
+  "width": 390,
+  "height": 844
+ },
+ {
+  "screen": "profit-and-loss",
+  "width": 390,
+  "height": 844
+ },
+ {
+  "screen": "tt99-b01",
+  "width": 390,
+  "height": 844
+ },
+ {
+  "screen": "vat-return",
+  "width": 390,
+  "height": 844,
+  "top": 0,
+  "visible": 0,
+  "vh": 844,
+  "pct": 0
+ },
+ {
+  "screen": "asset-register",
+  "width": 390,
+  "height": 844
+ }
+]

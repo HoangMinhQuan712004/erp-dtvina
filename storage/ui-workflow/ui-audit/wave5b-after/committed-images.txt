@@ -1,0 +1,2 @@
+shots/list-accounting-reports-cash-flow/view-ch-nh-1440-light-rowsize.png
+shots/list-accounting-reports-dimension-balance/view-ch-nh-390-light-align.png

@@ -1,0 +1,2387 @@
+{
+ "date": "wave5b-before",
+ "base": "https://erpc.superbai.io/main",
+ "screens": 27,
+ "combos": 68,
+ "seconds": 247.187,
+ "units": [
+  {
+   "screen": "list:accounting-reports-trial-balance",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4699,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 20
+   }
+  },
+  {
+   "screen": "list:accounting-reports-trial-balance",
+   "pass": "dark-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4001,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 20
+   }
+  },
+  {
+   "screen": "list:accounting-financial-report-templates",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 5077,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 1
+   }
+  },
+  {
+   "screen": "list:accounting-reports-aging-payable",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 5019,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 2
+   }
+  },
+  {
+   "screen": "list:accounting-reports-aging-receivable",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 12893,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 1
+   }
+  },
+  {
+   "screen": "list:accounting-reports-asset-balances",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4863,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 2
+   }
+  },
+  {
+   "screen": "list:accounting-reports-asset-depreciation-ledger",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3316,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 2
+   }
+  },
+  {
+   "screen": "list:accounting-reports-asset-register",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4594,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 3
+   }
+  },
+  {
+   "screen": "list:accounting-reports-audit-books",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3446,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 3
+   }
+  },
+  {
+   "screen": "list:accounting-reports-balance-sheet",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 6655,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 4
+   }
+  },
+  {
+   "screen": "list:accounting-reports-bank-reconciliation",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3275,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 4
+   }
+  },
+  {
+   "screen": "list:accounting-reports-budget-variance",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3858,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 4
+   }
+  },
+  {
+   "screen": "list:accounting-reports-cash-flow",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4728,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 5
+   }
+  },
+  {
+   "screen": "list:accounting-reports-day-book",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 5081,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 6
+   }
+  },
+  {
+   "screen": "list:accounting-reports-dimension-balance",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 5331,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 7
+   }
+  },
+  {
+   "screen": "list:accounting-reports-general-ledger",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 12044,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 8
+   }
+  },
+  {
+   "screen": "list:accounting-reports-gross-net",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4522,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 9
+   }
+  },
+  {
+   "screen": "list:accounting-reports-party-ledger",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 5370,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 10
+   }
+  },
+  {
+   "screen": "list:accounting-reports-party-summary",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4370,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 11
+   }
+  },
+  {
+   "screen": "list:accounting-reports-profit-and-loss",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4558,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 12
+   }
+  },
+  {
+   "screen": "list:accounting-reports-profitability",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4360,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 13
+   }
+  },
+  {
+   "screen": "list:accounting-reports-ratios",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4638,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 14
+   }
+  },
+  {
+   "screen": "list:accounting-reports-report-runs",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3180,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 14
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tax-statement",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4850,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 15
+   }
+  },
+  {
+   "screen": "list:accounting-reports-trial-balance",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 3,
+   "ms": 6550,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 16
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tt99-b01",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4720,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 17
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tt99-b02",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4682,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 18
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tt99-b03",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4526,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-vat-return",
+   "pass": "light-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3753,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-financial-report-templates",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3266,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-aging-payable",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3316,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-aging-receivable",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 5759,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-asset-balances",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3229,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-asset-depreciation-ledger",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3356,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-asset-register",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3181,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-audit-books",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 2996,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-balance-sheet",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4750,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-bank-reconciliation",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3062,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-budget-variance",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3122,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-cash-flow",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3230,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-day-book",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3681,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-dimension-balance",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3450,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-general-ledger",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 6005,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-gross-net",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3209,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-party-ledger",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 4032,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-party-summary",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3265,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-profit-and-loss",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3273,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-profitability",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3261,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-ratios",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3372,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-report-runs",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3035,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tax-statement",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3656,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-trial-balance",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 2,
+   "ms": 4691,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tt99-b01",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3683,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tt99-b02",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3326,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-tt99-b03",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3363,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  },
+  {
+   "screen": "list:accounting-reports-vat-return",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "chính"
+   ],
+   "measured": 1,
+   "ms": 3659,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 1,
+    "dialogs": 19
+   }
+  }
+ ],
+ "rows": [
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (trial-row/span)",
+   "selector": "div[data-slot=trial-row] > span.flex > span.min-w-0 > span.font-semibold",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(1) > div:nth-child(1) > span:nth-child(1) > span:nth-child(2) > span:nth-child(1)",
+   "rect": {
+    "x": 77,
+    "y": 255,
+    "w": 57,
+    "h": 20
+   },
+   "count": 5,
+   "group": "17px | trial-row/span",
+   "sample": "Tài sản",
+   "image": "shots/_font/17px-trial-row-span.png",
+   "screen": "list:accounting-reports-trial-balance",
+   "tab": "chính",
+   "width": 390,
+   "theme": "dark",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (account-link/span)",
+   "selector": "a[data-slot=account-link] > span.tabular-nums",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(2) > div:nth-child(1) > span:nth-child(1) > span:nth-child(2) > a:nth-child(1) > span:nth-child(1)",
+   "rect": {
+    "x": 89,
+    "y": 392,
+    "w": 33,
+    "h": 20
+   },
+   "count": 28,
+   "group": "17px | account-link/span",
+   "sample": "111",
+   "image": "shots/_font/17px-account-link-span.png",
+   "screen": "list:accounting-reports-trial-balance",
+   "tab": "chính",
+   "width": 390,
+   "theme": "dark",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "rowSize",
+   "msg": "Hàng thấp nhất của bảng cao 36px mà không có chữ xuống dòng, luật 32px",
+   "selector": "tr[data-slot=table-row]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(1)",
+   "rect": {
+    "x": 315,
+    "y": 707,
+    "w": 1086,
+    "h": 36
+   },
+   "count": 1,
+   "image": "shots/list-accounting-reports-cash-flow/view-ch-nh-1440-light-rowsize.png",
+   "screen": "list:accounting-reports-cash-flow",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "table",
+   "check": "cellOverflow",
+   "msg": "Phần tử lấn ra ngoài ô 40px",
+   "selector": "span[data-slot=data-table-heading]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > table:nth-child(1) > thead:nth-child(2) > tr:nth-child(1) > th:nth-child(2) > span:nth-child(1)",
+   "rect": {
+    "x": 805,
+    "y": 200,
+    "w": 109,
+    "h": 15
+   },
+   "count": 3,
+   "image": "shots/list-accounting-reports-dimension-balance/view-ch-nh-1440-light-celloverflow.png",
+   "screen": "list:accounting-reports-dimension-balance",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "table",
+   "check": "cellPadding",
+   "msg": "Chữ trong ô sát đường kẻ cột: cách mép phải -40px, cần ít nhất 4px (bảng danh sách)",
+   "selector": "span[data-slot=data-table-heading]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > table:nth-child(1) > thead:nth-child(2) > tr:nth-child(1) > th:nth-child(2) > span:nth-child(1)",
+   "rect": {
+    "x": 805,
+    "y": 200,
+    "w": 109,
+    "h": 15
+   },
+   "count": 3,
+   "image": "shots/list-accounting-reports-dimension-balance/view-ch-nh-1440-light-cellpadding.png",
+   "screen": "list:accounting-reports-dimension-balance",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "Tên ở cột tên của bảng bị cắt, phải xuống dòng hoặc đủ chỗ (cao 72px trong ô 48px): \"Hoá đơn mua mẫu 02: trả ngay bằng tiền m\"",
+   "selector": "span[data-slot=cut-text]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(5) > td:nth-child(3) > span:nth-child(1)",
+   "rect": {
+    "x": 566,
+    "y": 526,
+    "w": 249,
+    "h": 48
+   },
+   "count": 4,
+   "image": "shots/list-accounting-reports-general-ledger/view-ch-nh-1780-light-clip.png",
+   "screen": "list:accounting-reports-general-ledger",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "Tên ở cột tên của bảng bị cắt, phải xuống dòng hoặc đủ chỗ (cao 72px trong ô 48px): \"Phiếu chi mẫu 01: trả một phần hoá đơn m\"",
+   "selector": "span[data-slot=cut-text]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(17) > td:nth-child(3) > span:nth-child(1)",
+   "rect": {
+    "x": 566,
+    "y": 1174,
+    "w": 249,
+    "h": 48
+   },
+   "count": 1,
+   "image": "shots/list-accounting-reports-general-ledger/view-ch-nh-1780-light-clip.png",
+   "screen": "list:accounting-reports-general-ledger",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (ledger-summary/dd)",
+   "selector": "dl[data-slot=ledger-summary] > div.flex > dd.truncate",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > dl:nth-child(1) > div:nth-child(1) > dd:nth-child(2)",
+   "rect": {
+    "x": 327,
+    "y": 217,
+    "w": 689,
+    "h": 25
+   },
+   "count": 2,
+   "group": "17px | ledger-summary/dd",
+   "sample": "766.154.000",
+   "image": "shots/_font/17px-ledger-summary-dd.png",
+   "screen": "list:accounting-reports-general-ledger",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "29",
+   "check": "verticalCut",
+   "msg": "Hộp cắt chữ theo chiều dọc (nội dung cao 72px, hộp 48px)",
+   "selector": "span[data-slot=cut-text]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(5) > td:nth-child(3) > span:nth-child(1)",
+   "rect": {
+    "x": 566,
+    "y": 526,
+    "w": 249,
+    "h": 48
+   },
+   "suspect": false,
+   "count": 5,
+   "image": "shots/list-accounting-reports-general-ledger/view-ch-nh-1780-light-verticalcut.png",
+   "screen": "list:accounting-reports-general-ledger",
+   "tab": "chính",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (ledger-summary/dd)",
+   "selector": "dl[data-slot=ledger-summary] > div.flex > dd.truncate",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > dl:nth-child(1) > div:nth-child(1) > dd:nth-child(2)",
+   "rect": {
+    "x": 327,
+    "y": 217,
+    "w": 519,
+    "h": 25
+   },
+   "count": 2,
+   "group": "17px | ledger-summary/dd",
+   "sample": "766.154.000",
+   "image": "shots/_font/17px-ledger-summary-dd.png",
+   "screen": "list:accounting-reports-general-ledger",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "Tên ở cột tên của bảng bị cắt, phải xuống dòng hoặc đủ chỗ (cao 72px trong ô 48px): \"Hoá đơn mua mẫu 02: trả ngay bằng tiền m\"",
+   "selector": "span[data-slot=cut-text]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(5) > td:nth-child(2) > span:nth-child(1) > span:nth-child(2)",
+   "rect": {
+    "x": 194,
+    "y": 678,
+    "w": 235,
+    "h": 48
+   },
+   "count": 4,
+   "screen": "list:accounting-reports-general-ledger",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "Tên ở cột tên của bảng bị cắt, phải xuống dòng hoặc đủ chỗ (cao 72px trong ô 48px): \"Phiếu chi mẫu 01: trả một phần hoá đơn m\"",
+   "selector": "span[data-slot=cut-text]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(17) > td:nth-child(2) > span:nth-child(1) > span:nth-child(2)",
+   "rect": {
+    "x": 194,
+    "y": 1574,
+    "w": 235,
+    "h": 48
+   },
+   "count": 1,
+   "screen": "list:accounting-reports-general-ledger",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (ledger-summary/dd)",
+   "selector": "dl[data-slot=ledger-summary] > div.flex > dd.truncate",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > dl:nth-child(1) > div:nth-child(1) > dd:nth-child(2)",
+   "rect": {
+    "x": 102,
+    "y": 217,
+    "w": 424,
+    "h": 25
+   },
+   "count": 2,
+   "group": "17px | ledger-summary/dd",
+   "sample": "766.154.000",
+   "image": "shots/_font/17px-ledger-summary-dd.png",
+   "screen": "list:accounting-reports-general-ledger",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "29",
+   "check": "verticalCut",
+   "msg": "Hộp cắt chữ theo chiều dọc (nội dung cao 72px, hộp 48px)",
+   "selector": "span[data-slot=cut-text]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(5) > td:nth-child(2) > span:nth-child(1) > span:nth-child(2)",
+   "rect": {
+    "x": 194,
+    "y": 678,
+    "w": 235,
+    "h": 48
+   },
+   "suspect": false,
+   "count": 5,
+   "screen": "list:accounting-reports-general-ledger",
+   "tab": "chính",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "Tên ở cột tên của bảng bị cắt, phải xuống dòng hoặc đủ chỗ (cao 96px trong ô 48px): \"Amount VND 800000 received from [e2e] Kh\"",
+   "selector": "span[data-slot=cut-text]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(53) > td:nth-child(2) > span:nth-child(1) > span:nth-child(2)",
+   "rect": {
+    "x": 466,
+    "y": 1994,
+    "w": 316,
+    "h": 48
+   },
+   "count": 10,
+   "image": "shots/list-accounting-reports-party-ledger/view-ch-nh-1440-light-clip.png",
+   "screen": "list:accounting-reports-party-ledger",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "Tên ở cột tên của bảng bị cắt, phải xuống dòng hoặc đủ chỗ (cao 120px trong ô 48px): \"Thu VND 800.000 từ [e2e] wave4b baseline\"",
+   "selector": "span[data-slot=cut-text]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(67) > td:nth-child(2) > span:nth-child(1) > span:nth-child(2)",
+   "rect": {
+    "x": 466,
+    "y": 2922,
+    "w": 316,
+    "h": 48
+   },
+   "count": 1,
+   "image": "shots/list-accounting-reports-party-ledger/view-ch-nh-1440-light-clip.png",
+   "screen": "list:accounting-reports-party-ledger",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "Tên ở cột tên của bảng bị cắt, phải xuống dòng hoặc đủ chỗ (cao 96px trong ô 48px): \"Thu VND 800.000 từ [e2e] wave4b Khách hà\"",
+   "selector": "span[data-slot=cut-text]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(81) > td:nth-child(2) > span:nth-child(1) > span:nth-child(2)",
+   "rect": {
+    "x": 466,
+    "y": 3418,
+    "w": 316,
+    "h": 48
+   },
+   "count": 1,
+   "image": "shots/list-accounting-reports-party-ledger/view-ch-nh-1440-light-clip.png",
+   "screen": "list:accounting-reports-party-ledger",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (ledger-summary/dd)",
+   "selector": "dl[data-slot=ledger-summary] > div.flex > dd.truncate",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > dl:nth-child(1) > div:nth-child(1) > dd:nth-child(2)",
+   "rect": {
+    "x": 327,
+    "y": 221,
+    "w": 248,
+    "h": 25
+   },
+   "count": 4,
+   "group": "17px | ledger-summary/dd",
+   "sample": "61.754.000 Nợ",
+   "image": "shots/_font/17px-ledger-summary-dd.png",
+   "screen": "list:accounting-reports-party-ledger",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "29",
+   "check": "verticalCut",
+   "msg": "Hộp cắt chữ theo chiều dọc (nội dung cao 96px, hộp 48px)",
+   "selector": "span[data-slot=cut-text]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(53) > td:nth-child(2) > span:nth-child(1) > span:nth-child(2)",
+   "rect": {
+    "x": 466,
+    "y": 1994,
+    "w": 316,
+    "h": 48
+   },
+   "suspect": false,
+   "count": 12,
+   "image": "shots/list-accounting-reports-party-ledger/view-ch-nh-1440-light-verticalcut.png",
+   "screen": "list:accounting-reports-party-ledger",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "rowSize",
+   "msg": "Hàng tiêu đề cao 45px, luật 30px cho 1 dòng (30px cho một dòng)",
+   "selector": "tr[data-slot=table-row]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > table:nth-child(1) > thead:nth-child(2) > tr:nth-child(1)",
+   "rect": {
+    "x": 315,
+    "y": 283,
+    "w": 1086,
+    "h": 45
+   },
+   "count": 1,
+   "image": "shots/list-accounting-reports-tt99-b01/view-ch-nh-1440-light-rowsize.png",
+   "screen": "list:accounting-reports-tt99-b01",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "rowSize",
+   "msg": "Hàng tiêu đề cao 45px, luật 30px cho 1 dòng (30px cho một dòng)",
+   "selector": "tr[data-slot=table-row]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > table:nth-child(1) > thead:nth-child(2) > tr:nth-child(1)",
+   "rect": {
+    "x": 315,
+    "y": 283,
+    "w": 1092,
+    "h": 45
+   },
+   "count": 1,
+   "image": "shots/list-accounting-reports-tt99-b02/view-ch-nh-1440-light-rowsize.png",
+   "screen": "list:accounting-reports-tt99-b02",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "rowSize",
+   "msg": "Hàng tiêu đề cao 45px, luật 30px cho 1 dòng (30px cho một dòng)",
+   "selector": "tr[data-slot=table-row]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > table:nth-child(1) > thead:nth-child(2) > tr:nth-child(1)",
+   "rect": {
+    "x": 315,
+    "y": 287,
+    "w": 1092,
+    "h": 45
+   },
+   "count": 1,
+   "image": "shots/list-accounting-reports-tt99-b03/view-ch-nh-1440-light-rowsize.png",
+   "screen": "list:accounting-reports-tt99-b03",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "30",
+   "check": "rowAlign",
+   "msg": "Ô cùng hàng bắt đầu dòng chữ lệch nhau 6px (luật 30: cùng một dòng đầu)",
+   "selector": "tr[data-slot=vat-row] > td.border-s",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > table:nth-child(1) > tbody:nth-child(2) > tr:nth-child(4) > td:nth-child(2)",
+   "rect": {
+    "x": 674,
+    "y": 441,
+    "w": 278,
+    "h": 75
+   },
+   "count": 7,
+   "image": "shots/list-accounting-reports-vat-return/view-ch-nh-1440-light-rowalign.png",
+   "screen": "list:accounting-reports-vat-return",
+   "tab": "chính",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "touch",
+   "check": "touch",
+   "msg": "Vùng chạm 125×20px, dưới 44px",
+   "selector": "a[data-slot=voucher-link]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(1) > div:nth-child(1) > span:nth-child(1) > span:nth-child(1) > a:nth-child(1)",
+   "rect": {
+    "x": 29,
+    "y": 329,
+    "w": 125,
+    "h": 20
+   },
+   "count": 6,
+   "image": "shots/list-accounting-reports-aging-payable/view-ch-nh-390-light-touch.png",
+   "screen": "list:accounting-reports-aging-payable",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "35",
+   "check": "tabStrip",
+   "msg": "Dải tab còn tab khuất bên phải mà mép phải không có lớp mờ (luật 35)",
+   "selector": "div[data-slot=age-tabs]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(1)",
+   "rect": {
+    "x": 16,
+    "y": 184,
+    "w": 352,
+    "h": 60
+   },
+   "count": 1,
+   "image": "shots/list-accounting-reports-aging-payable/view-ch-nh-390-light-tabstrip.png",
+   "screen": "list:accounting-reports-aging-payable",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "35",
+   "check": "tabStrip",
+   "msg": "Tab \"31–60 ngày00\" bị cắt nửa ở mép phải mà không có lớp mờ (luật 35)",
+   "selector": "div[data-slot=age-tabs] > button[role=tab]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(1) > button:nth-child(4)",
+   "rect": {
+    "x": 366,
+    "y": 189,
+    "w": 102,
+    "h": 44
+   },
+   "count": 1,
+   "image": "shots/list-accounting-reports-aging-payable/view-ch-nh-390-light-tabstrip.png",
+   "screen": "list:accounting-reports-aging-payable",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "touch",
+   "check": "touch",
+   "msg": "Vùng chạm 32×44px, dưới 44px",
+   "selector": "button[data-slot=custom-reports]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(2) > div:nth-child(1) > button:nth-child(3)",
+   "rect": {
+    "x": 349,
+    "y": 148,
+    "w": 32,
+    "h": 44
+   },
+   "count": 1,
+   "image": "shots/list-accounting-reports-aging-receivable/view-ch-nh-768-light-touch.png",
+   "screen": "list:accounting-reports-aging-receivable",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "touch",
+   "check": "touch",
+   "msg": "Vùng chạm 158×24px, dưới 44px",
+   "selector": "a[data-slot=voucher-link]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(1) > td:nth-child(2) > span:nth-child(1) > a:nth-child(1)",
+   "rect": {
+    "x": 345,
+    "y": 473,
+    "w": 158,
+    "h": 24
+   },
+   "count": 128,
+   "image": "shots/list-accounting-reports-aging-receivable/view-ch-nh-768-light-touch.png",
+   "screen": "list:accounting-reports-aging-receivable",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "35",
+   "check": "tabStrip",
+   "msg": "Dải tab còn tab khuất bên phải mà mép phải không có lớp mờ (luật 35)",
+   "selector": "div[data-slot=age-tabs]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(1)",
+   "rect": {
+    "x": 89,
+    "y": 276,
+    "w": 641,
+    "h": 60
+   },
+   "count": 1,
+   "image": "shots/list-accounting-reports-aging-receivable/view-ch-nh-768-light-tabstrip.png",
+   "screen": "list:accounting-reports-aging-receivable",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "35",
+   "check": "tabStrip",
+   "msg": "Tab \"91–120 ngày00\" bị cắt nửa ở mép phải mà không có lớp mờ (luật 35)",
+   "selector": "div[data-slot=age-tabs] > button[role=tab]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(1) > button:nth-child(6)",
+   "rect": {
+    "x": 663,
+    "y": 281,
+    "w": 107,
+    "h": 44
+   },
+   "count": 1,
+   "image": "shots/list-accounting-reports-aging-receivable/view-ch-nh-768-light-tabstrip.png",
+   "screen": "list:accounting-reports-aging-receivable",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "touch",
+   "check": "touch",
+   "msg": "Vùng chạm 122×20px, dưới 44px",
+   "selector": "a[data-slot=voucher-link]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(1) > div:nth-child(1) > span:nth-child(1) > span:nth-child(1) > a:nth-child(1)",
+   "rect": {
+    "x": 29,
+    "y": 329,
+    "w": 122,
+    "h": 20
+   },
+   "count": 128,
+   "screen": "list:accounting-reports-aging-receivable",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "35",
+   "check": "tabStrip",
+   "msg": "Dải tab còn tab khuất bên phải mà mép phải không có lớp mờ (luật 35)",
+   "selector": "div[data-slot=age-tabs]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(1)",
+   "rect": {
+    "x": 16,
+    "y": 184,
+    "w": 352,
+    "h": 60
+   },
+   "count": 1,
+   "screen": "list:accounting-reports-aging-receivable",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "35",
+   "check": "tabStrip",
+   "msg": "Tab \"0–30 ngày122283.661.\" bị cắt nửa ở mép phải mà không có lớp mờ (luật 35)",
+   "selector": "div[data-slot=age-tabs] > button[role=tab]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(1) > button:nth-child(3)",
+   "rect": {
+    "x": 258,
+    "y": 189,
+    "w": 114,
+    "h": 44
+   },
+   "count": 1,
+   "screen": "list:accounting-reports-aging-receivable",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "touch",
+   "check": "touch",
+   "msg": "Vùng chạm 32×44px, dưới 44px",
+   "selector": "button[data-slot=custom-reports]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(2) > div:nth-child(1) > button:nth-child(3)",
+   "rect": {
+    "x": 349,
+    "y": 148,
+    "w": 32,
+    "h": 44
+   },
+   "count": 1,
+   "image": "shots/list-accounting-reports-balance-sheet/view-ch-nh-768-light-touch.png",
+   "screen": "list:accounting-reports-balance-sheet",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "touch",
+   "check": "touch",
+   "msg": "Vùng chạm 43×44px, dưới 44px",
+   "selector": "div[data-slot=data-table-tree-cell] > div.min-w-0 > span.min-w-0 > a",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(1) > td:nth-child(1) > div:nth-child(1) > div:nth-child(3) > span:nth-child(1) > a:nth-child(1)",
+   "rect": {
+    "x": 140,
+    "y": 903,
+    "w": 43,
+    "h": 44
+   },
+   "count": 1,
+   "image": "shots/list-accounting-reports-balance-sheet/view-ch-nh-768-light-touch.png",
+   "screen": "list:accounting-reports-balance-sheet",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "30",
+   "check": "rowAlign",
+   "msg": "Ô cùng hàng bắt đầu dòng chữ lệch nhau 10px (luật 30: cùng một dòng đầu)",
+   "selector": "td[data-slot=table-cell]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(23) > td:nth-child(1)",
+   "rect": {
+    "x": 90,
+    "y": 2241,
+    "w": 489,
+    "h": 64
+   },
+   "count": 1,
+   "image": "shots/list-accounting-reports-balance-sheet/view-ch-nh-768-light-rowalign.png",
+   "screen": "list:accounting-reports-balance-sheet",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (statement-row/a)",
+   "selector": "div.flex > div.flex > span.min-w-0 > a.inline-flex",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > span:nth-child(1) > a:nth-child(1)",
+   "rect": {
+    "x": 73,
+    "y": 723,
+    "w": 57,
+    "h": 44
+   },
+   "count": 4,
+   "group": "17px | statement-row/a",
+   "sample": "Tài sản",
+   "image": "shots/_font/17px-statement-row-a.png",
+   "screen": "list:accounting-reports-balance-sheet",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (statement-row/span)",
+   "selector": "span.min-w-0 > a.inline-flex > span.min-w-0 > span.tabular-nums",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > span:nth-child(1) > a:nth-child(1) > span:nth-child(1) > span:nth-child(1)",
+   "rect": {
+    "x": 41,
+    "y": 835,
+    "w": 33,
+    "h": 20
+   },
+   "count": 36,
+   "group": "17px | statement-row/span",
+   "sample": "111",
+   "image": "shots/_font/17px-statement-row-span.png",
+   "screen": "list:accounting-reports-balance-sheet",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (statement-row/span)",
+   "selector": "div[data-slot=statement-row] > div.flex > div.flex > span.min-w-0",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > span:nth-child(1)",
+   "rect": {
+    "x": 29,
+    "y": 747,
+    "w": 326,
+    "h": 25
+   },
+   "count": 7,
+   "group": "17px | statement-row/span",
+   "sample": "Dòng tiền từ hoạt động kinh doanh",
+   "image": "shots/_font/17px-statement-row-span.png",
+   "screen": "list:accounting-reports-cash-flow",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (statement-row/a)",
+   "selector": "div.flex > div.flex > span.min-w-0 > a.inline-flex",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > span:nth-child(1) > a:nth-child(1)",
+   "rect": {
+    "x": 29,
+    "y": 824,
+    "w": 128,
+    "h": 44
+   },
+   "count": 8,
+   "group": "17px | statement-row/a",
+   "sample": "Lợi nhuận thuần",
+   "image": "shots/_font/17px-statement-row-a.png",
+   "screen": "list:accounting-reports-cash-flow",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "16",
+   "check": "align",
+   "msg": "Đoạn chữ nhiều dòng căn phải (luật: căn trái dưới nhãn)",
+   "selector": "div[data-slot=report-card] > div.flex > span.min-w-0 > a.inline-flex",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(2) > div:nth-child(1) > div:nth-child(2) > span:nth-child(2) > a:nth-child(1)",
+   "rect": {
+    "x": 275,
+    "y": 453,
+    "w": 80,
+    "h": 44
+   },
+   "suspect": true,
+   "count": 11,
+   "image": "shots/list-accounting-reports-dimension-balance/view-ch-nh-390-light-align.png",
+   "screen": "list:accounting-reports-dimension-balance",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "22",
+   "check": "clip",
+   "msg": "Tên ở cột tên của bảng bị cắt, phải xuống dòng hoặc đủ chỗ (cao 72px trong ô 48px): \"Thuế GTGT được khấu trừ của hàng hóa, dị\"",
+   "selector": "span[data-slot=cut-text]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(11) > td:nth-child(2) > span:nth-child(1) > span:nth-child(1) > span:nth-child(2)",
+   "rect": {
+    "x": 287,
+    "y": 1138,
+    "w": 138,
+    "h": 48
+   },
+   "count": 1,
+   "image": "shots/list-accounting-reports-general-ledger/view-ch-nh-768-light-clip.png",
+   "screen": "list:accounting-reports-general-ledger",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (ledger-summary/dd)",
+   "selector": "dl[data-slot=ledger-summary] > div.flex > dd.truncate",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > dl:nth-child(1) > div:nth-child(1) > dd:nth-child(2)",
+   "rect": {
+    "x": 102,
+    "y": 297,
+    "w": 296,
+    "h": 25
+   },
+   "count": 2,
+   "group": "17px | ledger-summary/dd",
+   "sample": "766.154.000",
+   "image": "shots/_font/17px-ledger-summary-dd.png",
+   "screen": "list:accounting-reports-general-ledger",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "touch",
+   "check": "touch",
+   "msg": "Vùng chạm 32×44px, dưới 44px",
+   "selector": "button[data-slot=custom-reports]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(2) > div:nth-child(1) > button:nth-child(3)",
+   "rect": {
+    "x": 461,
+    "y": 148,
+    "w": 32,
+    "h": 44
+   },
+   "count": 1,
+   "image": "shots/list-accounting-reports-general-ledger/view-ch-nh-768-light-touch.png",
+   "screen": "list:accounting-reports-general-ledger",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "touch",
+   "check": "touch",
+   "msg": "Vùng chạm 112×16px, dưới 44px",
+   "selector": "a[data-slot=voucher-link]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(1) > td:nth-child(1) > span:nth-child(1) > span:nth-child(1) > a:nth-child(1)",
+   "rect": {
+    "x": 100,
+    "y": 406,
+    "w": 112,
+    "h": 16
+   },
+   "count": 94,
+   "image": "shots/list-accounting-reports-general-ledger/view-ch-nh-768-light-touch.png",
+   "screen": "list:accounting-reports-general-ledger",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "29",
+   "check": "verticalCut",
+   "msg": "Hộp cắt chữ theo chiều dọc (nội dung cao 72px, hộp 48px)",
+   "selector": "span[data-slot=cut-text]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(11) > td:nth-child(2) > span:nth-child(1) > span:nth-child(1) > span:nth-child(2)",
+   "rect": {
+    "x": 287,
+    "y": 1138,
+    "w": 138,
+    "h": 48
+   },
+   "suspect": false,
+   "count": 1,
+   "image": "shots/list-accounting-reports-general-ledger/view-ch-nh-768-light-verticalcut.png",
+   "screen": "list:accounting-reports-general-ledger",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "touch",
+   "check": "touch",
+   "msg": "Vùng chạm 121×20px, dưới 44px",
+   "selector": "a[data-slot=voucher-link]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(1) > div:nth-child(1) > span:nth-child(1) > a:nth-child(1)",
+   "rect": {
+    "x": 29,
+    "y": 323,
+    "w": 121,
+    "h": 20
+   },
+   "count": 94,
+   "screen": "list:accounting-reports-general-ledger",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (statement-row/span)",
+   "selector": "div[data-slot=statement-row] > div.flex > div.flex > span.min-w-0",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > span:nth-child(1)",
+   "rect": {
+    "x": 29,
+    "y": 335,
+    "w": 326,
+    "h": 25
+   },
+   "count": 14,
+   "group": "17px | statement-row/span",
+   "sample": "Chưa có tài khoản nào tính vào lãi gộp",
+   "image": "shots/_font/17px-statement-row-span.png",
+   "screen": "list:accounting-reports-gross-net",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (statement-row/a)",
+   "selector": "div.flex > div.flex > span.min-w-0 > a.inline-flex",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > span:nth-child(1) > a:nth-child(1)",
+   "rect": {
+    "x": 73,
+    "y": 412,
+    "w": 225,
+    "h": 44
+   },
+   "count": 2,
+   "group": "17px | statement-row/a",
+   "sample": "Doanh thu và thu nhập khác",
+   "image": "shots/_font/17px-statement-row-a.png",
+   "screen": "list:accounting-reports-gross-net",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "touch",
+   "check": "touch",
+   "msg": "Vùng chạm 115×20px, dưới 44px",
+   "selector": "a[data-slot=voucher-link]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(3) > div:nth-child(1) > span:nth-child(1) > a:nth-child(1)",
+   "rect": {
+    "x": 29,
+    "y": 509,
+    "w": 115,
+    "h": 20
+   },
+   "count": 88,
+   "image": "shots/list-accounting-reports-party-ledger/view-ch-nh-390-light-touch.png",
+   "screen": "list:accounting-reports-party-ledger",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (statement-row/a)",
+   "selector": "div.flex > div.flex > span.min-w-0 > a.inline-flex",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > span:nth-child(1) > a:nth-child(1)",
+   "rect": {
+    "x": 73,
+    "y": 723,
+    "w": 225,
+    "h": 44
+   },
+   "count": 2,
+   "group": "17px | statement-row/a",
+   "sample": "Doanh thu và thu nhập khác",
+   "image": "shots/_font/17px-statement-row-a.png",
+   "screen": "list:accounting-reports-profit-and-loss",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (statement-row/span)",
+   "selector": "span.min-w-0 > a.inline-flex > span.min-w-0 > span.tabular-nums",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > span:nth-child(1) > a:nth-child(1) > span:nth-child(1) > span:nth-child(1)",
+   "rect": {
+    "x": 41,
+    "y": 825,
+    "w": 33,
+    "h": 20
+   },
+   "count": 15,
+   "group": "17px | statement-row/span",
+   "sample": "511",
+   "image": "shots/_font/17px-statement-row-span.png",
+   "screen": "list:accounting-reports-profit-and-loss",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "touch",
+   "check": "touch",
+   "msg": "Vùng chạm 119×20px, dưới 44px",
+   "selector": "a[data-slot=voucher-link]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(2) > div:nth-child(1) > span:nth-child(1) > span:nth-child(1) > a:nth-child(1)",
+   "rect": {
+    "x": 29,
+    "y": 491,
+    "w": 119,
+    "h": 20
+   },
+   "count": 131,
+   "image": "shots/list-accounting-reports-tax-statement/view-ch-nh-390-light-touch.png",
+   "screen": "list:accounting-reports-tax-statement",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "touch",
+   "check": "touch",
+   "msg": "Vùng chạm 32×44px, dưới 44px",
+   "selector": "button[data-slot=custom-reports]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(2) > div:nth-child(1) > button:nth-child(3)",
+   "rect": {
+    "x": 461,
+    "y": 148,
+    "w": 32,
+    "h": 44
+   },
+   "count": 1,
+   "image": "shots/list-accounting-reports-trial-balance/view-ch-nh-768-light-touch.png",
+   "screen": "list:accounting-reports-trial-balance",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "touch",
+   "check": "touch",
+   "msg": "Vùng chạm 80×16px, dưới 44px",
+   "selector": "a[data-slot=account-link]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(2) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > table:nth-child(1) > tbody:nth-child(3) > tr:nth-child(2) > td:nth-child(1) > div:nth-child(1) > div:nth-child(3) > a:nth-child(1)",
+   "rect": {
+    "x": 132,
+    "y": 497,
+    "w": 80,
+    "h": 16
+   },
+   "count": 13,
+   "image": "shots/list-accounting-reports-trial-balance/view-ch-nh-768-light-touch.png",
+   "screen": "list:accounting-reports-trial-balance",
+   "tab": "chính",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (trial-row/span)",
+   "selector": "div[data-slot=trial-row] > span.flex > span.min-w-0 > span.font-semibold",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(1) > div:nth-child(1) > span:nth-child(1) > span:nth-child(2) > span:nth-child(1)",
+   "rect": {
+    "x": 77,
+    "y": 255,
+    "w": 57,
+    "h": 20
+   },
+   "count": 5,
+   "group": "17px | trial-row/span",
+   "sample": "Tài sản",
+   "image": "shots/_font/17px-trial-row-span.png",
+   "screen": "list:accounting-reports-trial-balance",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (account-link/span)",
+   "selector": "a[data-slot=account-link] > span.tabular-nums",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(2) > div:nth-child(1) > span:nth-child(1) > span:nth-child(2) > a:nth-child(1) > span:nth-child(1)",
+   "rect": {
+    "x": 89,
+    "y": 392,
+    "w": 33,
+    "h": 20
+   },
+   "count": 28,
+   "group": "17px | account-link/span",
+   "sample": "111",
+   "image": "shots/_font/17px-account-link-span.png",
+   "screen": "list:accounting-reports-trial-balance",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (tt99-row/span)",
+   "selector": "div[data-slot=tt99-row] > span.flex > span.min-w-0",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(1) > div:nth-child(1) > span:nth-child(1) > span:nth-child(1)",
+   "rect": {
+    "x": 29,
+    "y": 303,
+    "w": 192,
+    "h": 25
+   },
+   "count": 22,
+   "group": "17px | tt99-row/span",
+   "sample": "A - TÀI SẢN NGẮN HẠN",
+   "image": "shots/_font/17px-tt99-row-span.png",
+   "screen": "list:accounting-reports-tt99-b01",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (tt99-row/span)",
+   "selector": "div[data-slot=tt99-row] > span.flex > span.min-w-0",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(1) > div:nth-child(1) > span:nth-child(1) > span:nth-child(1)",
+   "rect": {
+    "x": 29,
+    "y": 381,
+    "w": 277,
+    "h": 50
+   },
+   "count": 10,
+   "group": "17px | tt99-row/span",
+   "sample": "1. Doanh thu bán hàng và cung cấp dịch v",
+   "image": "shots/_font/17px-tt99-row-span.png",
+   "screen": "list:accounting-reports-tt99-b02",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (tt99-row/span)",
+   "selector": "div[data-slot=tt99-row] > span.flex > span.min-w-0",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > ul:nth-child(1) > li:nth-child(1) > div:nth-child(1) > span:nth-child(1) > span:nth-child(1)",
+   "rect": {
+    "x": 29,
+    "y": 381,
+    "w": 186,
+    "h": 25
+   },
+   "count": 11,
+   "group": "17px | tt99-row/span",
+   "sample": "1. Lợi nhuận trước thuế",
+   "image": "shots/_font/17px-tt99-row-span.png",
+   "screen": "list:accounting-reports-tt99-b03",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (vat-row/span)",
+   "selector": "div[data-slot=vat-row] > span.flex > span.break-words",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(1) > div:nth-child(2) > span:nth-child(1) > span:nth-child(1)",
+   "rect": {
+    "x": 29,
+    "y": 531,
+    "w": 326,
+    "h": 50
+   },
+   "count": 36,
+   "group": "17px | vat-row/span",
+   "sample": "Không phát sinh hoạt động mua, bán trong",
+   "image": "shots/_font/17px-vat-row-span.png",
+   "screen": "list:accounting-reports-vat-return",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "20",
+   "check": "font",
+   "msg": "Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (vat-drill/span)",
+   "selector": "a[data-slot=vat-drill] > span.tabular-nums",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(3) > div:nth-child(2) > span:nth-child(2) > a:nth-child(2) > span:nth-child(1)",
+   "rect": {
+    "x": 257,
+    "y": 1009,
+    "w": 98,
+    "h": 25
+   },
+   "count": 11,
+   "group": "17px | vat-drill/span",
+   "sample": "77.270.000",
+   "image": "shots/_font/17px-vat-drill-span.png",
+   "screen": "list:accounting-reports-vat-return",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "touch",
+   "check": "touch",
+   "msg": "Vùng chạm 11×44px, dưới 44px",
+   "selector": "a[data-slot=vat-drill]",
+   "path": "html > body:nth-child(2) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1) > main:nth-child(2) > div:nth-child(1) > section:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > section:nth-child(4) > div:nth-child(2) > span:nth-child(2) > a:nth-child(2)",
+   "rect": {
+    "x": 344,
+    "y": 1580,
+    "w": 11,
+    "h": 44
+   },
+   "count": 6,
+   "image": "shots/list-accounting-reports-vat-return/view-ch-nh-390-light-touch.png",
+   "screen": "list:accounting-reports-vat-return",
+   "tab": "chính",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  }
+ ],
+ "created": [],
+ "notMeasured": [
+  "Luật 2–3 (một dòng mục đích, một dòng dữ kiện): đo được có hay không từng khối, không đo được nội dung có đúng ý nghĩa.",
+  "Luật 4 (nút việc tiếp theo ở đầu trang): chỉ xem ảnh, tên nút phụ thuộc trạng thái nghiệp vụ.",
+  "Luật 7 (ô dẫn xuất nói nghĩa, không nói số 0), 8 (chip lọc trạng thái khi từ 6 dòng), 9 (nhóm rỗng không vẽ), 11–15, 19: cần hiểu nội dung, chỉ người xem ảnh mới chấm; máy chỉ bắt được dạng \"công tắc tắt ở màn xem\" (luật 18) và \"số in hai lần\" (luật 17).",
+  "Luật 12–13 (thanh tiến độ, hạn đỏ có số ngày) và luật 14–15 (ổ khoá, ô trống nét đứt): không có dấu hiệu DOM ổn định để đo.",
+  "Khoảng trắng chết, khối thừa, thứ bậc chữ, \"soạn có giống xem không\": chỉ so ảnh với mẫu của chủ dự án (trang so sánh của từng đợt).",
+  "Chữ bị che bởi tooltip hoặc popover (ảnh owner-scroll-trap: tiêu đề \"Thành tiền\" bị tooltip nút xoá đè): không đo được vì tooltip chỉ hiện khi rê chuột.",
+  "Số in hai lần ở ngoài cột trái/phải của màn bản ghi, và số trong câu văn (luật 17): chỉ đo được chuỗi ≥ 4 chữ số hoặc ngày, báo dạng \"nghi\"."
+ ]
+}
