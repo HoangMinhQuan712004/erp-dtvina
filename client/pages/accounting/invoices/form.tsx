@@ -1022,8 +1022,10 @@ export function InvoiceForm({
     {
       key: 'chargeType',
       header: t('accountingInvoice.doc.columns.chargeType'),
-      role: 'text',
-      width: '9rem',
+      // A select of a few words: as a `text` column it was raised to the name floor (13rem), and with the two figures the table
+      // ran past the create page's 47rem pane, so "Tiền hàng" stood cut at the edge. A fixed 10rem track keeps the select whole.
+      role: 'rate',
+      width: '10rem',
     },
     {
       key: 'accountHead',
@@ -1041,11 +1043,13 @@ export function InvoiceForm({
       key: 'taxAmount',
       header: t('accountingInvoice.doc.columns.taxAmount'),
       role: 'amount',
+      width: 'minmax(6rem,1fr)',
     },
     {
       key: 'netAmount',
       header: t('accountingInvoice.doc.columns.netAmount'),
       role: 'amount',
+      width: 'minmax(6rem,1fr)',
     },
   ];
   const taxHolds = (row: LineDraft, name: string): boolean => {
