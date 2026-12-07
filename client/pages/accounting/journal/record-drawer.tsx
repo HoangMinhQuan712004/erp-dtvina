@@ -391,7 +391,13 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
         propertyColumn
         saveInHeader={false}
         // The entry's one sentence of purpose (rule 2): the note the person wrote, else the sentence the system made.
-        purpose={({ record }) => textOf(record.userRemark) || textOf(record.remark)}
+        // A draft is being edited and its "Diễn giải" box stands right under the head with the same words (rule 17): the line is
+        // not printed then. With the box empty the sentence the system made is still shown, since nothing else says it.
+        purpose={({ record }) =>
+          textOf(record.status) === 'draft' && textOf(record.userRemark)
+            ? ''
+            : textOf(record.userRemark) || textOf(record.remark)
+        }
         icon={BookOpenText}
         list={{ label: t('accountingDocument.journal.title'), to: listTo }}
         recordHref={(other) =>

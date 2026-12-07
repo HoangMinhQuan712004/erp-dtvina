@@ -1339,27 +1339,33 @@ export function JournalFields({
   const totals = (
     <div id='doc-totals' data-slot='doc-totals'>
       <PropertyGroup title={t('accountingJournal.groupMoney')}>
-        <FigureRow
-          name='debit'
-          label={t('doc.balance.debit')}
-          value={money(debit)}
-        />
-        <FigureRow
-          name='credit'
-          label={t('doc.balance.credit')}
-          value={money(credit)}
-        />
-        {sums ? (
+        {/* Above the tabs (under 64rem of pane) and wide enough, the two sides and the gap are ONE row of three figures (rule 37:
+            the summary above the tabs is short); in the property column (20rem) and on a phone they stay a list. */}
+        <div className='grid gap-y-1 @min-[30rem]/doc:grid-cols-3 @min-[30rem]/doc:gap-x-8'>
           <FigureRow
-            big
-            name='difference'
-            label={t('doc.balance.difference')}
-            value={
-              gapNow === 0 ? t('doc.balance.balanced') : money(Math.abs(gapNow))
-            }
-            tone={gapNow === 0 ? 'ok' : 'danger'}
+            name='debit'
+            label={t('doc.balance.debit')}
+            value={money(debit)}
           />
-        ) : null}
+          <FigureRow
+            name='credit'
+            label={t('doc.balance.credit')}
+            value={money(credit)}
+          />
+          {sums ? (
+            <FigureRow
+              big
+              name='difference'
+              label={t('doc.balance.difference')}
+              value={
+                gapNow === 0
+                  ? t('doc.balance.balanced')
+                  : money(Math.abs(gapNow))
+              }
+              tone={gapNow === 0 ? 'ok' : 'danger'}
+            />
+          ) : null}
+        </div>
         {sums && gapNow !== 0 ? (
           <p className='text-[12px] leading-5 text-muted-foreground'>
             {t(gapNow > 0 ? 'doc.balance.debitOver' : 'doc.balance.creditOver')}{' '}

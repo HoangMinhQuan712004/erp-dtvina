@@ -54,6 +54,9 @@ for (const draft of DRAFTS) {
           tabs.getBoundingClientRect().top -
             head.getBoundingClientRect().bottom,
         ),
+        // The purpose line under the number repeats the "Diễn giải" box of a draft (rule 17): not printed.
+        purposeLines: document.querySelectorAll('[data-slot=record-purpose]')
+          .length,
         // The kind is a select of the band, never a strip of radios.
         radios: document.querySelectorAll('[data-slot=doc-kind-picker]').length,
         purposeBox: (() => {
@@ -69,6 +72,7 @@ for (const draft of DRAFTS) {
       JSON.stringify(band),
     );
     expect(band.height).toBeLessThan(draft.most);
+    if (draft.name === 'journal entry') expect(band.purposeLines).toBe(0);
     // A payment keeps the "KH / NCC" party toggle (a small control of the party label), the journal has no strip at all.
     expect(band.radios).toBe(draft.name === 'payment entry' ? 1 : 0);
     if (band.purposeBox !== null)

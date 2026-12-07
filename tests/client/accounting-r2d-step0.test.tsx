@@ -88,7 +88,7 @@ describe('what a view reads for a switch', () => {
 });
 
 describe('the kind picker', () => {
-  it('is one select of every kind in the band's one row, no strip of its own (rule 37)', async () => {
+  it('is one select of every kind in the one row of the band, no strip of its own (rule 37)', async () => {
     const { JournalFields } =
       await import('../../client/pages/accounting/journal/form.js');
     const [{ draftOf }, journal] = await Promise.all([

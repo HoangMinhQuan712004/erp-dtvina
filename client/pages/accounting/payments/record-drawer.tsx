@@ -360,7 +360,14 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
         // The frame owns the head, the required row, the property column and the bar (record-layout.md rule 34), as an invoice does.
         propertyColumn
         saveInHeader={false}
-        purpose={({ record }) => textOf(record.remarks)}
+        // A draft with "Diễn giải tự nhập" on has the remark in a box of its own (rule 17): the line is not printed twice. Without it
+        // the remark is the sentence the server makes and no field holds it, so the line stays.
+        purpose={({ record }) =>
+          textOf(record.status) === 'draft' &&
+          String(record.customRemarks) === 'true'
+            ? ''
+            : textOf(record.remarks)
+        }
         icon={PAYMENT_ICON}
         list={{ label: t('accountingPayment.title'), to: listTo }}
         recordHref={(other) =>
