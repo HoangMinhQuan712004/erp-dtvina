@@ -1,0 +1,32 @@
+1440 GET tableSettings/drawer.accountingJournalEntriesRecord -> {"data":null}
+1440 GET tableSettings/documents.journalEntry -> {"data":null}
+1440 GET tableSettings/drawer.documents.journalEntry -> {"data":{"drawer":{"expanded":true}}}
+1440 GET tableSettings/lines.account-party-debit-credit -> {"data":null}
+1440 GET tableSettings/accounting.document.ledger -> {"data":null}
+1440 PUT tableSettings/lines.account-party-debit-credit {"hidden":["credit"],"pinned":["account"]}
+--- sau Cập nhật (A), chưa nạp lại
+cột đang thấy: ["#","Tài khoản","Đối tượng","Nợ",""]
+1440 GET tableSettings/drawer.accountingJournalEntriesRecord -> {"data":null}
+1440 GET tableSettings/documents.journalEntry -> {"data":null}
+1440 GET tableSettings/drawer.documents.journalEntry -> {"data":{"drawer":{"expanded":true}}}
+1440 GET tableSettings/lines.account-party-debit-credit -> {"data":{"hidden":["credit"],"pinned":["account"]}}
+1440 GET tableSettings/accounting.document.ledger -> {"data":null}
+--- sau nạp lại (A)
+cột đang thấy: ["#","Tài khoản","Đối tượng","Nợ",""]
+1440 DELETE tableSettings/lines.account-party-debit-credit 
+1440 GET tableSettings/drawer.accountingJournalEntriesRecord -> {"data":null}
+1440 GET tableSettings/documents.journalEntry -> {"data":null}
+1440 GET tableSettings/drawer.documents.journalEntry -> {"data":{"drawer":{"expanded":true}}}
+1440 GET tableSettings/lines.account-party-debit-credit -> {"data":null}
+1440 GET tableSettings/accounting.document.ledger -> {"data":null}
+1440 PUT tableSettings/lines.account-party-debit-credit {"widths":{"account":473,"party":402},"pinned":["account","party"]}
+1440 đo DocLines: {"clientWidth":786,"scrollWidth":1426,"heads":[["#",8,"relative"],["Tài khoản",80,"relative"],["Đối tượng",1026,"relative"],["Nợ",919,"relative"],["Có",1063,"relative"],["",1207,"relative"]],"row1":3}
+1440 DELETE tableSettings/lines.account-party-debit-credit 
+1024 GET tableSettings/drawer.accountingJournalEntriesRecord -> {"data":null}
+1024 GET tableSettings/documents.journalEntry -> {"data":null}
+1024 GET tableSettings/drawer.documents.journalEntry -> {"data":{"drawer":{"expanded":true}}}
+1024 GET tableSettings/lines.account-party-debit-credit -> {"data":null}
+1024 GET tableSettings/accounting.document.ledger -> {"data":null}
+1024 PUT tableSettings/lines.account-party-debit-credit {"widths":{"account":473,"party":402},"pinned":["account","party"]}
+1024 đo DocLines: {"clientWidth":915,"scrollWidth":1426,"heads":[["#",-217,"relative"],["Tài khoản",-145,"relative"],["Đối tượng",801,"relative"],["Nợ",694,"relative"],["Có",838,"relative"],["",982,"relative"]],"row1":3}
+1024 DELETE tableSettings/lines.account-party-debit-credit 
