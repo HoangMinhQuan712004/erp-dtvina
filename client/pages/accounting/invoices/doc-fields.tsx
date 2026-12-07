@@ -257,7 +257,11 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
   } = options;
   const { t, i18n } = useTranslation();
   const noun = useCatalogNoun();
-  const { active: dimensions, enabled: projectOn, isCell: isDimension } = useDimensions();
+  const {
+    active: dimensions,
+    enabled: projectOn,
+    isCell: isDimension,
+  } = useDimensions();
   const values = draft.values;
   const config = checkConfigOf(kind);
   const head = kind.key === 'sales' ? SALES_HEAD : PURCHASE_HEAD;
@@ -660,7 +664,8 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
         bare: extra.bare ?? false,
         // An item's name gets three lines (a long name such as "Laptop Dell Inspiron 15 3520" is read whole, else by the tooltip); a
         // unit is one short word, in a box with little padding at every width (a card too).
-        clamp: extra.clamp ?? (name === 'uom' ? 1 : name === 'itemCode' ? 3 : 2),
+        clamp:
+          extra.clamp ?? (name === 'uom' ? 1 : name === 'itemCode' ? 3 : 2),
         narrow: name === 'uom',
         label,
         last: extra.last,
@@ -797,7 +802,9 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
         kind: 'info',
         // A catalog record the page holds no name for (a new draft's item group) is read once, never shown as its id.
         value:
-          field.type === 'catalog' && field.catalog && !refs?.[field.catalog]?.[value] ? (
+          field.type === 'catalog' &&
+          field.catalog &&
+          !refs?.[field.catalog]?.[value] ? (
             <CatalogText type={field.catalog} id={value} />
           ) : (
             readText(field, value, unit, i18n.language, t, refs)
@@ -809,23 +816,18 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
       if (!field) return null;
       const label = extra.label ?? t(field.title);
       if (!onChange || extra.readOnly === true) {
-        const value = row.values[name] ?? '';
-        return {
-          key: name,
-          label,
-          kind: 'info',
-          value: readText(
-            field,
-            value,
-            cellUnit(table, name, row.values),
-            i18n.language,
-            t,
-            refs,
-          ),
-        };
+        // The same text as `info`: a catalog record whose name the page does not hold yet (the category of the item just picked on a
+        // purchase row) is read once by `CatalogText`, never shown as its id. Reading it with `readText` here gave the id, which the
+        // line popup leaves out as raw, so "Nhóm tài sản" never showed on a fixed-asset row.
+        const said = kit.info(table, row, name);
+        return said
+          ? { ...said, label }
+          : { key: name, label, kind: 'info', value: '' };
       }
       const node = kit.stripCell(table, row, name, index, extra);
-      return node ? { key: name, label, kind: 'edit', group: extra.group, node } : null;
+      return node
+        ? { key: name, label, kind: 'edit', group: extra.group, node }
+        : null;
     },
   };
   return kit;

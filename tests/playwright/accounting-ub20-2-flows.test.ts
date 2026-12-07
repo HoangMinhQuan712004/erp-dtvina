@@ -479,7 +479,9 @@ for (const phone of [false, true]) {
       );
       await page.waitForTimeout(1500);
       await dlg.getByRole('button', { name: 'Thêm dòng hàng' }).first().click();
-      const row = dlg.locator('[data-doc-row]').last();
+      // The item table comes first; the payment schedule table below it also has `data-doc-row` rows, and the invoice draws one
+      // as soon as a due date is known (the supplier's term), so `.last()` was the schedule's row, not the item's.
+      const row = dlg.locator('[data-doc-row]').first();
       await pickFrom(
         page,
         row.getByRole('combobox').first(),
