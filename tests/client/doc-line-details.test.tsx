@@ -268,7 +268,8 @@ describe('DocLines details', () => {
     const texts = ['a', 'b', 'c', 'd'].map((key) => info(key, `value ${key}`));
     await render(<Table detailsOf={() => texts} locked controlled='a' />);
     const region = await screen.findByRole('region', { name: 'Row details 1' });
-    expect(within(region).getByText('value a')).toBeInTheDocument();
+    // The popup's fields are drawn in the frame after its head and foot.
+    expect(await within(region).findByText('value a')).toBeInTheDocument();
     expect(within(region).queryByRole('textbox')).toBeNull();
     expect(within(region).queryByRole('combobox')).toBeNull();
     expect(
@@ -306,7 +307,7 @@ describe('DocLines details', () => {
     const region = await screen.findByRole('region', { name: 'Row details 1' });
     expect(screen.getAllByText('Edited').length).toBeGreaterThan(0);
     expect(
-      within(region).getByText('Editable after approval'),
+      await within(region).findByText('Editable after approval'),
     ).toBeInTheDocument();
     fireEvent.keyDown(within(region).getByLabelText('cc'), { key: 'Escape' });
     fireEvent.click(
@@ -390,7 +391,7 @@ describe('DocLines details', () => {
     );
     const region = await screen.findByRole('region', { name: 'Row details 1' });
     await waitFor(() =>
-      expect(within(region).getByLabelText('second')).toHaveFocus(),
+      expect(within(region).queryByLabelText('second')).toHaveFocus(),
     );
   });
 

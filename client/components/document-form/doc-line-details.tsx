@@ -404,8 +404,16 @@ function PanelBody({
   // A popup takes the cursor into its first input when it opens, and when a line is chosen with Enter; a phone's sheet only on Enter
   // (no keyboard popping up on open).
   const popup = !sheet;
+  // The popup's frame (head, foot) is drawn in the click's frame and its fields in the next one: mounting some thirty inputs and
+  // pickers is most of the open time at CPU x4 (measured 2026-12-07). A sheet and a line move keep what is drawn.
+  const [drawn, setDrawn] = useState(!popup);
   useEffect(() => {
-    if (!popup) return;
+    if (drawn) return;
+    const frame = requestAnimationFrame(() => setDrawn(true));
+    return () => cancelAnimationFrame(frame);
+  }, [drawn]);
+  useEffect(() => {
+    if (!popup || !drawn) return;
     // Only when it opens: moving to another line leaves the cursor where the person put it (the line's number, the arrows).
     // After the first paint, not in it: `focus()` of a modal's field made the browser lay the whole record out again inside
     // the click's frame (435 ms of the 390 ms-at-CPU-x4 open, measured 2026-12-07).
@@ -430,7 +438,7 @@ function PanelBody({
       cancelAnimationFrame(frame);
       window.clearTimeout(timer);
     };
-  }, [popup]);
+  }, [popup, drawn]);
   useEffect(() => {
     if (!focusFirst) return;
     const input = bodyRef.current?.querySelector<HTMLElement>(
@@ -442,13 +450,13 @@ function PanelBody({
 
   // A line with an error: the first invalid field takes the cursor.
   useEffect(() => {
-    if (!error) return;
+    if (!error || !drawn) return;
     bodyRef.current
       ?.querySelector<HTMLElement>(
         '[data-invalid="true"] :is(input,select,textarea,[role="combobox"])',
       )
       ?.focus({ preventScroll: true });
-  }, [error, position]);
+  }, [error, position, drawn]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
     if (event.key === 'Escape' && !event.defaultPrevented) {
@@ -570,7 +578,10 @@ function PanelBody({
         ref={bodyRef}
         data-slot='doc-line-details-body'
         // Head and foot are fixed; the body scrolls (a popup and a bottom sheet are both their own scroll area).
-        className='grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain p-4'
+        className={cn(
+          'grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain p-4',
+          !drawn && 'min-h-56',
+        )}
       >
         {error ? (
           <p
@@ -613,7 +624,7 @@ function PanelBody({
             ))}
           </fieldset>
         ) : null}
-        {plan.groups.map((group) => (
+        {(drawn ? plan.groups : []).map((group) => (
           <fieldset
             key={`${group.kind}-${group.title ?? ''}-${group.items[0]?.key ?? ''}`}
             data-slot='doc-details-group'
@@ -637,7 +648,7 @@ function PanelBody({
             </div>
           </fieldset>
         ))}
-        {plan.info.length ? (
+        {drawn && plan.info.length ? (
           <fieldset
             data-slot='doc-details-group'
             data-kind='info'
