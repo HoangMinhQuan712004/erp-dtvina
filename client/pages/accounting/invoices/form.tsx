@@ -462,7 +462,7 @@ export function InvoiceForm({
         header: t('accountingInvoice.doc.columns.item'),
         role: 'name',
         // The item's name keeps room to read: never under 13rem (owner 2026-12-06).
-        width: 'minmax(13rem,1fr)',
+        width: 'minmax(14rem,1fr)',
       },
       {
         key: 'qty',
@@ -473,7 +473,7 @@ export function InvoiceForm({
         // The quantity and its unit share the cell. The column is as wide as its unit needs (a usual unit, "[smoke] Cái", on one
         // line: owner 2026-12-06) and the cap is the unit box's own `max-w-[8.5rem]`, so the column tops out near 14rem; a longer
         // unit wraps inside that box and never takes room from the item's name or crosses a column line.
-        width: 'minmax(9rem,max-content)',
+        width: 'minmax(8rem,max-content)',
       },
       {
         key: 'rate',
@@ -846,18 +846,18 @@ export function InvoiceForm({
                 >
                   {kit.cell('items', row, 'qty', index)}
                 </span>
-                {/* The unit box is as wide as its text, 4rem at least and 8rem at most, so the Số lượng column no longer takes room from the item's name; a longer unit is cut with the tooltip, never wrapped. */}
+                {/* The unit box is as wide as its text, 3rem at least and 6rem at most, so the Số lượng column does not take room from the item's name (it gets the width first). A longer unit wraps to the lines it needs and is never cut with "…" (rule 22: only a card's line may cut a unit). */}
                 <span
                   className={
                     layoutFor(740) === 'table'
-                      ? 'w-max max-w-32 min-w-16 shrink'
+                      ? 'w-max max-w-24 min-w-12 shrink'
                       : 'min-w-0 flex-1'
                   }
                 >
                   {kit.cell('items', row, 'uom', index, {
                     bare: layoutFor(740) === 'table',
-                    // The unit never wraps: one line, cut with the tooltip (rule 22).
-                    clamp: 1,
+                    // A unit wraps in its box (up to the lines a long name of one needs), it is not cut with "…" (rule 22).
+                    clamp: 3,
                   })}
                 </span>
               </span>
@@ -1157,29 +1157,33 @@ export function InvoiceForm({
                   key: 'itemRow',
                   header: t('accountingInvoice.doc.columns.itemRow'),
                   role: 'text',
-                  width: '6rem',
+                  width: '4.5rem',
                 },
                 {
                   key: 'taxRow',
                   header: t('accountingInvoice.doc.columns.taxRow'),
                   role: 'text',
-                  width: '6rem',
+                  width: '4.5rem',
                 },
                 {
                   key: 'rate',
                   header: t('accountingInvoice.columns.taxRate'),
                   role: 'percent',
-                  width: '6rem',
+                  width: '4.5rem',
                 },
                 {
                   key: 'taxableAmount',
                   header: t('accountingInvoice.doc.columns.taxable'),
                   role: 'amount',
+                  // The two figures take what the three small columns leave: the last one stood cut at the table's edge in a
+                  // 47rem pane (the create page), so "Tiền thuế" read as an empty column.
+                  width: 'minmax(7rem,1fr)',
                 },
                 {
                   key: 'amount',
                   header: t('accountingInvoice.columns.taxAmount'),
                   role: 'amount',
+                  width: 'minmax(7rem,1fr)',
                 },
               ]}
               renderCell={(row, column) =>
