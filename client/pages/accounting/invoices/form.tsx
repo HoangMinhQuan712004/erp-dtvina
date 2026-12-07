@@ -473,7 +473,7 @@ export function InvoiceForm({
         // The quantity and its unit share the cell. The column is as wide as its unit needs (a usual unit, "[smoke] Cái", on one
         // line: owner 2026-12-06) and the column is capped at 11.5rem (a track of max-content would take the whole text of a long unit); a longer
         // unit wraps inside that box and never takes room from the item's name or crosses a column line.
-        width: 'minmax(8rem,11.5rem)',
+        width: 'minmax(8rem,14rem)',
       },
       {
         key: 'rate',
@@ -850,7 +850,7 @@ export function InvoiceForm({
                 <span
                   className={
                     layoutFor(740) === 'table'
-                      ? 'w-max max-w-32 min-w-12 shrink'
+                      ? 'w-max max-w-44 min-w-12 shrink'
                       : 'min-w-0 flex-1'
                   }
                 >
@@ -1031,7 +1031,8 @@ export function InvoiceForm({
       key: 'accountHead',
       header: t('accountingInvoice.doc.columns.account'),
       role: 'name',
-      width: 'minmax(9rem,1fr)',
+      // The account takes the largest share of what the select, the rate and the two figures leave, so its name shows whole.
+      width: 'minmax(12rem,4fr)',
     },
     {
       key: 'rate',
@@ -1126,6 +1127,8 @@ export function InvoiceForm({
             }
             return kit.cell('taxes', row, column.key, index, {
               label: column.header,
+              // An account's name wraps to the lines it needs; it is not cut with "…" (rule 22).
+              ...(column.key === 'accountHead' ? { clamp: 3 as const } : {}),
             });
           }}
           renderDetails={(row, index) =>
@@ -1191,11 +1194,13 @@ export function InvoiceForm({
                 },
               ]}
               renderCell={(row, column) =>
-                ['taxableAmount', 'amount'].includes(column.key)
-                  ? money(amountOf(row.values[column.key]))
-                  : column.key === 'rate'
-                    ? `${row.values.rate ?? ''}%`
-                    : (row.values[column.key] ?? '')
+                ['taxableAmount', 'amount'].includes(column.key) ? (
+                  money(amountOf(row.values[column.key]))
+                ) : column.key === 'rate' ? (
+                  <span className='block tabular-nums'>{`${row.values.rate ?? ''}%`}</span>
+                ) : (
+                  (row.values[column.key] ?? '')
+                )
               }
             />
           </DocSection>
