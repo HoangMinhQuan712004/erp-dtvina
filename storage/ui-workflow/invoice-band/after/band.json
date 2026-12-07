@@ -14,8 +14,8 @@
   },
   "1024": {
    "headBottom": 65,
-   "tabsTop": 710,
-   "band": 645,
+   "tabsTop": 640,
+   "band": 575,
    "rowWidth": 718
   },
   "1440": {
@@ -40,14 +40,14 @@
   },
   "768": {
    "headBottom": 65,
-   "tabsTop": 732,
-   "band": 667,
+   "tabsTop": 662,
+   "band": 597,
    "rowWidth": 661
   },
   "1024": {
    "headBottom": 65,
-   "tabsTop": 732,
-   "band": 667,
+   "tabsTop": 662,
+   "band": 597,
    "rowWidth": 917
   },
   "1440": {
