@@ -64,7 +64,7 @@ export const assetMovementScreen = {
   newTitle: '新资产调拨',
   created: '已创建调拨单',
   createFailed: '无法创建调拨单',
-  infoTab: '信息',
+  infoTab: '调拨资产',
   save: '保存草稿',
   col: { number: '单号', status: '状态' },
   draft: '草稿调拨单',
@@ -154,7 +154,7 @@ export const assetShiftScreen = {
   newTitle: '新班次分配',
   created: '已创建班次分配',
   createFailed: '无法创建班次分配',
-  infoTab: '信息',
+  infoTab: '折旧计划',
   firstSave:
     '选择资产和账簿后保存草稿，未入账期次的计划会显示出来，供你为每期选择班次。',
   save: '保存草稿',

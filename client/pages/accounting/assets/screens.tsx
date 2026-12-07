@@ -82,6 +82,7 @@ const SHIFT_TABLES = { [SHIFT_LINES]: SHIFT_LINE_WRITTEN } as const;
 export const ASSET_SCREEN: ScreenConfig = {
   ...ASSET_STATIC,
   approvable: true,
+  ledger: true,
   Fields: AssetFields,
   initial: () => ({ assetQuantity: '1' }),
   listCells: ASSET_COLUMNS_FOR_LIST,
@@ -117,6 +118,7 @@ export const ASSET_SCREEN: ScreenConfig = {
 export const MOVEMENT_SCREEN: ScreenConfig = {
   ...MOVEMENT_STATIC,
   approvable: true,
+  mainCount: (draft) => (draft.lines[MOVEMENT_LINES] ?? []).length,
   Fields: MovementFields,
   initial: () => ({ transactionDate: companyNow() }),
   from: {
@@ -161,6 +163,7 @@ export const MOVEMENT_SCREEN: ScreenConfig = {
 export const SHIFT_SCREEN: ScreenConfig = {
   ...SHIFT_STATIC,
   approvable: true,
+  mainCount: (draft) => (draft.lines[SHIFT_LINES] ?? []).length,
   Fields: ShiftFields,
   listCells: ASSET_SHIFT_COLUMNS_FOR_LIST,
   body: (description, draft) =>

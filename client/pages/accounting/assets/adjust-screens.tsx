@@ -128,6 +128,8 @@ const REPAIR_TABLES = { [REPAIR_INVOICES]: REPAIR_INVOICE_WRITTEN } as const;
 export const REPAIR_SCREEN: ScreenConfig = {
   ...REPAIR_STATIC,
   approvable: true,
+  ledger: true,
+  mainCount: (draft) => (draft.lines[REPAIR_INVOICES] ?? []).length,
   Fields: RepairFields,
   listCells: { asset: cardCell('asset') },
   from: {
@@ -154,6 +156,10 @@ const CAPITALIZATION_TABLES = {
 export const CAPITALIZATION_SCREEN: ScreenConfig = {
   ...CAPITALIZATION_STATIC,
   approvable: true,
+  ledger: true,
+  mainCount: (draft) =>
+    (draft.lines[CAPITALIZATION_ASSETS] ?? []).length +
+    (draft.lines[CAPITALIZATION_SERVICES] ?? []).length,
   Fields: CapitalizationFields,
   listCells: { targetAsset: cardCell('targetAsset') },
   from: {

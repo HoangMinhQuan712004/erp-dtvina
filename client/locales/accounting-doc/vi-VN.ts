@@ -17,6 +17,7 @@ export const messages: DocMessages = {
     save: 'Ctrl S lưu',
   },
   screenGroups: {
+    maintenance: 'Bảo trì',
     money: 'Tiền',
     accounting: 'Kế toán',
     other: 'Khác',

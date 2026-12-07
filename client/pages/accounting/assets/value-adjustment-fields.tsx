@@ -2,20 +2,12 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type ReactElement } from 'react';
 
-import {
-  DocBar,
-  DocErrorStrip,
-  DocField,
-  DocFold,
-  DocGrid,
-  DocSection,
-  DocumentFrame,
-  focusDocField,
-  type DocError,
-} from '#components/document-form';
+import { DocField, type DocError } from '#components/document-form';
+import { ReadRow } from '#components/record-frame/groups';
 import { useLatest } from '#hooks/use-latest';
 
 import { useScreenCells } from '../doc-screen/cells.js';
+import { ScreenFrame } from '../doc-screen/screen-frame.js';
 import type { ScreenFieldsProps } from '../doc-screen/types.js';
 import { AdjustAssetCell, useNamed } from './adjust-parts.js';
 import { differenceOf, VALUE_ADJUSTMENT_KEY } from './adjust-model.js';
@@ -37,7 +29,16 @@ interface Defaults {
 export function ValueAdjustmentFields(props: ScreenFieldsProps): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
-  const { description, draft, onChange, problems, idPrefix, bar, refs, recordId } = props;
+  const {
+    description,
+    draft,
+    onChange,
+    problems,
+    idPrefix,
+    bar,
+    refs,
+    recordId,
+  } = props;
   const editing = Boolean(onChange);
   const cells = useScreenCells({
     typeKey: VALUE_ADJUSTMENT_KEY,
@@ -71,7 +72,10 @@ export function ValueAdjustmentFields(props: ScreenFieldsProps): ReactElement {
       apply({
         currentAssetValue: now,
         assetCategory: data.assetCategory ?? '',
-        differenceAmount: differenceOf(now, latest().values.newAssetValue ?? ''),
+        differenceAmount: differenceOf(
+          now,
+          latest().values.newAssetValue ?? '',
+        ),
         ...(latest().values.costCenter || !data.costCenter
           ? {}
           : { costCenter: data.costCenter }),
@@ -88,24 +92,34 @@ export function ValueAdjustmentFields(props: ScreenFieldsProps): ReactElement {
     values.assetCategory ?? '',
   );
 
-  const errors: DocError[] = Object.entries(problems).map(([path, message]) => ({
-    field: path,
-    label: `${cells.field(path) ? cells.label(path) : path}: ${message}`,
-  }));
+  const errors: DocError[] = Object.entries(problems).map(
+    ([path, message]) => ({
+      field: path,
+      label: `${cells.field(path) ? cells.label(path) : path}: ${message}`,
+    }),
+  );
 
   return (
-    <DocumentFrame
-      strip={editing ? <DocErrorStrip errors={errors} /> : null}
-      top={
-        <div className='grid min-w-0 gap-5'>
-          <DocGrid>
+    <ScreenFrame
+      cells={cells}
+      editing={editing}
+      problems={problems}
+      errors={errors}
+      saveLabel={t('accounting.assetAdjustScreen.save')}
+      bar={bar}
+      // Rule 37: four required fields, one row: the card, the day, the new value and the account that takes the difference.
+      band={[
+        {
+          name: 'asset',
+          label: cells.label('asset'),
+          text: refs?.asset?.[asset]?.name || asset,
+          node: (
             <DocField
               name='asset'
               label={cells.label('asset')}
               required={editing}
               view={!editing}
               htmlFor={`${idPrefix}-asset`}
-              span={2}
               error={problems.asset}
             >
               <AdjustAssetCell
@@ -122,95 +136,87 @@ export function ValueAdjustmentFields(props: ScreenFieldsProps): ReactElement {
                 }}
               />
             </DocField>
-            {categoryName ? (
-              <DocField
-                name='assetCategory'
-                label={cells.label('assetCategory')}
-                view
-                htmlFor={`${idPrefix}-assetCategory`}
-                span={2}
-              >
-                <p id={`${idPrefix}-assetCategory`} className='min-h-8 text-sm leading-8 break-words'>
-                  {categoryName}
-                </p>
-              </DocField>
-            ) : null}
-            {cells.head('date', { span: 2, required: true })}
-            {cells.head('financeBook', {
-              span: 2,
-              readOnly: saved,
-              after: (book) => {
-                if (asset) void read(asset, book);
-              },
-            })}
-          </DocGrid>
-          <DocSection title={t('accounting.assetAdjust.valueDetails')}>
-            <DocGrid>
-              {cells.head('currentAssetValue', {
-                span: 2,
+          ),
+        },
+        { name: 'date', options: { required: true } },
+        {
+          name: 'newAssetValue',
+          options: {
+            unit: 'money',
+            required: true,
+            after: (next) =>
+              // `latest` is refreshed after the render, so the value just typed is written again with the difference.
+              apply({
+                newAssetValue: next,
+                differenceAmount: differenceOf(
+                  latest().values.currentAssetValue ?? '',
+                  next,
+                ),
+              }),
+          },
+        },
+        { name: 'differenceAccount', options: { required: true } },
+      ]}
+      groups={[
+        {
+          key: 'money',
+          title: t('accounting.assetAdjust.valueDetails'),
+          summary: true,
+          fields: [
+            {
+              name: 'currentAssetValue',
+              options: {
                 unit: 'money',
                 readOnly: true,
                 keepEmpty: Boolean(asset),
-                error: failed ? t('accounting.assetAdjust.valueFailed') : undefined,
-              })}
-              {cells.head('newAssetValue', {
-                span: 2,
-                unit: 'money',
-                required: true,
-                after: (next) =>
-                  // `latest` is refreshed after the render, so the value just typed is written again with the difference.
-                  apply({
-                    newAssetValue: next,
-                    differenceAmount: differenceOf(
-                      latest().values.currentAssetValue ?? '',
-                      next,
+                error: failed
+                  ? t('accounting.assetAdjust.valueFailed')
+                  : undefined,
+              },
+            },
+            ...(values.newAssetValue
+              ? [
+                  {
+                    name: 'differenceAmount',
+                    options: { unit: 'money' as const, readOnly: true },
+                  },
+                ]
+              : []),
+          ],
+        },
+        {
+          key: 'accounting',
+          title: t('accountingDocument.screenGroups.accounting'),
+          fields: [
+            ...(categoryName
+              ? [
+                  {
+                    name: 'assetCategory',
+                    text: categoryName,
+                    node: (
+                      <ReadRow
+                        name='assetCategory'
+                        label={cells.label('assetCategory')}
+                      >
+                        {categoryName}
+                      </ReadRow>
                     ),
-                  }),
-              })}
-              {values.newAssetValue
-                ? cells.head('differenceAmount', {
-                    span: 2,
-                    unit: 'money',
-                    readOnly: true,
-                  })
-                : null}
-              {cells.head('differenceAccount', {
-                span: 2,
-                required: true,
-              })}
-            </DocGrid>
-          </DocSection>
-          <DocFold
-            title={t('accounting.assetAdjust.dimensions')}
-            summary={undefined}
-            defaultOpen={Boolean(values.costCenter) || Boolean(problems.costCenter)}
-            view={!editing}
-            empty={!values.costCenter}
-          >
-            <DocGrid>{cells.head('costCenter', { span: 2 })}</DocGrid>
-          </DocFold>
-        </div>
-      }
-      bar={
-        bar ? (
-          <DocBar
-            shortcuts={!bar.pageSaves}
-            edited={bar.edited}
-            errors={errors.length}
-            onNextError={() => {
-              const first = errors[0];
-              if (first) focusDocField(first.field);
-            }}
-            onDiscard={bar.onDiscard}
-            busy={bar.busy}
-            primary={{
-              label: t('accounting.assetAdjustScreen.save'),
-              shortcut: 'Ctrl S',
-              onSelect: bar.onSave,
-            }}
-          />
-        ) : undefined
-      }
+                  },
+                ]
+              : []),
+            {
+              name: 'financeBook',
+              options: {
+                readOnly: saved,
+                after: (book) => {
+                  if (asset) void read(asset, book);
+                },
+              },
+            },
+            'costCenter',
+          ],
+        },
+      ]}
     />
   );
 }

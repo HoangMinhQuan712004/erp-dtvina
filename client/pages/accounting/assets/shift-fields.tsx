@@ -3,14 +3,8 @@ import { Factory } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
 
 import {
-  DocBar,
-  DocErrorStrip,
   DocField,
-  DocGrid,
   DocLines,
-  DocSection,
-  DocumentFrame,
-  focusDocField,
   type DocError,
   type DocLineColumn,
 } from '#components/document-form';
@@ -23,6 +17,7 @@ import { formatAmount, type LineDraft } from '../../catalogs/form-model.js';
 import { LinkPicker } from '../../catalogs/link-picker.js';
 import { catalogModule } from '../../catalogs/modules.js';
 import { useScreenCells } from '../doc-screen/cells.js';
+import { ScreenFrame } from '../doc-screen/screen-frame.js';
 import type { ScreenFieldsProps } from '../doc-screen/types.js';
 import { useRecordTexts } from '../deferred/use-record-texts.js';
 import { AssetPicker, type PickedAsset } from './asset-picker.js';
@@ -190,12 +185,22 @@ export function ShiftFields(props: ScreenFieldsProps): ReactElement {
     ) : null;
   };
 
+  const assetText = nameOf('asset', asset) || labels[asset] || '';
   return (
-    <DocumentFrame
-      strip={editing ? <DocErrorStrip errors={errors} /> : null}
-      top={
-        <div className='grid min-w-0 gap-5'>
-          <DocGrid>
+    <ScreenFrame
+      cells={cells}
+      editing={editing}
+      problems={problems}
+      errors={errors}
+      saveLabel={t('accounting.assetShiftScreen.save')}
+      bar={bar}
+      // Rule 37: the card and its book are the required two, in one row.
+      band={[
+        {
+          name: 'asset',
+          label: cells.label('asset'),
+          text: assetText || (asset ? t('accounting.asset.title') : ''),
+          node: (
             <DocField
               name='asset'
               label={cells.label('asset')}
@@ -231,61 +236,34 @@ export function ShiftFields(props: ScreenFieldsProps): ReactElement {
                       aria-hidden
                       className='size-4 shrink-0 text-muted-foreground'
                     />
-                    {nameOf('asset', asset) ||
-                      labels[asset] ||
-                      t('accounting.asset.title')}
+                    {assetText || t('accounting.asset.title')}
                   </span>
                 </RecordLink>
               ) : null}
             </DocField>
-            {cells.head('financeBook', { span: 2, readOnly: saved })}
-          </DocGrid>
-          {saved ? (
-            <DocSection
-              title={t(
-                'accounting.assetShiftAllocation.lines.depreciationSchedule',
-              )}
-              count={rows.length}
-            >
-              <DocLines<Row>
-                mode={editing ? 'edit' : 'view'}
-                rows={rows.map((row) => ({ ...row, id: row.key }))}
-                columns={columns}
-                rowErrors={rowErrors}
-                renderCell={cell}
-                rowLabel={(row, index) =>
-                  `${index + 1}. ${dayText(row.values.scheduleDate ?? '')}`
-                }
-              />
-            </DocSection>
-          ) : editing ? (
-            <p
-              className='text-sm text-muted-foreground'
-              data-slot='shift-first-save'
-            >
-              {t('accounting.assetShiftScreen.firstSave')}
-            </p>
-          ) : null}
-        </div>
-      }
-      bar={
-        bar ? (
-          <DocBar
-            shortcuts={!bar.pageSaves}
-            edited={bar.edited}
-            errors={errors.length}
-            onNextError={() => {
-              const first = errors[0];
-              if (first) focusDocField(first.field);
-            }}
-            onDiscard={bar.onDiscard}
-            busy={bar.busy}
-            primary={{
-              label: t('accounting.assetShiftScreen.save'),
-              shortcut: 'Ctrl S',
-              onSelect: bar.onSave,
-            }}
+          ),
+        },
+        { name: 'financeBook', options: { readOnly: saved } },
+      ]}
+      lines={
+        saved ? (
+          <DocLines<Row>
+            mode={editing ? 'edit' : 'view'}
+            rows={rows.map((row) => ({ ...row, id: row.key }))}
+            columns={columns}
+            rowErrors={rowErrors}
+            renderCell={cell}
+            rowLabel={(row, index) =>
+              `${index + 1}. ${dayText(row.values.scheduleDate ?? '')}`
+            }
           />
+        ) : editing ? (
+          <p
+            className='text-sm text-muted-foreground'
+            data-slot='shift-first-save'
+          >
+            {t('accounting.assetShiftScreen.firstSave')}
+          </p>
         ) : undefined
       }
     />

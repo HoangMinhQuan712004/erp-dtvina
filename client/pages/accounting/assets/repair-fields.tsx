@@ -4,25 +4,20 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 
 import { useOptionNames } from '#components/accounting-report/filters';
 import {
-  DocBar,
-  DocErrorStrip,
   DocField,
-  DocFold,
   DocGrid,
   DocLines,
-  DocSection,
-  DocTotals,
-  DocumentFrame,
-  focusDocField,
   type DocError,
   type DocLineColumn,
 } from '#components/document-form';
+import { FigureRow, ReadRow } from '#components/record-frame/groups';
 import { COMPANY_CURRENCY } from '#hooks/use-currencies';
 import { useLatest } from '#hooks/use-latest';
 
 import { formatAmount, type LineDraft } from '../../catalogs/form-model.js';
 import { ChoiceField } from '../../catalogs/inputs.js';
 import { useScreenCells } from '../doc-screen/cells.js';
+import { ScreenFrame } from '../doc-screen/screen-frame.js';
 import type { ScreenFieldsProps } from '../doc-screen/types.js';
 import { NumberCell } from '../invoices/number-cell.js';
 import {
@@ -56,7 +51,17 @@ const INVOICE_ACCOUNTS = `documents/${REPAIR_KEY}/options/${REPAIR_INVOICES}.exp
 export function RepairFields(props: ScreenFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
-  const { description, draft, onChange, problems, idPrefix, bar, refs, recordId, record } = props;
+  const {
+    description,
+    draft,
+    onChange,
+    problems,
+    idPrefix,
+    bar,
+    refs,
+    recordId,
+    record,
+  } = props;
   const editing = Boolean(onChange);
   const cells = useScreenCells({
     typeKey: REPAIR_KEY,
@@ -92,8 +97,14 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
       live = false;
     };
   }, [api, asset]);
-  const [offers, setOffers] = useState<Readonly<Record<string, readonly Offer[]>>>({});
-  const invoices = [...new Set(rows.map((row) => row.values.purchaseInvoice ?? '').filter(Boolean))];
+  const [offers, setOffers] = useState<
+    Readonly<Record<string, readonly Offer[]>>
+  >({});
+  const invoices = [
+    ...new Set(
+      rows.map((row) => row.values.purchaseInvoice ?? '').filter(Boolean),
+    ),
+  ];
   const asked = useRef(new Set<string>());
   useEffect(() => {
     for (const invoice of invoices) {
@@ -102,18 +113,29 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
       void api
         .request<{ data: { accounts: Offer[] } }>({
           path: 'accounting/assetRepairs/purchaseInvoiceAccounts',
-          query: { purchaseInvoice: invoice, ...(recordId ? { exclude: recordId } : {}) },
+          query: {
+            purchaseInvoice: invoice,
+            ...(recordId ? { exclude: recordId } : {}),
+          },
         })
         .then(
-          ({ data }) => setOffers((held) => ({ ...held, [invoice]: data.accounts })),
+          ({ data }) =>
+            setOffers((held) => ({ ...held, [invoice]: data.accounts })),
           () => asked.current.delete(invoice),
         );
     }
   }, [api, invoices.join(','), recordId]); // eslint-disable-line react-hooks/exhaustive-deps -- `invoices` is rebuilt every render; its text is the dependency
-  const accountIds = [...new Set(Object.values(offers).flatMap((list) => list.map((item) => item.expenseAccount)))];
+  const accountIds = [
+    ...new Set(
+      Object.values(offers).flatMap((list) =>
+        list.map((item) => item.expenseAccount),
+      ),
+    ),
+  ];
   const accountNames = useOptionNames(INVOICE_ACCOUNTS, accountIds);
   const accountName = (id: string): string => {
-    const found = accountNames.get(id) as { name?: string; number?: string } | undefined;
+    const found = accountNames.get(id) as
+      { name?: string; number?: string } | undefined;
     return found ? [found.number, found.name].filter(Boolean).join(' ') : '';
   };
 
@@ -123,7 +145,10 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
   };
   const setRows = (next: readonly LineDraft[]): void => {
     const current = latest();
-    onChange?.({ ...current, lines: { ...current.lines, [REPAIR_INVOICES]: next } });
+    onChange?.({
+      ...current,
+      lines: { ...current.lines, [REPAIR_INVOICES]: next },
+    });
   };
   const update = (key: string, patch: Readonly<Record<string, string>>): void =>
     setRows(
@@ -132,19 +157,30 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
       ),
     );
 
-  const cost = rows.reduce((sum, row) => sum + Number(row.values.repairCost || 0), 0);
-  const rules = repairRules(values, { saved, fullyDepreciated: cardStatus === 'fullyDepreciated' }, cost);
+  const cost = rows.reduce(
+    (sum, row) => sum + Number(row.values.repairCost || 0),
+    0,
+  );
+  const rules = repairRules(
+    values,
+    { saved, fullyDepreciated: cardStatus === 'fullyDepreciated' },
+    cost,
+  );
   const downtime = downtimeOf(values);
 
-  const errors: DocError[] = Object.entries(problems).map(([path, message]) => ({
-    field: path,
-    label: `${cells.field(path) ? cells.label(path) : t('accounting.assetRepair.lines.invoices')}: ${message}`,
-  }));
+  const errors: DocError[] = Object.entries(problems).map(
+    ([path, message]) => ({
+      field: path,
+      label: `${cells.field(path) ? cells.label(path) : t('accounting.assetRepair.lines.invoices')}: ${message}`,
+    }),
+  );
   const rowErrors = useMemo(() => {
     const found: Record<string, string> = {};
     rows.forEach((row, index) => {
       const prefix = `lines.${REPAIR_INVOICES}.${index}.`;
-      const first = Object.entries(problems).find(([path]) => path.startsWith(prefix));
+      const first = Object.entries(problems).find(([path]) =>
+        path.startsWith(prefix),
+      );
       if (first) found[row.key] = first[1];
     });
     return found;
@@ -174,9 +210,15 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
   const money = (value: number | string): string =>
     formatAmount(String(value), i18n.language);
 
-  const cell = (row: Row, column: DocLineColumn, index: number): ReactElement | null => {
+  const cell = (
+    row: Row,
+    column: DocLineColumn,
+    index: number,
+  ): ReactElement | null => {
     const value = row.values[column.key] ?? '';
-    const invalid = Boolean(problems[`lines.${REPAIR_INVOICES}.${index}.${column.key}`]);
+    const invalid = Boolean(
+      problems[`lines.${REPAIR_INVOICES}.${index}.${column.key}`],
+    );
     const id = `${idPrefix}-${REPAIR_INVOICES}-${index}-${column.key}`;
     const invoice = row.values.purchaseInvoice ?? '';
     const list = offers[invoice] ?? [];
@@ -193,7 +235,12 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
           invalid={invalid}
           onPick={(next) => {
             // asset_repair.js `purchase_invoice`: a new invoice clears the account and the cost.
-            if (next !== value) update(row.key, { purchaseInvoice: next, expenseAccount: '', repairCost: '' });
+            if (next !== value)
+              update(row.key, {
+                purchaseInvoice: next,
+                expenseAccount: '',
+                repairCost: '',
+              });
           }}
         />
       ) : value ? (
@@ -223,7 +270,10 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
                 const found = list.find((item) => item.expenseAccount === next);
                 update(row.key, {
                   expenseAccount: next,
-                  repairCost: found && found.available > 0 ? String(found.available) : '0',
+                  repairCost:
+                    found && found.available > 0
+                      ? String(found.available)
+                      : '0',
                 });
               }}
             />
@@ -244,44 +294,91 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
         className='pointer-coarse:h-11'
       />
     ) : (
-      <span className='whitespace-nowrap tabular-nums'>{money(value || 0)}</span>
+      <span className='whitespace-nowrap tabular-nums'>
+        {money(value || 0)}
+      </span>
     );
   };
 
   const invoiceTable =
     rows.length || editing ? (
-      <DocSection title={t('accounting.assetRepair.lines.invoices')} count={rows.length}>
-        <DocLines<Row>
-          mode={editing ? 'edit' : 'view'}
-          rows={rows.map((row) => ({ ...row, id: row.key }))}
-          columns={columns}
-          addLabel={t('accounting.assetRepairScreen.addInvoice')}
-          onAdd={
-            editing
-              ? () => setRows([...rows, { key: `new-${Date.now()}-${rows.length}`, values: {} }])
-              : undefined
-          }
-          onRemove={editing ? (row) => setRows(rows.filter((item) => item.key !== row.id)) : undefined}
-          rowErrors={rowErrors}
-          rowLabel={(_row, index) => t('accounting.assetRepairScreen.row', { index: index + 1 })}
-          renderCell={(row, column, index) => cell(row, column, index)}
-        />
-      </DocSection>
+      <DocLines<Row>
+        mode={editing ? 'edit' : 'view'}
+        rows={rows.map((row) => ({ ...row, id: row.key }))}
+        columns={columns}
+        addLabel={t('accounting.assetRepairScreen.addInvoice')}
+        onAdd={
+          editing
+            ? () =>
+                setRows([
+                  ...rows,
+                  { key: `new-${Date.now()}-${rows.length}`, values: {} },
+                ])
+            : undefined
+        }
+        onRemove={
+          editing
+            ? (row) => setRows(rows.filter((item) => item.key !== row.id))
+            : undefined
+        }
+        rowErrors={rowErrors}
+        rowLabel={(_row, index) =>
+          t('accounting.assetRepairScreen.row', { index: index + 1 })
+        }
+        renderCell={(row, column, index) => cell(row, column, index)}
+      />
     ) : null;
 
+  const dateCell = (
+    name: 'failureDate' | 'completionDate',
+    required: boolean,
+  ) => (
+    <DocField
+      name={name}
+      label={cells.label(name)}
+      required={editing && required}
+      view={!editing}
+      htmlFor={`${idPrefix}-${name}`}
+      error={problems[name]}
+    >
+      <DateTimeCell
+        id={`${idPrefix}-${name}`}
+        label={cells.label(name)}
+        value={values[name] ?? ''}
+        invalid={Boolean(problems[name])}
+        onChange={editing ? (next) => apply({ [name]: next }) : undefined}
+      />
+    </DocField>
+  );
+  const totalText = `${money(saved && !editing && (typeof record?.totalRepairCost === 'string' || typeof record?.totalRepairCost === 'number') ? String(record.totalRepairCost) : cost)} ${COMPANY_CURRENCY}`;
+  const picked = (name: string) => {
+    const option = cells
+      .field(name)
+      ?.options?.find((item) => item.value === values[name]);
+    return option ? t(option.title) : '';
+  };
+
   return (
-    <DocumentFrame
-      strip={editing ? <DocErrorStrip errors={errors} /> : null}
-      top={
-        <div className='grid min-w-0 gap-5'>
-          <DocGrid>
+    <ScreenFrame
+      cells={cells}
+      editing={editing}
+      problems={problems}
+      errors={errors}
+      saveLabel={t('accounting.assetAdjustScreen.save')}
+      bar={bar}
+      // Rule 37: the card, the state of the repair (the kind choice), when it failed and, once completed, when it was finished.
+      band={[
+        {
+          name: 'asset',
+          label: cells.label('asset'),
+          text: refs?.asset?.[asset]?.name || asset,
+          node: (
             <DocField
               name='asset'
               label={cells.label('asset')}
               required={editing}
               view={!editing}
               htmlFor={`${idPrefix}-asset`}
-              span={2}
               error={problems.asset}
             >
               <AdjustAssetCell
@@ -294,13 +391,19 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
                 onPick={(picked) => picked && apply({ asset: picked.id })}
               />
             </DocField>
+          ),
+        },
+        {
+          name: 'repairStatus',
+          label: cells.label('repairStatus'),
+          text: picked('repairStatus'),
+          node: (
             <DocField
               name='repairStatus'
               label={cells.label('repairStatus')}
               required={editing}
               view={!editing}
               htmlFor={`${idPrefix}-repairStatus`}
-              span={2}
               error={problems.repairStatus}
             >
               {cells.control('repairStatus', {
@@ -312,117 +415,95 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
                 },
               })}
             </DocField>
-            <DocField
-              name='failureDate'
-              label={cells.label('failureDate')}
-              required={editing}
-              view={!editing}
-              htmlFor={`${idPrefix}-failureDate`}
-              span={2}
-              error={problems.failureDate}
-            >
-              <DateTimeCell
-                id={`${idPrefix}-failureDate`}
-                label={cells.label('failureDate')}
-                value={values.failureDate ?? ''}
-                invalid={Boolean(problems.failureDate)}
-                onChange={editing ? (next) => apply({ failureDate: next }) : undefined}
+          ),
+        },
+        {
+          name: 'failureDate',
+          label: cells.label('failureDate'),
+          text: values.failureDate,
+          node: dateCell('failureDate', true),
+        },
+        ...(rules.completionShown
+          ? [
+              {
+                name: 'completionDate',
+                label: cells.label('completionDate'),
+                text: values.completionDate,
+                node: dateCell('completionDate', rules.completionRequired),
+              },
+            ]
+          : []),
+      ]}
+      groups={[
+        {
+          key: 'money',
+          title: t('accountingDocument.screenGroups.money'),
+          summary: true,
+          filled: Boolean(cost || record?.totalRepairCost),
+          node:
+            cost || record?.totalRepairCost ? (
+              <FigureRow
+                big
+                name='total'
+                label={t('accounting.assetRepair.fields.totalRepairCost')}
+                value={totalText}
               />
-            </DocField>
-            {rules.completionShown ? (
-              <DocField
-                name='completionDate'
-                label={cells.label('completionDate')}
-                required={editing && rules.completionRequired}
-                view={!editing}
-                htmlFor={`${idPrefix}-completionDate`}
-                span={2}
-                error={problems.completionDate}
-              >
-                <DateTimeCell
-                  id={`${idPrefix}-completionDate`}
-                  label={cells.label('completionDate')}
-                  value={values.completionDate ?? ''}
-                  invalid={Boolean(problems.completionDate)}
-                  onChange={editing ? (next) => apply({ completionDate: next }) : undefined}
-                />
-              </DocField>
-            ) : null}
-            {downtime ? (
-              <DocField
-                name='downtime'
-                label={cells.label('downtime')}
-                view
-                htmlFor={`${idPrefix}-downtime`}
-                span={2}
-              >
-                <p id={`${idPrefix}-downtime`} className='min-h-8 text-sm leading-8 tabular-nums'>
-                  {t('accounting.assetRepairScreen.hours', { hours: money(downtime) })}
-                </p>
-              </DocField>
-            ) : null}
-          </DocGrid>
-          <DocSection title={t('accounting.assetRepairScreen.what')}>
-            <DocGrid>
-              {cells.head('description', { span: 2, rows: 4 })}
-              {cells.head('actionsPerformed', { span: 2, rows: 4 })}
-            </DocGrid>
-          </DocSection>
+            ) : null,
+        },
+        {
+          key: 'time',
+          title: t('accounting.assetRepairScreen.time'),
+          filled: Boolean(downtime),
+          node: downtime ? (
+            <ReadRow name='downtime' label={cells.label('downtime')}>
+              {t('accounting.assetRepairScreen.hours', {
+                hours: money(downtime),
+              })}
+            </ReadRow>
+          ) : null,
+        },
+        ...(rules.capitalizeShown
+          ? [
+              {
+                key: 'capitalize',
+                title: t('accounting.assetRepairScreen.capitalize'),
+                fields: [
+                  {
+                    name: 'capitalizeRepairCost',
+                    switch: true as const,
+                    options: { readOnly: rules.capitalizeLocked },
+                  },
+                  ...(rules.lifeShown
+                    ? [
+                        {
+                          name: 'increaseInAssetLife',
+                          options: { unit: 'rate' as const },
+                        },
+                      ]
+                    : []),
+                ],
+              },
+            ]
+          : []),
+        {
+          key: 'dimensions',
+          title: t('accounting.assetAdjust.dimensions'),
+          fields: ['costCenter', 'project'],
+        },
+      ]}
+      lines={
+        <div className='grid min-w-0 gap-4' data-slot='repair-lines'>
           {invoiceTable}
-          {rules.capitalizeShown ? (
-            <DocSection title={t('accounting.assetRepairScreen.capitalize')}>
-              <DocGrid>
-                {cells.headSwitch('capitalizeRepairCost', {
-                  span: 2,
-                  readOnly: rules.capitalizeLocked,
-                })}
-                {rules.lifeShown
-                  ? cells.head('increaseInAssetLife', { span: 2, unit: 'rate' })
-                  : null}
-              </DocGrid>
-            </DocSection>
-          ) : null}
-          <DocFold
-            title={t('accounting.assetAdjust.dimensions')}
-            summary={undefined}
-            defaultOpen={Boolean(values.costCenter || values.project)}
-            view={!editing}
-            empty={!values.costCenter && !values.project}
-          >
+          <section className='grid gap-2'>
+            <h3 className='text-sm font-semibold'>
+              {t('accounting.assetRepairScreen.what')}
+            </h3>
             <DocGrid>
-              {cells.head('costCenter', { span: 2 })}
-              {cells.head('project', { span: 2 })}
+              {cells.head('description', { span: 4, rows: 2 })}
+              {cells.head('actionsPerformed', { span: 4, rows: 2 })}
             </DocGrid>
-          </DocFold>
+          </section>
         </div>
-      }
-      totals={
-        cost || record?.totalRepairCost ? (
-          <DocTotals
-            label={t('accounting.assetRepair.fields.totalRepairCost')}
-            total={`${money(saved && !editing && (typeof record?.totalRepairCost === 'string' || typeof record?.totalRepairCost === 'number') ? String(record.totalRepairCost) : cost)} ${COMPANY_CURRENCY}`}
-          />
-        ) : undefined
-      }
-      bar={
-        bar ? (
-          <DocBar
-            shortcuts={!bar.pageSaves}
-            edited={bar.edited}
-            errors={errors.length}
-            onNextError={() => {
-              const first = errors[0];
-              if (first) focusDocField(first.field);
-            }}
-            onDiscard={bar.onDiscard}
-            busy={bar.busy}
-            primary={{
-              label: t('accounting.assetAdjustScreen.save'),
-              shortcut: 'Ctrl S',
-              onSelect: bar.onSave,
-            }}
-          />
-        ) : undefined
       }
     />
   );

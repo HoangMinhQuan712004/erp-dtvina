@@ -16,6 +16,7 @@ export const messages = {
     save: 'Ctrl S saves',
   },
   screenGroups: {
+    maintenance: 'Maintenance',
     money: 'Money',
     accounting: 'Accounting',
     other: 'More',

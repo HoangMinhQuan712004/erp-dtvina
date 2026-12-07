@@ -4,19 +4,13 @@ import { useMemo, useState, type ReactElement } from 'react';
 
 import { useOptionNames } from '#components/accounting-report/filters';
 import {
-  DocBar,
-  DocErrorStrip,
   DocField,
-  DocFold,
   DocGrid,
   DocLines,
-  DocSection,
-  DocTotals,
-  DocumentFrame,
-  focusDocField,
   type DocError,
   type DocLineColumn,
 } from '#components/document-form';
+import { FigureRow } from '#components/record-frame/groups';
 import { COMPANY_CURRENCY } from '#hooks/use-currencies';
 import { useLatest } from '#hooks/use-latest';
 
@@ -25,6 +19,7 @@ import { formatAmount, type LineDraft } from '../../catalogs/form-model.js';
 import { LinkPicker } from '../../catalogs/link-picker.js';
 import { catalogModule } from '../../catalogs/modules.js';
 import { useScreenCells } from '../doc-screen/cells.js';
+import { ScreenFrame } from '../doc-screen/screen-frame.js';
 import type { ScreenFieldsProps } from '../doc-screen/types.js';
 import { NumberCell } from '../invoices/number-cell.js';
 import {
@@ -60,7 +55,17 @@ const ACCOUNT_SOURCE = `documents/${CAPITALIZATION_KEY}/options/${CAPITALIZATION
 export function CapitalizationFields(props: ScreenFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
-  const { description, draft, onChange, problems, idPrefix, bar, refs, recordId, record } = props;
+  const {
+    description,
+    draft,
+    onChange,
+    problems,
+    idPrefix,
+    bar,
+    refs,
+    recordId,
+    record,
+  } = props;
   const editing = Boolean(onChange);
   const cells = useScreenCells({
     typeKey: CAPITALIZATION_KEY,
@@ -95,7 +100,9 @@ export function CapitalizationFields(props: ScreenFieldsProps): ReactElement {
     setLines(
       key,
       (latest().lines[key] ?? []).map((row) =>
-        row.key === rowKey ? { ...row, values: { ...row.values, ...patch } } : row,
+        row.key === rowKey
+          ? { ...row, values: { ...row.values, ...patch } }
+          : row,
       ),
     );
 
@@ -126,11 +133,14 @@ export function CapitalizationFields(props: ScreenFieldsProps): ReactElement {
   };
 
   const accountIds = [
-    ...new Set(assets.map((row) => row.values.fixedAssetAccount ?? '').filter(Boolean)),
+    ...new Set(
+      assets.map((row) => row.values.fixedAssetAccount ?? '').filter(Boolean),
+    ),
   ];
   const accountNames = useOptionNames(ACCOUNT_SOURCE, accountIds);
   const accountName = (id: string): string => {
-    const found = accountNames.get(id) as { name?: string; number?: string } | undefined;
+    const found = accountNames.get(id) as
+      { name?: string; number?: string } | undefined;
     return found ? [found.number, found.name].filter(Boolean).join(' ') : '';
   };
   const targetAccount = useNamed(
@@ -138,18 +148,26 @@ export function CapitalizationFields(props: ScreenFieldsProps): ReactElement {
     values.targetFixedAssetAccount ?? '',
   );
 
-  const money = (value: number | string): string => formatAmount(String(value), i18n.language);
+  const money = (value: number | string): string =>
+    formatAmount(String(value), i18n.language);
   const totals = capitalizationTotals(assets, services);
 
-  const errors: DocError[] = Object.entries(problems).map(([path, message]) => ({
-    field: path,
-    label: `${cells.field(path) ? cells.label(path) : lineLabel(path, t)}: ${message}`,
-  }));
-  const rowErrorsOf = (key: string, rows: readonly LineDraft[]): Record<string, string> => {
+  const errors: DocError[] = Object.entries(problems).map(
+    ([path, message]) => ({
+      field: path,
+      label: `${cells.field(path) ? cells.label(path) : lineLabel(path, t)}: ${message}`,
+    }),
+  );
+  const rowErrorsOf = (
+    key: string,
+    rows: readonly LineDraft[],
+  ): Record<string, string> => {
     const found: Record<string, string> = {};
     rows.forEach((row, index) => {
       const prefix = `lines.${key}.${index}.`;
-      const first = Object.entries(problems).find(([path]) => path.startsWith(prefix));
+      const first = Object.entries(problems).find(([path]) =>
+        path.startsWith(prefix),
+      );
       if (first) found[row.key] = first[1];
     });
     return found;
@@ -222,9 +240,15 @@ export function CapitalizationFields(props: ScreenFieldsProps): ReactElement {
     },
   ];
 
-  const assetCell = (row: Row, column: DocLineColumn, index: number): ReactElement | null => {
+  const assetCell = (
+    row: Row,
+    column: DocLineColumn,
+    index: number,
+  ): ReactElement | null => {
     const value = row.values[column.key] ?? '';
-    const invalid = Boolean(problems[`lines.${CAPITALIZATION_ASSETS}.${index}.${column.key}`]);
+    const invalid = Boolean(
+      problems[`lines.${CAPITALIZATION_ASSETS}.${index}.${column.key}`],
+    );
     const id = `${idPrefix}-${CAPITALIZATION_ASSETS}-${index}-${column.key}`;
     if (column.key === 'asset')
       return (
@@ -236,7 +260,12 @@ export function CapitalizationFields(props: ScreenFieldsProps): ReactElement {
             scope='consumable'
             editing={editing}
             invalid={invalid}
-            exclude={[target, ...assets.filter((item) => item.key !== row.key).map((item) => item.values.asset ?? '')]}
+            exclude={[
+              target,
+              ...assets
+                .filter((item) => item.key !== row.key)
+                .map((item) => item.values.asset ?? ''),
+            ]}
             onPick={(picked) => {
               if (!picked) return;
               update(CAPITALIZATION_ASSETS, row.key, { asset: picked.id });
@@ -251,15 +280,23 @@ export function CapitalizationFields(props: ScreenFieldsProps): ReactElement {
         </div>
       );
     if (column.key === 'fixedAssetAccount')
-      return value ? <span className='break-words'>{accountName(value)}</span> : null;
+      return value ? (
+        <span className='break-words'>{accountName(value)}</span>
+      ) : null;
     return value ? (
       <span className='whitespace-nowrap tabular-nums'>{money(value)}</span>
     ) : null;
   };
 
-  const serviceCell = (row: Row, column: DocLineColumn, index: number): ReactElement | null => {
+  const serviceCell = (
+    row: Row,
+    column: DocLineColumn,
+    index: number,
+  ): ReactElement | null => {
     const value = row.values[column.key] ?? '';
-    const invalid = Boolean(problems[`lines.${CAPITALIZATION_SERVICES}.${index}.${column.key}`]);
+    const invalid = Boolean(
+      problems[`lines.${CAPITALIZATION_SERVICES}.${index}.${column.key}`],
+    );
     const id = `${idPrefix}-${CAPITALIZATION_SERVICES}-${index}-${column.key}`;
     if (column.key === 'itemCode' || column.key === 'expenseAccount') {
       const catalog = column.key === 'itemCode' ? 'item' : 'account';
@@ -275,7 +312,11 @@ export function CapitalizationFields(props: ScreenFieldsProps): ReactElement {
           value={value || null}
           selected={value ? refs?.[catalog]?.[value] : undefined}
           disabled={!editing}
-          onChange={(next) => update(CAPITALIZATION_SERVICES, row.key, { [column.key]: next ?? '' })}
+          onChange={(next) =>
+            update(CAPITALIZATION_SERVICES, row.key, {
+              [column.key]: next ?? '',
+            })
+          }
           icon={CATALOG_ICONS[catalog]}
           tone={catalogModule('accounting').tone}
           clearable={false}
@@ -293,14 +334,18 @@ export function CapitalizationFields(props: ScreenFieldsProps): ReactElement {
       <NumberCell
         id={id}
         value={value}
-        onChange={(next) => update(CAPITALIZATION_SERVICES, row.key, { [column.key]: next })}
+        onChange={(next) =>
+          update(CAPITALIZATION_SERVICES, row.key, { [column.key]: next })
+        }
         unit={column.key === 'qty' ? 'number' : 'money'}
         label={column.header}
         invalid={invalid}
         className='pointer-coarse:h-11'
       />
     ) : (
-      <span className='whitespace-nowrap tabular-nums'>{money(value || 0)}</span>
+      <span className='whitespace-nowrap tabular-nums'>
+        {money(value || 0)}
+      </span>
     );
   };
 
@@ -309,7 +354,11 @@ export function CapitalizationFields(props: ScreenFieldsProps): ReactElement {
     rows: readonly LineDraft[],
     columns: readonly DocLineColumn[],
     rowErrors: Record<string, string>,
-    cell: (row: Row, column: DocLineColumn, index: number) => ReactElement | null,
+    cell: (
+      row: Row,
+      column: DocLineColumn,
+      index: number,
+    ) => ReactElement | null,
     addLabel: string,
     rowLabel: string,
     fresh: Record<string, string>,
@@ -321,10 +370,25 @@ export function CapitalizationFields(props: ScreenFieldsProps): ReactElement {
       addLabel={addLabel}
       onAdd={
         editing
-          ? () => setLines(key, [...rows, { key: `new-${Date.now()}-${rows.length}`, values: { ...fresh } }])
+          ? () =>
+              setLines(key, [
+                ...rows,
+                {
+                  key: `new-${Date.now()}-${rows.length}`,
+                  values: { ...fresh },
+                },
+              ])
           : undefined
       }
-      onRemove={editing ? (row) => setLines(key, rows.filter((item) => item.key !== row.id)) : undefined}
+      onRemove={
+        editing
+          ? (row) =>
+              setLines(
+                key,
+                rows.filter((item) => item.key !== row.id),
+              )
+          : undefined
+      }
       rowErrors={rowErrors}
       rowLabel={(_row, index) => t(rowLabel, { index: index + 1 })}
       renderCell={(row, column, index) => cell(row, column, index)}
@@ -332,11 +396,20 @@ export function CapitalizationFields(props: ScreenFieldsProps): ReactElement {
   );
 
   return (
-    <DocumentFrame
-      strip={editing ? <DocErrorStrip errors={errors} /> : null}
-      top={
-        <div className='grid min-w-0 gap-5'>
-          <DocGrid>
+    <ScreenFrame
+      cells={cells}
+      editing={editing}
+      problems={problems}
+      errors={errors}
+      saveLabel={t('accounting.assetAdjustScreen.save')}
+      bar={bar}
+      // Rule 37: the composite card and the day are the required two, in one row.
+      band={[
+        {
+          name: 'targetAsset',
+          label: cells.label('targetAsset'),
+          text: refs?.asset?.[target]?.name || target,
+          node: (
             <DocField
               name='targetAsset'
               label={cells.label('targetAsset')}
@@ -356,26 +429,70 @@ export function CapitalizationFields(props: ScreenFieldsProps): ReactElement {
                 onPick={(picked) => picked && apply({ targetAsset: picked.id })}
               />
             </DocField>
-            {cells.head('postingDate', { span: 2, required: true })}
-            {targetAccount ? (
-              <DocField
-                name='targetFixedAssetAccount'
-                label={cells.label('targetFixedAssetAccount')}
-                view
-                htmlFor={`${idPrefix}-targetFixedAssetAccount`}
-                span={2}
-              >
-                <p
-                  id={`${idPrefix}-targetFixedAssetAccount`}
-                  className='min-h-8 text-sm leading-8 break-words'
-                >
-                  {targetAccount}
-                </p>
-              </DocField>
-            ) : null}
-          </DocGrid>
+          ),
+        },
+        { name: 'postingDate', options: { required: true } },
+      ]}
+      groups={[
+        {
+          key: 'money',
+          title: t('accountingDocument.screenGroups.money'),
+          summary: true,
+          filled: Boolean(totals.total || record?.totalValue),
+          node:
+            totals.total || record?.totalValue ? (
+              <>
+                <FigureRow
+                  big
+                  name='total'
+                  label={t('accounting.assetCapitalization.fields.totalValue')}
+                  value={`${money(plainNumber(totals.total))} ${COMPANY_CURRENCY}`}
+                />
+                {totals.assets ? (
+                  <FigureRow
+                    name='assets'
+                    label={t(
+                      'accounting.assetCapitalization.fields.assetItemsTotal',
+                    )}
+                    value={`${money(plainNumber(totals.assets))} ${COMPANY_CURRENCY}`}
+                  />
+                ) : null}
+                {totals.services ? (
+                  <FigureRow
+                    name='services'
+                    label={t(
+                      'accounting.assetCapitalization.fields.serviceItemsTotal',
+                    )}
+                    value={`${money(plainNumber(totals.services))} ${COMPANY_CURRENCY}`}
+                  />
+                ) : null}
+              </>
+            ) : null,
+        },
+        {
+          key: 'accounting',
+          title: t('accountingDocument.screenGroups.accounting'),
+          filled: Boolean(targetAccount),
+          fields: ['costCenter', 'project'],
+        },
+        ...(targetAccount
+          ? [
+              {
+                key: 'targetAccount',
+                title: cells.label('targetFixedAssetAccount'),
+                filled: true,
+                node: <p className='text-sm break-words'>{targetAccount}</p>,
+              },
+            ]
+          : []),
+      ]}
+      lines={
+        <div className='grid min-w-0 gap-4' data-slot='capitalization-lines'>
           {assets.length || editing ? (
-            <DocSection title={t('accounting.assetCapitalization.lines.assetItems')} count={assets.length}>
+            <section className='grid gap-2'>
+              <h3 className='text-sm font-semibold'>
+                {t('accounting.assetCapitalization.lines.assetItems')}
+              </h3>
               {table(
                 CAPITALIZATION_ASSETS,
                 assets,
@@ -391,15 +508,20 @@ export function CapitalizationFields(props: ScreenFieldsProps): ReactElement {
                   span: 2,
                   after: () => {
                     // `finance_book`: every row asks again, the value left is the one of that book.
-                    for (const row of latest().lines[CAPITALIZATION_ASSETS] ?? [])
-                      if (row.values.asset) void readRow(row.key, row.values.asset);
+                    for (const row of latest().lines[CAPITALIZATION_ASSETS] ??
+                      [])
+                      if (row.values.asset)
+                        void readRow(row.key, row.values.asset);
                   },
                 })}
               </DocGrid>
-            </DocSection>
+            </section>
           ) : null}
           {services.length || editing ? (
-            <DocSection title={t('accounting.assetCapitalization.lines.serviceItems')} count={services.length}>
+            <section className='grid gap-2'>
+              <h3 className='text-sm font-semibold'>
+                {t('accounting.assetCapitalization.lines.serviceItems')}
+              </h3>
               {table(
                 CAPITALIZATION_SERVICES,
                 services,
@@ -410,69 +532,9 @@ export function CapitalizationFields(props: ScreenFieldsProps): ReactElement {
                 'accounting.assetCapitalizationScreen.serviceRow',
                 { qty: '1' },
               )}
-            </DocSection>
+            </section>
           ) : null}
-          <DocFold
-            title={t('accounting.assetAdjust.dimensions')}
-            summary={undefined}
-            defaultOpen={Boolean(values.costCenter || values.project)}
-            view={!editing}
-            empty={!values.costCenter && !values.project}
-          >
-            <DocGrid>
-              {cells.head('costCenter', { span: 2 })}
-              {cells.head('project', { span: 2 })}
-            </DocGrid>
-          </DocFold>
         </div>
-      }
-      totals={
-        totals.total || record?.totalValue ? (
-          <DocTotals
-            label={t('accounting.assetCapitalization.fields.totalValue')}
-            total={`${money(plainNumber(totals.total))} ${COMPANY_CURRENCY}`}
-            lines={[
-              ...(totals.assets
-                ? [
-                    {
-                      key: 'assets',
-                      label: t('accounting.assetCapitalization.fields.assetItemsTotal'),
-                      value: `${money(plainNumber(totals.assets))} ${COMPANY_CURRENCY}`,
-                    },
-                  ]
-                : []),
-              ...(totals.services
-                ? [
-                    {
-                      key: 'services',
-                      label: t('accounting.assetCapitalization.fields.serviceItemsTotal'),
-                      value: `${money(plainNumber(totals.services))} ${COMPANY_CURRENCY}`,
-                    },
-                  ]
-                : []),
-            ]}
-          />
-        ) : undefined
-      }
-      bar={
-        bar ? (
-          <DocBar
-            shortcuts={!bar.pageSaves}
-            edited={bar.edited}
-            errors={errors.length}
-            onNextError={() => {
-              const first = errors[0];
-              if (first) focusDocField(first.field);
-            }}
-            onDiscard={bar.onDiscard}
-            busy={bar.busy}
-            primary={{
-              label: t('accounting.assetAdjustScreen.save'),
-              shortcut: 'Ctrl S',
-              onSelect: bar.onSave,
-            }}
-          />
-        ) : undefined
       }
     />
   );

@@ -3,15 +3,8 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { Factory } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 
-import {
-  DocBar,
-  DocErrorStrip,
-  DocField,
-  DocGrid,
-  DocumentFrame,
-  focusDocField,
-  type DocError,
-} from '#components/document-form';
+import { DocField, DocGrid, type DocError } from '#components/document-form';
+import { ReadRow } from '#components/record-frame/groups';
 import { RecordLink } from '#components/record-link';
 import { dayText } from '#lib/day-text';
 
@@ -19,6 +12,7 @@ import { ChoiceField } from '../../catalogs/inputs.js';
 import { PersonCell } from '../assets/people.js';
 import { useRecordTexts } from '../deferred/use-record-texts.js';
 import { useScreenCells } from '../doc-screen/cells.js';
+import { ScreenFrame, type FrameField } from '../doc-screen/screen-frame.js';
 import { textOf } from '../doc-screen/text.js';
 import type { ScreenFieldsProps } from '../doc-screen/types.js';
 import { AfterApprovalField } from './after-approval.js';
@@ -123,41 +117,89 @@ export function LogFields(props: ScreenFieldsProps): ReactElement {
   );
 
   // What the server fetches from the maintenance and the task is read as text in every state, so a draft does not show it as boxes to fill.
-  const fetched = (name: string, span: 1 | 2 | 4 = 1): ReactElement => {
+  const fetchedText = (name: string): string => {
     const field = cells.field(name);
     const value = values[name] ?? '';
     const option =
       field?.type === 'choice'
         ? field.options?.find((item) => item.value === value)
         : undefined;
-    const text = option
+    return option
       ? t(option.title)
       : field?.type === 'date' && value
         ? dayText(value)
         : value;
-    return (
-      <DocField name={name} label={cells.label(name)} view span={span}>
-        <p className='min-h-8 text-sm leading-8 break-words whitespace-pre-wrap'>
-          {text}
-        </p>
+  };
+  const fetched = (name: string): FrameField => ({
+    name,
+    text: fetchedText(name),
+    node: (
+      <ReadRow name={name} label={cells.label(name)}>
+        {fetchedText(name)}
+      </ReadRow>
+    ),
+  });
+  const assetFact: FrameField = {
+    name: 'asset',
+    text: asset
+      ? texts.get(`asset:${asset}`) || t('accounting.asset.title')
+      : '',
+    node: (
+      <ReadRow name='asset' label={cells.label('asset')}>
+        {asset ? (
+          <RecordLink to={`/accounting/assets/${encodeURIComponent(asset)}`}>
+            <span className='inline-flex min-w-0 items-center gap-1.5 break-words'>
+              <Factory
+                aria-hidden
+                className='size-4 shrink-0 text-muted-foreground'
+              />
+              {texts.get(`asset:${asset}`) || t('accounting.asset.title')}
+            </span>
+          </RecordLink>
+        ) : null}
+      </ReadRow>
+    ),
+  };
+  const assigneeFact: FrameField = {
+    name: 'assignee',
+    text: values.assignee,
+    node: (
+      <DocField name='assignee' label={cells.label('assignee')} view>
+        {values.assignee ? (
+          <PersonCell
+            id={`${idPrefix}-assignee`}
+            label={cells.label('assignee')}
+            value={values.assignee}
+            {...(people ? { names: people } : {})}
+            source={`documents/${LOG_KEY}/options/assignee`}
+          />
+        ) : null}
       </DocField>
-    );
+    ),
   };
 
   return (
-    <DocumentFrame
-      strip={editing ? <DocErrorStrip errors={errors} /> : null}
-      top={
-        <div className='grid min-w-0 gap-5'>
-          <DocGrid>
-            {cells.head('assetMaintenance', { span: 2, readOnly: saved })}
+    <ScreenFrame
+      cells={cells}
+      editing={editing}
+      problems={problems}
+      errors={errors}
+      saveLabel={t('accounting.assetMaintenanceLogScreen.save')}
+      bar={bar}
+      // Rule 37: the maintenance, its task and the state (a select) are the required three, in one row.
+      band={[
+        { name: 'assetMaintenance', options: { readOnly: saved } },
+        {
+          name: 'task',
+          label: cells.label('task'),
+          text: values.taskName,
+          node: (
             <DocField
               name='task'
               label={cells.label('task')}
               required={editing && !saved}
               view={!editing || saved}
               htmlFor={`${idPrefix}-task`}
-              span={2}
               error={problems.task}
             >
               {editing && !saved ? (
@@ -177,56 +219,63 @@ export function LogFields(props: ScreenFieldsProps): ReactElement {
                 </p>
               )}
             </DocField>
-            {saved ? (
-              <>
-                <DocField
-                  name='asset'
-                  label={cells.label('asset')}
-                  view
-                  span={2}
-                >
-                  {asset ? (
-                    <RecordLink
-                      to={`/accounting/assets/${encodeURIComponent(asset)}`}
-                    >
-                      <span className='inline-flex min-w-0 items-center gap-1.5 break-words'>
-                        <Factory
-                          aria-hidden
-                          className='size-4 shrink-0 text-muted-foreground'
-                        />
-                        {texts.get(`asset:${asset}`) ||
-                          t('accounting.asset.title')}
-                      </span>
-                    </RecordLink>
-                  ) : null}
-                </DocField>
-                {values.itemName ? fetched('itemName', 2) : null}
-                {fetched('maintenanceType')}
-                {fetched('periodicity')}
-                <DocField name='assignee' label={cells.label('assignee')} view>
-                  {values.assignee ? (
-                    <PersonCell
-                      id={`${idPrefix}-assignee`}
-                      label={cells.label('assignee')}
-                      value={values.assignee}
-                      {...(people ? { names: people } : {})}
-                      source={`documents/${LOG_KEY}/options/assignee`}
-                    />
-                  ) : null}
-                </DocField>
-                {fetched('dueDate')}
-              </>
-            ) : null}
-            {cells.head('maintenanceStatus', {
-              required: true,
-              readOnly: !editing,
-            })}
-            {cells.head('completionDate', { readOnly: !editing })}
-            {saved
-              ? cells.headSwitch('hasCertificate', { readOnly: true })
-              : null}
-          </DocGrid>
-          {saved && values.description ? fetched('description', 4) : null}
+          ),
+        },
+        {
+          name: 'maintenanceStatus',
+          options: { required: true, readOnly: !editing },
+        },
+      ]}
+      groups={
+        saved
+          ? [
+              {
+                key: 'maintenance',
+                title: t('accountingDocument.screenGroups.maintenance'),
+                fields: [
+                  assetFact,
+                  fetched('itemName'),
+                  fetched('maintenanceType'),
+                  fetched('periodicity'),
+                  assigneeFact,
+                  fetched('dueDate'),
+                ],
+              },
+              {
+                key: 'other',
+                title: t('accountingDocument.screenGroups.other'),
+                fields: [
+                  { name: 'completionDate', options: { readOnly: !editing } },
+                  {
+                    name: 'hasCertificate',
+                    switch: true,
+                    options: { readOnly: true },
+                  },
+                ],
+              },
+            ]
+          : [
+              {
+                key: 'other',
+                title: t('accountingDocument.screenGroups.other'),
+                fields: [
+                  { name: 'completionDate', options: { readOnly: !editing } },
+                ],
+              },
+            ]
+      }
+      lines={
+        <div className='grid min-w-0 gap-4'>
+          {saved && values.description ? (
+            <section className='grid gap-1'>
+              <h3 className='text-sm font-semibold'>
+                {cells.label('description')}
+              </h3>
+              <p className='text-sm break-words whitespace-pre-wrap'>
+                {values.description}
+              </p>
+            </section>
+          ) : null}
           {approved && recordId ? (
             <AfterApprovalField
               type={LOG_KEY}
@@ -238,33 +287,15 @@ export function LogFields(props: ScreenFieldsProps): ReactElement {
               {...(props.onReload ? { onReload: props.onReload } : {})}
             />
           ) : (
-            cells.head('actionsPerformed', {
-              span: 4,
-              rows: 4,
-              readOnly: !editing,
-            })
+            <DocGrid>
+              {cells.head('actionsPerformed', {
+                span: 4,
+                rows: 1,
+                readOnly: !editing,
+              })}
+            </DocGrid>
           )}
         </div>
-      }
-      bar={
-        bar ? (
-          <DocBar
-            shortcuts={!bar.pageSaves}
-            edited={bar.edited}
-            errors={errors.length}
-            onNextError={() => {
-              const first = errors[0];
-              if (first) focusDocField(first.field);
-            }}
-            onDiscard={bar.onDiscard}
-            busy={bar.busy}
-            primary={{
-              label: t('accounting.assetMaintenanceLogScreen.save'),
-              shortcut: 'Ctrl S',
-              onSelect: bar.onSave,
-            }}
-          />
-        ) : undefined
       }
     />
   );

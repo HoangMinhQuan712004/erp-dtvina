@@ -17,6 +17,7 @@ export const messages: DocMessages = {
     save: 'Ctrl S 保存',
   },
   screenGroups: {
+    maintenance: '维护',
     money: '金额',
     accounting: '会计',
     other: '其他',

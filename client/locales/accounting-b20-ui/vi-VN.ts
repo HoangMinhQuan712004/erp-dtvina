@@ -68,7 +68,7 @@ export const assetMovementScreen = {
   newTitle: 'Điều chuyển tài sản mới',
   created: 'Đã tạo phiếu điều chuyển',
   createFailed: 'Chưa tạo được phiếu điều chuyển',
-  infoTab: 'Thông tin',
+  infoTab: 'Tài sản chuyển',
   save: 'Lưu nháp',
   col: { number: 'Số phiếu', status: 'Trạng thái' },
   draft: 'Phiếu nháp',
@@ -162,7 +162,7 @@ export const assetShiftScreen = {
   newTitle: 'Phân ca khấu hao mới',
   created: 'Đã tạo phân ca',
   createFailed: 'Chưa tạo được phân ca',
-  infoTab: 'Thông tin',
+  infoTab: 'Lịch khấu hao',
   firstSave:
     'Chọn tài sản và sổ rồi lưu nháp. Lịch các kỳ chưa ghi sẽ hiện ra để chọn ca cho từng kỳ.',
   save: 'Lưu nháp',

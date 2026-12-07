@@ -6,14 +6,8 @@ import { useEffect, useMemo, useState, type ReactElement } from 'react';
 
 import { DatePicker } from '#components/date-picker';
 import {
-  DocBar,
-  DocErrorStrip,
   DocField,
-  DocGrid,
   DocLines,
-  DocSection,
-  DocumentFrame,
-  focusDocField,
   type DocError,
   type DocLineColumn,
 } from '#components/document-form';
@@ -25,6 +19,7 @@ import type { LineDraft } from '../../catalogs/form-model.js';
 import { LinkPicker } from '../../catalogs/link-picker.js';
 import { catalogModule } from '../../catalogs/modules.js';
 import { useScreenCells } from '../doc-screen/cells.js';
+import { ScreenFrame } from '../doc-screen/screen-frame.js';
 import type { ScreenFieldsProps } from '../doc-screen/types.js';
 import { AssetPicker, type PickedAsset } from './asset-picker.js';
 import { MOVEMENT_KEY, MOVEMENT_LINES, PURPOSE_CELLS } from './model.js';
@@ -365,12 +360,21 @@ export function MovementFields(props: ScreenFieldsProps): ReactElement {
   };
 
   return (
-    <DocumentFrame
-      strip={editing ? <DocErrorStrip errors={errors} /> : null}
-      top={
-        <div className='grid min-w-0 gap-5'>
-          <DocGrid>
-            {cells.head('purpose', { span: 2, required: true })}
+    <ScreenFrame
+      cells={cells}
+      editing={editing}
+      problems={problems}
+      errors={errors}
+      saveLabel={t('accounting.assetMovementScreen.save')}
+      bar={bar}
+      // Rule 37: the kind of movement (a select) and its time are the required two, in one row.
+      band={[
+        { name: 'purpose', options: { required: true } },
+        {
+          name: 'transactionDate',
+          label: cells.label('transactionDate'),
+          text: values.transactionDate,
+          node: (
             <DocField
               name='transactionDate'
               label={cells.label('transactionDate')}
@@ -392,68 +396,44 @@ export function MovementFields(props: ScreenFieldsProps): ReactElement {
                 }
               />
             </DocField>
-          </DocGrid>
-          <DocSection
-            title={t('accounting.assetMovement.lines.assets')}
-            count={rows.length}
-          >
-            {purpose || !editing ? (
-              <DocLines<Row>
-                mode={editing ? 'edit' : 'view'}
-                rows={rows.map((row) => ({ ...row, id: row.key }))}
-                columns={columns}
-                addLabel={t('accounting.assetMovementScreen.addAsset')}
-                onAdd={
-                  editing
-                    ? () =>
-                        setRows([
-                          ...rows,
-                          {
-                            key: `new-${Date.now()}-${rows.length}`,
-                            values: {},
-                          },
-                        ])
-                    : undefined
-                }
-                onRemove={
-                  editing
-                    ? (row) =>
-                        setRows(rows.filter((item) => item.key !== row.id))
-                    : undefined
-                }
-                rowErrors={rowErrors}
-                rowLabel={(_row, index) =>
-                  t('accounting.assetMovementScreen.row', { index: index + 1 })
-                }
-                renderCell={(row, column, index) => cell(row, column, index)}
-              />
-            ) : (
-              <p className='text-sm text-muted-foreground'>
-                {t('accounting.assetMovementScreen.pickPurposeFirst')}
-              </p>
-            )}
-          </DocSection>
-        </div>
-      }
-      bar={
-        bar ? (
-          <DocBar
-            shortcuts={!bar.pageSaves}
-            edited={bar.edited}
-            errors={errors.length}
-            onNextError={() => {
-              const first = errors[0];
-              if (first) focusDocField(first.field);
-            }}
-            onDiscard={bar.onDiscard}
-            busy={bar.busy}
-            primary={{
-              label: t('accounting.assetMovementScreen.save'),
-              shortcut: 'Ctrl S',
-              onSelect: bar.onSave,
-            }}
+          ),
+        },
+      ]}
+      lines={
+        purpose || !editing ? (
+          <DocLines<Row>
+            mode={editing ? 'edit' : 'view'}
+            rows={rows.map((row) => ({ ...row, id: row.key }))}
+            columns={columns}
+            addLabel={t('accounting.assetMovementScreen.addAsset')}
+            onAdd={
+              editing
+                ? () =>
+                    setRows([
+                      ...rows,
+                      {
+                        key: `new-${Date.now()}-${rows.length}`,
+                        values: {},
+                      },
+                    ])
+                : undefined
+            }
+            onRemove={
+              editing
+                ? (row) => setRows(rows.filter((item) => item.key !== row.id))
+                : undefined
+            }
+            rowErrors={rowErrors}
+            rowLabel={(_row, index) =>
+              t('accounting.assetMovementScreen.row', { index: index + 1 })
+            }
+            renderCell={(row, column, index) => cell(row, column, index)}
           />
-        ) : undefined
+        ) : (
+          <p className='text-sm text-muted-foreground'>
+            {t('accounting.assetMovementScreen.pickPurposeFirst')}
+          </p>
+        )
       }
     />
   );

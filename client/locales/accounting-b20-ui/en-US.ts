@@ -73,7 +73,7 @@ export const assetMovementScreen = {
   newTitle: 'New asset movement',
   created: 'Movement created',
   createFailed: 'The movement could not be created',
-  infoTab: 'Details',
+  infoTab: 'Assets moved',
   save: 'Save draft',
   col: { number: 'Number', status: 'Status' },
   draft: 'Draft movement',
@@ -169,7 +169,7 @@ export const assetShiftScreen = {
   newTitle: 'New shift allocation',
   created: 'Shift allocation created',
   createFailed: 'The shift allocation could not be created',
-  infoTab: 'Details',
+  infoTab: 'Depreciation schedule',
   firstSave:
     'Pick the asset and the book, then save the draft. The schedule of the periods not yet booked appears for you to choose the shift of each.',
   save: 'Save draft',
