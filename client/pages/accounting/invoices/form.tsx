@@ -471,9 +471,9 @@ export function InvoiceForm({
         // `rate`, not `quantity`: a card gives the quantity 5.5rem, too little for the number and its unit side by side.
         role: 'rate',
         // The quantity and its unit share the cell. The column is as wide as its unit needs (a usual unit, "[smoke] Cái", on one
-        // line: owner 2026-12-06) and the column is capped at 10rem (a track of max-content would take the whole text of a long unit); a longer
+        // line: owner 2026-12-06) and the column is capped at 11.5rem (a track of max-content would take the whole text of a long unit); a longer
         // unit wraps inside that box and never takes room from the item's name or crosses a column line.
-        width: 'minmax(8rem,10rem)',
+        width: 'minmax(8rem,11.5rem)',
       },
       {
         key: 'rate',
@@ -846,11 +846,11 @@ export function InvoiceForm({
                 >
                   {kit.cell('items', row, 'qty', index)}
                 </span>
-                {/* The unit box is as wide as its text, 3rem at least and 6rem at most, so the Số lượng column does not take room from the item's name (it gets the width first). A longer unit wraps to the lines it needs and is never cut with "…" (rule 22: only a card's line may cut a unit). */}
+                {/* The unit box is as wide as its text, 3rem at least and 8rem at most, so the Số lượng column does not take room from the item's name (it gets the width first). A longer unit wraps to the lines it needs and is never cut with "…" (rule 22: only a card's line may cut a unit). */}
                 <span
                   className={
                     layoutFor(740) === 'table'
-                      ? 'w-max max-w-24 min-w-12 shrink'
+                      ? 'w-max max-w-32 min-w-12 shrink'
                       : 'min-w-0 flex-1'
                   }
                 >
