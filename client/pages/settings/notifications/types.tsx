@@ -366,11 +366,11 @@ export default function NotificationTypesPage(): ReactElement {
                     return (
                       <TableHead
                         key={channel}
-                        className='h-auto py-1.5 text-center whitespace-normal'
+                        className='h-auto py-1 text-center whitespace-normal'
                       >
                         <span
                           className={cn(
-                            'flex flex-col items-center gap-1',
+                            'flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5',
                             off && 'text-muted-foreground',
                           )}
                         >
@@ -385,7 +385,11 @@ export default function NotificationTypesPage(): ReactElement {
               <TableBody>
                 {groups.map((entry) => (
                   <Fragment key={entry.key}>
-                    <TableRow className='hover:bg-transparent'>
+                    <TableRow
+                      className='hover:bg-transparent'
+                      // The theme's 40px row is for a row of data; a group's title line is 32px (inline: it beats the theme rule).
+                      style={{ height: 32 }}
+                    >
                       <TableCell
                         colSpan={4}
                         className='py-1 pointer-coarse:h-11'

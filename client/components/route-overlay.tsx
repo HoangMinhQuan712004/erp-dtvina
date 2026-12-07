@@ -587,7 +587,7 @@ function RouteOverlayFrame({
                       )}
                     >
                       <DialogHeader>
-                        <DialogTitle>{title}</DialogTitle>
+                        <DialogTitle className='text-16'>{title}</DialogTitle>
                         {description != null && (
                           <DialogDescription>{description}</DialogDescription>
                         )}
