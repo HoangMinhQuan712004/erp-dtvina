@@ -4,7 +4,7 @@
 //
 // Per window size (1166x762, 1440x900, 1024x768):
 //   - at rest the body is at least 65% of the window's height when the band has five fields or fewer;
-//   - after the wheel moved the page 200px the body is at least 80%;
+//   - after the wheel scrolled until the tab strip stuck the body is at least 80%;
 //   - the tab strip stays on screen, and so does the line table's head row when the table is longer than the screen.
 // A page that cannot scroll 200px (a short record) is not measured after the scroll: there is nothing to scroll.
 import type { Page } from '@playwright/test';
@@ -111,9 +111,20 @@ export async function tallBodyCheck(
     let scrolled: number | null = null;
     if (rest.maxScroll >= 200) {
       await page.mouse.move(rest.point.x, rest.point.y);
-      for (let i = 0; i < 4; i += 1) {
-        await page.mouse.wheel(0, 50);
+      // Wheel until the tab strip has stuck under the head row (its top stops following the page) or the page ends: a band taller
+      // than 200px needs more than 200px before the strip sticks, and the share is measured with the strip stuck.
+      let last = rest.tabsTop;
+      for (let i = 0; i < 30; i += 1) {
+        await page.mouse.wheel(0, 100);
         await page.waitForTimeout(40);
+        const now = await page.evaluate(
+          () =>
+            document
+              .querySelector('[data-slot=record-page] [role=tablist]')
+              ?.getBoundingClientRect().top ?? 0,
+        );
+        if (i >= 1 && Math.abs(now - last) < 1) break;
+        last = now;
       }
       await page.waitForTimeout(250);
       const after = await probe(page);
@@ -122,7 +133,7 @@ export async function tallBodyCheck(
         if (after.rest < 80)
           out.push(
             make(
-              `sau khi cuộn 200px phần thân chỉ ${after.rest}% chiều cao, cần ít nhất 80% (luật 38)`,
+              `sau khi cuộn tới lúc dải tab dính phần thân chỉ ${after.rest}% chiều cao, cần ít nhất 80% (luật 38)`,
             ),
           );
         if (after.tabsTop < 0 || after.tabsBottom > after.vh)

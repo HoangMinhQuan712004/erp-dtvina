@@ -230,9 +230,11 @@ export function printedTwice(h: H, _ctx: CheckContext): Finding[] {
     for (let n = w.nextNode(); n; n = w.nextNode()) {
       const el = n.parentElement;
       if (!el || !h.visible(el)) continue;
+      // "Diễn giải tự động" (autoRemark, a journal's remark) is a sentence the server joins from the band's own fields: a date or an
+      // amount repeated there is correct, so the row is skipped by its field name.
       if (
         el.closest(
-          'th, thead, [role=columnheader], input, textarea, [data-slot=date-picker], [data-slot=catalog-picker], [data-slot=select-trigger], [data-slot=input-group], [data-slot=date-range-field], table, [role=grid], [role=row], [data-slot=doc-lines], [data-slot=data-table], [data-slot=record-activity], [data-slot=record-comments-list], [role=tablist], [data-slot=record-header], [data-slot=record-code], [data-slot=doc-bar], [data-slot=doc-detail-slot], [data-slot=doc-line-details]',
+          'th, thead, [role=columnheader], input, textarea, [data-slot=date-picker], [data-slot=catalog-picker], [data-slot=select-trigger], [data-slot=input-group], [data-slot=date-range-field], table, [role=grid], [role=row], [data-slot=doc-lines], [data-slot=data-table], [data-slot=record-activity], [data-slot=record-comments-list], [role=tablist], [data-slot=record-header], [data-slot=record-code], [data-slot=doc-bar], [data-slot=doc-detail-slot], [data-slot=doc-line-details], [data-doc-field=autoRemark], [data-doc-field=remark]',
         )
       )
         continue;

@@ -34,7 +34,9 @@ import { cn } from 'cn';
  * shadcn's Resizable is made for panes laid side by side inside a page, not for a modal panel on the viewport's edge,
  * so the handle is a separator of the drawer's own (drawer.md, "Tham chiếu").
  */
-export const DRAWER_GUTTER = 240;
+// 8rem of the list stays visible beside the widest drawer (rule 38, coordinator 2026-12-08): a record drawer opens at 64rem on a 1166px
+// window, which the old 240px gutter capped at 926px, below the 64rem where the wide layout starts.
+export const DRAWER_GUTTER = 128;
 /**
  * The narrowest any drawer goes: 30rem, the same for every drawer (owner, 2026-12-06, replacing "the narrowest is the
  * default width": a record drawer opens at 72rem and could hardly be narrowed). A drawer whose default is narrower

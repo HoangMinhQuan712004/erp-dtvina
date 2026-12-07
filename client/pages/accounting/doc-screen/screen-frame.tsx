@@ -1,17 +1,18 @@
 import { Fragment, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
 import { dayTimeText } from '#lib/day-text';
+import { cn } from '#lib/utils';
 
 import {
   DocBar,
   DocErrorStrip,
-  DocGrid,
   DocumentFrame,
   focusDocField,
   type DocError,
 } from '#components/document-form';
 import { PropertyGroup } from '#components/record-frame/groups';
 
+import { BAND_FRAME, BAND_ROW } from '../band-grid.js';
 import type { CellOptions, ScreenCells } from './cells.js';
 import type { ScreenBar } from './types.js';
 
@@ -254,14 +255,14 @@ export function ScreenFrame({
       top={
         <div className='grid min-w-0 gap-2'>
           {editing ? (
-            <div className='pt-2.5 pb-0.5'>
-              <DocGrid>
+            <div className={cn('pt-2.5 pb-0.5', BAND_FRAME)}>
+              <div className={BAND_ROW}>
                 {band.map((field) => (
                   <Fragment key={nameOf(field)}>
                     {cellOf(cells, field, true)}
                   </Fragment>
                 ))}
-              </DocGrid>
+              </div>
             </div>
           ) : (
             <Facts cells={cells} fields={[...band, ...facts]} />
