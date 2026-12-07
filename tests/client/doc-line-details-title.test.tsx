@@ -66,7 +66,8 @@ describe('a line card and the head of its panel', () => {
     const arrow = card.querySelector('button[aria-expanded]')!;
     expect(arrow).not.toBeNull();
     // The arrow shares its row with the line's number; nothing is left in a row of its own under the figures.
-    expect(arrow.parentElement).toBe(
+    // (the arrow sits in its own box beside the number; the box and the name are children of the same row)
+    expect(arrow.parentElement!.parentElement).toBe(
       card.querySelector('[data-doc-name]')!.parentElement,
     );
     expect(card.querySelector('.border-t.pt-2')).toBeNull();

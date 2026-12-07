@@ -461,10 +461,12 @@ function AllowCellField({
     <div
       data-slot='allow-on-submit-cell'
       data-changed={changed || undefined}
+      // The frame (1px + 6px of room) hangs outside the column by the same 7px in both states, so the label lines up with
+      // the "Thông tin" fields and the blue frame of an edited field moves nothing (owner 2026-12-07).
       className={
         changed
-          ? 'flex min-w-0 flex-col gap-1 rounded-lg border border-primary p-1.5'
-          : 'flex min-w-0 flex-col gap-1 p-1.5 border border-transparent'
+          ? '-m-[7px] flex min-w-0 flex-col gap-1 rounded-lg border border-primary p-1.5'
+          : '-m-[7px] flex min-w-0 flex-col gap-1 border border-transparent p-1.5'
       }
     >
       <span className='text-xs text-muted-foreground'>{label}</span>

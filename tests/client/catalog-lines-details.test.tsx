@@ -249,7 +249,7 @@ describe('a catalog line table opens the rest of a line in a panel', () => {
   });
 });
 
-describe('a table inside a closed fold is measured when the fold opens', () => {
+describe('a table that once sat in a fold is measured when it is drawn', () => {
   it('draws cards, not the wide table, in a narrow pane', async () => {
     const original = Object.getOwnPropertyDescriptor(
       HTMLElement.prototype,
@@ -268,16 +268,15 @@ describe('a table inside a closed fold is measured when the fold opens', () => {
     });
     vi.stubGlobal('ResizeObserver', Observer);
     try {
-      const user = await show({
+      await show({
         spec: { ...spec, tableFrom: 600, fold: true },
         editable: true,
         rows: [make(1)],
       });
-      // The fold is closed: the table is not drawn yet, so nothing was measured at the first render.
-      expect(document.querySelector('[data-slot="lines-editor"]')).toBeNull();
-      await user.click(
-        document.querySelector<HTMLElement>('button[aria-expanded]')!,
-      );
+      // No fold (record-layout.md rule on folds): the table is drawn at once, under its own heading, and measured then.
+      expect(
+        document.querySelector('[data-slot="lines-editor"]'),
+      ).not.toBeNull();
       const section = document.querySelector('[data-slot="lines-editor"]');
       expect(section).not.toBeNull();
       expect(section!.getAttribute('data-wide')).toBeNull();

@@ -158,6 +158,7 @@ export function DocControl({
         disabled={disabled}
         clearable={clearable}
         className={className}
+        placeholder={placeholder}
         onChange={onChange}
       />
     );

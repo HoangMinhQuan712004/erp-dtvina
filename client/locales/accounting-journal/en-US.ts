@@ -28,6 +28,7 @@ export const messages = {
   addLine: 'Add line',
   partyNone: 'Not applicable',
   againstShort: 'Against',
+  chooseReferenceType: 'Choose a document type',
   partyFor: {
     customer: 'Choose a customer',
     supplier: 'Choose a supplier',

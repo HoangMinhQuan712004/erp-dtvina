@@ -3,7 +3,7 @@
 export const messages = {
   required: 'Required',
   scrollMain: 'Document details',
-  scrollSide: 'Totals and line details',
+  scrollSide: 'Totals and properties',
   shortcuts: {
     title: 'Shortcuts',
     tab: 'Tab next cell, Shift Tab previous cell',

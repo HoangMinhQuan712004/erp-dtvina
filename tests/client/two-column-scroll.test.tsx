@@ -38,7 +38,7 @@ describe('the document frame has two scroll areas from 64rem', () => {
       name: 'Document details',
     });
     const side = screen.getByRole('group', {
-      name: 'Totals and line details',
+      name: 'Totals and properties',
     });
     // Tab order: every field of the left column, then the right column.
     expect(
@@ -59,7 +59,7 @@ describe('the document frame has two scroll areas from 64rem', () => {
   it('puts the totals between the lines and the folds when narrow, and sticks nothing', async () => {
     render(<DocumentFrame lines='l' after='a' totals='t' />);
     const side = await screen.findByRole('group', {
-      name: 'Totals and line details',
+      name: 'Totals and properties',
     });
     expect(side.className).toContain('order-1');
     expect(

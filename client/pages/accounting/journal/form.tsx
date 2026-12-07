@@ -920,6 +920,11 @@ export function JournalFields({
             invalid={Boolean(error)}
             disabled={locked}
             clearable={!lineNeeded(row, name)}
+            placeholder={
+              name === 'referenceType'
+                ? t('accountingJournal.chooseReferenceType')
+                : undefined
+            }
           />
         </DocField>
       );
@@ -989,7 +994,15 @@ export function JournalFields({
       add('referenceDueDate');
       add('isAdvance');
       add('userRemark', 2);
-      readOnly('accountType', v.accountType ? String(v.accountType) : '');
+      // The Tài khoản catalog's words for the type, not the stored code ("equity").
+      readOnly(
+        'accountType',
+        v.accountType
+          ? t(`catalogs.options.accountType.${String(v.accountType)}`, {
+              defaultValue: '',
+            })
+          : '',
+      );
       readOnly('againstAccount', againstText(v.againstAccount ?? ''));
       return found;
     }

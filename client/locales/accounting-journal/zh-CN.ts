@@ -28,6 +28,7 @@ export const messages = {
   addLine: '添加一行',
   partyNone: '不适用',
   againstShort: '对方科目',
+  chooseReferenceType: '选择单据类型',
   partyFor: {
     customer: '选择客户',
     supplier: '选择供应商',

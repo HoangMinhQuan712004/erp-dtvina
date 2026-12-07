@@ -28,6 +28,7 @@ export const messages = {
   addLine: 'Thêm dòng',
   partyNone: 'Không áp dụng',
   againstShort: 'Đối ứng',
+  chooseReferenceType: 'Chọn loại chứng từ',
   partyFor: {
     customer: 'Chọn khách hàng',
     supplier: 'Chọn nhà cung cấp',

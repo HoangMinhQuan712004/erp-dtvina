@@ -32,7 +32,13 @@ import {
   AlertDialogTitle,
 } from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
-import { Dialog, DialogContent, DialogTitle } from '#components/ui/dialog';
+import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
+import {
+  Dialog,
+  DialogOverlay,
+  DialogPortal,
+  DialogTitle,
+} from '#components/ui/dialog';
 import { Kbd } from '#components/ui/kbd';
 import { Sheet, SheetContent, SheetTitle } from '#components/ui/sheet';
 
@@ -339,15 +345,24 @@ export function DocDetailsHost(
           if (!next) requestClose();
         }}
       >
-        <DialogContent
-          showCloseButton={false}
-          initialFocus={false}
-          data-doc-detail-popup=''
-          className='flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[40rem]'
-        >
-          <DialogTitle className='sr-only'>{props.title}</DialogTitle>
-          {body}
-        </DialogContent>
+        {/* The shell of `DialogContent` composed by hand: its zoom/fade and the blur of its backdrop cost this popup 150 ms
+            at CPU x4 (owner 2026-12-07: not slower than the old right column), so it opens in the frame of the click. The
+            backdrop is still rendered, so the layer below takes no taps while it is open. */}
+        <DialogPortal>
+          <DialogOverlay
+            forceRender
+            className='duration-0 data-open:animate-none data-closed:animate-none supports-backdrop-filter:backdrop-blur-none'
+          />
+          <DialogPrimitive.Popup
+            data-slot='dialog-content'
+            initialFocus={false}
+            data-doc-detail-popup=''
+            className='fixed top-1/2 left-1/2 z-50 flex max-h-[85dvh] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-0 overflow-hidden rounded-xl bg-popover p-0 text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none sm:max-w-[40rem]'
+          >
+            <DialogTitle className='sr-only'>{props.title}</DialogTitle>
+            {body}
+          </DialogPrimitive.Popup>
+        </DialogPortal>
       </Dialog>
       {ask}
     </>

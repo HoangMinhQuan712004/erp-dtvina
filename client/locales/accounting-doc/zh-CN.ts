@@ -5,7 +5,7 @@ import type { DocMessages } from './en-US.js';
 export const messages: DocMessages = {
   required: '必填',
   scrollMain: '单据内容',
-  scrollSide: '合计与明细行',
+  scrollSide: '合计与属性',
   shortcuts: {
     title: '快捷键',
     tab: 'Tab 到下一格，Shift Tab 回上一格',
