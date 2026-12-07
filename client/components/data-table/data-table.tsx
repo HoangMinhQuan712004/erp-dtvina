@@ -1773,7 +1773,7 @@ export function DataTable<TData, TValue = unknown>({
       rowsCutWidthsRef.current = null;
     }
     if (rowsRetriesRef.current >= 3) return;
-    // perf-client8: a scan that found no cut cell holds for the same rows (any order) at the same widths and columns, so a
+    // perf-client8: a scan holds for the same rows (any order) at the same widths and columns, so a
     // sort does not read `scrollWidth` of every body cell again (a layout of the whole table, 70-90 ms on the ledger).
     const scanned = JSON.stringify([
       widths,
@@ -1781,6 +1781,7 @@ export function DataTable<TData, TValue = unknown>({
       measured?.widths ?? null,
       naturals,
       staged,
+      declared.map((id) => (fitInfo.get(id)?.wrap ? 1 : 0)),
     ]);
     const clean = rowsCleanRef.current;
     if (clean && clean.scanned === scanned && sameRowSet(clean.rows, rows))
@@ -1801,7 +1802,9 @@ export function DataTable<TData, TValue = unknown>({
         );
       },
     );
-    if (!cut) rowsCleanRef.current = { scanned, rows };
+    // The outcome of a scan is the same for the same inputs, a cut cell found included (the ledger keeps one that has no room
+    // to widen): remembering only the clean scans left that table scanning again on every sort.
+    rowsCleanRef.current = { scanned, rows };
     if (cut) {
       // perf-client4b: a measure that ends in the same widths as the one that found the cut (a column with no room to
       // widen: Nhật ký, the ledger) gives the same widths again, so it is not repeated; each repeat was a full layout of
