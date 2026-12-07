@@ -88,7 +88,7 @@ describe('what a view reads for a switch', () => {
 });
 
 describe('the kind picker', () => {
-  it('has a select of every kind for a narrow pane next to the segmented control (no horizontal scroll)', async () => {
+  it('is one select of every kind in the band's one row, no strip of its own (rule 37)', async () => {
     const { JournalFields } =
       await import('../../client/pages/accounting/journal/form.js');
     const [{ draftOf }, journal] = await Promise.all([
@@ -125,10 +125,12 @@ describe('the kind picker', () => {
     );
     const select = document.querySelector('[data-slot="journal-kind-select"]')!;
     expect(select).not.toBeNull();
-    expect(select.className).toMatch(/@min-\[40rem\]\/doc:hidden/u);
-    const segmented = screen.getByRole('radiogroup').parentElement!;
-    expect(segmented.className).toMatch(/hidden/u);
-    // Nothing in the picker's own box scrolls sideways any more under 40rem, because that box is not drawn there.
-    expect(segmented.className).toMatch(/@min-\[40rem\]\/doc:grid/u);
+    // The kind is a field of the required row: no segmented strip (no radiogroup) and no "Khác" second select.
+    expect(select.closest('[data-slot="required-row"]')).not.toBeNull();
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    // From 64rem of pane the row is three parts wide (kind, date, purpose): one row above the tabs.
+    expect(
+      document.querySelector('[data-slot="required-row"]')!.className,
+    ).toMatch(/@min-\[64rem\]\/record:grid-cols-\[14rem_11rem_minmax\(16rem,1fr\)\]/u);
   });
 });

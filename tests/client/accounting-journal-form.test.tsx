@@ -323,7 +323,7 @@ describe('the frame of wave 4a', () => {
 });
 
 describe('the kind picker and the head', () => {
-  it('has the five kinds and "Other"; a bank entry asks for the bank document in the head', async () => {
+  it('has the kind as a select in the row; a bank entry asks for the bank document in the head', async () => {
     await show(
       <Harness
         initial={{
@@ -332,19 +332,11 @@ describe('the kind picker and the head', () => {
         }}
       />,
     );
-    const picker = screen.getByRole('radiogroup');
-    for (const name of [
-      'Journal entry',
+    // The kind is a select of every kind in the required row (rule 37), the chosen one shown.
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    const picker = document.querySelector('[data-slot="journal-kind-select"]')!;
+    expect(within(picker as HTMLElement).getByRole('combobox')).toHaveTextContent(
       'Bank',
-      'Cash',
-      'Opening balance',
-      'Write off',
-      'Other',
-    ])
-      expect(within(picker).getByRole('radio', { name })).toBeInTheDocument();
-    expect(within(picker).getByRole('radio', { name: 'Bank' })).toHaveAttribute(
-      'aria-checked',
-      'true',
     );
     expect(
       document.querySelector('[data-doc-field="chequeNo"]'),

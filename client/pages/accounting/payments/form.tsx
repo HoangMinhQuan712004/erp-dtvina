@@ -75,7 +75,6 @@ import {
 } from './outstanding-dialog.js';
 import { useReferenceFacts } from './outstanding.js';
 import { ReferencesTable } from './references-table.js';
-import { PAYMENT_KINDS } from './kinds.js';
 
 /**
  * The payment entry on the shared document frame (docs/design/accounting-ui.md, "Làm lại 2", 3.1 to 3.4, luồng 4, 7 and 8):
@@ -1116,17 +1115,6 @@ export function PaymentFields({
   );
 
   // ---- The head ----------------------------------------------------------------------------------------------------------
-  const kindPicker = editing ? (
-    <DocKindPicker
-      label={label('paymentType')}
-      value={kind}
-      options={PAYMENT_KINDS.map((value) => ({
-        value,
-        label: t(`accountingPayment.kinds.${value}`),
-      }))}
-      onChange={(next) => set('paymentType', next)}
-    />
-  ) : null;
   const partyToggle =
     editing && !transfer ? (
       <DocKindPicker
@@ -1150,8 +1138,10 @@ export function PaymentFields({
   // required too, so they stand here; everything else is in the property column.
   const top = editing ? (
     <div data-slot='payment-fields' className='grid min-w-0 gap-[18px]'>
-      {kindPicker}
-      <DocGrid>
+      {/* The type is a select of the band's first row (ERPNext's `payment_type`, rule 37), not a strip of its own; from 64rem
+          of pane the band is six parts wide, so its fields stand three to a row (two rows). */}
+      <DocGrid className='@min-[64rem]/record:grid-cols-[repeat(6,minmax(0,1fr))]'>
+        {cell('paymentType', { span: 2, always: true, clearable: false })}
         {transfer ? (
           <>
             {cell('paidFrom', { span: 2 })}

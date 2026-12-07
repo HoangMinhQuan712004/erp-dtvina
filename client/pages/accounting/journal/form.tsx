@@ -30,7 +30,6 @@ import {
   DocBar,
   DocErrorStrip,
   DocField,
-  DocKindPicker,
   DocLines,
   DocSection,
   DocSwitchField,
@@ -92,7 +91,6 @@ import {
   startOf,
   totalsOf,
 } from './lines-spec.js';
-import { MAIN_KINDS } from './placement.js';
 
 /**
  * The journal entry on the shared document frame (docs/design/accounting-ui.md, "Làm lại 2", job D): the kind picker and one
@@ -176,13 +174,6 @@ export function JournalFields({
   const values = draft.values;
   const rows = useMemo(() => draft.lines.accounts ?? [], [draft.lines]);
   const kind = values.voucherType || 'journalEntry';
-  const [otherOpen, setOtherOpen] = useState(
-    () => !(MAIN_KINDS as readonly string[]).includes(kind),
-  );
-  const pickerValue =
-    otherOpen || !(MAIN_KINDS as readonly string[]).includes(kind)
-      ? 'other'
-      : kind;
   // Held outside the form: choosing a line or moving the panel does not draw the form (doc-lines.tsx, `OpenRowControl`).
   const openRow = useOpenRowControl();
   // The newest draft, for the one answer that arrives after the render that asked (the account the person picked).
@@ -528,6 +519,7 @@ export function JournalFields({
             disabled={locked}
             clearable={!required}
             money={options.money}
+            oneLine={name === 'userRemark'}
             autoFocus={autoFocus === name}
             className='w-full min-w-0'
           />
@@ -1047,26 +1039,19 @@ export function JournalFields({
     return found;
   };
 
-  const kindOptions = (
-    description.fields.find((field) => field.name === 'voucherType')?.options ??
-    []
-  ).filter(
-    (option) => !(MAIN_KINDS as readonly string[]).includes(option.value),
-  );
-
-  // ---- The head ----------------------------------------------------------------------------------------------------------
+  // The kind is one field of the band's row, a select of every kind as in ERPNext's `voucher_type` (rule 37): it was a
+  // strip of its own (five kinds and "Khác" with a second select), a row more above the tabs.
   const allKinds = (
     description.fields.find((field) => field.name === 'voucherType')?.options ??
     []
   ).map((option) => ({ ...option }));
-  const picker = editing ? (
-    <div className='grid min-w-0 gap-2.5'>
-      {/* From 40rem of pane the five main kinds are a segmented control and the rest sit under "Khác"; under it all
-          eighteen are one select (as ERPNext's `voucher_type`), because the control is wider than a phone. */}
-      <div
-        data-slot='journal-kind-select'
-        className='max-w-sm @min-[40rem]/doc:hidden'
-      >
+  const kindCell = editing ? (
+    <DocField
+      name='voucherType'
+      label={label('voucherType')}
+      htmlFor={fieldId(idPrefix, 'voucherType-select')}
+    >
+      <div data-slot='journal-kind-select' className='min-w-0 [&>*]:max-w-full'>
         <DocControl
           docType={JOURNAL_KEY}
           field={{
@@ -1079,46 +1064,10 @@ export function JournalFields({
           onChange={(next) => next && set('voucherType', next)}
           head={values}
           clearable={false}
+          className='w-full min-w-0'
         />
       </div>
-      <div className='hidden @min-[40rem]/doc:grid'>
-        <DocKindPicker
-          label={label('voucherType')}
-          value={pickerValue}
-          options={[
-            ...MAIN_KINDS.map((value) => ({
-              value: value,
-              label: t(`accountingJournal.kinds.${value}`),
-            })),
-            { value: 'other', label: t('accountingJournal.kindsOther') },
-          ]}
-          onChange={(next) => {
-            if (next === 'other') setOtherOpen(true);
-            else {
-              setOtherOpen(false);
-              set('voucherType', next);
-            }
-          }}
-        />
-      </div>
-      {pickerValue === 'other' ? (
-        <div className='hidden max-w-sm @min-[40rem]/doc:block'>
-          <DocControl
-            docType={JOURNAL_KEY}
-            field={{
-              ...(byName.get('voucherType') as DescribedField),
-              options: kindOptions,
-            }}
-            id={fieldId(idPrefix, 'voucherType')}
-            label={t('accountingJournal.kindsOtherLabel')}
-            value={(MAIN_KINDS as readonly string[]).includes(kind) ? '' : kind}
-            onChange={(next) => next && set('voucherType', next)}
-            head={values}
-            clearable={false}
-          />
-        </div>
-      ) : null}
-    </div>
+    </DocField>
   ) : null;
 
   const bank = kind === 'bankEntry';
@@ -1135,16 +1084,14 @@ export function JournalFields({
       data-slot='journal-fields'
       className='grid min-w-0 gap-3'
     >
-      <div data-slot='required-row' className='grid min-w-0 gap-3'>
-        {picker}
-        <div className='flex flex-wrap items-start gap-x-4 gap-y-3 [&>*]:min-w-0 [&_label]:whitespace-nowrap'>
-          <div className='w-full @min-[30rem]/doc:w-44'>
-            {cell('postingDate')}
-          </div>
-          <div className='w-full @min-[40rem]/doc:max-w-[40rem] @min-[40rem]/doc:min-w-[16rem] @min-[40rem]/doc:flex-1 @min-[40rem]/doc:basis-[16rem]'>
-            {cell('userRemark', { always: true })}
-          </div>
-        </div>
+      {/* ONE row from 64rem of pane (rule 37): the kind, the date and the one-line purpose; narrower, one field to a line. */}
+      <div
+        data-slot='required-row'
+        className='grid min-w-0 gap-x-4 gap-y-3 @min-[64rem]/record:grid-cols-[14rem_11rem_minmax(16rem,1fr)] [&_label]:whitespace-nowrap'
+      >
+        {kindCell}
+        {cell('postingDate')}
+        {cell('userRemark', { always: true })}
       </div>
     </div>
   ) : (

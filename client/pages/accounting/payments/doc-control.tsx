@@ -47,6 +47,8 @@ export interface DocControlProps {
   readonly clearable?: boolean;
   readonly money?: boolean;
   readonly percent?: boolean;
+  /** A text field of a band above the tabs (rule 37): one line of 32px when empty, growing with the text up to four lines. */
+  readonly oneLine?: boolean;
   readonly pickQuery?: Readonly<Record<string, string>>;
   readonly autoFocus?: boolean;
   readonly className?: string;
@@ -72,6 +74,7 @@ export function DocControl({
   clearable = true,
   money = false,
   percent = false,
+  oneLine = false,
   pickQuery,
   autoFocus,
   className,
@@ -203,8 +206,11 @@ export function DocControl({
     return (
       <Textarea
         id={id}
-        rows={2}
-        className={cn('min-h-14', className)}
+        rows={oneLine ? 1 : 2}
+        className={cn(
+          oneLine ? 'min-h-8 max-h-[92px] resize-none py-[5px]' : 'min-h-14',
+          className,
+        )}
         maxLength={field.maxLength}
         readOnly={disabled}
         aria-invalid={invalid || undefined}
