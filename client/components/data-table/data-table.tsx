@@ -91,9 +91,7 @@ import {
   RESERVED_CELLS_WIDTH,
   DEFAULT_FIT_WIDTH,
   resolveColumns,
-  sameRowSet,
   selectionRange,
-  type RowLike,
   toSettings,
   type TableSettings,
   type ResolvedColumns,
@@ -1427,7 +1425,7 @@ export function DataTable<TData, TValue = unknown>({
   const fixedLayout = measured?.key === measureKey;
   // The numbers the last measure read from the DOM, and what they were read on (see the measure below).
   const measureCacheRef = useRef<{
-    rows: readonly RowLike[];
+    rows: unknown;
     defs: unknown;
     font: number;
     stale: number;
@@ -1455,7 +1453,7 @@ export function DataTable<TData, TValue = unknown>({
     const cache = measureCacheRef.current;
     const reuse =
       cache !== null &&
-      sameRowSet(cache.rows, rows) &&
+      cache.rows === rows &&
       cache.defs === withSelection &&
       cache.font === fontEpoch &&
       cache.stale === stale &&
@@ -1740,10 +1738,7 @@ export function DataTable<TData, TValue = unknown>({
     tree === undefined &&
     !groups &&
     rows.length > STAGE_AFTER_ROWS &&
-    // The same rows in another order (a sort) were drawn in full before: they are drawn in full again, not a third first
-    // (the second pass of a reorder was the cost, perf-client8).
-    grown !== rows &&
-    !sameRowSet(grown as typeof rows | undefined, rows);
+    grown !== rows;
   useEffect(() => {
     if (!staged) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -1759,44 +1754,16 @@ export function DataTable<TData, TValue = unknown>({
   const rowsSeenRef = useRef<string | null>(null);
   const rowsRetriesRef = useRef(0);
   const rowsCutWidthsRef = useRef<string | null>(null);
-  const rowsCleanRef = useRef<{
-    scanned: string;
-    full: boolean;
-    rows: readonly RowLike[];
-  } | null>(null);
   useLayoutEffect(() => {
     const body = bodyRef.current;
     if (!fixedLayout || !body || selecting || cards) return;
-    // The same rows in another order (a sort) are the same rows: the signature does not depend on the order.
-    const signature = rows
-      .map((item) => item.id)
-      .sort()
-      .join('\u0000');
+    const signature = rows.map((item) => item.id).join('\u0000');
     if (rowsSeenRef.current !== signature) {
       rowsSeenRef.current = signature;
       rowsRetriesRef.current = 0;
       rowsCutWidthsRef.current = null;
     }
     if (rowsRetriesRef.current >= 3) return;
-    // perf-client8: a scan holds for the same rows (any order) at the same widths and columns, so a
-    // sort does not read `scrollWidth` of every body cell again (a layout of the whole table, 70-90 ms on the ledger).
-    const scanned = JSON.stringify([
-      widths,
-      declared,
-      measured?.widths ?? null,
-      naturals,
-      declared.map((id) => (fitInfo.get(id)?.wrap ? 1 : 0)),
-    ]);
-    const clean = rowsCleanRef.current;
-    // A pass over every row also covers the first rows a staged draw shows (`staged`), not the other way round.
-    if (
-      clean &&
-      clean.scanned === scanned &&
-      (clean.full || staged) &&
-      sameRowSet(clean.rows, rows)
-    )
-      return;
-    rowsCleanRef.current = null;
     const cut = [...body.querySelectorAll<HTMLElement>('td[data-column]')].some(
       (cell) => {
         const id = cell.dataset.column ?? '';
@@ -1812,9 +1779,6 @@ export function DataTable<TData, TValue = unknown>({
         );
       },
     );
-    // The outcome of a scan is the same for the same inputs, a cut cell found included (the ledger keeps one that has no room
-    // to widen): remembering only the clean scans left that table scanning again on every sort.
-    rowsCleanRef.current = { scanned, rows, full: !staged };
     if (cut) {
       // perf-client4b: a measure that ends in the same widths as the one that found the cut (a column with no room to
       // widen: Nhật ký, the ledger) gives the same widths again, so it is not repeated; each repeat was a full layout of

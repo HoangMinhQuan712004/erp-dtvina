@@ -144,6 +144,21 @@ on hot paths", [perf-client.md](../../docs/design/perf-client.md) sections 9 to 
     close 17-19 / 67-91 (was 49 / 222).
     A way left: draw the fields in groups over several frames.
 
+12. **Pressing a sort head on a 100-row `DataTable` (the ledger) takes 120-210 ms, and the cause is not the width measuring (2026-12-07,
+    open).** Measured on staging at CPU x1, `scripts/ui-audit/wave5b-prof.mjs` cut at the second frame after the click: 200, 222, 187 ms
+    (first, second, third press) before, 192, 191, 131 after. Trace of the click (`Tracing`, `devtools.timeline`): `UpdateLayoutTree`
+    34 ms for 1142 elements at 87 ms and `Layout` 40 ms for 2598 objects at 122 ms, and about 85 ms of JavaScript before the first flush;
+    the first DOM change lands at 100-160 ms. Counting the reads during the click: only 48 `scrollWidth` and 48 `clientWidth` (a
+    handful of cells), so the two layout effects (the head measure and the cut-cell scan) are cheap in themselves; the 47-87 ms the CPU
+    profile puts in the scan's effect is the one forced layout flush at its first read, which the browser would do for the paint anyway.
+    **Tried and taken back:** skipping both passes when the rows are the same set in another order (`sameRowSet`), remembering a scan
+    that found a cut cell, and not staging a reorder: no measurable gain (the numbers above), and drawing a reordered long list in
+    full instead of a third first is a risk without a proven gain. **What is left to try** (not done): fewer elements per row on the
+    first commit (about 12 cells and their children for each of 100 rows), a virtualized or `content-visibility: auto` body, and
+    showing the sort arrow and the loading state from a small component outside the table so the click paints before the table
+    re-renders. Measure with `Tracing` first (this item), not with the CPU profile's self times, which put layout flushes on the
+    first function that reads a size.
+
 ## Checklist for a new module
 
 - [ ] Server items 1 to 5 hold for every new endpoint, with a query-count test and an `EXPLAIN` on PostgreSQL for each
