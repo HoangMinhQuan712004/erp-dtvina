@@ -367,11 +367,14 @@ export function ChoiceField({
             const shown = options.find(
               (option) => option.value === chosen,
             )?.label;
+            // A function child replaces the placeholder, so an empty box says it itself.
             return shown ? (
               <CutText text={shown} lines={1}>
                 {shown}
               </CutText>
-            ) : null;
+            ) : (
+              (placeholder ?? t('catalogs.common.choosePlaceholder'))
+            );
           }}
         </SelectValue>
       </SelectTrigger>

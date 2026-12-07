@@ -89,6 +89,11 @@ const ROUTE_OVERRIDES: Record<string, string> = {
   bankGuarantee: '/accounting/bank-guarantees',
   budget: '/accounting/budgets',
   ledgerMerge: '/accounting/ledger-merges',
+  dunning: '/accounting/dunnings',
+  repostAccountingLedger: '/accounting/repost-accounting-ledgers',
+  repostPaymentLedger: '/accounting/repost-payment-ledgers',
+  exchangeRateRevaluation: '/accounting/exchange-rate-revaluations',
+  processPaymentReconciliation: '/accounting/auto-reconciliations',
 };
 
 /**
