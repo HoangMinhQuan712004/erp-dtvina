@@ -1175,7 +1175,9 @@ export function InvoiceForm({
                 {
                   key: 'rate',
                   header: t('accountingInvoice.columns.taxRate'),
-                  role: 'percent',
+                  // `amount` role: a read-only percent cell of the `percent` role stood a few pixels above the figures of its row
+                  // (rule 30); the amount role starts on the same text line as them.
+                  role: 'amount',
                   width: '4.5rem',
                 },
                 {
