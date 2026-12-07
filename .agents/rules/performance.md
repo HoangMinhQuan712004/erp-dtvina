@@ -123,6 +123,12 @@ on hot paths", [perf-client.md](../../docs/design/perf-client.md) sections 9 to 
     CPU x1 open 74 ms, move 32, close 49; CPU x4 open 390, move 143, close 222 (open is dearer than the right column's 200-232 because the dialog
     mounts a portal, a focus trap and its backdrop). Script: `tests/playwright/line-popup.test.ts` (the move, median under 200 ms) and a CDP
     `Emulation.setCPUThrottlingRate` run.
+    **Round 2 (same day):** no zoom/fade and no backdrop blur (composed `DialogPortal`/`DialogOverlay`/`Popup`, 150 ms of the first build), the
+    cursor goes in after the first paint (`focus()` in the click's frame made a whole-record style recalculation), `modal='trap-focus'` (no
+    scroll lock, no `inert` on the record), head and foot in the click's frame and the fields in the next one. Measured the same way:
+    CPU x1 open 70-95 ms, move 26-37, close 48-67; CPU x4 open 270-350 (was 390), move 120-145, close 200-245. Not yet under the right column's
+    200-232 at x4: a trace of the open shows one `UpdateLayoutTree` of 202 ms for 1068 elements (the fields of the panel and the rows that
+    change class), the JavaScript is under 30 ms. A way left: draw the fields in groups over several frames.
 
 ## Checklist for a new module
 
