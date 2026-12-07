@@ -1031,9 +1031,11 @@ export function InvoiceForm({
     {
       key: 'accountHead',
       header: t('accountingInvoice.doc.columns.account'),
-      role: 'name',
+      // `text`, not `name`: the first data column (the charge type, 13rem) already carries the table's name floor, and a second 13rem
+      // column made the five columns 48rem, so in the create page's 47rem pane "Tiền hàng" stood cut at the edge (owner 2026-12-07).
+      role: 'text',
       // The account takes the largest share of what the select, the rate and the two figures leave, so its name shows whole.
-      width: 'minmax(12rem,4fr)',
+      width: 'minmax(11rem,4fr)',
     },
     {
       key: 'rate',
