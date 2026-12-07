@@ -208,7 +208,7 @@ export function DocControl({
         id={id}
         rows={oneLine ? 1 : 2}
         className={cn(
-          oneLine ? 'min-h-8 max-h-[92px] resize-none py-[5px]' : 'min-h-14',
+          oneLine ? 'min-h-8 max-h-[92px] resize-none py-[5px] pointer-coarse:min-h-11' : 'min-h-14',
           className,
         )}
         maxLength={field.maxLength}

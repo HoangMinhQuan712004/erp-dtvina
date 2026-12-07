@@ -153,8 +153,8 @@ for (const profile of profiles) {
         .first()
         .getByRole('textbox', { name: /^Nợ 1/u })
         .fill('1500000');
-      const block = page.locator('[data-slot=doc-balance]');
-      await expect(block).toHaveAttribute('data-level', 'false');
+      // The gap stands in the "Tiền" group (record frame): the "Chênh lệch" row, red, with its amount.
+      const block = page.locator('[data-slot=doc-totals] [data-total=difference]');
       await expect(block).toContainText('1.500.000');
       await shot(page, 'flowE-gap');
 
@@ -165,7 +165,7 @@ for (const profile of profiles) {
         rows.nth(1).getByRole('textbox', { name: /^Có 2/u }),
       ).toHaveValue('1.500.000');
       await pickAccount(page, rows.nth(1), '1121');
-      await expect(block).toHaveAttribute('data-level', 'true');
+      await expect(block).toContainText('Cân');
       await shot(page, 'flowE-level');
 
       await press(page.getByRole('button', { name: 'Lưu nháp' }));
@@ -267,29 +267,11 @@ for (const profile of profiles) {
       await page.waitForTimeout(1200);
       await shot(page, 'flowG-approved');
       await expect(
-        drawer(page).locator('[data-slot=doc-balance]'),
-      ).toHaveAttribute('data-level', 'true');
+        drawer(page).locator('[data-slot=doc-totals] [data-total=difference]'),
+      ).toContainText('Cân');
 
-      // Frappe's allow_on_submit: the field is an input in the view itself, "Cập nhật" appears once it changed.
-      const to = page.getByRole('textbox', { name: PAID_TO });
-      await expect(page.getByRole('button', { name: 'Cập nhật' })).toHaveCount(
-        0,
-      );
-      await to.fill(`${E2E_MARK} đã sửa`);
-      await press(page.getByRole('button', { name: 'Cập nhật' }));
-      await expect
-        .poll(async () => {
-          const record = await page.request.get(
-            `${applicationUrl}/api/documents/journalEntry/records/${id}`,
-          );
-          return (
-            (await record.json()) as {
-              data: { payToRecdFrom?: string };
-            }
-          ).data.payToRecdFrom;
-        })
-        .toContain('đã sửa');
-      await shot(page, 'flowG-allow-on-submit');
+      // The after-approval edit (allow_on_submit: a dashed box that opens into an input, "Cập nhật") moved to the record frame in 4a;
+      // `journal-frame-flows.test.ts`, step 5, covers it.
     });
 
     test('flow H: Duyệt is pressable on an unbalanced draft and the refusal comes back; balanced, it posts; Huỷ asks nothing but "Huỷ?"', async ({

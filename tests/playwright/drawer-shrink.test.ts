@@ -24,6 +24,8 @@ const MIN = 480;
 const SCREENS = [
   { name: 'sales invoice', list: '/sales/sales-invoices' },
   { name: 'dunning notice', list: '/accounting/dunnings' },
+  { name: 'journal entry', list: '/accounting/journal-entries' },
+  { name: 'payment entry', list: '/accounting/payment-entries' },
 ];
 
 async function signIn(page: Page): Promise<void> {

@@ -1,0 +1,98 @@
+{
+ "journal": {
+  "390": {
+   "headBottom": 147,
+   "tabsTop": 613,
+   "band": 466,
+   "tabText": "Định khoản2Bút toánTệp đính kèm0Bình luậ"
+  },
+  "768": {
+   "headBottom": 135,
+   "tabsTop": 561,
+   "band": 426,
+   "tabText": "Định khoản2Bút toánTệp đính kèm0Bình luậ"
+  },
+  "1024": {
+   "headBottom": 95,
+   "tabsTop": 451,
+   "band": 356,
+   "tabText": "Định khoản2Bút toánTệp đính kèm0Bình luậ"
+  },
+  "1440": {
+   "headBottom": 95,
+   "tabsTop": 221,
+   "band": 126,
+   "tabText": "Định khoản2Bút toánTệp đính kèm0Bình luậ"
+  },
+  "1868": {
+   "headBottom": 95,
+   "tabsTop": 221,
+   "band": 126,
+   "tabText": "Định khoản2Bút toánTệp đính kèm0Bình luậ"
+  }
+ },
+ "payment": {
+  "390": {
+   "headBottom": 234,
+   "tabsTop": 840,
+   "band": 607,
+   "tabText": "Phân bổ1Bút toán2Tệp đính kèm0Bình luận0"
+  },
+  "768": {
+   "headBottom": 138,
+   "tabsTop": 533,
+   "band": 395,
+   "tabText": "Phân bổ1Bút toán2Tệp đính kèm0Bình luận0"
+  },
+  "1024": {
+   "headBottom": 117,
+   "tabsTop": 511,
+   "band": 395,
+   "tabText": "Phân bổ1Bút toán2Tệp đính kèm0Bình luận0"
+  },
+  "1440": {
+   "headBottom": 117,
+   "tabsTop": 321,
+   "band": 204,
+   "tabText": "Phân bổ1Bút toán2Tệp đính kèm0Bình luận0"
+  },
+  "1868": {
+   "headBottom": 95,
+   "tabsTop": 299,
+   "band": 204,
+   "tabText": "Phân bổ1Bút toán2Tệp đính kèm0Bình luận0"
+  }
+ },
+ "invoice": {
+  "390": {
+   "headBottom": 117,
+   "tabsTop": 1012,
+   "band": 895,
+   "tabText": "Dòng hàng1Thanh toán0Bút toán2Tệp đính k"
+  },
+  "768": {
+   "headBottom": 65,
+   "tabsTop": 684,
+   "band": 619,
+   "tabText": "Dòng hàng1Thanh toán0Bút toán2Tệp đính k"
+  },
+  "1024": {
+   "headBottom": 65,
+   "tabsTop": 614,
+   "band": 549,
+   "tabText": "Dòng hàng1Thanh toán0Bút toán2Tệp đính k"
+  },
+  "1440": {
+   "headBottom": 65,
+   "tabsTop": 167,
+   "band": 102,
+   "tabText": "Dòng hàng1Thanh toán0Bút toán2Tệp đính k"
+  },
+  "1868": {
+   "headBottom": 65,
+   "tabsTop": 167,
+   "band": 102,
+   "tabText": "Dòng hàng1Thanh toán0Bút toán2Tệp đính k"
+  }
+ }
+}

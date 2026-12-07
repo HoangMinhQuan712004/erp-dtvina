@@ -200,8 +200,8 @@ for (const profile of profiles) {
 
       // Nợ equals Có on the page, and in the record the two lines are what was typed.
       await expect(
-        drawer(page).locator('[data-slot=doc-balance]'),
-      ).toHaveAttribute('data-level', 'true');
+        drawer(page).locator('[data-slot=doc-totals] [data-total=difference]'),
+      ).toContainText('Cân');
       const record = await page.request.get(
         `${applicationUrl}/api/documents/journalEntry/records/${id}`,
       );
