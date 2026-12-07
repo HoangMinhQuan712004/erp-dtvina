@@ -122,7 +122,7 @@ export function OverlayHeader({
       <div className='flex items-center gap-3'>
         {lead}
         {/* One heading holds the task and the name, so the dialog is named "Sửa người dùng Tạ Thị Hoa". */}
-        <DialogTitle className='flex min-w-0 flex-col gap-0.5 text-16 leading-snug font-semibold break-words'>
+        <DialogTitle className='flex min-w-0 flex-col gap-0.5 text-16! leading-snug font-semibold break-words'>
           {eyebrow ? (
             <span className='text-[12.5px] leading-4 font-normal text-muted-foreground'>
               {eyebrow}
