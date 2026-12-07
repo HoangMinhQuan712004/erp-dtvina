@@ -163,7 +163,7 @@ function Figure({
       to={href}
       data-slot='vat-drill'
       aria-label={t('vatReturn.drill.open', { code: indicator.code })}
-      className='inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-end items-center underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+      className='inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:justify-end pointer-coarse:items-start items-center underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
     >
       {body}
     </Link>
