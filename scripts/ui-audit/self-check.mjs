@@ -85,6 +85,8 @@ const EXPECT = [
   ['rightAlignedParagraph', 'căn phải', 'đoạn nhiều dòng căn phải'],
   ['touchTargets', 'Vùng chạm', 'vùng chạm dưới 44px'],
   ['rowSizes', 'Hàng', 'hàng bảng không đúng cỡ'],
+  ['bandHeight', 'tối đa hai hàng', 'dải trên tab có ba hàng ô'],
+  ['bandHeight', 'phải một dòng 32px', 'ô chữ tự do cao khi trống'],
 ];
 let failed = 0;
 const fail = (message) => {

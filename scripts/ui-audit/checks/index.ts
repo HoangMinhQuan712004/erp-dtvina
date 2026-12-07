@@ -16,6 +16,7 @@ import {
   printedTwice,
   requiredInFold,
 } from './structure.ts';
+import { bandHeight } from './band.ts';
 import { narrowHead, tabStrip } from './strip.ts';
 import {
   emptyColumn,
@@ -72,4 +73,5 @@ export const CHECKS: Check[] = [
   { id: 'tabStrip', rules: ['35'], run: tabStrip },
   { id: 'narrowHead', rules: ['36'], run: narrowHead },
   { id: 'names', rules: ['33'], run: names },
+  { id: 'bandHeight', rules: ['37'], run: bandHeight },
 ];
