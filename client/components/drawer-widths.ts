@@ -9,12 +9,12 @@ export const DRAWER_WIDTH = {
   userProfile: 'sm:max-w-3xl xl:max-w-5xl',
   processDefinition: 'sm:max-w-3xl xl:max-w-6xl',
   processRun: 'sm:max-w-3xl lg:max-w-5xl',
-  // A record's drawer opens at least 64rem wide where the window allows (record-layout.md rule 38, owner 2026-12-08: at 1166px a 768px
+  // A record's drawer opens at least 65rem wide (the panel's ring and border take 2px, so 64rem of drawer is 1022px of page, under the 64rem where the wide layout starts) where the window allows (record-layout.md rule 38, owner 2026-12-08: at 1166px a 768px
   // drawer fell to the narrow layout, the body starting at 42% of the height), while it leaves 8rem of the list beside it. Never
   // narrower than 48rem; a person who drags it narrower keeps their width (rule 34).
-  record: 'sm:max-w-[max(48rem,min(64rem,calc(100vw-8rem)))] xl:max-w-5xl',
+  record: 'sm:max-w-[max(48rem,min(65rem,calc(100vw-8rem)))] xl:max-w-[65rem]',
   // The invoices: a reading table of seven columns beside the 20rem side column needs about 780px of its own.
-  invoice: 'sm:max-w-[max(48rem,min(64rem,calc(100vw-8rem)))] xl:max-w-6xl',
+  invoice: 'sm:max-w-[max(48rem,min(65rem,calc(100vw-8rem)))] xl:max-w-6xl',
   // The catalogs that hold only a code, a name and an address (docs/design/catalogs.md).
   catalogSimple: 'sm:max-w-2xl',
 } as const;
