@@ -76,7 +76,7 @@ export function RoleChips({
               search: `?role=${encodeURIComponent(role.key)}&sub=assignees`,
             }}
             aria-label={t('org.overview.openRole', { role: role.name })}
-            className='inline-flex rounded-sm'
+            className='inline-flex rounded-sm pointer-coarse:-my-2.5 pointer-coarse:py-2.5'
           >
             {chip}
           </Link>

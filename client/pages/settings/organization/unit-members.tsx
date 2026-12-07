@@ -600,10 +600,10 @@ export function UnitMembers({
         id: 'title',
         accessorFn: (row) => row.title ?? '',
         header: t('org.members.jobTitle'),
-        meta: { label: t('org.members.jobTitle') },
+        meta: { label: t('org.members.jobTitle'), wrap: true },
         enableSorting: false,
         cell: ({ row }) => (
-          <span className='truncate'>{row.original.title ?? ''}</span>
+          <span className='wrap-anywhere'>{row.original.title ?? ''}</span>
         ),
       },
       ...(subtree

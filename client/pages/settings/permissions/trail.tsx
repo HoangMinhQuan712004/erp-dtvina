@@ -333,7 +333,7 @@ export function TrailList({
         aria-expanded={expanded}
         aria-controls={`trail-group-${item.id}`}
         onClick={() => toggle(item.id)}
-        className='-mx-1 inline-flex max-w-full items-center gap-1 rounded-md px-1 text-left font-medium outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring'
+        className='-mx-1 inline-flex max-w-full items-center gap-1 rounded-md px-1 text-left pointer-coarse:-my-3 pointer-coarse:py-3 font-medium outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring'
       >
         <ChevronRight
           aria-hidden
