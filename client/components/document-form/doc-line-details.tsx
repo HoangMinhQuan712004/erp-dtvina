@@ -341,6 +341,9 @@ export function DocDetailsHost(
     <>
       <Dialog
         open
+        // Focus stays inside, but no scroll lock and no `inert` on the record behind: both make the browser style and lay out
+        // the whole record again inside the click's frame (measured 2026-12-07 at CPU x4). The backdrop still takes the clicks.
+        modal='trap-focus'
         onOpenChange={(next) => {
           if (!next) requestClose();
         }}
