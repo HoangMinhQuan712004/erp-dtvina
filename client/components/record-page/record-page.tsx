@@ -124,6 +124,7 @@ import {
 } from './record-side.js';
 import { sideHasContent } from './side-content.js';
 import { StatusPath } from './status-path.js';
+import { SummaryLine } from './summary-line.js';
 import { SubmissionQueueBanner } from '#components/submission-queue/banner';
 import { unlockActionOf } from '#components/submission-queue/lock';
 import { showQueuedToast } from '#components/submission-queue/toast';
@@ -1490,18 +1491,7 @@ function LoadedRecordPage({
           )}
           {context.badges}
           {bandSummary && bandOut ? (
-            <button
-              type='button'
-              data-slot='record-summary-line'
-              onClick={scrollToTop}
-              className='hidden min-w-0 flex-1 cursor-pointer truncate text-start text-xs text-muted-foreground @min-[48rem]/record:flex'
-            >
-              {bandSummary.map((item, at) => (
-                <span key={at} className='me-3 truncate'>
-                  {item}
-                </span>
-              ))}
-            </button>
+            <SummaryLine items={bandSummary} onClick={scrollToTop} />
           ) : null}
           {data.amendment?.from || data.amendment?.to ? (
             <span

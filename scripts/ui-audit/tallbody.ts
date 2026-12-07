@@ -102,7 +102,10 @@ export async function tallBodyCheck(
       rect: { x: 0, y: rest.tabsBottom, w, h: rest.vh - rest.tabsBottom },
     });
     // The fields of a record being read are a facts line, not a band: only a band of five fields or fewer is held to 65%.
-    if (rest.fields <= 5 && rest.rest < 65)
+    // Under 64rem of record width the layout is the narrow one (summary groups stand above the tabs, only the strip sticks): the
+    // share at rest and the 80% are measured at the wide sizes; the narrow size keeps 75% after the scroll (head + strip + bar = 22%).
+    const wide = w >= 1100;
+    if (wide && rest.fields <= 5 && rest.rest < 65)
       out.push(
         make(
           `phần thân lúc mới mở chỉ ${rest.rest}% chiều cao (dải ${rest.fields} ô), cần ít nhất 65% (luật 38)`,
@@ -114,26 +117,29 @@ export async function tallBodyCheck(
       // Wheel until the tab strip has stuck under the head row (its top stops following the page) or the page ends: a band taller
       // than 200px needs more than 200px before the strip sticks, and the share is measured with the strip stuck.
       let last = rest.tabsTop;
-      for (let i = 0; i < 30; i += 1) {
+      let still = 0;
+      for (let i = 0; i < 40; i += 1) {
         await page.mouse.wheel(0, 100);
-        await page.waitForTimeout(40);
+        await page.waitForTimeout(120);
         const now = await page.evaluate(
           () =>
             document
               .querySelector('[data-slot=record-page] [role=tablist]')
               ?.getBoundingClientRect().top ?? 0,
         );
-        if (i >= 1 && Math.abs(now - last) < 1) break;
+        // Two wheel steps in a row that moved nothing: the strip is stuck or the page has ended.
+        still = Math.abs(now - last) < 1 ? still + 1 : 0;
+        if (still >= 2) break;
         last = now;
       }
       await page.waitForTimeout(250);
       const after = await probe(page);
       if (after) {
         scrolled = after.rest;
-        if (after.rest < 80)
+        if (after.rest < (wide ? 80 : 75))
           out.push(
             make(
-              `sau khi cuộn tới lúc dải tab dính phần thân chỉ ${after.rest}% chiều cao, cần ít nhất 80% (luật 38)`,
+              `sau khi cuộn tới lúc dải tab dính phần thân chỉ ${after.rest}% chiều cao, cần ít nhất ${wide ? 80 : 75}% (luật 38)`,
             ),
           );
         if (after.tabsTop < 0 || after.tabsBottom > after.vh)
