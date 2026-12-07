@@ -290,8 +290,8 @@ export function useScreenCells({
           onChange={(next) => put(next)}
         />
       );
-    if (options.unit === 'rate')
-      return (
+    if (options.unit === 'rate') {
+      const number = (
         <NumberCell
           id={id}
           value={value}
@@ -300,9 +300,23 @@ export function useScreenCells({
           label={name2}
           invalid={invalid}
           readOnly={readOnly}
-          className='pointer-coarse:h-11'
+          className={cn('pointer-coarse:h-11', readOnly && 'bg-muted/40 pl-8')}
         />
       );
+      // A figure the server works out or a rule locks wears a padlock (rule 32).
+      return readOnly ? (
+        <div className='relative'>
+          {number}
+          <Lock
+            data-slot='lock'
+            aria-hidden
+            className='pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground'
+          />
+        </div>
+      ) : (
+        number
+      );
+    }
     if (options.unit === 'money')
       return (
         <MoneyInput

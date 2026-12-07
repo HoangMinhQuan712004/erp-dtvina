@@ -92,7 +92,7 @@ export const exchangeRateRevaluation = {
     gainLossUnbooked: 'Lãi lỗ chưa ghi sổ',
     gainLossBooked: 'Lãi lỗ đã ghi sổ',
     totalGainLoss: 'Tổng lãi lỗ',
-    roundingLossAllowance: 'Mức chấp nhận lỗ làm tròn',
+    roundingLossAllowance: 'Lỗ làm tròn cho phép',
     account: 'Tài khoản',
     partyType: 'Loại đối tác',
     party: 'Đối tác',

@@ -139,7 +139,7 @@ export function RepostFields({
   const counts = rowCounts(rows);
 
   const yes = t('accounting.repostScreen.yes');
-  const switchCell = (name: string, span: 2 | 4) => (
+  const switchCell = (name: string, span: 1 | 2 | 4) => (
     <DocSwitchField
       name={name}
       label={label(name)}
@@ -202,7 +202,7 @@ export function RepostFields({
           name: 'addManually',
           label: label('addManually'),
           text: values.addManually === 'true' ? yes : '',
-          node: switchCell('addManually', 2),
+          node: switchCell('addManually', 1),
         },
       ]
     : [
