@@ -471,9 +471,9 @@ export function InvoiceForm({
         // `rate`, not `quantity`: a card gives the quantity 5.5rem, too little for the number and its unit side by side.
         role: 'rate',
         // The quantity and its unit share the cell. The column is as wide as its unit needs (a usual unit, "[smoke] Cái", on one
-        // line: owner 2026-12-06) and the cap is the unit box's own `max-w-[8.5rem]`, so the column tops out near 14rem; a longer
+        // line: owner 2026-12-06) and the column is capped at 10rem (a track of max-content would take the whole text of a long unit); a longer
         // unit wraps inside that box and never takes room from the item's name or crosses a column line.
-        width: 'minmax(8rem,max-content)',
+        width: 'minmax(8rem,10rem)',
       },
       {
         key: 'rate',
@@ -1156,13 +1156,13 @@ export function InvoiceForm({
                 {
                   key: 'itemRow',
                   header: t('accountingInvoice.doc.columns.itemRow'),
-                  role: 'text',
+                  role: 'amount',
                   width: '4.5rem',
                 },
                 {
                   key: 'taxRow',
                   header: t('accountingInvoice.doc.columns.taxRow'),
-                  role: 'text',
+                  role: 'amount',
                   width: '4.5rem',
                 },
                 {
