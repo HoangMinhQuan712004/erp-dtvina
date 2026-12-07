@@ -124,7 +124,7 @@ export function TreeCell({
       ) : (
         <span
           aria-hidden
-          className='-ml-1 size-7 shrink-0 pointer-coarse:size-4'
+          className='-my-0.5 -ml-1 size-7 shrink-0 pointer-coarse:my-0 pointer-coarse:size-4'
         />
       )}
       {/* The name wraps (rule 22) instead of running past the column line: a cell's own nowrap is not inherited here. */}
