@@ -50,7 +50,8 @@ export function SummaryLine({
       let used = 0;
       let count = 0;
       cells.forEach((cell, at) => {
-        const natural = cell.scrollWidth;
+        // A name is cut inside its span, so the span's own width is the shrunk one: its child still reports the whole text.
+        const natural = (cell.firstElementChild ?? cell).scrollWidth;
         const need = isFigureItem(list[at] ?? '')
           ? natural
           : Math.min(natural, NAME_FLOOR);
