@@ -11,6 +11,7 @@ import {
 } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
+import { CutText } from '#components/cut-text';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { AllowOnSubmitProvider } from '#components/accounting-document/allow-on-submit';
 import type { DocMetaItem } from '#components/document-form';
@@ -390,13 +391,15 @@ function JournalRecord({ id }: { readonly id: string }): ReactElement {
         // The frame owns the head, the required row, the property column and the bar (record-layout.md rule 34), as on an invoice.
         propertyColumn
         saveInHeader={false}
-        // The entry's one sentence of purpose (rule 2): the note the person wrote, else the sentence the system made.
-        // A draft is being edited and its "Diễn giải" box stands right under the head with the same words (rule 17): the line is
-        // not printed then. With the box empty the sentence the system made is still shown, since nothing else says it.
+        // The entry's one sentence of purpose (rule 2): only the note the person wrote, on one line cut with CutText (rule 38). A
+        // draft has its "Diễn giải" box in the band (rule 17): the line is not printed then. The sentence the system made is the
+        // "Diễn giải tự động" row of the property column's "Khác", never a line under the code.
         purpose={({ record }) =>
-          textOf(record.status) === 'draft' && textOf(record.userRemark)
-            ? ''
-            : textOf(record.userRemark) || textOf(record.remark)
+          textOf(record.status) !== 'draft' && textOf(record.userRemark) ? (
+            <CutText text={textOf(record.userRemark)} lines={1} />
+          ) : (
+            ''
+          )
         }
         icon={BookOpenText}
         list={{ label: t('accountingDocument.journal.title'), to: listTo }}

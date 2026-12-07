@@ -132,6 +132,7 @@ export const messages = {
   groupAllocation: 'Phân bổ',
   groupAccounts: 'Tài khoản',
   groupOther: 'Khác',
+  autoRemark: 'Diễn giải tự động',
   summary: {
     allocatedShort: 'Phân bổ',
     full: 'Đủ',

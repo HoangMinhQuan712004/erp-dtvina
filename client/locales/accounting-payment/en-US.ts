@@ -134,6 +134,7 @@ export const messages = {
   groupAllocation: 'Allocation',
   groupAccounts: 'Accounts',
   groupOther: 'Other',
+  autoRemark: 'Automatic remarks',
   summary: {
     allocatedShort: 'Allocated',
     full: 'Full',

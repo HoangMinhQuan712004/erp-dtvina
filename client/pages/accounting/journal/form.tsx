@@ -55,6 +55,7 @@ import { useLatest } from '#hooks/use-latest';
 import { useListData } from '#hooks/use-list-data';
 import { NumberCell } from '../invoices/number-cell.js';
 
+import { BAND_FRAME, BAND_ROW } from '../band-grid.js';
 import { holds } from '../../catalogs/conditions.js';
 import {
   fieldShown,
@@ -1094,14 +1095,12 @@ export function JournalFields({
   // date, and the entry's one sentence of purpose ("Diễn giải", the entry's main content) in a wide box under them.
   const top = editing ? (
     <div data-slot='journal-fields' className='grid min-w-0 gap-3'>
-      {/* ONE row from 64rem of pane (rule 37): the kind, the date and the one-line purpose; narrower, one field to a line. */}
-      <div
-        data-slot='required-row'
-        className='grid min-w-0 gap-x-4 gap-y-3 @min-[30rem]/doc:grid-cols-2 @min-[64rem]/record:grid-cols-[14rem_11rem_minmax(16rem,1fr)] [&_label]:whitespace-nowrap'
-      >
-        {kindCell}
-        {cell('postingDate')}
-        <div className='min-w-0 @min-[30rem]/doc:col-span-2 @min-[64rem]/record:col-span-1'>
+      {/* As many fields to a row as the band's width fits (rules 37 and 38, `../band-grid.ts`): the kind, the date and the
+          one-line purpose, which takes the room left; under 30rem one field to a line. */}
+      <div data-slot='required-row' className={BAND_FRAME}>
+        <div className={BAND_ROW}>
+          {kindCell}
+          {cell('postingDate')}
           {cell('userRemark', { always: true })}
         </div>
       </div>

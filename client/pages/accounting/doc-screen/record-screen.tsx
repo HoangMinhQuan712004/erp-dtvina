@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { useParams } from 'react-router';
 
+import { CutText } from '#components/cut-text';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { recordPath, withoutRecordTab } from '#components/record-page/model';
@@ -230,9 +231,14 @@ function ScreenRecord({
       propertyColumn
       saveInHeader={false}
       ledgerType={config.ledger ? config.key : undefined}
+      // Rule 38: the title a person typed, on one line cut with CutText.
       purpose={({ record }) => {
         const title = textOf(record.title);
-        return title && title !== textOf(record.number) ? title : '';
+        return title && title !== textOf(record.number) ? (
+          <CutText text={title} lines={1} />
+        ) : (
+          ''
+        );
       }}
       icon={config.icon}
       {...(config.stateBadge

@@ -16,7 +16,6 @@ import {
   DocBar,
   DocErrorStrip,
   DocField,
-  DocGrid,
   DocKindPicker,
   DocSection,
   DocSwitchField,
@@ -46,6 +45,7 @@ import { AllowRow } from '#components/accounting-document/allow-row';
 import { useAccountingControls } from '#components/accounting-document/frozen-controls';
 import { frozenNotes } from '#components/accounting-document/frozen-notes';
 import { holds } from '../../catalogs/conditions.js';
+import { BAND_FRAME, BAND_ROW } from '../band-grid.js';
 import {
   fieldShown,
   formatAmount,
@@ -421,7 +421,7 @@ export function PaymentFields({
         className={cn(
           'min-w-0 [&>*]:max-w-full',
           options.big &&
-            '[&_input]:text-[18px] [&_input]:leading-7 [&_input]:font-bold [&_[data-slot=input-group]]:h-11',
+            '[&_input]:text-[18px] [&_input]:leading-7 [&_input]:font-bold',
         )}
       >
         <DocControl
@@ -922,6 +922,18 @@ export function PaymentFields({
         </ReadRow>
       ) : null;
     });
+  // The sentence the server makes from the band's own fields ("Thu VND 800.000 từ …"): one read row of "Khác", whole (rule 38).
+  const autoRemark =
+    values.customRemarks !== 'true' && values.remarks ? (
+      <ReadRow
+        key='autoRemark'
+        name='autoRemark'
+        label={t('accountingPayment.autoRemark')}
+        long
+      >
+        {values.remarks}
+      </ReadRow>
+    ) : null;
   const accountsGroup = editing ? (
     <PropertyGroup
       key='accounts'
@@ -1034,19 +1046,23 @@ export function PaymentFields({
       forceOpen={failedIn(['remarks'])}
     >
       {cell('customRemarks', { always: true })}
-      {/* The remark is the system's own while "Diễn giải tự nhập" is off (read only: it says so in the purpose line under the
-          code, rule 17), so no input is drawn that looks editable and is not (rule 32). */}
+      {/* The remark is the system's own while "Diễn giải tự nhập" is off: a read row "Diễn giải tự động", read whole (rule 38,
+          the sentence is not under the code), so no input is drawn that looks editable and is not (rule 32). */}
       {values.customRemarks === 'true' ? (
         <div className='[&>[data-slot=doc-field]]:grid-cols-1!'>
           {cell('remarks', { always: true })}
         </div>
-      ) : null}
+      ) : (
+        autoRemark
+      )}
     </PropertyGroup>
   ) : (
     <PropertyGroup
       key='other'
       title={t('accountingPayment.groupOther')}
-      empty={!allow?.canUpdate && values.customRemarks !== 'true'}
+      empty={
+        !allow?.canUpdate && values.customRemarks !== 'true' && !values.remarks
+      }
     >
       {/* Only a person who may change it gets the input: the party's name is already on the facts line (rule 17). */}
       {allow?.canUpdate ? (
@@ -1056,7 +1072,9 @@ export function PaymentFields({
         <ReadRow name='customRemarks' label={label('customRemarks')}>
           {t('accountingPayment.view.yes')}
         </ReadRow>
-      ) : null}
+      ) : (
+        autoRemark
+      )}
     </PropertyGroup>
   );
 
@@ -1139,10 +1157,10 @@ export function PaymentFields({
   // The required row stands above the tabs (record-layout.md, design 4c): who, when, how much. The accounts of a transfer are
   // required too, so they stand here; everything else is in the property column.
   const top = editing ? (
-    <div data-slot='payment-fields' className='grid min-w-0 gap-[18px]'>
-      {/* The type is a select of the band's first row (ERPNext's `payment_type`, rule 37), not a strip of its own; from 64rem
-          of pane the band is six parts wide, so its fields stand three to a row (two rows). */}
-      <DocGrid className='@min-[64rem]/record:grid-cols-[repeat(6,minmax(0,1fr))]'>
+    <div data-slot='payment-fields' className={BAND_FRAME}>
+      {/* The type is a select of the band's first row (ERPNext's `payment_type`, rule 37), not a strip of its own. As many
+          fields stand in a row as the band's width fits, each at least 12rem and a party or account 16rem (rule 38). */}
+      <div className={BAND_ROW}>
         {cell('paymentType', { span: 2, always: true, clearable: false })}
         {transfer ? (
           <>
@@ -1180,7 +1198,7 @@ export function PaymentFields({
             )}
           </>
         )}
-      </DocGrid>
+      </div>
     </div>
   ) : (
     <div data-slot='payment-fields' className='min-w-0'>

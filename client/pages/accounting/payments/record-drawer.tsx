@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 
+import { CutText } from '#components/cut-text';
 import { AllowOnSubmitProvider } from '#components/accounting-document/allow-on-submit';
 import { AccountingDocumentBadges } from '#components/accounting-document/document-badges';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
@@ -360,13 +361,17 @@ function PaymentRecord({ id }: { readonly id: string }): ReactElement {
         // The frame owns the head, the required row, the property column and the bar (record-layout.md rule 34), as an invoice does.
         propertyColumn
         saveInHeader={false}
-        // A draft with "Diễn giải tự nhập" on has the remark in a box of its own (rule 17): the line is not printed twice. Without it
-        // the remark is the sentence the server makes and no field holds it, so the line stays.
+        // Rule 38: the line shows only what a person typed, on one line cut with CutText. A draft with "Diễn giải tự nhập" on has
+        // it in a box of its own (rule 17), so it is not printed twice; the sentence the server makes is the "Diễn giải tự động" row
+        // of the property column's "Khác", not a line under the code.
         purpose={({ record }) =>
-          textOf(record.status) === 'draft' &&
-          String(record.customRemarks) === 'true'
-            ? ''
-            : textOf(record.remarks)
+          textOf(record.status) !== 'draft' &&
+          String(record.customRemarks) === 'true' &&
+          textOf(record.remarks) ? (
+            <CutText text={textOf(record.remarks)} lines={1} />
+          ) : (
+            ''
+          )
         }
         icon={PAYMENT_ICON}
         list={{ label: t('accountingPayment.title'), to: listTo }}

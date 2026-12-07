@@ -18,6 +18,7 @@ import {
 } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router';
 
+import { CutText } from '#components/cut-text';
 import { AccountingDocumentBadges } from '#components/accounting-document/document-badges';
 import { AllowOnSubmitProvider } from '#components/accounting-document/allow-on-submit';
 import { LedgerTab } from '#components/accounting-document/ledger-tab';
@@ -683,9 +684,14 @@ function InvoiceRecord({
         propertyColumn
         ledgerType={kind.type}
         saveInHeader={false}
+        // Rule 38: the title a person typed, on one line cut with CutText.
         purpose={({ record }) => {
           const title = textOf(record.title);
-          return title && title !== textOf(record.number) ? title : '';
+          return title && title !== textOf(record.number) ? (
+            <CutText text={title} lines={1} />
+          ) : (
+            ''
+          );
         }}
         icon={kind.icon}
         list={{ label: t(`${kind.copy}.title`), to: listTo }}

@@ -106,6 +106,7 @@ export const messages = {
   groupAllocation: '分配',
   groupAccounts: '账户',
   groupOther: '其他',
+  autoRemark: '自动摘要',
   summary: {
     allocatedShort: '已分配',
     full: '已足额',

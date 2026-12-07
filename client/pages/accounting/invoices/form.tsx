@@ -49,6 +49,7 @@ import {
 } from '#components/record-frame/groups';
 import { CutText } from '#components/cut-text';
 import { useCatalogLinks } from '../../catalogs/links.js';
+import { BAND_FRAME, BAND_ROW } from '../band-grid.js';
 import { ChoiceField } from '../../catalogs/inputs.js';
 import { amountOf, plain } from './calc.js';
 import { readText, useFieldKit, type FieldKit } from './doc-fields.js';
@@ -699,19 +700,12 @@ export function InvoiceForm({
     kit.field('postingDate')?.title ?? 'accountingInvoice.columns.postingDate',
   );
   const headTop = (
-    // ONE row from 64rem of pane (rule 37): the kind, the party, the posting date and the party's own paper; narrower, two
-    // to a line from 30rem and one field to a line under it (rule 34). The kind is a select of the row, as ERPNext's
-    // `is_return` / `is_debit_note`, never a strip of its own.
-    <div
-      ref={attachColumn}
-      data-slot='required-row'
-      // The row measures its own width (`/band`): the record page has a `/record` container but the create page has none, and
-      // its pane is narrower than the record's (the totals column stands beside it). From 64rem one row; from 40rem two rows
-      // (kind and party, then the date and the two of the party's paper); from 30rem two to a line; under it one.
-      className='@container/band min-w-0'
-    >
-      <div className='grid min-w-0 grid-cols-1 gap-x-4 gap-y-3 @min-[30rem]/band:grid-cols-2 @min-[40rem]/band:grid-cols-6 @min-[64rem]/band:grid-cols-[10rem_minmax(16rem,1fr)_10.5rem_11rem_12rem] [&>*]:min-w-0 [&_label]:whitespace-nowrap'>
-        <div className='order-1 @min-[40rem]/band:col-span-2 @min-[64rem]/band:col-span-1'>
+    // As many fields to a row as the band's width fits (rule 38, `../band-grid.ts`): each at least 12rem, the party 16rem; under
+    // 30rem one field to a line (rule 34). The kind is a select of the row, as ERPNext's `is_return` / `is_debit_note`, never a
+    // strip of its own. The fields stand in the order they are written, so Tab runs in that order.
+    <div ref={attachColumn} data-slot='required-row' className={BAND_FRAME}>
+      <div className={BAND_ROW}>
+        <div>
           <DocField
             name='isReturn'
             label={t('accountingInvoice.doc.kinds.label')}
@@ -747,14 +741,14 @@ export function InvoiceForm({
             )}
           </DocField>
         </div>
-        {/* From 64rem the party's tax id and address stand on the label's line (right-aligned, one line, cut with a tooltip) so a
-          party that has them does not make the row taller than the others (rule 37). */}
-        <div className='order-3 @min-[30rem]/band:col-span-2 @min-[40rem]/band:col-span-4 @min-[64rem]/band:relative @min-[40rem]/band:order-2 @min-[64rem]/band:col-span-1 @min-[64rem]/band:[&_[data-slot=doc-field-sub]]:absolute @min-[64rem]/band:[&_[data-slot=doc-field-sub]]:top-0 @min-[64rem]/band:[&_[data-slot=doc-field-sub]]:right-0 @min-[64rem]/band:[&_[data-slot=doc-field-sub]]:max-w-[62%] @min-[64rem]/band:[&_[data-slot=doc-field-sub]]:leading-5'>
+        {/* The party's tax id and address stand on the label's line (right-aligned, one line, cut with a tooltip) so a party that
+          has them does not make the row taller than the others (rule 37). */}
+        <div className='@min-[30rem]/band:relative @min-[30rem]/band:min-w-64 @min-[30rem]/band:basis-64 @min-[30rem]/band:[&_[data-slot=doc-field-sub]]:absolute @min-[30rem]/band:[&_[data-slot=doc-field-sub]]:top-0 @min-[30rem]/band:[&_[data-slot=doc-field-sub]]:right-0 @min-[30rem]/band:[&_[data-slot=doc-field-sub]]:max-w-[62%] @min-[30rem]/band:[&_[data-slot=doc-field-sub]]:leading-5'>
           {kit.head(kind.party, {
             sub: partyHint ? <CutText text={partyHint} lines={1} /> : undefined,
           })}
         </div>
-        <div className='order-2 @min-[40rem]/band:order-3 @min-[40rem]/band:col-span-2 @min-[64rem]/band:col-span-1'>
+        <div>
           <DocField
             name='postingDate'
             label={postingLabel}
@@ -778,12 +772,8 @@ export function InvoiceForm({
             />
           </DocField>
         </div>
-        <div className='order-4 @min-[40rem]/band:col-span-2 @min-[64rem]/band:col-span-1'>
-          {kit.head(purchase ? 'billNo' : 'poNo')}
-        </div>
-        <div className='order-5 @min-[40rem]/band:col-span-2 @min-[64rem]/band:col-span-1'>
-          {kit.head(purchase ? 'billDate' : 'poDate')}
-        </div>
+        <div>{kit.head(purchase ? 'billNo' : 'poNo')}</div>
+        <div>{kit.head(purchase ? 'billDate' : 'poDate')}</div>
       </div>
     </div>
   );
