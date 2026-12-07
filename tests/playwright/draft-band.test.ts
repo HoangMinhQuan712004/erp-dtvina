@@ -51,7 +51,8 @@ for (const draft of DRAFTS) {
       )!;
       return {
         height: Math.round(
-          tabs.getBoundingClientRect().top - head.getBoundingClientRect().bottom,
+          tabs.getBoundingClientRect().top -
+            head.getBoundingClientRect().bottom,
         ),
         // The kind is a select of the band, never a strip of radios.
         radios: document.querySelectorAll('[data-slot=doc-kind-picker]').length,
@@ -63,10 +64,14 @@ for (const draft of DRAFTS) {
         })(),
       };
     });
-    console.log(`STEP ${draft.name}: band ${band.height}px`, JSON.stringify(band));
+    console.log(
+      `STEP ${draft.name}: band ${band.height}px`,
+      JSON.stringify(band),
+    );
     expect(band.height).toBeLessThan(draft.most);
     // A payment keeps the "KH / NCC" party toggle (a small control of the party label), the journal has no strip at all.
     expect(band.radios).toBe(draft.name === 'payment entry' ? 1 : 0);
-    if (band.purposeBox !== null) expect(band.purposeBox).toBeLessThanOrEqual(34);
+    if (band.purposeBox !== null)
+      expect(band.purposeBox).toBeLessThanOrEqual(34);
   });
 }
