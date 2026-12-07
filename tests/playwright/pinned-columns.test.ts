@@ -135,9 +135,9 @@ for (const profile of profiles) {
         .waitFor({ timeout: 30_000 });
       await page.waitForLoadState('networkidle');
       await page
-        .getByPlaceholder(/Diễn giải/u)
+        .getByLabel('Diễn giải')
         .first()
-        .fill('[e2e] dinh')
+        .fill('[e2e] dinh', { timeout: 5000 })
         .catch(() => undefined);
       await page.getByRole('button', { name: 'Thêm dòng' }).click();
       const rows = page.locator('[data-doc-row]');
@@ -153,8 +153,8 @@ for (const profile of profiles) {
         timeout: 30_000,
       });
       journalId = page.url().match(/journal-entries\/([0-9a-f-]{36})/u)![1]!;
-      await gear(page).waitFor({ timeout: 30_000 });
       const frame = page.locator('[data-slot=doc-lines]').first();
+      await frame.waitFor({ timeout: 30_000 });
       if ((await frame.getAttribute('data-layout')) === 'card') {
         test.info().annotations.push({
           type: 'note',
@@ -272,9 +272,10 @@ for (const profile of profiles) {
       await page.goto(
         `${applicationUrl}/accounting/journal-entries/${journalId}`,
       );
-      await gear(page).waitFor({ timeout: 30_000 });
       const frame = page.locator('[data-slot=doc-lines]').first();
+      await frame.waitFor({ timeout: 30_000 });
       if ((await frame.getAttribute('data-layout')) === 'card') return;
+      await gear(page).waitFor({ timeout: 30_000 });
       const heads = () =>
         page
           .locator('[data-slot=doc-lines] [role=columnheader]')

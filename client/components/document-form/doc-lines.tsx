@@ -756,9 +756,13 @@ export function DocLines<Row extends DocLineRow>({
     ) : null;
 
   /** What one row's drawing depends on (`cellDeps`); `null` when the host did not opt in. */
+  // Where each pinned cell sticks is part of what a row draws: a line kept as it was would keep its cells unpinned (static)
+  // once the head has been measured and the offsets arrive.
+  const pinMark = `${edgeId}|${columns.map((column) => pinLeft[column.key] ?? '').join(',')}`;
   const signature = (row: Row, index: number): readonly unknown[] | null =>
     cellDeps
       ? [
+          pinMark,
           cards,
           editing,
           mode,
