@@ -1497,8 +1497,18 @@ export function JournalFields({
     />
   ) : undefined;
 
+  // The head's one-line summary of the band while it is scrolled away (rule 38): the kind, the date and the debit total.
+  const summary = [
+    allKinds.find((option) => option.value === values.voucherType)
+      ? t(allKinds.find((option) => option.value === values.voucherType)!.title)
+      : '',
+    dateText(values.postingDate),
+    amountOf(values.totalDebit) ? money(values.totalDebit ?? '') : '',
+  ].filter(Boolean);
+
   return (
     <DocumentFrame
+      summary={summary}
       strip={strip}
       top={top}
       lines={linesSection}

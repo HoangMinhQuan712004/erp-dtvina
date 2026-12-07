@@ -1561,9 +1561,27 @@ export function InvoiceForm({
     </PropertyGroup>
   );
 
+  // The head's one-line summary of the band while it is scrolled away (rule 38): the party, the dates and the total with its
+  // currency; no kind, code or state (the head has them).
+  const summaryDay = (value: string | undefined): string => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})/u.exec(value ?? '');
+    return match ? `${match[3]}/${match[2]}/${match[1]}` : '';
+  };
+  const summaryTotal =
+    amountOf(values.roundedTotal) || amountOf(values.grandTotal);
+  const summary = [
+    values[kind.partyName] ?? '',
+    summaryDay(values.postingDate),
+    summaryDay(values.dueDate),
+    summaryTotal
+      ? `${money(summaryTotal)} ${values.currency || COMPANY_CURRENCY}`
+      : '',
+  ].filter(Boolean);
+
   return (
     <DocCurrencyProvider currency={values.currency}>
       <DocumentFrame
+        summary={summary}
         totalsWide
         strip={
           <>

@@ -1287,10 +1287,34 @@ export function PaymentFields({
     />
   ) : undefined;
 
+  // The head's one-line summary of the band while it is scrolled away (rule 38): the band's main values, no labels, no code or
+  // state (the head has them). A transfer names both accounts, a payment its party and the one account of the money side.
+  const accountName = (name: string): string => {
+    const known = refs?.[byName.get(name)?.catalog ?? '']?.[values[name] ?? ''];
+    return known
+      ? `${known.number ? `${known.number} ` : ''}${known.name}`
+      : '';
+  };
+  const typeOption = byName
+    .get('paymentType')
+    ?.options?.find((item) => item.value === values.paymentType);
+  const summary = [
+    typeOption ? t(typeOption.title) : '',
+    transfer ? '' : partyText,
+    dateText(values.postingDate),
+    ...(transfer
+      ? [accountName('paidFrom'), accountName('paidTo')]
+      : [moneySide ? accountName(moneySide) : '']),
+    paid
+      ? `${money(paid)} ${values.paidFromAccountCurrency || COMPANY_CURRENCY}`
+      : '',
+  ].filter(Boolean);
+
   return (
     <>
       <DocumentFrame
         placement='page'
+        summary={summary}
         strip={strip}
         top={top}
         lines={lines}
