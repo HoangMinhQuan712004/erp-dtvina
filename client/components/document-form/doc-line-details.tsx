@@ -404,11 +404,29 @@ function PanelBody({
   useEffect(() => {
     if (!popup) return;
     // Only when it opens: moving to another line leaves the cursor where the person put it (the line's number, the arrows).
-    bodyRef.current
-      ?.querySelector<HTMLElement>(
-        'input:not([disabled]),select,textarea,[role="combobox"],button',
-      )
-      ?.focus({ preventScroll: true });
+    // After the first paint, not in it: `focus()` of a modal's field made the browser lay the whole record out again inside
+    // the click's frame (435 ms of the 390 ms-at-CPU-x4 open, measured 2026-12-07).
+    let timer = 0;
+    const frame = requestAnimationFrame(() => {
+      timer = window.setTimeout(() => {
+        const region = regionRef.current;
+        // The person already put the cursor somewhere in the popup: leave it there.
+        if (
+          region?.contains(document.activeElement) &&
+          document.activeElement !== region
+        )
+          return;
+        bodyRef.current
+          ?.querySelector<HTMLElement>(
+            'input:not([disabled]),select,textarea,[role="combobox"],button',
+          )
+          ?.focus({ preventScroll: true });
+      }, 0);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
   }, [popup]);
   useEffect(() => {
     if (!focusFirst) return;
