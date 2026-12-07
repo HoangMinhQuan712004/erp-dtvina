@@ -1080,18 +1080,17 @@ export function JournalFields({
   // The required row of a draft (record-layout.md, 4c.2: a required field is never in anything folded): the kind, the posting
   // date, and the entry's one sentence of purpose ("Diễn giải", the entry's main content) in a wide box under them.
   const top = editing ? (
-    <div
-      data-slot='journal-fields'
-      className='grid min-w-0 gap-3'
-    >
+    <div data-slot='journal-fields' className='grid min-w-0 gap-3'>
       {/* ONE row from 64rem of pane (rule 37): the kind, the date and the one-line purpose; narrower, one field to a line. */}
       <div
         data-slot='required-row'
-        className='grid min-w-0 gap-x-4 gap-y-3 @min-[64rem]/record:grid-cols-[14rem_11rem_minmax(16rem,1fr)] [&_label]:whitespace-nowrap'
+        className='grid min-w-0 gap-x-4 gap-y-3 @min-[30rem]/doc:grid-cols-2 @min-[64rem]/record:grid-cols-[14rem_11rem_minmax(16rem,1fr)] [&_label]:whitespace-nowrap'
       >
         {kindCell}
         {cell('postingDate')}
-        {cell('userRemark', { always: true })}
+        <div className='min-w-0 @min-[30rem]/doc:col-span-2 @min-[64rem]/record:col-span-1'>
+          {cell('userRemark', { always: true })}
+        </div>
       </div>
     </div>
   ) : (
@@ -1149,7 +1148,8 @@ export function JournalFields({
           : name.endsWith('Date')
             ? dateText(raw)
             : (text(name) ?? raw),
-      span: name === 'userRemark' || name === 'remark' ? (4 as const) : undefined,
+      span:
+        name === 'userRemark' || name === 'remark' ? (4 as const) : undefined,
     };
   };
   const rowsOf = (names: readonly string[]): ReactNode =>
@@ -1354,7 +1354,9 @@ export function JournalFields({
             big
             name='difference'
             label={t('doc.balance.difference')}
-            value={gapNow === 0 ? t('doc.balance.balanced') : money(Math.abs(gapNow))}
+            value={
+              gapNow === 0 ? t('doc.balance.balanced') : money(Math.abs(gapNow))
+            }
             tone={gapNow === 0 ? 'ok' : 'danger'}
           />
         ) : null}
@@ -1387,7 +1389,7 @@ export function JournalFields({
             {t('doc.balance.add', { amount: money(Math.abs(gapNow)) })}
           </Button>
         ) : null}
-        {words ?? (!editing ? values.totalAmountInWords : undefined) ? (
+        {(words ?? (!editing ? values.totalAmountInWords : undefined)) ? (
           <p
             data-slot='doc-totals-words'
             className='text-[12px] leading-5 text-muted-foreground'

@@ -1117,21 +1117,23 @@ export function PaymentFields({
   // ---- The head ----------------------------------------------------------------------------------------------------------
   const partyToggle =
     editing && !transfer ? (
-      <DocKindPicker
-        label={label('partyType')}
-        value={values.partyType === 'supplier' ? 'supplier' : 'customer'}
-        options={[
-          {
-            value: 'customer',
-            label: t('accountingPayment.partyKinds.customer'),
-          },
-          {
-            value: 'supplier',
-            label: t('accountingPayment.partyKinds.supplier'),
-          },
-        ]}
-        onChange={(next) => set('partyType', next)}
-      />
+      <span className='-my-1.5 block'>
+        <DocKindPicker
+          label={label('partyType')}
+          value={values.partyType === 'supplier' ? 'supplier' : 'customer'}
+          options={[
+            {
+              value: 'customer',
+              label: t('accountingPayment.partyKinds.customer'),
+            },
+            {
+              value: 'supplier',
+              label: t('accountingPayment.partyKinds.supplier'),
+            },
+          ]}
+          onChange={(next) => set('partyType', next)}
+        />
+      </span>
     ) : undefined;
 
   // The required row stands above the tabs (record-layout.md, design 4c): who, when, how much. The accounts of a transfer are
