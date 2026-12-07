@@ -1,4 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from 'cn';
 
@@ -54,6 +55,8 @@ export interface CellOptions {
   readonly rows?: number;
   /** Reading: draw the cell although it has no value (a cell that is the answer itself, such as a total). */
   readonly keepEmpty?: boolean;
+  /** A catalog link shows its name on this many lines at most (the band above the tabs keeps one: rule 37). */
+  readonly clamp?: 1 | 2;
 }
 
 export interface ScreenCells {
@@ -70,7 +73,10 @@ export interface ScreenCells {
   /** The bare control (no label), for a cell inside a table. */
   readonly control: (
     name: string,
-    options?: CellOptions & { readonly id?: string; readonly compact?: boolean },
+    options?: CellOptions & {
+      readonly id?: string;
+      readonly compact?: boolean;
+    },
   ) => ReactNode;
 }
 
@@ -164,11 +170,15 @@ export function useScreenCells({
           ? (() => {
               // An account reads "112 Tiền gửi", number first, a space between (owner rule), as everywhere else.
               const ref = refs?.[target]?.[value];
-              return ref?.number ? `${ref.number} ${ref.name}` : (ref?.name ?? value);
+              return ref?.number
+                ? `${ref.number} ${ref.name}`
+                : (ref?.name ?? value);
             })()
           : found.type === 'choice'
             ? (() => {
-                const option = found.options?.find((item) => item.value === value);
+                const option = found.options?.find(
+                  (item) => item.value === value,
+                );
                 return option ? t(option.title) : value;
               })()
             : found.type === 'date' && value
@@ -211,6 +221,7 @@ export function useScreenCells({
           tone={catalogModule(CATALOG_SUBSYSTEM[target]).tone}
           disabled={readOnly}
           clearable={options.clearable ?? !found.required}
+          {...(options.clamp ? { clamp: options.clamp } : {})}
           invalid={invalid}
           describedBy={describedBy}
         />
@@ -316,7 +327,7 @@ export function useScreenCells({
           readOnly={readOnly}
         />
       );
-    return (
+    const input = (
       <Input
         id={id}
         aria-label={name2}
@@ -325,10 +336,26 @@ export function useScreenCells({
         readOnly={readOnly}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
-        className={cn(invalid && DOC_INVALID_CLASS)}
+        className={cn(
+          invalid && DOC_INVALID_CLASS,
+          readOnly && 'bg-muted/40 pr-8',
+        )}
         value={value}
         onChange={(event) => put(event.target.value)}
       />
+    );
+    // A cell the server fills or a rule locks wears a padlock (rule 32).
+    return readOnly ? (
+      <div className='relative'>
+        {input}
+        <Lock
+          data-slot='lock'
+          aria-hidden
+          className='pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2 text-muted-foreground'
+        />
+      </div>
+    ) : (
+      input
     );
   };
 

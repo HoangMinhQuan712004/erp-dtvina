@@ -145,7 +145,7 @@ export function LogFields(props: ScreenFieldsProps): ReactElement {
       ? texts.get(`asset:${asset}`) || t('accounting.asset.title')
       : '',
     node: (
-      <ReadRow name='asset' label={cells.label('asset')}>
+      <ReadRow name='asset' label={cells.label('asset')} long>
         {asset ? (
           <RecordLink to={`/accounting/assets/${encodeURIComponent(asset)}`}>
             <span className='inline-flex min-w-0 items-center gap-1.5 break-words'>

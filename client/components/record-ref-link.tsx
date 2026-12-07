@@ -36,7 +36,8 @@ export function RecordRefLink({
       to={to}
       data-slot='record-ref-link'
       className={cn(
-        'font-medium break-words text-primary hover:underline',
+        // Under a finger an invisible ::after widens the target to 44px high (the line is 16px; UI audit wave5a).
+        "relative font-medium break-words text-primary hover:underline pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:-inset-y-3.5 pointer-coarse:after:content-['']",
         className,
       )}
     >

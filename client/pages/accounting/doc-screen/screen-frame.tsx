@@ -110,9 +110,16 @@ function Facts({
   );
 }
 
-function cellOf(cells: ScreenCells, field: FrameField): ReactNode {
+function cellOf(
+  cells: ScreenCells,
+  field: FrameField,
+  inBand = false,
+): ReactNode {
   if (typeof field !== 'string' && field.node !== undefined) return field.node;
-  const options = optionsOf(field);
+  // Rule 37: a name that does not fit the band's cell is cut (whole in a tooltip), so the row stays 32px high.
+  const options = inBand
+    ? { clamp: 1 as const, ...optionsOf(field) }
+    : optionsOf(field);
   return typeof field !== 'string' && field.switch
     ? cells.headSwitch(nameOf(field), options)
     : cells.head(nameOf(field), options);
@@ -210,7 +217,7 @@ export function ScreenFrame({
               <DocGrid>
                 {band.map((field) => (
                   <Fragment key={nameOf(field)}>
-                    {cellOf(cells, field)}
+                    {cellOf(cells, field, true)}
                   </Fragment>
                 ))}
               </DocGrid>

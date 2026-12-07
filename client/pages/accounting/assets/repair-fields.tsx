@@ -203,7 +203,7 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
       key: 'repairCost',
       header: t('accounting.assetRepair.fields.invoiceRepairCost'),
       role: 'amount',
-      width: '10rem',
+      width: '13rem',
     },
   ];
 

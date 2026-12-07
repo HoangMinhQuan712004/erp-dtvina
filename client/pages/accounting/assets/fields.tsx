@@ -337,11 +337,8 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
       errors={errors}
       saveLabel={t('accounting.assetScreen.save')}
       bar={bar}
-      head={
-        strip ? (
-          <div className='px-4 @min-[40rem]/doc:px-6'>{strip}</div>
-        ) : undefined
-      }
+      // The state chip and the capitalisation notice are not fields: under the tabs (strip), so the band stays two rows (rule 37).
+      strip={strip}
       // Rule 37: six required fields, so two rows: the item, its name, the place and the kind of card; then the two days and the
       // net amount.
       band={[
@@ -481,6 +478,8 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
         {
           key: 'holder',
           title: t('accounting.assetUi.more'),
+          // A person's or a unit's name does not fit beside its label in the narrow column: label above (rule 22).
+          stacked: true,
           fields: [
             own('custodian', person, values.custodian),
             own('department', department, values.department),

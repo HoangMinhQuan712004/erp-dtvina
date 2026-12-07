@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { cn } from 'cn';
 
+import { CutText } from '#components/cut-text';
 import { TouchSwitch } from '#components/touch-switch';
 import {
   InputGroup,
@@ -359,7 +360,20 @@ export function ChoiceField({
       >
         <SelectValue
           placeholder={placeholder ?? t('catalogs.common.choosePlaceholder')}
-        />
+        >
+          {/* A label wider than the box is cut with an ellipsis and read whole in a tooltip that also opens under a finger
+              (rule 22; UI audit wave5a: "Nhận (từ khách hàng)" in a band cell). */}
+          {(chosen: unknown) => {
+            const shown = options.find(
+              (option) => option.value === chosen,
+            )?.label;
+            return shown ? (
+              <CutText text={shown} lines={1}>
+                {shown}
+              </CutText>
+            ) : null;
+          }}
+        </SelectValue>
       </SelectTrigger>
       {/* Opens below the box: the list that covers the box it came from hides what was chosen. */}
       <SelectContent

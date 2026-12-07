@@ -349,7 +349,7 @@ export const assetValueAdjustment = {
     newAssetValue: 'Giá trị mới',
     differenceAmount: 'Chênh lệch',
     costCenter: 'Trung tâm chi phí',
-    differenceAccount: 'Tài khoản chênh lệch (đánh giá lại)',
+    differenceAccount: 'Tài khoản chênh lệch',
     journalEntry: 'Phiếu kế toán đánh giá lại',
   },
 };

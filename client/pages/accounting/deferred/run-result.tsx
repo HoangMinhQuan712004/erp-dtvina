@@ -49,7 +49,9 @@ export function RunResult({
   if (failed)
     return (
       <Alert variant='destructive'>
-        <AlertDescription>{t('accounting.deferred.run.failed')}</AlertDescription>
+        <AlertDescription>
+          {t('accounting.deferred.run.failed')}
+        </AlertDescription>
       </Alert>
     );
   if (!bookings)
@@ -133,7 +135,7 @@ export function RunResult({
         aria-label={t('accounting.deferred.run.bookingsTitle')}
         className='flex flex-col gap-3'
       >
-        <h3 className='text-base font-semibold'>
+        <h3 className='text-[16px] font-semibold'>
           {t('accounting.deferred.run.bookingsTitle')}
         </h3>
         <ReadTable
@@ -151,7 +153,9 @@ export function RunResult({
           card={(booking) => (
             <>
               <span className='flex flex-wrap items-center justify-between gap-2'>
-                <span className='font-medium'>{booking.voucherNumber ?? ''}</span>
+                <span className='font-medium'>
+                  {booking.voucherNumber ?? ''}
+                </span>
                 <span className='tabular-nums'>{money(booking.amount)}</span>
               </span>
               <span className='text-muted-foreground'>

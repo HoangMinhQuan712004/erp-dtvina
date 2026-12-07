@@ -84,6 +84,11 @@ const ROUTE_OVERRIDES: Record<string, string> = {
   paymentEntry: '/accounting/payment-entries',
   processSubscription: '/accounting/process-subscriptions',
   unreconcilePayment: '/accounting/unreconcile-payments',
+  // Wave 5a: the document screens whose forward also lands on /search.
+  paymentRequest: '/accounting/payment-requests',
+  bankGuarantee: '/accounting/bank-guarantees',
+  budget: '/accounting/budgets',
+  ledgerMerge: '/accounting/ledger-merges',
 };
 
 /**

@@ -1019,14 +1019,15 @@ label[data-focus-visible],
      (checkbox, "+N", the row's menu) stay above it. Table rows are 44px high. A card is expected to hold one record
      link, its name (responsive review 2026-11-21; replaces per-page `pointer-coarse:after:` patches). A button that opens
      a record in place (Tổ chức's member names open a drawer) carries the same slot and gets the same area. */
-  /* Anywhere else, a record link keeps its text line and widens an invisible ::after to 44px high. */
+  /* Anywhere else, a record link keeps its text line and widens an invisible ::after to 44px high (a 17px line plus 14px each
+     side is 45px; 13px measured 43px, UI audit wave5a). */
   [data-slot='record-link'] {
     position: relative;
   }
   [data-slot='record-link']::after {
     content: '';
     position: absolute;
-    inset: -0.8125rem -0.25rem;
+    inset: -0.875rem -0.25rem;
   }
   /* The element itself is 44px high too, not only its stretched ::after: a card's name or code (SPL00007) measured 20px
      (U-B17 round 3). The card's first row already holds the 44px actions button, so the row costs no height. */
