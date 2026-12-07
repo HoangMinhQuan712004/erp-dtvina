@@ -505,6 +505,8 @@ Chế độ: view. Lỗi:
 
 13 loại không có bản ghi nào và `--rebuild-screens` không tạo được bản nháp `[e2e] audit …`: `accountingDimensionFilter`, `assetMaintenance`, `taxRule`, `subscriptionPlan`, `subscription`, `paymentRequest`, `autoRepeat`, `bankGuarantee`, `budget`, `assetCapitalization`, `assetRepair`, `assetValueAdjustment`, `bankTransactionRule`. Lý do: máy tạo nháp chỉ điền trường schema đánh dấu bắt buộc, còn server đòi thêm trường bắt buộc có điều kiện không nằm trong schema (ví dụ `taxRule` đòi `salesTaxTemplate`: "Tax Template is mandatory"). Cần người điền tay một bản nháp cho mỗi loại; danh sách vẫn mở được.
 
+Ngoại lệ được duyệt (điều phối, 2026-12-07): màn Năng lực nền tảng (`/settings/capabilities`, `list:settings-capabilities`) do plugin `@nocobase/app-plugin-foundation` vẽ, ứng dụng không sở hữu mã của nó; cỡ chữ 36 và vài vùng chạm dưới 44px là của plugin, đổi chúng bằng token sẽ động tới màn khác, nên giữ nguyên và không tính vào lỗi đợt 6b.
+
 Máy chưa đo: `--drawer-width 480` chỉ chạy ở 1440 sáng; 1024 không chạy (brief không yêu cầu). Không có màn nào ghi "staging không sẵn sàng".
 
 ## Máy chấm: lưu ý cho người điều phối
