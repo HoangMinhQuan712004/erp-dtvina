@@ -134,6 +134,13 @@ on hot paths", [perf-client.md](../../docs/design/perf-client.md) sections 9 to 
     `getAnimations({ subtree: true })` when the popup mounts, and it styles 1068 of 2475 elements (the 20-row table), 90 of them the popup;
     the popup's own subtree is cheap. Unexplained and open: why the 5 selected cells restyle 1068 elements (a container-query or a sibling
     rule of the table). The popup does not lock the scroll (the backdrop and the head swallow the wheel; the body is `overscroll-contain`).
+    Last attempt, measured in the page at CPU x4 (20 lines): toggling the class of the 5 selected cells and
+    flushing style costs 5 ms, the `aria-selected` of the row 1 ms, inserting a copy of the popup's 94 elements 20-40 ms, inserting a bare
+    fixed box in the root 27-46 ms. So the selected-row frame (an overlay box instead of the cells' classes) and a double `requestAnimationFrame`
+    for it would save nothing, and the popup's DOM is not the cost; no `:has()`, `~`, `+`, `peer-` or `group-` rule of the table is hit. The click
+    itself is 11 ms, and 330 ms pass before the next task, with `BASE_UI_ANIMATIONS_DISABLED` set the same, and with the sidebar or the
+    table hidden 260-340. The time is in React's render and commit of the record and the popup (the trace's `FunctionCall` 400-600 ms),
+    not in the browser's style work; the next step is a React Profiler run of the open (which component renders, how often), not a CSS change.
     A way left: draw the fields in groups over several frames.
 
 ## Checklist for a new module
