@@ -15,7 +15,8 @@ import { CutText } from '#components/cut-text';
  *   - an item that is a number, a date or an amount (it has a digit and at most four letters, such as "800.000 VND" or
  *     "07/12/2026") never shrinks: `shrink-0`, tabular figures;
  *   - any other item (a party, an account, a word) shrinks first and is cut by CutText, whose tooltip holds the whole text;
- *   - when even that does not fit, whole items are dropped from the END; a figure is never cut half way.
+ *   - when even that does not fit, whole items are dropped, a date first, then names after the first two, then from the END; a figure is
+ *     never cut half way and the party and the amount stay longest.
  * A page needs no marker: it passes the plain strings. The items beyond the cut stay in the DOM, invisible and out of the flow, so
  * their width can still be measured when the room grows back.
  */
@@ -26,6 +27,7 @@ function isFigureItem(item: string): boolean {
 /** The narrowest a shrinking item may be given before the items after it are dropped. */
 const NAME_FLOOR = 112;
 const GAP = 12;
+const DATE_ITEM = /^\d{1,2}\/\d{1,2}\/\d{2,4}/u;
 
 export function SummaryLine({
   items,
@@ -35,7 +37,9 @@ export function SummaryLine({
   readonly onClick: () => void;
 }): ReactElement {
   const boxRef = useRef<HTMLButtonElement | null>(null);
-  const [shown, setShown] = useState(items.length);
+  const [shown, setShown] = useState<readonly boolean[]>(() =>
+    items.map(() => true),
+  );
   // The pages pass a new array on every render: the text itself is the dependency.
   const key = items.join('\u0000');
   const list = useMemo(() => key.split('\u0000'), [key]);
@@ -47,21 +51,42 @@ export function SummaryLine({
         box.querySelectorAll<HTMLElement>('[data-summary-item]'),
       );
       const room = box.clientWidth;
-      let used = 0;
-      let count = 0;
-      cells.forEach((cell, at) => {
+      const need = cells.map((cell, at) => {
         // A name is cut inside its span, so the span's own width is the shrunk one: its child still reports the whole text.
         const natural = (cell.firstElementChild ?? cell).scrollWidth;
-        const need = isFigureItem(list[at] ?? '')
+        return isFigureItem(list[at] ?? '')
           ? natural
           : Math.min(natural, NAME_FLOOR);
-        const next = used + (at > 0 ? GAP : 0) + need;
-        if (count === at && (at === 0 || next <= room)) {
-          used = next;
-          count = at + 1;
-        }
       });
-      setShown(Math.max(1, count));
+      // What is dropped first when the room is short: a date, then a name after the first two items, then whatever stands last. The
+      // party and the amount are the last to go (coordinator 2026-12-08).
+      const order = [
+        ...list.flatMap((item, at) => (DATE_ITEM.test(item) ? [at] : [])),
+        ...list.flatMap((item, at) =>
+          at >= 2 && !isFigureItem(item) ? [at] : [],
+        ),
+        ...list.map((_, at) => list.length - 1 - at),
+      ];
+      const keep = new Set(list.map((_, at) => at));
+      const width = (): number => {
+        let used = 0;
+        let n = 0;
+        for (const at of keep) {
+          used += (n > 0 ? GAP : 0) + (need[at] ?? 0);
+          n += 1;
+        }
+        return used;
+      };
+      for (const at of order) {
+        if (keep.size <= 1 || width() <= room) break;
+        keep.delete(at);
+      }
+      setShown((was) => {
+        const next = list.map((_, at) => keep.has(at));
+        return was.length === next.length && was.every((v, i) => v === next[i])
+          ? was
+          : next;
+      });
     };
     fit();
     if (typeof ResizeObserver === 'undefined') return;
@@ -85,7 +110,7 @@ export function SummaryLine({
             data-summary-item=''
             className={cn(
               figure ? 'shrink-0 tabular-nums' : 'min-w-0 shrink',
-              at >= shown && 'invisible absolute',
+              shown[at] === false && 'invisible absolute',
             )}
           >
             {figure ? (

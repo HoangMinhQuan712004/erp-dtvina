@@ -562,9 +562,10 @@ export function JournalFields({
     observer.observe(column);
     return () => observer.disconnect();
   }, [column]);
-  // Beside the balance column the table has 20rem less than the pane: a table that cannot fit is drawn as cards.
+  // Beside the balance column the table has 20rem less than the pane: a table that cannot fit is drawn as cards. Its floors (the name
+  // 13rem, a party 8rem, two money columns 5rem, the index and the bin) add up to about 570px, so 600px is a table (the 1166px window leaves 668px).
   const layout: 'table' | 'card' =
-    width === 0 || width >= 700 ? 'table' : 'card';
+    width === 0 || width >= 600 ? 'table' : 'card';
 
   // A saved entry no line of which names a party (cash and bank lines) reads without that column at all.
   const showParty =

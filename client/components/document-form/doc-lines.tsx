@@ -84,6 +84,8 @@ export interface DocLineRow {
 /** The edit table turns into cards below 48rem of its own width, the read table below 40rem. */
 export const EDIT_CARD_BELOW_PX = 768;
 export const VIEW_CARD_BELOW_PX = 640;
+/** The record frame's width (64rem) from which it has two columns and the line table is never a card. */
+const TWO_COLUMN_PX = 1024;
 
 /**
  * The cells of a card's figure rows (flex, wrapping). A money cell asks for 11.5rem (room for 15 digits and their dots)
@@ -127,12 +129,20 @@ function useWideEnough(
       node.closest<HTMLElement>('[data-slot="document-frame"]') ??
       node.parentElement ??
       node;
+    // Rule 34/38: from 64rem of record width the screen has two columns and its line table is always a table (the cards are for the
+    // narrow layout), even when the property column leaves the left column under `px` (the 1166px window: about 670px).
+    const record = node.closest<HTMLElement>('[data-slot="record-page"]');
     const measure = (): void =>
-      setWide(pane.clientWidth >= px || pane.clientWidth === 0);
+      setWide(
+        pane.clientWidth >= px ||
+          pane.clientWidth === 0 ||
+          (record !== null && record.clientWidth >= TWO_COLUMN_PX),
+      );
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
     observer.observe(pane);
+    if (record) observer.observe(record);
     return () => observer.disconnect();
   }, [ref, px, force]);
   return force ?? wide;

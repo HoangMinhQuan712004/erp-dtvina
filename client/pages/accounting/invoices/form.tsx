@@ -463,7 +463,7 @@ export function InvoiceForm({
         header: t('accountingInvoice.doc.columns.item'),
         role: 'name',
         // The item's name keeps room to read: never under 13rem (owner 2026-12-06).
-        width: 'minmax(14rem,1fr)',
+        width: 'minmax(13rem,1fr)',
       },
       {
         key: 'qty',
@@ -481,7 +481,7 @@ export function InvoiceForm({
         header: t('accountingInvoice.doc.columns.rate'),
         role: 'rate',
         // Room for a ten-figure price (13.791.000) in its box; the item's name takes what the other columns leave.
-        width: '7rem',
+        width: '6rem',
       },
       {
         key: 'percent',
@@ -493,7 +493,7 @@ export function InvoiceForm({
         key: 'amount',
         header: t('accountingInvoice.doc.columns.amount'),
         role: 'amount',
-        width: 'minmax(7rem,max-content)',
+        width: 'minmax(5rem,max-content)',
       },
     ],
     [t],
@@ -847,7 +847,7 @@ export function InvoiceForm({
                 <span
                   className={
                     layoutFor(740) === 'table'
-                      ? 'w-max max-w-44 min-w-12 shrink'
+                      ? 'w-max max-w-44 min-w-14 shrink'
                       : 'min-w-0 flex-1'
                   }
                 >

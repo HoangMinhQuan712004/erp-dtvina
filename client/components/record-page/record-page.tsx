@@ -707,7 +707,8 @@ function LoadedRecordPage({
       ) || 0;
     const observer = new IntersectionObserver(
       ([entry]) => setBandOut(!entry.isIntersecting),
-      { root: scroller, rootMargin: `-${Math.round(head)}px 0px 0px 0px` },
+      { root: scroller, // One pixel more than the head: a band that just touches the head's lower edge is out, so the summary shows once the strip has stuck.
+        rootMargin: `-${Math.round(head) + 1}px 0px 0px 0px` },
     );
     observer.observe(aboveNode);
     return () => {
@@ -1752,9 +1753,9 @@ function LoadedRecordPage({
                     // The body is as tall as its content, at least the room under the sticky head and above the bar; the page scrolls
                     // it (rule 38). The columns beside it are `sticky` and scroll on their own (rule 10).
                     (wide || (documentFrame && !slotted)) &&
-                      'min-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)]',
+                      'min-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px))]',
                     slotted &&
-                      '@min-[64rem]/record:[&:not(:has([data-slot=record-summary]:not(:empty),[data-slot=record-properties]:not(:empty)))]:grid-cols-[minmax(0,1fr)] @min-[64rem]/record:grid-cols-[minmax(0,1fr)_20rem] @min-[80rem]/record:grid-cols-[minmax(0,1fr)_22rem] @min-[64rem]/record:min-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-var(--record-bar-height,0px)-0.5rem)]',
+                      '@min-[64rem]/record:[&:not(:has([data-slot=record-summary]:not(:empty),[data-slot=record-properties]:not(:empty)))]:grid-cols-[minmax(0,1fr)] @min-[64rem]/record:grid-cols-[minmax(0,1fr)_20rem] @min-[80rem]/record:grid-cols-[minmax(0,1fr)_22rem] @min-[64rem]/record:min-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-var(--record-bar-height,0px))]',
                   )}
                 >
                   <div
@@ -1890,7 +1891,7 @@ function LoadedRecordPage({
                     <aside
                       data-slot='record-property-column'
                       aria-label={t('doc.scrollSide')}
-                      className='@container/doc sticky top-(--record-sticky-height,0px) h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-var(--record-bar-height,0px)-0.5rem)] self-start overflow-y-auto border-l px-4 py-2 [@media(max-height:35rem)]:static [@media(max-height:35rem)]:h-auto [&:not(:has([data-slot=record-summary]:not(:empty),[data-slot=record-properties]:not(:empty)))]:hidden'
+                      className='@container/doc sticky top-(--record-sticky-height,0px) h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-var(--record-bar-height,0px))] self-start overflow-y-auto border-l px-4 py-2 [@media(max-height:35rem)]:static [@media(max-height:35rem)]:h-auto [&:not(:has([data-slot=record-summary]:not(:empty),[data-slot=record-properties]:not(:empty)))]:hidden'
                     >
                       <div ref={setSummaryNode} data-slot='record-summary' />
                       <div

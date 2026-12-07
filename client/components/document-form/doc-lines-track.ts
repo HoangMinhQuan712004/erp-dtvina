@@ -10,9 +10,9 @@ const TRACK: Record<DocLineRole, string> = {
   // account wraps inside it (a link box grows) rather than being cut, so it must not start narrow.
   name: 'minmax(13rem,3fr)',
   quantity: '6rem',
-  rate: '7.5rem',
+  rate: '5rem',
   percent: '5.5rem',
-  amount: 'minmax(7.5rem,max-content)',
+  amount: 'minmax(5rem,max-content)',
   text: '8rem',
 };
 
@@ -64,6 +64,12 @@ export const NAME_COLUMN_MIN_REM = 13;
 /** The name column's weight among the flexible columns when a table gives it less. */
 export const NAME_COLUMN_WEIGHT = 3;
 
+/**
+ * The floor of a money column (a price box, an amount): 5rem, not 7.5rem (coordinator 2026-12-08, a 1166px window leaves a line table
+ * about 700px). The column still grows to its widest figure (`max-content`, 15 digits and their dots), so no figure is cut (rule 22).
+ */
+export const RATE_FLOOR_REM = 5;
+
 /** The narrowest a percent column is: "100 %" and its padding. */
 export const PERCENT_COLUMN_MIN_REM = 5.5;
 
@@ -84,7 +90,7 @@ export function trackOf(column: DocLineColumn, first = false): string {
     // and their dots), so the room a short figure does not use goes to the name column, which wraps (rule 22; coordinator 2026-12-08,
     // an account name on five lines beside two money columns of 9rem).
     if (fixedRate)
-      return `minmax(${Math.min(Number(fixedRate[1]), 7.5)}rem,max-content)`;
+      return `minmax(${Math.min(Number(fixedRate[1]), RATE_FLOOR_REM)}rem,max-content)`;
   }
   // A quantity may carry its unit ("3 [smoke] Cái"): the fixed width is the least, the figure and its unit stay on one
   // line and the column grows to them rather than breaking the line (rule 23).
