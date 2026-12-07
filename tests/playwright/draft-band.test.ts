@@ -16,7 +16,9 @@ test.use({ viewport: { width: 1440, height: 950 } });
 const DRAFTS = [
   {
     name: 'journal entry',
-    path: '/accounting/journal-entries/9771c24d-289a-4ba9-a6fb-ef207d252cf4',
+    // A draft journal entry is found (or made, named "[e2e] draft-band", and deleted after) through the API: the fixed record
+    // this test once named is gone from staging.
+    path: '',
     most: 70,
     rows: 1,
   },
@@ -49,7 +51,40 @@ for (const draft of DRAFTS) {
       data: { username, password },
       headers: { origin: new URL(applicationUrl!).origin },
     });
-    await page.goto(`${applicationUrl}${draft.path}`);
+    let made: string | undefined;
+    let path = draft.path;
+    if (draft.name === 'journal entry') {
+      const listed = await page.request.get(
+        `${applicationUrl}/api/documents/journalEntry/records?limit=50&offset=0`,
+      );
+      const items = ((await listed.json()).data?.items ?? []) as {
+        id: string;
+        status: string;
+      }[];
+      let id = items.find((item) => item.status === 'draft')?.id;
+      if (!id) {
+        const done = await page.request.post(
+          `${applicationUrl}/api/documents/journalEntry/records`,
+          {
+            data: {
+              voucherType: 'journalEntry',
+              postingDate: new Date().toISOString().slice(0, 10),
+              userRemark: '[e2e] draft-band',
+            },
+            headers: {
+              origin: new URL(applicationUrl!).origin,
+              'content-type': 'application/json',
+              'Idempotency-Key': `${Date.now()}.${crypto.randomUUID()}`,
+            },
+          },
+        );
+        expect(done.status(), await done.text()).toBeLessThan(300);
+        id = (await done.json()).data.id as string;
+        made = id;
+      }
+      path = `/accounting/journal-entries/${id}`;
+    }
+    await page.goto(`${applicationUrl}${path}`);
     await page
       .locator('[data-slot=required-row], [data-slot=payment-fields]')
       .first()
@@ -99,5 +134,15 @@ for (const draft of DRAFTS) {
       ).toBe(1);
     if (band.purposeBox !== null)
       expect(band.purposeBox).toBeLessThanOrEqual(34);
+    if (made)
+      await page.request.delete(
+        `${applicationUrl}/api/documents/journalEntry/records/${made}`,
+        {
+          headers: {
+            origin: new URL(applicationUrl!).origin,
+            'Idempotency-Key': `${Date.now()}.${crypto.randomUUID()}`,
+          },
+        },
+      );
   });
 }
