@@ -174,11 +174,16 @@ test('2 typing the purpose says "Đã sửa" and Ctrl S saves it', async ({
   await expect(bar(page)).not.toContainText(/Đã sửa/u, { timeout: 20_000 });
   await page.reload();
   await page.locator('[data-slot=record-header]').waitFor();
-  await expect(page.locator('[data-slot=record-header]')).toContainText(
-    `cân đã sửa ${stamp}`,
-  );
+  // A draft does not print the purpose under the number (the box under it says the same, rule 17): the box holds the saved words.
+  await expect(page.locator('[data-slot=record-purpose]')).toHaveCount(0);
+  await expect(
+    page
+      .locator('[data-slot=required-row] [data-doc-field=userRemark]')
+      .locator('textarea, input')
+      .first(),
+  ).toHaveValue(`[e2e] cân đã sửa ${stamp}`);
   console.log(
-    'STEP typed in the purpose box: bar said Đã sửa; Ctrl S saved; after reload the head shows the purpose',
+    'STEP typed in the purpose box: bar said Đã sửa; Ctrl S saved; after reload the box holds it and the head prints no second copy',
   );
 });
 

@@ -1,32 +1,32 @@
 {
  "journal": {
   "390": {
-   "headBottom": 147,
-   "tabsTop": 620,
-   "band": 473,
+   "headBottom": 117,
+   "tabsTop": 593,
+   "band": 476,
    "tabText": "Định khoản2Bút toánTệp đính kèm0Bình luậ"
   },
   "768": {
-   "headBottom": 135,
-   "tabsTop": 493,
-   "band": 358,
+   "headBottom": 65,
+   "tabsTop": 374,
+   "band": 309,
    "tabText": "Định khoản2Bút toánTệp đính kèm0Bình luậ"
   },
   "1024": {
-   "headBottom": 95,
-   "tabsTop": 453,
-   "band": 358,
+   "headBottom": 65,
+   "tabsTop": 374,
+   "band": 309,
    "tabText": "Định khoản2Bút toánTệp đính kèm0Bình luậ"
   },
   "1440": {
-   "headBottom": 95,
-   "tabsTop": 153,
+   "headBottom": 65,
+   "tabsTop": 123,
    "band": 58,
    "tabText": "Định khoản2Bút toánTệp đính kèm0Bình luậ"
   },
   "1868": {
-   "headBottom": 95,
-   "tabsTop": 153,
+   "headBottom": 65,
+   "tabsTop": 123,
    "band": 58,
    "tabText": "Định khoản2Bút toánTệp đính kèm0Bình luậ"
   }
@@ -39,9 +39,9 @@
    "tabText": "Phân bổ1Bút toán2Tệp đính kèm0Bình luận0"
   },
   "768": {
-   "headBottom": 138,
-   "tabsTop": 543,
-   "band": 405,
+   "headBottom": 178,
+   "tabsTop": 727,
+   "band": 549,
    "tabText": "Phân bổ1Bút toán2Tệp đính kèm0Bình luận0"
   },
   "1024": {
@@ -57,8 +57,8 @@
    "tabText": "Phân bổ1Bút toán2Tệp đính kèm0Bình luận0"
   },
   "1868": {
-   "headBottom": 95,
-   "tabsTop": 237,
+   "headBottom": 117,
+   "tabsTop": 259,
    "band": 142,
    "tabText": "Phân bổ1Bút toán2Tệp đính kèm0Bình luận0"
   }
@@ -71,15 +71,15 @@
    "tabText": "Dòng hàng1Thanh toán0Bút toán2Tệp đính k"
   },
   "768": {
-   "headBottom": 65,
-   "tabsTop": 684,
-   "band": 619,
+   "headBottom": 105,
+   "tabsTop": 794,
+   "band": 689,
    "tabText": "Dòng hàng1Thanh toán0Bút toán2Tệp đính k"
   },
   "1024": {
    "headBottom": 65,
-   "tabsTop": 614,
-   "band": 549,
+   "tabsTop": 684,
+   "band": 619,
    "tabText": "Dòng hàng1Thanh toán0Bút toán2Tệp đính k"
   },
   "1440": {
