@@ -213,7 +213,7 @@ export function StatementTable({
               <Link
                 to={href}
                 onClick={(event) => event.stopPropagation()}
-                className='pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center in-data-[slot=table-cell]:pointer-coarse:-my-2.5 underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+                className='pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:min-w-11 pointer-coarse:items-center in-data-[slot=table-cell]:pointer-coarse:-my-2.5 underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
               >
                 {text}
               </Link>

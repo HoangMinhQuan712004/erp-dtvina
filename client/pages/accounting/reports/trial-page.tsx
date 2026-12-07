@@ -214,12 +214,12 @@ function AccountName({
             to={href}
             data-slot='account-link'
             className={cn(
-              'pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center in-data-[slot=table-cell]:pointer-coarse:-my-2.5 underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+              'pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center pointer-coarse:gap-1 in-data-[slot=table-cell]:pointer-coarse:-my-2.5 underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
               row.isGroup ? 'font-semibold' : 'font-medium',
             )}
           >
             <span className='tabular-nums'>{row.number}</span>{' '}
-            <span className={cn(!row.isGroup && 'font-normal')}>{row.name}</span>
+            <span className={cn('min-w-0', !row.isGroup && 'font-normal')}>{row.name}</span>
           </Link>
         ) : (
           <span className='font-semibold'>{row.name}</span>
@@ -244,12 +244,12 @@ function AccountLink({
       // The row's own click goes to the same ledger; the link must not go there twice.
       onClick={(event) => event.stopPropagation()}
       className={cn(
-        'pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center in-data-[slot=table-cell]:pointer-coarse:-my-2.5 min-w-0 break-words whitespace-normal underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        'pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center pointer-coarse:gap-1 in-data-[slot=table-cell]:pointer-coarse:-my-2.5 min-w-0 break-words whitespace-normal underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
         row.isGroup ? 'font-semibold' : 'font-medium',
       )}
     >
       <span className='tabular-nums'>{row.number}</span>{' '}
-      <span className={cn(!row.isGroup && 'font-normal')}>{row.name}</span>
+      <span className={cn('min-w-0', !row.isGroup && 'font-normal')}>{row.name}</span>
     </Link>
   ) : (
     <span className='font-semibold'>{row.name}</span>

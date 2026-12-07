@@ -88,7 +88,7 @@ function RowLabel({
   if (!first) return <span />;
   return (
     <span className={cn('flex min-w-0 flex-col gap-0.5', row.nested && 'ps-4')}>
-      <span className='flex min-h-8 items-center break-words'>
+      <span className='pt-1.5 leading-5 break-words'>
         {t(`vatReturn.label.${(row.value ?? row.tax)!}`)}
       </span>
       <span className='flex flex-wrap items-center gap-x-2'>
