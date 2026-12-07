@@ -52,7 +52,12 @@ export function clip(h: H, _ctx: CheckContext): Finding[] {
     );
     const inNameCell =
       el.closest('td, [role=cell], [data-doc-col]') && !inPicker && !inCard;
-    const where = inPicker || inTab || inGroupLabel || inCard;
+    // Rule 22 (2026-12-08): a field's label line (the party's tax id and address, `doc-field-sub`) and a record's purpose line
+    // (rule 38) may be cut with CutText too.
+    const inFieldSub = el.closest(
+      '[data-slot=doc-field-sub], [data-slot=record-purpose]',
+    );
+    const where = inPicker || inTab || inGroupLabel || inCard || inFieldSub;
     const report = (msg: string, suspect = false) =>
       out.push(h.make('22', 'clip', msg, el, suspect ? { suspect: true } : {}));
     const what = cutX
@@ -76,7 +81,7 @@ export function clip(h: H, _ctx: CheckContext): Finding[] {
       );
     else if (!where)
       report(
-        `Cắt có CutText nhưng không ở chỗ được phép (ô chọn, tab, nhãn nhóm thuộc tính, thẻ) (${what}): ${quote}`,
+        `Cắt có CutText nhưng không ở chỗ được phép (ô chọn, tab, nhãn nhóm thuộc tính, thẻ, dòng gợi ý của nhãn, dòng mục đích) (${what}): ${quote}`,
         true,
       );
   }
