@@ -5,15 +5,8 @@ import { useCallback, useEffect, useState, type ReactElement } from 'react';
 
 import { CatalogPicker, type CatalogOption } from '#components/catalog-picker';
 import {
-  DocBar,
-  DocErrorStrip,
   DocField,
-  DocFold,
-  DocGrid,
   DocLines,
-  DocSection,
-  DocumentFrame,
-  focusDocField,
   type DocError,
   type DocLineColumn,
 } from '#components/document-form';
@@ -30,6 +23,7 @@ import { fieldId } from '../../catalogs/noun.js';
 import { ChoiceField } from '../../catalogs/inputs.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { useScreenCells } from '../doc-screen/cells.js';
+import { ScreenFrame } from '../doc-screen/screen-frame.js';
 import { useWhileRunning } from '../doc-screen/use-run.js';
 import { textOf } from '../doc-screen/text.js';
 import type { ScreenFieldsProps } from '../doc-screen/types.js';
@@ -87,7 +81,10 @@ export function AutoReconcileFields(props: ScreenFieldsProps): ReactElement {
   const [partyOption, setPartyOption] = useState<CatalogOption>();
 
   /** `party`: the party's own receivable or payable account fills the account cell, as the form's event does. */
-  async function pickParty(id: string | null, option?: CatalogOption): Promise<void> {
+  async function pickParty(
+    id: string | null,
+    option?: CatalogOption,
+  ): Promise<void> {
     setPartyOption(option);
     const base = latest();
     onChange?.({
@@ -106,7 +103,9 @@ export function AutoReconcileFields(props: ScreenFieldsProps): ReactElement {
       }>({ path: `documents/${partyType}/records/${encodeURIComponent(id)}` });
       let own = found.data.lines?.accounts?.[0]?.account;
       if (!own) {
-        const company = await api.request<{ data: Record<string, string | null> }>({
+        const company = await api.request<{
+          data: Record<string, string | null>;
+        }>({
           path: 'accounting/company',
         });
         own =
@@ -130,7 +129,10 @@ export function AutoReconcileFields(props: ScreenFieldsProps): ReactElement {
   }
 
   const documentStatus = textOf(record?.status, 'draft');
-  const status = textOf(record?.reconciliationStatus ?? values.reconciliationStatus, 'draft');
+  const status = textOf(
+    record?.reconciliationStatus ?? values.reconciliationStatus,
+    'draft',
+  );
   const approved = documentStatus === 'approved';
   const saved = Boolean(recordId);
 
@@ -138,10 +140,14 @@ export function AutoReconcileFields(props: ScreenFieldsProps): ReactElement {
   // The party is polymorphic (customer, supplier, employee), so the record's refs do not name it: read its name once.
   const showParty = Boolean(values.party) && (!editing || saved);
   const partyRead = useListData<{ data: { name?: string } }>(
-    showParty ? `documents/${partyType}/records/${encodeURIComponent(values.party ?? '')}` : 'documents',
+    showParty
+      ? `documents/${partyType}/records/${encodeURIComponent(values.party ?? '')}`
+      : 'documents',
     { active: showParty },
   );
-  const jobPath = recordId ? `${AUTO_ROOT}/${encodeURIComponent(recordId)}` : '';
+  const jobPath = recordId
+    ? `${AUTO_ROOT}/${encodeURIComponent(recordId)}`
+    : '';
   const progressRead = useListData<{ data: Progress }>(`${jobPath}/progress`, {
     active: approved && saved,
   });
@@ -206,18 +212,26 @@ export function AutoReconcileFields(props: ScreenFieldsProps): ReactElement {
   const shown = progress?.status ?? status;
   const processed = progress?.processed ?? 0;
   const total = progress?.total ?? 0;
-  const money = (value: string): string => formatAmount(value || '0', i18n.language);
+  const money = (value: string): string =>
+    formatAmount(value || '0', i18n.language);
   const paymentIds = allocations.map((row) => row.referenceName);
   const numbers = usePaymentNumbers(paymentIds);
 
   const jobCard =
     saved && approved && record ? (
-      <div data-slot='auto-progress' data-status={shown} className='grid min-w-0 gap-3'>
+      <div
+        data-slot='auto-progress'
+        data-status={shown}
+        className='grid min-w-0 gap-3'
+      >
         <div className='flex flex-wrap items-center gap-2'>
           <StatusBadge tone={AUTO_TONES[shown] ?? 'neutral'}>
-            {t(`accounting.processPaymentReconciliation.options.reconciliationStatus.${shown}`, {
-              defaultValue: shown,
-            })}
+            {t(
+              `accounting.processPaymentReconciliation.options.reconciliationStatus.${shown}`,
+              {
+                defaultValue: shown,
+              },
+            )}
           </StatusBadge>
           <span className='flex-1' />
           {canStart(documentStatus, shown) && canUpdate ? (
@@ -258,9 +272,12 @@ export function AutoReconcileFields(props: ScreenFieldsProps): ReactElement {
           <TaskProgress
             status={taskStatusOf(shown)}
             label={t('accounting.autoReconcileScreen.job.title')}
-            statusLabel={t(`accounting.autoReconcileScreen.job.state.${shown}`, {
-              defaultValue: shown,
-            })}
+            statusLabel={t(
+              `accounting.autoReconcileScreen.job.state.${shown}`,
+              {
+                defaultValue: shown,
+              },
+            )}
             processed={processed}
             total={total}
             continuesInBackground={shown === 'running'}
@@ -280,10 +297,12 @@ export function AutoReconcileFields(props: ScreenFieldsProps): ReactElement {
       </div>
     ) : null;
 
-  const errors: DocError[] = Object.entries(problems).map(([path, message]) => ({
-    field: path,
-    label: `${cells.field(path) ? cells.label(path) : path}: ${message}`,
-  }));
+  const errors: DocError[] = Object.entries(problems).map(
+    ([path, message]) => ({
+      field: path,
+      label: `${cells.field(path) ? cells.label(path) : path}: ${message}`,
+    }),
+  );
 
   // ---- The head.
   const partyTypeCell = (
@@ -302,7 +321,9 @@ export function AutoReconcileFields(props: ScreenFieldsProps): ReactElement {
           value={values.partyType ?? ''}
           options={['customer', 'supplier'].map((type) => ({
             value: type,
-            label: t(`accounting.processPaymentReconciliation.options.partyType.${type}`),
+            label: t(
+              `accounting.processPaymentReconciliation.options.partyType.${type}`,
+            ),
           }))}
           invalid={Boolean(problems.partyType)}
           onChange={(next) => {
@@ -322,7 +343,9 @@ export function AutoReconcileFields(props: ScreenFieldsProps): ReactElement {
       ) : (
         <p className='min-h-8 text-sm leading-8'>
           {values.partyType
-            ? t(`accounting.processPaymentReconciliation.options.partyType.${values.partyType}`)
+            ? t(
+                `accounting.processPaymentReconciliation.options.partyType.${values.partyType}`,
+              )
             : ''}
         </p>
       )}
@@ -354,143 +377,156 @@ export function AutoReconcileFields(props: ScreenFieldsProps): ReactElement {
         />
       ) : (
         <p className='min-h-8 text-sm leading-8 break-words'>
-          {refs?.[partyType]?.[values.party ?? '']?.name ?? partyRead.data?.data.name ?? ''}
+          {refs?.[partyType]?.[values.party ?? '']?.name ??
+            partyRead.data?.data.name ??
+            ''}
         </p>
       )}
     </DocField>
   );
 
-  const filterFilled = [
-    'fromInvoiceDate',
-    'toInvoiceDate',
-    'fromPaymentDate',
-    'toPaymentDate',
-    'costCenter',
-    'bankCashAccount',
-    'defaultAdvanceAccount',
-  ].some((name) => values[name]);
-
   const columns: DocLineColumn[] = [
-    { key: 'payment', header: t('accounting.autoReconcileScreen.col.payment'), role: 'name' },
-    { key: 'invoice', header: t('accounting.autoReconcileScreen.col.invoice'), role: 'text' },
-    { key: 'amount', header: t('accounting.autoReconcileScreen.col.amount'), role: 'amount' },
-    { key: 'state', header: t('accounting.autoReconcileScreen.col.state'), role: 'text', width: '9rem' },
+    {
+      key: 'payment',
+      header: t('accounting.autoReconcileScreen.col.payment'),
+      role: 'name',
+    },
+    {
+      key: 'invoice',
+      header: t('accounting.autoReconcileScreen.col.invoice'),
+      role: 'text',
+    },
+    {
+      key: 'amount',
+      header: t('accounting.autoReconcileScreen.col.amount'),
+      role: 'amount',
+    },
+    {
+      key: 'state',
+      header: t('accounting.autoReconcileScreen.col.state'),
+      role: 'text',
+      width: '9rem',
+    },
   ];
   const log =
     saved && approved && allocations.length ? (
       <div className='grid min-w-0 gap-2' data-slot='auto-log'>
-        <DocSection
-          title={t('accounting.autoReconcileScreen.log')}
-          count={allocations.length}
-        >
-          <DocLines<Allocation>
-            mode='view'
-            rows={allocations}
-            columns={columns}
-            rowLabel={(row) => numbers[row.referenceName] ?? row.referenceName}
-            renderDetails={(row) =>
-              row.lastError
-                ? [
-                    {
-                      key: 'lastError',
-                      label: '',
-                      kind: 'error',
-                      value: row.lastError,
-                    },
-                  ]
-                : null
-            }
-            renderCell={(row, column) => {
-              if (column.key === 'payment')
-                return (
-                  <span className='min-w-0 font-medium break-words'>
-                    {numbers[row.referenceName] ?? row.referenceName}
-                  </span>
-                );
-              if (column.key === 'invoice')
-                return <span className='break-words'>{row.invoiceNumber}</span>;
-              if (column.key === 'amount')
-                return <span className='tabular-nums'>{money(row.allocatedAmount)}</span>;
+        <DocLines<Allocation>
+          mode='view'
+          rows={allocations}
+          columns={columns}
+          rowLabel={(row) => numbers[row.referenceName] ?? row.referenceName}
+          renderDetails={(row) =>
+            row.lastError
+              ? [
+                  {
+                    key: 'lastError',
+                    label: '',
+                    kind: 'error',
+                    value: row.lastError,
+                  },
+                ]
+              : null
+          }
+          renderCell={(row, column) => {
+            if (column.key === 'payment')
               return (
-                <StatusBadge
-                  size='sm'
-                  tone={row.reconciled ? 'success' : row.lastError ? 'danger' : 'neutral'}
-                >
-                  {t(
-                    row.reconciled
-                      ? 'accounting.autoReconcileScreen.row.done'
-                      : row.lastError
-                        ? 'accounting.autoReconcileScreen.row.failed'
-                        : 'accounting.autoReconcileScreen.row.waiting',
-                  )}
-                </StatusBadge>
+                <span className='min-w-0 font-medium break-words'>
+                  {numbers[row.referenceName] ?? row.referenceName}
+                </span>
               );
-            }}
-          />
-        </DocSection>
+            if (column.key === 'invoice')
+              return <span className='break-words'>{row.invoiceNumber}</span>;
+            if (column.key === 'amount')
+              return (
+                <span className='tabular-nums'>
+                  {money(row.allocatedAmount)}
+                </span>
+              );
+            return (
+              <StatusBadge
+                size='sm'
+                tone={
+                  row.reconciled
+                    ? 'success'
+                    : row.lastError
+                      ? 'danger'
+                      : 'neutral'
+                }
+              >
+                {t(
+                  row.reconciled
+                    ? 'accounting.autoReconcileScreen.row.done'
+                    : row.lastError
+                      ? 'accounting.autoReconcileScreen.row.failed'
+                      : 'accounting.autoReconcileScreen.row.waiting',
+                )}
+              </StatusBadge>
+            );
+          }}
+        />
       </div>
     ) : undefined;
 
+  const partyTypeText = values.partyType
+    ? t(
+        `accounting.processPaymentReconciliation.options.partyType.${values.partyType}`,
+      )
+    : '';
+  const partyText =
+    refs?.[partyType]?.[values.party ?? '']?.name ??
+    partyRead.data?.data.name ??
+    '';
+
   return (
-    <DocumentFrame
-      strip={editing ? <DocErrorStrip errors={errors} /> : null}
-      top={
-        <div className='grid min-w-0 gap-5'>
-          {jobCard}
-          <DocGrid>
-            {partyTypeCell}
-            {partyCell}
-            {cells.head('receivablePayableAccount', { span: 4, required: true })}
-          </DocGrid>
-          <DocFold
-            title={t('accounting.autoReconcileScreen.filters')}
-            summary={filterFilled ? t('accounting.autoReconcileScreen.filtersFilled') : undefined}
-            defaultOpen={filterFilled}
-            view={!editing}
-            empty={!filterFilled}
-          >
-            <DocGrid>
-              {cells.head('fromInvoiceDate', { span: 2 })}
-              {cells.head('toInvoiceDate', { span: 2 })}
-              {cells.head('fromPaymentDate', { span: 2 })}
-              {cells.head('toPaymentDate', { span: 2 })}
-              {cells.head('costCenter', { span: 2 })}
-              {cells.head('bankCashAccount', { span: 2 })}
-              {values.party ? cells.head('defaultAdvanceAccount', { span: 4 }) : null}
-            </DocGrid>
-          </DocFold>
-        </div>
-      }
-      lines={log}
-      bar={
-        bar ? (
-          <DocBar
-            shortcuts={!bar.pageSaves}
-            edited={bar.edited}
-            errors={errors.length}
-            onNextError={() => {
-              const first = errors[0];
-              if (first) focusDocField(first.field);
-            }}
-            onDiscard={bar.onDiscard}
-            busy={bar.busy}
-            primary={{
-              label: t('accounting.autoReconcileScreen.save'),
-              shortcut: 'Ctrl S',
-              onSelect: bar.onSave,
-            }}
-          />
+    <ScreenFrame
+      cells={cells}
+      editing={editing}
+      problems={problems}
+      errors={errors}
+      saveLabel={t('accounting.autoReconcileScreen.save')}
+      bar={bar}
+      head={
+        jobCard ? (
+          <div className='px-4 @min-[40rem]/doc:px-6'>{jobCard}</div>
         ) : undefined
       }
+      // Rule 37: the kind choice (customer or supplier), the party and its account are the required three, in one row.
+      band={[
+        { name: 'partyType', node: partyTypeCell, text: partyTypeText },
+        { name: 'party', node: partyCell, text: partyText },
+        { name: 'receivablePayableAccount', options: { required: true } },
+      ]}
+      groups={[
+        {
+          key: 'filters',
+          title: t('accounting.autoReconcileScreen.filters'),
+          fields: [
+            'fromInvoiceDate',
+            'toInvoiceDate',
+            'fromPaymentDate',
+            'toPaymentDate',
+            'costCenter',
+            'bankCashAccount',
+            ...(values.party ? ['defaultAdvanceAccount'] : []),
+          ],
+        },
+      ]}
+      lines={log}
     />
   );
 }
 
 /** The numbers of the payment entries a log names by id. */
-function usePaymentNumbers(ids: readonly string[]): Readonly<Record<string, string>> {
+function usePaymentNumbers(
+  ids: readonly string[],
+): Readonly<Record<string, string>> {
   const api = useApiClient();
   const [found, setFound] = useState<Readonly<Record<string, string>>>({});
-  const wanted = [...new Set(ids)].filter((id) => id && found[id] === undefined).sort().join(',');
+  const wanted = [...new Set(ids)]
+    .filter((id) => id && found[id] === undefined)
+    .sort()
+    .join(',');
   useEffect(() => {
     if (!wanted) return undefined;
     let live = true;

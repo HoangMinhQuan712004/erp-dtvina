@@ -22,6 +22,7 @@ export const LEDGER_MERGE_SCREEN: ScreenConfig = {
     createFailed: 'accounting.ledgerMergeScreen.createFailed',
     infoTab: 'accounting.ledgerMergeScreen.infoTab',
   },
+  mainCount: (draft) => (draft.lines[MERGE_LINES] ?? []).length,
   Fields: LedgerMergeFields,
   editable: mergeEditable,
   body: (_description, draft) => ({

@@ -1,20 +1,15 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
-import {
-  DocField,
-  DocGrid,
-  DocLines,
-  DocSection,
-  type DocLineColumn,
-} from '#components/document-form';
+import { DocLines, type DocLineColumn } from '#components/document-form';
 
 import type { LineDraft } from '../../catalogs/form-model.js';
-import { fieldId } from '../../catalogs/noun.js';
 import { useInvoiceNumbers } from '../dunning/use-invoice-numbers.js';
+import { useScreenCells } from '../doc-screen/cells.js';
+import { ScreenFrame } from '../doc-screen/screen-frame.js';
 import { textOf } from '../doc-screen/text.js';
 import type { ScreenFieldsProps } from '../doc-screen/types.js';
-import { UNRECONCILE_LINES } from './config.js';
+import { UNRECONCILE_KEY, UNRECONCILE_LINES } from './config.js';
 
 /**
  * A made Unreconcile Payment: the voucher and the rows it stopped paying (unreconcile_payment.json). Everything reads only; the rows
@@ -22,7 +17,16 @@ import { UNRECONCILE_LINES } from './config.js';
  */
 export function UnreconcileFields(props: ScreenFieldsProps): ReactElement {
   const { t } = useTranslation();
-  const { description, draft, idPrefix } = props;
+  const { description, draft, idPrefix, problems, refs } = props;
+  const cells = useScreenCells({
+    typeKey: UNRECONCILE_KEY,
+    description,
+    draft,
+    onChange: undefined,
+    problems,
+    refs,
+    idPrefix,
+  });
   const values = draft.values;
   const rows = draft.lines[UNRECONCILE_LINES] ?? [];
   const voucherType = values.voucherType ?? '';
@@ -98,32 +102,46 @@ export function UnreconcileFields(props: ScreenFieldsProps): ReactElement {
       width: '9rem',
     },
   ];
+  const facts: readonly (readonly [string, string, string])[] = [
+    ['voucherType', label('voucherType'), typeTitle('voucherType', voucherType)],
+    [
+      'voucherNo',
+      label('voucherNo'),
+      textOf(voucherNumbers[values.voucherNo ?? '']),
+    ],
+  ];
   return (
-    <div data-slot='unreconcile-fields' className='flex flex-col gap-6'>
-      <DocGrid>
-        <DocField
-          name='voucherType'
-          label={label('voucherType')}
-          htmlFor={fieldId(idPrefix, 'voucherType')}
+    <ScreenFrame
+      cells={cells}
+      editing={false}
+      problems={{}}
+      band={[]}
+      saveLabel=''
+      // The voucher is only read (rule 28): one wrapping facts line, then the rows it stopped paying in the one tab.
+      head={
+        <dl
+          data-slot='doc-facts'
+          className='flex flex-wrap items-baseline gap-x-6 gap-y-1 px-4 pt-1 pb-2 @min-[40rem]/doc:px-6'
         >
-          <p className='min-h-8 text-sm leading-8'>
-            {typeTitle('voucherType', voucherType) || '—'}
-          </p>
-        </DocField>
-        <DocField
-          name='voucherNo'
-          label={label('voucherNo')}
-          htmlFor={fieldId(idPrefix, 'voucherNo')}
-        >
-          <p className='min-h-8 text-sm leading-8'>
-            {textOf(voucherNumbers[values.voucherNo ?? '']) || '—'}
-          </p>
-        </DocField>
-      </DocGrid>
-      <DocSection
-        title={t('accounting.unreconcilePayment.lines.allocations')}
-        count={rows.length}
-      >
+          {facts
+            .filter(([, , text]) => text)
+            .map(([name, title, text]) => (
+              <div
+                key={name}
+                data-doc-field={name}
+                className='flex min-w-0 items-baseline gap-1.5'
+              >
+                <dt className='text-sm whitespace-nowrap text-muted-foreground'>
+                  {title}
+                </dt>
+                <dd className='min-w-0 text-[15px] font-medium break-words'>
+                  {text}
+                </dd>
+              </div>
+            ))}
+        </dl>
+      }
+      lines={
         <DocLines<LineDraft & { readonly id: string }>
           mode='view'
           rows={rows.map((row) => ({ ...row, id: row.key }))}
@@ -155,7 +173,7 @@ export function UnreconcileFields(props: ScreenFieldsProps): ReactElement {
             }
           }}
         />
-      </DocSection>
-    </div>
+      }
+    />
   );
 }

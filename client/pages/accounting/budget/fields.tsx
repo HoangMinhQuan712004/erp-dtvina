@@ -4,21 +4,14 @@ import { Lock } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
 import { BudgetLink } from '#components/accounting-document/budget-notice';
-import {
-  DocBar,
-  DocErrorStrip,
-  DocField,
-  DocGrid,
-  DocumentFrame,
-  focusDocField,
-  type DocError,
-} from '#components/document-form';
+import { DocBar, DocField, type DocError } from '#components/document-form';
 import { recordPath } from '#components/record-page/model';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { settleSubmission } from '#hooks/use-submissions';
 
 import { ChoiceField } from '../../catalogs/inputs.js';
 import { useScreenCells, type ScreenCells } from '../doc-screen/cells.js';
+import { ScreenFrame } from '../doc-screen/screen-frame.js';
 import { textOf } from '../doc-screen/text.js';
 import type { ScreenFieldsProps } from '../doc-screen/types.js';
 import { DimensionPicker } from '../dimensions/dimension-picker.js';
@@ -43,7 +36,16 @@ import { useRevisionOf } from './use-revision.js';
  */
 export function BudgetFields(props: ScreenFieldsProps): ReactElement {
   const { t } = useTranslation();
-  const { description, draft, onChange, problems, idPrefix, bar, refs, record } = props;
+  const {
+    description,
+    draft,
+    onChange,
+    problems,
+    idPrefix,
+    bar,
+    refs,
+    record,
+  } = props;
   const editing = Boolean(onChange);
   const cells = useScreenCells({
     typeKey: BUDGET_KEY,
@@ -62,18 +64,26 @@ export function BudgetFields(props: ScreenFieldsProps): ReactElement {
   const status = textOf(record?.status);
   const revision = useRevisionOf(props.recordId, status === 'cancelled');
 
-  const errors: DocError[] = Object.entries(problems).map(([path, message]) => ({
-    field: path,
-    label: `${cells.field(path) ? cells.label(path) : path}: ${message}`,
-  }));
+  const errors: DocError[] = Object.entries(problems).map(
+    ([path, message]) => ({
+      field: path,
+      label: `${cells.field(path) ? cells.label(path) : path}: ${message}`,
+    }),
+  );
 
   const lockedHead = (name: string) =>
     locked && (REVISION_LOCKED as readonly string[]).includes(name);
 
   /** What the budget is against: the choices are the cost centre, the project and each dimension in use. */
   const againstOptions = [
-    { value: 'costCenter', label: t('accounting.budget.options.budgetAgainst.costCenter') },
-    { value: 'project', label: t('accounting.budget.options.budgetAgainst.project') },
+    {
+      value: 'costCenter',
+      label: t('accounting.budget.options.budgetAgainst.costCenter'),
+    },
+    {
+      value: 'project',
+      label: t('accounting.budget.options.budgetAgainst.project'),
+    },
     ...active.map((item) => ({ value: item.fieldname, label: item.label })),
   ];
   const chosen = againstOptions.find((option) => option.value === against);
@@ -116,7 +126,11 @@ export function BudgetFields(props: ScreenFieldsProps): ReactElement {
           />
         ) : (
           <p className='min-h-8 text-sm leading-8 break-words'>
-            <DimensionValueName fieldname={name} voucherType={BUDGET_KEY} value={held} />
+            <DimensionValueName
+              fieldname={name}
+              voucherType={BUDGET_KEY}
+              value={held}
+            />
           </p>
         )}
       </DocField>
@@ -128,125 +142,124 @@ export function BudgetFields(props: ScreenFieldsProps): ReactElement {
     cells.setMany({
       budgetAgainst: next,
       ...Object.fromEntries(
-        [...AGAINST_CELLS, ...active.map((item) => item.fieldname)].map((cell) => [
-          cell,
-          '',
-        ]),
+        [...AGAINST_CELLS, ...active.map((item) => item.fieldname)].map(
+          (cell) => [cell, ''],
+        ),
       ),
     });
   };
 
+  const lockedOf = (name: string) => ({ readOnly: lockedHead(name) });
+  const againstCell = editing ? (
+    <DocField
+      name='budgetAgainst'
+      label={cells.label('budgetAgainst')}
+      required
+      htmlFor={`${idPrefix}-budgetAgainst`}
+      error={problems.budgetAgainst}
+    >
+      <ChoiceField
+        id={`${idPrefix}-budgetAgainst`}
+        label={cells.label('budgetAgainst')}
+        value={against}
+        options={againstOptions}
+        disabled={lockedHead('budgetAgainst')}
+        onChange={changeAgainst}
+      />
+    </DocField>
+  ) : null;
+
   return (
-    <DocumentFrame
-      strip={editing ? <DocErrorStrip errors={errors} /> : null}
-      top={
-        <div className='grid min-w-0 gap-5'>
-          {revisionOf || revision ? (
-            <div className='grid gap-1 text-sm' data-slot='budget-revision'>
-              {revisionOf ? (
-                <p className='flex flex-wrap items-center gap-x-2'>
-                  <span className='text-muted-foreground'>
-                    {t('accounting.budgetScreen.revisionOf')}
-                  </span>
-                  <BudgetLink id={revisionOf} />
-                </p>
-              ) : null}
-              {revision ? (
-                <p className='flex flex-wrap items-center gap-x-2'>
-                  <span className='text-muted-foreground'>
-                    {t('accounting.budgetScreen.revisedTo')}
-                  </span>
-                  <BudgetLink id={revision} />
-                </p>
-              ) : null}
-            </div>
-          ) : null}
-          <DocGrid>
-            {editing ? (
-              <DocField
-                name='budgetAgainst'
-                label={cells.label('budgetAgainst')}
-                required
-                htmlFor={`${idPrefix}-budgetAgainst`}
-                span={2}
-                error={problems.budgetAgainst}
-              >
-                <ChoiceField
-                  id={`${idPrefix}-budgetAgainst`}
-                  label={cells.label('budgetAgainst')}
-                  value={against}
-                  options={againstOptions}
-                  disabled={lockedHead('budgetAgainst')}
-                  onChange={changeAgainst}
-                />
-              </DocField>
-            ) : (
-              <DocField
-                name='budgetAgainst'
-                label={cells.label('budgetAgainst')}
-                view
-                htmlFor={`${idPrefix}-budgetAgainst`}
-                span={2}
-              >
-                <p className='min-h-8 text-sm leading-8'>{againstShown}</p>
-              </DocField>
-            )}
-            {valueCell()}
-            {cells.head('account', {
-              span: 2,
-              required: true,
-              readOnly: lockedHead('account'),
-            })}
-            {cells.head('fromFiscalYear', {
-              // Half a row: at a quarter the placeholder "Chọn năm tài chính" was cut off at 768.
-              span: 2,
-              required: true,
-              readOnly: lockedHead('fromFiscalYear'),
-            })}
-            {cells.head('toFiscalYear', {
-              // Half a row: at a quarter the placeholder "Chọn năm tài chính" was cut off at 768.
-              span: 2,
-              required: true,
-              readOnly: lockedHead('toFiscalYear'),
-            })}
-            {cells.head('distributionFrequency', {
-              span: 2,
-              required: true,
-              readOnly: lockedHead('distributionFrequency'),
-            })}
-            {cells.head('budgetAmount', { span: 2, unit: 'money', required: true })}
-            {cells.headSwitch('distributeEqually', { span: 2 })}
-          </DocGrid>
-          <ControlSection
-            cells={cells}
-            editing={editing}
-            idPrefix={idPrefix}
-            record={record}
-            recordId={props.recordId}
-            status={status}
-            onReload={props.onReload}
-          />
-        </div>
-      }
-      bar={
-        bar ? (
-          <DocBar
-            shortcuts={!bar.pageSaves}
-            edited={bar.edited}
-            errors={errors.length}
-            onNextError={() => {
-              const first = errors[0];
-              if (first) focusDocField(first.field);
-            }}
-            onDiscard={bar.onDiscard}
-            busy={bar.busy}
-            primary={{
-              label: t('accounting.budgetScreen.save'),
-              shortcut: 'Ctrl S',
-              onSelect: bar.onSave,
-            }}
-          />
+    <ScreenFrame
+      cells={cells}
+      editing={editing}
+      problems={problems}
+      errors={errors}
+      saveLabel={t('accounting.budgetScreen.save')}
+      bar={bar}
+      head={
+        revisionOf || revision ? (
+          <div
+            className='grid gap-1 px-4 text-sm @min-[40rem]/doc:px-6'
+            data-slot='budget-revision'
+          >
+            {revisionOf ? (
+              <p className='flex flex-wrap items-center gap-x-2'>
+                <span className='text-muted-foreground'>
+                  {t('accounting.budgetScreen.revisionOf')}
+                </span>
+                <BudgetLink id={revisionOf} />
+              </p>
+            ) : null}
+            {revision ? (
+              <p className='flex flex-wrap items-center gap-x-2'>
+                <span className='text-muted-foreground'>
+                  {t('accounting.budgetScreen.revisedTo')}
+                </span>
+                <BudgetLink id={revision} />
+              </p>
+            ) : null}
+          </div>
         ) : undefined
+      }
+      // Rule 37: seven required fields, so two rows: what the budget is against (the kind choice), its value, the account and the
+      // amount; then the fiscal years and the frequency.
+      band={[
+        {
+          name: 'budgetAgainst',
+          label: cells.label('budgetAgainst'),
+          text: againstShown,
+          node: againstCell,
+        },
+        {
+          name: against,
+          label: chosen?.label,
+          text: values[against] ? (
+            <DimensionValueName
+              fieldname={against}
+              voucherType={BUDGET_KEY}
+              value={values[against] ?? ''}
+            />
+          ) : (
+            ''
+          ),
+          node: valueCell(),
+        },
+        {
+          name: 'account',
+          options: { span: 2, required: true, ...lockedOf('account') },
+        },
+        {
+          name: 'fromFiscalYear',
+          options: { required: true, ...lockedOf('fromFiscalYear') },
+        },
+        {
+          name: 'toFiscalYear',
+          options: { required: true, ...lockedOf('toFiscalYear') },
+        },
+        {
+          name: 'distributionFrequency',
+          options: { required: true, ...lockedOf('distributionFrequency') },
+        },
+        { name: 'budgetAmount', options: { unit: 'money', required: true } },
+      ]}
+      groups={[
+        {
+          key: 'other',
+          title: t('accountingDocument.screenGroups.other'),
+          fields: [{ name: 'distributeEqually', switch: true }],
+        },
+      ]}
+      lines={
+        <ControlSection
+          cells={cells}
+          editing={editing}
+          idPrefix={idPrefix}
+          record={record}
+          recordId={props.recordId}
+          status={status}
+          onReload={props.onReload}
+        />
       }
     />
   );
@@ -284,7 +297,9 @@ function ControlSection({
   if (!groups.length) return null;
   return (
     <section className='grid gap-3' data-slot='budget-control'>
-      <h3 className='text-sm font-medium'>{t('accounting.budgetScreen.control')}</h3>
+      <h3 className='text-sm font-medium'>
+        {t('accounting.budgetScreen.control')}
+      </h3>
       {afterApproval && recordId && record ? (
         <ApprovedActions
           groups={groups}
@@ -297,7 +312,12 @@ function ControlSection({
       ) : (
         <div className='grid gap-3 @min-[40rem]/doc:grid-cols-2'>
           {groups.map((group) => (
-            <GroupBlock key={group.key} group={group} cells={cells} editing={editing} />
+            <GroupBlock
+              key={group.key}
+              group={group}
+              cells={cells}
+              editing={editing}
+            />
           ))}
         </div>
       )}
@@ -394,7 +414,9 @@ function ApprovedActions({
     setHeld({});
   }
   const current = (name: string): string => held[name] ?? stored(name);
-  const changed = AFTER_APPROVAL_ACTIONS.filter((name) => current(name) !== stored(name));
+  const changed = AFTER_APPROVAL_ACTIONS.filter(
+    (name) => current(name) !== stored(name),
+  );
   const cumulative = groups.find((group) => group.key === 'cumulative');
 
   async function save(): Promise<void> {
@@ -417,12 +439,18 @@ function ApprovedActions({
           .then(() => true),
       );
       if (!done) return;
-      toaster.show({ type: 'success', title: t('accounting.budgetScreen.afterApprovalSaved') });
+      toaster.show({
+        type: 'success',
+        title: t('accounting.budgetScreen.afterApprovalSaved'),
+      });
       announceDataChange({ scopes: [`documents/${BUDGET_KEY}`] });
       onReload?.();
     } catch (error) {
       settleSubmission(submission, error);
-      toaster.show({ type: 'error', title: t('accounting.budgetScreen.afterApprovalFailed') });
+      toaster.show({
+        type: 'error',
+        title: t('accounting.budgetScreen.afterApprovalFailed'),
+      });
     } finally {
       setBusy(false);
     }
@@ -462,11 +490,15 @@ function ApprovedActions({
                       id={`${idPrefix}-${name}`}
                       label={cells.label(name)}
                       value={current(name)}
-                      options={(cells.field(name)?.options ?? []).map((option) => ({
-                        value: option.value,
-                        label: t(option.title),
-                      }))}
-                      onChange={(next) => setHeld((was) => ({ ...was, [name]: next }))}
+                      options={(cells.field(name)?.options ?? []).map(
+                        (option) => ({
+                          value: option.value,
+                          label: t(option.title),
+                        }),
+                      )}
+                      onChange={(next) =>
+                        setHeld((was) => ({ ...was, [name]: next }))
+                      }
                     />
                   </DocField>
                 ))}
@@ -494,4 +526,3 @@ function ApprovedActions({
     </div>
   );
 }
-

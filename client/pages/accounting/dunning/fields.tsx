@@ -5,18 +5,12 @@ import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import {
-  DocBar,
-  DocErrorStrip,
-  DocFold,
   DocGrid,
   DocLines,
-  DocSection,
-  DocTotals,
-  DocumentFrame,
-  focusDocField,
   type DocError,
   type DocLineColumn,
 } from '#components/document-form';
+import { FigureRow } from '#components/record-frame/groups';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Spinner } from '#components/ui/spinner';
@@ -28,6 +22,7 @@ import { dayText } from '#lib/day-text';
 import { formatAmount, type LineDraft } from '../../catalogs/form-model.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { useScreenCells } from '../doc-screen/cells.js';
+import { ScreenFrame } from '../doc-screen/screen-frame.js';
 import { textOf } from '../doc-screen/text.js';
 import type { ScreenFieldsProps } from '../doc-screen/types.js';
 import { useRunJob } from '../doc-screen/use-run.js';
@@ -334,31 +329,6 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
     />
   );
 
-  // ---- The totals.
-  const totals = (
-    <DocTotals
-      label={t('accounting.dunningScreen.totals.grand')}
-      total={`${money(values.grandTotal)} ₫`}
-      lines={[
-        {
-          key: 'outstanding',
-          label: t('accounting.dunningScreen.totals.outstanding'),
-          value: money(values.totalOutstanding),
-        },
-        {
-          key: 'interest',
-          label: t('accounting.dunningScreen.totals.interest'),
-          value: money(values.totalInterest),
-        },
-        {
-          key: 'fee',
-          label: t('accounting.dunningScreen.totals.fee'),
-          value: money(values.dunningFee),
-        },
-      ]}
-    />
-  );
-
   // ---- The state and the buttons of an approved notice.
   const canPay = useDocumentCan('paymentEntry', 'create').can;
   const { run: resolve, busy: resolving } = useRunJob({
@@ -443,115 +413,170 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
     ) : null;
 
   const letterFilled = Boolean(values.bodyText || values.closingText);
+  const group = (key: 'money' | 'accounting' | 'other'): string =>
+    t(`accountingDocument.screenGroups.${key}`);
 
   return (
-    <DocumentFrame
-      strip={editing ? <DocErrorStrip errors={errors} /> : null}
-      top={
-        <div className='grid min-w-0 gap-5'>
-          {strip}
-          <DocGrid>
-            {cells.head('customer', {
-              span: 2,
-              after: (_value, option) =>
-                change?.({
-                  ...draft,
-                  values: {
-                    ...draft.values,
-                    customer: _value,
-                    customerName: option?.name ?? '',
-                  },
-                  // The rows belonged to another customer's invoices.
-                  lines: { ...draft.lines, [DUNNING_LINES]: [] },
-                }),
-              readOnly: saved,
-            })}
-            {cells.head('postingDate', {
-              span: 1,
-              after: (value) => {
-                if (foreign) void fillRate(values.currency ?? '', value);
+    <ScreenFrame
+      cells={cells}
+      editing={editing}
+      problems={problems}
+      errors={errors}
+      saveLabel={t('accounting.dunningScreen.save')}
+      bar={bar}
+      strip={strip}
+      // Rule 37: the required customer and date, with the type (the kind choice), in one row above the tabs.
+      band={[
+        {
+          name: 'customer',
+          options: {
+            span: 2,
+            readOnly: saved,
+            after: (value, option) =>
+              change?.({
+                ...draft,
+                values: {
+                  ...draft.values,
+                  customer: value,
+                  customerName: option?.name ?? '',
+                },
+                // The rows belonged to another customer's invoices.
+                lines: { ...draft.lines, [DUNNING_LINES]: [] },
+              }),
+          },
+        },
+        {
+          name: 'postingDate',
+          options: {
+            after: (value) => {
+              if (foreign) void fillRate(values.currency ?? '', value);
+            },
+          },
+        },
+        {
+          name: 'dunningType',
+          options: {
+            after: (value) => void fillFromType(value, values.language ?? ''),
+          },
+        },
+      ]}
+      groups={[
+        {
+          key: 'money',
+          title: group('money'),
+          summary: true,
+          filled: Boolean(rows.length || approved || editing),
+          node: (
+            <>
+              {rows.length || approved ? (
+                <>
+                  <FigureRow
+                    big
+                    name='grand-total'
+                    label={t('accounting.dunningScreen.totals.grand')}
+                    value={`${money(values.grandTotal)} ₫`}
+                  />
+                  <FigureRow
+                    name='outstanding'
+                    label={t('accounting.dunningScreen.totals.outstanding')}
+                    value={money(values.totalOutstanding)}
+                  />
+                  <FigureRow
+                    name='interest'
+                    label={t('accounting.dunningScreen.totals.interest')}
+                    value={money(values.totalInterest)}
+                  />
+                  {editing ? null : (
+                    <FigureRow
+                      name='fee'
+                      label={t('accounting.dunningScreen.totals.fee')}
+                      value={money(values.dunningFee)}
+                    />
+                  )}
+                </>
+              ) : null}
+              {editing ? cells.head('dunningFee', { unit: 'money' }) : null}
+              {cells.head('rateOfInterest', { unit: 'percent' })}
+              {cells.head('currency', {
+                unit: 'currency',
+                readOnly: saved,
+                after: (value) => void fillRate(value, values.postingDate ?? ''),
+              })}
+              {foreign
+                ? cells.head('conversionRate', {
+                    unit: 'rate',
+                    readOnly: saved,
+                    sub: t('accounting.invoiceFx.rateSub', {
+                      from: values.currency,
+                      to: COMPANY_CURRENCY,
+                    }),
+                    error: rateMissing
+                      ? t('docs.errors.ACCOUNTING_FX_RATE_MISSING')
+                      : undefined,
+                  })
+                : null}
+            </>
+          ),
+        },
+        {
+          key: 'accounting',
+          title: group('accounting'),
+          fields: ['incomeAccount', 'costCenter'],
+        },
+        {
+          key: 'other',
+          title: group('other'),
+          fields: [
+            {
+              name: 'language',
+              options: {
+                after: (value) =>
+                  void fillFromType(values.dunningType ?? '', value),
               },
-            })}
-            {cells.head('currency', {
-              unit: 'currency',
-              readOnly: saved,
-              after: (value) => void fillRate(value, values.postingDate ?? ''),
-            })}
-            {foreign
-              ? cells.head('conversionRate', {
-                  unit: 'rate',
-                  readOnly: saved,
-                  sub: t('accounting.invoiceFx.rateSub', {
-                    from: values.currency,
-                    to: COMPANY_CURRENCY,
-                  }),
-                  error: rateMissing
-                    ? t('docs.errors.ACCOUNTING_FX_RATE_MISSING')
-                    : undefined,
-                })
-              : null}
-            {cells.head('dunningType', {
-              span: 2,
-              after: (value) => void fillFromType(value, values.language ?? ''),
-            })}
-            {cells.head('dunningFee', { unit: 'money' })}
-            {cells.head('rateOfInterest', { unit: 'percent' })}
-            {cells.head('language', {
-              after: (value) =>
-                void fillFromType(values.dunningType ?? '', value),
-            })}
-            {cells.head('incomeAccount', { span: 2 })}
-            {cells.head('costCenter', { span: 2 })}
-          </DocGrid>
-          <DocFold
-            title={t('accounting.dunningScreen.letter')}
-            summary={
-              letterFilled ? t('accounting.dunningScreen.letterFilled') : undefined
-            }
-            defaultOpen={letterFilled}
-            view={!editing}
-            empty={!letterFilled}
-          >
-            <DocGrid>
-              {cells.head('bodyText', { span: 4, rows: 4 })}
-              {cells.head('closingText', { span: 4, rows: 3 })}
-            </DocGrid>
-          </DocFold>
-        </div>
-      }
+            },
+          ],
+        },
+      ]}
       lines={
-        <div className='grid min-w-0 gap-2' data-slot='dunning-lines'>
-            <DocSection
-              title={t('accounting.dunningScreen.lines.overduePayments')}
-              count={rows.length}
-              action={
-                editing ? (
-                  <Button
-                    size='sm'
-                    variant='outline'
-                    className='pointer-coarse:min-h-11'
-                    onClick={() => setFetching(true)}
-                    data-action='fetch-overdue'
-                  >
-                    <FilePlus2 aria-hidden data-icon='inline-start' />
-                    {t('accounting.dunningScreen.fetch')}
-                  </Button>
-                ) : undefined
-              }
+        <div className='grid min-w-0 gap-4' data-slot='dunning-lines'>
+          {editing ? (
+            <div className='flex justify-end'>
+              <Button
+                size='sm'
+                variant='outline'
+                className='pointer-coarse:min-h-11'
+                onClick={() => setFetching(true)}
+                data-action='fetch-overdue'
+              >
+                <FilePlus2 aria-hidden data-icon='inline-start' />
+                {t('accounting.dunningScreen.fetch')}
+              </Button>
+            </div>
+          ) : null}
+          {rows.length ? (
+            table
+          ) : (
+            <p
+              data-slot='dunning-no-rows'
+              className='rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground'
             >
-              {rows.length ? (
-                table
-              ) : (
-                <p
-                  data-slot='dunning-no-rows'
-                  className='rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground'
-                >
-                  {editing
-                    ? t('accounting.dunningScreen.noRows')
-                    : t('accounting.dunningScreen.noRowsView')}
-                </p>
-              )}
-            </DocSection>
+              {editing
+                ? t('accounting.dunningScreen.noRows')
+                : t('accounting.dunningScreen.noRowsView')}
+            </p>
+          )}
+          {/* Rule 24: the letter is a titled section under the table, never a fold. A read view draws it only when it has text. */}
+          {editing || letterFilled ? (
+            <section className='grid gap-2' data-slot='dunning-letter'>
+              <h3 className='text-sm font-semibold'>
+                {t('accounting.dunningScreen.letter')}
+              </h3>
+              <DocGrid>
+                {cells.head('bodyText', { span: 4, rows: 4 })}
+                {cells.head('closingText', { span: 4, rows: 3 })}
+              </DocGrid>
+            </section>
+          ) : null}
           <OverdueDialog
             open={fetching}
             customer={values.customer ?? ''}
@@ -561,27 +586,6 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
             onTake={takeInvoices}
           />
         </div>
-      }
-      totals={rows.length || approved ? totals : undefined}
-      bar={
-        bar ? (
-          <DocBar
-            shortcuts={!bar.pageSaves}
-            edited={bar.edited}
-            errors={errors.length}
-            onNextError={() => {
-              const first = errors[0];
-              if (first) focusDocField(first.field);
-            }}
-            onDiscard={bar.onDiscard}
-            busy={bar.busy}
-            primary={{
-              label: t('accounting.dunningScreen.save'),
-              shortcut: 'Ctrl S',
-              onSelect: bar.onSave,
-            }}
-          />
-        ) : undefined
       }
     />
   );

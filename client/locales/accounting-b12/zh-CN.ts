@@ -163,6 +163,7 @@ export const catalogScreens = {
 
 /** 总账重新过账与付款账重新过账（U11-B12）。 */
 export const repostScreen = {
+  yes: '是',
   types: {
     salesInvoice: '销售发票',
     purchaseInvoice: '采购发票',
@@ -173,7 +174,7 @@ export const repostScreen = {
   newTitle: '新重新过账单',
   created: '已保存重新过账单 {{number}}。',
   createFailed: '无法保存重新过账单。',
-  infoTab: '信息',
+  infoTab: '凭证',
   save: '保存',
   vouchers: '单据',
   add: '添加单据',
@@ -212,7 +213,8 @@ export const ledgerMergeScreen = {
   newTitle: '新科目合并',
   created: '已保存科目合并。',
   createFailed: '无法保存科目合并。',
-  infoTab: '信息',
+  infoTab: '并入的账户',
+  about: '目标账户信息',
   save: '保存',
   rootType: '根类型',
   accountNoun: '科目',

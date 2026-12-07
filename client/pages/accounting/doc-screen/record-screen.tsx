@@ -1,6 +1,6 @@
 import { useApiClient, useSubmission } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useCallback, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import { useParams } from 'react-router';
 
 import { DRAWER_WIDTH } from '#components/drawer-widths';
@@ -8,6 +8,7 @@ import type { DocumentTypeDescription } from '#components/document-list';
 import { recordPath, withoutRecordTab } from '#components/record-page/model';
 import type { RecordPageContextValue } from '#components/record-page/context';
 import { DocumentRecordDrawer } from '#components/record-page/record-drawer';
+import { LedgerTab } from '#components/accounting-document/ledger-tab';
 import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
@@ -50,14 +51,24 @@ function InfoTab({
   onEdit,
   recordId,
   config,
+  onRows,
 }: {
   readonly config: ScreenConfig;
+  readonly onRows: (rows: number | undefined) => void;
   readonly page: RecordPageContextValue;
   readonly description: DocumentTypeDescription | undefined;
   readonly edits: Edits | undefined;
   readonly onEdit: (edits: Edits | undefined) => void;
   readonly recordId: string;
 }): ReactElement {
+  const record0 = page.bundle.record;
+  const rows =
+    description && config.mainCount
+      ? config.mainCount(
+          edits?.draft ?? draftOfRecord(description, record0),
+        )
+      : undefined;
+  useEffect(() => onRows(rows), [onRows, rows]);
   if (!description) return <Skeleton className='h-40 w-full' />;
   const record = page.bundle.record;
   const stamp = textOf(record.updatedAt);
@@ -131,6 +142,8 @@ function ScreenRecord({
   const problems = useFormProblems(description);
   const submission = useSubmission();
   const [edits, setEdits] = useState<Edits>();
+  // The number of the first tab, told by the tab itself once it has drawn the draft it shows.
+  const [mainRows, setMainRows] = useState<number>();
   const dirty =
     description !== undefined &&
     edits !== undefined &&
@@ -215,6 +228,14 @@ function ScreenRecord({
       type={config.key}
       recordId={id}
       width={DRAWER_WIDTH.invoice}
+      // The frame owns the band above the tabs, the property column and the bar (record-layout.md rules 27, 34, 37).
+      propertyColumn
+      saveInHeader={false}
+      ledgerType={config.ledger ? config.key : undefined}
+      purpose={({ record }) => {
+        const title = textOf(record.title);
+        return title && title !== textOf(record.number) ? title : '';
+      }}
       icon={config.icon}
       list={{ label: t(config.titleKey), to: listTo }}
       recordHref={(other) =>
@@ -240,6 +261,7 @@ function ScreenRecord({
         {
           value: 'info',
           label: t(config.text.infoTab),
+          count: mainRows,
           fields: description
             ? formFields(description).map((field) => field.name)
             : [],
@@ -251,10 +273,28 @@ function ScreenRecord({
               onEdit={setEdits}
               recordId={id}
               config={config}
+              onRows={setMainRows}
             />
           ),
         },
         ...(config.extraTabs?.(tabContext) ?? []),
+        ...(config.ledger
+          ? [
+              {
+                value: 'ledger',
+                label: t('accountingDocument.ledger.tab'),
+                content: (page: RecordPageContextValue) => (
+                  <LedgerTab
+                    type={config.key}
+                    recordId={id}
+                    status={textOf(page.bundle.record.status)}
+                    version={page.refreshKey}
+                    dirty={dirty}
+                  />
+                ),
+              },
+            ]
+          : []),
       ]}
       stateActions={config.stateActions}
       frame='document'

@@ -6,7 +6,7 @@ export const dunningScreen = {
   newTitle: 'New dunning',
   created: 'Dunning {{number}} created',
   createFailed: 'The dunning could not be created.',
-  infoTab: 'Details',
+  infoTab: 'Overdue invoices',
   save: 'Save draft',
   letter: 'Letter text',
   letterFilled: 'Has text',
@@ -53,7 +53,8 @@ export const paymentRequestScreen = {
   newTitle: 'New payment request',
   created: 'Payment request {{number}} created',
   createFailed: 'The payment request could not be created.',
-  infoTab: 'Details',
+  infoTab: 'Payment schedule',
+  related: 'Related',
   save: 'Save draft',
   fromRequired: {
     title: 'A payment request starts from an invoice',
@@ -133,6 +134,6 @@ export const unreconcileScreen = {
   newTitle: 'New unreconcile',
   created: 'Unreconcile {{number}} created',
   createFailed: 'The unreconcile could not be created.',
-  infoTab: 'Details',
+  infoTab: 'Unreconciled rows',
   done: 'Unreconciled',
 };

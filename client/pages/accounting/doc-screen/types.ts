@@ -101,6 +101,13 @@ export interface ScreenConfig {
       readonly lines: Readonly<Record<string, readonly Record<string, unknown>[]>>;
     }>;
   };
+  /**
+   * The type posts to the ledger of its own (asset, repair, capitalisation: `accounting:` on the server): its record has a
+   * "Bút toán N" tab. A type that only makes another document (a revaluation's journal entries) lists that one under "Liên quan".
+   */
+  readonly ledger?: boolean;
+  /** The number of the first tab ("Khoản quá hạn 3"): how many rows the type's main table holds; left out, no number. */
+  readonly mainCount?: (draft: CatalogDraft) => number;
   /** Whether the saved record may still be edited by the person (a draft document; a merge that did not succeed). */
   readonly editable?: (record: Readonly<Record<string, unknown>>) => boolean;
   /** Tabs beside the information tab, drawn from the same draft and the same save (the periods of a budget). */

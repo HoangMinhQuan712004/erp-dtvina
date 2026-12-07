@@ -29,6 +29,7 @@ export const REQUEST_SCREEN: ScreenConfig = {
   ...REQUEST_STATIC,
   approvable: true,
   noCreateButton: true,
+  mainCount: (draft) => (draft.lines[REQUEST_LINES] ?? []).length,
   Fields: PaymentRequestFields,
   from: {
     param: 'fromInvoice',

@@ -5,18 +5,11 @@ import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import {
-  DocBar,
-  DocErrorStrip,
-  DocFold,
-  DocGrid,
   DocLines,
-  DocSection,
-  DocTotals,
-  DocumentFrame,
-  focusDocField,
   type DocError,
   type DocLineColumn,
 } from '#components/document-form';
+import { FigureRow, ReadRow } from '#components/record-frame/groups';
 import { RecordRefLink } from '#components/record-ref-link';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
@@ -26,6 +19,7 @@ import { formatAmount, type LineDraft } from '../../catalogs/form-model.js';
 import { useDimensions } from '../dimensions/use-dimensions.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { useScreenCells } from '../doc-screen/cells.js';
+import { ScreenFrame } from '../doc-screen/screen-frame.js';
 import { textOf } from '../doc-screen/text.js';
 import type { ScreenFieldsProps } from '../doc-screen/types.js';
 import { useInvoiceNumbers } from '../dunning/use-invoice-numbers.js';
@@ -267,152 +261,137 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
   const hasRecipient = Boolean(
     values.emailTo || values.subject || values.message || values.phoneNumber,
   );
+  const approved = saved && documentStatus === 'approved';
+  const group = (key: 'money' | 'accounting' | 'other'): string =>
+    t(`accountingDocument.screenGroups.${key}`);
+  const referenceLabel = t(
+    sales
+      ? 'accounting.paymentRequest.options.referenceDoctype.salesInvoice'
+      : 'accounting.paymentRequest.options.referenceDoctype.purchaseInvoice',
+  );
 
   return (
-    <DocumentFrame
-      strip={editing ? <DocErrorStrip errors={errors} /> : null}
-      top={
-        <div className='grid min-w-0 gap-5'>
-          {strip}
-          <DocGrid>
-            {cells.head('paymentRequestType', { span: 2 })}
-            {cells.head('transactionDate', { span: 1 })}
-            {cells.head('modeOfPayment', { span: 1, clearable: true })}
-            <div
-              data-slot='request-party'
-              className='col-span-2 grid min-w-0 content-start gap-1.5 @min-[40rem]/doc:col-span-2'
-            >
-              <span className='text-[13px] font-medium'>
-                {t(
+    <ScreenFrame
+      cells={cells}
+      editing={editing}
+      problems={problems}
+      errors={errors}
+      saveLabel={t('accounting.paymentRequestScreen.save')}
+      bar={bar}
+      head={strip}
+      // Rule 37: the kind (inward or outward), the day and the amount asked are the required three, in one row. An approved
+      // request names the amount once, in the totals card of the column.
+      band={[
+        'paymentRequestType',
+        'transactionDate',
+        ...(editing || !approved
+          ? [
+              {
+                name: 'grandTotal',
+                options: {
+                  unit: 'money' as const,
+                  required: true,
+                  readOnly: saved && documentStatus !== 'draft',
+                },
+              },
+            ]
+          : []),
+      ]}
+      groups={[
+        {
+          key: 'money',
+          title: group('money'),
+          summary: true,
+          filled: approved,
+          node: approved ? (
+            <>
+              <FigureRow
+                big
+                name='asked'
+                label={t('accounting.paymentRequestScreen.totals.asked')}
+                value={`${money(values.grandTotal)} ₫`}
+              />
+              <FigureRow
+                name='left'
+                label={t('accounting.paymentRequestScreen.totals.left')}
+                value={`${money(String(outstanding))} ₫`}
+              />
+            </>
+          ) : null,
+        },
+        {
+          key: 'related',
+          title: t('accounting.paymentRequestScreen.related'),
+          filled: true,
+          node: (
+            <>
+              <ReadRow
+                name='party'
+                label={t(
                   values.partyType === 'supplier'
                     ? 'accounting.paymentRequest.options.partyType.supplier'
                     : 'accounting.paymentRequest.options.partyType.customer',
                 )}
-              </span>
-              <p className='min-h-8 text-sm leading-8 break-words'>
+              >
                 {values.partyName ||
                   refs?.[
                     values.partyType === 'supplier' ? 'supplier' : 'customer'
                   ]?.[values.party ?? '']?.name ||
                   '—'}
-              </p>
-            </div>
-            <div
-              data-slot='request-reference'
-              className='col-span-2 grid min-w-0 content-start gap-1.5'
-            >
-              <span className='text-[13px] font-medium'>
-                {t(
-                  sales
-                    ? 'accounting.paymentRequest.options.referenceDoctype.salesInvoice'
-                    : 'accounting.paymentRequest.options.referenceDoctype.purchaseInvoice',
-                )}
-              </span>
-              <p className='min-h-8 text-sm leading-8 break-words'>
-                {values.referenceName ? (
+              </ReadRow>
+              {values.referenceName ? (
+                <ReadRow name='reference' label={referenceLabel}>
                   <RecordRefLink
                     to={invoicePath}
                     number={invoiceNumber}
-                    fallback={t(
-                      sales
-                        ? 'accounting.paymentRequest.options.referenceDoctype.salesInvoice'
-                        : 'accounting.paymentRequest.options.referenceDoctype.purchaseInvoice',
-                    )}
+                    fallback={referenceLabel}
                   />
-                ) : null}
-              </p>
-            </div>
-            {/* The totals card below names the amount once (owner rule: each fact once); the field is for typing. */}
-            {editing || documentStatus !== 'approved'
-              ? cells.head('grandTotal', {
-                  span: 2,
-                  unit: 'money',
-                  required: true,
-                  readOnly: saved && documentStatus !== 'draft',
-                })
-              : null}
-            {cells.head('bankAccount', { span: 2 })}
-            {cells.head('costCenter', { span: 2 })}
-            {dimensionsOn || values.project ? cells.head('project', { span: 2 }) : null}
-          </DocGrid>
-          {sendOpen ? (
-            <DocFold
-              title={t('accounting.paymentRequestScreen.recipient')}
-              summary={values.emailTo || undefined}
-              defaultOpen={hasRecipient}
-              view={!editing}
-              empty={!hasRecipient}
-            >
-              <DocGrid>
-                {cells.head('emailTo', { span: 2 })}
-                {cells.head('phoneNumber', { span: 2 })}
-                {cells.head('subject', { span: 4 })}
-                {cells.head('message', { span: 4, rows: 4 })}
-                {editing ? cells.headSwitch('muteEmail', { span: 4 }) : null}
-              </DocGrid>
-            </DocFold>
-          ) : null}
-        </div>
-      }
+                </ReadRow>
+              ) : null}
+            </>
+          ),
+        },
+        {
+          key: 'accounting',
+          title: group('accounting'),
+          fields: [
+            'bankAccount',
+            'costCenter',
+            ...(dimensionsOn || values.project ? ['project'] : []),
+            { name: 'modeOfPayment', options: { clearable: true } },
+          ],
+        },
+        ...(sendOpen && (editing || hasRecipient)
+          ? [
+              {
+                key: 'recipient',
+                title: t('accounting.paymentRequestScreen.recipient'),
+                fields: [
+                  'emailTo',
+                  'phoneNumber',
+                  'subject',
+                  { name: 'message', options: { rows: 4 } },
+                  ...(editing
+                    ? [{ name: 'muteEmail', switch: true as const }]
+                    : []),
+                ],
+              },
+            ]
+          : []),
+      ]}
       lines={
         rows.length ? (
-          <div className='grid min-w-0 gap-2' data-slot='request-lines'>
-            <DocSection
-              title={t(
-                'accounting.paymentRequestScreen.lines.paymentReference',
-              )}
-              count={rows.length}
-            >
-              {table}
-            </DocSection>
+          <div className='grid min-w-0 gap-4' data-slot='request-lines'>
+            {table}
             {planTable ? (
-              <DocSection
-                title={t('accounting.recurring.paymentRequest.plans')}
-                count={planRows.length}
-              >
+              <section className='grid gap-2'>
+                <h3 className='text-sm font-semibold'>
+                  {t('accounting.recurring.paymentRequest.plans')}
+                </h3>
                 {planTable}
-              </DocSection>
+              </section>
             ) : null}
           </div>
-        ) : undefined
-      }
-      totals={
-        saved && documentStatus === 'approved' ? (
-          <DocTotals
-            label={t('accounting.paymentRequestScreen.totals.asked')}
-            total={`${money(values.grandTotal)} ₫`}
-            outstanding={{
-              label: t('accounting.paymentRequestScreen.totals.left'),
-              value: `${money(String(outstanding))} ₫`,
-            }}
-            // A bar with nothing paid is an empty strip with no meaning: it shows once something has been paid.
-            progress={
-              Number(values.grandTotal) > 0 &&
-              outstanding < Number(values.grandTotal)
-                ? 1 - outstanding / Number(values.grandTotal)
-                : undefined
-            }
-          />
-        ) : undefined
-      }
-      bar={
-        bar ? (
-          <DocBar
-            shortcuts={!bar.pageSaves}
-            edited={bar.edited}
-            errors={errors.length}
-            onNextError={() => {
-              const first = errors[0];
-              if (first) focusDocField(first.field);
-            }}
-            onDiscard={bar.onDiscard}
-            busy={bar.busy}
-            primary={{
-              label: t('accounting.paymentRequestScreen.save'),
-              shortcut: 'Ctrl S',
-              onSelect: bar.onSave,
-            }}
-          />
         ) : undefined
       }
     />

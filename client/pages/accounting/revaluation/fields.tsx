@@ -4,17 +4,11 @@ import { ListRestart, Undo2, WandSparkles } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
 import {
-  DocBar,
-  DocErrorStrip,
-  DocGrid,
   DocLines,
-  DocSection,
-  DocTotals,
-  DocumentFrame,
-  focusDocField,
   type DocError,
   type DocLineColumn,
 } from '#components/document-form';
+import { FigureRow } from '#components/record-frame/groups';
 import { RecordRefLink } from '#components/record-ref-link';
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
@@ -25,6 +19,7 @@ import { formatAmount, type LineDraft } from '../../catalogs/form-model.js';
 import { useDocumentCan } from '../../../routing/document-view-access.js';
 import { NumberCell } from '../invoices/number-cell.js';
 import { useScreenCells } from '../doc-screen/cells.js';
+import { ScreenFrame } from '../doc-screen/screen-frame.js';
 import { textOf } from '../doc-screen/text.js';
 import type { ScreenFieldsProps } from '../doc-screen/types.js';
 import {
@@ -360,90 +355,75 @@ export function RevaluationFields(props: ScreenFieldsProps): ReactElement {
   );
 
   return (
-    <DocumentFrame
-      strip={editing ? <DocErrorStrip errors={errors} /> : null}
-      top={
-        <div className='grid min-w-0 gap-5'>
-          {strip}
-          <DocGrid>
-            {cells.head('postingDate', { span: 2, readOnly: saved })}
-            {cells.head('roundingLossAllowance', {
-              span: 2,
-              unit: 'rate',
-              readOnly: saved,
-            })}
-          </DocGrid>
-          {editing && !saved ? (
-            <div>
-              <Button
-                type='button'
-                variant='outline'
-                className='pointer-coarse:min-h-11'
-                data-action='get-entries'
-                disabled={busy !== undefined || !values.postingDate}
-                onClick={() => void getEntries()}
-              >
-                <ListRestart aria-hidden data-icon='inline-start' />
-                {t('accounting.revaluation.getEntries')}
-              </Button>
-            </div>
-          ) : null}
-        </div>
-      }
-      lines={
-        rows.length || editing ? (
-          <DocSection
-            title={t('accounting.exchangeRateRevaluation.lines.accounts')}
-            count={rows.length}
-          >
-            {rows.length ? table : null}
-          </DocSection>
+    <ScreenFrame
+      cells={cells}
+      editing={editing}
+      problems={problems}
+      errors={errors}
+      saveLabel={t('accounting.revaluation.save')}
+      bar={bar}
+      strip={strip}
+      band={[
+        { name: 'postingDate', options: { readOnly: saved } },
+        {
+          name: 'roundingLossAllowance',
+          options: { unit: 'rate', readOnly: saved },
+        },
+      ]}
+      head={
+        editing && !saved ? (
+          <div className='px-4 @min-[40rem]/doc:px-6'>
+            <Button
+              type='button'
+              variant='outline'
+              className='pointer-coarse:min-h-11'
+              data-action='get-entries'
+              disabled={busy !== undefined || !values.postingDate}
+              onClick={() => void getEntries()}
+            >
+              <ListRestart aria-hidden data-icon='inline-start' />
+              {t('accounting.revaluation.getEntries')}
+            </Button>
+          </div>
         ) : undefined
       }
-      totals={
-        rows.length ? (
-          <DocTotals
-            label={t('accounting.exchangeRateRevaluation.fields.totalGainLoss')}
-            total={inCompany(total)}
-            lines={[
-              {
-                key: 'unbooked',
-                label: t('accounting.exchangeRateRevaluation.fields.gainLossUnbooked'),
-                value: inCompany(unbooked),
-              },
-              ...(booked
-                ? [
-                    {
-                      key: 'booked',
-                      label: t('accounting.exchangeRateRevaluation.fields.gainLossBooked'),
-                      value: inCompany(booked),
-                    },
-                  ]
-                : []),
-            ]}
-          />
-        ) : undefined
-      }
-      bar={
-        bar ? (
-          <DocBar
-            shortcuts={!bar.pageSaves}
-            edited={bar.edited}
-            errors={errors.length}
-            onNextError={() => {
-              const first = errors[0];
-              if (first) focusDocField(first.field);
-            }}
-            onDiscard={bar.onDiscard}
-            busy={bar.busy}
-            primary={{
-              label: t('accounting.revaluation.save'),
-              shortcut: 'Ctrl S',
-              onSelect: bar.onSave,
-            }}
-          />
-        ) : undefined
-      }
+      groups={[
+        {
+          key: 'money',
+          title: t('accountingDocument.screenGroups.money'),
+          summary: true,
+          filled: rows.length > 0,
+          node: rows.length ? (
+            <>
+              <FigureRow
+                big
+                name='total'
+                label={t(
+                  'accounting.exchangeRateRevaluation.fields.totalGainLoss',
+                )}
+                value={inCompany(total)}
+              />
+              <FigureRow
+                name='unbooked'
+                label={t(
+                  'accounting.exchangeRateRevaluation.fields.gainLossUnbooked',
+                )}
+                value={inCompany(unbooked)}
+              />
+              {booked ? (
+                <FigureRow
+                  name='booked'
+                  label={t(
+                    'accounting.exchangeRateRevaluation.fields.gainLossBooked',
+                  )}
+                  value={inCompany(booked)}
+                />
+              ) : null}
+            </>
+          ) : null,
+        },
+      ]}
+      lines={rows.length ? table : undefined}
     />
   );
 }

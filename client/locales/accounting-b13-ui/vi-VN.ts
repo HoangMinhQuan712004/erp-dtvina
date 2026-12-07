@@ -6,7 +6,7 @@ export const dunningScreen = {
   newTitle: 'Phiếu nhắc nợ mới',
   created: 'Đã lập phiếu nhắc nợ {{number}}',
   createFailed: 'Chưa lập được phiếu nhắc nợ.',
-  infoTab: 'Thông tin',
+  infoTab: 'Khoản quá hạn',
   save: 'Lưu nháp',
   letter: 'Nội dung thư',
   letterFilled: 'Đã có nội dung',
@@ -53,7 +53,8 @@ export const paymentRequestScreen = {
   newTitle: 'Yêu cầu thanh toán mới',
   created: 'Đã lập yêu cầu thanh toán {{number}}',
   createFailed: 'Chưa lập được yêu cầu thanh toán.',
-  infoTab: 'Thông tin',
+  infoTab: 'Lịch thanh toán',
+  related: 'Liên quan',
   save: 'Lưu nháp',
   fromRequired: {
     title: 'Yêu cầu thanh toán lập từ hoá đơn',
@@ -133,6 +134,6 @@ export const unreconcileScreen = {
   newTitle: 'Gỡ đối trừ mới',
   created: 'Đã tạo phiếu gỡ đối trừ {{number}}',
   createFailed: 'Không tạo được phiếu gỡ đối trừ.',
-  infoTab: 'Chi tiết',
+  infoTab: 'Khoản đã bỏ đối chiếu',
   done: 'Đã gỡ',
 };

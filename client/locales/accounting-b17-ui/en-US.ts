@@ -74,7 +74,7 @@ export const revaluation = {
   newTitle: 'New exchange rate revaluation',
   created: 'Revaluation created',
   createFailed: 'The revaluation could not be created',
-  infoTab: 'Details',
+  infoTab: 'Foreign balances',
   getEntries: 'Get entries',
   makeJournals: 'Make journal entries',
   reverse: 'Reverse',

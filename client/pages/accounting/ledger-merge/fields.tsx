@@ -4,19 +4,13 @@ import { useState, type ReactElement } from 'react';
 
 import { CatalogPicker, type CatalogOption } from '#components/catalog-picker';
 import {
-  DocBar,
-  DocErrorStrip,
   DocField,
-  DocGrid,
   DocLines,
-  DocMeta,
-  DocSection,
-  DocumentFrame,
-  focusDocField,
   type DocError,
   type DocLineColumn,
   type DocMetaItem,
 } from '#components/document-form';
+import { ReadRow } from '#components/record-frame/groups';
 import { ConfirmDialog } from '#components/overlay';
 import { StatusBadge } from '#components/status-badge';
 import { TaskProgress } from '#components/task-progress';
@@ -27,6 +21,8 @@ import type { LineDraft } from '../../catalogs/form-model.js';
 import { ChoiceField } from '../../catalogs/inputs.js';
 import { catalogModule } from '../../catalogs/modules.js';
 import { fieldId } from '../../catalogs/noun.js';
+import { useScreenCells } from '../doc-screen/cells.js';
+import { ScreenFrame } from '../doc-screen/screen-frame.js';
 import type { ScreenFieldsProps } from '../doc-screen/types.js';
 import { useRunJob, useWhileRunning } from '../doc-screen/use-run.js';
 import { MERGE_KEY, MERGE_LINES, ROOT_TYPES } from './config.js';
@@ -73,10 +69,21 @@ export function LedgerMergeFields(props: ScreenFieldsProps): ReactElement {
     recordId,
   } = props;
   const editing = Boolean(onChange);
+  const cells = useScreenCells({
+    typeKey: MERGE_KEY,
+    description,
+    draft,
+    onChange,
+    problems,
+    refs: props.refs,
+    idPrefix,
+  });
   const saved = Boolean(recordId);
   const values = draft.values;
   const rows = draft.lines[MERGE_LINES] ?? [];
-  const byName = new Map(description.fields.map((field) => [field.name, field]));
+  const byName = new Map(
+    description.fields.map((field) => [field.name, field]),
+  );
   const label = (name: string): string => {
     const field = byName.get(name);
     return field ? t(field.title) : name;
@@ -86,10 +93,12 @@ export function LedgerMergeFields(props: ScreenFieldsProps): ReactElement {
   const setRows = (next: readonly LineDraft[]): void =>
     onChange?.({ ...draft, lines: { ...draft.lines, [MERGE_LINES]: next } });
 
-  const errors: DocError[] = Object.entries(problems).map(([path, message]) => ({
-    field: path,
-    label: `${byName.has(path) ? label(path) : t('accounting.ledgerMergeScreen.accounts')}: ${message}`,
-  }));
+  const errors: DocError[] = Object.entries(problems).map(
+    ([path, message]) => ({
+      field: path,
+      label: `${byName.has(path) ? label(path) : t('accounting.ledgerMergeScreen.accounts')}: ${message}`,
+    }),
+  );
 
   // ---- The state and the run.
   const status = textOf(record?.status, 'pending');
@@ -112,7 +121,11 @@ export function LedgerMergeFields(props: ScreenFieldsProps): ReactElement {
       : status;
   const progress =
     saved && record ? (
-      <div data-slot='merge-progress' data-status={status} className='grid min-w-0 gap-3'>
+      <div
+        data-slot='merge-progress'
+        data-status={status}
+        className='grid min-w-0 gap-3'
+      >
         <TaskProgress
           status={mergeTaskStatus(status, started)}
           label={t('accounting.ledgerMergeScreen.progress.title')}
@@ -125,7 +138,7 @@ export function LedgerMergeFields(props: ScreenFieldsProps): ReactElement {
               <Button
                 size='sm'
                 className='pointer-coarse:min-h-11'
-                disabled={busy || editing && Boolean(bar?.edited)}
+                disabled={busy || (editing && Boolean(bar?.edited))}
                 onClick={() => setAsking(true)}
                 data-action='start-merge'
               >
@@ -194,7 +207,10 @@ export function LedgerMergeFields(props: ScreenFieldsProps): ReactElement {
           id={fieldId(idPrefix, 'rootType')}
           label={t('accounting.ledgerMergeScreen.rootType')}
           value={values.rootType ?? ''}
-          options={ROOT_TYPES.map((type) => ({ value: type, label: rootLabel(type) }))}
+          options={ROOT_TYPES.map((type) => ({
+            value: type,
+            label: rootLabel(type),
+          }))}
           invalid={Boolean(problems.rootType)}
           // `root_type`: another type empties the account and the table.
           onChange={(next) =>
@@ -329,7 +345,11 @@ export function LedgerMergeFields(props: ScreenFieldsProps): ReactElement {
       rows={rows.map((row) => ({ ...row, id: row.key }))}
       columns={columns}
       addLabel={t('accounting.ledgerMergeScreen.add')}
-      onAdd={editing && targetChosen ? () => setRows([...rows, blankRow()]) : undefined}
+      onAdd={
+        editing && targetChosen
+          ? () => setRows([...rows, blankRow()])
+          : undefined
+      }
       addBlockedReason={
         editing && !targetChosen
           ? t('accounting.ledgerMergeScreen.pickTargetFirst')
@@ -432,47 +452,49 @@ export function LedgerMergeFields(props: ScreenFieldsProps): ReactElement {
   );
 
   return (
-    <DocumentFrame
-      strip={editing ? <DocErrorStrip errors={errors} /> : null}
-      top={
-        <div className='grid min-w-0 gap-5'>
-          {progress}
-          <DocGrid>
-            {rootTypeCell}
-            {accountCell}
-          </DocGrid>
-          {about.length ? <DocMeta items={about} /> : null}
-          <div className='grid min-w-0 gap-2' data-slot='merge-lines'>
-            <DocSection
-              title={t('accounting.ledgerMergeScreen.accounts')}
-              count={rows.length}
-            >
-              {table}
-            </DocSection>
-          </div>
-        </div>
-      }
-      bar={
-        bar ? (
-          <DocBar
-            shortcuts={!bar.pageSaves}
-            edited={bar.edited}
-            errors={errors.length}
-            onNextError={() => {
-              const first = errors[0];
-              if (first) focusDocField(first.field);
-            }}
-            onDiscard={bar.onDiscard}
-            busy={bar.busy}
-            primary={{
-              label: t('accounting.ledgerMergeScreen.save'),
-              shortcut: 'Ctrl S',
-              onSelect: bar.onSave,
-            }}
-            menu={[]}
-          />
+    <ScreenFrame
+      cells={cells}
+      editing={editing}
+      problems={problems}
+      errors={errors}
+      saveLabel={t('accounting.ledgerMergeScreen.save')}
+      bar={bar}
+      head={
+        progress ? (
+          <div className='px-4 @min-[40rem]/doc:px-6'>{progress}</div>
         ) : undefined
       }
+      band={[
+        {
+          name: 'rootType',
+          label: t('accounting.ledgerMergeScreen.rootType'),
+          text: values.rootType ? rootLabel(values.rootType) : '',
+          node: rootTypeCell,
+        },
+        {
+          name: 'account',
+          label: t('accounting.ledgerMergeScreen.targetAccount'),
+          text: values.accountName,
+          node: accountCell,
+        },
+      ]}
+      groups={[
+        {
+          key: 'about',
+          title: t('accounting.ledgerMergeScreen.about'),
+          filled: about.length > 0,
+          node: (
+            <>
+              {about.map((item) => (
+                <ReadRow key={item.key} name={item.key} label={item.label}>
+                  {item.value}
+                </ReadRow>
+              ))}
+            </>
+          ),
+        },
+      ]}
+      lines={<div data-slot='merge-lines'>{table}</div>}
     />
   );
 }

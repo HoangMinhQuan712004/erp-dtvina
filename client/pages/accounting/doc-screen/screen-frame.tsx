@@ -1,0 +1,249 @@
+import { Fragment, type ReactElement, type ReactNode } from 'react';
+import { cn } from 'cn';
+
+import {
+  DocBar,
+  DocErrorStrip,
+  DocGrid,
+  DocumentFrame,
+  focusDocField,
+  type DocError,
+} from '#components/document-form';
+import { PropertyGroup } from '#components/record-frame/groups';
+
+import type { CellOptions, ScreenCells } from './cells.js';
+import type { ScreenBar } from './types.js';
+
+/** A field of the band or of a group: its name and how its cell is drawn (`switch`: a yes/no cell). */
+export type FrameField =
+  | string
+  | {
+      readonly name: string;
+      readonly options?: CellOptions;
+      readonly switch?: boolean;
+      /** A cell the screen draws itself (a picker with a lookup): `node` while written, `text` as the fact when read. */
+      readonly node?: ReactNode;
+      readonly text?: ReactNode;
+      readonly label?: string;
+    };
+
+/** A titled group of the property column (record-layout.md rules 10 and 27): Tiền, Kế toán, Khác. */
+export interface FrameGroup {
+  readonly key: string;
+  readonly title: string;
+  readonly fields?: readonly FrameField[];
+  /** A group with a body of its own (a figure, a link); it is drawn as given. */
+  readonly node?: ReactNode;
+  /** Whether `node` holds something to show (a read view draws no group with nothing in it, rule 18). */
+  readonly filled?: boolean;
+  /** A summary group stands above the tabs under 64rem (Tiền, Thanh toán). */
+  readonly summary?: boolean;
+  readonly stacked?: boolean;
+}
+
+const nameOf = (field: FrameField): string =>
+  typeof field === 'string' ? field : field.name;
+const optionsOf = (field: FrameField): CellOptions =>
+  typeof field === 'string' ? {} : (field.options ?? {});
+
+/** Whether a field has something to read (a switch only when on): a read view draws nothing else (rule 18). */
+function hasValue(
+  cells: ScreenCells,
+  field: FrameField,
+  keepEmpty = false,
+): boolean {
+  const name = nameOf(field);
+  if (typeof field !== 'string' && field.node !== undefined)
+    return typeof field.text === 'string'
+      ? field.text.trim() !== ''
+      : Boolean(field.text);
+  if (!cells.field(name)) return false;
+  const value = (cells.values[name] ?? '').trim();
+  if (typeof field !== 'string' && field.switch) return value === 'true';
+  return keepEmpty || value !== '';
+}
+
+/**
+ * The facts line of a record that is read (rules 3 and 28): the band's fields and any more, as muted label and value on one
+ * wrapping line, whole pairs never split. A field with nothing is not drawn (rule 18).
+ */
+function Facts({
+  cells,
+  fields,
+}: {
+  readonly cells: ScreenCells;
+  readonly fields: readonly FrameField[];
+}): ReactElement | null {
+  const shown = fields.filter((field) => hasValue(cells, field));
+  if (!shown.length) return null;
+  return (
+    <dl
+      data-slot='doc-facts'
+      className='flex flex-wrap items-baseline gap-x-6 gap-y-1 px-4 pt-1 pb-2 @min-[40rem]/doc:px-6'
+    >
+      {shown.map((field) => {
+        const name = nameOf(field);
+        const own = typeof field !== 'string' && field.node !== undefined;
+        return (
+          <div
+            key={name}
+            data-doc-field={name}
+            className='flex min-w-0 items-baseline gap-1.5'
+          >
+            <dt className='text-sm whitespace-nowrap text-muted-foreground'>
+              {(typeof field !== 'string' ? field.label : undefined) ??
+                optionsOf(field).label ??
+                cells.label(name)}
+            </dt>
+            <dd className='min-w-0 text-[15px] font-medium break-words [&_p]:inline [&_p]:min-h-0 [&_p]:text-[15px] [&_p]:leading-6'>
+              {own
+                ? (field as { text?: ReactNode }).text
+                : cells.control(name, {
+                    ...optionsOf(field),
+                    keepEmpty: true,
+                  })}
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
+function cellOf(cells: ScreenCells, field: FrameField): ReactNode {
+  if (typeof field !== 'string' && field.node !== undefined) return field.node;
+  const options = optionsOf(field);
+  return typeof field !== 'string' && field.switch
+    ? cells.headSwitch(nameOf(field), options)
+    : cells.head(nameOf(field), options);
+}
+
+export interface ScreenFrameProps {
+  readonly cells: ScreenCells;
+  readonly editing: boolean;
+  readonly problems: Readonly<Record<string, string>>;
+  /**
+   * The required fields, in one row above the tabs while the draft is written (rule 37: one row, two when the type has more
+   * than four required fields), and the facts line of the record when it is read.
+   */
+  readonly band: readonly FrameField[];
+  /** Facts a read view adds to the line (a field that is not required, so it has no place in the band). */
+  readonly facts?: readonly FrameField[];
+  /** What the band cannot say (a notice, the state of a run): drawn under the band or the facts line. */
+  readonly head?: ReactNode;
+  readonly groups?: readonly FrameGroup[];
+  readonly lines?: ReactNode;
+  /** The bottom bar's own label of the main button. */
+  readonly saveLabel: string;
+  /** Extra buttons or notes in the strip above the lines (a refusal the type knows). */
+  readonly strip?: ReactNode;
+  readonly bar?: ScreenBar;
+  readonly errors?: readonly DocError[];
+}
+
+/**
+ * The shared body of every doc-screen record (docs/design/record-layout.md section 4, rules 3, 10, 18, 24, 27, 28, 37): the
+ * band of required fields above the tabs (a facts line when read), the lines in the tab, the property column's groups, and the
+ * bar at the foot. A screen only says which field goes where; it never draws its own grid of label-over-value cells or a fold.
+ */
+export function ScreenFrame({
+  cells,
+  editing,
+  problems,
+  band,
+  facts = [],
+  head,
+  groups = [],
+  lines,
+  saveLabel,
+  strip,
+  bar,
+  errors,
+}: ScreenFrameProps): ReactElement {
+  const list: readonly DocError[] =
+    errors ??
+    Object.entries(problems).map(([path, message]) => ({
+      field: path,
+      label: `${cells.field(path) ? cells.label(path) : path}: ${message}`,
+    }));
+
+  const drawn = (group: FrameGroup): ReactElement | null => {
+    const filled =
+      group.node !== undefined
+        ? (group.filled ?? true)
+        : (group.fields ?? []).some((field) =>
+            editing
+              ? Boolean(cells.field(nameOf(field)))
+              : hasValue(cells, field),
+          );
+    if (!editing && !filled) return null;
+    return (
+      <PropertyGroup
+        key={group.key}
+        title={group.title}
+        stacked={group.stacked}
+        empty={!filled}
+      >
+        {group.node ??
+          (group.fields ?? []).map((field) => (
+            <Fragment key={nameOf(field)}>{cellOf(cells, field)}</Fragment>
+          ))}
+      </PropertyGroup>
+    );
+  };
+  const summary = groups.filter((group) => group.summary).map(drawn);
+  const rest = groups.filter((group) => !group.summary).map(drawn);
+
+  return (
+    <DocumentFrame
+      placement='page'
+      strip={
+        <>
+          {editing ? <DocErrorStrip errors={list} /> : null}
+          {strip}
+        </>
+      }
+      top={
+        <div className='grid min-w-0 gap-2'>
+          {editing ? (
+            <div className={cn('px-4 pt-3 pb-1 @min-[40rem]/doc:px-6')}>
+              <DocGrid>
+                {band.map((field) => (
+                  <Fragment key={nameOf(field)}>
+                    {cellOf(cells, field)}
+                  </Fragment>
+                ))}
+              </DocGrid>
+            </div>
+          ) : (
+            <Facts cells={cells} fields={[...band, ...facts]} />
+          )}
+          {head}
+        </div>
+      }
+      totals={summary.some(Boolean) ? <>{summary}</> : undefined}
+      after={rest.some(Boolean) ? <>{rest}</> : undefined}
+      lines={lines}
+      bar={
+        bar ? (
+          <DocBar
+            shortcuts={!bar.pageSaves}
+            edited={bar.edited}
+            errors={list.length}
+            onNextError={() => {
+              const first = list[0];
+              if (first) focusDocField(first.field);
+            }}
+            onDiscard={bar.onDiscard}
+            busy={bar.busy}
+            primary={{
+              label: saveLabel,
+              shortcut: 'Ctrl S',
+              onSelect: bar.onSave,
+            }}
+          />
+        ) : undefined
+      }
+    />
+  );
+}

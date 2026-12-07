@@ -15,6 +15,12 @@ export const messages = {
     remove: 'Alt Delete removes the row',
     save: 'Ctrl S saves',
   },
+  screenGroups: {
+    money: 'Money',
+    accounting: 'Accounting',
+    other: 'More',
+    run: 'Run',
+  },
   leave: {
     title: '{{count}} unsaved changes on this document',
     saveAndClose: 'Save draft and close',

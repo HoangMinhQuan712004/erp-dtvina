@@ -6,7 +6,7 @@ export const dunningScreen = {
   newTitle: '新建催款单',
   created: '已创建催款单 {{number}}',
   createFailed: '无法创建催款单。',
-  infoTab: '信息',
+  infoTab: '逾期发票',
   save: '保存草稿',
   letter: '信函内容',
   letterFilled: '已填写',
@@ -53,7 +53,8 @@ export const paymentRequestScreen = {
   newTitle: '新建付款请求',
   created: '已创建付款请求 {{number}}',
   createFailed: '无法创建付款请求。',
-  infoTab: '信息',
+  infoTab: '付款计划',
+  related: '相关',
   save: '保存草稿',
   fromRequired: {
     title: '付款请求从发票创建',
@@ -133,6 +134,6 @@ export const unreconcileScreen = {
   newTitle: '新建取消核销',
   created: '已创建取消核销 {{number}}',
   createFailed: '无法创建取消核销。',
-  infoTab: '详情',
+  infoTab: '已取消核销的行',
   done: '已取消核销',
 };

@@ -16,6 +16,12 @@ export const messages: DocMessages = {
     remove: 'Alt Delete 删除该行',
     save: 'Ctrl S 保存',
   },
+  screenGroups: {
+    money: '金额',
+    accounting: '会计',
+    other: '其他',
+    run: '运行',
+  },
   leave: {
     title: '此凭证还有 {{count}} 处未保存',
     saveAndClose: '保存草稿并关闭',

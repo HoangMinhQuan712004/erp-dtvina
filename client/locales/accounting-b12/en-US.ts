@@ -173,6 +173,7 @@ export const catalogScreens = {
 
 /** Repost Accounting Ledger and Repost Payment Ledger (U11-B12). */
 export const repostScreen = {
+  yes: 'Yes',
   types: {
     salesInvoice: 'Sales invoice',
     purchaseInvoice: 'Purchase invoice',
@@ -183,7 +184,7 @@ export const repostScreen = {
   newTitle: 'New repost',
   created: 'Repost {{number}} saved.',
   createFailed: 'The repost could not be saved.',
-  infoTab: 'Details',
+  infoTab: 'Vouchers',
   save: 'Save',
   vouchers: 'Vouchers',
   add: 'Add voucher',
@@ -224,7 +225,8 @@ export const ledgerMergeScreen = {
   newTitle: 'New ledger merge',
   created: 'Ledger merge saved.',
   createFailed: 'The ledger merge could not be saved.',
-  infoTab: 'Details',
+  infoTab: 'Accounts to merge',
+  about: 'About the target',
   save: 'Save',
   rootType: 'Root type',
   accountNoun: 'account',

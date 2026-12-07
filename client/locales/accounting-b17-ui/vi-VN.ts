@@ -74,7 +74,7 @@ export const revaluation = {
   newTitle: 'Phiếu đánh giá lại tỷ giá mới',
   created: 'Đã tạo phiếu đánh giá lại',
   createFailed: 'Chưa tạo được phiếu đánh giá lại',
-  infoTab: 'Thông tin',
+  infoTab: 'Số dư ngoại tệ',
   getEntries: 'Lấy dòng',
   makeJournals: 'Tạo phiếu kế toán',
   reverse: 'Đảo',

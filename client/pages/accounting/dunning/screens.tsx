@@ -22,6 +22,7 @@ const pick = <T extends Record<string, unknown>>(
 export const DUNNING_SCREEN: ScreenConfig = {
   ...DUNNING_STATIC,
   approvable: true,
+  mainCount: (draft) => (draft.lines[DUNNING_LINES] ?? []).length,
   Fields: DunningFields,
   initial: () => ({ postingDate: today() }),
   // "Create > Dunning" of the sales invoice (`create_dunning`): the overdue schedule rows and the default type fill the form.

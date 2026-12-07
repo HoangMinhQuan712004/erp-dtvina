@@ -2,20 +2,12 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
-import {
-  DocBar,
-  DocErrorStrip,
-  DocFold,
-  DocGrid,
-  DocumentFrame,
-  focusDocField,
-  type DocError,
-} from '#components/document-form';
+import { DocGrid } from '#components/document-form';
 import { useLatest } from '#hooks/use-latest';
 import { dayText } from '#lib/day-text';
 
-import { formatAmount } from '../../catalogs/form-model.js';
 import { useScreenCells } from '../doc-screen/cells.js';
+import { ScreenFrame } from '../doc-screen/screen-frame.js';
 import { textOf } from '../doc-screen/text.js';
 import type { ScreenFieldsProps } from '../doc-screen/types.js';
 import { endDateOf, GUARANTEE_KEY } from './model.js';
@@ -26,7 +18,7 @@ import { endDateOf, GUARANTEE_KEY } from './model.js';
  * whose own details are copied in (`add_fetch`), the letter's number and beneficiary (asked before approval), the margin details.
  */
 export function GuaranteeFields(props: ScreenFieldsProps): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const api = useApiClient();
   const { description, draft, onChange, problems, idPrefix, bar, refs } = props;
   const editing = Boolean(onChange);
@@ -102,127 +94,92 @@ export function GuaranteeFields(props: ScreenFieldsProps): ReactElement {
     }
   }
 
-  const errors: DocError[] = Object.entries(problems).map(
-    ([path, message]) => ({
-      field: path,
-      label: `${cells.field(path) ? cells.label(path) : path}: ${message}`,
-    }),
-  );
-  const bankFilled = Boolean(
-    values.bank || values.bankAccount || values.bankAccountNo || values.iban,
-  );
-  const marginFilled = Boolean(
-    values.marginMoney || values.charges || values.fixedDepositNumber,
-  );
+  const group = (key: 'money' | 'other'): string =>
+    t(`accountingDocument.screenGroups.${key}`);
 
   return (
-    <DocumentFrame
-      strip={editing ? <DocErrorStrip errors={errors} /> : null}
-      top={
-        <div className='grid min-w-0 gap-5'>
-          <DocGrid>
-            {cells.head('bgType', {
-              span: 2,
-              after: (next) => {
-                // A receiving letter is the customer's, a providing one the supplier's: the other party is not kept.
-                const base = latest();
-                onChange?.({
-                  ...base,
-                  values: {
-                    ...base.values,
-                    bgType: next,
-                    ...(next === 'receiving'
-                      ? { supplier: '' }
-                      : { customer: '' }),
-                  },
-                });
-              },
-            })}
-            {receiving
-              ? cells.head('customer', { span: 2, required: true })
-              : cells.head('supplier', { span: 2, required: true })}
-            {cells.head('project', { span: 2 })}
-            {cells.head('amount', { span: 2, unit: 'money', required: true })}
-            {cells.head('startDate', { span: 1, required: true })}
-            {cells.head('validity', { span: 1 })}
-            {end ? (
-              <div
-                className='col-span-2 grid min-w-0 content-start gap-1.5'
-                data-slot='guarantee-end'
-              >
-                <span className='text-[13px] font-medium'>
-                  {t('accounting.bankGuarantee.fields.endDate')}
-                </span>
-                <p className='min-h-8 text-sm leading-8 tabular-nums'>
-                  {dayText(end)}
-                </p>
-              </div>
-            ) : null}
-            {cells.head('bankGuaranteeNumber', { span: 2 })}
-            {cells.head('nameOfBeneficiary', { span: 2 })}
-          </DocGrid>
-          <DocFold
-            title={t('accounting.guaranteeScreen.bank')}
-            summary={values.bankAccountNo || undefined}
-            defaultOpen={bankFilled}
-            view={!editing}
-            empty={!bankFilled}
-          >
-            <DocGrid>
-              {cells.head('bank', {
-                span: 2,
-                after: (next) => void fillBank(next),
-              })}
-              {cells.head('bankAccount', {
-                span: 2,
-                after: (next) => void fillBankAccount(next),
-              })}
-              {cells.head('account', { span: 2, readOnly: true })}
-              {cells.head('bankAccountNo', { span: 2, readOnly: true })}
-              {cells.head('iban', { span: 2, readOnly: true })}
-              {cells.head('branchCode', { span: 1, readOnly: true })}
-              {cells.head('swiftNumber', { span: 1, readOnly: true })}
-            </DocGrid>
-          </DocFold>
-          <DocFold
-            title={t('accounting.guaranteeScreen.margin')}
-            summary={
-              values.marginMoney
-                ? formatAmount(values.marginMoney, i18n.language)
-                : undefined
-            }
-            defaultOpen={marginFilled}
-            view={!editing}
-            empty={!marginFilled}
-          >
-            <DocGrid>
-              {cells.head('marginMoney', { span: 2, unit: 'money' })}
-              {cells.head('charges', { span: 2, unit: 'money' })}
-              {cells.head('fixedDepositNumber', { span: 2 })}
-            </DocGrid>
-          </DocFold>
-          <DocGrid>{cells.head('moreInformation', { span: 4, rows: 3 })}</DocGrid>
-        </div>
-      }
-      bar={
-        bar ? (
-          <DocBar
-            shortcuts={!bar.pageSaves}
-            edited={bar.edited}
-            errors={errors.length}
-            onNextError={() => {
-              const first = errors[0];
-              if (first) focusDocField(first.field);
-            }}
-            onDiscard={bar.onDiscard}
-            busy={bar.busy}
-            primary={{
-              label: t('accounting.guaranteeScreen.save'),
-              shortcut: 'Ctrl S',
-              onSelect: bar.onSave,
-            }}
-          />
-        ) : undefined
+    <ScreenFrame
+      cells={cells}
+      editing={editing}
+      problems={problems}
+      saveLabel={t('accounting.guaranteeScreen.save')}
+      bar={bar}
+      // Rule 37: the kind choice, the party, the amount and the start day are what a letter cannot be saved without: one row.
+      band={[
+        {
+          name: 'bgType',
+          options: {
+            after: (next) => {
+              // A receiving letter is the customer's, a providing one the supplier's: the other party is not kept.
+              const base = latest();
+              onChange?.({
+                ...base,
+                values: {
+                  ...base.values,
+                  bgType: next,
+                  ...(next === 'receiving' ? { supplier: '' } : { customer: '' }),
+                },
+              });
+            },
+          },
+        },
+        { name: receiving ? 'customer' : 'supplier', options: { required: true } },
+        { name: 'amount', options: { unit: 'money', required: true } },
+        { name: 'startDate', options: { required: true } },
+      ]}
+      groups={[
+        {
+          key: 'money',
+          title: group('money'),
+          summary: true,
+          fields: [
+            { name: 'marginMoney', options: { unit: 'money' } },
+            { name: 'charges', options: { unit: 'money' } },
+          ],
+        },
+        {
+          key: 'bank',
+          title: t('accounting.guaranteeScreen.bank'),
+          fields: [
+            { name: 'bank', options: { after: (next) => void fillBank(next) } },
+            {
+              name: 'bankAccount',
+              options: { after: (next) => void fillBankAccount(next) },
+            },
+            { name: 'account', options: { readOnly: true } },
+            { name: 'bankAccountNo', options: { readOnly: true } },
+            { name: 'iban', options: { readOnly: true } },
+            { name: 'branchCode', options: { readOnly: true } },
+            { name: 'swiftNumber', options: { readOnly: true } },
+          ],
+        },
+        {
+          key: 'other',
+          title: group('other'),
+          fields: [
+            'validity',
+            'project',
+            'bankGuaranteeNumber',
+            'nameOfBeneficiary',
+            'fixedDepositNumber',
+          ],
+        },
+        {
+          key: 'end',
+          title: t('accounting.bankGuarantee.fields.endDate'),
+          filled: Boolean(end),
+          node: end ? (
+            <p
+              className='text-sm leading-8 tabular-nums'
+              data-slot='guarantee-end'
+            >
+              {dayText(end)}
+            </p>
+          ) : null,
+        },
+      ]}
+      lines={
+        <DocGrid>{cells.head('moreInformation', { span: 4, rows: 1 })}</DocGrid>
       }
     />
   );

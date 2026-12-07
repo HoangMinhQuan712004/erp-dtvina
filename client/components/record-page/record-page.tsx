@@ -1682,7 +1682,7 @@ function LoadedRecordPage({
                     !slotted &&
                     '@min-[64rem]/record:grid-rows-[minmax(0,1fr)] @min-[64rem]/record:h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-0.5rem)] [@media(max-height:35rem)]:@min-[64rem]/record:h-auto',
                   slotted &&
-                    '@min-[64rem]/record:grid-cols-[minmax(0,1fr)_20rem] @min-[80rem]/record:grid-cols-[minmax(0,1fr)_22rem] @min-[64rem]/record:grid-rows-[minmax(0,1fr)] @min-[64rem]/record:h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-var(--record-bar-height,0px)-0.5rem)] [@media(max-height:35rem)]:@min-[64rem]/record:h-auto',
+                    '@min-[64rem]/record:[&:not(:has([data-slot=record-summary]:not(:empty),[data-slot=doc-detail-slot]:not(:empty),[data-slot=record-properties]:not(:empty)))]:grid-cols-[minmax(0,1fr)] @min-[64rem]/record:grid-cols-[minmax(0,1fr)_20rem] @min-[80rem]/record:grid-cols-[minmax(0,1fr)_22rem] @min-[64rem]/record:grid-rows-[minmax(0,1fr)] @min-[64rem]/record:h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-var(--record-bar-height,0px)-0.5rem)] [@media(max-height:35rem)]:@min-[64rem]/record:h-auto',
                 )}
               >
                 <div
@@ -1814,11 +1814,12 @@ function LoadedRecordPage({
                   {/* (wave 2c) now drawn by the frame itself, at the foot of its right column, through `RecordPeopleContext`. */}
                 </div>
                 {columns ? <RecordSideColumn footer={people} /> : null}
+                {/* Rule 27: a record with no group beside "Người" has no empty column; the CSS hides it while its slots are empty. */}
                 {slotted && wideFrame ? (
                   <aside
                     data-slot='record-property-column'
                     aria-label={t('doc.scrollSide')}
-                    className='@container/doc h-full min-h-0 overflow-y-auto overscroll-contain border-l px-4 py-2 [@media(max-height:35rem)]:h-auto'
+                    className='@container/doc h-full min-h-0 overflow-y-auto overscroll-contain border-l px-4 py-2 [@media(max-height:35rem)]:h-auto [&:not(:has([data-slot=record-summary]:not(:empty),[data-slot=doc-detail-slot]:not(:empty),[data-slot=record-properties]:not(:empty)))]:hidden'
                   >
                     <div ref={setSummaryNode} data-slot='record-summary' />
                     <div

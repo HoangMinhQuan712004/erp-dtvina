@@ -74,7 +74,7 @@ export const revaluation = {
   newTitle: '新建汇率重估单',
   created: '已创建重估单',
   createFailed: '无法创建重估单',
-  infoTab: '信息',
+  infoTab: '外币余额',
   getEntries: '获取明细',
   makeJournals: '生成凭证',
   reverse: '冲回',

@@ -21,6 +21,7 @@ const pick = (
 export const REVALUATION_SCREEN: ScreenConfig = {
   ...REVALUATION_STATIC,
   approvable: true,
+  mainCount: (draft) => (draft.lines[REVALUATION_LINES] ?? []).length,
   Fields: RevaluationFields,
   initial: () => ({ postingDate: today(), roundingLossAllowance: '0' }),
   body: (description, draft) => {

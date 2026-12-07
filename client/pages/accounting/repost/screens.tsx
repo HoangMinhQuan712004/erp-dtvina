@@ -70,6 +70,7 @@ function configOf(kind: RepostKind): ScreenConfig {
       createFailed: 'accounting.repostScreen.createFailed',
       infoTab: 'accounting.repostScreen.infoTab',
     },
+    mainCount: (draft) => (draft.lines[kind.lines] ?? []).length,
     Fields: fieldsOf(kind),
     initial: (): Record<string, string> => kind.kind === 'payment' ? { postingDate: today() } : {},
     body: (description, draft) => bodyOf(kind, description, draft),

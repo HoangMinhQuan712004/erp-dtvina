@@ -250,7 +250,13 @@ export function useScreenCells({
         <Textarea
           id={id}
           rows={options.rows ?? 3}
-          className={cn('min-h-16', invalid && DOC_INVALID_CLASS)}
+          // Rule 37: a free-text field of a draft's band is one line (32px) when empty and grows while typing, up to four lines.
+          className={cn(
+            options.rows === 1
+              ? 'max-h-28 min-h-8 resize-none py-1 pointer-coarse:min-h-11'
+              : 'min-h-16',
+            invalid && DOC_INVALID_CLASS,
+          )}
           maxLength={found.maxLength}
           readOnly={readOnly}
           aria-invalid={invalid || undefined}

@@ -16,6 +16,12 @@ export const messages: DocMessages = {
     remove: 'Alt Delete xoá dòng',
     save: 'Ctrl S lưu',
   },
+  screenGroups: {
+    money: 'Tiền',
+    accounting: 'Kế toán',
+    other: 'Khác',
+    run: 'Lần chạy',
+  },
   leave: {
     title: 'Còn {{count}} ô chưa lưu ở chứng từ này',
     saveAndClose: 'Lưu nháp rồi đóng',

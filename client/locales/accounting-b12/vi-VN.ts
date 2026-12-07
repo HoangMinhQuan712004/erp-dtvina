@@ -173,6 +173,7 @@ export const catalogScreens = {
 
 /** Phiếu ghi lại sổ cái và ghi lại sổ công nợ (U11-B12). */
 export const repostScreen = {
+  yes: 'Có',
   types: {
     salesInvoice: 'Hoá đơn bán',
     purchaseInvoice: 'Hoá đơn mua',
@@ -183,7 +184,7 @@ export const repostScreen = {
   newTitle: 'Phiếu ghi lại sổ mới',
   created: 'Đã lưu phiếu {{number}}.',
   createFailed: 'Chưa lưu được phiếu ghi lại sổ.',
-  infoTab: 'Thông tin',
+  infoTab: 'Chứng từ',
   save: 'Lưu',
   vouchers: 'Chứng từ',
   add: 'Thêm chứng từ',
@@ -224,7 +225,8 @@ export const ledgerMergeScreen = {
   newTitle: 'Gộp tài khoản mới',
   created: 'Đã lưu phiếu gộp tài khoản.',
   createFailed: 'Chưa lưu được phiếu gộp tài khoản.',
-  infoTab: 'Thông tin',
+  infoTab: 'Tài khoản gộp vào',
+  about: 'Về tài khoản đích',
   save: 'Lưu',
   rootType: 'Loại gốc',
   accountNoun: 'tài khoản',
