@@ -52,3 +52,12 @@ describe("a catalog's tabs and columns", () => {
     expect(withSummary).toEqual(expect.arrayContaining(['item', 'customer']));
   });
 });
+
+describe('an activity value is never cut with an ellipsis (rule 22)', () => {
+  it('returns a long text whole', async () => {
+    const { activityValue } =
+      await import('../../client/components/record-page/model.js');
+    const long = 'x'.repeat(200);
+    expect(activityValue('note', long, (key) => key)).toBe(long);
+  });
+});

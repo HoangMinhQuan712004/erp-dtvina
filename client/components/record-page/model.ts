@@ -313,8 +313,7 @@ export function fieldErrorsOf(
   // A rule's refusal names its cell (`metadata.location`, documents.md "A rule's refusal names its reason and its cell"):
   // when no violation carried it, the cell is rebuilt from the location, so a refusal never lands on the page alone.
   const path = pathOfLocation(payload.error?.metadata?.location);
-  if (path && !(path in result))
-    result[path] = payload.error?.message ?? '';
+  if (path && !(path in result)) result[path] = payload.error?.message ?? '';
   return result;
 }
 
@@ -374,7 +373,8 @@ export function activityValue(
     if (person && /(Id|By)$/.test(field)) return person;
     const unit = refs?.units?.[value];
     if (unit && /unit/i.test(field)) return unit;
-    return value.length > 80 ? `${value.slice(0, 79)}…` : value;
+    // Never cut with "…" (rule 22): the row wraps the whole value (`break-words`).
+    return value;
   }
   if (typeof value === 'boolean')
     return t(value ? 'recordPage.activity.yes' : 'recordPage.activity.no');
@@ -495,7 +495,8 @@ export function activityLines(
   ) {
     // The hold of a purchase invoice: who and when are the row's own; the date it is held until and the reason are its details.
     const details = activity.changes?.details ?? {};
-    const date = typeof details.releaseDate === 'string' ? details.releaseDate : '';
+    const date =
+      typeof details.releaseDate === 'string' ? details.releaseDate : '';
     const reason = typeof details.reason === 'string' ? details.reason : '';
     const day = date ? dayOf(date) : '';
     const key =
