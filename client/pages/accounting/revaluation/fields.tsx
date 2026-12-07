@@ -390,7 +390,7 @@ export function RevaluationFields(props: ScreenFieldsProps): ReactElement {
       groups={[
         {
           key: 'money',
-          title: t('accountingDocument.screenGroups.money'),
+          title: t('doc.screenGroups.money'),
           summary: true,
           filled: rows.length > 0,
           node: rows.length ? (

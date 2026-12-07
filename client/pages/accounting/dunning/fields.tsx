@@ -414,7 +414,7 @@ export function DunningFields(props: ScreenFieldsProps): ReactElement {
 
   const letterFilled = Boolean(values.bodyText || values.closingText);
   const group = (key: 'money' | 'accounting' | 'other'): string =>
-    t(`accountingDocument.screenGroups.${key}`);
+    t(`doc.screenGroups.${key}`);
 
   return (
     <ScreenFrame

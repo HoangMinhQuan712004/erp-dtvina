@@ -339,6 +339,7 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
       required={editing && required}
       view={!editing}
       htmlFor={`${idPrefix}-${name}`}
+      span={2}
       error={problems[name]}
     >
       <DateTimeCell
@@ -437,7 +438,7 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
       groups={[
         {
           key: 'money',
-          title: t('accountingDocument.screenGroups.money'),
+          title: t('doc.screenGroups.money'),
           summary: true,
           filled: Boolean(cost || record?.totalRepairCost),
           node:

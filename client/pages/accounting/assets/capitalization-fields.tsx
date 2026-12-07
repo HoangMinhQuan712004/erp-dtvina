@@ -436,7 +436,7 @@ export function CapitalizationFields(props: ScreenFieldsProps): ReactElement {
       groups={[
         {
           key: 'money',
-          title: t('accountingDocument.screenGroups.money'),
+          title: t('doc.screenGroups.money'),
           summary: true,
           filled: Boolean(totals.total || record?.totalValue),
           node:
@@ -471,7 +471,7 @@ export function CapitalizationFields(props: ScreenFieldsProps): ReactElement {
         },
         {
           key: 'accounting',
-          title: t('accountingDocument.screenGroups.accounting'),
+          title: t('doc.screenGroups.accounting'),
           filled: Boolean(targetAccount),
           fields: ['costCenter', 'project'],
         },

@@ -94,7 +94,6 @@ export function BudgetFields(props: ScreenFieldsProps): ReactElement {
     const held = values[name] ?? '';
     if (name === 'costCenter' || name === 'project')
       return cells.head(name, {
-        span: 2,
         required: true,
         readOnly: lockedHead(name),
         label: chosen?.label,
@@ -109,7 +108,6 @@ export function BudgetFields(props: ScreenFieldsProps): ReactElement {
         required={editing}
         view={!editing}
         htmlFor={`${idPrefix}-${name}`}
-        span={2}
         error={problems[name]}
       >
         {editing ? (
@@ -246,7 +244,7 @@ export function BudgetFields(props: ScreenFieldsProps): ReactElement {
       groups={[
         {
           key: 'other',
-          title: t('accountingDocument.screenGroups.other'),
+          title: t('doc.screenGroups.other'),
           fields: [{ name: 'distributeEqually', switch: true }],
         },
       ]}

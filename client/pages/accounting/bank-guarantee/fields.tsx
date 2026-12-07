@@ -95,7 +95,7 @@ export function GuaranteeFields(props: ScreenFieldsProps): ReactElement {
   }
 
   const group = (key: 'money' | 'other'): string =>
-    t(`accountingDocument.screenGroups.${key}`);
+    t(`doc.screenGroups.${key}`);
 
   return (
     <ScreenFrame

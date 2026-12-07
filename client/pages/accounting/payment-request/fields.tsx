@@ -128,20 +128,23 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
   );
 
   const strip =
-    saved && record ? (
+    saved && record && (requestStatus !== 'draft' || documentStatus !== 'draft') ? (
       <div
         data-slot='request-state'
         data-status={requestStatus}
         className='flex flex-wrap items-center gap-2'
       >
-        <StatusBadge tone={REQUEST_TONES[requestStatus] ?? 'neutral'}>
-          {t(
-            `accounting.paymentRequest.options.paymentRequestStatus.${requestStatus}`,
-            {
-              defaultValue: requestStatus,
-            },
-          )}
-        </StatusBadge>
+        {/* The header already says draft: the request's own state shows only when it says more (rule 17). */}
+        {requestStatus === 'draft' ? null : (
+          <StatusBadge tone={REQUEST_TONES[requestStatus] ?? 'neutral'}>
+            {t(
+              `accounting.paymentRequest.options.paymentRequestStatus.${requestStatus}`,
+              {
+                defaultValue: requestStatus,
+              },
+            )}
+          </StatusBadge>
+        )}
         <span className='flex-1' />
         {canMakePayment(documentStatus, type, requestStatus) &&
         canPay ? (
@@ -263,7 +266,7 @@ export function PaymentRequestFields(props: ScreenFieldsProps): ReactElement {
   );
   const approved = saved && documentStatus === 'approved';
   const group = (key: 'money' | 'accounting' | 'other'): string =>
-    t(`accountingDocument.screenGroups.${key}`);
+    t(`doc.screenGroups.${key}`);
   const referenceLabel = t(
     sales
       ? 'accounting.paymentRequest.options.referenceDoctype.salesInvoice'

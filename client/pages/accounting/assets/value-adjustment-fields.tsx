@@ -186,7 +186,7 @@ export function ValueAdjustmentFields(props: ScreenFieldsProps): ReactElement {
         },
         {
           key: 'accounting',
-          title: t('accountingDocument.screenGroups.accounting'),
+          title: t('doc.screenGroups.accounting'),
           fields: [
             ...(categoryName
               ? [

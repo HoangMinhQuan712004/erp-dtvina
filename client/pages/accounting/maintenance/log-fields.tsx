@@ -231,7 +231,7 @@ export function LogFields(props: ScreenFieldsProps): ReactElement {
           ? [
               {
                 key: 'maintenance',
-                title: t('accountingDocument.screenGroups.maintenance'),
+                title: t('doc.screenGroups.maintenance'),
                 fields: [
                   assetFact,
                   fetched('itemName'),
@@ -243,7 +243,7 @@ export function LogFields(props: ScreenFieldsProps): ReactElement {
               },
               {
                 key: 'other',
-                title: t('accountingDocument.screenGroups.other'),
+                title: t('doc.screenGroups.other'),
                 fields: [
                   { name: 'completionDate', options: { readOnly: !editing } },
                   {
@@ -257,7 +257,7 @@ export function LogFields(props: ScreenFieldsProps): ReactElement {
           : [
               {
                 key: 'other',
-                title: t('accountingDocument.screenGroups.other'),
+                title: t('doc.screenGroups.other'),
                 fields: [
                   { name: 'completionDate', options: { readOnly: !editing } },
                 ],

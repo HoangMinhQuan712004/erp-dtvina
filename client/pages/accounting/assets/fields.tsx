@@ -243,7 +243,7 @@ export function AssetFields(props: ScreenFieldsProps): ReactElement {
 
   const costView = !editing;
   const group = (key: 'money' | 'accounting' | 'other'): string =>
-    t(`accountingDocument.screenGroups.${key}`);
+    t(`doc.screenGroups.${key}`);
   const insured = [
     'policyNumber',
     'insurer',
