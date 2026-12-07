@@ -504,13 +504,6 @@ export function AssetRegisterPage(): ReactElement {
 >
         {result ? (
           <div className='flex min-w-0 flex-col gap-3'>
-            {result.chart ? (
-              <RegisterChart
-                labels={result.chart.labels}
-                assetValue={result.chart.assetValue}
-                depreciatedAmount={result.chart.depreciatedAmount}
-              />
-            ) : null}
             <ReportTable
               tableId={`accounting.reports.assetRegister.${grouped || 'cards'}`}
               columns={columns}
@@ -519,6 +512,14 @@ export function AssetRegisterPage(): ReactElement {
               hasTotal
               paging={{ page: result.page, pageSize, count: result.count, onChange: paging.setPaging }}
             />
+            {/* Under the table: the body is the longest part of a report (wave 5b). */}
+            {result.chart ? (
+              <RegisterChart
+                labels={result.chart.labels}
+                assetValue={result.chart.assetValue}
+                depreciatedAmount={result.chart.depreciatedAmount}
+              />
+            ) : null}
           </div>
         ) : null}
       </ReportState>

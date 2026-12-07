@@ -40,10 +40,10 @@ export function ReportPage({
 }): ReactElement {
   return (
     <PageContainer data-slot='report-page'>
-      {/* From 1280px the name and the parameters stand on one row, so the table gets the height of the row that was
+      {/* From 1536px the name and the parameters stand on one row, so the table gets the height of the row that was
           spent on the name (wave 5b, measured at 1440x900 and 1166x762). Below that the head keeps its own row. */}
-      <div className='flex min-w-0 flex-col gap-3 xl:flex-row xl:items-start xl:gap-4'>
-        <div className='xl:shrink-0 xl:pt-1'>
+      <div className='flex min-w-0 flex-col gap-3 2xl:flex-row 2xl:items-start 2xl:gap-4'>
+        <div className='2xl:shrink-0 2xl:pt-1'>
           <PageHeader
             compact
             inlineActions

@@ -53,6 +53,8 @@ function slug(s: string) {
     .toLowerCase();
 }
 
+// `AUDIT_ALL_REPORTS=1`: every report screen runs at all five widths and in the dark theme (wave 5b), not only the shared-frame widths.
+const ALL_REPORTS = process.env.AUDIT_ALL_REPORTS === '1';
 const DARK_LISTS = new Set([
   '/sales/sales-invoices',
   '/purchasing/purchase-invoices',
@@ -218,9 +220,10 @@ export async function buildScreens(
         group === 'doc' ||
         (group === 'catalog' && type !== undefined && fullCatalogs.has(type)) ||
         FULL_REPORTS.has(list.path) ||
+        (ALL_REPORTS && group === 'report') ||
         group === 'settings' ||
         group === 'other',
-      dark: DARK_LISTS.has(list.path),
+      dark: DARK_LISTS.has(list.path) || (ALL_REPORTS && group === 'report'),
     });
   }
   for (const extra of [

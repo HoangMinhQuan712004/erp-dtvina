@@ -376,7 +376,9 @@ export function LedgerResult(props: LedgerViewProps): ReactElement {
         plain: true,
       },
       cell: ({ row }) => (
-        <span className='flex min-w-0 flex-col'>
+        // The column asks for no more than 22rem: a long diễn giải wraps inside it, so Ngày, Chứng từ, Tài khoản and the three
+        // figures stand together at 1440 without a sideways scroll (wave 5b, coordinator).
+        <span className='flex max-w-[22rem] min-w-0 flex-col'>
           {/* The prefix of the number (HDB-, PTT-) says the kind; the full name is in `title`. */}
           <span title={opener.typeName(row.original.voucherType)}>
             <VoucherNumber row={row.original} opener={opener} />

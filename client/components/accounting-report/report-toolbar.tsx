@@ -297,7 +297,9 @@ export function ReportToolbar({
           ) : (
             <>
               {saved}
-              <span className='ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2'>
+              {/* The options and the yes or no chips flow in the row after the report's own controls and wrap to a second row that starts
+                  at the left edge, never a right-aligned block that leaves a third, lone row (wave 5b: the balance sheet at 1166). */}
+              <span className='contents'>
                 {options.map((option) => (
                   <span key={option.key} className='contents'>
                     {option.control}

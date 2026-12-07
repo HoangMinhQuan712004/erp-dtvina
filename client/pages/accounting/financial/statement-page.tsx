@@ -346,24 +346,6 @@ function StatementScreen({
             showing={Boolean(result || templated)}
           >
             <div className='flex min-w-0 flex-col gap-4'>
-              {result?.chart?.datasets.length ? (
-                <StatementChart
-                  chart={{
-                    labels: result.columns.map((column) =>
-                      columnTitle(column, { kind, t }),
-                    ),
-                    datasets: result.chart.datasets,
-                  }}
-                  skipEmpty={result.columns.some((column) => column.dimension)}
-                  // ERPNext draws bars for a report that is not accumulated and lines for an accumulated one; the cash flow is bars.
-                  type={
-                    kind !== 'cashFlow' && result.accumulated ? 'line' : 'bar'
-                  }
-                  names={result.chart.datasets.map((dataset) =>
-                    chartSeriesName(dataset.name, t),
-                  )}
-                />
-              ) : null}
               {templateId && templated ? (
                 <Tt99Table
                   kind={
@@ -387,6 +369,26 @@ function StatementScreen({
                   onOpenAll={() => setChosen(new Set(groups))}
                   onCloseAll={() => setChosen(new Set())}
                   linkOf={linkOf}
+                />
+              ) : null}
+              {/* The chart stands under the table (wave 5b: the body is the longest part of a report; a chart above it left the
+                  table 8% of the screen at 1166x762). */}
+              {result?.chart?.datasets.length ? (
+                <StatementChart
+                  chart={{
+                    labels: result.columns.map((column) =>
+                      columnTitle(column, { kind, t }),
+                    ),
+                    datasets: result.chart.datasets,
+                  }}
+                  skipEmpty={result.columns.some((column) => column.dimension)}
+                  // ERPNext draws bars for a report that is not accumulated and lines for an accumulated one; the cash flow is bars.
+                  type={
+                    kind !== 'cashFlow' && result.accumulated ? 'line' : 'bar'
+                  }
+                  names={result.chart.datasets.map((dataset) =>
+                    chartSeriesName(dataset.name, t),
+                  )}
                 />
               ) : null}
             </div>
