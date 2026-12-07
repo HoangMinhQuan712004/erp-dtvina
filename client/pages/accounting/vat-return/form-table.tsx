@@ -129,7 +129,7 @@ function Figure({
     const problem = entryProblem(indicator.key, Number(text || 0), props.byKey);
     return (
       <span className='flex min-w-0 flex-col items-end gap-1'>
-        <span className='w-full min-w-44'>
+        <span className='w-full min-w-44 pointer-coarse:-mt-[5px]'>
           <MoneyInput
             id={fieldId}
             label={compactLabel ?? indicator.code}

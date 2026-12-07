@@ -259,10 +259,10 @@ function GroupToggle({
           : 'accountingReports.group.collapse',
         { name: item.label },
       )}
-      className='-my-1 flex min-h-8 w-full items-center gap-2 rounded-md text-left focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11'
+      className='-my-1 flex min-h-8 w-full items-center gap-2 rounded-md text-left focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11 pointer-coarse:items-start pointer-coarse:py-1'
       onClick={() => onToggle(item.key)}
     >
-      <Icon aria-hidden className='size-4 shrink-0 text-muted-foreground' />
+      <Icon aria-hidden className='size-4 shrink-0 text-muted-foreground pointer-coarse:mt-1' />
       <GroupLabel item={item} />
       {item.collapsed ? (
         <span className='ml-auto text-xs font-normal text-muted-foreground'>
