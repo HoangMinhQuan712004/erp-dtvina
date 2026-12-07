@@ -734,38 +734,47 @@ export function DocLines<Row extends DocLineRow>({
       <div
         data-slot='doc-line-add'
         className={cn(
-          'flex min-h-10 items-center gap-3',
           cards
-            ? 'pointer-coarse:min-h-11'
-            : 'border-t px-2 [grid-column:1/-1]',
+            ? 'flex min-h-10 items-center gap-3 pointer-coarse:min-h-11'
+            : 'border-t [grid-column:1/-1]',
         )}
       >
-        {addBlockedReason ? (
-          <span className='px-1 text-[13px] text-muted-foreground'>
-            {addBlockedReason}
-          </span>
-        ) : (
-          <>
-            <Button
-              type='button'
-              variant={cards ? 'secondary' : 'ghost'}
-              size='sm'
-              className={cn(
-                'text-primary pointer-coarse:h-11',
-                cards && 'w-full text-secondary-foreground',
-              )}
-              onClick={add}
-            >
-              <Plus data-icon='inline-start' />
-              {addLabel ?? t('doc.lines.add')}
-            </Button>
-            {!cards ? (
-              <span className='text-xs text-muted-foreground'>
-                {t('doc.lines.addHint')}
-              </span>
-            ) : null}
-          </>
-        )}
+        {/* In a table the row stands still at the frame's left edge while the columns scroll sideways (ERPNext's "Add Row" is
+            outside its grid): the inner box is as wide as the frame (`100cqw`, the frame is a size container) and sticky. */}
+        <div
+          className={cn(
+            cards
+              ? 'contents'
+              : 'sticky left-0 flex min-h-10 w-[100cqw] items-center gap-3 px-2',
+          )}
+        >
+          {addBlockedReason ? (
+            <span className='px-1 text-[13px] text-muted-foreground'>
+              {addBlockedReason}
+            </span>
+          ) : (
+            <>
+              <Button
+                type='button'
+                variant={cards ? 'secondary' : 'ghost'}
+                size='sm'
+                className={cn(
+                  'text-primary pointer-coarse:h-11',
+                  cards && 'w-full text-secondary-foreground',
+                )}
+                onClick={add}
+              >
+                <Plus data-icon='inline-start' />
+                {addLabel ?? t('doc.lines.add')}
+              </Button>
+              {!cards ? (
+                <span className='text-xs text-muted-foreground'>
+                  {t('doc.lines.addHint')}
+                </span>
+              ) : null}
+            </>
+          )}
+        </div>
       </div>
     ) : null;
 
@@ -1045,7 +1054,7 @@ export function DocLines<Row extends DocLineRow>({
       onKeyDown={onKeyDown}
       data-scroll-back={scrolled || undefined}
       className={cn(
-        'overflow-x-auto rounded-xl border bg-card text-sm [--doc-action:1.75rem] pointer-coarse:[--doc-action:2.75rem] pointer-coarse:[--doc-index:3rem]',
+        '[container-type:inline-size] overflow-x-auto rounded-xl border bg-card text-sm [--doc-action:1.75rem] pointer-coarse:[--doc-action:2.75rem] pointer-coarse:[--doc-index:3rem]',
         className,
       )}
     >

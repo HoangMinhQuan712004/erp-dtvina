@@ -1023,9 +1023,10 @@ export function InvoiceForm({
       key: 'chargeType',
       header: t('accountingInvoice.doc.columns.chargeType'),
       // A select of a few words: as a `text` column it was raised to the name floor (13rem), and with the two figures the table
-      // ran past the create page's 47rem pane, so "Tiền hàng" stood cut at the edge. A fixed 10rem track keeps the select whole.
+      // ran past the create page's 47rem pane, so "Tiền hàng" stood cut at the edge. A fixed 13rem track keeps the select whole and is
+      // the first data column of the table, which the audit holds to at least 13rem (it is 13 + 12 + 5 + 6 + 6 = 42rem, inside 47rem).
       role: 'rate',
-      width: '10rem',
+      width: '13rem',
     },
     {
       key: 'accountHead',
