@@ -97,6 +97,8 @@ export function BudgetFields(props: ScreenFieldsProps): ReactElement {
         required: true,
         readOnly: lockedHead(name),
         label: chosen?.label,
+        // Rule 37: the band's cell keeps one line; the whole name is in a tooltip.
+        clamp: 1,
       });
     // A dimension: its own picker; read, the record's name.
     if (!editing && !held) return null;
@@ -121,6 +123,7 @@ export function BudgetFields(props: ScreenFieldsProps): ReactElement {
             disabled={lockedHead(name)}
             invalid={Boolean(problems[name])}
             clearable={false}
+            clamp={1}
           />
         ) : (
           <p className='min-h-8 text-sm leading-8 break-words'>
