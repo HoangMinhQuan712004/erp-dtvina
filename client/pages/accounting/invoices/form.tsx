@@ -705,78 +705,85 @@ export function InvoiceForm({
     <div
       ref={attachColumn}
       data-slot='required-row'
-      className='grid min-w-0 grid-cols-1 gap-x-4 gap-y-3 @min-[30rem]/record:grid-cols-2 @min-[64rem]/record:grid-cols-[10rem_minmax(16rem,1fr)_10.5rem_11rem_12rem] [&>*]:min-w-0 [&_label]:whitespace-nowrap'
+      // The row measures its own width (`/band`): the record page has a `/record` container but the create page has none, and
+      // its pane is narrower than the record's (the totals column stands beside it). From 64rem one row; from 40rem two rows
+      // (kind and party, then the date and the two of the party's paper); from 30rem two to a line; under it one.
+      className='@container/band min-w-0'
     >
-      <div className='order-1'>
-        <DocField
-          name='isReturn'
-          label={t('accountingInvoice.doc.kinds.label')}
-          htmlFor={`${idPrefix}-kind`}
-        >
-          {against ? (
-            <div
-              data-slot='kind-locked'
-              id={`${idPrefix}-kind`}
-              className='flex h-8 items-center justify-between gap-2 rounded-lg border border-input bg-muted px-2.5 text-sm text-foreground pointer-coarse:min-h-11'
-            >
-              <span className='min-w-0 truncate'>
-                {kinds.find((option) => option.value === form)?.label}
-              </span>
-              <Lock
-                aria-hidden
-                className='size-3.5 shrink-0 text-muted-foreground'
+      <div className='grid min-w-0 grid-cols-1 gap-x-4 gap-y-3 @min-[30rem]/band:grid-cols-2 @min-[40rem]/band:grid-cols-6 @min-[64rem]/band:grid-cols-[10rem_minmax(16rem,1fr)_10.5rem_11rem_12rem] [&>*]:min-w-0 [&_label]:whitespace-nowrap'>
+        <div className='order-1 @min-[40rem]/band:col-span-2 @min-[64rem]/band:col-span-1'>
+          <DocField
+            name='isReturn'
+            label={t('accountingInvoice.doc.kinds.label')}
+            htmlFor={`${idPrefix}-kind`}
+          >
+            {against ? (
+              <div
+                data-slot='kind-locked'
+                id={`${idPrefix}-kind`}
+                className='flex h-8 items-center justify-between gap-2 rounded-lg border border-input bg-muted px-2.5 text-sm text-foreground pointer-coarse:min-h-11'
+              >
+                <span className='min-w-0 truncate'>
+                  {kinds.find((option) => option.value === form)?.label}
+                </span>
+                <Lock
+                  aria-hidden
+                  className='size-3.5 shrink-0 text-muted-foreground'
+                />
+              </div>
+            ) : (
+              <ChoiceField
+                id={`${idPrefix}-kind`}
+                label={t('accountingInvoice.doc.kinds.label')}
+                value={form}
+                options={kinds}
+                onChange={(next) =>
+                  pickKind(next as 'regular' | 'return' | 'debitNote')
+                }
+                clearable={false}
+                compact
+                className='w-full min-w-0'
               />
-            </div>
-          ) : (
-            <ChoiceField
-              id={`${idPrefix}-kind`}
-              label={t('accountingInvoice.doc.kinds.label')}
-              value={form}
-              options={kinds}
-              onChange={(next) =>
-                pickKind(next as 'regular' | 'return' | 'debitNote')
-              }
-              clearable={false}
-              compact
-              className='w-full min-w-0'
-            />
-          )}
-        </DocField>
-      </div>
-      {/* From 64rem the party's tax id and address stand on the label's line (right-aligned, one line, cut with a tooltip) so a
+            )}
+          </DocField>
+        </div>
+        {/* From 64rem the party's tax id and address stand on the label's line (right-aligned, one line, cut with a tooltip) so a
           party that has them does not make the row taller than the others (rule 37). */}
-      <div className='order-3 @min-[30rem]/record:col-span-2 @min-[64rem]/record:relative @min-[64rem]/record:order-2 @min-[64rem]/record:col-span-1 @min-[64rem]/record:[&_[data-slot=doc-field-sub]]:absolute @min-[64rem]/record:[&_[data-slot=doc-field-sub]]:top-0 @min-[64rem]/record:[&_[data-slot=doc-field-sub]]:right-0 @min-[64rem]/record:[&_[data-slot=doc-field-sub]]:max-w-[62%] @min-[64rem]/record:[&_[data-slot=doc-field-sub]]:leading-5'>
-        {kit.head(kind.party, {
-          sub: partyHint ? <CutText text={partyHint} lines={1} /> : undefined,
-        })}
-      </div>
-      <div className='order-2 @min-[64rem]/record:order-3'>
-        <DocField
-          name='postingDate'
-          label={postingLabel}
-          required
-          htmlFor={`${idPrefix}-postingDate`}
-          error={problems.postingDate}
-          hint={posting}
-        >
-          <LockedDate
-            id={`${idPrefix}-postingDate`}
+        <div className='order-3 @min-[30rem]/band:col-span-2 @min-[40rem]/band:col-span-4 @min-[64rem]/band:relative @min-[40rem]/band:order-2 @min-[64rem]/band:col-span-1 @min-[64rem]/band:[&_[data-slot=doc-field-sub]]:absolute @min-[64rem]/band:[&_[data-slot=doc-field-sub]]:top-0 @min-[64rem]/band:[&_[data-slot=doc-field-sub]]:right-0 @min-[64rem]/band:[&_[data-slot=doc-field-sub]]:max-w-[62%] @min-[64rem]/band:[&_[data-slot=doc-field-sub]]:leading-5'>
+          {kit.head(kind.party, {
+            sub: partyHint ? <CutText text={partyHint} lines={1} /> : undefined,
+          })}
+        </div>
+        <div className='order-2 @min-[40rem]/band:order-3 @min-[40rem]/band:col-span-2 @min-[64rem]/band:col-span-1'>
+          <DocField
+            name='postingDate'
             label={postingLabel}
-            value={values.postingDate ?? ''}
-            onChange={(next) => kit.set('postingDate', next)}
-            unlocked={unlocked}
-            onUnlockedChange={(next) =>
-              kit.set('setPostingTime', next ? 'true' : 'false')
-            }
-            time={values.postingTime}
-            onTimeChange={(next) => kit.set('postingTime', next)}
-            invalid={Boolean(problems.postingDate)}
-          />
-        </DocField>
-      </div>
-      <div className='order-4'>{kit.head(purchase ? 'billNo' : 'poNo')}</div>
-      <div className='order-5'>
-        {kit.head(purchase ? 'billDate' : 'poDate')}
+            required
+            htmlFor={`${idPrefix}-postingDate`}
+            error={problems.postingDate}
+            hint={posting}
+          >
+            <LockedDate
+              id={`${idPrefix}-postingDate`}
+              label={postingLabel}
+              value={values.postingDate ?? ''}
+              onChange={(next) => kit.set('postingDate', next)}
+              unlocked={unlocked}
+              onUnlockedChange={(next) =>
+                kit.set('setPostingTime', next ? 'true' : 'false')
+              }
+              time={values.postingTime}
+              onTimeChange={(next) => kit.set('postingTime', next)}
+              invalid={Boolean(problems.postingDate)}
+            />
+          </DocField>
+        </div>
+        <div className='order-4 @min-[40rem]/band:col-span-2 @min-[64rem]/band:col-span-1'>
+          {kit.head(purchase ? 'billNo' : 'poNo')}
+        </div>
+        <div className='order-5 @min-[40rem]/band:col-span-2 @min-[64rem]/band:col-span-1'>
+          {kit.head(purchase ? 'billDate' : 'poDate')}
+        </div>
       </div>
     </div>
   );
