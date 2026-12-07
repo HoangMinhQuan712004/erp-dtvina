@@ -153,6 +153,16 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* Application change (performance.md, 2026-12-07): Base UI's Dialog writes `--nested-dialogs` on the PARENT dialog's popup when
+   another dialog opens over it (a line's popup or a picker over a record that is itself an overlay). A custom property inherits,
+   so that one write restyled every element under the parent (1068 of 2475 on a journal entry: 200-350 ms at CPU x4). Registered as
+   not inherited, only the popup itself is restyled; nothing reads the variable below it. */
+@property --nested-dialogs {
+  syntax: '<integer>';
+  inherits: false;
+  initial-value: 0;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

@@ -1,5 +1,6 @@
 // How a table line shows what its columns do not (client/components/document-form/doc-line-details.tsx,
 // .agents/rules/line-details.md): a sub-line, the detail panel as a popup over the record (a bottom sheet under 640px); never a strip.
+import { readFileSync } from 'node:fs';
 import { renderWithApp } from '@nocobase/app-testing/client';
 import '@testing-library/jest-dom/vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -206,9 +207,16 @@ describe('DocLines details', () => {
   it('opens the popup on a click, with the cursor in the first input, and moves it to another line without drawing the others again', async () => {
     const drawn = vi.fn();
     await render(<Table detailsOf={draftDetails} counter={drawn} />);
+    const drawnBeforeOpen = drawn.mock.calls.filter(
+      ([id]) => id === 'c',
+    ).length;
     fireEvent.click(screen.getByText('Bank'));
     const region = await screen.findByRole('region', { name: 'Row details 1' });
     expect(region).toHaveTextContent('Row 1 of 3');
+    // Opening a line did not draw the line that has nothing (performance.md: a line opens without drawing the record again).
+    expect(drawn.mock.calls.filter(([id]) => id === 'c').length).toBe(
+      drawnBeforeOpen,
+    );
     // A popup over the record: a dialog in a portal, never a slot of the frame's right column.
     expect(region.closest('[data-slot="dialog-content"]')).not.toBeNull();
     expect(document.querySelector('[data-slot="doc-detail-slot"]')).toBeNull();
@@ -422,5 +430,17 @@ describe('DocLines details', () => {
     await render(<Wrapped dirty />);
     fireEvent.click(await screen.findByRole('button', { name: 'Update now' }));
     expect(onUpdate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the popup over a record that is itself an overlay', () => {
+  it('keeps --nested-dialogs from inheriting: Base UI sets it on the parent dialog, and an inherited custom property restyles the whole record (CPU x4: 200-350 ms of the open)', () => {
+    const css = readFileSync(
+      new URL('../../client/styles.css', import.meta.url),
+      'utf8',
+    );
+    expect(css).toMatch(
+      /@property --nested-dialogs\s*\{[^}]*inherits:\s*false/u,
+    );
   });
 });
