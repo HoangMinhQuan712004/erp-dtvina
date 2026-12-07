@@ -165,8 +165,9 @@ describe('the first column is the name column', () => {
       role: 'text',
       width: 'minmax(9rem,1fr)',
     };
-    expect(trackOf(text, true)).toBe('minmax(13rem,1fr)');
-    expect(trackOf(text, false)).toBe('minmax(11rem,1fr)');
+    // The first text column is the name column: floor 13rem and weight 3fr; a later one keeps the width the page declared.
+    expect(trackOf(text, true)).toBe('minmax(13rem,3fr)');
+    expect(trackOf(text, false)).toBe('minmax(9rem,1fr)');
     const fixed: DocLineColumn = {
       key: 'd',
       header: 'D',

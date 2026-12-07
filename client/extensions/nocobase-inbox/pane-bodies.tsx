@@ -182,109 +182,113 @@ export function PaneHead({
   const { tone, icon } = rowIdentity(row);
   const hasMessages = row.itemIds.length > 0;
   return (
-    <header data-slot='inbox-pane-head' className='mb-4'>
-      {bar}
-      <div className='flex items-center gap-2 text-12 text-muted-foreground'>
-        <span
-          aria-hidden='true'
-          className={cn(
-            'inline-flex size-6 items-center justify-center rounded-md [&_svg]:size-3.5',
-            TONE_CLASSES[tone].soft,
-          )}
-        >
-          {icon}
-        </span>
-        <span>{kindLabel}</span>
-        {row.count > 1 ? (
-          <span className='font-semibold tabular-nums'>
-            {t('inboxPage.row.times', { count: row.count })}
-          </span>
-        ) : null}
-        <time dateTime={row.at} className='ml-auto tabular-nums'>
-          {new Date(row.at).toLocaleString(i18n.language, {
-            dateStyle: 'short',
-            timeStyle: 'short',
-          })}
-        </time>
-      </div>
-      <h2
-        data-slot={bar ? 'inbox-drawer-title' : undefined}
-        className='mt-2.5 mb-1 text-20 leading-snug font-semibold tracking-tight wrap-anywhere max-lg:text-20'
-      >
-        {titleTo ? (
-          <RecordLink
-            to={titleTo}
-            row={row}
-            origin={origin}
-            onGo={onGo}
-            className='rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
-          >
-            {row.title}
-          </RecordLink>
-        ) : (
-          row.title
-        )}
-      </h2>
-      {meta ? (
-        <p className='text-[0.8125rem] text-muted-foreground'>{meta}</p>
-      ) : null}
-      <div className='mt-4 flex flex-wrap items-center gap-2 max-sm:[&>*]:min-w-0'>
-        {primary && 'to' in primary ? (
-          <Button
-            data-action='open-target'
-            className={PRIMARY_CLASS}
-            nativeButton={false}
-            render={
-              <RecordLink
-                to={primary.to}
-                row={row}
-                origin={origin}
-                onGo={onGo}
-              />
-            }
-          >
-            {primary.label}
-            <ArrowUpRightIcon data-icon='inline-end' />
-          </Button>
-        ) : primary ? (
-          <Button
-            data-action='download'
-            className={PRIMARY_CLASS}
-            disabled={primary.disabled || primary.busy}
-            onClick={primary.onClick}
-          >
-            <DownloadIcon data-icon='inline-start' />
-            {primary.label}
-          </Button>
-        ) : null}
-        {hasMessages ? (
-          <Button
-            variant='outline'
-            className={SECONDARY_CLASS}
-            data-action={row.unread ? 'mark-read' : 'mark-unread'}
-            onClick={() => onRead(row, row.unread)}
-          >
-            {row.unread ? (
-              <MailOpenIcon data-icon='inline-start' />
-            ) : (
-              <MailIcon data-icon='inline-start' />
+    // Rule 38: the pane scrolls as one page and its head row (the drawer's icon bar) stays; the title and the actions scroll away.
+    // `contents` lets the bar stick to the pane's column, not to this header.
+    <header className='contents'>
+      {bar ? <div className='sticky top-0 z-10 bg-muted/40'>{bar}</div> : null}
+      <div data-slot='inbox-pane-head' className='mb-4'>
+        <div className='flex items-center gap-2 text-12 text-muted-foreground'>
+          <span
+            aria-hidden='true'
+            className={cn(
+              'inline-flex size-6 items-center justify-center rounded-md [&_svg]:size-3.5',
+              TONE_CLASSES[tone].soft,
             )}
-            {row.unread
-              ? t('inboxPage.actions.markRead')
-              : t('inboxPage.actions.markUnread')}
-          </Button>
-        ) : null}
-        {hasMessages && !row.needsAction ? (
-          <Button
-            variant='outline'
-            className={SECONDARY_CLASS}
-            data-action='delete'
-            onClick={() => onDelete(row)}
           >
-            <Trash2Icon data-icon='inline-start' />
-            {t('inboxPage.actions.delete')}
-          </Button>
+            {icon}
+          </span>
+          <span>{kindLabel}</span>
+          {row.count > 1 ? (
+            <span className='font-semibold tabular-nums'>
+              {t('inboxPage.row.times', { count: row.count })}
+            </span>
+          ) : null}
+          <time dateTime={row.at} className='ml-auto tabular-nums'>
+            {new Date(row.at).toLocaleString(i18n.language, {
+              dateStyle: 'short',
+              timeStyle: 'short',
+            })}
+          </time>
+        </div>
+        <h2
+          data-slot={bar ? 'inbox-drawer-title' : undefined}
+          className='mt-2.5 mb-1 text-20 leading-snug font-semibold tracking-tight wrap-anywhere max-lg:text-20'
+        >
+          {titleTo ? (
+            <RecordLink
+              to={titleTo}
+              row={row}
+              origin={origin}
+              onGo={onGo}
+              className='rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring'
+            >
+              {row.title}
+            </RecordLink>
+          ) : (
+            row.title
+          )}
+        </h2>
+        {meta ? (
+          <p className='text-[0.8125rem] text-muted-foreground'>{meta}</p>
         ) : null}
+        <div className='mt-4 flex flex-wrap items-center gap-2 max-sm:[&>*]:min-w-0'>
+          {primary && 'to' in primary ? (
+            <Button
+              data-action='open-target'
+              className={PRIMARY_CLASS}
+              nativeButton={false}
+              render={
+                <RecordLink
+                  to={primary.to}
+                  row={row}
+                  origin={origin}
+                  onGo={onGo}
+                />
+              }
+            >
+              {primary.label}
+              <ArrowUpRightIcon data-icon='inline-end' />
+            </Button>
+          ) : primary ? (
+            <Button
+              data-action='download'
+              className={PRIMARY_CLASS}
+              disabled={primary.disabled || primary.busy}
+              onClick={primary.onClick}
+            >
+              <DownloadIcon data-icon='inline-start' />
+              {primary.label}
+            </Button>
+          ) : null}
+          {hasMessages ? (
+            <Button
+              variant='outline'
+              className={SECONDARY_CLASS}
+              data-action={row.unread ? 'mark-read' : 'mark-unread'}
+              onClick={() => onRead(row, row.unread)}
+            >
+              {row.unread ? (
+                <MailOpenIcon data-icon='inline-start' />
+              ) : (
+                <MailIcon data-icon='inline-start' />
+              )}
+              {row.unread
+                ? t('inboxPage.actions.markRead')
+                : t('inboxPage.actions.markUnread')}
+            </Button>
+          ) : null}
+          {hasMessages && !row.needsAction ? (
+            <Button
+              variant='outline'
+              className={SECONDARY_CLASS}
+              data-action='delete'
+              onClick={() => onDelete(row)}
+            >
+              <Trash2Icon data-icon='inline-start' />
+              {t('inboxPage.actions.delete')}
+            </Button>
+          ) : null}
+        </div>
       </div>
     </header>
   );
@@ -292,12 +296,7 @@ export function PaneHead({
 
 /** The number of the document a row is about, for the button that opens it: "Mở PDN-2026-00042". */
 function documentNumber(row: InboxRow): string | null {
-  return (
-    row.task?.number ??
-    row.work?.source.number ??
-    row.run?.number ??
-    null
-  );
+  return row.task?.number ?? row.work?.source.number ?? row.run?.number ?? null;
 }
 
 function personLine(
@@ -314,12 +313,7 @@ function personLine(
 
 export type PaneBodyProps = Pick<
   InboxDrawerProps,
-  | 'row'
-  | 'approved'
-  | 'onApprove'
-  | 'canGoNext'
-  | 'onRead'
-  | 'onDelete'
+  'row' | 'approved' | 'onApprove' | 'canGoNext' | 'onRead' | 'onDelete'
 > & {
   /** The two-column pane's way to a record; the drawer leaves it out and links carry the origin instead. */
   readonly onGo?: ((row: InboxRow, to: string) => void) | undefined;
@@ -491,7 +485,9 @@ function ResultBody({
   const decided: { task: ProgressTask; level: string } | undefined = (
     round?.levels ?? []
   )
-    .flatMap((level) => level.tasks.map((task) => ({ task, level: level.title })))
+    .flatMap((level) =>
+      level.tasks.map((task) => ({ task, level: level.title })),
+    )
     .filter(
       ({ task }) =>
         task.decidedAt &&
@@ -577,7 +573,10 @@ function ResultBody({
             </p>
           </PaneCard>
         ) : null}
-        <PaneCard data-slot='result-document' title={t('inboxPage.pane.document')}>
+        <PaneCard
+          data-slot='result-document'
+          title={t('inboxPage.pane.document')}
+        >
           {bundle.error && !record ? (
             <p className='text-sm text-muted-foreground'>
               {forbidden(bundle.error)
@@ -703,7 +702,10 @@ function NoticeBody({
       />
       <div className='grid gap-3.5'>
         {words ? (
-          <PaneCard data-slot='notice-words' title={t('inboxPage.drawer.untitled')}>
+          <PaneCard
+            data-slot='notice-words'
+            title={t('inboxPage.drawer.untitled')}
+          >
             <p className='text-15 leading-relaxed whitespace-pre-wrap wrap-anywhere'>
               {words}
             </p>

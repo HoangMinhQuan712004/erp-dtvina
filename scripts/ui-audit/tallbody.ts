@@ -1,0 +1,157 @@
+/* global document, getComputedStyle, innerHeight */
+// Rule 38 of .agents/rules/record-layout.md (owner 2026-12-08, docs/design/tall-body.md): the body (everything under the tab strip) is the
+// tallest part of a record screen. Needs the real mouse wheel and three window sizes, so it lives beside `scroll.ts` and not in `checks/`.
+//
+// Per window size (1166x762, 1440x900, 1024x768):
+//   - at rest the body is at least 65% of the window's height when the band has five fields or fewer;
+//   - after the wheel moved the page 200px the body is at least 80%;
+//   - the tab strip stays on screen, and so does the line table's head row when the table is longer than the screen.
+// A page that cannot scroll 200px (a short record) is not measured after the scroll: there is nothing to scroll.
+import type { Page } from '@playwright/test';
+import type { Finding } from './checks/helpers.ts';
+
+export const TALL_BODY_SIZES: readonly [number, number][] = [
+  [1166, 762],
+  [1440, 900],
+  [1024, 768],
+];
+
+/** What the measure saw, for the report's before/after table: `${w}x${h}` -> percent at rest and after the scroll. */
+export const tallBodyStats: {
+  rows: {
+    screen: string;
+    size: string;
+    fields: number;
+    rest: number;
+    scrolled: number | null;
+  }[];
+} = { rows: [] };
+
+type Probe = {
+  fields: number;
+  rest: number;
+  tabsTop: number;
+  tabsBottom: number;
+  vh: number;
+  maxScroll: number;
+  headTop: number | null;
+  tableLong: boolean;
+  point: { x: number; y: number };
+};
+
+async function probe(page: Page): Promise<Probe | null> {
+  return page.evaluate(() => {
+    const root = document.querySelector<HTMLElement>('[data-slot=record-page]');
+    if (!root) return null;
+    const vh = innerHeight;
+    const tabs = root.querySelector<HTMLElement>('[role=tablist]');
+    if (!tabs) return null;
+    const t = tabs.getBoundingClientRect();
+    const bar = root.querySelector<HTMLElement>('[data-slot=record-bar]');
+    const b = bar?.getBoundingClientRect();
+    const barTop = b && b.height > 0 ? b.top : vh;
+    let scroller: HTMLElement | null = root.parentElement;
+    while (
+      scroller &&
+      !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)
+    )
+      scroller = scroller.parentElement;
+    const above = root.querySelector<HTMLElement>('[data-slot=record-above]');
+    const fields = above
+      ? above.querySelectorAll(
+          'input:not([type=hidden]), textarea, [data-slot=select-trigger], [data-slot=date-picker], [data-slot=catalog-picker]',
+        ).length
+      : 0;
+    const head = root.querySelector<HTMLElement>('[data-slot=doc-lines-head]');
+    const grid = root.querySelector<HTMLElement>('[data-slot=doc-lines-grid]');
+    const m = root.getBoundingClientRect();
+    return {
+      fields,
+      rest: Math.round((100 * (barTop - t.bottom)) / vh),
+      tabsTop: Math.round(t.top),
+      tabsBottom: Math.round(t.bottom),
+      vh,
+      maxScroll: scroller
+        ? Math.round(scroller.scrollHeight - scroller.clientHeight)
+        : 0,
+      headTop: head ? Math.round(head.getBoundingClientRect().top) : null,
+      tableLong: grid ? grid.getBoundingClientRect().height > vh : false,
+      point: { x: Math.round(m.x + m.width * 0.3), y: Math.round(vh * 0.7) },
+    };
+  });
+}
+
+export async function tallBodyCheck(
+  page: Page,
+  screen: string,
+): Promise<Finding[]> {
+  const out: Finding[] = [];
+  const original = page.viewportSize();
+  for (const [w, h] of TALL_BODY_SIZES) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(500);
+    const rest = await probe(page);
+    if (!rest) continue;
+    const size = `${w}x${h}`;
+    const make = (msg: string): Finding => ({
+      rule: '38',
+      check: 'tallBody',
+      msg: `${size}: ${msg}`,
+      selector: '[data-slot=record-page]',
+      path: '[data-slot=record-page]',
+      rect: { x: 0, y: rest.tabsBottom, w, h: rest.vh - rest.tabsBottom },
+    });
+    // The fields of a record being read are a facts line, not a band: only a band of five fields or fewer is held to 65%.
+    if (rest.fields <= 5 && rest.rest < 65)
+      out.push(
+        make(
+          `phần thân lúc mới mở chỉ ${rest.rest}% chiều cao (dải ${rest.fields} ô), cần ít nhất 65% (luật 38)`,
+        ),
+      );
+    let scrolled: number | null = null;
+    if (rest.maxScroll >= 200) {
+      await page.mouse.move(rest.point.x, rest.point.y);
+      for (let i = 0; i < 4; i += 1) {
+        await page.mouse.wheel(0, 50);
+        await page.waitForTimeout(40);
+      }
+      await page.waitForTimeout(250);
+      const after = await probe(page);
+      if (after) {
+        scrolled = after.rest;
+        if (after.rest < 80)
+          out.push(
+            make(
+              `sau khi cuộn 200px phần thân chỉ ${after.rest}% chiều cao, cần ít nhất 80% (luật 38)`,
+            ),
+          );
+        if (after.tabsTop < 0 || after.tabsBottom > after.vh)
+          out.push(
+            make(
+              'dải tab ra khỏi màn khi cuộn: nó phải dính dưới hàng đầu (luật 38)',
+            ),
+          );
+        if (after.tableLong && after.headTop !== null && after.headTop < 0)
+          out.push(
+            make('hàng tiêu đề bảng dòng ra khỏi màn khi cuộn (luật 38)'),
+          );
+      }
+      await page.evaluate(() => {
+        const root = document.querySelector('[data-slot=record-page]');
+        let el = root?.parentElement ?? null;
+        while (el && !/(auto|scroll)/.test(getComputedStyle(el).overflowY))
+          el = el.parentElement;
+        el?.scrollTo({ top: 0 });
+      });
+    }
+    tallBodyStats.rows.push({
+      screen,
+      size,
+      fields: rest.fields,
+      rest: rest.rest,
+      scrolled,
+    });
+  }
+  if (original) await page.setViewportSize(original);
+  return out;
+}

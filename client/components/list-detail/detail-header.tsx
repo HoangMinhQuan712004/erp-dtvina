@@ -1,5 +1,10 @@
 import { ChevronDown, ChevronLeft } from 'lucide-react';
-import type { ReactElement, ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useRef,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import { useDrawerHeadControls } from '#components/drawer-head';
 import { ScrollTabs, type ScrollTab } from '#components/scroll-tabs';
@@ -57,12 +62,29 @@ export function DetailHeader({
   const { listInline, openList } = useListDetail();
   const drawer = useDrawerHeadControls();
   const end = actions || pager || menu || drawer;
+  // Rule 38: the pane scrolls as one page. The head row (back, tile, name, actions) and the tabs stay; the description and the
+  // facts between them scroll away with the body. The tabs stick under the row, whose height the row reports in
+  // `--detail-head-height`.
+  const rowRef = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    const host = row?.parentElement;
+    if (!row || !host) return;
+    const write = () =>
+      host.style.setProperty('--detail-head-height', `${row.offsetHeight}px`);
+    write();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(write);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <header
-      data-slot='detail-header'
-      className='shrink-0 border-b px-3 pt-3 md:px-5 md:pt-4'
-    >
-      <div className='flex min-w-0 items-start gap-2 md:gap-3'>
+    <header data-slot='detail-header' className='contents'>
+      <div
+        ref={rowRef}
+        data-slot='detail-head-row'
+        className='sticky top-0 z-20 flex min-w-0 shrink-0 items-start gap-2 bg-background px-3 pt-3 pb-2 md:gap-3 md:px-5 md:pt-4'
+      >
         {drawer?.start}
         {back ? (
           <Button
@@ -110,6 +132,25 @@ export function DetailHeader({
             )}
             {badge}
           </div>
+        </div>
+        {end ? (
+          <div className='flex shrink-0 items-center gap-1'>
+            {actions}
+            {pager ? (
+              <div data-slot='detail-pager' className='flex items-center'>
+                {pager}
+              </div>
+            ) : null}
+            {menu}
+            {drawer?.end}
+          </div>
+        ) : null}
+      </div>
+      {description || (facts && facts.length > 0) ? (
+        <div
+          data-slot='detail-meta'
+          className='flex min-w-0 flex-col gap-1 bg-background px-3 pb-1 md:px-5'
+        >
           {description ? (
             // A div, not a p: a description may hold block content (a unit's path is a <nav>), which a p cannot contain.
             <div
@@ -133,23 +174,16 @@ export function DetailHeader({
             </dl>
           ) : null}
         </div>
-        {end ? (
-          <div className='flex shrink-0 items-center gap-1'>
-            {actions}
-            {pager ? (
-              <div data-slot='detail-pager' className='flex items-center'>
-                {pager}
-              </div>
-            ) : null}
-            {menu}
-            {drawer?.end}
-          </div>
-        ) : null}
-      </div>
+      ) : null}
       {tabs ? (
-        <div className='mt-2 -mb-px'>{tabs}</div>
+        <div
+          data-slot='detail-tabs'
+          className='sticky top-(--detail-head-height,0px) z-20 border-b bg-background px-3 md:px-5'
+        >
+          {tabs}
+        </div>
       ) : (
-        <div className='h-3' />
+        <div className='h-3 border-b' />
       )}
     </header>
   );

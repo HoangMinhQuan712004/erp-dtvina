@@ -17,6 +17,7 @@ import { createApi, DEFAULT_BASE } from './api.mjs';
 import { measure } from './measure.mjs';
 import { committedImages, renderReport } from './report.ts';
 import { scrollCheck, scrollStats } from './scroll.ts';
+import { tallBodyCheck, tallBodyStats } from './tallbody.ts';
 import { columnStats, dialogCheck, gearCheck } from './columns.ts';
 import { buildScreens, NOT_MEASURED } from './screens.ts';
 
@@ -590,6 +591,21 @@ async function main() {
                           f,
                         ),
                       );
+                    // Rule 38 (tall body): three window sizes, the body's share of the height at rest and after a 200px scroll.
+                    if (screen.kind === 'record')
+                      for (const f of await tallBodyCheck(page, screen.id))
+                        rows.push(
+                          makeRow(
+                            screen,
+                            {
+                              tab: log.tabs[0] ?? 'chính',
+                              width: 1440,
+                              theme: pass.theme,
+                              mode,
+                            },
+                            f,
+                          ),
+                        );
                   }
                   // Column settings (owner 2026-12-06): the gear stays inside a sideways-scrolling table, and the "Cấu hình cột" dialog opens clean.
                   // Desktop at 1440 and phone at 390, main tab, light theme; the dialog is only opened and closed with Esc.
@@ -677,6 +693,7 @@ async function main() {
               }
               log.ms = Date.now() - t0;
               log.scroll = { ...scrollStats };
+              log.tallBody = tallBodyStats.rows.splice(0);
               log.columns = { ...columnStats };
               await page.close();
               // Staging down (502/503, or the page did not load and the health check fails now): wait and try the unit again, three times.

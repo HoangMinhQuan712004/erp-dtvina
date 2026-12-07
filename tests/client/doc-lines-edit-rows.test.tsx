@@ -180,11 +180,24 @@ describe('a picker or a select in a text column is never in a sliver', () => {
     width,
   });
 
-  it('raises a fixed or minmax text track under 11rem to 11rem', () => {
+  it("raises only the default text track to 11rem; a width the page declared is the page's own", () => {
     expect(TEXT_COLUMN_MIN_REM).toBe(11);
-    expect(trackOf(column('8rem'))).toBe('minmax(11rem,1fr)');
     expect(trackOf(column())).toBe('minmax(11rem,1fr)');
-    expect(trackOf(column('minmax(9rem,1.2fr)'))).toBe('minmax(11rem,1.2fr)');
+    // A party column declared 8rem is 8rem (coordinator 2026-12-08), so the name column keeps the room.
+    expect(trackOf(column('8rem'))).toBe('8rem');
+    expect(trackOf(column('minmax(9rem,1.2fr)'))).toBe('minmax(9rem,1.2fr)');
+  });
+
+  it('gives the name column at least three times the share of a text column', () => {
+    const name = (width?: string): DocLineColumn => ({
+      key: 'n',
+      header: 'N',
+      role: 'name',
+      width,
+    });
+    expect(trackOf(name())).toBe('minmax(13rem,3fr)');
+    expect(trackOf(name('minmax(13rem,2fr)'))).toBe('minmax(13rem,3fr)');
+    expect(trackOf(name('minmax(13rem,4fr)'))).toBe('minmax(13rem,4fr)');
   });
 
   it('leaves wide tracks and other roles alone', () => {
@@ -236,9 +249,9 @@ describe('the name column keeps its minimum', () => {
         role: 'name',
         width: 'minmax(9rem,1fr)',
       }),
-    ).toBe('minmax(13rem,1fr)');
+    ).toBe('minmax(13rem,3fr)');
     expect(trackOf({ key: 'n', header: 'N', role: 'name' })).toBe(
-      'minmax(13rem,1fr)',
+      'minmax(13rem,3fr)',
     );
     expect(
       trackOf({
@@ -247,6 +260,6 @@ describe('the name column keeps its minimum', () => {
         role: 'name',
         width: 'minmax(16rem,2fr)',
       }),
-    ).toBe('minmax(16rem,2fr)');
+    ).toBe('minmax(16rem,3fr)');
   });
 });

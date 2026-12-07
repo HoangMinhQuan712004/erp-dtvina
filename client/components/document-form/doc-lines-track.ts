@@ -8,7 +8,7 @@ import type { DocLineColumn, DocLineRole } from './doc-lines.js';
 const TRACK: Record<DocLineRole, string> = {
   // The text column gives first only what the figures cannot spare, then takes every pixel left: a chosen item or
   // account wraps inside it (a link box grows) rather than being cut, so it must not start narrow.
-  name: 'minmax(13rem,1fr)',
+  name: 'minmax(13rem,3fr)',
   quantity: '6rem',
   rate: '7.5rem',
   percent: '5.5rem',
@@ -61,6 +61,9 @@ export const TEXT_COLUMN_MIN_REM = 11;
  */
 export const NAME_COLUMN_MIN_REM = 13;
 
+/** The name column's weight among the flexible columns when a table gives it less. */
+export const NAME_COLUMN_WEIGHT = 3;
+
 /** The narrowest a percent column is: "100 %" and its padding. */
 export const PERCENT_COLUMN_MIN_REM = 5.5;
 
@@ -92,8 +95,16 @@ export function trackOf(column: DocLineColumn, first = false): string {
   // The first data column is the table's name column whatever its role (a description, a term): it gets the name's floor.
   if (column.role === 'name' || (first && column.role === 'text')) {
     const named = /^minmax\(([\d.]+)rem,(.+)\)$/.exec(width);
+    // The name column takes the biggest share of what is left: at least three times a text column's (coordinator 2026-12-08, an
+    // account name on five lines beside a party column of 11rem).
+    const weight = named ? /^([\d.]+)fr$/.exec(named[2]) : null;
+    const share =
+      named && weight && Number(weight[1]) < NAME_COLUMN_WEIGHT
+        ? `${NAME_COLUMN_WEIGHT}fr`
+        : named?.[2];
     if (named && Number(named[1]) < NAME_COLUMN_MIN_REM)
-      return `minmax(${NAME_COLUMN_MIN_REM}rem,${named[2]})`;
+      return `minmax(${NAME_COLUMN_MIN_REM}rem,${share})`;
+    if (named && share !== named[2]) return `minmax(${named[1]}rem,${share})`;
     const fixedName = /^([\d.]+)rem$/.exec(width);
     if (
       column.role === 'text' &&
@@ -104,6 +115,9 @@ export function trackOf(column: DocLineColumn, first = false): string {
     if (column.role === 'name' || named || fixedName) return width;
   }
   if (column.role !== 'text') return width;
+  // A width the page declared is the page's choice (coordinator 2026-12-08: a party column declared 8rem is 8rem); only the default
+  // text width is raised to the floor, so the table never starts with a picker too narrow to read.
+  if (column.width !== undefined) return width;
   const fixed = /^([\d.]+)rem$/.exec(width);
   if (fixed)
     return Number(fixed[1]) >= TEXT_COLUMN_MIN_REM

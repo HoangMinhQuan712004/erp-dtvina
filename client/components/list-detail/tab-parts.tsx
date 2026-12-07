@@ -83,7 +83,7 @@ export function TabBody({
   return (
     <div
       data-slot='tab-body'
-      className={cn('min-h-0 flex-1 overflow-y-auto p-3 md:p-5', className)}
+      className={cn('min-h-0 flex-1 p-3 md:p-5', className)}
     >
       {children}
     </div>
