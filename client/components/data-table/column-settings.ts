@@ -274,3 +274,21 @@ export function growColumns(
   }
   return grown;
 }
+
+/**
+ * Whether two row lists hold the same rows, in any order. Sorting a list reorders the rows it already drew: what each column
+ * needs (its natural width, whether a cell is cut) depends on the set of rows, never on their order, so the measures of the last
+ * pass stand and no row is laid out again for them (perf-client8: pressing a sort head on the ledger took 130-250 ms, most of
+ * it two passes over every cell). Rows are compared by the data object each stands for, so a list fetched again (new objects,
+ * even with the same ids) is measured again.
+ */
+export function sameRowSet(
+  before: readonly { readonly original: unknown }[] | null | undefined,
+  after: readonly { readonly original: unknown }[],
+): boolean {
+  if (!before || before.length !== after.length) return false;
+  if (before === after) return true;
+  const held = new Set<unknown>();
+  for (const row of before) held.add(row.original);
+  return after.every((row) => held.has(row.original));
+}

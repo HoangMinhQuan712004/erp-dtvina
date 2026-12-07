@@ -91,6 +91,7 @@ import {
   RESERVED_CELLS_WIDTH,
   DEFAULT_FIT_WIDTH,
   resolveColumns,
+  sameRowSet,
   selectionRange,
   toSettings,
   type TableSettings,
@@ -1425,7 +1426,7 @@ export function DataTable<TData, TValue = unknown>({
   const fixedLayout = measured?.key === measureKey;
   // The numbers the last measure read from the DOM, and what they were read on (see the measure below).
   const measureCacheRef = useRef<{
-    rows: unknown;
+    rows: readonly { readonly original: unknown }[];
     defs: unknown;
     font: number;
     stale: number;
@@ -1453,7 +1454,7 @@ export function DataTable<TData, TValue = unknown>({
     const cache = measureCacheRef.current;
     const reuse =
       cache !== null &&
-      cache.rows === rows &&
+      sameRowSet(cache.rows, rows) &&
       cache.defs === withSelection &&
       cache.font === fontEpoch &&
       cache.stale === stale &&
@@ -1754,16 +1755,37 @@ export function DataTable<TData, TValue = unknown>({
   const rowsSeenRef = useRef<string | null>(null);
   const rowsRetriesRef = useRef(0);
   const rowsCutWidthsRef = useRef<string | null>(null);
+  const rowsCleanRef = useRef<{
+    scanned: string;
+    rows: readonly { readonly original: unknown }[];
+  } | null>(null);
   useLayoutEffect(() => {
     const body = bodyRef.current;
     if (!fixedLayout || !body || selecting || cards) return;
-    const signature = rows.map((item) => item.id).join('\u0000');
+    // The same rows in another order (a sort) are the same rows: the signature does not depend on the order.
+    const signature = rows
+      .map((item) => item.id)
+      .sort()
+      .join('\u0000');
     if (rowsSeenRef.current !== signature) {
       rowsSeenRef.current = signature;
       rowsRetriesRef.current = 0;
       rowsCutWidthsRef.current = null;
     }
     if (rowsRetriesRef.current >= 3) return;
+    // perf-client8: a scan that found no cut cell holds for the same rows (any order) at the same widths and columns, so a
+    // sort does not read `scrollWidth` of every body cell again (a layout of the whole table, 70-90 ms on the ledger).
+    const scanned = JSON.stringify([
+      widths,
+      declared,
+      measured?.widths ?? null,
+      naturals,
+      staged,
+    ]);
+    const clean = rowsCleanRef.current;
+    if (clean && clean.scanned === scanned && sameRowSet(clean.rows, rows))
+      return;
+    rowsCleanRef.current = null;
     const cut = [...body.querySelectorAll<HTMLElement>('td[data-column]')].some(
       (cell) => {
         const id = cell.dataset.column ?? '';
@@ -1779,6 +1801,7 @@ export function DataTable<TData, TValue = unknown>({
         );
       },
     );
+    if (!cut) rowsCleanRef.current = { scanned, rows };
     if (cut) {
       // perf-client4b: a measure that ends in the same widths as the one that found the cut (a column with no room to
       // widen: Nhật ký, the ledger) gives the same widths again, so it is not repeated; each repeat was a full layout of

@@ -4,6 +4,7 @@ import {
   clampWidth,
   MAX_COLUMN_WIDTH,
   resolveColumns,
+  sameRowSet,
   toSettings,
 } from '#components/data-table/column-settings';
 
@@ -54,5 +55,19 @@ describe('pinned columns: what is saved and read back', () => {
     expect(clampWidth(473)).toBe(473);
     const after = resolveColumns(declared, { widths: { status: 1800 } });
     expect(after.widths.status).toBe(600);
+  });
+});
+
+describe('sorting a list does not measure it again', () => {
+  const a = { original: { id: 'a' } };
+  const b = { original: { id: 'b' } };
+  const c = { original: { id: 'c' } };
+  it('the same rows in another order are the same rows', () => {
+    expect(sameRowSet([a, b, c], [c, a, b])).toBe(true);
+  });
+  it('a list fetched again (new objects) or with other rows is measured again', () => {
+    expect(sameRowSet([a, b], [{ original: { id: 'a' } }, b])).toBe(false);
+    expect(sameRowSet([a, b], [a, b, c])).toBe(false);
+    expect(sameRowSet(null, [a])).toBe(false);
   });
 });
