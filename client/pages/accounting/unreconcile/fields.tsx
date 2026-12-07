@@ -146,37 +146,46 @@ export function UnreconcileFields(props: ScreenFieldsProps): ReactElement {
         </dl>
       }
       lines={
-        <DocLines<LineDraft & { readonly id: string }>
-          mode='view'
-          rows={rows.map((row) => ({ ...row, id: row.key }))}
-          columns={columns}
-          rowLabel={(row) => numberOf(row)}
-          renderCell={(row, column) => {
-            const value = row.values;
-            switch (column.key) {
-              case 'referenceDoctype':
-                return <span>{lineOption(value.referenceDoctype)}</span>;
-              case 'referenceName':
-                return (
-                  <span className='min-w-0 break-words'>{numberOf(row)}</span>
-                );
-              case 'unlinked':
-                return (
-                  <span>
-                    {value.unlinked === 'true'
-                      ? t('accounting.unreconcileScreen.done')
-                      : '—'}
-                  </span>
-                );
-              default:
-                return (
-                  <span className='tabular-nums'>
-                    {value.allocatedAmount ?? ''}
-                  </span>
-                );
-            }
-          }}
-        />
+        rows.length === 0 ? (
+          <p
+            data-slot='unreconcile-no-rows'
+            className='rounded-lg border border-dashed px-3 py-4 text-sm text-muted-foreground'
+          >
+            {t('doc.frame.emptyLines')}
+          </p>
+        ) : (
+          <DocLines<LineDraft & { readonly id: string }>
+            mode='view'
+            rows={rows.map((row) => ({ ...row, id: row.key }))}
+            columns={columns}
+            rowLabel={(row) => numberOf(row)}
+            renderCell={(row, column) => {
+              const value = row.values;
+              switch (column.key) {
+                case 'referenceDoctype':
+                  return <span>{lineOption(value.referenceDoctype)}</span>;
+                case 'referenceName':
+                  return (
+                    <span className='min-w-0 break-words'>{numberOf(row)}</span>
+                  );
+                case 'unlinked':
+                  return (
+                    <span>
+                      {value.unlinked === 'true'
+                        ? t('accounting.unreconcileScreen.done')
+                        : '—'}
+                    </span>
+                  );
+                default:
+                  return (
+                    <span className='tabular-nums'>
+                      {value.allocatedAmount ?? ''}
+                    </span>
+                  );
+              }
+            }}
+          />
+        )
       }
     />
   );
