@@ -4,6 +4,17 @@ Every table whose line has more than its columns show (a document's lines, a cat
 
 This **replaces** the earlier rule "a line is edited in place, never in a dialog: a `--muted` strip opens under the row" (components.md, accounting document frame rule 4, `DocLines`, catalog lines). The owner judged the strip "không tối ưu": it pushed the next line away (a journal's Nợ and Có line no longer seen together), it reached 704px at 390 on a sales invoice, labels looked like values, and "Thu gọn" repeated the chevron. Never bring a row strip back.
 
+## Owner 2026-12-07: the detail panel is a popup, not the right column
+
+On PKT-2026-00725 the owner said "tôi cần làm popup thì sẽ hợp lý hơn là ghi thanh bên phải". This reverses the 2026-12-05 placement "right column, under the totals" (and the right-hand 24rem sheet from 640px to 64rem): **wherever this file says the detail panel stands in the right column or in a right sheet, it is now a popup (a centred dialog over the record)**. What the panel holds, its groups, its head, keyboard, errors, saving and performance stay as written below. The phone's bottom sheet under 640px stays (a bottom sheet is the phone's popup). The right column goes back to totals and properties only.
+
+- Size: 40rem wide (never wider than the screen less 32px), at most 85% of the screen's height, head and foot fixed, body scrolls. Fields in two columns from 36rem of popup width, labels above (record-layout rule 23), one column below.
+- Head: "Dòng 1 của 2" small and muted, the line's name whole (it wraps, never "…", record-layout rule 22), ↑ ↓ to move to the line before or after without closing, ✕.
+- Foot: "Xong" with its key hint (Enter from the last field, Esc anywhere) closes it; a draft's values go into the document as typed and the document's own bar saves (no second save button). On an approved document the existing "Cập nhật" of the bar is the one way to save; the popup's foot shows it too when a field there changed.
+- While open, the selected line stays framed in the table behind a light backdrop; closing returns focus to that line. A click on the backdrop closes like Esc (asking first if a field changed). It is one dialog over the record's drawer, never a dialog over another dialog: a picker inside it opens as a dropdown, not a second dialog.
+- A refused save on a field only the popup holds opens the popup on that line with the error box on top and the cursor in the field.
+- Catalog child tables (`LinesEditor`) follow the same popup from 640px instead of the right sheet.
+
 ## Which way, by what the line holds
 
 Count only the fields not already in a column of the table, and only those with a value.
