@@ -1058,13 +1058,15 @@ export function DocLines<Row extends DocLineRow>({
         className,
       )}
     >
-      {/* The grid is as wide as its columns and at least as wide as the frame (ERPNext's `.grid-row`: `width: max-content;
-          min-width: 100%`). A sticky cell is held inside its containing block, which for a grid item is the grid: as wide as
+      {/* The grid is as wide as the frame, and no narrower than its columns' minimum (`w-full min-w-min`): the columns share the
+          frame while they fit and scroll sideways only when they do not. (`w-max` made every flexible track as wide as its content,
+          so a table that fitted before overflowed: owner 2026-12-07, Thành tiền cut to "Thà".) Like ERPNext's `.grid-row`
+          otherwise. A sticky cell is held inside its containing block, which for a grid item is the grid: as wide as
           the frame only, the pinned cells and the head's ground stopped at the frame's edge once the columns overflowed it
           (owner 2026-12-07, PKT-2026-00725). The frame stays the scroll box. */}
       <div
         data-slot='doc-lines-grid'
-        className='grid w-max min-w-full'
+        className='grid w-full min-w-min'
         style={{ gridTemplateColumns: template }}
       >
         <div role='row' className='contents'>
