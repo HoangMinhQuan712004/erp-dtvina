@@ -44,13 +44,13 @@ Rules and history: [architecture.md](architecture.md) sections 7, 8, 12 and 14,
    subquery: PostgreSQL then sorts 60 000 rows on disk (Day Book, 500 ms against 140). A statement that waits for two
    others it does not need adds its whole time (VAT return).
 9. **Row mapping is hot code too**: hundreds of wide rows through a regular expression per column cost tens of
-    milliseconds; remember the converted name (`camelOf` in `server/accounting/budget-check.ts`).
+   milliseconds; remember the converted name (`camelOf` in `server/accounting/budget-check.ts`).
 10. **A row read by many helpers of one request is read once per request** with `memoizePerRequest`
     (`server/telemetry/request-store.ts`), and every writer of the row drops it (`forgetCompanyRow`, also on rollback); never a
     cache that outlives the request unless architecture.md section 7 allows it. Approval read the company 6 times, now once.
 11. **Measure**: `PERF_SQL_TRACE=1` adds `x-sql-count`, `x-sql-ms`, `x-sql-slowest` to every response;
-   `scripts/perf/measure-api.mjs` (about 55 endpoints), `measure-writes.mjs` (create, save, submit, cancel, delete),
-   `log-stats.mjs`, `cpu-profile-top.mjs`; network rounds of a page at added RTT: `measure-waterfall.mjs`; first print:
+    `scripts/perf/measure-api.mjs` (about 55 endpoints), `measure-writes.mjs` (create, save, submit, cancel, delete),
+    `log-stats.mjs`, `cpu-profile-top.mjs`; network rounds of a page at added RTT: `measure-waterfall.mjs`; first print:
     `measure-first-print.mjs`.
 
 ## Browser
@@ -99,10 +99,10 @@ on hot paths", [perf-client.md](../../docs/design/perf-client.md) sections 9 to 
    `audit-interactions.mjs` (`SETTLE=3000`), `hover-table.mjs`, `count-table-measure.mjs`, `measure-load.mjs`,
    `request-order.mjs`, `measure-pages-all.sh`.
 10. **A list of rows keeps its rows memoised for real** (the Inbox): a query's `select` is a module-level function, derived arrays are
-   `useMemo`, callbacks given to a memoised row are `useCallback`, state that every row would read (anything checked) travels as a
-   `data-*` attribute on the list and a `group-data-[…]` class instead of a prop, the first 60 rows are drawn and more as the end nears,
-   and a filter text goes through `useDeferredValue`. Without these every click redrew all rows (160 ms to select one, now under 90 ms at
-   CPU x1; table in `docs/design/inbox-redo.md`, section 8). Measure with `scripts/perf/measure-inbox.mjs`.
+    `useMemo`, callbacks given to a memoised row are `useCallback`, state that every row would read (anything checked) travels as a
+    `data-*` attribute on the list and a `group-data-[…]` class instead of a prop, the first 60 rows are drawn and more as the end nears,
+    and a filter text goes through `useDeferredValue`. Without these every click redrew all rows (160 ms to select one, now under 90 ms at
+    CPU x1; table in `docs/design/inbox-redo.md`, section 8). Measure with `scripts/perf/measure-inbox.mjs`.
 11. **Choosing a line of a lines table (the detail panel) draws only the panel and the two lines that change** (2026-12-05, 20 lines).
     Causes found by measuring, not guessing (CPU profile of one click, `prof2.mjs`-style: start the profiler, `element.click()` inside
     `page.evaluate`, stop, print the inclusive tree): (a) the host form held the open line in `useState`, so each click drew the whole form
@@ -118,6 +118,11 @@ on hot paths", [perf-client.md](../../docs/design/perf-client.md) sections 9 to 
     CPU x1 open 72-88 to 56-72 ms, move 56-88 to 32-48, close 64 to 40-56; CPU x4 (weak machine) open 256-344 to 200-232, move 256-328 to 160-200,
     close 184-240 to 144-200, ↓ key 192-224 to 104-168 (sales draft, sales approved, purchase draft, journal; the rest of the x4 time is the
     browser's own style, layout and paint of about 2500 nodes).
+    **The popup (2026-12-07, owner: the detail panel is a popup over the record):** the same `useOpenRowControl`, `RowSlot` and `panelNear`, only the
+    place of the panel changed (a `Dialog` portal, `DocDetailsHost`). Staging, 1440, a journal of 20 lines, Event Timing as above (median of 5 to 15):
+    CPU x1 open 74 ms, move 32, close 49; CPU x4 open 390, move 143, close 222 (open is dearer than the right column's 200-232 because the dialog
+    mounts a portal, a focus trap and its backdrop). Script: `tests/playwright/line-popup.test.ts` (the move, median under 200 ms) and a CDP
+    `Emulation.setCPUThrottlingRate` run.
 
 ## Checklist for a new module
 

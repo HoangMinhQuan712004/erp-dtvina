@@ -267,7 +267,9 @@ describe('the Opening balances screen', () => {
       ),
     ).toBeVisible();
     expect(
-      screen.queryByText('Choose a customer and enter the amount owed to begin'),
+      screen.queryByText(
+        'Choose a customer and enter the amount owed to begin',
+      ),
     ).toBeNull();
   });
 
@@ -639,8 +641,12 @@ describe('every stage-1 field of 7.1 and 7.2 has a place (R2-D)', () => {
         `7.2 ${field}`,
       ).not.toBeNull();
     }
+    // The line's details are a popup over the screen (2026-12-07): it is closed before the page behind it is used again.
+    await user.click(screen.getByRole('button', { name: /^Done/u }));
     await user.click(
-      screen.getByRole('switch', { name: /Create the supplier if missing/u }),
+      await screen.findByRole('switch', {
+        name: /Create the supplier if missing/u,
+      }),
     );
     expect(
       document.querySelector('[data-opening-cell="party"]'),
