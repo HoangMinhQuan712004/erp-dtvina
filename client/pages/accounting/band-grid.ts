@@ -19,9 +19,10 @@
 /** The wrapper that names the band's container; put it around `BAND_ROW`. */
 export const BAND_FRAME = '@container/band min-w-0';
 
-/** The classes of a party or an account placed directly in the row (a wrapper of a field that has no `data-doc-field`). */
-export const BAND_WIDE_CELL =
-  '@min-[30rem]/band:min-w-56 @min-[30rem]/band:max-w-none @min-[30rem]/band:basis-56 @min-[30rem]/band:grow-[3]';
+/**
+ * A cell that wraps a party or an account in a wrapper of its own (so the field has no `data-doc-field` as the row's direct child)
+ * carries `data-band-wide`.
+ */
 
 /**
  * The row: wrapping flex (not a grid with a fixed count of columns), so a field's own minimum decides how many stand in a row.
@@ -32,6 +33,7 @@ export const BAND_ROW = [
   'flex min-w-0 flex-wrap gap-x-4 gap-y-3',
   '[&>*]:min-w-0 [&>*]:grow [&>*]:basis-full',
   '@min-[30rem]/band:[&>*]:min-w-48 @min-[30rem]/band:[&>*]:max-w-[22rem] @min-[30rem]/band:[&>*]:basis-48',
+  '@min-[30rem]/band:[&>[data-band-wide]]:min-w-56 @min-[30rem]/band:[&>[data-band-wide]]:max-w-none @min-[30rem]/band:[&>[data-band-wide]]:basis-56 @min-[30rem]/band:[&>[data-band-wide]]:grow-[3]',
   '@min-[30rem]/band:[&>[data-doc-field=party]]:min-w-56 @min-[30rem]/band:[&>[data-doc-field=party]]:max-w-none @min-[30rem]/band:[&>[data-doc-field=party]]:basis-56 @min-[30rem]/band:[&>[data-doc-field=party]]:grow-[3]',
   '@min-[30rem]/band:[&>[data-doc-field=paidFrom]]:min-w-56 @min-[30rem]/band:[&>[data-doc-field=paidFrom]]:max-w-none @min-[30rem]/band:[&>[data-doc-field=paidFrom]]:basis-56 @min-[30rem]/band:[&>[data-doc-field=paidFrom]]:grow-[3]',
   '@min-[30rem]/band:[&>[data-doc-field=paidTo]]:min-w-56 @min-[30rem]/band:[&>[data-doc-field=paidTo]]:max-w-none @min-[30rem]/band:[&>[data-doc-field=paidTo]]:basis-56 @min-[30rem]/band:[&>[data-doc-field=paidTo]]:grow-[3]',
