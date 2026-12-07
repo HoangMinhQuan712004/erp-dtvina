@@ -156,6 +156,8 @@ export interface FieldKit {
       readonly label?: string;
       /** A problem the form knows that the server's list does not (the rate of a day that has none). */
       readonly error?: string;
+      /** A link's closed box shows this many lines of its name at most (1 in the band above the tabs, rule 22). */
+      readonly clamp?: 1 | 2 | 3;
     },
   ) => ReactNode;
   /** A yes/no head field as a switch in a cell. */
@@ -563,6 +565,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
     name: string,
     id = idOf(idPrefix, name),
     named?: string,
+    clamp?: 1 | 2 | 3,
   ): ReactNode => {
     const field = byName.get(name);
     if (!field) return null;
@@ -586,6 +589,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
       label,
       autoFocus: autoFocus === name,
       describedBy: problems[name] ? `${id}-error` : undefined,
+      ...(clamp ? { clamp } : {}),
     });
   };
 
@@ -620,7 +624,7 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
           trailing={extra.trailing}
           error={problems[name] ?? extra.error}
         >
-          {headControl(name, id, extra.label)}
+          {headControl(name, id, extra.label, extra.clamp)}
         </DocField>
       );
     },

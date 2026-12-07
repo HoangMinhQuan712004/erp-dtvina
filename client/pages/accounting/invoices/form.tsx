@@ -751,6 +751,7 @@ export function InvoiceForm({
           )}
         >
           {kit.head(kind.party, {
+            clamp: 1,
             sub: partyHint ? <CutText text={partyHint} lines={1} /> : undefined,
           })}
         </div>

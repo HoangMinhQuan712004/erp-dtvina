@@ -49,6 +49,8 @@ export interface DocControlProps {
   readonly percent?: boolean;
   /** A text field of a band above the tabs (rule 37): one line of 32px when empty, growing with the text up to four lines. */
   readonly oneLine?: boolean;
+  /** A catalog link's closed box shows at most this many lines of its name (the rest is the tooltip); 1 in the band (rule 22). */
+  readonly clamp?: 1 | 2 | 3;
   readonly pickQuery?: Readonly<Record<string, string>>;
   readonly autoFocus?: boolean;
   readonly className?: string;
@@ -75,6 +77,7 @@ export function DocControl({
   money = false,
   percent = false,
   oneLine = false,
+  clamp,
   pickQuery,
   autoFocus,
   className,
@@ -117,6 +120,7 @@ export function DocControl({
         describedBy={describedBy}
         onChange={onChange}
         bare={bare}
+        {...(clamp ? { clamp } : {})}
       />
     );
   if (field.type === 'catalog' && field.catalog) {
@@ -140,6 +144,7 @@ export function DocControl({
         describedBy={describedBy}
         bare={bare}
         className={className}
+        {...(clamp ? { clamp } : {})}
       />
     );
   }

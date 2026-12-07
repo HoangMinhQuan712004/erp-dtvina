@@ -349,6 +349,8 @@ export function PaymentFields({
       readonly trailing?: ReactNode;
       readonly sub?: ReactNode;
       readonly big?: boolean;
+      /** A link's closed box shows this many lines of its name at most: 1 in the band (rule 22). */
+      readonly clamp?: 1 | 2 | 3;
       readonly always?: boolean;
       readonly clearable?: boolean;
       /** The cell's name when it is not the field's title: a dimension is called by its own name. */
@@ -439,6 +441,7 @@ export function PaymentFields({
           money={isMoney}
           pickQuery={pickQuery[name]}
           autoFocus={autoFocus === name}
+          {...(options.clamp ? { clamp: options.clamp } : {})}
           className='w-full min-w-0'
         />
       </div>
@@ -929,7 +932,6 @@ export function PaymentFields({
         key='autoRemark'
         name='autoRemark'
         label={t('accountingPayment.autoRemark')}
-        long
       >
         {values.remarks}
       </ReadRow>
@@ -1164,8 +1166,8 @@ export function PaymentFields({
         {cell('paymentType', { span: 2, always: true, clearable: false })}
         {transfer ? (
           <>
-            {cell('paidFrom', { span: 2 })}
-            {cell('paidTo', { span: 2 })}
+            {cell('paidFrom', { span: 2, clamp: 1 })}
+            {cell('paidTo', { span: 2, clamp: 1 })}
             {cell('postingDate', { span: 2 })}
             {cell('paidAmount', { span: 2, big: true })}
             {rateCell(
@@ -1182,9 +1184,11 @@ export function PaymentFields({
           </>
         ) : (
           <>
-            {cell('party', { span: 2, trailing: partyToggle })}
+            {cell('party', { span: 2, trailing: partyToggle, clamp: 1 })}
             {cell('postingDate', { span: 2 })}
-            {moneySide ? cell(moneySide, { span: 2, always: true }) : null}
+            {moneySide
+              ? cell(moneySide, { span: 2, always: true, clamp: 1 })
+              : null}
             {cell('paidAmount', { span: 2, big: true })}
             {rateCell(
               'sourceExchangeRate',

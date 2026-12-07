@@ -29,6 +29,7 @@ export function DynamicLinkPicker({
   onChange,
   bare,
   triggerClassName,
+  clamp,
 }: {
   readonly id: string;
   readonly label: string;
@@ -43,6 +44,8 @@ export function DynamicLinkPicker({
   /** A cell of a line table: no frame until hovered. */
   readonly bare?: boolean;
   readonly triggerClassName?: string;
+  /** The closed box shows at most this many lines of the name (the rest is the tooltip): 1 in a band above the tabs (rule 22). */
+  readonly clamp?: 1 | 2 | 3;
 }): ReactElement {
   const noun = useCatalogNoun();
   const catalog = target as CatalogKey;
@@ -66,6 +69,7 @@ export function DynamicLinkPicker({
         describedBy={describedBy}
         bare={bare}
         triggerClassName={triggerClassName}
+        {...(clamp ? { clamp } : {})}
       />
     );
   return (
@@ -92,6 +96,7 @@ export function DynamicLinkPicker({
       describedBy={describedBy}
       bare={bare}
       triggerClassName={triggerClassName}
+      {...(clamp ? { clamp } : {})}
     />
   );
 }

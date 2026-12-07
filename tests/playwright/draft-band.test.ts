@@ -2,7 +2,8 @@
 import { expect, test } from '@playwright/test';
 
 // Rule 37 (record-layout.md): the band of a draft between the head and the tab strip is short. From 64rem of pane a journal
-// entry's band is ONE row (kind, date, purpose in a one-line box); a payment's is two rows (it has five required fields).
+// entry's band is ONE row (kind, date, purpose in a one-line box); a payment's is ONE row at 1440 too (rule 38: as many fields
+// to a row as the width fits, each at least 12rem and a party or account 14rem; its five fields need 68rem of the record's 68.9rem).
 // Measured at 1440 on the drafts of the baseline tests. Run on staging (APP_URL, E2E_EMAIL, E2E_PASSWORD).
 const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
 const username = process.env.E2E_EMAIL;
@@ -25,8 +26,8 @@ const DRAFTS = [
   {
     name: 'payment entry',
     path: '/accounting/payment-entries/5b415d60-1f80-4164-8c12-374b1844892b',
-    most: 160,
-    rows: 2,
+    most: 90,
+    rows: 1,
   },
   // The invoices (sales: 102px before, purchase: 124px): the kind is a select of the row, five fields in one row at 1440.
   {
@@ -121,6 +122,13 @@ for (const draft of DRAFTS) {
     );
     expect(band.height).toBeLessThan(draft.most);
     if (draft.name === 'journal entry') expect(band.purposeLines).toBe(0);
+    // Rule 38: the sentence the server makes from the band is not under the code; it is the "Diễn giải tự động" row of "Khác".
+    if (draft.name === 'payment entry') {
+      expect(band.purposeLines).toBe(0);
+      await expect(
+        page.locator('[data-doc-field=autoRemark]').first(),
+      ).toContainText('Thu VND');
+    }
     // A payment keeps the "KH / NCC" party toggle (a small control of the party label), the journal has no strip at all.
     expect(band.radios).toBe(draft.name === 'payment entry' ? 1 : 0);
     if (draft.name.endsWith('invoice'))
