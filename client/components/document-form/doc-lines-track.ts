@@ -12,7 +12,7 @@ const TRACK: Record<DocLineRole, string> = {
   quantity: '6rem',
   rate: '5rem',
   percent: '5.5rem',
-  amount: 'minmax(5rem,max-content)',
+  amount: 'minmax(var(--doc-money,5rem),max-content)',
   text: '8rem',
 };
 
@@ -70,6 +70,9 @@ export const NAME_COLUMN_WEIGHT = 3;
  */
 export const RATE_FLOOR_REM = 5;
 
+/** The floor as the table sets it: 5rem by a mouse, 6.5rem by a finger (`--doc-money` on the table; a touch input has more padding). */
+const MONEY_FLOOR = 'var(--doc-money,5rem)';
+
 /** The narrowest a percent column is: "100 %" and its padding. */
 export const PERCENT_COLUMN_MIN_REM = 5.5;
 
@@ -90,7 +93,7 @@ export function trackOf(column: DocLineColumn, first = false): string {
     // and their dots), so the room a short figure does not use goes to the name column, which wraps (rule 22; coordinator 2026-12-08,
     // an account name on five lines beside two money columns of 9rem).
     if (fixedRate)
-      return `minmax(${Math.min(Number(fixedRate[1]), RATE_FLOOR_REM)}rem,max-content)`;
+      return `minmax(${Number(fixedRate[1]) < RATE_FLOOR_REM ? `${fixedRate[1]}rem` : MONEY_FLOOR},max-content)`;
   }
   // A quantity may carry its unit ("3 [smoke] Cái"): the fixed width is the least, the figure and its unit stay on one
   // line and the column grows to them rather than breaking the line (rule 23).

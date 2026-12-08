@@ -335,7 +335,7 @@ for (const profile of profiles) {
       await page.waitForTimeout(800);
       expect(await heads()).not.toContain('Có');
       const pinned = await page
-        .locator('[data-slot=doc-lines] [data-doc-col=account]')
+        .locator('[data-slot=doc-lines-head] [data-doc-col=account]')
         .first()
         .evaluate((e) => getComputedStyle(e).position);
       expect(pinned).toBe('sticky');

@@ -493,7 +493,7 @@ export function InvoiceForm({
         key: 'amount',
         header: t('accountingInvoice.doc.columns.amount'),
         role: 'amount',
-        width: 'minmax(5rem,max-content)',
+        width: 'minmax(var(--doc-money,5rem),max-content)',
       },
     ],
     [t],
