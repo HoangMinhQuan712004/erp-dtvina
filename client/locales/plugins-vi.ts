@@ -342,6 +342,8 @@ export const authentication = nest({
   'settings.howToChangeNote':
     'Hãy triển khai lại hoặc khởi động lại ứng dụng sau khi đổi. Trang này không lưu gì.',
   'settings.yes': 'Có',
+  'settings.no': 'Không',
+  'settings.status.enabled': 'Bật',
   'settings.source.env': 'Biến môi trường',
   'settings.source.file': 'config.yml',
   'settings.source.code': 'Mã nguồn',
