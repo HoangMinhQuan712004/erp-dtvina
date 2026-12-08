@@ -79,3 +79,41 @@ Runner cá nhân chỉ nhận lượt chat của đúng người đã cài nó. 
 ## Những điều chưa thể tự kiểm trong dự án
 
 Phần cài đặt và nối runner đã kiểm trên máy phát triển mà không cần tài khoản AI. Việc đăng nhập thật Claude Code/Codex, agent trả lời thật trong khung ✦, hạn mức và hành vi trên macOS, Windows chỉ kiểm được khi có tài khoản và máy tương ứng; hãy thử một câu hỏi đơn giản sau khi cài và báo lại nếu có lỗi.
+
+## Runner trên VPS (container `erp-runner`)
+
+Một runner cá nhân của tài khoản Super Admin chạy thường trực trên VPS của dự án, trong container Docker cách ly. Đây là cách chủ dự án dùng ngay mà không cần máy riêng.
+
+**Nó là gì.** Container `erp-runner` (dự án compose `erp-runner`, tệp `deploy/runner/compose.yml`, image dựng từ `deploy/runner/Dockerfile`: Node 24, Claude Code, Codex, git). Chạy bằng người dùng `node` (không phải root), tự khởi động lại (`restart: unless-stopped`), giới hạn 1,5 GB RAM, 1,5 CPU, 512 tiến trình, mỗi lần chạy một việc. Nó chỉ có một volume tên `erp-runner_home` (thư mục home): đăng nhập Claude/Codex, cấu hình runner `~/.nocobase-runner` và thư mục làm việc nằm ở đó. Không gắn thư mục nào của máy chủ, không có Docker socket, mạng riêng, không nối vào mạng của `erp-staging`; nó gọi ứng dụng qua địa chỉ công khai `https://erpc.superbai.io/main`. Đăng nhập nằm trong volume nên giữ nguyên qua mỗi lần khởi động lại.
+
+**Đăng nhập Claude Code** (làm một lần, trên VPS):
+
+```
+docker exec -it erp-runner claude
+```
+
+Trong màn hình đầu tiên chọn đăng nhập bằng tài khoản Claude (gói Pro/Max). Claude Code in ra một đường dẫn: mở nó trên trình duyệt của bạn, đăng nhập, chép mã trả về dán lại vào terminal. Xong thì thoát bằng `/exit`.
+
+**Đăng nhập Codex** (làm một lần):
+
+```
+docker exec -it erp-runner codex login --device-auth
+```
+
+Lệnh in một đường dẫn và một mã thiết bị: mở đường dẫn trên trình duyệt, nhập mã, đăng nhập bằng tài khoản ChatGPT. Nếu bản Codex không có `--device-auth`, chạy `docker exec -it erp-runner codex` và chọn "Sign in with ChatGPT".
+
+Sau đó vào **Cài đặt › AI › Runner**, bấm "Phát hiện lại" ở runner `erp-vps`: công cụ chuyển từ "cần đăng nhập" sang "sẵn sàng" và agent tương ứng hiện ở trang Agent.
+
+**Kiểm tra trạng thái**: trang Runner (Trực tuyến/Ngoại tuyến, công cụ); trên VPS `docker ps --filter name=erp-runner`, `docker exec erp-runner nocobase-runner status`.
+
+**Xem log**: `docker logs -f --tail 100 erp-runner` (hoặc `docker exec erp-runner nocobase-runner logs -f`).
+
+**Khởi động lại**: `docker compose -p erp-runner -f deploy/runner/compose.yml restart` (đăng nhập và đăng ký còn nguyên).
+
+**Cập nhật công cụ**: đổi phiên bản `CLAUDE_CODE_VERSION`, `CODEX_VERSION` trong `deploy/runner/Dockerfile`, rồi `docker compose -p erp-runner -f deploy/runner/compose.yml --env-file /srv/erp/runner/.env up -d --build` (volume giữ nguyên).
+
+**Gỡ hẳn**: (1) trang Runner, bấm Thu hồi rồi Xoá runner; (2) `docker compose -p erp-runner -f deploy/runner/compose.yml down -v` (`-v` xoá volume, tức mất luôn đăng nhập Claude/Codex); (3) `docker rmi superbai/erp-runner:1`; (4) đăng xuất phiên ở trang tài khoản Claude/ChatGPT; (5) xoá `/srv/erp/runner/`.
+
+**Đăng ký lại** (khi đã thu hồi hoặc mất volume): lấy mã mới (nút "Thêm runner" trên trang Runner, hoặc `docker exec erp-staging-app-1 node dist/cli/index.js agents runner-token --trust ownerOnly --owner <id người dùng> --tools claude,codex`), đặt `RUNNER_TOKEN=` trong `/srv/erp/runner/.env` rồi `up -d`; xoá dòng đó sau khi runner lên. Không dán mã vào chat hay vào git.
+
+**Lưu ý**: agent trong container đọc/sửa được mọi thứ trong volume (kể cả phiên đăng nhập Claude/Codex) và ra được internet. Vì container không thấy cơ sở dữ liệu hay tệp của ứng dụng, rủi ro lớn nhất là lộ phiên đăng nhập AI và việc agent dùng hạn mức tài khoản của bạn. Runner này là cá nhân: chỉ lượt chat của Super Admin chạy trên nó. Kiểm cách ly bất cứ lúc nào bằng `deploy/runner/check-isolation.sh`.
