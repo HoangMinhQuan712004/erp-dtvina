@@ -70,7 +70,7 @@ export const NAME_COLUMN_WEIGHT = 3;
  */
 export const RATE_FLOOR_REM = 5;
 
-/** The floor as the table sets it: 5rem by a mouse, 6.5rem by a finger (`--doc-money` on the table; a touch input has more padding). */
+/** The floor as the table sets it: 5rem by a mouse, 7.5rem by a finger (`--doc-money` on the table; a touch input has more padding). */
 const MONEY_FLOOR = 'var(--doc-money,5rem)';
 
 /** The narrowest a percent column is: "100 %" and its padding. */

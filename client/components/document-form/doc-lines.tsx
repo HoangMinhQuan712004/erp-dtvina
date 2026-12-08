@@ -1140,7 +1140,7 @@ export function DocLines<Row extends DocLineRow>({
       role='table'
       data-scroll-back={scrolled || undefined}
       className={cn(
-        'rounded-xl border bg-card text-sm [--doc-action:1.75rem] pointer-coarse:[--doc-action:2.75rem] pointer-coarse:[--doc-index:3rem] [--doc-money:5rem] pointer-coarse:[--doc-money:6.5rem]',
+        'rounded-xl border bg-card text-sm [--doc-action:1.75rem] pointer-coarse:[--doc-action:2.75rem] pointer-coarse:[--doc-index:3rem] [--doc-money:5rem] pointer-coarse:[--doc-money:7.5rem]',
         className,
       )}
     >
