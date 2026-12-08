@@ -55,6 +55,7 @@ import inboxViVN from '../extensions/nocobase-inbox/locales/vi-VN.js';
 import type { AppResource } from './en-US.js';
 import systemViVN from './system/vi-VN.js';
 import agentsViOverrides from './agents-vi.js';
+import * as pluginsVi from './plugins-vi.js';
 
 const viVN: AppResource = {
   // The template's own copy; see `./en-US.ts`.
@@ -6897,7 +6898,20 @@ const viVN: AppResource = {
   },
   overrides: {
     // The AI assistant plugin's Vietnamese in the owner's kept words (agent, runner, Skill): .agents/rules/agents.md.
-    '@nocobase/app-plugin-agents': agentsViOverrides,
+    '@nocobase/app-plugin-agents': pluginsVi.merge(
+      pluginsVi.agentsExtra,
+      agentsViOverrides,
+    ),
+    // Strings the plugins ship in English: client/locales/plugins-vi.ts.
+    '@nocobase/app-client': pluginsVi.appClient,
+    '@nocobase/app-plugin-api-keys': pluginsVi.apiKeys,
+    '@nocobase/app-plugin-authentication': pluginsVi.authentication,
+    '@nocobase/app-plugin-notification': pluginsVi.notification,
+    '@nocobase/app-plugin-scheduler': pluginsVi.scheduler,
+    '@nocobase/app-plugin-file': pluginsVi.file,
+    '@nocobase/app-plugin-foundation': pluginsVi.foundation,
+    '@nocobase/app-plugin-notification-web-push': pluginsVi.notificationWebPush,
+    '@nocobase/app-plugin-notification-in-app': pluginsVi.notificationInApp,
     // UX review 2026-11-21, F17: one term per concept ("Vai trò" for a permission set) and no mistranslations.
     '@nocobase/app-plugin-authorization': {
       sections: {

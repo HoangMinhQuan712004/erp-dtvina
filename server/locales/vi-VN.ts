@@ -1,4 +1,5 @@
 import type { AppServerResource } from './en-US.js';
+import agentsViOverrides from '../../client/locales/agents-vi.js';
 
 // The words of the accounting notices are one file the client shares, so the two never drift.
 import { notices as accountingAer } from '../../client/locales/accounting-aer/vi-VN.js';
@@ -544,6 +545,19 @@ const viVN: AppServerResource = {
     kinds: {
       sales: 'Bán ra',
       purchase: 'Mua vào',
+    },
+  },
+  // Plugins' own server words, reworded: the agents plugin's role labels in the owner's kept words (agent, Skill: the same
+  // `access` block the client uses), and the invitation e-mail without "link" and "copy" (.agents/rules/i18n-vi.md).
+  overrides: {
+    '@nocobase/app-plugin-agents': { access: agentsViOverrides.access },
+    '@nocobase/app-plugin-users': {
+      invitationEmail: {
+        validity:
+          'Mở liên kết để đặt tên và mật khẩu. Liên kết chỉ dùng được một lần, đến {{date}}.',
+        fallback:
+          'Nếu liên kết không mở được, hãy sao chép nó vào trình duyệt:',
+      },
     },
   },
 };
