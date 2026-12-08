@@ -35,6 +35,8 @@ const agentsViOverrides = {
       personal_one: '{{count}} runner cá nhân đang trực tuyến',
       personal_other: '{{count}} runner cá nhân đang trực tuyến',
       noneOnline: 'Hiện tại không có runner nào trực tuyến',
+      both: 'Dùng chung {{team}}, cá nhân {{personal}}',
+      personalOnly: 'Chỉ có runner cá nhân',
     },
     state: {
       unreported: 'Không có runner',
@@ -177,6 +179,25 @@ const agentsViOverrides = {
   },
   runtimes: {
     lastSeen: 'Hoạt động lần cuối {{time}}',
+    toolSlots: {
+      label: 'Giới hạn theo từng công cụ lập trình',
+      hint: 'Số lượt chạy tối đa của mỗi công cụ lập trình cùng lúc, ví dụ ít hơn với công cụ có gói đăng ký chỉ cho vài phiên. Để trống một ô thì công cụ đó chỉ bị giới hạn bởi tổng số lượt chạy cùng lúc.',
+      inputLabel: 'Số lượt chạy {{tool}} cùng lúc',
+      overTotal:
+        'Giới hạn của {{tools}} cao hơn tổng số lượt chạy cùng lúc ({{slots}}): thực tế chỉ chạy tối đa {{slots}} lượt cùng lúc.',
+      noneChecked: 'Hãy chọn công cụ lập trình ở trên để đặt giới hạn.',
+    },
+    toolTable: {
+      limit: 'Cùng lúc',
+    },
+    detail: {
+      general: 'Chung',
+      version: 'Phiên bản {{version}}',
+      toolsDescription:
+        'Các công cụ lập trình runner báo cáo. Việc của công cụ đang tắt, chưa đăng nhập hoặc hết hạn mức sẽ không được giao cho runner này.',
+      readOnly: 'Chỉ chủ sở hữu mới đổi được runner này.',
+      owner: 'Chủ sở hữu: {{name}}',
+    },
     columns: {
       version: 'Phiên bản',
       lastSeen: 'Hoạt động lần cuối',
@@ -246,6 +267,10 @@ const agentsViOverrides = {
       offHint: 'Tắt: công việc cho công cụ này không được gửi tới runner này.',
     },
     trust: {
+      label: 'Dùng cho ai',
+      team: 'Dùng chung',
+      teamHint:
+        'Việc của mọi người đều chạy được trên runner này, kèm biến và bí mật của họ. Dành cho máy chủ hoặc máy ảo dùng chung.',
       isolationHint:
         'Với cả runner cá nhân lẫn dùng chung, hãy chạy runner trong máy ảo hoặc môi trường cô lập: Agent có toàn quyền truy cập và runner không phải hộp cát.',
       ownerOnlyHint:
