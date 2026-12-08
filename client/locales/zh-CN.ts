@@ -503,6 +503,7 @@ const zhCN: AppResource = {
         companyUpdate: '修改公司',
         settingsUpdate: '修改会计设置',
         chartLoad: '加载科目表',
+        aiReportRead: 'AI 助手读取报表',
         accountMerge: '合并科目',
         reconcile: '将付款与发票核销',
         unreconcile: '取消付款核销',
@@ -6071,6 +6072,13 @@ const zhCN: AppResource = {
       section: 'AI 助手',
       settings: 'AI 助手',
       actions: { use: '使用 AI 助手' },
+    },
+    // The business actions an AI agent may be given (the report commands of the command line).
+    userAction: { group: '用户', title: '读取用户列表' },
+    reportAction: {
+      group: '会计报表',
+      title: '读取会计报表',
+      description: '代理以提问者的权限读取会计报表(总账、试算平衡表、账龄、财务报表),不能修改任何数据。',
     },
   },
   // The words of the submission queue's notice types (System settings › Thông báo).

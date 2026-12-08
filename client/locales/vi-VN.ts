@@ -459,6 +459,7 @@ const viVN: AppResource = {
         companyUpdate: 'Sửa công ty',
         settingsUpdate: 'Sửa cài đặt kế toán',
         chartLoad: 'Nạp sơ đồ tài khoản',
+        aiReportRead: 'Trợ lý AI đọc báo cáo',
         accountMerge: 'Gộp tài khoản',
         reconcile: 'Đối trừ thanh toán với hoá đơn',
         unreconcile: 'Gỡ đối trừ thanh toán',
@@ -6461,6 +6462,14 @@ const viVN: AppResource = {
       section: 'Trợ lý AI',
       settings: 'Trợ lý AI',
       actions: { use: 'Dùng trợ lý AI' },
+    },
+    // The business actions an AI agent may be given (the report commands of the command line).
+    userAction: { group: 'Người dùng', title: 'Xem danh sách người' },
+    reportAction: {
+      group: 'Báo cáo kế toán',
+      title: 'Đọc báo cáo kế toán',
+      description:
+        'Agent đọc các báo cáo kế toán (sổ cái, cân đối phát sinh, tuổi nợ, báo cáo tài chính) bằng quyền của người đang hỏi. Không sửa được gì.',
     },
   },
   // The words of the submission queue's notice types (System settings › Thông báo).

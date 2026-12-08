@@ -1,0 +1,485 @@
+import type { DatabaseConnection } from '@nocobase/db';
+import { z } from 'zod';
+
+import {
+  assetBalances,
+  assetDepreciationLedger,
+  assetRegister,
+} from '../accounting/reports/assets.js';
+import {
+  dayBook,
+  invalidEntries,
+  voucherBalance,
+} from '../accounting/reports/audit-books.js';
+import {
+  dimensionBalance,
+  financialRatios,
+  partySummary,
+  profitability,
+  type DimensionBalanceFilters,
+} from '../accounting/reports/analysis-b16.js';
+import {
+  computeVatReturn,
+  type VatInput,
+} from '../accounting/reports/vat-return.js';
+import type { AgingFilters } from '../accounting/reports/aging.js';
+import type { LedgerCheckFilters } from '../accounting/reports/ledger-check.js';
+import type { TaxStatementFilters } from '../accounting/reports/tax-statement.js';
+import type { TrialBalanceInput } from '../accounting/reports/trial-balance.js';
+import type {
+  PartyLedgerFilters,
+  AccountingReportService,
+} from '../accounting/reports/service.js';
+import {
+  reportContext,
+  type ReportContext,
+} from '../accounting/reports/shared.js';
+import type { ReportRunService } from '../accounting/financial/runs.js';
+import { dimensionRecords } from '../accounting/financial/presentation.js';
+import {
+  seedTt99,
+  statutoryTemplateName,
+} from '../accounting/financial/template.js';
+import type { RunFilters } from '../accounting/financial/engine.js';
+import type { DocumentRegistry } from '../documents/registry.js';
+import { StatementFiltersBase } from '../routes/accounting-financial.js';
+import {
+  BalanceBody,
+  DayBookBody,
+  DimensionBody,
+  InvalidBody,
+  PartyBody,
+  ProfitBody,
+  RatioBody,
+  VatBody,
+} from '../routes/accounting-reports-b16.js';
+import {
+  BalancesBody as AssetBalancesBody,
+  LedgerBody as AssetLedgerBody,
+  RegisterBody as AssetRegisterBody,
+} from '../routes/accounting-reports-assets.js';
+
+/**
+ * The accounting reports an AI assistant may read (`.agents/rules/agents.md`, "AI đọc dữ liệu"). Each entry names one report the
+ * screens already have and the call that computes it: the AI layer adds an input in plain words, limits and an audit row, never
+ * a second way to compute a figure. Adding a report for the AI is adding an entry here and its words in `catalog-words.ts`.
+ */
+
+/** The business action (`x-cli.action`) of every report command: the permission that opens the reports on the screens. */
+export const AI_REPORT_ACTION = 'accounting.reports/view';
+
+/** The most rows an answer to the AI holds, and the longest period of a report that lists lines. */
+export const AI_MAX_ROWS = 200;
+export const AI_MAX_DAYS = 366;
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u, 'YYYY-MM-DD');
+const id = z.string().min(1).max(64);
+const ids = z.array(id).max(200);
+const page = z.number().int().min(1).max(100_000).optional();
+const limit = z.number().int().min(1).max(AI_MAX_ROWS).optional();
+
+export interface AiReportDeps {
+  readonly reports: () => AccountingReportService;
+  readonly runs: () => ReportRunService;
+  readonly connection: () => DatabaseConnection;
+  readonly registry: () => DocumentRegistry;
+}
+
+export interface AiReportDefinition {
+  /** The command (`erp2 report <key>`) and the path (`/api/ai/reports/<key>`). */
+  readonly key: string;
+  /** The name of the chat tool. */
+  readonly tool: string;
+  /** The input the model or the command line supplies. */
+  readonly input: z.ZodType<Record<string, unknown>>;
+  /** Reports that list lines refuse a period longer than `AI_MAX_DAYS`; names the two ends of the period in the input. */
+  readonly range?: readonly [from: string, to: string];
+  readonly run: (deps: AiReportDeps, input: never) => Promise<unknown>;
+}
+
+const clean = <T extends Record<string, unknown>>(value: T): T =>
+  Object.fromEntries(
+    Object.entries(value).filter(([, item]) => item !== undefined),
+  ) as T;
+
+const context = (deps: AiReportDeps): Promise<ReportContext> =>
+  reportContext(deps.connection());
+
+/** The TT99 set is added the first time a statement of it is asked for, as the screens' routes do; what exists is never changed. */
+const seeded = new WeakSet<object>();
+async function ensureSeeded(deps: AiReportDeps): Promise<void> {
+  const connection = deps.connection();
+  if (seeded.has(connection)) return;
+  await connection.transaction((tx) => seedTt99(tx, null));
+  seeded.add(connection);
+}
+
+const statementInput = StatementFiltersBase;
+
+function define<S extends z.ZodType<Record<string, unknown>>>(
+  entry: Omit<AiReportDefinition, 'run' | 'input'> & {
+    input: S;
+    run: (deps: AiReportDeps, input: z.infer<S>) => Promise<unknown>;
+  },
+): AiReportDefinition {
+  return entry;
+}
+
+const statement = (
+  key: string,
+  tool: string,
+  report: 'balanceSheet' | 'profitAndLoss' | 'cashFlow' | 'grossNet',
+): AiReportDefinition =>
+  define({
+    key,
+    tool,
+    input: statementInput,
+    run: (deps, input) =>
+      deps.runs().read(report, undefined, clean(input) as RunFilters),
+  });
+
+const tt99 = (
+  key: string,
+  tool: string,
+  report: 'b01' | 'b02' | 'b03',
+): AiReportDefinition =>
+  define({
+    key,
+    tool,
+    input:
+      report === 'b03'
+        ? statementInput.extend({
+            method: z.enum(['indirect', 'direct']).optional(),
+          })
+        : statementInput,
+    run: async (deps, input) => {
+      const { method, ...filters } = input as {
+        method?: 'indirect' | 'direct';
+      };
+      await ensureSeeded(deps);
+      return deps
+        .runs()
+        .read(
+          'financialStatement',
+          statutoryTemplateName(report, method ?? 'indirect'),
+          clean(filters),
+        );
+    },
+  });
+
+export const AI_REPORTS: readonly AiReportDefinition[] = [
+  define({
+    key: 'general-ledger',
+    tool: 'accounting_general_ledger',
+    range: ['from', 'to'],
+    input: z
+      .object({
+        from: day,
+        to: day,
+        accounts: ids.optional(),
+        partyType: z.enum(['customer', 'supplier']).optional(),
+        parties: ids.optional(),
+        voucher: id.optional(),
+        againstVoucher: id.optional(),
+        costCenters: ids.optional(),
+        projects: ids.optional(),
+        groupBy: z.enum(['none', 'account', 'party', 'voucher']).optional(),
+        showCancelled: z.boolean().optional(),
+        showOpeningEntries: z.boolean().optional(),
+        page,
+        limit,
+      })
+      .strict(),
+    run: async (deps, { page: pageNo, limit: size, ...filters }) =>
+      deps.reports().generalLedger({
+        filters: clean(filters),
+        page: pageNo,
+        limit: size ?? AI_MAX_ROWS,
+      }),
+  }),
+  define({
+    key: 'party-ledger',
+    tool: 'accounting_party_ledger',
+    range: ['from', 'to'],
+    input: z
+      .object({
+        partyType: z.enum(['customer', 'supplier']),
+        from: day,
+        to: day,
+        parties: ids.optional(),
+        accounts: ids.optional(),
+        costCenters: ids.optional(),
+        projects: ids.optional(),
+        voucher: id.optional(),
+        showCancelled: z.boolean().optional(),
+        showOpeningEntries: z.boolean().optional(),
+        page,
+        limit,
+      })
+      .strict(),
+    run: async (deps, { page: pageNo, limit: size, ...filters }) =>
+      deps
+        .reports()
+        .partyLedger(clean(filters) as unknown as PartyLedgerFilters, {
+          page: pageNo,
+          limit: size ?? AI_MAX_ROWS,
+        }),
+  }),
+  define({
+    key: 'trial-balance',
+    tool: 'accounting_trial_balance',
+    input: z
+      .object({
+        fiscalYear: id.optional(),
+        from: day.optional(),
+        to: day.optional(),
+        costCenters: ids.optional(),
+        projects: ids.optional(),
+        showZeroValues: z.boolean().optional(),
+        showNetValues: z.boolean().optional(),
+        showGroupAccounts: z.boolean().optional(),
+        showOpeningEntries: z.boolean().optional(),
+        showUnclosedProfitLoss: z.boolean().optional(),
+      })
+      .strict(),
+    run: (deps, input) =>
+      deps.reports().trialBalance(clean(input) as unknown as TrialBalanceInput),
+  }),
+  define({
+    key: 'aging',
+    tool: 'accounting_aging',
+    input: z
+      .object({
+        accountType: z.enum(['receivable', 'payable']),
+        reportDate: day,
+        mode: z.enum(['summary', 'detail']).default('summary'),
+        ageingBasedOn: z
+          .enum(['dueDate', 'postingDate', 'supplierInvoiceDate'])
+          .optional(),
+        ranges: z
+          .array(z.number().int().min(1).max(100_000))
+          .max(10)
+          .optional(),
+        parties: ids.optional(),
+        costCenters: ids.optional(),
+        projects: ids.optional(),
+        customerGroup: id.optional(),
+        territory: id.optional(),
+        supplierGroup: id.optional(),
+        page,
+        limit,
+      })
+      .strict(),
+    run: (deps, { mode, page: pageNo, limit: size, ...filters }) => {
+      const paging = clean({ page: pageNo, limit: size ?? AI_MAX_ROWS });
+      const given = clean(filters) as unknown as AgingFilters;
+      return mode === 'detail'
+        ? deps.reports().agingDetail(given, paging)
+        : deps.reports().agingSummary(given, paging);
+    },
+  }),
+  define({
+    key: 'tax-statement',
+    tool: 'accounting_tax_statement',
+    range: ['from', 'to'],
+    input: z
+      .object({
+        kind: z.enum(['sales', 'purchase']),
+        from: day,
+        to: day,
+        parties: ids.optional(),
+        costCenters: ids.optional(),
+        projects: ids.optional(),
+        page,
+        limit,
+      })
+      .strict(),
+    run: (deps, { page: pageNo, limit: size, ...filters }) =>
+      deps
+        .reports()
+        .taxStatement(
+          clean(filters) as unknown as TaxStatementFilters,
+          clean({ page: pageNo, limit: size ?? AI_MAX_ROWS }),
+        ),
+  }),
+  define({
+    key: 'ledger-check',
+    tool: 'accounting_ledger_check',
+    input: z
+      .object({
+        from: day.optional(),
+        to: day.optional(),
+        partyType: z.enum(['customer', 'supplier']).optional(),
+        parties: ids.optional(),
+        accounts: ids.optional(),
+        voucher: id.optional(),
+        offset: z.number().int().min(0).max(1_000_000).optional(),
+        limit,
+      })
+      .strict(),
+    run: (deps, { offset, limit: size, ...filters }) =>
+      deps
+        .reports()
+        .ledgerCheck(
+          clean(filters) as unknown as LedgerCheckFilters,
+          clean({ offset, limit: size ?? AI_MAX_ROWS }),
+        ),
+  }),
+  statement('balance-sheet', 'accounting_balance_sheet', 'balanceSheet'),
+  statement('profit-and-loss', 'accounting_profit_and_loss', 'profitAndLoss'),
+  statement('cash-flow', 'accounting_cash_flow', 'cashFlow'),
+  statement('gross-net', 'accounting_gross_net_profit', 'grossNet'),
+  tt99('tt99-b01', 'accounting_tt99_b01', 'b01'),
+  tt99('tt99-b02', 'accounting_tt99_b02', 'b02'),
+  tt99('tt99-b03', 'accounting_tt99_b03', 'b03'),
+  define({
+    key: 'financial-statement',
+    tool: 'accounting_financial_statement',
+    input: statementInput.extend({ template: z.string().min(1).max(255) }),
+    run: async (deps, { template, ...filters }) => {
+      if (template.startsWith('TT99')) await ensureSeeded(deps);
+      return deps.runs().read('financialStatement', template, clean(filters));
+    },
+  }),
+  define({
+    key: 'vat-return',
+    tool: 'accounting_vat_return',
+    input: VatBody,
+    run: async (deps, body) =>
+      computeVatReturn(
+        await context(deps),
+        clean({
+          periodKind: body.periodKind,
+          year: body.year,
+          period: body.period,
+          costCenters: body.costCenters,
+          manual: body.manual,
+        }) as VatInput,
+      ),
+  }),
+  define({
+    key: 'day-book',
+    tool: 'accounting_day_book',
+    range: ['from', 'to'],
+    input: DayBookBody.extend({ limit }),
+    run: async (deps, body) =>
+      dayBook(
+        await context(deps),
+        clean({ ...body, limit: body.limit ?? 100 }),
+      ),
+  }),
+  define({
+    key: 'voucher-balance',
+    tool: 'accounting_voucher_balance',
+    input: BalanceBody,
+    run: async (deps, body) => voucherBalance(await context(deps), clean(body)),
+  }),
+  define({
+    key: 'invalid-entries',
+    tool: 'accounting_invalid_entries',
+    range: ['from', 'to'],
+    input: InvalidBody,
+    run: async (deps, body) => {
+      const types = deps
+        .registry()
+        .list()
+        .filter((type) => type.accounting)
+        .map((type) => ({ key: type.key, collection: type.collection }));
+      return invalidEntries(await context(deps), types, clean(body));
+    },
+  }),
+  define({
+    key: 'dimension-balance',
+    tool: 'accounting_dimension_balance',
+    input: DimensionBody,
+    run: async (deps, body) => {
+      const ctx = await context(deps);
+      const given = clean(body) as unknown as DimensionBalanceFilters;
+      return dimensionBalance(
+        ctx,
+        given,
+        await dimensionRecords(
+          ctx,
+          deps.connection(),
+          deps.registry(),
+          given.dimension,
+        ),
+      );
+    },
+  }),
+  define({
+    key: 'profitability',
+    tool: 'accounting_profitability',
+    input: ProfitBody,
+    run: async (deps, body) =>
+      profitability(await context(deps), clean(body) as never),
+  }),
+  define({
+    key: 'ratios',
+    tool: 'accounting_financial_ratios',
+    input: RatioBody,
+    run: async (deps, body) => {
+      await ensureSeeded(deps);
+      const ctx = await context(deps);
+      const runs = deps.runs();
+      return financialRatios(
+        ctx,
+        (report, filters) =>
+          runs.compute(
+            'financialStatement',
+            statutoryTemplateName(report, 'indirect'),
+            filters,
+          ) as never,
+        body,
+      );
+    },
+  }),
+  define({
+    key: 'party-summary',
+    tool: 'accounting_party_summary',
+    range: ['from', 'to'],
+    input: PartyBody.extend({ limit }),
+    run: async (deps, body) =>
+      partySummary(
+        await context(deps),
+        clean({ ...body, limit: body.limit ?? AI_MAX_ROWS }) as never,
+      ),
+  }),
+  define({
+    key: 'asset-register',
+    tool: 'accounting_asset_register',
+    input: AssetRegisterBody.extend({ limit }),
+    run: async (deps, { page: pageNo, limit: size, ...filters }) =>
+      assetRegister(
+        await context(deps),
+        clean(filters),
+        clean({ page: pageNo, limit: size ?? AI_MAX_ROWS }),
+      ),
+  }),
+  define({
+    key: 'asset-depreciation-ledger',
+    tool: 'accounting_asset_depreciation_ledger',
+    range: ['from', 'to'],
+    input: AssetLedgerBody.extend({ limit }),
+    run: async (deps, { page: pageNo, limit: size, ...filters }) =>
+      assetDepreciationLedger(
+        await context(deps),
+        clean(filters),
+        clean({ page: pageNo, limit: size ?? AI_MAX_ROWS }),
+      ),
+  }),
+  define({
+    key: 'asset-balances',
+    tool: 'accounting_asset_balances',
+    input: AssetBalancesBody.extend({ limit }),
+    run: async (deps, { page: pageNo, limit: size, ...filters }) =>
+      assetBalances(
+        await context(deps),
+        clean(filters),
+        clean({ page: pageNo, limit: size ?? AI_MAX_ROWS }),
+      ),
+  }),
+];
+
+export const aiReportByKey = (key: string): AiReportDefinition | undefined =>
+  AI_REPORTS.find((entry) => entry.key === key);

@@ -30,6 +30,8 @@ import SubmissionProvider from './submission.js';
 import UserAdminProvider from './user-admin.js';
 import BackgroundJobsProvider from './background-jobs.js';
 import AgentsAccessProvider from '../agents/access-provider.js';
+import AiReportsProvider from '../agents/reports-provider.js';
+import CliActionGateProvider from './cli-action-gate.js';
 import ConversationSharingProvider from './conversation-sharing.js';
 import type { ApplicationServiceProviderConstructor } from '@nocobase/app-server/application';
 
@@ -78,7 +80,12 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   BackgroundJobsProvider,
   // The AI assistant (.agents/rules/agents.md): the business-action levels (all `none`) and the directory of people.
   AgentsAccessProvider,
+  // The accounting reports as tools of the chat and commands of the command line (`.agents/rules/agents.md`); after the providers it reads.
+  AiReportsProvider,
   ConversationSharingProvider,
+  // Which business actions a command-line caller holds (`gate.set`): the report commands are offered by this. It was written with the
+  // runner but never listed here until the report commands needed it.
+  CliActionGateProvider,
 ];
 
 export default serviceProviders;

@@ -517,6 +517,7 @@ const enUS = {
         bankReconcile: 'Reconcile a bank transaction',
         bankUnreconcile: 'Undo a bank reconciliation',
         reportOutput: 'Export a report',
+        aiReportRead: 'AI assistant read a report',
         companyUpdate: 'Change the company',
         settingsUpdate: 'Change Accounts Settings',
         chartLoad: 'Load a chart of accounts',
@@ -6516,6 +6517,14 @@ const enUS = {
       section: 'AI assistant',
       settings: 'AI assistant',
       actions: { use: 'Use the AI assistant' },
+    },
+    // The business actions an AI agent may be given (the report commands of the command line).
+    userAction: { group: 'People', title: 'Read the list of people' },
+    reportAction: {
+      group: 'Accounting reports',
+      title: 'Read accounting reports',
+      description:
+        'The agent reads the accounting reports (ledgers, trial balance, ageing, statements) with the rights of the person who asked. It cannot change anything.',
     },
   },
   // The words of the submission queue's notice types (System settings › Thông báo).

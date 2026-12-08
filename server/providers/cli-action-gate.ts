@@ -3,12 +3,15 @@ import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { AI_REPORT_ACTION } from '../ai-reports/catalog.js';
+import { REPORT_ACCESS } from '../accounting/reports/shared.js';
+
 /**
  * The business actions the application's commands name (`x-cli.action`), each with the permission that grants it.
  * The command line offers a command only to a caller holding its action, so an action listed here is offered to
  * exactly those its permission admits; add an entry when a command this application registers names a new one.
  */
-const CLI_ACTIONS: Readonly<
+export const CLI_ACTIONS: Readonly<
   Record<
     string,
     { readonly resource: { type: string; id: string }; readonly action: string }
@@ -16,6 +19,11 @@ const CLI_ACTIONS: Readonly<
 > = {
   // The Users plugin's user scope commands (`user scope types`, `candidates`, `resolve`): Users · View.
   'user/read': { resource: { type: 'user', id: '*' }, action: 'read' },
+  // The accounting report commands (`erp2 report …`): the very permission the report screens and routes check, `accounting.reports` view.
+  [AI_REPORT_ACTION]: {
+    resource: { type: 'settings', id: REPORT_ACCESS.id },
+    action: 'view',
+  },
 };
 
 /**

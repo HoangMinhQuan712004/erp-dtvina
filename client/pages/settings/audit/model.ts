@@ -210,6 +210,7 @@ export const AUDIT_ACTIONS = {
     'accounting.companyUpdate',
     'accounting.settingsUpdate',
     'accounting.chartLoad',
+    'accounting.aiReportRead',
     'accounting.accountMerge',
     'accounting.reconcile',
     'accounting.unreconcile',
