@@ -40,6 +40,8 @@ const agentsViOverrides = {
       unreported: 'Không có runner',
     },
     enable: {
+      reportedBy_one: '{{count}} runner đang trực tuyến báo cáo: {{names}}.',
+      reportedBy_other: '{{count}} runner đang trực tuyến báo cáo: {{names}}.',
       noRunnerNow: 'Hiện tại không có runner nào có nó trực tuyến.',
       goodAtHint:
         'Agent điều phối quyết định những gì sẽ giao cho Agent này bằng những lời này. Nói những gì nó phù hợp và những gì nó không.',
@@ -82,7 +84,9 @@ const agentsViOverrides = {
       saved: 'Đã lưu agent mặc định của nhóm',
     },
   },
+
   agentTypes: {
+    runner: 'Runner',
     label: 'Loại agent',
     onlineHint:
       'Câu trả lời trong vài giây trên máy chủ thông qua dịch vụ mô hình. Không cần runner; nó không thể chạm vào mã.',
@@ -172,6 +176,18 @@ const agentsViOverrides = {
       'Runner không thể tiếp cận máy chủ lưu trữ trong khi chuẩn bị chạy.',
   },
   runtimes: {
+    lastSeen: 'Hoạt động lần cuối {{time}}',
+    columns: {
+      version: 'Phiên bản',
+      lastSeen: 'Hoạt động lần cuối',
+    },
+    status: {
+      updatePending: 'Runner đang chờ cập nhật',
+      pruning: 'Runner đang dọn dẹp kho chung',
+    },
+    upgrade: {
+      title: 'Có bản runner mới hơn cho {{name}}',
+    },
     quota: {
       runColumns: {
         agent: 'Agent',
@@ -179,6 +195,7 @@ const agentsViOverrides = {
       hint: 'Dấu tự xóa vào thời điểm đặt lại đã biết, hoặc khi công cụ báo lại còn hạn ngạch. Chỉ xóa thủ công sau khi xác nhận hạn ngạch đã được khôi phục. Chỉ chủ sở hữu runner và quản trị viên mới có thể xóa dấu.',
     },
     workspaces: {
+      oldRunner: 'Runner này chưa cung cấp lý do chẩn đoán',
       decision: {
         ownershipUnknown:
           'Không thể xác nhận: không thể xác minh quyền sở hữu của runner',
@@ -213,6 +230,10 @@ const agentsViOverrides = {
         'Runner này chưa nhận được loại việc này. Hãy cập nhật runner để bật tính năng.',
     },
     upgradeRequired: {
+      older:
+        'Runner phiên bản {{version}} dùng giao thức agent {{protocol}}; ứng dụng này cần giao thức {{required}}. Runner vẫn kết nối nhưng không nhận việc cho đến khi được cập nhật.',
+      latest:
+        'Ứng dụng này cung cấp runner phiên bản {{latest}}. Chạy lệnh sau trên máy của runner để cập nhật:',
       title: 'Runner này cần nâng cấp',
       newer:
         'Runner phiên bản {{version}} dùng giao thức agent {{protocol}}, khác giao thức {{required}} của ứng dụng này. Runner vẫn kết nối nhưng không nhận việc cho đến khi cập nhật lên bản runner mà ứng dụng này cung cấp.',
@@ -475,6 +496,11 @@ const agentsViOverrides = {
   },
   runWait: {
     reasons: {
+      updatePending: 'Runner đang chờ cập nhật; việc mới tạm dừng',
+      pruning: 'Runner đang dọn dẹp kho chung; việc mới tạm dừng',
+      toolNotInstalled: 'Không có runner nào đã kết nối cài công cụ này',
+      incompatible:
+        'Runner đã kết nối không hỗ trợ loại việc này; cần cập nhật runner',
       restricted: 'Chính sách của runner, thư mục hoặc hạn chế biến',
       noRunnerOnline: 'Không có runner trực tuyến',
       runnersOffline: 'Runner của nó đang ngoại tuyến',
