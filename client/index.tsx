@@ -10,7 +10,6 @@ import { createRoot } from 'react-dom/client';
 import { revealScrollbarsWhileScrolling } from './lib/scrollbar';
 import { installDomMarkers } from './lib/dom-markers';
 import { focusPanelsOpenedByTouch } from './lib/touch-dialog-focus';
-import { openPagesFromPushClicks } from './lib/push-open';
 import appRuntime from './runtime';
 import { AppStartupError } from './startup';
 import './styles.css';
@@ -28,8 +27,6 @@ revealScrollbarsWhileScrolling();
 // A dialog or sheet opened by a finger focuses its panel, not its first control (client/lib/touch-dialog-focus.ts).
 focusPanelsOpenedByTouch();
 installDomMarkers();
-// A push notification click opens its page even in a tab the push worker does not control (client/lib/push-open.ts).
-openPagesFromPushClicks();
 
 const root = createRoot(container);
 let app: ClientApplication | undefined;
