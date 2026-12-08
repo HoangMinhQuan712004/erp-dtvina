@@ -8,9 +8,11 @@ import { bearer, deviceAuthorization, username } from 'better-auth/plugins';
 
 /**
  * The command-line clients that may sign in through the browser (`deviceAuthorization()`): `nocobase-cli`, the id
- * `@nocobase/app-cli-client` sends unless a branded CLI names its own. Add the id of any other CLI that should sign in.
+ * `@nocobase/app-cli-client` sends unless a branded CLI names its own, and `erp2-cli`, the id of this application's own
+ * command line (`nocobase.cli.auth.clientId` in package.json, served to runners; .agents/rules/agents.md). Add the id
+ * of any other CLI that should sign in.
  */
-const CLI_CLIENT_IDS: readonly string[] = ['nocobase-cli'];
+const CLI_CLIENT_IDS: readonly string[] = ['nocobase-cli', 'erp2-cli'];
 
 // Select a named sender with passwordReset.mailer; defineAuthConfig retains AUTH_EMAIL_* for legacy inline senders.
 // Automatic recovery requires passwordReset.enabled: true; leave the switch absent for custom callback compatibility.

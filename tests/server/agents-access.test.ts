@@ -201,11 +201,23 @@ test('chatting needs "Dùng trợ lý AI": signed out 401, no permission 403, th
     ['POST', '/agents/conversations/x/switchAgent'],
     ['PATCH', '/agents/chatPreferences'],
     ['POST', '/agents/chatAttachments'],
+    // Outside the chat: retrying a run and confirming or running as oneself a run request queue a run of an agent.
+    ['POST', '/agents/runs/x/retry'],
+    ['POST', '/agents/runRequests/x/confirm'],
+    ['POST', '/agents/runRequests/x/runAsMe'],
   ] as const)
     expect(
       (await plain.fetch(path, write(method, {}))).status,
       `${method} ${path}`,
     ).toBe(403);
+  // A holder passes the gate on those routes too: the plugin answers (no such run), never the gate's 403.
+  for (const path of [
+    '/agents/runs/x/retry',
+    '/agents/runRequests/x/confirm',
+  ]) {
+    const status = (await holder.fetch(path, write('POST', {}))).status;
+    expect([401, 403]).not.toContain(status);
+  }
   // Past the gate the plugin answers for itself (no model, so not 201), never with the gate's 403.
   const held = (await holder.fetch(url, write('POST', {}))).status;
   expect([401, 403]).not.toContain(held);

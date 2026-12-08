@@ -80,6 +80,10 @@ the runtime stage with `--no-install-recommends`, about 300 MB. Without them a P
 and the person can still download Word or Excel. Check with `soffice --version`, `pdfunite -v` and
 `fc-list | grep -i liberation`. The convert timeout is `PRINT_CONVERT_TIMEOUT_MS` (default 60000).
 
+## The runner and command-line tarballs (2026-12-08)
+
+The build packs two universal tarballs into `dist/runners` (`cli/plugins.ts`, `afterServerBuild`): the `erp2` command line and `nocobase-runner`. They carry no Node.js, so they add 15.7 MB (CLI 3.8, runner 11.9) to `dist/` and therefore to the image, and the app serves them at `/api/agents/dist/...` from `agents.dist.dir` (`server/config/agents.ts`). The pack step runs `npm install` for each product, so `pnpm build` and `scripts/deploy/build-image.sh` need the npm registry. `Dockerfile.dockerignore` keeps `dist/` whole, so nothing else changes in the image. Image size before 1.56 GB; after: see `.agents/rules/agents.md`, "Runner". Details: [agents.md](agents.md).
+
 ## Server start log
 
 `pnpm dev` owns the ready banner and public URL; `APP_SERVER_START_LOG=false` suppresses the underlying listener announcement through the `env` of `server/config/server.ts`. Keep that mapping when editing deployment environment settings. Request starts, request headers and config diagnostics use DEBUG; the normal INFO output contains completion summaries. See the shared application development Skill for hosted logging and upgrade limits.

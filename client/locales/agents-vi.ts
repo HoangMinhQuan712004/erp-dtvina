@@ -191,7 +191,7 @@ const agentsViOverrides = {
     loadFailed: 'Không thể tải runner',
     emptyTitle: 'Chưa có runner nào được kết nối',
     emptyDescription:
-      'Sau khi một Runner được kết nối, các agent chạy trên đó sẽ nhận việc bằng công cụ lập trình của Runner.',
+      'Sau khi kết nối một runner, các agent sẽ nhận việc trên đó bằng công cụ lập trình của runner.',
     noneConnected: 'Không có runner nào được kết nối.',
     revokedList_one: '{{count}} đã thu hồi runner',
     revokedList_other: '{{count}} đã thu hồi runner',
@@ -202,24 +202,24 @@ const agentsViOverrides = {
     },
     variables: {
       description:
-        'Các biến mà nó cung cấp để chạy lấy chúng từ runner, theo tên; các giá trị vẫn còn trên máy. Đặt một cái ở đó với `nocobase-runner env set NAME` hoặc chuyển nó bằng `--pass-env NAME`.',
-      none: 'Không: một lần chạy lấy một biến từ runner không thành công ở đây trước khi nó bắt đầu.',
+        'Các biến mà lượt chạy lấy từ runner, chỉ hiện tên; giá trị nằm trên máy runner. Đặt biến trên máy đó bằng `nocobase-runner env set NAME` hoặc chuyển qua bằng `--pass-env NAME`.',
+      none: 'Không có: lượt chạy cần một biến từ runner sẽ báo lỗi ở đây trước khi bắt đầu.',
       unknown:
-        'Không được báo cáo: nhân vật chạy của nó cũ hơn tính năng này. Cập nhật runner để xem chúng.',
+        'Chưa báo cáo: runner này cũ hơn tính năng này. Hãy cập nhật runner để xem.',
     },
     jobs: {
-      hint: 'Bản dựng và các bước khác mà ứng dụng này định cấu hình, chạy mà không cần mô hình. Báo cáo runner này: {{kinds}}.',
+      hint: 'Các bước dựng và việc khác do ứng dụng cấu hình, chạy mà không cần mô hình. Runner này báo hỗ trợ: {{kinds}}.',
       unsupported:
-        'Trình chạy của runner này không nhận công việc. Cập nhật runner để bật tính năng này.',
+        'Runner này chưa nhận được loại việc này. Hãy cập nhật runner để bật tính năng.',
     },
     upgradeRequired: {
       title: 'Runner này cần nâng cấp',
       newer:
-        'Trình chạy {{version}} của nó nói giao thức Agent {{protocol}}, mới hơn ứng dụng này (giao thức {{required}}). Nó vẫn được kết nối nhưng không chạy gì cho đến khi chạy một runner mà ứng dụng này phục vụ.',
+        'Runner phiên bản {{version}} dùng giao thức agent {{protocol}}, khác giao thức {{required}} của ứng dụng này. Runner vẫn kết nối nhưng không nhận việc cho đến khi cập nhật lên bản runner mà ứng dụng này cung cấp.',
       noLatest:
-        'Cài đặt runner nói giao thức {{required}} hoặc chạy runner này trên máy chủ của nó để cập nhật:',
+        'Cài runner dùng giao thức {{required}}, hoặc chạy lệnh sau trên máy của runner này để cập nhật:',
       reinstall:
-        'Trình chạy của nó không nói nó được cài đặt như thế nào. Cài đặt lại nó trên máy chủ của nó bằng lệnh từ Thêm runner.',
+        'Runner này không cho biết nó được cài bằng cách nào. Hãy cài lại trên máy của nó bằng lệnh ở hộp Thêm runner.',
     },
     tool: {
       offHint: 'Tắt: công việc cho công cụ này không được gửi tới runner này.',
@@ -234,37 +234,69 @@ const agentsViOverrides = {
     },
     share: {
       description:
-        'Các lần chạy của người khác sẽ chạy trong runner này, với các biến và bí mật của họ, đồng thời có thể đọc nội dung trên đó. Chỉ chia sẻ nó nếu điều đó tốt.',
+        'Lượt chạy của người khác sẽ chạy trên runner này, kèm biến và bí mật của họ, và agent đọc được mọi thứ trên máy. Chỉ chia sẻ khi bạn chắc chắn tin cậy những người đó.',
     },
     edit: {
-      slotsHint: 'Runner mất bao nhiêu lần cùng một lúc.',
+      slotsHint: 'Số việc runner chạy cùng lúc.',
     },
     revoke: {
       description:
-        'Á hậu của nó dừng lại ở yêu cầu tiếp theo và các lần chạy của nó quay trở lại hàng đợi. Để kết nối lại, hãy thêm lại runner.',
+        'Runner dừng ở yêu cầu kế tiếp và các lượt chạy nó đang giữ quay lại hàng đợi. Muốn kết nối lại, hãy thêm runner mới.',
     },
     delete: {
       description:
-        'Runner bị thu hồi sẽ bị xóa khỏi danh sách. Quá khứ của nó chạy ở lại.',
+        'Runner đã thu hồi sẽ bị xoá khỏi danh sách. Lịch sử các lượt chạy của nó vẫn được giữ.',
     },
   },
   connect: {
-    promptBody:
-      'Thiết lập máy này làm runner NocoBase. Hãy dùng máy ảo hoặc môi trường cô lập: Agent có toàn quyền truy cập và runner không phải hộp cát.\n\nKiểm tra có Node.js 24 trở lên và các công cụ lập trình sau đã được cài đặt và đăng nhập: {{tools}}. Dùng cách cài đặt chính thức của chúng, không dùng gói snap.\n\nChạy lệnh đăng ký dùng một lần này để cài runner và CLI của ứng dụng, đăng ký và cài dịch vụ nền của nó:\n{{command}}\n\nKhắc phục các sự cố thiết lập thường gặp: đảm bảo PATH của dịch vụ chứa các công cụ lập trình (kiểm tra which codex / which claude trong terminal cài đặt, rồi chạy lại nocobase-runner service install và khởi động lại dịch vụ); cấu hình proxy cần thiết cho việc tải xuống và cho dịch vụ; xử lý quyền cài đặt npm toàn cục bằng prefix thuộc người dùng hoặc trình quản lý phiên bản Node, không dùng sudo npm install.\n\nKết thúc bằng nocobase-runner status và xác nhận kết nối cùng các công cụ lập trình. Báo cho tôi các bước đăng nhập hoặc mạng còn lại cần tôi hoàn tất. Coi thông tin xác thực đăng ký là bí mật và không đưa vào báo cáo.',
     title: 'Thêm runner',
     description:
-      'Chạy lệnh dưới đây trên máy đã cài công cụ lập trình: máy chủ, máy ảo hoặc thiết bị của riêng bạn. Agent chạy ở đó với toàn quyền của người dùng chạy Runner, có thể đọc và đổi mọi thứ người dùng đó đọc và đổi được, kể cả khoá SSH và thông tin đăng nhập khác. Runner không phải ranh giới bảo mật: hãy chạy nó bằng một người dùng riêng, trong container hoặc máy ảo.',
-    run: 'Chạy cái này trên máy chủ đó. Nó tải xuống runner (nocobase-runner) và CLI của ứng dụng này từ ứng dụng này, đăng ký runner và khởi động nó khi đăng nhập:',
+      'Chạy lệnh dưới đây trên máy đã cài công cụ lập trình: máy riêng, máy ảo hoặc thiết bị của bạn. Agent chạy ở đó với toàn quyền của người dùng chạy runner, đọc và sửa được mọi thứ người đó đọc và sửa được, kể cả khoá SSH và thông tin đăng nhập khác. Runner không phải ranh giới bảo mật: hãy chạy nó bằng một người dùng riêng, trong container hoặc máy ảo, không dùng máy làm việc chính.',
+    run: 'Chạy lệnh này trên máy đó. Lệnh tải runner (nocobase-runner) và công cụ dòng lệnh erp2 từ ứng dụng này, đăng ký runner rồi khởi động runner mỗi khi máy đăng nhập:',
+    nodeRequired:
+      'Máy cần Node.js 24 trở lên (kiểm tra bằng node --version). Nếu thiếu, lệnh sẽ dừng và chỉ cách cài.',
+    installed:
+      'Đã cài sẵn nocobase-runner? Chỉ cần đăng ký nó với ứng dụng này:',
     tokenOnce:
-      'Lệnh mang thông tin xác thực một lần cho runner "{{trust}}". Nó hoạt động một lần, cho đến {{time}}.',
+      'Lệnh mang mã đăng ký dùng một lần cho runner "{{trust}}". Mã dùng được một lần, hết hạn lúc {{time}}.',
     after:
-      'Trong vài giây, runner xuất hiện trong danh sách, với mỗi công cụ mã hóa được tìm thấy…',
+      'Vài giây sau, runner hiện trong danh sách cùng các công cụ lập trình nó tìm thấy. Công cụ nào báo chưa đăng nhập thì đăng nhập ngay trên máy đó (ví dụ gõ claude hoặc codex).',
+    tokenTools: 'Công cụ lập trình: {{tools}}.',
+    tools: 'Công cụ lập trình',
     toolsHint:
       'Runner này chỉ nhận việc của các công cụ đã chọn. Bạn đổi lại được bất cứ lúc nào ở trang Runner.',
+    toolsRequired: 'Chọn ít nhất một công cụ lập trình.',
+    slots: 'Số lượt chạy cùng lúc tối đa',
     slotsHint:
-      'Số việc Runner chạy cùng lúc. Bạn đổi lại được bất cứ lúc nào ở trang Runner.',
-    nodeRequired:
-      'Máy cần Node.js 24 trở lên (kiểm tra bằng node --version). Lệnh sẽ dừng và chỉ cách cài nếu thiếu.',
+      'Số việc runner chạy cùng lúc. Bạn đổi lại được bất cứ lúc nào ở trang Runner.',
+    tokenSlots: 'Số lượt chạy cùng lúc tối đa: {{slots}}.',
+    tokenToolSlots: 'Giới hạn theo từng công cụ lập trình: {{limits}}.',
+    advanced: 'Nâng cao: giới hạn theo từng công cụ lập trình',
+    createCredential: 'Tạo lệnh cài đặt',
+    connected: '{{name}} đã kết nối.',
+    done: 'Xong',
+    manual: 'Hoặc tự cài đặt',
+    promptTitle: 'Nhờ agent cài giúp',
+    promptCopy: 'Sao chép lời nhắc cho agent',
+    promptShow: 'Xem lời nhắc',
+    promptHide: 'Ẩn lời nhắc',
+    promptHint:
+      'Sao chép lời nhắc này cho một agent (Claude Code, Codex…) đang chạy trên máy đích, agent sẽ làm các bước bên dưới thay bạn. Lời nhắc chứa mã đăng ký dùng một lần: chỉ đưa cho đúng agent đó.',
+    windowsPowerShell:
+      '1. Cài WSL: chạy lệnh sau trong PowerShell, rồi khởi động lại Windows:',
+    windowsUbuntu:
+      '2. Mở Ubuntu (WSL) và chạy lệnh Linux bên dưới. Node.js và các công cụ lập trình cũng phải cài bên trong Ubuntu, không cài ở Windows.',
+    windowsNetwork:
+      'Nếu WSL không ra được internet, hãy bật chế độ mạng phản chiếu (mirrored networking) cho WSL.',
+    promptWindows:
+      'TRƯỚC TIÊN, kiểm tra xem bạn có đang chạy bên trong WSL Ubuntu hay không. Nếu KHÔNG, hãy DỪNG LẠI: không chạy lệnh cài đặt hay đăng ký nào. Báo người dùng chạy wsl --install trong PowerShell, khởi động lại Windows, mở agent bên trong WSL Ubuntu rồi chạy lại lời nhắc này. CHỈ khi đã ở trong WSL Ubuntu mới làm tiếp các bước bên dưới. Cài cả Node.js và các công cụ lập trình bên trong WSL. Nếu WSL không ra được internet, hãy bật chế độ mạng phản chiếu.\n\n',
+    promptBody:
+      'Hãy thiết lập máy này làm runner của ứng dụng. Chỉ dùng máy ảo hoặc môi trường cô lập: agent có toàn quyền và runner không phải hộp cát.\n\nKiểm tra máy có Node.js 24 trở lên và các công cụ lập trình sau đã cài và đăng nhập: {{tools}}. Dùng cách cài chính thức của từng công cụ, không dùng gói snap.\n\nChạy lệnh đăng ký dùng một lần dưới đây để cài runner và công cụ dòng lệnh của ứng dụng, đăng ký và cài dịch vụ chạy nền:\n{{command}}\n\nNếu gặp sự cố thường gặp: bảo đảm PATH của dịch vụ có các công cụ lập trình (kiểm tra which codex hoặc which claude trong terminal, rồi chạy lại nocobase-runner service install và khởi động lại dịch vụ); cấu hình proxy nếu việc tải về hoặc dịch vụ cần; xử lý quyền cài npm toàn cục bằng prefix của người dùng hoặc trình quản lý phiên bản Node, không dùng sudo npm install.\n\nKết thúc bằng nocobase-runner status và xác nhận runner đã kết nối cùng các công cụ lập trình. Cho tôi biết những bước đăng nhập hoặc mạng còn lại tôi phải tự làm. Mã đăng ký là bí mật, đừng ghi vào báo cáo.',
+    system: {
+      macos: 'macOS',
+      linux: 'Linux',
+      windows: 'Windows (WSL)',
+    },
   },
   chat: {
     availability: {

@@ -18,7 +18,11 @@ export const ASSISTANT_ACCESS = {
   actions: ['use'],
 } as const;
 
-/** The plugin's writes that start a chat, send into it, change who answers it or attach a file to it. */
+/**
+ * The plugin's writes that start a chat, send into it, change who answers it or attach a file to it, and the routes
+ * outside the chat that queue a run of an agent. Runner agents are covered like the application's own: they share these
+ * routes, and an agent's `chatRoles` (all members by default; the plugin offers no default to set) does not replace this.
+ */
 const GATED: readonly { readonly method: string; readonly path: RegExp }[] = [
   { method: 'POST', path: /\/agents\/conversations$/u },
   {
@@ -28,6 +32,11 @@ const GATED: readonly { readonly method: string; readonly path: RegExp }[] = [
   { method: 'PATCH', path: /\/agents\/conversations\/[^/]+\/config$/u },
   { method: 'PATCH', path: /\/agents\/chatPreferences$/u },
   { method: 'POST', path: /\/agents\/chatAttachments$/u },
+  // Ways outside the chat to make an agent run (audited 2026-12-08, beta.26): retrying a run queues the same input
+  // again, so a person who lost the permission cannot restart an old run; confirming or running as oneself a run
+  // request (work given to an agent by a subject the application registers; none today) queues the run.
+  { method: 'POST', path: /\/agents\/runs\/[^/]+\/retry$/u },
+  { method: 'POST', path: /\/agents\/runRequests\/[^/]+\/(confirm|runAsMe)$/u },
 ];
 
 export const isGatedChatRequest = (method: string, pathname: string): boolean =>
