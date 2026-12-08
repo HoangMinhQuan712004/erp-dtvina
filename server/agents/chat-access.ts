@@ -46,8 +46,8 @@ export const assistantAccessMiddleware = defineHttpMiddleware<Application>({
         return next();
       const signedIn = app.container.resolve(authenticationToken).required();
       const withAuthz = app.container.resolve(authorizationToken).middleware();
-      return signedIn(context as never, () =>
-        withAuthz(context as never, async () => {
+      return signedIn(context as never, async () => {
+        await withAuthz(context as never, async () => {
           const access = (
             context.var as unknown as { authz: AuthorizationContext }
           ).authz;
@@ -56,8 +56,8 @@ export const assistantAccessMiddleware = defineHttpMiddleware<Application>({
             action: 'use',
           });
           await next();
-        }),
-      );
+        });
+      });
     });
   },
 });
