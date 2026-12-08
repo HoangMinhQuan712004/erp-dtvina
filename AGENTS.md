@@ -170,6 +170,7 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/i18n-vi.md](.agents/rules/i18n-vi.md)                     | Any user-visible text in Vietnamese: the words that may stay English, the Vietnamese name of each business term, the scans                                           |
 | [.agents/rules/record-layout.md](.agents/rules/record-layout.md)         | Any screen or table that shows one record or its lines (read FIRST, it wins over older rules): head, tabs, no folds, files/comments tabs, property column, keep-list |
 | [.agents/rules/line-details.md](.agents/rules/line-details.md)           | Any table whose line has more than its columns: the sub-line, the side detail panel, the phone sheet; never a strip under the row                                    |
+| [.agents/rules/agents.md](.agents/rules/agents.md) | The AI assistant: ✦, who may chat, model services |
 | [.agents/rules/performance.md](.agents/rules/performance.md)             | Before building any page, list, form, report or endpoint: the optimisation methods, their tools and guard tests, the budget                                          |
 
 ## Visible and manageable role assignments

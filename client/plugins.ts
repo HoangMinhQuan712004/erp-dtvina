@@ -17,6 +17,7 @@ import notification from '@nocobase/app-plugin-notification/client';
 import scheduler from '@nocobase/app-plugin-scheduler/client';
 import file from '@nocobase/app-plugin-file/client';
 import notificationWebPush from '@nocobase/app-plugin-notification-web-push/client';
+import agents from '@nocobase/app-plugin-agents/client';
 
 const auditLabels = defineClientPlugin({
   packageName: '@nocobase/audit',
@@ -62,6 +63,10 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   scheduler(),
   foundation(),
   notificationWebPush(),
+  // AI assistant (.agents/rules/agents.md). Registering it files Agent, Models, Runtimes, Skills and Usage under System
+  // settings › AI by itself (`settingsRoutes` in settings-navigation.md is not an option of beta.26). The ✦ button is
+  // gated by the application's own header action override (`client/header-actions.ts`).
+  agents(),
 ]);
 
 export default clientPlugins;

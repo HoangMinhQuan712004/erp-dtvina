@@ -1,4 +1,4 @@
-import { AppLayoutProviders } from '@nocobase/app-client';
+import { AppAsideOutlet, AppLayoutProviders } from '@nocobase/app-client';
 import { useSyncServerLocale } from '@nocobase/app-plugin-i18n/client';
 import {
   useInboxRefresh,
@@ -351,20 +351,25 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
                 {/* Application change (.agents/rules/inbox.md, "Focus and Esc after a record"): closing a record opened from
                 elsewhere puts focus back on the row that opened it, or on this region when that row is gone. */}
                 <ReturnFocus />
-                <main
-                  tabIndex={-1}
-                  className='app-brand-surface relative isolate min-w-0 flex-1 overflow-hidden outline-none'
-                >
-                  {/* Application change: the template's faint NocoBase watermark (`BrandWatermark`) is removed from the
+                {/* Application change (agents plugin): the content row holds the page and the plugins' aside (the Agent chat
+                  panel) side by side; `AppAsideOutlet` renders nothing when no plugin has an aside open. See .agents/rules/agents.md. */}
+                <div className='flex min-h-0 min-w-0 flex-1'>
+                  <main
+                    tabIndex={-1}
+                    className='app-brand-surface relative isolate min-w-0 flex-1 overflow-hidden outline-none'
+                  >
+                    {/* Application change: the template's faint NocoBase watermark (`BrandWatermark`) is removed from the
                   page background at the owner's request. See .agents/rules/shell.md#brand-watermark. */}
-                  {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
+                    {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
             moved by the page's scrolling nor stretched by its height. */}
-                  <div className='h-full overflow-y-auto'>
-                    <RouteLeaveBoundary hidden={loading}>
-                      <Outlet />
-                    </RouteLeaveBoundary>
-                  </div>
-                </main>
+                    <div className='h-full overflow-y-auto'>
+                      <RouteLeaveBoundary hidden={loading}>
+                        <Outlet />
+                      </RouteLeaveBoundary>
+                    </div>
+                  </main>
+                  <AppAsideOutlet />
+                </div>
               </div>
             </AppSidebarProvider>
           </PageBreadcrumbProvider>

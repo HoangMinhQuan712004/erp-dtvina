@@ -18,6 +18,7 @@ import {
 import scheduler from '@nocobase/app-plugin-scheduler/server';
 import file from '@nocobase/app-plugin-file/server';
 import { defineWebPushPlugin } from '@nocobase/app-plugin-notification-web-push/server';
+import agents from '@nocobase/app-plugin-agents/server';
 import jobsRedis from '@erp2/app-plugin-jobs-redis/server';
 import concurrencyRedis from '@erp2/app-plugin-concurrency-redis/server';
 import queueRedis from '@erp2/app-plugin-queue-redis/server';
@@ -54,6 +55,7 @@ const serverPlugins: AppServerPlugins = defineServerPlugins([
   scheduler,
   foundation,
   notificationWebPush,
+  agents,
   jobsRedis,
   concurrencyRedis,
   queueRedis,

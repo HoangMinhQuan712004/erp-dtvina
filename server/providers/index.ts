@@ -29,6 +29,8 @@ import TableSettingsProvider from './table-settings.js';
 import SubmissionProvider from './submission.js';
 import UserAdminProvider from './user-admin.js';
 import BackgroundJobsProvider from './background-jobs.js';
+import AgentsAccessProvider from '../agents/access-provider.js';
+import ConversationSharingProvider from './conversation-sharing.js';
 import type { ApplicationServiceProviderConstructor } from '@nocobase/app-server/application';
 
 const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
@@ -74,6 +76,9 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   NotificationManagementProvider,
   NotificationSettingsProvider,
   BackgroundJobsProvider,
+  // The AI assistant (.agents/rules/agents.md): the business-action levels (all `none`) and the directory of people.
+  AgentsAccessProvider,
+  ConversationSharingProvider,
 ];
 
 export default serviceProviders;

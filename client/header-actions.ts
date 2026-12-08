@@ -5,6 +5,7 @@ import {
   type AppClientHeaderActionOverride,
 } from '@nocobase/app-client/plugins';
 
+import { AgentHeaderAction } from './agents/agent-header-action.js';
 import { InboxBell } from './layouts/components/inbox-bell.js';
 
 /**
@@ -22,4 +23,7 @@ export const headerActions: readonly AppClientHeaderActionDefinition[] =
  * `{ name: 'inbox', component: MyInboxButton }`.
  */
 export const headerActionOverrides: readonly AppClientHeaderActionOverride[] =
-  defineHeaderActionOverrides([]);
+  defineHeaderActionOverrides([
+    // Application change (.agents/rules/agents.md): ✦ only for someone with an agent to chat with, or who manages agents.
+    { name: 'agent', component: AgentHeaderAction },
+  ]);
