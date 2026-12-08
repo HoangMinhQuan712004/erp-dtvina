@@ -6914,6 +6914,7 @@ const viVN: AppResource = {
     '@nocobase/app-plugin-notification-in-app': pluginsVi.notificationInApp,
     // UX review 2026-11-21, F17: one term per concept ("Vai trò" for a permission set) and no mistranslations.
     '@nocobase/app-plugin-authorization': {
+      ...pluginsVi.authorization,
       sections: {
         administration: 'Hệ thống và công cụ',
         business: 'Nghiệp vụ',

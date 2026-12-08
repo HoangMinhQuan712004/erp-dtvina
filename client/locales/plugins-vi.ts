@@ -376,7 +376,7 @@ export const authentication = nest({
   'settings.methods.details': 'Chi tiết',
   'settings.methods.howToEnable': 'Cách bật',
   'settings.methods.noteRedeploy':
-    'Bật một cách đăng nhập nghĩa là đổi mã hoặc cấu hình rồi triển khai lại; cách cần bảng mới (xác thực hai yếu tố, passkey) còn cần một migration cơ sở dữ liệu. Trang này không lưu gì.',
+    'Bật một cách đăng nhập nghĩa là đổi mã hoặc cấu hình rồi triển khai lại; cách cần bảng mới (xác thực hai yếu tố, khoá truy cập) còn cần một migration cơ sở dữ liệu. Trang này không lưu gì.',
   'settings.methods.noteUsers':
     'Tắt người dùng, đặt lại mật khẩu hoặc đăng xuất họ khỏi mọi nơi từ trang chi tiết ở mục Người dùng.',
   'settings.methods.password.title': 'Mật khẩu',
@@ -398,7 +398,7 @@ export const authentication = nest({
   'settings.methods.twoFactor.title': 'Xác thực hai yếu tố',
   'settings.methods.twoFactor.description':
     'Nhập mã dùng một lần sau khi nhập mật khẩu',
-  'settings.methods.passkey.title': 'Passkey',
+  'settings.methods.passkey.title': 'Khoá truy cập',
   'settings.methods.passkey.description':
     'Đăng nhập bằng vân tay, khuôn mặt hoặc khoá bảo mật',
   'settings.signInPage.title': 'Trang đăng nhập hiện gì',
@@ -519,15 +519,15 @@ export const authentication = nest({
     'Không ai bị ép dùng: mỗi người tự cài cho mình trong Tài khoản và bảo mật.',
   'guide.twoFactor.after':
     'Ở Cách đăng nhập, dòng này hiện Bật, và Tài khoản và bảo mật có thêm phần Xác thực hai yếu tố.',
-  'guide.passkey.title': 'Bật passkey',
+  'guide.passkey.title': 'Bật khoá truy cập',
   'guide.passkey.description':
-    'Khi đã bật, mọi người thêm passkey (vân tay, khuôn mặt hoặc khoá bảo mật) trong Tài khoản và bảo mật, và trang đăng nhập có “Đăng nhập bằng passkey”. Việc này cần đổi mã, một migration cơ sở dữ liệu và triển khai lại: hãy đưa prompt bên dưới cho agent lập trình của bạn (Claude Code, Codex và tương tự, trong kho mã của ứng dụng). Trang này không lưu gì.',
+    'Khi đã bật, mọi người thêm khoá truy cập (vân tay, khuôn mặt hoặc khoá bảo mật) trong Tài khoản và bảo mật, và trang đăng nhập có “Đăng nhập bằng khoá truy cập”. Việc này cần đổi mã, một migration cơ sở dữ liệu và triển khai lại: hãy đưa prompt bên dưới cho agent lập trình của bạn (Claude Code, Codex và tương tự, trong kho mã của ứng dụng). Trang này không lưu gì.',
   'guide.passkey.note1':
-    'Passkey chỉ chạy qua HTTPS (trừ localhost); nếu không trình duyệt từ chối.',
+    'Khoá truy cập chỉ chạy qua HTTPS (trừ máy cục bộ); nếu không trình duyệt từ chối.',
   'guide.passkey.note2':
-    'Đổi tên miền sau khi triển khai sẽ làm mọi passkey đã thêm mất hiệu lực.',
+    'Đổi tên miền sau khi triển khai sẽ làm mọi khoá truy cập đã thêm mất hiệu lực.',
   'guide.passkey.after':
-    'Ở Cách đăng nhập, dòng này hiện Bật, trang đăng nhập có “Đăng nhập bằng passkey”, và Tài khoản và bảo mật có thêm phần Passkey.',
+    'Ở Cách đăng nhập, dòng này hiện Bật, trang đăng nhập có “Đăng nhập bằng khoá truy cập”, và Tài khoản và bảo mật có thêm phần Khoá truy cập.',
   'prompt.title': 'Prompt',
   'prompt.copy': 'Sao chép prompt',
   'prompt.label': 'Prompt cho agent lập trình của bạn',
@@ -578,24 +578,24 @@ export const authentication = nest({
   'prompt.twoFactor.tests':
     'Xác nhận Tài khoản và bảo mật có phần Xác thực hai yếu tố. Thêm test migration và test luồng đăng nhập, rồi chạy lint, typecheck, test và build.',
   'prompt.passkey.intro':
-    'Bật passkey trong ứng dụng NocoBase này (plugin chính thức passkey của Better Auth, từ gói @better-auth/passkey).',
+    'Bật khoá truy cập (passkey) trong ứng dụng NocoBase này (plugin chính thức passkey của Better Auth, từ gói @better-auth/passkey).',
   'prompt.passkey.add':
     "Cài @better-auth/passkey cùng phiên bản với better-auth. Trong server/config/auth.ts, thêm passkey từ @better-auth/passkey vào danh sách plugin với rpName {{appName}}, đọc rpID (tên máy) và origin từ app.publicOrigin thay vì ghi cứng; địa chỉ công khai là {{origin}}, nên hãy đặt app.publicOrigin bằng nó. Truyền schema: { passkey: { fields: { credentialID: 'credentialId' } } }, vì tên cột snake_case không viết lại được credentialID. Trong client/config/auth.ts, thêm passkeyClient từ @better-auth/passkey/client, giữ nguyên các plugin đang có.",
   'prompt.passkey.migration':
     'Thêm một migration trong database/main/migrations/ theo schema passkey của phiên bản đã cài (Skill có sẵn bản cho 1.7.21), lưu credentialID thành credentialId: tạo bảng passkey, kèm down. Không chạy migrate hay tạo schema của chính better-auth.',
   'prompt.passkey.account':
-    'Thêm phần Passkey vào Tài khoản và bảo mật (mở rộng trang hoặc thay bằng authentication({ accountSecurityComponentLoader })) để mọi người thêm, đổi tên và xoá passkey của mình.',
+    'Thêm phần Khoá truy cập vào Tài khoản và bảo mật (mở rộng trang hoặc thay bằng authentication({ accountSecurityComponentLoader })) để mọi người thêm, đổi tên và xoá khoá truy cập của mình.',
   'prompt.passkey.signIn':
-    'Thêm “Đăng nhập bằng passkey” vào trang đăng nhập (signIn.passkey).',
+    'Thêm “Đăng nhập bằng khoá truy cập” vào trang đăng nhập (signIn.passkey).',
   'prompt.passkey.tests':
-    'Xác nhận Tài khoản và bảo mật có phần Passkey và trang đăng nhập có nút passkey. Thêm test migration và chạy lint, typecheck, test và build.',
+    'Xác nhận Tài khoản và bảo mật có phần Khoá truy cập và trang đăng nhập có nút khoá truy cập. Thêm test migration và chạy lint, typecheck, test và build.',
   'prompt.doneMethod':
     'Khi xong, hãy cho tôi biết bạn đã sửa những tệp nào và cần lưu ý gì khi triển khai.',
   'sso.breadcrumb': 'Bật đăng nhập một lần hoặc đăng nhập mạng xã hội',
   'sso.title': 'Bật đăng nhập một lần (OIDC)',
   'sso.socialTitle': 'Bật đăng nhập mạng xã hội',
   'sso.description':
-    'Hãy tạo một ứng dụng ở nhà cung cấp danh tính, rồi đưa prompt bên dưới cho agent lập trình của bạn (Claude Code, Codex và tương tự, trong kho mã của ứng dụng). Client secret nằm trong biến môi trường của bản triển khai và không bao giờ nhập ở đây. Trang này không lưu gì.',
+    'Hãy tạo một ứng dụng ở nhà cung cấp danh tính, rồi đưa prompt bên dưới cho agent lập trình của bạn (Claude Code, Codex và tương tự, trong kho mã của ứng dụng). Khoá bí mật của ứng dụng nằm trong biến môi trường của bản triển khai và không bao giờ nhập ở đây. Trang này không lưu gì.',
   'sso.provider': 'Nhà cung cấp danh tính',
   'sso.other': 'Khác',
   'sso.id': 'Mã định danh',
@@ -607,7 +607,7 @@ export const authentication = nest({
   'sso.copy': 'Sao chép',
   'sso.copied': 'Đã sao chép',
   'sso.callbackHint':
-    'Nhập địa chỉ gọi lại này làm địa chỉ chuyển hướng trong trang quản trị nhà phát triển của {{name}}, và ghi lại client ID và client secret.',
+    'Nhập địa chỉ gọi lại này làm địa chỉ chuyển hướng trong trang quản trị nhà phát triển của {{name}}, và ghi lại ID khách và khoá bí mật của ứng dụng.',
   'sso.publicOriginMissing':
     'Chưa đặt app.publicOrigin nên địa chỉ gọi lại dùng địa chỉ bạn đang duyệt. Hãy xác nhận đó là địa chỉ công khai.',
   'sso.firstSignIn': '2. Lần đăng nhập đầu',
@@ -820,4 +820,377 @@ export const agentsExtra = nest({
     'Front matter phải gồm các cặp khoá và giá trị, chẳng hạn "name: my-skill".',
   'skills.frontMatter.reasons.mismatch':
     'name phải là tên thư mục chứa SKILL.md.',
+});
+
+/**
+ * The authorization plugin's pages are not registered (`authorization({ routes: false })`), but its permission editor and
+ * permission check are embedded by other plugins (the API keys pages). Only those words, and the shared messages, are here;
+ * the role, data rule and sharing pages' own words are left out.
+ */
+export const authorization = nest({
+  'actions.close': 'Đóng',
+  'dataTable.noResults': 'Không có kết quả',
+  'dataTable.sortAscending': 'Tăng dần',
+  'dataTable.sortDescending': 'Giảm dần',
+  'dataTable.sort': 'Sắp xếp',
+  'dataTable.sortBy': 'Sắp xếp theo',
+  'dataTable.filters': 'Bộ lọc',
+  'dataTable.filtersApplied': 'Bộ lọc · {{count}}',
+  'dataTable.selectPage': 'Chọn tất cả trên trang này',
+  'dataTable.hideColumn': 'Ẩn',
+  'dataTable.view': 'Hiển thị',
+  'dataTable.toggleColumns': 'Bật tắt cột',
+  'dataTable.selectedCount': 'Đã chọn {{selected}} trên {{total}} dòng.',
+  'dataTable.rowsPerPage': 'Số dòng mỗi trang',
+  'dataTable.pageOf': 'Trang {{page}} trên {{pageCount}}',
+  'dataTable.firstPage': 'Đến trang đầu',
+  'dataTable.previousPage': 'Đến trang trước',
+  'dataTable.nextPage': 'Đến trang sau',
+  'dataTable.lastPage': 'Đến trang cuối',
+  'formFeedback.field': 'Giá trị này bị từ chối. Hãy kiểm tra và thử lại.',
+  'formFeedback.invalid': 'Hãy kiểm tra các ô được tô sáng rồi thử lại.',
+  'formFeedback.failed':
+    'Không lưu được. Dữ liệu bạn nhập vẫn được giữ. Hãy thử lại.',
+  'formFeedback.network':
+    'Không kết nối được. Hãy kiểm tra kết nối rồi thử lại. Dữ liệu bạn nhập vẫn được giữ.',
+  'formFeedback.denied':
+    'Với quyền hiện tại, bạn không gửi được biểu mẫu này. Dữ liệu bạn nhập vẫn được giữ.',
+  'listFeedback.loading': 'Đang tải',
+  'listFeedback.empty': 'Chưa có dữ liệu',
+  'listFeedback.noResults': 'Không có kết quả',
+  'listFeedback.forbidden': 'Không có quyền truy cập',
+  'listFeedback.unauthenticated': 'Phiên đã hết hạn',
+  'listFeedback.failed': 'Không tải được danh sách',
+  'listFeedback.refreshFailed':
+    'Làm mới không thành công; đang hiện dữ liệu trước đó',
+  'listFeedback.retry': 'Thử lại',
+  'listFeedback.retrying': 'Đang thử lại…',
+  'listFeedback.clear': 'Xoá bộ lọc',
+  'listFeedback.signIn': 'Đăng nhập',
+  'status.loading': 'Đang tải',
+  'status.refreshing': 'Đang làm mới',
+  'pendingFeedback.working': 'Đang xử lý…',
+  'pendingFeedback.longWait':
+    'Việc này lâu hơn bình thường. Bạn có thể chờ tiếp.',
+  'settings.permissionManagement': 'Vai trò và quyền',
+  'settings.permissionManagementDescription':
+    'Đặt những gì mỗi vai trò được mở, được làm và dữ liệu được xem.',
+  'settings.rolesDescription':
+    'Chọn trang và thao tác mà mỗi vai trò được dùng.',
+  'settings.createRoleAction': 'Tạo',
+  'settings.deleteRole': 'Xoá vai trò',
+  'settings.deleteRoleHint':
+    'Xoá “{{name}}”? Thành viên sẽ mất các quyền do vai trò này cấp.',
+  'settings.roleKeyHint': 'Khoá vai trò không đổi được sau khi tạo.',
+  'settings.editRole': 'Sửa vai trò',
+  'settings.dataRules': 'Quy tắc dữ liệu',
+  'settings.dataRulesDescription':
+    'Đặt quyền truy cập bản ghi mặc định, quy tắc chia sẻ và hạn chế.',
+  'settings.noDataRules': 'Ứng dụng này chưa cài quy tắc dữ liệu nào.',
+  'settings.listChanged': 'Danh sách đã thay đổi. Hãy thử lại.',
+  'settings.unnamedPage': 'Trang chưa đặt tên ({{path}})',
+  'settings.keyConflict': 'Khoá vai trò này đã được dùng.',
+  'settings.userPermissions': 'Người dùng và tài khoản',
+  'settings.readUsers': 'Xem người dùng',
+  'settings.createUsers': 'Tạo người dùng',
+  'settings.updateUsers': 'Sửa người dùng',
+  'settings.assignRole': 'Gán vai trò',
+  'settings.identityConflict': 'Email hoặc tên đăng nhập này đã được dùng.',
+  'settings.signInAgain': 'Đăng nhập lại',
+  'settings.reload': 'Tải lại vai trò',
+  'settings.roles': 'Vai trò',
+  'settings.roleSearch': 'Tìm theo tên vai trò',
+  'settings.newRole': 'Vai trò mới',
+  'settings.roleName': 'Tên vai trò',
+  'settings.key': 'Khoá',
+  'settings.actions': 'Thao tác',
+  'settings.actionsFor': 'Thao tác cho {{name}}',
+  'settings.clear': 'Xoá bộ lọc',
+  'settings.save': 'Lưu',
+  'settings.cancel': 'Huỷ',
+  'settings.saving': 'Đang lưu…',
+  'settings.confirm': 'Xác nhận',
+  'settings.enable': 'Bật',
+  'settings.disable': 'Tắt',
+  'settings.revokeSessions': 'Thu hồi phiên đăng nhập',
+  'settings.saved': 'Đã lưu "{{name}}"',
+  'settings.required': 'Hãy nhập giá trị cho ô này',
+  'settings.protected': 'Được bảo vệ',
+  'settings.protectedHint':
+    'Vai trò này được bảo vệ. Chỉ các thay đổi được cho phép rõ ràng mới làm được.',
+  'settings.unsaved': 'Có thay đổi chưa lưu',
+  'settings.discardTitle': 'Bỏ thay đổi?',
+  'settings.discardHint': 'Các thay đổi chưa lưu của bạn sẽ mất.',
+  'settings.failed': 'Không hoàn tất được yêu cầu. Hãy thử lại.',
+  'settings.invalidRequest':
+    'Có giá trị không hợp lệ. Hãy kiểm tra dữ liệu nhập hoặc bộ lọc rồi thử lại.',
+  'settings.retry': 'Thử lại',
+  'settings.loading': 'Đang tải',
+  'settings.denied': 'Bạn không có quyền truy cập. Hãy liên hệ quản trị viên.',
+  'settings.missing': 'Bản ghi này không tồn tại hoặc đã bị xoá.',
+  'settings.conflict':
+    'Yêu cầu xung đột với dữ liệu hiện tại. Hãy xem bản ghi mới nhất rồi thử lại.',
+  'settings.sessionEnded': 'Phiên của bạn đã kết thúc. Hãy đăng nhập lại.',
+  'settings.access': 'Quyền truy cập',
+  'settings.pagesOutsideNavigation': 'Trang ngoài trình đơn',
+  'settings.permissionReadOnlyHint': 'Các quyền này chỉ để xem.',
+  'settings.noRecordScope': 'Dùng quy tắc mặc định',
+  'settings.copyOfRole': '{{name}} (bản sao)',
+  'settings.selectRole': 'Chọn một vai trò',
+  'settings.duplicateRole': 'Nhân bản thành vai trò mới',
+  'settings.rename': 'Đổi tên',
+  'settings.renameTitle': 'Đổi tên vai trò',
+  'settings.discardChanges': 'Bỏ thay đổi',
+  'settings.unrestrictedRole': 'Mọi quyền',
+  'settings.openPage': 'Mở trang',
+  'settings.escalation.roles':
+    'Ai tạo hoặc đổi được vai trò thì cấp được mọi quyền cho bất kỳ vai trò nào, kể cả vai trò của chính mình. Máy chủ không giới hạn họ trong những quyền họ đang có, nên chỉ cấp cho quản trị viên đáng tin cậy.',
+  'settings.escalation.users':
+    'Gán vai trò cho người dùng là cho họ mọi thứ vai trò đó cho phép, kể cả vai trò quản trị. Chỉ cấp cho quản trị viên đáng tin cậy.',
+  'settings.reviewAndSave': 'Xem lại và lưu',
+  'settings.unsavedCount_one': '{{count}} thay đổi chưa lưu',
+  'settings.unsavedCount_other': '{{count}} thay đổi chưa lưu',
+  'settings.unsavedCountRisky_one':
+    '{{count}} thay đổi chưa lưu · có quyền rủi ro cao',
+  'settings.unsavedCountRisky_other':
+    '{{count}} thay đổi chưa lưu · có quyền rủi ro cao',
+  'settings.review.title': 'Xem lại thay đổi',
+  'settings.review.description_one':
+    'Hãy kiểm tra thay đổi này trước khi lưu. Thành viên không được liệt kê: thêm hay bớt một người có hiệu lực ngay.',
+  'settings.review.description_other':
+    'Hãy kiểm tra {{count}} thay đổi này trước khi lưu. Thành viên không được liệt kê: thêm hay bớt một người có hiệu lực ngay.',
+  'settings.review.highRisk_one':
+    '{{count}} thay đổi cấp quyền rủi ro cao. Hãy chắc chắn mọi người trong vai trò này nên có quyền đó.',
+  'settings.review.highRisk_other':
+    '{{count}} thay đổi cấp quyền rủi ro cao. Hãy chắc chắn mọi người trong vai trò này nên có các quyền đó.',
+  'settings.review.role': 'Vai trò',
+  'settings.review.renamed': 'Đổi tên thành “{{name}}”',
+  'settings.review.other': 'Bộ lọc bản ghi đã đổi',
+  'settings.review.tabs.menus': 'Quyền mở trang',
+  'settings.review.tabs.objects': 'Thao tác',
+  'settings.review.tabs.settings': 'Cài đặt hệ thống',
+  'settings.review.added': 'Được phép',
+  'settings.review.removed': 'Đã gỡ',
+  'settings.review.scope': 'Phạm vi đã đổi',
+  'settings.review.ownerAction': '{{owner}} · {{action}}',
+  'settings.review.back': 'Quay lại sửa',
+  'settings.review.confirm': 'Xác nhận và lưu',
+  'settings.members.otherRoles': 'Vai trò khác',
+  'settings.members.checkPermissions': 'Kiểm tra quyền',
+  'settings.members.tab': 'Thành viên',
+  'settings.members.tabCount': 'Thành viên {{count}}',
+  'settings.members.description_one': '{{count}} thành viên giữ vai trò này.',
+  'settings.members.description_other': '{{count}} thành viên giữ vai trò này.',
+  'settings.members.empty': 'Chưa ai giữ vai trò này.',
+  'settings.members.member': 'Thành viên',
+  'settings.members.type': 'Loại',
+  'settings.members.add': 'Thêm thành viên',
+  'settings.members.addTitle': 'Thêm thành viên',
+  'settings.members.addDescription': 'Mỗi người bạn thêm giữ vai trò này ngay.',
+  'settings.members.search': 'Tìm theo tên',
+  'settings.members.noMatches': 'Không có kết quả khớp',
+  'settings.members.alreadyMember': 'Đã là thành viên',
+  'settings.members.addOne': 'Thêm',
+  'settings.members.addMember': 'Thêm {{name}}',
+  'settings.members.added': 'Đã thêm {{name}}',
+  'settings.members.remove': 'Gỡ',
+  'settings.members.removeMember': 'Gỡ {{name}}',
+  'settings.members.removed': 'Đã gỡ {{name}}',
+  'settings.members.keepOne': 'Vai trò này phải còn ít nhất một thành viên.',
+  'settings.members.immediate':
+    'Thêm và gỡ thành viên có hiệu lực ngay, không cần lưu.',
+  'settings.members.more':
+    'Đang hiện {{shown}} trên {{total}}. Hãy tìm kiếm để thu hẹp danh sách.',
+  'settings.keyPermissions.missing': 'Bạn không có: {{actions}}',
+  'settings.keyPermissions.settingsVisible':
+    'Khoá mở được trong Cài đặt hệ thống: {{pages}}.',
+  'settings.keyPermissions.settingsNoneVisible':
+    'Khoá không mở trang nào trong Cài đặt hệ thống.',
+  'settings.keyPermissions.selectedRecords': 'Bản ghi được chọn',
+  'settings.keyPermissions.recordsChosen': 'Bản ghi đã chọn: {{count}}',
+  'settings.permissionEditor.menusTab': 'Quyền mở trang',
+  'settings.permissionEditor.objectsTab': 'Thao tác',
+  'settings.permissionEditor.settingsTab': 'Cài đặt hệ thống',
+  'settings.permissionEditor.noMenus': 'Không có trang',
+  'settings.permissionEditor.emptyPage':
+    '“{{menu}}” được mở cho vai trò này, nhưng vai trò chưa xem được {{object}}, nên trang mở ra trống.',
+  'settings.permissionEditor.openView': 'Bật “{{action}}”',
+  'settings.permissionEditor.opensWith': 'Hiện cùng “{{action}}”',
+  'settings.permissionEditor.attention_one': '{{count}} trang cần chú ý',
+  'settings.permissionEditor.attention_other': '{{count}} trang cần chú ý',
+  'settings.permissionEditor.objects': 'Thao tác',
+  'settings.permissionEditor.search': 'Tìm đối tượng hoặc thao tác',
+  'settings.permissionEditor.clearSearch': 'Xoá tìm kiếm',
+  'settings.permissionEditor.noResults': 'Không có đối tượng hay thao tác khớp',
+  'settings.permissionEditor.empty':
+    'Ứng dụng này chưa khai báo thao tác nào. Các thao tác như “Xem khách hàng” được khai báo khi dựng một tính năng nghiệp vụ, rồi hiện ở đây để bật cùng một phạm vi dữ liệu.',
+  'settings.permissionEditor.objectEnabled': 'Bật {{enabled}} trên {{total}}',
+  'settings.permissionEditor.objectOff': 'Tắt',
+  'settings.permissionEditor.objectColumn': 'Đối tượng',
+  'settings.permissionEditor.viewColumn': 'Xem · phạm vi dữ liệu',
+  'settings.permissionEditor.operationsColumn': 'Thao tác',
+  'settings.permissionEditor.selectObject': 'Mọi thao tác trên {{object}}',
+  'settings.permissionEditor.selectGroup': 'Mọi thao tác trong {{group}}',
+  'settings.permissionEditor.selectAll': 'Mọi thao tác',
+  'settings.permissionEditor.quickAllHint':
+    'Bật mọi thao tác trừ các thao tác rủi ro cao',
+  'settings.permissionEditor.sameAsViewShort': 'Như quyền xem',
+  'settings.permissionEditor.groupEnabled':
+    'Bật {{enabled}} trên {{total}} đối tượng',
+  'settings.permissionEditor.objectsHint':
+    'Chọn một trang là bật các thao tác trang đó dùng; hãy chỉnh chúng ở đây. Chọn có hiệu lực ngay; bấm nhãn phạm vi để đổi phạm vi dữ liệu, và nhãn nét đứt nghĩa là giống quyền xem.',
+  'settings.permissionEditor.onlyEnabled': 'Chỉ hiện mục đang bật',
+  'settings.permissionEditor.sameAsView': 'Như quyền xem ({{scope}})',
+  'settings.permissionEditor.sameAsObjectView':
+    'Như quyền xem {{object}} ({{scope}})',
+  'settings.permissionEditor.needsView': 'Cần quyền xem {{object}}',
+  'settings.permissionEditor.scopeFor': 'Phạm vi dữ liệu của {{action}}',
+  'settings.permissionEditor.scopeForSlot': '{{action}}: {{scope}}',
+  'settings.permissionEditor.managed': 'Do ứng dụng quản lý',
+  'settings.permissionEditor.unrestrictedTitle': 'Mọi quyền (không hạn chế)',
+  'settings.permissionEditor.unrestrictedDescription':
+    'Vai trò này mở mọi trang và làm mọi thao tác trên mọi dữ liệu, kể cả các trang và thao tác thêm sau này. Không có gì để đặt.',
+  'settings.permissionEditor.confirmDisable_one':
+    'Tắt {{actions}} cũng tắt {{dependents}}, vì thao tác đó cần nó.',
+  'settings.permissionEditor.confirmDisable_other':
+    'Tắt {{actions}} cũng tắt {{dependents}}, vì các thao tác đó cần nó.',
+  'settings.permissionEditor.confirm': 'Tắt',
+  'settings.permissionEditor.confirmDisableTitle': 'Tắt luôn các mục này?',
+  'settings.permissionEditor.confirmRisky':
+    '“{{action}}” là thao tác rủi ro cao.',
+  'settings.permissionEditor.confirmRiskyTitle': 'Bật thao tác rủi ro cao?',
+  'settings.permissionEditor.confirmRiskyAction': 'Bật',
+  'settings.permissionEditor.dismiss': 'Bỏ qua',
+  'settings.permissionEditor.noticeScopeReset_one':
+    '{{actions}} lại theo phạm vi của quyền xem ({{view}}).',
+  'settings.permissionEditor.noticeScopeReset_other':
+    '{{actions}} lại theo phạm vi của quyền xem ({{view}}).',
+  'settings.permissionEditor.noticeAutoEnabled':
+    'Cũng đã bật {{actions}}, vì thao tác này cần chúng.',
+  'settings.permissionEditor.noticeStaysOff': '{{action}} vẫn tắt.',
+  'settings.permissionEditor.noticeTurnOnFirst_one':
+    'Nó cần {{actions}}, mà thao tác này không bao giờ tự bật. Hãy bật nó trước.',
+  'settings.permissionEditor.noticeTurnOnFirst_other':
+    'Nó cần {{actions}}, mà các thao tác này không bao giờ tự bật. Hãy bật chúng trước.',
+  'settings.permissionEditor.noticeManagedRequirement_one':
+    'Nó cần {{actions}}, do ứng dụng quản lý và không bật được ở đây.',
+  'settings.permissionEditor.noticeManagedRequirement_other':
+    'Nó cần {{actions}}, do ứng dụng quản lý và không bật được ở đây.',
+  'settings.permissionEditor.noticeManagedDependent_one':
+    'Không tắt gì cả: {{actions}} do ứng dụng quản lý và cần nó.',
+  'settings.permissionEditor.noticeManagedDependent_other':
+    'Không tắt gì cả: {{actions}} do ứng dụng quản lý và cần nó.',
+  'settings.permissionEditor.operationCount': '{{enabled}}/{{total}} thao tác',
+  'settings.permissionEditor.opensEmpty': 'Mở ra trống',
+  'settings.permissionEditor.defaultsAdded':
+    'Cũng cho phép {{actions}} với phạm vi mặc định.',
+  'settings.permissionEditor.adjustOperations': 'Chỉnh ở mục Thao tác',
+  'settings.permissionEditor.usedOn': 'Dùng ở: {{pages}}',
+  'settings.permissionEditor.notOnPage': 'Không dùng ở trang nào',
+  'settings.permissionEditor.missingPage':
+    'Vai trò này không mở được {{pages}}: các thao tác này chỉ chạy qua trang khác hoặc API.',
+  'settings.permissionEditor.sensitive': 'Nhạy cảm',
+  'settings.permissionEditor.highRisk': 'Rủi ro cao',
+  'settings.permissionEditor.settingsPageColumn': 'Trang cài đặt',
+  'settings.permissionEditor.settingsEntryColumn': 'Mở trang',
+  'settings.permissionEditor.settingsActionsColumn': 'Quản lý',
+  'settings.permissionEditor.searchSettings': 'Tìm trang cài đặt hoặc thao tác',
+  'settings.permissionEditor.settingsGroupEnabled':
+    'Mở {{enabled}} trên {{total}} trang',
+  'settings.permissionEditor.settingsVisible':
+    'Vai trò này thấy trong Cài đặt hệ thống: {{pages}}.',
+  'settings.permissionEditor.settingsNoneVisible':
+    'Vai trò này không thấy trang nào trong Cài đặt hệ thống. Chọn Mở trang để hiện một trang.',
+  'settings.permissionEditor.publicPage': 'Mọi người',
+  'settings.permissionEditor.searchPages': 'Tìm trang',
+  'settings.permissionEditor.onlyChecked': 'Chỉ hiện mục đã chọn',
+  'settings.permissionEditor.noMatchingPages': 'Không có trang khớp',
+  'settings.permissionEditor.groupChecked': 'Đã chọn {{checked}}/{{total}}',
+  'settings.permissionEditor.toggleGroup': 'Hiện hoặc ẩn {{group}}',
+  'settings.permissionEditor.usedOnLabel': 'Dùng ở',
+  'settings.permissionEditor.pageOpens': 'Vai trò này mở được trang này',
+  'settings.permissionEditor.pageClosed': 'Vai trò này không mở được trang này',
+  'settings.permissionEditor.tabChanges_one': '{{count}} thay đổi chưa lưu',
+  'settings.permissionEditor.tabChanges_other': '{{count}} thay đổi chưa lưu',
+  'settings.permissionEditor.humanOnly': 'Chỉ dành cho người',
+  'settings.permissionEditor.lapsed': 'Đã mất hiệu lực',
+  'settings.permissionEditor.otherOperations': 'Thao tác khác',
+  'settings.permissionCheck.key.title': 'API key',
+  'settings.permissionCheck.key.step': 'Khoá',
+  'settings.permissionCheck.key.disabled':
+    'Khoá này đã tắt: mọi yêu cầu gửi bằng nó đều bị từ chối.',
+  'settings.permissionCheck.key.expired':
+    'Khoá này đã hết hạn: mọi yêu cầu gửi bằng nó đều bị từ chối.',
+  'settings.permissionCheck.key.unbounded':
+    'Khoá làm được mọi việc mà các vai trò của người giữ nó cho phép.',
+  'settings.permissionCheck.key.bounded':
+    'Số thao tác khoá cho phép: {{count}}. Nó chỉ chạm tới những gì vai trò của người giữ và quy tắc dữ liệu cũng cho phép.',
+  'settings.permissionCheck.key.personless':
+    'Nó không hành động như một người: quyền mặc định và quy tắc chia sẻ thêm bản ghi tính theo “tôi” không thêm gì cho nó. Quy tắc hạn chế vẫn áp dụng.',
+  'settings.permissionCheck.key.objects':
+    '{{business}}: giới hạn ở các bản ghi được chọn ({{count}}).',
+  'settings.permissionCheck.key.stepUnbounded':
+    'Khoá không thu hẹp gì: các vai trò của người giữ quyết định.',
+  'settings.permissionCheck.key.stepMissing':
+    'Khoá không có thao tác này nên bị từ chối.',
+  'settings.permissionCheck.key.stepCovers': 'Khoá có thao tác này.',
+  'settings.permissionCheck.key.configured':
+    'Đã cấu hình cho {{scope}}: {{records}}.',
+  'settings.permissionCheck.key.reached': 'Hiện chạm tới: {{records}}.',
+  'settings.permissionCheck.key.recordsFailed':
+    'Không đọc được khoá hiện chạm tới những bản ghi nào trong số này. Hãy thử lại.',
+  'settings.permissionCheck.key.leftOut':
+    'Bị loại bởi vai trò và quy tắc dữ liệu bên dưới: {{records}}.',
+  'settings.permissionCheck.key.intersection':
+    'Các bản ghi nó chạm tới là những bản ghi khoá giữ lại mà vai trò và quy tắc dữ liệu bên dưới cũng chạm tới.',
+  'settings.permissionCheck.key.allRecords': 'mọi bản ghi',
+  'settings.permissionCheck.key.noRecords': 'không có bản ghi nào',
+  'settings.permissionCheck.key.chosen':
+    'bản ghi được chọn ({{count}}): {{ids}}',
+  'settings.permissionCheck.subjectKind': 'Ai',
+  'settings.permissionCheck.member': 'Một thành viên',
+  'settings.permissionCheck.title': 'Kiểm tra quyền',
+  'settings.permissionCheck.description':
+    'Kiểm tra quyền của một thành viên hoặc API key.',
+  'settings.permissionCheck.user': 'Người dùng',
+  'settings.permissionCheck.searchUser': 'Tìm người dùng theo tên hoặc email',
+  'settings.permissionCheck.noUsers': 'Không có người dùng khớp.',
+  'settings.permissionCheck.changeUser': 'Chọn người dùng khác',
+  'settings.permissionCheck.pickUser':
+    'Hãy chọn một người dùng để xem quyền của họ.',
+  'settings.permissionCheck.mode': 'Kiểm tra gì',
+  'settings.permissionCheck.all': 'Mọi quyền',
+  'settings.permissionCheck.one': 'Kiểm tra một thao tác',
+  'settings.permissionCheck.roles': 'Vai trò',
+  'settings.permissionCheck.noRoles': 'Người dùng này không giữ vai trò nào.',
+  'settings.permissionCheck.unrestricted':
+    'Người dùng này giữ một vai trò không hạn chế: mọi kiểm tra đều đạt.',
+  'settings.permissionCheck.allowed': 'Người dùng này được làm gì',
+  'settings.permissionCheck.nothing':
+    'Người dùng này không được làm gì có thể cấu hình.',
+  'settings.permissionCheck.withinScope': 'Trong một phạm vi dữ liệu',
+  'settings.permissionCheck.scopeTitle': 'Bản ghi người dùng này chạm tới',
+  'settings.permissionCheck.scopeConditions': 'Điều kiện:',
+  'settings.permissionCheck.fromRoles': 'từ {{roles}}',
+  'settings.permissionCheck.fromRules': 'từ quy tắc {{rules}}',
+  'settings.permissionCheck.tables': 'Bảng dữ liệu',
+  'settings.permissionCheck.object': 'Đối tượng',
+  'settings.permissionCheck.chooseObject': 'Chọn một đối tượng',
+  'settings.permissionCheck.action': 'Thao tác',
+  'settings.permissionCheck.chooseAction': 'Chọn một thao tác',
+  'settings.permissionCheck.can': 'Được “{{action}}” trên {{object}}',
+  'settings.permissionCheck.canWithin':
+    'Được “{{action}}” trên {{object}}, trong một phạm vi dữ liệu',
+  'settings.permissionCheck.cannot': 'Không được “{{action}}” trên {{object}}',
+  'settings.permissionCheck.stepRole': 'Vai trò',
+  'settings.permissionCheck.stepRoleBy': 'Được cho phép bởi',
+  'settings.permissionCheck.openRole': 'Mở vai trò này',
+  'settings.permissionCheck.stepRoleNone':
+    'Không vai trò nào của người dùng này cho phép.',
+  'settings.permissionCheck.step.defaultAccess': 'Quyền mặc định thêm',
+  'settings.permissionCheck.step.sharingRules': 'Quy tắc chia sẻ thêm',
+  'settings.permissionCheck.step.restrictionRules': 'Quy tắc hạn chế giới hạn',
+  'settings.permissionCheck.noRules': 'Không có quy tắc nào áp dụng.',
+  'settings.permissionCheck.notInstalled': 'Chưa cài trong ứng dụng này.',
+  'settings.permissionCheck.reasons': 'Chi tiết kỹ thuật',
 });

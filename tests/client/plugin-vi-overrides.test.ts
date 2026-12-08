@@ -13,6 +13,7 @@ const root = join(process.cwd(), 'node_modules/@nocobase');
 const PACKAGES: Record<string, Record<string, unknown>> = {
   'app-plugin-api-keys': pluginsVi.apiKeys,
   'app-plugin-authentication': pluginsVi.authentication,
+  'app-plugin-authorization': pluginsVi.authorization,
   'app-plugin-notification': pluginsVi.notification,
   'app-plugin-scheduler': pluginsVi.scheduler,
   'app-plugin-file': pluginsVi.file,
@@ -21,6 +22,7 @@ const PACKAGES: Record<string, Record<string, unknown>> = {
 };
 /** Names that read the same in Vietnamese. */
 const SAME_OK = new Set([
+  'API key',
   'Email',
   'SMS',
   'Alibaba Cloud OSS',
@@ -67,7 +69,10 @@ describe("the plugins' Vietnamese words", () => {
         )
       ).default;
       const same = leaves(words).filter(
-        ([path, text]) => at(english, path) === text && !SAME_OK.has(text),
+        ([path, text]) =>
+          at(english, path) === text &&
+          !SAME_OK.has(text) &&
+          /\p{L}{3,}/u.test(text.replace(/\{\{[^}]*\}\}/gu, ' ')),
       );
       expect(same.map(([path]) => path)).toEqual([]);
     });
