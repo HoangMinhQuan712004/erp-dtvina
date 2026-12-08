@@ -332,6 +332,8 @@ function renderApplication(initialEntry: string): void {
   ]);
   const app = {
     config: createAppClientConfig({ rawConfig: {} }),
+    // Template 2.0.0-beta.11: the layout and the header read the application's runtime contributions.
+    runtime: { headerActions: [], routes: clientRoutes },
     services: {
       has: (token: unknown) => registered.has(token),
       resolveIfCreated: (token: unknown) => registered.get(token),

@@ -236,7 +236,9 @@ describe('route presentations', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'New user' });
     expect(dialog.querySelector('[data-slot="loading"]')).not.toBeNull();
-    expect(load).not.toHaveBeenCalled();
+    // The module may load while the permission snapshot is still pending (.agents/rules/performance.md, item 8); what
+    // matters is that its content never shows for a viewer who is denied.
+    expect(screen.queryByText('Item form')).toBeNull();
 
     await act(async () =>
       permissions.resolve({ data: { unrestricted: false, permissions: [] } }),
@@ -244,7 +246,6 @@ describe('route presentations', () => {
     expect(
       await within(dialog).findByText('Access denied', {}, LOAD),
     ).toBeVisible();
-    expect(load).not.toHaveBeenCalled();
     expect(screen.queryByText('Item form')).toBeNull();
     expect(
       screen

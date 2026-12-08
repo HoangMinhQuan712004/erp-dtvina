@@ -126,8 +126,12 @@ const settings = {
   categories: {
     account: 'Tài khoản và quyền',
     business: 'Cấu hình nghiệp vụ',
+    automation: 'Quy trình và tự động hoá',
+    messages: 'Thông tin liên lạc',
     ai: 'AI',
+    data: 'Dữ liệu và tệp',
     system: 'Hệ thống',
+    other: 'Khác',
   },
   permissionManagementDescription:
     'Đặt những gì mỗi vai trò được mở, được làm và dữ liệu được xem.',
@@ -290,13 +294,14 @@ const settings = {
   back: 'Quay lại',
   navigation: 'Điều hướng cài đặt',
   personal: {
+    categories: { account: 'Tài khoản', integrations: 'Tích hợp' },
     title: 'Cài đặt cá nhân',
     navigation: 'Điều hướng cài đặt cá nhân',
     empty: 'Chưa có cài đặt cá nhân nào.',
     appearance: {
       title: 'Tuỳ chọn',
       description:
-        'Cùng lựa chọn Ngôn ngữ và Giao diện trong menu tài khoản; chỉ áp dụng cho bạn trên trình duyệt này.',
+        'Cùng lựa chọn Ngôn ngữ và Giao diện trong mục tài khoản; chỉ áp dụng cho bạn trên trình duyệt này.',
     },
   },
   copyOfRole: '{{name}} (bản sao)',
@@ -312,17 +317,17 @@ const settings = {
       'Gán vai trò cho người dùng là cấp cho họ mọi thứ vai trò đó cho phép, kể cả vai trò quản trị. Chỉ cấp quyền này cho quản trị viên đáng tin.',
   },
   permissionEditor: {
-    menusTab: 'Menu',
+    menusTab: 'Trang',
     objectsTab: 'Đối tượng nghiệp vụ',
     settingsTab: 'Cài đặt hệ thống',
     tabCount: '{{count}} / {{total}}',
-    noMenus: 'Không có menu',
+    noMenus: 'Không có trang',
     emptyPage:
       '“{{menu}}” đã được chọn, nhưng vai trò này chưa xem được {{object}}, nên trang mở ra trống.',
     openView: 'Bật “{{action}}”',
     opensWith: 'Hiện cùng với “{{action}}”',
-    attention_one: '{{count}} menu cần xem lại',
-    attention_other: '{{count}} menu cần xem lại',
+    attention_one: '{{count}} trang cần xem lại',
+    attention_other: '{{count}} trang cần xem lại',
     objects: 'Đối tượng nghiệp vụ',
     search: 'Tìm đối tượng hoặc thao tác',
     clearSearch: 'Xoá tìm kiếm',
@@ -341,7 +346,7 @@ const settings = {
     managed: 'Do ứng dụng quản lý',
     unrestrictedTitle: 'Toàn quyền (không giới hạn)',
     unrestrictedDescription:
-      'Vai trò này mở được mọi menu và làm được mọi thao tác trên mọi dữ liệu. Không có gì để đặt.',
+      'Vai trò này mở được mọi trang và làm được mọi thao tác trên mọi dữ liệu. Không có gì để đặt.',
     confirmDisable_one:
       'Tắt {{actions}} cũng tắt {{dependents}}, vì nó cần quyền này.',
     confirmDisable_other:

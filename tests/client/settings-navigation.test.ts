@@ -1,6 +1,7 @@
 import {
-  defineAppRoutes,
+  defineSystemSettingsRoutes,
   resolveAppClientContributions,
+  SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRegisteredRoute,
 } from '@nocobase/app-client/plugins';
 import { describe, expect, it } from 'vitest';
@@ -19,7 +20,7 @@ import {
 const componentLoader = async () => ({ default: () => null });
 const app = '@nocobase/app-template-default';
 
-function resolve(...extra: ReturnType<typeof defineAppRoutes>[]) {
+function resolve(...extra: ReturnType<typeof defineSystemSettingsRoutes>[]) {
   return resolveAppClientContributions([
     {
       packageName: app,
@@ -101,7 +102,7 @@ describe('System settings navigation', () => {
     const routes = resolve();
     expect(catalog(routes)).toEqual([
       [
-        'settingsAccount',
+        'systemSettings.account',
         [
           ['settingsUsers', '/settings/users'],
           ['settingsPermissions', '/settings/permissions'],
@@ -111,7 +112,7 @@ describe('System settings navigation', () => {
     const roles = find(routes, 'settingsPermissions');
     // Permission management has one tab, so without Roles the module is hidden.
     expect(catalog(routes, new Set([routeKey(roles)]))).toEqual([
-      ['settingsAccount', [['settingsUsers', '/settings/users']]],
+      ['systemSettings.account', [['settingsUsers', '/settings/users']]],
     ]);
     const denied = new Set(
       ['settingsUsers', 'settingsPermissions'].map((name) =>
@@ -125,9 +126,10 @@ describe('System settings navigation', () => {
 
   it('adds a later module with several views to its category without another sidebar entry', () => {
     const routes = resolve(
-      defineAppRoutes([
+      defineSystemSettingsRoutes([
         {
-          parent: 'settingsSystem',
+          parent: SYSTEM_SETTINGS_CATEGORIES.system,
+          kind: 'module',
           name: 'notificationManagement',
           navigation: {
             title: 'Notifications',
@@ -153,7 +155,7 @@ describe('System settings navigation', () => {
       '/settings/notifications/logs',
     );
     expect(catalog(routes).at(-1)).toEqual([
-      'settingsSystem',
+      'systemSettings.system',
       [['notificationManagement', '/settings/notifications/logs']],
     ]);
     expect(buildRouteNavigation(routes, new Set())).toHaveLength(1);
@@ -171,11 +173,11 @@ describe('System settings navigation', () => {
         routes: foundation,
       },
     ]).routes;
-    // The bare shell: only App Foundation, which only an unrestricted administrator may open.
+    // The bare shell: only Plugins (the foundation plugin's page), which only an unrestricted administrator may open.
     const menu = buildRouteNavigation(routes, new Set());
     expect(menu.map(({ route }) => route.name)).toEqual(['settingsHome']);
     expect(catalog(routes)).toEqual([
-      ['settingsSystem', [['foundation', '/foundation']]],
+      ['systemSettings.system', [['plugins', '/settings/plugins']]],
     ]);
     // The signed-in shell receives the tree filtered to its pages; empty categories keep their titles there.
     const signedIn = filterRouteTree(
@@ -183,10 +185,10 @@ describe('System settings navigation', () => {
       (route) => route.auth === 'required',
     );
     expect(catalog(signedIn)).toEqual([
-      ['settingsSystem', [['foundation', '/foundation']]],
+      ['systemSettings.system', [['plugins', '/settings/plugins']]],
     ]);
-    const page = find(routes, 'foundation');
-    expect(page.navigation?.description).toBe('nav.foundationDescription');
+    const page = find(routes, 'plugins');
+    expect(page.navigation?.description).toBeTruthy();
     expect(buildRouteNavigation(routes, new Set([routeKey(page)]))).toEqual([]);
   });
 
@@ -202,7 +204,7 @@ describe('System settings navigation', () => {
     ]).routes;
     expect(catalog(routes)).toEqual([
       [
-        'settingsAccount',
+        'systemSettings.account',
         [
           ['settingsUsers', '/settings/users'],
           ['settingsPermissions', '/settings/permissions'],
@@ -210,27 +212,38 @@ describe('System settings navigation', () => {
         ],
       ],
       [
-        'settingsBusiness',
+        'systemSettings.settingsBusiness',
         [
           ['accountingSettings', '/settings/accounting/company'],
           // danhmuc: System, Selling, Buying and Stock Settings.
           ['generalSettings', '/settings/general/system'],
         ],
       ],
+      // Template 2.0.0-beta.11 categories: what runs by itself, messages, data and the system's own configuration.
       [
-        'settingsSystem',
+        'systemSettings.automation',
+        // Application change: Quy trình (docs/design/process.md).
+        [['processManagement', '/settings/process/definitions']],
+      ],
+      [
+        'systemSettings.messages',
+        // Application change: Thông báo opens on its first tab (docs/design/notification-settings.md).
+        [['notificationManagement', '/settings/notifications/types']],
+      ],
+      [
+        'systemSettings.data',
+        [['databaseExplorer', '/settings/database-explorer']],
+      ],
+      [
+        'systemSettings.system',
         [
           ['auditManagement', '/settings/audit/events'],
           // Application change: Document numbering (docs/design/numbering.md).
           ['numberingSettings', '/settings/numbering'],
-          // Application change: Quy trình (docs/design/process.md) and Excel (.agents/rules/import-export.md).
-          ['processManagement', '/settings/process/definitions'],
-          // Application change: Thông báo opens on its first tab (docs/design/notification-settings.md).
-          ['notificationManagement', '/settings/notifications/types'],
+          // Application change: Excel (.agents/rules/import-export.md).
           ['excelAdmin', '/settings/excel'],
           ['printAdmin', '/settings/print/templates'],
           ['backgroundJobs', '/settings/background-jobs'],
-          ['databaseExplorer', '/settings/database-explorer'],
         ],
       ],
     ]);
@@ -266,7 +279,7 @@ it('places database browsing in System and hides its card when access is denied'
   });
   // Users and Permission management are registered by this application (client/routes.ts).
   const account = [
-    'settingsAccount',
+    'systemSettings.account',
     [
       ['settingsUsers', '/settings/users'],
       ['settingsPermissions', '/settings/permissions'],
@@ -288,44 +301,43 @@ it('places database browsing in System and hides its card when access is denied'
   const excel = ['excelAdmin', '/settings/excel'];
   const backgroundJobs = ['backgroundJobs', '/settings/background-jobs'];
   const accounting = [
-    'settingsBusiness',
+    'systemSettings.settingsBusiness',
     [
-          ['accountingSettings', '/settings/accounting/company'],
-          // danhmuc: System, Selling, Buying and Stock Settings.
-          ['generalSettings', '/settings/general/system'],
-        ],
+      ['accountingSettings', '/settings/accounting/company'],
+      // danhmuc: System, Selling, Buying and Stock Settings.
+      ['generalSettings', '/settings/general/system'],
+    ],
+  ];
+  // Application change: Quy trình (docs/design/process.md) sits in automation, Thông báo
+  // (docs/design/notification-settings.md, registered without any configuration) in messages.
+  const processCategory = ['systemSettings.automation', [processModule]];
+  const messages = ['systemSettings.messages', [notifications]];
+  const system = [
+    'systemSettings.system',
+    [
+      audit,
+      numbering,
+      excel,
+      ['printAdmin', '/settings/print/templates'],
+      backgroundJobs,
+    ],
   ];
   expect(catalog(routes)).toEqual([
     account,
     accounting,
+    processCategory,
+    messages,
     [
-      'settingsSystem',
-      [
-        audit,
-        numbering,
-        processModule,
-        notifications,
-        excel,
-        ['printAdmin', '/settings/print/templates'],
-        backgroundJobs,
-        ['databaseExplorer', '/settings/database-explorer'],
-      ],
+      'systemSettings.data',
+      [['databaseExplorer', '/settings/database-explorer']],
     ],
+    system,
   ]);
   expect(catalog(routes, new Set([routeKey(page)]))).toEqual([
     account,
     accounting,
-    [
-      'settingsSystem',
-      [
-        audit,
-        numbering,
-        processModule,
-        notifications,
-        excel,
-        ['printAdmin', '/settings/print/templates'],
-        backgroundJobs,
-      ],
-    ],
+    processCategory,
+    messages,
+    system,
   ]);
 });

@@ -54,50 +54,50 @@ const excelRoutes: AppClientRouteContribution = defineAppRoutes([
 /** System settings → Nhập và xuất Excel (the module group; joins the System category). */
 export const excelSettingsRoutes: AppClientRouteContribution =
   defineSystemSettingsRoutes([
-  {
-    parent: SYSTEM_SETTINGS_CATEGORIES.system,
-    kind: 'module',
-    name: 'excelAdmin',
-    // Module tone (docs/design/visual-language.md): teal, as the personal page.
-    navigation: withTone({
-      title: 'excel.admin.title',
-      description: 'excel.admin.description',
-      icon: FileSpreadsheetIcon,
-      tone: 'teal',
-    }),
-    breadcrumb: { title: 'excel.admin.title' },
-    children: [
-      {
-        name: 'excelAdminHistory',
-        path: '/excel',
-        auth: 'required',
-        authz: SETTINGS_READ,
-        navigation: { title: 'excel.admin.historyTab', icon: History },
-        breadcrumb: { title: 'excel.admin.historyTab' },
-        componentLoader: () => import('../settings/excel/history.js'),
-        children: [
-          {
-            name: 'excelAdminTask',
-            path: 'tasks/:taskId',
-            presentation: { kind: 'drawer', title: 'excel.task.title' },
-            componentLoader: () => import('./task.js'),
-          },
-        ],
-      },
-      {
-        name: 'excelAdminSettings',
-        path: '/excel/settings',
-        auth: 'required',
-        authz: SETTINGS_READ,
-        navigation: {
-          title: 'excel.admin.settingsTab',
-          icon: SlidersHorizontal,
+    {
+      parent: SYSTEM_SETTINGS_CATEGORIES.system,
+      kind: 'module',
+      name: 'excelAdmin',
+      // Module tone (docs/design/visual-language.md): teal, as the personal page.
+      navigation: withTone({
+        title: 'excel.admin.title',
+        description: 'excel.admin.description',
+        icon: FileSpreadsheetIcon,
+        tone: 'teal',
+      }),
+      breadcrumb: { title: 'excel.admin.title' },
+      children: [
+        {
+          name: 'excelAdminHistory',
+          path: '/excel',
+          auth: 'required',
+          authz: SETTINGS_READ,
+          navigation: { title: 'excel.admin.historyTab', icon: History },
+          breadcrumb: { title: 'excel.admin.historyTab' },
+          componentLoader: () => import('../settings/excel/history.js'),
+          children: [
+            {
+              name: 'excelAdminTask',
+              path: 'tasks/:taskId',
+              presentation: { kind: 'drawer', title: 'excel.task.title' },
+              componentLoader: () => import('./task.js'),
+            },
+          ],
         },
-        breadcrumb: { title: 'excel.admin.settingsTab' },
-        componentLoader: () => import('../settings/excel/settings.js'),
-      },
-    ],
-  },
-]);
+        {
+          name: 'excelAdminSettings',
+          path: '/excel/settings',
+          auth: 'required',
+          authz: SETTINGS_READ,
+          navigation: {
+            title: 'excel.admin.settingsTab',
+            icon: SlidersHorizontal,
+          },
+          breadcrumb: { title: 'excel.admin.settingsTab' },
+          componentLoader: () => import('../settings/excel/settings.js'),
+        },
+      ],
+    },
+  ]);
 
 export default excelRoutes;

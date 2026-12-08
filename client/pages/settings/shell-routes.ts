@@ -12,7 +12,7 @@ import {
  *
  * Application change: the built-in categories have no place for the business setup (accounting, company, general
  * settings), so `settingsBusiness` is the application's own category (`category: true`), named by `parent:
- * 'settingsBusiness'`; its title is `settings.categories.business`.
+ * 'settingsBusiness'`; its title is `settings.categories.business`, ordered between Accounts & permissions (100) and Workflows and automation (200).
  */
 const settingsShellRoutes: AppClientRouteContribution =
   defineSystemSettingsRoutes([
@@ -27,7 +27,7 @@ const settingsShellRoutes: AppClientRouteContribution =
     {
       name: 'settingsBusiness',
       category: true,
-      navigation: { title: 'settings.categories.business', order: 15 },
+      navigation: { title: 'settings.categories.business', order: 150 },
       children: [],
     },
   ]);

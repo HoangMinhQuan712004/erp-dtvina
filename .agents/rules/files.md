@@ -106,7 +106,7 @@ after a lost answer retries under its key and another file is not held back. The
 
 ## Upload time on a host that is not on UTC (2026-12-01)
 
-The File Repository wrote `createdAt`/`updatedAt` of a `datetime` column as the UTC clock (`now.slice(0, -1)`), but the database layer reads, writes and renders a `datetime` as the host's local clock (`renderTemporal` in `@nocobase/db`), so a fresh upload read back 7 hours old on UTC+7 while a copy made through the query builder was right. `patches/@nocobase__app-plugin-file@1.0.0-beta.32.patch` (marked `ERP patch`) writes the local clock. Rows uploaded before the patch stay 7 hours early. `tests/server/record-attachments.test.ts` checks the time of an upload against the clock. Nothing else in the application uses the File Repository's `uploadOne`.
+The File Repository wrote `createdAt`/`updatedAt` of a `datetime` column as the UTC clock (`now.slice(0, -1)`), but the database layer reads, writes and renders a `datetime` as the host's local clock (`renderTemporal` in `@nocobase/db`), so a fresh upload read back 7 hours old on UTC+7 while a copy made through the query builder was right. `patches/@nocobase__app-plugin-file@1.0.0-beta.37.patch` (re-made 2026-12-08 for beta.37, which still writes `now.slice(0, -1)`) (marked `ERP patch`) writes the local clock. Rows uploaded before the patch stay 7 hours early. `tests/server/record-attachments.test.ts` checks the time of an upload against the clock. Nothing else in the application uses the File Repository's `uploadOne`.
 
 ## The `s3` disk and RustFS (2026-12-03)
 

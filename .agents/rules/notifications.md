@@ -100,7 +100,7 @@ timeout) is not retried, so a message is never sent twice for that reason.
 
 ## Web Push transport (patched)
 
-`patches/@nocobase__app-plugin-notification-web-push@0.1.0-beta.9.patch` also changes `dist/server/transport.js`,
+`patches/@nocobase__app-plugin-notification-web-push@0.1.0-beta.15.patch` also changes `dist/server/transport.js`,
 `service.js` and `providers/web-push.js`, each change marked `ERP patch`:
 
 - The response body is read and dropped (cut off past 16 KiB) instead of destroying the response, so the connection
@@ -111,6 +111,8 @@ timeout) is not retried, so a message is never sent twice for that reason.
   `retryAfterMs` on a 429 or 5xx.
 - 404 and 410 delete the device row, as before, and are now reported with category `recipient`, disposition `never`.
 
+Re-made 2026-12-08 for 0.1.0-beta.15 (template 2.0.0-beta.11). Kept because the release still destroys the response body (closing the socket), still signs the VAPID header per device and still reports the status alone; the plugin now sends through its own dispatcher, so the same changes were written again around it, not applied as a diff.
+
 Requests use the default global https agent (keep-alive, no socket limit), so the number of requests to a push
 service at once is bounded by the notification jobs' concurrency. Re-create these changes on a plugin upgrade unless
 the upstream release has them.
@@ -119,8 +121,8 @@ the upstream release has them.
 
 An email of the notification service may carry files, by reference: the stored message and the queue hold where each file is on the application's drive, never its bytes, and the channel reads the file again at every attempt, so a retry sends the same file. Two patches, each change marked `ERP patch`:
 
-- `patches/@nocobase__mailer@1.0.0-beta.3.patch`: `dist/types.d.ts` and `types.js` (`EmailAttachment {filename, content, contentType?}`, `EmailMessage.attachments`, `MAIL_ATTACHMENTS_MAX_BYTES` = 18 MiB, which base64 grows to 24 MiB, under Gmail's 25 MB; Resend allows 40 MB), `smtp.js` (hands `attachments` to nodemailer) and `resend.js` (hands them to the Resend API). A total above the limit answers `failed`, disposition `never`, category `content`, once.
-- `patches/@nocobase__app-plugin-notification-providers@1.0.0-beta.20.patch`: under `dist/server/email/`, `types.d.ts` (`EmailAttachmentRef {filename, contentType?, size, file: {key, disk?}}`), `channel.js` (`validateEmailMessage` accepts `attachments`: 1 to 10 files, a plain file name, a positive size, a stored file, a total within the mailer's limit; `prepareEmailMessage(input, readFile)` reads each file and refuses one whose size is no longer the stored size), `sender-channel.js` (`driveFileReader` reads through `driveManagerToken` when the message is prepared; `MailSenderChannel` takes the container as a third argument), and `reference.js`, `providers/smtp.js`, `providers/resend.js` (pass `context.container`).
+- `patches/@nocobase__mailer@1.0.0-beta.3.patch` (unchanged by the 2.0.0-beta.11 upgrade: the package version did not move, so the patch applies as before): `dist/types.d.ts` and `types.js` (`EmailAttachment {filename, content, contentType?}`, `EmailMessage.attachments`, `MAIL_ATTACHMENTS_MAX_BYTES` = 18 MiB, which base64 grows to 24 MiB, under Gmail's 25 MB; Resend allows 40 MB), `smtp.js` (hands `attachments` to nodemailer) and `resend.js` (hands them to the Resend API). A total above the limit answers `failed`, disposition `never`, category `content`, once.
+- `patches/@nocobase__app-plugin-notification-providers@1.0.0-beta.23.patch` (re-made 2026-12-08 for beta.23: upstream still has no `attachments` in `validateEmailMessage` or the sender channel, so it was written again on the new files): under `dist/server/email/`, `types.d.ts` (`EmailAttachmentRef {filename, contentType?, size, file: {key, disk?}}`), `channel.js` (`validateEmailMessage` accepts `attachments`: 1 to 10 files, a plain file name, a positive size, a stored file, a total within the mailer's limit; `prepareEmailMessage(input, readFile)` reads each file and refuses one whose size is no longer the stored size), `sender-channel.js` (`driveFileReader` reads through `driveManagerToken` when the message is prepared; `MailSenderChannel` takes the container as a third argument), and `reference.js`, `providers/smtp.js`, `providers/resend.js` (pass `context.container`).
 
 `pnpm install` applies both (`patchedDependencies` in `pnpm-workspace.yaml`). The patched files in `node_modules` are not hard links to the store once patched; never patch them by hand in place. On a version upgrade of either package re-create the changes unless the release has attachments.
 

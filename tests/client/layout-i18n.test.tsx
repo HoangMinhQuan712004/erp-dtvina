@@ -41,7 +41,15 @@ vi.mock('#components/submission-queue/notices', () => ({
   SubmissionQueueNotices: () => null,
 }));
 
-vi.mock('../../client/theme/index.js',() => ({ ThemeSettings: () => null }));
+// Template 2.0.0-beta.11: the header's actions read the signed-in session, which this harness does not mount.
+vi.mock('@nocobase/app-plugin-authentication/client', () => ({
+  useAuthentication: () => ({
+    session: {
+      user: { id: 'u1', name: 'Ada Lovelace', email: 'ada@example.com' },
+    },
+  }),
+}));
+vi.mock('../../client/theme/index.js', () => ({ ThemeSettings: () => null }));
 // The palette reads the signed-in session, which this shell harness does not mount; command-palette.test.tsx covers it.
 vi.mock('#components/command-palette', () => ({
   CommandPaletteProvider: ({ children }: { children: ReactNode }) => children,

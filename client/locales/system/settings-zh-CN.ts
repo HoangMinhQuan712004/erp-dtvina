@@ -105,6 +105,7 @@ const settings = {
   back: '返回',
   navigation: '设置导航',
   personal: {
+    categories: { account: '账号', integrations: '集成' },
     title: '个人设置',
     navigation: '个人设置导航',
     empty: '暂时没有个人设置。',

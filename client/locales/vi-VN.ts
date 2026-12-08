@@ -6127,8 +6127,12 @@ const viVN: AppResource = {
     categories: {
       account: 'Tài khoản và quyền',
       business: 'Cấu hình nghiệp vụ',
+      automation: 'Quy trình và tự động hoá',
+      messages: 'Thông tin liên lạc',
       ai: 'AI',
+      data: 'Dữ liệu và tệp',
       system: 'Hệ thống',
+      other: 'Khác',
     },
     usersDescription: 'Quản lý tài khoản, quyền truy cập và phiên đăng nhập.',
     userSearch: 'Tìm theo tên, tên đăng nhập hoặc email',

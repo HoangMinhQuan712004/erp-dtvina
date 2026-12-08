@@ -31,7 +31,7 @@ const panels = [['Open account menu', UserMenu, 'menu']] as const;
 it.each(panels)(
   'opens and closes %s on hover',
   async (label, Component, role) => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await renderAuthenticatedClient(
       <AppThemeProvider>
         <Component />
@@ -39,6 +39,11 @@ it.each(panels)(
     );
     const trigger = screen.getByRole('button', { name: label });
 
+    // The account menu opens on hover only after a pointer that really moved (user-menu.tsx, `useRealHover`);
+    // user-event's hover sets no movement, so the move is sent first.
+    const moved = new Event('pointermove');
+    Object.defineProperty(moved, 'movementX', { value: 4 });
+    window.dispatchEvent(moved);
     await user.hover(trigger);
     const panel = screen.getByRole(role);
     expect(trigger).not.toHaveAttribute('title');

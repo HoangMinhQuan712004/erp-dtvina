@@ -56,6 +56,8 @@
   --shadow-xl:
     0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
   --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  /* The widest a page's content grows in the application layout, centered beside the sidebar. */
+  --app-content-max-width: 1440px;
   --radius: 0.8rem;
   /* Every control (buttons of every variant, fields, selects, toggles, segmented tabs) shares this corner: rounded
      rectangles, not pills (owner order 2026-11-21; DESIGN.md "Application change: control shape"). */

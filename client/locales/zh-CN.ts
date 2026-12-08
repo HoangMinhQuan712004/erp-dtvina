@@ -86,8 +86,12 @@ const zhCN: AppResource = {
     categories: {
       account: '账号与权限',
       business: '业务配置',
+      automation: '流程与自动化',
+      messages: '通信',
       ai: 'AI',
+      data: '数据与文件',
       system: '系统',
+      other: '其他',
     },
     usersDescription: '管理用户账户、角色及登录会话。',
     userSearch: '搜索姓名、用户名或邮箱',

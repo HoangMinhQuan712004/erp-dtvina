@@ -91,8 +91,12 @@ const enUS = {
     categories: {
       account: 'Accounts and permissions',
       business: 'Business configuration',
+      automation: 'Workflows & automation',
+      messages: 'Communications',
       ai: 'AI',
+      data: 'Data & files',
       system: 'System',
+      other: 'Other',
     },
     usersDescription: 'Manage accounts, access and active sessions.',
     userSearch: 'Search names, usernames or emails',

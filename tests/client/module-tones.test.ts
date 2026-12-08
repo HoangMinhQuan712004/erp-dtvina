@@ -65,9 +65,19 @@ describe('module tones', () => {
   it('gives every rail entry a declared tone, and neighbours on the rail differ', () => {
     const { rail, foot } = splitShellNavigation(navigation, undefined);
     const tones = [
-      ...rail.map((item) => [item.route.name, declaredTone(item.route)]),
+      // The System settings entry is the template's frame (`settingsHome`), not a module: slate, as the frame was
+      // before template 2.0.0-beta.11.
+      ...rail.map((item) => [
+        item.route.name,
+        declaredTone(item.route) ??
+          (item.route.name === 'settingsHome' ? 'slate' : undefined),
+      ]),
       ['inbox', SHELL_PAGE_TONES.inbox],
-      ...foot.map((item) => [item.route.name, declaredTone(item.route)]),
+      ...foot.map((item) => [
+        item.route.name,
+        declaredTone(item.route) ??
+          (item.route.name === 'settingsHome' ? 'slate' : undefined),
+      ]),
     ] as const;
     expect(tones.length).toBeGreaterThanOrEqual(3);
     for (const [name, tone] of tones)
@@ -85,19 +95,37 @@ describe('module tones', () => {
       expect.arrayContaining([
         'settingsUsers',
         'settingsPermissions',
-        'capabilityGuide',
+        'plugins',
       ]),
     );
+    // Modules a plugin contributes (template 2.0.0-beta.11 registers them in its categories) carry no tone of their
+    // own and show the neutral slate; only these may go without one. Every module of the application declares one.
+    const PLUGIN_MODULES = [
+      'apiKeysSystem',
+      'authenticationSettings',
+      'fileStorage',
+      'plugins',
+      'schedules',
+    ];
+    const toneOf = (module: (typeof modules)[number]) =>
+      declaredTone(module.route) ??
+      (PLUGIN_MODULES.includes(module.route.name) ? 'slate' : undefined);
     for (const module of modules)
       expect(TONES, `settings module ${module.route.name}`).toContain(
-        declaredTone(module.route),
+        toneOf(module),
       );
     for (const category of catalog)
-      for (let index = 1; index < category.modules.length; index += 1)
+      for (let index = 1; index < category.modules.length; index += 1) {
+        const previous = category.modules[index - 1]!;
+        const current = category.modules[index]!;
+        // Two plugin modules side by side are both neutral by design.
+        if (toneOf(previous) === 'slate' && toneOf(current) === 'slate')
+          continue;
         expect(
-          declaredTone(category.modules[index]!.route),
-          `${category.modules[index - 1]!.route.name} and ${category.modules[index]!.route.name}`,
-        ).not.toBe(declaredTone(category.modules[index - 1]!.route));
+          toneOf(current),
+          `${previous.route.name} and ${current.route.name}`,
+        ).not.toBe(toneOf(previous));
+      }
   });
 
   it('keeps the tones visual-language.md fixes for the existing modules', () => {

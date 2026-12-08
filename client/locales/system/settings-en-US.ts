@@ -115,6 +115,7 @@ const settings = {
   back: 'Back',
   navigation: 'Settings navigation',
   personal: {
+    categories: { account: 'Account', integrations: 'Integrations' },
     title: 'Personal settings',
     navigation: 'Personal settings navigation',
     empty: 'There are no personal settings yet.',

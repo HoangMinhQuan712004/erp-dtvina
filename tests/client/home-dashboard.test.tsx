@@ -112,7 +112,7 @@ describe('home dashboard', () => {
       figures().getByRole('link', {
         name: new RegExp(enUS.homeDashboard.stats.todo, 'u'),
       }),
-    ).toHaveAttribute('href', '/inbox?view=todo');
+    ).toHaveAttribute('href', '/inbox?tab=todo');
     expect(
       figures().queryByRole('link', { name: /Users|Units/u }),
     ).not.toBeInTheDocument();

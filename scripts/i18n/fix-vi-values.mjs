@@ -4,7 +4,9 @@
 //   2. loanwords become the one Vietnamese name used everywhere (file -> tệp, link -> liên kết, ...)
 //   3. exact replacements for phrases that need more than a word swap
 // Usage: node scripts/i18n/fix-vi-values.mjs [--dry]
-import ts from 'typescript';
+// TypeScript 7 (the compiler the build uses) has no JavaScript syntax-tree API; this script reads the 6.x one,
+// installed under an alias (package.json `typescript-js-api`).
+import ts from 'typescript-js-api';
 import { execSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { EN, KEEP, isEnglish } from './english-words.mjs';
@@ -27,7 +29,10 @@ const PHRASES = [
   ['Mở menu tài khoản', 'Mở trình đơn tài khoản'],
   ['Nhấn Escape để thoát', 'Nhấn Esc để thoát'],
   ['trên một framework linh hoạt', 'trên một bộ khung linh hoạt'],
-  ['trên một framework giao diện linh hoạt', 'trên một bộ khung giao diện linh hoạt'],
+  [
+    'trên một framework giao diện linh hoạt',
+    'trên một bộ khung giao diện linh hoạt',
+  ],
   ['Quay lại terminal', 'Quay lại cửa sổ dòng lệnh'],
   ['internet URL', 'địa chỉ internet'],
   ['Namespace', 'Không gian tên'],
@@ -51,9 +56,19 @@ const PHRASES = [
 ];
 // 2. words, matched whole and not inside a code-like token (a.b, a_b, a/b, a-b, `a`, @a)
 const WORDS = [
-  ['files', 'tệp'], ['file', 'tệp'], ['links', 'liên kết'], ['link', 'liên kết'], ['menu', 'trình đơn'],
-  ['logo', 'biểu trưng'], ['website', 'trang web'], ['modules', 'mô-đun'], ['module', 'mô-đun'],
-  ['server', 'máy chủ'], ['process', 'tiến trình'], ['service', 'dịch vụ'], ['view', 'khung nhìn'],
+  ['files', 'tệp'],
+  ['file', 'tệp'],
+  ['links', 'liên kết'],
+  ['link', 'liên kết'],
+  ['menu', 'trình đơn'],
+  ['logo', 'biểu trưng'],
+  ['website', 'trang web'],
+  ['modules', 'mô-đun'],
+  ['module', 'mô-đun'],
+  ['server', 'máy chủ'],
+  ['process', 'tiến trình'],
+  ['service', 'dịch vụ'],
+  ['view', 'khung nhìn'],
 ];
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const wordRes = WORDS.map(([w, to]) => [
@@ -65,9 +80,13 @@ const wordRes = WORDS.map(([w, to]) => [
 // 1. gloss in brackets: every word English, none a kept term
 function stripGlosses(text) {
   return text.replace(/\s*\(([A-Za-z][A-Za-z' -]+)\)/g, (m, inner) => {
-    const words = inner.toLowerCase().split(/[\s-]+/).filter(Boolean);
+    const words = inner
+      .toLowerCase()
+      .split(/[\s-]+/)
+      .filter(Boolean);
     if (words.some((w) => KEEP.has(w))) return m;
-    if (words.every((w) => EN.has(w) || isEnglish(w) || w.length > 3)) return /^[a-z]+$/.test(inner) && inner.length < 4 ? m : '';
+    if (words.every((w) => EN.has(w) || isEnglish(w) || w.length > 3))
+      return /^[a-z]+$/.test(inner) && inner.length < 4 ? m : '';
     return m;
   });
 }
@@ -104,8 +123,13 @@ function fixText(text) {
     .join('');
 }
 
-const files = execSync(`find client server/locales -name 'vi-VN*' -type f -o -name '*vi-VN.json' -type f`, { cwd: ROOT, encoding: 'utf8' })
-  .trim().split('\n').sort();
+const files = execSync(
+  `find client server/locales -name 'vi-VN*' -type f -o -name '*vi-VN.json' -type f`,
+  { cwd: ROOT, encoding: 'utf8' },
+)
+  .trim()
+  .split('\n')
+  .sort();
 let changedFiles = 0;
 let changes = 0;
 for (const rel of files) {
@@ -115,25 +139,44 @@ for (const rel of files) {
   if (rel.endsWith('.json')) {
     const data = JSON.parse(src);
     const walk = (v) => {
-      if (typeof v === 'string') { const n = fixText(v); if (n !== v) changes++; return n; }
+      if (typeof v === 'string') {
+        const n = fixText(v);
+        if (n !== v) changes++;
+        return n;
+      }
       if (Array.isArray(v)) return v.map(walk);
-      if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+      if (v && typeof v === 'object')
+        return Object.fromEntries(
+          Object.entries(v).map(([k, x]) => [k, walk(x)]),
+        );
       return v;
     };
     const next = walk(data);
-    out = JSON.stringify(next, null, src.includes('\n  ') ? 2 : 0) + (src.endsWith('\n') ? '\n' : '');
+    out =
+      JSON.stringify(next, null, src.includes('\n  ') ? 2 : 0) +
+      (src.endsWith('\n') ? '\n' : '');
   } else {
     const sf = ts.createSourceFile(path, src, ts.ScriptTarget.Latest, true);
     const edits = [];
     const visit = (n) => {
       let start;
       let end;
-      if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) { start = n.getStart() + 1; end = n.getEnd() - 1; }
-      else if (ts.isTemplateHead(n)) { start = n.getStart() + 1; end = n.getEnd() - 2; }
-      else if (ts.isTemplateMiddle(n) || ts.isTemplateTail(n)) { start = n.getStart() + 1; end = n.getEnd() - (ts.isTemplateTail(n) ? 1 : 2); }
+      if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
+        start = n.getStart() + 1;
+        end = n.getEnd() - 1;
+      } else if (ts.isTemplateHead(n)) {
+        start = n.getStart() + 1;
+        end = n.getEnd() - 2;
+      } else if (ts.isTemplateMiddle(n) || ts.isTemplateTail(n)) {
+        start = n.getStart() + 1;
+        end = n.getEnd() - (ts.isTemplateTail(n) ? 1 : 2);
+      }
       if (start !== undefined) {
         const p = n.parent;
-        const isImport = ts.isImportDeclaration(p) || ts.isExportDeclaration(p) || ts.isLiteralTypeNode(p);
+        const isImport =
+          ts.isImportDeclaration(p) ||
+          ts.isExportDeclaration(p) ||
+          ts.isLiteralTypeNode(p);
         const isKey = ts.isPropertyAssignment(p) && p.name === n;
         if (!isImport && !isKey) {
           const raw = src.slice(start, end);
@@ -144,7 +187,8 @@ for (const rel of files) {
       ts.forEachChild(n, visit);
     };
     visit(sf);
-    for (const [s, e, t] of edits.sort((a, b) => b[0] - a[0])) out = out.slice(0, s) + t + out.slice(e);
+    for (const [s, e, t] of edits.sort((a, b) => b[0] - a[0]))
+      out = out.slice(0, s) + t + out.slice(e);
     changes += edits.length;
   }
   if (out !== src) {
@@ -152,4 +196,6 @@ for (const rel of files) {
     if (!dry) writeFileSync(path, out);
   }
 }
-console.log(`${dry ? 'would change' : 'changed'} ${changes} strings in ${changedFiles} files`);
+console.log(
+  `${dry ? 'would change' : 'changed'} ${changes} strings in ${changedFiles} files`,
+);

@@ -277,3 +277,9 @@ and a change is on the role's trail as `tone: {from, to}`. In the browser read i
 `tests/client/permissions-page.test.tsx` (Người nhận: units,
 undo, everyone, recipients; matrix columns), `tests/client/person-roles.test.tsx`, `tests/client/user-drawer.test.tsx`
 (create form without roles), `tests/client/settings-record-drawers.test.tsx` (the redirect route).
+
+## Template 2.0.0-beta.11 plugin routes
+
+this application keeps its own Người dùng and Vai trò pages (`client/pages/settings/routes.ts`) at the same paths and page ids as before, because stored page grants name them, and its own Hộp thư page and header bell. So `client/plugins.ts` registers `authorization({ routes: false })`, `notificationInApp({ inboxRoute: false, headerButton: false })`, `notification({ settingsPage: false })` and a Users registration without its management routes, and the template's role editor (`client/pages/settings/permission-workspace.ts`, the three-tab guide above) is not used. Its own Business category (`settingsBusiness`) holds accounting and general settings. See [.agents/rules/users-permissions.md](.agents/rules/users-permissions.md).
+
+The Users registration drops only its System settings contribution (`usersWithoutManagementPages` in `client/plugins.ts`); its invitation page at `/invite/:token`, providers and locales stay. The Users plugin has no option to leave its pages out, so the wrapper filters the registration. Keep it until the plugin offers one.

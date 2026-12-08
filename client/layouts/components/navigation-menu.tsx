@@ -363,7 +363,14 @@ function NavigationItem({
     <Collapsible
       open={disclosure.expanded}
       onOpenChange={disclosure.setExpanded}
-      render={<SidebarMenuItem />}
+      // Template 2.0.0-beta.11 leaves room for the expand button (and a count beside it) with `:has()` rules; this
+      // application keeps `:has()` out of styles.css (perf-client4a), so the item carries the markers they read.
+      render={
+        <SidebarMenuItem
+          data-has-action={link ? '' : undefined}
+          data-has-badge={link && badge.count > 0 ? '' : undefined}
+        />
+      }
     >
       {link ? (
         <>

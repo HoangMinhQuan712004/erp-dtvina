@@ -885,6 +885,20 @@ label[data-focus-visible],
   > [data-slot='sidebar-menu-button'] {
   padding-right: 2.5rem;
 }
+/* Template 2.0.0-beta.11: a page entry with a sub-menu keeps room for its expand button at the row's end; with a count
+   too, the count sits left of that button (right-8) and the label stops before both. The template reads them with
+   `:has()`; this application keeps `:has()` out of styles.css (perf-client4a), so navigation-menu.tsx marks the item
+   with `data-has-action` (and `data-has-badge`). */
+.app-navigation
+  [data-slot='sidebar-menu-item'][data-has-action]
+  > [data-slot='sidebar-menu-button'] {
+  padding-right: 2.25rem;
+}
+.app-navigation
+  [data-slot='sidebar-menu-item'][data-has-action][data-has-badge]
+  > [data-slot='sidebar-menu-button'] {
+  padding-right: 4.25rem;
+}
 /* 14px in, a hairline, then 10px: with the row's 8px, a nested label starts 32px in, under its parent's label. */
 .app-navigation [data-slot='sidebar-menu-sub'] {
   margin-inline: 0.875rem 0;
@@ -1151,17 +1165,25 @@ label[data-focus-visible],
   position: sticky;
   right: 0;
 }
-[data-slot='data-table'] [data-slot='table-container'][data-scroll-x] col[data-filler] {
+[data-slot='data-table']
+  [data-slot='table-container'][data-scroll-x]
+  col[data-filler] {
   width: 2.5rem;
 }
-[data-slot='data-table'] [data-slot='table-body'] [data-slot='data-table-filler'] {
+[data-slot='data-table']
+  [data-slot='table-body']
+  [data-slot='data-table-filler'] {
   z-index: 1;
   background: var(--table-surface);
 }
-[data-slot='data-table'] [data-slot='table-row']:hover > [data-slot='data-table-filler'] {
+[data-slot='data-table']
+  [data-slot='table-row']:hover
+  > [data-slot='data-table-filler'] {
   background: var(--hover);
 }
-[data-slot='data-table'] [data-slot='table-row'][data-state='selected'] > [data-slot='data-table-filler'] {
+[data-slot='data-table']
+  [data-slot='table-row'][data-state='selected']
+  > [data-slot='data-table-filler'] {
   background: var(--row-surface);
 }
 /* The head cell that carries the column gear keeps room for it; a utility class cannot, the unlayered padding above wins. */
@@ -1396,8 +1418,10 @@ label[data-focus-visible],
   background: var(--background);
 }
 [data-slot='card'] [data-slot='data-table-toolbar'][data-sticky='true'],
-[data-slot='sheet-content'] [data-slot='data-table-toolbar'][data-sticky='true'],
-[data-slot='dialog-content'] [data-slot='data-table-toolbar'][data-sticky='true'] {
+[data-slot='sheet-content']
+  [data-slot='data-table-toolbar'][data-sticky='true'],
+[data-slot='dialog-content']
+  [data-slot='data-table-toolbar'][data-sticky='true'] {
   background: var(--card);
 }
 [data-slot='data-table'] [data-slot='table-header'] [data-slot='table-head'],
@@ -1479,10 +1503,10 @@ label[data-focus-visible],
   pointer-events: none;
 }
 :where(
-    [data-slot='table-head'],
-    [data-slot='table-cell'],
-    table[data-column-lines] > :is(thead, tbody, tfoot) > tr > :is(th, td)
-  ):not([data-pinned], .sticky, .absolute, .fixed) {
+  [data-slot='table-head'],
+  [data-slot='table-cell'],
+  table[data-column-lines] > :is(thead, tbody, tfoot) > tr > :is(th, td)
+):not([data-pinned], .sticky, .absolute, .fixed) {
   position: relative;
 }
 
@@ -1790,7 +1814,9 @@ html[data-phone-picker] [data-doc-detail-sheet] {
   border-radius: 8px;
 }
 [data-slot='data-table'] [data-slot='table-head'],
-[data-slot='data-table'] [data-slot='table-header'] [data-slot='data-table-filler'] {
+[data-slot='data-table']
+  [data-slot='table-header']
+  [data-slot='data-table-filler'] {
   background: var(--table-head);
 }
 [data-slot='data-table'] [data-slot='table-head'] {
@@ -1824,7 +1850,10 @@ html[data-phone-picker] [data-doc-detail-sheet] {
   vertical-align: top;
   line-height: 24px;
 }
-[data-slot='data-table'] [data-slot='table-body'] td[data-column='select'] [role='checkbox'] {
+[data-slot='data-table']
+  [data-slot='table-body']
+  td[data-column='select']
+  [role='checkbox'] {
   margin-block: 4px;
 }
 /* A row's menu button is 28px (44 under a finger) but its row is 32px (44): it hangs 2px (10px) over the cell's padding. */
@@ -1845,7 +1874,10 @@ html[data-phone-picker] [data-doc-detail-sheet] {
     padding-block: 9.5px;
   }
   /* The finger's 44px hit area is centred on the first line: 44px box over a 24px line, 10px out above and below. */
-  [data-slot='data-table'] [data-slot='table-body'] td[data-column='select'] [role='checkbox'] {
+  [data-slot='data-table']
+    [data-slot='table-body']
+    td[data-column='select']
+    [role='checkbox'] {
     margin-block: -10px;
   }
 }

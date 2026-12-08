@@ -28,9 +28,10 @@ import {
 } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ComponentType, ReactElement } from 'react';
-import { Outlet, MemoryRouter } from 'react-router';
+import { Link, Outlet, MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { BackButton } from '#components/back-button';
 import { AppRouter } from '../../client/routing/app-router.tsx';
 import { AppThemeProvider } from '../../client/theme/index.ts';
 
@@ -335,7 +336,121 @@ describe('application shell', () => {
       screen.queryByRole('button', { name: 'Theme' }),
     ).not.toBeInTheDocument();
   });
+
+  it('redirects a signed-out visitor from a standalone page to sign in', async () => {
+    const route = standaloneReport();
+    renderApplication('/report?format=print', false, [
+      route,
+      createRoute('login', '/login', 'guest', () => {
+        const { pathname, search } = useLocation();
+        return <p>{pathname + search}</p>;
+      }),
+    ]);
+
+    expect(await screen.findByText(/^\/login\?/)).toHaveTextContent(
+      encodeURIComponent('/report?format=print'),
+    );
+    expect(route.componentLoader).not.toHaveBeenCalled();
+  });
+
+  it('denies access to a protected standalone page before loading it', async () => {
+    const route = standaloneReport();
+    renderApplication('/report', true, [route], {
+      authorization: { can: async () => false },
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Access denied' }),
+    ).toBeVisible();
+    // Application change (perf-server.md "Đợt 4", client-route.tsx): the module is requested while the permission
+    // snapshot is on its way, so the loader may have run; what a denied viewer must never get is the page itself.
+    expect(
+      screen.queryByRole('heading', { name: 'Print report' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+  });
+
+  it('shows the standalone page and restores the application shell on an ordinary route', async () => {
+    const route = standaloneReport();
+    renderApplication('/report', true, [route], {
+      authorization: { can: async () => true },
+    });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Print report' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('complementary', { name: 'Application navigation' }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'Back to home' }));
+    expect(await screen.findByText('App client is ready')).toBeVisible();
+    expect(screen.getByRole('banner')).toBeVisible();
+    expect(
+      screen.getByRole('complementary', { name: 'Application navigation' }),
+    ).toBeVisible();
+  });
+
+  it('lets a child page of a standalone page go back without the application shell', async () => {
+    const parent = standaloneReport();
+    const child = {
+      ...createRoute('report-detail', '/report/detail', 'required', () => (
+        <>
+          <h2>Report detail</h2>
+          <BackButton />
+        </>
+      )),
+      layout: 'none' as const,
+    };
+    const page = {
+      ...parent,
+      componentLoader: async () => ({
+        default: () => (
+          <>
+            <h2>Print report</h2>
+            <Outlet />
+          </>
+        ),
+      }),
+      children: [child],
+    };
+    renderApplication('/report/detail', true, [page], {
+      authorization: { can: async () => true },
+    });
+
+    const back = await screen.findByRole('link', { name: 'Back' });
+    expect(
+      screen.getByRole('heading', { name: 'Report detail' }),
+    ).toBeVisible();
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('complementary', { name: 'Application navigation' }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(back);
+    expect(
+      await screen.findByRole('heading', { name: 'Print report' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('heading', { name: 'Report detail' }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+  });
 });
+
+function standaloneReport() {
+  const report = createRoute('report', '/report', 'required', () => (
+    <>
+      <h2>Print report</h2>
+      <Link to='/'>Back to home</Link>
+    </>
+  ));
+  return {
+    ...report,
+    layout: 'none' as const,
+    authz: { resource: { type: 'page', id: 'report' }, action: 'access' },
+    componentLoader: vi.fn(report.componentLoader),
+  };
+}
 
 function renderApplication(
   initialEntry: string,
@@ -382,6 +497,7 @@ function renderApplication(
   ]);
   const app = {
     config: createAppClientConfig({ rawConfig: {} }),
+    runtime: { headerActions: [], routes: clientRoutes },
     services: {
       has: (token: unknown) => registered.has(token),
       resolveIfCreated: (token: unknown) => registered.get(token),

@@ -172,7 +172,7 @@ const systemViVN: SystemResource = {
   'status.routeFailedDescription':
     'Không tải được tuyến {{label}} của {{packageName}}.',
   shell: {
-    basedOnTemplate: 'Dựa trên template {{name}} v{{version}}',
+    basedOnTemplate: 'Dựa trên bản mẫu {{name}} v{{version}}',
     brandPartnership: 'AI + <brand>NocoBase</brand>',
     buildReliableSystems: 'Xây dựng hệ thống nghiệp vụ đáng tin cậy',
   },
