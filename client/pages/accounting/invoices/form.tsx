@@ -462,8 +462,9 @@ export function InvoiceForm({
         key: 'item',
         header: t('accountingInvoice.doc.columns.item'),
         role: 'name',
-        // The item's name keeps room to read: never under 13rem (owner 2026-12-06).
-        width: 'minmax(13rem,1fr)',
+        // The name takes what the input columns leave at 1166px (coordinator 2026-12-08: a money input is never under 7rem, a unit never breaks inside a word), so 9rem here, not 13rem.
+        width: 'minmax(9rem,1fr)',
+        keepFloor: true,
       },
       {
         key: 'qty',
@@ -474,7 +475,8 @@ export function InvoiceForm({
         // The quantity and its unit share the cell. The column is as wide as its unit needs (a usual unit, "[smoke] Cái", on one
         // line: owner 2026-12-06) and the column is capped at 11.5rem (a track of max-content would take the whole text of a long unit); a longer
         // unit wraps inside that box and never takes room from the item's name or crosses a column line.
-        width: 'minmax(8rem,14rem)',
+        // The number box and a unit of at least 5.5rem (a usual unit and the picker arrow), so a unit never breaks inside a word.
+        width: 'minmax(10rem,14rem)',
       },
       {
         key: 'rate',
@@ -847,7 +849,8 @@ export function InvoiceForm({
                 <span
                   className={
                     layoutFor(740) === 'table'
-                      ? 'w-max max-w-44 min-w-14 shrink'
+                      ? // `break-normal` and a floor of its longest word: a unit never breaks inside a word ("[smo ke] Cái"; coordinator 2026-12-08).
+                        'max-w-44 min-w-[5.5rem] shrink [&_*]:[overflow-wrap:normal]! [&_*]:break-normal!'
                       : 'min-w-0 flex-1'
                   }
                 >
@@ -1572,7 +1575,14 @@ export function InvoiceForm({
   const summary = [
     values[kind.partyName] ?? '',
     summaryDay(values.postingDate),
-    summaryDay(values.dueDate),
+    // The due date shows only when it differs from the posting date, and carries its "hạn" label (the one dated item with a
+    // label: two equal dates side by side cannot be told apart; coordinator 2026-12-08).
+    summaryDay(values.dueDate) !== summaryDay(values.postingDate) &&
+    summaryDay(values.dueDate)
+      ? t('accountingInvoice.doc.bar.dueShort', {
+          date: summaryDay(values.dueDate),
+        })
+      : '',
     summaryTotal
       ? `${money(summaryTotal)} ${values.currency || COMPANY_CURRENCY}`
       : '',

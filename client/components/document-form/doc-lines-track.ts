@@ -70,8 +70,11 @@ export const NAME_COLUMN_WEIGHT = 3;
  */
 export const RATE_FLOOR_REM = 5;
 
-/** The floor as the table sets it: 5rem by a mouse, 7.5rem by a finger (`--doc-money` on the table; a touch input has more padding). */
-const MONEY_FLOOR = 'var(--doc-money,5rem)';
+/** The floor of a read-only money column: 5rem by a mouse, 6.5rem by a finger (`--doc-money` on the table). */
+export const MONEY_FLOOR = 'var(--doc-money,5rem)';
+
+/** The floor of a column with a money INPUT: 7rem by a mouse, 7.5rem by a finger (`--doc-input`), room for "1.000.000.000" and the box padding (coordinator 2026-12-08: "800.000" touched the border at 5rem); the box still grows with a longer figure. */
+export const INPUT_FLOOR = 'var(--doc-input,7rem)';
 
 /** The narrowest a percent column is: "100 %" and its padding. */
 export const PERCENT_COLUMN_MIN_REM = 5.5;
@@ -93,7 +96,7 @@ export function trackOf(column: DocLineColumn, first = false): string {
     // and their dots), so the room a short figure does not use goes to the name column, which wraps (rule 22; coordinator 2026-12-08,
     // an account name on five lines beside two money columns of 9rem).
     if (fixedRate)
-      return `minmax(${Number(fixedRate[1]) < RATE_FLOOR_REM ? `${fixedRate[1]}rem` : MONEY_FLOOR},max-content)`;
+      return `minmax(${Number(fixedRate[1]) < RATE_FLOOR_REM ? `${fixedRate[1]}rem` : INPUT_FLOOR},max-content)`;
   }
   // A quantity may carry its unit ("3 [smoke] Cái"): the fixed width is the least, the figure and its unit stay on one
   // line and the column grows to them rather than breaking the line (rule 23).
@@ -104,6 +107,7 @@ export function trackOf(column: DocLineColumn, first = false): string {
   // The first data column is the table's name column whatever its role (a description, a term): it gets the name's floor.
   if (column.role === 'name' || (first && column.role === 'text')) {
     const named = /^minmax\(([\d.]+)rem,(.+)\)$/.exec(width);
+    if (named && column.keepFloor) return width;
     // The name column takes the biggest share of what is left: at least three times a text column's (coordinator 2026-12-08, an
     // account name on five lines beside a party column of 11rem).
     const weight = named ? /^([\d.]+)fr$/.exec(named[2]) : null;

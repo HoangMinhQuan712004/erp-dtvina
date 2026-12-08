@@ -63,6 +63,7 @@ export const doc = {
     dimensions: '部门与项目',
   },
   bar: {
+    dueShort: '到期 {{date}}',
     summary: '{{count}} 个明细行',
   },
   terms: {

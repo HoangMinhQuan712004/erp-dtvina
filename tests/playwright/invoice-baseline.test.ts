@@ -63,3 +63,40 @@ for (const [width, tag] of [
     });
   }
 }
+
+// A unit never breaks inside a word, and the line table fits a 1166px window without a sideways bar (coordinator 2026-12-08: "[smo ke] Cái").
+test('the draft invoice at 1166: no sideways bar, a unit breaks only between words', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 1166, height: 762 },
+  });
+  const page = await context.newPage();
+  await signIn(page);
+  await page.goto(`${applicationUrl}${SCREENS.sdraft}`);
+  await page.locator('[data-slot=record-header]').waitFor({ timeout: 60_000 });
+  await page.waitForLoadState('networkidle').catch(() => undefined);
+  await page.waitForTimeout(1500);
+  const result = await page.evaluate(() => {
+    const lines = document.querySelector('[data-slot=doc-lines]')!;
+    const broken: string[] = [];
+    for (const button of lines.querySelectorAll(
+      '[data-doc-role=rate] [data-slot=catalog-picker]',
+    )) {
+      const text = button.querySelector('span[title] > span');
+      if (!text?.firstChild) continue;
+      const walker = /\S+/gu;
+      const value = text.textContent ?? '';
+      for (let match = walker.exec(value); match; match = walker.exec(value)) {
+        const range = document.createRange();
+        range.setStart(text.firstChild, match.index);
+        range.setEnd(text.firstChild, match.index + match[0].length);
+        if (range.getClientRects().length > 1) broken.push(match[0]);
+      }
+    }
+    return { over: lines.scrollWidth - lines.clientWidth, broken };
+  });
+  expect(result.over).toBeLessThanOrEqual(0);
+  expect(result.broken).toEqual([]);
+  await context.close();
+});

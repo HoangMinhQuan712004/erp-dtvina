@@ -63,6 +63,7 @@ export const doc = {
     dimensions: 'Departments and projects',
   },
   bar: {
+    dueShort: 'due {{date}}',
     summary: '{{count}} items',
   },
   terms: {

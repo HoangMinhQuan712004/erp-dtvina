@@ -63,6 +63,7 @@ export const doc = {
     dimensions: 'Bộ phận và dự án',
   },
   bar: {
+    dueShort: 'hạn {{date}}',
     summary: '{{count}} dòng hàng',
   },
   terms: {

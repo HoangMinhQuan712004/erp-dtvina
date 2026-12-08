@@ -75,6 +75,8 @@ export interface DocLineColumn {
   readonly card?: 'pair' | 'full';
   /** A column the line cannot do without (the quantity): the column settings never hide it. The name column is always so. */
   readonly required?: boolean;
+  /** The name column keeps the floor its page declared (a `minmax(11rem,…)` is not raised to 13rem): for a table whose other columns hold inputs that cannot be narrower (the invoice at 1166px; coordinator 2026-12-08). */
+  readonly keepFloor?: boolean;
 }
 
 export interface DocLineRow {
@@ -1140,7 +1142,7 @@ export function DocLines<Row extends DocLineRow>({
       role='table'
       data-scroll-back={scrolled || undefined}
       className={cn(
-        'rounded-xl border bg-card text-sm [--doc-action:1.75rem] pointer-coarse:[--doc-action:2.75rem] pointer-coarse:[--doc-index:3rem] [--doc-money:5rem] pointer-coarse:[--doc-money:7.5rem]',
+        'rounded-xl border bg-card text-sm [--doc-action:1.75rem] pointer-coarse:[--doc-action:2.75rem] pointer-coarse:[--doc-index:3rem] [--doc-money:5rem] pointer-coarse:[--doc-money:6.5rem] [--doc-input:7rem] pointer-coarse:[--doc-input:7.5rem]',
         className,
       )}
     >

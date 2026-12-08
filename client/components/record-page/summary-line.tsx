@@ -27,7 +27,7 @@ function isFigureItem(item: string): boolean {
 /** The narrowest a shrinking item may be given before the items after it are dropped. */
 const NAME_FLOOR = 112;
 const GAP = 12;
-const DATE_ITEM = /^\d{1,2}\/\d{1,2}\/\d{2,4}/u;
+const DATE_ITEM = /^(?:\p{L}+ )?\d{1,2}\/\d{1,2}\/\d{2,4}/u;
 
 export function SummaryLine({
   items,
