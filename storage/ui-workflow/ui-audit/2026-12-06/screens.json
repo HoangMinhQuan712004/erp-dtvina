@@ -1338,8 +1338,7 @@
   "recordType": "bankAccountType",
   "recordId": "8e88e619-a9ba-42dd-9277-cc5aa2db841e",
   "full": false,
-  "dark": false,
-  "created": "bankAccountType: nháp \"[e2e] audit\" id 8e88e619-a9ba-42dd-9277-cc5aa2db841e (/accounting/bank-account-types)"
+  "dark": false
  },
  {
   "id": "rec:bankAccountType:edit",
@@ -1351,8 +1350,7 @@
   "recordType": "bankAccountType",
   "recordId": "8e88e619-a9ba-42dd-9277-cc5aa2db841e",
   "full": false,
-  "dark": false,
-  "created": "bankAccountType: nháp \"[e2e] audit\" id 8e88e619-a9ba-42dd-9277-cc5aa2db841e (/accounting/bank-account-types)"
+  "dark": false
  },
  {
   "id": "rec:bankAccountSubtype:view",
@@ -1364,8 +1362,7 @@
   "recordType": "bankAccountSubtype",
   "recordId": "d515035e-7635-41a0-8180-2f30d14d4d7d",
   "full": false,
-  "dark": false,
-  "created": "bankAccountSubtype: nháp \"[e2e] audit\" id d515035e-7635-41a0-8180-2f30d14d4d7d (/accounting/bank-account-subtypes)"
+  "dark": false
  },
  {
   "id": "rec:bankAccountSubtype:edit",
@@ -1377,8 +1374,7 @@
   "recordType": "bankAccountSubtype",
   "recordId": "d515035e-7635-41a0-8180-2f30d14d4d7d",
   "full": false,
-  "dark": false,
-  "created": "bankAccountSubtype: nháp \"[e2e] audit\" id d515035e-7635-41a0-8180-2f30d14d4d7d (/accounting/bank-account-subtypes)"
+  "dark": false
  },
  {
   "id": "rec:modeOfPayment:view",
@@ -1558,8 +1554,7 @@
   "recordType": "accountingPeriod",
   "recordId": "4de2ccd1-98cd-4dd3-a948-4d79c8899675",
   "full": false,
-  "dark": false,
-  "created": "accountingPeriod: nháp \"[e2e] audit\" id 4de2ccd1-98cd-4dd3-a948-4d79c8899675 (/accounting/accounting-periods)"
+  "dark": false
  },
  {
   "id": "rec:accountingPeriod:edit",
@@ -1571,8 +1566,7 @@
   "recordType": "accountingPeriod",
   "recordId": "4de2ccd1-98cd-4dd3-a948-4d79c8899675",
   "full": false,
-  "dark": false,
-  "created": "accountingPeriod: nháp \"[e2e] audit\" id 4de2ccd1-98cd-4dd3-a948-4d79c8899675 (/accounting/accounting-periods)"
+  "dark": false
  },
  {
   "id": "rec:project:view",
@@ -1680,8 +1674,7 @@
   "recordType": "financeBook",
   "recordId": "ab78c1d2-5de8-41b0-930d-0ec11fa3d798",
   "full": false,
-  "dark": false,
-  "created": "financeBook: nháp \"[e2e] audit\" id ab78c1d2-5de8-41b0-930d-0ec11fa3d798 (/accounting/finance-books)"
+  "dark": false
  },
  {
   "id": "rec:financeBook:edit",
@@ -1693,8 +1686,7 @@
   "recordType": "financeBook",
   "recordId": "ab78c1d2-5de8-41b0-930d-0ec11fa3d798",
   "full": false,
-  "dark": false,
-  "created": "financeBook: nháp \"[e2e] audit\" id ab78c1d2-5de8-41b0-930d-0ec11fa3d798 (/accounting/finance-books)"
+  "dark": false
  },
  {
   "id": "rec:location:view",
@@ -1730,8 +1722,7 @@
   "recordType": "assetShiftFactor",
   "recordId": "8d906f49-a53a-4cfe-9c5f-a18843f1fe21",
   "full": false,
-  "dark": false,
-  "created": "assetShiftFactor: nháp \"[e2e] audit\" id 8d906f49-a53a-4cfe-9c5f-a18843f1fe21 (/accounting/asset-shift-factors)"
+  "dark": false
  },
  {
   "id": "rec:assetShiftFactor:edit",
@@ -1743,8 +1734,7 @@
   "recordType": "assetShiftFactor",
   "recordId": "8d906f49-a53a-4cfe-9c5f-a18843f1fe21",
   "full": false,
-  "dark": false,
-  "created": "assetShiftFactor: nháp \"[e2e] audit\" id 8d906f49-a53a-4cfe-9c5f-a18843f1fe21 (/accounting/asset-shift-factors)"
+  "dark": false
  },
  {
   "id": "rec:assetCategory:view",
@@ -1780,8 +1770,7 @@
   "recordType": "maintenanceTeam",
   "recordId": "afd6ee4b-4a8f-4ebe-adc2-169e1250b845",
   "full": false,
-  "dark": false,
-  "created": "maintenanceTeam: nháp \"[e2e] audit\" id afd6ee4b-4a8f-4ebe-adc2-169e1250b845 (/accounting/maintenance-teams)"
+  "dark": false
  },
  {
   "id": "rec:maintenanceTeam:edit",
@@ -1793,8 +1782,7 @@
   "recordType": "maintenanceTeam",
   "recordId": "afd6ee4b-4a8f-4ebe-adc2-169e1250b845",
   "full": false,
-  "dark": false,
-  "created": "maintenanceTeam: nháp \"[e2e] audit\" id afd6ee4b-4a8f-4ebe-adc2-169e1250b845 (/accounting/maintenance-teams)"
+  "dark": false
  },
  {
   "id": "rec:costCenterAllocation:any",
@@ -1806,8 +1794,7 @@
   "recordType": "costCenterAllocation",
   "recordId": "ee1490ab-ae75-4cc0-bfb8-f0e0884fabb9",
   "full": true,
-  "dark": false,
-  "created": "costCenterAllocation: nháp \"[e2e] audit\" id ee1490ab-ae75-4cc0-bfb8-f0e0884fabb9 (/accounting/cost-center-allocations)"
+  "dark": false
  },
  {
   "id": "rec:costCenterAllocation:draft",
@@ -1819,8 +1806,7 @@
   "recordType": "costCenterAllocation",
   "recordId": "ee1490ab-ae75-4cc0-bfb8-f0e0884fabb9",
   "full": true,
-  "dark": false,
-  "created": "costCenterAllocation: nháp \"[e2e] audit\" id ee1490ab-ae75-4cc0-bfb8-f0e0884fabb9 (/accounting/cost-center-allocations)"
+  "dark": false
  },
  {
   "id": "rec:taxCategory:view",
@@ -1832,8 +1818,7 @@
   "recordType": "taxCategory",
   "recordId": "760d5021-49a0-44bf-abbc-32e7baeb56f4",
   "full": false,
-  "dark": false,
-  "created": "taxCategory: nháp \"[e2e] audit\" id 760d5021-49a0-44bf-abbc-32e7baeb56f4 (/accounting/tax-categories)"
+  "dark": false
  },
  {
   "id": "rec:taxCategory:edit",
@@ -1845,8 +1830,7 @@
   "recordType": "taxCategory",
   "recordId": "760d5021-49a0-44bf-abbc-32e7baeb56f4",
   "full": false,
-  "dark": false,
-  "created": "taxCategory: nháp \"[e2e] audit\" id 760d5021-49a0-44bf-abbc-32e7baeb56f4 (/accounting/tax-categories)"
+  "dark": false
  },
  {
   "id": "rec:journalEntryTemplate:view",
@@ -1858,8 +1842,7 @@
   "recordType": "journalEntryTemplate",
   "recordId": "9d94fb53-4dc3-4994-972e-d7d72f737d00",
   "full": false,
-  "dark": false,
-  "created": "journalEntryTemplate: nháp \"[e2e] audit\" id 9d94fb53-4dc3-4994-972e-d7d72f737d00 (/accounting/journal-entry-templates)"
+  "dark": false
  },
  {
   "id": "rec:journalEntryTemplate:edit",
@@ -1871,8 +1854,7 @@
   "recordType": "journalEntryTemplate",
   "recordId": "9d94fb53-4dc3-4994-972e-d7d72f737d00",
   "full": false,
-  "dark": false,
-  "created": "journalEntryTemplate: nháp \"[e2e] audit\" id 9d94fb53-4dc3-4994-972e-d7d72f737d00 (/accounting/journal-entry-templates)"
+  "dark": false
  },
  {
   "id": "rec:processSubscription:approved",
@@ -1908,8 +1890,7 @@
   "recordType": "dunningType",
   "recordId": "cc152af8-9efd-40ec-9673-3a5ee1ea0436",
   "full": false,
-  "dark": false,
-  "created": "dunningType: nháp \"[e2e] audit\" id cc152af8-9efd-40ec-9673-3a5ee1ea0436 (/accounting/dunning-types)"
+  "dark": false
  },
  {
   "id": "rec:dunningType:edit",
@@ -1921,8 +1902,7 @@
   "recordType": "dunningType",
   "recordId": "cc152af8-9efd-40ec-9673-3a5ee1ea0436",
   "full": false,
-  "dark": false,
-  "created": "dunningType: nháp \"[e2e] audit\" id cc152af8-9efd-40ec-9673-3a5ee1ea0436 (/accounting/dunning-types)"
+  "dark": false
  },
  {
   "id": "rec:dunning:any",
@@ -1934,8 +1914,7 @@
   "recordType": "dunning",
   "recordId": "8d529f4c-b1b5-4bc6-a2be-0867ad28b343",
   "full": true,
-  "dark": false,
-  "created": "dunning: nháp \"[e2e] audit\" id 8d529f4c-b1b5-4bc6-a2be-0867ad28b343 (/accounting/dunnings)"
+  "dark": false
  },
  {
   "id": "rec:dunning:draft",
@@ -1947,8 +1926,7 @@
   "recordType": "dunning",
   "recordId": "8d529f4c-b1b5-4bc6-a2be-0867ad28b343",
   "full": true,
-  "dark": false,
-  "created": "dunning: nháp \"[e2e] audit\" id 8d529f4c-b1b5-4bc6-a2be-0867ad28b343 (/accounting/dunnings)"
+  "dark": false
  },
  {
   "id": "rec:journalEntry:approved",
@@ -1984,8 +1962,7 @@
   "recordType": "repostAccountingLedger",
   "recordId": "4ec4d732-4607-45c2-a0ab-90c2f30ccd80",
   "full": true,
-  "dark": false,
-  "created": "repostAccountingLedger: nháp \"[e2e] audit\" id 4ec4d732-4607-45c2-a0ab-90c2f30ccd80 (/accounting/repost-accounting-ledgers)"
+  "dark": false
  },
  {
   "id": "rec:repostAccountingLedger:draft",
@@ -1997,8 +1974,7 @@
   "recordType": "repostAccountingLedger",
   "recordId": "4ec4d732-4607-45c2-a0ab-90c2f30ccd80",
   "full": true,
-  "dark": false,
-  "created": "repostAccountingLedger: nháp \"[e2e] audit\" id 4ec4d732-4607-45c2-a0ab-90c2f30ccd80 (/accounting/repost-accounting-ledgers)"
+  "dark": false
  },
  {
   "id": "rec:repostPaymentLedger:any",
@@ -2010,8 +1986,7 @@
   "recordType": "repostPaymentLedger",
   "recordId": "4f9b0ca9-ec5d-4408-92ca-b443ab6c7492",
   "full": true,
-  "dark": false,
-  "created": "repostPaymentLedger: nháp \"[e2e] audit\" id 4f9b0ca9-ec5d-4408-92ca-b443ab6c7492 (/accounting/repost-payment-ledgers)"
+  "dark": false
  },
  {
   "id": "rec:repostPaymentLedger:draft",
@@ -2023,8 +1998,7 @@
   "recordType": "repostPaymentLedger",
   "recordId": "4f9b0ca9-ec5d-4408-92ca-b443ab6c7492",
   "full": true,
-  "dark": false,
-  "created": "repostPaymentLedger: nháp \"[e2e] audit\" id 4f9b0ca9-ec5d-4408-92ca-b443ab6c7492 (/accounting/repost-payment-ledgers)"
+  "dark": false
  },
  {
   "id": "rec:language:view",
@@ -2156,8 +2130,7 @@
   "recordType": "letterHead",
   "recordId": "b2915b48-7b8e-4e13-a596-bf78a3e5ccab",
   "full": false,
-  "dark": false,
-  "created": "letterHead: nháp \"[e2e] audit\" id b2915b48-7b8e-4e13-a596-bf78a3e5ccab (/accounting/letter-heads)"
+  "dark": false
  },
  {
   "id": "rec:letterHead:edit",
@@ -2169,8 +2142,7 @@
   "recordType": "letterHead",
   "recordId": "b2915b48-7b8e-4e13-a596-bf78a3e5ccab",
   "full": false,
-  "dark": false,
-  "created": "letterHead: nháp \"[e2e] audit\" id b2915b48-7b8e-4e13-a596-bf78a3e5ccab (/accounting/letter-heads)"
+  "dark": false
  },
  {
   "id": "rec:printHeading:view",
@@ -2182,8 +2154,7 @@
   "recordType": "printHeading",
   "recordId": "3ebcb858-0197-4ee2-a47b-b7d622d534b6",
   "full": false,
-  "dark": false,
-  "created": "printHeading: nháp \"[e2e] audit\" id 3ebcb858-0197-4ee2-a47b-b7d622d534b6 (/accounting/print-headings)"
+  "dark": false
  },
  {
   "id": "rec:printHeading:edit",
@@ -2195,8 +2166,7 @@
   "recordType": "printHeading",
   "recordId": "3ebcb858-0197-4ee2-a47b-b7d622d534b6",
   "full": false,
-  "dark": false,
-  "created": "printHeading: nháp \"[e2e] audit\" id 3ebcb858-0197-4ee2-a47b-b7d622d534b6 (/accounting/print-headings)"
+  "dark": false
  },
  {
   "id": "rec:termsAndConditions:view",
@@ -2208,8 +2178,7 @@
   "recordType": "termsAndConditions",
   "recordId": "8b9aa5c2-7058-4d49-878d-c45ffd6cceb9",
   "full": false,
-  "dark": false,
-  "created": "termsAndConditions: nháp \"[e2e] audit\" id 8b9aa5c2-7058-4d49-878d-c45ffd6cceb9 (/accounting/terms-and-conditions)"
+  "dark": false
  },
  {
   "id": "rec:termsAndConditions:edit",
@@ -2221,8 +2190,7 @@
   "recordType": "termsAndConditions",
   "recordId": "8b9aa5c2-7058-4d49-878d-c45ffd6cceb9",
   "full": false,
-  "dark": false,
-  "created": "termsAndConditions: nháp \"[e2e] audit\" id 8b9aa5c2-7058-4d49-878d-c45ffd6cceb9 (/accounting/terms-and-conditions)"
+  "dark": false
  },
  {
   "id": "rec:uom:view",
@@ -2394,25 +2362,25 @@
  },
  {
   "id": "rec:customer:view",
-  "title": "customer [smoke] Excel 1796505940686 (view)",
+  "title": "customer [smoke] Excel 1796517909584 (view)",
   "group": "catalog",
   "kind": "record",
-  "path": "/sales/customers/c14d808f-b8a2-4596-8b42-557453de241e",
+  "path": "/sales/customers/2b7fb82e-ef8e-4001-add7-33ef803583ab",
   "mode": "view",
   "recordType": "customer",
-  "recordId": "c14d808f-b8a2-4596-8b42-557453de241e",
+  "recordId": "2b7fb82e-ef8e-4001-add7-33ef803583ab",
   "full": true,
   "dark": true
  },
  {
   "id": "rec:customer:edit",
-  "title": "customer [smoke] Excel 1796505940686 (edit)",
+  "title": "customer [smoke] Excel 1796517909584 (edit)",
   "group": "catalog",
   "kind": "record",
-  "path": "/sales/customers/c14d808f-b8a2-4596-8b42-557453de241e",
+  "path": "/sales/customers/2b7fb82e-ef8e-4001-add7-33ef803583ab",
   "mode": "edit",
   "recordType": "customer",
-  "recordId": "c14d808f-b8a2-4596-8b42-557453de241e",
+  "recordId": "2b7fb82e-ef8e-4001-add7-33ef803583ab",
   "full": true,
   "dark": true
  },
@@ -2466,25 +2434,25 @@
  },
  {
   "id": "rec:salesInvoice:approved",
-  "title": "salesInvoice HDB-2026-01061 (approved)",
+  "title": "salesInvoice HDB-2026-01063 (approved)",
   "group": "doc",
   "kind": "record",
-  "path": "/sales/sales-invoices/3b9b39bb-e657-4d54-9234-ab0f69465cde",
+  "path": "/sales/sales-invoices/7b5fc353-18b5-4f5e-ac0e-9543657f8f78",
   "mode": "view",
   "recordType": "salesInvoice",
-  "recordId": "3b9b39bb-e657-4d54-9234-ab0f69465cde",
+  "recordId": "7b5fc353-18b5-4f5e-ac0e-9543657f8f78",
   "full": true,
   "dark": true
  },
  {
   "id": "rec:salesInvoice:draft",
-  "title": "salesInvoice HDB-2026-01062 (draft)",
+  "title": "salesInvoice HDB-2026-01064 (draft)",
   "group": "doc",
   "kind": "record",
-  "path": "/sales/sales-invoices/56670dc5-75c7-4304-b0de-669e0a8217c2",
+  "path": "/sales/sales-invoices/cc64645e-a84d-4c40-89e0-f085ef0cf540",
   "mode": "edit",
   "recordType": "salesInvoice",
-  "recordId": "56670dc5-75c7-4304-b0de-669e0a8217c2",
+  "recordId": "cc64645e-a84d-4c40-89e0-f085ef0cf540",
   "full": true,
   "dark": true
  },
@@ -2558,8 +2526,7 @@
   "recordType": "exchangeRateRevaluation",
   "recordId": "af98b9dd-6624-4b8e-af6b-da7fdac371f5",
   "full": true,
-  "dark": false,
-  "created": "exchangeRateRevaluation: nháp \"[e2e] audit\" id af98b9dd-6624-4b8e-af6b-da7fdac371f5 (/accounting/exchange-rate-revaluations)"
+  "dark": false
  },
  {
   "id": "rec:exchangeRateRevaluation:draft",
@@ -2571,8 +2538,7 @@
   "recordType": "exchangeRateRevaluation",
   "recordId": "af98b9dd-6624-4b8e-af6b-da7fdac371f5",
   "full": true,
-  "dark": false,
-  "created": "exchangeRateRevaluation: nháp \"[e2e] audit\" id af98b9dd-6624-4b8e-af6b-da7fdac371f5 (/accounting/exchange-rate-revaluations)"
+  "dark": false
  },
  {
   "id": "rec:processDeferredAccounting:approved",
@@ -2632,8 +2598,7 @@
   "recordType": "bankAccountBalance",
   "recordId": "c77a3c95-6a68-4ddc-a549-cfdffbe7e40b",
   "full": false,
-  "dark": false,
-  "created": "bankAccountBalance: nháp \"[e2e] audit\" id c77a3c95-6a68-4ddc-a549-cfdffbe7e40b (/accounting/bank-account-balances)"
+  "dark": false
  },
  {
   "id": "rec:bankAccountBalance:edit",
@@ -2645,8 +2610,7 @@
   "recordType": "bankAccountBalance",
   "recordId": "c77a3c95-6a68-4ddc-a549-cfdffbe7e40b",
   "full": false,
-  "dark": false,
-  "created": "bankAccountBalance: nháp \"[e2e] audit\" id c77a3c95-6a68-4ddc-a549-cfdffbe7e40b (/accounting/bank-account-balances)"
+  "dark": false
  },
  {
   "id": "rec:bankTransaction:any",
@@ -2658,8 +2622,7 @@
   "recordType": "bankTransaction",
   "recordId": "b28cc367-839a-48e4-b130-3daee2c42607",
   "full": true,
-  "dark": false,
-  "created": "bankTransaction: nháp \"[e2e] audit\" id b28cc367-839a-48e4-b130-3daee2c42607 (/accounting/bank-transactions)"
+  "dark": false
  },
  {
   "id": "rec:bankTransaction:draft",
@@ -2671,8 +2634,7 @@
   "recordType": "bankTransaction",
   "recordId": "b28cc367-839a-48e4-b130-3daee2c42607",
   "full": true,
-  "dark": false,
-  "created": "bankTransaction: nháp \"[e2e] audit\" id b28cc367-839a-48e4-b130-3daee2c42607 (/accounting/bank-transactions)"
+  "dark": false
  },
  {
   "id": "rec:accountCategory:view",

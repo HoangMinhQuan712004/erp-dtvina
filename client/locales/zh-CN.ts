@@ -5601,10 +5601,10 @@ const zhCN: AppResource = {
       unitFailed: '账号已创建，但加入部门失败。请在资料的部门页签中添加。',
     },
     account: {
-      person: '人员',
       unsaved: '未保存',
       saveShortcut: '按 {{keys}} 保存',
       notSet: '未设置',
+      person: '人员',
       stateRow: '状态',
       emailVerified: '邮箱已验证',
       yes: '是',

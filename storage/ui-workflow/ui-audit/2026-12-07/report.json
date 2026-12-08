@@ -1,58 +1,20 @@
 {
  "date": "2026-12-07",
  "base": "https://erpc.superbai.io/main",
- "screens": 5,
- "combos": 49,
- "seconds": 124.07,
+ "screens": 4,
+ "combos": 68,
+ "seconds": 290.726,
  "units": [
   {
-   "screen": "list:accounting-journal-entries",
+   "screen": "rec:purchaseInvoice:approved",
    "pass": "dark-desktop",
    "mode": "view",
    "ok": true,
    "tabs": [
-    "chính"
+    "Dòng hàng1"
    ],
    "measured": 1,
-   "ms": 4591,
-   "scroll": {
-    "probes": 0,
-    "screens": 0
-   },
-   "columns": {
-    "scrollers": 0,
-    "dialogs": 5
-   }
-  },
-  {
-   "screen": "list:accounting-payment-entries",
-   "pass": "dark-desktop",
-   "mode": "view",
-   "ok": true,
-   "tabs": [
-    "chính"
-   ],
-   "measured": 1,
-   "ms": 4308,
-   "scroll": {
-    "probes": 0,
-    "screens": 0
-   },
-   "columns": {
-    "scrollers": 0,
-    "dialogs": 6
-   }
-  },
-  {
-   "screen": "rec:paymentEntry:approved",
-   "pass": "dark-desktop",
-   "mode": "view",
-   "ok": true,
-   "tabs": [
-    "Phân bổ1"
-   ],
-   "measured": 1,
-   "ms": 8632,
+   "ms": 9106,
    "scroll": {
     "probes": 0,
     "screens": 0
@@ -63,15 +25,15 @@
    }
   },
   {
-   "screen": "rec:paymentEntry:draft",
+   "screen": "rec:purchaseInvoice:draft",
    "pass": "dark-desktop",
    "mode": "edit",
    "ok": true,
    "tabs": [
-    "Phân bổ1"
+    "Dòng hàng1"
    ],
    "measured": 1,
-   "ms": 9268,
+   "ms": 9336,
    "scroll": {
     "probes": 0,
     "screens": 0
@@ -82,15 +44,53 @@
    }
   },
   {
-   "screen": "list:accounting-journal-entries",
+   "screen": "rec:salesInvoice:approved",
+   "pass": "dark-desktop",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "Dòng hàng1"
+   ],
+   "measured": 1,
+   "ms": 9516,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 5
+   }
+  },
+  {
+   "screen": "rec:salesInvoice:draft",
+   "pass": "dark-desktop",
+   "mode": "edit",
+   "ok": true,
+   "tabs": [
+    "Dòng hàng1"
+   ],
+   "measured": 1,
+   "ms": 9756,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 6
+   }
+  },
+  {
+   "screen": "rec:purchaseInvoice:approved",
    "pass": "dark-touch",
    "mode": "view",
    "ok": true,
    "tabs": [
-    "chính"
+    "Dòng hàng1"
    ],
    "measured": 1,
-   "ms": 3368,
+   "ms": 4182,
    "scroll": {
     "probes": 0,
     "screens": 0
@@ -101,53 +101,15 @@
    }
   },
   {
-   "screen": "list:accounting-payment-entries",
-   "pass": "dark-touch",
-   "mode": "view",
-   "ok": true,
-   "tabs": [
-    "chính"
-   ],
-   "measured": 1,
-   "ms": 3191,
-   "scroll": {
-    "probes": 0,
-    "screens": 0
-   },
-   "columns": {
-    "scrollers": 0,
-    "dialogs": 8
-   }
-  },
-  {
-   "screen": "rec:paymentEntry:approved",
-   "pass": "dark-touch",
-   "mode": "view",
-   "ok": true,
-   "tabs": [
-    "Phân bổ1"
-   ],
-   "measured": 1,
-   "ms": 4046,
-   "scroll": {
-    "probes": 0,
-    "screens": 0
-   },
-   "columns": {
-    "scrollers": 0,
-    "dialogs": 8
-   }
-  },
-  {
-   "screen": "rec:paymentEntry:draft",
+   "screen": "rec:purchaseInvoice:draft",
    "pass": "dark-touch",
    "mode": "edit",
    "ok": true,
    "tabs": [
-    "Phân bổ1"
+    "Dòng hàng1"
    ],
    "measured": 1,
-   "ms": 4064,
+   "ms": 4478,
    "scroll": {
     "probes": 0,
     "screens": 0
@@ -158,76 +120,58 @@
    }
   },
   {
-   "screen": "list:accounting-journal-entries",
-   "pass": "light-desktop",
+   "screen": "rec:salesInvoice:approved",
+   "pass": "dark-touch",
    "mode": "view",
    "ok": true,
    "tabs": [
-    "chính"
+    "Dòng hàng1"
    ],
-   "measured": 3,
-   "ms": 6706,
+   "measured": 1,
+   "ms": 4147,
    "scroll": {
     "probes": 0,
     "screens": 0
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 1
+    "dialogs": 8
    }
   },
   {
-   "screen": "list:accounting-opening-invoices",
-   "pass": "light-desktop",
-   "mode": "view",
+   "screen": "rec:salesInvoice:draft",
+   "pass": "dark-touch",
+   "mode": "edit",
    "ok": true,
    "tabs": [
-    "chính"
+    "Dòng hàng1"
    ],
-   "measured": 3,
-   "ms": 4632,
+   "measured": 1,
+   "ms": 4706,
    "scroll": {
     "probes": 0,
     "screens": 0
    },
    "columns": {
     "scrollers": 0,
-    "dialogs": 1
+    "dialogs": 8
    }
   },
   {
-   "screen": "list:accounting-payment-entries",
+   "screen": "rec:purchaseInvoice:approved",
    "pass": "light-desktop",
    "mode": "view",
    "ok": true,
    "tabs": [
-    "chính"
-   ],
-   "measured": 3,
-   "ms": 6662,
-   "scroll": {
-    "probes": 0,
-    "screens": 0
-   },
-   "columns": {
-    "scrollers": 0,
-    "dialogs": 2
-   }
-  },
-  {
-   "screen": "rec:paymentEntry:approved",
-   "pass": "light-desktop",
-   "mode": "view",
-   "ok": true,
-   "tabs": [
-    "Phân bổ1",
+    "Dòng hàng1",
+    "Thanh toán0",
     "Bút toán2",
     "Tệp đính kèm0",
     "Bình luận0",
     "Nhật ký2"
    ],
-   "measured": 7,
-   "ms": 15698,
+   "measured": 8,
+   "ms": 16064,
    "scroll": {
     "probes": 0,
     "screens": 0
@@ -238,19 +182,20 @@
    }
   },
   {
-   "screen": "rec:paymentEntry:draft",
+   "screen": "rec:purchaseInvoice:draft",
    "pass": "light-desktop",
    "mode": "edit",
    "ok": true,
    "tabs": [
-    "Phân bổ1",
+    "Dòng hàng1",
+    "Thanh toán0",
     "Bút toán2",
     "Tệp đính kèm0",
     "Bình luận0",
-    "Nhật ký1"
+    "Nhật ký3"
    ],
-   "measured": 7,
-   "ms": 17655,
+   "measured": 8,
+   "ms": 17798,
    "scroll": {
     "probes": 0,
     "screens": 0
@@ -261,76 +206,68 @@
    }
   },
   {
-   "screen": "list:accounting-journal-entries",
-   "pass": "light-touch",
+   "screen": "rec:salesInvoice:approved",
+   "pass": "light-desktop",
    "mode": "view",
    "ok": true,
    "tabs": [
-    "chính"
-   ],
-   "measured": 2,
-   "ms": 4385,
-   "scroll": {
-    "probes": 0,
-    "screens": 0
-   },
-   "columns": {
-    "scrollers": 0,
-    "dialogs": 4
-   }
-  },
-  {
-   "screen": "list:accounting-opening-invoices",
-   "pass": "light-touch",
-   "mode": "view",
-   "ok": true,
-   "tabs": [
-    "chính"
-   ],
-   "measured": 2,
-   "ms": 3813,
-   "scroll": {
-    "probes": 0,
-    "screens": 0
-   },
-   "columns": {
-    "scrollers": 0,
-    "dialogs": 4
-   }
-  },
-  {
-   "screen": "list:accounting-payment-entries",
-   "pass": "light-touch",
-   "mode": "view",
-   "ok": true,
-   "tabs": [
-    "chính"
-   ],
-   "measured": 2,
-   "ms": 4480,
-   "scroll": {
-    "probes": 0,
-    "screens": 0
-   },
-   "columns": {
-    "scrollers": 0,
-    "dialogs": 4
-   }
-  },
-  {
-   "screen": "rec:paymentEntry:approved",
-   "pass": "light-touch",
-   "mode": "view",
-   "ok": true,
-   "tabs": [
-    "Phân bổ1",
+    "Dòng hàng1",
+    "Thanh toán1",
     "Bút toán2",
     "Tệp đính kèm0",
     "Bình luận0",
     "Nhật ký2"
    ],
-   "measured": 6,
-   "ms": 9018,
+   "measured": 8,
+   "ms": 17120,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 1
+   }
+  },
+  {
+   "screen": "rec:salesInvoice:draft",
+   "pass": "light-desktop",
+   "mode": "edit",
+   "ok": true,
+   "tabs": [
+    "Dòng hàng1",
+    "Thanh toán0",
+    "Bút toán2",
+    "Tệp đính kèm1",
+    "Bình luận0",
+    "Nhật ký2"
+   ],
+   "measured": 8,
+   "ms": 18049,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 2
+   }
+  },
+  {
+   "screen": "rec:purchaseInvoice:approved",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "Dòng hàng1",
+    "Thanh toán0",
+    "Bút toán2",
+    "Tệp đính kèm0",
+    "Bình luận0",
+    "Nhật ký2"
+   ],
+   "measured": 7,
+   "ms": 9952,
    "scroll": {
     "probes": 0,
     "screens": 0
@@ -341,19 +278,68 @@
    }
   },
   {
-   "screen": "rec:paymentEntry:draft",
+   "screen": "rec:purchaseInvoice:draft",
    "pass": "light-touch",
    "mode": "edit",
    "ok": true,
    "tabs": [
-    "Phân bổ1",
+    "Dòng hàng1",
+    "Thanh toán0",
     "Bút toán2",
     "Tệp đính kèm0",
     "Bình luận0",
-    "Nhật ký1"
+    "Nhật ký3"
    ],
-   "measured": 6,
-   "ms": 9553,
+   "measured": 7,
+   "ms": 10912,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 4
+   }
+  },
+  {
+   "screen": "rec:salesInvoice:approved",
+   "pass": "light-touch",
+   "mode": "view",
+   "ok": true,
+   "tabs": [
+    "Dòng hàng1",
+    "Thanh toán1",
+    "Bút toán2",
+    "Tệp đính kèm0",
+    "Bình luận0",
+    "Nhật ký2"
+   ],
+   "measured": 7,
+   "ms": 10286,
+   "scroll": {
+    "probes": 0,
+    "screens": 0
+   },
+   "columns": {
+    "scrollers": 0,
+    "dialogs": 4
+   }
+  },
+  {
+   "screen": "rec:salesInvoice:draft",
+   "pass": "light-touch",
+   "mode": "edit",
+   "ok": true,
+   "tabs": [
+    "Dòng hàng1",
+    "Thanh toán0",
+    "Bút toán2",
+    "Tệp đính kèm1",
+    "Bình luận0",
+    "Nhật ký2"
+   ],
+   "measured": 7,
+   "ms": 11248,
    "scroll": {
     "probes": 0,
     "screens": 0
@@ -373,34 +359,14 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 299,
-    "y": 135,
-    "w": 80,
+    "y": 81,
+    "w": 98,
     "h": 40
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Phân bổ1",
-   "width": 1440,
-   "theme": "dark",
-   "mode": "view"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút xác nhận",
-   "selector": "button[data-slot=record-status]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(2) > button:nth-child(2)",
-   "rect": {
-    "x": 560,
-    "y": 29,
-    "w": 99,
-    "h": 28
-   },
-   "group": "nút xác nhận",
-   "sample": "Đã duyệt",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Phân bổ1",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:approved",
+   "tab": "Dòng hàng1",
    "width": 1440,
    "theme": "dark",
    "mode": "view"
@@ -413,14 +379,14 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 299,
-    "y": 321,
-    "w": 80,
+    "y": 141,
+    "w": 98,
     "h": 40
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Phân bổ1",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Dòng hàng1",
    "width": 1440,
    "theme": "dark",
    "mode": "edit"
@@ -439,8 +405,8 @@
    },
    "group": "nút lưu",
    "sample": "Lưu nhápCtrl S",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Phân bổ1",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Dòng hàng1",
    "width": 1440,
    "theme": "dark",
    "mode": "edit"
@@ -459,8 +425,88 @@
    },
    "group": "nút xác nhận",
    "sample": "Xác nhận",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Phân bổ1",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 1440,
+   "theme": "dark",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 305,
+    "y": 81,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:approved",
+   "tab": "Dòng hàng1",
+   "width": 1440,
+   "theme": "dark",
+   "mode": "view"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 305,
+    "y": 123,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 1440,
+   "theme": "dark",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 1279,
+    "y": 852,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 1440,
+   "theme": "dark",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 1264,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
    "width": 1440,
    "theme": "dark",
    "mode": "edit"
@@ -473,34 +519,14 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 9,
-    "y": 517,
-    "w": 80,
+    "y": -152,
+    "w": 98,
     "h": 44
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Phân bổ1",
-   "width": 390,
-   "theme": "dark",
-   "mode": "view"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút xác nhận",
-   "selector": "button[data-slot=record-status]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(2)",
-   "rect": {
-    "x": 178,
-    "y": 21,
-    "w": 99,
-    "h": 44
-   },
-   "group": "nút xác nhận",
-   "sample": "Đã duyệt",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Phân bổ1",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:approved",
+   "tab": "Dòng hàng1",
    "width": 390,
    "theme": "dark",
    "mode": "view"
@@ -513,14 +539,14 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 9,
-    "y": 840,
-    "w": 80,
+    "y": -899,
+    "w": 98,
     "h": 44
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Phân bổ1",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Dòng hàng1",
    "width": 390,
    "theme": "dark",
    "mode": "edit"
@@ -530,7 +556,7 @@
    "check": "names",
    "msg": "Nút lưu",
    "selector": "button[data-slot=doc-bar-primary]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(3) > div:nth-child(2) > button:nth-child(1)",
    "rect": {
     "x": 287,
     "y": 790,
@@ -539,8 +565,8 @@
    },
    "group": "nút lưu",
    "sample": "Lưu nhápCtrl S",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Phân bổ1",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Dòng hàng1",
    "width": 390,
    "theme": "dark",
    "mode": "edit"
@@ -559,8 +585,88 @@
    },
    "group": "nút xác nhận",
    "sample": "Xác nhận",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Phân bổ1",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 390,
+   "theme": "dark",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 9,
+    "y": 401,
+    "w": 98,
+    "h": 44
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:approved",
+   "tab": "Dòng hàng1",
+   "width": 390,
+   "theme": "dark",
+   "mode": "view"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 9,
+    "y": -793,
+    "w": 98,
+    "h": 44
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 390,
+   "theme": "dark",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(3) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 287,
+    "y": 790,
+    "w": 84,
+    "h": 44
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 390,
+   "theme": "dark",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 262,
+    "y": 65,
+    "w": 105,
+    "h": 44
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
    "width": 390,
    "theme": "dark",
    "mode": "edit"
@@ -573,34 +679,14 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 299,
-    "y": 113,
-    "w": 80,
+    "y": 81,
+    "w": 98,
     "h": 40
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Phân bổ1",
-   "width": 1780,
-   "theme": "light",
-   "mode": "view"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút xác nhận",
-   "selector": "button[data-slot=record-status]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(2) > button:nth-child(2)",
-   "rect": {
-    "x": 560,
-    "y": 29,
-    "w": 99,
-    "h": 28
-   },
-   "group": "nút xác nhận",
-   "sample": "Đã duyệt",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Phân bổ1",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:approved",
+   "tab": "Dòng hàng1",
    "width": 1780,
    "theme": "light",
    "mode": "view"
@@ -613,34 +699,14 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 299,
-    "y": 135,
-    "w": 80,
+    "y": 81,
+    "w": 98,
     "h": 40
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Phân bổ1",
-   "width": 1440,
-   "theme": "light",
-   "mode": "view"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút xác nhận",
-   "selector": "button[data-slot=record-status]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(2) > button:nth-child(2)",
-   "rect": {
-    "x": 560,
-    "y": 29,
-    "w": 99,
-    "h": 28
-   },
-   "group": "nút xác nhận",
-   "sample": "Đã duyệt",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Phân bổ1",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:approved",
+   "tab": "Dòng hàng1",
    "width": 1440,
    "theme": "light",
    "mode": "view"
@@ -653,34 +719,14 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 74,
-    "y": 358,
-    "w": 80,
+    "y": 342,
+    "w": 98,
     "h": 40
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Phân bổ1",
-   "width": 1024,
-   "theme": "light",
-   "mode": "view"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút xác nhận",
-   "selector": "button[data-slot=record-status]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(2) > button:nth-child(2)",
-   "rect": {
-    "x": 335,
-    "y": 29,
-    "w": 99,
-    "h": 28
-   },
-   "group": "nút xác nhận",
-   "sample": "Đã duyệt",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Phân bổ1",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:approved",
+   "tab": "Dòng hàng1",
    "width": 1024,
    "theme": "light",
    "mode": "view"
@@ -693,14 +739,14 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 299,
-    "y": 135,
-    "w": 80,
+    "y": 81,
+    "w": 98,
     "h": 40
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Bút toán2",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:approved",
+   "tab": "Thanh toán0",
    "width": 1440,
    "theme": "light",
    "mode": "view"
@@ -708,18 +754,18 @@
   {
    "rule": "33",
    "check": "names",
-   "msg": "Nút xác nhận",
-   "selector": "button[data-slot=record-status]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(2) > button:nth-child(2)",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 560,
-    "y": 29,
-    "w": 99,
-    "h": 28
+    "x": 299,
+    "y": 81,
+    "w": 98,
+    "h": 40
    },
-   "group": "nút xác nhận",
-   "sample": "Đã duyệt",
-   "screen": "rec:paymentEntry:approved",
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:approved",
    "tab": "Bút toán2",
    "width": 1440,
    "theme": "light",
@@ -733,33 +779,13 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 299,
-    "y": 135,
-    "w": 80,
+    "y": 81,
+    "w": 98,
     "h": 40
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Tệp đính kèm0",
-   "width": 1440,
-   "theme": "light",
-   "mode": "view"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút xác nhận",
-   "selector": "button[data-slot=record-status]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(2) > button:nth-child(2)",
-   "rect": {
-    "x": 560,
-    "y": 29,
-    "w": 99,
-    "h": 28
-   },
-   "group": "nút xác nhận",
-   "sample": "Đã duyệt",
-   "screen": "rec:paymentEntry:approved",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:approved",
    "tab": "Tệp đính kèm0",
    "width": 1440,
    "theme": "light",
@@ -773,33 +799,13 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 299,
-    "y": 135,
-    "w": 80,
+    "y": 81,
+    "w": 98,
     "h": 40
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Bình luận0",
-   "width": 1440,
-   "theme": "light",
-   "mode": "view"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút xác nhận",
-   "selector": "button[data-slot=record-status]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(2) > button:nth-child(2)",
-   "rect": {
-    "x": 560,
-    "y": 29,
-    "w": 99,
-    "h": 28
-   },
-   "group": "nút xác nhận",
-   "sample": "Đã duyệt",
-   "screen": "rec:paymentEntry:approved",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:approved",
    "tab": "Bình luận0",
    "width": 1440,
    "theme": "light",
@@ -813,33 +819,13 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 299,
-    "y": 135,
-    "w": 80,
+    "y": 81,
+    "w": 98,
     "h": 40
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Nhật ký2",
-   "width": 1440,
-   "theme": "light",
-   "mode": "view"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút xác nhận",
-   "selector": "button[data-slot=record-status]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(2) > button:nth-child(2)",
-   "rect": {
-    "x": 560,
-    "y": 29,
-    "w": 99,
-    "h": 28
-   },
-   "group": "nút xác nhận",
-   "sample": "Đã duyệt",
-   "screen": "rec:paymentEntry:approved",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:approved",
    "tab": "Nhật ký2",
    "width": 1440,
    "theme": "light",
@@ -853,14 +839,14 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 299,
-    "y": 299,
-    "w": 80,
+    "y": 123,
+    "w": 98,
     "h": 40
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Phân bổ1",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Dòng hàng1",
    "width": 1780,
    "theme": "light",
    "mode": "edit"
@@ -879,8 +865,8 @@
    },
    "group": "nút lưu",
    "sample": "Lưu nhápCtrl S",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Phân bổ1",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Dòng hàng1",
    "width": 1780,
    "theme": "light",
    "mode": "edit"
@@ -899,8 +885,8 @@
    },
    "group": "nút xác nhận",
    "sample": "Xác nhận",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Phân bổ1",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Dòng hàng1",
    "width": 1780,
    "theme": "light",
    "mode": "edit"
@@ -913,14 +899,14 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 299,
-    "y": 321,
-    "w": 80,
+    "y": 141,
+    "w": 98,
     "h": 40
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Phân bổ1",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Dòng hàng1",
    "width": 1440,
    "theme": "light",
    "mode": "edit"
@@ -939,8 +925,8 @@
    },
    "group": "nút lưu",
    "sample": "Lưu nhápCtrl S",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Phân bổ1",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Dòng hàng1",
    "width": 1440,
    "theme": "light",
    "mode": "edit"
@@ -959,8 +945,8 @@
    },
    "group": "nút xác nhận",
    "sample": "Xác nhận",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Phân bổ1",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Dòng hàng1",
    "width": 1440,
    "theme": "light",
    "mode": "edit"
@@ -973,14 +959,14 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 74,
-    "y": 511,
-    "w": 80,
+    "y": 732,
+    "w": 98,
     "h": 40
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Phân bổ1",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Dòng hàng1",
    "width": 1024,
    "theme": "light",
    "mode": "edit"
@@ -999,8 +985,8 @@
    },
    "group": "nút lưu",
    "sample": "Lưu nhápCtrl S",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Phân bổ1",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Dòng hàng1",
    "width": 1024,
    "theme": "light",
    "mode": "edit"
@@ -1019,8 +1005,8 @@
    },
    "group": "nút xác nhận",
    "sample": "Xác nhận",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Phân bổ1",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Dòng hàng1",
    "width": 1024,
    "theme": "light",
    "mode": "edit"
@@ -1033,13 +1019,73 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 299,
-    "y": 321,
-    "w": 80,
+    "y": 141,
+    "w": 98,
     "h": 40
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:draft",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Thanh toán0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 1279,
+    "y": 852,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Thanh toán0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(4) > button:nth-child(1)",
+   "rect": {
+    "x": 1264,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Thanh toán0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 299,
+    "y": 141,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:draft",
    "tab": "Bút toán2",
    "width": 1440,
    "theme": "light",
@@ -1059,7 +1105,7 @@
    },
    "group": "nút lưu",
    "sample": "Lưu nhápCtrl S",
-   "screen": "rec:paymentEntry:draft",
+   "screen": "rec:purchaseInvoice:draft",
    "tab": "Bút toán2",
    "width": 1440,
    "theme": "light",
@@ -1079,7 +1125,7 @@
    },
    "group": "nút xác nhận",
    "sample": "Xác nhận",
-   "screen": "rec:paymentEntry:draft",
+   "screen": "rec:purchaseInvoice:draft",
    "tab": "Bút toán2",
    "width": 1440,
    "theme": "light",
@@ -1093,13 +1139,13 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 299,
-    "y": 321,
-    "w": 80,
+    "y": 141,
+    "w": 98,
     "h": 40
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:draft",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:draft",
    "tab": "Tệp đính kèm0",
    "width": 1440,
    "theme": "light",
@@ -1119,7 +1165,7 @@
    },
    "group": "nút lưu",
    "sample": "Lưu nhápCtrl S",
-   "screen": "rec:paymentEntry:draft",
+   "screen": "rec:purchaseInvoice:draft",
    "tab": "Tệp đính kèm0",
    "width": 1440,
    "theme": "light",
@@ -1139,7 +1185,7 @@
    },
    "group": "nút xác nhận",
    "sample": "Xác nhận",
-   "screen": "rec:paymentEntry:draft",
+   "screen": "rec:purchaseInvoice:draft",
    "tab": "Tệp đính kèm0",
    "width": 1440,
    "theme": "light",
@@ -1153,13 +1199,13 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 299,
-    "y": 321,
-    "w": 80,
+    "y": 141,
+    "w": 98,
     "h": 40
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:draft",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:draft",
    "tab": "Bình luận0",
    "width": 1440,
    "theme": "light",
@@ -1179,7 +1225,7 @@
    },
    "group": "nút lưu",
    "sample": "Lưu nhápCtrl S",
-   "screen": "rec:paymentEntry:draft",
+   "screen": "rec:purchaseInvoice:draft",
    "tab": "Bình luận0",
    "width": 1440,
    "theme": "light",
@@ -1199,7 +1245,7 @@
    },
    "group": "nút xác nhận",
    "sample": "Xác nhận",
-   "screen": "rec:paymentEntry:draft",
+   "screen": "rec:purchaseInvoice:draft",
    "tab": "Bình luận0",
    "width": 1440,
    "theme": "light",
@@ -1213,14 +1259,14 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 299,
-    "y": 321,
-    "w": 80,
+    "y": 141,
+    "w": 98,
     "h": 40
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Nhật ký1",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Nhật ký3",
    "width": 1440,
    "theme": "light",
    "mode": "edit"
@@ -1239,8 +1285,8 @@
    },
    "group": "nút lưu",
    "sample": "Lưu nhápCtrl S",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Nhật ký1",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Nhật ký3",
    "width": 1440,
    "theme": "light",
    "mode": "edit"
@@ -1259,8 +1305,648 @@
    },
    "group": "nút xác nhận",
    "sample": "Xác nhận",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Nhật ký1",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Nhật ký3",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 645,
+    "y": 81,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:approved",
+   "tab": "Dòng hàng1",
+   "width": 1780,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 305,
+    "y": 81,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:approved",
+   "tab": "Dòng hàng1",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 273,
+    "y": 325,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:approved",
+   "tab": "Dòng hàng1",
+   "width": 1024,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 305,
+    "y": 81,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:approved",
+   "tab": "Thanh toán1",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 305,
+    "y": 81,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:approved",
+   "tab": "Bút toán2",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 305,
+    "y": 81,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:approved",
+   "tab": "Tệp đính kèm0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 305,
+    "y": 81,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:approved",
+   "tab": "Bình luận0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 305,
+    "y": 81,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:approved",
+   "tab": "Nhật ký2",
+   "width": 1440,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 645,
+    "y": 123,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 1780,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 1619,
+    "y": 852,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 1780,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 1604,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 1780,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 305,
+    "y": 123,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 1279,
+    "y": 852,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 1264,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 273,
+    "y": 710,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 863,
+    "y": 752,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 848,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 1024,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 305,
+    "y": 123,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Thanh toán0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 1279,
+    "y": 852,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Thanh toán0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 1264,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Thanh toán0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 305,
+    "y": 123,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Bút toán2",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 1279,
+    "y": 852,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Bút toán2",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 1264,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Bút toán2",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 305,
+    "y": 123,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Tệp đính kèm1",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 1279,
+    "y": 852,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Tệp đính kèm1",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 1264,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Tệp đính kèm1",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 305,
+    "y": 123,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Bình luận0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 1279,
+    "y": 852,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Bình luận0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 1264,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Bình luận0",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 305,
+    "y": 123,
+    "w": 98,
+    "h": 40
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Nhật ký2",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(3) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 1279,
+    "y": 852,
+    "w": 130,
+    "h": 32
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Nhật ký2",
+   "width": 1440,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 1264,
+    "y": 13,
+    "w": 105,
+    "h": 32
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Nhật ký2",
    "width": 1440,
    "theme": "light",
    "mode": "edit"
@@ -1273,34 +1959,14 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 74,
-    "y": 380,
-    "w": 80,
+    "y": 396,
+    "w": 98,
     "h": 44
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Phân bổ1",
-   "width": 768,
-   "theme": "light",
-   "mode": "view"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút xác nhận",
-   "selector": "button[data-slot=record-status]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(2) > button:nth-child(2)",
-   "rect": {
-    "x": 351,
-    "y": 21,
-    "w": 99,
-    "h": 44
-   },
-   "group": "nút xác nhận",
-   "sample": "Đã duyệt",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Phân bổ1",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:approved",
+   "tab": "Dòng hàng1",
    "width": 768,
    "theme": "light",
    "mode": "view"
@@ -1313,94 +1979,14 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 9,
-    "y": 517,
-    "w": 80,
+    "y": 435,
+    "w": 98,
     "h": 44
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Phân bổ1",
-   "width": 390,
-   "theme": "light",
-   "mode": "view"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút xác nhận",
-   "selector": "button[data-slot=record-status]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(2)",
-   "rect": {
-    "x": 178,
-    "y": 21,
-    "w": 99,
-    "h": 44
-   },
-   "group": "nút xác nhận",
-   "sample": "Đã duyệt",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Phân bổ1",
-   "width": 390,
-   "theme": "light",
-   "mode": "view"
-  },
-  {
-   "rule": "17",
-   "check": "printedTwice",
-   "msg": "Số/ngày \"06/12/2026\" in 3 lần (nghi trùng): \"Thu VND 800.000 từ [e2e] wave4b baseline Khách hàn\" và \"Thu VND 800.000 từ [e2e] wave4b baseline Khách hàn\"",
-   "selector": "div[data-slot=ledger-lines] > ul.flex > li.flex > span.break-words",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(5) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > ul:nth-child(1) > li:nth-child(1) > span:nth-child(4)",
-   "rect": {
-    "x": 30,
-    "y": 691,
-    "w": 324,
-    "h": 100
-   },
-   "suspect": true,
-   "other": {
-    "selector": "div[data-slot=ledger-lines] > ul.flex > li.flex > span.break-words",
-    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(5) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > ul:nth-child(1) > li:nth-child(2) > span:nth-child(3)",
-    "rect": {
-     "x": 30,
-     "y": 891,
-     "w": 324,
-     "h": 100
-    }
-   },
-   "image": "shots/rec-paymententry-approved/view-b-t-to-n2-390-light-printedtwice.png",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Bút toán2",
-   "width": 390,
-   "theme": "light",
-   "mode": "view"
-  },
-  {
-   "rule": "17",
-   "check": "printedTwice",
-   "msg": "Số/ngày \"1121\" in 2 lần (nghi trùng): \"1121 Tiền gửi ngân hàng Vietcombank\" và \"1121\"",
-   "selector": "div[data-slot=ledger-lines] > ul.flex > li.flex > span.font-medium",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(5) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > ul:nth-child(1) > li:nth-child(2) > span:nth-child(1)",
-   "rect": {
-    "x": 30,
-    "y": 825,
-    "w": 324,
-    "h": 20
-   },
-   "suspect": true,
-   "other": {
-    "selector": "div[data-slot=read-value] > b.font-semibold",
-    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(5) > div:nth-child(1) > div:nth-child(6) > section:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(2) > b:nth-child(1)",
-    "rect": {
-     "x": 17,
-     "y": 1217,
-     "w": 32,
-     "h": 16
-    }
-   },
-   "image": "shots/rec-paymententry-approved/view-b-t-to-n2-390-light-printedtwice.png",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Bút toán2",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:approved",
+   "tab": "Dòng hàng1",
    "width": 390,
    "theme": "light",
    "mode": "view"
@@ -1413,14 +1999,14 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 9,
-    "y": 517,
-    "w": 80,
+    "y": 435,
+    "w": 98,
     "h": 44
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Bút toán2",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:approved",
+   "tab": "Thanh toán0",
    "width": 390,
    "theme": "light",
    "mode": "view"
@@ -1428,18 +2014,18 @@
   {
    "rule": "33",
    "check": "names",
-   "msg": "Nút xác nhận",
-   "selector": "button[data-slot=record-status]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(2)",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 178,
-    "y": 21,
-    "w": 99,
+    "x": 8,
+    "y": 435,
+    "w": 98,
     "h": 44
    },
-   "group": "nút xác nhận",
-   "sample": "Đã duyệt",
-   "screen": "rec:paymentEntry:approved",
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:approved",
    "tab": "Bút toán2",
    "width": 390,
    "theme": "light",
@@ -1452,34 +2038,14 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": 9,
-    "y": 517,
-    "w": 80,
+    "x": -129,
+    "y": 435,
+    "w": 98,
     "h": 44
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Tệp đính kèm0",
-   "width": 390,
-   "theme": "light",
-   "mode": "view"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút xác nhận",
-   "selector": "button[data-slot=record-status]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(2)",
-   "rect": {
-    "x": 178,
-    "y": 21,
-    "w": 99,
-    "h": 44
-   },
-   "group": "nút xác nhận",
-   "sample": "Đã duyệt",
-   "screen": "rec:paymentEntry:approved",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:approved",
    "tab": "Tệp đính kèm0",
    "width": 390,
    "theme": "light",
@@ -1492,34 +2058,14 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -92,
-    "y": 517,
-    "w": 80,
+    "x": -230,
+    "y": 435,
+    "w": 98,
     "h": 44
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Bình luận0",
-   "width": 390,
-   "theme": "light",
-   "mode": "view"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút xác nhận",
-   "selector": "button[data-slot=record-status]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(2)",
-   "rect": {
-    "x": 178,
-    "y": 21,
-    "w": 99,
-    "h": 44
-   },
-   "group": "nút xác nhận",
-   "sample": "Đã duyệt",
-   "screen": "rec:paymentEntry:approved",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:approved",
    "tab": "Bình luận0",
    "width": 390,
    "theme": "light",
@@ -1532,34 +2078,14 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -142,
-    "y": 517,
-    "w": 80,
+    "x": -280,
+    "y": 435,
+    "w": 98,
     "h": 44
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:approved",
-   "tab": "Nhật ký2",
-   "width": 390,
-   "theme": "light",
-   "mode": "view"
-  },
-  {
-   "rule": "33",
-   "check": "names",
-   "msg": "Nút xác nhận",
-   "selector": "button[data-slot=record-status]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(2)",
-   "rect": {
-    "x": 178,
-    "y": 21,
-    "w": 99,
-    "h": 44
-   },
-   "group": "nút xác nhận",
-   "sample": "Đã duyệt",
-   "screen": "rec:paymentEntry:approved",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:approved",
    "tab": "Nhật ký2",
    "width": 390,
    "theme": "light",
@@ -1573,14 +2099,14 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 74,
-    "y": 607,
-    "w": 80,
+    "y": -735,
+    "w": 98,
     "h": 44
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Phân bổ1",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Dòng hàng1",
    "width": 768,
    "theme": "light",
    "mode": "edit"
@@ -1590,7 +2116,7 @@
    "check": "names",
    "msg": "Nút lưu",
    "selector": "button[data-slot=doc-bar-primary]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(3) > div:nth-child(2) > button:nth-child(1)",
    "rect": {
     "x": 653,
     "y": 970,
@@ -1599,8 +2125,8 @@
    },
    "group": "nút lưu",
    "sample": "Lưu nhápCtrl S",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Phân bổ1",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Dòng hàng1",
    "width": 768,
    "theme": "light",
    "mode": "edit"
@@ -1619,8 +2145,8 @@
    },
    "group": "nút xác nhận",
    "sample": "Xác nhận",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Phân bổ1",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Dòng hàng1",
    "width": 768,
    "theme": "light",
    "mode": "edit"
@@ -1633,14 +2159,14 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 9,
-    "y": 840,
-    "w": 80,
+    "y": -809,
+    "w": 98,
     "h": 44
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Phân bổ1",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Dòng hàng1",
    "width": 390,
    "theme": "light",
    "mode": "edit"
@@ -1650,7 +2176,7 @@
    "check": "names",
    "msg": "Nút lưu",
    "selector": "button[data-slot=doc-bar-primary]",
-   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(3) > div:nth-child(2) > button:nth-child(1)",
    "rect": {
     "x": 287,
     "y": 790,
@@ -1659,8 +2185,8 @@
    },
    "group": "nút lưu",
    "sample": "Lưu nhápCtrl S",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Phân bổ1",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Dòng hàng1",
    "width": 390,
    "theme": "light",
    "mode": "edit"
@@ -1679,8 +2205,8 @@
    },
    "group": "nút xác nhận",
    "sample": "Xác nhận",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Phân bổ1",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Dòng hàng1",
    "width": 390,
    "theme": "light",
    "mode": "edit"
@@ -1694,12 +2220,72 @@
    "rect": {
     "x": 9,
     "y": 400,
-    "w": 80,
+    "w": 98,
     "h": 44
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:draft",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Thanh toán0",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 287,
+    "y": 790,
+    "w": 84,
+    "h": 44
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Thanh toán0",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 262,
+    "y": 65,
+    "w": 105,
+    "h": 44
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Thanh toán0",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 8,
+    "y": 400,
+    "w": 98,
+    "h": 44
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:draft",
    "tab": "Bút toán2",
    "width": 390,
    "theme": "light",
@@ -1719,7 +2305,7 @@
    },
    "group": "nút lưu",
    "sample": "Lưu nhápCtrl S",
-   "screen": "rec:paymentEntry:draft",
+   "screen": "rec:purchaseInvoice:draft",
    "tab": "Bút toán2",
    "width": 390,
    "theme": "light",
@@ -1739,8 +2325,488 @@
    },
    "group": "nút xác nhận",
    "sample": "Xác nhận",
-   "screen": "rec:paymentEntry:draft",
+   "screen": "rec:purchaseInvoice:draft",
    "tab": "Bút toán2",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": -129,
+    "y": 617,
+    "w": 98,
+    "h": 44
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Tệp đính kèm0",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 287,
+    "y": 790,
+    "w": 84,
+    "h": 44
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Tệp đính kèm0",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 262,
+    "y": 65,
+    "w": 105,
+    "h": 44
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Tệp đính kèm0",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": -236,
+    "y": 617,
+    "w": 98,
+    "h": 44
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Bình luận0",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 287,
+    "y": 790,
+    "w": 84,
+    "h": 44
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Bình luận0",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 262,
+    "y": 65,
+    "w": 105,
+    "h": 44
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Bình luận0",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": -286,
+    "y": 617,
+    "w": 98,
+    "h": 44
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Nhật ký3",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 287,
+    "y": 790,
+    "w": 84,
+    "h": 44
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Nhật ký3",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 262,
+    "y": 65,
+    "w": 105,
+    "h": 44
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:purchaseInvoice:draft",
+   "tab": "Nhật ký3",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 249,
+    "y": 401,
+    "w": 98,
+    "h": 44
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:approved",
+   "tab": "Dòng hàng1",
+   "width": 768,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 9,
+    "y": 401,
+    "w": 98,
+    "h": 44
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:approved",
+   "tab": "Dòng hàng1",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "touch",
+   "check": "touch",
+   "msg": "Vùng chạm 97×19px, dưới 44px",
+   "selector": "section[data-slot=doc-section] > ul.divide-y > li.flex > a.font-medium",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(5) > div:nth-child(1) > div:nth-child(2) > div:nth-child(1) > section:nth-child(2) > ul:nth-child(2) > li:nth-child(1) > a:nth-child(1)",
+   "rect": {
+    "x": 30,
+    "y": 527,
+    "w": 97,
+    "h": 19
+   },
+   "count": 1,
+   "image": "shots/rec-salesinvoice-approved/view-thanh-to-n1-390-light-touch.png",
+   "screen": "rec:salesInvoice:approved",
+   "tab": "Thanh toán1",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 9,
+    "y": 401,
+    "w": 98,
+    "h": 44
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:approved",
+   "tab": "Thanh toán1",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 8,
+    "y": 401,
+    "w": 98,
+    "h": 44
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:approved",
+   "tab": "Bút toán2",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": -129,
+    "y": 401,
+    "w": 98,
+    "h": 44
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:approved",
+   "tab": "Tệp đính kèm0",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": -230,
+    "y": 401,
+    "w": 98,
+    "h": 44
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:approved",
+   "tab": "Bình luận0",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": -280,
+    "y": 401,
+    "w": 98,
+    "h": 44
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:approved",
+   "tab": "Nhật ký2",
+   "width": 390,
+   "theme": "light",
+   "mode": "view"
+  },
+  {
+   "rule": "23",
+   "check": "inputHeights",
+   "msg": "Ô nhập trong một hàng lệch nhau: cao 44 đến 62px, tâm lệch 8px",
+   "selector": "div[data-slot=doc-lines] > div.rounded-xl",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(5) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > div:nth-child(1)",
+   "rect": {
+    "x": 253,
+    "y": -563,
+    "w": 496,
+    "h": 221
+   },
+   "count": 1,
+   "image": "shots/rec-salesinvoice-draft/edit-d-ng-h-ng1-768-light-inputheights.png",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 249,
+    "y": -637,
+    "w": 98,
+    "h": 44
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(3) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 665,
+    "y": 970,
+    "w": 84,
+    "h": 44
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(3) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(4) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 640,
+    "y": 65,
+    "w": 105,
+    "h": 44
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 768,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": 9,
+    "y": -691,
+    "w": 98,
+    "h": 44
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(3) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 287,
+    "y": 790,
+    "w": 84,
+    "h": 44
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 262,
+    "y": 65,
+    "w": 105,
+    "h": 44
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Dòng hàng1",
    "width": 390,
    "theme": "light",
    "mode": "edit"
@@ -1753,14 +2819,14 @@
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
     "x": 9,
-    "y": 617,
-    "w": 80,
+    "y": 400,
+    "w": 98,
     "h": 44
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Tệp đính kèm0",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Thanh toán0",
    "width": 390,
    "theme": "light",
    "mode": "edit"
@@ -1779,8 +2845,8 @@
    },
    "group": "nút lưu",
    "sample": "Lưu nhápCtrl S",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Tệp đính kèm0",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Thanh toán0",
    "width": 390,
    "theme": "light",
    "mode": "edit"
@@ -1799,8 +2865,8 @@
    },
    "group": "nút xác nhận",
    "sample": "Xác nhận",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Tệp đính kèm0",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Thanh toán0",
    "width": 390,
    "theme": "light",
    "mode": "edit"
@@ -1812,14 +2878,134 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -98,
-    "y": 617,
-    "w": 80,
+    "x": 8,
+    "y": 400,
+    "w": 98,
     "h": 44
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:draft",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Bút toán2",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 287,
+    "y": 790,
+    "w": 84,
+    "h": 44
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Bút toán2",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 262,
+    "y": 65,
+    "w": 105,
+    "h": 44
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Bút toán2",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": -129,
+    "y": 585,
+    "w": 98,
+    "h": 44
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Tệp đính kèm1",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút lưu",
+   "selector": "button[data-slot=doc-bar-primary]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(6) > div:nth-child(1) > div:nth-child(2) > div:nth-child(2) > button:nth-child(1)",
+   "rect": {
+    "x": 287,
+    "y": 789,
+    "w": 84,
+    "h": 44
+   },
+   "group": "nút lưu",
+   "sample": "Lưu nhápCtrl S",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Tệp đính kèm1",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Nút xác nhận",
+   "selector": "button[data-slot=button]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > header:nth-child(1) > div:nth-child(3) > div:nth-child(3) > button:nth-child(1)",
+   "rect": {
+    "x": 262,
+    "y": 65,
+    "w": 105,
+    "h": 44
+   },
+   "group": "nút xác nhận",
+   "sample": "Xác nhận",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Tệp đính kèm1",
+   "width": 390,
+   "theme": "light",
+   "mode": "edit"
+  },
+  {
+   "rule": "33",
+   "check": "names",
+   "msg": "Tên tab đầu",
+   "selector": "button[data-slot=tabs-trigger]",
+   "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
+   "rect": {
+    "x": -236,
+    "y": 585,
+    "w": 98,
+    "h": 44
+   },
+   "group": "tab đầu",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
    "tab": "Bình luận0",
    "width": 390,
    "theme": "light",
@@ -1839,7 +3025,7 @@
    },
    "group": "nút lưu",
    "sample": "Lưu nhápCtrl S",
-   "screen": "rec:paymentEntry:draft",
+   "screen": "rec:salesInvoice:draft",
    "tab": "Bình luận0",
    "width": 390,
    "theme": "light",
@@ -1859,7 +3045,7 @@
    },
    "group": "nút xác nhận",
    "sample": "Xác nhận",
-   "screen": "rec:paymentEntry:draft",
+   "screen": "rec:salesInvoice:draft",
    "tab": "Bình luận0",
    "width": 390,
    "theme": "light",
@@ -1872,15 +3058,15 @@
    "selector": "button[data-slot=tabs-trigger]",
    "path": "html > body:nth-child(2) > div:nth-child(5) > div:nth-child(4) > div:nth-child(2) > div:nth-child(1) > div:nth-child(1) > div:nth-child(4) > div:nth-child(1) > div:nth-child(1) > div:nth-child(1) > button:nth-child(1)",
    "rect": {
-    "x": -148,
-    "y": 617,
-    "w": 80,
+    "x": -286,
+    "y": 585,
+    "w": 98,
     "h": 44
    },
    "group": "tab đầu",
-   "sample": "Phân bổ",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Nhật ký1",
+   "sample": "Dòng hàng",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Nhật ký2",
    "width": 390,
    "theme": "light",
    "mode": "edit"
@@ -1899,8 +3085,8 @@
    },
    "group": "nút lưu",
    "sample": "Lưu nhápCtrl S",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Nhật ký1",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Nhật ký2",
    "width": 390,
    "theme": "light",
    "mode": "edit"
@@ -1919,8 +3105,8 @@
    },
    "group": "nút xác nhận",
    "sample": "Xác nhận",
-   "screen": "rec:paymentEntry:draft",
-   "tab": "Nhật ký1",
+   "screen": "rec:salesInvoice:draft",
+   "tab": "Nhật ký2",
    "width": 390,
    "theme": "light",
    "mode": "edit"

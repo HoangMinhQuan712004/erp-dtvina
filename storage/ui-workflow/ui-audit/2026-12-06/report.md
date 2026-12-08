@@ -1,6 +1,6 @@
 # Báo cáo máy chấm giao diện, 2026-12-06
 
-Chạy trên https://erpc.superbai.io/main. 271 màn, 1097 tổ hợp (màn × tab × độ rộng × giao diện × chế độ), 48 phút. 2261 lỗi riêng biệt (đã gộp hàng lặp và độ rộng), 1997 chắc chắn, 264 nghi.
+Chạy trên https://erpc.superbai.io/main. 271 màn, 1085 tổ hợp (màn × tab × độ rộng × giao diện × chế độ), 49 phút. 2165 lỗi riêng biệt (đã gộp hàng lặp và độ rộng), 1900 chắc chắn, 265 nghi.
 
 ## Tổng số lỗi theo luật
 
@@ -10,36 +10,33 @@ Chạy trên https://erpc.superbai.io/main. 271 màn, 1097 tổ hợp (màn × t
 | Luật 16: đoạn dài căn trái | 3 | 0 | 3 | 13 |
 | Luật 17: mỗi thông tin một lần | 7 | 0 | 7 | 7 |
 | Luật 18: trường vô nghĩa không vẽ | 2 | 2 | 0 | 2 |
-| Luật 20: cỡ chữ trong thang | 572 | 572 | 0 | 974 |
-| Luật 22: không cắt chữ, kích thước hàng | 241 | 241 | 0 | 307 |
-| Luật 23: ô nhập một chiều cao | 3 | 3 | 0 | 4 |
+| Luật 20: cỡ chữ trong thang | 549 | 549 | 0 | 927 |
+| Luật 22: không cắt chữ, kích thước hàng | 185 | 185 | 0 | 201 |
+| Luật 23: ô nhập một chiều cao | 3 | 3 | 0 | 5 |
 | Luật 24: không thẻ gập ở thân, trường bắt buộc không bị gập | 134 | 134 | 0 | 134 |
 | Luật 25: tệp và bình luận là tab | 811 | 811 | 0 | 811 |
 | Luật 27: không có cột trống | 19 | 16 | 3 | 19 |
 | Luật 28: chế độ xem không trộn ô nhập với chữ (nghi) | 3 | 0 | 3 | 3 |
-| Luật 29: không cắt chữ theo chiều dọc | 4 | 4 | 0 | 36 |
-| Luật 30: một căn dòng cho mỗi hàng bảng | 28 | 28 | 0 | 296 |
+| Luật 29: không cắt chữ theo chiều dọc | 5 | 4 | 1 | 37 |
+| Luật 30: một căn dòng cho mỗi hàng bảng | 32 | 32 | 0 | 335 |
 | Luật 32: ô sửa được trông sửa được, ô khoá trông bị khoá | 58 | 56 | 2 | 97 |
 | Hai cột cuộn độc lập | 1 | 1 | 0 | 1 |
-| Bảng: không gì vượt ô, cột tên ≥ 13rem | 21 | 21 | 0 | 104 |
-| Vùng chạm ≥ 44px (768, 390) | 108 | 108 | 0 | 362 |
+| Vùng chạm ≥ 44px (768, 390) | 107 | 107 | 0 | 345 |
 
 ## Tổng số lỗi theo màn
 
 | Màn | Lỗi | Chắc chắn | Luật vi phạm |
 | --- | ---: | ---: | --- |
 | list:accounting | 54 | 54 | 20, 22 |
-| rec:salesInvoice:draft | 45 | 39 | 5, 20, 22, 23, 24, 25, 30, 32, table, touch |
-| list:settings-background-jobs | 42 | 42 | 20, 22, 30, table |
-| rec:purchaseInvoice:draft | 41 | 35 | 5, 20, 23, 24, 25, 30, 32, scroll, table |
+| rec:salesInvoice:draft | 40 | 34 | 5, 20, 22, 23, 24, 25, 30, 32, touch |
 | list:settings-capabilities | 37 | 37 | 20, 22, 29, touch |
-| rec:journalEntry:approved | 35 | 28 | 5, 20, 22, 24, 25, 27, 28, 30, 32, table, touch |
-| rec:journalEntry:draft | 34 | 27 | 5, 20, 22, 23, 24, 25, 27, 32, table |
+| rec:purchaseInvoice:draft | 35 | 29 | 5, 20, 23, 24, 25, 30, 32, scroll |
 | rec:paymentEntry:approved | 32 | 25 | 5, 20, 22, 24, 25, 27, 28, 30, 32 |
 | rec:purchaseInvoice:approved | 32 | 25 | 5, 17, 18, 20, 24, 25, 27, 30, touch |
 | rec:salesInvoice:approved | 32 | 24 | 5, 17, 20, 24, 25, 27, 28, 30, touch |
+| rec:journalEntry:approved | 30 | 23 | 5, 20, 24, 25, 27, 28, 30, 32, touch |
+| rec:journalEntry:draft | 29 | 22 | 5, 20, 23, 24, 25, 27, 32 |
 | rec:asset:approved | 29 | 23 | 5, 17, 18, 20, 25, 27 |
-| list:settings-users | 28 | 28 | 20, 22, 30, table |
 | rec:priceList:edit | 23 | 20 | 5, 16, 20, 22, 25, 29, 32 |
 | rec:item:view | 19 | 17 | 5, 20, 24, 25 |
 | rec:paymentTerm:edit | 19 | 17 | 5, 20, 24, 25, 32 |
@@ -83,7 +80,6 @@ Chạy trên https://erpc.superbai.io/main. 271 màn, 1097 tổ hợp (màn × t
 | rec:processDeferredAccounting:approved | 15 | 12 | 5, 17, 20, 25, 27 |
 | rec:purchaseTaxesAndChargesTemplate:edit | 15 | 13 | 5, 20, 25, 32 |
 | rec:termsAndConditions:edit | 15 | 13 | 5, 20, 25, 32 |
-| list:accounting-reports-trial-balance | 14 | 14 | 20, 22, 30, touch, table |
 | rec:dunning:draft | 14 | 12 | 5, 20, 24, 25, 27, 32 |
 | rec:assetMovement:approved | 13 | 11 | 5, 20, 25, 27, touch |
 | rec:currency:view | 13 | 11 | 5, 20, 24, 25, touch |
@@ -146,26 +142,28 @@ Chạy trên https://erpc.superbai.io/main. 271 màn, 1097 tổ hợp (màn × t
 | rec:territory:edit | 9 | 7 | 5, 20, 25, 32 |
 | rec:uom:edit | 9 | 7 | 5, 20, 25, 32 |
 | rec:uomCategory:edit | 9 | 7 | 5, 20, 25, 32 |
-| list:accounting-journal-entries | 8 | 8 | 20, 22, table, touch |
+| list:accounting-reports-trial-balance | 8 | 8 | 20, 22, 30, touch |
 | list:purchasing | 8 | 8 | 20, 22 |
-| list:settings-audit-events | 8 | 8 | 20, 22, 30, table |
+| list:settings-background-jobs | 8 | 7 | 20, 22, 29, 30 |
 | list:accounting-payment-entries | 7 | 7 | 20, 22, 30, touch |
 | list:settings-permissions | 7 | 7 | 20, touch |
 | list:inbox-tab-todo | 7 | 7 | 20 |
 | list:purchasing-suppliers | 7 | 7 | 20, 22, 29, 30, touch |
 | list:sales-customers | 6 | 6 | 20, 22, touch |
 | list:accounting-reports-balance-sheet | 6 | 6 | 20, 22, touch |
-| list:settings-print-templates | 6 | 6 | 20, 22, 30, table |
 | list:accounting-bank-account-balances | 5 | 5 | 20, 22, 30, touch |
 | list:accounting-bank-accounts | 5 | 5 | 20, 22, touch |
-| list:accounting-ledger-merges | 5 | 5 | 20, 22, table, touch |
+| list:accounting-ledger-merges | 5 | 5 | 20, 22, 30, touch |
 | list:accounting-reports-vat-return | 5 | 5 | 20, 30, touch |
 | list:excel | 5 | 5 | 20, 22, 30, touch |
 | list:sales-items | 5 | 5 | 20, 22, 30, touch |
 | list:settings-accounting-company | 5 | 5 | 20, 22, 32 |
+| list:settings-audit-events | 5 | 5 | 20, 22, 30 |
 | list:settings-excel | 5 | 5 | 20, 22, 30, touch |
 | list:stock-items | 5 | 5 | 20, 22, 30, touch |
+| list:accounting-journal-entries | 4 | 4 | 20, 22, 30, touch |
 | list:sales-sales-invoices | 4 | 4 | 20, touch |
+| list:settings-users | 4 | 4 | 20, 22, 30 |
 | list:accounting-accounting-dimension-filters | 4 | 4 | 20, touch |
 | list:accounting-asset-maintenances | 4 | 4 | 20, touch |
 | list:accounting-asset-movements | 4 | 4 | 20, 22, touch |
@@ -181,13 +179,13 @@ Chạy trên https://erpc.superbai.io/main. 271 màn, 1097 tổ hợp (màn × t
 | list:accounting-reports-gross-net | 4 | 4 | 20, 22 |
 | list:accounting-reports-party-ledger | 4 | 4 | 20, 30, touch |
 | list:accounting-reports-profit-and-loss | 4 | 4 | 20, 22 |
-| list:accounting-reports-tax-statement | 4 | 4 | 20, table, touch |
 | list:accounting-subscription-plans | 4 | 4 | 20, touch |
 | list:accounting-subscriptions | 4 | 4 | 20, touch |
 | list:accounting-tax-rules | 4 | 4 | 20, touch |
 | list:accounting-unreconcile-payments | 4 | 4 | 20, 22, touch |
 | list:sales-item-groups | 4 | 4 | 20, 22, touch |
 | list:settings-notifications-types | 4 | 4 | 20, 22 |
+| list:settings-print-templates | 4 | 4 | 20, 22, 30 |
 | list:settings | 4 | 4 | 20 |
 | list:accounting-account-categories | 3 | 3 | 20, 22 |
 | list:accounting-accounting-dimensions | 3 | 3 | 20 |
@@ -217,6 +215,7 @@ Chạy trên https://erpc.superbai.io/main. 271 màn, 1097 tổ hợp (màn × t
 | list:accounting-projects | 3 | 3 | 20, 22 |
 | list:accounting-purchase-tax-templates | 3 | 3 | 20, 22 |
 | list:accounting-reports-aging-payable | 3 | 3 | 20, 30, touch |
+| list:accounting-reports-tax-statement | 3 | 3 | 20, touch |
 | list:accounting-reports-tt99-b01 | 3 | 3 | 20, 30 |
 | list:accounting-reports-tt99-b02 | 3 | 3 | 20, 30 |
 | list:accounting-reports-tt99-b03 | 3 | 3 | 20, 30 |
@@ -251,7 +250,6 @@ Chạy trên https://erpc.superbai.io/main. 271 màn, 1097 tổ hợp (màn × t
 | list:accounting-dunnings | 2 | 2 | 20, touch |
 | list:accounting-exchange-rate-revaluations | 2 | 2 | 20, touch |
 | list:accounting-maintenance-logs | 2 | 2 | 20, touch |
-| list:accounting-opening-invoices | 2 | 2 | 20, table |
 | list:accounting-payment-requests | 2 | 2 | 20, touch |
 | list:accounting-period-closings | 2 | 2 | 20, touch |
 | list:accounting-reports-asset-depreciation-ledger | 2 | 2 | 20 |
@@ -267,6 +265,7 @@ Chạy trên https://erpc.superbai.io/main. 271 màn, 1097 tổ hợp (màn × t
 | list:accounting-bank-clearance | 1 | 1 | 20 |
 | list:accounting-bank-reconciliation | 1 | 1 | 20 |
 | list:accounting-bank-statements | 1 | 1 | 20 |
+| list:accounting-opening-invoices | 1 | 1 | 20 |
 | list:accounting-reconciliation | 1 | 1 | 20 |
 | list:accounting-reports-asset-balances | 1 | 1 | 20 |
 | list:accounting-reports-bank-reconciliation | 1 | 1 | 20 |
@@ -278,9 +277,9 @@ Chạy trên https://erpc.superbai.io/main. 271 màn, 1097 tổ hợp (màn × t
 
 | Cỡ chữ | Thành phần (data-slot / thẻ) | Số phần tử | Số màn | Ví dụ chữ | Màn mẫu | Ảnh |
 | --- | --- | ---: | ---: | --- | --- | --- |
-| 24px | record-header/h1 | 223 | 107 | [e2e] Phải thu USD 69323 | rec:account:view | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
-| 10px | popover-trigger/span | 137 | 137 | 79 | list:accounting-auto-repeats | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
-| 24px | page-header/h1 | 76 | 76 | Nhóm tài khoản | list:accounting-auto-repeats | [ảnh](shots/_font/24px-page-header-h1.png) (có trong git) |
+| 24px | record-header/h1 | 223 | 107 | PKT-2026-00007 | rec:account:view | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
+| 10px | popover-trigger/span | 137 | 137 | 81 | list:accounting-auto-repeats | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
+| 24px | page-header/h1 | 76 | 76 | Người dùng | list:accounting-auto-repeats | [ảnh](shots/_font/24px-page-header-h1.png) (có trong git) |
 | 17px | statement-row/span | 63 | 4 | 111 | list:accounting-reports-balance-sheet | [ảnh](shots/_font/17px-statement-row-span.png) (có trong git) |
 | 12.48px | setting-row/p | 55 | 2 | In trên mọi chứng từ. | list:settings-accounting-company | [ảnh](shots/_font/12-48px-setting-row-p.png) (có trong git) |
 | 17px | tt99-row/span | 41 | 3 | A - TÀI SẢN NGẮN HẠN | list:accounting-reports-tt99-b01 | [ảnh](shots/_font/17px-tt99-row-span.png) (có trong git) |
@@ -299,9 +298,10 @@ Chạy trên https://erpc.superbai.io/main. 271 màn, 1097 tổ hợp (màn × t
 | 24px | doc-totals-head/span | 7 | 7 | 5.000.000 | rec:journalEntry:approved | [ảnh](shots/_font/24px-doc-totals-head-span.png) (có trong git) |
 | 12.5px | doc-totals-words/p | 7 | 7 | Bằng chữ: Năm triệu đồng chẵn | rec:journalEntry:approved | [ảnh](shots/_font/12-5px-doc-totals-words-p.png) (có trong git) |
 | 17px | ledger-summary/dd | 6 | 2 | 505.554.000 | list:accounting-reports-general-ledger | [ảnh](shots/_font/17px-ledger-summary-dd.png) (có trong git) |
-| 17px | tax-summary/dd | 4 | 1 | 16 | list:accounting-reports-tax-statement | [ảnh](shots/_font/17px-tax-summary-dd.png) (có trong git) |
-| 24px | sidebar-wrapper/dd | 4 | 2 | 0 | list:inbox | [ảnh](shots/_font/24px-sidebar-wrapper-dd.png) (có trong git) |
 | 17px | trial-row/span | 4 | 1 | Tài sản | list:accounting-reports-trial-balance | [ảnh](shots/_font/17px-trial-row-span.png) (có trong git) |
+| 17px | tax-summary/dd | 4 | 1 | 17 | list:accounting-reports-tax-statement | [ảnh](shots/_font/17px-tax-summary-dd.png) (có trong git) |
+| 24px | sidebar-wrapper/dd | 4 | 2 | 0 | list:inbox | [ảnh](shots/_font/24px-sidebar-wrapper-dd.png) (có trong git) |
+| 18px | doc-bar-total/span | 3 | 3 | 50 | rec:salesInvoice:draft | [ảnh](shots/_font/18px-doc-bar-total-span.png) (có trong git) |
 | 17px | tabs-content/span | 3 | 1 | Queue | list:settings-background-jobs | [ảnh](shots/_font/17px-tabs-content-span.png) (có trong git) |
 | 17px | tabs-content/h2 | 3 | 1 | Hộp thư | list:settings-notifications-channels | [ảnh](shots/_font/17px-tabs-content-h2.png) (có trong git) |
 | 24px | tab-body/div | 3 | 1 | 3 | list:settings-organization | [ảnh](shots/_font/24px-tab-body-div.png) (có trong git) |
@@ -314,12 +314,11 @@ Chạy trên https://erpc.superbai.io/main. 271 màn, 1097 tổ hợp (màn × t
 | 12.5px | row-link/span | 2 | 1 | Bạn đọc được tin này nghĩa là kênh Hộp t | list:inbox | [ảnh](shots/_font/12-5px-row-link-span.png) (có trong git) |
 | 17px | sidebar-wrapper/h3 | 2 | 1 | Ứng dụng này | list:settings-capabilities | [ảnh](shots/_font/17px-sidebar-wrapper-h3.png) (có trong git) |
 | 17px | detail-header/h2 | 2 | 2 | Ban giám đốc | list:settings-organization | [ảnh](shots/_font/17px-detail-header-h2.png) (có trong git) |
-| 18px | doc-bar-total/span | 2 | 2 | 47.000.000 | rec:salesInvoice:draft | [ảnh](shots/_font/18px-doc-bar-total-span.png) (có trong git) |
+| 12.5px | doc-field-sub/p | 1 | 1 | MST 0889478882 | rec:purchaseInvoice:draft | [ảnh](shots/_font/12-5px-doc-field-sub-p.png) (có trong git) |
 | 24px | sidebar-wrapper/h1 | 1 | 1 | Tính năng và tiện ích mở rộng | list:settings-capabilities | [ảnh](shots/_font/24px-sidebar-wrapper-h1.png) (có trong git) |
 | 17px | sidebar-wrapper/p | 1 | 1 | Đưa trợ lý AI vào công việc nghiệp vụ để | list:settings-capabilities | [ảnh](shots/_font/17px-sidebar-wrapper-p.png) (có trong git) |
 | 12.5px | catalog-view-defaults/p | 1 | 1 | 1 ô để trống, dùng mặc định của công ty. | rec:item:view | [ảnh](shots/_font/12-5px-catalog-view-defaults-p.png) (có trong git) |
 | 17px | deferred-run-bookings/h3 | 1 | 1 | Các kỳ đã ghi | rec:processDeferredAccounting:approved | [ảnh](shots/_font/17px-deferred-run-bookings-h3.png) (có trong git) |
-| 12.5px | doc-field-sub/p | 1 | 1 | MST 0889478882 | rec:purchaseInvoice:draft | [ảnh](shots/_font/12-5px-doc-field-sub-p.png) (có trong git) |
 | 17px | button/h2 | 1 | 1 | Kế toán trưởng | list:settings-permissions | [ảnh](shots/_font/17px-button-h2.png) (có trong git) |
 
 ## Luật 33: cùng một thứ cùng một tên (thống kê theo loại màn)
@@ -387,25 +386,7 @@ Không có.
 
 ## Bản ghi do máy chấm tạo
 
-- bankAccountType: nháp "[e2e] audit" id 8e88e619-a9ba-42dd-9277-cc5aa2db841e (/accounting/bank-account-types)
-- bankAccountSubtype: nháp "[e2e] audit" id d515035e-7635-41a0-8180-2f30d14d4d7d (/accounting/bank-account-subtypes)
-- accountingPeriod: nháp "[e2e] audit" id 4de2ccd1-98cd-4dd3-a948-4d79c8899675 (/accounting/accounting-periods)
-- financeBook: nháp "[e2e] audit" id ab78c1d2-5de8-41b0-930d-0ec11fa3d798 (/accounting/finance-books)
-- assetShiftFactor: nháp "[e2e] audit" id 8d906f49-a53a-4cfe-9c5f-a18843f1fe21 (/accounting/asset-shift-factors)
-- maintenanceTeam: nháp "[e2e] audit" id afd6ee4b-4a8f-4ebe-adc2-169e1250b845 (/accounting/maintenance-teams)
-- costCenterAllocation: nháp "[e2e] audit" id ee1490ab-ae75-4cc0-bfb8-f0e0884fabb9 (/accounting/cost-center-allocations)
-- taxCategory: nháp "[e2e] audit" id 760d5021-49a0-44bf-abbc-32e7baeb56f4 (/accounting/tax-categories)
-- journalEntryTemplate: nháp "[e2e] audit" id 9d94fb53-4dc3-4994-972e-d7d72f737d00 (/accounting/journal-entry-templates)
-- dunningType: nháp "[e2e] audit" id cc152af8-9efd-40ec-9673-3a5ee1ea0436 (/accounting/dunning-types)
-- dunning: nháp "[e2e] audit" id 8d529f4c-b1b5-4bc6-a2be-0867ad28b343 (/accounting/dunnings)
-- repostAccountingLedger: nháp "[e2e] audit" id 4ec4d732-4607-45c2-a0ab-90c2f30ccd80 (/accounting/repost-accounting-ledgers)
-- repostPaymentLedger: nháp "[e2e] audit" id 4f9b0ca9-ec5d-4408-92ca-b443ab6c7492 (/accounting/repost-payment-ledgers)
-- letterHead: nháp "[e2e] audit" id b2915b48-7b8e-4e13-a596-bf78a3e5ccab (/accounting/letter-heads)
-- printHeading: nháp "[e2e] audit" id 3ebcb858-0197-4ee2-a47b-b7d622d534b6 (/accounting/print-headings)
-- termsAndConditions: nháp "[e2e] audit" id 8b9aa5c2-7058-4d49-878d-c45ffd6cceb9 (/accounting/terms-and-conditions)
-- exchangeRateRevaluation: nháp "[e2e] audit" id af98b9dd-6624-4b8e-af6b-da7fdac371f5 (/accounting/exchange-rate-revaluations)
-- bankAccountBalance: nháp "[e2e] audit" id c77a3c95-6a68-4ddc-a549-cfdffbe7e40b (/accounting/bank-account-balances)
-- bankTransaction: nháp "[e2e] audit" id b28cc367-839a-48e4-b130-3daee2c42607 (/accounting/bank-transactions)
+Không tạo bản ghi nào.
 
 ## Luật chưa đo được bằng máy
 
@@ -483,7 +464,7 @@ Không có.
 | rec:currencyExchange:edit | Nhật ký | 1440, 390 | soạn | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 868,69,52,40 |  |
 | rec:currencyExchange:view | Thông tin | 1440, 390 | xem | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 868,101,52,40 | [ảnh](shots/rec-currencyexchange-view/view-th-ng-tin-1440-light-tabs.png) (chỉ trên đĩa) |
 | rec:currencyExchange:view | Nhật ký | 1440, 390 | xem | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 868,101,52,40 |  |
-| rec:customer:edit | Thông tin | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 382,69,52,40 | [ảnh](shots/rec-customer-edit/edit-th-ng-tin-1440-dark-tabs.png) (chỉ trên đĩa) |
+| rec:customer:edit | Thông tin | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 382,69,52,40 | [ảnh](shots/rec-customer-edit/edit-th-ng-tin-1440-dark-tabs.png) (có trong git) |
 | rec:customer:edit | Nhật ký | 1440, 390 | soạn | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 382,69,52,40 |  |
 | rec:customer:view | Thông tin | 1780, 1440d, 1440, 1024, 768, 390d, 390 | xem | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 382,69,52,40 | [ảnh](shots/rec-customer-view/view-th-ng-tin-1440-dark-tabs.png) (chỉ trên đĩa) |
 | rec:customer:view | Nhật ký | 1440, 390 | xem | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 382,69,52,40 |  |
@@ -525,14 +506,14 @@ Không có.
 | rec:itemTaxTemplate:edit | Nhật ký | 1440, 390 | soạn | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 516,69,52,40 |  |
 | rec:itemTaxTemplate:view | Thông tin | 1440, 390 | xem | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 516,69,52,40 | [ảnh](shots/rec-itemtaxtemplate-view/view-th-ng-tin-1440-light-tabs.png) (chỉ trên đĩa) |
 | rec:itemTaxTemplate:view | Nhật ký | 1440, 390 | xem | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 516,69,52,40 |  |
-| rec:journalEntry:approved | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | xem | (nghi) Tab "Bút toán" không nói số đếm | `button[data-slot=tabs-trigger]` | 367,69,55,40 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-1440-dark-tabs.png) (có trong git) |
-| rec:journalEntry:approved | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | xem | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 442,69,52,40 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-1440-dark-tabs.png) (có trong git) |
+| rec:journalEntry:approved | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | xem | (nghi) Tab "Bút toán" không nói số đếm | `button[data-slot=tabs-trigger]` | 367,69,55,40 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-1440-dark-tabs.png) (có trong git) |
+| rec:journalEntry:approved | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | xem | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 442,69,52,40 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-1440-dark-tabs.png) (có trong git) |
 | rec:journalEntry:approved | Bút toán | 1440, 390 | xem | (nghi) Tab "Bút toán" không nói số đếm | `button[data-slot=tabs-trigger]` | 367,69,55,40 |  |
 | rec:journalEntry:approved | Bút toán | 1440, 390 | xem | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 442,69,52,40 |  |
 | rec:journalEntry:approved | Nhật ký | 1440, 390 | xem | (nghi) Tab "Bút toán" không nói số đếm | `button[data-slot=tabs-trigger]` | 367,69,55,40 |  |
 | rec:journalEntry:approved | Nhật ký | 1440, 390 | xem | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 442,69,52,40 |  |
-| rec:journalEntry:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | (nghi) Tab "Bút toán" không nói số đếm | `button[data-slot=tabs-trigger]` | 367,69,55,40 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
-| rec:journalEntry:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 442,69,52,40 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
+| rec:journalEntry:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | (nghi) Tab "Bút toán" không nói số đếm | `button[data-slot=tabs-trigger]` | 367,69,55,40 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
+| rec:journalEntry:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 442,69,52,40 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
 | rec:journalEntry:draft | Bút toán | 1440, 390 | soạn | (nghi) Tab "Bút toán" không nói số đếm | `button[data-slot=tabs-trigger]` | 367,69,55,40 |  |
 | rec:journalEntry:draft | Bút toán | 1440, 390 | soạn | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 442,69,52,40 |  |
 | rec:journalEntry:draft | Nhật ký | 1440, 390 | soạn | (nghi) Tab "Bút toán" không nói số đếm | `button[data-slot=tabs-trigger]` | 367,69,55,40 |  |
@@ -605,8 +586,8 @@ Không có.
 | rec:purchaseInvoice:approved | Bút toán | 1440, 390 | xem | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 442,69,52,40 |  |
 | rec:purchaseInvoice:approved | Nhật ký | 1440, 390 | xem | (nghi) Tab "Bút toán" không nói số đếm | `button[data-slot=tabs-trigger]` | 367,69,55,40 |  |
 | rec:purchaseInvoice:approved | Nhật ký | 1440, 390 | xem | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 442,69,52,40 |  |
-| rec:purchaseInvoice:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | (nghi) Tab "Bút toán" không nói số đếm | `button[data-slot=tabs-trigger]` | 367,69,55,40 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
-| rec:purchaseInvoice:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 442,69,52,40 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
+| rec:purchaseInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | (nghi) Tab "Bút toán" không nói số đếm | `button[data-slot=tabs-trigger]` | 367,69,55,40 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
+| rec:purchaseInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 442,69,52,40 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
 | rec:purchaseInvoice:draft | Bút toán | 1440, 390 | soạn | (nghi) Tab "Bút toán" không nói số đếm | `button[data-slot=tabs-trigger]` | 367,69,55,40 |  |
 | rec:purchaseInvoice:draft | Bút toán | 1440, 390 | soạn | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 442,69,52,40 |  |
 | rec:purchaseInvoice:draft | Nhật ký | 1440, 390 | soạn | (nghi) Tab "Bút toán" không nói số đếm | `button[data-slot=tabs-trigger]` | 367,69,55,40 |  |
@@ -625,12 +606,12 @@ Không có.
 | rec:salesInvoice:approved | Bút toán | 1440, 390 | xem | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 442,69,52,40 |  |
 | rec:salesInvoice:approved | Nhật ký | 1440, 390 | xem | (nghi) Tab "Bút toán" không nói số đếm | `button[data-slot=tabs-trigger]` | 367,69,55,40 |  |
 | rec:salesInvoice:approved | Nhật ký | 1440, 390 | xem | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 442,69,52,40 |  |
-| rec:salesInvoice:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | (nghi) Tab "Bút toán" không nói số đếm | `button[data-slot=tabs-trigger]` | 367,69,55,40 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
-| rec:salesInvoice:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 442,69,52,40 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
-| rec:salesInvoice:draft | Bút toán | 1440, 390 | soạn | (nghi) Tab "Bút toán" không nói số đếm | `button[data-slot=tabs-trigger]` | 367,69,55,40 |  |
-| rec:salesInvoice:draft | Bút toán | 1440, 390 | soạn | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 442,69,52,40 |  |
-| rec:salesInvoice:draft | Nhật ký | 1440, 390 | soạn | (nghi) Tab "Bút toán" không nói số đếm | `button[data-slot=tabs-trigger]` | 367,69,55,40 |  |
-| rec:salesInvoice:draft | Nhật ký | 1440, 390 | soạn | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 442,69,52,40 |  |
+| rec:salesInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | (nghi) Tab "Bút toán" không nói số đếm | `button[data-slot=tabs-trigger]` | 373,69,55,40 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
+| rec:salesInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 448,69,52,40 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
+| rec:salesInvoice:draft | Bút toán | 1440, 390 | soạn | (nghi) Tab "Bút toán" không nói số đếm | `button[data-slot=tabs-trigger]` | 373,69,55,40 |  |
+| rec:salesInvoice:draft | Bút toán | 1440, 390 | soạn | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 448,69,52,40 |  |
+| rec:salesInvoice:draft | Nhật ký | 1440, 390 | soạn | (nghi) Tab "Bút toán" không nói số đếm | `button[data-slot=tabs-trigger]` | 373,69,55,40 |  |
+| rec:salesInvoice:draft | Nhật ký | 1440, 390 | soạn | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 448,69,52,40 |  |
 | rec:salesTaxesAndChargesTemplate:edit | Thông tin | 1440, 390 | soạn | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 382,69,52,40 | [ảnh](shots/rec-salestaxesandchargestemplate-edit/edit-th-ng-tin-1440-light-tabs.png) (chỉ trên đĩa) |
 | rec:salesTaxesAndChargesTemplate:edit | Nhật ký | 1440, 390 | soạn | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 382,69,52,40 |  |
 | rec:salesTaxesAndChargesTemplate:view | Thông tin | 1440, 390 | xem | (nghi) Tab "Nhật ký" không nói số đếm | `button[data-slot=tabs-trigger]` | 382,69,52,40 | [ảnh](shots/rec-salestaxesandchargestemplate-view/view-th-ng-tin-1440-light-tabs.png) (chỉ trên đĩa) |
@@ -773,14 +754,13 @@ Không có.
 | list:accounting-fiscal-years | chính | 1440, 390 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (page-header/h1) | `header[data-slot=page-header] > div.row-start-1 > div.flex > h1.font-heading` | 370,84,148,32 | [ảnh](shots/_font/24px-page-header-h1.png) (có trong git) |
 | list:accounting-item-tax-templates | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
 | list:accounting-item-tax-templates | chính | 1440, 390 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (page-header/h1) | `header[data-slot=page-header] > div.row-start-1 > div.flex > h1.font-heading` | 370,84,264,32 | [ảnh](shots/_font/24px-page-header-h1.png) (có trong git) |
-| list:accounting-journal-entries | chính | 1440d, 390d | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/list-accounting-journal-entries/view-ch-nh-1440-dark-font.png) (chỉ trên đĩa) |
-| list:accounting-journal-entries | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
+| list:accounting-journal-entries | chính | 1440d, 1440, 1024, 768, 390d, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
 | list:accounting-journal-entry-templates | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
 | list:accounting-journal-entry-templates | chính | 1440, 390 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (page-header/h1) | `header[data-slot=page-header] > div.row-start-1 > div.flex > h1.font-heading` | 370,84,143,32 | [ảnh](shots/_font/24px-page-header-h1.png) (có trong git) |
 | list:accounting-languages | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
 | list:accounting-languages | chính | 1440, 390 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (page-header/h1) | `header[data-slot=page-header] > div.row-start-1 > div.flex > h1.font-heading` | 370,84,108,32 | [ảnh](shots/_font/24px-page-header-h1.png) (có trong git) |
-| list:accounting-ledger-merges | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
-| list:accounting-ledger-merges | chính | 1440, 390 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (page-header/h1) | `header[data-slot=page-header] > div.row-start-1 > div.flex > h1.font-heading` | 314,80,150,32 | [ảnh](shots/_font/24px-page-header-h1.png) (có trong git) |
+| list:accounting-ledger-merges | chính | 1440, 1024, 768, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
+| list:accounting-ledger-merges | chính | 1440, 1024, 768, 390 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (page-header/h1) | `header[data-slot=page-header] > div.row-start-1 > div.flex > h1.font-heading` | 314,80,150,32 | [ảnh](shots/_font/24px-page-header-h1.png) (có trong git) |
 | list:accounting-letter-heads | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
 | list:accounting-letter-heads | chính | 1440, 390 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (page-header/h1) | `header[data-slot=page-header] > div.row-start-1 > div.flex > h1.font-heading` | 370,84,86,32 | [ảnh](shots/_font/24px-page-header-h1.png) (có trong git) |
 | list:accounting-locations | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
@@ -790,7 +770,7 @@ Không có.
 | list:accounting-maintenance-teams | chính | 1440, 390 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (page-header/h1) | `header[data-slot=page-header] > div.row-start-1 > div.flex > h1.font-heading` | 370,84,110,32 | [ảnh](shots/_font/24px-page-header-h1.png) (có trong git) |
 | list:accounting-modes-of-payment | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
 | list:accounting-modes-of-payment | chính | 1440, 390 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (page-header/h1) | `header[data-slot=page-header] > div.row-start-1 > div.flex > h1.font-heading` | 370,84,227,32 | [ảnh](shots/_font/24px-page-header-h1.png) (có trong git) |
-| list:accounting-opening-invoices | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
+| list:accounting-opening-invoices | chính | 1440, 1024, 768, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
 | list:accounting-payment-entries | chính | 1440d, 390d | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/list-accounting-payment-entries/view-ch-nh-1440-dark-font.png) (chỉ trên đĩa) |
 | list:accounting-payment-entries | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
 | list:accounting-payment-requests | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
@@ -845,14 +825,9 @@ Không có.
 | list:accounting-reports-report-runs | chính | 1440, 390 | xem | Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (empty-title/div) | `div[data-slot=empty-title]` | 778,292,166,25 | [ảnh](shots/_font/17px-empty-title-div.png) (có trong git) |
 | list:accounting-reports-tax-statement | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
 | list:accounting-reports-tax-statement | chính | 1440 | xem | Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (tax-summary/dd) (×4) | `dl[data-slot=tax-summary] > div.flex > dd.truncate` | 327,265,248,25 | [ảnh](shots/_font/17px-tax-summary-dd.png) (có trong git) |
-| list:accounting-reports-trial-balance | chính | 1440d, 390d | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/list-accounting-reports-trial-balance/view-ch-nh-1440-dark-font.png) (chỉ trên đĩa) |
-| list:accounting-reports-trial-balance | chính | 390d | xem | Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (×4) | `div[data-slot=trial-row] > span.flex > span.min-w-0 > span.font-semibold` | 77,261,57,20 | [ảnh](shots/list-accounting-reports-trial-balance/view-ch-nh-390-dark-font.png) (chỉ trên đĩa) |
-| list:accounting-reports-trial-balance | chính | 390d | xem | Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (×12) | `a[data-slot=account-link] > span.tabular-nums` | 89,403,33,20 | [ảnh](shots/list-accounting-reports-trial-balance/view-ch-nh-390-dark-font.png) (chỉ trên đĩa) |
-| list:accounting-reports-trial-balance | chính | 390d | xem | Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (×6) | `a[data-slot=account-link] > span.font-normal` | 127,403,71,20 | [ảnh](shots/list-accounting-reports-trial-balance/view-ch-nh-390-dark-font.png) (chỉ trên đĩa) |
-| list:accounting-reports-trial-balance | chính | 390d | xem | Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (×6) | `a[data-slot=account-link] > span` | 126,545,178,20 | [ảnh](shots/list-accounting-reports-trial-balance/view-ch-nh-390-dark-font.png) (chỉ trên đĩa) |
-| list:accounting-reports-trial-balance | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
-| list:accounting-reports-trial-balance | chính | 390 | xem | Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (trial-row/span) (×4) | `div[data-slot=trial-row] > span.flex > span.min-w-0 > span.font-semibold` | 77,261,57,20 | [ảnh](shots/_font/17px-trial-row-span.png) (có trong git) |
-| list:accounting-reports-trial-balance | chính | 390 | xem | Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (account-link/span) (×24) | `a[data-slot=account-link] > span.tabular-nums` | 89,403,33,20 | [ảnh](shots/_font/17px-account-link-span.png) (có trong git) |
+| list:accounting-reports-trial-balance | chính | 1440d, 1440, 1024, 768, 390d, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
+| list:accounting-reports-trial-balance | chính | 390d, 390 | xem | Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (trial-row/span) (×4) | `div[data-slot=trial-row] > span.flex > span.min-w-0 > span.font-semibold` | 77,261,57,20 | [ảnh](shots/_font/17px-trial-row-span.png) (có trong git) |
+| list:accounting-reports-trial-balance | chính | 390d, 390 | xem | Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (account-link/span) (×24) | `a[data-slot=account-link] > span.tabular-nums` | 89,403,33,20 | [ảnh](shots/_font/17px-account-link-span.png) (có trong git) |
 | list:accounting-reports-tt99-b01 | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
 | list:accounting-reports-tt99-b01 | chính | 390 | xem | Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (tt99-row/span) (×20) | `div[data-slot=tt99-row] > span.flex > span.min-w-0` | 29,303,192,25 | [ảnh](shots/_font/17px-tt99-row-span.png) (có trong git) |
 | list:accounting-reports-tt99-b02 | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
@@ -940,11 +915,11 @@ Không có.
 | list:settings-accounting-company | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
 | list:settings-accounting-company | chính | 1440, 390 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (page-header/h1) | `header[data-slot=page-header] > div.row-start-1 > div.flex > h1.font-heading` | 370,84,83,32 | [ảnh](shots/_font/24px-page-header-h1.png) (có trong git) |
 | list:settings-accounting-company | chính | 1440, 390 | xem | Cỡ chữ 12.48px nằm ngoài thang 12/13/14/15/16/20 (setting-row/p) (×50) | `div[data-slot=setting-row] > div.flex > p.leading-snug` | 563,349,374,17 | [ảnh](shots/_font/12-48px-setting-row-p.png) (có trong git) |
-| list:settings-audit-events | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
-| list:settings-audit-events | chính | 1440, 390 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (page-header/h1) | `header[data-slot=page-header] > div.row-start-1 > div.flex > h1.font-heading` | 370,84,83,32 | [ảnh](shots/_font/24px-page-header-h1.png) (có trong git) |
-| list:settings-background-jobs | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
-| list:settings-background-jobs | chính | 1440, 390 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (page-header/h1) | `header[data-slot=page-header] > div.row-start-1 > div.flex > h1.font-heading` | 370,84,94,32 | [ảnh](shots/_font/24px-page-header-h1.png) (có trong git) |
-| list:settings-background-jobs | chính | 1440, 390 | xem | Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (tabs-content/span) (×3) | `section.flex > div > h2.flex > span` | 346,256,51,25 | [ảnh](shots/_font/17px-tabs-content-span.png) (có trong git) |
+| list:settings-audit-events | chính | 1440, 1024, 768, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
+| list:settings-audit-events | chính | 1440, 1024, 768, 390 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (page-header/h1) | `header[data-slot=page-header] > div.row-start-1 > div.flex > h1.font-heading` | 370,84,83,32 | [ảnh](shots/_font/24px-page-header-h1.png) (có trong git) |
+| list:settings-background-jobs | chính | 1440, 1024, 768, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
+| list:settings-background-jobs | chính | 1440, 1024, 768, 390 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (page-header/h1) | `header[data-slot=page-header] > div.row-start-1 > div.flex > h1.font-heading` | 370,84,94,32 | [ảnh](shots/_font/24px-page-header-h1.png) (có trong git) |
+| list:settings-background-jobs | chính | 1440, 1024, 768, 390 | xem | Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (tabs-content/span) (×3) | `section.flex > div > h2.flex > span` | 346,256,51,25 | [ảnh](shots/_font/17px-tabs-content-span.png) (có trong git) |
 | list:settings-capabilities | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
 | list:settings-capabilities | chính | 1440 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (sidebar-wrapper/h1) | `div.h-full > div.flex > header.flex-col > h1.font-heading` | 314,80,1088,32 | [ảnh](shots/_font/24px-sidebar-wrapper-h1.png) (có trong git) |
 | list:settings-capabilities | chính | 1440, 390 | xem | Cỡ chữ 11.2px nằm ngoài thang 12/13/14/15/16/20 (sidebar-wrapper/span) (×30) | `span.flex > span.flex > span.flex > span.inline-flex` | 475,272,48,17 | [ảnh](shots/_font/11-2px-sidebar-wrapper-span.png) (có trong git) |
@@ -979,14 +954,12 @@ Không có.
 | list:settings-permissions | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
 | list:settings-permissions | chính | 1440 | xem | Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (detail-header/h2) | `div.flex > div.flex > div.flex > h2.min-w-0` | 614,68,116,25 | [ảnh](shots/_font/17px-detail-header-h2.png) (có trong git) |
 | list:settings-permissions | chính | 390 | xem | Cỡ chữ 17px nằm ngoài thang 12/13/14/15/16/20 (button/h2) | `button[data-slot=button] > h2.min-w-0` | 59,70,116,25 | [ảnh](shots/_font/17px-button-h2.png) (có trong git) |
-| list:settings-print-templates | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
-| list:settings-print-templates | chính | 1440, 390 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (page-header/h1) | `header[data-slot=page-header] > div.row-start-1 > div.flex > h1.font-heading` | 370,84,73,32 | [ảnh](shots/_font/24px-page-header-h1.png) (có trong git) |
+| list:settings-print-templates | chính | 1440, 1024, 768, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
+| list:settings-print-templates | chính | 1440, 1024, 768, 390 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (page-header/h1) | `header[data-slot=page-header] > div.row-start-1 > div.flex > h1.font-heading` | 370,84,73,32 | [ảnh](shots/_font/24px-page-header-h1.png) (có trong git) |
 | list:settings-process-definitions | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
 | list:settings-process-definitions | chính | 1440, 390 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (page-header/h1) | `header[data-slot=page-header] > div.row-start-1 > div.flex > h1.font-heading` | 370,84,100,32 | [ảnh](shots/_font/24px-page-header-h1.png) (có trong git) |
-| list:settings-users | chính | 1440d, 390d | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/list-settings-users/view-ch-nh-1440-dark-font.png) (chỉ trên đĩa) |
-| list:settings-users | chính | 1440d, 390d | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 | `header[data-slot=page-header] > div.row-start-1 > div.flex > h1.font-heading` | 370,84,128,32 | [ảnh](shots/list-settings-users/view-ch-nh-1440-dark-font.png) (chỉ trên đĩa) |
-| list:settings-users | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
-| list:settings-users | chính | 1440, 390 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (page-header/h1) | `header[data-slot=page-header] > div.row-start-1 > div.flex > h1.font-heading` | 370,84,128,32 | [ảnh](shots/_font/24px-page-header-h1.png) (có trong git) |
+| list:settings-users | chính | 1440d, 1440, 1024, 768, 390d, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
+| list:settings-users | chính | 1440d, 1440, 1024, 768, 390d, 390 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (page-header/h1) | `header[data-slot=page-header] > div.row-start-1 > div.flex > h1.font-heading` | 370,84,128,32 | [ảnh](shots/_font/24px-page-header-h1.png) (có trong git) |
 | list:stock | chính | 1440, 390 | xem | Cỡ chữ 10px nằm ngoài thang 12/13/14/15/16/20 (popover-trigger/span) | `button[data-slot=popover-trigger] > span.absolute` | 1366,10,20,16 | [ảnh](shots/_font/10px-popover-trigger-span.png) (có trong git) |
 | list:stock | chính | 1440, 390 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (page-header/h1) | `header[data-slot=page-header] > div.row-start-1 > div.flex > h1.font-heading` | 370,84,44,32 | [ảnh](shots/_font/24px-page-header-h1.png) (có trong git) |
 | list:stock | chính | 1440 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (stat-tile/span) (×2) | `div[data-slot=stat-tile] > span.flex > span.font-heading` | 371,207,471,32 | [ảnh](shots/_font/24px-stat-tile-span.png) (có trong git) |
@@ -1108,21 +1081,15 @@ Không có.
 | rec:itemTaxTemplate:edit | Nhật ký | 1440 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 533,29,387,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
 | rec:itemTaxTemplate:view | Thông tin | 1440 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 533,29,387,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
 | rec:itemTaxTemplate:view | Nhật ký | 1440 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 533,29,387,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
-| rec:journalEntry:approved | Chi tiết | 1440d | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 399,29,200,32 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-1440-dark-font.png) (chỉ trên đĩa) |
-| rec:journalEntry:approved | Chi tiết | 1440d | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 | `div[data-slot=doc-totals-head] > span.text-2xl` | 1274,154,124,24 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-1440-dark-font.png) (chỉ trên đĩa) |
-| rec:journalEntry:approved | Chi tiết | 1440d | xem | Cỡ chữ 12.5px nằm ngoài thang 12/13/14/15/16/20 | `p[data-slot=doc-totals-words]` | 1112,193,302,45 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-1440-dark-font.png) (chỉ trên đĩa) |
-| rec:journalEntry:approved | Chi tiết | 1440 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 399,29,200,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
-| rec:journalEntry:approved | Chi tiết | 1440 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (doc-totals-head/span) | `div[data-slot=doc-totals-head] > span.text-2xl` | 1274,154,124,24 | [ảnh](shots/_font/24px-doc-totals-head-span.png) (có trong git) |
-| rec:journalEntry:approved | Chi tiết | 1440 | xem | Cỡ chữ 12.5px nằm ngoài thang 12/13/14/15/16/20 (doc-totals-words/p) | `p[data-slot=doc-totals-words]` | 1112,193,302,45 | [ảnh](shots/_font/12-5px-doc-totals-words-p.png) (có trong git) |
+| rec:journalEntry:approved | Chi tiết | 1440d, 1440, 1024, 768 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 399,29,200,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
+| rec:journalEntry:approved | Chi tiết | 1440d, 1440 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (doc-totals-head/span) | `div[data-slot=doc-totals-head] > span.text-2xl` | 1274,154,124,24 | [ảnh](shots/_font/24px-doc-totals-head-span.png) (có trong git) |
+| rec:journalEntry:approved | Chi tiết | 1440d, 1440 | xem | Cỡ chữ 12.5px nằm ngoài thang 12/13/14/15/16/20 (doc-totals-words/p) | `p[data-slot=doc-totals-words]` | 1112,193,302,45 | [ảnh](shots/_font/12-5px-doc-totals-words-p.png) (có trong git) |
 | rec:journalEntry:approved | Bút toán | 1440 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 399,29,200,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
 | rec:journalEntry:approved | Nhật ký | 1440 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 399,29,200,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
-| rec:journalEntry:draft | Chi tiết | 1440d | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 399,29,198,32 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-font.png) (chỉ trên đĩa) |
-| rec:journalEntry:draft | Chi tiết | 1440d | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 | `div[data-slot=doc-totals-head] > span.text-2xl` | 1366,154,32,24 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-font.png) (chỉ trên đĩa) |
-| rec:journalEntry:draft | Chi tiết | 1440d | soạn | Cỡ chữ 12.5px nằm ngoài thang 12/13/14/15/16/20 | `p[data-slot=doc-totals-words]` | 1112,193,302,45 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-font.png) (chỉ trên đĩa) |
-| rec:journalEntry:draft | Chi tiết | 390d | soạn | Cỡ chữ 18px nằm ngoài thang 12/13/14/15/16/20 | `button[data-slot=doc-bar-total] > span.text-lg` | 13,808,52,26 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-390-dark-font.png) (chỉ trên đĩa) |
-| rec:journalEntry:draft | Chi tiết | 1440 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 399,29,198,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
-| rec:journalEntry:draft | Chi tiết | 1440 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (doc-totals-head/span) | `div[data-slot=doc-totals-head] > span.text-2xl` | 1366,154,32,24 | [ảnh](shots/_font/24px-doc-totals-head-span.png) (có trong git) |
-| rec:journalEntry:draft | Chi tiết | 1440 | soạn | Cỡ chữ 12.5px nằm ngoài thang 12/13/14/15/16/20 (doc-totals-words/p) | `p[data-slot=doc-totals-words]` | 1112,193,302,45 | [ảnh](shots/_font/12-5px-doc-totals-words-p.png) (có trong git) |
+| rec:journalEntry:draft | Chi tiết | 1440d, 1440, 1024, 768 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 399,29,198,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
+| rec:journalEntry:draft | Chi tiết | 1440d, 1440 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (doc-totals-head/span) | `div[data-slot=doc-totals-head] > span.text-2xl` | 1366,154,32,24 | [ảnh](shots/_font/24px-doc-totals-head-span.png) (có trong git) |
+| rec:journalEntry:draft | Chi tiết | 1440d, 1440 | soạn | Cỡ chữ 12.5px nằm ngoài thang 12/13/14/15/16/20 (doc-totals-words/p) | `p[data-slot=doc-totals-words]` | 1112,193,302,45 | [ảnh](shots/_font/12-5px-doc-totals-words-p.png) (có trong git) |
+| rec:journalEntry:draft | Chi tiết | 1024, 768, 390d, 390 | soạn | Cỡ chữ 18px nằm ngoài thang 12/13/14/15/16/20 (doc-bar-total/span) | `button[data-slot=doc-bar-total] > span.text-lg` | 13,808,52,26 | [ảnh](shots/_font/18px-doc-bar-total-span.png) (có trong git) |
 | rec:journalEntry:draft | Bút toán | 1440 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 399,29,198,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
 | rec:journalEntry:draft | Nhật ký | 1440 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 399,29,198,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
 | rec:journalEntryTemplate:edit | Thông tin | 1440 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 533,29,433,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
@@ -1197,18 +1164,13 @@ Không có.
 | rec:purchaseInvoice:approved | Chi tiết | 1440, 390 | xem | Cỡ chữ 12.5px nằm ngoài thang 12/13/14/15/16/20 (doc-totals-words/p) | `p[data-slot=doc-totals-words]` | 1112,193,302,45 | [ảnh](shots/_font/12-5px-doc-totals-words-p.png) (có trong git) |
 | rec:purchaseInvoice:approved | Bút toán | 1440 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 399,29,209,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
 | rec:purchaseInvoice:approved | Nhật ký | 1440 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 399,29,209,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
-| rec:purchaseInvoice:draft | Chi tiết | 1440d | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 399,29,212,32 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-font.png) (chỉ trên đĩa) |
-| rec:purchaseInvoice:draft | Chi tiết | 1440d, 390d | soạn | Cỡ chữ 12.5px nằm ngoài thang 12/13/14/15/16/20 | `p[data-slot=doc-field-sub]` | 307,-1288,367,16 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-font.png) (chỉ trên đĩa) |
-| rec:purchaseInvoice:draft | Chi tiết | 1440d, 390d | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 | `div[data-slot=doc-totals-head] > span.text-2xl` | 1258,154,140,24 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-font.png) (chỉ trên đĩa) |
-| rec:purchaseInvoice:draft | Chi tiết | 1440d, 390d | soạn | Cỡ chữ 12.5px nằm ngoài thang 12/13/14/15/16/20 | `p[data-slot=doc-totals-words]` | 1112,418,302,45 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-font.png) (chỉ trên đĩa) |
-| rec:purchaseInvoice:draft | Chi tiết | 390d | soạn | Cỡ chữ 18px nằm ngoài thang 12/13/14/15/16/20 | `button[data-slot=doc-bar-total] > span.text-lg` | 13,808,106,26 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-390-dark-font.png) (chỉ trên đĩa) |
-| rec:purchaseInvoice:draft | Chi tiết | 1440 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 399,29,212,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
-| rec:purchaseInvoice:draft | Chi tiết | 1440, 390 | soạn | Cỡ chữ 12.5px nằm ngoài thang 12/13/14/15/16/20 (doc-field-sub/p) | `p[data-slot=doc-field-sub]` | 307,-1288,367,16 | [ảnh](shots/_font/12-5px-doc-field-sub-p.png) (có trong git) |
-| rec:purchaseInvoice:draft | Chi tiết | 1440, 390 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (doc-totals-head/span) | `div[data-slot=doc-totals-head] > span.text-2xl` | 1258,154,140,24 | [ảnh](shots/_font/24px-doc-totals-head-span.png) (có trong git) |
-| rec:purchaseInvoice:draft | Chi tiết | 1440, 390 | soạn | Cỡ chữ 12.5px nằm ngoài thang 12/13/14/15/16/20 (doc-totals-words/p) | `p[data-slot=doc-totals-words]` | 1112,418,302,45 | [ảnh](shots/_font/12-5px-doc-totals-words-p.png) (có trong git) |
+| rec:purchaseInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 399,29,212,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
+| rec:purchaseInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Cỡ chữ 12.5px nằm ngoài thang 12/13/14/15/16/20 (doc-field-sub/p) | `p[data-slot=doc-field-sub]` | 307,-1288,367,16 | [ảnh](shots/_font/12-5px-doc-field-sub-p.png) (có trong git) |
+| rec:purchaseInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (doc-totals-head/span) | `div[data-slot=doc-totals-head] > span.text-2xl` | 1258,154,140,24 | [ảnh](shots/_font/24px-doc-totals-head-span.png) (có trong git) |
+| rec:purchaseInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Cỡ chữ 12.5px nằm ngoài thang 12/13/14/15/16/20 (doc-totals-words/p) | `p[data-slot=doc-totals-words]` | 1112,418,302,45 | [ảnh](shots/_font/12-5px-doc-totals-words-p.png) (có trong git) |
+| rec:purchaseInvoice:draft | Chi tiết | 1024, 768, 390d, 390 | soạn | Cỡ chữ 18px nằm ngoài thang 12/13/14/15/16/20 (doc-bar-total/span) | `button[data-slot=doc-bar-total] > span.text-lg` | 13,808,106,26 | [ảnh](shots/_font/18px-doc-bar-total-span.png) (có trong git) |
 | rec:purchaseInvoice:draft | Bút toán | 1440 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 399,29,212,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
 | rec:purchaseInvoice:draft | Nhật ký | 1440 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 399,29,212,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
-| rec:purchaseInvoice:draft | Chi tiết | 390 | soạn | Cỡ chữ 18px nằm ngoài thang 12/13/14/15/16/20 (doc-bar-total/span) | `button[data-slot=doc-bar-total] > span.text-lg` | 13,808,106,26 | [ảnh](shots/_font/18px-doc-bar-total-span.png) (có trong git) |
 | rec:purchaseTaxesAndChargesTemplate:edit | Thông tin | 1440 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 533,29,344,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
 | rec:purchaseTaxesAndChargesTemplate:edit | Nhật ký | 1440 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 533,29,344,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
 | rec:purchaseTaxesAndChargesTemplate:view | Thông tin | 1440 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 533,29,344,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
@@ -1225,16 +1187,12 @@ Không có.
 | rec:salesInvoice:approved | Chi tiết | 1440, 390 | xem | Cỡ chữ 12.5px nằm ngoài thang 12/13/14/15/16/20 (doc-totals-words/p) | `p[data-slot=doc-totals-words]` | 1112,193,302,65 | [ảnh](shots/_font/12-5px-doc-totals-words-p.png) (có trong git) |
 | rec:salesInvoice:approved | Bút toán | 1440 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 405,29,193,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
 | rec:salesInvoice:approved | Nhật ký | 1440 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 405,29,193,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
-| rec:salesInvoice:draft | Chi tiết | 1440d | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 399,29,199,32 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-font.png) (chỉ trên đĩa) |
-| rec:salesInvoice:draft | Chi tiết | 1440d, 390d | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 | `div[data-slot=doc-totals-head] > span.text-2xl` | 1328,154,70,24 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-font.png) (chỉ trên đĩa) |
-| rec:salesInvoice:draft | Chi tiết | 1440d, 390d | soạn | Cỡ chữ 12.5px nằm ngoài thang 12/13/14/15/16/20 | `p[data-slot=doc-totals-words]` | 1112,418,302,45 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-font.png) (chỉ trên đĩa) |
-| rec:salesInvoice:draft | Chi tiết | 390d | soạn | Cỡ chữ 18px nằm ngoài thang 12/13/14/15/16/20 | `button[data-slot=doc-bar-total] > span.text-lg` | 13,802,53,26 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-390-dark-font.png) (chỉ trên đĩa) |
-| rec:salesInvoice:draft | Chi tiết | 1440 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 405,29,198,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
-| rec:salesInvoice:draft | Chi tiết | 1440, 390 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (doc-totals-head/span) | `div[data-slot=doc-totals-head] > span.text-2xl` | 1328,154,70,24 | [ảnh](shots/_font/24px-doc-totals-head-span.png) (có trong git) |
-| rec:salesInvoice:draft | Chi tiết | 1440, 390 | soạn | Cỡ chữ 12.5px nằm ngoài thang 12/13/14/15/16/20 (doc-totals-words/p) | `p[data-slot=doc-totals-words]` | 1112,418,302,45 | [ảnh](shots/_font/12-5px-doc-totals-words-p.png) (có trong git) |
-| rec:salesInvoice:draft | Bút toán | 1440 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 405,29,198,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
-| rec:salesInvoice:draft | Nhật ký | 1440 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 405,29,198,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
-| rec:salesInvoice:draft | Chi tiết | 390 | soạn | Cỡ chữ 18px nằm ngoài thang 12/13/14/15/16/20 (doc-bar-total/span) | `button[data-slot=doc-bar-total] > span.text-lg` | 13,802,53,26 | [ảnh](shots/_font/18px-doc-bar-total-span.png) (có trong git) |
+| rec:salesInvoice:draft | Chi tiết | 1440d, 1440, 1024 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 405,29,199,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
+| rec:salesInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (doc-totals-head/span) | `div[data-slot=doc-totals-head] > span.text-2xl` | 1328,154,70,24 | [ảnh](shots/_font/24px-doc-totals-head-span.png) (có trong git) |
+| rec:salesInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Cỡ chữ 12.5px nằm ngoài thang 12/13/14/15/16/20 (doc-totals-words/p) | `p[data-slot=doc-totals-words]` | 1112,418,302,45 | [ảnh](shots/_font/12-5px-doc-totals-words-p.png) (có trong git) |
+| rec:salesInvoice:draft | Chi tiết | 1024, 768, 390d, 390 | soạn | Cỡ chữ 18px nằm ngoài thang 12/13/14/15/16/20 (doc-bar-total/span) | `button[data-slot=doc-bar-total] > span.text-lg` | 13,808,53,26 | [ảnh](shots/_font/18px-doc-bar-total-span.png) (có trong git) |
+| rec:salesInvoice:draft | Bút toán | 1440 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 405,29,199,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
+| rec:salesInvoice:draft | Nhật ký | 1440 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 405,29,199,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
 | rec:salesTaxesAndChargesTemplate:edit | Thông tin | 1440 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 399,29,181,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
 | rec:salesTaxesAndChargesTemplate:edit | Nhật ký | 1440 | soạn | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 399,29,181,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
 | rec:salesTaxesAndChargesTemplate:view | Thông tin | 1440 | xem | Cỡ chữ 24px nằm ngoài thang 12/13/14/15/16/20 (record-header/h1) | `header[data-slot=record-header] > div.min-w-0 > div.flex > h1.min-w-0` | 399,29,181,32 | [ảnh](shots/_font/24px-record-header-h1.png) (có trong git) |
@@ -1346,10 +1304,9 @@ Không có.
 | list:accounting-financial-report-templates | chính | 1440 | xem | Hàng thấp nhất của bảng cao 37px, luật 32px | `tr[data-slot=table-row]` | 315,247,1092,37 | [ảnh](shots/list-accounting-financial-report-templates/view-ch-nh-1440-light-rowsize.png) (chỉ trên đĩa) |
 | list:accounting-fiscal-years | chính | 1440 | xem | Hàng thấp nhất của bảng cao 37px, luật 32px | `tr[data-slot=table-row]` | 315,247,1092,37 | [ảnh](shots/list-accounting-fiscal-years/view-ch-nh-1440-light-rowsize.png) (chỉ trên đĩa) |
 | list:accounting-item-tax-templates | chính | 1440 | xem | Hàng thấp nhất của bảng cao 37px, luật 32px | `tr[data-slot=table-row]` | 315,247,1092,37 | [ảnh](shots/list-accounting-item-tax-templates/view-ch-nh-1440-light-rowsize.png) (chỉ trên đĩa) |
-| list:accounting-journal-entries | chính | 1780, 1440d, 1440, 1024, 768 | xem | Chữ bị cắt ngang (rộng 132px trong ô 123px): "Phiếu thanh lý tài sản" (×3) | `td[data-slot=table-cell] > span.block` | 613,562,123,19 | [ảnh](shots/list-accounting-journal-entries/view-ch-nh-1440-dark-clip.png) (chỉ trên đĩa) |
-| list:accounting-journal-entries | chính | 1780, 1440d, 1440, 1024 | xem | Hàng thấp nhất của bảng cao 37px, luật 32px | `tr[data-slot=table-row]` | 315,257,1680,37 | [ảnh](shots/list-accounting-journal-entries/view-ch-nh-1440-dark-rowsize.png) (chỉ trên đĩa) |
+| list:accounting-journal-entries | chính | 1440d, 1440, 1024, 768 | xem | Hàng thấp nhất của bảng cao 37px, luật 32px | `tr[data-slot=table-row]` | 315,257,1835,37 | [ảnh](shots/list-accounting-journal-entries/view-ch-nh-1440-dark-rowsize.png) (chỉ trên đĩa) |
 | list:accounting-languages | chính | 1440 | xem | Hàng thấp nhất của bảng cao 37px, luật 32px | `tr[data-slot=table-row]` | 315,247,1086,37 | [ảnh](shots/list-accounting-languages/view-ch-nh-1440-light-rowsize.png) (chỉ trên đĩa) |
-| list:accounting-ledger-merges | chính | 1780, 1440, 1024, 768 | xem | Chữ bị cắt ngang (rộng 340px trong ô 288px): "[e2e] TK gộp A P1 merger on 2026-11-29 1" | `a[data-slot=record-link] > span.block` | 351,218,288,19 | [ảnh](shots/list-accounting-ledger-merges/view-ch-nh-1780-light-clip.png) (chỉ trên đĩa) |
+| list:accounting-ledger-merges | chính | 1440, 1024, 768 | xem | Hàng thấp nhất của bảng cao 45px, luật 32px | `tr[data-slot=table-row]` | 315,211,1092,45 | [ảnh](shots/list-accounting-ledger-merges/view-ch-nh-1440-light-rowsize.png) (chỉ trên đĩa) |
 | list:accounting-locations | chính | 1440 | xem | Hàng thấp nhất của bảng cao 36px, luật 32px | `tr[data-slot=table-row]` | 315,247,1092,36 | [ảnh](shots/list-accounting-locations/view-ch-nh-1440-light-rowsize.png) (chỉ trên đĩa) |
 | list:accounting-modes-of-payment | chính | 1440 | xem | Hàng thấp nhất của bảng cao 37px, luật 32px | `tr[data-slot=table-row]` | 315,247,1092,37 | [ảnh](shots/list-accounting-modes-of-payment/view-ch-nh-1440-light-rowsize.png) (chỉ trên đĩa) |
 | list:accounting-payment-entries | chính | 1440d, 1440, 1024, 768 | xem | Hàng thấp nhất của bảng cao 46px, luật 32px | `tr[data-slot=table-row]` | 315,253,1092,46 | [ảnh](shots/list-accounting-payment-entries/view-ch-nh-1440-dark-rowsize.png) (chỉ trên đĩa) |
@@ -1372,7 +1329,7 @@ Không có.
 | list:accounting-reports-general-ledger | chính | 768 | xem | Hàng thấp nhất của bảng cao 46px, luật 44px | `tr[data-slot=table-row]` | 90,392,639,78 | [ảnh](shots/list-accounting-reports-general-ledger/view-ch-nh-768-light-rowsize.png) (chỉ trên đĩa) |
 | list:accounting-reports-gross-net | chính | 1440 | xem | Hàng thấp nhất của bảng cao 37px, luật 32px | `tr[data-slot=table-row]` | 315,357,1092,37 | [ảnh](shots/list-accounting-reports-gross-net/view-ch-nh-1440-light-rowsize.png) (chỉ trên đĩa) |
 | list:accounting-reports-profit-and-loss | chính | 1440 | xem | Hàng thấp nhất của bảng cao 37px, luật 32px | `tr[data-slot=table-row]` | 315,747,1086,37 | [ảnh](shots/list-accounting-reports-profit-and-loss/view-ch-nh-1440-light-rowsize.png) (chỉ trên đĩa) |
-| list:accounting-reports-trial-balance | chính | 1780, 1440d, 1440, 1024 | xem | Hàng thấp nhất của bảng cao 37px, luật 32px | `tr[data-slot=table-row]` | 315,333,1086,37 | [ảnh](shots/list-accounting-reports-trial-balance/view-ch-nh-1440-dark-rowsize.png) (chỉ trên đĩa) |
+| list:accounting-reports-trial-balance | chính | 1440d, 1440, 1024 | xem | Hàng thấp nhất của bảng cao 37px, luật 32px | `tr[data-slot=table-row]` | 315,333,1086,37 | [ảnh](shots/list-accounting-reports-trial-balance/view-ch-nh-1440-dark-rowsize.png) (chỉ trên đĩa) |
 | list:accounting-sales-tax-templates | chính | 1440 | xem | Hàng thấp nhất của bảng cao 36px, luật 32px | `tr[data-slot=table-row]` | 315,247,1092,36 | [ảnh](shots/list-accounting-sales-tax-templates/view-ch-nh-1440-light-rowsize.png) (chỉ trên đĩa) |
 | list:accounting-unreconcile-payments | chính | 1780, 1440, 1024 | xem | Hàng thấp nhất của bảng cao 37px, luật 32px | `tr[data-slot=table-row]` | 315,249,1432,37 | [ảnh](shots/list-accounting-unreconcile-payments/view-ch-nh-1780-light-rowsize.png) (chỉ trên đĩa) |
 | list:excel | chính | 1780, 1440, 1024, 768 | xem | Hàng thấp nhất của bảng cao 43px, luật 32px | `tr[data-slot=table-row]` | 90,227,1651,43 | [ảnh](shots/list-excel/view-ch-nh-1780-light-rowsize.png) (chỉ trên đĩa) |
@@ -1400,44 +1357,10 @@ Không có.
 | list:sales-price-lists | chính | 1440 | xem | Hàng thấp nhất của bảng cao 37px, luật 32px | `tr[data-slot=table-row]` | 315,247,1092,37 | [ảnh](shots/list-sales-price-lists/view-ch-nh-1440-light-rowsize.png) (chỉ trên đĩa) |
 | list:sales-territories | chính | 1440 | xem | Hàng thấp nhất của bảng cao 36px, luật 32px | `tr[data-slot=table-row]` | 315,247,1092,36 | [ảnh](shots/list-sales-territories/view-ch-nh-1440-light-rowsize.png) (chỉ trên đĩa) |
 | list:settings-accounting-company | chính | 390 | xem | Chữ bị cắt ngang (rộng 315px trong ô 276px): "Ngày cũ nhất của hoá đơn hoặc khoản trả " | `span[data-slot=select-value]` | 44,5207,276,20 | [ảnh](shots/list-settings-accounting-company/view-ch-nh-390-light-clip.png) (chỉ trên đĩa) |
-| list:settings-audit-events | chính | 1780, 1440 | xem | Chữ bị cắt ngang (rộng 190px trong ô 188px): "customer-20261206-0455.xlsx" (×2) | `td[data-slot=table-cell] > span.flex > span.truncate` | 1073,467,188,19 | [ảnh](shots/list-settings-audit-events/view-ch-nh-1780-light-clip.png) (chỉ trên đĩa) |
-| list:settings-audit-events | chính | 1780, 1440 | xem | Hàng thấp nhất của bảng cao 43px, luật 32px | `tr[data-slot=table-row]` | 315,289,1426,43 | [ảnh](shots/list-settings-audit-events/view-ch-nh-1780-light-rowsize.png) (chỉ trên đĩa) |
-| list:settings-audit-events | chính | 1440 | xem | Chữ bị cắt ngang (rộng 116px trong ô 96px): "172.21.0.1" (×44) | `td[data-slot=table-cell]` | 1421,293,96,43 |  |
-| list:settings-background-jobs | chính | 1780, 1440, 1024, 768 | xem | Hàng thấp nhất của bảng cao 43px, luật 32px (×2) | `tr[data-slot=table-row]` | 315,1352,1426,43 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-1780-light-rowsize.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 226px trong ô 96px): "@nocobase/app-plugin-schedulerLịch" | `td[data-slot=table-cell]` | 90,450,96,44 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 151px trong ô 96px): "app.mutation-receiptsLịch" | `td[data-slot=table-cell]` | 90,494,96,44 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 175px trong ô 96px): "erp2.accounting-deferredLịch" | `td[data-slot=table-cell]` | 90,538,96,44 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 199px trong ô 96px): "erp2.accounting-depreciationLịch" | `td[data-slot=table-cell]` | 90,582,96,44 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 206px trong ô 96px): "erp2.accounting-financial-runsLịch" | `td[data-slot=table-cell]` | 90,626,96,44 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 187px trong ô 96px): "erp2.accounting-fiscal-yearLịch" | `td[data-slot=table-cell]` | 90,670,96,44 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 185px trong ô 96px): "erp2.accounting-fx-revalueLịch" | `td[data-slot=table-cell]` | 90,714,96,44 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 211px trong ô 96px): "erp2.accounting-invoice-statusLịch" | `td[data-slot=table-cell]` | 90,758,96,44 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 144px trong ô 96px): "erp2.accounting-pcvLịch" | `td[data-slot=table-cell]` | 90,802,96,44 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 161px trong ô 96px): "erp2.accounting-repostLịch" | `td[data-slot=table-cell]` | 90,846,96,44 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 116px trong ô 96px): "erp2.assignmentLịch" | `td[data-slot=table-cell]` | 90,934,96,44 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 124px trong ô 96px): "erp2.audit-outboxLịch" | `td[data-slot=table-cell]` | 90,978,96,44 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 138px trong ô 96px): "erp2.audit-retentionLịch" | `td[data-slot=table-cell]` | 90,1022,96,44 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 109px trong ô 96px): "erp2.bank-rulesLịch" | `td[data-slot=table-cell]` | 90,1066,96,44 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 197px trong ô 96px): "erp2.submission-queue-clearLịch" | `td[data-slot=table-cell]` | 90,1286,96,44 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 231px trong ô 96px): "@nocobase/app-plugin-foundationViệc" | `td[data-slot=table-cell]` | 90,1330,96,44 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 234px trong ô 96px): "@nocobase/app-plugin-notificationViệc" | `td[data-slot=table-cell]` | 90,1374,96,44 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 153px trong ô 96px): "erp2.opening-invoicesViệc" | `td[data-slot=table-cell]` | 90,1462,96,44 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 160px trong ô 96px): "erp2.submission-queueViệc" | `td[data-slot=table-cell]` | 90,1647,96,44 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 66px trong ô 63px): "Số lần chạy" | `button[data-slot=data-table-sort] > span.truncate` | 630,1784,63,16 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 128px trong ô 112px): "app.mutation-receipts" | `td[data-slot=table-cell] > span.flex > span.text-xs` | 100,1844,112,16 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 150px trong ô 112px): "erp2.accounting-deferred" | `td[data-slot=table-cell] > span.flex > span.text-xs` | 100,1901,112,16 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 171px trong ô 112px): "erp2.accounting-depreciation" (×2) | `td[data-slot=table-cell] > span.flex > span.text-xs` | 100,1959,112,16 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 181px trong ô 112px): "erp2.accounting-financial-runs" (×2) | `td[data-slot=table-cell] > span.flex > span.text-xs` | 100,2074,112,16 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 164px trong ô 112px): "erp2.accounting-fiscal-year" | `td[data-slot=table-cell] > span.flex > span.text-xs` | 100,2189,112,16 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 161px trong ô 112px): "erp2.accounting-fx-revalue" | `td[data-slot=table-cell] > span.flex > span.text-xs` | 100,2247,112,16 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 183px trong ô 112px): "erp2.accounting-invoice-status" | `td[data-slot=table-cell] > span.flex > span.text-xs` | 100,2304,112,16 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 121px trong ô 112px): "erp2.accounting-pcv" | `td[data-slot=table-cell] > span.flex > span.text-xs` | 100,2362,112,16 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 137px trong ô 112px): "erp2.accounting-repost" (×5) | `td[data-slot=table-cell] > span.flex > span.text-xs` | 100,2419,112,16 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 121px trong ô 112px): "assignment-sweep" | `td[data-slot=table-cell] > span.flex > span.truncate` | 100,2746,112,19 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 115px trong ô 112px): "erp2.audit-retention" | `td[data-slot=table-cell] > span.flex > span.text-xs` | 100,2880,112,16 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 138px trong ô 112px): "notice-outbox-sweep" | `td[data-slot=table-cell] > span.flex > span.truncate` | 100,3034,112,19 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt ngang (rộng 172px trong ô 112px): "erp2.submission-queue-clear" | `td[data-slot=table-cell] > span.flex > span.text-xs` | 100,3225,112,16 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt dọc (cao 66px trong ô 60px): "@nocobase/app-plugin-schedulerapp.mutati" | `td[data-slot=table-cell]` | 208,3367,354,60 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
+| list:settings-audit-events | chính | 1440 | xem | Chữ bị cắt ngang (rộng 130px trong ô 124px): "Người dùng không rõ" (×3) | `td[data-slot=table-cell] > span.flex > span.flex > span.truncate` | 365,1743,124,19 | [ảnh](shots/list-settings-audit-events/view-ch-nh-1440-light-clip.png) (chỉ trên đĩa) |
+| list:settings-audit-events | chính | 1440 | xem | Hàng thấp nhất của bảng cao 43px, luật 32px | `tr[data-slot=table-row]` | 315,293,1222,43 | [ảnh](shots/list-settings-audit-events/view-ch-nh-1440-light-rowsize.png) (chỉ trên đĩa) |
+| list:settings-background-jobs | chính | 1440, 1024, 768 | xem | Hàng thấp nhất của bảng cao 43px, luật 32px (×2) | `tr[data-slot=table-row]` | 315,1396,1086,43 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-1440-light-rowsize.png) (chỉ trên đĩa) |
+| list:settings-background-jobs | chính | 768 | xem | Chữ bị cắt dọc (cao 66px trong ô 60px): "@nocobase/app-plugin-schedulerapp.mutati" | `td[data-slot=table-cell]` | 208,3848,357,60 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
 | list:settings-capabilities | chính | 1780, 1440, 1024, 768, 390 | xem | Chữ bị cắt dọc (cao 32px trong ô 16px): "Đưa trợ lý AI vào công việc nghiệp vụ để" | `li > a.flex > span.flex > span.line-clamp-1` | 391,311,320,16 | [ảnh](shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png) (có trong git) |
 | list:settings-capabilities | chính | 1780, 1440, 1024, 768, 390 | xem | Chữ bị cắt dọc (cao 32px trong ô 16px): "Cho phép các hệ thống bên ngoài đã được " | `li > a.flex > span.flex > span.line-clamp-1` | 391,388,320,16 | [ảnh](shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png) (có trong git) |
 | list:settings-capabilities | chính | 1780, 1440, 1024, 390 | xem | Chữ bị cắt dọc (cao 32px trong ô 16px): "Cho người dùng đăng nhập bằng danh tính " | `li > a.flex > span.flex > span.line-clamp-1` | 391,465,320,16 | [ảnh](shots/list-settings-capabilities/view-ch-nh-1780-light-clip.png) (có trong git) |
@@ -1482,51 +1405,30 @@ Không có.
 | list:settings-organization | chính | 768 | xem | Chữ bị cắt ngang (rộng 125px trong ô 121px): "Nguyễn Văn Hùng" | `button[data-slot=record-link]` | 197,318,121,20 | [ảnh](shots/list-settings-organization/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
 | list:settings-organization | chính | 768 | xem | Chữ bị cắt ngang (rộng 85px trong ô 81px): "Trần Thị Mai" | `button[data-slot=record-link]` | 189,366,81,20 | [ảnh](shots/list-settings-organization/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
 | list:settings-organization | chính | 768 | xem | Chữ bị cắt ngang (rộng 101px trong ô 97px): "Lê Quang Vinh" | `button[data-slot=record-link]` | 189,396,97,20 | [ảnh](shots/list-settings-organization/view-ch-nh-768-light-clip.png) (chỉ trên đĩa) |
-| list:settings-print-templates | chính | 1780, 1440, 1024, 768, 390 | xem | Hàng thấp nhất của bảng cao 43px, luật 32px | `tr[data-slot=table-row]` | 315,245,1432,43 | [ảnh](shots/list-settings-print-templates/view-ch-nh-1780-light-rowsize.png) (chỉ trên đĩa) |
-| list:settings-users | chính | 1780, 1440d, 1440, 390d, 390 | xem | Chữ bị cắt ngang (rộng 189px trong ô 187px): "pham.van.binh@anphat.example" | `span.flex > span.text-xs > span.flex > span.min-w-0` | 484,321,187,16 | [ảnh](shots/list-settings-users/view-ch-nh-1440-dark-clip.png) (có trong git) |
-| list:settings-users | chính | 1780, 1440d, 1440, 390d, 390 | xem | Chữ bị cắt ngang (rộng 190px trong ô 186px): "tran.dinh.trong@anphat.example" | `span.flex > span.text-xs > span.flex > span.min-w-0` | 485,374,186,16 | [ảnh](shots/list-settings-users/view-ch-nh-1440-dark-clip.png) (có trong git) |
-| list:settings-users | chính | 1780, 1440d, 1440, 1024, 768, 390d, 390 | xem | Chữ bị cắt ngang (rộng 197px trong ô 179px): "nguyen.thi.xuan@anphat.example" | `span.flex > span.text-xs > span.flex > span.min-w-0` | 492,480,179,16 | [ảnh](shots/list-settings-users/view-ch-nh-1440-dark-clip.png) (có trong git) |
-| list:settings-users | chính | 1780, 1440d, 1440, 1024, 768, 390d, 390 | xem | Chữ bị cắt ngang (rộng 198px trong ô 178px): "phan.thanh.tung@anphat.example" | `span.flex > span.text-xs > span.flex > span.min-w-0` | 493,641,178,16 | [ảnh](shots/list-settings-users/view-ch-nh-1440-dark-clip.png) (có trong git) |
-| list:settings-users | chính | 1780, 1440d, 1440, 1024, 768, 390d, 390 | xem | Chữ bị cắt ngang (rộng 208px trong ô 168px): "nguyen.van.thanh@anphat.example" | `span.flex > span.text-xs > span.flex > span.min-w-0` | 503,747,168,16 | [ảnh](shots/list-settings-users/view-ch-nh-1440-dark-clip.png) (có trong git) |
-| list:settings-users | chính | 1780, 1440d, 1440, 1024, 768, 390d, 390 | xem | Chữ bị cắt ngang (rộng 195px trong ô 181px): "trinh.cong.minh@anphat.example" | `span.flex > span.text-xs > span.flex > span.min-w-0` | 490,908,181,16 | [ảnh](shots/list-settings-users/view-ch-nh-1440-dark-clip.png) (có trong git) |
-| list:settings-users | chính | 1780, 1440d, 1440, 1024, 768, 390d, 390 | xem | Chữ bị cắt ngang (rộng 193px trong ô 183px): "pham.thu.trang@anphat.example" | `span.flex > span.text-xs > span.flex > span.min-w-0` | 488,961,183,16 | [ảnh](shots/list-settings-users/view-ch-nh-1440-dark-clip.png) (có trong git) |
-| list:settings-users | chính | 1780, 1440d, 1440, 1024, 768, 390d, 390 | xem | Chữ bị cắt ngang (rộng 197px trong ô 179px): "nguyen.duc.anh@anphat.example" | `span.flex > span.text-xs > span.flex > span.min-w-0` | 492,1012,179,16 | [ảnh](shots/list-settings-users/view-ch-nh-1440-dark-clip.png) (có trong git) |
-| list:settings-users | chính | 1780, 1440d, 1440, 1024, 768, 390d, 390 | xem | Chữ bị cắt ngang (rộng 201px trong ô 175px): "vo.thi.thanh.thuy@anphat.example" | `span.flex > span.text-xs > span.flex > span.min-w-0` | 496,1120,175,16 | [ảnh](shots/list-settings-users/view-ch-nh-1440-dark-clip.png) (có trong git) |
-| list:settings-users | chính | 1780, 1440d, 1440, 1024, 768, 390d, 390 | xem | Chữ bị cắt ngang (rộng 218px trong ô 158px): "nguyen.thi.kim.loan@anphat.example" | `span.flex > span.text-xs > span.flex > span.min-w-0` | 513,1226,158,16 | [ảnh](shots/list-settings-users/view-ch-nh-1440-dark-clip.png) (có trong git) |
-| list:settings-users | chính | 1780, 1440d, 1440, 1024, 768, 390d, 390 | xem | Chữ bị cắt ngang (rộng 215px trong ô 161px): "huynh.thanh.phong@anphat.example" | `span.flex > span.text-xs > span.flex > span.min-w-0` | 510,1281,161,16 | [ảnh](shots/list-settings-users/view-ch-nh-1440-dark-clip.png) (có trong git) |
-| list:settings-users | chính | 1780, 1440d, 1440 | xem | Hàng thấp nhất của bảng cao 43px, luật 32px | `tr[data-slot=table-row]` | 315,251,1397,43 | [ảnh](shots/list-settings-users/view-ch-nh-1440-dark-rowsize.png) (có trong git) |
-| list:settings-users | chính | 390d, 390 | xem | Chữ bị cắt ngang (rộng 156px trong ô 152px): "minh02227227@gmail.com" | `span.flex > span.text-xs > span.flex > span.min-w-0` | 151,391,152,16 | [ảnh](shots/list-settings-users/view-ch-nh-390-dark-clip.png) (có trong git) |
-| list:settings-users | chính | 390d, 390 | xem | Chữ bị cắt ngang (rộng 179px trong ô 118px): "doan.van.quy@anphat.example" | `span.flex > span.text-xs > span.flex > span.min-w-0` | 185,913,118,16 | [ảnh](shots/list-settings-users/view-ch-nh-390-dark-clip.png) (có trong git) |
-| list:settings-users | chính | 390d, 390 | xem | Chữ bị cắt ngang (rộng 165px trong ô 132px): "vo.van.hau@anphat.example" | `span.flex > span.text-xs > span.flex > span.min-w-0` | 171,1285,132,16 | [ảnh](shots/list-settings-users/view-ch-nh-390-dark-clip.png) (có trong git) |
-| list:settings-users | chính | 390d, 390 | xem | Chữ bị cắt ngang (rộng 151px trong ô 146px): "le.thi.my@anphat.example" | `span.flex > span.text-xs > span.flex > span.min-w-0` | 157,1499,146,16 | [ảnh](shots/list-settings-users/view-ch-nh-390-dark-clip.png) (có trong git) |
-| list:settings-users | chính | 390d, 390 | xem | Chữ bị cắt ngang (rộng 165px trong ô 132px): "ho.thi.dung@anphat.example" | `span.flex > span.text-xs > span.flex > span.min-w-0` | 171,1927,132,16 | [ảnh](shots/list-settings-users/view-ch-nh-390-dark-clip.png) (có trong git) |
-| list:settings-users | chính | 390d, 390 | xem | Chữ bị cắt ngang (rộng 155px trong ô 142px): "ta.thi.hoa@anphat.example" | `span.flex > span.text-xs > span.flex > span.min-w-0` | 161,2299,142,16 | [ảnh](shots/list-settings-users/view-ch-nh-390-dark-clip.png) (có trong git) |
-| list:settings-users | chính | 390d, 390 | xem | Chữ bị cắt ngang (rộng 182px trong ô 115px): "luu.quang.huy@anphat.example" | `span.flex > span.text-xs > span.flex > span.min-w-0` | 188,2507,115,16 | [ảnh](shots/list-settings-users/view-ch-nh-390-dark-clip.png) (có trong git) |
-| list:settings-users | chính | 390d, 390 | xem | Chữ bị cắt ngang (rộng 157px trong ô 140px): "le.thi.bich@anphat.example" | `span.flex > span.text-xs > span.flex > span.min-w-0` | 163,3255,140,16 | [ảnh](shots/list-settings-users/view-ch-nh-390-dark-clip.png) (có trong git) |
-| list:settings-users | chính | 390d, 390 | xem | Chữ bị cắt ngang (rộng 170px trong ô 127px): "tran.van.loc@anphat.example" | `span.flex > span.text-xs > span.flex > span.min-w-0` | 176,3623,127,16 | [ảnh](shots/list-settings-users/view-ch-nh-390-dark-clip.png) (có trong git) |
+| list:settings-print-templates | chính | 1440, 1024, 768, 390 | xem | Hàng thấp nhất của bảng cao 59px, luật 32px | `tr[data-slot=table-row]` | 315,245,1086,59 | [ảnh](shots/list-settings-print-templates/view-ch-nh-1440-light-rowsize.png) (chỉ trên đĩa) |
+| list:settings-users | chính | 1440d, 1440 | xem | Hàng thấp nhất của bảng cao 43px, luật 32px | `tr[data-slot=table-row]` | 315,251,1411,43 | [ảnh](shots/list-settings-users/view-ch-nh-1440-dark-rowsize.png) (chỉ trên đĩa) |
 | list:stock-item-groups | chính | 1440 | xem | Hàng thấp nhất của bảng cao 36px, luật 32px | `tr[data-slot=table-row]` | 315,247,1092,36 | [ảnh](shots/list-stock-item-groups/view-ch-nh-1440-light-rowsize.png) (chỉ trên đĩa) |
 | list:stock-items | chính | 1780, 1440, 1024, 768 | xem | Hàng thấp nhất của bảng cao 37px, luật 32px | `tr[data-slot=table-row]` | 315,293,1477,37 | [ảnh](shots/list-stock-items/view-ch-nh-1780-light-rowsize.png) (chỉ trên đĩa) |
 | list:stock-uom-categories | chính | 1440 | xem | Hàng thấp nhất của bảng cao 37px, luật 32px | `tr[data-slot=table-row]` | 315,247,1086,37 | [ảnh](shots/list-stock-uom-categories/view-ch-nh-1440-light-rowsize.png) (chỉ trên đĩa) |
 | list:stock-uoms | chính | 1440 | xem | Hàng thấp nhất của bảng cao 37px, luật 32px | `tr[data-slot=table-row]` | 315,247,1092,37 | [ảnh](shots/list-stock-uoms/view-ch-nh-1440-light-rowsize.png) (chỉ trên đĩa) |
 | list:stock-warehouses | chính | 1440 | xem | Hàng thấp nhất của bảng cao 36px, luật 32px | `tr[data-slot=table-row]` | 315,247,1092,36 | [ảnh](shots/list-stock-warehouses/view-ch-nh-1440-light-rowsize.png) (chỉ trên đĩa) |
-| rec:customer:edit | Thông tin | 1024 | soạn | Chữ bị cắt ngang (rộng 91px trong ô 88px): "Chọn khu vực" | `button[data-slot=catalog-picker] > span.min-w-0` | 93,119,88,20 | [ảnh](shots/rec-customer-edit/edit-th-ng-tin-1024-light-clip.png) (chỉ trên đĩa) |
-| rec:journalEntry:approved | Bút toán | 1440 | xem | Hàng thấp nhất của bảng cao 46px, luật 32px | `tr[data-slot=table-row]` | 308,174,1106,46 | [ảnh](shots/rec-journalentry-approved/view-b-t-to-n-1440-light-rowsize.png) (có trong git) |
-| rec:journalEntry:draft | Bút toán | 1440 | soạn | Hàng thấp nhất của bảng cao 46px, luật 32px | `tr[data-slot=table-row]` | 308,206,1106,46 | [ảnh](shots/rec-journalentry-draft/edit-b-t-to-n-1440-light-rowsize.png) (có trong git) |
+| rec:customer:edit | Thông tin | 1024 | soạn | Chữ bị cắt ngang (rộng 91px trong ô 88px): "Chọn khu vực" | `button[data-slot=catalog-picker] > span.min-w-0` | 93,119,88,20 | [ảnh](shots/rec-customer-edit/edit-th-ng-tin-1024-light-clip.png) (có trong git) |
 | rec:paymentEntry:approved | Bút toán | 1440 | xem | Hàng thấp nhất của bảng cao 46px, luật 32px | `tr[data-slot=table-row]` | 308,174,1106,46 | [ảnh](shots/rec-paymententry-approved/view-b-t-to-n-1440-light-rowsize.png) (có trong git) |
 | rec:priceList:edit | Thông tin | 390 | soạn | Chữ bị cắt dọc (cao 62px trong ô 44px): "Laptop Dell Inspiron 15 3520 i5-1235U 8G" | `li[data-slot=price-line] > div.grid > button.min-h-11` | 17,462,162,44 | [ảnh](shots/rec-pricelist-edit/edit-th-ng-tin-390-light-clip.png) (chỉ trên đĩa) |
 | rec:priceList:edit | Thông tin | 390 | soạn | Chữ bị cắt dọc (cao 62px trong ô 44px): "Laptop Lenovo IdeaPad Slim 3 15IAH8 i5-1" | `li[data-slot=price-line] > div.grid > button.min-h-11` | 17,515,162,44 | [ảnh](shots/rec-pricelist-edit/edit-th-ng-tin-390-light-clip.png) (chỉ trên đĩa) |
 | rec:priceList:edit | Thông tin | 390 | soạn | Chữ bị cắt dọc (cao 62px trong ô 44px): "Máy tính để bàn HP ProDesk 400 G9 Mini T" | `li[data-slot=price-line] > div.grid > button.min-h-11` | 17,568,162,44 | [ảnh](shots/rec-pricelist-edit/edit-th-ng-tin-390-light-clip.png) (chỉ trên đĩa) |
 | rec:priceList:edit | Thông tin | 390 | soạn | Chữ bị cắt dọc (cao 62px trong ô 44px): "Máy tính All-in-One Asus V440VAK 23.8 in" | `li[data-slot=price-line] > div.grid > button.min-h-11` | 17,621,162,44 | [ảnh](shots/rec-pricelist-edit/edit-th-ng-tin-390-light-clip.png) (chỉ trên đĩa) |
 | rec:priceList:edit | Thông tin | 390 | soạn | Chữ bị cắt dọc (cao 62px trong ô 44px): "Bộ nhớ RAM Kingston Fury Beast 16GB DDR4" | `li[data-slot=price-line] > div.grid > button.min-h-11` | 17,727,162,44 | [ảnh](shots/rec-pricelist-edit/edit-th-ng-tin-390-light-clip.png) (chỉ trên đĩa) |
-| rec:salesInvoice:draft | Chi tiết | 1440d, 1440 | soạn | Chữ bị cắt ngang (rộng 184px trong ô 117px): "Chọn điều khoản thanh toán" | `button[data-slot=catalog-picker] > span.min-w-0` | 407,-357,117,20 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-clip.png) (có trong git) |
+| rec:salesInvoice:draft | Chi tiết | 768 | soạn | Chữ bị cắt ngang (rộng 78px trong ô 65px): "[smoke] Cái" | `button[data-slot=catalog-picker] > span.grid > span.min-w-0` | 359,-1827,65,20 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-768-light-clip.png) (có trong git) |
+| rec:salesInvoice:draft | Chi tiết | 768 | soạn | Chữ bị cắt ngang (rộng 82px trong ô 77px): "06/12/2026" | `button[data-slot=popover-trigger] > span.truncate` | 316,-714,77,20 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-768-light-clip.png) (có trong git) |
 
 ### Luật 23: ô nhập một chiều cao
 
 | Màn | Tab | Độ rộng (d = tối) | Chế độ | Lỗi | Bộ chọn | Khung (x,y,w,h) | Ảnh (git hay đĩa) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| rec:journalEntry:draft | Chi tiết | 1440d, 1440, 1024 | soạn | Ô nhập trong một hàng lệch nhau: cao 32 đến 110px, tâm lệch 0px | `button[data-slot=catalog-picker]` | 379,470,168,110 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-inputheights.png) (có trong git) |
-| rec:purchaseInvoice:draft | Chi tiết | 1440d, 1440, 1024 | soạn | Ô nhập trong một hàng lệch nhau: cao 32 đến 70px, tâm lệch 0px (×2) | `button[data-slot=catalog-picker]` | 379,-1048,180,70 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-inputheights.png) (có trong git) |
-| rec:salesInvoice:draft | Chi tiết | 1440d, 1440 | soạn | Ô nhập trong một hàng lệch nhau: cao 32 đến 50px, tâm lệch 0px | `button[data-slot=catalog-picker]` | 379,-909,165,50 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-inputheights.png) (có trong git) |
+| rec:journalEntry:draft | Chi tiết | 1440d, 1440, 1024 | soạn | Ô nhập trong một hàng lệch nhau: cao 32 đến 50px, tâm lệch 0px | `button[data-slot=catalog-picker]` | 379,470,260,50 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-inputheights.png) (có trong git) |
+| rec:purchaseInvoice:draft | Chi tiết | 1440d, 1440, 1024 | soạn | Ô nhập trong một hàng lệch nhau: cao 32 đến 70px, tâm lệch 0px (×2) | `button[data-slot=catalog-picker]` | 379,-1048,165,70 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-inputheights.png) (có trong git) |
+| rec:salesInvoice:draft | Chi tiết | 1440d, 1440, 1024 | soạn | Ô nhập trong một hàng lệch nhau: cao 32 đến 50px, tâm lệch 0px (×2) | `button[data-slot=catalog-picker]` | 385,-923,165,50 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-inputheights.png) (có trong git) |
 
 ### Luật 24: không thẻ gập ở thân, trường bắt buộc không bị gập
 
@@ -1565,7 +1467,7 @@ Không có.
 | rec:currency:view | Nhật ký | 1440, 390 | xem | Thẻ gập trong thân màn hình | `div[data-slot=record-summary-fold]` | 793,143,622,47 |  |
 | rec:currencyExchange:view | Thông tin | 1440, 390 | xem | Thẻ gập trong thân màn hình | `div[data-slot=record-summary-fold]` | 793,175,622,47 | [ảnh](shots/rec-currencyexchange-view/view-th-ng-tin-1440-light-folds.png) (chỉ trên đĩa) |
 | rec:currencyExchange:view | Nhật ký | 1440, 390 | xem | Thẻ gập trong thân màn hình | `div[data-slot=record-summary-fold]` | 793,175,622,47 |  |
-| rec:customer:edit | Thông tin | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thẻ gập trong thân màn hình | `div[data-slot=doc-fold]` | 307,63,782,283 | [ảnh](shots/rec-customer-edit/edit-th-ng-tin-1440-dark-folds.png) (chỉ trên đĩa) |
+| rec:customer:edit | Thông tin | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thẻ gập trong thân màn hình | `div[data-slot=doc-fold]` | 307,63,782,283 | [ảnh](shots/rec-customer-edit/edit-th-ng-tin-1440-dark-folds.png) (có trong git) |
 | rec:customer:view | Thông tin | 768, 390d, 390 | xem | Thẻ gập trong thân màn hình | `div[data-slot=record-summary-fold]` | 17,187,350,296 | [ảnh](shots/rec-customer-view/view-th-ng-tin-390-dark-folds.png) (chỉ trên đĩa) |
 | rec:customer:view | Nhật ký | 390 | xem | Thẻ gập trong thân màn hình | `div[data-slot=record-summary-fold]` | 17,187,356,296 |  |
 | rec:customerGroup:edit | Thông tin | 1440, 390 | soạn | Thẻ gập trong thân màn hình | `div[data-slot=doc-fold]` | 793,353,622,169 | [ảnh](shots/rec-customergroup-edit/edit-th-ng-tin-1440-light-folds.png) (chỉ trên đĩa) |
@@ -1595,9 +1497,9 @@ Không có.
 | rec:itemGroup:view | Nhật ký | 1440, 390 | xem | Thẻ gập trong thân màn hình | `div[data-slot=record-summary-fold]` | 793,143,622,103 |  |
 | rec:itemTaxTemplate:view | Thông tin | 390 | xem | Thẻ gập trong thân màn hình | `div[data-slot=record-summary-fold]` | 17,215,350,151 | [ảnh](shots/rec-itemtaxtemplate-view/view-th-ng-tin-390-light-folds.png) (chỉ trên đĩa) |
 | rec:itemTaxTemplate:view | Nhật ký | 390 | xem | Thẻ gập trong thân màn hình | `div[data-slot=record-summary-fold]` | 17,215,356,151 |  |
-| rec:journalEntry:approved | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | xem | Thẻ gập trong thân màn hình | `section[data-slot=doc-fold]` | 307,545,750,116 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-1440-dark-folds.png) (có trong git) |
+| rec:journalEntry:approved | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | xem | Thẻ gập trong thân màn hình | `section[data-slot=doc-fold]` | 307,535,750,116 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-1440-dark-folds.png) (có trong git) |
 | rec:journalEntry:approved | Nhật ký | 1440, 390 | xem | Thẻ gập trong thân màn hình | `div[data-slot=collapsible]` | 307,291,1108,24 |  |
-| rec:journalEntry:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thẻ gập trong thân màn hình | `div[data-slot=doc-fold]` | 307,647,750,493 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-folds.png) (có trong git) |
+| rec:journalEntry:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thẻ gập trong thân màn hình | `div[data-slot=doc-fold]` | 307,593,750,493 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-folds.png) (có trong git) |
 | rec:journalEntryTemplate:view | Thông tin | 390 | xem | Thẻ gập trong thân màn hình | `div[data-slot=record-summary-fold]` | 17,215,350,151 | [ảnh](shots/rec-journalentrytemplate-view/view-th-ng-tin-390-light-folds.png) (chỉ trên đĩa) |
 | rec:journalEntryTemplate:view | Nhật ký | 390 | xem | Thẻ gập trong thân màn hình | `div[data-slot=record-summary-fold]` | 17,215,356,151 |  |
 | rec:language:edit | Thông tin | 1440, 390 | soạn | Thẻ gập trong thân màn hình | `div[data-slot=doc-fold]` | 793,375,622,207 | [ảnh](shots/rec-language-edit/edit-th-ng-tin-1440-light-folds.png) (chỉ trên đĩa) |
@@ -1631,16 +1533,16 @@ Không có.
 | rec:project:view | Thông tin | 390 | xem | Thẻ gập trong thân màn hình | `div[data-slot=record-summary-fold]` | 17,215,350,151 | [ảnh](shots/rec-project-view/view-th-ng-tin-390-light-folds.png) (chỉ trên đĩa) |
 | rec:project:view | Nhật ký | 390 | xem | Thẻ gập trong thân màn hình | `div[data-slot=record-summary-fold]` | 17,215,356,151 |  |
 | rec:purchaseInvoice:approved | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | xem | Thẻ gập trong thân màn hình | `section[data-slot=doc-fold]` | 307,488,750,66 | [ảnh](shots/rec-purchaseinvoice-approved/view-chi-ti-t-1440-dark-folds.png) (có trong git) |
-| rec:purchaseInvoice:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thẻ gập trong thân màn hình | `div[data-slot=doc-fold]` | 307,-911,750,193 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-folds.png) (có trong git) |
-| rec:purchaseInvoice:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Trường bắt buộc nằm trong thẻ gập (đang mở): "Tài khoản phải trả*Bắt buộc331Phải trả c" [vị trí 2: div[data-slot=doc-fold]] | `div[data-slot=doc-field]` | 324,-68,350,58 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-requiredinfold.png) (có trong git) |
+| rec:purchaseInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thẻ gập trong thân màn hình | `div[data-slot=doc-fold]` | 307,-911,750,193 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-folds.png) (có trong git) |
+| rec:purchaseInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Trường bắt buộc nằm trong thẻ gập (đang mở): "Tài khoản phải trả*Bắt buộc331Phải trả c" [vị trí 2: div[data-slot=doc-fold]] | `div[data-slot=doc-field]` | 324,-68,350,58 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-requiredinfold.png) (có trong git) |
 | rec:purchaseInvoice:draft | Bút toán | 1440, 390 | soạn | Trường bắt buộc nằm trong thẻ gập (đang mở): "Tài khoản phải trả*Bắt buộc331Phải trả c" [vị trí 2: div[data-slot=doc-fold]] | `div[data-slot=doc-field]` | 0,0,0,0 |  |
 | rec:purchaseInvoice:draft | Nhật ký | 1440, 390 | soạn | Trường bắt buộc nằm trong thẻ gập (đang mở): "Tài khoản phải trả*Bắt buộc331Phải trả c" [vị trí 2: div[data-slot=doc-fold]] | `div[data-slot=doc-field]` | 0,0,0,0 |  |
 | rec:purchaseTaxesAndChargesTemplate:view | Thông tin | 390 | xem | Thẻ gập trong thân màn hình | `div[data-slot=record-summary-fold]` | 17,187,350,151 | [ảnh](shots/rec-purchasetaxesandchargestemplate-view/view-th-ng-tin-390-light-folds.png) (chỉ trên đĩa) |
 | rec:purchaseTaxesAndChargesTemplate:view | Nhật ký | 390 | xem | Thẻ gập trong thân màn hình | `div[data-slot=record-summary-fold]` | 17,187,356,151 |  |
 | rec:salesInvoice:approved | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | xem | Thẻ gập trong thân màn hình | `section[data-slot=doc-fold]` | 307,476,750,86 | [ảnh](shots/rec-salesinvoice-approved/view-chi-ti-t-1440-dark-folds.png) (có trong git) |
-| rec:salesInvoice:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thẻ gập trong thân màn hình | `div[data-slot=doc-fold]` | 307,-792,750,237 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-folds.png) (có trong git) |
-| rec:salesInvoice:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Trường bắt buộc nằm trong thẻ gập (đang mở): "Tài khoản phải thu*Bắt buộc131Phải thu c" [vị trí 2: div[data-slot=doc-fold]] | `div[data-slot=doc-field]` | 324,-68,350,58 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-requiredinfold.png) (có trong git) |
-| rec:salesInvoice:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Trường bắt buộc nằm trong thẻ gập (đang mở): "Bảng giá*Bắt buộcChọn bảng giá" [vị trí 2: div[data-slot=doc-fold]] | `div[data-slot=doc-field]` | 690,321,350,58 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-requiredinfold.png) (có trong git) |
+| rec:salesInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thẻ gập trong thân màn hình | `div[data-slot=doc-fold]` | 313,-806,744,237 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-folds.png) (có trong git) |
+| rec:salesInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Trường bắt buộc nằm trong thẻ gập (đang mở): "Tài khoản phải thu*Bắt buộc131Phải thu c" [vị trí 2: div[data-slot=doc-fold]] | `div[data-slot=doc-field]` | 330,-68,347,58 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-requiredinfold.png) (có trong git) |
+| rec:salesInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Trường bắt buộc nằm trong thẻ gập (đang mở): "Bảng giá*Bắt buộcChọn bảng giá" [vị trí 2: div[data-slot=doc-fold]] | `div[data-slot=doc-field]` | 693,321,347,58 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-requiredinfold.png) (có trong git) |
 | rec:salesInvoice:draft | Bút toán | 1440, 390 | soạn | Trường bắt buộc nằm trong thẻ gập (đang mở): "Tài khoản phải thu*Bắt buộc131Phải thu c" [vị trí 2: div[data-slot=doc-fold]] | `div[data-slot=doc-field]` | 0,0,0,0 |  |
 | rec:salesInvoice:draft | Bút toán | 1440, 390 | soạn | Trường bắt buộc nằm trong thẻ gập (đang mở): "Bảng giá*Bắt buộcChọn bảng giá" [vị trí 2: div[data-slot=doc-fold]] | `div[data-slot=doc-field]` | 0,0,0,0 |  |
 | rec:salesInvoice:draft | Nhật ký | 1440, 390 | soạn | Trường bắt buộc nằm trong thẻ gập (đang mở): "Tài khoản phải thu*Bắt buộc131Phải thu c" [vị trí 2: div[data-slot=doc-fold]] | `div[data-slot=doc-field]` | 0,0,0,0 |  |
@@ -1875,13 +1777,13 @@ Không có.
 | rec:currencyExchange:view | Thông tin | 1440, 390 | xem | Thiếu tab "Bình luận" (các tab: Thông tin, Nhật ký) | `button[data-slot=tabs-trigger]` | 785,101,63,40 | [ảnh](shots/rec-currencyexchange-view/view-th-ng-tin-1440-light-tabs.png) (chỉ trên đĩa) |
 | rec:currencyExchange:view | Nhật ký | 1440, 390 | xem | Thiếu tab "Tệp đính kèm" (các tab: Thông tin, Nhật ký) | `button[data-slot=tabs-trigger]` | 785,101,63,40 |  |
 | rec:currencyExchange:view | Nhật ký | 1440, 390 | xem | Thiếu tab "Bình luận" (các tab: Thông tin, Nhật ký) | `button[data-slot=tabs-trigger]` | 785,101,63,40 |  |
-| rec:customer:edit | Thông tin | 1780, 1440d, 1440, 1024 | soạn | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở cột phải) | `section[data-slot=record-attachments]` | 1120,340,319,77 | [ảnh](shots/rec-customer-edit/edit-th-ng-tin-1440-dark-files.png) (chỉ trên đĩa) |
-| rec:customer:edit | Thông tin | 1780, 1440d, 1440, 1024 | soạn | Khối "Bình luận" nằm ngoài tab của nó (ở cột phải) | `section[data-slot=record-comments]` | 1120,417,319,482 | [ảnh](shots/rec-customer-edit/edit-th-ng-tin-1440-dark-files.png) (chỉ trên đĩa) |
-| rec:customer:edit | Thông tin | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thiếu tab "Tệp đính kèm" (các tab: Thông tin, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,63,40 | [ảnh](shots/rec-customer-edit/edit-th-ng-tin-1440-dark-tabs.png) (chỉ trên đĩa) |
-| rec:customer:edit | Thông tin | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thiếu tab "Bình luận" (các tab: Thông tin, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,63,40 | [ảnh](shots/rec-customer-edit/edit-th-ng-tin-1440-dark-tabs.png) (chỉ trên đĩa) |
-| rec:customer:edit | Thông tin | 768, 390d, 390 | soạn | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-attachments]` | 17,958,350,93 | [ảnh](shots/rec-customer-edit/edit-th-ng-tin-390-dark-files.png) (chỉ trên đĩa) |
-| rec:customer:edit | Thông tin | 768, 390d, 390 | soạn | Khối "Bình luận" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-comments]` | 17,1075,350,131 | [ảnh](shots/rec-customer-edit/edit-th-ng-tin-390-dark-files.png) (chỉ trên đĩa) |
-| rec:customer:edit | Thông tin | 768, 390d, 390 | soạn | Khối "Được giao" nằm ở thân, phải là một hàng của nhóm "Người" ở cột phải | `section[data-slot=record-assignments]` | 17,829,350,105 | [ảnh](shots/rec-customer-edit/edit-th-ng-tin-390-dark-files.png) (chỉ trên đĩa) |
+| rec:customer:edit | Thông tin | 1780, 1440d, 1440, 1024 | soạn | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở cột phải) | `section[data-slot=record-attachments]` | 1120,340,319,77 | [ảnh](shots/rec-customer-edit/edit-th-ng-tin-1440-dark-files.png) (có trong git) |
+| rec:customer:edit | Thông tin | 1780, 1440d, 1440, 1024 | soạn | Khối "Bình luận" nằm ngoài tab của nó (ở cột phải) | `section[data-slot=record-comments]` | 1120,417,319,482 | [ảnh](shots/rec-customer-edit/edit-th-ng-tin-1440-dark-files.png) (có trong git) |
+| rec:customer:edit | Thông tin | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thiếu tab "Tệp đính kèm" (các tab: Thông tin, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,63,40 | [ảnh](shots/rec-customer-edit/edit-th-ng-tin-1440-dark-tabs.png) (có trong git) |
+| rec:customer:edit | Thông tin | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thiếu tab "Bình luận" (các tab: Thông tin, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,63,40 | [ảnh](shots/rec-customer-edit/edit-th-ng-tin-1440-dark-tabs.png) (có trong git) |
+| rec:customer:edit | Thông tin | 768, 390d, 390 | soạn | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-attachments]` | 17,958,350,93 | [ảnh](shots/rec-customer-edit/edit-th-ng-tin-390-dark-files.png) (có trong git) |
+| rec:customer:edit | Thông tin | 768, 390d, 390 | soạn | Khối "Bình luận" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-comments]` | 17,1075,350,131 | [ảnh](shots/rec-customer-edit/edit-th-ng-tin-390-dark-files.png) (có trong git) |
+| rec:customer:edit | Thông tin | 768, 390d, 390 | soạn | Khối "Được giao" nằm ở thân, phải là một hàng của nhóm "Người" ở cột phải | `section[data-slot=record-assignments]` | 17,829,350,105 | [ảnh](shots/rec-customer-edit/edit-th-ng-tin-390-dark-files.png) (có trong git) |
 | rec:customer:edit | Nhật ký | 1440 | soạn | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở cột phải) | `section[data-slot=record-attachments]` | 1120,340,319,77 |  |
 | rec:customer:edit | Nhật ký | 1440, 390 | soạn | Thiếu tab "Tệp đính kèm" (các tab: Thông tin, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,63,40 |  |
 | rec:customer:edit | Nhật ký | 1440, 390 | soạn | Thiếu tab "Bình luận" (các tab: Thông tin, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,63,40 |  |
@@ -2030,11 +1932,11 @@ Không có.
 | rec:itemTaxTemplate:view | Thông tin | 390 | xem | Khối "Bình luận" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-comments]` | 17,1385,350,131 | [ảnh](shots/rec-itemtaxtemplate-view/view-th-ng-tin-390-light-files.png) (chỉ trên đĩa) |
 | rec:itemTaxTemplate:view | Thông tin | 390 | xem | Khối "Được giao" nằm ở thân, phải là một hàng của nhóm "Người" ở cột phải | `section[data-slot=record-assignments]` | 18,261,348,104 | [ảnh](shots/rec-itemtaxtemplate-view/view-th-ng-tin-390-light-files.png) (chỉ trên đĩa) |
 | rec:itemTaxTemplate:view | Nhật ký | 390 | xem | Khối "Được giao" nằm ở thân, phải là một hàng của nhóm "Người" ở cột phải | `section[data-slot=record-assignments]` | 18,261,354,104 |  |
-| rec:journalEntry:approved | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | xem | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-attachments]` | 307,795,750,77 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-1440-dark-files.png) (có trong git) |
-| rec:journalEntry:approved | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | xem | Khối "Bình luận" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-comments]` | 307,896,750,123 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-1440-dark-files.png) (có trong git) |
-| rec:journalEntry:approved | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | xem | Khối "Được giao" nằm ở thân, phải là một hàng của nhóm "Người" ở cột phải | `section[data-slot=record-assignments]` | 307,683,750,88 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-1440-dark-files.png) (có trong git) |
-| rec:journalEntry:approved | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | xem | Thiếu tab "Tệp đính kèm" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-1440-dark-tabs.png) (có trong git) |
-| rec:journalEntry:approved | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | xem | Thiếu tab "Bình luận" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-1440-dark-tabs.png) (có trong git) |
+| rec:journalEntry:approved | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | xem | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-attachments]` | 307,785,750,77 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-1440-dark-files.png) (có trong git) |
+| rec:journalEntry:approved | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | xem | Khối "Bình luận" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-comments]` | 307,886,750,123 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-1440-dark-files.png) (có trong git) |
+| rec:journalEntry:approved | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | xem | Khối "Được giao" nằm ở thân, phải là một hàng của nhóm "Người" ở cột phải | `section[data-slot=record-assignments]` | 307,673,750,88 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-1440-dark-files.png) (có trong git) |
+| rec:journalEntry:approved | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | xem | Thiếu tab "Tệp đính kèm" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-1440-dark-tabs.png) (có trong git) |
+| rec:journalEntry:approved | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | xem | Thiếu tab "Bình luận" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-1440-dark-tabs.png) (có trong git) |
 | rec:journalEntry:approved | Bút toán | 1440, 390 | xem | Thiếu tab "Tệp đính kèm" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 |  |
 | rec:journalEntry:approved | Bút toán | 1440, 390 | xem | Thiếu tab "Bình luận" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 |  |
 | rec:journalEntry:approved | Nhật ký | 1440, 390 | xem | Thiếu tab "Tệp đính kèm" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 |  |
@@ -2042,18 +1944,18 @@ Không có.
 | rec:journalEntry:approved | Bút toán | 390 | xem | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-attachments]` | 13,700,358,77 |  |
 | rec:journalEntry:approved | Bút toán | 390 | xem | Khối "Bình luận" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-comments]` | 13,801,358,131 |  |
 | rec:journalEntry:approved | Bút toán | 390 | xem | Khối "Được giao" nằm ở thân, phải là một hàng của nhóm "Người" ở cột phải | `section[data-slot=record-assignments]` | 13,572,358,104 |  |
-| rec:journalEntry:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-attachments]` | 307,1274,750,77 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-files.png) (có trong git) |
-| rec:journalEntry:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Khối "Bình luận" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-comments]` | 307,1375,750,123 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-files.png) (có trong git) |
-| rec:journalEntry:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Khối "Được giao" nằm ở thân, phải là một hàng của nhóm "Người" ở cột phải | `section[data-slot=record-assignments]` | 307,1162,750,88 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-files.png) (có trong git) |
-| rec:journalEntry:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thiếu tab "Tệp đính kèm" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
-| rec:journalEntry:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thiếu tab "Bình luận" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
+| rec:journalEntry:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-attachments]` | 307,1220,750,77 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-files.png) (có trong git) |
+| rec:journalEntry:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Khối "Bình luận" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-comments]` | 307,1321,750,123 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-files.png) (có trong git) |
+| rec:journalEntry:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Khối "Được giao" nằm ở thân, phải là một hàng của nhóm "Người" ở cột phải | `section[data-slot=record-assignments]` | 307,1108,750,88 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-files.png) (có trong git) |
+| rec:journalEntry:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thiếu tab "Tệp đính kèm" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
+| rec:journalEntry:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thiếu tab "Bình luận" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
 | rec:journalEntry:draft | Bút toán | 1440, 390 | soạn | Thiếu tab "Tệp đính kèm" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 |  |
 | rec:journalEntry:draft | Bút toán | 1440, 390 | soạn | Thiếu tab "Bình luận" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 |  |
 | rec:journalEntry:draft | Nhật ký | 1440, 390 | soạn | Thiếu tab "Tệp đính kèm" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 |  |
 | rec:journalEntry:draft | Nhật ký | 1440, 390 | soạn | Thiếu tab "Bình luận" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 |  |
-| rec:journalEntry:draft | Bút toán | 390 | soạn | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-attachments]` | 13,708,358,93 |  |
-| rec:journalEntry:draft | Bút toán | 390 | soạn | Khối "Bình luận" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-comments]` | 13,825,358,131 |  |
-| rec:journalEntry:draft | Bút toán | 390 | soạn | Khối "Được giao" nằm ở thân, phải là một hàng của nhóm "Người" ở cột phải | `section[data-slot=record-assignments]` | 13,580,358,104 |  |
+| rec:journalEntry:draft | Bút toán | 390 | soạn | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-attachments]` | 13,633,358,93 |  |
+| rec:journalEntry:draft | Bút toán | 390 | soạn | Khối "Bình luận" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-comments]` | 13,750,358,131 |  |
+| rec:journalEntry:draft | Bút toán | 390 | soạn | Khối "Được giao" nằm ở thân, phải là một hàng của nhóm "Người" ở cột phải | `section[data-slot=record-assignments]` | 13,505,358,104 |  |
 | rec:journalEntryTemplate:edit | Thông tin | 1440 | soạn | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở cột phải) | `section[data-slot=record-attachments]` | 1120,207,319,77 | [ảnh](shots/rec-journalentrytemplate-edit/edit-th-ng-tin-1440-light-files.png) (chỉ trên đĩa) |
 | rec:journalEntryTemplate:edit | Thông tin | 1440 | soạn | Khối "Bình luận" nằm ngoài tab của nó (ở cột phải) | `section[data-slot=record-comments]` | 1120,284,319,615 | [ảnh](shots/rec-journalentrytemplate-edit/edit-th-ng-tin-1440-light-files.png) (chỉ trên đĩa) |
 | rec:journalEntryTemplate:edit | Thông tin | 1440, 390 | soạn | Thiếu tab "Tệp đính kèm" (các tab: Thông tin, Nhật ký) | `button[data-slot=tabs-trigger]` | 433,69,63,40 | [ảnh](shots/rec-journalentrytemplate-edit/edit-th-ng-tin-1440-light-tabs.png) (chỉ trên đĩa) |
@@ -2293,18 +2195,18 @@ Không có.
 | rec:purchaseInvoice:approved | Bút toán | 390 | xem | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-attachments]` | 13,682,358,77 |  |
 | rec:purchaseInvoice:approved | Bút toán | 390 | xem | Khối "Bình luận" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-comments]` | 13,783,358,131 |  |
 | rec:purchaseInvoice:approved | Bút toán | 390 | xem | Khối "Được giao" nằm ở thân, phải là một hàng của nhóm "Người" ở cột phải | `section[data-slot=record-assignments]` | 13,554,358,104 |  |
-| rec:purchaseInvoice:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-attachments]` | 307,947,750,77 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-files.png) (có trong git) |
-| rec:purchaseInvoice:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Khối "Bình luận" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-comments]` | 307,1048,750,123 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-files.png) (có trong git) |
-| rec:purchaseInvoice:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Khối "Được giao" nằm ở thân, phải là một hàng của nhóm "Người" ở cột phải | `section[data-slot=record-assignments]` | 307,835,750,88 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-files.png) (có trong git) |
-| rec:purchaseInvoice:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thiếu tab "Tệp đính kèm" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
-| rec:purchaseInvoice:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thiếu tab "Bình luận" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
+| rec:purchaseInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-attachments]` | 307,947,750,77 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-files.png) (có trong git) |
+| rec:purchaseInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Khối "Bình luận" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-comments]` | 307,1048,750,123 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-files.png) (có trong git) |
+| rec:purchaseInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Khối "Được giao" nằm ở thân, phải là một hàng của nhóm "Người" ở cột phải | `section[data-slot=record-assignments]` | 307,835,750,88 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-files.png) (có trong git) |
+| rec:purchaseInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thiếu tab "Tệp đính kèm" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
+| rec:purchaseInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thiếu tab "Bình luận" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
 | rec:purchaseInvoice:draft | Bút toán | 1440, 390 | soạn | Thiếu tab "Tệp đính kèm" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 |  |
 | rec:purchaseInvoice:draft | Bút toán | 1440, 390 | soạn | Thiếu tab "Bình luận" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 |  |
 | rec:purchaseInvoice:draft | Nhật ký | 1440, 390 | soạn | Thiếu tab "Tệp đính kèm" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 |  |
 | rec:purchaseInvoice:draft | Nhật ký | 1440, 390 | soạn | Thiếu tab "Bình luận" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 |  |
-| rec:purchaseInvoice:draft | Bút toán | 390 | soạn | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-attachments]` | 13,579,358,93 |  |
-| rec:purchaseInvoice:draft | Bút toán | 390 | soạn | Khối "Bình luận" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-comments]` | 13,696,358,131 |  |
-| rec:purchaseInvoice:draft | Bút toán | 390 | soạn | Khối "Được giao" nằm ở thân, phải là một hàng của nhóm "Người" ở cột phải | `section[data-slot=record-assignments]` | 13,451,358,104 |  |
+| rec:purchaseInvoice:draft | Bút toán | 390 | soạn | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-attachments]` | 13,776,358,93 |  |
+| rec:purchaseInvoice:draft | Bút toán | 390 | soạn | Khối "Bình luận" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-comments]` | 13,893,358,131 |  |
+| rec:purchaseInvoice:draft | Bút toán | 390 | soạn | Khối "Được giao" nằm ở thân, phải là một hàng của nhóm "Người" ở cột phải | `section[data-slot=record-assignments]` | 13,648,358,104 |  |
 | rec:purchaseTaxesAndChargesTemplate:edit | Thông tin | 1440 | soạn | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở cột phải) | `section[data-slot=record-attachments]` | 1120,207,319,77 | [ảnh](shots/rec-purchasetaxesandchargestemplate-edit/edit-th-ng-tin-1440-light-files.png) (chỉ trên đĩa) |
 | rec:purchaseTaxesAndChargesTemplate:edit | Thông tin | 1440 | soạn | Khối "Bình luận" nằm ngoài tab của nó (ở cột phải) | `section[data-slot=record-comments]` | 1120,284,319,615 | [ảnh](shots/rec-purchasetaxesandchargestemplate-edit/edit-th-ng-tin-1440-light-files.png) (chỉ trên đĩa) |
 | rec:purchaseTaxesAndChargesTemplate:edit | Thông tin | 1440, 390 | soạn | Thiếu tab "Tệp đính kèm" (các tab: Thông tin, Nhật ký) | `button[data-slot=tabs-trigger]` | 433,69,63,40 | [ảnh](shots/rec-purchasetaxesandchargestemplate-edit/edit-th-ng-tin-1440-light-tabs.png) (chỉ trên đĩa) |
@@ -2352,18 +2254,18 @@ Không có.
 | rec:salesInvoice:approved | Bút toán | 390 | xem | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-attachments]` | 13,682,358,77 |  |
 | rec:salesInvoice:approved | Bút toán | 390 | xem | Khối "Bình luận" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-comments]` | 13,783,358,131 |  |
 | rec:salesInvoice:approved | Bút toán | 390 | xem | Khối "Được giao" nằm ở thân, phải là một hàng của nhóm "Người" ở cột phải | `section[data-slot=record-assignments]` | 13,554,358,104 |  |
-| rec:salesInvoice:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-attachments]` | 307,947,750,101 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-files.png) (có trong git) |
-| rec:salesInvoice:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Khối "Bình luận" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-comments]` | 307,1072,750,123 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-files.png) (có trong git) |
-| rec:salesInvoice:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Khối "Được giao" nằm ở thân, phải là một hàng của nhóm "Người" ở cột phải | `section[data-slot=record-assignments]` | 307,835,750,88 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-files.png) (có trong git) |
-| rec:salesInvoice:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thiếu tab "Tệp đính kèm" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
-| rec:salesInvoice:draft | Chi tiết | 1780, 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thiếu tab "Bình luận" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
-| rec:salesInvoice:draft | Bút toán | 1440, 390 | soạn | Thiếu tab "Tệp đính kèm" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 |  |
-| rec:salesInvoice:draft | Bút toán | 1440, 390 | soạn | Thiếu tab "Bình luận" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 |  |
-| rec:salesInvoice:draft | Nhật ký | 1440, 390 | soạn | Thiếu tab "Tệp đính kèm" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 |  |
-| rec:salesInvoice:draft | Nhật ký | 1440, 390 | soạn | Thiếu tab "Bình luận" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,48,40 |  |
-| rec:salesInvoice:draft | Bút toán | 390 | soạn | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-attachments]` | 13,708,358,125 |  |
-| rec:salesInvoice:draft | Bút toán | 390 | soạn | Khối "Bình luận" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-comments]` | 13,857,358,131 |  |
-| rec:salesInvoice:draft | Bút toán | 390 | soạn | Khối "Được giao" nằm ở thân, phải là một hàng của nhóm "Người" ở cột phải | `section[data-slot=record-assignments]` | 13,580,358,104 |  |
+| rec:salesInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-attachments]` | 313,947,744,101 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-files.png) (có trong git) |
+| rec:salesInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Khối "Bình luận" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-comments]` | 313,1072,744,123 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-files.png) (có trong git) |
+| rec:salesInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Khối "Được giao" nằm ở thân, phải là một hàng của nhóm "Người" ở cột phải | `section[data-slot=record-assignments]` | 313,835,744,88 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-files.png) (có trong git) |
+| rec:salesInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thiếu tab "Tệp đính kèm" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 305,69,48,40 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
+| rec:salesInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Thiếu tab "Bình luận" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 305,69,48,40 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-tabs.png) (có trong git) |
+| rec:salesInvoice:draft | Bút toán | 1440, 390 | soạn | Thiếu tab "Tệp đính kèm" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 305,69,48,40 |  |
+| rec:salesInvoice:draft | Bút toán | 1440, 390 | soạn | Thiếu tab "Bình luận" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 305,69,48,40 |  |
+| rec:salesInvoice:draft | Nhật ký | 1440, 390 | soạn | Thiếu tab "Tệp đính kèm" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 305,69,48,40 |  |
+| rec:salesInvoice:draft | Nhật ký | 1440, 390 | soạn | Thiếu tab "Bình luận" (các tab: Chi tiết, Bút toán, Nhật ký) | `button[data-slot=tabs-trigger]` | 305,69,48,40 |  |
+| rec:salesInvoice:draft | Bút toán | 390 | soạn | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-attachments]` | 13,564,358,125 |  |
+| rec:salesInvoice:draft | Bút toán | 390 | soạn | Khối "Bình luận" nằm ngoài tab của nó (ở thân) | `section[data-slot=record-comments]` | 13,713,358,131 |  |
+| rec:salesInvoice:draft | Bút toán | 390 | soạn | Khối "Được giao" nằm ở thân, phải là một hàng của nhóm "Người" ở cột phải | `section[data-slot=record-assignments]` | 13,436,358,104 |  |
 | rec:salesTaxesAndChargesTemplate:edit | Thông tin | 1440 | soạn | Khối "Tệp đính kèm" nằm ngoài tab của nó (ở cột phải) | `section[data-slot=record-attachments]` | 1120,207,319,77 | [ảnh](shots/rec-salestaxesandchargestemplate-edit/edit-th-ng-tin-1440-light-files.png) (chỉ trên đĩa) |
 | rec:salesTaxesAndChargesTemplate:edit | Thông tin | 1440 | soạn | Khối "Bình luận" nằm ngoài tab của nó (ở cột phải) | `section[data-slot=record-comments]` | 1120,284,319,615 | [ảnh](shots/rec-salestaxesandchargestemplate-edit/edit-th-ng-tin-1440-light-files.png) (chỉ trên đĩa) |
 | rec:salesTaxesAndChargesTemplate:edit | Thông tin | 1440, 390 | soạn | Thiếu tab "Tệp đính kèm" (các tab: Thông tin, Nhật ký) | `button[data-slot=tabs-trigger]` | 299,69,63,40 | [ảnh](shots/rec-salestaxesandchargestemplate-edit/edit-th-ng-tin-1440-light-tabs.png) (chỉ trên đĩa) |
@@ -2521,6 +2423,7 @@ Không có.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | list:purchasing-purchase-invoices | chính | 1440 | xem | Hộp cắt chữ theo chiều dọc (nội dung cao 56px, hộp 37px) (×2) | `td[data-slot=table-cell] > span.line-clamp-2` | 760,416,148,37 | [ảnh](shots/list-purchasing-purchase-invoices/view-ch-nh-1440-light-verticalcut.png) (chỉ trên đĩa) |
 | list:purchasing-suppliers | chính | 1440 | xem | Hộp cắt chữ theo chiều dọc (nội dung cao 56px, hộp 37px) | `a[data-slot=record-link]` | 351,662,202,37 | [ảnh](shots/list-purchasing-suppliers/view-ch-nh-1440-light-verticalcut.png) (chỉ trên đĩa) |
+| list:settings-background-jobs | chính | 768 | xem | (nghi) Hộp cắt chữ theo chiều dọc (nội dung cao 66px, hộp 60px) | `td[data-slot=table-cell]` | 208,3848,357,60 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-verticalcut.png) (chỉ trên đĩa) |
 | list:settings-capabilities | chính | 1440, 390 | xem | Hộp cắt chữ theo chiều dọc (nội dung cao 32px, hộp 16px) (×28) | `li > a.flex > span.flex > span.line-clamp-1` | 391,311,320,16 | [ảnh](shots/list-settings-capabilities/view-ch-nh-1440-light-verticalcut.png) (có trong git) |
 | rec:priceList:edit | Thông tin | 390 | soạn | Hộp cắt chữ theo chiều dọc (nội dung cao 62px, hộp 44px) (×5) | `li[data-slot=price-line] > div.grid > button.min-h-11` | 17,462,162,44 | [ảnh](shots/rec-pricelist-edit/edit-th-ng-tin-390-light-verticalcut.png) (chỉ trên đĩa) |
 
@@ -2529,13 +2432,16 @@ Không có.
 | Màn | Tab | Độ rộng (d = tối) | Chế độ | Lỗi | Bộ chọn | Khung (x,y,w,h) | Ảnh (git hay đĩa) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | list:accounting-bank-account-balances | chính | 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 9px (luật 30: cùng một dòng đầu) | `td[data-slot=table-cell]` | 755,247,141,45 | [ảnh](shots/list-accounting-bank-account-balances/view-ch-nh-1440-light-rowalign.png) (chỉ trên đĩa) |
+| list:accounting-journal-entries | chính | 1440d, 1440, 1024, 768 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 9px (luật 30: cùng một dòng đầu) (×3) | `td[data-slot=table-cell]` | 355,553,300,46 | [ảnh](shots/list-accounting-journal-entries/view-ch-nh-1440-dark-rowalign.png) (chỉ trên đĩa) |
+| list:accounting-ledger-merges | chính | 1440, 1024, 768 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 9px (luật 30: cùng một dòng đầu) | `td[data-slot=table-cell]` | 674,211,202,45 | [ảnh](shots/list-accounting-ledger-merges/view-ch-nh-1440-light-rowalign.png) (chỉ trên đĩa) |
 | list:accounting-payment-entries | chính | 1440d, 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 10px (luật 30: cùng một dòng đầu) (×3) | `td[data-slot=table-cell]` | 481,253,95,46 | [ảnh](shots/list-accounting-payment-entries/view-ch-nh-1440-dark-rowalign.png) (chỉ trên đĩa) |
 | list:accounting-reports-aging-payable | chính | 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 9px (luật 30: cùng một dòng đầu) (×3) | `td[data-slot=table-cell]` | 859,297,98,46 | [ảnh](shots/list-accounting-reports-aging-payable/view-ch-nh-1440-light-rowalign.png) (chỉ trên đĩa) |
 | list:accounting-reports-aging-receivable | chính | 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 9px (luật 30: cùng một dòng đầu) (×6) | `td[data-slot=table-cell]` | 560,297,200,46 | [ảnh](shots/list-accounting-reports-aging-receivable/view-ch-nh-1440-light-rowalign.png) (chỉ trên đĩa) |
 | list:accounting-reports-general-ledger | chính | 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 9px (luật 30: cùng một dòng đầu) (×56) | `td[data-slot=table-cell]` | 315,298,94,46 | [ảnh](shots/list-accounting-reports-general-ledger/view-ch-nh-1440-light-rowalign.png) (chỉ trên đĩa) |
 | list:accounting-reports-party-ledger | chính | 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 9px (luật 30: cùng một dòng đầu) (×7) | `td[data-slot=table-cell]` | 315,944,141,46 | [ảnh](shots/list-accounting-reports-party-ledger/view-ch-nh-1440-light-rowalign.png) (chỉ trên đĩa) |
 | list:accounting-reports-party-summary | chính | 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 9px (luật 30: cùng một dòng đầu) (×2) | `td[data-slot=table-cell]` | 672,291,98,46 | [ảnh](shots/list-accounting-reports-party-summary/view-ch-nh-1440-light-rowalign.png) (chỉ trên đĩa) |
-| list:accounting-reports-trial-balance | chính | 1440d, 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 15px (luật 30: cùng một dòng đầu) | `th[data-slot=table-head]` | 315,273,476,60 | [ảnh](shots/list-accounting-reports-trial-balance/view-ch-nh-1440-dark-rowalign.png) (chỉ trên đĩa) |
+| list:accounting-reports-trial-balance | chính | 1440d, 1440, 1024, 768 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 15px (luật 30: cùng một dòng đầu) | `th[data-slot=table-head]` | 315,273,476,60 | [ảnh](shots/list-accounting-reports-trial-balance/view-ch-nh-1440-dark-rowalign.png) (chỉ trên đĩa) |
+| list:accounting-reports-trial-balance | chính | 1024, 768 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 9px (luật 30: cùng một dòng đầu) (×8) | `td[data-slot=table-cell]` | 375,629,98,46 |  |
 | list:accounting-reports-tt99-b01 | chính | 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 8px (luật 30: cùng một dòng đầu) | `th[data-slot=table-head]` | 315,283,480,31 | [ảnh](shots/list-accounting-reports-tt99-b01/view-ch-nh-1440-light-rowalign.png) (chỉ trên đĩa) |
 | list:accounting-reports-tt99-b02 | chính | 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 8px (luật 30: cùng một dòng đầu) | `th[data-slot=table-head]` | 315,283,515,31 | [ảnh](shots/list-accounting-reports-tt99-b02/view-ch-nh-1440-light-rowalign.png) (chỉ trên đĩa) |
 | list:accounting-reports-tt99-b03 | chính | 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 8px (luật 30: cùng một dòng đầu) | `th[data-slot=table-head]` | 315,287,629,31 | [ảnh](shots/list-accounting-reports-tt99-b03/view-ch-nh-1440-light-rowalign.png) (chỉ trên đĩa) |
@@ -2545,17 +2451,18 @@ Không có.
 | list:purchasing-suppliers | chính | 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 10px (luật 30: cùng một dòng đầu) (×18) | `td[data-slot=table-cell]` | 1099,289,156,46 | [ảnh](shots/list-purchasing-suppliers/view-ch-nh-1440-light-rowalign.png) (chỉ trên đĩa) |
 | list:sales-items | chính | 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 10px (luật 30: cùng một dòng đầu) (×15) | `td[data-slot=table-cell]` | 1302,330,140,46 | [ảnh](shots/list-sales-items/view-ch-nh-1440-light-rowalign.png) (chỉ trên đĩa) |
 | list:settings-audit-events | chính | 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 8px (luật 30: cùng một dòng đầu) (×50) | `td[data-slot=table-cell]` | 315,293,184,43 | [ảnh](shots/list-settings-audit-events/view-ch-nh-1440-light-rowalign.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 8px (luật 30: cùng một dòng đầu) (×26) | `td[data-slot=table-cell]` | 856,1396,216,43 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-1440-light-rowalign.png) (chỉ trên đĩa) |
+| list:settings-background-jobs | chính | 1440, 1024, 768 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 8px (luật 30: cùng một dòng đầu) (×50) | `td[data-slot=table-cell]` | 856,1396,216,43 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-1440-light-rowalign.png) (chỉ trên đĩa) |
+| list:settings-background-jobs | chính | 768 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 8px (luật 30: cùng một dòng đầu) (×3) | `th[data-slot=table-head]` | 90,406,141,44 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-rowalign.png) (chỉ trên đĩa) |
 | list:settings-excel | chính | 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 8px (luật 30: cùng một dòng đầu) (×20) | `td[data-slot=table-cell]` | 937,245,210,43 | [ảnh](shots/list-settings-excel/view-ch-nh-1440-light-rowalign.png) (chỉ trên đĩa) |
-| list:settings-print-templates | chính | 1440, 390 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 16px (luật 30: cùng một dòng đầu) (×10) | `td[data-slot=table-cell]` | 787,245,148,59 | [ảnh](shots/list-settings-print-templates/view-ch-nh-1440-light-rowalign.png) (chỉ trên đĩa) |
-| list:settings-users | chính | 1440d, 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 9px (luật 30: cùng một dòng đầu) (×19) | `td[data-slot=table-cell]` | 1473,294,205,51 | [ảnh](shots/list-settings-users/view-ch-nh-1440-dark-rowalign.png) (có trong git) |
+| list:settings-print-templates | chính | 1440, 1024, 768, 390 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 16px (luật 30: cùng một dòng đầu) (×10) | `td[data-slot=table-cell]` | 787,245,148,59 | [ảnh](shots/list-settings-print-templates/view-ch-nh-1440-light-rowalign.png) (chỉ trên đĩa) |
+| list:settings-users | chính | 1440d, 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 9px (luật 30: cùng một dòng đầu) (×19) | `td[data-slot=table-cell]` | 1473,294,205,60 | [ảnh](shots/list-settings-users/view-ch-nh-1440-dark-rowalign.png) (chỉ trên đĩa) |
 | list:stock-items | chính | 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 10px (luật 30: cùng một dòng đầu) (×15) | `td[data-slot=table-cell]` | 1302,330,140,46 | [ảnh](shots/list-stock-items/view-ch-nh-1440-light-rowalign.png) (chỉ trên đĩa) |
 | rec:journalEntry:approved | Bút toán | 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 28px (luật 30: cùng một dòng đầu) | `td[data-slot=table-cell]` | 308,206,267,84 | [ảnh](shots/rec-journalentry-approved/view-b-t-to-n-1440-light-rowalign.png) (có trong git) |
 | rec:paymentEntry:approved | Bút toán | 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 28px (luật 30: cùng một dòng đầu) | `td[data-slot=table-cell]` | 308,174,264,83 | [ảnh](shots/rec-paymententry-approved/view-b-t-to-n-1440-light-rowalign.png) (có trong git) |
 | rec:purchaseInvoice:approved | Bút toán | 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 19px (luật 30: cùng một dòng đầu) | `td[data-slot=table-cell]` | 308,174,289,64 | [ảnh](shots/rec-purchaseinvoice-approved/view-b-t-to-n-1440-light-rowalign.png) (có trong git) |
 | rec:purchaseInvoice:draft | Bút toán | 1440 | soạn | Ô cùng hàng bắt đầu dòng chữ lệch nhau 19px (luật 30: cùng một dòng đầu) | `td[data-slot=table-cell]` | 308,206,289,64 | [ảnh](shots/rec-purchaseinvoice-draft/edit-b-t-to-n-1440-light-rowalign.png) (có trong git) |
 | rec:salesInvoice:approved | Bút toán | 1440 | xem | Ô cùng hàng bắt đầu dòng chữ lệch nhau 9px (luật 30: cùng một dòng đầu) | `td[data-slot=table-cell]` | 314,174,340,46 | [ảnh](shots/rec-salesinvoice-approved/view-b-t-to-n-1440-light-rowalign.png) (có trong git) |
-| rec:salesInvoice:draft | Bút toán | 1440 | soạn | Ô cùng hàng bắt đầu dòng chữ lệch nhau 9px (luật 30: cùng một dòng đầu) | `td[data-slot=table-cell]` | 314,282,349,46 | [ảnh](shots/rec-salesinvoice-draft/edit-b-t-to-n-1440-light-rowalign.png) (có trong git) |
+| rec:salesInvoice:draft | Bút toán | 1440 | soạn | Ô cùng hàng bắt đầu dòng chữ lệch nhau 9px (luật 30: cùng một dòng đầu) | `td[data-slot=table-cell]` | 314,206,349,46 | [ảnh](shots/rec-salesinvoice-draft/edit-b-t-to-n-1440-light-rowalign.png) (có trong git) |
 
 ### Luật 32: ô sửa được trông sửa được, ô khoá trông bị khoá
 
@@ -2574,7 +2481,7 @@ Không có.
 | rec:bankAccountType:edit | Thông tin | 1440, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) | `input[data-slot=input]` | 793,169,622,32 | [ảnh](shots/rec-bankaccounttype-edit/edit-th-ng-tin-1440-light-inputsurface.png) (chỉ trên đĩa) |
 | rec:costCenter:edit | Thông tin | 1440, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) | `input[data-slot=input]` | 953,169,463,32 | [ảnh](shots/rec-costcenter-edit/edit-th-ng-tin-1440-light-inputsurface.png) (chỉ trên đĩa) |
 | rec:currencyExchange:edit | Thông tin | 1440, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) | `input[data-slot=input]` | 1112,239,144,32 | [ảnh](shots/rec-currencyexchange-edit/edit-th-ng-tin-1440-light-inputsurface.png) (chỉ trên đĩa) |
-| rec:customer:edit | Thông tin | 1440d, 1440, 768, 390d, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) | `input[data-slot=input]` | 307,-331,782,32 | [ảnh](shots/rec-customer-edit/edit-th-ng-tin-1440-dark-inputsurface.png) (chỉ trên đĩa) |
+| rec:customer:edit | Thông tin | 1440d, 1440, 768, 390d, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) | `input[data-slot=input]` | 307,-331,782,32 | [ảnh](shots/rec-customer-edit/edit-th-ng-tin-1440-dark-inputsurface.png) (có trong git) |
 | rec:customerGroup:edit | Thông tin | 1440, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) | `input[data-slot=input]` | 793,169,622,32 | [ảnh](shots/rec-customergroup-edit/edit-th-ng-tin-1440-light-inputsurface.png) (chỉ trên đĩa) |
 | rec:dunning:draft | Thông tin | 1440 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) (×2) | `input[data-slot=input-group-control]` | 694,285,133,32 | [ảnh](shots/rec-dunning-draft/edit-th-ng-tin-1440-light-inputsurface.png) (chỉ trên đĩa) |
 | rec:dunningType:edit | Thông tin | 1440, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) | `input[data-slot=input]` | 441,169,654,32 | [ảnh](shots/rec-dunningtype-edit/edit-th-ng-tin-1440-light-inputsurface.png) (chỉ trên đĩa) |
@@ -2585,9 +2492,9 @@ Không có.
 | rec:item:edit | Thông tin | 1440, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) (×2) | `input[data-slot=input]` | 307,-195,782,32 | [ảnh](shots/rec-item-edit/edit-th-ng-tin-1440-light-inputsurface.png) (chỉ trên đĩa) |
 | rec:itemGroup:edit | Thông tin | 1440, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) | `input[data-slot=input]` | 793,169,616,32 | [ảnh](shots/rec-itemgroup-edit/edit-th-ng-tin-1440-light-inputsurface.png) (chỉ trên đĩa) |
 | rec:itemTaxTemplate:edit | Thông tin | 1440, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) | `input[data-slot=input]` | 441,169,654,32 | [ảnh](shots/rec-itemtaxtemplate-edit/edit-th-ng-tin-1440-light-inputsurface.png) (chỉ trên đĩa) |
-| rec:journalEntry:approved | Chi tiết | 1440d, 1440, 390d, 390 | xem | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) (×2) | `textarea[data-slot=textarea]` | 690,155,367,54 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-1440-dark-inputsurface.png) (có trong git) |
-| rec:journalEntry:draft | Chi tiết | 1440d, 1440, 390d | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) (×2) | `input[data-slot=input-group-control]` | 1059,427,116,32 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-inputsurface.png) (có trong git) |
-| rec:journalEntry:draft | Chi tiết | 1440d, 1440, 390d | soạn | (nghi) Ô khoá hoặc chỉ đọc vẽ như ô nhập mà không có ổ khoá (luật 32) | `textarea[data-slot=textarea]` | 324,823,716,56 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-inputsurface.png) (có trong git) |
+| rec:journalEntry:approved | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | xem | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) (×2) | `textarea[data-slot=textarea]` | 690,155,367,54 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-1440-dark-inputsurface.png) (có trong git) |
+| rec:journalEntry:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) (×2) | `input[data-slot=input-group-control]` | 1059,427,116,32 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-inputsurface.png) (có trong git) |
+| rec:journalEntry:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | (nghi) Ô khoá hoặc chỉ đọc vẽ như ô nhập mà không có ổ khoá (luật 32) | `textarea[data-slot=textarea]` | 324,823,716,56 | [ảnh](shots/rec-journalentry-draft/edit-chi-ti-t-1440-dark-inputsurface.png) (có trong git) |
 | rec:journalEntryTemplate:edit | Thông tin | 1440, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) | `input[data-slot=input]` | 441,169,654,32 | [ảnh](shots/rec-journalentrytemplate-edit/edit-th-ng-tin-1440-light-inputsurface.png) (chỉ trên đĩa) |
 | rec:language:edit | Thông tin | 1440, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) (×2) | `input[data-slot=input]` | 793,169,622,32 | [ảnh](shots/rec-language-edit/edit-th-ng-tin-1440-light-inputsurface.png) (chỉ trên đĩa) |
 | rec:letterHead:edit | Thông tin | 1440, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) | `input[data-slot=input]` | 441,169,654,32 | [ảnh](shots/rec-letterhead-edit/edit-th-ng-tin-1440-light-inputsurface.png) (chỉ trên đĩa) |
@@ -2603,13 +2510,13 @@ Không có.
 | rec:priceList:edit | Thông tin | 1440, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) (×12) | `input[data-slot=input-group-control]` | 829,319,158,32 | [ảnh](shots/rec-pricelist-edit/edit-th-ng-tin-1440-light-inputsurface.png) (chỉ trên đĩa) |
 | rec:printHeading:edit | Thông tin | 1440, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) | `input[data-slot=input]` | 793,169,622,32 | [ảnh](shots/rec-printheading-edit/edit-th-ng-tin-1440-light-inputsurface.png) (chỉ trên đĩa) |
 | rec:project:edit | Thông tin | 1440, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) | `input[data-slot=input]` | 441,169,654,32 | [ảnh](shots/rec-project-edit/edit-th-ng-tin-1440-light-inputsurface.png) (chỉ trên đĩa) |
-| rec:purchaseInvoice:draft | Chi tiết | 1440d, 1440, 390d, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) (×2) | `input[data-slot=input]` | 690,-1326,176,32 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-inputsurface.png) (có trong git) |
-| rec:purchaseInvoice:draft | Chi tiết | 1440d, 1440, 390d, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) (×7) | `input[data-slot=input-group-control]` | 741,-1029,93,32 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-inputsurface.png) (có trong git) |
-| rec:purchaseInvoice:draft | Chi tiết | 1440d, 1440, 390d, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) (×2) | `textarea[data-slot=textarea]` | 324,30,350,56 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-inputsurface.png) (có trong git) |
+| rec:purchaseInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) (×2) | `input[data-slot=input]` | 690,-1326,176,32 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-inputsurface.png) (có trong git) |
+| rec:purchaseInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) (×7) | `input[data-slot=input-group-control]` | 741,-1029,93,32 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-inputsurface.png) (có trong git) |
+| rec:purchaseInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) (×2) | `textarea[data-slot=textarea]` | 324,30,350,56 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1440-dark-inputsurface.png) (có trong git) |
 | rec:purchaseTaxesAndChargesTemplate:edit | Thông tin | 1440, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) | `input[data-slot=input]` | 441,169,654,32 | [ảnh](shots/rec-purchasetaxesandchargestemplate-edit/edit-th-ng-tin-1440-light-inputsurface.png) (chỉ trên đĩa) |
-| rec:salesInvoice:draft | Chi tiết | 1440d, 1440, 390d, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) | `input[data-slot=input]` | 567,-900,48,32 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-inputsurface.png) (có trong git) |
-| rec:salesInvoice:draft | Chi tiết | 1440d, 1440, 390d, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) (×6) | `input[data-slot=input-group-control]` | 741,-900,93,32 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-inputsurface.png) (có trong git) |
-| rec:salesInvoice:draft | Chi tiết | 1440d, 1440, 390d, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) | `textarea[data-slot=textarea]` | 330,30,347,56 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-inputsurface.png) (có trong git) |
+| rec:salesInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) | `input[data-slot=input]` | 567,-914,48,32 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-inputsurface.png) (có trong git) |
+| rec:salesInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) (×6) | `input[data-slot=input-group-control]` | 741,-914,93,32 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-inputsurface.png) (có trong git) |
+| rec:salesInvoice:draft | Chi tiết | 1440d, 1440, 1024, 768, 390d, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) | `textarea[data-slot=textarea]` | 330,30,347,56 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-inputsurface.png) (có trong git) |
 | rec:salesTaxesAndChargesTemplate:edit | Thông tin | 1440, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) | `input[data-slot=input]` | 307,169,788,32 | [ảnh](shots/rec-salestaxesandchargestemplate-edit/edit-th-ng-tin-1440-light-inputsurface.png) (chỉ trên đĩa) |
 | rec:supplier:edit | Thông tin | 1440, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) | `input[data-slot=input]` | 441,169,648,32 | [ảnh](shots/rec-supplier-edit/edit-th-ng-tin-1440-light-inputsurface.png) (chỉ trên đĩa) |
 | rec:supplierGroup:edit | Thông tin | 1440, 390 | soạn | Ô sửa được đã có giá trị mà chữ mờ như placeholder (luật 32: chữ đậm) | `input[data-slot=input]` | 793,169,622,32 | [ảnh](shots/rec-suppliergroup-edit/edit-th-ng-tin-1440-light-inputsurface.png) (chỉ trên đĩa) |
@@ -2624,33 +2531,7 @@ Không có.
 
 | Màn | Tab | Độ rộng (d = tối) | Chế độ | Lỗi | Bộ chọn | Khung (x,y,w,h) | Ảnh (git hay đĩa) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| rec:purchaseInvoice:draft | Chi tiết | 1440 | soạn | Con lăn trên khung chi tiết dòng không cuộn được cột (scrollTop 0 → 0, còn 400px) | `[data-slot=document-totals-slot]` | 1103,131,320,704 |  |
-
-### Bảng: không gì vượt ô, cột tên ≥ 13rem
-
-| Màn | Tab | Độ rộng (d = tối) | Chế độ | Lỗi | Bộ chọn | Khung (x,y,w,h) | Ảnh (git hay đĩa) |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| list:accounting-journal-entries | chính | 1440d, 1440 | xem | nút cấu hình cột ra ngoài khung bảng khi cuộn ngang hết cỡ sang trái (data-table): phải dính mép phải | `data-table > data-table-settings` | 2120,146,28,28 |  |
-| list:accounting-journal-entries | chính | 1440d, 1440, 1024, 768 | xem | Chữ trong ô sát đường kẻ cột: cách mép phải 1px, cần ít nhất 4px (bảng danh sách) (×3) | `td[data-slot=table-cell] > span.block` | 768,562,123,19 | [ảnh](shots/list-accounting-journal-entries/view-ch-nh-1440-dark-cellpadding.png) (chỉ trên đĩa) |
-| list:accounting-ledger-merges | chính | 1440, 1024, 768 | xem | Chữ trong ô sát đường kẻ cột: cách mép phải -31px, cần ít nhất 4px (bảng danh sách) | `a[data-slot=record-link] > span.block` | 365,218,288,19 | [ảnh](shots/list-accounting-ledger-merges/view-ch-nh-1440-light-cellpadding.png) (chỉ trên đĩa) |
-| list:accounting-opening-invoices | chính | 1024 | xem | Cột tên rộng 176px (11.0rem), dưới 13rem khi bảng rộng 56rem | `div[data-slot=doc-lines] > div[role=row] > div[role=columnheader]` | 126,284,176,36 | [ảnh](shots/list-accounting-opening-invoices/view-ch-nh-1024-light-namecolumn.png) (chỉ trên đĩa) |
-| list:accounting-reports-tax-statement | chính | 1440 | xem | hộp Cấu hình cột (data-table): lỗi đỏ ngay khi mở: Độ rộng là số nguyên từ 64 đến 2000. | `data-table > hộp Cấu hình cột` | 360,155,720,590 |  |
-| list:accounting-reports-trial-balance | chính | 768 | xem | Phần tử lấn ra ngoài ô 3px | `div[data-slot=data-table-tree-cell] > div.min-w-0 > span.font-semibold` | 140,967,173,16 | [ảnh](shots/list-accounting-reports-trial-balance/view-ch-nh-768-light-celloverflow.png) (chỉ trên đĩa) |
-| list:accounting-reports-trial-balance | chính | 768 | xem | Chữ trong ô sát đường kẻ cột: cách mép phải -3px, cần ít nhất 4px (bảng danh sách) | `div[data-slot=data-table-tree-cell] > div.min-w-0 > span.font-semibold` | 140,967,173,16 | [ảnh](shots/list-accounting-reports-trial-balance/view-ch-nh-768-light-cellpadding.png) (chỉ trên đĩa) |
-| list:settings-audit-events | chính | 1440 | xem | nút cấu hình cột ra ngoài khung bảng khi cuộn ngang hết cỡ sang trái (data-table): phải dính mép phải | `data-table > data-table-settings` | 1487,264,28,28 |  |
-| list:settings-audit-events | chính | 1440 | xem | Phần tử lấn ra ngoài ô 10px (×50) | `td[data-slot=table-cell] > span.block` | 1431,306,96,16 | [ảnh](shots/list-settings-audit-events/view-ch-nh-1440-light-celloverflow.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ trong ô sát đường kẻ cột: cách mép phải -82px, cần ít nhất 4px (bảng danh sách) (×14) | `td[data-slot=table-cell] > span.flex > span.min-w-0` | 100,462,74,19 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-cellpadding.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ trong ô sát đường kẻ cột: cách mép phải 0px, cần ít nhất 4px (bảng danh sách) | `td[data-slot=table-cell] > span.flex > span.min-w-0` | 100,815,74,19 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-cellpadding.png) (chỉ trên đĩa) |
-| list:settings-background-jobs | chính | 768 | xem | Chữ trong ô sát đường kẻ cột: cách mép phải -16px, cần ít nhất 4px (bảng danh sách) (×15) | `td[data-slot=table-cell] > span.flex > span.truncate` | 100,1879,124,19 | [ảnh](shots/list-settings-background-jobs/view-ch-nh-768-light-cellpadding.png) (chỉ trên đĩa) |
-| list:settings-print-templates | chính | 390 | xem | nút cấu hình cột ra ngoài khung bảng khi cuộn ngang hết cỡ sang phải (data-table): phải dính mép phải | `data-table > data-table-settings` | -44,279,44,44 |  |
-| list:settings-print-templates | chính | 390 | xem | nút cấu hình cột ra ngoài khung bảng khi cuộn ngang hết cỡ sang trái (data-table): phải dính mép phải | `data-table > data-table-settings` | 805,279,44,44 |  |
-| list:settings-users | chính | 1440d, 1440 | xem | Chữ trong ô sát đường kẻ cột: cách mép phải 2px, cần ít nhất 4px (bảng danh sách) (×3) | `span[data-slot=avatar-fallback]` | 365,463,32,32 | [ảnh](shots/list-settings-users/view-ch-nh-1440-dark-cellpadding.png) (có trong git) |
-| list:settings-users | chính | 1440d, 1440 | xem | Chữ trong ô sát đường kẻ cột: cách mép phải -20px, cần ít nhất 4px (bảng danh sách) (×4) | `span[data-slot=avatar-fallback]` | 365,730,32,32 | [ảnh](shots/list-settings-users/view-ch-nh-1440-dark-cellpadding.png) (có trong git) |
-| rec:journalEntry:approved | Chi tiết | 1440d, 1440 | xem | nút cấu hình cột ra ngoài khung bảng khi cuộn ngang hết cỡ sang trái (data-table): phải dính mép phải | `data-table > data-table-settings` | 2120,228,28,28 |  |
-| rec:journalEntry:draft | Chi tiết | 1440d, 1440 | soạn | nút cấu hình cột ra ngoài khung bảng khi cuộn ngang hết cỡ sang trái (data-table): phải dính mép phải | `data-table > data-table-settings` | 2120,228,28,28 |  |
-| rec:purchaseInvoice:draft | Chi tiết | 1780, 1024 | soạn | Cột tên rộng 176px (11.0rem), dưới 13rem khi bảng rộng 66rem | `div[data-slot=doc-lines] > div[role=row] > div[role=columnheader]` | 361,-804,176,36 | [ảnh](shots/rec-purchaseinvoice-draft/edit-chi-ti-t-1780-light-namecolumn.png) (có trong git) |
-| rec:salesInvoice:draft | Chi tiết | 1440d | soạn | Phần tử lấn ra ngoài ô 5px | `button[data-slot=catalog-picker] > span.grid > span.min-w-0` | 638,-894,78,20 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-celloverflow.png) (có trong git) |
-| rec:salesInvoice:draft | Chi tiết | 1440d, 1440, 1024 | soạn | Chữ trong ô sát đường kẻ cột: cách mép phải -22px, cần ít nhất 4px (bảng dòng chứng từ) | `button[data-slot=catalog-picker] > span.min-w-0` | 413,-357,117,20 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-1440-dark-cellpadding.png) (có trong git) |
+| rec:purchaseInvoice:draft | Chi tiết | 1440d, 1440 | soạn | Con lăn trên khung chi tiết dòng không cuộn được cột (scrollTop 0 → 0, còn 400px) | `[data-slot=document-totals-slot]` | 1103,131,320,704 |  |
 
 ### Vùng chạm ≥ 44px (768, 390)
 
@@ -2685,7 +2566,6 @@ Không có.
 | list:accounting-exchange-rate-revaluations | chính | 768 | xem | Vùng chạm 32×44px, dưới 44px | `button[data-slot=saved-views]` | 409,205,32,44 | [ảnh](shots/list-accounting-exchange-rate-revaluations/view-ch-nh-768-light-touch.png) (chỉ trên đĩa) |
 | list:accounting-finance-books | chính | 768 | xem | Vùng chạm 32×44px, dưới 44px | `button[data-slot=saved-views]` | 537,176,32,44 | [ảnh](shots/list-accounting-finance-books/view-ch-nh-768-light-touch.png) (chỉ trên đĩa) |
 | list:accounting-journal-entries | chính | 768 | xem | Vùng chạm 32×44px, dưới 44px | `button[data-slot=saved-views]` | 409,205,32,44 | [ảnh](shots/list-accounting-journal-entries/view-ch-nh-768-light-touch.png) (chỉ trên đĩa) |
-| list:accounting-journal-entries | chính | 768 | xem | Vùng chạm 159×43px, dưới 44px (×18) | `a[data-slot=record-link]` | 126,363,139,19 | [ảnh](shots/list-accounting-journal-entries/view-ch-nh-768-light-touch.png) (chỉ trên đĩa) |
 | list:accounting-journal-entry-templates | chính | 768 | xem | Vùng chạm 32×44px, dưới 44px | `button[data-slot=saved-views]` | 537,200,32,44 | [ảnh](shots/list-accounting-journal-entry-templates/view-ch-nh-768-light-touch.png) (chỉ trên đĩa) |
 | list:accounting-ledger-merges | chính | 768 | xem | Vùng chạm 32×44px, dưới 44px | `button[data-slot=saved-views]` | 409,148,32,44 | [ảnh](shots/list-accounting-ledger-merges/view-ch-nh-768-light-touch.png) (chỉ trên đĩa) |
 | list:accounting-letter-heads | chính | 768 | xem | Vùng chạm 32×44px, dưới 44px | `button[data-slot=saved-views]` | 537,176,32,44 | [ảnh](shots/list-accounting-letter-heads/view-ch-nh-768-light-touch.png) (chỉ trên đĩa) |
@@ -2707,7 +2587,7 @@ Không có.
 | list:accounting-reports-general-ledger | chính | 768 | xem | Vùng chạm 32×44px, dưới 44px | `button[data-slot=custom-reports]` | 461,148,32,44 | [ảnh](shots/list-accounting-reports-general-ledger/view-ch-nh-768-light-touch.png) (chỉ trên đĩa) |
 | list:accounting-reports-general-ledger | chính | 768, 390 | xem | Vùng chạm 112×16px, dưới 44px (×73) | `a[data-slot=voucher-link]` | 100,413,112,16 | [ảnh](shots/list-accounting-reports-general-ledger/view-ch-nh-768-light-touch.png) (chỉ trên đĩa) |
 | list:accounting-reports-party-ledger | chính | 390 | xem | Vùng chạm 119×20px, dưới 44px (×23) | `a[data-slot=voucher-link]` | 29,509,119,20 | [ảnh](shots/list-accounting-reports-party-ledger/view-ch-nh-390-light-touch.png) (chỉ trên đĩa) |
-| list:accounting-reports-tax-statement | chính | 390 | xem | Vùng chạm 119×20px, dưới 44px (×16) | `a[data-slot=voucher-link]` | 29,491,119,20 | [ảnh](shots/list-accounting-reports-tax-statement/view-ch-nh-390-light-touch.png) (chỉ trên đĩa) |
+| list:accounting-reports-tax-statement | chính | 390 | xem | Vùng chạm 119×20px, dưới 44px (×17) | `a[data-slot=voucher-link]` | 29,491,119,20 | [ảnh](shots/list-accounting-reports-tax-statement/view-ch-nh-390-light-touch.png) (chỉ trên đĩa) |
 | list:accounting-reports-trial-balance | chính | 768 | xem | Vùng chạm 32×44px, dưới 44px | `button[data-slot=custom-reports]` | 461,148,32,44 | [ảnh](shots/list-accounting-reports-trial-balance/view-ch-nh-768-light-touch.png) (chỉ trên đĩa) |
 | list:accounting-reports-trial-balance | chính | 768 | xem | Vùng chạm 80×16px, dưới 44px (×11) | `a[data-slot=account-link]` | 132,505,80,16 | [ảnh](shots/list-accounting-reports-trial-balance/view-ch-nh-768-light-touch.png) (chỉ trên đĩa) |
 | list:accounting-reports-vat-return | chính | 390 | xem | Vùng chạm 11×44px, dưới 44px (×6) | `a[data-slot=vat-drill]` | 344,1580,11,44 | [ảnh](shots/list-accounting-reports-vat-return/view-ch-nh-390-light-touch.png) (chỉ trên đĩa) |
@@ -2745,7 +2625,7 @@ Không có.
 | rec:industryType:edit | Nhật ký | 390 | soạn | Vùng chạm 37×44px, dưới 44px | `header[data-slot=record-header] > div.min-w-0 > p.text-xs > a` | 17,-1,37,44 |  |
 | rec:industryType:view | Thông tin | 390 | xem | Vùng chạm 37×44px, dưới 44px | `header[data-slot=record-header] > div.min-w-0 > p.text-xs > a` | 17,-1,37,44 | [ảnh](shots/rec-industrytype-view/view-th-ng-tin-390-light-touch.png) (chỉ trên đĩa) |
 | rec:industryType:view | Nhật ký | 390 | xem | Vùng chạm 37×44px, dưới 44px | `header[data-slot=record-header] > div.min-w-0 > p.text-xs > a` | 17,-1,37,44 |  |
-| rec:journalEntry:approved | Chi tiết | 768 | xem | Vùng chạm 20×70px, dưới 44px (×2) | `div[data-slot=doc-lines] > div[role=row] > div[role=cell] > button.flex` | 91,411,20,70 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-768-light-touch.png) (có trong git) |
+| rec:journalEntry:approved | Chi tiết | 768 | xem | Vùng chạm 20×54px, dưới 44px (×2) | `div[data-slot=doc-lines] > div[role=row] > div[role=cell] > button.flex` | 91,419,20,54 | [ảnh](shots/rec-journalentry-approved/view-chi-ti-t-768-light-touch.png) (có trong git) |
 | rec:letterHead:edit | Thông tin | 390 | soạn | Vùng chạm 42×44px, dưới 44px (×2) | `button[data-slot=toggle-group-item]` | 17,679,42,44 | [ảnh](shots/rec-letterhead-edit/edit-th-ng-tin-390-light-touch.png) (chỉ trên đĩa) |
 | rec:location:edit | Thông tin | 390 | soạn | Vùng chạm 26×44px, dưới 44px | `header[data-slot=record-header] > div.min-w-0 > p.text-xs > a` | 17,-1,26,44 | [ảnh](shots/rec-location-edit/edit-th-ng-tin-390-light-touch.png) (chỉ trên đĩa) |
 | rec:location:edit | Nhật ký | 390 | soạn | Vùng chạm 26×44px, dưới 44px | `header[data-slot=record-header] > div.min-w-0 > p.text-xs > a` | 17,-1,26,44 |  |
@@ -2758,8 +2638,8 @@ Không có.
 | rec:project:view | Nhật ký | 390 | xem | Vùng chạm 33×44px, dưới 44px | `header[data-slot=record-header] > div.min-w-0 > p.text-xs > a` | 17,-1,33,44 |  |
 | rec:purchaseInvoice:approved | Chi tiết | 768 | xem | Vùng chạm 20×44px, dưới 44px | `div[data-slot=doc-lines] > div[role=row] > div[role=cell] > button.flex` | 91,505,20,44 | [ảnh](shots/rec-purchaseinvoice-approved/view-chi-ti-t-768-light-touch.png) (có trong git) |
 | rec:salesInvoice:approved | Chi tiết | 768 | xem | Vùng chạm 20×44px, dưới 44px | `div[data-slot=doc-lines] > div[role=row] > div[role=cell] > button.flex` | 91,467,20,44 | [ảnh](shots/rec-salesinvoice-approved/view-chi-ti-t-768-light-touch.png) (có trong git) |
-| rec:salesInvoice:draft | Chi tiết | 768, 390d, 390 | soạn | Vùng chạm 306×36px, dưới 44px | `section[data-slot=record-attachments] > ul.flex > li.flex > button.flex` | 13,1158,306,36 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-390-dark-touch.png) (có trong git) |
-| rec:salesInvoice:draft | Bút toán | 390 | soạn | Vùng chạm 306×36px, dưới 44px | `section[data-slot=record-attachments] > ul.flex > li.flex > button.flex` | 13,777,306,36 |  |
+| rec:salesInvoice:draft | Chi tiết | 768, 390d, 390 | soạn | Vùng chạm 306×36px, dưới 44px | `section[data-slot=record-attachments] > ul.flex > li.flex > button.flex` | 13,1161,306,36 | [ảnh](shots/rec-salesinvoice-draft/edit-chi-ti-t-390-dark-touch.png) (có trong git) |
+| rec:salesInvoice:draft | Bút toán | 390 | soạn | Vùng chạm 306×36px, dưới 44px | `section[data-slot=record-attachments] > ul.flex > li.flex > button.flex` | 13,633,306,36 |  |
 | rec:warehouse:edit | Thông tin | 390 | soạn | Vùng chạm 22×44px, dưới 44px | `header[data-slot=record-header] > div.min-w-0 > p.text-xs > a` | 17,-1,22,44 | [ảnh](shots/rec-warehouse-edit/edit-th-ng-tin-390-light-touch.png) (chỉ trên đĩa) |
 | rec:warehouse:edit | Nhật ký | 390 | soạn | Vùng chạm 22×44px, dưới 44px | `header[data-slot=record-header] > div.min-w-0 > p.text-xs > a` | 17,-1,22,44 |  |
 | rec:warehouse:view | Thông tin | 390 | xem | Vùng chạm 22×44px, dưới 44px | `header[data-slot=record-header] > div.min-w-0 > p.text-xs > a` | 17,-1,22,44 | [ảnh](shots/rec-warehouse-view/view-th-ng-tin-390-light-touch.png) (chỉ trên đĩa) |

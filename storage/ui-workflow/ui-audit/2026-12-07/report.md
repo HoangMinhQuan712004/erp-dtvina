@@ -1,18 +1,20 @@
 # Báo cáo máy chấm giao diện, 2026-12-07
 
-Chạy trên https://erpc.superbai.io/main. 5 màn, 49 tổ hợp (màn × tab × độ rộng × giao diện × chế độ), 2 phút. 2 lỗi riêng biệt (đã gộp hàng lặp và độ rộng), 0 chắc chắn, 2 nghi.
+Chạy trên https://erpc.superbai.io/main. 4 màn, 68 tổ hợp (màn × tab × độ rộng × giao diện × chế độ), 5 phút. 2 lỗi riêng biệt (đã gộp hàng lặp và độ rộng), 2 chắc chắn, 0 nghi.
 
 ## Tổng số lỗi theo luật
 
 | Luật | Lỗi | Chắc chắn | Nghi | Số lần lặp cộng dồn |
 | --- | ---: | ---: | ---: | ---: |
-| Luật 17: mỗi thông tin một lần | 2 | 0 | 2 | 2 |
+| Luật 23: ô nhập một chiều cao | 1 | 1 | 0 | 1 |
+| Vùng chạm ≥ 44px (768, 390) | 1 | 1 | 0 | 1 |
 
 ## Tổng số lỗi theo màn
 
 | Màn | Lỗi | Chắc chắn | Luật vi phạm |
 | --- | ---: | ---: | --- |
-| rec:paymentEntry:approved | 2 | 0 | 17 |
+| rec:salesInvoice:approved | 1 | 1 | touch |
+| rec:salesInvoice:draft | 1 | 1 | 23 |
 
 ## Luật 20: nhóm cỡ chữ ngoài thang (để quyết: thêm vào thang hay sửa)
 
@@ -22,11 +24,10 @@ Không có.
 
 | Loại màn | Thứ | Tên | Số màn | Màn mẫu | Khác nhau? |
 | --- | --- | --- | ---: | --- | --- |
-| approved | nút xác nhận | Đã duyệt | 1 | rec:paymentEntry:approved | không |
-| approved | tab đầu | Phân bổ | 1 | rec:paymentEntry:approved | không |
-| draft | nút lưu | Lưu nháp | 1 | rec:paymentEntry:draft | không |
-| draft | nút xác nhận | Xác nhận | 1 | rec:paymentEntry:draft | không |
-| draft | tab đầu | Phân bổ | 1 | rec:paymentEntry:draft | không |
+| approved | tab đầu | Dòng hàng | 2 | rec:purchaseInvoice:approved, rec:salesInvoice:approved | không |
+| draft | nút lưu | Lưu nháp | 2 | rec:purchaseInvoice:draft, rec:salesInvoice:draft | không |
+| draft | nút xác nhận | Xác nhận | 2 | rec:purchaseInvoice:draft, rec:salesInvoice:draft | không |
+| draft | tab đầu | Dòng hàng | 2 | rec:purchaseInvoice:draft, rec:salesInvoice:draft | không |
 
 ## Staging không sẵn sàng (không phải lỗi của màn, chạy lại khi staging ổn)
 
@@ -52,9 +53,14 @@ Không tạo bản ghi nào.
 
 ## Chi tiết
 
-### Luật 17: mỗi thông tin một lần
+### Luật 23: ô nhập một chiều cao
 
 | Màn | Tab | Độ rộng (d = tối) | Chế độ | Lỗi | Bộ chọn | Khung (x,y,w,h) | Ảnh (git hay đĩa) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| rec:paymentEntry:approved | Bút toán2 | 390 | xem | (nghi) Số/ngày "06/12/2026" in 3 lần (nghi trùng): "Thu VND 800.000 từ [e2e] wave4b baseline Khách hàn" và "Thu VND 800.000 từ [e2e] wave4b baseline Khách hàn" [vị trí 2: div[data-slot=ledger-lines] > ul.flex > li.flex > span.break-words] | `div[data-slot=ledger-lines] > ul.flex > li.flex > span.break-words` | 30,691,324,100 | [ảnh](shots/rec-paymententry-approved/view-b-t-to-n2-390-light-printedtwice.png) (có trong git) |
-| rec:paymentEntry:approved | Bút toán2 | 390 | xem | (nghi) Số/ngày "1121" in 2 lần (nghi trùng): "1121 Tiền gửi ngân hàng Vietcombank" và "1121" [vị trí 2: div[data-slot=read-value] > b.font-semibold] | `div[data-slot=ledger-lines] > ul.flex > li.flex > span.font-medium` | 30,825,324,20 | [ảnh](shots/rec-paymententry-approved/view-b-t-to-n2-390-light-printedtwice.png) (có trong git) |
+| rec:salesInvoice:draft | Dòng hàng1 | 768 | soạn | Ô nhập trong một hàng lệch nhau: cao 44 đến 62px, tâm lệch 8px | `div[data-slot=doc-lines] > div.rounded-xl` | 253,-563,496,221 | [ảnh](shots/rec-salesinvoice-draft/edit-d-ng-h-ng1-768-light-inputheights.png) (có trong git) |
+
+### Vùng chạm ≥ 44px (768, 390)
+
+| Màn | Tab | Độ rộng (d = tối) | Chế độ | Lỗi | Bộ chọn | Khung (x,y,w,h) | Ảnh (git hay đĩa) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| rec:salesInvoice:approved | Thanh toán1 | 390 | xem | Vùng chạm 97×19px, dưới 44px | `section[data-slot=doc-section] > ul.divide-y > li.flex > a.font-medium` | 30,527,97,19 | [ảnh](shots/rec-salesinvoice-approved/view-thanh-to-n1-390-light-touch.png) (có trong git) |

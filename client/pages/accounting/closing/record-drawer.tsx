@@ -59,7 +59,7 @@ function JobBadge({
       ? state
       : state === 'running'
         ? 'inProgress'
-        : state ?? status;
+        : (state ?? status);
   const tone =
     word === 'completed'
       ? 'success'
@@ -73,8 +73,12 @@ function JobBadge({
   return (
     <StatusBadge tone={tone} size='sm' data-slot='closing-job-badge'>
       {word === 'paused' || word === 'canceled' || word === 'queued'
-        ? t(`accountingClosing.progress.${word === 'queued' ? 'waiting' : word}`)
-        : t(`accounting.periodClosingVoucher.options.gleProcessingStatus.${word}`)}
+        ? t(
+            `accountingClosing.progress.${word === 'queued' ? 'waiting' : word}`,
+          )
+        : t(
+            `accounting.periodClosingVoucher.options.gleProcessingStatus.${word}`,
+          )}
     </StatusBadge>
   );
 }
@@ -212,7 +216,9 @@ function ClosingRecord({ id }: { readonly id: string }): ReactElement {
       width={DRAWER_WIDTH.invoice}
       icon={CLOSING_ICON}
       list={{ label: t('accountingClosing.title'), to: listTo }}
-      recordHref={(other) => `${listPath}/${encodeURIComponent(other)}${search}`}
+      recordHref={(other) =>
+        `${listPath}/${encodeURIComponent(other)}${search}`
+      }
       title={({ record }) => textOf(record.number) || textOf(record.title)}
       badges={(current) => (
         <>
@@ -222,7 +228,14 @@ function ClosingRecord({ id }: { readonly id: string }): ReactElement {
           />
         </>
       )}
-      blocks={['quickActions', 'progress', 'approval', 'assignments', 'owner', 'attachments']}
+      blocks={[
+        'quickActions',
+        'progress',
+        'approval',
+        'assignments',
+        'owner',
+        'attachments',
+      ]}
       comments
       fieldLabel={(name) => {
         const field = description
@@ -276,7 +289,9 @@ function ClosingRecord({ id }: { readonly id: string }): ReactElement {
       frame='document'
       ledgerType={CLOSING_KEY}
       draftHasPreview={false}
-      dirtyCount={description && edits ? countEdited(edits.base, edits.draft) : 0}
+      dirtyCount={
+        description && edits ? countEdited(edits.base, edits.draft) : 0
+      }
       dirty={dirty}
       onSave={save}
       onDiscard={() => setEdits(undefined)}

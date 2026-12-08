@@ -99,7 +99,8 @@ function Lines({
   const wide = width === 0 || width >= TABLE_FROM;
   const columns = useMemo<ColumnDef<LedgerLineView>[]>(() => {
     const head = (key: string) => t(`accountingDocument.ledger.${key}`);
-    const dim = (line: LedgerLineView) => line.reversal && 'text-muted-foreground';
+    const dim = (line: LedgerLineView) =>
+      line.reversal && 'text-muted-foreground';
     const side = (key: 'debit' | 'credit'): ColumnDef<LedgerLineView> => ({
       id: key,
       accessorFn: (line) => line[key],
@@ -114,7 +115,12 @@ function Lines({
         id: 'account',
         accessorFn: (line) => accountText(line),
         header: head('account'),
-        meta: { label: head('account'), wrap: true, fitWidth: 220, minWidth: 150 },
+        meta: {
+          label: head('account'),
+          wrap: true,
+          fitWidth: 220,
+          minWidth: 150,
+        },
         cell: ({ row }) => (
           <span
             className={cn(
@@ -130,7 +136,15 @@ function Lines({
         id: 'party',
         accessorFn: (line) => line.partyName ?? '',
         header: head('party'),
-        meta: { label: head('party'), plain: true, wrap: true, autoHide: 2, fitWidth: 180, minWidth: 160 },
+        meta: {
+          label: head('party'),
+          plain: true,
+          wrap: true,
+          autoHide: 2,
+          fitWidth: 180,
+          // A short name ("[smoke] Khách hàng", 18 characters) stays on one line: 160px holds about 20 characters (rule 22).
+          minWidth: 160,
+        },
         cell: ({ row }) => (
           <span
             className={cn(
@@ -146,7 +160,14 @@ function Lines({
         id: 'costCenter',
         accessorFn: (line) => line.costCenterName ?? '',
         header: head('costCenter'),
-        meta: { label: head('costCenter'), plain: true, wrap: true, autoHide: 3, fitWidth: 150, minWidth: 110 },
+        meta: {
+          label: head('costCenter'),
+          plain: true,
+          wrap: true,
+          autoHide: 3,
+          fitWidth: 150,
+          minWidth: 110,
+        },
         cell: ({ row }) => (
           <span
             className={cn(
@@ -164,7 +185,14 @@ function Lines({
         id: 'remark',
         accessorFn: (line) => line.remarks ?? '',
         header: head('remark'),
-        meta: { label: head('remark'), plain: true, wrap: true, autoHide: 1, fitWidth: 200, minWidth: 120 },
+        meta: {
+          label: head('remark'),
+          plain: true,
+          wrap: true,
+          autoHide: 1,
+          fitWidth: 200,
+          minWidth: 120,
+        },
         cell: ({ row }) => (
           <span
             className={cn(
@@ -223,53 +251,55 @@ function Lines({
         />
       ) : null}
       {wide ? null : (
-      <ul className='flex flex-col gap-2'>
-        {lines.map((line, index) => (
-          <li
-            key={index}
-            data-reversal={line.reversal ? '' : undefined}
-            className={cn(
-              'flex flex-col gap-1 rounded-lg border p-3 text-sm',
-              line.reversal && 'text-muted-foreground',
-            )}
-          >
-            <span className='font-medium break-words'>{accountText(line)}</span>
-            {line.partyName || line.costCenterName ? (
-              <span className='break-words text-muted-foreground'>
-                {[line.partyName, line.costCenterName]
-                  .filter(Boolean)
-                  .join(', ')}
+        <ul className='flex flex-col gap-2'>
+          {lines.map((line, index) => (
+            <li
+              key={index}
+              data-reversal={line.reversal ? '' : undefined}
+              className={cn(
+                'flex flex-col gap-1 rounded-lg border p-3 text-sm',
+                line.reversal && 'text-muted-foreground',
+              )}
+            >
+              <span className='font-medium break-words'>
+                {accountText(line)}
               </span>
-            ) : null}
-            <span className='grid grid-cols-2 gap-3'>
-              <span>
-                <span className='block text-[13px] text-muted-foreground'>
-                  {t('accountingDocument.ledger.debit')}
+              {line.partyName || line.costCenterName ? (
+                <span className='break-words text-muted-foreground'>
+                  {[line.partyName, line.costCenterName]
+                    .filter(Boolean)
+                    .join(', ')}
                 </span>
-                <Amount value={line.debit} className='text-left' />
-              </span>
-              <span>
-                <span className='block text-[13px] text-muted-foreground'>
-                  {t('accountingDocument.ledger.credit')}
+              ) : null}
+              <span className='grid grid-cols-2 gap-3'>
+                <span>
+                  <span className='block text-[13px] text-muted-foreground'>
+                    {t('accountingDocument.ledger.debit')}
+                  </span>
+                  <Amount value={line.debit} className='text-left' />
                 </span>
-                <Amount value={line.credit} className='text-left' />
+                <span>
+                  <span className='block text-[13px] text-muted-foreground'>
+                    {t('accountingDocument.ledger.credit')}
+                  </span>
+                  <Amount value={line.credit} className='text-left' />
+                </span>
               </span>
+              {line.remarks ? (
+                <span className='break-words text-muted-foreground'>
+                  {line.remarks}
+                </span>
+              ) : null}
+            </li>
+          ))}
+          <li className='flex flex-col gap-1 rounded-lg bg-muted/40 p-3 text-sm font-medium'>
+            <span>{t('accountingDocument.ledger.total')}</span>
+            <span className='grid grid-cols-2 gap-3 tabular-nums'>
+              <span>{money(totalDebit)}</span>
+              <span>{money(totalCredit)}</span>
             </span>
-            {line.remarks ? (
-              <span className='break-words text-muted-foreground'>
-                {line.remarks}
-              </span>
-            ) : null}
           </li>
-        ))}
-        <li className='flex flex-col gap-1 rounded-lg bg-muted/40 p-3 text-sm font-medium'>
-          <span>{t('accountingDocument.ledger.total')}</span>
-          <span className='grid grid-cols-2 gap-3 tabular-nums'>
-            <span>{money(totalDebit)}</span>
-            <span>{money(totalCredit)}</span>
-          </span>
-        </li>
-      </ul>
+        </ul>
       )}
     </div>
   );
