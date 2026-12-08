@@ -132,18 +132,21 @@ describe('web push worker', () => {
     const worker = load([tab]);
     await worker.dispatch('notificationclick', click(`${SCOPE}approval/1`));
     expect(tab.focus).toHaveBeenCalled();
+    // Plugin 0.1.0-beta.15 asks the tab itself (its client follows `webPush.navigate`); the application's own patch of
+    // this click, which used `webPush.open`, is no longer needed (.agents/rules/shell.md, Web Push).
     expect(tab.postMessage).toHaveBeenCalledWith({
-      kind: 'webPush.open',
+      kind: 'webPush.navigate',
       url: `${SCOPE}approval/1`,
     });
     expect(worker.openWindow).not.toHaveBeenCalled();
   });
 
-  it('opens a window when no tab of the app is open, or when the tab cannot be focused', async () => {
+  it('opens a window when no tab of the app is open, and still navigates a tab that cannot be focused', async () => {
     const none = load([]);
     await none.dispatch('notificationclick', click(`${SCOPE}approval/1`));
     expect(none.openWindow).toHaveBeenCalledWith(`${SCOPE}approval/1`);
 
+    // A tab that cannot be focused is still navigated (plugin 0.1.0-beta.15); the earlier patch opened a window instead.
     const tab = client(`${SCOPE}inbox`, true);
     tab.focus.mockRejectedValue(new Error('Not allowed to focus a window.'));
     const unfocusable = load([tab]);
@@ -151,7 +154,7 @@ describe('web push worker', () => {
       'notificationclick',
       click(`${SCOPE}approval/1`),
     );
-    expect(unfocusable.openWindow).toHaveBeenCalledWith(`${SCOPE}approval/1`);
+    expect(tab.navigate).toHaveBeenCalledWith(`${SCOPE}approval/1`);
   });
 
   it('only closes the notification on Later', async () => {

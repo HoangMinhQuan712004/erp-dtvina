@@ -17,7 +17,7 @@ const run = (...args: string[]) =>
 /** `scripts/check-db-patch.mjs` (.agents/rules/database.md, "Upgrading `@nocobase/db`"). */
 describe('check-db-patch', () => {
   it('applies every hunk on the unpatched version it was made for', () => {
-    const result = run('1.0.0-beta.29');
+    const result = run('1.0.0-beta.32');
     expect(result.stdout).toContain('Every hunk applies.');
     expect(result.status).toBe(0);
   }, 60_000);
@@ -26,7 +26,7 @@ describe('check-db-patch', () => {
   // tree, where `git apply` used to skip every path it could not resolve from the root and report "ok".
   it('checks a package inside the work tree for real', () => {
     const result = run('--dir', 'node_modules/@nocobase/db');
-    expect(result.stdout).toMatch(/FAIL {2}dist\/src\/collection\/registry/u);
+    expect(result.stdout).toMatch(/FAIL {2}dist\/src\/naming\/utils/u);
     expect(result.stdout).not.toContain('Every hunk applies.');
     expect(result.status).toBe(1);
   }, 60_000);

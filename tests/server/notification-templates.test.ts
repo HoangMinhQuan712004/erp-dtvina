@@ -66,8 +66,8 @@ describe('configured Default', () => {
     expect(html).toContain('"invitationConfigured":true');
     expect(html).not.toContain('synthetic-private-password');
     const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
-    expect((await request('/notifications/templates')).status).toBe(401);
-    const list = await admin.fetch('/notifications/templates');
+    expect((await request('/notifications/kinds')).status).toBe(401);
+    const list = await admin.fetch('/notifications/kinds');
     expect(list.status).toBe(200);
     const body = await list.json();
     expect(JSON.stringify(body)).not.toContain('synthetic-private-password');
@@ -87,13 +87,11 @@ describe('configured Default', () => {
         }),
       ]),
     );
-    const detail = await admin.fetch(
-      '/notifications/templates/users.invitation',
-    );
+    const detail = await admin.fetch('/notifications/kinds/users.invitation');
     expect(detail.status).toBe(200);
     const logsBefore = await (await admin.fetch('/notifications/logs')).json();
     const preview = await admin.fetch(
-      '/notifications/templates/users.invitation/preview',
+      '/notifications/kinds/users.invitation/preview',
       {
         method: 'POST',
         headers: {
@@ -134,7 +132,7 @@ describe('configured Default', () => {
       '/users.invitation/preview',
     ]) {
       const response = await restricted.fetch(
-        `/notifications/templates${endpoint}`,
+        `/notifications/kinds${endpoint}`,
         endpoint.endsWith('/preview')
           ? {
               method: 'POST',

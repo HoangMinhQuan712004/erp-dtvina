@@ -931,7 +931,7 @@ test('a mention tells only the people named who may view the record, without the
     sent.mockRestore();
   }
   // The scenario is in the template directory, with a synthetic preview.
-  const directory = await api(w.admin, '/notifications/templates');
+  const directory = await api(w.admin, '/notifications/kinds');
   expect(directory.status).toBe(200);
   expect(JSON.stringify(directory.body.data)).toContain(
     'erp2.recordComment.mention',

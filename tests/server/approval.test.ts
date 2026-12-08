@@ -441,9 +441,9 @@ test(
       minh: 'pending',
     });
     // The list rows carry the document's money (inbox-redo.md, "Duyệt hàng loạt"): Hộp thư totals them without opening each.
-    expect(
-      (await inbox(as.lan, a)).map((item) => Number(item.amount)),
-    ).toEqual([80_000_000]);
+    expect((await inbox(as.lan, a)).map((item) => Number(item.amount))).toEqual(
+      [80_000_000],
+    );
     await approves(as.minh, a);
     expect(await holders(connection, w, a, 1)).toEqual({
       lan: 'notNeeded',
@@ -1211,8 +1211,8 @@ test('notices carry the type, number, submitter and what to do: never a field of
   } finally {
     sent.mockRestore();
   }
-  // The scenarios are in the template directory, with a synthetic preview.
-  const directory = await api(admin, '/notifications/templates');
+  // The scenarios are in the kind directory of the notification plugin (`/notifications/kinds`, was `/notifications/templates` before template 2.0.0-beta.11), with a synthetic preview.
+  const directory = await api(admin, '/notifications/kinds');
   expect(directory.status).toBe(200);
   expect(JSON.stringify(directory.body.data)).toContain(
     'erp2.approval.assigned',
@@ -1986,12 +1986,10 @@ test('the end of a round: the notices of "bị trả lại" and "đã duyệt" a
       { title: 'Trưởng phòng', groups: [{ sources: [users(ids.p28)] }] },
     ]);
     const returned = await submitted(as.dat, 'SEND', { amount: 12_500_000 });
-    const reject = await act(
-      as.p28,
-      await taskOf(as.p28, returned),
-      'reject',
-      { reason: 'thiếu chữ ký của kế toán', returnTo: 'submitter' },
-    );
+    const reject = await act(as.p28, await taskOf(as.p28, returned), 'reject', {
+      reason: 'thiếu chữ ký của kế toán',
+      returnTo: 'submitter',
+    });
     expect(reject.status).toBe(200);
     // A second document of the same flow, approved with a remark.
     const approved = await submitted(as.dat, 'SEND', { amount: 3_000_000 });
@@ -2006,11 +2004,12 @@ test('the end of a round: the notices of "bị trả lại" and "đã duyệt" a
       [approved, 'approved'],
     ] as const) {
       // The submitter is told once, in the Inbox, with the outcome in the route (the client draws the tile from it).
-      const notice = sent.mock.calls.find(([input]) =>
-        input.idempotencyKey.endsWith(`:${outcome}`) &&
-        (
-          input.messages as { inbox?: { target?: { path?: string } } }
-        ).inbox?.target?.path?.includes(`${recordId}`),
+      const notice = sent.mock.calls.find(
+        ([input]) =>
+          input.idempotencyKey.endsWith(`:${outcome}`) &&
+          (
+            input.messages as { inbox?: { target?: { path?: string } } }
+          ).inbox?.target?.path?.includes(`${recordId}`),
       )?.[0] as {
         messages: {
           inbox: { to: string; title: string; target: { path: string } };

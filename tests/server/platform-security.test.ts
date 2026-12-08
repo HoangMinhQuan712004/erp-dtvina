@@ -97,9 +97,17 @@ test('only an administrator creates API keys, and a key never yields a session',
   expect((await withKey.json()).error.reason).toBe(
     'API_KEY_SESSION_LIST_FORBIDDEN',
   );
-  // The key still works for the API it is meant for.
+  // The key still works for the API it is meant for. Template 2.0.0-beta.11: managing accounts is a person's only, so
+  // `/users` answers a key with 403.
+  expect(
+    (
+      await testApp.request('/authorization/permissions', {
+        headers: { 'x-api-key': key.key },
+      })
+    ).status,
+  ).toBe(200);
   expect(
     (await testApp.request('/users', { headers: { 'x-api-key': key.key } }))
       .status,
-  ).toBe(200);
+  ).toBe(403);
 });

@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
@@ -12,35 +11,24 @@ import {
   resolveAppRuntime,
   startApplicationInScope,
 } from '@nocobase/app-server/runtime';
-import { mutationReceiptCollection } from '@nocobase/app-server/router';
 import { createTestApp } from '@nocobase/app-testing/server';
 import { expect, it } from 'vitest';
 
 import { createApp } from '../../server/app.js';
 import appRuntime from '../../server/runtime.js';
 
+// This application registers the restriction rules only; the template also registers the default-access and sharing
+// rules plugins, whose entries of this list are left out here (`client/plugins.ts`, `server/plugins.ts`).
 const rules = [
-  [
-    'defaultAccess',
-    'default-access',
-    'authorizationDefaultAccessRules',
-    undefined,
-  ],
   [
     'restrictionRules',
     'restriction-rules',
     'authorizationRestrictionRules',
     'authorizationRestrictionRuleAssignments',
   ],
-  [
-    'sharingRules',
-    'sharing-rules',
-    'authorizationSharingRules',
-    'authorizationSharingRuleAssignments',
-  ],
 ] as const;
 
-it('audits forwarded settings writes and records a default-access receipt only once', async () => {
+it('audits forwarded restriction-rule writes', async () => {
   const events: AuditEvent[] = [];
   const app = await createTestApp({
     createServer: defineStandaloneServer({
@@ -86,9 +74,7 @@ it('audits forwarded settings writes and records a default-access receipt only o
       const resource = `settings:authorization.${settings}`;
       const namespace = `@nocobase/app-plugin-authz-${settings}`;
       const ruleName = {
-        defaultAccess: 'default access rule',
         restrictionRules: 'restriction rule',
-        sharingRules: 'sharing rule',
       }[route];
       const url = `/authorization/${route}`;
       const mutation = (method: string, body?: unknown): RequestInit => ({
@@ -96,9 +82,6 @@ it('audits forwarded settings writes and records a default-access receipt only o
         headers: {
           origin: 'http://localhost',
           'content-type': 'application/json',
-          ...(route === 'defaultAccess'
-            ? { 'Idempotency-Key': `${Date.now()}.${randomUUID()}` }
-            : {}),
         },
         body: body === undefined ? undefined : JSON.stringify(body),
       });
@@ -116,11 +99,6 @@ it('audits forwarded settings writes and records a default-access receipt only o
       const created = await admin.fetch(url, create);
       if (!created.ok) throw new Error(await created.text());
       expect(created.status).toBe(201);
-      if (route === 'defaultAccess') {
-        const replayed = await admin.fetch(url, create);
-        expect(replayed.headers.get('Idempotency-Replayed')).toBe('true');
-        expect(await replayed.json()).toEqual(await created.json());
-      }
       expect(await countRules()).toBe(1);
       const updateInput = mutation('PATCH', { key: 'renamed-rule' });
       const update = await admin.fetch(`${url}/${key}`, updateInput);
@@ -129,42 +107,6 @@ it('audits forwarded settings writes and records a default-access receipt only o
       const removed = await admin.fetch(`${url}/renamed-rule`, deleteInput);
       expect(removed.status).toBe(204);
       expect(await countRules()).toBe(0);
-      if (route === 'defaultAccess') {
-        for (const [path, input, first] of [
-          [`${url}/${key}`, updateInput, update],
-          [`${url}/renamed-rule`, deleteInput, removed],
-        ] as const) {
-          const replay = await admin.fetch(path, input);
-          expect(replay.status).toBe(first.status);
-          expect(replay.headers.get('Idempotency-Replayed')).toBe('true');
-          expect(await replay.text()).toEqual(await first.text());
-        }
-        const receipts = connection.repository(mutationReceiptCollection);
-        const before = await receipts.count();
-        for (const [action, input] of [
-          ['update', mutation('PATCH', { key: 'missing-rule' })],
-          ['delete', mutation('DELETE')],
-        ] as const) {
-          const missing = await admin.fetch(`${url}/renamed-rule`, input);
-          expect(missing.status).toBe(404);
-          await expect(missing.json()).resolves.toMatchObject({
-            error: { reason: 'RULE_NOT_FOUND' },
-          });
-          expect(await receipts.count()).toBe(before);
-          expect(events.at(-1)).toMatchObject({
-            action,
-            operationName: `${action === 'update' ? 'Edit' : 'Delete'} a ${ruleName}`,
-            operationNameI18n: {
-              ns: namespace,
-              key: `audit.operations.${action}Rule`,
-            },
-            resource,
-            outcome: 'failure',
-            status: 404,
-            targets: [{ collection, key: 'renamed-rule' }],
-          });
-        }
-      }
       expect(
         events.filter(
           (event) => event.resource === resource && event.outcome === 'success',
