@@ -4,6 +4,9 @@ import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { fileURLToPath } from 'node:url';
+
+import { resolveStandaloneAppRuntime } from '@nocobase/app-server/node';
 import { createAppTest } from '@nocobase/app-testing/server';
 import {
   DEFAULT_ADMIN_CREDENTIALS,
@@ -12,6 +15,7 @@ import {
 import { expect } from 'vitest';
 
 import manifest from '../../package.json' with { type: 'json' };
+import appRuntime from '../../server/runtime.ts';
 import { createStandaloneServer } from '../../server/standalone.js';
 
 // The runner and the application's command line are packed as universal tarballs by the build (cli/plugins.ts) and served
@@ -57,6 +61,19 @@ const test = createAppTest({
     auth: { secret: 'test-auth-secret-at-least-32-characters' },
     agents: { dist: { dir: root, channel: 'stable' } },
   },
+});
+
+test('the application configuration (not only the test override) names the command line erp2 and points at dist/runners', async () => {
+  const runtime = await resolveStandaloneAppRuntime(appRuntime, {
+    rootDir: fileURLToPath(new URL('../..', import.meta.url)),
+    env: { AUTH_SECRET: 'test-auth-secret-at-least-32-characters' },
+  });
+  const agents = runtime.config.get<{
+    cli: { name: string };
+    dist: { dir: string; channel: string };
+  }>('agents');
+  expect(agents.cli.name).toBe('erp2');
+  expect(agents.dist).toEqual({ dir: 'dist/runners', channel: 'stable' });
 });
 
 test('the application names its own command line erp2, not nocobase', () => {

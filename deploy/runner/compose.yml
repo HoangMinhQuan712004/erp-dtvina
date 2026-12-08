@@ -1,0 +1,53 @@
+# The always-on runner of the AI assistant, on this VPS, in a container of its own (owner order 2026-12-08).
+# Project `erp-runner`; it shares nothing with `erp-staging`: no network, no volume, no host directory, no Docker socket.
+# The application is reached by its public address only. See docs/guides/runner-vi.md ("Runner trên VPS") and
+# .agents/rules/agents.md ("Runner").
+#
+#   docker compose -p erp-runner -f deploy/runner/compose.yml --env-file /srv/erp/runner/.env up -d --build
+#
+# /srv/erp/runner/.env (mode 600, never committed) holds RUNNER_TOKEN for the first start only; delete the line afterwards.
+
+name: erp-runner
+
+services:
+  runner:
+    image: superbai/erp-runner:${RUNNER_IMAGE_TAG:-1}
+    build:
+      context: .
+    container_name: erp-runner
+    restart: unless-stopped
+    init: true
+    environment:
+      RUNNER_SERVER: ${RUNNER_SERVER:-https://erpc.superbai.io/main}
+      RUNNER_TOKEN: ${RUNNER_TOKEN:-}
+      RUNNER_NAME: ${RUNNER_NAME:-erp-vps}
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+    volumes:
+      # The only state: the sign-in of Claude Code and Codex, ~/.nocobase-runner, the runner's install and its working
+      # directories. It survives restarts and rebuilds; `docker compose down -v` is what deletes it.
+      - runner-home:/home/node
+    tmpfs:
+      - /tmp:size=256m
+    # Limits (measured idle RAM: .agents/rules/agents.md).
+    mem_limit: 1536m
+    memswap_limit: 1536m
+    cpus: 1.5
+    pids_limit: 512
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    networks: [runner-net]
+
+networks:
+  runner-net:
+    # A bridge of its own with a fixed range (no other network of this host uses 10.77.200.0/24), so the host's firewall
+    # rule can name it (deploy/runner/isolate.sh).
+    name: erp-runner_net
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 10.77.200.0/24
+
+volumes:
+  runner-home:
+    name: erp-runner_home
