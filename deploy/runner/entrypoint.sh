@@ -20,4 +20,7 @@ if [ ! -f "$marker" ]; then
   echo "registered; the token is used up and can be removed from the environment."
 fi
 
-exec nocobase-runner start
+# A restarted container has no runner process, but the pid files in the volume still name one (and a new container may
+# reuse that pid), so clear them first; `start --foreground` keeps the runner as this container's main process.
+nocobase-runner stop >/dev/null 2>&1 || true
+exec nocobase-runner start --foreground

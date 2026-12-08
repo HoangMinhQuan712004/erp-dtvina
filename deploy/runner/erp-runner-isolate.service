@@ -1,0 +1,13 @@
+# Install: cp deploy/runner/erp-runner-isolate.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now erp-runner-isolate
+[Unit]
+Description=Close the host to the erp-runner container network
+After=docker.service ufw.service network-online.target
+Wants=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/root/jobs/erp2/deploy/runner/isolate.sh
+
+[Install]
+WantedBy=multi-user.target
