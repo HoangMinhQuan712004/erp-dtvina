@@ -1,8 +1,8 @@
 diff --git a/dist/server/repository.js b/dist/server/repository.js
-index 34b2382730c07c722661b3835791afc8a9040b39..69df2bd1764962852456cba23f31c7b80c617bda 100644
+index 64fed45b9fcd9dd97d1f2ed78e7c16216c91fb63..ebf734e6f7d19b0f58245074514a9744f72d288b 100644
 --- a/dist/server/repository.js
 +++ b/dist/server/repository.js
-@@ -163,11 +163,17 @@ export class ServerFileRepositoryManager {
+@@ -301,11 +301,17 @@ export class ServerFileRepositoryManager {
                  metadata.contentLength < 0 ||
                  metadata.contentLength !== file.size)
                  throw new FileRepositoryError('INVALID_FILE_METADATA', 'Stored file size does not match the uploaded file.');

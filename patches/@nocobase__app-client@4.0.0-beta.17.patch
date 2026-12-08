@@ -1,5 +1,5 @@
 diff --git a/dist/navigation-guard-provider.js b/dist/navigation-guard-provider.js
-index a4a621c51b35fc77e0a05f1e71a446333ef8db2e..1a7f46ec902cb66da2d72662165f3770ee6cfee8 100644
+index 117acb5dcfd644ab327a7beab4f9691b07dfc9cb..707e69250fa436de60b4c24cc79eb18cc1aee26d 100644
 --- a/dist/navigation-guard-provider.js
 +++ b/dist/navigation-guard-provider.js
 @@ -12,6 +12,33 @@ function historyIndex(navigator) {
@@ -36,8 +36,8 @@ index a4a621c51b35fc77e0a05f1e71a446333ef8db2e..1a7f46ec902cb66da2d72662165f3770
  /**
   * A stable boundary below the host router and above its routes. Browser POP has already reached the router here;
   * keep publishing the accepted location until guards allow the new one, so a declined traversal cannot unmount
-@@ -29,7 +56,8 @@ export function NavigationGuardProvider({ children, }) {
-     // Only entries observed in one continuous router history segment have comparable indexes.
+@@ -31,7 +58,8 @@ export function NavigationGuardProvider({ children, }) {
+     // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
      const [historyEntries] = useState(() => new Map([[incoming.location.key, historyIndex(navigator)]]));
      const restoringRef = useRef(false);
 -    const approvedRef = useRef(null);
@@ -49,7 +49,7 @@ index a4a621c51b35fc77e0a05f1e71a446333ef8db2e..1a7f46ec902cb66da2d72662165f3770
 @@ -80,14 +108,22 @@ export function NavigationGuardProvider({ children, }) {
          ...navigator,
          push: (...args) => {
-             requestNavigation({ action: 'push' }, () => {
+             requestNavigation({ action: 'push', destination: target(args[0]) }, () => {
 -                approvedRef.current = { index: historyIndex(navigator), delta: 1 };
 +                const index = historyIndex(navigator);
                  navigator.push(...args);
@@ -60,7 +60,7 @@ index a4a621c51b35fc77e0a05f1e71a446333ef8db2e..1a7f46ec902cb66da2d72662165f3770
              });
          },
          replace: (...args) => {
-             requestNavigation({ action: 'replace' }, () => {
+             requestNavigation({ action: 'replace', destination: target(args[0]) }, () => {
 -                approvedRef.current = { index: historyIndex(navigator), delta: 0 };
 +                const index = historyIndex(navigator);
                  navigator.replace(...args);
@@ -70,7 +70,7 @@ index a4a621c51b35fc77e0a05f1e71a446333ef8db2e..1a7f46ec902cb66da2d72662165f3770
 +                    approvalsRef.current.shift();
              });
          },
-     }), [requestNavigation, navigator]);
+     }), [requestNavigation, navigator, target]);
 @@ -102,14 +138,12 @@ export function NavigationGuardProvider({ children, }) {
              if (incoming === accepted.context)
                  return;

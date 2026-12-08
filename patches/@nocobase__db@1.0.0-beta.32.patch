@@ -1,0 +1,29 @@
+diff --git a/dist/src/naming/utils.js b/dist/src/naming/utils.js
+index 8b2f1b5daa8e3070b74bdae007b9eaa0fbf53e69..21870eeff45c7909f6debee9362fe46ce42b6cf8 100644
+--- a/dist/src/naming/utils.js
++++ b/dist/src/naming/utils.js
+@@ -1,8 +1,20 @@
++// PATCH (erp2): snakeCase is pure and runs for every field of every selected column of every query (selectColumn
++// searches all scalar fields of the collection for each selection), a tenth of a request's CPU on a wide table.
++// Names repeat, so remember them; the set of field names is small and bounded below.
++const snakeCases = new Map();
++const SNAKE_CASES_MAX = 50000;
+ export function snakeCase(value) {
+-    return value
+-        .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+-        .replace(/[-\s]+/g, '_')
+-        .toLowerCase();
++    let result = snakeCases.get(value);
++    if (result === undefined) {
++        result = value
++            .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
++            .replace(/[-\s]+/g, '_')
++            .toLowerCase();
++        if (snakeCases.size >= SNAKE_CASES_MAX)
++            snakeCases.clear();
++        snakeCases.set(value, result);
++    }
++    return result;
+ }
+ export function truncateIdentifier(identifier, maxLength = 63) {
+     if (identifier.length <= maxLength) {

@@ -1,5 +1,5 @@
 diff --git a/dist/server/email/channel.d.ts b/dist/server/email/channel.d.ts
-index b3caaea..5bd627e 100644
+index b3caaeac4a791a40144cbfa7803501bbcb6a9e2f..5bd627ef09b4e0237fb3da0aef945001dad97e7a 100644
 --- a/dist/server/email/channel.d.ts
 +++ b/dist/server/email/channel.d.ts
 @@ -8,7 +8,14 @@ export declare function prepareEmailMessage(input: {
@@ -19,7 +19,7 @@ index b3caaea..5bd627e 100644
  export declare function createEmailChannelDefinition(): NotificationChannelDefinition<EmailChannelConfig, EmailRecipient, EmailMessage, PreparedEmailMessage>;
  /** Recipient and message of every email channel; the sending provider comes from configuration. */
 diff --git a/dist/server/email/channel.js b/dist/server/email/channel.js
-index 33d6a0c..ec0380a 100644
+index 33d6a0cd2b68af57f33e460450d8a872beaeed43..ec0380a350b06c601aa3c735839fded72e2d19f3 100644
 --- a/dist/server/email/channel.js
 +++ b/dist/server/email/channel.js
 @@ -1,3 +1,6 @@
@@ -125,85 +125,38 @@ index 33d6a0c..ec0380a 100644
  }
  /** @deprecated Use registerChannelType(SmtpChannel) or registerChannelType(ResendChannel) instead. */
  export function createEmailChannelDefinition() {
-diff --git a/dist/server/email/providers/resend.js b/dist/server/email/providers/resend.js
-index 485090e..e2bce4f 100644
---- a/dist/server/email/providers/resend.js
-+++ b/dist/server/email/providers/resend.js
-@@ -41,7 +41,9 @@ export class ResendChannel extends MailSenderChannel {
-         super(resolveMailSenderFactory(context.container).createFromConfig({
-             ...inline,
-             provider: 'resend',
--        }), RESEND_CAPABILITIES);
-+        }), RESEND_CAPABILITIES, 
-+        // ERP patch: the container the attachments' files are read through.
-+        context.container);
-         if (context.container.has(loggingToken))
-             context.container
-                 .resolve(loggingToken)
-diff --git a/dist/server/email/providers/smtp.js b/dist/server/email/providers/smtp.js
-index d4c66ad..0654e6c 100644
---- a/dist/server/email/providers/smtp.js
-+++ b/dist/server/email/providers/smtp.js
-@@ -39,7 +39,9 @@ export class SmtpChannel extends MailSenderChannel {
-         super(resolveMailSenderFactory(context.container).createFromConfig({
-             ...inline,
-             provider: 'smtp',
--        }), undefined);
-+        }), undefined, 
-+        // ERP patch: the container the attachments' files are read through.
-+        context.container);
-         if (context.container.has(loggingToken))
-             context.container
-                 .resolve(loggingToken)
-diff --git a/dist/server/email/reference.js b/dist/server/email/reference.js
-index 4389557..f493a40 100644
---- a/dist/server/email/reference.js
-+++ b/dist/server/email/reference.js
-@@ -11,7 +11,9 @@ export class EmailChannel extends MailSenderChannel {
-         EmailChannel.validateConfig(config);
-         const factory = resolveMailSenderFactory(context.container);
-         const name = config.mailer ?? factory.defaultMailer;
--        super(factory.create(name, `notification.channels.${context.channelName}.mailer`), factory.provider(name) === 'resend' ? RESEND_CAPABILITIES : undefined);
-+        super(factory.create(name, `notification.channels.${context.channelName}.mailer`), factory.provider(name) === 'resend' ? RESEND_CAPABILITIES : undefined, 
-+        // ERP patch: the container the attachments' files are read through.
-+        context.container);
-     }
- }
- //# sourceMappingURL=reference.js.map
-\ No newline at end of file
 diff --git a/dist/server/email/sender-channel.d.ts b/dist/server/email/sender-channel.d.ts
-index e8ba532..f761f1a 100644
+index 3e5ac857b85687e694d5c0210d9dcfd62662d65d..de5c9a577ef14ad00abf58e1dbaf39f4574dae38 100644
 --- a/dist/server/email/sender-channel.d.ts
 +++ b/dist/server/email/sender-channel.d.ts
-@@ -1,8 +1,12 @@
+@@ -1,9 +1,12 @@
  import type { MailSender } from '@nocobase/app-server/mailers';
- import type { ChannelCapabilities, ChannelInstance, ChannelPreparationInput, ChannelSendInput, ProviderSendResult, ValidatedChannelMessage } from '@nocobase/app-plugin-notification';
-+import type { ServiceResolver } from '@nocobase/service-provider';
+ import type { ServiceContainer } from '@nocobase/service-provider';
+ import type { ChannelCapabilities, ChannelInstance, NotificationContent, ChannelPreparationInput, ChannelSendInput, ProviderSendResult, ValidatedChannelMessage } from '@nocobase/app-plugin-notification';
 +import type { EmailFileReader } from './channel.js';
  import type { EmailMessage, EmailRecipient, PreparedEmailMessage } from './types.js';
  /** Resend keeps a submission's idempotency key for 24 hours; SMTP has no server-side equivalent. */
  export declare const RESEND_CAPABILITIES: ChannelCapabilities;
 +/** ERP patch: reads a stored file of the application's drive for an attachment. */
-+export declare function driveFileReader(container: Pick<ServiceResolver, 'has' | 'resolve'>): EmailFileReader;
++export declare function driveFileReader(container: Pick<ServiceContainer, 'has' | 'resolve'>): EmailFileReader;
  /**
   * Email message handling over an injected exclusive sender. The channel owns that sender and closes it with itself;
   * channel classes choose and create it in their constructors, the assembly boundary of registerChannelType().
-@@ -10,7 +14,8 @@ export declare const RESEND_CAPABILITIES: ChannelCapabilities;
- export declare class MailSenderChannel implements ChannelInstance<EmailMessage, EmailRecipient, PreparedEmailMessage> {
-     private readonly sender;
+@@ -13,6 +16,7 @@ export declare class MailSenderChannel implements ChannelInstance<EmailMessage,
+     /** Where `notify()` finds each user's account address. */
+     private readonly container?;
      readonly capabilities?: ChannelCapabilities;
--    constructor(sender: MailSender, capabilities: ChannelCapabilities | undefined);
 +    private readonly readFile?;
-+    constructor(sender: MailSender, capabilities: ChannelCapabilities | undefined, container?: Pick<ServiceResolver, 'has' | 'resolve'>);
-     validateMessage(input: unknown): ValidatedChannelMessage<EmailMessage, EmailRecipient>;
-     prepare(input: ChannelPreparationInput<EmailMessage, EmailRecipient>): Promise<PreparedEmailMessage>;
-     send({ message, deliveryId, signal, }: ChannelSendInput<PreparedEmailMessage>): Promise<ProviderSendResult>;
+     constructor(sender: MailSender, capabilities: ChannelCapabilities | undefined, 
+     /** Where `notify()` finds each user's account address. */
+     container?: ServiceContainer | undefined);
 diff --git a/dist/server/email/sender-channel.js b/dist/server/email/sender-channel.js
-index 9204e13..55f5824 100644
+index fa56352bb4ba182630bf8462865754de03348a19..52da4fe737a907aaa6efed67e7b7a01929033f1f 100644
 --- a/dist/server/email/sender-channel.js
 +++ b/dist/server/email/sender-channel.js
-@@ -1,4 +1,16 @@
+@@ -1,5 +1,17 @@
 +import { driveManagerToken } from '@nocobase/app-server/drive';
+ import { composeEmail, resolveAccountAddresses } from './audience.js';
  import { prepareEmailMessage, validateEmailMessage } from './channel.js';
 +/**
 + * ERP patch: reads a stored file of the application's drive for an attachment. The drive is looked up when a message is
@@ -219,21 +172,25 @@ index 9204e13..55f5824 100644
  /** Resend keeps a submission's idempotency key for 24 hours; SMTP has no server-side equivalent. */
  export const RESEND_CAPABILITIES = {
      idempotency: { supported: true, retentionMs: 24 * 60 * 60 * 1000 },
-@@ -10,16 +22,20 @@ export const RESEND_CAPABILITIES = {
- export class MailSenderChannel {
+@@ -12,6 +24,7 @@ export class MailSenderChannel {
      sender;
+     container;
      capabilities;
--    constructor(sender, capabilities) {
 +    readFile;
-+    constructor(sender, capabilities, container) {
-         this.sender = sender;
+     constructor(sender, capabilities, 
+     /** Where `notify()` finds each user's account address. */
+     container) {
+@@ -19,6 +32,9 @@ export class MailSenderChannel {
+         this.container = container;
          if (capabilities)
              this.capabilities = capabilities;
 +        // ERP patch: where an attachment's file is read from.
 +        if (container)
 +            this.readFile = driveFileReader(container);
      }
-     validateMessage(input) {
+     /** Each enabled person's account email address. */
+     resolveUsers(userIds) {
+@@ -33,7 +49,7 @@ export class MailSenderChannel {
          return validateEmailMessage(input);
      }
      prepare(input) {
@@ -243,7 +200,7 @@ index 9204e13..55f5824 100644
      send({ message, deliveryId, signal, }) {
          return this.sender.send({ ...message.content, to: message.to }, { idempotencyKey: deliveryId, signal });
 diff --git a/dist/server/email/types.d.ts b/dist/server/email/types.d.ts
-index f535091..16c9b81 100644
+index f5350914e730994578f7b6cd66a81fccf5618b68..16c9b81cd89928fe6e04f5fcc4207fd463a6ce0f 100644
 --- a/dist/server/email/types.d.ts
 +++ b/dist/server/email/types.d.ts
 @@ -1,6 +1,23 @@
@@ -287,4 +244,3 @@ index f535091..16c9b81 100644
 +    };
  }
  //# sourceMappingURL=types.d.ts.map
-\ No newline at end of file

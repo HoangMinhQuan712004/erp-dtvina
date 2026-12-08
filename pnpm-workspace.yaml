@@ -59,20 +59,16 @@ minimumReleaseAgeExclude:
   - '@pydantic/logfire-node@0.24.0'
   - logfire@0.26.2
 
-# Application patch: Foundation's capability guide reads English for every language but Chinese. The patch adds a
-# dictionary hook the application fills from client/locales/foundation-guide/; see .agents/rules/foundation-guide-i18n.md
-# before upgrading the plugin.
 # Application patch: @nocobase/app-client's navigation guard remembered a single approved navigation; see
 # .agents/rules/shell.md, "Navigation guard patch", before upgrading it.
 # Application patch: email attachments (a message may carry files by reference into the drive). The notification providers
 # plugin and @nocobase/mailer carry the change; see .agents/rules/notifications.md, "Email attachments (patched)".
 patchedDependencies:
-  '@nocobase/app-client@4.0.0-beta.11': patches/@nocobase__app-client@4.0.0-beta.11.patch
-  '@nocobase/app-plugin-authorization@1.0.0-beta.38': patches/@nocobase__app-plugin-authorization@1.0.0-beta.38.patch
-  '@nocobase/app-plugin-file@1.0.0-beta.32': patches/@nocobase__app-plugin-file@1.0.0-beta.32.patch
-  '@nocobase/app-plugin-foundation@0.1.0-beta.20': patches/@nocobase__app-plugin-foundation@0.1.0-beta.20.patch
-  '@nocobase/app-plugin-notification-providers@1.0.0-beta.20': patches/@nocobase__app-plugin-notification-providers@1.0.0-beta.20.patch
-  '@nocobase/app-plugin-notification-web-push@0.1.0-beta.9': patches/@nocobase__app-plugin-notification-web-push@0.1.0-beta.9.patch
-  '@nocobase/authorization@1.0.0-beta.16': patches/@nocobase__authorization@1.0.0-beta.16.patch
-  '@nocobase/db@1.0.0-beta.29': patches/@nocobase__db@1.0.0-beta.29.patch
+  '@nocobase/app-client@4.0.0-beta.17': patches/@nocobase__app-client@4.0.0-beta.17.patch
+  '@nocobase/app-plugin-authorization@1.0.0-beta.44': patches/@nocobase__app-plugin-authorization@1.0.0-beta.44.patch
+  '@nocobase/app-plugin-file@1.0.0-beta.37': patches/@nocobase__app-plugin-file@1.0.0-beta.37.patch
+  '@nocobase/app-plugin-notification-providers@1.0.0-beta.23': patches/@nocobase__app-plugin-notification-providers@1.0.0-beta.23.patch
+  '@nocobase/app-plugin-notification-web-push@0.1.0-beta.15': patches/@nocobase__app-plugin-notification-web-push@0.1.0-beta.15.patch
+  '@nocobase/authorization@1.0.0-beta.19': patches/@nocobase__authorization@1.0.0-beta.19.patch
+  '@nocobase/db@1.0.0-beta.32': patches/@nocobase__db@1.0.0-beta.32.patch
   '@nocobase/mailer@1.0.0-beta.3': patches/@nocobase__mailer@1.0.0-beta.3.patch

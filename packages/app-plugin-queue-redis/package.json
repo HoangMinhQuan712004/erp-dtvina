@@ -54,20 +54,20 @@
     "fix": "pnpm lint:fix && pnpm format"
   },
   "peerDependencies": {
-    "@nocobase/app-server": "5.0.0-beta.8",
-    "@nocobase/queue": "1.0.0-beta.11",
+    "@nocobase/app-server": "5.0.0-beta.15",
+    "@nocobase/queue": "1.0.0-beta.13",
     "@nocobase/service-provider": "0.0.2-beta.2"
   },
   "devDependencies": {
-    "@nocobase/app-testing": "0.1.0-beta.9",
-    "@nocobase/db": "1.0.0-beta.29",
+    "@nocobase/app-testing": "0.1.0-beta.11",
+    "@nocobase/db": "1.0.0-beta.32",
     "@nocobase/db-sqlite": "0.1.0-beta.6",
-    "@nocobase/dev-config": "0.1.0-beta.25",
+    "@nocobase/dev-config": "0.1.0-beta.30",
     "@types/node": "24.19.2",
     "eslint": "10.15.0",
     "prettier": "3.10.1",
     "tsx": "4.23.15",
-    "typescript": "6.0.3",
+    "typescript": "7.0.2",
     "vitest": "4.1.12"
   },
   "dependencies": {

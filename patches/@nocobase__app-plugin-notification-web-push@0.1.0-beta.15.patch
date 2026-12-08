@@ -1,8 +1,8 @@
 diff --git a/dist/client/components/preferences.js b/dist/client/components/preferences.js
-index 3d22c4d39af7e0a3b5e1898ade69b78a9a24a159..be0f61223fd2bca5b0c90ed295c676574fc089ec 100644
+index 62573473388b133a62f47979b962c147e4db7263..ca2b85bfcfd5d55849c1480467f4e84363286af9 100644
 --- a/dist/client/components/preferences.js
 +++ b/dist/client/components/preferences.js
-@@ -73,6 +73,18 @@ export function PushPreferences() {
+@@ -95,6 +95,18 @@ export function PushPreferences() {
              setBusy(false);
          }
      }
@@ -21,8 +21,8 @@ index 3d22c4d39af7e0a3b5e1898ade69b78a9a24a159..be0f61223fd2bca5b0c90ed295c67657
      async function subscribe() {
          // Permission is requested directly from this click, before any network work (required on iOS).
          setBusy(true);
-@@ -81,14 +93,14 @@ export function PushPreferences() {
-             setDenied(permission !== 'granted');
+@@ -104,14 +116,14 @@ export function PushPreferences() {
+             setDenied(permission === 'denied');
              if (permission !== 'granted')
                  return;
 -            const registration = await registerWorker(base);
@@ -37,186 +37,192 @@ index 3d22c4d39af7e0a3b5e1898ade69b78a9a24a159..be0f61223fd2bca5b0c90ed295c67657
                      applicationServerKey: publicKey,
 -                }));
 +                })));
+             fallback = 'push.failed';
              const result = await api.request({
                  method: 'POST',
-                 path: `webPush/subscriptions`,
-@@ -107,7 +119,7 @@ export function PushPreferences() {
-             toaster.show({
-                 ...errorToastOptions(error),
-                 type: 'error',
--                title: t('push.failed'),
-+                title: t(error?.pushTimeout ? 'push.subscribeTimeout' : 'push.failed'),
-             });
+@@ -128,9 +140,11 @@ export function PushPreferences() {
+             toaster.show({ type: 'success', title: t('push.saved') });
+         }
+         catch (error) {
+-            showFailure(error, error instanceof ApiClientError && error.reason === 'INVALID_INPUT'
+-                ? 'push.invalid'
+-                : fallback);
++            showFailure(error, error?.pushTimeout
++                ? 'push.subscribeTimeout'
++                : error instanceof ApiClientError && error.reason === 'INVALID_INPUT'
++                    ? 'push.invalid'
++                    : fallback);
          }
          finally {
+             setBusy(false);
 diff --git a/dist/client/locales/de-DE.js b/dist/client/locales/de-DE.js
-index e93cfd31fbd741f58007be94c49cffa442ecaa66..970ac95c1212279dae6c6d52105cdb2363ccda8d 100644
+index 916393774e77e87fc8fead95ba0c691cec2a30a2..88cbed032f033c2584c8ccc88d2d649066eca341 100644
 --- a/dist/client/locales/de-DE.js
 +++ b/dist/client/locales/de-DE.js
-@@ -20,6 +20,7 @@ const deDE = {
-     'push.saving': 'Geräteeinstellungen werden gespeichert',
-     'push.testSent': 'Testbenachrichtigung in der Warteschlange',
+@@ -36,6 +36,7 @@ const deDE = {
+     'push.testGatewayLimited': 'Der Push-Dienst begrenzt die Anfragen. Versuchen Sie es später erneut.',
+     'push.testGateway': 'Der Push-Dienst konnte die Testbenachrichtigung nicht annehmen. Versuchen Sie es später erneut.',
      'push.failed': 'Push-Benachrichtigungen können nicht aktualisiert werden. Bitte versuchen Sie es erneut.',
 +    'push.subscribeTimeout': 'The browser could not reach its push service within 20 seconds. Check your network, VPN or firewall, then try again.',
      'push.loadingFailed': 'Geräte können nicht geladen werden. Bitte versuchen Sie es erneut.',
      'push.retry': 'Erneut versuchen',
- };
+     'channelType.title': 'Browser-Push',
 diff --git a/dist/client/locales/en-US.d.ts b/dist/client/locales/en-US.d.ts
-index 1a47702a180e2f315e98fdf2cdf53ab7f90a80ab..44c2408975c1640b5497f2532f1530541c4842b2 100644
+index f45f84c2a2468a700d47aa4f339c85a5a6239744..96543a51139053aec907b70944c7e8ec6dbba272 100644
 --- a/dist/client/locales/en-US.d.ts
 +++ b/dist/client/locales/en-US.d.ts
-@@ -20,6 +20,7 @@ declare const messages: {
-     'push.saving': string;
-     'push.testSent': string;
+@@ -36,6 +36,7 @@ declare const messages: {
+     'push.testGatewayLimited': string;
+     'push.testGateway': string;
      'push.failed': string;
 +    'push.subscribeTimeout': string;
      'push.loadingFailed': string;
      'push.retry': string;
- };
+     'channelType.title': string;
 diff --git a/dist/client/locales/en-US.js b/dist/client/locales/en-US.js
-index 5e6dd4b79cec3443a9409b593f09ca1635da96dd..4603f5458edd1e3c09b477d18f09af2ed75207e4 100644
+index 8ff6ca9fc049d17e345792b33f4c16ac400342b0..eef24cf39f14344be30a4049c49c2a7e55182750 100644
 --- a/dist/client/locales/en-US.js
 +++ b/dist/client/locales/en-US.js
-@@ -20,6 +20,7 @@ const messages = {
-     'push.saving': 'Saving device settings',
-     'push.testSent': 'Test notification queued',
+@@ -36,6 +36,7 @@ const messages = {
+     'push.testGatewayLimited': 'The push service is limiting requests. Try again later.',
+     'push.testGateway': 'The push service could not accept the test notification. Try again later.',
      'push.failed': 'Unable to update push notifications. Please try again.',
 +    'push.subscribeTimeout': 'The browser could not reach its push service within 20 seconds. Check your network, VPN or firewall, then try again.',
      'push.loadingFailed': 'Unable to load devices. Please try again.',
      'push.retry': 'Retry',
- };
+     'channelType.title': 'Browser push',
 diff --git a/dist/client/locales/es-ES.js b/dist/client/locales/es-ES.js
-index cc89100446c562e85e05d5a80b40c59e10312395..f98612893bc0f4bdcc3b1098554c0df0d88a6ed1 100644
+index 01a420f3d63e92447258037e9c77b0f936a0b2f3..7ae72d50f136db32c2d8196c8ab7de6343e0e4e2 100644
 --- a/dist/client/locales/es-ES.js
 +++ b/dist/client/locales/es-ES.js
-@@ -20,6 +20,7 @@ const esES = {
-     'push.saving': 'Guardar configuración del dispositivo',
-     'push.testSent': 'Notificación de prueba en cola',
+@@ -36,6 +36,7 @@ const esES = {
+     'push.testGatewayLimited': 'El servicio push está limitando las solicitudes. Inténtelo más tarde.',
+     'push.testGateway': 'El servicio push no ha podido aceptar la notificación de prueba. Inténtelo más tarde.',
      'push.failed': 'No se pueden actualizar las notificaciones automáticas. Por favor inténtalo de nuevo.',
 +    'push.subscribeTimeout': 'The browser could not reach its push service within 20 seconds. Check your network, VPN or firewall, then try again.',
      'push.loadingFailed': 'No se pueden cargar dispositivos. Por favor inténtalo de nuevo.',
      'push.retry': 'Reintentar',
- };
+     'channelType.title': 'Push del navegador',
 diff --git a/dist/client/locales/fr-FR.js b/dist/client/locales/fr-FR.js
-index 345131a1bbcfed28fc4b7945994d5c834fefa65c..1eda1ef022fbe0c012b2ccf0eaa437cb566e30ba 100644
+index f8bdf96b9a34f8974e5474726b17717b97813f20..6217771984a608349ab38c9f2f52453cf05487af 100644
 --- a/dist/client/locales/fr-FR.js
 +++ b/dist/client/locales/fr-FR.js
-@@ -20,6 +20,7 @@ const frFR = {
-     'push.saving': "Sauvegarde des paramètres de l'appareil",
-     'push.testSent': "Notification de test en file d'attente",
+@@ -36,6 +36,7 @@ const frFR = {
+     'push.testGatewayLimited': 'Le service push limite les requêtes. Réessayez plus tard.',
+     'push.testGateway': 'Le service push n’a pas pu accepter la notification de test. Réessayez plus tard.',
      'push.failed': 'Impossible de mettre à jour les notifications push. Veuillez réessayer.',
 +    'push.subscribeTimeout': 'The browser could not reach its push service within 20 seconds. Check your network, VPN or firewall, then try again.',
      'push.loadingFailed': 'Impossible de charger les appareils. Veuillez réessayer.',
      'push.retry': 'Réessayer',
- };
+     'channelType.title': 'Push navigateur',
 diff --git a/dist/client/locales/id-ID.js b/dist/client/locales/id-ID.js
-index 0f70e7fd2df02a75e729465397847fdb21bf55e7..0c90dff984ef8d234ad276eb6d04ca9dc9c5d82c 100644
+index f7d0c93150dd6f6859d5c4f922660884a97038cb..018973763b9f5609afda4d12ed48b7696ac318ae 100644
 --- a/dist/client/locales/id-ID.js
 +++ b/dist/client/locales/id-ID.js
-@@ -20,6 +20,7 @@ const idID = {
-     'push.saving': 'Menyimpan pengaturan perangkat',
-     'push.testSent': 'Notifikasi uji antri',
+@@ -36,6 +36,7 @@ const idID = {
+     'push.testGatewayLimited': 'Layanan push membatasi permintaan. Coba lagi nanti.',
+     'push.testGateway': 'Layanan push tidak dapat menerima notifikasi uji. Coba lagi nanti.',
      'push.failed': 'Tidak dapat memperbarui pemberitahuan push. Silakan coba lagi.',
 +    'push.subscribeTimeout': 'The browser could not reach its push service within 20 seconds. Check your network, VPN or firewall, then try again.',
      'push.loadingFailed': 'Tidak dapat memuat perangkat. Silakan coba lagi.',
      'push.retry': 'Coba lagi',
- };
+     'channelType.title': 'Push browser',
 diff --git a/dist/client/locales/ja-JP.js b/dist/client/locales/ja-JP.js
-index 4956b57bb660bce7a24b31b0c5b7a4ed4693cb6d..7210b4bb665618b218e118c8dc2d5e0c97c02ffe 100644
+index 2a06287069cf85c6f74d5e778ca9e4fde6801fbe..b87f7b56f06ee122a1c7e63a80d847cdd05cbd0d 100644
 --- a/dist/client/locales/ja-JP.js
 +++ b/dist/client/locales/ja-JP.js
-@@ -20,6 +20,7 @@ const jaJP = {
-     'push.saving': 'デバイス設定の保存',
-     'push.testSent': 'テスト通知がキューに入れられました',
+@@ -36,6 +36,7 @@ const jaJP = {
+     'push.testGatewayLimited': 'プッシュサービスがリクエスト数を制限しています。時間をおいて再試行してください。',
+     'push.testGateway': 'プッシュサービスがテスト通知を受け付けられませんでした。時間をおいて再試行してください。',
      'push.failed': 'プッシュ通知を更新できません。もう一度試してください。',
 +    'push.subscribeTimeout': 'The browser could not reach its push service within 20 seconds. Check your network, VPN or firewall, then try again.',
      'push.loadingFailed': 'デバイスをロードできません。もう一度試してください。',
      'push.retry': '再試行',
- };
+     'channelType.title': 'ブラウザープッシュ',
 diff --git a/dist/client/locales/ko-KR.js b/dist/client/locales/ko-KR.js
-index f3c03d0afb6c913bc8adaa56c13fcd03d3b166e7..54525460b81337be08feacf5ada1f50b4710b7fd 100644
+index 208aba2f225b7b164a9efe5cd95a0363c0b51cb1..c1fe3b59c753fc29081e82f652dcc2bec619f191 100644
 --- a/dist/client/locales/ko-KR.js
 +++ b/dist/client/locales/ko-KR.js
-@@ -20,6 +20,7 @@ const koKR = {
-     'push.saving': '기기 설정을 저장하는 중',
-     'push.testSent': '테스트 알림이 대기열에 추가되었습니다',
+@@ -36,6 +36,7 @@ const koKR = {
+     'push.testGatewayLimited': '푸시 서비스가 요청을 제한하고 있습니다. 나중에 다시 시도해 주세요.',
+     'push.testGateway': '푸시 서비스가 테스트 알림을 수락하지 못했습니다. 나중에 다시 시도해 주세요.',
      'push.failed': '푸시 알림을 업데이트할 수 없습니다. 다시 시도하세요.',
 +    'push.subscribeTimeout': 'The browser could not reach its push service within 20 seconds. Check your network, VPN or firewall, then try again.',
      'push.loadingFailed': '기기를 불러올 수 없습니다. 다시 시도하세요.',
      'push.retry': '다시 시도',
- };
+     'channelType.title': '브라우저 푸시',
 diff --git a/dist/client/locales/pt-BR.js b/dist/client/locales/pt-BR.js
-index 2db0cad378e01bb7a7c3b2a7c517e2dfaf94a3ae..d55b464adebe0bef9159b948ddbbca04602b4eab 100644
+index fb96fdc5cdda94423bf1e92b64bfb6fc9fd761d4..07272899557f51423495a78ef977819860790866 100644
 --- a/dist/client/locales/pt-BR.js
 +++ b/dist/client/locales/pt-BR.js
-@@ -20,6 +20,7 @@ const ptBR = {
-     'push.saving': 'Salvando configurações do dispositivo',
-     'push.testSent': 'Notificação de teste na fila',
+@@ -36,6 +36,7 @@ const ptBR = {
+     'push.testGatewayLimited': 'O serviço push está limitando as solicitações. Tente novamente mais tarde.',
+     'push.testGateway': 'O serviço push não conseguiu aceitar a notificação de teste. Tente novamente mais tarde.',
      'push.failed': 'Não foi possível atualizar as notificações push. Por favor, tente novamente.',
 +    'push.subscribeTimeout': 'The browser could not reach its push service within 20 seconds. Check your network, VPN or firewall, then try again.',
      'push.loadingFailed': 'Não é possível carregar dispositivos. Por favor, tente novamente.',
      'push.retry': 'Tentar novamente',
- };
+     'channelType.title': 'Push do navegador',
 diff --git a/dist/client/locales/ru-RU.js b/dist/client/locales/ru-RU.js
-index 5f01fe5ddaf44389b1da05dad942592024db4cf5..82f25ada387259da14ffe5ab26e86ded1e6ba3e9 100644
+index fda82d6dfd9f88f7e6ed7c40e1852220a7c46791..ddd2f61c64f60a846fff151943c3712909cbea74 100644
 --- a/dist/client/locales/ru-RU.js
 +++ b/dist/client/locales/ru-RU.js
-@@ -20,6 +20,7 @@ const ruRU = {
-     'push.saving': 'Сохранение настроек устройства',
-     'push.testSent': 'Тестовое уведомление поставлено в очередь',
+@@ -36,6 +36,7 @@ const ruRU = {
+     'push.testGatewayLimited': 'Служба push ограничивает частоту запросов. Попробуйте позже.',
+     'push.testGateway': 'Служба push не смогла принять тестовое уведомление. Попробуйте позже.',
      'push.failed': 'Не удалось обновить push-уведомления. Повторите попытку.',
 +    'push.subscribeTimeout': 'The browser could not reach its push service within 20 seconds. Check your network, VPN or firewall, then try again.',
      'push.loadingFailed': 'Не удалось загрузить устройства. Повторите попытку.',
      'push.retry': 'Повторить',
- };
+     'channelType.title': 'Push в браузере',
 diff --git a/dist/client/locales/vi-VN.js b/dist/client/locales/vi-VN.js
-index 0b36c9a63e16b3e5a36a9b7a586a054bf03ffee4..9a2b6e8325b6f8f177c159397c70630fb0b3033d 100644
+index 2e44f1fb1ba05a61b970101993c1bb229a009f44..649857e647e58f88ae4234489d569bab629aff9e 100644
 --- a/dist/client/locales/vi-VN.js
 +++ b/dist/client/locales/vi-VN.js
-@@ -20,6 +20,7 @@ const viVN = {
-     'push.saving': 'Lưu cài đặt thiết bị',
-     'push.testSent': 'Đã xếp hàng đợi thông báo kiểm tra',
+@@ -36,6 +36,7 @@ const viVN = {
+     'push.testGatewayLimited': 'Dịch vụ push đang giới hạn yêu cầu. Hãy thử lại sau.',
+     'push.testGateway': 'Dịch vụ push không thể chấp nhận thông báo thử. Hãy thử lại sau.',
      'push.failed': 'Không thể cập nhật thông báo đẩy. Vui lòng thử lại.',
 +    'push.subscribeTimeout': 'Trình duyệt không kết nối được dịch vụ thông báo sau 20 giây. Kiểm tra mạng, VPN hoặc tường lửa rồi thử lại.',
      'push.loadingFailed': 'Không thể tải thiết bị. Vui lòng thử lại.',
      'push.retry': 'Thử lại',
- };
+     'channelType.title': 'Thông báo đẩy trình duyệt',
 diff --git a/dist/client/locales/zh-CN.d.ts b/dist/client/locales/zh-CN.d.ts
-index 8f2176446a41a81ceef577666bcfb787b42459bc..e7a61c56c4a8c6eae9a35c3a57da72c05aa5fa7d 100644
+index da9c092e171bda52a1734bbcda54bd1100754df7..d86592b1bcc8970f8982e5d0ad7410ee1d531454 100644
 --- a/dist/client/locales/zh-CN.d.ts
 +++ b/dist/client/locales/zh-CN.d.ts
-@@ -20,6 +20,7 @@ declare const messages: {
-     'push.saving': string;
-     'push.testSent': string;
+@@ -36,6 +36,7 @@ declare const messages: {
+     'push.testGatewayLimited': string;
+     'push.testGateway': string;
      'push.failed': string;
 +    'push.subscribeTimeout': string;
      'push.loadingFailed': string;
      'push.retry': string;
- };
+     'channelType.title': string;
 diff --git a/dist/client/locales/zh-CN.js b/dist/client/locales/zh-CN.js
-index e0a5526ff674ac2388cabad05fcf275cb38db0ad..89f2a7b6418aa58bc41ba15e16896b9f268ad8a5 100644
+index b5fa19e18ab825cbe08d0421c88221e9cb9021d1..719fea820e12bc8ec364300078863f8c07ce3ddf 100644
 --- a/dist/client/locales/zh-CN.js
 +++ b/dist/client/locales/zh-CN.js
-@@ -20,6 +20,7 @@ const messages = {
-     'push.saving': '正在保存设备设置',
-     'push.testSent': '测试通知已排队',
+@@ -36,6 +36,7 @@ const messages = {
+     'push.testGatewayLimited': '推送服务限制了请求频率，请稍后重试。',
+     'push.testGateway': '推送服务暂时无法接受测试通知，请稍后重试。',
      'push.failed': '无法更新推送设置，请重试。',
 +    'push.subscribeTimeout': '浏览器在 20 秒内无法连接推送服务。请检查网络、VPN 或防火墙后重试。',
      'push.loadingFailed': '无法加载设备，请重试。',
      'push.retry': '重试',
- };
+     'channelType.title': '浏览器推送',
 diff --git a/dist/client/locales/zh-TW.js b/dist/client/locales/zh-TW.js
-index d2fc096374d5e62664d0b6f66510a0e9d67bb788..07a52a5c33787b257d63c93a2754809294d8baa4 100644
+index f4b72230c35771a6ac96065857e53c66c7465671..d872874c7d5b0caeed583bb743164a8a648436e2 100644
 --- a/dist/client/locales/zh-TW.js
 +++ b/dist/client/locales/zh-TW.js
-@@ -20,6 +20,7 @@ const zhTW = {
-     'push.saving': '儲存裝置設定',
-     'push.testSent': '測試通知已排隊',
+@@ -36,6 +36,7 @@ const zhTW = {
+     'push.testGatewayLimited': '推播服務限制了請求頻率，請稍後再試。',
+     'push.testGateway': '推播服務目前無法接受測試通知，請稍後再試。',
      'push.failed': '無法更新推播通知。請再試一次。',
 +    'push.subscribeTimeout': 'The browser could not reach its push service within 20 seconds. Check your network, VPN or firewall, then try again.',
      'push.loadingFailed': '無法載入裝置。請再試一次。',
      'push.retry': '重試',
- };
+     'channelType.title': '瀏覽器推播',
 diff --git a/dist/server/locales/en-US.js b/dist/server/locales/en-US.js
 index 4e7f9ba00b549eee866bd074f661fbbffbe1ffbb..1f9d0aeab77cc850062d64b062f7db65413d2080 100644
 --- a/dist/server/locales/en-US.js
@@ -257,7 +263,7 @@ index eeb39baeb4a40d08ec09dac83b33131f2e5f673c..ccebba08b11c859f768c43511e63cf52
  //# sourceMappingURL=zh-CN.js.map
 \ No newline at end of file
 diff --git a/dist/server/providers/web-push.js b/dist/server/providers/web-push.js
-index d6504cef97ec9da7d73bce5daf2f70705a0b0e9d..43a70508d1685d43b52a2a2f6ada1ed2e31dd305 100644
+index 7336a183a76415b78a9bc3c09160f49c0c9d419a..1e3a53db0fe9769a8e5d303e7e0d8b532dd6206d 100644
 --- a/dist/server/providers/web-push.js
 +++ b/dist/server/providers/web-push.js
 @@ -8,7 +8,7 @@ import { createWebPushService } from '../service.js';
@@ -273,39 +279,38 @@ index d6504cef97ec9da7d73bce5daf2f70705a0b0e9d..43a70508d1685d43b52a2a2f6ada1ed2
                  const config = this.app.config.get('push');
                  if (!config?.privateKey)
                      throw new PushError('unavailable');
--                return sendPush(subscription, payload, config, signal);
+-                return sendPush(subscription, payload, config, signal, options);
 +                // ERP patch: the status with Retry-After, for the retry schedule.
-+                return sendPushRequest(subscription, payload, config, signal);
++                return sendPushRequest(subscription, payload, config, signal, options);
              },
          }));
          container.resolve(secretsServiceToken).registerStore(createSecretsTableStore({
 diff --git a/dist/server/service.d.ts b/dist/server/service.d.ts
-index b79a30ef440a561e76d60e4fc4e0b07365d3e7de..c6c959f4684e2b796e965551276aafbef62b544e 100644
+index 4ee572e9f601541fe006c5741f78f958c2a85462..86ad663046fa783440076e6604e25941f418ea6f 100644
 --- a/dist/server/service.d.ts
 +++ b/dist/server/service.d.ts
-@@ -2,6 +2,7 @@ import { type I18nRuntime } from '@nocobase/i18n';
+@@ -1,6 +1,7 @@
+ import { type I18nRuntime } from '@nocobase/i18n';
  import type { NotificationService, ProviderSendResult } from '@nocobase/app-plugin-notification/server';
  import { z } from 'zod';
- import { type Subscriptions, type SubscriptionRow, type SubscriptionInputValue, type Device } from './subscriptions.js';
 +import type { PushResponse } from './transport.js';
- export interface WebPushMessage {
-     to: {
-         id: string;
-@@ -31,7 +32,8 @@ export type AfterSubscribe = (userId: string, device: Device) => Promise<void>;
+ import { type Subscriptions, type SubscriptionRow, type SubscriptionInputValue, type Device } from './subscriptions.js';
+ export interface PushDeliveryOptions {
+     urgency?: 'very-low' | 'low' | 'normal' | 'high';
+@@ -43,7 +44,7 @@ export type AfterSubscribe = (userId: string, device: Device) => Promise<void>;
  export interface WebPushDependencies {
      subscriptions: Subscriptions;
      notifications: () => NotificationService;
--    transport: (subscription: ReturnType<Subscriptions['open']>, payload: object, signal: AbortSignal) => Promise<number>;
-+    /** ERP patch: may also answer `{ status, retryAfterMs }` so a 429 or 5xx is retried no sooner than the service asked. */
-+    transport: (subscription: ReturnType<Subscriptions['open']>, payload: object, signal: AbortSignal) => Promise<number | PushResponse>;
+-    transport: (subscription: ReturnType<Subscriptions['open']>, payload: object, signal: AbortSignal, options?: PushDeliveryOptions) => Promise<number>;
++    transport: (subscription: ReturnType<Subscriptions['open']>, payload: object, signal: AbortSignal, options?: PushDeliveryOptions) => Promise<number | PushResponse>;
      base: string;
      channel?: string;
      i18n?: I18nRuntime;
 diff --git a/dist/server/service.js b/dist/server/service.js
-index 64defeb12f87223ccf1edd58150fbd506ab1b560..885981b397c3e2a530f0b395661a7f80ab59bcef 100644
+index 95f57d9e95a7b7f92545d6d4307cb4de8b6a6a3c..4bb4d7c4af5e58e1e932686b3b6fd899282921c7 100644
 --- a/dist/server/service.js
 +++ b/dist/server/service.js
-@@ -84,14 +84,20 @@ export function createWebPushService(deps) {
+@@ -115,14 +115,20 @@ export function createWebPushService(deps) {
                  testing.delete(testing.keys().next().value);
              const locale = resolveSupportedLocale(row.locale, Object.keys(locales)) ?? 'en-US';
              let title;
@@ -326,86 +331,34 @@ index 64defeb12f87223ccf1edd58150fbd506ab1b560..885981b397c3e2a530f0b395661a7f80
 +                body = resource.default.testNotificationBody ?? '';
              }
              const dedupeKey = `test:${randomUUID()}`;
-             await deps.notifications().send({
-@@ -100,7 +106,7 @@ export function createWebPushService(deps) {
-                     [deps.channel ?? 'webPush']: {
-                         to: [{ id, userId }],
-                         title,
--                        body: '',
-+                        body,
-                         url: `${deps.base.replace(/\/$/u, '')}/`,
-                         dedupeKey,
-                     },
-@@ -149,16 +155,23 @@ export function createWebPushService(deps) {
+             const [result] = await deps.notifications().sendTransient({
+@@ -198,7 +204,10 @@ export function createWebPushService(deps) {
                  };
              }
              try {
--                const status = await deps.transport(deps.subscriptions.open(row), payload, signal);
--                if (status === 404 || status === 410)
-+                const answer = await deps.transport(deps.subscriptions.open(row), payload, signal);
+-                const status = await deps.transport(deps.subscriptions.open(row), payload, signal, { ttl: message.ttl, urgency: message.urgency });
++                const answer = await deps.transport(deps.subscriptions.open(row), payload, signal, { ttl: message.ttl, urgency: message.urgency });
 +                // ERP patch: the transport may also report Retry-After, which the retry schedule then waits for.
 +                const status = typeof answer === 'number' ? answer : answer.status;
 +                const retryAfterMs = typeof answer === 'number' ? undefined : answer.retryAfterMs;
-+                const expired = status === 404 || status === 410;
-+                if (expired)
+                 if (status === 404 || status === 410)
                      await deps.subscriptions.remove(row.userId, row.id);
                  if (status >= 200 && status < 300)
-                     return { status: 'accepted' };
-+                const retry = status === 429 || status >= 500;
+@@ -206,6 +215,7 @@ export function createWebPushService(deps) {
                  return {
                      status: 'failed',
--                    disposition: status === 429 || status >= 500 ? 'same_provider' : 'never',
-+                    disposition: retry ? 'same_provider' : 'never',
-+                    ...(retry && retryAfterMs !== undefined ? { retryAfterMs } : {}),
+                     disposition: status === 429 || status >= 500 ? 'same_provider' : 'never',
++                    ...((status === 429 || status >= 500) && retryAfterMs !== undefined ? { retryAfterMs } : {}),
                      error: {
--                        category: status === 429 ? 'rate_limit' : 'provider',
-+                        // ERP patch: an expired subscription is the recipient's device, not a provider fault.
-+                        category: status === 429 ? 'rate_limit' : expired ? 'recipient' : 'provider',
-                         message: `Web Push service rejected the request (${status}).`,
-                     },
-                 };
-diff --git a/dist/server/subscriptions.d.ts b/dist/server/subscriptions.d.ts
-index bc69c6ab7ceb7e39a82f62f29c0910c41d82599f..0cfd6ee6d0d1be4ce7a428c8e77e26644639e6d9 100644
---- a/dist/server/subscriptions.d.ts
-+++ b/dist/server/subscriptions.d.ts
-@@ -7,6 +7,7 @@ export interface SubscriptionInputValue {
-     locale: string;
-     subscription: {
-         endpoint: string;
-+        expirationTime?: number | null;
-         keys: {
-             p256dh: string;
-             auth: string;
-diff --git a/dist/server/subscriptions.js b/dist/server/subscriptions.js
-index 707925b6d73bdb9d6ce2473bbea5cd73ed9256ff..22f8ee1a9191c74984d659fd405ef9a1c65ae2f3 100644
---- a/dist/server/subscriptions.js
-+++ b/dist/server/subscriptions.js
-@@ -6,6 +6,9 @@ export const SubscriptionInput = z.strictObject({
-     locale: z.string().trim().min(1).max(100),
-     subscription: z.strictObject({
-         endpoint: z.string().url().max(4096),
-+        // ERP patch: PushSubscription.toJSON() in Chrome, Edge, Firefox and Safari always carries expirationTime
-+        // (usually null); the strict schema rejected every real browser with "invalid fields". Accepted, not stored.
-+        expirationTime: z.number().nullable().optional(),
-         keys: z.strictObject({
-             p256dh: z.string().regex(/^[\w-]{87}$/u),
-             auth: z.string().regex(/^[\w-]{22}$/u),
-@@ -65,8 +68,8 @@ export function createSubscriptions(connection, secrets) {
-             if (!secrets.ready)
-                 throw new PushError('unavailable');
-             const subscription = {
--                ...input.subscription,
-                 endpoint: validateEndpoint(input.subscription.endpoint).href,
-+                keys: input.subscription.keys,
-             };
-             const endpointHash = createHash('sha256')
-                 .update(subscription.endpoint)
+                         category: status === 404 || status === 410
+                             ? 'recipient'
 diff --git a/dist/server/transport.d.ts b/dist/server/transport.d.ts
-index a3c014799f2a48321de2e0f948bda05d980676fb..d2bd514bd04d9a033d0aca53f24fb0e8d4171978 100644
+index abba1ce5a5f067b164d2be45e15f43dcb8b71fed..01e8f10e38c8318dc71e3891a47128adbf08df25 100644
 --- a/dist/server/transport.d.ts
 +++ b/dist/server/transport.d.ts
-@@ -1,5 +1,16 @@
- import type { PushConfig } from './config.js';
+@@ -1,6 +1,17 @@
+ import { type PushConfig } from './config.js';
+ import type { PushDeliveryOptions } from './service.js';
  import { type Subscriptions } from './subscriptions.js';
 -/** No redirects, no response bodies, and the queue's abort/deadline applies to the actual socket. */
 +/** A Retry-After beyond this is clamped: the message's own TTL is five minutes. */
@@ -418,21 +371,21 @@ index a3c014799f2a48321de2e0f948bda05d980676fb..d2bd514bd04d9a033d0aca53f24fb0e8
 +/** Seconds or an HTTP date (RFC 9110), as milliseconds from now, clamped to [0, MAX_RETRY_AFTER_MS]. */
 +export declare function parseRetryAfter(value: unknown, now?: number): number | undefined;
 +/** No redirects, no response bodies kept, and the queue's abort/deadline applies to the actual socket. */
-+export declare function sendPushRequest(subscription: ReturnType<Subscriptions['open']>, payload: object, config: PushConfig, signal: AbortSignal): Promise<PushResponse>;
++export declare function sendPushRequest(subscription: ReturnType<Subscriptions['open']>, payload: object, config: PushConfig, signal: AbortSignal, options?: PushDeliveryOptions): Promise<PushResponse>;
 +/** The status alone, as before. */
- export declare function sendPush(subscription: ReturnType<Subscriptions['open']>, payload: object, config: PushConfig, signal: AbortSignal): Promise<number>;
+ export declare function sendPush(subscription: ReturnType<Subscriptions['open']>, payload: object, config: PushConfig, signal: AbortSignal, options?: PushDeliveryOptions): Promise<number>;
  //# sourceMappingURL=transport.d.ts.map
 \ No newline at end of file
 diff --git a/dist/server/transport.js b/dist/server/transport.js
-index 574c1f2b55ea01e21bea61ad7c25eca478e20a40..8cb9845500928d49ee71a051c9aff542e0818873 100644
+index f32c6460cfc4593a61e521d740cd094feef99540..ce2b5feb28ec80dd642045f822cbec78ea4205ff 100644
 --- a/dist/server/transport.js
 +++ b/dist/server/transport.js
-@@ -2,26 +2,75 @@ import { request } from 'node:https';
- import webPush from 'web-push';
+@@ -3,17 +3,55 @@ import webPush from 'web-push';
+ import { parsePushProxy } from './config.js';
  import { vapidKeys } from './keys.js';
  import { validateEndpoint } from './subscriptions.js';
 -/** No redirects, no response bodies, and the queue's abort/deadline applies to the actual socket. */
--export async function sendPush(subscription, payload, config, signal) {
+-export async function sendPush(subscription, payload, config, signal, options) {
 +// ERP patch (bulk sends): the VAPID signature is made once per push service and reused until an hour before it expires
 +// instead of once per device; the answer's small body is read and dropped so the connection goes back to the
 +// keep-alive pool (destroying the response closed it, so every device paid a new TCP and TLS handshake); and the
@@ -474,12 +427,12 @@ index 574c1f2b55ea01e21bea61ad7c25eca478e20a40..8cb9845500928d49ee71a051c9aff542
 +    return Math.min(MAX_RETRY_AFTER_MS, Math.max(0, ms));
 +}
 +/** No redirects, no response bodies kept, and the queue's abort/deadline applies to the actual socket. */
-+export async function sendPushRequest(subscription, payload, config, signal) {
++export async function sendPushRequest(subscription, payload, config, signal, options) {
      const endpoint = validateEndpoint(subscription.endpoint);
      const details = webPush.generateRequestDetails(subscription, JSON.stringify(payload), {
          contentEncoding: 'aes128gcm',
-         TTL: 300,
-         urgency: 'normal',
+         TTL: options?.ttl ?? 300,
+         urgency: options?.urgency ?? 'normal',
 -        vapidDetails: {
 -            subject: config.contact,
 -            ...vapidKeys(config.privateKey),
@@ -487,8 +440,27 @@ index 574c1f2b55ea01e21bea61ad7c25eca478e20a40..8cb9845500928d49ee71a051c9aff542
 +        vapidDetails: null,
 +        headers: { Authorization: vapidHeader(endpoint.origin, config) },
      });
+     if (config.proxyUrl) {
+         signal.throwIfAborted();
+@@ -33,7 +71,10 @@ export async function sendPush(subscription, payload, config, signal, options) {
+             });
+             // Undici aborts the unread body on destroy, which can emit a stream error.
+             response.body.on('error', () => { }).destroy();
+-            return response.statusCode;
++            const retryAfterMs = parseRetryAfter(response.headers['retry-after']);
++            return retryAfterMs === undefined
++                ? { status: response.statusCode }
++                : { status: response.statusCode, retryAfterMs };
+         }
+         catch {
+             throw new Error('Web Push proxy transport failed.');
+@@ -43,13 +84,25 @@ export async function sendPush(subscription, payload, config, signal, options) {
+         }
+     }
      return new Promise((resolve, reject) => {
-         const req = request(endpoint, { method: 'POST', headers: details.headers, signal }, (response) => {
+-        const req = request(endpoint, { method: 'POST', headers: details.headers, signal, agent: false }, (response) => {
++        // ERP patch: no `agent: false` (upstream opened a socket per device): the default agent keeps connections alive.
++        const req = request(endpoint, { method: 'POST', headers: details.headers, signal }, (response) => {
              const status = response.statusCode ?? 500;
 -            response.destroy();
 -            resolve(status);
@@ -507,20 +479,19 @@ index 574c1f2b55ea01e21bea61ad7c25eca478e20a40..8cb9845500928d49ee71a051c9aff542
      });
  }
 +/** The status alone, as before. */
-+export async function sendPush(subscription, payload, config, signal) {
-+    return (await sendPushRequest(subscription, payload, config, signal)).status;
++export async function sendPush(subscription, payload, config, signal, options) {
++    return (await sendPushRequest(subscription, payload, config, signal, options)).status;
 +}
  //# sourceMappingURL=transport.js.map
+\ No newline at end of file
 diff --git a/dist/server/worker.d.ts b/dist/server/worker.d.ts
-index fee9297dd76864253666e52137fa15afd81311d0..41617e1a9e7467ce30c4e7251712931fc294ccd2 100644
+index a5fa41a4dbd2b21f3d52d2ab1ffd48d8cab249de..70cec9b07311d5e0aeab79db0c56c46eabbb6fb8 100644
 --- a/dist/server/worker.d.ts
 +++ b/dist/server/worker.d.ts
-@@ -3,6 +3,11 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
- export interface PushWorkerOptions {
-     title?: string;
-     icon?: string;
-+    /** ERP patch: status-bar badge (white mark on transparent), relative to the scope. */
-+    badge?: string;
+@@ -9,6 +9,9 @@ export interface PushWorkerOptions {
+      * the small status bar and notification header icon; without one it shows the browser's icon there.
+      */
+     badge?: string;
 +    /** ERP patch: labels of the Open and Later actions; both are needed for the actions to show. */
 +    openLabel?: string;
 +    laterLabel?: string;
@@ -528,27 +499,24 @@ index fee9297dd76864253666e52137fa15afd81311d0..41617e1a9e7467ce30c4e7251712931f
  export declare function workerSource(input?: PushWorkerOptions): string;
  export declare function createWorkerRoutes(options?: PushWorkerOptions): AppRouteContribution<AppPluginApplication>;
 diff --git a/dist/server/worker.js b/dist/server/worker.js
-index b23faaba2669398bfa41e358b5a04397709e7000..88e1da878508685a498476a115e7002a3955cae3 100644
+index 5839d9322ac103f6efc35c3ee268c43dd34a9db9..5f22151afb9caa5633497284e47925a3291fae01 100644
 --- a/dist/server/worker.js
 +++ b/dist/server/worker.js
-@@ -1,9 +1,13 @@
- import { defineRootRoutes, } from '@nocobase/app-server/router';
- import { Hono } from 'hono';
- export function workerSource(input = {}) {
-+    // ERP patch: badge and the two action labels, so a notification names the app on Android and offers Open/Later.
-     const options = {
+@@ -5,6 +5,9 @@ export function workerSource(input = {}) {
          title: input.title ?? 'Notification',
          icon: input.icon,
-+        badge: input.badge,
+         badge: input.badge,
++        // ERP patch: labels of the Open and Later actions on a notification.
 +        openLabel: input.openLabel,
 +        laterLabel: input.laterLabel,
      };
      return (`const options = ${JSON.stringify(options)};\n` +
          `/* global self: readonly, indexedDB: readonly, URL: readonly */
-@@ -62,10 +66,23 @@ self.addEventListener('push', (event) => {
+@@ -113,11 +116,24 @@ self.addEventListener('push', (event) => {
+           client.postMessage({ kind: 'webPush.badge' });
        }
-       if (data.dedupeKey) await record(data);
        // WebKit requires a user-visible notification for every Push, including a foreground race.
++      // ERP patch: Open and Later actions where the platform shows them (Android), and the time the push arrived.
 +      const actions =
 +        options.openLabel &&
 +        options.laterLabel &&
@@ -564,12 +532,12 @@ index b23faaba2669398bfa41e358b5a04397709e7000..88e1da878508685a498476a115e7002a
          body: String(data.body || ''),
 +        timestamp: Date.now(),
          ...(options.icon ? { icon: new URL(options.icon, self.registration.scope).href } : {}),
-+        ...(options.badge ? { badge: new URL(options.badge, self.registration.scope).href } : {}),
+         ...(options.badge ? { badge: new URL(options.badge, self.registration.scope).href } : {}),
 +        ...(actions ? { actions } : {}),
          data: { url: target(data.url) },
        });
      })(),
-@@ -74,6 +91,7 @@ self.addEventListener('push', (event) => {
+@@ -126,6 +142,7 @@ self.addEventListener('push', (event) => {
  
  self.addEventListener('notificationclick', (event) => {
    event.notification.close();
@@ -577,36 +545,3 @@ index b23faaba2669398bfa41e358b5a04397709e7000..88e1da878508685a498476a115e7002a
    event.waitUntil(
      (async () => {
        const url = target(event.notification.data?.url);
-@@ -83,10 +101,28 @@ self.addEventListener('notificationclick', (event) => {
-       });
-       const scope = self.registration.scope;
-       const existing = windows.find((client) => client.url.startsWith(scope));
--      if (existing) {
--        await existing.navigate(url);
--        await existing.focus();
--      } else await self.clients.openWindow(url);
-+      if (!existing) {
-+        await self.clients.openWindow(url);
-+        return;
-+      }
-+      // ERP patch: the original awaited navigate() first, which rejects for a tab this worker does not control (one
-+      // opened before the device subscribed), so the click did nothing at all. Focus first, while the click still
-+      // counts as user activation; navigate when allowed, otherwise ask the tab to open the URL itself; a tab that
-+      // cannot be focused gets a new window instead.
-+      let client;
-+      try {
-+        client = (await existing.focus()) || existing;
-+      } catch {
-+        await self.clients.openWindow(url);
-+        return;
-+      }
-+      if (client.url === url) return;
-+      try {
-+        if (await client.navigate(url)) return;
-+      } catch {
-+        /* Not controlled by this worker: the page handles webPush.open. */
-+      }
-+      client.postMessage({ kind: 'webPush.open', url });
-     })(),
-   );
- });

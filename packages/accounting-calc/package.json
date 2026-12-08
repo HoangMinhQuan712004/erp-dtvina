@@ -34,9 +34,9 @@
     "fix": "pnpm lint:fix && pnpm format"
   },
   "devDependencies": {
-    "@nocobase/dev-config": "0.1.0-beta.25",
+    "@nocobase/dev-config": "0.1.0-beta.30",
     "@types/node": "24.19.2",
-    "typescript": "6.0.3",
+    "typescript": "7.0.2",
     "eslint": "10.15.0",
     "prettier": "3.10.1",
     "vitest": "4.1.12"

@@ -1,11 +1,11 @@
 diff --git a/dist/core/authorization.js b/dist/core/authorization.js
-index 3784e617ceabcf0dcb6bfa12228d8d03ab5da313..ae5122ef754e88a15a66453b097f1f45e0c0379b 100644
+index 697add64806f019c125fcb3b83aff17e2d829269..510df982eecd3e81ca46bcc51870ad91a4bc29b3 100644
 --- a/dist/core/authorization.js
 +++ b/dist/core/authorization.js
-@@ -198,7 +198,8 @@ export class Authorization {
-     }
-     /** Checks each grant target a composite action composes, with its grants only. */
-     async composeComposite(request, decision, grants, constraints) {
+@@ -242,7 +242,8 @@ export class Authorization {
+      * identity held exactly that policy, so the credential's record scopes restrict it as they restrict anyone else's.
+      */
+     async composeComposite(request, decision, grants, constraints, unrestrictedKey) {
 -        const action = this.compositeResourceRegistry.getAction(request.resource.id, request.action);
 +        // PATCH (erp2): read only below, so no copy (see peekAction).
 +        const action = this.compositeResourceRegistry.peekAction(request.resource.id, request.action);
@@ -13,10 +13,10 @@ index 3784e617ceabcf0dcb6bfa12228d8d03ab5da313..ae5122ef754e88a15a66453b097f1f45
              return decision;
          const fromThisAction = (grant) => grant.origin?.resource.type === COMPOSITE_RESOURCE_TYPE &&
 diff --git a/dist/core/composite.js b/dist/core/composite.js
-index 4ec85891cc6bf5780e39c9da49e61882b326ddfa..18a35048b2b1f6d316ede96bf5552b4bbf0d8bbb 100644
+index cef381423566208183492a6059adf4cb31df12e7..8ecca46a40a500bd770a2337d71d03b547a50015 100644
 --- a/dist/core/composite.js
 +++ b/dist/core/composite.js
-@@ -266,6 +266,15 @@ export class CompositeResourceRegistry {
+@@ -315,6 +315,15 @@ export class CompositeResourceRegistry {
              throw new TypeError(problems[0]);
          this.verified.add(resource.name);
      }
@@ -33,12 +33,12 @@ index 4ec85891cc6bf5780e39c9da49e61882b326ddfa..18a35048b2b1f6d316ede96bf5552b4b
          const found = this.definitions
              .get(id)
 diff --git a/dist/core/resource-types.js b/dist/core/resource-types.js
-index 482cf213096033108732be79d8881b1380248aec..d56a2253b9c3c5dbb8d9810e5867a0935c1798e5 100644
+index 814b21feba2403abf9c4860ce6556ea3f9939ffa..ce6c3b36ef2e873846f6d48edf1df72d5a2a8735 100644
 --- a/dist/core/resource-types.js
 +++ b/dist/core/resource-types.js
-@@ -53,6 +53,14 @@ function validateItem(item, binding) {
-             throw new TypeError(`Resource type ${binding.type} does not declare action ${name}`);
-     }
+@@ -88,6 +88,14 @@ function validateItem(item, binding) {
+     // The type and the item may each say half: check what the item's actions resolve to.
+     assertAgentDefaults(`Resource item ${binding.type}:${item.id}`, resolveItem(item, binding).actions);
  }
 +/** PATCH (erp2): the names of an item's actions as `resolveItem` would list them, with no copy. */
 +function itemActionNames(items, id) {
@@ -51,7 +51,7 @@ index 482cf213096033108732be79d8881b1380248aec..d56a2253b9c3c5dbb8d9810e5867a093
  function resolveItem(item, binding) {
      const declared = binding?.actions ?? [];
      const actions = (item.actions ?? declared).map((action) => {
-@@ -154,10 +162,10 @@ export class ResourceTypeRegistry {
+@@ -201,10 +209,10 @@ export class ResourceTypeRegistry {
          const typeAuthorize = definition.authorize ?? grantBacked();
          const unsupported = (request) => {
              const action = request.action;
