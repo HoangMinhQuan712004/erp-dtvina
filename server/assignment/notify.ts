@@ -304,7 +304,9 @@ export function workTemplateDefinitions(
   notifier: WorkNotifier,
   channels: (
     built: readonly ChannelKey[],
-  ) => ReturnType<NotificationTemplateDefinition['channels']>,
+  ) => ReturnType<
+    Extract<NotificationTemplateDefinition['channels'], () => unknown>
+  >,
 ): NotificationTemplateDefinition[] {
   const variable = (name: string, fallback: string) => ({
     name,

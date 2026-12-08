@@ -443,7 +443,9 @@ export function templateDefinitions(
   /** The configured channels among those a kind is built for, so the directory lists what is really sent. */
   channels: (
     built: readonly ChannelKey[],
-  ) => ReturnType<NotificationTemplateDefinition['channels']>,
+  ) => ReturnType<
+    Extract<NotificationTemplateDefinition['channels'], () => unknown>
+  >,
 ): NotificationTemplateDefinition[] {
   return NOTICE_KINDS.map((kind) => {
     const [name, trigger, recipients] = SCENARIO_NAMES[kind];

@@ -1,3 +1,4 @@
+import { AuditProvider } from '@nocobase/audit/runtime';
 import type { Application } from '@nocobase/app-server/application';
 import { DatabaseProvider } from '@nocobase/app-server/database';
 import { I18nProvider, i18nHttpMiddleware } from '@nocobase/app-server/i18n';
@@ -9,8 +10,10 @@ import {
   requestLoggingMiddleware,
 } from '@nocobase/app-server/logging';
 import { QueueServiceProvider } from '@nocobase/app-server/queue';
+import { RuntimeModulesProvider } from '@nocobase/app-server/runtime-modules';
 import { SecretsProvider } from '@nocobase/app-server/secrets';
 import { JobExecutorServiceProvider } from '@nocobase/app-server/jobs';
+import { MessageBrokerServiceProvider } from '@nocobase/app-server/message-broker';
 import {
   SessionProvider,
   sessionHttpMiddleware,
@@ -46,6 +49,12 @@ export function createApp(runtime: AppRuntimeContext): Application {
   app.addServiceProvider(JobExecutorServiceProvider, {
     nodeEnv: runtime.env.NODE_ENV,
   });
+  // Template 2.0.0-beta.11. The broker's tables (message_broker_outbox/inbox) and service token are new, and no
+  // application module or Redis plugin uses them, so it coexists with `@erp2/app-plugin-*-redis`, which back
+  // jobs, queue, realtime and concurrency (.agents/rules/redis-plugins.md).
+  app.addServiceProvider(MessageBrokerServiceProvider);
+  // Compiles front-end code plugins hold as data, such as approval node pages, against this application's build.
+  app.addServiceProvider(RuntimeModulesProvider);
   // Application change (docs/design/logging.md): the trace id becomes the request id before the request logger reads
   // it, so log, trace and audit share one id. The template has no hook for this ahead of its own request logger.
   app.addHttpMiddleware(requestTelemetryMiddleware);
@@ -71,6 +80,11 @@ export function createApp(runtime: AppRuntimeContext): Application {
   app.addRoutes(healthCheckApiRoutes);
   app.addRuntimeContributions(runtime);
   app.addRoutes(spaRootRoutes);
+  // Request auditing of the template (`@nocobase/audit`, service token '@nocobase/audit'): inert until `audit.transports`
+  // names a destination in config.yml. The application's own audit trail (`server/audit`, token 'erp2.audit', tables
+  // `audit_*`) is a separate module and keeps recording to the database; the two share nothing. See
+  // .agents/rules/audit.md.
+  app.addServiceProvider(AuditProvider);
 
   return app;
 }
