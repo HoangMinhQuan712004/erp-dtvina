@@ -6510,6 +6510,14 @@ const enUS = {
   // Phase 12 (.agents/rules/import-export.md): Excel export, import, their history and settings.
   // Printing by template (.agents/rules/print.md): the print screen and System settings → Mẫu in.
   print: printWords.print,
+  // The permission in front of the AI assistant's chat (.agents/rules/agents.md).
+  assistant: {
+    permissions: {
+      section: 'AI assistant',
+      settings: 'AI assistant',
+      actions: { use: 'Use the AI assistant' },
+    },
+  },
   // The words of the submission queue's notice types (System settings › Thông báo).
   submissionQueue: {
     templates: {

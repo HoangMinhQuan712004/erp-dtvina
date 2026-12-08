@@ -108,3 +108,110 @@ test('a person with no role cannot manage agents, model services, prices or skil
     'none',
   );
 });
+
+test('chatting needs "Dùng trợ lý AI": signed out 401, no permission 403, the administrator and a holder pass; reading and the tool list are not blocked', async ({
+  app,
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const make = async (prefix: string) => {
+    const username = `${prefix}${randomUUID().replaceAll('-', '').slice(0, 6)}`;
+    const created = await admin.fetch(
+      '/users',
+      write('POST', {
+        name: prefix,
+        username,
+        email: `${username}@example.test`,
+        password: PASSWORD,
+      }),
+    );
+    expect(created.status).toBe(201);
+    const id = (await created.json()) as { id?: string; data?: { id: string } };
+    return { id: (id.data?.id ?? id.id)!, username };
+  };
+  const plainUser = await make('plain');
+  const holderUser = await make('holder');
+
+  // A role holding only the new permission, given to one person.
+  expect(
+    (
+      await admin.fetch(
+        '/erp/permissions/roles',
+        write('POST', { key: 'assistant-user', title: 'Assistant user' }),
+      )
+    ).status,
+  ).toBe(201);
+  const role = (await (
+    await admin.fetch('/erp/permissions/roles/assistant-user')
+  ).json()) as { data: { revision: string } };
+  expect(
+    (
+      await admin.fetch(
+        '/erp/permissions/roles/assistant-user',
+        write('PUT', {
+          expectedRevision: role.data.revision,
+          matrix: {
+            documents: {},
+            admin: [
+              {
+                resource: { type: 'settings', id: 'erp.assistant' },
+                actions: ['use'],
+              },
+            ],
+          },
+        }),
+      )
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await admin.fetch(
+        '/erp/permissions/roles/assistant-user/users',
+        write('POST', { add: [holderUser.id] }),
+      )
+    ).status,
+  ).toBe(200);
+
+  const plain = await signIn(testApp, {
+    username: plainUser.username,
+    password: PASSWORD,
+  });
+  const holder = await signIn(testApp, {
+    username: holderUser.username,
+    password: PASSWORD,
+  });
+
+  const start = write('POST', {});
+  const url = '/agents/conversations';
+  const signedOut = await testApp.fetch(
+    new Request(`http://localhost${testApp.publicBasePath}/api${url}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'http://localhost',
+      },
+      body: '{}',
+    }),
+  );
+  expect(signedOut.status).toBe(401);
+  expect((await plain.fetch(url, start)).status).toBe(403);
+  for (const [method, path] of [
+    ['POST', '/agents/conversations/x/messages'],
+    ['POST', '/agents/conversations/x/queue'],
+    ['POST', '/agents/conversations/x/switchAgent'],
+    ['PATCH', '/agents/chatPreferences'],
+    ['POST', '/agents/chatAttachments'],
+  ] as const)
+    expect(
+      (await plain.fetch(path, write(method, {}))).status,
+      `${method} ${path}`,
+    ).toBe(403);
+  // Past the gate the plugin answers for itself (no model, so not 201), never with the gate's 403.
+  const held = (await holder.fetch(url, write('POST', {}))).status;
+  expect([401, 403]).not.toContain(held);
+  expect((await admin.fetch(url, write('POST', {}))).status).not.toBe(403);
+  // Reading is not blocked, and neither is the list of conversations of a person with no permission.
+  expect((await plain.fetch('/agents/conversations')).status).toBe(200);
+  expect((await plain.fetch('/agents/chatAgents')).status).toBe(200);
+  void app;
+});

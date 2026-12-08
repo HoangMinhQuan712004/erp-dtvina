@@ -1,51 +1,47 @@
 // @vitest-environment jsdom
 import { render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The ✦ button (client/agents/agent-header-action.tsx): shown to someone with an agent to chat with or who manages
-// agents, hidden for everyone else, and hidden while the agent list is still loading.
-const state = vi.hoisted(() => ({
-  agents: undefined as undefined | readonly { id: string }[],
-  manages: false,
-}));
+// The ✦ button (client/agents/agent-header-action.tsx): shown to someone holding "Dùng trợ lý AI" or managing agents,
+// hidden for everyone else (and while those answers are still false).
+const state = vi.hoisted(() => ({ mayChat: false, manages: false }));
 
 vi.mock('@nocobase/app-plugin-agents/client', () => ({
   AgentHeaderButton: () => <button data-testid='agent-header-button' />,
 }));
 vi.mock('@nocobase/app-plugin-agents/client/chat', () => ({
-  useChatAgents: () => ({ data: state.agents }),
   useSetting: (item: string, action: string) =>
     item === 'agents.agents' && action === 'manage' && state.manages,
+}));
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: (request: { resource: { id: string }; action: string }) => ({
+    can:
+      request.resource.id === 'erp.assistant' &&
+      request.action === 'use' &&
+      state.mayChat,
+  }),
 }));
 
 import { AgentHeaderAction } from '../../client/agents/agent-header-action.js';
 
 describe('AgentHeaderAction', () => {
   beforeEach(() => {
-    state.agents = undefined;
+    state.mayChat = false;
     state.manages = false;
   });
-  afterEach(() => vi.clearAllMocks());
 
-  it('is hidden for a person with no agent to chat with', () => {
-    state.agents = [];
+  it('is hidden for a person with neither permission', () => {
     render(<AgentHeaderAction />);
     expect(screen.queryByTestId('agent-header-button')).toBeNull();
   });
 
-  it('is hidden while the agent list loads', () => {
-    render(<AgentHeaderAction />);
-    expect(screen.queryByTestId('agent-header-button')).toBeNull();
-  });
-
-  it('is shown when at least one agent can be chatted with', () => {
-    state.agents = [{ id: 'online' }];
+  it('is shown to someone holding "Dùng trợ lý AI"', () => {
+    state.mayChat = true;
     render(<AgentHeaderAction />);
     expect(screen.getByTestId('agent-header-button')).toBeTruthy();
   });
 
-  it('is shown to someone who manages agents even before any agent exists', () => {
-    state.agents = [];
+  it('is shown to someone who manages agents', () => {
     state.manages = true;
     render(<AgentHeaderAction />);
     expect(screen.getByTestId('agent-header-button')).toBeTruthy();

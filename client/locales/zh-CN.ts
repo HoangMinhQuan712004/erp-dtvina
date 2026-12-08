@@ -6065,6 +6065,14 @@ const zhCN: AppResource = {
   // Phase 12 (.agents/rules/import-export.md): Excel export, import, their history and settings.
   // Printing by template (.agents/rules/print.md): the print screen and System settings → Mẫu in.
   print: printWords.print,
+  // The permission in front of the AI assistant's chat (.agents/rules/agents.md).
+  assistant: {
+    permissions: {
+      section: 'AI 助手',
+      settings: 'AI 助手',
+      actions: { use: '使用 AI 助手' },
+    },
+  },
   // The words of the submission queue's notice types (System settings › Thông báo).
   submissionQueue: {
     templates: {

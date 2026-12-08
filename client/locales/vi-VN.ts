@@ -6454,6 +6454,14 @@ const viVN: AppResource = {
   // Phase 12 (.agents/rules/import-export.md): xuất, nhập Excel, lịch sử và cài đặt.
   // Printing by template (.agents/rules/print.md): the print screen and System settings → Mẫu in.
   print: printWords.print,
+  // The permission in front of the AI assistant's chat (.agents/rules/agents.md).
+  assistant: {
+    permissions: {
+      section: 'Trợ lý AI',
+      settings: 'Trợ lý AI',
+      actions: { use: 'Dùng trợ lý AI' },
+    },
+  },
   // The words of the submission queue's notice types (System settings › Thông báo).
   submissionQueue: {
     templates: {

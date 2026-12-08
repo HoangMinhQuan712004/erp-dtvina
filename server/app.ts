@@ -30,6 +30,7 @@ import { apiKeyGuardMiddleware } from './security/api-key-guard.js';
 import { publicAssetCacheMiddleware } from './spa/public-asset-cache.js';
 import { requestTelemetryMiddleware } from './telemetry/middleware.js';
 import { accountGuardMiddleware } from './users/account-guard.js';
+import { assistantAccessMiddleware } from './agents/chat-access.js';
 import { assignmentGuardMiddleware } from './permissions/assignment-guard.js';
 
 export function createApp(runtime: AppRuntimeContext): Application {
@@ -71,6 +72,8 @@ export function createApp(runtime: AppRuntimeContext): Application {
   app.addHttpMiddleware(accountGuardMiddleware);
   // Application change (2026-11-25): a repeated role assignment through the plugin's route is a 409, not a 500.
   app.addHttpMiddleware(assignmentGuardMiddleware);
+  // Application change (2026-12-08, .agents/rules/agents.md): chatting with the AI assistant needs "Dùng trợ lý AI".
+  app.addHttpMiddleware(assistantAccessMiddleware);
   app.addHttpMiddleware(sessionHttpMiddleware);
   app.addHttpMiddleware(i18nHttpMiddleware);
   // Application change (perf-client.md S1): the build marks every file under `/assets/` immutable for a year, also the

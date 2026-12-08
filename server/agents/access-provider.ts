@@ -3,7 +3,12 @@ import {
   agentsAccessToken,
   type AgentsAccess,
 } from '@nocobase/app-plugin-agents/server/tokens';
+import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { ServiceProvider } from '@nocobase/service-provider';
+
+import { appText } from '../providers/audit.js';
+import { ASSISTANT_ACCESS } from './chat-access.js';
 
 /**
  * Tells the agents plugin how far each caller's business actions reach (`agents.agents/edit`, which edits skills).
@@ -24,5 +29,37 @@ export default class AgentsAccessProvider extends ServiceProvider<Application> {
 
   public override register(): void {
     this.app.container.singleton(agentsAccessToken, () => noBusinessAccess);
+  }
+
+  /** The one permission that lets a role chat ("Dùng trợ lý AI"), listed in the role matrix under Quản trị. */
+  public override boot(): Promise<void> {
+    const container = this.app.container;
+    // The application's chat is conversation only: no `bash` and no `skill` tool in native sessions. The plugin enables
+    // both by default; its Shell is a virtual interpreter (no host files or programs), but it hands the model a
+    // credential for the application's own command line, which a plain chat does not need. See .agents/rules/agents.md.
+    if (container.has(agentsToken))
+      container
+        .resolve(agentsToken)
+        .onlineAgent.configurator.registerOnlineAgentGlobalScope({ tool: [] });
+    if (!container.has(authorizationToken)) return Promise.resolve();
+    const authz = container.resolve(authorizationToken);
+    authz.ui.sections.add({
+      name: 'erp2.assistant',
+      title: appText('assistant.permissions.section'),
+      parent: 'administration',
+    });
+    authz.settings.add({
+      id: ASSISTANT_ACCESS.id,
+      title: appText('assistant.permissions.settings'),
+      actions: ASSISTANT_ACCESS.actions.map((name) => ({
+        name,
+        title: appText(`assistant.permissions.actions.${name}`),
+      })),
+    });
+    authz.ui.place(
+      { type: 'settings', id: ASSISTANT_ACCESS.id },
+      { section: 'erp2.assistant' },
+    );
+    return Promise.resolve();
   }
 }

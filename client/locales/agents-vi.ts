@@ -25,6 +25,8 @@ const agentsViOverrides = {
       'Để thêm Agent, hãy cài công cụ lập trình trên một runner và đăng nhập một mô hình bạn được dùng: khi runner báo cáo nó, hãy thêm từ Mô hình khả dụng và ghi rõ nó giỏi việc gì. Agent chỉ có trên runner cá nhân chỉ làm các nhiệm vụ do chủ sở hữu của chúng khởi động.',
     columns: {
       agent: 'Agent',
+      goodAt: 'Thế mạnh',
+      where: 'Chạy ở đâu',
     },
     where: {
       none: 'Không có runner',
@@ -50,6 +52,7 @@ const agentsViOverrides = {
       description:
         'Chỉ những công cụ được chọn trên runner mới được phát hiện và xuất hiện ở đây. Các tổ hợp được ứng dụng đề xuất sẽ tự tạo và tự bật ngay khi một runner báo cáo chúng; hãy thêm agent từ bất kỳ tổ hợp nào khác.',
       setupCommand: 'Chạy {{command}} trên runner.',
+      goodAtNeeded: 'Thế mạnh là gì?',
     },
     chatRoles: {
       hint: 'Thành viên không có những vai trò này sẽ không thấy agent trong bảng trò chuyện và không thể bắt đầu cuộc trò chuyện với agent đó. Quyền quản lý agent không thay đổi quyền trò chuyện. Chỉ root mới có thể trò chuyện với mọi agent.',
@@ -182,12 +185,13 @@ const agentsViOverrides = {
       },
     },
     title: 'Runner',
-    description: 'Runner chạy Agent và từng công cụ mã hóa được báo cáo.',
+    description:
+      'Các Runner đang kết nối, agent chạy trên đó và các công cụ lập trình mà mỗi Runner báo cáo.',
     add: 'Thêm runner',
     loadFailed: 'Không thể tải runner',
     emptyTitle: 'Chưa có runner nào được kết nối',
     emptyDescription:
-      'Sau khi runner được kết nối, các Agent chạy sẽ đảm nhận công việc ở đó bằng các công cụ mã hóa của nó.',
+      'Sau khi một Runner được kết nối, các agent chạy trên đó sẽ nhận việc bằng công cụ lập trình của Runner.',
     noneConnected: 'Không có runner nào được kết nối.',
     revokedList_one: '{{count}} đã thu hồi runner',
     revokedList_other: '{{count}} đã thu hồi runner',
@@ -249,16 +253,18 @@ const agentsViOverrides = {
       'Thiết lập máy này làm runner NocoBase. Hãy dùng máy ảo hoặc môi trường cô lập: Agent có toàn quyền truy cập và runner không phải hộp cát.\n\nKiểm tra có Node.js 24 trở lên và các công cụ lập trình sau đã được cài đặt và đăng nhập: {{tools}}. Dùng cách cài đặt chính thức của chúng, không dùng gói snap.\n\nChạy lệnh đăng ký dùng một lần này để cài runner và CLI của ứng dụng, đăng ký và cài dịch vụ nền của nó:\n{{command}}\n\nKhắc phục các sự cố thiết lập thường gặp: đảm bảo PATH của dịch vụ chứa các công cụ lập trình (kiểm tra which codex / which claude trong terminal cài đặt, rồi chạy lại nocobase-runner service install và khởi động lại dịch vụ); cấu hình proxy cần thiết cho việc tải xuống và cho dịch vụ; xử lý quyền cài đặt npm toàn cục bằng prefix thuộc người dùng hoặc trình quản lý phiên bản Node, không dùng sudo npm install.\n\nKết thúc bằng nocobase-runner status và xác nhận kết nối cùng các công cụ lập trình. Báo cho tôi các bước đăng nhập hoặc mạng còn lại cần tôi hoàn tất. Coi thông tin xác thực đăng ký là bí mật và không đưa vào báo cáo.',
     title: 'Thêm runner',
     description:
-      'Chạy lệnh bên dưới trên máy chủ đã cài đặt công cụ mã hóa: máy chủ, VM hoặc thiết bị của riêng bạn. Các agent chạy ở đó với toàn quyền truy cập, với tư cách là người dùng chạy runner, đồng thời có thể đọc và thay đổi bất kỳ thứ gì mà người dùng có thể, bao gồm cả khóa SSH và các thông tin xác thực khác. Trình chạy không phải là ranh giới bảo mật: chạy nó với tư cách là người dùng chuyên dụng, trong vùng chứa hoặc trong máy ảo.',
+      'Chạy lệnh dưới đây trên máy đã cài công cụ lập trình: máy chủ, máy ảo hoặc thiết bị của riêng bạn. Agent chạy ở đó với toàn quyền của người dùng chạy Runner, có thể đọc và đổi mọi thứ người dùng đó đọc và đổi được, kể cả khoá SSH và thông tin đăng nhập khác. Runner không phải ranh giới bảo mật: hãy chạy nó bằng một người dùng riêng, trong container hoặc máy ảo.',
     run: 'Chạy cái này trên máy chủ đó. Nó tải xuống runner (nocobase-runner) và CLI của ứng dụng này từ ứng dụng này, đăng ký runner và khởi động nó khi đăng nhập:',
     tokenOnce:
       'Lệnh mang thông tin xác thực một lần cho runner "{{trust}}". Nó hoạt động một lần, cho đến {{time}}.',
     after:
       'Trong vài giây, runner xuất hiện trong danh sách, với mỗi công cụ mã hóa được tìm thấy…',
     toolsHint:
-      'Runner này chỉ được cung cấp cho các công cụ đã được kiểm tra. Bạn có thể thay đổi nó trên trang Runner bất cứ lúc nào.',
+      'Runner này chỉ nhận việc của các công cụ đã chọn. Bạn đổi lại được bất cứ lúc nào ở trang Runner.',
     slotsHint:
-      'Runner mất bao nhiêu lần cùng một lúc. Bạn có thể thay đổi nó trên trang Runner bất cứ lúc nào.',
+      'Số việc Runner chạy cùng lúc. Bạn đổi lại được bất cứ lúc nào ở trang Runner.',
+    nodeRequired:
+      'Máy cần Node.js 24 trở lên (kiểm tra bằng node --version). Lệnh sẽ dừng và chỉ cách cài nếu thiếu.',
   },
   chat: {
     availability: {
@@ -364,7 +370,7 @@ const agentsViOverrides = {
     tool: {
       noneSeen: 'Chưa có đợt chạy {{tool}} nào báo cáo mô hình.',
       rulesHint:
-        'Quy tắc là ID mô hình hoặc mẫu tên chẳng hạn như claude-sonnet-4*; trận đấu cụ thể nhất sẽ thắng.',
+        'Quy tắc là ID mô hình hoặc mẫu tên, chẳng hạn claude-sonnet-4*; quy tắc khớp cụ thể nhất được dùng.',
     },
   },
   skills: {
