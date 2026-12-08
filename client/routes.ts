@@ -12,6 +12,7 @@ import backgroundJobsRoutes from './pages/settings/background-jobs/routes.js';
 import { readAppClientRuntimeConfig } from '@nocobase/app-client/runtime';
 import notificationRoutes from './pages/settings/notifications/routes.js';
 import { Home } from 'lucide-react';
+import personalSettingsRoutes from './pages/me/routes.js';
 import settingsShellRoutes from './pages/settings/shell-routes.js';
 import { withTone } from '#lib/module-tone';
 import systemSettingsRoutes from './pages/settings/routes.js';
@@ -129,12 +130,15 @@ export function createApplicationRoutes(
 ): readonly AppClientRouteContribution[] {
   // Application change: Users and Permission management are registered now that the application builds business
   // capabilities (AGENTS.md, "System settings are part of feature delivery"). Self-registration is off
-  // (docs/design/platform.md), so the template's /register page is not declared.
+  // (docs/design/platform.md), so the template's /register page is not declared. The template's Workflow management
+  // settings (`pages/settings/workflows/routes.js`) are not registered: the application runs no workflows.
   return [
     appRoutes,
     // Application change: the Sales and Stock modules and their catalogs (docs/design/catalogs.md).
     catalogModuleRoutes,
     settingsShellRoutes,
+    // Personal settings (/me): the template's frame for the pages of the signed-in person's own account.
+    personalSettingsRoutes,
     systemSettingsRoutes,
     // Application change: System settings → Audit (docs/design/audit.md).
     auditRoutes,

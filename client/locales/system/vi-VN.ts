@@ -2,7 +2,6 @@ import databaseExplorer from '../../pages/settings/database-explorer/vi-VN.js';
 import settings from './settings-vi-VN.js';
 import type { SystemResource } from './en-US.js';
 import deviceApprovalViVN from '#extensions/nocobase-device-approval/locales/vi-VN';
-import inboxViVN from '#extensions/nocobase-inbox/locales/vi-VN';
 
 /** The Vietnamese copy of what the template ships; see `./en-US.ts`. */
 const systemViVN: SystemResource = {
@@ -79,7 +78,6 @@ const systemViVN: SystemResource = {
   // The UI Library block of the `/device` page; the keys below may reword it.
   ...deviceApprovalViVN,
   // The UI Library block of the `/inbox` page; the keys below may reword it.
-  ...inboxViVN,
   // Shared form wording overrides the defaults included by composed blocks.
   formFeedback: {
     field: 'Giá trị này không hợp lệ. Hãy kiểm tra rồi thử lại.',
@@ -91,12 +89,6 @@ const systemViVN: SystemResource = {
       'Quyền hiện tại của bạn không cho phép gửi biểu mẫu này. Dữ liệu bạn nhập vẫn được giữ lại.',
   },
   // The UI Library component of the header's inbox button.
-  'inboxButton.title': 'Hộp thư',
-  'inboxButton.pending': 'Hộp thư, {{count}} đang chờ',
-  'inboxButton.unread': 'Hộp thư, {{count}} chưa đọc',
-  'inboxButton.pendingHint':
-    '{{count}} việc đang chờ bạn; số này giảm khi bạn xử lý.',
-  'inboxButton.unreadHint': '{{count}} chưa đọc; số này giảm khi bạn đọc.',
   'auth.welcome': 'Chào mừng trở lại',
   'auth.loginDescription':
     'Đăng nhập bằng tên đăng nhập hoặc email cùng mật khẩu.',
@@ -180,6 +172,7 @@ const systemViVN: SystemResource = {
   'status.routeFailedDescription':
     'Không tải được tuyến {{label}} của {{packageName}}.',
   shell: {
+    basedOnTemplate: 'Dựa trên template {{name}} v{{version}}',
     brandPartnership: 'AI + <brand>NocoBase</brand>',
     buildReliableSystems: 'Xây dựng hệ thống nghiệp vụ đáng tin cậy',
   },
@@ -435,6 +428,7 @@ const systemViVN: SystemResource = {
     description: 'Đi tới một trang của ứng dụng này.',
     breadcrumb: 'Đường dẫn',
     breadcrumbMore: 'Hiện các cấp ở giữa',
+    moreActions: 'Thao tác khác',
     back: 'Quay lại',
     backTo: 'Quay lại {{label}}',
   },
@@ -457,6 +451,22 @@ const systemViVN: SystemResource = {
     previousPage: 'Tới trang trước',
     nextPage: 'Tới trang sau',
     lastPage: 'Tới trang cuối',
+    filter: 'Lọc',
+    conditionField: 'Trường',
+    conditionOp: 'Điều kiện',
+    conditionValue: 'Giá trị',
+    addCondition: 'Thêm bộ lọc',
+    removeCondition: 'Bỏ {{condition}}',
+    ops: {
+      eq: 'là',
+      ne: 'không phải',
+      contains: 'chứa',
+      gte: 'ít nhất',
+      lte: 'nhiều nhất',
+      empty: 'để trống',
+      notEmpty: 'không để trống',
+    },
+    resizeColumn: 'Kéo để đổi độ rộng; nhấp đúp để vừa nội dung',
   },
   datePicker: {
     placeholder: 'Chọn ngày',

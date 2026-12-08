@@ -1,61 +1,40 @@
-import { Settings } from 'lucide-react';
-
-import { withTone } from '#lib/module-tone';
 import {
-  defineAppRoutes,
+  defineSystemSettingsRoutes,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 
 /**
- * The System settings shell: one sidebar entry opening a home page of cards. Child groups are the home page's
- * categories; register an administration module with `parent` naming its category, such as
- * `parent: 'settingsAccount'`. A module with several views is a group whose pages become its tabs
- * (`SettingsModulePage`). A category the viewer can open nothing in is not shown, so a bare application shows only
- * what its plugins contribute, such as App Foundation for an unrestricted administrator.
+ * The System settings home. Every page declared with `defineSystemSettingsRoutes()`, by the application or a plugin,
+ * is mounted under `/settings` and joins one of the categories `@nocobase/app-client` builds in with `parent`, such as
+ * `parent: SYSTEM_SETTINGS_CATEGORIES.account`, which also titles them; rename, reorder or hide one with
+ * `defineSettingsCategories()` rather than declaring it again. A module with several views is a `kind: 'module'` group
+ * whose pages become its tabs (`SettingsModulePage`). A category the viewer can open nothing in is not shown.
+ *
+ * Application change: the built-in categories have no place for the business setup (accounting, company, general
+ * settings), so `settingsBusiness` is the application's own category (`category: true`), named by `parent:
+ * 'settingsBusiness'`; its title is `settings.categories.business`.
  */
-const settingsShellRoutes: AppClientRouteContribution = defineAppRoutes([
-  {
-    name: 'settings',
-    path: '/settings',
-    // Slate: the frame that holds the modules, not a module of its own (visual-language.md, bước 3).
-    navigation: withTone({
-      title: 'settings.title',
-      icon: Settings,
-      order: 100,
-      tone: 'slate',
-    }),
-    breadcrumb: { title: 'settings.title' },
-    children: [
-      {
-        // Lists only modules the viewer may open, so it needs no grant of its own.
-        name: 'settingsHome',
-        path: '/',
-        auth: 'required',
-        authz: 'skip',
-        componentLoader: () => import('./settings-home.js'),
-      },
-      {
-        name: 'settingsAccount',
-        navigation: { title: 'settings.categories.account', order: 10 },
-        children: [],
-      },
-      {
-        name: 'settingsBusiness',
-        navigation: { title: 'settings.categories.business', order: 20 },
-        children: [],
-      },
-      {
-        name: 'settingsAi',
-        navigation: { title: 'settings.categories.ai', order: 30 },
-        children: [],
-      },
-      {
-        name: 'settingsSystem',
-        navigation: { title: 'settings.categories.system', order: 40 },
-        children: [],
-      },
-    ],
-  },
-]);
+const settingsShellRoutes: AppClientRouteContribution =
+  defineSystemSettingsRoutes([
+    {
+      // Opens the first page the viewer may open, so it needs no grant of its own.
+      name: 'settingsHome',
+      path: '/',
+      auth: 'required',
+      authz: 'skip',
+      componentLoader: () => import('./settings-home.js'),
+    },
+    {
+      name: 'settingsBusiness',
+      category: true,
+      navigation: { title: 'settings.categories.business', order: 15 },
+      children: [],
+    },
+  ]);
 
 export default settingsShellRoutes;
+
+export {
+  SETTINGS_SHELL_GROUP,
+  withSettingsShell,
+} from '../../routing/settings-shell.js';

@@ -50,22 +50,70 @@ import { catalogWords } from './catalog-words/en-US.js';
 import * as accountingReports from './accounting-reports/en-US.js';
 import * as printWords from './print/en-US.js';
 import notificationSettings from './notification-settings/en-US.js';
+import inboxEnUS from '../extensions/nocobase-inbox/locales/en-US.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
 
 import systemEnUS from './system/en-US.js';
-import { registerUnlistedGuideEntries } from './foundation-guide/unlisted-entries.js';
-import unlistedGuideEnUS from './foundation-guide/unlisted-entries-en-US.json' with { type: 'json' };
-
-// Application change: the Foundation guide names a plugin it does not know by its package name; this adds the
-// application's wording for those plugins (.agents/rules/foundation-guide-i18n.md#plugins-the-guide-does-not-know).
-registerUnlistedGuideEntries('en-US', unlistedGuideEnUS);
 
 const enUS = {
   // The template's own copy: the shell, the sign-in pages, shared components and the homepage. Keep it in
   // `./system/` so a template upgrade can replace it without touching the application's copy below.
   ...systemEnUS,
   ...fileUi,
+  // The inbox UI's own copy: the template no longer spreads it from its system copy.
+  ...inboxEnUS,
+  // Application change (template 2.0.0-beta.11): keys the template's settings copy no longer carries but the
+  // application's Users and Permission pages still read. See .agents/rules/users-permissions.md.
+  settings: {
+    ...systemEnUS.settings,
+    notificationManagementDescription:
+      'View registered notification templates and synthetic content previews.',
+    notificationTemplates: 'Notification templates',
+    notificationManagement: 'Notification management',
+    roleFilterIncomplete:
+      'Choose both a role scope and a role, or clear the filters.',
+    backToSource: 'Return to previous page',
+    roleFilter: 'Filter by role',
+    allRoles: 'All roles',
+    assignedRoles: 'Assigned roles',
+    userActionSaved: {
+      disable: 'Disabled user "{{name}}"',
+      enable: 'Enabled user "{{name}}"',
+      revokeSessions: 'Revoked active sessions for "{{name}}"',
+    },
+    passwordPolicy: 'Password does not meet the current password policy.',
+    home: {
+      ...systemEnUS.settings.home,
+      description:
+        'Accounts, permissions, business configuration and system capabilities are all here.',
+    },
+    categories: {
+      account: 'Accounts and permissions',
+      business: 'Business configuration',
+      ai: 'AI',
+      system: 'System',
+    },
+    usersDescription: 'Manage accounts, access and active sessions.',
+    userSearch: 'Search names, usernames or emails',
+    editUser: 'Edit user',
+    noRoleAccess:
+      'This user can still sign in and use account basics. No business access is granted by roles.',
+    noAssignedRoles: 'No assigned roles',
+    selectRoles: 'Select roles',
+    searchRoles: 'Search roles',
+    noRolesFound: 'No roles found.',
+    disableTitle: 'Disable user "{{name}}"?',
+    disableHint:
+      'This user will be unable to sign in and existing sessions will end.',
+    enableTitle: 'Enable user "{{name}}"?',
+    enableHint: 'This user will be able to sign in again.',
+    revokeTitle: 'Revoke sessions for "{{name}}"?',
+    revokeHint: 'This user will need to sign in again.',
+    revokeRoleTitle: 'Revoke roles from "{{name}}"?',
+    revokeRoleHint: 'Access granted by the listed roles will be removed.',
+    invalidEmail: 'Enter a valid email address',
+  },
   // The application's copy goes here, one group per feature. A shared group such as `navigation` is extended by
   // spreading the system one first, `navigation: { ...systemEnUS.navigation, orders: 'Orders' }`, since a group
   // written here replaces the system group of the same name rather than merging with it.
@@ -578,7 +626,13 @@ const enUS = {
     },
     objectTypes: {
       process: { parameters: 'Process parameters' },
-      accounting: { autoEmailReport: 'Automatic e-mail report', chart: 'Chart of accounts', company: 'Company', reports: 'Reports', settings: 'Accounting settings' },
+      accounting: {
+        autoEmailReport: 'Automatic e-mail report',
+        chart: 'Chart of accounts',
+        company: 'Company',
+        reports: 'Reports',
+        settings: 'Accounting settings',
+      },
       processDeferredAccounting: 'Process deferred accounting',
       settings: { selling: 'Selling settings' },
       work: { step: 'Work assignment step' },
@@ -738,7 +792,10 @@ const enUS = {
   // The Sales and Stock catalogs (server/catalogs/types.ts).
   // The shared accounting document frame (client/components/document-form/).
   doc: accountingDoc.messages,
-  accountingInvoice: { ...accountingInvoice.messages, ...catalogMasters.invoiceMessages },
+  accountingInvoice: {
+    ...accountingInvoice.messages,
+    ...catalogMasters.invoiceMessages,
+  },
   accountingOpening: accountingOpening.messages,
   accountingGuards: accountingOpening.guards,
   accountingPayment: accountingPayment.messages,
@@ -891,7 +948,8 @@ const enUS = {
       },
       accounting: {
         title: 'Accounting',
-        description: 'Accounting documents, receivables and payables, reports, and the catalogs: chart of accounts, cost centers and fiscal years.',
+        description:
+          'Accounting documents, receivables and payables, reports, and the catalogs: chart of accounts, cost centers and fiscal years.',
       },
       purchasing: {
         title: 'Buying',
@@ -1035,7 +1093,8 @@ const enUS = {
       new: 'Add accounting period',
       newTitle: 'New accounting period',
       emptyTitle: 'No accounting periods yet',
-      emptyText: 'Add a period to close the books by date for the document types.',
+      emptyText:
+        'Add a period to close the books by date for the document types.',
     },
     paymentTerm: {
       title: 'Payment terms',
@@ -1941,8 +2000,10 @@ const enUS = {
       ACCOUNTING_JE_BOTH_SIDES: 'A line cannot be both a debit and a credit.',
       ACCOUNTING_ERP_SETTINGS_INVALID: 'The value is not allowed.',
       ACCOUNTING_ERP_SETTINGS_REQUIRED: 'This setting is required.',
-      ACCOUNTING_ERP_SETTINGS_LINK_NOT_FOUND: 'The record does not exist or is turned off.',
-      ACCOUNTING_ERP_SETTINGS_LINK_NOT_ALLOWED: 'This record cannot be used for this setting.',
+      ACCOUNTING_ERP_SETTINGS_LINK_NOT_FOUND:
+        'The record does not exist or is turned off.',
+      ACCOUNTING_ERP_SETTINGS_LINK_NOT_ALLOWED:
+        'This record cannot be used for this setting.',
       ACCOUNTING_PE_PAYMENT_TYPE_INVALID:
         'The payment type must be receipt, payment or internal transfer.',
       ACCOUNTING_PE_PARTY_REQUIRED: 'Choose the party.',
@@ -1958,7 +2019,7 @@ const enUS = {
       ACCOUNTING_PE_ACCOUNT_SAME:
         'Paid from and paid to must be different accounts.',
       ACCOUNTING_PE_ADVANCE_ACCOUNT_REQUIRED:
-        'Set the default advance account of the company (Accounting settings › Company), or the party\'s advance account.',
+        "Set the default advance account of the company (Accounting settings › Company), or the party's advance account.",
       ACCOUNTING_PE_ACCOUNT_PARTY_TYPE:
         'The party account must be a receivable account for a customer and a payable account for a supplier.',
       ACCOUNTING_PE_CURRENCY:
@@ -2020,34 +2081,54 @@ const enUS = {
       ACCOUNTING_PE_INVOICE_HAS_PAYMENTS:
         'This invoice is paid by an approved payment: cancel the payment first.',
       ACCOUNTING_RECON_PARTY_REQUIRED: 'Choose the party to reconcile.',
-      ACCOUNTING_RECON_ACCOUNT_REQUIRED: 'Choose the receivable or payable account.',
-      ACCOUNTING_RECON_ACCOUNT_INVALID: 'This account is not a receivable or payable account.',
-      ACCOUNTING_RECON_ADVANCE_ACCOUNT_INVALID: 'The advance account must be an account of the ledger, not a group.',
+      ACCOUNTING_RECON_ACCOUNT_REQUIRED:
+        'Choose the receivable or payable account.',
+      ACCOUNTING_RECON_ACCOUNT_INVALID:
+        'This account is not a receivable or payable account.',
+      ACCOUNTING_RECON_ADVANCE_ACCOUNT_INVALID:
+        'The advance account must be an account of the ledger, not a group.',
       ACCOUNTING_RECON_NO_ALLOCATIONS: 'There are no allocation rows.',
       ACCOUNTING_RECON_ALLOCATED_REQUIRED: 'Enter an allocated amount above 0.',
-      ACCOUNTING_RECON_PAYMENT_TYPE_INVALID: 'The type of the payment voucher is not valid.',
-      ACCOUNTING_RECON_INVOICE_TYPE_INVALID: 'The type of the invoice is not valid.',
-      ACCOUNTING_RECON_ROW_REQUIRED: 'The row needs a payment voucher and an invoice.',
-      ACCOUNTING_RECON_SAME_VOUCHER: 'A voucher cannot be reconciled with itself.',
+      ACCOUNTING_RECON_PAYMENT_TYPE_INVALID:
+        'The type of the payment voucher is not valid.',
+      ACCOUNTING_RECON_INVOICE_TYPE_INVALID:
+        'The type of the invoice is not valid.',
+      ACCOUNTING_RECON_ROW_REQUIRED:
+        'The row needs a payment voucher and an invoice.',
+      ACCOUNTING_RECON_SAME_VOUCHER:
+        'A voucher cannot be reconciled with itself.',
       ACCOUNTING_RECON_SOURCE_NOT_FOUND: 'The payment voucher was not found.',
-      ACCOUNTING_RECON_SOURCE_NOT_APPROVED: 'The payment voucher is not approved.',
-      ACCOUNTING_RECON_SOURCE_PARTY_MISMATCH: 'The payment voucher belongs to another party.',
-      ACCOUNTING_RECON_SOURCE_DIRECTION: 'The payment voucher runs the other way from the invoice.',
+      ACCOUNTING_RECON_SOURCE_NOT_APPROVED:
+        'The payment voucher is not approved.',
+      ACCOUNTING_RECON_SOURCE_PARTY_MISMATCH:
+        'The payment voucher belongs to another party.',
+      ACCOUNTING_RECON_SOURCE_DIRECTION:
+        'The payment voucher runs the other way from the invoice.',
       ACCOUNTING_RECON_RETURN_REQUIRED: 'This row must be a return invoice.',
-      ACCOUNTING_RECON_ENTRY_MODIFIED: 'Someone changed the voucher: reload the list and try again.',
-      ACCOUNTING_RECON_PAYMENT_EXCEEDS: 'The allocated amount is more than the payment voucher has left unallocated.',
+      ACCOUNTING_RECON_ENTRY_MODIFIED:
+        'Someone changed the voucher: reload the list and try again.',
+      ACCOUNTING_RECON_PAYMENT_EXCEEDS:
+        'The allocated amount is more than the payment voucher has left unallocated.',
       ACCOUNTING_RECON_INVOICE_NOT_FOUND: 'The invoice was not found.',
       ACCOUNTING_RECON_INVOICE_NOT_APPROVED: 'The invoice is not approved.',
-      ACCOUNTING_RECON_INVOICE_PARTY_MISMATCH: 'The invoice belongs to another party.',
+      ACCOUNTING_RECON_INVOICE_PARTY_MISMATCH:
+        'The invoice belongs to another party.',
       ACCOUNTING_RECON_INVOICE_IS_RETURN: 'A return invoice cannot be paid.',
-      ACCOUNTING_RECON_INVOICE_EXCEEDS: 'The allocated amount is more than the invoice still owes.',
-      ACCOUNTING_RECON_NOTE_OUTSTANDING: 'Someone reconciled the invoice at the same time, so the note is larger than what is owed.',
-      ACCOUNTING_RECON_UNRECONCILE_VOUCHER_TYPE: 'Only a payment entry or a journal entry can be unreconciled.',
-      ACCOUNTING_RECON_UNRECONCILE_VOUCHER_NOT_FOUND: 'The voucher was not found.',
+      ACCOUNTING_RECON_INVOICE_EXCEEDS:
+        'The allocated amount is more than the invoice still owes.',
+      ACCOUNTING_RECON_NOTE_OUTSTANDING:
+        'Someone reconciled the invoice at the same time, so the note is larger than what is owed.',
+      ACCOUNTING_RECON_UNRECONCILE_VOUCHER_TYPE:
+        'Only a payment entry or a journal entry can be unreconciled.',
+      ACCOUNTING_RECON_UNRECONCILE_VOUCHER_NOT_FOUND:
+        'The voucher was not found.',
       ACCOUNTING_RECON_UNRECONCILE_NOT_APPROVED: 'The voucher is not approved.',
-      ACCOUNTING_RECON_UNRECONCILE_NO_ALLOCATIONS: 'No row is chosen to unreconcile.',
-      ACCOUNTING_RECON_UNRECONCILE_NOT_LINKED: 'The voucher is no longer linked to this invoice.',
-      ACCOUNTING_RECON_UNRECONCILE_FORBIDDEN: 'You are not allowed to unreconcile.',
+      ACCOUNTING_RECON_UNRECONCILE_NO_ALLOCATIONS:
+        'No row is chosen to unreconcile.',
+      ACCOUNTING_RECON_UNRECONCILE_NOT_LINKED:
+        'The voucher is no longer linked to this invoice.',
+      ACCOUNTING_RECON_UNRECONCILE_FORBIDDEN:
+        'You are not allowed to unreconcile.',
       ...accountingControls.errors,
       ...accountingPeriod.errors,
       ...accountingDimension.errors,
@@ -2455,7 +2536,8 @@ const enUS = {
       SOURCE_NOT_FOUND:
         'The source document was not found, or you may not view it.',
       SOURCE_NOT_READY: 'The source must be approved or in progress.',
-      ALREADY_AMENDED: 'This document is already amended; it cannot be amended again.',
+      ALREADY_AMENDED:
+        'This document is already amended; it cannot be amended again.',
       CHAIN_TOO_DEEP: 'The document chain is too long.',
       UNIT_NOT_ALLOWED: 'You are not a member of this unit.',
       OWNER_NOT_FOUND: 'There is no such user, or they are turned off.',
@@ -3858,7 +3940,8 @@ const enUS = {
           'Remarks length in the receivable and payable ledger',
         ignoreAccountClosingBalance: 'Ignore closing balances in reports',
         enableAccountingDimensions: 'Show accounting dimensions on vouchers',
-        disableIncludeDimensions: 'Hide dimension columns in the general ledger by default',
+        disableIncludeDimensions:
+          'Hide dimension columns in the general ledger by default',
         pcvJobTimeout: 'Closing job timeout',
         repostAllowedTypes: 'Document types that can be reposted',
         autoReconcilePayments: 'Reconcile payments automatically',
@@ -3866,7 +3949,8 @@ const enUS = {
         reconciliationQueueSize: 'Reconciliations started each time',
         enablePartyMatching: 'Match bank transactions by party',
         enableFuzzyMatching: 'Match similar descriptions',
-        automaticallyRunRulesOnUnreconciledTransactions: 'Run the rules on every new transaction',
+        automaticallyRunRulesOnUnreconciledTransactions:
+          'Run the rules on every new transaction',
         transferMatchDays: 'Days to match a transfer',
       },
     },
@@ -3986,20 +4070,24 @@ const enUS = {
         sub: 'Deletes {{removed}} accounts, creates {{created}} accounts with the root cost centres and "Main", then fills {{defaults}} default accounts on the Company tab.',
         subNoDefaults:
           'Deletes {{removed}} accounts, creates {{created}} accounts with the root cost centres and "Main".',
-        waiting: 'Once there is a preview without errors, the figures show here.',
+        waiting:
+          'Once there is a preview without errors, the figures show here.',
         button: 'Load the chart of accounts',
         busy: 'Loading…',
       },
       why: {
         noPreview: 'Preview first, then it can be loaded.',
         previewing: 'Previewing…',
-        fixFile_one: 'Fix {{count}} error in the file, then choose it again to load.',
+        fixFile_one:
+          'Fix {{count}} error in the file, then choose it again to load.',
         fixFile_other:
           'Fix {{count}} errors in the file, then choose it again to load.',
-        fixTemplate_one: 'This template has {{count}} error. Choose another to load.',
+        fixTemplate_one:
+          'This template has {{count}} error. Choose another to load.',
         fixTemplate_other:
           'This template has {{count}} errors. Choose another to load.',
-        failed: 'It could not be previewed, so it cannot be loaded. Preview again.',
+        failed:
+          'It could not be previewed, so it cannot be loaded. Preview again.',
       },
       confirm: {
         title: 'Load the chart of accounts?',
@@ -4098,7 +4186,8 @@ const enUS = {
         body: 'The closing date moves back from {{saved}} to {{draft}}. People who may edit documents will be able to post, edit and cancel documents dated {{from}} to {{to}}.',
         bodyClear:
           'The closing date {{saved}} will be removed. People who may edit documents will be able to post, edit and cancel documents dated {{to}} or earlier.',
-        again: 'To close it again, set the date back to {{saved}}. This change is written to the Audit log.',
+        again:
+          'To close it again, set the date back to {{saved}}. This change is written to the Audit log.',
         keep: 'Keep it closed',
         confirmMonths: 'Reopen {{months}}',
         confirm: 'Reopen',
@@ -4963,7 +5052,8 @@ const enUS = {
       confirmed: 'Confirmed.',
       withdrawn: 'Withdrawn.',
       queued: 'Queued. A background job does it.',
-      queuedHint: 'More than 100 lines. You are told here when it is done, or why it failed; after a minute, in your Inbox.',
+      queuedHint:
+        'More than 100 lines. You are told here when it is done, or why it failed; after a minute, in your Inbox.',
       ...submissionQueue.approvalSubmit,
       failed: 'That did not go through. Try again.',
     },
@@ -6423,11 +6513,13 @@ const enUS = {
       recipients: 'The person who clicked',
       finished: {
         name: 'Background submit or cancel finished',
-        trigger: 'A document of more than 100 lines was submitted or cancelled in the background',
+        trigger:
+          'A document of more than 100 lines was submitted or cancelled in the background',
       },
       failed: {
         name: 'Background submit or cancel failed',
-        trigger: 'A document of more than 100 lines could not be submitted or cancelled in the background',
+        trigger:
+          'A document of more than 100 lines could not be submitted or cancelled in the background',
       },
       variables: {
         action: 'Action (Submit or Cancel)',

@@ -1,6 +1,7 @@
 import { Network } from 'lucide-react';
 import {
-  defineAppRoutes,
+  defineSystemSettingsRoutes,
+  SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 
@@ -11,9 +12,9 @@ import { withTone } from '#lib/module-tone';
  * heads and deputies decide who inherits which roles. The selected unit (`u`), its tab (`t`), the chart or the people in
  * no unit (`v`) and the search (`q`) live in the query (organization-ui.md, session T-C1).
  */
-const organizationRoutes: AppClientRouteContribution = defineAppRoutes([
+const organizationRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
   {
-    parent: 'settingsAccount',
+    parent: SYSTEM_SETTINGS_CATEGORIES.account,
     name: 'settingsOrganization',
     path: '/organization',
     auth: 'required',

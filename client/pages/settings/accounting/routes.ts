@@ -9,7 +9,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import {
-  defineAppRoutes,
+  defineSystemSettingsRoutes,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 
@@ -31,9 +31,10 @@ const SETTINGS_READ = {
  * the books (Khoá sổ). The accounts,
  * cost centres and fiscal years are catalogs in the Kế toán module of the sidebar, not here.
  */
-const accountingSettingsRoutes: AppClientRouteContribution = defineAppRoutes([
+const accountingSettingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
   {
     parent: 'settingsBusiness',
+    kind: 'module',
     name: 'accountingSettings',
     navigation: withTone({
       title: 'accounting.title',

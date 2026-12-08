@@ -1,5 +1,6 @@
 import {
-  defineAppRoutes,
+  defineSystemSettingsRoutes,
+  SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 import { ListOrdered } from 'lucide-react';
@@ -20,9 +21,9 @@ const UPDATE = {
  * type being looked at is `?type=` on the page; the pattern editor and "set next number" are dialogs over it, as child
  * routes, so a link opens them and Back closes them. Every change needs `settings:numbering.series` update.
  */
-const numberingRoutes: AppClientRouteContribution = defineAppRoutes([
+const numberingRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
   {
-    parent: 'settingsSystem',
+    parent: SYSTEM_SETTINGS_CATEGORIES.system,
     name: 'numberingSettings',
     path: '/numbering',
     auth: 'required',

@@ -1,6 +1,7 @@
 import { Bell, History, ListChecks, RadioTower } from 'lucide-react';
 import {
-  defineAppRoutes,
+  defineSystemSettingsRoutes,
+  SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 
@@ -23,9 +24,10 @@ const SETTINGS_READ = {
  * configured; approval and assignment notices make notifications business everywhere, and the module now holds the
  * real switches, words, tests and log.
  */
-const notificationRoutes: AppClientRouteContribution = defineAppRoutes([
+const notificationRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
   {
-    parent: 'settingsSystem',
+    parent: SYSTEM_SETTINGS_CATEGORIES.messages,
+    kind: 'module',
     name: 'notificationManagement',
     // Module tone (docs/design/visual-language.md): green, the tone `SETTINGS_MODULE_TONES` gives Notifications.
     navigation: withTone({

@@ -1,6 +1,7 @@
 import { History, ScrollText, Timer } from 'lucide-react';
 import {
-  defineAppRoutes,
+  defineSystemSettingsRoutes,
+  SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 
@@ -10,9 +11,10 @@ import { withTone } from '#lib/module-tone';
  * System settings → Audit (docs/design/audit.md, "Giao diện"): a module of two tabs, the trail and its retention. Each
  * tab is authorized by its own settings item, so a viewer allowed one sees only that tab.
  */
-const auditRoutes: AppClientRouteContribution = defineAppRoutes([
+const auditRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
   {
-    parent: 'settingsSystem',
+    parent: SYSTEM_SETTINGS_CATEGORIES.system,
+    kind: 'module',
     name: 'auditManagement',
     // Module tone (docs/design/visual-language.md): amber, "tracking and keeping a trail".
     navigation: withTone({

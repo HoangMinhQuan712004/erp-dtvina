@@ -1,5 +1,4 @@
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
-import { createCapabilityCatalog } from '@nocobase/app-plugin-foundation/capability-guide';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CrownIcon, LockIcon, UserXIcon, type LucideIcon } from 'lucide-react';
 import {
@@ -8,8 +7,6 @@ import {
   type ComponentType,
   type ReactElement,
 } from 'react';
-
-import applicationManifest from '../../../package.json' with { type: 'json' };
 
 import { Skeleton } from '#components/ui/skeleton';
 import { buildListPath, useListData } from '#hooks/use-list-data';
@@ -187,24 +184,6 @@ function useAuditFigure(): SettingsFigureState {
   };
 }
 
-const capabilityCount =
-  createCapabilityCatalog(applicationManifest).entries.length;
-
-/** The capability guide: how many capabilities the application declares, counted here without a request. */
-function useCapabilitiesFigure(): SettingsFigureState {
-  const { t } = useTranslation();
-  const number = useNumber();
-  return {
-    status: 'ready',
-    figure: {
-      total: t('settingsHome.figures.capabilities', {
-        count: capabilityCount,
-        total: number(capabilityCount),
-      }),
-    },
-  };
-}
-
 /**
  * The figure line: the total in the foreground, then the note after its icon (an icon, not a "·", separates them).
  * Loading keeps the line's height so the card does not grow when the figure arrives.
@@ -247,9 +226,6 @@ function UnitsFigure(): ReactElement | null {
 function AuditFigure(): ReactElement | null {
   return <FigureLine state={useAuditFigure()} />;
 }
-function CapabilitiesFigure(): ReactElement | null {
-  return <FigureLine state={useCapabilitiesFigure()} />;
-}
 
 /** The application's modules with a figure, by route name; a module without one shows its description only. */
 const APPLICATION_FIGURES: Readonly<Record<string, ComponentType>> = {
@@ -260,9 +236,7 @@ const APPLICATION_FIGURES: Readonly<Record<string, ComponentType>> = {
 };
 
 /** Plugins' modules with a figure, by route id (`<package>:<name>`). */
-const PLUGIN_FIGURES: Readonly<Record<string, ComponentType>> = {
-  '@nocobase/app-plugin-foundation:capabilityGuide': CapabilitiesFigure,
-};
+const PLUGIN_FIGURES: Readonly<Record<string, ComponentType>> = {};
 
 /** The live figure of a settings module's card, or nothing for a module without one. */
 export function SettingsModuleFigure({

@@ -50,20 +50,63 @@ import { catalogWords } from './catalog-words/zh-CN.js';
 import * as accountingReports from './accounting-reports/zh-CN.js';
 import * as printWords from './print/zh-CN.js';
 import notificationSettings from './notification-settings/zh-CN.js';
+import inboxZhCN from '../extensions/nocobase-inbox/locales/zh-CN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-CN.js';
 import type { AppResource } from './en-US.js';
 import systemZhCN from './system/zh-CN.js';
-import { registerUnlistedGuideEntries } from './foundation-guide/unlisted-entries.js';
-import unlistedGuideZhCN from './foundation-guide/unlisted-entries-zh-CN.json' with { type: 'json' };
-
-// Application change: the Foundation guide names a plugin it does not know by its package name; this adds the
-// application's wording for those plugins (.agents/rules/foundation-guide-i18n.md#plugins-the-guide-does-not-know).
-registerUnlistedGuideEntries('zh-CN', unlistedGuideZhCN);
 
 const zhCN: AppResource = {
   // The template's own copy; see `./en-US.ts`.
   ...systemZhCN,
   ...fileUi,
+  // The inbox UI's own copy: the template no longer spreads it from its system copy.
+  ...inboxZhCN,
+  // Application change (template 2.0.0-beta.11): keys the template's settings copy no longer carries but the
+  // application's Users and Permission pages still read. See .agents/rules/users-permissions.md.
+  settings: {
+    ...systemZhCN.settings,
+    notificationManagementDescription: '查看已登记的通知模板和合成内容预览。',
+    notificationTemplates: '通知模板',
+    notificationManagement: '通知管理',
+    roleFilterIncomplete: '请同时指定角色范围与角色，或清除筛选条件。',
+    backToSource: '返回原页面',
+    roleFilter: '按角色筛选',
+    allRoles: '全部角色',
+    assignedRoles: '已分配角色',
+    userActionSaved: {
+      disable: '已禁用用户“{{name}}”',
+      enable: '已启用用户“{{name}}”',
+      revokeSessions: '已撤销“{{name}}”的登录会话',
+    },
+    passwordPolicy: '密码不符合当前密码策略。',
+    home: {
+      ...systemZhCN.settings.home,
+      description: '账号、权限、业务配置和系统能力都在这里。',
+    },
+    categories: {
+      account: '账号与权限',
+      business: '业务配置',
+      ai: 'AI',
+      system: '系统',
+    },
+    usersDescription: '管理用户账户、角色及登录会话。',
+    userSearch: '搜索姓名、用户名或邮箱',
+    editUser: '编辑用户',
+    noRoleAccess: '此用户仍可登录并使用账号基础功能，角色未授予业务访问。',
+    noAssignedRoles: '未分配角色',
+    selectRoles: '选择角色',
+    searchRoles: '搜索角色',
+    noRolesFound: '没有匹配的角色。',
+    disableTitle: '禁用用户“{{name}}”？',
+    disableHint: '该用户将无法登录，现有会话将失效。',
+    enableTitle: '启用用户“{{name}}”？',
+    enableHint: '该用户可以重新登录。',
+    revokeTitle: '撤销用户“{{name}}”的会话？',
+    revokeHint: '该用户需要重新登录。',
+    revokeRoleTitle: '撤销“{{name}}”的角色？',
+    revokeRoleHint: '将移除所列角色授予的访问权限。',
+    invalidEmail: '请输入有效邮箱',
+  },
   navigation: {
     ...systemZhCN.navigation,
     moduleHome: '首页',
@@ -566,7 +609,13 @@ const zhCN: AppResource = {
     },
     objectTypes: {
       process: { parameters: '流程参数' },
-      accounting: { autoEmailReport: '自动邮件报表', chart: '科目表', company: '公司', reports: '报表', settings: '会计设置' },
+      accounting: {
+        autoEmailReport: '自动邮件报表',
+        chart: '科目表',
+        company: '公司',
+        reports: '报表',
+        settings: '会计设置',
+      },
       processDeferredAccounting: '处理递延会计',
       settings: { selling: '销售设置' },
       work: { step: '分派步骤' },
@@ -725,7 +774,10 @@ const zhCN: AppResource = {
   // The Sales and Stock catalogs (server/catalogs/types.ts).
   // The shared accounting document frame (client/components/document-form/).
   doc: accountingDoc.messages,
-  accountingInvoice: { ...accountingInvoice.messages, ...catalogMasters.invoiceMessages },
+  accountingInvoice: {
+    ...accountingInvoice.messages,
+    ...catalogMasters.invoiceMessages,
+  },
   accountingOpening: accountingOpening.messages,
   accountingGuards: accountingOpening.guards,
   accountingPayment: accountingPayment.messages,
@@ -873,7 +925,8 @@ const zhCN: AppResource = {
       },
       accounting: {
         title: '会计',
-        description: '会计凭证、应收应付、报表，以及科目表、成本中心和会计年度等目录。',
+        description:
+          '会计凭证、应收应付、报表，以及科目表、成本中心和会计年度等目录。',
       },
       purchasing: {
         title: '采购',
@@ -1003,7 +1056,8 @@ const zhCN: AppResource = {
     },
     accountingPeriod: {
       title: '会计期间',
-      description: '一段日期内，所选单据类型的账簿关闭；持有豁免角色的人仍可过账。',
+      description:
+        '一段日期内，所选单据类型的账簿关闭；持有豁免角色的人仍可过账。',
       new: '添加会计期间',
       newTitle: '新建会计期间',
       emptyTitle: '还没有会计期间',
@@ -1772,8 +1826,10 @@ const zhCN: AppResource = {
       TREE_GROUP_IN_USE: '该记录已被其他地方使用，不能改为组。',
       TREE_MULTIPLE_ROOTS: '一棵树只能有一个根。',
       ACCOUNTING_ACCOUNT_PARENT_REQUIRED: '请选择上级科目。',
-      ACCOUNTING_ACCOUNT_ROOT_MUST_BE_GROUP: '没有上级的科目是根科目，根科目必须是分组。',
-      ACCOUNTING_ACCOUNT_ROOT_TYPE_REQUIRED: '根科目需要根类型（资产、负债、权益、收入或费用）。',
+      ACCOUNTING_ACCOUNT_ROOT_MUST_BE_GROUP:
+        '没有上级的科目是根科目，根科目必须是分组。',
+      ACCOUNTING_ACCOUNT_ROOT_TYPE_REQUIRED:
+        '根科目需要根类型（资产、负债、权益、收入或费用）。',
       ACCOUNTING_ACCOUNT_ROOT_NOT_EDITABLE: '不能编辑、删除或停用根科目。',
       ACCOUNTING_ACCOUNT_NUMBER_TAKEN: '该科目编号已被其他科目使用。',
       ACCOUNTING_ACCOUNT_TYPE_PARENT_ONLY:
@@ -1860,7 +1916,8 @@ const zhCN: AppResource = {
       ACCOUNTING_PE_ACCOUNT_REQUIRED: '请选择科目。',
       ACCOUNTING_PE_ACCOUNT_INVALID: '科目必须是启用的明细科目。',
       ACCOUNTING_PE_ACCOUNT_SAME: '付款账户与收款账户必须不同。',
-      ACCOUNTING_PE_ADVANCE_ACCOUNT_REQUIRED: '请设置公司默认的预收预付科目，或往来方的预收预付科目。',
+      ACCOUNTING_PE_ADVANCE_ACCOUNT_REQUIRED:
+        '请设置公司默认的预收预付科目，或往来方的预收预付科目。',
       ACCOUNTING_PE_ACCOUNT_PARTY_TYPE: '往来科目：客户用应收，供应商用应付。',
       ACCOUNTING_PE_CURRENCY: '科目币种与公司币种不同。',
       ACCOUNTING_PE_AMOUNT_REQUIRED: '请输入金额。',
@@ -1902,7 +1959,8 @@ const zhCN: AppResource = {
       ACCOUNTING_RECON_PARTY_REQUIRED: '请选择要核销的往来单位。',
       ACCOUNTING_RECON_ACCOUNT_REQUIRED: '请选择应收或应付科目。',
       ACCOUNTING_RECON_ACCOUNT_INVALID: '该科目不是应收或应付科目。',
-      ACCOUNTING_RECON_ADVANCE_ACCOUNT_INVALID: '预收/预付科目必须是总账中的明细科目，不能是科目组。',
+      ACCOUNTING_RECON_ADVANCE_ACCOUNT_INVALID:
+        '预收/预付科目必须是总账中的明细科目，不能是科目组。',
       ACCOUNTING_RECON_NO_ALLOCATIONS: '没有分配行。',
       ACCOUNTING_RECON_ALLOCATED_REQUIRED: '请填写大于 0 的分配金额。',
       ACCOUNTING_RECON_PAYMENT_TYPE_INVALID: '付款凭证类型无效。',
@@ -1921,8 +1979,10 @@ const zhCN: AppResource = {
       ACCOUNTING_RECON_INVOICE_PARTY_MISMATCH: '发票属于其他往来单位。',
       ACCOUNTING_RECON_INVOICE_IS_RETURN: '不能向退货发票付款。',
       ACCOUNTING_RECON_INVOICE_EXCEEDS: '分配金额超过发票未结金额。',
-      ACCOUNTING_RECON_NOTE_OUTSTANDING: '他人同时核销了该发票，通知单金额超过未结金额。',
-      ACCOUNTING_RECON_UNRECONCILE_VOUCHER_TYPE: '只能取消核销付款凭证或记账凭证。',
+      ACCOUNTING_RECON_NOTE_OUTSTANDING:
+        '他人同时核销了该发票，通知单金额超过未结金额。',
+      ACCOUNTING_RECON_UNRECONCILE_VOUCHER_TYPE:
+        '只能取消核销付款凭证或记账凭证。',
       ACCOUNTING_RECON_UNRECONCILE_VOUCHER_NOT_FOUND: '找不到凭证。',
       ACCOUNTING_RECON_UNRECONCILE_NOT_APPROVED: '凭证尚未批准。',
       ACCOUNTING_RECON_UNRECONCILE_NO_ALLOCATIONS: '没有选择要取消核销的行。',
@@ -1951,7 +2011,8 @@ const zhCN: AppResource = {
       ACCOUNTING_SI_DEBIT_NOTE_AND_RETURN:
         '一张销售发票不能同时是退货和借项通知单。',
       ACCOUNTING_SI_DUE_DATE_BEFORE_POSTING: '到期日不能早于记账日期。',
-      ACCOUNTING_SI_DUE_DATE_BEYOND_TERMS: '到期日晚于付款条款允许的日期。只有信用管控人员可以超过。',
+      ACCOUNTING_SI_DUE_DATE_BEYOND_TERMS:
+        '到期日晚于付款条款允许的日期。只有信用管控人员可以超过。',
       ACCOUNTING_SI_NEGATIVE_TOTAL: '销售发票的合计不能为负；请改为退货。',
       ACCOUNTING_SI_ACCOUNT_REQUIRED: '请选择应收科目。',
       ACCOUNTING_SI_ACCOUNT_INVALID:
@@ -2010,7 +2071,8 @@ const zhCN: AppResource = {
       ACCOUNTING_SI_ROUND_OFF_OPENING_REQUIRED:
         '请在会计设置中设置期初分录的舍入科目。',
       ACCOUNTING_SI_DISCOUNT_ABOVE_MAX: '折扣超过该物料允许的最高值。',
-      ACCOUNTING_SI_DISCOUNT_ACCOUNT_REQUIRED: '现金折扣或非贸易折扣需要记账的折扣科目。',
+      ACCOUNTING_SI_DISCOUNT_ACCOUNT_REQUIRED:
+        '现金折扣或非贸易折扣需要记账的折扣科目。',
       ACCOUNTING_PI_PARTY_REQUIRED: '请选择供应商。',
       ACCOUNTING_PI_PARTY_DISABLED: '该供应商已停用。',
       ACCOUNTING_PI_PARTY_BLOCKED: '该供应商已被禁止开具采购发票。',
@@ -2018,7 +2080,8 @@ const zhCN: AppResource = {
       ACCOUNTING_PI_DEBIT_NOTE_AND_RETURN:
         '一张采购发票不能同时是退货和借项通知单。',
       ACCOUNTING_PI_DUE_DATE_BEFORE_POSTING: '到期日不能早于记账日期。',
-      ACCOUNTING_PI_DUE_DATE_BEYOND_TERMS: '到期日晚于付款条款允许的日期。只有信用管控人员可以超过。',
+      ACCOUNTING_PI_DUE_DATE_BEYOND_TERMS:
+        '到期日晚于付款条款允许的日期。只有信用管控人员可以超过。',
       ACCOUNTING_PI_NEGATIVE_TOTAL: '采购发票的合计不能为负；请改为退货。',
       ACCOUNTING_PI_ACCOUNT_REQUIRED: '请选择应付科目。',
       ACCOUNTING_PI_ACCOUNT_INVALID:
@@ -3625,7 +3688,8 @@ const zhCN: AppResource = {
         noTemplates: '应用没有内置的科目表模板。',
         accountCount_one: '{{count}} 个科目',
         accountCount_other: '{{count}} 个科目',
-        fileHint: 'CSV 或 Excel(.xlsx)文件,列与示例文件相同(8 列)。每行一个科目。',
+        fileHint:
+          'CSV 或 Excel(.xlsx)文件,列与示例文件相同(8 列)。每行一个科目。',
         chooseFile: '选择文件或拖到这里',
         dropHere: '松开以预览文件',
         changeFile: '换一个文件',
@@ -3669,7 +3733,8 @@ const zhCN: AppResource = {
         file: {
           blank: '文件是空的。',
           headerOnly: '文件只有标题行,没有科目。',
-          columns: '列与示例文件不符:每行必须正好 8 列。请下载示例文件(8 列)对照。',
+          columns:
+            '列与示例文件不符:每行必须正好 8 列。请下载示例文件(8 列)对照。',
           notWorkbook: '该文件不是 Excel 工作簿。',
           type: '只接受 .csv 或 .xlsx 文件。',
         },
@@ -3731,8 +3796,10 @@ const zhCN: AppResource = {
         unlocked: '账簿未关闭',
         lockedText:
           '记账日期为 {{date}} 及以前的单据不能记账或作废。{{role}}角色仍可记账和修改。',
-        lockedNoRole: '记账日期为 {{date}} 及以前的单据不能记账或作废,且没有角色可以豁免。',
-        unlockedText: '尚未关闭任何期间:所有单据都可以记账、修改和作废。点下面的月份即可关闭至该月月底。',
+        lockedNoRole:
+          '记账日期为 {{date}} 及以前的单据不能记账或作废,且没有角色可以豁免。',
+        unlockedText:
+          '尚未关闭任何期间:所有单据都可以记账、修改和作废。点下面的月份即可关闭至该月月底。',
       },
       year: {
         title: '财年 {{name}}',
@@ -3761,7 +3828,8 @@ const zhCN: AppResource = {
       },
       change: {
         title: '更改关账日期',
-        description: '把日期改到更早就是重新开放已关闭的期间,保存前会再次询问。',
+        description:
+          '把日期改到更早就是重新开放已关闭的期间,保存前会再次询问。',
         dateLabel: '关账日期（含当日）',
         dateHint: '留空表示不关账。',
         roleLabel: '可向已关闭期间记账的角色',
@@ -3783,7 +3851,8 @@ const zhCN: AppResource = {
         rangeTitleReopen: '重新开放 {{from}} 至 {{to}}',
         titleClear: '取消关账日期',
         lock: '保存后,日期为 {{from}} 至 {{to}} 的单据不能记账、修改或作废{{except}}。',
-        first: '保存后,日期为 {{to}} 及以前的单据不能记账、修改或作废{{except}}。',
+        first:
+          '保存后,日期为 {{to}} 及以前的单据不能记账、修改或作废{{except}}。',
         reopen: '日期为 {{from}} 至 {{to}} 的单据可以重新记账、修改和作废。',
         clear: '日期为 {{to}} 及以前的单据可以重新记账、修改和作废。',
         except: ',{{role}}角色除外',
@@ -4619,7 +4688,8 @@ const zhCN: AppResource = {
       confirmed: '已确认。',
       withdrawn: '已撤回。',
       queued: '已排队，由后台任务处理。',
-      queuedHint: '超过 100 行。完成或失败会立即在此通知您;超过一分钟则通知到收件箱。',
+      queuedHint:
+        '超过 100 行。完成或失败会立即在此通知您;超过一分钟则通知到收件箱。',
       ...submissionQueue.approvalSubmit,
       failed: '操作未成功，请重试。',
     },

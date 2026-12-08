@@ -1,5 +1,3 @@
-import { registerGuideDictionary } from '@nocobase/app-plugin-foundation/capability-guide';
-
 import permissionAdmin from './permission-admin/vi-VN.js';
 import permissionMatrix from './permission-matrix/vi-VN.js';
 import orgChart from './org-chart/vi-VN.js';
@@ -53,26 +51,16 @@ import * as accountingReports from './accounting-reports/vi-VN.js';
 import * as printWords from './print/vi-VN.js';
 import notificationSettings from './notification-settings/vi-VN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/vi-VN.js';
+import inboxViVN from '../extensions/nocobase-inbox/locales/vi-VN.js';
 import type { AppResource } from './en-US.js';
-import foundationUiViVN from './foundation-guide/plugin-overrides-vi-VN.json' with { type: 'json' };
-import foundationGuideViVN from './foundation-guide/vi-VN.json' with { type: 'json' };
-import { registerUnlistedGuideEntries } from './foundation-guide/unlisted-entries.js';
-import unlistedGuideViVN from './foundation-guide/unlisted-entries-vi-VN.json' with { type: 'json' };
 import systemViVN from './system/vi-VN.js';
-
-// Application change: Foundation's "Features and extensions" guide carries only English and Chinese wording. The
-// patched plugin (patches/@nocobase__app-plugin-foundation@*.patch) reads this English → Vietnamese dictionary; it is
-// registered here so it downloads only with the Vietnamese locale, before the guide renders. See
-// .agents/rules/foundation-guide-i18n.md.
-registerGuideDictionary('vi', foundationGuideViVN);
-// Plugins the guide does not know are named by package; this adds their Vietnamese names and summaries
-// (.agents/rules/foundation-guide-i18n.md#plugins-the-guide-does-not-know). After the dictionary, which it adds to.
-registerUnlistedGuideEntries('vi-VN', unlistedGuideViVN);
 
 const viVN: AppResource = {
   // The template's own copy; see `./en-US.ts`.
   ...systemViVN,
   ...fileUi,
+  // The inbox UI's own copy: the template no longer spreads it from its system copy.
+  ...inboxViVN,
   navigation: {
     ...systemViVN.navigation,
     moduleHome: 'Trang chủ',
@@ -579,7 +567,13 @@ const viVN: AppResource = {
     },
     objectTypes: {
       process: { parameters: 'Tham số quy trình' },
-      accounting: { autoEmailReport: 'Báo cáo gửi tự động', chart: 'Sơ đồ tài khoản', company: 'Công ty', reports: 'Báo cáo', settings: 'Cài đặt kế toán' },
+      accounting: {
+        autoEmailReport: 'Báo cáo gửi tự động',
+        chart: 'Sơ đồ tài khoản',
+        company: 'Công ty',
+        reports: 'Báo cáo',
+        settings: 'Cài đặt kế toán',
+      },
       processDeferredAccounting: 'Xử lý hạch toán trả chậm',
       settings: { selling: 'Cài đặt bán hàng' },
       work: { step: 'Bước phân việc' },
@@ -740,7 +734,10 @@ const viVN: AppResource = {
   // The Sales and Stock catalogs (server/catalogs/types.ts).
   // The shared accounting document frame (client/components/document-form/).
   doc: accountingDoc.messages,
-  accountingInvoice: { ...accountingInvoice.messages, ...catalogMasters.invoiceMessages },
+  accountingInvoice: {
+    ...accountingInvoice.messages,
+    ...catalogMasters.invoiceMessages,
+  },
   accountingOpening: accountingOpening.messages,
   accountingGuards: accountingOpening.guards,
   accountingPayment: accountingPayment.messages,
@@ -892,7 +889,8 @@ const viVN: AppResource = {
       },
       accounting: {
         title: 'Kế toán',
-        description: 'Chứng từ kế toán, công nợ phải thu và phải trả, báo cáo, cùng danh mục sơ đồ tài khoản, trung tâm chi phí và năm tài chính.',
+        description:
+          'Chứng từ kế toán, công nợ phải thu và phải trả, báo cáo, cùng danh mục sơ đồ tài khoản, trung tâm chi phí và năm tài chính.',
       },
       purchasing: {
         title: 'Mua hàng',
@@ -1933,8 +1931,10 @@ const viVN: AppResource = {
       ACCOUNTING_JE_BOTH_SIDES: 'Một dòng không được vừa Nợ vừa Có.',
       ACCOUNTING_ERP_SETTINGS_INVALID: 'Giá trị không hợp lệ.',
       ACCOUNTING_ERP_SETTINGS_REQUIRED: 'Cài đặt này bắt buộc.',
-      ACCOUNTING_ERP_SETTINGS_LINK_NOT_FOUND: 'Bản ghi không tồn tại hoặc đã bị tắt.',
-      ACCOUNTING_ERP_SETTINGS_LINK_NOT_ALLOWED: 'Không dùng được bản ghi này cho cài đặt này.',
+      ACCOUNTING_ERP_SETTINGS_LINK_NOT_FOUND:
+        'Bản ghi không tồn tại hoặc đã bị tắt.',
+      ACCOUNTING_ERP_SETTINGS_LINK_NOT_ALLOWED:
+        'Không dùng được bản ghi này cho cài đặt này.',
       ACCOUNTING_PE_PAYMENT_TYPE_INVALID:
         'Loại thanh toán phải là thu tiền, chi tiền hoặc chuyển tiền nội bộ.',
       ACCOUNTING_PE_PARTY_REQUIRED:
@@ -2015,33 +2015,51 @@ const viVN: AppResource = {
         'Hoá đơn đã có chứng từ thanh toán được duyệt: huỷ chứng từ thanh toán trước.',
       ACCOUNTING_RECON_PARTY_REQUIRED: 'Chọn đối tượng cần đối chiếu.',
       ACCOUNTING_RECON_ACCOUNT_REQUIRED: 'Chọn tài khoản công nợ.',
-      ACCOUNTING_RECON_ACCOUNT_INVALID: 'Tài khoản này không phải tài khoản phải thu hoặc phải trả.',
-      ACCOUNTING_RECON_ADVANCE_ACCOUNT_INVALID: 'Tài khoản ứng trước phải là một tài khoản của sổ cái, không phải tài khoản nhóm.',
+      ACCOUNTING_RECON_ACCOUNT_INVALID:
+        'Tài khoản này không phải tài khoản phải thu hoặc phải trả.',
+      ACCOUNTING_RECON_ADVANCE_ACCOUNT_INVALID:
+        'Tài khoản ứng trước phải là một tài khoản của sổ cái, không phải tài khoản nhóm.',
       ACCOUNTING_RECON_NO_ALLOCATIONS: 'Chưa có dòng phân bổ nào.',
       ACCOUNTING_RECON_ALLOCATED_REQUIRED: 'Nhập số tiền phân bổ lớn hơn 0.',
-      ACCOUNTING_RECON_PAYMENT_TYPE_INVALID: 'Loại chứng từ thanh toán không hợp lệ.',
+      ACCOUNTING_RECON_PAYMENT_TYPE_INVALID:
+        'Loại chứng từ thanh toán không hợp lệ.',
       ACCOUNTING_RECON_INVOICE_TYPE_INVALID: 'Loại hoá đơn không hợp lệ.',
-      ACCOUNTING_RECON_ROW_REQUIRED: 'Dòng phân bổ thiếu chứng từ thanh toán hoặc hoá đơn.',
-      ACCOUNTING_RECON_SAME_VOUCHER: 'Không đối chiếu một chứng từ với chính nó.',
+      ACCOUNTING_RECON_ROW_REQUIRED:
+        'Dòng phân bổ thiếu chứng từ thanh toán hoặc hoá đơn.',
+      ACCOUNTING_RECON_SAME_VOUCHER:
+        'Không đối chiếu một chứng từ với chính nó.',
       ACCOUNTING_RECON_SOURCE_NOT_FOUND: 'Không tìm thấy chứng từ thanh toán.',
-      ACCOUNTING_RECON_SOURCE_NOT_APPROVED: 'Chứng từ thanh toán chưa được duyệt.',
-      ACCOUNTING_RECON_SOURCE_PARTY_MISMATCH: 'Chứng từ thanh toán thuộc đối tượng khác.',
-      ACCOUNTING_RECON_SOURCE_DIRECTION: 'Chứng từ thanh toán đi ngược chiều với hoá đơn.',
+      ACCOUNTING_RECON_SOURCE_NOT_APPROVED:
+        'Chứng từ thanh toán chưa được duyệt.',
+      ACCOUNTING_RECON_SOURCE_PARTY_MISMATCH:
+        'Chứng từ thanh toán thuộc đối tượng khác.',
+      ACCOUNTING_RECON_SOURCE_DIRECTION:
+        'Chứng từ thanh toán đi ngược chiều với hoá đơn.',
       ACCOUNTING_RECON_RETURN_REQUIRED: 'Dòng này phải là hoá đơn trả hàng.',
-      ACCOUNTING_RECON_ENTRY_MODIFIED: 'Chứng từ đã bị người khác sửa: tải lại danh sách rồi làm lại.',
-      ACCOUNTING_RECON_PAYMENT_EXCEEDS: 'Số tiền phân bổ vượt phần chưa phân bổ của chứng từ thanh toán.',
+      ACCOUNTING_RECON_ENTRY_MODIFIED:
+        'Chứng từ đã bị người khác sửa: tải lại danh sách rồi làm lại.',
+      ACCOUNTING_RECON_PAYMENT_EXCEEDS:
+        'Số tiền phân bổ vượt phần chưa phân bổ của chứng từ thanh toán.',
       ACCOUNTING_RECON_INVOICE_NOT_FOUND: 'Không tìm thấy hoá đơn.',
       ACCOUNTING_RECON_INVOICE_NOT_APPROVED: 'Hoá đơn chưa được duyệt.',
       ACCOUNTING_RECON_INVOICE_PARTY_MISMATCH: 'Hoá đơn thuộc đối tượng khác.',
-      ACCOUNTING_RECON_INVOICE_IS_RETURN: 'Không đối chiếu vào hoá đơn trả hàng.',
-      ACCOUNTING_RECON_INVOICE_EXCEEDS: 'Số tiền phân bổ vượt số còn phải thu hoặc phải trả của hoá đơn.',
-      ACCOUNTING_RECON_NOTE_OUTSTANDING: 'Hoá đơn đã được đối chiếu cùng lúc bởi người khác nên giấy báo vượt số còn nợ.',
-      ACCOUNTING_RECON_UNRECONCILE_VOUCHER_TYPE: 'Chỉ bỏ đối chiếu được chứng từ thanh toán hoặc bút toán.',
-      ACCOUNTING_RECON_UNRECONCILE_VOUCHER_NOT_FOUND: 'Không tìm thấy chứng từ.',
+      ACCOUNTING_RECON_INVOICE_IS_RETURN:
+        'Không đối chiếu vào hoá đơn trả hàng.',
+      ACCOUNTING_RECON_INVOICE_EXCEEDS:
+        'Số tiền phân bổ vượt số còn phải thu hoặc phải trả của hoá đơn.',
+      ACCOUNTING_RECON_NOTE_OUTSTANDING:
+        'Hoá đơn đã được đối chiếu cùng lúc bởi người khác nên giấy báo vượt số còn nợ.',
+      ACCOUNTING_RECON_UNRECONCILE_VOUCHER_TYPE:
+        'Chỉ bỏ đối chiếu được chứng từ thanh toán hoặc bút toán.',
+      ACCOUNTING_RECON_UNRECONCILE_VOUCHER_NOT_FOUND:
+        'Không tìm thấy chứng từ.',
       ACCOUNTING_RECON_UNRECONCILE_NOT_APPROVED: 'Chứng từ chưa được duyệt.',
-      ACCOUNTING_RECON_UNRECONCILE_NO_ALLOCATIONS: 'Chưa chọn dòng nào để bỏ đối chiếu.',
-      ACCOUNTING_RECON_UNRECONCILE_NOT_LINKED: 'Chứng từ không còn gắn với hoá đơn này.',
-      ACCOUNTING_RECON_UNRECONCILE_FORBIDDEN: 'Bạn không có quyền bỏ đối chiếu.',
+      ACCOUNTING_RECON_UNRECONCILE_NO_ALLOCATIONS:
+        'Chưa chọn dòng nào để bỏ đối chiếu.',
+      ACCOUNTING_RECON_UNRECONCILE_NOT_LINKED:
+        'Chứng từ không còn gắn với hoá đơn này.',
+      ACCOUNTING_RECON_UNRECONCILE_FORBIDDEN:
+        'Bạn không có quyền bỏ đối chiếu.',
       ...accountingControls.errors,
       ...accountingPeriod.errors,
       ...accountingDimension.errors,
@@ -3852,7 +3870,8 @@ const viVN: AppResource = {
         reconciliationQueueSize: 'Số phiếu đối trừ khởi chạy mỗi lần',
         enablePartyMatching: 'Khớp giao dịch ngân hàng theo đối tác',
         enableFuzzyMatching: 'Khớp cả diễn giải gần giống',
-        automaticallyRunRulesOnUnreconciledTransactions: 'Chạy quy tắc cho mỗi giao dịch mới',
+        automaticallyRunRulesOnUnreconciledTransactions:
+          'Chạy quy tắc cho mỗi giao dịch mới',
         transferMatchDays: 'Số ngày tìm giao dịch chuyển khoản',
       },
     },
@@ -3996,8 +4015,7 @@ const viVN: AppResource = {
       loaded: 'Đã nạp sơ đồ tài khoản',
       result: {
         main: 'Đã nạp {{accounts}} tài khoản và {{costCenters}} trung tâm chi phí.',
-        defaultsSet_one:
-          'Đã điền {{count}} tài khoản mặc định ở tab Công ty.',
+        defaultsSet_one: 'Đã điền {{count}} tài khoản mặc định ở tab Công ty.',
         defaultsSet_other:
           'Đã điền {{count}} tài khoản mặc định ở tab Công ty.',
         defaultsMissing: 'Chưa đặt được tài khoản mặc định: {{list}}.',
@@ -4083,7 +4101,8 @@ const viVN: AppResource = {
         body: 'Ngày khoá sổ lùi từ {{saved}} về {{draft}}. Người có quyền sửa chứng từ sẽ ghi, sửa, huỷ được chứng từ ngày {{from}} đến {{to}}.',
         bodyClear:
           'Ngày khoá sổ {{saved}} sẽ bị bỏ. Người có quyền sửa chứng từ sẽ ghi, sửa, huỷ được chứng từ ngày {{to}} trở về trước.',
-        again: 'Muốn khoá lại thì đặt lại ngày {{saved}}. Lần đổi này được ghi vào Nhật ký.',
+        again:
+          'Muốn khoá lại thì đặt lại ngày {{saved}}. Lần đổi này được ghi vào Nhật ký.',
         keep: 'Giữ khoá',
         confirmMonths: 'Mở lại tháng {{months}}',
         confirm: 'Mở lại kỳ',
@@ -4935,7 +4954,8 @@ const viVN: AppResource = {
       confirmed: 'Đã xác nhận.',
       withdrawn: 'Đã rút lại.',
       queued: 'Đã xếp hàng, việc nền sẽ làm.',
-      queuedHint: 'Phiếu hơn 100 dòng. Xong hay lỗi đều được báo ngay tại đây; quá một phút thì báo trong Hộp thư.',
+      queuedHint:
+        'Phiếu hơn 100 dòng. Xong hay lỗi đều được báo ngay tại đây; quá một phút thì báo trong Hộp thư.',
       ...submissionQueue.approvalSubmit,
       failed: 'Chưa thực hiện được. Thử lại.',
     },
@@ -5487,7 +5507,8 @@ const viVN: AppResource = {
     guide: {
       noConnections:
         'Trang này liệt kê các kết nối cơ sở dữ liệu khai báo trong cấu hình của ứng dụng.',
-      noTables: 'Kết nối này truy cập được nhưng chưa có bảng hay khung nhìn nào.',
+      noTables:
+        'Kết nối này truy cập được nhưng chưa có bảng hay khung nhìn nào.',
       noFields: 'Định nghĩa của bảng này không khai báo trường nào.',
       selectTableTitle: 'Chọn một bảng',
       tablesNoMatch: 'Không có tên hay tiêu đề bảng nào chứa “{{query}}”.',
@@ -5631,7 +5652,8 @@ const viVN: AppResource = {
         'Đã gửi thư cho {{sent}} trong {{count}} địa chỉ. Liên kết bên dưới để gửi riêng khi cần.',
       result: {
         sent: 'Đã gửi email.',
-        notSent: 'Chưa gửi được email. Chép liên kết và gửi riêng cho người này.',
+        notSent:
+          'Chưa gửi được email. Chép liên kết và gửi riêng cho người này.',
         closed: 'Lời mời vừa bị đóng ở nơi khác, không có liên kết.',
         existing: 'Đã có tài khoản, không gửi lời mời.',
         openProfile: 'Mở hồ sơ',
@@ -5716,7 +5738,8 @@ const viVN: AppResource = {
         INVITATION_CLOSED:
           'Lời mời này đã đóng (đã nhận hoặc đã thu hồi). Tải lại danh sách.',
         INVITATION_NOT_FOUND: 'Không còn lời mời này. Tải lại danh sách.',
-        INVITATION_LINK_FORBIDDEN: 'Chỉ người gửi lời mời mới lấy được liên kết.',
+        INVITATION_LINK_FORBIDDEN:
+          'Chỉ người gửi lời mời mới lấy được liên kết.',
         INVALID_INVITATION: 'Có địa chỉ hoặc ngôn ngữ không hợp lệ.',
       },
     },
@@ -6083,6 +6106,47 @@ const viVN: AppResource = {
   // One word for one action on the Users page: "Tắt"/"Bật", as everywhere else in the application.
   settings: {
     ...systemViVN.settings,
+    // Application change (template 2.0.0-beta.11): keys the template's settings copy no longer carries but the
+    // application's Users and Permission pages still read. See .agents/rules/users-permissions.md.
+    notificationManagementDescription:
+      'Xem các mẫu thông báo đã đăng ký và bản xem trước nội dung tổng hợp.',
+    notificationTemplates: 'Mẫu thông báo',
+    notificationManagement: 'Quản lý thông báo',
+    roleFilterIncomplete:
+      'Chọn cả phạm vi vai trò và vai trò, hoặc bỏ các bộ lọc.',
+    backToSource: 'Quay lại trang trước',
+    roleFilter: 'Lọc theo vai trò',
+    allRoles: 'Tất cả vai trò',
+    assignedRoles: 'Vai trò đã gán',
+    passwordPolicy: 'Mật khẩu không đáp ứng chính sách mật khẩu hiện tại.',
+    home: {
+      ...systemViVN.settings.home,
+      description:
+        'Tài khoản, quyền, cấu hình nghiệp vụ và các khả năng hệ thống đều ở đây.',
+    },
+    categories: {
+      account: 'Tài khoản và quyền',
+      business: 'Cấu hình nghiệp vụ',
+      ai: 'AI',
+      system: 'Hệ thống',
+    },
+    usersDescription: 'Quản lý tài khoản, quyền truy cập và phiên đăng nhập.',
+    userSearch: 'Tìm theo tên, tên đăng nhập hoặc email',
+    editUser: 'Sửa người dùng',
+    noRoleAccess:
+      'Người dùng này vẫn đăng nhập và dùng các chức năng tài khoản cơ bản được. Không có quyền nghiệp vụ nào được cấp qua vai trò.',
+    noAssignedRoles: 'Chưa gán vai trò',
+    selectRoles: 'Chọn vai trò',
+    searchRoles: 'Tìm vai trò',
+    noRolesFound: 'Không tìm thấy vai trò.',
+    disableHint:
+      'Người dùng này sẽ không đăng nhập được và các phiên hiện có sẽ kết thúc.',
+    enableHint: 'Người dùng này sẽ đăng nhập lại được.',
+    revokeTitle: 'Thu hồi các phiên của "{{name}}"?',
+    revokeHint: 'Người dùng này sẽ phải đăng nhập lại.',
+    revokeRoleTitle: 'Thu hồi vai trò của "{{name}}"?',
+    revokeRoleHint: 'Quyền được cấp qua các vai trò trong danh sách sẽ bị gỡ.',
+    invalidEmail: 'Hãy nhập địa chỉ email hợp lệ',
     assignRole: 'Gán vai trò',
     key: 'Mã',
     enable: 'Bật',
@@ -6090,7 +6154,7 @@ const viVN: AppResource = {
     disableTitle: 'Tắt tài khoản "{{name}}"?',
     enableTitle: 'Bật lại tài khoản "{{name}}"?',
     userActionSaved: {
-      ...systemViVN.settings.userActionSaved,
+      revokeSessions: 'Đã thu hồi các phiên đăng nhập của "{{name}}"',
       disable: 'Đã tắt tài khoản "{{name}}"',
       enable: 'Đã bật lại tài khoản "{{name}}"',
     },
@@ -6392,11 +6456,13 @@ const viVN: AppResource = {
       recipients: 'Người đã bấm duyệt hoặc huỷ',
       finished: {
         name: 'Duyệt hoặc huỷ chạy nền xong',
-        trigger: 'Một phiếu hơn 100 dòng đã được duyệt hoặc huỷ xong ở chế độ chạy nền',
+        trigger:
+          'Một phiếu hơn 100 dòng đã được duyệt hoặc huỷ xong ở chế độ chạy nền',
       },
       failed: {
         name: 'Duyệt hoặc huỷ chạy nền bị lỗi',
-        trigger: 'Một phiếu hơn 100 dòng không duyệt hoặc huỷ được ở chế độ chạy nền',
+        trigger:
+          'Một phiếu hơn 100 dòng không duyệt hoặc huỷ được ở chế độ chạy nền',
       },
       variables: {
         action: 'Thao tác (Duyệt hoặc Huỷ)',
@@ -6851,9 +6917,6 @@ const viVN: AppResource = {
         passwordTooShort: 'Mật khẩu cần ít nhất {{min}} ký tự.',
       },
     },
-    // Owner rule (2026-11-20): technical terms such as agent, collection and provider stay English. These are the
-    // Foundation interface keys whose shipped Vietnamese translated them.
-    '@nocobase/app-plugin-foundation': foundationUiViVN,
   },
 };
 

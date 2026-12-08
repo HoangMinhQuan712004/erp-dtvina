@@ -1,10 +1,11 @@
 import foundation from '@nocobase/app-plugin-foundation/client';
-import applicationManifest from '../package.json' with { type: 'json' };
 import restrictionRules from '@nocobase/app-plugin-authz-restriction-rules/client';
 import {
+  defineClientPlugin,
   defineClientPlugins,
   type AppClientPlugins,
 } from '@nocobase/app-client/plugins';
+import auditLocales from '@nocobase/audit/locales';
 import apiKeys from '@nocobase/app-plugin-api-keys/client';
 import authentication from '@nocobase/app-plugin-authentication/client';
 import authorization from '@nocobase/app-plugin-authorization/client';
@@ -17,27 +18,49 @@ import scheduler from '@nocobase/app-plugin-scheduler/client';
 import file from '@nocobase/app-plugin-file/client';
 import notificationWebPush from '@nocobase/app-plugin-notification-web-push/client';
 
+const auditLabels = defineClientPlugin({
+  packageName: '@nocobase/audit',
+  locales: auditLocales,
+});
+
+/**
+ * Application change (template 2.0.0-beta.11): the Users plugin registers its User management pages under
+ * `/settings/users` and has no option to leave them out. The application keeps its own Người dùng pages at the same path
+ * (`pages/settings/routes.ts`, whose page ids stored grants refer to), so the plugin keeps its invitation page,
+ * providers and locales but not its System settings routes. See `.agents/rules/users-permissions.md`.
+ */
+function usersWithoutManagementPages(): ReturnType<typeof users> {
+  const registration = users();
+  return {
+    ...registration,
+    routes: registration.routes.filter(
+      (contribution) => contribution.parent !== 'systemSettings',
+    ),
+  };
+}
+
 // Array order is contribution order. A plugin is enabled by appearing in this
 // list; removing its entry and its import disables it.
 const clientPlugins: AppClientPlugins = defineClientPlugins([
   authentication(),
-  authorization(),
+  // Application change: the application's own Vai trò page (matrix of document types per role) replaces the plugin's
+  // Roles and permissions pages, at the same path and page ids as before (`pages/settings/routes.ts`).
+  authorization({ routes: false }),
   restrictionRules(),
   databaseExplorer(),
-  users(),
+  usersWithoutManagementPages(),
   apiKeys(),
   i18n(),
-  notificationInApp(),
-  notification(),
+  auditLabels(),
+  // Application change: the application's own Hộp thư page (`/inbox`, the 5-second approval window, bulk approve) and
+  // header bell (`client/header-actions.ts`) replace the plugin's. See `.agents/rules/inbox.md`.
+  notificationInApp({ inboxRoute: false, headerButton: false }),
+  // Application change: the application's own Thông báo module (System settings, `pages/settings/notifications`)
+  // replaces the plugin's settings page; the person's preferences page stays the plugin's.
+  notification({ settingsPage: false }),
   file(),
   scheduler(),
-  // The manifest is what the capability guide lists: every plugin this application declares.
-  foundation({
-    settingsGroup: true,
-    manifest: applicationManifest,
-    guideSettingsPath: '/settings',
-    navigation: false,
-  }),
+  foundation(),
   notificationWebPush(),
 ]);
 

@@ -1,6 +1,8 @@
 import { FileSpreadsheetIcon, History, SlidersHorizontal } from 'lucide-react';
 import {
   defineAppRoutes,
+  defineSystemSettingsRoutes,
+  SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 
@@ -47,8 +49,14 @@ const excelRoutes: AppClientRouteContribution = defineAppRoutes([
     breadcrumb: { title: 'excel.import.titlePlain' },
     componentLoader: () => import('./import.js'),
   },
+]);
+
+/** System settings → Nhập và xuất Excel (the module group; joins the System category). */
+export const excelSettingsRoutes: AppClientRouteContribution =
+  defineSystemSettingsRoutes([
   {
-    parent: 'settingsSystem',
+    parent: SYSTEM_SETTINGS_CATEGORIES.system,
+    kind: 'module',
     name: 'excelAdmin',
     // Module tone (docs/design/visual-language.md): teal, as the personal page.
     navigation: withTone({

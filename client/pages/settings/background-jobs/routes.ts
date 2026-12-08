@@ -1,6 +1,7 @@
 import { ServerCogIcon } from 'lucide-react';
 import {
-  defineAppRoutes,
+  defineSystemSettingsRoutes,
+  SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 
@@ -17,9 +18,9 @@ const READ = {
  * on view is `?backend=` on the page; a queue's failed jobs are a drawer over it (`failed?backend=&queue=`), so Back
  * closes it and a link opens it. Retrying needs `jobs.backend` › retry, which the drawer checks and the server enforces.
  */
-const backgroundJobsRoutes: AppClientRouteContribution = defineAppRoutes([
+const backgroundJobsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
   {
-    parent: 'settingsSystem',
+    parent: SYSTEM_SETTINGS_CATEGORIES.system,
     name: 'backgroundJobs',
     path: '/background-jobs',
     auth: 'required',

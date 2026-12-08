@@ -27,6 +27,9 @@ const settings = {
 
   permissionManagement: 'Quản lý quyền',
   defaultAccess: {
+    kindBusiness: 'thao tác nghiệp vụ',
+    kindTable: 'bảng dữ liệu',
+    kindLabel: '{{title}} ({{kind}})',
     noResourcesShort: 'Không có đối tượng nào để cấu hình',
     scopeInvalid:
       'Chọn một phạm vi dữ liệu hợp lệ hoặc hoàn tất điều kiện lọc của nó.',
@@ -273,6 +276,94 @@ const settings = {
       $empty: 'Trống',
       $notEmpty: 'Không trống',
     },
+  },
+  workflows: {
+    title: 'Quản lý workflow',
+    description: 'Xem định nghĩa workflow và lịch sử chạy.',
+    definitions: 'Định nghĩa',
+    executions: 'Lượt chạy',
+    managementHint:
+      'Trong kho mã của dự án, hãy nói với Agent workflow bạn muốn tạo, sửa hoặc xoá.',
+    documentation: 'Xem tài liệu',
+    emptyExecutions: 'Chưa ghi nhận lượt chạy workflow nào.',
+  },
+  back: 'Quay lại',
+  navigation: 'Điều hướng cài đặt',
+  personal: {
+    title: 'Cài đặt cá nhân',
+    navigation: 'Điều hướng cài đặt cá nhân',
+    empty: 'Chưa có cài đặt cá nhân nào.',
+    appearance: {
+      title: 'Tuỳ chọn',
+      description:
+        'Cùng lựa chọn Ngôn ngữ và Giao diện trong menu tài khoản; chỉ áp dụng cho bạn trên trình duyệt này.',
+    },
+  },
+  copyOfRole: '{{name}} (bản sao)',
+  selectRole: 'Chọn một vai trò',
+  duplicateRole: 'Nhân bản thành vai trò mới',
+  discardChanges: 'Bỏ thay đổi',
+  unrestrictedRole: 'Toàn quyền',
+  openPage: 'Mở trang',
+  escalation: {
+    roles:
+      'Ai tạo hoặc sửa được vai trò thì cấp được cho bất kỳ vai trò nào, kể cả vai trò của chính mình, mọi quyền. Máy chủ không giới hạn họ trong các quyền họ đang có, nên chỉ cấp quyền này cho quản trị viên đáng tin.',
+    users:
+      'Gán vai trò cho người dùng là cấp cho họ mọi thứ vai trò đó cho phép, kể cả vai trò quản trị. Chỉ cấp quyền này cho quản trị viên đáng tin.',
+  },
+  permissionEditor: {
+    menusTab: 'Menu',
+    objectsTab: 'Đối tượng nghiệp vụ',
+    settingsTab: 'Cài đặt hệ thống',
+    tabCount: '{{count}} / {{total}}',
+    noMenus: 'Không có menu',
+    emptyPage:
+      '“{{menu}}” đã được chọn, nhưng vai trò này chưa xem được {{object}}, nên trang mở ra trống.',
+    openView: 'Bật “{{action}}”',
+    opensWith: 'Hiện cùng với “{{action}}”',
+    attention_one: '{{count}} menu cần xem lại',
+    attention_other: '{{count}} menu cần xem lại',
+    objects: 'Đối tượng nghiệp vụ',
+    search: 'Tìm đối tượng hoặc thao tác',
+    clearSearch: 'Xoá tìm kiếm',
+    noResults: 'Không có đối tượng hoặc thao tác khớp',
+    empty: 'Không có đối tượng nghiệp vụ nào để cấu hình',
+    objectEnabled: 'Bật {{enabled}} trên {{total}}',
+    objectOff: 'Tắt',
+    enableAll: 'Bật tất cả',
+    viewOnly: 'Chỉ xem',
+    disableAll: 'Tắt tất cả',
+    sameAsView: 'Như quyền xem ({{scope}})',
+    sameAsObjectView: 'Như quyền xem {{object}} ({{scope}})',
+    needsView: 'Cần quyền xem {{object}}',
+    scopeFor: 'Phạm vi dữ liệu của {{action}}',
+    scopeForSlot: '{{action}}: {{scope}}',
+    managed: 'Do ứng dụng quản lý',
+    unrestrictedTitle: 'Toàn quyền (không giới hạn)',
+    unrestrictedDescription:
+      'Vai trò này mở được mọi menu và làm được mọi thao tác trên mọi dữ liệu. Không có gì để đặt.',
+    confirmDisable_one:
+      'Tắt {{actions}} cũng tắt {{dependents}}, vì nó cần quyền này.',
+    confirmDisable_other:
+      'Tắt {{actions}} cũng tắt {{dependents}}, vì chúng cần quyền này.',
+    confirm: 'Tắt',
+    dismiss: 'Bỏ qua',
+    noticeScopeReset_one: '{{actions}} lại theo phạm vi xem ({{view}}).',
+    noticeScopeReset_other: '{{actions}} lại theo phạm vi xem ({{view}}).',
+    noticeAutoEnabled: 'Đã bật thêm {{actions}}, vì thao tác này cần.',
+    noticeStaysOff: '{{action}} vẫn tắt.',
+    noticeTurnOnFirst_one:
+      'Cần {{actions}}, quyền này không bao giờ tự bật. Hãy bật nó trước.',
+    noticeTurnOnFirst_other:
+      'Cần {{actions}}, các quyền này không bao giờ tự bật. Hãy bật chúng trước.',
+    noticeManagedRequirement_one:
+      'Cần {{actions}}, do ứng dụng quản lý nên không bật được ở đây.',
+    noticeManagedRequirement_other:
+      'Cần {{actions}}, do ứng dụng quản lý nên không bật được ở đây.',
+    noticeManagedDependent_one:
+      'Chưa tắt gì: {{actions}} do ứng dụng quản lý và cần quyền này.',
+    noticeManagedDependent_other:
+      'Chưa tắt gì: {{actions}} do ứng dụng quản lý và cần quyền này.',
   },
   recordScope: 'Phạm vi bản ghi',
   levelFor: 'Phạm vi cho {{name}}',

@@ -1,6 +1,6 @@
 import { Boxes, Calculator, Settings2, ShoppingBag, ShoppingCart } from 'lucide-react';
 import {
-  defineAppRoutes,
+  defineSystemSettingsRoutes,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 
@@ -16,9 +16,10 @@ const SETTINGS_READ = {
  * System settings → Cài đặt chung: System Settings, Selling Settings, Buying Settings and Stock Settings of ERPNext/Frappe
  * (docs/design/catalogs.md, "Cài đặt"), four tabs under the settings item `accounting.settings`.
  */
-const generalSettingsRoutes: AppClientRouteContribution = defineAppRoutes([
+const generalSettingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
   {
     parent: 'settingsBusiness',
+    kind: 'module',
     name: 'generalSettings',
     navigation: withTone({
       title: 'generalSettings.title',

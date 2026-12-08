@@ -17,9 +17,12 @@ export const pagePermissionTitles: PagePermissionTitles = {
   accountingPeriodClosingsRecord: 'accountingClosing.title',
   // The add form and the drawer of the allocation, the two reposts and the ledger merge share their list's grant.
   accountingCostCenterAllocationsNew: 'accounting.costCenterAllocation.title',
-  accountingCostCenterAllocationsRecord: 'accounting.costCenterAllocation.title',
-  accountingRepostAccountingLedgersNew: 'accounting.repostAccountingLedger.title',
-  accountingRepostAccountingLedgersRecord: 'accounting.repostAccountingLedger.title',
+  accountingCostCenterAllocationsRecord:
+    'accounting.costCenterAllocation.title',
+  accountingRepostAccountingLedgersNew:
+    'accounting.repostAccountingLedger.title',
+  accountingRepostAccountingLedgersRecord:
+    'accounting.repostAccountingLedger.title',
   accountingRepostPaymentLedgersNew: 'accounting.repostPaymentLedger.title',
   accountingRepostPaymentLedgersRecord: 'accounting.repostPaymentLedger.title',
   accountingUnreconcilePaymentsNew: 'accounting.unreconcilePayment.title',
@@ -37,7 +40,8 @@ export const pagePermissionTitles: PagePermissionTitles = {
   accountingAssetMovementsNew: 'accounting.assetMovement.title',
   accountingAssetMovementsRecord: 'accounting.assetMovement.title',
   accountingAssetValueAdjustmentsNew: 'accounting.assetValueAdjustment.title',
-  accountingAssetValueAdjustmentsRecord: 'accounting.assetValueAdjustment.title',
+  accountingAssetValueAdjustmentsRecord:
+    'accounting.assetValueAdjustment.title',
   accountingAssetRepairsNew: 'accounting.assetRepair.title',
   accountingAssetRepairsRecord: 'accounting.assetRepair.title',
   accountingAssetCapitalizationsNew: 'accounting.assetCapitalization.title',
@@ -58,8 +62,10 @@ export const pagePermissionTitles: PagePermissionTitles = {
   accountingBankGuaranteesRecord: 'accounting.bankGuarantee.title',
   accountingBudgetsNew: 'accounting.budget.title',
   accountingBudgetsRecord: 'accounting.budget.title',
-  accountingAutoReconciliationsNew: 'accounting.processPaymentReconciliation.title',
-  accountingAutoReconciliationsRecord: 'accounting.processPaymentReconciliation.title',
+  accountingAutoReconciliationsNew:
+    'accounting.processPaymentReconciliation.title',
+  accountingAutoReconciliationsRecord:
+    'accounting.processPaymentReconciliation.title',
   // A bank transaction's drawer over the reconciliation shares its grant.
   accountingBankReconciliationRecord: 'accountingBank.recon.title',
   // A payment entry's add form and drawer share their list's grant.

@@ -1,5 +1,6 @@
 import {
-  defineAppRoutes,
+  defineSystemSettingsRoutes,
+  SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 import { GitBranch, History, UserRoundCheck, Workflow } from 'lucide-react';
@@ -20,9 +21,10 @@ const allowed = (action: string) =>
  * uses the settings module frame's route tabs instead, so Luồng duyệt and Uỷ quyền sit beside them with their own
  * permissions (recorded in .agents/rules/process.md).
  */
-const processRoutes: AppClientRouteContribution = defineAppRoutes([
+const processRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
   {
-    parent: 'settingsSystem',
+    parent: SYSTEM_SETTINGS_CATEGORIES.automation,
+    kind: 'module',
     name: 'processManagement',
     navigation: withTone({
       title: 'process.admin.title',

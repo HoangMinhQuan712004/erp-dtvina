@@ -6,7 +6,8 @@ import {
   TagsIcon,
 } from 'lucide-react';
 import {
-  defineAppRoutes,
+  defineSystemSettingsRoutes,
+  SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 
@@ -23,9 +24,10 @@ const MANAGE = {
  * `manage` (the Nhật ký tab also the audit trail's read). Printing itself has no page: it is the "In" screen opened from
  * a record, a list or a report.
  */
-const printRoutes: AppClientRouteContribution = defineAppRoutes([
+const printRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
   {
-    parent: 'settingsSystem',
+    parent: SYSTEM_SETTINGS_CATEGORIES.system,
+    kind: 'module',
     name: 'printAdmin',
     navigation: withTone({
       title: 'print.admin.title',

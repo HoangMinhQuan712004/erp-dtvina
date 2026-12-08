@@ -3,6 +3,8 @@ import {
   ApiClientError,
   getAvatarInitials,
   useApiClient,
+  useClientApplication,
+  usePersonalSettingsNavigation,
   useToaster,
   type ApiClient,
 } from '@nocobase/app-client';
@@ -18,6 +20,7 @@ import {
   FileSpreadsheet,
   ListChecks,
   LogOut,
+  UserCog,
   UserRound,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
@@ -114,6 +117,11 @@ export function UserMenu(): ReactElement {
   const resolveError = useAuthenticationErrorResolver();
   const api = useApiClient();
   const appBase = useHref('/');
+  const { open: openPersonalSettings } = usePersonalSettingsNavigation();
+  const { config, runtime } = useClientApplication();
+  const hasPersonalSettings = runtime.routes.some(
+    (route) => route.surface === 'personalSettings',
+  );
 
   const name =
     identity?.fullName ||
@@ -185,6 +193,23 @@ export function UserMenu(): ReactElement {
           </>
         ) : (
           <>
+            {/* Personal settings come first (template 2.0.0-beta.11); Language and Theme stay below as shortcuts to the
+            same preferences. */}
+            {hasPersonalSettings && (
+              <DropdownMenuItem
+                className='gap-2'
+                onClick={() => {
+                  openPersonalSettings(
+                    config.get('personalSettings.openMode') === 'dialog'
+                      ? 'dialog'
+                      : 'page',
+                  );
+                }}
+              >
+                <UserCog className='size-4' />
+                {t('settings.personal.title')}
+              </DropdownMenuItem>
+            )}
             <LanguageSwitcher
               onOpen={isMobile ? () => setPanel('language') : undefined}
             />

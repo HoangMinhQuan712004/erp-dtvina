@@ -1,3 +1,4 @@
+import { AppLayoutProviders } from '@nocobase/app-client';
 import { useSyncServerLocale } from '@nocobase/app-plugin-i18n/client';
 import {
   useInboxRefresh,
@@ -16,6 +17,7 @@ import {
 } from '#components/command-palette';
 import { SETTINGS_HOME } from '#lib/navigation-transform';
 import { ReturnFocus } from '#lib/return-focus';
+import { isPersonalSettingsPath } from '../routing/settings-shell.js';
 import { routeTone } from '#lib/module-tone';
 
 import { RouteTreeProvider } from '../routing/route-context.js';
@@ -32,6 +34,7 @@ import {
 import { HeaderActions } from './components/header-actions.js';
 import { ModuleRail } from './components/module-rail.js';
 import { NavigationMenu } from './components/navigation-menu.js';
+import { PersonalSettingsIdentity } from './components/personal-settings-identity.js';
 import {
   PhoneNavigation,
   type PhoneNavigationCurrent,
@@ -44,6 +47,7 @@ import {
   splitShellNavigation,
 } from './module-navigation.js';
 import {
+  buildPersonalSettingsNavigation,
   buildSettingsCatalog,
   matchRouteTree,
   routeKey,
@@ -153,8 +157,35 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
     [settingsItems, settingsSelectedKey],
   );
   const settingsTier = settingsEntry ? settingsNavigation : undefined;
+  // Application change (template 2.0.0-beta.11): the person's own settings (`/me`) take the second tier too, with the
+  // person's identity above their menu; the rail keeps no module selected there.
+  const inPersonalSettings =
+    isPersonalSettingsPath(pathname) &&
+    routes.some((route) => route.surface === 'personalSettings');
+  const personalItems = useMemo(
+    () =>
+      inPersonalSettings && !loading
+        ? buildPersonalSettingsNavigation(routes, denied)
+        : [],
+    [inPersonalSettings, loading, routes, denied],
+  );
+  const personalTier = useMemo(
+    () =>
+      personalItems.length > 0
+        ? {
+            items: personalItems,
+            selectedKey: selectedNavigationId(
+              routes,
+              pathname,
+              denied,
+              personalItems,
+            ),
+          }
+        : undefined,
+    [personalItems, routes, pathname, denied],
+  );
   const settingsTitle = settingsEntry?.route.navigation?.title ?? '';
-  const secondary = Boolean(activeModule ?? settingsTier);
+  const secondary = Boolean(activeModule ?? settingsTier ?? personalTier);
 
   // Application change (phone navigation, .agents/rules/shell.md#phone-navigation): below 768px the sheet has the
   // desktop's two tiers, a list of modules that drills into one module's pages, instead of every page in one list.
@@ -208,7 +239,9 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
     ? tModule(moduleTitle, { defaultValue: moduleTitle })
     : settingsTier
       ? t(settingsTitle, { defaultValue: settingsTitle })
-      : '';
+      : personalTier
+        ? t('settings.personal.title')
+        : '';
   const moduleElement = useMemo(
     () =>
       activeModule
@@ -234,14 +267,30 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
                 />
               ),
             }
-          : undefined,
+          : personalTier
+            ? {
+                title: moduleMenuTitle,
+                menu: (
+                  <>
+                    <PersonalSettingsIdentity />
+                    <NavigationMenu
+                      items={personalTier.items}
+                      label={t('settings.personal.navigation')}
+                      selectedKey={personalTier.selectedKey}
+                    />
+                  </>
+                ),
+              }
+            : undefined,
     [
       activeModule,
+      personalTier,
       moduleMenuTitle,
       moduleHome,
       navigationLabel,
       selectedKey,
       settingsTier,
+      t,
     ],
   );
   const phoneElement = useMemo(
@@ -261,67 +310,66 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
 
   return (
     // The shell owns the business route tree used by its pages and navigation.
-    <RouteTreeProvider routes={routes} access={access}>
-      {/* Frappe's `notify` of a background submit or cancel: a request that ended within a minute shows here at once. */}
-      <SubmissionQueueNotices />
-      {/* Application change (phase 6l, docs/design/sidebar.md "Tìm kiếm chung"): global search. The palette reads the
+    // The plugins' layout providers (such as the Agent panel's) wrap all of it (template 2.0.0-beta.11).
+    <AppLayoutProviders>
+      <RouteTreeProvider routes={routes} access={access}>
+        {/* Frappe's `notify` of a background submit or cancel: a request that ended within a minute shows here at once. */}
+        <SubmissionQueueNotices />
+        {/* Application change (phase 6l, docs/design/sidebar.md "Tìm kiếm chung"): global search. The palette reads the
           route tree and page access above, so it lists the pages the menu does; the rail and the phone header open it,
           as does Ctrl+K anywhere below. See .agents/rules/shell.md#global-search. */}
-      <CommandPaletteProvider>
-        <PageBreadcrumbProvider>
-          <AppSidebarProvider secondary={secondary}>
-            {/* Application change: the template's sidebar footer (`AppSidebarFooter`: "AI + NocoBase", the slogan and the
+        <CommandPaletteProvider>
+          <PageBreadcrumbProvider>
+            <AppSidebarProvider secondary={secondary}>
+              {/* Application change: the template's sidebar footer (`AppSidebarFooter`: "AI + NocoBase", the slogan and the
               version) is removed at the owner's request. See .agents/rules/shell.md#sidebar-footer. */}
-            <AppSidebar
-              label={navigationLabel}
-              rail={railElement}
-              module={moduleElement}
-              phone={phoneElement}
-            />
-            <div className='flex min-w-0 flex-1 flex-col'>
-              {/* Below 768px the gaps are tighter (2026-11-22, phone header): every control there is a 44px target with
+              <AppSidebar
+                label={navigationLabel}
+                rail={railElement}
+                module={moduleElement}
+                phone={phoneElement}
+              />
+              <div className='flex min-w-0 flex-1 flex-col'>
+                {/* Below 768px the gaps are tighter (2026-11-22, phone header): every control there is a 44px target with
                   its own padding, and the page title needs the width. See .agents/rules/shell.md#phone-navigation. */}
-              <LayoutHeader className='sticky top-0 z-40 justify-between gap-1 md:gap-3'>
-                {/* Takes the header's free width, so the trail can measure whether every level fits (tablet layout). */}
-                <div className='flex min-w-0 flex-1 items-center md:gap-2'>
-                  <AppSidebarToggle
-                    secondary={secondary}
-                    phone={phoneCurrent}
-                  />
-                  {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`).
+                <LayoutHeader className='sticky top-0 z-40 justify-between gap-1 md:gap-3'>
+                  {/* Takes the header's free width, so the trail can measure whether every level fits (tablet layout). */}
+                  <div className='flex min-w-0 flex-1 items-center md:gap-2'>
+                    <AppSidebarToggle
+                      secondary={secondary}
+                      phone={phoneCurrent}
+                    />
+                    {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`).
                       On a phone the module's name sits over the page title (phone navigation). */}
-                  <Breadcrumbs denied={denied} caption={placeName} />
-                </div>
-                <div className='flex shrink-0 items-center md:gap-1'>
-                  <CommandPaletteButton />
-                  <HeaderActions
-                    inbox={
-                      inboxRoute ? { path: inboxRoute.path, unread } : undefined
-                    }
-                  />
-                </div>
-              </LayoutHeader>
-              {/* Application change (.agents/rules/inbox.md, "Focus and Esc after a record"): closing a record opened from
+                    <Breadcrumbs denied={denied} caption={placeName} />
+                  </div>
+                  <div className='flex shrink-0 items-center md:gap-1'>
+                    <CommandPaletteButton />
+                    <HeaderActions />
+                  </div>
+                </LayoutHeader>
+                {/* Application change (.agents/rules/inbox.md, "Focus and Esc after a record"): closing a record opened from
                 elsewhere puts focus back on the row that opened it, or on this region when that row is gone. */}
-              <ReturnFocus />
-              <main
-                tabIndex={-1}
-                className='app-brand-surface relative isolate min-w-0 flex-1 overflow-hidden outline-none'
-              >
-                {/* Application change: the template's faint NocoBase watermark (`BrandWatermark`) is removed from the
+                <ReturnFocus />
+                <main
+                  tabIndex={-1}
+                  className='app-brand-surface relative isolate min-w-0 flex-1 overflow-hidden outline-none'
+                >
+                  {/* Application change: the template's faint NocoBase watermark (`BrandWatermark`) is removed from the
                   page background at the owner's request. See .agents/rules/shell.md#brand-watermark. */}
-                {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
+                  {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
             moved by the page's scrolling nor stretched by its height. */}
-                <div className='h-full overflow-y-auto'>
-                  <RouteLeaveBoundary hidden={loading}>
-                    <Outlet />
-                  </RouteLeaveBoundary>
-                </div>
-              </main>
-            </div>
-          </AppSidebarProvider>
-        </PageBreadcrumbProvider>
-      </CommandPaletteProvider>
-    </RouteTreeProvider>
+                  <div className='h-full overflow-y-auto'>
+                    <RouteLeaveBoundary hidden={loading}>
+                      <Outlet />
+                    </RouteLeaveBoundary>
+                  </div>
+                </main>
+              </div>
+            </AppSidebarProvider>
+          </PageBreadcrumbProvider>
+        </CommandPaletteProvider>
+      </RouteTreeProvider>
+    </AppLayoutProviders>
   );
 }
