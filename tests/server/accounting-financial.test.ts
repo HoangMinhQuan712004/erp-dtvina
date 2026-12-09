@@ -2157,3 +2157,40 @@ test('"Cách lấy số" nhóm 5: B03 mã 60 bằng mã 110 của B01 tại ngà
     await w.knex('gl_entries').where('voucher_no', prior).del();
   }
 }, 600_000);
+
+test('"Cách lấy số" nhóm 4: tiền bị hạn chế sử dụng (cờ trên tài khoản chi tiết) chuyển từ mã 111 sang mã 165, B01 vẫn cân', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const balance = () =>
+    ok(w.plain, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } });
+  const at = (r: Row, code: string): number =>
+    (r.rows as Row[]).some((row) => row.referenceCode === code)
+      ? (valueOf(r, code) ?? 0)
+      : 0;
+  const base = await balance();
+  const deposit = await voucher(w, `${YEAR}-12-26`, 'journalEntry', [
+    ['112', 300_000, 0],
+    ['3411', 0, 300_000],
+  ]);
+  const mark = (on: boolean) =>
+    w.knex('accounts').where('id', w.acc['112']).update({ restricted_use: on });
+  try {
+    const free = await balance();
+    expect(at(free, 'ms_111') - at(base, 'ms_111')).toBe(300_000);
+    expect(at(free, 'ms_165') - at(base, 'ms_165')).toBe(0);
+    await mark(true);
+    const held = await balance();
+    // The whole balance of the account moves to code 165, not only the new deposit.
+    const shift = at(free, 'ms_111') - at(held, 'ms_111');
+    expect(shift).not.toBe(0);
+    expect(at(held, 'ms_165') - at(free, 'ms_165')).toBe(shift);
+    expect(at(held, 'ms_110') - at(free, 'ms_110')).toBe(-shift);
+    expect(valueOf(held, 'check_balance') ?? 0).toBe(0);
+  } finally {
+    await mark(false);
+    await w.knex('payment_ledger_entries').where('voucher_no', deposit).del();
+    await w.knex('gl_entries').where('voucher_no', deposit).del();
+  }
+}, 600_000);
