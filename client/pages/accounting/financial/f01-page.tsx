@@ -89,7 +89,9 @@ export function Tt133F01Page(): ReactElement {
               className='w-48'
               aria-label={t('financial.tt133.f01.year')}
             >
-              <SelectValue />
+              <SelectValue>
+                {years.find((item) => item.id === year)?.name ?? ''}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {years.map((item) => (

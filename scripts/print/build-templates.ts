@@ -755,8 +755,8 @@ async function f01(): Promise<Buffer> {
     };
   };
   const width = A4.width - A4.left - A4.right;
-  const number = 1300;
-  const name = 2400;
+  const number = 950;
+  const name = 1900;
   const figure = Math.floor((width - number - name) / 6);
   const w = [number, name, figure, figure, figure, figure, figure, width - number - name - figure * 5];
   const head = (text: string, span = 1): Cell => ({
@@ -768,7 +768,7 @@ async function f01(): Promise<Buffer> {
     span,
   });
   const heads = fx.layout.columnHeads;
-  const figureCell = (tag: string): Cell => ({ content: tag, align: 'right', size: 20 });
+  const figureCell = (tag: string): Cell => ({ content: tag, align: 'right', size: 17 });
   const rows: Cell[][] = [
     [
       head(heads[0].label),
