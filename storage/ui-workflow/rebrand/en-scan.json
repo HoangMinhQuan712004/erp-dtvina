@@ -1,0 +1,400 @@
+[
+ {
+  "page": "login",
+  "url": "/main/login",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "forgot-password",
+  "url": "/main/forgot-password",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "404",
+  "url": "/main/login",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "home",
+  "url": "/main",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "me",
+  "url": "/main/me/security",
+  "title": "Superbase",
+  "found": [
+   "text: nocobase",
+   "text: admin@nocobase.com"
+  ]
+ },
+ {
+  "page": "s-settings",
+  "url": "/main/settings",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "s-settings-users",
+  "url": "/main/settings/users",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "s-settings-permissions",
+  "url": "/main/settings/permissions",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "s-settings-organization",
+  "url": "/main/settings/organization",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "/settings/organization tab 1",
+  "found": []
+ },
+ {
+  "page": "/settings/organization tab 2",
+  "found": []
+ },
+ {
+  "page": "/settings/organization tab 3",
+  "found": []
+ },
+ {
+  "page": "s-settings-authentication",
+  "url": "/main/settings/authentication",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "/settings/authentication tab 1",
+  "found": []
+ },
+ {
+  "page": "/settings/authentication tab 2",
+  "found": []
+ },
+ {
+  "page": "/settings/authentication tab 3",
+  "found": []
+ },
+ {
+  "page": "s-settings-api-keys",
+  "url": "/main/settings/api-keys",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "s-settings-accounting-company",
+  "url": "/main/settings/accounting/company",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "/settings/accounting/company tab 1",
+  "found": []
+ },
+ {
+  "page": "/settings/accounting/company tab 2",
+  "found": []
+ },
+ {
+  "page": "/settings/accounting/company tab 3",
+  "found": []
+ },
+ {
+  "page": "/settings/accounting/company tab 4",
+  "found": []
+ },
+ {
+  "page": "/settings/accounting/company tab 5",
+  "found": []
+ },
+ {
+  "page": "/settings/accounting/company tab 6",
+  "found": []
+ },
+ {
+  "page": "s-settings-general-system",
+  "url": "/main/settings/general/system",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "/settings/general/system tab 1",
+  "found": []
+ },
+ {
+  "page": "/settings/general/system tab 2",
+  "found": []
+ },
+ {
+  "page": "/settings/general/system tab 3",
+  "found": []
+ },
+ {
+  "page": "s-settings-process-definitions",
+  "url": "/main/settings/process/definitions",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "/settings/process/definitions tab 1",
+  "found": []
+ },
+ {
+  "page": "/settings/process/definitions tab 2",
+  "found": []
+ },
+ {
+  "page": "/settings/process/definitions tab 3",
+  "found": []
+ },
+ {
+  "page": "s-settings-automation-schedules",
+  "url": "/main/settings/automation/schedules",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "/settings/automation/schedules tab 1",
+  "found": []
+ },
+ {
+  "page": "/settings/automation/schedules tab 2",
+  "found": [
+   "text: @nocobase/app-plugin-jobs-redis registered",
+   "text: @nocobase/app-plugin-jobs-redis registered"
+  ]
+ },
+ {
+  "page": "s-settings-notifications-types",
+  "url": "/main/settings/notifications/types",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "/settings/notifications/types tab 1",
+  "found": []
+ },
+ {
+  "page": "/settings/notifications/types tab 2",
+  "found": []
+ },
+ {
+  "page": "s-settings-agents",
+  "url": "/main/settings/agents",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "/settings/agents tab 1",
+  "found": []
+ },
+ {
+  "page": "s-settings-models",
+  "url": "/main/settings/models",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "s-settings-runtimes",
+  "url": "/main/settings/runtimes",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "s-settings-skills",
+  "url": "/main/settings/skills",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "s-settings-usage",
+  "url": "/main/settings/usage",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "/settings/usage tab 1",
+  "found": []
+ },
+ {
+  "page": "/settings/usage tab 2",
+  "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('ta"
+ },
+ {
+  "page": "/settings/usage tab 3",
+  "error": "locator.click: Timeout 30000ms exceeded.\nCall log:\n  - waiting for getByRole('ta"
+ },
+ {
+  "page": "s-settings-database-explorer",
+  "url": "/main/settings/database-explorer",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "s-settings-audit-events",
+  "url": "/main/settings/audit/events",
+  "title": "Superbase",
+  "found": [
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase",
+   "text: nocobase"
+  ]
+ },
+ {
+  "page": "/settings/audit/events tab 1",
+  "found": []
+ },
+ {
+  "page": "s-settings-numbering",
+  "url": "/main/settings/numbering",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "s-settings-excel",
+  "url": "/main/settings/excel",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "/settings/excel tab 1",
+  "found": []
+ },
+ {
+  "page": "s-settings-print-templates",
+  "url": "/main/settings/print/templates",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "/settings/print/templates tab 1",
+  "found": []
+ },
+ {
+  "page": "/settings/print/templates tab 2",
+  "found": []
+ },
+ {
+  "page": "/settings/print/templates tab 3",
+  "found": []
+ },
+ {
+  "page": "s-settings-background-jobs",
+  "url": "/main/settings/background-jobs",
+  "title": "Superbase",
+  "found": [
+   "text: @nocobase/app-plugin-agents",
+   "text: @nocobase/app-plugin-scheduler",
+   "text: @nocobase/app-plugin-foundation",
+   "text: @nocobase/app-plugin-notification",
+   "text: @nocobase/app-plugin-agents",
+   "text: @nocobase/app-plugin-agents",
+   "text: @nocobase/app-plugin-agents",
+   "text: @nocobase/app-plugin-agents",
+   "text: @nocobase/app-plugin-scheduler",
+   "text: @nocobase/app-plugin-agents",
+   "text: @nocobase/app-plugin-scheduler"
+  ]
+ },
+ {
+  "page": "s-settings-file-storage",
+  "url": "/main/settings/file-storage",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "/settings/file-storage tab 1",
+  "found": []
+ },
+ {
+  "page": "s-settings-plugins",
+  "url": "/main/settings/plugins",
+  "title": "Superbase",
+  "found": []
+ },
+ {
+  "page": "runner-add-dialog",
+  "found": []
+ },
+ {
+  "page": "account-menu",
+  "found": [
+   "text: admin@nocobase.com"
+  ]
+ },
+ {
+  "page": "chat-open",
+  "found": []
+ },
+ {
+  "page": "chat-agent-picker",
+  "found": []
+ }
+]
