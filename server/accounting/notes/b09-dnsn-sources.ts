@@ -86,3 +86,28 @@ export const B09_DNSN_SOURCES: Readonly<Record<number, RowSource>> = {
   45: pair('period', movement(['515', '635'], 'pl', 'creditMinusDebit')),
   46: pair('period', movement(['711', '811'], 'pl', 'creditMinusDebit')),
 };
+
+/**
+ * The sums a typed table must agree with: the Cộng of IV.2 is code 130 of B01-DNSN, which adds lines 131 to 136 of B01a-DNN. The screen
+ * warns when they differ and never refuses (a note is the company's own statement; the warning says which statement line it disagrees with).
+ */
+export const B09_DNSN_CHECKS: readonly {
+  readonly row: string;
+  readonly table: string;
+  readonly label: string;
+  readonly statement: RowSource;
+}[] = [
+  {
+    row: '20',
+    table: 'IV.2',
+    label: 'B01-DNSN 130',
+    statement: pair('asAt', calc('a + b + c + d + e + f'), {
+      a: same('B01a', 'ms_131'),
+      b: same('B01a', 'ms_132'),
+      c: same('B01a', 'ms_133'),
+      d: same('B01a', 'ms_134'),
+      e: same('B01a', 'ms_135'),
+      f: same('B01a', 'ms_136'),
+    }),
+  },
+];

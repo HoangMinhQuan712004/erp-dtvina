@@ -50,3 +50,20 @@ export interface NoteForm {
   readonly rows: readonly NoteRow[];
   readonly tables: readonly NoteTable[];
 }
+
+import type { StatementBasis } from '../framework.js';
+
+/** The forms of the Thuyết minh, by the key stored on the note. */
+export const NOTE_FORM_KEYS = ['b09dnn', 'b09dnnklt', 'b09dnsn'] as const;
+export type NoteFormKey = (typeof NOTE_FORM_KEYS)[number];
+
+/** The B09 a basis reports (TT133 Điều 71): going concern B09-DNN, not a going concern B09-DNNKLT, micro enterprise B09-DNSN. */
+export function noteFormOfBasis(basis: StatementBasis): {
+  readonly key: NoteFormKey;
+  readonly form: string;
+} {
+  if (basis === 'micro') return { key: 'b09dnsn', form: 'B09-DNSN' };
+  if (basis === 'notGoingConcern')
+    return { key: 'b09dnnklt', form: 'B09-DNNKLT' };
+  return { key: 'b09dnn', form: 'B09-DNN' };
+}

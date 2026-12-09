@@ -366,3 +366,212 @@ test('B09-DNSN: the tax table has a line for each tax account with a figure, and
   expect(cell(grid, 45, 0)).toBe(0);
   expect(cell(grid, 46, 0)).toBe(0);
 });
+
+const basisOf = (w: World, value: string, year = FISCAL.toFiscalYear) =>
+  call(
+    w.admin,
+    `/documents/fiscalYear/records/${String(year)}`,
+    send({ values: { statementBasis: value } }, 'PATCH'),
+  );
+const makeNote = (w: World, values: object) =>
+  call(w.admin, '/documents/financialNote/records', send({ values }));
+const noteView = (w: World, id: string, session = w.admin) =>
+  call(session, `/accounting/notes/${id}`);
+const rowOf = (view: any, key: string) =>
+  view.rows.find((row: any) => row.key === key);
+const put = (w: World, id: string, path: string, body: object) =>
+  call(w.admin, `/accounting/notes/${id}/${path}`, send(body, 'PUT'));
+
+test('B09-DNSN note: made for a year of the micro basis, typed cells and parts, checks, final and reopen, the year before as "Đầu năm"', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const prior = (await w
+    .knex('fiscal_years')
+    .where('name', String(YEAR - 1))
+    .first()) as { id: string };
+  try {
+    // The note is made for the form of the year's basis: a going-concern year has B09-DNN, so B09-DNSN is refused.
+    const wrong = await makeNote(w, {
+      fiscalYear: FISCAL.toFiscalYear,
+      noteForm: 'b09dnsn',
+    });
+    expect(wrong.status).toBe(400);
+    expect(wrong.body.error?.reason).toBe('ACCOUNTING_NOTE_FORM');
+    expect((await basisOf(w, 'micro')).status).toBe(200);
+    expect((await basisOf(w, 'micro', prior.id)).status).toBe(200);
+    // The year before first: a typed figure of 777 on IV.2, made final.
+    const earlier = await makeNote(w, { fiscalYear: prior.id });
+    expect(earlier.status).toBe(201);
+    const earlierId = earlier.body.data.id as string;
+    expect(earlier.body.data.name).toBe(`B09-DNSN ${YEAR - 1}`);
+    expect(
+      (
+        await put(w, earlierId, 'cell', {
+          rowKey: '18',
+          column: 0,
+          amount: 777,
+          version: 1,
+        })
+      ).status,
+    ).toBe(200);
+    expect((await put(w, earlierId, 'finalize', { version: 2 })).status).toBe(
+      200,
+    );
+    // This year's note: the name, the form and the state are the rule's.
+    const made = await makeNote(w, { fiscalYear: FISCAL.toFiscalYear });
+    expect(made.status).toBe(201);
+    const id = made.body.data.id as string;
+    expect(made.body.data).toMatchObject({
+      name: `B09-DNSN ${YEAR}`,
+      noteForm: 'b09dnsn',
+      noteState: 'draft',
+    });
+    // One note for each year and form: the second is refused as already existing.
+    expect(
+      (await makeNote(w, { fiscalYear: FISCAL.toFiscalYear })).status,
+    ).toBe(409);
+    // The figures: IV.1 from the ledger, the typed lines empty.
+    let view = (await noteView(w, id)).body.data;
+    expect(view.note).toMatchObject({
+      form: 'B09-DNSN',
+      state: 'draft',
+      version: 1,
+    });
+    expect(view.comparison).toBe('priorNote');
+    expect(rowOf(view, '16').cells[0].value).toBe(5_500_000);
+    expect(rowOf(view, '18').cells.map((c: any) => c.source)).toEqual([
+      'manual',
+      'manual',
+    ]);
+    // "Đầu năm" of the Cộng of IV.2 is the Cuối năm of the final note of the year before.
+    expect(rowOf(view, '20').cells[1].value).toBe(777);
+    // A typed figure: the Cộng follows. The same version again is refused: the first write changed the note.
+    expect(
+      (
+        await put(w, id, 'cell', {
+          rowKey: '18',
+          column: 0,
+          amount: 1_500_000,
+          version: 1,
+        })
+      ).body.data,
+    ).toEqual({ version: 2 });
+    const stale = await put(w, id, 'cell', {
+      rowKey: '18',
+      column: 0,
+      amount: 1,
+      version: 1,
+    });
+    expect([stale.status, stale.body.error?.reason]).toEqual([
+      409,
+      'ACCOUNTING_NOTE_STALE',
+    ]);
+    await put(w, id, 'cell', {
+      rowKey: '18',
+      column: -1,
+      name: 'Phải thu khác',
+      version: 2,
+    });
+    expect(
+      (
+        await put(w, id, 'text', {
+          part: 2,
+          text: 'Công ty TNHH một thành viên',
+          version: 3,
+        })
+      ).body.data,
+    ).toEqual({ version: 4 });
+    // A cell the ledger gives cannot be typed; a part that does not exist cannot be written.
+    expect(
+      (
+        await put(w, id, 'cell', {
+          rowKey: '13',
+          column: 0,
+          amount: 5,
+          version: 4,
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (await put(w, id, 'text', { part: 9999, text: 'x', version: 4 })).status,
+    ).toBe(400);
+    view = (await noteView(w, id)).body.data;
+    expect(rowOf(view, '18').name).toBe('Phải thu khác');
+    expect(rowOf(view, '18').cells[0].value).toBe(1_500_000);
+    expect(rowOf(view, '20').cells[0].value).toBe(1_500_000);
+    expect(view.texts['2']).toBe('Công ty TNHH một thành viên');
+    // Against code 130 of B01-DNSN (nothing owed) the check says the typed table does not agree.
+    expect(view.checks).toEqual([
+      expect.objectContaining({
+        table: 'IV.2',
+        column: 0,
+        note: 1_500_000,
+        statement: 0,
+      }),
+      expect.objectContaining({
+        table: 'IV.2',
+        column: 1,
+        note: 777,
+        statement: 0,
+      }),
+    ]);
+    // Chốt keeps the figures; a final note is not changed; Mở lại makes it a draft again.
+    expect((await put(w, id, 'finalize', { version: 4 })).body.data).toEqual({
+      version: 5,
+    });
+    const refused = await put(w, id, 'text', {
+      part: 2,
+      text: 'again',
+      version: 5,
+    });
+    expect([refused.status, refused.body.error?.reason]).toEqual([
+      409,
+      'ACCOUNTING_NOTE_FINAL',
+    ]);
+    const finalView = await noteView(w, id);
+    expect(finalView.body.error).toBeUndefined();
+    view = finalView.body.data;
+    expect(view.note.state).toBe('final');
+    expect(rowOf(view, '20').cells[0].value).toBe(1_500_000);
+    expect((await put(w, id, 'reopen', { version: 5 })).body.data).toEqual({
+      version: 6,
+    });
+    expect((await noteView(w, id)).body.data.note.state).toBe('draft');
+    // Every change is in the record's log.
+    const log = (await w
+      .knex('audit_events')
+      .where({ object_id: id })
+      .select('action')) as { action: string }[];
+    expect(log.map((row) => row.action)).toEqual(
+      expect.arrayContaining([
+        'accounting.noteCell',
+        'accounting.noteText',
+        'accounting.noteFinalize',
+        'accounting.noteReopen',
+      ]),
+    );
+    // A person without the right to the record is refused; a visitor with no session is refused.
+    const anonymous = await testApp.fetch(
+      new Request(
+        `http://localhost${testApp.publicBasePath}/api/accounting/notes/${id}`,
+      ),
+    );
+    expect(anonymous.status).toBe(401);
+    expect([403, 404]).toContain((await noteView(w, id, w.plain)).status);
+    expect([403, 404]).toContain((await noteView(w, id, w.none)).status);
+    expect(
+      (
+        await call(
+          w.plain,
+          `/accounting/notes/${id}/text`,
+          send({ part: 2, text: 'x', version: 6 }, 'PUT'),
+        )
+      ).status,
+    ).toBeGreaterThanOrEqual(403);
+  } finally {
+    await basisOf(w, 'goingConcern');
+    await basisOf(w, 'goingConcern', prior.id);
+  }
+});
