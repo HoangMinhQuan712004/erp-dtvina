@@ -1327,3 +1327,49 @@ test('B01 stays balanced (280 = 440) when any ledger account of the chart carrie
   }
   expect(failures).toEqual([]);
 }, 600_000);
+
+test('"Cách lấy số" nhóm 1: B02 mã 22/23 lấy chênh lệch tỷ giá thuần, mã 31/32 lấy chênh lệch thanh lý TSCĐ ghi tổng', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const sheet = () => ok(w.plain, 'tt99/b02', { filters: FISCAL });
+  const base = await sheet();
+  const day = `${YEAR}-12-20`;
+  // Đánh giá lại tỷ giá: lãi 100.000 trên 515 và lỗ 30.000 trên 635, chênh lệch thuần là lãi 70.000: chỉ 70.000 vào mã 22, không vào mã 23.
+  await voucher(w, day, 'exchangeRateRevaluation', [
+    ['131', 100_000, 0, 'customer'],
+    ['515', 0, 100_000],
+    ['635', 30_000, 0],
+    ['131', 0, 30_000, 'customer'],
+  ]);
+  // Thanh lý có lãi: thu 1.100.000 (gồm thuế 100.000), nguyên giá 800.000, hao mòn 100.000: 711 ghi 1.000.000, 811 ghi 700.000, báo cáo lấy 300.000 ở mã 31.
+  await voucher(w, day, 'journalEntry', [
+    ['112', 1_100_000, 0],
+    ['811', 700_000, 0],
+    ['2141', 100_000, 0],
+    ['211', 0, 800_000],
+    ['711', 0, 1_000_000],
+    ['33311', 0, 100_000],
+  ]);
+  // Thanh lý lỗ: thu 330.000 (thuế 30.000), 711 ghi 300.000, 811 ghi 700.000: chênh lệch lỗ 400.000 vào mã 32, không vào mã 31.
+  await voucher(w, day, 'journalEntry', [
+    ['112', 330_000, 0],
+    ['811', 700_000, 0],
+    ['2141', 100_000, 0],
+    ['211', 0, 800_000],
+    ['711', 0, 300_000],
+    ['33311', 0, 30_000],
+  ]);
+  const after = await sheet();
+  const at = (result: Row, code: string): number =>
+    (result.rows as Row[]).some((row) => row.referenceCode === code) ? (valueOf(result, code) ?? 0) : 0;
+  const delta = (code: string) => at(after, code) - at(base, code);
+  expect(delta('ms_22')).toBe(70_000);
+  expect(delta('ms_23')).toBe(0);
+  expect(delta('ms_31')).toBe(300_000);
+  expect(delta('ms_32')).toBe(400_000);
+  // B01 vẫn cân.
+  const bs = await ok(w.plain, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } });
+  expect(valueOf(bs, 'ms_280')).toBe(valueOf(bs, 'ms_440'));
+}, 600_000);

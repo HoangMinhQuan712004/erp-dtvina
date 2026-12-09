@@ -192,6 +192,8 @@ export const partyBalance: CustomSource<z.infer<typeof partyBalanceSchema>> = {
 const balanceBySideSchema = z.object({
   categories: categoryList,
   side: z.enum(['debit', 'credit']),
+  /** Accounts (by number prefix) a line leaves out though their category is listed: the guidance of a line names some accounts of a shared category only. */
+  excludeAccounts: numberList.optional(),
 });
 export const balanceBySide: CustomSource<z.infer<typeof balanceBySideSchema>> =
   {
@@ -202,7 +204,14 @@ export const balanceBySide: CustomSource<z.infer<typeof balanceBySideSchema>> =
     },
     async compute(env, params) {
       const read = await env.balances('closing', 'dropExceptHeads');
-      const leaves = env.leavesOf(params.categories);
+      const skipped = new Set(
+        params.excludeAccounts
+          ? byNumber(env, params.excludeAccounts).map((a) => a.id)
+          : [],
+      );
+      const leaves = env
+        .leavesOf(params.categories)
+        .filter((account) => !skipped.has(account.id));
       const out: Record<string, SourceValue> = {};
       for (const column of env.columns) {
         let total = 0;
@@ -313,6 +322,8 @@ const plMovementSchema = z.object({
   side: z.enum(['credit', 'debit', 'net']),
   excludeCounter: numberList.default(['911']),
   excludeRevaluation: z.boolean().default(false),
+  /** Keep only the vouchers that have a line on one of these accounts (by number): B02-DNN code 02, "Nợ 511 đối ứng Có 111, 112, 131". */
+  requireCounter: numberList.optional(),
 });
 const plVariant = (
   env: RunEnv,
@@ -321,6 +332,9 @@ const plVariant = (
   family: 'pl',
   counter: byNumber(env, params.excludeCounter).map((a) => a.id),
   excludeRevaluation: params.excludeRevaluation,
+  requireCounter: params.requireCounter
+    ? byNumber(env, params.requireCounter).map((a) => a.id)
+    : undefined,
 });
 export const plMovement: CustomSource<z.infer<typeof plMovementSchema>> = {
   name: 'tt99.plMovement',
@@ -355,7 +369,11 @@ export const plMovement: CustomSource<z.infer<typeof plMovementSchema>> = {
         params.side === 'credit'
           ? credit - debit
           : params.side === 'debit'
-            ? debit - credit
+            ? // With requireCounter the kept vouchers are the ones that debit the account against a cash/receivable account
+              // (B02-DNN code 02): only the debit is the reduction, the credit of a sale that touches 131 is not netted off.
+              params.requireCounter
+              ? debit
+              : debit - credit
             : credit - debit;
       out[column.key] = { value: env.round(value) };
     }
@@ -1013,6 +1031,170 @@ export const disposalGainLoss: CustomSource<z.infer<typeof disposalSchema>> = {
   drill: () => null,
 };
 
+/**
+ * `tt99.disposalSplit`: B02 code "Thu nhập khác" (kind income) and "Chi phí khác" (kind expense). The guidance of both frameworks: a
+ * disposal of fixed assets shows only the difference, in the income line when the proceeds exceed the remaining value and the costs,
+ * in the expense line when they fall short. The circular books the sale gross (Có 711 the price, Nợ 811 the remaining value: Phụ lục II,
+ * TK 711 and 811, "Hạch toán nghiệp vụ nhượng bán, thanh lý TSCĐ"), so the line is the ordinary movement of the vouchers that are not
+ * disposals plus, voucher by voucher, the net of the 711 and 811 lines of a disposal voucher on the side it falls. A disposal voucher
+ * is one with a line on an asset account of the regime (`disposalCounter` of the flow profile).
+ */
+const disposalSplitSchema = z.object({
+  kind: z.enum(['income', 'expense']),
+  categories: categoryList,
+  framework: frameworkParam,
+});
+export const disposalSplit: CustomSource<z.infer<typeof disposalSplitSchema>> =
+  {
+    name: 'tt99.disposalSplit',
+    schema: disposalSplitSchema,
+    async compute(env, params) {
+      const counterIds = env.accounts
+        .filter(
+          (a) =>
+            !a.isGroup &&
+            FLOW_PROFILES[params.framework].disposalCounter.includes(
+              codeOf(env.categories.get(a.id) ?? null) ?? '',
+            ),
+        )
+        .map((a) => a.id);
+      const read = await movementOf(env, {
+        family: 'pl',
+        counter: [
+          ...byNumber(env, ['911']).map((a) => a.id),
+          ...counterIds,
+        ],
+        excludeRevaluation: false,
+      });
+      const accounts = env.leavesOf(params.categories);
+      const perVoucher = counterIds.length
+        ? await env.once(`disposalVouchers:${params.framework}`, async () => {
+            const query = env.ctx
+              .knex(`${GL} as g`)
+              .select('g.voucher_type', 'g.voucher_no')
+              .where('g.is_cancelled', false)
+              .where('g.is_opening', false)
+              .whereNot('g.voucher_type', 'periodClosingVoucher')
+              .whereIn(
+                'g.account',
+                env.ctx
+                  .knex('accounts')
+                  .select('id')
+                  .where('is_group', false)
+                  .where(function () {
+                    this.where('account_number', 'like', '711%').orWhere(
+                      'account_number',
+                      'like',
+                      '811%',
+                    );
+                  }),
+              )
+              .groupBy('g.voucher_type', 'g.voucher_no');
+            let lower = env.columns[0].from;
+            let upper = env.columns[0].to;
+            for (const column of env.columns) {
+              if (column.from < lower) lower = column.from;
+              if (column.to > upper) upper = column.to;
+              query.select(
+                env.ctx.knex.raw(
+                  `COALESCE(SUM(CASE WHEN g.posting_date >= ? AND g.posting_date <= ? THEN g.credit - g.debit ELSE 0 END), 0) AS "${column.key}"`,
+                  [column.from, column.to],
+                ),
+              );
+            }
+            query
+              .where('g.posting_date', '>=', lower)
+              .where('g.posting_date', '<=', upper);
+            if (env.scope.costCenters?.length)
+              query.whereIn('g.cost_center', [...env.scope.costCenters]);
+            applyDimensionFilters(query, env.scope.dimensions, 'g');
+            applyFinanceBook(query, env.scope.book, 'g');
+            hasCounter(query, env, counterIds, false);
+            env.statements += 1;
+            return rowsOf(query);
+          })
+        : [];
+      const out: Record<string, SourceValue> = {};
+      for (const column of env.columns) {
+        let base = 0;
+        for (const account of accounts) {
+          const row = read.get(account.id);
+          const credit = row?.[`c_${column.key}`] ?? 0;
+          const debit = row?.[`d_${column.key}`] ?? 0;
+          base += params.kind === 'income' ? credit - debit : debit - credit;
+        }
+        let part = 0;
+        for (const row of perVoucher) {
+          const net = sumOf(row[column.key]);
+          part += params.kind === 'income' ? Math.max(net, 0) : Math.max(-net, 0);
+        }
+        out[column.key] = { value: env.round(base + part) };
+      }
+      return out;
+    },
+    drill: () => null,
+  };
+
+/**
+ * `tt99.fxSplit`: B02-DN codes 22 and 23. The guidance: when the gains on revaluing the foreign-currency monetary items at period end
+ * exceed the losses, only the net gain is shown, on the financial income line; when the losses exceed the gains only the net loss, on
+ * the financial expense line. The line is the ordinary movement without the revaluation vouchers plus the net of the revaluation
+ * vouchers on the side it falls.
+ */
+const fxSplitSchema = z.object({
+  kind: z.enum(['income', 'expense']),
+  incomeCategories: categoryList,
+  expenseCategories: categoryList,
+});
+export const fxSplit: CustomSource<z.infer<typeof fxSplitSchema>> = {
+  name: 'tt99.fxSplit',
+  schema: fxSplitSchema,
+  async compute(env, params) {
+    const counter = byNumber(env, ['911']).map((a) => a.id);
+    const all = await movementOf(env, {
+      family: 'pl',
+      counter,
+      excludeRevaluation: false,
+    });
+    const non = await movementOf(env, {
+      family: 'pl',
+      counter,
+      excludeRevaluation: true,
+    });
+    const income = env.leavesOf(params.incomeCategories);
+    const expense = env.leavesOf(params.expenseCategories);
+    const sum = (
+      read: Map<string, Record<string, number>>,
+      accounts: AccountNode[],
+      column: string,
+      sign: 1 | -1,
+    ): number =>
+      accounts.reduce(
+        (total, a) =>
+          total +
+          sign *
+            ((read.get(a.id)?.[`c_${column}`] ?? 0) -
+              (read.get(a.id)?.[`d_${column}`] ?? 0)),
+        0,
+      );
+    const out: Record<string, SourceValue> = {};
+    for (const column of env.columns) {
+      const net =
+        sum(all, income, column.key, 1) -
+        sum(non, income, column.key, 1) +
+        (sum(all, expense, column.key, 1) - sum(non, expense, column.key, 1));
+      const base =
+        params.kind === 'income'
+          ? sum(non, income, column.key, 1)
+          : sum(non, expense, column.key, -1);
+      const part = params.kind === 'income' ? Math.max(net, 0) : Math.max(-net, 0);
+      out[column.key] = { value: env.round(base + part) };
+    }
+    return out;
+  },
+  drill: () => null,
+};
+
 /** 6.5.7 `tt99.profitBeforeTax`: `ms_50` of B02 for the same columns. */
 const pbtSchema = z.object({ framework: frameworkParam });
 export const profitBeforeTax: CustomSource<z.infer<typeof pbtSchema>> = {
@@ -1040,6 +1222,8 @@ export const TT99_SOURCES: readonly CustomSource<never>[] = [
   fxRevaluation,
   disposalGainLoss,
   profitBeforeTax,
+  disposalSplit,
+  fxSplit,
 ] as unknown as readonly CustomSource<never>[];
 
 /**

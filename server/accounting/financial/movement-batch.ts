@@ -22,6 +22,8 @@ export interface MovementVariant {
   readonly counterRoot?: 'expense' | 'income';
   /** `pl` only: leave out the exchange rate revaluation vouchers. */
   readonly excludeRevaluation: boolean;
+  /** Keep only the vouchers that have a line on one of these accounts (B02-DNN code 02: Nợ 511 against Có 111, 112, 131). */
+  readonly requireCounter?: readonly string[];
 }
 
 export const REVALUATION_VOUCHER_TYPES = ['exchangeRateRevaluation'];
@@ -32,6 +34,7 @@ export const variantKey = (variant: MovementVariant): string =>
     [...variant.counter].sort(),
     variant.counterRoot ?? null,
     variant.excludeRevaluation,
+    [...(variant.requireCounter ?? [])].sort(),
   ]);
 
 /** Net of each account for each column: `d_<column>` and `c_<column>`. */
@@ -125,13 +128,20 @@ async function readAll(
           `CASE WHEN ${members.map((at) => `COALESCE(cn.m${at}, 0)`).join(' + ')} > 0 THEN 1 ELSE 0 END`,
         )
       : null;
+    const required = (variant.requireCounter ?? []).map(counterOf);
+    const require = required.length
+      ? flagOf(
+          `f_rq_${required.join('_')}`,
+          `CASE WHEN ${required.map((at) => `COALESCE(cn.m${at}, 0)`).join(' + ')} > 0 THEN 1 ELSE 0 END`,
+        )
+      : null;
     const root = variant.counterRoot
       ? flagOf(
           `f_cr_${variant.counterRoot}`,
           `COALESCE(cr.r${rootIndex(variant.counterRoot)}, 0)`,
         )
       : null;
-    return { variant, counter, root };
+    return { variant, counter, require, root };
   });
   if (counterIds.length)
     query.joinRaw(
@@ -186,7 +196,7 @@ async function readAll(
     const root = rootTypeOf.get(account);
     const opening = Number(row.op) === 1;
     const revaluation = Number(row.rv) === 1;
-    planned.forEach(({ variant, counter, root: viaRoot }, at) => {
+    planned.forEach(({ variant, counter, require, root: viaRoot }, at) => {
       if (variant.family === 'pl') {
         if (root !== 'income' && root !== 'expense') return;
         if (variant.excludeRevaluation && revaluation) return;
@@ -196,6 +206,7 @@ async function readAll(
         if (opening) return;
       }
       if (counter && Number(row[counter]) === 1) return;
+      if (require && Number(row[require]) !== 1) return;
       if (viaRoot && Number(row[viaRoot]) !== 1) return;
       const read = reads[at];
       let values = read.get(account);

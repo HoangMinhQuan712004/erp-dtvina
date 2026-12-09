@@ -1886,7 +1886,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.plMovement","params":{"categories":["TT99-B02-22 Doanh thu hoạt động tài chính"],"side":"credit","excludeCounter":["911"]}}',
+          '{"source":"tt99.fxSplit","params":{"kind":"income","incomeCategories":["TT99-B02-22 Doanh thu hoạt động tài chính"],"expenseCategories":["TT99-B02-23 Chi phí tài chính","TT99-B02-24 Chi phí đi vay"]}}',
       },
       {
         referenceCode: 'h23_a',
@@ -1918,13 +1918,14 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_23',
         displayName: '8. Chi phí tài chính',
         indentationLevel: 0,
-        dataSource: 'calculatedAmount',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
         reverseSign: false,
-        calculationFormula: 'h23_a+h23_b',
+        calculationFormula:
+          '{"source":"tt99.fxSplit","params":{"kind":"expense","incomeCategories":["TT99-B02-22 Doanh thu hoạt động tài chính"],"expenseCategories":["TT99-B02-23 Chi phí tài chính","TT99-B02-24 Chi phí đi vay"]}}',
       },
       {
         referenceCode: 'ms_24',
@@ -1989,7 +1990,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.plMovement","params":{"categories":["TT99-B02-31 Thu nhập khác"],"side":"credit","excludeCounter":["911"]}}',
+          '{"source":"tt99.disposalSplit","params":{"kind":"income","categories":["TT99-B02-31 Thu nhập khác"],"framework":"tt99"}}',
       },
       {
         referenceCode: 'ms_32',
@@ -2002,7 +2003,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.plMovement","params":{"categories":["TT99-B02-32 Chi phí khác"],"side":"debit","excludeCounter":["911"]}}',
+          '{"source":"tt99.disposalSplit","params":{"kind":"expense","categories":["TT99-B02-32 Chi phí khác"],"framework":"tt99"}}',
       },
       {
         referenceCode: 'ms_40',

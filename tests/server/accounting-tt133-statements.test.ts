@@ -649,3 +649,31 @@ test('F01-DNN: the accounts of level 1 of the trial balance, and each of the thr
   );
   expect(sum('closingDebit')).toBeCloseTo(sum('closingCredit'), 2);
 });
+
+test('"Cách lấy số" nhóm 1 (TT133): B02 mã 02 chỉ lấy Nợ 511 đối ứng Có 111/112/131, mã 31/32 lấy chênh lệch thanh lý ghi tổng, B01 vẫn cân', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const base = await get(w, 'b02');
+  const at = (r: any, code: string): number =>
+    r.rows.some((x: any) => x.referenceCode === code) ? valueOf(r, code) : 0;
+  const day = `${YEAR}-12-20`;
+  const made: string[] = [];
+  // Hàng bán bị trả lại 200.000 (Nợ 5111, Có 131): giảm trừ doanh thu.
+  made.push(await voucher(w, day, 'journalEntry', [['5111', 200_000, 0], ['131', 0, 200_000, 'customer']]));
+  // Điều chỉnh sang tài khoản thuế (Nợ 5111, Có 33311) không phải giảm trừ theo hướng dẫn.
+  made.push(await voucher(w, day, 'journalEntry', [['5111', 50_000, 0], ['33311', 0, 50_000]]));
+  // Thanh lý có lãi 300.000 (711 ghi 1.000.000, 811 ghi 700.000) và thanh lý lỗ 400.000 (711 300.000, 811 700.000).
+  made.push(await voucher(w, day, 'journalEntry', [['1121', 1_100_000, 0], ['811', 700_000, 0], ['2141', 100_000, 0], ['2111', 0, 800_000], ['711', 0, 1_000_000], ['33311', 0, 100_000]]));
+  made.push(await voucher(w, day, 'journalEntry', [['1121', 330_000, 0], ['811', 700_000, 0], ['2141', 100_000, 0], ['2111', 0, 800_000], ['711', 0, 300_000], ['33311', 0, 30_000]]));
+  const after = await get(w, 'b02');
+  expect(at(after, 'ms_02') - at(base, 'ms_02')).toBe(200_000);
+  expect(at(after, 'ms_31') - at(base, 'ms_31')).toBe(300_000);
+  expect(at(after, 'ms_32') - at(base, 'ms_32')).toBe(400_000);
+  for (const report of ['b01a', 'b01b'] as const) {
+    const sheet = await get(w, report);
+    expect(valueOf(sheet, 'check_balance')).toBe(0);
+  }
+  await remove(w, made);
+}, 600_000);

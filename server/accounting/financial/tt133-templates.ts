@@ -167,7 +167,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.balanceBySide","params":{"categories":["TT133-133 Phải thu ngắn hạn khác","TT133-214 Phải thu dài hạn khác","TT133-414 Phải trả người lao động","TT133-415 Phải trả ngắn hạn khác","TT133-424 Phải trả dài hạn khác"],"side":"debit"}}',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-133 Phải thu ngắn hạn khác","TT133-214 Phải thu dài hạn khác","TT133-414 Phải trả người lao động","TT133-415 Phải trả ngắn hạn khác","TT133-424 Phải trả dài hạn khác"],"side":"debit","excludeAccounts":["335","3368"]}}',
       },
       {
         referenceCode: 'ms_135',
@@ -469,7 +469,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.balanceBySide","params":{"categories":["TT133-415 Phải trả ngắn hạn khác","TT133-424 Phải trả dài hạn khác","TT133-133 Phải thu ngắn hạn khác","TT133-134 Tài sản thiếu chờ xử lý","TT133-214 Phải thu dài hạn khác","TT133-260 Tài sản dài hạn khác"],"side":"credit"}}',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-415 Phải trả ngắn hạn khác","TT133-424 Phải trả dài hạn khác","TT133-133 Phải thu ngắn hạn khác","TT133-134 Tài sản thiếu chờ xử lý","TT133-214 Phải thu dài hạn khác","TT133-260 Tài sản dài hạn khác"],"side":"credit","excludeAccounts":["1368","141"]}}',
       },
       {
         referenceCode: 'ms_316',
@@ -875,7 +875,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.balanceBySide","params":{"categories":["TT133-133 Phải thu ngắn hạn khác","TT133-414 Phải trả người lao động","TT133-415 Phải trả ngắn hạn khác"],"side":"debit"}}',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-133 Phải thu ngắn hạn khác","TT133-414 Phải trả người lao động","TT133-415 Phải trả ngắn hạn khác"],"side":"debit","excludeAccounts":["335","3368"]}}',
       },
       {
         referenceCode: 'ms_134',
@@ -1346,7 +1346,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.balanceBySide","params":{"categories":["TT133-415 Phải trả ngắn hạn khác","TT133-133 Phải thu ngắn hạn khác","TT133-134 Tài sản thiếu chờ xử lý"],"side":"credit"}}',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-415 Phải trả ngắn hạn khác","TT133-133 Phải thu ngắn hạn khác","TT133-134 Tài sản thiếu chờ xử lý"],"side":"credit","excludeAccounts":["1368","141"]}}',
       },
       {
         referenceCode: 'ms_416',
@@ -1713,7 +1713,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.plMovement","params":{"categories":["TT133-B02-01 Doanh thu bán hàng và cung cấp dịch vụ"],"side":"debit","excludeCounter":["911","333"]}}',
+          '{"source":"fs.plMovement","params":{"categories":["TT133-B02-01 Doanh thu bán hàng và cung cấp dịch vụ"],"side":"debit","excludeCounter":["911"],"requireCounter":["111","112","131"]}}',
       },
       {
         referenceCode: 'ms_10',
@@ -1829,7 +1829,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.plMovement","params":{"categories":["TT133-B02-31 Thu nhập khác"],"side":"credit","excludeCounter":["911"]}}',
+          '{"source":"fs.disposalSplit","params":{"kind":"income","categories":["TT133-B02-31 Thu nhập khác"],"framework":"tt133"}}',
       },
       {
         referenceCode: 'ms_32',
@@ -1842,7 +1842,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.plMovement","params":{"categories":["TT133-B02-32 Chi phí khác"],"side":"debit","excludeCounter":["911"]}}',
+          '{"source":"fs.disposalSplit","params":{"kind":"expense","categories":["TT133-B02-32 Chi phí khác"],"framework":"tt133"}}',
       },
       {
         referenceCode: 'ms_40',
