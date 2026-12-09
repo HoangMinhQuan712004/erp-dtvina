@@ -150,7 +150,7 @@ export async function loadChart(
         accountCategory: node.accountCategory ?? null,
         taxRate: node.taxRate,
         freezeAccount: 'no',
-        balanceMustBe: null,
+        balanceMustBe: node.balanceMustBe ?? null,
         isGroup: node.isGroup,
         parentAccount: parent,
         lft: counter,

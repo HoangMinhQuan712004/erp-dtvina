@@ -311,3 +311,11 @@ Cột Cấp: 1 là ba chữ số, 2 là bốn, 3 là năm, 4 là sáu. Cột Nh�
 | 82112   | Chi phí thuế thu nhập doanh nghiệp bổ sung theo quy định về thuế tối thiểu toàn cầu            | 3   | Expense   |      |                          |
 | 8212    | Chi phí thuế TNDN hoãn lại                                                                     | 2   | Expense   |      |                          |
 | 911     | Xác định kết quả kinh doanh                                                                    | 1   | Equity    |      |                          |
+
+## Số dư một bên (`balance_must_be`) và khoản phải trả đầu tư (2026-12-09)
+
+Mười sáu tài khoản mà phần "Kết cấu và nội dung phản ánh" của TT99 chỉ ghi số dư MỘT bên (không có câu "có thể có số dư bên ...") mang `balance_must_be` ngay trong sơ đồ (`vn_tt99_2025.json`, bộ nạp `chart.ts` + `chart-load.ts` đọc cột; migration `202612090200_tt99_balance_must_be` đặt cho công ty đã nạp). Bút toán làm số dư đổi sang bên kia bị `posting.ts` từ chối (`ACCOUNTING_GL_BALANCE_MUST_BE`). Nợ: 1362, 1363, 1368 (TK 136, Công báo 1565+1566 tr. 78), 1388 (TK 138, tr. 84), 141 (tr. 90), 244 (Công báo 1569+1570 tr. 63). Có: 335 (Công báo 1571+1572 tr. 6), 3362, 3363, 3368 (TK 336, tr. 8), 3412 (TK 341, tr. 25), 3431 (TK 343, tr. 36), 3521, 3522, 3523, 3525 (TK 352, tr. 52). Nguồn và số trang ở `tests/fixtures/circulars/tt99/accounts.json` (`balanceMustBe`), đối chiếu máy bởi `tt99-compare.mjs --strict`.
+
+3387 KHÔNG nằm trong số đó: TK 338 ghi "có thể có số dư bên Nợ" (Công báo 1571+1572 tr. 15) và hướng dẫn mã 135, 215 của B01 lấy "số dư Nợ" của 338; B01 hiện chưa có dòng cho số dư Nợ của 3387 (nhóm TT99-319 chỉ đọc bên Có). Việc này chờ chủ app quyết.
+
+B03 gián tiếp, mã 11: khoản phải trả người bán phát sinh khi mua TSCĐ chịu (phiếu ghi Có phải trả người bán, Nợ 211, 213, 217 hoặc nhóm 241) và các phiếu thanh toán, giấy báo trỏ vào phiếu đó (`against_voucher`) thuộc hoạt động đầu tư, không thuộc "tăng, giảm các khoản phải trả" của hoạt động kinh doanh (hướng dẫn mã 21, Công báo 1581+1582 tr. 25 đến 26). `tt99.accountMovement` có tham số `excludeInvestingPayables` (đặt cho mã 11 bởi migration `202612090300_tt99_b03_investing_payables`) và `tt99.cashDirect` đưa tiền trả người bán loại đó vào mã 21 ở cả hai phương pháp. Chưa tách: tiền ứng trước cho nhà thầu không trỏ vào phiếu nào (vẫn ở kinh doanh) và TK 242.

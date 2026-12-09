@@ -1382,5 +1382,122 @@
    "group": "Tài khoản xác định kết quả kinh doanh",
    "stt": "71"
   }
- ]
+ ],
+ "balanceMustBe": {
+  "note": "Tài khoản mà phần \"Kết cấu và nội dung phản ánh\" của thông tư chỉ ghi số dư một bên (không có câu \"có thể có số dư bên ...\"). Tài khoản 3387 KHÔNG nằm ở đây: Tài khoản 338 ghi \"có thể có số dư bên Nợ\" (Công báo 1571 + 1572, tr. 15).",
+  "rows": [
+   {
+    "number": "1362",
+    "side": "debit",
+    "parentAccount": "136",
+    "source": "Công báo số 1565 + 1566 ngày 16-11-2025, tr. 78",
+    "text": "Tài khoản 136, khoản 2: chỉ có \"Số dư bên Nợ\""
+   },
+   {
+    "number": "1363",
+    "side": "debit",
+    "parentAccount": "136",
+    "source": "Công báo số 1565 + 1566 ngày 16-11-2025, tr. 78",
+    "text": "Tài khoản 136, khoản 2: chỉ có \"Số dư bên Nợ\""
+   },
+   {
+    "number": "1368",
+    "side": "debit",
+    "parentAccount": "136",
+    "source": "Công báo số 1565 + 1566 ngày 16-11-2025, tr. 78",
+    "text": "Tài khoản 136, khoản 2: chỉ có \"Số dư bên Nợ\""
+   },
+   {
+    "number": "1388",
+    "side": "debit",
+    "parentAccount": "138",
+    "source": "Công báo số 1565 + 1566 ngày 16-11-2025, tr. 84",
+    "text": "Tài khoản 138, khoản 2: chỉ có \"Số dư bên Nợ\""
+   },
+   {
+    "number": "141",
+    "side": "debit",
+    "parentAccount": "141",
+    "source": "Công báo số 1565 + 1566 ngày 16-11-2025, tr. 90",
+    "text": "Tài khoản 141, khoản 2: chỉ có \"Số dư bên Nợ\""
+   },
+   {
+    "number": "244",
+    "side": "debit",
+    "parentAccount": "244",
+    "source": "Công báo số 1569 + 1570 ngày 16-11-2025, tr. 63",
+    "text": "Tài khoản 244, khoản 2: chỉ có \"Số dư bên Nợ\""
+   },
+   {
+    "number": "335",
+    "side": "credit",
+    "parentAccount": "335",
+    "source": "Công báo số 1571 + 1572 ngày 16-11-2025, tr. 6",
+    "text": "Tài khoản 335, khoản 2: chỉ có \"Số dư bên Có\""
+   },
+   {
+    "number": "3362",
+    "side": "credit",
+    "parentAccount": "336",
+    "source": "Công báo số 1571 + 1572 ngày 16-11-2025, tr. 8",
+    "text": "Tài khoản 336, khoản 2: chỉ có \"Số dư bên Có\""
+   },
+   {
+    "number": "3363",
+    "side": "credit",
+    "parentAccount": "336",
+    "source": "Công báo số 1571 + 1572 ngày 16-11-2025, tr. 8",
+    "text": "Tài khoản 336, khoản 2: chỉ có \"Số dư bên Có\""
+   },
+   {
+    "number": "3368",
+    "side": "credit",
+    "parentAccount": "336",
+    "source": "Công báo số 1571 + 1572 ngày 16-11-2025, tr. 8",
+    "text": "Tài khoản 336, khoản 2: chỉ có \"Số dư bên Có\""
+   },
+   {
+    "number": "3412",
+    "side": "credit",
+    "parentAccount": "341",
+    "source": "Công báo số 1571 + 1572 ngày 16-11-2025, tr. 25",
+    "text": "Tài khoản 341, khoản 2: chỉ có \"Số dư bên Có\""
+   },
+   {
+    "number": "3431",
+    "side": "credit",
+    "parentAccount": "343",
+    "source": "Công báo số 1571 + 1572 ngày 16-11-2025, tr. 36",
+    "text": "Tài khoản 3431, điểm b: chỉ có \"Số dư bên Có\""
+   },
+   {
+    "number": "3521",
+    "side": "credit",
+    "parentAccount": "352",
+    "source": "Công báo số 1571 + 1572 ngày 16-11-2025, tr. 52",
+    "text": "Tài khoản 352, khoản 2: chỉ có \"Số dư bên Có\""
+   },
+   {
+    "number": "3522",
+    "side": "credit",
+    "parentAccount": "352",
+    "source": "Công báo số 1571 + 1572 ngày 16-11-2025, tr. 52",
+    "text": "Tài khoản 352, khoản 2: chỉ có \"Số dư bên Có\""
+   },
+   {
+    "number": "3523",
+    "side": "credit",
+    "parentAccount": "352",
+    "source": "Công báo số 1571 + 1572 ngày 16-11-2025, tr. 52",
+    "text": "Tài khoản 352, khoản 2: chỉ có \"Số dư bên Có\""
+   },
+   {
+    "number": "3525",
+    "side": "credit",
+    "parentAccount": "352",
+    "source": "Công báo số 1571 + 1572 ngày 16-11-2025, tr. 52",
+    "text": "Tài khoản 352, khoản 2: chỉ có \"Số dư bên Có\""
+   }
+  ]
+ }
 }

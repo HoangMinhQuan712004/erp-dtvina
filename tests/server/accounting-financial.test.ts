@@ -100,7 +100,7 @@ async function voucher(
   date: string,
   type: string,
   lines: [string, number, number, ('customer' | 'supplier')?][],
-  options: { opening?: boolean } = {},
+  options: { opening?: boolean; against?: [type: string, no: string] } = {},
 ) {
   seq += 1;
   const no = `T${seq}`;
@@ -121,6 +121,8 @@ async function voucher(
       voucher_type: type,
       voucher_no: no,
       voucher_number: no,
+      against_voucher_type: options.against?.[0] ?? null,
+      against_voucher: options.against?.[1] ?? null,
       is_opening: options.opening ?? false,
       is_advance: false,
       is_cancelled: false,
@@ -546,6 +548,76 @@ test('B03: an opening voucher dated inside the period is opening cash, not a cas
     { opening: true },
   );
 });
+
+// B03 guidance of indicator 21 (Công báo 1581 + 1582, tr. 25 đến 26): a fixed asset bought on credit is no cash flow, and the payment of that
+// supplier is "Tiền chi để mua sắm, xây dựng TSCĐ" (investing), not a change of the operating payables.
+test('B03: a fixed asset bought on credit and then paid is investing in both methods, and code 70 equals B01 code 110 at each step', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const flows = async (method: 'indirect' | 'direct') =>
+    ok(w.plain, 'tt99/b03', { method, filters: FISCAL });
+  const b01 = async () =>
+    ok(w.plain, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } });
+  const gapOf = (result: any, sheet: any): number =>
+    (valueOf(result, 'ms_70') ?? 0) - (valueOf(sheet, 'ms_110') ?? 0);
+  const snapshot = async () => ({
+    indirect: await flows('indirect'),
+    direct: await flows('direct'),
+    sheet: await b01(),
+  });
+  const start = await snapshot();
+  const AMOUNT = 20_000_000;
+
+  // 1. The purchase: Nợ 211 / Có 331, no cash. Neither method moves, and the operating payables of the indirect form do not carry it.
+  const invoice = await voucher(w, `${YEAR}-12-15`, 'purchaseInvoice', [
+    ['211', AMOUNT, 0],
+    ['331', 0, AMOUNT, 'supplier'],
+  ]);
+  const bought = await snapshot();
+  for (const method of ['indirect', 'direct'] as const)
+    expect(gapOf(bought[method], bought.sheet)).toBe(
+      gapOf(start[method], start.sheet),
+    );
+  expect(valueOf(bought.indirect, 'ms_11')).toBe(valueOf(start.indirect, 'ms_11'));
+  expect(valueOf(bought.indirect, 'ms_21')).toBe(valueOf(start.indirect, 'ms_21'));
+
+  // 2. The payment: Nợ 331 / Có 111, against the invoice. 21 takes it in both methods, the operating lines do not move.
+  await voucher(
+    w,
+    `${YEAR}-12-15`,
+    'paymentEntry',
+    [
+      ['331', AMOUNT, 0, 'supplier'],
+      ['111', 0, AMOUNT],
+    ],
+    { against: ['purchaseInvoice', invoice] },
+  );
+  const paid = await snapshot();
+  for (const method of ['indirect', 'direct'] as const) {
+    expect(gapOf(paid[method], paid.sheet)).toBe(
+      gapOf(start[method], start.sheet),
+    );
+    expect(valueOf(paid[method], 'ms_21')).toBe(
+      (valueOf(start[method], 'ms_21') ?? 0) - AMOUNT,
+    );
+    expect(valueOf(paid[method], 'ms_70')).toBe(
+      (valueOf(start[method], 'ms_70') ?? 0) - AMOUNT,
+    );
+  }
+  expect(valueOf(paid.indirect, 'ms_11')).toBe(valueOf(start.indirect, 'ms_11'));
+  expect(valueOf(paid.direct, 'ms_02')).toBe(valueOf(start.direct, 'ms_02'));
+  // Put the ledger back for the other tests.
+  await voucher(w, `${YEAR}-12-15`, 'journalEntry', [
+    ['331', 0, AMOUNT, 'supplier'],
+    ['111', AMOUNT, 0],
+  ]);
+  await voucher(w, `${YEAR}-12-15`, 'journalEntry', [
+    ['211', 0, AMOUNT],
+    ['331', AMOUNT, 0, 'supplier'],
+  ]);
+}, 600_000);
 
 test('B01: total assets equal total equity and liabilities, with and without a closing voucher', async ({
   app,
@@ -1144,31 +1216,70 @@ test('the seeded categories and report templates are named by their name field, 
   }
 });
 
-// Accounts whose opposite-side balance the circular gives no line for (guidance of B 01, "Cách lấy số liệu"): the receivable accounts
-// 1362/1363/1368 (codes 133, 214: "số dư Nợ chi tiết"), 1388 and 244 (135, 215: "số dư Nợ"), 141 (135) have a debit line only; the payable
-// accounts 335, 3362/3363/3368, 3387, 3412, 3431, 3521 to 3525 have a credit line only. 131, 331, 333, 334 and 338 have both sides (312/332,
-// 132/212, 163, 135/215). The coordinator was told on 2026-12-09 and decides; until then these stay off the form and the check row shows them.
-const NO_OPPOSITE_LINE = [
-  '1362 credit',
-  '1363 credit',
-  '1368 credit',
-  '1388 credit',
-  '141 credit',
-  '244 credit',
-  '335 debit',
-  '3362 debit',
-  '3363 debit',
-  '3368 debit',
-  '3387 debit',
-  '3412 debit',
-  '3431 debit',
-  '3521 debit',
-  '3522 debit',
-  '3523 debit',
-  '3525 debit',
-];
+// The 16 accounts whose "kết cấu và nội dung phản ánh" gives one side only (fixtures/circulars/tt99/accounts.json, `balanceMustBe`; the
+// chart sets `balance_must_be`). B01 has a line for that side only (codes 133, 214, 135, 215 take "số dư Nợ"; 312, 332 and the like take
+// "số dư Có"), so the opposite side must never be posted: the posting refuses it (below). 3387 is not one of them: Tài khoản 338 "có thể có
+// số dư bên Nợ" (Công báo 1571 + 1572, tr. 15), B01 guidance of 135 and 215 takes the debit of 338 whole, and B01 has no line for the debit
+// of 3387 (category TT99-319 reads Có only). That gap is reported to the owner; it is the only account left in the list below.
+const ONE_SIDED = (
+  JSON.parse(
+    readFileSync(
+      path.resolve(
+        import.meta.dirname,
+        '../fixtures/circulars/tt99/accounts.json',
+      ),
+      'utf8',
+    ),
+  ) as { balanceMustBe: { rows: { number: string; side: string }[] } }
+).balanceMustBe.rows;
+const NO_OPPOSITE_LINE = ['3387 debit'];
 
-test('B01 stays balanced (280 = 440) when any ledger account of the chart carries a balance on either side, except the ones the circular has no line for', async ({
+test('the 16 accounts the circular gives one side only cannot receive the opposite side (posting refuses it)', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  expect(ONE_SIDED).toHaveLength(16);
+  const wrong: string[] = [];
+  for (const { number, side } of ONE_SIDED) {
+    const stored = (await w.knex('accounts')
+      .where('account_number', number)
+      .first()) as { balance_must_be: string | null };
+    if (stored.balance_must_be !== side) wrong.push(`${number} stored ${stored.balance_must_be}`);
+    // The opposite side: Có on an account that must stay Nợ, Nợ on one that must stay Có.
+    const amount = 1_000;
+    const mine = (opposite: boolean) => ({
+      account: w.acc[number],
+      debitInAccountCurrency: (side === 'debit') !== opposite ? amount : 0,
+      creditInAccountCurrency: (side === 'debit') !== opposite ? 0 : amount,
+    });
+    const other = (opposite: boolean) => ({
+      account: w.acc['111'],
+      debitInAccountCurrency: (side === 'debit') !== opposite ? 0 : amount,
+      creditInAccountCurrency: (side === 'debit') !== opposite ? amount : 0,
+    });
+    const made = await call(
+      w.admin,
+      '/documents/journalEntry/records',
+      send({
+        values: { postingDate: `${YEAR}-12-16` },
+        lines: { accounts: [{ values: mine(true) }, { values: other(true) }] },
+      }),
+    );
+    expect(made.status).toBe(201);
+    const id = (made.body.data as { id: string }).id;
+    const done = await call(
+      w.admin,
+      `/documents/journalEntry/records/${id}/transitions/submit`,
+      send({}),
+    );
+    if (done.status === 200 || done.body.error?.reason !== 'ACCOUNTING_GL_BALANCE_MUST_BE')
+      wrong.push(`${number} accepted the ${side === 'debit' ? 'credit' : 'debit'} side (${done.status})`);
+  }
+  expect(wrong).toEqual([]);
+}, 600_000);
+
+test('B01 stays balanced (280 = 440) when any ledger account of the chart carries a balance on a side it may carry, except the ones the circular has no line for', async ({
   app,
   testApp,
 }) => {
@@ -1183,8 +1294,11 @@ test('B01 stays balanced (280 = 440) when any ledger account of the chart carrie
   const gap0 = (valueOf(first, 'ms_280') ?? 0) - (valueOf(first, 'ms_440') ?? 0);
   for (const { account_number: number } of leaves) {
     if (number === '111') continue;
+    const oneSided = ONE_SIDED.find((row) => row.number === number);
     const party = number === '131' ? 'customer' : number === '331' ? 'supplier' : undefined;
     for (const side of ['debit', 'credit'] as const) {
+      // The posting refuses the opposite side of these (the test above), so no ledger row can be there.
+      if (oneSided && oneSided.side !== side) continue;
       const lines: [string, number, number, ('customer' | 'supplier')?][] =
         side === 'debit'
           ? [[number, 1_000, 0, party], ['111', 0, 1_000]]

@@ -6,13 +6,13 @@ import { apiClientToken } from '@nocobase/app-client';
 import { AuthorizationClient, authorizationClientToken } from '@nocobase/app-plugin-authorization/client';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { Route, Routes } from 'react-router';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ReportRunsPage } from '../../client/pages/accounting/financial/runs-page.js';
 import { BalanceSheetPage, ProfitAndLossPage } from '../../client/pages/accounting/financial/statement-page.js';
-import { Tt99B01Page } from '../../client/pages/accounting/financial/tt99-page.js';
+import { Tt99B01Page, Tt99B03Page } from '../../client/pages/accounting/financial/tt99-page.js';
 import {
   ledgerQuery,
   openGroups,
@@ -284,6 +284,24 @@ describe('the TT99 B01 page', () => {
     expect(document.querySelector('[data-slot=review-note]')).toBeNull();
     expect(document.querySelector('[data-slot=calculation-trigger]')).toBeNull();
     expect(document.querySelector('[data-slot=report-help]')).toBeNull();
+  });
+});
+
+describe('the TT99 B03 page', () => {
+  it('shows the choice of the method (indirect, direct) on the page at every width, not inside the closed filter panel, and switches by a click', async () => {
+    answers = ({ path }) =>
+      path === 'accounting/financial/tt99/b03'
+        ? { data: { ...tt99, summary: [{ code: 'ms_70', label: 'Cash', value: 1 }] } }
+        : undefined;
+    await render(<Tt99B03Page />, '/accounting/reports/tt99-b03');
+    await screen.findByText('A - TÀI SẢN NGẮN HẠN');
+    // The filter panel is closed: nothing of it is drawn, and the method is.
+    expect(document.querySelector('[data-slot=report-filter-panel]')).toBeNull();
+    const group = screen.getByRole('radiogroup', { name: 'Method' });
+    const direct = within(group).getByRole('radio', { name: 'Direct' });
+    expect(within(group).getByRole('radio', { name: 'Indirect' }).getAttribute('aria-checked')).toBe('true');
+    await userEvent.click(direct);
+    await waitFor(() => expect(direct.getAttribute('aria-checked')).toBe('true'));
   });
 });
 

@@ -547,31 +547,6 @@ export function FinancialToolbar({
       },
     );
   }
-  if (kind === 'b03' && onMethod)
-    options.push({
-      key: 'method',
-      label: t('financial.filters.method'),
-      control: (
-        <Segmented
-          label={t('financial.filters.method')}
-          value={method ?? 'indirect'}
-          options={[
-            { value: 'indirect', label: t('financial.method.indirect') },
-            { value: 'direct', label: t('financial.method.direct') },
-          ]}
-          onChange={(value) => onMethod(value as 'indirect' | 'direct')}
-        />
-      ),
-      on: method === 'direct',
-      chips: (
-        <FilterChip
-          label=''
-          text={t('financial.method.direct')}
-          onRemove={() => onMethod('indirect')}
-        />
-      ),
-    });
-
   const changed =
     dateMode ||
     Boolean(
@@ -591,7 +566,7 @@ export function FinancialToolbar({
     filters.costCenters.length > 0 ||
     dimensionFilterCount(filters) > 0;
 
-  return (
+  const toolbar = (
     <ReportToolbar
       reportKey={reportKey}
       main={main}
@@ -601,4 +576,22 @@ export function FinancialToolbar({
       onClear={clear}
     />
   );
+  // B03: the method (gián tiếp | trực tiếp) is the first thing a reader chooses, so it is a row of its own, always on screen and full
+  // width when narrow. It used to be an option of the filter panel, which at 390 is behind "Lọc" and was not seen (owner, 2026-12-09).
+  if (kind === 'b03' && onMethod)
+    return (
+      <div className='flex min-w-0 flex-col gap-2'>
+        <Segmented
+          label={t('financial.filters.method')}
+          value={method ?? 'indirect'}
+          options={[
+            { value: 'indirect', label: t('financial.method.indirect') },
+            { value: 'direct', label: t('financial.method.direct') },
+          ]}
+          onChange={(value) => onMethod(value as 'indirect' | 'direct')}
+        />
+        {toolbar}
+      </div>
+    );
+  return toolbar;
 }

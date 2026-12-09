@@ -70,15 +70,18 @@
                 },
                 "Phải thu nội bộ về chênh lệch tỷ giá": {
                     "account_number": "1362",
-                    "account_category": "TT99-133 Phải thu nội bộ"
+                    "account_category": "TT99-133 Phải thu nội bộ",
+                    "balance_must_be": "Debit"
                 },
                 "Phải thu nội bộ về chi phí đi vay đủ điều kiện được vốn hoá": {
                     "account_number": "1363",
-                    "account_category": "TT99-133 Phải thu nội bộ"
+                    "account_category": "TT99-133 Phải thu nội bộ",
+                    "balance_must_be": "Debit"
                 },
                 "Phải thu nội bộ khác": {
                     "account_number": "1368",
-                    "account_category": "TT99-133 Phải thu nội bộ"
+                    "account_category": "TT99-133 Phải thu nội bộ",
+                    "balance_must_be": "Debit"
                 }
             },
             "Phải thu khác": {
@@ -94,12 +97,14 @@
                 },
                 "Phải thu khác": {
                     "account_number": "1388",
-                    "account_category": "TT99-135 Phải thu khác"
+                    "account_category": "TT99-135 Phải thu khác",
+                    "balance_must_be": "Debit"
                 }
             },
             "Tạm ứng": {
                 "account_number": "141",
-                "account_category": "TT99-135 Phải thu khác"
+                "account_category": "TT99-135 Phải thu khác",
+                "balance_must_be": "Debit"
             },
             "Hàng mua đang đi đường": {
                 "account_number": "151",
@@ -299,7 +304,8 @@
             },
             "Ký quỹ, ký cược": {
                 "account_number": "244",
-                "account_category": "TT99-135 Phải thu khác"
+                "account_category": "TT99-135 Phải thu khác",
+                "balance_must_be": "Debit"
             }
         },
         "Loại tài khoản nợ phải trả": {
@@ -381,7 +387,8 @@
             },
             "Chi phí phải trả": {
                 "account_number": "335",
-                "account_category": "TT99-316 Chi phí phải trả"
+                "account_category": "TT99-316 Chi phí phải trả",
+                "balance_must_be": "Credit"
             },
             "Phải trả nội bộ": {
                 "account_number": "336",
@@ -392,15 +399,18 @@
                 },
                 "Phải trả nội bộ về chênh lệch tỷ giá": {
                     "account_number": "3362",
-                    "account_category": "TT99-317 Phải trả nội bộ"
+                    "account_category": "TT99-317 Phải trả nội bộ",
+                    "balance_must_be": "Credit"
                 },
                 "Phải trả nội bộ về chi phí đi vay đủ điều kiện được vốn hoá": {
                     "account_number": "3363",
-                    "account_category": "TT99-317 Phải trả nội bộ"
+                    "account_category": "TT99-317 Phải trả nội bộ",
+                    "balance_must_be": "Credit"
                 },
                 "Phải trả nội bộ khác": {
                     "account_number": "3368",
-                    "account_category": "TT99-317 Phải trả nội bộ"
+                    "account_category": "TT99-317 Phải trả nội bộ",
+                    "balance_must_be": "Credit"
                 }
             },
             "Thanh toán theo tiến độ hợp đồng xây dựng": {
@@ -449,7 +459,8 @@
                 },
                 "Nợ thuê tài chính": {
                     "account_number": "3412",
-                    "account_category": "TT99-321 Vay và nợ thuê tài chính, trái phiếu thường"
+                    "account_category": "TT99-321 Vay và nợ thuê tài chính, trái phiếu thường",
+                    "balance_must_be": "Credit"
                 }
             },
             "Trái phiếu phát hành": {
@@ -457,7 +468,8 @@
                 "is_group": 1,
                 "Trái phiếu thường": {
                     "account_number": "3431",
-                    "account_category": "TT99-321 Vay và nợ thuê tài chính, trái phiếu thường"
+                    "account_category": "TT99-321 Vay và nợ thuê tài chính, trái phiếu thường",
+                    "balance_must_be": "Credit"
                 },
                 "Trái phiếu chuyển đổi": {
                     "account_number": "3432",
@@ -477,19 +489,23 @@
                 "is_group": 1,
                 "Dự phòng bảo hành sản phẩm, hàng hóa": {
                     "account_number": "3521",
-                    "account_category": "TT99-322 Dự phòng phải trả"
+                    "account_category": "TT99-322 Dự phòng phải trả",
+                    "balance_must_be": "Credit"
                 },
                 "Dự phòng bảo hành công trình xây dựng": {
                     "account_number": "3522",
-                    "account_category": "TT99-322 Dự phòng phải trả"
+                    "account_category": "TT99-322 Dự phòng phải trả",
+                    "balance_must_be": "Credit"
                 },
                 "Dự phòng tái cơ cấu doanh nghiệp": {
                     "account_number": "3523",
-                    "account_category": "TT99-322 Dự phòng phải trả"
+                    "account_category": "TT99-322 Dự phòng phải trả",
+                    "balance_must_be": "Credit"
                 },
                 "Dự phòng phải trả khác": {
                     "account_number": "3525",
-                    "account_category": "TT99-322 Dự phòng phải trả"
+                    "account_category": "TT99-322 Dự phòng phải trả",
+                    "balance_must_be": "Credit"
                 }
             },
             "Quỹ khen thưởng, phúc lợi": {

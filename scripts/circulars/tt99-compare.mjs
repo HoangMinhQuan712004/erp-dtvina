@@ -105,6 +105,7 @@ function nameKind(circ, mine) {
     'account_number',
     'account_type',
     'account_category',
+    'balance_must_be',
     'is_group',
     'root_type',
     'tax_rate',
@@ -112,6 +113,7 @@ function nameKind(circ, mine) {
   ]);
   /** @type {Map<string, {number:string,name:string,parent:string|null,isGroup:boolean,root:string,order:number,type?:string,category?:string}>} */
   const mine = new Map();
+  const chartBalance = new Map(); // account number -> balance_must_be as the chart file gives it
   const containers = []; // nodes with no account number
   let order = 0;
   function walk(obj, parentNumber, rootName, pathNames) {
@@ -120,6 +122,7 @@ function nameKind(circ, mine) {
         continue;
       const number = node.account_number ? String(node.account_number) : null;
       if (number) {
+        if (node.balance_must_be) chartBalance.set(number, String(node.balance_must_be).toLowerCase());
         mine.set(number, {
           number,
           name,
@@ -184,6 +187,19 @@ function nameKind(circ, mine) {
       c.name,
       `dưới ${c.under}`,
     );
+  // balance_must_be: the side the circular's "kết cấu và nội dung phản ánh" gives each account whose structure names one side only.
+  {
+    const rows = fixture('accounts.json').balanceMustBe.rows;
+    const expected = new Map(rows.map((r) => [r.number, r.side]));
+    for (const r of rows) {
+      const got = chartBalance.get(r.number);
+      if (got !== r.side)
+        add(S, 'sai bên số dư bắt buộc', r.number, r.side, String(got), r.source);
+    }
+    for (const [number, side] of chartBalance)
+      if (!expected.has(number))
+        add(S, 'thừa bên số dư bắt buộc', number, undefined, side);
+  }
   // order: siblings in the circular's order (by position in accounts.json) must be in erp2's order, per parent (level 1: per erp2 root)
   const pos = new Map(circ.map((a, i) => [a.number, i]));
   const groupsOf = new Map();

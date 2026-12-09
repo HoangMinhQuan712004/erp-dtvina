@@ -431,6 +431,106 @@ export const unclosedProfit: CustomSource<z.infer<typeof unclosedSchema>> = {
   drill: () => null,
 };
 
+
+/**
+ * Supplier payables of the investing activity (B03 guidance, Công báo 1581 + 1582 tr. 25 đến 26, indicator 21 "Tiền chi để mua sắm, xây dựng
+ * TSCĐ và các tài sản dài hạn khác"): the indicator "phản ánh ... số tiền đã trả để trả nợ người bán trong kỳ liên quan trực tiếp tới việc mua sắm,
+ * đầu tư XDCB" and "không bao gồm ... giá trị TSCĐ, BĐSĐT, XDCB tăng trong kỳ nhưng chưa được trả bằng tiền"; its data is "sổ kế toán Tài khoản
+ * 331 (chi tiết khoản ứng trước hoặc trả nợ cho nhà thầu XDCB, trả nợ cho người bán TSCĐ, BĐSĐT), sau khi đối chiếu với sổ kế toán các Tài khoản
+ * 211, 213, 217, 241". So a payable that buys one of those accounts is not an operating payable (indicator "Tăng, giảm các khoản phải trả", code 11
+ * of the indirect form): it is the voucher that credits a supplier payable and debits one of the four, and the payments and notes that settle
+ * it (`against_voucher` of the ledger line is that voucher). The company that keeps a detail account group for it (category TT99-B03DT) keeps
+ * working as before, through `excludeCategories`. Not decided here: an advance to a supplier that names no voucher (it stays operating), and 242.
+ */
+const INVESTING_ASSET_CATEGORIES = ['TT99-222', 'TT99-228', 'TT99-241', 'TT99-252'];
+const SUPPLIER_PAYABLE_CATEGORY = 'TT99-311';
+
+const voucherKey = (type: unknown, no: unknown): string =>
+  `${str(type)}\u0000${str(no)}`;
+
+/** The vouchers (type and number, as keys) up to a day that bought an investing asset on a supplier's account. */
+async function investingInvoices(
+  env: RunEnv,
+  upTo: string,
+): Promise<Set<string>> {
+  return env.once(`investingInvoices:${upTo}`, async () => {
+    const categoryOf = (a: AccountNode): string | null =>
+      (env.categories.get(a.id) ?? '').split(' ')[0] || null;
+    const assets = env.accounts
+      .filter(
+        (a) =>
+          !a.isGroup && INVESTING_ASSET_CATEGORIES.includes(categoryOf(a) ?? ''),
+      )
+      .map((a) => a.id);
+    const payables = env.accounts
+      .filter((a) => !a.isGroup && categoryOf(a) === SUPPLIER_PAYABLE_CATEGORY)
+      .map((a) => a.id);
+    if (!assets.length || !payables.length) return new Set<string>();
+    env.statements += 1;
+    const rows = await rowsOf(
+      env.ctx
+        .knex(`${GL} as g`)
+        .distinct('g.voucher_type', 'g.voucher_no')
+        .where('g.is_cancelled', false)
+        .where('g.is_opening', false)
+        .where('g.posting_date', '<=', upTo)
+        .whereIn('g.account', payables)
+        .where('g.credit', '>', 0)
+        .whereExists(function (this: import('knex').Knex.QueryBuilder) {
+          this.select(env.ctx.knex.raw('1'))
+            .from(`${GL} as k`)
+            .whereRaw(
+              'k.voucher_type = g.voucher_type AND k.voucher_no = g.voucher_no',
+            )
+            .where('k.is_cancelled', false)
+            .where('k.debit', '>', 0)
+            .whereIn('k.account', assets);
+        }),
+    );
+    return new Set(rows.map((r) => voucherKey(r.voucher_type, r.voucher_no)));
+  });
+}
+
+/** Credit minus debit of the supplier-payable lines (of the accounts given) that belong to an investing invoice, in a column's days. */
+async function investingPayableMovement(
+  env: RunEnv,
+  accounts: readonly AccountNode[],
+  column: EngineColumn,
+): Promise<{ debit: number; credit: number }> {
+  const ids = accounts
+    .filter(
+      (a) => (env.categories.get(a.id) ?? '').split(' ')[0] === SUPPLIER_PAYABLE_CATEGORY,
+    )
+    .map((a) => a.id);
+  const invoices = await investingInvoices(env, column.to);
+  if (!ids.length || !invoices.size) return { debit: 0, credit: 0 };
+  env.statements += 1;
+  const rows = await rowsOf(
+    env.ctx
+      .knex(GL)
+      .select('voucher_type', 'voucher_no', 'against_voucher_type', 'against_voucher')
+      .sum({ d: 'debit', c: 'credit' })
+      .where('is_cancelled', false)
+      .where('is_opening', false)
+      .whereNot('voucher_type', 'periodClosingVoucher')
+      .where('posting_date', '>=', column.from)
+      .where('posting_date', '<=', column.to)
+      .whereIn('account', ids)
+      .groupBy('voucher_type', 'voucher_no', 'against_voucher_type', 'against_voucher'),
+  );
+  let debit = 0;
+  let credit = 0;
+  for (const row of rows)
+    if (
+      invoices.has(voucherKey(row.voucher_type, row.voucher_no)) ||
+      invoices.has(voucherKey(row.against_voucher_type, row.against_voucher))
+    ) {
+      debit += sumOf(row.d);
+      credit += sumOf(row.c);
+    }
+  return { debit, credit };
+}
+
 /** 6.5.5 `tt99.accountMovement`. */
 const accountMovementSchema = z.object({
   categories: categoryList,
@@ -439,6 +539,8 @@ const accountMovementSchema = z.object({
   excludeCounterAccounts: numberList.default([]),
   side: z.enum(['debit_minus_credit', 'credit_minus_debit', 'debit', 'credit']),
   counterRoot: z.enum(['expense', 'income']).optional(),
+  /** Leave out the supplier-payable lines of investing invoices (see {@link investingInvoices}). */
+  excludeInvestingPayables: z.boolean().default(false),
 });
 const moveVariant = (
   env: RunEnv,
@@ -479,6 +581,11 @@ export const accountMovement: CustomSource<
         const row = read.get(account.id);
         debit += row?.[`d_${column.key}`] ?? 0;
         credit += row?.[`c_${column.key}`] ?? 0;
+      }
+      if (params.excludeInvestingPayables) {
+        const investing = await investingPayableMovement(env, accounts, column);
+        debit -= investing.debit;
+        credit -= investing.credit;
       }
       const value =
         params.side === 'debit'
@@ -631,6 +738,8 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
             'g.account',
             'g.debit',
             'g.credit',
+            'g.against_voucher_type',
+            'g.against_voucher',
           )
           .where('g.is_cancelled', false)
           .whereNot('g.voucher_type', 'periodClosingVoucher')
@@ -645,6 +754,7 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
           )
           .orderBy(['g.voucher_type', 'g.voucher_no']);
         const lines = await rowsOf(query);
+        const investing = await investingInvoices(env, column.to);
         const byVoucher = new Map<string, typeof lines>();
         for (const line of lines) {
           const id = `${str(line.voucher_type)}\u0000${str(line.voucher_no)}`;
@@ -654,14 +764,29 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
         }
         for (const [id, voucher] of byVoucher) {
           let cashNet = 0;
-          const counter: { account: AccountNode; net: number }[] = [];
+          const counter: {
+            account: AccountNode;
+            net: number;
+            investing: boolean;
+          }[] = [];
           for (const line of voucher) {
             const net = sumOf(line.credit) - sumOf(line.debit);
             const account = env.accounts.find(
               (a) => a.id === str(line.account),
             );
             if (cashIds.has(str(line.account))) cashNet -= net;
-            else if (account) counter.push({ account, net });
+            else if (account)
+              counter.push({
+                account,
+                net,
+                // A line on a supplier's account that settles an invoice which bought an investing asset (indicator 21's guidance).
+                investing:
+                  investing.has(
+                    voucherKey(line.against_voucher_type, line.against_voucher),
+                  ) &&
+                  codeOf(env.categories.get(account.id) ?? null) ===
+                    SUPPLIER_PAYABLE_CATEGORY,
+              });
           }
           if (!counter.length || Math.abs(cashNet) < 0.5 / 10 ** env.precision)
             continue;
@@ -677,8 +802,13 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
           const isFollower = (a: AccountNode): boolean =>
             FOLLOWER_CATEGORIES.includes(catCode(a) ?? '') ||
             (catCode(a) === 'TT99-314' && !!a.number?.startsWith('3331'));
-          const indicatorOf = (a: AccountNode): string | null => {
+          const indicatorOf = (
+            a: AccountNode,
+            investing = false,
+          ): string | null => {
             if (disposal) return '22';
+            // Money paid to a supplier for an investing invoice: indicator 21 (Công báo 1581 + 1582 tr. 26, "trả nợ người bán ... mua sắm, đầu tư XDCB").
+            if (investing && direction === 'out') return '21';
             for (const rule of FLOW_RULES)
               if (
                 rule.direction === direction &&
@@ -704,7 +834,7 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
           for (const c of counter) {
             const amount = s * c.net;
             if (!disposal && isFollower(c.account)) follow.push(amount);
-            else own.push({ indicator: indicatorOf(c.account), amount });
+            else own.push({ indicator: indicatorOf(c.account, c.investing), amount });
           }
           let followTotal = follow.reduce((a, b) => a + b, 0);
           // A follower with no goods line to follow is classified by itself.

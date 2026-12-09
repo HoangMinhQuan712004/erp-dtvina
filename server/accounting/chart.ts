@@ -35,6 +35,8 @@ export interface ChartNode {
   readonly accountCurrency: string | null;
   /** The report category (`account_category`, gd2-bao-cao.md 6.6) the file gives; the chart loader writes it on the account. */
   readonly accountCategory?: string | null;
+  /** `balance_must_be` ('debit' | 'credit'): the side the circular's "kết cấu và nội dung phản ánh" gives the account's balance; posting refuses the other side. */
+  readonly balanceMustBe?: string | null;
   readonly children: readonly ChartNode[];
 }
 
@@ -58,6 +60,7 @@ const METADATA = new Set([
   'account_number',
   'account_type',
   'account_category',
+  'balance_must_be',
   'root_type',
   'is_group',
   'tax_rate',
@@ -168,12 +171,22 @@ export function chartFromTree(tree: unknown): ChartNode[] {
             : Number(rate),
         accountCurrency: cstr(child.account_currency) || null,
         accountCategory: cstr(child.account_category) || null,
+        balanceMustBe: balanceOf(child.balance_must_be),
         children: kids,
       });
     }
     return nodes;
   };
   return build(tree as Record<string, unknown>, null, true);
+}
+
+/** The stored key of a `balance_must_be` cell ('Debit' → 'debit'), or null when the file gives none. */
+function balanceOf(value: unknown): string | null {
+  const text = cstr(value).trim().toLowerCase();
+  if (!text) return null;
+  if (text !== 'debit' && text !== 'credit')
+    throw new Error(`balance_must_be must be Debit or Credit, not "${text}".`);
+  return text;
 }
 
 /** A chart's own file: `<key>.json`, not its `<key>.defaults.json` or `<key>.taxes.json`. */
