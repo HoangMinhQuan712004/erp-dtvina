@@ -9,9 +9,14 @@
  *   node --no-warnings scripts/circulars/tt99-compare.mjs --json     the same findings as JSON
  *   node --no-warnings scripts/circulars/tt99-compare.mjs --strict   exit 1 when any finding is left (for a test)
  *
- * `--strict` counts every finding except the counts, the lines for a human eye, the "signals" (a human reads them) and the
+ * `--strict` counts every finding except the counts, the lines for a human eye, the signals that have a verdict, and the
  * EXEMPT list below: each hidden row of a statement and each indicator that needs accounts the company opens itself, with the reason.
  * Anything else, one letter of a name included, makes it exit 1.
+ *
+ * Signals (the four "lấy số" kinds: an account the guidance names that erp2 does not sum, or the other way round) are settled by a person
+ * in tests/fixtures/circulars/<tt99|tt133>/howto-verdicts.json, one entry per signal under the id the report prints with `--verdict-ids`:
+ * `{ "verdict": "khớp" | "chủ đích" | "lệch", "reason": "…" }`. A signal with no verdict, a verdict of `lệch`, and a verdict whose signal
+ * no longer exists make `--strict` exit 1.
  *
  * It imports TypeScript (Node strips the types), so it needs Node 22.6 or newer.
  */
@@ -1088,6 +1093,56 @@ add(
   'nhóm nội bộ, không phải nội dung thông tư; chỉ đối chiếu qua cách chúng cộng ra mã số (mục "lấy số")',
 );
 
+// ------------------------------------------------------------------ verdicts of the signals
+const UNSETTLED = new Set([
+  'lấy số: chưa có phán quyết',
+  'lấy số: phán quyết lệch',
+  'lấy số: phán quyết không còn tín hiệu',
+]);
+const signalId = (f) =>
+  [f.section, f.key, f.kind, f.circular ?? '', f.erp2 ?? ''].join('|');
+const verdictFile = path.join(
+  ROOT,
+  'tests/fixtures/circulars',
+  PROFILE_KEY,
+  'howto-verdicts.json',
+);
+const verdicts = fs.existsSync(verdictFile)
+  ? JSON.parse(fs.readFileSync(verdictFile, 'utf8'))
+  : {};
+if (args.has('--verdict-ids')) {
+  const ids = {};
+  for (const f of findings)
+    if (f.kind.startsWith('lấy số') && !UNSETTLED.has(f.kind))
+      ids[signalId(f)] = verdicts[signalId(f)] ?? { verdict: '', reason: '' };
+  process.stdout.write(JSON.stringify(ids, null, 1) + '\n');
+  process.exit(0);
+}
+const seen = new Set();
+for (const f of [...findings]) {
+  if (!f.kind.startsWith('lấy số') || UNSETTLED.has(f.kind)) continue;
+  const id = signalId(f);
+  seen.add(id);
+  const v = verdicts[id];
+  if (!v || !v.verdict || !v.reason) {
+    f.note = 'chưa có phán quyết trong howto-verdicts.json';
+    findings.push({ ...f, kind: 'lấy số: chưa có phán quyết' });
+  } else if (v.verdict === 'lệch') {
+    f.note = `phán quyết: lệch. ${v.reason}`;
+    findings.push({ ...f, kind: 'lấy số: phán quyết lệch' });
+  } else f.note = `phán quyết: ${v.verdict}. ${v.reason}`;
+}
+for (const id of Object.keys(verdicts))
+  if (!seen.has(id))
+    add(
+      'phán quyết',
+      'lấy số: phán quyết không còn tín hiệu',
+      id,
+      undefined,
+      undefined,
+      'xoá khỏi howto-verdicts.json hoặc sửa id',
+    );
+
 // ------------------------------------------------------------------ output
 if (args.has('--json')) {
   process.stdout.write(JSON.stringify(findings, null, 1) + '\n');
@@ -1108,13 +1163,13 @@ if (args.has('--json')) {
       );
   }
 }
-// What `--strict` does not count: the counts, the lines for a human eye, the signals of the account coverage (a person reads them), and
-// the exemptions above, each with its reason in the finding.
+// What `--strict` does not count: the counts, the lines for a human eye, the signals that have a verdict, and the exemptions above, each
+// with its reason in the finding.
 const real = findings.filter(
   (f) =>
     f.kind !== 'đếm' &&
     f.kind !== 'để rà bằng mắt' &&
     !f.kind.startsWith('miễn trừ') &&
-    !f.kind.startsWith('lấy số'),
+    (!f.kind.startsWith('lấy số') || UNSETTLED.has(f.kind)),
 );
 if (args.has('--strict') && real.length) process.exit(1);

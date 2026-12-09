@@ -20,4 +20,20 @@ describe('Circular 99 against the application', () => {
     );
     expect(run.status, `${run.stdout}\n${run.stderr}`).toBe(0);
   });
+
+  // Every "lấy số" signal (an account the guidance names that erp2 does not sum, or the other way round) has a recorded verdict in
+  // `tests/fixtures/circulars/<tt99|tt133>/howto-verdicts.json`; a missing, a `lệch` or an orphan verdict makes the script exit 1.
+  it('has a verdict for every how-to signal of Circular 133 too', () => {
+    const run = spawnSync(
+      process.execPath,
+      ['--no-warnings', 'scripts/circulars/tt99-compare.mjs', '--strict'],
+      {
+        cwd: ROOT,
+        encoding: 'utf8',
+        timeout: 120_000,
+        env: { ...process.env, CIRCULAR_PROFILE: 'tt133' },
+      },
+    );
+    expect(run.status, `${run.stdout}\n${run.stderr}`).toBe(0);
+  });
 });
