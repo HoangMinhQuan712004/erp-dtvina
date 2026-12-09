@@ -25,10 +25,85 @@ const ROOT = path.resolve(
   '..',
   '..',
 );
-// The folder of the circular's fixtures: another circular (133) is compared by pointing this at its own folder.
+// The circular compared: `CIRCULAR_PROFILE=tt133` for Thông tư 133/2016 (default tt99). Each profile names its chart, its template and
+// category modules, the statements, the print templates and the roots of the tree; the checks are the same.
+const PROFILE_KEY = process.env.CIRCULAR_PROFILE === 'tt133' ? 'tt133' : 'tt99';
+const PROFILES = {
+  tt99: {
+    chart: 'vn_tt99_2025',
+    templatesModule: 'tt99-templates.ts',
+    templatesExport: 'TT99_TEMPLATES',
+    categoriesModule: 'tt99-categories.ts',
+    categoriesExport: 'TT99_CATEGORIES',
+    categoryPrefix: /^TT99-/u,
+    categoryLabel: 'nhóm chỉ tiêu TT99-…',
+    categoryFile: 'tt99-categories.ts',
+    flowFile: 'flow-profiles.ts',
+    flowConst: 'const TT99_FLOW_RULES',
+    indirectRules: { 14: '04', 15: '05', 16: '06', 17: '07' },
+    statements: [
+      { key: 'B01', file: 'b01-dn.json', label: 'B01-DN' },
+      { key: 'B02', file: 'b02-dn.json', label: 'B02-DN' },
+      { key: 'B03I', file: 'b03-dn-indirect.json', label: 'B03-DN gián tiếp' },
+      { key: 'B03D', file: 'b03-dn-direct.json', label: 'B03-DN trực tiếp' },
+    ],
+    print: [
+      { file: 'b01-dn.docx', fx: 'b01-dn.json', label: 'mẫu in B01-DN' },
+      { file: 'b02-dn.docx', fx: 'b02-dn.json', label: 'mẫu in B02-DN' },
+      { file: 'b03-dn-truc-tiep.docx', fx: 'b03-dn-direct.json', label: 'mẫu in B03-DN trực tiếp' },
+      { file: 'b03-dn-gian-tiep.docx', fx: 'b03-dn-indirect.json', label: 'mẫu in B03-DN gián tiếp' },
+    ],
+    forms: { '01-TT': 'phieu-thu-01-tt.docx', '02-TT': 'phieu-chi-02-tt.docx' },
+    roots: [
+      ['Loại tài khoản tài sản', 'Asset'],
+      ['Loại tài khoản nợ phải trả', 'Liability'],
+      ['Loại tài khoản vốn chủ sở hữu, tài khoản xác định kết quả kinh doanh', 'Equity'],
+      ['Loại tài khoản doanh thu, loại tài khoản thu nhập khác', 'Income'],
+      ['Loại tài khoản chi phí sản xuất, kinh doanh, loại tài khoản chi phí khác', 'Expense'],
+    ],
+  },
+  tt133: {
+    chart: 'vn_tt133_2016',
+    templatesModule: 'tt133-templates.ts',
+    templatesExport: 'TT133_TEMPLATES',
+    categoriesModule: 'tt133-categories.ts',
+    categoriesExport: 'TT133_CATEGORIES',
+    categoryPrefix: /^TT133-/u,
+    categoryLabel: 'nhóm chỉ tiêu TT133-…',
+    categoryFile: 'tt133-categories.ts',
+    flowFile: 'flow-profiles.ts',
+    flowConst: 'const TT133_FLOW_RULES',
+    indirectRules: { 15: '04', 16: '05', 17: '06', 18: '07' },
+    statements: [
+      { key: 'B01a', file: 'b01a-dnn.json', label: 'B01a-DNN' },
+      { key: 'B01b', file: 'b01b-dnn.json', label: 'B01b-DNN' },
+      { key: 'B02', file: 'b02-dnn.json', label: 'B02-DNN' },
+      { key: 'B03I', file: 'b03-dnn-indirect.json', label: 'B03-DNN gián tiếp' },
+      { key: 'B03D', file: 'b03-dnn-direct.json', label: 'B03-DNN trực tiếp' },
+    ],
+    print: [
+      { file: 'b01a-dnn.docx', fx: 'b01a-dnn.json', label: 'mẫu in B01a-DNN' },
+      { file: 'b01b-dnn.docx', fx: 'b01b-dnn.json', label: 'mẫu in B01b-DNN' },
+      { file: 'b02-dnn.docx', fx: 'b02-dnn.json', label: 'mẫu in B02-DNN' },
+      { file: 'b03-dnn-truc-tiep.docx', fx: 'b03-dnn-direct.json', label: 'mẫu in B03-DNN trực tiếp' },
+      { file: 'b03-dnn-gian-tiep.docx', fx: 'b03-dnn-indirect.json', label: 'mẫu in B03-DNN gián tiếp' },
+      { file: 'f01-dnn.docx', fx: 'f01-dnn.json', label: 'mẫu in F01-DNN' },
+    ],
+    forms: { '01-TT': 'phieu-thu-01-tt-133.docx', '02-TT': 'phieu-chi-02-tt-133.docx' },
+    roots: [
+      ['Tài sản', 'Asset'],
+      ['Nợ phải trả', 'Liability'],
+      ['Vốn chủ sở hữu', 'Equity'],
+      ['Doanh thu và thu nhập khác', 'Income'],
+      ['Chi phí', 'Expense'],
+    ],
+  },
+};
+const PROFILE = PROFILES[PROFILE_KEY];
+// The folder of the circular's fixtures: by default that of the profile; `CIRCULAR_FIXTURES` points at another one.
 const FIX = process.env.CIRCULAR_FIXTURES
   ? path.resolve(process.env.CIRCULAR_FIXTURES)
-  : path.join(ROOT, 'tests/fixtures/circulars/tt99');
+  : path.join(ROOT, `tests/fixtures/circulars/${PROFILE_KEY}`);
 const args = new Set(process.argv.slice(2));
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const fixture = (name) => readJson(path.join(FIX, name));
@@ -40,6 +115,7 @@ const fixture = (name) => readJson(path.join(FIX, name));
 const HIDDEN_ROWS = [
   [/^h\d+[a-z]?_[a-z]+$/u, 'dòng trợ giúp: một nửa của chỉ tiêu có hai phần (phần "Có chi tiết" trừ phần "Nợ chi tiết")'],
   [/^h_[a-z0-9_]+$/u, 'dòng trợ giúp tính, không hiện'],
+  [/^h(40|50)$/u, 'dòng tính: chỉ tiêu 40 và 50 mà mẫu gián tiếp của thông tư không in nhưng hướng dẫn lập có công thức (mã 70 = 50 + 60 + 61); chỉ để cộng ra mã 70'],
   [/^check_balance$/u, 'dòng kiểm: tổng tài sản trừ tổng nguồn vốn (test đọc qua includeHidden)'],
   [/^check_pl$/u, 'dòng kiểm: tài khoản doanh thu, chi phí chưa gán nhóm'],
   [/^check_cash$/u, 'dòng kiểm: dòng tiền chưa phân loại'],
@@ -53,8 +129,7 @@ const hiddenReason = (code) =>
  * of an account (e.g. what is due in more than 12 months). The company opens those detail accounts (Điều 11 khoản 2) and gives them
  * the group; until it does the row stays 0. Keyed by statement label and code.
  */
-const NEED_DETAIL_ACCOUNTS =
-  'cần tài khoản chi tiết do công ty tự mở theo Điều 11 khoản 2 (tách theo kỳ hạn hoặc mục đích) và gán nhóm; sơ đồ mẫu không tách';
+const NEED_DETAIL_ACCOUNTS = `cần tài khoản chi tiết do công ty tự mở theo ${PROFILE_KEY === 'tt133' ? 'Điều 10' : 'Điều 11 khoản 2'} (tách theo kỳ hạn hoặc mục đích) và gán nhóm; sơ đồ mẫu không tách`;
 
 /** @type {{ section: string, kind: string, key: string, circular?: string, erp2?: string, note?: string }[]} */
 const findings = [];
@@ -99,7 +174,7 @@ function nameKind(circ, mine) {
   const S = 'sơ đồ tài khoản';
   const circ = fixture('accounts.json').accounts;
   const chart = readJson(
-    path.join(ROOT, 'server/accounting/charts/vn_tt99_2025.json'),
+    path.join(ROOT, `server/accounting/charts/${PROFILE.chart}.json`),
   );
   const RESERVED = new Set([
     'account_number',
@@ -231,19 +306,7 @@ function nameKind(circ, mine) {
         .join('/'),
   );
   // the roots: ERPNext needs five, named as the circular names the groups of accounts (decision of 2026-12-09)
-  const EXPECTED_ROOTS = [
-    ['Loại tài khoản tài sản', 'Asset'],
-    ['Loại tài khoản nợ phải trả', 'Liability'],
-    [
-      'Loại tài khoản vốn chủ sở hữu, tài khoản xác định kết quả kinh doanh',
-      'Equity',
-    ],
-    ['Loại tài khoản doanh thu, loại tài khoản thu nhập khác', 'Income'],
-    [
-      'Loại tài khoản chi phí sản xuất, kinh doanh, loại tài khoản chi phí khác',
-      'Expense',
-    ],
-  ];
+  const EXPECTED_ROOTS = PROFILE.roots;
   const rootNames = Object.keys(chart.tree);
   EXPECTED_ROOTS.forEach(([name, rootType], index) => {
     if (rootNames[index] !== name || chart.tree[name]?.root_type !== rootType)
@@ -259,7 +322,7 @@ function nameKind(circ, mine) {
     );
   // defaults file
   const defaults = readJson(
-    path.join(ROOT, 'server/accounting/charts/vn_tt99_2025.defaults.json'),
+    path.join(ROOT, `server/accounting/charts/${PROFILE.chart}.defaults.json`),
   );
   for (const [field, number] of Object.entries(defaults)) {
     if (field.startsWith('_')) continue;
@@ -274,7 +337,7 @@ function nameKind(circ, mine) {
   }
   // taxes file
   const taxes = readJson(
-    path.join(ROOT, 'server/accounting/charts/vn_tt99_2025.taxes.json'),
+    path.join(ROOT, `server/accounting/charts/${PROFILE.chart}.taxes.json`),
   );
   const heads = new Set();
   for (const t of [
@@ -291,12 +354,16 @@ function nameKind(circ, mine) {
 }
 
 // ------------------------------------------------------------------ 2. statements
-const { TT99_TEMPLATES } = await import(
-  path.join(ROOT, 'server/accounting/financial/tt99-templates.ts')
-);
-const { TT99_CATEGORIES } = await import(
-  path.join(ROOT, 'server/accounting/financial/tt99-categories.ts')
-);
+const TT99_TEMPLATES = (
+  await import(
+    path.join(ROOT, 'server/accounting/financial', PROFILE.templatesModule)
+  )
+)[PROFILE.templatesExport];
+const TT99_CATEGORIES = (
+  await import(
+    path.join(ROOT, 'server/accounting/financial', PROFILE.categoriesModule)
+  )
+)[PROFILE.categoriesExport];
 
 /** Linear expansion of an expression of indicator codes: `a + b - (c + d)` → {a:1,b:1,c:-1,d:-1}. */
 function linear(expr) {
@@ -349,12 +416,7 @@ function circularFormula(row) {
   return null;
 }
 
-const STATEMENTS = [
-  { key: 'B01', file: 'b01-dn.json', label: 'B01-DN' },
-  { key: 'B02', file: 'b02-dn.json', label: 'B02-DN' },
-  { key: 'B03I', file: 'b03-dn-indirect.json', label: 'B03-DN gián tiếp' },
-  { key: 'B03D', file: 'b03-dn-direct.json', label: 'B03-DN trực tiếp' },
-];
+const STATEMENTS = PROFILE.statements;
 const accountsByCategory = new Map();
 for (const m of globalThis.__chart.mine.values())
   if (m.category) {
@@ -367,7 +429,7 @@ function categoriesOf(row) {
   const out = [];
   const grab = (v) => {
     if (Array.isArray(v)) v.forEach(grab);
-    else if (typeof v === 'string' && /^TT99-/u.test(v)) out.push(v);
+    else if (typeof v === 'string' && PROFILE.categoryPrefix.test(v)) out.push(v);
   };
   try {
     const parsed = JSON.parse(row.calculationFormula ?? 'null');
@@ -530,7 +592,8 @@ for (const st of STATEMENTS) {
       continue;
     }
     const a = linear(cf.text);
-    const b = linear(m.calculationFormula ?? '');
+    // h40 and h50 are the hidden rows of the indirect form for the codes 40 and 50 it does not print (see HIDDEN_ROWS)
+    const b = linear((m.calculationFormula ?? '').replace(/\bh(40|50)\b/gu, '$1'));
     if (showLin(a) !== showLin(b))
       add(
         S,
@@ -596,10 +659,10 @@ for (const st of STATEMENTS) {
   // direct cash-flow rules (tt99.cashDirect): the table FLOW_RULES in tt99-sources.ts, read as text and evaluated here
   if (st.key === 'B03D' || st.key === 'B03I') {
     const text = fs.readFileSync(
-      path.join(ROOT, 'server/accounting/financial/tt99-sources.ts'),
+      path.join(ROOT, 'server/accounting/financial', PROFILE.flowFile),
       'utf8',
     );
-    const start = text.indexOf('const FLOW_RULES');
+    const start = text.indexOf(PROFILE.flowConst);
     const body = text.slice(
       text.indexOf('[', text.indexOf('=', start)),
       text.indexOf('\n];', start) + 2,
@@ -615,7 +678,7 @@ for (const st of STATEMENTS) {
     // B03 indirect: rows 14 to 17 use the rules 04 to 07, rows 21 and up use their own; rows 01 to 13 are not cash rules
     const ruleCode = (code) =>
       st.key === 'B03I'
-        ? ({ 14: '04', 15: '05', 16: '06', 17: '07' }[Number(code)] ??
+        ? (PROFILE.indirectRules[Number(code)] ??
           (Number(code) >= 21 ? code : null))
         : code;
     for (const r of coded) {
@@ -687,24 +750,16 @@ function docxLines(file) {
     .map((l) => l.trim())
     .filter((l) => l && l !== '\u0001');
 }
-const PRINT = [
-  { file: 'b01-dn.docx', fx: 'b01-dn.json', label: 'mẫu in B01-DN' },
-  { file: 'b02-dn.docx', fx: 'b02-dn.json', label: 'mẫu in B02-DN' },
-  {
-    file: 'b03-dn-truc-tiep.docx',
-    fx: 'b03-dn-direct.json',
-    label: 'mẫu in B03-DN trực tiếp',
-  },
-  {
-    file: 'b03-dn-gian-tiep.docx',
-    fx: 'b03-dn-indirect.json',
-    label: 'mẫu in B03-DN gián tiếp',
-  },
-];
+const PRINT = PROFILE.print;
 for (const p of PRINT) {
   const S = p.label;
   const fx = fixture(p.fx);
-  const lines = docxLines(path.join(ROOT, 'server/print/templates', p.file));
+  const printFile = path.join(ROOT, 'server/print/templates', p.file);
+  if (!fs.existsSync(printFile)) {
+    add(S, 'thiếu', 'mẫu in', p.file, undefined, 'chưa có tệp mẫu in');
+    continue;
+  }
+  const lines = docxLines(printFile);
   const has = (text) => lines.some((l) => squash(l) === squash(text));
   const hasLoose = (text) => lines.some((l) => loose(l) === loose(text));
   if (!has(fx.formLine))
@@ -827,15 +882,15 @@ for (const p of PRINT) {
 }
 {
   const forms = fixture('forms.json').forms;
-  const FILES = {
-    '01-TT': 'phieu-thu-01-tt.docx',
-    '02-TT': 'phieu-chi-02-tt.docx',
-  };
+  const FILES = PROFILE.forms;
   for (const f of forms) {
     const S = `mẫu in ${f.form}`;
-    const lines = docxLines(
-      path.join(ROOT, 'server/print/templates', FILES[f.form]),
-    );
+    const formFile = path.join(ROOT, 'server/print/templates', FILES[f.form]);
+    if (!fs.existsSync(formFile)) {
+      add(S, 'thiếu', 'mẫu in', FILES[f.form], undefined, 'chưa có tệp mẫu in');
+      continue;
+    }
+    const lines = docxLines(formFile);
     const has = (t) => lines.some((l) => loose(l) === loose(t));
     if (!has(f.formLine))
       add(
@@ -909,14 +964,14 @@ for (const p of PRINT) {
     'server/print/report-data.ts',
     'scripts/print/build-templates.ts',
   ];
-  const rx = /Thông tư|Circular|TT99|B01|B02|B03|01 ?- ?TT|02 ?- ?TT/u;
+  const rx = /Thông tư|Circular|TT99|TT133|B01|B02|B03|01 ?- ?TT|02 ?- ?TT/u;
   for (const f of files) {
     const p = path.join(ROOT, f);
     if (!fs.existsSync(p)) continue;
     fs.readFileSync(p, 'utf8')
       .split('\n')
       .forEach((line, i) => {
-        if (rx.test(line) && /Thông tư|TT99/u.test(line))
+        if (rx.test(line) && /Thông tư|TT99|TT133/u.test(line))
           add(
             S,
             'để rà bằng mắt',
@@ -929,9 +984,9 @@ for (const p of PRINT) {
 }
 // categories are erp2's own internal groups: report the count only
 add(
-  'nhóm chỉ tiêu TT99-…',
+  PROFILE.categoryLabel,
   'đếm',
-  'nhóm trong tt99-categories.ts',
+  `nhóm trong ${PROFILE.categoryFile}`,
   undefined,
   String(TT99_CATEGORIES.length),
   'nhóm nội bộ, không phải nội dung thông tư; chỉ đối chiếu qua cách chúng cộng ra mã số (mục "lấy số")',

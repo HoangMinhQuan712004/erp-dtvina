@@ -1,0 +1,100 @@
+// Sinh bởi scripts/circulars/tt133_gen_templates.py từ scripts/circulars/tt133_categories.py (không sửa tay).
+import type { CategorySeed } from './tt99-categories.js';
+
+export const TT133_CATEGORIES: readonly CategorySeed[] = [
+  { name: 'TT133-110 Tiền và các khoản tương đương tiền', rootType: 'asset' },
+  { name: 'TT133-121 Chứng khoán kinh doanh', rootType: 'asset' },
+  {
+    name: 'TT133-122 Dự phòng giảm giá chứng khoán kinh doanh',
+    rootType: 'asset',
+  },
+  {
+    name: 'TT133-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn',
+    rootType: 'asset',
+  },
+  { name: 'TT133-131 Phải thu của khách hàng', rootType: 'asset' },
+  { name: 'TT133-133 Phải thu ngắn hạn khác', rootType: 'asset' },
+  { name: 'TT133-134 Tài sản thiếu chờ xử lý', rootType: 'asset' },
+  { name: 'TT133-135 Dự phòng phải thu ngắn hạn khó đòi', rootType: 'asset' },
+  { name: 'TT133-141 Hàng tồn kho', rootType: 'asset' },
+  { name: 'TT133-142 Dự phòng giảm giá hàng tồn kho', rootType: 'asset' },
+  { name: 'TT133-151 Thuế GTGT được khấu trừ', rootType: 'asset' },
+  { name: 'TT133-152 Tài sản ngắn hạn khác', rootType: 'asset' },
+  { name: 'TT133-213 Vốn kinh doanh ở đơn vị trực thuộc', rootType: 'asset' },
+  { name: 'TT133-214 Phải thu dài hạn khác', rootType: 'asset' },
+  { name: 'TT133-215 Dự phòng phải thu dài hạn khó đòi', rootType: 'asset' },
+  { name: 'TT133-221 Tài sản cố định, nguyên giá', rootType: 'asset' },
+  {
+    name: 'TT133-222 Tài sản cố định, giá trị hao mòn lũy kế',
+    rootType: 'asset',
+  },
+  { name: 'TT133-231 Bất động sản đầu tư, nguyên giá', rootType: 'asset' },
+  {
+    name: 'TT133-232 Bất động sản đầu tư, giá trị hao mòn lũy kế',
+    rootType: 'asset',
+  },
+  { name: 'TT133-240 Xây dựng cơ bản dở dang', rootType: 'asset' },
+  { name: 'TT133-251 Đầu tư góp vốn vào đơn vị khác', rootType: 'asset' },
+  {
+    name: 'TT133-252 Dự phòng tổn thất đầu tư vào đơn vị khác',
+    rootType: 'asset',
+  },
+  {
+    name: 'TT133-253 Đầu tư nắm giữ đến ngày đáo hạn dài hạn',
+    rootType: 'asset',
+  },
+  { name: 'TT133-260 Tài sản dài hạn khác', rootType: 'asset' },
+  { name: 'TT133-411 Phải trả người bán', rootType: 'liability' },
+  {
+    name: 'TT133-413 Thuế và các khoản phải nộp Nhà nước',
+    rootType: 'liability',
+  },
+  { name: 'TT133-414 Phải trả người lao động', rootType: 'liability' },
+  { name: 'TT133-415 Phải trả ngắn hạn khác', rootType: 'liability' },
+  {
+    name: 'TT133-416 Vay và nợ thuê tài chính ngắn hạn',
+    rootType: 'liability',
+  },
+  { name: 'TT133-417 Dự phòng phải trả ngắn hạn', rootType: 'liability' },
+  { name: 'TT133-418 Quỹ khen thưởng, phúc lợi', rootType: 'liability' },
+  {
+    name: 'TT133-423 Phải trả nội bộ về vốn kinh doanh',
+    rootType: 'liability',
+  },
+  { name: 'TT133-424 Phải trả dài hạn khác', rootType: 'liability' },
+  { name: 'TT133-425 Vay và nợ thuê tài chính dài hạn', rootType: 'liability' },
+  { name: 'TT133-426 Dự phòng phải trả dài hạn', rootType: 'liability' },
+  {
+    name: 'TT133-427 Quỹ phát triển khoa học và công nghệ',
+    rootType: 'liability',
+  },
+  { name: 'TT133-511 Vốn góp của chủ sở hữu', rootType: 'equity' },
+  { name: 'TT133-512 Thặng dư vốn cổ phần', rootType: 'equity' },
+  { name: 'TT133-513 Vốn khác của chủ sở hữu', rootType: 'equity' },
+  { name: 'TT133-514 Cổ phiếu quỹ', rootType: 'equity' },
+  { name: 'TT133-515 Chênh lệch tỷ giá hối đoái', rootType: 'equity' },
+  { name: 'TT133-516 Các quỹ thuộc vốn chủ sở hữu', rootType: 'equity' },
+  {
+    name: 'TT133-517a Lợi nhuận sau thuế chưa phân phối năm trước',
+    rootType: 'equity',
+  },
+  {
+    name: 'TT133-517b Lợi nhuận sau thuế chưa phân phối năm nay',
+    rootType: 'equity',
+  },
+  {
+    name: 'TT133-B02-01 Doanh thu bán hàng và cung cấp dịch vụ',
+    rootType: 'income',
+  },
+  { name: 'TT133-B02-11 Giá vốn hàng bán', rootType: 'expense' },
+  { name: 'TT133-B02-21 Doanh thu hoạt động tài chính', rootType: 'income' },
+  { name: 'TT133-B02-22 Chi phí tài chính', rootType: 'expense' },
+  { name: 'TT133-B02-23 Chi phí lãi vay', rootType: 'expense' },
+  { name: 'TT133-B02-24 Chi phí quản lý kinh doanh', rootType: 'expense' },
+  { name: 'TT133-B02-31 Thu nhập khác', rootType: 'income' },
+  { name: 'TT133-B02-32 Chi phí khác', rootType: 'expense' },
+  {
+    name: 'TT133-B02-51 Chi phí thuế thu nhập doanh nghiệp',
+    rootType: 'expense',
+  },
+];

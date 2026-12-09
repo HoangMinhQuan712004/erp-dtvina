@@ -1,0 +1,597 @@
+// @vitest-environment node
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+import { createAppTest } from '@nocobase/app-testing/server';
+import {
+  DEFAULT_ADMIN_CREDENTIALS,
+  signIn,
+} from '@nocobase/app-plugin-authentication/testing';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import type { Application } from '@nocobase/app-server/application';
+import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
+import type { Knex } from 'knex';
+import { expect } from 'vitest';
+
+import { listChartTemplates } from '../../server/accounting/chart.js';
+import { TT133_CATEGORIES } from '../../server/accounting/financial/tt133-categories.js';
+import { TT133_TEMPLATES } from '../../server/accounting/financial/tt133-templates.js';
+import { TT99_TEMPLATES } from '../../server/accounting/financial/tt99-templates.js';
+import { createStandaloneServer } from '../../server/standalone.js';
+
+/**
+ * Step 3 of docs/design/accounting-fields/tt133.md 10: the B01a-DNN, B01b-DNN, B02-DNN and B03-DNN of Circular 133 on a small ledger of
+ * known figures written straight into the ledger tables: the balance sheets balance, B02 and B03 give the figures the circular's
+ * guidance gives, an opening voucher is the opening cash and not a flow, every leaf account of the chart keeps both balance sheets
+ * balanced on either side, and an account the company opens and assigns to a category lands on the line of that category.
+ */
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    app: { publicOrigin: 'http://localhost' },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+  },
+});
+const PASSWORD = 'Member-test-123!';
+const YEAR = new Date().getFullYear();
+const BASE = '/accounting/financial';
+let FISCAL: Row = {};
+const AS_AT = { asAt: `${YEAR}-12-31`, compareWith: 'none' };
+
+type Session = Awaited<ReturnType<typeof signIn>>;
+interface Row {
+  [key: string]: unknown;
+}
+const send = (body: unknown, method = 'POST') => ({
+  method,
+  headers: {
+    'content-type': 'application/json',
+    origin: 'http://localhost',
+    'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+  },
+  body: body === undefined ? undefined : JSON.stringify(body),
+});
+async function call(
+  session: Pick<Session, 'fetch'>,
+  url: string,
+  init?: Parameters<Session['fetch']>[1],
+) {
+  const response = await session.fetch(url, init);
+  const text = await response.text();
+  return {
+    status: response.status,
+    body: (text ? JSON.parse(text) : {}) as {
+      data?: any;
+      error?: { reason: string };
+    },
+  };
+}
+const connectionOf = (app: Application): DatabaseConnection =>
+  app.container.resolve(databaseManagerToken).connection();
+
+interface World {
+  admin: Session;
+  plain: Session;
+  none: Session;
+  acc: Record<string, string>;
+  customer: string;
+  supplier: string;
+  knex: Knex;
+}
+let built: Promise<World> | undefined;
+let seq = 0;
+
+async function voucher(
+  w: World,
+  date: string,
+  type: string,
+  lines: [string, number, number, ('customer' | 'supplier')?][],
+  options: { opening?: boolean } = {},
+) {
+  seq += 1;
+  const no = `S${seq}`;
+  const now = new Date().toISOString();
+  for (const [index, [number, debit, credit, party]] of lines.entries()) {
+    const partyId =
+      party === 'customer' ? w.customer : party ? w.supplier : null;
+    await w.knex('gl_entries').insert({
+      id: `${no}-${index}`,
+      posting_date: date,
+      account: w.acc[number],
+      party_type: party ?? null,
+      party: partyId,
+      debit,
+      credit,
+      debit_in_account_currency: debit,
+      credit_in_account_currency: credit,
+      voucher_type: type,
+      voucher_no: no,
+      voucher_number: no,
+      is_opening: options.opening ?? false,
+      is_advance: false,
+      is_cancelled: false,
+      sort: index,
+      created_at: now,
+    });
+    if (party) {
+      const amount = party === 'customer' ? debit - credit : credit - debit;
+      await w.knex('payment_ledger_entries').insert({
+        id: `${no}-p${index}`,
+        posting_date: date,
+        account_type: party === 'customer' ? 'receivable' : 'payable',
+        account: w.acc[number],
+        party_type: party,
+        party: partyId,
+        voucher_type: type,
+        voucher_no: no,
+        against_voucher_type: type,
+        against_voucher_no: no,
+        amount,
+        amount_in_account_currency: amount,
+        delinked: false,
+        due_date: date,
+        created_at: now,
+      });
+    }
+  }
+  return no;
+}
+/** Takes back the vouchers written after the ledger was built (the scan below writes and removes its own). */
+async function remove(w: World, numbers: string[]) {
+  await w.knex('payment_ledger_entries').whereIn('voucher_no', numbers).del();
+  await w.knex('gl_entries').whereIn('voucher_no', numbers).del();
+}
+
+function world(
+  app: Application,
+  testApp: Parameters<typeof signIn>[0],
+): Promise<World> {
+  built ??= (async () => {
+    const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+    expect(
+      (
+        await call(
+          admin,
+          '/accounting/charts/load',
+          send({ template: 'vn_tt133_2016' }),
+        )
+      ).status,
+    ).toBe(200);
+    for (const year of [YEAR - 1, YEAR]) {
+      const made = await call(
+        admin,
+        '/documents/fiscalYear/records',
+        send({
+          values: {
+            name: String(year),
+            yearStartDate: `${year}-01-01`,
+            yearEndDate: `${year}-12-31`,
+          },
+        }),
+      );
+      expect(made.status).toBe(201);
+      if (year === YEAR)
+        FISCAL = {
+          filterBasedOn: 'fiscalYear',
+          fromFiscalYear: made.body.data.id,
+          toFiscalYear: made.body.data.id,
+          periodicity: 'yearly',
+        };
+    }
+    const mk = async (type: string, name: string) => {
+      const made = await call(
+        admin,
+        `/documents/${type}/records`,
+        send({ values: { name } }),
+      );
+      expect(made.status).toBe(201);
+      return made.body.data.id as string;
+    };
+    const customer = await mk('customer', 'Khách A');
+    const supplier = await mk('supplier', 'Nhà cung cấp B');
+    const knex = await connectionOf(app).client<Knex>();
+    const rows = (await knex('accounts').select('id', 'account_number')) as {
+      id: string;
+      account_number: string | null;
+    }[];
+    const acc = Object.fromEntries(
+      rows.flatMap((row) =>
+        row.account_number ? [[row.account_number, row.id]] : [],
+      ),
+    );
+    const authz = app.container.resolve(authorizationToken);
+    await authz.permissionSets.create({
+      key: 'reportViewerTt133',
+      grants: [
+        {
+          resource: { type: 'settings', id: 'accounting.reports' },
+          actions: [{ action: 'view' }],
+        },
+      ],
+    } as never);
+    const person = async (name: string, roles: string[]) => {
+      const username = `${name}${randomUUID().replaceAll('-', '').slice(0, 6)}`;
+      const response = await admin.fetch(
+        '/users',
+        send({
+          name,
+          username,
+          email: `${username}@example.test`,
+          password: PASSWORD,
+        }),
+      );
+      expect(response.status).toBe(201);
+      const { data } = (await response.json()) as { data: { id: string } };
+      for (const role of roles)
+        await authz.permissionSets.assign({
+          permissionSet: role,
+          subject: { type: 'user', id: data.id },
+        });
+      return signIn(testApp, { username, password: PASSWORD });
+    };
+    const w: World = {
+      admin,
+      none: await person('none', []),
+      plain: await person('plain', ['reportViewerTt133']),
+      acc,
+      customer,
+      supplier,
+      knex,
+    };
+    const d = (month: string, day: string) => `${YEAR}-${month}-${day}`;
+    // Opening cash 2.000.000 against the owner's capital (an opening voucher: opening cash, not a flow).
+    await voucher(
+      w,
+      `${YEAR - 1}-12-31`,
+      'journalEntry',
+      [
+        ['1111', 2_000_000, 0],
+        ['4111', 0, 2_000_000],
+      ],
+      { opening: true },
+    );
+    await voucher(w, d('01', '05'), 'salesInvoice', [
+      ['131', 5_500_000, 0, 'customer'],
+      ['5111', 0, 5_000_000],
+      ['33311', 0, 500_000],
+    ]);
+    await voucher(w, d('01', '06'), 'purchaseInvoice', [
+      ['632', 2_200_000, 0],
+      ['331', 0, 2_200_000, 'supplier'],
+    ]);
+    await voucher(w, d('01', '11'), 'paymentEntry', [
+      ['1121', 5_500_000, 0],
+      ['131', 0, 5_500_000, 'customer'],
+    ]);
+    await voucher(w, d('01', '12'), 'paymentEntry', [
+      ['331', 2_200_000, 0, 'supplier'],
+      ['1121', 0, 2_200_000],
+    ]);
+    await voucher(w, d('01', '13'), 'journalEntry', [
+      ['6422', 1_000_000, 0],
+      ['334', 0, 1_000_000],
+    ]);
+    await voucher(w, d('01', '14'), 'journalEntry', [
+      ['334', 1_000_000, 0],
+      ['1111', 0, 1_000_000],
+    ]);
+    await voucher(w, d('01', '16'), 'journalEntry', [
+      ['1121', 10_000_000, 0],
+      ['3411', 0, 10_000_000],
+    ]);
+    await voucher(w, d('01', '17'), 'journalEntry', [
+      ['2111', 8_000_000, 0],
+      ['1332', 800_000, 0],
+      ['1121', 0, 8_800_000],
+    ]);
+    await voucher(w, d('01', '31'), 'journalEntry', [
+      ['6422', 100_000, 0],
+      ['2141', 0, 100_000],
+    ]);
+    return w;
+  })();
+  return built;
+}
+
+const run = async (
+  session: Session,
+  report: string,
+  body: object = {},
+  prefix = 'tt133',
+) => call(session, `${BASE}/${prefix}/${report}`, send(body));
+const get = async (
+  w: World,
+  report: 'b01a' | 'b01b' | 'b02' | 'b03',
+  extra: object = {},
+) => {
+  const filters =
+    report === 'b02' || report === 'b03' ? FISCAL : { ...FISCAL, ...AS_AT };
+  const reply = await run(w.plain, report, { filters, ...extra });
+  expect({ report, status: reply.status, error: reply.body.error }).toEqual({
+    report,
+    status: 200,
+    error: undefined,
+  });
+  return reply.body.data;
+};
+const valueOf = (result: any, code: string): number => {
+  const row = result.rows.find((item: any) => item.referenceCode === code);
+  if (!row) {
+    if (/^check/u.test(code)) return 0;
+    throw new Error(`no row ${code}`);
+  }
+  return row.values[result.columns[0].key] ?? 0;
+};
+
+test('B01a-DNN and B01b-DNN balance on the sample ledger, and the totals are the circular’s formulas', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  for (const report of ['b01a', 'b01b'] as const) {
+    const result = await get(w, report);
+    expect(valueOf(result, 'check_balance')).toBe(0);
+    // Cash 1111 (2.000.000 - 1.000.000) and 1121 (5.500.000 - 2.200.000 + 10.000.000 - 8.800.000).
+    expect(valueOf(result, 'ms_110')).toBe(5_500_000);
+  }
+  const b = await get(w, 'b01b');
+  expect(valueOf(b, 'ms_300')).toBe(valueOf(b, 'ms_600'));
+  expect(valueOf(b, 'ms_300')).toBe(
+    valueOf(b, 'ms_100') + valueOf(b, 'ms_200'),
+  );
+  expect(valueOf(b, 'ms_600')).toBe(
+    valueOf(b, 'ms_400') + valueOf(b, 'ms_500'),
+  );
+  // Fixed asset 8.000.000 less depreciation 100.000, VAT deductible 800.000, loan 10.000.000, tax payable 500.000.
+  expect(valueOf(b, 'ms_221')).toBe(8_000_000);
+  expect(valueOf(b, 'ms_222')).toBe(-100_000);
+  expect(valueOf(b, 'ms_152')).toBe(0);
+  expect(valueOf(b, 'ms_151')).toBe(800_000);
+  expect(valueOf(b, 'ms_416')).toBe(10_000_000);
+  expect(valueOf(b, 'ms_413')).toBe(500_000);
+  expect(valueOf(b, 'ms_511')).toBe(2_000_000);
+  // Profit not yet closed: 5.000.000 - 2.200.000 - 1.100.000 = 1.700.000 (this year).
+  expect(valueOf(b, 'ms_517')).toBe(1_700_000);
+  const a = await get(w, 'b01a');
+  expect(valueOf(a, 'ms_200')).toBe(valueOf(a, 'ms_500'));
+  expect(valueOf(a, 'ms_500')).toBe(
+    valueOf(a, 'ms_300') + valueOf(a, 'ms_400'),
+  );
+  expect(valueOf(a, 'ms_300')).toBe(
+    valueOf(a, 'ms_200') - valueOf(a, 'ms_400'),
+  );
+});
+
+test('B02-DNN gives the figures of the guidance and 60 = 50 - 51', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const r = await get(w, 'b02');
+  expect(valueOf(r, 'ms_01')).toBe(5_000_000);
+  expect(valueOf(r, 'ms_10')).toBe(5_000_000);
+  expect(valueOf(r, 'ms_11')).toBe(2_200_000);
+  expect(valueOf(r, 'ms_20')).toBe(2_800_000);
+  expect(valueOf(r, 'ms_24')).toBe(1_100_000);
+  expect(valueOf(r, 'ms_30')).toBe(1_700_000);
+  expect(valueOf(r, 'ms_50')).toBe(1_700_000);
+  expect(valueOf(r, 'ms_60')).toBe(valueOf(r, 'ms_50') - valueOf(r, 'ms_51'));
+});
+
+test('B03-DNN: the opening voucher is the opening cash (60), not a flow, and 70 is the cash of B01a and B01b, by both methods', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const cash = valueOf(await get(w, 'b01b'), 'ms_110');
+  for (const method of ['direct', 'indirect'] as const) {
+    const r = await get(w, 'b03', { method });
+    expect(valueOf(r, 'ms_60')).toBe(2_000_000);
+    expect(valueOf(r, 'ms_70')).toBe(cash);
+    expect(valueOf(r, 'check_cash')).toBe(0);
+    expect(valueOf(r, 'ms_61')).toBe(0);
+    expect(valueOf(r, 'ms_70')).toBe(
+      valueOf(r, 'ms_20') +
+        valueOf(r, 'ms_30') +
+        (method === 'direct'
+          ? valueOf(r, 'ms_40')
+          : valueOf(r, 'ms_31') +
+            valueOf(r, 'ms_32') +
+            valueOf(r, 'ms_33') +
+            valueOf(r, 'ms_34') +
+            valueOf(r, 'ms_35')) +
+        valueOf(r, 'ms_60') +
+        valueOf(r, 'ms_61'),
+    );
+  }
+  const d = await get(w, 'b03', { method: 'direct' });
+  // Outflows print as negatives. The receipt from the customer, the payment of the supplier, the loan (33) and the fixed asset bought (21).
+  expect(valueOf(d, 'ms_01')).toBe(5_500_000);
+  expect(valueOf(d, 'ms_02')).toBe(-2_200_000);
+  expect(valueOf(d, 'ms_03')).toBe(-1_000_000);
+  expect(valueOf(d, 'ms_21')).toBe(-8_800_000);
+  expect(valueOf(d, 'ms_33')).toBe(10_000_000);
+});
+
+test('the regimes are isolated: a Circular 99 statement is refused for a Circular 133 company, and the 133 statements need a session and the reports right', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const refused = await run(
+    w.plain,
+    'b01',
+    { filters: { ...FISCAL, ...AS_AT } },
+    'tt99',
+  );
+  expect(refused.status).toBe(400);
+  expect(refused.body.error?.reason).toBe(
+    'ACCOUNTING_REPORT_FRAMEWORK_MISMATCH',
+  );
+  const anonymous = await testApp.fetch(
+    new Request(
+      `http://localhost${testApp.publicBasePath}/api${BASE}/tt133/b02`,
+      send({ filters: FISCAL }),
+    ),
+  );
+  expect(anonymous.status).toBe(401);
+  const forbidden = await run(w.none, 'b02', { filters: FISCAL });
+  expect(forbidden.status).toBe(403);
+  // A Circular 99 template name is not a Circular 133 one.
+  expect(
+    TT133_TEMPLATES.some((t) =>
+      TT99_TEMPLATES.some((u) => u.templateName === t.templateName),
+    ),
+  ).toBe(false);
+});
+
+const leafAccounts = (): {
+  number: string;
+  side: 'debit' | 'credit' | null;
+}[] => {
+  const chart = listChartTemplates().find((c) => c.key === 'vn_tt133_2016')!;
+  const out: {
+    number: string;
+    side: 'debit' | 'credit' | null;
+    group: boolean;
+  }[] = [];
+  const walk = (nodes: readonly any[]): void => {
+    for (const node of nodes) {
+      if (node.accountNumber)
+        out.push({
+          number: node.accountNumber,
+          side: node.balanceMustBe
+            ? (String(node.balanceMustBe).toLowerCase() as 'debit' | 'credit')
+            : null,
+          group: node.isGroup,
+        });
+      walk(node.children);
+    }
+  };
+  walk(chart.tree);
+  return out.filter((a) => !a.group);
+};
+
+test('every leaf account of the chart, debited and then credited, keeps B01a and B01b balanced (an account the circular gives one side is posted on that side only)', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const leaves = leafAccounts();
+  expect(leaves.length).toBeGreaterThan(90);
+  const post = async (side: 'debit' | 'credit', only?: string) => {
+    const made: string[] = [];
+    for (const [i, leaf] of leaves.entries()) {
+      if (only && leaf.number !== only) continue;
+      if (leaf.side && leaf.side !== side) continue;
+      const amount = 1_000 + i;
+      const party =
+        leaf.number === '131'
+          ? 'customer'
+          : leaf.number === '331'
+            ? 'supplier'
+            : undefined;
+      const counter = leaf.number === '1111' ? '1112' : '1111';
+      if (leaf.number === '1111' && side === 'credit') continue;
+      made.push(
+        await voucher(
+          w,
+          `${YEAR}-03-15`,
+          'journalEntry',
+          side === 'debit'
+            ? [
+                [leaf.number, amount, 0, party],
+                [counter, 0, amount],
+              ]
+            : [
+                [leaf.number, 0, amount, party],
+                [counter, amount, 0],
+              ],
+        ),
+      );
+    }
+    return made;
+  };
+  const broken = async (): Promise<string[]> => {
+    const out: string[] = [];
+    for (const report of ['b01a', 'b01b'] as const) {
+      const r = await get(w, report);
+      const total =
+        report === 'b01a' ? ['ms_200', 'ms_500'] : ['ms_300', 'ms_600'];
+      if (
+        valueOf(r, total[0]) !== valueOf(r, total[1]) ||
+        valueOf(r, 'check_balance') !== 0
+      )
+        out.push(report);
+    }
+    return out;
+  };
+  for (const side of ['debit', 'credit'] as const) {
+    const made = await post(side);
+    let failures = await broken();
+    const culprits: string[] = [];
+    if (failures.length) {
+      await remove(w, made);
+      for (const leaf of leaves) {
+        const one = await post(side, leaf.number);
+        if ((await broken()).length) culprits.push(leaf.number);
+        await remove(w, one);
+      }
+      failures = failures.map((f) => `${f}: ${culprits.join(',')}`);
+    } else await remove(w, made);
+    expect({ side, failures }).toEqual({ side, failures: [] });
+  }
+});
+
+test('an account the company opens (here 1281 moved to the long-term held-to-maturity category) lands on the line of its category', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const before = await get(w, 'b01b');
+  expect(valueOf(before, 'ms_123')).toBe(0);
+  expect(valueOf(before, 'ms_253')).toBe(0);
+  const long = TT133_CATEGORIES.find((c) => c.name.startsWith('TT133-253 '))!;
+  await w
+    .knex('accounts')
+    .where({ account_number: '1281' })
+    .update({ account_category: long.name });
+  const no = await voucher(w, `${YEAR}-04-01`, 'journalEntry', [
+    ['1281', 300_000, 0],
+    ['1111', 0, 300_000],
+  ]);
+  const after = await get(w, 'b01b');
+  expect(valueOf(after, 'ms_253')).toBe(300_000);
+  expect(valueOf(after, 'ms_123')).toBe(0);
+  expect(valueOf(after, 'check_balance')).toBe(0);
+  const a = await get(w, 'b01a');
+  expect(valueOf(a, 'ms_122')).toBe(300_000);
+  expect(valueOf(a, 'check_balance')).toBe(0);
+  await remove(w, [no]);
+});
+
+test('the fixtures: the rows of each template are those of the circular, with the formulas printed on the form', () => {
+  const dir = path.resolve(import.meta.dirname, '../fixtures/circulars/tt133');
+  const names: Record<string, string> = {
+    'b01a-dnn.json': 'B01a',
+    'b01b-dnn.json': 'B01b',
+    'b02-dnn.json': 'B02',
+    'b03-dnn-indirect.json': 'B03I',
+    'b03-dnn-direct.json': 'B03D',
+  };
+  for (const [file, key] of Object.entries(names)) {
+    const fixture = JSON.parse(readFileSync(path.join(dir, file), 'utf8')) as {
+      rows: { code: string | null; name: string }[];
+    };
+    const template = TT133_TEMPLATES.find((t) => t.key === key)!;
+    const visible = template.rows.filter((r) => !r.hiddenCalculation);
+    expect(
+      visible.map((r) => r.displayName),
+      key,
+    ).toEqual(fixture.rows.map((r) => r.name));
+    expect(visible.map((r) => r.referenceCode.replace(/^ms_/u, ''))).toEqual(
+      fixture.rows.map((r, i) => r.code ?? visible[i].referenceCode),
+    );
+  }
+});

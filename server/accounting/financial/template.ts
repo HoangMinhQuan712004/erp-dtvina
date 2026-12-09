@@ -23,8 +23,12 @@ import {
   VALUE_TYPES,
   type TemplateRowSeed,
 } from './template-types.js';
-import { TT99_CATEGORIES } from './tt99-categories.js';
+import type { AccountingFramework } from '../framework.js';
+import { TT99_CATEGORIES, type CategorySeed } from './tt99-categories.js';
+import { TT133_CATEGORIES } from './tt133-categories.js';
+import { TT133_TEMPLATES } from './tt133-templates.js';
 import { TT99_TEMPLATES } from './tt99-templates.js';
+import type { TemplateSeed } from './template-types.js';
 import { validateRows } from './validate.js';
 
 /**
@@ -43,22 +47,50 @@ export const TEMPLATE_TYPE = 'financialReportTemplate';
 export const TEMPLATE_COLLECTION = 'financialReportTemplates';
 export const TEMPLATE_ROWS = 'rows';
 
-/** The names of the TT99 templates (statutory statements). */
+/** The names of the statutory templates (statutory statements) of both regimes. */
 export const STATUTORY_TEMPLATE_NAMES: ReadonlySet<string> = new Set(
-  TT99_TEMPLATES.map((template) => template.templateName),
+  [...TT99_TEMPLATES, ...TT133_TEMPLATES].map(
+    (template) => template.templateName,
+  ),
 );
 
+/** The template set of a regime (docs/design/accounting-fields/tt133.md). */
+export const FRAMEWORK_TEMPLATES: Record<
+  AccountingFramework,
+  readonly TemplateSeed[]
+> = { tt99: TT99_TEMPLATES, tt133: TT133_TEMPLATES };
+const FRAMEWORK_CATEGORIES: Record<
+  AccountingFramework,
+  readonly CategorySeed[]
+> = { tt99: TT99_CATEGORIES, tt133: TT133_CATEGORIES };
+
+/**
+ * The template of a statement in a regime. Circular 99 has one balance sheet (`B01`); Circular 133 has two, `B01a` (the going-concern
+ * form that does not split short and long term) and `B01b` (the form that does); `b01` names `B01b` for a 133 company, the form the
+ * circular shows first for an enterprise that has the detail (the menu offers both, `statutoryTemplateKeys`).
+ */
 export function statutoryTemplateName(
-  report: 'b01' | 'b02' | 'b03',
+  report: 'b01' | 'b01a' | 'b01b' | 'b02' | 'b03',
   method: 'indirect' | 'direct',
+  framework: AccountingFramework = 'tt99',
 ): string {
   const key =
     report === 'b03'
       ? method === 'direct'
         ? 'B03D'
         : 'B03I'
-      : report.toUpperCase();
-  const found = TT99_TEMPLATES.find((template) => template.key === key);
+      : report === 'b01'
+        ? framework === 'tt133'
+          ? 'B01b'
+          : 'B01'
+        : report === 'b01a'
+          ? 'B01a'
+          : report === 'b01b'
+            ? 'B01b'
+            : report.toUpperCase();
+  const found = FRAMEWORK_TEMPLATES[framework].find(
+    (template) => template.key === key,
+  );
   return found ? found.templateName : key;
 }
 const ROOT_KEYS = ['asset', 'liability', 'equity', 'income', 'expense'];
@@ -274,9 +306,18 @@ export interface SeedReport {
  * Adds the TT99 categories and the TT99 templates that are missing, by name; one that exists is never changed (an administrator may have
  * edited it). The codes are fixed so a second company-install of the same seed does not collide with a numbering pattern.
  */
-export async function seedTt99(
+export function seedTt99(
   tx: DatabaseConnection,
   userId: string | null,
+): Promise<SeedReport> {
+  return seedFramework(tx, userId, 'tt99');
+}
+
+/** The same for the regime a company uses (`tt133`: the categories `TT133-*` and the B01a, B01b, B02, B03 of Circular 133). */
+export async function seedFramework(
+  tx: DatabaseConnection,
+  userId: string | null,
+  framework: AccountingFramework,
 ): Promise<SeedReport> {
   const now = new Date();
   const have = new Set(
@@ -287,7 +328,9 @@ export async function seedTt99(
         .execute<{ name: string }>()
     ).map((row) => row.name),
   );
-  const fresh = TT99_CATEGORIES.filter((category) => !have.has(category.name));
+  const fresh = FRAMEWORK_CATEGORIES[framework].filter(
+    (category) => !have.has(category.name),
+  );
   for (let at = 0; at < fresh.length; at += 100)
     await tx.query
       .insertInto(ACCOUNT_CATEGORY_COLLECTION)
@@ -312,7 +355,7 @@ export async function seedTt99(
     ).map((row) => row.name),
   );
   let templatesAdded = 0;
-  for (const template of TT99_TEMPLATES) {
+  for (const template of FRAMEWORK_TEMPLATES[framework]) {
     if (haveTemplates.has(template.templateName)) continue;
     const id = randomUUID();
     await tx.query

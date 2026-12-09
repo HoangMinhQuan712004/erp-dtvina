@@ -58,10 +58,6 @@ CATEGORIES = [
     ('B02-31', 'Thu nhập khác', 'income'),
     ('B02-32', 'Chi phí khác', 'expense'),
     ('B02-51', 'Chi phí thuế thu nhập doanh nghiệp', 'expense'),
-    # Nhóm cho tài khoản chi tiết doanh nghiệp tự mở (Điều 10), để B03 tách đúng hoạt động (như B03DT, B03TC, B03LV của TT99).
-    ('B03DT', 'Phải thu, phải trả hoạt động đầu tư', 'asset'),
-    ('B03TC', 'Phải thu, phải trả hoạt động tài chính', 'asset'),
-    ('B03LV', 'Lãi vay phải trả', 'liability'),
 ]
 NAME_OF = {code: name for code, name, _ in CATEGORIES}
 

@@ -31,9 +31,14 @@ import {
 } from '../accounting/financial/runs.js';
 import { reportSourceRegistryToken } from '../accounting/financial/sources.js';
 import {
-  seedTt99,
+  seedFramework,
   statutoryTemplateName,
 } from '../accounting/financial/template.js';
+import { readCompany } from '../accounting/company.js';
+import {
+  accountingFramework,
+  type AccountingFramework,
+} from '../accounting/framework.js';
 import { validateRows } from '../accounting/financial/validate.js';
 import {
   REPORT_ACCESS,
@@ -61,8 +66,7 @@ const Id = z.object({ id }).strict();
  * the cost centres, projects and dimensions, and the way to show it. The filters ERPNext has that this application does not
  * (`presentationCurrency`, `groupByDimension`) are served by the three statements (ERPNext `financial_statements.js`), not by a template; the finance book filters (B17) are served.
  */
-export const StatementFiltersBase = (
-  z
+export const StatementFiltersBase = z
   .object({
     filterBasedOn: z.enum(['fiscalYear', 'dateRange']).optional(),
     fromFiscalYear: id.optional(),
@@ -87,10 +91,12 @@ export const StatementFiltersBase = (
     includeDefaultBookEntries: z.boolean().optional(),
     presentationCurrency: z.string().trim().min(1).max(16).optional(),
     /** `costCenter`, `project`, or the `fieldname` of a dimension (checked when the report runs). */
-    groupByDimension: z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,39}$/u).optional(),
+    groupByDimension: z
+      .string()
+      .regex(/^[a-zA-Z][a-zA-Z0-9]{0,39}$/u)
+      .optional(),
   })
-  .strict()
-);
+  .strict();
 export const StatementFilters = withDimensionFilters(StatementFiltersBase);
 const Filters = StatementFilters;
 type FiltersBody = z.infer<typeof Filters>;
@@ -235,12 +241,29 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         });
       return found.name;
     };
-    // The TT99 set is added the first time it is asked for: what exists is never changed.
-    let seeded = false;
-    const ensureSeeded = async (): Promise<void> => {
-      if (seeded) return;
-      await connection().transaction((tx) => seedTt99(tx, null));
-      seeded = true;
+    // The set of a regime is added the first time it is asked for: what exists is never changed.
+    const seeded = new Set<AccountingFramework>();
+    const ensureSeeded = async (
+      framework: AccountingFramework = 'tt99',
+    ): Promise<void> => {
+      if (seeded.has(framework)) return;
+      await connection().transaction((tx) =>
+        seedFramework(tx, null, framework),
+      );
+      seeded.add(framework);
+    };
+    /** The regime of the company (its chart of accounts): a statement of the other regime is refused, so the two sets never mix. */
+    const requireFramework = async (
+      wanted: AccountingFramework,
+    ): Promise<void> => {
+      const company = await readCompany(connection());
+      if (accountingFramework(company.chartOfAccounts) !== wanted)
+        throw new ApiError({
+          status: 'FAILED_PRECONDITION',
+          reason: 'ACCOUNTING_REPORT_FRAMEWORK_MISMATCH',
+          domain: DOMAIN,
+          message: `The company keeps its books under the other accounting regime; this statement is for ${wanted === 'tt133' ? 'Circular 133' : 'Circular 99'}.`,
+        });
     };
     const kick = (): void => {
       // A run is taken at once by this process; any other that sweeps takes the ones left. Not in a test: the test sweeps itself.
@@ -326,7 +349,8 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
       apiValidator('json', StatementBody),
       async (context) => {
         const body = context.req.valid('json');
-        if (body.template.startsWith('TT99')) await ensureSeeded();
+        if (body.template.startsWith('TT99')) await ensureSeeded('tt99');
+        if (body.template.startsWith('TT133')) await ensureSeeded('tt133');
         const name = await nameOf(body.template);
         await needs(context);
         const data = await translate(() =>
@@ -362,8 +386,49 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         await needs(context);
         const { report } = context.req.valid('param');
         const body = context.req.valid('json');
+        await requireFramework('tt99');
         const name = statutoryTemplateName(report, body.method ?? 'indirect');
-        await ensureSeeded();
+        await ensureSeeded('tt99');
+        const data = await translate(() =>
+          runs().read(
+            'financialStatement',
+            name,
+            filtersOf(body.filters),
+            ignorePrepared(context),
+          ),
+        );
+        return context.json({ data });
+      },
+    );
+
+    router.post(
+      '/accounting/financial/tt133/:report',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'Run B01a-DNN, B01b-DNN, B02-DNN or B03-DNN',
+        description:
+          'The Thông tư 133/2016 statements on the engine: `b01a`, `b01b` (financial position), `b02` (results), `b03` (cash flow; `method` indirect, the default, or direct). Only for a company whose chart of accounts is the Circular 133 one (400 `ACCOUNTING_REPORT_FRAMEWORK_MISMATCH` otherwise).',
+        operationId: 'runTt133Statement',
+        responses: { '200': dataResponse(anyData), ...errors },
+      }),
+      apiValidator(
+        'param',
+        z.object({ report: z.enum(['b01a', 'b01b', 'b02', 'b03']) }).strict(),
+      ),
+      apiValidator('json', Tt99Body),
+      async (context) => {
+        await needs(context);
+        const { report } = context.req.valid('param');
+        const body = context.req.valid('json');
+        await requireFramework('tt133');
+        const name = statutoryTemplateName(
+          report,
+          body.method ?? 'indirect',
+          'tt133',
+        );
+        await ensureSeeded('tt133');
         const data = await translate(() =>
           runs().read(
             'financialStatement',
