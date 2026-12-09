@@ -14,12 +14,23 @@
       }
     ],
     "verifiedAgainst": {
-      "byEye": null,
-      "textLayerOnly": "lớp chữ của Công báo; chưa soát ảnh",
+      "byEye": "Công báo 15583, trang PDF 26, 27 (số trang in 27, 28): soát bằng mắt từng dòng với ảnh trang, ngày 2026-12-09",
+      "detail": "soát ngày 2026-12-09",
+      "textLayerOnly": null,
+      "corrections": [
+        "thêm khối `layout` (dòng tiêu đề, đơn vị báo cáo, địa chỉ, kỳ báo cáo, đơn vị tính, dòng số cột, chỗ ký, nhãn ghi chú), trước đó fixture không có",
+        "thêm `howToSection.sectionText`: 4 khối chữ hướng dẫn không thuộc chỉ tiêu nào (mục đích, nguyên tắc lập, tiêu đề mục) mà trước đó bị bỏ"
+      ],
       "rule": "bản Công báo chính thức thắng bản gõ lại; hai nguồn lệch nhau thì theo Công báo"
     }
   },
-  "columns": ["CHỈ TIÊU", "Mã số", "Thuyết minh", "Số cuối năm", "Số đầu năm"],
+  "columns": [
+    "CHỈ TIÊU",
+    "Mã số",
+    "Thuyết minh",
+    "Số cuối năm",
+    "Số đầu năm"
+  ],
   "rows": [
     {
       "order": 1,
@@ -198,8 +209,69 @@
   ],
   "howToSection": {
     "article": "Điều 82",
-    "lines": [[7189, 7314]],
+    "lines": [
+      [
+        7189,
+        7314
+      ]
+    ],
     "codesWithoutGuidance": [],
-    "guidanceForCodesNotPrintedInTheForm": {}
+    "guidanceForCodesNotPrintedInTheForm": {},
+    "sectionText": [
+      {
+        "afterCode": null,
+        "text": "Điều 82. Nội dung và phương pháp lập báo cáo tài chính của doanh nghiệp siêu nhỏ"
+      },
+      {
+        "afterCode": null,
+        "text": "1. Nội dung và phương pháp lập các chỉ tiêu của Báo cáo tình hình tài chính (Mẫu số B01 - DNSN)"
+      },
+      {
+        "afterCode": "500",
+        "text": "Chỉ tiêu “Tổng cộng Tài sản Chỉ tiêu “Tổng cộng Nguồn vốn Mã số 200” Mã số 500”"
+      },
+      {
+        "afterCode": "500",
+        "text": "2. Nội dung và phương pháp lập các chỉ tiêu của Báo cáo kết quả hoạt"
+      }
+    ]
+  },
+  "layout": {
+    "beforeSection": [
+      "II. BIỂU MẪU BÁO CÁO TÀI CHÍNH NĂM CỦA DOANH NGHIỆP SIÊU NHỎ"
+    ],
+    "sectionHeading": "1. Báo cáo tình hình tài chính (Mẫu số B01 - DNSN)",
+    "headerLeft": [
+      "Đơn vị báo cáo:.........................",
+      "Địa chỉ:........................."
+    ],
+    "periodLine": "Tại ngày... tháng... năm...",
+    "subtitleLine": null,
+    "unitLine": "Đơn vị tính:.............",
+    "columnNumbers": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+    ],
+    "signature": {
+      "dateLine": "Lập, ngày... tháng... năm...",
+      "signers": [
+        {
+          "title": "NGƯỜI LẬP BIỂU",
+          "hint": "(Ký, họ tên)"
+        },
+        {
+          "title": "KẾ TOÁN TRƯỞNG",
+          "hint": "(Ký, họ tên)"
+        },
+        {
+          "title": "NGƯỜI ĐẠI DIỆN THEO PHÁP LUẬT",
+          "hint": "(Ký, họ tên, đóng dấu)"
+        }
+      ]
+    },
+    "notesLabel": "Ghi chú:"
   }
 }

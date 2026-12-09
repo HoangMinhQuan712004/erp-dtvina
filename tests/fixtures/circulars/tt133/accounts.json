@@ -9,8 +9,12 @@
       }
     ],
     "verifiedAgainst": {
-      "byEye": "Công báo 1103 + 1104 trang 76, 77",
-      "textLayerOnly": "trang 78 đến 82; 19 câu \"có N tài khoản cấp 2\" đều khớp số cấp 2 đã trích",
+      "byEye": "Công báo 15581, trang PDF 76 đến 81 (số trang in 77 đến 82): soát bằng mắt từng dòng với ảnh trang, ngày 2026-12-09",
+      "detail": "trang PDF 76, 77 đã soát ở lượt trước; 78 đến 81 soát ngày 2026-12-09",
+      "textLayerOnly": null,
+      "corrections": [
+        "không có chỗ nào sai: 123 tài khoản, 49 số thứ tự cấp 1 (Số TT 1 đến 49), 8 tiêu đề loại tài khoản, tên đúng chữ, cấp và cha đều khớp ảnh"
+      ],
       "rule": "bản Công báo chính thức thắng bản gõ lại"
     },
     "amendments": "Thông tư 46/2025/TT-BTC (có hiệu lực 01/7/2025) chỉ sửa Điều 10; không sửa Phụ lục 1."
@@ -61,27 +65,49 @@
     },
     {
       "title": "LOẠI TÀI KHOẢN VỐN CHỦ SỞ HỮU",
-      "accounts": ["411", "413", "418", "419", "421"]
+      "accounts": [
+        "411",
+        "413",
+        "418",
+        "419",
+        "421"
+      ]
     },
     {
       "title": "LOẠI TÀI KHOẢN DOANH THU",
-      "accounts": ["511", "515"]
+      "accounts": [
+        "511",
+        "515"
+      ]
     },
     {
       "title": "LOẠI TÀI KHOẢN CHI PHÍ SẢN XUẤT, KINH DOANH",
-      "accounts": ["611", "631", "632", "635", "642"]
+      "accounts": [
+        "611",
+        "631",
+        "632",
+        "635",
+        "642"
+      ]
     },
     {
       "title": "LOẠI TÀI KHOẢN THU NHẬP KHÁC",
-      "accounts": ["711"]
+      "accounts": [
+        "711"
+      ]
     },
     {
       "title": "LOẠI TÀI KHOẢN CHI PHÍ KHÁC",
-      "accounts": ["811", "821"]
+      "accounts": [
+        "811",
+        "821"
+      ]
     },
     {
       "title": "TÀI KHOẢN XÁC ĐỊNH KẾT QUẢ KINH DOANH",
-      "accounts": ["911"]
+      "accounts": [
+        "911"
+      ]
     }
   ],
   "accounts": [

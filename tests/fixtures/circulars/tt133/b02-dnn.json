@@ -14,12 +14,24 @@
       }
     ],
     "verifiedAgainst": {
-      "byEye": "trang 4 (soát bằng mắt, đủ 16 dòng)",
+      "byEye": "Công báo 15583, trang PDF 4 (số trang in 5): soát bằng mắt từng dòng với ảnh trang, ngày 2026-12-09",
+      "detail": null,
       "textLayerOnly": null,
+      "corrections": [
+        "thêm khối `layout` (dòng tiêu đề, đơn vị báo cáo, địa chỉ, kỳ báo cáo, đơn vị tính, dòng số cột, chỗ ký, nhãn ghi chú), trước đó fixture không có",
+        "mã 10: công thức in \"(10= 01- 02)\" (khoảng trắng như in); `formula` giữ dạng chuẩn hoá, thêm `formulaPrinted`",
+        "thêm `howToSection.sectionText`: 5 khối chữ hướng dẫn không thuộc chỉ tiêu nào (mục đích, nguyên tắc lập, tiêu đề mục) mà trước đó bị bỏ"
+      ],
       "rule": "bản Công báo chính thức thắng bản gõ lại; hai nguồn lệch nhau thì theo Công báo"
     }
   },
-  "columns": ["CHỈ TIÊU", "Mã số", "Thuyết minh", "Năm nay", "Năm trước"],
+  "columns": [
+    "CHỈ TIÊU",
+    "Mã số",
+    "Thuyết minh",
+    "Năm nay",
+    "Năm trước"
+  ],
   "rows": [
     {
       "order": 1,
@@ -43,7 +55,8 @@
       "name": "3. Doanh thu thuần về bán hàng và cung cấp dịch vụ",
       "note": null,
       "formula": "10 = 01 - 02",
-      "howTo": "Chỉ tiêu này phản ánh số doanh thu bán hàng hóa, thành phẩm, BĐSĐT, doanh thu cung cấp dịch vụ và doanh thu khác đã trừ các khoản giảm trừ (chiết khấu thương mại, giảm giá hàng bán, hàng bán bị trả lại) trong kỳ báo cáo, làm căn cứ tính kết quả hoạt động kinh doanh của doanh nghiệp.\nMã số 10 = Mã số 01 - Mã số 02."
+      "howTo": "Chỉ tiêu này phản ánh số doanh thu bán hàng hóa, thành phẩm, BĐSĐT, doanh thu cung cấp dịch vụ và doanh thu khác đã trừ các khoản giảm trừ (chiết khấu thương mại, giảm giá hàng bán, hàng bán bị trả lại) trong kỳ báo cáo, làm căn cứ tính kết quả hoạt động kinh doanh của doanh nghiệp.\nMã số 10 = Mã số 01 - Mã số 02.",
+      "formulaPrinted": "10= 01- 02"
     },
     {
       "order": 4,
@@ -156,8 +169,71 @@
   ],
   "howToSection": {
     "article": "Điều 81",
-    "lines": [[6106, 6251]],
+    "lines": [
+      [
+        6106,
+        6251
+      ]
+    ],
     "codesWithoutGuidance": [],
-    "guidanceForCodesNotPrintedInTheForm": {}
+    "guidanceForCodesNotPrintedInTheForm": {},
+    "sectionText": [
+      {
+        "afterCode": null,
+        "text": "2.3. Hướng dẫn lập và trình bày Báo cáo kết quả hoạt động kinh doanh (Mẫu số B02 - DNN)"
+      },
+      {
+        "afterCode": null,
+        "text": "2.3.1. Nội dung và kết cấu báo cáo:"
+      },
+      {
+        "afterCode": null,
+        "text": "a) Báo cáo kết quả hoạt động kinh doanh phản ánh tình hình và kết quả hoạt động kinh doanh của doanh nghiệp, bao gồm kết quả từ hoạt động kinh doanh chính và kết quả từ các hoạt động tài chính và hoạt động khác của doanh nghiệp;"
+      },
+      {
+        "afterCode": null,
+        "text": "b) Báo cáo kết quả hoạt động kinh doanh gồm có 5 cột: - Cột số 1: Các chỉ tiêu báo cáo; - Cột số 2: Mã số của các chỉ tiêu tương ứng; - Cột số 3: Số hiệu tương ứng với các chỉ tiêu của báo cáo này được thể hiện chỉ tiêu trên Bản thuyết minh Báo cáo tài chính; - Cột số 4: Tổng số phát sinh trong kỳ báo cáo năm; - Cột số 5: Số liệu của năm trước (để so sánh)."
+      },
+      {
+        "afterCode": null,
+        "text": "2.3.2. Cơ sở lập báo cáo - Căn cứ Báo cáo kết quả hoạt động kinh doanh của năm trước. - Căn cứ vào sổ kế toán tổng hợp và sổ kế toán chi tiết trong kỳ dùng cho các tài khoản từ loại 5 đến loại 9."
+      }
+    ]
+  },
+  "layout": {
+    "beforeSection": [],
+    "sectionHeading": "4. Báo cáo kết quả hoạt động kinh doanh (Mẫu số B02 - DNN)",
+    "headerLeft": [
+      "Đơn vị báo cáo:.........................",
+      "Địa chỉ:........................."
+    ],
+    "periodLine": "Năm...",
+    "subtitleLine": null,
+    "unitLine": "Đơn vị tính:............",
+    "columnNumbers": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+    ],
+    "signature": {
+      "dateLine": "Lập, ngày... tháng... năm...",
+      "signers": [
+        {
+          "title": "NGƯỜI LẬP BIỂU",
+          "hint": "(Ký, họ tên)"
+        },
+        {
+          "title": "KẾ TOÁN TRƯỞNG",
+          "hint": "(Ký, họ tên)"
+        },
+        {
+          "title": "NGƯỜI ĐẠI DIỆN THEO PHÁP LUẬT",
+          "hint": "(Ký, họ tên, đóng dấu)"
+        }
+      ]
+    },
+    "notesLabel": "Ghi chú:"
   }
 }

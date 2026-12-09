@@ -14,12 +14,23 @@
       }
     ],
     "verifiedAgainst": {
-      "byEye": "trang 5 (soát bằng mắt)",
-      "textLayerOnly": "trang 6: lớp chữ",
+      "byEye": "Công báo 15583, trang PDF 5, 6 (số trang in 6, 7): soát bằng mắt từng dòng với ảnh trang, ngày 2026-12-09",
+      "detail": "trang PDF 6 soát ngày 2026-12-09; 5 soát ở lượt trước",
+      "textLayerOnly": null,
+      "corrections": [
+        "thêm khối `layout` (dòng tiêu đề, đơn vị báo cáo, địa chỉ, kỳ báo cáo, đơn vị tính, dòng số cột, chỗ ký, nhãn ghi chú), trước đó fixture không có",
+        "thêm `howToSection.sectionText`: 7 khối chữ hướng dẫn không thuộc chỉ tiêu nào (mục đích, nguyên tắc lập, tiêu đề mục) mà trước đó bị bỏ"
+      ],
       "rule": "bản Công báo chính thức thắng bản gõ lại; hai nguồn lệch nhau thì theo Công báo"
     }
   },
-  "columns": ["Chỉ tiêu", "Mã số", "Thuyết minh", "Năm nay", "Năm trước"],
+  "columns": [
+    "Chỉ tiêu",
+    "Mã số",
+    "Thuyết minh",
+    "Năm nay",
+    "Năm trước"
+  ],
   "rows": [
     {
       "order": 1,
@@ -245,10 +256,82 @@
   "howToSection": {
     "article": "Điều 81",
     "lines": [
-      [6368, 6478],
-      [6735, 6941]
+      [
+        6368,
+        6478
+      ],
+      [
+        6735,
+        6941
+      ]
     ],
     "codesWithoutGuidance": [],
-    "guidanceForCodesNotPrintedInTheForm": {}
+    "guidanceForCodesNotPrintedInTheForm": {},
+    "sectionText": [
+      {
+        "afterCode": null,
+        "text": "2.4.4.1.1. Lập báo cáo các chỉ tiêu luồng tiền từ hoạt động kinh doanh theo phương pháp trực tiếp (Mẫu số B03 - DNN)"
+      },
+      {
+        "afterCode": null,
+        "text": "a) Nguyên tắc lập: Theo phương pháp trực tiếp, các luồng tiền vào và luồng tiền ra từ hoạt động kinh doanh được xác định và trình bày trong Báo cáo lưu chuyển tiền tệ bằng cách phân tích và tổng hợp trực tiếp các khoản tiền thu vào và chi ra theo từng nội dung thu, chi từ các sổ kế toán tổng hợp và chi tiết của doanh nghiệp."
+      },
+      {
+        "afterCode": "20",
+        "text": "2.4.4.2. Lập báo cáo các chỉ tiêu luồng tiền từ hoạt động đầu tư"
+      },
+      {
+        "afterCode": "20",
+        "text": "a) Nguyên tắc lập: - Luồng tiền từ hoạt động đầu tư được lập và trình bày trên Báo cáo lưu chuyển tiền tệ một cách riêng biệt các luồng tiền vào và các luồng tiền ra. - Luồng tiền từ hoạt động đầu tư được lập theo phương pháp trực tiếp hoặc trực tiếp có điều chỉnh."
+      },
+      {
+        "afterCode": "20",
+        "text": "b) Phương pháp lập các chỉ tiêu cụ thể theo phương pháp trực tiếp (Xem Mẫu số B03 - DNN)"
+      },
+      {
+        "afterCode": "30",
+        "text": "2.4.4.3. Lập báo cáo các chỉ tiêu luồng tiền từ hoạt động tài chính"
+      },
+      {
+        "afterCode": "30",
+        "text": "a) Nguyên tắc lập: Luồng tiền từ hoạt động tài chính được lập và trình bày trên Báo cáo lưu chuyển tiền tệ một cách riêng biệt các luồng tiền vào và các luồng tiền ra, trừ trường hợp các luồng tiền được báo cáo trên cơ sở thuần."
+      }
+    ]
+  },
+  "layout": {
+    "beforeSection": [],
+    "sectionHeading": "5. Báo cáo lưu chuyển tiền tệ",
+    "headerLeft": [
+      "Đơn vị báo cáo:.........................",
+      "Địa chỉ:........................."
+    ],
+    "periodLine": "Năm...",
+    "subtitleLine": "(Theo phương pháp trực tiếp)",
+    "unitLine": "Đơn vị tính:...........",
+    "columnNumbers": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+    ],
+    "signature": {
+      "dateLine": "Lập, ngày... tháng... năm...",
+      "signers": [
+        {
+          "title": "NGƯỜI LẬP BIỂU",
+          "hint": "(Ký, họ tên)"
+        },
+        {
+          "title": "KẾ TOÁN TRƯỞNG",
+          "hint": "(Ký, họ tên)"
+        },
+        {
+          "title": "NGƯỜI ĐẠI DIỆN THEO PHÁP LUẬT",
+          "hint": "(Ký, họ tên, đóng dấu)"
+        }
+      ]
+    },
+    "notesLabel": "Ghi chú:"
   }
 }

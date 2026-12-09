@@ -14,12 +14,23 @@
       }
     ],
     "verifiedAgainst": {
-      "byEye": null,
-      "textLayerOnly": "lớp chữ của Công báo, kiểm bất biến công thức; chưa soát ảnh",
+      "byEye": "Công báo 15583, trang PDF 1 đến 3 (số trang in 2 đến 4): soát bằng mắt từng dòng với ảnh trang, ngày 2026-12-09",
+      "detail": "soát ngày 2026-12-09",
+      "textLayerOnly": null,
+      "corrections": [
+        "thêm khối `layout` (dòng tiêu đề, đơn vị báo cáo, địa chỉ, kỳ báo cáo, đơn vị tính, dòng số cột, chỗ ký, nhãn ghi chú), trước đó fixture không có",
+        "thêm `howToSection.sectionText`: 1 khối chữ hướng dẫn không thuộc chỉ tiêu nào (mục đích, nguyên tắc lập, tiêu đề mục) mà trước đó bị bỏ"
+      ],
       "rule": "bản Công báo chính thức thắng bản gõ lại; hai nguồn lệch nhau thì theo Công báo"
     }
   },
-  "columns": ["CHỈ TIÊU", "Mã số", "Thuyết minh", "Số cuối năm", "Số đầu năm"],
+  "columns": [
+    "CHỈ TIÊU",
+    "Mã số",
+    "Thuyết minh",
+    "Số cuối năm",
+    "Số đầu năm"
+  ],
   "rows": [
     {
       "order": 1,
@@ -384,8 +395,55 @@
   ],
   "howToSection": {
     "article": "Điều 81",
-    "lines": [[6073, 6105]],
+    "lines": [
+      [
+        6073,
+        6105
+      ]
+    ],
     "codesWithoutGuidance": [],
-    "guidanceForCodesNotPrintedInTheForm": {}
+    "guidanceForCodesNotPrintedInTheForm": {},
+    "sectionText": [
+      {
+        "afterCode": null,
+        "text": "2.2.3. Đối với doanh nghiệp không đáp ứng giả định hoạt động liên tục (xem Mẫu số B01 - DNNKLT) Việc trình bày các chỉ tiêu của Báo cáo tình hình tài chính khi doanh nghiệp không đáp ứng giả định hoạt động liên tục được thực hiện tương tự như Báo cáo tình hình tài chính của doanh nghiệp đáp ứng giả định hoạt động liên tục theo mẫu số B01a-DNN ngoại trừ một số chỉ tiêu sau:"
+      }
+    ]
+  },
+  "layout": {
+    "beforeSection": [],
+    "sectionHeading": "3. Báo cáo tình hình tài chính (Mẫu số B01 - DNNKLT)",
+    "headerLeft": [
+      "Đơn vị báo cáo:.........................",
+      "Địa chỉ:........................."
+    ],
+    "periodLine": "Tại ngày... tháng... năm...",
+    "subtitleLine": "(Áp dụng cho doanh nghiệp không đáp ứng giả định hoạt động liên tục)",
+    "unitLine": "Đơn vị tính:.............",
+    "columnNumbers": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+    ],
+    "signature": {
+      "dateLine": "Lập, ngày... tháng... năm...",
+      "signers": [
+        {
+          "title": "NGƯỜI LẬP BIỂU",
+          "hint": "(Ký, họ tên)"
+        },
+        {
+          "title": "KẾ TOÁN TRƯỞNG",
+          "hint": "(Ký, họ tên)"
+        },
+        {
+          "title": "NGƯỜI ĐẠI DIỆN THEO PHÁP LUẬT",
+          "hint": "(Ký, họ tên, đóng dấu)"
+        }
+      ]
+    },
+    "notesLabel": "Ghi chú:"
   }
 }

@@ -1,0 +1,133 @@
+{
+  "source": {
+    "documents": [
+      {
+        "title": "Thông tư số 133/2016/TT-BTC ngày 26/8/2016 của Bộ Tài chính hướng dẫn Chế độ kế toán doanh nghiệp nhỏ và vừa, Công báo số 1099 + 1100 đến 1107 + 1108, ngày 12-10-2016",
+        "url": "https://congbao.chinhphu.vn/van-ban/thong-tu-so-133-2016-tt-btc-21048.htm",
+        "retrieved": "2026-12-09"
+      }
+    ],
+    "verifiedAgainst": {
+      "byEye": null,
+      "textLayerOnly": "lớp chữ của Công báo (đoạn văn, không phải mẫu biểu); không có ảnh để soát vì không có bảng",
+      "rule": "bản Công báo chính thức thắng bản gõ lại"
+    }
+  },
+  "note": "Các đoạn hướng dẫn chung của Điều 71 và Điều 81 nằm ngoài phạm vi chỉ tiêu của từng mẫu: mỗi `parts[].lines` là khoảng dòng trong full.txt.",
+  "parts": [
+    {
+      "id": "dieu71",
+      "title": "Điều 71. Hệ thống báo cáo tài chính",
+      "lines": [
+        4884,
+        4920
+      ],
+      "paragraphs": [
+        "Điều 71. Hệ thống báo cáo tài chính",
+        "1. Hệ thống báo cáo tài chính năm áp dụng cho các doanh nghiệp nhỏ và vừa đáp ứng giả định hoạt động liên tục bao gồm:",
+        "a) Báo cáo bắt buộc:",
+        "- Báo cáo tình hình tài chính Mẫu số B01a - DNN",
+        "- Báo cáo kết quả hoạt động kinh doanh Mẫu số B02 - DNN",
+        "- Bản thuyết minh Báo cáo tài chính Mẫu số B09 - DNN Tùy theo đặc điểm hoạt động và yêu cầu quản lý, doanh nghiệp có thể lựa chọn lập Báo cáo tình hình tài chính theo Mẫu số B01b - DNN thay cho Mẫu số B01a - DNN.",
+        "Báo cáo tài chính gửi cho cơ quan thuế phải lập và gửi thêm Bảng cân đối tài khoản (Mẫu số F01 - DNN).",
+        "b) Báo cáo không bắt buộc mà khuyến khích lập:",
+        "- Báo cáo lưu chuyển tiền tệ Mẫu số B03 - DNN",
+        "2. Hệ thống báo cáo tài chính năm áp dụng cho các doanh nghiệp nhỏ và vừa không đáp ứng giả định hoạt động liên tục bao gồm:",
+        "a) Báo cáo bắt buộc:",
+        "- Báo cáo tình hình tài chính Mẫu số B01 - DNNKLT",
+        "- Báo cáo kết quả hoạt động kinh doanh Mẫu số B02 - DNN",
+        "- Bản thuyết minh Báo cáo tài chính Mẫu số B09 - DNNKLT",
+        "b) Báo cáo không bắt buộc mà khuyến khích lập:",
+        "- Báo cáo lưu chuyển tiền tệ Mẫu số B03 - DNN",
+        "3. Hệ thống báo cáo tài chính năm bắt buộc áp dụng cho các doanh nghiệp siêu nhỏ bao gồm:",
+        "- Báo cáo tình hình tài chính Mẫu số B01 - DNSN",
+        "- Báo cáo kết quả hoạt động kinh doanh Mẫu số B02 - DNSN",
+        "- Bản thuyết minh Báo cáo tài chính Mẫu số B09 - DNSN Khi lập báo cáo tài chính, các doanh nghiệp phải tuân thủ biểu mẫu báo cáo tài chính theo quy định. Trong quá trình áp dụng, nếu thấy cần thiết, các doanh nghiệp có thể sửa đổi, bổ sung báo cáo tài chính cho phù hợp với từng lĩnh vực hoạt động và yêu cầu quản lý của doanh nghiệp nhưng phải được Bộ Tài chính chấp thuận bằng văn bản trước khi thực hiện.",
+        "Ngoài ra, doanh nghiệp có thể lập thêm các báo cáo khác để phục vụ yêu cầu quản lý, chỉ đạo, điều hành hoạt động sản xuất, kinh doanh của đơn vị.",
+        "4. Nội dung, phương pháp lập và trình bày các chỉ tiêu trong từng báo cáo được áp dụng thống nhất cho các doanh nghiệp nhỏ và vừa."
+      ]
+    },
+    {
+      "id": "dieu81-chung",
+      "title": "Điều 81, mục 1 và 2.1 (thông tin chung; cơ sở lập Báo cáo tình hình tài chính)",
+      "lines": [
+        5293,
+        5309
+      ],
+      "paragraphs": [
+        "Điều 81. Hướng dẫn lập và trình bày Báo cáo tài chính",
+        "1. Những thông tin chung về doanh nghiệp Trong Báo cáo tài chính năm, doanh nghiệp phải trình bày các thông tin chung sau:",
+        "- Tên và địa chỉ của doanh nghiệp;",
+        "- Ngày kết thúc kỳ kế toán;",
+        "- Ngày lập báo cáo tài chính;",
+        "- Đơn vị tiền tệ dùng để ghi sổ kế toán;",
+        "- Đơn vị tiền tệ dùng để lập và trình bày báo cáo tài chính.",
+        "2. Lập và trình bày Báo cáo tình hình tài chính",
+        "2.1. Cơ sở lập Báo cáo tình hình tài chính",
+        "- Căn cứ vào sổ kế toán tổng hợp;",
+        "- Căn cứ vào sổ, thẻ kế toán chi tiết hoặc Bảng tổng hợp chi tiết;",
+        "- Căn cứ vào Báo cáo tình hình tài chính năm trước (để trình bày cột đầu năm).",
+        "2.2. Nội dung và phương pháp lập các chỉ tiêu trong Báo cáo tình hình tài chính của doanh nghiệp"
+      ]
+    },
+    {
+      "id": "b03-chung",
+      "title": "Điều 81, mục 2.4 đến 2.4.4.1 (nguyên tắc lập Báo cáo lưu chuyển tiền tệ)",
+      "lines": [
+        6252,
+        6367
+      ],
+      "paragraphs": [
+        "2.4. Hướng dẫn lập và trình bày Báo cáo lưu chuyển tiền tệ (Mẫu số B03 - DNN)",
+        "2.4.1. Nguyên tắc lập và trình bày Báo cáo lưu chuyển tiền tệ",
+        "2.4.1.1. Doanh nghiệp không bắt buộc mà khuyến khích lập báo cáo lưu chuyển tiền tệ. Phương pháp lập Báo cáo lưu chuyển tiền tệ được hướng dẫn cho các giao dịch phổ biến nhất, doanh nghiệp căn cứ vào bản chất từng giao dịch để trình bày các luồng tiền một cách phù hợp nếu chưa có hướng dẫn cụ thể trong Thông tư này.",
+        "2.4.1.2. Các khoản đầu tư ngắn hạn được coi là tương đương tiền trình bày trên báo cáo lưu chuyển tiền tệ chỉ bao gồm các khoản đầu tư ngắn hạn có thời hạn thu hồi hoặc đáo hạn không quá 3 tháng có khả năng chuyển đổi dễ dàng thành một lượng tiền xác định và không có rủi ro trong chuyển đổi thành tiền kể từ ngày mua khoản đầu tư đó tại thời điểm báo cáo. Ví dụ kỳ phiếu ngân hàng, tín phiếu kho bạc, chứng chỉ tiền gửi... có thời hạn thu hồi hoặc đáo hạn không quá 3 tháng kể từ ngày mua.",
+        "2.4.1.3. Doanh nghiệp phải trình bày các luồng tiền trên Báo cáo lưu chuyển tiền tệ theo ba loại hoạt động: Hoạt động kinh doanh, hoạt động đầu tư và hoạt động tài chính:",
+        "- Luồng tiền từ hoạt động kinh doanh là luồng tiền phát sinh từ các hoạt động tạo ra doanh thu chủ yếu của doanh nghiệp và các hoạt động khác không phải là các hoạt động đầu tư hay hoạt động tài chính;",
+        "- Luồng tiền từ hoạt động đầu tư là luồng tiền phát sinh từ các hoạt động mua sắm, xây dựng, thanh lý, nhượng bán các TSCĐ, BĐSĐT, các tài sản dài hạn khác, cho vay, đầu tư góp vốn vào đơn vị khác và các khoản đầu tư khác không được phân loại là các khoản tương đương tiền;",
+        "- Luồng tiền từ hoạt động tài chính là luồng tiền phát sinh từ các hoạt động tạo ra các thay đổi về quy mô và kết cấu của vốn chủ sở hữu và vốn vay của doanh nghiệp.",
+        "2.4.1.4. Doanh nghiệp được trình bày luồng tiền từ các hoạt động kinh doanh, hoạt động đầu tư và hoạt động tài chính theo cách thức phù hợp nhất với đặc điểm kinh doanh của doanh nghiệp.",
+        "2.4.1.5. Các luồng tiền phát sinh từ các hoạt động kinh doanh, hoạt động đầu tư và hoạt động tài chính sau đây được báo cáo trên cơ sở thuần:",
+        "- Thu tiền và chi trả tiền hộ khách hàng như tiền thuê thu hộ, chi hộ và trả lại cho chủ sở hữu tài sản;",
+        "- Thu tiền và chi tiền đối với các khoản có vòng quay nhanh, thời gian đáo hạn ngắn như: Mua, bán ngoại tệ; Mua, bán các khoản đầu tư; Các khoản đi vay và cho vay ngắn hạn khác có thời hạn thanh toán không quá 3 tháng.",
+        "2.4.1.6. Các luồng tiền phát sinh từ các giao dịch bằng ngoại tệ phải được quy đổi ra đồng tiền ghi sổ kế toán và lập Báo cáo tài chính theo tỷ giá giao dịch thực tế tại thời điểm phát sinh giao dịch.",
+        "2.4.1.7. Các giao dịch về đầu tư và tài chính không trực tiếp sử dụng tiền hay các khoản tương đương tiền không được trình bày trong Báo cáo lưu chuyển tiền tệ, ví dụ:",
+        "- Việc mua tài sản bằng cách nhận các khoản nợ liên quan trực tiếp hoặc thông qua nghiệp vụ thuê tài chính;",
+        "- Việc chuyển khoản nợ thành vốn góp của chủ sở hữu.",
+        "2.4.1.8. Các khoản mục tiền và tương đương tiền đầu kỳ và cuối kỳ, ảnh hưởng của thay đổi tỷ giá hối đoái quy đổi tiền và các khoản tương đương tiền bằng ngoại tệ hiện có cuối kỳ phải được trình bày thành các chỉ tiêu riêng biệt trên Báo cáo lưu chuyển tiền tệ để đối chiếu số liệu với các khoản mục tương ứng trên Báo cáo tình hình tài chính.",
+        "2.4.1.9. Doanh nghiệp phải trình bày giá trị và lý do của các khoản tiền và tương đương tiền có số dư cuối kỳ lớn do doanh nghiệp nắm giữ nhưng không được sử dụng do có sự hạn chế của pháp luật hoặc các ràng buộc khác mà doanh nghiệp phải thực hiện.",
+        "2.4.1.10. Trường hợp doanh nghiệp đi vay để thanh toán thẳng cho nhà thầu, người cung cấp hàng hóa, dịch vụ (tiền vay được chuyển thẳng từ bên cho vay sang nhà thầu, người cung cấp mà không chuyển qua tài khoản của doanh nghiệp) thì doanh nghiệp vẫn phải trình bày trên báo cáo lưu chuyển tiền tệ, cụ thể:",
+        "- Số tiền đi vay được trình bày là luồng tiền vào của hoạt động tài chính;",
+        "- Số tiền trả cho người cung cấp hàng hoá, dịch vụ hoặc trả cho nhà thầu được trình bày là luồng tiền ra từ hoạt động kinh doanh hoặc hoạt động đầu tư tùy thuộc vào từng giao dịch.",
+        "2.4.1.11. Trường hợp doanh nghiệp phát sinh khoản thanh toán bù trừ với cùng một đối tượng, việc trình bày báo cáo lưu chuyển tiền tệ được thực hiện theo nguyên tắc:",
+        "- Nếu việc thanh toán bù trừ liên quan đến các giao dịch được phân loại trong cùng một luồng tiền thì được trình bày trên cơ sở thuần (ví dụ trong giao dịch hàng đổi hàng không tương tự...);",
+        "- Nếu việc thanh toán bù trừ liên quan đến các giao dịch được phân loại trong các luồng tiền khác nhau thì doanh nghiệp không được trình bày trên cơ sở thuần mà phải trình bày riêng rẽ giá trị của từng giao dịch (Ví dụ bù trừ tiền bán hàng phải thu với khoản đi vay...).",
+        "2.4.2. Cơ sở lập Báo cáo lưu chuyển tiền tệ Việc lập Báo cáo lưu chuyển tiền tệ được căn cứ vào:",
+        "- Báo cáo tình hình tài chính;",
+        "- Báo cáo kết quả hoạt động kinh doanh;",
+        "- Bản thuyết minh Báo cáo tài chính;",
+        "- Báo cáo lưu chuyển tiền tệ kỳ trước;",
+        "- Các tài liệu kế toán khác, như: Sổ kế toán tổng hợp, sổ kế toán chi tiết các Tài khoản “Tiền mặt”, “Tiền gửi Ngân hàng”, Sổ kế toán tổng hợp và sổ kế toán chi tiết của các tài khoản liên quan khác, bảng tính và phân bổ khấu hao TSCĐ và các tài liệu kế toán chi tiết khác...",
+        "2.4.3. Yêu cầu về mở và ghi sổ kế toán phục vụ lập Báo cáo lưu chuyển tiền tệ",
+        "- Sổ kế toán chi tiết các tài khoản phải thu, phải trả, hàng tồn kho phải được theo dõi chi tiết cho từng giao dịch để có thể trình bày luồng tiền thu hồi hoặc thanh toán theo 3 loại hoạt động: Hoạt động kinh doanh, hoạt động đầu tư và hoạt động tài chính. Ví dụ: Khoản tiền trả nợ cho nhà thầu liên quan đến hoạt động XDCB được phân loại là luồng tiền từ hoạt động đầu tư, khoản trả tiền nợ người bán cung cấp hàng hóa dịch vụ cho sản xuất, kinh doanh được phân loại là luồng tiền từ hoạt động kinh doanh.",
+        "- Đối với sổ kế toán chi tiết các tài khoản phản ánh tiền phải được chi tiết để theo dõi các luồng tiền thu và chi liên quan đến 3 loại hoạt động: Hoạt động kinh doanh, hoạt động đầu tư và hoạt động tài chính làm căn cứ tổng hợp khi lập Báo cáo lưu chuyển tiền tệ. Ví dụ, đối với khoản tiền trả ngân hàng về gốc và lãi vay, kế toán phải phản ánh riêng số tiền trả lãi vay là luồng tiền từ hoạt động kinh doanh và số tiền trả gốc vay là luồng tiền từ hoạt động tài chính.",
+        "- Tại thời điểm cuối niên độ kế toán, khi lập Báo cáo lưu chuyển tiền tệ, doanh nghiệp phải xác định các khoản đầu tư ngắn hạn có thời hạn thu hồi hoặc đáo hạn không quá 3 tháng kể từ ngày mua thoả mãn định nghĩa được coi là tương đương tiền để loại trừ ra khỏi luồng tiền từ hoạt động đầu tư. Giá trị của các khoản tương đương tiền nằm trong chỉ tiêu “Tiền và các khoản tương đương tiền cuối kỳ” trên Báo cáo lưu chuyển tiền tệ.",
+        "2.4.4. Phương pháp lập Báo cáo lưu chuyển tiền tệ",
+        "2.4.4.1. Lập báo cáo các chỉ tiêu luồng tiền từ hoạt động kinh doanh Luồng tiền từ hoạt động kinh doanh phản ánh các luồng tiền vào và luồng tiền ra liên quan đến hoạt động sản xuất, kinh doanh trong kỳ, bao gồm cả luồng tiền liên quan đến chứng khoán nắm giữ vì mục đích kinh doanh.",
+        "Luồng tiền từ hoạt động kinh doanh được lập theo một trong hai phương pháp:",
+        "Phương pháp trực tiếp hoặc phương pháp gián tiếp."
+      ]
+    },
+    {
+      "id": "muc3-sieu-nho",
+      "title": "Mục 3 (doanh nghiệp siêu nhỏ), đoạn mở đầu trước Điều 82",
+      "lines": [
+        7186,
+        7188
+      ],
+      "paragraphs": [
+        "Các doanh nghiệp siêu nhỏ căn cứ vào biểu mẫu báo cáo tài chính năm quy định tại Phụ lục 2 ban hành kèm theo Thông tư này và các nguyên tắc chung để thực hiện việc lập và trình bày báo cáo tài chính tại đơn vị."
+      ]
+    }
+  ]
+}

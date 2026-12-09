@@ -14,12 +14,23 @@
       }
     ],
     "verifiedAgainst": {
-      "byEye": "trang 86, 87 (soát bằng mắt)",
-      "textLayerOnly": "trang 84, 85: lớp chữ của Công báo, kiểm bất biến công thức",
+      "byEye": "Công báo 15581, trang PDF 84 đến 87 (số trang in 85 đến 88): soát bằng mắt từng dòng với ảnh trang, ngày 2026-12-09",
+      "detail": "trang PDF 84, 85 soát ngày 2026-12-09; 86, 87 soát ở lượt trước",
+      "textLayerOnly": null,
+      "corrections": [
+        "thêm khối `layout` (dòng tiêu đề, đơn vị báo cáo, địa chỉ, kỳ báo cáo, đơn vị tính, dòng số cột, chỗ ký, nhãn ghi chú), trước đó fixture không có",
+        "thêm `howToSection.sectionText`: 2 khối chữ hướng dẫn không thuộc chỉ tiêu nào (mục đích, nguyên tắc lập, tiêu đề mục) mà trước đó bị bỏ"
+      ],
       "rule": "bản Công báo chính thức thắng bản gõ lại; hai nguồn lệch nhau thì theo Công báo"
     }
   },
-  "columns": ["CHỈ TIÊU", "Mã số", "Thuyết minh", "Số cuối năm", "Số đầu năm"],
+  "columns": [
+    "CHỈ TIÊU",
+    "Mã số",
+    "Thuyết minh",
+    "Số cuối năm",
+    "Số đầu năm"
+  ],
   "rows": [
     {
       "order": 1,
@@ -566,8 +577,59 @@
   ],
   "howToSection": {
     "article": "Điều 81",
-    "lines": [[5607, 6072]],
+    "lines": [
+      [
+        5607,
+        6072
+      ]
+    ],
     "codesWithoutGuidance": [],
-    "guidanceForCodesNotPrintedInTheForm": {}
+    "guidanceForCodesNotPrintedInTheForm": {},
+    "sectionText": [
+      {
+        "afterCode": "150",
+        "text": "Mã số 150 = Mã số 151 + Mã số 152.+ Thuế giá trị gia tăng được khấu trừ (Mã số 151)"
+      },
+      {
+        "afterCode": "600",
+        "text": "Chỉ tiêu “Tổng cộng Tài sản Chỉ tiêu “Tổng cộng Nguồn vốn Mã số 300” Mã số 600”"
+      }
+    ]
+  },
+  "layout": {
+    "beforeSection": [],
+    "sectionHeading": "2. Báo cáo tình hình tài chính (Mẫu số B01b - DNN)",
+    "headerLeft": [
+      "Đơn vị báo cáo:.........................",
+      "Địa chỉ:........................."
+    ],
+    "periodLine": "Tại ngày... tháng... năm...",
+    "subtitleLine": "(Áp dụng cho doanh nghiệp đáp ứng giả định hoạt động liên tục)",
+    "unitLine": "Đơn vị tính:.............",
+    "columnNumbers": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+    ],
+    "signature": {
+      "dateLine": "Lập, ngày... tháng... năm...",
+      "signers": [
+        {
+          "title": "NGƯỜI LẬP BIỂU",
+          "hint": "(Ký, họ tên)"
+        },
+        {
+          "title": "KẾ TOÁN TRƯỞNG",
+          "hint": "(Ký, họ tên)"
+        },
+        {
+          "title": "NGƯỜI ĐẠI DIỆN THEO PHÁP LUẬT",
+          "hint": "(Ký, họ tên, đóng dấu)"
+        }
+      ]
+    },
+    "notesLabel": "Ghi chú:"
   }
 }

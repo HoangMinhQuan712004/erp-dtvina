@@ -14,8 +14,13 @@
       }
     ],
     "verifiedAgainst": {
-      "byEye": null,
-      "textLayerOnly": "lớp chữ của Công báo; chưa soát ảnh",
+      "byEye": "Công báo 15583, trang PDF 19 đến 25 (số trang in 20 đến 26): soát bằng mắt từng dòng với ảnh trang, ngày 2026-12-09",
+      "detail": "soát ngày 2026-12-09",
+      "textLayerOnly": null,
+      "corrections": [
+        "thêm khối `layout` (dòng tiêu đề, đơn vị báo cáo, địa chỉ, kỳ báo cáo, đơn vị tính, dòng số cột, chỗ ký, nhãn ghi chú), trước đó fixture không có",
+        "thêm `rows` (195 dòng), `tables` (19 bảng) và `guide` (hướng dẫn lập, Điều 81, mục 2.5); `lines` giữ nguyên làm đối chiếu"
+      ],
       "rule": "bản Công báo chính thức thắng bản gõ lại; hai nguồn lệch nhau thì theo Công báo"
     }
   },
@@ -24,32 +29,44 @@
     {
       "order": 1,
       "indent": 5,
-      "cells": ["I. Đặc điểm hoạt động của doanh nghiệp"]
+      "cells": [
+        "I. Đặc điểm hoạt động của doanh nghiệp"
+      ]
     },
     {
       "order": 2,
       "indent": 5,
-      "cells": ["1. Hình thức sở hữu vốn."]
+      "cells": [
+        "1. Hình thức sở hữu vốn."
+      ]
     },
     {
       "order": 3,
       "indent": 5,
-      "cells": ["2. Lĩnh vực kinh doanh."]
+      "cells": [
+        "2. Lĩnh vực kinh doanh."
+      ]
     },
     {
       "order": 4,
       "indent": 5,
-      "cells": ["3. Ngành nghề kinh doanh."]
+      "cells": [
+        "3. Ngành nghề kinh doanh."
+      ]
     },
     {
       "order": 5,
       "indent": 5,
-      "cells": ["4. Chu kỳ sản xuất, kinh doanh thông thường."]
+      "cells": [
+        "4. Chu kỳ sản xuất, kinh doanh thông thường."
+      ]
     },
     {
       "order": 6,
       "indent": 5,
-      "cells": ["5. Lý do không đáp ứng giả định hoạt động liên tục."]
+      "cells": [
+        "5. Lý do không đáp ứng giả định hoạt động liên tục."
+      ]
     },
     {
       "order": 7,
@@ -75,12 +92,16 @@
     {
       "order": 10,
       "indent": 0,
-      "cells": ["dài về kỳ so sánh...)"]
+      "cells": [
+        "dài về kỳ so sánh...)"
+      ]
     },
     {
       "order": 11,
       "indent": 5,
-      "cells": ["II. Kỳ kế toán, đơn vị tiền tệ sử dụng trong kế toán"]
+      "cells": [
+        "II. Kỳ kế toán, đơn vị tiền tệ sử dụng trong kế toán"
+      ]
     },
     {
       "order": 12,
@@ -106,12 +127,16 @@
     {
       "order": 15,
       "indent": 5,
-      "cells": ["III. Chuẩn mực và Chế độ kế toán áp dụng"]
+      "cells": [
+        "III. Chuẩn mực và Chế độ kế toán áp dụng"
+      ]
     },
     {
       "order": 16,
       "indent": 5,
-      "cells": ["Tuyên bố về việc tuân thủ Chuẩn mực và Chế độ kế toán áp dụng"]
+      "cells": [
+        "Tuyên bố về việc tuân thủ Chuẩn mực và Chế độ kế toán áp dụng"
+      ]
     },
     {
       "order": 17,
@@ -123,12 +148,16 @@
     {
       "order": 18,
       "indent": 0,
-      "cells": ["nếu có phát sinh)"]
+      "cells": [
+        "nếu có phát sinh)"
+      ]
     },
     {
       "order": 19,
       "indent": 5,
-      "cells": ["- Tỷ giá hối đoái áp dụng trong kế toán."]
+      "cells": [
+        "- Tỷ giá hối đoái áp dụng trong kế toán."
+      ]
     },
     {
       "order": 20,
@@ -147,17 +176,23 @@
     {
       "order": 22,
       "indent": 5,
-      "cells": ["- Nguyên tắc kế toán các khoản đầu tư tài chính."]
+      "cells": [
+        "- Nguyên tắc kế toán các khoản đầu tư tài chính."
+      ]
     },
     {
       "order": 23,
       "indent": 5,
-      "cells": ["- Nguyên tắc kế toán nợ phải thu."]
+      "cells": [
+        "- Nguyên tắc kế toán nợ phải thu."
+      ]
     },
     {
       "order": 24,
       "indent": 5,
-      "cells": ["- Nguyên tắc ghi nhận hàng tồn kho."]
+      "cells": [
+        "- Nguyên tắc ghi nhận hàng tồn kho."
+      ]
     },
     {
       "order": 25,
@@ -169,32 +204,44 @@
     {
       "order": 26,
       "indent": 0,
-      "cells": ["bất động sản đầu tư:"]
+      "cells": [
+        "bất động sản đầu tư:"
+      ]
     },
     {
       "order": 27,
       "indent": 5,
-      "cells": ["- Nguyên tắc kế toán nợ phải trả."]
+      "cells": [
+        "- Nguyên tắc kế toán nợ phải trả."
+      ]
     },
     {
       "order": 28,
       "indent": 5,
-      "cells": ["- Nguyên tắc ghi nhận và vốn hóa các khoản chi phí đi vay."]
+      "cells": [
+        "- Nguyên tắc ghi nhận và vốn hóa các khoản chi phí đi vay."
+      ]
     },
     {
       "order": 29,
       "indent": 4,
-      "cells": ["- Nguyên tắc ghi nhận vốn chủ sở hữu."]
+      "cells": [
+        "- Nguyên tắc ghi nhận vốn chủ sở hữu."
+      ]
     },
     {
       "order": 30,
       "indent": 4,
-      "cells": ["- Nguyên tắc và phương pháp ghi nhận doanh thu."]
+      "cells": [
+        "- Nguyên tắc và phương pháp ghi nhận doanh thu."
+      ]
     },
     {
       "order": 31,
       "indent": 4,
-      "cells": ["- Nguyên tắc kế toán chi phí."]
+      "cells": [
+        "- Nguyên tắc kế toán chi phí."
+      ]
     },
     {
       "order": 32,
@@ -206,157 +253,265 @@
     {
       "order": 33,
       "indent": 0,
-      "cells": ["hình tài chính"]
+      "cells": [
+        "hình tài chính"
+      ]
     },
     {
       "order": 34,
       "indent": 63,
-      "cells": ["Đơn vị tính:......"]
+      "cells": [
+        "Đơn vị tính:......"
+      ]
     },
     {
       "order": 35,
       "indent": 4,
-      "cells": ["1. Tiền và tương đương tiền", "Cuối năm", "Đầu năm"]
+      "cells": [
+        "1. Tiền và tương đương tiền",
+        "Cuối năm",
+        "Đầu năm"
+      ]
     },
     {
       "order": 36,
       "indent": 4,
-      "cells": ["- Tiền mặt", "...", "..."]
+      "cells": [
+        "- Tiền mặt",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 37,
       "indent": 4,
-      "cells": ["- Tiền gửi ngân hàng không kỳ hạn", "...", "..."]
+      "cells": [
+        "- Tiền gửi ngân hàng không kỳ hạn",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 38,
       "indent": 4,
-      "cells": ["- Tương đương tiền", "...", "..."]
+      "cells": [
+        "- Tương đương tiền",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 39,
       "indent": 29,
-      "cells": ["Cộng", "...", "..."]
+      "cells": [
+        "Cộng",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 40,
       "indent": 4,
-      "cells": ["2. Các khoản đầu tư tài chính", "Cuối năm", "Đầu năm"]
+      "cells": [
+        "2. Các khoản đầu tư tài chính",
+        "Cuối năm",
+        "Đầu năm"
+      ]
     },
     {
       "order": 41,
       "indent": 4,
-      "cells": ["a) Chứng khoán kinh doanh", "...", "..."]
+      "cells": [
+        "a) Chứng khoán kinh doanh",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 42,
       "indent": 4,
-      "cells": ["- Tổng giá trị cổ phiếu;", "...", "..."]
+      "cells": [
+        "- Tổng giá trị cổ phiếu;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 43,
       "indent": 4,
-      "cells": ["- Tổng giá trị trái phiếu;", "...", "..."]
+      "cells": [
+        "- Tổng giá trị trái phiếu;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 44,
       "indent": 4,
-      "cells": ["- Các loại chứng khoán khác;", "...", "..."]
+      "cells": [
+        "- Các loại chứng khoán khác;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 45,
       "indent": 4,
-      "cells": ["b) Đầu tư nắm giữ đến ngày đáo hạn"]
+      "cells": [
+        "b) Đầu tư nắm giữ đến ngày đáo hạn"
+      ]
     },
     {
       "order": 46,
       "indent": 4,
-      "cells": ["- Tiền gửi có kỳ hạn", "...", "..."]
+      "cells": [
+        "- Tiền gửi có kỳ hạn",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 47,
       "indent": 4,
-      "cells": ["- Các khoản đầu tư khác nắm giữ đến ngày đáo hạn"]
+      "cells": [
+        "- Các khoản đầu tư khác nắm giữ đến ngày đáo hạn"
+      ]
     },
     {
       "order": 48,
       "indent": 4,
-      "cells": ["c) Đầu tư góp vốn vào đơn vị khác", "...", "..."]
+      "cells": [
+        "c) Đầu tư góp vốn vào đơn vị khác",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 49,
       "indent": 4,
-      "cells": ["3. Các khoản phải thu", "Cuối năm", "Đầu năm"]
+      "cells": [
+        "3. Các khoản phải thu",
+        "Cuối năm",
+        "Đầu năm"
+      ]
     },
     {
       "order": 50,
       "indent": 4,
-      "cells": ["a) Phải thu của khách hàng"]
+      "cells": [
+        "a) Phải thu của khách hàng"
+      ]
     },
     {
       "order": 51,
       "indent": 4,
-      "cells": ["Trong đó: Phải thu của các bên liên quan", "...", "..."]
+      "cells": [
+        "Trong đó: Phải thu của các bên liên quan",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 52,
       "indent": 4,
-      "cells": ["b) Trả trước cho người bán"]
+      "cells": [
+        "b) Trả trước cho người bán"
+      ]
     },
     {
       "order": 53,
       "indent": 4,
-      "cells": ["Trong đó: Trả trước cho các bên liên quan", "...", "..."]
+      "cells": [
+        "Trong đó: Trả trước cho các bên liên quan",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 54,
       "indent": 4,
-      "cells": ["c) Phải thu khác (Chi tiết theo yêu cầu quản lý):"]
+      "cells": [
+        "c) Phải thu khác (Chi tiết theo yêu cầu quản lý):"
+      ]
     },
     {
       "order": 55,
       "indent": 4,
-      "cells": ["- Phải thu về cho vay", "...", "..."]
+      "cells": [
+        "- Phải thu về cho vay",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 56,
       "indent": 4,
-      "cells": ["- Tạm ứng", "...", "..."]
+      "cells": [
+        "- Tạm ứng",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 57,
       "indent": 4,
-      "cells": ["- Phải thu nội bộ khác", "...", "..."]
+      "cells": [
+        "- Phải thu nội bộ khác",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 58,
       "indent": 4,
-      "cells": ["- Phải thu khác", "...", "..."]
+      "cells": [
+        "- Phải thu khác",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 59,
       "indent": 4,
-      "cells": ["d) Tài sản thiếu chờ xử lý"]
+      "cells": [
+        "d) Tài sản thiếu chờ xử lý"
+      ]
     },
     {
       "order": 60,
       "indent": 4,
-      "cells": ["- Tiền;", "...", "..."]
+      "cells": [
+        "- Tiền;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 61,
       "indent": 4,
-      "cells": ["- Hàng tồn kho;", "...", "..."]
+      "cells": [
+        "- Hàng tồn kho;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 62,
       "indent": 4,
-      "cells": ["- TSCĐ;", "...", "..."]
+      "cells": [
+        "- TSCĐ;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 63,
       "indent": 4,
-      "cells": ["- Tài sản khác.", "...", "..."]
+      "cells": [
+        "- Tài sản khác.",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 64,
@@ -370,62 +525,104 @@
     {
       "order": 65,
       "indent": 0,
-      "cells": ["quá hạn thanh toán hoặc chưa quá hạn nhưng khó có"]
+      "cells": [
+        "quá hạn thanh toán hoặc chưa quá hạn nhưng khó có"
+      ]
     },
     {
       "order": 66,
       "indent": 0,
-      "cells": ["khả năng thu hồi)"]
+      "cells": [
+        "khả năng thu hồi)"
+      ]
     },
     {
       "order": 67,
       "indent": 4,
-      "cells": ["4. Hàng tồn kho", "Cuối năm", "Đầu năm"]
+      "cells": [
+        "4. Hàng tồn kho",
+        "Cuối năm",
+        "Đầu năm"
+      ]
     },
     {
       "order": 68,
       "indent": 4,
-      "cells": ["- Hàng đang đi trên đường;", "...", "..."]
+      "cells": [
+        "- Hàng đang đi trên đường;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 69,
       "indent": 4,
-      "cells": ["- Nguyên liệu, vật liệu;", "...", "..."]
+      "cells": [
+        "- Nguyên liệu, vật liệu;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 70,
       "indent": 4,
-      "cells": ["- Công cụ, dụng cụ;", "...", "..."]
+      "cells": [
+        "- Công cụ, dụng cụ;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 71,
       "indent": 4,
-      "cells": ["- Chi phí sản xuất kinh doanh dở dang;", "...", "..."]
+      "cells": [
+        "- Chi phí sản xuất kinh doanh dở dang;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 72,
       "indent": 4,
-      "cells": ["- Thành phẩm;", "...", "..."]
+      "cells": [
+        "- Thành phẩm;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 73,
       "indent": 4,
-      "cells": ["- Hàng hóa;", "...", "..."]
+      "cells": [
+        "- Hàng hóa;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 74,
       "indent": 4,
-      "cells": ["- Hàng gửi bán;", "...", "..."]
+      "cells": [
+        "- Hàng gửi bán;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 75,
       "indent": 29,
-      "cells": ["Cộng", "...", "..."]
+      "cells": [
+        "Cộng",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 76,
       "indent": 4,
-      "cells": ["Trong đó:"]
+      "cells": [
+        "Trong đó:"
+      ]
     },
     {
       "order": 77,
@@ -439,7 +636,9 @@
     {
       "order": 78,
       "indent": 0,
-      "cells": ["không có khả năng tiêu thụ;"]
+      "cells": [
+        "không có khả năng tiêu thụ;"
+      ]
     },
     {
       "order": 79,
@@ -453,7 +652,9 @@
     {
       "order": 80,
       "indent": 0,
-      "cells": ["đảm các khoản nợ phải trả;"]
+      "cells": [
+        "đảm các khoản nợ phải trả;"
+      ]
     },
     {
       "order": 81,
@@ -472,7 +673,9 @@
     {
       "order": 83,
       "indent": 0,
-      "cells": ["tồn kho."]
+      "cells": [
+        "tồn kho."
+      ]
     },
     {
       "order": 84,
@@ -484,42 +687,61 @@
     {
       "order": 85,
       "indent": 0,
-      "cells": ["theo yêu cầu quản lý của doanh nghiệp):"]
+      "cells": [
+        "theo yêu cầu quản lý của doanh nghiệp):"
+      ]
     },
     {
       "order": 86,
       "indent": 41,
-      "cells": ["Số dư", "Tăng", "Giảm", "Số dư"]
+      "cells": [
+        "Số dư",
+        "Tăng",
+        "Giảm",
+        "Số dư"
+      ]
     },
     {
       "order": 87,
       "indent": 11,
-      "cells": ["Khoản mục"]
+      "cells": [
+        "Khoản mục"
+      ]
     },
     {
       "order": 88,
       "indent": 40,
-      "cells": ["đầu năm trong năm trong năm cuối năm"]
+      "cells": [
+        "đầu năm trong năm trong năm cuối năm"
+      ]
     },
     {
       "order": 89,
       "indent": 0,
-      "cells": ["- Giá trị còn lại TSCĐ hữu hình"]
+      "cells": [
+        "- Giá trị còn lại TSCĐ hữu hình"
+      ]
     },
     {
       "order": 90,
       "indent": 0,
-      "cells": ["- Giá trị còn lại TSCĐ vô hình"]
+      "cells": [
+        "- Giá trị còn lại TSCĐ vô hình"
+      ]
     },
     {
       "order": 91,
       "indent": 0,
-      "cells": ["- Giá trị còn lại TSCĐ thuê tài chính"]
+      "cells": [
+        "- Giá trị còn lại TSCĐ thuê tài chính"
+      ]
     },
     {
       "order": 92,
       "indent": 0,
-      "cells": ["- Giá trị còn lại BĐSĐT"]
+      "cells": [
+        "- Giá trị còn lại BĐSĐT"
+      ]
     },
     {
       "order": 93,
@@ -531,17 +753,23 @@
     {
       "order": 94,
       "indent": 0,
-      "cells": ["khoản vay;"]
+      "cells": [
+        "khoản vay;"
+      ]
     },
     {
       "order": 95,
       "indent": 4,
-      "cells": ["- Giá trị còn lại cuối kỳ của TSCĐ cuối kỳ chờ thanh lý;"]
+      "cells": [
+        "- Giá trị còn lại cuối kỳ của TSCĐ cuối kỳ chờ thanh lý;"
+      ]
     },
     {
       "order": 96,
       "indent": 4,
-      "cells": ["- Thuyết minh số liệu và giải trình khác."]
+      "cells": [
+        "- Thuyết minh số liệu và giải trình khác."
+      ]
     },
     {
       "order": 97,
@@ -556,12 +784,20 @@
     {
       "order": 98,
       "indent": 55,
-      "cells": ["Tăng Giảm"]
+      "cells": [
+        "Tăng Giảm"
+      ]
     },
     {
       "order": 99,
       "indent": 4,
-      "cells": ["a) Vay", "...", "...", "...", "..."]
+      "cells": [
+        "a) Vay",
+        "...",
+        "...",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 100,
@@ -588,82 +824,141 @@
     {
       "order": 102,
       "indent": 4,
-      "cells": ["Trong đó: Nợ thuê tài chính từ các", "...", "...", "... ..."]
+      "cells": [
+        "Trong đó: Nợ thuê tài chính từ các",
+        "...",
+        "...",
+        "... ..."
+      ]
     },
     {
       "order": 103,
       "indent": 0,
-      "cells": ["bên liên quan"]
+      "cells": [
+        "bên liên quan"
+      ]
     },
     {
       "order": 104,
       "indent": 21,
-      "cells": ["Cộng", "...", "...", "...", "..."]
+      "cells": [
+        "Cộng",
+        "...",
+        "...",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 105,
       "indent": 2,
-      "cells": ["7. Các khoản phải trả", "Cuối năm", "Đầu năm"]
+      "cells": [
+        "7. Các khoản phải trả",
+        "Cuối năm",
+        "Đầu năm"
+      ]
     },
     {
       "order": 106,
       "indent": 2,
-      "cells": ["a) Phải trả người bán", "...", "..."]
+      "cells": [
+        "a) Phải trả người bán",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 107,
       "indent": 2,
-      "cells": ["Trong đó: Phải trả các bên liên quan"]
+      "cells": [
+        "Trong đó: Phải trả các bên liên quan"
+      ]
     },
     {
       "order": 108,
       "indent": 2,
-      "cells": ["b) Người mua trả tiền trước"]
+      "cells": [
+        "b) Người mua trả tiền trước"
+      ]
     },
     {
       "order": 109,
       "indent": 2,
-      "cells": ["Trong đó: Nhận trước của các bên liên quan", "...", "..."]
+      "cells": [
+        "Trong đó: Nhận trước của các bên liên quan",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 110,
       "indent": 2,
-      "cells": ["c) Phải trả khác (Chi tiết theo yêu cầu quản lý):"]
+      "cells": [
+        "c) Phải trả khác (Chi tiết theo yêu cầu quản lý):"
+      ]
     },
     {
       "order": 111,
       "indent": 2,
-      "cells": ["- Chi phí phải trả", "...", "..."]
+      "cells": [
+        "- Chi phí phải trả",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 112,
       "indent": 2,
-      "cells": ["- Phải trả nội bộ khác", "...", "..."]
+      "cells": [
+        "- Phải trả nội bộ khác",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 113,
       "indent": 2,
-      "cells": ["- Phải trả, phải nộp khác", "...", "..."]
+      "cells": [
+        "- Phải trả, phải nộp khác",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 114,
       "indent": 2,
-      "cells": ["+ Tài sản thừa chờ xử lý", "...", "..."]
+      "cells": [
+        "+ Tài sản thừa chờ xử lý",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 115,
       "indent": 2,
-      "cells": ["+ Các khoản phải nộp theo lương", "...", "..."]
+      "cells": [
+        "+ Các khoản phải nộp theo lương",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 116,
       "indent": 2,
-      "cells": ["+ Các khoản khác", "...", "..."]
+      "cells": [
+        "+ Các khoản khác",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 117,
       "indent": 2,
-      "cells": ["d) Nợ quá hạn chưa thanh toán", "...", "..."]
+      "cells": [
+        "d) Nợ quá hạn chưa thanh toán",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 118,
@@ -679,132 +974,226 @@
     {
       "order": 119,
       "indent": 47,
-      "cells": ["năm", "nộp", "thực nộp", "năm"]
+      "cells": [
+        "năm",
+        "nộp",
+        "thực nộp",
+        "năm"
+      ]
     },
     {
       "order": 120,
       "indent": 55,
-      "cells": ["trong", "trong"]
+      "cells": [
+        "trong",
+        "trong"
+      ]
     },
     {
       "order": 121,
       "indent": 56,
-      "cells": ["năm", "năm"]
+      "cells": [
+        "năm",
+        "năm"
+      ]
     },
     {
       "order": 122,
       "indent": 2,
-      "cells": ["(Chi tiết cho từng loại thuế)", "...", "...", "...", "..."]
+      "cells": [
+        "(Chi tiết cho từng loại thuế)",
+        "...",
+        "...",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 123,
       "indent": 20,
-      "cells": ["Cộng", "...", "...", "...", "..."]
+      "cells": [
+        "Cộng",
+        "...",
+        "...",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 124,
       "indent": 2,
-      "cells": ["9. Dự phòng phải trả", "Cuối", "Đầu"]
+      "cells": [
+        "9. Dự phòng phải trả",
+        "Cuối",
+        "Đầu"
+      ]
     },
     {
       "order": 125,
       "indent": 67,
-      "cells": ["năm", "năm"]
+      "cells": [
+        "năm",
+        "năm"
+      ]
     },
     {
       "order": 126,
       "indent": 2,
-      "cells": ["- Dự phòng bảo hành sản phẩm hàng hóa", "...", "..."]
+      "cells": [
+        "- Dự phòng bảo hành sản phẩm hàng hóa",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 127,
       "indent": 2,
-      "cells": ["- Dự phòng bảo hành công trình xây dựng", "...", "..."]
+      "cells": [
+        "- Dự phòng bảo hành công trình xây dựng",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 128,
       "indent": 2,
-      "cells": ["- Dự phòng phải trả khác", "...", "..."]
+      "cells": [
+        "- Dự phòng phải trả khác",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 129,
       "indent": 28,
-      "cells": ["Cộng", "...", "..."]
+      "cells": [
+        "Cộng",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 130,
       "indent": 2,
-      "cells": ["10. Vốn chủ sở hữu"]
+      "cells": [
+        "10. Vốn chủ sở hữu"
+      ]
     },
     {
       "order": 131,
       "indent": 2,
-      "cells": ["a) Bảng đối chiếu biến động của vốn chủ sở hữu"]
+      "cells": [
+        "a) Bảng đối chiếu biến động của vốn chủ sở hữu"
+      ]
     },
     {
       "order": 132,
       "indent": 32,
-      "cells": ["Các khoản mục thuộc vốn chủ sở hữu"]
+      "cells": [
+        "Các khoản mục thuộc vốn chủ sở hữu"
+      ]
     },
     {
       "order": 133,
       "indent": 23,
-      "cells": ["Vốn Thặng Vốn", "LNST thuế"]
+      "cells": [
+        "Vốn Thặng Vốn",
+        "LNST thuế"
+      ]
     },
     {
       "order": 134,
       "indent": 45,
-      "cells": ["Cổ", "Chênh"]
+      "cells": [
+        "Cổ",
+        "Chênh"
+      ]
     },
     {
       "order": 135,
       "indent": 5,
-      "cells": ["Chỉ tiêu", "góp của dư", "khác", "chưa phân"]
+      "cells": [
+        "Chỉ tiêu",
+        "góp của dư",
+        "khác",
+        "chưa phân"
+      ]
     },
     {
       "order": 136,
       "indent": 44,
-      "cells": ["phiếu", "lệch", "Cộng"]
+      "cells": [
+        "phiếu",
+        "lệch",
+        "Cộng"
+      ]
     },
     {
       "order": 137,
       "indent": 22,
-      "cells": ["chủ sở vốn cổ của chủ", "phối và các"]
+      "cells": [
+        "chủ sở vốn cổ của chủ",
+        "phối và các"
+      ]
     },
     {
       "order": 138,
       "indent": 45,
-      "cells": ["quỹ", "tỷ giá"]
+      "cells": [
+        "quỹ",
+        "tỷ giá"
+      ]
     },
     {
       "order": 139,
       "indent": 23,
-      "cells": ["hữu", "phần sở hữu", "quỹ"]
+      "cells": [
+        "hữu",
+        "phần sở hữu",
+        "quỹ"
+      ]
     },
     {
       "order": 140,
       "indent": 8,
-      "cells": ["A", "1", "2", "3", "4", "5", "6", "7"]
+      "cells": [
+        "A",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7"
+      ]
     },
     {
       "order": 141,
       "indent": 0,
-      "cells": ["Số dư đầu năm"]
+      "cells": [
+        "Số dư đầu năm"
+      ]
     },
     {
       "order": 142,
       "indent": 0,
-      "cells": ["Tăng vốn trong năm"]
+      "cells": [
+        "Tăng vốn trong năm"
+      ]
     },
     {
       "order": 143,
       "indent": 0,
-      "cells": ["Giảm vốn trong năm"]
+      "cells": [
+        "Giảm vốn trong năm"
+      ]
     },
     {
       "order": 144,
       "indent": 0,
-      "cells": ["Số dư cuối năm"]
+      "cells": [
+        "Số dư cuối năm"
+      ]
     },
     {
       "order": 145,
@@ -816,12 +1205,16 @@
     {
       "order": 146,
       "indent": 0,
-      "cells": ["các thông tin khác)."]
+      "cells": [
+        "các thông tin khác)."
+      ]
     },
     {
       "order": 147,
       "indent": 4,
-      "cells": ["11. Các khoản mục ngoài Báo cáo tình hình tài chính"]
+      "cells": [
+        "11. Các khoản mục ngoài Báo cáo tình hình tài chính"
+      ]
     },
     {
       "order": 148,
@@ -833,7 +1226,9 @@
     {
       "order": 149,
       "indent": 0,
-      "cells": ["khác đối với các tài sản thuê ngoài chủ yếu)"]
+      "cells": [
+        "khác đối với các tài sản thuê ngoài chủ yếu)"
+      ]
     },
     {
       "order": 150,
@@ -852,12 +1247,16 @@
     {
       "order": 152,
       "indent": 4,
-      "cells": ["- Vật tư hàng hóa nhận giữ hộ, gia công, nhận ủy thác."]
+      "cells": [
+        "- Vật tư hàng hóa nhận giữ hộ, gia công, nhận ủy thác."
+      ]
     },
     {
       "order": 153,
       "indent": 4,
-      "cells": ["- Hàng hóa nhận bán hộ, nhận ký gửi, nhận cầm cố, thế chấp."]
+      "cells": [
+        "- Hàng hóa nhận bán hộ, nhận ký gửi, nhận cầm cố, thế chấp."
+      ]
     },
     {
       "order": 154,
@@ -869,7 +1268,9 @@
     {
       "order": 155,
       "indent": 4,
-      "cells": ["d) Nợ khó đòi đã xử lý."]
+      "cells": [
+        "d) Nợ khó đòi đã xử lý."
+      ]
     },
     {
       "order": 156,
@@ -881,7 +1282,9 @@
     {
       "order": 157,
       "indent": 0,
-      "cells": ["khoản nợ quá hạn nhưng không được ghi nhận doanh thu."]
+      "cells": [
+        "khoản nợ quá hạn nhưng không được ghi nhận doanh thu."
+      ]
     },
     {
       "order": 158,
@@ -914,7 +1317,9 @@
     {
       "order": 162,
       "indent": 0,
-      "cells": ["thuyết minh các thông tin khác nếu thấy cần thiết"]
+      "cells": [
+        "thuyết minh các thông tin khác nếu thấy cần thiết"
+      ]
     },
     {
       "order": 163,
@@ -926,12 +1331,16 @@
     {
       "order": 164,
       "indent": 0,
-      "cells": ["hoạt động kinh doanh"]
+      "cells": [
+        "hoạt động kinh doanh"
+      ]
     },
     {
       "order": 165,
       "indent": 66,
-      "cells": ["Đơn vị tính:............."]
+      "cells": [
+        "Đơn vị tính:............."
+      ]
     },
     {
       "order": 166,
@@ -945,207 +1354,343 @@
     {
       "order": 167,
       "indent": 5,
-      "cells": ["a) Doanh thu"]
+      "cells": [
+        "a) Doanh thu"
+      ]
     },
     {
       "order": 168,
       "indent": 5,
-      "cells": ["- Doanh thu bán hàng hóa"]
+      "cells": [
+        "- Doanh thu bán hàng hóa"
+      ]
     },
     {
       "order": 169,
       "indent": 5,
-      "cells": ["- Doanh thu bán thành phẩm"]
+      "cells": [
+        "- Doanh thu bán thành phẩm"
+      ]
     },
     {
       "order": 170,
       "indent": 5,
-      "cells": ["- Doanh thu cung cấp dịch vụ"]
+      "cells": [
+        "- Doanh thu cung cấp dịch vụ"
+      ]
     },
     {
       "order": 171,
       "indent": 5,
-      "cells": ["- Doanh thu khác", "...", "..."]
+      "cells": [
+        "- Doanh thu khác",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 172,
       "indent": 28,
-      "cells": ["Cộng"]
+      "cells": [
+        "Cộng"
+      ]
     },
     {
       "order": 173,
       "indent": 5,
-      "cells": ["Trong đó: Doanh thu từ các bên liên quan (chi tiết cho"]
+      "cells": [
+        "Trong đó: Doanh thu từ các bên liên quan (chi tiết cho"
+      ]
     },
     {
       "order": 174,
       "indent": 0,
-      "cells": ["từng đối tượng)"]
+      "cells": [
+        "từng đối tượng)"
+      ]
     },
     {
       "order": 175,
       "indent": 5,
-      "cells": ["b) Trường hợp ghi nhận doanh thu cho thuê tài sản"]
+      "cells": [
+        "b) Trường hợp ghi nhận doanh thu cho thuê tài sản"
+      ]
     },
     {
       "order": 176,
       "indent": 0,
-      "cells": ["là tổng số tiền nhận trước, doanh nghiệp phải thuyết"]
+      "cells": [
+        "là tổng số tiền nhận trước, doanh nghiệp phải thuyết"
+      ]
     },
     {
       "order": 177,
       "indent": 0,
-      "cells": ["minh thêm để so sánh sự khác biệt giữa việc ghi nhận"]
+      "cells": [
+        "minh thêm để so sánh sự khác biệt giữa việc ghi nhận"
+      ]
     },
     {
       "order": 178,
       "indent": 0,
-      "cells": ["doanh thu theo phương pháp phân bổ dần theo thời gian"]
+      "cells": [
+        "doanh thu theo phương pháp phân bổ dần theo thời gian"
+      ]
     },
     {
       "order": 179,
       "indent": 0,
-      "cells": ["cho thuê; Khả năng suy giảm lợi nhuận và luồng tiền"]
+      "cells": [
+        "cho thuê; Khả năng suy giảm lợi nhuận và luồng tiền"
+      ]
     },
     {
       "order": 180,
       "indent": 0,
-      "cells": ["trong tương lai do đã ghi nhận doanh thu đối với toàn bộ"]
+      "cells": [
+        "trong tương lai do đã ghi nhận doanh thu đối với toàn bộ"
+      ]
     },
     {
       "order": 181,
       "indent": 0,
-      "cells": ["số tiền nhận trước."]
+      "cells": [
+        "số tiền nhận trước."
+      ]
     },
     {
       "order": 182,
       "indent": 4,
-      "cells": ["2. Các khoản giảm trừ doanh thu", "Năm nay", "Năm trước"]
+      "cells": [
+        "2. Các khoản giảm trừ doanh thu",
+        "Năm nay",
+        "Năm trước"
+      ]
     },
     {
       "order": 183,
       "indent": 4,
-      "cells": ["- Chiết khấu thương mại;", "...", "..."]
+      "cells": [
+        "- Chiết khấu thương mại;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 184,
       "indent": 4,
-      "cells": ["- Giảm giá hàng bán;", "...", "..."]
+      "cells": [
+        "- Giảm giá hàng bán;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 185,
       "indent": 4,
-      "cells": ["- Hàng bán bị trả lại.", "...", "..."]
+      "cells": [
+        "- Hàng bán bị trả lại.",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 186,
       "indent": 30,
-      "cells": ["Cộng", "...", "..."]
+      "cells": [
+        "Cộng",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 187,
       "indent": 4,
-      "cells": ["3. Giá vốn hàng bán", "Năm nay", "Năm trước"]
+      "cells": [
+        "3. Giá vốn hàng bán",
+        "Năm nay",
+        "Năm trước"
+      ]
     },
     {
       "order": 188,
       "indent": 4,
-      "cells": ["- Giá vốn của hàng hóa đã bán;", "...", "..."]
+      "cells": [
+        "- Giá vốn của hàng hóa đã bán;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 189,
       "indent": 4,
-      "cells": ["- Giá vốn của thành phẩm đã bán;", "...", "..."]
+      "cells": [
+        "- Giá vốn của thành phẩm đã bán;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 190,
       "indent": 4,
-      "cells": ["- Giá vốn của dịch vụ đã cung cấp;", "...", "..."]
+      "cells": [
+        "- Giá vốn của dịch vụ đã cung cấp;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 191,
       "indent": 4,
-      "cells": ["- Giá vốn khác;", "...", "..."]
+      "cells": [
+        "- Giá vốn khác;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 192,
       "indent": 4,
-      "cells": ["- Các khoản chi phí khác được tính vào giá vốn;", "...", "..."]
+      "cells": [
+        "- Các khoản chi phí khác được tính vào giá vốn;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 193,
       "indent": 4,
-      "cells": ["- Các khoản ghi giảm giá vốn hàng bán.", "...", "..."]
+      "cells": [
+        "- Các khoản ghi giảm giá vốn hàng bán.",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 194,
       "indent": 30,
-      "cells": ["Cộng", "...", "..."]
+      "cells": [
+        "Cộng",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 195,
       "indent": 4,
-      "cells": ["4. Doanh thu hoạt động tài chính", "Năm nay", "Năm trước"]
+      "cells": [
+        "4. Doanh thu hoạt động tài chính",
+        "Năm nay",
+        "Năm trước"
+      ]
     },
     {
       "order": 196,
       "indent": 4,
-      "cells": ["- Lãi tiền gửi, tiền cho vay;", "...", "..."]
+      "cells": [
+        "- Lãi tiền gửi, tiền cho vay;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 197,
       "indent": 4,
-      "cells": ["- Lãi bán các khoản đầu tư tài chính;", "...", "..."]
+      "cells": [
+        "- Lãi bán các khoản đầu tư tài chính;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 198,
       "indent": 4,
-      "cells": ["- Cổ tức, lợi nhuận được chia;", "...", "..."]
+      "cells": [
+        "- Cổ tức, lợi nhuận được chia;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 199,
       "indent": 4,
-      "cells": ["- Lãi chênh lệch tỷ giá;", "...", "..."]
+      "cells": [
+        "- Lãi chênh lệch tỷ giá;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 200,
       "indent": 4,
-      "cells": ["- Lãi bán hàng trả chậm, chiết khấu thanh toán;", "...", "..."]
+      "cells": [
+        "- Lãi bán hàng trả chậm, chiết khấu thanh toán;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 201,
       "indent": 4,
-      "cells": ["- Doanh thu hoạt động tài chính khác.", "...", "..."]
+      "cells": [
+        "- Doanh thu hoạt động tài chính khác.",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 202,
       "indent": 30,
-      "cells": ["Cộng", "...", "..."]
+      "cells": [
+        "Cộng",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 203,
       "indent": 4,
-      "cells": ["5. Chi phí tài chính", "Năm nay", "Năm trước"]
+      "cells": [
+        "5. Chi phí tài chính",
+        "Năm nay",
+        "Năm trước"
+      ]
     },
     {
       "order": 204,
       "indent": 4,
-      "cells": ["- Lãi tiền vay;", "...", "..."]
+      "cells": [
+        "- Lãi tiền vay;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 205,
       "indent": 4,
-      "cells": ["- Chiết khấu thanh toán, lãi bán hàng trả chậm;", "...", "..."]
+      "cells": [
+        "- Chiết khấu thanh toán, lãi bán hàng trả chậm;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 206,
       "indent": 4,
-      "cells": ["- Lỗ do bán các khoản đầu tư tài chính;", "...", "..."]
+      "cells": [
+        "- Lỗ do bán các khoản đầu tư tài chính;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 207,
       "indent": 4,
-      "cells": ["- Lỗ chênh lệch tỷ giá;", "...", "..."]
+      "cells": [
+        "- Lỗ chênh lệch tỷ giá;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 208,
@@ -1159,22 +1704,34 @@
     {
       "order": 209,
       "indent": 0,
-      "cells": ["thất đầu tư vào đơn vị khác;", "...", "..."]
+      "cells": [
+        "thất đầu tư vào đơn vị khác;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 210,
       "indent": 4,
-      "cells": ["- Chi phí tài chính khác;"]
+      "cells": [
+        "- Chi phí tài chính khác;"
+      ]
     },
     {
       "order": 211,
       "indent": 4,
-      "cells": ["- Các khoản ghi giảm chi phí tài chính."]
+      "cells": [
+        "- Các khoản ghi giảm chi phí tài chính."
+      ]
     },
     {
       "order": 212,
       "indent": 4,
-      "cells": ["6. Chi phí quản lý kinh doanh", "Năm nay", "Năm trước"]
+      "cells": [
+        "6. Chi phí quản lý kinh doanh",
+        "Năm nay",
+        "Năm trước"
+      ]
     },
     {
       "order": 213,
@@ -1188,7 +1745,9 @@
     {
       "order": 214,
       "indent": 0,
-      "cells": ["trong kỳ"]
+      "cells": [
+        "trong kỳ"
+      ]
     },
     {
       "order": 215,
@@ -1211,77 +1770,131 @@
     {
       "order": 217,
       "indent": 4,
-      "cells": ["- Hoàn nhập các khoản dự phòng"]
+      "cells": [
+        "- Hoàn nhập các khoản dự phòng"
+      ]
     },
     {
       "order": 218,
       "indent": 4,
-      "cells": ["- Các khoản ghi giảm khác"]
+      "cells": [
+        "- Các khoản ghi giảm khác"
+      ]
     },
     {
       "order": 219,
       "indent": 4,
-      "cells": ["7. Thu nhập khác", "Năm nay Năm trước"]
+      "cells": [
+        "7. Thu nhập khác",
+        "Năm nay Năm trước"
+      ]
     },
     {
       "order": 220,
       "indent": 4,
-      "cells": ["- Lãi thanh lý, nhượng bán TSCĐ;", "...", "..."]
+      "cells": [
+        "- Lãi thanh lý, nhượng bán TSCĐ;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 221,
       "indent": 4,
-      "cells": ["- Lãi do đánh giá lại tài sản;", "...", "..."]
+      "cells": [
+        "- Lãi do đánh giá lại tài sản;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 222,
       "indent": 4,
-      "cells": ["- Tiền phạt thu được;", "...", "..."]
+      "cells": [
+        "- Tiền phạt thu được;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 223,
       "indent": 4,
-      "cells": ["- Thuế được giảm, được hoàn;", "...", "..."]
+      "cells": [
+        "- Thuế được giảm, được hoàn;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 224,
       "indent": 4,
-      "cells": ["- Các khoản khác.", "...", "..."]
+      "cells": [
+        "- Các khoản khác.",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 225,
       "indent": 30,
-      "cells": ["Cộng", "...", "..."]
+      "cells": [
+        "Cộng",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 226,
       "indent": 4,
-      "cells": ["8. Chi phí khác", "Năm nay Năm trước"]
+      "cells": [
+        "8. Chi phí khác",
+        "Năm nay Năm trước"
+      ]
     },
     {
       "order": 227,
       "indent": 4,
-      "cells": ["- Lỗ thanh lý, nhượng bán TSCĐ;", "...", "..."]
+      "cells": [
+        "- Lỗ thanh lý, nhượng bán TSCĐ;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 228,
       "indent": 4,
-      "cells": ["- Lỗ do đánh giá lại tài sản;", "...", "..."]
+      "cells": [
+        "- Lỗ do đánh giá lại tài sản;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 229,
       "indent": 4,
-      "cells": ["- Các khoản bị phạt;", "...", "..."]
+      "cells": [
+        "- Các khoản bị phạt;",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 230,
       "indent": 4,
-      "cells": ["- Các khoản khác.", "...", "..."]
+      "cells": [
+        "- Các khoản khác.",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 231,
       "indent": 30,
-      "cells": ["Cộng", "...", "..."]
+      "cells": [
+        "Cộng",
+        "...",
+        "..."
+      ]
     },
     {
       "order": 232,
@@ -1303,7 +1916,9 @@
     {
       "order": 234,
       "indent": 0,
-      "cells": ["nhập chịu thuế năm hiện hành"]
+      "cells": [
+        "nhập chịu thuế năm hiện hành"
+      ]
     },
     {
       "order": 235,
@@ -1317,7 +1932,9 @@
     {
       "order": 236,
       "indent": 0,
-      "cells": ["các năm trước vào chi phí thuế thu nhập năm hiện hành"]
+      "cells": [
+        "các năm trước vào chi phí thuế thu nhập năm hiện hành"
+      ]
     },
     {
       "order": 237,
@@ -1338,7 +1955,9 @@
     {
       "order": 239,
       "indent": 0,
-      "cells": ["chuyển tiền tệ"]
+      "cells": [
+        "chuyển tiền tệ"
+      ]
     },
     {
       "order": 240,
@@ -1364,12 +1983,16 @@
     {
       "order": 243,
       "indent": 0,
-      "cells": ["buộc khác mà doanh nghiệp phải thực hiện."]
+      "cells": [
+        "buộc khác mà doanh nghiệp phải thực hiện."
+      ]
     },
     {
       "order": 244,
       "indent": 4,
-      "cells": ["VIII. Những thông tin khác"]
+      "cells": [
+        "VIII. Những thông tin khác"
+      ]
     },
     {
       "order": 245,
@@ -1413,5 +2036,3507 @@
         "5. Những thông tin khác........................................................................................"
       ]
     }
-  ]
+  ],
+  "rows": [
+    {
+      "order": 1,
+      "type": "section",
+      "level": 1,
+      "number": "I.",
+      "code": null,
+      "note": null,
+      "name": "I. Đặc điểm hoạt động của doanh nghiệp",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        1
+      ]
+    },
+    {
+      "order": 2,
+      "type": "part",
+      "level": 2,
+      "number": "1.",
+      "code": null,
+      "note": null,
+      "name": "1. Hình thức sở hữu vốn.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        2
+      ]
+    },
+    {
+      "order": 3,
+      "type": "part",
+      "level": 2,
+      "number": "2.",
+      "code": null,
+      "note": null,
+      "name": "2. Lĩnh vực kinh doanh.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        3
+      ]
+    },
+    {
+      "order": 4,
+      "type": "part",
+      "level": 2,
+      "number": "3.",
+      "code": null,
+      "note": null,
+      "name": "3. Ngành nghề kinh doanh.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        4
+      ]
+    },
+    {
+      "order": 5,
+      "type": "part",
+      "level": 2,
+      "number": "4.",
+      "code": null,
+      "note": null,
+      "name": "4. Chu kỳ sản xuất, kinh doanh thông thường.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        5
+      ]
+    },
+    {
+      "order": 6,
+      "type": "part",
+      "level": 2,
+      "number": "5.",
+      "code": null,
+      "note": null,
+      "name": "5. Lý do không đáp ứng giả định hoạt động liên tục.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        6
+      ]
+    },
+    {
+      "order": 7,
+      "type": "part",
+      "level": 2,
+      "number": "6.",
+      "code": null,
+      "note": null,
+      "name": "6. Tuyên bố về khả năng so sánh thông tin trên Báo cáo tài chính (có so sánh được hay không, nếu không so sánh được phải nêu rõ lý do như vì chuyển đổi hình thức sở hữu, chuyển đổi loại hình doanh nghiệp, chia, tách doanh nghiệp, nêu độ dài về kỳ so sánh...)",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "order": 8,
+      "type": "section",
+      "level": 1,
+      "number": "II.",
+      "code": null,
+      "note": null,
+      "name": "II. Kỳ kế toán, đơn vị tiền tệ sử dụng trong kế toán",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        11
+      ]
+    },
+    {
+      "order": 9,
+      "type": "part",
+      "level": 2,
+      "number": "1.",
+      "code": null,
+      "note": null,
+      "name": "1. Kỳ kế toán năm (bắt đầu từ ngày..../..../.... kết thúc vào ngày..../..../...).",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        12
+      ]
+    },
+    {
+      "order": 10,
+      "type": "part",
+      "level": 2,
+      "number": "2.",
+      "code": null,
+      "note": null,
+      "name": "2. Đơn vị tiền tệ sử dụng trong kế toán. Trường hợp có sự thay đổi đơn vị tiền tệ trong kế toán so với năm trước, giải trình rõ lý do và ảnh hưởng của sự thay đổi.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        13,
+        14
+      ]
+    },
+    {
+      "order": 11,
+      "type": "section",
+      "level": 1,
+      "number": "III.",
+      "code": null,
+      "note": null,
+      "name": "III. Chuẩn mực và Chế độ kế toán áp dụng",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        15
+      ]
+    },
+    {
+      "order": 12,
+      "type": "part",
+      "level": 2,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Tuyên bố về việc tuân thủ Chuẩn mực và Chế độ kế toán áp dụng",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        16
+      ]
+    },
+    {
+      "order": 13,
+      "type": "section",
+      "level": 1,
+      "number": "IV.",
+      "code": null,
+      "note": null,
+      "name": "IV. Các chính sách kế toán áp dụng (chi tiết theo các nội dung dưới đây nếu có phát sinh)",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        17,
+        18
+      ]
+    },
+    {
+      "order": 14,
+      "type": "part",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Tỷ giá hối đoái áp dụng trong kế toán.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        19
+      ]
+    },
+    {
+      "order": 15,
+      "type": "part",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Nguyên tắc chuyển đổi BCTC lập bằng ngoại tệ sang Đồng Việt Nam.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        20
+      ]
+    },
+    {
+      "order": 16,
+      "type": "part",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Nguyên tắc ghi nhận các khoản tiền và các khoản tương đương tiền.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        21
+      ]
+    },
+    {
+      "order": 17,
+      "type": "part",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Nguyên tắc kế toán các khoản đầu tư tài chính.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        22
+      ]
+    },
+    {
+      "order": 18,
+      "type": "part",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Nguyên tắc kế toán nợ phải thu.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        23
+      ]
+    },
+    {
+      "order": 19,
+      "type": "part",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Nguyên tắc ghi nhận hàng tồn kho.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        24
+      ]
+    },
+    {
+      "order": 20,
+      "type": "part",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Nguyên tắc ghi nhận và phương pháp khấu hao TSCĐ, TSCĐ thuê tài chính, bất động sản đầu tư:",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        25,
+        26
+      ]
+    },
+    {
+      "order": 21,
+      "type": "part",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Nguyên tắc kế toán nợ phải trả.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        27
+      ]
+    },
+    {
+      "order": 22,
+      "type": "part",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Nguyên tắc ghi nhận và vốn hóa các khoản chi phí đi vay.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        28
+      ]
+    },
+    {
+      "order": 23,
+      "type": "part",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Nguyên tắc ghi nhận vốn chủ sở hữu.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        29
+      ]
+    },
+    {
+      "order": 24,
+      "type": "part",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Nguyên tắc và phương pháp ghi nhận doanh thu.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        30
+      ]
+    },
+    {
+      "order": 25,
+      "type": "part",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Nguyên tắc kế toán chi phí.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        31
+      ]
+    },
+    {
+      "order": 26,
+      "type": "section",
+      "level": 1,
+      "number": "V.",
+      "code": null,
+      "note": null,
+      "name": "V. Thông tin bổ sung cho các khoản mục trình bày trong Báo cáo tình hình tài chính",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        32,
+        33
+      ]
+    },
+    {
+      "order": 27,
+      "type": "text",
+      "level": 2,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Đơn vị tính:......",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        34
+      ]
+    },
+    {
+      "order": 28,
+      "type": "tableTitle",
+      "level": 2,
+      "number": "1.",
+      "code": null,
+      "note": null,
+      "name": "1. Tiền và tương đương tiền",
+      "table": "V.1",
+      "values": null,
+      "lineOrders": [
+        35
+      ]
+    },
+    {
+      "order": 29,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Tiền mặt",
+      "table": "V.1",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        36
+      ]
+    },
+    {
+      "order": 30,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Tiền gửi ngân hàng không kỳ hạn",
+      "table": "V.1",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        37
+      ]
+    },
+    {
+      "order": 31,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Tương đương tiền",
+      "table": "V.1",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        38
+      ]
+    },
+    {
+      "order": 32,
+      "type": "tableTotal",
+      "level": 3,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Cộng",
+      "table": "V.1",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        39
+      ]
+    },
+    {
+      "order": 33,
+      "type": "tableTitle",
+      "level": 2,
+      "number": "2.",
+      "code": null,
+      "note": null,
+      "name": "2. Các khoản đầu tư tài chính",
+      "table": "V.2",
+      "values": null,
+      "lineOrders": [
+        40
+      ]
+    },
+    {
+      "order": 34,
+      "type": "tableRow",
+      "level": 3,
+      "number": "a)",
+      "code": null,
+      "note": null,
+      "name": "a) Chứng khoán kinh doanh",
+      "table": "V.2",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        41
+      ]
+    },
+    {
+      "order": 35,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Tổng giá trị cổ phiếu;",
+      "table": "V.2",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        42
+      ]
+    },
+    {
+      "order": 36,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Tổng giá trị trái phiếu;",
+      "table": "V.2",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        43
+      ]
+    },
+    {
+      "order": 37,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Các loại chứng khoán khác;",
+      "table": "V.2",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        44
+      ]
+    },
+    {
+      "order": 38,
+      "type": "tableLabel",
+      "level": 3,
+      "number": "b)",
+      "code": null,
+      "note": null,
+      "name": "b) Đầu tư nắm giữ đến ngày đáo hạn",
+      "table": "V.2",
+      "values": null,
+      "lineOrders": [
+        45
+      ]
+    },
+    {
+      "order": 39,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Tiền gửi có kỳ hạn",
+      "table": "V.2",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        46
+      ]
+    },
+    {
+      "order": 40,
+      "type": "tableLabel",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Các khoản đầu tư khác nắm giữ đến ngày đáo hạn",
+      "table": "V.2",
+      "values": null,
+      "lineOrders": [
+        47
+      ]
+    },
+    {
+      "order": 41,
+      "type": "tableRow",
+      "level": 3,
+      "number": "c)",
+      "code": null,
+      "note": null,
+      "name": "c) Đầu tư góp vốn vào đơn vị khác",
+      "table": "V.2",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        48
+      ]
+    },
+    {
+      "order": 42,
+      "type": "tableTitle",
+      "level": 2,
+      "number": "3.",
+      "code": null,
+      "note": null,
+      "name": "3. Các khoản phải thu",
+      "table": "V.3",
+      "values": null,
+      "lineOrders": [
+        49
+      ]
+    },
+    {
+      "order": 43,
+      "type": "tableLabel",
+      "level": 3,
+      "number": "a)",
+      "code": null,
+      "note": null,
+      "name": "a) Phải thu của khách hàng",
+      "table": "V.3",
+      "values": null,
+      "lineOrders": [
+        50
+      ]
+    },
+    {
+      "order": 44,
+      "type": "tableRow",
+      "level": 3,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Trong đó: Phải thu của các bên liên quan",
+      "table": "V.3",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        51
+      ]
+    },
+    {
+      "order": 45,
+      "type": "tableLabel",
+      "level": 3,
+      "number": "b)",
+      "code": null,
+      "note": null,
+      "name": "b) Trả trước cho người bán",
+      "table": "V.3",
+      "values": null,
+      "lineOrders": [
+        52
+      ]
+    },
+    {
+      "order": 46,
+      "type": "tableRow",
+      "level": 3,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Trong đó: Trả trước cho các bên liên quan",
+      "table": "V.3",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        53
+      ]
+    },
+    {
+      "order": 47,
+      "type": "tableLabel",
+      "level": 3,
+      "number": "c)",
+      "code": null,
+      "note": null,
+      "name": "c) Phải thu khác (Chi tiết theo yêu cầu quản lý):",
+      "table": "V.3",
+      "values": null,
+      "lineOrders": [
+        54
+      ]
+    },
+    {
+      "order": 48,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Phải thu về cho vay",
+      "table": "V.3",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        55
+      ]
+    },
+    {
+      "order": 49,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Tạm ứng",
+      "table": "V.3",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        56
+      ]
+    },
+    {
+      "order": 50,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Phải thu nội bộ khác",
+      "table": "V.3",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        57
+      ]
+    },
+    {
+      "order": 51,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Phải thu khác",
+      "table": "V.3",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        58
+      ]
+    },
+    {
+      "order": 52,
+      "type": "tableLabel",
+      "level": 3,
+      "number": "d)",
+      "code": null,
+      "note": null,
+      "name": "d) Tài sản thiếu chờ xử lý",
+      "table": "V.3",
+      "values": null,
+      "lineOrders": [
+        59
+      ]
+    },
+    {
+      "order": 53,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Tiền;",
+      "table": "V.3",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        60
+      ]
+    },
+    {
+      "order": 54,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Hàng tồn kho;",
+      "table": "V.3",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        61
+      ]
+    },
+    {
+      "order": 55,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- TSCĐ;",
+      "table": "V.3",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        62
+      ]
+    },
+    {
+      "order": 56,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Tài sản khác.",
+      "table": "V.3",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        63
+      ]
+    },
+    {
+      "order": 57,
+      "type": "tableRow",
+      "level": 3,
+      "number": "đ)",
+      "code": null,
+      "note": null,
+      "name": "đ) Nợ xấu (Tổng giá trị các khoản phải thu, cho vay quá hạn thanh toán hoặc chưa quá hạn nhưng khó có khả năng thu hồi)",
+      "table": "V.3",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        64,
+        65,
+        66
+      ]
+    },
+    {
+      "order": 58,
+      "type": "tableTitle",
+      "level": 2,
+      "number": "4.",
+      "code": null,
+      "note": null,
+      "name": "4. Hàng tồn kho",
+      "table": "V.4",
+      "values": null,
+      "lineOrders": [
+        67
+      ]
+    },
+    {
+      "order": 59,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Hàng đang đi trên đường;",
+      "table": "V.4",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        68
+      ]
+    },
+    {
+      "order": 60,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Nguyên liệu, vật liệu;",
+      "table": "V.4",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        69
+      ]
+    },
+    {
+      "order": 61,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Công cụ, dụng cụ;",
+      "table": "V.4",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        70
+      ]
+    },
+    {
+      "order": 62,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Chi phí sản xuất kinh doanh dở dang;",
+      "table": "V.4",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        71
+      ]
+    },
+    {
+      "order": 63,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Thành phẩm;",
+      "table": "V.4",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        72
+      ]
+    },
+    {
+      "order": 64,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Hàng hóa;",
+      "table": "V.4",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        73
+      ]
+    },
+    {
+      "order": 65,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Hàng gửi bán;",
+      "table": "V.4",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        74
+      ]
+    },
+    {
+      "order": 66,
+      "type": "tableTotal",
+      "level": 3,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Cộng",
+      "table": "V.4",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        75
+      ]
+    },
+    {
+      "order": 67,
+      "type": "tableLabel",
+      "level": 3,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Trong đó:",
+      "table": "V.4",
+      "values": null,
+      "lineOrders": [
+        76
+      ]
+    },
+    {
+      "order": 68,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Giá trị hàng tồn kho ứ đọng, kém, mất phẩm chất không có khả năng tiêu thụ;",
+      "table": "V.4",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        77,
+        78
+      ]
+    },
+    {
+      "order": 69,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Giá trị hàng tồn kho dùng để thế chấp, cầm cố bảo đảm các khoản nợ phải trả;",
+      "table": "V.4",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        79,
+        80
+      ]
+    },
+    {
+      "order": 70,
+      "type": "text",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Nguyên nhân và hướng xử lý đối với hàng tồn kho ứ đọng, kém, mất phẩm chất.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        81
+      ]
+    },
+    {
+      "order": 71,
+      "type": "text",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Lý do dẫn đến việc trích lập thêm hoặc hoàn nhập dự phòng giảm giá hàng tồn kho.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        82,
+        83
+      ]
+    },
+    {
+      "order": 72,
+      "type": "tableTitle",
+      "level": 2,
+      "number": "5.",
+      "code": null,
+      "note": null,
+      "name": "5. Tăng, giảm tài sản cố định và bất động sản đầu tư (Chi tiết từng loại tài sản theo yêu cầu quản lý của doanh nghiệp):",
+      "table": "V.5",
+      "values": null,
+      "lineOrders": [
+        84,
+        85
+      ]
+    },
+    {
+      "order": 73,
+      "type": "tableRow",
+      "level": 4,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Giá trị còn lại TSCĐ hữu hình",
+      "table": "V.5",
+      "values": null,
+      "lineOrders": [
+        89
+      ]
+    },
+    {
+      "order": 74,
+      "type": "tableRow",
+      "level": 4,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Giá trị còn lại TSCĐ vô hình",
+      "table": "V.5",
+      "values": null,
+      "lineOrders": [
+        90
+      ]
+    },
+    {
+      "order": 75,
+      "type": "tableRow",
+      "level": 4,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Giá trị còn lại TSCĐ thuê tài chính",
+      "table": "V.5",
+      "values": null,
+      "lineOrders": [
+        91
+      ]
+    },
+    {
+      "order": 76,
+      "type": "tableRow",
+      "level": 4,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Giá trị còn lại BĐSĐT",
+      "table": "V.5",
+      "values": null,
+      "lineOrders": [
+        92
+      ]
+    },
+    {
+      "order": 77,
+      "type": "part",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Giá trị còn lại cuối kỳ của TSCĐ, BĐSĐT dùng để thế chấp, cầm cố đảm bảo khoản vay;",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        93,
+        94
+      ]
+    },
+    {
+      "order": 78,
+      "type": "part",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Giá trị còn lại cuối kỳ của TSCĐ cuối kỳ chờ thanh lý;",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        95
+      ]
+    },
+    {
+      "order": 79,
+      "type": "part",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Thuyết minh số liệu và giải trình khác.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        96
+      ]
+    },
+    {
+      "order": 80,
+      "type": "tableTitle",
+      "level": 2,
+      "number": "6.",
+      "code": null,
+      "note": null,
+      "name": "6. Vay và nợ thuê tài chính",
+      "table": "V.6",
+      "values": null,
+      "lineOrders": [
+        97
+      ]
+    },
+    {
+      "order": 81,
+      "type": "tableRow",
+      "level": 4,
+      "number": "a)",
+      "code": null,
+      "note": null,
+      "name": "a) Vay",
+      "table": "V.6",
+      "values": [
+        "...",
+        "...",
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        99
+      ]
+    },
+    {
+      "order": 82,
+      "type": "tableRow",
+      "level": 4,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Trong đó: Vay từ các bên liên quan",
+      "table": "V.6",
+      "values": [
+        "...",
+        "...",
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        100
+      ]
+    },
+    {
+      "order": 83,
+      "type": "tableRow",
+      "level": 4,
+      "number": "b)",
+      "code": null,
+      "note": null,
+      "name": "b) Các khoản nợ gốc thuê tài chính",
+      "table": "V.6",
+      "values": [
+        "...",
+        "...",
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        101
+      ]
+    },
+    {
+      "order": 84,
+      "type": "tableRow",
+      "level": 4,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Trong đó: Nợ thuê tài chính từ các bên liên quan",
+      "table": "V.6",
+      "values": [
+        "...",
+        "...",
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        102,
+        103
+      ]
+    },
+    {
+      "order": 85,
+      "type": "tableTotal",
+      "level": 3,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Cộng",
+      "table": "V.6",
+      "values": [
+        "...",
+        "...",
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        104
+      ]
+    },
+    {
+      "order": 86,
+      "type": "tableTitle",
+      "level": 2,
+      "number": "7.",
+      "code": null,
+      "note": null,
+      "name": "7. Các khoản phải trả",
+      "table": "V.7",
+      "values": null,
+      "lineOrders": [
+        105
+      ]
+    },
+    {
+      "order": 87,
+      "type": "tableRow",
+      "level": 3,
+      "number": "a)",
+      "code": null,
+      "note": null,
+      "name": "a) Phải trả người bán",
+      "table": "V.7",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        106
+      ]
+    },
+    {
+      "order": 88,
+      "type": "tableLabel",
+      "level": 3,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Trong đó: Phải trả các bên liên quan",
+      "table": "V.7",
+      "values": null,
+      "lineOrders": [
+        107
+      ]
+    },
+    {
+      "order": 89,
+      "type": "tableLabel",
+      "level": 3,
+      "number": "b)",
+      "code": null,
+      "note": null,
+      "name": "b) Người mua trả tiền trước",
+      "table": "V.7",
+      "values": null,
+      "lineOrders": [
+        108
+      ]
+    },
+    {
+      "order": 90,
+      "type": "tableRow",
+      "level": 3,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Trong đó: Nhận trước của các bên liên quan",
+      "table": "V.7",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        109
+      ]
+    },
+    {
+      "order": 91,
+      "type": "tableLabel",
+      "level": 3,
+      "number": "c)",
+      "code": null,
+      "note": null,
+      "name": "c) Phải trả khác (Chi tiết theo yêu cầu quản lý):",
+      "table": "V.7",
+      "values": null,
+      "lineOrders": [
+        110
+      ]
+    },
+    {
+      "order": 92,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Chi phí phải trả",
+      "table": "V.7",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        111
+      ]
+    },
+    {
+      "order": 93,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Phải trả nội bộ khác",
+      "table": "V.7",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        112
+      ]
+    },
+    {
+      "order": 94,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Phải trả, phải nộp khác",
+      "table": "V.7",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        113
+      ]
+    },
+    {
+      "order": 95,
+      "type": "tableRow",
+      "level": 3,
+      "number": "+",
+      "code": null,
+      "note": null,
+      "name": "+ Tài sản thừa chờ xử lý",
+      "table": "V.7",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        114
+      ]
+    },
+    {
+      "order": 96,
+      "type": "tableRow",
+      "level": 3,
+      "number": "+",
+      "code": null,
+      "note": null,
+      "name": "+ Các khoản phải nộp theo lương",
+      "table": "V.7",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        115
+      ]
+    },
+    {
+      "order": 97,
+      "type": "tableRow",
+      "level": 3,
+      "number": "+",
+      "code": null,
+      "note": null,
+      "name": "+ Các khoản khác",
+      "table": "V.7",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        116
+      ]
+    },
+    {
+      "order": 98,
+      "type": "tableRow",
+      "level": 3,
+      "number": "d)",
+      "code": null,
+      "note": null,
+      "name": "d) Nợ quá hạn chưa thanh toán",
+      "table": "V.7",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        117
+      ]
+    },
+    {
+      "order": 99,
+      "type": "tableTitle",
+      "level": 2,
+      "number": "8.",
+      "code": null,
+      "note": null,
+      "name": "8. Thuế và các khoản phải nộp nhà nước",
+      "table": "V.8",
+      "values": null,
+      "lineOrders": [
+        118
+      ]
+    },
+    {
+      "order": 100,
+      "type": "tableRow",
+      "level": 4,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "(Chi tiết cho từng loại thuế)",
+      "table": "V.8",
+      "values": [
+        "...",
+        "...",
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        122
+      ]
+    },
+    {
+      "order": 101,
+      "type": "tableTotal",
+      "level": 3,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Cộng",
+      "table": "V.8",
+      "values": [
+        "...",
+        "...",
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        123
+      ]
+    },
+    {
+      "order": 102,
+      "type": "tableTitle",
+      "level": 2,
+      "number": "9.",
+      "code": null,
+      "note": null,
+      "name": "9. Dự phòng phải trả",
+      "table": "V.9",
+      "values": null,
+      "lineOrders": [
+        124
+      ]
+    },
+    {
+      "order": 103,
+      "type": "tableRow",
+      "level": 4,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Dự phòng bảo hành sản phẩm hàng hóa",
+      "table": "V.9",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        126
+      ]
+    },
+    {
+      "order": 104,
+      "type": "tableRow",
+      "level": 4,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Dự phòng bảo hành công trình xây dựng",
+      "table": "V.9",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        127
+      ]
+    },
+    {
+      "order": 105,
+      "type": "tableRow",
+      "level": 4,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Dự phòng phải trả khác",
+      "table": "V.9",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        128
+      ]
+    },
+    {
+      "order": 106,
+      "type": "tableTotal",
+      "level": 3,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Cộng",
+      "table": "V.9",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        129
+      ]
+    },
+    {
+      "order": 107,
+      "type": "tableTitle",
+      "level": 2,
+      "number": "10.",
+      "code": null,
+      "note": null,
+      "name": "10. Vốn chủ sở hữu",
+      "table": "V.10",
+      "values": null,
+      "lineOrders": [
+        130
+      ]
+    },
+    {
+      "order": 108,
+      "type": "part",
+      "level": 3,
+      "number": "a)",
+      "code": null,
+      "note": null,
+      "name": "a) Bảng đối chiếu biến động của vốn chủ sở hữu",
+      "table": "V.10",
+      "values": null,
+      "lineOrders": [
+        131
+      ]
+    },
+    {
+      "order": 109,
+      "type": "tableRow",
+      "level": 4,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Số dư đầu năm",
+      "table": "V.10",
+      "values": null,
+      "lineOrders": [
+        141
+      ]
+    },
+    {
+      "order": 110,
+      "type": "tableRow",
+      "level": 4,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Tăng vốn trong năm",
+      "table": "V.10",
+      "values": null,
+      "lineOrders": [
+        142
+      ]
+    },
+    {
+      "order": 111,
+      "type": "tableRow",
+      "level": 4,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Giảm vốn trong năm",
+      "table": "V.10",
+      "values": null,
+      "lineOrders": [
+        143
+      ]
+    },
+    {
+      "order": 112,
+      "type": "tableRow",
+      "level": 4,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Số dư cuối năm",
+      "table": "V.10",
+      "values": null,
+      "lineOrders": [
+        144
+      ]
+    },
+    {
+      "order": 113,
+      "type": "part",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Thuyết minh và giải trình khác về vốn chủ sở hữu (nguyên nhân biến động và các thông tin khác).",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        145,
+        146
+      ]
+    },
+    {
+      "order": 114,
+      "type": "part",
+      "level": 2,
+      "number": "11.",
+      "code": null,
+      "note": null,
+      "name": "11. Các khoản mục ngoài Báo cáo tình hình tài chính",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        147
+      ]
+    },
+    {
+      "order": 115,
+      "type": "part",
+      "level": 3,
+      "number": "a)",
+      "code": null,
+      "note": null,
+      "name": "a) Tài sản thuê ngoài (Chi tiết số lượng, chủng loại và các thông tin quan trọng khác đối với các tài sản thuê ngoài chủ yếu)",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        148,
+        149
+      ]
+    },
+    {
+      "order": 116,
+      "type": "part",
+      "level": 3,
+      "number": "b)",
+      "code": null,
+      "note": null,
+      "name": "b) Tài sản nhận giữ hộ (Doanh nghiệp phải thuyết minh chi tiết về số lượng, chủng loại, quy cách, phẩm chất của từng loại tài sản tại thời điểm cuối kỳ).",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        150,
+        151
+      ]
+    },
+    {
+      "order": 117,
+      "type": "part",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Vật tư hàng hóa nhận giữ hộ, gia công, nhận ủy thác.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        152
+      ]
+    },
+    {
+      "order": 118,
+      "type": "part",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Hàng hóa nhận bán hộ, nhận ký gửi, nhận cầm cố, thế chấp.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        153
+      ]
+    },
+    {
+      "order": 119,
+      "type": "part",
+      "level": 3,
+      "number": "c)",
+      "code": null,
+      "note": null,
+      "name": "c) Ngoại tệ các loại: (Thuyết minh chi tiết số lượng từng loại nguyên tệ).",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        154
+      ]
+    },
+    {
+      "order": 120,
+      "type": "part",
+      "level": 3,
+      "number": "d)",
+      "code": null,
+      "note": null,
+      "name": "d) Nợ khó đòi đã xử lý.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        155
+      ]
+    },
+    {
+      "order": 121,
+      "type": "part",
+      "level": 3,
+      "number": "đ)",
+      "code": null,
+      "note": null,
+      "name": "đ) Thông tin về các khoản tiền phạt, phải thu về lãi trả chậm,... phát sinh từ các khoản nợ quá hạn nhưng không được ghi nhận doanh thu.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        156,
+        157
+      ]
+    },
+    {
+      "order": 122,
+      "type": "part",
+      "level": 3,
+      "number": "e)",
+      "code": null,
+      "note": null,
+      "name": "e) Các thông tin khác về các khoản mục ngoài Báo cáo tình hình tài chính.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        158
+      ]
+    },
+    {
+      "order": 123,
+      "type": "part",
+      "level": 2,
+      "number": "12.",
+      "code": null,
+      "note": null,
+      "name": "12. Thuyết minh về các bên liên quan (danh sách các bên liên quan, giao dịch và các thông tin khác về các bên liên quan chưa được trình bày ở các nội dung nêu trên)",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        159,
+        160
+      ]
+    },
+    {
+      "order": 124,
+      "type": "part",
+      "level": 2,
+      "number": "13.",
+      "code": null,
+      "note": null,
+      "name": "13. Ngoài các nội dung đã trình bày trên, các doanh nghiệp được giải trình, thuyết minh các thông tin khác nếu thấy cần thiết",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        161,
+        162
+      ]
+    },
+    {
+      "order": 125,
+      "type": "section",
+      "level": 1,
+      "number": "VI.",
+      "code": null,
+      "note": null,
+      "name": "VI. Thông tin bổ sung cho các khoản mục trình bày trong Báo cáo kết quả hoạt động kinh doanh",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        163,
+        164
+      ]
+    },
+    {
+      "order": 126,
+      "type": "text",
+      "level": 2,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Đơn vị tính:.............",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        165
+      ]
+    },
+    {
+      "order": 127,
+      "type": "tableTitle",
+      "level": 2,
+      "number": "1.",
+      "code": null,
+      "note": null,
+      "name": "1. Tổng doanh thu bán hàng và cung cấp dịch vụ",
+      "table": "VI.1",
+      "values": null,
+      "lineOrders": [
+        166
+      ]
+    },
+    {
+      "order": 128,
+      "type": "tableLabel",
+      "level": 3,
+      "number": "a)",
+      "code": null,
+      "note": null,
+      "name": "a) Doanh thu",
+      "table": "VI.1",
+      "values": null,
+      "lineOrders": [
+        167
+      ]
+    },
+    {
+      "order": 129,
+      "type": "tableLabel",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Doanh thu bán hàng hóa",
+      "table": "VI.1",
+      "values": null,
+      "lineOrders": [
+        168
+      ]
+    },
+    {
+      "order": 130,
+      "type": "tableLabel",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Doanh thu bán thành phẩm",
+      "table": "VI.1",
+      "values": null,
+      "lineOrders": [
+        169
+      ]
+    },
+    {
+      "order": 131,
+      "type": "tableLabel",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Doanh thu cung cấp dịch vụ",
+      "table": "VI.1",
+      "values": null,
+      "lineOrders": [
+        170
+      ]
+    },
+    {
+      "order": 132,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Doanh thu khác",
+      "table": "VI.1",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        171
+      ]
+    },
+    {
+      "order": 133,
+      "type": "tableTotal",
+      "level": 3,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Cộng",
+      "table": "VI.1",
+      "values": null,
+      "lineOrders": [
+        172
+      ]
+    },
+    {
+      "order": 134,
+      "type": "tableLabel",
+      "level": 3,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Trong đó: Doanh thu từ các bên liên quan (chi tiết cho từng đối tượng)",
+      "table": "VI.1",
+      "values": null,
+      "lineOrders": [
+        173,
+        174
+      ]
+    },
+    {
+      "order": 135,
+      "type": "tableLabel",
+      "level": 3,
+      "number": "b)",
+      "code": null,
+      "note": null,
+      "name": "b) Trường hợp ghi nhận doanh thu cho thuê tài sản là tổng số tiền nhận trước, doanh nghiệp phải thuyết minh thêm để so sánh sự khác biệt giữa việc ghi nhận doanh thu theo phương pháp phân bổ dần theo thời gian cho thuê; Khả năng suy giảm lợi nhuận và luồng tiền trong tương lai do đã ghi nhận doanh thu đối với toàn bộ số tiền nhận trước.",
+      "table": "VI.1",
+      "values": null,
+      "lineOrders": [
+        175,
+        176,
+        177,
+        178,
+        179,
+        180,
+        181
+      ]
+    },
+    {
+      "order": 136,
+      "type": "tableTitle",
+      "level": 2,
+      "number": "2.",
+      "code": null,
+      "note": null,
+      "name": "2. Các khoản giảm trừ doanh thu",
+      "table": "VI.2",
+      "values": null,
+      "lineOrders": [
+        182
+      ]
+    },
+    {
+      "order": 137,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Chiết khấu thương mại;",
+      "table": "VI.2",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        183
+      ]
+    },
+    {
+      "order": 138,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Giảm giá hàng bán;",
+      "table": "VI.2",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        184
+      ]
+    },
+    {
+      "order": 139,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Hàng bán bị trả lại.",
+      "table": "VI.2",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        185
+      ]
+    },
+    {
+      "order": 140,
+      "type": "tableTotal",
+      "level": 3,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Cộng",
+      "table": "VI.2",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        186
+      ]
+    },
+    {
+      "order": 141,
+      "type": "tableTitle",
+      "level": 2,
+      "number": "3.",
+      "code": null,
+      "note": null,
+      "name": "3. Giá vốn hàng bán",
+      "table": "VI.3",
+      "values": null,
+      "lineOrders": [
+        187
+      ]
+    },
+    {
+      "order": 142,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Giá vốn của hàng hóa đã bán;",
+      "table": "VI.3",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        188
+      ]
+    },
+    {
+      "order": 143,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Giá vốn của thành phẩm đã bán;",
+      "table": "VI.3",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        189
+      ]
+    },
+    {
+      "order": 144,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Giá vốn của dịch vụ đã cung cấp;",
+      "table": "VI.3",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        190
+      ]
+    },
+    {
+      "order": 145,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Giá vốn khác;",
+      "table": "VI.3",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        191
+      ]
+    },
+    {
+      "order": 146,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Các khoản chi phí khác được tính vào giá vốn;",
+      "table": "VI.3",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        192
+      ]
+    },
+    {
+      "order": 147,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Các khoản ghi giảm giá vốn hàng bán.",
+      "table": "VI.3",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        193
+      ]
+    },
+    {
+      "order": 148,
+      "type": "tableTotal",
+      "level": 3,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Cộng",
+      "table": "VI.3",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        194
+      ]
+    },
+    {
+      "order": 149,
+      "type": "tableTitle",
+      "level": 2,
+      "number": "4.",
+      "code": null,
+      "note": null,
+      "name": "4. Doanh thu hoạt động tài chính",
+      "table": "VI.4",
+      "values": null,
+      "lineOrders": [
+        195
+      ]
+    },
+    {
+      "order": 150,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Lãi tiền gửi, tiền cho vay;",
+      "table": "VI.4",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        196
+      ]
+    },
+    {
+      "order": 151,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Lãi bán các khoản đầu tư tài chính;",
+      "table": "VI.4",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        197
+      ]
+    },
+    {
+      "order": 152,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Cổ tức, lợi nhuận được chia;",
+      "table": "VI.4",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        198
+      ]
+    },
+    {
+      "order": 153,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Lãi chênh lệch tỷ giá;",
+      "table": "VI.4",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        199
+      ]
+    },
+    {
+      "order": 154,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Lãi bán hàng trả chậm, chiết khấu thanh toán;",
+      "table": "VI.4",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        200
+      ]
+    },
+    {
+      "order": 155,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Doanh thu hoạt động tài chính khác.",
+      "table": "VI.4",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        201
+      ]
+    },
+    {
+      "order": 156,
+      "type": "tableTotal",
+      "level": 3,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Cộng",
+      "table": "VI.4",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        202
+      ]
+    },
+    {
+      "order": 157,
+      "type": "tableTitle",
+      "level": 2,
+      "number": "5.",
+      "code": null,
+      "note": null,
+      "name": "5. Chi phí tài chính",
+      "table": "VI.5",
+      "values": null,
+      "lineOrders": [
+        203
+      ]
+    },
+    {
+      "order": 158,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Lãi tiền vay;",
+      "table": "VI.5",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        204
+      ]
+    },
+    {
+      "order": 159,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Chiết khấu thanh toán, lãi bán hàng trả chậm;",
+      "table": "VI.5",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        205
+      ]
+    },
+    {
+      "order": 160,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Lỗ do bán các khoản đầu tư tài chính;",
+      "table": "VI.5",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        206
+      ]
+    },
+    {
+      "order": 161,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Lỗ chênh lệch tỷ giá;",
+      "table": "VI.5",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        207
+      ]
+    },
+    {
+      "order": 162,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Dự phòng giảm giá chứng khoán kinh doanh và tổn thất đầu tư vào đơn vị khác;",
+      "table": "VI.5",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        208,
+        209
+      ]
+    },
+    {
+      "order": 163,
+      "type": "tableLabel",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Chi phí tài chính khác;",
+      "table": "VI.5",
+      "values": null,
+      "lineOrders": [
+        210
+      ]
+    },
+    {
+      "order": 164,
+      "type": "tableLabel",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Các khoản ghi giảm chi phí tài chính.",
+      "table": "VI.5",
+      "values": null,
+      "lineOrders": [
+        211
+      ]
+    },
+    {
+      "order": 165,
+      "type": "tableTitle",
+      "level": 2,
+      "number": "6.",
+      "code": null,
+      "note": null,
+      "name": "6. Chi phí quản lý kinh doanh",
+      "table": "VI.6",
+      "values": null,
+      "lineOrders": [
+        212
+      ]
+    },
+    {
+      "order": 166,
+      "type": "tableRow",
+      "level": 3,
+      "number": "a)",
+      "code": null,
+      "note": null,
+      "name": "a) Các khoản chi phí quản lý doanh nghiệp phát sinh trong kỳ",
+      "table": "VI.6",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        213,
+        214
+      ]
+    },
+    {
+      "order": 167,
+      "type": "tableRow",
+      "level": 3,
+      "number": "b)",
+      "code": null,
+      "note": null,
+      "name": "b) Các khoản chi phí bán hàng phát sinh trong kỳ",
+      "table": "VI.6",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        215
+      ]
+    },
+    {
+      "order": 168,
+      "type": "tableRow",
+      "level": 3,
+      "number": "c)",
+      "code": null,
+      "note": null,
+      "name": "c) Các khoản ghi giảm chi phí quản lý kinh doanh",
+      "table": "VI.6",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        216
+      ]
+    },
+    {
+      "order": 169,
+      "type": "tableLabel",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Hoàn nhập các khoản dự phòng",
+      "table": "VI.6",
+      "values": null,
+      "lineOrders": [
+        217
+      ]
+    },
+    {
+      "order": 170,
+      "type": "tableLabel",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Các khoản ghi giảm khác",
+      "table": "VI.6",
+      "values": null,
+      "lineOrders": [
+        218
+      ]
+    },
+    {
+      "order": 171,
+      "type": "tableTitle",
+      "level": 2,
+      "number": "7.",
+      "code": null,
+      "note": null,
+      "name": "7. Thu nhập khác",
+      "table": "VI.7",
+      "values": null,
+      "lineOrders": [
+        219
+      ]
+    },
+    {
+      "order": 172,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Lãi thanh lý, nhượng bán TSCĐ;",
+      "table": "VI.7",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        220
+      ]
+    },
+    {
+      "order": 173,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Lãi do đánh giá lại tài sản;",
+      "table": "VI.7",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        221
+      ]
+    },
+    {
+      "order": 174,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Tiền phạt thu được;",
+      "table": "VI.7",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        222
+      ]
+    },
+    {
+      "order": 175,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Thuế được giảm, được hoàn;",
+      "table": "VI.7",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        223
+      ]
+    },
+    {
+      "order": 176,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Các khoản khác.",
+      "table": "VI.7",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        224
+      ]
+    },
+    {
+      "order": 177,
+      "type": "tableTotal",
+      "level": 3,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Cộng",
+      "table": "VI.7",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        225
+      ]
+    },
+    {
+      "order": 178,
+      "type": "tableTitle",
+      "level": 2,
+      "number": "8.",
+      "code": null,
+      "note": null,
+      "name": "8. Chi phí khác",
+      "table": "VI.8",
+      "values": null,
+      "lineOrders": [
+        226
+      ]
+    },
+    {
+      "order": 179,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Lỗ thanh lý, nhượng bán TSCĐ;",
+      "table": "VI.8",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        227
+      ]
+    },
+    {
+      "order": 180,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Lỗ do đánh giá lại tài sản;",
+      "table": "VI.8",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        228
+      ]
+    },
+    {
+      "order": 181,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Các khoản bị phạt;",
+      "table": "VI.8",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        229
+      ]
+    },
+    {
+      "order": 182,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Các khoản khác.",
+      "table": "VI.8",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        230
+      ]
+    },
+    {
+      "order": 183,
+      "type": "tableTotal",
+      "level": 3,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Cộng",
+      "table": "VI.8",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        231
+      ]
+    },
+    {
+      "order": 184,
+      "type": "tableTitle",
+      "level": 2,
+      "number": "9.",
+      "code": null,
+      "note": null,
+      "name": "9. Chi phí thuế thu nhập doanh nghiệp hiện hành",
+      "table": "VI.9",
+      "values": null,
+      "lineOrders": [
+        232
+      ]
+    },
+    {
+      "order": 185,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Chi phí thuế thu nhập doanh nghiệp tính trên thu nhập chịu thuế năm hiện hành",
+      "table": "VI.9",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        233,
+        234
+      ]
+    },
+    {
+      "order": 186,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Điều chỉnh chi phí thuế thu nhập doanh nghiệp của các năm trước vào chi phí thuế thu nhập năm hiện hành",
+      "table": "VI.9",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        235,
+        236
+      ]
+    },
+    {
+      "order": 187,
+      "type": "tableRow",
+      "level": 3,
+      "number": "-",
+      "code": null,
+      "note": null,
+      "name": "- Tổng chi phí thuế thu nhập doanh nghiệp hiện hành",
+      "table": "VI.9",
+      "values": [
+        "...",
+        "..."
+      ],
+      "lineOrders": [
+        237
+      ]
+    },
+    {
+      "order": 188,
+      "type": "section",
+      "level": 1,
+      "number": "VII.",
+      "code": null,
+      "note": null,
+      "name": "VII. Thông tin bổ sung cho các khoản mục trình bày trong Báo cáo lưu chuyển tiền tệ",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        238,
+        239
+      ]
+    },
+    {
+      "order": 189,
+      "type": "part",
+      "level": 2,
+      "number": null,
+      "code": null,
+      "note": null,
+      "name": "Các khoản tiền do doanh nghiệp nắm giữ nhưng không được sử dụng: Trình bày giá trị và lý do của các khoản tiền và tương đương tiền lớn do doanh nghiệp nắm giữ nhưng không được sử dụng do có sự hạn chế của pháp luật hoặc các ràng buộc khác mà doanh nghiệp phải thực hiện.",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        240,
+        241,
+        242,
+        243
+      ]
+    },
+    {
+      "order": 190,
+      "type": "section",
+      "level": 1,
+      "number": "VIII.",
+      "code": null,
+      "note": null,
+      "name": "VIII. Những thông tin khác",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        244
+      ]
+    },
+    {
+      "order": 191,
+      "type": "part",
+      "level": 2,
+      "number": "1.",
+      "code": null,
+      "note": null,
+      "name": "1. Những khoản nợ tiềm tàng, khoản cam kết và những thông tin tài chính khác:...",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        245
+      ]
+    },
+    {
+      "order": 192,
+      "type": "part",
+      "level": 2,
+      "number": "2.",
+      "code": null,
+      "note": null,
+      "name": "2. Những sự kiện phát sinh sau ngày kết thúc kỳ kế toán năm:............................",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        246
+      ]
+    },
+    {
+      "order": 193,
+      "type": "part",
+      "level": 2,
+      "number": "3.",
+      "code": null,
+      "note": null,
+      "name": "3. Thông tin so sánh (những thay đổi về thông tin trong Báo cáo tài chính của các niên độ kế toán trước):..........................................................................................",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        247,
+        248
+      ]
+    },
+    {
+      "order": 194,
+      "type": "part",
+      "level": 2,
+      "number": "4.",
+      "code": null,
+      "note": null,
+      "name": "4. Thông tin về hoạt động liên tục:.......................................................................",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        249
+      ]
+    },
+    {
+      "order": 195,
+      "type": "part",
+      "level": 2,
+      "number": "5.",
+      "code": null,
+      "note": null,
+      "name": "5. Những thông tin khác........................................................................................",
+      "table": null,
+      "values": null,
+      "lineOrders": [
+        250
+      ]
+    }
+  ],
+  "tables": [
+    {
+      "id": "V.1",
+      "title": "1. Tiền và tương đương tiền",
+      "firstColumn": null,
+      "columns": [
+        "Cuối năm",
+        "Đầu năm"
+      ],
+      "columnGroups": null,
+      "columnLetters": null,
+      "bordered": false,
+      "titleRow": 28
+    },
+    {
+      "id": "V.2",
+      "title": "2. Các khoản đầu tư tài chính",
+      "firstColumn": null,
+      "columns": [
+        "Cuối năm",
+        "Đầu năm"
+      ],
+      "columnGroups": null,
+      "columnLetters": null,
+      "bordered": false,
+      "titleRow": 33
+    },
+    {
+      "id": "V.3",
+      "title": "3. Các khoản phải thu",
+      "firstColumn": null,
+      "columns": [
+        "Cuối năm",
+        "Đầu năm"
+      ],
+      "columnGroups": null,
+      "columnLetters": null,
+      "bordered": false,
+      "titleRow": 42
+    },
+    {
+      "id": "V.4",
+      "title": "4. Hàng tồn kho",
+      "firstColumn": null,
+      "columns": [
+        "Cuối năm",
+        "Đầu năm"
+      ],
+      "columnGroups": null,
+      "columnLetters": null,
+      "bordered": false,
+      "titleRow": 58
+    },
+    {
+      "id": "V.5",
+      "title": "5. Tăng, giảm tài sản cố định và bất động sản đầu tư (Chi tiết từng loại tài sản theo yêu cầu quản lý của doanh nghiệp):",
+      "firstColumn": "Khoản mục",
+      "columns": [
+        "Số dư đầu năm",
+        "Tăng trong năm",
+        "Giảm trong năm",
+        "Số dư cuối năm"
+      ],
+      "columnGroups": null,
+      "columnLetters": null,
+      "bordered": true,
+      "titleRow": 72
+    },
+    {
+      "id": "V.6",
+      "title": "6. Vay và nợ thuê tài chính",
+      "firstColumn": null,
+      "columns": [
+        "Cuối năm",
+        "Tăng trong năm",
+        "Giảm trong năm",
+        "Đầu năm"
+      ],
+      "columnGroups": [
+        {
+          "label": "Trong năm",
+          "columns": [
+            "Tăng trong năm",
+            "Giảm trong năm"
+          ]
+        }
+      ],
+      "columnLetters": null,
+      "bordered": false,
+      "titleRow": 80
+    },
+    {
+      "id": "V.7",
+      "title": "7. Các khoản phải trả",
+      "firstColumn": null,
+      "columns": [
+        "Cuối năm",
+        "Đầu năm"
+      ],
+      "columnGroups": null,
+      "columnLetters": null,
+      "bordered": false,
+      "titleRow": 86
+    },
+    {
+      "id": "V.8",
+      "title": "8. Thuế và các khoản phải nộp nhà nước",
+      "firstColumn": null,
+      "columns": [
+        "Đầu năm",
+        "Số phải nộp trong năm",
+        "Số đã thực nộp trong năm",
+        "Cuối năm"
+      ],
+      "columnGroups": null,
+      "columnLetters": null,
+      "bordered": false,
+      "titleRow": 99
+    },
+    {
+      "id": "V.9",
+      "title": "9. Dự phòng phải trả",
+      "firstColumn": null,
+      "columns": [
+        "Cuối năm",
+        "Đầu năm"
+      ],
+      "columnGroups": null,
+      "columnLetters": null,
+      "bordered": false,
+      "titleRow": 102
+    },
+    {
+      "id": "V.10",
+      "title": "10. Vốn chủ sở hữu",
+      "firstColumn": "Chỉ tiêu",
+      "columns": [
+        "Vốn góp của chủ sở hữu",
+        "Thặng dư vốn cổ phần",
+        "Vốn khác của chủ sở hữu",
+        "Cổ phiếu quỹ",
+        "Chênh lệch tỷ giá",
+        "LNST thuế chưa phân phối và các quỹ",
+        "Cộng"
+      ],
+      "columnGroups": [
+        {
+          "label": "Các khoản mục thuộc vốn chủ sở hữu",
+          "columns": [
+            "Vốn góp của chủ sở hữu",
+            "Thặng dư vốn cổ phần",
+            "Vốn khác của chủ sở hữu",
+            "Cổ phiếu quỹ",
+            "Chênh lệch tỷ giá",
+            "LNST thuế chưa phân phối và các quỹ",
+            "Cộng"
+          ]
+        }
+      ],
+      "columnLetters": [
+        "A",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7"
+      ],
+      "bordered": true,
+      "titleRow": 107
+    },
+    {
+      "id": "VI.1",
+      "title": "1. Tổng doanh thu bán hàng và cung cấp dịch vụ",
+      "firstColumn": null,
+      "columns": [
+        "Năm nay",
+        "Năm trước"
+      ],
+      "columnGroups": null,
+      "columnLetters": null,
+      "bordered": false,
+      "titleRow": 127
+    },
+    {
+      "id": "VI.2",
+      "title": "2. Các khoản giảm trừ doanh thu",
+      "firstColumn": null,
+      "columns": [
+        "Năm nay",
+        "Năm trước"
+      ],
+      "columnGroups": null,
+      "columnLetters": null,
+      "bordered": false,
+      "titleRow": 136
+    },
+    {
+      "id": "VI.3",
+      "title": "3. Giá vốn hàng bán",
+      "firstColumn": null,
+      "columns": [
+        "Năm nay",
+        "Năm trước"
+      ],
+      "columnGroups": null,
+      "columnLetters": null,
+      "bordered": false,
+      "titleRow": 141
+    },
+    {
+      "id": "VI.4",
+      "title": "4. Doanh thu hoạt động tài chính",
+      "firstColumn": null,
+      "columns": [
+        "Năm nay",
+        "Năm trước"
+      ],
+      "columnGroups": null,
+      "columnLetters": null,
+      "bordered": false,
+      "titleRow": 149
+    },
+    {
+      "id": "VI.5",
+      "title": "5. Chi phí tài chính",
+      "firstColumn": null,
+      "columns": [
+        "Năm nay",
+        "Năm trước"
+      ],
+      "columnGroups": null,
+      "columnLetters": null,
+      "bordered": false,
+      "titleRow": 157
+    },
+    {
+      "id": "VI.6",
+      "title": "6. Chi phí quản lý kinh doanh",
+      "firstColumn": null,
+      "columns": [
+        "Năm nay",
+        "Năm trước"
+      ],
+      "columnGroups": null,
+      "columnLetters": null,
+      "bordered": false,
+      "titleRow": 165
+    },
+    {
+      "id": "VI.7",
+      "title": "7. Thu nhập khác",
+      "firstColumn": null,
+      "columns": [
+        "Năm nay",
+        "Năm trước"
+      ],
+      "columnGroups": null,
+      "columnLetters": null,
+      "bordered": false,
+      "titleRow": 171
+    },
+    {
+      "id": "VI.8",
+      "title": "8. Chi phí khác",
+      "firstColumn": null,
+      "columns": [
+        "Năm nay",
+        "Năm trước"
+      ],
+      "columnGroups": null,
+      "columnLetters": null,
+      "bordered": false,
+      "titleRow": 178
+    },
+    {
+      "id": "VI.9",
+      "title": "9. Chi phí thuế thu nhập doanh nghiệp hiện hành",
+      "firstColumn": null,
+      "columns": [
+        "Năm nay",
+        "Năm trước"
+      ],
+      "columnGroups": null,
+      "columnLetters": null,
+      "bordered": false,
+      "titleRow": 184
+    }
+  ],
+  "layout": {
+    "beforeSection": [],
+    "sectionHeading": "7. Bản thuyết minh Báo cáo tài chính (Mẫu số B09 - DNNKLT)",
+    "headerLeft": [
+      "Đơn vị báo cáo:.........................",
+      "Địa chỉ:........................."
+    ],
+    "periodLine": "Năm...",
+    "subtitleLine": "(Áp dụng cho doanh nghiệp không đáp ứng giả định hoạt động liên tục)",
+    "unitLine": null,
+    "columnNumbers": null,
+    "signature": {
+      "dateLine": "Lập, ngày... tháng... năm...",
+      "signers": [
+        {
+          "title": "NGƯỜI LẬP BIỂU",
+          "hint": "(Ký, họ tên)"
+        },
+        {
+          "title": "KẾ TOÁN TRƯỞNG",
+          "hint": "(Ký, họ tên)"
+        },
+        {
+          "title": "NGƯỜI ĐẠI DIỆN THEO PHÁP LUẬT",
+          "hint": "(Ký, họ tên, đóng dấu)"
+        }
+      ]
+    },
+    "notesLabel": "Ghi chú:"
+  },
+  "guide": {
+    "article": "Điều 81, mục 2.5",
+    "lines": [
+      6942,
+      7188
+    ],
+    "paragraphs": [
+      "2.5. Phương pháp lập và trình bày Thuyết minh BCTC (Xem Mẫu số B09 - DNN)",
+      "2.5.1. Mục đích của Bản thuyết minh Báo cáo tài chính",
+      "a) Bản thuyết minh Báo cáo tài chính là một bộ phận hợp thành không thể tách rời của Báo cáo tài chính doanh nghiệp dùng để mô tả mang tính tường thuật hoặc phân tích chi tiết các thông tin số liệu đã được trình bày trong Báo cáo tình hình tài chính, Báo cáo kết quả hoạt động kinh doanh, Báo cáo lưu chuyển tiền tệ cũng như các thông tin cần thiết khác;",
+      "b) Bản thuyết minh Báo cáo tài chính cũng có thể trình bày những thông tin khác nếu doanh nghiệp xét thấy cần thiết cho việc trình bày trung thực, hợp lý Báo cáo tài chính.",
+      "2.5.2. Nguyên tắc lập và trình bày Bản thuyết minh Báo cáo tài chính",
+      "a) Khi lập Báo cáo tài chính, doanh nghiệp phải lập Bản thuyết minh Báo cáo tài chính theo hướng dẫn tại Thông tư này;",
+      "b) Bản thuyết minh Báo cáo tài chính của doanh nghiệp phải trình bày những nội dung dưới đây:",
+      "- Các thông tin về cơ sở lập và trình bày Báo cáo tài chính và các chính sách kế toán cụ thể được chọn và áp dụng đối với các giao dịch và các sự kiện quan trọng;",
+      "- Cung cấp thông tin bổ sung chưa được trình bày trong các Báo cáo tài chính khác, nhưng lại cần thiết cho việc trình bày trung thực và hợp lý tình hình tài chính, kết quả kinh doanh của doanh nghiệp.",
+      "c) Bản thuyết minh Báo cáo tài chính phải được trình bày một cách có hệ thống. Doanh nghiệp được chủ động sắp xếp số thứ tự trong thuyết minh Báo cáo tài chính theo cách thức phù hợp nhất với đặc thù của mình theo nguyên tắc mỗi khoản mục trong Báo cáo tình hình tài chính, Báo cáo kết quả hoạt động kinh doanh và Báo cáo lưu chuyển tiền tệ cần được đánh dấu dẫn tới các thông tin liên quan trong Bản thuyết minh Báo cáo tài chính.",
+      "2.5.3. Cơ sở lập Bản thuyết minh Báo cáo tài chính",
+      "- Căn cứ vào Báo cáo tình hình tài chính, Báo cáo kết quả hoạt động kinh doanh, Báo cáo lưu chuyển tiền tệ kỳ báo cáo;",
+      "- Căn cứ vào sổ kế toán tổng hợp; Sổ, thẻ kế toán chi tiết hoặc bảng tổng hợp chi tiết có liên quan;",
+      "- Căn cứ vào Bản thuyết minh Báo cáo tài chính kỳ trước;",
+      "- Căn cứ vào tình hình thực tế của doanh nghiệp và các tài liệu liên quan.",
+      "2.5.4. Nội dung và phương pháp lập các chỉ tiêu",
+      "2.5.4.1. Đặc điểm hoạt động của doanh nghiệp Trong phần này doanh nghiệp cần nêu rõ:",
+      "a) Hình thức sở hữu vốn: Công ty cổ phần, công ty trách nhiệm hữu hạn, công ty hợp danh hay doanh nghiệp tư nhân;",
+      "b) Lĩnh vực kinh doanh: Nêu rõ là sản xuất công nghiệp, kinh doanh thương mại, dịch vụ, xây lắp hoặc tổng hợp nhiều lĩnh vực kinh doanh;",
+      "c) Ngành nghề kinh doanh: Nêu rõ hoạt động kinh doanh chính và đặc điểm sản phẩm sản xuất hoặc dịch vụ cung cấp của doanh nghiệp;",
+      "d) Chu kỳ sản xuất, kinh doanh thông thường: Trường hợp chu kỳ kéo dài hơn 12 tháng thì thuyết minh thêm chu kỳ sản xuất kinh doanh bình quân của ngành, lĩnh vực;",
+      "đ) Đặc điểm hoạt động của doanh nghiệp trong năm tài chính có ảnh hưởng đến Báo cáo tài chính: Nêu rõ những sự kiện về môi trường pháp lý, diễn biến thị trường, đặc điểm hoạt động kinh doanh, quản lý, tài chính, các sự kiện sáp nhập, chia, tách, thay đổi quy mô... có ảnh hưởng đến Báo cáo tài chính của doanh nghiệp.",
+      "2.5.4.2. Kỳ kế toán, đơn vị tiền tệ sử dụng trong kế toán",
+      "a) Kỳ kế toán năm ghi rõ kỳ kế toán năm theo năm dương lịch bắt đầu từ ngày 01/01/... đến 31/12/... Nếu doanh nghiệp có năm tài chính khác với năm dương lịch thì ghi rõ ngày bắt đầu và ngày kết thúc kỳ kế toán năm;",
+      "b) Đơn vị tiền tệ sử dụng trong kế toán: ghi rõ là Đồng Việt Nam hoặc một đơn vị tiền tệ kế toán được lựa chọn theo quy định của Luật Kế toán.",
+      "2.5.4.3. Chuẩn mực kế toán và Chế độ kế toán áp dụng Tuyên bố về việc tuân thủ Chuẩn mực kế toán và Chế độ kế toán: Nêu rõ Báo cáo tài chính có được lập và trình bày phù hợp và có tuân thủ Chuẩn mực kế toán và Chế độ kế toán doanh nghiệp nhỏ và vừa hay không?",
+      "2.5.4.4. Các chính sách kế toán áp dụng (1) Tỷ giá hối đoái áp dụng trong kế toán:",
+      "- Ngân hàng thương mại nơi doanh nghiệp thường xuyên có giao dịch",
+      "- Cách xác định tỷ giá giao dịch thực tế áp dụng đối với các giao dịch phát sinh trong kỳ và tỷ giá áp dụng khi đánh giá lại các khoản mục tiền tệ có gốc ngoại tệ cuối kỳ.",
+      "(2) Nguyên tắc chuyển đổi báo cáo tài chính được lập bằng ngoại tệ sang Đồng Việt Nam.",
+      "(3) Nguyên tắc ghi nhận các khoản tiền và các khoản tương đương tiền: Nêu rõ các khoản tương đương tiền được xác định trên cơ sở nào.",
+      "(4) Nguyên tắc kế toán các khoản đầu tư tài chính",
+      "a) Đối với chứng khoán kinh doanh:",
+      "- Thời điểm ghi nhận (đối với chứng khoán niêm yết thuyết minh rõ là T+0 hay thời điểm khác)",
+      "- Giá trị ghi sổ được xác định là giá trị hợp lý hoặc giá gốc;",
+      "- Căn cứ trích lập dự phòng giảm giá chứng khoán kinh doanh.",
+      "b) Đối với các khoản cho vay:",
+      "- Có đánh giá lại các khoản cho vay thỏa mãn định nghĩa các khoản mục tiền tệ có gốc ngoại tệ không?",
+      "- Căn cứ lập dự phòng phải thu khó đòi đối với các khoản cho vay.",
+      "c) Đối với các khoản đầu tư vào công ty liên doanh, liên kết (dựa vào tỷ lệ biểu quyết hoặc thỏa thuận khác):",
+      "- Đối với các công ty liên doanh, liên kết được mua trong kỳ, thời điểm ghi nhận ban đầu là thời điểm nào?",
+      "- Nguyên tắc xác định công ty liên doanh, liên kết (dựa theo tỷ lệ quyền biểu quyết, tỷ lệ vốn góp hay tỷ lệ lợi ích);",
+      "- Căn cứ lập dự phòng tổn thất đầu tư vào công ty liên doanh, liên kết; căn cứ để xác định tổn thất;",
+      "d) Đối với các khoản đầu tư vào công cụ vốn của đơn vị khác:",
+      "- Giá trị ghi sổ của khoản đầu tư vào đơn vị khác được xác định theo giá gốc hay phương pháp khác?",
+      "- Căn cứ lập dự phòng tổn thất đầu tư vào đơn vị khác; Báo cáo tài chính để xác định tổn thất.",
+      "đ) Các phương pháp kế toán đối với các giao dịch khác liên quan đến đầu tư tài chính:",
+      "- Giao dịch hoán đổi cổ phiếu;",
+      "- Giao dịch đầu tư dưới hình thức góp vốn;",
+      "- Giao dịch dưới hình thức mua lại phần vốn góp;",
+      "- Phương pháp kế toán đối với khoản cổ tức được chia bằng cổ phiếu;",
+      "(4) Nguyên tắc kế toán nợ phải thu",
+      "- Tiêu chí phân loại các khoản nợ phải thu (phải thu khách hàng, phải thu nội bộ, phải thu khác)?",
+      "- Có được theo dõi chi tiết theo kỳ hạn gốc, kỳ hạn còn lại tại thời điểm báo cáo, theo nguyên tệ và theo từng đối tượng không?",
+      "- Có đánh giá lại các khoản nợ phải thu thỏa mãn định nghĩa của các khoản mục tiền tệ có gốc ngoại tệ không?",
+      "- Phương pháp lập dự phòng phải thu khó đòi.",
+      "(5) Nguyên tắc ghi nhận hàng tồn kho",
+      "- Nguyên tắc ghi nhận hàng tồn kho: Nêu rõ hàng tồn kho được ghi nhận theo giá gốc hoặc theo giá trị thuần có thể thực hiện được.",
+      "- Phương pháp tính giá trị hàng tồn kho: Nêu rõ áp dụng phương pháp nào (Bình quân gia quyền; nhập trước, xuất trước; giá thực tế đích danh hay phương pháp giá bán lẻ).",
+      "- Phương pháp hạch toán hàng tồn kho: Nêu rõ áp dụng phương pháp kê khai thường xuyên hay phương pháp kiểm kê định kỳ.",
+      "- Phương pháp lập dự phòng giảm giá hàng tồn kho (Nêu rõ doanh nghiệp lập dự phòng giảm giá hàng tồn kho trên cơ sở chênh lệch lớn hơn của giá gốc và giá trị thuần có thể thực hiện được của hàng tồn kho. Phương pháp lập dự phòng giảm giá hàng tồn kho là lập theo số chênh lệch giữa số dự phòng phải lập năm nay với số dự phòng đã lập năm trước chưa sử dụng hết dẫn đến năm nay phải lập thêm hay hoàn nhập).",
+      "(6) Nguyên tắc kế toán và khấu hao TSCĐ, TSCĐ thuê tài chính, Bất động sản đầu tư",
+      "a) Nguyên tắc kế toán TSCĐ hữu hình, TSCĐ vô hình:",
+      "- Nguyên tắc kế toán các khoản chi phí phát sinh sau ghi nhận ban đầu (chi phí nâng cấp, cải tạo, duy tu, sửa chữa) được ghi nhận vào nguyên giá hay chi phí sản xuất, kinh doanh;",
+      "- Nêu rõ các phương pháp khấu hao TSCĐ;",
+      "- Các quy định khác về quản lý, sử dụng, khấu hao TSCĐ có được tuân thủ không?",
+      "b) Nguyên tắc kế toán TSCĐ thuê tài chính:",
+      "- Nêu rõ nguyên giá được xác định như thế nào;",
+      "- Nêu rõ các phương pháp khấu hao TSCĐ thuê tài chính.",
+      "c) Nguyên tắc kế toán Bất động sản đầu tư.",
+      "- Nguyên giá BĐSĐT được ghi nhận theo phương pháp nào?",
+      "- Nêu rõ các phương pháp khấu hao BĐSĐT.",
+      "(7) Nguyên tắc kế toán nợ phải trả",
+      "- Phân loại nợ phải trả như thế nào?",
+      "- Có theo dõi nợ phải trả theo từng đối tượng, kỳ hạn gốc, kỳ hạn còn lại tại thời điểm báo cáo, theo nguyên tệ không?",
+      "- Có đánh giá lại các khoản nợ phải trả thỏa mãn định nghĩa các khoản mục tiền tệ có gốc ngoại tệ không?",
+      "- Có lập dự phòng nợ phải trả không? (8) Nguyên tắc ghi nhận và vốn hóa các khoản chi phí đi vay:",
+      "- Nguyên tắc ghi nhận chi phí đi vay: Nêu rõ chi phí đi vay được ghi nhận vào chi phí tài chính trong kỳ khi phát sinh hay được vốn hóa.",
+      "- Tỷ lệ vốn hóa được sử dụng để xác định chi phí đi vay được vốn hóa trong kỳ: Nêu rõ tỷ lệ vốn hóa này là bao nhiêu? (9) Nguyên tắc ghi nhận vốn chủ sở hữu:",
+      "- Vốn góp của chủ sở hữu có được ghi nhận theo số vốn thực góp không;",
+      "Thặng dư vốn cổ phần được ghi nhận như thế nào?",
+      "- Lợi nhuận chưa phân phối được xác định như thế nào? (10) Nguyên tắc và phương pháp ghi nhận doanh thu, thu nhập khác:",
+      "- Doanh thu bán hàng và cung cấp dịch vụ: Có tuân thủ đầy đủ các điều kiện ghi nhận doanh thu hay không?",
+      "- Doanh thu hợp đồng xây dựng",
+      "- Các nguyên tắc ghi nhận doanh thu hoạt động tài chính.",
+      "- Các nguyên tắc ghi nhận thu nhập khác.",
+      "(11) Nguyên tắc kế toán chi phí:",
+      "- Giá vốn hàng bán (có đảm bảo nguyên tắc phù hợp với doanh thu không; Có đảm bảo nguyên tắc thận trọng, ghi nhận ngay các chi phí vượt trên mức bình thường của hàng tồn kho không; Các khoản ghi giảm giá vốn hàng bán là gì...)",
+      "- Chi phí tài chính: Có ghi nhận đầy đủ chi phí lãi vay (kể cả số trích trước) của kỳ báo cáo không?",
+      "- Chi phí quản lý kinh doanh: Có ghi nhận đầy đủ chi phí bán hàng và chi phí quản lý doanh nghiệp phát sinh trong kỳ không; Các khoản điều chỉnh giảm chi phí bán hàng và chi phí quản lý doanh nghiệp là gì....",
+      "2.5.5. Thông tin bổ sung cho các khoản mục trình bày trong Báo cáo tình hình tài chính:",
+      "- Trong phần này, doanh nghiệp phải trình bày và phân tích chi tiết các số liệu đã được trình bày trong Báo cáo tình hình tài chính để giúp người sử dụng Báo cáo tài chính hiểu rõ hơn nội dung các khoản mục tài sản, nợ phải trả và vốn chủ sở hữu.",
+      "- Đơn vị tính giá trị trình bày trong phần “Thông tin bổ sung cho các khoản mục trình bày trong Báo cáo tình hình tài chính” là đơn vị tính được sử dụng trong Báo cáo tình hình tài chính. Số liệu ghi vào cột “Số đầu năm” được lấy từ cột “Số cuối năm” trong Bản thuyết minh Báo cáo tài chính năm trước. Số liệu ghi vào cột “Số cuối năm” được lập trên cơ sở số liệu lấy từ:",
+      "+ Báo cáo tình hình tài chính năm nay;",
+      "+ Sổ kế toán tổng hợp;",
+      "+ Sổ và thẻ kế toán chi tiết hoặc Bảng tổng hợp chi tiết có liên quan.",
+      "- Trường hợp doanh nghiệp có áp dụng hồi tố do thay đổi chính sách kế toán hoặc điều chỉnh hồi tố sai sót trọng yếu của các năm trước thì phải điều chỉnh số liệu so sánh (số liệu ở cột “Số đầu năm”) để đảm bảo nguyên tắc có thể so sánh được và phải giải trình rõ điều này trong thuyết minh báo cáo tài chính. Trường hợp vì lý do nào đó dẫn đến số liệu ở cột “Số đầu năm” không có khả năng so sánh được với số liệu ở cột “Số cuối năm” thì điều này phải được nêu rõ trong Bản thuyết minh Báo cáo tài chính.",
+      "- Đối với các khoản mục yêu cầu thuyết minh theo giá trị hợp lý, trường hợp không xác định được giá trị hợp lý thì phải ghi rõ lý do.",
+      "2.5.6. Thông tin bổ sung cho các khoản mục trình bày trong Báo cáo kết quả hoạt động kinh doanh:",
+      "- Trong phần này, doanh nghiệp phải trình bày và phân tích chi tiết các số liệu đã được thể hiện trong Báo cáo kết quả hoạt động kinh doanh để giúp người sử dụng Báo cáo tài chính hiểu rõ hơn nội dung của các khoản mục doanh thu, chi phí.",
+      "- Đơn vị tính giá trị trình bày trong phần “Thông tin bổ sung cho các khoản mục trình bày trong Báo cáo kết quả hoạt động kinh doanh” là đơn vị tính được sử dụng trong Báo cáo kết quả hoạt động kinh doanh. Số liệu ghi vào cột “Năm trước” được lấy từ Bản thuyết minh Báo cáo tài chính năm trước. Số liệu ghi vào cột “Năm nay” được lập trên cơ sở số liệu lấy từ:",
+      "+ Báo cáo kết quả hoạt động kinh doanh năm nay;",
+      "+ Sổ kế toán tổng hợp;",
+      "+ Sổ và thẻ kế toán chi tiết hoặc Bảng tổng hợp chi tiết có liên quan.",
+      "- Doanh nghiệp được chủ động đánh số thứ tự của thông tin chi tiết được trình bày trong phần này theo nguyên tắc phù hợp với số dẫn từ Báo cáo kết quả hoạt động kinh doanh và đảm bảo dễ đối chiếu và có thể so sánh giữa các kỳ.",
+      "- Trường hợp vì lý do nào đó dẫn đến số liệu ở cột “Năm nay” không có khả năng so sánh được với số liệu ở cột “Năm trước” thì điều này phải được nêu rõ trong Bản thuyết minh Báo cáo tài chính.",
+      "2.5.7. Thông tin bổ sung cho Báo cáo lưu chuyển tiền tệ",
+      "- Trong phần này, doanh nghiệp phải trình bày và phân tích các số liệu đã được thể hiện trong Báo cáo lưu chuyển tiền tệ để giúp người sử dụng hiểu rõ hơn về các yếu tố ảnh hưởng đến lưu chuyển tiền trong kỳ của doanh nghiệp.",
+      "- Đơn vị tính giá trị trình bày trong phần “Thông tin bổ sung cho các khoản mục trình bày trong Báo cáo lưu chuyển tiền tệ” là đơn vị tính được sử dụng trong Báo cáo lưu chuyển tiền tệ. Số liệu ghi vào cột “Năm trước” được lấy từ Bản thuyết minh Báo cáo tài chính năm trước; Số liệu ghi vào cột “Năm nay” được lập trên cơ sở số liệu lấy từ:",
+      "+ Báo cáo lưu chuyển tiền tệ năm nay;",
+      "+ Sổ kế toán tổng hợp;",
+      "+ Sổ và thẻ kế toán chi tiết hoặc Bảng tổng hợp chi tiết có liên quan.",
+      "2.5.8. Những thông tin khác Trong phần này, doanh nghiệp phải trình bày những thông tin quan trọng khác (nếu có) ngoài những thông tin đã trình bày trên nhằm cung cấp thêm thông tin khác nếu xét thấy cần thiết giúp cho người sử dụng hiểu Báo cáo tài chính của doanh nghiệp đã được trình bày trung thực, hợp lý."
+    ]
+  }
 }

@@ -14,12 +14,23 @@
       }
     ],
     "verifiedAgainst": {
-      "byEye": null,
-      "textLayerOnly": "lớp chữ của Công báo; chưa soát ảnh",
+      "byEye": "Công báo 15583, trang PDF 28 (số trang in 29): soát bằng mắt từng dòng với ảnh trang, ngày 2026-12-09",
+      "detail": "soát ngày 2026-12-09",
+      "textLayerOnly": null,
+      "corrections": [
+        "thêm khối `layout` (dòng tiêu đề, đơn vị báo cáo, địa chỉ, kỳ báo cáo, đơn vị tính, dòng số cột, chỗ ký, nhãn ghi chú), trước đó fixture không có",
+        "thêm `howToSection.sectionText`: 2 khối chữ hướng dẫn không thuộc chỉ tiêu nào (mục đích, nguyên tắc lập, tiêu đề mục) mà trước đó bị bỏ"
+      ],
       "rule": "bản Công báo chính thức thắng bản gõ lại; hai nguồn lệch nhau thì theo Công báo"
     }
   },
-  "columns": ["CHỈ TIÊU", "Mã số", "Thuyết minh", "Năm nay", "Năm trước"],
+  "columns": [
+    "CHỈ TIÊU",
+    "Mã số",
+    "Thuyết minh",
+    "Năm nay",
+    "Năm trước"
+  ],
   "rows": [
     {
       "order": 1,
@@ -83,8 +94,59 @@
   ],
   "howToSection": {
     "article": "Điều 82",
-    "lines": [[7315, 7362]],
+    "lines": [
+      [
+        7315,
+        7362
+      ]
+    ],
     "codesWithoutGuidance": [],
-    "guidanceForCodesNotPrintedInTheForm": {}
+    "guidanceForCodesNotPrintedInTheForm": {},
+    "sectionText": [
+      {
+        "afterCode": null,
+        "text": "động kinh doanh (Mẫu số B02 - DNSN)"
+      },
+      {
+        "afterCode": "07",
+        "text": "3. Nội dung và phương pháp lập các chỉ tiêu của Bản thuyết minh báo cáo"
+      }
+    ]
+  },
+  "layout": {
+    "beforeSection": [],
+    "sectionHeading": "2. Báo cáo kết quả hoạt động kinh doanh (Mẫu số B02 - DNSN)",
+    "headerLeft": [
+      "Đơn vị báo cáo:.........................",
+      "Địa chỉ:........................."
+    ],
+    "periodLine": "Năm...",
+    "subtitleLine": null,
+    "unitLine": "Đơn vị tính:............",
+    "columnNumbers": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+    ],
+    "signature": {
+      "dateLine": "Lập, ngày... tháng... năm...",
+      "signers": [
+        {
+          "title": "NGƯỜI LẬP BIỂU",
+          "hint": "(Ký, họ tên)"
+        },
+        {
+          "title": "KẾ TOÁN TRƯỞNG",
+          "hint": "(Ký, họ tên)"
+        },
+        {
+          "title": "NGƯỜI ĐẠI DIỆN THEO PHÁP LUẬT",
+          "hint": "(Ký, họ tên, đóng dấu)"
+        }
+      ]
+    },
+    "notesLabel": "Ghi chú:"
   }
 }

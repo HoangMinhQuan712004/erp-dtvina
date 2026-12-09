@@ -14,8 +14,13 @@
       }
     ],
     "verifiedAgainst": {
-      "byEye": "trang 31 (soát bằng mắt)",
+      "byEye": "Công báo 15583, trang PDF 31 (số trang in 32): soát bằng mắt từng dòng với ảnh trang, ngày 2026-12-09",
+      "detail": "soát ngày 2026-12-09",
       "textLayerOnly": null,
+      "corrections": [
+        "thêm `layout` (tiêu đề mục III, đơn vị báo cáo, địa chỉ, \"Năm...\", đơn vị tính, đầu bảng hai tầng, dòng số cột A B 1 đến 6, ba dòng trống, dòng \"Tổng cộng\", chỗ ký, ghi chú)",
+        "`rows` rỗng là đúng: mẫu in 3 dòng trống, các dòng là tài khoản đơn vị đang dùng (Điều 83)"
+      ],
       "rule": "bản Công báo chính thức thắng bản gõ lại; hai nguồn lệch nhau thì theo Công báo"
     }
   },
@@ -29,7 +34,16 @@
     "Số dư cuối kỳ Nợ",
     "Số dư cuối kỳ Có"
   ],
-  "columnLetters": ["A", "B", "1", "2", "3", "4", "5", "6"],
+  "columnLetters": [
+    "A",
+    "B",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6"
+  ],
   "rows": [],
   "totalRow": "Tổng cộng",
   "note": "Mẫu F01-DNN là bảng để trống: các dòng là tài khoản của đơn vị (Điều 83: tất cả tài khoản cấp 1 đơn vị đang dùng và một số tài khoản cấp 2 cần phân tích), không có chỉ tiêu cố định.",
@@ -52,6 +66,103 @@
       "Số liệu để ghi vào phần này được căn cứ vào số dư cuối tháng của tháng cuối năm báo cáo trên Sổ Cái hoặc được tính căn cứ vào các cột số dư đầu năm (cột 1, 2), số phát sinh trong năm (cột 3, 4) trên Bảng cân đối tài khoản năm này. Số liệu ở cột 5, 6 được dùng để lập Bảng cân đối tài khoản năm sau.",
       "Sau khi ghi đủ các số liệu có liên quan đến các tài khoản, phải thực hiện tổng cộng Bảng cân đối tài khoản. Số liệu trong Bảng cân đối tài khoản phải đảm bảo tính cân đối bắt buộc sau đây:",
       "Tổng số dư Nợ (cột 1), Tổng số dư Có (cột 2), Tổng số phát sinh Nợ (cột 3), Tổng số phát sinh Có (cột 4), Tổng số dư Nợ (cột 5) Tổng số dư Có (cột 6)."
+    ]
+  },
+  "layout": {
+    "beforeSection": [],
+    "sectionHeading": "III. BẢNG CÂN ĐỐI TÀI KHOẢN NỘP CHO CƠ QUAN THUẾ (MẪU SỐ F01 - DNN)",
+    "headerLeft": [
+      "Đơn vị báo cáo:.........................",
+      "Địa chỉ:........................."
+    ],
+    "periodLine": "Năm...",
+    "subtitleLine": null,
+    "unitLine": "Đơn vị tính:...",
+    "columnHeads": [
+      {
+        "label": "Số hiệu tài khoản",
+        "columns": [
+          "A"
+        ]
+      },
+      {
+        "label": "Tên tài khoản",
+        "columns": [
+          "B"
+        ]
+      },
+      {
+        "label": "Số dư đầu kỳ",
+        "columns": [
+          "Nợ",
+          "Có"
+        ]
+      },
+      {
+        "label": "Số phát sinh trong kỳ",
+        "columns": [
+          "Nợ",
+          "Có"
+        ]
+      },
+      {
+        "label": "Số dư cuối kỳ",
+        "columns": [
+          "Nợ",
+          "Có"
+        ]
+      }
+    ],
+    "columnNumbers": [
+      "A",
+      "B",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6"
+    ],
+    "blankRows": 3,
+    "totalRow": {
+      "label": "Tổng cộng",
+      "column": "Tên tài khoản"
+    },
+    "signature": {
+      "dateLine": "Lập, ngày... tháng... năm...",
+      "signers": [
+        {
+          "title": "NGƯỜI LẬP BIỂU",
+          "hint": "(Ký, họ tên)"
+        },
+        {
+          "title": "KẾ TOÁN TRƯỞNG",
+          "hint": "(Ký, họ tên)"
+        },
+        {
+          "title": "NGƯỜI ĐẠI DIỆN THEO PHÁP LUẬT",
+          "hint": "(Ký, họ tên, đóng dấu)"
+        }
+      ]
+    },
+    "notesLabel": "Ghi chú:",
+    "notesInline": true
+  },
+  "signature": {
+    "dateLine": "Lập, ngày... tháng... năm...",
+    "signers": [
+      {
+        "title": "NGƯỜI LẬP BIỂU",
+        "hint": "(Ký, họ tên)"
+      },
+      {
+        "title": "KẾ TOÁN TRƯỞNG",
+        "hint": "(Ký, họ tên)"
+      },
+      {
+        "title": "NGƯỜI ĐẠI DIỆN THEO PHÁP LUẬT",
+        "hint": "(Ký, họ tên, đóng dấu)"
+      }
     ]
   }
 }

@@ -14,12 +14,24 @@
       }
     ],
     "verifiedAgainst": {
-      "byEye": "trang 8 (soát bằng mắt: mẫu in không có mã 40 và 50)",
-      "textLayerOnly": "trang 7: lớp chữ",
+      "byEye": "Công báo 15583, trang PDF 7, 8 (số trang in 8, 9): soát bằng mắt từng dòng với ảnh trang, ngày 2026-12-09",
+      "detail": "trang PDF 7 soát ngày 2026-12-09; 8 soát ở lượt trước",
+      "textLayerOnly": null,
+      "corrections": [
+        "thêm khối `layout` (dòng tiêu đề, đơn vị báo cáo, địa chỉ, kỳ báo cáo, đơn vị tính, dòng số cột, chỗ ký, nhãn ghi chú), trước đó fixture không có",
+        "hướng dẫn lập mã 40 và 50: trước đó chỉ lưu tên chỉ tiêu, nay lưu nguyên văn đoạn hướng dẫn (`howToSection.guidanceForCodesNotPrintedInTheForm.<mã>.howTo`)",
+        "thêm `howToSection.sectionText`: 7 khối chữ hướng dẫn không thuộc chỉ tiêu nào (mục đích, nguyên tắc lập, tiêu đề mục) mà trước đó bị bỏ"
+      ],
       "rule": "bản Công báo chính thức thắng bản gõ lại; hai nguồn lệch nhau thì theo Công báo"
     }
   },
-  "columns": ["Chỉ tiêu", "Mã số", "Thuyết minh", "Năm nay", "Năm trước"],
+  "columns": [
+    "Chỉ tiêu",
+    "Mã số",
+    "Thuyết minh",
+    "Năm nay",
+    "Năm trước"
+  ],
   "rows": [
     {
       "order": 1,
@@ -316,11 +328,89 @@
   ],
   "howToSection": {
     "article": "Điều 81",
-    "lines": [[6479, 6941]],
+    "lines": [
+      [
+        6479,
+        6941
+      ]
+    ],
     "codesWithoutGuidance": [],
     "guidanceForCodesNotPrintedInTheForm": {
-      "40": "Lưu chuyển tiền thuần từ hoạt động tài chính",
-      "50": "Lưu chuyển tiền thuần trong kỳ"
-    }
+      "40": {
+        "name": "Lưu chuyển tiền thuần từ hoạt động tài chính",
+        "howTo": "Chỉ tiêu lưu chuyển tiền thuần từ hoạt động tài chính phản ánh chênh lệch giữa tổng số tiền thu vào với tổng số tiền chi ra từ hoạt động tài chính trong kỳ báo cáo. Nếu số liệu chỉ tiêu này là số âm thì ghi trong ngoặc đơn (...). Mã số 40 = Mã số 31 + Mã số 32 + Mã số 33 + Mã số 34 + Mã số 35."
+      },
+      "50": {
+        "name": "Lưu chuyển tiền thuần trong kỳ",
+        "howTo": "Chỉ tiêu “Lưu chuyển tiền thuần trong kỳ” phản ánh chênh lệch giữa tổng số tiền thu vào với tổng số tiền chi ra từ ba loại hoạt động: Hoạt động kinh doanh, hoạt động đầu tư và hoạt động tài chính của doanh nghiệp trong kỳ báo cáo. Nếu số liệu chỉ tiêu này là số âm thì ghi trong ngoặc đơn (...). Mã số 50 = Mã số 20 + Mã số 30 + Mã số 40."
+      }
+    },
+    "sectionText": [
+      {
+        "afterCode": null,
+        "text": "2.4.4.1.2. Lập báo cáo các chỉ tiêu luồng tiền từ hoạt động kinh doanh theo phương pháp gián tiếp (Mẫu số B03 - DNN)"
+      },
+      {
+        "afterCode": null,
+        "text": "a) Nguyên tắc lập: Theo phương pháp gián tiếp, các luồng tiền vào và các luồng tiền ra từ hoạt động kinh doanh được tính và xác định trước hết bằng cách điều chỉnh lợi nhuận trước thuế TNDN của hoạt động kinh doanh khỏi ảnh hưởng của các khoản mục không phải bằng tiền, các thay đổi trong kỳ của hàng tồn kho, các khoản phải thu, phải trả từ hoạt động kinh doanh và các khoản mà ảnh hưởng về tiền của chúng là - Các khoản chi phí không bằng tiền, như: Khấu hao TSCĐ, BĐSĐT, dự phòng...; - Các khoản lãi, lỗ không bằng tiền, như lãi, lỗ chênh lệch tỷ giá hối đoái, góp vốn bằng tài sản phi tiền tệ; - Các khoản lãi, lỗ được phân loại là luồng tiền từ hoạt động đầu tư, như: Lãi, lỗ về thanh lý, nhượng bán TSCĐ và bất động sản đầu tư, tiền lãi cho vay, lãi tiền gửi, cổ tức và lợi nhuận được chia...; - Chi phí lãi vay đã ghi nhận vào Báo cáo kết quả hoạt động kinh doanh trong kỳ. - Luồng tiền từ hoạt động kinh doanh được điều chỉnh tiếp tục với sự thay đổi vốn lưu động, chi phí trả trước và các khoản thu, chi khác từ hoạt động kinh doanh, như: + Các thay đổi trong kỳ báo cáo của khoản mục hàng tồn kho, các khoản phải thu, các khoản phải trả từ hoạt động kinh doanh (trừ lãi vay phải trả, thuế TNDN phải nộp); + Các thay đổi của chi phí trả trước; + Các thay đổi của chứng khoán kinh doanh; + Lãi tiền vay đã trả; + Thuế TNDN đã nộp; + Tiền thu khác từ hoạt động kinh doanh;"
+      },
+      {
+        "afterCode": "20",
+        "text": "2.4.4.2. Lập báo cáo các chỉ tiêu luồng tiền từ hoạt động đầu tư"
+      },
+      {
+        "afterCode": "20",
+        "text": "a) Nguyên tắc lập: - Luồng tiền từ hoạt động đầu tư được lập và trình bày trên Báo cáo lưu chuyển tiền tệ một cách riêng biệt các luồng tiền vào và các luồng tiền ra. - Luồng tiền từ hoạt động đầu tư được lập theo phương pháp trực tiếp hoặc trực tiếp có điều chỉnh."
+      },
+      {
+        "afterCode": "20",
+        "text": "b) Phương pháp lập các chỉ tiêu cụ thể theo phương pháp trực tiếp (Xem Mẫu số B03 - DNN)"
+      },
+      {
+        "afterCode": "30",
+        "text": "2.4.4.3. Lập báo cáo các chỉ tiêu luồng tiền từ hoạt động tài chính"
+      },
+      {
+        "afterCode": "30",
+        "text": "a) Nguyên tắc lập: Luồng tiền từ hoạt động tài chính được lập và trình bày trên Báo cáo lưu chuyển tiền tệ một cách riêng biệt các luồng tiền vào và các luồng tiền ra, trừ trường hợp các luồng tiền được báo cáo trên cơ sở thuần."
+      }
+    ]
+  },
+  "layout": {
+    "beforeSection": [],
+    "sectionHeading": null,
+    "headerLeft": [
+      "Đơn vị báo cáo:.........................",
+      "Địa chỉ:........................."
+    ],
+    "periodLine": "Năm...",
+    "subtitleLine": "(Theo phương pháp gián tiếp)",
+    "unitLine": "Đơn vị tính:...........",
+    "columnNumbers": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5"
+    ],
+    "signature": {
+      "dateLine": "Lập, ngày... tháng... năm...",
+      "signers": [
+        {
+          "title": "NGƯỜI LẬP BIỂU",
+          "hint": "(Ký, họ tên)"
+        },
+        {
+          "title": "KẾ TOÁN TRƯỞNG",
+          "hint": "(Ký, họ tên)"
+        },
+        {
+          "title": "NGƯỜI ĐẠI DIỆN THEO PHÁP LUẬT",
+          "hint": "(Ký, họ tên, đóng dấu)"
+        }
+      ]
+    },
+    "notesLabel": "Ghi chú:",
+    "pageNote": "Không có dòng tiêu đề \"5. ...\" trên trang này: đầu mẫu in thẳng \"Đơn vị báo cáo\"."
   }
 }
