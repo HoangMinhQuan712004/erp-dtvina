@@ -34,7 +34,7 @@ export function AccountingSettingsPage({
           variant='outline'
           className='max-sm:hidden'
           nativeButton={false}
-          render={<Link to='/accounting/chart' />}
+          render={<Link to='/accounting/accounts' />}
         >
           <BookOpenText aria-hidden />
           {t('accounting.module.openChart')}

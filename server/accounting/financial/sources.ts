@@ -149,6 +149,11 @@ export class RunEnv {
   private readonly memo = new Map<string, Promise<unknown>>();
   /** The number of statements the run has made (the performance test counts them). */
   statements = 0;
+  /**
+   * Set for the Circular 99 cash flow statements (B03): a voucher flagged as an opening one and dated inside the period is part of the
+   * opening cash and is no cash flow, so an opening balance counts it and a movement leaves it out.
+   */
+  cashFlow = false;
 
   constructor(
     readonly ctx: ReportContext,
@@ -233,6 +238,12 @@ export class RunEnv {
                 ? column.from
                 : column.toYearStart,
           to: kind === 'opening' ? dayBefore(column.from) : column.to,
+          ...(this.cashFlow && kind === 'opening'
+            ? { openingEntries: { from: column.from, to: column.to } }
+            : {}),
+          ...(this.cashFlow && kind !== 'closing' && kind !== 'opening'
+            ? { excludeOpening: true }
+            : {}),
         }));
         const lastTo = columns.reduce(
           (latest, column) => (column.to > latest ? column.to : latest),

@@ -503,7 +503,7 @@ describe('an empty account row', () => {
       'The system has no account of type Round Off for Opening',
     );
     expect(note.querySelector('a')?.getAttribute('href')).toBe(
-      '/accounting/chart',
+      '/accounting/accounts',
     );
     // A row that is empty but has choices (the cash account) carries no such note.
     expect(

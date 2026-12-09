@@ -493,6 +493,60 @@ test('cash against an account no rule names falls into code 06 (in) and the form
   ).toBe(false);
 });
 
+// Before any closing voucher exists: after one, B01 reads the opening-flag lines from the closing balances (ERPNext `ignore_opening_entries`).
+test('B03: an opening voucher dated inside the period is opening cash, not a cash flow, and code 70 equals B01 code 110', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const flows = async (method: 'indirect' | 'direct') =>
+    ok(w.plain, 'tt99/b03', { method, filters: FISCAL });
+  const b01 = async () =>
+    ok(w.plain, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } });
+  const before = { indirect: await flows('indirect'), direct: await flows('direct') };
+  const beforeSheet = await b01();
+  // The opening balances of a company that starts in the middle of the year: cash and a receivable against the temporary account 3388.
+  await voucher(
+    w,
+    `${YEAR}-12-15`,
+    'journalEntry',
+    [
+      ['111', 500_000, 0],
+      ['131', 200_000, 0, 'customer'],
+      ['3388', 0, 700_000],
+    ],
+    { opening: true },
+  );
+  const sheet = await b01();
+  for (const method of ['indirect', 'direct'] as const) {
+    const result = await flows(method);
+    // The other tests of the file leave vouchers in the shared ledger: code 70 less code 110 does not move with the opening voucher.
+    expect({
+      method,
+      gap: (valueOf(result, 'ms_70') ?? 0) - (valueOf(sheet, 'ms_110') ?? 0),
+    }).toEqual({
+      method,
+      gap: (valueOf(before[method], 'ms_70') ?? 0) - (valueOf(beforeSheet, 'ms_110') ?? 0),
+    });
+    expect(valueOf(result, 'ms_60')).toBe(
+      (valueOf(before[method], 'ms_60') ?? 0) + 500_000,
+    );
+    expect(valueOf(result, 'ms_50')).toBe(valueOf(before[method], 'ms_50'));
+  }
+  // Put the ledger back for the other tests.
+  await voucher(
+    w,
+    `${YEAR}-12-15`,
+    'journalEntry',
+    [
+      ['111', 0, 500_000],
+      ['131', 0, 200_000, 'customer'],
+      ['3388', 700_000, 0],
+    ],
+    { opening: true },
+  );
+});
+
 test('B01: total assets equal total equity and liabilities, with and without a closing voucher', async ({
   app,
   testApp,
@@ -1089,3 +1143,62 @@ test('the seeded categories and report templates are named by their name field, 
     expect(rows.filter((row) => row.code !== row.name)).toEqual([]);
   }
 });
+
+// Accounts whose opposite-side balance the circular gives no line for (guidance of B 01, "Cách lấy số liệu"): the receivable accounts
+// 1362/1363/1368 (codes 133, 214: "số dư Nợ chi tiết"), 1388 and 244 (135, 215: "số dư Nợ"), 141 (135) have a debit line only; the payable
+// accounts 335, 3362/3363/3368, 3387, 3412, 3431, 3521 to 3525 have a credit line only. 131, 331, 333, 334 and 338 have both sides (312/332,
+// 132/212, 163, 135/215). The coordinator was told on 2026-12-09 and decides; until then these stay off the form and the check row shows them.
+const NO_OPPOSITE_LINE = [
+  '1362 credit',
+  '1363 credit',
+  '1368 credit',
+  '1388 credit',
+  '141 credit',
+  '244 credit',
+  '335 debit',
+  '3362 debit',
+  '3363 debit',
+  '3368 debit',
+  '3387 debit',
+  '3412 debit',
+  '3431 debit',
+  '3521 debit',
+  '3522 debit',
+  '3523 debit',
+  '3525 debit',
+];
+
+test('B01 stays balanced (280 = 440) when any ledger account of the chart carries a balance on either side, except the ones the circular has no line for', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const leaves = (await w.knex('accounts')
+    .where('is_group', false)
+    .whereNotNull('account_number')
+    .orderBy('account_number')) as { account_number: string }[];
+  const failures: string[] = [];
+  // The other tests of the file leave their own vouchers (and a real closing voucher of the first half of the year) in the shared ledger: only a change of the gap counts, and the vouchers are dated after the closing.
+  const first = await ok(w.plain, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } });
+  const gap0 = (valueOf(first, 'ms_280') ?? 0) - (valueOf(first, 'ms_440') ?? 0);
+  for (const { account_number: number } of leaves) {
+    if (number === '111') continue;
+    const party = number === '131' ? 'customer' : number === '331' ? 'supplier' : undefined;
+    for (const side of ['debit', 'credit'] as const) {
+      const lines: [string, number, number, ('customer' | 'supplier')?][] =
+        side === 'debit'
+          ? [[number, 1_000, 0, party], ['111', 0, 1_000]]
+          : [['111', 1_000, 0], [number, 0, 1_000, party]];
+      const back = lines.map(
+        ([n, d, c, p]) => [n, c, d, p] as [string, number, number, ('customer' | 'supplier')?],
+      );
+      await voucher(w, `${YEAR}-12-15`, 'journalEntry', lines);
+      const result = await ok(w.plain, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } });
+      const assets = valueOf(result, 'ms_280') ?? 0;
+      const sources = valueOf(result, 'ms_440') ?? 0;
+      if (Math.abs(assets - sources - gap0) > 0.01) failures.push(`${number} ${side}`);
+      await voucher(w, `${YEAR}-12-15`, 'journalEntry', back);
+    }
+  }
+  expect(failures).toEqual(NO_OPPOSITE_LINE);
+}, 600_000);

@@ -43,6 +43,14 @@ export interface Bucket {
   readonly key: string;
   readonly from: string | null;
   readonly to: string;
+  /**
+   * Also count the lines flagged `is_opening` dated from `openingFrom` to `to` of this range, which `to` (the day before the period)
+   * would leave out: an opening voucher dated inside the period is the opening balance of the cash flow statement, not a cash flow
+   * (Circular 99, B 03: "tiền và tương đương tiền đầu kỳ"). Used by the Circular 99 cash flow statements only.
+   */
+  readonly openingEntries?: { readonly from: string; readonly to: string };
+  /** Leave the lines flagged `is_opening` out of a movement (the other half of the same rule). */
+  readonly excludeOpening?: boolean;
 }
 
 export interface BalanceSpec {
@@ -207,6 +215,12 @@ export async function readBalances(
       condition = 'posting_date >= ? AND posting_date <= ?';
       bindings.push(bucket.from, bucket.to);
       low = bucket.from;
+    }
+    if (bucket.excludeOpening) condition = `(${condition}) AND is_opening = false`;
+    if (bucket.openingEntries) {
+      condition = `(${condition}) OR (is_opening = true AND posting_date >= ? AND posting_date <= ?)`;
+      bindings.push(bucket.openingEntries.from, bucket.openingEntries.to);
+      if (bucket.openingEntries.to > upper) upper = bucket.openingEntries.to;
     }
     if (low === null) unbounded = true;
     else if (lower === null || low < lower) lower = low;

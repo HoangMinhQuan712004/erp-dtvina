@@ -168,7 +168,7 @@ type Form = ReturnType<typeof useAccountingForm>;
 type Lookup = ReadonlyMap<string, CatalogOption>;
 
 const CATALOG_PATHS = {
-  account: '/accounting/chart',
+  account: '/accounting/accounts',
   costCenter: '/accounting/cost-centers',
   paymentTermsTemplate: '/accounting/payment-terms-templates',
 } as const;

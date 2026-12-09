@@ -347,6 +347,7 @@ async function core(
       return out;
     },
   );
+  env.cashFlow = template.name.startsWith('TT99 B03');
   const accumulated =
     template.columnLayout === 'period' && filters.accumulatedValues === true;
   const precision = scope.precision;
