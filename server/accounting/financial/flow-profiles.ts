@@ -102,7 +102,8 @@ const TT99_FLOW_RULES: readonly FlowRule[] = [
   // Guidance of codes 33 and 34: "171, 3411, 343, 41112"; the finance lease debt (3412) is not in 33 and is code 35 on its own.
   r('33', 'in', [], ['3411', '343', '171']),
   r('34', 'out', [], ['3411', '343', '171']),
-  r('35', 'out', [], ['3412']),
+  // 212 (finance-leased asset) paid in cash is paying the finance lease debt, code 35: its guidance reads the cash books against 3412.
+  r('35', 'out', [], ['3412', '212']),
   r('36', 'out', ['TT99-420a', 'TT99-420b', 'TT99-313']),
 ];
 

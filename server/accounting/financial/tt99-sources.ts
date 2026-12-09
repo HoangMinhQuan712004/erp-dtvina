@@ -1039,6 +1039,12 @@ export const disposalGainLoss: CustomSource<z.infer<typeof disposalSchema>> = {
  * disposals plus, voucher by voucher, the net of the 711 and 811 lines of a disposal voucher on the side it falls. A disposal voucher
  * is one with a line on an asset account of the regime (`disposalCounter` of the flow profile).
  */
+interface DisposalLine {
+  readonly key: string;
+  readonly disposal: boolean;
+  readonly account: string;
+  readonly nets: number[];
+}
 const disposalSplitSchema = z.object({
   kind: z.enum(['income', 'expense']),
   categories: categoryList,
@@ -1067,53 +1073,96 @@ export const disposalSplit: CustomSource<z.infer<typeof disposalSplitSchema>> =
         excludeRevaluation: false,
       });
       const accounts = env.leavesOf(params.categories);
-      const perVoucher = counterIds.length
-        ? await env.once(`disposalVouchers:${params.framework}`, async () => {
-            const query = env.ctx
-              .knex(`${GL} as g`)
-              .select('g.voucher_type', 'g.voucher_no')
-              .where('g.is_cancelled', false)
-              .where('g.is_opening', false)
-              .whereNot('g.voucher_type', 'periodClosingVoucher')
-              .whereIn(
-                'g.account',
-                env.ctx
-                  .knex('accounts')
-                  .select('id')
-                  .where('is_group', false)
-                  .where(function () {
-                    this.where('account_number', 'like', '711%').orWhere(
-                      'account_number',
-                      'like',
-                      '811%',
-                    );
-                  }),
-              )
-              .groupBy('g.voucher_type', 'g.voucher_no');
-            let lower = env.columns[0].from;
-            let upper = env.columns[0].to;
-            for (const column of env.columns) {
-              if (column.from < lower) lower = column.from;
-              if (column.to > upper) upper = column.to;
-              query.select(
-                env.ctx.knex.raw(
-                  `COALESCE(SUM(CASE WHEN g.posting_date >= ? AND g.posting_date <= ? THEN g.credit - g.debit ELSE 0 END), 0) AS "${column.key}"`,
-                  [column.from, column.to],
-                ),
+      const ids = new Set(accounts.map((a) => a.id));
+      // The 711 and 811 lines of the disposals, grouped by asset: a line belongs to an asset when it names it (`against_voucher_type`
+      // = 'asset') or when it is the line of a sold card of a sales invoice (`voucher_detail_no` is the invoice row that names the asset);
+      // the rest of a disposal voucher is one group of its own. The price in one voucher and the cost of disposal in another voucher
+      // that names the same asset meet in one group, and the group gives the difference.
+      const lines: DisposalLine[] = await env.once(
+        `disposalGroups:${params.framework}`,
+        async () => {
+          const query = env.ctx
+            .knex(`${GL} as g`)
+            .leftJoin('sales_invoice_items as si', function () {
+              this.on('si.id', 'g.voucher_detail_no').andOnVal(
+                'g.voucher_type',
+                'salesInvoice',
               );
-            }
-            query
-              .where('g.posting_date', '>=', lower)
-              .where('g.posting_date', '<=', upper);
-            if (env.scope.costCenters?.length)
-              query.whereIn('g.cost_center', [...env.scope.costCenters]);
-            applyDimensionFilters(query, env.scope.dimensions, 'g');
-            applyFinanceBook(query, env.scope.book, 'g');
-            hasCounter(query, env, counterIds, false);
-            env.statements += 1;
-            return rowsOf(query);
-          })
-        : [];
+            })
+            .select(
+              'g.voucher_type',
+              'g.voucher_no',
+              'g.against_voucher_type',
+              'g.against_voucher',
+              'g.account',
+              'si.asset as invoice_asset',
+            )
+            .where('g.is_cancelled', false)
+            .where('g.is_opening', false)
+            .whereNot('g.voucher_type', 'periodClosingVoucher')
+            .whereIn(
+              'g.account',
+              env.ctx
+                .knex('accounts')
+                .select('id')
+                .where('is_group', false)
+                .where(function () {
+                  this.where('account_number', 'like', '711%').orWhere(
+                    'account_number',
+                    'like',
+                    '811%',
+                  );
+                }),
+            );
+          if (counterIds.length)
+            query.select(
+              env.ctx.knex.raw(
+                `CASE WHEN EXISTS (SELECT 1 FROM ${GL} k WHERE k.voucher_type = g.voucher_type AND k.voucher_no = g.voucher_no AND k.is_cancelled = ? AND k.account IN (${counterIds.map(() => '?').join(', ')})) THEN 1 ELSE 0 END AS disposal`,
+                [false, ...counterIds],
+              ),
+            );
+          else query.select(env.ctx.knex.raw('0 AS disposal'));
+          let lower = env.columns[0].from;
+          let upper = env.columns[0].to;
+          for (const column of env.columns) {
+            if (column.from < lower) lower = column.from;
+            if (column.to > upper) upper = column.to;
+            query.select(
+              env.ctx.knex.raw(
+                `CASE WHEN g.posting_date >= ? AND g.posting_date <= ? THEN g.credit - g.debit ELSE 0 END AS "${column.key}"`,
+                [column.from, column.to],
+              ),
+            );
+          }
+          query
+            .where('g.posting_date', '>=', lower)
+            .where('g.posting_date', '<=', upper);
+          if (env.scope.costCenters?.length)
+            query.whereIn('g.cost_center', [...env.scope.costCenters]);
+          applyDimensionFilters(query, env.scope.dimensions, 'g');
+          applyFinanceBook(query, env.scope.book, 'g');
+          env.statements += 1;
+          const out: DisposalLine[] = [];
+          for (const row of await rowsOf(query)) {
+            const asset =
+              str(row.invoice_asset) ||
+              (str(row.against_voucher_type) === 'asset'
+                ? str(row.against_voucher)
+                : '');
+            if (Number(row.disposal) !== 1 && !asset) continue;
+            const key = asset
+              ? `asset:${asset}`
+              : `voucher:${str(row.voucher_type)}:${str(row.voucher_no)}`;
+            out.push({
+              key,
+              disposal: Number(row.disposal) === 1,
+              account: str(row.account),
+              nets: env.columns.map((column) => sumOf(row[column.key])),
+            });
+          }
+          return out;
+        },
+      );
       const out: Record<string, SourceValue> = {};
       for (const column of env.columns) {
         let base = 0;
@@ -1124,10 +1173,15 @@ export const disposalSplit: CustomSource<z.infer<typeof disposalSplitSchema>> =
           base += params.kind === 'income' ? credit - debit : debit - credit;
         }
         let part = 0;
-        for (const row of perVoucher) {
-          const net = sumOf(row[column.key]);
-          part += params.kind === 'income' ? Math.max(net, 0) : Math.max(-net, 0);
+        const at = env.columns.indexOf(column);
+        const sign = params.kind === 'income' ? 1 : -1;
+        const groups = new Map<string, number>();
+        for (const line of lines) {
+          groups.set(line.key, (groups.get(line.key) ?? 0) + line.nets[at]);
+          // A line of an asset that is not in a disposal voucher is in `base` as an ordinary movement: it moves to its group.
+          if (!line.disposal && ids.has(line.account)) base -= sign * line.nets[at];
         }
+        for (const net of groups.values()) part += Math.max(sign * net, 0);
         out[column.key] = { value: env.round(base + part) };
       }
       return out;

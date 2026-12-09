@@ -1394,11 +1394,40 @@ test('"Cách lấy số" nhóm 2 (TT99): quy tắc dòng tiền B03 trực tiế
   const d = (code: string) => at(after, code) - at(base, code);
   expect(d('ms_33')).toBe(700_000);
   expect(d('ms_34')).toBe(-120_000);
-  expect(d('ms_07')).toBe(-40_000 - 60_000);
+  expect(d('ms_07')).toBe(-40_000);
+  expect(d('ms_35')).toBe(-60_000);
   expect(d('ms_02')).toBe(0);
   expect(d('ms_21')).toBe(0);
   expect(d('ms_06')).toBe(90_000);
   expect(valueOf(after, 'check_cash')).toBe(0);
+  for (const no of made) {
+    await w.knex('payment_ledger_entries').where('voucher_no', no).del();
+    await w.knex('gl_entries').where('voucher_no', no).del();
+  }
+}, 600_000);
+
+test('"Cách lấy số" nhóm 1: thu thanh lý ở chứng từ A, chi phí thanh lý ở chứng từ B của cùng tài sản, mã 31/32 đúng chênh lệch', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const sheet = () => ok(w.plain, 'tt99/b02', { filters: FISCAL });
+  const at = (r: Row, code: string): number =>
+    (r.rows as Row[]).some((row) => row.referenceCode === code) ? (valueOf(r, code) ?? 0) : 0;
+  const base = await sheet();
+  const day = `${YEAR}-12-23`;
+  const asset: [string, string] = ['asset', 'ASSET-X'];
+  const made = [
+    // A: thu thanh lý 1.000.000 (711), chưa có giá trị còn lại.
+    await voucher(w, day, 'journalEntry', [['112', 1_000_000, 0], ['711', 0, 1_000_000]], { against: asset }),
+    // B: giá trị còn lại 700.000 (811), cùng tài sản.
+    await voucher(w, day, 'journalEntry', [['811', 700_000, 0], ['2141', 100_000, 0], ['211', 0, 800_000]], { against: asset }),
+    // C: chi phí thanh lý 50.000 ở chứng từ khác, cùng tài sản.
+    await voucher(w, day, 'journalEntry', [['811', 50_000, 0], ['111', 0, 50_000]], { against: asset }),
+  ];
+  const after = await sheet();
+  expect(at(after, 'ms_31') - at(base, 'ms_31')).toBe(250_000);
+  expect(at(after, 'ms_32') - at(base, 'ms_32')).toBe(0);
   for (const no of made) {
     await w.knex('payment_ledger_entries').where('voucher_no', no).del();
     await w.knex('gl_entries').where('voucher_no', no).del();
