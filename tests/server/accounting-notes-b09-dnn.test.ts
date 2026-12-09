@@ -417,3 +417,21 @@ test('B09-DNN V.9 to VI.9: the payables by account, the tax table, the provision
   expect(cell(grid, 185, 0)).toBe(0);
   expect(valueOf(pl, 'ms_11')).toBe(2_200_000);
 });
+
+test('B09-DNN V.13: opening + increase - decrease = closing for each kind of equity, and the closing is line 400', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const { grid } = await figures(app);
+  const a = await statement(w, 'b01a');
+  for (const at of [0, 1, 2, 3, 4, 5, 6])
+    expect(
+      cell(grid, 146, at) + cell(grid, 147, at) - cell(grid, 148, at),
+    ).toBe(cell(grid, 149, at));
+  // Capital 2.000.000 at the opening and 10.000.000 more paid in during the year (the identity needs the profit of the year too) (4111), and no decrease.
+  expect(cell(grid, 146, 0)).toBe(2_000_000);
+  expect(cell(grid, 147, 0)).toBe(10_000_000);
+  expect(cell(grid, 149, 0)).toBe(12_000_000);
+  expect(cell(grid, 149, 6)).toBe(valueOf(a, 'ms_400'));
+});

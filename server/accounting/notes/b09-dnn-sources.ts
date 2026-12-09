@@ -7,6 +7,9 @@ import {
   movement,
   pair,
   same,
+  type AutoCell,
+  type Layout,
+  type RowBody,
   type RowSource,
 } from './note-dsl.js';
 
@@ -24,6 +27,104 @@ const FLAG =
   'The line asks for the related parties, which the customer and supplier records do not mark yet: the person who writes the note types the figure.';
 const OVERDUE =
   'Overdue receivables need the agreed due dates of each debt; the ledger does not carry them for this line, so the person who writes the note types the figure.';
+
+/**
+ * V.13 Vốn chủ sở hữu: seven figures for each of four lines. The two lines of balances are the equity lines of B01a-DNN (the opening and
+ * the closing of the year, so the table is the statement spread by kind of equity); the two lines of movement are the credit side
+ * (Tăng vốn) and the debit side (Giảm vốn) of the same accounts over the year, so opening + increase - decrease = closing.
+ */
+const EQUITY_ACCOUNTS: readonly (readonly string[])[] = [
+  ['4111'],
+  ['4112'],
+  ['4118'],
+  ['419'],
+  ['413'],
+  ['421', '418'],
+];
+const EQUITY_LINES = [
+  'ms_411',
+  'ms_412',
+  'ms_413',
+  'ms_414',
+  'ms_415',
+] as const;
+const equityCells = (
+  layout: Layout,
+  column: 0 | 1,
+  bodies: readonly RowBody[],
+  helpers: (Readonly<Record<string, RowBody>> | undefined)[] = [],
+): AutoCell[] =>
+  bodies.map((body, at) => ({
+    kind: 'auto',
+    layout,
+    column,
+    body,
+    ...(helpers[at] ? { helpers: helpers[at] } : {}),
+  }));
+/**
+ * The profit not yet distributed is line 417 of the statement, which adds the profit of the years and of this year that no closing voucher
+ * has moved to 421 yet (`fs.unclosedProfit`); the helpers are the rows of that line, so the table cannot differ from the statement.
+ */
+const PROFIT_ROWS = ['h417a_ad', 'h417a_u', 'h417b_ad', 'h417b_u'] as const;
+const profitHelpers = (): Record<string, RowBody> =>
+  Object.fromEntries(PROFIT_ROWS.map((code) => [code, same('B01a', code)]));
+const PROFIT_SUM = PROFIT_ROWS.join(' + ');
+/** The balances: the five lines of equity, the funds with the undistributed profit, and their total (line 400). */
+const equityBalance = (column: 0 | 1): RowSource => ({
+  cells: equityCells(
+    'asAt',
+    column,
+    [
+      ...EQUITY_LINES.map((code) => same('B01a', code)),
+      calc(`funds + ${PROFIT_SUM}`),
+      calc(
+        `${EQUITY_LINES.map((_, at) => `e${at}`).join(' + ')} + funds + ${PROFIT_SUM}`,
+      ),
+    ],
+    [
+      ...EQUITY_LINES.map(() => undefined),
+      { funds: same('B01a', 'ms_416'), ...profitHelpers() },
+      {
+        ...Object.fromEntries(
+          EQUITY_LINES.map((code, at) => [`e${at}`, same('B01a', code)]),
+        ),
+        funds: same('B01a', 'ms_416'),
+        ...profitHelpers(),
+      },
+    ],
+  ),
+});
+/** The movement over the year: credit side for the increase, debit side for the decrease; the profit of this year not yet closed counts as an increase. */
+const equityMovement = (side: 'credit' | 'debit'): RowSource => ({
+  cells: equityCells(
+    'period',
+    0,
+    [
+      ...EQUITY_ACCOUNTS.slice(0, 5).map((accounts) =>
+        movement(accounts, 'mv', side),
+      ),
+      side === 'credit'
+        ? calc('moved + open')
+        : movement(EQUITY_ACCOUNTS[5], 'mv', side),
+      side === 'credit'
+        ? calc('moved + open')
+        : movement(EQUITY_ACCOUNTS.flat(), 'mv', side),
+    ],
+    side === 'credit'
+      ? [
+          ...EQUITY_ACCOUNTS.slice(0, 5).map(() => undefined),
+          {
+            moved: movement(EQUITY_ACCOUNTS[5], 'mv', 'credit'),
+            open: same('B01a', 'h417b_u'),
+          },
+          {
+            moved: movement(EQUITY_ACCOUNTS.flat(), 'mv', 'credit'),
+            open: same('B01a', 'h417b_u'),
+          },
+        ]
+      : [],
+  ),
+});
 
 export const B09_DNN_SOURCES: Readonly<Record<number, RowSource>> = {
   // V.1 Tiền và tương đương tiền: 111, 112 and the rest of code 110 of the statement (term deposits of up to three months).
@@ -95,6 +196,11 @@ export const B09_DNN_SOURCES: Readonly<Record<number, RowSource>> = {
   127: manualRow(OVERDUE, 2),
   // V.10 Thuế và các khoản phải nộp nhà nước: one line for each tax account, the same four figures as IV.4 of B09-DNSN.
   129: B09_DNSN_SOURCES[30],
+  // V.13 Vốn chủ sở hữu: the opening, the increase, the decrease and the closing of each kind of equity.
+  146: equityBalance(1),
+  147: equityMovement('credit'),
+  148: equityMovement('debit'),
+  149: equityBalance(0),
   // V.12 Dự phòng phải trả: 3521, 3522, 3524.
   140: pair('asAt', closing(['3521'], 'credit')),
   141: pair('asAt', closing(['3522'], 'credit')),
