@@ -661,12 +661,40 @@ test('"Cách lấy số" nhóm 1 (TT133): B02 mã 02 chỉ lấy Nợ 511 đối
   const day = `${YEAR}-12-20`;
   const made: string[] = [];
   // Hàng bán bị trả lại 200.000 (Nợ 5111, Có 131): giảm trừ doanh thu.
-  made.push(await voucher(w, day, 'journalEntry', [['5111', 200_000, 0], ['131', 0, 200_000, 'customer']]));
+  made.push(
+    await voucher(w, day, 'journalEntry', [
+      ['5111', 200_000, 0],
+      ['131', 0, 200_000, 'customer'],
+    ]),
+  );
   // Điều chỉnh sang tài khoản thuế (Nợ 5111, Có 33311) không phải giảm trừ theo hướng dẫn.
-  made.push(await voucher(w, day, 'journalEntry', [['5111', 50_000, 0], ['33311', 0, 50_000]]));
+  made.push(
+    await voucher(w, day, 'journalEntry', [
+      ['5111', 50_000, 0],
+      ['33311', 0, 50_000],
+    ]),
+  );
   // Thanh lý có lãi 300.000 (711 ghi 1.000.000, 811 ghi 700.000) và thanh lý lỗ 400.000 (711 300.000, 811 700.000).
-  made.push(await voucher(w, day, 'journalEntry', [['1121', 1_100_000, 0], ['811', 700_000, 0], ['2141', 100_000, 0], ['2111', 0, 800_000], ['711', 0, 1_000_000], ['33311', 0, 100_000]]));
-  made.push(await voucher(w, day, 'journalEntry', [['1121', 330_000, 0], ['811', 700_000, 0], ['2141', 100_000, 0], ['2111', 0, 800_000], ['711', 0, 300_000], ['33311', 0, 30_000]]));
+  made.push(
+    await voucher(w, day, 'journalEntry', [
+      ['1121', 1_100_000, 0],
+      ['811', 700_000, 0],
+      ['2141', 100_000, 0],
+      ['2111', 0, 800_000],
+      ['711', 0, 1_000_000],
+      ['33311', 0, 100_000],
+    ]),
+  );
+  made.push(
+    await voucher(w, day, 'journalEntry', [
+      ['1121', 330_000, 0],
+      ['811', 700_000, 0],
+      ['2141', 100_000, 0],
+      ['2111', 0, 800_000],
+      ['711', 0, 300_000],
+      ['33311', 0, 30_000],
+    ]),
+  );
   const after = await get(w, 'b02');
   expect(at(after, 'ms_02') - at(base, 'ms_02')).toBe(200_000);
   expect(at(after, 'ms_31') - at(base, 'ms_31')).toBe(300_000);
@@ -678,14 +706,23 @@ test('"Cách lấy số" nhóm 1 (TT133): B02 mã 02 chỉ lấy Nợ 511 đối
   await remove(w, made);
 }, 600_000);
 
-test('"Cách lấy số" nhóm 2 (TT133): B03 gián tiếp mã 10 lấy 331 dư Nợ, mã 12 lấy 131 dư Có', async ({ app, testApp }) => {
+test('"Cách lấy số" nhóm 2 (TT133): B03 gián tiếp mã 10 lấy 331 dư Nợ, mã 12 lấy 131 dư Có', async ({
+  app,
+  testApp,
+}) => {
   const w = await world(app, testApp);
   const at = (r: any, code: string): number =>
     r.rows.some((x: any) => x.referenceCode === code) ? valueOf(r, code) : 0;
   const base = await get(w, 'b03', { method: 'indirect' });
   const day = `${YEAR}-12-26`;
-  const a = await voucher(w, day, 'paymentEntry', [['331', 300_000, 0, 'supplier'], ['1121', 0, 300_000]]);
-  const b = await voucher(w, day, 'paymentEntry', [['1121', 200_000, 0], ['131', 0, 200_000, 'customer']]);
+  const a = await voucher(w, day, 'paymentEntry', [
+    ['331', 300_000, 0, 'supplier'],
+    ['1121', 0, 300_000],
+  ]);
+  const b = await voucher(w, day, 'paymentEntry', [
+    ['1121', 200_000, 0],
+    ['131', 0, 200_000, 'customer'],
+  ]);
   const after = await get(w, 'b03', { method: 'indirect' });
   expect(at(after, 'ms_10') - at(base, 'ms_10')).toBe(-300_000);
   expect(at(after, 'ms_12') - at(base, 'ms_12')).toBe(200_000);
@@ -693,19 +730,43 @@ test('"Cách lấy số" nhóm 2 (TT133): B03 gián tiếp mã 10 lấy 331 dư 
   await remove(w, [a, b]);
 }, 600_000);
 
-test('"Cách lấy số" nhóm 2 (TT133): trả người bán khoản đầu tư vào mã 23, thu khách hàng bán khoản đầu tư vào mã 24, không vào mã 02/01', async ({ app, testApp }) => {
+test('"Cách lấy số" nhóm 2 (TT133): trả người bán khoản đầu tư vào mã 23, thu khách hàng bán khoản đầu tư vào mã 24, không vào mã 02/01', async ({
+  app,
+  testApp,
+}) => {
   const w = await world(app, testApp);
   const at = (r: any, code: string): number =>
     r.rows.some((x: any) => x.referenceCode === code) ? valueOf(r, code) : 0;
   const base = await get(w, 'b03', { method: 'direct' });
   const day = `${YEAR}-12-27`;
-  const buy = await voucher(w, day, 'journalEntry', [['2281', 400_000, 0], ['331', 0, 400_000, 'supplier']]);
-  const pay = await voucher(w, day, 'paymentEntry', [['331', 400_000, 0, 'supplier'], ['1121', 0, 400_000]]);
-  const sell = await voucher(w, day, 'journalEntry', [['131', 150_000, 0, 'customer'], ['2281', 0, 150_000]]);
-  const collect = await voucher(w, day, 'paymentEntry', [['1121', 150_000, 0], ['131', 0, 150_000, 'customer']]);
-  await w.knex('gl_entries').whereIn('voucher_no', [pay, collect]).update({ against_voucher_type: 'journalEntry' });
-  await w.knex('gl_entries').where('voucher_no', pay).update({ against_voucher: buy });
-  await w.knex('gl_entries').where('voucher_no', collect).update({ against_voucher: sell });
+  const buy = await voucher(w, day, 'journalEntry', [
+    ['2281', 400_000, 0],
+    ['331', 0, 400_000, 'supplier'],
+  ]);
+  const pay = await voucher(w, day, 'paymentEntry', [
+    ['331', 400_000, 0, 'supplier'],
+    ['1121', 0, 400_000],
+  ]);
+  const sell = await voucher(w, day, 'journalEntry', [
+    ['131', 150_000, 0, 'customer'],
+    ['2281', 0, 150_000],
+  ]);
+  const collect = await voucher(w, day, 'paymentEntry', [
+    ['1121', 150_000, 0],
+    ['131', 0, 150_000, 'customer'],
+  ]);
+  await w
+    .knex('gl_entries')
+    .whereIn('voucher_no', [pay, collect])
+    .update({ against_voucher_type: 'journalEntry' });
+  await w
+    .knex('gl_entries')
+    .where('voucher_no', pay)
+    .update({ against_voucher: buy });
+  await w
+    .knex('gl_entries')
+    .where('voucher_no', collect)
+    .update({ against_voucher: sell });
   const after = await get(w, 'b03', { method: 'direct' });
   expect(at(after, 'ms_23') - at(base, 'ms_23')).toBe(-400_000);
   expect(at(after, 'ms_24') - at(base, 'ms_24')).toBe(150_000);
@@ -713,4 +774,117 @@ test('"Cách lấy số" nhóm 2 (TT133): trả người bán khoản đầu tư
   expect(at(after, 'ms_02') - at(base, 'ms_02')).toBe(0);
   expect(valueOf(after, 'check_cash')).toBe(0);
   await remove(w, [buy, pay, sell, collect]);
+}, 600_000);
+
+test('"Cách lấy số" nhóm 2 (TT133): 335 vai trò lãi vay vào mã 04, 242 vai trò đầu tư vào mã 21, 338 vai trò tài chính (cổ tức) vào mã 35, 4111 phân loại nợ vào mã 33 và 34', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const at = (r: any, code: string): number =>
+    r.rows.some((x: any) => x.referenceCode === code) ? valueOf(r, code) : 0;
+  const base = await get(w, 'b03', { method: 'direct' });
+  const day = `${YEAR}-12-26`;
+  const interest = await voucher(w, day, 'journalEntry', [
+    ['335', 70_000, 0],
+    ['1121', 0, 70_000],
+  ]);
+  const land = await voucher(w, day, 'journalEntry', [
+    ['242', 90_000, 0],
+    ['1121', 0, 90_000],
+  ]);
+  const dividend = await voucher(w, day, 'journalEntry', [
+    ['3388', 40_000, 0],
+    ['1121', 0, 40_000],
+  ]);
+  const issue = await voucher(w, day, 'journalEntry', [
+    ['1121', 300_000, 0],
+    ['4111', 0, 300_000],
+  ]);
+  const buyback = await voucher(w, day, 'journalEntry', [
+    ['4111', 50_000, 0],
+    ['1121', 0, 50_000],
+  ]);
+  const plain = await get(w, 'b03', { method: 'direct' });
+  const d = (r: any, code: string) => at(r, code) - at(base, code);
+  expect(d(plain, 'ms_04')).toBe(0);
+  expect(d(plain, 'ms_21')).toBe(0);
+  expect(d(plain, 'ms_35')).toBe(0);
+  expect(d(plain, 'ms_33')).toBe(0);
+  await w
+    .knex('accounts')
+    .where('id', w.acc['335'])
+    .update({ cash_flow_role: 'interest' });
+  await w
+    .knex('accounts')
+    .where('id', w.acc['242'])
+    .update({ cash_flow_role: 'investing' });
+  await w
+    .knex('accounts')
+    .where('id', w.acc['3388'])
+    .update({ cash_flow_role: 'financing' });
+  await w
+    .knex('accounts')
+    .where('id', w.acc['4111'])
+    .update({ liability_class: true });
+  try {
+    const marked = await get(w, 'b03', { method: 'direct' });
+    expect(d(marked, 'ms_04')).toBe(-70_000);
+    expect(d(marked, 'ms_21')).toBe(-90_000);
+    expect(d(marked, 'ms_35')).toBe(-40_000);
+    expect(d(marked, 'ms_33')).toBe(300_000);
+    expect(d(marked, 'ms_34')).toBe(-50_000);
+    expect(valueOf(marked, 'check_cash')).toBe(0);
+  } finally {
+    await w
+      .knex('accounts')
+      .whereIn('id', [w.acc['335'], w.acc['242'], w.acc['3388']])
+      .update({ cash_flow_role: null });
+    await w
+      .knex('accounts')
+      .where('id', w.acc['4111'])
+      .update({ liability_class: false });
+  }
+  await remove(w, [interest, land, dividend, issue, buyback]);
+}, 600_000);
+
+test('"Cách lấy số" nhóm 2 (TT133): vay chuyển trả ngay người bán (Nợ 331, Có 3411, không qua tiền) vào mã 33 và mã 21 (hoá đơn mua TSCĐ) hoặc mã 02 (hoá đơn khác)', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const at = (r: any, code: string): number =>
+    r.rows.some((x: any) => x.referenceCode === code) ? valueOf(r, code) : 0;
+  const base = await get(w, 'b03', { method: 'direct' });
+  const day = `${YEAR}-12-27`;
+  const asset = await voucher(w, day, 'journalEntry', [
+    ['2111', 400_000, 0],
+    ['331', 0, 400_000, 'supplier'],
+  ]);
+  const goods = await voucher(w, day, 'journalEntry', [
+    ['156', 100_000, 0],
+    ['331', 0, 100_000, 'supplier'],
+  ]);
+  const loanAsset = await voucher(w, day, 'journalEntry', [
+    ['331', 400_000, 0, 'supplier'],
+    ['3411', 0, 400_000],
+  ]);
+  const loanGoods = await voucher(w, day, 'journalEntry', [
+    ['331', 100_000, 0, 'supplier'],
+    ['3411', 0, 100_000],
+  ]);
+  await w
+    .knex('gl_entries')
+    .where('voucher_no', loanAsset)
+    .update({ against_voucher_type: 'journalEntry', against_voucher: asset });
+  await w
+    .knex('gl_entries')
+    .where('voucher_no', loanGoods)
+    .update({ against_voucher_type: 'journalEntry', against_voucher: goods });
+  const after = await get(w, 'b03', { method: 'direct' });
+  expect(at(after, 'ms_33') - at(base, 'ms_33')).toBe(500_000);
+  expect(at(after, 'ms_21') - at(base, 'ms_21')).toBe(-400_000);
+  expect(at(after, 'ms_02') - at(base, 'ms_02')).toBe(-100_000);
+  expect(valueOf(after, 'check_cash')).toBe(0);
+  await remove(w, [asset, goods, loanAsset, loanGoods]);
 }, 600_000);

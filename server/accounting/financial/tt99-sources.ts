@@ -16,7 +16,15 @@ import {
   variantKey,
   type MovementVariant,
 } from './movement-batch.js';
-import { addMonthsText } from './periods.js';
+import {
+  cycleMonths,
+  limitOf,
+  loadTerms,
+  numberStarts,
+  scheduleSplit,
+  termOf,
+  type Shares,
+} from './account-terms.js';
 import {
   FLOW_PROFILES,
   frameworkParam,
@@ -36,8 +44,6 @@ import type {
  */
 const categoryList = z.array(z.string().min(1)).min(1).max(40);
 const numberList = z.array(z.string().min(1)).max(40);
-
-const TERM_MONTHS = 12;
 
 const none = (env: RunEnv): Record<string, SourceValue> =>
   Object.fromEntries(env.columns.map((column) => [column.key, { value: 0 }]));
@@ -61,11 +67,123 @@ const sign = (value: number): number => (value > 0 ? 1 : value < 0 ? -1 : 0);
 const DEBIT_POSITIVE =
   "CASE WHEN account_type = 'payable' THEN -amount ELSE amount END";
 
+/**
+ * One line of the payment ledger per party, voucher and due date up to a day (a debit positive): the claims that are still open by due date.
+ * Cách lấy số: kỳ hạn còn lại tính theo từng kỳ trả (từng dòng sổ mang ngày đến hạn của chứng từ), không gom `MIN(due_date)` theo chứng từ;
+ * phiếu ứng trước mang ngày dự kiến giao nhận. A payment that names the voucher it settles takes the earliest claim first.
+ */
+interface PartyTerm {
+  readonly balance: number;
+  /** What falls due after the limit. */
+  readonly long: number;
+  /** The claims with no due date (an advance without an expected delivery day, a ledger line without one), by account. */
+  readonly undated: ReadonlyMap<string, number>;
+}
+async function partySplit(
+  env: RunEnv,
+  accounts: readonly string[],
+  asAt: string,
+  wanted: 1 | -1,
+  limit: string,
+): Promise<ReadonlyMap<string, PartyTerm>> {
+  return env.once(
+    `partySplit:${accounts.join(',')}:${asAt}:${wanted}:${limit}`,
+    async () => {
+      env.statements += 1;
+      const rows = await rowsOf(
+        env.ctx
+          .knex(PLE)
+          .select(
+            'party_type',
+            'party',
+            'account',
+            'against_voucher_type',
+            'against_voucher_no',
+            'due_date',
+          )
+          .sum({ net: env.ctx.knex.raw(DEBIT_POSITIVE) })
+          .where('delinked', false)
+          .whereIn('account', [...accounts])
+          .where('posting_date', '<=', asAt)
+          .groupBy(
+            'party_type',
+            'party',
+            'account',
+            'against_voucher_type',
+            'against_voucher_no',
+            'due_date',
+          ),
+      );
+      const cutoff = 0.5 / 10 ** env.precision;
+      interface Item {
+        account: string;
+        due: string | null;
+        net: number;
+      }
+      const parties = new Map<string, Map<string, Item[]>>();
+      for (const row of rows) {
+        const party = `${str(row.party_type)}\u0000${str(row.party)}`;
+        const voucher = `${str(row.against_voucher_type)}\u0000${str(row.against_voucher_no)}`;
+        let vouchers = parties.get(party);
+        if (!vouchers) parties.set(party, (vouchers = new Map()));
+        let items = vouchers.get(voucher);
+        if (!items) vouchers.set(voucher, (items = []));
+        items.push({
+          account: str(row.account),
+          due: dateText(row.due_date),
+          net: sumOf(row.net),
+        });
+      }
+      const out = new Map<string, PartyTerm>();
+      for (const [party, vouchers] of parties) {
+        let total = 0;
+        for (const items of vouchers.values())
+          for (const item of items) total += item.net;
+        total = env.round(total);
+        if (Math.abs(total) < cutoff || sign(total) !== wanted) continue;
+        let long = 0;
+        const undated = new Map<string, number>();
+        for (const items of vouchers.values()) {
+          // The claims on the wanted side, earliest first (an undated one first: it is short and is told as missing), reduced by what
+          // the same voucher received on the other side.
+          const claims = items
+            .filter((item) => wanted * item.net > 0)
+            .sort((a, b) => (a.due ?? '').localeCompare(b.due ?? ''));
+          let settled = items
+            .filter((item) => wanted * item.net < 0)
+            .reduce((sum, item) => sum + Math.abs(item.net), 0);
+          for (const claim of claims) {
+            let open = Math.abs(claim.net);
+            const used = Math.min(settled, open);
+            settled -= used;
+            open -= used;
+            if (open <= 0) continue;
+            if (!claim.due)
+              undated.set(
+                claim.account,
+                (undated.get(claim.account) ?? 0) + open,
+              );
+            else if (claim.due > limit) long += open;
+          }
+        }
+        out.set(party, {
+          balance: Math.abs(total),
+          long: Math.min(long, Math.abs(total)),
+          undated,
+        });
+      }
+      return out;
+    },
+  );
+}
+
 /** 6.5.1 `tt99.partyBalance`. */
 const partyBalanceSchema = z.object({
   categories: categoryList,
   side: z.enum(['debit', 'credit']),
   term: z.enum(['short', 'long', 'all']).default('all'),
+  /** "hoặc trong một chu kỳ kinh doanh thông thường": the limit is the longer of a year and the company's normal operating cycle. */
+  cycle: z.boolean().default(false),
 });
 export const partyBalance: CustomSource<z.infer<typeof partyBalanceSchema>> = {
   name: 'tt99.partyBalance',
@@ -74,91 +192,20 @@ export const partyBalance: CustomSource<z.infer<typeof partyBalanceSchema>> = {
     const accounts = env.leavesOf(params.categories).map((a) => a.id);
     const out: Record<string, SourceValue> = {};
     if (!accounts.length) return none(env);
+    const wanted = params.side === 'debit' ? 1 : -1;
     for (const column of env.columns) {
       const asAt = column.to;
-      // The net of each party on these accounts to the day: a debit is positive (the payment ledger's own sign). Rows of the same
-      // categories and day (short and long term, debit and credit side) share the statement.
-      const rows = await env.once(
-        `partyNet:${accounts.join(',')}:${asAt}`,
-        async () => {
-          env.statements += 1;
-          return rowsOf(
-            env.ctx
-              .knex(PLE)
-              .select('party_type', 'party')
-              .sum({ net: env.ctx.knex.raw(DEBIT_POSITIVE) })
-              .where('delinked', false)
-              .whereIn('account', accounts)
-              .where('posting_date', '<=', asAt)
-              .groupBy('party_type', 'party'),
-          );
-        },
-      );
-      const wanted = params.side === 'debit' ? 1 : -1;
-      const chosen = new Map<string, number>();
-      for (const row of rows) {
-        const net = env.round(sumOf(row.net));
-        const cutoff = 0.5 / 10 ** env.precision;
-        if (Math.abs(net) >= cutoff && sign(net) === wanted)
-          chosen.set(
-            `${str(row.party_type)}\u0000${str(row.party)}`,
-            Math.abs(net),
-          );
-      }
-      let longShare = new Map<string, number>();
-      if (params.term !== 'all' && chosen.size) {
-        const limit = addMonthsText(asAt, TERM_MONTHS);
-        // The vouchers still owed, with their due date: what is due later than a year is the long part of the party.
-        const open = await env.once(
-          `partyOpen:${accounts.join(',')}:${asAt}`,
-          async () => {
-            env.statements += 1;
-            return rowsOf(
-              env.ctx
-                .knex(PLE)
-                .select(
-                  'party_type',
-                  'party',
-                  'against_voucher_type',
-                  'against_voucher_no',
-                )
-                .min({ due: 'due_date' })
-                .sum({ net: env.ctx.knex.raw(DEBIT_POSITIVE) })
-                .where('delinked', false)
-                .whereIn('account', accounts)
-                .where('posting_date', '<=', asAt)
-                .groupBy(
-                  'party_type',
-                  'party',
-                  'against_voucher_type',
-                  'against_voucher_no',
-                )
-                .havingRaw(`ABS(SUM(${DEBIT_POSITIVE})) >= ?`, [
-                  0.5 / 10 ** env.precision,
-                ]),
-            );
-          },
-        );
-        longShare = new Map();
-        for (const row of open) {
-          const key = `${str(row.party_type)}\u0000${str(row.party)}`;
-          const net = env.round(sumOf(row.net));
-          if (!chosen.has(key) || sign(net) !== wanted) continue;
-          const due = dateText(row.due);
-          if (due && due > limit)
-            longShare.set(key, (longShare.get(key) ?? 0) + Math.abs(net));
-        }
-      }
+      const limit = await limitOf(env, asAt, params.cycle);
+      const parties = await partySplit(env, accounts, asAt, wanted, limit);
       let total = 0;
       const details: SourceDetail[] = [];
-      for (const [key, balance] of chosen) {
-        const long = Math.min(longShare.get(key) ?? 0, balance);
+      for (const [key, party] of parties) {
         const part =
           params.term === 'all'
-            ? balance
+            ? party.balance
             : params.term === 'long'
-              ? long
-              : balance - long;
+              ? party.long
+              : party.balance - party.long;
         if (part <= 0) continue;
         total += part;
         details.push({
@@ -167,6 +214,13 @@ export const partyBalance: CustomSource<z.infer<typeof partyBalanceSchema>> = {
           label: key.split('\u0000')[1],
           amount: env.round(part),
         });
+        // A short line asks for the delivery or due day the ledger does not have.
+        if (params.term === 'short' && column === env.columns[0])
+          for (const [account, amount] of party.undated)
+            env.termWarnings.set(
+              account,
+              env.round((env.termWarnings.get(account) ?? 0) + amount),
+            );
       }
       details.sort((a, b) => b.amount - a.amount);
       out[column.key] = {
@@ -188,6 +242,125 @@ export const partyBalance: CustomSource<z.infer<typeof partyBalanceSchema>> = {
   },
 };
 
+/**
+ * Kỳ hạn của một dòng ngắn hạn / dài hạn (cach-lay-so.md mục 5). The row reads the pool of categories of the pair (`categories` of the row);
+ * an account whose number is in `accounts` is split by its term data and the line asked for takes its share. An account with no data, or outside
+ * `accounts`, stays on the line of its own category (`lineCategories` are the categories of this row), so the statement still balances; the
+ * missing data is the warning of the screen.
+ */
+const termSchema = z.object({
+  /** The line of the pair this row is: `equivalent` is cash equivalents (kỳ hạn gốc không quá `equivalentMonths`), `all` short and long together. */
+  part: z.enum(['short', 'long', 'equivalent', 'all']),
+  /** The categories whose accounts are this row's own line when the data does not place them. */
+  lineCategories: categoryList,
+  /** Number prefixes of the accounts the guidance splits by term. */
+  accounts: numberList,
+  /** `remaining`: the schedule at the report date; `original`: the term from the day of the investment or the expense. */
+  basis: z.enum(['remaining', 'original']).default('remaining'),
+  /** Prefixes of the accounts of `accounts` the guidance splits by the original term though the rest are by the remaining one (TT133 B01b 152: 242). */
+  originalAccounts: numberList.optional(),
+  cycle: z.boolean().default(false),
+  equivalentMonths: z.number().int().min(0).optional(),
+  /** A provision line: only the provisions linked (`provisionFor`) to an asset whose number starts with one of these, taking its term shares. */
+  provisionOf: z.array(z.string()).optional(),
+  /** The provisions (`2294`) linked to an asset of these numbers are taken off this row (B01-DN 251 and 273 show the net value). */
+  netProvisions: z
+    .object({ accounts: numberList, linkedTo: numberList })
+    .optional(),
+  /** Tell the screen when an account in `accounts` has a balance and no data (default: yes). */
+  warn: z.boolean().default(true),
+});
+type TermParams = z.infer<typeof termSchema>;
+
+/** The shares of the asset accounts whose number starts with `linked` by the term data, for a provision to inherit. */
+async function assetShares(
+  env: RunEnv,
+  linked: string,
+  net: (id: string) => number,
+  asAt: string,
+  term: TermParams,
+): Promise<{ short: number; long: number; total: number }> {
+  const terms = await loadTerms(env);
+  const limit = await limitOf(env, asAt, term.cycle);
+  const leaves = env.accounts.filter(
+    (a) => !a.isGroup && !!a.number && a.number.startsWith(linked),
+  );
+  let short = 0;
+  let long = 0;
+  let total = 0;
+  const partyIds = leaves
+    .filter(
+      (a) => a.accountType === 'receivable' || a.accountType === 'payable',
+    )
+    .map((a) => a.id);
+  if (partyIds.length) {
+    const parties = await partySplit(env, partyIds, asAt, 1, limit);
+    for (const party of parties.values()) {
+      total += party.balance;
+      long += party.long;
+      short += party.balance - party.long;
+    }
+  }
+  const months = term.cycle ? await cycleMonths(env) : 12;
+  for (const leaf of leaves) {
+    if (partyIds.includes(leaf.id)) continue;
+    const balance = Math.max(net(leaf.id), 0);
+    if (!balance) continue;
+    total += balance;
+    const t = termOf(terms, leaf.id);
+    if (t.schedule.length) {
+      const shares = scheduleSplit(t.schedule, balance, limit);
+      short += shares.short;
+      long += shares.long;
+    } else if (t.originalMonths !== null) {
+      if (t.originalMonths <= months) short += balance;
+      else long += balance;
+    }
+  }
+  return { short, long, total };
+}
+
+/** What a term row takes from one account: the share of its part, or null when the data does not place the account. */
+async function termShares(
+  env: RunEnv,
+  term: TermParams,
+  account: AccountNode,
+  balance: number,
+  asAt: string,
+  net: (id: string) => number,
+): Promise<Shares | 'equivalent' | null> {
+  const terms = await loadTerms(env);
+  const data = termOf(terms, account.id);
+  const limit = await limitOf(env, asAt, term.cycle);
+  if (
+    term.equivalentMonths !== undefined &&
+    data.originalMonths !== null &&
+    data.originalMonths <= term.equivalentMonths
+  )
+    return 'equivalent';
+  if (term.provisionOf) {
+    const linked = data.provisionFor;
+    if (!linked) return null;
+    const assets = await assetShares(env, linked, net, asAt, term);
+    if (assets.total <= 0) return null;
+    const short = (balance * assets.short) / assets.total;
+    const long = (balance * assets.long) / assets.total;
+    return { short, long, rest: Math.max(balance - short - long, 0) };
+  }
+  const original =
+    term.basis === 'original' ||
+    (term.originalAccounts && numberStarts(account, term.originalAccounts));
+  if (original) {
+    if (data.originalMonths === null) return null;
+    const months = term.cycle ? await cycleMonths(env) : 12;
+    return data.originalMonths <= months
+      ? { short: balance, long: 0, rest: 0 }
+      : { short: 0, long: balance, rest: 0 };
+  }
+  if (!data.schedule.length) return null;
+  return scheduleSplit(data.schedule, balance, limit);
+}
+
 /** 6.5.2 `tt99.balanceBySide`. */
 const balanceBySideSchema = z.object({
   categories: categoryList,
@@ -196,6 +369,16 @@ const balanceBySideSchema = z.object({
   excludeAccounts: numberList.optional(),
   /** Accounts (by number prefix) a line takes though their category is not listed: "số dư Có chi tiết TK 138" of B01-DN code 320. */
   includeAccounts: numberList.optional(),
+  /** Leave out the accounts marked "bị hạn chế sử dụng" (the guidance of "Tiền" and "Các khoản tương đương tiền": not restricted). */
+  excludeRestricted: z.boolean().default(false),
+  /** Take the accounts marked "bị hạn chế sử dụng" of these categories (B01-DN code 165). */
+  restrictedFrom: z.array(z.string()).optional(),
+  /** Take the accounts marked "phân loại là nợ phải trả" of these categories (preferred shares: B01-DN 341, TT133 B01 316, 425). */
+  liabilityFrom: z.array(z.string()).optional(),
+  /** Leave out the accounts marked "phân loại là nợ phải trả" (the equity line of the same shares). */
+  excludeLiabilityClass: z.boolean().default(false),
+  /** The term of the pair this row is a line of. */
+  term: termSchema.optional(),
 });
 export const balanceBySide: CustomSource<z.infer<typeof balanceBySideSchema>> =
   {
@@ -211,21 +394,133 @@ export const balanceBySide: CustomSource<z.infer<typeof balanceBySideSchema>> =
           ? byNumber(env, params.excludeAccounts).map((a) => a.id)
           : [],
       );
+      const terms = await loadTerms(env);
+      const flagged = (
+        names: readonly string[] | undefined,
+        key: 'restrictedUse' | 'liabilityClass',
+      ) =>
+        names
+          ? env.leavesOf(names).filter((a) => termOf(terms, a.id)[key])
+          : [];
       const listed = env.leavesOf(params.categories);
       const seen = new Set(listed.map((a) => a.id));
-      const leaves = [
-        ...listed,
-        ...(params.includeAccounts
-          ? byNumber(env, params.includeAccounts).filter((a) => !seen.has(a.id))
-          : []),
-      ].filter((account) => !skipped.has(account.id));
+      const taken = (accounts: readonly AccountNode[]): AccountNode[] =>
+        accounts.filter((a) => {
+          if (seen.has(a.id)) return false;
+          seen.add(a.id);
+          return true;
+        });
+      const added = [
+        ...taken(flagged(params.restrictedFrom, 'restrictedUse')),
+        ...taken(flagged(params.liabilityFrom, 'liabilityClass')),
+      ];
+      const included = params.includeAccounts
+        ? taken(byNumber(env, params.includeAccounts))
+        : [];
+      const includedIds = new Set(included.map((a) => a.id));
+      const leaves = [...listed, ...added, ...included].filter((account) => {
+        if (skipped.has(account.id)) return false;
+        const t = termOf(terms, account.id);
+        if (params.excludeRestricted && t.restrictedUse) return false;
+        if (params.excludeLiabilityClass && t.liabilityClass) return false;
+        return true;
+      });
       const out: Record<string, SourceValue> = {};
       for (const column of env.columns) {
         let total = 0;
+        const sideOf = (id: string, side: 'debit' | 'credit'): number =>
+          side === 'debit'
+            ? Math.max(read.sums.get(id)?.[column.key] ?? 0, 0)
+            : Math.max(-(read.sums.get(id)?.[column.key] ?? 0), 0);
+        const netOf = (id: string): number => sideOf(id, 'debit');
         for (const account of leaves) {
-          const net = read.sums.get(account.id)?.[column.key] ?? 0;
-          total +=
-            params.side === 'debit' ? Math.max(net, 0) : Math.max(-net, 0);
+          const balance = sideOf(account.id, params.side);
+          const term = params.term;
+          if (!term) {
+            total += balance;
+            continue;
+          }
+          if (!balance) continue;
+          // The account is this row's own line when its category is one of the row's, or when the row takes it by number (it is short).
+          const category = env.categories.get(account.id) ?? '';
+          const ownLine =
+            term.lineCategories.includes(category) ||
+            (includedIds.has(account.id) && term.part === 'short');
+          if (term.part === 'all') {
+            if (!numberStarts(account, term.accounts)) {
+              if (ownLine) total += balance;
+              continue;
+            }
+            const found = await termShares(
+              env,
+              term,
+              account,
+              balance,
+              column.to,
+              netOf,
+            );
+            if (found !== 'equivalent') total += balance;
+            continue;
+          }
+          if (!numberStarts(account, term.accounts)) {
+            if (ownLine && term.part !== 'equivalent') total += balance;
+            else if (ownLine) total += balance;
+            continue;
+          }
+          const shares = await termShares(
+            env,
+            term,
+            account,
+            balance,
+            column.to,
+            netOf,
+          );
+          if (shares === 'equivalent') {
+            if (term.part === 'equivalent') total += balance;
+            continue;
+          }
+          if (!shares) {
+            if (ownLine) total += balance;
+            if (term.warn && !term.provisionOf && column === env.columns[0])
+              env.termWarnings.set(
+                account.id,
+                Math.max(
+                  env.termWarnings.get(account.id) ?? 0,
+                  env.round(balance),
+                ),
+              );
+            continue;
+          }
+          if (term.part === 'equivalent') continue;
+          total += term.part === 'short' ? shares.short : shares.long;
+          if (ownLine) total += shares.rest;
+        }
+        // B01-DN 251 and 273 are the net value: the provisions of the long-term inventory are taken off its line (and are not in 142).
+        if (params.term?.netProvisions) {
+          const net = params.term.netProvisions;
+          const long = params.term.part === 'long';
+          for (const account of env.accounts) {
+            if (account.isGroup || !numberStarts(account, net.accounts))
+              continue;
+            const data = termOf(terms, account.id);
+            if (
+              !data.provisionFor ||
+              !net.linkedTo.some((n) => data.provisionFor!.startsWith(n))
+            )
+              continue;
+            const balance = sideOf(account.id, 'credit');
+            if (!balance) continue;
+            const shares = await termShares(
+              env,
+              { ...params.term, provisionOf: [''] },
+              account,
+              balance,
+              column.to,
+              netOf,
+            );
+            if (shares && shares !== 'equivalent')
+              total -= long ? shares.long : shares.short;
+          }
         }
         out[column.key] = { value: env.round(total) };
       }
@@ -483,46 +778,49 @@ async function investingInvoices(
   kind: 'fixed' | 'financial' | 'financialSale' = 'fixed',
 ): Promise<Set<string>> {
   if (kind === 'financialSale') return financialSales(env, upTo, profile);
-  return env.once(`investingInvoices:${profile.key}:${kind}:${upTo}`, async () => {
-    const categoryOf = (a: AccountNode): string | null =>
-      (env.categories.get(a.id) ?? '').split(' ')[0] || null;
-    const assets = env.accounts
-      .filter(
-        (a) =>
-          !a.isGroup &&
-          (kind === 'fixed'
-            ? profile.investingAssets
-            : profile.financialInvestments
-          ).includes(categoryOf(a) ?? ''),
-      )
-      .map((a) => a.id);
-    const payables = env.accounts
-      .filter((a) => !a.isGroup && categoryOf(a) === profile.supplierPayable)
-      .map((a) => a.id);
-    if (!assets.length || !payables.length) return new Set<string>();
-    env.statements += 1;
-    const rows = await rowsOf(
-      env.ctx
-        .knex(`${GL} as g`)
-        .distinct('g.voucher_type', 'g.voucher_no')
-        .where('g.is_cancelled', false)
-        .where('g.is_opening', false)
-        .where('g.posting_date', '<=', upTo)
-        .whereIn('g.account', payables)
-        .where('g.credit', '>', 0)
-        .whereExists(function (this: import('knex').Knex.QueryBuilder) {
-          this.select(env.ctx.knex.raw('1'))
-            .from(`${GL} as k`)
-            .whereRaw(
-              'k.voucher_type = g.voucher_type AND k.voucher_no = g.voucher_no',
-            )
-            .where('k.is_cancelled', false)
-            .where('k.debit', '>', 0)
-            .whereIn('k.account', assets);
-        }),
-    );
-    return new Set(rows.map((r) => voucherKey(r.voucher_type, r.voucher_no)));
-  });
+  return env.once(
+    `investingInvoices:${profile.key}:${kind}:${upTo}`,
+    async () => {
+      const categoryOf = (a: AccountNode): string | null =>
+        (env.categories.get(a.id) ?? '').split(' ')[0] || null;
+      const assets = env.accounts
+        .filter(
+          (a) =>
+            !a.isGroup &&
+            (kind === 'fixed'
+              ? profile.investingAssets
+              : profile.financialInvestments
+            ).includes(categoryOf(a) ?? ''),
+        )
+        .map((a) => a.id);
+      const payables = env.accounts
+        .filter((a) => !a.isGroup && categoryOf(a) === profile.supplierPayable)
+        .map((a) => a.id);
+      if (!assets.length || !payables.length) return new Set<string>();
+      env.statements += 1;
+      const rows = await rowsOf(
+        env.ctx
+          .knex(`${GL} as g`)
+          .distinct('g.voucher_type', 'g.voucher_no')
+          .where('g.is_cancelled', false)
+          .where('g.is_opening', false)
+          .where('g.posting_date', '<=', upTo)
+          .whereIn('g.account', payables)
+          .where('g.credit', '>', 0)
+          .whereExists(function (this: import('knex').Knex.QueryBuilder) {
+            this.select(env.ctx.knex.raw('1'))
+              .from(`${GL} as k`)
+              .whereRaw(
+                'k.voucher_type = g.voucher_type AND k.voucher_no = g.voucher_no',
+              )
+              .where('k.is_cancelled', false)
+              .where('k.debit', '>', 0)
+              .whereIn('k.account', assets);
+          }),
+      );
+      return new Set(rows.map((r) => voucherKey(r.voucher_type, r.voucher_no)));
+    },
+  );
 }
 
 /** The vouchers up to a day that sold a financial investment on a customer's account (Nợ 131, Có 121, 128, 221, 222, 228...). */
@@ -592,7 +890,12 @@ async function investingPayableMovement(
     ...(await investingInvoices(env, column.to, profile, 'fixed')),
     ...(await investingInvoices(env, column.to, profile, 'financial')),
   ]);
-  const sold = await investingInvoices(env, column.to, profile, 'financialSale');
+  const sold = await investingInvoices(
+    env,
+    column.to,
+    profile,
+    'financialSale',
+  );
   let debit = 0;
   let credit = 0;
   for (const [ids, invoices] of [
@@ -643,31 +946,34 @@ async function advanceBalance(
   payable: readonly string[],
   asAt: string,
 ): Promise<number> {
-  return env.once(`advanceBalance:${receivable.join(',')}|${payable.join(',')}:${asAt}`, async () => {
-    let total = 0;
-    for (const [ids, wanted] of [
-      [receivable, -1],
-      [payable, 1],
-    ] as const) {
-      if (!ids.length) continue;
-      env.statements += 1;
-      const rows = await rowsOf(
-        env.ctx
-          .knex(PLE)
-          .select('party_type', 'party')
-          .sum({ net: env.ctx.knex.raw(DEBIT_POSITIVE) })
-          .where('delinked', false)
-          .whereIn('account', [...ids])
-          .where('posting_date', '<=', asAt)
-          .groupBy('party_type', 'party'),
-      );
-      for (const row of rows) {
-        const net = env.round(sumOf(row.net));
-        if (sign(net) === wanted) total += Math.abs(net);
+  return env.once(
+    `advanceBalance:${receivable.join(',')}|${payable.join(',')}:${asAt}`,
+    async () => {
+      let total = 0;
+      for (const [ids, wanted] of [
+        [receivable, -1],
+        [payable, 1],
+      ] as const) {
+        if (!ids.length) continue;
+        env.statements += 1;
+        const rows = await rowsOf(
+          env.ctx
+            .knex(PLE)
+            .select('party_type', 'party')
+            .sum({ net: env.ctx.knex.raw(DEBIT_POSITIVE) })
+            .where('delinked', false)
+            .whereIn('account', [...ids])
+            .where('posting_date', '<=', asAt)
+            .groupBy('party_type', 'party'),
+        );
+        for (const row of rows) {
+          const net = env.round(sumOf(row.net));
+          if (sign(net) === wanted) total += Math.abs(net);
+        }
       }
-    }
-    return total;
-  });
+      return total;
+    },
+  );
 }
 const dayBefore = (day: string): string => {
   const date = new Date(`${day}T00:00:00Z`);
@@ -682,7 +988,12 @@ async function advanceChange(
   const receivable = env.leavesOf(advances.receivable).map((a) => a.id);
   const payable = env.leavesOf(advances.payable).map((a) => a.id);
   const end = await advanceBalance(env, receivable, payable, column.to);
-  const start = await advanceBalance(env, receivable, payable, dayBefore(column.from));
+  const start = await advanceBalance(
+    env,
+    receivable,
+    payable,
+    dayBefore(column.from),
+  );
   return end - start;
 }
 
@@ -731,13 +1042,14 @@ export const accountMovement: CustomSource<
   async compute(env, params) {
     const read = await movementOf(env, moveVariant(env, params));
     const excluded = new Set(params.excludeCategories);
-    const accounts = env
-      .leavesOf(params.categories)
-      .filter(
-        (account) =>
-          !excluded.has(env.categories.get(account.id) ?? '') &&
-          !params.excludeAccounts.some((n) => account.number?.startsWith(n)),
-      );
+    const terms = await loadTerms(env);
+    const accounts = env.leavesOf(params.categories).filter(
+      (account) =>
+        !excluded.has(env.categories.get(account.id) ?? '') &&
+        // An account marked with a cash flow role (interest, investing, financing) is no operating receivable or payable.
+        !termOf(terms, account.id).cashFlowRole &&
+        !params.excludeAccounts.some((n) => account.number?.startsWith(n)),
+    );
     const out: Record<string, SourceValue> = {};
     for (const column of env.columns) {
       let debit = 0;
@@ -786,6 +1098,135 @@ export const accountMovement: CustomSource<
 const codeOf = (category: string | null): string | null =>
   category ? category.split(' ')[0] : null;
 
+/**
+ * Vay hoặc thu nợ chuyển trả ngay, không qua tiền (hướng dẫn mã 21 của hai thông tư: "sổ kế toán TK 3411 (chi tiết số tiền vay nhận được chuyển
+ * trả ngay cho người bán)" và "sổ kế toán các tài khoản phải thu (chi tiết tiền thu nợ chuyển trả ngay cho hoạt động mua sắm, XDCB)"; mã 33 TT133:
+ * "các tài khoản phải trả (chi tiết tiền vay nhận được chuyển trả ngay các khoản nợ phải trả)"; mã 34: "tài khoản phải thu (phần tiền trả nợ vay từ tiền
+ * thu các khoản phải thu)"). A voucher with no cash line that credits a loan (or a customer's receivable) and debits a supplier's payable (or a loan)
+ * is both the money in (33, or 01) and the money out (21 when the payable bought an investing asset, else 02; 34 for a loan repaid).
+ */
+async function offsetFlows(
+  env: RunEnv,
+  profile: FlowProfile,
+  column: EngineColumn,
+  cashIds: ReadonlySet<string>,
+  investing: ReadonlySet<string>,
+  financial: ReadonlySet<string>,
+  totals: Map<string, number>,
+): Promise<void> {
+  const categoryOf = (a: AccountNode): string | null =>
+    codeOf(env.categories.get(a.id) ?? null);
+  const loans = new Set(
+    env.accounts
+      .filter((a) => !a.isGroup && numberStarts(a, profile.loanAccounts))
+      .map((a) => a.id),
+  );
+  const payables = new Set(
+    env.accounts
+      .filter((a) => !a.isGroup && categoryOf(a) === profile.supplierPayable)
+      .map((a) => a.id),
+  );
+  const receivables = new Set(
+    env.accounts
+      .filter((a) => !a.isGroup && categoryOf(a) === profile.customerReceivable)
+      .map((a) => a.id),
+  );
+  if (!loans.size && !receivables.size) return;
+  const touched = [...loans, ...payables, ...receivables];
+  env.statements += 1;
+  const query = env.ctx
+    .knex(`${GL} as g`)
+    .select(
+      'g.voucher_type',
+      'g.voucher_no',
+      'g.account',
+      'g.debit',
+      'g.credit',
+      'g.against_voucher_type',
+      'g.against_voucher',
+    )
+    .where('g.is_cancelled', false)
+    .whereNot('g.voucher_type', 'periodClosingVoucher')
+    .where('g.is_opening', false)
+    .where('g.posting_date', '>=', column.from)
+    .where('g.posting_date', '<=', column.to)
+    .whereIn('g.account', touched);
+  if (cashIds.size)
+    query.whereNotExists(function (this: import('knex').Knex.QueryBuilder) {
+      this.select(env.ctx.knex.raw('1'))
+        .from(`${GL} as k`)
+        .whereRaw(
+          'k.voucher_type = g.voucher_type AND k.voucher_no = g.voucher_no',
+        )
+        .where('k.is_cancelled', false)
+        .whereIn('k.account', [...cashIds]);
+    });
+  const vouchers = new Map<
+    string,
+    {
+      loanIn: number;
+      loanOut: number;
+      receivedIn: number;
+      payable: { indicator: string; amount: number }[];
+    }
+  >();
+  for (const line of await rowsOf(query)) {
+    const id = voucherKey(line.voucher_type, line.voucher_no);
+    let one = vouchers.get(id);
+    if (!one)
+      vouchers.set(
+        id,
+        (one = { loanIn: 0, loanOut: 0, receivedIn: 0, payable: [] }),
+      );
+    const credit = sumOf(line.credit) - sumOf(line.debit);
+    const account = str(line.account);
+    if (loans.has(account)) {
+      if (credit > 0) one.loanIn += credit;
+      else one.loanOut += -credit;
+    } else if (receivables.has(account)) {
+      if (credit > 0) one.receivedIn += credit;
+    } else if (payables.has(account) && credit < 0) {
+      const key = voucherKey(line.against_voucher_type, line.against_voucher);
+      one.payable.push({
+        indicator: investing.has(key)
+          ? '21'
+          : financial.has(key)
+            ? profile.financialOut
+            : '02',
+        amount: -credit,
+      });
+    }
+  }
+  const add = (indicator: string, amount: number): void => {
+    totals.set(indicator, (totals.get(indicator) ?? 0) + amount);
+  };
+  for (const one of vouchers.values()) {
+    let loan = one.loanIn;
+    let received = one.receivedIn;
+    for (const use of one.payable) {
+      let left = use.amount;
+      const fromLoan = Math.min(loan, left);
+      if (fromLoan > 0) {
+        loan -= fromLoan;
+        left -= fromLoan;
+        add('33', fromLoan);
+        add(use.indicator, fromLoan);
+      }
+      const fromReceivable = Math.min(received, left);
+      if (fromReceivable > 0) {
+        received -= fromReceivable;
+        add('01', fromReceivable);
+        add(use.indicator, fromReceivable);
+      }
+    }
+    const repaid = Math.min(received, one.loanOut);
+    if (repaid > 0) {
+      add('01', repaid);
+      add('34', repaid);
+    }
+  }
+}
+
 const cashDirectSchema = z.object({
   indicator: z.string().regex(/^(\d{2}|unclassified)$/),
   framework: frameworkParam,
@@ -796,6 +1237,7 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
   async compute(env, params) {
     const profile = FLOW_PROFILES[params.framework];
     const result = await env.once(`cashDirect:${profile.key}`, async () => {
+      const terms = await loadTerms(env);
       const cash = env.accounts.filter(
         (a) =>
           !a.isGroup &&
@@ -842,8 +1284,18 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
           .orderBy(['g.voucher_type', 'g.voucher_no']);
         const lines = await rowsOf(query);
         const investing = await investingInvoices(env, column.to, profile);
-        const financial = await investingInvoices(env, column.to, profile, 'financial');
-        const financialSale = await investingInvoices(env, column.to, profile, 'financialSale');
+        const financial = await investingInvoices(
+          env,
+          column.to,
+          profile,
+          'financial',
+        );
+        const financialSale = await investingInvoices(
+          env,
+          column.to,
+          profile,
+          'financialSale',
+        );
         const byVoucher = new Map<string, typeof lines>();
         for (const line of lines) {
           const id = `${str(line.voucher_type)}\u0000${str(line.voucher_no)}`;
@@ -872,13 +1324,21 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
                 // financial investment (25 of Circular 99, 23 of Circular 133); a line on a customer's account that collects the sale of a
                 // financial investment (26, 24). Công báo 1581 + 1582, B03 guidance of those indicators.
                 investing: (() => {
-                  const key = voucherKey(line.against_voucher_type, line.against_voucher);
-                  const category = codeOf(env.categories.get(account.id) ?? null);
+                  const key = voucherKey(
+                    line.against_voucher_type,
+                    line.against_voucher,
+                  );
+                  const category = codeOf(
+                    env.categories.get(account.id) ?? null,
+                  );
                   if (category === profile.supplierPayable) {
                     if (investing.has(key)) return '21';
                     if (financial.has(key)) return profile.financialOut;
                   }
-                  if (category === profile.customerReceivable && financialSale.has(key))
+                  if (
+                    category === profile.customerReceivable &&
+                    financialSale.has(key)
+                  )
                     return profile.financialIn;
                   return null;
                 })(),
@@ -904,8 +1364,18 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
           ): string | null => {
             if (disposal) return '22';
             // Money paid to a supplier for an investing invoice: indicator 21 (Công báo 1581 + 1582 tr. 26, "trả nợ người bán ... mua sắm, đầu tư XDCB").
-            if (investing && direction === (investing === profile.financialIn ? 'in' : 'out'))
+            if (
+              investing &&
+              direction === (investing === profile.financialIn ? 'in' : 'out')
+            )
               return investing;
+            // A preferred share classed as a debt (41112 of Circular 99, 4111 of Circular 133, marked on the account): its money is borrowing, 33 and 34.
+            if (termOf(terms, a.id).liabilityClass)
+              return direction === 'in' ? '33' : '34';
+            // An account marked with a cash flow role (cashFlowRole: interest, investing, financing): its payments are that line, before any rule
+            // that names the account by number (335 is code 02, a 335 detail account marked "interest" is code 04).
+            const role = termOf(terms, a.id).cashFlowRole;
+            if (role && direction === 'out') return profile.roleIndicator[role];
             for (const rule of profile.rules)
               if (
                 rule.direction === direction &&
@@ -993,6 +1463,15 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
             }
           }
         }
+        await offsetFlows(
+          env,
+          profile,
+          column,
+          cashIds,
+          investing,
+          financial,
+          totals,
+        );
       }
       return perColumn;
     });
@@ -1207,10 +1686,7 @@ export const disposalSplit: CustomSource<z.infer<typeof disposalSplitSchema>> =
         .map((a) => a.id);
       const read = await movementOf(env, {
         family: 'pl',
-        counter: [
-          ...byNumber(env, ['911']).map((a) => a.id),
-          ...counterIds,
-        ],
+        counter: [...byNumber(env, ['911']).map((a) => a.id), ...counterIds],
         excludeRevaluation: false,
       });
       const accounts = env.leavesOf(params.categories);
@@ -1320,7 +1796,8 @@ export const disposalSplit: CustomSource<z.infer<typeof disposalSplitSchema>> =
         for (const line of lines) {
           groups.set(line.key, (groups.get(line.key) ?? 0) + line.nets[at]);
           // A line of an asset that is not in a disposal voucher is in `base` as an ordinary movement: it moves to its group.
-          if (!line.disposal && ids.has(line.account)) base -= sign * line.nets[at];
+          if (!line.disposal && ids.has(line.account))
+            base -= sign * line.nets[at];
         }
         for (const net of groups.values()) part += Math.max(sign * net, 0);
         out[column.key] = { value: env.round(base + part) };
@@ -1382,7 +1859,8 @@ export const fxSplit: CustomSource<z.infer<typeof fxSplitSchema>> = {
         params.kind === 'income'
           ? sum(non, income, column.key, 1)
           : sum(non, expense, column.key, -1);
-      const part = params.kind === 'income' ? Math.max(net, 0) : Math.max(-net, 0);
+      const part =
+        params.kind === 'income' ? Math.max(net, 0) : Math.max(-net, 0);
       out[column.key] = { value: env.round(base + part) };
     }
     return out;

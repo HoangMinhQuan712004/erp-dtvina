@@ -47,6 +47,12 @@ export interface FlowProfile {
   readonly customerReceivable: string;
   readonly financialOut: string;
   readonly financialIn: string;
+  /** The indicator an account marked with each cash flow role pays into (B03: lãi vay, đầu tư, tài chính). */
+  readonly roleIndicator: Readonly<
+    Record<'interest' | 'investing' | 'financing', string>
+  >;
+  /** Number prefixes of the loan accounts: a loan paid straight to a supplier is code 33 in and 21 (or 02) out. */
+  readonly loanAccounts: readonly string[];
   /** Counter categories of the disposal gain or loss. */
   readonly disposalCounter: readonly string[];
   /** The name of the B02 template whose `ms_50` is the profit before tax. */
@@ -128,6 +134,8 @@ const TT99_PROFILE: FlowProfile = {
   investingAssets: ['TT99-222', 'TT99-228', 'TT99-241', 'TT99-252'],
   financialInvestments: ['TT99-261', 'TT99-262', 'TT99-263'],
   customerReceivable: 'TT99-131',
+  loanAccounts: ['3411', '343'],
+  roleIndicator: { interest: '04', investing: '21', financing: '36' },
   financialOut: '25',
   financialIn: '26',
   disposalCounter: [
@@ -202,6 +210,8 @@ const TT133_PROFILE: FlowProfile = {
   investingAssets: ['TT133-221', 'TT133-231', 'TT133-240'],
   financialInvestments: ['TT133-123', 'TT133-251', 'TT133-253'],
   customerReceivable: 'TT133-131',
+  loanAccounts: ['3411'],
+  roleIndicator: { interest: '04', investing: '21', financing: '35' },
   financialOut: '23',
   financialIn: '24',
   disposalCounter: [

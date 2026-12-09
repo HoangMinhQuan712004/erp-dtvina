@@ -260,7 +260,9 @@ export interface TemplateResult {
     readonly datasets: readonly { name: string; values: (number | null)[] }[];
   };
   readonly warnings: readonly {
-    code: 'ACCOUNTING_REPORT_UNASSIGNED_ACCOUNTS';
+    code:
+      | 'ACCOUNTING_REPORT_UNASSIGNED_ACCOUNTS'
+      | 'ACCOUNTING_REPORT_MISSING_TERM_DATA';
     accounts: {
       id: string;
       number: string | null;
@@ -728,6 +730,24 @@ export async function runTemplate(
         code: 'ACCOUNTING_REPORT_UNASSIGNED_ACCOUNTS',
         accounts,
       });
+  }
+  // The accounts a short or long line could not split for lack of term data (cach-lay-so.md 5.4): they stayed on the line of their category.
+  if (run.env.termWarnings.size) {
+    const byId = new Map(run.env.accounts.map((a) => [a.id, a]));
+    warnings.push({
+      code: 'ACCOUNTING_REPORT_MISSING_TERM_DATA',
+      accounts: [...run.env.termWarnings]
+        .map(([id, amount]) => ({
+          id,
+          number: byId.get(id)?.number ?? null,
+          name: byId.get(id)?.name ?? id,
+          amount: roundTo(amount, run.env.precision),
+        }))
+        .filter((a) => Math.abs(a.amount) >= 0.5 / 10 ** run.env.precision)
+        .sort((a, b) => (a.number ?? '').localeCompare(b.number ?? ''))
+        .slice(0, 200),
+    });
+    if (!warnings[warnings.length - 1].accounts.length) warnings.pop();
   }
   // The temporary opening account (type Temporary, 3388 in Circular 99) is a real liability of the circular's chart: its balance sits in
   // indicator 320 and B01 balances with it, so no warning is made here. The tool "Công nợ đầu kỳ" tells the user how much is left on it.

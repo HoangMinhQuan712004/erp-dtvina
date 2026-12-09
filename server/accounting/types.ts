@@ -1,5 +1,8 @@
 import { catalog, choice, field, link, treeOf } from '../catalogs/types.js';
-import { bankAccountNaming, namedByNumberAndName } from '../documents/naming.js';
+import {
+  bankAccountNaming,
+  namedByNumberAndName,
+} from '../documents/naming.js';
 import type { DocumentType } from '../documents/registry.js';
 import { defineDocumentType } from '../documents/registry.js';
 import type { DocumentTone } from '../documents/tone.js';
@@ -62,13 +65,49 @@ const account = catalog(
     balanceMustBe: optionalChoice('balanceMustBe', BALANCE_NAMES.map(camelKey)),
     // The name of the report category (gd2-bao-cao.md 6.6); a ledger account without one inherits its parent's when a report reads it.
     // account.json `include_in_gross`: a profit and loss ledger account (not a group) that the gross profit report counts.
-    includeInGross: field('includeInGross', { type: 'boolean', default: false }),
+    includeInGross: field('includeInGross', {
+      type: 'boolean',
+      default: false,
+    }),
     accountCategory: field('accountCategory', {
       type: 'string',
       maxLength: 255,
     }),
+    // Dữ liệu kỳ hạn và cờ phân loại của báo cáo tài chính (docs/design/accounting-fields/cach-lay-so.md mục 5): nhập trên tài khoản chi tiết công ty tự mở.
+    originalTermMonths: field('originalTermMonths', {
+      type: 'integer',
+      min: 0,
+      max: 1200,
+    }),
+    restrictedUse: field('restrictedUse', { type: 'boolean', default: false }),
+    liabilityClass: field('liabilityClass', {
+      type: 'boolean',
+      default: false,
+    }),
+    // Số hiệu tài khoản tài sản mà khoản dự phòng này lập cho (ví dụ 131, 1281): dự phòng kế thừa kỳ hạn của tài sản đó.
+    provisionFor: field('provisionFor', { type: 'string', maxLength: 32 }),
+    cashFlowRole: optionalChoice('cashFlowRole', [
+      'interest',
+      'investing',
+      'financing',
+    ]),
   },
-  undefined,
+  [
+    {
+      key: 'termSchedule',
+      collection: 'accountTermSchedules',
+      title: 'catalogs.lines.termSchedule',
+      fields: {
+        dueDate: field('dueDate', { type: 'date', required: true }),
+        amount: field('amount', {
+          type: 'decimal',
+          digits: [21, 9],
+          min: 0,
+          required: true,
+        }),
+      },
+    },
+  ],
   treeOf('account', {
     multiRoot: true,
     numberField: 'accountNumber',
@@ -144,8 +183,16 @@ const accountingPeriod = catalog(
   ACCOUNTING_SUBSYSTEM,
   null,
   {
-    startDate: field('startDate', { type: 'date', required: true, filterable: true }),
-    endDate: field('endDate', { type: 'date', required: true, filterable: true }),
+    startDate: field('startDate', {
+      type: 'date',
+      required: true,
+      filterable: true,
+    }),
+    endDate: field('endDate', {
+      type: 'date',
+      required: true,
+      filterable: true,
+    }),
     // `exempted_role`: a role key of the permission system; the one role that still posts in a closed period.
     exemptedRole: field('exemptedRole', { type: 'string', maxLength: 64 }),
   },
@@ -155,7 +202,11 @@ const accountingPeriod = catalog(
       collection: 'accountingPeriodClosedDocuments',
       title: 'catalogs.lines.closedDocuments',
       fields: {
-        documentType: field('documentType', { type: 'string', maxLength: 64, required: true }),
+        documentType: field('documentType', {
+          type: 'string',
+          maxLength: 64,
+          required: true,
+        }),
         closed: field('closed', { type: 'boolean', default: false }),
       },
     },
@@ -301,7 +352,11 @@ const bank = catalog(
           'bankTransactionField',
           BANK_TRANSACTION_FIELDS,
         ),
-        fileField: field('fileField', { type: 'string', maxLength: 255, required: true }),
+        fileField: field('fileField', {
+          type: 'string',
+          maxLength: 255,
+          required: true,
+        }),
       },
     },
   ],
@@ -413,7 +468,10 @@ const bankAccount = catalog(
     // column is the table's).
     accountType: link('bankAccountType', { key: 'accountType' }),
     accountSubtype: link('bankAccountSubtype', { key: 'accountSubtype' }),
-    statementPassword: field('statementPassword', { type: 'string', maxLength: 140 }),
+    statementPassword: field('statementPassword', {
+      type: 'string',
+      maxLength: 140,
+    }),
   },
   undefined,
   undefined,

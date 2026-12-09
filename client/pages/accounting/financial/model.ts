@@ -131,7 +131,8 @@ export interface TemplateRow {
 
 export interface TemplateWarning {
   readonly code:
-    'ACCOUNTING_REPORT_UNASSIGNED_ACCOUNTS';
+    | 'ACCOUNTING_REPORT_UNASSIGNED_ACCOUNTS'
+    | 'ACCOUNTING_REPORT_MISSING_TERM_DATA';
   readonly accounts: readonly {
     readonly id: string;
     readonly number: string | null;

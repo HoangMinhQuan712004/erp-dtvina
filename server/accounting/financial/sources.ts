@@ -149,6 +149,8 @@ export class RunEnv {
   private readonly memo = new Map<string, Promise<unknown>>();
   /** The number of statements the run has made (the performance test counts them). */
   statements = 0;
+  /** The accounts a term line could not place for lack of data (account id → amount): the screen warns about them (main column only). */
+  readonly termWarnings = new Map<string, number>();
   /**
    * Set for the Circular 99 cash flow statements (B03): a voucher flagged as an opening one and dated inside the period is part of the
    * opening cash and is no cash flow, so an opening balance counts it and a movement leaves it out.

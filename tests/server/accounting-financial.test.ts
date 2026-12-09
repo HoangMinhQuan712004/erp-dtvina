@@ -505,7 +505,10 @@ test('B03: an opening voucher dated inside the period is opening cash, not a cas
     ok(w.plain, 'tt99/b03', { method, filters: FISCAL });
   const b01 = async () =>
     ok(w.plain, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } });
-  const before = { indirect: await flows('indirect'), direct: await flows('direct') };
+  const before = {
+    indirect: await flows('indirect'),
+    direct: await flows('direct'),
+  };
   const beforeSheet = await b01();
   // The opening balances of a company that starts in the middle of the year: cash and a receivable against the temporary account 3388.
   await voucher(
@@ -528,7 +531,9 @@ test('B03: an opening voucher dated inside the period is opening cash, not a cas
       gap: (valueOf(result, 'ms_70') ?? 0) - (valueOf(sheet, 'ms_110') ?? 0),
     }).toEqual({
       method,
-      gap: (valueOf(before[method], 'ms_70') ?? 0) - (valueOf(beforeSheet, 'ms_110') ?? 0),
+      gap:
+        (valueOf(before[method], 'ms_70') ?? 0) -
+        (valueOf(beforeSheet, 'ms_110') ?? 0),
     });
     expect(valueOf(result, 'ms_60')).toBe(
       (valueOf(before[method], 'ms_60') ?? 0) + 500_000,
@@ -580,8 +585,12 @@ test('B03: a fixed asset bought on credit and then paid is investing in both met
     expect(gapOf(bought[method], bought.sheet)).toBe(
       gapOf(start[method], start.sheet),
     );
-  expect(valueOf(bought.indirect, 'ms_11')).toBe(valueOf(start.indirect, 'ms_11'));
-  expect(valueOf(bought.indirect, 'ms_21')).toBe(valueOf(start.indirect, 'ms_21'));
+  expect(valueOf(bought.indirect, 'ms_11')).toBe(
+    valueOf(start.indirect, 'ms_11'),
+  );
+  expect(valueOf(bought.indirect, 'ms_21')).toBe(
+    valueOf(start.indirect, 'ms_21'),
+  );
 
   // 2. The payment: Nợ 331 / Có 111, against the invoice. 21 takes it in both methods, the operating lines do not move.
   await voucher(
@@ -606,7 +615,9 @@ test('B03: a fixed asset bought on credit and then paid is investing in both met
       (valueOf(start[method], 'ms_70') ?? 0) - AMOUNT,
     );
   }
-  expect(valueOf(paid.indirect, 'ms_11')).toBe(valueOf(start.indirect, 'ms_11'));
+  expect(valueOf(paid.indirect, 'ms_11')).toBe(
+    valueOf(start.indirect, 'ms_11'),
+  );
   expect(valueOf(paid.direct, 'ms_02')).toBe(valueOf(start.direct, 'ms_02'));
   // Put the ledger back for the other tests.
   await voucher(w, `${YEAR}-12-15`, 'journalEntry', [
@@ -688,8 +699,13 @@ test('R1 to R3 by the account tree: balance sheet totals, provisional profit, an
   const flow = await ok(w.plain, 'cashFlow', FISCAL);
   expect(flow.report).toBe('cashFlow');
   // cash_flow.py:494-510: headers and section totals and the net change, then `datasets[:-2]` drops the last two (the financing total and the net change).
-  expect(flow.chart.datasets.map((d: { name: string }) => d.name)).toHaveLength(5);
-  const flowOpen = await ok(w.plain, 'cashFlow', { ...FISCAL, showOpeningAndClosingBalance: true });
+  expect(flow.chart.datasets.map((d: { name: string }) => d.name)).toHaveLength(
+    5,
+  );
+  const flowOpen = await ok(w.plain, 'cashFlow', {
+    ...FISCAL,
+    showOpeningAndClosingBalance: true,
+  });
   // ... and with the opening and closing balance the list is six headers/totals + net change + opening + net change + closing, minus two.
   expect(flowOpen.chart.datasets).toHaveLength(8);
   // Two columns of a monthly range: the periods are the months.
@@ -718,14 +734,17 @@ test('gross and net profit split the account tree by the "Include in gross" box,
   // Nothing is ticked yet: ERPNext puts every account under the net profit and the gross block stays empty.
   const before = await ok(w.plain, 'grossNet', FISCAL);
   expect(before.report).toBe('grossNet');
-  expect(before.rows.some((row: any) => row.kind === 'grossProfit')).toBe(false);
+  expect(before.rows.some((row: any) => row.kind === 'grossProfit')).toBe(
+    false,
+  );
   const netBefore = before.rows.find((row: any) => row.kind === 'netProfit');
   const revenue = (result: any) =>
     result.rows.find((row: any) => row.account === w.acc['511']).total;
   const expenseOf = (result: any) =>
     result.rows.find((row: any) => row.account === w.acc['632']).total;
   try {
-    await w.knex('accounts')
+    await w
+      .knex('accounts')
       .where({ id: w.acc['511'] })
       .update({ include_in_gross: true });
     const after = await ok(w.plain, 'grossNet', FISCAL);
@@ -758,7 +777,8 @@ test('gross and net profit split the account tree by the "Include in gross" box,
     expect(monthly.columns).toHaveLength(3);
     expect(w.none && (await post(w.none, 'grossNet', FISCAL)).status).toBe(403);
   } finally {
-    await w.knex('accounts')
+    await w
+      .knex('accounts')
       .where({ id: w.acc['511'] })
       .update({ include_in_gross: false });
   }
@@ -822,10 +842,19 @@ test('a prepared report is stored and opened again as it was, rebuilt, deleted a
     row(stored.body.data).total! + 50_000,
   );
   // ERPNext keeps no lock and no comparison of prepared reports.
-  expect([404, 405]).toContain((await post(w.admin, `runs/${created.id}/lock`)).status);
-  expect([404, 405]).toContain((await post(w.admin, `runs/${created.id}/unlock`)).status);
+  expect([404, 405]).toContain(
+    (await post(w.admin, `runs/${created.id}/lock`)).status,
+  );
+  expect([404, 405]).toContain(
+    (await post(w.admin, `runs/${created.id}/unlock`)).status,
+  );
   expect(
-    (await call(w.plain, `${BASE}/runs/${created.id}/compare/${again.body.data.id}`)).status,
+    (
+      await call(
+        w.plain,
+        `${BASE}/runs/${created.id}/compare/${again.body.data.id}`,
+      )
+    ).status,
   ).toBe(404);
   // The old ones are deleted after thirty days (`PreparedReport.clear_old_logs(days=30)`), the new ones are not.
   await w
@@ -834,7 +863,9 @@ test('a prepared report is stored and opened again as it was, rebuilt, deleted a
     .update({ created_at: new Date(Date.now() - 31 * 24 * 60 * 60 * 1000) });
   expect(await service.purge()).toBe(1);
   expect((await call(w.plain, `${BASE}/runs/${created.id}`)).status).toBe(404);
-  expect((await call(w.plain, `${BASE}/runs/${again.body.data.id}`)).status).toBe(200);
+  expect(
+    (await call(w.plain, `${BASE}/runs/${again.body.data.id}`)).status,
+  ).toBe(200);
   // A run can always be deleted.
   const removed = await call(
     w.plain,
@@ -883,7 +914,9 @@ test('a report that takes long becomes a prepared report: a read answers 409, a 
   expect(refused.body.error?.reason).toBe('ACCOUNTING_REPORT_PREPARED');
   // The other reports are not held back, and neither is a read that asks to ignore the switch.
   expect((await post(w.plain, 'profitAndLoss', FISCAL)).status).toBe(200);
-  expect((await post(w.plain, 'balanceSheet?ignorePrepared=true', FISCAL)).status).toBe(200);
+  expect(
+    (await post(w.plain, 'balanceSheet?ignorePrepared=true', FISCAL)).status,
+  ).toBe(200);
   // The same statement as a run is taken by a sweep and finishes.
   const created = await ok(w.plain, 'runs', {
     report: 'balanceSheet',
@@ -927,20 +960,39 @@ test('a report saved from a report (ERPNext Custom Report): site-wide, the same 
 }) => {
   const w = await world(app, testApp);
   const base = 'accounting.reports.balanceSheet';
-  const save = (session: Session, name: string, filters: string, report = base) =>
+  const save = (
+    session: Session,
+    name: string,
+    filters: string,
+    report = base,
+  ) =>
     call(session, '/accounting/customReports', send({ report, name, filters }));
   const list = (session: Session, report: string) =>
-    call(session, `/accounting/customReports?report=${encodeURIComponent(report)}`);
+    call(
+      session,
+      `/accounting/customReports?report=${encodeURIComponent(report)}`,
+    );
   const first = await save(w.plain, '[e2e] Quý 1', 'periodicity=quarterly');
   expect(first.status).toBe(200);
   expect(first.body.data).toMatchObject({ name: '[e2e] Quý 1', created: true });
   // The same name is updated, not made twice (`save_report` finds the report by its name).
   const again = await save(w.plain, '[e2e] Quý 1', 'periodicity=monthly');
-  expect(again.body.data).toMatchObject({ created: false, id: first.body.data.id });
-  await save(w.plain, '[e2e] Khác', 'accumulatedValues=1', 'accounting.reports.profitAndLoss');
+  expect(again.body.data).toMatchObject({
+    created: false,
+    id: first.body.data.id,
+  });
+  await save(
+    w.plain,
+    '[e2e] Khác',
+    'accumulatedValues=1',
+    'accounting.reports.profitAndLoss',
+  );
   const related = await list(w.plain, base);
   expect(related.body.data).toEqual([
-    expect.objectContaining({ name: '[e2e] Quý 1', filters: 'periodicity=monthly' }),
+    expect.objectContaining({
+      name: '[e2e] Quý 1',
+      filters: 'periodicity=monthly',
+    }),
   ]);
   // Another person who may view the reports sees it too: it is the site's, not the person's.
   expect((await list(w.admin, base)).body.data).toHaveLength(1);
@@ -950,7 +1002,10 @@ test('a report saved from a report (ERPNext Custom Report): site-wide, the same 
   // A report key that is not a report screen is refused.
   expect((await save(w.plain, 'y', 'a=1', 'users')).status).toBe(400);
   expect((await call(w.plain, '/accounting/customReports')).status).toBe(400);
-  await w.knex('accounting_custom_reports').where('name', 'like', '[e2e]%').delete();
+  await w
+    .knex('accounting_custom_reports')
+    .where('name', 'like', '[e2e]%')
+    .delete();
 });
 
 /**
@@ -1138,14 +1193,30 @@ test('the statements take "Currency" and "Group by Dimension" as ERPNext does (F
   };
   const north = await centre('[e2e] Bắc');
   const south = await centre('[e2e] Nam');
-  await w.knex('gl_entries').where({ voucher_type: 'salesInvoice' }).update({ cost_center: north });
-  await w.knex('gl_entries').where({ voucher_type: 'paymentEntry' }).update({ cost_center: south });
+  await w
+    .knex('gl_entries')
+    .where({ voucher_type: 'salesInvoice' })
+    .update({ cost_center: north });
+  await w
+    .knex('gl_entries')
+    .where({ voucher_type: 'paymentEntry' })
+    .update({ cost_center: south });
   // A line with no cost centre is in no column, so every line gets one for the columns to add up to the whole.
-  await w.knex('gl_entries').whereNull('cost_center').update({ cost_center: north });
+  await w
+    .knex('gl_entries')
+    .whereNull('cost_center')
+    .update({ cost_center: north });
   const plain = await ok(w.plain, 'profitAndLoss', FISCAL);
-  const grouped = await ok(w.plain, 'profitAndLoss', { ...FISCAL, groupByDimension: 'costCenter' });
+  const grouped = await ok(w.plain, 'profitAndLoss', {
+    ...FISCAL,
+    groupByDimension: 'costCenter',
+  });
   // The columns are the values times the periods, "<value> - <period>", in name order (financial_statements.py:get_dimension_period_list).
-  expect(grouped.columns.every((c: { label: string; dimension?: string }) => c.label.startsWith(`${c.dimension} - `))).toBe(true);
+  expect(
+    grouped.columns.every((c: { label: string; dimension?: string }) =>
+      c.label.startsWith(`${c.dimension} - `),
+    ),
+  ).toBe(true);
   expect(grouped.unsupported).toEqual([]);
   // The values are the records of the catalog (`get_dimension_values`), not the values the ledger holds: a leaf with no line has its
   // column, a group has none, and the columns come in name order.
@@ -1153,51 +1224,112 @@ test('the statements take "Currency" and "Group by Dimension" as ERPNext does (F
     data.columns.filter((c) => c.label.startsWith('[e2e]')).map((c) => c.label);
   expect(mine(grouped)).toHaveLength(2);
   const west = await centre('[e2e] Tây');
-  const catalog = await ok(w.plain, 'profitAndLoss', { ...FISCAL, groupByDimension: 'costCenter' });
+  const catalog = await ok(w.plain, 'profitAndLoss', {
+    ...FISCAL,
+    groupByDimension: 'costCenter',
+  });
   expect(mine(catalog)).toHaveLength(3);
-  expect(catalog.columns.some((c: { dimension?: string }) => c.dimension === root.id)).toBe(false);
-  const names = catalog.columns.map((c: { dimension?: string }) => c.dimension as string);
+  expect(
+    catalog.columns.some(
+      (c: { dimension?: string }) => c.dimension === root.id,
+    ),
+  ).toBe(false);
+  const names = catalog.columns.map(
+    (c: { dimension?: string }) => c.dimension as string,
+  );
   expect(names).toEqual([...names].sort());
-  const empty = catalog.rows.find((row: { kind: string; label: string }) => row.kind === 'total' && row.label === 'Total Income (Credit)');
-  const westKey = catalog.columns.find((c: { dimension?: string }) => c.dimension === '[e2e] Tây').key as string;
+  const empty = catalog.rows.find(
+    (row: { kind: string; label: string }) =>
+      row.kind === 'total' && row.label === 'Total Income (Credit)',
+  );
+  const westKey = catalog.columns.find(
+    (c: { dimension?: string }) => c.dimension === '[e2e] Tây',
+  ).key as string;
   expect(empty.values[westKey] ?? 0).toBe(0);
   // A value the person picked narrows them, and a group picked brings the leaves below it.
-  const narrowed = await ok(w.plain, 'profitAndLoss', { ...FISCAL, groupByDimension: 'costCenter', costCenters: [north] });
-  expect(narrowed.columns.map((c: { dimension?: string }) => c.dimension)).toEqual(['[e2e] Bắc']);
-  const below = await ok(w.plain, 'profitAndLoss', { ...FISCAL, groupByDimension: 'costCenter', costCenters: [root.id] });
+  const narrowed = await ok(w.plain, 'profitAndLoss', {
+    ...FISCAL,
+    groupByDimension: 'costCenter',
+    costCenters: [north],
+  });
+  expect(
+    narrowed.columns.map((c: { dimension?: string }) => c.dimension),
+  ).toEqual(['[e2e] Bắc']);
+  const below = await ok(w.plain, 'profitAndLoss', {
+    ...FISCAL,
+    groupByDimension: 'costCenter',
+    costCenters: [root.id],
+  });
   expect(mine(below)).toHaveLength(3);
   expect(west).toBeTruthy();
-  const income = (data: { rows: { kind: string; label: string; total: number | null }[] }) =>
-    data.rows.find((row) => row.kind === 'total' && row.label === 'Total Income (Credit)');
+  const income = (data: {
+    rows: { kind: string; label: string; total: number | null }[];
+  }) =>
+    data.rows.find(
+      (row) => row.kind === 'total' && row.label === 'Total Income (Credit)',
+    );
   expect(income(grouped)?.total).toBe(income(plain)?.total);
   // No rate yet: ERPNext refuses with "Unable to find exchange rate".
-  const missing = await post(w.plain, 'profitAndLoss', { ...FISCAL, presentationCurrency: 'USD' });
+  const missing = await post(w.plain, 'profitAndLoss', {
+    ...FISCAL,
+    presentationCurrency: 'USD',
+  });
   expect(missing.status).toBe(400);
-  expect(missing.body.error?.reason).toBe('ACCOUNTING_REPORT_EXCHANGE_RATE_MISSING');
+  expect(missing.body.error?.reason).toBe(
+    'ACCOUNTING_REPORT_EXCHANGE_RATE_MISSING',
+  );
   // USD is in the catalog but switched off until the books use it.
   const usd = await connectionOf(app)
     .query.selectFrom('currencies')
     .select(['id'])
     .where('name', '=', 'USD')
     .executeTakeFirstOrThrow<{ id: string }>();
-  expect((await call(w.admin, `/documents/currency/records/${usd.id}/active`, send({ active: true }, 'PUT'))).status).toBe(204);
+  expect(
+    (
+      await call(
+        w.admin,
+        `/documents/currency/records/${usd.id}/active`,
+        send({ active: true }, 'PUT'),
+      )
+    ).status,
+  ).toBe(204);
   expect(
     (
       await call(
         w.admin,
         '/documents/currencyExchange/records',
-        send({ values: { date: `${YEAR}-06-01`, fromCurrency: 'USD', toCurrency: 'VND', exchangeRate: 25_000 } }),
+        send({
+          values: {
+            date: `${YEAR}-06-01`,
+            fromCurrency: 'USD',
+            toCurrency: 'VND',
+            exchangeRate: 25_000,
+          },
+        }),
       )
     ).status,
   ).toBe(201);
-  const dollars = await ok(w.plain, 'profitAndLoss', { ...FISCAL, presentationCurrency: 'USD' });
+  const dollars = await ok(w.plain, 'profitAndLoss', {
+    ...FISCAL,
+    presentationCurrency: 'USD',
+  });
   expect(dollars.currency).toBe('USD');
-  expect(income(dollars)?.total).toBeCloseTo((income(plain)?.total ?? 0) / 25_000, 2);
+  expect(income(dollars)?.total).toBeCloseTo(
+    (income(plain)?.total ?? 0) / 25_000,
+    2,
+  );
   // Each ledger line is converted before it is added (`convert_to_presentation_currency`): the figures of the group above are the
   // sum of the lines below it, and the grouped columns still add up to the whole in the other currency.
-  const dollarsByCentre = await ok(w.plain, 'profitAndLoss', { ...FISCAL, groupByDimension: 'costCenter', presentationCurrency: 'USD' });
+  const dollarsByCentre = await ok(w.plain, 'profitAndLoss', {
+    ...FISCAL,
+    groupByDimension: 'costCenter',
+    presentationCurrency: 'USD',
+  });
   expect(dollarsByCentre.currency).toBe('USD');
-  expect(income(dollarsByCentre)?.total).toBeCloseTo(income(dollars)?.total ?? 0, 2);
+  expect(income(dollarsByCentre)?.total).toBeCloseTo(
+    income(dollars)?.total ?? 0,
+    2,
+  );
 });
 
 test('the seeded categories and report templates are named by their name field, their code is that name (ERPNext autoname field:)', async ({
@@ -1240,10 +1372,12 @@ test('the 16 accounts the circular gives one side only cannot receive the opposi
   expect(ONE_SIDED).toHaveLength(16);
   const wrong: string[] = [];
   for (const { number, side } of ONE_SIDED) {
-    const stored = (await w.knex('accounts')
+    const stored = (await w
+      .knex('accounts')
       .where('account_number', number)
       .first()) as { balance_must_be: string | null };
-    if (stored.balance_must_be !== side) wrong.push(`${number} stored ${stored.balance_must_be}`);
+    if (stored.balance_must_be !== side)
+      wrong.push(`${number} stored ${stored.balance_must_be}`);
     // The opposite side: Có on an account that must stay Nợ, Nợ on one that must stay Có.
     const amount = 1_000;
     const mine = (opposite: boolean) => ({
@@ -1271,23 +1405,40 @@ test('the 16 accounts the circular gives one side only cannot receive the opposi
       `/documents/journalEntry/records/${id}/transitions/submit`,
       send({}),
     );
-    if (done.status === 200 || done.body.error?.reason !== 'ACCOUNTING_GL_BALANCE_MUST_BE')
-      wrong.push(`${number} accepted the ${side === 'debit' ? 'credit' : 'debit'} side (${done.status})`);
+    if (
+      done.status === 200 ||
+      done.body.error?.reason !== 'ACCOUNTING_GL_BALANCE_MUST_BE'
+    )
+      wrong.push(
+        `${number} accepted the ${side === 'debit' ? 'credit' : 'debit'} side (${done.status})`,
+      );
   }
   expect(wrong).toEqual([]);
 }, 600_000);
 
-test('B01: a debit balance on 3387 (a detail account of 338) is at code 135 and 280 = 440 still holds', async ({ app, testApp }) => {
+test('B01: a debit balance on 3387 (a detail account of 338) is at code 135 and 280 = 440 still holds', async ({
+  app,
+  testApp,
+}) => {
   const w = await world(app, testApp);
-  const sheet = async () => ok(w.plain, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } });
+  const sheet = async () =>
+    ok(w.plain, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } });
   const before = await sheet();
-  await voucher(w, `${YEAR}-12-15`, 'journalEntry', [['3387', 1_000, 0], ['111', 0, 1_000]]);
+  await voucher(w, `${YEAR}-12-15`, 'journalEntry', [
+    ['3387', 1_000, 0],
+    ['111', 0, 1_000],
+  ]);
   const after = await sheet();
-  expect(valueOf(after, 'ms_135')).toBe((valueOf(before, 'ms_135') ?? 0) + 1_000);
-  expect((valueOf(after, 'ms_280') ?? 0) - (valueOf(after, 'ms_440') ?? 0)).toBe(
-    (valueOf(before, 'ms_280') ?? 0) - (valueOf(before, 'ms_440') ?? 0),
+  expect(valueOf(after, 'ms_135')).toBe(
+    (valueOf(before, 'ms_135') ?? 0) + 1_000,
   );
-  await voucher(w, `${YEAR}-12-15`, 'journalEntry', [['3387', 0, 1_000], ['111', 1_000, 0]]);
+  expect(
+    (valueOf(after, 'ms_280') ?? 0) - (valueOf(after, 'ms_440') ?? 0),
+  ).toBe((valueOf(before, 'ms_280') ?? 0) - (valueOf(before, 'ms_440') ?? 0));
+  await voucher(w, `${YEAR}-12-15`, 'journalEntry', [
+    ['3387', 0, 1_000],
+    ['111', 1_000, 0],
+  ]);
 }, 600_000);
 
 test('B01 stays balanced (280 = 440) when any ledger account of the chart carries a balance on a side it may carry', async ({
@@ -1295,33 +1446,48 @@ test('B01 stays balanced (280 = 440) when any ledger account of the chart carrie
   testApp,
 }) => {
   const w = await world(app, testApp);
-  const leaves = (await w.knex('accounts')
+  const leaves = (await w
+    .knex('accounts')
     .where('is_group', false)
     .whereNotNull('account_number')
     .orderBy('account_number')) as { account_number: string }[];
   const failures: string[] = [];
   // The other tests of the file leave their own vouchers (and a real closing voucher of the first half of the year) in the shared ledger: only a change of the gap counts, and the vouchers are dated after the closing.
-  const first = await ok(w.plain, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } });
-  const gap0 = (valueOf(first, 'ms_280') ?? 0) - (valueOf(first, 'ms_440') ?? 0);
+  const first = await ok(w.plain, 'tt99/b01', {
+    filters: { ...FISCAL, ...AS_AT },
+  });
+  const gap0 =
+    (valueOf(first, 'ms_280') ?? 0) - (valueOf(first, 'ms_440') ?? 0);
   for (const { account_number: number } of leaves) {
     if (number === '111') continue;
     const oneSided = ONE_SIDED.find((row) => row.number === number);
-    const party = number === '131' ? 'customer' : number === '331' ? 'supplier' : undefined;
+    const party =
+      number === '131' ? 'customer' : number === '331' ? 'supplier' : undefined;
     for (const side of ['debit', 'credit'] as const) {
       // The posting refuses the opposite side of these (the test above), so no ledger row can be there.
       if (oneSided && oneSided.side !== side) continue;
       const lines: [string, number, number, ('customer' | 'supplier')?][] =
         side === 'debit'
-          ? [[number, 1_000, 0, party], ['111', 0, 1_000]]
-          : [['111', 1_000, 0], [number, 0, 1_000, party]];
+          ? [
+              [number, 1_000, 0, party],
+              ['111', 0, 1_000],
+            ]
+          : [
+              ['111', 1_000, 0],
+              [number, 0, 1_000, party],
+            ];
       const back = lines.map(
-        ([n, d, c, p]) => [n, c, d, p] as [string, number, number, ('customer' | 'supplier')?],
+        ([n, d, c, p]) =>
+          [n, c, d, p] as [string, number, number, ('customer' | 'supplier')?],
       );
       await voucher(w, `${YEAR}-12-15`, 'journalEntry', lines);
-      const result = await ok(w.plain, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } });
+      const result = await ok(w.plain, 'tt99/b01', {
+        filters: { ...FISCAL, ...AS_AT },
+      });
       const assets = valueOf(result, 'ms_280') ?? 0;
       const sources = valueOf(result, 'ms_440') ?? 0;
-      if (Math.abs(assets - sources - gap0) > 0.01) failures.push(`${number} ${side}`);
+      if (Math.abs(assets - sources - gap0) > 0.01)
+        failures.push(`${number} ${side}`);
       await voucher(w, `${YEAR}-12-15`, 'journalEntry', back);
     }
   }
@@ -1363,14 +1529,18 @@ test('"Cách lấy số" nhóm 1: B02 mã 22/23 lấy chênh lệch tỷ giá th
   ]);
   const after = await sheet();
   const at = (result: Row, code: string): number =>
-    (result.rows as Row[]).some((row) => row.referenceCode === code) ? (valueOf(result, code) ?? 0) : 0;
+    (result.rows as Row[]).some((row) => row.referenceCode === code)
+      ? (valueOf(result, code) ?? 0)
+      : 0;
   const delta = (code: string) => at(after, code) - at(base, code);
   expect(delta('ms_22')).toBe(70_000);
   expect(delta('ms_23')).toBe(0);
   expect(delta('ms_31')).toBe(300_000);
   expect(delta('ms_32')).toBe(400_000);
   // B01 vẫn cân.
-  const bs = await ok(w.plain, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } });
+  const bs = await ok(w.plain, 'tt99/b01', {
+    filters: { ...FISCAL, ...AS_AT },
+  });
   expect(valueOf(bs, 'ms_280')).toBe(valueOf(bs, 'ms_440'));
 }, 600_000);
 
@@ -1379,17 +1549,46 @@ test('"Cách lấy số" nhóm 2 (TT99): quy tắc dòng tiền B03 trực tiế
   testApp,
 }) => {
   const w = await world(app, testApp);
-  const sheet = () => ok(w.plain, 'tt99/b03', { method: 'direct', filters: FISCAL });
+  const sheet = () =>
+    ok(w.plain, 'tt99/b03', { method: 'direct', filters: FISCAL });
   const base = await sheet();
   const at = (r: Row, code: string): number =>
-    (r.rows as Row[]).some((row) => row.referenceCode === code) ? (valueOf(r, code) ?? 0) : 0;
+    (r.rows as Row[]).some((row) => row.referenceCode === code)
+      ? (valueOf(r, code) ?? 0)
+      : 0;
   const day = `${YEAR}-12-22`;
   const made: string[] = [];
-  made.push(await voucher(w, day, 'journalEntry', [['112', 700_000, 0], ['3411', 0, 500_000], ['171', 0, 200_000]]));
-  made.push(await voucher(w, day, 'journalEntry', [['112', 90_000, 0], ['3412', 0, 90_000]]));
-  made.push(await voucher(w, day, 'journalEntry', [['3432', 120_000, 0], ['112', 0, 120_000]]));
-  made.push(await voucher(w, day, 'journalEntry', [['3521', 40_000, 0], ['112', 0, 40_000]]));
-  made.push(await voucher(w, day, 'journalEntry', [['212', 60_000, 0], ['112', 0, 60_000]]));
+  made.push(
+    await voucher(w, day, 'journalEntry', [
+      ['112', 700_000, 0],
+      ['3411', 0, 500_000],
+      ['171', 0, 200_000],
+    ]),
+  );
+  made.push(
+    await voucher(w, day, 'journalEntry', [
+      ['112', 90_000, 0],
+      ['3412', 0, 90_000],
+    ]),
+  );
+  made.push(
+    await voucher(w, day, 'journalEntry', [
+      ['3432', 120_000, 0],
+      ['112', 0, 120_000],
+    ]),
+  );
+  made.push(
+    await voucher(w, day, 'journalEntry', [
+      ['3521', 40_000, 0],
+      ['112', 0, 40_000],
+    ]),
+  );
+  made.push(
+    await voucher(w, day, 'journalEntry', [
+      ['212', 60_000, 0],
+      ['112', 0, 60_000],
+    ]),
+  );
   const after = await sheet();
   const d = (code: string) => at(after, code) - at(base, code);
   expect(d('ms_33')).toBe(700_000);
@@ -1413,17 +1612,47 @@ test('"Cách lấy số" nhóm 1: thu thanh lý ở chứng từ A, chi phí tha
   const w = await world(app, testApp);
   const sheet = () => ok(w.plain, 'tt99/b02', { filters: FISCAL });
   const at = (r: Row, code: string): number =>
-    (r.rows as Row[]).some((row) => row.referenceCode === code) ? (valueOf(r, code) ?? 0) : 0;
+    (r.rows as Row[]).some((row) => row.referenceCode === code)
+      ? (valueOf(r, code) ?? 0)
+      : 0;
   const base = await sheet();
   const day = `${YEAR}-12-23`;
   const asset: [string, string] = ['asset', 'ASSET-X'];
   const made = [
     // A: thu thanh lý 1.000.000 (711), chưa có giá trị còn lại.
-    await voucher(w, day, 'journalEntry', [['112', 1_000_000, 0], ['711', 0, 1_000_000]], { against: asset }),
+    await voucher(
+      w,
+      day,
+      'journalEntry',
+      [
+        ['112', 1_000_000, 0],
+        ['711', 0, 1_000_000],
+      ],
+      { against: asset },
+    ),
     // B: giá trị còn lại 700.000 (811), cùng tài sản.
-    await voucher(w, day, 'journalEntry', [['811', 700_000, 0], ['2141', 100_000, 0], ['211', 0, 800_000]], { against: asset }),
+    await voucher(
+      w,
+      day,
+      'journalEntry',
+      [
+        ['811', 700_000, 0],
+        ['2141', 100_000, 0],
+        ['211', 0, 800_000],
+      ],
+      { against: asset },
+    ),
     // C: chi phí thanh lý 50.000 ở chứng từ khác, cùng tài sản.
-    await voucher(w, day, 'journalEntry', [['811', 50_000, 0], ['111', 0, 50_000]], { against: asset }),
+    await voucher(
+      w,
+      day,
+      'journalEntry',
+      [
+        ['811', 50_000, 0],
+        ['111', 0, 50_000],
+      ],
+      { against: asset },
+    ),
   ];
   const after = await sheet();
   expect(at(after, 'ms_31') - at(base, 'ms_31')).toBe(250_000);
@@ -1439,15 +1668,24 @@ test('"Cách lấy số" nhóm 1: B01 mã 320 nhận số dư Có chi tiết 138
   testApp,
 }) => {
   const w = await world(app, testApp);
-  const sheet = () => ok(w.plain, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } });
+  const sheet = () =>
+    ok(w.plain, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } });
   const at = (r: Row, code: string): number =>
-    (r.rows as Row[]).some((row) => row.referenceCode === code) ? (valueOf(r, code) ?? 0) : 0;
+    (r.rows as Row[]).some((row) => row.referenceCode === code)
+      ? (valueOf(r, code) ?? 0)
+      : 0;
   const base = await sheet();
-  const no = await voucher(w, `${YEAR}-12-24`, 'journalEntry', [['111', 4_000, 0], ['1381', 0, 3_000], ['1383', 0, 1_000]]);
+  const no = await voucher(w, `${YEAR}-12-24`, 'journalEntry', [
+    ['111', 4_000, 0],
+    ['1381', 0, 3_000],
+    ['1383', 0, 1_000],
+  ]);
   const after = await sheet();
   expect(at(after, 'ms_320') - at(base, 'ms_320')).toBe(4_000);
   expect(at(after, 'ms_137') - at(base, 'ms_137')).toBe(0);
-  expect(valueOf(after, 'ms_280') - valueOf(after, 'ms_440')).toBe(valueOf(base, 'ms_280') - valueOf(base, 'ms_440'));
+  expect(valueOf(after, 'ms_280') - valueOf(after, 'ms_440')).toBe(
+    valueOf(base, 'ms_280') - valueOf(base, 'ms_440'),
+  );
   await w.knex('gl_entries').where('voucher_no', no).del();
 }, 600_000);
 
@@ -1456,14 +1694,23 @@ test('"Cách lấy số" nhóm 2: B03 gián tiếp mã 09 lấy 331 dư Nợ (tr
   testApp,
 }) => {
   const w = await world(app, testApp);
-  const sheet = () => ok(w.plain, 'tt99/b03', { method: 'indirect', filters: FISCAL });
+  const sheet = () =>
+    ok(w.plain, 'tt99/b03', { method: 'indirect', filters: FISCAL });
   const at = (r: Row, code: string): number =>
-    (r.rows as Row[]).some((row) => row.referenceCode === code) ? (valueOf(r, code) ?? 0) : 0;
+    (r.rows as Row[]).some((row) => row.referenceCode === code)
+      ? (valueOf(r, code) ?? 0)
+      : 0;
   const base = await sheet();
   const day = `${YEAR}-12-26`;
   // Trả trước người bán 300.000 (331 dư Nợ) và người mua trả trước 200.000 (131 dư Có): mỗi số vào đúng dòng của hướng dẫn.
-  const a = await voucher(w, day, 'paymentEntry', [['331', 300_000, 0, 'supplier'], ['112', 0, 300_000]]);
-  const b = await voucher(w, day, 'paymentEntry', [['112', 200_000, 0], ['131', 0, 200_000, 'customer']]);
+  const a = await voucher(w, day, 'paymentEntry', [
+    ['331', 300_000, 0, 'supplier'],
+    ['112', 0, 300_000],
+  ]);
+  const b = await voucher(w, day, 'paymentEntry', [
+    ['112', 200_000, 0],
+    ['131', 0, 200_000, 'customer'],
+  ]);
   const after = await sheet();
   const d = (code: string) => at(after, code) - at(base, code);
   expect(d('ms_09')).toBe(-300_000); // an increase of receivables lowers the cash
@@ -1477,18 +1724,46 @@ test('"Cách lấy số" nhóm 2: trả tiền người bán khoản đầu tư 
   testApp,
 }) => {
   const w = await world(app, testApp);
-  const direct = () => ok(w.plain, 'tt99/b03', { method: 'direct', filters: FISCAL });
-  const indirect = () => ok(w.plain, 'tt99/b03', { method: 'indirect', filters: FISCAL });
+  const direct = () =>
+    ok(w.plain, 'tt99/b03', { method: 'direct', filters: FISCAL });
+  const indirect = () =>
+    ok(w.plain, 'tt99/b03', { method: 'indirect', filters: FISCAL });
   const at = (r: Row, code: string): number =>
-    (r.rows as Row[]).some((row) => row.referenceCode === code) ? (valueOf(r, code) ?? 0) : 0;
+    (r.rows as Row[]).some((row) => row.referenceCode === code)
+      ? (valueOf(r, code) ?? 0)
+      : 0;
   const base = await direct();
   const baseIndirect = await indirect();
   const day = `${YEAR}-12-27`;
   // Mua cổ phiếu (2281 góp vốn) 400.000 chịu người bán, trả bằng tiền sau đó; bán khoản đầu tư (2281) 150.000 cho khách hàng chịu, khách trả sau.
-  const buy = await voucher(w, day, 'journalEntry', [['2281', 400_000, 0], ['331', 0, 400_000, 'supplier']]);
-  const pay = await voucher(w, day, 'paymentEntry', [['331', 400_000, 0, 'supplier'], ['112', 0, 400_000]], { against: ['journalEntry', buy] });
-  const sell = await voucher(w, day, 'journalEntry', [['131', 150_000, 0, 'customer'], ['2281', 0, 150_000]]);
-  const collect = await voucher(w, day, 'paymentEntry', [['112', 150_000, 0], ['131', 0, 150_000, 'customer']], { against: ['journalEntry', sell] });
+  const buy = await voucher(w, day, 'journalEntry', [
+    ['2281', 400_000, 0],
+    ['331', 0, 400_000, 'supplier'],
+  ]);
+  const pay = await voucher(
+    w,
+    day,
+    'paymentEntry',
+    [
+      ['331', 400_000, 0, 'supplier'],
+      ['112', 0, 400_000],
+    ],
+    { against: ['journalEntry', buy] },
+  );
+  const sell = await voucher(w, day, 'journalEntry', [
+    ['131', 150_000, 0, 'customer'],
+    ['2281', 0, 150_000],
+  ]);
+  const collect = await voucher(
+    w,
+    day,
+    'paymentEntry',
+    [
+      ['112', 150_000, 0],
+      ['131', 0, 150_000, 'customer'],
+    ],
+    { against: ['journalEntry', sell] },
+  );
   const after = await direct();
   const d = (code: string) => at(after, code) - at(base, code);
   expect(d('ms_25')).toBe(-400_000);
@@ -1499,6 +1774,153 @@ test('"Cách lấy số" nhóm 2: trả tiền người bán khoản đầu tư 
   const afterIndirect = await indirect();
   expect(at(afterIndirect, 'ms_09') - at(baseIndirect, 'ms_09')).toBe(0);
   expect(at(afterIndirect, 'ms_11') - at(baseIndirect, 'ms_11')).toBe(0);
-  await w.knex('payment_ledger_entries').whereIn('voucher_no', [buy, pay, sell, collect]).del();
-  await w.knex('gl_entries').whereIn('voucher_no', [buy, pay, sell, collect]).del();
+  await w
+    .knex('payment_ledger_entries')
+    .whereIn('voucher_no', [buy, pay, sell, collect])
+    .del();
+  await w
+    .knex('gl_entries')
+    .whereIn('voucher_no', [buy, pay, sell, collect])
+    .del();
+}, 600_000);
+
+test('"Cách lấy số" nhóm 2: lãi vay trả qua 335 đặt vai trò "lãi vay" vào mã 04; 242 đặt vai trò "đầu tư" vào mã 21; 41112 phân loại nợ vào mã 33/34; B01 giữ nhóm của tài khoản', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const direct = () =>
+    ok(w.plain, 'tt99/b03', { method: 'direct', filters: FISCAL });
+  const balance = () =>
+    ok(w.plain, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } });
+  const at = (r: Row, code: string): number =>
+    (r.rows as Row[]).some((row) => row.referenceCode === code)
+      ? (valueOf(r, code) ?? 0)
+      : 0;
+  const day = `${YEAR}-12-26`;
+  const base = await direct();
+  const baseB01 = await balance();
+  // Chi trả lãi vay phải trả (Nợ 335, Có 112), tiền thuê đất trả một lần (Nợ 242, Có 112), phát hành cổ phiếu ưu đãi (Nợ 112, Có 41112) rồi mua lại một phần.
+  const interest = await voucher(w, day, 'journalEntry', [
+    ['335', 70_000, 0],
+    ['112', 0, 70_000],
+  ]);
+  const land = await voucher(w, day, 'journalEntry', [
+    ['242', 90_000, 0],
+    ['112', 0, 90_000],
+  ]);
+  const issue = await voucher(w, day, 'journalEntry', [
+    ['112', 300_000, 0],
+    ['41112', 0, 300_000],
+  ]);
+  const buyback = await voucher(w, day, 'journalEntry', [
+    ['41112', 50_000, 0],
+    ['112', 0, 50_000],
+  ]);
+  const plain = await direct();
+  const d = (r: Row, code: string) => at(r, code) - at(base, code);
+  // Chưa đánh dấu: 335 là chi phí phải trả (mã 02), 242 là chi cho hoạt động kinh doanh (mã 07), 41112 là vốn chủ sở hữu (mã 31, 32).
+  expect(d(plain, 'ms_04')).toBe(0);
+  expect(d(plain, 'ms_21')).toBe(0);
+  expect(d(plain, 'ms_33')).toBe(0);
+  expect(d(plain, 'ms_31')).toBe(300_000);
+  await w
+    .knex('accounts')
+    .where('id', w.acc['335'])
+    .update({ cash_flow_role: 'interest' });
+  await w
+    .knex('accounts')
+    .where('id', w.acc['242'])
+    .update({ cash_flow_role: 'investing' });
+  await w
+    .knex('accounts')
+    .where('id', w.acc['41112'])
+    .update({ liability_class: true });
+  try {
+    const marked = await direct();
+    expect(d(marked, 'ms_04')).toBe(-70_000);
+    expect(d(marked, 'ms_21')).toBe(-90_000);
+    expect(d(marked, 'ms_33')).toBe(300_000);
+    expect(d(marked, 'ms_34')).toBe(-50_000);
+    expect(d(marked, 'ms_31')).toBe(0);
+    expect(d(marked, 'ms_32')).toBe(0);
+    expect(valueOf(marked, 'check_cash')).toBe(0);
+    // B01 đọc tài khoản theo nhóm của nó: mã 161 nhận 242 như trước khi đặt vai trò.
+    const b01 = await balance();
+    expect(at(b01, 'ms_161')).toBe(at(baseB01, 'ms_161') + 90_000);
+  } finally {
+    await w
+      .knex('accounts')
+      .whereIn('id', [w.acc['335'], w.acc['242']])
+      .update({ cash_flow_role: null });
+    await w
+      .knex('accounts')
+      .where('id', w.acc['41112'])
+      .update({ liability_class: false });
+  }
+  await w
+    .knex('payment_ledger_entries')
+    .whereIn('voucher_no', [interest, land, issue, buyback])
+    .del();
+  await w
+    .knex('gl_entries')
+    .whereIn('voucher_no', [interest, land, issue, buyback])
+    .del();
+}, 600_000);
+
+test('"Cách lấy số" nhóm 2: vay chuyển trả ngay người bán (Nợ 331, Có 3411, không qua tiền) vào mã 33 và mã 21 (hoá đơn mua TSCĐ) hoặc mã 02 (hoá đơn khác)', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const direct = () =>
+    ok(w.plain, 'tt99/b03', { method: 'direct', filters: FISCAL });
+  const at = (r: Row, code: string): number =>
+    (r.rows as Row[]).some((row) => row.referenceCode === code)
+      ? (valueOf(r, code) ?? 0)
+      : 0;
+  const base = await direct();
+  const day = `${YEAR}-12-27`;
+  const asset = await voucher(w, day, 'journalEntry', [
+    ['211', 400_000, 0],
+    ['331', 0, 400_000, 'supplier'],
+  ]);
+  const goods = await voucher(w, day, 'journalEntry', [
+    ['156', 100_000, 0],
+    ['331', 0, 100_000, 'supplier'],
+  ]);
+  const loanAsset = await voucher(
+    w,
+    day,
+    'journalEntry',
+    [
+      ['331', 400_000, 0, 'supplier'],
+      ['3411', 0, 400_000],
+    ],
+    { against: ['journalEntry', asset] },
+  );
+  const loanGoods = await voucher(
+    w,
+    day,
+    'journalEntry',
+    [
+      ['331', 100_000, 0, 'supplier'],
+      ['3411', 0, 100_000],
+    ],
+    { against: ['journalEntry', goods] },
+  );
+  const after = await direct();
+  const d = (code: string) => at(after, code) - at(base, code);
+  expect(d('ms_33')).toBe(500_000);
+  expect(d('ms_21')).toBe(-400_000);
+  expect(d('ms_02')).toBe(-100_000);
+  expect(valueOf(after, 'check_cash')).toBe(0);
+  await w
+    .knex('payment_ledger_entries')
+    .whereIn('voucher_no', [asset, goods, loanAsset, loanGoods])
+    .del();
+  await w
+    .knex('gl_entries')
+    .whereIn('voucher_no', [asset, goods, loanAsset, loanGoods])
+    .del();
 }, 600_000);
