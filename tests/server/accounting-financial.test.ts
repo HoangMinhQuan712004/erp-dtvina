@@ -269,7 +269,7 @@ function world(
       ['511', 0, 5_500_000],
     ]);
     await voucher(w, d('01', '06'), 'purchaseInvoice', [
-      ['6321', 2_200_000, 0],
+      ['632', 2_200_000, 0],
       ['331', 0, 2_200_000, 'supplier'],
     ]);
     await voucher(w, d('01', '10'), 'paymentEntry', [
@@ -340,11 +340,8 @@ test('the TT99 templates carry exactly the codes of the statements (fixture)', (
   const same = (a: string[], b: string[]) =>
     expect([...a].sort()).toEqual([...b].sort());
   same(codes('B01'), fixture.b01);
-  // Rows 70 and 71 of B02 (earnings per share) are left out of the template on purpose (the spec).
-  same(
-    codes('B02'),
-    fixture.b02.filter((code) => code !== '70' && code !== '71'),
-  );
+  // Rows 70 and 71 of B02 (earnings per share) are in the template since 2026-12-09, hidden while empty (Circular 99, form B 02 - DN).
+  same(codes('B02'), fixture.b02);
   same(codes('B03I'), fixture.b03Indirect);
   same(
     codes('B03D'),
@@ -475,12 +472,12 @@ test('B03 direct on the small ledger of 6.4.3: ms_70 = 1.300.000, and the check 
   expect(valueOf(indirect, 'ms_70')).toBe(1_300_000);
 });
 
-test('a voucher that cannot be classified shows in "Chưa phân loại" and the check row is not zero', async ({
+test('cash against an account no rule names falls into code 06 (in) and the form has no "Chưa phân loại" line', async ({
   app,
   testApp,
 }) => {
   const w = await world(app, testApp);
-  // 4212 is not in the direct cash flow table: cash against it has no class.
+  // 811 is not in the direct cash flow table: guidance 4.1 for code 06 takes "the other cash received from operations" (2026-12-09).
   await voucher(w, `${YEAR}-02-01`, 'journalEntry', [
     ['111', 123_000, 0],
     ['811', 0, 123_000],
@@ -489,10 +486,11 @@ test('a voucher that cannot be classified shows in "Chưa phân loại" and the 
     method: 'direct',
     filters: FISCAL,
   });
-  const unclassified = result.rows.find(
-    (row: any) => row.referenceCode === 'cash_unclassified',
-  );
-  expect(unclassified).toBeTruthy();
+  expect(valueOf(result, 'ms_06')).toBe(123_000);
+  expect(valueOf(result, 'check_cash') ?? 0).toBe(0);
+  expect(
+    result.rows.some((row: any) => row.referenceCode === 'cash_unclassified'),
+  ).toBe(false);
 });
 
 test('B01: total assets equal total equity and liabilities, with and without a closing voucher', async ({
@@ -599,7 +597,7 @@ test('gross and net profit split the account tree by the "Include in gross" box,
   const revenue = (result: any) =>
     result.rows.find((row: any) => row.account === w.acc['511']).total;
   const expenseOf = (result: any) =>
-    result.rows.find((row: any) => row.account === w.acc['6321']).total;
+    result.rows.find((row: any) => row.account === w.acc['632']).total;
   try {
     await w.knex('accounts')
       .where({ id: w.acc['511'] })
@@ -617,7 +615,7 @@ test('gross and net profit split the account tree by the "Include in gross" box,
     // The gross block comes first, then the rest; the cost account sits after the gross profit row.
     const grossAt = after.rows.indexOf(gross);
     const costAt = after.rows.findIndex(
-      (row: any) => row.account === w.acc['6321'],
+      (row: any) => row.account === w.acc['632'],
     );
     expect(costAt).toBeGreaterThan(grossAt);
     expect(expenseOf(after)).toBeGreaterThan(0);
@@ -881,54 +879,29 @@ test('B01 and B02 make a fixed number of SQL statements', async ({
 const generalLedger = (w: World, query: string) =>
   call(w.plain, `/accounting/reports/generalLedger?${query}`);
 
-test('B01 names the temporary opening account that keeps it from balancing, and the amount', async ({
+test('the opening balances left against the temporary account 3388 stay inside indicator 320, so B01 balances', async ({
   app,
   testApp,
 }) => {
   const w = await world(app, testApp);
-  // The opening balances entered against 33882 and never cleared: a credit of 250.000 against cash.
+  // Circular 99 has no temporary account (2026-12-09): the opening tool uses 3388, a real liability that B01 carries on line 320.
   await voucher(
     w,
     `${YEAR - 1}-12-31`,
     'journalEntry',
     [
       ['111', 250_000, 0],
-      ['33882', 0, 250_000],
+      ['3388', 0, 250_000],
     ],
     { opening: true },
   );
   const result = await ok(w.plain, 'tt99/b01', {
     filters: { ...FISCAL, ...AS_AT },
   });
-  expect(valueOf(result, 'check_balance')).toBe(250_000);
-  const warning = (result.warnings as Row[]).find(
-    (item) => item.code === 'ACCOUNTING_REPORT_TEMPORARY_ACCOUNT_BALANCE',
-  );
-  expect(warning).toBeTruthy();
-  expect(warning!.accounts).toEqual([
-    expect.objectContaining({
-      id: w.acc['33882'],
-      number: '33882',
-      amount: -250_000,
-    }),
-  ]);
-  // Cleared, the warning and the check row go.
-  await voucher(
-    w,
-    `${YEAR - 1}-12-31`,
-    'journalEntry',
-    [
-      ['33882', 250_000, 0],
-      ['111', 0, 250_000],
-    ],
-    { opening: true },
-  );
-  const cleared = await ok(w.plain, 'tt99/b01', {
-    filters: { ...FISCAL, ...AS_AT },
-  });
-  expect(valueOf(cleared, 'check_balance') ?? 0).toBe(0);
+  expect(valueOf(result, 'check_balance') ?? 0).toBe(0);
+  expect(valueOf(result, 'ms_320')).toBe(250_000);
   expect(
-    (cleared.warnings as Row[]).some(
+    (result.warnings as Row[]).some(
       (item) => item.code === 'ACCOUNTING_REPORT_TEMPORARY_ACCOUNT_BALANCE',
     ),
   ).toBe(false);

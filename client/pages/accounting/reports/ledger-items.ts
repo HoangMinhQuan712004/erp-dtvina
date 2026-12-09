@@ -50,7 +50,7 @@ export interface LedgerView {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
-/** The counter accounts of a line, as the server writes them (`6321, 3331`), without an id the server could not name. */
+/** The counter accounts of a line, as the server writes them (`632, 3331`), without an id the server could not name. */
 export function againstOf(value: string | null): string {
   return (value ?? '')
     .split(',')

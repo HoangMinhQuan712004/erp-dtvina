@@ -1,4 +1,6 @@
 // Generated once from docs/design/accounting-fields/gd2-bao-cao.md 6.2 to 6.4; edit the table there first, then here.
+// 2026-12-09: the names of the rows are the circular's own words (tests/fixtures/circulars/tt99/), the check rows are hidden rows, a
+// `blankLine` row that has a name is a heading of the form (no code, no figure).
 import type { TemplateSeed } from './template-types.js';
 
 export const TT99_TEMPLATES: readonly TemplateSeed[] = [
@@ -608,7 +610,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_223',
-        displayName: '- Giá trị hao mòn lũy kế (*)',
+        displayName: '- Giá trị hao mòn luỹ kế (*)',
         indentationLevel: 3,
         dataSource: 'accountData',
         boldText: false,
@@ -648,7 +650,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_226',
-        displayName: '- Giá trị hao mòn lũy kế (*)',
+        displayName: '- Giá trị hao mòn luỹ kế (*)',
         indentationLevel: 3,
         dataSource: 'accountData',
         boldText: false,
@@ -688,7 +690,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_229',
-        displayName: '- Giá trị hao mòn lũy kế (*)',
+        displayName: '- Giá trị hao mòn luỹ kế (*)',
         indentationLevel: 3,
         dataSource: 'accountData',
         boldText: false,
@@ -726,7 +728,8 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_232',
-        displayName: 'a) Chưa đến giai đoạn trưởng thành',
+        displayName:
+          'a) Súc vật nuôi cho sản phẩm định kỳ chưa đến giai đoạn trưởng thành',
         indentationLevel: 3,
         dataSource: 'accountData',
         boldText: false,
@@ -740,7 +743,8 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_233',
-        displayName: 'b) Đến giai đoạn trưởng thành',
+        displayName:
+          'b) Súc vật nuôi cho sản phẩm định kỳ đến giai đoạn trưởng thành',
         indentationLevel: 3,
         dataSource: 'calculatedAmount',
         boldText: false,
@@ -849,7 +853,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_242',
-        displayName: '- Giá trị hao mòn lũy kế (*)',
+        displayName: '- Giá trị hao mòn luỹ kế (*)',
         indentationLevel: 3,
         dataSource: 'accountData',
         boldText: false,
@@ -1080,7 +1084,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_300',
-        displayName: 'C - NỢ PHẢI TRẢ',
+        displayName: 'C – NỢ PHẢI TRẢ',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,
@@ -1775,7 +1779,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         dataSource: 'calculatedAmount',
         boldText: false,
         italicText: false,
-        hiddenCalculation: false,
+        hiddenCalculation: true,
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula: 'ms_280-ms_440',
@@ -1819,7 +1823,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
       {
         referenceCode: 'ms_10',
         displayName:
-          '3. Doanh thu thuần về bán hàng và cung cấp dịch vụ (10 = 01 - 02)',
+          '3. Doanh thu thuần về bán hàng và cung cấp dịch vụ (10 = 01 – 02)',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,
@@ -1964,7 +1968,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
       {
         referenceCode: 'ms_30',
         displayName:
-          '11. Lợi nhuận thuần từ hoạt động kinh doanh {30 = 20 + 21 + 22 - (23 + 25 + 26)}',
+          '11. Lợi nhuận thuần từ hoạt động kinh doanh {30 = 20 +21 + 22 - (23 + 25 + 26)}',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,
@@ -2054,7 +2058,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
       {
         referenceCode: 'ms_60',
         displayName:
-          '18. Lợi nhuận sau thuế thu nhập doanh nghiệp (60 = 50 - 51 - 52)',
+          '18. Lợi nhuận sau thuế thu nhập doanh nghiệp (60 = 50 – 51 - 52)',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,
@@ -2064,6 +2068,30 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         reverseSign: false,
         includeInCharts: true,
         calculationFormula: 'ms_50 - ms_51 - ms_52',
+      },
+      {
+        referenceCode: 'ms_70',
+        displayName: '19. Lãi cơ bản trên cổ phiếu (*)',
+        indentationLevel: 0,
+        dataSource: 'calculatedAmount',
+        boldText: false,
+        italicText: false,
+        hiddenCalculation: false,
+        hideWhenEmpty: true,
+        reverseSign: false,
+        calculationFormula: '0',
+      },
+      {
+        referenceCode: 'ms_71',
+        displayName: '20. Lãi suy giảm trên cổ phiếu (*)',
+        indentationLevel: 0,
+        dataSource: 'calculatedAmount',
+        boldText: false,
+        italicText: false,
+        hiddenCalculation: false,
+        hideWhenEmpty: true,
+        reverseSign: false,
+        calculationFormula: '0',
       },
       {
         referenceCode: 'h_check_all',
@@ -2086,7 +2114,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         dataSource: 'calculatedAmount',
         boldText: false,
         italicText: false,
-        hiddenCalculation: false,
+        hiddenCalculation: true,
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula: 'h_check_all-ms_60',
@@ -2103,6 +2131,17 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
     key: 'B03I',
     rows: [
       {
+        referenceCode: 'heading_1',
+        displayName: 'I. Lưu chuyển tiền từ hoạt động kinh doanh',
+        indentationLevel: 0,
+        dataSource: 'blankLine',
+        boldText: true,
+        italicText: false,
+        hiddenCalculation: false,
+        hideWhenEmpty: false,
+        reverseSign: false,
+      },
+      {
         referenceCode: 'ms_01',
         displayName: '1. Lợi nhuận trước thuế',
         indentationLevel: 0,
@@ -2113,6 +2152,17 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula: '{"source":"tt99.profitBeforeTax","params":{}}',
+      },
+      {
+        referenceCode: 'heading_3',
+        displayName: '2. Điều chỉnh cho các khoản',
+        indentationLevel: 0,
+        dataSource: 'blankLine',
+        boldText: true,
+        italicText: true,
+        hiddenCalculation: false,
+        hideWhenEmpty: false,
+        reverseSign: false,
       },
       {
         referenceCode: 'ms_02',
@@ -2388,6 +2438,17 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
           'ms_08+ms_09+ms_10+ms_11+ms_12+ms_13+ms_14+ms_15+ms_16+ms_17',
       },
       {
+        referenceCode: 'heading_21',
+        displayName: 'II. Lưu chuyển tiền từ hoạt động đầu tư',
+        indentationLevel: 0,
+        dataSource: 'blankLine',
+        boldText: true,
+        italicText: false,
+        hiddenCalculation: false,
+        hideWhenEmpty: false,
+        reverseSign: false,
+      },
+      {
         referenceCode: 'ms_21',
         displayName:
           '1. Tiền chi để mua sắm, xây dựng TSCĐ và các tài sản dài hạn khác',
@@ -2495,6 +2556,17 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         calculationFormula: 'ms_21+ms_22+ms_23+ms_24+ms_25+ms_26+ms_27',
       },
       {
+        referenceCode: 'heading_30',
+        displayName: 'III. Lưu chuyển tiền từ hoạt động tài chính',
+        indentationLevel: 0,
+        dataSource: 'blankLine',
+        boldText: true,
+        italicText: false,
+        hiddenCalculation: false,
+        hideWhenEmpty: false,
+        reverseSign: false,
+      },
+      {
         referenceCode: 'ms_31',
         displayName:
           '1. Tiền thu từ phát hành cổ phiếu, nhận vốn góp của chủ sở hữu',
@@ -2589,7 +2661,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_50',
-        displayName: 'Lưu chuyển tiền thuần trong kỳ (50 = 20 + 30 + 40)',
+        displayName: 'Lưu chuyển tiền thuần trong kỳ (50 = 20+30+40)',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,
@@ -2628,7 +2700,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_70',
-        displayName: 'Tiền và tương đương tiền cuối kỳ (70 = 50 + 60 + 61)',
+        displayName: 'Tiền và tương đương tiền cuối kỳ (70 = 50+60+61)',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,
@@ -2646,7 +2718,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         dataSource: 'customSource',
         boldText: false,
         italicText: false,
-        hiddenCalculation: false,
+        hiddenCalculation: true,
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
@@ -2673,7 +2745,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         dataSource: 'calculatedAmount',
         boldText: false,
         italicText: false,
-        hiddenCalculation: false,
+        hiddenCalculation: true,
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula: 'ms_70-h_cash_close',
@@ -2689,6 +2761,17 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
     negativeStyle: 'parentheses',
     key: 'B03D',
     rows: [
+      {
+        referenceCode: 'heading_1',
+        displayName: 'I. Lưu chuyển tiền từ hoạt động kinh doanh',
+        indentationLevel: 0,
+        dataSource: 'blankLine',
+        boldText: true,
+        italicText: false,
+        hiddenCalculation: false,
+        hideWhenEmpty: false,
+        reverseSign: false,
+      },
       {
         referenceCode: 'ms_01',
         displayName:
@@ -2744,7 +2827,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_05',
-        displayName: '5. Thuế TNDN đã nộp',
+        displayName: '5. Thuế thu nhập doanh nghiệp đã nộp',
         indentationLevel: 0,
         dataSource: 'customSource',
         boldText: false,
@@ -2793,6 +2876,17 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         reverseSign: false,
         includeInCharts: true,
         calculationFormula: 'ms_01+ms_02+ms_03+ms_04+ms_05+ms_06+ms_07',
+      },
+      {
+        referenceCode: 'heading_10',
+        displayName: 'II. Lưu chuyển tiền từ hoạt động đầu tư',
+        indentationLevel: 0,
+        dataSource: 'blankLine',
+        boldText: true,
+        italicText: false,
+        hiddenCalculation: false,
+        hideWhenEmpty: false,
+        reverseSign: false,
       },
       {
         referenceCode: 'ms_21',
@@ -2902,6 +2996,17 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         calculationFormula: 'ms_21+ms_22+ms_23+ms_24+ms_25+ms_26+ms_27',
       },
       {
+        referenceCode: 'heading_19',
+        displayName: 'III. Lưu chuyển tiền từ hoạt động tài chính',
+        indentationLevel: 0,
+        dataSource: 'blankLine',
+        boldText: true,
+        italicText: false,
+        hiddenCalculation: false,
+        hideWhenEmpty: false,
+        reverseSign: false,
+      },
+      {
         referenceCode: 'ms_31',
         displayName:
           '1. Tiền thu từ phát hành cổ phiếu, nhận vốn góp của chủ sở hữu',
@@ -2996,7 +3101,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_50',
-        displayName: 'Lưu chuyển tiền thuần trong kỳ (50 = 20 + 30 + 40)',
+        displayName: 'Lưu chuyển tiền thuần trong kỳ (50 = 20+30+40)',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,
@@ -3035,7 +3140,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_70',
-        displayName: 'Tiền và tương đương tiền cuối kỳ (70 = 50 + 60 + 61)',
+        displayName: 'Tiền và tương đương tiền cuối kỳ (70 = 50+60+61)',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,
@@ -3053,7 +3158,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         dataSource: 'customSource',
         boldText: false,
         italicText: false,
-        hiddenCalculation: false,
+        hiddenCalculation: true,
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
@@ -3080,7 +3185,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         dataSource: 'calculatedAmount',
         boldText: false,
         italicText: false,
-        hiddenCalculation: false,
+        hiddenCalculation: true,
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula: 'ms_70-h_cash_close',

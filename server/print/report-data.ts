@@ -120,19 +120,12 @@ export function readableLabel(label: string): string {
  */
 export function tt99ColumnTitles(
   report: 'b01' | 'b02' | 'b03',
-  compareWith?: string,
+  // The second column of the three statements is always the form's own: a comparison with another period is not a title of the circular.
+  _compareWith?: string,
 ): { readonly cur: string; readonly prev: string } {
-  if (report === 'b01') {
-    const prev =
-      compareWith === 'priorYear'
-        ? 'Cùng kỳ năm trước'
-        : compareWith === 'previousPeriod'
-          ? 'Kỳ trước'
-          : 'Số đầu năm';
-    return { cur: 'Số cuối năm', prev };
-  }
-  const prev = compareWith === 'previousPeriod' ? 'Kỳ trước' : 'Năm trước';
-  return { cur: 'Năm nay', prev };
+  return report === 'b01'
+    ? { cur: 'Số cuối năm', prev: 'Số đầu năm' }
+    : { cur: 'Năm nay', prev: 'Năm trước' };
 }
 
 function periodOf(

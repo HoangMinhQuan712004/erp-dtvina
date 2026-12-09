@@ -2,7 +2,7 @@
     "country_code": "vn",
     "name": "Việt Nam - Thông tư 99/2025",
     "tree": {
-        "Tài sản": {
+        "Loại tài khoản tài sản": {
             "root_type": "Asset",
             "Tiền mặt": {
                 "account_number": "111",
@@ -302,7 +302,7 @@
                 "account_category": "TT99-135 Phải thu khác"
             }
         },
-        "Nợ phải trả": {
+        "Loại tài khoản nợ phải trả": {
             "root_type": "Liability",
             "Phải trả cho người bán": {
                 "account_number": "331",
@@ -436,15 +436,8 @@
                 },
                 "Phải trả, phải nộp khác": {
                     "account_number": "3388",
-                    "is_group": 1,
-                    "Các khoản phải trả, phải nộp khác": {
-                        "account_number": "33881",
-                        "account_category": "TT99-320 Phải trả, phải nộp khác"
-                    },
-                    "Tài khoản tạm đầu kỳ": {
-                        "account_number": "33882",
-                        "account_type": "Temporary"
-                    }
+                    "account_type": "Temporary",
+                    "account_category": "TT99-320 Phải trả, phải nộp khác"
                 }
             },
             "Vay và nợ thuê tài chính": {
@@ -536,7 +529,7 @@
                 "account_category": "TT99-324 Quỹ bình ổn giá"
             }
         },
-        "Vốn chủ sở hữu": {
+        "Loại tài khoản vốn chủ sở hữu, tài khoản xác định kết quả kinh doanh": {
             "root_type": "Equity",
             "Vốn đầu tư của chủ sở hữu": {
                 "account_number": "411",
@@ -579,12 +572,7 @@
             "Chênh lệch tỷ giá hối đoái": {
                 "account_number": "413",
                 "account_type": "Equity",
-                "account_category": "TT99-417 Chênh lệch tỷ giá hối đoái",
-                "Chênh lệch tỷ giá do đánh giá lại cuối kỳ": {
-                    "account_number": "4131",
-                    "account_type": "Equity",
-                    "account_category": "TT99-417 Chênh lệch tỷ giá hối đoái"
-                }
+                "account_category": "TT99-417 Chênh lệch tỷ giá hối đoái"
             },
             "Quỹ đầu tư phát triển": {
                 "account_number": "414",
@@ -619,7 +607,7 @@
                 "account_number": "911"
             }
         },
-        "Doanh thu và thu nhập khác": {
+        "Loại tài khoản doanh thu, loại tài khoản thu nhập khác": {
             "root_type": "Income",
             "Doanh thu bán hàng và cung cấp dịch vụ": {
                 "account_number": "511",
@@ -641,7 +629,7 @@
                 "account_category": "TT99-B02-31 Thu nhập khác"
             }
         },
-        "Chi phí": {
+        "Loại tài khoản chi phí sản xuất, kinh doanh, loại tài khoản chi phí khác": {
             "root_type": "Expense",
             "Chi phí nguyên liệu, vật liệu trực tiếp": {
                 "account_number": "621",
@@ -713,17 +701,8 @@
             },
             "Giá vốn hàng bán": {
                 "account_number": "632",
-                "is_group": 1,
-                "Giá vốn hàng bán (chi tiết)": {
-                    "account_number": "6321",
-                    "account_type": "Cost of Goods Sold",
-                    "account_category": "TT99-B02-11 Giá vốn hàng bán"
-                },
-                "Chênh lệch giá trị kho": {
-                    "account_number": "6322",
-                    "account_type": "Stock Adjustment",
-                    "account_category": "TT99-B02-11 Giá vốn hàng bán"
-                }
+                "account_type": "Cost of Goods Sold",
+                "account_category": "TT99-B02-11 Giá vốn hàng bán"
             },
             "Chi phí tài chính": {
                 "account_number": "635",

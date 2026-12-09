@@ -412,7 +412,7 @@ export const search = {
     createPrInDraftStatus: 'yêu cầu thanh toán, nháp, lưu',
     exchangeGainAccount: 'tỷ giá, lãi, 515, ngoại tệ',
     exchangeLossAccount: 'tỷ giá, lỗ, 635, ngoại tệ',
-    unrealizedExchangeGainLossAccount: 'tỷ giá, đánh giá lại, chưa thực hiện, 4131',
+    unrealizedExchangeGainLossAccount: 'tỷ giá, đánh giá lại, chưa thực hiện, 413',
     defaultFinanceBook: 'sổ tài chính, sổ mặc định',
     autoExchangeRateRevaluation: 'tỷ giá, đánh giá lại, tự động, cuối kỳ',
     autoErrFrequency: 'tỷ giá, đánh giá lại, tần suất',

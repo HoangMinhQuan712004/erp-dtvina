@@ -374,7 +374,7 @@ test('a CSV or Excel file loads, and one without a root or a mandatory type is r
   const noStockAdjustment = await upload(
     admin,
     'chart.csv',
-    csv(CSV_ROWS.filter((row) => !row.startsWith('Stock Adjustment'))),
+    csv(CSV_ROWS.filter((row) => !row.startsWith('Depreciation'))),
   );
   expect(noStockAdjustment.status).toBe(400);
   expect(reasonOf(noStockAdjustment)).toBe('ACCOUNTING_CHART_MISSING_TYPES');

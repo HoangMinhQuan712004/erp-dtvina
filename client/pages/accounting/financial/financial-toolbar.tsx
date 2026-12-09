@@ -31,7 +31,6 @@ import {
 } from '../reports/dimension-filters.js';
 import {
   ACCUMULATED_BY_DEFAULT,
-  type CompareWith,
   type FinancialFilters,
   type Periodicity,
   type SelectedView,
@@ -276,45 +275,7 @@ export function FinancialToolbar({
         ),
       });
   }
-  if (kind === 'b01' || kind === 'b02' || kind === 'b03') {
-    const compareOptions =
-      kind === 'b01'
-        ? (['openingOfYear', 'priorYear', 'none'] as const)
-        : (['priorYear', 'previousPeriod', 'none'] as const);
-    const first: CompareWith = kind === 'b01' ? 'openingOfYear' : 'priorYear';
-    secondary.push({
-      key: 'compareWith',
-      label: t('financial.filters.compareWith'),
-      control: (
-        <SelectField
-          label={t('financial.filters.compareWith')}
-          value={filters.compareWith || first}
-          options={compareOptions.map((value) => ({
-            value,
-            label: t(
-              `financial.compare.${kind === 'b01' ? 'asAt' : 'period'}.${value}`,
-            ),
-          }))}
-          className='sm:w-full'
-          onChange={(value) =>
-            update({
-              compareWith: value === first ? '' : (value as CompareWith),
-            })
-          }
-        />
-      ),
-      on: Boolean(filters.compareWith) && filters.compareWith !== first,
-      chips: (
-        <FilterChip
-          label=''
-          text={t(
-            `financial.compare.${kind === 'b01' ? 'asAt' : 'period'}.${filters.compareWith || first}`,
-          )}
-          onRemove={() => update({ compareWith: '' })}
-        />
-      ),
-    });
-  }
+  // B01, B02 and B03 have no "compare with": their two columns are the form's own ("Số cuối năm" / "Số đầu năm", "Năm nay" / "Năm trước").
   secondary.push({
     key: 'costCenters',
     label: t('accountingReports.filters.costCenters'),

@@ -333,9 +333,9 @@ test('a file lists every problem with its line, and a clean file previews what t
   const noAdjustment = await preview(
     admin,
     'chart.csv',
-    csv(GOOD.filter((row) => !row.startsWith('Stock Adjustment'))),
+    csv(GOOD.filter((row) => !row.startsWith('Depreciation'))),
   );
-  expect(noAdjustment.body.data.missingTypes).toEqual(['stockAdjustment']);
+  expect(noAdjustment.body.data.missingTypes).toEqual(['depreciation']);
 
   // A parent the file does not call a group becomes one; that is a note, not a refusal.
   const promoted = await preview(

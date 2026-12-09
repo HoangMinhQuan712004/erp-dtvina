@@ -182,7 +182,7 @@ export const DocDetailUpdateContext = createContext<DocDetailUpdate | null>(
   null,
 );
 
-/** The small muted line under a line's name: "Đối ứng: 33882 Tài khoản tạm đầu kỳ". */
+/** The small muted line under a line's name: "Đối ứng: 3388 Phải trả, phải nộp khác". */
 export function DocSubline({
   items,
 }: {

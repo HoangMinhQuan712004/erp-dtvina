@@ -129,6 +129,9 @@ const SummarySchema = z.object({
     .nullable(),
   sales: z.object({ invoices: z.number(), outstanding: z.number() }),
   purchase: z.object({ invoices: z.number(), outstanding: z.number() }),
+  temporaryBalance: z
+    .object({ debit: z.number(), credit: z.number(), balance: z.number() })
+    .nullable(),
 });
 const WarningsSchema = z.object({
   warnings: z.array(
@@ -194,7 +197,7 @@ export const openingInvoiceRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'What the opening invoice tool shows when it opens',
         description:
-          'The temporary opening account the tool would use (the first ledger account of type Temporary, or null) and how many approved opening invoices there are, with what they still owe, for sales and for purchases (`onload` of the ERPNext tool). Needs `accounting.openingInvoices` create.',
+          'The temporary opening account the tool would use (the first ledger account of type Temporary, or null) and how many approved opening invoices there are, with what they still owe, for sales and for purchases (`onload` of the ERPNext tool), and `temporaryBalance`, what still hangs on the temporary account (debit, credit, debit minus credit), which has to be 0 once every opening balance is entered. Needs `accounting.openingInvoices` create.',
         operationId: 'openingInvoicesSummary',
         responses: { '200': dataResponse(SummarySchema), ...errors },
       }),

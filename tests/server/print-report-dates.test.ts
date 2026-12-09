@@ -50,7 +50,8 @@ describe('printed statements carry no database dates', () => {
     expect(tt99ColumnTitles('b01')).toEqual({ cur: 'Số cuối năm', prev: 'Số đầu năm' });
     expect(tt99ColumnTitles('b02')).toEqual({ cur: 'Năm nay', prev: 'Năm trước' });
     expect(tt99ColumnTitles('b03')).toEqual({ cur: 'Năm nay', prev: 'Năm trước' });
-    expect(tt99ColumnTitles('b01', 'previousPeriod').prev).toBe('Kỳ trước');
+    // A comparison with another period is not a title of the circular (2026-12-09): the second column is always the form's own.
+    expect(tt99ColumnTitles('b01', 'previousPeriod').prev).toBe('Số đầu năm');
   });
 
   it('gives no ISO date in the data of B01, B02, B03 or a tree report', () => {

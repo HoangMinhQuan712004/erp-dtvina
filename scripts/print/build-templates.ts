@@ -9,7 +9,7 @@
  * wants differently by downloading the file from "Mẫu in", editing it in Word or Excel and uploading it as a new
  * revision. The tags are the ones "Mẫu in" lists for each type (`server/print/tags.ts`).
  */
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -33,8 +33,31 @@ const OUT = path.join(
   '../../server/print/templates',
 );
 
-const CIRCULAR =
-  '(Ban hành kèm theo Thông tư số 99/2025/TT-BTC ngày 27/10/2025 của Bộ trưởng Bộ Tài chính)';
+/**
+ * What the circular itself says on the forms (tests/fixtures/circulars/tt99/): the form line, the line that says which circular issued
+ * it, the subtitle, the notes. They are read from there, not typed here, so a template cannot drift from the fixture and
+ * `tests/server/circular-tt99.test.ts` keeps both the same.
+ */
+interface FormFixture {
+  readonly formLine: string;
+  readonly issuedLine: string;
+  readonly title: string;
+  readonly subtitle: string | null;
+  readonly columns: readonly string[];
+  readonly notes: readonly string[];
+  readonly signatureBlock: {
+    readonly approvalLine: string;
+    readonly titles: readonly string[];
+    readonly hints: readonly string[];
+  };
+}
+const FIXTURES = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../tests/fixtures/circulars/tt99',
+);
+async function fixture(name: string): Promise<FormFixture> {
+  return JSON.parse(await readFile(path.join(FIXTURES, name), 'utf8')) as FormFixture;
+}
 
 /** The company's header: name, address and tax code, empty when the person prints without a header. */
 const companyBlock = (): string[] => [
@@ -43,28 +66,37 @@ const companyBlock = (): string[] => [
   para([run(`${sheet('taxId')}: `), run('{d.company.taxId}')]),
 ];
 
-const formMark = (code: string): string[] => [
-  para(`Mẫu số ${code}`, { align: 'center', run: { b: true } }),
-  para(CIRCULAR, { align: 'center', run: { i: true, size: 18 } }),
+/** The unit and the address only: the forms of the circular (01-TT, 02-TT, B01 to B03) have no tax code line. */
+const unitBlock = (label: string): string[] => [
+  para([run(`${label}: `, { b: true }), run('{d.company.name}', { b: true })]),
+  para([run(`${sheet('address')}: `), run('{d.company.address}')]),
+];
+
+const formMark = (formLine: string, issued: string): string[] => [
+  para(formLine, { align: 'center', run: { b: true } }),
+  para(issued, { align: 'center', run: { i: true, size: 18 } }),
 ];
 
 const signatures = (
   width: number,
   titles: readonly string[],
-  hint = sheet('signHint'),
+  hint: string | readonly string[] = sheet('signHint'),
   height = 900,
 ): string => {
   const each = Math.floor(width / titles.length);
-  const cell = (title: string): Cell => ({
+  const cell = (title: string, index: number): Cell => ({
     content: [
       para(title, { align: 'center', run: { b: true } }),
-      para(hint, { align: 'center', run: { i: true, size: 22 } }),
+      para(typeof hint === 'string' ? hint : (hint[index] ?? ''), {
+        align: 'center',
+        run: { i: true, size: 22 },
+      }),
     ],
     vAlign: 'top',
   });
   return table({
     widths: titles.map(() => each),
-    rows: [titles.map(cell), titles.map(() => ({ content: [para('')] }))],
+    rows: [titles.map((title, index) => cell(title, index)), titles.map(() => ({ content: [para('')] }))],
     rowHeight: height,
   });
 };
@@ -93,16 +125,32 @@ const inWords = (label: string, tag: string, width: number, before: number): str
 
 // -------------------------------------------------------------- vouchers
 
+interface VoucherFixture {
+  readonly form: string;
+  readonly formLine: string;
+  readonly issuedLine: string;
+  readonly fields: readonly string[];
+}
+
 async function voucher(kind: 'receipt' | 'payment'): Promise<Buffer> {
   const receipt = kind === 'receipt';
+  const forms = JSON.parse(
+    await readFile(path.join(FIXTURES, 'forms.json'), 'utf8'),
+  ) as { forms: readonly VoucherFixture[] };
+  const form = forms.forms.find((item) => item.form === (receipt ? '01-TT' : '02-TT'))!;
+  // The signatures, in the order and with the words of the form: "Giám đốc (Ký, họ tên, đóng dấu)".
+  const signed = form.fields
+    .map((line) => /^(.+?) \((Ký, họ tên(?:, đóng dấu)?)\)$/u.exec(line))
+    .filter((match): match is RegExpExecArray => match !== null);
+  const trailer = form.fields.filter((line) => /^(\(Liên|Ghi chú:)/u.test(line));
   const width = A5_LANDSCAPE.width - A5_LANDSCAPE.left - A5_LANDSCAPE.right;
   const body = [
     table({
       widths: [Math.round(width * 0.56), width - Math.round(width * 0.56)],
       rows: [
         [
-          { content: companyBlock(), vAlign: 'top' },
-          { content: formMark(receipt ? '01 - TT' : '02 - TT'), vAlign: 'top' },
+          { content: unitBlock(sheet('unit')), vAlign: 'top' },
+          { content: formMark(form.formLine, form.issuedLine), vAlign: 'top' },
         ],
       ],
     }),
@@ -150,6 +198,7 @@ async function voucher(kind: 'receipt' | 'payment'): Promise<Buffer> {
     leaderLine('Kèm theo: ', '', width, {
       tabs: [],
     }),
+    leaderLine('Chứng từ gốc: ', '', width),
     para('Ngày ...... tháng ...... năm ......', {
       align: 'right',
       before: 60,
@@ -157,10 +206,8 @@ async function voucher(kind: 'receipt' | 'payment'): Promise<Buffer> {
     }),
     signatures(
       width,
-      receipt
-        ? ['Giám đốc', 'Kế toán trưởng', 'Người nộp tiền', 'Người lập phiếu', 'Thủ quỹ']
-        : ['Giám đốc', 'Kế toán trưởng', 'Người lập phiếu', 'Thủ quỹ', 'Người nhận tiền'],
-      '(Ký, họ tên)',
+      signed.map((match) => match[1]),
+      signed.map((match) => `(${match[2]})`),
       560,
     ),
     leaderLine(
@@ -169,10 +216,13 @@ async function voucher(kind: 'receipt' | 'payment'): Promise<Buffer> {
       width,
       { before: 60, run: { size: 22 } },
     ),
-    leaderLine('+ Tỷ giá ngoại tệ (vàng, bạc, đá quý): ', '', width, {
+    leaderLine('+ Tỷ giá ngoại tệ (vàng bạc, đá quý): ', '', width, {
       run: { size: 22 },
     }),
     leaderLine('+ Số tiền quy đổi: ', '', width, { run: { size: 22 } }),
+    ...trailer.map((line) =>
+      para(line, { run: { i: line.startsWith('Ghi chú'), size: 20 } }),
+    ),
   ];
   return docx(body, A5_LANDSCAPE, 22);
 }
@@ -395,14 +445,14 @@ async function statement(
   key: 'B01' | 'B02' | 'B03I' | 'B03D',
 ): Promise<Buffer> {
   const seed = TT99_TEMPLATES.find((t) => t.key === key)!;
-  const title = {
-    B01: 'BÁO CÁO TÌNH HÌNH TÀI CHÍNH',
-    B02: 'BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH',
-    B03I: 'BÁO CÁO LƯU CHUYỂN TIỀN TỆ',
-    B03D: 'BÁO CÁO LƯU CHUYỂN TIỀN TỆ',
-  }[key];
-  const method = { B01: '', B02: '', B03I: '(Theo phương pháp gián tiếp)', B03D: '(Theo phương pháp trực tiếp)' }[key];
-  const form = { B01: 'B 01 - DN', B02: 'B 02 - DN', B03I: 'B 03 - DN', B03D: 'B 03 - DN' }[key];
+  const fx = await fixture(
+    {
+      B01: 'b01-dn.json',
+      B02: 'b02-dn.json',
+      B03I: 'b03-dn-indirect.json',
+      B03D: 'b03-dn-direct.json',
+    }[key],
+  );
   const asAt = key === 'B01';
   const width = A4.width - A4.left - A4.right;
   const w = [4300, 700, 1000, 1819, width - 4300 - 700 - 1000 - 1819];
@@ -413,13 +463,16 @@ async function statement(
     shade: 'F2F2F2',
     size: 22,
   });
+  // The heads are the form's: "TÀI SẢN" or "CHỈ TIÊU", "Mã số", "Thuyết minh", then the two period titles the print fills in
+  // (`{d.period.curLabel}`: "Số cuối năm" or "Năm nay"), and B01 keeps the "(3)" that points at its third note.
+  const marker = (column: string): string => /\s\(\d\)$/u.test(column) ? ` ${column.slice(-3)}` : '';
   const rows: Cell[][] = [
     [
-      head(asAt ? 'TÀI SẢN' : 'CHỈ TIÊU'),
-      head('Mã số'),
-      head('Thuyết minh'),
-      head('{d.period.curLabel}'),
-      head('{d.period.prevLabel}'),
+      head(fx.columns[0]),
+      head(fx.columns[1]),
+      head(fx.columns[2]),
+      head(`{d.period.curLabel}${marker(fx.columns[3])}`),
+      head(`{d.period.prevLabel}${marker(fx.columns[4])}`),
     ],
     ['1', '2', '3', '4', '5'].map((text) => ({
       content: text,
@@ -429,7 +482,8 @@ async function statement(
     })),
   ];
   for (const row of seed.rows) {
-    if (!row.referenceCode.startsWith('ms_')) continue;
+    const isHeading = row.dataSource === 'blankLine' && row.displayName !== '';
+    if (!row.referenceCode.startsWith('ms_') && !isHeading) continue;
     if (row.hiddenCalculation) continue;
     const level = Math.min(row.indentationLevel, 3);
     const label = para(row.displayName, {
@@ -439,61 +493,60 @@ async function statement(
     rows.push([
       { content: [label] },
       {
-        content: row.referenceCode.slice(3),
+        content: isHeading ? '' : row.referenceCode.slice(3),
         align: 'center',
         b: row.boldText,
         size: 22,
       },
       { content: '', size: 22 },
       {
-        content: `{d.${row.referenceCode}.curText}`,
+        content: isHeading ? '' : `{d.${row.referenceCode}.curText}`,
         align: 'right',
         b: row.boldText,
         size: 22,
       },
       {
-        content: `{d.${row.referenceCode}.prevText}`,
+        content: isHeading ? '' : `{d.${row.referenceCode}.prevText}`,
         align: 'right',
         b: row.boldText,
         size: 22,
       },
     ]);
   }
+  // The notes of the form: B01's three numbered notes and B03's "Ghi chú" go under the signatures, B02's "(*)" above them.
+  const noteParas = fx.notes.map((note) =>
+    para(note, { before: 40, run: { i: true, size: 20 } }),
+  );
+  const subtitle = fx.subtitle
+    ? [para(fx.subtitle, { align: 'center', run: { b: true, size: 24 } })]
+    : [];
+  const dateText = asAt
+    ? 'Tại ngày {d.period.endText} (1)'
+    : 'Kỳ kế toán từ ngày {d.period.startText} đến ngày {d.period.endText}';
+  const date = [para(dateText, { align: 'center', run: { i: true } })];
   const body = [
     table({
       widths: [Math.round(width * 0.55), width - Math.round(width * 0.55)],
       rows: [
         [
-          {
-            content: [
-              para([run(`${sheet('reportingUnit')}: `, { b: true }), run('{d.company.name}', { b: true })]),
-              para([run(`${sheet('address')}: `), run('{d.company.address}')]),
-              para([run(`${sheet('taxId')}: `), run('{d.company.taxId}')]),
-            ],
-            vAlign: 'top',
-          },
-          { content: formMark(form), vAlign: 'top' },
+          { content: unitBlock(sheet('reportingUnit')), vAlign: 'top' },
+          { content: formMark(fx.formLine, fx.issuedLine), vAlign: 'top' },
         ],
       ],
     }),
-    para(title, { align: 'center', before: 160, run: { b: true, size: 28 } }),
-    ...(method
-      ? [para(method, { align: 'center', run: { b: true, size: 24 } })]
-      : []),
-    para(
-      asAt
-        ? 'Tại ngày {d.period.endText}'
-        : 'Kỳ từ ngày {d.period.startText} đến ngày {d.period.endText}',
-      { align: 'center', run: { i: true } },
-    ),
+    para(fx.title, { align: 'center', before: 160, run: { b: true, size: 28 } }),
+    // B01 and B02 put the period first and the subtitle after it; B03 puts its method (the subtitle) first.
+    ...(key === 'B01' ? [...date, ...subtitle] : [...subtitle, ...date]),
     para(sheet('currencyUnit'), { align: 'right', after: 60, run: { size: 22 } }),
     table({ widths: w, grid: true, header: true, rows }),
-    para(sheet('datePrinted'), {
+    ...(key === 'B02' ? noteParas : []),
+    para(fx.signatureBlock.approvalLine, {
       align: 'right',
       before: 160,
       run: { i: true },
     }),
-    signatures(width, [sheet('statementPreparer'), sheet('chiefAccountant'), sheet('director')], sheet('signHint'), 700),
+    signatures(width, fx.signatureBlock.titles, fx.signatureBlock.hints, 700),
+    ...(key === 'B02' ? [] : noteParas),
   ];
   return docx(body, A4, 22);
 }

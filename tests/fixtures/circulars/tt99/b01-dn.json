@@ -1848,5 +1848,26 @@
     721
    ]
   }
+ ],
+ "signatureBlock": {
+  "approvalLine": "Phê duyệt, ngày... tháng... năm...",
+  "titles": [
+   "NGƯỜI LẬP",
+   "KẾ TOÁN TRƯỞNG",
+   "NGƯỜI ĐẠI DIỆN THEO PHÁP LUẬT"
+  ],
+  "hints": [
+   "(Ký, họ tên)",
+   "(Ký, họ tên)",
+   "(Ký, họ tên, đóng dấu)"
+  ],
+  "source": "Công báo 1577+1578 và 1581+1582 (mẫu B01, B02, B03 hai phương pháp): khối ký cuối mỗi mẫu, đọc từ bản chữ ngày 2026-12-09"
+ },
+ "indexRow": [
+  "1",
+  "2",
+  "3",
+  "4",
+  "5"
  ]
 }

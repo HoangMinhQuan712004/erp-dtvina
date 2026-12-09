@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { DatabaseConnection } from '@nocobase/db';
+import type { Knex } from 'knex';
 import {
   createServiceToken,
   type ServiceToken,
@@ -18,6 +19,7 @@ import type {
 import { readCompany, type CompanyView } from './company.js';
 import { AccountingError } from './errors.js';
 import { todayOf } from './invoice-build.js';
+import { GL_TABLE } from './ledger-sql.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import { dimensionFieldnames } from './dimension-schema.js';
 import { flag, text } from './records.js';
@@ -140,6 +142,16 @@ export interface OpeningSummary {
   } | null;
   readonly sales: { invoices: number; outstanding: number };
   readonly purchase: { invoices: number; outstanding: number };
+  /**
+   * What stays on the temporary account: debit minus credit of its live ledger entries (the opening invoices and the opening vouchers
+   * both post against it). Circular 99 has no temporary account, so the chart gives the type to 3388 (a real liability, inside
+   * indicator 320 of B01); the amount has to be 0 once every opening balance is entered. Null when the company has no such account.
+   */
+  readonly temporaryBalance: {
+    debit: number;
+    credit: number;
+    balance: number;
+  } | null;
 }
 
 interface PreparedRow {
@@ -224,6 +236,7 @@ export class OpeningInvoiceService {
       temporaryOpeningAccount: account,
       sales: await sum('salesInvoices'),
       purchase: await sum('purchaseInvoices'),
+      temporaryBalance: account ? await this.temporaryBalanceOf(account.id) : null,
     };
   }
 
@@ -457,6 +470,22 @@ export class OpeningInvoiceService {
           name: text(row.name) ?? String(row.id),
         }
       : null;
+  }
+
+  private async temporaryBalanceOf(accountId: string): Promise<{
+    debit: number;
+    credit: number;
+    balance: number;
+  }> {
+    const knex = await this.connection.client<Knex>();
+    const row = (await knex(GL_TABLE)
+      .sum({ debit: 'debit', credit: 'credit' })
+      .where('account', accountId)
+      .where('is_cancelled', false)
+      .first()) as Record<string, unknown> | undefined;
+    const debit = roundTo(numberOf(row?.debit), 6);
+    const credit = roundTo(numberOf(row?.credit), 6);
+    return { debit, credit, balance: roundTo(debit - credit, 6) };
   }
 
   private async runRows(

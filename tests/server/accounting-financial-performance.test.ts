@@ -129,7 +129,7 @@ test('the financial statements on a large ledger: time, statements, plans', asyn
       ['33311', 0, 10_000],
     ],
     (n) => [
-      ['6321', 40_000 + n, 0],
+      ['632', 40_000 + n, 0],
       ['331', 0, 40_000 + n, 'supplier'],
     ],
     (n) => [

@@ -5,6 +5,11 @@ export const messages = {
   description:
     'Enter what customers owe you, or what you owe suppliers, as of the day you start using the software. Each row becomes one approved invoice.',
   createFailed: 'The invoices could not be made. Check them and try again.',
+  temporaryBalance: {
+    title: 'The temporary opening account still holds a balance',
+    debit: '{{account}} still has a debit balance of {{amount}}. Once every opening balance is entered it has to be 0.',
+    credit: '{{account}} still has a credit balance of {{amount}}. Once every opening balance is entered it has to be 0.',
+  },
   noAccount: {
     title: 'The company has no temporary opening account',
     text: 'The temporary account is where the other side of an opening debt is posted, so the books still balance before every opening balance is in. Ask an administrator to add an account of type “Temporary” in the chart of accounts, or choose an account on each row.',

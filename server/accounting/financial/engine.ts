@@ -131,6 +131,12 @@ export interface RunFilters extends PeriodFilters, StatementFilters {
   readonly asAt?: string | undefined;
   readonly compareWith?: CompareWith | undefined;
   readonly showAccountDetails?: 'summary' | 'accountBreakdown' | undefined;
+  /**
+   * Tests and the internal checks only (no route passes it): add the values of the hidden rows (the checks and the helpers of a
+   * statement) to the result as `hidden`. A hidden row is never a row of the result, so a screen, a print, an Excel file and an
+   * answer of the assistant cannot show it.
+   */
+  readonly includeHidden?: boolean | undefined;
 }
 
 function monthsBetween(from: string, to: string): number {
@@ -255,9 +261,7 @@ export interface TemplateResult {
     readonly datasets: readonly { name: string; values: (number | null)[] }[];
   };
   readonly warnings: readonly {
-    code:
-      | 'ACCOUNTING_REPORT_UNASSIGNED_ACCOUNTS'
-      | 'ACCOUNTING_REPORT_TEMPORARY_ACCOUNT_BALANCE';
+    code: 'ACCOUNTING_REPORT_UNASSIGNED_ACCOUNTS';
     accounts: {
       id: string;
       number: string | null;
@@ -267,6 +271,8 @@ export interface TemplateResult {
   }[];
   readonly drillFilters: Record<string, unknown>;
   readonly unsupported: readonly string[];
+  /** The values of the hidden rows by reference code and column; only when the run was asked for them (`includeHidden`). */
+  readonly hidden?: Readonly<Record<string, Readonly<Record<string, number>>>>;
   /** The statements the run made: a test asserts it does not grow with the rows. */
   readonly statements?: number;
 }
@@ -709,33 +715,8 @@ export async function runTemplate(
         accounts,
       });
   }
-  // B01 does not balance while the temporary opening account (`33882`, "Tài khoản tạm đầu kỳ") holds a balance: the opening balances were
-  // entered against it and it has to be cleared to zero. The check row says the amount; this warning says the account (B16 part 2).
-  if (template.rows.some((row) => row.referenceCode === 'check_balance')) {
-    const main = columns[0];
-    const closing = await env.balances('closing', 'dropExceptHeads', [main]);
-    const temporary = env.accounts
-      .filter(
-        (account) =>
-          !account.isGroup &&
-          (account.accountType === 'temporary' || account.number === '33882'),
-      )
-      .map((account) => ({
-        id: account.id,
-        number: account.number,
-        name: account.name,
-        amount: roundTo(
-          closing.sums.get(account.id)?.[main.key] ?? 0,
-          precision,
-        ),
-      }))
-      .filter((account) => Math.abs(account.amount) >= 0.5 / 10 ** precision);
-    if (temporary.length)
-      warnings.push({
-        code: 'ACCOUNTING_REPORT_TEMPORARY_ACCOUNT_BALANCE',
-        accounts: temporary,
-      });
-  }
+  // The temporary opening account (type Temporary, 3388 in Circular 99) is a real liability of the circular's chart: its balance sits in
+  // indicator 320 and B01 balances with it, so no warning is made here. The tool "Công nợ đầu kỳ" tells the user how much is left on it.
   const unsupported = [
     'presentationCurrency',
     'groupByDimension',
@@ -767,6 +748,22 @@ export async function runTemplate(
     },
     unsupported,
     statements: env.statements,
+    ...(filters.includeHidden
+      ? {
+          hidden: Object.fromEntries(
+            template.rows
+              .filter(
+                (row) =>
+                  row.hiddenCalculation &&
+                  !LAYOUT_SOURCES.includes(row.dataSource),
+              )
+              .map((row) => [
+                row.referenceCode,
+                byCode.get(row.referenceCode)?.values ?? {},
+              ]),
+          ),
+        }
+      : {}),
   };
 }
 

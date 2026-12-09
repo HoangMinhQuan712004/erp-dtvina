@@ -111,6 +111,12 @@ interface Summary {
     readonly invoices: number;
     readonly outstanding: number;
   };
+  /** Debit minus credit still on the temporary account; it has to be 0 once every opening balance is entered. */
+  readonly temporaryBalance: {
+    readonly debit: number;
+    readonly credit: number;
+    readonly balance: number;
+  } | null;
 }
 
 interface Made {
@@ -1211,6 +1217,24 @@ export function OpeningInvoicesPage(): ReactElement {
           </Button>
         }
       />
+      {summary.data?.data.temporaryBalance &&
+      Math.abs(summary.data.data.temporaryBalance.balance) >= 0.5 ? (
+        <Alert data-slot='opening-temporary-balance'>
+          <CircleAlert />
+          <AlertTitle>{t('accountingOpening.temporaryBalance.title')}</AlertTitle>
+          <AlertDescription>
+            {t(
+              summary.data.data.temporaryBalance.balance > 0
+                ? 'accountingOpening.temporaryBalance.debit'
+                : 'accountingOpening.temporaryBalance.credit',
+              {
+                account: accountText,
+                amount: money(Math.abs(summary.data.data.temporaryBalance.balance)),
+              },
+            )}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {summary.data && !summary.data.data.temporaryOpeningAccount ? (
         <Alert variant='destructive' data-slot='opening-no-account'>
           <CircleAlert />

@@ -375,7 +375,7 @@ export const search = {
     createPrInDraftStatus: '付款请求, 草稿, 保存',
     exchangeGainAccount: '汇率,收益,515,外币',
     exchangeLossAccount: '汇率,损失,635,外币',
-    unrealizedExchangeGainLossAccount: '汇率,重估,未实现,4131',
+    unrealizedExchangeGainLossAccount: '汇率,重估,未实现,413',
     defaultFinanceBook: '财务账簿,默认账簿',
     autoExchangeRateRevaluation: '汇率,重估,自动,期末',
     autoErrFrequency: '汇率,重估,频率',

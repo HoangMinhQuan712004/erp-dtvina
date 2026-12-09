@@ -182,7 +182,7 @@ describe('the importer file (CSV or Excel rows)', () => {
   });
 
   it('refuses a chart that lacks a mandatory account type', () => {
-    const rows = FULL.filter((row) => row[5] !== 'Stock Adjustment');
+    const rows = FULL.filter((row) => row[5] !== 'Depreciation');
     expect(reason(rows)).toBe('ACCOUNTING_CHART_MISSING_TYPES');
   });
 

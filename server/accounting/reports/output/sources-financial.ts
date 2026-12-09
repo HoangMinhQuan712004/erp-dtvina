@@ -112,7 +112,12 @@ export function templateSource(
   ];
   async function* rows(): AsyncIterable<OutRow> {
     for (const row of result.rows) {
-      if (row.kind === 'blank' || row.kind === 'columnBreak' || row.kind === 'sectionBreak')
+      // A blank row that has a name is a heading of the form: it is written with no figure.
+      if (
+        (row.kind === 'blank' && row.label === '') ||
+        row.kind === 'columnBreak' ||
+        row.kind === 'sectionBreak'
+      )
         continue;
       const cells: Record<string, string | number | null> = {
         indicator: row.indicator ?? '',

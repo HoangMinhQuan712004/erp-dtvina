@@ -29,7 +29,7 @@ type Row = Record<string, unknown>;
  * and "Reverse Journal" (`make_reverse_journal`).
  *
  * Deviations, all in `.agents/rules/accounting.md`:
- * - Coordinator decision 1: the gain and the loss of the revaluation go to the ONE unrealized account of the company (default 4131), as
+ * - Coordinator decision 1: the gain and the loss of the revaluation go to the ONE unrealized account of the company (default 413), as
  *   ERPNext does; the transfer to 515 or 635 at year end is a journal entry written by hand.
  * - Decision 2: the reverse journal is made when the user presses the button; no automatic reversal on the first day of the next period.
  * - Decision 5: cancelling the revaluation cancels no journal (as ERPNext).

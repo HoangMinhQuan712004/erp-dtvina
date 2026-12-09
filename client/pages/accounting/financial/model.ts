@@ -131,8 +131,7 @@ export interface TemplateRow {
 
 export interface TemplateWarning {
   readonly code:
-    | 'ACCOUNTING_REPORT_UNASSIGNED_ACCOUNTS'
-    | 'ACCOUNTING_REPORT_TEMPORARY_ACCOUNT_BALANCE';
+    'ACCOUNTING_REPORT_UNASSIGNED_ACCOUNTS';
   readonly accounts: readonly {
     readonly id: string;
     readonly number: string | null;
@@ -375,7 +374,7 @@ export function tt99Body(
     body.fromFiscalYear = filters.fromFiscalYear;
     body.toFiscalYear = filters.toFiscalYear || filters.fromFiscalYear;
   }
-  if (filters.compareWith) body.compareWith = filters.compareWith;
+  // No `compareWith`: the form's second column is fixed (B01 "Số đầu năm", B02 and B03 "Năm trước").
   if (filters.costCenters.length) body.costCenters = [...filters.costCenters];
   Object.assign(body, dimensionBody(filters));
   if (filters.showZeroValues) body.showZeroValues = true;

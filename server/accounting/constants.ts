@@ -118,7 +118,9 @@ export const REQUIRED_ROOT_TYPES = ROOT_TYPE_NAMES.map(camelKey);
 
 /**
  * chart_of_accounts_importer.py `get_mandatory_account_types`: the account types a chart must hold, with the root type
- * each belongs to.
+ * each belongs to. ERPNext's list also has Stock Adjustment; erp2 drops it: Circular 99 has no account for a stock count
+ * difference, a loss on stock is booked straight to the cost of goods sold (account 632, point 1.d), and that account already
+ * carries the Cost of Goods Sold type, one type to an account.
  */
 export const MANDATORY_ACCOUNT_TYPES: readonly {
   readonly accountType: string;
@@ -129,7 +131,6 @@ export const MANDATORY_ACCOUNT_TYPES: readonly {
   { accountType: 'Fixed Asset', rootType: 'Asset' },
   { accountType: 'Payable', rootType: 'Liability' },
   { accountType: 'Receivable', rootType: 'Asset' },
-  { accountType: 'Stock Adjustment', rootType: 'Expense' },
   { accountType: 'Bank', rootType: 'Asset' },
   { accountType: 'Cash', rootType: 'Asset' },
   { accountType: 'Stock', rootType: 'Asset' },
@@ -158,7 +159,7 @@ export const COMPANY_ACCOUNT_FIELDS: readonly string[] = [
   'roundOffAccount',
   'roundOffForOpening',
   // company.json `default_expense_account`, the account an invoice's expense line takes when the item names none; stage 1 by
-  // the owner's decision (accounting-plan.md, log of B2). The loader fills it from the chart's defaults file (number 6321 in
+  // the owner's decision (accounting-plan.md, log of B2). The loader fills it from the chart's defaults file (number 632 in
   // the Circular 99 chart, ERPNext finds it by account type `Cost of Goods Sold`, company.py 745 to 760).
   'defaultExpenseAccount',
   // company.py 420 to 441: the two advance accounts are held to the company's currency too.

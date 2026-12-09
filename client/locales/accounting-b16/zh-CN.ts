@@ -20,8 +20,6 @@ export const errors = {
   ACCOUNTING_REPORT_TEMPLATE_DISABLED: '该报表模板已停用。',
   ACCOUNTING_REPORT_TEMPLATE_DIVIDE_BY_ZERO: '某个公式除以零,请检查所指的行。',
   ACCOUNTING_REPORT_RUN_NOT_FOUND: '未找到报表运行记录。',
-  ACCOUNTING_REPORT_TEMPORARY_ACCOUNT_BALANCE:
-    '期初临时科目仍有余额,资产负债表不平衡。录入期初余额后请将其清零。',
   ACCOUNTING_REPORT_UNASSIGNED_ACCOUNTS:
     '有余额的科目尚未分配 TT99 类别,请在会计设置中分配。',
 };

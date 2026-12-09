@@ -366,7 +366,7 @@ async function julyExample(w: World) {
   ]);
   await voucher(w, d(7, 11), 'journalEntry', [
     ['1331', 50_000, 0],
-    ['6321', 10_000, 0],
+    ['632', 10_000, 0],
     ['331', 0, 60_000, 'supplier'],
   ]);
 }

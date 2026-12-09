@@ -9,6 +9,10 @@
  *   node --no-warnings scripts/circulars/tt99-compare.mjs --json     the same findings as JSON
  *   node --no-warnings scripts/circulars/tt99-compare.mjs --strict   exit 1 when any finding is left (for a test)
  *
+ * `--strict` counts every finding except the counts, the lines for a human eye, the "signals" (a human reads them) and the
+ * EXEMPT list below: each hidden row of a statement and each indicator that needs accounts the company opens itself, with the reason.
+ * Anything else, one letter of a name included, makes it exit 1.
+ *
  * It imports TypeScript (Node strips the types), so it needs Node 22.6 or newer.
  */
 import { execFileSync } from 'node:child_process';
@@ -21,10 +25,36 @@ const ROOT = path.resolve(
   '..',
   '..',
 );
-const FIX = path.join(ROOT, 'tests/fixtures/circulars/tt99');
+// The folder of the circular's fixtures: another circular (133) is compared by pointing this at its own folder.
+const FIX = process.env.CIRCULAR_FIXTURES
+  ? path.resolve(process.env.CIRCULAR_FIXTURES)
+  : path.join(ROOT, 'tests/fixtures/circulars/tt99');
 const args = new Set(process.argv.slice(2));
 const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const fixture = (name) => readJson(path.join(FIX, name));
+
+/**
+ * The hidden rows of the statements (helpers that compute and checks that guard), each with its reason. A hidden row that is not
+ * here is a finding.
+ */
+const HIDDEN_ROWS = [
+  [/^h\d+[a-z]?_[a-z]+$/u, 'dòng trợ giúp: một nửa của chỉ tiêu có hai phần (phần "Có chi tiết" trừ phần "Nợ chi tiết")'],
+  [/^h_[a-z0-9_]+$/u, 'dòng trợ giúp tính, không hiện'],
+  [/^check_balance$/u, 'dòng kiểm: tổng tài sản trừ tổng nguồn vốn (test đọc qua includeHidden)'],
+  [/^check_pl$/u, 'dòng kiểm: tài khoản doanh thu, chi phí chưa gán nhóm'],
+  [/^check_cash$/u, 'dòng kiểm: dòng tiền chưa phân loại'],
+  [/^cash_unclassified$/u, 'dòng kiểm: tiền chưa phân loại (luôn 0 vì phần còn lại vào mã 06 và 07)'],
+];
+const hiddenReason = (code) =>
+  HIDDEN_ROWS.find(([rx]) => rx.test(code))?.[1] ?? null;
+
+/**
+ * Indicators whose accounts the circular does not split by maturity or purpose in the chart: the guidance asks for "số dư chi tiết"
+ * of an account (e.g. what is due in more than 12 months). The company opens those detail accounts (Điều 11 khoản 2) and gives them
+ * the group; until it does the row stays 0. Keyed by statement label and code.
+ */
+const NEED_DETAIL_ACCOUNTS =
+  'cần tài khoản chi tiết do công ty tự mở theo Điều 11 khoản 2 (tách theo kỳ hạn hoặc mục đích) và gán nhóm; sơ đồ mẫu không tách';
 
 /** @type {{ section: string, kind: string, key: string, circular?: string, erp2?: string, note?: string }[]} */
 const findings = [];
@@ -184,15 +214,33 @@ function nameKind(circ, mine) {
         .map((l) => circ.filter((a) => a.level === l).length)
         .join('/'),
   );
-  // the roots
+  // the roots: ERPNext needs five, named as the circular names the groups of accounts (decision of 2026-12-09)
+  const EXPECTED_ROOTS = [
+    ['Loại tài khoản tài sản', 'Asset'],
+    ['Loại tài khoản nợ phải trả', 'Liability'],
+    [
+      'Loại tài khoản vốn chủ sở hữu, tài khoản xác định kết quả kinh doanh',
+      'Equity',
+    ],
+    ['Loại tài khoản doanh thu, loại tài khoản thu nhập khác', 'Income'],
+    [
+      'Loại tài khoản chi phí sản xuất, kinh doanh, loại tài khoản chi phí khác',
+      'Expense',
+    ],
+  ];
   const rootNames = Object.keys(chart.tree);
-  add(
-    S,
-    'gốc cây (ERPNext cần năm gốc; tên phải theo cách thông tư gọi loại tài khoản)',
-    rootNames.join(' | '),
-    'Loại tài khoản tài sản | nợ phải trả | vốn chủ sở hữu | doanh thu | chi phí sản xuất, kinh doanh | thu nhập khác | chi phí khác | xác định kết quả',
-    rootNames.map((n) => chart.tree[n].root_type).join(' | '),
-  );
+  EXPECTED_ROOTS.forEach(([name, rootType], index) => {
+    if (rootNames[index] !== name || chart.tree[name]?.root_type !== rootType)
+      add(S, 'sai tên gốc cây', rootType, name, rootNames[index]);
+  });
+  if (rootNames.length !== EXPECTED_ROOTS.length)
+    add(
+      S,
+      'sai số gốc cây',
+      'gốc',
+      String(EXPECTED_ROOTS.length),
+      String(rootNames.length),
+    );
   // defaults file
   const defaults = readJson(
     path.join(ROOT, 'server/accounting/charts/vn_tt99_2025.defaults.json'),
@@ -367,20 +415,61 @@ for (const st of STATEMENTS) {
         undefined,
         m.displayName,
       );
-  // rows that are not indicators
+  // rows that are not indicators: a hidden row is a helper or a check (it never reaches a screen, a print or an Excel file) and must be
+  // in HIDDEN_ROWS with its reason; a heading is a `blankLine` row with a name and must be one of the form's own headings; anything else
+  // is a row the form does not have.
   for (const m of rowsMine) {
     if (m.referenceCode.startsWith('ms_')) continue;
-    const kind = m.displayName
-      ? 'thừa (dòng ngoài mẫu, hiện ra)'
-      : 'thừa (dòng trợ giúp ẩn trong khuôn)';
+    const heading =
+      m.dataSource === 'blankLine' && (m.displayName ?? '') !== '';
+    if (heading) {
+      if (!headings.some((h) => nameKind(h.name, m.displayName) === null))
+        add(S, 'thừa (tiêu đề không có trong mẫu)', m.referenceCode, undefined, m.displayName);
+      continue;
+    }
+    if (m.hiddenCalculation) {
+      const reason = hiddenReason(m.referenceCode);
+      add(
+        S,
+        reason ? 'miễn trừ: dòng ẩn' : 'thừa (dòng ẩn chưa có lý do)',
+        m.referenceCode,
+        undefined,
+        m.displayName || '(không tên)',
+        reason ?? `${m.dataSource}`,
+      );
+      continue;
+    }
     add(
       S,
-      kind,
+      'thừa (dòng ngoài mẫu, hiện ra)',
       m.referenceCode,
       undefined,
       m.displayName || '(không tên)',
-      `${m.dataSource}${m.hiddenCalculation ? ', hiddenCalculation' : ''}`,
+      `${m.dataSource}`,
     );
+  }
+  // what a person sees, in order: the headings and the indicators that are not hidden must be exactly the form's lines
+  {
+    const visible = rowsMine
+      .filter(
+        (m) =>
+          !m.hiddenCalculation &&
+          (m.referenceCode.startsWith('ms_') ||
+            (m.dataSource === 'blankLine' && (m.displayName ?? '') !== '')),
+      )
+      .map((m) => nfc(m.displayName));
+    const formLines = fx.rows.map((r) => nfc(r.name));
+    if (visible.join('\n') !== formLines.join('\n')) {
+      const at = formLines.findIndex((l, i) => l !== visible[i]);
+      add(
+        S,
+        'sai các dòng nhìn thấy (thứ tự hoặc chữ)',
+        String(at + 1),
+        formLines[at],
+        visible[at],
+        `thông tư ${formLines.length} dòng, erp2 ${visible.length} dòng`,
+      );
+    }
   }
   // headings of the circular (no code) must exist as rows
   for (const h of headings) {
@@ -446,7 +535,7 @@ for (const st of STATEMENTS) {
     if (empty.length)
       add(
         S,
-        'lấy số: nhóm không gắn tài khoản nào trong sơ đồ (chỉ tiêu luôn bằng 0 nếu không có nguồn khác)',
+        'miễn trừ: nhóm trống, cần tài khoản chi tiết của công ty',
         r.code,
         r.howTo
           ? numbersIn(r.howTo).size
@@ -454,6 +543,7 @@ for (const st of STATEMENTS) {
             : '(hướng dẫn không nêu số hiệu)'
           : undefined,
         empty.join(' + '),
+        NEED_DETAIL_ACCOUNTS,
       );
     const mineAcc = [
       ...new Set(cats.flatMap((c) => accountsByCategory.get(c) ?? [])),
@@ -626,6 +716,32 @@ for (const p of PRINT) {
       fx.subtitle,
       lines.find((l) => /Áp dụng|phương pháp/u.test(l)) ?? '(không có)',
     );
+  for (const label of ['Đơn vị báo cáo', 'Địa chỉ', 'Đơn vị tính'])
+    if (!lines.some((l) => l.startsWith(label)))
+      add(S, 'thiếu', `dòng "${label}"`, label);
+  for (const note of fx.notes ?? [])
+    if (!lines.some((l) => loose(l) === loose(note)))
+      add(S, 'thiếu', 'ghi chú dưới mẫu', note);
+  if (fx.signatureBlock) {
+    const sb = fx.signatureBlock;
+    if (!lines.some((l) => loose(l) === loose(sb.approvalLine)))
+      add(S, 'thiếu', 'dòng phê duyệt', sb.approvalLine);
+    const at = sb.titles.map((t) => lines.findIndex((l) => l === t));
+    if (
+      at.some((i) => i < 0) ||
+      at.join() !== [...at].sort((a, b) => a - b).join()
+    )
+      add(
+        S,
+        'sai chữ ký',
+        'người ký',
+        sb.titles.join(' | '),
+        lines.filter((l) => /^[A-ZÀ-Ỹ ]{6,}$/u.test(l)).join(' | '),
+      );
+    for (const hint of new Set(sb.hints))
+      if (!lines.some((l) => l === hint))
+        add(S, 'thiếu', 'dòng dưới chữ ký', hint);
+  }
   const dateRoot = fx.dateLine.replace(/\s*\.+.*$/u, '').trim();
   if (
     !lines.some(
@@ -825,7 +941,13 @@ if (args.has('--json')) {
       );
   }
 }
+// What `--strict` does not count: the counts, the lines for a human eye, the signals of the account coverage (a person reads them), and
+// the exemptions above, each with its reason in the finding.
 const real = findings.filter(
-  (f) => f.kind !== 'đếm' && f.kind !== 'để rà bằng mắt',
+  (f) =>
+    f.kind !== 'đếm' &&
+    f.kind !== 'để rà bằng mắt' &&
+    !f.kind.startsWith('miễn trừ') &&
+    !f.kind.startsWith('lấy số'),
 );
 if (args.has('--strict') && real.length) process.exit(1);

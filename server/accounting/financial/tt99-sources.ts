@@ -686,14 +686,18 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
               )
                 return rule.indicator;
             const code = catCode(a);
-            if (!code) return null;
-            for (const rule of FLOW_RULES)
-              if (
-                rule.direction === direction &&
-                rule.categories?.includes(code)
-              )
-                return rule.indicator;
-            return null;
+            if (code)
+              for (const rule of FLOW_RULES)
+                if (
+                  rule.direction === direction &&
+                  rule.categories?.includes(code)
+                )
+                  return rule.indicator;
+            // What no rule names is the rest of the operating cash: guidance 4.1 for code 06 ("tiền đã thu từ các khoản khác từ hoạt động
+            // kinh doanh, ngoài khoản tiền thu được phản ánh ở Mã số 01 ... và sổ kế toán các tài khoản khác có liên quan") and for code 07
+            // ("tiền đã chi cho các khoản khác, ngoài các khoản ... ở Mã số 02, 03, 04, 05 ... và các Tài khoản liên quan khác"). The form
+            // has no "Chưa phân loại" line, so nothing is left outside it and code 70 stays equal to the cash on the balance sheet.
+            return direction === 'in' ? '06' : '07';
           };
           const own: { indicator: string | null; amount: number }[] = [];
           const follow: number[] = [];
@@ -979,4 +983,4 @@ export const TT99_SOURCES: readonly CustomSource<never>[] = [
 /** Kept for the engine's check of accounts without a category: the numbers a statement may leave unassigned. */
 export const UNASSIGNED_EXEMPT = (number: string | null): boolean =>
   !!number &&
-  (number === '911' || number === '33882' || /^62[1-7]/.test(number));
+  (number === '911' || /^62[1-7]/.test(number));

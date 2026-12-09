@@ -2,7 +2,20 @@
 
 Bộ chuẩn gồm 184 tài khoản (71 cấp 1, 101 cấp 2, 10 cấp 3, 2 cấp 4; 30 nhóm, 154 tài khoản chi tiết) dưới năm gốc ERPNext, đọc từ Phụ lục II của Thông tư. Dữ liệu nằm ở `server/accounting/charts/vn_tt99_2025.json` (cây, đúng định dạng tệp mẫu của ERPNext) và `vn_tt99_2025.defaults.json` (ánh xạ ô tài khoản mặc định của Company sang số hiệu).
 
-## Điều phối chốt (2026-11-27)
+## Điều phối chốt (2026-12-09) — thay mục 2026-11-27 bên dưới
+
+Chủ dự án ra lệnh "chuẩn thông tin theo thông tư, cấm thừa, cấm thiếu". Bộ đi kèm app khớp Phụ lục II, KHÔNG còn tài khoản thêm:
+
+- Bỏ 6321, 6322, 33881, 33882, 4131. 632, 3388 và 413 là tài khoản chi tiết (lá). 632 mang loại Cost of Goods Sold; chi phí mặc định
+  và chênh lệch kho đều là 632 (Thông tư, TK 632 điểm 1.d: hàng thiếu hụt, hao hụt ghi thẳng vào 632). Chênh lệch tỷ giá chưa thực hiện
+  là 413 (loại Equity). Loại Stock Adjustment không còn trong các loại bắt buộc của bộ tài khoản nạp từ tệp.
+- Thông tư không có tài khoản tạm đầu kỳ. Công cụ "Công nợ đầu kỳ" dùng 3388 loại Temporary (nằm trong mã 320 của B01, nên B01 vẫn cân)
+  và cảnh báo số dư còn treo ở 3388.
+- Năm gốc đặt tên theo Thông tư ("Loại tài khoản tài sản", …); 911 vẫn nằm dưới Vốn chủ sở hữu.
+- Dữ liệu đã nạp (dev, staging): migration `202612090100_tt99_exact_chart` gộp sổ cái và mọi cột trỏ tài khoản sang tài khoản còn lại,
+  xoá năm tài khoản, đổi tên năm gốc, nạp lại bốn mẫu báo cáo. Sổ cái không khôi phục được về tài khoản cũ khi `down`.
+
+## Điều phối chốt (2026-11-27, ĐÃ THAY bằng mục trên)
 
 Bộ đi kèm app có thêm bốn tài khoản chi tiết ngoài Phụ lục II, theo cách bản demo ERPNext đã làm, vì ERPNext cần mỗi
 công dụng một tài khoản riêng và công cụ hoá đơn đầu kỳ cần tài khoản loại Temporary:

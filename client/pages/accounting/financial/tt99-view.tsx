@@ -22,7 +22,10 @@ import type { FiscalYear } from './use-financial.js';
 
 export type Tt99Kind = 'b01' | 'b02' | 'b03';
 
-/** The rows that are checks of the engine, not lines of the form: they are left out of the table (ERPNext draws no warning boxes above a statement). */
+/**
+ * The rows that are checks of the engine, not lines of the form. The engine no longer sends them (they are hidden rows); the list stays
+ * as a second guard so a template an administrator changed cannot draw one.
+ */
 const CHECK_CODES: ReadonlySet<string> = new Set([
   'check_balance',
   'check_pl',
@@ -49,58 +52,31 @@ function formatFigure(
 function useHeadings(
   kind: Tt99Kind,
   result: TemplateResult,
-  years: readonly FiscalYear[],
 ): Readonly<Record<string, { title: string; sub: string }>> {
   const { t } = useTranslation();
   return useMemo(() => {
     const out: Record<string, { title: string; sub: string }> = {};
+    // The titles are the form's own, whatever the period is: B01 "Số cuối năm" / "Số đầu năm", B02 and B03 "Năm nay" / "Năm trước".
+    // The day or the days of the column go under them.
     for (const column of result.columns) {
-      const year = years.find(
-        (item) => item.start <= column.to && column.to <= item.end,
-      );
-      const wholeYear = Boolean(
-        year && column.from === year.start && column.to === year.end,
-      );
-      if (kind === 'b01') {
-        // Số cuối năm / Số đầu năm: the first is the day asked for; the second the closing of the year before (or what
-        // `compareWith` says).
-        out[column.key] =
-          column.role === 'main'
-            ? {
-                title: t(
-                  wholeYear || (year && column.to === year.end)
-                    ? 'financial.tt99.closingYear'
-                    : 'financial.tt99.closingDay',
-                ),
-                sub: dayText(column.to),
-              }
-            : {
-                title: t('financial.tt99.openingYear'),
-                sub: dayText(column.to),
-              };
-      } else {
-        out[column.key] =
-          column.role === 'main'
-            ? {
-                title: t(
-                  wholeYear
-                    ? 'financial.tt99.thisYear'
-                    : 'financial.tt99.thisPeriod',
-                ),
-                sub: `${dayText(column.from)} – ${dayText(column.to)}`,
-              }
-            : {
-                title: t(
-                  wholeYear
-                    ? 'financial.tt99.lastYear'
-                    : 'financial.tt99.lastPeriod',
-                ),
-                sub: `${dayText(column.from)} – ${dayText(column.to)}`,
-              };
-      }
+      const main = column.role === 'main';
+      out[column.key] =
+        kind === 'b01'
+          ? {
+              title: t(
+                main ? 'financial.tt99.closingYear' : 'financial.tt99.openingYear',
+              ),
+              sub: dayText(column.to),
+            }
+          : {
+              title: t(
+                main ? 'financial.tt99.thisYear' : 'financial.tt99.lastYear',
+              ),
+              sub: `${dayText(column.from)} – ${dayText(column.to)}`,
+            };
     }
     return out;
-  }, [kind, result.columns, years, t]);
+  }, [kind, result.columns, t]);
 }
 
 /**
@@ -112,13 +88,13 @@ function useHeadings(
 export function Tt99Table({
   kind,
   result,
-  years,
   tableId,
   base,
 }: {
   readonly kind: Tt99Kind;
   readonly result: TemplateResult;
-  readonly years: readonly FiscalYear[];
+  /** Not used any more (the titles no longer depend on the fiscal year); kept so the callers need not change. */
+  readonly years?: readonly FiscalYear[];
   readonly tableId: string;
   /** The reports' path when the table is shown from a page that is not next to them (a saved run's drawer). */
   readonly base?: string;
@@ -131,12 +107,13 @@ export function Tt99Table({
       base ? `${base}/${name}` : here.replace(/\/[^/]+\/?$/u, `/${name}`),
     [here, base],
   );
-  const headings = useHeadings(kind, result, years);
+  const headings = useHeadings(kind, result);
   const style = result.template.negativeStyle;
   const rows = useMemo(() => {
     const own = result.rows.filter(
       (row) =>
-        row.kind !== 'blank' &&
+        // A blank row that has a name is a heading of the form ("I. Lưu chuyển tiền từ hoạt động kinh doanh"): no code, no figure.
+        (row.kind !== 'blank' || row.label !== '') &&
         row.kind !== 'columnBreak' &&
         row.kind !== 'sectionBreak' &&
         !CHECK_CODES.has(row.referenceCode),

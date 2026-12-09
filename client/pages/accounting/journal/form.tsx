@@ -630,7 +630,7 @@ export function JournalFields({
     const known = refs?.account?.[id];
     return known?.name ?? '';
   };
-  /** "33882 Tài khoản tạm đầu kỳ": each account the server names in `againstAccount` with its number, when the page knows it. */
+  /** "3388 Phải trả, phải nộp khác": each account the server names in `againstAccount` with its number, when the page knows it. */
   const againstText = (text: string): string =>
     text
       .split(', ')

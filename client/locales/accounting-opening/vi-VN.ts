@@ -5,6 +5,11 @@ export const messages = {
   description:
     'Nhập các khoản khách còn nợ mình, hoặc mình còn nợ nhà cung cấp, tính đến ngày bắt đầu dùng phần mềm. Mỗi dòng thành một hoá đơn đã duyệt.',
   createFailed: 'Chưa tạo được hoá đơn. Kiểm tra lại rồi thử lần nữa.',
+  temporaryBalance: {
+    title: 'Tài khoản tạm đầu kỳ còn số treo',
+    debit: '{{account}} còn dư Nợ {{amount}} chưa được bù. Khi đã nhập xong số dư đầu kỳ, số này phải về 0.',
+    credit: '{{account}} còn dư Có {{amount}} chưa được bù. Khi đã nhập xong số dư đầu kỳ, số này phải về 0.',
+  },
   noAccount: {
     title: 'Công ty chưa có tài khoản tạm đầu kỳ',
     text: 'Tài khoản tạm là nơi ghi đối ứng của số nợ đầu kỳ, để sổ vẫn cân khi chưa nhập hết số dư. Nhờ người quản trị thêm một tài khoản loại “Tạm” ở Hệ thống tài khoản, hoặc chọn tài khoản cho từng dòng.',

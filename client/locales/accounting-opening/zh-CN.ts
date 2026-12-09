@@ -5,6 +5,11 @@ export const messages = {
   description:
     '录入截至开始使用软件当天，客户欠你的款项或你欠供应商的款项。每一行生成一张已审核的发票。',
   createFailed: '发票没有生成。请检查后再试。',
+  temporaryBalance: {
+    title: '期初过渡科目仍有余额',
+    debit: '{{account}} 仍有借方余额 {{amount}}。录完所有期初余额后应为 0。',
+    credit: '{{account}} 仍有贷方余额 {{amount}}。录完所有期初余额后应为 0。',
+  },
   noAccount: {
     title: '公司还没有期初过渡科目',
     text: '过渡科目用来记录期初欠款的对方科目，使账在期初余额未录完时仍然平衡。请管理员在科目表中新增一个“过渡”类科目，或在每一行选择科目。',

@@ -413,7 +413,7 @@ export const search = {
     createPrInDraftStatus: 'payment request, draft, save',
     exchangeGainAccount: 'exchange, gain, 515, foreign currency',
     exchangeLossAccount: 'exchange, loss, 635, foreign currency',
-    unrealizedExchangeGainLossAccount: 'exchange, revaluation, unrealized, 4131',
+    unrealizedExchangeGainLossAccount: 'exchange, revaluation, unrealized, 413',
     defaultFinanceBook: 'finance book, default book',
     autoExchangeRateRevaluation: 'exchange, revaluation, automatic, period end',
     autoErrFrequency: 'exchange, revaluation, frequency',
