@@ -20,6 +20,12 @@ RUN apt-get update \
     && npm cache clean --force \
     && corepack enable
 
+# The machine's own time zone, not only the TZ variable: the runner starts each coding tool with a fixed list of
+# variables that leaves TZ out (@nocobase/agent-runner, agent/env.js ENV_WHITELIST), so the tool fell back to UTC and
+# took "today" for yesterday before 07:00 (seen 2026-12-09). /etc/localtime is read with or without TZ.
+RUN ln -sf /usr/share/zoneinfo/Asia/Ho_Chi_Minh /etc/localtime \
+    && echo Asia/Ho_Chi_Minh > /etc/timezone
+
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/runner-entrypoint
 
 # The unprivileged `node` user of the base image (uid 1000); its home is the volume.

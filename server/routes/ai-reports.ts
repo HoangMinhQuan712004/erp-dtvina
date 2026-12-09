@@ -106,7 +106,7 @@ async function translate<T>(work: () => Promise<T>): Promise<T> {
 /**
  * `POST /api/ai/reports/<report>`: the accounting reports as commands of the application's command line
  * (`erp2 report <report>`), for an AI agent on a runner and for the person who asks. Each is a read, sent as POST because the
- * filters hold lists. Every route installs `auth.required()`, lets the reader check `accounting.reports` view for the asker, and
+ * filters hold lists. Every route installs `auth.required({ scopedKeys: true })` (a run's credential is a scoped key), lets the reader check `accounting.reports` view for the asker, and
  * answers what the chat tools answer: the figures of the screens, cut to 200 rows, with the source and an audit row
  * (`.agents/rules/agents.md`, "AI đọc dữ liệu"). Hidden from the manifest of anyone without that permission (`x-cli.action`).
  */
@@ -119,7 +119,11 @@ export const aiReportRoutes: AppApiRouteContribution<Application> =
       const words = AI_REPORT_WORDS[entry.key];
       router.post(
         `/ai/reports/${entry.key}`,
-        auth.required(),
+        // A run on a runner calls with its run credential, which the authentication plugin counts as a scoped key; plain
+        // `auth.required()` refuses those with 403 SCOPED_KEY_FORBIDDEN (seen 2026-12-09, the first run on the VPS runner).
+        // Accepting them is safe here: `authz.middleware()` carries the key's scope and the reader checks `accounting.reports`
+        // view for every call, so a key reads only what both its holder and its scope allow.
+        auth.required({ scopedKeys: true }),
         authz.middleware(),
         describeRoute({
           tags,

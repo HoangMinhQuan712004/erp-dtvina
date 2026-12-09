@@ -377,6 +377,67 @@ test('the command line: signed out 401, no permission 403, the viewer reads the 
     ).toBe(true);
 });
 
+test('a scoped credential, as a run on a runner calls with, reads a report its scope holds; the screens still refuse it', async ({
+  app,
+  testApp,
+  request,
+}) => {
+  // The first run on the VPS runner (2026-12-09) was refused 403 SCOPED_KEY_FORBIDDEN: the authentication plugin counts a
+  // run's credential as a scoped key. A scoped API key is the same kind of credential.
+  const w = await world(app, testApp);
+  const made = await call(
+    w.admin,
+    '/apiKeys',
+    send({
+      name: 'ai-report-scoped',
+      expiresInDays: 1,
+      permissions: {
+        grants: [
+          {
+            resource: { type: 'settings', id: REPORT_ACCESS.id },
+            actions: [{ action: 'view' }],
+          },
+        ],
+      },
+    }),
+  );
+  expect({ status: made.status, error: made.body.error }).toEqual({
+    status: 201,
+    error: undefined,
+  });
+  const secret = (made.body.data as { secret: string }).secret;
+  expect(typeof secret).toBe('string');
+  const keyed = (url: string, body: unknown) =>
+    request(url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': secret,
+        'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+      },
+      body: JSON.stringify(body),
+    });
+
+  const asked = await keyed(`${AI}/trial-balance`, {
+    ...YEAR_RANGE,
+    showZeroValues: false,
+  });
+  expect(asked.status).toBe(200);
+  const answer = (await asked.json()) as { data: { data: unknown } };
+  const screen = await ok(
+    w.admin,
+    `/accounting/reports/trialBalance?${new URLSearchParams({ ...YEAR_RANGE, showZeroValues: 'false' })}`,
+  );
+  expect(answer.data.data).toEqual(screen);
+
+  // Only the AI routes take it: a screen's route keeps refusing scoped keys.
+  const screenByKey = await request(
+    `/accounting/reports/trialBalance?${new URLSearchParams(YEAR_RANGE)}`,
+    { headers: { 'x-api-key': secret } },
+  );
+  expect(screenByKey.status).toBe(403);
+});
+
 test('the manifest lists the report commands only to a person who may view the reports', async ({
   app,
   testApp,
