@@ -1518,6 +1518,7 @@ const enUS = {
       accountClass: 'Classification',
       accountControl: 'Control',
       accountTerms: 'Terms and classification in the financial statements',
+      fiscalYearBasis: 'Statement basis of the year',
       fiscalYearShares:
         'Earnings per share (B02 codes 70, 71; joint-stock companies only)',
       supplier: 'Supplier',
@@ -1630,6 +1631,7 @@ const enUS = {
       isShortYear: 'Short year (not 12 months)',
       weightedOrdinaryShares: 'Weighted average ordinary shares',
       potentialOrdinaryShares: 'Ordinary shares expected to be issued',
+      statementBasis: 'Reporting basis',
       welfareFundProvision: 'Bonus and welfare fund provision (estimate)',
       profitAdjustment: 'Adjustment to the profit for ordinary shareholders',
       dilutiveAdjustment: 'Adjustment to the profit for diluted earnings',
@@ -1734,6 +1736,11 @@ const enUS = {
       ...accountingB12.catalogOptions,
       ...accountingAddE1.catalogOptions,
       ...catalogMasters.catalogOptions,
+      statementBasis: {
+        goingConcern: 'Going concern',
+        notGoingConcern: 'Not a going concern',
+        micro: 'Micro enterprise (Circular 133 only)',
+      },
       modeType: {
         cash: 'Cash',
         bank: 'Bank',
@@ -1976,6 +1983,8 @@ const enUS = {
       ACCOUNTING_FISCAL_YEAR_NAME_TAKEN: 'A fiscal year with this name exists.',
       ACCOUNTING_FISCAL_YEAR_LOCKED:
         'Start date, end date and "Short year" cannot change once saved.',
+      ACCOUNTING_FISCAL_YEAR_BASIS:
+        'The micro enterprise set exists in Circular 133 only; this company reports under Circular 99.',
       ACCOUNTING_COMPANY_ACCOUNT_INVALID:
         'A default account must be an active ledger account in the company currency.',
       ACCOUNTING_COMPANY_CURRENCY_LOCKED:

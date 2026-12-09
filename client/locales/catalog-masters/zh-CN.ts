@@ -149,6 +149,8 @@ export const catalogGroups = {
 };
 
 export const catalogHints = {
+  fiscalYearBasis:
+    '微型企业编制专用报表。认定标准：第80/2021/NĐ-CP号议定第5条。',
   accountOriginalTerm:
     '从投资日或费用发生日到到期日的月数。仅现金等价物（3 个月以内）和待摊费用需要填写。',
   accountProvisionFor:

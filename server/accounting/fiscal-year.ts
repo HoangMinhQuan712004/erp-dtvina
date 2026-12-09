@@ -121,7 +121,7 @@ export async function autoCreateFiscalYears(
   const followUp = addDays(today, 3);
   const ending = await connection.query
     .selectFrom('fiscalYears')
-    .select(['id', 'name', 'yearEndDate', 'active'])
+    .select(['id', 'name', 'yearEndDate', 'active', 'statementBasis'])
     .where('yearEndDate', '<=', followUp)
     .where('isShortYear', '=', false)
     .execute<{
@@ -129,6 +129,7 @@ export async function autoCreateFiscalYears(
       name: string;
       yearEndDate: unknown;
       active: unknown;
+      statementBasis: string | null;
     }>();
   if (!ending.length) return { created: [] };
   const known = new Set(
@@ -167,6 +168,8 @@ export async function autoCreateFiscalYears(
           yearEndDate: end,
           isShortYear: false,
           autoCreated: true,
+          // The basis of the year before carries on (bctc-bo-sung.md 1.2); the person changes it when the circular's test says so.
+          statementBasis: year.statementBasis ?? 'goingConcern',
         } as Record<string, unknown>;
         record.searchText = searchTextOf(type, record);
         await tx.query.insertInto('fiscalYears').values(record).execute();

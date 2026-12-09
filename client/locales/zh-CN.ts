@@ -1460,6 +1460,7 @@ const zhCN: AppResource = {
       accountClass: '分类',
       accountControl: '控制',
       accountTerms: '财务报表中的期限与分类',
+      fiscalYearBasis: '本年度报表编制基础',
       fiscalYearShares: '每股收益（B02 代码 70、71；仅股份公司）',
       supplier: '供应商',
       dueDate: '到期日',
@@ -1571,6 +1572,7 @@ const zhCN: AppResource = {
       isShortYear: '短年度（不足12个月）',
       weightedOrdinaryShares: '普通股加权平均数',
       potentialOrdinaryShares: '预计增发的普通股数',
+      statementBasis: '报表基础',
       welfareFundProvision: '提取奖励福利基金（估计数）',
       profitAdjustment: '归属普通股股东利润的调整',
       dilutiveAdjustment: '稀释每股收益的利润调整',
@@ -1675,6 +1677,11 @@ const zhCN: AppResource = {
       ...accountingB12.catalogOptions,
       ...accountingAddE1.catalogOptions,
       ...catalogMasters.catalogOptions,
+      statementBasis: {
+        goingConcern: '持续经营',
+        notGoingConcern: '非持续经营',
+        micro: '微型企业（仅限第133号通知）',
+      },
       modeType: {
         cash: '现金',
         bank: '银行',
@@ -1899,6 +1906,8 @@ const zhCN: AppResource = {
       ACCOUNTING_FISCAL_YEAR_NAME_TAKEN: '已存在同名会计年度。',
       ACCOUNTING_FISCAL_YEAR_LOCKED:
         '开始日期、结束日期和"短年度"保存后不能更改。',
+      ACCOUNTING_FISCAL_YEAR_BASIS:
+        '微型企业报表仅适用于第133号通知；本公司按第99号通知编制报表。',
       ACCOUNTING_COMPANY_ACCOUNT_INVALID:
         '默认科目必须是启用的明细科目，且币种与公司相同。',
       ACCOUNTING_COMPANY_CURRENCY_LOCKED: '公司已有交易，不能更改币种。',

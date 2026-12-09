@@ -1448,6 +1448,7 @@ const viVN: AppResource = {
       accountClass: 'Phân loại',
       accountControl: 'Kiểm soát',
       accountTerms: 'Kỳ hạn và phân loại trên báo cáo tài chính',
+      fiscalYearBasis: 'Tình trạng lập báo cáo tài chính của năm',
       fiscalYearShares:
         'Lãi trên cổ phiếu (B02 mã 70, 71; chỉ công ty cổ phần)',
       supplier: 'Nhà cung cấp',
@@ -1560,6 +1561,7 @@ const viVN: AppResource = {
       isShortYear: 'Năm ngắn (không tròn 12 tháng)',
       weightedOrdinaryShares: 'Số cổ phiếu phổ thông bình quân gia quyền',
       potentialOrdinaryShares: 'Số cổ phiếu phổ thông dự kiến phát hành thêm',
+      statementBasis: 'Tình trạng báo cáo',
       welfareFundProvision: 'Số trích quỹ khen thưởng, phúc lợi (ước tính)',
       profitAdjustment: 'Điều chỉnh lợi nhuận phân bổ cho cổ đông phổ thông',
       dilutiveAdjustment: 'Điều chỉnh lợi nhuận cho lãi suy giảm',
@@ -1665,6 +1667,11 @@ const viVN: AppResource = {
       ...accountingB12.catalogOptions,
       ...accountingAddE1.catalogOptions,
       ...catalogMasters.catalogOptions,
+      statementBasis: {
+        goingConcern: 'Hoạt động liên tục',
+        notGoingConcern: 'Không còn hoạt động liên tục',
+        micro: 'Doanh nghiệp siêu nhỏ (chỉ Thông tư 133)',
+      },
       modeType: {
         cash: 'Tiền mặt',
         bank: 'Ngân hàng',
@@ -1904,6 +1911,8 @@ const viVN: AppResource = {
       ACCOUNTING_FISCAL_YEAR_NAME_TAKEN: 'Đã có năm tài chính tên này.',
       ACCOUNTING_FISCAL_YEAR_LOCKED:
         'Ngày bắt đầu, ngày kết thúc và "Năm ngắn" không đổi được sau khi lưu.',
+      ACCOUNTING_FISCAL_YEAR_BASIS:
+        'Bộ báo cáo doanh nghiệp siêu nhỏ chỉ có ở Thông tư 133; công ty này lập báo cáo theo Thông tư 99.',
       ACCOUNTING_COMPANY_ACCOUNT_INVALID:
         'Tài khoản mặc định phải là tài khoản chi tiết đang dùng, cùng tiền tệ với công ty.',
       ACCOUNTING_COMPANY_CURRENCY_LOCKED:

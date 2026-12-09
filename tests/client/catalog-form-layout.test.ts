@@ -184,6 +184,7 @@ const BEFORE: Record<string, string[]> = {
     'name',
     'potentialOrdinaryShares',
     'profitAdjustment',
+    'statementBasis',
     'weightedOrdinaryShares',
     'welfareFundProvision',
     'yearEndDate',

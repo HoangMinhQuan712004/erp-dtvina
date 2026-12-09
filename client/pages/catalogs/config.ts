@@ -1073,15 +1073,22 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       { field: 'yearStartDate', keep: true },
       { field: 'yearEndDate' },
       { field: 'isShortYear' },
+      { field: 'statementBasis' },
     ],
     hidden: ['autoCreated'],
     filters: ['yearStartDate', 'yearEndDate', 'isShortYear'],
     card: ['yearStartDate', 'yearEndDate'],
     lockedOnEdit: ['yearStartDate', 'yearEndDate', 'isShortYear'],
+    fieldHints: { statementBasis: 'catalogs.hints.fiscalYearBasis' },
     // The dates and the short-year flag are set once (the rules); the schedule makes the next year by itself.
     form: [
       {
         rows: ['code', 'name', 'yearStartDate', 'yearEndDate', 'isShortYear'],
+      },
+      // The set of statements the year is reported in (bctc-bo-sung.md 1).
+      {
+        title: 'catalogs.formGroups.fiscalYearBasis',
+        rows: ['statementBasis'],
       },
       // The figures of B02-DN codes 70 and 71 the ledger does not hold (cach-lay-so.md); empty for a company that is not a joint-stock one.
       {

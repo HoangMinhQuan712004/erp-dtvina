@@ -153,6 +153,8 @@ export const catalogGroups = {
 };
 
 export const catalogHints = {
+  fiscalYearBasis:
+    'A micro enterprise files its own set. Criteria: Article 5 of Decree 80/2021/ND-CP.',
   accountOriginalTerm:
     'Months from the day of the investment or the expense to its due date. Needed only for a cash equivalent (3 months or less) and for prepaid expenses.',
   accountProvisionFor:

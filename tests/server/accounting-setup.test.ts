@@ -419,7 +419,12 @@ const create = (
   admin: Session,
   type: string,
   values: Record<string, unknown>,
-) => call(admin, `/documents/${type}/records`, send({ values, ...withItemCode(type) }));
+) =>
+  call(
+    admin,
+    `/documents/${type}/records`,
+    send({ values, ...withItemCode(type) }),
+  );
 const patch = (
   admin: Session,
   type: string,
@@ -622,7 +627,7 @@ test('account rules: parent, root and report type, numbers, default accounts, le
   ).toBe(200);
 });
 
-test('the tree lists an account\'s children by number then name, with the number and the listed fields', async ({
+test("the tree lists an account's children by number then name, with the number and the listed fields", async ({
   app,
   testApp,
 }) => {
@@ -969,6 +974,22 @@ test('fiscal years: dates, overlap, locked fields, and the schedule makes the ne
   );
   const first = await year('2030', '2030-01-01', '2030-12-31');
   expect(first.status).toBe(201);
+  // The statement basis (bctc-bo-sung.md 1): going concern is the default; the micro set exists in Circular 133 only.
+  expect(first.body.data!.statementBasis).toBe('goingConcern');
+  expect(
+    reasonOf(
+      await year('2031-micro', '2031-01-01', '2031-12-31', {
+        statementBasis: 'micro',
+      }),
+    ),
+  ).toBe('ACCOUNTING_FISCAL_YEAR_BASIS');
+  expect(
+    (
+      await patch(admin, 'fiscalYear', first.body.data!.id, {
+        statementBasis: 'notGoingConcern',
+      })
+    ).status,
+  ).toBe(200);
   expect(reasonOf(await year('2030b', '2030-07-01', '2031-06-30'))).toBe(
     'ACCOUNTING_FISCAL_YEAR_OVERLAP',
   );

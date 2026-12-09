@@ -1,4 +1,5 @@
 import { catalog, choice, field, link, treeOf } from '../catalogs/types.js';
+import { STATEMENT_BASES } from './framework.js';
 import {
   bankAccountNaming,
   namedByNumberAndName,
@@ -168,6 +169,12 @@ const fiscalYear = catalog(
       type: 'boolean',
       default: false,
       filterable: true,
+    }),
+    // The set of statements the year is reported in (docs/design/accounting-fields/bctc-bo-sung.md 1): going concern (default), not
+    // going concern, or micro enterprise (Circular 133 only; the rule refuses it under Circular 99).
+    statementBasis: choice('statementBasis', STATEMENT_BASES, {
+      default: 'goingConcern',
+      required: true,
     }),
     // Earnings per share (TT99 B02-DN codes 70, 71; docs/design/accounting-fields/cach-lay-so.md): figures the ledger does not hold, entered per year.
     weightedOrdinaryShares: field('weightedOrdinaryShares', {

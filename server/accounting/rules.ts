@@ -17,6 +17,11 @@ import {
   readCompanyRow,
   text,
 } from './records.js';
+import {
+  accountingFramework,
+  basisAllowed,
+  isStatementBasis,
+} from './framework.js';
 
 /**
  * The rules of the three accounting catalogs, ported from ERPNext's own doctype classes. Each comment names the ERPNext file
@@ -464,11 +469,35 @@ async function assertYearNameFree(
     );
 }
 
+/**
+ * `statementBasis` must be one the company's regime has a set for: `micro` is Circular 133 only (TT133 Điều 71 khoản 3), so a
+ * Circular 99 company cannot pick it (docs/design/accounting-fields/bctc-bo-sung.md 1).
+ */
+async function assertStatementBasis(
+  tx: Parameters<typeof readCompanyRow>[0],
+  basis: unknown,
+): Promise<void> {
+  if (basis === undefined || basis === null) return;
+  if (
+    !isStatementBasis(basis) ||
+    !basisAllowed(
+      accountingFramework(text((await readCompanyRow(tx)).chartOfAccounts)),
+      basis,
+    )
+  )
+    throw new AccountingError(
+      'ACCOUNTING_FISCAL_YEAR_BASIS',
+      "This statement basis does not exist for the company's accounting regime.",
+      'statementBasis',
+    );
+}
+
 export function fiscalYearRules(): DocumentRules {
   return {
     beforeCreate: async ({ tx }: DocumentRuleContext, values) => {
       // `auto_created` is read-only and hidden: only the schedule sets it (fiscal_year.json).
       values.autoCreated = false;
+      await assertStatementBasis(tx, values.statementBasis);
       await assertYearNameFree(tx, String(values.name));
       assertFiscalYearDates({
         start: String(values.yearStartDate),
@@ -508,6 +537,8 @@ export function fiscalYearRules(): DocumentRules {
           'autoCreated is set by the schedule only.',
           'autoCreated',
         );
+      if ('statementBasis' in values)
+        await assertStatementBasis(tx, values.statementBasis);
       if ('name' in values)
         await assertYearNameFree(tx, String(values.name), id);
       // `validate` runs on every save (fiscal_year.py 33 to 35); with the dates fixed it can only find what a hand-made row

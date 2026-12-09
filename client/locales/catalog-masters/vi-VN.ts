@@ -152,6 +152,8 @@ export const catalogGroups = {
 };
 
 export const catalogHints = {
+  fiscalYearBasis:
+    'Doanh nghiệp siêu nhỏ lập bộ báo cáo riêng. Tiêu chí xác định: Điều 5 Nghị định 80/2021/NĐ-CP.',
   accountOriginalTerm:
     'Số tháng từ ngày đầu tư hoặc ngày phát sinh chi phí đến ngày đến hạn. Chỉ cần cho khoản tương đương tiền (từ 3 tháng trở xuống) và chi phí chờ phân bổ.',
   accountProvisionFor:

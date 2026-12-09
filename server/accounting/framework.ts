@@ -19,3 +19,45 @@ export function accountingFramework(
 ): AccountingFramework {
   return chartKey === FRAMEWORK_CHART_KEY.tt133 ? 'tt133' : 'tt99';
 }
+
+/**
+ * The set of statements a fiscal year is reported in (docs/design/accounting-fields/bctc-bo-sung.md 1): the circulars judge the going
+ * concern assumption "at the time of the report" (TT133 Điều 74, TT99 Điều 24), so it is kept per fiscal year
+ * (`fiscalYears.statementBasis`). `micro` is Circular 133 only (Điều 71 khoản 3); Circular 99 has no micro set.
+ */
+export const STATEMENT_BASES = [
+  'goingConcern',
+  'notGoingConcern',
+  'micro',
+] as const;
+export type StatementBasis = (typeof STATEMENT_BASES)[number];
+
+export function isStatementBasis(value: unknown): value is StatementBasis {
+  return (STATEMENT_BASES as readonly unknown[]).includes(value);
+}
+
+/** Whether a regime has the set of a basis at all (Circular 99 has no micro set). */
+export function basisAllowed(
+  framework: AccountingFramework,
+  basis: StatementBasis,
+): boolean {
+  return framework === 'tt133' || basis !== 'micro';
+}
+
+/**
+ * The statements of the annual set for a regime and a basis, by the keys the routes use (TT133 Điều 71, TT99 Điều 17): `b01a`/`b01b`
+ * (a choice of the same report), `b01klt`, `b01sn`, `b02`, `b02sn`, `b03`, `f01`, `b09`. B03 is "khuyến khích" in Circular 133 and
+ * mandatory in Circular 99; both are in the set. F01 is only in the going-concern set of Circular 133 (Điều 71 khoản 1).
+ */
+export function statementForms(
+  framework: AccountingFramework,
+  basis: StatementBasis,
+): readonly string[] {
+  if (framework === 'tt133') {
+    if (basis === 'micro') return ['b01sn', 'b02sn', 'b09'];
+    if (basis === 'notGoingConcern') return ['b01klt', 'b02', 'b03', 'b09'];
+    return ['b01a', 'b01b', 'b02', 'b03', 'f01', 'b09'];
+  }
+  if (basis === 'notGoingConcern') return ['b01klt', 'b02klt', 'b03klt', 'b09'];
+  return ['b01', 'b02', 'b03', 'b09'];
+}
