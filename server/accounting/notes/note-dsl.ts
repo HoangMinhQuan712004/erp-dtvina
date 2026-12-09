@@ -89,6 +89,22 @@ export const movement = (
   }),
 });
 
+/**
+ * The balance of the accounts of a category (as the statement lines read it, `fs.balanceBySide`) on one side only: a debit balance of a
+ * liability account is a receivable and the other way round.
+ */
+export const bySide = (
+  categories: readonly string[],
+  side: 'debit' | 'credit' | 'net',
+): RowBody => ({
+  dataSource: 'customSource',
+  reverseSign: false,
+  calculationFormula: JSON.stringify({
+    source: 'fs.balanceBySide',
+    params: { categories, side },
+  }),
+});
+
 /** A calculated line: `formula` over the names of `helpers` (and nothing else). */
 export const calc = (formula: string): RowBody => ({
   dataSource: 'calculatedAmount',

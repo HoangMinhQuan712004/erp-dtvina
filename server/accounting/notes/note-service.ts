@@ -7,6 +7,7 @@ import type { AuditService } from '../../audit/service.js';
 import { AccountingError } from '../errors.js';
 import type { SourceRegistry } from '../financial/sources.js';
 import { reportContext, rowsOf, str } from '../reports/shared.js';
+import { B09_DNN_CHECKS, B09_DNN_SOURCES } from './b09-dnn-sources.js';
 import { B09_DNSN_CHECKS, B09_DNSN_SOURCES } from './b09-dnsn-sources.js';
 import type { RowSource } from './note-dsl.js';
 import {
@@ -24,7 +25,13 @@ import { TT133_NOTE_FORMS } from './tt133-note-forms.js';
 /** The reading of each form's figures: only the forms built so far have one. */
 export const NOTE_SOURCES: Partial<
   Record<NoteFormKey, Readonly<Record<number, RowSource>>>
-> = { b09dnsn: B09_DNSN_SOURCES };
+> = { b09dnn: B09_DNN_SOURCES, b09dnsn: B09_DNSN_SOURCES };
+
+/** The sums a form's typed tables must agree with, by form. */
+const NOTE_CHECKS: Partial<Record<NoteFormKey, typeof B09_DNSN_CHECKS>> = {
+  b09dnn: B09_DNN_CHECKS,
+  b09dnsn: B09_DNSN_CHECKS,
+};
 
 export interface NoteDeps {
   readonly connection: () => DatabaseConnection;
@@ -185,27 +192,26 @@ export class NoteService {
         comparison = 'priorNote';
         rows = lift(form, rows, prior);
       }
-      if (form.key === 'b09dnsn')
-        for (const check of B09_DNSN_CHECKS) {
-          const against = await autoFigures(
-            { ctx, registry: this.deps.registry() },
-            { 1: check.statement },
-            year,
-          );
-          const total = rows.find((row) => row.key === check.row);
-          [0, 1].forEach((column) => {
-            const statement = against.values.get('1')?.[column] ?? 0;
-            const value = total?.cells[column]?.value ?? 0;
-            if (Math.abs(value - statement) >= 0.5)
-              checks.push({
-                table: check.table,
-                label: check.label,
-                column,
-                note: value,
-                statement,
-              });
-          });
-        }
+      for (const check of NOTE_CHECKS[form.key] ?? []) {
+        const against = await autoFigures(
+          { ctx, registry: this.deps.registry() },
+          { 1: check.statement },
+          year,
+        );
+        const total = rows.find((row) => row.key === check.row);
+        [0, 1].forEach((column) => {
+          const statement = against.values.get('1')?.[column] ?? 0;
+          const value = total?.cells[column]?.value ?? 0;
+          if (Math.abs(value - statement) >= 0.5)
+            checks.push({
+              table: check.table,
+              label: check.label,
+              column,
+              note: value,
+              statement,
+            });
+        });
+      }
     }
     return {
       note: {
