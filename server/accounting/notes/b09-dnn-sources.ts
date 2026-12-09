@@ -1,8 +1,10 @@
+import { B09_DNSN_SOURCES } from './b09-dnsn-sources.js';
 import {
   bySide,
   calc,
   closing,
   manualRow,
+  movement,
   pair,
   same,
   type RowSource,
@@ -16,6 +18,10 @@ import {
  */
 const DETAIL =
   'The circular names this line but the chart of accounts has no account for it: the person who writes the note types the figure.';
+const SPLIT =
+  'The circular splits this line by kind, and the chart of accounts does not: the person who writes the note types the figure, and the Cộng is checked against the statement.';
+const FLAG =
+  'The line asks for the related parties, which the customer and supplier records do not mark yet: the person who writes the note types the figure.';
 const OVERDUE =
   'Overdue receivables need the agreed due dates of each debt; the ledger does not carry them for this line, so the person who writes the note types the figure.';
 
@@ -76,6 +82,66 @@ export const B09_DNN_SOURCES: Readonly<Record<number, RowSource>> = {
     'asAt',
     bySide(['TT133-413 Thuế và các khoản phải nộp Nhà nước'], 'debit'),
   ),
+
+  // V.9 Các khoản phải trả: the accounts of the lines (credit balances); the related-party lines wait for the flag on the party.
+  117: manualRow(FLAG, 2),
+  119: manualRow(FLAG, 2),
+  121: pair('asAt', closing(['335'], 'credit')),
+  122: pair('asAt', closing(['3368'], 'credit')),
+  123: pair('asAt', closing(['338'], 'credit')),
+  124: pair('asAt', closing(['3381'], 'credit')),
+  125: pair('asAt', closing(['3382', '3383', '3384', '3385'], 'credit')),
+  126: pair('asAt', closing(['3386', '3387', '3388'], 'credit')),
+  127: manualRow(OVERDUE, 2),
+  // V.10 Thuế và các khoản phải nộp nhà nước: one line for each tax account, the same four figures as IV.4 of B09-DNSN.
+  129: B09_DNSN_SOURCES[30]!,
+  // V.12 Dự phòng phải trả: 3521, 3522, 3524.
+  140: pair('asAt', closing(['3521'], 'credit')),
+  141: pair('asAt', closing(['3522'], 'credit')),
+  142: pair('asAt', closing(['3524'], 'credit')),
+  // VI.1 Doanh thu: the other revenue (5118), and the Cộng is line 01 of B02-DNN (the lines by kind of sale are not cells of the form).
+  169: pair('period', movement(['5118'], 'pl', 'creditMinusDebit')),
+  170: pair('period', same('B02', 'ms_01')),
+  // VI.2 to VI.5, VI.7, VI.8: the circular's split is not by account (the chart has no account for it): typed, checked against the statement.
+  174: manualRow(SPLIT, 2),
+  175: manualRow(SPLIT, 2),
+  176: manualRow(SPLIT, 2),
+  179: manualRow(SPLIT, 2),
+  180: manualRow(SPLIT, 2),
+  181: manualRow(SPLIT, 2),
+  182: manualRow(SPLIT, 2),
+  183: manualRow(SPLIT, 2),
+  184: manualRow(SPLIT, 2),
+  187: manualRow(SPLIT, 2),
+  188: manualRow(SPLIT, 2),
+  189: manualRow(SPLIT, 2),
+  190: manualRow(SPLIT, 2),
+  191: manualRow(SPLIT, 2),
+  192: manualRow(SPLIT, 2),
+  195: manualRow(SPLIT, 2),
+  196: manualRow(SPLIT, 2),
+  197: manualRow(SPLIT, 2),
+  198: manualRow(SPLIT, 2),
+  199: manualRow(SPLIT, 2),
+  200: manualRow(SPLIT, 2),
+  201: manualRow(SPLIT, 2),
+  // VI.6 Chi phí quản lý kinh doanh: 6422 and 6421; the reductions are typed.
+  203: pair('period', movement(['6422'], 'pl', 'debitMinusCredit')),
+  204: pair('period', movement(['6421'], 'pl', 'debitMinusCredit')),
+  205: manualRow(SPLIT, 2),
+  209: manualRow(SPLIT, 2),
+  210: manualRow(SPLIT, 2),
+  211: manualRow(SPLIT, 2),
+  212: manualRow(SPLIT, 2),
+  213: manualRow(SPLIT, 2),
+  216: manualRow(SPLIT, 2),
+  217: manualRow(SPLIT, 2),
+  218: manualRow(SPLIT, 2),
+  219: manualRow(SPLIT, 2),
+  // VI.9 Chi phí thuế TNDN hiện hành: 821 for the year, the correction of earlier years typed, the total is line 51 of B02-DNN.
+  222: pair('period', movement(['821'], 'pl', 'debitMinusCredit')),
+  223: manualRow(SPLIT, 2),
+  224: pair('period', same('B02', 'ms_51')),
 };
 
 /** The Cộng of a table that is a line of the statement must agree with it; the screen warns when it does not. */
@@ -102,5 +168,41 @@ export const B09_DNN_CHECKS: readonly {
     table: 'V.7',
     label: 'B01a-DNN 170',
     statement: pair('asAt', same('B01a', 'ms_170')),
+  },
+  {
+    row: '177',
+    table: 'VI.2',
+    label: 'B02-DNN 02',
+    statement: pair('period', same('B02', 'ms_02')),
+  },
+  {
+    row: '185',
+    table: 'VI.3',
+    label: 'B02-DNN 11',
+    statement: pair('period', same('B02', 'ms_11')),
+  },
+  {
+    row: '193',
+    table: 'VI.4',
+    label: 'B02-DNN 21',
+    statement: pair('period', same('B02', 'ms_21')),
+  },
+  {
+    row: '214',
+    table: 'VI.7',
+    label: 'B02-DNN 31',
+    statement: pair('period', same('B02', 'ms_31')),
+  },
+  {
+    row: '220',
+    table: 'VI.8',
+    label: 'B02-DNN 32',
+    statement: pair('period', same('B02', 'ms_32')),
+  },
+  {
+    row: '143',
+    table: 'V.12',
+    label: 'B01a-DNN 318',
+    statement: pair('asAt', same('B01a', 'ms_318')),
   },
 ];

@@ -297,6 +297,22 @@ function world(
       ['1281', 3_000_000, 0],
       ['1121', 0, 4_850_000],
     ]);
+    await voucher(w, d('02', '03'), 'journalEntry', [
+      ['1121', 1_100_000, 0],
+      ['335', 0, 250_000],
+      ['3368', 0, 100_000],
+      ['3388', 0, 400_000],
+      ['3382', 0, 50_000],
+      ['3521', 0, 300_000],
+    ]);
+    await voucher(w, d('02', '04'), 'journalEntry', [
+      ['1121', 120_000, 0],
+      ['5118', 0, 120_000],
+    ]);
+    await voucher(w, d('02', '05'), 'journalEntry', [
+      ['821', 90_000, 0],
+      ['3334', 0, 90_000],
+    ]);
     return w;
   })();
   return built;
@@ -367,4 +383,37 @@ test('B09-DNN V.1 to V.8: each table restates the lines of the balance sheet it 
   // V.8: the prepaid expenses and what the State owes (no debit balance on 333 here).
   expect(cell(grid, 112, 0)).toBe(150_000);
   expect(cell(grid, 113, 0)).toBe(0);
+});
+
+test('B09-DNN V.9 to VI.9: the payables by account, the tax table, the provisions, and the result tables restate the statements', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const { grid, auto } = await figures(app);
+  const a = await statement(w, 'b01a');
+  const pl = (await run(w.plain, 'b02', { filters: FISCAL })).body.data;
+  // V.9: the accounts of the lines; the sub-lines of 338 are its accounts.
+  expect(cell(grid, 121, 0)).toBe(250_000);
+  expect(cell(grid, 122, 0)).toBe(100_000);
+  expect(cell(grid, 123, 0)).toBe(450_000);
+  expect(cell(grid, 125, 0)).toBe(50_000);
+  expect(cell(grid, 126, 0)).toBe(400_000);
+  // V.10: a line for each tax account that has a figure: closing, owed in the year, paid in the year.
+  const vat = grid.find((row: any) => row.key === '129/33311')!;
+  expect(vat.cells.map((c: any) => c.value)).toEqual([0, 500_000, 0, 500_000]);
+  expect(auto.dynamic.get(129)!.map((line) => line.number)).toContain('3334');
+  // V.12: the provisions add up to line 318.
+  expect(cell(grid, 140, 0)).toBe(300_000);
+  expect(cell(grid, 143, 0)).toBe(300_000);
+  expect(cell(grid, 143, 0)).toBe(valueOf(a, 'ms_318'));
+  // VI: the other revenue, the Cộng that is line 01, the expenses, and the tax of the year that is line 51.
+  expect(cell(grid, 169, 0)).toBe(120_000);
+  expect(cell(grid, 170, 0)).toBe(valueOf(pl, 'ms_01'));
+  expect(cell(grid, 203, 0)).toBe(1_100_000);
+  expect(cell(grid, 222, 0)).toBe(90_000);
+  expect(cell(grid, 224, 0)).toBe(valueOf(pl, 'ms_51'));
+  // The typed split of the cost of sales stays empty and its Cộng is 0 until the person types it: it disagrees with line 11.
+  expect(cell(grid, 185, 0)).toBe(0);
+  expect(valueOf(pl, 'ms_11')).toBe(2_200_000);
 });
