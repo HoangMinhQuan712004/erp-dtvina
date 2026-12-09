@@ -3649,6 +3649,7 @@ const zhCN: AppResource = {
         enableAccountingDimensions: '在单据上启用会计维度',
         disableIncludeDimensions: '总账默认隐藏维度列',
         pcvJobTimeout: '结转任务超时',
+        normalOperatingCycleMonths: '正常营业周期',
         repostAllowedTypes: '允许重新过账的单据类型',
         autoReconcilePayments: '自动核销付款',
         autoReconciliationJobTrigger: '每隔多久检查等待中的核销单',

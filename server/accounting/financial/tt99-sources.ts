@@ -252,7 +252,7 @@ const termSchema = z.object({
   /** The line of the pair this row is: `equivalent` is cash equivalents (kỳ hạn gốc không quá `equivalentMonths`), `all` short and long together. */
   part: z.enum(['short', 'long', 'equivalent', 'all']),
   /** The categories whose accounts are this row's own line when the data does not place them. */
-  lineCategories: categoryList,
+  lineCategories: categoryList.default([]),
   /** Number prefixes of the accounts the guidance splits by term. */
   accounts: numberList,
   /** `remaining`: the schedule at the report date; `original`: the term from the day of the investment or the expense. */
@@ -263,6 +263,8 @@ const termSchema = z.object({
   equivalentMonths: z.number().int().min(0).optional(),
   /** A provision line: only the provisions linked (`provisionFor`) to an asset whose number starts with one of these, taking its term shares. */
   provisionOf: z.array(z.string()).optional(),
+  /** A provision linked to an asset outside `provisionOf` is another family's (strict: leave it out) or has no data (not strict: it stays on its own category line). */
+  provisionStrict: z.boolean().default(true),
   /** The provisions (`2294`) linked to an asset of these numbers are taken off this row (B01-DN 251 and 273 show the net value). */
   netProvisions: z
     .object({ accounts: numberList, linkedTo: numberList })
@@ -320,6 +322,22 @@ async function assetShares(
   return { short, long, total };
 }
 
+/** A provision takes the shares of the asset it covers (`provisionFor`): the same part of the balance is short and long as of the asset. */
+async function provisionShares(
+  env: RunEnv,
+  term: TermParams,
+  linked: string,
+  balance: number,
+  asAt: string,
+  net: (id: string) => number,
+): Promise<Shares | null> {
+  const assets = await assetShares(env, linked, net, asAt, term);
+  if (assets.total <= 0) return null;
+  const short = (balance * assets.short) / assets.total;
+  const long = (balance * assets.long) / assets.total;
+  return { short, long, rest: Math.max(balance - short - long, 0) };
+}
+
 /** What a term row takes from one account: the share of its part, or null when the data does not place the account. */
 async function termShares(
   env: RunEnv,
@@ -328,7 +346,7 @@ async function termShares(
   balance: number,
   asAt: string,
   net: (id: string) => number,
-): Promise<Shares | 'equivalent' | null> {
+): Promise<Shares | 'equivalent' | 'skip' | null> {
   const terms = await loadTerms(env);
   const data = termOf(terms, account.id);
   const limit = await limitOf(env, asAt, term.cycle);
@@ -341,11 +359,11 @@ async function termShares(
   if (term.provisionOf) {
     const linked = data.provisionFor;
     if (!linked) return null;
-    const assets = await assetShares(env, linked, net, asAt, term);
-    if (assets.total <= 0) return null;
-    const short = (balance * assets.short) / assets.total;
-    const long = (balance * assets.long) / assets.total;
-    return { short, long, rest: Math.max(balance - short - long, 0) };
+    const family = term.provisionOf.some(
+      (n) => linked.startsWith(n) || n.startsWith(linked),
+    );
+    if (!family) return term.provisionStrict ? 'skip' : null;
+    return provisionShares(env, term, linked, balance, asAt, net);
   }
   const original =
     term.basis === 'original' ||
@@ -364,7 +382,8 @@ async function termShares(
 /** 6.5.2 `tt99.balanceBySide`. */
 const balanceBySideSchema = z.object({
   categories: categoryList,
-  side: z.enum(['debit', 'credit']),
+  /** `net`: the signed balance (debit positive), for a line that takes an account whatever side it is on (cash). */
+  side: z.enum(['debit', 'credit', 'net']),
   /** Accounts (by number prefix) a line leaves out though their category is listed: the guidance of a line names some accounts of a shared category only. */
   excludeAccounts: numberList.optional(),
   /** Accounts (by number prefix) a line takes though their category is not listed: "số dư Có chi tiết TK 138" of B01-DN code 320. */
@@ -377,6 +396,11 @@ const balanceBySideSchema = z.object({
   liabilityFrom: z.array(z.string()).optional(),
   /** Leave out the accounts marked "phân loại là nợ phải trả" (the equity line of the same shares). */
   excludeLiabilityClass: z.boolean().default(false),
+  /**
+   * Categories whose accounts keep a balance on the other side too, signed (a debit balance of a credit line is negative), so the line is the net of
+   * the account as the plain category sum was; a line whose pair has a row for the other side leaves this out.
+   */
+  netCategories: categoryList.optional(),
   /** The term of the pair this row is a line of. */
   term: termSchema.optional(),
 });
@@ -428,21 +452,35 @@ export const balanceBySide: CustomSource<z.infer<typeof balanceBySideSchema>> =
       const out: Record<string, SourceValue> = {};
       for (const column of env.columns) {
         let total = 0;
-        const sideOf = (id: string, side: 'debit' | 'credit'): number =>
-          side === 'debit'
-            ? Math.max(read.sums.get(id)?.[column.key] ?? 0, 0)
-            : Math.max(-(read.sums.get(id)?.[column.key] ?? 0), 0);
+        const sideOf = (
+          id: string,
+          side: 'debit' | 'credit' | 'net',
+        ): number =>
+          side === 'net'
+            ? (read.sums.get(id)?.[column.key] ?? 0)
+            : side === 'debit'
+              ? Math.max(read.sums.get(id)?.[column.key] ?? 0, 0)
+              : Math.max(-(read.sums.get(id)?.[column.key] ?? 0), 0);
         const netOf = (id: string): number => sideOf(id, 'debit');
         for (const account of leaves) {
           const balance = sideOf(account.id, params.side);
           const term = params.term;
+          const category = env.categories.get(account.id) ?? '';
+          if (!balance && params.netCategories?.includes(category)) {
+            const other = -sideOf(
+              account.id,
+              params.side === 'debit' ? 'credit' : 'debit',
+            );
+            if (other && (!term || term.lineCategories.includes(category)))
+              total += other;
+            continue;
+          }
           if (!term) {
             total += balance;
             continue;
           }
           if (!balance) continue;
           // The account is this row's own line when its category is one of the row's, or when the row takes it by number (it is short).
-          const category = env.categories.get(account.id) ?? '';
           const ownLine =
             term.lineCategories.includes(category) ||
             (includedIds.has(account.id) && term.part === 'short');
@@ -463,8 +501,7 @@ export const balanceBySide: CustomSource<z.infer<typeof balanceBySideSchema>> =
             continue;
           }
           if (!numberStarts(account, term.accounts)) {
-            if (ownLine && term.part !== 'equivalent') total += balance;
-            else if (ownLine) total += balance;
+            if (ownLine) total += balance;
             continue;
           }
           const shares = await termShares(
@@ -475,6 +512,7 @@ export const balanceBySide: CustomSource<z.infer<typeof balanceBySideSchema>> =
             column.to,
             netOf,
           );
+          if (shares === 'skip') continue;
           if (shares === 'equivalent') {
             if (term.part === 'equivalent') total += balance;
             continue;
@@ -510,16 +548,15 @@ export const balanceBySide: CustomSource<z.infer<typeof balanceBySideSchema>> =
               continue;
             const balance = sideOf(account.id, 'credit');
             if (!balance) continue;
-            const shares = await termShares(
+            const shares = await provisionShares(
               env,
-              { ...params.term, provisionOf: [''] },
-              account,
+              params.term,
+              data.provisionFor,
               balance,
               column.to,
               netOf,
             );
-            if (shares && shares !== 'equivalent')
-              total -= long ? shares.long : shares.short;
+            if (shares) total -= long ? shares.long : shares.short;
           }
         }
         out[column.key] = { value: env.round(total) };

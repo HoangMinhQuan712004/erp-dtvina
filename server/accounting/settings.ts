@@ -94,6 +94,8 @@ export interface SettingsView extends Record<SettingsCheck, boolean> {
   bookDeferredEntriesBasedOn: DeferredBasis;
   /** `pcv_job_timeout`: seconds a day of a period closing may run before another process takes it again. */
   pcvJobTimeout: number;
+  /** Months of the "normal operating cycle" the balance sheet term lines use when it is longer than 12 months (TT99, TT133 B01 guidance); at least 12. */
+  normalOperatingCycleMonths: number;
   /**
    * B12 (gd2-so-ky-chieu.md 5.3), Repost Accounting Ledger Settings' `allowed_types`: the document types a Repost Accounting Ledger
    * may take, one type key per line. ERPNext keeps it in a child table of a single doctype; erp2 keeps the keys in one column.
@@ -149,6 +151,7 @@ export const SETTINGS_FIELDS: readonly string[] = [
   'receivablePayableRemarksLength',
   'defaultAgeingRange',
   'pcvJobTimeout',
+  'normalOperatingCycleMonths',
   'repostAllowedTypes',
   'autoReconciliationJobTrigger',
   'reconciliationQueueSize',
@@ -165,24 +168,33 @@ export function settingsView(row: Record<string, unknown>): SettingsView {
     roleAllowedToBypassOverdueBilling: text(
       row.roleAllowedToBypassOverdueBilling,
     ),
-    roleToNotifyOnDepreciationFailure: text(row.roleToNotifyOnDepreciationFailure),
+    roleToNotifyOnDepreciationFailure: text(
+      row.roleToNotifyOnDepreciationFailure,
+    ),
     generalLedgerRemarksLength: Number(row.generalLedgerRemarksLength ?? 0),
     receivablePayableRemarksLength: Number(
       row.receivablePayableRemarksLength ?? 0,
     ),
     defaultAgeingRange: asString(row.defaultAgeingRange, '30, 60, 90, 120'),
-    roundingMethod: row.roundingMethod === 'commercial' ? 'commercial' : 'bankers',
+    roundingMethod:
+      row.roundingMethod === 'commercial' ? 'commercial' : 'bankers',
     bookDeferredEntriesBasedOn:
       row.bookDeferredEntriesBasedOn === 'months' ? 'months' : 'days',
     pcvJobTimeout: Number(row.pcvJobTimeout ?? 0) || 3600,
-    autoReconciliationJobTrigger: Number(row.autoReconciliationJobTrigger ?? 0) || 15,
+    normalOperatingCycleMonths: Math.max(
+      Number(row.normalOperatingCycleMonths ?? 0) || 12,
+      12,
+    ),
+    autoReconciliationJobTrigger:
+      Number(row.autoReconciliationJobTrigger ?? 0) || 15,
     reconciliationQueueSize: Number(row.reconciliationQueueSize ?? 0) || 5,
     transferMatchDays:
       row.transferMatchDays === null || row.transferMatchDays === undefined
         ? 3
         : Number(row.transferMatchDays),
     subscriptionGracePeriod:
-      row.subscriptionGracePeriod === null || row.subscriptionGracePeriod === undefined
+      row.subscriptionGracePeriod === null ||
+      row.subscriptionGracePeriod === undefined
         ? 1
         : Number(row.subscriptionGracePeriod),
     staleDays:
@@ -192,7 +204,7 @@ export function settingsView(row: Record<string, unknown>): SettingsView {
     exchangeGainLossPostingDate: (
       EXCHANGE_GAIN_LOSS_POSTING_DATES as readonly string[]
     ).includes(String(row.exchangeGainLossPostingDate))
-      ? (row.exchangeGainLossPostingDate)
+      ? row.exchangeGainLossPostingDate
       : 'payment',
     repostAllowedTypes: row.repostAllowedTypes
       ? repostTypesOf(row.repostAllowedTypes).join('\n')
@@ -304,13 +316,21 @@ export async function updateSettings(
       'Stale Days should start from 1.',
       'staleDays',
     );
-  if (!EXCHANGE_GAIN_LOSS_POSTING_DATES.includes(after.exchangeGainLossPostingDate))
+  if (
+    !EXCHANGE_GAIN_LOSS_POSTING_DATES.includes(
+      after.exchangeGainLossPostingDate,
+    )
+  )
     throw new AccountingError(
       'ACCOUNTING_FX_POSTING_DATE',
       'The exchange gain or loss is dated by the invoice, the payment or the reconciliation date.',
       'exchangeGainLossPostingDate',
     );
-  if (!(DEFERRED_BASES as readonly string[]).includes(after.bookDeferredEntriesBasedOn))
+  if (
+    !(DEFERRED_BASES as readonly string[]).includes(
+      after.bookDeferredEntriesBasedOn,
+    )
+  )
     throw new AccountingError(
       'ACCOUNTING_SETTINGS_DEFERRED_BASIS',
       'The deferred entries are cut by days or by months.',

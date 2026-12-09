@@ -175,6 +175,7 @@ const SettingsInput = z
     autoReconciliationJobTrigger: z.number().int().min(1).max(59),
     reconciliationQueueSize: z.number().int().min(5).max(100),
     pcvJobTimeout: z.number().int().min(1).max(86_400),
+    normalOperatingCycleMonths: z.number().int().min(12).max(120),
     repostAllowedTypes: z.string().max(1000),
     generalLedgerRemarksLength: z.number().int().min(0).max(10_000),
     receivablePayableRemarksLength: z.number().int().min(0).max(10_000),

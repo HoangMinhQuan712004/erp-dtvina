@@ -5,12 +5,14 @@ export const company = {
     deferred: {
       title: 'Deferral over periods',
       short: 'Deferral',
-      description: 'The holding accounts used when the item and its group name none.',
+      description:
+        'The holding accounts used when the item and its group name none.',
     },
     assets: {
       title: 'Fixed assets',
       short: 'Fixed assets',
-      description: 'The depreciation, disposal and work-in-progress accounts of the fixed assets.',
+      description:
+        'The depreciation, disposal and work-in-progress accounts of the fixed assets.',
     },
     budget: {
       title: 'Budget',
@@ -20,7 +22,8 @@ export const company = {
     foreign: {
       title: 'Foreign currency',
       short: 'Foreign currency',
-      description: 'Accounts for exchange gain and loss, automatic revaluation and the default finance book.',
+      description:
+        'Accounts for exchange gain and loss, automatic revaluation and the default finance book.',
     },
     general: {
       title: 'General',
@@ -80,7 +83,8 @@ export const company = {
     exchangeLossAccount: 'Exchange loss account',
     unrealizedExchangeGainLossAccount: 'Unrealized exchange gain/loss account',
     defaultFinanceBook: 'Default finance book',
-    autoExchangeRateRevaluation: 'Create exchange rate revaluations automatically',
+    autoExchangeRateRevaluation:
+      'Create exchange rate revaluations automatically',
     autoErrFrequency: 'Frequency',
     submitErrJv: 'Approve revaluation journals',
     costCenter: 'Cost centre',
@@ -97,23 +101,39 @@ export const company = {
     defaultAdvancePaidAccount: 'Advances paid to suppliers account',
   },
   hints: {
-    defaultDeferredRevenueAccount: 'Holds money taken before the service is given, until it is released to revenue.',
-    defaultDeferredExpenseAccount: 'Holds money paid before the service is used, until it is released to expense.',
-    accumulatedDepreciationAccount: 'Taken by an asset category that names none (214).',
-    depreciationExpenseAccount: 'Taken by an asset category that names none (6274, 6414…).',
-    depreciationCostCenter: 'Bears the depreciation when the asset card names none.',
-    capitalWorkInProgressAccount: 'Holds the cost of building or fitting an asset not yet in use (241).',
-    assetReceivedButNotBilled: 'Holds the value of an asset received before its bill.',
-    disposalGainAccount: 'Takes the proceeds of selling or disposing of an asset.',
-    disposalLossAccount: 'Takes the remaining value of an asset when it is sold or disposed of.',
-    exceptionBudgetApproverRole: 'People with this role can still approve a voucher that goes over a budget set to Stop; they only get a warning.',
-    exchangeGainAccount: 'Income or Expense root. Takes the gain when a payment settles at a different rate than the invoice.',
-    exchangeLossAccount: 'Income or Expense root. Takes the loss when a payment settles at a different rate than the invoice.',
-    unrealizedExchangeGainLossAccount: 'Income or Expense root. Takes the difference when balances are revalued at period end.',
-    defaultFinanceBook: 'Reports use this book when the viewer has chosen none.',
-    autoExchangeRateRevaluation: 'At the end of each period the system makes a revaluation of the foreign currency balances.',
+    defaultDeferredRevenueAccount:
+      'Holds money taken before the service is given, until it is released to revenue.',
+    defaultDeferredExpenseAccount:
+      'Holds money paid before the service is used, until it is released to expense.',
+    accumulatedDepreciationAccount:
+      'Taken by an asset category that names none (214).',
+    depreciationExpenseAccount:
+      'Taken by an asset category that names none (6274, 6414…).',
+    depreciationCostCenter:
+      'Bears the depreciation when the asset card names none.',
+    capitalWorkInProgressAccount:
+      'Holds the cost of building or fitting an asset not yet in use (241).',
+    assetReceivedButNotBilled:
+      'Holds the value of an asset received before its bill.',
+    disposalGainAccount:
+      'Takes the proceeds of selling or disposing of an asset.',
+    disposalLossAccount:
+      'Takes the remaining value of an asset when it is sold or disposed of.',
+    exceptionBudgetApproverRole:
+      'People with this role can still approve a voucher that goes over a budget set to Stop; they only get a warning.',
+    exchangeGainAccount:
+      'Income or Expense root. Takes the gain when a payment settles at a different rate than the invoice.',
+    exchangeLossAccount:
+      'Income or Expense root. Takes the loss when a payment settles at a different rate than the invoice.',
+    unrealizedExchangeGainLossAccount:
+      'Income or Expense root. Takes the difference when balances are revalued at period end.',
+    defaultFinanceBook:
+      'Reports use this book when the viewer has chosen none.',
+    autoExchangeRateRevaluation:
+      'At the end of each period the system makes a revaluation of the foreign currency balances.',
     autoErrFrequency: 'How often it makes one: daily, weekly or monthly.',
-    submitErrJv: 'When on, the journals of an automatic revaluation are approved at once.',
+    submitErrJv:
+      'When on, the journals of an automatic revaluation are approved at once.',
     companyName: 'Printed on every document.',
     taxId: 'Printed on invoices and tax reports.',
     country: 'Choose the country of the company.',
@@ -125,11 +145,13 @@ export const company = {
     phoneNo: 'The company phone number.',
     email: 'The company email address.',
     website: 'The company website.',
-    registrationDetails: 'Business registration number, date and place of issue.',
+    registrationDetails:
+      'Business registration number, date and place of issue.',
     companyDescription: 'A few lines about the company.',
     companyLogo: 'A PNG, JPEG, WebP or GIF image of at most 300 KB.',
     reportingCurrency: 'Always the company currency; set when you save.',
-    defaultCurrency: 'The currency of the books. Vouchers in another currency are converted to it.',
+    defaultCurrency:
+      'The currency of the books. Vouchers in another currency are converted to it.',
     costCenter: 'Used when a document names no cost centre.',
     defaultReceivableAccount:
       'A ledger account of type Receivable, root Asset.',
@@ -210,9 +232,12 @@ export const company = {
 
 export const settings = {
   groupDescriptions: {
-    paymentRequest: 'What happens when a payment request is made from an invoice.',
-    deferred: 'How revenue and expense paid in advance are booked into their periods.',
-    assets: 'How the monthly depreciation job runs and who is told when it fails.',
+    paymentRequest:
+      'What happens when a payment request is made from an invoice.',
+    deferred:
+      'How revenue and expense paid in advance are booked into their periods.',
+    assets:
+      'How the monthly depreciation job runs and who is told when it fails.',
     currency: 'Stale rates and the date of exchange gain or loss.',
     subscription:
       'When a subscription counts as unpaid and how a mid-period plan change is charged.',
@@ -271,13 +296,30 @@ export const settings = {
     empty: 'Enter at least one limit.',
   },
   deferredBasis: {
-    days: { label: 'Days', description: 'Each month takes the share of the service days that fall in it.' },
-    months: { label: 'Months', description: 'Each month takes an equal share by the months of the service.' },
+    days: {
+      label: 'Days',
+      description:
+        'Each month takes the share of the service days that fall in it.',
+    },
+    months: {
+      label: 'Months',
+      description:
+        'Each month takes an equal share by the months of the service.',
+    },
   },
   postingDate: {
-    invoice: { label: 'Invoice date', description: 'The gain or loss journal takes the invoice date.' },
-    payment: { label: 'Payment date', description: 'The gain or loss journal takes the payment date.' },
-    reconciliationDate: { label: 'Reconciliation date', description: 'The gain or loss journal takes the reconciliation date.' },
+    invoice: {
+      label: 'Invoice date',
+      description: 'The gain or loss journal takes the invoice date.',
+    },
+    payment: {
+      label: 'Payment date',
+      description: 'The gain or loss journal takes the payment date.',
+    },
+    reconciliationDate: {
+      label: 'Reconciliation date',
+      description: 'The gain or loss journal takes the reconciliation date.',
+    },
   },
   revealStale: 'Shown because "Allow stale exchange rates" is off.',
   revealSubmitJournal: 'Shown because “Book through a journal entry” is on.',
@@ -286,6 +328,7 @@ export const settings = {
   minutesUnit: 'minutes',
   queueUnit: 'documents',
   daysUnit: 'days',
+  monthsUnit: 'months',
   immutable: {
     title: 'Turn on the immutable ledger?',
     body: 'From now on cancelling a document keeps its old entries and adds reversing entries on the cancel date. Turning it off later does not change the entries already written, but the ledger then no longer keeps every trace for documents cancelled afterwards.',
@@ -293,20 +336,24 @@ export const settings = {
     ok: 'Turn on',
   },
   labels: {
-    fetchPaymentScheduleInPaymentRequest: 'Fetch payment schedule in payment request',
+    fetchPaymentScheduleInPaymentRequest:
+      'Fetch payment schedule in payment request',
     createPrInDraftStatus: 'Create payment requests in Draft status',
     allowStale: 'Allow stale exchange rates',
     staleDays: 'Stale days',
     exchangeGainLossPostingDate: 'Posting date of exchange gain or loss',
-    allowMultiCurrencyInvoicesAgainstSinglePartyAccount: 'Allow multi-currency invoices against a single party account',
+    allowMultiCurrencyInvoicesAgainstSinglePartyAccount:
+      'Allow multi-currency invoices against a single party account',
     subscriptionGracePeriod: 'Grace days after the due date',
     subscriptionCancelAfterGrace:
       'Cancel a subscription after the grace period',
-    automaticallyProcessDeferredAccountingEntry: 'Book due periods on their own',
+    automaticallyProcessDeferredAccountingEntry:
+      'Book due periods on their own',
     bookDeferredEntriesBasedOn: 'Split the amount by',
     bookDeferredEntriesViaJournalEntry: 'Book through a journal entry',
     submitJournalEntries: 'Approve deferral journal entries',
-    bookAssetDepreciationEntryAutomatically: 'Book depreciation automatically each month',
+    bookAssetDepreciationEntryAutomatically:
+      'Book depreciation automatically each month',
     calculateDeprUsingTotalDays: 'Calculate depreciation by total days',
     roleToNotifyOnDepreciationFailure: 'Role told when depreciation fails',
     subscriptionProrate: 'Prorate when the plan changes',
@@ -317,21 +364,31 @@ export const settings = {
       'When an invoice still has payment schedule rows nobody has asked for, "Payment request" first asks which rows to request.',
     createPrInDraftStatus:
       'A payment request made from an invoice is saved as a draft at once. Off, its form opens unsaved.',
-    allowStale: 'When on, a voucher takes the latest saved rate on or before its date, however old.',
-    staleDays: 'A rate older than this many days is ignored. The external rate source, if on, is asked again.',
+    allowStale:
+      'When on, a voucher takes the latest saved rate on or before its date, however old.',
+    staleDays:
+      'A rate older than this many days is ignored. The external rate source, if on, is asked again.',
     exchangeGainLossPostingDate: 'Applies to normal payments only.',
-    allowMultiCurrencyInvoicesAgainstSinglePartyAccount: 'Allows an invoice in a foreign currency against a party account in the company currency.',
+    allowMultiCurrencyInvoicesAgainstSinglePartyAccount:
+      'Allows an invoice in a foreign currency against a party account in the company currency.',
     subscriptionGracePeriod:
       'A subscription becomes unpaid when its invoice is overdue by more than this many days, 0 to 365.',
     subscriptionCancelAfterGrace:
       'When on, an unpaid subscription past the grace period is cancelled instead of staying unpaid.',
-    automaticallyProcessDeferredAccountingEntry: 'On: at the end of each month the system books the month just ended. Off: an accountant makes a “Process deferral” document.',
-    bookDeferredEntriesBasedOn: 'How the amount of an invoice is split over the months of its service.',
-    bookDeferredEntriesViaJournalEntry: 'On: each period is a journal entry. Off: it goes straight to the ledger under the invoice.',
-    submitJournalEntries: 'On: the deferral journal entries are approved at once. Off: they stay drafts for review.',
-    bookAssetDepreciationEntryAutomatically: 'On: at the end of each month the system books the depreciation of every asset card. Off: the accountant books it by hand.',
-    calculateDeprUsingTotalDays: 'On: each period takes its share by the real days of the period. Off: the months are equal.',
-    roleToNotifyOnDepreciationFailure: 'People holding this role are told when the automatic depreciation fails.',
+    automaticallyProcessDeferredAccountingEntry:
+      'On: at the end of each month the system books the month just ended. Off: an accountant makes a “Process deferral” document.',
+    bookDeferredEntriesBasedOn:
+      'How the amount of an invoice is split over the months of its service.',
+    bookDeferredEntriesViaJournalEntry:
+      'On: each period is a journal entry. Off: it goes straight to the ledger under the invoice.',
+    submitJournalEntries:
+      'On: the deferral journal entries are approved at once. Off: they stay drafts for review.',
+    bookAssetDepreciationEntryAutomatically:
+      'On: at the end of each month the system books the depreciation of every asset card. Off: the accountant books it by hand.',
+    calculateDeprUsingTotalDays:
+      'On: each period takes its share by the real days of the period. Off: the months are equal.',
+    roleToNotifyOnDepreciationFailure:
+      'People holding this role are told when the automatic depreciation fails.',
     subscriptionProrate:
       'When a plan changes mid-period, the new plan is charged for the days left in the period.',
     previewMode:
@@ -357,6 +414,8 @@ export const settings = {
       'The general ledger opens without dimension columns; each person can turn them back on.',
     pcvJobTimeout:
       'A day that has not finished after this many seconds is taken again by another process.',
+    normalOperatingCycleMonths:
+      'The number of months that decides short-term and long-term on the balance sheet when the business cycle is longer than 12 months; 12 keeps the one-year limit.',
     autoReconcilePayments:
       'When on, an approved reconciliation document matches payments and invoices in the background. Hand matching of the same party is blocked while one runs.',
     autoReconciliationJobTrigger:
@@ -409,7 +468,8 @@ export const search = {
     reportingCurrency: 'reporting currency, company currency',
     dateOfEstablishment: 'established, founded, date',
     companyDescription: 'description, about',
-    fetchPaymentScheduleInPaymentRequest: 'payment request, payment schedule, instalment, terms',
+    fetchPaymentScheduleInPaymentRequest:
+      'payment request, payment schedule, instalment, terms',
     createPrInDraftStatus: 'payment request, draft, save',
     exchangeGainAccount: 'exchange, gain, 515, foreign currency',
     exchangeLossAccount: 'exchange, loss, 635, foreign currency',
@@ -421,20 +481,25 @@ export const search = {
     allowStale: 'exchange rate, stale, foreign currency',
     staleDays: 'exchange rate, stale, days',
     exchangeGainLossPostingDate: 'exchange rate, gain, loss, posting date',
-    allowMultiCurrencyInvoicesAgainstSinglePartyAccount: 'foreign currency, party account, receivable',
+    allowMultiCurrencyInvoicesAgainstSinglePartyAccount:
+      'foreign currency, party account, receivable',
     subscriptionGracePeriod: 'subscription, grace, unpaid, overdue, days',
     subscriptionCancelAfterGrace: 'subscription, auto cancel, grace, unpaid',
-    automaticallyProcessDeferredAccountingEntry: 'deferral, deferred revenue, prepaid expense, automatic',
+    automaticallyProcessDeferredAccountingEntry:
+      'deferral, deferred revenue, prepaid expense, automatic',
     bookDeferredEntriesBasedOn: 'deferral, days, months, split',
     bookDeferredEntriesViaJournalEntry: 'deferral, journal entry',
     submitJournalEntries: 'deferral, journal entry, approve',
-    bookAssetDepreciationEntryAutomatically: 'depreciation, automatic, monthly, asset',
+    bookAssetDepreciationEntryAutomatically:
+      'depreciation, automatic, monthly, asset',
     calculateDeprUsingTotalDays: 'depreciation, days, total days, by day',
     roleToNotifyOnDepreciationFailure: 'depreciation, failure, notify, role',
     defaultDeferredRevenueAccount: 'deferral, deferred revenue, 3387',
     defaultDeferredExpenseAccount: 'deferral, prepaid expense, 242, 142',
-    accumulatedDepreciationAccount: 'depreciation, accumulated depreciation, 214, fixed asset',
-    depreciationExpenseAccount: 'depreciation, depreciation expense, 6274, 6414, 642',
+    accumulatedDepreciationAccount:
+      'depreciation, accumulated depreciation, 214, fixed asset',
+    depreciationExpenseAccount:
+      'depreciation, depreciation expense, 6274, 6414, 642',
     depreciationCostCenter: 'depreciation, cost centre',
     capitalWorkInProgressAccount: 'capital work in progress, 241, asset',
     assetReceivedButNotBilled: 'asset received but not billed, fixed asset',
@@ -474,6 +539,8 @@ export const search = {
       'accounting dimensions, department, project, voucher',
     disableIncludeDimensions: 'accounting dimensions, ledger, columns',
     pcvJobTimeout: 'closing, background job, timeout, seconds',
+    normalOperatingCycleMonths:
+      'normal operating cycle, short term, long term, balance sheet, months',
     autoReconcilePayments:
       'automatic reconciliation, match payments, background',
     autoReconciliationJobTrigger: 'automatic reconciliation, interval, minutes',

@@ -1799,6 +1799,25 @@ test('"Cách lấy số" nhóm 2: lãi vay trả qua 335 đặt vai trò "lãi v
       : 0;
   const day = `${YEAR}-12-26`;
   const base = await direct();
+  const flags = async (on: boolean) => {
+    await w
+      .knex('accounts')
+      .where('id', w.acc['335'])
+      .update({ cash_flow_role: on ? 'interest' : null });
+    await w
+      .knex('accounts')
+      .where('id', w.acc['242'])
+      .update({ cash_flow_role: on ? 'investing' : null });
+    await w
+      .knex('accounts')
+      .where('id', w.acc['41112'])
+      .update({ liability_class: on });
+  };
+  // The other tests leave payments through 335 in the shared ledger: they move to code 04 with the flag, so the marked sheet is compared with the
+  // marked sheet before this test's vouchers.
+  await flags(true);
+  const baseMarked = await direct();
+  await flags(false);
   const baseB01 = await balance();
   // Chi trả lãi vay phải trả (Nợ 335, Có 112), tiền thuê đất trả một lần (Nợ 242, Có 112), phát hành cổ phiếu ưu đãi (Nợ 112, Có 41112) rồi mua lại một phần.
   const interest = await voucher(w, day, 'journalEntry', [
@@ -1824,39 +1843,22 @@ test('"Cách lấy số" nhóm 2: lãi vay trả qua 335 đặt vai trò "lãi v
   expect(d(plain, 'ms_21')).toBe(0);
   expect(d(plain, 'ms_33')).toBe(0);
   expect(d(plain, 'ms_31')).toBe(300_000);
-  await w
-    .knex('accounts')
-    .where('id', w.acc['335'])
-    .update({ cash_flow_role: 'interest' });
-  await w
-    .knex('accounts')
-    .where('id', w.acc['242'])
-    .update({ cash_flow_role: 'investing' });
-  await w
-    .knex('accounts')
-    .where('id', w.acc['41112'])
-    .update({ liability_class: true });
+  await flags(true);
   try {
     const marked = await direct();
-    expect(d(marked, 'ms_04')).toBe(-70_000);
-    expect(d(marked, 'ms_21')).toBe(-90_000);
-    expect(d(marked, 'ms_33')).toBe(300_000);
-    expect(d(marked, 'ms_34')).toBe(-50_000);
-    expect(d(marked, 'ms_31')).toBe(0);
-    expect(d(marked, 'ms_32')).toBe(0);
+    const dm = (code: string) => at(marked, code) - at(baseMarked, code);
+    expect(dm('ms_04')).toBe(-70_000);
+    expect(dm('ms_21')).toBe(-90_000);
+    expect(dm('ms_33')).toBe(300_000);
+    expect(dm('ms_34')).toBe(-50_000);
+    expect(dm('ms_31')).toBe(0);
+    expect(dm('ms_32')).toBe(0);
     expect(valueOf(marked, 'check_cash')).toBe(0);
     // B01 đọc tài khoản theo nhóm của nó: mã 161 nhận 242 như trước khi đặt vai trò.
     const b01 = await balance();
     expect(at(b01, 'ms_161')).toBe(at(baseB01, 'ms_161') + 90_000);
   } finally {
-    await w
-      .knex('accounts')
-      .whereIn('id', [w.acc['335'], w.acc['242']])
-      .update({ cash_flow_role: null });
-    await w
-      .knex('accounts')
-      .where('id', w.acc['41112'])
-      .update({ liability_class: false });
+    await flags(false);
   }
   await w
     .knex('payment_ledger_entries')
@@ -1923,4 +1925,126 @@ test('"Cách lấy số" nhóm 2: vay chuyển trả ngay người bán (Nợ 33
     .knex('gl_entries')
     .whereIn('voucher_no', [asset, goods, loanAsset, loanGoods])
     .del();
+}, 600_000);
+
+test('"Cách lấy số" nhóm 3: kỳ hạn của khoản vay (3411) chia mã 321 và 339 theo lịch đến hạn, tương đương tiền theo kỳ hạn gốc, dự phòng theo tài sản, B01 vẫn cân', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const balance = () =>
+    ok(w.plain, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } });
+  const at = (r: Row, code: string): number =>
+    (r.rows as Row[]).some((row) => row.referenceCode === code)
+      ? (valueOf(r, code) ?? 0)
+      : 0;
+  const base = await balance();
+  const day = `${YEAR}-12-26`;
+  const near = `${YEAR + 1}-06-30`;
+  const far = `${YEAR + 2}-06-30`;
+  const ids: string[] = [];
+  const schedule = async (number: string, rows: [string, number][]) => {
+    for (const [index, [due, amount]] of rows.entries()) {
+      const id = `lay-so-${number}-${index}-${Date.now()}`;
+      ids.push(id);
+      await w.knex('account_term_schedules').insert({
+        id,
+        document_id: w.acc[number],
+        sort: index,
+        due_date: due,
+        amount,
+      });
+    }
+  };
+  const mark = (number: string, values: Record<string, unknown>) =>
+    w.knex('accounts').where('id', w.acc[number]).update(values);
+  // Vay 800.000, tiền gửi có kỳ hạn 200.000 (1281), góp vốn 400.000 (2281) có dự phòng 40.000 (2292).
+  const vouchers = [
+    await voucher(w, day, 'journalEntry', [
+      ['112', 800_000, 0],
+      ['3411', 0, 800_000],
+    ]),
+    await voucher(w, day, 'journalEntry', [
+      ['1281', 200_000, 0],
+      ['112', 0, 200_000],
+    ]),
+    await voucher(w, day, 'journalEntry', [
+      ['2281', 400_000, 0],
+      ['112', 0, 400_000],
+    ]),
+    await voucher(w, day, 'journalEntry', [
+      ['632', 40_000, 0],
+      ['2292', 0, 40_000],
+    ]),
+  ];
+  try {
+    // Chưa có dữ liệu kỳ hạn: mỗi khoản ở dòng của nhóm tài khoản mình, B01 cân, màn hình báo tài khoản còn thiếu.
+    const none = await balance();
+    const d0 = (code: string) => at(none, code) - at(base, code);
+    expect(d0('ms_321')).toBe(800_000);
+    expect(d0('ms_339')).toBe(0);
+    expect(valueOf(none, 'check_balance') ?? 0).toBe(0);
+    const missing = (none.warnings as Row[]).find(
+      (item) => item.code === 'ACCOUNTING_REPORT_MISSING_TERM_DATA',
+    );
+    expect(
+      (missing?.accounts as Row[] | undefined)?.some(
+        (a) => a.number === '3411',
+      ),
+    ).toBe(true);
+    // Lịch đến hạn của 3411: 300.000 trong 12 tháng, 500.000 sau đó.
+    await schedule('3411', [
+      [near, 300_000],
+      [far, 500_000],
+    ]);
+    const split = await balance();
+    const d1 = (code: string) => at(split, code) - at(base, code);
+    expect(d1('ms_321')).toBe(300_000);
+    expect(d1('ms_339')).toBe(500_000);
+    expect(valueOf(split, 'check_balance') ?? 0).toBe(0);
+    // Tiền gửi 1281: kỳ hạn gốc 3 tháng là tương đương tiền (mã 112); 6 tháng, đáo hạn trong năm là mã 123.
+    await mark('1281', { original_term_months: 3 });
+    const equivalent = await balance();
+    expect(at(equivalent, 'ms_112') - at(base, 'ms_112')).toBe(200_000);
+    expect(at(equivalent, 'ms_123') - at(base, 'ms_123')).toBe(0);
+    await mark('1281', { original_term_months: 6 });
+    await schedule('1281', [[near, 200_000]]);
+    const short = await balance();
+    expect(at(short, 'ms_112') - at(base, 'ms_112')).toBe(0);
+    expect(at(short, 'ms_123') - at(base, 'ms_123')).toBe(200_000);
+    expect(at(short, 'ms_265') - at(base, 'ms_265')).toBe(0);
+    // Góp vốn 2281: 100.000 đến hạn trong năm (mã 125), 300.000 sau đó (mã 263); dự phòng 2292 lập cho 2281 theo cùng tỷ lệ (mã 126, 264).
+    await schedule('2281', [
+      [near, 100_000],
+      [far, 300_000],
+    ]);
+    await mark('2292', { provision_for: '2281' });
+    const provided = await balance();
+    const d2 = (code: string) => at(provided, code) - at(base, code);
+    expect(d2('ms_125')).toBe(100_000);
+    expect(d2('ms_263')).toBe(300_000);
+    expect(d2('ms_126')).toBe(-10_000);
+    expect(d2('ms_264')).toBe(-30_000);
+    expect(valueOf(provided, 'check_balance') ?? 0).toBe(0);
+    // Chu kỳ kinh doanh 24 tháng: khoản đến hạn sau 18 tháng vẫn là ngắn hạn.
+    await w
+      .knex('account_settings')
+      .update({ normal_operating_cycle_months: 24 });
+    const cycle = await balance();
+    expect(at(cycle, 'ms_321') - at(base, 'ms_321')).toBe(800_000);
+    expect(at(cycle, 'ms_339') - at(base, 'ms_339')).toBe(0);
+    expect(valueOf(cycle, 'check_balance') ?? 0).toBe(0);
+  } finally {
+    await w
+      .knex('account_settings')
+      .update({ normal_operating_cycle_months: 12 });
+    await w.knex('account_term_schedules').whereIn('id', ids).del();
+    await mark('1281', { original_term_months: null });
+    await mark('2292', { provision_for: null });
+    await w
+      .knex('payment_ledger_entries')
+      .whereIn('voucher_no', vouchers)
+      .del();
+    await w.knex('gl_entries').whereIn('voucher_no', vouchers).del();
+  }
 }, 600_000);

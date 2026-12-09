@@ -3955,6 +3955,7 @@ const enUS = {
         disableIncludeDimensions:
           'Hide dimension columns in the general ledger by default',
         pcvJobTimeout: 'Closing job timeout',
+        normalOperatingCycleMonths: 'Normal operating cycle',
         repostAllowedTypes: 'Document types that can be reposted',
         autoReconcilePayments: 'Reconcile payments automatically',
         autoReconciliationJobTrigger: 'Look for waiting reconciliations every',

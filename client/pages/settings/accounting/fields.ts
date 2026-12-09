@@ -207,6 +207,7 @@ export const SETTINGS_GROUPS: readonly FieldGroup[] = [
       'enableAccountingDimensions',
       'disableIncludeDimensions',
       'pcvJobTimeout',
+      'normalOperatingCycleMonths',
       'repostAllowedTypes',
       'defaultAgeingRange',
       'generalLedgerRemarksLength',
@@ -319,4 +320,3 @@ export const LINK_KINDS: Readonly<
 export const ACCOUNT_ROWS = Object.keys(LINK_KINDS).filter(
   (name) => LINK_KINDS[name] === 'account',
 );
-

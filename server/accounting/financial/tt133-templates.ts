@@ -26,15 +26,14 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_110',
         displayName: 'I. Tiền và các khoản tương đương tiền',
         indentationLevel: 1,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: true,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: false,
         reverseSign: false,
-        balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","=","TT133-110 Tiền và các khoản tương đương tiền"]',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-110 Tiền và các khoản tương đương tiền","TT133-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn","TT133-253 Đầu tư nắm giữ đến ngày đáo hạn dài hạn"],"side":"debit","term":{"part":"equivalent","lineCategories":["TT133-110 Tiền và các khoản tương đương tiền"],"accounts":["1281","1288"],"equivalentMonths":3},"netCategories":["TT133-110 Tiền và các khoản tương đương tiền"]}}',
       },
       {
         referenceCode: 'ms_120',
@@ -66,15 +65,14 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_122',
         displayName: '2. Đầu tư nắm giữ đến ngày đáo hạn',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: false,
         reverseSign: false,
-        balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","in",["TT133-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn","TT133-253 Đầu tư nắm giữ đến ngày đáo hạn dài hạn"]]',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-110 Tiền và các khoản tương đương tiền","TT133-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn","TT133-253 Đầu tư nắm giữ đến ngày đáo hạn dài hạn"],"side":"debit","term":{"part":"all","lineCategories":["TT133-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn","TT133-253 Đầu tư nắm giữ đến ngày đáo hạn dài hạn"],"accounts":["1281","1288"],"equivalentMonths":3},"netCategories":["TT133-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn","TT133-253 Đầu tư nắm giữ đến ngày đáo hạn dài hạn"]}}',
       },
       {
         referenceCode: 'ms_123',
@@ -482,7 +480,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.balanceBySide","params":{"categories":["TT133-416 Vay và nợ thuê tài chính ngắn hạn","TT133-425 Vay và nợ thuê tài chính dài hạn"],"side":"credit"}}',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-416 Vay và nợ thuê tài chính ngắn hạn","TT133-425 Vay và nợ thuê tài chính dài hạn"],"side":"credit","liabilityFrom":["TT133-511 Vốn góp của chủ sở hữu"]}}',
       },
       {
         referenceCode: 'ms_317',
@@ -555,15 +553,14 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_411',
         displayName: '1. Vốn góp của chủ sở hữu',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: false,
-        reverseSign: true,
-        balanceType: 'closingBalance',
+        reverseSign: false,
         calculationFormula:
-          '["account_category","=","TT133-511 Vốn góp của chủ sở hữu"]',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-511 Vốn góp của chủ sở hữu"],"side":"credit","excludeLiabilityClass":true,"netCategories":["TT133-511 Vốn góp của chủ sở hữu"]}}',
       },
       {
         referenceCode: 'ms_412',
@@ -762,15 +759,14 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_110',
         displayName: 'I. Tiền và các khoản tương đương tiền',
         indentationLevel: 1,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: true,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: false,
         reverseSign: false,
-        balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","=","TT133-110 Tiền và các khoản tương đương tiền"]',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-110 Tiền và các khoản tương đương tiền","TT133-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn","TT133-253 Đầu tư nắm giữ đến ngày đáo hạn dài hạn"],"side":"debit","term":{"part":"equivalent","lineCategories":["TT133-110 Tiền và các khoản tương đương tiền"],"accounts":["1281","1288"],"equivalentMonths":3,"cycle":true},"netCategories":["TT133-110 Tiền và các khoản tương đương tiền"]}}',
       },
       {
         referenceCode: 'ms_120',
@@ -816,15 +812,14 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_123',
         displayName: '3. Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: false,
         reverseSign: false,
-        balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","=","TT133-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn"]',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-110 Tiền và các khoản tương đương tiền","TT133-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn","TT133-253 Đầu tư nắm giữ đến ngày đáo hạn dài hạn"],"side":"debit","term":{"part":"short","lineCategories":["TT133-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn"],"accounts":["1281","1288"],"equivalentMonths":3,"cycle":true},"netCategories":["TT133-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn"]}}',
       },
       {
         referenceCode: 'ms_130',
@@ -849,7 +844,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.partyBalance","params":{"categories":["TT133-131 Phải thu của khách hàng"],"side":"debit","term":"short"}}',
+          '{"source":"fs.partyBalance","params":{"categories":["TT133-131 Phải thu của khách hàng"],"side":"debit","term":"short","cycle":true}}',
       },
       {
         referenceCode: 'ms_132',
@@ -862,7 +857,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.partyBalance","params":{"categories":["TT133-411 Phải trả người bán"],"side":"debit","term":"short"}}',
+          '{"source":"fs.partyBalance","params":{"categories":["TT133-411 Phải trả người bán"],"side":"debit","term":"short","cycle":true}}',
       },
       {
         referenceCode: 'ms_133',
@@ -875,7 +870,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.balanceBySide","params":{"categories":["TT133-133 Phải thu ngắn hạn khác","TT133-414 Phải trả người lao động","TT133-415 Phải trả ngắn hạn khác"],"side":"debit","excludeAccounts":["335","3368"]}}',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-133 Phải thu ngắn hạn khác","TT133-414 Phải trả người lao động","TT133-415 Phải trả ngắn hạn khác","TT133-214 Phải thu dài hạn khác","TT133-424 Phải trả dài hạn khác"],"side":"debit","excludeAccounts":["335","3368"],"term":{"part":"short","lineCategories":["TT133-133 Phải thu ngắn hạn khác","TT133-414 Phải trả người lao động","TT133-415 Phải trả ngắn hạn khác"],"accounts":["1288","1368","1386","1388","334","338","141"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_134',
@@ -894,15 +889,14 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_135',
         displayName: '5. Dự phòng phải thu ngắn hạn khó đòi (*)',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: false,
-        reverseSign: false,
-        balanceType: 'closingBalance',
+        reverseSign: true,
         calculationFormula:
-          '["account_category","=","TT133-135 Dự phòng phải thu ngắn hạn khó đòi"]',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-135 Dự phòng phải thu ngắn hạn khó đòi","TT133-215 Dự phòng phải thu dài hạn khó đòi"],"side":"credit","term":{"part":"short","lineCategories":["TT133-135 Dự phòng phải thu ngắn hạn khó đòi"],"accounts":["2293"],"cycle":true,"warn":false,"provisionOf":["131","128","136","138","334","338","141"]},"netCategories":["TT133-135 Dự phòng phải thu ngắn hạn khó đòi"]}}',
       },
       {
         referenceCode: 'ms_140',
@@ -980,7 +974,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.balanceBySide","params":{"categories":["TT133-152 Tài sản ngắn hạn khác","TT133-413 Thuế và các khoản phải nộp Nhà nước"],"side":"debit"}}',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-152 Tài sản ngắn hạn khác","TT133-413 Thuế và các khoản phải nộp Nhà nước","TT133-260 Tài sản dài hạn khác"],"side":"debit","term":{"part":"short","lineCategories":["TT133-152 Tài sản ngắn hạn khác","TT133-413 Thuế và các khoản phải nộp Nhà nước"],"accounts":["242","333"],"cycle":true,"originalAccounts":["242"]}}}',
       },
       {
         referenceCode: 'ms_200',
@@ -1017,7 +1011,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.partyBalance","params":{"categories":["TT133-131 Phải thu của khách hàng"],"side":"debit","term":"long"}}',
+          '{"source":"fs.partyBalance","params":{"categories":["TT133-131 Phải thu của khách hàng"],"side":"debit","term":"long","cycle":true}}',
       },
       {
         referenceCode: 'ms_212',
@@ -1030,7 +1024,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.partyBalance","params":{"categories":["TT133-411 Phải trả người bán"],"side":"debit","term":"long"}}',
+          '{"source":"fs.partyBalance","params":{"categories":["TT133-411 Phải trả người bán"],"side":"debit","term":"long","cycle":true}}',
       },
       {
         referenceCode: 'ms_213',
@@ -1057,21 +1051,20 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.balanceBySide","params":{"categories":["TT133-214 Phải thu dài hạn khác","TT133-424 Phải trả dài hạn khác"],"side":"debit"}}',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-133 Phải thu ngắn hạn khác","TT133-414 Phải trả người lao động","TT133-415 Phải trả ngắn hạn khác","TT133-214 Phải thu dài hạn khác","TT133-424 Phải trả dài hạn khác"],"side":"debit","excludeAccounts":["335","3368"],"term":{"part":"long","lineCategories":["TT133-214 Phải thu dài hạn khác","TT133-424 Phải trả dài hạn khác"],"accounts":["1288","1368","1386","1388","334","338","141"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_215',
         displayName: '5. Dự phòng phải thu dài hạn khó đòi (*)',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: false,
-        reverseSign: false,
-        balanceType: 'closingBalance',
+        reverseSign: true,
         calculationFormula:
-          '["account_category","=","TT133-215 Dự phòng phải thu dài hạn khó đòi"]',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-135 Dự phòng phải thu ngắn hạn khó đòi","TT133-215 Dự phòng phải thu dài hạn khó đòi"],"side":"credit","term":{"part":"long","lineCategories":["TT133-215 Dự phòng phải thu dài hạn khó đòi"],"accounts":["2293"],"cycle":true,"warn":false,"provisionOf":["131","128","136","138","334","338","141"]},"netCategories":["TT133-215 Dự phòng phải thu dài hạn khó đòi"]}}',
       },
       {
         referenceCode: 'ms_220',
@@ -1211,15 +1204,14 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_253',
         displayName: '3. Đầu tư nắm giữ đến ngày đáo hạn dài hạn',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: false,
         reverseSign: false,
-        balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","=","TT133-253 Đầu tư nắm giữ đến ngày đáo hạn dài hạn"]',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-110 Tiền và các khoản tương đương tiền","TT133-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn","TT133-253 Đầu tư nắm giữ đến ngày đáo hạn dài hạn"],"side":"debit","term":{"part":"long","lineCategories":["TT133-253 Đầu tư nắm giữ đến ngày đáo hạn dài hạn"],"accounts":["1281","1288"],"equivalentMonths":3,"cycle":true},"netCategories":["TT133-253 Đầu tư nắm giữ đến ngày đáo hạn dài hạn"]}}',
       },
       {
         referenceCode: 'ms_260',
@@ -1232,7 +1224,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.balanceBySide","params":{"categories":["TT133-260 Tài sản dài hạn khác"],"side":"debit"}}',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-152 Tài sản ngắn hạn khác","TT133-413 Thuế và các khoản phải nộp Nhà nước","TT133-260 Tài sản dài hạn khác"],"side":"debit","term":{"part":"long","lineCategories":["TT133-260 Tài sản dài hạn khác"],"accounts":["242","333"],"cycle":true,"originalAccounts":["242"]}}}',
       },
       {
         referenceCode: 'ms_300',
@@ -1294,7 +1286,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.partyBalance","params":{"categories":["TT133-411 Phải trả người bán"],"side":"credit","term":"short"}}',
+          '{"source":"fs.partyBalance","params":{"categories":["TT133-411 Phải trả người bán"],"side":"credit","term":"short","cycle":true}}',
       },
       {
         referenceCode: 'ms_412',
@@ -1307,7 +1299,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.partyBalance","params":{"categories":["TT133-131 Phải thu của khách hàng"],"side":"credit","term":"short"}}',
+          '{"source":"fs.partyBalance","params":{"categories":["TT133-131 Phải thu của khách hàng"],"side":"credit","term":"short","cycle":true}}',
       },
       {
         referenceCode: 'ms_413',
@@ -1346,7 +1338,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.balanceBySide","params":{"categories":["TT133-415 Phải trả ngắn hạn khác","TT133-133 Phải thu ngắn hạn khác","TT133-134 Tài sản thiếu chờ xử lý"],"side":"credit","excludeAccounts":["1368","141"]}}',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-415 Phải trả ngắn hạn khác","TT133-133 Phải thu ngắn hạn khác","TT133-134 Tài sản thiếu chờ xử lý","TT133-424 Phải trả dài hạn khác","TT133-214 Phải thu dài hạn khác","TT133-260 Tài sản dài hạn khác"],"side":"credit","excludeAccounts":["1368","141"],"term":{"part":"short","lineCategories":["TT133-415 Phải trả ngắn hạn khác","TT133-133 Phải thu ngắn hạn khác","TT133-134 Tài sản thiếu chờ xử lý"],"accounts":["335","3368","338","1388","344","3387"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_416',
@@ -1359,7 +1351,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.balanceBySide","params":{"categories":["TT133-416 Vay và nợ thuê tài chính ngắn hạn"],"side":"credit"}}',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-416 Vay và nợ thuê tài chính ngắn hạn","TT133-425 Vay và nợ thuê tài chính dài hạn"],"side":"credit","term":{"part":"short","lineCategories":["TT133-416 Vay và nợ thuê tài chính ngắn hạn"],"accounts":["341"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_417',
@@ -1372,7 +1364,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.balanceBySide","params":{"categories":["TT133-417 Dự phòng phải trả ngắn hạn"],"side":"credit"}}',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-417 Dự phòng phải trả ngắn hạn","TT133-426 Dự phòng phải trả dài hạn"],"side":"credit","term":{"part":"short","lineCategories":["TT133-417 Dự phòng phải trả ngắn hạn"],"accounts":["352"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_418',
@@ -1411,7 +1403,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.partyBalance","params":{"categories":["TT133-411 Phải trả người bán"],"side":"credit","term":"long"}}',
+          '{"source":"fs.partyBalance","params":{"categories":["TT133-411 Phải trả người bán"],"side":"credit","term":"long","cycle":true}}',
       },
       {
         referenceCode: 'ms_422',
@@ -1424,7 +1416,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.partyBalance","params":{"categories":["TT133-131 Phải thu của khách hàng"],"side":"credit","term":"long"}}',
+          '{"source":"fs.partyBalance","params":{"categories":["TT133-131 Phải thu của khách hàng"],"side":"credit","term":"long","cycle":true}}',
       },
       {
         referenceCode: 'ms_423',
@@ -1451,7 +1443,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.balanceBySide","params":{"categories":["TT133-424 Phải trả dài hạn khác","TT133-214 Phải thu dài hạn khác","TT133-260 Tài sản dài hạn khác"],"side":"credit"}}',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-415 Phải trả ngắn hạn khác","TT133-133 Phải thu ngắn hạn khác","TT133-134 Tài sản thiếu chờ xử lý","TT133-424 Phải trả dài hạn khác","TT133-214 Phải thu dài hạn khác","TT133-260 Tài sản dài hạn khác"],"side":"credit","excludeAccounts":["1368","141"],"term":{"part":"long","lineCategories":["TT133-424 Phải trả dài hạn khác","TT133-214 Phải thu dài hạn khác","TT133-260 Tài sản dài hạn khác"],"accounts":["335","3368","338","1388","344","3387"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_425',
@@ -1464,7 +1456,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.balanceBySide","params":{"categories":["TT133-425 Vay và nợ thuê tài chính dài hạn"],"side":"credit"}}',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-416 Vay và nợ thuê tài chính ngắn hạn","TT133-425 Vay và nợ thuê tài chính dài hạn"],"side":"credit","liabilityFrom":["TT133-511 Vốn góp của chủ sở hữu"],"term":{"part":"long","lineCategories":["TT133-425 Vay và nợ thuê tài chính dài hạn"],"accounts":["341"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_426',
@@ -1477,7 +1469,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.balanceBySide","params":{"categories":["TT133-426 Dự phòng phải trả dài hạn"],"side":"credit"}}',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-417 Dự phòng phải trả ngắn hạn","TT133-426 Dự phòng phải trả dài hạn"],"side":"credit","term":{"part":"long","lineCategories":["TT133-426 Dự phòng phải trả dài hạn"],"accounts":["352"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_427',
@@ -1509,15 +1501,14 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_511',
         displayName: '1. Vốn góp của chủ sở hữu',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: false,
-        reverseSign: true,
-        balanceType: 'closingBalance',
+        reverseSign: false,
         calculationFormula:
-          '["account_category","=","TT133-511 Vốn góp của chủ sở hữu"]',
+          '{"source":"fs.balanceBySide","params":{"categories":["TT133-511 Vốn góp của chủ sở hữu"],"side":"credit","excludeLiabilityClass":true,"netCategories":["TT133-511 Vốn góp của chủ sở hữu"]}}',
       },
       {
         referenceCode: 'ms_512',

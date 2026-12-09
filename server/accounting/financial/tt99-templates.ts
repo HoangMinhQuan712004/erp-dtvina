@@ -40,28 +40,27 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_111',
         displayName: '1. Tiền',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
         reverseSign: false,
-        balanceType: 'closingBalance',
-        calculationFormula: '["account_category","=","TT99-111 Tiền"]',
+        calculationFormula:
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-111 Tiền"],"side":"net","excludeRestricted":true,"netCategories":["TT99-111 Tiền"]}}',
       },
       {
         referenceCode: 'ms_112',
         displayName: '2. Các khoản tương đương tiền',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
         reverseSign: false,
-        balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","=","TT99-112 Các khoản tương đương tiền"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-112 Các khoản tương đương tiền","TT99-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn","TT99-265 Đầu tư nắm giữ đến ngày đáo hạn dài hạn"],"side":"debit","excludeRestricted":true,"term":{"part":"equivalent","lineCategories":["TT99-112 Các khoản tương đương tiền"],"accounts":["1281","1288"],"equivalentMonths":3},"netCategories":["TT99-112 Các khoản tương đương tiền"]}}',
       },
       {
         referenceCode: 'ms_120',
@@ -107,57 +106,53 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_123',
         displayName: '3. Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
         reverseSign: false,
-        balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","=","TT99-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-112 Các khoản tương đương tiền","TT99-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn","TT99-265 Đầu tư nắm giữ đến ngày đáo hạn dài hạn"],"side":"debit","excludeRestricted":true,"term":{"part":"short","lineCategories":["TT99-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn"],"accounts":["1281","1282","1283","1288"],"equivalentMonths":3},"netCategories":["TT99-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn"]}}',
       },
       {
         referenceCode: 'ms_124',
         displayName: '4. Dự phòng đầu tư nắm giữ đến ngày đáo hạn ngắn hạn (*)',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
-        reverseSign: false,
-        balanceType: 'closingBalance',
+        reverseSign: true,
         calculationFormula:
-          '["account_category","=","TT99-124 Dự phòng đầu tư nắm giữ đến ngày đáo hạn ngắn hạn"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-124 Dự phòng đầu tư nắm giữ đến ngày đáo hạn ngắn hạn","TT99-126 Dự phòng tổn thất các khoản đầu tư ngắn hạn khác","TT99-264 Dự phòng tổn thất đầu tư vào đơn vị khác dài hạn","TT99-266 Dự phòng đầu tư nắm giữ đến ngày đáo hạn dài hạn"],"side":"credit","term":{"part":"short","lineCategories":["TT99-124 Dự phòng đầu tư nắm giữ đến ngày đáo hạn ngắn hạn"],"accounts":["2292"],"warn":false,"provisionOf":["128"]},"netCategories":["TT99-124 Dự phòng đầu tư nắm giữ đến ngày đáo hạn ngắn hạn"]}}',
       },
       {
         referenceCode: 'ms_125',
         displayName: '5. Đầu tư ngắn hạn khác',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
         reverseSign: false,
-        balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","=","TT99-125 Đầu tư ngắn hạn khác"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-125 Đầu tư ngắn hạn khác","TT99-263 Đầu tư góp vốn vào đơn vị khác"],"side":"debit","excludeRestricted":true,"term":{"part":"short","lineCategories":["TT99-125 Đầu tư ngắn hạn khác"],"accounts":["2281"]},"netCategories":["TT99-125 Đầu tư ngắn hạn khác"]}}',
       },
       {
         referenceCode: 'ms_126',
         displayName: '6. Dự phòng tổn thất các khoản đầu tư ngắn hạn khác (*)',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
-        reverseSign: false,
-        balanceType: 'closingBalance',
+        reverseSign: true,
         calculationFormula:
-          '["account_category","=","TT99-126 Dự phòng tổn thất các khoản đầu tư ngắn hạn khác"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-124 Dự phòng đầu tư nắm giữ đến ngày đáo hạn ngắn hạn","TT99-126 Dự phòng tổn thất các khoản đầu tư ngắn hạn khác","TT99-264 Dự phòng tổn thất đầu tư vào đơn vị khác dài hạn","TT99-266 Dự phòng đầu tư nắm giữ đến ngày đáo hạn dài hạn"],"side":"credit","term":{"part":"short","lineCategories":["TT99-126 Dự phòng tổn thất các khoản đầu tư ngắn hạn khác"],"accounts":["2292"],"warn":false,"provisionOf":["2281"]},"netCategories":["TT99-126 Dự phòng tổn thất các khoản đầu tư ngắn hạn khác"]}}',
       },
       {
         referenceCode: 'ms_130',
@@ -182,7 +177,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.partyBalance","params":{"categories":["TT99-131 Phải thu của khách hàng"],"side":"debit","term":"short"}}',
+          '{"source":"tt99.partyBalance","params":{"categories":["TT99-131 Phải thu của khách hàng"],"side":"debit","term":"short","cycle":true}}',
       },
       {
         referenceCode: 'ms_132',
@@ -195,7 +190,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.partyBalance","params":{"categories":["TT99-311 Phải trả người bán"],"side":"debit","term":"short"}}',
+          '{"source":"tt99.partyBalance","params":{"categories":["TT99-311 Phải trả người bán"],"side":"debit","term":"short","cycle":true}}',
       },
       {
         referenceCode: 'ms_133',
@@ -208,7 +203,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-133 Phải thu nội bộ"],"side":"debit"}}',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-133 Phải thu nội bộ","TT99-214 Phải thu nội bộ dài hạn"],"side":"debit","term":{"part":"short","lineCategories":["TT99-133 Phải thu nội bộ"],"accounts":["136"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_134',
@@ -234,21 +229,20 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-135 Phải thu khác","TT99-315 Phải trả người lao động","TT99-319 Doanh thu chờ phân bổ","TT99-320 Phải trả, phải nộp khác"],"side":"debit"}}',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-135 Phải thu khác","TT99-315 Phải trả người lao động","TT99-319 Doanh thu chờ phân bổ","TT99-320 Phải trả, phải nộp khác","TT99-215 Phải thu dài hạn khác"],"side":"debit","term":{"part":"short","lineCategories":["TT99-135 Phải thu khác","TT99-315 Phải trả người lao động","TT99-319 Doanh thu chờ phân bổ","TT99-320 Phải trả, phải nộp khác"],"accounts":["1388","334","338","141","244"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_136',
         displayName: '6. Dự phòng phải thu ngắn hạn khó đòi (*)',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
-        reverseSign: false,
-        balanceType: 'closingBalance',
+        reverseSign: true,
         calculationFormula:
-          '["account_category","=","TT99-136 Dự phòng phải thu khó đòi"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-136 Dự phòng phải thu khó đòi","TT99-216 Dự phòng phải thu dài hạn khó đòi"],"side":"credit","term":{"part":"short","lineCategories":["TT99-136 Dự phòng phải thu khó đòi"],"accounts":["2293"],"cycle":true,"warn":false,"provisionOf":["131","138","141","244","334","338","136"]},"netCategories":["TT99-136 Dự phòng phải thu khó đòi"]}}',
       },
       {
         referenceCode: 'ms_137',
@@ -280,28 +274,27 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_141',
         displayName: '1. Hàng tồn kho',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
         reverseSign: false,
-        balanceType: 'closingBalance',
-        calculationFormula: '["account_category","=","TT99-141 Hàng tồn kho"]',
+        calculationFormula:
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-141 Hàng tồn kho","TT99-251 Chi phí sản xuất, kinh doanh dở dang dài hạn","TT99-273 Thiết bị, vật tư, phụ tùng thay thế dài hạn"],"side":"debit","term":{"part":"short","lineCategories":["TT99-141 Hàng tồn kho"],"accounts":["154","153"],"cycle":true,"warn":false},"netCategories":["TT99-141 Hàng tồn kho"]}}',
       },
       {
         referenceCode: 'ms_142',
         displayName: '2. Dự phòng giảm giá hàng tồn kho (*)',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
-        reverseSign: false,
-        balanceType: 'closingBalance',
+        reverseSign: true,
         calculationFormula:
-          '["account_category","=","TT99-142 Dự phòng giảm giá hàng tồn kho"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-142 Dự phòng giảm giá hàng tồn kho"],"side":"credit","term":{"part":"short","lineCategories":["TT99-142 Dự phòng giảm giá hàng tồn kho"],"accounts":["2294"],"cycle":true,"warn":false,"provisionOf":["154","153"],"provisionStrict":false},"netCategories":["TT99-142 Dự phòng giảm giá hàng tồn kho"]}}',
       },
       {
         referenceCode: 'ms_150',
@@ -319,44 +312,41 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_151',
         displayName: '1. Súc vật nuôi lấy sản phẩm một lần ngắn hạn',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
         reverseSign: false,
-        balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","=","TT99-151 Súc vật nuôi lấy sản phẩm một lần ngắn hạn"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-151 Súc vật nuôi lấy sản phẩm một lần ngắn hạn","TT99-236 Súc vật nuôi lấy sản phẩm một lần dài hạn"],"side":"debit","term":{"part":"short","lineCategories":["TT99-151 Súc vật nuôi lấy sản phẩm một lần ngắn hạn"],"accounts":["2152"],"cycle":true},"netCategories":["TT99-151 Súc vật nuôi lấy sản phẩm một lần ngắn hạn"]}}',
       },
       {
         referenceCode: 'ms_152',
         displayName:
           '2. Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần ngắn hạn',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
         reverseSign: false,
-        balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","=","TT99-152 Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần ngắn hạn"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-152 Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần ngắn hạn","TT99-237 Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần dài hạn"],"side":"debit","term":{"part":"short","lineCategories":["TT99-152 Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần ngắn hạn"],"accounts":["2153"],"cycle":true},"netCategories":["TT99-152 Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần ngắn hạn"]}}',
       },
       {
         referenceCode: 'ms_153',
         displayName: '3. Dự phòng tổn thất tài sản sinh học ngắn hạn (*)',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
-        reverseSign: false,
-        balanceType: 'closingBalance',
+        reverseSign: true,
         calculationFormula:
-          '["account_category","=","TT99-153 Dự phòng tổn thất tài sản sinh học ngắn hạn"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-153 Dự phòng tổn thất tài sản sinh học ngắn hạn","TT99-238 Dự phòng tổn thất tài sản sinh học dài hạn"],"side":"credit","term":{"part":"short","lineCategories":["TT99-153 Dự phòng tổn thất tài sản sinh học ngắn hạn"],"accounts":["2295"],"cycle":true,"warn":false,"provisionOf":["215"]},"netCategories":["TT99-153 Dự phòng tổn thất tài sản sinh học ngắn hạn"]}}',
       },
       {
         referenceCode: 'ms_160',
@@ -374,15 +364,14 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_161',
         displayName: '1. Chi phí chờ phân bổ ngắn hạn',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
         reverseSign: false,
-        balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","=","TT99-161 Chi phí chờ phân bổ"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-161 Chi phí chờ phân bổ","TT99-271 Chi phí chờ phân bổ dài hạn"],"side":"debit","term":{"part":"short","lineCategories":["TT99-161 Chi phí chờ phân bổ"],"accounts":["242"],"cycle":true,"basis":"original"},"netCategories":["TT99-161 Chi phí chờ phân bổ"]}}',
       },
       {
         referenceCode: 'ms_162',
@@ -454,15 +443,14 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_165',
         displayName: '5. Tài sản ngắn hạn khác',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
         reverseSign: false,
-        balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","=","TT99-165 Tài sản ngắn hạn khác"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-165 Tài sản ngắn hạn khác"],"side":"net","restrictedFrom":["TT99-111 Tiền","TT99-112 Các khoản tương đương tiền","TT99-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn","TT99-265 Đầu tư nắm giữ đến ngày đáo hạn dài hạn"],"netCategories":["TT99-165 Tài sản ngắn hạn khác"]}}',
       },
       {
         referenceCode: 'ms_200',
@@ -499,7 +487,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.partyBalance","params":{"categories":["TT99-131 Phải thu của khách hàng"],"side":"debit","term":"long"}}',
+          '{"source":"tt99.partyBalance","params":{"categories":["TT99-131 Phải thu của khách hàng"],"side":"debit","term":"long","cycle":true}}',
       },
       {
         referenceCode: 'ms_212',
@@ -512,7 +500,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.partyBalance","params":{"categories":["TT99-311 Phải trả người bán"],"side":"debit","term":"long"}}',
+          '{"source":"tt99.partyBalance","params":{"categories":["TT99-311 Phải trả người bán"],"side":"debit","term":"long","cycle":true}}',
       },
       {
         referenceCode: 'ms_213',
@@ -532,43 +520,40 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_214',
         displayName: '4. Phải thu nội bộ dài hạn',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
         reverseSign: false,
-        balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","=","TT99-214 Phải thu nội bộ dài hạn"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-133 Phải thu nội bộ","TT99-214 Phải thu nội bộ dài hạn"],"side":"debit","term":{"part":"long","lineCategories":["TT99-214 Phải thu nội bộ dài hạn"],"accounts":["136"],"cycle":true},"netCategories":["TT99-214 Phải thu nội bộ dài hạn"]}}',
       },
       {
         referenceCode: 'ms_215',
         displayName: '5. Phải thu dài hạn khác',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
         reverseSign: false,
-        balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","=","TT99-215 Phải thu dài hạn khác"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-135 Phải thu khác","TT99-315 Phải trả người lao động","TT99-319 Doanh thu chờ phân bổ","TT99-320 Phải trả, phải nộp khác","TT99-215 Phải thu dài hạn khác"],"side":"debit","term":{"part":"long","lineCategories":["TT99-215 Phải thu dài hạn khác"],"accounts":["1388","334","338","141","244"],"cycle":true},"netCategories":["TT99-215 Phải thu dài hạn khác"]}}',
       },
       {
         referenceCode: 'ms_216',
         displayName: '6. Dự phòng phải thu dài hạn khó đòi (*)',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
-        reverseSign: false,
-        balanceType: 'closingBalance',
+        reverseSign: true,
         calculationFormula:
-          '["account_category","=","TT99-216 Dự phòng phải thu dài hạn khó đòi"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-136 Dự phòng phải thu khó đòi","TT99-216 Dự phòng phải thu dài hạn khó đòi"],"side":"credit","term":{"part":"long","lineCategories":["TT99-216 Dự phòng phải thu dài hạn khó đòi"],"accounts":["2293"],"cycle":true,"warn":false,"provisionOf":["131","138","141","244","334","338","136"]},"netCategories":["TT99-216 Dự phòng phải thu dài hạn khó đòi"]}}',
       },
       {
         referenceCode: 'ms_220',
@@ -786,44 +771,41 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_236',
         displayName: '2. Súc vật nuôi lấy sản phẩm một lần dài hạn',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
         reverseSign: false,
-        balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","=","TT99-236 Súc vật nuôi lấy sản phẩm một lần dài hạn"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-151 Súc vật nuôi lấy sản phẩm một lần ngắn hạn","TT99-236 Súc vật nuôi lấy sản phẩm một lần dài hạn"],"side":"debit","term":{"part":"long","lineCategories":["TT99-236 Súc vật nuôi lấy sản phẩm một lần dài hạn"],"accounts":["2152"],"cycle":true},"netCategories":["TT99-236 Súc vật nuôi lấy sản phẩm một lần dài hạn"]}}',
       },
       {
         referenceCode: 'ms_237',
         displayName:
           '3. Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần dài hạn',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
         reverseSign: false,
-        balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","=","TT99-237 Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần dài hạn"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-152 Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần ngắn hạn","TT99-237 Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần dài hạn"],"side":"debit","term":{"part":"long","lineCategories":["TT99-237 Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần dài hạn"],"accounts":["2153"],"cycle":true},"netCategories":["TT99-237 Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần dài hạn"]}}',
       },
       {
         referenceCode: 'ms_238',
         displayName: '4. Dự phòng tổn thất tài sản sinh học dài hạn (*)',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
-        reverseSign: false,
-        balanceType: 'closingBalance',
+        reverseSign: true,
         calculationFormula:
-          '["account_category","=","TT99-238 Dự phòng tổn thất tài sản sinh học dài hạn"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-153 Dự phòng tổn thất tài sản sinh học ngắn hạn","TT99-238 Dự phòng tổn thất tài sản sinh học dài hạn"],"side":"credit","term":{"part":"long","lineCategories":["TT99-238 Dự phòng tổn thất tài sản sinh học dài hạn"],"accounts":["2295"],"cycle":true,"warn":false,"provisionOf":["215"]},"netCategories":["TT99-238 Dự phòng tổn thất tài sản sinh học dài hạn"]}}',
       },
       {
         referenceCode: 'ms_240',
@@ -881,15 +863,14 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_251',
         displayName: '1. Chi phí sản xuất, kinh doanh dở dang dài hạn',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
         reverseSign: false,
-        balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","=","TT99-251 Chi phí sản xuất, kinh doanh dở dang dài hạn"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-141 Hàng tồn kho","TT99-251 Chi phí sản xuất, kinh doanh dở dang dài hạn","TT99-273 Thiết bị, vật tư, phụ tùng thay thế dài hạn"],"side":"debit","term":{"part":"long","lineCategories":["TT99-251 Chi phí sản xuất, kinh doanh dở dang dài hạn"],"accounts":["154"],"cycle":true,"warn":false,"netProvisions":{"accounts":["2294"],"linkedTo":["154"]}},"netCategories":["TT99-251 Chi phí sản xuất, kinh doanh dở dang dài hạn"]}}',
       },
       {
         referenceCode: 'ms_252',
@@ -949,57 +930,53 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_263',
         displayName: '3. Đầu tư góp vốn vào đơn vị khác',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
         reverseSign: false,
-        balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","=","TT99-263 Đầu tư góp vốn vào đơn vị khác"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-125 Đầu tư ngắn hạn khác","TT99-263 Đầu tư góp vốn vào đơn vị khác"],"side":"debit","excludeRestricted":true,"term":{"part":"long","lineCategories":["TT99-263 Đầu tư góp vốn vào đơn vị khác"],"accounts":["2281"]},"netCategories":["TT99-263 Đầu tư góp vốn vào đơn vị khác"]}}',
       },
       {
         referenceCode: 'ms_264',
         displayName: '4. Dự phòng tổn thất đầu tư vào đơn vị khác dài hạn (*)',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
-        reverseSign: false,
-        balanceType: 'closingBalance',
+        reverseSign: true,
         calculationFormula:
-          '["account_category","=","TT99-264 Dự phòng tổn thất đầu tư vào đơn vị khác dài hạn"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-124 Dự phòng đầu tư nắm giữ đến ngày đáo hạn ngắn hạn","TT99-126 Dự phòng tổn thất các khoản đầu tư ngắn hạn khác","TT99-264 Dự phòng tổn thất đầu tư vào đơn vị khác dài hạn","TT99-266 Dự phòng đầu tư nắm giữ đến ngày đáo hạn dài hạn"],"side":"credit","term":{"part":"long","lineCategories":["TT99-264 Dự phòng tổn thất đầu tư vào đơn vị khác dài hạn"],"accounts":["2292"],"warn":false,"provisionOf":["2281","221","222"]},"netCategories":["TT99-264 Dự phòng tổn thất đầu tư vào đơn vị khác dài hạn"]}}',
       },
       {
         referenceCode: 'ms_265',
         displayName: '5. Đầu tư nắm giữ đến ngày đáo hạn dài hạn',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
         reverseSign: false,
-        balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","=","TT99-265 Đầu tư nắm giữ đến ngày đáo hạn dài hạn"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-112 Các khoản tương đương tiền","TT99-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn","TT99-265 Đầu tư nắm giữ đến ngày đáo hạn dài hạn"],"side":"debit","excludeRestricted":true,"term":{"part":"long","lineCategories":["TT99-265 Đầu tư nắm giữ đến ngày đáo hạn dài hạn"],"accounts":["1281","1282","1283","1288"],"equivalentMonths":3},"netCategories":["TT99-265 Đầu tư nắm giữ đến ngày đáo hạn dài hạn"]}}',
       },
       {
         referenceCode: 'ms_266',
         displayName: '6. Dự phòng đầu tư nắm giữ đến ngày đáo hạn dài hạn (*)',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
-        reverseSign: false,
-        balanceType: 'closingBalance',
+        reverseSign: true,
         calculationFormula:
-          '["account_category","=","TT99-266 Dự phòng đầu tư nắm giữ đến ngày đáo hạn dài hạn"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-124 Dự phòng đầu tư nắm giữ đến ngày đáo hạn ngắn hạn","TT99-126 Dự phòng tổn thất các khoản đầu tư ngắn hạn khác","TT99-264 Dự phòng tổn thất đầu tư vào đơn vị khác dài hạn","TT99-266 Dự phòng đầu tư nắm giữ đến ngày đáo hạn dài hạn"],"side":"credit","term":{"part":"long","lineCategories":["TT99-266 Dự phòng đầu tư nắm giữ đến ngày đáo hạn dài hạn"],"accounts":["2292"],"warn":false,"provisionOf":["128"]},"netCategories":["TT99-266 Dự phòng đầu tư nắm giữ đến ngày đáo hạn dài hạn"]}}',
       },
       {
         referenceCode: 'ms_270',
@@ -1017,15 +994,14 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_271',
         displayName: '1. Chi phí chờ phân bổ dài hạn',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
         reverseSign: false,
-        balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","=","TT99-271 Chi phí chờ phân bổ dài hạn"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-161 Chi phí chờ phân bổ","TT99-271 Chi phí chờ phân bổ dài hạn"],"side":"debit","term":{"part":"long","lineCategories":["TT99-271 Chi phí chờ phân bổ dài hạn"],"accounts":["242"],"cycle":true,"basis":"original"},"netCategories":["TT99-271 Chi phí chờ phân bổ dài hạn"]}}',
       },
       {
         referenceCode: 'ms_272',
@@ -1045,15 +1021,14 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_273',
         displayName: '3. Thiết bị, vật tư, phụ tùng thay thế dài hạn',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
         reverseSign: false,
-        balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","=","TT99-273 Thiết bị, vật tư, phụ tùng thay thế dài hạn"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-141 Hàng tồn kho","TT99-251 Chi phí sản xuất, kinh doanh dở dang dài hạn","TT99-273 Thiết bị, vật tư, phụ tùng thay thế dài hạn"],"side":"debit","term":{"part":"long","lineCategories":["TT99-273 Thiết bị, vật tư, phụ tùng thay thế dài hạn"],"accounts":["153"],"cycle":true,"warn":false,"netProvisions":{"accounts":["2294"],"linkedTo":["153"]}},"netCategories":["TT99-273 Thiết bị, vật tư, phụ tùng thay thế dài hạn"]}}',
       },
       {
         referenceCode: 'ms_274',
@@ -1118,7 +1093,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.partyBalance","params":{"categories":["TT99-311 Phải trả người bán"],"side":"credit","term":"short"}}',
+          '{"source":"tt99.partyBalance","params":{"categories":["TT99-311 Phải trả người bán"],"side":"credit","term":"short","cycle":true}}',
       },
       {
         referenceCode: 'ms_312',
@@ -1131,7 +1106,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.partyBalance","params":{"categories":["TT99-131 Phải thu của khách hàng"],"side":"credit","term":"short"}}',
+          '{"source":"tt99.partyBalance","params":{"categories":["TT99-131 Phải thu của khách hàng"],"side":"credit","term":"short","cycle":true}}',
       },
       {
         referenceCode: 'ms_313',
@@ -1158,7 +1133,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-314 Thuế và các khoản phải nộp Nhà nước"],"side":"credit"}}',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-314 Thuế và các khoản phải nộp Nhà nước","TT99-333 Thuế và các khoản phải nộp Nhà nước dài hạn"],"side":"credit","term":{"part":"short","lineCategories":["TT99-314 Thuế và các khoản phải nộp Nhà nước"],"accounts":["333"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_315',
@@ -1184,7 +1159,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-316 Chi phí phải trả"],"side":"credit"}}',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-316 Chi phí phải trả","TT99-334 Chi phí phải trả dài hạn"],"side":"credit","term":{"part":"short","lineCategories":["TT99-316 Chi phí phải trả"],"accounts":["335"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_317',
@@ -1197,7 +1172,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-317 Phải trả nội bộ"],"side":"credit"}}',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-317 Phải trả nội bộ","TT99-336 Phải trả nội bộ dài hạn"],"side":"credit","term":{"part":"short","lineCategories":["TT99-317 Phải trả nội bộ"],"accounts":["3362","3363","3368"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_318',
@@ -1223,7 +1198,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-319 Doanh thu chờ phân bổ"],"side":"credit"}}',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-319 Doanh thu chờ phân bổ","TT99-337 Doanh thu chờ phân bổ dài hạn"],"side":"credit","term":{"part":"short","lineCategories":["TT99-319 Doanh thu chờ phân bổ"],"accounts":["3387"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_320',
@@ -1236,7 +1211,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-320 Phải trả, phải nộp khác"],"side":"credit","includeAccounts":["138"]}}',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-320 Phải trả, phải nộp khác","TT99-338 Phải trả dài hạn khác"],"side":"credit","includeAccounts":["138"],"term":{"part":"short","lineCategories":["TT99-320 Phải trả, phải nộp khác"],"accounts":["338","138","344"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_321',
@@ -1249,7 +1224,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-321 Vay và nợ thuê tài chính, trái phiếu thường"],"side":"credit"}}',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-321 Vay và nợ thuê tài chính, trái phiếu thường","TT99-339 Vay và nợ thuê tài chính dài hạn"],"side":"credit","term":{"part":"short","lineCategories":["TT99-321 Vay và nợ thuê tài chính, trái phiếu thường"],"accounts":["341","3431","343"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_322',
@@ -1262,7 +1237,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-322 Dự phòng phải trả"],"side":"credit"}}',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-322 Dự phòng phải trả","TT99-343 Dự phòng phải trả dài hạn"],"side":"credit","term":{"part":"short","lineCategories":["TT99-322 Dự phòng phải trả"],"accounts":["352"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_323',
@@ -1329,7 +1304,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.partyBalance","params":{"categories":["TT99-311 Phải trả người bán"],"side":"credit","term":"long"}}',
+          '{"source":"tt99.partyBalance","params":{"categories":["TT99-311 Phải trả người bán"],"side":"credit","term":"long","cycle":true}}',
       },
       {
         referenceCode: 'ms_332',
@@ -1342,7 +1317,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.partyBalance","params":{"categories":["TT99-131 Phải thu của khách hàng"],"side":"credit","term":"long"}}',
+          '{"source":"tt99.partyBalance","params":{"categories":["TT99-131 Phải thu của khách hàng"],"side":"credit","term":"long","cycle":true}}',
       },
       {
         referenceCode: 'ms_333',
@@ -1355,7 +1330,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-333 Thuế và các khoản phải nộp Nhà nước dài hạn"],"side":"credit"}}',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-314 Thuế và các khoản phải nộp Nhà nước","TT99-333 Thuế và các khoản phải nộp Nhà nước dài hạn"],"side":"credit","term":{"part":"long","lineCategories":["TT99-333 Thuế và các khoản phải nộp Nhà nước dài hạn"],"accounts":["333"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_334',
@@ -1368,7 +1343,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-334 Chi phí phải trả dài hạn"],"side":"credit"}}',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-316 Chi phí phải trả","TT99-334 Chi phí phải trả dài hạn"],"side":"credit","term":{"part":"long","lineCategories":["TT99-334 Chi phí phải trả dài hạn"],"accounts":["335"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_335',
@@ -1395,7 +1370,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-336 Phải trả nội bộ dài hạn"],"side":"credit"}}',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-317 Phải trả nội bộ","TT99-336 Phải trả nội bộ dài hạn"],"side":"credit","term":{"part":"long","lineCategories":["TT99-336 Phải trả nội bộ dài hạn"],"accounts":["3362","3363","3368"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_337',
@@ -1408,7 +1383,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-337 Doanh thu chờ phân bổ dài hạn"],"side":"credit"}}',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-319 Doanh thu chờ phân bổ","TT99-337 Doanh thu chờ phân bổ dài hạn"],"side":"credit","term":{"part":"long","lineCategories":["TT99-337 Doanh thu chờ phân bổ dài hạn"],"accounts":["3387"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_338',
@@ -1421,7 +1396,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-338 Phải trả dài hạn khác"],"side":"credit"}}',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-320 Phải trả, phải nộp khác","TT99-338 Phải trả dài hạn khác"],"side":"credit","term":{"part":"long","lineCategories":["TT99-338 Phải trả dài hạn khác"],"accounts":["338","138","344"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_339',
@@ -1434,7 +1409,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-339 Vay và nợ thuê tài chính dài hạn"],"side":"credit"}}',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-321 Vay và nợ thuê tài chính, trái phiếu thường","TT99-339 Vay và nợ thuê tài chính dài hạn"],"side":"credit","term":{"part":"long","lineCategories":["TT99-339 Vay và nợ thuê tài chính dài hạn"],"accounts":["341","3431","343"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_340',
@@ -1454,15 +1429,14 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_341',
         displayName: '11. Cổ phiếu ưu đãi',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
-        reverseSign: true,
-        balanceType: 'closingBalance',
+        reverseSign: false,
         calculationFormula:
-          '["account_category","=","TT99-341 Cổ phiếu ưu đãi phân loại là nợ phải trả"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-341 Cổ phiếu ưu đãi phân loại là nợ phải trả"],"side":"credit","liabilityFrom":["TT99-411b Cổ phiếu ưu đãi"],"netCategories":["TT99-341 Cổ phiếu ưu đãi phân loại là nợ phải trả"]}}',
       },
       {
         referenceCode: 'ms_342',
@@ -1489,7 +1463,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-343 Dự phòng phải trả dài hạn"],"side":"credit"}}',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-322 Dự phòng phải trả","TT99-343 Dự phòng phải trả dài hạn"],"side":"credit","term":{"part":"long","lineCategories":["TT99-343 Dự phòng phải trả dài hạn"],"accounts":["352"],"cycle":true}}}',
       },
       {
         referenceCode: 'ms_344',
@@ -1548,15 +1522,14 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_411b',
         displayName: '- Cổ phiếu ưu đãi',
         indentationLevel: 3,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
         hideWhenEmpty: true,
-        reverseSign: true,
-        balanceType: 'closingBalance',
+        reverseSign: false,
         calculationFormula:
-          '["account_category","=","TT99-411b Cổ phiếu ưu đãi"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-411b Cổ phiếu ưu đãi"],"side":"credit","excludeLiabilityClass":true,"netCategories":["TT99-411b Cổ phiếu ưu đãi"]}}',
       },
       {
         referenceCode: 'ms_412',

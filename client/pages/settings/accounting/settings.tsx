@@ -93,6 +93,7 @@ const REMARKS = new Map([
   ['generalLedgerRemarksLength', 'remarksUnit'],
   ['receivablePayableRemarksLength', 'remarksUnit'],
   ['pcvJobTimeout', 'secondsUnit'],
+  ['normalOperatingCycleMonths', 'monthsUnit'],
   ['autoReconciliationJobTrigger', 'minutesUnit'],
   ['reconciliationQueueSize', 'queueUnit'],
   ['transferMatchDays', 'daysUnit'],
@@ -401,7 +402,9 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
           choices={keys.map((key) => ({
             value: key,
             label: t(`accounting.settings.deferredBasis.${key}.label`),
-            description: t(`accounting.settings.deferredBasis.${key}.description`),
+            description: t(
+              `accounting.settings.deferredBasis.${key}.description`,
+            ),
           }))}
           onChange={(next) => set(name, next)}
         />
@@ -424,16 +427,16 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
           changed={form.changed(name)}
           {...(was
             ? {
-                previous: t(
-                  `accounting.settings.postingDate.${was}.label`,
-                ),
+                previous: t(`accounting.settings.postingDate.${was}.label`),
               }
             : {})}
           error={error(name)}
           choices={keys.map((key) => ({
             value: key,
             label: t(`accounting.settings.postingDate.${key}.label`),
-            description: t(`accounting.settings.postingDate.${key}.description`),
+            description: t(
+              `accounting.settings.postingDate.${key}.description`,
+            ),
           }))}
           onChange={(next) => set(name, next)}
         />

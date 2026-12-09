@@ -888,3 +888,92 @@ test('"Cách lấy số" nhóm 2 (TT133): vay chuyển trả ngay người bán 
   expect(valueOf(after, 'check_cash')).toBe(0);
   await remove(w, [asset, goods, loanAsset, loanGoods]);
 }, 600_000);
+
+test('"Cách lấy số" nhóm 3: kỳ hạn chia vay 416/425 và đầu tư 123/253 của B01b theo lịch đến hạn, tương đương tiền theo kỳ hạn gốc (110), B01a không chia ngắn dài, cả hai vẫn cân', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const at = (r: any, code: string): number =>
+    r.rows.some((row: any) => row.referenceCode === code)
+      ? valueOf(r, code)
+      : 0;
+  const base = {
+    a: await get(w, 'b01a'),
+    b: await get(w, 'b01b'),
+  };
+  const day = `${YEAR}-12-26`;
+  const near = `${YEAR + 1}-06-30`;
+  const far = `${YEAR + 2}-06-30`;
+  const ids: string[] = [];
+  const schedule = async (number: string, rows: [string, number][]) => {
+    for (const [index, [due, amount]] of rows.entries()) {
+      const id = `lay-so-133-${number}-${index}-${Date.now()}`;
+      ids.push(id);
+      await w.knex('account_term_schedules').insert({
+        id,
+        document_id: w.acc[number],
+        sort: index,
+        due_date: due,
+        amount,
+      });
+    }
+  };
+  const mark = (number: string, values: Record<string, unknown>) =>
+    w.knex('accounts').where('id', w.acc[number]).update(values);
+  const vouchers = [
+    await voucher(w, day, 'journalEntry', [
+      ['112', 800_000, 0],
+      ['3411', 0, 800_000],
+    ]),
+    await voucher(w, day, 'journalEntry', [
+      ['1281', 200_000, 0],
+      ['112', 0, 200_000],
+    ]),
+  ];
+  try {
+    const both = async () => ({
+      a: await get(w, 'b01a'),
+      b: await get(w, 'b01b'),
+    });
+    const none = await both();
+    expect(at(none.b, 'ms_416') - at(base.b, 'ms_416')).toBe(800_000);
+    expect(at(none.b, 'ms_425') - at(base.b, 'ms_425')).toBe(0);
+    expect(at(none.a, 'ms_316') - at(base.a, 'ms_316')).toBe(800_000);
+    expect(valueOf(none.b, 'check_balance')).toBe(0);
+    expect(valueOf(none.a, 'check_balance')).toBe(0);
+    await schedule('3411', [
+      [near, 300_000],
+      [far, 500_000],
+    ]);
+    const split = await both();
+    expect(at(split.b, 'ms_416') - at(base.b, 'ms_416')).toBe(300_000);
+    expect(at(split.b, 'ms_425') - at(base.b, 'ms_425')).toBe(500_000);
+    // B01a has one line for loans: the split changes nothing there.
+    expect(at(split.a, 'ms_316') - at(base.a, 'ms_316')).toBe(800_000);
+    expect(valueOf(split.b, 'check_balance')).toBe(0);
+    // 1281 with an original term of 3 months is a cash equivalent (code 110 of both sheets) and is not in 122/123.
+    await mark('1281', { original_term_months: 3 });
+    const equivalent = await both();
+    expect(at(equivalent.b, 'ms_110') - at(base.b, 'ms_110')).toBe(200_000);
+    expect(at(equivalent.b, 'ms_123') - at(base.b, 'ms_123')).toBe(0);
+    expect(at(equivalent.a, 'ms_110') - at(base.a, 'ms_110')).toBe(200_000);
+    expect(at(equivalent.a, 'ms_122') - at(base.a, 'ms_122')).toBe(0);
+    await mark('1281', { original_term_months: 6 });
+    await schedule('1281', [[near, 200_000]]);
+    const short = await both();
+    expect(at(short.b, 'ms_110') - at(base.b, 'ms_110')).toBe(0);
+    expect(at(short.b, 'ms_123') - at(base.b, 'ms_123')).toBe(200_000);
+    expect(at(short.a, 'ms_122') - at(base.a, 'ms_122')).toBe(200_000);
+    expect(valueOf(short.b, 'check_balance')).toBe(0);
+    expect(valueOf(short.a, 'check_balance')).toBe(0);
+  } finally {
+    await w.knex('account_term_schedules').whereIn('id', ids).del();
+    await mark('1281', { original_term_months: null });
+    await w
+      .knex('payment_ledger_entries')
+      .whereIn('voucher_no', vouchers)
+      .del();
+    await w.knex('gl_entries').whereIn('voucher_no', vouchers).del();
+  }
+}, 600_000);

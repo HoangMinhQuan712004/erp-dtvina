@@ -3874,6 +3874,7 @@ const viVN: AppResource = {
         enableAccountingDimensions: 'Bật các chiều kế toán trên chứng từ',
         disableIncludeDimensions: 'Ẩn cột chiều ở sổ cái chi tiết mặc định',
         pcvJobTimeout: 'Thời gian chờ việc kết chuyển',
+        normalOperatingCycleMonths: 'Chu kỳ kinh doanh thông thường',
         repostAllowedTypes: 'Loại chứng từ được ghi lại sổ',
         autoReconcilePayments: 'Tự động đối trừ thanh toán',
         autoReconciliationJobTrigger: 'Quét phiếu đối trừ đang chờ mỗi',

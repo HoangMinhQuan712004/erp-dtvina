@@ -30,8 +30,7 @@ export const company = {
     contact: {
       title: '联系与注册',
       short: '联系',
-      description:
-        '公司的电话、电子邮件、网站和注册信息。',
+      description: '公司的电话、电子邮件、网站和注册信息。',
     },
     credit: {
       title: '往来账款',
@@ -91,16 +90,20 @@ export const company = {
     defaultAdvancePaidAccount: '预付账款科目',
   },
   hints: {
-    defaultDeferredRevenueAccount: '服务提供前已收的款项，在摊销转入收入前存放于此。',
-    defaultDeferredExpenseAccount: '服务使用前已付的款项，在摊销转入费用前存放于此。',
+    defaultDeferredRevenueAccount:
+      '服务提供前已收的款项，在摊销转入收入前存放于此。',
+    defaultDeferredExpenseAccount:
+      '服务使用前已付的款项，在摊销转入费用前存放于此。',
     accumulatedDepreciationAccount: '资产类别未单独设置时使用 (214)。',
     depreciationExpenseAccount: '资产类别未单独设置时使用 (6274, 6414…)。',
     depreciationCostCenter: '资产卡未单独设置时承担折旧。',
-    capitalWorkInProgressAccount: '存放尚未投入使用资产的建造、安装成本 (241)。',
+    capitalWorkInProgressAccount:
+      '存放尚未投入使用资产的建造、安装成本 (241)。',
     assetReceivedButNotBilled: '存放已收到但发票未到的资产价值。',
     disposalGainAccount: '记录出售、处置资产所得。',
     disposalLossAccount: '记录出售、处置资产时的剩余价值。',
-    exceptionBudgetApproverRole: '拥有此角色的人仍可审批超出“停止”预算的凭证，只会收到警告。',
+    exceptionBudgetApproverRole:
+      '拥有此角色的人仍可审批超出“停止”预算的凭证，只会收到警告。',
     exchangeGainAccount: '收入或费用类。收付款汇率与发票汇率不同时记入收益。',
     exchangeLossAccount: '收入或费用类。收付款汇率与发票汇率不同时记入损失。',
     unrealizedExchangeGainLossAccount: '收入或费用类。期末重估余额时记入差额。',
@@ -246,18 +249,23 @@ export const settings = {
     first: '0 到 {{to}}',
     between: '{{from}} 到 {{to}}',
     over: '超过 {{from}} 天',
-    invalid:
-      '界限必须是整数天数，例如 30, 60, 90, 120。界限 {{n}} 不是整数。',
+    invalid: '界限必须是整数天数，例如 30, 60, 90, 120。界限 {{n}} 不是整数。',
     empty: '至少输入一个界限。',
   },
   deferredBasis: {
-    days: { label: '按天数', description: '每月按服务天数落在该月的比例取得金额。' },
+    days: {
+      label: '按天数',
+      description: '每月按服务天数落在该月的比例取得金额。',
+    },
     months: { label: '按月数', description: '每月按服务月数平均取得金额。' },
   },
   postingDate: {
     invoice: { label: '发票日期', description: '汇兑损益分录取发票日期。' },
     payment: { label: '付款日期', description: '汇兑损益分录取付款日期。' },
-    reconciliationDate: { label: '核销日期', description: '汇兑损益分录取核销日期。' },
+    reconciliationDate: {
+      label: '核销日期',
+      description: '汇兑损益分录取核销日期。',
+    },
   },
   revealStale: '因“允许使用过期汇率”已关闭而显示。',
   revealSubmitJournal: '因“通过会计凭证入账”已开启而显示。',
@@ -266,6 +274,7 @@ export const settings = {
   minutesUnit: '分钟',
   queueUnit: '张',
   daysUnit: '天',
+  monthsUnit: '个月',
   immutable: {
     title: '开启不可变总账？',
     body: '从现在起，作废单据不会删除原分录，而是在作废日期添加冲销分录。以后关闭不会改变已写入的分录，但之后作废的单据将不再保留全部痕迹。',
@@ -278,7 +287,8 @@ export const settings = {
     allowStale: '允许使用过期汇率',
     staleDays: '过期天数',
     exchangeGainLossPostingDate: '汇兑损益记账日期',
-    allowMultiCurrencyInvoicesAgainstSinglePartyAccount: '允许多币种发票使用单一往来科目',
+    allowMultiCurrencyInvoicesAgainstSinglePartyAccount:
+      '允许多币种发票使用单一往来科目',
     subscriptionGracePeriod: '到期后宽限天数',
     subscriptionCancelAfterGrace: '宽限期过后取消订阅',
     automaticallyProcessDeferredAccountingEntry: '自动入账到期的摊销期间',
@@ -299,18 +309,25 @@ export const settings = {
     allowStale: '开启后，单据取不晚于其日期的最近一条已存汇率，无论多旧。',
     staleDays: '早于此天数的汇率被忽略；若开启外部汇率源，则重新查询。',
     exchangeGainLossPostingDate: '仅适用于普通收付款。',
-    allowMultiCurrencyInvoicesAgainstSinglePartyAccount: '允许外币发票记入公司本位币的往来科目。',
+    allowMultiCurrencyInvoicesAgainstSinglePartyAccount:
+      '允许外币发票记入公司本位币的往来科目。',
     subscriptionGracePeriod:
       '发票逾期超过此天数，订阅变为未付，范围 0 到 365。',
     subscriptionCancelAfterGrace:
       '开启后，未付超过宽限期的订阅会自动取消，而不是一直保持未付。',
-    automaticallyProcessDeferredAccountingEntry: '开启：每月结束时系统自动入账刚结束的月份；关闭：由会计创建“摊销运行”单据。',
+    automaticallyProcessDeferredAccountingEntry:
+      '开启：每月结束时系统自动入账刚结束的月份；关闭：由会计创建“摊销运行”单据。',
     bookDeferredEntriesBasedOn: '把发票金额分摊到服务期间各月的方式。',
-    bookDeferredEntriesViaJournalEntry: '开启：每期生成一张会计凭证；关闭：直接记入总账并关联发票。',
-    submitJournalEntries: '开启：摊销会计凭证立即审核；关闭：保留为草稿供复核。',
-    bookAssetDepreciationEntryAutomatically: '开启：每月末系统自动计提所有资产卡的折旧；关闭：由会计手工计提。',
-    calculateDeprUsingTotalDays: '开启：每期按该期实际天数分摊；关闭：各期均等。',
-    roleToNotifyOnDepreciationFailure: '持有该角色的人在自动折旧失败时收到通知。',
+    bookDeferredEntriesViaJournalEntry:
+      '开启：每期生成一张会计凭证；关闭：直接记入总账并关联发票。',
+    submitJournalEntries:
+      '开启：摊销会计凭证立即审核；关闭：保留为草稿供复核。',
+    bookAssetDepreciationEntryAutomatically:
+      '开启：每月末系统自动计提所有资产卡的折旧；关闭：由会计手工计提。',
+    calculateDeprUsingTotalDays:
+      '开启：每期按该期实际天数分摊；关闭：各期均等。',
+    roleToNotifyOnDepreciationFailure:
+      '持有该角色的人在自动折旧失败时收到通知。',
     subscriptionProrate: '期中换方案时，新方案按本期剩余天数计费。',
     previewMode: '保存草稿时试生成分录并立即报错，不会过账。',
     roundRowWiseTax: '先对每行的税取整，再相加。',
@@ -327,6 +344,8 @@ export const settings = {
       '仅在启用后单据才显示维度和项目字段；总账始终保留已记账的维度。',
     disableIncludeDimensions: '总账打开时不带维度列；每个人仍可重新打开。',
     pcvJobTimeout: '某一天超过这么多秒仍未完成，就由其他进程接手。',
+    normalOperatingCycleMonths:
+      '营业周期超过 12 个月时，资产负债表上区分短期与长期的月数；填 12 则按一年划分。',
     autoReconcilePayments:
       '开启后，已审批的自动核销单会在后台把付款与发票配对。运行期间不能对同一往来方手工核销。',
     autoReconciliationJobTrigger: '系统启动等待中核销单的间隔，1 到 59 分钟。',
@@ -386,7 +405,8 @@ export const search = {
     allowMultiCurrencyInvoicesAgainstSinglePartyAccount: '外币,往来科目,应收',
     subscriptionGracePeriod: '订阅, 宽限, 未付, 逾期, 天数',
     subscriptionCancelAfterGrace: '订阅, 自动取消, 宽限, 未付',
-    automaticallyProcessDeferredAccountingEntry: '摊销, 递延收入, 预付费用, 自动',
+    automaticallyProcessDeferredAccountingEntry:
+      '摊销, 递延收入, 预付费用, 自动',
     bookDeferredEntriesBasedOn: '摊销, 天数, 月数, 分摊',
     bookDeferredEntriesViaJournalEntry: '摊销, 会计凭证',
     submitJournalEntries: '摊销, 会计凭证, 审核',
@@ -434,6 +454,7 @@ export const search = {
     enableAccountingDimensions: '会计维度, 部门, 项目, 单据',
     disableIncludeDimensions: '会计维度, 总账, 列',
     pcvJobTimeout: '结转, 后台任务, 超时, 秒',
+    normalOperatingCycleMonths: '正常营业周期, 短期, 长期, 资产负债表, 月',
     autoReconcilePayments: '自动核销, 配对付款, 后台任务',
     autoReconciliationJobTrigger: '自动核销, 间隔, 分钟',
     reconciliationQueueSize: '自动核销, 队列, 每次数量',

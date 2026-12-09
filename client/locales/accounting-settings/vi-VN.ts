@@ -9,12 +9,14 @@ export const company = {
     deferred: {
       title: 'Phân bổ nhiều kỳ',
       short: 'Phân bổ nhiều kỳ',
-      description: 'Tài khoản chờ phân bổ khi mặt hàng và nhóm hàng không đặt tài khoản riêng.',
+      description:
+        'Tài khoản chờ phân bổ khi mặt hàng và nhóm hàng không đặt tài khoản riêng.',
     },
     assets: {
       title: 'Tài sản cố định',
       short: 'Tài sản cố định',
-      description: 'Tài khoản khấu hao, thanh lý và xây dựng cơ bản dở dang của tài sản cố định.',
+      description:
+        'Tài khoản khấu hao, thanh lý và xây dựng cơ bản dở dang của tài sản cố định.',
     },
     budget: {
       title: 'Ngân sách',
@@ -24,7 +26,8 @@ export const company = {
     foreign: {
       title: 'Ngoại tệ',
       short: 'Ngoại tệ',
-      description: 'Tài khoản ghi lãi lỗ tỷ giá, đánh giá lại tự động và sổ tài chính mặc định.',
+      description:
+        'Tài khoản ghi lãi lỗ tỷ giá, đánh giá lại tự động và sổ tài chính mặc định.',
     },
     general: {
       title: 'Thông tin chung',
@@ -102,23 +105,37 @@ export const company = {
     defaultAdvancePaidAccount: 'Tài khoản trả trước cho người bán',
   },
   hints: {
-    defaultDeferredRevenueAccount: 'Giữ tiền đã thu trước cho dịch vụ chưa cung cấp, tới khi được phân bổ vào doanh thu.',
-    defaultDeferredExpenseAccount: 'Giữ tiền đã trả trước cho dịch vụ chưa dùng, tới khi được phân bổ vào chi phí.',
-    accumulatedDepreciationAccount: 'Nhóm tài sản không đặt riêng thì lấy tài khoản này (214).',
-    depreciationExpenseAccount: 'Nhóm tài sản không đặt riêng thì lấy tài khoản này (6274, 6414…).',
-    depreciationCostCenter: 'Trung tâm chi phí chịu khấu hao khi thẻ tài sản không đặt riêng.',
-    capitalWorkInProgressAccount: 'Giữ chi phí xây dựng, lắp đặt tài sản chưa đưa vào dùng (241).',
-    assetReceivedButNotBilled: 'Giữ giá trị tài sản đã nhận mà hoá đơn chưa về.',
+    defaultDeferredRevenueAccount:
+      'Giữ tiền đã thu trước cho dịch vụ chưa cung cấp, tới khi được phân bổ vào doanh thu.',
+    defaultDeferredExpenseAccount:
+      'Giữ tiền đã trả trước cho dịch vụ chưa dùng, tới khi được phân bổ vào chi phí.',
+    accumulatedDepreciationAccount:
+      'Nhóm tài sản không đặt riêng thì lấy tài khoản này (214).',
+    depreciationExpenseAccount:
+      'Nhóm tài sản không đặt riêng thì lấy tài khoản này (6274, 6414…).',
+    depreciationCostCenter:
+      'Trung tâm chi phí chịu khấu hao khi thẻ tài sản không đặt riêng.',
+    capitalWorkInProgressAccount:
+      'Giữ chi phí xây dựng, lắp đặt tài sản chưa đưa vào dùng (241).',
+    assetReceivedButNotBilled:
+      'Giữ giá trị tài sản đã nhận mà hoá đơn chưa về.',
     disposalGainAccount: 'Ghi phần thu về khi thanh lý, nhượng bán tài sản.',
-    disposalLossAccount: 'Ghi giá trị còn lại của tài sản khi thanh lý, nhượng bán.',
-    exceptionBudgetApproverRole: 'Người giữ vai trò này vẫn duyệt được chứng từ làm vượt ngân sách đặt "Dừng"; họ chỉ nhận cảnh báo.',
-    exchangeGainAccount: 'Gốc Doanh thu hoặc Chi phí. Ghi lãi khi thu, trả tiền ở tỷ giá khác tỷ giá hoá đơn.',
-    exchangeLossAccount: 'Gốc Doanh thu hoặc Chi phí. Ghi lỗ khi thu, trả tiền ở tỷ giá khác tỷ giá hoá đơn.',
-    unrealizedExchangeGainLossAccount: 'Gốc Doanh thu hoặc Chi phí. Ghi chênh lệch khi đánh giá lại số dư cuối kỳ.',
+    disposalLossAccount:
+      'Ghi giá trị còn lại của tài sản khi thanh lý, nhượng bán.',
+    exceptionBudgetApproverRole:
+      'Người giữ vai trò này vẫn duyệt được chứng từ làm vượt ngân sách đặt "Dừng"; họ chỉ nhận cảnh báo.',
+    exchangeGainAccount:
+      'Gốc Doanh thu hoặc Chi phí. Ghi lãi khi thu, trả tiền ở tỷ giá khác tỷ giá hoá đơn.',
+    exchangeLossAccount:
+      'Gốc Doanh thu hoặc Chi phí. Ghi lỗ khi thu, trả tiền ở tỷ giá khác tỷ giá hoá đơn.',
+    unrealizedExchangeGainLossAccount:
+      'Gốc Doanh thu hoặc Chi phí. Ghi chênh lệch khi đánh giá lại số dư cuối kỳ.',
     defaultFinanceBook: 'Báo cáo chọn sổ này khi người xem chưa chọn sổ nào.',
-    autoExchangeRateRevaluation: 'Cuối mỗi kỳ hệ thống tự lập phiếu đánh giá lại các số dư ngoại tệ.',
+    autoExchangeRateRevaluation:
+      'Cuối mỗi kỳ hệ thống tự lập phiếu đánh giá lại các số dư ngoại tệ.',
     autoErrFrequency: 'Chu kỳ của lần tự lập: hằng ngày, tuần hoặc tháng.',
-    submitErrJv: 'Bật thì phiếu kế toán của lần đánh giá lại tự lập được duyệt luôn.',
+    submitErrJv:
+      'Bật thì phiếu kế toán của lần đánh giá lại tự lập được duyệt luôn.',
     companyName: 'In trên mọi chứng từ.',
     taxId: 'In trên hoá đơn và báo cáo thuế.',
     country: 'Chọn quốc gia của công ty.',
@@ -133,8 +150,10 @@ export const company = {
     registrationDetails: 'Số giấy đăng ký kinh doanh, ngày cấp, nơi cấp.',
     companyDescription: 'Vài dòng giới thiệu về công ty.',
     companyLogo: 'Ảnh PNG, JPEG, WebP hoặc GIF, tối đa 300 KB.',
-    reportingCurrency: 'Luôn bằng tiền tệ của công ty; hệ thống tự đặt khi lưu.',
-    defaultCurrency: 'Tiền tệ ghi sổ. Chứng từ bằng tiền khác được quy đổi về tiền này.',
+    reportingCurrency:
+      'Luôn bằng tiền tệ của công ty; hệ thống tự đặt khi lưu.',
+    defaultCurrency:
+      'Tiền tệ ghi sổ. Chứng từ bằng tiền khác được quy đổi về tiền này.',
     costCenter: 'Dùng khi chứng từ không chọn trung tâm chi phí.',
     defaultReceivableAccount: 'Tài khoản chi tiết loại Phải thu, gốc Tài sản.',
     defaultPayableAccount: 'Tài khoản chi tiết loại Phải trả, gốc Nợ phải trả.',
@@ -214,7 +233,8 @@ export const settings = {
   groupDescriptions: {
     paymentRequest: 'Điều gì xảy ra khi tạo yêu cầu thanh toán từ hoá đơn.',
     deferred: 'Cách ghi tự động doanh thu, chi phí trả trước vào từng kỳ.',
-    assets: 'Cách chạy việc tính khấu hao hằng tháng và người được báo khi việc lỗi.',
+    assets:
+      'Cách chạy việc tính khấu hao hằng tháng và người được báo khi việc lỗi.',
     currency: 'Tỷ giá cũ và ngày ghi lãi lỗ tỷ giá.',
     subscription:
       'Khi nào thuê bao bị coi là chưa trả và cách tính tiền khi đổi gói giữa kỳ.',
@@ -270,13 +290,30 @@ export const settings = {
     empty: 'Nhập ít nhất một mốc.',
   },
   deferredBasis: {
-    days: { label: 'Số ngày', description: 'Mỗi tháng nhận phần theo số ngày dịch vụ nằm trong tháng đó.' },
-    months: { label: 'Số tháng', description: 'Mỗi tháng nhận phần bằng nhau, tính theo số tháng của kỳ dịch vụ.' },
+    days: {
+      label: 'Số ngày',
+      description:
+        'Mỗi tháng nhận phần theo số ngày dịch vụ nằm trong tháng đó.',
+    },
+    months: {
+      label: 'Số tháng',
+      description:
+        'Mỗi tháng nhận phần bằng nhau, tính theo số tháng của kỳ dịch vụ.',
+    },
   },
   postingDate: {
-    invoice: { label: 'Ngày hoá đơn', description: 'Phiếu lãi lỗ lấy ngày của hoá đơn.' },
-    payment: { label: 'Ngày thanh toán', description: 'Phiếu lãi lỗ lấy ngày của phiếu thanh toán.' },
-    reconciliationDate: { label: 'Ngày đối trừ', description: 'Phiếu lãi lỗ lấy ngày đối trừ.' },
+    invoice: {
+      label: 'Ngày hoá đơn',
+      description: 'Phiếu lãi lỗ lấy ngày của hoá đơn.',
+    },
+    payment: {
+      label: 'Ngày thanh toán',
+      description: 'Phiếu lãi lỗ lấy ngày của phiếu thanh toán.',
+    },
+    reconciliationDate: {
+      label: 'Ngày đối trừ',
+      description: 'Phiếu lãi lỗ lấy ngày đối trừ.',
+    },
   },
   revealStale: 'Hiện vì đang tắt “Cho dùng tỷ giá cũ”.',
   revealSubmitJournal: 'Hiện vì đang bật “Ghi qua phiếu kế toán”.',
@@ -285,6 +322,7 @@ export const settings = {
   minutesUnit: 'phút',
   queueUnit: 'phiếu',
   daysUnit: 'ngày',
+  monthsUnit: 'tháng',
   immutable: {
     title: 'Bật sổ bất biến?',
     body: 'Từ giờ huỷ chứng từ không xoá bút toán cũ mà thêm bút toán đảo vào ngày huỷ. Tắt lại sau này không đổi các bút toán đã ghi, nhưng sổ sẽ không còn giữ nguyên dấu vết cho các chứng từ huỷ về sau.',
@@ -292,15 +330,18 @@ export const settings = {
     ok: 'Bật sổ bất biến',
   },
   labels: {
-    fetchPaymentScheduleInPaymentRequest: 'Lấy lịch thanh toán vào yêu cầu thanh toán',
+    fetchPaymentScheduleInPaymentRequest:
+      'Lấy lịch thanh toán vào yêu cầu thanh toán',
     createPrInDraftStatus: 'Tạo yêu cầu thanh toán ở trạng thái Nháp',
     allowStale: 'Cho dùng tỷ giá cũ',
     staleDays: 'Số ngày tỷ giá được coi là cũ',
     exchangeGainLossPostingDate: 'Ngày ghi lãi lỗ tỷ giá',
-    allowMultiCurrencyInvoicesAgainstSinglePartyAccount: 'Cho hoá đơn nhiều tiền tệ trên một tài khoản đối tác',
+    allowMultiCurrencyInvoicesAgainstSinglePartyAccount:
+      'Cho hoá đơn nhiều tiền tệ trên một tài khoản đối tác',
     subscriptionGracePeriod: 'Số ngày gia hạn sau hạn thanh toán',
     subscriptionCancelAfterGrace: 'Huỷ thuê bao khi quá thời gian gia hạn',
-    automaticallyProcessDeferredAccountingEntry: 'Tự ghi các kỳ phân bổ đã đến hạn',
+    automaticallyProcessDeferredAccountingEntry:
+      'Tự ghi các kỳ phân bổ đã đến hạn',
     bookDeferredEntriesBasedOn: 'Chia số tiền các kỳ theo',
     bookDeferredEntriesViaJournalEntry: 'Ghi qua phiếu kế toán',
     submitJournalEntries: 'Tự duyệt phiếu kế toán phân bổ',
@@ -316,21 +357,31 @@ export const settings = {
       'Khi hoá đơn còn dòng lịch thanh toán chưa ai yêu cầu, "Yêu cầu thanh toán" hỏi trước là yêu cầu những dòng nào.',
     createPrInDraftStatus:
       'Yêu cầu thanh toán tạo từ hoá đơn được lưu ngay thành nháp. Tắt thì biểu mẫu mở ra chưa lưu.',
-    allowStale: 'Bật thì chứng từ lấy tỷ giá đã lưu gần nhất không muộn hơn ngày của nó, cũ đến đâu cũng được.',
-    staleDays: 'Tỷ giá cũ hơn số ngày này bị bỏ qua. Nguồn tỷ giá ngoài, nếu bật, được hỏi lại.',
+    allowStale:
+      'Bật thì chứng từ lấy tỷ giá đã lưu gần nhất không muộn hơn ngày của nó, cũ đến đâu cũng được.',
+    staleDays:
+      'Tỷ giá cũ hơn số ngày này bị bỏ qua. Nguồn tỷ giá ngoài, nếu bật, được hỏi lại.',
     exchangeGainLossPostingDate: 'Chỉ áp cho thanh toán thường.',
-    allowMultiCurrencyInvoicesAgainstSinglePartyAccount: 'Cho lập hoá đơn ngoại tệ vào tài khoản phải thu, phải trả bằng tiền công ty của đối tác.',
+    allowMultiCurrencyInvoicesAgainstSinglePartyAccount:
+      'Cho lập hoá đơn ngoại tệ vào tài khoản phải thu, phải trả bằng tiền công ty của đối tác.',
     subscriptionGracePeriod:
       'Thuê bao thành chưa trả khi hoá đơn quá hạn quá số ngày này, từ 0 đến 365.',
     subscriptionCancelAfterGrace:
       'Khi bật, thuê bao chưa trả quá thời gian gia hạn thì tự huỷ thay vì để chưa trả.',
-    automaticallyProcessDeferredAccountingEntry: 'Bật thì hết mỗi tháng hệ thống tự ghi kỳ vừa qua; tắt thì kế toán lập chứng từ “Chạy phân bổ”.',
-    bookDeferredEntriesBasedOn: 'Cách chia số tiền của hoá đơn ra từng tháng của kỳ dịch vụ.',
-    bookDeferredEntriesViaJournalEntry: 'Bật thì mỗi kỳ là một phiếu kế toán; tắt thì ghi thẳng vào sổ cái, dưới hoá đơn.',
-    submitJournalEntries: 'Bật thì phiếu kế toán phân bổ được duyệt luôn; tắt thì để nháp cho kế toán xem.',
-    bookAssetDepreciationEntryAutomatically: 'Bật thì hết mỗi tháng hệ thống tự ghi khấu hao của mọi thẻ tài sản; tắt thì kế toán chạy bằng tay.',
-    calculateDeprUsingTotalDays: 'Bật thì tiền khấu hao mỗi kỳ chia theo số ngày thực của kỳ; tắt thì chia đều theo tháng.',
-    roleToNotifyOnDepreciationFailure: 'Người giữ vai trò này nhận thông báo khi việc ghi khấu hao tự động lỗi.',
+    automaticallyProcessDeferredAccountingEntry:
+      'Bật thì hết mỗi tháng hệ thống tự ghi kỳ vừa qua; tắt thì kế toán lập chứng từ “Chạy phân bổ”.',
+    bookDeferredEntriesBasedOn:
+      'Cách chia số tiền của hoá đơn ra từng tháng của kỳ dịch vụ.',
+    bookDeferredEntriesViaJournalEntry:
+      'Bật thì mỗi kỳ là một phiếu kế toán; tắt thì ghi thẳng vào sổ cái, dưới hoá đơn.',
+    submitJournalEntries:
+      'Bật thì phiếu kế toán phân bổ được duyệt luôn; tắt thì để nháp cho kế toán xem.',
+    bookAssetDepreciationEntryAutomatically:
+      'Bật thì hết mỗi tháng hệ thống tự ghi khấu hao của mọi thẻ tài sản; tắt thì kế toán chạy bằng tay.',
+    calculateDeprUsingTotalDays:
+      'Bật thì tiền khấu hao mỗi kỳ chia theo số ngày thực của kỳ; tắt thì chia đều theo tháng.',
+    roleToNotifyOnDepreciationFailure:
+      'Người giữ vai trò này nhận thông báo khi việc ghi khấu hao tự động lỗi.',
     subscriptionProrate:
       'Khi đổi gói giữa kỳ, tiền của gói mới tính theo số ngày còn lại của kỳ.',
     previewMode: 'Lưu nháp là dựng thử bút toán và báo lỗi ngay, chưa ghi sổ.',
@@ -343,7 +394,8 @@ export const settings = {
     showBalanceInCoa: 'Cây tài khoản có thêm cột số dư.',
     mergeSimilarAccountHeads:
       'Chỉ áp cho phiếu kế toán và chứng từ thanh toán.',
-    defaultAgeingRange: 'Các mốc ngày chia nhóm tuổi nợ, dùng ở báo cáo tuổi nợ.',
+    defaultAgeingRange:
+      'Các mốc ngày chia nhóm tuổi nợ, dùng ở báo cáo tuổi nợ.',
     generalLedgerRemarksLength: '0 là không giới hạn.',
     receivablePayableRemarksLength: '0 là không giới hạn.',
     ignoreAccountClosingBalance:
@@ -354,6 +406,8 @@ export const settings = {
       'Sổ cái chi tiết mở ra không kèm cột chiều; từng người vẫn bật lại được.',
     pcvJobTimeout:
       'Quá số giây này mà một ngày chưa xong thì việc kết chuyển được nhận lại.',
+    normalOperatingCycleMonths:
+      'Số tháng chia ngắn hạn và dài hạn trên báo cáo tình hình tài chính khi chu kỳ kinh doanh dài hơn 12 tháng; để 12 là lấy mốc một năm.',
     autoReconcilePayments:
       'Khi bật, phiếu đối trừ tự động đã duyệt tự ghép thanh toán với hoá đơn ở nền. Trong lúc nó chạy, không đối trừ tay cùng đối tượng được.',
     autoReconciliationJobTrigger:
@@ -408,11 +462,13 @@ export const search = {
     reportingCurrency: 'tiền tệ báo cáo, tiền tệ công ty',
     dateOfEstablishment: 'thành lập, ngày',
     companyDescription: 'mô tả, giới thiệu',
-    fetchPaymentScheduleInPaymentRequest: 'yêu cầu thanh toán, lịch thanh toán, đợt thanh toán, điều khoản',
+    fetchPaymentScheduleInPaymentRequest:
+      'yêu cầu thanh toán, lịch thanh toán, đợt thanh toán, điều khoản',
     createPrInDraftStatus: 'yêu cầu thanh toán, nháp, lưu',
     exchangeGainAccount: 'tỷ giá, lãi, 515, ngoại tệ',
     exchangeLossAccount: 'tỷ giá, lỗ, 635, ngoại tệ',
-    unrealizedExchangeGainLossAccount: 'tỷ giá, đánh giá lại, chưa thực hiện, 413',
+    unrealizedExchangeGainLossAccount:
+      'tỷ giá, đánh giá lại, chưa thực hiện, 413',
     defaultFinanceBook: 'sổ tài chính, sổ mặc định',
     autoExchangeRateRevaluation: 'tỷ giá, đánh giá lại, tự động, cuối kỳ',
     autoErrFrequency: 'tỷ giá, đánh giá lại, tần suất',
@@ -420,19 +476,24 @@ export const search = {
     allowStale: 'tỷ giá, cũ, ngoại tệ',
     staleDays: 'tỷ giá, cũ, số ngày',
     exchangeGainLossPostingDate: 'tỷ giá, lãi lỗ, ngày ghi',
-    allowMultiCurrencyInvoicesAgainstSinglePartyAccount: 'ngoại tệ, tài khoản đối tác, phải thu',
+    allowMultiCurrencyInvoicesAgainstSinglePartyAccount:
+      'ngoại tệ, tài khoản đối tác, phải thu',
     subscriptionGracePeriod: 'thuê bao, gia hạn, chưa trả, quá hạn, số ngày',
     subscriptionCancelAfterGrace: 'thuê bao, huỷ tự động, gia hạn, chưa trả',
-    automaticallyProcessDeferredAccountingEntry: 'phân bổ, trả trước, doanh thu chờ phân bổ, tự động, chi phí trả trước',
+    automaticallyProcessDeferredAccountingEntry:
+      'phân bổ, trả trước, doanh thu chờ phân bổ, tự động, chi phí trả trước',
     bookDeferredEntriesBasedOn: 'phân bổ, ngày, tháng, chia kỳ',
     bookDeferredEntriesViaJournalEntry: 'phân bổ, phiếu kế toán, bút toán',
     submitJournalEntries: 'phân bổ, phiếu kế toán, duyệt',
-    bookAssetDepreciationEntryAutomatically: 'khấu hao, tự động, hằng tháng, tài sản',
+    bookAssetDepreciationEntryAutomatically:
+      'khấu hao, tự động, hằng tháng, tài sản',
     calculateDeprUsingTotalDays: 'khấu hao, số ngày, tổng ngày, tính theo ngày',
     roleToNotifyOnDepreciationFailure: 'khấu hao, lỗi, thông báo, vai trò',
-    defaultDeferredRevenueAccount: 'phân bổ, doanh thu chờ phân bổ, nhận trước, 3387',
+    defaultDeferredRevenueAccount:
+      'phân bổ, doanh thu chờ phân bổ, nhận trước, 3387',
     defaultDeferredExpenseAccount: 'phân bổ, chi phí trả trước, 242, 142',
-    accumulatedDepreciationAccount: 'khấu hao, hao mòn luỹ kế, 214, tài sản cố định',
+    accumulatedDepreciationAccount:
+      'khấu hao, hao mòn luỹ kế, 214, tài sản cố định',
     depreciationExpenseAccount: 'khấu hao, chi phí khấu hao, 6274, 6414, 642',
     depreciationCostCenter: 'khấu hao, trung tâm chi phí',
     capitalWorkInProgressAccount: 'xây dựng cơ bản dở dang, 241, tài sản',
@@ -473,6 +534,8 @@ export const search = {
     enableAccountingDimensions: 'chiều kế toán, phòng ban, dự án, chứng từ',
     disableIncludeDimensions: 'chiều kế toán, sổ cái, cột',
     pcvJobTimeout: 'kết chuyển, việc nền, thời gian chờ, giây',
+    normalOperatingCycleMonths:
+      'chu kỳ kinh doanh thông thường, ngắn hạn, dài hạn, báo cáo tình hình tài chính, tháng',
     autoReconcilePayments: 'đối trừ tự động, ghép thanh toán, việc nền',
     autoReconciliationJobTrigger: 'đối trừ tự động, chu kỳ, phút',
     reconciliationQueueSize: 'đối trừ tự động, hàng chờ, số phiếu mỗi lần',
@@ -481,8 +544,7 @@ export const search = {
     automaticallyRunRulesOnUnreconciledTransactions:
       'ngân hàng, quy tắc, tự động, sao kê',
     transferMatchDays: 'ngân hàng, chuyển khoản, số ngày, khớp',
-    repostAllowedTypes:
-      'ghi lại sổ, loại chứng từ, chiều, sửa sau duyệt',
+    repostAllowedTypes: 'ghi lại sổ, loại chứng từ, chiều, sửa sau duyệt',
     defaultAgeingRange: 'tuổi nợ, công nợ, quá hạn, báo cáo',
     accountsFrozenTillDate: 'khoá kỳ, đóng sổ, đóng kỳ, khoá sổ',
     roleAllowedForFrozenEntries: 'khoá kỳ, đóng sổ, kế toán trưởng',
