@@ -37,6 +37,7 @@ import {
   REPORT_TARGETS,
   reportTags,
   reportTarget,
+  noteData,
   treeData,
   trialData,
   tt99Data,
@@ -135,6 +136,8 @@ export interface ReportEngine {
   ensureSeeded(framework?: 'tt99' | 'tt133'): Promise<void>;
   /** The trial balance (F01-DNN) of the screen's own engine, at level 1. */
   trialBalance?(filters: Record<string, unknown>): Promise<unknown>;
+  /** The Thuyết minh (B09) saved under this id, as the screen draws it (`NoteService.view`). */
+  noteView?(id: string): Promise<unknown>;
 }
 
 export type TemplateRow = Record<string, unknown>;
@@ -1798,6 +1801,18 @@ export class PrintService {
       throw new PrintError('TARGET_UNKNOWN', `No report ${request.report}.`);
     const engine = this.reportEngine();
     const title = labels.$type?.title ?? target.key;
+    if (target.kind === 'note') {
+      const id = request.filters.noteId;
+      if (typeof id !== 'string' || !engine.noteView)
+        throw new PrintError('TARGET_UNKNOWN', 'A note id is needed.');
+      const view = (await engine.noteView(id)) as Parameters<
+        typeof noteData
+      >[0];
+      // The form the note is on must be the form of the template asked for (a B09-DNN template does not print a B09-DNSN).
+      if (`tt133.${view.note.formKey}` !== target.key)
+        throw new PrintError('TARGET_UNKNOWN', 'The note is on another form.');
+      return { data: { ...noteData(view), typeTitle: title }, title };
+    }
     if (target.kind === 'f01') {
       if (!engine.trialBalance)
         throw new PrintError(

@@ -3,6 +3,7 @@ import { useToaster } from '@nocobase/app-client';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
 import { ConfirmDialog } from '#components/overlay';
+import { PrintButton } from '#components/print/print-button';
 import type {
   RecordPageContextValue,
   RecordSummaryItem,
@@ -389,6 +390,16 @@ function NoteBody({
                 ? t('accounting.financialNotes.saved')
                 : ''}
           </span>
+          <PrintButton
+            target={{
+              kind: 'report',
+              report: `tt133.${view.note.formKey}`,
+              filters: { noteId: id },
+              fileName: view.note.name,
+              title: view.note.name,
+            }}
+            title={view.note.name}
+          />
           {mayChange ? (
             <Button
               type='button'

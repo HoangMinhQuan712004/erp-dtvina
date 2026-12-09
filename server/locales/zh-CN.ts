@@ -458,6 +458,9 @@ const zhCN: AppServerResource = {
       tt133b02: 'B02-DNN 经营成果表',
       tt133b02sn: 'B02-DNSN 经营成果表',
       tt133b03: 'B03-DNN 现金流量表',
+      tt133b09dnn: 'B09-DNN 财务报表附注',
+      tt133b09dnnklt: 'B09-DNNKLT 财务报表附注',
+      tt133b09dnsn: 'B09-DNSN 财务报表附注',
     },
     rows: {
       reversal: '冲销',

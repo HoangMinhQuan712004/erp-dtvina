@@ -14,6 +14,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { TT133_ALL_TEMPLATES } from '../../server/accounting/financial/template.js';
+import { B09_DNSN_SOURCES } from '../../server/accounting/notes/b09-dnsn-sources.js';
+import { TT133_NOTE_FORMS } from '../../server/accounting/notes/tt133-note-forms.js';
 import { TT99_TEMPLATES } from '../../server/accounting/financial/tt99-templates.js';
 import {
   A4,
@@ -57,7 +59,9 @@ const FIXTURES = path.join(
   '../../tests/fixtures/circulars/tt99',
 );
 async function fixture(name: string): Promise<FormFixture> {
-  return JSON.parse(await readFile(path.join(FIXTURES, name), 'utf8')) as FormFixture;
+  return JSON.parse(
+    await readFile(path.join(FIXTURES, name), 'utf8'),
+  ) as FormFixture;
 }
 /** The fixtures of Thông tư 133/2016 (tests/fixtures/circulars/tt133/): the forms of the second accounting regime are built from them. */
 const FIXTURES_133 = path.join(
@@ -80,12 +84,17 @@ interface Form133 extends Omit<FormFixture, 'signatureBlock'> {
   readonly layout: Layout133;
 }
 async function fixture133(name: string): Promise<Form133> {
-  return JSON.parse(await readFile(path.join(FIXTURES_133, name), 'utf8')) as Form133;
+  return JSON.parse(
+    await readFile(path.join(FIXTURES_133, name), 'utf8'),
+  ) as Form133;
 }
 
 /** The company's header: name, address and tax code, empty when the person prints without a header. */
 const companyBlock = (): string[] => [
-  para([run(`${sheet('unit')}: `, { b: true }), run('{d.company.name}', { b: true })]),
+  para([
+    run(`${sheet('unit')}: `, { b: true }),
+    run('{d.company.name}', { b: true }),
+  ]),
   para([run(`${sheet('address')}: `), run('{d.company.address}')]),
   para([run(`${sheet('taxId')}: `), run('{d.company.taxId}')]),
 ];
@@ -120,7 +129,10 @@ const signatures = (
   });
   return table({
     widths: titles.map(() => each),
-    rows: [titles.map((title, index) => cell(title, index)), titles.map(() => ({ content: [para('')] }))],
+    rows: [
+      titles.map((title, index) => cell(title, index)),
+      titles.map(() => ({ content: [para('')] })),
+    ],
     rowHeight: height,
   });
 };
@@ -138,7 +150,12 @@ const dateLine = (key: string): string =>
  * The amount in words, a line shown only when the print has words for it (Vietnamese and English do; the engine hides the line when
  * the tag is empty, the way `fieldLine` hides an empty field).
  */
-const inWords = (label: string, tag: string, width: number, before: number): string[] => {
+const inWords = (
+  label: string,
+  tag: string,
+  width: number,
+  before: number,
+): string[] => {
   const name = tag.slice(3, -1);
   return [
     para(`{d.${name}:ifEM():hideBegin}`),
@@ -174,7 +191,9 @@ async function voucher(
       'utf8',
     ),
   ) as { forms: readonly (VoucherFixture & Voucher133)[] };
-  const form = forms.forms.find((item) => item.form === (receipt ? '01-TT' : '02-TT'))!;
+  const form = forms.forms.find(
+    (item) => item.form === (receipt ? '01-TT' : '02-TT'),
+  )!;
   // The signatures, in the order and with the words of the form: "Giám đốc (Ký, họ tên, đóng dấu)". Circular 133 gives them as a list.
   const signed: { title: string; hint: string }[] =
     regime === 'tt133'
@@ -193,7 +212,9 @@ async function voucher(
         : []
       : form.fields.filter((line) => /^(\(Liên|Ghi chú:)/u.test(line));
   const signedDate =
-    regime === 'tt133' ? form.signedDateLine! : 'Ngày ...... tháng ...... năm ......';
+    regime === 'tt133'
+      ? form.signedDateLine!
+      : 'Ngày ...... tháng ...... năm ......';
   const width = A5_LANDSCAPE.width - A5_LANDSCAPE.left - A5_LANDSCAPE.right;
   const body = [
     table({
@@ -239,12 +260,12 @@ async function voucher(
       { before: 100 },
     ),
     leaderLine('Địa chỉ: ', '', width),
+    leaderLine(receipt ? 'Lý do nộp: ' : 'Lý do chi: ', '{d.remarks}', width),
     leaderLine(
-      receipt ? 'Lý do nộp: ' : 'Lý do chi: ',
-      '{d.remarks}',
+      'Số tiền: ',
+      '{d.paidAmountText} {d.paidFromAccountCurrency}',
       width,
     ),
-    leaderLine('Số tiền: ', '{d.paidAmountText} {d.paidFromAccountCurrency}', width),
     leaderLine('(Viết bằng chữ): ', '{d.paidAmountWords}', width),
     leaderLine('Kèm theo: ', '', width, {
       tabs: [],
@@ -309,18 +330,26 @@ async function journal(): Promise<Buffer> {
           { content: companyBlock(), vAlign: 'top' },
           {
             content: [
-              para(sheet('journalTitle'), { align: 'center', run: { b: true, size: 30 } }),
-              dateLine('postingDate'),
-              para([run(`${sheet('number')}: `), run('{d.number}', { b: true })], {
+              para(sheet('journalTitle'), {
                 align: 'center',
+                run: { b: true, size: 30 },
               }),
+              dateLine('postingDate'),
+              para(
+                [run(`${sheet('number')}: `), run('{d.number}', { b: true })],
+                {
+                  align: 'center',
+                },
+              ),
             ],
             vAlign: 'top',
           },
         ],
       ],
     }),
-    leaderLine(`${sheet('voucherType')}: `, '{d.voucherType.label}', width, { before: 120 }),
+    leaderLine(`${sheet('voucherType')}: `, '{d.voucherType.label}', width, {
+      before: 120,
+    }),
     leaderLine(`${sheet('party')}: `, '{d.payToRecdFrom}', width),
     leaderLine(`${sheet('remark')}: `, '{d.userRemark}', width),
     para('', { after: 80 }),
@@ -360,7 +389,11 @@ async function journal(): Promise<Buffer> {
     ...inWords(sheet('inWords'), '{d.totalDebitWords}', width, 120),
     leaderLine(`${sheet('attached')}: `, '', width),
     para(sheet('dateBlank'), { align: 'right', before: 120, run: { i: true } }),
-    signatures(width, [sheet('preparer'), sheet('chiefAccountant'), sheet('director')]),
+    signatures(width, [
+      sheet('preparer'),
+      sheet('chiefAccountant'),
+      sheet('director'),
+    ]),
   ];
   return docx(body, A4, 26);
 }
@@ -370,7 +403,14 @@ async function journal(): Promise<Buffer> {
 async function invoice(kind: 'sales' | 'purchase'): Promise<Buffer> {
   const sales = kind === 'sales';
   const width = A4.width - A4.left - A4.right;
-  const w = [700, 3300, 800, 1100, 1700, width - 700 - 3300 - 800 - 1100 - 1700];
+  const w = [
+    700,
+    3300,
+    800,
+    1100,
+    1700,
+    width - 700 - 3300 - 800 - 1100 - 1700,
+  ];
   const head = (text: string): Cell => ({
     content: text,
     align: 'center',
@@ -379,21 +419,24 @@ async function invoice(kind: 'sales' | 'purchase'): Promise<Buffer> {
   });
   const party = sales
     ? [
-        leaderLine(`${sheet('customer')}: `, '{d.customerName}', width, { before: 120 }),
+        leaderLine(`${sheet('customer')}: `, '{d.customerName}', width, {
+          before: 120,
+        }),
         leaderLine(`${sheet('taxId')}: `, '{d.taxId}', width),
         leaderLine(`${sheet('address')}: `, '{d.addressDisplay}', width),
       ]
     : [
-        leaderLine(`${sheet('supplier')}: `, '{d.supplierName}', width, { before: 120 }),
+        leaderLine(`${sheet('supplier')}: `, '{d.supplierName}', width, {
+          before: 120,
+        }),
         leaderLine(`${sheet('taxId')}: `, '{d.taxId}', width),
         leaderLine(`${sheet('supplierBill')}: `, '{d.billNo}', width),
       ];
-  const total = (label: string, tag: string, bold = false): string[] =>
-    [
-      para([run(label, { b: bold }), tab(), run(tag, { b: bold })], {
-        tabs: [{ pos: width, val: 'right' }],
-      }),
-    ];
+  const total = (label: string, tag: string, bold = false): string[] => [
+    para([run(label, { b: bold }), tab(), run(tag, { b: bold })], {
+      tabs: [{ pos: width, val: 'right' }],
+    }),
+  ];
   // The letter head the invoice names (`letter_head`) and its terms (`terms`), printed only when they have something to print
   // (ERPNext's standard print format shows the letter head above the page, the terms under the totals).
   const optional = (tag: string, parts: readonly string[]): string[] => [
@@ -403,8 +446,12 @@ async function invoice(kind: 'sales' | 'purchase'): Promise<Buffer> {
   ];
   const picture = { width: 2160000, height: 720000 };
   const letterHead = [
-    ...optional('letterHeadImage', [imagePara('{d.letterHeadImage}', 101, picture)]),
-    ...optional('letterHeadHeader', [para('{d.letterHeadHeader}', { after: 80 })]),
+    ...optional('letterHeadImage', [
+      imagePara('{d.letterHeadImage}', 101, picture),
+    ]),
+    ...optional('letterHeadHeader', [
+      para('{d.letterHeadHeader}', { after: 80 }),
+    ]),
   ];
   const letterFoot = [
     ...optional('letterHeadFooterImage', [
@@ -436,9 +483,12 @@ async function invoice(kind: 'sales' | 'purchase'): Promise<Buffer> {
                 run: { i: true, size: 22 },
               }),
               dateLine('postingDate'),
-              para([run(`${sheet('number')}: `), run('{d.number}', { b: true })], {
-                align: 'center',
-              }),
+              para(
+                [run(`${sheet('number')}: `), run('{d.number}', { b: true })],
+                {
+                  align: 'center',
+                },
+              ),
             ],
             vAlign: 'top',
           },
@@ -488,8 +538,18 @@ async function invoice(kind: 'sales' | 'purchase'): Promise<Buffer> {
     signatures(
       width,
       sales
-        ? [sheet('buyer'), sheet('preparer'), sheet('chiefAccountant'), sheet('director')]
-        : [sheet('seller'), sheet('preparer'), sheet('chiefAccountant'), sheet('director')],
+        ? [
+            sheet('buyer'),
+            sheet('preparer'),
+            sheet('chiefAccountant'),
+            sheet('director'),
+          ]
+        : [
+            sheet('seller'),
+            sheet('preparer'),
+            sheet('chiefAccountant'),
+            sheet('director'),
+          ],
     ),
     ...letterFoot,
   ];
@@ -528,7 +588,8 @@ async function statement(
   });
   // The heads are the form's: "TÀI SẢN" or "CHỈ TIÊU", "Mã số", "Thuyết minh", then the two period titles the print fills in
   // (`{d.period.curLabel}`: "Số cuối năm" or "Năm nay"), and B01 keeps the "(3)" that points at its third note.
-  const marker = (column: string): string => /\s\(\d\)$/u.test(column) ? ` ${column.slice(-3)}` : '';
+  const marker = (column: string): string =>
+    /\s\(\d\)$/u.test(column) ? ` ${column.slice(-3)}` : '';
   const rows: Cell[][] = [
     [
       head(fx.columns[0]),
@@ -597,10 +658,18 @@ async function statement(
         ],
       ],
     }),
-    para(fx.title, { align: 'center', before: 160, run: { b: true, size: 28 } }),
+    para(fx.title, {
+      align: 'center',
+      before: 160,
+      run: { b: true, size: 28 },
+    }),
     // B01 and B02 put the period first and the subtitle after it; B03 puts its method (the subtitle) first.
     ...(key === 'B01' ? [...date, ...subtitle] : [...subtitle, ...date]),
-    para(sheet('currencyUnit'), { align: 'right', after: 60, run: { size: 22 } }),
+    para(sheet('currencyUnit'), {
+      align: 'right',
+      after: 60,
+      run: { size: 22 },
+    }),
     table({ widths: w, grid: true, header: true, rows }),
     ...(key === 'B02' ? noteParas : []),
     para(fx.signatureBlock.approvalLine, {
@@ -714,11 +783,19 @@ async function statement133(
         ],
       ],
     }),
-    para(fx.title, { align: 'center', before: 160, run: { b: true, size: 28 } }),
+    para(fx.title, {
+      align: 'center',
+      before: 160,
+      run: { b: true, size: 28 },
+    }),
     ...(key === 'B03I' || key === 'B03D'
       ? [...subtitle, para(period, { align: 'center', run: { i: true } })]
       : [para(period, { align: 'center', run: { i: true } }), ...subtitle]),
-    para(sheet('currencyUnit'), { align: 'right', after: 60, run: { size: 22 } }),
+    para(sheet('currencyUnit'), {
+      align: 'right',
+      after: 60,
+      run: { size: 22 },
+    }),
     table({ widths: w, grid: true, header: true, rows }),
     para(sign.dateLine, { align: 'right', before: 160, run: { i: true } }),
     signatures(
@@ -738,6 +815,138 @@ async function statement133(
 }
 
 /**
+ * B09 (Thuyết minh Báo cáo tài chính, Thông tư 133): the form as the circular lays it out, from the rows of `tt133-note-forms.ts`. A part the
+ * person writes is `{d.t<order>}`; a line of a table is `{d.r<order>.name}` and `{d.r<order>.c<i>Text}`; the lines made one for each account
+ * repeat (`{d.d<order>[i]...}`). The figures come from `noteData` (`server/print/report-data.ts`).
+ */
+async function note133(
+  key: 'b09dnn' | 'b09dnnklt' | 'b09dnsn',
+): Promise<Buffer> {
+  const form = TT133_NOTE_FORMS.find((item) => item.key === key)!;
+  const fx = (await fixture133(
+    `${{ b09dnn: 'b09-dnn', b09dnnklt: 'b09-dnnklt', b09dnsn: 'b09-dnsn' }[key]}.json`,
+  )) as Form133;
+  const sources: Record<number, { typedName?: boolean; perAccount?: unknown }> =
+    key === 'b09dnsn' ? B09_DNSN_SOURCES : {};
+  const width = A4.width - A4.left - A4.right;
+  const body: string[] = [
+    table({
+      widths: [Math.round(width * 0.55), width - Math.round(width * 0.55)],
+      rows: [
+        [
+          { content: unitBlock(sheet('reportingUnit')), vAlign: 'top' },
+          { content: formMark(form.formLine, form.issuedLine), vAlign: 'top' },
+        ],
+      ],
+    }),
+    para(fx.title, {
+      align: 'center',
+      before: 160,
+      run: { b: true, size: 28 },
+    }),
+    para('Năm {d.period.yearText}', { align: 'center', run: { i: true } }),
+  ];
+  const head = (text: string): Cell => ({
+    content: text,
+    align: 'center',
+    b: true,
+    shade: 'F2F2F2',
+    size: 20,
+  });
+  const tableOf = (id: string, rows: typeof form.rows): string => {
+    const spec = form.tables.find((item) => item.id === id)!;
+    const figures = spec.columns.length;
+    const first = Math.round(width * (figures > 4 ? 0.3 : 0.5));
+    const each = Math.floor((width - first) / figures);
+    const widths = [
+      first,
+      ...spec.columns.map((_, at) =>
+        at === figures - 1 ? width - first - each * (figures - 1) : each,
+      ),
+    ];
+    const out: Cell[][] = [
+      [
+        head(spec.firstColumn ?? ''),
+        ...spec.columns.map((label) => head(label)),
+      ],
+    ];
+    for (const row of rows) {
+      const bold = row.type === 'tableTotal';
+      const source = sources[row.order];
+      const cells = (prefix: string): Cell[] =>
+        spec.columns.map((_, at) => ({
+          content: `{d.${prefix}.c${at}Text}`,
+          align: 'right',
+          b: bold,
+          size: 20,
+        }));
+      if (source?.perAccount) {
+        out.push([
+          { content: `{d.d${row.order}[i].name}`, size: 20 },
+          ...cells(`d${row.order}[i]`),
+        ]);
+        out.push([
+          { content: `{d.d${row.order}[i+1].name}`, size: 20 },
+          ...spec.columns.map(() => ({ content: '', size: 20 })),
+        ]);
+      } else {
+        const name = source?.typedName
+          ? `{d.r${row.order}.name}`
+          : (row.name ?? '');
+        out.push([
+          { content: name, b: bold, size: 20 },
+          ...cells(`r${row.order}`),
+        ]);
+      }
+    }
+    return table({ widths, grid: true, header: true, rows: out });
+  };
+  for (let at = 0; at < form.rows.length; at += 1) {
+    const row = form.rows[at];
+    if (row.type === 'section')
+      body.push(
+        para(row.name ?? '', { before: 160, run: { b: true, size: 24 } }),
+      );
+    else if (row.type === 'part' || row.type === 'text')
+      body.push(
+        para(row.name ?? '', {
+          before: 60,
+          run: { b: row.type === 'part', size: 22 },
+        }),
+        para(`{d.t${row.order}}`, { run: { size: 22 } }),
+      );
+    else if (row.type === 'tableTitle' && row.table) {
+      body.push(
+        para(row.name ?? '', { before: 100, run: { b: true, size: 22 } }),
+      );
+      const lines: (typeof form.rows)[number][] = [];
+      const labels: number[] = [];
+      while (form.rows[at + 1]?.table === row.table) {
+        at += 1;
+        const next = form.rows[at];
+        if (next.type === 'tableLabel') labels.push(next.order);
+        else if (next.type === 'tableRow' || next.type === 'tableTotal')
+          lines.push(next);
+      }
+      for (const order of labels)
+        body.push(para(`{d.t${order}}`, { run: { size: 22 } }));
+      if (lines.length) body.push(tableOf(row.table, lines));
+    }
+  }
+  const sign = fx.layout.signature;
+  body.push(
+    para(sign.dateLine, { align: 'right', before: 160, run: { i: true } }),
+    signatures(
+      width,
+      sign.signers.map((signer) => signer.title),
+      sign.signers.map((signer) => signer.hint),
+      700,
+    ),
+  );
+  return docx(body, A4, 22);
+}
+
+/**
  * F01-DNN, the trial balance the tax office reads (Thông tư 133, Phụ lục 2, mục III): a blank form whose rows are the company's accounts.
  * The rows repeat (`rows`), six columns of figures and a total row; the figures are the account trial balance of the report engine
  * (`server/print/trial-data.ts`).
@@ -751,7 +960,10 @@ async function f01(): Promise<Buffer> {
     readonly issuedLine: string;
     readonly notes: readonly string[];
     readonly layout: {
-      readonly columnHeads: readonly { label: string; columns: readonly string[] }[];
+      readonly columnHeads: readonly {
+        label: string;
+        columns: readonly string[];
+      }[];
       readonly columnNumbers: readonly string[];
       readonly totalRow: { label: string };
       readonly notesLabel: string | null;
@@ -762,7 +974,16 @@ async function f01(): Promise<Buffer> {
   const number = 950;
   const name = 1900;
   const figure = Math.floor((width - number - name) / 6);
-  const w = [number, name, figure, figure, figure, figure, figure, width - number - name - figure * 5];
+  const w = [
+    number,
+    name,
+    figure,
+    figure,
+    figure,
+    figure,
+    figure,
+    width - number - name - figure * 5,
+  ];
   const head = (text: string, span = 1): Cell => ({
     content: text,
     align: 'center',
@@ -772,7 +993,11 @@ async function f01(): Promise<Buffer> {
     span,
   });
   const heads = fx.layout.columnHeads;
-  const figureCell = (tag: string): Cell => ({ content: tag, align: 'right', size: 17 });
+  const figureCell = (tag: string): Cell => ({
+    content: tag,
+    align: 'right',
+    size: 17,
+  });
   const rows: Cell[][] = [
     [
       head(heads[0].label),
@@ -784,7 +1009,9 @@ async function f01(): Promise<Buffer> {
     [
       head(''),
       head(''),
-      ...heads.slice(2).flatMap((group) => group.columns.map((label) => head(label))),
+      ...heads
+        .slice(2)
+        .flatMap((group) => group.columns.map((label) => head(label))),
     ],
     fx.layout.columnNumbers.map((text) => ({
       content: text,
@@ -834,9 +1061,17 @@ async function f01(): Promise<Buffer> {
         ],
       ],
     }),
-    para(fx.title, { align: 'center', before: 160, run: { b: true, size: 28 } }),
+    para(fx.title, {
+      align: 'center',
+      before: 160,
+      run: { b: true, size: 28 },
+    }),
     para('Năm {d.period.yearText}', { align: 'center', run: { i: true } }),
-    para(sheet('currencyUnit'), { align: 'right', after: 60, run: { size: 22 } }),
+    para(sheet('currencyUnit'), {
+      align: 'right',
+      after: 60,
+      run: { size: 22 },
+    }),
     table({ widths: w, grid: true, header: true, rows }),
     para(sign.dateLine, { align: 'right', before: 160, run: { i: true } }),
     signatures(
@@ -866,7 +1101,11 @@ async function tree(titleKey: string): Promise<Buffer> {
     shade: 'F2F2F2',
     size: 22,
   });
-  const cell = (tag: string): Cell => ({ content: tag, align: 'right', size: 22 });
+  const cell = (tag: string): Cell => ({
+    content: tag,
+    align: 'right',
+    size: 22,
+  });
   const body = [
     table({
       widths: [width],
@@ -874,7 +1113,10 @@ async function tree(titleKey: string): Promise<Buffer> {
         [
           {
             content: [
-              para([run(`${sheet('reportingUnit')}: `, { b: true }), run('{d.company.name}', { b: true })]),
+              para([
+                run(`${sheet('reportingUnit')}: `, { b: true }),
+                run('{d.company.name}', { b: true }),
+              ]),
               para([run(`${sheet('address')}: `), run('{d.company.address}')]),
               para([run(`${sheet('taxId')}: `), run('{d.company.taxId}')]),
             ],
@@ -883,22 +1125,26 @@ async function tree(titleKey: string): Promise<Buffer> {
         ],
       ],
     }),
-    para(sheet(titleKey), { align: 'center', before: 160, run: { b: true, size: 28 } }),
+    para(sheet(titleKey), {
+      align: 'center',
+      before: 160,
+      run: { b: true, size: 28 },
+    }),
     para('{d.period.text}', {
       align: 'center',
       run: { i: true },
     }),
-    para(sheet('currencyUnit'), { align: 'right', after: 60, run: { size: 22 } }),
+    para(sheet('currencyUnit'), {
+      align: 'right',
+      after: 60,
+      run: { size: 22 },
+    }),
     table({
       widths: w,
       grid: true,
       header: true,
       rows: [
-        [
-          head(sheet('indicator')),
-          head('{d.cols.c1}'),
-          head('{d.cols.c2}'),
-        ],
+        [head(sheet('indicator')), head('{d.cols.c1}'), head('{d.cols.c2}')],
         [
           { content: '{d.rows[i].labelIndented}', size: 22 },
           cell('{d.rows[i].v1Text}'),
@@ -916,7 +1162,12 @@ async function tree(titleKey: string): Promise<Buffer> {
       before: 160,
       run: { i: true },
     }),
-    signatures(width, [sheet('statementPreparer'), sheet('chiefAccountant'), sheet('director')], sheet('signHint'), 700),
+    signatures(
+      width,
+      [sheet('statementPreparer'), sheet('chiefAccountant'), sheet('director')],
+      sheet('signHint'),
+      700,
+    ),
   ];
   return docx(body, A4, 22);
 }
@@ -946,9 +1197,18 @@ async function main(): Promise<void> {
     'b03-dnn-gian-tiep.docx': await statement133('B03I'),
     'b03-dnn-truc-tiep.docx': await statement133('B03D'),
     'f01-dnn.docx': await f01(),
-    'bang-can-doi-ke-toan.docx': await translated(() => tree('balanceSheetTitle')),
-    'bao-cao-ket-qua-kinh-doanh.docx': await translated(() => tree('profitAndLossTitle')),
-    'bao-cao-luu-chuyen-tien-te.docx': await translated(() => tree('cashFlowTitle')),
+    'b09-dnn.docx': await note133('b09dnn'),
+    'b09-dnnklt.docx': await note133('b09dnnklt'),
+    'b09-dnsn.docx': await note133('b09dnsn'),
+    'bang-can-doi-ke-toan.docx': await translated(() =>
+      tree('balanceSheetTitle'),
+    ),
+    'bao-cao-ket-qua-kinh-doanh.docx': await translated(() =>
+      tree('profitAndLossTitle'),
+    ),
+    'bao-cao-luu-chuyen-tien-te.docx': await translated(() =>
+      tree('cashFlowTitle'),
+    ),
   };
   for (const [name, content] of Object.entries(files)) {
     await writeFile(path.join(OUT, name), content);

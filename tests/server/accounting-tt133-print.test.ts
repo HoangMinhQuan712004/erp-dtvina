@@ -6,7 +6,9 @@ import path from 'node:path';
 
 import { expect, test } from 'vitest';
 
+import { TT133_NOTE_FORMS } from '../../server/accounting/notes/tt133-note-forms.js';
 import {
+  noteData,
   REPORT_TARGETS,
   reportTags,
   trialData,
@@ -57,6 +59,9 @@ test('every Circular 133 report template is shipped and uses only tags its repor
     'tt133.b02sn',
     'tt133.b03.direct',
     'tt133.b03.indirect',
+    'tt133.b09dnn',
+    'tt133.b09dnnklt',
+    'tt133.b09dnsn',
     'tt133.f01',
   ]);
   for (const seed of seeds) {
@@ -73,6 +78,8 @@ test('every Circular 133 report template is shipped and uses only tags its repor
     for (const tag of used) {
       // `rows[i+1]` is the second line of a repeating row (Carbone's repeat marker), not a field.
       if (/^rows\[i\+1\]/u.test(tag)) continue;
+      // The same for the lines made one for each account in a note (`d30[i+1]`).
+      if (/^d\d+\[i\+1\]/u.test(tag)) continue;
       // The lines every print has (the company of the letterhead) come from the print frame, not from the report.
       if (tag.startsWith('company.')) continue;
       expect(offered.has(tag), `${seed.seedKey}: ${tag}`).toBe(true);
@@ -170,4 +177,58 @@ test('F01-DNN prints the accounts of level 1 and the total is the sum of the row
     period: true,
     closing: true,
   });
+});
+
+test('B09 prints a part, a typed line and the figures of the lines made for each account', () => {
+  const form = TT133_NOTE_FORMS.find((item) => item.key === 'b09dnsn')!;
+  const part = form.rows.find((row) => row.type === 'part')!;
+  const line = form.rows.find((row) => row.type === 'tableRow')!;
+  const view = {
+    note: {
+      id: 'n',
+      name: 'B09-DNSN 2026',
+      fiscalYear: 'y',
+      yearName: '2026',
+      form: 'B09-DNSN',
+      formKey: 'b09dnsn',
+      formLine: '',
+      issuedLine: '',
+      state: 'draft',
+      version: 1,
+      finalizedAt: null,
+      start: '2026-01-01',
+      end: '2026-12-31',
+    },
+    tables: form.tables,
+    rows: [
+      {
+        key: String(line.order),
+        row: line,
+        name: null,
+        typedName: false,
+        manualCells: [false, false],
+        cells: [
+          { value: 1_250_000, source: 'auto' },
+          { value: 0, source: 'auto' },
+        ],
+      },
+      {
+        key: '30/3331',
+        row: { ...line, order: 30 },
+        name: 'Thuế GTGT',
+        typedName: false,
+        manualCells: [false],
+        cells: [{ value: -5, source: 'auto' }],
+      },
+    ],
+    texts: { [String(part.order)]: 'Công ty TNHH' },
+    comparison: 'ledger',
+    checks: [],
+  } as unknown as Parameters<typeof noteData>[0];
+  const data = noteData(view) as Record<string, any>;
+  expect(data.period.yearText).toBe('2026');
+  expect(data[`t${part.order}`]).toBe('Công ty TNHH');
+  expect(data[`r${line.order}`].c0Text).toBe('1.250.000');
+  expect(data[`r${line.order}`].c1Text).toBe('-');
+  expect(data.d30).toEqual([{ name: 'Thuế GTGT', c0Text: '(5)' }]);
 });

@@ -466,6 +466,9 @@ const enUS = {
       tt133b02: 'B02-DNN Statement of profit or loss',
       tt133b02sn: 'B02-DNSN Statement of profit or loss',
       tt133b03: 'B03-DNN Statement of cash flows',
+      tt133b09dnn: 'B09-DNN Notes to the financial statements',
+      tt133b09dnnklt: 'B09-DNNKLT Notes to the financial statements',
+      tt133b09dnsn: 'B09-DNSN Notes to the financial statements',
     },
     rows: {
       reversal: 'Reversal',

@@ -97,6 +97,9 @@ export type PrintTarget =
         | 'tt133.b02sn'
         | 'tt133.b03'
         | 'tt133.f01'
+        | 'tt133.b09dnn'
+        | 'tt133.b09dnnklt'
+        | 'tt133.b09dnsn'
         | 'balanceSheet'
         | 'profitAndLoss'
         | 'cashFlow';

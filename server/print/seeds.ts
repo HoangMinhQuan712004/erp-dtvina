@@ -178,6 +178,36 @@ const HAND_MADE: readonly SeedTemplate[] = [
     format: 'docx',
   },
   {
+    seedKey: 'tt133.b09dnn',
+    targetKind: 'report',
+    targetKey: 'tt133.b09dnn',
+    name: 'B09-DNN Bản thuyết minh Báo cáo tài chính',
+    description:
+      'Mẫu số B09 - DNN theo Thông tư 133/2016/TT-BTC; phần chữ và số nhập tay lấy từ bản thuyết minh đã lưu.',
+    file: 'b09-dnn.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'tt133.b09dnnklt',
+    targetKind: 'report',
+    targetKey: 'tt133.b09dnnklt',
+    name: 'B09-DNNKLT Bản thuyết minh Báo cáo tài chính',
+    description:
+      'Mẫu số B09 - DNNKLT theo Thông tư 133/2016/TT-BTC; phần chữ và số nhập tay lấy từ bản thuyết minh đã lưu.',
+    file: 'b09-dnnklt.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'tt133.b09dnsn',
+    targetKind: 'report',
+    targetKey: 'tt133.b09dnsn',
+    name: 'B09-DNSN Bản thuyết minh Báo cáo tài chính',
+    description:
+      'Mẫu số B09 - DNSN theo Thông tư 133/2016/TT-BTC; phần chữ và số nhập tay lấy từ bản thuyết minh đã lưu.',
+    file: 'b09-dnsn.docx',
+    format: 'docx',
+  },
+  {
     seedKey: 'journalEntry.voucher',
     targetKind: 'document',
     targetKey: 'journalEntry',

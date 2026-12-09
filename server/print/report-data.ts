@@ -10,6 +10,11 @@ import type { TagInfo } from './dto.js';
 import type { PrintLanguage } from './language.js';
 import { sheetWord } from './sheet-words.js';
 import { dateParts, numberText, statementText } from './format.js';
+import { TT133_NOTE_FORMS } from '../accounting/notes/tt133-note-forms.js';
+import {
+  NOTE_SOURCES,
+  type NoteView,
+} from '../accounting/notes/note-service.js';
 
 /**
  * The reports that can be printed from a template (`.agents/rules/print.md`, "Báo cáo"): the three statements of
@@ -23,7 +28,8 @@ export interface ReportTarget {
   /** The translation key of the report's name. */
   readonly titleKey: string;
   /** `tt99` and `tt133`: a statutory statement of the circular; `f01`: the trial balance of Circular 133; `tree`: by the account tree. */
-  readonly kind: 'tt99' | 'tt133' | 'f01' | 'tree';
+  /** `note`: the Thuyết minh (B09) of one saved note, asked for by `filters.noteId`. */
+  readonly kind: 'tt99' | 'tt133' | 'f01' | 'tree' | 'note';
 }
 
 export const REPORT_TARGETS: readonly ReportTarget[] = [
@@ -38,6 +44,17 @@ export const REPORT_TARGETS: readonly ReportTarget[] = [
   { key: 'tt133.b02sn', titleKey: 'print.reports.tt133b02sn', kind: 'tt133' },
   { key: 'tt133.b03', titleKey: 'print.reports.tt133b03', kind: 'tt133' },
   { key: 'tt133.f01', titleKey: 'print.reports.tt133f01', kind: 'f01' },
+  { key: 'tt133.b09dnn', titleKey: 'print.reports.tt133b09dnn', kind: 'note' },
+  {
+    key: 'tt133.b09dnnklt',
+    titleKey: 'print.reports.tt133b09dnnklt',
+    kind: 'note',
+  },
+  {
+    key: 'tt133.b09dnsn',
+    titleKey: 'print.reports.tt133b09dnsn',
+    kind: 'note',
+  },
   { key: 'balanceSheet', titleKey: 'print.reports.balanceSheet', kind: 'tree' },
   {
     key: 'profitAndLoss',
@@ -99,6 +116,7 @@ export function reportTags(key: string): TagInfo[] {
     tag('currencyName', 'Đồng'),
     tag('typeTitle', 'Báo cáo tình hình tài chính'),
   ];
+  if (target.kind === 'note') return [...common, ...noteTags(key)];
   if (target.kind === 'f01') {
     const rows: TagInfo[] = [
       'number',
@@ -355,4 +373,74 @@ export function trialData(result: TrialBalanceResult): Record<string, unknown> {
     },
     unbalanced: result.unbalanced,
   };
+}
+
+/**
+ * The tags of a Thuyết minh (B09), after the layout of `scripts/print/build-templates.ts`: `{d.t<order>}` the text a person typed for a part,
+ * `{d.r<order>.name}` and `{d.r<order>.c<i>Text}` a line of a table and its figures, and `{d.d<order>[i].name}` with
+ * `{d.d<order>[i].c<i>Text}` the lines made for one account each (the order is the row's `order` in the form).
+ */
+export function noteTags(key: string): TagInfo[] {
+  const form = TT133_NOTE_FORMS.find((item) => `tt133.${item.key}` === key);
+  if (!form) return [];
+  const out: TagInfo[] = [];
+  for (const row of form.rows) {
+    if (row.type === 'part' || row.type === 'text' || row.type === 'tableLabel')
+      out.push(tag(`t${row.order}`, 'Nội dung thuyết minh'));
+    if (row.type !== 'tableRow' && row.type !== 'tableTotal') continue;
+    const width =
+      row.cols ||
+      form.tables.find((t) => t.id === row.table)?.columns.length ||
+      0;
+    const own = NOTE_SOURCES[form.key]?.[row.order];
+    // The lines made one for each account repeat as a list; the others are one object each.
+    const base = own?.perAccount ? `d${row.order}[i]` : `r${row.order}`;
+    out.push(tag(`${base}.name`, row.name ?? ''));
+    for (let at = 0; at < width; at += 1)
+      out.push(tag(`${base}.c${at}Text`, '1.250.000'));
+  }
+  return out;
+}
+
+/**
+ * The data of a note to print: its parts and lines by `order` (the key `order/account` of a line made for an account goes to the list
+ * `d<order>`), the figures as text the way the statements write them. The period is the fiscal year's.
+ */
+export function noteData(view: NoteView): Record<string, unknown> {
+  const end = dateParts(view.note.end)?.text ?? '';
+  const data: Record<string, unknown> = {
+    period: {
+      yearText: end.slice(-4),
+      startText: dateParts(view.note.start)?.text ?? '',
+      endText: end,
+      text: `Năm ${end.slice(-4)}`,
+    },
+    currency: 'VND',
+    currencyName: 'Đồng',
+  };
+  for (const [order, text] of Object.entries(view.texts))
+    data[`t${order}`] = text;
+  const figures = (cells: NoteView['rows'][number]['cells']) =>
+    Object.fromEntries(
+      cells.map((cell, at) => [
+        `c${at}Text`,
+        cell.value === null ? '' : statementText(cell.value),
+      ]),
+    );
+  for (const item of view.rows) {
+    if (item.row.type !== 'tableRow' && item.row.type !== 'tableTotal')
+      continue;
+    const line = {
+      // A line the person names stays empty until they do; the form's own wording would print as if it were a name.
+      name: item.typedName
+        ? (item.name ?? '')
+        : (item.name ?? item.row.name ?? ''),
+      ...figures(item.cells),
+    };
+    if (item.key.includes('/')) {
+      const list = (data[`d${item.row.order}`] ??= []) as unknown[];
+      list.push(line);
+    } else data[`r${item.key}`] = line;
+  }
+  return data;
 }
