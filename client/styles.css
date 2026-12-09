@@ -770,15 +770,13 @@ label[data-focus-visible],
   font-size: 0.8125rem;
   font-weight: 600;
 }
-/* The application's mark until it has a logo: its initial on Action Blue, like Frappe's lettered tile. */
+/* The application's mark: the Superb logo image, which carries its own purple tile, so the cell has no fill. */
 .app-rail-item[data-brand],
 .app-rail-item[data-brand]:hover {
   width: 2rem;
   height: 2rem;
-  background: var(--primary);
-  color: var(--primary-foreground);
-  font-size: 1rem;
-  font-weight: 600;
+  background: transparent;
+  padding: 0;
 }
 .app-rail-dot {
   position: absolute;

@@ -1,5 +1,5 @@
 import type { ComponentType, ReactElement, ReactNode } from 'react';
-import { useTranslation } from '@nocobase/i18n/client';
+import { resolveAssetUrl } from '@nocobase/app-client';
 
 import { IconTile } from '#components/icon-tile';
 import type { Tone } from '#components/tone';
@@ -21,22 +21,19 @@ export interface AuthPageProps {
 }
 
 /**
- * The application's mark: its initial on the primary tile, the same mark the rail's home cell shows
- * (`RailBrand` in `client/layouts/components/module-rail.tsx`), so the sign-in page and the application read as one
- * product. It is not the NocoBase logo, which the owner removed from these pages.
+ * The application's mark: the Superb logo, the same image the rail's home cell shows (`RailBrand` in
+ * `client/layouts/components/module-rail.tsx`), so the sign-in page and the application read as one product. The
+ * image is the logo's own purple tile, so it takes no background of its own.
  */
 function AppMark(): ReactElement {
-  const { t } = useTranslation();
-  const title = t('app.title', { defaultValue: 'Superbase' });
-  const initial = [...title.trim()][0]?.toLocaleUpperCase() ?? '';
   return (
-    <span
+    <img
+      alt=''
       aria-hidden
       data-slot='auth-app-mark'
-      className='flex size-12 items-center justify-center rounded-lg bg-primary font-heading text-xl font-semibold text-primary-foreground'
-    >
-      {initial}
-    </span>
+      className='size-12 rounded-lg object-contain'
+      src={resolveAssetUrl('/assets/logo-mark.png')}
+    />
   );
 }
 

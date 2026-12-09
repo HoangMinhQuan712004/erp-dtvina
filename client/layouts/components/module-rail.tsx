@@ -1,5 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { Inbox, Search } from 'lucide-react';
+import { resolveAssetUrl } from '@nocobase/app-client';
 import { capCount } from '#extensions/nocobase-inbox/use-inbox-data';
 import type { ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -102,17 +103,21 @@ export function ModuleRail({
   );
 }
 
-/** The application's mark, linking home: its initial on a blue tile until it has a logo of its own. */
+/** The application's mark, linking home: the Superb logo (its own purple tile) at the rail's 32px cell. */
 export function RailBrand(): ReactElement {
   const { t } = useTranslation();
-  const title = t('app.title', { defaultValue: 'Superbase' });
   return (
     <RailLink
       brand
       label={t('navigation.homeLink', { defaultValue: 'Go to the home page' })}
       to='/'
     >
-      <span aria-hidden>{initialOf(title)}</span>
+      <img
+        alt=''
+        aria-hidden
+        className='size-full rounded-lg object-contain'
+        src={resolveAssetUrl('/assets/logo-mark.png')}
+      />
     </RailLink>
   );
 }
