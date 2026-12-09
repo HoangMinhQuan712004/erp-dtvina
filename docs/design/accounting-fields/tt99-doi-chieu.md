@@ -102,7 +102,7 @@ Accumulated Depreciation (2141, 2142, 2143, 2147, 215122), Capital Work in Progr
 - B02: mã 21 "Lãi/lỗ của hoạt động bán, thanh lý bất động sản đầu tư" và mã 24 "Trong đó: Chi phí đi vay" (thông tư lấy từ chi tiết của 635 và từ 511, 632 của hoạt động BĐSĐT); cả hai luôn bằng 0 vì không tài khoản nào mang nhóm đó.
 - B03 gián tiếp: mã 03, 06, 12 và 60 (dòng 60 cần nhóm 112 "tương đương tiền", cũng rỗng ở trực tiếp).
 
-Ngoài ra script in "tín hiệu cho người rà": tài khoản mà hướng dẫn lập nêu nhưng nhóm erp2 không cộng, và ngược lại. Đó là phép so cơ học tài khoản nêu trong văn xuôi với tài khoản trong nhóm. Từ 2026-12-10 mỗi tín hiệu có một phán quyết kèm lý do trong `tests/fixtures/circulars/tt99/howto-verdicts.json` (TT133: `tests/fixtures/circulars/tt133/howto-verdicts.json`); `--strict` đỏ khi thiếu phán quyết, khi phán quyết là `lệch` hoặc khi phán quyết không còn tín hiệu. Cách lấy số từng chỉ tiêu và các điểm còn ghi "chủ đích" nằm ở `cach-lay-so.md` mục 7.
+Ngoài ra script in "tín hiệu cho người rà": tài khoản mà hướng dẫn lập nêu nhưng nhóm erp2 không cộng, và ngược lại. Đó là phép so cơ học tài khoản nêu trong văn xuôi với tài khoản trong nhóm. Từ 2026-12-10 mỗi tín hiệu có một phán quyết kèm lý do trong `tests/fixtures/circulars/tt99/howto-verdicts.json` (TT133: `tests/fixtures/circulars/tt133/howto-verdicts.json`); `--strict` đỏ khi thiếu phán quyết, khi phán quyết khác `khớp` (không còn loại "chủ đích": lệch chữ hướng dẫn thì sửa mã) hoặc khi phán quyết không còn tín hiệu. Cách lấy số từng chỉ tiêu nằm ở `cach-lay-so.md` mục 7.
 
 ## 4. B01-DN (Phụ lục IV mục 1, trang tệp PDF 602 đến 606; hướng dẫn lập trang tệp 688 đến 721)
 

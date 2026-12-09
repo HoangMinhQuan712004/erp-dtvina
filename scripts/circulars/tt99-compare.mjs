@@ -15,8 +15,9 @@
  *
  * Signals (the four "lấy số" kinds: an account the guidance names that erp2 does not sum, or the other way round) are settled by a person
  * in tests/fixtures/circulars/<tt99|tt133>/howto-verdicts.json, one entry per signal under the id the report prints with `--verdict-ids`:
- * `{ "verdict": "khớp" | "chủ đích" | "lệch", "reason": "…" }`. A signal with no verdict, a verdict of `lệch`, and a verdict whose signal
- * no longer exists make `--strict` exit 1.
+ * `{ "verdict": "khớp", "reason": "…" }` where the reason cites the circular's text. A signal with no verdict, any verdict other than `khớp`
+ * (`lệch`, and the retired `chủ đích`: a deliberate difference from the text is not allowed), and a verdict whose signal no longer exists make
+ * `--strict` exit 1.
  *
  * It imports TypeScript (Node strips the types), so it needs Node 22.6 or newer.
  */
@@ -968,7 +969,7 @@ for (const p of PRINT) {
         r.code,
         `${r.name} → ${r.code}`,
         lines
-          .filter((l, i) => loose(l) === loose(r.name))
+          .filter((l) => loose(l) === loose(r.name))
           .map((l) => lines[lines.indexOf(l) + 1])
           .join(' / '),
       );
@@ -1096,7 +1097,7 @@ add(
 // ------------------------------------------------------------------ verdicts of the signals
 const UNSETTLED = new Set([
   'lấy số: chưa có phán quyết',
-  'lấy số: phán quyết lệch',
+  'lấy số: phán quyết không phải khớp',
   'lấy số: phán quyết không còn tín hiệu',
 ]);
 const signalId = (f) =>
@@ -1127,9 +1128,9 @@ for (const f of [...findings]) {
   if (!v || !v.verdict || !v.reason) {
     f.note = 'chưa có phán quyết trong howto-verdicts.json';
     findings.push({ ...f, kind: 'lấy số: chưa có phán quyết' });
-  } else if (v.verdict === 'lệch') {
-    f.note = `phán quyết: lệch. ${v.reason}`;
-    findings.push({ ...f, kind: 'lấy số: phán quyết lệch' });
+  } else if (v.verdict !== 'khớp') {
+    f.note = `phán quyết: ${v.verdict}. ${v.reason}`;
+    findings.push({ ...f, kind: 'lấy số: phán quyết không phải khớp' });
   } else f.note = `phán quyết: ${v.verdict}. ${v.reason}`;
 }
 for (const id of Object.keys(verdicts))

@@ -2790,6 +2790,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 
 **Phán quyết cho tín hiệu "lấy số".** Mỗi tín hiệu (tài khoản hướng dẫn nêu mà erp2 không cộng, hoặc ngược lại) có một phán quyết và lý do trong `tests/fixtures/circulars/{tt99,tt133}/howto-verdicts.json`. `--strict` đỏ khi thiếu phán quyết, khi phán quyết là `lệch`, hoặc khi phán quyết không còn tín hiệu. Hai lệnh `node --no-warnings scripts/circulars/tt99-compare.mjs --strict` và `CIRCULAR_PROFILE=tt133 node --no-warnings scripts/circulars/tt99-compare.mjs --strict` thoát 0.
 
-**Chưa kiểm chứng đầy đủ (ghi rõ trong phán quyết loại "chủ đích").** 171 ở mã 33, 34 hay 23, 24: hướng dẫn nêu cả hai chỗ mà không tách theo bên; erp2 giữ 33, 34. B02 TT133 mã 02: phát sinh Nợ 511 không lọc theo đối ứng Có 111, 112, 131. B03 trực tiếp mã 01: phần lãi bán chứng khoán kinh doanh nhận cùng chứng từ chưa có test. Các dòng cần tài khoản chi tiết do công ty mở và gán nhóm (2288 tranh ảnh, 635 chi phí đi vay, bất động sản đầu tư): nhóm để trống tới khi công ty gán.
+**Không còn phán quyết "chủ đích".** Văn bản hướng dẫn là chuẩn: mỗi phán quyết là `khớp` và lý do dẫn câu của thông tư; `--strict` đỏ với mọi phán quyết khác `khớp`. Các chỗ từng để lệch đã sửa:
+
+- B02 TT133 mã 02: lọc đối ứng Có 111, 112, 131 (`requireCounter`), loại 911; test có Nợ 511/Có 911 và Nợ 511/Có 33311.
+- Mã 01 trực tiếp (cả hai thông tư): tiền thu có đối ứng 515 cùng chứng từ với 121 vào mã 01; 515 đứng riêng vào mã 27 (TT133 mã 25). Test hai thông tư.
+- 171: vai trò dòng tiền (`cashFlowRole`) trên tài khoản chi tiết 171: đầu tư vào mã 23/24, tài chính vào mã 33/34; thiếu vai trò thì mã 33/34 và màn báo cáo cảnh báo (`ACCOUNTING_REPORT_MISSING_CLASSIFICATION`, lý do `cashFlowRole`). Test cả ba trường hợp.
+- 344 (TT99): kết cấu chỉ ghi "Số dư bên Có" (Công báo 1571 + 1572, tr. 45-46), nên `balance_must_be` Credit (migration 202612100900) và không còn dư Nợ đi vào phải thu khác. TT133 không có 344; 141, 1368 đã Nợ bắt buộc; 1381, 1386 thuộc 138 "có thể có số dư bên Có" nên giữ hai bên (câu dẫn nguyên văn trong phán quyết).
+- 635 (chi phí đi vay) và 217 (bất động sản đầu tư): màn báo cáo cảnh báo khi 635 có phát sinh mà chưa tài khoản chi tiết nào thuộc nhóm Chi phí đi vay, và khi 217 có số dư mà chưa tài khoản nào thuộc nhóm bất động sản đầu tư (1288 đã có cảnh báo kỳ hạn). Test và kiểm trình duyệt ở bốn độ rộng.
 
 **Chưa chạy số trên dữ liệu staging.** Kết luận dựa vào test trên cơ sở dữ liệu cô lập và kiểm trình duyệt ở bản dev; số trước và sau trên staging chưa so.

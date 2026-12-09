@@ -262,12 +262,15 @@ export interface TemplateResult {
   readonly warnings: readonly {
     code:
       | 'ACCOUNTING_REPORT_UNASSIGNED_ACCOUNTS'
-      | 'ACCOUNTING_REPORT_MISSING_TERM_DATA';
+      | 'ACCOUNTING_REPORT_MISSING_TERM_DATA'
+      | 'ACCOUNTING_REPORT_MISSING_CLASSIFICATION';
     accounts: {
       id: string;
       number: string | null;
       name: string;
       amount: number;
+      /** `ACCOUNTING_REPORT_MISSING_CLASSIFICATION` only: what the company has to set. */
+      reason?: 'cashFlowRole' | 'borrowingCost' | 'investmentProperty';
     }[];
   }[];
   readonly drillFilters: Record<string, unknown>;
@@ -561,6 +564,82 @@ async function unassigned(
   return out.slice(0, 200);
 }
 
+/** Where a framework keeps the group of the borrowing cost and of the investment property (B02 lines 24 and 21 of Circular 99, 23 of Circular 133). */
+const CLASSIFIED_GROUPS = {
+  tt99: { borrowing: 'TT99-B02-24', property: 'TT99-B02-21' },
+  tt133: { borrowing: 'TT133-B02-23', property: null },
+} as const;
+
+async function classificationWarnings(run: CoreRun): Promise<
+  {
+    id: string;
+    number: string | null;
+    name: string;
+    amount: number;
+    reason: 'cashFlowRole' | 'borrowingCost' | 'investmentProperty';
+  }[]
+> {
+  const { env, columns, template } = run;
+  const out: {
+    id: string;
+    number: string | null;
+    name: string;
+    amount: number;
+    reason: 'cashFlowRole' | 'borrowingCost' | 'investmentProperty';
+  }[] = [];
+  for (const [id, item] of env.classWarnings) {
+    const account = env.accounts.find((a) => a.id === id);
+    out.push({
+      id,
+      number: account?.number ?? null,
+      name: account?.name ?? id,
+      amount: roundTo(item.amount, env.precision),
+      reason: item.reason,
+    });
+  }
+  const key = template.name.startsWith('TT133') ? 'tt133' : 'tt99';
+  const groups = CLASSIFIED_GROUPS[key];
+  const kind = /B0([123])/u.exec(template.name)?.[1];
+  if (!kind) return out;
+  const main = columns[0];
+  const byPrefix = (prefix: string) =>
+    env.accounts.filter(
+      (a) => !a.isGroup && !!a.number && a.number.startsWith(prefix),
+    );
+  const hasCategory = (name: string | null): boolean =>
+    !!name &&
+    [...env.categories.values()].some((c) => c !== null && c.startsWith(name));
+  if (kind !== '1' && !hasCategory(groups.borrowing)) {
+    const movement = await env.balances('movement', 'drop', [main]);
+    for (const account of byPrefix('635')) {
+      const amount = movement.sums.get(account.id)?.[main.key] ?? 0;
+      if (Math.abs(amount) >= 0.5 / 10 ** env.precision)
+        out.push({
+          id: account.id,
+          number: account.number,
+          name: account.name,
+          amount: roundTo(amount, env.precision),
+          reason: 'borrowingCost',
+        });
+    }
+  }
+  if (groups.property && !hasCategory(groups.property)) {
+    const closing = await env.balances('closing', 'dropExceptHeads', [main]);
+    for (const account of byPrefix('217')) {
+      const amount = closing.sums.get(account.id)?.[main.key] ?? 0;
+      if (Math.abs(amount) >= 0.5 / 10 ** env.precision)
+        out.push({
+          id: account.id,
+          number: account.number,
+          name: account.name,
+          amount: roundTo(amount, env.precision),
+          reason: 'investmentProperty',
+        });
+    }
+  }
+  return out.slice(0, 200);
+}
+
 const isCheck = (code: string): boolean => code.startsWith('check');
 
 export async function runTemplate(
@@ -749,6 +828,14 @@ export async function runTemplate(
     });
     if (!warnings[warnings.length - 1].accounts.length) warnings.pop();
   }
+  // Classification the company has to give (cach-lay-so.md): a detail account of 171 with no cash flow role, 635 with movement and no account
+  // placed in the borrowing cost group, 217 with a balance and no income or cost account placed in the investment property group.
+  const classification = await classificationWarnings(run);
+  if (classification.length)
+    warnings.push({
+      code: 'ACCOUNTING_REPORT_MISSING_CLASSIFICATION',
+      accounts: classification,
+    });
   // The temporary opening account (type Temporary, 3388 in Circular 99) is a real liability of the circular's chart: its balance sits in
   // indicator 320 and B01 balances with it, so no warning is made here. The tool "Công nợ đầu kỳ" tells the user how much is left on it.
   const unsupported = ['presentationCurrency', 'groupByDimension'].filter(

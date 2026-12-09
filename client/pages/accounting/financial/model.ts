@@ -132,12 +132,14 @@ export interface TemplateRow {
 export interface TemplateWarning {
   readonly code:
     | 'ACCOUNTING_REPORT_UNASSIGNED_ACCOUNTS'
-    | 'ACCOUNTING_REPORT_MISSING_TERM_DATA';
+    | 'ACCOUNTING_REPORT_MISSING_TERM_DATA'
+    | 'ACCOUNTING_REPORT_MISSING_CLASSIFICATION';
   readonly accounts: readonly {
     readonly id: string;
     readonly number: string | null;
     readonly name: string;
     readonly amount: number;
+    readonly reason?: 'cashFlowRole' | 'borrowingCost' | 'investmentProperty';
   }[];
 }
 

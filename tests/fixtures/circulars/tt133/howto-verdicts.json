@@ -1,190 +1,190 @@
 {
-  "B01a-DNN|122|lấy số: tài khoản erp2 cộng mà hướng dẫn không nêu|1281, 1288|1111, 1112, 1121, 1122": {
-    "verdict": "khớp",
-    "reason": "Hai dòng ngắn hạn và dài hạn của cặp đọc chung một nhóm tài khoản; tài khoản này nằm trong nhóm chung nhưng dòng này chỉ nhận đúng tài khoản hướng dẫn nêu theo kỳ hạn gốc (term.accounts), phần còn lại đi vào dòng của nhóm mình. Test \"nhóm 3\" kiểm tương đương tiền và B01 cân."
-  },
-  "B01a-DNN|134|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|1288|TT133-133 Phải thu ngắn hạn khác + TT133-214 Phải thu dài hạn khác + TT133-414 Phải trả người lao động + TT133-415 Phải trả ngắn hạn khác + TT133-424 Phải trả dài hạn khác": {
-    "verdict": "chủ đích",
-    "reason": "Chi tiết của 1288 không đủ điều kiện đầu tư nắm giữ đến ngày đáo hạn thì công ty gán nhóm phải thu khác cho tài khoản chi tiết đó; 1288 mặc định ở dòng đầu tư nắm giữ đến ngày đáo hạn."
-  },
-  "B01a-DNN|134|lấy số: tài khoản erp2 cộng mà hướng dẫn không nêu|1288|1368, 1386, 1388, 141, 334, 335, 3368, 3381, 3382, 3383, 3384, 3385, 3386, 3387, 3388": {
-    "verdict": "khớp",
-    "reason": "Nhóm chung của cặp phải thu khác và phải trả khác; mỗi dòng chỉ nhận số dư bên của mình, tài khoản không được nêu chỉ vào dòng khi có số dư bên đó (B01 cân)."
-  },
-  "B01a-DNN|315|lấy số: tài khoản erp2 cộng mà hướng dẫn không nêu|335, 3368, 338, 1388|1368, 1386, 141, 1381": {
-    "verdict": "chủ đích",
-    "reason": "Hướng dẫn không nêu số dư bên kia của tài khoản này; tài khoản nằm trong nhóm chung của cặp dòng nên số dư nằm bên của dòng này vẫn được trình bày ở đây để Báo cáo tình hình tài chính cân. Chỉ phát sinh khi tài khoản có số dư ngược bên thường lệ."
-  },
-  "B01a-DNN|316|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|4111|TT133-416 Vay và nợ thuê tài chính ngắn hạn + TT133-425 Vay và nợ thuê tài chính dài hạn": {
-    "verdict": "khớp",
-    "reason": "Cờ liabilityClass trên tài khoản chi tiết 41112 (TT133: 4111) cho cổ phiếu ưu đãi phân loại là nợ; liabilityFrom đưa vào dòng nợ, excludeLiabilityClass loại khỏi vốn; test \"nhóm 2\"."
-  },
-  "B01b-DNN|123|lấy số: tài khoản erp2 cộng mà hướng dẫn không nêu|1281, 1288|1111, 1112, 1121, 1122": {
-    "verdict": "khớp",
-    "reason": "Hai dòng ngắn hạn và dài hạn của cặp đọc chung một nhóm tài khoản; tài khoản này nằm trong nhóm chung nhưng dòng này chỉ nhận đúng tài khoản hướng dẫn nêu theo kỳ hạn gốc (term.accounts), phần còn lại đi vào dòng của nhóm mình. Test \"nhóm 3\" kiểm tương đương tiền và B01 cân."
-  },
-  "B01b-DNN|133|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|1288|TT133-133 Phải thu ngắn hạn khác + TT133-414 Phải trả người lao động + TT133-415 Phải trả ngắn hạn khác + TT133-214 Phải thu dài hạn khác + TT133-424 Phải trả dài hạn khác": {
-    "verdict": "chủ đích",
-    "reason": "Chi tiết của 1288 không đủ điều kiện đầu tư nắm giữ đến ngày đáo hạn thì công ty gán nhóm phải thu khác cho tài khoản chi tiết đó; 1288 mặc định ở dòng đầu tư nắm giữ đến ngày đáo hạn."
-  },
-  "B01b-DNN|133|lấy số: tài khoản erp2 cộng mà hướng dẫn không nêu|1288|1368, 1386, 1388, 141, 334, 335, 3368, 3381, 3382, 3383, 3384, 3385, 3386, 3387, 3388": {
-    "verdict": "khớp",
-    "reason": "Nhóm chung của cặp phải thu khác và phải trả khác; mỗi dòng chỉ nhận số dư bên của mình, tài khoản không được nêu chỉ vào dòng khi có số dư bên đó (B01 cân)."
-  },
-  "B01b-DNN|214|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|1288|TT133-133 Phải thu ngắn hạn khác + TT133-414 Phải trả người lao động + TT133-415 Phải trả ngắn hạn khác + TT133-214 Phải thu dài hạn khác + TT133-424 Phải trả dài hạn khác": {
-    "verdict": "chủ đích",
-    "reason": "Chi tiết của 1288 không đủ điều kiện đầu tư nắm giữ đến ngày đáo hạn thì công ty gán nhóm phải thu khác cho tài khoản chi tiết đó; 1288 mặc định ở dòng đầu tư nắm giữ đến ngày đáo hạn."
-  },
-  "B01b-DNN|214|lấy số: tài khoản erp2 cộng mà hướng dẫn không nêu|1288|1368, 1386, 1388, 141, 334, 335, 3368, 3381, 3382, 3383, 3384, 3385, 3386, 3387, 3388": {
-    "verdict": "khớp",
-    "reason": "Nhóm chung của cặp phải thu khác và phải trả khác; mỗi dòng chỉ nhận số dư bên của mình, tài khoản không được nêu chỉ vào dòng khi có số dư bên đó (B01 cân)."
-  },
-  "B01b-DNN|253|lấy số: tài khoản erp2 cộng mà hướng dẫn không nêu|1281, 1288|1111, 1112, 1121, 1122": {
-    "verdict": "khớp",
-    "reason": "Hai dòng ngắn hạn và dài hạn của cặp đọc chung một nhóm tài khoản; tài khoản này nằm trong nhóm chung nhưng dòng này chỉ nhận đúng tài khoản hướng dẫn nêu theo kỳ hạn gốc (term.accounts), phần còn lại đi vào dòng của nhóm mình. Test \"nhóm 3\" kiểm tương đương tiền và B01 cân."
-  },
-  "B01b-DNN|415|lấy số: tài khoản erp2 cộng mà hướng dẫn không nêu|335, 3368, 338, 1388|1368, 1386, 141, 1381": {
-    "verdict": "chủ đích",
-    "reason": "Hướng dẫn không nêu số dư bên kia của tài khoản này; tài khoản nằm trong nhóm chung của cặp dòng nên số dư nằm bên của dòng này vẫn được trình bày ở đây để Báo cáo tình hình tài chính cân. Chỉ phát sinh khi tài khoản có số dư ngược bên thường lệ."
-  },
-  "B01b-DNN|424|lấy số: tài khoản erp2 cộng mà hướng dẫn không nêu|335, 3368, 338, 1388|1368, 1386, 141, 1381": {
-    "verdict": "chủ đích",
-    "reason": "Hướng dẫn không nêu số dư bên kia của tài khoản này; tài khoản nằm trong nhóm chung của cặp dòng nên số dư nằm bên của dòng này vẫn được trình bày ở đây để Báo cáo tình hình tài chính cân. Chỉ phát sinh khi tài khoản có số dư ngược bên thường lệ."
-  },
-  "B01b-DNN|425|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|4111|TT133-416 Vay và nợ thuê tài chính ngắn hạn + TT133-425 Vay và nợ thuê tài chính dài hạn": {
-    "verdict": "khớp",
-    "reason": "Cờ liabilityClass trên tài khoản chi tiết 41112 (TT133: 4111) cho cổ phiếu ưu đãi phân loại là nợ; liabilityFrom đưa vào dòng nợ, excludeLiabilityClass loại khỏi vốn; test \"nhóm 2\"."
-  },
-  "B02-DNN|02|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|111, 112, 131|TT133-B02-01 Doanh thu bán hàng và cung cấp dịch vụ": {
-    "verdict": "chủ đích",
-    "reason": "TT133 không có 521: giảm trừ là phát sinh Nợ 511. erp2 lấy phát sinh Nợ 511 của kỳ không loại kết chuyển; hướng dẫn giới hạn đối ứng Có 111, 112, 131. Chưa có test cho bút toán Nợ 511 đối ứng tài khoản khác."
-  },
-  "B02-DNN|11|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|911|TT133-B02-11 Giá vốn hàng bán": {
-    "verdict": "khớp",
-    "reason": "erp2 đọc thẳng phát sinh của các tài khoản doanh thu, chi phí của dòng thay vì số kết chuyển sang 911, nên số bằng số kết chuyển khi đã khoá sổ và vẫn đúng trước khi kết chuyển."
-  },
-  "B02-DNN|21|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|911|TT133-B02-21 Doanh thu hoạt động tài chính": {
-    "verdict": "khớp",
-    "reason": "erp2 đọc thẳng phát sinh của các tài khoản doanh thu, chi phí của dòng thay vì số kết chuyển sang 911, nên số bằng số kết chuyển khi đã khoá sổ và vẫn đúng trước khi kết chuyển."
-  },
-  "B02-DNN|22|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|911|TT133-B02-22 Chi phí tài chính + TT133-B02-23 Chi phí lãi vay": {
-    "verdict": "khớp",
-    "reason": "erp2 đọc thẳng phát sinh của các tài khoản doanh thu, chi phí của dòng thay vì số kết chuyển sang 911, nên số bằng số kết chuyển khi đã khoá sổ và vẫn đúng trước khi kết chuyển."
-  },
-  "B02-DNN|23|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|635|TT133-B02-23 Chi phí lãi vay": {
-    "verdict": "chủ đích",
-    "reason": "Dòng cần tài khoản chi tiết do công ty mở và gán nhóm (quyết định đã chốt trong cach-lay-so.md, mục chi phí đi vay, bất động sản đầu tư, đầu tư khác); nhóm của dòng để trống cho tới khi công ty gán, phần số chưa gán nằm ở dòng cùng loại."
-  },
-  "B02-DNN|24|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|911|TT133-B02-24 Chi phí quản lý kinh doanh": {
-    "verdict": "khớp",
-    "reason": "erp2 đọc thẳng phát sinh của các tài khoản doanh thu, chi phí của dòng thay vì số kết chuyển sang 911, nên số bằng số kết chuyển khi đã khoá sổ và vẫn đúng trước khi kết chuyển."
-  },
-  "B02-DNN|31|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|911|TT133-B02-31 Thu nhập khác": {
-    "verdict": "khớp",
-    "reason": "erp2 đọc thẳng phát sinh của các tài khoản doanh thu, chi phí của dòng thay vì số kết chuyển sang 911, nên số bằng số kết chuyển khi đã khoá sổ và vẫn đúng trước khi kết chuyển."
-  },
-  "B02-DNN|32|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|911|TT133-B02-32 Chi phí khác": {
-    "verdict": "khớp",
-    "reason": "erp2 đọc thẳng phát sinh của các tài khoản doanh thu, chi phí của dòng thay vì số kết chuyển sang 911, nên số bằng số kết chuyển khi đã khoá sổ và vẫn đúng trước khi kết chuyển."
-  },
-  "B02-DNN|51|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|911|TT133-B02-51 Chi phí thuế thu nhập doanh nghiệp": {
-    "verdict": "khớp",
-    "reason": "erp2 đọc thẳng phát sinh của các tài khoản doanh thu, chi phí của dòng thay vì số kết chuyển sang 911, nên số bằng số kết chuyển khi đã khoá sổ và vẫn đúng trước khi kết chuyển."
-  },
-  "B03-DNN gián tiếp|07|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|635|TT133-B02-23 Chi phí lãi vay": {
-    "verdict": "chủ đích",
-    "reason": "Dòng cần tài khoản chi tiết do công ty mở và gán nhóm (quyết định đã chốt trong cach-lay-so.md, mục chi phí đi vay, bất động sản đầu tư, đầu tư khác); nhóm của dòng để trống cho tới khi công ty gán, phần số chưa gán nằm ở dòng cùng loại."
-  },
-  "B03-DNN gián tiếp|10|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|331|TT133-131 Phải thu của khách hàng + TT133-133 Phải thu ngắn hạn khác + TT133-134 Tài sản thiếu chờ xử lý + TT133-214 Phải thu dài hạn khác + TT133-151 Thuế GTGT được khấu trừ": {
-    "verdict": "khớp",
-    "reason": "Dư Nợ 331 (trả trước người bán) và dư Có 131 (người mua trả trước) được đọc theo từng đối tượng và đưa vào thay đổi phải thu hoặc phải trả của hoạt động kinh doanh; test \"nhóm 2\"."
-  },
-  "B03-DNN gián tiếp|12|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|131|TT133-411 Phải trả người bán + TT133-413 Thuế và các khoản phải nộp Nhà nước + TT133-414 Phải trả người lao động + TT133-415 Phải trả ngắn hạn khác": {
-    "verdict": "khớp",
-    "reason": "Dư Nợ 331 (trả trước người bán) và dư Có 131 (người mua trả trước) được đọc theo từng đối tượng và đưa vào thay đổi phải thu hoặc phải trả của hoạt động kinh doanh; test \"nhóm 2\"."
-  },
-  "B03-DNN gián tiếp|15|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|335, 242|đối ứng: 635": {
-    "verdict": "khớp",
-    "reason": "Tài khoản chi tiết 335, 341 (lãi vay) được công ty gán vai trò dòng tiền \"Lãi vay\" (cashFlowRole = interest) nên tiền trả đi vào chi phí đi vay đã trả; lệ thuộc cờ cố định trên tài khoản, test \"nhóm 2\"."
-  },
-  "B03-DNN gián tiếp|17|lấy số (tiền): tài khoản quy tắc erp2 có mà hướng dẫn không nêu||711, 1331, 1332, 1368, 1386, 1388, 141, 1381": {
-    "verdict": "khớp",
-    "reason": "Tài khoản đối ứng không có quy tắc riêng thì tiền rơi vào mã thu khác (06) hoặc chi khác (07) của hoạt động kinh doanh; test \"cash against an account no rule names\". Hướng dẫn mã này chỉ nêu ví dụ và \"các tài khoản có liên quan\"."
-  },
-  "B03-DNN gián tiếp|18|lấy số (tiền): tài khoản quy tắc erp2 có mà hướng dẫn không nêu||811, 33311, 33312, 3332, 3333, 3334, 3335, 3336, 3337, 33381, 33382, 3339, 335, 3368, 3381, 3382, 3383, 3384, 3385, 3386, 3387, 3388, 3521, 3522, 3524, 3531, 3532, 3533, 3534, 3561, 3562, 1368, 1386, 1388, 141, 1381": {
-    "verdict": "khớp",
-    "reason": "Tài khoản đối ứng không có quy tắc riêng thì tiền rơi vào mã thu khác (06) hoặc chi khác (07) của hoạt động kinh doanh; test \"cash against an account no rule names\". Hướng dẫn mã này chỉ nêu ví dụ và \"các tài khoản có liên quan\"."
-  },
-  "B03-DNN gián tiếp|21|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|3411, 331|đối ứng: 2111, 2112, 2113, 217, 2411, 2412, 2413": {
-    "verdict": "khớp",
-    "reason": "Vay trả thẳng người bán tài sản đầu tư (3411) đi vào mã 21, tài khoản 242 gán vai trò \"Đầu tư\", và 331 được đọc theo hoá đơn đầu tư (investingInvoices); test \"nhóm 2\"."
-  },
-  "B03-DNN gián tiếp|23|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|331|đối ứng: 1281, 1288, 2281, 2288": {
-    "verdict": "khớp",
-    "reason": "Trả hoặc thu qua 331/131 của giao dịch đầu tư tài chính được tách ra mã đầu tư tài chính theo hoá đơn (financialInvestments) và loại khỏi mã hoạt động kinh doanh; test \"nhóm 2\"."
-  },
-  "B03-DNN gián tiếp|24|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|131|đối ứng: 1281, 1288, 2281, 2288": {
-    "verdict": "khớp",
-    "reason": "Trả hoặc thu qua 331/131 của giao dịch đầu tư tài chính được tách ra mã đầu tư tài chính theo hoá đơn (financialInvestments) và loại khỏi mã hoạt động kinh doanh; test \"nhóm 2\"."
-  },
-  "B03-DNN gián tiếp|33|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|4111|đối ứng: 3411": {
-    "verdict": "khớp",
-    "reason": "Cổ phiếu ưu đãi phân loại là nợ phải trả: tài khoản chi tiết có cờ liabilityClass, tiền phát hành và hoàn trả đi vào mã vay (33/34); test \"nhóm 2\" kiểm hai thông tư."
-  },
-  "B03-DNN gián tiếp|34|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|4111|đối ứng: 3411, 3412": {
-    "verdict": "khớp",
-    "reason": "Cổ phiếu ưu đãi phân loại là nợ phải trả: tài khoản chi tiết có cờ liabilityClass, tiền phát hành và hoàn trả đi vào mã vay (33/34); test \"nhóm 2\" kiểm hai thông tư."
-  },
-  "B03-DNN gián tiếp|35|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|338|đối ứng: 4211, 4212": {
-    "verdict": "khớp",
-    "reason": "Tài khoản chi tiết 338 của cổ tức phải trả được gán vai trò dòng tiền \"Tài chính\" (cashFlowRole = financing), tiền chi cổ tức vào mã 35; 338 còn lại giữ ở mã 07."
-  },
-  "B03-DNN trực tiếp|01|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|515|đối ứng: 3387, 131, 5111, 5112, 5113, 5118, 121": {
-    "verdict": "chủ đích",
-    "reason": "Hướng dẫn mã 01 nêu 515 cho tiền bán chứng khoán kinh doanh; erp2 đưa tiền thu 515 (lãi, cổ tức) vào mã 27 và tiền bán chứng khoán vào mã 01 qua tài khoản 121. Chưa có test cho phần lãi bán chứng khoán nhận cùng chứng từ."
-  },
-  "B03-DNN trực tiếp|01|lấy số (tiền): tài khoản quy tắc erp2 có mà hướng dẫn không nêu|511, 131, 515, 121|3387": {
-    "verdict": "khớp",
-    "reason": "3387 (tiền nhận trước) và 337 (thanh toán theo tiến độ) được tính là tiền thu bán hàng theo chữ \"số tiền ứng trước của người mua\"; hướng dẫn nêu 511, 131, 121 và 515 như ví dụ đối chiếu."
-  },
-  "B03-DNN trực tiếp|02|lấy số (tiền): tài khoản quy tắc erp2 có mà hướng dẫn không nêu|331|335, 151, 152, 153, 154, 155, 156, 157, 1331, 1332, 632, 6421, 6422, 121": {
-    "verdict": "khớp",
-    "reason": "Hướng dẫn mã này lấy tiền chi cho hàng hoá, dịch vụ và các chi phí phục vụ sản xuất kinh doanh nói chung; erp2 liệt kê các tài khoản hàng tồn kho và chi phí cụ thể làm đối ứng, 331 được nêu đi qua nhóm 311."
-  },
-  "B03-DNN trực tiếp|04|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|335, 242|đối ứng: 635": {
-    "verdict": "khớp",
-    "reason": "Tài khoản chi tiết 335, 341 (lãi vay) được công ty gán vai trò dòng tiền \"Lãi vay\" (cashFlowRole = interest) nên tiền trả đi vào chi phí đi vay đã trả; lệ thuộc cờ cố định trên tài khoản, test \"nhóm 2\"."
-  },
-  "B03-DNN trực tiếp|06|lấy số (tiền): tài khoản quy tắc erp2 có mà hướng dẫn không nêu|711, 133, 141, 138|1368": {
-    "verdict": "khớp",
-    "reason": "Tài khoản đối ứng không có quy tắc riêng thì tiền rơi vào mã thu khác (06) hoặc chi khác (07) của hoạt động kinh doanh; test \"cash against an account no rule names\". Hướng dẫn mã này chỉ nêu ví dụ và \"các tài khoản có liên quan\"."
-  },
-  "B03-DNN trực tiếp|07|lấy số (tiền): tài khoản quy tắc erp2 có mà hướng dẫn không nêu|811, 138, 333, 338, 352, 353, 356|335, 3368, 1368, 141": {
-    "verdict": "khớp",
-    "reason": "Tài khoản đối ứng không có quy tắc riêng thì tiền rơi vào mã thu khác (06) hoặc chi khác (07) của hoạt động kinh doanh; test \"cash against an account no rule names\". Hướng dẫn mã này chỉ nêu ví dụ và \"các tài khoản có liên quan\"."
-  },
-  "B03-DNN trực tiếp|21|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|3411, 331|đối ứng: 2111, 2112, 2113, 217, 2411, 2412, 2413": {
-    "verdict": "khớp",
-    "reason": "Vay trả thẳng người bán tài sản đầu tư (3411) đi vào mã 21, tài khoản 242 gán vai trò \"Đầu tư\", và 331 được đọc theo hoá đơn đầu tư (investingInvoices); test \"nhóm 2\"."
-  },
-  "B03-DNN trực tiếp|23|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|331|đối ứng: 1281, 1288, 2281, 2288": {
-    "verdict": "khớp",
-    "reason": "Trả hoặc thu qua 331/131 của giao dịch đầu tư tài chính được tách ra mã đầu tư tài chính theo hoá đơn (financialInvestments) và loại khỏi mã hoạt động kinh doanh; test \"nhóm 2\"."
-  },
-  "B03-DNN trực tiếp|24|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|131|đối ứng: 1281, 1288, 2281, 2288": {
-    "verdict": "khớp",
-    "reason": "Trả hoặc thu qua 331/131 của giao dịch đầu tư tài chính được tách ra mã đầu tư tài chính theo hoá đơn (financialInvestments) và loại khỏi mã hoạt động kinh doanh; test \"nhóm 2\"."
-  },
-  "B03-DNN trực tiếp|33|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|4111|đối ứng: 3411": {
-    "verdict": "khớp",
-    "reason": "Cổ phiếu ưu đãi phân loại là nợ phải trả: tài khoản chi tiết có cờ liabilityClass, tiền phát hành và hoàn trả đi vào mã vay (33/34); test \"nhóm 2\" kiểm hai thông tư."
-  },
-  "B03-DNN trực tiếp|34|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|4111|đối ứng: 3411, 3412": {
-    "verdict": "khớp",
-    "reason": "Cổ phiếu ưu đãi phân loại là nợ phải trả: tài khoản chi tiết có cờ liabilityClass, tiền phát hành và hoàn trả đi vào mã vay (33/34); test \"nhóm 2\" kiểm hai thông tư."
-  },
-  "B03-DNN trực tiếp|35|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|338|đối ứng: 4211, 4212": {
-    "verdict": "khớp",
-    "reason": "Tài khoản chi tiết 338 của cổ tức phải trả được gán vai trò dòng tiền \"Tài chính\" (cashFlowRole = financing), tiền chi cổ tức vào mã 35; 338 còn lại giữ ở mã 07."
-  }
+ "B01a-DNN|122|lấy số: tài khoản erp2 cộng mà hướng dẫn không nêu|1281, 1288|1111, 1112, 1121, 1122": {
+  "verdict": "khớp",
+  "reason": "Hai dòng ngắn hạn và dài hạn của cặp đọc chung một nhóm tài khoản; tài khoản này nằm trong nhóm chung nhưng dòng này chỉ nhận đúng tài khoản hướng dẫn nêu theo kỳ hạn gốc (term.accounts), phần còn lại đi vào dòng của nhóm mình. Test \"nhóm 3\" kiểm tương đương tiền và B01 cân."
+ },
+ "B01a-DNN|134|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|1288|TT133-133 Phải thu ngắn hạn khác + TT133-214 Phải thu dài hạn khác + TT133-414 Phải trả người lao động + TT133-415 Phải trả ngắn hạn khác + TT133-424 Phải trả dài hạn khác": {
+  "verdict": "khớp",
+  "reason": "Hướng dẫn đọc \"số dư Nợ chi tiết của các TK 1288\" (phải thu, đầu tư nắm giữ đến ngày đáo hạn) theo chi tiết; công ty gán nhóm trên tài khoản chi tiết của 1288 theo bản chất khoản (cho vay thì phải thu khác), như hướng dẫn \"chi tiết cho vay\"; nhóm không gán thì giữ dòng đầu tư nắm giữ đến ngày đáo hạn; cảnh báo kỳ hạn của màn báo cáo nêu tên tài khoản thiếu dữ liệu."
+ },
+ "B01a-DNN|134|lấy số: tài khoản erp2 cộng mà hướng dẫn không nêu|1288|1368, 1386, 1388, 141, 334, 335, 3368, 3381, 3382, 3383, 3384, 3385, 3386, 3387, 3388": {
+  "verdict": "khớp",
+  "reason": "Nhóm chung của cặp phải thu khác và phải trả khác; mỗi dòng chỉ nhận số dư bên của mình, tài khoản không được nêu chỉ vào dòng khi có số dư bên đó (B01 cân)."
+ },
+ "B01a-DNN|315|lấy số: tài khoản erp2 cộng mà hướng dẫn không nêu|335, 3368, 338, 1388|1368, 1386, 141, 1381": {
+  "verdict": "khớp",
+  "reason": "Kết cấu của 138 ghi \"Tài khoản này có thể có số dư bên Có: Số dư bên Có phản ánh số đã thu nhiều hơn số phải thu\" (Công báo 1099 + 1100, tr. 59-60), nên 1381, 1386 có thể dư Có và số đó đi vào phải trả khác như hướng dẫn nêu cho 138; 1368 và 141 chỉ có số dư bên Nợ (\"Số dư bên Nợ\", tr. 57, 61), balance_must_be Debit và bị loại khỏi phần dư Có (excludeAccounts)."
+ },
+ "B01a-DNN|316|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|4111|TT133-416 Vay và nợ thuê tài chính ngắn hạn + TT133-425 Vay và nợ thuê tài chính dài hạn": {
+  "verdict": "khớp",
+  "reason": "Cờ liabilityClass trên tài khoản chi tiết 41112 (TT133: 4111) cho cổ phiếu ưu đãi phân loại là nợ; liabilityFrom đưa vào dòng nợ, excludeLiabilityClass loại khỏi vốn; test \"nhóm 2\"."
+ },
+ "B01b-DNN|123|lấy số: tài khoản erp2 cộng mà hướng dẫn không nêu|1281, 1288|1111, 1112, 1121, 1122": {
+  "verdict": "khớp",
+  "reason": "Hai dòng ngắn hạn và dài hạn của cặp đọc chung một nhóm tài khoản; tài khoản này nằm trong nhóm chung nhưng dòng này chỉ nhận đúng tài khoản hướng dẫn nêu theo kỳ hạn gốc (term.accounts), phần còn lại đi vào dòng của nhóm mình. Test \"nhóm 3\" kiểm tương đương tiền và B01 cân."
+ },
+ "B01b-DNN|133|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|1288|TT133-133 Phải thu ngắn hạn khác + TT133-414 Phải trả người lao động + TT133-415 Phải trả ngắn hạn khác + TT133-214 Phải thu dài hạn khác + TT133-424 Phải trả dài hạn khác": {
+  "verdict": "khớp",
+  "reason": "Hướng dẫn đọc \"số dư Nợ chi tiết của các TK 1288\" (phải thu, đầu tư nắm giữ đến ngày đáo hạn) theo chi tiết; công ty gán nhóm trên tài khoản chi tiết của 1288 theo bản chất khoản (cho vay thì phải thu khác), như hướng dẫn \"chi tiết cho vay\"; nhóm không gán thì giữ dòng đầu tư nắm giữ đến ngày đáo hạn; cảnh báo kỳ hạn của màn báo cáo nêu tên tài khoản thiếu dữ liệu."
+ },
+ "B01b-DNN|133|lấy số: tài khoản erp2 cộng mà hướng dẫn không nêu|1288|1368, 1386, 1388, 141, 334, 335, 3368, 3381, 3382, 3383, 3384, 3385, 3386, 3387, 3388": {
+  "verdict": "khớp",
+  "reason": "Nhóm chung của cặp phải thu khác và phải trả khác; mỗi dòng chỉ nhận số dư bên của mình, tài khoản không được nêu chỉ vào dòng khi có số dư bên đó (B01 cân)."
+ },
+ "B01b-DNN|214|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|1288|TT133-133 Phải thu ngắn hạn khác + TT133-414 Phải trả người lao động + TT133-415 Phải trả ngắn hạn khác + TT133-214 Phải thu dài hạn khác + TT133-424 Phải trả dài hạn khác": {
+  "verdict": "khớp",
+  "reason": "Hướng dẫn đọc \"số dư Nợ chi tiết của các TK 1288\" (phải thu, đầu tư nắm giữ đến ngày đáo hạn) theo chi tiết; công ty gán nhóm trên tài khoản chi tiết của 1288 theo bản chất khoản (cho vay thì phải thu khác), như hướng dẫn \"chi tiết cho vay\"; nhóm không gán thì giữ dòng đầu tư nắm giữ đến ngày đáo hạn; cảnh báo kỳ hạn của màn báo cáo nêu tên tài khoản thiếu dữ liệu."
+ },
+ "B01b-DNN|214|lấy số: tài khoản erp2 cộng mà hướng dẫn không nêu|1288|1368, 1386, 1388, 141, 334, 335, 3368, 3381, 3382, 3383, 3384, 3385, 3386, 3387, 3388": {
+  "verdict": "khớp",
+  "reason": "Nhóm chung của cặp phải thu khác và phải trả khác; mỗi dòng chỉ nhận số dư bên của mình, tài khoản không được nêu chỉ vào dòng khi có số dư bên đó (B01 cân)."
+ },
+ "B01b-DNN|253|lấy số: tài khoản erp2 cộng mà hướng dẫn không nêu|1281, 1288|1111, 1112, 1121, 1122": {
+  "verdict": "khớp",
+  "reason": "Hai dòng ngắn hạn và dài hạn của cặp đọc chung một nhóm tài khoản; tài khoản này nằm trong nhóm chung nhưng dòng này chỉ nhận đúng tài khoản hướng dẫn nêu theo kỳ hạn gốc (term.accounts), phần còn lại đi vào dòng của nhóm mình. Test \"nhóm 3\" kiểm tương đương tiền và B01 cân."
+ },
+ "B01b-DNN|415|lấy số: tài khoản erp2 cộng mà hướng dẫn không nêu|335, 3368, 338, 1388|1368, 1386, 141, 1381": {
+  "verdict": "khớp",
+  "reason": "Kết cấu của 138 ghi \"Tài khoản này có thể có số dư bên Có: Số dư bên Có phản ánh số đã thu nhiều hơn số phải thu\" (Công báo 1099 + 1100, tr. 59-60), nên 1381, 1386 có thể dư Có và số đó đi vào phải trả khác như hướng dẫn nêu cho 138; 1368 và 141 chỉ có số dư bên Nợ (\"Số dư bên Nợ\", tr. 57, 61), balance_must_be Debit và bị loại khỏi phần dư Có (excludeAccounts)."
+ },
+ "B01b-DNN|424|lấy số: tài khoản erp2 cộng mà hướng dẫn không nêu|335, 3368, 338, 1388|1368, 1386, 141, 1381": {
+  "verdict": "khớp",
+  "reason": "Kết cấu của 138 ghi \"Tài khoản này có thể có số dư bên Có: Số dư bên Có phản ánh số đã thu nhiều hơn số phải thu\" (Công báo 1099 + 1100, tr. 59-60), nên 1381, 1386 có thể dư Có và số đó đi vào phải trả khác như hướng dẫn nêu cho 138; 1368 và 141 chỉ có số dư bên Nợ (\"Số dư bên Nợ\", tr. 57, 61), balance_must_be Debit và bị loại khỏi phần dư Có (excludeAccounts)."
+ },
+ "B01b-DNN|425|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|4111|TT133-416 Vay và nợ thuê tài chính ngắn hạn + TT133-425 Vay và nợ thuê tài chính dài hạn": {
+  "verdict": "khớp",
+  "reason": "Cờ liabilityClass trên tài khoản chi tiết 41112 (TT133: 4111) cho cổ phiếu ưu đãi phân loại là nợ; liabilityFrom đưa vào dòng nợ, excludeLiabilityClass loại khỏi vốn; test \"nhóm 2\"."
+ },
+ "B02-DNN|02|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|111, 112, 131|TT133-B02-01 Doanh thu bán hàng và cung cấp dịch vụ": {
+  "verdict": "khớp",
+  "reason": "TT133 không có 521: giảm trừ là phát sinh Nợ 511 đối ứng Có 111, 112, 131. erp2 lọc đối ứng đúng ba tài khoản đó (requireCounter, và excludeCounter loại 911); Nợ 511 đối ứng Có 911 (kết chuyển) hoặc Có tài khoản khác không vào mã 02 (test \"nhóm 1 (TT133): B02 mã 02\")."
+ },
+ "B02-DNN|11|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|911|TT133-B02-11 Giá vốn hàng bán": {
+  "verdict": "khớp",
+  "reason": "erp2 đọc thẳng phát sinh của các tài khoản doanh thu, chi phí của dòng thay vì số kết chuyển sang 911, nên số bằng số kết chuyển khi đã khoá sổ và vẫn đúng trước khi kết chuyển."
+ },
+ "B02-DNN|21|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|911|TT133-B02-21 Doanh thu hoạt động tài chính": {
+  "verdict": "khớp",
+  "reason": "erp2 đọc thẳng phát sinh của các tài khoản doanh thu, chi phí của dòng thay vì số kết chuyển sang 911, nên số bằng số kết chuyển khi đã khoá sổ và vẫn đúng trước khi kết chuyển."
+ },
+ "B02-DNN|22|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|911|TT133-B02-22 Chi phí tài chính + TT133-B02-23 Chi phí lãi vay": {
+  "verdict": "khớp",
+  "reason": "erp2 đọc thẳng phát sinh của các tài khoản doanh thu, chi phí của dòng thay vì số kết chuyển sang 911, nên số bằng số kết chuyển khi đã khoá sổ và vẫn đúng trước khi kết chuyển."
+ },
+ "B02-DNN|23|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|635|TT133-B02-23 Chi phí lãi vay": {
+  "verdict": "khớp",
+  "reason": "Hướng dẫn đọc từ chi tiết, không từ cả tài khoản: \"căn cứ vào chi tiết ... Tài khoản 635\" / \"Sổ kế toán chi tiết Tài khoản 635\" (mã 24, Công báo 1579 + 1580, tr. 92). Công ty mở tài khoản chi tiết và gán nhóm cho nó; khi 635 có phát sinh mà chưa tài khoản chi tiết nào gán, màn báo cáo cảnh báo ACCOUNTING_REPORT_MISSING_CLASSIFICATION (test \"cảnh báo thiếu phân loại\")."
+ },
+ "B02-DNN|24|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|911|TT133-B02-24 Chi phí quản lý kinh doanh": {
+  "verdict": "khớp",
+  "reason": "erp2 đọc thẳng phát sinh của các tài khoản doanh thu, chi phí của dòng thay vì số kết chuyển sang 911, nên số bằng số kết chuyển khi đã khoá sổ và vẫn đúng trước khi kết chuyển."
+ },
+ "B02-DNN|31|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|911|TT133-B02-31 Thu nhập khác": {
+  "verdict": "khớp",
+  "reason": "erp2 đọc thẳng phát sinh của các tài khoản doanh thu, chi phí của dòng thay vì số kết chuyển sang 911, nên số bằng số kết chuyển khi đã khoá sổ và vẫn đúng trước khi kết chuyển."
+ },
+ "B02-DNN|32|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|911|TT133-B02-32 Chi phí khác": {
+  "verdict": "khớp",
+  "reason": "erp2 đọc thẳng phát sinh của các tài khoản doanh thu, chi phí của dòng thay vì số kết chuyển sang 911, nên số bằng số kết chuyển khi đã khoá sổ và vẫn đúng trước khi kết chuyển."
+ },
+ "B02-DNN|51|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|911|TT133-B02-51 Chi phí thuế thu nhập doanh nghiệp": {
+  "verdict": "khớp",
+  "reason": "erp2 đọc thẳng phát sinh của các tài khoản doanh thu, chi phí của dòng thay vì số kết chuyển sang 911, nên số bằng số kết chuyển khi đã khoá sổ và vẫn đúng trước khi kết chuyển."
+ },
+ "B03-DNN gián tiếp|07|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|635|TT133-B02-23 Chi phí lãi vay": {
+  "verdict": "khớp",
+  "reason": "Hướng dẫn đọc từ chi tiết, không từ cả tài khoản: \"căn cứ vào chi tiết ... Tài khoản 635\" / \"Sổ kế toán chi tiết Tài khoản 635\" (mã 24, Công báo 1579 + 1580, tr. 92). Công ty mở tài khoản chi tiết và gán nhóm cho nó; khi 635 có phát sinh mà chưa tài khoản chi tiết nào gán, màn báo cáo cảnh báo ACCOUNTING_REPORT_MISSING_CLASSIFICATION (test \"cảnh báo thiếu phân loại\")."
+ },
+ "B03-DNN gián tiếp|10|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|331|TT133-131 Phải thu của khách hàng + TT133-133 Phải thu ngắn hạn khác + TT133-134 Tài sản thiếu chờ xử lý + TT133-214 Phải thu dài hạn khác + TT133-151 Thuế GTGT được khấu trừ": {
+  "verdict": "khớp",
+  "reason": "Dư Nợ 331 (trả trước người bán) và dư Có 131 (người mua trả trước) được đọc theo từng đối tượng và đưa vào thay đổi phải thu hoặc phải trả của hoạt động kinh doanh; test \"nhóm 2\"."
+ },
+ "B03-DNN gián tiếp|12|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|131|TT133-411 Phải trả người bán + TT133-413 Thuế và các khoản phải nộp Nhà nước + TT133-414 Phải trả người lao động + TT133-415 Phải trả ngắn hạn khác": {
+  "verdict": "khớp",
+  "reason": "Dư Nợ 331 (trả trước người bán) và dư Có 131 (người mua trả trước) được đọc theo từng đối tượng và đưa vào thay đổi phải thu hoặc phải trả của hoạt động kinh doanh; test \"nhóm 2\"."
+ },
+ "B03-DNN gián tiếp|15|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|335, 242|đối ứng: 635": {
+  "verdict": "khớp",
+  "reason": "Tài khoản chi tiết 335, 341 (lãi vay) được công ty gán vai trò dòng tiền \"Lãi vay\" (cashFlowRole = interest) nên tiền trả đi vào chi phí đi vay đã trả; lệ thuộc cờ cố định trên tài khoản, test \"nhóm 2\"."
+ },
+ "B03-DNN gián tiếp|17|lấy số (tiền): tài khoản quy tắc erp2 có mà hướng dẫn không nêu||711, 1331, 1332, 1368, 1386, 1388, 141, 1381": {
+  "verdict": "khớp",
+  "reason": "Tài khoản đối ứng không có quy tắc riêng thì tiền rơi vào mã thu khác (06) hoặc chi khác (07) của hoạt động kinh doanh; test \"cash against an account no rule names\". Hướng dẫn mã này chỉ nêu ví dụ và \"các tài khoản có liên quan\"."
+ },
+ "B03-DNN gián tiếp|18|lấy số (tiền): tài khoản quy tắc erp2 có mà hướng dẫn không nêu||811, 33311, 33312, 3332, 3333, 3334, 3335, 3336, 3337, 33381, 33382, 3339, 335, 3368, 3381, 3382, 3383, 3384, 3385, 3386, 3387, 3388, 3521, 3522, 3524, 3531, 3532, 3533, 3534, 3561, 3562, 1368, 1386, 1388, 141, 1381": {
+  "verdict": "khớp",
+  "reason": "Tài khoản đối ứng không có quy tắc riêng thì tiền rơi vào mã thu khác (06) hoặc chi khác (07) của hoạt động kinh doanh; test \"cash against an account no rule names\". Hướng dẫn mã này chỉ nêu ví dụ và \"các tài khoản có liên quan\"."
+ },
+ "B03-DNN gián tiếp|21|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|3411, 331|đối ứng: 2111, 2112, 2113, 217, 2411, 2412, 2413": {
+  "verdict": "khớp",
+  "reason": "Vay trả thẳng người bán tài sản đầu tư (3411) đi vào mã 21, tài khoản 242 gán vai trò \"Đầu tư\", và 331 được đọc theo hoá đơn đầu tư (investingInvoices); test \"nhóm 2\"."
+ },
+ "B03-DNN gián tiếp|23|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|331|đối ứng: 1281, 1288, 2281, 2288": {
+  "verdict": "khớp",
+  "reason": "Trả hoặc thu qua 331/131 của giao dịch đầu tư tài chính được tách ra mã đầu tư tài chính theo hoá đơn (financialInvestments) và loại khỏi mã hoạt động kinh doanh; test \"nhóm 2\"."
+ },
+ "B03-DNN gián tiếp|24|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|131|đối ứng: 1281, 1288, 2281, 2288": {
+  "verdict": "khớp",
+  "reason": "Trả hoặc thu qua 331/131 của giao dịch đầu tư tài chính được tách ra mã đầu tư tài chính theo hoá đơn (financialInvestments) và loại khỏi mã hoạt động kinh doanh; test \"nhóm 2\"."
+ },
+ "B03-DNN gián tiếp|33|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|4111|đối ứng: 3411": {
+  "verdict": "khớp",
+  "reason": "Cổ phiếu ưu đãi phân loại là nợ phải trả: tài khoản chi tiết có cờ liabilityClass, tiền phát hành và hoàn trả đi vào mã vay (33/34); test \"nhóm 2\" kiểm hai thông tư."
+ },
+ "B03-DNN gián tiếp|34|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|4111|đối ứng: 3411, 3412": {
+  "verdict": "khớp",
+  "reason": "Cổ phiếu ưu đãi phân loại là nợ phải trả: tài khoản chi tiết có cờ liabilityClass, tiền phát hành và hoàn trả đi vào mã vay (33/34); test \"nhóm 2\" kiểm hai thông tư."
+ },
+ "B03-DNN gián tiếp|35|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|338|đối ứng: 4211, 4212": {
+  "verdict": "khớp",
+  "reason": "Tài khoản chi tiết 338 của cổ tức phải trả được gán vai trò dòng tiền \"Tài chính\" (cashFlowRole = financing), tiền chi cổ tức vào mã 35; 338 còn lại giữ ở mã 07."
+ },
+ "B03-DNN trực tiếp|01|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|515|đối ứng: 3387, 131, 5111, 5112, 5113, 5118, 121": {
+  "verdict": "khớp",
+  "reason": "Tiền thu có đối ứng 515 cùng chứng từ với 121 (bán chứng khoán kinh doanh, phần lãi) vào mã 01; 515 không kèm 121 (lãi tiền gửi, cổ tức) vào mã 27 (TT133: 25); test \"mã 01\" của cả hai thông tư."
+ },
+ "B03-DNN trực tiếp|01|lấy số (tiền): tài khoản quy tắc erp2 có mà hướng dẫn không nêu|511, 131, 515, 121|3387": {
+  "verdict": "khớp",
+  "reason": "3387 (tiền nhận trước) và 337 (thanh toán theo tiến độ) được tính là tiền thu bán hàng theo chữ \"số tiền ứng trước của người mua\"; hướng dẫn nêu 511, 131, 121 và 515 như ví dụ đối chiếu."
+ },
+ "B03-DNN trực tiếp|02|lấy số (tiền): tài khoản quy tắc erp2 có mà hướng dẫn không nêu|331|335, 151, 152, 153, 154, 155, 156, 157, 1331, 1332, 632, 6421, 6422, 121": {
+  "verdict": "khớp",
+  "reason": "Hướng dẫn mã này lấy tiền chi cho hàng hoá, dịch vụ và các chi phí phục vụ sản xuất kinh doanh nói chung; erp2 liệt kê các tài khoản hàng tồn kho và chi phí cụ thể làm đối ứng, 331 được nêu đi qua nhóm 311."
+ },
+ "B03-DNN trực tiếp|04|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|335, 242|đối ứng: 635": {
+  "verdict": "khớp",
+  "reason": "Tài khoản chi tiết 335, 341 (lãi vay) được công ty gán vai trò dòng tiền \"Lãi vay\" (cashFlowRole = interest) nên tiền trả đi vào chi phí đi vay đã trả; lệ thuộc cờ cố định trên tài khoản, test \"nhóm 2\"."
+ },
+ "B03-DNN trực tiếp|06|lấy số (tiền): tài khoản quy tắc erp2 có mà hướng dẫn không nêu|711, 133, 141, 138|1368": {
+  "verdict": "khớp",
+  "reason": "Tài khoản đối ứng không có quy tắc riêng thì tiền rơi vào mã thu khác (06) hoặc chi khác (07) của hoạt động kinh doanh; test \"cash against an account no rule names\". Hướng dẫn mã này chỉ nêu ví dụ và \"các tài khoản có liên quan\"."
+ },
+ "B03-DNN trực tiếp|07|lấy số (tiền): tài khoản quy tắc erp2 có mà hướng dẫn không nêu|811, 138, 333, 338, 352, 353, 356|335, 3368, 1368, 141": {
+  "verdict": "khớp",
+  "reason": "Tài khoản đối ứng không có quy tắc riêng thì tiền rơi vào mã thu khác (06) hoặc chi khác (07) của hoạt động kinh doanh; test \"cash against an account no rule names\". Hướng dẫn mã này chỉ nêu ví dụ và \"các tài khoản có liên quan\"."
+ },
+ "B03-DNN trực tiếp|21|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|3411, 331|đối ứng: 2111, 2112, 2113, 217, 2411, 2412, 2413": {
+  "verdict": "khớp",
+  "reason": "Vay trả thẳng người bán tài sản đầu tư (3411) đi vào mã 21, tài khoản 242 gán vai trò \"Đầu tư\", và 331 được đọc theo hoá đơn đầu tư (investingInvoices); test \"nhóm 2\"."
+ },
+ "B03-DNN trực tiếp|23|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|331|đối ứng: 1281, 1288, 2281, 2288": {
+  "verdict": "khớp",
+  "reason": "Trả hoặc thu qua 331/131 của giao dịch đầu tư tài chính được tách ra mã đầu tư tài chính theo hoá đơn (financialInvestments) và loại khỏi mã hoạt động kinh doanh; test \"nhóm 2\"."
+ },
+ "B03-DNN trực tiếp|24|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|131|đối ứng: 1281, 1288, 2281, 2288": {
+  "verdict": "khớp",
+  "reason": "Trả hoặc thu qua 331/131 của giao dịch đầu tư tài chính được tách ra mã đầu tư tài chính theo hoá đơn (financialInvestments) và loại khỏi mã hoạt động kinh doanh; test \"nhóm 2\"."
+ },
+ "B03-DNN trực tiếp|33|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|4111|đối ứng: 3411": {
+  "verdict": "khớp",
+  "reason": "Cổ phiếu ưu đãi phân loại là nợ phải trả: tài khoản chi tiết có cờ liabilityClass, tiền phát hành và hoàn trả đi vào mã vay (33/34); test \"nhóm 2\" kiểm hai thông tư."
+ },
+ "B03-DNN trực tiếp|34|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|4111|đối ứng: 3411, 3412": {
+  "verdict": "khớp",
+  "reason": "Cổ phiếu ưu đãi phân loại là nợ phải trả: tài khoản chi tiết có cờ liabilityClass, tiền phát hành và hoàn trả đi vào mã vay (33/34); test \"nhóm 2\" kiểm hai thông tư."
+ },
+ "B03-DNN trực tiếp|35|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|338|đối ứng: 4211, 4212": {
+  "verdict": "khớp",
+  "reason": "Tài khoản chi tiết 338 của cổ tức phải trả được gán vai trò dòng tiền \"Tài chính\" (cashFlowRole = financing), tiền chi cổ tức vào mã 35; 338 còn lại giữ ở mã 07."
+ }
 }

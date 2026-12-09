@@ -1364,12 +1364,12 @@ const ONE_SIDED = (
   ) as { balanceMustBe: { rows: { number: string; side: string }[] } }
 ).balanceMustBe.rows;
 
-test('the 16 accounts the circular gives one side only cannot receive the opposite side (posting refuses it)', async ({
+test('the 17 accounts the circular gives one side only cannot receive the opposite side (posting refuses it)', async ({
   app,
   testApp,
 }) => {
   const w = await world(app, testApp);
-  expect(ONE_SIDED).toHaveLength(16);
+  expect(ONE_SIDED).toHaveLength(17);
   const wrong: string[] = [];
   for (const { number, side } of ONE_SIDED) {
     const stored = (await w
@@ -2262,5 +2262,173 @@ test('"Cách lấy số" B02 mã 70, 71: lãi trên cổ phiếu lấy số cổ
         profit_adjustment: row.profit_adjustment,
         dilutive_adjustment: row.dilutive_adjustment,
       });
+  }
+}, 600_000);
+
+test('"Cách lấy số" mã 01 trực tiếp: tiền thu có đối ứng 515 cùng chứng từ với 121 vào mã 01, 515 đứng riêng vào mã 27', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const sheet = () =>
+    ok(w.plain, 'tt99/b03', { method: 'direct', filters: FISCAL });
+  const at = (r: Row, code: string): number =>
+    (r.rows as Row[]).some((row) => row.referenceCode === code)
+      ? (valueOf(r, code) ?? 0)
+      : 0;
+  const base = await sheet();
+  const day = `${YEAR}-12-27`;
+  const made: string[] = [];
+  try {
+    // Bán chứng khoán kinh doanh: thu 150.000 gồm gốc 100.000 (Có 121) và lãi 50.000 (Có 515) trên cùng chứng từ.
+    made.push(
+      await voucher(w, day, 'journalEntry', [
+        ['112', 150_000, 0],
+        ['121', 0, 100_000],
+        ['515', 0, 50_000],
+      ]),
+    );
+    const sold = await sheet();
+    expect(at(sold, 'ms_01') - at(base, 'ms_01')).toBe(150_000);
+    expect(at(sold, 'ms_27') - at(base, 'ms_27')).toBe(0);
+    // Lãi tiền gửi: Có 515 không kèm 121.
+    made.push(
+      await voucher(w, day, 'journalEntry', [
+        ['112', 40_000, 0],
+        ['515', 0, 40_000],
+      ]),
+    );
+    const interest = await sheet();
+    expect(at(interest, 'ms_01') - at(sold, 'ms_01')).toBe(0);
+    expect(at(interest, 'ms_27') - at(sold, 'ms_27')).toBe(40_000);
+    expect(valueOf(interest, 'check_cash') ?? 0).toBe(0);
+  } finally {
+    for (const no of made) {
+      await w.knex('payment_ledger_entries').where('voucher_no', no).del();
+      await w.knex('gl_entries').where('voucher_no', no).del();
+    }
+  }
+}, 600_000);
+
+test('"Cách lấy số" 171: vai trò dòng tiền trên tài khoản chi tiết quyết định mã 23/24 hay 33/34; thiếu vai trò thì vào 33/34 kèm cảnh báo', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const sheet = () =>
+    ok(w.plain, 'tt99/b03', { method: 'direct', filters: FISCAL });
+  const at = (r: Row, code: string): number =>
+    (r.rows as Row[]).some((row) => row.referenceCode === code)
+      ? (valueOf(r, code) ?? 0)
+      : 0;
+  const role = (value: string | null) =>
+    w
+      .knex('accounts')
+      .where('id', w.acc['171'])
+      .update({ cash_flow_role: value });
+  const warned = (r: Row) =>
+    (
+      ((r.warnings as Row[]).find(
+        (item) => item.code === 'ACCOUNTING_REPORT_MISSING_CLASSIFICATION',
+      )?.accounts as Row[] | undefined) ?? []
+    ).some((a) => a.number === '171' && a.reason === 'cashFlowRole');
+  const day = `${YEAR}-12-27`;
+  // Other tests leave payments through 171 in the shared ledger, and a role moves them too: each state is compared with its own baseline.
+  await role(null);
+  const base = await sheet();
+  await role('investing');
+  const baseInvest = await sheet();
+  await role('financing');
+  const baseFinance = await sheet();
+  await role(null);
+  const made: string[] = [];
+  try {
+    made.push(
+      await voucher(w, day, 'journalEntry', [
+        ['112', 200_000, 0],
+        ['171', 0, 200_000],
+      ]),
+    );
+    const none = await sheet();
+    expect(at(none, 'ms_33') - at(base, 'ms_33')).toBe(200_000);
+    expect(at(none, 'ms_24') - at(base, 'ms_24')).toBe(0);
+    expect(warned(none)).toBe(true);
+    await role('investing');
+    const invest = await sheet();
+    expect(at(invest, 'ms_24') - at(baseInvest, 'ms_24')).toBe(200_000);
+    expect(at(invest, 'ms_33') - at(baseInvest, 'ms_33')).toBe(0);
+    expect(warned(invest)).toBe(false);
+    await role('financing');
+    const finance = await sheet();
+    expect(at(finance, 'ms_33') - at(baseFinance, 'ms_33')).toBe(200_000);
+    expect(at(finance, 'ms_24') - at(baseFinance, 'ms_24')).toBe(0);
+    expect(warned(finance)).toBe(false);
+  } finally {
+    await role(null);
+    for (const no of made) {
+      await w.knex('payment_ledger_entries').where('voucher_no', no).del();
+      await w.knex('gl_entries').where('voucher_no', no).del();
+    }
+  }
+}, 600_000);
+
+test('"Cách lấy số" cảnh báo thiếu phân loại: 635 có phát sinh mà chưa gán nhóm chi phí đi vay, 217 có số dư mà chưa gán nhóm bất động sản đầu tư', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const income = () => ok(w.plain, 'tt99/b02', { filters: FISCAL });
+  const balance = () =>
+    ok(w.plain, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } });
+  const accountsOf = (r: Row, reason: string): string[] =>
+    (
+      ((r.warnings as Row[]).find(
+        (item) => item.code === 'ACCOUNTING_REPORT_MISSING_CLASSIFICATION',
+      )?.accounts as Row[] | undefined) ?? []
+    )
+      .filter((a) => a.reason === reason)
+      .map((a) => a.number as string);
+  const category = (number: string, name: string | null) =>
+    w
+      .knex('accounts')
+      .where('id', w.acc[number])
+      .update({ account_category: name });
+  const saved = {
+    635: (await w.knex('accounts').where('id', w.acc['635']).first())
+      .account_category,
+    217: (await w.knex('accounts').where('id', w.acc['217']).first())
+      .account_category,
+  };
+  const day = `${YEAR}-12-27`;
+  const made: string[] = [];
+  try {
+    made.push(
+      await voucher(w, day, 'journalEntry', [
+        ['635', 5_000, 0],
+        ['112', 0, 5_000],
+      ]),
+      await voucher(w, day, 'journalEntry', [
+        ['217', 70_000, 0],
+        ['112', 0, 70_000],
+      ]),
+    );
+    expect(accountsOf(await income(), 'borrowingCost')).toContain('635');
+    expect(accountsOf(await balance(), 'investmentProperty')).toContain('217');
+    await category('635', 'TT99-B02-24 Chi phí đi vay');
+    await category(
+      '217',
+      'TT99-B02-21 Lãi lỗ bán, thanh lý bất động sản đầu tư',
+    );
+    expect(accountsOf(await income(), 'borrowingCost')).not.toContain('635');
+    expect(accountsOf(await income(), 'investmentProperty')).not.toContain(
+      '217',
+    );
+  } finally {
+    await category('635', saved[635]);
+    await category('217', saved[217]);
+    for (const no of made) {
+      await w.knex('payment_ledger_entries').where('voucher_no', no).del();
+      await w.knex('gl_entries').where('voucher_no', no).del();
+    }
   }
 }, 600_000);

@@ -1497,6 +1497,13 @@
     "parentAccount": "352",
     "source": "Công báo số 1571 + 1572 ngày 16-11-2025, tr. 52",
     "text": "Tài khoản 352, khoản 2: chỉ có \"Số dư bên Có\""
+   },
+   {
+    "number": "344",
+    "side": "credit",
+    "parentAccount": "344",
+    "source": "Công báo số 1571 + 1572 ngày 16-11-2025, tr. 45-46",
+    "text": "Tài khoản 344, khoản 2: \"Bên Nợ: Hoàn trả tiền nhận ký quỹ, ký cược. Bên Có: Nhận ký quỹ, ký cược bằng tiền. Số dư bên Có: Số tiền nhận ký quỹ, ký cược chưa trả tại thời điểm kết thúc kỳ kế toán.\""
    }
   ]
  }

@@ -674,6 +674,13 @@ test('"Cách lấy số" nhóm 1 (TT133): B02 mã 02 chỉ lấy Nợ 511 đối
       ['33311', 0, 50_000],
     ]),
   );
+  // Kết chuyển Nợ 511, Có 911 không phải giảm trừ doanh thu.
+  made.push(
+    await voucher(w, day, 'journalEntry', [
+      ['5111', 80_000, 0],
+      ['911', 0, 80_000],
+    ]),
+  );
   // Thanh lý có lãi 300.000 (711 ghi 1.000.000, 811 ghi 700.000) và thanh lý lỗ 400.000 (711 300.000, 811 700.000).
   made.push(
     await voucher(w, day, 'journalEntry', [
@@ -1010,5 +1017,44 @@ test('"Cách lấy số" nhóm 5: B03 mã 60 gồm tương đương tiền theo 
     await mark({ original_term_months: null });
     await w.knex('payment_ledger_entries').where('voucher_no', prior).del();
     await w.knex('gl_entries').where('voucher_no', prior).del();
+  }
+}, 600_000);
+
+test('"Cách lấy số" mã 01 trực tiếp (TT133): tiền thu có đối ứng 515 cùng chứng từ với 121 vào mã 01, 515 đứng riêng vào mã 25', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const sheet = () => get(w, 'b03', { method: 'direct' });
+  const at = (r: any, code: string): number =>
+    r.rows.some((x: any) => x.referenceCode === code) ? valueOf(r, code) : 0;
+  const base = await sheet();
+  const day = `${YEAR}-12-27`;
+  const made: string[] = [];
+  try {
+    made.push(
+      await voucher(w, day, 'journalEntry', [
+        ['1121', 150_000, 0],
+        ['121', 0, 100_000],
+        ['515', 0, 50_000],
+      ]),
+    );
+    const sold = await sheet();
+    expect(at(sold, 'ms_01') - at(base, 'ms_01')).toBe(150_000);
+    expect(at(sold, 'ms_25') - at(base, 'ms_25')).toBe(0);
+    made.push(
+      await voucher(w, day, 'journalEntry', [
+        ['1121', 40_000, 0],
+        ['515', 0, 40_000],
+      ]),
+    );
+    const interest = await sheet();
+    expect(at(interest, 'ms_01') - at(sold, 'ms_01')).toBe(0);
+    expect(at(interest, 'ms_25') - at(sold, 'ms_25')).toBe(40_000);
+  } finally {
+    for (const no of made) {
+      await w.knex('payment_ledger_entries').where('voucher_no', no).del();
+      await w.knex('gl_entries').where('voucher_no', no).del();
+    }
   }
 }, 600_000);

@@ -151,6 +151,14 @@ export class RunEnv {
   statements = 0;
   /** The accounts a term line could not place for lack of data (account id → amount): the screen warns about them (main column only). */
   readonly termWarnings = new Map<string, number>();
+  /** The accounts that need a classification the company has not given (account id → reason and amount): the screen warns about them. */
+  readonly classWarnings = new Map<
+    string,
+    {
+      reason: 'cashFlowRole' | 'borrowingCost' | 'investmentProperty';
+      amount: number;
+    }
+  >();
   /**
    * Set for the Circular 99 cash flow statements (B03): a voucher flagged as an opening one and dated inside the period is part of the
    * opening cash and is no cash flow, so an opening balance counts it and a movement leaves it out.

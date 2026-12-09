@@ -13,6 +13,15 @@ export const financial = {
     menu: 'Lưu chuyển tiền tệ',
     title: 'Báo cáo lưu chuyển tiền tệ',
   },
+  classificationWarning: {
+    title: 'Một số tài khoản cần công ty phân loại để số lên đúng dòng',
+    cashFlowRole:
+      'Gán vai trò dòng tiền (Đầu tư hoặc Tài chính) cho tài khoản chi tiết này; khi chưa gán, tiền đang vào mã vay (33, 34).',
+    borrowingCost:
+      'Chưa có tài khoản chi tiết nào thuộc nhóm Chi phí đi vay; mở tài khoản chi tiết của 635 cho chi phí đi vay và gán nhóm.',
+    investmentProperty:
+      'Chưa có tài khoản doanh thu hoặc giá vốn nào thuộc nhóm bất động sản đầu tư; mở tài khoản chi tiết và gán nhóm.',
+  },
   termWarning: {
     title: 'Một số khoản chưa chia được ngắn hạn và dài hạn',
     body: 'Các tài khoản này có số dư nhưng chưa khai lịch đến hạn hoặc kỳ hạn gốc, nên mỗi khoản đang nằm ở dòng của nhóm mình. Mở tài khoản trong Kế toán > Danh mục > Tài khoản kế toán và khai kỳ hạn.',

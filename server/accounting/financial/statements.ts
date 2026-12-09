@@ -33,11 +33,7 @@ import {
   type Period,
   type PeriodFilters,
 } from './periods.js';
-import {
-  readBalances,
-  reportSettings,
-  type Bucket,
-} from './read-balances.js';
+import { readBalances, reportSettings, type Bucket } from './read-balances.js';
 
 /**
  * Balance Sheet, Profit and Loss and Cash Flow by the account tree (docs/design/accounting-fields/gd2-bao-cao.md 2, 3, 4; ERPNext
@@ -54,7 +50,8 @@ import {
  * ledger restriction; the cash flow reads the ledger once for every account type instead of once for each.
  */
 
-export interface StatementFilters extends PeriodFilters, DimensionFilters, FinanceBookFilters {
+export interface StatementFilters
+  extends PeriodFilters, DimensionFilters, FinanceBookFilters {
   readonly costCenters?: readonly string[] | undefined;
   readonly showZeroValues?: boolean | undefined;
   readonly selectedView?: 'report' | 'growth' | 'margin' | undefined;
@@ -167,7 +164,8 @@ export async function statementContext(
   const company = (
     await rowsOf(ctx.knex('companies').select('default_currency').limit(1))
   )[0];
-  const currency = ctx.presentation?.currency ?? str(company?.default_currency ?? 'VND');
+  const currency =
+    ctx.presentation?.currency ?? str(company?.default_currency ?? 'VND');
   // A cost centre that does not exist matches nothing (an empty list would mean "no filter").
   const found = filters.costCenters?.length
     ? await costCentersWithChildren(ctx, filters.costCenters)
@@ -910,7 +908,8 @@ export async function grossNetProfit(
       ...grossExpense.rows,
     );
     if (gross) rows.push(gross);
-  } else rows.push(blankRow('section', 'Nothing is included in gross', {}, null));
+  } else
+    rows.push(blankRow('section', 'Nothing is included in gross', {}, null));
   rows.push(...otherIncome.rows, ...otherExpense.rows);
   const net = profit(
     'netProfit',

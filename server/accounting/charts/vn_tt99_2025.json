@@ -478,7 +478,8 @@
             },
             "Nhận ký quỹ, ký cược": {
                 "account_number": "344",
-                "account_category": "TT99-320 Phải trả, phải nộp khác"
+                "account_category": "TT99-320 Phải trả, phải nộp khác",
+                "balance_must_be": "Credit"
             },
             "Thuế thu nhập hoãn lại phải trả": {
                 "account_number": "347",

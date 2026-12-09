@@ -1,4 +1,7 @@
-import { applyFinanceBook, type BookCondition } from '../reports/finance-book.js';
+import {
+  applyFinanceBook,
+  type BookCondition,
+} from '../reports/finance-book.js';
 import type { Knex } from 'knex';
 
 import {
@@ -216,7 +219,8 @@ export async function readBalances(
       bindings.push(bucket.from, bucket.to);
       low = bucket.from;
     }
-    if (bucket.excludeOpening) condition = `(${condition}) AND is_opening = false`;
+    if (bucket.excludeOpening)
+      condition = `(${condition}) AND is_opening = false`;
     if (bucket.openingEntries) {
       condition = `(${condition}) OR (is_opening = true AND posting_date >= ? AND posting_date <= ?)`;
       bindings.push(bucket.openingEntries.from, bucket.openingEntries.to);

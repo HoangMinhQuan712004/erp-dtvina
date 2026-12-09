@@ -336,8 +336,37 @@ export function Tt99Table({
   const missing = (result.warnings ?? []).find(
     (item) => item.code === 'ACCOUNTING_REPORT_MISSING_TERM_DATA',
   );
+  const classify = (result.warnings ?? []).find(
+    (item) => item.code === 'ACCOUNTING_REPORT_MISSING_CLASSIFICATION',
+  );
   return (
     <div data-slot='tt99-table'>
+      {classify && classify.accounts.length > 0 ? (
+        <div
+          data-slot='classification-warning'
+          role='note'
+          className='mb-3 rounded-lg border bg-tone-amber-surface px-3 py-2 text-sm text-tone-amber-foreground print:hidden'
+        >
+          <p className='font-medium'>
+            {t('financial.classificationWarning.title')}
+          </p>
+          <ul className='mt-1 flex flex-col gap-y-0.5'>
+            {classify.accounts.map((account) => (
+              <li key={`${account.id}:${account.reason}`}>
+                <span className='tabular-nums'>
+                  {[account.number, account.name].filter(Boolean).join(' ')}
+                  {': '}
+                  {format.money(account.amount)}
+                </span>
+                {' - '}
+                {t(
+                  `financial.classificationWarning.${account.reason ?? 'cashFlowRole'}`,
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {missing && missing.accounts.length > 0 ? (
         <div
           data-slot='term-warning'

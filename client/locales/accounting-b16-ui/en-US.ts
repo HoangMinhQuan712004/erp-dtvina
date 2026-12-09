@@ -13,6 +13,16 @@ export const financial = {
     menu: 'Cash Flow',
     title: 'Cash Flow',
   },
+  classificationWarning: {
+    title:
+      'Some accounts need a classification for their figures to reach the right line',
+    cashFlowRole:
+      'Set a cash flow role (Investing or Financing) on this detail account; until then its cash goes to the borrowing lines (33, 34).',
+    borrowingCost:
+      'No detail account is placed in the borrowing cost group; open a detail account of 635 for borrowing costs and assign the group.',
+    investmentProperty:
+      'No income or cost account is placed in the investment property group; open a detail account and assign the group.',
+  },
   termWarning: {
     title: 'Some items could not be split into short term and long term',
     body: 'These accounts have a balance but no due schedule or original term, so each stays on the line of its own group. Open the account in Accounting > Catalogs > Accounts and fill its term data.',

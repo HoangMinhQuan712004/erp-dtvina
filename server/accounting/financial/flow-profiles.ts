@@ -55,6 +55,9 @@ export interface FlowProfile {
   readonly loanAccounts: readonly string[];
   /** Counter categories of the disposal gain or loss. */
   readonly disposalCounter: readonly string[];
+  /** Trading securities and the financial income categories: money in with income on the same voucher as a sale of securities is code 01 (guidance of 01: "bán chứng khoán kinh doanh"). */
+  readonly tradingSecurities: readonly string[];
+  readonly financialIncome: readonly string[];
   /** The name of the B02 template whose `ms_50` is the profit before tax. */
   readonly b02Template: string;
   /** The accounts a statutory statement may leave without a category. */
@@ -149,6 +152,8 @@ const TT99_PROFILE: FlowProfile = {
     'TT99-123',
     'TT99-265',
   ],
+  tradingSecurities: ['TT99-121'],
+  financialIncome: ['TT99-B02-22'],
   b02Template: 'TT99 B02-DN Báo cáo kết quả hoạt động kinh doanh',
   unassignedExempt: (number) =>
     !!number && (number === '911' || /^62[1-7]/.test(number)),
@@ -221,6 +226,8 @@ const TT133_PROFILE: FlowProfile = {
     'TT133-253',
     'TT133-123',
   ],
+  tradingSecurities: ['TT133-121'],
+  financialIncome: ['TT133-B02-21'],
   b02Template: 'TT133 B02-DNN Báo cáo kết quả hoạt động kinh doanh',
   unassignedExempt: (number) =>
     !!number && ['911', '611', '631'].includes(number),

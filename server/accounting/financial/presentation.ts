@@ -72,9 +72,9 @@ export async function dimensionRecords(
   const type = await catalogType(connection, registry, group);
   if (!type) return [];
   const table = await tableOf(connection, type.collection);
-  return (await rowsOf(ctx.knex(table).select('id', 'name').orderBy('name'))).map(
-    (row) => ({ id: str(row.id), name: str(row.name ?? row.id) }),
-  );
+  return (
+    await rowsOf(ctx.knex(table).select('id', 'name').orderBy('name'))
+  ).map((row) => ({ id: str(row.id), name: str(row.name ?? row.id) }));
 }
 
 /**
@@ -104,11 +104,9 @@ async function valuesOf(
     const flag = snake(type.tree.groupField);
     query.where(flag, false);
     if (chosen?.length) {
-      const nodes = await nodesOf(
-        ctx.knex,
-        { table, group: flag },
-        [...chosen],
-      );
+      const nodes = await nodesOf(ctx.knex, { table, group: flag }, [
+        ...chosen,
+      ]);
       const spans = [...nodes.values()];
       if (!spans.length) return [];
       query.where(function () {
@@ -267,5 +265,8 @@ export async function withPresentation(
       'presentationCurrency',
     );
   const precision = (await readCurrency(connection, code))?.precision ?? 2;
-  return { ...ctx, presentation: { currency: code, rate: 1 / rate, precision } };
+  return {
+    ...ctx,
+    presentation: { currency: code, rate: 1 / rate, precision },
+  };
 }

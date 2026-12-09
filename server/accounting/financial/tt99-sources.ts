@@ -1405,12 +1405,29 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
             investing: string | null = null,
           ): string | null => {
             if (disposal) return '22';
+            // Income (515) on the voucher of a sale of trading securities is part of what the sale brought in: code 01. Interest and dividends
+            // alone (no trading securities on the voucher) stay on their own line.
+            if (
+              direction === 'in' &&
+              profile.financialIncome.includes(catCode(a) ?? '') &&
+              counter.some((c) =>
+                profile.tradingSecurities.includes(catCode(c.account) ?? ''),
+              )
+            )
+              return '01';
             // Money paid to a supplier for an investing invoice: indicator 21 (Công báo 1581 + 1582 tr. 26, "trả nợ người bán ... mua sắm, đầu tư XDCB").
             if (
               investing &&
               direction === (investing === profile.financialIn ? 'in' : 'out')
             )
               return investing;
+            // 171 (government bond repurchase) is named by the guidance of 23, 24 (the buyer) and of 33, 34 (the seller): the detail account says which
+            // by its cash flow role, investing (23, 24) or financing (33, 34). With no role it stays where the rule table puts it (33, 34).
+            if (a.number?.startsWith('171')) {
+              const repo = termOf(terms, a.id).cashFlowRole;
+              if (repo === 'investing') return direction === 'in' ? '24' : '23';
+              if (repo === 'financing') return direction === 'in' ? '33' : '34';
+            }
             // A preferred share classed as a debt (41112 of Circular 99, 4111 of Circular 133, marked on the account): its money is borrowing, 33 and 34.
             if (termOf(terms, a.id).liabilityClass)
               return direction === 'in' ? '33' : '34';
@@ -1442,6 +1459,18 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
           const follow: number[] = [];
           for (const c of counter) {
             const amount = s * c.net;
+            if (
+              c.account.number?.startsWith('171') &&
+              !termOf(terms, c.account.id).cashFlowRole &&
+              column === env.columns[0]
+            )
+              env.classWarnings.set(c.account.id, {
+                reason: 'cashFlowRole',
+                amount: env.round(
+                  (env.classWarnings.get(c.account.id)?.amount ?? 0) +
+                    Math.abs(amount),
+                ),
+              });
             if (!disposal && isFollower(c.account)) follow.push(amount);
             else
               own.push({
