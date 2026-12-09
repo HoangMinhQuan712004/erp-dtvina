@@ -674,6 +674,18 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
     authorizedAs: 'composite:doc.financeBook',
   },
   {
+    name: 'accountingFinancialNotes',
+    authorizedAs: 'composite:doc.financialNote',
+  },
+  {
+    name: 'accountingFinancialNotesNew',
+    authorizedAs: 'composite:doc.financialNote',
+  },
+  {
+    name: 'accountingFinancialNotesRecord',
+    authorizedAs: 'composite:doc.financialNote',
+  },
+  {
     name: 'accountingAccountingDimensions',
     authorizedAs: 'composite:doc.accountingDimension',
   },

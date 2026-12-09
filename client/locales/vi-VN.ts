@@ -4,6 +4,7 @@ import orgChart from './org-chart/vi-VN.js';
 import * as accountingSettings from './accounting-settings/vi-VN.js';
 import * as accountingControls from './accounting-controls/vi-VN.js';
 import * as accountingDimension from './accounting-dimension/vi-VN.js';
+import * as accountingNotes from './accounting-notes/vi-VN.js';
 import * as accountingB12 from './accounting-b12/vi-VN.js';
 import * as accountingAddE1 from './accounting-add-e1/vi-VN.js';
 import * as accountingAddE3 from './accounting-add-e3/vi-VN.js';
@@ -913,6 +914,7 @@ const viVN: AppResource = {
     },
     ...accountingDimension.catalogScreens,
     ...accountingB12.catalogScreens,
+    ...accountingNotes.catalogScreens,
     ...accountingB14Ui.catalogScreens,
     ...catalogMasters.catalogScreens,
     hints: catalogMasters.catalogHints,
@@ -1473,6 +1475,7 @@ const viVN: AppResource = {
       accountingPeriod: accountingPeriod.catalogType,
       ...accountingDimension.catalogTypes,
       ...accountingB12.catalogTypes,
+      ...accountingNotes.catalogTypes,
       ...accountingB13.catalogTypes,
       ...accountingB14.catalogTypes,
       ...accountingB15.catalogTypes,
@@ -1509,6 +1512,7 @@ const viVN: AppResource = {
       ...accountingB15.catalogFields,
       ...accountingB20.catalogFields,
       ...accountingB12.catalogFields,
+      ...accountingNotes.catalogFields,
       ...accountingAddE1.catalogFields,
       ...accountingAddE4.catalogFields,
       ...catalogMasters.catalogFields,
@@ -1669,6 +1673,7 @@ const viVN: AppResource = {
       ...accountingDimension.catalogOptions,
       ...accountingB15.catalogOptions,
       ...accountingB12.catalogOptions,
+      ...accountingNotes.catalogOptions,
       ...accountingAddE1.catalogOptions,
       ...catalogMasters.catalogOptions,
       statementBasis: {
@@ -3593,6 +3598,7 @@ const viVN: AppResource = {
     repostAccountingLedger: accountingB12.repostAccountingLedger,
     repostPaymentLedger: accountingB12.repostPaymentLedger,
     repostScreen: accountingB12.repostScreen,
+    financialNotes: accountingNotes.screen,
     ledgerMergeScreen: accountingB12.ledgerMergeScreen,
     dunningType: accountingB13.dunningType,
     dunning: accountingB13.dunning,

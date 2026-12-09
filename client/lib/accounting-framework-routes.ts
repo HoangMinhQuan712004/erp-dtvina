@@ -27,6 +27,8 @@ const FRAMEWORK_ROUTES: Readonly<
     'accountingTt133B02Sn',
     'accountingTt133B03',
     'accountingTt133F01',
+    // The Thuyết minh list (catalogs/routes.ts): one page for the three B09 forms, so no FORM_ROUTES entry.
+    'accountingFinancialNotes',
   ]),
 };
 

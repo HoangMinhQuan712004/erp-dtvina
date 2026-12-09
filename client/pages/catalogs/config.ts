@@ -14,6 +14,7 @@ import {
   BookOpenText,
   CalendarClock,
   CalendarRange,
+  NotebookText,
   CalendarSync,
   CalendarX2,
   ClipboardList,
@@ -93,6 +94,7 @@ export type CatalogKey =
   | 'autoRepeat'
   | 'subscriptionPlan'
   | 'subscription'
+  | 'financialNote'
   | 'accountCategory'
   | 'financialReportTemplate'
   | 'currency'
@@ -1064,6 +1066,28 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     keepOnCreateMore: ['parentCostCenter'],
     drawer: 'simple',
   },
+  // The Thuyết minh (B09) of one year: made from the year alone (the rule names it and picks its form), written in its own tab
+  // (client/pages/accounting/notes), never edited as fields.
+  financialNote: {
+    key: 'financialNote',
+    noOwner: true,
+    hideCode: true,
+    icon: NotebookText,
+    columns: [
+      { field: 'name' },
+      { field: 'fiscalYear' },
+      { field: 'noteForm' },
+      { field: 'noteState' },
+    ],
+    hidden: ['finalizedAt', 'finalizedById', 'noteVersion'],
+    filters: ['fiscalYear', 'noteForm', 'noteState'],
+    card: ['fiscalYear', 'noteState'],
+    lockedOnEdit: ['fiscalYear', 'noteForm', 'noteState'],
+    form: [{ rows: ['fiscalYear'] }],
+    defaultSort: '-createdAt',
+    createAs: 'dialog',
+    drawer: 'simple',
+  },
   fiscalYear: {
     key: 'fiscalYear',
     noOwner: true,
@@ -1963,6 +1987,7 @@ export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   account: BookOpenText,
   costCenter: Landmark,
   fiscalYear: CalendarRange,
+  financialNote: NotebookText,
   accountingPeriod: CalendarX2,
   paymentTerm: CalendarClock,
   paymentTermsTemplate: ClipboardList,
@@ -2022,6 +2047,7 @@ export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
     account: 'accounting',
     costCenter: 'accounting',
     fiscalYear: 'accounting',
+    financialNote: 'accounting',
     accountingPeriod: 'accounting',
     paymentTerm: 'accounting',
     paymentTermsTemplate: 'accounting',

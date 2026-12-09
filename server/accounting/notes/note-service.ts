@@ -52,6 +52,8 @@ export interface NoteView {
   /** The rows of the form in order, with the figures; a line made for an account has the key `order/number`. */
   readonly rows: readonly (GridRow & {
     readonly manualCells: readonly boolean[];
+    /** The person who writes the note names this line (the circular leaves its name to them). */
+    readonly typedName: boolean;
   })[];
   /** The typed parts, by the `order` of the part. */
   readonly texts: Readonly<Record<string, string>>;
@@ -225,6 +227,7 @@ export class NoteService {
       rows: rows.map((row) => ({
         ...row,
         manualCells: row.cells.map((cell) => cell.source === 'manual'),
+        typedName: sources[row.row.order]?.typedName === true,
       })),
       texts,
       comparison,

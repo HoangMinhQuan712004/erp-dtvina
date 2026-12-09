@@ -4,6 +4,7 @@ import orgChart from './org-chart/en-US.js';
 import * as accountingSettings from './accounting-settings/en-US.js';
 import * as accountingControls from './accounting-controls/en-US.js';
 import * as accountingDimension from './accounting-dimension/en-US.js';
+import * as accountingNotes from './accounting-notes/en-US.js';
 import * as accountingB12 from './accounting-b12/en-US.js';
 import * as accountingAddE1 from './accounting-add-e1/en-US.js';
 import * as accountingAddE3 from './accounting-add-e3/en-US.js';
@@ -973,6 +974,7 @@ const enUS = {
     },
     ...accountingDimension.catalogScreens,
     ...accountingB12.catalogScreens,
+    ...accountingNotes.catalogScreens,
     ...accountingB14Ui.catalogScreens,
     ...catalogMasters.catalogScreens,
     hints: catalogMasters.catalogHints,
@@ -1543,6 +1545,7 @@ const enUS = {
       accountingPeriod: accountingPeriod.catalogType,
       ...accountingDimension.catalogTypes,
       ...accountingB12.catalogTypes,
+      ...accountingNotes.catalogTypes,
       ...accountingB13.catalogTypes,
       ...accountingB14.catalogTypes,
       ...accountingB15.catalogTypes,
@@ -1579,6 +1582,7 @@ const enUS = {
       ...accountingB15.catalogFields,
       ...accountingB20.catalogFields,
       ...accountingB12.catalogFields,
+      ...accountingNotes.catalogFields,
       ...accountingAddE1.catalogFields,
       ...accountingAddE4.catalogFields,
       ...catalogMasters.catalogFields,
@@ -1738,6 +1742,7 @@ const enUS = {
       ...accountingDimension.catalogOptions,
       ...accountingB15.catalogOptions,
       ...accountingB12.catalogOptions,
+      ...accountingNotes.catalogOptions,
       ...accountingAddE1.catalogOptions,
       ...catalogMasters.catalogOptions,
       statementBasis: {
@@ -3672,6 +3677,7 @@ const enUS = {
     repostAccountingLedger: accountingB12.repostAccountingLedger,
     repostPaymentLedger: accountingB12.repostPaymentLedger,
     repostScreen: accountingB12.repostScreen,
+    financialNotes: accountingNotes.screen,
     ledgerMergeScreen: accountingB12.ledgerMergeScreen,
     dunningType: accountingB13.dunningType,
     dunning: accountingB13.dunning,

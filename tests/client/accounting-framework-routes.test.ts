@@ -36,7 +36,10 @@ describe('the statement pages by accounting regime', () => {
         'accountingTt133B02Sn',
       ].sort(),
     );
-    expect([...frameworkHiddenNames('tt99')].sort()).toEqual([...tt133].sort());
+    // The list of the notes (B09) is one page for the three forms of Circular 133: it leaves the menu with the rest of that circular.
+    expect([...frameworkHiddenNames('tt99')].sort()).toEqual(
+      [...tt133, 'accountingFinancialNotes'].sort(),
+    );
   });
 
   test('a company under Circular 133 sees no Circular 99 page and the other way round, the shared pages stay', () => {

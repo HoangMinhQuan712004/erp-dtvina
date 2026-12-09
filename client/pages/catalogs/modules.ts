@@ -305,9 +305,19 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
         name: 'accountingLocale',
         title: 'catalogs.groups.accountingLocale',
         places: [
-          place('accounting', 'termsAndConditions', 'TermsAndConditions', 'terms-and-conditions'),
+          place(
+            'accounting',
+            'termsAndConditions',
+            'TermsAndConditions',
+            'terms-and-conditions',
+          ),
           place('accounting', 'letterHead', 'LetterHeads', 'letter-heads'),
-          place('accounting', 'printHeading', 'PrintHeadings', 'print-headings'),
+          place(
+            'accounting',
+            'printHeading',
+            'PrintHeadings',
+            'print-headings',
+          ),
           place('accounting', 'language', 'Languages', 'languages'),
           place('accounting', 'country', 'Countries', 'countries'),
         ],
@@ -397,6 +407,14 @@ export const SUBSCRIPTION_PLACE: CatalogPlace = place(
   'subscriptions',
 );
 
+/** The Thuyết minh of a year: its own route sits with the statements of Circular 133 (catalogs/routes.ts), not among the catalogs. */
+export const FINANCIAL_NOTE_PLACE: CatalogPlace = place(
+  'accounting',
+  'financialNote',
+  'FinancialNotes',
+  'reports/financial-notes',
+);
+
 /** The places of the catalogs switched on and usable, in menu order. */
 export const CATALOG_PLACES: readonly CatalogPlace[] = [
   ...CATALOG_MODULES.flatMap((module) =>
@@ -404,6 +422,7 @@ export const CATALOG_PLACES: readonly CatalogPlace[] = [
   ),
   AUTO_REPEAT_PLACE,
   SUBSCRIPTION_PLACE,
+  FINANCIAL_NOTE_PLACE,
   MAINTENANCE_TEAM_PLACE,
   ASSET_MAINTENANCE_PLACE,
 ].filter((item) => {
