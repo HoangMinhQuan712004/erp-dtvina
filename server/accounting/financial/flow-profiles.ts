@@ -1,0 +1,209 @@
+import type { AccountNode } from '../reports/shared.js';
+import { z } from 'zod';
+
+/**
+ * What the direct cash-flow reading (`cashDirect`), the investing payables and the disposal gain or loss need to know about a regime: the
+ * category codes that name the cash, the investing assets, the supplier payables and the disposals, and the rule table that puts a
+ * counter account of a cash voucher into an indicator of the B03 statement. Circular 99 (`tt99`) is what the application always did and is
+ * kept word for word (it is the default of every source, so a template saved before the second regime is read as before); Circular 133
+ * (`tt133`) names its own categories (`TT133-<code>`, scripts/circulars/tt133_categories.py) and its own indicators of B03-DNN.
+ */
+export interface FlowRule {
+  readonly indicator: string;
+  readonly direction: 'in' | 'out';
+  readonly categories?: readonly string[];
+  readonly accounts?: readonly string[];
+}
+const r = (
+  indicator: string,
+  direction: 'in' | 'out',
+  categories: string[] = [],
+  accounts: string[] = [],
+): FlowRule => ({ indicator, direction, categories, accounts });
+
+export interface FlowProfile {
+  readonly key: 'tt99' | 'tt133';
+  /** The categories of the cash and bank accounts (by code). */
+  readonly cash: readonly string[];
+  readonly rules: readonly FlowRule[];
+  /** A voucher that has one of these on the counter side, money in: the whole voucher is a disposal. */
+  readonly disposalCategories: readonly string[];
+  /** Tax and discount lines follow the goods line of their voucher. */
+  readonly followerCategories: readonly string[];
+  /** A counter account that follows the goods line though its category is not a follower category. */
+  readonly isTaxFollower: (
+    code: string | null,
+    account: AccountNode,
+  ) => boolean;
+  /** The category of the supplier payables, and of the assets a payable may buy as an investment. */
+  readonly supplierPayable: string;
+  readonly investingAssets: readonly string[];
+  /** Counter categories of the disposal gain or loss. */
+  readonly disposalCounter: readonly string[];
+  /** The name of the B02 template whose `ms_50` is the profit before tax. */
+  readonly b02Template: string;
+  /** The accounts a statutory statement may leave without a category. */
+  readonly unassignedExempt: (number: string | null) => boolean;
+}
+
+const TT99_FLOW_RULES: readonly FlowRule[] = [
+  r('01', 'in', [
+    'TT99-131',
+    'TT99-B02-01',
+    'TT99-121',
+    'TT99-319',
+    'TT99-318',
+  ]),
+  r('02', 'out', [
+    'TT99-311',
+    'TT99-141',
+    'TT99-162',
+    'TT99-B02-11',
+    'TT99-B02-25',
+    'TT99-B02-26',
+    'TT99-121',
+    'TT99-316',
+    'TT99-322',
+  ]),
+  r('03', 'out', ['TT99-315']),
+  r('04', 'out', ['TT99-B02-23', 'TT99-B02-24', 'TT99-B03LV']),
+  r('05', 'out', [], ['3334']),
+  r('06', 'in', [
+    'TT99-B02-31',
+    'TT99-162',
+    'TT99-163',
+    'TT99-135',
+    'TT99-320',
+    'TT99-323',
+    'TT99-344',
+  ]),
+  r('07', 'out', [
+    'TT99-B02-32',
+    'TT99-314',
+    'TT99-135',
+    'TT99-323',
+    'TT99-344',
+  ]),
+  r('21', 'out', [
+    'TT99-222',
+    'TT99-225',
+    'TT99-228',
+    'TT99-241',
+    'TT99-252',
+    'TT99-232',
+    'TT99-234',
+    'TT99-236',
+    'TT99-237',
+    'TT99-B03DT',
+  ]),
+  r('23', 'out', ['TT99-123', 'TT99-125', 'TT99-265', 'TT99-164']),
+  r('24', 'in', ['TT99-123', 'TT99-125', 'TT99-265', 'TT99-164']),
+  r('25', 'out', ['TT99-261', 'TT99-262', 'TT99-263']),
+  r('26', 'in', ['TT99-261', 'TT99-262', 'TT99-263']),
+  r('27', 'in', ['TT99-B02-22']),
+  r('31', 'in', ['TT99-411a', 'TT99-411b', 'TT99-412', 'TT99-414']),
+  r('32', 'out', ['TT99-411a', 'TT99-411b', 'TT99-415', 'TT99-412']),
+  r('33', 'in', ['TT99-321', 'TT99-339', 'TT99-340', 'TT99-341']),
+  r('34', 'out', [], ['3411', '3431']),
+  r('35', 'out', [], ['3412']),
+  r('36', 'out', ['TT99-420a', 'TT99-420b', 'TT99-313']),
+];
+
+const TT99_PROFILE: FlowProfile = {
+  key: 'tt99',
+  cash: ['TT99-111', 'TT99-112'],
+  rules: TT99_FLOW_RULES,
+  disposalCategories: ['TT99-222', 'TT99-225', 'TT99-228', 'TT99-241'],
+  followerCategories: ['TT99-162', 'TT99-B02-02'],
+  isTaxFollower: (code, account) =>
+    code === 'TT99-314' && !!account.number?.startsWith('3331'),
+  supplierPayable: 'TT99-311',
+  investingAssets: ['TT99-222', 'TT99-228', 'TT99-241', 'TT99-252'],
+  disposalCounter: [
+    'TT99-222',
+    'TT99-225',
+    'TT99-228',
+    'TT99-241',
+    'TT99-261',
+    'TT99-262',
+    'TT99-263',
+    'TT99-123',
+    'TT99-265',
+  ],
+  b02Template: 'TT99 B02-DN Báo cáo kết quả hoạt động kinh doanh',
+  unassignedExempt: (number) =>
+    !!number && (number === '911' || /^62[1-7]/.test(number)),
+};
+
+// Circular 133: B03-DNN indicators (01 to 07, 21 to 25, 31 to 35) by the counter account of the cash voucher. Guidance of Điều 81 mục 2.4.
+// What no rule names is the rest of the operating cash (06 in, 07 out), as for Circular 99.
+const TT133_FLOW_RULES: readonly FlowRule[] = [
+  r('01', 'in', ['TT133-131', 'TT133-B02-01', 'TT133-121'], ['3387']),
+  r(
+    '02',
+    'out',
+    [
+      'TT133-411',
+      'TT133-141',
+      'TT133-151',
+      'TT133-B02-11',
+      'TT133-B02-24',
+      'TT133-121',
+    ],
+    ['335'],
+  ),
+  r('03', 'out', ['TT133-414']),
+  r('04', 'out', ['TT133-B02-22', 'TT133-B02-23', 'TT133-B03LV']),
+  r('05', 'out', [], ['3334']),
+  r('06', 'in', ['TT133-B02-31', 'TT133-151', 'TT133-133', 'TT133-134']),
+  r('07', 'out', [
+    'TT133-B02-32',
+    'TT133-413',
+    'TT133-415',
+    'TT133-417',
+    'TT133-418',
+    'TT133-427',
+    'TT133-133',
+    'TT133-134',
+    'TT133-426',
+  ]),
+  r('21', 'out', ['TT133-221', 'TT133-231', 'TT133-240', 'TT133-B03DT']),
+  r('23', 'out', ['TT133-123', 'TT133-251', 'TT133-253']),
+  r('24', 'in', ['TT133-123', 'TT133-251', 'TT133-253']),
+  r('25', 'in', ['TT133-B02-21']),
+  r('31', 'in', ['TT133-511', 'TT133-512', 'TT133-513']),
+  r('32', 'out', ['TT133-511', 'TT133-512', 'TT133-514']),
+  r('33', 'in', ['TT133-416', 'TT133-425', 'TT133-B03TC']),
+  r('34', 'out', ['TT133-416', 'TT133-425']),
+  r('35', 'out', ['TT133-517a', 'TT133-517b']),
+];
+
+const TT133_PROFILE: FlowProfile = {
+  key: 'tt133',
+  cash: ['TT133-110'],
+  rules: TT133_FLOW_RULES,
+  disposalCategories: ['TT133-221', 'TT133-231'],
+  followerCategories: ['TT133-151'],
+  isTaxFollower: (code, account) =>
+    code === 'TT133-413' && !!account.number?.startsWith('3331'),
+  supplierPayable: 'TT133-411',
+  investingAssets: ['TT133-221', 'TT133-231', 'TT133-240'],
+  disposalCounter: [
+    'TT133-221',
+    'TT133-231',
+    'TT133-251',
+    'TT133-253',
+    'TT133-123',
+  ],
+  b02Template: 'TT133 B02-DNN Báo cáo kết quả hoạt động kinh doanh',
+  unassignedExempt: (number) =>
+    !!number && ['911', '611', '631'].includes(number),
+};
+
+export const FLOW_PROFILES: Readonly<Record<'tt99' | 'tt133', FlowProfile>> = {
+  tt99: TT99_PROFILE,
+  tt133: TT133_PROFILE,
+};
+
+/** The parameter every regime-dependent source takes; absent means Circular 99 (what a template saved before Circular 133 says). */
+export const frameworkParam = z.enum(['tt99', 'tt133']).default('tt99');

@@ -20,7 +20,10 @@ import {
   TEMPLATE_TYPE,
   templateRules,
 } from '../accounting/financial/template.js';
-import { TT99_SOURCES } from '../accounting/financial/tt99-sources.js';
+import {
+  FS_SOURCES,
+  TT99_SOURCES,
+} from '../accounting/financial/tt99-sources.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 
@@ -41,6 +44,8 @@ export default class AccountingFinancialProvider extends ServiceProvider<Applica
     container.singleton(reportSourceRegistryToken, () => {
       const registry = createSourceRegistry();
       for (const source of TT99_SOURCES) registry.add(source);
+      // The neutral names of the same nine sources (Circular 133 and every later regime use these).
+      for (const source of FS_SOURCES) registry.add(source);
       return registry;
     });
     container.singleton(

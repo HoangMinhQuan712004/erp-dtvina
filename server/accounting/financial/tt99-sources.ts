@@ -17,6 +17,11 @@ import {
   type MovementVariant,
 } from './movement-batch.js';
 import { addMonthsText } from './periods.js';
+import {
+  FLOW_PROFILES,
+  frameworkParam,
+  type FlowProfile,
+} from './flow-profiles.js';
 import type {
   CustomSource,
   EngineColumn,
@@ -431,7 +436,6 @@ export const unclosedProfit: CustomSource<z.infer<typeof unclosedSchema>> = {
   drill: () => null,
 };
 
-
 /**
  * Supplier payables of the investing activity (B03 guidance, Công báo 1581 + 1582 tr. 25 đến 26, indicator 21 "Tiền chi để mua sắm, xây dựng
  * TSCĐ và các tài sản dài hạn khác"): the indicator "phản ánh ... số tiền đã trả để trả nợ người bán trong kỳ liên quan trực tiếp tới việc mua sắm,
@@ -442,8 +446,6 @@ export const unclosedProfit: CustomSource<z.infer<typeof unclosedSchema>> = {
  * it (`against_voucher` of the ledger line is that voucher). The company that keeps a detail account group for it (category TT99-B03DT) keeps
  * working as before, through `excludeCategories`. Not decided here: an advance to a supplier that names no voucher (it stays operating), and 242.
  */
-const INVESTING_ASSET_CATEGORIES = ['TT99-222', 'TT99-228', 'TT99-241', 'TT99-252'];
-const SUPPLIER_PAYABLE_CATEGORY = 'TT99-311';
 
 const voucherKey = (type: unknown, no: unknown): string =>
   `${str(type)}\u0000${str(no)}`;
@@ -452,18 +454,19 @@ const voucherKey = (type: unknown, no: unknown): string =>
 async function investingInvoices(
   env: RunEnv,
   upTo: string,
+  profile: FlowProfile,
 ): Promise<Set<string>> {
-  return env.once(`investingInvoices:${upTo}`, async () => {
+  return env.once(`investingInvoices:${profile.key}:${upTo}`, async () => {
     const categoryOf = (a: AccountNode): string | null =>
       (env.categories.get(a.id) ?? '').split(' ')[0] || null;
     const assets = env.accounts
       .filter(
         (a) =>
-          !a.isGroup && INVESTING_ASSET_CATEGORIES.includes(categoryOf(a) ?? ''),
+          !a.isGroup && profile.investingAssets.includes(categoryOf(a) ?? ''),
       )
       .map((a) => a.id);
     const payables = env.accounts
-      .filter((a) => !a.isGroup && categoryOf(a) === SUPPLIER_PAYABLE_CATEGORY)
+      .filter((a) => !a.isGroup && categoryOf(a) === profile.supplierPayable)
       .map((a) => a.id);
     if (!assets.length || !payables.length) return new Set<string>();
     env.statements += 1;
@@ -496,19 +499,27 @@ async function investingPayableMovement(
   env: RunEnv,
   accounts: readonly AccountNode[],
   column: EngineColumn,
+  profile: FlowProfile,
 ): Promise<{ debit: number; credit: number }> {
   const ids = accounts
     .filter(
-      (a) => (env.categories.get(a.id) ?? '').split(' ')[0] === SUPPLIER_PAYABLE_CATEGORY,
+      (a) =>
+        (env.categories.get(a.id) ?? '').split(' ')[0] ===
+        profile.supplierPayable,
     )
     .map((a) => a.id);
-  const invoices = await investingInvoices(env, column.to);
+  const invoices = await investingInvoices(env, column.to, profile);
   if (!ids.length || !invoices.size) return { debit: 0, credit: 0 };
   env.statements += 1;
   const rows = await rowsOf(
     env.ctx
       .knex(GL)
-      .select('voucher_type', 'voucher_no', 'against_voucher_type', 'against_voucher')
+      .select(
+        'voucher_type',
+        'voucher_no',
+        'against_voucher_type',
+        'against_voucher',
+      )
       .sum({ d: 'debit', c: 'credit' })
       .where('is_cancelled', false)
       .where('is_opening', false)
@@ -516,7 +527,12 @@ async function investingPayableMovement(
       .where('posting_date', '>=', column.from)
       .where('posting_date', '<=', column.to)
       .whereIn('account', ids)
-      .groupBy('voucher_type', 'voucher_no', 'against_voucher_type', 'against_voucher'),
+      .groupBy(
+        'voucher_type',
+        'voucher_no',
+        'against_voucher_type',
+        'against_voucher',
+      ),
   );
   let debit = 0;
   let credit = 0;
@@ -541,6 +557,8 @@ const accountMovementSchema = z.object({
   counterRoot: z.enum(['expense', 'income']).optional(),
   /** Leave out the supplier-payable lines of investing invoices (see {@link investingInvoices}). */
   excludeInvestingPayables: z.boolean().default(false),
+  /** Which regime's category codes name the investing assets and the supplier payables. */
+  framework: frameworkParam,
 });
 const moveVariant = (
   env: RunEnv,
@@ -583,7 +601,12 @@ export const accountMovement: CustomSource<
         credit += row?.[`c_${column.key}`] ?? 0;
       }
       if (params.excludeInvestingPayables) {
-        const investing = await investingPayableMovement(env, accounts, column);
+        const investing = await investingPayableMovement(
+          env,
+          accounts,
+          column,
+          FLOW_PROFILES[params.framework],
+        );
         debit -= investing.debit;
         credit -= investing.credit;
       }
@@ -611,108 +634,23 @@ export const accountMovement: CustomSource<
   },
 };
 
-/**
- * 6.4.3 and 6.5.6 `tt99.cashDirect`. The rule table by direction (`in`: money came in, `out`: money went out). A category is named by
- * its code (`TT99-131`); an account rule by its number and wins over the category of that account.
- */
-interface FlowRule {
-  readonly indicator: string;
-  readonly direction: 'in' | 'out';
-  readonly categories?: readonly string[];
-  readonly accounts?: readonly string[];
-}
-const r = (
-  indicator: string,
-  direction: 'in' | 'out',
-  categories: string[] = [],
-  accounts: string[] = [],
-): FlowRule => ({ indicator, direction, categories, accounts });
-const FLOW_RULES: readonly FlowRule[] = [
-  r('01', 'in', [
-    'TT99-131',
-    'TT99-B02-01',
-    'TT99-121',
-    'TT99-319',
-    'TT99-318',
-  ]),
-  r('02', 'out', [
-    'TT99-311',
-    'TT99-141',
-    'TT99-162',
-    'TT99-B02-11',
-    'TT99-B02-25',
-    'TT99-B02-26',
-    'TT99-121',
-    'TT99-316',
-    'TT99-322',
-  ]),
-  r('03', 'out', ['TT99-315']),
-  r('04', 'out', ['TT99-B02-23', 'TT99-B02-24', 'TT99-B03LV']),
-  r('05', 'out', [], ['3334']),
-  r('06', 'in', [
-    'TT99-B02-31',
-    'TT99-162',
-    'TT99-163',
-    'TT99-135',
-    'TT99-320',
-    'TT99-323',
-    'TT99-344',
-  ]),
-  r('07', 'out', [
-    'TT99-B02-32',
-    'TT99-314',
-    'TT99-135',
-    'TT99-323',
-    'TT99-344',
-  ]),
-  r('21', 'out', [
-    'TT99-222',
-    'TT99-225',
-    'TT99-228',
-    'TT99-241',
-    'TT99-252',
-    'TT99-232',
-    'TT99-234',
-    'TT99-236',
-    'TT99-237',
-    'TT99-B03DT',
-  ]),
-  r('23', 'out', ['TT99-123', 'TT99-125', 'TT99-265', 'TT99-164']),
-  r('24', 'in', ['TT99-123', 'TT99-125', 'TT99-265', 'TT99-164']),
-  r('25', 'out', ['TT99-261', 'TT99-262', 'TT99-263']),
-  r('26', 'in', ['TT99-261', 'TT99-262', 'TT99-263']),
-  r('27', 'in', ['TT99-B02-22']),
-  r('31', 'in', ['TT99-411a', 'TT99-411b', 'TT99-412', 'TT99-414']),
-  r('32', 'out', ['TT99-411a', 'TT99-411b', 'TT99-415', 'TT99-412']),
-  r('33', 'in', ['TT99-321', 'TT99-339', 'TT99-340', 'TT99-341']),
-  r('34', 'out', [], ['3411', '3431']),
-  r('35', 'out', [], ['3412']),
-  r('36', 'out', ['TT99-420a', 'TT99-420b', 'TT99-313']),
-];
-/** A voucher that has one of these on the counter side, money in: the whole voucher is a disposal (indicator 22). */
-const DISPOSAL_CATEGORIES = ['TT99-222', 'TT99-225', 'TT99-228', 'TT99-241'];
-/** Tax and discount lines follow the goods line of their voucher (6.4.3, rule 1). */
-const FOLLOWER_CATEGORIES = ['TT99-162', 'TT99-B02-02'];
-
 const codeOf = (category: string | null): string | null =>
   category ? category.split(' ')[0] : null;
 
-export const CASH_CATEGORIES = ['TT99-111', 'TT99-112'];
-
 const cashDirectSchema = z.object({
   indicator: z.string().regex(/^(\d{2}|unclassified)$/),
+  framework: frameworkParam,
 });
 export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
   name: 'tt99.cashDirect',
   schema: cashDirectSchema,
   async compute(env, params) {
-    const result = await env.once('cashDirect', async () => {
+    const profile = FLOW_PROFILES[params.framework];
+    const result = await env.once(`cashDirect:${profile.key}`, async () => {
       const cash = env.accounts.filter(
         (a) =>
           !a.isGroup &&
-          CASH_CATEGORIES.includes(
-            codeOf(env.categories.get(a.id) ?? null) ?? '',
-          ),
+          profile.cash.includes(codeOf(env.categories.get(a.id) ?? null) ?? ''),
       );
       const cashIds = new Set(cash.map((a) => a.id));
       const perColumn: Record<
@@ -754,7 +692,7 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
           )
           .orderBy(['g.voucher_type', 'g.voucher_no']);
         const lines = await rowsOf(query);
-        const investing = await investingInvoices(env, column.to);
+        const investing = await investingInvoices(env, column.to, profile);
         const byVoucher = new Map<string, typeof lines>();
         for (const line of lines) {
           const id = `${str(line.voucher_type)}\u0000${str(line.voucher_no)}`;
@@ -785,7 +723,7 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
                     voucherKey(line.against_voucher_type, line.against_voucher),
                   ) &&
                   codeOf(env.categories.get(account.id) ?? null) ===
-                    SUPPLIER_PAYABLE_CATEGORY,
+                    profile.supplierPayable,
               });
           }
           if (!counter.length || Math.abs(cashNet) < 0.5 / 10 ** env.precision)
@@ -797,11 +735,11 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
           const disposal =
             direction === 'in' &&
             counter.some((c) =>
-              DISPOSAL_CATEGORIES.includes(catCode(c.account) ?? ''),
+              profile.disposalCategories.includes(catCode(c.account) ?? ''),
             );
           const isFollower = (a: AccountNode): boolean =>
-            FOLLOWER_CATEGORIES.includes(catCode(a) ?? '') ||
-            (catCode(a) === 'TT99-314' && !!a.number?.startsWith('3331'));
+            profile.followerCategories.includes(catCode(a) ?? '') ||
+            profile.isTaxFollower(catCode(a), a);
           const indicatorOf = (
             a: AccountNode,
             investing = false,
@@ -809,7 +747,7 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
             if (disposal) return '22';
             // Money paid to a supplier for an investing invoice: indicator 21 (Công báo 1581 + 1582 tr. 26, "trả nợ người bán ... mua sắm, đầu tư XDCB").
             if (investing && direction === 'out') return '21';
-            for (const rule of FLOW_RULES)
+            for (const rule of profile.rules)
               if (
                 rule.direction === direction &&
                 rule.accounts?.some((n) => a.number?.startsWith(n))
@@ -817,7 +755,7 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
                 return rule.indicator;
             const code = catCode(a);
             if (code)
-              for (const rule of FLOW_RULES)
+              for (const rule of profile.rules)
                 if (
                   rule.direction === direction &&
                   rule.categories?.includes(code)
@@ -834,7 +772,11 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
           for (const c of counter) {
             const amount = s * c.net;
             if (!disposal && isFollower(c.account)) follow.push(amount);
-            else own.push({ indicator: indicatorOf(c.account, c.investing), amount });
+            else
+              own.push({
+                indicator: indicatorOf(c.account, c.investing),
+                amount,
+              });
           }
           let followTotal = follow.reduce((a, b) => a + b, 0);
           // A follower with no goods line to follow is classified by itself.
@@ -1020,27 +962,16 @@ export const fxRevaluation: CustomSource<z.infer<typeof fxSchema>> = {
 };
 
 /** 6.5.7 `tt99.disposalGainLoss`. */
-const disposalSchema = z.object({});
-const DISPOSAL_COUNTER = [
-  'TT99-222',
-  'TT99-225',
-  'TT99-228',
-  'TT99-241',
-  'TT99-261',
-  'TT99-262',
-  'TT99-263',
-  'TT99-123',
-  'TT99-265',
-];
+const disposalSchema = z.object({ framework: frameworkParam });
 export const disposalGainLoss: CustomSource<z.infer<typeof disposalSchema>> = {
   name: 'tt99.disposalGainLoss',
   schema: disposalSchema,
-  async compute(env) {
+  async compute(env, params) {
     const counterIds = env.accounts
       .filter(
         (a) =>
           !a.isGroup &&
-          DISPOSAL_COUNTER.includes(
+          FLOW_PROFILES[params.framework].disposalCounter.includes(
             codeOf(env.categories.get(a.id) ?? null) ?? '',
           ),
       )
@@ -1083,13 +1014,14 @@ export const disposalGainLoss: CustomSource<z.infer<typeof disposalSchema>> = {
 };
 
 /** 6.5.7 `tt99.profitBeforeTax`: `ms_50` of B02 for the same columns. */
-const pbtSchema = z.object({});
-export const B02_TEMPLATE = 'TT99 B02-DN Báo cáo kết quả hoạt động kinh doanh';
+const pbtSchema = z.object({ framework: frameworkParam });
 export const profitBeforeTax: CustomSource<z.infer<typeof pbtSchema>> = {
   name: 'tt99.profitBeforeTax',
   schema: pbtSchema,
-  async compute(env) {
-    const values = await env.otherTemplate(B02_TEMPLATE);
+  async compute(env, params) {
+    const values = await env.otherTemplate(
+      FLOW_PROFILES[params.framework].b02Template,
+    );
     const out: Record<string, SourceValue> = {};
     for (const column of env.columns)
       out[column.key] = { value: env.round(values[column.key] ?? 0) };
@@ -1110,7 +1042,20 @@ export const TT99_SOURCES: readonly CustomSource<never>[] = [
   profitBeforeTax,
 ] as unknown as readonly CustomSource<never>[];
 
-/** Kept for the engine's check of accounts without a category: the numbers a statement may leave unassigned. */
-export const UNASSIGNED_EXEMPT = (number: string | null): boolean =>
-  !!number &&
-  (number === '911' || /^62[1-7]/.test(number));
+/**
+ * The names the nine sources are registered under: `tt99.*` (what the templates of Circular 99 and every template already saved say) and the
+ * neutral `fs.*` (docs/design/accounting-fields/tt133.md 6.1), the same code under both names. The sources that depend on the regime take a
+ * `framework` parameter whose default is `tt99`, so a `tt99.X` call reads exactly as it did before the second regime.
+ */
+export const FS_SOURCES: readonly CustomSource<never>[] = (
+  TT99_SOURCES as readonly CustomSource<unknown>[]
+).map((source) => ({
+  ...source,
+  name: source.name.replace(/^tt99\./u, 'fs.'),
+})) as unknown as readonly CustomSource<never>[];
+
+/** The accounts a statutory statement may leave without a category (the engine's check), by regime. */
+export const unassignedExempt = (
+  framework: 'tt99' | 'tt133',
+  number: string | null,
+): boolean => FLOW_PROFILES[framework].unassignedExempt(number);

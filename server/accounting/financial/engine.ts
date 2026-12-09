@@ -1,4 +1,3 @@
-
 import { precisionOf, roundTo } from '../posting-math.js';
 import {
   ReportError,
@@ -37,7 +36,7 @@ import {
   type TemplateRowSeed,
   type ValueType,
 } from './template-types.js';
-import { UNASSIGNED_EXEMPT } from './tt99-sources.js';
+import { unassignedExempt } from './tt99-sources.js';
 import {
   matches,
   parseFilter,
@@ -347,7 +346,7 @@ async function core(
       return out;
     },
   );
-  env.cashFlow = template.name.startsWith('TT99 B03');
+  env.cashFlow = /^TT(99|133) B03/u.test(template.name);
   const accumulated =
     template.columnLayout === 'period' && filters.accumulatedValues === true;
   const precision = scope.precision;
@@ -445,7 +444,12 @@ async function core(
   for (const { source, params } of calls) source.plan?.(env, params);
   for (const { source, params } of calls) source.start?.(env, params);
   // A statutory statement ends by looking for the accounts that hold a balance and no category (`unassigned`): asked now with the rest.
-  if (calls.some(({ source }) => source.name.startsWith('tt99.'))) {
+  if (
+    calls.some(
+      ({ source }) =>
+        source.name.startsWith('tt99.') || source.name.startsWith('fs.'),
+    )
+  ) {
     const main = columns[0];
     env.balances('closing', 'dropExceptHeads', [main]).catch(() => undefined);
     env.balances('movement', 'drop', [main]).catch(() => undefined);
@@ -533,7 +537,10 @@ async function unassigned(
     if (
       account.isGroup ||
       env.categories.get(account.id) ||
-      UNASSIGNED_EXEMPT(account.number)
+      unassignedExempt(
+        run.template.name.startsWith('TT133') ? 'tt133' : 'tt99',
+        account.number,
+      )
     )
       continue;
     const balanceSheet = ['asset', 'liability', 'equity'].includes(
@@ -708,7 +715,13 @@ export async function runTemplate(
     })),
   };
   const warnings: TemplateResult['warnings'][number][] = [];
-  if (template.rows.some((row) => row.calculationFormula?.includes('"tt99.'))) {
+  if (
+    template.rows.some(
+      (row) =>
+        row.calculationFormula?.includes('"tt99.') ||
+        row.calculationFormula?.includes('"fs.'),
+    )
+  ) {
     const accounts = await unassigned(run);
     if (accounts.length)
       warnings.push({
@@ -718,10 +731,9 @@ export async function runTemplate(
   }
   // The temporary opening account (type Temporary, 3388 in Circular 99) is a real liability of the circular's chart: its balance sits in
   // indicator 320 and B01 balances with it, so no warning is made here. The tool "Công nợ đầu kỳ" tells the user how much is left on it.
-  const unsupported = [
-    'presentationCurrency',
-    'groupByDimension',
-  ].filter((key) => (filters as Record<string, unknown>)[key] !== undefined);
+  const unsupported = ['presentationCurrency', 'groupByDimension'].filter(
+    (key) => (filters as Record<string, unknown>)[key] !== undefined,
+  );
   return {
     report: 'financialStatement',
     template: {
