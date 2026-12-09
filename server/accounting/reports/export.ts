@@ -71,6 +71,10 @@ export const REPORT_KEYS = [
   'tt99b01',
   'tt99b02',
   'tt99b03',
+  'tt133b01a',
+  'tt133b01b',
+  'tt133b02',
+  'tt133b03',
   'grossNet',
   'financialStatement',
   'dayBook',
@@ -140,8 +144,9 @@ export interface ReportExporterDeps {
   ) => Promise<RunResult>;
   /** The name of the statutory template and the seeding of the Thông tư 99 set the first time it is asked for. */
   readonly statutory: (
-    report: 'b01' | 'b02' | 'b03',
+    report: 'b01' | 'b01a' | 'b01b' | 'b02' | 'b03',
     method: 'indirect' | 'direct',
+    framework?: 'tt99' | 'tt133',
   ) => Promise<string>;
   /** The connection the bank and budget reports read through. */
   readonly connection: () => DatabaseConnection;
@@ -326,11 +331,22 @@ export class AccountingReportExporter implements ReportExporter {
         );
       case 'tt99b01':
       case 'tt99b02':
-      case 'tt99b03': {
-        const which = request.report.slice(4) as 'b01' | 'b02' | 'b03';
+      case 'tt99b03':
+      case 'tt133b01a':
+      case 'tt133b01b':
+      case 'tt133b02':
+      case 'tt133b03': {
+        const framework = request.report.startsWith('tt133') ? 'tt133' : 'tt99';
+        const which = request.report.slice(framework.length) as
+          | 'b01'
+          | 'b01a'
+          | 'b01b'
+          | 'b02'
+          | 'b03';
         const name = await this.deps.statutory(
           which,
           request.method ?? 'indirect',
+          framework,
         );
         const result = await this.deps.compute(
           'financialStatement',

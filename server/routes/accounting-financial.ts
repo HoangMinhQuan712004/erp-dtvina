@@ -442,6 +442,31 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
     );
 
     router.get(
+      '/accounting/financial/framework',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'The accounting regime of the company',
+        description:
+          'Which circular the company keeps its books under, read from its chart of accounts: `tt99` (Thông tư 99/2025) or `tt133` (Thông tư 133/2016). Any signed-in person may read it: it only decides which set of statements the menu shows.',
+        operationId: 'getAccountingFramework',
+        responses: {
+          '200': dataResponse(
+            z.object({ framework: z.enum(['tt99', 'tt133']) }),
+          ),
+          ...errors,
+        },
+      }),
+      async (context) => {
+        const company = await readCompany(connection());
+        return context.json({
+          data: { framework: accountingFramework(company.chartOfAccounts) },
+        });
+      },
+    );
+
+    router.get(
       '/accounting/financial/sources',
       auth.required(),
       authz.middleware(),

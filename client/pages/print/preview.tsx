@@ -101,7 +101,7 @@ export function TemplatePreview({
     const target: PrintTarget = {
       kind: 'report',
       report: template.targetKey as Extract<PrintTarget, { kind: 'report' }>['report'],
-      ...(template.targetKey === 'tt99.b03' && template.whenValue
+      ...((template.targetKey === 'tt99.b03' || template.targetKey === 'tt133.b03') && template.whenValue
         ? { method: template.whenValue as 'indirect' | 'direct' }
         : {}),
       filters: {},

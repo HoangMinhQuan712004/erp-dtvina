@@ -19,9 +19,9 @@ import { z } from 'zod';
 
 import { reportRunServiceToken } from '../accounting/financial/runs.js';
 import {
-  seedTt99,
-  statutoryTemplateName,
-} from '../accounting/financial/template.js';
+  companyFramework,
+  statutoryFor,
+} from '../accounting/financial/statutory.js';
 import { dimensionRecords } from '../accounting/financial/presentation.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import {
@@ -316,18 +316,20 @@ export const accountingReportsB16Routes: AppApiRouteContribution<Application> =
       'runFinancialRatios',
       RatioBody,
       async (body) => {
-        await connection().transaction((tx) => seedTt99(tx, null));
         const ctx = await context();
         const runs = app.container.resolve(reportRunServiceToken);
+        const framework = await companyFramework(connection());
         return financialRatios(
           ctx,
-          (report, filters) =>
+          async (report, filters) =>
             runs.compute(
               'financialStatement',
-              statutoryTemplateName(report, 'indirect'),
+              // The balance sheet and the results of the regime the company keeps its books under (`B01b` for Circular 133).
+              await statutoryFor(connection(), report, 'indirect'),
               filters,
             ) as never,
           body,
+          framework,
         );
       },
     );

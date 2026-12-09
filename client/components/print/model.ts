@@ -27,7 +27,9 @@ export const PRINT_LANGUAGES = ['en-US', 'vi-VN', 'zh-CN'] as const;
 export type PrintLanguage = (typeof PRINT_LANGUAGES)[number];
 
 /** A language code of the interface (`en-US`, `vi`, `zh-CN`) as one of the three a print has words for. */
-export function toPrintLanguage(code: string | undefined): PrintLanguage | undefined {
+export function toPrintLanguage(
+  code: string | undefined,
+): PrintLanguage | undefined {
   const head = (code ?? '').toLowerCase().split(/[-_]/u)[0];
   if (head === 'en') return 'en-US';
   if (head === 'vi') return 'vi-VN';
@@ -87,6 +89,11 @@ export type PrintTarget =
         | 'tt99.b01'
         | 'tt99.b02'
         | 'tt99.b03'
+        | 'tt133.b01a'
+        | 'tt133.b01b'
+        | 'tt133.b02'
+        | 'tt133.b03'
+        | 'tt133.f01'
         | 'balanceSheet'
         | 'profitAndLoss'
         | 'cashFlow';
@@ -100,18 +107,22 @@ export type PrintTarget =
        * `columnLabel` (the period columns, by key). A function writes them in the language of the print, which the person may change
        * in the dialog; a plain object is fixed.
        */
-      readonly labels?: PrintLabels | ((language: PrintLanguage) => PrintLabels);
+      readonly labels?:
+        PrintLabels | ((language: PrintLanguage) => PrintLabels);
     };
 
 export type PrintLabels = Record<string, Record<string, string>>;
 
 /** An operation key: a millisecond timestamp and a UUID (`.agents/rules/architecture.md`, submission keys). */
-export const newOperationKey = (): string =>
-  `${Date.now()}.${createUuid()}`;
+export const newOperationKey = (): string => `${Date.now()}.${createUuid()}`;
 
 /** The number a record is printed under: its number when it has one, else the fallback (its type or id). */
 export const documentNumber = (value: unknown, fallback: string): string =>
-  typeof value === 'string' && value ? value : typeof value === 'number' ? String(value) : fallback;
+  typeof value === 'string' && value
+    ? value
+    : typeof value === 'number'
+      ? String(value)
+      : fallback;
 
 /** What the person may do with printing; the buttons show from it. */
 export function usePrintAccess(): PrintAccess | undefined {
@@ -120,8 +131,12 @@ export function usePrintAccess(): PrintAccess | undefined {
     queryKey: ['print-access'],
     staleTime: 60_000,
     queryFn: async ({ signal }) =>
-      (await api.request<{ data: PrintAccess }>({ path: 'print/access', signal }))
-        .data,
+      (
+        await api.request<{ data: PrintAccess }>({
+          path: 'print/access',
+          signal,
+        })
+      ).data,
   }).data;
 }
 
@@ -129,7 +144,9 @@ export function usePrintAccess(): PrintAccess | undefined {
  * Whether the words of a language can be read: the browser downloads only the language the screen shows, so `t(key, { lng })` for
  * another one finds nothing (and falls back to English or the key) until its resources are loaded. `true` when no language is named.
  */
-export function usePrintLanguageReady(language: PrintLanguage | undefined): boolean {
+export function usePrintLanguageReady(
+  language: PrintLanguage | undefined,
+): boolean {
   const runtime = useI18nRuntime();
   const [loaded, setLoaded] = useState<string>();
   useEffect(() => {
@@ -190,7 +207,13 @@ export function usePrintStartLanguage(
 ): { language: PrintLanguage | null | undefined } {
   const api = useApiClient();
   const query = useQuery({
-    queryKey: ['print-start-language', target?.type, target?.id, templateId, preview],
+    queryKey: [
+      'print-start-language',
+      target?.type,
+      target?.id,
+      templateId,
+      preview,
+    ],
     enabled: enabled && !!target,
     staleTime: 0,
     queryFn: async ({ signal }) =>
@@ -298,8 +321,7 @@ export async function sendPrint(
     const body = JSON.parse(await blob.text()) as { data: PrintRun };
     return { kind: 'run', run: body.data };
   }
-  const type =
-    request.output === 'pdf' ? PDF : MIME[format ?? 'docx'] ?? PDF;
+  const type = request.output === 'pdf' ? PDF : (MIME[format ?? 'docx'] ?? PDF);
   return { kind: 'file', blob: new Blob([blob], { type }) };
 }
 

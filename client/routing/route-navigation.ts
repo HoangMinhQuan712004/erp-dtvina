@@ -8,6 +8,11 @@ import { useApiClient } from '@nocobase/app-client';
 import { useEffect, useMemo, useState } from 'react';
 import { matchPath, matchRoutes, type RouteObject } from 'react-router';
 
+import { useAccountingFramework } from '#hooks/use-accounting-framework';
+import {
+  frameworkHiddenKeys,
+  frameworkHiddenNames,
+} from '#lib/accounting-framework-routes';
 import { EMPTY_ARRAY } from '#lib/constants';
 import {
   isPersonalSettingsShell,
@@ -253,8 +258,21 @@ export function useRouteNavigation(
       result.guards !== guards ||
       result.revision !== revision),
   );
+  // Application change (docs/design/accounting-fields/tt133.md 5, .agents/rules/accounting.md "Hai chế độ kế toán"): the statements of the
+  // other accounting regime are kept from the viewer like a page the permissions refuse, so the menu shows one set only.
+  const framework = useAccountingFramework();
+  const regimeHidden = useMemo(
+    () =>
+      frameworkHiddenKeys(routes, frameworkHiddenNames(framework), routeKey),
+    [routes, framework],
+  );
   // A stable empty set keeps consumers that memoize on `denied` from recomputing on every render.
-  const denied = (guards.length && result?.denied) || NONE_DENIED;
+  const granted = (guards.length && result?.denied) || NONE_DENIED;
+  const denied = useMemo(
+    () =>
+      regimeHidden.size ? new Set([...granted, ...regimeHidden]) : granted,
+    [granted, regimeHidden],
+  );
   return {
     loading,
     items: loading ? [] : buildRouteNavigation(routes, denied),

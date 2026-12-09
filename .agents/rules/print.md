@@ -147,3 +147,8 @@ mặc định của mẫu chuẩn không bị đổi khi cập nhật (chỉ t�
 Test: `tests/server/print-language.test.ts` (thứ tự chọn ngôn ngữ, nhãn tiếng Anh, tiếng Việt, tiếng Trung đọc lại bằng `pdftotext`,
 mẫu luật luôn tiếng Việt, mẫu chưa sửa được cập nhật và mẫu đã sửa giữ nguyên, hai tiến trình cùng cập nhật),
 `tests/database/print-language-migration.test.ts`.
+
+
+## Hai chế độ kế toán trong in (2026-12-09)
+
+Báo cáo Thông tư 133 có khoá in riêng `tt133.b01a|b01b|b02|b03|f01` (mẫu `tt133.*` trong `seeds.ts`, tệp `b01a-dnn.docx`…), khoá `tt99.*` giữ nguyên. Phiếu thu/chi dùng chung loại chứng từ `paymentEntry` nên hai chế độ có mẫu riêng (`paymentEntry.receipt|payment` cho 99, hậu tố `.tt133` cho 133); `REGIME_SEEDS` ghi mẫu nào thuộc chế độ nào và `PrintService.pick()` bỏ mẫu cấp sẵn của chế độ kia theo `deps.framework`. Dữ liệu F01: `trialData` trong `report-data.ts` (tài khoản cấp 1, tổng = tổng các dòng in). Thẻ chung của năm: `period.yearText`. Dựng lại mẫu: `pnpm exec tsx scripts/print/build-templates.ts` (zip không cố định thời gian nên mọi tệp `.docx` đổi byte dù nội dung như cũ).

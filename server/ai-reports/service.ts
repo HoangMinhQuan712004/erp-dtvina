@@ -3,6 +3,7 @@ import {
   type ServiceToken,
 } from '@nocobase/service-provider';
 
+import { companyFramework } from '../accounting/financial/statutory.js';
 import { REPORT_ACCESS, diffDays } from '../accounting/reports/shared.js';
 import type { AuditService } from '../audit/service.js';
 import {
@@ -14,6 +15,7 @@ import {
   type AiReportDeps,
 } from './catalog.js';
 import { AI_REPORT_WORDS } from './catalog-words.js';
+import { AiReportError } from './errors.js';
 
 /**
  * The one way an AI assistant reads an accounting report (`.agents/rules/agents.md`, "AI đọc dữ liệu"): the chat tools and the
@@ -21,21 +23,7 @@ import { AI_REPORT_WORDS } from './catalog-words.js';
  * same functions as the screens, cuts what is too long for a model, and writes one audit row. It never writes anything else.
  */
 
-/** Why a read was refused; the routes turn it into the standard API error and the tools into a message to the model. */
-export class AiReportError extends Error {
-  constructor(
-    readonly reason:
-      | 'ACCOUNTING_REPORTS_FORBIDDEN'
-      | 'AI_REPORT_UNKNOWN'
-      | 'AI_REPORT_INPUT_INVALID'
-      | 'AI_REPORT_RANGE_TOO_LONG',
-    message: string,
-    readonly status: 400 | 403 | 404,
-  ) {
-    super(message);
-    this.name = 'AiReportError';
-  }
-}
+export { AiReportError } from './errors.js';
 
 /** Who asks, and how it reaches the service: through the chat or through the command line. */
 export interface AiReportActor {
@@ -175,7 +163,12 @@ export class AiReportReader {
   async available(
     actor: AiReportActor,
   ): Promise<readonly AiReportDefinition[]> {
-    return (await this.allowed(actor)) ? AI_REPORTS : [];
+    if (!(await this.allowed(actor))) return [];
+    // A statement of Circular 99 or of Circular 133 is listed for a company of that regime only.
+    const framework = await companyFramework(this.deps.connection());
+    return AI_REPORTS.filter(
+      (entry) => !entry.framework || entry.framework === framework,
+    );
   }
 
   private allowed(actor: AiReportActor): Promise<boolean> {

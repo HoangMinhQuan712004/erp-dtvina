@@ -380,6 +380,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         reverseSign: false,
         calculationFormula:
           'ms_110+ms_120+ms_130+ms_140+ms_150+ms_160+ms_170+ms_180',
+        includeInCharts: true,
       },
       {
         referenceCode: 'heading_2',
@@ -656,6 +657,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula: 'ms_300+ms_400',
+        includeInCharts: true,
       },
       {
         referenceCode: 'h417a_ad',
@@ -1243,6 +1245,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula: 'ms_100+ms_200',
+        includeInCharts: true,
       },
       {
         referenceCode: 'heading_2',
@@ -1608,6 +1611,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula: 'ms_400+ms_500',
+        includeInCharts: true,
       },
       {
         referenceCode: 'h517a_ad',
@@ -1722,6 +1726,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula: 'ms_01-ms_02',
+        includeInCharts: true,
       },
       {
         referenceCode: 'ms_11',
@@ -1747,6 +1752,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula: 'ms_10-ms_11',
+        includeInCharts: true,
       },
       {
         referenceCode: 'ms_21',
@@ -1861,6 +1867,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula: 'ms_30+ms_40',
+        includeInCharts: true,
       },
       {
         referenceCode: 'ms_51',
@@ -1886,6 +1893,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula: 'ms_50-ms_51',
+        includeInCharts: true,
       },
     ],
   },
@@ -2154,6 +2162,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula: 'ms_01+ms_02+ms_09',
+        includeInCharts: true,
       },
       {
         referenceCode: 'heading_2',
@@ -2244,6 +2253,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula: 'ms_21+ms_22+ms_23+ms_24+ms_25',
+        includeInCharts: true,
       },
       {
         referenceCode: 'heading_3',
@@ -2385,6 +2395,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula: 'h50+ms_60+ms_61',
+        includeInCharts: true,
       },
       {
         referenceCode: 'h06_a',
@@ -2590,6 +2601,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula: 'ms_01+ms_02+ms_03+ms_04+ms_05+ms_06+ms_07',
+        includeInCharts: true,
       },
       {
         referenceCode: 'heading_2',
@@ -2680,6 +2692,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula: 'ms_21+ms_22+ms_23+ms_24+ms_25',
+        includeInCharts: true,
       },
       {
         referenceCode: 'heading_3',
@@ -2770,6 +2783,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula: 'ms_31+ms_32+ms_33+ms_34+ms_35',
+        includeInCharts: true,
       },
       {
         referenceCode: 'ms_50',
@@ -2821,6 +2835,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula: 'ms_50+ms_60+ms_61',
+        includeInCharts: true,
       },
       {
         referenceCode: 'h_cash_close',

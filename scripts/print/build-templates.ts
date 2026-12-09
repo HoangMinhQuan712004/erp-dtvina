@@ -13,6 +13,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { TT133_TEMPLATES } from '../../server/accounting/financial/tt133-templates.js';
 import { TT99_TEMPLATES } from '../../server/accounting/financial/tt99-templates.js';
 import {
   A4,
@@ -57,6 +58,29 @@ const FIXTURES = path.join(
 );
 async function fixture(name: string): Promise<FormFixture> {
   return JSON.parse(await readFile(path.join(FIXTURES, name), 'utf8')) as FormFixture;
+}
+/** The fixtures of Thông tư 133/2016 (tests/fixtures/circulars/tt133/): the forms of the second accounting regime are built from them. */
+const FIXTURES_133 = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../tests/fixtures/circulars/tt133',
+);
+type Regime = 'tt99' | 'tt133';
+/** The layout block of a Circular 133 form (`layout` of its fixture): the lines the form prints around its table. */
+interface Layout133 {
+  readonly periodLine: string;
+  readonly subtitleLine: string | null;
+  readonly columnNumbers: readonly string[];
+  readonly signature: {
+    readonly dateLine: string;
+    readonly signers: readonly { title: string; hint: string }[];
+  };
+  readonly notesLabel: string | null;
+}
+interface Form133 extends Omit<FormFixture, 'signatureBlock'> {
+  readonly layout: Layout133;
+}
+async function fixture133(name: string): Promise<Form133> {
+  return JSON.parse(await readFile(path.join(FIXTURES_133, name), 'utf8')) as Form133;
 }
 
 /** The company's header: name, address and tax code, empty when the person prints without a header. */
@@ -131,18 +155,45 @@ interface VoucherFixture {
   readonly issuedLine: string;
   readonly fields: readonly string[];
 }
+/** What the Circular 133 `forms.json` gives besides the fields (the Circular 99 one puts them among the fields). */
+interface Voucher133 {
+  readonly signatures?: readonly { title: string; hint: string }[];
+  readonly signedDateLine?: string;
+  readonly receiptLines?: readonly string[];
+  readonly footerLine?: string;
+}
 
-async function voucher(kind: 'receipt' | 'payment'): Promise<Buffer> {
+async function voucher(
+  kind: 'receipt' | 'payment',
+  regime: Regime = 'tt99',
+): Promise<Buffer> {
   const receipt = kind === 'receipt';
   const forms = JSON.parse(
-    await readFile(path.join(FIXTURES, 'forms.json'), 'utf8'),
-  ) as { forms: readonly VoucherFixture[] };
+    await readFile(
+      path.join(regime === 'tt133' ? FIXTURES_133 : FIXTURES, 'forms.json'),
+      'utf8',
+    ),
+  ) as { forms: readonly (VoucherFixture & Voucher133)[] };
   const form = forms.forms.find((item) => item.form === (receipt ? '01-TT' : '02-TT'))!;
-  // The signatures, in the order and with the words of the form: "Giám đốc (Ký, họ tên, đóng dấu)".
-  const signed = form.fields
-    .map((line) => /^(.+?) \((Ký, họ tên(?:, đóng dấu)?)\)$/u.exec(line))
-    .filter((match): match is RegExpExecArray => match !== null);
-  const trailer = form.fields.filter((line) => /^(\(Liên|Ghi chú:)/u.test(line));
+  // The signatures, in the order and with the words of the form: "Giám đốc (Ký, họ tên, đóng dấu)". Circular 133 gives them as a list.
+  const signed: { title: string; hint: string }[] =
+    regime === 'tt133'
+      ? form.signatures!.map((item) => ({
+          title: item.title,
+          hint: item.hint,
+        }))
+      : form.fields
+          .map((line) => /^(.+?) \((Ký, họ tên(?:, đóng dấu)?)\)$/u.exec(line))
+          .filter((match): match is RegExpExecArray => match !== null)
+          .map((match) => ({ title: match[1], hint: `(${match[2]})` }));
+  const trailer =
+    regime === 'tt133'
+      ? form.footerLine
+        ? [form.footerLine]
+        : []
+      : form.fields.filter((line) => /^(\(Liên|Ghi chú:)/u.test(line));
+  const signedDate =
+    regime === 'tt133' ? form.signedDateLine! : 'Ngày ...... tháng ...... năm ......';
   const width = A5_LANDSCAPE.width - A5_LANDSCAPE.left - A5_LANDSCAPE.right;
   const body = [
     table({
@@ -199,27 +250,39 @@ async function voucher(kind: 'receipt' | 'payment'): Promise<Buffer> {
       tabs: [],
     }),
     leaderLine('Chứng từ gốc: ', '', width),
-    para('Ngày ...... tháng ...... năm ......', {
+    para(signedDate, {
       align: 'right',
       before: 60,
       run: { i: true },
     }),
     signatures(
       width,
-      signed.map((match) => match[1]),
-      signed.map((match) => `(${match[2]})`),
+      signed.map((item) => item.title),
+      signed.map((item) => item.hint),
       560,
     ),
     leaderLine(
-      '- Đã nhận đủ số tiền (viết bằng chữ): ',
+      regime === 'tt133'
+        ? `${form.receiptLines![0]} `
+        : '- Đã nhận đủ số tiền (viết bằng chữ): ',
       '{d.paidAmountWords}',
       width,
       { before: 60, run: { size: 22 } },
     ),
-    leaderLine('+ Tỷ giá ngoại tệ (vàng bạc, đá quý): ', '', width, {
-      run: { size: 22 },
-    }),
-    leaderLine('+ Số tiền quy đổi: ', '', width, { run: { size: 22 } }),
+    leaderLine(
+      regime === 'tt133'
+        ? `${form.receiptLines![1]} `
+        : '+ Tỷ giá ngoại tệ (vàng bạc, đá quý): ',
+      '',
+      width,
+      { run: { size: 22 } },
+    ),
+    leaderLine(
+      regime === 'tt133' ? `${form.receiptLines![2]} ` : '+ Số tiền quy đổi: ',
+      '',
+      width,
+      { run: { size: 22 } },
+    ),
     ...trailer.map((line) =>
       para(line, { run: { i: line.startsWith('Ghi chú'), size: 20 } }),
     ),
@@ -551,6 +614,243 @@ async function statement(
   return docx(body, A4, 22);
 }
 
+/**
+ * B01a-DNN, B01b-DNN, B02-DNN and B03-DNN of Thông tư 133/2016/TT-BTC: the same Word table with a row for each line of the form, from the
+ * Circular 133 fixture (tests/fixtures/circulars/tt133/) and the Circular 133 template, so the words, the order and the codes are the
+ * circular's. The lines around the table (period, subtitle, notes, signatures) are the fixture's `layout`.
+ */
+async function statement133(
+  key: 'B01a' | 'B01b' | 'B02' | 'B03I' | 'B03D',
+): Promise<Buffer> {
+  const seed = TT133_TEMPLATES.find((t) => t.key === key)!;
+  const fx = await fixture133(
+    {
+      B01a: 'b01a-dnn.json',
+      B01b: 'b01b-dnn.json',
+      B02: 'b02-dnn.json',
+      B03I: 'b03-dnn-indirect.json',
+      B03D: 'b03-dnn-direct.json',
+    }[key],
+  );
+  const asAt = key === 'B01a' || key === 'B01b';
+  const width = A4.width - A4.left - A4.right;
+  const w = [4300, 700, 1000, 1819, width - 4300 - 700 - 1000 - 1819];
+  const head = (text: string): Cell => ({
+    content: text,
+    align: 'center',
+    b: true,
+    shade: 'F2F2F2',
+    size: 22,
+  });
+  const rows: Cell[][] = [
+    [
+      head(fx.columns[0]),
+      head(fx.columns[1]),
+      head(fx.columns[2]),
+      head('{d.period.curLabel}'),
+      head('{d.period.prevLabel}'),
+    ],
+    fx.layout.columnNumbers.map((text) => ({
+      content: text,
+      align: 'center' as const,
+      i: true,
+      size: 20,
+    })),
+  ];
+  for (const row of seed.rows) {
+    const isHeading = row.dataSource === 'blankLine' && row.displayName !== '';
+    if (!row.referenceCode.startsWith('ms_') && !isHeading) continue;
+    if (row.hiddenCalculation) continue;
+    const level = Math.min(row.indentationLevel, 3);
+    rows.push([
+      {
+        content: [
+          para(row.displayName, {
+            left: level * 200,
+            run: { b: row.boldText, i: row.italicText, size: 22 },
+          }),
+        ],
+      },
+      {
+        content: isHeading ? '' : row.referenceCode.slice(3),
+        align: 'center',
+        b: row.boldText,
+        size: 22,
+      },
+      { content: '', size: 22 },
+      {
+        content: isHeading ? '' : `{d.${row.referenceCode}.curText}`,
+        align: 'right',
+        b: row.boldText,
+        size: 22,
+      },
+      {
+        content: isHeading ? '' : `{d.${row.referenceCode}.prevText}`,
+        align: 'right',
+        b: row.boldText,
+        size: 22,
+      },
+    ]);
+  }
+  const layout = fx.layout;
+  const sign = layout.signature;
+  const period = asAt
+    ? 'Tại ngày {d.period.endText}'
+    : 'Năm {d.period.yearText}';
+  const subtitle = layout.subtitleLine
+    ? [para(layout.subtitleLine, { align: 'center', run: { i: true } })]
+    : [];
+  const body = [
+    table({
+      widths: [Math.round(width * 0.55), width - Math.round(width * 0.55)],
+      rows: [
+        [
+          { content: unitBlock(sheet('reportingUnit')), vAlign: 'top' },
+          { content: formMark(fx.formLine, fx.issuedLine), vAlign: 'top' },
+        ],
+      ],
+    }),
+    para(fx.title, { align: 'center', before: 160, run: { b: true, size: 28 } }),
+    ...(key === 'B03I' || key === 'B03D'
+      ? [...subtitle, para(period, { align: 'center', run: { i: true } })]
+      : [para(period, { align: 'center', run: { i: true } }), ...subtitle]),
+    para(sheet('currencyUnit'), { align: 'right', after: 60, run: { size: 22 } }),
+    table({ widths: w, grid: true, header: true, rows }),
+    para(sign.dateLine, { align: 'right', before: 160, run: { i: true } }),
+    signatures(
+      width,
+      sign.signers.map((signer) => signer.title),
+      sign.signers.map((signer) => signer.hint),
+      700,
+    ),
+    ...(layout.notesLabel
+      ? [para(layout.notesLabel, { before: 80, run: { b: true, size: 20 } })]
+      : []),
+    ...fx.notes.map((note) =>
+      para(note, { before: 40, run: { i: true, size: 20 } }),
+    ),
+  ];
+  return docx(body, A4, 22);
+}
+
+/**
+ * F01-DNN, the trial balance the tax office reads (Thông tư 133, Phụ lục 2, mục III): a blank form whose rows are the company's accounts.
+ * The rows repeat (`rows`), six columns of figures and a total row; the figures are the account trial balance of the report engine
+ * (`server/print/trial-data.ts`).
+ */
+async function f01(): Promise<Buffer> {
+  const fx = JSON.parse(
+    await readFile(path.join(FIXTURES_133, 'f01-dnn.json'), 'utf8'),
+  ) as {
+    readonly title: string;
+    readonly formLine: string;
+    readonly issuedLine: string;
+    readonly notes: readonly string[];
+    readonly layout: {
+      readonly columnHeads: readonly { label: string; columns: readonly string[] }[];
+      readonly columnNumbers: readonly string[];
+      readonly totalRow: { label: string };
+      readonly notesLabel: string | null;
+      readonly signature: Layout133['signature'];
+    };
+  };
+  const width = A4.width - A4.left - A4.right;
+  const number = 1300;
+  const name = 2400;
+  const figure = Math.floor((width - number - name) / 6);
+  const w = [number, name, figure, figure, figure, figure, figure, width - number - name - figure * 5];
+  const head = (text: string, span = 1): Cell => ({
+    content: text,
+    align: 'center',
+    b: true,
+    shade: 'F2F2F2',
+    size: 20,
+    span,
+  });
+  const heads = fx.layout.columnHeads;
+  const figureCell = (tag: string): Cell => ({ content: tag, align: 'right', size: 20 });
+  const rows: Cell[][] = [
+    [
+      head(heads[0].label),
+      head(heads[1].label),
+      head(heads[2].label, 2),
+      head(heads[3].label, 2),
+      head(heads[4].label, 2),
+    ],
+    [
+      head(''),
+      head(''),
+      ...heads.slice(2).flatMap((group) => group.columns.map((label) => head(label))),
+    ],
+    fx.layout.columnNumbers.map((text) => ({
+      content: text,
+      align: 'center' as const,
+      i: true,
+      size: 20,
+    })),
+    [
+      { content: '{d.rows[i].number}', size: 20 },
+      { content: '{d.rows[i].name}', size: 20 },
+      figureCell('{d.rows[i].openingDebitText}'),
+      figureCell('{d.rows[i].openingCreditText}'),
+      figureCell('{d.rows[i].debitText}'),
+      figureCell('{d.rows[i].creditText}'),
+      figureCell('{d.rows[i].closingDebitText}'),
+      figureCell('{d.rows[i].closingCreditText}'),
+    ],
+    [
+      { content: '{d.rows[i+1].number}', size: 20 },
+      { content: '' },
+      { content: '' },
+      { content: '' },
+      { content: '' },
+      { content: '' },
+      { content: '' },
+      { content: '' },
+    ],
+    [
+      { content: '', size: 20 },
+      { content: fx.layout.totalRow.label, b: true, size: 20 },
+      { ...figureCell('{d.total.openingDebitText}'), b: true },
+      { ...figureCell('{d.total.openingCreditText}'), b: true },
+      { ...figureCell('{d.total.debitText}'), b: true },
+      { ...figureCell('{d.total.creditText}'), b: true },
+      { ...figureCell('{d.total.closingDebitText}'), b: true },
+      { ...figureCell('{d.total.closingCreditText}'), b: true },
+    ],
+  ];
+  const sign = fx.layout.signature;
+  const body = [
+    table({
+      widths: [Math.round(width * 0.55), width - Math.round(width * 0.55)],
+      rows: [
+        [
+          { content: unitBlock(sheet('reportingUnit')), vAlign: 'top' },
+          { content: formMark(fx.formLine, fx.issuedLine), vAlign: 'top' },
+        ],
+      ],
+    }),
+    para(fx.title, { align: 'center', before: 160, run: { b: true, size: 28 } }),
+    para('Năm {d.period.yearText}', { align: 'center', run: { i: true } }),
+    para(sheet('currencyUnit'), { align: 'right', after: 60, run: { size: 22 } }),
+    table({ widths: w, grid: true, header: true, rows }),
+    para(sign.dateLine, { align: 'right', before: 160, run: { i: true } }),
+    signatures(
+      width,
+      sign.signers.map((signer) => signer.title),
+      sign.signers.map((signer) => signer.hint),
+      700,
+    ),
+    ...(fx.layout.notesLabel
+      ? [para(fx.layout.notesLabel, { before: 80, run: { b: true, size: 20 } })]
+      : []),
+    ...fx.notes.map((note) =>
+      para(note, { before: 40, run: { i: true, size: 20 } }),
+    ),
+  ];
+  return docx(body, A4, 22);
+}
+
 /** A statement by the account tree: rows that repeat, the first four period columns. */
 async function tree(titleKey: string): Promise<Buffer> {
   const width = A4.width - A4.left - A4.right;
@@ -630,6 +930,15 @@ async function main(): Promise<void> {
     'b02-dn.docx': await statement('B02'),
     'b03-dn-gian-tiep.docx': await statement('B03I'),
     'b03-dn-truc-tiep.docx': await statement('B03D'),
+    // Thông tư 133/2016: the second accounting regime's forms, from its own fixtures.
+    'phieu-thu-01-tt-133.docx': await voucher('receipt', 'tt133'),
+    'phieu-chi-02-tt-133.docx': await voucher('payment', 'tt133'),
+    'b01a-dnn.docx': await statement133('B01a'),
+    'b01b-dnn.docx': await statement133('B01b'),
+    'b02-dnn.docx': await statement133('B02'),
+    'b03-dnn-gian-tiep.docx': await statement133('B03I'),
+    'b03-dnn-truc-tiep.docx': await statement133('B03D'),
+    'f01-dnn.docx': await f01(),
     'bang-can-doi-ke-toan.docx': await translated(() => tree('balanceSheetTitle')),
     'bao-cao-ket-qua-kinh-doanh.docx': await translated(() => tree('profitAndLossTitle')),
     'bao-cao-luu-chuyen-tien-te.docx': await translated(() => tree('cashFlowTitle')),

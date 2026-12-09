@@ -20,6 +20,7 @@ import * as accountingB14Ui from './accounting-b14-ui/zh-CN.js';
 import * as accountingB15Ui from './accounting-b15-ui/zh-CN.js';
 import * as accountingB15 from './accounting-b15/zh-CN.js';
 import * as accountingB16 from './accounting-b16/zh-CN.js';
+import * as accountingTt133 from './accounting-tt133/zh-CN.js';
 import * as accountingB17 from './accounting-b17/zh-CN.js';
 import * as accountingB17Ui from './accounting-b17-ui/zh-CN.js';
 import * as accountingB18 from './accounting-b18/zh-CN.js';
@@ -801,7 +802,11 @@ const zhCN: AppResource = {
     ...accountingB15Ui.messages,
     ...accountingAddE4.bankMessages,
   },
-  financial: { ...accountingB16Ui.financial, ...accountingB16P2.financial },
+  financial: {
+    ...accountingB16Ui.financial,
+    ...accountingB16P2.financial,
+    ...accountingTt133.financial,
+  },
   vatReturn: accountingB16P2.vatReturn,
   auditBooks: accountingB16P2.auditBooks,
   analysis: accountingB16P2.analysis,
@@ -2004,6 +2009,7 @@ const zhCN: AppResource = {
       ...accountingAer.errors,
       ...accountingB15.errors,
       ...accountingB16.errors,
+      ...accountingTt133.errors,
       ...accountingB17.errors,
       ...accountingB18.errors,
       ...accountingB19.errors,

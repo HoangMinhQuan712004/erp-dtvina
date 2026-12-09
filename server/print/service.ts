@@ -3,7 +3,10 @@ import path from 'node:path';
 
 import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
-import { createServiceToken, type ServiceToken } from '@nocobase/service-provider';
+import {
+  createServiceToken,
+  type ServiceToken,
+} from '@nocobase/service-provider';
 
 import { readCompanyRow } from '../accounting/records.js';
 import type { AuditService } from '../audit/service.js';
@@ -23,22 +26,31 @@ import {
   type TagInfo,
 } from './dto.js';
 import { PrintError } from './errors.js';
-import { groupSameItems, INVOICE_TYPES, invoiceExtras } from './invoice-print.js';
+import {
+  groupSameItems,
+  INVOICE_TYPES,
+  invoiceExtras,
+} from './invoice-print.js';
 import { dateParts, dateTimeText } from './format.js';
 import {
   REPORT_TARGETS,
   reportTags,
   reportTarget,
   treeData,
+  trialData,
   tt99Data,
 } from './report-data.js';
-import type { PrintFormat, RenderedFile, TemplateRenderer } from './renderer.js';
+import type {
+  PrintFormat,
+  RenderedFile,
+  TemplateRenderer,
+} from './renderer.js';
 import {
   printLanguage,
   resolvePrintLanguage,
   type PrintLanguage,
 } from './language.js';
-import { SEED_TEMPLATES, shippedTemplate } from './seeds.js';
+import { REGIME_SEEDS, SEED_TEMPLATES, shippedTemplate } from './seeds.js';
 import { sheetWord } from './sheet-words.js';
 import { sampleData, tagPaths, COMMON_TAGS } from './tags.js';
 import { checkTemplate } from './template-check.js';
@@ -88,6 +100,8 @@ export interface PrintDeps {
   readonly newId?: () => string;
   /** The report engine, when the accounting reports are registered. */
   readonly reports?: () => ReportEngine | undefined;
+  /** The accounting regime of the company (`companyFramework`): a document print picks the issued template of that regime only. */
+  readonly framework?: () => Promise<'tt99' | 'tt133'>;
   readonly authorization?: () => AuthorizationFor | undefined;
   /** Hands a run to the jobs service; without it the run is made in this process. */
   readonly dispatch?: (runId: string) => Promise<void>;
@@ -107,12 +121,19 @@ export interface AuthorizationFor {
 /** What a report print needs of the report engine (`ReportRunService`, `seedTt99`, the row labels of the tree). */
 export interface ReportEngine {
   compute(
-    report: 'balanceSheet' | 'profitAndLoss' | 'cashFlow' | 'financialStatement',
+    report:
+      'balanceSheet' | 'profitAndLoss' | 'cashFlow' | 'financialStatement',
     template: string | undefined,
     filters: Record<string, unknown>,
   ): Promise<unknown>;
-  templateName(report: 'b01' | 'b02' | 'b03', method: 'indirect' | 'direct'): string;
-  ensureSeeded(): Promise<void>;
+  templateName(
+    report: 'b01' | 'b01a' | 'b01b' | 'b02' | 'b03',
+    method: 'indirect' | 'direct',
+    framework?: 'tt99' | 'tt133',
+  ): string;
+  ensureSeeded(framework?: 'tt99' | 'tt133'): Promise<void>;
+  /** The trial balance (F01-DNN) of the screen's own engine, at level 1. */
+  trialBalance?(filters: Record<string, unknown>): Promise<unknown>;
 }
 
 export type TemplateRow = Record<string, unknown>;
@@ -225,7 +246,9 @@ const ascii = (value: string): string =>
 const TYPE_TITLE_FALLBACK = 'Chung tu';
 
 /** The language a document names (`language`: a Language record, whose code is its id, or the code as text). */
-function documentLanguage(data: Readonly<Record<string, unknown>>): PrintLanguage | null {
+function documentLanguage(
+  data: Readonly<Record<string, unknown>>,
+): PrintLanguage | null {
   const held = data.language;
   if (held && typeof held === 'object') {
     const link = held as { code?: unknown; id?: unknown };
@@ -329,19 +352,47 @@ export class PrintService {
    */
   labelKeys(typeKey: string): { scope: string; value: string; key: string }[] {
     const type = this.deps.registry.get(typeKey);
-    if (!type) throw new PrintError('TARGET_UNKNOWN', `No document type ${typeKey}.`);
+    if (!type)
+      throw new PrintError('TARGET_UNKNOWN', `No document type ${typeKey}.`);
     const out: { scope: string; value: string; key: string }[] = [
       { scope: '$type', value: 'title', key: type.title },
     ];
     for (const status of [
-      'draft', 'review', 'returned', 'approved', 'active', 'paused', 'completed', 'closed', 'cancelled',
+      'draft',
+      'review',
+      'returned',
+      'approved',
+      'active',
+      'paused',
+      'completed',
+      'closed',
+      'cancelled',
     ])
-      out.push({ scope: 'status', value: status, key: `docs.statuses.${status}` });
-    const add = (scope: string, fields: Readonly<Record<string, { type: string; options?: readonly { value: string; title: string }[] }>>) => {
+      out.push({
+        scope: 'status',
+        value: status,
+        key: `docs.statuses.${status}`,
+      });
+    const add = (
+      scope: string,
+      fields: Readonly<
+        Record<
+          string,
+          {
+            type: string;
+            options?: readonly { value: string; title: string }[];
+          }
+        >
+      >,
+    ) => {
       for (const [name, field] of Object.entries(fields))
         if (field.type === 'choice')
           for (const option of field.options ?? [])
-            out.push({ scope: `${scope}${name}`, value: option.value, key: option.title });
+            out.push({
+              scope: `${scope}${name}`,
+              value: option.value,
+              key: option.title,
+            });
     };
     add('', type.fields);
     for (const line of type.lines) add(`${line.key}.`, line.fields);
@@ -375,7 +426,10 @@ export class PrintService {
   seed(): Promise<void> {
     this.seeded ??= this.seedNow().catch((error: unknown) => {
       this.seeded = undefined;
-      this.deps.logger?.error({ err: error }, 'print: seeding the templates failed');
+      this.deps.logger?.error(
+        { err: error },
+        'print: seeding the templates failed',
+      );
     });
     return this.seeded;
   }
@@ -392,7 +446,11 @@ export class PrintService {
         .selectFrom('printTemplates')
         .select(['id', 'seedHash', 'currentRevisionId'])
         .where('seedKey', '=', seed.seedKey)
-        .executeTakeFirst<{ id: string; seedHash: string | null; currentRevisionId: string | null }>();
+        .executeTakeFirst<{
+          id: string;
+          seedHash: string | null;
+          currentRevisionId: string | null;
+        }>();
       const bytes = shippedTemplate(seed.file);
       if (found) {
         await this.refreshIssued(connection, seed, found, bytes);
@@ -468,7 +526,11 @@ export class PrintService {
   private async refreshIssued(
     connection: DatabaseConnection,
     seed: (typeof SEED_TEMPLATES)[number],
-    found: { id: string; seedHash: string | null; currentRevisionId: string | null },
+    found: {
+      id: string;
+      seedHash: string | null;
+      currentRevisionId: string | null;
+    },
     bytes: Buffer,
   ): Promise<void> {
     const sha = createHash('sha256').update(bytes).digest('hex');
@@ -541,7 +603,9 @@ export class PrintService {
     query =
       whenField === null
         ? query.where('whenField', 'is', null)
-        : query.where('whenField', '=', whenField).where('whenValue', '=', whenValue!);
+        : query
+            .where('whenField', '=', whenField)
+            .where('whenValue', '=', whenValue!);
     return Boolean(await query.executeTakeFirst());
   }
 
@@ -564,7 +628,9 @@ export class PrintService {
       // The application's own file, still unchanged: the hash it issued is the hash of the revision in use.
       edited:
         Boolean(row.seedKey) &&
-        (!row.seedHash || !revision || text(revision.sha256) !== text(row.seedHash)),
+        (!row.seedHash ||
+          !revision ||
+          text(revision.sha256) !== text(row.seedHash)),
       defaultPrintLanguage: printLanguage(row.defaultPrintLanguage),
       revision: revision ? Number(revision.revision) : 0,
       revisionId: row.currentRevisionId ? text(row.currentRevisionId) : null,
@@ -575,9 +641,12 @@ export class PrintService {
     };
   }
 
-  private async rows(
-    where: { kind?: string; key?: string; activeOnly?: boolean; id?: string },
-  ): Promise<TemplateView[]> {
+  private async rows(where: {
+    kind?: string;
+    key?: string;
+    activeOnly?: boolean;
+    id?: string;
+  }): Promise<TemplateView[]> {
     await this.seed();
     const connection = this.connection();
     let query = connection.query.selectFrom('printTemplates').selectAll();
@@ -685,7 +754,10 @@ export class PrintService {
         output: 'document',
       });
     } catch (error) {
-      if (error instanceof PrintError && error.reason === 'TEMPLATE_RENDER_FAILED')
+      if (
+        error instanceof PrintError &&
+        error.reason === 'TEMPLATE_RENDER_FAILED'
+      )
         throw error;
       throw error;
     }
@@ -719,12 +791,19 @@ export class PrintService {
         whenValue: input.whenValue ?? null,
       },
     });
-    if (await replayReceipt(this.connection(), call)) return this.get(actor, id);
+    if (await replayReceipt(this.connection(), call))
+      return this.get(actor, id);
     this.assertTarget(input.targetKind, input.targetKey);
     const format = extensionOf(input.fileName);
     const name = input.name.trim();
-    if (!name) throw new PrintError('FILE_REQUIRED', 'Give the template a name.');
-    this.assertCondition(input.targetKind, input.targetKey, input.whenField, input.whenValue);
+    if (!name)
+      throw new PrintError('FILE_REQUIRED', 'Give the template a name.');
+    this.assertCondition(
+      input.targetKind,
+      input.targetKey,
+      input.whenField,
+      input.whenValue,
+    );
     const checked = await this.checkUpload(
       input.targetKind,
       input.targetKey,
@@ -741,7 +820,10 @@ export class PrintService {
       .where('name', '=', name)
       .executeTakeFirst();
     if (taken)
-      throw new PrintError('TEMPLATE_NAME_TAKEN', `${name} is already a template of this target.`);
+      throw new PrintError(
+        'TEMPLATE_NAME_TAKEN',
+        `${name} is already a template of this target.`,
+      );
     const revisionId = `${id}-1`;
     const fileKey = `print/templates/${id}/1.${format}`;
     const now = new Date();
@@ -792,18 +874,26 @@ export class PrintService {
               createdAt: now,
             })
             .execute();
-          await this.audit(tx, 'print.templateUpload', { id, name }, {
-            target: `${input.targetKind}:${input.targetKey}`,
-            format,
-            fileName: input.fileName,
-            size: checked.size,
-            revision: 1,
-            isDefault: first,
-          });
+          await this.audit(
+            tx,
+            'print.templateUpload',
+            { id, name },
+            {
+              target: `${input.targetKind}:${input.targetKey}`,
+              format,
+              fileName: input.fileName,
+              size: checked.size,
+              revision: 1,
+              isDefault: first,
+            },
+          );
         }),
       );
     } catch (error) {
-      await this.deps.disk().delete(fileKey).catch(() => undefined);
+      await this.deps
+        .disk()
+        .delete(fileKey)
+        .catch(() => undefined);
       throw error;
     }
     return this.get(actor, id);
@@ -821,7 +911,8 @@ export class PrintService {
       operation: `print.templateRevision:${id}`,
       input: { fileName: input.fileName, size: input.bytes.length },
     });
-    if (await replayReceipt(this.connection(), call)) return this.get(actor, id);
+    if (await replayReceipt(this.connection(), call))
+      return this.get(actor, id);
     const [template] = await this.rows({ id });
     if (!template)
       throw new PrintError('TEMPLATE_NOT_FOUND', `No template ${id}.`);
@@ -853,7 +944,10 @@ export class PrintService {
       // Read back what was stored: the identity of the bytes is what the revision names.
       const stored = await this.deps.disk().getBytes(fileKey);
       if (createHash('sha256').update(stored).digest('hex') !== checked.sha256)
-        throw new PrintError('FILE_CORRUPT', 'The stored file differs from the upload.');
+        throw new PrintError(
+          'FILE_CORRUPT',
+          'The stored file differs from the upload.',
+        );
       const now = new Date();
       await this.as(actor, () =>
         transactionUnder(connection, call, async (tx) => {
@@ -882,13 +976,20 @@ export class PrintService {
             tx,
             'print.templateRevision',
             template,
-            { fileName: input.fileName, size: checked.size, note: input.note ?? null },
+            {
+              fileName: input.fileName,
+              size: checked.size,
+              note: input.note ?? null,
+            },
             { revision: { from: template.revision, to: revision } },
           );
         }),
       );
     } catch (error) {
-      await this.deps.disk().delete(fileKey).catch(() => undefined);
+      await this.deps
+        .disk()
+        .delete(fileKey)
+        .catch(() => undefined);
       throw error;
     }
     return this.get(actor, id);
@@ -906,7 +1007,8 @@ export class PrintService {
       operation: `print.templateUse:${id}`,
       input: { revisionId },
     });
-    if (await replayReceipt(this.connection(), call)) return this.get(actor, id);
+    if (await replayReceipt(this.connection(), call))
+      return this.get(actor, id);
     const [template] = await this.rows({ id });
     if (!template)
       throw new PrintError('TEMPLATE_NOT_FOUND', `No template ${id}.`);
@@ -930,7 +1032,12 @@ export class PrintService {
           'print.templateRevision',
           template,
           { restored: true },
-          { revision: { from: template.revision, to: Number(revision.revision) } },
+          {
+            revision: {
+              from: template.revision,
+              to: Number(revision.revision),
+            },
+          },
         );
       }),
     );
@@ -945,15 +1052,30 @@ export class PrintService {
   ): void {
     if (!field && !value) return;
     if (!field || !value)
-      throw new PrintError('TARGET_MISMATCH', 'A condition names a field and a value.');
+      throw new PrintError(
+        'TARGET_MISMATCH',
+        'A condition names a field and a value.',
+      );
     if (kind === 'report') {
-      if (key === 'tt99.b03' && field === 'method' && ['indirect', 'direct'].includes(value))
+      if (
+        (key === 'tt99.b03' || key === 'tt133.b03') &&
+        field === 'method' &&
+        ['indirect', 'direct'].includes(value)
+      )
         return;
-      throw new PrintError('TARGET_MISMATCH', 'This report has no such condition.');
+      throw new PrintError(
+        'TARGET_MISMATCH',
+        'This report has no such condition.',
+      );
     }
-    const found = this.conditionFields(key).find((item) => item.field === field);
+    const found = this.conditionFields(key).find(
+      (item) => item.field === field,
+    );
     if (!found || !found.values.includes(value))
-      throw new PrintError('TARGET_MISMATCH', `${field} = ${value} is not a choice of ${key}.`);
+      throw new PrintError(
+        'TARGET_MISMATCH',
+        `${field} = ${value} is not a choice of ${key}.`,
+      );
   }
 
   async update(
@@ -975,7 +1097,8 @@ export class PrintService {
       operation: `print.templateUpdate:${id}`,
       input: patch,
     });
-    if (await replayReceipt(this.connection(), call)) return this.get(actor, id);
+    if (await replayReceipt(this.connection(), call))
+      return this.get(actor, id);
     const [template] = await this.rows({ id });
     if (!template)
       throw new PrintError('TEMPLATE_NOT_FOUND', `No template ${id}.`);
@@ -987,7 +1110,8 @@ export class PrintService {
     };
     if (patch.name !== undefined && patch.name.trim() !== template.name) {
       const name = patch.name.trim();
-      if (!name) throw new PrintError('FILE_REQUIRED', 'Give the template a name.');
+      if (!name)
+        throw new PrintError('FILE_REQUIRED', 'Give the template a name.');
       const taken = await connection.query
         .selectFrom('printTemplates')
         .select(['id'])
@@ -996,7 +1120,8 @@ export class PrintService {
         .where('name', '=', name)
         .where('id', '<>', id)
         .executeTakeFirst();
-      if (taken) throw new PrintError('TEMPLATE_NAME_TAKEN', `${name} is taken.`);
+      if (taken)
+        throw new PrintError('TEMPLATE_NAME_TAKEN', `${name} is taken.`);
       set.name = name;
       note('name', template.name, name);
     }
@@ -1006,17 +1131,30 @@ export class PrintService {
     }
     if (patch.defaultPrintLanguage !== undefined) {
       set.defaultPrintLanguage = patch.defaultPrintLanguage;
-      note('defaultPrintLanguage', template.defaultPrintLanguage, patch.defaultPrintLanguage);
+      note(
+        'defaultPrintLanguage',
+        template.defaultPrintLanguage,
+        patch.defaultPrintLanguage,
+      );
     }
     let whenField = template.whenField;
     let whenValue = template.whenValue;
     if (patch.whenField !== undefined || patch.whenValue !== undefined) {
       whenField = patch.whenField ?? null;
       whenValue = patch.whenValue ?? null;
-      this.assertCondition(template.targetKind, template.targetKey, whenField, whenValue);
+      this.assertCondition(
+        template.targetKind,
+        template.targetKey,
+        whenField,
+        whenValue,
+      );
       set.whenField = whenField;
       set.whenValue = whenValue;
-      note('when', `${template.whenField ?? ''}=${template.whenValue ?? ''}`, `${whenField ?? ''}=${whenValue ?? ''}`);
+      note(
+        'when',
+        `${template.whenField ?? ''}=${template.whenValue ?? ''}`,
+        `${whenField ?? ''}=${whenValue ?? ''}`,
+      );
     }
     let makeDefault = patch.isDefault === true && !template.isDefault;
     if (patch.active === false && template.active) {
@@ -1039,7 +1177,10 @@ export class PrintService {
       );
     if (makeDefault) {
       if (!(template.active || patch.active === true))
-        throw new PrintError('TEMPLATE_INACTIVE', 'A turned-off template cannot be the default.');
+        throw new PrintError(
+          'TEMPLATE_INACTIVE',
+          'A turned-off template cannot be the default.',
+        );
       set.isDefault = true;
       set.active = true;
       note('isDefault', false, true);
@@ -1069,10 +1210,16 @@ export class PrintService {
           clear =
             whenField === null
               ? clear.where('whenField', 'is', null)
-              : clear.where('whenField', '=', whenField).where('whenValue', '=', whenValue!);
+              : clear
+                  .where('whenField', '=', whenField)
+                  .where('whenValue', '=', whenValue!);
           await clear.execute();
         }
-        await tx.query.updateTable('printTemplates').set(set).where('id', '=', id).execute();
+        await tx.query
+          .updateTable('printTemplates')
+          .set(set)
+          .where('id', '=', id)
+          .execute();
         const action = fields.isDefault
           ? 'print.templateDefault'
           : fields.active
@@ -1132,8 +1279,14 @@ export class PrintService {
       .execute<{ fileKey: string }>();
     await this.as(actor, () =>
       transactionUnder(this.connection(), call, async (tx) => {
-        await tx.query.deleteFrom('printTemplateRevisions').where('templateId', '=', id).execute();
-        await tx.query.deleteFrom('printTemplates').where('id', '=', id).execute();
+        await tx.query
+          .deleteFrom('printTemplateRevisions')
+          .where('templateId', '=', id)
+          .execute();
+        await tx.query
+          .deleteFrom('printTemplates')
+          .where('id', '=', id)
+          .execute();
         await this.audit(tx, 'print.templateDelete', template, {
           name: template.name,
           revisions: revisions.length,
@@ -1141,7 +1294,10 @@ export class PrintService {
       }),
     );
     for (const { fileKey } of revisions)
-      await this.deps.disk().delete(fileKey).catch(() => undefined);
+      await this.deps
+        .disk()
+        .delete(fileKey)
+        .catch(() => undefined);
   }
 
   /** The file of a revision (the current one by default), for "Tải mẫu gốc". */
@@ -1149,7 +1305,12 @@ export class PrintService {
     actor: PrintActor,
     id: string,
     revisionId?: string,
-  ): Promise<{ key: string; fileName: string; version: string; format: PrintFormat }> {
+  ): Promise<{
+    key: string;
+    fileName: string;
+    version: string;
+    format: PrintFormat;
+  }> {
     await this.require(actor, 'manage');
     const [template] = await this.rows({ id });
     if (!template)
@@ -1161,7 +1322,10 @@ export class PrintService {
       .where('templateId', '=', id)
       .executeTakeFirst<TemplateRow>();
     if (!row)
-      throw new PrintError('TEMPLATE_NOT_FOUND', 'The template has no such file.');
+      throw new PrintError(
+        'TEMPLATE_NOT_FOUND',
+        'The template has no such file.',
+      );
     if (!(await this.deps.disk().exists(text(row.fileKey))))
       throw new PrintError('TEMPLATE_NOT_FOUND', 'The stored file is missing.');
     const ext = template.format;
@@ -1179,7 +1343,13 @@ export class PrintService {
     address: string;
     phone: string;
     email: string;
-    company: { name: string; taxId: string; phone: string; email: string; website: string };
+    company: {
+      name: string;
+      taxId: string;
+      phone: string;
+      email: string;
+      website: string;
+    };
   }> {
     await this.require(actor, 'manage');
     return this.settingsNow();
@@ -1225,21 +1395,33 @@ export class PrintService {
       phone: (patch.phone ?? before.phone).trim(),
       email: (patch.email ?? before.email).trim(),
     };
-    if (next.address.length > 500 || next.phone.length > 64 || next.email.length > 255)
+    if (
+      next.address.length > 500 ||
+      next.phone.length > 64 ||
+      next.email.length > 255
+    )
       throw new PrintError('INVALID_SETTING', 'A value is too long.');
     const fields: Record<string, { from: unknown; to: unknown }> = {};
     for (const key of ['address', 'phone', 'email'] as const)
-      if (before[key] !== next[key]) fields[key] = { from: before[key], to: next[key] };
+      if (before[key] !== next[key])
+        fields[key] = { from: before[key], to: next[key] };
     await this.as(actor, () =>
       transactionUnder(this.connection(), call, async (tx) => {
-        const values = { ...next, updatedById: actor.userId, updatedAt: new Date() };
+        const values = {
+          ...next,
+          updatedById: actor.userId,
+          updatedAt: new Date(),
+        };
         const updated = await tx.query
           .updateTable('printSettings')
           .set(values)
           .where('id', '=', 'main')
           .execute();
         if (!updated.updatedCount)
-          await tx.query.insertInto('printSettings').values({ id: 'main', ...values }).execute();
+          await tx.query
+            .insertInto('printSettings')
+            .values({ id: 'main', ...values })
+            .execute();
         if (Object.keys(fields).length)
           await this.deps.audit()?.record(tx, {
             category: 'admin',
@@ -1289,13 +1471,26 @@ export class PrintService {
   private pick(
     templates: readonly TemplateView[],
     data: Record<string, unknown>,
+    framework?: 'tt99' | 'tt133',
   ): TemplateView | undefined {
-    const active = templates.filter((template) => template.active);
+    const active = templates.filter(
+      (template) =>
+        template.active &&
+        // An issued template of the other regime is not offered (the Phiếu thu/chi of Circular 99 and of 133 share the document type).
+        !(
+          framework &&
+          template.targetKind === 'document' &&
+          REGIME_SEEDS[template.id.replace(/^seed-/u, '')] &&
+          REGIME_SEEDS[template.id.replace(/^seed-/u, '')] !== framework
+        ),
+    );
     const applies = (template: TemplateView): boolean => {
       if (!template.whenField) return true;
       const value = data[template.whenField];
       const held =
-        value && typeof value === 'object' ? (value as { value?: unknown }).value : value;
+        value && typeof value === 'object'
+          ? (value as { value?: unknown }).value
+          : value;
       return text(held) === template.whenValue;
     };
     const fits = active.filter(applies);
@@ -1316,7 +1511,10 @@ export class PrintService {
       .where('id', '=', template.revisionId)
       .executeTakeFirst<{ fileKey: string }>();
     if (!row || !(await this.deps.disk().exists(row.fileKey)))
-      throw new PrintError('TEMPLATE_NOT_FOUND', 'The stored template file is missing.');
+      throw new PrintError(
+        'TEMPLATE_NOT_FOUND',
+        'The stored template file is missing.',
+      );
     return this.deps.disk().getBytes(row.fileKey);
   }
 
@@ -1354,10 +1552,15 @@ export class PrintService {
     if (!INVOICE_TYPES.has(typeKey))
       return documentData({ type, record, refs, labels, language });
     // An invoice also reads its letter head, print heading, terms and the grouping of equal items (invoice-print.ts).
-    const rows = (record.lines ?? {}) as Readonly<Record<string, readonly Record<string, unknown>[]>>;
+    const rows = (record.lines ?? {}) as Readonly<
+      Record<string, readonly Record<string, unknown>[]>
+    >;
     const grouped =
       text(record.groupSameItems) === 'true' || record.groupSameItems === true
-        ? { ...record, lines: { ...rows, items: groupSameItems(rows.items ?? []) } }
+        ? {
+            ...record,
+            lines: { ...rows, items: groupSameItems(rows.items ?? []) },
+          }
         : record;
     return {
       ...documentData({ type, record: grouped, refs, labels, language }),
@@ -1367,7 +1570,9 @@ export class PrintService {
         letterhead,
         sheetWord(
           language,
-          typeKey === 'salesInvoice' ? 'salesInvoiceTitle' : 'purchaseInvoiceTitle',
+          typeKey === 'salesInvoice'
+            ? 'salesInvoiceTitle'
+            : 'purchaseInvoiceTitle',
         ),
       )),
     };
@@ -1384,7 +1589,10 @@ export class PrintService {
     id: string,
     templateId?: string,
     preview = false,
-  ): Promise<{ language: PrintLanguage | null; from: 'document' | 'template' | null }> {
+  ): Promise<{
+    language: PrintLanguage | null;
+    from: 'document' | 'template' | null;
+  }> {
     await this.require(actor, preview ? 'manage' : 'print');
     const type = this.deps.registry.get(typeKey);
     if (!type || type.kind !== 'document')
@@ -1392,10 +1600,14 @@ export class PrintService {
     const data = await this.loadDocument(actor, typeKey, id, {}, false);
     const named = documentLanguage(data);
     if (named) return { language: named, from: 'document' };
-    const templates = await this.rows({ kind: 'document', key: typeKey, activeOnly: !preview });
+    const templates = await this.rows({
+      kind: 'document',
+      key: typeKey,
+      activeOnly: !preview,
+    });
     const chosen = templateId
       ? templates.find((template) => template.id === templateId)
-      : this.pick(templates, data);
+      : this.pick(templates, data, await this.documentFramework());
     return chosen?.defaultPrintLanguage
       ? { language: chosen.defaultPrintLanguage, from: 'template' }
       : { language: null, from: null };
@@ -1416,9 +1628,13 @@ export class PrintService {
     await this.require(actor, request.preview ? 'manage' : 'print');
     const type = this.deps.registry.get(request.typeKey);
     if (!type || type.kind !== 'document')
-      throw new PrintError('TARGET_UNKNOWN', `No document type ${request.typeKey}.`);
+      throw new PrintError(
+        'TARGET_UNKNOWN',
+        `No document type ${request.typeKey}.`,
+      );
     const ids = [...new Set(request.ids)];
-    if (!ids.length) throw new PrintError('NOTHING_TO_PRINT', 'Choose a record to print.');
+    if (!ids.length)
+      throw new PrintError('NOTHING_TO_PRINT', 'Choose a record to print.');
     if (ids.length > MAX_RECORDS)
       throw new PrintError(
         'TOO_MANY_RECORDS',
@@ -1436,18 +1652,33 @@ export class PrintService {
       if (!chosen) {
         const [any] = await this.rows({ id: request.templateId });
         throw new PrintError(
-          any ? (any.active ? 'TARGET_MISMATCH' : 'TEMPLATE_INACTIVE') : 'TEMPLATE_NOT_FOUND',
+          any
+            ? any.active
+              ? 'TARGET_MISMATCH'
+              : 'TEMPLATE_INACTIVE'
+            : 'TEMPLATE_NOT_FOUND',
           'That template is not available for this type.',
         );
       }
     }
     if (ids.length > 1) {
       if (request.options.output === 'native')
-        throw new PrintError('NOTHING_TO_PRINT', 'Several records are printed as one PDF.');
+        throw new PrintError(
+          'NOTHING_TO_PRINT',
+          'Several records are printed as one PDF.',
+        );
       // A run: the first record is read now so a record out of the person's scope is refused before anything is queued.
-      await this.loadDocument(actor, request.typeKey, ids[0], request.options.labels);
+      await this.loadDocument(
+        actor,
+        request.typeKey,
+        ids[0],
+        request.options.labels,
+      );
       if (!chosen && !templates.length)
-        throw new PrintError('TEMPLATE_NOT_FOUND', 'This type has no print template.');
+        throw new PrintError(
+          'TEMPLATE_NOT_FOUND',
+          'This type has no print template.',
+        );
       return {
         kind: 'run',
         run: await this.queueRun(actor, {
@@ -1460,7 +1691,9 @@ export class PrintService {
           request: {
             ids,
             labels: request.options.labels,
-            ...(request.options.language ? { language: request.options.language } : {}),
+            ...(request.options.language
+              ? { language: request.options.language }
+              : {}),
           },
         }),
       };
@@ -1474,12 +1707,18 @@ export class PrintService {
       request.options.letterhead,
       language ?? 'vi-VN',
     );
-    chosen ??= this.pick(templates, data);
+    chosen ??= this.pick(templates, data, await this.documentFramework());
     if (!chosen)
-      throw new PrintError('TEMPLATE_NOT_FOUND', 'This type has no print template.');
+      throw new PrintError(
+        'TEMPLATE_NOT_FOUND',
+        'This type has no print template.',
+      );
     if (!language) {
       // Frappe's order (print.js `set_default_print_language`): the document's language, then the template's.
-      language = resolvePrintLanguage(documentLanguage(data), chosen.defaultPrintLanguage);
+      language = resolvePrintLanguage(
+        documentLanguage(data),
+        chosen.defaultPrintLanguage,
+      );
       if (language !== 'vi-VN')
         data = await this.loadDocument(
           actor,
@@ -1514,7 +1753,8 @@ export class PrintService {
         },
       },
     });
-    const name = ascii(text(data.number)) || ascii(ids[0]) || TYPE_TITLE_FALLBACK;
+    const name =
+      ascii(text(data.number)) || ascii(ids[0]) || TYPE_TITLE_FALLBACK;
     return {
       kind: 'file',
       file: {
@@ -1528,39 +1768,69 @@ export class PrintService {
 
   // ----------------------------------------------------------- reports
 
+  private async documentFramework(): Promise<'tt99' | 'tt133' | undefined> {
+    return this.deps.framework ? this.deps.framework() : undefined;
+  }
+
   private reportEngine(): ReportEngine {
     const engine = this.deps.reports?.();
     if (!engine)
-      throw new PrintError('TARGET_UNKNOWN', 'The accounting reports are not available.');
+      throw new PrintError(
+        'TARGET_UNKNOWN',
+        'The accounting reports are not available.',
+      );
     return engine;
   }
 
   /** The figures of a report as the person's filters ask for them: the same engine as the screen. */
   private async reportData(
-    request: { report: string; method?: 'indirect' | 'direct' | undefined; filters: Record<string, unknown> },
+    request: {
+      report: string;
+      method?: 'indirect' | 'direct' | undefined;
+      filters: Record<string, unknown>;
+    },
     labels: PrintLabels,
     language?: PrintLanguage,
   ): Promise<{ data: Record<string, unknown>; title: string }> {
     const target = reportTarget(request.report);
-    if (!target) throw new PrintError('TARGET_UNKNOWN', `No report ${request.report}.`);
+    if (!target)
+      throw new PrintError('TARGET_UNKNOWN', `No report ${request.report}.`);
     const engine = this.reportEngine();
     const title = labels.$type?.title ?? target.key;
-    if (target.kind === 'tt99') {
-      const which = target.key.slice('tt99.'.length) as 'b01' | 'b02' | 'b03';
+    if (target.kind === 'f01') {
+      if (!engine.trialBalance)
+        throw new PrintError(
+          'TARGET_UNKNOWN',
+          'The trial balance is not available.',
+        );
+      const result = (await engine.trialBalance(request.filters)) as Parameters<
+        typeof trialData
+      >[0];
+      return { data: { ...trialData(result), typeTitle: title }, title };
+    }
+    if (target.kind === 'tt99' || target.kind === 'tt133') {
+      const framework = target.kind;
+      const which = target.key.slice(`${framework}.`.length) as
+        'b01' | 'b01a' | 'b01b' | 'b02' | 'b03';
       const method = request.method ?? 'indirect';
-      await engine.ensureSeeded();
+      await engine.ensureSeeded(framework);
       const result = (await engine.compute(
         'financialStatement',
-        engine.templateName(which, method),
+        engine.templateName(which, method, framework),
         request.filters,
       )) as Parameters<typeof tt99Data>[0];
       return {
-        data: { ...tt99Data(
-          result,
-          method,
-          which,
-          typeof request.filters.compareWith === 'string' ? request.filters.compareWith : undefined,
-        ), typeTitle: title },
+        data: {
+          ...tt99Data(
+            result,
+            method,
+            which,
+            typeof request.filters.compareWith === 'string'
+              ? request.filters.compareWith
+              : undefined,
+          ),
+          typeTitle: title,
+        },
         title,
       };
     }
@@ -1573,13 +1843,17 @@ export class PrintService {
     const words = labels.rowLabel ?? {};
     return {
       data: {
-        ...treeData(result, (row) =>
-          row.kind === 'account'
-            ? [row.number, row.name].filter(Boolean).join(' ')
-            : (words[row.label] ?? row.label), {
-          ...(language ? { language } : {}),
-          columnLabels: labels.columnLabel ?? {},
-        }),
+        ...treeData(
+          result,
+          (row) =>
+            row.kind === 'account'
+              ? [row.number, row.name].filter(Boolean).join(' ')
+              : (words[row.label] ?? row.label),
+          {
+            ...(language ? { language } : {}),
+            columnLabels: labels.columnLabel ?? {},
+          },
+        ),
         typeTitle: title,
       },
       title,
@@ -1611,7 +1885,8 @@ export class PrintService {
     if (!(await this.mayReadReports(actor)))
       throw new PrintError('PRINT_DENIED', 'Needs accounting.reports view.');
     const target = reportTarget(request.report);
-    if (!target) throw new PrintError('TARGET_UNKNOWN', `No report ${request.report}.`);
+    if (!target)
+      throw new PrintError('TARGET_UNKNOWN', `No report ${request.report}.`);
     const templates = await this.rows({
       kind: 'report',
       key: request.report,
@@ -1621,11 +1896,17 @@ export class PrintService {
     if (request.templateId) {
       chosen = templates.find((template) => template.id === request.templateId);
       if (!chosen)
-        throw new PrintError('TEMPLATE_NOT_FOUND', 'That template is not available for this report.');
+        throw new PrintError(
+          'TEMPLATE_NOT_FOUND',
+          'That template is not available for this report.',
+        );
     }
     if (request.background) {
       if (request.options.output === 'native')
-        throw new PrintError('NOTHING_TO_PRINT', 'A background print is a PDF.');
+        throw new PrintError(
+          'NOTHING_TO_PRINT',
+          'A background print is a PDF.',
+        );
       return {
         kind: 'run',
         run: await this.queueRun(actor, {
@@ -1640,19 +1921,36 @@ export class PrintService {
             method: request.method,
             filters: request.filters,
             labels: request.options.labels,
-            ...(request.options.language ? { language: request.options.language } : {}),
+            ...(request.options.language
+              ? { language: request.options.language }
+              : {}),
           },
         }),
       };
     }
-    const first = resolvePrintLanguage(request.options.language, chosen?.defaultPrintLanguage);
-    let { data } = await this.reportData(request, request.options.labels, first);
+    const first = resolvePrintLanguage(
+      request.options.language,
+      chosen?.defaultPrintLanguage,
+    );
+    let { data } = await this.reportData(
+      request,
+      request.options.labels,
+      first,
+    );
     chosen ??= this.pick(templates, data);
-    if (!chosen) throw new PrintError('TEMPLATE_NOT_FOUND', 'This report has no print template.');
-    const language = resolvePrintLanguage(request.options.language, chosen.defaultPrintLanguage);
+    if (!chosen)
+      throw new PrintError(
+        'TEMPLATE_NOT_FOUND',
+        'This report has no print template.',
+      );
+    const language = resolvePrintLanguage(
+      request.options.language,
+      chosen.defaultPrintLanguage,
+    );
     // The template was picked from the figures; when its own default language differs, the words of the figures follow it.
     if (language !== first)
-      data = (await this.reportData(request, request.options.labels, language)).data;
+      data = (await this.reportData(request, request.options.labels, language))
+        .data;
     const rendered = await this.render(
       chosen,
       { ...data, ...(await this.common(actor, request.options.letterhead)) },
@@ -1696,7 +1994,10 @@ export class PrintService {
       status: text(row.status) as RunView['status'],
       targetKind: text(row.targetKind) as RunView['targetKind'],
       targetKey: text(row.targetKey),
-      total: row.total === null || row.total === undefined ? null : Number(row.total),
+      total:
+        row.total === null || row.total === undefined
+          ? null
+          : Number(row.total),
       processed: Number(row.processed ?? 0),
       fileName: row.fileName ? text(row.fileName) : null,
       message: row.message ? text(row.message) : null,
@@ -1838,7 +2139,11 @@ export class PrintService {
     const fail = async (message: string) => {
       await connection.query
         .updateTable('printRuns')
-        .set({ status: 'failed', message: message.slice(0, 900), finishedAt: new Date() })
+        .set({
+          status: 'failed',
+          message: message.slice(0, 900),
+          finishedAt: new Date(),
+        })
         .where('id', '=', id)
         .execute();
     };
@@ -1850,11 +2155,15 @@ export class PrintService {
         filters?: Record<string, unknown>;
         labels?: PrintLabels;
         language?: PrintLanguage;
-        identity?: { principal: { type: string; id: string }; subjects?: { type: string; id: string }[] };
+        identity?: {
+          principal: { type: string; id: string };
+          subjects?: { type: string; id: string }[];
+        };
         account?: string | null;
       }>(row.request, {});
       const authorization = this.deps.authorization?.();
-      if (!authorization || !request.identity) throw new Error('The run has no identity to run with.');
+      if (!authorization || !request.identity)
+        throw new Error('The run has no identity to run with.');
       const actor: PrintActor = {
         authz: authorization.for(request.identity),
         userId: text(row.userId),
@@ -1876,7 +2185,9 @@ export class PrintService {
             this.printDocuments(actor, {
               typeKey: text(row.targetKey),
               ids: [recordId],
-              ...(text(row.templateId) !== 'auto' ? { templateId: text(row.templateId) } : {}),
+              ...(text(row.templateId) !== 'auto'
+                ? { templateId: text(row.templateId) }
+                : {}),
               options,
             }),
           );
@@ -1896,13 +2207,16 @@ export class PrintService {
             report: request.report ?? text(row.targetKey),
             method: request.method,
             filters: request.filters ?? {},
-            ...(text(row.templateId) !== 'auto' ? { templateId: text(row.templateId) } : {}),
+            ...(text(row.templateId) !== 'auto'
+              ? { templateId: text(row.templateId) }
+              : {}),
             options,
           }),
         );
         if (result.kind === 'file') parts.push(result.file.bytes);
       }
-      if (!parts.length) throw new PrintError('NOTHING_TO_PRINT', 'Nothing was printed.');
+      if (!parts.length)
+        throw new PrintError('NOTHING_TO_PRINT', 'Nothing was printed.');
       const merged = await this.deps.renderer.mergePdf(parts);
       const fileKey = `print/runs/${id}.pdf`;
       await this.deps.disk().put(fileKey, merged);
@@ -1951,11 +2265,22 @@ export class PrintService {
     const old = await connection.query
       .selectFrom('printRuns')
       .select(['id', 'fileKey'])
-      .where('createdAt', '<', new Date(Date.now() - RUN_FILE_DAYS * 86_400_000))
+      .where(
+        'createdAt',
+        '<',
+        new Date(Date.now() - RUN_FILE_DAYS * 86_400_000),
+      )
       .execute<{ id: string; fileKey: string | null }>();
     for (const run of old) {
-      if (run.fileKey) await this.deps.disk().delete(run.fileKey).catch(() => undefined);
-      await connection.query.deleteFrom('printRuns').where('id', '=', run.id).execute();
+      if (run.fileKey)
+        await this.deps
+          .disk()
+          .delete(run.fileKey)
+          .catch(() => undefined);
+      await connection.query
+        .deleteFrom('printRuns')
+        .where('id', '=', run.id)
+        .execute();
     }
     return { requeued: stuck.length, removed: old.length };
   }

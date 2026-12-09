@@ -17,11 +17,13 @@ export const print = {
     stt: '序号',
     total: '合计',
     signHint: '（签名并写明姓名）',
-    datePosting: '{d.postingDateYear}年{d.postingDateMonth}月{d.postingDateDay}日',
+    datePosting:
+      '{d.postingDateYear}年{d.postingDateMonth}月{d.postingDateDay}日',
     dateBlank: '____年____月____日',
     periodAsAt: '截至 {date}',
     periodRange: '自 {from} 至 {to}',
-    datePrinted: '制表日期：{d.printedAtYear}年{d.printedAtMonth}月{d.printedAtDay}日',
+    datePrinted:
+      '制表日期：{d.printedAtYear}年{d.printedAtMonth}月{d.printedAtDay}日',
     internalNote: '（内部单据，不是电子发票）',
     salesInvoiceTitle: '销售发票',
     purchaseInvoiceTitle: '采购发票',
@@ -98,6 +100,11 @@ export const print = {
     b01: '财务状况表（B01-DN）',
     b02: '经营成果表（B02-DN）',
     b03: '现金流量表（B03-DN）',
+    tt133b01a: '财务状况表（B01a-DNN）',
+    tt133b01b: '财务状况表（B01b-DNN）',
+    tt133b02: '经营成果表（B02-DNN）',
+    tt133b03: '现金流量表（B03-DNN）',
+    tt133f01: '试算平衡表（F01-DNN）',
     balanceSheet: '资产负债表',
     profitAndLoss: '利润表',
     cashFlow: '现金流量表',
@@ -105,7 +112,8 @@ export const print = {
   errors: {
     PDF_VIEW_FAILED: '无法显示打印预览：{{reason}}',
     GENERIC: '无法打印。请重试，若仍失败请联系管理员。',
-    NO_TEMPLATE: '此类型没有启用的打印模板。请管理员在系统设置的“打印模板”中添加。',
+    NO_TEMPLATE:
+      '此类型没有启用的打印模板。请管理员在系统设置的“打印模板”中添加。',
     PRINT_DENIED: '你没有打印权限。',
     MANAGE_DENIED: '你没有管理打印模板的权限。',
     TEMPLATE_NOT_FOUND: '找不到该打印模板。',
@@ -115,15 +123,19 @@ export const print = {
     TEMPLATE_BUILTIN: '系统自带的模板只能停用，不能删除。',
     TARGET_UNKNOWN: '此单据类型或报表没有打印模板。',
     TARGET_MISMATCH: '该条件不适用于此类型。',
-    FORMAT_MISMATCH: '文件是 {{detected}}，但此模板是 {{expected}}。修订版必须保持相同格式。',
+    FORMAT_MISMATCH:
+      '文件是 {{detected}}，但此模板是 {{expected}}。修订版必须保持相同格式。',
     FILE_REQUIRED: '请选择模板文件并填写名称。',
     FILE_TOO_LARGE: '文件超过 {{maxMb}} MB。',
     FILE_NOT_OFFICE: '这不是 Word (.docx) 或 Excel (.xlsx) 文件。',
     FILE_CORRUPT: '文件已损坏或无法打开。',
     FILE_UNSAFE: '文件含有不安全的内容（宏、嵌入对象），或解压后过大。',
-    FILE_FORMAT_UNSUPPORTED: '只接受 Word (.docx) 和 Excel (.xlsx) 文件。请将旧的 .doc 或 .xls 另存为新格式。',
-    TAG_BROKEN: '标签 {{tag}} 已损坏：没有闭合或含有空格。请将每个标签写成一个整体。',
-    TAG_UNKNOWN: '标签 {{tag}} 不在此类型的数据中。请在“数据标签”页查看可用标签。',
+    FILE_FORMAT_UNSUPPORTED:
+      '只接受 Word (.docx) 和 Excel (.xlsx) 文件。请将旧的 .doc 或 .xls 另存为新格式。',
+    TAG_BROKEN:
+      '标签 {{tag}} 已损坏：没有闭合或含有空格。请将每个标签写成一个整体。',
+    TAG_UNKNOWN:
+      '标签 {{tag}} 不在此类型的数据中。请在“数据标签”页查看可用标签。',
     TEMPLATE_RENDER_FAILED: '模板无法填入数据：{{reason}}',
     RECORD_NOT_FOUND: '找不到该单据，或你无权查看。',
     TOO_MANY_RECORDS: '一次最多打印 {{max}} 张单据。',
@@ -153,10 +165,13 @@ export const print = {
     tagsTab: '数据标签',
     settingsTab: '抬头',
     logTab: '日志',
-    templatesDescription: '每种单据或报表可有多个模板。打印时默认选中默认模板。',
-    tagsDescription: '写在 Word 或 Excel 文件中的标签，打印时由系统替换为数据。',
+    templatesDescription:
+      '每种单据或报表可有多个模板。打印时默认选中默认模板。',
+    tagsDescription:
+      '写在 Word 或 Excel 文件中的标签，打印时由系统替换为数据。',
     settingsDescription: '打印件顶部公司名称下方的几行信息。',
-    logDescription: '模板和抬头的变更，以及每次报表打印。单据的打印记录在该单据自己的日志中。',
+    logDescription:
+      '模板和抬头的变更，以及每次报表打印。单据的打印记录在该单据自己的日志中。',
     defaultLanguage: {
       title: '默认打印语言',
       none: '按打印者的语言',
@@ -173,7 +188,12 @@ export const print = {
     },
     formatWord: 'Word',
     formatExcel: 'Excel',
-    state: { default: '默认', off: '已停用', builtin: '系统自带', edited: '已修改' },
+    state: {
+      default: '默认',
+      off: '已停用',
+      builtin: '系统自带',
+      edited: '已修改',
+    },
     revisionNumber: '第 {{number}} 版',
     equals: '为',
     empty: {
@@ -204,7 +224,8 @@ export const print = {
       conditionHint: '只有满足此条件的单据才会默认选中该模板。',
       always: '此类型的所有单据',
       file: '模板文件',
-      fileHint: 'Word (.docx) 或 Excel (.xlsx)，最大 5 MB。先下载原模板再修改最省事。',
+      fileHint:
+        'Word (.docx) 或 Excel (.xlsx)，最大 5 MB。先下载原模板再修改最省事。',
       choose: '选择文件',
       note: '此版本的备注',
       done: '已添加模板 {{name}}',

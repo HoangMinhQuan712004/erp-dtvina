@@ -9,6 +9,7 @@ import { PageHeader } from '#components/page-header';
 import { RowActions } from '#components/row-actions';
 import { StatusBadge } from '#components/status-badge';
 import { ConfirmDialog, TileLead } from '#components/overlay';
+import { useAccountingFramework } from '#hooks/use-accounting-framework';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import { SelectField } from '#components/accounting-report/filters';
@@ -19,7 +20,9 @@ import { operationKey } from './operation-key.js';
 import type { RunReport, RunRow, RunStatus } from './model.js';
 import { momentText, useRunPeriod, useRunTitle } from './run-format.js';
 
-const TONES: Readonly<Record<RunStatus, 'neutral' | 'info' | 'success' | 'danger'>> = {
+const TONES: Readonly<
+  Record<RunStatus, 'neutral' | 'info' | 'success' | 'danger'>
+> = {
   queued: 'neutral',
   running: 'info',
   done: 'success',
@@ -34,6 +37,7 @@ const RUNS_SCOPE = 'accounting/financial/runs';
  * opened (a drawer over the list), rebuilt (`query_report.js` "Rebuild") or deleted. ERPNext has no locking or comparing.
  */
 export function ReportRunsPage(): ReactElement {
+  const framework = useAccountingFramework();
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
@@ -180,7 +184,9 @@ export function ReportRunsPage(): ReactElement {
     {
       id: 'createdAt',
       header: t('financial.runs.column.createdAt'),
-      cell: (row) => <span className='tabular-nums'>{momentText(row.createdAt)}</span>,
+      cell: (row) => (
+        <span className='tabular-nums'>{momentText(row.createdAt)}</span>
+      ),
       fit: 150,
     },
     {
@@ -218,15 +224,25 @@ export function ReportRunsPage(): ReactElement {
           onChange={(value) => setReport((value || 'all') as 'all' | RunReport)}
           options={[
             { value: 'all', label: t('financial.runs.filter.anyReport') },
-            ...(['balanceSheet', 'profitAndLoss', 'cashFlow', 'grossNet', 'financialStatement'] as const).map(
-              (key) => ({
-                value: key,
-                label:
-                  key === 'financialStatement'
-                    ? t('financial.runs.filter.tt99')
-                    : t(`financial.${key}.title`),
-              }),
-            ),
+            ...(
+              [
+                'balanceSheet',
+                'profitAndLoss',
+                'cashFlow',
+                'grossNet',
+                'financialStatement',
+              ] as const
+            ).map((key) => ({
+              value: key,
+              label:
+                key === 'financialStatement'
+                  ? t(
+                      framework === 'tt133'
+                        ? 'financial.tt133.group'
+                        : 'financial.runs.filter.tt99',
+                    )
+                  : t(`financial.${key}.title`),
+            })),
           ]}
         />
       </div>
@@ -242,7 +258,9 @@ export function ReportRunsPage(): ReactElement {
               <span className='font-medium'>{title(row)}</span>
               {actions(row)}
             </span>
-            <span className='tabular-nums text-muted-foreground'>{period(row)}</span>
+            <span className='tabular-nums text-muted-foreground'>
+              {period(row)}
+            </span>
             {status(row)}
             <span className='tabular-nums text-muted-foreground'>
               {momentText(row.createdAt)}

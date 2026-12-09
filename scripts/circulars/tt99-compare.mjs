@@ -50,16 +50,30 @@ const PROFILES = {
     print: [
       { file: 'b01-dn.docx', fx: 'b01-dn.json', label: 'mẫu in B01-DN' },
       { file: 'b02-dn.docx', fx: 'b02-dn.json', label: 'mẫu in B02-DN' },
-      { file: 'b03-dn-truc-tiep.docx', fx: 'b03-dn-direct.json', label: 'mẫu in B03-DN trực tiếp' },
-      { file: 'b03-dn-gian-tiep.docx', fx: 'b03-dn-indirect.json', label: 'mẫu in B03-DN gián tiếp' },
+      {
+        file: 'b03-dn-truc-tiep.docx',
+        fx: 'b03-dn-direct.json',
+        label: 'mẫu in B03-DN trực tiếp',
+      },
+      {
+        file: 'b03-dn-gian-tiep.docx',
+        fx: 'b03-dn-indirect.json',
+        label: 'mẫu in B03-DN gián tiếp',
+      },
     ],
     forms: { '01-TT': 'phieu-thu-01-tt.docx', '02-TT': 'phieu-chi-02-tt.docx' },
     roots: [
       ['Loại tài khoản tài sản', 'Asset'],
       ['Loại tài khoản nợ phải trả', 'Liability'],
-      ['Loại tài khoản vốn chủ sở hữu, tài khoản xác định kết quả kinh doanh', 'Equity'],
+      [
+        'Loại tài khoản vốn chủ sở hữu, tài khoản xác định kết quả kinh doanh',
+        'Equity',
+      ],
       ['Loại tài khoản doanh thu, loại tài khoản thu nhập khác', 'Income'],
-      ['Loại tài khoản chi phí sản xuất, kinh doanh, loại tài khoản chi phí khác', 'Expense'],
+      [
+        'Loại tài khoản chi phí sản xuất, kinh doanh, loại tài khoản chi phí khác',
+        'Expense',
+      ],
     ],
   },
   tt133: {
@@ -78,18 +92,33 @@ const PROFILES = {
       { key: 'B01a', file: 'b01a-dnn.json', label: 'B01a-DNN' },
       { key: 'B01b', file: 'b01b-dnn.json', label: 'B01b-DNN' },
       { key: 'B02', file: 'b02-dnn.json', label: 'B02-DNN' },
-      { key: 'B03I', file: 'b03-dnn-indirect.json', label: 'B03-DNN gián tiếp' },
+      {
+        key: 'B03I',
+        file: 'b03-dnn-indirect.json',
+        label: 'B03-DNN gián tiếp',
+      },
       { key: 'B03D', file: 'b03-dnn-direct.json', label: 'B03-DNN trực tiếp' },
     ],
     print: [
       { file: 'b01a-dnn.docx', fx: 'b01a-dnn.json', label: 'mẫu in B01a-DNN' },
       { file: 'b01b-dnn.docx', fx: 'b01b-dnn.json', label: 'mẫu in B01b-DNN' },
       { file: 'b02-dnn.docx', fx: 'b02-dnn.json', label: 'mẫu in B02-DNN' },
-      { file: 'b03-dnn-truc-tiep.docx', fx: 'b03-dnn-direct.json', label: 'mẫu in B03-DNN trực tiếp' },
-      { file: 'b03-dnn-gian-tiep.docx', fx: 'b03-dnn-indirect.json', label: 'mẫu in B03-DNN gián tiếp' },
+      {
+        file: 'b03-dnn-truc-tiep.docx',
+        fx: 'b03-dnn-direct.json',
+        label: 'mẫu in B03-DNN trực tiếp',
+      },
+      {
+        file: 'b03-dnn-gian-tiep.docx',
+        fx: 'b03-dnn-indirect.json',
+        label: 'mẫu in B03-DNN gián tiếp',
+      },
       { file: 'f01-dnn.docx', fx: 'f01-dnn.json', label: 'mẫu in F01-DNN' },
     ],
-    forms: { '01-TT': 'phieu-thu-01-tt-133.docx', '02-TT': 'phieu-chi-02-tt-133.docx' },
+    forms: {
+      '01-TT': 'phieu-thu-01-tt-133.docx',
+      '02-TT': 'phieu-chi-02-tt-133.docx',
+    },
     roots: [
       ['Tài sản', 'Asset'],
       ['Nợ phải trả', 'Liability'],
@@ -113,13 +142,25 @@ const fixture = (name) => readJson(path.join(FIX, name));
  * here is a finding.
  */
 const HIDDEN_ROWS = [
-  [/^h\d+[a-z]?_[a-z]+$/u, 'dòng trợ giúp: một nửa của chỉ tiêu có hai phần (phần "Có chi tiết" trừ phần "Nợ chi tiết")'],
+  [
+    /^h\d+[a-z]?_[a-z]+$/u,
+    'dòng trợ giúp: một nửa của chỉ tiêu có hai phần (phần "Có chi tiết" trừ phần "Nợ chi tiết")',
+  ],
   [/^h_[a-z0-9_]+$/u, 'dòng trợ giúp tính, không hiện'],
-  [/^h(40|50)$/u, 'dòng tính: chỉ tiêu 40 và 50 mà mẫu gián tiếp của thông tư không in nhưng hướng dẫn lập có công thức (mã 70 = 50 + 60 + 61); chỉ để cộng ra mã 70'],
-  [/^check_balance$/u, 'dòng kiểm: tổng tài sản trừ tổng nguồn vốn (test đọc qua includeHidden)'],
+  [
+    /^h(40|50)$/u,
+    'dòng tính: chỉ tiêu 40 và 50 mà mẫu gián tiếp của thông tư không in nhưng hướng dẫn lập có công thức (mã 70 = 50 + 60 + 61); chỉ để cộng ra mã 70',
+  ],
+  [
+    /^check_balance$/u,
+    'dòng kiểm: tổng tài sản trừ tổng nguồn vốn (test đọc qua includeHidden)',
+  ],
   [/^check_pl$/u, 'dòng kiểm: tài khoản doanh thu, chi phí chưa gán nhóm'],
   [/^check_cash$/u, 'dòng kiểm: dòng tiền chưa phân loại'],
-  [/^cash_unclassified$/u, 'dòng kiểm: tiền chưa phân loại (luôn 0 vì phần còn lại vào mã 06 và 07)'],
+  [
+    /^cash_unclassified$/u,
+    'dòng kiểm: tiền chưa phân loại (luôn 0 vì phần còn lại vào mã 06 và 07)',
+  ],
 ];
 const hiddenReason = (code) =>
   HIDDEN_ROWS.find(([rx]) => rx.test(code))?.[1] ?? null;
@@ -197,7 +238,8 @@ function nameKind(circ, mine) {
         continue;
       const number = node.account_number ? String(node.account_number) : null;
       if (number) {
-        if (node.balance_must_be) chartBalance.set(number, String(node.balance_must_be).toLowerCase());
+        if (node.balance_must_be)
+          chartBalance.set(number, String(node.balance_must_be).toLowerCase());
         mine.set(number, {
           number,
           name,
@@ -269,7 +311,14 @@ function nameKind(circ, mine) {
     for (const r of rows) {
       const got = chartBalance.get(r.number);
       if (got !== r.side)
-        add(S, 'sai bên số dư bắt buộc', r.number, r.side, String(got), r.source);
+        add(
+          S,
+          'sai bên số dư bắt buộc',
+          r.number,
+          r.side,
+          String(got),
+          r.source,
+        );
     }
     for (const [number, side] of chartBalance)
       if (!expected.has(number))
@@ -429,7 +478,8 @@ function categoriesOf(row) {
   const out = [];
   const grab = (v) => {
     if (Array.isArray(v)) v.forEach(grab);
-    else if (typeof v === 'string' && PROFILE.categoryPrefix.test(v)) out.push(v);
+    else if (typeof v === 'string' && PROFILE.categoryPrefix.test(v))
+      out.push(v);
   };
   try {
     const parsed = JSON.parse(row.calculationFormula ?? 'null');
@@ -502,7 +552,13 @@ for (const st of STATEMENTS) {
       m.dataSource === 'blankLine' && (m.displayName ?? '') !== '';
     if (heading) {
       if (!headings.some((h) => nameKind(h.name, m.displayName) === null))
-        add(S, 'thừa (tiêu đề không có trong mẫu)', m.referenceCode, undefined, m.displayName);
+        add(
+          S,
+          'thừa (tiêu đề không có trong mẫu)',
+          m.referenceCode,
+          undefined,
+          m.displayName,
+        );
       continue;
     }
     if (m.hiddenCalculation) {
@@ -593,7 +649,9 @@ for (const st of STATEMENTS) {
     }
     const a = linear(cf.text);
     // h40 and h50 are the hidden rows of the indirect form for the codes 40 and 50 it does not print (see HIDDEN_ROWS)
-    const b = linear((m.calculationFormula ?? '').replace(/\bh(40|50)\b/gu, '$1'));
+    const b = linear(
+      (m.calculationFormula ?? '').replace(/\bh(40|50)\b/gu, '$1'),
+    );
     if (showLin(a) !== showLin(b))
       add(
         S,
@@ -754,6 +812,19 @@ const PRINT = PROFILE.print;
 for (const p of PRINT) {
   const S = p.label;
   const fx = fixture(p.fx);
+  // Circular 133 fixtures keep the page furniture under `layout` (and F01-DNN's signature at the top); give them the shape the checks read.
+  if (fx.layout) {
+    fx.dateLine ??= fx.layout.periodLine;
+    // the subtitle as printed, in its brackets
+    if (fx.layout.subtitleLine) fx.subtitle = fx.layout.subtitleLine;
+    const sg = fx.layout.signature ?? fx.signature;
+    if (sg && !fx.signatureBlock)
+      fx.signatureBlock = {
+        approvalLine: sg.dateLine ?? null,
+        titles: sg.signers.map((t) => t.title),
+        hints: sg.signers.map((t) => t.hint),
+      };
+  }
   const printFile = path.join(ROOT, 'server/print/templates', p.file);
   if (!fs.existsSync(printFile)) {
     add(S, 'thiếu', 'mẫu in', p.file, undefined, 'chưa có tệp mẫu in');
@@ -795,7 +866,10 @@ for (const p of PRINT) {
       add(S, 'thiếu', 'ghi chú dưới mẫu', note);
   if (fx.signatureBlock) {
     const sb = fx.signatureBlock;
-    if (!lines.some((l) => loose(l) === loose(sb.approvalLine)))
+    if (
+      sb.approvalLine &&
+      !lines.some((l) => loose(l) === loose(sb.approvalLine))
+    )
       add(S, 'thiếu', 'dòng phê duyệt', sb.approvalLine);
     const at = sb.titles.map((t) => lines.findIndex((l) => l === t));
     if (
@@ -823,13 +897,28 @@ for (const p of PRINT) {
   )
     add(S, 'thiếu', 'dòng kỳ báo cáo', fx.dateLine);
   // the period columns are filled in by tags ({d.period.curLabel}); only the fixed headings are compared
-  for (const col of fx.columns)
+  const heads = fx.layout?.columnHeads;
+  if (heads) {
+    // F01-DNN: the three pairs of columns have a heading over two sub-headings; compare each, and the letters of the columns
+    for (const h of heads) {
+      if (!hasLoose(h.label)) add(S, 'thiếu/sai', 'tiêu đề cột', h.label);
+      for (const c of h.columns)
+        if (!hasLoose(c))
+          add(S, 'thiếu/sai', 'tiêu đề cột con', `${h.label}: ${c}`);
+    }
+    for (const n of fx.layout.columnNumbers)
+      if (!lines.includes(n)) add(S, 'thiếu', 'số thứ tự cột', n);
+    if (!lines.some((l) => loose(l) === loose(fx.layout.totalRow.label)))
+      add(S, 'thiếu', 'dòng tổng cộng', fx.layout.totalRow.label);
+  }
+  for (const col of heads ? [] : fx.columns)
     if (
       !/Số cuối năm|Số đầu năm|Năm nay|Năm trước/u.test(col) &&
       !hasLoose(col.replace(/\s*\(\d\)$/u, ''))
     )
       add(S, 'thiếu/sai', 'tiêu đề cột', col);
   if (
+    !heads &&
     !lines.some((l) => /\{d\.period\.curLabel\}|Số cuối năm|Năm nay/u.test(l))
   )
     add(S, 'thiếu', 'cột kỳ này', fx.columns[3]);
@@ -914,19 +1003,26 @@ for (const p of PRINT) {
         .replace(/[:.…\s]+$/u, '')
         .replace(/\s*\(Ký.*$/u, '')
         .trim();
-    for (const field of f.fields) {
+    for (const field of [
+      ...f.fields,
+      ...(f.receiptLines ?? []),
+      ...(f.signedDateLine ? [f.signedDateLine] : []),
+      ...(f.footerLine ? [f.footerLine] : []),
+    ]) {
       const lb = label(field.split(/:\s*\.{2,}|\s*\.{4,}/u)[0]);
       if (!lb) continue;
       if (!lines.some((l) => loose(l).includes(loose(lb))))
         add(S, 'thiếu', 'nhãn', field.slice(0, 80), undefined);
     }
-    const sig = [
-      'Giám đốc',
-      'Kế toán trưởng',
-      ...(f.form === '01-TT'
-        ? ['Người nộp tiền', 'Người lập phiếu', 'Thủ quỹ']
-        : ['Thủ quỹ', 'Người lập phiếu', 'Người nhận tiền']),
-    ];
+    const sig = f.signatures
+      ? f.signatures.map((x) => x.title)
+      : [
+          'Giám đốc',
+          'Kế toán trưởng',
+          ...(f.form === '01-TT'
+            ? ['Người nộp tiền', 'Người lập phiếu', 'Thủ quỹ']
+            : ['Thủ quỹ', 'Người lập phiếu', 'Người nhận tiền']),
+        ];
     const idx = sig.map((s) => lines.findIndex((l) => l.startsWith(s)));
     if (
       idx.some((i) => i < 0) ||

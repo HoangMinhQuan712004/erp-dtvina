@@ -459,6 +459,10 @@ const enUS = {
       tt99b01: 'B01-DN Statement of financial position',
       tt99b02: 'B02-DN Statement of profit or loss',
       tt99b03: 'B03-DN Statement of cash flows',
+      tt133b01a: 'B01a-DNN Statement of financial position',
+      tt133b01b: 'B01b-DNN Statement of financial position',
+      tt133b02: 'B02-DNN Statement of profit or loss',
+      tt133b03: 'B03-DNN Statement of cash flows',
     },
     rows: {
       reversal: 'Reversal',

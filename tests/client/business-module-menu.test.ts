@@ -71,6 +71,7 @@ describe('business module menus', () => {
       'accountingTaxReports',
       'accountingFinancialReports',
       'accountingTt99Reports',
+      'accountingTt133Reports',
       'accountingAnalysisReports',
       'accountingAssetReports',
       'accountingCatalogs',

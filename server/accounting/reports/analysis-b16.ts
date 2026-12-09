@@ -638,11 +638,39 @@ export type StatementRunner = (
  * come from their lines, so they always agree with the reported statements. The averages (receivables, payables, inventory) use the
  * closing of the year before; with none, the closing of the year alone.
  */
+/** The codes of the indicators the ratios read: B01-DN of Circular 99 and B01b-DNN of Circular 133 number them differently. */
+const RATIO_CODES = {
+  tt99: {
+    current: 'ms_100',
+    stock: 'ms_141',
+    shortDebt: 'ms_310',
+    fixed: 'ms_220',
+    assets: 'ms_280',
+    debt: 'ms_300',
+    equity: 'ms_400',
+    receivable: 'ms_131',
+    payable: 'ms_311',
+  },
+  tt133: {
+    current: 'ms_100',
+    stock: 'ms_141',
+    shortDebt: 'ms_410',
+    fixed: 'ms_220',
+    assets: 'ms_300',
+    debt: 'ms_400',
+    equity: 'ms_500',
+    receivable: 'ms_131',
+    payable: 'ms_411',
+  },
+} as const;
+
 export async function financialRatios(
   ctx: ReportContext,
   run: StatementRunner,
   filters: { fromFiscalYear: string; toFiscalYear: string },
+  framework: 'tt99' | 'tt133' = 'tt99',
 ): Promise<FinancialRatios> {
+  const codes = RATIO_CODES[framework];
   const first = await fiscalYearById(ctx, filters.fromFiscalYear);
   const last = await fiscalYearById(ctx, filters.toFiscalYear);
   if (!first || !last)
@@ -726,15 +754,15 @@ export async function financialRatios(
       fromFiscalYear: year.id,
       toFiscalYear: year.id,
     });
-    const current = valueOf(b01, 'ms_100');
-    const stock = valueOf(b01, 'ms_141');
-    const shortDebt = valueOf(b01, 'ms_310');
-    const fixed = valueOf(b01, 'ms_220');
-    const assets = valueOf(b01, 'ms_280');
-    const debt = valueOf(b01, 'ms_300');
-    const equity = valueOf(b01, 'ms_400');
-    const receivable = valueOf(b01, 'ms_131');
-    const payable = valueOf(b01, 'ms_311');
+    const current = valueOf(b01, codes.current);
+    const stock = valueOf(b01, codes.stock);
+    const shortDebt = valueOf(b01, codes.shortDebt);
+    const fixed = valueOf(b01, codes.fixed);
+    const assets = valueOf(b01, codes.assets);
+    const debt = valueOf(b01, codes.debt);
+    const equity = valueOf(b01, codes.equity);
+    const receivable = valueOf(b01, codes.receivable);
+    const payable = valueOf(b01, codes.payable);
     const revenue = valueOf(b02, 'ms_10');
     const cost = valueOf(b02, 'ms_11');
     const profit = valueOf(b02, 'ms_60');
@@ -801,21 +829,21 @@ export async function financialRatios(
       'turnover',
       'times',
       year.id,
-      div(revenue, average('ms_131', receivable)),
+      div(revenue, average(codes.receivable, receivable)),
     );
     put(
       'creditorTurnover',
       'turnover',
       'times',
       year.id,
-      div(cost, average('ms_311', payable)),
+      div(cost, average(codes.payable, payable)),
     );
     put(
       'inventoryTurnover',
       'turnover',
       'times',
       year.id,
-      div(cost, average('ms_141', stock)),
+      div(cost, average(codes.stock, stock)),
     );
   }
   return {

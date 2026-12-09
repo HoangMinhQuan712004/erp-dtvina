@@ -19,7 +19,8 @@
       "textLayerOnly": null,
       "corrections": [
         "thêm khối `layout` (dòng tiêu đề, đơn vị báo cáo, địa chỉ, kỳ báo cáo, đơn vị tính, dòng số cột, chỗ ký, nhãn ghi chú), trước đó fixture không có",
-        "thêm `howToSection.sectionText`: 2 khối chữ hướng dẫn không thuộc chỉ tiêu nào (mục đích, nguyên tắc lập, tiêu đề mục) mà trước đó bị bỏ"
+        "thêm `howToSection.sectionText`: 2 khối chữ hướng dẫn không thuộc chỉ tiêu nào (mục đích, nguyên tắc lập, tiêu đề mục) mà trước đó bị bỏ",
+        "ghi chú (4): bỏ phần rác của Công báo lẫn vào lớp chữ (\" (Xem tiếp Công báo số 1105 + 1106) Ký bởi: …\"), giữ đúng câu của thông tư"
       ],
       "rule": "bản Công báo chính thức thắng bản gõ lại; hai nguồn lệch nhau thì theo Công báo"
     }
@@ -573,7 +574,7 @@
     "(1) Những chỉ tiêu không có số liệu được miễn trình bày nhưng không được đánh lại “Mã số” chỉ tiêu.",
     "(2) Số liệu trong các chỉ tiêu có dấu (*) được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).",
     "(3) Đối với doanh nghiệp có kỳ kế toán năm là năm dương lịch (X) thì “Số cuối năm” có thể ghi là “31.12.X\"; “Số đầu năm\" có thể ghi là “01.01.X\".",
-    "(4) Đối với trường hợp thuê dịch vụ làm kế toán, làm kế toán trưởng thì phải ghi rõ số Giấy chứng nhận đăng ký hành nghề dịch vụ kế toán, tên đơn vị cung cấp dịch vụ kế toán. (Xem tiếp Công báo số 1105 + 1106) Ký bởi: Cổng Thông tin điện tử Chính phủ Email: thongtinchinhphu@chinhphu.vn Cơ quan: Văn phòng Chính phủ Thời gian ký: 14.10.2016 16:21:11 +07:00 PHẦN VĂN BẢN QUY PHẠM PHÁP LUẬT BỘ TÀI CHÍNH Thông tư số 133/2016/TT-BTC ngày 26 tháng 8 năm 2016 hướng dẫn Chế độ kế toán doanh nghiệp nhỏ và vừa (Tiếp theo Công báo số 1103 + 1104) PHỤ LỤC 2 BIỂU MẪU BÁO CÁO TÀI CHÍNH NĂM (Ban hành kèm theo Thông tư số 133/2016/TT-BTC ngày 26/8/2016 của Bộ Tài chính)"
+    "(4) Đối với trường hợp thuê dịch vụ làm kế toán, làm kế toán trưởng thì phải ghi rõ số Giấy chứng nhận đăng ký hành nghề dịch vụ kế toán, tên đơn vị cung cấp dịch vụ kế toán."
   ],
   "howToSection": {
     "article": "Điều 81",

@@ -50,21 +50,28 @@ export const BALANCE_SHEET_ROUTE = page(
   'reports/balance-sheet',
   'balanceSheet',
   Building2Icon,
-  () => import('./statement-page.js').then((m) => ({ default: m.BalanceSheetPage })),
+  () =>
+    import('./statement-page.js').then((m) => ({
+      default: m.BalanceSheetPage,
+    })),
 );
 export const PROFIT_AND_LOSS_ROUTE = page(
   'accountingProfitAndLoss',
   'reports/profit-and-loss',
   'profitAndLoss',
   TrendingUpIcon,
-  () => import('./statement-page.js').then((m) => ({ default: m.ProfitAndLossPage })),
+  () =>
+    import('./statement-page.js').then((m) => ({
+      default: m.ProfitAndLossPage,
+    })),
 );
 export const CASH_FLOW_ROUTE = page(
   'accountingCashFlow',
   'reports/cash-flow',
   'cashFlow',
   ArrowRightLeftIcon,
-  () => import('./statement-page.js').then((m) => ({ default: m.CashFlowPage })),
+  () =>
+    import('./statement-page.js').then((m) => ({ default: m.CashFlowPage })),
 );
 /** R16, "Lãi gộp và lãi ròng": ERPNext's gross and net profit report on the account tree (it sits in the group of profits). */
 export const GROSS_NET_ROUTE = page(
@@ -72,7 +79,8 @@ export const GROSS_NET_ROUTE = page(
   'reports/gross-net',
   'grossNet',
   TrendingUpIcon,
-  () => import('./statement-page.js').then((m) => ({ default: m.GrossNetPage })),
+  () =>
+    import('./statement-page.js').then((m) => ({ default: m.GrossNetPage })),
 );
 export const TT99_B01_ROUTE = page(
   'accountingTt99B01',
@@ -95,6 +103,45 @@ export const TT99_B03_ROUTE = page(
   FileTextIcon,
   () => import('./tt99-page.js').then((m) => ({ default: m.Tt99B03Page })),
 );
+/**
+ * Thông tư 133/2016: B01a-DNN, B01b-DNN, B02-DNN and B03-DNN, and the trial balance F01-DNN. A company keeps its books under one
+ * circular, so the menu shows one of the two sets (`client/lib/accounting-framework-routes.ts`).
+ */
+export const TT133_B01A_ROUTE = page(
+  'accountingTt133B01a',
+  'reports/tt133-b01a',
+  'tt133.b01a',
+  FileTextIcon,
+  () => import('./tt99-page.js').then((m) => ({ default: m.Tt133B01aPage })),
+);
+export const TT133_B01B_ROUTE = page(
+  'accountingTt133B01b',
+  'reports/tt133-b01b',
+  'tt133.b01b',
+  FileTextIcon,
+  () => import('./tt99-page.js').then((m) => ({ default: m.Tt133B01bPage })),
+);
+export const TT133_B02_ROUTE = page(
+  'accountingTt133B02',
+  'reports/tt133-b02',
+  'tt133.b02',
+  FileTextIcon,
+  () => import('./tt99-page.js').then((m) => ({ default: m.Tt133B02Page })),
+);
+export const TT133_B03_ROUTE = page(
+  'accountingTt133B03',
+  'reports/tt133-b03',
+  'tt133.b03',
+  FileTextIcon,
+  () => import('./tt99-page.js').then((m) => ({ default: m.Tt133B03Page })),
+);
+export const TT133_F01_ROUTE = page(
+  'accountingTt133F01',
+  'reports/tt133-f01',
+  'tt133.f01',
+  FileTextIcon,
+  () => import('./f01-page.js').then((m) => ({ default: m.Tt133F01Page })),
+);
 export const REPORT_RUNS_ROUTE = page(
   'accountingReportRuns',
   'reports/report-runs',
@@ -111,21 +158,35 @@ export const REPORT_RUNS_ROUTE = page(
     },
   ],
 );
-/** "Báo cáo tài chính" and "Thông tư 99": two folds inside the "Báo cáo" heading. */
+/**
+ * "Báo cáo tài chính" and the folds of the two circulars inside the "Báo cáo" heading; a company sees the fold of its own circular
+ * only. The prepared reports (ERPNext's Prepared Report list) serve both, so they sit in the first fold.
+ */
 export const FINANCIAL_REPORT_GROUPS: readonly AppClientRouteDefinition[] = [
   {
     name: 'accountingFinancialReports',
     navigation: { title: 'financial.groups.statements' },
-    children: [BALANCE_SHEET_ROUTE, PROFIT_AND_LOSS_ROUTE, CASH_FLOW_ROUTE],
+    children: [
+      BALANCE_SHEET_ROUTE,
+      PROFIT_AND_LOSS_ROUTE,
+      CASH_FLOW_ROUTE,
+      REPORT_RUNS_ROUTE,
+    ],
   },
   {
     name: 'accountingTt99Reports',
     navigation: { title: 'financial.groups.tt99' },
+    children: [TT99_B01_ROUTE, TT99_B02_ROUTE, TT99_B03_ROUTE],
+  },
+  {
+    name: 'accountingTt133Reports',
+    navigation: { title: 'financial.tt133.group' },
     children: [
-      TT99_B01_ROUTE,
-      TT99_B02_ROUTE,
-      TT99_B03_ROUTE,
-      REPORT_RUNS_ROUTE,
+      TT133_B01A_ROUTE,
+      TT133_B01B_ROUTE,
+      TT133_B02_ROUTE,
+      TT133_B03_ROUTE,
+      TT133_F01_ROUTE,
     ],
   },
 ];

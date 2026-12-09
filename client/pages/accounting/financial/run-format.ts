@@ -29,12 +29,22 @@ export function useRunTitle(): (row: RunRow) => string {
   return (row) => {
     if (row.report === 'financialStatement') {
       const name = row.template ?? row.parameters.template ?? '';
+      const second = /^TT133 B(01a|01b|02|03)-DNN/u.exec(name)?.[1];
+      if (second)
+        return (
+          t(`financial.tt133.b${second}.title`) +
+          (second === '03'
+            ? ` (${t(name.includes('trực tiếp') ? 'financial.method.direct' : 'financial.method.indirect')})`
+            : '')
+        );
       const form = /B0([123])-DN/u.exec(name)?.[1];
       if (!form) return name;
-      return t(`financial.tt99.b0${form}.title`) +
+      return (
+        t(`financial.tt99.b0${form}.title`) +
         (form === '3'
           ? ` (${t(name.includes('trực tiếp') ? 'financial.method.direct' : 'financial.method.indirect')})`
-          : '');
+          : '')
+      );
     }
     return t(`financial.${row.report}.title`);
   };
@@ -60,4 +70,3 @@ export function useRunPeriod(): (row: RunRow) => string {
     return day ? dayText(day) : '';
   };
 }
-

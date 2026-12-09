@@ -159,31 +159,31 @@ const idList = z.array(z.string().min(1).max(64)).max(200);
 /** The filters a report print passes to the report engine: the same set the report screens send. */
 const ReportFilters = withDimensionFilters(
   z
-  .object({
-    filterBasedOn: z.enum(['fiscalYear', 'dateRange']).optional(),
-    fromFiscalYear: id.optional(),
-    toFiscalYear: id.optional(),
-    periodStartDate: day.optional(),
-    periodEndDate: day.optional(),
-    periodicity: z
-      .enum(['yearly', 'halfYearly', 'quarterly', 'monthly'])
-      .optional(),
-    accumulatedValues: z.boolean().optional(),
-    costCenters: idList.optional(),
-    projects: idList.optional(),
-    showZeroValues: z.boolean().optional(),
-    selectedView: z.enum(['report', 'growth', 'margin']).optional(),
-    showOpeningAndClosingBalance: z.boolean().optional(),
-    asAt: day.optional(),
-    compareWith: z
-      .enum(['none', 'openingOfYear', 'priorYear', 'previousPeriod'])
-      .optional(),
-    showAccountDetails: z.enum(['summary', 'accountBreakdown']).optional(),
-    financeBook: id.optional(),
-    includeDefaultBookEntries: z.boolean().optional(),
-  })
-  // A key the report screens send that the engine does not read is dropped by the engine, not refused here.
-  .catchall(z.unknown()),
+    .object({
+      filterBasedOn: z.enum(['fiscalYear', 'dateRange']).optional(),
+      fromFiscalYear: id.optional(),
+      toFiscalYear: id.optional(),
+      periodStartDate: day.optional(),
+      periodEndDate: day.optional(),
+      periodicity: z
+        .enum(['yearly', 'halfYearly', 'quarterly', 'monthly'])
+        .optional(),
+      accumulatedValues: z.boolean().optional(),
+      costCenters: idList.optional(),
+      projects: idList.optional(),
+      showZeroValues: z.boolean().optional(),
+      selectedView: z.enum(['report', 'growth', 'margin']).optional(),
+      showOpeningAndClosingBalance: z.boolean().optional(),
+      asAt: day.optional(),
+      compareWith: z
+        .enum(['none', 'openingOfYear', 'priorYear', 'previousPeriod'])
+        .optional(),
+      showAccountDetails: z.enum(['summary', 'accountBreakdown']).optional(),
+      financeBook: id.optional(),
+      includeDefaultBookEntries: z.boolean().optional(),
+    })
+    // A key the report screens send that the engine does not read is dropped by the engine, not refused here.
+    .catchall(z.unknown()),
 );
 const ReportBody = Options.extend({
   method: z.enum(['indirect', 'direct']).optional(),
@@ -197,6 +197,11 @@ const ReportParams = z
       'tt99.b01',
       'tt99.b02',
       'tt99.b03',
+      'tt133.b01a',
+      'tt133.b01b',
+      'tt133.b02',
+      'tt133.b03',
+      'tt133.f01',
       'balanceSheet',
       'profitAndLoss',
       'cashFlow',
@@ -332,16 +337,14 @@ export const printRoutes: AppApiRouteContribution<Application> =
       '/print/tags',
       describeRoute({
         tags,
-        summary: 'The data tags a template of a target may use, with an example each',
+        summary:
+          'The data tags a template of a target may use, with an example each',
         description:
           'For a document type, its fields, line tables and the common tags; for a report, its indicators or rows. Needs `erp.print` `manage`.',
         operationId: 'listPrintTags',
         responses: { '200': dataResponse(z.array(anyData)), ...errors },
       }),
-      apiValidator(
-        'query',
-        z.object({ kind: Kind, key }).strict(),
-      ),
+      apiValidator('query', z.object({ kind: Kind, key }).strict()),
       async (context) => {
         const who = actor(context);
         if (!(await print().can(who, 'manage')))
@@ -360,7 +363,7 @@ export const printRoutes: AppApiRouteContribution<Application> =
             conditions:
               query.kind === 'document'
                 ? print().conditionFields(query.key)
-                : query.key === 'tt99.b03'
+                : query.key === 'tt99.b03' || query.key === 'tt133.b03'
                   ? [{ field: 'method', values: ['indirect', 'direct'] }]
                   : [],
           },
@@ -372,7 +375,8 @@ export const printRoutes: AppApiRouteContribution<Application> =
       '/print/labelKeys/:type',
       describeRoute({
         tags,
-        summary: 'The translation keys of the words a print of a document type shows',
+        summary:
+          'The translation keys of the words a print of a document type shows',
         description:
           'Choice options, statuses and the type name as `{ scope, value, key }`. The browser translates them and sends `labels` with the print. Needs `erp.print` `print` or `manage`.',
         operationId: 'listPrintLabelKeys',
@@ -403,7 +407,7 @@ export const printRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The language a print of a record starts in',
         description:
-          'Frappe\'s order up to the person\'s own language: the record\'s `language`, else the default print language of the template that would print it (`templateId` names one). `language` is `null` when neither names one of `en-US`, `vi-VN`, `zh-CN`. Needs `erp.print` `print`, or `manage` with `preview`; the record is read as the caller.',
+          "Frappe's order up to the person's own language: the record's `language`, else the default print language of the template that would print it (`templateId` names one). `language` is `null` when neither names one of `en-US`, `vi-VN`, `zh-CN`. Needs `erp.print` `print`, or `manage` with `preview`; the record is read as the caller.",
         operationId: 'getPrintStartLanguage',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
@@ -531,7 +535,8 @@ export const printRoutes: AppApiRouteContribution<Application> =
             status: 'INVALID_ARGUMENT',
             reason: 'FILE_REQUIRED',
             domain: 'print',
-            message: 'Send the template as the `file` field of a multipart form.',
+            message:
+              'Send the template as the `file` field of a multipart form.',
             fieldViolations: [{ field: 'file', description: 'Required.' }],
           });
         return await work({
@@ -649,7 +654,8 @@ export const printRoutes: AppApiRouteContribution<Application> =
       '/print/templates/:id',
       describeRoute({
         tags,
-        summary: 'Rename, describe, turn on or off, or set the default of a template',
+        summary:
+          'Rename, describe, turn on or off, or set the default of a template',
         description:
           'The default template of a group is changed by making another one the default, never by clearing it; the default cannot be turned off or deleted while others remain (409-style `TEMPLATE_IN_USE_AS_DEFAULT`). Needs `erp.print` `manage`.' +
           RECEIPT_NOTE,
@@ -680,7 +686,10 @@ export const printRoutes: AppApiRouteContribution<Application> =
           'A template the application ships (`builtin`) cannot be deleted, only turned off. Needs `erp.print` `manage`.' +
           RECEIPT_NOTE,
         operationId: 'deletePrintTemplate',
-        responses: { '200': dataResponse(z.object({ ok: z.boolean() })), ...errors },
+        responses: {
+          '200': dataResponse(z.object({ ok: z.boolean() })),
+          ...errors,
+        },
       }),
       apiValidator('param', Id),
       async (context) => {
@@ -730,7 +739,10 @@ export const printRoutes: AppApiRouteContribution<Application> =
         description:
           'The current revision, or the one named by `revisionId`. Needs `erp.print` `manage`.',
         operationId: 'downloadPrintTemplate',
-        responses: { '200': { description: 'The .docx or .xlsx file.' }, ...errors },
+        responses: {
+          '200': { description: 'The .docx or .xlsx file.' },
+          ...errors,
+        },
       }),
       apiValidator('param', Id),
       apiValidator('query', z.object({ revisionId: id.optional() }).strict()),
@@ -748,7 +760,8 @@ export const printRoutes: AppApiRouteContribution<Application> =
       '/print/settings',
       describeRoute({
         tags,
-        summary: 'The print settings (company address, phone and email on the letterhead)',
+        summary:
+          'The print settings (company address, phone and email on the letterhead)',
         description: 'Needs `erp.print` `manage`.',
         operationId: 'getPrintSettings',
         responses: { '200': dataResponse(anyData), ...errors },
@@ -786,7 +799,7 @@ export const printRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Print records of a document type from a template',
         description:
-          'One record is answered at once as the file itself: a PDF (`output` pdf, the default) or the Word or Excel file (`native`). Several records (at most 100) are queued as one PDF run and answered 202 with the run; follow it at `GET /api/print/runs/:id`. `labels` carries the texts the browser translated (choice options, the status). The data is read as the caller, so a record outside their scope is not found and a hidden information group prints blank. Needs `erp.print` `print` (`manage` for `preview`) and the caller\'s own view of each record. An `Idempotency-Key`, when sent, makes a retried multi-record print follow the same run.',
+          "One record is answered at once as the file itself: a PDF (`output` pdf, the default) or the Word or Excel file (`native`). Several records (at most 100) are queued as one PDF run and answered 202 with the run; follow it at `GET /api/print/runs/:id`. `labels` carries the texts the browser translated (choice options, the status). The data is read as the caller, so a record outside their scope is not found and a hidden information group prints blank. Needs `erp.print` `print` (`manage` for `preview`) and the caller's own view of each record. An `Idempotency-Key`, when sent, makes a retried multi-record print follow the same run.",
         operationId: 'printDocuments',
         responses: {
           '200': { description: 'The file.' },
@@ -837,7 +850,9 @@ export const printRoutes: AppApiRouteContribution<Application> =
         const who = actor(context);
         const runId = runIdOf(context, who.userId);
         const filters = Object.fromEntries(
-          Object.entries(body.filters).filter(([, value]) => value !== undefined),
+          Object.entries(body.filters).filter(
+            ([, value]) => value !== undefined,
+          ),
         );
         const result = await printTranslate(() =>
           print().printReport(who, {

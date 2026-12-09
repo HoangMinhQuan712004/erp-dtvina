@@ -37,9 +37,12 @@ import {
 import type { ReportRunService } from '../accounting/financial/runs.js';
 import { dimensionRecords } from '../accounting/financial/presentation.js';
 import {
-  seedTt99,
-  statutoryTemplateName,
-} from '../accounting/financial/template.js';
+  companyFramework,
+  ensureFrameworkSeeded,
+} from '../accounting/financial/statutory.js';
+import { statutoryTemplateName } from '../accounting/financial/template.js';
+import type { AccountingFramework } from '../accounting/framework.js';
+import { AiReportError } from './errors.js';
 import type { RunFilters } from '../accounting/financial/engine.js';
 import type { DocumentRegistry } from '../documents/registry.js';
 import { StatementFiltersBase } from '../routes/accounting-financial.js';
@@ -90,6 +93,8 @@ export interface AiReportDefinition {
   readonly key: string;
   /** The name of the chat tool. */
   readonly tool: string;
+  /** The regime a statement belongs to: it is listed for, and runs on, a company of that regime only. */
+  readonly framework?: AccountingFramework;
   /** The input the model or the command line supplies. */
   readonly input: z.ZodType<Record<string, unknown>>;
   /** Reports that list lines refuse a period longer than `AI_MAX_DAYS`; names the two ends of the period in the input. */
@@ -105,13 +110,27 @@ const clean = <T extends Record<string, unknown>>(value: T): T =>
 const context = (deps: AiReportDeps): Promise<ReportContext> =>
   reportContext(deps.connection());
 
-/** The TT99 set is added the first time a statement of it is asked for, as the screens' routes do; what exists is never changed. */
-const seeded = new WeakSet<object>();
-async function ensureSeeded(deps: AiReportDeps): Promise<void> {
-  const connection = deps.connection();
-  if (seeded.has(connection)) return;
-  await connection.transaction((tx) => seedTt99(tx, null));
-  seeded.add(connection);
+/** The set of a regime is added the first time a statement of it is asked for, as the screens' routes do; what exists is never changed. */
+async function ensureSeeded(
+  deps: AiReportDeps,
+  framework: AccountingFramework = 'tt99',
+): Promise<void> {
+  await ensureFrameworkSeeded(deps.connection(), framework);
+}
+
+/** A statement of one regime is refused for a company that keeps its books under the other (so the two sets never mix). */
+async function requireFramework(
+  deps: AiReportDeps,
+  wanted: AccountingFramework,
+): Promise<void> {
+  if ((await companyFramework(deps.connection())) !== wanted)
+    throw new AiReportError(
+      'ACCOUNTING_REPORT_FRAMEWORK_MISMATCH',
+      wanted === 'tt133'
+        ? 'Công ty đang hạch toán theo Thông tư 99, không có báo cáo theo Thông tư 133.'
+        : 'Công ty đang hạch toán theo Thông tư 133, không có báo cáo theo Thông tư 99; hãy dùng báo cáo tt133.',
+      400,
+    );
 }
 
 const statementInput = StatementFiltersBase;
@@ -146,6 +165,7 @@ const tt99 = (
   define({
     key,
     tool,
+    framework: 'tt99',
     input:
       report === 'b03'
         ? statementInput.extend({
@@ -156,12 +176,44 @@ const tt99 = (
       const { method, ...filters } = input as {
         method?: 'indirect' | 'direct';
       };
-      await ensureSeeded(deps);
+      await requireFramework(deps, 'tt99');
+      await ensureSeeded(deps, 'tt99');
       return deps
         .runs()
         .read(
           'financialStatement',
-          statutoryTemplateName(report, method ?? 'indirect'),
+          statutoryTemplateName(report, method ?? 'indirect', 'tt99'),
+          clean(filters),
+        );
+    },
+  });
+
+const tt133 = (
+  key: string,
+  tool: string,
+  report: 'b01a' | 'b01b' | 'b02' | 'b03',
+): AiReportDefinition =>
+  define({
+    key,
+    tool,
+    framework: 'tt133',
+    input:
+      report === 'b03'
+        ? statementInput.extend({
+            method: z.enum(['indirect', 'direct']).optional(),
+          })
+        : statementInput,
+    run: async (deps, input) => {
+      const { method, ...filters } = input as {
+        method?: 'indirect' | 'direct';
+      };
+      await requireFramework(deps, 'tt133');
+      await ensureSeeded(deps, 'tt133');
+      return deps
+        .runs()
+        .read(
+          'financialStatement',
+          statutoryTemplateName(report, method ?? 'indirect', 'tt133'),
           clean(filters),
         );
     },
@@ -332,12 +384,17 @@ export const AI_REPORTS: readonly AiReportDefinition[] = [
   tt99('tt99-b01', 'accounting_tt99_b01', 'b01'),
   tt99('tt99-b02', 'accounting_tt99_b02', 'b02'),
   tt99('tt99-b03', 'accounting_tt99_b03', 'b03'),
+  tt133('tt133-b01a', 'accounting_tt133_b01a', 'b01a'),
+  tt133('tt133-b01b', 'accounting_tt133_b01b', 'b01b'),
+  tt133('tt133-b02', 'accounting_tt133_b02', 'b02'),
+  tt133('tt133-b03', 'accounting_tt133_b03', 'b03'),
   define({
     key: 'financial-statement',
     tool: 'accounting_financial_statement',
     input: statementInput.extend({ template: z.string().min(1).max(255) }),
     run: async (deps, { template, ...filters }) => {
-      if (template.startsWith('TT99')) await ensureSeeded(deps);
+      if (template.startsWith('TT99')) await ensureSeeded(deps, 'tt99');
+      if (template.startsWith('TT133')) await ensureSeeded(deps, 'tt133');
       return deps.runs().read('financialStatement', template, clean(filters));
     },
   }),
@@ -419,7 +476,8 @@ export const AI_REPORTS: readonly AiReportDefinition[] = [
     tool: 'accounting_financial_ratios',
     input: RatioBody,
     run: async (deps, body) => {
-      await ensureSeeded(deps);
+      const framework = await companyFramework(deps.connection());
+      await ensureSeeded(deps, framework);
       const ctx = await context(deps);
       const runs = deps.runs();
       return financialRatios(
@@ -427,10 +485,11 @@ export const AI_REPORTS: readonly AiReportDefinition[] = [
         (report, filters) =>
           runs.compute(
             'financialStatement',
-            statutoryTemplateName(report, 'indirect'),
+            statutoryTemplateName(report, 'indirect', framework),
             filters,
           ) as never,
         body,
+        framework,
       );
     },
   }),

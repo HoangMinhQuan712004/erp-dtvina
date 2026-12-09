@@ -249,3 +249,8 @@ Three dev-only settings in `vite.config.ts`, none of which touch a build:
 ### The account menu never opens by itself (2026-12-04)
 
 The avatar opens its menu on hover (`openOnHover`, no delay). A drawer's × sits exactly over the avatar, so after the drawer closes under a still pointer the browser sends `pointerenter` (`movementX/Y` = 0) to the avatar and the menu used to open by itself (seen after closing a record opened from the Inbox; 1440 px: 2 of 3 closes with the × button). `UserMenu` now cancels a `trigger-hover` open unless a real pointer move (non-zero movement) happened in the last 250 ms with no press or key since (`useRealHover` in `client/layouts/components/user-menu.tsx`). Any new hover-opened control that can sit under a close button needs the same guard. `tests/client/user-menu.test.tsx` covers it; `storage/ui-workflow/account-menu/repro.mjs` reproduces it in the browser.
+
+
+## Menu theo chế độ kế toán (2026-12-09)
+
+`useRouteNavigation` (`client/routing/route-navigation.ts`) gộp tên route báo cáo của chế độ kế toán KHÔNG dùng vào tập `denied` (xem `client/lib/accounting-framework-routes.ts`, `useAccountingFramework`), nên menu và bảng lệnh chỉ hiện bộ Thông tư 99 hoặc Thông tư 133 của công ty. Đây là thay đổi vỏ ứng dụng chứ không phải quyền: server vẫn kiểm riêng. Khi nâng template, giữ đoạn này.

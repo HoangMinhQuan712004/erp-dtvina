@@ -1,4 +1,6 @@
+import { TT133_TEMPLATES } from '../accounting/financial/tt133-templates.js';
 import { TT99_TEMPLATES } from '../accounting/financial/tt99-templates.js';
+import type { TrialBalanceResult } from '../accounting/reports/trial-balance.js';
 import type { TemplateResult } from '../accounting/financial/engine.js';
 import type { StatementResult } from '../accounting/financial/statements.js';
 import type { TagInfo } from './dto.js';
@@ -17,15 +19,25 @@ export interface ReportTarget {
   readonly key: string;
   /** The translation key of the report's name. */
   readonly titleKey: string;
-  readonly kind: 'tt99' | 'tree';
+  /** `tt99` and `tt133`: a statutory statement of the circular; `f01`: the trial balance of Circular 133; `tree`: by the account tree. */
+  readonly kind: 'tt99' | 'tt133' | 'f01' | 'tree';
 }
 
 export const REPORT_TARGETS: readonly ReportTarget[] = [
   { key: 'tt99.b01', titleKey: 'print.reports.b01', kind: 'tt99' },
   { key: 'tt99.b02', titleKey: 'print.reports.b02', kind: 'tt99' },
   { key: 'tt99.b03', titleKey: 'print.reports.b03', kind: 'tt99' },
+  { key: 'tt133.b01a', titleKey: 'print.reports.tt133b01a', kind: 'tt133' },
+  { key: 'tt133.b01b', titleKey: 'print.reports.tt133b01b', kind: 'tt133' },
+  { key: 'tt133.b02', titleKey: 'print.reports.tt133b02', kind: 'tt133' },
+  { key: 'tt133.b03', titleKey: 'print.reports.tt133b03', kind: 'tt133' },
+  { key: 'tt133.f01', titleKey: 'print.reports.tt133f01', kind: 'f01' },
   { key: 'balanceSheet', titleKey: 'print.reports.balanceSheet', kind: 'tree' },
-  { key: 'profitAndLoss', titleKey: 'print.reports.profitAndLoss', kind: 'tree' },
+  {
+    key: 'profitAndLoss',
+    titleKey: 'print.reports.profitAndLoss',
+    kind: 'tree',
+  },
   { key: 'cashFlow', titleKey: 'print.reports.cashFlow', kind: 'tree' },
 ];
 
@@ -39,12 +51,17 @@ const TT99_KEY: Readonly<Record<string, readonly string[]>> = {
   'tt99.b01': ['B01'],
   'tt99.b02': ['B02'],
   'tt99.b03': ['B03I', 'B03D'],
+  'tt133.b01a': ['B01a'],
+  'tt133.b01b': ['B01b'],
+  'tt133.b02': ['B02'],
+  'tt133.b03': ['B03I', 'B03D'],
 };
 
 /** The indicator codes (`ms_100`, …) of a statement, over every method it has. */
 function indicatorCodes(key: string): string[] {
   const codes = new Set<string>();
-  for (const seed of TT99_TEMPLATES)
+  const seeds = key.startsWith('tt133.') ? TT133_TEMPLATES : TT99_TEMPLATES;
+  for (const seed of seeds)
     if (TT99_KEY[key]?.includes(seed.key))
       for (const row of seed.rows)
         if (row.referenceCode.startsWith('ms_')) codes.add(row.referenceCode);
@@ -63,6 +80,7 @@ export function reportTags(key: string): TagInfo[] {
   const target = reportTarget(key);
   if (!target) return [];
   const common: TagInfo[] = [
+    tag('period.yearText', '2026'),
     tag('period.curLabel', 'Số cuối năm'),
     tag('period.prevLabel', 'Số đầu năm'),
     tag('period.startText', '01/01/2026', 'date'),
@@ -72,7 +90,31 @@ export function reportTags(key: string): TagInfo[] {
     tag('currencyName', 'Đồng'),
     tag('typeTitle', 'Báo cáo tình hình tài chính'),
   ];
-  if (target.kind === 'tt99') {
+  if (target.kind === 'f01') {
+    const rows: TagInfo[] = [
+      'number',
+      'name',
+      'openingDebitText',
+      'openingCreditText',
+      'debitText',
+      'creditText',
+      'closingDebitText',
+      'closingCreditText',
+    ].map((field) => ({
+      ...tag(`rows[i].${field}`, field === 'name' ? 'Tiền mặt' : '1.250.000'),
+      line: 'rows',
+    }));
+    const total = [
+      'openingDebitText',
+      'openingCreditText',
+      'debitText',
+      'creditText',
+      'closingDebitText',
+      'closingCreditText',
+    ].map((field) => tag(`total.${field}`, '1.250.000'));
+    return [...common, ...rows, ...total];
+  }
+  if (target.kind === 'tt99' || target.kind === 'tt133') {
     const own: TagInfo[] = [tag('method.value', 'indirect', 'choice')];
     for (const code of indicatorCodes(key)) {
       own.push(
@@ -119,11 +161,11 @@ export function readableLabel(label: string): string {
  * of the columns, which are for the screen's header and not for a form the tax office reads.
  */
 export function tt99ColumnTitles(
-  report: 'b01' | 'b02' | 'b03',
+  report: 'b01' | 'b01a' | 'b01b' | 'b02' | 'b03',
   // The second column of the three statements is always the form's own: a comparison with another period is not a title of the circular.
   _compareWith?: string,
 ): { readonly cur: string; readonly prev: string } {
-  return report === 'b01'
+  return report === 'b01' || report === 'b01a' || report === 'b01b'
     ? { cur: 'Số cuối năm', prev: 'Số đầu năm' }
     : { cur: 'Năm nay', prev: 'Năm trước' };
 }
@@ -140,6 +182,8 @@ function periodOf(
   const start = dateParts(first?.from)?.text ?? '';
   const end = dateParts(first?.to)?.text ?? '';
   return {
+    // "Năm 2026" of the forms of a year (Circular 133 writes "Năm..."): the year the last day of the first column falls in.
+    yearText: end.slice(-4),
     curLabel:
       titles?.cur ??
       (first && columnLabels?.[first.key]) ??
@@ -147,7 +191,9 @@ function periodOf(
     // A form's second title is printed even when the report was asked without a second column (no comparison): the heading is the circular's.
     prevLabel:
       titles?.prev ??
-      (second ? (columnLabels?.[second.key] ?? readableLabel(second.label)) : ''),
+      (second
+        ? (columnLabels?.[second.key] ?? readableLabel(second.label))
+        : ''),
     startText: asAt ? end : start,
     endText: end,
     // "Tại ngày" for a statement of a day (the balance sheet), "Từ ngày … đến ngày …" for one of a period.
@@ -164,15 +210,22 @@ function periodOf(
 export function tt99Data(
   result: TemplateResult,
   method: 'indirect' | 'direct',
-  report: 'b01' | 'b02' | 'b03',
+  report: 'b01' | 'b01a' | 'b01b' | 'b02' | 'b03',
   compareWith?: string,
 ): Record<string, unknown> {
   const columns = result.columns;
   const data: Record<string, unknown> = {
-    period: periodOf(columns, report === 'b01', tt99ColumnTitles(report, compareWith)),
+    period: periodOf(
+      columns,
+      report.startsWith('b01'),
+      tt99ColumnTitles(report, compareWith),
+    ),
     currency: result.currency,
     currencyName: result.currency === 'VND' ? 'Đồng' : result.currency,
-    method: { value: method, label: method === 'direct' ? 'Trực tiếp' : 'Gián tiếp' },
+    method: {
+      value: method,
+      label: method === 'direct' ? 'Trực tiếp' : 'Gián tiếp',
+    },
   };
   const [first, second] = columns;
   for (const row of result.rows) {
@@ -211,10 +264,15 @@ export function treeData(
     currency: result.currency,
     // The word "Đồng" is Vietnamese; a print in another language names the currency by its code.
     currencyName:
-      result.currency === 'VND' && (options.language ?? 'vi-VN') === 'vi-VN' ? 'Đồng' : result.currency,
+      result.currency === 'VND' && (options.language ?? 'vi-VN') === 'vi-VN'
+        ? 'Đồng'
+        : result.currency,
   };
   data.cols = Object.fromEntries(
-    columns.map((column, at) => [`c${at + 1}`, options.columnLabels?.[column.key] ?? readableLabel(column.label)]),
+    columns.map((column, at) => [
+      `c${at + 1}`,
+      options.columnLabels?.[column.key] ?? readableLabel(column.label),
+    ]),
   );
   data.rows = result.rows.map((row) => {
     const label = labelOf(row);
@@ -232,4 +290,60 @@ export function treeData(
     return out;
   });
   return data;
+}
+
+/**
+ * The data of F01-DNN (Circular 133, Phụ lục 2 mục III): the accounts of level 1 (three digits) of the trial balance with their six
+ * figures, and the total. The `unbalanced` flags say which pair of columns (opening, period, closing) debit differs from credit.
+ */
+export function trialData(result: TrialBalanceResult): Record<string, unknown> {
+  const figure = (value: number): string => (value ? numberText(value, 2) : '');
+  const level1 = result.rows.filter((row) => /^\d{3}$/u.test(row.number ?? ''));
+  const rows = level1.map((row) => ({
+    number: row.number ?? '',
+    name: row.name,
+    openingDebitText: figure(row.openingDebit),
+    openingCreditText: figure(row.openingCredit),
+    debitText: figure(row.debit),
+    creditText: figure(row.credit),
+    closingDebitText: figure(row.closingDebit),
+    closingCreditText: figure(row.closingCredit),
+  }));
+  // The total is the sum of the rows printed, not the total of the tree: the tree nets a contra account (214) into its root, the form does not.
+  const sum = (
+    field:
+      | 'openingDebit'
+      | 'openingCredit'
+      | 'debit'
+      | 'credit'
+      | 'closingDebit'
+      | 'closingCredit',
+  ): number =>
+    Math.round(level1.reduce((acc, row) => acc + row[field], 0) * 100) / 100;
+  const total = {
+    openingDebit: sum('openingDebit'),
+    openingCredit: sum('openingCredit'),
+    debit: sum('debit'),
+    credit: sum('credit'),
+    closingDebit: sum('closingDebit'),
+    closingCredit: sum('closingCredit'),
+  };
+  const first = dateParts(result.from);
+  return {
+    period: {
+      yearText: (dateParts(result.to)?.text ?? '').slice(-4),
+      startText: first?.text ?? '',
+      endText: dateParts(result.to)?.text ?? '',
+    },
+    rows,
+    total: {
+      openingDebitText: numberText(total.openingDebit, 2),
+      openingCreditText: numberText(total.openingCredit, 2),
+      debitText: numberText(total.debit, 2),
+      creditText: numberText(total.credit, 2),
+      closingDebitText: numberText(total.closingDebit, 2),
+      closingCreditText: numberText(total.closingCredit, 2),
+    },
+    unbalanced: result.unbalanced,
+  };
 }

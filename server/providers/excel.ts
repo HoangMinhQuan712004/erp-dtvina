@@ -22,10 +22,7 @@ import {
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import { reportRunServiceToken } from '../accounting/financial/runs.js';
-import {
-  seedTt99,
-  statutoryTemplateName,
-} from '../accounting/financial/template.js';
+import { statutoryFor } from '../accounting/financial/statutory.js';
 import { AccountingReportExporter } from '../accounting/reports/export.js';
 import { CarboneRenderer } from '../print/renderer.js';
 import { accountingReportServiceToken } from '../accounting/reports/service.js';
@@ -138,13 +135,14 @@ export default class ExcelProvider extends ServiceProvider<Application> {
                     .resolve(reportRunServiceToken)
                     .compute(report, template, filters),
                 // The Thông tư 99 set is added the first time one is asked for, as the statement routes do.
-                statutory: async (report, method) => {
-                  await container
-                    .resolve(databaseManagerToken)
-                    .connection()
-                    .transaction((tx) => seedTt99(tx, null));
-                  return statutoryTemplateName(report, method);
-                },
+                // The set of the company's regime is added the first time one is asked for, as the statement routes do.
+                statutory: (report, method, framework) =>
+                  statutoryFor(
+                    container.resolve(databaseManagerToken).connection(),
+                    report,
+                    method,
+                    framework,
+                  ),
                 connection: () =>
                   container.resolve(databaseManagerToken).connection(),
                 registry: () => container.resolve(documentRegistryToken),

@@ -20,6 +20,7 @@ import * as accountingB14Ui from './accounting-b14-ui/vi-VN.js';
 import * as accountingB15Ui from './accounting-b15-ui/vi-VN.js';
 import * as accountingB15 from './accounting-b15/vi-VN.js';
 import * as accountingB16 from './accounting-b16/vi-VN.js';
+import * as accountingTt133 from './accounting-tt133/vi-VN.js';
 import * as accountingB17 from './accounting-b17/vi-VN.js';
 import * as accountingB17Ui from './accounting-b17-ui/vi-VN.js';
 import * as accountingB18 from './accounting-b18/vi-VN.js';
@@ -759,7 +760,11 @@ const viVN: AppResource = {
     ...accountingB15Ui.messages,
     ...accountingAddE4.bankMessages,
   },
-  financial: { ...accountingB16Ui.financial, ...accountingB16P2.financial },
+  financial: {
+    ...accountingB16Ui.financial,
+    ...accountingB16P2.financial,
+    ...accountingTt133.financial,
+  },
   vatReturn: accountingB16P2.vatReturn,
   auditBooks: accountingB16P2.auditBooks,
   analysis: accountingB16P2.analysis,
@@ -2074,6 +2079,7 @@ const viVN: AppResource = {
       ...accountingAer.errors,
       ...accountingB15.errors,
       ...accountingB16.errors,
+      ...accountingTt133.errors,
       ...accountingB17.errors,
       ...accountingB18.errors,
       ...accountingB19.errors,

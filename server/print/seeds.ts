@@ -2,7 +2,10 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { DOCUMENT_SEEDS, SHIPPED_DOCUMENT_TEMPLATES } from './document-seeds.js';
+import {
+  DOCUMENT_SEEDS,
+  SHIPPED_DOCUMENT_TEMPLATES,
+} from './document-seeds.js';
 import { SHIPPED_TEMPLATES } from './shipped-templates.js';
 
 /**
@@ -22,6 +25,14 @@ export interface SeedTemplate {
   readonly whenField?: string;
   readonly whenValue?: string;
 }
+
+/** The accounting regime an issued document template belongs to, by seed key (the two regimes share the payment entry type). */
+export const REGIME_SEEDS: Readonly<Record<string, 'tt99' | 'tt133'>> = {
+  'paymentEntry.receipt': 'tt99',
+  'paymentEntry.payment': 'tt99',
+  'paymentEntry.receipt.tt133': 'tt133',
+  'paymentEntry.payment.tt133': 'tt133',
+};
 
 /** The templates written by hand (`scripts/print/build-templates.ts`), then the standard format of the other accounting documents. */
 const HAND_MADE: readonly SeedTemplate[] = [
@@ -48,6 +59,93 @@ const HAND_MADE: readonly SeedTemplate[] = [
     format: 'docx',
     whenField: 'paymentType',
     whenValue: 'pay',
+  },
+  {
+    seedKey: 'paymentEntry.receipt.tt133',
+    targetKind: 'document',
+    targetKey: 'paymentEntry',
+    name: 'Phiếu thu (Mẫu số 01 - TT, Thông tư 133)',
+    description:
+      'Phiếu thu theo Thông tư 133/2016/TT-BTC, dùng cho phiếu thanh toán loại Thu tiền của doanh nghiệp theo chế độ kế toán 133.',
+    file: 'phieu-thu-01-tt-133.docx',
+    format: 'docx',
+    whenField: 'paymentType',
+    whenValue: 'receive',
+  },
+  {
+    seedKey: 'paymentEntry.payment.tt133',
+    targetKind: 'document',
+    targetKey: 'paymentEntry',
+    name: 'Phiếu chi (Mẫu số 02 - TT, Thông tư 133)',
+    description:
+      'Phiếu chi theo Thông tư 133/2016/TT-BTC, dùng cho phiếu thanh toán loại Chi tiền của doanh nghiệp theo chế độ kế toán 133.',
+    file: 'phieu-chi-02-tt-133.docx',
+    format: 'docx',
+    whenField: 'paymentType',
+    whenValue: 'pay',
+  },
+  {
+    seedKey: 'tt133.b01a',
+    targetKind: 'report',
+    targetKey: 'tt133.b01a',
+    name: 'B01a-DNN Báo cáo tình hình tài chính',
+    description:
+      'Mẫu số B 01a – DNN theo Thông tư 133/2016/TT-BTC (giả định hoạt động liên tục).',
+    file: 'b01a-dnn.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'tt133.b01b',
+    targetKind: 'report',
+    targetKey: 'tt133.b01b',
+    name: 'B01b-DNN Báo cáo tình hình tài chính',
+    description:
+      'Mẫu số B 01b – DNN theo Thông tư 133/2016/TT-BTC (không đáp ứng giả định hoạt động liên tục).',
+    file: 'b01b-dnn.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'tt133.b02',
+    targetKind: 'report',
+    targetKey: 'tt133.b02',
+    name: 'B02-DNN Báo cáo kết quả hoạt động kinh doanh',
+    description: 'Mẫu số B 02 – DNN theo Thông tư 133/2016/TT-BTC.',
+    file: 'b02-dnn.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'tt133.b03.indirect',
+    targetKind: 'report',
+    targetKey: 'tt133.b03',
+    name: 'B03-DNN Báo cáo lưu chuyển tiền tệ (gián tiếp)',
+    description:
+      'Mẫu số B 03 – DNN theo Thông tư 133/2016/TT-BTC, phương pháp gián tiếp.',
+    file: 'b03-dnn-gian-tiep.docx',
+    format: 'docx',
+    whenField: 'method',
+    whenValue: 'indirect',
+  },
+  {
+    seedKey: 'tt133.b03.direct',
+    targetKind: 'report',
+    targetKey: 'tt133.b03',
+    name: 'B03-DNN Báo cáo lưu chuyển tiền tệ (trực tiếp)',
+    description:
+      'Mẫu số B 03 – DNN theo Thông tư 133/2016/TT-BTC, phương pháp trực tiếp.',
+    file: 'b03-dnn-truc-tiep.docx',
+    format: 'docx',
+    whenField: 'method',
+    whenValue: 'direct',
+  },
+  {
+    seedKey: 'tt133.f01',
+    targetKind: 'report',
+    targetKey: 'tt133.f01',
+    name: 'F01-DNN Bảng cân đối tài khoản',
+    description:
+      'Mẫu số F 01 – DNN theo Thông tư 133/2016/TT-BTC (Phụ lục 2, mục III), tài khoản cấp 1.',
+    file: 'f01-dnn.docx',
+    format: 'docx',
   },
   {
     seedKey: 'journalEntry.voucher',
@@ -101,7 +199,8 @@ const HAND_MADE: readonly SeedTemplate[] = [
     targetKind: 'report',
     targetKey: 'tt99.b03',
     name: 'B03-DN Báo cáo lưu chuyển tiền tệ (gián tiếp)',
-    description: 'Mẫu số B 03 – DN theo Thông tư 99/2025/TT-BTC, phương pháp gián tiếp.',
+    description:
+      'Mẫu số B 03 – DN theo Thông tư 99/2025/TT-BTC, phương pháp gián tiếp.',
     file: 'b03-dn-gian-tiep.docx',
     format: 'docx',
     whenField: 'method',
@@ -112,7 +211,8 @@ const HAND_MADE: readonly SeedTemplate[] = [
     targetKind: 'report',
     targetKey: 'tt99.b03',
     name: 'B03-DN Báo cáo lưu chuyển tiền tệ (trực tiếp)',
-    description: 'Mẫu số B 03 – DN theo Thông tư 99/2025/TT-BTC, phương pháp trực tiếp.',
+    description:
+      'Mẫu số B 03 – DN theo Thông tư 99/2025/TT-BTC, phương pháp trực tiếp.',
     file: 'b03-dn-truc-tiep.docx',
     format: 'docx',
     whenField: 'method',
@@ -123,7 +223,8 @@ const HAND_MADE: readonly SeedTemplate[] = [
     targetKind: 'report',
     targetKey: 'balanceSheet',
     name: 'Bảng cân đối kế toán theo cây tài khoản',
-    description: 'Hai kỳ đầu của báo cáo đang xem. Mẫu tự sửa có thể dùng đến bốn kỳ (xem tab Thẻ dữ liệu).',
+    description:
+      'Hai kỳ đầu của báo cáo đang xem. Mẫu tự sửa có thể dùng đến bốn kỳ (xem tab Thẻ dữ liệu).',
     file: 'bang-can-doi-ke-toan.docx',
     format: 'docx',
   },
@@ -132,7 +233,8 @@ const HAND_MADE: readonly SeedTemplate[] = [
     targetKind: 'report',
     targetKey: 'profitAndLoss',
     name: 'Báo cáo kết quả kinh doanh theo cây tài khoản',
-    description: 'Hai kỳ đầu của báo cáo đang xem. Mẫu tự sửa có thể dùng đến bốn kỳ (xem tab Thẻ dữ liệu).',
+    description:
+      'Hai kỳ đầu của báo cáo đang xem. Mẫu tự sửa có thể dùng đến bốn kỳ (xem tab Thẻ dữ liệu).',
     file: 'bao-cao-ket-qua-kinh-doanh.docx',
     format: 'docx',
   },
@@ -141,19 +243,25 @@ const HAND_MADE: readonly SeedTemplate[] = [
     targetKind: 'report',
     targetKey: 'cashFlow',
     name: 'Báo cáo lưu chuyển tiền tệ theo loại tài khoản',
-    description: 'Hai kỳ đầu của báo cáo đang xem. Mẫu tự sửa có thể dùng đến bốn kỳ (xem tab Thẻ dữ liệu).',
+    description:
+      'Hai kỳ đầu của báo cáo đang xem. Mẫu tự sửa có thể dùng đến bốn kỳ (xem tab Thẻ dữ liệu).',
     file: 'bao-cao-luu-chuyen-tien-te.docx',
     format: 'docx',
   },
 ];
 
-export const SEED_TEMPLATES: readonly SeedTemplate[] = [...HAND_MADE, ...DOCUMENT_SEEDS];
+export const SEED_TEMPLATES: readonly SeedTemplate[] = [
+  ...HAND_MADE,
+  ...DOCUMENT_SEEDS,
+];
 
 /** The bytes of a shipped template (`shipped-templates.ts`, written with the `.docx` files by `build-templates.ts`). */
 export function shippedTemplate(file: string): Buffer {
   const encoded = SHIPPED_TEMPLATES[file] ?? SHIPPED_DOCUMENT_TEMPLATES[file];
   if (encoded === undefined)
-    throw new Error(`No shipped print template ${file}; run scripts/print/build-templates.ts.`);
+    throw new Error(
+      `No shipped print template ${file}; run scripts/print/build-templates.ts.`,
+    );
   return Buffer.from(encoded, 'base64');
 }
 

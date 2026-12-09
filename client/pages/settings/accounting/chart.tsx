@@ -565,6 +565,13 @@ export default function AccountingChartPage(): ReactElement {
                           onChange={chooseTemplate}
                         />
                       )}
+                      {/* The accounting regime (Thông tư 99 or 133) is the chart that was loaded: it cannot change once there are entries. */}
+                      <p
+                        data-slot='chart-regime-note'
+                        className='text-sm text-muted-foreground'
+                      >
+                        {t('financial.tt133.chartNote')}
+                      </p>
                     </SourceCard>
                     <SourceCard
                       on={source === 'file'}

@@ -586,12 +586,66 @@ test('the fixtures: the rows of each template are those of the circular, with th
     };
     const template = TT133_TEMPLATES.find((t) => t.key === key)!;
     const visible = template.rows.filter((r) => !r.hiddenCalculation);
-    expect(
-      visible.map((r) => r.displayName),
-      key,
-    ).toEqual(fixture.rows.map((r) => r.name));
+    expect(visible.map((r) => r.displayName)).toEqual(
+      fixture.rows.map((r) => r.name),
+    );
     expect(visible.map((r) => r.referenceCode.replace(/^ms_/u, ''))).toEqual(
       fixture.rows.map((r, i) => r.code ?? visible[i].referenceCode),
     );
   }
+});
+
+test('the company says which circular it keeps its books under, to any signed-in person', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  for (const session of [w.none, w.plain, w.admin]) {
+    const reply = await call(session, `${BASE}/framework`);
+    expect(reply.status).toBe(200);
+    expect(reply.body.data).toEqual({ framework: 'tt133' });
+  }
+});
+
+test('F01-DNN: the accounts of level 1 of the trial balance, and each of the three pairs of columns balances', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const reply = await call(
+    w.plain,
+    `/accounting/reports/trialBalance?fiscalYear=${String(FISCAL.fromFiscalYear)}`,
+  );
+  expect(reply.status).toBe(200);
+  const result = reply.body.data;
+  expect(result.unbalanced).toEqual({
+    opening: false,
+    period: false,
+    closing: false,
+  });
+  const { trialData } = await import('../../server/print/report-data.js');
+  const data = trialData(result) as {
+    rows: { number: string; name: string }[];
+    total: Record<string, string>;
+    unbalanced: Record<string, boolean>;
+  };
+  expect(data.rows.length).toBeGreaterThan(5);
+  // Level 1 only (three digits), the accounts of the sample ledger among them.
+  for (const row of data.rows) expect(row.number).toMatch(/^\d{3}$/u);
+  const numbers = data.rows.map((row) => row.number);
+  for (const expected of ['111', '112', '131', '331', '511', '632'])
+    expect(numbers).toContain(expected);
+  expect(data.total.openingDebitText).toBe(data.total.openingCreditText);
+  expect(data.total.debitText).toBe(data.total.creditText);
+  expect(data.total.closingDebitText).toBe(data.total.closingCreditText);
+  expect(data.unbalanced).toEqual(result.unbalanced);
+  // The total printed is the sum of the rows printed (the tree nets the contra account 214 into its root, the form does not).
+  const sum = (field: string): number =>
+    result.rows
+      .filter((row: Row) => /^\d{3}$/u.test(String(row.number ?? '')))
+      .reduce((acc: number, row: Row) => acc + Number(row[field] ?? 0), 0);
+  expect(data.total.closingDebitText).toBe(
+    sum('closingDebit').toLocaleString('vi-VN', { maximumFractionDigits: 2 }),
+  );
+  expect(sum('closingDebit')).toBeCloseTo(sum('closingCredit'), 2);
 });

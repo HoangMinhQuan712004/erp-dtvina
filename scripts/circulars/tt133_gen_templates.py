@@ -333,7 +333,12 @@ def main():
         b03_template(b03i, B03I, 'TT133 B03-DNN Báo cáo lưu chuyển tiền tệ (phương pháp gián tiếp)', 'B03I', b03i_extra()),
         b03_template(b03d, B03D, 'TT133 B03-DNN Báo cáo lưu chuyển tiền tệ (phương pháp trực tiếp)', 'B03D', []),
     ]
-    # B02: chi phí lãi vay (23) nằm trong 22; B02 "Năm nay/Năm trước".
+    # Thẻ tóm tắt trên đầu màn hình và biểu đồ: các dòng tổng của từng mẫu.
+    summary = {'B01a': ['200', '500'], 'B01b': ['300', '600'], 'B02': ['10', '20', '50', '60'], 'B03I': ['20', '30', '70'], 'B03D': ['20', '30', '40', '70']}
+    for t in templates:
+        for r in t['rows']:
+            if r['referenceCode'].replace('ms_', '') in summary[t['key']] and r['referenceCode'].startswith('ms_'):
+                r['includeInCharts'] = True
     def ts_value(v):
         if isinstance(v, bool):
             return 'true' if v else 'false'
@@ -343,7 +348,7 @@ def main():
 
     def ts_row(r):
         lines = ['      {']
-        for k in ['referenceCode', 'displayName', 'indentationLevel', 'dataSource', 'boldText', 'italicText', 'hiddenCalculation', 'hideWhenEmpty', 'reverseSign', 'balanceType', 'calculationFormula']:
+        for k in ['referenceCode', 'displayName', 'indentationLevel', 'dataSource', 'boldText', 'italicText', 'hiddenCalculation', 'hideWhenEmpty', 'reverseSign', 'balanceType', 'calculationFormula', 'includeInCharts']:
             if k in r:
                 lines.append(f'        {k}: {ts_value(r[k])},')
         lines.append('      },')

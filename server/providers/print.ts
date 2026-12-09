@@ -14,9 +14,11 @@ import { ServiceProvider } from '@nocobase/service-provider';
 
 import { reportRunServiceToken } from '../accounting/financial/runs.js';
 import {
-  seedTt99,
-  statutoryTemplateName,
-} from '../accounting/financial/template.js';
+  companyFramework,
+  ensureFrameworkSeeded,
+} from '../accounting/financial/statutory.js';
+import { statutoryTemplateName } from '../accounting/financial/template.js';
+import { accountingReportServiceToken } from '../accounting/reports/service.js';
 import { SETTINGS_SUBSYSTEM } from '../audit/modules.js';
 import { auditServiceToken } from '../audit/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
@@ -58,22 +60,28 @@ export default class PrintProvider extends ServiceProvider<Application> {
         if (!container.has(reportRunServiceToken)) return undefined;
         const runs = container.resolve(reportRunServiceToken);
         const database = container.resolve(databaseManagerToken);
-        let seeded = false;
         return {
           compute: (report, template, filters) =>
-            runs.compute(
-              report,
-              template,
-              filters,
-            ),
+            runs.compute(report, template, filters),
           templateName: statutoryTemplateName,
-          ensureSeeded: async () => {
-            if (seeded) return;
-            await database
-              .connection()
-              .transaction((tx) => seedTt99(tx, null));
-            seeded = true;
-          },
+          ensureSeeded: (framework = 'tt99') =>
+            ensureFrameworkSeeded(database.connection(), framework),
+          ...(container.has(accountingReportServiceToken)
+            ? {
+                trialBalance: (filters: Record<string, unknown>) =>
+                  container.resolve(accountingReportServiceToken).trialBalance({
+                    ...(typeof filters.fromFiscalYear === 'string'
+                      ? { fiscalYear: filters.fromFiscalYear }
+                      : {}),
+                    ...(typeof filters.periodStartDate === 'string'
+                      ? { from: filters.periodStartDate }
+                      : {}),
+                    ...(typeof filters.periodEndDate === 'string'
+                      ? { to: filters.periodEndDate }
+                      : {}),
+                  }),
+              }
+            : {}),
         };
       };
       return new PrintService({
@@ -90,6 +98,10 @@ export default class PrintProvider extends ServiceProvider<Application> {
         }),
         disk: () => container.resolve(driveManagerToken).use(),
         reports,
+        framework: () =>
+          companyFramework(
+            container.resolve(databaseManagerToken).connection(),
+          ),
         authorization: () =>
           container.has(authorizationToken)
             ? container.resolve(authorizationToken)

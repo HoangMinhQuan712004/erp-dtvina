@@ -17,11 +17,13 @@ export const print = {
     stt: 'STT',
     total: 'Cộng',
     signHint: '(Ký, họ tên)',
-    datePosting: 'Ngày {d.postingDateDay} tháng {d.postingDateMonth} năm {d.postingDateYear}',
+    datePosting:
+      'Ngày {d.postingDateDay} tháng {d.postingDateMonth} năm {d.postingDateYear}',
     dateBlank: 'Ngày ...... tháng ...... năm ......',
     periodAsAt: 'Tại ngày {date}',
     periodRange: 'Từ ngày {from} đến ngày {to}',
-    datePrinted: 'Lập, ngày {d.printedAtDay} tháng {d.printedAtMonth} năm {d.printedAtYear}',
+    datePrinted:
+      'Lập, ngày {d.printedAtDay} tháng {d.printedAtMonth} năm {d.printedAtYear}',
     internalNote: '(Chứng từ nội bộ, không phải hoá đơn điện tử)',
     salesInvoiceTitle: 'HOÁ ĐƠN BÁN HÀNG',
     purchaseInvoiceTitle: 'HOÁ ĐƠN MUA HÀNG',
@@ -98,6 +100,11 @@ export const print = {
     b01: 'Báo cáo tình hình tài chính (B01-DN)',
     b02: 'Báo cáo kết quả hoạt động kinh doanh (B02-DN)',
     b03: 'Báo cáo lưu chuyển tiền tệ (B03-DN)',
+    tt133b01a: 'Báo cáo tình hình tài chính (B01a-DNN)',
+    tt133b01b: 'Báo cáo tình hình tài chính (B01b-DNN)',
+    tt133b02: 'Báo cáo kết quả hoạt động kinh doanh (B02-DNN)',
+    tt133b03: 'Báo cáo lưu chuyển tiền tệ (B03-DNN)',
+    tt133f01: 'Bảng cân đối tài khoản (F01-DNN)',
     balanceSheet: 'Bảng cân đối kế toán',
     profitAndLoss: 'Báo cáo kết quả kinh doanh',
     cashFlow: 'Báo cáo lưu chuyển tiền tệ',
@@ -105,31 +112,41 @@ export const print = {
   errors: {
     PDF_VIEW_FAILED: 'Không hiển thị được bản in: {{reason}}',
     GENERIC: 'Không in được. Hãy thử lại, nếu vẫn lỗi hãy báo quản trị.',
-    NO_TEMPLATE: 'Chưa có mẫu in nào đang bật cho loại này. Quản trị viên thêm mẫu ở Cài đặt hệ thống, mục Mẫu in.',
+    NO_TEMPLATE:
+      'Chưa có mẫu in nào đang bật cho loại này. Quản trị viên thêm mẫu ở Cài đặt hệ thống, mục Mẫu in.',
     PRINT_DENIED: 'Bạn chưa có quyền in.',
     MANAGE_DENIED: 'Bạn chưa có quyền quản lý mẫu in.',
     TEMPLATE_NOT_FOUND: 'Không tìm thấy mẫu in này.',
     TEMPLATE_INACTIVE: 'Mẫu in này đang tắt.',
-    TEMPLATE_NAME_TAKEN: 'Đã có một mẫu trùng tên cho loại này. Hãy đặt tên khác.',
-    TEMPLATE_IN_USE_AS_DEFAULT: 'Mẫu này đang là mẫu mặc định. Hãy chọn mẫu khác làm mặc định trước.',
+    TEMPLATE_NAME_TAKEN:
+      'Đã có một mẫu trùng tên cho loại này. Hãy đặt tên khác.',
+    TEMPLATE_IN_USE_AS_DEFAULT:
+      'Mẫu này đang là mẫu mặc định. Hãy chọn mẫu khác làm mặc định trước.',
     TEMPLATE_BUILTIN: 'Mẫu có sẵn của hệ thống chỉ tắt được, không xoá được.',
     TARGET_UNKNOWN: 'Loại chứng từ hoặc báo cáo này không có mẫu in.',
     TARGET_MISMATCH: 'Điều kiện chọn mẫu không hợp lệ cho loại này.',
-    FORMAT_MISMATCH: 'Tệp là {{detected}}, nhưng mẫu này là {{expected}}. Bản sửa đổi phải cùng định dạng.',
+    FORMAT_MISMATCH:
+      'Tệp là {{detected}}, nhưng mẫu này là {{expected}}. Bản sửa đổi phải cùng định dạng.',
     FILE_REQUIRED: 'Hãy chọn tệp mẫu và điền đủ tên.',
     FILE_TOO_LARGE: 'Tệp lớn hơn {{maxMb}} MB.',
     FILE_NOT_OFFICE: 'Đây không phải tệp Word (.docx) hoặc Excel (.xlsx).',
     FILE_CORRUPT: 'Tệp bị hỏng hoặc không mở được.',
-    FILE_UNSAFE: 'Tệp có thành phần không an toàn (macro, đối tượng nhúng) hoặc quá lớn khi giải nén.',
-    FILE_FORMAT_UNSUPPORTED: 'Chỉ nhận tệp Word (.docx) hoặc Excel (.xlsx). Hãy lưu tệp .doc hoặc .xls cũ sang định dạng mới.',
-    TAG_BROKEN: 'Thẻ {{tag}} bị hỏng: thiếu dấu đóng hoặc có khoảng trắng. Hãy viết thẻ liền một khối.',
-    TAG_UNKNOWN: 'Thẻ {{tag}} không có trong dữ liệu của loại này. Xem tab Thẻ dữ liệu để biết các thẻ dùng được.',
+    FILE_UNSAFE:
+      'Tệp có thành phần không an toàn (macro, đối tượng nhúng) hoặc quá lớn khi giải nén.',
+    FILE_FORMAT_UNSUPPORTED:
+      'Chỉ nhận tệp Word (.docx) hoặc Excel (.xlsx). Hãy lưu tệp .doc hoặc .xls cũ sang định dạng mới.',
+    TAG_BROKEN:
+      'Thẻ {{tag}} bị hỏng: thiếu dấu đóng hoặc có khoảng trắng. Hãy viết thẻ liền một khối.',
+    TAG_UNKNOWN:
+      'Thẻ {{tag}} không có trong dữ liệu của loại này. Xem tab Thẻ dữ liệu để biết các thẻ dùng được.',
     TEMPLATE_RENDER_FAILED: 'Mẫu không điền được dữ liệu: {{reason}}',
     RECORD_NOT_FOUND: 'Không tìm thấy chứng từ, hoặc bạn không được xem.',
     TOO_MANY_RECORDS: 'Mỗi lần chỉ in tối đa {{max}} chứng từ.',
-    TOO_MANY_LINES: 'Chứng từ có {{count}} dòng, vượt giới hạn {{max}} dòng của một bản in.',
+    TOO_MANY_LINES:
+      'Chứng từ có {{count}} dòng, vượt giới hạn {{max}} dòng của một bản in.',
     NOTHING_TO_PRINT: 'Không có gì để in.',
-    CONVERTER_MISSING: 'Máy chủ chưa cài bộ chuyển PDF (LibreOffice). Hãy báo quản trị.',
+    CONVERTER_MISSING:
+      'Máy chủ chưa cài bộ chuyển PDF (LibreOffice). Hãy báo quản trị.',
     CONVERTER_TIMEOUT: 'Chuyển sang PDF quá lâu. Hãy thử lại sau ít phút.',
     CONVERTER_FAILED: 'Không chuyển được sang PDF. Hãy kiểm tra lại mẫu.',
     MERGE_MISSING: 'Máy chủ chưa cài công cụ gộp PDF. Hãy báo quản trị.',
@@ -148,15 +165,19 @@ export const print = {
   },
   admin: {
     title: 'Mẫu in',
-    description: 'Mẫu Word, Excel cho chứng từ và báo cáo, xem trước và đặt mặc định.',
+    description:
+      'Mẫu Word, Excel cho chứng từ và báo cáo, xem trước và đặt mặc định.',
     templatesTab: 'Mẫu in',
     tagsTab: 'Thẻ dữ liệu',
     settingsTab: 'Tiêu đề',
     logTab: 'Nhật ký',
-    templatesDescription: 'Mỗi loại chứng từ hoặc báo cáo có thể có nhiều mẫu. Mẫu mặc định được chọn sẵn khi in.',
-    tagsDescription: 'Các thẻ viết trong tệp Word hoặc Excel, hệ thống thay bằng dữ liệu khi in.',
+    templatesDescription:
+      'Mỗi loại chứng từ hoặc báo cáo có thể có nhiều mẫu. Mẫu mặc định được chọn sẵn khi in.',
+    tagsDescription:
+      'Các thẻ viết trong tệp Word hoặc Excel, hệ thống thay bằng dữ liệu khi in.',
     settingsDescription: 'Các dòng in dưới tên công ty ở đầu bản in.',
-    logDescription: 'Thay đổi mẫu in, tiêu đề và các lần in báo cáo. Lần in chứng từ nằm ở Nhật ký của chứng từ đó.',
+    logDescription:
+      'Thay đổi mẫu in, tiêu đề và các lần in báo cáo. Lần in chứng từ nằm ở Nhật ký của chứng từ đó.',
     defaultLanguage: {
       title: 'Ngôn ngữ in mặc định',
       none: 'Theo ngôn ngữ của người in',
@@ -173,7 +194,12 @@ export const print = {
     },
     formatWord: 'Word',
     formatExcel: 'Excel',
-    state: { default: 'Mặc định', off: 'Đang tắt', builtin: 'Có sẵn', edited: 'Đã sửa' },
+    state: {
+      default: 'Mặc định',
+      off: 'Đang tắt',
+      builtin: 'Có sẵn',
+      edited: 'Đã sửa',
+    },
     revisionNumber: 'Bản {{number}}',
     equals: 'là',
     empty: {
@@ -193,7 +219,8 @@ export const print = {
       title: 'Tải mẫu mới',
       description: 'Hệ thống kiểm tệp và thử điền dữ liệu mẫu trước khi lưu.',
       revisionTitle: 'Tải bản sửa đổi',
-      revisionDescription: 'Bản mới của {{name}}. Bản cũ vẫn được giữ và dùng được lại.',
+      revisionDescription:
+        'Bản mới của {{name}}. Bản cũ vẫn được giữ và dùng được lại.',
       submit: 'Tải lên',
       revisionSubmit: 'Tải bản sửa đổi',
       target: 'In cho',
@@ -204,7 +231,8 @@ export const print = {
       conditionHint: 'Mẫu chỉ được chọn sẵn khi chứng từ thoả điều kiện này.',
       always: 'Mọi chứng từ của loại này',
       file: 'Tệp mẫu',
-      fileHint: 'Word (.docx) hoặc Excel (.xlsx), tối đa 5 MB. Tải mẫu gốc về để sửa là cách dễ nhất.',
+      fileHint:
+        'Word (.docx) hoặc Excel (.xlsx), tối đa 5 MB. Tải mẫu gốc về để sửa là cách dễ nhất.',
       choose: 'Chọn tệp',
       note: 'Ghi chú bản này',
       done: 'Đã thêm mẫu {{name}}',
@@ -216,7 +244,8 @@ export const print = {
       revise: 'Tải bản sửa đổi',
       makeDefault: 'Đặt làm mặc định',
       active: 'Đang bật',
-      defaultHint: 'Mẫu mặc định không tắt được. Hãy đặt mẫu khác làm mặc định trước.',
+      defaultHint:
+        'Mẫu mặc định không tắt được. Hãy đặt mẫu khác làm mặc định trước.',
       defaultDone: '{{name}} là mẫu mặc định',
       downloadRevision: 'Tải về',
       delete: 'Xoá mẫu',
@@ -229,7 +258,8 @@ export const print = {
     },
     delete: {
       title: 'Xoá mẫu {{name}}?',
-      description: 'Xoá luôn mọi bản sửa đổi của mẫu này. Các lần in cũ không bị ảnh hưởng.',
+      description:
+        'Xoá luôn mọi bản sửa đổi của mẫu này. Các lần in cũ không bị ảnh hưởng.',
     },
     preview: {
       title: 'Xem trước',
@@ -254,7 +284,8 @@ export const print = {
     },
     settings: {
       saved: 'Đã lưu tiêu đề',
-      company: 'Tên công ty và mã số thuế lấy từ Cài đặt kế toán: {{name}}, mã số thuế {{taxId}}.',
+      company:
+        'Tên công ty và mã số thuế lấy từ Cài đặt kế toán: {{name}}, mã số thuế {{taxId}}.',
       noCompany: 'Chưa có thông tin công ty. Hãy nhập ở Cài đặt kế toán.',
       address: 'Địa chỉ',
       phone: 'Điện thoại',
