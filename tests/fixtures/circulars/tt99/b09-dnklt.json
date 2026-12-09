@@ -30,21 +30,93 @@
   "verifiedAgainst": {
    "corrections": [
     {
-     "row": 479,
-     "table": "V.28",
-     "was": "Lý do",
-     "now": "Lí do",
-     "why": "bản ký số in \"Lí do thay đổi giữa số đầu năm và cuối năm\", lớp chữ Công báo ghi \"Lý do\""
+     "lineOrder": 874,
+     "was": "Lý do thay đổi",
+     "now": "Lí do thay đổi",
+     "pdfPage": 670,
+     "printedPage": 69,
+     "why": "bản ký số in \"Lí do thay đổi\", lớp chữ Công báo ghi \"Lý do thay đổi\""
+    },
+    {
+     "lineOrder": 895,
+     "was": "hàng hóa nhận giữ hộ",
+     "now": "hàng hoá nhận giữ hộ",
+     "pdfPage": 671,
+     "printedPage": 70,
+     "why": "bản ký số in \"hàng hoá nhận giữ hộ\", lớp chữ Công báo ghi \"hàng hóa nhận giữ hộ\""
+    },
+    {
+     "lineOrder": 898,
+     "was": "Hàng hóa nhận bán hộ",
+     "now": "Hàng hoá nhận bán hộ",
+     "pdfPage": 671,
+     "printedPage": 70,
+     "why": "bản ký số in \"Hàng hoá nhận bán hộ\", lớp chữ Công báo ghi \"Hàng hóa nhận bán hộ\""
+    },
+    {
+     "lineOrder": 900,
+     "was": "nhóm hàng hóa.",
+     "now": "nhóm hàng hoá.",
+     "pdfPage": 671,
+     "printedPage": 70,
+     "why": "bản ký số in \"nhóm hàng hoá.\", lớp chữ Công báo ghi \"nhóm hàng hóa.\""
+    },
+    {
+     "lineOrder": 914,
+     "was": "đã xóa sổ",
+     "now": "đã xoá sổ",
+     "pdfPage": 671,
+     "printedPage": 70,
+     "why": "bản ký số in \"đã xoá sổ\", lớp chữ Công báo ghi \"đã xóa sổ\""
     }
    ],
    "date": "2026-12-10",
    "pages": "trang tệp PDF 649 đến 678 của bản ký số, xem từng trang ảnh (pdftoppm 75 dpi)",
    "what": "Tiêu đề cột của mọi bảng, nhóm cột, chữ cái cột của bảng vốn chủ sở hữu, dòng đậm và các bảng có lưới đã đọc bằng mắt từ ảnh trang; tên dòng, thứ tự dòng lấy từ lớp chữ Công báo rồi soát với ảnh.",
-   "limits": "Chính tả (luỹ/lũy, quí/quý, hoá/hóa) không phân biệt được ở 75 dpi và không có OCR: lớp chữ Công báo giữ nguyên. Trang đầu của mẫu (file 649, in số 48) đã đọc để khẳng định mẫu bắt đầu ở đó. Dòng \"+ Cổ phiếu ưu đãi (loại được phân loại là vốn chủ sở hữu\" của bảng V.27.d thiếu dấu \")\" cả ở ảnh lẫn ở lớp chữ (chữ bị đường kẻ ô cắt): giữ như in. Công báo ngắt trang khác bản scan nên các dòng tiêu đề lặp ở chỗ ngắt trang đã bỏ.",
-   "rule": "bản chính thức (PDF ký số của Bộ Tài chính) thắng bản gõ lại và lớp chữ của Công báo; hai nguồn lệch nhau thì theo ảnh trang"
+   "limits": "Chính tả hai cách viết (lí/lý, luỹ/lũy, hoá/hóa, quí/quý, tuỳ/tùy, thoả/thỏa, toả/tỏa, huỷ/hủy, uỷ/ủy, xoá/xóa) đã soát từng chỗ trên ảnh trang ký số: đọc từng trang ở 120 dpi, chỗ lệch với lớp chữ Công báo và chỗ khó đọc cắt vùng phóng 200 đến 300 dpi; chỗ lệch đã sửa vào lines, rows và guide, ghi ở corrections. Không có OCR nên đây là soát bằng mắt. Trang đầu của mẫu (file 649, in số 48) đã đọc để khẳng định mẫu bắt đầu ở đó. Dòng \"+ Cổ phiếu ưu đãi (loại được phân loại là vốn chủ sở hữu\" của bảng V.27.d thiếu dấu \")\" cả ở ảnh lẫn ở lớp chữ (chữ bị đường kẻ ô cắt): giữ như in. Công báo ngắt trang khác bản scan nên các dòng tiêu đề lặp ở chỗ ngắt trang đã bỏ.",
+   "rule": "bản chính thức (PDF ký số của Bộ Tài chính) thắng bản gõ lại và lớp chữ của Công báo; hai nguồn lệch nhau thì theo ảnh trang",
+   "spelling": {
+    "places": 102,
+    "byFamily": {
+     "hoá/hóa": {
+      "hoá": 3,
+      "hóa": 6
+     },
+     "huỷ/hủy": {
+      "hủy": 1
+     },
+     "luỹ/lũy": {
+      "lũy": 8
+     },
+     "lí/lý": {
+      "lí": 1,
+      "lý": 69
+     },
+     "quí/quý": {
+      "quý": 4
+     },
+     "thoả/thỏa": {
+      "thỏa": 2
+     },
+     "toả/tỏa": {
+      "tỏa": 1
+     },
+     "tuỳ/tùy": {
+      "tùy": 4
+     },
+     "uỷ/ủy": {
+      "ủy": 2
+     },
+     "xoá/xóa": {
+      "xoá": 1
+     }
+    },
+    "corrected": 5,
+    "checkedOn": "ảnh trang ký số, trang tệp PDF 649 đến 678 và 775 (mục 4.5 của hướng dẫn): từng trang ở 120 dpi, chỗ lệch hoặc khó đọc cắt vùng phóng 200 đến 300 dpi; chữ đã ghi ở đây là chữ in trong bản ký số"
+   }
   }
  },
- "note": "Mỗi phần tử của `lines` là một dòng in của lớp chữ Công báo, theo thứ tự; `cells` tách ở chỗ bản in cách từ 3 khoảng trắng trở lên (cột của bảng). `rows` và `tables` là cách bố trí lô-gic (xem đầu tệp tt99_b09.py).",
+ "note": "Mỗi phần tử của `lines` là một dòng in của lớp chữ Công báo, theo thứ tự; `cells` tách ở chỗ bản in cách từ 3 khoảng trắng trở lên (cột của bảng). Chữ viết hai cách (lí/lý, hoá/hóa, xoá/xóa...) lấy theo bản ký số, chỗ khác lớp chữ Công báo ghi ở source.verifiedAgainst.corrections. `rows` và `tables` là cách bố trí lô-gic (xem đầu tệp tt99_b09.py).",
  "lines": [
   {
    "order": 1,
@@ -6847,7 +6919,7 @@
    "order": 874,
    "indent": 0,
    "cells": [
-    "Lý do thay đổi giữa số đầu năm và cuối năm (đánh"
+    "Lí do thay đổi giữa số đầu năm và cuối năm (đánh"
    ]
   },
   {
@@ -7008,7 +7080,7 @@
    "order": 895,
    "indent": 4,
    "cells": [
-    "- Vật tư, hàng hóa nhận giữ hộ, nhận gia công: Doanh nghiệp phải thuyết minh"
+    "- Vật tư, hàng hoá nhận giữ hộ, nhận gia công: Doanh nghiệp phải thuyết minh"
    ]
   },
   {
@@ -7029,7 +7101,7 @@
    "order": 898,
    "indent": 4,
    "cells": [
-    "- Hàng hóa nhận bán hộ, nhận ký gửi, nhận ủy thác xuất khẩu: Doanh nghiệp"
+    "- Hàng hoá nhận bán hộ, nhận ký gửi, nhận ủy thác xuất khẩu: Doanh nghiệp"
    ]
   },
   {
@@ -7043,7 +7115,7 @@
    "order": 900,
    "indent": 0,
    "cells": [
-    "loại, từng nhóm hàng hóa."
+    "loại, từng nhóm hàng hoá."
    ]
   },
   {
@@ -7141,7 +7213,7 @@
    "order": 914,
    "indent": 0,
    "cells": [
-    "ngày xử lý theo từng đối tượng, nguyên nhân đã xóa sổ kế toán nợ khó đòi."
+    "ngày xử lý theo từng đối tượng, nguyên nhân đã xoá sổ kế toán nợ khó đòi."
    ]
   },
   {
@@ -17088,7 +17160,7 @@
    "number": "-",
    "code": null,
    "note": null,
-   "name": "- Vật tư, hàng hóa nhận giữ hộ, nhận gia công: Doanh nghiệp phải thuyết minh chi tiết về số lượng, chủng loại, quy cách, phẩm chất của từng loại, từng nhóm vật tư, hàng hóa tại thời điểm cuối kỳ.",
+   "name": "- Vật tư, hàng hoá nhận giữ hộ, nhận gia công: Doanh nghiệp phải thuyết minh chi tiết về số lượng, chủng loại, quy cách, phẩm chất của từng loại, từng nhóm vật tư, hàng hóa tại thời điểm cuối kỳ.",
    "table": null,
    "values": null,
    "lineOrders": [
@@ -17104,7 +17176,7 @@
    "number": "-",
    "code": null,
    "note": null,
-   "name": "- Hàng hóa nhận bán hộ, nhận ký gửi, nhận ủy thác xuất khẩu: Doanh nghiệp phải thuyết minh chi tiết về số lượng, chủng loại, quy cách, phẩm chất của từng loại, từng nhóm hàng hóa.",
+   "name": "- Hàng hoá nhận bán hộ, nhận ký gửi, nhận ủy thác xuất khẩu: Doanh nghiệp phải thuyết minh chi tiết về số lượng, chủng loại, quy cách, phẩm chất của từng loại, từng nhóm hàng hoá.",
    "table": null,
    "values": null,
    "lineOrders": [
@@ -17196,7 +17268,7 @@
    "number": "e)",
    "code": null,
    "note": null,
-   "name": "e) Nợ khó đòi đã xử lý: Doanh nghiệp phải thuyết minh chi tiết giá trị (theo nguyên tệ và VND) các khoản nợ khó đòi đã xử lý trong vòng 10 năm kể từ ngày xử lý theo từng đối tượng, nguyên nhân đã xóa sổ kế toán nợ khó đòi.",
+   "name": "e) Nợ khó đòi đã xử lý: Doanh nghiệp phải thuyết minh chi tiết giá trị (theo nguyên tệ và VND) các khoản nợ khó đòi đã xử lý trong vòng 10 năm kể từ ngày xử lý theo từng đối tượng, nguyên nhân đã xoá sổ kế toán nợ khó đòi.",
    "table": null,
    "values": null,
    "lineOrders": [

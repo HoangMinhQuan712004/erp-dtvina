@@ -215,7 +215,7 @@ Mọi tệp ở `tests/fixtures/circulars/tt99/`, dạng như mục 10 (mẫu b�
 
 | Tệp | Mẫu | Trang tệp | Dòng / bảng | Chỗ sửa so với lớp chữ Công báo |
 | --- | --- | --- | --- | --- |
-| `b01-dnklt.json` | B01-DNKLT | 607 đến 609 | 71 dòng chỉ tiêu | mã "suy ra từ tên chỉ tiêu" cho nhóm c, d, e; đánh số VI lặp theo bản in |
+| `b01-dnklt.json` | B01-DNKLT | 607 đến 609 | 71 dòng chỉ tiêu | mã "suy ra từ tên chỉ tiêu" cho nhóm c, d, e; đánh số VI lặp theo bản in; "lũy" ở 418a (không phải "luỹ") |
 | `b01a-dn.json` | B01a-DN | 679 | 4 dòng | "Luỹ kế" theo ảnh |
 | `b02a-dn.json` | B02a-DN | 680 | 2 dòng | "quí này" theo ảnh |
 | `b03a-dn-direct.json` | B03a-DN trực tiếp | 681 | 4 dòng | "quí này" theo ảnh |
@@ -224,12 +224,14 @@ Mọi tệp ở `tests/fixtures/circulars/tt99/`, dạng như mục 10 (mẫu b�
 | `b01b-dn.json` | B01b-DN | 685 | 22 dòng | "1.Tiền" không cách; "(100=...+ 160)" có cách |
 | `b02b-dn.json` | B02b-DN | 686 | 4 dòng | không |
 | `b03b-dn.json` | B03b-DN | 687 | 8 dòng | tên mẫu không có chữ "GIỮA NIÊN ĐỘ" theo ảnh |
-| `b09-dn.json` | B09-DN | 615 đến 648 | 728 dòng, 53 bảng, 232 đoạn hướng dẫn | 53 bảng viết tiêu đề cột từ ảnh; dòng tiêu đề lặp ở chỗ ngắt trang của Công báo đã bỏ; "Lí do" ở bảng 28 |
-| `b09-dnklt.json` | B09-DNKLT | 649 đến 678 | 659 dòng, 53 bảng | như B09-DN; ô gộp "Không trình bày" và "Trình bày theo giá trị có thể thu hồi" ở bảng V.13 ghi ở `mergedCell` |
+| `b09-dn.json` | B09-DN | 615 đến 648 | 728 dòng, 53 bảng, 232 đoạn hướng dẫn | 53 bảng viết tiêu đề cột từ ảnh; dòng tiêu đề lặp ở chỗ ngắt trang của Công báo đã bỏ; "Lí do" ở bảng 28, "hoá" và "xoá" ở mục 30, "tuỳ" ở hướng dẫn 4.9 |
+| `b09-dnklt.json` | B09-DNKLT | 649 đến 678 | 659 dòng, 53 bảng | như B09-DN; ô gộp "Không trình bày" và "Trình bày theo giá trị có thể thu hồi" ở bảng V.13 ghi ở `mergedCell`; "Lí do", "hoá", "xoá" như B09-DN |
 
-Soát bằng mắt: đã xem ảnh từng trang 607 đến 609, 615 đến 648, 649 đến 678 và 679 đến 687. Chỗ lệch giữa ảnh và Công báo tìm thấy ở hai mẫu thuyết minh: "Lí do thay đổi" ở bảng 28 (B09-DN, B09-DNKLT; Công báo ghi "Lý do"), ghi trong `source.verifiedAgainst.corrections` của hai tệp; cột đầu của các bảng V.30, VI.2, VI.7, VII.2 của B09-DNKLT để trống như in.
+Soát bằng mắt: đã xem ảnh từng trang 607 đến 609, 615 đến 648, 649 đến 678 và 679 đến 687. Chỗ lệch giữa ảnh và Công báo tìm thấy ở các mẫu thuyết minh và B01-DNKLT: xem dòng "Chữ viết hai cách" bên dưới, mỗi chỗ ghi trong `source.verifiedAgainst.corrections` của tệp; cột đầu của các bảng V.30, VI.2, VI.7, VII.2 của B09-DNKLT để trống như in.
 
-Chỗ không đọc chắc: (1) chính tả "lí/lý", "luỹ/lũy", "quí/quý", "hoá/hóa", "xoá/xóa" ở các mẫu thuyết minh: bản scan và lớp chữ Công báo có chỗ khác nhau (đã thấy "Lí" ở bảng 28; "hóa" trong mục 30 b đã kiểm ở 170 dpi là khớp), ở 75 dpi không phân biệt được và không có OCR nên chỉ kiểm thêm được từng chỗ nghi ngờ; các chỗ còn lại lấy chữ Công báo, chỗ lệch giữa ảnh và Công báo đã ghi ở cột "Chỗ sửa" của bảng trên; (2) chữ "đ)" và "d)" ở 75 dpi nhìn giống nhau; ở 170 dpi đã xác nhận "đ)" (mục "đ) Cổ tức, lợi nhuận", "đ) Ngoại tệ các loại"), các chỗ khác lấy theo Công báo; dòng "+ Cổ phiếu ưu đãi (loại được phân loại là vốn chủ sở hữu" của bảng V.27.d thiếu dấu ")" cả ở ảnh lẫn ở lớp chữ, giữ như in; (3) trang bắt đầu B09-DNKLT là trang tệp 649 (in số 48): đã xem trang đó, tiêu đề "6. Bản thuyết minh ... không đáp ứng giả định hoạt động liên tục" in ngay trên trang này; (4) ô giá trị của bảng V.2.c của B09-DN in hai dòng chấm trong một ô, giữ ở `valueLines`.
+Chữ viết hai cách (lượt soát 2026-12-10, theo bản ký số thắng): soát hết 268 chữ in trong 11 tệp, đếm một lần mỗi chỗ in (lí/lý 169, luỹ/lũy 25, hoá/hóa 28, quí/quý 18, và họ chữ cùng loại tuỳ/tùy 9, thoả/thỏa 8, toả/tỏa 3, huỷ/hủy 2, uỷ/ủy 4, xoá/xóa 2), sửa 11 chỗ cho khớp bản ký số: B09-DN 5 ("Lí do thay đổi" ở bảng 28, "Hàng hoá nhận bán hộ", "loại hàng hoá;", "đã xoá sổ" ở mục 30, "tuỳ theo" ở hướng dẫn 4.9), B09-DNKLT 5 ("Lí do thay đổi", "hàng hoá nhận giữ hộ", "Hàng hoá nhận bán hộ", "nhóm hàng hoá.", "đã xoá sổ"), B01-DNKLT 1 ("lũy kế" ở dòng 418a: lần soát đầu ở 100 dpi ghi nhầm là "luỹ", Công báo và bản ký số đều in "lũy"). 257 chỗ còn lại khớp bản ký số; số mỗi tệp ở `source.verifiedAgainst.spelling`. Cách viết trong bản ký số không đều (ví dụ B09a-DN in "luỹ kế" nhưng B09-DN và B09-DNKLT in "lũy kế"; B03a-DN in "quí" còn các mẫu khác in "quý"), nên không có quy tắc chung để áp.
+
+Chỗ không đọc chắc: (1) chính tả hai cách viết đã soát hết (xem dòng "Chữ viết hai cách" ngay trên), nhưng không có OCR nên là soát bằng mắt: mỗi trang đọc ở 120 dpi, chỗ lệch hoặc khó đọc cắt vùng phóng 200 đến 300 dpi; chữ in trong bản scan không nhất quán từng từ ("hoá" và "hóa", "Lí" và "Lý" cùng xuất hiện trong một mục), nên mỗi chỗ phải đọc riêng, không suy từ chỗ bên cạnh; (2) chữ "đ)" và "d)" ở 75 dpi nhìn giống nhau; ở 170 dpi đã xác nhận "đ)" (mục "đ) Cổ tức, lợi nhuận", "đ) Ngoại tệ các loại"), các chỗ khác lấy theo Công báo; dòng "+ Cổ phiếu ưu đãi (loại được phân loại là vốn chủ sở hữu" của bảng V.27.d thiếu dấu ")" cả ở ảnh lẫn ở lớp chữ, giữ như in; (3) trang bắt đầu B09-DNKLT là trang tệp 649 (in số 48): đã xem trang đó, tiêu đề "6. Bản thuyết minh ... không đáp ứng giả định hoạt động liên tục" in ngay trên trang này; (4) ô giá trị của bảng V.2.c của B09-DN in hai dòng chấm trong một ô, giữ ở `valueLines`.
 
 ### 12.2 Danh sách mẫu theo Điều 17 và ai lập loại nào
 

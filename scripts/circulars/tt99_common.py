@@ -70,3 +70,51 @@ def write_json(path, data):
 def die(message):
     print(message, file=sys.stderr)
     sys.exit(1)
+
+
+# ---------------------------------------------------------------- two-way spellings (checked on the scan, see verifiedAgainst.spelling)
+SPELLING_FAMILIES = {
+    'lí/lý': ('lí', 'lý'), 'luỹ/lũy': ('luỹ', 'lũy'), 'hoá/hóa': ('hoá', 'hóa'), 'quí/quý': ('quí', 'quý'),
+    'tuỳ/tùy': ('tuỳ', 'tùy'), 'thoả/thỏa': ('thoả', 'thỏa'), 'toả/tỏa': ('toả', 'tỏa'), 'huỷ/hủy': ('huỷ', 'hủy'),
+    'uỷ/ủy': ('uỷ', 'ủy'), 'xoá/xóa': ('xoá', 'xóa'), 'hoà/hòa': ('hoà', 'hòa'), 'toà/tòa': ('toà', 'tòa'), 'thuỷ/thủy': ('thuỷ', 'thủy'),
+}
+_WORD = re.compile(r'[^\W\d_]+', re.UNICODE)
+
+
+def _printed_strings(doc):
+    """The strings that carry printed words of the form (not the source block, the description or the layout copy)."""
+    skip = {'source', 'note', 'layout', 'signatureBlock', 'indexRow', 'form', 'formLine', 'issuedLine', 'tables'}
+    if 'lines' in doc:
+        skip |= {'rows'}  # B09: `rows` and `tables` are derived from `lines`
+    stack = [(k, v) for k, v in doc.items() if k not in skip]
+    while stack:
+        _, v = stack.pop()
+        if isinstance(v, str):
+            yield v
+        elif isinstance(v, dict):
+            stack.extend(v.items())
+        elif isinstance(v, list):
+            stack.extend((None, x) for x in v)
+
+
+def spelling_places(doc):
+    """Count every printed word of a two-way spelling family: {family: {spelling: n}}."""
+    seen = {}
+    for text in _printed_strings(doc):
+        for w in _WORD.findall(text):
+            for fam, pair in SPELLING_FAMILIES.items():
+                if w.lower() in pair:
+                    seen.setdefault(fam, {}).setdefault(w.lower(), 0)
+                    seen[fam][w.lower()] += 1
+    return seen
+
+
+def spelling_review(doc, corrections, pdf_pages):
+    places = spelling_places(doc)
+    total = sum(n for fam in places.values() for n in fam.values())
+    return {
+        'places': total,
+        'byFamily': {fam: dict(sorted(v.items())) for fam, v in sorted(places.items())},
+        'corrected': len(corrections),
+        'checkedOn': 'ảnh trang ký số, ' + pdf_pages + ': từng trang ở 120 dpi, chỗ lệch hoặc khó đọc cắt vùng phóng 200 đến 300 dpi; chữ đã ghi ở đây là chữ in trong bản ký số',
+    }

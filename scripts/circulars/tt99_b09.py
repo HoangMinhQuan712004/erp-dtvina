@@ -22,7 +22,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tt99_common import PAGE_HEADER, cb_doc, paragraphs, pdf_doc, read_lines, write_json
+from tt99_common import PAGE_HEADER, cb_doc, paragraphs, pdf_doc, read_lines, spelling_review, write_json
 
 ISSUED = '(Kèm theo Thông tư số 99/2025/TT-BTC ngày 27 tháng 10 năm 2025 của Bộ trưởng Bộ Tài chính)'
 RULE = 'bản chính thức (PDF ký số của Bộ Tài chính) thắng bản gõ lại và lớp chữ của Công báo; hai nguồn lệch nhau thì theo ảnh trang'
@@ -371,16 +371,54 @@ def layout(heading, period, subtitle):
 
 
 NOTE = ('Mỗi phần tử của `lines` là một dòng in của lớp chữ Công báo, theo thứ tự; `cells` tách ở chỗ bản in cách từ 3 khoảng trắng trở lên (cột của bảng). '
+        'Chữ viết hai cách (lí/lý, hoá/hóa, xoá/xóa...) lấy theo bản ký số, chỗ khác lớp chữ Công báo ghi ở source.verifiedAgainst.corrections. '
         '`rows` và `tables` là cách bố trí lô-gic (xem đầu tệp tt99_b09.py).')
 
 
-def fix_from_image(rows, tdefs):
-    """Where the scan and the Cong bao text layer differ in a word, the scan wins (RULE). Each fix was read on a page image at 170 dpi."""
+# Spelling where the scan and the Cong bao text layer differ in a two-way word. The scan wins (RULE). Every entry was read on the page image
+# (120 dpi page, then a 200 to 300 dpi crop around the word). (line order, text in the Cong bao layer, text in the scan, PDF page, printed page)
+SCAN_SPELLING = {
+    'b09-dn': [
+        (932, 'Lý do thay đổi', 'Lí do thay đổi', 639, 38),
+        (966, 'Hàng hóa nhận bán hộ', 'Hàng hoá nhận bán hộ', 640, 39),
+        (968, 'loại hàng hóa;', 'loại hàng hoá;', 640, 39),
+        (985, 'đã xóa sổ', 'đã xoá sổ', 640, 39),
+    ],
+    'b09-dnklt': [
+        (874, 'Lý do thay đổi', 'Lí do thay đổi', 670, 69),
+        (895, 'hàng hóa nhận giữ hộ', 'hàng hoá nhận giữ hộ', 671, 70),
+        (898, 'Hàng hóa nhận bán hộ', 'Hàng hoá nhận bán hộ', 671, 70),
+        (900, 'nhóm hàng hóa.', 'nhóm hàng hoá.', 671, 70),
+        (914, 'đã xóa sổ', 'đã xoá sổ', 671, 70),
+    ],
+}
+# The same for the guide paragraphs (phần E): (text in the Cong bao layer, text in the scan, PDF page, printed page)
+GUIDE_SPELLING = [
+    ('tùy theo yêu cầu và đặc điểm', 'tuỳ theo yêu cầu và đặc điểm', 778, 177),
+]
+
+
+def apply_scan_spelling(form, lines):
+    """Rewrite the words in `lines` (so `rows` and `tables` follow) and return the correction records."""
+    by = {ln['order']: ln for ln in lines}
     done = []
-    for r in rows:
-        if r['table'] == 'V.28' and r['type'] != 'tableTitle' and r['name'].startswith('Lý do thay đổi'):
-            done.append({'row': r['order'], 'table': 'V.28', 'was': 'Lý do', 'now': 'Lí do', 'why': 'bản ký số in "Lí do thay đổi giữa số đầu năm và cuối năm", lớp chữ Công báo ghi "Lý do"'})
-            r['name'] = 'Lí do' + r['name'][len('Lý do'):]
+    for order, was, now, pdf_page, printed in SCAN_SPELLING[form]:
+        hits = [i for i, c in enumerate(by[order]['cells']) if was in c]
+        assert len(hits) == 1, (form, order, was, by[order]['cells'])
+        by[order]['cells'][hits[0]] = by[order]['cells'][hits[0]].replace(was, now)
+        done.append({'lineOrder': order, 'was': was, 'now': now, 'pdfPage': pdf_page, 'printedPage': printed,
+                     'why': 'bản ký số in "%s", lớp chữ Công báo ghi "%s"' % (now, was)})
+    return done
+
+
+def apply_guide_spelling(guide):
+    done = []
+    for was, now, pdf_page, printed in GUIDE_SPELLING:
+        hits = [i for i, p in enumerate(guide) if was in p]
+        assert len(hits) == 1, (was, hits)
+        guide[hits[0]] = guide[hits[0]].replace(was, now)
+        done.append({'guideParagraph': hits[0], 'was': was, 'now': now, 'pdfPage': pdf_page, 'printedPage': printed,
+                     'why': 'bản ký số in "%s", lớp chữ Công báo ghi "%s"' % (now, was)})
     return done
 
 
@@ -390,7 +428,8 @@ def verified(pages, extra, corrections=()):
         'date': '2026-12-10',
         'pages': pages,
         'what': 'Tiêu đề cột của mọi bảng, nhóm cột, chữ cái cột của bảng vốn chủ sở hữu, dòng đậm và các bảng có lưới đã đọc bằng mắt từ ảnh trang; tên dòng, thứ tự dòng lấy từ lớp chữ Công báo rồi soát với ảnh.',
-        'limits': 'Chính tả (luỹ/lũy, quí/quý, hoá/hóa) không phân biệt được ở 75 dpi và không có OCR: lớp chữ Công báo giữ nguyên. ' + extra +
+        'limits': 'Chính tả hai cách viết (lí/lý, luỹ/lũy, hoá/hóa, quí/quý, tuỳ/tùy, thoả/thỏa, toả/tỏa, huỷ/hủy, uỷ/ủy, xoá/xóa) đã soát từng chỗ trên ảnh trang ký số: '
+                  'đọc từng trang ở 120 dpi, chỗ lệch với lớp chữ Công báo và chỗ khó đọc cắt vùng phóng 200 đến 300 dpi; chỗ lệch đã sửa vào lines, rows và guide, ghi ở corrections. Không có OCR nên đây là soát bằng mắt. ' + extra +
                   ' Công báo ngắt trang khác bản scan nên các dòng tiêu đề lặp ở chỗ ngắt trang đã bỏ.',
         'rule': RULE,
     }
@@ -403,8 +442,9 @@ def main():
     guide = paragraphs(e)
     # B09-DN
     lines = lines_of(cb8, r'^I\. Đặc điểm hoạt động', r'^Phê duyệt, ngày')
+    fixes = apply_scan_spelling('b09-dn', lines)
+    fixes += apply_guide_spelling(guide)
     rows, tables = build('b09-dn', lines)
-    fixes = fix_from_image(rows, tables)
     doc = {
         'form': 'B09-DN',
         'formLine': 'Mẫu số B 09 – DN',
@@ -428,12 +468,13 @@ def main():
         'signatureBlock': SIGN,
         'guide': {'article': 'Phụ lục IV mục 2, phần E (Công báo 1581+1582, trang 35 đến 51)', 'paragraphs': guide},
     }
+    doc['source']['verifiedAgainst']['spelling'] = spelling_review(doc, fixes, 'trang tệp PDF 615 đến 648 và 762 đến 778 (phần E của hướng dẫn)')
     write_json(os.path.join(out, 'b09-dn.json'), doc)
     print('b09-dn', len(lines), 'lines', len(rows), 'rows', len(tables), 'tables', len(guide), 'guide paragraphs')
     # B09-DNKLT
     klines = lines_of(cb9, r'^I\. Đặc điểm hoạt động', r'^Phê duyệt, ngày')
+    kfixes = apply_scan_spelling('b09-dnklt', klines)
     krows, ktables = build('b09-dnklt', klines)
-    kfixes = fix_from_image(krows, ktables)
     start = next(i for i, p in enumerate(guide) if p.startswith('4.5. Các chính sách kế toán áp dụng trong trường hợp doanh nghiệp không đáp ứng'))
     end = next(i for i, p in enumerate(guide) if i > start and re.match(r'^4\.6\. ', p))
     kdoc = {
@@ -465,6 +506,7 @@ def main():
             'paragraphs': [guide[0]] + guide[start:end],
         },
     }
+    kdoc['source']['verifiedAgainst']['spelling'] = spelling_review(kdoc, kfixes, 'trang tệp PDF 649 đến 678 và 775 (mục 4.5 của hướng dẫn)')
     write_json(os.path.join(out, 'b09-dnklt.json'), kdoc)
     print('b09-dnklt', len(klines), 'lines', len(krows), 'rows', len(ktables), 'tables', len(kdoc['guide']['paragraphs']), 'guide paragraphs')
 

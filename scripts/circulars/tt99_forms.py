@@ -13,7 +13,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tt99_common import cb_doc, paragraphs, pdf_doc, read_lines, write_json
+from tt99_common import cb_doc, paragraphs, pdf_doc, read_lines, spelling_review, write_json
 
 ISSUED = '(Kèm theo Thông tư số 99/2025/TT-BTC ngày 27 tháng 10 năm 2025 của Bộ trưởng Bộ Tài chính)'
 SIGN = {
@@ -182,7 +182,7 @@ KLT_ROWS = """
 416|6. Quỹ đầu tư phát triển
 417|7. Quỹ khác thuộc vốn chủ sở hữu
 418|8. Lợi nhuận sau thuế chưa phân phối
-418a|- LNST chưa phân phối luỹ kế đến cuối kỳ trước
+418a|- LNST chưa phân phối lũy kế đến cuối kỳ trước
 418b|- LNST chưa phân phối kỳ này
 440|TỔNG CỘNG NGUỒN VỐN (440 = 300 + 400)|B
 """
@@ -269,7 +269,7 @@ def build_klt(cb9):
          cb_doc('1577', 'mẫu báo cáo (trang 41 đến 45 của Công báo)'),
          cb_doc('1579', 'hướng dẫn lập, Phụ lục IV mục 2, phần B, điểm 2 (trang 88 đến 89 của Công báo)')],
         'trang tệp PDF 607, 608, 609 (ảnh 100 dpi): soát từng dòng, đủ 71 dòng', None,
-        ['"luỹ" ở 418a theo PDF ký số (Công báo in "lũy")',
+        ['"lũy" ở 418a theo PDF ký số, trùng Công báo: soát lại ở 300 dpi ngày 2026-12-10 (lần soát đầu ở 100 dpi ghi nhầm là "luỹ")',
          'khoảng trắng trong "(Kèm theo Thông tư ...)" và "(440 = 300 + 400)" theo ảnh; mã số, tên và thứ tự khớp lớp chữ Công báo từng dòng',
          'ảnh in "VI. Bất động sản đầu tư" (số La Mã VI lặp lại, sau "VI. Tài sản sinh học") và "VII. Chi phí xây dựng cơ bản dở dang": giữ đúng như in; Công báo cũng in như vậy'],
         lay,
@@ -547,9 +547,17 @@ def main():
     for kind in ('direct', 'indirect'):
         name, doc = build_b03a(kind)
         files[name] = doc
+    # Two-way spellings (lí/lý, luỹ/lũy, hoá/hóa, quí/quý, tuỳ/tùy ...): every place was read on the signed scan; this pass changed one.
+    pages = {'b01-dnklt': 'trang tệp PDF 607 đến 609 và 721 đến 722 (hướng dẫn)', 'b01a-dn': 'trang tệp PDF 679', 'b02a-dn': 'trang tệp PDF 680',
+             'b03a-dn-direct': 'trang tệp PDF 681', 'b03a-dn-indirect': 'trang tệp PDF 682', 'b09a-dn': 'trang tệp PDF 683 đến 684',
+             'b01b-dn': 'trang tệp PDF 685', 'b02b-dn': 'trang tệp PDF 686', 'b03b-dn': 'trang tệp PDF 687'}
+    changed = {'b01-dnklt': [{'where': 'rows, mã 418a', 'was': 'luỹ kế', 'now': 'lũy kế', 'pdfPage': 609, 'printedPage': 8}]}
     for name, doc in files.items():
         if name not in ('b01-dnklt', 'b09a-dn'):
             doc['howToSection'] = guid
+        doc['source']['verifiedAgainst']['spelling'] = spelling_review(doc, changed.get(name, []), pages[name])
+        if name in changed:
+            doc['source']['verifiedAgainst']['spelling']['changes'] = changed[name]
         write_json(os.path.join(out, name + '.json'), doc)
         print(name, len(doc['rows']), 'rows')
 

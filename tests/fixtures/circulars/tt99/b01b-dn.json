@@ -32,7 +32,17 @@
    "rule": "bản chính thức (PDF ký số của Bộ Tài chính) thắng bản gõ lại và lớp chữ của Công báo; hai nguồn lệch nhau thì theo ảnh trang",
    "notes": [
     "Số dấu chấm của các dòng chấm (Đơn vị báo cáo, Địa chỉ, Tại ngày..., Đơn vị tính...) không chép đúng số lượng: độ dài không thuộc mẫu."
-   ]
+   ],
+   "spelling": {
+    "places": 1,
+    "byFamily": {
+     "quí/quý": {
+      "quý": 1
+     }
+    },
+    "corrected": 0,
+    "checkedOn": "ảnh trang ký số, trang tệp PDF 685: từng trang ở 120 dpi, chỗ lệch hoặc khó đọc cắt vùng phóng 200 đến 300 dpi; chữ đã ghi ở đây là chữ in trong bản ký số"
+   }
   }
  },
  "columns": [

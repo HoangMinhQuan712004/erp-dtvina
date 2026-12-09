@@ -32,14 +32,36 @@
    "detail": "soát ngày 2026-12-10",
    "textLayerOnly": null,
    "corrections": [
-    "\"luỹ\" ở 418a theo PDF ký số (Công báo in \"lũy\")",
+    "\"lũy\" ở 418a theo PDF ký số, trùng Công báo: soát lại ở 300 dpi ngày 2026-12-10 (lần soát đầu ở 100 dpi ghi nhầm là \"luỹ\")",
     "khoảng trắng trong \"(Kèm theo Thông tư ...)\" và \"(440 = 300 + 400)\" theo ảnh; mã số, tên và thứ tự khớp lớp chữ Công báo từng dòng",
     "ảnh in \"VI. Bất động sản đầu tư\" (số La Mã VI lặp lại, sau \"VI. Tài sản sinh học\") và \"VII. Chi phí xây dựng cơ bản dở dang\": giữ đúng như in; Công báo cũng in như vậy"
    ],
    "rule": "bản chính thức (PDF ký số của Bộ Tài chính) thắng bản gõ lại và lớp chữ của Công báo; hai nguồn lệch nhau thì theo ảnh trang",
    "notes": [
     "Số dấu chấm của các dòng chấm (Đơn vị báo cáo, Địa chỉ, Tại ngày..., Đơn vị tính...) không chép đúng số lượng: độ dài không thuộc mẫu."
-   ]
+   ],
+   "spelling": {
+    "places": 4,
+    "byFamily": {
+     "luỹ/lũy": {
+      "lũy": 2
+     },
+     "lí/lý": {
+      "lý": 2
+     }
+    },
+    "corrected": 1,
+    "checkedOn": "ảnh trang ký số, trang tệp PDF 607 đến 609 và 721 đến 722 (hướng dẫn): từng trang ở 120 dpi, chỗ lệch hoặc khó đọc cắt vùng phóng 200 đến 300 dpi; chữ đã ghi ở đây là chữ in trong bản ký số",
+    "changes": [
+     {
+      "where": "rows, mã 418a",
+      "was": "luỹ kế",
+      "now": "lũy kế",
+      "pdfPage": 609,
+      "printedPage": 8
+     }
+    ]
+   }
   }
  },
  "columns": [
@@ -875,7 +897,7 @@
   {
    "order": 69,
    "code": "418a",
-   "name": "- LNST chưa phân phối luỹ kế đến cuối kỳ trước",
+   "name": "- LNST chưa phân phối lũy kế đến cuối kỳ trước",
    "note": null,
    "pdfPage": 609,
    "bold": false,
