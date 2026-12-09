@@ -21,19 +21,63 @@ const FRAMEWORK_ROUTES: Readonly<
     'accountingTt133Reports',
     'accountingTt133B01a',
     'accountingTt133B01b',
+    'accountingTt133B01Klt',
+    'accountingTt133B01Sn',
     'accountingTt133B02',
+    'accountingTt133B02Sn',
     'accountingTt133B03',
     'accountingTt133F01',
   ]),
 };
 
-/** The names of the routes to keep from the viewer for this regime (or for both while it is unknown). */
+/**
+ * The route of each statement a regime may have, by the form name the server gives (`GET accounting/financial/framework` `forms`):
+ * the statements a fiscal year's basis has (going concern, not a going concern, micro enterprise: docs/design/accounting-fields/bctc-bo-sung.md 1).
+ * A form without a page here (`b09`, until its screen exists) hides nothing.
+ */
+const FORM_ROUTES: Readonly<
+  Record<AccountingFramework, Readonly<Record<string, string>>>
+> = {
+  tt99: {
+    b01: 'accountingTt99B01',
+    b02: 'accountingTt99B02',
+    b03: 'accountingTt99B03',
+  },
+  tt133: {
+    b01a: 'accountingTt133B01a',
+    b01b: 'accountingTt133B01b',
+    b01klt: 'accountingTt133B01Klt',
+    b01sn: 'accountingTt133B01Sn',
+    b02: 'accountingTt133B02',
+    b02sn: 'accountingTt133B02Sn',
+    b03: 'accountingTt133B03',
+    f01: 'accountingTt133F01',
+  },
+};
+
+/** The forms of the default basis (going concern), used while the basis is not yet known. */
+const DEFAULT_FORMS: Readonly<Record<AccountingFramework, readonly string[]>> =
+  {
+    tt99: ['b01', 'b02', 'b03'],
+    tt133: ['b01a', 'b01b', 'b02', 'b03', 'f01'],
+  };
+
+/**
+ * The names of the routes to keep from the viewer for this regime and its statements (or for both regimes while the regime is
+ * unknown). Within the regime, a statement the basis of the current fiscal year does not have is kept too.
+ */
 export function frameworkHiddenNames(
   framework: AccountingFramework | undefined,
+  forms?: readonly string[],
 ): ReadonlySet<string> {
-  if (framework === 'tt99') return FRAMEWORK_ROUTES.tt133;
-  if (framework === 'tt133') return FRAMEWORK_ROUTES.tt99;
-  return new Set([...FRAMEWORK_ROUTES.tt99, ...FRAMEWORK_ROUTES.tt133]);
+  if (!framework)
+    return new Set([...FRAMEWORK_ROUTES.tt99, ...FRAMEWORK_ROUTES.tt133]);
+  const other = framework === 'tt99' ? 'tt133' : 'tt99';
+  const hidden = new Set(FRAMEWORK_ROUTES[other]);
+  const shown = new Set(forms ?? DEFAULT_FORMS[framework]);
+  for (const [form, name] of Object.entries(FORM_ROUTES[framework]))
+    if (!shown.has(form)) hidden.add(name);
+  return hidden;
 }
 
 /** The route keys (`routeKey`) of every route with one of the names, groups and nested ones included. */

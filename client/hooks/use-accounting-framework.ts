@@ -9,17 +9,42 @@ import { useEffect, useState } from 'react';
  */
 export type AccountingFramework = 'tt99' | 'tt133';
 
-const asked = new WeakMap<ApiClient, Promise<AccountingFramework>>();
+/**
+ * The statements the company reports now (docs/design/accounting-fields/bctc-bo-sung.md 1): the regime, the basis of the current
+ * fiscal year (`goingConcern`, `notGoingConcern` or `micro`) and the forms that basis has. The menu follows it.
+ */
+export interface AccountingStatements {
+  readonly framework: AccountingFramework;
+  readonly basis: 'goingConcern' | 'notGoingConcern' | 'micro';
+  readonly forms: readonly string[];
+}
 
-function frameworkOf(api: ApiClient): Promise<AccountingFramework> {
+const asked = new WeakMap<ApiClient, Promise<AccountingStatements>>();
+
+function statementsOf(api: ApiClient): Promise<AccountingStatements> {
   const known = asked.get(api);
   if (known) return known;
   const request = api
-    .request<{ data: { framework: AccountingFramework } }>({
-      path: 'accounting/financial/framework',
+    .request<{
+      data: {
+        framework: AccountingFramework;
+        basis?: AccountingStatements['basis'];
+        forms?: string[];
+      };
+    }>({ path: 'accounting/financial/framework' })
+    .then(({ data }): AccountingStatements => {
+      const framework = data.framework === 'tt133' ? 'tt133' : 'tt99';
+      return {
+        framework,
+        basis: data.basis ?? 'goingConcern',
+        forms: data.forms ?? [],
+      };
     })
-    .then(({ data }) => (data.framework === 'tt133' ? 'tt133' : 'tt99'))
-    .catch(() => 'tt99' as const);
+    .catch((): AccountingStatements => ({
+      framework: 'tt99',
+      basis: 'goingConcern',
+      forms: [],
+    }));
   asked.set(api, request);
   return request;
 }
@@ -29,15 +54,15 @@ export function forgetAccountingFramework(api: ApiClient): void {
   asked.delete(api);
 }
 
-export function useAccountingFramework(): AccountingFramework | undefined {
+export function useAccountingStatements(): AccountingStatements | undefined {
   const api = useApiClient();
   const [state, setState] = useState<{
     api: ApiClient;
-    value: AccountingFramework;
+    value: AccountingStatements;
   }>();
   useEffect(() => {
     let active = true;
-    void frameworkOf(api).then((value) => {
+    void statementsOf(api).then((value) => {
       if (active) setState({ api, value });
     });
     return () => {
@@ -45,4 +70,8 @@ export function useAccountingFramework(): AccountingFramework | undefined {
     };
   }, [api]);
   return state?.api === api ? state.value : undefined;
+}
+
+export function useAccountingFramework(): AccountingFramework | undefined {
+  return useAccountingStatements()?.framework;
 }

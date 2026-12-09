@@ -41,7 +41,11 @@ import {
   ensureFrameworkSeeded,
 } from '../accounting/financial/statutory.js';
 import { statutoryTemplateName } from '../accounting/financial/template.js';
-import type { AccountingFramework } from '../accounting/framework.js';
+import {
+  statementForms,
+  type AccountingFramework,
+} from '../accounting/framework.js';
+import { statementBasisOf } from '../accounting/statement-basis.js';
 import { AiReportError } from './errors.js';
 import type { RunFilters } from '../accounting/financial/engine.js';
 import type { DocumentRegistry } from '../documents/registry.js';
@@ -95,6 +99,8 @@ export interface AiReportDefinition {
   readonly tool: string;
   /** The regime a statement belongs to: it is listed for, and runs on, a company of that regime only. */
   readonly framework?: AccountingFramework;
+  /** The statement (`b01a`, `b01klt`, …) of a statutory report: it is listed for, and runs on, a period whose fiscal year has this statement (the basis of the year). */
+  readonly form?: string;
   /** The input the model or the command line supplies. */
   readonly input: z.ZodType<Record<string, unknown>>;
   /** Reports that list lines refuse a period longer than `AI_MAX_DAYS`; names the two ends of the period in the input. */
@@ -129,6 +135,32 @@ async function requireFramework(
       wanted === 'tt133'
         ? 'Công ty đang hạch toán theo Thông tư 99, không có báo cáo theo Thông tư 133.'
         : 'Công ty đang hạch toán theo Thông tư 133, không có báo cáo theo Thông tư 99; hãy dùng báo cáo tt133.',
+      400,
+    );
+}
+
+/** A statement of one basis is refused for a period of a fiscal year that reports on another (a micro enterprise year has no B01a-DNN). */
+async function requireForm(
+  deps: AiReportDeps,
+  framework: AccountingFramework,
+  form: string,
+  filters: Record<string, unknown>,
+): Promise<void> {
+  const basis = await statementBasisOf(deps.connection(), {
+    toFiscalYear:
+      typeof filters.toFiscalYear === 'string'
+        ? filters.toFiscalYear
+        : undefined,
+    periodEndDate:
+      typeof filters.periodEndDate === 'string'
+        ? filters.periodEndDate
+        : undefined,
+    asAt: typeof filters.asAt === 'string' ? filters.asAt : undefined,
+  });
+  if (!statementForms(framework, basis).includes(form))
+    throw new AiReportError(
+      'ACCOUNTING_REPORT_BASIS_MISMATCH',
+      `Kỳ báo cáo thuộc năm tài chính có tình hình "${basis}", không có báo cáo ${form.toUpperCase()}; hãy chọn báo cáo đúng với tình hình của năm.`,
       400,
     );
 }
@@ -191,12 +223,13 @@ const tt99 = (
 const tt133 = (
   key: string,
   tool: string,
-  report: 'b01a' | 'b01b' | 'b02' | 'b03',
+  report: 'b01a' | 'b01b' | 'b01klt' | 'b01sn' | 'b02' | 'b02sn' | 'b03',
 ): AiReportDefinition =>
   define({
     key,
     tool,
     framework: 'tt133',
+    form: report,
     input:
       report === 'b03'
         ? statementInput.extend({
@@ -208,6 +241,7 @@ const tt133 = (
         method?: 'indirect' | 'direct';
       };
       await requireFramework(deps, 'tt133');
+      await requireForm(deps, 'tt133', report, filters);
       await ensureSeeded(deps, 'tt133');
       return deps
         .runs()
@@ -386,7 +420,10 @@ export const AI_REPORTS: readonly AiReportDefinition[] = [
   tt99('tt99-b03', 'accounting_tt99_b03', 'b03'),
   tt133('tt133-b01a', 'accounting_tt133_b01a', 'b01a'),
   tt133('tt133-b01b', 'accounting_tt133_b01b', 'b01b'),
+  tt133('tt133-b01klt', 'accounting_tt133_b01klt', 'b01klt'),
+  tt133('tt133-b01sn', 'accounting_tt133_b01sn', 'b01sn'),
   tt133('tt133-b02', 'accounting_tt133_b02', 'b02'),
+  tt133('tt133-b02sn', 'accounting_tt133_b02sn', 'b02sn'),
   tt133('tt133-b03', 'accounting_tt133_b03', 'b03'),
   define({
     key: 'financial-statement',

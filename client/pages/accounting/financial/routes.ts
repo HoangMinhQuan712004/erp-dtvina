@@ -121,6 +121,27 @@ export const TT133_B01B_ROUTE = page(
   FileTextIcon,
   () => import('./tt99-page.js').then((m) => ({ default: m.Tt133B01bPage })),
 );
+export const TT133_B01KLT_ROUTE = page(
+  'accountingTt133B01Klt',
+  'reports/tt133-b01klt',
+  'tt133.b01klt',
+  FileTextIcon,
+  () => import('./tt99-page.js').then((m) => ({ default: m.Tt133B01KltPage })),
+);
+export const TT133_B01SN_ROUTE = page(
+  'accountingTt133B01Sn',
+  'reports/tt133-b01sn',
+  'tt133.b01sn',
+  FileTextIcon,
+  () => import('./tt99-page.js').then((m) => ({ default: m.Tt133B01SnPage })),
+);
+export const TT133_B02SN_ROUTE = page(
+  'accountingTt133B02Sn',
+  'reports/tt133-b02sn',
+  'tt133.b02sn',
+  FileTextIcon,
+  () => import('./tt99-page.js').then((m) => ({ default: m.Tt133B02SnPage })),
+);
 export const TT133_B02_ROUTE = page(
   'accountingTt133B02',
   'reports/tt133-b02',
@@ -184,7 +205,10 @@ export const FINANCIAL_REPORT_GROUPS: readonly AppClientRouteDefinition[] = [
     children: [
       TT133_B01A_ROUTE,
       TT133_B01B_ROUTE,
+      TT133_B01KLT_ROUTE,
+      TT133_B01SN_ROUTE,
       TT133_B02_ROUTE,
+      TT133_B02SN_ROUTE,
       TT133_B03_ROUTE,
       TT133_F01_ROUTE,
     ],

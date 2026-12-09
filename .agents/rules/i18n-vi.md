@@ -6,7 +6,7 @@ Owner order, 2026-12-02: when a person picks Vietnamese, every word they read is
 
 - The technical terms the owner kept: agent, coding agent, prompt, runner, Skill, plugin, collection, migration, seed, schema, endpoint, route, token, webhook, queue, provider, lifecycle, workflow, realtime, model, API key, Web Push, User-Agent, IP. On the background-jobs page also `worker` and `backend` (owner, 2026-11-20).
 - Product, format and key names: Superbase, Gmail, Excel, Word, PDF, VND, USD and other currency codes, account codes, Enter, Ctrl, Esc, Delete, and the names in `NAMES` and `KEEP` of `scripts/i18n/english-words.mjs`.
-- Form codes of the circulars: `DN` and `DNN` (doanh nghiệp, doanh nghiệp nhỏ và vừa) are the circulars' own suffix in B01a-DNN, B02-DNN, F01-DNN; both are in `KEEP`, and `DNN` is not English.
+- Form codes of the circulars: `DN` and `DNN` (doanh nghiệp, doanh nghiệp nhỏ và vừa) are the circulars' own suffix in B01a-DNN, B02-DNN, F01-DNN, and `DNNKLT` (không đáp ứng giả định hoạt động liên tục) and `DNSN` (doanh nghiệp siêu nhỏ) in B01-DNNKLT, B01-DNSN, B02-DNSN; all are in `KEEP`, and none is English. `CP` in the decree number "80/2021/NĐ-CP" is also kept.
 - Data a person typed (a customer's name, a note) is never translated.
 - The kept words live in one place, `scripts/i18n/english-words.mjs` (`KEEP`, `NAMES`). A new word goes there only when the owner keeps it.
 - Nothing else, including the business names of ERPNext (Submit, Amend, Dunning, Payment Entry, Journal Entry, Cost Center, Draft, Cancelled…), and not in brackets after a Vietnamese word either: write "Xoá số lẻ", never "Xoá số lẻ (write-off)".

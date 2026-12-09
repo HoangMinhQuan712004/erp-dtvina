@@ -26,6 +26,7 @@ import {
 import type { AccountingFramework } from '../framework.js';
 import { TT99_CATEGORIES, type CategorySeed } from './tt99-categories.js';
 import { TT133_CATEGORIES } from './tt133-categories.js';
+import { TT133_SET_TEMPLATES } from './tt133-sets-templates.js';
 import { TT133_TEMPLATES } from './tt133-templates.js';
 import { TT99_TEMPLATES } from './tt99-templates.js';
 import type { TemplateSeed } from './template-types.js';
@@ -47,9 +48,18 @@ export const TEMPLATE_TYPE = 'financialReportTemplate';
 export const TEMPLATE_COLLECTION = 'financialReportTemplates';
 export const TEMPLATE_ROWS = 'rows';
 
+/**
+ * Circular 133's templates: the going-concern set (`tt133-templates.ts`) and the sets of the other bases (`tt133-sets-templates.ts`:
+ * not going concern B01-DNNKLT, micro B01-DNSN and B02-DNSN; docs/design/accounting-fields/bctc-bo-sung.md 2).
+ */
+export const TT133_ALL_TEMPLATES: readonly TemplateSeed[] = [
+  ...TT133_TEMPLATES,
+  ...TT133_SET_TEMPLATES,
+];
+
 /** The names of the statutory templates (statutory statements) of both regimes. */
 export const STATUTORY_TEMPLATE_NAMES: ReadonlySet<string> = new Set(
-  [...TT99_TEMPLATES, ...TT133_TEMPLATES].map(
+  [...TT99_TEMPLATES, ...TT133_ALL_TEMPLATES].map(
     (template) => template.templateName,
   ),
 );
@@ -58,7 +68,7 @@ export const STATUTORY_TEMPLATE_NAMES: ReadonlySet<string> = new Set(
 export const FRAMEWORK_TEMPLATES: Record<
   AccountingFramework,
   readonly TemplateSeed[]
-> = { tt99: TT99_TEMPLATES, tt133: TT133_TEMPLATES };
+> = { tt99: TT99_TEMPLATES, tt133: TT133_ALL_TEMPLATES };
 const FRAMEWORK_CATEGORIES: Record<
   AccountingFramework,
   readonly CategorySeed[]
@@ -69,8 +79,11 @@ const FRAMEWORK_CATEGORIES: Record<
  * form that does not split short and long term) and `B01b` (the form that does); `b01` names `B01b` for a 133 company, the form the
  * circular shows first for an enterprise that has the detail (the menu offers both, `statutoryTemplateKeys`).
  */
+export type StatutoryReport =
+  'b01' | 'b01a' | 'b01b' | 'b01klt' | 'b01sn' | 'b02' | 'b02sn' | 'b03';
+
 export function statutoryTemplateName(
-  report: 'b01' | 'b01a' | 'b01b' | 'b02' | 'b03',
+  report: StatutoryReport,
   method: 'indirect' | 'direct',
   framework: AccountingFramework = 'tt99',
 ): string {

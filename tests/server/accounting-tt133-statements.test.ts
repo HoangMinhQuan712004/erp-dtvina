@@ -603,7 +603,12 @@ test('the company says which circular it keeps its books under, to any signed-in
   for (const session of [w.none, w.plain, w.admin]) {
     const reply = await call(session, `${BASE}/framework`);
     expect(reply.status).toBe(200);
-    expect(reply.body.data).toEqual({ framework: 'tt133' });
+    // The year of the ledger is on the default basis (going concern): the statements of that set.
+    expect(reply.body.data).toEqual({
+      framework: 'tt133',
+      basis: 'goingConcern',
+      forms: ['b01a', 'b01b', 'b02', 'b03', 'f01', 'b09'],
+    });
   }
 });
 

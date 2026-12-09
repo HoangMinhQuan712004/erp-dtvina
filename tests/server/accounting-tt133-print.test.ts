@@ -51,7 +51,10 @@ test('every Circular 133 report template is shipped and uses only tags its repor
   expect(seeds.map((seed) => seed.seedKey).sort()).toEqual([
     'tt133.b01a',
     'tt133.b01b',
+    'tt133.b01klt',
+    'tt133.b01sn',
     'tt133.b02',
+    'tt133.b02sn',
     'tt133.b03.direct',
     'tt133.b03.indirect',
     'tt133.f01',

@@ -456,7 +456,10 @@ const viVN: AppServerResource = {
       tt99b03: 'B03-DN Báo cáo lưu chuyển tiền tệ',
       tt133b01a: 'B01a-DNN Báo cáo tình hình tài chính',
       tt133b01b: 'B01b-DNN Báo cáo tình hình tài chính',
+      tt133b01klt: 'B01-DNNKLT Báo cáo tình hình tài chính',
+      tt133b01sn: 'B01-DNSN Báo cáo tình hình tài chính',
       tt133b02: 'B02-DNN Báo cáo kết quả hoạt động kinh doanh',
+      tt133b02sn: 'B02-DNSN Báo cáo kết quả hoạt động kinh doanh',
       tt133b03: 'B03-DNN Báo cáo lưu chuyển tiền tệ',
     },
     rows: {

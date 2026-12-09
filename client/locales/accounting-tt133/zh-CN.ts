@@ -11,6 +11,18 @@ export const financial = {
       menu: 'B01b 财务状况',
       title: 'B01b-DNN 财务状况表',
     },
+    b01klt: {
+      menu: 'B01 财务状况（非持续经营）',
+      title: 'B01-DNNKLT 财务状况表',
+    },
+    b01sn: {
+      menu: 'B01 财务状况（微型企业）',
+      title: 'B01-DNSN 财务状况表',
+    },
+    b02sn: {
+      menu: 'B02 经营成果（微型企业）',
+      title: 'B02-DNSN 经营成果表',
+    },
     b02: {
       menu: 'B02 经营成果',
       title: 'B02-DNN 经营成果表',
@@ -37,6 +49,9 @@ export const financial = {
     summary: {
       b01a: { ms_200: '资产总计', ms_500: '资本总计' },
       b01b: { ms_300: '资产总计', ms_600: '资本总计' },
+      b01klt: { ms_200: '资产总计', ms_500: '资本总计' },
+      b01sn: { ms_200: '资产总计', ms_500: '资本总计' },
+      b02sn: { ms_01: '净收入', ms_05: '税前利润', ms_07: '税后利润' },
       b02: {
         ms_10: '营业净收入',
         ms_20: '毛利',
@@ -58,4 +73,6 @@ export const financial = {
 export const errors = {
   ACCOUNTING_REPORT_FRAMEWORK_MISMATCH:
     '公司采用另一种会计制度，因此没有这张报表。',
+  ACCOUNTING_REPORT_BASIS_MISMATCH:
+    '该期间所属会计年度采用另一种报表基础，因此没有此报表（微型企业年度使用 B01-DNSN，非持续经营年度使用 B01-DNNKLT）。',
 };

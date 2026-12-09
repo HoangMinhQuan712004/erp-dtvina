@@ -8,6 +8,7 @@ import {
   type ServiceToken,
 } from '@nocobase/service-provider';
 
+import type { StatutoryReport } from '../accounting/financial/template.js';
 import { readCompanyRow } from '../accounting/records.js';
 import type { AuditService } from '../audit/service.js';
 import type { DocumentRegistry } from '../documents/registry.js';
@@ -127,7 +128,7 @@ export interface ReportEngine {
     filters: Record<string, unknown>,
   ): Promise<unknown>;
   templateName(
-    report: 'b01' | 'b01a' | 'b01b' | 'b02' | 'b03',
+    report: StatutoryReport,
     method: 'indirect' | 'direct',
     framework?: 'tt99' | 'tt133',
   ): string;
@@ -1810,8 +1811,7 @@ export class PrintService {
     }
     if (target.kind === 'tt99' || target.kind === 'tt133') {
       const framework = target.kind;
-      const which = target.key.slice(`${framework}.`.length) as
-        'b01' | 'b01a' | 'b01b' | 'b02' | 'b03';
+      const which = target.key.slice(`${framework}.`.length) as StatutoryReport;
       const method = request.method ?? 'indirect';
       await engine.ensureSeeded(framework);
       const result = (await engine.compute(

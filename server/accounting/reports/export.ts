@@ -2,6 +2,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import type { DocumentRegistry } from '../../documents/registry.js';
 import type { BudgetReportFilters } from '../budget-report.js';
+import type { StatutoryReport } from '../financial/template.js';
 import type { AgingFilters } from './aging.js';
 import type { DayBookFilters, InvalidEntriesFilters } from './audit-books.js';
 import type {
@@ -73,7 +74,10 @@ export const REPORT_KEYS = [
   'tt99b03',
   'tt133b01a',
   'tt133b01b',
+  'tt133b01klt',
+  'tt133b01sn',
   'tt133b02',
+  'tt133b02sn',
   'tt133b03',
   'grossNet',
   'financialStatement',
@@ -144,7 +148,7 @@ export interface ReportExporterDeps {
   ) => Promise<RunResult>;
   /** The name of the statutory template and the seeding of the Thông tư 99 set the first time it is asked for. */
   readonly statutory: (
-    report: 'b01' | 'b01a' | 'b01b' | 'b02' | 'b03',
+    report: StatutoryReport,
     method: 'indirect' | 'direct',
     framework?: 'tt99' | 'tt133',
   ) => Promise<string>;
@@ -334,14 +338,20 @@ export class AccountingReportExporter implements ReportExporter {
       case 'tt99b03':
       case 'tt133b01a':
       case 'tt133b01b':
+      case 'tt133b01klt':
+      case 'tt133b01sn':
       case 'tt133b02':
+      case 'tt133b02sn':
       case 'tt133b03': {
         const framework = request.report.startsWith('tt133') ? 'tt133' : 'tt99';
         const which = request.report.slice(framework.length) as
           | 'b01'
           | 'b01a'
           | 'b01b'
+          | 'b01klt'
+          | 'b01sn'
           | 'b02'
+          | 'b02sn'
           | 'b03';
         const name = await this.deps.statutory(
           which,

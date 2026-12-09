@@ -37,8 +37,12 @@ import {
 import { readCompany } from '../accounting/company.js';
 import {
   accountingFramework,
+  basisAllowed,
+  STATEMENT_BASES,
+  statementForms,
   type AccountingFramework,
 } from '../accounting/framework.js';
+import { statementBasisOf } from '../accounting/statement-basis.js';
 import { validateRows } from '../accounting/financial/validate.js';
 import {
   REPORT_ACCESS,
@@ -265,6 +269,25 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
           message: `The company keeps its books under the other accounting regime; this statement is for ${wanted === 'tt133' ? 'Circular 133' : 'Circular 99'}.`,
         });
     };
+    /**
+     * The statement must be one the basis of its period has (bctc-bo-sung.md 1): a going-concern company reports B01a/B01b, a company
+     * of a year that is not a going concern B01-DNNKLT, a micro enterprise B01-DNSN and B02-DNSN, so the sets never mix.
+     */
+    const requireForm = async (
+      framework: AccountingFramework,
+      form: string,
+      filters: Parameters<typeof statementBasisOf>[1],
+    ): Promise<void> => {
+      const basis = await statementBasisOf(connection(), filters);
+      if (!statementForms(framework, basis).includes(form))
+        throw new ApiError({
+          status: 'FAILED_PRECONDITION',
+          reason: 'ACCOUNTING_REPORT_BASIS_MISMATCH',
+          domain: DOMAIN,
+          message: `The fiscal year of this period is reported on the basis "${basis}", which has no ${form} statement.`,
+          metadata: { basis, form },
+        });
+    };
     const kick = (): void => {
       // A run is taken at once by this process; any other that sweeps takes the ones left. Not in a test: the test sweeps itself.
       if (process.env.NODE_ENV === 'test') return;
@@ -409,13 +432,25 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Run B01a-DNN, B01b-DNN, B02-DNN or B03-DNN',
         description:
-          'The Thông tư 133/2016 statements on the engine: `b01a`, `b01b` (financial position), `b02` (results), `b03` (cash flow; `method` indirect, the default, or direct). Only for a company whose chart of accounts is the Circular 133 one (400 `ACCOUNTING_REPORT_FRAMEWORK_MISMATCH` otherwise).',
+          'The Thông tư 133/2016 statements on the engine: `b01a`, `b01b` (financial position), `b02` (results), `b03` (cash flow; `method` indirect, the default, or direct), and the sets of the other bases: `b01klt` (not a going concern), `b01sn` and `b02sn` (micro enterprise). The statement must belong to the basis of the fiscal year of the period (400 `ACCOUNTING_REPORT_BASIS_MISMATCH` otherwise). Only for a company whose chart of accounts is the Circular 133 one (400 `ACCOUNTING_REPORT_FRAMEWORK_MISMATCH` otherwise).',
         operationId: 'runTt133Statement',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
       apiValidator(
         'param',
-        z.object({ report: z.enum(['b01a', 'b01b', 'b02', 'b03']) }).strict(),
+        z
+          .object({
+            report: z.enum([
+              'b01a',
+              'b01b',
+              'b01klt',
+              'b01sn',
+              'b02',
+              'b02sn',
+              'b03',
+            ]),
+          })
+          .strict(),
       ),
       apiValidator('json', Tt99Body),
       async (context) => {
@@ -423,6 +458,11 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         const { report } = context.req.valid('param');
         const body = context.req.valid('json');
         await requireFramework('tt133');
+        await requireForm('tt133', report, {
+          toFiscalYear: body.filters.toFiscalYear,
+          periodEndDate: body.filters.periodEndDate,
+          asAt: body.filters.asAt,
+        });
         const name = statutoryTemplateName(
           report,
           body.method ?? 'indirect',
@@ -449,19 +489,31 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The accounting regime of the company',
         description:
-          'Which circular the company keeps its books under, read from its chart of accounts: `tt99` (Thông tư 99/2025) or `tt133` (Thông tư 133/2016). Any signed-in person may read it: it only decides which set of statements the menu shows.',
+          'Which circular the company keeps its books under, read from its chart of accounts: `tt99` (Thông tư 99/2025) or `tt133` (Thông tư 133/2016), the statement basis of the fiscal year of `date` (today by default; going concern, not a going concern or micro enterprise) and the statements that basis has. Any signed-in person may read it: it only decides which set of statements the menu shows.',
         operationId: 'getAccountingFramework',
         responses: {
           '200': dataResponse(
-            z.object({ framework: z.enum(['tt99', 'tt133']) }),
+            z.object({
+              framework: z.enum(['tt99', 'tt133']),
+              basis: z.enum(STATEMENT_BASES),
+              forms: z.array(z.string()),
+            }),
           ),
           ...errors,
         },
       }),
+      apiValidator('query', z.object({ date: day.optional() }).strict()),
       async (context) => {
         const company = await readCompany(connection());
+        const framework = accountingFramework(company.chartOfAccounts);
+        const { date } = context.req.valid('query');
+        const read = await statementBasisOf(connection(), {
+          periodEndDate: date,
+        });
+        // A basis the regime has no set for (micro under Circular 99, from data saved before the rule) falls back to going concern.
+        const basis = basisAllowed(framework, read) ? read : 'goingConcern';
         return context.json({
-          data: { framework: accountingFramework(company.chartOfAccounts) },
+          data: { framework, basis, forms: statementForms(framework, basis) },
         });
       },
     );

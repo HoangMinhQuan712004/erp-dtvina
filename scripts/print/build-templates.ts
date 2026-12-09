@@ -13,7 +13,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { TT133_TEMPLATES } from '../../server/accounting/financial/tt133-templates.js';
+import { TT133_ALL_TEMPLATES } from '../../server/accounting/financial/template.js';
 import { TT99_TEMPLATES } from '../../server/accounting/financial/tt99-templates.js';
 import {
   A4,
@@ -620,19 +620,23 @@ async function statement(
  * circular's. The lines around the table (period, subtitle, notes, signatures) are the fixture's `layout`.
  */
 async function statement133(
-  key: 'B01a' | 'B01b' | 'B02' | 'B03I' | 'B03D',
+  key: 'B01a' | 'B01b' | 'B01KLT' | 'B01SN' | 'B02' | 'B02SN' | 'B03I' | 'B03D',
 ): Promise<Buffer> {
-  const seed = TT133_TEMPLATES.find((t) => t.key === key)!;
+  const seed = TT133_ALL_TEMPLATES.find((t) => t.key === key)!;
   const fx = await fixture133(
     {
       B01a: 'b01a-dnn.json',
       B01b: 'b01b-dnn.json',
+      B01KLT: 'b01-dnnklt.json',
+      B01SN: 'b01-dnsn.json',
       B02: 'b02-dnn.json',
+      B02SN: 'b02-dnsn.json',
       B03I: 'b03-dnn-indirect.json',
       B03D: 'b03-dnn-direct.json',
     }[key],
   );
-  const asAt = key === 'B01a' || key === 'B01b';
+  const asAt =
+    key === 'B01a' || key === 'B01b' || key === 'B01KLT' || key === 'B01SN';
   const width = A4.width - A4.left - A4.right;
   const w = [4300, 700, 1000, 1819, width - 4300 - 700 - 1000 - 1819];
   const head = (text: string): Cell => ({
@@ -935,7 +939,10 @@ async function main(): Promise<void> {
     'phieu-chi-02-tt-133.docx': await voucher('payment', 'tt133'),
     'b01a-dnn.docx': await statement133('B01a'),
     'b01b-dnn.docx': await statement133('B01b'),
+    'b01-dnnklt.docx': await statement133('B01KLT'),
+    'b01-dnsn.docx': await statement133('B01SN'),
     'b02-dnn.docx': await statement133('B02'),
+    'b02-dnsn.docx': await statement133('B02SN'),
     'b03-dnn-gian-tiep.docx': await statement133('B03I'),
     'b03-dnn-truc-tiep.docx': await statement133('B03D'),
     'f01-dnn.docx': await f01(),

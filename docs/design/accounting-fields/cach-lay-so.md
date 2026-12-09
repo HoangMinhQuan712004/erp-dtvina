@@ -2777,6 +2777,21 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_50+ms_60+ms_61
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 70 = Mã số 50 + Mã số 60 + Mã số 61" của hướng dẫn.
 
+### TT133 · B01-DNNKLT, B01-DNSN, B02-DNSN (bộ của năm không còn hoạt động liên tục và của doanh nghiệp siêu nhỏ)
+
+Thiết kế: `docs/design/accounting-fields/bctc-bo-sung.md` mục 1 và 2. Ba mẫu này dùng chung nhóm báo cáo (`TT133-…`) và nguồn `fs.*` của B01a-DNN và B02-DNN, vì hướng dẫn lập của chúng trỏ về các chỉ tiêu đó ("howToSameAs") hoặc nêu cùng tài khoản. Tập lệnh sinh: `scripts/circulars/tt133_gen_sets.py` (tên dòng, mã số, thứ tự và công thức của dòng tổng lấy từ tệp mẫu; dòng ẩn `h_<mã>_<mã gốc>` chỉ để cộng, có lý do trong `HIDDEN_ROWS` của `tt99-compare.mjs`). Mọi phán quyết là **khớp**.
+
+**B01-DNNKLT** (Công báo 1105 + 1106, trang 1 đến 3). Chỉ tiêu cùng tên với B01a-DNN lấy đúng nguồn của chỉ tiêu đó: 110, 121 đến 123, 131 đến 135, 311 đến 320, 411 đến 417 cùng mã; 160 lấy nguồn mã 170 của B01a (xây dựng cơ bản dở dang), 171 và 172 lấy nguồn mã 181 và 182. Khác B01a ở bốn chỗ, đúng theo hướng dẫn của mẫu KLT:
+
+- Không có dòng dự phòng (mẫu không có 124, 136, 142): 120 = 121 + 122 + 123, 130 = 131 + 132 + 133 + 134 + 135; số dư Có của các tài khoản dự phòng không bị trừ vào dòng nào.
+- 140 là số dư Nợ các TK 151 đến 157 (nhóm TT133-141), không trừ dự phòng.
+- 150 là số dư Nợ TK 211, 217 trừ số dư Có TK 214 (nhóm 221, 222, 231, 232 cộng lại): một dòng, không tách nguyên giá và hao mòn.
+- 170 = 171 + 172 (mục "Tài sản khác"; B01a-DNN gọi mục này là VIII, mã 180).
+
+**B01-DNSN** (Công báo 1105 + 1106, trang 26 đến 27). Mỗi chỉ tiêu tổng hợp cộng các dòng của B01a-DNN theo tài khoản mà hướng dẫn nêu: 120 = 121 đến 124 (TK 121, 228, 128 trừ 2291, 2292); 130 = 131 đến 136 (TK 131, 136, 138, 141, 334, 338, 1288 cho vay, 331 trả trước, trừ 2293); 140 = 141 + 142 (TK 151 đến 157 trừ 2294); 150 = 151 + 152 + 161 + 162 (TK 211, 217 trừ 214); 160 = 170 + 181 + 182 (TK 133, 241, 242, 333); 310 = 311; 320 = 312; 330 = 313; 340 = 314; 350 = 316 (TK 341); 360 = 315 + 317 + 318 + 319 + 320 (TK 1388, 335, 336, 338, 352, 353, 356); 410 = 411 + 412 + 413 (TK 411); 420 = số của 417 của B01a (TK 421 cộng phần lãi lỗ chưa kết chuyển); 430 = 414 + 415 + 416 (TK 418 trừ TK 419, kèm chênh lệch tỷ giá 413 để tổng nguồn vốn bằng tổng tài sản). Dòng chỉ tiêu 110 và 350 cần tài khoản chi tiết do công ty tự mở (như B01a: Điều 10).
+
+**B02-DNSN** (Công báo 1105 + 1106, trang 28). 01 = doanh thu trừ giảm trừ (cùng nguồn với 10 của B02-DNN), 02 = nguồn của 11 (TK 632), 03 = nguồn của 24 (TK 642), 04 = 21 trừ 22 cộng 31 trừ 32 của B02-DNN (TK 515, 711 trừ 635, 811), 06 = nguồn của 51 (TK 821); 05 = 01 − 02 − 03 + 04 và 07 = 05 − 06 theo công thức in trên mẫu. Ba phán quyết "đọc số kết chuyển sang 911" của 02, 03, 06 nằm trong `howto-verdicts.json`.
+
 ## 7. Điều đã làm và chưa làm (giai đoạn B, 2026-12-10)
 
 **Đã làm, theo nhóm nguyên nhân.** Mỗi nhóm một commit, có test cho cả hai thông tư (mẫu bút toán vào đúng mã, B01 cân, B03 mã 70 bằng tiền trên B01):

@@ -1,4 +1,7 @@
-import { TT133_TEMPLATES } from '../accounting/financial/tt133-templates.js';
+import {
+  TT133_ALL_TEMPLATES,
+  type StatutoryReport,
+} from '../accounting/financial/template.js';
 import { TT99_TEMPLATES } from '../accounting/financial/tt99-templates.js';
 import type { TrialBalanceResult } from '../accounting/reports/trial-balance.js';
 import type { TemplateResult } from '../accounting/financial/engine.js';
@@ -29,7 +32,10 @@ export const REPORT_TARGETS: readonly ReportTarget[] = [
   { key: 'tt99.b03', titleKey: 'print.reports.b03', kind: 'tt99' },
   { key: 'tt133.b01a', titleKey: 'print.reports.tt133b01a', kind: 'tt133' },
   { key: 'tt133.b01b', titleKey: 'print.reports.tt133b01b', kind: 'tt133' },
+  { key: 'tt133.b01klt', titleKey: 'print.reports.tt133b01klt', kind: 'tt133' },
+  { key: 'tt133.b01sn', titleKey: 'print.reports.tt133b01sn', kind: 'tt133' },
   { key: 'tt133.b02', titleKey: 'print.reports.tt133b02', kind: 'tt133' },
+  { key: 'tt133.b02sn', titleKey: 'print.reports.tt133b02sn', kind: 'tt133' },
   { key: 'tt133.b03', titleKey: 'print.reports.tt133b03', kind: 'tt133' },
   { key: 'tt133.f01', titleKey: 'print.reports.tt133f01', kind: 'f01' },
   { key: 'balanceSheet', titleKey: 'print.reports.balanceSheet', kind: 'tree' },
@@ -53,14 +59,17 @@ const TT99_KEY: Readonly<Record<string, readonly string[]>> = {
   'tt99.b03': ['B03I', 'B03D'],
   'tt133.b01a': ['B01a'],
   'tt133.b01b': ['B01b'],
+  'tt133.b01klt': ['B01KLT'],
+  'tt133.b01sn': ['B01SN'],
   'tt133.b02': ['B02'],
+  'tt133.b02sn': ['B02SN'],
   'tt133.b03': ['B03I', 'B03D'],
 };
 
 /** The indicator codes (`ms_100`, …) of a statement, over every method it has. */
 function indicatorCodes(key: string): string[] {
   const codes = new Set<string>();
-  const seeds = key.startsWith('tt133.') ? TT133_TEMPLATES : TT99_TEMPLATES;
+  const seeds = key.startsWith('tt133.') ? TT133_ALL_TEMPLATES : TT99_TEMPLATES;
   for (const seed of seeds)
     if (TT99_KEY[key]?.includes(seed.key))
       for (const row of seed.rows)
@@ -161,11 +170,11 @@ export function readableLabel(label: string): string {
  * of the columns, which are for the screen's header and not for a form the tax office reads.
  */
 export function tt99ColumnTitles(
-  report: 'b01' | 'b01a' | 'b01b' | 'b02' | 'b03',
+  report: StatutoryReport,
   // The second column of the three statements is always the form's own: a comparison with another period is not a title of the circular.
   _compareWith?: string,
 ): { readonly cur: string; readonly prev: string } {
-  return report === 'b01' || report === 'b01a' || report === 'b01b'
+  return report.startsWith('b01')
     ? { cur: 'Số cuối năm', prev: 'Số đầu năm' }
     : { cur: 'Năm nay', prev: 'Năm trước' };
 }
@@ -210,7 +219,7 @@ function periodOf(
 export function tt99Data(
   result: TemplateResult,
   method: 'indirect' | 'direct',
-  report: 'b01' | 'b01a' | 'b01b' | 'b02' | 'b03',
+  report: StatutoryReport,
   compareWith?: string,
 ): Record<string, unknown> {
   const columns = result.columns;

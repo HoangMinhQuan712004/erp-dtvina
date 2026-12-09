@@ -23,10 +23,19 @@ describe('the statement pages by accounting regime', () => {
     const tt99 = of('accountingTt99');
     const tt133 = of('accountingTt133');
     expect(tt99.length).toBe(4);
-    // B01a, B01b, B02, B03 and F01-DNN, and the group that holds them.
-    expect(tt133.length).toBe(6);
+    // B01a, B01b, B01-DNNKLT, B01-DNSN, B02, B02-DNSN, B03 and F01-DNN, and the group that holds them.
+    expect(tt133.length).toBe(9);
     expect(tt133).toContain('accountingTt133F01');
-    expect([...frameworkHiddenNames('tt133')].sort()).toEqual([...tt99].sort());
+    // Every form of the going-concern set shows; the sets of the other bases (not a going concern, micro) are kept by default.
+    const going = ['b01a', 'b01b', 'b02', 'b03', 'f01'];
+    expect([...frameworkHiddenNames('tt133', going)].sort()).toEqual(
+      [
+        ...tt99,
+        'accountingTt133B01Klt',
+        'accountingTt133B01Sn',
+        'accountingTt133B02Sn',
+      ].sort(),
+    );
     expect([...frameworkHiddenNames('tt99')].sort()).toEqual([...tt133].sort());
   });
 
@@ -37,9 +46,15 @@ describe('the statement pages by accounting regime', () => {
       expect(hiddenFor133.has(name)).toBe(true);
       expect(hiddenFor99.has(name)).toBe(false);
     }
+    // The pages of the other bases (not a going concern, micro) are not in the default set, so only these stay hidden for Circular 133.
+    const otherBases = new Set([
+      'accountingTt133B01Klt',
+      'accountingTt133B01Sn',
+      'accountingTt133B02Sn',
+    ]);
     for (const name of of('accountingTt133')) {
       expect(hiddenFor99.has(name)).toBe(true);
-      expect(hiddenFor133.has(name)).toBe(false);
+      expect(hiddenFor133.has(name)).toBe(otherBases.has(name));
     }
     for (const shared of [
       'accountingBalanceSheet',
@@ -51,6 +66,32 @@ describe('the statement pages by accounting regime', () => {
       expect(hiddenFor99.has(shared)).toBe(false);
       expect(hiddenFor133.has(shared)).toBe(false);
     }
+  });
+
+  test('a fiscal year that is not a going concern shows B01-DNNKLT and a micro enterprise year B01-DNSN and B02-DNSN only', () => {
+    const klt = frameworkHiddenNames('tt133', ['b01klt', 'b02', 'b03', 'b09']);
+    expect(klt.has('accountingTt133B01Klt')).toBe(false);
+    for (const name of [
+      'accountingTt133B01a',
+      'accountingTt133B01b',
+      'accountingTt133B01Sn',
+      'accountingTt133B02Sn',
+      'accountingTt133F01',
+    ])
+      expect(klt.has(name)).toBe(true);
+    const micro = frameworkHiddenNames('tt133', ['b01sn', 'b02sn', 'b09']);
+    for (const name of ['accountingTt133B01Sn', 'accountingTt133B02Sn'])
+      expect(micro.has(name)).toBe(false);
+    for (const name of [
+      'accountingTt133B01a',
+      'accountingTt133B01Klt',
+      'accountingTt133B02',
+      'accountingTt133B03',
+      'accountingTt133F01',
+    ])
+      expect(micro.has(name)).toBe(true);
+    // The group that holds the pages is never hidden: a basis always has some statement of its own.
+    expect(micro.has('accountingTt133Reports')).toBe(false);
   });
 
   test('while the regime is unknown neither circular shows', () => {

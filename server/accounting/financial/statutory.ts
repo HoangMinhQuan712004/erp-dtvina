@@ -2,7 +2,11 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import { readCompany } from '../company.js';
 import { accountingFramework, type AccountingFramework } from '../framework.js';
-import { seedFramework, statutoryTemplateName } from './template.js';
+import {
+  seedFramework,
+  statutoryTemplateName,
+  type StatutoryReport,
+} from './template.js';
 
 /**
  * The statutory statements of the regime the company keeps its books under (docs/design/accounting-fields/tt133.md 5): the regime is
@@ -32,7 +36,7 @@ export async function ensureFrameworkSeeded(
 /** The template of a statement for the company's regime (or the one asked for), its set seeded. */
 export async function statutoryFor(
   connection: DatabaseConnection,
-  report: 'b01' | 'b01a' | 'b01b' | 'b02' | 'b03',
+  report: StatutoryReport,
   method: 'indirect' | 'direct' = 'indirect',
   framework?: AccountingFramework,
 ): Promise<string> {

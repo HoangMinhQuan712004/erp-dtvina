@@ -186,5 +186,17 @@
  "B03-DNN trực tiếp|35|lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có|338|đối ứng: 4211, 4212": {
   "verdict": "khớp",
   "reason": "Tài khoản chi tiết 338 của cổ tức phải trả được gán vai trò dòng tiền \"Tài chính\" (cashFlowRole = financing), tiền chi cổ tức vào mã 35; 338 còn lại giữ ở mã 07."
+ },
+ "B02-DNSN|02|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|911|TT133-B02-11 Giá vốn hàng bán": {
+  "verdict": "khớp",
+  "reason": "Hướng dẫn lập B02-DNSN đọc số kết chuyển sang TK 911 (\"đối ứng với bên Có/Nợ TK 911\"). erp2 đọc thẳng phát sinh của các tài khoản doanh thu, chi phí của dòng (cùng nguồn với B02-DNN) thay vì số kết chuyển, nên số bằng số kết chuyển khi đã khoá sổ và vẫn đúng trước khi kết chuyển."
+ },
+ "B02-DNSN|03|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|911|TT133-B02-24 Chi phí quản lý kinh doanh": {
+  "verdict": "khớp",
+  "reason": "Hướng dẫn lập B02-DNSN đọc số kết chuyển sang TK 911 (\"đối ứng với bên Có/Nợ TK 911\"). erp2 đọc thẳng phát sinh của các tài khoản doanh thu, chi phí của dòng (cùng nguồn với B02-DNN) thay vì số kết chuyển, nên số bằng số kết chuyển khi đã khoá sổ và vẫn đúng trước khi kết chuyển."
+ },
+ "B02-DNSN|06|lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng|911|TT133-B02-51 Chi phí thuế thu nhập doanh nghiệp": {
+  "verdict": "khớp",
+  "reason": "Hướng dẫn lập B02-DNSN đọc số kết chuyển sang TK 911 (\"đối ứng với bên Có/Nợ TK 911\"). erp2 đọc thẳng phát sinh của các tài khoản doanh thu, chi phí của dòng (cùng nguồn với B02-DNN) thay vì số kết chuyển, nên số bằng số kết chuyển khi đã khoá sổ và vẫn đúng trước khi kết chuyển."
  }
 }

@@ -86,6 +86,9 @@ const PROFILES = {
     chart: 'vn_tt133_2016',
     templatesModule: 'tt133-templates.ts',
     templatesExport: 'TT133_TEMPLATES',
+    // the templates of the other bases (not a going concern, micro enterprise): docs/design/accounting-fields/bctc-bo-sung.md 2
+    extraTemplatesModule: 'tt133-sets-templates.ts',
+    extraTemplatesExport: 'TT133_SET_TEMPLATES',
     categoriesModule: 'tt133-categories.ts',
     categoriesExport: 'TT133_CATEGORIES',
     categoryPrefix: /^TT133-/u,
@@ -97,7 +100,10 @@ const PROFILES = {
     statements: [
       { key: 'B01a', file: 'b01a-dnn.json', label: 'B01a-DNN' },
       { key: 'B01b', file: 'b01b-dnn.json', label: 'B01b-DNN' },
+      { key: 'B01KLT', file: 'b01-dnnklt.json', label: 'B01-DNNKLT' },
+      { key: 'B01SN', file: 'b01-dnsn.json', label: 'B01-DNSN' },
       { key: 'B02', file: 'b02-dnn.json', label: 'B02-DNN' },
+      { key: 'B02SN', file: 'b02-dnsn.json', label: 'B02-DNSN' },
       {
         key: 'B03I',
         file: 'b03-dnn-indirect.json',
@@ -108,7 +114,14 @@ const PROFILES = {
     print: [
       { file: 'b01a-dnn.docx', fx: 'b01a-dnn.json', label: 'mẫu in B01a-DNN' },
       { file: 'b01b-dnn.docx', fx: 'b01b-dnn.json', label: 'mẫu in B01b-DNN' },
+      {
+        file: 'b01-dnnklt.docx',
+        fx: 'b01-dnnklt.json',
+        label: 'mẫu in B01-DNNKLT',
+      },
+      { file: 'b01-dnsn.docx', fx: 'b01-dnsn.json', label: 'mẫu in B01-DNSN' },
       { file: 'b02-dnn.docx', fx: 'b02-dnn.json', label: 'mẫu in B02-DNN' },
+      { file: 'b02-dnsn.docx', fx: 'b02-dnsn.json', label: 'mẫu in B02-DNSN' },
       {
         file: 'b03-dnn-truc-tiep.docx',
         fx: 'b03-dnn-direct.json',
@@ -409,11 +422,24 @@ function nameKind(circ, mine) {
 }
 
 // ------------------------------------------------------------------ 2. statements
-const TT99_TEMPLATES = (
-  await import(
-    path.join(ROOT, 'server/accounting/financial', PROFILE.templatesModule)
-  )
-)[PROFILE.templatesExport];
+const TT99_TEMPLATES = [
+  ...(
+    await import(
+      path.join(ROOT, 'server/accounting/financial', PROFILE.templatesModule)
+    )
+  )[PROFILE.templatesExport],
+  ...(PROFILE.extraTemplatesModule
+    ? (
+        await import(
+          path.join(
+            ROOT,
+            'server/accounting/financial',
+            PROFILE.extraTemplatesModule,
+          )
+        )
+      )[PROFILE.extraTemplatesExport]
+    : []),
+];
 const TT99_CATEGORIES = (
   await import(
     path.join(ROOT, 'server/accounting/financial', PROFILE.categoriesModule)

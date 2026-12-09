@@ -196,6 +196,11 @@ function templateOf(
   if (framework === 'tt133') {
     if (form === 'b01a' || form === 'b01b')
       return `TT133 ${form === 'b01a' ? 'B01a' : 'B01b'}-DNN Báo cáo tình hình tài chính`;
+    if (form === 'b01klt')
+      return 'TT133 B01-DNNKLT Báo cáo tình hình tài chính';
+    if (form === 'b01sn') return 'TT133 B01-DNSN Báo cáo tình hình tài chính';
+    if (form === 'b02sn')
+      return 'TT133 B02-DNSN Báo cáo kết quả hoạt động kinh doanh';
     if (form === 'b02')
       return 'TT133 B02-DNN Báo cáo kết quả hoạt động kinh doanh';
     return method === 'direct'
@@ -225,6 +230,16 @@ export function Tt133B01aPage(): ReactElement {
 }
 export function Tt133B01bPage(): ReactElement {
   return <Tt99Screen kind='b01' framework='tt133' form='b01b' />;
+}
+/** B01-DNNKLT (not going concern), B01-DNSN and B02-DNSN (micro enterprise): the same screen, the sets of the other bases. */
+export function Tt133B01KltPage(): ReactElement {
+  return <Tt99Screen kind='b01' framework='tt133' form='b01klt' />;
+}
+export function Tt133B01SnPage(): ReactElement {
+  return <Tt99Screen kind='b01' framework='tt133' form='b01sn' />;
+}
+export function Tt133B02SnPage(): ReactElement {
+  return <Tt99Screen kind='b02' framework='tt133' form='b02sn' />;
 }
 export function Tt133B02Page(): ReactElement {
   return <Tt99Screen kind='b02' framework='tt133' form='b02' />;

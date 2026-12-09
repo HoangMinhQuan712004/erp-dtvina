@@ -100,8 +100,38 @@ const HAND_MADE: readonly SeedTemplate[] = [
     targetKey: 'tt133.b01b',
     name: 'B01b-DNN Báo cáo tình hình tài chính',
     description:
-      'Mẫu số B 01b – DNN theo Thông tư 133/2016/TT-BTC (không đáp ứng giả định hoạt động liên tục).',
+      'Mẫu số B 01b – DNN theo Thông tư 133/2016/TT-BTC (đáp ứng giả định hoạt động liên tục, có chia ngắn hạn và dài hạn).',
     file: 'b01b-dnn.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'tt133.b01klt',
+    targetKind: 'report',
+    targetKey: 'tt133.b01klt',
+    name: 'B01-DNNKLT Báo cáo tình hình tài chính',
+    description:
+      'Mẫu số B 01 – DNNKLT theo Thông tư 133/2016/TT-BTC (không đáp ứng giả định hoạt động liên tục).',
+    file: 'b01-dnnklt.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'tt133.b01sn',
+    targetKind: 'report',
+    targetKey: 'tt133.b01sn',
+    name: 'B01-DNSN Báo cáo tình hình tài chính',
+    description:
+      'Mẫu số B 01 – DNSN theo Thông tư 133/2016/TT-BTC (doanh nghiệp siêu nhỏ).',
+    file: 'b01-dnsn.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'tt133.b02sn',
+    targetKind: 'report',
+    targetKey: 'tt133.b02sn',
+    name: 'B02-DNSN Báo cáo kết quả hoạt động kinh doanh',
+    description:
+      'Mẫu số B 02 – DNSN theo Thông tư 133/2016/TT-BTC (doanh nghiệp siêu nhỏ).',
+    file: 'b02-dnsn.docx',
     format: 'docx',
   },
   {

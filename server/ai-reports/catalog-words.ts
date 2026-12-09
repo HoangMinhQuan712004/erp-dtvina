@@ -84,6 +84,21 @@ export const AI_REPORT_WORDS: Readonly<Record<string, AiReportWords>> = {
     description:
       'Báo cáo tình hình tài chính theo mẫu B01b-DNN của Thông tư 133/2016 (có tách ngắn hạn, dài hạn), cho công ty hạch toán theo Thông tư 133.',
   },
+  'tt133-b01klt': {
+    title: 'Báo cáo tình hình tài chính B01-DNNKLT (Thông tư 133)',
+    description:
+      'Báo cáo tình hình tài chính theo mẫu B01-DNNKLT của Thông tư 133/2016, cho năm tài chính không còn đáp ứng giả định hoạt động liên tục.',
+  },
+  'tt133-b01sn': {
+    title: 'Báo cáo tình hình tài chính B01-DNSN (Thông tư 133)',
+    description:
+      'Báo cáo tình hình tài chính theo mẫu B01-DNSN của Thông tư 133/2016, cho năm tài chính của doanh nghiệp siêu nhỏ.',
+  },
+  'tt133-b02sn': {
+    title: 'Báo cáo kết quả hoạt động kinh doanh B02-DNSN (Thông tư 133)',
+    description:
+      'Báo cáo kết quả hoạt động kinh doanh theo mẫu B02-DNSN của Thông tư 133/2016, cho năm tài chính của doanh nghiệp siêu nhỏ.',
+  },
   'tt133-b02': {
     title: 'Báo cáo kết quả hoạt động kinh doanh B02-DNN (Thông tư 133)',
     description:

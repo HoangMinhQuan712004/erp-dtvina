@@ -11,6 +11,18 @@ export const financial = {
       menu: 'B01b Tình hình tài chính',
       title: 'B01b-DNN Báo cáo tình hình tài chính',
     },
+    b01klt: {
+      menu: 'B01 Tình hình tài chính (không hoạt động liên tục)',
+      title: 'B01-DNNKLT Báo cáo tình hình tài chính',
+    },
+    b01sn: {
+      menu: 'B01 Tình hình tài chính (siêu nhỏ)',
+      title: 'B01-DNSN Báo cáo tình hình tài chính',
+    },
+    b02sn: {
+      menu: 'B02 Kết quả kinh doanh (siêu nhỏ)',
+      title: 'B02-DNSN Báo cáo kết quả hoạt động kinh doanh',
+    },
     b02: {
       menu: 'B02 Kết quả kinh doanh',
       title: 'B02-DNN Báo cáo kết quả hoạt động kinh doanh',
@@ -37,6 +49,13 @@ export const financial = {
     summary: {
       b01a: { ms_200: 'Tổng tài sản', ms_500: 'Tổng nguồn vốn' },
       b01b: { ms_300: 'Tổng tài sản', ms_600: 'Tổng nguồn vốn' },
+      b01klt: { ms_200: 'Tổng tài sản', ms_500: 'Tổng nguồn vốn' },
+      b01sn: { ms_200: 'Tổng tài sản', ms_500: 'Tổng nguồn vốn' },
+      b02sn: {
+        ms_01: 'Doanh thu thuần',
+        ms_05: 'Lợi nhuận trước thuế',
+        ms_07: 'Lợi nhuận sau thuế',
+      },
       b02: {
         ms_10: 'Doanh thu thuần',
         ms_20: 'Lợi nhuận gộp',
@@ -58,4 +77,6 @@ export const financial = {
 export const errors = {
   ACCOUNTING_REPORT_FRAMEWORK_MISMATCH:
     'Công ty đang hạch toán theo chế độ kế toán khác, nên không có báo cáo này.',
+  ACCOUNTING_REPORT_BASIS_MISMATCH:
+    'Kỳ báo cáo thuộc năm tài chính có tình hình khác, nên không có báo cáo này (ví dụ năm doanh nghiệp siêu nhỏ dùng B01-DNSN, năm không còn hoạt động liên tục dùng B01-DNNKLT).',
 };

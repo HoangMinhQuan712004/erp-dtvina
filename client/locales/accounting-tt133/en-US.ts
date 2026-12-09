@@ -11,6 +11,18 @@ export const financial = {
       menu: 'B01b Financial position',
       title: 'B01b-DNN Statement of financial position',
     },
+    b01klt: {
+      menu: 'B01 Financial position (not a going concern)',
+      title: 'B01-DNNKLT Statement of financial position',
+    },
+    b01sn: {
+      menu: 'B01 Financial position (micro enterprise)',
+      title: 'B01-DNSN Statement of financial position',
+    },
+    b02sn: {
+      menu: 'B02 Profit or loss (micro enterprise)',
+      title: 'B02-DNSN Statement of profit or loss',
+    },
     b02: {
       menu: 'B02 Profit or loss',
       title: 'B02-DNN Statement of profit or loss',
@@ -37,6 +49,13 @@ export const financial = {
     summary: {
       b01a: { ms_200: 'Total assets', ms_500: 'Total capital' },
       b01b: { ms_300: 'Total assets', ms_600: 'Total capital' },
+      b01klt: { ms_200: 'Total assets', ms_500: 'Total capital' },
+      b01sn: { ms_200: 'Total assets', ms_500: 'Total capital' },
+      b02sn: {
+        ms_01: 'Net revenue',
+        ms_05: 'Profit before tax',
+        ms_07: 'Profit after tax',
+      },
       b02: {
         ms_10: 'Net revenue',
         ms_20: 'Gross profit',
@@ -58,4 +77,6 @@ export const financial = {
 export const errors = {
   ACCOUNTING_REPORT_FRAMEWORK_MISMATCH:
     'The company keeps its books under the other accounting regime, so this report does not exist for it.',
+  ACCOUNTING_REPORT_BASIS_MISMATCH:
+    'The fiscal year of this period is reported on another basis, so this statement does not exist for it (a micro enterprise year uses B01-DNSN, a year that is not a going concern uses B01-DNNKLT).',
 };

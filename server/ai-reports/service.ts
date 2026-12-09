@@ -4,6 +4,8 @@ import {
 } from '@nocobase/service-provider';
 
 import { companyFramework } from '../accounting/financial/statutory.js';
+import { statementForms } from '../accounting/framework.js';
+import { statementBasisOf } from '../accounting/statement-basis.js';
 import { REPORT_ACCESS, diffDays } from '../accounting/reports/shared.js';
 import type { AuditService } from '../audit/service.js';
 import {
@@ -166,8 +168,13 @@ export class AiReportReader {
     if (!(await this.allowed(actor))) return [];
     // A statement of Circular 99 or of Circular 133 is listed for a company of that regime only.
     const framework = await companyFramework(this.deps.connection());
+    // ... and, of the statements, those the basis of the current fiscal year has (a micro enterprise year: B01-DNSN and B02-DNSN).
+    const basis = await statementBasisOf(this.deps.connection(), {});
+    const forms = statementForms(framework, basis);
     return AI_REPORTS.filter(
-      (entry) => !entry.framework || entry.framework === framework,
+      (entry) =>
+        (!entry.framework || entry.framework === framework) &&
+        (!entry.form || forms.includes(entry.form)),
     );
   }
 

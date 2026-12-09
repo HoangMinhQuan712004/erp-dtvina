@@ -399,7 +399,10 @@ const FILTER_SCHEMAS: Readonly<Record<ReportKey, z.ZodType<Record<string, unknow
   tt99b03: StatementFilters,
   tt133b01a: StatementFilters,
   tt133b01b: StatementFilters,
+  tt133b01klt: StatementFilters,
+  tt133b01sn: StatementFilters,
   tt133b02: StatementFilters,
+  tt133b02sn: StatementFilters,
   tt133b03: StatementFilters,
   grossNet: StatementFilters,
   // ERPNext's `report_template` on a statement: any template of the engine, by id or name, with the statement's filters.
