@@ -57,6 +57,7 @@ import type { AppResource } from './en-US.js';
 import { rebrand, rebrandViVN } from './rebrand.js';
 import systemViVN from './system/vi-VN.js';
 import agentsViOverrides from './agents-vi.js';
+import agentsViPlugin from './agents-vi-plugin.js';
 import * as pluginsVi from './plugins-vi.js';
 
 const viVN: AppResource = {
@@ -6949,7 +6950,7 @@ const viVN: AppResource = {
       rebrandViVN['@nocobase/app-plugin-knowledge'],
     // The AI assistant plugin's Vietnamese in the owner's kept words (agent, runner, Skill): .agents/rules/agents.md.
     '@nocobase/app-plugin-agents': pluginsVi.merge(
-      pluginsVi.agentsExtra,
+      pluginsVi.merge(agentsViPlugin, pluginsVi.agentsExtra),
       agentsViOverrides,
     ) as never, // en-US now carries the rebranded keys (rebrand.ts); this loose tree holds them in Vietnamese
     // Strings the plugins ship in English: client/locales/plugins-vi.ts.

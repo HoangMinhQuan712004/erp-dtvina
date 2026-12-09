@@ -93,7 +93,7 @@ const agentsViOverrides = {
     onlineHint:
       'Câu trả lời trong vài giây trên máy chủ thông qua dịch vụ mô hình. Không cần runner; nó không thể chạm vào mã.',
     runnerHint:
-      'Điều khiển công cụ mã hóa trong runner và hoạt động trong thư mục đang hoạt động: mã, tệp, lệnh.',
+      'Điều khiển công cụ lập trình trong runner và hoạt động trong thư mục đang hoạt động: mã, tệp, lệnh.',
   },
   agentSkills: {
     title: 'Skill',
@@ -114,7 +114,7 @@ const agentsViOverrides = {
   },
   envVars: {
     description:
-      'Được chuyển đến công cụ mã hóa trong mỗi lần chạy và được ẩn trong các bản ghi lần chạy; các giá trị không được hiển thị lại sau khi lưu. Bất kỳ ai có thể sử dụng Agent dùng chung đều có thể nhận các giá trị này trên máy tính của riêng họ; đánh dấu các bí mật có rủi ro cao "Chỉ runner của nhóm".',
+      'Được chuyển đến công cụ lập trình trong mỗi lần chạy và được ẩn trong các bản ghi lần chạy; các giá trị không được hiển thị lại sau khi lưu. Bất kỳ ai có thể sử dụng Agent dùng chung đều có thể nhận các giá trị này trên máy tính của riêng họ; đánh dấu các bí mật có rủi ro cao "Chỉ runner của nhóm".',
     teamRunnersOnly: 'Chỉ runner của nhóm',
     teamRunnersOnlyHint:
       'Nếu không có nó, một lần chạy sẽ gửi giá trị đến runner thực hiện nó, bao gồm cả runner cá nhân của bất kỳ ai có thể sử dụng Agent. Với nó, chỉ có runner nhóm mới thực hiện các lần chạy có biến này.',
@@ -155,7 +155,7 @@ const agentsViOverrides = {
     },
     workspaceReset: {
       description:
-        'Lần chạy tiếp theo bắt đầu từ lần thanh toán mới và được đưa ra lời nhắc khởi tạo lại. Những thay đổi không được đẩy sẽ bị mất trong runner đó. Một thư mục được sử dụng tại chỗ sẽ không bao giờ bị xóa.',
+        'Lượt chạy tiếp theo bắt đầu từ bản mã nguồn lấy mới và được nhắc khởi tạo lại. Thay đổi chưa đẩy trên runner đó sẽ mất. Thư mục đang dùng tại chỗ không bao giờ bị xóa.',
     },
   },
   transcript: {
@@ -169,9 +169,9 @@ const agentsViOverrides = {
     leaseExpired: 'Runner đã ngừng báo cáo.',
     startTimeout: 'Runner không bắt đầu chạy đúng lúc.',
     cliUnavailable: 'Runner không thể cài đặt ứng dụng CLI.',
-    toolAuth: 'Công cụ mã hóa không được đăng nhập trong runner.',
+    toolAuth: 'Công cụ lập trình không được đăng nhập trong runner.',
     contextOverflow: 'Cuộc trò chuyện kéo dài quá lâu đối với mô hình.',
-    queuedExpired: 'Không có runner nào được thực hiện kịp thời.',
+    queuedExpired: 'Không có runner nào nhận việc kịp thời.',
     policyRefused:
       'Không có chính sách nào của runner cho phép nó thực hiện công việc này.',
     prepareNetwork:
@@ -346,12 +346,13 @@ const agentsViOverrides = {
   },
   chat: {
     availability: {
-      noRunner: 'Không có runner trực tuyến, không thể chọn',
+      noRunner: 'Chưa có runner trực tuyến',
+      othersPersonal: 'Chỉ có trên runner cá nhân của người khác',
     },
     offline: {
       noRunner: 'Hiện không có runner nào trực tuyến cho {{name}}',
       othersPersonal:
-        'Chỉ môi trường cá nhân của người khác có {{name}}. Hãy kết nối runner của bạn',
+        'Chỉ runner cá nhân của người khác có {{name}}. Hãy kết nối runner của bạn.',
     },
     notice: {
       switchedToOnline:
@@ -363,13 +364,12 @@ const agentsViOverrides = {
       waiting: 'Đang chờ runner nhận việc…',
     },
     agents: {
-      hint: 'Liệt kê các Agent được kích hoạt và cho biết lý do tại sao hiện tại người ta không thể trả lời bạn. Các câu trả lời chạy theo trình tự: câu trả lời đầu tiên đợi một người nhận, thường là vài giây.',
+      hint: 'Chọn agent để trò chuyện. Agent chạy trên runner thường nhận việc sau vài giây.',
       runnerAgents: 'Agent',
-      mixedHint:
-        'Chọn mô hình trực tuyến hoặc agent trên runner để trò chuyện.',
+      mixedHint: 'Chọn mô hình trực tuyến hoặc agent chạy trên runner.',
       field: 'Agent: {{name}}',
       chatHint:
-        'Liệt kê các agent đang bật và lý do một agent chưa thể trả lời. Phản hồi trực tuyến dùng mô hình của ứng dụng. Các agent khác chờ runner sẵn sàng.',
+        'Chọn agent để trò chuyện. Agent chạy trên runner thường nhận việc sau vài giây.',
     },
     ask: 'Hỏi agent',
     launcher: 'Mở agent',
@@ -458,7 +458,7 @@ const agentsViOverrides = {
     new: 'Skill mới',
     newTitle: 'Skill mới',
     newDescription:
-      'Viết SKILL.md: tên đầu của nó và mô tả Skill. Thêm tập tin ngay bây giờ hoặc sau này.',
+      'Viết SKILL.md: front matter có tên và mô tả Skill, rồi nội dung. Thêm tệp ngay bây giờ hoặc sau.',
     breadcrumb: 'Skill',
     loadFailed: 'Không thể tải Skill',
     backToList: 'Trở lại Skill',
@@ -467,9 +467,9 @@ const agentsViOverrides = {
       'Sau khi bạn thêm một Skill, các Agent sẽ đọc SKILL.md của nó bất cứ khi nào có nhiệm vụ yêu cầu.',
     emptyReadOnly: 'Yêu cầu quản trị viên thêm một Skill.',
     contentHint:
-      'Tên của vấn đề phía trước là tên thư mục của Skill: thay đổi nó sẽ đổi tên Skill. Mô tả cho các Agent biết khi nào nên đọc nó.',
+      'Tên trong phần front matter là tên thư mục của Skill: đổi nó là đổi tên Skill. Mô tả cho agent biết khi nào nên đọc Skill.',
     emptyContent: 'Skill này chưa có nội dung.',
-    created: 'Tạo ra Skill "{{name}}"',
+    created: 'Đã tạo Skill "{{name}}"',
     deleted: 'Đã xóa Skill "{{name}}".',
     delete: 'Xóa Skill',
     deleteTitle: 'Xóa Skill "{{name}}"?',
@@ -483,9 +483,9 @@ const agentsViOverrides = {
     mountedAgents: 'Agent kèm theo',
     defaults: 'Skill mặc định của: {{places}}.',
     skillTooLarge: 'Một Skill có tối đa {{max}}.',
-    tooManyFiles: 'Một Skill có thể giữ được hầu hết các tệp {{max}}.',
+    tooManyFiles: 'Một Skill có tối đa {{max}} tệp.',
     import: 'Nhập',
-    imported: 'Nhập Skill "{{name}}".',
+    imported: 'Đã nhập Skill "{{name}}".',
     tree: {
       label: 'Tệp Skill',
     },
@@ -493,7 +493,7 @@ const agentsViOverrides = {
       root: 'Thư mục Skill (/)',
       conventional: {
         scripts: 'Mã mà Agent có thể chạy.',
-        references: 'Agent tài liệu đọc khi họ cần.',
+        references: 'Tài liệu agent đọc khi cần.',
       },
       problems: {
         reserved: 'SKILL.md bản thân nó là Skill; chọn tên khác.',

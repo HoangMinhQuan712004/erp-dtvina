@@ -1901,3 +1901,38 @@ html[data-phone-picker] [data-doc-detail-sheet] {
 [data-slot='doc-lines'] [data-doc-role='rate'] input {
   field-sizing: content;
 }
+
+/* Application change (.agents/rules/agents.md, "Agent picker"): the agents plugin's picker (a copy of the UI Library's
+   `agent-picker`, not replaceable in 2.0.0-beta.26) draws every tag in a hard-coded violet, blue or amber and lets a tag eat
+   the name's width. Here a tag never shrinks (the words are short: "Cá nhân"), takes the app's tones (the picker's tags are
+   identities, not document statuses, so none borrows a --status-* colour), and a description wraps to two lines instead of
+   being cut after one; on a finger a row is 44px tall. */
+[data-slot='dropdown-menu-item'][data-agent] [data-slot='badge'][data-tone] {
+  flex-shrink: 0;
+  white-space: nowrap;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+[data-slot='dropdown-menu-item'][data-agent] [data-slot='badge'][data-tone='blue'] {
+  background: color-mix(in srgb, var(--primary) 10%, var(--card));
+  color: var(--primary);
+}
+[data-slot='dropdown-menu-item'][data-agent] [data-slot='badge'][data-tone='amber'] {
+  background: var(--status-warning-background);
+  color: var(--status-warning);
+}
+[data-slot='dropdown-menu-item'][data-agent] > span.flex-col > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-slot='dropdown-menu-item'][data-agent] > span.flex-col > span.text-xs {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+@media (pointer: coarse) {
+  [data-slot='dropdown-menu-item'][data-agent] {
+    min-height: 2.75rem;
+  }
+}
