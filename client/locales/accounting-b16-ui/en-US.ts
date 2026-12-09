@@ -13,6 +13,10 @@ export const financial = {
     menu: 'Cash Flow',
     title: 'Cash Flow',
   },
+  termWarning: {
+    title: 'Some items could not be split into short term and long term',
+    body: 'These accounts have a balance but no due schedule or original term, so each stays on the line of its own group. Open the account in Accounting > Catalogs > Accounts and fill its term data.',
+  },
   groups: { statements: 'Financial statements', tt99: 'Circular 99' },
   filters: {
     basedOn: 'Based on',
@@ -27,7 +31,8 @@ export const financial = {
     compareWith: 'Compare with',
     accumulated: 'Accumulated',
     accumulatedChip: 'Accumulated',
-    accumulatedHint: 'Each column adds up from the start of the range to its own end.',
+    accumulatedHint:
+      'Each column adds up from the start of the range to its own end.',
     zero: 'Show zero lines',
     zeroChip: 'Zero lines',
     zeroHint: 'Keep the lines that have no figure.',
@@ -130,7 +135,8 @@ export const financial = {
   },
   states: {
     emptyTitle: 'No figures',
-    emptyText: 'Nothing was posted in this period. Change the period or the filters.',
+    emptyText:
+      'Nothing was posted in this period. Change the period or the filters.',
   },
   prepared: {
     title: 'This is a background report',
@@ -248,18 +254,22 @@ export const financial = {
 export const catalogWords = {
   accountCategory: {
     title: 'Account categories',
-    description: 'The report category of an account (cash, receivables); report templates add up by it.',
+    description:
+      'The report category of an account (cash, receivables); report templates add up by it.',
     new: 'Add account category',
     newTitle: 'New account category',
     emptyTitle: 'No account categories yet',
-    emptyText: 'Add one; the Circular 99 categories are added the first time B01, B02 or B03 is opened.',
+    emptyText:
+      'Add one; the Circular 99 categories are added the first time B01, B02 or B03 is opened.',
   },
   financialReportTemplate: {
     title: 'Report templates',
-    description: 'The rows and formulas that make a financial report, such as B01, B02, B03 of Circular 99.',
+    description:
+      'The rows and formulas that make a financial report, such as B01, B02, B03 of Circular 99.',
     new: 'Add report template',
     newTitle: 'New report template',
     emptyTitle: 'No report templates yet',
-    emptyText: 'The Circular 99 templates are added the first time B01, B02 or B03 is opened; add your own here.',
+    emptyText:
+      'The Circular 99 templates are added the first time B01, B02 or B03 is opened; add your own here.',
   },
 } as const;

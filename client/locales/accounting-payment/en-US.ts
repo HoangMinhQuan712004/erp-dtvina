@@ -98,6 +98,11 @@ export const messages = {
       'Bank reference date',
       'Bank reference date',
     ),
+    expectedDeliveryDate: kindLabels(
+      'Expected delivery date',
+      'Expected receipt date',
+      'Expected delivery date',
+    ),
   },
   partyTitle: { receive: 'Received from', pay: 'Paid to' },
   partyHint: {
@@ -334,7 +339,8 @@ export const reconciliation = {
   // The phone's tabs: short, so the three of them fit one row.
   tabInvoices: 'Invoices',
   tabPayments: 'Payments',
-  pairsEmpty: 'Nothing matched yet. Tick invoices and payments, then press “Match”.',
+  pairsEmpty:
+    'Nothing matched yet. Tick invoices and payments, then press “Match”.',
   advance: 'advance',
   invoiceTypes: {
     salesInvoice: 'Sales invoice',

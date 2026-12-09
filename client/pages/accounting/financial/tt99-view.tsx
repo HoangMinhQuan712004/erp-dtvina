@@ -64,7 +64,9 @@ function useHeadings(
         kind === 'b01'
           ? {
               title: t(
-                main ? 'financial.tt99.closingYear' : 'financial.tt99.openingYear',
+                main
+                  ? 'financial.tt99.closingYear'
+                  : 'financial.tt99.openingYear',
               ),
               sub: dayText(column.to),
             }
@@ -331,8 +333,30 @@ export function Tt99Table({
     [result.columns, headings, ledgerLink, format, style, t],
   );
 
+  const missing = (result.warnings ?? []).find(
+    (item) => item.code === 'ACCOUNTING_REPORT_MISSING_TERM_DATA',
+  );
   return (
     <div data-slot='tt99-table'>
+      {missing && missing.accounts.length > 0 ? (
+        <div
+          data-slot='term-warning'
+          role='note'
+          className='mb-3 rounded-lg border bg-tone-amber-surface px-3 py-2 text-sm text-tone-amber-foreground print:hidden'
+        >
+          <p className='font-medium'>{t('financial.termWarning.title')}</p>
+          <p className='mt-0.5'>{t('financial.termWarning.body')}</p>
+          <ul className='mt-1 flex flex-wrap gap-x-4 gap-y-0.5'>
+            {missing.accounts.map((account) => (
+              <li key={account.id} className='tabular-nums'>
+                {[account.number, account.name].filter(Boolean).join(' ')}
+                {': '}
+                {format.money(account.amount)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <DataTable
         tableId={tableId}
         columns={defs}

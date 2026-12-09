@@ -16,7 +16,8 @@ export const catalogTypes = {
 export const catalogScreens = {
   language: {
     title: 'Ngôn ngữ',
-    description: 'Các ngôn ngữ dùng cho khách hàng, nhà cung cấp và chứng từ in.',
+    description:
+      'Các ngôn ngữ dùng cho khách hàng, nhà cung cấp và chứng từ in.',
     new: 'Thêm ngôn ngữ',
     newTitle: 'Ngôn ngữ mới',
     emptyTitle: 'Chưa có ngôn ngữ nào',
@@ -60,7 +61,8 @@ export const catalogScreens = {
     new: 'Thêm đầu thư',
     newTitle: 'Đầu thư mới',
     emptyTitle: 'Chưa có đầu thư nào',
-    emptyText: 'Thêm đầu thư để in biểu trưng và địa chỉ công ty trên chứng từ.',
+    emptyText:
+      'Thêm đầu thư để in biểu trưng và địa chỉ công ty trên chứng từ.',
   },
   printHeading: {
     title: 'Tiêu đề in',
@@ -150,6 +152,16 @@ export const catalogGroups = {
 };
 
 export const catalogHints = {
+  accountOriginalTerm:
+    'Số tháng từ ngày đầu tư hoặc ngày phát sinh chi phí đến ngày đến hạn. Chỉ cần cho khoản tương đương tiền (từ 3 tháng trở xuống) và chi phí chờ phân bổ.',
+  accountProvisionFor:
+    'Số hiệu tài khoản tài sản mà khoản dự phòng này lập cho, ví dụ 2281. Dự phòng đi theo tài sản đó vào dòng ngắn hạn hoặc dài hạn.',
+  accountCashFlowRole:
+    'Chọn dòng của báo cáo lưu chuyển tiền tệ mà tiền chi qua tài khoản này thuộc về: lãi vay, đầu tư hoặc tài chính.',
+  accountRestricted:
+    'Tiền hoặc khoản gửi mà công ty không được tự do sử dụng. Số dư chuyển từ dòng tiền sang tài sản ngắn hạn khác.',
+  accountLiability:
+    'Cổ phiếu ưu đãi mà bên phát hành bắt buộc phải mua lại: là nợ phải trả, không phải vốn chủ sở hữu.',
   languageCode: 'Mã ngôn ngữ, ví dụ vi hay en-US. Đây là tên của bản ghi.',
   termsTitle: 'Tiêu đề của điều khoản, hiện ra khi chọn.',
 };

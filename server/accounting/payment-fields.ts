@@ -48,17 +48,13 @@ const str = (
   } = {},
 ) => field(name, { type: 'string', maxLength, ...options });
 const txt = (name: string) => field(name, { type: 'text' });
-const num = (
-  name: string,
-  options: { readonly filterable?: boolean } = {},
-) => field(name, { type: 'decimal', digits: MONEY, ...options });
+const num = (name: string, options: { readonly filterable?: boolean } = {}) =>
+  field(name, { type: 'decimal', digits: MONEY, ...options });
 const int = (name: string) => field(name, { type: 'integer' });
 const date = (name: string, options: { readonly filterable?: boolean } = {}) =>
   field(name, { type: 'date', ...options });
-const flag = (
-  name: string,
-  options: { readonly filterable?: boolean } = {},
-) => field(name, { type: 'boolean', default: false, ...options });
+const flag = (name: string, options: { readonly filterable?: boolean } = {}) =>
+  field(name, { type: 'boolean', default: false, ...options });
 const cat = (name: string, catalog: string) =>
   field(name, { type: 'catalog', catalog, filterable: true });
 const choice = (
@@ -117,6 +113,9 @@ export const PAYMENT_HEADER_FIELDS: Readonly<
   differenceAmount: num('differenceAmount'),
   chequeNo: str('chequeNo', 140, { searchable: true }),
   chequeDate: date('chequeDate'),
+  // The day an advance's goods are expected to be delivered (a receipt) or received (a payment): the payment ledger takes it as the due date,
+  // so the balance sheet can put the advance on its short or long line.
+  expectedDeliveryDate: date('expectedDeliveryDate'),
   remarks: txt('remarks'),
   bank: txt('bank'),
   bankAccountNo: txt('bankAccountNo'),

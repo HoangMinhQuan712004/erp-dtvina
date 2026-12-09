@@ -13,6 +13,10 @@ export const financial = {
     menu: 'Lưu chuyển tiền tệ',
     title: 'Báo cáo lưu chuyển tiền tệ',
   },
+  termWarning: {
+    title: 'Một số khoản chưa chia được ngắn hạn và dài hạn',
+    body: 'Các tài khoản này có số dư nhưng chưa khai lịch đến hạn hoặc kỳ hạn gốc, nên mỗi khoản đang nằm ở dòng của nhóm mình. Mở tài khoản trong Kế toán > Danh mục > Tài khoản kế toán và khai kỳ hạn.',
+  },
   groups: { statements: 'Báo cáo tài chính', tt99: 'Thông tư 99' },
   filters: {
     basedOn: 'Tính theo',
@@ -231,7 +235,8 @@ export const financial = {
       delete: 'Đã xoá lần chạy',
     },
     deleteTitle: 'Xoá lần chạy?',
-    deleteText: 'Kết quả đã lưu của "{{name}}" sẽ mất. Báo cáo vẫn xem lại được bằng cách chạy mới.',
+    deleteText:
+      'Kết quả đã lưu của "{{name}}" sẽ mất. Báo cáo vẫn xem lại được bằng cách chạy mới.',
   },
   template: {
     check: 'Kiểm trước',
@@ -251,18 +256,22 @@ export const financial = {
 export const catalogWords = {
   accountCategory: {
     title: 'Nhóm tài khoản',
-    description: 'Nhóm báo cáo của tài khoản (như tiền, phải thu); khuôn báo cáo gom số theo nhóm này.',
+    description:
+      'Nhóm báo cáo của tài khoản (như tiền, phải thu); khuôn báo cáo gom số theo nhóm này.',
     new: 'Thêm nhóm tài khoản',
     newTitle: 'Nhóm tài khoản mới',
     emptyTitle: 'Chưa có nhóm tài khoản nào',
-    emptyText: 'Thêm nhóm; các nhóm của Thông tư 99 được thêm khi mở B01, B02 hoặc B03 lần đầu.',
+    emptyText:
+      'Thêm nhóm; các nhóm của Thông tư 99 được thêm khi mở B01, B02 hoặc B03 lần đầu.',
   },
   financialReportTemplate: {
     title: 'Khuôn báo cáo',
-    description: 'Các dòng và công thức làm nên một báo cáo tài chính, như B01, B02, B03 của Thông tư 99.',
+    description:
+      'Các dòng và công thức làm nên một báo cáo tài chính, như B01, B02, B03 của Thông tư 99.',
     new: 'Thêm khuôn báo cáo',
     newTitle: 'Khuôn báo cáo mới',
     emptyTitle: 'Chưa có khuôn báo cáo nào',
-    emptyText: 'Khuôn của Thông tư 99 được thêm khi mở B01, B02 hoặc B03 lần đầu; thêm khuôn của riêng bạn ở đây.',
+    emptyText:
+      'Khuôn của Thông tư 99 được thêm khi mở B01, B02 hoặc B03 lần đầu; thêm khuôn của riêng bạn ở đây.',
   },
 } as const;

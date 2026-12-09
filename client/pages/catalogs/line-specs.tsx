@@ -246,6 +246,26 @@ export const PERIOD_CLOSED_SPEC: LinesSpec = {
   ],
 };
 
+/**
+ * The due schedule of a company's own detail account (accountTermSchedules): the date and the part of the balance due then. The balance sheet
+ * reads it to split a long-term item into its part due within a year and the rest (cach-lay-so.md, section 5).
+ */
+export const TERM_SCHEDULE_SPEC: LinesSpec = {
+  tableFrom: 560,
+  emptyIcon: CalendarDays,
+  quickRemove: true,
+  cells: [
+    { fields: ['dueDate'], width: '11rem', need: 11, main: true },
+    {
+      fields: ['amount'],
+      width: 'minmax(0,1fr)',
+      need: 12,
+      unit: money,
+      main: true,
+    },
+  ],
+};
+
 /** The letter texts of a dunning type (dunning_letter_text.json): one per language, the default one marked. */
 export const LETTER_SPEC: LinesSpec = {
   tableFrom: 760,
@@ -486,7 +506,12 @@ export const REPORT_ROWS_SPEC: LinesSpec = {
     { fields: ['dataSource'], width: '11rem', need: 11, main: true },
     { fields: ['indentationLevel'], width: '6.5rem', need: 6.5, drop: 3 },
     { fields: ['balanceType'], width: '9.5rem', need: 9.5, drop: 2 },
-    { fields: ['calculationFormula'], width: 'minmax(0,1.3fr)', need: 14, drop: 1 },
+    {
+      fields: ['calculationFormula'],
+      width: 'minmax(0,1.3fr)',
+      need: 14,
+      drop: 1,
+    },
     { fields: ['boldText'], width: '5rem', need: 5, drop: 5 },
     { fields: ['reverseSign'], width: '6rem', need: 6, drop: 6 },
     { fields: ['italicText'], width: '5rem', need: 5, drop: 7 },

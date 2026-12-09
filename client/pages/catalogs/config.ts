@@ -186,7 +186,9 @@ export interface CatalogConfig {
   /** Text fields drawn as a taller box (`rows`), in a fixed-width font for HTML, CSS and scripts (`code`). */
   /** A line under a field, by field name, as a locale key: what the field holds when its label alone is not enough. */
   readonly fieldHints?: Readonly<Record<string, string>>;
-  readonly textareas?: Readonly<Record<string, { readonly rows: number; readonly code?: boolean }>>;
+  readonly textareas?: Readonly<
+    Record<string, { readonly rows: number; readonly code?: boolean }>
+  >;
   /** Text fields that hold a small image as a data URL, drawn as a picture with "Chọn ảnh" (letter head header and footer). */
   readonly imageFields?: readonly string[];
   /** String fields that hold a role key, drawn as a choice among the roles (the exempted role of an accounting period). */
@@ -294,7 +296,15 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     // uom.json: the name, symbol, common code and description, then the whole-number flag (`enabled` is the status of the record).
     form: [
       {
-        rows: ['code', 'name', 'symbol', 'commonCode', 'category', 'description', 'wholeNumber'],
+        rows: [
+          'code',
+          'name',
+          'symbol',
+          'commonCode',
+          'category',
+          'description',
+          'wholeNumber',
+        ],
       },
     ],
   }),
@@ -310,7 +320,10 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   // warehouse.json (add-e4): a tree of places, "Tất cả kho" at the root; a group holds warehouses, a leaf holds the goods.
   warehouse: simple('warehouse', MapPinHouse, {
     tree: { parent: 'parentWarehouse', view: 'tree' },
-    columns: [{ field: 'name', sub: 'addressLine1' }, { field: 'parentWarehouse' }],
+    columns: [
+      { field: 'name', sub: 'addressLine1' },
+      { field: 'parentWarehouse' },
+    ],
     card: ['parentWarehouse', 'addressLine1', 'city'],
     // warehouse.json "Contact" section: the email and the two phones, then the address by line; a fold, like the party's.
     form: [
@@ -318,7 +331,16 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       {
         title: 'catalogForm.groups.contact',
         fold: true,
-        rows: ['emailId', 'phoneNo', 'mobileNo', 'addressLine1', 'addressLine2', 'city', 'state', 'pin'],
+        rows: [
+          'emailId',
+          'phoneNo',
+          'mobileNo',
+          'addressLine1',
+          'addressLine2',
+          'city',
+          'state',
+          'pin',
+        ],
       },
     ],
   }),
@@ -380,7 +402,12 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       {
         title: 'catalogForm.groups.deferred',
         fold: true,
-        rows: ['enableDeferredRevenue', 'noOfMonths', 'enableDeferredExpense', 'noOfMonthsExp'],
+        rows: [
+          'enableDeferredRevenue',
+          'noOfMonths',
+          'enableDeferredExpense',
+          'noOfMonthsExp',
+        ],
       },
       // item.json (B20-1): "Asset" part. The category, the naming series and "auto create" show while the item is a fixed asset;
       // "grouped" also needs "auto create"; the category is required with the flag; the flag is locked for a stock item
@@ -388,11 +415,20 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       {
         title: 'catalogForm.groups.fixedAsset',
         fold: true,
-        rows: ['isFixedAsset', 'assetCategory', 'autoCreateAssets', 'isGroupedAsset', 'assetNamingSeries'],
+        rows: [
+          'isFixedAsset',
+          'assetCategory',
+          'autoCreateAssets',
+          'isGroupedAsset',
+          'assetNamingSeries',
+        ],
       },
       { title: 'catalogForm.groups.notes', fold: true, rows: ['note'] },
     ],
-    showWhen: { noOfMonths: 'enableDeferredRevenue', noOfMonthsExp: 'enableDeferredExpense' },
+    showWhen: {
+      noOfMonths: 'enableDeferredRevenue',
+      noOfMonthsExp: 'enableDeferredExpense',
+    },
     depends: {
       standardPrice: { field: 'isSalesItem', filled: true },
       assetCategory: { field: 'isFixedAsset', filled: true },
@@ -491,7 +527,13 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       {
         title: 'catalogForm.groups.moreInfo',
         fold: true,
-        rows: ['accountManager', 'marketSegment', 'industry', 'website', 'customerDetails'],
+        rows: [
+          'accountManager',
+          'marketSegment',
+          'industry',
+          'website',
+          'customerDetails',
+        ],
       },
     ],
     span: { phone: 2 },
@@ -725,7 +767,13 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       { field: 'customer' },
       { field: 'expectedEndDate' },
     ],
-    hidden: ['expectedStartDate', 'costCenter', 'notes', 'priority', 'estimatedCosting'],
+    hidden: [
+      'expectedStartDate',
+      'costCenter',
+      'notes',
+      'priority',
+      'estimatedCosting',
+    ],
     money: ['estimatedCosting'],
     filters: ['status', 'customer', 'expectedStartDate', 'expectedEndDate'],
     card: ['status', 'customer'],
@@ -928,6 +976,19 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       },
       // account.json `include_in_gross`, last in the field order: shown for a profit and loss account that is not a group.
       { rows: ['includeInGross'] },
+      // The term and the nature a company's own detail account carries into the balance sheet and the cash flow statement
+      // (docs/design/accounting-fields/cach-lay-so.md, section 5); the due schedule is the line table under it.
+      {
+        title: 'catalogs.formGroups.accountTerms',
+        fold: true,
+        rows: [
+          'originalTermMonths',
+          'provisionFor',
+          'cashFlowRole',
+          'restrictedUse',
+          'liabilityClass',
+        ],
+      },
     ],
     depends: {
       includeInGross: {
@@ -945,6 +1006,11 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
         ],
       },
       freezeAccount: { field: 'isGroup', filled: false },
+      originalTermMonths: { field: 'isGroup', filled: false },
+      provisionFor: { field: 'isGroup', filled: false },
+      cashFlowRole: { field: 'isGroup', filled: false },
+      restrictedUse: { field: 'isGroup', filled: false },
+      liabilityClass: { field: 'isGroup', filled: false },
       // `account.json`: a group holds no money of its own, so it has no currency; a blank one is the company's.
       accountCurrency: { field: 'isGroup', filled: false },
     },
@@ -952,7 +1018,14 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       rootType: { field: 'parentAccount', filled: false },
       reportType: { field: 'parentAccount', filled: false },
     },
-    switches: ['freezeAccount'],
+    switches: ['freezeAccount', 'restrictedUse', 'liabilityClass'],
+    fieldHints: {
+      originalTermMonths: 'catalogs.hints.accountOriginalTerm',
+      provisionFor: 'catalogs.hints.accountProvisionFor',
+      cashFlowRole: 'catalogs.hints.accountCashFlowRole',
+      restrictedUse: 'catalogs.hints.accountRestricted',
+      liabilityClass: 'catalogs.hints.accountLiability',
+    },
     currencyFields: ['accountCurrency'],
     searchChoices: ['accountType'],
     percent: ['taxRate'],
@@ -1256,7 +1329,12 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       { field: 'symbol' },
       { field: 'numberFormat' },
     ],
-    hidden: ['fraction', 'fractionUnits', 'smallestFractionValue', 'symbolOnRight'],
+    hidden: [
+      'fraction',
+      'fractionUnits',
+      'smallestFractionValue',
+      'symbolOnRight',
+    ],
     card: ['currencyName', 'symbol'],
     lockedOnEdit: ['name'],
     form: [
@@ -1290,7 +1368,13 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     rates: ['exchangeRate'],
     recordTitle: 'accounting.currencyExchange.recordTitle',
     currencyFields: ['fromCurrency', 'toCurrency'],
-    lockedOnEdit: ['date', 'fromCurrency', 'toCurrency', 'forBuying', 'forSelling'],
+    lockedOnEdit: [
+      'date',
+      'fromCurrency',
+      'toCurrency',
+      'forBuying',
+      'forSelling',
+    ],
     form: [
       {
         rows: [
@@ -1314,7 +1398,15 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     card: ['parentLocation'],
     form: [
       {
-        rows: ['code', 'name', 'parentLocation', 'isContainer', 'isGroup', 'latitude', 'longitude'],
+        rows: [
+          'code',
+          'name',
+          'parentLocation',
+          'isContainer',
+          'isGroup',
+          'latitude',
+          'longitude',
+        ],
       },
     ],
   }),
@@ -1340,7 +1432,11 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     columns: [{ field: 'name' }, { field: 'countryCode', keep: true }],
     card: ['countryCode'],
     filters: ['countryCode'],
-    form: [{ rows: ['name', 'countryCode', 'dateFormat', 'timeFormat', 'timeZones'] }],
+    form: [
+      {
+        rows: ['name', 'countryCode', 'dateFormat', 'timeFormat', 'timeZones'],
+      },
+    ],
     textareas: { timeZones: { rows: 3 } },
   }),
   marketSegment: simple('marketSegment', ChartPie, { noOwner: true }),
@@ -1365,14 +1461,31 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     filters: ['letterHeadFor', 'source', 'isDefault'],
     card: ['letterHeadFor', 'source', 'isDefault'],
     form: [
-      { rows: ['name', 'letterHeadFor', 'source', 'footerSource', 'isDefault'] },
+      {
+        rows: ['name', 'letterHeadFor', 'source', 'footerSource', 'isDefault'],
+      },
       {
         title: 'catalogForm.groups.letterHeader',
-        rows: ['image', 'align', 'imageWidth', 'imageHeight', 'content', 'customCss', 'headerScript'],
+        rows: [
+          'image',
+          'align',
+          'imageWidth',
+          'imageHeight',
+          'content',
+          'customCss',
+          'headerScript',
+        ],
       },
       {
         title: 'catalogForm.groups.letterFooter',
-        rows: ['footerImage', 'footerAlign', 'footerImageWidth', 'footerImageHeight', 'footer', 'footerScript'],
+        rows: [
+          'footerImage',
+          'footerAlign',
+          'footerImageWidth',
+          'footerImageHeight',
+          'footer',
+          'footerScript',
+        ],
       },
     ],
     depends: {
@@ -1392,7 +1505,17 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     },
     imageFields: ['image', 'footerImage'],
     // The image takes a row; its alignment, width and height then share the next one (2 + 1 + 1 parts), so the last row lines up.
-    span: { isDefault: 2, image: 4, footerImage: 4, align: 2, footerAlign: 2, imageWidth: 1, imageHeight: 1, footerImageWidth: 1, footerImageHeight: 1 },
+    span: {
+      isDefault: 2,
+      image: 4,
+      footerImage: 4,
+      align: 2,
+      footerAlign: 2,
+      imageWidth: 1,
+      imageHeight: 1,
+      footerImageWidth: 1,
+      footerImageHeight: 1,
+    },
     textareas: {
       content: { rows: 8, code: true },
       customCss: { rows: 5, code: true },
@@ -1416,7 +1539,15 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     filters: ['selling', 'buying'],
     card: ['selling', 'buying'],
     form: [
-      { rows: ['name', 'selling', 'buying', 'copyAttachmentsToTransaction', 'terms'] },
+      {
+        rows: [
+          'name',
+          'selling',
+          'buying',
+          'copyAttachmentsToTransaction',
+          'terms',
+        ],
+      },
     ],
     fieldHints: { name: 'catalogs.hints.termsTitle' },
     textareas: { terms: { rows: 10 } },
@@ -1509,7 +1640,13 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     card: ['reportType'],
     form: [
       {
-        rows: ['name', 'reportType', 'columnLayout', 'compareDefault', 'negativeStyle'],
+        rows: [
+          'name',
+          'reportType',
+          'columnLayout',
+          'compareDefault',
+          'negativeStyle',
+        ],
       },
     ],
     createAs: 'drawer',
@@ -1755,7 +1892,8 @@ const NAMED_BY_NAME: readonly CatalogKey[] = [
 ];
 for (const key of NAMED_BY_NAME) {
   const config = CATALOG_CONFIGS[key];
-  if (config && !config.hideCode) CATALOG_CONFIGS[key] = { ...config, hideCode: true };
+  if (config && !config.hideCode)
+    CATALOG_CONFIGS[key] = { ...config, hideCode: true };
 }
 
 /**
@@ -1763,12 +1901,36 @@ for (const key of NAMED_BY_NAME) {
  * server/catalogs/types.ts, which refuses it on the server too).
  */
 const NO_DISABLE_FLAG: ReadonlySet<string> = new Set([
-  'paymentTerm', 'paymentTermsTemplate', 'bank', 'bankAccountType', 'bankAccountSubtype', 'itemGroup', 'territory',
-  'customerGroup', 'supplierGroup', 'taxRule', 'subscriptionPlan', 'journalEntryTemplate', 'bankTransactionRule',
-  'assetCategory', 'maintenanceTeam', 'assetMaintenance', 'location', 'assetShiftFactor', 'financeBook', 'accountCategory', 'currencyExchange', 'dunningType',
-  'country', 'marketSegment', 'industryType', 'uomCategory', 'printHeading',
+  'paymentTerm',
+  'paymentTermsTemplate',
+  'bank',
+  'bankAccountType',
+  'bankAccountSubtype',
+  'itemGroup',
+  'territory',
+  'customerGroup',
+  'supplierGroup',
+  'taxRule',
+  'subscriptionPlan',
+  'journalEntryTemplate',
+  'bankTransactionRule',
+  'assetCategory',
+  'maintenanceTeam',
+  'assetMaintenance',
+  'location',
+  'assetShiftFactor',
+  'financeBook',
+  'accountCategory',
+  'currencyExchange',
+  'dunningType',
+  'country',
+  'marketSegment',
+  'industryType',
+  'uomCategory',
+  'printHeading',
 ]);
-export const canDisableCatalog = (key: string): boolean => !NO_DISABLE_FLAG.has(key);
+export const canDisableCatalog = (key: string): boolean =>
+  !NO_DISABLE_FLAG.has(key);
 
 export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   uom: Ruler,

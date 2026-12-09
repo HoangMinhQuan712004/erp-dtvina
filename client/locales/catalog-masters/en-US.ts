@@ -16,11 +16,13 @@ export const catalogTypes = {
 export const catalogScreens = {
   language: {
     title: 'Languages',
-    description: 'The languages a customer, a supplier or a printed document can use.',
+    description:
+      'The languages a customer, a supplier or a printed document can use.',
     new: 'Add language',
     newTitle: 'New language',
     emptyTitle: 'No languages yet',
-    emptyText: 'Add a language to choose it on customers, suppliers and invoices.',
+    emptyText:
+      'Add a language to choose it on customers, suppliers and invoices.',
   },
   country: {
     title: 'Countries',
@@ -60,7 +62,8 @@ export const catalogScreens = {
     new: 'Add letter head',
     newTitle: 'New letter head',
     emptyTitle: 'No letter heads yet',
-    emptyText: 'Add a letter head to print the company logo and address on documents.',
+    emptyText:
+      'Add a letter head to print the company logo and address on documents.',
   },
   printHeading: {
     title: 'Print headings',
@@ -150,7 +153,18 @@ export const catalogGroups = {
 };
 
 export const catalogHints = {
-  languageCode: 'The language code, for example vi or en-US. It is the name of the record.',
+  accountOriginalTerm:
+    'Months from the day of the investment or the expense to its due date. Needed only for a cash equivalent (3 months or less) and for prepaid expenses.',
+  accountProvisionFor:
+    'The number of the asset account this provision is made for, for example 2281. The provision follows that asset into its short-term or long-term line.',
+  accountCashFlowRole:
+    'Choose where the money paid through this account goes in the cash flow statement: interest paid, investing, or financing.',
+  accountRestricted:
+    'Cash or a deposit the company may not use freely. It moves from cash to other current assets.',
+  accountLiability:
+    'Preferred shares the issuer must buy back: they are a liability, not equity.',
+  languageCode:
+    'The language code, for example vi or en-US. It is the name of the record.',
   termsTitle: 'The title of the terms, shown when you choose them.',
 };
 

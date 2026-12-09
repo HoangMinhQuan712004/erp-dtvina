@@ -13,6 +13,10 @@ export const financial = {
     menu: '现金流量表',
     title: '现金流量表',
   },
+  termWarning: {
+    title: '部分项目尚无法区分短期与长期',
+    body: '这些科目有余额但未填写到期计划或原始期限，因此各自仍列在所属类别的行中。请在 会计 > 目录 > 科目 中打开科目并补充期限数据。',
+  },
   groups: { statements: '财务报表', tt99: '第99号通知' },
   filters: {
     basedOn: '依据',
@@ -172,7 +176,8 @@ export const financial = {
   runs: {
     menu: '报表运行',
     title: '报表运行',
-    description: '服务器在后台准备好的报表（Prepared Report）：可重新打开结果、重新生成或删除。',
+    description:
+      '服务器在后台准备好的报表（Prepared Report）：可重新打开结果、重新生成或删除。',
     view: '已保存的结果',
     open: '打开',
     rerun: '重新运行',
@@ -187,7 +192,8 @@ export const financial = {
     noResultTitle: '还没有结果',
     noResultText: '这次运行还没有生成数字。',
     emptyTitle: '还没有运行记录',
-    emptyText: '报表太大无法一次读完时，在其页面点“后台运行”；完成后会出现在这里。',
+    emptyText:
+      '报表太大无法一次读完时，在其页面点“后台运行”；完成后会出现在这里。',
     column: {
       report: '报表',
       period: '期间',
@@ -240,7 +246,8 @@ export const catalogWords = {
     new: '新增科目分组',
     newTitle: '新科目分组',
     emptyTitle: '还没有科目分组',
-    emptyText: '新增分组；第一次打开 B01、B02 或 B03 时会自动添加第99号通知的分组。',
+    emptyText:
+      '新增分组；第一次打开 B01、B02 或 B03 时会自动添加第99号通知的分组。',
   },
   financialReportTemplate: {
     title: '报表模板',
@@ -248,6 +255,7 @@ export const catalogWords = {
     new: '新增报表模板',
     newTitle: '新报表模板',
     emptyTitle: '还没有报表模板',
-    emptyText: '第一次打开 B01、B02 或 B03 时会自动添加第99号通知的模板；也可在此新增自己的模板。',
+    emptyText:
+      '第一次打开 B01、B02 或 B03 时会自动添加第99号通知的模板；也可在此新增自己的模板。',
   },
 } as const;

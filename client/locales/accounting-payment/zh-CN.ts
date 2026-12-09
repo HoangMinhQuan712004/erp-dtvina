@@ -73,6 +73,11 @@ export const messages = {
     receivedAmount: kindLabels('收款金额', '付款金额', '转入金额'),
     chequeNo: kindLabels('银行参考号', '银行参考号', '银行参考号'),
     chequeDate: kindLabels('银行参考日期', '银行参考日期', '银行参考日期'),
+    expectedDeliveryDate: kindLabels(
+      '预计交货日期',
+      '预计收货日期',
+      '预计交付日期',
+    ),
   },
   partyTitle: { receive: '向谁收款', pay: '付给谁' },
   partyHint: {
@@ -100,8 +105,7 @@ export const messages = {
   },
   take: '获取未结单据',
   takeNeedsParty: '先选择往来方，才能获取未结单据。',
-  noAllocation:
-    '不分配则全部金额作为预付款，之后在“往来核销”中核销。',
+  noAllocation: '不分配则全部金额作为预付款，之后在“往来核销”中核销。',
   groupMoney: '金额',
   groupAllocation: '分配',
   groupAccounts: '账户',
@@ -171,8 +175,7 @@ export const messages = {
     custom: '手填',
   },
   view: {
-    cancelled:
-      '分录已冲销，已付的发票重新欠这部分。复制即可重新制单。',
+    cancelled: '分录已冲销，已付的发票重新欠这部分。复制即可重新制单。',
     bankRef: '{{no}}，{{date}}',
     yes: '是',
   },
@@ -273,8 +276,10 @@ export const reconciliation = {
     limitHint: '默认 50，最多 500',
   },
   cut: {
-    invoices: '显示 {{total}} 张发票中的 {{shown}} 张。请缩小筛选条件或提高上限。',
-    payments: '显示 {{total}} 笔付款中的 {{shown}} 笔。请缩小筛选条件或提高上限。',
+    invoices:
+      '显示 {{total}} 张发票中的 {{shown}} 张。请缩小筛选条件或提高上限。',
+    payments:
+      '显示 {{total}} 笔付款中的 {{shown}} 笔。请缩小筛选条件或提高上限。',
     raise: '最多显示 500',
   },
   noteDate: '通知单过账日期',
@@ -301,7 +306,8 @@ export const reconciliation = {
     purchaseInvoice: '采购发票',
     journalEntry: '记账凭证',
   },
-  emptyBoth: '{{party}} 没有未结发票，也没有未核销的收付款。如在筛选，请放宽条件。',
+  emptyBoth:
+    '{{party}} 没有未结发票，也没有未核销的收付款。如在筛选，请放宽条件。',
   emptyInvoices: '{{party}} 没有未结发票。',
   emptyPayments: '{{party}} 没有未核销的单据。如在筛选，请放宽条件。',
   columns: {

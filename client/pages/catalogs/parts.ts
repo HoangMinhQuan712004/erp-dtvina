@@ -42,6 +42,7 @@ import {
   SALES_TAXES_SPEC,
   TERMS_SPEC,
   LETTER_SPEC,
+  TERM_SCHEDULE_SPEC,
   REPEAT_ASSIGNEES_SPEC,
   REPEAT_DAYS_SPEC,
   SUBSCRIPTION_PLANS_SPEC,
@@ -50,7 +51,10 @@ import {
   RULE_CONDITIONS_SPEC,
   linesFor,
 } from './line-specs.js';
-import { MAINTENANCE_TASKS_SPEC, TEAM_MEMBERS_SPEC } from './maintenance-lines.js';
+import {
+  MAINTENANCE_TASKS_SPEC,
+  TEAM_MEMBERS_SPEC,
+} from './maintenance-lines.js';
 import {
   CATEGORY_ACCOUNTS_SPEC,
   CATEGORY_BOOKS_SPEC,
@@ -205,7 +209,10 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
   },
   itemTaxTemplate: { Lines: linesFor('itemTaxTemplate', ITEM_TAX_SPEC) },
   // account.js: the Actions menu (merge, update name / number, convert to or from a group).
-  account: { Actions: AccountActions },
+  account: {
+    Actions: AccountActions,
+    Lines: linesFor('account', { termSchedule: TERM_SCHEDULE_SPEC }),
+  },
   accountCategory: {},
   // The rows of a report template, with "Kiểm trước" and "Xem trước" over them.
   financialReportTemplate: { Lines: TemplateRowLines },

@@ -955,6 +955,7 @@ export function PaymentFields({
       {transfer ? cell('paidToBankAccount') : null}
       {cell('chequeNo', { always: true })}
       {cell('chequeDate', { always: true })}
+      {cell('expectedDeliveryDate')}
       {readRows(['bank', 'bankAccountNo'])}
     </PropertyGroup>
   ) : (

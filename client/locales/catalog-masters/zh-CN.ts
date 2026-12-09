@@ -149,6 +149,15 @@ export const catalogGroups = {
 };
 
 export const catalogHints = {
+  accountOriginalTerm:
+    '从投资日或费用发生日到到期日的月数。仅现金等价物（3 个月以内）和待摊费用需要填写。',
+  accountProvisionFor:
+    '本准备所对应的资产科目编号，例如 2281。准备金随该资产归入短期或长期行。',
+  accountCashFlowRole:
+    '选择通过此科目支付的款项在现金流量表中的项目：利息支出、投资或筹资。',
+  accountRestricted:
+    '公司不能自由使用的现金或存款。余额从货币资金转入其他流动资产。',
+  accountLiability: '发行方必须回购的优先股：属于负债，而非权益。',
   languageCode: '语言代码，例如 vi 或 en-US。它就是这条记录的名称。',
   termsTitle: '条款的标题，选择时显示。',
 };

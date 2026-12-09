@@ -29,6 +29,7 @@ export const HEAD_PLACES = {
     'receivedAmount',
     'chequeNo',
     'chequeDate',
+    'expectedDeliveryDate',
     'bankAccount',
     'partyBankAccount',
   ],
@@ -77,7 +78,7 @@ export const HEAD_PLACES = {
 /** The design's count of each group (3.1), `company` left out (see above). */
 export const HEAD_PLACE_COUNTS = {
   head: 6,
-  money: 11,
+  money: 12,
   system: 11,
   allocation: 4,
   deductions: 1,

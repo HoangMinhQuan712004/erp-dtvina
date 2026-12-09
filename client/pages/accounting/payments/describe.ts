@@ -21,6 +21,7 @@ const LABELLED = [
   'receivedAmount',
   'chequeNo',
   'chequeDate',
+  'expectedDeliveryDate',
   'costCenter',
   'customRemarks',
   'remarks',

@@ -192,15 +192,16 @@ export function paymentEntryRules(deps: {
       >;
       const stored = change.id
         ? typedLines(
-            (await storedPaymentLines(context.tx, change.id)) as unknown as Record<
-              string,
-              Row[]
-            >,
+            (await storedPaymentLines(
+              context.tx,
+              change.id,
+            )) as unknown as Record<string, Row[]>,
           )
         : emptyLines();
       const sent = change.lines;
       const lines = emptyLines();
-      for (const key of PAYMENT_LINE_KEYS) lines[key] = sent?.[key] ?? stored[key];
+      for (const key of PAYMENT_LINE_KEYS)
+        lines[key] = sent?.[key] ?? stored[key];
       const header = {
         ...typedRow(context.type.fields, change.before ?? {}),
         ...change.values,
@@ -318,7 +319,10 @@ async function buildPaymentLines(
     : toCurrency !== companyCurrency
       ? targetRate
       : 1;
-  const inTransaction = (debit: boolean, amount: number): Partial<PostingLine> =>
+  const inTransaction = (
+    debit: boolean,
+    amount: number,
+  ): Partial<PostingLine> =>
     debit
       ? { debitInTransactionCurrency: amount }
       : { creditInTransactionCurrency: amount };
@@ -399,8 +403,11 @@ async function buildPaymentLines(
       // of the invoice, on the day the reconciliation takes effect: the invoice's account on the paid side of its own kind, the
       // advance account on the other, against the payment.
       if (booked && !order && !(flipped || allocated < 0)) {
-        const invoiceSide = type === 'salesInvoice' || (type === 'journalEntry' && partyType === 'customer' && receive);
-        const movedOn = dateText(row.reconcileEffectOn) ?? dateText(header.postingDate);
+        const invoiceSide =
+          type === 'salesInvoice' ||
+          (type === 'journalEntry' && partyType === 'customer' && receive);
+        const movedOn =
+          dateText(row.reconcileEffectOn) ?? dateText(header.postingDate);
         const moved = {
           partyType,
           party,
@@ -509,7 +516,12 @@ async function buildPaymentLines(
   }
   void against;
   return out.map((line) =>
-    withTransaction(line, transactionCurrency, transactionRate, precisionOf(transactionCurrency)),
+    withTransaction(
+      line,
+      transactionCurrency,
+      transactionRate,
+      precisionOf(transactionCurrency),
+    ),
   );
 }
 
@@ -540,6 +552,7 @@ export function createPaymentEntryType(
     afterApproval: afterApprovalOf(PAYMENT_TYPE, AFTER_APPROVAL.paymentEntry),
     accounting: {
       postingDate: 'postingDate',
+      dueDate: 'expectedDeliveryDate',
       party: (record) => {
         const type = text(record.partyType);
         const id = text(record.party);
@@ -575,4 +588,3 @@ export function createPaymentEntryType(
   };
   return defineDocumentType(definition);
 }
-

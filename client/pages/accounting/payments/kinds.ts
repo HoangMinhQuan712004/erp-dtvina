@@ -81,6 +81,7 @@ export const PAYMENT_MONEY: CatalogConfig = {
         ['paidAmount', 'receivedAmount'],
         ['sourceExchangeRate', 'targetExchangeRate'],
         ['chequeNo', 'chequeDate'],
+        'expectedDeliveryDate',
         'costCenter',
       ],
     },
@@ -125,6 +126,8 @@ export const PAYMENT_MONEY: CatalogConfig = {
     },
     chequeNo: { field: 'paidTo', filled: true },
     chequeDate: { field: 'paidTo', filled: true },
+    // Only for a receipt or a payment with a customer or a supplier: it is the date of the goods the advance is for.
+    expectedDeliveryDate: HAS_PARTY,
   },
   mandatory: {
     paidFrom: {},
@@ -574,6 +577,7 @@ export const HEAD_SURFACE = {
     'receivedAmount',
     'chequeNo',
     'chequeDate',
+    'expectedDeliveryDate',
     'remarks',
     'bankAccount',
     'partyBankAccount',

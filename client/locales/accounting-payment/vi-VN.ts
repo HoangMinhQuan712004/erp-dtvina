@@ -96,6 +96,11 @@ export const messages = {
       'Ngày tham chiếu ngân hàng',
       'Ngày tham chiếu ngân hàng',
     ),
+    expectedDeliveryDate: kindLabels(
+      'Ngày dự kiến giao hàng',
+      'Ngày dự kiến nhận hàng',
+      'Ngày dự kiến giao nhận hàng',
+    ),
   },
   partyTitle: { receive: 'Thu của ai', pay: 'Chi cho ai' },
   partyHint: {
