@@ -1,0 +1,254 @@
+{
+  "form": "B03-DNN",
+  "title": "BÁO CÁO LƯU CHUYỂN TIỀN TỆ",
+  "subtitle": "Theo phương pháp trực tiếp",
+  "formLine": "Mẫu số B03 - DNN",
+  "issuedLine": "Ban hành theo Thông tư số 133/2016/TT-BTC ngày 26/8/2016 của Bộ Tài chính",
+  "source": {
+    "documents": [
+      {
+        "title": "Thông tư số 133/2016/TT-BTC ngày 26/8/2016 của Bộ Tài chính hướng dẫn Chế độ kế toán doanh nghiệp nhỏ và vừa, Công báo số 1099 + 1100 đến 1107 + 1108, ngày 12-10-2016",
+        "url": "https://congbao.chinhphu.vn/van-ban/thong-tu-so-133-2016-tt-btc-21048.htm",
+        "retrieved": "2026-12-09",
+        "pages": "Công báo 1105 + 1106, trang 5 đến 6"
+      }
+    ],
+    "verifiedAgainst": {
+      "byEye": "trang 5 (soát bằng mắt)",
+      "textLayerOnly": "trang 6: lớp chữ",
+      "rule": "bản Công báo chính thức thắng bản gõ lại; hai nguồn lệch nhau thì theo Công báo"
+    }
+  },
+  "columns": ["Chỉ tiêu", "Mã số", "Thuyết minh", "Năm nay", "Năm trước"],
+  "rows": [
+    {
+      "order": 1,
+      "code": null,
+      "name": "I. Lưu chuyển tiền từ hoạt động kinh doanh",
+      "note": null,
+      "formula": null,
+      "howTo": null
+    },
+    {
+      "order": 2,
+      "code": "01",
+      "name": "1. Tiền thu từ bán hàng, cung cấp dịch vụ và doanh thu khác",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã thu (tổng giá thanh toán) trong kỳ do bán hàng hóa, thành phẩm, cung cấp dịch vụ, tiền bản quyền, hoa hồng và các khoản doanh thu khác (như bán chứng khoán kinh doanh), kể cả các khoản tiền đã thu từ các khoản nợ phải thu liên quan đến các giao dịch bán hàng hóa, cung cấp dịch vụ và doanh thu khác phát sinh từ các kỳ trước nhưng kỳ này mới thu được tiền và số tiền ứng trước của người mua hàng hóa, dịch vụ.\nChỉ tiêu này không bao gồm các khoản tiền thu từ thanh lý, nhượng bán TSCĐ, BĐSĐT và các tài sản dài hạn khác, tiền thu hồi các khoản cho vay, đầu tư góp vốn vào đơn vị khác, tiền thu lãi cho vay, cổ tức và lợi nhuận được chia và các khoản tiền thu khác được phân loại là luồng tiền từ hoạt động đầu tư; Các khoản tiền thu được do đi vay, phát hành cổ phiếu, nhận vốn góp của chủ sở hữu được phân loại là luồng tiền từ hoạt động tài chính.\nSố liệu để ghi vào chỉ tiêu này được lấy từ sổ kế toán các TK 111, 112 (phần thu tiền), sổ kế toán các tài khoản phải thu (chi tiết tiền thu từ bán hàng, cung cấp dịch vụ chuyển trả ngay các khoản nợ phải trả), sau khi đối chiếu với sổ kế toán các TK 511, 131 (chi tiết các khoản doanh thu bán hàng, cung cấp dịch vụ thu tiền ngay, số tiền thu hồi các khoản phải thu hoặc thu tiền ứng trước trong kỳ) hoặc các TK 515, 121 (chi tiết số tiền thu từ bán chứng khoán kinh doanh)."
+    },
+    {
+      "order": 3,
+      "code": "02",
+      "name": "2. Tiền chi trả cho người cung cấp hàng hóa, dịch vụ",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền (tổng giá thanh toán) đã trả trong kỳ do mua hàng hóa, dịch vụ, thanh toán các khoản chi phí phục vụ cho sản xuất, kinh doanh, kể cả số tiền chi mua chứng khoán kinh doanh và số tiền đã thanh toán các khoản nợ phải trả hoặc ứng trước cho người bán hàng hóa, cung cấp dịch vụ liên quan đến hoạt động sản xuất, kinh doanh.\nChỉ tiêu này không bao gồm các khoản tiền chi để mua sắm, chi phí đầu tư xây dựng TSCĐ, BĐSĐT (kể cả chi mua NVL để sử dụng cho XDCB), tiền chi cho vay, đầu tư góp vốn vào đơn vị khác và các khoản tiền chi khác được phân loại là luồng tiền từ hoạt động đầu tư; Các khoản tiền chi trả nợ gốc vay và nợ thuê tài chính, trả lại vốn góp cho chủ sở hữu, cổ tức và lợi nhuận đã trả cho chủ sở hữu và các khoản tiền chi khác được phân loại là luồng tiền từ hoạt động tài chính.\nSố liệu để ghi vào chỉ tiêu này được lấy từ sổ kế toán các TK 111, 112 (phần chi tiền), sổ kế toán các tài khoản phải thu và đi vay (chi tiết tiền đi vay nhận được hoặc thu nợ phải thu chuyển trả ngay các khoản nợ phải trả), sau khi đối chiếu với sổ kế toán các TK 331, các TK phản ánh hàng tồn kho. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...)."
+    },
+    {
+      "order": 4,
+      "code": "03",
+      "name": "3. Tiền chi trả cho người lao động",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã trả cho người lao động trong kỳ báo cáo về tiền lương, tiền công, phụ cấp, tiền thưởng... mà doanh nghiệp đã thanh toán hoặc tạm ứng.\nSố liệu để ghi vào chỉ tiêu này được lấy từ sổ kế toán các TK 111, 112 (chi tiết tiền trả cho người lao động), sau khi đối chiếu với sổ kế toán TK 334 (chi tiết số đã trả bằng tiền) trong kỳ báo cáo. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...)."
+    },
+    {
+      "order": 5,
+      "code": "04",
+      "name": "4. Tiền lãi vay đã trả",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền lãi vay đã trả trong kỳ báo cáo, bao gồm tiền lãi vay phát sinh trong kỳ và trả ngay kỳ này, tiền lãi vay phải trả của các kỳ trước đã trả trong kỳ này, lãi tiền vay trả trước trong kỳ này.\nChỉ tiêu này không bao gồm số tiền lãi vay đã trả trong kỳ được vốn hóa vào giá trị các tài sản dở dang được phân loại là luồng tiền từ hoạt động đầu tư. Trường hợp số lãi vay đã trả trong kỳ vừa được vốn hóa, vừa được tính vào chi phí tài chính thì kế toán căn cứ tỷ lệ vốn hóa lãi vay áp dụng cho kỳ báo cáo để xác định số lãi vay đã trả của luồng tiền từ hoạt động kinh doanh và luồng tiền hoạt động đầu tư.\nSố liệu để ghi vào chỉ tiêu này được lấy từ sổ kế toán các TK 111, 112 (chi tiết tiền chi trả lãi tiền vay); sổ kế toán các tài khoản phải thu (chi tiết tiền trả lãi vay từ tiền thu các khoản phải thu) trong kỳ báo cáo, sau khi đối chiếu với sổ kế toán TK 335, 635, 242 và các Tài khoản liên quan khác. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...)."
+    },
+    {
+      "order": 6,
+      "code": "05",
+      "name": "5. Thuế thu nhập doanh nghiệp đã nộp",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền thuế TNDN đã nộp cho Nhà nước trong kỳ báo cáo, bao gồm số tiền thuế TNDN đã nộp của kỳ này, số thuế TNDN còn nợ từ các kỳ trước đã nộp trong kỳ này và số thuế TNDN nộp trước (nếu có).\nSố liệu để ghi vào chỉ tiêu này được lấy từ sổ kế toán các TK 111, 112 (chi tiết tiền nộp thuế TNDN), sau khi đối chiếu với sổ kế toán TK 3334. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...)."
+    },
+    {
+      "order": 7,
+      "code": "06",
+      "name": "6. Tiền thu khác từ hoạt động kinh doanh",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã thu từ các khoản khác của hoạt động kinh doanh, ngoài khoản tiền thu được phản ánh ở Mã số 01, như: Tiền thu từ khoản thu nhập khác (tiền thu về được bồi thường, được phạt, tiền thưởng và các khoản tiền thu khác...); Tiền đã thu do được hoàn thuế; Tiền thu được do nhận ký quỹ, ký cược; Tiền thu hồi các khoản đưa đi ký cược, ký quỹ; Tiền được các tổ chức, cá nhân bên ngoài thưởng, hỗ trợ...\nSố liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các TK 111, 112 sau khi đối chiếu với sổ kế toán các TK 711, 133, 141,138 và sổ kế toán các tài khoản khác có liên quan trong kỳ báo cáo."
+    },
+    {
+      "order": 8,
+      "code": "07",
+      "name": "7. Tiền chi khác cho hoạt động kinh doanh",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã chi cho các khoản khác, ngoài các khoản tiền chi liên quan đến hoạt động sản xuất, kinh doanh trong kỳ báo cáo đã được phản ánh ở Mã số 02, 03, 04, 05, như: Tiền chi bồi thường, bị phạt và các khoản chi phí khác; Tiền nộp các loại thuế (không bao gồm thuế TNDN); Tiền nộp các loại phí, lệ phí, tiền thuê đất; Tiền nộp các khoản BHXH, BHYT, BHTN, KPCĐ; Tiền chi đưa đi ký cược, ký quỹ; Tiền trả lại các khoản nhận ký cược, ký quỹ, tiền chi trực tiếp bằng nguồn dự phòng phải trả; Tiền chi trực tiếp từ quỹ khen thưởng, phúc lợi; Quỹ phát triển khoa học và công nghệ; Tiền chi trực tiếp từ các quỹ khác thuộc vốn chủ sở hữu;...\nSố liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các TK 111, 112 trong kỳ báo cáo, sau khi đối chiếu với sổ kế toán các TK 811, 138, 333, 338, 352, 353, 356 và các Tài khoản liên quan khác. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...)."
+    },
+    {
+      "order": 9,
+      "code": "20",
+      "name": "Lưu chuyển tiền thuần từ hoạt động kinh doanh",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu “Lưu chuyển tiền thuần từ hoạt động kinh doanh” phản ánh chênh lệch giữa tổng số tiền thu vào với tổng số tiền chi ra từ hoạt động kinh doanh trong kỳ báo cáo. Số liệu để ghi vào chỉ tiêu này được tính bằng tổng cộng số liệu các chỉ tiêu từ Mã số 01 đến Mã số 07. Nếu số liệu chỉ tiêu này là số âm thì ghi trong ngoặc đơn (...).\nMã số 20 = Mã số 01 + Mã số 02 + Mã số 03 + Mã số 04 + Mã số 05 + Mã số 06 + Mã số 07."
+    },
+    {
+      "order": 10,
+      "code": null,
+      "name": "II. Lưu chuyển tiền từ hoạt động đầu tư",
+      "note": null,
+      "formula": null,
+      "howTo": null
+    },
+    {
+      "order": 11,
+      "code": "21",
+      "name": "1. Tiền chi để mua sắm, xây dựng TSCĐ, BĐSĐT và các tài sản dài hạn khác",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã thực chi để mua sắm, xây dựng TSCĐ hữu hình, BĐSĐT, TSCĐ vô hình, tiền chi cho giai đoạn triển khai đã được vốn hóa thành TSCĐ vô hình, tiền chi cho hoạt động đầu tư xây dựng dở dang, đầu tư bất động sản trong kỳ báo cáo. Chi phí sản xuất thử sau khi bù trừ với số tiền thu từ bán sản phẩm sản xuất thử của TSCĐ hình thành từ hoạt động XDCB được cộng vào chỉ tiêu này (nếu chi lớn hơn thu) hoặc trừ vào chỉ tiêu này (nếu thu lớn hơn chi).\nChỉ tiêu này phản ánh cả số tiền đã thực trả để mua nguyên vật liệu, tài sản, sử dụng cho XDCB nhưng đến cuối kỳ chưa xuất dùng cho hoạt động đầu tư XDCB; Số tiền đã ứng trước cho nhà thầu XDCB nhưng chưa nghiệm thu khối lượng; Số tiền đã trả để trả nợ người bán trong kỳ liên quan trực tiếp tới việc mua sắm, đầu tư XDCB.\nTrường hợp mua nguyên vật liệu, tài sản sử dụng chung cho cả mục đích sản xuất, kinh doanh và đầu tư XDCB nhưng cuối kỳ chưa xác định được giá trị nguyên vật liệu, tài sản sẽ sử dụng cho hoạt động đầu tư XDCB hay hoạt động sản xuất, kinh doanh thì số tiền đã trả không phản ánh vào chỉ tiêu này mà phản ánh ở luồng tiền từ hoạt động kinh doanh.\nChỉ tiêu này không bao gồm số nhận nợ thuê tài chính, giá trị tài sản phi tiền tệ khác dùng để thanh toán khi mua sắm TSCĐ, BĐSĐT, XDCB hoặc giá trị TSCĐ, BĐSĐT, XDCB tăng trong kỳ nhưng chưa được trả bằng tiền.\nSố liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các TK 111, 112 (chi tiết số tiền chi mua sắm, xây dựng TSCĐ, BĐSĐT và các tài sản dài hạn khác, kể cả số tiền lãi vay đã trả được vốn hóa), sổ kế toán các tài khoản phải thu (chi tiết tiền thu nợ chuyển trả ngay cho hoạt động mua sắm, XDCB), sổ kế toán TK 3411 (chi tiết số tiền vay nhận được chuyển trả ngay cho người bán), sổ kế toán TK 331 (chi tiết khoản ứng trước hoặc trả nợ cho nhà thầu XDCB, trả nợ cho người bán TSCĐ, BĐSĐT), sau khi đối chiếu với sổ kế toán các TK 211, 217, 241 trong kỳ báo cáo.\nChỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...)."
+    },
+    {
+      "order": 12,
+      "code": "22",
+      "name": "2. Tiền thu từ thanh lý, nhượng bán TSCĐ, BĐSĐT và các tài sản dài hạn khác",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này được lập căn cứ vào số tiền thuần đã thu từ việc thanh lý, nhượng bán TSCĐ hữu hình, TSCĐ vô hình và BĐSĐT trong kỳ báo cáo, kể cả số tiền thu hồi các khoản nợ phải thu liên quan trực tiếp tới việc thanh lý, nhượng bán TSCĐ, BĐSĐT và tài sản dài hạn khác.\nChỉ tiêu này không bao gồm số thu bằng tài sản phi tiền tệ hoặc số tiền phải thu nhưng chưa thu được trong kỳ báo cáo từ việc thanh lý nhượng bán TSCĐ, BĐSĐT và tài sản dài hạn khác; Không bao gồm các khoản chi phí phi tiền tệ liên quan đến hoạt động thanh lý nhượng bán TSCĐ, BĐSĐT và giá trị còn lại của TSCĐ, BĐSĐT do đem đi góp vốn liên doanh, liên kết hoặc các khoản tổn thất.\nSố liệu để ghi vào chỉ tiêu này là chênh lệch giữa số tiền thu và số tiền chi cho việc thanh lý, nhượng bán TSCĐ, BĐSĐT và các tài sản dài hạn khác. Số tiền thu được lấy từ sổ kế toán các TK 111, 112, sau khi đối chiếu với sổ kế toán các TK 711, 5118, 131 (chi tiết tiền thu thanh lý, nhượng bán TSCĐ, BĐSĐT và các tài sản dài hạn khác) trong kỳ báo cáo. Số tiền chi được lấy từ sổ kế toán các TK 111, 112, sau khi đối chiếu với sổ kế toán các TK 632, 811 (Chi tiết chi về thanh lý, nhượng bán TSCĐ, BĐSĐT) trong kỳ báo cáo. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...) nếu số tiền thực thu nhỏ hơn số tiền thực chi."
+    },
+    {
+      "order": 13,
+      "code": "23",
+      "name": "3. Tiền chi cho vay, đầu tư góp vốn vào đơn vị khác",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã gửi vào ngân hàng có kỳ hạn trên 3 tháng, tiền đã chi cho bên khác vay, chi mua các công cụ nợ của đơn vị khác (trái phiếu, thương phiếu, cổ phiếu ưu đãi phân loại là nợ phải trả...), chi đầu tư góp vốn vào đơn vị khác (bao gồm tiền chi đầu tư vốn dưới hình thức mua cổ phiếu phổ thông có quyền biểu quyết, mua cổ phiếu ưu đãi được phân loại là vốn chủ sở hữu, góp vốn vào công ty liên doanh, liên kết,...) vì mục đích đầu tư nắm giữ đến ngày đáo hạn trong kỳ báo cáo.\nChỉ tiêu này không bao gồm tiền chi mua các công cụ nợ được coi là các khoản tương đương tiền và mua các công cụ nợ nắm giữ vì mục đích kinh doanh (kiếm lời từ chênh lệch giá mua, bán); Các khoản cho vay, mua các công cụ nợ đã trả bằng tài sản phi tiền tệ hoặc đảo nợ, tiền chi mua cổ phiếu nắm giữ vì mục đích kinh doanh; Chi mua cổ phiếu ưu đãi được phân loại là nợ phải trả, đầu tư vào đơn vị khác bằng tài sản phi tiền tệ; đầu tư dưới hình thức phát hành cổ phiếu hoặc trái phiếu; Chuyển công cụ nợ thành vốn góp hoặc còn nợ chưa thanh toán.\nSố liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các TK 111, 112, sau khi đối chiếu với sổ kế toán TK 128, 228, 331 trong kỳ báo cáo. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...)."
+    },
+    {
+      "order": 14,
+      "code": "24",
+      "name": "4. Tiền thu hồi cho vay, đầu tư góp vốn vào đơn vị khác",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã thu từ việc rút tiền gửi ngân hàng có kỳ hạn gốc trên 3 tháng; Tiền thu hồi lại gốc đã cho vay, gốc trái phiếu, cổ phiếu ưu đãi được phân loại là nợ phải trả và các công cụ nợ của đơn vị khác, tổng số tiền đã thu hồi do bán lại hoặc thanh lý các khoản vốn đã đầu tư vào đơn vị khác (kể cả tiền thu nợ phải thu bán công cụ vốn từ kỳ trước) trong kỳ báo cáo.\nChỉ tiêu này không bao gồm tiền thu từ bán các công cụ nợ được coi là các khoản tương đương tiền và bán các công cụ nợ được phân loại là chứng khoán kinh doanh; Không bao gồm các khoản thu hồi bằng tài sản phi tiền tệ hoặc chuyển công cụ nợ thành công cụ vốn của đơn vị khác, tiền thu do bán chứng khoán kinh doanh; Giá trị khoản đầu tư được thu hồi bằng tài sản phi tiền tệ, bằng công cụ nợ hoặc công cụ vốn của đơn vị khác hoặc chưa được thanh toán bằng tiền.\nSố liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các TK 111, 112 sau khi đối chiếu với sổ kế toán TK 128, 228, 131 trong kỳ báo cáo."
+    },
+    {
+      "order": 15,
+      "code": "25",
+      "name": "5. Tiền thu lãi cho vay, cổ tức và lợi nhuận được chia",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này được lập căn cứ vào số tiền thu về các khoản tiền lãi cho vay, lãi tiền gửi, lãi trái phiếu, cổ tức và lợi nhuận nhận được từ đầu tư vốn vào các đơn vị khác trong kỳ báo cáo. Chỉ tiêu này không bao gồm các khoản lãi, cổ tức nhận được bằng cổ phiếu hoặc bằng tài sản phi tiền tệ.\nSố liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các TK 111, 112 sau khi đối chiếu với sổ kế toán TK 515."
+    },
+    {
+      "order": 16,
+      "code": "30",
+      "name": "Lưu chuyển tiền thuần từ hoạt động đầu tư",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu “Lưu chuyển tiền thuần từ hoạt động đầu tư” phản ánh chênh lệch giữa tổng số tiền thu vào với tổng số tiền chi ra từ hoạt động đầu tư trong kỳ báo cáo. Nếu số liệu chỉ tiêu này là số âm thì được ghi dưới hình thức ghi trong ngoặc đơn (...).\nMã số 30 = Mã số 21 + Mã số 22 + Mã số 23 + Mã số 24 + Mã số 25."
+    },
+    {
+      "order": 17,
+      "code": null,
+      "name": "III. Lưu chuyển tiền từ hoạt động tài chính",
+      "note": null,
+      "formula": null,
+      "howTo": null
+    },
+    {
+      "order": 18,
+      "code": "31",
+      "name": "1. Tiền thu từ phát hành cổ phiếu, nhận vốn góp của chủ sở hữu",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã thu do các chủ sở hữu của doanh nghiệp góp vốn trong kỳ báo cáo. Chỉ tiêu này không bao gồm các khoản vay và nợ được chuyển thành vốn, khoản lợi nhuận sau thuế chưa phân phối chuyển thành vốn góp (kể cả trả cổ tức bằng cổ phiếu) hoặc nhận vốn góp của chủ sở hữu bằng tài sản phi tiền tệ.\nĐối với công ty cổ phần, chỉ tiêu này phản ánh số tiền đã thu do phát hành cổ phiếu phổ thông theo giá thực tế phát hành, kể cả tiền thu từ phát hành cổ phiếu ưu đãi được phân loại là vốn chủ sở hữu nhưng không bao gồm số tiền đã thu do phát hành cổ phiếu ưu đãi được phân loại là nợ phải trả.\nSố liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các TK 111, 112 sau khi đối chiếu với sổ kế toán chi tiết TK 411 trong kỳ báo cáo."
+    },
+    {
+      "order": 19,
+      "code": "32",
+      "name": "2. Tiền trả lại vốn góp cho các chủ sở hữu, mua lại cổ phiếu của doanh nghiệp đã phát hành",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã trả do hoàn lại vốn góp cho các chủ sở hữu của doanh nghiệp dưới các hình thức hoàn trả bằng tiền hoặc mua lại cổ phiếu của doanh nghiệp đã phát hành bằng tiền để hủy bỏ hoặc sử dụng làm cổ phiếu quỹ trong kỳ báo cáo.\nChỉ tiêu này không bao gồm các khoản trả lại cổ phiếu ưu đãi được phân loại là nợ phải trả, vốn góp của chủ sở hữu bằng tài sản phi tiền tệ hoặc sử dụng vốn góp để bù lỗ kinh doanh.\nSố liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các TK 111, 112 sau khi đối chiếu với sổ kế toán chi tiết các TK 411, 419 trong kỳ báo cáo. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...)."
+    },
+    {
+      "order": 20,
+      "code": "33",
+      "name": "3. Tiền thu từ đi vay",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã nhận được trong kỳ do doanh nghiệp đi vay kể cả phát hành trái phiếu các tổ chức tài chính, tín dụng và các đối tượng khác trong kỳ báo cáo. Chỉ tiêu này không bao gồm các khoản đi vay bằng tài sản phi tiền tệ hoặc nợ thuê tài chính.\nTrường hợp vay dưới hình thức phát hành cổ phiếu ưu đãi, chỉ tiêu này phản ánh tổng số tiền đã nhận được trong kỳ do doanh nghiệp phát hành cổ phiếu ưu đãi được phân loại là nợ phải trả.\nSố liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các TK 111, 112, các tài khoản phải trả (chi tiết tiền vay nhận được chuyển trả ngay các khoản nợ phải trả) sau khi đối chiếu với sổ kế toán chi tiết các TK 3411, 4111 và các tài khoản khác có liên quan trong kỳ báo cáo."
+    },
+    {
+      "order": 21,
+      "code": "34",
+      "name": "4. Tiền trả nợ gốc vay và nợ thuê tài chính",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã trả về khoản nợ gốc vay, cổ phiếu ưu đãi được phân loại là nợ phải trả và tổng số tiền đã trả về nợ gốc thuê tài chính trong kỳ báo cáo.\nChỉ tiêu này không bao gồm các khoản trả gốc vay, nợ gốc thuê tài chính bằng tài sản phi tiền tệ hoặc chuyển nợ vay, nợ gốc thuê tài chính thành vốn góp.\nSố liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các TK 111, 112 sổ kế toán các tài khoản phải thu (phần tiền trả nợ vay từ tiền thu các khoản phải thu), sau khi đối chiếu với sổ kế toán chi tiết TK 341, 4111 trong kỳ báo cáo. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...)."
+    },
+    {
+      "order": 22,
+      "code": "35",
+      "name": "5. Cổ tức, lợi nhuận đã trả cho chủ sở hữu",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền cổ tức và lợi nhuận đã trả cho các chủ sở hữu của doanh nghiệp (kể cả số thuế thu nhập cá nhân đã nộp thay cho chủ sở hữu) trong kỳ báo cáo.\nChỉ tiêu này không bao gồm khoản lợi nhuận được chuyển thành vốn góp của chủ sở hữu, trả cổ tức bằng cổ phiếu hoặc trả bằng tài sản phi tiền tệ và các khoản lợi nhuận đã dùng để trích lập các quỹ.\nSố liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các TK 111, 112 sau khi đối chiếu với sổ kế toán các TK 421, 338 (chi tiết số tiền đã trả về cổ tức và lợi nhuận) trong kỳ báo cáo. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...)."
+    },
+    {
+      "order": 23,
+      "code": "40",
+      "name": "Lưu chuyển tiền thuần từ hoạt động tài chính",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu lưu chuyển tiền thuần từ hoạt động tài chính phản ánh chênh lệch giữa tổng số tiền thu vào với tổng số tiền chi ra từ hoạt động tài chính trong kỳ báo cáo.\nNếu số liệu chỉ tiêu này là số âm thì ghi trong ngoặc đơn (...).\nMã số 40 = Mã số 31 + Mã số 32 + Mã số 33 + Mã số 34 + Mã số 35."
+    },
+    {
+      "order": 24,
+      "code": "50",
+      "name": "Lưu chuyển tiền thuần trong kỳ",
+      "note": null,
+      "formula": "50 = 20 + 30 + 40",
+      "howTo": "Chỉ tiêu “Lưu chuyển tiền thuần trong kỳ” phản ánh chênh lệch giữa tổng số tiền thu vào với tổng số tiền chi ra từ ba loại hoạt động: Hoạt động kinh doanh, hoạt động đầu tư và hoạt động tài chính của doanh nghiệp trong kỳ báo cáo. Nếu số liệu chỉ tiêu này là số âm thì ghi trong ngoặc đơn (...).\nMã số 50 = Mã số 20 + Mã số 30 + Mã số 40."
+    },
+    {
+      "order": 25,
+      "code": "60",
+      "name": "Tiền và tương đương tiền đầu kỳ",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này được lập căn cứ vào số liệu chỉ tiêu “Tiền và tương đương tiền” đầu kỳ báo cáo (Mã số 110, cột “Số đầu năm” trên Báo cáo tình hình tài chính)."
+    },
+    {
+      "order": 26,
+      "code": "61",
+      "name": "Ảnh hưởng của thay đổi tỷ giá hối đoái quy đổi ngoại tệ",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số chênh lệch tỷ giá hối đoái do đánh giá lại số dư cuối kỳ của tiền và các khoản tương đương tiền bằng ngoại tệ (Mã số 110 của Báo cáo tình hình tài chính) tại thời điểm cuối kỳ báo cáo.\nSố liệu để ghi vào chỉ tiêu này được lấy từ sổ kế toán các TK 111, 112, 128 và các tài khoản liên quan (chi tiết các khoản thỏa mãn định nghĩa là tương đương tiền), sau khi đối chiếu với sổ kế toán chi tiết TK 413 trong kỳ báo cáo. Chỉ tiêu này được ghi bằng số dương nếu có lãi tỷ giá và được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...) nếu phát sinh lỗ tỷ giá."
+    },
+    {
+      "order": 27,
+      "code": "70",
+      "name": "Tiền và tương đương tiền cuối kỳ",
+      "note": null,
+      "formula": "70 = 50 + 60 + 61",
+      "howTo": "Chỉ tiêu này được lập căn cứ vào số liệu chỉ tiêu “Tiền và tương đương tiền” cuối kỳ báo cáo (Mã số 110, cột “Số cuối năm” trên Báo cáo tình hình tài chính).\nChỉ tiêu này bằng số “Tổng cộng” của các chỉ tiêu Mã số 50, 60 và 61 và bằng chỉ tiêu Mã số 110 cột “Số cuối năm” trên Báo cáo tình hình tài chính kỳ đó.\nMã số 70 = Mã số 50 + Mã số 60 + Mã số 61."
+    }
+  ],
+  "notes": [
+    "(1) Các chỉ tiêu không có số liệu thì doanh nghiệp không phải trình bày nhưng không được đánh lại “Mã số” chỉ tiêu.",
+    "(2) Đối với trường hợp thuê dịch vụ làm kế toán, làm kế toán trưởng thì phải ghi rõ số Giấy chứng nhận đăng ký hành nghề dịch vụ kế toán, tên đơn vị cung cấp dịch vụ kế toán."
+  ],
+  "howToSection": {
+    "article": "Điều 81",
+    "lines": [
+      [6368, 6478],
+      [6735, 6941]
+    ],
+    "codesWithoutGuidance": [],
+    "guidanceForCodesNotPrintedInTheForm": {}
+  }
+}

@@ -1,0 +1,391 @@
+{
+  "form": "B01-DNNKLT",
+  "title": "BÁO CÁO TÌNH HÌNH TÀI CHÍNH",
+  "subtitle": "Áp dụng cho doanh nghiệp không đáp ứng giả định hoạt động liên tục",
+  "formLine": "Mẫu số B01 - DNNKLT",
+  "issuedLine": "Ban hành theo Thông tư số 133/2016/TT-BTC ngày 26/8/2016 của Bộ Tài chính",
+  "source": {
+    "documents": [
+      {
+        "title": "Thông tư số 133/2016/TT-BTC ngày 26/8/2016 của Bộ Tài chính hướng dẫn Chế độ kế toán doanh nghiệp nhỏ và vừa, Công báo số 1099 + 1100 đến 1107 + 1108, ngày 12-10-2016",
+        "url": "https://congbao.chinhphu.vn/van-ban/thong-tu-so-133-2016-tt-btc-21048.htm",
+        "retrieved": "2026-12-09",
+        "pages": "Công báo 1105 + 1106, trang 1 đến 3"
+      }
+    ],
+    "verifiedAgainst": {
+      "byEye": null,
+      "textLayerOnly": "lớp chữ của Công báo, kiểm bất biến công thức; chưa soát ảnh",
+      "rule": "bản Công báo chính thức thắng bản gõ lại; hai nguồn lệch nhau thì theo Công báo"
+    }
+  },
+  "columns": ["CHỈ TIÊU", "Mã số", "Thuyết minh", "Số cuối năm", "Số đầu năm"],
+  "rows": [
+    {
+      "order": 1,
+      "code": null,
+      "name": "TÀI SẢN",
+      "note": null,
+      "formula": null,
+      "howTo": null
+    },
+    {
+      "order": 2,
+      "code": "110",
+      "name": "I. Tiền và các khoản tương đương tiền",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 3,
+      "code": "120",
+      "name": "II. Đầu tư tài chính",
+      "note": null,
+      "formula": null,
+      "howTo": "Là chỉ tiêu tổng hợp phản ánh tổng giá trị của các khoản đầu tư tài chính, bao gồm: Chứng khoán kinh doanh, các khoản đầu tư nắm giữ đến ngày đáo hạn và các khoản đầu tư góp vốn vào đơn vị khác tại thời điểm báo cáo.\nCác khoản đầu tư tài chính được phản ánh trong chỉ tiêu này không bao gồm các khoản đầu tư đã được trình bày trong chỉ tiêu “Tiền và các khoản tương đương tiền” (Mã số 110) và các khoản phải thu về cho vay đã được trình bày trong chỉ tiêu “Phải thu khác” (Mã số 134).\nMã số 120 = Mã số 121+ Mã số 122 + Mã số 123."
+    },
+    {
+      "order": 4,
+      "code": "121",
+      "name": "1. Chứng khoán kinh doanh",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 5,
+      "code": "122",
+      "name": "2. Đầu tư nắm giữ đến ngày đáo hạn",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 6,
+      "code": "123",
+      "name": "3. Đầu tư góp vốn vào đơn vị khác",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 7,
+      "code": "130",
+      "name": "III. Các khoản phải thu",
+      "note": null,
+      "formula": null,
+      "howTo": "Là chỉ tiêu tổng hợp phản ánh toàn bộ giá trị của các khoản phải thu tại thời điểm báo cáo, như: Phải thu của khách hàng, trả trước cho người bán, vốn kinh doanh ở đơn vị trực thuộc, phải thu khác, tài sản thiếu chờ xử lý.\nMã số 130 = Mã số 131 + Mã số 132 + Mã số 133 + Mã số 134 + Mã số 135."
+    },
+    {
+      "order": 8,
+      "code": "131",
+      "name": "1. Phải thu của khách hàng",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 9,
+      "code": "132",
+      "name": "2. Trả trước cho người bán",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 10,
+      "code": "133",
+      "name": "3. Vốn kinh doanh ở đơn vị trực thuộc",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 11,
+      "code": "134",
+      "name": "4. Phải thu khác",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 12,
+      "code": "135",
+      "name": "5. Tài sản thiếu chờ xử lý",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 13,
+      "code": "140",
+      "name": "IV. Hàng tồn kho",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh tổng giá trị của hàng tồn kho thuộc quyền sở hữu của doanh nghiệp tại thời điểm báo cáo.\nSố liệu để ghi vào chỉ tiêu này là số dư Nợ của các TK 151, 152, 153, 154, 155, 156, 157."
+    },
+    {
+      "order": 14,
+      "code": "150",
+      "name": "V. Tài sản cố định và bất động sản đầu tư",
+      "note": null,
+      "formula": null,
+      "howTo": "Là chỉ tiêu tổng hợp phản ánh toàn bộ giá trị còn lại (Nguyên giá trừ giá trị hao mòn lũy kế) của các loại tài sản cố định và bất động sản đầu tư tại thời điểm báo cáo.\nSố liệu để ghi vào chỉ tiêu này là số dư Nợ của các TK 211, 217 trừ đi số dư Có TK 214."
+    },
+    {
+      "order": 15,
+      "code": "160",
+      "name": "VI. Xây dựng cơ bản dở dang",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 16,
+      "code": "170",
+      "name": "VII. Tài sản khác",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 17,
+      "code": "171",
+      "name": "1. Thuế GTGT được khấu trừ",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 18,
+      "code": "172",
+      "name": "2. Tài sản khác",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 19,
+      "code": "200",
+      "name": "TỔNG CỘNG TÀI SẢN",
+      "note": null,
+      "formula": "200 = 110 + 120 + 130 + 140 + 150 + 160 + 170",
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 20,
+      "code": null,
+      "name": "NGUỒN VỐN",
+      "note": null,
+      "formula": null,
+      "howTo": null
+    },
+    {
+      "order": 21,
+      "code": "300",
+      "name": "I. Nợ phải trả",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 22,
+      "code": "311",
+      "name": "1. Phải trả người bán",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 23,
+      "code": "312",
+      "name": "2. Người mua trả tiền trước",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 24,
+      "code": "313",
+      "name": "3. Thuế và các khoản phải nộp Nhà nước",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 25,
+      "code": "314",
+      "name": "4. Phải trả người lao động",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 26,
+      "code": "315",
+      "name": "5. Phải trả khác",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 27,
+      "code": "316",
+      "name": "6. Vay và nợ thuê tài chính",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 28,
+      "code": "317",
+      "name": "7. Phải trả nội bộ về vốn kinh doanh",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 29,
+      "code": "318",
+      "name": "8. Dự phòng phải trả",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 30,
+      "code": "319",
+      "name": "9. Quỹ khen thưởng, phúc lợi",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 31,
+      "code": "320",
+      "name": "10. Quỹ phát triển khoa học và công nghệ",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 32,
+      "code": "400",
+      "name": "II. Vốn chủ sở hữu",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 33,
+      "code": "411",
+      "name": "1. Vốn góp của chủ sở hữu",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 34,
+      "code": "412",
+      "name": "2. Thặng dư vốn cổ phần",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 35,
+      "code": "413",
+      "name": "3. Vốn khác của chủ sở hữu",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 36,
+      "code": "414",
+      "name": "4. Cổ phiếu quỹ (*)",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 37,
+      "code": "415",
+      "name": "5. Chênh lệch tỷ giá hối đoái",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 38,
+      "code": "416",
+      "name": "6. Các quỹ thuộc vốn chủ sở hữu",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 39,
+      "code": "417",
+      "name": "7. Lợi nhuận sau thuế chưa phân phối",
+      "note": null,
+      "formula": null,
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    },
+    {
+      "order": 40,
+      "code": "500",
+      "name": "TỔNG CỘNG NGUỒN VỐN",
+      "note": null,
+      "formula": "500 = 300 + 400",
+      "howTo": null,
+      "howToSameAs": "B01a-DNN"
+    }
+  ],
+  "notes": [
+    "(1) Những chỉ tiêu không có số liệu được miễn trình bày nhưng không được đánh lại “Mã số” chỉ tiêu.",
+    "(2) Số liệu trong các chỉ tiêu có dấu (*) được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).",
+    "(3) Đối với doanh nghiệp có kỳ kế toán năm là năm dương lịch (X) thì “Số cuối năm” có thể ghi là “31.12.X”; “Số đầu năm\" có thể ghi là “01.01.X”.",
+    "(4) Đối với trường hợp thuê dịch vụ làm kế toán, làm kế toán trưởng thì phải ghi rõ số Giấy chứng nhận đăng ký hành nghề dịch vụ kế toán, tên đơn vị cung cấp dịch vụ kế toán."
+  ],
+  "howToSection": {
+    "article": "Điều 81",
+    "lines": [[6073, 6105]],
+    "codesWithoutGuidance": [],
+    "guidanceForCodesNotPrintedInTheForm": {}
+  }
+}

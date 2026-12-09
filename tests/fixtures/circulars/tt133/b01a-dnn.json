@@ -1,0 +1,429 @@
+{
+  "form": "B01a-DNN",
+  "title": "BÁO CÁO TÌNH HÌNH TÀI CHÍNH",
+  "subtitle": "Áp dụng cho doanh nghiệp đáp ứng giả định hoạt động liên tục",
+  "formLine": "Mẫu số B01a - DNN",
+  "issuedLine": "Ban hành theo Thông tư số 133/2016/TT-BTC ngày 26/8/2016 của Bộ Tài chính",
+  "source": {
+    "documents": [
+      {
+        "title": "Thông tư số 133/2016/TT-BTC ngày 26/8/2016 của Bộ Tài chính hướng dẫn Chế độ kế toán doanh nghiệp nhỏ và vừa, Công báo số 1099 + 1100 đến 1107 + 1108, ngày 12-10-2016",
+        "url": "https://congbao.chinhphu.vn/van-ban/thong-tu-so-133-2016-tt-btc-21048.htm",
+        "retrieved": "2026-12-09",
+        "pages": "Công báo 1103 + 1104, trang 82 đến 83"
+      }
+    ],
+    "verifiedAgainst": {
+      "byEye": "trang 82, 83 (soát bằng mắt, đủ 49 dòng)",
+      "textLayerOnly": null,
+      "rule": "bản Công báo chính thức thắng bản gõ lại; hai nguồn lệch nhau thì theo Công báo"
+    }
+  },
+  "columns": ["CHỈ TIÊU", "Mã số", "Thuyết minh", "Số cuối năm", "Số đầu năm"],
+  "rows": [
+    {
+      "order": 1,
+      "code": null,
+      "name": "TÀI SẢN",
+      "note": null,
+      "formula": null,
+      "howTo": null
+    },
+    {
+      "order": 2,
+      "code": "110",
+      "name": "I. Tiền và các khoản tương đương tiền",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh toàn bộ tiền mặt tại quỹ, tiền gửi ngân hàng không kỳ hạn và các khoản tương đương tiền hiện có của doanh nghiệp tại thời điểm báo cáo.\nSố liệu để ghi vào chỉ tiêu này là tổng số dư Nợ của các TK 111, 112, số dư Nợ chi tiết của TK 1281 (chi tiết các khoản tiền gửi có kỳ hạn gốc không quá 3 tháng) và TK 1288 (chi tiết các khoản đủ tiêu chuẩn phân loại là tương đương tiền).\nNgoài ra, trong quá trình lập báo cáo, nếu nhận thấy các khoản mục được phản ánh ở các tài khoản khác thỏa mãn định nghĩa tương tương tiền thì kế toán được phép trình bày trong chỉ tiêu này. Các khoản tương đương tiền có thể bao gồm: Kỳ phiếu ngân hàng, tín phiếu kho bạc,...\nCác khoản trước đây được phân loại là tương đương tiền nhưng quá hạn chưa thu hồi được phải chuyển sang trình bày tại các chỉ tiêu khác, phù hợp với nội dung của từng khoản mục.\nKhi phân tích các chỉ tiêu tài chính, ngoài các khoản tương đương tiền trình bày trong chỉ tiêu này, kế toán có thể coi tương đương tiền bao gồm cả các khoản có thời hạn thu hồi còn lại dưới 3 tháng kể từ ngày báo cáo (nhưng có kỳ hạn gốc trên 3 tháng) có khả năng chuyển đổi dễ dàng thành một lượng tiền xác định và không có rủi ro trong việc chuyển đổi thành tiền."
+    },
+    {
+      "order": 3,
+      "code": "120",
+      "name": "II. Đầu tư tài chính",
+      "note": null,
+      "formula": null,
+      "howTo": "Là chỉ tiêu tổng hợp phản ánh tổng giá trị của các khoản đầu tư tài chính (sau khi đã trừ đi dự phòng tổn thất đầu tư tài chính) của doanh nghiệp tại thời điểm báo cáo, bao gồm: Chứng khoán kinh doanh, các khoản đầu tư nắm giữ đến ngày đáo hạn và các khoản đầu tư góp vốn vào đơn vị khác.\nCác khoản đầu tư tài chính được phản ánh trong chỉ tiêu này không bao gồm các khoản đầu tư đã được trình bày trong chỉ tiêu “Tiền và các khoản tương đương tiền” (Mã số 110) và các khoản phải thu về cho vay đã được trình bày trong chỉ tiêu “Phải thu khác” (Mã số 134).\nMã số 120 = Mã số 121+ Mã số 122 + Mã số 123 + Mã số 124."
+    },
+    {
+      "order": 4,
+      "code": "121",
+      "name": "1. Chứng khoán kinh doanh",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh giá trị các khoản chứng khoán và các công cụ tài chính khác nắm giữ vì mục đích kinh doanh tại thời điểm báo cáo (nắm giữ với mục đích chờ tăng giá để bán ra kiếm lời). Chỉ tiêu này có thể bao gồm cả các công cụ tài chính không được chứng khoán hóa, ví dụ như thương phiếu, hợp đồng kỳ hạn, hợp đồng hoán đổi... nắm giữ vì mục đích kinh doanh.\nSố liệu để ghi vào chỉ tiêu này là số dư Nợ của TK 121."
+    },
+    {
+      "order": 5,
+      "code": "122",
+      "name": "2. Đầu tư nắm giữ đến ngày đáo hạn",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh các khoản đầu tư nắm giữ đến ngày đáo hạn tại thời điểm báo cáo, như tiền gửi có kỳ hạn, trái phiếu, thương phiếu và các loại chứng khoán nợ khác. Chỉ tiêu này không bao gồm các khoản đầu tư nắm giữ đến ngày đáo hạn đã được trình bày trong chỉ tiêu “Tiền và các khoản tương đương tiền” (Mã số 110), và các khoản phải thu về cho vay đã được trình bày trong chỉ tiêu “Phải thu khác” (Mã số 134).\nSố liệu để ghi vào chỉ tiêu này là số dư Nợ chi tiết của các TK 1281, 1288."
+    },
+    {
+      "order": 6,
+      "code": "123",
+      "name": "3. Đầu tư góp vốn vào đơn vị khác",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh các khoản đầu tư vào công ty liên doanh, liên kết và các khoản đầu tư khác.\nSố liệu để ghi vào chỉ tiêu này là số dư Nợ của TK 228."
+    },
+    {
+      "order": 7,
+      "code": "124",
+      "name": "4. Dự phòng tổn thất đầu tư tài chính (*)",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh khoản dự phòng giảm giá chứng khoán kinh doanh và dự phòng tổn thất đầu tư vào đơn vị khác tại thời điểm báo cáo.\nSố liệu để ghi vào chỉ tiêu này là số dư Có của các TK 2291, 2292 và được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...)."
+    },
+    {
+      "order": 8,
+      "code": "130",
+      "name": "III. Các khoản phải thu",
+      "note": null,
+      "formula": null,
+      "howTo": "Là chỉ tiêu tổng hợp phản ánh toàn bộ giá trị của các khoản phải thu tại thời điểm báo cáo, như: Phải thu của khách hàng, trả trước cho người bán, vốn kinh doanh ở đơn vị trực thuộc, phải thu khác, tài sản thiếu chờ xử lý sau khi đã trừ đi dự phòng phải thu khó đòi.\nMã số 130 = Mã số 131 + Mã số 132 + Mã số 133 + Mã số 134 + Mã số 135 + Mã số 136."
+    },
+    {
+      "order": 9,
+      "code": "131",
+      "name": "1. Phải thu của khách hàng",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh số tiền còn phải thu của khách hàng tại thời điểm báo cáo.\nSố liệu để ghi vào chỉ tiêu này căn cứ vào tổng số dư Nợ chi tiết của TK 131 mở theo từng khách hàng."
+    },
+    {
+      "order": 10,
+      "code": "132",
+      "name": "2. Trả trước cho người bán",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh số tiền đã trả trước cho người bán để mua tài sản, dịch vụ nhưng chưa nhận được tài sản, dịch vụ tại thời điểm báo cáo.\nSố liệu để ghi vào chỉ tiêu này căn cứ vào tổng số dư Nợ chi tiết của TK 331 mở theo từng người bán."
+    },
+    {
+      "order": 11,
+      "code": "133",
+      "name": "3. Vốn kinh doanh ở đơn vị trực thuộc",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này chỉ ghi trên Báo cáo tình hình tài chính của đơn vị cấp trên phản ánh số vốn kinh doanh đã giao cho các đơn vị hạch toán phụ thuộc. Khi lập Báo cáo tình hình tài chính tổng hợp của toàn doanh nghiệp, chỉ tiêu này được bù trừ với chỉ tiêu “Phải trả nội bộ về vốn kinh doanh” (Mã số 317) hoặc chỉ tiêu \"Vốn góp của chủ sở hữu\" (Mã số 411) trên Báo cáo tình hình tài chính của các đơn vị hạch toán phụ thuộc, chi tiết phần vốn nhận của đơn vị cấp trên.\nSố liệu để ghi vào chỉ tiêu này căn cứ vào số dư Nợ của TK 1361."
+    },
+    {
+      "order": 12,
+      "code": "134",
+      "name": "4. Phải thu khác",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh các khoản phải thu khác tại thời điểm báo cáo, như: Phải thu nội bộ khác ngoài phải thu về vốn kinh doanh; phải thu về cho vay, phải thu về các khoản đã chi hộ; phải thu về tiền lãi, cổ tức được chia, các khoản tạm ứng; các khoản cầm cố, ký cược, ký quỹ, cho mượn tạm thời,... mà doanh nghiệp được quyền thu hồi.\nKhi đơn vị cấp trên lập Báo cáo tình hình tài chính tổng hợp với đơn vị cấp dưới hạch toán phụ thuộc, khoản phải thu nội bộ khác trong chỉ tiêu này được bù trừ với khoản phải trả nội bộ khác trong chỉ tiêu “Phải trả khác” (Mã số 315) trên Báo cáo tình hình tài chính của các đơn vị hạch toán phụ thuộc.\nSố liệu để ghi vào chỉ tiêu này là số dư Nợ chi tiết của các TK 1288 (phải thu về cho vay), 1368, 1386, 1388, 334, 338, 141."
+    },
+    {
+      "order": 13,
+      "code": "135",
+      "name": "5. Tài sản thiếu chờ xử lý",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh các tài sản thiếu hụt, mất mát chưa rõ nguyên nhân đang chờ xử lý tại thời điểm báo cáo.\nSố liệu để ghi vào chỉ tiêu này là số dư Nợ TK 1381."
+    },
+    {
+      "order": 14,
+      "code": "136",
+      "name": "6. Dự phòng phải thu khó đòi (*)",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh khoản dự phòng cho các khoản phải thu khó đòi tại thời điểm báo cáo.\nSố liệu để ghi vào chỉ tiêu này là số dư Có của TK 2293 và được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...)."
+    },
+    {
+      "order": 15,
+      "code": "140",
+      "name": "IV. Hàng tồn kho",
+      "note": null,
+      "formula": null,
+      "howTo": "Là chỉ tiêu tổng hợp phản ánh toàn bộ giá trị hiện có các loại hàng tồn kho dự trữ cho quá trình sản xuất, kinh doanh của doanh nghiệp (sau khi trừ đi dự phòng giảm giá hàng tồn kho) tại thời điểm báo cáo.\nMã số 140 = Mã số 141 + Mã số 142."
+    },
+    {
+      "order": 16,
+      "code": "141",
+      "name": "1. Hàng tồn kho",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh tổng giá trị của hàng tồn kho thuộc quyền sở hữu của doanh nghiệp tại thời điểm báo cáo.\nSố liệu để ghi vào chỉ tiêu này là số dư Nợ của các TK 151, 152, 153, 154, 155, 156, 157."
+    },
+    {
+      "order": 17,
+      "code": "142",
+      "name": "2. Dự phòng giảm giá hàng tồn kho (*)",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh khoản dự phòng giảm giá của các loại hàng tồn kho tại thời điểm báo cáo.\nSố liệu để ghi vào chỉ tiêu này là số dư Có của TK 2294 và được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...)."
+    },
+    {
+      "order": 18,
+      "code": "150",
+      "name": "V. Tài sản cố định",
+      "note": null,
+      "formula": null,
+      "howTo": "Là chỉ tiêu tổng hợp phản ánh toàn bộ giá trị còn lại của các loại tài sản cố định tại thời điểm báo cáo.\nMã số 150 = Mã số 151 + Mã số 152."
+    },
+    {
+      "order": 19,
+      "code": "151",
+      "name": "- Nguyên giá",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh toàn bộ nguyên giá các loại tài sản cố định tại thời điểm báo cáo.\nSố liệu để ghi vào chỉ tiêu này là số dư Nợ của TK 211."
+    },
+    {
+      "order": 20,
+      "code": "152",
+      "name": "- Giá trị hao mòn lũy kế (*)",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh toàn bộ giá trị đã hao mòn của các loại tài sản cố định lũy kế tại thời điểm báo cáo.\nSố liệu để ghi vào chỉ tiêu này là số dư Có của các TK 2141, 2142, 2143 và được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...)."
+    },
+    {
+      "order": 21,
+      "code": "160",
+      "name": "VI. Bất động sản đầu tư",
+      "note": null,
+      "formula": null,
+      "howTo": "Là chỉ tiêu tổng hợp phản ánh toàn bộ giá trị còn lại của các loại bất động sản đầu tư tại thời điểm báo cáo.\nMã số 160 = Mã số 161 + Mã số 162."
+    },
+    {
+      "order": 22,
+      "code": "161",
+      "name": "- Nguyên giá",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh toàn bộ nguyên giá của các loại bất động sản đầu tư tại thời điểm báo cáo sau khi đã trừ số tổn thất do suy giảm giá trị của bất động sản đầu tư nắm giữ chờ tăng giá.\nSố liệu để phản ánh vào chỉ tiêu này là số dư Nợ của TK 217."
+    },
+    {
+      "order": 23,
+      "code": "162",
+      "name": "- Giá trị hao mòn lũy kế (*)",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh toàn bộ giá trị hao mòn lũy kế của bất động sản đầu tư dùng để cho thuê tại thời điểm báo cáo.\nSố liệu để ghi vào chỉ tiêu này là số dư Có của TK 2147 và được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...)."
+    },
+    {
+      "order": 24,
+      "code": "170",
+      "name": "VII. XDCB dở dang",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh toàn bộ trị giá tài sản cố định đang mua sắm, chi phí đầu tư xây dựng cơ bản, chi phí sửa chữa lớn tài sản cố định dở dang hoặc đã hoàn thành chưa bàn giao hoặc chưa đưa vào sử dụng tại thời điểm báo cáo.\nSố liệu để ghi vào chỉ tiêu này là số dư Nợ của TK 241."
+    },
+    {
+      "order": 25,
+      "code": "180",
+      "name": "VIII. Tài sản khác",
+      "note": null,
+      "formula": null,
+      "howTo": "Là chỉ tiêu tổng hợp phản ánh tổng giá trị các tài sản khác tại thời điểm báo cáo, như: Thuế GTGT còn được khấu trừ và tài sản khác tại thời điểm báo cáo.\nMã số 180 = Mã số 181 + Mã số 182."
+    },
+    {
+      "order": 26,
+      "code": "181",
+      "name": "1. Thuế GTGT được khấu trừ",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh số thuế GTGT còn được khấu trừ và số thuế GTGT còn được hoàn lại tại thời điểm báo cáo.\nSố liệu để ghi vào chỉ tiêu “Thuế giá trị gia tăng được khấu trừ” căn cứ vào số dư Nợ của TK 133."
+    },
+    {
+      "order": 27,
+      "code": "182",
+      "name": "2. Tài sản khác",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh tổng giá trị các tài sản khác tại thời điểm báo cáo, như:\nChi phí trả trước, thuế và các khoản khác nộp thừa cho Nhà nước.\nSố liệu để ghi vào chỉ tiêu này căn cứ vào số dư Nợ chi tiết các TK 242, 333."
+    },
+    {
+      "order": 28,
+      "code": "200",
+      "name": "TỔNG CỘNG TÀI SẢN",
+      "note": null,
+      "formula": "200 = 110 + 120 + 130 + 140 + 150 + 160 + 170 + 180",
+      "howTo": "Là chỉ tiêu tổng hợp phản ánh tổng trị giá tài sản hiện có của doanh nghiệp tại thời điểm báo cáo.\nMã số 200 = Mã số 110 + Mã số 120 + Mã số 130 + Mã số 140 + Mã số 150 + Mã số 160 + Mã số 170 + Mã số 180."
+    },
+    {
+      "order": 29,
+      "code": null,
+      "name": "NGUỒN VỐN",
+      "note": null,
+      "formula": null,
+      "howTo": null
+    },
+    {
+      "order": 30,
+      "code": "300",
+      "name": "I. Nợ phải trả",
+      "note": null,
+      "formula": null,
+      "howTo": "Là chỉ tiêu tổng hợp phản ánh toàn bộ số nợ phải trả tại thời điểm báo cáo.\nMã số 300 = Mã số 311 + Mã số 312 + Mã số 313 + Mã số 314 + Mã số 315 + Mã số 316 + Mã số 317 + Mã số 318 + Mã số 319 + Mã số 320"
+    },
+    {
+      "order": 31,
+      "code": "311",
+      "name": "1. Phải trả người bán",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh số tiền còn phải trả cho người bán tại thời điểm báo cáo.\nSố liệu để ghi vào chỉ tiêu này căn cứ vào tổng số dư Có chi tiết của TK 331 mở cho từng người bán."
+    },
+    {
+      "order": 32,
+      "code": "312",
+      "name": "2. Người mua trả tiền trước",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh số tiền người mua ứng trước để mua sản phẩm, hàng hóa, dịch vụ, tài sản cố định, bất động sản đầu tư và doanh nghiệp có nghĩa vụ cung cấp tại thời điểm báo cáo (không bao gồm các khoản doanh thu nhận trước).\nSố liệu để ghi vào chỉ tiêu này căn cứ vào tổng số dư Có chi tiết của TK 131 mở cho từng khách hàng."
+    },
+    {
+      "order": 33,
+      "code": "313",
+      "name": "3. Thuế và các khoản phải nộp Nhà nước",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh tổng các khoản doanh nghiệp còn phải nộp cho Nhà nước tại thời điểm báo cáo, bao gồm cả các khoản thuế, phí, lệ phí và các khoản phải nộp khác.\nSố liệu để ghi vào chỉ tiêu này căn cứ vào tổng số dư Có chi tiết của TK 333."
+    },
+    {
+      "order": 34,
+      "code": "314",
+      "name": "4. Phải trả người lao động",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh các khoản doanh nghiệp còn phải trả cho người lao động tại thời điểm báo cáo. Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của TK 334."
+    },
+    {
+      "order": 35,
+      "code": "315",
+      "name": "5. Phải trả khác",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh các khoản phải trả khác tại thời điểm báo cáo, như: Chi phí phải trả, phải trả nội bộ khác ngoài khoản phải trả về vốn kinh doanh, giá trị tài sản phát hiện thừa chưa rõ nguyên nhân, các khoản phải nộp cho cơ quan BHXH, KPCĐ, các khoản nhận ký cược, ký quỹ, doanh thu chưa thực hiện...\nKhi đơn vị cấp trên lập Báo cáo tình hình tài chính tổng hợp với đơn vị cấp dưới hạch toán phụ thuộc, khoản phải trả nội bộ khác trong chỉ tiêu này được bù trừ với khoản phải thu nội bộ khác trong chỉ tiêu “Phải thu khác” (Mã số 134) trên Báo cáo tình hình tài chính của các đơn vị hạch toán phụ thuộc.\nSố liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của các TK 335, 3368, 338, 1388."
+    },
+    {
+      "order": 36,
+      "code": "316",
+      "name": "6. Vay và nợ thuê tài chính",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh tổng giá trị các khoản doanh nghiệp đi vay, còn nợ các ngân hàng, tổ chức, công ty tài chính và các đối tượng khác kể cả khoản vay dưới hình thức phát hành trái phiếu, cổ phiếu ưu đãi được phân loại là nợ phải trả tại thời điểm báo cáo.\nSố liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của TK 341, 4111 (cổ phiếu ưu đãi được phân loại là nợ phải trả)."
+    },
+    {
+      "order": 37,
+      "code": "317",
+      "name": "7. Phải trả nội bộ về vốn kinh doanh",
+      "note": null,
+      "formula": null,
+      "howTo": "Tùy thuộc vào đặc điểm hoạt động và mô hình quản lý của từng đơn vị, doanh nghiệp thực hiện phân cấp và quy định cho đơn vị hạch toán phụ thuộc ghi nhận khoản vốn do doanh nghiệp cấp vào chỉ tiêu này hoặc chỉ tiêu “Vốn góp của chủ sở hữu” (Mã số 411).\nChỉ tiêu này chỉ trình bày trên Báo cáo tình hình tài chính đơn vị cấp dưới không có tư cách pháp nhân hạch toán phụ thuộc, phản ánh các khoản đơn vị cấp dưới phải trả cho đơn vị cấp trên về vốn kinh doanh.\nSố liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của TK 3361. Khi đơn vị cấp trên lập Báo cáo tình hình tài chính tổng hợp toàn doanh nghiệp, chỉ tiêu này được bù trừ với chỉ tiêu “Vốn kinh doanh ở đơn vị trực thuộc” (Mã số 133) trên Báo cáo tình hình tài chính của đơn vị cấp trên."
+    },
+    {
+      "order": 38,
+      "code": "318",
+      "name": "8. Dự phòng phải trả",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh khoản dự phòng cho các khoản dự kiến phải trả tại thời điểm báo cáo, như dự phòng bảo hành sản phẩm, hàng hóa, công trình xây dựng, các khoản chi phí trích trước để sửa chữa TSCĐ định kỳ, chi phí hoàn nguyên môi trường trích trước... Các khoản dự phòng phải trả thường được ước tính, chưa chắc chắn về thời gian phải trả, giá trị phải trả và doanh nghiệp chưa nhận được hàng hóa, dịch vụ từ nhà cung cấp.\nSố liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có của TK 352."
+    },
+    {
+      "order": 39,
+      "code": "319",
+      "name": "9. Quỹ khen thưởng, phúc lợi",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh Quỹ khen thưởng, Quỹ phúc lợi, Quỹ thưởng ban quản lý điều hành chưa sử dụng tại thời điểm báo cáo.\nSố liệu để ghi vào chỉ tiêu này là số dư Có của TK 353."
+    },
+    {
+      "order": 40,
+      "code": "320",
+      "name": "10. Quỹ phát triển khoa học và công nghệ",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh số Quỹ phát triển khoa học và công nghệ chưa sử dụng tại thời điểm báo cáo.\nSố liệu để ghi vào chỉ tiêu này là số dư Có của TK 356."
+    },
+    {
+      "order": 41,
+      "code": "400",
+      "name": "II. Vốn chủ sở hữu",
+      "note": null,
+      "formula": null,
+      "howTo": "Là chỉ tiêu tổng hợp phản ánh các khoản vốn kinh doanh thuộc sở hữu của cổ đông, thành viên góp vốn, như: Vốn góp của chủ sở hữu, thặng dư vốn cổ phần, vốn khác của chủ chủ sở hữu, lợi nhuận sau thuế chưa phân phối, cổ phiếu quỹ, chênh lệch tỷ giá hối đoái.\nMã số 400 = Mã số 411 + Mã số 412 + Mã số 413 + Mã số 414 + Mã số 415 + Mã số 416 + Mã số 417"
+    },
+    {
+      "order": 42,
+      "code": "411",
+      "name": "1. Vốn góp của chủ sở hữu",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh tổng số vốn đã thực góp của các chủ sở hữu vào doanh nghiệp (đối với công ty cổ phần phản ánh vốn góp của các cổ đông theo mệnh giá cổ phiếu) tại thời điểm báo cáo.\nTại đơn vị hạch toán phụ thuộc, chỉ tiêu này có thể phản ánh số vốn được cấp nếu doanh nghiệp quy định đơn vị hạch toán phụ thuộc ghi nhận vốn kinh doanh được cấp vào TK 411.\nSố liệu để ghi vào chỉ tiêu này là số dư Có của TK 4111."
+    },
+    {
+      "order": 43,
+      "code": "412",
+      "name": "2. Thặng dư vốn cổ phần",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh thặng dư vốn cổ phần ở thời điểm báo cáo của công ty cổ phần.\nSố liệu để ghi vào chỉ tiêu này là số dư Có của TK 4112. Nếu TK 4112 có số dư Nợ thì chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...)."
+    },
+    {
+      "order": 44,
+      "code": "413",
+      "name": "3. Vốn khác của chủ sở hữu",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh giá trị các khoản vốn khác của chủ sở hữu tại thời điểm báo cáo.\nSố liệu để ghi vào chỉ tiêu này là số dư Có TK 4118."
+    },
+    {
+      "order": 45,
+      "code": "414",
+      "name": "4. Cổ phiếu quỹ (*)",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh giá trị cổ phiếu quỹ hiện có ở thời điểm báo cáo của công ty cổ phần.\nSố liệu để ghi vào chỉ tiêu này là số dư Nợ của TK 419 và được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...)."
+    },
+    {
+      "order": 46,
+      "code": "415",
+      "name": "5. Chênh lệch tỷ giá hối đoái",
+      "note": null,
+      "formula": null,
+      "howTo": "Trường hợp đơn vị sử dụng đồng tiền khác Đồng Việt Nam làm đơn vị tiền tệ trong kế toán, chỉ tiêu này phản ánh khoản chênh lệch tỷ giá hối đoái do chuyển đổi Báo cáo tài chính sang Đồng Việt Nam."
+    },
+    {
+      "order": 47,
+      "code": "416",
+      "name": "6. Các quỹ thuộc vốn chủ sở hữu",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh các quỹ thuộc vốn chủ sở hữu chưa sử dụng tại thời điểm báo cáo. Số liệu để ghi vào chỉ tiêu này là số dư Có TK 418."
+    },
+    {
+      "order": 48,
+      "code": "417",
+      "name": "7. Lợi nhuận sau thuế chưa phân phối",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh số lãi (hoặc lỗ) sau thuế chưa phân phối tại thời điểm báo cáo. Số liệu để ghi vào chỉ tiêu này là số dư Có của TK 421. Trường hợp TK 421 có số dư Nợ thì số liệu chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...)."
+    },
+    {
+      "order": 49,
+      "code": "500",
+      "name": "TỔNG CỘNG NGUỒN VỐN",
+      "note": null,
+      "formula": "500 = 300 + 400",
+      "howTo": "Là chỉ tiêu tổng hợp phản ánh tổng số các nguồn vốn hình thành tài sản của doanh nghiệp tại thời điểm báo cáo. Mã số 500 = Mã số 300 + Mã số 400.\nChỉ tiêu “Tổng cộng Tài sản = Mã số 200” | Chỉ tiêu “Tổng cộng Nguồn vốn = Mã số 500”"
+    }
+  ],
+  "notes": [
+    "(1) Những chỉ tiêu không có số liệu được miễn trình bày nhưng không được đánh lại “Mã số” chỉ tiêu.",
+    "(2) Số liệu trong các chỉ tiêu có dấu (*) được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).",
+    "(3) Đối với doanh nghiệp có kỳ kế toán năm là năm dương lịch (X) thì “Số cuối năm” có thể ghi là “31.12.X\"; “Số đầu năm\" có thể ghi là “01.01.X\".",
+    "(4) Đối với trường hợp thuê dịch vụ làm kế toán, làm kế toán trưởng thì phải ghi rõ số Giấy chứng nhận đăng ký hành nghề dịch vụ kế toán, tên đơn vị cung cấp dịch vụ kế toán."
+  ],
+  "howToSection": {
+    "article": "Điều 81",
+    "lines": [[5310, 5606]],
+    "codesWithoutGuidance": [],
+    "guidanceForCodesNotPrintedInTheForm": {}
+  }
+}

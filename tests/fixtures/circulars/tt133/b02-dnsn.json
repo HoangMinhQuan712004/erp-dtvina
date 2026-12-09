@@ -1,0 +1,90 @@
+{
+  "form": "B02-DNSN",
+  "title": "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH",
+  "subtitle": null,
+  "formLine": "Mẫu số B02 - DNSN",
+  "issuedLine": "Ban hành theo Thông tư số 133/2016/TT-BTC ngày 26/8/2016 của Bộ Tài chính",
+  "source": {
+    "documents": [
+      {
+        "title": "Thông tư số 133/2016/TT-BTC ngày 26/8/2016 của Bộ Tài chính hướng dẫn Chế độ kế toán doanh nghiệp nhỏ và vừa, Công báo số 1099 + 1100 đến 1107 + 1108, ngày 12-10-2016",
+        "url": "https://congbao.chinhphu.vn/van-ban/thong-tu-so-133-2016-tt-btc-21048.htm",
+        "retrieved": "2026-12-09",
+        "pages": "Công báo 1105 + 1106, trang 28"
+      }
+    ],
+    "verifiedAgainst": {
+      "byEye": null,
+      "textLayerOnly": "lớp chữ của Công báo; chưa soát ảnh",
+      "rule": "bản Công báo chính thức thắng bản gõ lại; hai nguồn lệch nhau thì theo Công báo"
+    }
+  },
+  "columns": ["CHỈ TIÊU", "Mã số", "Thuyết minh", "Năm nay", "Năm trước"],
+  "rows": [
+    {
+      "order": 1,
+      "code": "01",
+      "name": "1. Doanh thu thuần về bán hàng và cung cấp dịch vụ",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh tổng doanh thu bán hàng và cung cấp dịch vụ sau khi đã trừ đi các khoản giảm trừ doanh thu trong kỳ báo cáo. Chỉ tiêu này không bao gồm các loại thuế gián thu phát sinh khi bán hàng và cung cấp dịch vụ.\nSố liệu của chỉ tiêu này được căn cứ vào số phát sinh bên Nợ TK 511 đối ứng với bên Có TK 911."
+    },
+    {
+      "order": 2,
+      "code": "02",
+      "name": "2. Giá vốn hàng bán",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh tổng giá vốn của hàng hóa, BĐSĐT, giá vốn của thành phẩm đã bán, khối lượng dịch vụ đã cung cấp, các chi phí được tính vào giá vốn sau khi trừ đi các khoản ghi giảm giá vốn hàng bán trong kỳ báo cáo.\nSố liệu để ghi vào chỉ tiêu này là lũy kế số phát sinh bên Có của TK 632 đối ứng bên Nợ của TK 911."
+    },
+    {
+      "order": 3,
+      "code": "03",
+      "name": "3. Chi phí quản lý kinh doanh",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh tổng chi phí quản lý kinh doanh phát sinh trong kỳ báo cáo.\nSố liệu để ghi vào chỉ tiêu này là tổng số phát sinh bên Có của TK 642, đối ứng với bên Nợ của TK 911."
+    },
+    {
+      "order": 4,
+      "code": "04",
+      "name": "4. Lãi/lỗ hoạt động tài chính và hoạt động khác",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh số lãi hoặc lỗ phát sinh từ hoạt động tài chính và hoạt động khác trong kỳ báo cáo.\nSố liệu để ghi vào chỉ tiêu này là số chênh lệch giữa tổng số phát sinh bên Có TK 515, 711 (sau khi trừ các khoản điều chỉnh giảm doanh thu hoạt động tài chính, thu nhập khác) với tổng số phát sinh bên Nợ TK 635, 811 (sau khi trừ các khoản điều chỉnh giảm chi phí tài chính, chi phí khác).\nTrường hợp lỗ thì chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...)."
+    },
+    {
+      "order": 5,
+      "code": "05",
+      "name": "5. Lợi nhuận kế toán trước thuế",
+      "note": null,
+      "formula": "05 = 01 - 02 - 03 + 04",
+      "howTo": "Chỉ tiêu này phản ánh tổng lợi nhuận kế toán trước thuế thực hiện trong kỳ báo cáo của doanh nghiệp trước khi trừ đi chi phí thuế TNDN.\nTrường hợp lỗ thì chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).\nMã số 05 = Mã số 01 - Mã số 02 - Mã số 03 + Mã số 04."
+    },
+    {
+      "order": 6,
+      "code": "06",
+      "name": "6. Chi phí thuế TNDN",
+      "note": null,
+      "formula": null,
+      "howTo": "Chỉ tiêu này phản ánh chi phí thuế thu nhập doanh nghiệp phát sinh trong kỳ báo cáo. Số liệu để ghi vào chỉ tiêu này được căn cứ vào tổng số phát sinh bên Có TK 821 đối ứng với bên Nợ TK 911 hoặc căn cứ vào số phát sinh bên Nợ TK 821 đối ứng với bên Có TK 911 trong kỳ báo cáo."
+    },
+    {
+      "order": 7,
+      "code": "07",
+      "name": "7. Lợi nhuận sau thuế thu nhập doanh nghiệp",
+      "note": null,
+      "formula": "07 = 05 - 06",
+      "howTo": "Chỉ tiêu này phản ánh tổng số lợi nhuận thuần (hoặc lỗ) sau thuế TNDN từ các hoạt động của doanh nghiệp (sau khi trừ chi phí thuế thu nhập doanh nghiệp) phát sinh trong năm báo cáo.\nTrường hợp lỗ thì chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).\nMã số 07 = Mã số 05 - Mã số 06."
+    }
+  ],
+  "notes": [
+    "Đối với trường hợp thuê dịch vụ làm kế toán, làm kế toán trưởng thì phải ghi rõ số Giấy chứng nhận đăng ký hành nghề dịch vụ kế toán, tên đơn vị cung cấp dịch vụ kế toán."
+  ],
+  "howToSection": {
+    "article": "Điều 82",
+    "lines": [[7315, 7362]],
+    "codesWithoutGuidance": [],
+    "guidanceForCodesNotPrintedInTheForm": {}
+  }
+}

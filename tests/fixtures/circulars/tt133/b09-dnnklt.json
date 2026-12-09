@@ -1,0 +1,1417 @@
+{
+  "form": "B09-DNNKLT",
+  "title": "BẢN THUYẾT MINH BÁO CÁO TÀI CHÍNH",
+  "subtitle": "Áp dụng cho doanh nghiệp không đáp ứng giả định hoạt động liên tục",
+  "formLine": "Mẫu số B09 - DNNKLT",
+  "issuedLine": "Ban hành theo Thông tư số 133/2016/TT-BTC ngày 26/8/2016 của Bộ Tài chính",
+  "source": {
+    "documents": [
+      {
+        "title": "Thông tư số 133/2016/TT-BTC ngày 26/8/2016 của Bộ Tài chính hướng dẫn Chế độ kế toán doanh nghiệp nhỏ và vừa, Công báo số 1099 + 1100 đến 1107 + 1108, ngày 12-10-2016",
+        "url": "https://congbao.chinhphu.vn/van-ban/thong-tu-so-133-2016-tt-btc-21048.htm",
+        "retrieved": "2026-12-09",
+        "pages": "Công báo 1105 + 1106, trang 19 đến 25"
+      }
+    ],
+    "verifiedAgainst": {
+      "byEye": null,
+      "textLayerOnly": "lớp chữ của Công báo; chưa soát ảnh",
+      "rule": "bản Công báo chính thức thắng bản gõ lại; hai nguồn lệch nhau thì theo Công báo"
+    }
+  },
+  "note": "Mỗi phần tử của `lines` là một dòng in của mẫu, theo thứ tự; `cells` tách ở chỗ bản in cách từ 3 khoảng trắng trở lên (cột của bảng). Dòng bị ngắt do khổ giấy vẫn là các dòng riêng.",
+  "lines": [
+    {
+      "order": 1,
+      "indent": 5,
+      "cells": ["I. Đặc điểm hoạt động của doanh nghiệp"]
+    },
+    {
+      "order": 2,
+      "indent": 5,
+      "cells": ["1. Hình thức sở hữu vốn."]
+    },
+    {
+      "order": 3,
+      "indent": 5,
+      "cells": ["2. Lĩnh vực kinh doanh."]
+    },
+    {
+      "order": 4,
+      "indent": 5,
+      "cells": ["3. Ngành nghề kinh doanh."]
+    },
+    {
+      "order": 5,
+      "indent": 5,
+      "cells": ["4. Chu kỳ sản xuất, kinh doanh thông thường."]
+    },
+    {
+      "order": 6,
+      "indent": 5,
+      "cells": ["5. Lý do không đáp ứng giả định hoạt động liên tục."]
+    },
+    {
+      "order": 7,
+      "indent": 5,
+      "cells": [
+        "6. Tuyên bố về khả năng so sánh thông tin trên Báo cáo tài chính (có so sánh"
+      ]
+    },
+    {
+      "order": 8,
+      "indent": 0,
+      "cells": [
+        "được hay không, nếu không so sánh được phải nêu rõ lý do như vì chuyển đổi hình"
+      ]
+    },
+    {
+      "order": 9,
+      "indent": 0,
+      "cells": [
+        "thức sở hữu, chuyển đổi loại hình doanh nghiệp, chia, tách doanh nghiệp, nêu độ"
+      ]
+    },
+    {
+      "order": 10,
+      "indent": 0,
+      "cells": ["dài về kỳ so sánh...)"]
+    },
+    {
+      "order": 11,
+      "indent": 5,
+      "cells": ["II. Kỳ kế toán, đơn vị tiền tệ sử dụng trong kế toán"]
+    },
+    {
+      "order": 12,
+      "indent": 5,
+      "cells": [
+        "1. Kỳ kế toán năm (bắt đầu từ ngày..../..../.... kết thúc vào ngày..../..../...)."
+      ]
+    },
+    {
+      "order": 13,
+      "indent": 5,
+      "cells": [
+        "2. Đơn vị tiền tệ sử dụng trong kế toán. Trường hợp có sự thay đổi đơn vị tiền"
+      ]
+    },
+    {
+      "order": 14,
+      "indent": 0,
+      "cells": [
+        "tệ trong kế toán so với năm trước, giải trình rõ lý do và ảnh hưởng của sự thay đổi."
+      ]
+    },
+    {
+      "order": 15,
+      "indent": 5,
+      "cells": ["III. Chuẩn mực và Chế độ kế toán áp dụng"]
+    },
+    {
+      "order": 16,
+      "indent": 5,
+      "cells": ["Tuyên bố về việc tuân thủ Chuẩn mực và Chế độ kế toán áp dụng"]
+    },
+    {
+      "order": 17,
+      "indent": 5,
+      "cells": [
+        "IV. Các chính sách kế toán áp dụng (chi tiết theo các nội dung dưới đây"
+      ]
+    },
+    {
+      "order": 18,
+      "indent": 0,
+      "cells": ["nếu có phát sinh)"]
+    },
+    {
+      "order": 19,
+      "indent": 5,
+      "cells": ["- Tỷ giá hối đoái áp dụng trong kế toán."]
+    },
+    {
+      "order": 20,
+      "indent": 5,
+      "cells": [
+        "- Nguyên tắc chuyển đổi BCTC lập bằng ngoại tệ sang Đồng Việt Nam."
+      ]
+    },
+    {
+      "order": 21,
+      "indent": 5,
+      "cells": [
+        "- Nguyên tắc ghi nhận các khoản tiền và các khoản tương đương tiền."
+      ]
+    },
+    {
+      "order": 22,
+      "indent": 5,
+      "cells": ["- Nguyên tắc kế toán các khoản đầu tư tài chính."]
+    },
+    {
+      "order": 23,
+      "indent": 5,
+      "cells": ["- Nguyên tắc kế toán nợ phải thu."]
+    },
+    {
+      "order": 24,
+      "indent": 5,
+      "cells": ["- Nguyên tắc ghi nhận hàng tồn kho."]
+    },
+    {
+      "order": 25,
+      "indent": 5,
+      "cells": [
+        "- Nguyên tắc ghi nhận và phương pháp khấu hao TSCĐ, TSCĐ thuê tài chính,"
+      ]
+    },
+    {
+      "order": 26,
+      "indent": 0,
+      "cells": ["bất động sản đầu tư:"]
+    },
+    {
+      "order": 27,
+      "indent": 5,
+      "cells": ["- Nguyên tắc kế toán nợ phải trả."]
+    },
+    {
+      "order": 28,
+      "indent": 5,
+      "cells": ["- Nguyên tắc ghi nhận và vốn hóa các khoản chi phí đi vay."]
+    },
+    {
+      "order": 29,
+      "indent": 4,
+      "cells": ["- Nguyên tắc ghi nhận vốn chủ sở hữu."]
+    },
+    {
+      "order": 30,
+      "indent": 4,
+      "cells": ["- Nguyên tắc và phương pháp ghi nhận doanh thu."]
+    },
+    {
+      "order": 31,
+      "indent": 4,
+      "cells": ["- Nguyên tắc kế toán chi phí."]
+    },
+    {
+      "order": 32,
+      "indent": 4,
+      "cells": [
+        "V. Thông tin bổ sung cho các khoản mục trình bày trong Báo cáo tình"
+      ]
+    },
+    {
+      "order": 33,
+      "indent": 0,
+      "cells": ["hình tài chính"]
+    },
+    {
+      "order": 34,
+      "indent": 63,
+      "cells": ["Đơn vị tính:......"]
+    },
+    {
+      "order": 35,
+      "indent": 4,
+      "cells": ["1. Tiền và tương đương tiền", "Cuối năm", "Đầu năm"]
+    },
+    {
+      "order": 36,
+      "indent": 4,
+      "cells": ["- Tiền mặt", "...", "..."]
+    },
+    {
+      "order": 37,
+      "indent": 4,
+      "cells": ["- Tiền gửi ngân hàng không kỳ hạn", "...", "..."]
+    },
+    {
+      "order": 38,
+      "indent": 4,
+      "cells": ["- Tương đương tiền", "...", "..."]
+    },
+    {
+      "order": 39,
+      "indent": 29,
+      "cells": ["Cộng", "...", "..."]
+    },
+    {
+      "order": 40,
+      "indent": 4,
+      "cells": ["2. Các khoản đầu tư tài chính", "Cuối năm", "Đầu năm"]
+    },
+    {
+      "order": 41,
+      "indent": 4,
+      "cells": ["a) Chứng khoán kinh doanh", "...", "..."]
+    },
+    {
+      "order": 42,
+      "indent": 4,
+      "cells": ["- Tổng giá trị cổ phiếu;", "...", "..."]
+    },
+    {
+      "order": 43,
+      "indent": 4,
+      "cells": ["- Tổng giá trị trái phiếu;", "...", "..."]
+    },
+    {
+      "order": 44,
+      "indent": 4,
+      "cells": ["- Các loại chứng khoán khác;", "...", "..."]
+    },
+    {
+      "order": 45,
+      "indent": 4,
+      "cells": ["b) Đầu tư nắm giữ đến ngày đáo hạn"]
+    },
+    {
+      "order": 46,
+      "indent": 4,
+      "cells": ["- Tiền gửi có kỳ hạn", "...", "..."]
+    },
+    {
+      "order": 47,
+      "indent": 4,
+      "cells": ["- Các khoản đầu tư khác nắm giữ đến ngày đáo hạn"]
+    },
+    {
+      "order": 48,
+      "indent": 4,
+      "cells": ["c) Đầu tư góp vốn vào đơn vị khác", "...", "..."]
+    },
+    {
+      "order": 49,
+      "indent": 4,
+      "cells": ["3. Các khoản phải thu", "Cuối năm", "Đầu năm"]
+    },
+    {
+      "order": 50,
+      "indent": 4,
+      "cells": ["a) Phải thu của khách hàng"]
+    },
+    {
+      "order": 51,
+      "indent": 4,
+      "cells": ["Trong đó: Phải thu của các bên liên quan", "...", "..."]
+    },
+    {
+      "order": 52,
+      "indent": 4,
+      "cells": ["b) Trả trước cho người bán"]
+    },
+    {
+      "order": 53,
+      "indent": 4,
+      "cells": ["Trong đó: Trả trước cho các bên liên quan", "...", "..."]
+    },
+    {
+      "order": 54,
+      "indent": 4,
+      "cells": ["c) Phải thu khác (Chi tiết theo yêu cầu quản lý):"]
+    },
+    {
+      "order": 55,
+      "indent": 4,
+      "cells": ["- Phải thu về cho vay", "...", "..."]
+    },
+    {
+      "order": 56,
+      "indent": 4,
+      "cells": ["- Tạm ứng", "...", "..."]
+    },
+    {
+      "order": 57,
+      "indent": 4,
+      "cells": ["- Phải thu nội bộ khác", "...", "..."]
+    },
+    {
+      "order": 58,
+      "indent": 4,
+      "cells": ["- Phải thu khác", "...", "..."]
+    },
+    {
+      "order": 59,
+      "indent": 4,
+      "cells": ["d) Tài sản thiếu chờ xử lý"]
+    },
+    {
+      "order": 60,
+      "indent": 4,
+      "cells": ["- Tiền;", "...", "..."]
+    },
+    {
+      "order": 61,
+      "indent": 4,
+      "cells": ["- Hàng tồn kho;", "...", "..."]
+    },
+    {
+      "order": 62,
+      "indent": 4,
+      "cells": ["- TSCĐ;", "...", "..."]
+    },
+    {
+      "order": 63,
+      "indent": 4,
+      "cells": ["- Tài sản khác.", "...", "..."]
+    },
+    {
+      "order": 64,
+      "indent": 4,
+      "cells": [
+        "đ) Nợ xấu (Tổng giá trị các khoản phải thu, cho vay",
+        "...",
+        "..."
+      ]
+    },
+    {
+      "order": 65,
+      "indent": 0,
+      "cells": ["quá hạn thanh toán hoặc chưa quá hạn nhưng khó có"]
+    },
+    {
+      "order": 66,
+      "indent": 0,
+      "cells": ["khả năng thu hồi)"]
+    },
+    {
+      "order": 67,
+      "indent": 4,
+      "cells": ["4. Hàng tồn kho", "Cuối năm", "Đầu năm"]
+    },
+    {
+      "order": 68,
+      "indent": 4,
+      "cells": ["- Hàng đang đi trên đường;", "...", "..."]
+    },
+    {
+      "order": 69,
+      "indent": 4,
+      "cells": ["- Nguyên liệu, vật liệu;", "...", "..."]
+    },
+    {
+      "order": 70,
+      "indent": 4,
+      "cells": ["- Công cụ, dụng cụ;", "...", "..."]
+    },
+    {
+      "order": 71,
+      "indent": 4,
+      "cells": ["- Chi phí sản xuất kinh doanh dở dang;", "...", "..."]
+    },
+    {
+      "order": 72,
+      "indent": 4,
+      "cells": ["- Thành phẩm;", "...", "..."]
+    },
+    {
+      "order": 73,
+      "indent": 4,
+      "cells": ["- Hàng hóa;", "...", "..."]
+    },
+    {
+      "order": 74,
+      "indent": 4,
+      "cells": ["- Hàng gửi bán;", "...", "..."]
+    },
+    {
+      "order": 75,
+      "indent": 29,
+      "cells": ["Cộng", "...", "..."]
+    },
+    {
+      "order": 76,
+      "indent": 4,
+      "cells": ["Trong đó:"]
+    },
+    {
+      "order": 77,
+      "indent": 4,
+      "cells": [
+        "- Giá trị hàng tồn kho ứ đọng, kém, mất phẩm chất",
+        "...",
+        "..."
+      ]
+    },
+    {
+      "order": 78,
+      "indent": 0,
+      "cells": ["không có khả năng tiêu thụ;"]
+    },
+    {
+      "order": 79,
+      "indent": 4,
+      "cells": [
+        "- Giá trị hàng tồn kho dùng để thế chấp, cầm cố bảo",
+        "...",
+        "..."
+      ]
+    },
+    {
+      "order": 80,
+      "indent": 0,
+      "cells": ["đảm các khoản nợ phải trả;"]
+    },
+    {
+      "order": 81,
+      "indent": 4,
+      "cells": [
+        "- Nguyên nhân và hướng xử lý đối với hàng tồn kho ứ đọng, kém, mất phẩm chất."
+      ]
+    },
+    {
+      "order": 82,
+      "indent": 4,
+      "cells": [
+        "- Lý do dẫn đến việc trích lập thêm hoặc hoàn nhập dự phòng giảm giá hàng"
+      ]
+    },
+    {
+      "order": 83,
+      "indent": 0,
+      "cells": ["tồn kho."]
+    },
+    {
+      "order": 84,
+      "indent": 4,
+      "cells": [
+        "5. Tăng, giảm tài sản cố định và bất động sản đầu tư (Chi tiết từng loại tài sản"
+      ]
+    },
+    {
+      "order": 85,
+      "indent": 0,
+      "cells": ["theo yêu cầu quản lý của doanh nghiệp):"]
+    },
+    {
+      "order": 86,
+      "indent": 41,
+      "cells": ["Số dư", "Tăng", "Giảm", "Số dư"]
+    },
+    {
+      "order": 87,
+      "indent": 11,
+      "cells": ["Khoản mục"]
+    },
+    {
+      "order": 88,
+      "indent": 40,
+      "cells": ["đầu năm trong năm trong năm cuối năm"]
+    },
+    {
+      "order": 89,
+      "indent": 0,
+      "cells": ["- Giá trị còn lại TSCĐ hữu hình"]
+    },
+    {
+      "order": 90,
+      "indent": 0,
+      "cells": ["- Giá trị còn lại TSCĐ vô hình"]
+    },
+    {
+      "order": 91,
+      "indent": 0,
+      "cells": ["- Giá trị còn lại TSCĐ thuê tài chính"]
+    },
+    {
+      "order": 92,
+      "indent": 0,
+      "cells": ["- Giá trị còn lại BĐSĐT"]
+    },
+    {
+      "order": 93,
+      "indent": 4,
+      "cells": [
+        "- Giá trị còn lại cuối kỳ của TSCĐ, BĐSĐT dùng để thế chấp, cầm cố đảm bảo"
+      ]
+    },
+    {
+      "order": 94,
+      "indent": 0,
+      "cells": ["khoản vay;"]
+    },
+    {
+      "order": 95,
+      "indent": 4,
+      "cells": ["- Giá trị còn lại cuối kỳ của TSCĐ cuối kỳ chờ thanh lý;"]
+    },
+    {
+      "order": 96,
+      "indent": 4,
+      "cells": ["- Thuyết minh số liệu và giải trình khác."]
+    },
+    {
+      "order": 97,
+      "indent": 4,
+      "cells": [
+        "6. Vay và nợ thuê tài chính",
+        "Cuối năm",
+        "Trong năm",
+        "Đầu năm"
+      ]
+    },
+    {
+      "order": 98,
+      "indent": 55,
+      "cells": ["Tăng Giảm"]
+    },
+    {
+      "order": 99,
+      "indent": 4,
+      "cells": ["a) Vay", "...", "...", "...", "..."]
+    },
+    {
+      "order": 100,
+      "indent": 4,
+      "cells": [
+        "Trong đó: Vay từ các bên liên quan",
+        "...",
+        "...",
+        "...",
+        "..."
+      ]
+    },
+    {
+      "order": 101,
+      "indent": 4,
+      "cells": [
+        "b) Các khoản nợ gốc thuê tài chính",
+        "...",
+        "...",
+        "...",
+        "..."
+      ]
+    },
+    {
+      "order": 102,
+      "indent": 4,
+      "cells": ["Trong đó: Nợ thuê tài chính từ các", "...", "...", "... ..."]
+    },
+    {
+      "order": 103,
+      "indent": 0,
+      "cells": ["bên liên quan"]
+    },
+    {
+      "order": 104,
+      "indent": 21,
+      "cells": ["Cộng", "...", "...", "...", "..."]
+    },
+    {
+      "order": 105,
+      "indent": 2,
+      "cells": ["7. Các khoản phải trả", "Cuối năm", "Đầu năm"]
+    },
+    {
+      "order": 106,
+      "indent": 2,
+      "cells": ["a) Phải trả người bán", "...", "..."]
+    },
+    {
+      "order": 107,
+      "indent": 2,
+      "cells": ["Trong đó: Phải trả các bên liên quan"]
+    },
+    {
+      "order": 108,
+      "indent": 2,
+      "cells": ["b) Người mua trả tiền trước"]
+    },
+    {
+      "order": 109,
+      "indent": 2,
+      "cells": ["Trong đó: Nhận trước của các bên liên quan", "...", "..."]
+    },
+    {
+      "order": 110,
+      "indent": 2,
+      "cells": ["c) Phải trả khác (Chi tiết theo yêu cầu quản lý):"]
+    },
+    {
+      "order": 111,
+      "indent": 2,
+      "cells": ["- Chi phí phải trả", "...", "..."]
+    },
+    {
+      "order": 112,
+      "indent": 2,
+      "cells": ["- Phải trả nội bộ khác", "...", "..."]
+    },
+    {
+      "order": 113,
+      "indent": 2,
+      "cells": ["- Phải trả, phải nộp khác", "...", "..."]
+    },
+    {
+      "order": 114,
+      "indent": 2,
+      "cells": ["+ Tài sản thừa chờ xử lý", "...", "..."]
+    },
+    {
+      "order": 115,
+      "indent": 2,
+      "cells": ["+ Các khoản phải nộp theo lương", "...", "..."]
+    },
+    {
+      "order": 116,
+      "indent": 2,
+      "cells": ["+ Các khoản khác", "...", "..."]
+    },
+    {
+      "order": 117,
+      "indent": 2,
+      "cells": ["d) Nợ quá hạn chưa thanh toán", "...", "..."]
+    },
+    {
+      "order": 118,
+      "indent": 2,
+      "cells": [
+        "8. Thuế và các khoản phải nộp nhà nước",
+        "Đầu",
+        "Số phải",
+        "Số đã",
+        "Cuối"
+      ]
+    },
+    {
+      "order": 119,
+      "indent": 47,
+      "cells": ["năm", "nộp", "thực nộp", "năm"]
+    },
+    {
+      "order": 120,
+      "indent": 55,
+      "cells": ["trong", "trong"]
+    },
+    {
+      "order": 121,
+      "indent": 56,
+      "cells": ["năm", "năm"]
+    },
+    {
+      "order": 122,
+      "indent": 2,
+      "cells": ["(Chi tiết cho từng loại thuế)", "...", "...", "...", "..."]
+    },
+    {
+      "order": 123,
+      "indent": 20,
+      "cells": ["Cộng", "...", "...", "...", "..."]
+    },
+    {
+      "order": 124,
+      "indent": 2,
+      "cells": ["9. Dự phòng phải trả", "Cuối", "Đầu"]
+    },
+    {
+      "order": 125,
+      "indent": 67,
+      "cells": ["năm", "năm"]
+    },
+    {
+      "order": 126,
+      "indent": 2,
+      "cells": ["- Dự phòng bảo hành sản phẩm hàng hóa", "...", "..."]
+    },
+    {
+      "order": 127,
+      "indent": 2,
+      "cells": ["- Dự phòng bảo hành công trình xây dựng", "...", "..."]
+    },
+    {
+      "order": 128,
+      "indent": 2,
+      "cells": ["- Dự phòng phải trả khác", "...", "..."]
+    },
+    {
+      "order": 129,
+      "indent": 28,
+      "cells": ["Cộng", "...", "..."]
+    },
+    {
+      "order": 130,
+      "indent": 2,
+      "cells": ["10. Vốn chủ sở hữu"]
+    },
+    {
+      "order": 131,
+      "indent": 2,
+      "cells": ["a) Bảng đối chiếu biến động của vốn chủ sở hữu"]
+    },
+    {
+      "order": 132,
+      "indent": 32,
+      "cells": ["Các khoản mục thuộc vốn chủ sở hữu"]
+    },
+    {
+      "order": 133,
+      "indent": 23,
+      "cells": ["Vốn Thặng Vốn", "LNST thuế"]
+    },
+    {
+      "order": 134,
+      "indent": 45,
+      "cells": ["Cổ", "Chênh"]
+    },
+    {
+      "order": 135,
+      "indent": 5,
+      "cells": ["Chỉ tiêu", "góp của dư", "khác", "chưa phân"]
+    },
+    {
+      "order": 136,
+      "indent": 44,
+      "cells": ["phiếu", "lệch", "Cộng"]
+    },
+    {
+      "order": 137,
+      "indent": 22,
+      "cells": ["chủ sở vốn cổ của chủ", "phối và các"]
+    },
+    {
+      "order": 138,
+      "indent": 45,
+      "cells": ["quỹ", "tỷ giá"]
+    },
+    {
+      "order": 139,
+      "indent": 23,
+      "cells": ["hữu", "phần sở hữu", "quỹ"]
+    },
+    {
+      "order": 140,
+      "indent": 8,
+      "cells": ["A", "1", "2", "3", "4", "5", "6", "7"]
+    },
+    {
+      "order": 141,
+      "indent": 0,
+      "cells": ["Số dư đầu năm"]
+    },
+    {
+      "order": 142,
+      "indent": 0,
+      "cells": ["Tăng vốn trong năm"]
+    },
+    {
+      "order": 143,
+      "indent": 0,
+      "cells": ["Giảm vốn trong năm"]
+    },
+    {
+      "order": 144,
+      "indent": 0,
+      "cells": ["Số dư cuối năm"]
+    },
+    {
+      "order": 145,
+      "indent": 4,
+      "cells": [
+        "- Thuyết minh và giải trình khác về vốn chủ sở hữu (nguyên nhân biến động và"
+      ]
+    },
+    {
+      "order": 146,
+      "indent": 0,
+      "cells": ["các thông tin khác)."]
+    },
+    {
+      "order": 147,
+      "indent": 4,
+      "cells": ["11. Các khoản mục ngoài Báo cáo tình hình tài chính"]
+    },
+    {
+      "order": 148,
+      "indent": 4,
+      "cells": [
+        "a) Tài sản thuê ngoài (Chi tiết số lượng, chủng loại và các thông tin quan trọng"
+      ]
+    },
+    {
+      "order": 149,
+      "indent": 0,
+      "cells": ["khác đối với các tài sản thuê ngoài chủ yếu)"]
+    },
+    {
+      "order": 150,
+      "indent": 4,
+      "cells": [
+        "b) Tài sản nhận giữ hộ (Doanh nghiệp phải thuyết minh chi tiết về số lượng,"
+      ]
+    },
+    {
+      "order": 151,
+      "indent": 0,
+      "cells": [
+        "chủng loại, quy cách, phẩm chất của từng loại tài sản tại thời điểm cuối kỳ)."
+      ]
+    },
+    {
+      "order": 152,
+      "indent": 4,
+      "cells": ["- Vật tư hàng hóa nhận giữ hộ, gia công, nhận ủy thác."]
+    },
+    {
+      "order": 153,
+      "indent": 4,
+      "cells": ["- Hàng hóa nhận bán hộ, nhận ký gửi, nhận cầm cố, thế chấp."]
+    },
+    {
+      "order": 154,
+      "indent": 4,
+      "cells": [
+        "c) Ngoại tệ các loại: (Thuyết minh chi tiết số lượng từng loại nguyên tệ)."
+      ]
+    },
+    {
+      "order": 155,
+      "indent": 4,
+      "cells": ["d) Nợ khó đòi đã xử lý."]
+    },
+    {
+      "order": 156,
+      "indent": 4,
+      "cells": [
+        "đ) Thông tin về các khoản tiền phạt, phải thu về lãi trả chậm,... phát sinh từ các"
+      ]
+    },
+    {
+      "order": 157,
+      "indent": 0,
+      "cells": ["khoản nợ quá hạn nhưng không được ghi nhận doanh thu."]
+    },
+    {
+      "order": 158,
+      "indent": 4,
+      "cells": [
+        "e) Các thông tin khác về các khoản mục ngoài Báo cáo tình hình tài chính."
+      ]
+    },
+    {
+      "order": 159,
+      "indent": 4,
+      "cells": [
+        "12. Thuyết minh về các bên liên quan (danh sách các bên liên quan, giao dịch"
+      ]
+    },
+    {
+      "order": 160,
+      "indent": 0,
+      "cells": [
+        "và các thông tin khác về các bên liên quan chưa được trình bày ở các nội dung nêu trên)"
+      ]
+    },
+    {
+      "order": 161,
+      "indent": 4,
+      "cells": [
+        "13. Ngoài các nội dung đã trình bày trên, các doanh nghiệp được giải trình,"
+      ]
+    },
+    {
+      "order": 162,
+      "indent": 0,
+      "cells": ["thuyết minh các thông tin khác nếu thấy cần thiết"]
+    },
+    {
+      "order": 163,
+      "indent": 4,
+      "cells": [
+        "VI. Thông tin bổ sung cho các khoản mục trình bày trong Báo cáo kết quả"
+      ]
+    },
+    {
+      "order": 164,
+      "indent": 0,
+      "cells": ["hoạt động kinh doanh"]
+    },
+    {
+      "order": 165,
+      "indent": 66,
+      "cells": ["Đơn vị tính:............."]
+    },
+    {
+      "order": 166,
+      "indent": 5,
+      "cells": [
+        "1. Tổng doanh thu bán hàng và cung cấp dịch vụ",
+        "Năm nay",
+        "Năm trước"
+      ]
+    },
+    {
+      "order": 167,
+      "indent": 5,
+      "cells": ["a) Doanh thu"]
+    },
+    {
+      "order": 168,
+      "indent": 5,
+      "cells": ["- Doanh thu bán hàng hóa"]
+    },
+    {
+      "order": 169,
+      "indent": 5,
+      "cells": ["- Doanh thu bán thành phẩm"]
+    },
+    {
+      "order": 170,
+      "indent": 5,
+      "cells": ["- Doanh thu cung cấp dịch vụ"]
+    },
+    {
+      "order": 171,
+      "indent": 5,
+      "cells": ["- Doanh thu khác", "...", "..."]
+    },
+    {
+      "order": 172,
+      "indent": 28,
+      "cells": ["Cộng"]
+    },
+    {
+      "order": 173,
+      "indent": 5,
+      "cells": ["Trong đó: Doanh thu từ các bên liên quan (chi tiết cho"]
+    },
+    {
+      "order": 174,
+      "indent": 0,
+      "cells": ["từng đối tượng)"]
+    },
+    {
+      "order": 175,
+      "indent": 5,
+      "cells": ["b) Trường hợp ghi nhận doanh thu cho thuê tài sản"]
+    },
+    {
+      "order": 176,
+      "indent": 0,
+      "cells": ["là tổng số tiền nhận trước, doanh nghiệp phải thuyết"]
+    },
+    {
+      "order": 177,
+      "indent": 0,
+      "cells": ["minh thêm để so sánh sự khác biệt giữa việc ghi nhận"]
+    },
+    {
+      "order": 178,
+      "indent": 0,
+      "cells": ["doanh thu theo phương pháp phân bổ dần theo thời gian"]
+    },
+    {
+      "order": 179,
+      "indent": 0,
+      "cells": ["cho thuê; Khả năng suy giảm lợi nhuận và luồng tiền"]
+    },
+    {
+      "order": 180,
+      "indent": 0,
+      "cells": ["trong tương lai do đã ghi nhận doanh thu đối với toàn bộ"]
+    },
+    {
+      "order": 181,
+      "indent": 0,
+      "cells": ["số tiền nhận trước."]
+    },
+    {
+      "order": 182,
+      "indent": 4,
+      "cells": ["2. Các khoản giảm trừ doanh thu", "Năm nay", "Năm trước"]
+    },
+    {
+      "order": 183,
+      "indent": 4,
+      "cells": ["- Chiết khấu thương mại;", "...", "..."]
+    },
+    {
+      "order": 184,
+      "indent": 4,
+      "cells": ["- Giảm giá hàng bán;", "...", "..."]
+    },
+    {
+      "order": 185,
+      "indent": 4,
+      "cells": ["- Hàng bán bị trả lại.", "...", "..."]
+    },
+    {
+      "order": 186,
+      "indent": 30,
+      "cells": ["Cộng", "...", "..."]
+    },
+    {
+      "order": 187,
+      "indent": 4,
+      "cells": ["3. Giá vốn hàng bán", "Năm nay", "Năm trước"]
+    },
+    {
+      "order": 188,
+      "indent": 4,
+      "cells": ["- Giá vốn của hàng hóa đã bán;", "...", "..."]
+    },
+    {
+      "order": 189,
+      "indent": 4,
+      "cells": ["- Giá vốn của thành phẩm đã bán;", "...", "..."]
+    },
+    {
+      "order": 190,
+      "indent": 4,
+      "cells": ["- Giá vốn của dịch vụ đã cung cấp;", "...", "..."]
+    },
+    {
+      "order": 191,
+      "indent": 4,
+      "cells": ["- Giá vốn khác;", "...", "..."]
+    },
+    {
+      "order": 192,
+      "indent": 4,
+      "cells": ["- Các khoản chi phí khác được tính vào giá vốn;", "...", "..."]
+    },
+    {
+      "order": 193,
+      "indent": 4,
+      "cells": ["- Các khoản ghi giảm giá vốn hàng bán.", "...", "..."]
+    },
+    {
+      "order": 194,
+      "indent": 30,
+      "cells": ["Cộng", "...", "..."]
+    },
+    {
+      "order": 195,
+      "indent": 4,
+      "cells": ["4. Doanh thu hoạt động tài chính", "Năm nay", "Năm trước"]
+    },
+    {
+      "order": 196,
+      "indent": 4,
+      "cells": ["- Lãi tiền gửi, tiền cho vay;", "...", "..."]
+    },
+    {
+      "order": 197,
+      "indent": 4,
+      "cells": ["- Lãi bán các khoản đầu tư tài chính;", "...", "..."]
+    },
+    {
+      "order": 198,
+      "indent": 4,
+      "cells": ["- Cổ tức, lợi nhuận được chia;", "...", "..."]
+    },
+    {
+      "order": 199,
+      "indent": 4,
+      "cells": ["- Lãi chênh lệch tỷ giá;", "...", "..."]
+    },
+    {
+      "order": 200,
+      "indent": 4,
+      "cells": ["- Lãi bán hàng trả chậm, chiết khấu thanh toán;", "...", "..."]
+    },
+    {
+      "order": 201,
+      "indent": 4,
+      "cells": ["- Doanh thu hoạt động tài chính khác.", "...", "..."]
+    },
+    {
+      "order": 202,
+      "indent": 30,
+      "cells": ["Cộng", "...", "..."]
+    },
+    {
+      "order": 203,
+      "indent": 4,
+      "cells": ["5. Chi phí tài chính", "Năm nay", "Năm trước"]
+    },
+    {
+      "order": 204,
+      "indent": 4,
+      "cells": ["- Lãi tiền vay;", "...", "..."]
+    },
+    {
+      "order": 205,
+      "indent": 4,
+      "cells": ["- Chiết khấu thanh toán, lãi bán hàng trả chậm;", "...", "..."]
+    },
+    {
+      "order": 206,
+      "indent": 4,
+      "cells": ["- Lỗ do bán các khoản đầu tư tài chính;", "...", "..."]
+    },
+    {
+      "order": 207,
+      "indent": 4,
+      "cells": ["- Lỗ chênh lệch tỷ giá;", "...", "..."]
+    },
+    {
+      "order": 208,
+      "indent": 4,
+      "cells": [
+        "- Dự phòng giảm giá chứng khoán kinh doanh và tổn",
+        "...",
+        "..."
+      ]
+    },
+    {
+      "order": 209,
+      "indent": 0,
+      "cells": ["thất đầu tư vào đơn vị khác;", "...", "..."]
+    },
+    {
+      "order": 210,
+      "indent": 4,
+      "cells": ["- Chi phí tài chính khác;"]
+    },
+    {
+      "order": 211,
+      "indent": 4,
+      "cells": ["- Các khoản ghi giảm chi phí tài chính."]
+    },
+    {
+      "order": 212,
+      "indent": 4,
+      "cells": ["6. Chi phí quản lý kinh doanh", "Năm nay", "Năm trước"]
+    },
+    {
+      "order": 213,
+      "indent": 4,
+      "cells": [
+        "a) Các khoản chi phí quản lý doanh nghiệp phát sinh",
+        "...",
+        "..."
+      ]
+    },
+    {
+      "order": 214,
+      "indent": 0,
+      "cells": ["trong kỳ"]
+    },
+    {
+      "order": 215,
+      "indent": 4,
+      "cells": [
+        "b) Các khoản chi phí bán hàng phát sinh trong kỳ",
+        "...",
+        "..."
+      ]
+    },
+    {
+      "order": 216,
+      "indent": 4,
+      "cells": [
+        "c) Các khoản ghi giảm chi phí quản lý kinh doanh",
+        "...",
+        "..."
+      ]
+    },
+    {
+      "order": 217,
+      "indent": 4,
+      "cells": ["- Hoàn nhập các khoản dự phòng"]
+    },
+    {
+      "order": 218,
+      "indent": 4,
+      "cells": ["- Các khoản ghi giảm khác"]
+    },
+    {
+      "order": 219,
+      "indent": 4,
+      "cells": ["7. Thu nhập khác", "Năm nay Năm trước"]
+    },
+    {
+      "order": 220,
+      "indent": 4,
+      "cells": ["- Lãi thanh lý, nhượng bán TSCĐ;", "...", "..."]
+    },
+    {
+      "order": 221,
+      "indent": 4,
+      "cells": ["- Lãi do đánh giá lại tài sản;", "...", "..."]
+    },
+    {
+      "order": 222,
+      "indent": 4,
+      "cells": ["- Tiền phạt thu được;", "...", "..."]
+    },
+    {
+      "order": 223,
+      "indent": 4,
+      "cells": ["- Thuế được giảm, được hoàn;", "...", "..."]
+    },
+    {
+      "order": 224,
+      "indent": 4,
+      "cells": ["- Các khoản khác.", "...", "..."]
+    },
+    {
+      "order": 225,
+      "indent": 30,
+      "cells": ["Cộng", "...", "..."]
+    },
+    {
+      "order": 226,
+      "indent": 4,
+      "cells": ["8. Chi phí khác", "Năm nay Năm trước"]
+    },
+    {
+      "order": 227,
+      "indent": 4,
+      "cells": ["- Lỗ thanh lý, nhượng bán TSCĐ;", "...", "..."]
+    },
+    {
+      "order": 228,
+      "indent": 4,
+      "cells": ["- Lỗ do đánh giá lại tài sản;", "...", "..."]
+    },
+    {
+      "order": 229,
+      "indent": 4,
+      "cells": ["- Các khoản bị phạt;", "...", "..."]
+    },
+    {
+      "order": 230,
+      "indent": 4,
+      "cells": ["- Các khoản khác.", "...", "..."]
+    },
+    {
+      "order": 231,
+      "indent": 30,
+      "cells": ["Cộng", "...", "..."]
+    },
+    {
+      "order": 232,
+      "indent": 4,
+      "cells": [
+        "9. Chi phí thuế thu nhập doanh nghiệp hiện hành",
+        "Năm nay Năm trước"
+      ]
+    },
+    {
+      "order": 233,
+      "indent": 4,
+      "cells": [
+        "- Chi phí thuế thu nhập doanh nghiệp tính trên thu",
+        "...",
+        "..."
+      ]
+    },
+    {
+      "order": 234,
+      "indent": 0,
+      "cells": ["nhập chịu thuế năm hiện hành"]
+    },
+    {
+      "order": 235,
+      "indent": 4,
+      "cells": [
+        "- Điều chỉnh chi phí thuế thu nhập doanh nghiệp của",
+        "...",
+        "..."
+      ]
+    },
+    {
+      "order": 236,
+      "indent": 0,
+      "cells": ["các năm trước vào chi phí thuế thu nhập năm hiện hành"]
+    },
+    {
+      "order": 237,
+      "indent": 4,
+      "cells": [
+        "- Tổng chi phí thuế thu nhập doanh nghiệp hiện hành",
+        "...",
+        "..."
+      ]
+    },
+    {
+      "order": 238,
+      "indent": 4,
+      "cells": [
+        "VII. Thông tin bổ sung cho các khoản mục trình bày trong Báo cáo lưu"
+      ]
+    },
+    {
+      "order": 239,
+      "indent": 0,
+      "cells": ["chuyển tiền tệ"]
+    },
+    {
+      "order": 240,
+      "indent": 4,
+      "cells": [
+        "Các khoản tiền do doanh nghiệp nắm giữ nhưng không được sử dụng: Trình"
+      ]
+    },
+    {
+      "order": 241,
+      "indent": 0,
+      "cells": [
+        "bày giá trị và lý do của các khoản tiền và tương đương tiền lớn do doanh nghiệp"
+      ]
+    },
+    {
+      "order": 242,
+      "indent": 0,
+      "cells": [
+        "nắm giữ nhưng không được sử dụng do có sự hạn chế của pháp luật hoặc các ràng"
+      ]
+    },
+    {
+      "order": 243,
+      "indent": 0,
+      "cells": ["buộc khác mà doanh nghiệp phải thực hiện."]
+    },
+    {
+      "order": 244,
+      "indent": 4,
+      "cells": ["VIII. Những thông tin khác"]
+    },
+    {
+      "order": 245,
+      "indent": 4,
+      "cells": [
+        "1. Những khoản nợ tiềm tàng, khoản cam kết và những thông tin tài chính khác:..."
+      ]
+    },
+    {
+      "order": 246,
+      "indent": 4,
+      "cells": [
+        "2. Những sự kiện phát sinh sau ngày kết thúc kỳ kế toán năm:............................"
+      ]
+    },
+    {
+      "order": 247,
+      "indent": 4,
+      "cells": [
+        "3. Thông tin so sánh (những thay đổi về thông tin trong Báo cáo tài chính của"
+      ]
+    },
+    {
+      "order": 248,
+      "indent": 0,
+      "cells": [
+        "các niên độ kế toán trước):.........................................................................................."
+      ]
+    },
+    {
+      "order": 249,
+      "indent": 4,
+      "cells": [
+        "4. Thông tin về hoạt động liên tục:......................................................................."
+      ]
+    },
+    {
+      "order": 250,
+      "indent": 4,
+      "cells": [
+        "5. Những thông tin khác........................................................................................"
+      ]
+    }
+  ]
+}
