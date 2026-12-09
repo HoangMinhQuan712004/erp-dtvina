@@ -2048,3 +2048,66 @@ test('"Cách lấy số" nhóm 3: kỳ hạn của khoản vay (3411) chia mã 3
     await w.knex('gl_entries').whereIn('voucher_no', vouchers).del();
   }
 }, 600_000);
+
+test('"Cách lấy số" nhóm 3: công nợ khách hàng chia ngắn hạn / dài hạn theo ngày đến hạn từng chứng từ (mã 131, 211), B01 vẫn cân', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const balance = () =>
+    ok(w.plain, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } });
+  const at = (r: Row, code: string): number =>
+    (r.rows as Row[]).some((row) => row.referenceCode === code)
+      ? (valueOf(r, code) ?? 0)
+      : 0;
+  const base = await balance();
+  const day = `${YEAR}-12-26`;
+  // Hai hoá đơn bán chịu: 400.000 đến hạn trong 12 tháng, 200.000 đến hạn sau đó.
+  const near = await voucher(w, day, 'journalEntry', [
+    ['131', 400_000, 0, 'customer'],
+    ['511', 0, 400_000],
+  ]);
+  const far = await voucher(w, day, 'journalEntry', [
+    ['131', 200_000, 0, 'customer'],
+    ['511', 0, 200_000],
+  ]);
+  try {
+    await w
+      .knex('payment_ledger_entries')
+      .where('voucher_no', near)
+      .update({ due_date: `${YEAR + 1}-03-31` });
+    await w
+      .knex('payment_ledger_entries')
+      .where('voucher_no', far)
+      .update({ due_date: `${YEAR + 3}-03-31` });
+    const split = await balance();
+    const d = (code: string) => at(split, code) - at(base, code);
+    expect(d('ms_131')).toBe(400_000);
+    expect(d('ms_211')).toBe(200_000);
+    expect(valueOf(split, 'check_balance') ?? 0).toBe(0);
+    // Chu kỳ kinh doanh 24 tháng: hoá đơn đến hạn sau 27 tháng vẫn dài hạn; đến hạn sau 15 tháng thì là ngắn hạn.
+    await w
+      .knex('account_settings')
+      .update({ normal_operating_cycle_months: 24 });
+    const cycle = await balance();
+    expect(at(cycle, 'ms_131') - at(base, 'ms_131')).toBe(400_000);
+    expect(at(cycle, 'ms_211') - at(base, 'ms_211')).toBe(200_000);
+    await w
+      .knex('payment_ledger_entries')
+      .where('voucher_no', far)
+      .update({ due_date: `${YEAR + 2}-03-31` });
+    const longer = await balance();
+    expect(at(longer, 'ms_131') - at(base, 'ms_131')).toBe(600_000);
+    expect(at(longer, 'ms_211') - at(base, 'ms_211')).toBe(0);
+    expect(valueOf(longer, 'check_balance') ?? 0).toBe(0);
+  } finally {
+    await w
+      .knex('account_settings')
+      .update({ normal_operating_cycle_months: 12 });
+    await w
+      .knex('payment_ledger_entries')
+      .whereIn('voucher_no', [near, far])
+      .del();
+    await w.knex('gl_entries').whereIn('voucher_no', [near, far]).del();
+  }
+}, 600_000);
