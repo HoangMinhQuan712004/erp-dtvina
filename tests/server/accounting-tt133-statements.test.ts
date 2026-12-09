@@ -977,3 +977,38 @@ test('"Cách lấy số" nhóm 3: kỳ hạn chia vay 416/425 và đầu tư 123
     await w.knex('gl_entries').whereIn('voucher_no', vouchers).del();
   }
 }, 600_000);
+
+test('"Cách lấy số" nhóm 5: B03 mã 60 gồm tương đương tiền theo kỳ hạn gốc (cả hai phương pháp), mã 70 vẫn bằng mã 110 B01 và dòng kiểm bằng 0', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const base = {
+    direct: await get(w, 'b03', { method: 'direct' }),
+    indirect: await get(w, 'b03', { method: 'indirect' }),
+  };
+  const prior = await voucher(w, `${YEAR - 1}-06-30`, 'journalEntry', [
+    ['1281', 200_000, 0],
+    ['3411', 0, 200_000],
+  ]);
+  const mark = (values: Record<string, unknown>) =>
+    w.knex('accounts').where('id', w.acc['1281']).update(values);
+  try {
+    for (const method of ['direct', 'indirect'] as const) {
+      const none = await get(w, 'b03', { method });
+      expect(valueOf(none, 'ms_60') - valueOf(base[method], 'ms_60')).toBe(0);
+    }
+    await mark({ original_term_months: 3 });
+    for (const method of ['direct', 'indirect'] as const) {
+      const equivalent = await get(w, 'b03', { method });
+      expect(
+        valueOf(equivalent, 'ms_60') - valueOf(base[method], 'ms_60'),
+      ).toBe(200_000);
+      expect(valueOf(equivalent, 'check_cash')).toBe(0);
+    }
+  } finally {
+    await mark({ original_term_months: null });
+    await w.knex('payment_ledger_entries').where('voucher_no', prior).del();
+    await w.knex('gl_entries').where('voucher_no', prior).del();
+  }
+}, 600_000);

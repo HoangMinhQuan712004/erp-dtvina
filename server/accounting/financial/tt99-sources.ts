@@ -125,7 +125,8 @@ async function partySplit(
         const party = `${str(row.party_type)}\u0000${str(row.party)}`;
         const voucher = `${str(row.against_voucher_type)}\u0000${str(row.against_voucher_no)}`;
         let vouchers = parties.get(party);
-        if (!vouchers) parties.set(party, (vouchers = new Map()));
+        if (!vouchers)
+          parties.set(party, (vouchers = new Map<string, Item[]>()));
         let items = vouchers.get(voucher);
         if (!items) vouchers.set(voucher, (items = []));
         items.push({
@@ -403,6 +404,8 @@ const balanceBySideSchema = z.object({
   netCategories: categoryList.optional(),
   /** The term of the pair this row is a line of. */
   term: termSchema.optional(),
+  /** `opening`: the balance at the day before the period starts (B03 code 60 is code 110 of B01 at that day). */
+  at: z.enum(['closing', 'opening']).default('closing'),
 });
 export const balanceBySide: CustomSource<z.infer<typeof balanceBySideSchema>> =
   {
@@ -412,7 +415,7 @@ export const balanceBySide: CustomSource<z.infer<typeof balanceBySideSchema>> =
       env.balances('closing', 'dropExceptHeads').catch(() => undefined);
     },
     async compute(env, params) {
-      const read = await env.balances('closing', 'dropExceptHeads');
+      const read = await env.balances(params.at, 'dropExceptHeads');
       const skipped = new Set(
         params.excludeAccounts
           ? byNumber(env, params.excludeAccounts).map((a) => a.id)
@@ -451,6 +454,8 @@ export const balanceBySide: CustomSource<z.infer<typeof balanceBySideSchema>> =
       });
       const out: Record<string, SourceValue> = {};
       for (const column of env.columns) {
+        const asAt =
+          params.at === 'opening' ? dayBefore(column.from) : column.to;
         let total = 0;
         const sideOf = (
           id: string,
@@ -494,7 +499,7 @@ export const balanceBySide: CustomSource<z.infer<typeof balanceBySideSchema>> =
               term,
               account,
               balance,
-              column.to,
+              asAt,
               netOf,
             );
             if (found !== 'equivalent') total += balance;
@@ -509,7 +514,7 @@ export const balanceBySide: CustomSource<z.infer<typeof balanceBySideSchema>> =
             term,
             account,
             balance,
-            column.to,
+            asAt,
             netOf,
           );
           if (shares === 'skip') continue;
@@ -553,7 +558,7 @@ export const balanceBySide: CustomSource<z.infer<typeof balanceBySideSchema>> =
               params.term,
               data.provisionFor,
               balance,
-              column.to,
+              asAt,
               netOf,
             );
             if (shares) total -= long ? shares.long : shares.short;

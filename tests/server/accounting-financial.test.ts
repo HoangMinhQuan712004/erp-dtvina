@@ -2111,3 +2111,49 @@ test('"Cách lấy số" nhóm 3: công nợ khách hàng chia ngắn hạn / d�
     await w.knex('gl_entries').whereIn('voucher_no', [near, far]).del();
   }
 }, 600_000);
+
+test('"Cách lấy số" nhóm 5: B03 mã 60 bằng mã 110 của B01 tại ngày trước kỳ, gồm tương đương tiền theo kỳ hạn gốc (cả hai phương pháp), mã 70 vẫn khớp', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const cash = (method: 'direct' | 'indirect') =>
+    ok(w.plain, 'tt99/b03', { method, filters: FISCAL });
+  const base = {
+    direct: await cash('direct'),
+    indirect: await cash('indirect'),
+  };
+  const prior = await voucher(w, `${YEAR - 1}-06-30`, 'journalEntry', [
+    ['1281', 200_000, 0],
+    ['3411', 0, 200_000],
+  ]);
+  const mark = (values: Record<string, unknown>) =>
+    w.knex('accounts').where('id', w.acc['1281']).update(values);
+  try {
+    for (const method of ['direct', 'indirect'] as const) {
+      // Without an original term the deposit is not cash: code 60 is unchanged.
+      const none = await cash(method);
+      expect(
+        (valueOf(none, 'ms_60') ?? 0) - (valueOf(base[method], 'ms_60') ?? 0),
+      ).toBe(0);
+    }
+    await mark({ original_term_months: 3 });
+    for (const method of ['direct', 'indirect'] as const) {
+      const equivalent = await cash(method);
+      expect(
+        (valueOf(equivalent, 'ms_60') ?? 0) -
+          (valueOf(base[method], 'ms_60') ?? 0),
+      ).toBe(200_000);
+      expect(valueOf(equivalent, 'check_cash') ?? 0).toBe(0);
+    }
+    // The B01 of the day before the period shows the same figure in code 110.
+    const b01 = await ok(w.plain, 'tt99/b01', {
+      filters: { ...FISCAL, asAt: `${YEAR - 1}-12-31`, compareWith: 'none' },
+    });
+    expect(valueOf(b01, 'ms_110')).toBe(valueOf(await cash('direct'), 'ms_60'));
+  } finally {
+    await mark({ original_term_months: null });
+    await w.knex('payment_ledger_entries').where('voucher_no', prior).del();
+    await w.knex('gl_entries').where('voucher_no', prior).del();
+  }
+}, 600_000);
