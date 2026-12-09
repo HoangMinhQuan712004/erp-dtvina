@@ -144,11 +144,10 @@ function periodOf(
       titles?.cur ??
       (first && columnLabels?.[first.key]) ??
       readableLabel(first?.label ?? ''),
-    prevLabel: second
-      ? (titles?.prev ??
-        columnLabels?.[second.key] ??
-        readableLabel(second.label))
-      : '',
+    // A form's second title is printed even when the report was asked without a second column (no comparison): the heading is the circular's.
+    prevLabel:
+      titles?.prev ??
+      (second ? (columnLabels?.[second.key] ?? readableLabel(second.label)) : ''),
     startText: asAt ? end : start,
     endText: end,
     // "Tại ngày" for a statement of a day (the balance sheet), "Từ ngày … đến ngày …" for one of a period.

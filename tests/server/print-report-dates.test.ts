@@ -54,6 +54,13 @@ describe('printed statements carry no database dates', () => {
     expect(tt99ColumnTitles('b01', 'previousPeriod').prev).toBe('Số đầu năm');
   });
 
+  it('prints the form\'s second title even when the report has one column only', () => {
+    const one = asAt.slice(0, 1);
+    const data = tt99Data(statement(one, rows), 'indirect', 'b01') as { period: { curLabel: string; prevLabel: string } };
+    expect(data.period.prevLabel).toBe('Số đầu năm');
+    expect(data.period.curLabel).toBe('Số cuối năm');
+  });
+
   it('gives no ISO date in the data of B01, B02, B03 or a tree report', () => {
     const datas = [
       tt99Data(statement(asAt, rows), 'indirect', 'b01'),

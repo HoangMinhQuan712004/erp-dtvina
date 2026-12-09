@@ -3,8 +3,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 // The flow of the financial statements (B16 part 1, screens), against the running application. It makes a prepared report of its
 // own and takes it away at the end (deleted through the API):
-//   1  B01 of the current year: the warning that it does not balance names account 33882 with its amount; the account's link opens
-//      the general ledger; the way back shows the warning again.
+//   1  B01 of the current year shows its two totals (since 2026-12-09 there is no temporary account 33882: Circular 99 has none, the
+//      opening tool uses 3388, which sits inside line 320, so B01 carries no "does not balance" warning of its own).
 //   2  A prepared report queued through the API (the 413 box does it in the browser, see accounting-p3-flows); "Lần chạy báo cáo"
 //      shows it done and the row's menu offers "Mở", "Chạy lại" and "Xoá" and nothing else (no "Chốt", no "So sánh"); "Chạy lại"
 //      makes a second one.
