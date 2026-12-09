@@ -1217,10 +1217,9 @@ test('the seeded categories and report templates are named by their name field, 
 });
 
 // The 16 accounts whose "kết cấu và nội dung phản ánh" gives one side only (fixtures/circulars/tt99/accounts.json, `balanceMustBe`; the
-// chart sets `balance_must_be`). B01 has a line for that side only (codes 133, 214, 135, 215 take "số dư Nợ"; 312, 332 and the like take
-// "số dư Có"), so the opposite side must never be posted: the posting refuses it (below). 3387 is not one of them: Tài khoản 338 "có thể có
-// số dư bên Nợ" (Công báo 1571 + 1572, tr. 15), B01 guidance of 135 and 215 takes the debit of 338 whole, and B01 has no line for the debit
-// of 3387 (category TT99-319 reads Có only). That gap is reported to the owner; it is the only account left in the list below.
+// chart sets `balance_must_be`). B01 has a line for that side only, so the posting refuses the opposite side (below). 3387 is not one of
+// them: Tài khoản 338 "có thể có số dư bên Nợ" (Công báo 1571 + 1572, tr. 15) and B01 code 135 takes "số dư Nợ chi tiết" of every
+// detail account of 338, 3387 included (category TT99-319 is in the row), so its debit balance keeps B01 balanced and sits at code 135.
 const ONE_SIDED = (
   JSON.parse(
     readFileSync(
@@ -1232,7 +1231,6 @@ const ONE_SIDED = (
     ),
   ) as { balanceMustBe: { rows: { number: string; side: string }[] } }
 ).balanceMustBe.rows;
-const NO_OPPOSITE_LINE = ['3387 debit'];
 
 test('the 16 accounts the circular gives one side only cannot receive the opposite side (posting refuses it)', async ({
   app,
@@ -1279,7 +1277,20 @@ test('the 16 accounts the circular gives one side only cannot receive the opposi
   expect(wrong).toEqual([]);
 }, 600_000);
 
-test('B01 stays balanced (280 = 440) when any ledger account of the chart carries a balance on a side it may carry, except the ones the circular has no line for', async ({
+test('B01: a debit balance on 3387 (a detail account of 338) is at code 135 and 280 = 440 still holds', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  const sheet = async () => ok(w.plain, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } });
+  const before = await sheet();
+  await voucher(w, `${YEAR}-12-15`, 'journalEntry', [['3387', 1_000, 0], ['111', 0, 1_000]]);
+  const after = await sheet();
+  expect(valueOf(after, 'ms_135')).toBe((valueOf(before, 'ms_135') ?? 0) + 1_000);
+  expect((valueOf(after, 'ms_280') ?? 0) - (valueOf(after, 'ms_440') ?? 0)).toBe(
+    (valueOf(before, 'ms_280') ?? 0) - (valueOf(before, 'ms_440') ?? 0),
+  );
+  await voucher(w, `${YEAR}-12-15`, 'journalEntry', [['3387', 0, 1_000], ['111', 1_000, 0]]);
+}, 600_000);
+
+test('B01 stays balanced (280 = 440) when any ledger account of the chart carries a balance on a side it may carry', async ({
   app,
   testApp,
 }) => {
@@ -1314,5 +1325,5 @@ test('B01 stays balanced (280 = 440) when any ledger account of the chart carrie
       await voucher(w, `${YEAR}-12-15`, 'journalEntry', back);
     }
   }
-  expect(failures).toEqual(NO_OPPOSITE_LINE);
+  expect(failures).toEqual([]);
 }, 600_000);

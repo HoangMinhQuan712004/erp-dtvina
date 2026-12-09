@@ -234,7 +234,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-135 Phải thu khác","TT99-315 Phải trả người lao động","TT99-320 Phải trả, phải nộp khác"],"side":"debit"}}',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-135 Phải thu khác","TT99-315 Phải trả người lao động","TT99-319 Doanh thu chờ phân bổ","TT99-320 Phải trả, phải nộp khác"],"side":"debit"}}',
       },
       {
         referenceCode: 'ms_136',
