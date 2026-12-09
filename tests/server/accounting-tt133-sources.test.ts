@@ -20,8 +20,10 @@ test('every tt99 source has an fs twin that is the same code with the same schem
   const registry = createSourceRegistry();
   for (const source of TT99_SOURCES) registry.add(source);
   for (const source of FS_SOURCES) registry.add(source);
-  expect(registry.names().filter((n) => n.startsWith('tt99.'))).toHaveLength(9);
-  expect(registry.names().filter((n) => n.startsWith('fs.'))).toHaveLength(9);
+  expect(registry.names().filter((n) => n.startsWith('tt99.'))).toHaveLength(
+    12,
+  );
+  expect(registry.names().filter((n) => n.startsWith('fs.'))).toHaveLength(12);
   for (const old of TT99_SOURCES) {
     const twin = registry.get(old.name.replace('tt99.', 'fs.'))!;
     expect(twin).toBeTruthy();

@@ -2072,6 +2072,12 @@ test('"Cách lấy số" nhóm 3: công nợ khách hàng chia ngắn hạn / d�
     ['511', 0, 200_000],
   ]);
   try {
+    // A party of its own: the claims of one party are settled against its credits, and earlier tests leave credits on the shared customer.
+    for (const table of ['payment_ledger_entries', 'gl_entries'])
+      await w
+        .knex(table)
+        .whereIn('voucher_no', [near, far])
+        .update({ party: 'lay-so-party-g3' });
     await w
       .knex('payment_ledger_entries')
       .where('voucher_no', near)
