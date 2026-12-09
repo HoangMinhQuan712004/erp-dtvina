@@ -102,7 +102,7 @@ Accumulated Depreciation (2141, 2142, 2143, 2147, 215122), Capital Work in Progr
 - B02: mã 21 "Lãi/lỗ của hoạt động bán, thanh lý bất động sản đầu tư" và mã 24 "Trong đó: Chi phí đi vay" (thông tư lấy từ chi tiết của 635 và từ 511, 632 của hoạt động BĐSĐT); cả hai luôn bằng 0 vì không tài khoản nào mang nhóm đó.
 - B03 gián tiếp: mã 03, 06, 12 và 60 (dòng 60 cần nhóm 112 "tương đương tiền", cũng rỗng ở trực tiếp).
 
-Ngoài ra script in "tín hiệu cho người rà": tài khoản mà hướng dẫn lập nêu nhưng nhóm erp2 không cộng, và ngược lại (B01 25 dòng, B03 khoảng 15 dòng). Đó là phép so cơ học tài khoản nêu trong văn xuôi với tài khoản trong nhóm; nó không phân biệt bên Nợ hay Có, và hay trùng với việc tách kỳ hạn, nên mỗi dòng cần kế toán đọc hướng dẫn rồi kết luận. Chưa kết luận sai hay đúng.
+Ngoài ra script in "tín hiệu cho người rà": tài khoản mà hướng dẫn lập nêu nhưng nhóm erp2 không cộng, và ngược lại. Đó là phép so cơ học tài khoản nêu trong văn xuôi với tài khoản trong nhóm. Từ 2026-12-10 mỗi tín hiệu có một phán quyết kèm lý do trong `tests/fixtures/circulars/tt99/howto-verdicts.json` (TT133: `tests/fixtures/circulars/tt133/howto-verdicts.json`); `--strict` đỏ khi thiếu phán quyết, khi phán quyết là `lệch` hoặc khi phán quyết không còn tín hiệu. Cách lấy số từng chỉ tiêu và các điểm còn ghi "chủ đích" nằm ở `cach-lay-so.md` mục 7.
 
 ## 4. B01-DN (Phụ lục IV mục 1, trang tệp PDF 602 đến 606; hướng dẫn lập trang tệp 688 đến 721)
 
@@ -158,7 +158,7 @@ Thừa: B03 gián tiếp 5 dòng trợ giúp ẩn, `cash_unclassified` "Chưa ph
 
 Dấu (_) và phụ đề: thông tư ghi "(Theo phương pháp trực tiếp) (_)" và "(Theo phương pháp gián tiếp) (*)".
 
-Quy tắc dòng tiền trực tiếp (`FLOW_RULES` trong `tt99-sources.ts`, đối chiếu máy với hướng dẫn 4.1 đến 4.4): chỉ là tín hiệu. Các điểm đáng kế toán xem: mã 01 erp2 thêm đối ứng 3387, 337 mà hướng dẫn không nêu; 02 thiếu 331 so với hướng dẫn; 04 hướng dẫn nêu 335 và 341; 06 hướng dẫn nêu 333, erp2 thêm một loạt tài khoản (1388, 3381 đến 3386, 33881, 344, 3531 đến 3534, 3561, 3562); 21, 25, 26, 33, 34: hướng dẫn nêu đối ứng 331, 131, 171, 41112, 242, 3411 mà quy tắc không có. 5 dòng gián tiếp (04 đến 07) lấy qua quy tắc khác nên so cùng bảng này chưa nói được gì.
+Quy tắc dòng tiền trực tiếp (`FLOW_RULES` trong `flow-profiles.ts`, đối chiếu máy với hướng dẫn 4.1 đến 4.4): các điểm đã đưa kế toán xem (mã 01 thêm đối ứng 3387, 337; 02 thiếu 331; 04 nêu 335 và 341; 06 nêu 333; 21, 25, 26, 33, 34 nêu 331, 131, 171, 41112, 242, 3411) đã xử lý ở giai đoạn B của `cach-lay-so.md`: vai trò dòng tiền và cờ nợ trên tài khoản chi tiết, 331 và 131 của giao dịch đầu tư đọc theo hoá đơn, tài khoản không có quy tắc rơi vào mã thu khác hoặc chi khác. Mỗi điểm còn lại có phán quyết trong `howto-verdicts.json`.
 
 ## 7. Mẫu in (`server/print/templates/*.docx`, `scripts/print/build-templates.ts`)
 

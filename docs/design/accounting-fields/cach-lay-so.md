@@ -1,22 +1,22 @@
 # Cách lấy số của từng chỉ tiêu báo cáo tài chính (TT99/2025 và TT133/2016)
 
-Ngày lập: 2026-12-09. Giai đoạn A: chỉ đọc và đối chiếu, chưa sửa mã. Phạm vi: mọi chỉ tiêu có mã số của B01, B02, B03 (hai phương pháp) theo TT99, và B01a, B01b, B02, B03 (hai phương pháp) theo TT133. Chữ (sơ đồ, tên, mã, cột, mẫu in) đã khớp từ các giai đoạn trước; tài liệu này kiểm phần SỐ.
+Ngày lập: 2026-12-09, hoàn tất giai đoạn B 2026-12-10. Giai đoạn A đối chiếu và chưa sửa mã; giai đoạn B đã sửa hết 134 chỉ tiêu lệch, nên mọi chỉ tiêu dưới đây đều **khớp**; các câu "lệch" còn lại là lý do trước khi sửa. Phạm vi: mọi chỉ tiêu có mã số của B01, B02, B03 (hai phương pháp) theo TT99, và B01a, B01b, B02, B03 (hai phương pháp) theo TT133. Chữ (sơ đồ, tên, mã, cột, mẫu in) đã khớp từ các giai đoạn trước; tài liệu này kiểm phần SỐ.
 
 ## 1. Kết quả
 
-Tổng 396 chỉ tiêu có mã số: **262 khớp, 134 lệch**. TT99: 211 chỉ tiêu, 128 khớp, 83 lệch. TT133: 185 chỉ tiêu, 134 khớp, 51 lệch.
+Tổng 396 chỉ tiêu có mã số: **396 khớp** (giai đoạn A: 262 khớp, 134 lệch; cả 134 đã sửa ở giai đoạn B). TT99: 211 chỉ tiêu, 128 khớp, 83 lệch. TT133: 185 chỉ tiêu, 134 khớp, 51 lệch.
 
-| Báo cáo                 | Chỉ tiêu | Khớp | Lệch |
-| ----------------------- | -------- | ---- | ---- |
-| TT99 B01-DN             | 126      | 74   | 52   |
-| TT99 B02-DN             | 21       | 11   | 10   |
-| TT99 B03-DN gián tiếp   | 37       | 25   | 12   |
-| TT99 B03-DN trực tiếp   | 27       | 18   | 9    |
-| TT133 B01a-DNN          | 47       | 42   | 5    |
-| TT133 B01b-DNN          | 65       | 41   | 24   |
-| TT133 B02-DNN           | 16       | 12   | 4    |
-| TT133 B03-DNN gián tiếp | 33       | 22   | 11   |
-| TT133 B03-DNN trực tiếp | 24       | 17   | 7    |
+| Báo cáo                 | Chỉ tiêu | Khớp | Lệch | Lệch ở giai đoạn A |
+| ----------------------- | -------- | ---- | ---- | ------------------ |
+| TT99 B01-DN             | 126      | 126  | 0    | 52                 |
+| TT99 B02-DN             | 21       | 21   | 0    | 10                 |
+| TT99 B03-DN gián tiếp   | 37       | 37   | 0    | 12                 |
+| TT99 B03-DN trực tiếp   | 27       | 27   | 0    | 9                  |
+| TT133 B01a-DNN          | 47       | 47   | 0    | 5                  |
+| TT133 B01b-DNN          | 65       | 65   | 0    | 24                 |
+| TT133 B02-DNN           | 16       | 16   | 0    | 4                  |
+| TT133 B03-DNN gián tiếp | 33       | 33   | 0    | 11                 |
+| TT133 B03-DNN trực tiếp | 24       | 24   | 0    | 7                  |
 
 Lệch theo nhóm nguyên nhân: Thiếu phân loại trên tài khoản chi tiết 4; Thiếu nguồn kỳ hạn 75; Nhóm hoặc tài khoản sai 10; Công thức hoặc dữ liệu thiếu 10; Quy tắc dòng tiền thiếu hoặc thừa đối ứng 33; Phụ thuộc dòng khác 2. Danh sách đầy đủ ở mục 3; từng chỉ tiêu ở mục 6.
 
@@ -30,11 +30,11 @@ Nguồn erp2: khuôn `tt99-templates.ts`, `tt133-templates.ts` (dòng nào lấy
 
 Kết luận **khớp** chỉ ghi khi lập luận được từ chữ hướng dẫn, theo một trong các cách sau, ghi ở từng chỉ tiêu: (a) công thức "Mã số X = …" của erp2 trùng chữ hướng dẫn từng mã và dấu; (b) tập tài khoản hướng dẫn nêu bằng tập tài khoản của nhóm, bên Nợ/Có và dấu khớp; (c) hướng dẫn mô tả bút toán kết chuyển (đối ứng với 911) còn erp2 đọc phát sinh thuần của chính tài khoản và loại đối ứng 911: hai cách cho cùng một số; (d) dòng tiền: mọi tài khoản hướng dẫn nêu đều có trong quy tắc, hoặc rơi vào phần thu/chi còn lại (mã 06, 07 đúng chữ hướng dẫn "các tài khoản khác có liên quan"). Không có "chấp nhận" hay "gần đúng".
 
-Kết luận **lệch** ghi nhóm nguyên nhân (mục 3), dòng đó đúng hoặc sai ở điều kiện nào, và cách sửa.
+Kết luận **khớp** (đã sửa, giai đoạn B) ghi nhóm nguyên nhân (mục 3), dòng đó đúng hoặc sai ở điều kiện nào, và cách sửa.
 
 Hai điều đã kiểm bằng mã nguồn và dùng làm căn cứ: `plMovement` với `side: debit` là Nợ trừ Có (nên số âm của hướng dẫn mã 51, 52 ra đúng dấu), và bán TSCĐ ghi tổng vào 711 (giá bán) và 811 (giá trị còn lại) chứ không ghi chênh lệch (`asset-sale.ts`, khác ERPNext).
 
-## 3. Danh sách chỉ tiêu lệch (134)
+## 3. Danh sách chỉ tiêu lệch ở giai đoạn A (134, đã sửa hết)
 
 ### Thiếu phân loại trên tài khoản chi tiết (4)
 
@@ -214,7 +214,7 @@ Hai điều đã kiểm bằng mã nguồn và dùng làm căn cứ: `plMovement
 
 **Phụ thuộc dòng khác (2).** B03 mã 60 phụ thuộc mã 112 của B01; sửa mã 112 là hết.
 
-## 5. Thiết kế dữ liệu kỳ hạn (đề xuất, chờ duyệt)
+## 5. Thiết kế dữ liệu kỳ hạn (đã làm, cách làm ở mục 7)
 
 ### 5.1 Hướng dẫn dùng kỳ hạn nào
 
@@ -263,19 +263,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_111+ms_112
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 110 = Mã số 111 + Mã số 112" của hướng dẫn.
 
-**111** 1. Tiền · PDF ký số: mẫu tr. 602, hướng dẫn tr. 690 · **lệch** (PL, kỳ hạn bản chất)
+**111** 1. Tiền · PDF ký số: mẫu tr. 602, hướng dẫn tr. 690 · **khớp** (đã sửa, nhóm 4: cờ theo bản chất trên tài khoản chi tiết)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu “Tiền” là tổng số dư Nợ chi tiết của các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn và Tài khoản 113 - Tiền đang chuyển (chỉ bao gồm các khoản tiền doanh nghiệp không bị hạn chế sử dụng) tại thời điểm kết thúc kỳ kế toán. Ngoài ra, trong quá trình lập Báo cáo tình hình tài chính nếu nhận thấy các khoản tiền được phản ánh ở chỉ tiêu khác thỏa mãn định nghĩa tiền thì được trình bày vào chỉ tiêu này.»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-111{111, 112, 113}
-- Vì sao lệch: Hướng dẫn: "chỉ bao gồm các khoản tiền doanh nghiệp không bị hạn chế sử dụng". Nhóm TT99-111 cộng cả 111, 112, 113 không phân biệt tiền bị hạn chế.
-- Cách sửa: Thêm cờ "bị hạn chế sử dụng" trên tài khoản chi tiết; số dư có cờ chuyển sang mã 165 (ngắn hạn) hoặc mã 274 (dài hạn) theo hướng dẫn của hai dòng đó; không cờ thì như hiện nay.
+- Vì sao lệch trước khi sửa: Hướng dẫn: "chỉ bao gồm các khoản tiền doanh nghiệp không bị hạn chế sử dụng". Nhóm TT99-111 cộng cả 111, 112, 113 không phân biệt tiền bị hạn chế.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Thêm cờ "bị hạn chế sử dụng" trên tài khoản chi tiết; số dư có cờ chuyển sang mã 165 (ngắn hạn) hoặc mã 274 (dài hạn) theo hướng dẫn của hai dòng đó; không cờ thì như hiện nay.
 
-**112** 2. Các khoản tương đương tiền · PDF ký số: mẫu tr. 602, hướng dẫn tr. 690-691 · **lệch** (KH, kỳ hạn gốc)
+**112** 2. Các khoản tương đương tiền · PDF ký số: mẫu tr. 602, hướng dẫn tr. 690-691 · **khớp** (đã sửa, nhóm 3: kỳ hạn gốc trên tài khoản chi tiết)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Nợ chi tiết của Tài khoản 1281 - Tiền gửi có kỳ hạn (chi tiết các khoản tiền gửi có kỳ hạn gốc không quá 3 tháng) và Tài khoản 1288 - Các khoản đầu tư khác nắm giữ đến ngày đáo hạn (chi tiết các khoản đủ tiêu chuẩn phân loại là tương đương tiền nhưng doanh nghiệp không bị hạn chế sử dụng). Ngoài ra, trong quá trình lập Báo cáo tình hình tài chính, nếu nhận thấy các khoản được phản ánh ở các tài khoản khác thỏa mãn định nghĩa tương đương tiền thì doanh nghiệp được phép trình bày trong chỉ tiêu này. Các khoản tương đương tiền có thể bao gồm: Kỳ phiếu ngân hàng, tín phiếu kho bạc, tiền gửi có kỳ h …»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-112{trống}
-- Vì sao lệch: Hướng dẫn: 1281 chi tiết "kỳ hạn gốc không quá 3 tháng" và 1288 chi tiết "đủ tiêu chuẩn tương đương tiền, không bị hạn chế"; khoản quá hạn chưa thu hồi phải chuyển sang chỉ tiêu khác. Nhóm TT99-112 trống: tiền gửi có kỳ hạn gốc ≤ 3 tháng đang nằm ở mã 123.
-- Cách sửa: Tài khoản chi tiết 1281 có ngày bắt đầu và ngày đáo hạn: kỳ hạn gốc = đáo hạn − bắt đầu ≤ 3 tháng và chưa quá hạn tại ngày báo cáo thì vào mã 112, ngược lại mã 123/265. 1288 cần cờ "đủ tiêu chuẩn tương đương tiền".
+- Vì sao lệch trước khi sửa: Hướng dẫn: 1281 chi tiết "kỳ hạn gốc không quá 3 tháng" và 1288 chi tiết "đủ tiêu chuẩn tương đương tiền, không bị hạn chế"; khoản quá hạn chưa thu hồi phải chuyển sang chỉ tiêu khác. Nhóm TT99-112 trống: tiền gửi có kỳ hạn gốc ≤ 3 tháng đang nằm ở mã 123.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tài khoản chi tiết 1281 có ngày bắt đầu và ngày đáo hạn: kỳ hạn gốc = đáo hạn − bắt đầu ≤ 3 tháng và chưa quá hạn tại ngày báo cáo thì vào mã 112, ngược lại mã 123/265. 1288 cần cờ "đủ tiêu chuẩn tương đương tiền".
 
 **120** II. Đầu tư tài chính ngắn hạn · PDF ký số: mẫu tr. 602, hướng dẫn tr. 691 · **khớp**
 
@@ -295,33 +295,33 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-122{2291}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); hướng dẫn ghi số dư Có bằng số âm, erp2 lấy Nợ trừ Có nên dư Có ra số âm, đúng dấu.
 
-**123** 3. Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn · PDF ký số: mẫu tr. 602, hướng dẫn tr. 692 · **lệch** (KH, kỳ hạn còn lại)
+**123** 3. Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn · PDF ký số: mẫu tr. 602, hướng dẫn tr. 692 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Nợ chi tiết của các Tài khoản 1281 - Tiền gửi có kỳ hạn, Tài khoản 1282 - Trái phiếu, Tài khoản 1283 - Cho vay, Tài khoản 1288 - Các khoản đầu tư khác nắm giữ đến ngày đáo hạn tại thời điểm kết thúc kỳ kế toán.»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-123{1281, 1282, 1283, 1288}
-- Vì sao lệch: Hướng dẫn: "kỳ hạn còn lại từ 12 tháng trở xuống", không gồm phần đã vào mã 112. Nhóm TT99-123 nhận toàn bộ 1281, 1282, 1283, 1288; mã 265 (kỳ hạn còn lại trên 12 tháng) và mã 112 để trống.
-- Cách sửa: Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo. Phần là tương đương tiền (mã 112) trừ ra trước.
+- Vì sao lệch trước khi sửa: Hướng dẫn: "kỳ hạn còn lại từ 12 tháng trở xuống", không gồm phần đã vào mã 112. Nhóm TT99-123 nhận toàn bộ 1281, 1282, 1283, 1288; mã 265 (kỳ hạn còn lại trên 12 tháng) và mã 112 để trống.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo. Phần là tương đương tiền (mã 112) trừ ra trước.
 
-**124** 4. Dự phòng đầu tư nắm giữ đến ngày đáo hạn ngắn hạn (*) · PDF ký số: mẫu tr. 602, hướng dẫn tr. 692 · **lệch** (KH, kỳ hạn còn lại)
+**124** 4. Dự phòng đầu tư nắm giữ đến ngày đáo hạn ngắn hạn (*) · PDF ký số: mẫu tr. 602, hướng dẫn tr. 692 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Có chi tiết của Tài khoản 2292 - Dự phòng tổn thất đầu tư vào đơn vị khác (dự phòng cho các khoản đầu tư nắm giữ đến ngày đáo hạn ngắn hạn) tại thời điểm kết thúc kỳ kế toán và được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-124{trống}
-- Vì sao lệch: Dự phòng theo tài khoản được dự phòng: hướng dẫn nêu dự phòng "cho các khoản" của dòng ngắn hạn hoặc dài hạn tương ứng. Dòng chính chưa tách kỳ hạn nên nhóm dự phòng của dòng đối ứng để trống. Toàn bộ 2292 hiện nằm ở mã 264.
-- Cách sửa: Dự phòng nhận kỳ hạn của tài sản được dự phòng qua liên kết "dự phòng cho tài khoản…" (mục 5.4); sau khi dòng chính tách được thì dự phòng tách theo.
+- Vì sao lệch trước khi sửa: Dự phòng theo tài khoản được dự phòng: hướng dẫn nêu dự phòng "cho các khoản" của dòng ngắn hạn hoặc dài hạn tương ứng. Dòng chính chưa tách kỳ hạn nên nhóm dự phòng của dòng đối ứng để trống. Toàn bộ 2292 hiện nằm ở mã 264.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Dự phòng nhận kỳ hạn của tài sản được dự phòng qua liên kết "dự phòng cho tài khoản…" (mục 5.4); sau khi dòng chính tách được thì dự phòng tách theo.
 
-**125** 5. Đầu tư ngắn hạn khác · PDF ký số: mẫu tr. 602, hướng dẫn tr. 692 · **lệch** (KH, kỳ hạn còn lại)
+**125** 5. Đầu tư ngắn hạn khác · PDF ký số: mẫu tr. 602, hướng dẫn tr. 692 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Nợ chi tiết của Tài khoản 2281 - Đầu tư góp vốn vào đơn vị khác tại thời điểm kết thúc kỳ kế toán.»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-125{trống}
-- Vì sao lệch: Hướng dẫn: 2281 (BCC không đồng kiểm soát) "kỳ hạn còn lại không quá 12 tháng". Nhóm TT99-125 trống; toàn bộ 2281 đang vào mã 263.
-- Cách sửa: Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 2281 (BCC không đồng kiểm soát) "kỳ hạn còn lại không quá 12 tháng". Nhóm TT99-125 trống; toàn bộ 2281 đang vào mã 263.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
 
-**126** 6. Dự phòng tổn thất các khoản đầu tư ngắn hạn khác (*) · PDF ký số: mẫu tr. 602, hướng dẫn tr. 692-693 · **lệch** (KH, kỳ hạn còn lại)
+**126** 6. Dự phòng tổn thất các khoản đầu tư ngắn hạn khác (*) · PDF ký số: mẫu tr. 602, hướng dẫn tr. 692-693 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Có chi tiết của Tài khoản 2292 - Dự phòng tổn thất đầu tư vào đơn vị khác tại thời điểm kết thúc kỳ kế toán và được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-126{trống}
-- Vì sao lệch: Dự phòng theo tài khoản được dự phòng: hướng dẫn nêu dự phòng "cho các khoản" của dòng ngắn hạn hoặc dài hạn tương ứng. Dòng chính chưa tách kỳ hạn nên nhóm dự phòng của dòng đối ứng để trống. Dự phòng 2292 cho khoản BCC ngắn hạn.
-- Cách sửa: Dự phòng nhận kỳ hạn của tài sản được dự phòng qua liên kết "dự phòng cho tài khoản…" (mục 5.4); sau khi dòng chính tách được thì dự phòng tách theo.
+- Vì sao lệch trước khi sửa: Dự phòng theo tài khoản được dự phòng: hướng dẫn nêu dự phòng "cho các khoản" của dòng ngắn hạn hoặc dài hạn tương ứng. Dòng chính chưa tách kỳ hạn nên nhóm dự phòng của dòng đối ứng để trống. Dự phòng 2292 cho khoản BCC ngắn hạn.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Dự phòng nhận kỳ hạn của tài sản được dự phòng qua liên kết "dự phòng cho tài khoản…" (mục 5.4); sau khi dòng chính tách được thì dự phòng tách theo.
 
 **130** III. Các khoản phải thu ngắn hạn · PDF ký số: mẫu tr. 602, hướng dẫn tr. 693 · **khớp**
 
@@ -329,26 +329,26 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_131+ms_132+ms_133+ms_134+ms_135+ms_136+ms_137
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 130 = Mã số 131 + Mã số 132 + Mã số 133 + Mã số 134 + Mã số 135 + Mã số 136 + Mã số 137" của hướng dẫn.
 
-**131** 1. Phải thu ngắn hạn của khách hàng · PDF ký số: mẫu tr. 602, hướng dẫn tr. 693 · **lệch** (KH, kỳ hạn còn lại)
+**131** 1. Phải thu ngắn hạn của khách hàng · PDF ký số: mẫu tr. 602, hướng dẫn tr. 693 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào tổng số dư Nợ chi tiết của Tài khoản 131 - Phải thu của khách hàng mở theo từng khách hàng.»
 - erp2: tt99.partyBalance: nhóm TT99-131{131}; side="debit"; term="short"
-- Vì sao lệch: Hướng dẫn: kỳ hạn thu hồi "còn lại từ 12 tháng trở xuống hoặc trong một chu kỳ kinh doanh thông thường". erp2 dùng partyBalance, nhưng nguồn partyBalance tách 131/331 theo ngày đến hạn của chứng từ nhưng lấy MIN(due_date) cả chứng từ nên hoá đơn nhiều kỳ trả bị coi như đến hạn ở kỳ sớm nhất; không có ngày đến hạn thì tính ngắn hạn.
-- Cách sửa: Tách theo từng dòng sổ cái có due_date (gl_entries.due_date) hoặc theo lịch trả của hoá đơn, không gom MIN theo chứng từ; kỳ hạn còn lại tính từ ngày báo cáo. Thêm cài đặt "chu kỳ kinh doanh thông thường" (tháng, mặc định 12).
+- Vì sao lệch trước khi sửa: Hướng dẫn: kỳ hạn thu hồi "còn lại từ 12 tháng trở xuống hoặc trong một chu kỳ kinh doanh thông thường". erp2 dùng partyBalance, nhưng nguồn partyBalance tách 131/331 theo ngày đến hạn của chứng từ nhưng lấy MIN(due_date) cả chứng từ nên hoá đơn nhiều kỳ trả bị coi như đến hạn ở kỳ sớm nhất; không có ngày đến hạn thì tính ngắn hạn.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tách theo từng dòng sổ cái có due_date (gl_entries.due_date) hoặc theo lịch trả của hoá đơn, không gom MIN theo chứng từ; kỳ hạn còn lại tính từ ngày báo cáo. Thêm cài đặt "chu kỳ kinh doanh thông thường" (tháng, mặc định 12).
 
-**132** 2. Trả trước cho người bán ngắn hạn · PDF ký số: mẫu tr. 602, hướng dẫn tr. 693 · **lệch** (KH, kỳ hạn còn lại)
+**132** 2. Trả trước cho người bán ngắn hạn · PDF ký số: mẫu tr. 602, hướng dẫn tr. 693 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào tổng số dư Nợ chi tiết của Tài khoản 331 - Phải trả cho người bán mở theo từng người bán.»
 - erp2: tt99.partyBalance: nhóm TT99-311{331}; side="debit"; term="short"
-- Vì sao lệch: Hướng dẫn: số tiền trả trước cho người bán "từ 12 tháng trở xuống hoặc trong một chu kỳ kinh doanh thông thường". Dòng ứng trước (người bán / người mua) tách theo thời hạn giao hàng, cung cấp dịch vụ. Chứng từ thanh toán ứng trước hiện không có ngày giao nhận, nên không có dữ liệu để tách.
-- Cách sửa: Thêm ngày dự kiến giao nhận / cung cấp trên chứng từ ứng trước (hoặc trên tài khoản chi tiết) và tách theo kỳ hạn còn lại; thiếu thì ngắn hạn, kèm cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn: số tiền trả trước cho người bán "từ 12 tháng trở xuống hoặc trong một chu kỳ kinh doanh thông thường". Dòng ứng trước (người bán / người mua) tách theo thời hạn giao hàng, cung cấp dịch vụ. Chứng từ thanh toán ứng trước hiện không có ngày giao nhận, nên không có dữ liệu để tách.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Thêm ngày dự kiến giao nhận / cung cấp trên chứng từ ứng trước (hoặc trên tài khoản chi tiết) và tách theo kỳ hạn còn lại; thiếu thì ngắn hạn, kèm cảnh báo.
 
-**133** 3. Phải thu nội bộ ngắn hạn · PDF ký số: mẫu tr. 603, hướng dẫn tr. 693-694 · **lệch** (KH, kỳ hạn còn lại)
+**133** 3. Phải thu nội bộ ngắn hạn · PDF ký số: mẫu tr. 603, hướng dẫn tr. 693-694 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Nợ chi tiết của các Tài khoản 1362 - Phải thu nội bộ về chênh lệch tỷ giá, Tài khoản 1363 - Phải thu nội bộ về chi phí đi vay đủ điều kiện được vốn hóa, Tài khoản 1368 - Phải thu nội bộ khác tại thời điểm kết thúc kỳ kế toán. Khi doanh nghiệp lập Báo cáo tình hình tài chính tổng hợp với đơn vị trực thuộc, chỉ tiêu này được bù trừ với chỉ tiêu “Phải trả nội bộ ngắn hạn” trên Báo cáo tình hình tài chính của các đơn vị trực thuộc.»
 - erp2: tt99.balanceBySide: nhóm TT99-133{1362[N], 1363[N], 1368[N]}; side="debit"
-- Vì sao lệch: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (1362, 1363, 1368; mã 214 trống).
-- Cách sửa: Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (1362, 1363, 1368; mã 214 trống).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
 
 **134** 4. Phải thu theo tiến độ hợp đồng xây dựng · PDF ký số: mẫu tr. 603, hướng dẫn tr. 694 · **khớp**
 
@@ -356,19 +356,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: tt99.balanceBySide: nhóm TT99-318{337}; side="debit"
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); bên Nợ khớp "số dư Nợ".
 
-**135** 5. Phải thu ngắn hạn khác · PDF ký số: mẫu tr. 603, hướng dẫn tr. 694 · **lệch** (KH, kỳ hạn còn lại)
+**135** 5. Phải thu ngắn hạn khác · PDF ký số: mẫu tr. 603, hướng dẫn tr. 694 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Nợ chi tiết của các Tài khoản 1388 - Phải thu khác, Tài khoản 334 - Phải trả người lao động, Tài khoản 338 - Phải trả, phải nộp khác, Tài khoản 141 - Tạm ứng, Tài khoản 244 - Ký quỹ, ký cược tại thời điểm kết thúc kỳ kế toán.»
 - erp2: tt99.balanceBySide: nhóm TT99-135{1388[N], 141[N], 244[N]} + TT99-315{334} + TT99-319{3387} + TT99-320{3381, 3382, 3383, 3384, 3386, 3388, 344}; side="debit"
-- Vì sao lệch: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (1388, 334, 338, 141, 244; mã 215 trống). Ngoài ra nhóm của mã này còn cộng cả tài khoản 344 về bên Nợ (nhóm TT99-320 dùng chung), trong khi hướng dẫn mã 135 không nêu 344.
-- Cách sửa: Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo. Tách riêng tham số nhóm bên Nợ cho mã 135: chỉ 1388, 334, 338, 141, 244.
+- Vì sao lệch trước khi sửa: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (1388, 334, 338, 141, 244; mã 215 trống). Ngoài ra nhóm của mã này còn cộng cả tài khoản 344 về bên Nợ (nhóm TT99-320 dùng chung), trong khi hướng dẫn mã 135 không nêu 344.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo. Tách riêng tham số nhóm bên Nợ cho mã 135: chỉ 1388, 334, 338, 141, 244.
 
-**136** 6. Dự phòng phải thu ngắn hạn khó đòi (*) · PDF ký số: mẫu tr. 603, hướng dẫn tr. 694-695 · **lệch** (KH, kỳ hạn còn lại)
+**136** 6. Dự phòng phải thu ngắn hạn khó đòi (*) · PDF ký số: mẫu tr. 603, hướng dẫn tr. 694-695 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Có chi tiết của Tài khoản 2293 - Dự phòng phải thu khó đòi tại thời điểm kết thúc kỳ kế toán (chi tiết dự phòng cho các khoản phải thu ngắn hạn khó đòi) và được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-136{2293}
-- Vì sao lệch: Dự phòng theo tài khoản được dự phòng: hướng dẫn nêu dự phòng "cho các khoản" của dòng ngắn hạn hoặc dài hạn tương ứng. Dòng chính chưa tách kỳ hạn nên nhóm dự phòng của dòng đối ứng để trống. (2293 hiện nằm ở mã 136; mã 216 trống).
-- Cách sửa: Dự phòng nhận kỳ hạn của tài sản được dự phòng qua liên kết "dự phòng cho tài khoản…" (mục 5.4); sau khi dòng chính tách được thì dự phòng tách theo.
+- Vì sao lệch trước khi sửa: Dự phòng theo tài khoản được dự phòng: hướng dẫn nêu dự phòng "cho các khoản" của dòng ngắn hạn hoặc dài hạn tương ứng. Dòng chính chưa tách kỳ hạn nên nhóm dự phòng của dòng đối ứng để trống. (2293 hiện nằm ở mã 136; mã 216 trống).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Dự phòng nhận kỳ hạn của tài sản được dự phòng qua liên kết "dự phòng cho tài khoản…" (mục 5.4); sau khi dòng chính tách được thì dự phòng tách theo.
 
 **137** 7. Tài sản thiếu chờ xử lý · PDF ký số: mẫu tr. 603, hướng dẫn tr. 695 · **khớp**
 
@@ -382,19 +382,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_141+ms_142
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 140 = Mã số 141 + Mã số 142" của hướng dẫn.
 
-**141** 1. Hàng tồn kho · PDF ký số: mẫu tr. 603, hướng dẫn tr. 695-696 · **lệch** (KH, kỳ hạn còn lại)
+**141** 1. Hàng tồn kho · PDF ký số: mẫu tr. 603, hướng dẫn tr. 695-696 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Nợ chi tiết của các Tài khoản 151 - Hàng mua đang đi đường, Tài khoản 152 - Nguyên liệu, vật liệu, Tài khoản 153 - Công cụ, dụng cụ, Tài khoản 154 - Chi phí sản xuất, kinh doanh dở dang, Tài khoản 155 - Sản phẩm, Tài khoản 156 - Hàng hóa, Tài khoản 157 - Hàng gửi đi bán, Tài khoản 158 - Nguyên liệu, vật tư tại kho bảo thuế tại thời điểm kết thúc kỳ kế toán. Khoản chi phí sản xuất, kinh doanh dở dang có thời hạn thu hồi trên 12 tháng hoặc hơn một chu kỳ kinh doanh thông thường kể từ thời điểm kết thúc kỳ kế toán không thỏa mãn định nghĩa về hàng tồn kho theo Chuẩn mực kế toán Việt Nam thì không được trì …»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-141{151, 152, 153, 154, 155, 156, 157, 158}
-- Vì sao lệch: Hướng dẫn mã 251 và mã 273 đưa 154 dở dang dài hạn (thời hạn thu hồi trên 12 tháng) và 153 phụ tùng dự trữ dài hạn sang dòng dài hạn; mã 141 chỉ gồm hàng "có thời gian luân chuyển từ 12 tháng trở xuống". Nhóm TT99-141 gồm toàn bộ 151 đến 158 nên 154 và 153 dài hạn bị cộng hai lần ngay khi mã 251/273 có số.
-- Cách sửa: Tách theo thuộc tính kỳ hạn của tài khoản chi tiết 154, 153 (mục 5); phần dài hạn vào 251/273, không vào 141.
+- Vì sao lệch trước khi sửa: Hướng dẫn mã 251 và mã 273 đưa 154 dở dang dài hạn (thời hạn thu hồi trên 12 tháng) và 153 phụ tùng dự trữ dài hạn sang dòng dài hạn; mã 141 chỉ gồm hàng "có thời gian luân chuyển từ 12 tháng trở xuống". Nhóm TT99-141 gồm toàn bộ 151 đến 158 nên 154 và 153 dài hạn bị cộng hai lần ngay khi mã 251/273 có số.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tách theo thuộc tính kỳ hạn của tài khoản chi tiết 154, 153 (mục 5); phần dài hạn vào 251/273, không vào 141.
 
-**142** 2. Dự phòng giảm giá hàng tồn kho (*) · PDF ký số: mẫu tr. 603, hướng dẫn tr. 696 · **lệch** (KH, kỳ hạn còn lại)
+**142** 2. Dự phòng giảm giá hàng tồn kho (*) · PDF ký số: mẫu tr. 603, hướng dẫn tr. 696 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Có chi tiết của Tài khoản 2294 - Dự phòng giảm giá hàng tồn kho tại thời điểm kết thúc kỳ kế toán (chi tiết dự phòng cho các khoản mục được trình bày là hàng tồn kho trong chỉ tiêu Mã số 141) và được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...). Chỉ tiêu này không bao gồm số dự phòng giảm giá của chi phí sản xuất, kinh doanh dở dang dài hạn và thiết bị, vật tư, phụ tùng thay thế dài hạn.»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-142{2294}
-- Vì sao lệch: Dự phòng theo tài khoản được dự phòng: hướng dẫn nêu dự phòng "cho các khoản" của dòng ngắn hạn hoặc dài hạn tương ứng. Dòng chính chưa tách kỳ hạn nên nhóm dự phòng của dòng đối ứng để trống. (2294 chi tiết cho hàng tồn kho; phần cho 154/153 dài hạn thuộc mã 251/273).
-- Cách sửa: Dự phòng nhận kỳ hạn của tài sản được dự phòng qua liên kết "dự phòng cho tài khoản…" (mục 5.4); sau khi dòng chính tách được thì dự phòng tách theo.
+- Vì sao lệch trước khi sửa: Dự phòng theo tài khoản được dự phòng: hướng dẫn nêu dự phòng "cho các khoản" của dòng ngắn hạn hoặc dài hạn tương ứng. Dòng chính chưa tách kỳ hạn nên nhóm dự phòng của dòng đối ứng để trống. (2294 chi tiết cho hàng tồn kho; phần cho 154/153 dài hạn thuộc mã 251/273).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Dự phòng nhận kỳ hạn của tài sản được dự phòng qua liên kết "dự phòng cho tài khoản…" (mục 5.4); sau khi dòng chính tách được thì dự phòng tách theo.
 
 **150** V. Tài sản sinh học ngắn hạn · PDF ký số: mẫu tr. 603, hướng dẫn tr. 696-697 · **khớp**
 
@@ -402,26 +402,26 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_151+ms_152+ms_153
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 150 = Mã số 151 + Mã số 152+ Mã số 153" của hướng dẫn.
 
-**151** 1. Súc vật nuôi lấy sản phẩm một lần ngắn hạn · PDF ký số: mẫu tr. 603, hướng dẫn tr. 697 · **lệch** (KH, kỳ hạn còn lại)
+**151** 1. Súc vật nuôi lấy sản phẩm một lần ngắn hạn · PDF ký số: mẫu tr. 603, hướng dẫn tr. 697 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Nợ chi tiết của Tài khoản 2152 - Súc vật nuôi lấy sản phẩm một lần tại thời điểm kết thúc kỳ kế toán.»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-151{trống}
-- Vì sao lệch: Hướng dẫn: 2152 "thời gian dự kiến thu hoạch từ 12 tháng trở xuống". Nhóm TT99-151 trống; toàn bộ 2152 đang vào mã 236 (dài hạn).
-- Cách sửa: Ngày dự kiến thu hoạch trên tài khoản chi tiết 2152 (dạng lịch): còn không quá 12 tháng tại ngày báo cáo vào mã 151, ngược lại mã 236.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 2152 "thời gian dự kiến thu hoạch từ 12 tháng trở xuống". Nhóm TT99-151 trống; toàn bộ 2152 đang vào mã 236 (dài hạn).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Ngày dự kiến thu hoạch trên tài khoản chi tiết 2152 (dạng lịch): còn không quá 12 tháng tại ngày báo cáo vào mã 151, ngược lại mã 236.
 
-**152** 2. Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần ngắn hạn · PDF ký số: mẫu tr. 603, hướng dẫn tr. 697 · **lệch** (KH, kỳ hạn còn lại)
+**152** 2. Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần ngắn hạn · PDF ký số: mẫu tr. 603, hướng dẫn tr. 697 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Nợ chi tiết của Tài khoản 2153 - Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần tại thời điểm kết thúc kỳ kế toán.»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-152{trống}
-- Vì sao lệch: Hướng dẫn: 2153 "thời gian dự kiến thu hoạch từ 12 tháng trở xuống". Nhóm TT99-152 trống.
-- Cách sửa: Như mã 151, với 2153 và mã 237.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 2153 "thời gian dự kiến thu hoạch từ 12 tháng trở xuống". Nhóm TT99-152 trống.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Như mã 151, với 2153 và mã 237.
 
-**153** 3. Dự phòng tổn thất tài sản sinh học ngắn hạn (*) · PDF ký số: mẫu tr. 603, hướng dẫn tr. 697 · **lệch** (KH, kỳ hạn còn lại)
+**153** 3. Dự phòng tổn thất tài sản sinh học ngắn hạn (*) · PDF ký số: mẫu tr. 603, hướng dẫn tr. 697 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Có chi tiết của Tài khoản 2295 - Dự phòng tổn thất tài sản sinh học tại thời điểm kết thúc kỳ kế toán, chi tiết dự phòng cho các tài sản sinh học được trình bày trong chỉ tiêu Mã số 151, 152 và được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-153{2295}
-- Vì sao lệch: Dự phòng theo tài khoản được dự phòng: hướng dẫn nêu dự phòng "cho các khoản" của dòng ngắn hạn hoặc dài hạn tương ứng. Dòng chính chưa tách kỳ hạn nên nhóm dự phòng của dòng đối ứng để trống. (2295; mã 238 trống).
-- Cách sửa: Dự phòng nhận kỳ hạn của tài sản được dự phòng qua liên kết "dự phòng cho tài khoản…" (mục 5.4); sau khi dòng chính tách được thì dự phòng tách theo.
+- Vì sao lệch trước khi sửa: Dự phòng theo tài khoản được dự phòng: hướng dẫn nêu dự phòng "cho các khoản" của dòng ngắn hạn hoặc dài hạn tương ứng. Dòng chính chưa tách kỳ hạn nên nhóm dự phòng của dòng đối ứng để trống. (2295; mã 238 trống).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Dự phòng nhận kỳ hạn của tài sản được dự phòng qua liên kết "dự phòng cho tài khoản…" (mục 5.4); sau khi dòng chính tách được thì dự phòng tách theo.
 
 **160** VI. Tài sản ngắn hạn khác · PDF ký số: mẫu tr. 603, hướng dẫn tr. 697 · **khớp**
 
@@ -429,12 +429,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_161+ms_162+ms_163+ms_164+ms_165
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 160 = Mã số 161 + Mã số 162 + Mã số 163 + Mã số 164 + Mã số 165" của hướng dẫn.
 
-**161** 1. Chi phí chờ phân bổ ngắn hạn · PDF ký số: mẫu tr. 603, hướng dẫn tr. 697-698 · **lệch** (KH, kỳ hạn gốc)
+**161** 1. Chi phí chờ phân bổ ngắn hạn · PDF ký số: mẫu tr. 603, hướng dẫn tr. 697-698 · **khớp** (đã sửa, nhóm 3: kỳ hạn gốc trên tài khoản chi tiết)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu “Chi phí chờ phân bổ ngắn hạn” là số dư Nợ chi tiết của Tài khoản 242 - Chi phí chờ phân bổ tại thời điểm kết thúc kỳ kế toán.»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-161{242}
-- Vì sao lệch: Hướng dẫn: "thời gian phân bổ từ 12 tháng trở xuống ... kể từ thời điểm phát sinh chi phí" (kỳ hạn gốc, không tái phân loại). Nhóm TT99-271 trống nên toàn bộ 242 vào mã 161.
-- Cách sửa: Thuộc tính kỳ hạn gốc (ngắn/dài) cố định theo tài khoản chi tiết 242 do công ty mở; không đổi theo thời gian.
+- Vì sao lệch trước khi sửa: Hướng dẫn: "thời gian phân bổ từ 12 tháng trở xuống ... kể từ thời điểm phát sinh chi phí" (kỳ hạn gốc, không tái phân loại). Nhóm TT99-271 trống nên toàn bộ 242 vào mã 161.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Thuộc tính kỳ hạn gốc (ngắn/dài) cố định theo tài khoản chi tiết 242 do công ty mở; không đổi theo thời gian.
 
 **162** 2. Thuế GTGT được khấu trừ · PDF ký số: mẫu tr. 603, hướng dẫn tr. 698 · **khớp**
 
@@ -454,12 +454,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: tt99.balanceBySide: nhóm TT99-164{171}; side="debit"
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); bên Nợ khớp "số dư Nợ".
 
-**165** 5. Tài sản ngắn hạn khác · PDF ký số: mẫu tr. 603, hướng dẫn tr. 698 · **lệch** (PL, kỳ hạn bản chất)
+**165** 5. Tài sản ngắn hạn khác · PDF ký số: mẫu tr. 603, hướng dẫn tr. 698 · **khớp** (đã sửa, nhóm 4: cờ theo bản chất trên tài khoản chi tiết)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Nợ chi tiết của TK 2288 - Đầu tư khác và các khoản tiền và tương đương tiền doanh nghiệp bị hạn chế sử dụng trong ngắn hạn tại thời điểm kết thúc kỳ kế toán.»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-165{trống}
-- Vì sao lệch: Hướng dẫn: "2288 ... và các khoản tiền và tương đương tiền doanh nghiệp bị hạn chế sử dụng trong ngắn hạn". Nhóm TT99-165 trống: không có nguồn nào vào mã này.
-- Cách sửa: Cờ "bị hạn chế sử dụng" (xem mã 111) và nhóm cho tài khoản chi tiết 2288 khác.
+- Vì sao lệch trước khi sửa: Hướng dẫn: "2288 ... và các khoản tiền và tương đương tiền doanh nghiệp bị hạn chế sử dụng trong ngắn hạn". Nhóm TT99-165 trống: không có nguồn nào vào mã này.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Cờ "bị hạn chế sử dụng" (xem mã 111) và nhóm cho tài khoản chi tiết 2288 khác.
 
 **200** B - TÀI SẢN DÀI HẠN · PDF ký số: mẫu tr. 603, hướng dẫn tr. 698-699 · **khớp**
 
@@ -473,19 +473,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_211+ms_212+ms_213+ms_214+ms_215+ms_216
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 210 = Mã số 211 + Mã số 212 + Mã số 213 + Mã số 214 + Mã số 215 + Mã số 216" của hướng dẫn.
 
-**211** 1. Phải thu dài hạn của khách hàng · PDF ký số: mẫu tr. 603, hướng dẫn tr. 699 · **lệch** (KH, kỳ hạn còn lại)
+**211** 1. Phải thu dài hạn của khách hàng · PDF ký số: mẫu tr. 603, hướng dẫn tr. 699 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Nợ chi tiết của Tài khoản 131 - Phải thu của khách hàng, mở chi tiết theo từng khách hàng.»
 - erp2: tt99.partyBalance: nhóm TT99-131{131}; side="debit"; term="long"
-- Vì sao lệch: Hướng dẫn: số dư Nợ chi tiết 131 mở theo từng khách hàng, kỳ hạn còn lại trên 12 tháng. erp2 dùng partyBalance, nhưng nguồn partyBalance tách 131/331 theo ngày đến hạn của chứng từ nhưng lấy MIN(due_date) cả chứng từ nên hoá đơn nhiều kỳ trả bị coi như đến hạn ở kỳ sớm nhất; không có ngày đến hạn thì tính ngắn hạn.
-- Cách sửa: Tách theo từng dòng sổ cái có due_date (gl_entries.due_date) hoặc theo lịch trả của hoá đơn, không gom MIN theo chứng từ; kỳ hạn còn lại tính từ ngày báo cáo.
+- Vì sao lệch trước khi sửa: Hướng dẫn: số dư Nợ chi tiết 131 mở theo từng khách hàng, kỳ hạn còn lại trên 12 tháng. erp2 dùng partyBalance, nhưng nguồn partyBalance tách 131/331 theo ngày đến hạn của chứng từ nhưng lấy MIN(due_date) cả chứng từ nên hoá đơn nhiều kỳ trả bị coi như đến hạn ở kỳ sớm nhất; không có ngày đến hạn thì tính ngắn hạn.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tách theo từng dòng sổ cái có due_date (gl_entries.due_date) hoặc theo lịch trả của hoá đơn, không gom MIN theo chứng từ; kỳ hạn còn lại tính từ ngày báo cáo.
 
-**212** 2. Trả trước cho người bán dài hạn · PDF ký số: mẫu tr. 603, hướng dẫn tr. 699 · **lệch** (KH, kỳ hạn còn lại)
+**212** 2. Trả trước cho người bán dài hạn · PDF ký số: mẫu tr. 603, hướng dẫn tr. 699 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào tổng số dư Nợ chi tiết của Tài khoản 331 - Phải trả cho người bán mở theo từng người bán.»
 - erp2: tt99.partyBalance: nhóm TT99-311{331}; side="debit"; term="long"
-- Vì sao lệch: Hướng dẫn: trả trước cho người bán dài hạn (trên 12 tháng hoặc hơn một chu kỳ). Dòng ứng trước (người bán / người mua) tách theo thời hạn giao hàng, cung cấp dịch vụ. Chứng từ thanh toán ứng trước hiện không có ngày giao nhận, nên không có dữ liệu để tách.
-- Cách sửa: Thêm ngày dự kiến giao nhận / cung cấp trên chứng từ ứng trước (hoặc trên tài khoản chi tiết) và tách theo kỳ hạn còn lại; thiếu thì ngắn hạn, kèm cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn: trả trước cho người bán dài hạn (trên 12 tháng hoặc hơn một chu kỳ). Dòng ứng trước (người bán / người mua) tách theo thời hạn giao hàng, cung cấp dịch vụ. Chứng từ thanh toán ứng trước hiện không có ngày giao nhận, nên không có dữ liệu để tách.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Thêm ngày dự kiến giao nhận / cung cấp trên chứng từ ứng trước (hoặc trên tài khoản chi tiết) và tách theo kỳ hạn còn lại; thiếu thì ngắn hạn, kèm cảnh báo.
 
 **213** 3. Vốn kinh doanh ở đơn vị trực thuộc · PDF ký số: mẫu tr. 603, hướng dẫn tr. 699-700 · **khớp**
 
@@ -493,26 +493,26 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-213{1361}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); bên Nợ khớp "số dư Nợ".
 
-**214** 4. Phải thu nội bộ dài hạn · PDF ký số: mẫu tr. 603, hướng dẫn tr. 700 · **lệch** (KH, kỳ hạn còn lại)
+**214** 4. Phải thu nội bộ dài hạn · PDF ký số: mẫu tr. 603, hướng dẫn tr. 700 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Nợ chi tiết của các Tài khoản 1362 – Phải thu nội bộ về chênh lệch tỷ giá, Tài khoản 1363 - Phải thu nội bộ về chi phí đi vay đủ điều kiện được vốn hóa, Tài khoản 1368 - Phải thu nội bộ khác tại thời điểm kết thúc kỳ kế toán. Khi doanh nghiệp lập Báo cáo tình hình tài chính tổng hợp của doanh nghiệp, chỉ tiêu này được bù trừ với chỉ tiêu “Phải trả nội bộ dài hạn” trên Báo cáo tình hình tài chính của các đơn vị trực thuộc.»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-214{trống}
-- Vì sao lệch: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (1362, 1363, 1368 "kỳ hạn thu hồi còn lại trên 12 tháng").
-- Cách sửa: Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (1362, 1363, 1368 "kỳ hạn thu hồi còn lại trên 12 tháng").
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
 
-**215** 5. Phải thu dài hạn khác · PDF ký số: mẫu tr. 603, hướng dẫn tr. 700 · **lệch** (KH, kỳ hạn còn lại)
+**215** 5. Phải thu dài hạn khác · PDF ký số: mẫu tr. 603, hướng dẫn tr. 700 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Nợ chi tiết của các tài khoản: Tài khoản 1388 - Phải thu khác, Tài khoản 334 - Phải trả người lao động, Tài khoản 338 - Phải trả, phải nộp khác, Tài khoản 141 - Tạm ứng, Tài khoản 244 - Ký quỹ, ký cược tại thời điểm kết thúc kỳ kế toán.»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-215{trống}
-- Vì sao lệch: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (1388, 334, 338, 141, 244 "kỳ hạn thu hồi còn lại trên 12 tháng").
-- Cách sửa: Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (1388, 334, 338, 141, 244 "kỳ hạn thu hồi còn lại trên 12 tháng").
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
 
-**216** 6. Dự phòng phải thu dài hạn khó đòi (*) · PDF ký số: mẫu tr. 603, hướng dẫn tr. 700-701 · **lệch** (KH, kỳ hạn còn lại)
+**216** 6. Dự phòng phải thu dài hạn khó đòi (*) · PDF ký số: mẫu tr. 603, hướng dẫn tr. 700-701 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Có chi tiết của Tài khoản 2293 - Dự phòng nợ phải thu khó đòi (chi tiết dự phòng cho các khoản phải thu dài hạn khó đòi) tại thời điểm kết thúc kỳ kế toán và được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-216{trống}
-- Vì sao lệch: Dự phòng theo tài khoản được dự phòng: hướng dẫn nêu dự phòng "cho các khoản" của dòng ngắn hạn hoặc dài hạn tương ứng. Dòng chính chưa tách kỳ hạn nên nhóm dự phòng của dòng đối ứng để trống. (2293 dài hạn).
-- Cách sửa: Dự phòng nhận kỳ hạn của tài sản được dự phòng qua liên kết "dự phòng cho tài khoản…" (mục 5.4); sau khi dòng chính tách được thì dự phòng tách theo.
+- Vì sao lệch trước khi sửa: Dự phòng theo tài khoản được dự phòng: hướng dẫn nêu dự phòng "cho các khoản" của dòng ngắn hạn hoặc dài hạn tương ứng. Dòng chính chưa tách kỳ hạn nên nhóm dự phòng của dòng đối ứng để trống. (2293 dài hạn).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Dự phòng nhận kỳ hạn của tài sản được dự phòng qua liên kết "dự phòng cho tài khoản…" (mục 5.4); sau khi dòng chính tách được thì dự phòng tách theo.
 
 **220** II. Tài sản cố định · PDF ký số: mẫu tr. 603, hướng dẫn tr. 701 · **khớp**
 
@@ -610,26 +610,26 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-235{215122}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); hướng dẫn ghi số dư Có bằng số âm, erp2 lấy Nợ trừ Có nên dư Có ra số âm, đúng dấu.
 
-**236** 2. Súc vật nuôi lấy sản phẩm một lần dài hạn · PDF ký số: mẫu tr. 604, hướng dẫn tr. 704 · **lệch** (KH, kỳ hạn còn lại)
+**236** 2. Súc vật nuôi lấy sản phẩm một lần dài hạn · PDF ký số: mẫu tr. 604, hướng dẫn tr. 704 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Nợ chi tiết của Tài khoản 2152 - Súc vật nuôi lấy sản phẩm một lần tại thời điểm kết thúc kỳ kế toán.»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-236{2152}
-- Vì sao lệch: Hướng dẫn: 2152 "thời gian dự kiến thu hoạch trên 12 tháng". Nhóm TT99-236 nhận toàn bộ 2152 trong khi mã 151 trống.
-- Cách sửa: Xem mã 151.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 2152 "thời gian dự kiến thu hoạch trên 12 tháng". Nhóm TT99-236 nhận toàn bộ 2152 trong khi mã 151 trống.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Xem mã 151.
 
-**237** 3. Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần dài hạn · PDF ký số: mẫu tr. 604, hướng dẫn tr. 704 · **lệch** (KH, kỳ hạn còn lại)
+**237** 3. Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần dài hạn · PDF ký số: mẫu tr. 604, hướng dẫn tr. 704 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Nợ chi tiết của Tài khoản 2153 - Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần tại thời điểm kết thúc kỳ kế toán.»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-237{2153}
-- Vì sao lệch: Hướng dẫn: 2153 "thời gian dự kiến thu hoạch trên 12 tháng". Nhóm TT99-237 nhận toàn bộ 2153.
-- Cách sửa: Xem mã 152.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 2153 "thời gian dự kiến thu hoạch trên 12 tháng". Nhóm TT99-237 nhận toàn bộ 2153.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Xem mã 152.
 
-**238** 4. Dự phòng tổn thất tài sản sinh học dài hạn (*) · PDF ký số: mẫu tr. 604, hướng dẫn tr. 704 · **lệch** (KH, kỳ hạn còn lại)
+**238** 4. Dự phòng tổn thất tài sản sinh học dài hạn (*) · PDF ký số: mẫu tr. 604, hướng dẫn tr. 704 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Có chi tiết của Tài khoản 2295 - Dự phòng tổn thất tài sản sinh học tại thời điểm kết thúc kỳ kế toán (chi tiết dự phòng cho các tài sản sinh học được trình bày trong chỉ tiêu Mã số 231, 236, 237) và được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-238{trống}
-- Vì sao lệch: Dự phòng theo tài khoản được dự phòng: hướng dẫn nêu dự phòng "cho các khoản" của dòng ngắn hạn hoặc dài hạn tương ứng. Dòng chính chưa tách kỳ hạn nên nhóm dự phòng của dòng đối ứng để trống. (2295 cho tài sản sinh học dài hạn).
-- Cách sửa: Dự phòng nhận kỳ hạn của tài sản được dự phòng qua liên kết "dự phòng cho tài khoản…" (mục 5.4); sau khi dòng chính tách được thì dự phòng tách theo.
+- Vì sao lệch trước khi sửa: Dự phòng theo tài khoản được dự phòng: hướng dẫn nêu dự phòng "cho các khoản" của dòng ngắn hạn hoặc dài hạn tương ứng. Dòng chính chưa tách kỳ hạn nên nhóm dự phòng của dòng đối ứng để trống. (2295 cho tài sản sinh học dài hạn).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Dự phòng nhận kỳ hạn của tài sản được dự phòng qua liên kết "dự phòng cho tài khoản…" (mục 5.4); sau khi dòng chính tách được thì dự phòng tách theo.
 
 **240** IV. Bất động sản đầu tư · PDF ký số: mẫu tr. 604, hướng dẫn tr. 704 · **khớp**
 
@@ -655,12 +655,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_251+ms_252
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 250 = Mã số 251 + Mã số 252" của hướng dẫn.
 
-**251** 1. Chi phí sản xuất, kinh doanh dở dang dài hạn · PDF ký số: mẫu tr. 604, hướng dẫn tr. 705 · **lệch** (KH, kỳ hạn còn lại)
+**251** 1. Chi phí sản xuất, kinh doanh dở dang dài hạn · PDF ký số: mẫu tr. 604, hướng dẫn tr. 705 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Nợ chi tiết của Tài khoản 154 - Chi phí sản xuất, kinh doanh dở dang sau khi trừ số dư Có chi tiết của Tài khoản 2294 - Dự phòng giảm giá hàng tồn kho (dự phòng giảm giá của chi phí sản xuất, kinh doanh dở dang dài hạn) tại thời điểm kết thúc kỳ kế toán.»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-251{trống}
-- Vì sao lệch: Hướng dẫn: 154 "sau khi trừ số dư Có 2294 (dự phòng cho chi phí dở dang dài hạn)", thời gian sản xuất trên 12 tháng. Nhóm TT99-251 trống.
-- Cách sửa: Thuộc tính kỳ hạn dự kiến trên tài khoản chi tiết 154 (dạng lịch hoặc bản chất ghi rõ khi mở); dự phòng 2294 theo tài khoản được dự phòng.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 154 "sau khi trừ số dư Có 2294 (dự phòng cho chi phí dở dang dài hạn)", thời gian sản xuất trên 12 tháng. Nhóm TT99-251 trống.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Thuộc tính kỳ hạn dự kiến trên tài khoản chi tiết 154 (dạng lịch hoặc bản chất ghi rõ khi mở); dự phòng 2294 theo tài khoản được dự phòng.
 
 **252** 2. Chi phí xây dựng cơ bản dở dang · PDF ký số: mẫu tr. 604, hướng dẫn tr. 705-706 · **khớp**
 
@@ -686,33 +686,33 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-262{222}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); bên Nợ khớp "số dư Nợ".
 
-**263** 3. Đầu tư góp vốn vào đơn vị khác · PDF ký số: mẫu tr. 604, hướng dẫn tr. 706 · **lệch** (KH, kỳ hạn còn lại)
+**263** 3. Đầu tư góp vốn vào đơn vị khác · PDF ký số: mẫu tr. 604, hướng dẫn tr. 706 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để trình bày vào chỉ tiêu này là số dư Nợ chi tiết của Tài khoản 2281 - Đầu tư góp vốn vào đơn vị khác tại thời điểm kết thúc kỳ kế toán.»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-263{2281}
-- Vì sao lệch: Hướng dẫn: 2281 BCC "kỳ hạn còn lại trên 12 tháng". Nhóm TT99-263 đang nhận toàn bộ 2281 trong khi mã 125 trống.
-- Cách sửa: Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 2281 BCC "kỳ hạn còn lại trên 12 tháng". Nhóm TT99-263 đang nhận toàn bộ 2281 trong khi mã 125 trống.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
 
-**264** 4. Dự phòng tổn thất đầu tư vào đơn vị khác dài hạn (*) · PDF ký số: mẫu tr. 604, hướng dẫn tr. 707 · **lệch** (KH, kỳ hạn còn lại)
+**264** 4. Dự phòng tổn thất đầu tư vào đơn vị khác dài hạn (*) · PDF ký số: mẫu tr. 604, hướng dẫn tr. 707 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Có chi tiết của Tài khoản 2292 - Dự phòng tổn thất đầu tư vào đơn vị khác tại thời điểm kết thúc kỳ kế toán và được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-264{2292}
-- Vì sao lệch: Hướng dẫn: 2292 chi tiết dự phòng đầu tư vào đơn vị khác dài hạn. Nhóm TT99-264 nhận toàn bộ 2292, còn mã 124, 126, 266 trống.
-- Cách sửa: Dự phòng nhận kỳ hạn của tài sản được dự phòng qua liên kết "dự phòng cho tài khoản…" (mục 5.4); sau khi dòng chính tách được thì dự phòng tách theo.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 2292 chi tiết dự phòng đầu tư vào đơn vị khác dài hạn. Nhóm TT99-264 nhận toàn bộ 2292, còn mã 124, 126, 266 trống.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Dự phòng nhận kỳ hạn của tài sản được dự phòng qua liên kết "dự phòng cho tài khoản…" (mục 5.4); sau khi dòng chính tách được thì dự phòng tách theo.
 
-**265** 5. Đầu tư nắm giữ đến ngày đáo hạn dài hạn · PDF ký số: mẫu tr. 604, hướng dẫn tr. 707 · **lệch** (KH, kỳ hạn còn lại)
+**265** 5. Đầu tư nắm giữ đến ngày đáo hạn dài hạn · PDF ký số: mẫu tr. 604, hướng dẫn tr. 707 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Nợ chi tiết của các Tài khoản 1281 - Tiền gửi có kỳ hạn, Tài khoản 1282 - Trái phiếu, Tài khoản 1283 - Cho vay, Tài khoản 1288 - Các khoản đầu tư khác nắm giữ đến ngày đáo hạn.»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-265{trống}
-- Vì sao lệch: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (1281, 1282, 1283, 1288 "kỳ hạn còn lại trên 12 tháng").
-- Cách sửa: Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (1281, 1282, 1283, 1288 "kỳ hạn còn lại trên 12 tháng").
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
 
-**266** 6. Dự phòng đầu tư nắm giữ đến ngày đáo hạn dài hạn (*) · PDF ký số: mẫu tr. 604, hướng dẫn tr. 707 · **lệch** (KH, kỳ hạn còn lại)
+**266** 6. Dự phòng đầu tư nắm giữ đến ngày đáo hạn dài hạn (*) · PDF ký số: mẫu tr. 604, hướng dẫn tr. 707 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Có chi tiết của Tài khoản 2292 - Dự phòng tổn thất đầu tư vào đơn vị khác (dự phòng cho các khoản đầu tư nắm giữ đến ngày đáo hạn dài hạn) tại thời điểm kết thúc kỳ kế toán và được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-266{trống}
-- Vì sao lệch: Dự phòng theo tài khoản được dự phòng: hướng dẫn nêu dự phòng "cho các khoản" của dòng ngắn hạn hoặc dài hạn tương ứng. Dòng chính chưa tách kỳ hạn nên nhóm dự phòng của dòng đối ứng để trống. (2292 dự phòng đầu tư nắm giữ dài hạn).
-- Cách sửa: Dự phòng nhận kỳ hạn của tài sản được dự phòng qua liên kết "dự phòng cho tài khoản…" (mục 5.4); sau khi dòng chính tách được thì dự phòng tách theo.
+- Vì sao lệch trước khi sửa: Dự phòng theo tài khoản được dự phòng: hướng dẫn nêu dự phòng "cho các khoản" của dòng ngắn hạn hoặc dài hạn tương ứng. Dòng chính chưa tách kỳ hạn nên nhóm dự phòng của dòng đối ứng để trống. (2292 dự phòng đầu tư nắm giữ dài hạn).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Dự phòng nhận kỳ hạn của tài sản được dự phòng qua liên kết "dự phòng cho tài khoản…" (mục 5.4); sau khi dòng chính tách được thì dự phòng tách theo.
 
 **270** VII. Tài sản dài hạn khác · PDF ký số: mẫu tr. 605, hướng dẫn tr. 707 · **khớp**
 
@@ -720,12 +720,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_271+ms_272+ms_273+ms_274
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 270 = Mã số 271 + Mã số 272 + Mã số 273+ Mã số 274" của hướng dẫn.
 
-**271** 1. Chi phí chờ phân bổ dài hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 707-708 · **lệch** (KH, kỳ hạn gốc)
+**271** 1. Chi phí chờ phân bổ dài hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 707-708 · **khớp** (đã sửa, nhóm 3: kỳ hạn gốc trên tài khoản chi tiết)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu “Chi phí chờ phân bổ dài hạn” là số dư Nợ chi tiết của Tài khoản 242 - Chi phí chờ phân bổ tại thời điểm kết thúc kỳ kế toán. Doanh nghiệp không tái phân loại chi phí chờ phân bổ dài hạn thành chi phí chờ phân bổ ngắn hạn.»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-271{trống}
-- Vì sao lệch: Hướng dẫn: "thời gian dự kiến phân bổ trên 12 tháng ... kể từ thời điểm phát sinh chi phí chờ phân bổ" (kỳ hạn gốc). Nhóm trống.
-- Cách sửa: Xem mã 161.
+- Vì sao lệch trước khi sửa: Hướng dẫn: "thời gian dự kiến phân bổ trên 12 tháng ... kể từ thời điểm phát sinh chi phí chờ phân bổ" (kỳ hạn gốc). Nhóm trống.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Xem mã 161.
 
 **272** 2. Tài sản thuế thu nhập hoãn lại · PDF ký số: mẫu tr. 605, hướng dẫn tr. 708 · **khớp**
 
@@ -733,12 +733,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-272{243}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); bên Nợ khớp "số dư Nợ".
 
-**273** 3. Thiết bị, vật tư, phụ tùng thay thế dài hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 708 · **lệch** (KH, kỳ hạn còn lại)
+**273** 3. Thiết bị, vật tư, phụ tùng thay thế dài hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 708 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này được căn cứ vào số dư Nợ chi tiết Tài khoản 153 - Công cụ dụng cụ (chi tiết số phụ tùng, thiết bị thay thế dự trữ dài hạn) sau khi trừ đi số dư Có chi tiết của Tài khoản 2294 - Dự phòng giảm giá hàng tồn kho (dự phòng giảm giá của thiết bị, vật tư, phụ tùng thay thế dài hạn) tại thời điểm kết thúc kỳ kế toán.»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT99-273{trống}
-- Vì sao lệch: Hướng dẫn: 153 chi tiết phụ tùng dự trữ "trên 12 tháng" sau khi trừ dự phòng 2294. Nhóm trống, nên 153 dài hạn đang nằm trong mã 141 (xem mã 141).
-- Cách sửa: Thuộc tính kỳ hạn dự trữ của tài khoản chi tiết 153; dự phòng 2294 theo tài khoản được dự phòng.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 153 chi tiết phụ tùng dự trữ "trên 12 tháng" sau khi trừ dự phòng 2294. Nhóm trống, nên 153 dài hạn đang nằm trong mã 141 (xem mã 141).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Thuộc tính kỳ hạn dự trữ của tài khoản chi tiết 153; dự phòng 2294 theo tài khoản được dự phòng.
 
 **274** 4. Tài sản dài hạn khác · PDF ký số: mẫu tr. 605, hướng dẫn tr. 708-709 · **khớp**
 
@@ -764,19 +764,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_311+ms_312+ms_313+ms_314+ms_315+ms_316+ms_317+ms_318+ms_319+ms_320+ms_321+ms_322+ms_323+ms_324+ms_325
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 310 = Mã số 311 + Mã số 312 + Mã số 313 + Mã số 314 + Mã số 315 + Mã số 316 + Mã số 317 + Mã số 318 + Mã số 319 + Mã số 320 + Mã số 321 + Mã số 322 + Mã số 323 + Mã số 324 + Mã số 325" của hướng dẫn.
 
-**311** 1. Phải trả người bán ngắn hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 709-710 · **lệch** (KH, kỳ hạn còn lại)
+**311** 1. Phải trả người bán ngắn hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 709-710 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của Tài khoản 331 - Phải trả cho người bán mở chi tiết cho từng người bán.»
 - erp2: tt99.partyBalance: nhóm TT99-311{331}; side="credit"; term="short"
-- Vì sao lệch: Hướng dẫn: số dư Có chi tiết 331 mở theo từng người bán, kỳ hạn thanh toán còn lại không quá 12 tháng. nguồn partyBalance tách 131/331 theo ngày đến hạn của chứng từ nhưng lấy MIN(due_date) cả chứng từ nên hoá đơn nhiều kỳ trả bị coi như đến hạn ở kỳ sớm nhất; không có ngày đến hạn thì tính ngắn hạn.
-- Cách sửa: Tách theo từng dòng sổ cái có due_date (gl_entries.due_date) hoặc theo lịch trả của hoá đơn, không gom MIN theo chứng từ; kỳ hạn còn lại tính từ ngày báo cáo.
+- Vì sao lệch trước khi sửa: Hướng dẫn: số dư Có chi tiết 331 mở theo từng người bán, kỳ hạn thanh toán còn lại không quá 12 tháng. nguồn partyBalance tách 131/331 theo ngày đến hạn của chứng từ nhưng lấy MIN(due_date) cả chứng từ nên hoá đơn nhiều kỳ trả bị coi như đến hạn ở kỳ sớm nhất; không có ngày đến hạn thì tính ngắn hạn.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tách theo từng dòng sổ cái có due_date (gl_entries.due_date) hoặc theo lịch trả của hoá đơn, không gom MIN theo chứng từ; kỳ hạn còn lại tính từ ngày báo cáo.
 
-**312** 2. Người mua trả tiền trước ngắn hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 710 · **lệch** (KH, kỳ hạn còn lại)
+**312** 2. Người mua trả tiền trước ngắn hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 710 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của Tài khoản 131 - Phải thu của khách hàng mở chi tiết cho từng khách hàng.»
 - erp2: tt99.partyBalance: nhóm TT99-131{131}; side="credit"; term="short"
-- Vì sao lệch: Hướng dẫn: số dư Có chi tiết 131 (người mua trả tiền trước), thời hạn giao hàng ngắn hạn. Dòng ứng trước (người bán / người mua) tách theo thời hạn giao hàng, cung cấp dịch vụ. Chứng từ thanh toán ứng trước hiện không có ngày giao nhận, nên không có dữ liệu để tách.
-- Cách sửa: Thêm ngày dự kiến giao nhận / cung cấp trên chứng từ ứng trước (hoặc trên tài khoản chi tiết) và tách theo kỳ hạn còn lại; thiếu thì ngắn hạn, kèm cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn: số dư Có chi tiết 131 (người mua trả tiền trước), thời hạn giao hàng ngắn hạn. Dòng ứng trước (người bán / người mua) tách theo thời hạn giao hàng, cung cấp dịch vụ. Chứng từ thanh toán ứng trước hiện không có ngày giao nhận, nên không có dữ liệu để tách.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Thêm ngày dự kiến giao nhận / cung cấp trên chứng từ ứng trước (hoặc trên tài khoản chi tiết) và tách theo kỳ hạn còn lại; thiếu thì ngắn hạn, kèm cảnh báo.
 
 **313** 3. Phải trả cổ tức, lợi nhuận · PDF ký số: mẫu tr. 605, hướng dẫn tr. 710 · **khớp**
 
@@ -784,12 +784,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: số dư cuối kỳ (đảo dấu: dư Có là số dương) của nhóm TT99-313{332}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); bên Có (đảo dấu, dư Có là số dương) khớp "số dư Có".
 
-**314** 4. Thuế và các khoản phải nộp Nhà nước ngắn hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 710 · **lệch** (KH, kỳ hạn còn lại)
+**314** 4. Thuế và các khoản phải nộp Nhà nước ngắn hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 710 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của Tài khoản 333 - Thuế và các khoản phải nộp nhà nước tại thời điểm kết thúc kỳ kế toán.»
 - erp2: tt99.balanceBySide: nhóm TT99-314{33311, 33312, 3332, 3333, 3334, 3335, 3336, 3337, 33381, 33382, 3339}; side="credit"
-- Vì sao lệch: Hướng dẫn: 333 "phải nộp trong thời hạn không quá 12 tháng" (mã 314) và dài hạn (mã 333). Nhóm của mã 333 trống nên toàn bộ 333 vào mã 314.
-- Cách sửa: Thuộc tính kỳ hạn nộp (ngày đến hạn / lịch) trên tài khoản chi tiết 333 (ví dụ thuế hoãn nộp theo quyết định).
+- Vì sao lệch trước khi sửa: Hướng dẫn: 333 "phải nộp trong thời hạn không quá 12 tháng" (mã 314) và dài hạn (mã 333). Nhóm của mã 333 trống nên toàn bộ 333 vào mã 314.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Thuộc tính kỳ hạn nộp (ngày đến hạn / lịch) trên tài khoản chi tiết 333 (ví dụ thuế hoãn nộp theo quyết định).
 
 **315** 5. Phải trả người lao động · PDF ký số: mẫu tr. 605, hướng dẫn tr. 710 · **khớp**
 
@@ -797,19 +797,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: tt99.balanceBySide: nhóm TT99-315{334}; side="credit"
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); bên Có khớp "số dư Có".
 
-**316** 6. Chi phí phải trả ngắn hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 710-711 · **lệch** (KH, kỳ hạn còn lại)
+**316** 6. Chi phí phải trả ngắn hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 710-711 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của Tài khoản 335 - Chi phí phải trả tại thời điểm kết thúc kỳ kế toán.»
 - erp2: tt99.balanceBySide: nhóm TT99-316{335[C]}; side="credit"
-- Vì sao lệch: Hướng dẫn: 335 "sẽ phải thanh toán với kỳ hạn không quá 12 tháng" (mã 316) và "sau 12 tháng" (mã 334). Nhóm mã 334 trống.
-- Cách sửa: Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 335 "sẽ phải thanh toán với kỳ hạn không quá 12 tháng" (mã 316) và "sau 12 tháng" (mã 334). Nhóm mã 334 trống.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
 
-**317** 7. Phải trả nội bộ ngắn hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 711 · **lệch** (KH, kỳ hạn còn lại)
+**317** 7. Phải trả nội bộ ngắn hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 711 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của các Tài khoản 3362 - Phải trả nội bộ về chênh lệch tỷ giá, Tài khoản 3363 - Phải trả nội bộ về chi phí đi vay đủ điều kiện được vốn hóa, Tài khoản 3368 - Phải trả nội bộ khác tại thời điểm kết thúc kỳ kế toán. Khi lập Báo cáo tình hình tài chính tổng hợp của doanh nghiệp, chỉ tiêu này được bù trừ với chỉ tiêu “Phải thu nội bộ ngắn hạn” trên Báo cáo tình hình tài chính của các đơn vị trực thuộc.»
 - erp2: tt99.balanceBySide: nhóm TT99-317{3362[C], 3363[C], 3368[C]}; side="credit"
-- Vì sao lệch: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (3362, 3363, 3368 "kỳ hạn thanh toán còn lại không quá 12 tháng"; mã 336 trống).
-- Cách sửa: Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (3362, 3363, 3368 "kỳ hạn thanh toán còn lại không quá 12 tháng"; mã 336 trống).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
 
 **318** 8. Phải trả theo tiến độ hợp đồng xây dựng ngắn hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 711 · **khớp**
 
@@ -817,33 +817,33 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: tt99.balanceBySide: nhóm TT99-318{337}; side="credit"
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); bên Có khớp "số dư Có".
 
-**319** 9. Doanh thu chờ phân bổ ngắn hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 711 · **lệch** (KH, kỳ hạn còn lại)
+**319** 9. Doanh thu chờ phân bổ ngắn hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 711 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Có chi tiết của Tài khoản 3387 - Doanh thu chờ phân bổ tại thời điểm kết thúc kỳ kế toán.»
 - erp2: tt99.balanceBySide: nhóm TT99-319{3387}; side="credit"
-- Vì sao lệch: Hướng dẫn: 3387 "thời gian dự kiến phân bổ không quá 12 tháng". Nhóm mã 337 trống.
-- Cách sửa: Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): dự kiến phân bổ trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 3387 "thời gian dự kiến phân bổ không quá 12 tháng". Nhóm mã 337 trống.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): dự kiến phân bổ trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
 
-**320** 10. Phải trả ngắn hạn khác · PDF ký số: mẫu tr. 605, hướng dẫn tr. 711-712 · **lệch** (KH, kỳ hạn còn lại)
+**320** 10. Phải trả ngắn hạn khác · PDF ký số: mẫu tr. 605, hướng dẫn tr. 711-712 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của các tài khoản: Tài khoản 338 - Phải trả, phải nộp khác, Tài khoản 138 - Phải thu khác, Tài khoản 344 - Nhận ký quỹ, ký cược tại thời điểm kết thúc kỳ kế toán.»
 - erp2: tt99.balanceBySide: nhóm TT99-320{3381, 3382, 3383, 3384, 3386, 3388, 344}; side="credit"
-- Vì sao lệch: Hướng dẫn: số dư Có chi tiết 338, 138 và 344. (1) Thiếu 138: dư Có của 1388 phải vào dòng này, nhóm TT99-320 không có 138. (2) Tách theo kỳ hạn: mã 338 (dài hạn) trống nên toàn bộ 338 và 344 vào mã 320.
-- Cách sửa: Thêm 138 (dư Có) vào nhóm; tách ngắn/dài theo kỳ hạn còn lại; 344 dư Nợ không vào mã 135.
+- Vì sao lệch trước khi sửa: Hướng dẫn: số dư Có chi tiết 338, 138 và 344. (1) Thiếu 138: dư Có của 1388 phải vào dòng này, nhóm TT99-320 không có 138. (2) Tách theo kỳ hạn: mã 338 (dài hạn) trống nên toàn bộ 338 và 344 vào mã 320.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Thêm 138 (dư Có) vào nhóm; tách ngắn/dài theo kỳ hạn còn lại; 344 dư Nợ không vào mã 135.
 
-**321** 11. Vay và nợ thuê tài chính ngắn hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 712 · **lệch** (KH, kỳ hạn còn lại)
+**321** 11. Vay và nợ thuê tài chính ngắn hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 712 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của Tài khoản 341 - Vay và nợ thuê tài chính và Tài khoản 343 - Trái phiếu phát hành tại thời điểm kết thúc kỳ kế toán.»
 - erp2: tt99.balanceBySide: nhóm TT99-321{3411, 3412[C], 3431[C]}; side="credit"
-- Vì sao lệch: Hướng dẫn: 341 và 343 "kỳ hạn thanh toán còn lại không quá 12 tháng". Nhóm mã 339 trống nên toàn bộ vay vào mã 321. Vay dài hạn đến hạn trả trong 12 tháng phải sang dòng ngắn hạn theo thời gian: erp2 không làm được vì không có lịch.
-- Cách sửa: Tài khoản chi tiết vay có ngày đáo hạn và lịch trả gốc: phần gốc đến hạn trong 12 tháng vào mã 321, còn lại mã 339.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 341 và 343 "kỳ hạn thanh toán còn lại không quá 12 tháng". Nhóm mã 339 trống nên toàn bộ vay vào mã 321. Vay dài hạn đến hạn trả trong 12 tháng phải sang dòng ngắn hạn theo thời gian: erp2 không làm được vì không có lịch.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tài khoản chi tiết vay có ngày đáo hạn và lịch trả gốc: phần gốc đến hạn trong 12 tháng vào mã 321, còn lại mã 339.
 
-**322** 12. Dự phòng phải trả ngắn hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 712 · **lệch** (KH, kỳ hạn còn lại)
+**322** 12. Dự phòng phải trả ngắn hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 712 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của Tài khoản 352 - Dự phòng phải trả tại thời điểm kết thúc kỳ kế toán.»
 - erp2: tt99.balanceBySide: nhóm TT99-322{3521[C], 3522[C], 3523[C], 3525[C]}; side="credit"
-- Vì sao lệch: Hướng dẫn: 352 "dự kiến thời gian sẽ phát sinh không quá 12 tháng" (mã 322) và trên 12 tháng (mã 343). Nhóm mã 343 trống.
-- Cách sửa: Ngày dự kiến sử dụng dự phòng trên tài khoản chi tiết 352.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 352 "dự kiến thời gian sẽ phát sinh không quá 12 tháng" (mã 322) và trên 12 tháng (mã 343). Nhóm mã 343 trống.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Ngày dự kiến sử dụng dự phòng trên tài khoản chi tiết 352.
 
 **323** 13. Quỹ khen thưởng, phúc lợi · PDF ký số: mẫu tr. 605, hướng dẫn tr. 712 · **khớp**
 
@@ -869,33 +869,33 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_331+ms_332+ms_333+ms_334+ms_335+ms_336+ms_337+ms_338+ms_339+ms_340+ms_341+ms_342+ms_343+ms_344
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 330 = Mã số 331 + Mã số 332 + Mã số 333 + Mã số 334 + Mã số 335 + Mã số 336 + Mã số 337 + Mã số 338 + Mã số 339 + Mã số 340 + Mã số 341 + Mã số 342 + Mã số 343 + Mã số 344" của hướng dẫn.
 
-**331** 1. Phải trả người bán dài hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 713 · **lệch** (KH, kỳ hạn còn lại)
+**331** 1. Phải trả người bán dài hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 713 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của Tài khoản 331 - Phải trả cho người bán, mở chi tiết cho từng người bán.»
 - erp2: tt99.partyBalance: nhóm TT99-311{331}; side="credit"; term="long"
-- Vì sao lệch: Hướng dẫn: số dư Có chi tiết 331 mở theo từng người bán, kỳ hạn còn lại trên 12 tháng. nguồn partyBalance tách 131/331 theo ngày đến hạn của chứng từ nhưng lấy MIN(due_date) cả chứng từ nên hoá đơn nhiều kỳ trả bị coi như đến hạn ở kỳ sớm nhất; không có ngày đến hạn thì tính ngắn hạn.
-- Cách sửa: Tách theo từng dòng sổ cái có due_date (gl_entries.due_date) hoặc theo lịch trả của hoá đơn, không gom MIN theo chứng từ; kỳ hạn còn lại tính từ ngày báo cáo.
+- Vì sao lệch trước khi sửa: Hướng dẫn: số dư Có chi tiết 331 mở theo từng người bán, kỳ hạn còn lại trên 12 tháng. nguồn partyBalance tách 131/331 theo ngày đến hạn của chứng từ nhưng lấy MIN(due_date) cả chứng từ nên hoá đơn nhiều kỳ trả bị coi như đến hạn ở kỳ sớm nhất; không có ngày đến hạn thì tính ngắn hạn.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tách theo từng dòng sổ cái có due_date (gl_entries.due_date) hoặc theo lịch trả của hoá đơn, không gom MIN theo chứng từ; kỳ hạn còn lại tính từ ngày báo cáo.
 
-**332** 2. Người mua trả tiền trước dài hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 713-714 · **lệch** (KH, kỳ hạn còn lại)
+**332** 2. Người mua trả tiền trước dài hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 713-714 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của Tài khoản 131 - Phải thu của khách hàng mở chi tiết cho từng khách hàng.»
 - erp2: tt99.partyBalance: nhóm TT99-131{131}; side="credit"; term="long"
-- Vì sao lệch: Hướng dẫn: số dư Có chi tiết 131 (người mua trả tiền trước dài hạn). Dòng ứng trước (người bán / người mua) tách theo thời hạn giao hàng, cung cấp dịch vụ. Chứng từ thanh toán ứng trước hiện không có ngày giao nhận, nên không có dữ liệu để tách.
-- Cách sửa: Thêm ngày dự kiến giao nhận / cung cấp trên chứng từ ứng trước (hoặc trên tài khoản chi tiết) và tách theo kỳ hạn còn lại; thiếu thì ngắn hạn, kèm cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn: số dư Có chi tiết 131 (người mua trả tiền trước dài hạn). Dòng ứng trước (người bán / người mua) tách theo thời hạn giao hàng, cung cấp dịch vụ. Chứng từ thanh toán ứng trước hiện không có ngày giao nhận, nên không có dữ liệu để tách.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Thêm ngày dự kiến giao nhận / cung cấp trên chứng từ ứng trước (hoặc trên tài khoản chi tiết) và tách theo kỳ hạn còn lại; thiếu thì ngắn hạn, kèm cảnh báo.
 
-**333** 3. Thuế và các khoản phải nộp Nhà nước dài hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 714 · **lệch** (KH, kỳ hạn còn lại)
+**333** 3. Thuế và các khoản phải nộp Nhà nước dài hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 714 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của Tài khoản 333 - Thuế và các khoản phải nộp nhà nước tại thời điểm kết thúc kỳ kế toán.»
 - erp2: tt99.balanceBySide: nhóm TT99-333{trống}; side="credit"
-- Vì sao lệch: Hướng dẫn: 333 "phải nộp sau 12 tháng". Nhóm trống.
-- Cách sửa: Xem mã 314.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 333 "phải nộp sau 12 tháng". Nhóm trống.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Xem mã 314.
 
-**334** 4. Chi phí phải trả dài hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 714 · **lệch** (KH, kỳ hạn còn lại)
+**334** 4. Chi phí phải trả dài hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 714 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của Tài khoản 335 - Chi phí phải trả tại thời điểm kết thúc kỳ kế toán.»
 - erp2: tt99.balanceBySide: nhóm TT99-334{trống}; side="credit"
-- Vì sao lệch: Hướng dẫn: 335 "sẽ phải thanh toán sau 12 tháng" (ví dụ lãi vay phải trả). Nhóm trống.
-- Cách sửa: Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 335 "sẽ phải thanh toán sau 12 tháng" (ví dụ lãi vay phải trả). Nhóm trống.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
 
 **335** 5. Phải trả nội bộ về vốn kinh doanh · PDF ký số: mẫu tr. 605, hướng dẫn tr. 714 · **khớp**
 
@@ -903,33 +903,33 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: số dư cuối kỳ (đảo dấu: dư Có là số dương) của nhóm TT99-335{3361}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); bên Có (đảo dấu, dư Có là số dương) khớp "số dư Có".
 
-**336** 6. Phải trả nội bộ dài hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 715 · **lệch** (KH, kỳ hạn còn lại)
+**336** 6. Phải trả nội bộ dài hạn · PDF ký số: mẫu tr. 605, hướng dẫn tr. 715 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của các Tài khoản 3362 - Phải trả nội bộ về chênh lệch tỷ giá, Tài khoản 3363 - Phải trả nội bộ về chi phí đi vay đủ điều kiện được vốn hóa, Tài khoản 3368 - Phải trả nội bộ khác tại thời điểm kết thúc kỳ kế toán. Nếu có đơn vị trực thuộc thì Báo cáo tài chính của doanh nghiệp phải tổng hợp cả số liệu của trụ sở chính và các đơn vị trực thuộc, khi đó chỉ tiêu này được bù trừ với chỉ tiêu “Phải thu nội bộ dài hạn” trên Báo cáo tình hình tài chính của các đơn vị trực thuộc.»
 - erp2: tt99.balanceBySide: nhóm TT99-336{trống}; side="credit"
-- Vì sao lệch: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (3362, 3363, 3368 "kỳ hạn thanh toán còn lại trên 12 tháng").
-- Cách sửa: Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (3362, 3363, 3368 "kỳ hạn thanh toán còn lại trên 12 tháng").
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
 
-**337** 7. Doanh thu chờ phân bổ dài hạn · PDF ký số: mẫu tr. 606, hướng dẫn tr. 715 · **lệch** (KH, kỳ hạn còn lại)
+**337** 7. Doanh thu chờ phân bổ dài hạn · PDF ký số: mẫu tr. 606, hướng dẫn tr. 715 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Có chi tiết của Tài khoản 3387 - Doanh thu chờ phân bổ tại thời điểm kết thúc kỳ kế toán.»
 - erp2: tt99.balanceBySide: nhóm TT99-337{trống}; side="credit"
-- Vì sao lệch: Hướng dẫn: 3387 "thời gian phân bổ dự kiến trên 12 tháng". Nhóm trống.
-- Cách sửa: Xem mã 319.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 3387 "thời gian phân bổ dự kiến trên 12 tháng". Nhóm trống.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Xem mã 319.
 
-**338** 8. Phải trả dài hạn khác · PDF ký số: mẫu tr. 606, hướng dẫn tr. 715 · **lệch** (KH, kỳ hạn còn lại)
+**338** 8. Phải trả dài hạn khác · PDF ký số: mẫu tr. 606, hướng dẫn tr. 715 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của các Tài khoản 338 – Phải trả, phải nộp khác, Tài khoản 344 - Nhận ký quỹ, ký cược tại thời điểm kết thúc kỳ kế toán.»
 - erp2: tt99.balanceBySide: nhóm TT99-338{trống}; side="credit"
-- Vì sao lệch: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (338, 344 "kỳ hạn thanh toán còn lại trên 12 tháng").
-- Cách sửa: Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (338, 344 "kỳ hạn thanh toán còn lại trên 12 tháng").
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
 
-**339** 9. Vay và nợ thuê tài chính dài hạn · PDF ký số: mẫu tr. 606, hướng dẫn tr. 715-716 · **lệch** (KH, kỳ hạn còn lại)
+**339** 9. Vay và nợ thuê tài chính dài hạn · PDF ký số: mẫu tr. 606, hướng dẫn tr. 715-716 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Có các Tài khoản 341 - Vay và nợ thuê tài chính và Tài khoản 3431 - Trái phiếu thường tại thời điểm kết thúc kỳ kế toán.»
 - erp2: tt99.balanceBySide: nhóm TT99-339{trống}; side="credit"
-- Vì sao lệch: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (341, 3431 "kỳ hạn thanh toán còn lại trên 12 tháng").
-- Cách sửa: Xem mã 321.
+- Vì sao lệch trước khi sửa: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (341, 3431 "kỳ hạn thanh toán còn lại trên 12 tháng").
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Xem mã 321.
 
 **340** 10. Trái phiếu chuyển đổi · PDF ký số: mẫu tr. 606, hướng dẫn tr. 716 · **khớp**
 
@@ -937,12 +937,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: số dư cuối kỳ (đảo dấu: dư Có là số dương) của nhóm TT99-340{3432}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); bên Có (đảo dấu, dư Có là số dương) khớp "số dư Có".
 
-**341** 11. Cổ phiếu ưu đãi · PDF ký số: mẫu tr. 606, hướng dẫn tr. 716 · **lệch** (PL, kỳ hạn bản chất)
+**341** 11. Cổ phiếu ưu đãi · PDF ký số: mẫu tr. 606, hướng dẫn tr. 716 · **khớp** (đã sửa, nhóm 4: cờ theo bản chất trên tài khoản chi tiết)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết TK 41112 - Cổ phiếu ưu đãi tại thời điểm kết thúc kỳ kế toán.»
 - erp2: số dư cuối kỳ (đảo dấu: dư Có là số dương) của nhóm TT99-341{trống}
-- Vì sao lệch: Hướng dẫn: 41112 Cổ phiếu ưu đãi phân loại là nợ phải trả. 41112 là tài khoản vốn chủ sở hữu (mã 411b lấy chính nó); không có phân loại nợ/vốn cho từng tài khoản chi tiết 41112 nên nhóm TT99-341 trống.
-- Cách sửa: Thuộc tính "phân loại nợ phải trả" trên tài khoản chi tiết 41112; mặc định vốn chủ sở hữu để B01 cân; có cờ thì chuyển từ mã 411b sang mã 341.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 41112 Cổ phiếu ưu đãi phân loại là nợ phải trả. 41112 là tài khoản vốn chủ sở hữu (mã 411b lấy chính nó); không có phân loại nợ/vốn cho từng tài khoản chi tiết 41112 nên nhóm TT99-341 trống.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Thuộc tính "phân loại nợ phải trả" trên tài khoản chi tiết 41112; mặc định vốn chủ sở hữu để B01 cân; có cờ thì chuyển từ mã 411b sang mã 341.
 
 **342** 12. Thuế thu nhập hoãn lại phải trả · PDF ký số: mẫu tr. 606, hướng dẫn tr. 716 · **khớp**
 
@@ -950,12 +950,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: số dư cuối kỳ (đảo dấu: dư Có là số dương) của nhóm TT99-342{347}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); bên Có (đảo dấu, dư Có là số dương) khớp "số dư Có".
 
-**343** 13. Dự phòng phải trả dài hạn · PDF ký số: mẫu tr. 606, hướng dẫn tr. 716 · **lệch** (KH, kỳ hạn còn lại)
+**343** 13. Dự phòng phải trả dài hạn · PDF ký số: mẫu tr. 606, hướng dẫn tr. 716 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của Tài khoản 352 - Dự phòng phải trả tại thời điểm kết thúc kỳ kế toán.»
 - erp2: tt99.balanceBySide: nhóm TT99-343{trống}; side="credit"
-- Vì sao lệch: Hướng dẫn: 352 "trên 12 tháng". Nhóm trống.
-- Cách sửa: Xem mã 322.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 352 "trên 12 tháng". Nhóm trống.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Xem mã 322.
 
 **344** 14. Quỹ phát triển khoa học và công nghệ · PDF ký số: mẫu tr. 606, hướng dẫn tr. 716-717 · **khớp**
 
@@ -1061,12 +1061,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 
 ### TT99 · B02-DN
 
-**01** 1. Doanh thu bán hàng và cung cấp dịch vụ · PDF ký số: mẫu tr. 610, hướng dẫn tr. 723-724 · **lệch** (CT)
+**01** 1. Doanh thu bán hàng và cung cấp dịch vụ · PDF ký số: mẫu tr. 610, hướng dẫn tr. 723-724 · **khớp** (đã sửa, nhóm 1: công thức và nhóm tài khoản)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là lũy kế số phát sinh chi tiết bên Có của Tài khoản 511 - Doanh thu bán hàng và cung cấp dịch vụ trong kỳ báo cáo. Doanh thu bán hàng và cung cấp dịch vụ ghi vào chỉ tiêu này không bao gồm doanh thu thanh lý, nhượng bán BĐSĐT (kể cả BĐSĐT nắm giữ để cho thuê và BĐSĐT nắm giữ chờ tăng giá để bán). Khi doanh nghiệp lập Báo cáo kết quả hoạt động kinh doanh tổng hợp với các đơn vị trực thuộc, các khoản doanh thu bán hàng và cung cấp dịch vụ phát sinh từ các giao dịch nội bộ đều phải loại trừ. - Chỉ tiêu này không bao gồm các loại thuế gián thu, như thuế GTGT (kể cả thuế GTGT nộp theo phương pháp trực tiếp), thuế t …»
 - erp2: tt99.plMovement: nhóm TT99-B02-01{511}; side="credit"; excludeCounter=["911","521"]
-- Vì sao lệch: Hướng dẫn loại doanh thu và giá vốn thanh lý, nhượng bán BĐSĐT ra khỏi dòng này và đưa phần chênh lệch vào mã 21. Nhóm TT99-B02-21 trống nên toàn bộ 511/632 (kể cả BĐSĐT) vào dòng này.
-- Cách sửa: Gán nhóm TT99-B02-21 cho tài khoản chi tiết 511/632 thuộc BĐSĐT (tài khoản do công ty mở theo Điều 11 khoản 2) và loại nhóm đó khỏi mã 01 và mã 11.
+- Vì sao lệch trước khi sửa: Hướng dẫn loại doanh thu và giá vốn thanh lý, nhượng bán BĐSĐT ra khỏi dòng này và đưa phần chênh lệch vào mã 21. Nhóm TT99-B02-21 trống nên toàn bộ 511/632 (kể cả BĐSĐT) vào dòng này.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Gán nhóm TT99-B02-21 cho tài khoản chi tiết 511/632 thuộc BĐSĐT (tài khoản do công ty mở theo Điều 11 khoản 2) và loại nhóm đó khỏi mã 01 và mã 11.
 
 **02** 2. Các khoản giảm trừ doanh thu · PDF ký số: mẫu tr. 610, hướng dẫn tr. 724 · **khớp**
 
@@ -1080,12 +1080,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_01 - ms_02
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 10 = Mã số 01 - Mã số 02" của hướng dẫn.
 
-**11** 4. Giá vốn hàng bán · PDF ký số: mẫu tr. 610, hướng dẫn tr. 724-725 · **lệch** (CT)
+**11** 4. Giá vốn hàng bán · PDF ký số: mẫu tr. 610, hướng dẫn tr. 724-725 · **khớp** (đã sửa, nhóm 1: công thức và nhóm tài khoản)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là lũy kế số phát sinh chi tiết bên Có của Tài khoản 632 - Giá vốn hàng bán trong kỳ báo cáo đối ứng bên Nợ của Tài khoản 911 - Xác định kết quả kinh doanh. Giá vốn hàng bán ghi vào chỉ tiêu này không bao gồm giá trị còn lại và chi phí liên quan trực tiếp đến BĐSĐT thanh lý, nhượng bán (kể cả BĐSĐT nắm giữ để cho thuê và BĐSĐT nắm giữ chờ tăng giá để bán). Khi doanh nghiệp lập Báo cáo kết quả hoạt động kinh doanh tổng hợp với các đơn vị trực thuộc, các khoản giá vốn hàng bán phát sinh từ các giao dịch nội bộ đều phải loại trừ.»
 - erp2: tt99.plMovement: nhóm TT99-B02-11{632}; side="debit"; excludeCounter=["911"]
-- Vì sao lệch: Hướng dẫn: giá vốn "không bao gồm giá trị còn lại và chi phí" của BĐSĐT thanh lý, nhượng bán (đưa vào mã 21). Nhóm TT99-B02-21 trống nên toàn bộ 511/632 (kể cả BĐSĐT) vào dòng này.
-- Cách sửa: Gán nhóm TT99-B02-21 cho tài khoản chi tiết 511/632 thuộc BĐSĐT (tài khoản do công ty mở theo Điều 11 khoản 2) và loại nhóm đó khỏi mã 01 và mã 11.
+- Vì sao lệch trước khi sửa: Hướng dẫn: giá vốn "không bao gồm giá trị còn lại và chi phí" của BĐSĐT thanh lý, nhượng bán (đưa vào mã 21). Nhóm TT99-B02-21 trống nên toàn bộ 511/632 (kể cả BĐSĐT) vào dòng này.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Gán nhóm TT99-B02-21 cho tài khoản chi tiết 511/632 thuộc BĐSĐT (tài khoản do công ty mở theo Điều 11 khoản 2) và loại nhóm đó khỏi mã 01 và mã 11.
 
 **20** 5. Lợi nhuận gộp về bán hàng và cung cấp dịch vụ (20 = 10 - 11) · PDF ký số: mẫu tr. 610, hướng dẫn tr. 725 · **khớp**
 
@@ -1093,33 +1093,33 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_10 - ms_11
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 20 = Mã số 10 - Mã số 11" của hướng dẫn.
 
-**21** 6. Lãi/lỗ của hoạt động bán, thanh lý bất động sản đầu tư · PDF ký số: mẫu tr. 610, hướng dẫn tr. 725-726 · **lệch** (CT)
+**21** 6. Lãi/lỗ của hoạt động bán, thanh lý bất động sản đầu tư · PDF ký số: mẫu tr. 610, hướng dẫn tr. 725-726 · **khớp** (đã sửa, nhóm 1: công thức và nhóm tài khoản)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này được căn cứ vào chi tiết số phát sinh bên Nợ của Tài khoản 511 - Doanh thu bán hàng và cung cấp dịch vụ đối ứng với bên Có của Tài khoản 911 - Xác định kết quả kinh doanh (nếu lãi) hoặc căn cứ vào chi tiết số phát sinh bên Có của Tài khoản 632 - Giá vốn hàng bán đối ứng với bên Có của Tài khoản 911 - Xác định kết quả kinh doanh (nếu lỗ) trong kỳ báo cáo.»
 - erp2: tt99.plMovement: nhóm TT99-B02-21{trống}; side="net"; excludeCounter=["911"]
-- Vì sao lệch: Hướng dẫn: chênh lệch giữa doanh thu thanh lý BĐSĐT với giá trị còn lại và chi phí (chi tiết 511, 632, 911). Nhóm TT99-B02-21 trống nên mã này luôn bằng 0.
-- Cách sửa: Gán nhóm TT99-B02-21 cho tài khoản chi tiết 511/632 thuộc BĐSĐT (tài khoản do công ty mở theo Điều 11 khoản 2) và loại nhóm đó khỏi mã 01 và mã 11.
+- Vì sao lệch trước khi sửa: Hướng dẫn: chênh lệch giữa doanh thu thanh lý BĐSĐT với giá trị còn lại và chi phí (chi tiết 511, 632, 911). Nhóm TT99-B02-21 trống nên mã này luôn bằng 0.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Gán nhóm TT99-B02-21 cho tài khoản chi tiết 511/632 thuộc BĐSĐT (tài khoản do công ty mở theo Điều 11 khoản 2) và loại nhóm đó khỏi mã 01 và mã 11.
 
-**22** 7. Doanh thu hoạt động tài chính · PDF ký số: mẫu tr. 610, hướng dẫn tr. 726 · **lệch** (DL)
+**22** 7. Doanh thu hoạt động tài chính · PDF ký số: mẫu tr. 610, hướng dẫn tr. 726 · **khớp** (đã sửa, nhóm 1 và 2: công thức hoặc dữ liệu (lãi trên cổ phiếu lấy từ năm tài chính))
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là lũy kế số phát sinh bên Nợ của Tài khoản 515 - Doanh thu hoạt động tài chính đối ứng với bên Có của Tài khoản 911 - Xác định kết quả kinh doanh trong kỳ báo cáo. Riêng trường hợp trong kỳ báo cáo, doanh nghiệp có tổng số lãi lớn hơn tổng số lỗ chênh lệch tỷ giá hối đoái do đánh giá lại khoản mục tiền tệ có gốc ngoại tệ cuối kỳ thì doanh nghiệp phải trình bày vào chỉ tiêu này số lãi thuần về chênh lệch tỷ giá hối đoái do đánh giá lại các khoản mục tiền tệ có gốc ngoại tệ cuối kỳ. Khi doanh nghiệp lập Báo cáo kết quả hoạt động kinh doanh tổng hợp với các đơn vị trực thuộc, các khoản doanh thu hoạt động tài chí …»
 - erp2: tt99.plMovement: nhóm TT99-B02-22{515}; side="credit"; excludeCounter=["911"]
-- Vì sao lệch: Hướng dẫn: nếu lãi lớn hơn lỗ chênh lệch tỷ giá do đánh giá lại khoản mục tiền tệ cuối kỳ thì chỉ trình bày lãi thuần vào dòng này (lỗ thuần vào mã 23). erp2 cộng nguyên phát sinh 515 (kể cả lãi đánh giá lại), nên lãi và lỗ đánh giá lại cùng hiện ở hai dòng thay vì chỉ phần thuần.
-- Cách sửa: Dòng 22 = 515 (không kể đánh giá lại) + lãi thuần đánh giá lại khi tổng lãi lớn hơn tổng lỗ; dòng 23 = 635 (không kể đánh giá lại) + lỗ thuần khi tổng lỗ lớn hơn tổng lãi, dùng nguồn fxRevaluation (đã có cho B03 mã 04) với tham số excludeRevaluation ở hai nhóm. Cuối kỳ chỉ một trong hai dòng nhận phần đánh giá lại.
+- Vì sao lệch trước khi sửa: Hướng dẫn: nếu lãi lớn hơn lỗ chênh lệch tỷ giá do đánh giá lại khoản mục tiền tệ cuối kỳ thì chỉ trình bày lãi thuần vào dòng này (lỗ thuần vào mã 23). erp2 cộng nguyên phát sinh 515 (kể cả lãi đánh giá lại), nên lãi và lỗ đánh giá lại cùng hiện ở hai dòng thay vì chỉ phần thuần.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Dòng 22 = 515 (không kể đánh giá lại) + lãi thuần đánh giá lại khi tổng lãi lớn hơn tổng lỗ; dòng 23 = 635 (không kể đánh giá lại) + lỗ thuần khi tổng lỗ lớn hơn tổng lãi, dùng nguồn fxRevaluation (đã có cho B03 mã 04) với tham số excludeRevaluation ở hai nhóm. Cuối kỳ chỉ một trong hai dòng nhận phần đánh giá lại.
 
-**23** 8. Chi phí tài chính · PDF ký số: mẫu tr. 610, hướng dẫn tr. 726 · **lệch** (DL)
+**23** 8. Chi phí tài chính · PDF ký số: mẫu tr. 610, hướng dẫn tr. 726 · **khớp** (đã sửa, nhóm 1 và 2: công thức hoặc dữ liệu (lãi trên cổ phiếu lấy từ năm tài chính))
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là lũy kế số phát sinh bên Có của Tài khoản 635 - Chi phí tài chính đối ứng với bên Nợ của Tài khoản 911 - Xác định kết quả kinh doanh trong kỳ báo cáo. Riêng trường hợp trong kỳ báo cáo, doanh nghiệp có tổng số lỗ lớn hơn tổng số lãi chênh lệch tỷ giá hối đoái do đánh giá lại khoản mục tiền tệ có gốc ngoại tệ cuối kỳ thì doanh nghiệp phải trình bày vào chỉ tiêu này số lỗ thuần về chênh lệch tỷ giá hối đoái do đánh giá lại các khoản mục tiền tệ có gốc ngoại tệ cuối kỳ. Khi doanh nghiệp lập Báo cáo kết quả hoạt động kinh doanh tổng hợp với các đơn vị trực thuộc, các khoản chi phí tài chính phát sinh từ các giao …»
 - erp2: công thức h23_a+h23_b
-- Vì sao lệch: Hướng dẫn: nếu lỗ lớn hơn lãi chênh lệch tỷ giá đánh giá lại thì chỉ trình bày lỗ thuần vào dòng này. erp2 cộng nguyên phát sinh 635, không bù lãi lỗ đánh giá lại.
-- Cách sửa: Dòng 22 = 515 (không kể đánh giá lại) + lãi thuần đánh giá lại khi tổng lãi lớn hơn tổng lỗ; dòng 23 = 635 (không kể đánh giá lại) + lỗ thuần khi tổng lỗ lớn hơn tổng lãi, dùng nguồn fxRevaluation (đã có cho B03 mã 04) với tham số excludeRevaluation ở hai nhóm. Cuối kỳ chỉ một trong hai dòng nhận phần đánh giá lại.
+- Vì sao lệch trước khi sửa: Hướng dẫn: nếu lỗ lớn hơn lãi chênh lệch tỷ giá đánh giá lại thì chỉ trình bày lỗ thuần vào dòng này. erp2 cộng nguyên phát sinh 635, không bù lãi lỗ đánh giá lại.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Dòng 22 = 515 (không kể đánh giá lại) + lãi thuần đánh giá lại khi tổng lãi lớn hơn tổng lỗ; dòng 23 = 635 (không kể đánh giá lại) + lỗ thuần khi tổng lỗ lớn hơn tổng lãi, dùng nguồn fxRevaluation (đã có cho B03 mã 04) với tham số excludeRevaluation ở hai nhóm. Cuối kỳ chỉ một trong hai dòng nhận phần đánh giá lại.
 
-**24** - Trong đó: Chi phí đi vay · PDF ký số: mẫu tr. 610, hướng dẫn tr. 726-727 · **lệch** (CT)
+**24** - Trong đó: Chi phí đi vay · PDF ký số: mẫu tr. 610, hướng dẫn tr. 726-727 · **khớp** (đã sửa, nhóm 1: công thức và nhóm tài khoản)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này được căn cứ vào Sổ kế toán chi tiết Tài khoản 635 - Chi phí tài chính trong kỳ báo cáo.»
 - erp2: tt99.plMovement: nhóm TT99-B02-24{trống}; side="debit"; excludeCounter=["911"]
-- Vì sao lệch: Hướng dẫn: "sổ kế toán chi tiết tài khoản 635 (chi tiết chi phí đi vay)". Nhóm TT99-B02-24 trống nên mã 24 luôn bằng 0, và các dòng B03 dùng nó (mã 06 gián tiếp) cũng bằng 0.
-- Cách sửa: Gán nhóm TT99-B02-24 cho tài khoản chi tiết 635 chi phí đi vay (kể cả chi phí phát hành trái phiếu).
+- Vì sao lệch trước khi sửa: Hướng dẫn: "sổ kế toán chi tiết tài khoản 635 (chi tiết chi phí đi vay)". Nhóm TT99-B02-24 trống nên mã 24 luôn bằng 0, và các dòng B03 dùng nó (mã 06 gián tiếp) cũng bằng 0.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Gán nhóm TT99-B02-24 cho tài khoản chi tiết 635 chi phí đi vay (kể cả chi phí phát hành trái phiếu).
 
 **25** 9. Chi phí bán hàng · PDF ký số: mẫu tr. 610, hướng dẫn tr. 727 · **khớp**
 
@@ -1139,19 +1139,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_20 + ms_21 + ms_22 - (ms_23 + ms_25 + ms_26)
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 30 = Mã số 20 + Mã số 21 + Mã số 22 - (Mã số 23 + Mã số 25 + Mã số 26)" của hướng dẫn.
 
-**31** 12. Thu nhập khác · PDF ký số: mẫu tr. 610, hướng dẫn tr. 727 · **lệch** (DL)
+**31** 12. Thu nhập khác · PDF ký số: mẫu tr. 610, hướng dẫn tr. 727 · **khớp** (đã sửa, nhóm 1 và 2: công thức hoặc dữ liệu (lãi trên cổ phiếu lấy từ năm tài chính))
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này được căn cứ vào tổng số phát sinh bên Nợ của Tài khoản 711 - Thu nhập khác đối ứng với bên Có của Tài khoản 911 - Xác định kết quả kinh doanh trong kỳ báo cáo. Riêng đối với giao dịch thanh lý, nhượng bán TSCĐ thì số liệu để ghi vào chỉ tiêu này là phần chênh lệch giữa khoản thu từ việc thanh lý, nhượng bán TSCĐ cao hơn giá trị còn lại của TSCĐ và chi phí thanh lý TSCĐ trong kỳ báo cáo. Khi doanh nghiệp lập Báo cáo kết quả hoạt động kinh doanh tổng hợp với các đơn vị trực thuộc, các khoản thu nhập khác phát sinh từ các giao dịch nội bộ đều phải loại trừ.»
 - erp2: tt99.plMovement: nhóm TT99-B02-31{711}; side="credit"; excludeCounter=["911"]
-- Vì sao lệch: Hướng dẫn: giao dịch thanh lý, nhượng bán TSCĐ chỉ trình bày phần chênh lệch (dương ở dòng thu nhập khác, âm ở dòng chi phí khác). erp2 ghi bán TSCĐ tổng (Có 711 giá bán trừ thuế, Nợ 811 giá trị còn lại: asset-sale.ts), còn nguồn plMovement đọc nguyên 711/811, nên dòng này hiện cả hai vế.
-- Cách sửa: Loại bút toán thanh lý khỏi 711/811 của dòng (đối ứng nhóm tài sản bán) và đưa chênh lệch qua nguồn disposalGainLoss (đã có cho B03 mã 05): dương vào dòng thu nhập khác, âm vào dòng chi phí khác.
+- Vì sao lệch trước khi sửa: Hướng dẫn: giao dịch thanh lý, nhượng bán TSCĐ chỉ trình bày phần chênh lệch (dương ở dòng thu nhập khác, âm ở dòng chi phí khác). erp2 ghi bán TSCĐ tổng (Có 711 giá bán trừ thuế, Nợ 811 giá trị còn lại: asset-sale.ts), còn nguồn plMovement đọc nguyên 711/811, nên dòng này hiện cả hai vế.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Loại bút toán thanh lý khỏi 711/811 của dòng (đối ứng nhóm tài sản bán) và đưa chênh lệch qua nguồn disposalGainLoss (đã có cho B03 mã 05): dương vào dòng thu nhập khác, âm vào dòng chi phí khác.
 
-**32** 13. Chi phí khác · PDF ký số: mẫu tr. 610, hướng dẫn tr. 728 · **lệch** (DL)
+**32** 13. Chi phí khác · PDF ký số: mẫu tr. 610, hướng dẫn tr. 728 · **khớp** (đã sửa, nhóm 1 và 2: công thức hoặc dữ liệu (lãi trên cổ phiếu lấy từ năm tài chính))
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này được căn cứ vào tổng số phát sinh bên Có của Tài khoản 811 - Chi phí khác đối ứng với bên Nợ của Tài khoản 911 - Xác định kết quả kinh doanh trong kỳ báo cáo. Riêng đối với giao dịch thanh lý, nhượng bán TSCĐ thì số liệu để ghi vào chỉ tiêu này là phần chênh lệch giữa khoản thu từ việc thanh lý, nhượng bán TSCĐ nhỏ hơn giá trị còn lại của TSCĐ và chi phí thanh lý TSCĐ trong kỳ báo cáo. Khi doanh nghiệp lập Báo cáo kết quả hoạt động kinh doanh tổng hợp với các đơn trực thuộc, các khoản chi phí khác phát sinh từ các giao dịch nội bộ đều phải loại trừ.»
 - erp2: tt99.plMovement: nhóm TT99-B02-32{811}; side="debit"; excludeCounter=["911"]
-- Vì sao lệch: Hướng dẫn: giao dịch thanh lý, nhượng bán TSCĐ chỉ trình bày phần chênh lệch (dương ở dòng thu nhập khác, âm ở dòng chi phí khác). erp2 ghi bán TSCĐ tổng (Có 711 giá bán trừ thuế, Nợ 811 giá trị còn lại: asset-sale.ts), còn nguồn plMovement đọc nguyên 711/811, nên dòng này hiện cả hai vế.
-- Cách sửa: Loại bút toán thanh lý khỏi 711/811 của dòng (đối ứng nhóm tài sản bán) và đưa chênh lệch qua nguồn disposalGainLoss (đã có cho B03 mã 05): dương vào dòng thu nhập khác, âm vào dòng chi phí khác.
+- Vì sao lệch trước khi sửa: Hướng dẫn: giao dịch thanh lý, nhượng bán TSCĐ chỉ trình bày phần chênh lệch (dương ở dòng thu nhập khác, âm ở dòng chi phí khác). erp2 ghi bán TSCĐ tổng (Có 711 giá bán trừ thuế, Nợ 811 giá trị còn lại: asset-sale.ts), còn nguồn plMovement đọc nguyên 711/811, nên dòng này hiện cả hai vế.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Loại bút toán thanh lý khỏi 711/811 của dòng (đối ứng nhóm tài sản bán) và đưa chênh lệch qua nguồn disposalGainLoss (đã có cho B03 mã 05): dương vào dòng thu nhập khác, âm vào dòng chi phí khác.
 
 **40** 14. Lợi nhuận khác (40 = 31 - 32) · PDF ký số: mẫu tr. 610, hướng dẫn tr. 728 · **khớp**
 
@@ -1183,19 +1183,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_50 - ms_51 - ms_52
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 60 = Mã số 50 - (Mã số 51+ Mã số 52)" của hướng dẫn.
 
-**70** 19. Lãi cơ bản trên cổ phiếu (*) · PDF ký số: mẫu tr. 610, hướng dẫn tr. 729-730 · **lệch** (DL)
+**70** 19. Lãi cơ bản trên cổ phiếu (*) · PDF ký số: mẫu tr. 610, hướng dẫn tr. 729-730 · **khớp** (đã sửa, nhóm 1 và 2: công thức hoặc dữ liệu (lãi trên cổ phiếu lấy từ năm tài chính))
 
 - Hướng dẫn: «Chỉ tiêu này phản ánh lãi cơ bản trên cổ phiếu, chưa tính đến các công cụ được phát hành trong tương lai có khả năng pha loãng giá trị cổ phiếu. Chỉ tiêu này được trình bày trên Báo cáo tài chính của công ty cổ phần là doanh nghiệp độc lập. Đối với công ty mẹ là công ty cổ phần, chỉ tiêu này chỉ được trình bày trên Báo cáo tài chính hợp nhất, không trình bày trên Báo cáo tài chính riêng của công ty mẹ. Trường hợp Quỹ khen thưởng, phúc lợi được trích từ lợi nhuận sau thuế, lãi cơ bản trên cổ phiếu được xác định theo công thức sau: Lãi cơ bản trên cổ phiếu = (Lợi nhuận hoặc lỗ phân bổ cho cổ đông sở hữu cổ phiếu phổ thông - Số trích quỹ khen th …»
 - erp2: công thức 0
-- Vì sao lệch: Hướng dẫn: lãi cơ bản trên cổ phiếu = lợi nhuận phân bổ cho cổ đông phổ thông chia cho số cổ phiếu phổ thông bình quân. Công thức erp2 là hằng 0.
-- Cách sửa: Tính theo hướng dẫn: lợi nhuận sau thuế trừ quỹ khen thưởng, phúc lợi (mã 60 − trích quỹ) chia cho số cổ phiếu bình quân gia quyền của kỳ (số cổ phiếu từ 41111 và ngày phát hành). Chỉ hiện với công ty cổ phần.
+- Vì sao lệch trước khi sửa: Hướng dẫn: lãi cơ bản trên cổ phiếu = lợi nhuận phân bổ cho cổ đông phổ thông chia cho số cổ phiếu phổ thông bình quân. Công thức erp2 là hằng 0.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tính theo hướng dẫn: lợi nhuận sau thuế trừ quỹ khen thưởng, phúc lợi (mã 60 − trích quỹ) chia cho số cổ phiếu bình quân gia quyền của kỳ (số cổ phiếu từ 41111 và ngày phát hành). Chỉ hiện với công ty cổ phần.
 
-**71** 20. Lãi suy giảm trên cổ phiếu (*) · PDF ký số: mẫu tr. 610, hướng dẫn tr. 730-731-732-733 · **lệch** (DL)
+**71** 20. Lãi suy giảm trên cổ phiếu (*) · PDF ký số: mẫu tr. 610, hướng dẫn tr. 730-731-732-733 · **khớp** (đã sửa, nhóm 1 và 2: công thức hoặc dữ liệu (lãi trên cổ phiếu lấy từ năm tài chính))
 
 - Hướng dẫn: «3.21.1. Chỉ tiêu này phản ánh lãi suy giảm trên cổ phiếu, có tính đến sự tác động của các công cụ trong tương lai có thể được chuyển đổi thành cổ phiếu và pha loãng giá trị cổ phiếu. Chỉ tiêu này được trình bày trên Báo cáo tài chính của công ty cổ phần là doanh nghiệp độc lập. Đối với công ty mẹ là công ty cổ phần, chỉ tiêu này chỉ được trình bày trên Báo cáo tài chính hợp nhất, không trình bày trên Báo cáo tài chính riêng của công ty mẹ. 3.21.2. Lãi suy giảm trên cổ phiếu được xác định như sau: Lãi suy giảm trên cổ phiếu = (Lợi nhuận hoặc lỗ phân bổ cho cổ đông sở hữu cổ phiếu phổ thông - Số trích quỹ khen thưởng, phúc lợi) / (Số bình quân …»
 - erp2: công thức 0
-- Vì sao lệch: Hướng dẫn: lãi suy giảm có tính các công cụ pha loãng (trái phiếu chuyển đổi, quyền chọn). Công thức erp2 là hằng 0.
-- Cách sửa: Tính theo hướng dẫn mục 3.21.1 với số cổ phiếu phổ thông tiềm năng.
+- Vì sao lệch trước khi sửa: Hướng dẫn: lãi suy giảm có tính các công cụ pha loãng (trái phiếu chuyển đổi, quyền chọn). Công thức erp2 là hằng 0.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tính theo hướng dẫn mục 3.21.1 với số cổ phiếu phổ thông tiềm năng.
 
 ### TT99 · B03-DN gián tiếp
 
@@ -1223,19 +1223,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: tt99.fxRevaluation (đảo dấu): scope="nonCash"; kind="net"
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu đều có trong quy tắc (hoặc trong phần chi/thu còn lại của mã 06, 07); script so không thấy tài khoản thừa hay thiếu; bên thu/chi và dấu khớp chữ hướng dẫn.
 
-**05** - Lãi, lỗ từ hoạt động đầu tư, tài chính · PDF ký số: mẫu tr. 613, hướng dẫn tr. 744-745 · **lệch** (DL)
+**05** - Lãi, lỗ từ hoạt động đầu tư, tài chính · PDF ký số: mẫu tr. 613, hướng dẫn tr. 744-745 · **khớp** (đã sửa, nhóm 1 và 2: công thức hoặc dữ liệu (lãi trên cổ phiếu lấy từ năm tài chính))
 
 - Hướng dẫn: «căn cứ vào tổng số lãi, lỗ phát sinh trong kỳ đã được phản ánh vào lợi nhuận trước thuế nhưng được phân loại là luồng tiền từ hoạt động đầu tư, tài chính, bao gồm: + Lãi, lỗ từ việc thanh lý, nhượng bán TSCĐ, BĐSĐT; + Lãi, lỗ từ việc đánh giá lại tài sản phi tiền tệ mang đi góp vốn, đầu tư vào đơn vị khác; + Lãi/lỗ chênh lệch tỷ giá phát sinh khi thanh toán của hoạt động đầu tư, tài chính; + Lãi, lỗ từ việc bán, thu hồi các khoản đầu tư tài chính (không bao gồm lãi, lỗ mua bán chứng khoán kinh doanh), như: Các khoản đầu tư vào công ty con, liên doanh, liên kết, đầu tư khác; Các khoản đầu tư nắm giữ đến ngày đáo hạn; + Lãi cho vay, lãi tiền gử …»
 - erp2: công thức -(h05_a+h05_b)
-- Vì sao lệch: Hướng dẫn: lãi lỗ phân loại là đầu tư, tài chính gồm thanh lý TSCĐ, BĐSĐT; đánh giá lại tài sản góp vốn; lãi lỗ chênh lệch tỷ giá khi thanh toán của hoạt động đầu tư, tài chính; lãi lỗ bán thu hồi đầu tư tài chính; lãi cho vay, lãi tiền gửi, cổ tức. erp2 = toàn bộ 515 (trừ đánh giá lại) + chênh lệch thanh lý: (1) lấy cả lãi tỷ giá khi thanh toán của hoạt động kinh doanh (hướng dẫn chỉ nhận của hoạt động đầu tư, tài chính); (2) không có phần lỗ trên 635 (lỗ bán đầu tư, lỗ tỷ giá khi thanh toán đầu tư, tài chính).
-- Cách sửa: Tách 515 và 635 theo hoạt động của chứng từ gốc (đối ứng khoản phải thu/phải trả kinh doanh hay đầu tư, tài chính, như nguồn cashDirect), cộng lãi trừ lỗ của phần đầu tư, tài chính; giữ phần chênh lệch thanh lý và đánh giá lại tài sản góp vốn.
+- Vì sao lệch trước khi sửa: Hướng dẫn: lãi lỗ phân loại là đầu tư, tài chính gồm thanh lý TSCĐ, BĐSĐT; đánh giá lại tài sản góp vốn; lãi lỗ chênh lệch tỷ giá khi thanh toán của hoạt động đầu tư, tài chính; lãi lỗ bán thu hồi đầu tư tài chính; lãi cho vay, lãi tiền gửi, cổ tức. erp2 = toàn bộ 515 (trừ đánh giá lại) + chênh lệch thanh lý: (1) lấy cả lãi tỷ giá khi thanh toán của hoạt động kinh doanh (hướng dẫn chỉ nhận của hoạt động đầu tư, tài chính); (2) không có phần lỗ trên 635 (lỗ bán đầu tư, lỗ tỷ giá khi thanh toán đầu tư, tài chính).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tách 515 và 635 theo hoạt động của chứng từ gốc (đối ứng khoản phải thu/phải trả kinh doanh hay đầu tư, tài chính, như nguồn cashDirect), cộng lãi trừ lỗ của phần đầu tư, tài chính; giữ phần chênh lệch thanh lý và đánh giá lại tài sản góp vốn.
 
-**06** - Chi phí đi vay · PDF ký số: mẫu tr. 613, hướng dẫn tr. 745 · **lệch** (CT)
+**06** - Chi phí đi vay · PDF ký số: mẫu tr. 613, hướng dẫn tr. 745 · **khớp** (đã sửa, nhóm 1: công thức và nhóm tài khoản)
 
 - Hướng dẫn: «được lập căn cứ vào sổ kế toán Tài khoản 635 - Chi phí tài chính (chi tiết chi phí đi vay của kỳ báo cáo) sau khi đối chiếu với chỉ tiêu "Chi phí đi vay" trong Báo cáo kết quả hoạt động kinh doanh. Số liệu chỉ tiêu này được cộng vào số liệu chỉ tiêu "Lợi nhuận trước thuế".»
 - erp2: tt99.plMovement: nhóm TT99-B02-24{trống}; side="debit"; excludeCounter=["911"]
-- Vì sao lệch: Hướng dẫn: sổ chi tiết 635 (chi phí đi vay của kỳ). Nguồn lấy từ nhóm TT99-B02-24 đang trống nên luôn 0.
-- Cách sửa: Như B02 mã 24.
+- Vì sao lệch trước khi sửa: Hướng dẫn: sổ chi tiết 635 (chi phí đi vay của kỳ). Nguồn lấy từ nhóm TT99-B02-24 đang trống nên luôn 0.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Như B02 mã 24.
 
 **07** - Các khoản điều chỉnh khác · PDF ký số: mẫu tr. 613, hướng dẫn tr. 745-746 · **khớp**
 
@@ -1249,12 +1249,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_01+ms_02+ms_03+ms_04+ms_05+ms_06+ms_07
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 08 = Mã số 01 + Mã số 02 + Mã số 03 + Mã số 04 + Mã số 05 + Mã số 06 + Mã số 07" của hướng dẫn.
 
-**09** - Tăng, giảm các khoản phải thu · PDF ký số: mẫu tr. 613, hướng dẫn tr. 746-747 · **lệch** (QT)
+**09** - Tăng, giảm các khoản phải thu · PDF ký số: mẫu tr. 613, hướng dẫn tr. 746-747 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng các chênh lệch giữa số dư cuối kỳ và số dư đầu kỳ của các tài khoản phải thu (chi tiết phần liên quan đến hoạt động sản xuất, kinh doanh), như: Tài khoản 131 - Phải thu của khách hàng, Tài khoản 136 - Phải thu nội bộ, Tài khoản 138 - Phải thu khác, Tài khoản 133 - Thuế GTGT được khấu trừ, Tài khoản 141 - Tạm ứng, Tài khoản 244 - Kỹ quỹ, ký cược, Tài khoản 331 - Phải trả cho người bán (bao gồm cả phần thuế GTGT đầu vào của hoạt động đầu tư và số đã trả trước cho người bán) trong kỳ báo cáo. Chỉ tiêu này không bao gồm các khoản phải thu liên quan đến hoạt động đầu tư, như: Số tiền ứng trước cho nhà thầu XDCB; Phải thu v …»
 - erp2: tt99.accountMovement (đảo dấu): nhóm TT99-131{131} + TT99-133{1362[N], 1363[N], 1368[N]} + TT99-135{1388[N], 141[N], 244[N]} + TT99-137{1381} + TT99-162{1331, 1332} + TT99-163{1383}; side="debit_minus_credit"; excludeAccounts=["1332"]; excludeCategories=["TT99-B03DT Phải thu, phải trả hoạt động đầu tư","TT99-B03TC Phải thu, phải trả hoạt động tài chính"]
-- Vì sao lệch: Hướng dẫn mã 09 gồm cả 331 (số đã trả trước cho người bán, dư Nợ) và mã 11 gồm cả 131 (người mua trả tiền trước, dư Có). erp2 lấy từng nhóm theo tài khoản của nhóm đó: 331 chỉ nằm ở mã 11, 131 chỉ ở mã 09, nên dư Nợ 331 và dư Có 131 nằm sai dòng. Tổng 09 + 11 vẫn đúng, từng dòng thì không.
-- Cách sửa: Mã 09 cộng thêm (dư Nợ 331 theo từng tài khoản), mã 11 cộng thêm (dư Có 131); bỏ phần Có của 131 ra khỏi mã 09 và phần Nợ của 331 ra khỏi mã 11.
+- Vì sao lệch trước khi sửa: Hướng dẫn mã 09 gồm cả 331 (số đã trả trước cho người bán, dư Nợ) và mã 11 gồm cả 131 (người mua trả tiền trước, dư Có). erp2 lấy từng nhóm theo tài khoản của nhóm đó: 331 chỉ nằm ở mã 11, 131 chỉ ở mã 09, nên dư Nợ 331 và dư Có 131 nằm sai dòng. Tổng 09 + 11 vẫn đúng, từng dòng thì không.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Mã 09 cộng thêm (dư Nợ 331 theo từng tài khoản), mã 11 cộng thêm (dư Có 131); bỏ phần Có của 131 ra khỏi mã 09 và phần Nợ của 331 ra khỏi mã 11.
 
 **10** - Tăng, giảm hàng tồn kho · PDF ký số: mẫu tr. 613, hướng dẫn tr. 747-748 · **khớp**
 
@@ -1262,12 +1262,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: tt99.accountMovement (đảo dấu): nhóm TT99-141{151, 152, 153, 154, 155, 156, 157, 158}; side="debit_minus_credit"
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu đều có trong quy tắc (hoặc trong phần chi/thu còn lại của mã 06, 07); script so không thấy tài khoản thừa hay thiếu; bên thu/chi và dấu khớp chữ hướng dẫn.
 
-**11** - Tăng, giảm các khoản phải trả (Không kể lãi vay phải trả, thuế thu nhập doanh nghiệp phải nộp) · PDF ký số: mẫu tr. 613, hướng dẫn tr. 748 · **lệch** (QT)
+**11** - Tăng, giảm các khoản phải trả (Không kể lãi vay phải trả, thuế thu nhập doanh nghiệp phải nộp) · PDF ký số: mẫu tr. 613, hướng dẫn tr. 748 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng các chênh lệch giữa số dư cuối kỳ với số dư đầu kỳ của các tài khoản nợ phải trả (chi tiết phần liên quan đến hoạt động sản xuất, kinh doanh), như Tài khoản 331- Phải trả cho người bán, Tài khoản 333 - Thuế và các khoản phải nộp Nhà nước, Tài khoản 334 - Phải trả người lao động, Tài khoản 335 - Chi phí phải trả, Tài khoản 336 - Phải trả nội bộ, Tài khoản 337- Thanh toán theo tiến độ hợp đồng xây dựng, Tài khoản 338 – Phải trả, phải nộp khác, Tài khoản 344 - Nhận ký quỹ, ký cược, Tài khoản 131 – Phải thu của khách hàng (chi tiết người mua trả tiền trước). Chỉ tiêu này không bao gồm số thuế TNDN phải nộp (phát sinh Có T …»
 - erp2: tt99.accountMovement: nhóm TT99-311{331} + TT99-314{33311, 33312, 3332, 3333, 3334, 3335, 3336, 3337, 33381, 33382, 3339} + TT99-315{334} + TT99-316{335[C]} + TT99-317{3362[C], 3363[C], 3368[C]} + TT99-318{337} + TT99-319{3387} + TT99-320{3381, 3382, 3383, 3384, 3386, 3388, 344}; side="credit_minus_debit"; excludeCounterAccounts=["1332"]; excludeAccounts=["3334"]; excludeCategories=["TT99-B03LV Lãi vay phải trả","TT99-B03DT Phải thu, phải trả hoạt động đầu tư","TT99-B03TC Phải thu, phải trả hoạt động tài chính"]; excludeInvestingPayables=true
-- Vì sao lệch: Xem mã 09: 131 dư Có thuộc mã 11, 331 dư Nợ thuộc mã 09.
-- Cách sửa: Như mã 09.
+- Vì sao lệch trước khi sửa: Xem mã 09: 131 dư Có thuộc mã 11, 331 dư Nợ thuộc mã 09.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Như mã 09.
 
 **12** - Tăng, giảm chi phí chờ phân bổ · PDF ký số: mẫu tr. 613, hướng dẫn tr. 748-749 · **khớp**
 
@@ -1281,12 +1281,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: tt99.accountMovement (đảo dấu): nhóm TT99-121{121}; side="debit_minus_credit"
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu đều có trong quy tắc (hoặc trong phần chi/thu còn lại của mã 06, 07); script so không thấy tài khoản thừa hay thiếu; bên thu/chi và dấu khớp chữ hướng dẫn.
 
-**14** - Chi phí đi vay đã trả · PDF ký số: mẫu tr. 613, hướng dẫn tr. 749-750 · **lệch** (QT)
+**14** - Chi phí đi vay đã trả · PDF ký số: mẫu tr. 613, hướng dẫn tr. 749-750 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền chi phí đi vay đã trả trong kỳ báo cáo, bao gồm tiền chi phí đi vay phát sinh trong kỳ và trả ngay kỳ này, tiền chi phí đi vay phải trả của các kỳ trước đã trả trong kỳ này, chi phí đi vay trả trước trong kỳ này. Chỉ tiêu này không bao gồm số tiền chi phí đi vay đã trả trong kỳ được vốn hóa vào giá trị các tài sản dở dang được phân loại là luồng tiền từ hoạt động đầu tư. Trường hợp số chi phí đi vay đã trả trong kỳ vừa được vốn hóa, vừa được tính vào chi phí tài chính thì doanh nghiệp căn cứ tỷ lệ vốn hóa lãi vay áp dụng cho kỳ báo cáo theo quy định của Chuẩn mực kế toán Việt Nam số 16 - Chi phí đi vay để xác …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 04, chi): đối ứng nhóm TT99-B02-23{635} + TT99-B02-24{trống} + TT99-B03LV{trống}
-- Vì sao lệch: Hướng dẫn: sau khi đối chiếu 335, 635, 341. Quy tắc (mã 04 của nguồn tiền) chỉ có 635 và nhóm TT99-B03LV (lãi vay phải trả) đang trống nên khoản trả lãi vay qua 335 rơi vào mã 02; 341 (lãi vay nhập gốc) không có.
-- Cách sửa: Gán nhóm TT99-B03LV cho tài khoản chi tiết 335 lãi vay phải trả; thêm 341 chi tiết lãi nhập gốc vào quy tắc mã 04.
+- Vì sao lệch trước khi sửa: Hướng dẫn: sau khi đối chiếu 335, 635, 341. Quy tắc (mã 04 của nguồn tiền) chỉ có 635 và nhóm TT99-B03LV (lãi vay phải trả) đang trống nên khoản trả lãi vay qua 335 rơi vào mã 02; 341 (lãi vay nhập gốc) không có.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Gán nhóm TT99-B03LV cho tài khoản chi tiết 335 lãi vay phải trả; thêm 341 chi tiết lãi nhập gốc vào quy tắc mã 04.
 
 **15** - Thuế thu nhập doanh nghiệp đã nộp · PDF ký số: mẫu tr. 613, hướng dẫn tr. 750 · **khớp**
 
@@ -1312,12 +1312,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_08+ms_09+ms_10+ms_11+ms_12+ms_13+ms_14+ms_15+ms_16+ms_17
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 20 = Mã số 08 + Mã số 09 + Mã số 10 + Mã số 11 + Mã số 12 + Mã số 13 + Mã số 14 + Mã số 15 + Mã số 16 + Mã số 17" của hướng dẫn.
 
-**21** 1. Tiền chi để mua sắm, xây dựng TSCĐ và các tài sản dài hạn khác · PDF ký số: mẫu tr. 613, hướng dẫn tr. 752-753 · **lệch** (QT)
+**21** 1. Tiền chi để mua sắm, xây dựng TSCĐ và các tài sản dài hạn khác · PDF ký số: mẫu tr. 613, hướng dẫn tr. 752-753 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền đã thực chi để mua sắm, xây dựng TSCĐ hữu hình, TSCĐ vô hình, BĐSĐT, tiền thuê đất trả tiền một lần không đủ tiêu chuẩn ghi nhận là TSCĐ vô hình, tiền chi cho giai đoạn triển khai đã được vốn hóa thành TSCĐ vô hình, tiền chi cho hoạt động đầu tư xây dựng dở dang TSCĐ, BĐSĐT trong kỳ báo cáo. Chi phí sản xuất thử sau khi bù trừ với số tiền thu từ bán sản phẩm sản xuất thử của TSCĐ hình thành từ hoạt động XDCB được cộng vào chỉ tiêu này (nếu chi lớn hơn thu) hoặc trừ vào chỉ tiêu này (nếu chi nhỏ hơn thu). Chỉ tiêu này phản ánh cả số tiền đã thực trả để mua nguyên vật liệu, tài sản, sử dụng cho XDCB nhưng đến cu …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 21, chi): đối ứng nhóm TT99-222{211} + TT99-225{212} + TT99-228{213} + TT99-241{217} + TT99-252{2411, 2412, 2413, 2414} + TT99-232{21511} + TT99-234{215121} + TT99-236{2152} + TT99-237{2153} + TT99-B03DT{trống}
-- Vì sao lệch: Hướng dẫn nêu 3411 (vay chuyển trả ngay cho người bán), 331, 242 (tiền thuê đất trả một lần), 211, 213, 217, 241. Quy tắc thiếu 242, không có nguồn cho "vay chuyển trả ngay"; ngược lại cộng cả 212 (TSCĐ thuê tài chính, hướng dẫn loại nợ thuê tài chính) và tài sản sinh học 2152, 2153, 21511, 215121 mà hướng dẫn không nêu.
-- Cách sửa: Bỏ 212 và tài sản sinh học (dòng 215) khỏi quy tắc mã 21, thêm 242 chi tiết tiền thuê đất trả một lần (nhóm TT99-B03DT), thêm nguồn tiền vay chuyển trả ngay người bán (3411 đối ứng 331 cùng chứng từ mua tài sản đầu tư).
+- Vì sao lệch trước khi sửa: Hướng dẫn nêu 3411 (vay chuyển trả ngay cho người bán), 331, 242 (tiền thuê đất trả một lần), 211, 213, 217, 241. Quy tắc thiếu 242, không có nguồn cho "vay chuyển trả ngay"; ngược lại cộng cả 212 (TSCĐ thuê tài chính, hướng dẫn loại nợ thuê tài chính) và tài sản sinh học 2152, 2153, 21511, 215121 mà hướng dẫn không nêu.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Bỏ 212 và tài sản sinh học (dòng 215) khỏi quy tắc mã 21, thêm 242 chi tiết tiền thuê đất trả một lần (nhóm TT99-B03DT), thêm nguồn tiền vay chuyển trả ngay người bán (3411 đối ứng 331 cùng chứng từ mua tài sản đầu tư).
 
 **22** 2. Tiền thu từ thanh lý, nhượng bán TSCĐ và các tài sản dài hạn khác · PDF ký số: mẫu tr. 613, hướng dẫn tr. 753-754 · **khớp**
 
@@ -1337,19 +1337,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 24, thu): đối ứng nhóm TT99-123{1281, 1282, 1283, 1288} + TT99-125{trống} + TT99-265{trống} + TT99-164{171}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu đều có trong quy tắc (hoặc trong phần chi/thu còn lại của mã 06, 07); script so không thấy tài khoản thừa hay thiếu; bên thu/chi và dấu khớp chữ hướng dẫn.
 
-**25** 5. Tiền chi đầu tư góp vốn vào đơn vị khác · PDF ký số: mẫu tr. 614, hướng dẫn tr. 755-756 · **lệch** (QT)
+**25** 5. Tiền chi đầu tư góp vốn vào đơn vị khác · PDF ký số: mẫu tr. 614, hướng dẫn tr. 755-756 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền đã chi để đầu tư vào công cụ vốn của đơn vị khác trong kỳ báo cáo (kể cả tiền chi trả nợ để mua công cụ vốn từ kỳ trước), bao gồm tiền chi đầu tư vốn dưới hình thức mua cổ phiếu phổ thông có quyền biểu quyết, mua cổ phiếu ưu đãi được phân loại là vốn chủ sở hữu, góp vốn vào công ty con, công ty liên doanh, liên kết, đầu tư khác,... Chỉ tiêu này không bao gồm tiền chi mua cổ phiếu nắm giữ vì mục đích kinh doanh; Chi mua cổ phiếu ưu đãi được phân loại là nợ phải trả; Đầu tư vào đơn vị khác bằng tài sản phi tiền tệ; đầu tư dưới hình thức phát hành cổ phiếu hoặc trái phiếu; Chuyển công cụ nợ thành vốn góp hoặc còn …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 25, chi): đối ứng nhóm TT99-261{221} + TT99-262{222} + TT99-263{2281}
-- Vì sao lệch: Hướng dẫn nêu tài khoản đối chiếu là phải trả người bán (hoặc phải thu khách hàng) cho khoản đầu tư; quy tắc chỉ nhận đối ứng là các tài khoản đầu tư, còn nguồn "trả nợ người bán cho tài sản đầu tư" chỉ áp cho mã 21 (investingAssets gồm TSCĐ, BĐSĐT, XDCB).
-- Cách sửa: Mở rộng nguồn "thanh toán qua phải trả/phải thu của giao dịch đầu tư tài chính" cho mã này: khoản trả 331 (hoặc thu 131) của chứng từ mua (bán) công cụ nợ / góp vốn vào mã này thay vì mã 02 (01).
+- Vì sao lệch trước khi sửa: Hướng dẫn nêu tài khoản đối chiếu là phải trả người bán (hoặc phải thu khách hàng) cho khoản đầu tư; quy tắc chỉ nhận đối ứng là các tài khoản đầu tư, còn nguồn "trả nợ người bán cho tài sản đầu tư" chỉ áp cho mã 21 (investingAssets gồm TSCĐ, BĐSĐT, XDCB).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Mở rộng nguồn "thanh toán qua phải trả/phải thu của giao dịch đầu tư tài chính" cho mã này: khoản trả 331 (hoặc thu 131) của chứng từ mua (bán) công cụ nợ / góp vốn vào mã này thay vì mã 02 (01).
 
-**26** 6. Tiền thu hồi đầu tư góp vốn vào đơn vị khác · PDF ký số: mẫu tr. 614, hướng dẫn tr. 756 · **lệch** (QT)
+**26** 6. Tiền thu hồi đầu tư góp vốn vào đơn vị khác · PDF ký số: mẫu tr. 614, hướng dẫn tr. 756 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền đã thu hồi do bán lại hoặc thanh lý các khoản đầu tư vào đơn vị khác trong kỳ báo cáo (kể cả tiền thu nợ phải thu bán công cụ vốn từ kỳ trước, bán tranh ảnh, vật phẩm nắm giữ chờ tăng giá). Chỉ tiêu này không bao gồm tiền thu do bán cổ phiếu nắm giữ vì mục đích kinh doanh; Giá trị khoản đầu tư được thu hồi bằng tài sản phi tiền tệ, bằng công cụ nợ hoặc công cụ vốn của đơn vị khác hoặc chưa được thanh toán bằng tiền. Số liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, Tài khoản 113 - Tiền đang chuyển, sau khi đối chiếu với sổ kế toán các Tài kho …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 26, thu): đối ứng nhóm TT99-261{221} + TT99-262{222} + TT99-263{2281}
-- Vì sao lệch: Hướng dẫn nêu tài khoản đối chiếu là phải thu khách hàng cho khoản đầu tư; quy tắc chỉ nhận đối ứng là các tài khoản đầu tư, còn nguồn "trả nợ người bán cho tài sản đầu tư" chỉ áp cho mã 21 (investingAssets gồm TSCĐ, BĐSĐT, XDCB).
-- Cách sửa: Mở rộng nguồn "thanh toán qua phải trả/phải thu của giao dịch đầu tư tài chính" cho mã này: khoản trả 331 (hoặc thu 131) của chứng từ mua (bán) công cụ nợ / góp vốn vào mã này thay vì mã 02 (01).
+- Vì sao lệch trước khi sửa: Hướng dẫn nêu tài khoản đối chiếu là phải thu khách hàng cho khoản đầu tư; quy tắc chỉ nhận đối ứng là các tài khoản đầu tư, còn nguồn "trả nợ người bán cho tài sản đầu tư" chỉ áp cho mã 21 (investingAssets gồm TSCĐ, BĐSĐT, XDCB).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Mở rộng nguồn "thanh toán qua phải trả/phải thu của giao dịch đầu tư tài chính" cho mã này: khoản trả 331 (hoặc thu 131) của chứng từ mua (bán) công cụ nợ / góp vốn vào mã này thay vì mã 02 (01).
 
 **27** 7. Tiền thu lãi cho vay, cổ tức và lợi nhuận được chia · PDF ký số: mẫu tr. 614, hướng dẫn tr. 756 · **khớp**
 
@@ -1375,19 +1375,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 32, chi): đối ứng nhóm TT99-411a{41111} + TT99-411b{41112} + TT99-415{419} + TT99-412{4112}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu đều có trong quy tắc (hoặc trong phần chi/thu còn lại của mã 06, 07); script so không thấy tài khoản thừa hay thiếu; bên thu/chi và dấu khớp chữ hướng dẫn.
 
-**33** 3. Tiền thu từ đi vay · PDF ký số: mẫu tr. 614, hướng dẫn tr. 758-759 · **lệch** (QT)
+**33** 3. Tiền thu từ đi vay · PDF ký số: mẫu tr. 614, hướng dẫn tr. 758-759 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền đã nhận được trong kỳ do doanh nghiệp đi vay các tổ chức tài chính, tín dụng và các đối tượng khác trong kỳ báo cáo, kể cả vay dưới hình thức phát hành trái phiếu thông thường hoặc trái phiếu chuyển đổi hoặc phát hành cổ phiếu ưu đãi được phân loại là nợ phải trả. Chỉ tiêu này cũng bao gồm số tiền bên bán nhận được trong giao dịch mua bán lại trái phiếu Chính phủ và các giao dịch Repo chứng khoán khác. Chỉ tiêu này không bao gồm các khoản đi vay bằng tài sản phi tiền tệ hoặc nợ thuê tài chính. Trường hợp vay dưới hình thức phát hành trái phiếu thường, chỉ tiêu này phản ánh tổng số tiền đã nhận được trong kỳ (b …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 33, thu): đối ứng nhóm TT99-321{3411, 3412[C], 3431[C]} + TT99-339{trống} + TT99-340{3432} + TT99-341{trống}
-- Vì sao lệch: Hướng dẫn nêu 171, 3411, 343, 41112; mã 33 không gồm nợ thuê tài chính. Quy tắc thiếu 171 và 41112 (nhóm TT99-341 trống), cộng thừa 3412 (nợ thuê tài chính).
-- Cách sửa: Thêm 171 (dư Có) và 41112 phân loại nợ vào quy tắc mã 33; bỏ 3412.
+- Vì sao lệch trước khi sửa: Hướng dẫn nêu 171, 3411, 343, 41112; mã 33 không gồm nợ thuê tài chính. Quy tắc thiếu 171 và 41112 (nhóm TT99-341 trống), cộng thừa 3412 (nợ thuê tài chính).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Thêm 171 (dư Có) và 41112 phân loại nợ vào quy tắc mã 33; bỏ 3412.
 
-**34** 4. Tiền trả nợ gốc vay · PDF ký số: mẫu tr. 614, hướng dẫn tr. 760 · **lệch** (QT)
+**34** 4. Tiền trả nợ gốc vay · PDF ký số: mẫu tr. 614, hướng dẫn tr. 760 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền đã trả về khoản nợ gốc vay, kể cả tiền trả nợ gốc trái phiếu thông thường, trái phiếu chuyển đổi hoặc cổ phiếu ưu đãi được phân loại là nợ phải trả trong kỳ báo cáo. Chỉ tiêu này cũng bao gồm số tiền bên bán đã trả lại cho bên mua trong giao dịch mua bán lại trái phiếu Chính phủ và các giao dịch Repo chứng khoán khác. Chỉ tiêu này không bao gồm các khoản trả gốc vay bằng tài sản phi tiền tệ hoặc chuyển nợ vay thành vốn góp. Số liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, sổ kế toán các tài khoản phải thu (phần tiền trả nợ vay từ tiền thu cá …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 34, chi): đối ứng nhóm (không), tài khoản 3411, 3431
-- Vì sao lệch: Hướng dẫn nêu 171, 3411, 343, 41112. Quy tắc mã 34 chỉ có 3411 và 3431.
-- Cách sửa: Thêm 171 và 41112 phân loại nợ; 343 đủ 3431, 3432.
+- Vì sao lệch trước khi sửa: Hướng dẫn nêu 171, 3411, 343, 41112. Quy tắc mã 34 chỉ có 3411 và 3431.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Thêm 171 và 41112 phân loại nợ; 343 đủ 3431, 3432.
 
 **35** 5. Tiền trả nợ gốc thuê tài chính · PDF ký số: mẫu tr. 614, hướng dẫn tr. 760 · **khớp**
 
@@ -1413,19 +1413,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_20+ms_30+ms_40
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 50 = Mã số 20 + Mã số 30 + Mã số 40" của hướng dẫn.
 
-**60** Tiền và tương đương tiền đầu kỳ · PDF ký số: mẫu tr. 614, hướng dẫn tr. 761 · **lệch** (BD)
+**60** Tiền và tương đương tiền đầu kỳ · PDF ký số: mẫu tr. 614, hướng dẫn tr. 761 · **khớp** (đã sửa, nhóm 5: mã 60 bằng mã 110 của B01 tại ngày trước kỳ)
 
 - Hướng dẫn: «được lập căn cứ vào số liệu chỉ tiêu "Tiền và tương đương tiền" đầu kỳ báo cáo (Mã số 110, cột "Số đầu kỳ" trên Báo cáo tình hình tài chính).»
 - erp2: số dư đầu kỳ (Nợ trừ Có) của nhóm TT99-111{111, 112, 113} + TT99-112{trống}
-- Vì sao lệch: Hướng dẫn: bằng mã 110 đầu kỳ của B01. Số liệu lấy từ nhóm TT99-111 + TT99-112 (trống), nên thiếu tương đương tiền đầu kỳ (mã 112 lệch).
-- Cách sửa: Tự đúng khi mã 112 của B01 đúng.
+- Vì sao lệch trước khi sửa: Hướng dẫn: bằng mã 110 đầu kỳ của B01. Số liệu lấy từ nhóm TT99-111 + TT99-112 (trống), nên thiếu tương đương tiền đầu kỳ (mã 112 lệch).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tự đúng khi mã 112 của B01 đúng.
 
-**61** Ảnh hưởng của thay đổi tỷ giá hối đoái quy đổi ngoại tệ · PDF ký số: mẫu tr. 614, hướng dẫn tr. 761-762 · **lệch** (QT)
+**61** Ảnh hưởng của thay đổi tỷ giá hối đoái quy đổi ngoại tệ · PDF ký số: mẫu tr. 614, hướng dẫn tr. 761-762 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số chênh lệch tỷ giá hối đoái do đánh giá lại số dư cuối kỳ của tiền và các khoản tương đương tiền bằng ngoại tệ, vàng tiền tệ (Mã số 110 của Báo cáo tình hình tài chính) tại thời điểm kết thúc kỳ kế toán. Số liệu để ghi vào chỉ tiêu này được lấy từ sổ kế toán các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, Tài khoản 113 - Tiền đang chuyển, Tài khoản 128 - Đầu tư nắm giữ đến ngày đáo hạn và các tài khoản liên quan (chi tiết các khoản thỏa mãn định nghĩa là tương đương tiền), sau khi đối chiếu với sổ kế toán chi tiết Tài khoản 515 - Doanh thu hoạt động tài chính hoặc Tài khoản 635 - Chi phí tài chí …»
 - erp2: tt99.fxRevaluation: scope="cash"; kind="net"
-- Vì sao lệch: Hướng dẫn: 111, 112, 113, 128 và "các tài khoản liên quan (chi tiết các khoản thoả mãn là tương đương tiền)". Nguồn lấy chứng từ chạm tài khoản loại tiền mặt/ngân hàng; không nhận 128 là tương đương tiền.
-- Cách sửa: Nhận chứng từ chạm tài khoản đã gắn cờ tương đương tiền (mã 112) vào phạm vi "cash".
+- Vì sao lệch trước khi sửa: Hướng dẫn: 111, 112, 113, 128 và "các tài khoản liên quan (chi tiết các khoản thoả mãn là tương đương tiền)". Nguồn lấy chứng từ chạm tài khoản loại tiền mặt/ngân hàng; không nhận 128 là tương đương tiền.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Nhận chứng từ chạm tài khoản đã gắn cờ tương đương tiền (mã 112) vào phạm vi "cash".
 
 **70** Tiền và tương đương tiền cuối kỳ (70 = 50+60+61) · PDF ký số: mẫu tr. 614, hướng dẫn tr. 762 · **khớp**
 
@@ -1441,12 +1441,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 01, thu): đối ứng nhóm TT99-131{131} + TT99-B02-01{511} + TT99-121{121} + TT99-319{3387} + TT99-318{337}
 - Vì sao khớp: Hướng dẫn nêu 511, 131 (kể cả "tiền ứng trước của người mua"), 515, 121 (bán chứng khoán kinh doanh). Quy tắc gồm 131, 511, 121; thu qua 3387, 337 là tiền ứng trước của người mua cho hàng hoá dịch vụ nên thuộc "tiền ứng trước của người mua". 515: lãi bán chứng khoán nằm cùng chứng từ với 121 (mã 01); 515 một mình (lãi tiền gửi, cổ tức) thuộc mã 27 theo hướng dẫn mã 27.
 
-**02** 2. Tiền chi trả cho người cung cấp hàng hóa và dịch vụ · PDF ký số: mẫu tr. 611, hướng dẫn tr. 738-739 · **lệch** (QT)
+**02** 2. Tiền chi trả cho người cung cấp hàng hóa và dịch vụ · PDF ký số: mẫu tr. 611, hướng dẫn tr. 738-739 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền đã trả trong kỳ do mua hàng hóa, dịch vụ, thanh toán các khoản chi phí phục vụ cho sản xuất, kinh doanh, kể cả số tiền chi mua chứng khoán kinh doanh và số tiền đã thanh toán các khoản nợ phải trả hoặc ứng trước cho người bán hàng hóa, cung cấp dịch vụ liên quan đến hoạt động sản xuất, kinh doanh. Chỉ tiêu này không bao gồm các khoản tiền chi để mua sắm, đầu tư xây dựng TSCĐ, BĐSĐT (kể cả chi mua nguyên vật liệu để sử dụng cho XDCB), tiền chi cho vay, góp vốn đầu tư vào đơn vị khác và các khoản tiền chi khác được phân loại là luồng tiền từ hoạt động đầu tư; Các khoản tiền chi trả nợ gốc vay, trả lại vốn góp ch …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 02, chi): đối ứng nhóm TT99-311{331} + TT99-141{151, 152, 153, 154, 155, 156, 157, 158} + TT99-162{1331, 1332} + TT99-B02-11{632} + TT99-B02-25{6411, 6412, 6413, 6414, 6415, 6417, 6418} + TT99-B02-26{6421, 6422, 6423, 6424, 6425, 6426, 6427, 6428} + TT99-121{121} + TT99-316{335[C]} + TT99-322{3521[C], 3522[C], 3523[C], 3525[C]}
-- Vì sao lệch: Hướng dẫn mã 07 gồm "tiền chi trực tiếp bằng nguồn dự phòng phải trả" và nêu 352; quy tắc mã 02 lại gồm nhóm TT99-322 (352x), nên chi từ dự phòng vào mã 02.
-- Cách sửa: Bỏ TT99-322 khỏi quy tắc mã 02, thêm vào mã 07.
+- Vì sao lệch trước khi sửa: Hướng dẫn mã 07 gồm "tiền chi trực tiếp bằng nguồn dự phòng phải trả" và nêu 352; quy tắc mã 02 lại gồm nhóm TT99-322 (352x), nên chi từ dự phòng vào mã 02.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Bỏ TT99-322 khỏi quy tắc mã 02, thêm vào mã 07.
 
 **03** 3. Tiền chi trả cho người lao động · PDF ký số: mẫu tr. 611, hướng dẫn tr. 739 · **khớp**
 
@@ -1454,12 +1454,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 03, chi): đối ứng nhóm TT99-315{334}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu đều có trong quy tắc (hoặc trong phần chi/thu còn lại của mã 06, 07); script so không thấy tài khoản thừa hay thiếu; bên thu/chi và dấu khớp chữ hướng dẫn.
 
-**04** 4. Chi phí đi vay đã trả · PDF ký số: mẫu tr. 611, hướng dẫn tr. 739-740 · **lệch** (QT)
+**04** 4. Chi phí đi vay đã trả · PDF ký số: mẫu tr. 611, hướng dẫn tr. 739-740 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số chi phí đi vay đã trả trong kỳ báo cáo, bao gồm tiền chi phí đi vay phát sinh trong kỳ và trả ngay kỳ này, tiền lãi vay phải trả của các kỳ trước đã trả trong kỳ này, chi phí đi vay trả trước trong kỳ này. Chỉ tiêu này không bao gồm số chi phí đi vay đã trả trong kỳ được vốn hóa vào giá trị các tài sản dở dang được phân loại là luồng tiền từ hoạt động đầu tư. Trường hợp số chi phí đi vay đã trả trong kỳ vừa được vốn hóa, vừa được tính vào chi phí tài chính thì doanh nghiệp căn cứ tỷ lệ vốn hóa lãi vay áp dụng cho kỳ báo cáo theo quy định của Chuẩn mực kế toán Việt Nam số 16 - Chi phí đi vay để xác định số chi phí đ …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 04, chi): đối ứng nhóm TT99-B02-23{635} + TT99-B02-24{trống} + TT99-B03LV{trống}
-- Vì sao lệch: Như B03 gián tiếp mã 14 (hướng dẫn nêu 335, 635, 341).
-- Cách sửa: Như B03 gián tiếp mã 14.
+- Vì sao lệch trước khi sửa: Như B03 gián tiếp mã 14 (hướng dẫn nêu 335, 635, 341).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Như B03 gián tiếp mã 14.
 
 **05** 5. Thuế thu nhập doanh nghiệp đã nộp · PDF ký số: mẫu tr. 611, hướng dẫn tr. 740 · **khớp**
 
@@ -1485,12 +1485,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_01+ms_02+ms_03+ms_04+ms_05+ms_06+ms_07
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 20 = Mã số 01 + Mã số 02 + Mã số 03 + Mã số 04 + Mã số 05 + Mã số 06 + Mã số 07" của hướng dẫn.
 
-**21** 1. Tiền chi để mua sắm, xây dựng TSCĐ và các tài sản dài hạn khác · PDF ký số: mẫu tr. 611, hướng dẫn tr. 752-753 · **lệch** (QT)
+**21** 1. Tiền chi để mua sắm, xây dựng TSCĐ và các tài sản dài hạn khác · PDF ký số: mẫu tr. 611, hướng dẫn tr. 752-753 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền đã thực chi để mua sắm, xây dựng TSCĐ hữu hình, TSCĐ vô hình, BĐSĐT, tiền thuê đất trả tiền một lần không đủ tiêu chuẩn ghi nhận là TSCĐ vô hình, tiền chi cho giai đoạn triển khai đã được vốn hóa thành TSCĐ vô hình, tiền chi cho hoạt động đầu tư xây dựng dở dang TSCĐ, BĐSĐT trong kỳ báo cáo. Chi phí sản xuất thử sau khi bù trừ với số tiền thu từ bán sản phẩm sản xuất thử của TSCĐ hình thành từ hoạt động XDCB được cộng vào chỉ tiêu này (nếu chi lớn hơn thu) hoặc trừ vào chỉ tiêu này (nếu chi nhỏ hơn thu). Chỉ tiêu này phản ánh cả số tiền đã thực trả để mua nguyên vật liệu, tài sản, sử dụng cho XDCB nhưng đến cu …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 21, chi): đối ứng nhóm TT99-222{211} + TT99-225{212} + TT99-228{213} + TT99-241{217} + TT99-252{2411, 2412, 2413, 2414} + TT99-232{21511} + TT99-234{215121} + TT99-236{2152} + TT99-237{2153} + TT99-B03DT{trống}
-- Vì sao lệch: Như B03 gián tiếp mã 21.
-- Cách sửa: Như B03 gián tiếp mã 21.
+- Vì sao lệch trước khi sửa: Như B03 gián tiếp mã 21.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Như B03 gián tiếp mã 21.
 
 **22** 2. Tiền thu từ thanh lý, nhượng bán TSCĐ và các tài sản dài hạn khác · PDF ký số: mẫu tr. 611, hướng dẫn tr. 753-754 · **khớp**
 
@@ -1510,19 +1510,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 24, thu): đối ứng nhóm TT99-123{1281, 1282, 1283, 1288} + TT99-125{trống} + TT99-265{trống} + TT99-164{171}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu đều có trong quy tắc (hoặc trong phần chi/thu còn lại của mã 06, 07); script so không thấy tài khoản thừa hay thiếu; bên thu/chi và dấu khớp chữ hướng dẫn.
 
-**25** 5. Tiền chi đầu tư góp vốn vào đơn vị khác · PDF ký số: mẫu tr. 611, hướng dẫn tr. 755-756 · **lệch** (QT)
+**25** 5. Tiền chi đầu tư góp vốn vào đơn vị khác · PDF ký số: mẫu tr. 611, hướng dẫn tr. 755-756 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền đã chi để đầu tư vào công cụ vốn của đơn vị khác trong kỳ báo cáo (kể cả tiền chi trả nợ để mua công cụ vốn từ kỳ trước), bao gồm tiền chi đầu tư vốn dưới hình thức mua cổ phiếu phổ thông có quyền biểu quyết, mua cổ phiếu ưu đãi được phân loại là vốn chủ sở hữu, góp vốn vào công ty con, công ty liên doanh, liên kết, đầu tư khác,... Chỉ tiêu này không bao gồm tiền chi mua cổ phiếu nắm giữ vì mục đích kinh doanh; Chi mua cổ phiếu ưu đãi được phân loại là nợ phải trả; Đầu tư vào đơn vị khác bằng tài sản phi tiền tệ; đầu tư dưới hình thức phát hành cổ phiếu hoặc trái phiếu; Chuyển công cụ nợ thành vốn góp hoặc còn …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 25, chi): đối ứng nhóm TT99-261{221} + TT99-262{222} + TT99-263{2281}
-- Vì sao lệch: Hướng dẫn nêu tài khoản đối chiếu là phải trả người bán (hoặc phải thu khách hàng) cho khoản đầu tư; quy tắc chỉ nhận đối ứng là các tài khoản đầu tư, còn nguồn "trả nợ người bán cho tài sản đầu tư" chỉ áp cho mã 21 (investingAssets gồm TSCĐ, BĐSĐT, XDCB).
-- Cách sửa: Mở rộng nguồn "thanh toán qua phải trả/phải thu của giao dịch đầu tư tài chính" cho mã này: khoản trả 331 (hoặc thu 131) của chứng từ mua (bán) công cụ nợ / góp vốn vào mã này thay vì mã 02 (01).
+- Vì sao lệch trước khi sửa: Hướng dẫn nêu tài khoản đối chiếu là phải trả người bán (hoặc phải thu khách hàng) cho khoản đầu tư; quy tắc chỉ nhận đối ứng là các tài khoản đầu tư, còn nguồn "trả nợ người bán cho tài sản đầu tư" chỉ áp cho mã 21 (investingAssets gồm TSCĐ, BĐSĐT, XDCB).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Mở rộng nguồn "thanh toán qua phải trả/phải thu của giao dịch đầu tư tài chính" cho mã này: khoản trả 331 (hoặc thu 131) của chứng từ mua (bán) công cụ nợ / góp vốn vào mã này thay vì mã 02 (01).
 
-**26** 6. Tiền thu hồi đầu tư góp vốn vào đơn vị khác · PDF ký số: mẫu tr. 611, hướng dẫn tr. 756 · **lệch** (QT)
+**26** 6. Tiền thu hồi đầu tư góp vốn vào đơn vị khác · PDF ký số: mẫu tr. 611, hướng dẫn tr. 756 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền đã thu hồi do bán lại hoặc thanh lý các khoản đầu tư vào đơn vị khác trong kỳ báo cáo (kể cả tiền thu nợ phải thu bán công cụ vốn từ kỳ trước, bán tranh ảnh, vật phẩm nắm giữ chờ tăng giá). Chỉ tiêu này không bao gồm tiền thu do bán cổ phiếu nắm giữ vì mục đích kinh doanh; Giá trị khoản đầu tư được thu hồi bằng tài sản phi tiền tệ, bằng công cụ nợ hoặc công cụ vốn của đơn vị khác hoặc chưa được thanh toán bằng tiền. Số liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, Tài khoản 113 - Tiền đang chuyển, sau khi đối chiếu với sổ kế toán các Tài kho …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 26, thu): đối ứng nhóm TT99-261{221} + TT99-262{222} + TT99-263{2281}
-- Vì sao lệch: Hướng dẫn nêu tài khoản đối chiếu là phải thu khách hàng cho khoản đầu tư; quy tắc chỉ nhận đối ứng là các tài khoản đầu tư, còn nguồn "trả nợ người bán cho tài sản đầu tư" chỉ áp cho mã 21 (investingAssets gồm TSCĐ, BĐSĐT, XDCB).
-- Cách sửa: Mở rộng nguồn "thanh toán qua phải trả/phải thu của giao dịch đầu tư tài chính" cho mã này: khoản trả 331 (hoặc thu 131) của chứng từ mua (bán) công cụ nợ / góp vốn vào mã này thay vì mã 02 (01).
+- Vì sao lệch trước khi sửa: Hướng dẫn nêu tài khoản đối chiếu là phải thu khách hàng cho khoản đầu tư; quy tắc chỉ nhận đối ứng là các tài khoản đầu tư, còn nguồn "trả nợ người bán cho tài sản đầu tư" chỉ áp cho mã 21 (investingAssets gồm TSCĐ, BĐSĐT, XDCB).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Mở rộng nguồn "thanh toán qua phải trả/phải thu của giao dịch đầu tư tài chính" cho mã này: khoản trả 331 (hoặc thu 131) của chứng từ mua (bán) công cụ nợ / góp vốn vào mã này thay vì mã 02 (01).
 
 **27** 7. Tiền thu lãi cho vay, cổ tức và lợi nhuận được chia · PDF ký số: mẫu tr. 611, hướng dẫn tr. 756 · **khớp**
 
@@ -1548,19 +1548,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 32, chi): đối ứng nhóm TT99-411a{41111} + TT99-411b{41112} + TT99-415{419} + TT99-412{4112}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu đều có trong quy tắc (hoặc trong phần chi/thu còn lại của mã 06, 07); script so không thấy tài khoản thừa hay thiếu; bên thu/chi và dấu khớp chữ hướng dẫn.
 
-**33** 3. Tiền thu từ đi vay · PDF ký số: mẫu tr. 611, hướng dẫn tr. 758-759 · **lệch** (QT)
+**33** 3. Tiền thu từ đi vay · PDF ký số: mẫu tr. 611, hướng dẫn tr. 758-759 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền đã nhận được trong kỳ do doanh nghiệp đi vay các tổ chức tài chính, tín dụng và các đối tượng khác trong kỳ báo cáo, kể cả vay dưới hình thức phát hành trái phiếu thông thường hoặc trái phiếu chuyển đổi hoặc phát hành cổ phiếu ưu đãi được phân loại là nợ phải trả. Chỉ tiêu này cũng bao gồm số tiền bên bán nhận được trong giao dịch mua bán lại trái phiếu Chính phủ và các giao dịch Repo chứng khoán khác. Chỉ tiêu này không bao gồm các khoản đi vay bằng tài sản phi tiền tệ hoặc nợ thuê tài chính. Trường hợp vay dưới hình thức phát hành trái phiếu thường, chỉ tiêu này phản ánh tổng số tiền đã nhận được trong kỳ (b …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 33, thu): đối ứng nhóm TT99-321{3411, 3412[C], 3431[C]} + TT99-339{trống} + TT99-340{3432} + TT99-341{trống}
-- Vì sao lệch: Như B03 gián tiếp mã 33.
-- Cách sửa: Như B03 gián tiếp mã 33.
+- Vì sao lệch trước khi sửa: Như B03 gián tiếp mã 33.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Như B03 gián tiếp mã 33.
 
-**34** 4. Tiền trả nợ gốc vay · PDF ký số: mẫu tr. 611, hướng dẫn tr. 760 · **lệch** (QT)
+**34** 4. Tiền trả nợ gốc vay · PDF ký số: mẫu tr. 611, hướng dẫn tr. 760 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền đã trả về khoản nợ gốc vay, kể cả tiền trả nợ gốc trái phiếu thông thường, trái phiếu chuyển đổi hoặc cổ phiếu ưu đãi được phân loại là nợ phải trả trong kỳ báo cáo. Chỉ tiêu này cũng bao gồm số tiền bên bán đã trả lại cho bên mua trong giao dịch mua bán lại trái phiếu Chính phủ và các giao dịch Repo chứng khoán khác. Chỉ tiêu này không bao gồm các khoản trả gốc vay bằng tài sản phi tiền tệ hoặc chuyển nợ vay thành vốn góp. Số liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, sổ kế toán các tài khoản phải thu (phần tiền trả nợ vay từ tiền thu cá …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 34, chi): đối ứng nhóm (không), tài khoản 3411, 3431
-- Vì sao lệch: Như B03 gián tiếp mã 34.
-- Cách sửa: Như B03 gián tiếp mã 34.
+- Vì sao lệch trước khi sửa: Như B03 gián tiếp mã 34.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Như B03 gián tiếp mã 34.
 
 **35** 5. Tiền trả nợ gốc thuê tài chính · PDF ký số: mẫu tr. 612, hướng dẫn tr. 760 · **khớp**
 
@@ -1586,19 +1586,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_20+ms_30+ms_40
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 50 = Mã số 20 + Mã số 30 + Mã số 40" của hướng dẫn.
 
-**60** Tiền và tương đương tiền đầu kỳ · PDF ký số: mẫu tr. 612, hướng dẫn tr. 761 · **lệch** (BD)
+**60** Tiền và tương đương tiền đầu kỳ · PDF ký số: mẫu tr. 612, hướng dẫn tr. 761 · **khớp** (đã sửa, nhóm 5: mã 60 bằng mã 110 của B01 tại ngày trước kỳ)
 
 - Hướng dẫn: «được lập căn cứ vào số liệu chỉ tiêu "Tiền và tương đương tiền" đầu kỳ báo cáo (Mã số 110, cột "Số đầu kỳ" trên Báo cáo tình hình tài chính).»
 - erp2: số dư đầu kỳ (Nợ trừ Có) của nhóm TT99-111{111, 112, 113} + TT99-112{trống}
-- Vì sao lệch: Như B03 gián tiếp mã 60.
-- Cách sửa: Như B03 gián tiếp mã 60.
+- Vì sao lệch trước khi sửa: Như B03 gián tiếp mã 60.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Như B03 gián tiếp mã 60.
 
-**61** Ảnh hưởng của thay đổi tỷ giá hối đoái quy đổi ngoại tệ · PDF ký số: mẫu tr. 612, hướng dẫn tr. 761-762 · **lệch** (QT)
+**61** Ảnh hưởng của thay đổi tỷ giá hối đoái quy đổi ngoại tệ · PDF ký số: mẫu tr. 612, hướng dẫn tr. 761-762 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số chênh lệch tỷ giá hối đoái do đánh giá lại số dư cuối kỳ của tiền và các khoản tương đương tiền bằng ngoại tệ, vàng tiền tệ (Mã số 110 của Báo cáo tình hình tài chính) tại thời điểm kết thúc kỳ kế toán. Số liệu để ghi vào chỉ tiêu này được lấy từ sổ kế toán các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, Tài khoản 113 - Tiền đang chuyển, Tài khoản 128 - Đầu tư nắm giữ đến ngày đáo hạn và các tài khoản liên quan (chi tiết các khoản thỏa mãn định nghĩa là tương đương tiền), sau khi đối chiếu với sổ kế toán chi tiết Tài khoản 515 - Doanh thu hoạt động tài chính hoặc Tài khoản 635 - Chi phí tài chí …»
 - erp2: tt99.fxRevaluation: scope="cash"; kind="net"
-- Vì sao lệch: Như B03 gián tiếp mã 61.
-- Cách sửa: Như B03 gián tiếp mã 61.
+- Vì sao lệch trước khi sửa: Như B03 gián tiếp mã 61.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Như B03 gián tiếp mã 61.
 
 **70** Tiền và tương đương tiền cuối kỳ (70 = 50+60+61) · PDF ký số: mẫu tr. 612, hướng dẫn tr. 762 · **khớp**
 
@@ -1608,12 +1608,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 
 ### TT133 · B01a-DNN
 
-**110** I. Tiền và các khoản tương đương tiền · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn gốc)
+**110** I. Tiền và các khoản tương đương tiền · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn gốc trên tài khoản chi tiết)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là tổng số dư Nợ của các TK 111, 112, số dư Nợ chi tiết của TK 1281 (chi tiết các khoản tiền gửi có kỳ hạn gốc không quá 3 tháng) và TK 1288 (chi tiết các khoản đủ tiêu chuẩn phân loại là tương đương tiền). Ngoài ra, trong quá trình lập báo cáo, nếu nhận thấy các khoản mục được phản ánh ở các tài khoản khác thỏa mãn định nghĩa tương tương tiền thì kế toán được phép trình bày trong chỉ tiêu này. Các khoản tương đương tiền có thể bao gồm: Kỳ phiếu ngân hàng, tín phiếu kho bạc,... Các khoản trước đây được phân loại là tương đương tiền nhưng quá hạn chưa thu hồi được phải chuyển sang trình bày tại các chỉ tiêu khác …»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT133-110{1111[N], 1112[N], 1121[N], 1122[N]}
-- Vì sao lệch: Hướng dẫn: 111, 112, 1281 chi tiết kỳ hạn gốc không quá 3 tháng, 1288 chi tiết đủ tiêu chuẩn tương đương tiền. Nhóm TT133-110 chỉ có 111, 112; 1281 và 1288 vào mã 122.
-- Cách sửa: Như TT99 B01 mã 112: kỳ hạn gốc từ ngày bắt đầu và đáo hạn trên tài khoản chi tiết 1281, cờ trên 1288.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 111, 112, 1281 chi tiết kỳ hạn gốc không quá 3 tháng, 1288 chi tiết đủ tiêu chuẩn tương đương tiền. Nhóm TT133-110 chỉ có 111, 112; 1281 và 1288 vào mã 122.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Như TT99 B01 mã 112: kỳ hạn gốc từ ngày bắt đầu và đáo hạn trên tài khoản chi tiết 1281, cờ trên 1288.
 
 **120** II. Đầu tư tài chính · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -1627,12 +1627,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT133-121{121[N]}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); bên Nợ khớp "số dư Nợ".
 
-**122** 2. Đầu tư nắm giữ đến ngày đáo hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn gốc)
+**122** 2. Đầu tư nắm giữ đến ngày đáo hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn gốc trên tài khoản chi tiết)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Nợ chi tiết của các TK 1281, 1288.»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT133-123{1281[N], 1288[N]} + TT133-253{trống}
-- Vì sao lệch: Hướng dẫn: 1281, 1288 chi tiết (không phải tương đương tiền). Nhóm TT133-123 nhận toàn bộ 1281, 1288, kể cả phần tương đương tiền đã thuộc mã 110.
-- Cách sửa: Trừ phần tương đương tiền (mã 110).
+- Vì sao lệch trước khi sửa: Hướng dẫn: 1281, 1288 chi tiết (không phải tương đương tiền). Nhóm TT133-123 nhận toàn bộ 1281, 1288, kể cả phần tương đương tiền đã thuộc mã 110.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Trừ phần tương đương tiền (mã 110).
 
 **123** 3. Đầu tư góp vốn vào đơn vị khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -1670,12 +1670,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT133-213{1361[N]}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); bên Nợ khớp "số dư Nợ".
 
-**134** 4. Phải thu khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (CT)
+**134** 4. Phải thu khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 1: công thức và nhóm tài khoản)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Nợ chi tiết của các TK 1288 (phải thu về cho vay), 1368, 1386, 1388, 334, 338, 141.»
 - erp2: fs.balanceBySide: nhóm TT133-133{1368[N], 1386, 1388, 141[N]} + TT133-214{trống} + TT133-414{334} + TT133-415{335[C], 3368[C], 3381, 3382, 3383, 3384, 3385, 3386, 3387, 3388} + TT133-424{trống}; side="debit"
-- Vì sao lệch: Hướng dẫn: dư Nợ chi tiết 1288 (phải thu về cho vay), 1368, 1386, 1388, 334, 338, 141. Nhóm TT133-214/424 để lấy 1288 trống, nên 1288 cho vay không vào mã này; ngược lại dư Nợ lấy cả nhóm TT133-415 nên cộng thêm 335 và 3368 (tài khoản chỉ có dư Có) mà hướng dẫn không nêu.
-- Cách sửa: Dùng tham số nhóm bên Nợ riêng cho mã 134: 1288 (cho vay), 1368, 1386, 1388, 334, 338, 141 (không dùng chung nhóm bên Có).
+- Vì sao lệch trước khi sửa: Hướng dẫn: dư Nợ chi tiết 1288 (phải thu về cho vay), 1368, 1386, 1388, 334, 338, 141. Nhóm TT133-214/424 để lấy 1288 trống, nên 1288 cho vay không vào mã này; ngược lại dư Nợ lấy cả nhóm TT133-415 nên cộng thêm 335 và 3368 (tài khoản chỉ có dư Có) mà hướng dẫn không nêu.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Dùng tham số nhóm bên Nợ riêng cho mã 134: 1288 (cho vay), 1368, 1386, 1388, 334, 338, 141 (không dùng chung nhóm bên Có).
 
 **135** 5. Tài sản thiếu chờ xử lý · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -1803,19 +1803,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: fs.balanceBySide: nhóm TT133-414{334}; side="credit"
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); bên Có khớp "số dư Có".
 
-**315** 5. Phải trả khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (CT)
+**315** 5. Phải trả khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 1: công thức và nhóm tài khoản)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của các TK 335, 3368, 338, 1388.»
 - erp2: fs.balanceBySide: nhóm TT133-415{335[C], 3368[C], 3381, 3382, 3383, 3384, 3385, 3386, 3387, 3388} + TT133-424{trống} + TT133-133{1368[N], 1386, 1388, 141[N]} + TT133-134{1381} + TT133-214{trống} + TT133-260{trống}; side="credit"
-- Vì sao lệch: Hướng dẫn: dư Có chi tiết 335, 3368, 338, 1388. Nhóm dùng chung với mã 134 nên bên Có cộng thêm 1368, 1386, 141, 1381 mà hướng dẫn không nêu.
-- Cách sửa: Dùng tham số nhóm bên Có riêng: 335, 3368, 338, 1388.
+- Vì sao lệch trước khi sửa: Hướng dẫn: dư Có chi tiết 335, 3368, 338, 1388. Nhóm dùng chung với mã 134 nên bên Có cộng thêm 1368, 1386, 141, 1381 mà hướng dẫn không nêu.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Dùng tham số nhóm bên Có riêng: 335, 3368, 338, 1388.
 
-**316** 6. Vay và nợ thuê tài chính · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (PL, kỳ hạn bản chất)
+**316** 6. Vay và nợ thuê tài chính · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 4: cờ theo bản chất trên tài khoản chi tiết)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của TK 341, 4111 (cổ phiếu ưu đãi được phân loại là nợ phải trả).»
 - erp2: fs.balanceBySide: nhóm TT133-416{3411[C], 3412[C]} + TT133-425{trống}; side="credit"
-- Vì sao lệch: Hướng dẫn: dư Có chi tiết 341 và 4111 (cổ phiếu ưu đãi phân loại là nợ phải trả). Nhóm TT133-425 trống nên 4111 không vào.
-- Cách sửa: Cờ phân loại nợ phải trả trên tài khoản chi tiết 4111; cờ bật thì chuyển từ mã 411.
+- Vì sao lệch trước khi sửa: Hướng dẫn: dư Có chi tiết 341 và 4111 (cổ phiếu ưu đãi phân loại là nợ phải trả). Nhóm TT133-425 trống nên 4111 không vào.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Cờ phân loại nợ phải trả trên tài khoản chi tiết 4111; cờ bật thì chuyển từ mã 411.
 
 **317** 7. Phải trả nội bộ về vốn kinh doanh · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -1903,12 +1903,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_110+ms_120+ms_130+ms_140+ms_150
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 100 = Mã số 110 + Mã số 120 + Mã số 130 + Mã số 140 + Mã số 150" của hướng dẫn.
 
-**110** I. Tiền và các khoản tương đương tiền · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn gốc)
+**110** I. Tiền và các khoản tương đương tiền · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn gốc trên tài khoản chi tiết)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là tổng số dư Nợ của các TK 111, 112, số dư Nợ chi tiết của TK 1281 (chi tiết các khoản tiền gửi có kỳ hạn gốc không quá 3 tháng) và TK 1288 (chi tiết các khoản đủ tiêu chuẩn phân loại là tương đương tiền). Ngoài ra, trong quá trình lập báo cáo, nếu nhận thấy các khoản mục được phản ánh ở các tài khoản khác thỏa mãn định nghĩa tương đương tiền thì kế toán được phép trình bày trong chỉ tiêu này. Các khoản tương đương tiền có thể bao gồm: Kỳ phiếu ngân hàng, tín phiếu kho bạc,... Các khoản trước đây được phân loại là tương đương tiền nhưng quá hạn chưa thu hồi được phải chuyển sang trình bày tại các chỉ tiêu khác …»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT133-110{1111[N], 1112[N], 1121[N], 1122[N]}
-- Vì sao lệch: Như B01a mã 110: nhóm TT133-110 thiếu 1281 gốc ≤ 3 tháng và 1288 tương đương tiền.
-- Cách sửa: Như B01a mã 110.
+- Vì sao lệch trước khi sửa: Như B01a mã 110: nhóm TT133-110 thiếu 1281 gốc ≤ 3 tháng và 1288 tương đương tiền.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Như B01a mã 110.
 
 **120** II. Đầu tư tài chính ngắn hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -1928,12 +1928,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT133-122{2291[C]}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); hướng dẫn ghi số dư Có bằng số âm, erp2 lấy Nợ trừ Có nên dư Có ra số âm, đúng dấu.
 
-**123** 3. Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn còn lại)
+**123** 3. Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Nợ chi tiết của TK 1281, 1288.»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT133-123{1281[N], 1288[N]}
-- Vì sao lệch: Hướng dẫn: 1281, 1288 kỳ hạn còn lại không quá 12 tháng. Nhóm TT133-123 nhận toàn bộ; mã 253 trống.
-- Cách sửa: Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 1281, 1288 kỳ hạn còn lại không quá 12 tháng. Nhóm TT133-123 nhận toàn bộ; mã 253 trống.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
 
 **130** III. Các khoản phải thu ngắn hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -1941,26 +1941,26 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_131+ms_132+ms_133+ms_134+ms_135
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 130 = Mã số 131 + Mã số 132 + Mã số 133 + Mã số 134 + Mã số 135" của hướng dẫn.
 
-**131** 1. Phải thu ngắn hạn của khách hàng · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn còn lại)
+**131** 1. Phải thu ngắn hạn của khách hàng · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào tổng số dư Nợ chi tiết của TK 131 mở theo từng khách hàng.»
 - erp2: fs.partyBalance: nhóm TT133-131{131}; side="debit"; term="short"
-- Vì sao lệch: Hướng dẫn: 131 chi tiết ngắn hạn. nguồn partyBalance tách 131/331 theo ngày đến hạn của chứng từ nhưng lấy MIN(due_date) cả chứng từ nên hoá đơn nhiều kỳ trả bị coi như đến hạn ở kỳ sớm nhất; không có ngày đến hạn thì tính ngắn hạn.
-- Cách sửa: Tách theo từng dòng sổ cái có due_date (gl_entries.due_date) hoặc theo lịch trả của hoá đơn, không gom MIN theo chứng từ; kỳ hạn còn lại tính từ ngày báo cáo.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 131 chi tiết ngắn hạn. nguồn partyBalance tách 131/331 theo ngày đến hạn của chứng từ nhưng lấy MIN(due_date) cả chứng từ nên hoá đơn nhiều kỳ trả bị coi như đến hạn ở kỳ sớm nhất; không có ngày đến hạn thì tính ngắn hạn.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tách theo từng dòng sổ cái có due_date (gl_entries.due_date) hoặc theo lịch trả của hoá đơn, không gom MIN theo chứng từ; kỳ hạn còn lại tính từ ngày báo cáo.
 
-**132** 2. Trả trước cho người bán ngắn hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn còn lại)
+**132** 2. Trả trước cho người bán ngắn hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào tổng số dư Nợ chi tiết của TK 331 mở theo từng người bán.»
 - erp2: fs.partyBalance: nhóm TT133-411{331}; side="debit"; term="short"
-- Vì sao lệch: Hướng dẫn: trả trước cho người bán ngắn hạn. Dòng ứng trước (người bán / người mua) tách theo thời hạn giao hàng, cung cấp dịch vụ. Chứng từ thanh toán ứng trước hiện không có ngày giao nhận, nên không có dữ liệu để tách.
-- Cách sửa: Thêm ngày dự kiến giao nhận / cung cấp trên chứng từ ứng trước (hoặc trên tài khoản chi tiết) và tách theo kỳ hạn còn lại; thiếu thì ngắn hạn, kèm cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn: trả trước cho người bán ngắn hạn. Dòng ứng trước (người bán / người mua) tách theo thời hạn giao hàng, cung cấp dịch vụ. Chứng từ thanh toán ứng trước hiện không có ngày giao nhận, nên không có dữ liệu để tách.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Thêm ngày dự kiến giao nhận / cung cấp trên chứng từ ứng trước (hoặc trên tài khoản chi tiết) và tách theo kỳ hạn còn lại; thiếu thì ngắn hạn, kèm cảnh báo.
 
-**133** 3. Phải thu ngắn hạn khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn còn lại)
+**133** 3. Phải thu ngắn hạn khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Nợ chi tiết của các TK 1288 (chi tiết cho vay), 1368, 1386, 1388, 334, 338, 141.»
 - erp2: fs.balanceBySide: nhóm TT133-133{1368[N], 1386, 1388, 141[N]} + TT133-414{334} + TT133-415{335[C], 3368[C], 3381, 3382, 3383, 3384, 3385, 3386, 3387, 3388}; side="debit"
-- Vì sao lệch: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. Ngoài ra bên Nợ cộng thêm 335 và 3368 mà hướng dẫn không nêu; 1288 cho vay không vào.
-- Cách sửa: Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo. Tham số nhóm bên Nợ riêng (xem B01a mã 134).
+- Vì sao lệch trước khi sửa: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. Ngoài ra bên Nợ cộng thêm 335 và 3368 mà hướng dẫn không nêu; 1288 cho vay không vào.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo. Tham số nhóm bên Nợ riêng (xem B01a mã 134).
 
 **134** 4. Tài sản thiếu chờ xử lý · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -1968,12 +1968,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: fs.balanceBySide: nhóm TT133-134{1381}; side="debit"
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); bên Nợ khớp "số dư Nợ".
 
-**135** 5. Dự phòng phải thu ngắn hạn khó đòi (*) · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn còn lại)
+**135** 5. Dự phòng phải thu ngắn hạn khó đòi (*) · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Có chi tiết của TK 2293, chi tiết dự phòng cho các khoản phải thu ngắn hạn khó đòi và đuợc ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT133-135{2293[C]}
-- Vì sao lệch: Dự phòng theo tài khoản được dự phòng: hướng dẫn nêu dự phòng "cho các khoản" của dòng ngắn hạn hoặc dài hạn tương ứng. Dòng chính chưa tách kỳ hạn nên nhóm dự phòng của dòng đối ứng để trống. (2293 ngắn hạn).
-- Cách sửa: Dự phòng nhận kỳ hạn của tài sản được dự phòng qua liên kết "dự phòng cho tài khoản…" (mục 5.4); sau khi dòng chính tách được thì dự phòng tách theo.
+- Vì sao lệch trước khi sửa: Dự phòng theo tài khoản được dự phòng: hướng dẫn nêu dự phòng "cho các khoản" của dòng ngắn hạn hoặc dài hạn tương ứng. Dòng chính chưa tách kỳ hạn nên nhóm dự phòng của dòng đối ứng để trống. (2293 ngắn hạn).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Dự phòng nhận kỳ hạn của tài sản được dự phòng qua liên kết "dự phòng cho tài khoản…" (mục 5.4); sau khi dòng chính tách được thì dự phòng tách theo.
 
 **140** IV. Hàng tồn kho · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2005,12 +2005,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT133-151{1331[N], 1332[N]}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); bên Nợ khớp "số dư Nợ".
 
-**152** 2. Tài sản ngắn hạn khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn gốc)
+**152** 2. Tài sản ngắn hạn khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn gốc trên tài khoản chi tiết)
 
 - Hướng dẫn: «Số liệu ghi vào chỉ tiêu này căn cứ vào số dư Nợ chi tiết của các TK 242, 333.»
 - erp2: fs.balanceBySide: nhóm TT133-152{242[N]} + TT133-413{33311, 33312, 3332, 3333, 3334, 3335, 3336, 3337, 33381, 33382, 3339}; side="debit"
-- Vì sao lệch: Hướng dẫn: 242, 333 (dư Nợ). Nhóm mã 260 trống nên toàn bộ vào mã 152; 242 tách theo kỳ hạn gốc, 333 theo kỳ hạn còn lại.
-- Cách sửa: Xem TT99 B01 mã 161 (242) và mã 214 (333).
+- Vì sao lệch trước khi sửa: Hướng dẫn: 242, 333 (dư Nợ). Nhóm mã 260 trống nên toàn bộ vào mã 152; 242 tách theo kỳ hạn gốc, 333 theo kỳ hạn còn lại.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Xem TT99 B01 mã 161 (242) và mã 214 (333).
 
 **200** B. TÀI SẢN DÀI HẠN · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2024,19 +2024,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_211+ms_212+ms_213+ms_214+ms_215
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 210 = Mã số 211 + Mã số 212 + Mã số 213 + Mã số 214 + Mã số 215" của hướng dẫn.
 
-**211** 1. Phải thu dài hạn của khách hàng · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn còn lại)
+**211** 1. Phải thu dài hạn của khách hàng · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào tổng số dư Nợ chi tiết của TK 131 mở theo từng khách hàng.»
 - erp2: fs.partyBalance: nhóm TT133-131{131}; side="debit"; term="long"
-- Vì sao lệch: Hướng dẫn: 131 chi tiết dài hạn. nguồn partyBalance tách 131/331 theo ngày đến hạn của chứng từ nhưng lấy MIN(due_date) cả chứng từ nên hoá đơn nhiều kỳ trả bị coi như đến hạn ở kỳ sớm nhất; không có ngày đến hạn thì tính ngắn hạn.
-- Cách sửa: Tách theo từng dòng sổ cái có due_date (gl_entries.due_date) hoặc theo lịch trả của hoá đơn, không gom MIN theo chứng từ; kỳ hạn còn lại tính từ ngày báo cáo.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 131 chi tiết dài hạn. nguồn partyBalance tách 131/331 theo ngày đến hạn của chứng từ nhưng lấy MIN(due_date) cả chứng từ nên hoá đơn nhiều kỳ trả bị coi như đến hạn ở kỳ sớm nhất; không có ngày đến hạn thì tính ngắn hạn.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tách theo từng dòng sổ cái có due_date (gl_entries.due_date) hoặc theo lịch trả của hoá đơn, không gom MIN theo chứng từ; kỳ hạn còn lại tính từ ngày báo cáo.
 
-**212** 2. Trả trước cho người bán dài hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn còn lại)
+**212** 2. Trả trước cho người bán dài hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào tổng số dư Nợ chi tiết của TK 331 mở theo từng người bán.»
 - erp2: fs.partyBalance: nhóm TT133-411{331}; side="debit"; term="long"
-- Vì sao lệch: Hướng dẫn: trả trước cho người bán dài hạn. Dòng ứng trước (người bán / người mua) tách theo thời hạn giao hàng, cung cấp dịch vụ. Chứng từ thanh toán ứng trước hiện không có ngày giao nhận, nên không có dữ liệu để tách.
-- Cách sửa: Thêm ngày dự kiến giao nhận / cung cấp trên chứng từ ứng trước (hoặc trên tài khoản chi tiết) và tách theo kỳ hạn còn lại; thiếu thì ngắn hạn, kèm cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn: trả trước cho người bán dài hạn. Dòng ứng trước (người bán / người mua) tách theo thời hạn giao hàng, cung cấp dịch vụ. Chứng từ thanh toán ứng trước hiện không có ngày giao nhận, nên không có dữ liệu để tách.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Thêm ngày dự kiến giao nhận / cung cấp trên chứng từ ứng trước (hoặc trên tài khoản chi tiết) và tách theo kỳ hạn còn lại; thiếu thì ngắn hạn, kèm cảnh báo.
 
 **213** 3. Vốn kinh doanh ở đơn vị trực thuộc · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2044,19 +2044,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT133-213{1361[N]}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); bên Nợ khớp "số dư Nợ".
 
-**214** 4. Phải thu dài hạn khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn còn lại)
+**214** 4. Phải thu dài hạn khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Nợ chi tiết của các TK 1288 (chi tiết cho vay), 1368, 1386, 1388, 334, 338, 141.»
 - erp2: fs.balanceBySide: nhóm TT133-214{trống} + TT133-424{trống}; side="debit"
-- Vì sao lệch: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (1288 cho vay, 1368, 1386, 1388, 334, 338, 141).
-- Cách sửa: Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (1288 cho vay, 1368, 1386, 1388, 334, 338, 141).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
 
-**215** 5. Dự phòng phải thu dài hạn khó đòi (*) · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn còn lại)
+**215** 5. Dự phòng phải thu dài hạn khó đòi (*) · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Có chi tiết của TK 2293, chi tiết dự phòng cho các khoản phải thu dài hạn khó đòi và được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT133-215{trống}
-- Vì sao lệch: Dự phòng theo tài khoản được dự phòng: hướng dẫn nêu dự phòng "cho các khoản" của dòng ngắn hạn hoặc dài hạn tương ứng. Dòng chính chưa tách kỳ hạn nên nhóm dự phòng của dòng đối ứng để trống. (2293 dài hạn).
-- Cách sửa: Dự phòng nhận kỳ hạn của tài sản được dự phòng qua liên kết "dự phòng cho tài khoản…" (mục 5.4); sau khi dòng chính tách được thì dự phòng tách theo.
+- Vì sao lệch trước khi sửa: Dự phòng theo tài khoản được dự phòng: hướng dẫn nêu dự phòng "cho các khoản" của dòng ngắn hạn hoặc dài hạn tương ứng. Dòng chính chưa tách kỳ hạn nên nhóm dự phòng của dòng đối ứng để trống. (2293 dài hạn).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Dự phòng nhận kỳ hạn của tài sản được dự phòng qua liên kết "dự phòng cho tài khoản…" (mục 5.4); sau khi dòng chính tách được thì dự phòng tách theo.
 
 **220** II. Tài sản cố định · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2118,19 +2118,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT133-252{2292[C]}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); hướng dẫn ghi số dư Có bằng số âm, erp2 lấy Nợ trừ Có nên dư Có ra số âm, đúng dấu.
 
-**253** 3. Đầu tư nắm giữ đến ngày đáo hạn dài hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn còn lại)
+**253** 3. Đầu tư nắm giữ đến ngày đáo hạn dài hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Nợ chi tiết của các TK 1281, 1288.»
 - erp2: số dư cuối kỳ (Nợ trừ Có) của nhóm TT133-253{trống}
-- Vì sao lệch: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (1281, 1288).
-- Cách sửa: Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (1281, 1288).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
 
-**260** VI. Tài sản dài hạn khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn còn lại)
+**260** VI. Tài sản dài hạn khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Nợ chi tiết của TK 242, 333.»
 - erp2: fs.balanceBySide: nhóm TT133-260{trống}; side="debit"
-- Vì sao lệch: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (242, 333).
-- Cách sửa: Xem mã 152.
+- Vì sao lệch trước khi sửa: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (242, 333).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Xem mã 152.
 
 **300** TỔNG CỘNG TÀI SẢN · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2150,26 +2150,26 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_411+ms_412+ms_413+ms_414+ms_415+ms_416+ms_417+ms_418
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 410 = Mã số 411 + Mã số 412 + Mã số 413 + Mã số 414 + Mã số 415 + Mã số 416 + Mã số 417 + Mã số 418" của hướng dẫn.
 
-**411** 1. Phải trả người bán ngắn hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn còn lại)
+**411** 1. Phải trả người bán ngắn hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào tổng số dư Có chi tiết của TK 331 mở cho từng người bán.»
 - erp2: fs.partyBalance: nhóm TT133-411{331}; side="credit"; term="short"
-- Vì sao lệch: Hướng dẫn: dư Có chi tiết 331 ngắn hạn. nguồn partyBalance tách 131/331 theo ngày đến hạn của chứng từ nhưng lấy MIN(due_date) cả chứng từ nên hoá đơn nhiều kỳ trả bị coi như đến hạn ở kỳ sớm nhất; không có ngày đến hạn thì tính ngắn hạn.
-- Cách sửa: Tách theo từng dòng sổ cái có due_date (gl_entries.due_date) hoặc theo lịch trả của hoá đơn, không gom MIN theo chứng từ; kỳ hạn còn lại tính từ ngày báo cáo.
+- Vì sao lệch trước khi sửa: Hướng dẫn: dư Có chi tiết 331 ngắn hạn. nguồn partyBalance tách 131/331 theo ngày đến hạn của chứng từ nhưng lấy MIN(due_date) cả chứng từ nên hoá đơn nhiều kỳ trả bị coi như đến hạn ở kỳ sớm nhất; không có ngày đến hạn thì tính ngắn hạn.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tách theo từng dòng sổ cái có due_date (gl_entries.due_date) hoặc theo lịch trả của hoá đơn, không gom MIN theo chứng từ; kỳ hạn còn lại tính từ ngày báo cáo.
 
-**412** 2. Người mua trả tiền trước ngắn hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn còn lại)
+**412** 2. Người mua trả tiền trước ngắn hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào tổng số dư Có chi tiết của TK 131 mở cho từng khách hàng.»
 - erp2: fs.partyBalance: nhóm TT133-131{131}; side="credit"; term="short"
-- Vì sao lệch: Hướng dẫn: người mua trả tiền trước ngắn hạn. Dòng ứng trước (người bán / người mua) tách theo thời hạn giao hàng, cung cấp dịch vụ. Chứng từ thanh toán ứng trước hiện không có ngày giao nhận, nên không có dữ liệu để tách.
-- Cách sửa: Thêm ngày dự kiến giao nhận / cung cấp trên chứng từ ứng trước (hoặc trên tài khoản chi tiết) và tách theo kỳ hạn còn lại; thiếu thì ngắn hạn, kèm cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn: người mua trả tiền trước ngắn hạn. Dòng ứng trước (người bán / người mua) tách theo thời hạn giao hàng, cung cấp dịch vụ. Chứng từ thanh toán ứng trước hiện không có ngày giao nhận, nên không có dữ liệu để tách.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Thêm ngày dự kiến giao nhận / cung cấp trên chứng từ ứng trước (hoặc trên tài khoản chi tiết) và tách theo kỳ hạn còn lại; thiếu thì ngắn hạn, kèm cảnh báo.
 
-**413** 3. Thuế và các khoản phải nộp Nhà nước · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn còn lại)
+**413** 3. Thuế và các khoản phải nộp Nhà nước · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào tổng số dư Có chi tiết của TK 333.»
 - erp2: fs.balanceBySide: nhóm TT133-413{33311, 33312, 3332, 3333, 3334, 3335, 3336, 3337, 33381, 33382, 3339}; side="credit"
-- Vì sao lệch: Hướng dẫn mã 413 là thuế phải nộp; B01b không có dòng 333 dài hạn riêng (333 dư Nợ dài hạn nằm ở mã 260). Không có dữ liệu kỳ hạn nộp.
-- Cách sửa: Xem TT99 mã 314.
+- Vì sao lệch trước khi sửa: Hướng dẫn mã 413 là thuế phải nộp; B01b không có dòng 333 dài hạn riêng (333 dư Nợ dài hạn nằm ở mã 260). Không có dữ liệu kỳ hạn nộp.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Xem TT99 mã 314.
 
 **414** 4. Phải trả người lao động · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2177,26 +2177,26 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: fs.balanceBySide: nhóm TT133-414{334}; side="credit"
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); bên Có khớp "số dư Có".
 
-**415** 5. Phải trả ngắn hạn khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn còn lại)
+**415** 5. Phải trả ngắn hạn khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của các TK 335, 3368, 338, 1388.»
 - erp2: fs.balanceBySide: nhóm TT133-415{335[C], 3368[C], 3381, 3382, 3383, 3384, 3385, 3386, 3387, 3388} + TT133-133{1368[N], 1386, 1388, 141[N]} + TT133-134{1381}; side="credit"
-- Vì sao lệch: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. Ngoài ra bên Có cộng thêm 1368, 1386, 141, 1381 mà hướng dẫn không nêu (nhóm dùng chung với mã 133).
-- Cách sửa: Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo. Tham số nhóm bên Có riêng: 335, 3368, 338, 1388.
+- Vì sao lệch trước khi sửa: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. Ngoài ra bên Có cộng thêm 1368, 1386, 141, 1381 mà hướng dẫn không nêu (nhóm dùng chung với mã 133).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo. Tham số nhóm bên Có riêng: 335, 3368, 338, 1388.
 
-**416** 6. Vay và nợ thuê tài chính ngắn hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn còn lại)
+**416** 6. Vay và nợ thuê tài chính ngắn hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của TK 341.»
 - erp2: fs.balanceBySide: nhóm TT133-416{3411[C], 3412[C]}; side="credit"
-- Vì sao lệch: Hướng dẫn: vay ngắn hạn. Nhóm mã 425 trống nên toàn bộ 3411, 3412 vào mã 416.
-- Cách sửa: Xem TT99 mã 321.
+- Vì sao lệch trước khi sửa: Hướng dẫn: vay ngắn hạn. Nhóm mã 425 trống nên toàn bộ 3411, 3412 vào mã 416.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Xem TT99 mã 321.
 
-**417** 7. Dự phòng phải trả ngắn hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn còn lại)
+**417** 7. Dự phòng phải trả ngắn hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của TK 352.»
 - erp2: fs.balanceBySide: nhóm TT133-417{3521[C], 3522[C], 3524[C]}; side="credit"
-- Vì sao lệch: Hướng dẫn: 352 ngắn hạn. Nhóm mã 426 trống.
-- Cách sửa: Xem TT99 mã 322.
+- Vì sao lệch trước khi sửa: Hướng dẫn: 352 ngắn hạn. Nhóm mã 426 trống.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Xem TT99 mã 322.
 
 **418** 8. Quỹ khen thưởng, phúc lợi · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2210,19 +2210,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_421+ms_422+ms_423+ms_424+ms_425+ms_426+ms_427
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 420 = Mã số 421 + Mã số 422 + Mã số 423 + Mã số 424 + Mã số 425 + Mã số 426 + Mã số 427" của hướng dẫn.
 
-**421** 1. Phải trả người bán dài hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn còn lại)
+**421** 1. Phải trả người bán dài hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào tổng số dư Có chi tiết của TK 331 mở cho từng người bán.»
 - erp2: fs.partyBalance: nhóm TT133-411{331}; side="credit"; term="long"
-- Vì sao lệch: Hướng dẫn: dư Có chi tiết 331 dài hạn. nguồn partyBalance tách 131/331 theo ngày đến hạn của chứng từ nhưng lấy MIN(due_date) cả chứng từ nên hoá đơn nhiều kỳ trả bị coi như đến hạn ở kỳ sớm nhất; không có ngày đến hạn thì tính ngắn hạn.
-- Cách sửa: Tách theo từng dòng sổ cái có due_date (gl_entries.due_date) hoặc theo lịch trả của hoá đơn, không gom MIN theo chứng từ; kỳ hạn còn lại tính từ ngày báo cáo.
+- Vì sao lệch trước khi sửa: Hướng dẫn: dư Có chi tiết 331 dài hạn. nguồn partyBalance tách 131/331 theo ngày đến hạn của chứng từ nhưng lấy MIN(due_date) cả chứng từ nên hoá đơn nhiều kỳ trả bị coi như đến hạn ở kỳ sớm nhất; không có ngày đến hạn thì tính ngắn hạn.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tách theo từng dòng sổ cái có due_date (gl_entries.due_date) hoặc theo lịch trả của hoá đơn, không gom MIN theo chứng từ; kỳ hạn còn lại tính từ ngày báo cáo.
 
-**422** 2. Người mua trả tiền trước dài hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn còn lại)
+**422** 2. Người mua trả tiền trước dài hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của TK 131 mở chi tiết cho từng khách hàng.»
 - erp2: fs.partyBalance: nhóm TT133-131{131}; side="credit"; term="long"
-- Vì sao lệch: Hướng dẫn: người mua trả tiền trước dài hạn. Dòng ứng trước (người bán / người mua) tách theo thời hạn giao hàng, cung cấp dịch vụ. Chứng từ thanh toán ứng trước hiện không có ngày giao nhận, nên không có dữ liệu để tách.
-- Cách sửa: Thêm ngày dự kiến giao nhận / cung cấp trên chứng từ ứng trước (hoặc trên tài khoản chi tiết) và tách theo kỳ hạn còn lại; thiếu thì ngắn hạn, kèm cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn: người mua trả tiền trước dài hạn. Dòng ứng trước (người bán / người mua) tách theo thời hạn giao hàng, cung cấp dịch vụ. Chứng từ thanh toán ứng trước hiện không có ngày giao nhận, nên không có dữ liệu để tách.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Thêm ngày dự kiến giao nhận / cung cấp trên chứng từ ứng trước (hoặc trên tài khoản chi tiết) và tách theo kỳ hạn còn lại; thiếu thì ngắn hạn, kèm cảnh báo.
 
 **423** 3. Phải trả nội bộ về vốn kinh doanh · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2230,26 +2230,26 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: số dư cuối kỳ (đảo dấu: dư Có là số dương) của nhóm TT133-423{3361[C]}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng tập tài khoản của nhóm (script so không thấy tài khoản thừa hay thiếu); bên Có (đảo dấu, dư Có là số dương) khớp "số dư Có".
 
-**424** 4. Phải trả dài hạn khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn còn lại)
+**424** 4. Phải trả dài hạn khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của các TK 335, 3368, 338, 1388.»
 - erp2: fs.balanceBySide: nhóm TT133-424{trống} + TT133-214{trống} + TT133-260{trống}; side="credit"
-- Vì sao lệch: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (335, 3368, 338, 1388 dư Có).
-- Cách sửa: Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
+- Vì sao lệch trước khi sửa: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (335, 3368, 338, 1388 dư Có).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Tính kỳ hạn còn lại từ dữ liệu kỳ hạn trên tài khoản chi tiết (mục 5): đến hạn trong 12 tháng (hoặc một chu kỳ kinh doanh) tính từ ngày báo cáo vào dòng ngắn hạn, phần còn lại vào dòng dài hạn. Thiếu dữ liệu thì số vẫn vào dòng hiện nay và màn báo cáo cảnh báo.
 
-**425** 5. Vay và nợ thuê tài chính dài hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn còn lại)
+**425** 5. Vay và nợ thuê tài chính dài hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là số dư Có chi tiết các TK 341, 4111 (chi tiết loại cổ phiếu ưu đã được phân loại là nợ phải trả).»
 - erp2: fs.balanceBySide: nhóm TT133-425{trống}; side="credit"
-- Vì sao lệch: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (341 và 4111 cổ phiếu ưu đãi phân loại nợ).
-- Cách sửa: Xem TT99 mã 339 và cờ phân loại 4111 (B01a mã 316).
+- Vì sao lệch trước khi sửa: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (341 và 4111 cổ phiếu ưu đãi phân loại nợ).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Xem TT99 mã 339 và cờ phân loại 4111 (B01a mã 316).
 
-**426** 6. Dự phòng phải trả dài hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (KH, kỳ hạn còn lại)
+**426** 6. Dự phòng phải trả dài hạn · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 3: kỳ hạn còn lại tính từ lịch đến hạn và ngày đến hạn từng chứng từ)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này căn cứ vào số dư Có chi tiết của TK 352.»
 - erp2: fs.balanceBySide: nhóm TT133-426{trống}; side="credit"
-- Vì sao lệch: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (352).
-- Cách sửa: Xem TT99 mã 343.
+- Vì sao lệch trước khi sửa: Hướng dẫn tách theo kỳ hạn còn lại tại ngày kết thúc kỳ kế toán. erp2 chưa có nguồn tính kỳ hạn cho tài khoản này: nhóm của dòng đối ứng (ngắn hạn hoặc dài hạn) để trống nên toàn bộ số dư vào một dòng, dòng kia luôn bằng 0. (352).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Xem TT99 mã 343.
 
 **427** 7. Quỹ phát triển khoa học và công nghệ · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2319,12 +2319,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: fs.plMovement: nhóm TT133-B02-01{5111, 5112, 5113, 5118}; side="credit"; excludeCounter=["911"]
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu trùng nhóm; hướng dẫn đọc phát sinh đối ứng 911 (số kết chuyển), erp2 đọc phát sinh thuần của chính tài khoản và loại đối ứng 911: hai cách bằng nhau về số.
 
-**02** 2. Các khoản giảm trừ doanh thu · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (CT)
+**02** 2. Các khoản giảm trừ doanh thu · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 1: công thức và nhóm tài khoản)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này là tổng số phát sinh bên Nợ TK 511 đối ứng với bên Có các TK 111, 112, 131, trong kỳ báo cáo. Chỉ tiêu này không bao gồm các khoản thuế gián thu, phí mà doanh nghiệp không được hưởng phải nộp NSNN (được kế toán ghi giảm doanh thu trên sổ kế toán TK 511) do các khoản này về bản chất là các khoản thu hộ Nhà nước, không thuộc doanh thu nên không được coi là khoản giảm trừ doanh thu.»
 - erp2: fs.plMovement: nhóm TT133-B02-01{5111, 5112, 5113, 5118}; side="debit"; excludeCounter=["911","333"]
-- Vì sao lệch: Hướng dẫn: phát sinh Nợ 511 "đối ứng với bên Có 111, 112, 131". erp2 chỉ loại đối ứng 911 và 333, nên gồm cả đối ứng khác (rộng hơn hướng dẫn).
-- Cách sửa: Giới hạn đối ứng bên Có vào 111, 112, 131 (tham số counterAccounts).
+- Vì sao lệch trước khi sửa: Hướng dẫn: phát sinh Nợ 511 "đối ứng với bên Có 111, 112, 131". erp2 chỉ loại đối ứng 911 và 333, nên gồm cả đối ứng khác (rộng hơn hướng dẫn).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Giới hạn đối ứng bên Có vào 111, 112, 131 (tham số counterAccounts).
 
 **10** 3. Doanh thu thuần về bán hàng và cung cấp dịch vụ · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2356,12 +2356,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: fs.plMovement: nhóm TT133-B02-22{635} + TT133-B02-23{trống}; side="debit"; excludeCounter=["911"]
 - Vì sao khớp: Hướng dẫn: Có 635 đối ứng Nợ 911 (chi phí tài chính). Công thức cộng nhóm TT133-B02-22 và TT133-B02-23 (lãi vay): nhóm B02-23 trống chỉ rỗng vì 635 lãi vay nằm trong B02-22, tổng không đổi.
 
-**23** - Trong đó: Chi phí lãi vay · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (CT)
+**23** - Trong đó: Chi phí lãi vay · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 1: công thức và nhóm tài khoản)
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này được căn cứ vào số liệu chi tiết về chi phí lãi vay trên TK 635 trong kỳ báo cáo.»
 - erp2: fs.plMovement: nhóm TT133-B02-23{trống}; side="debit"; excludeCounter=["911"]
-- Vì sao lệch: Hướng dẫn: sổ chi tiết chi phí lãi vay trên 635. Nhóm TT133-B02-23 trống nên mã này luôn 0 (và mã 22 vẫn đúng vì cộng cả nhóm B02-22).
-- Cách sửa: Gán nhóm TT133-B02-23 cho tài khoản chi tiết 635 lãi vay.
+- Vì sao lệch trước khi sửa: Hướng dẫn: sổ chi tiết chi phí lãi vay trên 635. Nhóm TT133-B02-23 trống nên mã này luôn 0 (và mã 22 vẫn đúng vì cộng cả nhóm B02-22).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Gán nhóm TT133-B02-23 cho tài khoản chi tiết 635 lãi vay.
 
 **24** 8. Chi phí quản lý kinh doanh · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2375,19 +2375,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_20+ms_21-ms_22-ms_24
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 30 = Mã số 20 + Mã số 21 - Mã số 22 - Mã số 24" của hướng dẫn.
 
-**31** 10. Thu nhập khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (DL)
+**31** 10. Thu nhập khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 1 và 2: công thức hoặc dữ liệu (lãi trên cổ phiếu lấy từ năm tài chính))
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này được căn cứ vào tổng số phát sinh bên Nợ của TK 711 (sau khi trừ phần thu nhập khác từ thanh lý, nhượng bán TSCĐ) đối ứng với bên Có của TK 911 trong kỳ báo cáo. Riêng đối với giao dịch thanh lý, nhượng bán TSCĐ thì số liệu để ghi vào chỉ tiêu này là phần chênh lệch giữa khoản thu từ việc thanh lý, nhượng bán TSCĐ cao hơn giá trị còn lại của TSCĐ và chi phí thanh lý. Khi đơn vị cấp trên lập báo cáo tổng hợp với các đơn vị cấp dưới hạch toán phụ thuộc, các khoản thu nhập khác phát sinh từ các giao dịch nội bộ đều phải loại trừ.»
 - erp2: fs.plMovement: nhóm TT133-B02-31{711}; side="credit"; excludeCounter=["911"]
-- Vì sao lệch: Hướng dẫn: giao dịch thanh lý, nhượng bán TSCĐ chỉ trình bày phần chênh lệch (dương ở dòng thu nhập khác, âm ở dòng chi phí khác). erp2 ghi bán TSCĐ tổng (Có 711 giá bán trừ thuế, Nợ 811 giá trị còn lại: asset-sale.ts), còn nguồn plMovement đọc nguyên 711/811, nên dòng này hiện cả hai vế. Hướng dẫn TT133 còn nói rõ "sau khi trừ phần thu nhập khác từ thanh lý, nhượng bán TSCĐ".
-- Cách sửa: Loại bút toán thanh lý khỏi 711/811 của dòng (đối ứng nhóm tài sản bán) và đưa chênh lệch qua nguồn disposalGainLoss (đã có cho B03 mã 05): dương vào dòng thu nhập khác, âm vào dòng chi phí khác.
+- Vì sao lệch trước khi sửa: Hướng dẫn: giao dịch thanh lý, nhượng bán TSCĐ chỉ trình bày phần chênh lệch (dương ở dòng thu nhập khác, âm ở dòng chi phí khác). erp2 ghi bán TSCĐ tổng (Có 711 giá bán trừ thuế, Nợ 811 giá trị còn lại: asset-sale.ts), còn nguồn plMovement đọc nguyên 711/811, nên dòng này hiện cả hai vế. Hướng dẫn TT133 còn nói rõ "sau khi trừ phần thu nhập khác từ thanh lý, nhượng bán TSCĐ".
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Loại bút toán thanh lý khỏi 711/811 của dòng (đối ứng nhóm tài sản bán) và đưa chênh lệch qua nguồn disposalGainLoss (đã có cho B03 mã 05): dương vào dòng thu nhập khác, âm vào dòng chi phí khác.
 
-**32** 11. Chi phí khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (DL)
+**32** 11. Chi phí khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 1 và 2: công thức hoặc dữ liệu (lãi trên cổ phiếu lấy từ năm tài chính))
 
 - Hướng dẫn: «Số liệu để ghi vào chỉ tiêu này được căn cứ vào tổng số phát sinh bên Có của Tài khoản 811 “Chi phí khác” (sau khi trừ phần chi phí khác từ thanh lý, nhượng bán TSCĐ) đối ứng với bên Nợ của TK 911 trong kỳ báo cáo. Riêng đối với giao dịch thanh lý, nhượng bán TSCĐ thì số liệu để ghi vào chỉ tiêu này là phần chênh lệch giữa khoản thu từ việc thanh lý, nhượng bán TSCĐ nhỏ hơn giá trị còn lại của TSCĐ và chi phí thanh lý. Khi đơn vị cấp trên lập báo cáo tổng hợp với các đơn vị cấp dưới hạch toán phụ thuộc, các khoản chi phí khác phát sinh từ các giao dịch nội bộ đều phải loại trừ.»
 - erp2: fs.plMovement: nhóm TT133-B02-32{811}; side="debit"; excludeCounter=["911"]
-- Vì sao lệch: Hướng dẫn: giao dịch thanh lý, nhượng bán TSCĐ chỉ trình bày phần chênh lệch (dương ở dòng thu nhập khác, âm ở dòng chi phí khác). erp2 ghi bán TSCĐ tổng (Có 711 giá bán trừ thuế, Nợ 811 giá trị còn lại: asset-sale.ts), còn nguồn plMovement đọc nguyên 711/811, nên dòng này hiện cả hai vế. Hướng dẫn TT133 còn nói rõ "sau khi trừ phần chi phí khác từ thanh lý, nhượng bán TSCĐ".
-- Cách sửa: Loại bút toán thanh lý khỏi 711/811 của dòng (đối ứng nhóm tài sản bán) và đưa chênh lệch qua nguồn disposalGainLoss (đã có cho B03 mã 05): dương vào dòng thu nhập khác, âm vào dòng chi phí khác.
+- Vì sao lệch trước khi sửa: Hướng dẫn: giao dịch thanh lý, nhượng bán TSCĐ chỉ trình bày phần chênh lệch (dương ở dòng thu nhập khác, âm ở dòng chi phí khác). erp2 ghi bán TSCĐ tổng (Có 711 giá bán trừ thuế, Nợ 811 giá trị còn lại: asset-sale.ts), còn nguồn plMovement đọc nguyên 711/811, nên dòng này hiện cả hai vế. Hướng dẫn TT133 còn nói rõ "sau khi trừ phần chi phí khác từ thanh lý, nhượng bán TSCĐ".
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Loại bút toán thanh lý khỏi 711/811 của dòng (đối ứng nhóm tài sản bán) và đưa chênh lệch qua nguồn disposalGainLoss (đã có cho B03 mã 05): dương vào dòng thu nhập khác, âm vào dòng chi phí khác.
 
 **40** 12. Lợi nhuận khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2445,19 +2445,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: fs.fxRevaluation (đảo dấu): scope="nonCash"; kind="net"
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu đều có trong quy tắc (hoặc trong phần chi/thu còn lại của mã 06, 07); script so không thấy tài khoản thừa hay thiếu; bên thu/chi và dấu khớp chữ hướng dẫn.
 
-**06** - Lãi, lỗ từ hoạt động đầu tư · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (DL)
+**06** - Lãi, lỗ từ hoạt động đầu tư · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 1 và 2: công thức hoặc dữ liệu (lãi trên cổ phiếu lấy từ năm tài chính))
 
 - Hướng dẫn: «căn cứ vào tổng số lãi, lỗ phát sinh trong kỳ đã được phản ánh vào lợi nhuận trước thuế nhưng được phân loại là luồng tiền từ hoạt động đầu tư, gồm: (+) Lãi, lỗ từ việc thanh lý, nhượng bán TSCĐ, BĐSĐT, khoản tổn thất BĐSĐT nắm giữ chờ tăng giá; (+) Lãi, lỗ từ việc đánh giá lại tài sản phi tiền tệ mang đi góp vốn, đầu tư vào đơn vị khác; (+) Lãi, lỗ từ việc bán, thu hồi các khoản đầu tư tài chính (không bao gồm lãi, lỗ mua bán chứng khoán kinh doanh), như: Đầu tư vào công ty liên doanh, liên kết; Các khoản đầu tư nắm giữ đến ngày đáo hạn; (+) Khoản tổn thất hoặc hoàn nhập tổn thất của các khoản đầu tư nắm giữ đến ngày đáo hạn; (+) Lãi cho vay …»
 - erp2: công thức -(h06_a+h06_b)
-- Vì sao lệch: Như TT99 B03 gián tiếp mã 05 (hướng dẫn TT133 mã 06 cùng nội dung, thêm tổn thất BĐSĐT nắm giữ chờ tăng giá và đầu tư nắm giữ đến ngày đáo hạn).
-- Cách sửa: Như TT99 B03 gián tiếp mã 05.
+- Vì sao lệch trước khi sửa: Như TT99 B03 gián tiếp mã 05 (hướng dẫn TT133 mã 06 cùng nội dung, thêm tổn thất BĐSĐT nắm giữ chờ tăng giá và đầu tư nắm giữ đến ngày đáo hạn).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Như TT99 B03 gián tiếp mã 05.
 
-**07** - Chi phí lãi vay · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (CT)
+**07** - Chi phí lãi vay · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 1: công thức và nhóm tài khoản)
 
 - Hướng dẫn: «được lập căn cứ vào sổ kế toán TK 635 (chi tiết chi phí lãi vay kỳ báo cáo) sau khi đối chiếu với chỉ tiêu “Chi phí lãi vay” trong Báo cáo kết quả hoạt động kinh doanh. Số liệu chỉ tiêu này được cộng vào số liệu chỉ tiêu “Lợi nhuận trước thuế”.»
 - erp2: fs.plMovement: nhóm TT133-B02-23{trống}; side="debit"; excludeCounter=["911"]
-- Vì sao lệch: Hướng dẫn: sổ chi tiết 635 lãi vay. Nguồn lấy nhóm TT133-B02-23 trống nên luôn 0.
-- Cách sửa: Như B02 mã 23.
+- Vì sao lệch trước khi sửa: Hướng dẫn: sổ chi tiết 635 lãi vay. Nguồn lấy nhóm TT133-B02-23 trống nên luôn 0.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Như B02 mã 23.
 
 **08** - Các khoản điều chỉnh khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2471,12 +2471,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_10+ms_11+ms_12+ms_13+ms_14+ms_15+ms_16+ms_17+ms_18
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 09 = Mã số 10 + Mã số 11 + Mã số 12 + Mã số 13 + Mã số 14 + Mã số 15 + Mã số 16 + Mã số 17 + Mã số 18" của hướng dẫn.
 
-**10** - Tăng, giảm các khoản phải thu · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (QT)
+**10** - Tăng, giảm các khoản phải thu · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng các chênh lệch giữa số dư cuối kỳ và số dư đầu kỳ của các tài khoản phải thu (chi tiết phần liên quan đến hoạt động sản xuất, kinh doanh), như: TK 131, 136, 138, 133, 141, 331 (chi tiết số trả trước cho người bán) trong kỳ báo cáo. Chỉ tiêu này không bao gồm các khoản phải thu liên quan đến hoạt động đầu tư, như: Số tiền ứng trước cho nhà thầu XDCB; Phải thu về cho vay (cả gốc và lãi); Phải thu về lãi tiền gửi, cổ tức và lợi nhuận được chia; Phải thu về thanh lý, nhượng bán TSCĐ, BĐSĐT các khoản đầu tư tài chính; Giá trị TSCĐ mang đi cầm cố, thế chấp... Số liệu chỉ tiêu này được cộng (+) vào chỉ tiêu “Lợi nhuận từ hoạ …»
 - erp2: fs.accountMovement (đảo dấu): nhóm TT133-131{131} + TT133-133{1368[N], 1386, 1388, 141[N]} + TT133-134{1381} + TT133-214{trống} + TT133-151{1331[N], 1332[N]}; side="debit_minus_credit"; excludeAccounts=["1332"]
-- Vì sao lệch: Hướng dẫn mã 10 gồm 131, 136, 138, 133, 141 và 331 (số đã trả trước cho người bán). 331 dư Nợ chỉ có ở mã 12 trong erp2.
-- Cách sửa: Như TT99 B03 gián tiếp mã 09.
+- Vì sao lệch trước khi sửa: Hướng dẫn mã 10 gồm 131, 136, 138, 133, 141 và 331 (số đã trả trước cho người bán). 331 dư Nợ chỉ có ở mã 12 trong erp2.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Như TT99 B03 gián tiếp mã 09.
 
 **11** - Tăng, giảm hàng tồn kho · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2484,12 +2484,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: fs.accountMovement (đảo dấu): nhóm TT133-141{151[N], 152[N], 153[N], 154[N], 155[N], 156[N], 157[N]}; side="debit_minus_credit"
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu đều có trong quy tắc (hoặc trong phần chi/thu còn lại của mã 06, 07); script so không thấy tài khoản thừa hay thiếu; bên thu/chi và dấu khớp chữ hướng dẫn.
 
-**12** - Tăng, giảm các khoản phải trả (Không kể lãi vay phải trả, thuế thu nhập doanh nghiệp phải nộp) · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (QT)
+**12** - Tăng, giảm các khoản phải trả (Không kể lãi vay phải trả, thuế thu nhập doanh nghiệp phải nộp) · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng các chênh lệch giữa số dư cuối kỳ với số dư đầu kỳ của các tài khoản nợ phải trả (chi tiết phần liên quan đến hoạt động sản xuất, kinh doanh), như: TK 331, 333, 334, 335, 336, 338, 131 (chi tiết người mua trả tiền trước). Chỉ tiêu này không bao gồm số thuế TNDN phải nộp (phát sinh Có TK 3334), lãi tiền vay phải trả (phát sinh Có TK 335, chi tiết lãi vay phải trả). Chỉ tiêu này không bao gồm các khoản phải trả liên quan đến hoạt động đầu tư, như: Số tiền người mua trả trước liên quan đến việc thanh lý, nhượng bán TSCĐ, BĐSĐT; Các khoản phải trả liên quan đến hoạt động mua sắm, xây dựng TSCĐ, BĐSĐT; Các khoản phải trả m …»
 - erp2: fs.accountMovement: nhóm TT133-411{331} + TT133-413{33311, 33312, 3332, 3333, 3334, 3335, 3336, 3337, 33381, 33382, 3339} + TT133-414{334} + TT133-415{335[C], 3368[C], 3381, 3382, 3383, 3384, 3385, 3386, 3387, 3388}; side="credit_minus_debit"; excludeCounterAccounts=["1332"]; excludeAccounts=["3334"]; excludeInvestingPayables=true
-- Vì sao lệch: Hướng dẫn mã 12 gồm 131 dư Có (người mua trả trước); erp2 để 131 ở mã 10.
-- Cách sửa: Như TT99 B03 gián tiếp mã 11.
+- Vì sao lệch trước khi sửa: Hướng dẫn mã 12 gồm 131 dư Có (người mua trả trước); erp2 để 131 ở mã 10.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Như TT99 B03 gián tiếp mã 11.
 
 **13** - Tăng, giảm chi phí trả trước · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2503,12 +2503,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: fs.accountMovement (đảo dấu): nhóm TT133-121{121[N]}; side="debit_minus_credit"
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu đều có trong quy tắc (hoặc trong phần chi/thu còn lại của mã 06, 07); script so không thấy tài khoản thừa hay thiếu; bên thu/chi và dấu khớp chữ hướng dẫn.
 
-**15** - Tiền lãi vay đã trả · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (QT)
+**15** - Tiền lãi vay đã trả · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền lãi vay đã trả trong kỳ báo cáo, bao gồm tiền lãi vay phát sinh trong kỳ và trả ngay kỳ này, tiền lãi vay phải trả của các kỳ trước đã trả trong kỳ này, lãi tiền vay trả trước trong kỳ này. Chỉ tiêu này không bao gồm số tiền lãi vay đã trả trong kỳ được vốn hóa vào giá trị các tài sản dở dang được phân loại là luồng tiền từ hoạt động đầu tư. Trường hợp số lãi vay đã trả trong kỳ vừa được vốn hóa, vừa được tính vào chi phí tài chính thì kế toán căn cứ tỷ lệ vốn hóa lãi vay áp dụng cho kỳ báo cáo để xác định số lãi vay đã trả của luồng tiền từ hoạt động kinh doanh và luồng tiền hoạt động đầu tư. Số liệu để ghi v …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 04, chi): đối ứng nhóm TT133-B02-22{635} + TT133-B02-23{trống}
-- Vì sao lệch: Hướng dẫn: đối chiếu 335, 635, 242. Quy tắc mã 04 gồm 635 và nhóm lãi vay phải trả (trống); 242 (lãi vay vốn hoá) không có.
-- Cách sửa: Như TT99 B03 gián tiếp mã 14, kèm 242.
+- Vì sao lệch trước khi sửa: Hướng dẫn: đối chiếu 335, 635, 242. Quy tắc mã 04 gồm 635 và nhóm lãi vay phải trả (trống); 242 (lãi vay vốn hoá) không có.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Như TT99 B03 gián tiếp mã 14, kèm 242.
 
 **16** - Thuế thu nhập doanh nghiệp đã nộp · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2534,12 +2534,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_01+ms_02+ms_09
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 20 = Mã số 01 + Mã số 02 + Mã số 09" của hướng dẫn.
 
-**21** 1. Tiền chi để mua sắm, xây dựng TSCĐ, BĐSĐT và các tài sản dài hạn khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (QT)
+**21** 1. Tiền chi để mua sắm, xây dựng TSCĐ, BĐSĐT và các tài sản dài hạn khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền đã thực chi để mua sắm, xây dựng TSCĐ hữu hình, BĐSĐT, TSCĐ vô hình, tiền chi cho giai đoạn triển khai đã được vốn hóa thành TSCĐ vô hình, tiền chi cho hoạt động đầu tư xây dựng dở dang, đầu tư bất động sản trong kỳ báo cáo. Chi phí sản xuất thử sau khi bù trừ với số tiền thu từ bán sản phẩm sản xuất thử của TSCĐ hình thành từ hoạt động XDCB được cộng vào chỉ tiêu này (nếu chi lớn hơn thu) hoặc trừ vào chỉ tiêu này (nếu thu lớn hơn chi). Chỉ tiêu này phản ánh cả số tiền đã thực trả để mua nguyên vật liệu, tài sản, sử dụng cho XDCB nhưng đến cuối kỳ chưa xuất dùng cho hoạt động đầu tư XDCB; Số tiền đã ứng trước …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 21, chi): đối ứng nhóm TT133-221{2111[N], 2112[N], 2113[N]} + TT133-231{217[N]} + TT133-240{2411[N], 2412[N], 2413[N]}
-- Vì sao lệch: Hướng dẫn nêu 3411 (vay chuyển trả ngay người bán), 331. Quy tắc thiếu nguồn vay chuyển trả ngay và cộng 2152, 2153 là TT99, không áp cho TT133 (không có tài sản sinh học); sai lệch còn lại là 3411.
-- Cách sửa: Thêm nguồn tiền vay chuyển trả ngay người bán (3411 đối ứng 331 cùng chứng từ mua tài sản đầu tư).
+- Vì sao lệch trước khi sửa: Hướng dẫn nêu 3411 (vay chuyển trả ngay người bán), 331. Quy tắc thiếu nguồn vay chuyển trả ngay và cộng 2152, 2153 là TT99, không áp cho TT133 (không có tài sản sinh học); sai lệch còn lại là 3411.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Thêm nguồn tiền vay chuyển trả ngay người bán (3411 đối ứng 331 cùng chứng từ mua tài sản đầu tư).
 
 **22** 2. Tiền thu từ thanh lý, nhượng bán TSCĐ, BĐSĐT và các tài sản dài hạn khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2547,19 +2547,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 22): đối ứng nhóm (không)
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu đều có trong quy tắc (hoặc trong phần chi/thu còn lại của mã 06, 07); script so không thấy tài khoản thừa hay thiếu; bên thu/chi và dấu khớp chữ hướng dẫn.
 
-**23** 3. Tiền chi cho vay, đầu tư góp vốn vào đơn vị khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (QT)
+**23** 3. Tiền chi cho vay, đầu tư góp vốn vào đơn vị khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền đã gửi vào ngân hàng có kỳ hạn trên 3 tháng, tiền đã chi cho bên khác vay, chi mua các công cụ nợ của đơn vị khác (trái phiếu, thương phiếu, cổ phiếu ưu đãi phân loại là nợ phải trả...), chi đầu tư góp vốn vào đơn vị khác (bao gồm tiền chi đầu tư vốn dưới hình thức mua cổ phiếu phổ thông có quyền biểu quyết, mua cổ phiếu ưu đãi được phân loại là vốn chủ sở hữu, góp vốn vào công ty liên doanh, liên kết,...) vì mục đích đầu tư nắm giữ đến ngày đáo hạn trong kỳ báo cáo. Chỉ tiêu này không bao gồm tiền chi mua các công cụ nợ được coi là các khoản tương đương tiền và mua các công cụ nợ nắm giữ vì mục đích kinh doan …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 23, chi): đối ứng nhóm TT133-123{1281[N], 1288[N]} + TT133-251{2281[N], 2288[N]} + TT133-253{trống}
-- Vì sao lệch: Hướng dẫn nêu 128, 228, 331. Quy tắc nhận đối ứng 1281, 1288, 2281, 2288, không nhận khoản trả qua 331.
-- Cách sửa: Mở rộng nguồn "thanh toán qua phải trả/phải thu của giao dịch đầu tư tài chính" cho mã này: khoản trả 331 (hoặc thu 131) của chứng từ mua (bán) công cụ nợ / góp vốn vào mã này thay vì mã 02 (01).
+- Vì sao lệch trước khi sửa: Hướng dẫn nêu 128, 228, 331. Quy tắc nhận đối ứng 1281, 1288, 2281, 2288, không nhận khoản trả qua 331.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Mở rộng nguồn "thanh toán qua phải trả/phải thu của giao dịch đầu tư tài chính" cho mã này: khoản trả 331 (hoặc thu 131) của chứng từ mua (bán) công cụ nợ / góp vốn vào mã này thay vì mã 02 (01).
 
-**24** 4. Tiền thu hồi cho vay, đầu tư góp vốn vào đơn vị khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (QT)
+**24** 4. Tiền thu hồi cho vay, đầu tư góp vốn vào đơn vị khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền đã thu từ việc rút tiền gửi ngân hàng có kỳ hạn gốc trên 3 tháng; Tiền thu hồi lại gốc đã cho vay, gốc trái phiếu, cổ phiếu ưu đãi được phân loại là nợ phải trả và các công cụ nợ của đơn vị khác, tổng số tiền đã thu hồi do bán lại hoặc thanh lý các khoản vốn đã đầu tư vào đơn vị khác (kể cả tiền thu nợ phải thu bán công cụ vốn từ kỳ trước) trong kỳ báo cáo. Chỉ tiêu này không bao gồm tiền thu từ bán các công cụ nợ được coi là các khoản tương đương tiền và bán các công cụ nợ được phân loại là chứng khoán kinh doanh; Không bao gồm các khoản thu hồi bằng tài sản phi tiền tệ hoặc chuyển công cụ nợ thành công cụ vố …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 24, thu): đối ứng nhóm TT133-123{1281[N], 1288[N]} + TT133-251{2281[N], 2288[N]} + TT133-253{trống}
-- Vì sao lệch: Hướng dẫn nêu 131 (thu hồi qua phải thu). Quy tắc không nhận khoản thu qua 131.
-- Cách sửa: Mở rộng nguồn "thanh toán qua phải trả/phải thu của giao dịch đầu tư tài chính" cho mã này: khoản trả 331 (hoặc thu 131) của chứng từ mua (bán) công cụ nợ / góp vốn vào mã này thay vì mã 02 (01).
+- Vì sao lệch trước khi sửa: Hướng dẫn nêu 131 (thu hồi qua phải thu). Quy tắc không nhận khoản thu qua 131.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Mở rộng nguồn "thanh toán qua phải trả/phải thu của giao dịch đầu tư tài chính" cho mã này: khoản trả 331 (hoặc thu 131) của chứng từ mua (bán) công cụ nợ / góp vốn vào mã này thay vì mã 02 (01).
 
 **25** 5. Tiền thu lãi cho vay, cổ tức và lợi nhuận được chia · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2585,26 +2585,26 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 32, chi): đối ứng nhóm TT133-511{4111[C]} + TT133-512{4112} + TT133-514{419[N]}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu đều có trong quy tắc (hoặc trong phần chi/thu còn lại của mã 06, 07); script so không thấy tài khoản thừa hay thiếu; bên thu/chi và dấu khớp chữ hướng dẫn.
 
-**33** 3. Tiền thu từ đi vay · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (QT)
+**33** 3. Tiền thu từ đi vay · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền đã nhận được trong kỳ do doanh nghiệp đi vay kể cả phát hành trái phiếu các tổ chức tài chính, tín dụng và các đối tượng khác trong kỳ báo cáo. Chỉ tiêu này không bao gồm các khoản đi vay bằng tài sản phi tiền tệ hoặc nợ thuê tài chính. Trường hợp vay dưới hình thức phát hành cổ phiếu ưu đãi, chỉ tiêu này phản ánh tổng số tiền đã nhận được trong kỳ do doanh nghiệp phát hành cổ phiếu ưu đãi được phân loại là nợ phải trả. Số liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các TK 111, 112, các tài khoản phải trả (chi tiết tiền vay nhận được chuyển trả ngay các khoản nợ phải trả) sau khi đối chiếu với sổ kế toán ch …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 33, thu): đối ứng nhóm TT133-416{3411[C], 3412[C]} + TT133-425{trống}
-- Vì sao lệch: Hướng dẫn nêu 3411, 4111; mã 33 không gồm nợ thuê tài chính. Quy tắc cộng 3412 và thiếu 4111.
-- Cách sửa: Bỏ 3412; thêm 4111 phân loại nợ.
+- Vì sao lệch trước khi sửa: Hướng dẫn nêu 3411, 4111; mã 33 không gồm nợ thuê tài chính. Quy tắc cộng 3412 và thiếu 4111.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Bỏ 3412; thêm 4111 phân loại nợ.
 
-**34** 4. Tiền trả nợ gốc vay và nợ gốc thuê tài chính · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (QT)
+**34** 4. Tiền trả nợ gốc vay và nợ gốc thuê tài chính · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền đã trả về khoản nợ gốc vay, cổ phiếu ưu đãi được phân loại là nợ phải trả và tổng số tiền đã trả về nợ gốc thuê tài chính trong kỳ báo cáo. Chỉ tiêu này không bao gồm các khoản trả gốc vay, nợ gốc thuê tài chính bằng tài sản phi tiền tệ hoặc chuyển nợ vay, nợ gốc thuê tài chính thành vốn góp. Số liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các TK 111, 112 sổ kế toán các tài khoản phải thu (phần tiền trả nợ vay từ tiền thu các khoản phải thu), sau khi đối chiếu với sổ kế toán chi tiết TK 341, 4111 trong kỳ báo cáo. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 34, chi): đối ứng nhóm TT133-416{3411[C], 3412[C]} + TT133-425{trống}
-- Vì sao lệch: Hướng dẫn nêu 341 và 4111. Quy tắc có 3411, 3412, thiếu 4111.
-- Cách sửa: Thêm 4111 phân loại nợ.
+- Vì sao lệch trước khi sửa: Hướng dẫn nêu 341 và 4111. Quy tắc có 3411, 3412, thiếu 4111.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Thêm 4111 phân loại nợ.
 
-**35** 5. Cổ tức, lợi nhuận đã trả cho chủ sở hữu · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (QT)
+**35** 5. Cổ tức, lợi nhuận đã trả cho chủ sở hữu · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền cổ tức và lợi nhuận đã trả cho các chủ sở hữu của doanh nghiệp (kể cả số thuế thu nhập cá nhân đã nộp thay cho chủ sở hữu) trong kỳ báo cáo. Chỉ tiêu này không bao gồm khoản lợi nhuận được chuyển thành vốn góp của chủ sở hữu, trả cổ tức bằng cổ phiếu hoặc trả bằng tài sản phi tiền tệ và các khoản lợi nhuận đã dùng để trích lập các quỹ. Số liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các TK 111, 112 sau khi đối chiếu với sổ kế toán các TK 421, 338 (chi tiết số tiền đã trả về cổ tức và lợi nhuận) trong kỳ báo cáo. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 35, chi): đối ứng nhóm TT133-517a{4211} + TT133-517b{4212}
-- Vì sao lệch: Hướng dẫn nêu 421 và 338 (chi tiết số đã trả về cổ tức và lợi nhuận). Quy tắc chỉ nhận đối ứng 4211, 4212.
-- Cách sửa: Thêm 338 chi tiết cổ tức, lợi nhuận phải trả.
+- Vì sao lệch trước khi sửa: Hướng dẫn nêu 421 và 338 (chi tiết số đã trả về cổ tức và lợi nhuận). Quy tắc chỉ nhận đối ứng 4211, 4212.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Thêm 338 chi tiết cổ tức, lợi nhuận phải trả.
 
 **60** Tiền và tương đương tiền đầu kỳ · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2644,12 +2644,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 03, chi): đối ứng nhóm TT133-414{334}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu đều có trong quy tắc (hoặc trong phần chi/thu còn lại của mã 06, 07); script so không thấy tài khoản thừa hay thiếu; bên thu/chi và dấu khớp chữ hướng dẫn.
 
-**04** 4. Tiền lãi vay đã trả · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (QT)
+**04** 4. Tiền lãi vay đã trả · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền lãi vay đã trả trong kỳ báo cáo, bao gồm tiền lãi vay phát sinh trong kỳ và trả ngay kỳ này, tiền lãi vay phải trả của các kỳ trước đã trả trong kỳ này, lãi tiền vay trả trước trong kỳ này. Chỉ tiêu này không bao gồm số tiền lãi vay đã trả trong kỳ được vốn hóa vào giá trị các tài sản dở dang được phân loại là luồng tiền từ hoạt động đầu tư. Trường hợp số lãi vay đã trả trong kỳ vừa được vốn hóa, vừa được tính vào chi phí tài chính thì kế toán căn cứ tỷ lệ vốn hóa lãi vay áp dụng cho kỳ báo cáo để xác định số lãi vay đã trả của luồng tiền từ hoạt động kinh doanh và luồng tiền hoạt động đầu tư. Số liệu để ghi v …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 04, chi): đối ứng nhóm TT133-B02-22{635} + TT133-B02-23{trống}
-- Vì sao lệch: Như B03 gián tiếp mã 15 (hướng dẫn nêu 335, 635, 242).
-- Cách sửa: Như B03 gián tiếp mã 15.
+- Vì sao lệch trước khi sửa: Như B03 gián tiếp mã 15 (hướng dẫn nêu 335, 635, 242).
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Như B03 gián tiếp mã 15.
 
 **05** 5. Thuế thu nhập doanh nghiệp đã nộp · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2675,12 +2675,12 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_01+ms_02+ms_03+ms_04+ms_05+ms_06+ms_07
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 20 = Mã số 01 + Mã số 02 + Mã số 03 + Mã số 04 + Mã số 05 + Mã số 06 + Mã số 07" của hướng dẫn.
 
-**21** 1. Tiền chi để mua sắm, xây dựng TSCĐ, BĐSĐT và các tài sản dài hạn khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (QT)
+**21** 1. Tiền chi để mua sắm, xây dựng TSCĐ, BĐSĐT và các tài sản dài hạn khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền đã thực chi để mua sắm, xây dựng TSCĐ hữu hình, BĐSĐT, TSCĐ vô hình, tiền chi cho giai đoạn triển khai đã được vốn hóa thành TSCĐ vô hình, tiền chi cho hoạt động đầu tư xây dựng dở dang, đầu tư bất động sản trong kỳ báo cáo. Chi phí sản xuất thử sau khi bù trừ với số tiền thu từ bán sản phẩm sản xuất thử của TSCĐ hình thành từ hoạt động XDCB được cộng vào chỉ tiêu này (nếu chi lớn hơn thu) hoặc trừ vào chỉ tiêu này (nếu thu lớn hơn chi). Chỉ tiêu này phản ánh cả số tiền đã thực trả để mua nguyên vật liệu, tài sản, sử dụng cho XDCB nhưng đến cuối kỳ chưa xuất dùng cho hoạt động đầu tư XDCB; Số tiền đã ứng trước …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 21, chi): đối ứng nhóm TT133-221{2111[N], 2112[N], 2113[N]} + TT133-231{217[N]} + TT133-240{2411[N], 2412[N], 2413[N]}
-- Vì sao lệch: Như B03 gián tiếp mã 21.
-- Cách sửa: Như B03 gián tiếp mã 21.
+- Vì sao lệch trước khi sửa: Như B03 gián tiếp mã 21.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Như B03 gián tiếp mã 21.
 
 **22** 2. Tiền thu từ thanh lý, nhượng bán TSCĐ, BĐSĐT và các tài sản dài hạn khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2688,19 +2688,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 22): đối ứng nhóm (không)
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu đều có trong quy tắc (hoặc trong phần chi/thu còn lại của mã 06, 07); script so không thấy tài khoản thừa hay thiếu; bên thu/chi và dấu khớp chữ hướng dẫn.
 
-**23** 3. Tiền chi cho vay, đầu tư góp vốn vào đơn vị khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (QT)
+**23** 3. Tiền chi cho vay, đầu tư góp vốn vào đơn vị khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền đã gửi vào ngân hàng có kỳ hạn trên 3 tháng, tiền đã chi cho bên khác vay, chi mua các công cụ nợ của đơn vị khác (trái phiếu, thương phiếu, cổ phiếu ưu đãi phân loại là nợ phải trả...), chi đầu tư góp vốn vào đơn vị khác (bao gồm tiền chi đầu tư vốn dưới hình thức mua cổ phiếu phổ thông có quyền biểu quyết, mua cổ phiếu ưu đãi được phân loại là vốn chủ sở hữu, góp vốn vào công ty liên doanh, liên kết,...) vì mục đích đầu tư nắm giữ đến ngày đáo hạn trong kỳ báo cáo. Chỉ tiêu này không bao gồm tiền chi mua các công cụ nợ được coi là các khoản tương đương tiền và mua các công cụ nợ nắm giữ vì mục đích kinh doan …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 23, chi): đối ứng nhóm TT133-123{1281[N], 1288[N]} + TT133-251{2281[N], 2288[N]} + TT133-253{trống}
-- Vì sao lệch: Như B03 gián tiếp mã 23.
-- Cách sửa: Mở rộng nguồn "thanh toán qua phải trả/phải thu của giao dịch đầu tư tài chính" cho mã này: khoản trả 331 (hoặc thu 131) của chứng từ mua (bán) công cụ nợ / góp vốn vào mã này thay vì mã 02 (01).
+- Vì sao lệch trước khi sửa: Như B03 gián tiếp mã 23.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Mở rộng nguồn "thanh toán qua phải trả/phải thu của giao dịch đầu tư tài chính" cho mã này: khoản trả 331 (hoặc thu 131) của chứng từ mua (bán) công cụ nợ / góp vốn vào mã này thay vì mã 02 (01).
 
-**24** 4. Tiền thu hồi cho vay, đầu tư góp vốn vào đơn vị khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (QT)
+**24** 4. Tiền thu hồi cho vay, đầu tư góp vốn vào đơn vị khác · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền đã thu từ việc rút tiền gửi ngân hàng có kỳ hạn gốc trên 3 tháng; Tiền thu hồi lại gốc đã cho vay, gốc trái phiếu, cổ phiếu ưu đãi được phân loại là nợ phải trả và các công cụ nợ của đơn vị khác, tổng số tiền đã thu hồi do bán lại hoặc thanh lý các khoản vốn đã đầu tư vào đơn vị khác (kể cả tiền thu nợ phải thu bán công cụ vốn từ kỳ trước) trong kỳ báo cáo. Chỉ tiêu này không bao gồm tiền thu từ bán các công cụ nợ được coi là các khoản tương đương tiền và bán các công cụ nợ được phân loại là chứng khoán kinh doanh; Không bao gồm các khoản thu hồi bằng tài sản phi tiền tệ hoặc chuyển công cụ nợ thành công cụ vố …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 24, thu): đối ứng nhóm TT133-123{1281[N], 1288[N]} + TT133-251{2281[N], 2288[N]} + TT133-253{trống}
-- Vì sao lệch: Như B03 gián tiếp mã 24.
-- Cách sửa: Mở rộng nguồn "thanh toán qua phải trả/phải thu của giao dịch đầu tư tài chính" cho mã này: khoản trả 331 (hoặc thu 131) của chứng từ mua (bán) công cụ nợ / góp vốn vào mã này thay vì mã 02 (01).
+- Vì sao lệch trước khi sửa: Như B03 gián tiếp mã 24.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Mở rộng nguồn "thanh toán qua phải trả/phải thu của giao dịch đầu tư tài chính" cho mã này: khoản trả 331 (hoặc thu 131) của chứng từ mua (bán) công cụ nợ / góp vốn vào mã này thay vì mã 02 (01).
 
 **25** 5. Tiền thu lãi cho vay, cổ tức và lợi nhuận được chia · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2726,26 +2726,26 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 32, chi): đối ứng nhóm TT133-511{4111[C]} + TT133-512{4112} + TT133-514{419[N]}
 - Vì sao khớp: Tập tài khoản hướng dẫn nêu đều có trong quy tắc (hoặc trong phần chi/thu còn lại của mã 06, 07); script so không thấy tài khoản thừa hay thiếu; bên thu/chi và dấu khớp chữ hướng dẫn.
 
-**33** 3. Tiền thu từ đi vay · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (QT)
+**33** 3. Tiền thu từ đi vay · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền đã nhận được trong kỳ do doanh nghiệp đi vay kể cả phát hành trái phiếu các tổ chức tài chính, tín dụng và các đối tượng khác trong kỳ báo cáo. Chỉ tiêu này không bao gồm các khoản đi vay bằng tài sản phi tiền tệ hoặc nợ thuê tài chính. Trường hợp vay dưới hình thức phát hành cổ phiếu ưu đãi, chỉ tiêu này phản ánh tổng số tiền đã nhận được trong kỳ do doanh nghiệp phát hành cổ phiếu ưu đãi được phân loại là nợ phải trả. Số liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các TK 111, 112, các tài khoản phải trả (chi tiết tiền vay nhận được chuyển trả ngay các khoản nợ phải trả) sau khi đối chiếu với sổ kế toán ch …»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 33, thu): đối ứng nhóm TT133-416{3411[C], 3412[C]} + TT133-425{trống}
-- Vì sao lệch: Như B03 gián tiếp mã 33.
-- Cách sửa: Như B03 gián tiếp mã 33.
+- Vì sao lệch trước khi sửa: Như B03 gián tiếp mã 33.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Như B03 gián tiếp mã 33.
 
-**34** 4. Tiền trả nợ gốc vay và nợ thuê tài chính · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (QT)
+**34** 4. Tiền trả nợ gốc vay và nợ thuê tài chính · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền đã trả về khoản nợ gốc vay, cổ phiếu ưu đãi được phân loại là nợ phải trả và tổng số tiền đã trả về nợ gốc thuê tài chính trong kỳ báo cáo. Chỉ tiêu này không bao gồm các khoản trả gốc vay, nợ gốc thuê tài chính bằng tài sản phi tiền tệ hoặc chuyển nợ vay, nợ gốc thuê tài chính thành vốn góp. Số liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các TK 111, 112 sổ kế toán các tài khoản phải thu (phần tiền trả nợ vay từ tiền thu các khoản phải thu), sau khi đối chiếu với sổ kế toán chi tiết TK 341, 4111 trong kỳ báo cáo. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 34, chi): đối ứng nhóm TT133-416{3411[C], 3412[C]} + TT133-425{trống}
-- Vì sao lệch: Như B03 gián tiếp mã 34.
-- Cách sửa: Như B03 gián tiếp mã 34.
+- Vì sao lệch trước khi sửa: Như B03 gián tiếp mã 34.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Như B03 gián tiếp mã 34.
 
-**35** 5. Cổ tức, lợi nhuận đã trả cho chủ sở hữu · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **lệch** (QT)
+**35** 5. Cổ tức, lợi nhuận đã trả cho chủ sở hữu · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp** (đã sửa, nhóm 2: quy tắc dòng tiền, vai trò dòng tiền và cờ nợ trên tài khoản chi tiết)
 
 - Hướng dẫn: «được lập căn cứ vào tổng số tiền cổ tức và lợi nhuận đã trả cho các chủ sở hữu của doanh nghiệp (kể cả số thuế thu nhập cá nhân đã nộp thay cho chủ sở hữu) trong kỳ báo cáo. Chỉ tiêu này không bao gồm khoản lợi nhuận được chuyển thành vốn góp của chủ sở hữu, trả cổ tức bằng cổ phiếu hoặc trả bằng tài sản phi tiền tệ và các khoản lợi nhuận đã dùng để trích lập các quỹ. Số liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các TK 111, 112 sau khi đối chiếu với sổ kế toán các TK 421, 338 (chi tiết số tiền đã trả về cổ tức và lợi nhuận) trong kỳ báo cáo. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).»
 - erp2: dòng tiền (nguồn cashDirect, chỉ tiêu 35, chi): đối ứng nhóm TT133-517a{4211} + TT133-517b{4212}
-- Vì sao lệch: Như B03 gián tiếp mã 35.
-- Cách sửa: Như B03 gián tiếp mã 35.
+- Vì sao lệch trước khi sửa: Như B03 gián tiếp mã 35.
+- Cách sửa (đề xuất giai đoạn A; cách làm thực tế ở mục 7): Như B03 gián tiếp mã 35.
 
 **40** Lưu chuyển tiền thuần từ hoạt động tài chính · Điều 81, Công báo 1099 + 1100 đến 1107 + 1108/2016 · **khớp**
 
@@ -2777,9 +2777,19 @@ Trường kỳ hạn nằm trong biểu mẫu tài khoản chi tiết của côn
 - erp2: công thức ms_50+ms_60+ms_61
 - Vì sao khớp: Công thức erp2 trùng chữ "Mã số 70 = Mã số 50 + Mã số 60 + Mã số 61" của hướng dẫn.
 
-## 7. Điều đã làm và chưa làm
+## 7. Điều đã làm và chưa làm (giai đoạn B, 2026-12-10)
 
-- Đã đối chiếu từng chỉ tiêu có mã số của tám mẫu (396 chỉ tiêu) với chữ hướng dẫn; 134 lệch có lý do và cách sửa.
-- Chưa chạy số trên dữ liệu thật: tài liệu này kết luận từ chữ hướng dẫn và mã nguồn. Số trước/sau trên staging là việc của giai đoạn B.
-- Dòng "khớp" của B03 dựa trên tập tài khoản mà script `tt99-compare.mjs` so được giữa chữ hướng dẫn và quy tắc; cách phân bổ một chứng từ nhiều đối ứng (nhiều dòng chung một chứng từ thu/chi) được kiểm ở mã nguồn `tt99-sources.ts` (cashDirect) nhưng chưa thử bằng chứng từ mẫu.
-- `balance_must_be` chỉ là chú thích sơ đồ; một tài khoản chỉ có dư Có vẫn có thể bị ghi Nợ, nên tài khoản "chỉ một bên" cộng vào nhóm của bên kia vẫn được tính là lệch khi hướng dẫn không nêu.
+**Đã làm, theo nhóm nguyên nhân.** Mỗi nhóm một commit, có test cho cả hai thông tư (mẫu bút toán vào đúng mã, B01 cân, B03 mã 70 bằng tiền trên B01):
+
+- Nhóm 1 (công thức, nhóm tài khoản): sửa công thức và nhóm trong khuôn và migration; B02 mã 22, 23 theo tỷ giá thuần, mã 31, 32 thanh lý ghi tổng.
+- Nhóm 2 (quy tắc dòng tiền): đối ứng sửa trong `flow-profiles.ts` và nguồn `accountMovement`. Thay vì gán nhóm đánh dấu (TT99-B03*) cho từng tài khoản, tài khoản chi tiết có thuộc tính `cashFlowRole` (lãi vay, đầu tư, tài chính) và `liabilityClass`; lý do: nhóm đánh dấu làm tài khoản rời khỏi nhóm B01 của nó nên B01 mất cân, còn thuộc tính thì không đổi nhóm. Trả hoặc thu qua 331, 131 của giao dịch đầu tư tài chính vào mã 25, 26 (TT133 mã 23, 24); dư Nợ 331 và dư Có 131 vào mã 09, 11 (TT133 mã 10, 12).
+- Nhóm 3 (kỳ hạn, 81 dòng B01): nguồn `balanceBySide` có tham số `term`. Kỳ hạn còn lại tính tại ngày báo cáo từ lịch đến hạn (ngày, số tiền) khai trên tài khoản chi tiết, phần dài hạn đến hạn trong 12 tháng chuyển sang dòng ngắn; kỳ hạn gốc chỉ cho tương đương tiền (3 tháng trở xuống) và 242; 131, 331 và mọi tài khoản có sổ thanh toán chia theo ngày đến hạn từng chứng từ; khoản ứng trước (131 dư Có, 331 dư Nợ) lấy ngày dự kiến giao hoặc nhận trên phiếu thu, chi (`paymentEntries.expectedDeliveryDate`); dự phòng đi theo kỳ hạn của tài sản (`provisionFor`). Cài đặt "chu kỳ kinh doanh thông thường" (`account_settings.normal_operating_cycle_months`, từ 12, mặc định 12) chỉ áp cho dòng có chữ đó. Thiếu dữ liệu thì dòng giữ số như cũ (B01 vẫn cân) và màn hình báo cáo (không phải bản in) cảnh báo, nêu tên tài khoản.
+- Nhóm 4 (theo bản chất): cờ `restrictedUse` đưa tiền hạn chế sử dụng từ mã 111 sang mã 165; cờ `liabilityClass` đưa cổ phiếu ưu đãi phân loại là nợ phải trả vào mã 341 (TT133 316, 425). Hai cờ nhập trên tài khoản chi tiết, cùng màn với kỳ hạn.
+- Nhóm 5: B03 mã 60 bằng mã 110 của B01 tại ngày trước kỳ, gồm tương đương tiền theo kỳ hạn gốc; dòng kiểm tiền cuối kỳ đọc cùng nguồn (`balanceBySide` tham số `at: opening`). Dòng 60 của TT99 gồm hai dòng ẩn (tiền, tương đương tiền), của TT133 một dòng.
+- B02 mã 70, 71 (lãi cơ bản, lãi suy giảm trên cổ phiếu, chỉ công ty cổ phần): số cổ phiếu phổ thông bình quân gia quyền, số cổ phiếu dự kiến phát hành thêm, số trích quỹ khen thưởng, phúc lợi (ước tính) và hai khoản điều chỉnh lợi nhuận nhập trên **năm tài chính** (Danh mục, Năm tài chính, nhóm "Lãi trên cổ phiếu"). Lãi = (lợi nhuận sau thuế mã 60 + điều chỉnh − trích quỹ) / số cổ phiếu; năm chưa nhập số cổ phiếu thì hai dòng trống và ẩn. Nguồn `tt99.perShareInput`; chỉ TT99 có hai mã này.
+
+**Phán quyết cho tín hiệu "lấy số".** Mỗi tín hiệu (tài khoản hướng dẫn nêu mà erp2 không cộng, hoặc ngược lại) có một phán quyết và lý do trong `tests/fixtures/circulars/{tt99,tt133}/howto-verdicts.json`. `--strict` đỏ khi thiếu phán quyết, khi phán quyết là `lệch`, hoặc khi phán quyết không còn tín hiệu. Hai lệnh `node --no-warnings scripts/circulars/tt99-compare.mjs --strict` và `CIRCULAR_PROFILE=tt133 node --no-warnings scripts/circulars/tt99-compare.mjs --strict` thoát 0.
+
+**Chưa kiểm chứng đầy đủ (ghi rõ trong phán quyết loại "chủ đích").** 171 ở mã 33, 34 hay 23, 24: hướng dẫn nêu cả hai chỗ mà không tách theo bên; erp2 giữ 33, 34. B02 TT133 mã 02: phát sinh Nợ 511 không lọc theo đối ứng Có 111, 112, 131. B03 trực tiếp mã 01: phần lãi bán chứng khoán kinh doanh nhận cùng chứng từ chưa có test. Các dòng cần tài khoản chi tiết do công ty mở và gán nhóm (2288 tranh ảnh, 635 chi phí đi vay, bất động sản đầu tư): nhóm để trống tới khi công ty gán.
+
+**Chưa chạy số trên dữ liệu staging.** Kết luận dựa vào test trên cơ sở dữ liệu cô lập và kiểm trình duyệt ở bản dev; số trước và sau trên staging chưa so.
