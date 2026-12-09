@@ -7,6 +7,7 @@ import type { Knex } from 'knex';
  * - TT99 B02 mã 22, 23: doanh thu/chi phí tài chính tách chênh lệch tỷ giá thuần (nguồn tt99.fxSplit).
  * - TT99 B02 mã 31, 32 và TT133 B02 mã 31, 32: thanh lý TSCĐ ghi tổng (711/811), báo cáo lấy chênh lệch (nguồn disposalSplit).
  * - TT99 B01 mã 320 thêm dư Có chi tiết 138 (hướng dẫn: "số dư Có chi tiết của các tài khoản 338, 138, 344"). 1381 và 1383 chỉ còn dòng tài sản bên Nợ (balanceBySide), dư Có đi sang mã 320. 344 dư Nợ giữ ở mã 135 để B01 cân.
+ * - B03 gián tiếp TT99 mã 09/11 và TT133 mã 10/12: thêm thay đổi số dư "trái bên" theo từng đối tượng (331 dư Nợ, 131 dư Có).
  * - TT133 B02 mã 02: các khoản giảm trừ chỉ gồm Nợ 511 đối ứng Có 111, 112, 131 (requireCounter), bỏ loại trừ 333.
  * - TT133 B01a mã 134/315 và B01b mã 133/415: loại các tài khoản (335, 3368 ở bên Nợ; 1368, 141 ở bên Có)
  *   không thuộc dòng theo hướng dẫn lập. 1381 và 1386 dư Có không có dòng nào trong hướng dẫn và thông tư không cấm số dư Có,
@@ -96,7 +97,15 @@ const DEBIT_OUT = ['335', '3368'];
 const CREDIT_OUT = ['1368', '141'];
 
 /** Tham số thêm vào công thức JSON hiện có (down: bỏ khoá). */
+const T99_B03 = 'TT99 B03-DN Báo cáo lưu chuyển tiền tệ (phương pháp gián tiếp)';
+const T133_B03 = 'TT133 B03-DNN Báo cáo lưu chuyển tiền tệ (phương pháp gián tiếp)';
+const ADV99 = { receivable: ['TT99-131 Phải thu của khách hàng'], payable: ['TT99-311 Phải trả người bán'] };
+const ADV133 = { receivable: ['TT133-131 Phải thu của khách hàng'], payable: ['TT133-411 Phải trả người bán'] };
 const PATCHES: Patch[] = [
+  { template: T99_B03, row: 'ms_09', key: 'advances', value: ADV99 },
+  { template: T99_B03, row: 'ms_11', key: 'advances', value: ADV99 },
+  { template: T133_B03, row: 'ms_10', key: 'advances', value: ADV133 },
+  { template: T133_B03, row: 'ms_12', key: 'advances', value: ADV133 },
   { template: B01A, row: 'ms_134', key: 'excludeAccounts', value: DEBIT_OUT },
   { template: B01A, row: 'ms_315', key: 'excludeAccounts', value: CREDIT_OUT },
   { template: B01B, row: 'ms_133', key: 'excludeAccounts', value: DEBIT_OUT },

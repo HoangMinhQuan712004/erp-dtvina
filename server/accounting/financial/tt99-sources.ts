@@ -572,6 +572,56 @@ async function investingPayableMovement(
   return { debit, credit };
 }
 
+/** The party-level debit part of a payable account and credit part of a receivable account to a day (payment ledger sign: debit positive). */
+async function advanceBalance(
+  env: RunEnv,
+  receivable: readonly string[],
+  payable: readonly string[],
+  asAt: string,
+): Promise<number> {
+  return env.once(`advanceBalance:${receivable.join(',')}|${payable.join(',')}:${asAt}`, async () => {
+    let total = 0;
+    for (const [ids, wanted] of [
+      [receivable, -1],
+      [payable, 1],
+    ] as const) {
+      if (!ids.length) continue;
+      env.statements += 1;
+      const rows = await rowsOf(
+        env.ctx
+          .knex(PLE)
+          .select('party_type', 'party')
+          .sum({ net: env.ctx.knex.raw(DEBIT_POSITIVE) })
+          .where('delinked', false)
+          .whereIn('account', [...ids])
+          .where('posting_date', '<=', asAt)
+          .groupBy('party_type', 'party'),
+      );
+      for (const row of rows) {
+        const net = env.round(sumOf(row.net));
+        if (sign(net) === wanted) total += Math.abs(net);
+      }
+    }
+    return total;
+  });
+}
+const dayBefore = (day: string): string => {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+};
+async function advanceChange(
+  env: RunEnv,
+  advances: { receivable: readonly string[]; payable: readonly string[] },
+  column: { from: string; to: string },
+): Promise<number> {
+  const receivable = env.leavesOf(advances.receivable).map((a) => a.id);
+  const payable = env.leavesOf(advances.payable).map((a) => a.id);
+  const end = await advanceBalance(env, receivable, payable, column.to);
+  const start = await advanceBalance(env, receivable, payable, dayBefore(column.from));
+  return end - start;
+}
+
 /** 6.5.5 `tt99.accountMovement`. */
 const accountMovementSchema = z.object({
   categories: categoryList,
@@ -584,6 +634,14 @@ const accountMovementSchema = z.object({
   excludeInvestingPayables: z.boolean().default(false),
   /** Which regime's category codes name the investing assets and the supplier payables. */
   framework: frameworkParam,
+  /**
+   * The change of the "wrong side" balances: B03 code 09 (10 of Circular 133) takes the supplier accounts with a debit balance (advances
+   * paid) and code 11 (12) the customer accounts with a credit balance (advances received). Both lines get the same addend, the change
+   * of those balances by party over the period, so each guidance line reads what it names (Công báo 1581 + 1582, B03 mã 09 and 11).
+   */
+  advances: z
+    .object({ receivable: categoryList, payable: categoryList })
+    .optional(),
 });
 const moveVariant = (
   env: RunEnv,
@@ -635,7 +693,7 @@ export const accountMovement: CustomSource<
         debit -= investing.debit;
         credit -= investing.credit;
       }
-      const value =
+      let value =
         params.side === 'debit'
           ? debit
           : params.side === 'credit'
@@ -643,6 +701,8 @@ export const accountMovement: CustomSource<
             : params.side === 'debit_minus_credit'
               ? debit - credit
               : credit - debit;
+      if (params.advances)
+        value += await advanceChange(env, params.advances, column);
       out[column.key] = { value: env.round(value) };
     }
     return out;

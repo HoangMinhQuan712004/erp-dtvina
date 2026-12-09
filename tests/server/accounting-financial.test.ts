@@ -1450,3 +1450,24 @@ test('"Cách lấy số" nhóm 1: B01 mã 320 nhận số dư Có chi tiết 138
   expect(valueOf(after, 'ms_280') - valueOf(after, 'ms_440')).toBe(valueOf(base, 'ms_280') - valueOf(base, 'ms_440'));
   await w.knex('gl_entries').where('voucher_no', no).del();
 }, 600_000);
+
+test('"Cách lấy số" nhóm 2: B03 gián tiếp mã 09 lấy 331 dư Nợ (trả trước người bán), mã 11 lấy 131 dư Có (người mua trả trước)', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const sheet = () => ok(w.plain, 'tt99/b03', { method: 'indirect', filters: FISCAL });
+  const at = (r: Row, code: string): number =>
+    (r.rows as Row[]).some((row) => row.referenceCode === code) ? (valueOf(r, code) ?? 0) : 0;
+  const base = await sheet();
+  const day = `${YEAR}-12-26`;
+  // Trả trước người bán 300.000 (331 dư Nợ) và người mua trả trước 200.000 (131 dư Có): mỗi số vào đúng dòng của hướng dẫn.
+  const a = await voucher(w, day, 'paymentEntry', [['331', 300_000, 0, 'supplier'], ['112', 0, 300_000]]);
+  const b = await voucher(w, day, 'paymentEntry', [['112', 200_000, 0], ['131', 0, 200_000, 'customer']]);
+  const after = await sheet();
+  const d = (code: string) => at(after, code) - at(base, code);
+  expect(d('ms_09')).toBe(-300_000); // an increase of receivables lowers the cash
+  expect(d('ms_11')).toBe(200_000);
+  await w.knex('payment_ledger_entries').whereIn('voucher_no', [a, b]).del();
+  await w.knex('gl_entries').whereIn('voucher_no', [a, b]).del();
+}, 600_000);

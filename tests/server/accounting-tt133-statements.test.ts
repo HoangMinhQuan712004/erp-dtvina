@@ -677,3 +677,18 @@ test('"Cách lấy số" nhóm 1 (TT133): B02 mã 02 chỉ lấy Nợ 511 đối
   }
   await remove(w, made);
 }, 600_000);
+
+test('"Cách lấy số" nhóm 2 (TT133): B03 gián tiếp mã 10 lấy 331 dư Nợ, mã 12 lấy 131 dư Có', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  const at = (r: any, code: string): number =>
+    r.rows.some((x: any) => x.referenceCode === code) ? valueOf(r, code) : 0;
+  const base = await get(w, 'b03', { method: 'indirect' });
+  const day = `${YEAR}-12-26`;
+  const a = await voucher(w, day, 'paymentEntry', [['331', 300_000, 0, 'supplier'], ['1121', 0, 300_000]]);
+  const b = await voucher(w, day, 'paymentEntry', [['1121', 200_000, 0], ['131', 0, 200_000, 'customer']]);
+  const after = await get(w, 'b03', { method: 'indirect' });
+  expect(at(after, 'ms_10') - at(base, 'ms_10')).toBe(-300_000);
+  expect(at(after, 'ms_12') - at(base, 'ms_12')).toBe(200_000);
+  expect(valueOf(after, 'check_cash')).toBe(0);
+  await remove(w, [a, b]);
+}, 600_000);
