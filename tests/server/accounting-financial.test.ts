@@ -1373,3 +1373,34 @@ test('"Cách lấy số" nhóm 1: B02 mã 22/23 lấy chênh lệch tỷ giá th
   const bs = await ok(w.plain, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } });
   expect(valueOf(bs, 'ms_280')).toBe(valueOf(bs, 'ms_440'));
 }, 600_000);
+
+test('"Cách lấy số" nhóm 2 (TT99): quy tắc dòng tiền B03 trực tiếp mã 07 (chi từ dự phòng 352), mã 33/34 (171, 3411, 343, không 3412), mã 21 bỏ 212', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const sheet = () => ok(w.plain, 'tt99/b03', { method: 'direct', filters: FISCAL });
+  const base = await sheet();
+  const at = (r: Row, code: string): number =>
+    (r.rows as Row[]).some((row) => row.referenceCode === code) ? (valueOf(r, code) ?? 0) : 0;
+  const day = `${YEAR}-12-22`;
+  const made: string[] = [];
+  made.push(await voucher(w, day, 'journalEntry', [['112', 700_000, 0], ['3411', 0, 500_000], ['171', 0, 200_000]]));
+  made.push(await voucher(w, day, 'journalEntry', [['112', 90_000, 0], ['3412', 0, 90_000]]));
+  made.push(await voucher(w, day, 'journalEntry', [['3432', 120_000, 0], ['112', 0, 120_000]]));
+  made.push(await voucher(w, day, 'journalEntry', [['3521', 40_000, 0], ['112', 0, 40_000]]));
+  made.push(await voucher(w, day, 'journalEntry', [['212', 60_000, 0], ['112', 0, 60_000]]));
+  const after = await sheet();
+  const d = (code: string) => at(after, code) - at(base, code);
+  expect(d('ms_33')).toBe(700_000);
+  expect(d('ms_34')).toBe(-120_000);
+  expect(d('ms_07')).toBe(-40_000 - 60_000);
+  expect(d('ms_02')).toBe(0);
+  expect(d('ms_21')).toBe(0);
+  expect(d('ms_06')).toBe(90_000);
+  expect(valueOf(after, 'check_cash')).toBe(0);
+  for (const no of made) {
+    await w.knex('payment_ledger_entries').where('voucher_no', no).del();
+    await w.knex('gl_entries').where('voucher_no', no).del();
+  }
+}, 600_000);
