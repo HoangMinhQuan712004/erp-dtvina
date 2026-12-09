@@ -53,6 +53,7 @@ import notificationSettings from './notification-settings/en-US.js';
 import inboxEnUS from '../extensions/nocobase-inbox/locales/en-US.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
+import { rebrand, rebrandEnUS } from './rebrand.js';
 
 import systemEnUS from './system/en-US.js';
 
@@ -6965,6 +6966,7 @@ const enUS = {
       "The previous action's outcome is not confirmed yet. Repeat that same action to check it before doing something else.",
   },
   overrides: {
+    ...rebrandEnUS,
     // UX review 2026-11-21, F17: one term per concept ("Vai trò" for a permission set) and no mistranslations.
     '@nocobase/app-plugin-authorization': {
       sections: {
@@ -7010,4 +7012,4 @@ const enUS = {
  */
 export type AppResource = LocaleResource<typeof enUS>;
 
-export default enUS;
+export default rebrand(enUS);

@@ -105,7 +105,7 @@ export function ModuleRail({
 /** The application's mark, linking home: its initial on a blue tile until it has a logo of its own. */
 export function RailBrand(): ReactElement {
   const { t } = useTranslation();
-  const title = t('app.title', { defaultValue: 'NocoBase' });
+  const title = t('app.title', { defaultValue: 'Superbase' });
   return (
     <RailLink
       brand

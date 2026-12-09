@@ -53,6 +53,7 @@ import notificationSettings from './notification-settings/vi-VN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/vi-VN.js';
 import inboxViVN from '../extensions/nocobase-inbox/locales/vi-VN.js';
 import type { AppResource } from './en-US.js';
+import { rebrand, rebrandViVN } from './rebrand.js';
 import systemViVN from './system/vi-VN.js';
 import agentsViOverrides from './agents-vi.js';
 import * as pluginsVi from './plugins-vi.js';
@@ -6906,16 +6907,22 @@ const viVN: AppResource = {
       'Chưa xác nhận được kết quả của thao tác trước. Hãy bấm lại đúng thao tác đó để kiểm tra trước khi làm việc khác.',
   },
   overrides: {
+    '@nocobase/app-plugin-mail': rebrandViVN['@nocobase/app-plugin-mail'],
+    '@nocobase/app-plugin-knowledge':
+      rebrandViVN['@nocobase/app-plugin-knowledge'],
     // The AI assistant plugin's Vietnamese in the owner's kept words (agent, runner, Skill): .agents/rules/agents.md.
     '@nocobase/app-plugin-agents': pluginsVi.merge(
       pluginsVi.agentsExtra,
       agentsViOverrides,
-    ),
+    ) as never, // en-US now carries the rebranded keys (rebrand.ts); this loose tree holds them in Vietnamese
     // Strings the plugins ship in English: client/locales/plugins-vi.ts.
     '@nocobase/app-client': pluginsVi.appClient,
     '@nocobase/app-plugin-api-keys': pluginsVi.apiKeys,
-    '@nocobase/app-plugin-authentication': pluginsVi.authentication,
-    '@nocobase/app-plugin-notification': pluginsVi.notification,
+    '@nocobase/app-plugin-authentication': pluginsVi.authentication as never,
+    '@nocobase/app-plugin-notification': pluginsVi.merge(
+      pluginsVi.notification,
+      rebrandViVN['@nocobase/app-plugin-notification'],
+    ) as never,
     '@nocobase/app-plugin-scheduler': pluginsVi.scheduler,
     '@nocobase/app-plugin-file': pluginsVi.file,
     '@nocobase/app-plugin-foundation': pluginsVi.foundation,
@@ -6959,4 +6966,4 @@ const viVN: AppResource = {
   },
 };
 
-export default viVN;
+export default rebrand(viVN);

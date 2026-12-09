@@ -5,42 +5,42 @@ Owner order, 2026-12-02: when a person picks Vietnamese, every word they read is
 ## What may stay English
 
 - The technical terms the owner kept: agent, coding agent, prompt, runner, Skill, plugin, collection, migration, seed, schema, endpoint, route, token, webhook, queue, provider, lifecycle, workflow, realtime, model, API key, Web Push, User-Agent, IP. On the background-jobs page also `worker` and `backend` (owner, 2026-11-20).
-- Product, format and key names: NocoBase, Gmail, Excel, Word, PDF, VND, USD and other currency codes, account codes, Enter, Ctrl, Esc, Delete, and the names in `NAMES` and `KEEP` of `scripts/i18n/english-words.mjs`.
+- Product, format and key names: Superbase, Gmail, Excel, Word, PDF, VND, USD and other currency codes, account codes, Enter, Ctrl, Esc, Delete, and the names in `NAMES` and `KEEP` of `scripts/i18n/english-words.mjs`.
 - Data a person typed (a customer's name, a note) is never translated.
 - The kept words live in one place, `scripts/i18n/english-words.mjs` (`KEEP`, `NAMES`). A new word goes there only when the owner keeps it.
 - Nothing else, including the business names of ERPNext (Submit, Amend, Dunning, Payment Entry, Journal Entry, Cost Center, Draft, Cancelled…), and not in brackets after a Vietnamese word either: write "Xoá số lẻ", never "Xoá số lẻ (write-off)".
 
 ## One concept, one Vietnamese name
 
-| English                                 | Vietnamese in this app  |
-| --------------------------------------- | ----------------------- |
-| file                                    | tệp                     |
-| link                                    | liên kết                |
-| menu                                    | trình đơn               |
-| logo                                    | biểu trưng              |
-| website                                 | trang web               |
-| module (a row of the permission matrix) | mô-đun                  |
-| server                                  | máy chủ                 |
-| process                                 | tiến trình              |
-| service (model service)                 | dịch vụ (dịch vụ model) |
-| view (database)                         | khung nhìn              |
-| index (database)                        | chỉ mục                 |
-| check (constraint)                      | ràng buộc kiểm tra      |
-| naming series                           | mẫu số                  |
-| Submit / Cancel / Amend                 | Duyệt / Huỷ / Sửa đổi   |
-| Draft                                   | Nháp                    |
-| Dunning                                 | Phiếu nhắc nợ           |
-| Journal Entry                           | Phiếu kế toán           |
-| Journal Entry lines (accounts table, first tab) | Định khoản (a debit and a credit line; the tab reads "Định khoản N") |
-| General Ledger of a document (ledger tab) | Bút toán (the same name on every accounting document) |
-| Journal Entry `user_remark` / `remark` | Diễn giải (the wide box the user types, above the tabs) / Diễn giải tự động (the line the server writes until "Diễn giải tự nhập" is on; ERPNext's "User Remark" and "Remark") |
-| Cost Center                             | Trung tâm chi phí       |
-| Mode of Payment                         | Phương thức thanh toán  |
-| advance                                 | trả trước               |
-| write-off                               | xoá số lẻ               |
-| deposit / withdrawal                    | tiền vào / tiền ra      |
-| log                                     | nhật ký                 |
-| script (of a letter head)               | mã lệnh                 |
+| English                                         | Vietnamese in this app                                                                                                                                                         |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| file                                            | tệp                                                                                                                                                                            |
+| link                                            | liên kết                                                                                                                                                                       |
+| menu                                            | trình đơn                                                                                                                                                                      |
+| logo                                            | biểu trưng                                                                                                                                                                     |
+| website                                         | trang web                                                                                                                                                                      |
+| module (a row of the permission matrix)         | mô-đun                                                                                                                                                                         |
+| server                                          | máy chủ                                                                                                                                                                        |
+| process                                         | tiến trình                                                                                                                                                                     |
+| service (model service)                         | dịch vụ (dịch vụ model)                                                                                                                                                        |
+| view (database)                                 | khung nhìn                                                                                                                                                                     |
+| index (database)                                | chỉ mục                                                                                                                                                                        |
+| check (constraint)                              | ràng buộc kiểm tra                                                                                                                                                             |
+| naming series                                   | mẫu số                                                                                                                                                                         |
+| Submit / Cancel / Amend                         | Duyệt / Huỷ / Sửa đổi                                                                                                                                                          |
+| Draft                                           | Nháp                                                                                                                                                                           |
+| Dunning                                         | Phiếu nhắc nợ                                                                                                                                                                  |
+| Journal Entry                                   | Phiếu kế toán                                                                                                                                                                  |
+| Journal Entry lines (accounts table, first tab) | Định khoản (a debit and a credit line; the tab reads "Định khoản N")                                                                                                           |
+| General Ledger of a document (ledger tab)       | Bút toán (the same name on every accounting document)                                                                                                                          |
+| Journal Entry `user_remark` / `remark`          | Diễn giải (the wide box the user types, above the tabs) / Diễn giải tự động (the line the server writes until "Diễn giải tự nhập" is on; ERPNext's "User Remark" and "Remark") |
+| Cost Center                                     | Trung tâm chi phí                                                                                                                                                              |
+| Mode of Payment                                 | Phương thức thanh toán                                                                                                                                                         |
+| advance                                         | trả trước                                                                                                                                                                      |
+| write-off                                       | xoá số lẻ                                                                                                                                                                      |
+| deposit / withdrawal                            | tiền vào / tiền ra                                                                                                                                                             |
+| log                                             | nhật ký                                                                                                                                                                        |
+| script (of a letter head)                       | mã lệnh                                                                                                                                                                        |
 
 `scripts/i18n/fix-vi-values.mjs` applies the word swaps and drops English glosses in brackets in every `vi-VN` file; run it again after pasting copy from elsewhere. Capitalised words inside a sentence (the File plugin, the Server entry) are names and stay.
 
@@ -71,3 +71,6 @@ Owner order, 2026-12-02: when a person picks Vietnamese, every word they read is
 Vietnamese is about 20 to 40 percent longer than English. After a change of words look at the page at 1440, 1024, 768 and 390 (touch), light and dark; nothing may be cut, overflow, or push the page sideways at 390. Fix with layout, never by shortening the words to English: give a column `meta.minWidth` / `meta.wrap` (DataTable), drop `whitespace-nowrap`, let a button label wrap onto a second line in a flex row. `tests/playwright/responsive-check.mjs` reports overflow, one-word-per-line and cut headings; its "one word per line" and "clipped by its container" lines on `<span>` rows of a flex line (a key hint such as `Ctrl ↵`, the IP column of a table that scrolls on purpose) are false alarms: look at the picture before changing anything.
 A diagram's screen-reader label of an edge without a name uses the names of its two states (`nodeName` in `client/components/flow-diagram.tsx`), never their ids.
 
+## Product name: Superbase (owner order 2026-12-09)
+
+A person reads "Superbase", never "NocoBase", in every language: page titles, the loading screen, the password-reset e-mail (`appName` in `server/config/auth.ts`), invitations (`client.app.title` in `config.yml`), plugin copy and the assistant's answers (a rule in `server/agents/report-guide.ts`). The template's own copy (`client/locales/system/`, replaced by an upgrade) and the plugins' strings are rewritten at export by `rebrand()` in `client/locales/rebrand.ts`, which also holds the per-plugin `overrides`; a new plugin string that says NocoBase gets an entry there. What stays: identifiers a person copies or never reads (`@nocobase/*`, `nocobase-runner`, `nocobase-check/`, Skill names, cookies, localStorage keys, extension folders, `docs.nocobase.com` link target) and the existing account `admin@nocobase.com` (data). `tests/client/rebrand-superbase.test.ts` guards all of this. The logo files in `public/assets/` still draw the NocoBase cube; `logo.png`/`logo-dark.png` carry the word "NocoBase": waiting for the owner's new artwork.

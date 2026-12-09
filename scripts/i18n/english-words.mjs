@@ -13,7 +13,7 @@ export function isEnglish(w) {
 }
 
 // Product, format and file names that are English by nature; removed before the words are checked.
-const NAMES = ['NocoBase Core', 'NocoBase Pro', 'mail.providers', 'Office Open XML', 'Office Online', 'User-Agent', 'Claude Code', 'exchangerate.host', 'frankfurter.dev', 'English', 'Cr/Dr', 'Deposit/Withdrawal', 'Open Graph'];
+const NAMES = ['Superbase', 'NocoBase Core', 'NocoBase Pro', 'mail.providers', 'Office Open XML', 'Office Online', 'User-Agent', 'Claude Code', 'exchangerate.host', 'frankfurter.dev', 'English', 'Cr/Dr', 'Deposit/Withdrawal', 'Open Graph'];
 /** The English words of a piece of text, for the scans: placeholders, product names and kept terms removed. */
 export function englishWordsOf(text) {
   let t = String(text).replace(/\{\{[^}]*\}\}|\{[^}\s]*\}|<[^>]+>/g, ' ');

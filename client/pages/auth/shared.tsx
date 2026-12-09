@@ -27,7 +27,7 @@ export interface AuthPageProps {
  */
 function AppMark(): ReactElement {
   const { t } = useTranslation();
-  const title = t('app.title', { defaultValue: 'NocoBase' });
+  const title = t('app.title', { defaultValue: 'Superbase' });
   const initial = [...title.trim()][0]?.toLocaleUpperCase() ?? '';
   return (
     <span

@@ -46,7 +46,7 @@ export function AppSidebarFooter(): ReactElement {
       : `v${templateVersion ?? manifest.version}`;
   // The tooltip and the icon's accessible name have no link, so the brand's markup is dropped there.
   const brandPartnership = t('shell.brandPartnership', {
-    defaultValue: 'AI + <brand>NocoBase</brand>',
+    defaultValue: 'AI + <brand>Superbase</brand>',
   }).replace(/<\/?brand>/g, '');
   const buildReliableSystems = t('shell.buildReliableSystems', {
     defaultValue: 'Build reliable business systems',
@@ -59,7 +59,7 @@ export function AppSidebarFooter(): ReactElement {
       rel='noopener noreferrer'
       target='_blank'
     >
-      NocoBase
+      Superbase
     </a>
   );
 
@@ -99,7 +99,7 @@ export function AppSidebarFooter(): ReactElement {
             <Trans
               t={t}
               i18nKey='shell.brandPartnership'
-              defaults='AI + <brand>NocoBase</brand>'
+              defaults='AI + <brand>Superbase</brand>'
               components={{ brand: brandLink }}
             >
               AI + {brandLink}

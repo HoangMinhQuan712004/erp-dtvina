@@ -53,6 +53,7 @@ import notificationSettings from './notification-settings/zh-CN.js';
 import inboxZhCN from '../extensions/nocobase-inbox/locales/zh-CN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-CN.js';
 import type { AppResource } from './en-US.js';
+import { rebrand, rebrandZhCN } from './rebrand.js';
 import systemZhCN from './system/zh-CN.js';
 
 const zhCN: AppResource = {
@@ -6078,7 +6079,8 @@ const zhCN: AppResource = {
     reportAction: {
       group: '会计报表',
       title: '读取会计报表',
-      description: '代理以提问者的权限读取会计报表(总账、试算平衡表、账龄、财务报表),不能修改任何数据。',
+      description:
+        '代理以提问者的权限读取会计报表(总账、试算平衡表、账龄、财务报表),不能修改任何数据。',
     },
   },
   // The words of the submission queue's notice types (System settings › Thông báo).
@@ -6497,6 +6499,7 @@ const zhCN: AppResource = {
       '上一个操作的结果尚未确认。请先重复同一操作确认结果，再进行其他操作。',
   },
   overrides: {
+    ...rebrandZhCN,
     // UX review 2026-11-21, F17: one term per concept ("Vai trò" for a permission set) and no mistranslations.
     '@nocobase/app-plugin-authorization': {
       sections: {
@@ -6534,4 +6537,4 @@ const zhCN: AppResource = {
   },
 };
 
-export default zhCN;
+export default rebrand(zhCN);

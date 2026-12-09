@@ -8,7 +8,7 @@ i18n:
 
 client:
   app:
-    title: NocoBase
+    title: Superbase
     defaultTheme: default
 
 auth:

@@ -29,6 +29,9 @@ const auth: AppConfigFactory<AuthConfig> = defineAuthConfig({
     }),
   },
   defaults: {
+    // Application change (owner order 2026-12-09): the name a person reads in the password-reset e-mail subject and in an
+    // authenticator app (two-factor issuer) is "Superbase"; the plugin's own default is "NocoBase3".
+    appName: 'Superbase',
     plugins: [
       username({ displayUsername: false }),
       apiKey(),
