@@ -53,6 +53,7 @@ BOOK = ['Giá trị ghi sổ', 'Giá trị dự phòng'] * 2
 TWO = [CN, DN_]
 YEAR = [NN, NT]
 FIXED_HEAD = ['Nhà cửa, vật kiến trúc', 'Máy móc, thiết bị', 'Phương tiện vận tải, truyền dẫn', 'Cây lâu năm cho sản phẩm định kỳ', '....', 'Tổng cộng']
+FIXED_HEAD_K = ['Nhà cửa, vật kiến trúc', 'Máy móc, thiết bị', 'Phương tiện vận tải, truyền dẫn', 'Cây lâu năm cho sản phẩm định kỳ', '...', 'Tổng cộng']
 INTANG_HEAD = ['Quyền sử dụng đất', 'Quyền tác giả', 'Quyền sở hữu công nghiệp', 'Phần mềm', '...', 'Tổng cộng']
 LEASE_HEAD = ['Nhà cửa, vật kiến trúc', 'Máy móc, thiết bị', 'Phương tiện vận tải, truyền dẫn', '...', 'Tổng cộng']
 EQUITY_HEAD = ['Vốn góp của chủ sở hữu', 'Thặng dư vốn', 'Quyền chọn chuyển đổi trái phiếu', 'Vốn khác của chủ sở hữu', 'Chênh lệch đánh giá lại tài sản',
@@ -63,11 +64,18 @@ TAX_HEAD = [DN_, 'Số phải nộp trong năm', 'Số đã thực nộp trong n
 PROV_HEAD = [DN_, 'Số dự phòng tăng trong năm', 'Số dự phòng giảm trong năm', CN]
 BAD_DEBT = ['Giá trị gốc nợ', 'Giá trị có thể thu hồi', 'Đối tượng nợ'] * 2
 OVERDUE = ['Gốc', 'Lãi', 'Gốc', 'Lãi']
+K5A = ['Giá gốc', 'Giá trị hợp lý', 'Giá gốc', 'Giá trị hợp lý', 'Giá trị dự phòng']
+K5B = ['Giá gốc', 'Giá trị có thể thu hồi', 'Giá gốc', 'Giá trị có thể thu hồi', 'Giá trị dự phòng']
+G_K5 = [{'label': CN, 'columns': [0, 1]}, {'label': DN_, 'columns': [2, 3, 4]}]
+K4 = ['Giá trị ghi sổ', 'Giá trị có thể thu hồi', 'Giá trị ghi sổ', 'Giá trị dự phòng']
 
 
-def T(id_, title, head, body, first, columns, groups=None, bordered=False, bold=(), letters=None):
+def T(id_, title, head, body, first, columns, groups=None, bordered=False, bold=(), letters=None, join=(), merged=(), title_text=None):
+    """join: body lines that continue the row above although they start like a new row (an upper-case word, "+ Trong đó"...).
+    merged: cells of the grid that span several rows, printed as text in the column of the last cell: {owner, strip, extra, text, column, rows}.
+    title_text: the title when the title line also carries the column heads."""
     return {'id': id_, 'titleOrders': title, 'head': head, 'body': body, 'first': first, 'columns': columns, 'groups': groups,
-            'bordered': bordered, 'bold': set(bold), 'letters': letters}
+            'bordered': bordered, 'bold': set(bold), 'letters': letters, 'join': set(join), 'merged': list(merged), 'title_text': title_text}
 
 
 def R(a, b):
@@ -132,6 +140,67 @@ MANUAL = {
         T('VII.11', [1176], [1177, 1184], R(1178, 1183) + R(1185, 1190), KM, YEAR),
         T('VII.11.hl', [], R(1193, 1195), R(1196, 1213), '(**) Chi phí thuế thu nhập doanh nghiệp hoãn lại', YEAR),
         T('VIII.2', [1220, 1221], [1222], R(1223, 1228), KM, YEAR),
+    ],
+    'b09-dnklt': [
+        T('V.1', [101], R(102, 104), R(105, 109), 'Các khoản tiền và tương đương tiền doanh nghiệp đang nắm giữ không bị hạn chế sử dụng', TWO),
+        T('V.2.a', [116], R(117, 119) + R(125, 127), R(120, 124) + R(128, 132), FIRST, K5A, G_K5),
+        T('V.2.b', [139, 140], R(141, 143), R(144, 148), KM, K5B, G_K5),
+        T('V.2.c', [149, 150], R(151, 153) + R(155, 157), [154] + R(158, 170), FIRST, K5B, G_K5, join=[162]),
+        T('V.3', [177, 178], R(179, 181) + R(188, 190), R(182, 187) + R(191, 196), KM, K4, G_CN2),
+        T('V.4', [197, 198], R(199, 201), R(202, 212), KM, K4, G_CN2),
+        T('V.5', [232, 233], R(234, 236), R(237, 241), KM, ['Số lượng', 'Giá trị'] * 2, G_CN2),
+        T('V.6', [247], R(248, 253), R(254, 272), KM, BAD_DEBT, [{'label': CN, 'columns': [0, 1, 2]}, {'label': DN_, 'columns': [3, 4, 5]}]),
+        T('V.7', [276, 277], R(278, 283), R(284, 295), KM, ['Giá gốc', 'Giá trị thuần có thể thực hiện được', 'Giá gốc', 'Dự phòng'], G_CN2),
+        T('V.8', [302, 303], R(304, 308) + R(311, 315), [309, 310] + R(316, 318), 'Khoản mục (Chi tiết cho các công trình chiếm từ 10% trên tổng giá trị XDCB)',
+          ['Giá trị còn lại', 'Giá trị có thể thu hồi', 'Giá gốc', 'Giá trị có thể thu hồi'], G_CN2),
+        T('V.9', [319, 320], R(321, 329) + R(341, 349), R(330, 340) + R(350, 359), KM, FIXED_HEAD_K, None, True),
+        T('V.10', [371, 372], R(373, 377), R(378, 396), KM, INTANG_HEAD, None, True),
+        T('V.11', [405, 406], R(407, 411) + R(426, 430), R(412, 425) + R(431, 434), KM, LEASE_HEAD, None, True),
+        T('V.12.1', [441, 442], R(443, 448), R(449, 455), FIRST, ['Giá gốc', 'Giá trị thuần có thể thực hiện được', 'Giá gốc', 'Dự phòng'], G_CN2, True),
+        T('V.12.2', [464], R(465, 467), R(468, 483), KM, ['Súc vật cho sản phẩm', '....', '....', '....', 'Tổng cộng'], None, True),
+        T('V.13', [484, 485], R(486, 490) + R(514, 518), R(491, 513) + R(519, 530), KM, ['Số đầu năm', 'Tăng trong năm', 'Giảm trong năm', 'Số cuối năm'], None, True,
+          bold=['a) Bất động sản đầu tư cho thuê', 'b) Bất động sản đầu tư nắm giữ chờ tăng giá', 'Giá trị tổn thất do suy giảm giá trị'],
+          merged=[{'owner': 492, 'strip': [492], 'extra': [493], 'text': 'Không trình bày', 'column': 3, 'rows': 5},
+                  {'owner': 498, 'strip': [498], 'extra': [499], 'text': 'Không trình bày', 'column': 3, 'rows': 5},
+                  {'owner': 505, 'strip': [505, 506, 507], 'extra': [], 'text': 'Trình bày theo giá trị có thể thu hồi', 'column': 3, 'rows': 4}]),
+        T('V.14', [537, 538], [539], R(540, 543), KM, TWO),
+        T('V.15', [544, 545], R(546, 550), R(551, 555), KM, ['Giá đánh giá lại', 'Giá gốc', 'Giá đánh giá lại', 'Giá gốc'], G_CN2),
+        T('V.16', [556], R(557, 559), R(560, 561), '', LOAN_HEAD, [{'label': 'Trong năm', 'columns': [1, 2]}]),
+        T('V.16.b', [562], R(563, 570), R(571, 575), 'Thời hạn', LEASE_TERM, [{'label': NN, 'columns': [0, 1, 2]}, {'label': NT, 'columns': [3, 4, 5]}], True),
+        T('V.16.c', [576], R(577, 580), R(581, 583), '', ['Giá đánh giá lại', 'Giá gốc'] * 2, G_CN2),
+        T('V.16.d', [584], [585, 586], R(587, 590), '', OVERDUE, G_CN2),
+        T('V.17', [593], [594, 601], R(595, 600) + R(602, 610), '', TWO),
+        T('V.18', [611], [612], [613], KM, TWO),
+        T('V.19', [618], R(619, 623), R(624, 627), KM, TAX_HEAD),
+        T('V.20', [634], [635], R(636, 643), KM, TWO),
+        T('V.21', [644], R(645, 647), R(648, 658), KM, TWO),
+        T('V.22', [659], [660], R(661, 668), KM, TWO),
+        T('V.23.1', [670], [], R(671, 680), '23.1. Trái phiếu thường (chi tiết theo từng loại)', TWO, title_text='23.1. Trái phiếu thường (chi tiết theo từng loại)'),
+        T('V.25', [731], [732], R(733, 735), KM, [DN_, CN]),
+        T('V.26.a', [742], [743], R(744, 758), KM, TWO, bold=['Tài sản thuế thu nhập hoãn lại']),
+        T('V.26.b', [759], [760], R(761, 768), KM, TWO),
+        T('V.27.a', [770], R(771, 783) + R(803, 815), R(784, 802) + R(816, 826), '', EQUITY_HEAD, [{'label': 'Các khoản mục thuộc vốn chủ sở hữu', 'columns': R(0, 7)}], True,
+          bold=['Số dư đầu năm trước', 'Số dư đầu năm nay', 'Số dư cuối năm'], letters=['A', '1', '2', '3', '4', '5', '6', '7', '8', '9']),
+        T('V.27.b', [827], [828], R(829, 831), KM, TWO),
+        T('V.27.c', [832], [833, 836], [834, 835] + R(837, 840), KM, YEAR),
+        T('V.27.d', [841], [842], R(843, 853), KM, TWO),
+        T('V.28', [872], [873], R(874, 876), KM, YEAR),
+        T('V.29', [877], [878], R(879, 884), KM, YEAR),
+        T('V.30', [885], [886, 890], R(887, 889) + R(891, 893), KM, TWO),
+        T('V.31', R(922, 927), R(928, 930), R(931, 944), 'Khoản mục (Tùy thuộc vào nội dung khoản mục để thuyết minh cho phù hợp với thực tế của doanh nghiệp)', YEAR),
+        T('VI.1', [954, 955], [953], R(956, 970), KM, YEAR),
+        T('VI.2', [978], [979], R(980, 983), KM, YEAR),
+        T('VI.3', [984], [985], R(986, 997), KM, YEAR, join=[988]),
+        T('VI.4', [998], [999], R(1000, 1003), KM, YEAR, bold=['Lãi/lỗ của hoạt động bán, thanh lý BĐSĐT']),
+        T('VI.5', [1004], [1005], R(1006, 1014), KM, YEAR),
+        T('VI.6', [1015], [1016, 1020], R(1017, 1019) + R(1021, 1025), KM, YEAR),
+        T('VI.7', [1026], [1027], R(1028, 1033), KM, YEAR),
+        T('VI.8', [1034], [1035], R(1036, 1041), KM, YEAR),
+        T('VI.9', [1042], [1043], R(1044, 1058), KM, YEAR),
+        T('VI.10', [1059], [1060], R(1061, 1066), KM, YEAR),
+        T('VI.11', [1081], [1082], R(1083, 1095), KM, YEAR),
+        T('VI.11.hl', [], R(1099, 1101), R(1102, 1119), '(**) Chi phí thuế thu nhập doanh nghiệp hoãn lại', YEAR),
+        T('VII.2', [1126, 1127], [1128], R(1129, 1135), KM, YEAR),
     ],
 }
 
@@ -201,7 +270,12 @@ def build(form, lines):
 
     def emit_table(t):
         titles = [by[o] for o in t['titleOrders']]
-        title = ' '.join(c for ln in titles for c in ln['cells']) if titles else t['first']
+        title = t['title_text'] or (' '.join(c for ln in titles for c in ln['cells']) if titles else t['first'])
+        skip = set()
+        for m in t['merged']:
+            for o in m['strip']:
+                by[o]['cells'] = by[o]['cells'][:1]
+            skip.update(m['extra'])
         rows.append({'type': 'tableTitle', 'level': 3, 'number': number_of(title), 'code': None, 'note': None, 'name': title, 'table': t['id'], 'values': None,
                      'lineOrders': list(t['titleOrders'])})
         tdefs.append({'id': t['id'], 'title': title, 'titleRow': len(rows), 'firstColumn': t['first'], 'columns': t['columns'], 'columnGroups': t['groups'],
@@ -209,6 +283,8 @@ def build(form, lines):
         ncols = len(t['columns'])
         group = None
         for o in t['body']:
+            if o in skip:
+                continue
             ln = by[o]
             cells = list(ln['cells'])
             first = cells[0]
@@ -217,7 +293,7 @@ def build(form, lines):
                 group['valueLines'].append(cells)
                 group['orders'].append(o)
                 continue
-            starts = (not group) or bool(MARK.match(first)) or not (CONT_IN_TABLE.match(first))
+            starts = (not group) or ((bool(MARK.match(first)) or not CONT_IN_TABLE.match(first)) and o not in t['join'])
             if starts:
                 group = {'orders': [o], 'name': [first], 'valueLines': [cells[1:]] if len(cells) > 1 else []}
                 if first in ('...',) and len(cells) == ncols + 1:
@@ -238,6 +314,10 @@ def build(form, lines):
                    'values': None if t['bordered'] and not vls else (vls[0] if vls else None), 'lineOrders': g['orders'], 'bold': typ in ('tableGroup', 'tableTotal')}
             if len(vls) > 1:
                 row['valueLines'] = vls
+            for m in t['merged']:
+                if m['owner'] in g['orders']:
+                    row['mergedCell'] = {'column': m['column'], 'text': m['text'], 'rows': m['rows']}
+                    row['lineOrders'] = sorted(g['orders'] + m['extra'])
             rows.append(row)
         t['_groups'] = []
 
@@ -269,20 +349,20 @@ def build(form, lines):
     assert not missing, missing[:20]
     ordered = []
     for r in rows:
-        keys = ['order', 'type', 'level', 'number', 'code', 'note', 'name', 'table', 'values', 'lineOrders'] + (['bold'] if 'bold' in r else []) + (['valueLines'] if 'valueLines' in r else [])
+        keys = ['order', 'type', 'level', 'number', 'code', 'note', 'name', 'table', 'values', 'lineOrders'] + (['bold'] if 'bold' in r else []) + (['valueLines'] if 'valueLines' in r else []) + (['mergedCell'] if 'mergedCell' in r else [])
         ordered.append({k: r[k] for k in keys})
     for td in tdefs:
         td['repeatedHead'] = None
     return ordered, tdefs
 
 
-def layout(heading):
+def layout(heading, period, subtitle):
     return {
         'beforeSection': [],
         'sectionHeading': heading,
         'headerLeft': ['Đơn vị báo cáo: ........', 'Địa chỉ: ........'],
-        'periodLine': 'Năm ....(1)',
-        'subtitleLine': None,
+        'periodLine': period,
+        'subtitleLine': subtitle,
         'unitLine': None,
         'columnNumbers': None,
         'signature': SIGN,
@@ -290,14 +370,29 @@ def layout(heading):
     }
 
 
+NOTE = ('Mỗi phần tử của `lines` là một dòng in của lớp chữ Công báo, theo thứ tự; `cells` tách ở chỗ bản in cách từ 3 khoảng trắng trở lên (cột của bảng). '
+        '`rows` và `tables` là cách bố trí lô-gic (xem đầu tệp tt99_b09.py).')
+
+
+def verified(pages, extra):
+    return {
+        'date': '2026-12-10',
+        'pages': pages,
+        'what': 'Tiêu đề cột của mọi bảng, nhóm cột, chữ cái cột của bảng vốn chủ sở hữu, dòng đậm và các bảng có lưới đã đọc bằng mắt từ ảnh trang; tên dòng, thứ tự dòng lấy từ lớp chữ Công báo rồi soát với ảnh.',
+        'limits': 'Chính tả (luỹ/lũy, quí/quý, hoá/hóa) không phân biệt được ở 75 dpi và không có OCR: lớp chữ Công báo giữ nguyên. ' + extra +
+                  ' Công báo ngắt trang khác bản scan nên các dòng tiêu đề lặp ở chỗ ngắt trang đã bỏ.',
+        'rule': RULE,
+    }
+
+
 def main():
     cb8, cb9, cb10, out = sys.argv[1:5]
     os.makedirs(out, exist_ok=True)
-    form = 'b09-dn'
-    lines = lines_of(cb8, r'^I\. Đặc điểm hoạt động', r'^Phê duyệt, ngày')
-    rows, tables = build(form, lines)
     e = read_lines(cb10)[1091:]
     guide = paragraphs(e)
+    # B09-DN
+    lines = lines_of(cb8, r'^I\. Đặc điểm hoạt động', r'^Phê duyệt, ngày')
+    rows, tables = build('b09-dn', lines)
     doc = {
         'form': 'B09-DN',
         'formLine': 'Mẫu số B 09 – DN',
@@ -310,24 +405,55 @@ def main():
             'documents': [pdf_doc('trang tệp PDF 615 đến 648 (Phụ lục IV, mục 1, mục 5 của phụ lục: trang 14 đến 47)'),
                           cb_doc('1577', 'trang 52 đến 96 của Công báo (mục 5 của Phụ lục IV mục 1)'),
                           cb_doc('1581', 'hướng dẫn lập, Phụ lục IV mục 2, phần E (trang 35 đến 51 của Công báo)')],
-            'verifiedAgainst': {
-                'date': '2026-12-10',
-                'pages': 'trang tệp PDF 615 đến 648 của bản ký số, xem từng trang ảnh (pdftoppm 75 đến 130 dpi)',
-                'what': 'Tiêu đề cột của mọi bảng, nhóm cột, chữ cái cột của bảng vốn chủ sở hữu, dòng đậm và các bảng có lưới đã đọc bằng mắt từ ảnh trang; tên dòng, thứ tự dòng lấy từ lớp chữ Công báo rồi soát với ảnh.',
-                'limits': 'Chính tả (luỹ/lũy, quí/quý, hoá/hóa) không phân biệt được ở 75 dpi và không có OCR: lớp chữ Công báo giữ nguyên. Ô giá trị trong ô V.2.c in hai dòng chấm, giữ ở valueLines. Công báo ngắt trang khác bản scan nên các dòng tiêu đề lặp ở chỗ ngắt trang đã bỏ.',
-                'rule': RULE,
-            },
+            'verifiedAgainst': verified('trang tệp PDF 615 đến 648 của bản ký số, xem từng trang ảnh (pdftoppm 75 đến 130 dpi)',
+                                        'Ô giá trị của bảng V.2.c in hai dòng chấm, giữ ở valueLines.'),
         },
-        'note': 'Mỗi phần tử của `lines` là một dòng in của lớp chữ Công báo, theo thứ tự; `cells` tách ở chỗ bản in cách từ 3 khoảng trắng trở lên (cột của bảng). `rows` và `tables` là cách bố trí lô-gic (xem đầu tệp tt99_b09.py).',
+        'note': NOTE,
         'lines': lines,
         'rows': rows,
         'tables': tables,
-        'layout': layout('5. Bản thuyết minh Báo cáo tài chính năm của doanh nghiệp đáp ứng giả định hoạt động liên tục'),
+        'layout': layout('5. Bản thuyết minh Báo cáo tài chính năm của doanh nghiệp đáp ứng giả định hoạt động liên tục', 'Năm ....(1)', None),
         'signatureBlock': SIGN,
         'guide': {'article': 'Phụ lục IV mục 2, phần E (Công báo 1581+1582, trang 35 đến 51)', 'paragraphs': guide},
     }
     write_json(os.path.join(out, 'b09-dn.json'), doc)
     print('b09-dn', len(lines), 'lines', len(rows), 'rows', len(tables), 'tables', len(guide), 'guide paragraphs')
+    # B09-DNKLT
+    klines = lines_of(cb9, r'^I\. Đặc điểm hoạt động', r'^Phê duyệt, ngày')
+    krows, ktables = build('b09-dnklt', klines)
+    start = next(i for i, p in enumerate(guide) if p.startswith('4.5. Các chính sách kế toán áp dụng trong trường hợp doanh nghiệp không đáp ứng'))
+    end = next(i for i, p in enumerate(guide) if i > start and re.match(r'^4\.6\. ', p))
+    kdoc = {
+        'form': 'B09-DNKLT',
+        'formLine': 'Mẫu số B 09 – DNKLT',
+        'issuedLine': ISSUED,
+        'heading': 'Bản thuyết minh Báo cáo tài chính năm của doanh nghiệp không đáp ứng giả định hoạt động liên tục',
+        'title': 'BẢN THUYẾT MINH BÁO CÁO TÀI CHÍNH',
+        'dateLine': 'Kỳ kế toán từ ngày... đến ngày...',
+        'subtitle': '(Áp dụng cho doanh nghiệp không đáp ứng giả định hoạt động liên tục)',
+        'source': {
+            'documents': [pdf_doc('trang tệp PDF 649 đến 678 (Phụ lục IV, mục 1, mục 6 của phụ lục: trang 48 đến 77)'),
+                          cb_doc('1579', 'trang 2 đến 43 của Công báo (mục 6 của Phụ lục IV mục 1)'),
+                          cb_doc('1581', 'hướng dẫn lập, Phụ lục IV mục 2, phần E, mục 4.5 (trang 48 đến 49 của Công báo)')],
+            'verifiedAgainst': verified('trang tệp PDF 649 đến 678 của bản ký số, xem từng trang ảnh (pdftoppm 75 dpi)',
+                                        'Trang đầu của mẫu (file 649, in số 48) đã đọc để khẳng định mẫu bắt đầu ở đó.'),
+        },
+        'note': NOTE,
+        'lines': klines,
+        'rows': krows,
+        'tables': ktables,
+        'layout': layout('6. Bản thuyết minh Báo cáo tài chính năm của doanh nghiệp không đáp ứng giả định hoạt động liên tục',
+                         'Kỳ kế toán từ ngày... đến ngày...', '(Áp dụng cho doanh nghiệp không đáp ứng giả định hoạt động liên tục)'),
+        'signatureBlock': SIGN,
+        'guide': {
+            'article': 'Phụ lục IV mục 2, phần E (Công báo 1581+1582), tiêu đề phần E là "Phương pháp lập và trình bày Thuyết minh BCTC (Mẫu số B09 - DN)"',
+            'note': 'Phần E không có hướng dẫn riêng cho B09-DNKLT và không nhắc tên mẫu này; hướng dẫn của B09-DN (tệp b09-dn.json, guide) là hướng dẫn duy nhất. '
+                    'Chỗ duy nhất nói đến trường hợp không đáp ứng giả định hoạt động liên tục là mục 4.5 (chép dưới đây); mục I đến VIII của B09-DNKLT không có hướng dẫn riêng ngoài mục đó.',
+            'paragraphs': [guide[0]] + guide[start:end],
+        },
+    }
+    write_json(os.path.join(out, 'b09-dnklt.json'), kdoc)
+    print('b09-dnklt', len(klines), 'lines', len(krows), 'rows', len(ktables), 'tables', len(kdoc['guide']['paragraphs']), 'guide paragraphs')
 
 
 if __name__ == '__main__':
