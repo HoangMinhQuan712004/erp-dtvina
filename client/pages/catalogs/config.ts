@@ -1083,6 +1083,18 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       {
         rows: ['code', 'name', 'yearStartDate', 'yearEndDate', 'isShortYear'],
       },
+      // The figures of B02-DN codes 70 and 71 the ledger does not hold (cach-lay-so.md); empty for a company that is not a joint-stock one.
+      {
+        title: 'catalogs.formGroups.fiscalYearShares',
+        fold: true,
+        rows: [
+          'weightedOrdinaryShares',
+          'potentialOrdinaryShares',
+          'welfareFundProvision',
+          'profitAdjustment',
+          'dilutiveAdjustment',
+        ],
+      },
     ],
     createAs: 'dialog',
     drawer: 'simple',

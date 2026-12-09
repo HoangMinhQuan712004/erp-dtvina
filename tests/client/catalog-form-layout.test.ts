@@ -176,7 +176,19 @@ const BEFORE: Record<string, string[]> = {
     'taxRate',
   ],
   costCenter: ['costCenterNumber', 'isGroup', 'name', 'parentCostCenter'],
-  fiscalYear: ['code', 'isShortYear', 'name', 'yearEndDate', 'yearStartDate'],
+  // The five figures of earnings per share (B02-DN codes 70, 71) sit in their own group after the dates.
+  fiscalYear: [
+    'code',
+    'dilutiveAdjustment',
+    'isShortYear',
+    'name',
+    'potentialOrdinaryShares',
+    'profitAdjustment',
+    'weightedOrdinaryShares',
+    'welfareFundProvision',
+    'yearEndDate',
+    'yearStartDate',
+  ],
   // Added by B10 (gd2-so-ky-chieu.md 1.1): period_name, start_date, end_date and exempted_role, with the auto code; `disabled` is the status.
   accountingPeriod: ['code', 'endDate', 'exemptedRole', 'name', 'startDate'],
   bank: ['code', 'name', 'swiftNumber', 'website'],

@@ -1927,6 +1927,62 @@ export const profitBeforeTax: CustomSource<z.infer<typeof pbtSchema>> = {
   drill: () => null,
 };
 
+/**
+ * B02-DN codes 70 and 71 (lãi cơ bản, lãi suy giảm trên cổ phiếu): the figures of the formula the ledger does not hold, entered on the fiscal year
+ * (weighted ordinary shares, shares to be issued, the welfare fund provision, the profit adjustments). Three helper rows read it:
+ * `divisor` (the weighted shares, plus the potential ones for the diluted line; 1 when the year has no shares, so the division never fails),
+ * `on` (1 when the year has shares, 0 otherwise: the line stays empty and is hidden) and `adjustment` (added to the profit after tax of code 60).
+ */
+const perShareSchema = z.object({
+  kind: z.enum(['basic', 'diluted']),
+  part: z.enum(['divisor', 'on', 'adjustment']),
+});
+export const perShareInput: CustomSource<z.infer<typeof perShareSchema>> = {
+  name: 'tt99.perShareInput',
+  schema: perShareSchema,
+  async compute(env, params) {
+    const out: Record<string, SourceValue> = {};
+    for (const column of env.columns) {
+      env.statements += 1;
+      const found = (await env.ctx
+        .knex('fiscal_years')
+        .select(
+          'weighted_ordinary_shares',
+          'potential_ordinary_shares',
+          'welfare_fund_provision',
+          'profit_adjustment',
+          'dilutive_adjustment',
+        )
+        .where('active', true)
+        .where('year_start_date', '<=', column.to)
+        .where('year_end_date', '>=', column.to)
+        .orderBy('year_start_date', 'desc')
+        .first()) as Record<string, unknown> | undefined;
+      const n = (name: string): number => Number(found?.[name] ?? 0) || 0;
+      const diluted = params.kind === 'diluted';
+      const shares =
+        n('weighted_ordinary_shares') +
+        (diluted ? n('potential_ordinary_shares') : 0);
+      const on = n('weighted_ordinary_shares') > 0 ? 1 : 0;
+      const value =
+        params.part === 'on'
+          ? on
+          : params.part === 'divisor'
+            ? on
+              ? shares
+              : 1
+            : on
+              ? n('profit_adjustment') -
+                n('welfare_fund_provision') +
+                (diluted ? n('dilutive_adjustment') : 0)
+              : 0;
+      out[column.key] = { value };
+    }
+    return out;
+  },
+  drill: () => null,
+};
+
 export const TT99_SOURCES: readonly CustomSource<never>[] = [
   partyBalance,
   balanceBySide,
@@ -1939,6 +1995,7 @@ export const TT99_SOURCES: readonly CustomSource<never>[] = [
   profitBeforeTax,
   disposalSplit,
   fxSplit,
+  perShareInput,
 ] as unknown as readonly CustomSource<never>[];
 
 /**

@@ -2194,3 +2194,67 @@ test('"Cách lấy số" nhóm 4: tiền bị hạn chế sử dụng (cờ trê
     await w.knex('gl_entries').where('voucher_no', deposit).del();
   }
 }, 600_000);
+
+test('"Cách lấy số" B02 mã 70, 71: lãi trên cổ phiếu lấy số cổ phiếu và điều chỉnh nhập trên năm tài chính; chưa nhập thì hai dòng trống', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const income = () => ok(w.plain, 'tt99/b02', { filters: FISCAL });
+  const at = (r: Row, code: string): number =>
+    (r.rows as Row[]).some((row) => row.referenceCode === code)
+      ? (valueOf(r, code) ?? 0)
+      : 0;
+  const years = () => w.knex('fiscal_years').where('active', true);
+  const saved = await years().select(
+    'id',
+    'weighted_ordinary_shares',
+    'potential_ordinary_shares',
+    'welfare_fund_provision',
+    'profit_adjustment',
+    'dilutive_adjustment',
+  );
+  try {
+    const empty = await income();
+    expect(at(empty, 'ms_70')).toBe(0);
+    expect(at(empty, 'ms_71')).toBe(0);
+    const profit = at(empty, 'ms_60');
+    expect(profit).not.toBe(0);
+    await years().update({
+      weighted_ordinary_shares: 100,
+      potential_ordinary_shares: 100,
+      welfare_fund_provision: 0,
+      profit_adjustment: 0,
+      dilutive_adjustment: 0,
+    });
+    const plain = await income();
+    expect(Math.abs(at(plain, 'ms_70') - profit / 100)).toBeLessThanOrEqual(
+      0.5,
+    );
+    expect(Math.abs(at(plain, 'ms_71') - profit / 200)).toBeLessThanOrEqual(
+      0.5,
+    );
+    // The welfare fund provision and the adjustments change the profit of the ordinary shareholders; the dilutive adjustment only the diluted line.
+    await years().update({
+      welfare_fund_provision: 1_000,
+      profit_adjustment: -500,
+      dilutive_adjustment: 300,
+    });
+    const adjusted = await income();
+    expect(
+      Math.abs(at(adjusted, 'ms_70') - (profit - 1_000 - 500) / 100),
+    ).toBeLessThanOrEqual(0.5);
+    expect(
+      Math.abs(at(adjusted, 'ms_71') - (profit - 1_000 - 500 + 300) / 200),
+    ).toBeLessThanOrEqual(0.5);
+  } finally {
+    for (const row of saved)
+      await w.knex('fiscal_years').where('id', row.id).update({
+        weighted_ordinary_shares: row.weighted_ordinary_shares,
+        potential_ordinary_shares: row.potential_ordinary_shares,
+        welfare_fund_provision: row.welfare_fund_provision,
+        profit_adjustment: row.profit_adjustment,
+        dilutive_adjustment: row.dilutive_adjustment,
+      });
+  }
+}, 600_000);

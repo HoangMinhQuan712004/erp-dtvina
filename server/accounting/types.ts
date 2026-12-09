@@ -169,6 +169,30 @@ const fiscalYear = catalog(
       default: false,
       filterable: true,
     }),
+    // Earnings per share (TT99 B02-DN codes 70, 71; docs/design/accounting-fields/cach-lay-so.md): figures the ledger does not hold, entered per year.
+    weightedOrdinaryShares: field('weightedOrdinaryShares', {
+      type: 'decimal',
+      digits: [21, 2],
+      min: 0,
+    }),
+    potentialOrdinaryShares: field('potentialOrdinaryShares', {
+      type: 'decimal',
+      digits: [21, 2],
+      min: 0,
+    }),
+    welfareFundProvision: field('welfareFundProvision', {
+      type: 'decimal',
+      digits: [21, 2],
+      min: 0,
+    }),
+    profitAdjustment: field('profitAdjustment', {
+      type: 'decimal',
+      digits: [21, 2],
+    }),
+    dilutiveAdjustment: field('dilutiveAdjustment', {
+      type: 'decimal',
+      digits: [21, 2],
+    }),
   },
 );
 
