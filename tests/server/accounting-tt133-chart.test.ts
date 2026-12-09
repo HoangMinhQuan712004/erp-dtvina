@@ -315,3 +315,59 @@ test('the TT133 chart loads into an empty ledger and the company reports the reg
   );
   expect((await get('/accounting/company')).framework).toBe('tt133');
 });
+
+test('a Circular 99 company with an entry cannot move to Circular 133 either; without one it moves and the regime follows', async ({
+  app,
+  testApp,
+}) => {
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  const get = async (url: string) =>
+    ((await (await admin.fetch(url)).json()) as { data: any }).data;
+  const load = (template: string) =>
+    admin.fetch('/accounting/charts/load', send({ template }));
+  // The ledger starts empty: the entry the test before wrote is taken back (the application is shared by the tests of this file).
+  const knex = await app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .client<Knex>();
+  await knex('gl_entries').where({ voucher_no: 'tt133-first' }).del();
+  expect((await load('vn_tt99_2025')).status).toBe(200);
+  expect((await get('/accounting/company')).framework).toBe('tt99');
+  // Empty ledger: it moves to Circular 133 and the company reports it (the menu follows `framework`).
+  expect((await load('vn_tt133_2016')).status).toBe(200);
+  expect((await get('/accounting/company')).framework).toBe('tt133');
+  expect((await get('/accounting/financial/framework')).framework).toBe(
+    'tt133',
+  );
+  expect((await load('vn_tt99_2025')).status).toBe(200);
+  expect((await get('/accounting/financial/framework')).framework).toBe('tt99');
+  const cash = (await knex('accounts')
+    .where({ account_number: '111' })
+    .orWhere({ account_number: '1111' })
+    .first('id')) as { id: string };
+  const now = new Date().toISOString();
+  await knex('gl_entries').insert({
+    id: 'tt99-first',
+    posting_date: '2026-01-02',
+    account: cash.id,
+    debit: 10,
+    credit: 0,
+    debit_in_account_currency: 10,
+    credit_in_account_currency: 0,
+    voucher_type: 'journalEntry',
+    voucher_no: 'tt99-first',
+    voucher_number: 'tt99-first',
+    is_opening: false,
+    is_advance: false,
+    is_cancelled: false,
+    sort: 0,
+    created_at: now,
+  });
+  const refused = await load('vn_tt133_2016');
+  expect(refused.status).toBe(400);
+  expect(((await refused.json()) as any).error.reason).toBe(
+    'ACCOUNTING_CHART_HAS_ENTRIES',
+  );
+  expect((await get('/accounting/company')).framework).toBe('tt99');
+  expect((await get('/accounting/financial/framework')).framework).toBe('tt99');
+});
