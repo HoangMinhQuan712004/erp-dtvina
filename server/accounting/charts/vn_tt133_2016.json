@@ -1,0 +1,589 @@
+{
+    "country_code": "vn",
+    "name": "Việt Nam - Thông tư 133/2016",
+    "tree": {
+        "Tài sản": {
+            "root_type": "Asset",
+            "Tiền mặt": {
+                "account_number": "111",
+                "Tiền Việt Nam": {
+                    "account_number": "1111",
+                    "account_type": "Cash",
+                    "account_category": "TT133-110 Tiền và các khoản tương đương tiền",
+                    "balance_must_be": "Debit"
+                },
+                "Ngoại tệ": {
+                    "account_number": "1112",
+                    "account_type": "Cash",
+                    "account_category": "TT133-110 Tiền và các khoản tương đương tiền",
+                    "balance_must_be": "Debit"
+                }
+            },
+            "Tiền gửi Ngân hàng": {
+                "account_number": "112",
+                "Tiền Việt Nam": {
+                    "account_number": "1121",
+                    "account_type": "Bank",
+                    "account_category": "TT133-110 Tiền và các khoản tương đương tiền",
+                    "balance_must_be": "Debit"
+                },
+                "Ngoại tệ": {
+                    "account_number": "1122",
+                    "account_type": "Bank",
+                    "account_category": "TT133-110 Tiền và các khoản tương đương tiền",
+                    "balance_must_be": "Debit"
+                }
+            },
+            "Chứng khoán kinh doanh": {
+                "account_number": "121",
+                "account_category": "TT133-121 Chứng khoán kinh doanh",
+                "balance_must_be": "Debit"
+            },
+            "Đầu tư nắm giữ đến ngày đáo hạn": {
+                "account_number": "128",
+                "Tiền gửi có kỳ hạn": {
+                    "account_number": "1281",
+                    "account_category": "TT133-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn",
+                    "balance_must_be": "Debit"
+                },
+                "Các khoản đầu tư khác nắm giữ đến ngày đáo hạn": {
+                    "account_number": "1288",
+                    "account_category": "TT133-123 Đầu tư nắm giữ đến ngày đáo hạn ngắn hạn",
+                    "balance_must_be": "Debit"
+                }
+            },
+            "Phải thu của khách hàng": {
+                "account_number": "131",
+                "account_type": "Receivable",
+                "account_category": "TT133-131 Phải thu của khách hàng"
+            },
+            "Thuế GTGT được khấu trừ": {
+                "account_number": "133",
+                "Thuế GTGT được khấu trừ của hàng hóa, dịch vụ": {
+                    "account_number": "1331",
+                    "account_type": "Tax",
+                    "account_category": "TT133-151 Thuế GTGT được khấu trừ",
+                    "balance_must_be": "Debit"
+                },
+                "Thuế GTGT được khấu trừ của TSCĐ": {
+                    "account_number": "1332",
+                    "account_type": "Tax",
+                    "account_category": "TT133-151 Thuế GTGT được khấu trừ",
+                    "balance_must_be": "Debit"
+                }
+            },
+            "Phải thu nội bộ": {
+                "account_number": "136",
+                "Vốn kinh doanh ở đơn vị trực thuộc": {
+                    "account_number": "1361",
+                    "account_category": "TT133-213 Vốn kinh doanh ở đơn vị trực thuộc",
+                    "balance_must_be": "Debit"
+                },
+                "Phải thu nội bộ khác": {
+                    "account_number": "1368",
+                    "account_category": "TT133-133 Phải thu ngắn hạn khác",
+                    "balance_must_be": "Debit"
+                }
+            },
+            "Phải thu khác": {
+                "account_number": "138",
+                "Tài sản thiếu chờ xử lý": {
+                    "account_number": "1381",
+                    "account_category": "TT133-134 Tài sản thiếu chờ xử lý"
+                },
+                "Cầm cố, thế chấp, ký quỹ, ký cược": {
+                    "account_number": "1386",
+                    "account_category": "TT133-133 Phải thu ngắn hạn khác"
+                },
+                "Phải thu khác": {
+                    "account_number": "1388",
+                    "account_category": "TT133-133 Phải thu ngắn hạn khác"
+                }
+            },
+            "Tạm ứng": {
+                "account_number": "141",
+                "account_category": "TT133-133 Phải thu ngắn hạn khác",
+                "balance_must_be": "Debit"
+            },
+            "Hàng mua đang đi đường": {
+                "account_number": "151",
+                "account_type": "Stock",
+                "account_category": "TT133-141 Hàng tồn kho",
+                "balance_must_be": "Debit"
+            },
+            "Nguyên liệu, vật liệu": {
+                "account_number": "152",
+                "account_type": "Stock",
+                "account_category": "TT133-141 Hàng tồn kho",
+                "balance_must_be": "Debit"
+            },
+            "Công cụ, dụng cụ": {
+                "account_number": "153",
+                "account_type": "Stock",
+                "account_category": "TT133-141 Hàng tồn kho",
+                "balance_must_be": "Debit"
+            },
+            "Chi phí sản xuất, kinh doanh dở dang": {
+                "account_number": "154",
+                "account_type": "Stock",
+                "account_category": "TT133-141 Hàng tồn kho",
+                "balance_must_be": "Debit"
+            },
+            "Thành phẩm": {
+                "account_number": "155",
+                "account_type": "Stock",
+                "account_category": "TT133-141 Hàng tồn kho",
+                "balance_must_be": "Debit"
+            },
+            "Hàng hóa": {
+                "account_number": "156",
+                "account_type": "Stock",
+                "account_category": "TT133-141 Hàng tồn kho",
+                "balance_must_be": "Debit"
+            },
+            "Hàng gửi đi bán": {
+                "account_number": "157",
+                "account_type": "Stock",
+                "account_category": "TT133-141 Hàng tồn kho",
+                "balance_must_be": "Debit"
+            },
+            "Tài sản cố định": {
+                "account_number": "211",
+                "TSCĐ hữu hình": {
+                    "account_number": "2111",
+                    "account_type": "Fixed Asset",
+                    "account_category": "TT133-221 Tài sản cố định, nguyên giá",
+                    "balance_must_be": "Debit"
+                },
+                "TSCĐ thuê tài chính": {
+                    "account_number": "2112",
+                    "account_type": "Fixed Asset",
+                    "account_category": "TT133-221 Tài sản cố định, nguyên giá",
+                    "balance_must_be": "Debit"
+                },
+                "TSCĐ vô hình": {
+                    "account_number": "2113",
+                    "account_type": "Fixed Asset",
+                    "account_category": "TT133-221 Tài sản cố định, nguyên giá",
+                    "balance_must_be": "Debit"
+                }
+            },
+            "Hao mòn tài sản cố định": {
+                "account_number": "214",
+                "Hao mòn TSCĐ hữu hình": {
+                    "account_number": "2141",
+                    "account_type": "Accumulated Depreciation",
+                    "account_category": "TT133-222 Tài sản cố định, giá trị hao mòn lũy kế",
+                    "balance_must_be": "Credit"
+                },
+                "Hao mòn TSCĐ thuê tài chính": {
+                    "account_number": "2142",
+                    "account_type": "Accumulated Depreciation",
+                    "account_category": "TT133-222 Tài sản cố định, giá trị hao mòn lũy kế",
+                    "balance_must_be": "Credit"
+                },
+                "Hao mòn TSCĐ vô hình": {
+                    "account_number": "2143",
+                    "account_type": "Accumulated Depreciation",
+                    "account_category": "TT133-222 Tài sản cố định, giá trị hao mòn lũy kế",
+                    "balance_must_be": "Credit"
+                },
+                "Hao mòn bất động sản đầu tư": {
+                    "account_number": "2147",
+                    "account_type": "Accumulated Depreciation",
+                    "account_category": "TT133-232 Bất động sản đầu tư, giá trị hao mòn lũy kế",
+                    "balance_must_be": "Credit"
+                }
+            },
+            "Bất động sản đầu tư": {
+                "account_number": "217",
+                "account_type": "Fixed Asset",
+                "account_category": "TT133-231 Bất động sản đầu tư, nguyên giá",
+                "balance_must_be": "Debit"
+            },
+            "Đầu tư góp vốn vào đơn vị khác": {
+                "account_number": "228",
+                "Đầu tư vào công ty liên doanh, liên kết": {
+                    "account_number": "2281",
+                    "account_category": "TT133-251 Đầu tư góp vốn vào đơn vị khác",
+                    "balance_must_be": "Debit"
+                },
+                "Đầu tư khác": {
+                    "account_number": "2288",
+                    "account_category": "TT133-251 Đầu tư góp vốn vào đơn vị khác",
+                    "balance_must_be": "Debit"
+                }
+            },
+            "Dự phòng tổn thất tài sản": {
+                "account_number": "229",
+                "Dự phòng giảm giá chứng khoán kinh doanh": {
+                    "account_number": "2291",
+                    "account_category": "TT133-122 Dự phòng giảm giá chứng khoán kinh doanh",
+                    "balance_must_be": "Credit"
+                },
+                "Dự phòng tổn thất đầu tư vào đơn vị khác": {
+                    "account_number": "2292",
+                    "account_category": "TT133-252 Dự phòng tổn thất đầu tư vào đơn vị khác",
+                    "balance_must_be": "Credit"
+                },
+                "Dự phòng phải thu khó đòi": {
+                    "account_number": "2293",
+                    "account_category": "TT133-135 Dự phòng phải thu ngắn hạn khó đòi",
+                    "balance_must_be": "Credit"
+                },
+                "Dự phòng giảm giá hàng tồn kho": {
+                    "account_number": "2294",
+                    "account_category": "TT133-142 Dự phòng giảm giá hàng tồn kho",
+                    "balance_must_be": "Credit"
+                }
+            },
+            "Xây dựng cơ bản dở dang": {
+                "account_number": "241",
+                "Mua sắm TSCĐ": {
+                    "account_number": "2411",
+                    "account_type": "Capital Work in Progress",
+                    "account_category": "TT133-240 Xây dựng cơ bản dở dang",
+                    "balance_must_be": "Debit"
+                },
+                "Xây dựng cơ bản": {
+                    "account_number": "2412",
+                    "account_type": "Capital Work in Progress",
+                    "account_category": "TT133-240 Xây dựng cơ bản dở dang",
+                    "balance_must_be": "Debit"
+                },
+                "Sửa chữa lớn TSCĐ": {
+                    "account_number": "2413",
+                    "account_category": "TT133-240 Xây dựng cơ bản dở dang",
+                    "balance_must_be": "Debit"
+                }
+            },
+            "Chi phí trả trước": {
+                "account_number": "242",
+                "account_category": "TT133-152 Tài sản ngắn hạn khác",
+                "balance_must_be": "Debit"
+            }
+        },
+        "Nợ phải trả": {
+            "root_type": "Liability",
+            "Phải trả cho người bán": {
+                "account_number": "331",
+                "account_type": "Payable",
+                "account_category": "TT133-411 Phải trả người bán"
+            },
+            "Thuế và các khoản phải nộp Nhà nước": {
+                "account_number": "333",
+                "Thuế giá trị gia tăng phải nộp": {
+                    "account_number": "3331",
+                    "Thuế GTGT đầu ra": {
+                        "account_number": "33311",
+                        "account_type": "Tax",
+                        "account_category": "TT133-413 Thuế và các khoản phải nộp Nhà nước"
+                    },
+                    "Thuế GTGT hàng nhập khẩu": {
+                        "account_number": "33312",
+                        "account_type": "Tax",
+                        "account_category": "TT133-413 Thuế và các khoản phải nộp Nhà nước"
+                    }
+                },
+                "Thuế tiêu thụ đặc biệt": {
+                    "account_number": "3332",
+                    "account_type": "Tax",
+                    "account_category": "TT133-413 Thuế và các khoản phải nộp Nhà nước"
+                },
+                "Thuế xuất, nhập khẩu": {
+                    "account_number": "3333",
+                    "account_type": "Tax",
+                    "account_category": "TT133-413 Thuế và các khoản phải nộp Nhà nước"
+                },
+                "Thuế thu nhập doanh nghiệp": {
+                    "account_number": "3334",
+                    "account_category": "TT133-413 Thuế và các khoản phải nộp Nhà nước"
+                },
+                "Thuế thu nhập cá nhân": {
+                    "account_number": "3335",
+                    "account_type": "Tax",
+                    "account_category": "TT133-413 Thuế và các khoản phải nộp Nhà nước"
+                },
+                "Thuế tài nguyên": {
+                    "account_number": "3336",
+                    "account_category": "TT133-413 Thuế và các khoản phải nộp Nhà nước"
+                },
+                "Thuế nhà đất, tiền thuê đất": {
+                    "account_number": "3337",
+                    "account_category": "TT133-413 Thuế và các khoản phải nộp Nhà nước"
+                },
+                "Thuế bảo vệ môi trường và các loại thuế khác": {
+                    "account_number": "3338",
+                    "Thuế bảo vệ môi trường": {
+                        "account_number": "33381",
+                        "account_type": "Tax",
+                        "account_category": "TT133-413 Thuế và các khoản phải nộp Nhà nước"
+                    },
+                    "Các loại thuế khác": {
+                        "account_number": "33382",
+                        "account_category": "TT133-413 Thuế và các khoản phải nộp Nhà nước"
+                    }
+                },
+                "Phí, lệ phí và các khoản phải nộp khác": {
+                    "account_number": "3339",
+                    "account_category": "TT133-413 Thuế và các khoản phải nộp Nhà nước"
+                }
+            },
+            "Phải trả người lao động": {
+                "account_number": "334",
+                "account_category": "TT133-414 Phải trả người lao động"
+            },
+            "Chi phí phải trả": {
+                "account_number": "335",
+                "account_category": "TT133-415 Phải trả ngắn hạn khác",
+                "balance_must_be": "Credit"
+            },
+            "Phải trả nội bộ": {
+                "account_number": "336",
+                "Phải trả nội bộ về vốn kinh doanh": {
+                    "account_number": "3361",
+                    "account_category": "TT133-423 Phải trả nội bộ về vốn kinh doanh",
+                    "balance_must_be": "Credit"
+                },
+                "Phải trả nội bộ khác": {
+                    "account_number": "3368",
+                    "account_category": "TT133-415 Phải trả ngắn hạn khác",
+                    "balance_must_be": "Credit"
+                }
+            },
+            "Phải trả, phải nộp khác": {
+                "account_number": "338",
+                "Tài sản thừa chờ giải quyết": {
+                    "account_number": "3381",
+                    "account_category": "TT133-415 Phải trả ngắn hạn khác"
+                },
+                "Kinh phí công đoàn": {
+                    "account_number": "3382",
+                    "account_category": "TT133-415 Phải trả ngắn hạn khác"
+                },
+                "Bảo hiểm xã hội": {
+                    "account_number": "3383",
+                    "account_category": "TT133-415 Phải trả ngắn hạn khác"
+                },
+                "Bảo hiểm y tế": {
+                    "account_number": "3384",
+                    "account_category": "TT133-415 Phải trả ngắn hạn khác"
+                },
+                "Bảo hiểm thất nghiệp": {
+                    "account_number": "3385",
+                    "account_category": "TT133-415 Phải trả ngắn hạn khác"
+                },
+                "Nhận ký quỹ, ký cược": {
+                    "account_number": "3386",
+                    "account_category": "TT133-415 Phải trả ngắn hạn khác"
+                },
+                "Doanh thu chưa thực hiện": {
+                    "account_number": "3387",
+                    "account_category": "TT133-415 Phải trả ngắn hạn khác"
+                },
+                "Phải trả, phải nộp khác": {
+                    "account_number": "3388",
+                    "account_type": "Temporary",
+                    "account_category": "TT133-415 Phải trả ngắn hạn khác"
+                }
+            },
+            "Vay và nợ thuê tài chính": {
+                "account_number": "341",
+                "Các khoản đi vay": {
+                    "account_number": "3411",
+                    "account_category": "TT133-416 Vay và nợ thuê tài chính ngắn hạn",
+                    "balance_must_be": "Credit"
+                },
+                "Nợ thuê tài chính": {
+                    "account_number": "3412",
+                    "account_category": "TT133-416 Vay và nợ thuê tài chính ngắn hạn",
+                    "balance_must_be": "Credit"
+                }
+            },
+            "Dự phòng phải trả": {
+                "account_number": "352",
+                "Dự phòng bảo hành sản phẩm hàng hóa": {
+                    "account_number": "3521",
+                    "account_category": "TT133-417 Dự phòng phải trả ngắn hạn",
+                    "balance_must_be": "Credit"
+                },
+                "Dự phòng bảo hành công trình xây dựng": {
+                    "account_number": "3522",
+                    "account_category": "TT133-417 Dự phòng phải trả ngắn hạn",
+                    "balance_must_be": "Credit"
+                },
+                "Dự phòng phải trả khác": {
+                    "account_number": "3524",
+                    "account_category": "TT133-417 Dự phòng phải trả ngắn hạn",
+                    "balance_must_be": "Credit"
+                }
+            },
+            "Quỹ khen thưởng phúc lợi": {
+                "account_number": "353",
+                "Quỹ khen thưởng": {
+                    "account_number": "3531",
+                    "account_category": "TT133-418 Quỹ khen thưởng, phúc lợi",
+                    "balance_must_be": "Credit"
+                },
+                "Quỹ phúc lợi": {
+                    "account_number": "3532",
+                    "account_category": "TT133-418 Quỹ khen thưởng, phúc lợi",
+                    "balance_must_be": "Credit"
+                },
+                "Quỹ phúc lợi đã hình thành TSCĐ": {
+                    "account_number": "3533",
+                    "account_category": "TT133-418 Quỹ khen thưởng, phúc lợi",
+                    "balance_must_be": "Credit"
+                },
+                "Quỹ thưởng ban quản lý điều hành công ty": {
+                    "account_number": "3534",
+                    "account_category": "TT133-418 Quỹ khen thưởng, phúc lợi",
+                    "balance_must_be": "Credit"
+                }
+            },
+            "Quỹ phát triển khoa học và công nghệ": {
+                "account_number": "356",
+                "Quỹ phát triển khoa học và công nghệ": {
+                    "account_number": "3561",
+                    "account_category": "TT133-427 Quỹ phát triển khoa học và công nghệ",
+                    "balance_must_be": "Credit"
+                },
+                "Quỹ phát triển khoa học và công nghệ đã hình thành TSCĐ": {
+                    "account_number": "3562",
+                    "account_category": "TT133-427 Quỹ phát triển khoa học và công nghệ",
+                    "balance_must_be": "Credit"
+                }
+            }
+        },
+        "Vốn chủ sở hữu": {
+            "root_type": "Equity",
+            "Vốn đầu tư của chủ sở hữu": {
+                "account_number": "411",
+                "Vốn góp của chủ sở hữu": {
+                    "account_number": "4111",
+                    "account_type": "Equity",
+                    "account_category": "TT133-511 Vốn góp của chủ sở hữu",
+                    "balance_must_be": "Credit"
+                },
+                "Thặng dư vốn cổ phần": {
+                    "account_number": "4112",
+                    "account_type": "Equity",
+                    "account_category": "TT133-512 Thặng dư vốn cổ phần"
+                },
+                "Vốn khác": {
+                    "account_number": "4118",
+                    "account_type": "Equity",
+                    "account_category": "TT133-513 Vốn khác của chủ sở hữu",
+                    "balance_must_be": "Credit"
+                }
+            },
+            "Chênh lệch tỷ giá hối đoái": {
+                "account_number": "413",
+                "account_type": "Equity",
+                "account_category": "TT133-515 Chênh lệch tỷ giá hối đoái"
+            },
+            "Các quỹ thuộc vốn chủ sở hữu": {
+                "account_number": "418",
+                "account_type": "Equity",
+                "account_category": "TT133-516 Các quỹ thuộc vốn chủ sở hữu",
+                "balance_must_be": "Credit"
+            },
+            "Cổ phiếu quỹ": {
+                "account_number": "419",
+                "account_type": "Equity",
+                "account_category": "TT133-514 Cổ phiếu quỹ",
+                "balance_must_be": "Debit"
+            },
+            "Lợi nhuận sau thuế chưa phân phối": {
+                "account_number": "421",
+                "Lợi nhuận sau thuế chưa phân phối năm trước": {
+                    "account_number": "4211",
+                    "account_type": "Equity",
+                    "account_category": "TT133-517a Lợi nhuận sau thuế chưa phân phối năm trước"
+                },
+                "Lợi nhuận sau thuế chưa phân phối năm nay": {
+                    "account_number": "4212",
+                    "account_type": "Equity",
+                    "account_category": "TT133-517b Lợi nhuận sau thuế chưa phân phối năm nay"
+                }
+            },
+            "Xác định kết quả kinh doanh": {
+                "account_number": "911"
+            }
+        },
+        "Doanh thu và thu nhập khác": {
+            "root_type": "Income",
+            "Doanh thu bán hàng và cung cấp dịch vụ": {
+                "account_number": "511",
+                "Doanh thu bán hàng hóa": {
+                    "account_number": "5111",
+                    "account_type": "Income Account",
+                    "account_category": "TT133-B02-01 Doanh thu bán hàng và cung cấp dịch vụ"
+                },
+                "Doanh thu bán thành phẩm": {
+                    "account_number": "5112",
+                    "account_type": "Income Account",
+                    "account_category": "TT133-B02-01 Doanh thu bán hàng và cung cấp dịch vụ"
+                },
+                "Doanh thu cung cấp dịch vụ": {
+                    "account_number": "5113",
+                    "account_type": "Income Account",
+                    "account_category": "TT133-B02-01 Doanh thu bán hàng và cung cấp dịch vụ"
+                },
+                "Doanh thu khác": {
+                    "account_number": "5118",
+                    "account_type": "Income Account",
+                    "account_category": "TT133-B02-01 Doanh thu bán hàng và cung cấp dịch vụ"
+                }
+            },
+            "Doanh thu hoạt động tài chính": {
+                "account_number": "515",
+                "account_type": "Income Account",
+                "account_category": "TT133-B02-21 Doanh thu hoạt động tài chính"
+            },
+            "Thu nhập khác": {
+                "account_number": "711",
+                "account_type": "Income Account",
+                "account_category": "TT133-B02-31 Thu nhập khác"
+            }
+        },
+        "Chi phí": {
+            "root_type": "Expense",
+            "Mua hàng": {
+                "account_number": "611"
+            },
+            "Giá thành sản xuất": {
+                "account_number": "631"
+            },
+            "Giá vốn hàng bán": {
+                "account_number": "632",
+                "account_type": "Cost of Goods Sold",
+                "account_category": "TT133-B02-11 Giá vốn hàng bán"
+            },
+            "Chi phí tài chính": {
+                "account_number": "635",
+                "account_category": "TT133-B02-22 Chi phí tài chính"
+            },
+            "Chi phí quản lý kinh doanh": {
+                "account_number": "642",
+                "Chi phí bán hàng": {
+                    "account_number": "6421",
+                    "account_category": "TT133-B02-24 Chi phí quản lý kinh doanh"
+                },
+                "Chi phí quản lý doanh nghiệp": {
+                    "account_number": "6422",
+                    "account_type": "Depreciation",
+                    "account_category": "TT133-B02-24 Chi phí quản lý kinh doanh"
+                }
+            },
+            "Chi phí khác": {
+                "account_number": "811",
+                "account_category": "TT133-B02-32 Chi phí khác"
+            },
+            "Chi phí thuế thu nhập doanh nghiệp": {
+                "account_number": "821",
+                "account_category": "TT133-B02-51 Chi phí thuế thu nhập doanh nghiệp"
+            }
+        }
+    }
+}

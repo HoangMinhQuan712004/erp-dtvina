@@ -5,6 +5,7 @@ import type { AuditService } from '../audit/service.js';
 import type { DocumentType } from '../documents/registry.js';
 import { searchTextOf } from '../documents/search.js';
 import { COMPANY_ACCOUNT_FIELDS } from './constants.js';
+import { accountingFramework, type AccountingFramework } from './framework.js';
 import { REVALUATION_FREQUENCIES } from './fx-types.js';
 import { AccountingError } from './errors.js';
 import type { LedgerProbe } from './ledger.js';
@@ -31,6 +32,8 @@ export interface CompanyView {
   defaultCurrency: string;
   createChartOfAccountsBasedOn: string | null;
   chartOfAccounts: string | null;
+  /** The accounting regime, read from the chart the company loaded (framework.ts); read only. */
+  framework: AccountingFramework;
   defaultBankAccount: string | null;
   defaultCashAccount: string | null;
   defaultReceivableAccount: string | null;
@@ -103,7 +106,7 @@ export interface CompanyView {
 /** The logo is a small image in the row (about 300 KB as an image, a third more as text). */
 export const COMPANY_LOGO_MAX_CHARS = 420_000;
 
-export type CompanyInput = Partial<CompanyView>;
+export type CompanyInput = Partial<Omit<CompanyView, 'framework'>>;
 
 /**
  * The company's columns that name a catalog record, `[field, table, catalog]`: what saving checks and what a catalog record's
@@ -187,6 +190,7 @@ export function companyView(row: Record<string, unknown>): CompanyView {
     submitErrJv: flag(row.submitErrJv),
     taxId: text(row.taxId),
     chartOfAccounts: text(row.chartOfAccounts),
+    framework: accountingFramework(text(row.chartOfAccounts)),
     createChartOfAccountsBasedOn: text(row.createChartOfAccountsBasedOn),
     paymentTerms: text(row.paymentTerms),
     roleAllowedForFrozenEntries: text(row.roleAllowedForFrozenEntries),

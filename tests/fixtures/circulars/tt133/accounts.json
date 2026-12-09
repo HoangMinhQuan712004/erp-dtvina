@@ -898,5 +898,395 @@
       "level": 1,
       "parent": null
     }
-  ]
+  ],
+  "balanceMustBe": {
+    "note": "Tài khoản mà phần \"Kết cấu và nội dung phản ánh\" của thông tư chỉ ghi số dư một bên (không có câu \"có thể có số dư bên ...\"). Tài khoản có câu đó (131, 138, 331, 333, 334, 338, 421, 4112) KHÔNG nằm ở đây. Tài khoản 413 và các tài khoản doanh thu, chi phí, 911 \"không có số dư\" cuối kỳ: không đặt bên bắt buộc (giữa kỳ vẫn có số phát sinh hai bên).",
+    "rows": [
+      {
+        "number": "1111",
+        "side": "debit",
+        "parentAccount": "111",
+        "source": "Công báo số 1099 + 1100, tr. 47",
+        "text": "Tài khoản 111: Số dư bên Nợ: Các khoản tiền Việt Nam, ngoại tệ còn tồn quỹ tiền mặt tại thời điểm báo cáo."
+      },
+      {
+        "number": "1112",
+        "side": "debit",
+        "parentAccount": "111",
+        "source": "Công báo số 1099 + 1100, tr. 47",
+        "text": "Tài khoản 111: Số dư bên Nợ: Các khoản tiền Việt Nam, ngoại tệ còn tồn quỹ tiền mặt tại thời điểm báo cáo."
+      },
+      {
+        "number": "1121",
+        "side": "debit",
+        "parentAccount": "112",
+        "source": "Công báo số 1099 + 1100, tr. 48",
+        "text": "Tài khoản 112: Số dư bên Nợ: Số tiền Việt Nam, ngoại tệ hiện còn gửi tại ngân hàng tại thời điểm báo cáo."
+      },
+      {
+        "number": "1122",
+        "side": "debit",
+        "parentAccount": "112",
+        "source": "Công báo số 1099 + 1100, tr. 48",
+        "text": "Tài khoản 112: Số dư bên Nợ: Số tiền Việt Nam, ngoại tệ hiện còn gửi tại ngân hàng tại thời điểm báo cáo."
+      },
+      {
+        "number": "121",
+        "side": "debit",
+        "parentAccount": "121",
+        "source": "Công báo số 1099 + 1100, tr. 50",
+        "text": "Tài khoản 121: Số dư bên Nợ: Giá trị chứng khoán kinh doanh tại thời điểm báo cáo."
+      },
+      {
+        "number": "1281",
+        "side": "debit",
+        "parentAccount": "128",
+        "source": "Công báo số 1099 + 1100, tr. 51",
+        "text": "Tài khoản 128: Số dư bên Nợ: Giá trị các khoản đầu tư nắm giữ đến ngày đáo hạn hiện có tại thời điểm báo cáo."
+      },
+      {
+        "number": "1288",
+        "side": "debit",
+        "parentAccount": "128",
+        "source": "Công báo số 1099 + 1100, tr. 51",
+        "text": "Tài khoản 128: Số dư bên Nợ: Giá trị các khoản đầu tư nắm giữ đến ngày đáo hạn hiện có tại thời điểm báo cáo."
+      },
+      {
+        "number": "1331",
+        "side": "debit",
+        "parentAccount": "133",
+        "source": "Công báo số 1099 + 1100, tr. 55",
+        "text": "Tài khoản 133: Số dư bên Nợ: Số thuế GTGT đầu vào còn được khấu trừ, số thuế GTGT đầu vào được hoàn"
+      },
+      {
+        "number": "1332",
+        "side": "debit",
+        "parentAccount": "133",
+        "source": "Công báo số 1099 + 1100, tr. 55",
+        "text": "Tài khoản 133: Số dư bên Nợ: Số thuế GTGT đầu vào còn được khấu trừ, số thuế GTGT đầu vào được hoàn"
+      },
+      {
+        "number": "1361",
+        "side": "debit",
+        "parentAccount": "136",
+        "source": "Công báo số 1099 + 1100, tr. 57",
+        "text": "Tài khoản 136: Số dư bên Nợ: Số nợ còn phải thu ở các đơn vị nội bộ."
+      },
+      {
+        "number": "1368",
+        "side": "debit",
+        "parentAccount": "136",
+        "source": "Công báo số 1099 + 1100, tr. 57",
+        "text": "Tài khoản 136: Số dư bên Nợ: Số nợ còn phải thu ở các đơn vị nội bộ."
+      },
+      {
+        "number": "141",
+        "side": "debit",
+        "parentAccount": "141",
+        "source": "Công báo số 1099 + 1100, tr. 61",
+        "text": "Tài khoản 141: Số dư bên Nợ: Số tạm ứng chưa thanh toán."
+      },
+      {
+        "number": "151",
+        "side": "debit",
+        "parentAccount": "151",
+        "source": "Công báo số 1099 + 1100, tr. 66",
+        "text": "Tài khoản 151: Số dư bên Nợ: Trị giá hàng hóa, vật tư đã mua nhưng còn đang đi đường (chưa về nhập kho doanh nghiệp)."
+      },
+      {
+        "number": "152",
+        "side": "debit",
+        "parentAccount": "152",
+        "source": "Công báo số 1099 + 1100, tr. 68",
+        "text": "Tài khoản 152: Số dư bên Nợ: Trị giá thực tế của nguyên liệu, vật liệu tồn kho cuối kỳ."
+      },
+      {
+        "number": "153",
+        "side": "debit",
+        "parentAccount": "153",
+        "source": "Công báo số 1099 + 1100, tr. 70",
+        "text": "Tài khoản 153: Số dư bên Nợ: Trị giá thực tế của công cụ, dụng cụ tồn kho cuối kỳ."
+      },
+      {
+        "number": "154",
+        "side": "debit",
+        "parentAccount": "154",
+        "source": "Công báo số 1099 + 1100, tr. 78",
+        "text": "Tài khoản 154: Số dư bên Nợ: Chi phí sản xuất, kinh doanh còn dở dang cuối kỳ."
+      },
+      {
+        "number": "155",
+        "side": "debit",
+        "parentAccount": "155",
+        "source": "Công báo số 1099 + 1100, tr. 79",
+        "text": "Tài khoản 155: Số dư bên Nợ: Trị giá thực tế của thành phẩm tồn kho cuối kỳ."
+      },
+      {
+        "number": "156",
+        "side": "debit",
+        "parentAccount": "156",
+        "source": "Công báo số 1099 + 1100, tr. 82",
+        "text": "Tài khoản 156: Số dư bên Nợ: Giá gốc của hàng hóa tồn kho."
+      },
+      {
+        "number": "157",
+        "side": "debit",
+        "parentAccount": "157",
+        "source": "Công báo số 1099 + 1100, tr. 82",
+        "text": "Tài khoản 157: Số dư bên Nợ: Trị giá hàng hóa, thành phẩm đã gửi đi, dịch vụ đã cung cấp chưa được xác"
+      },
+      {
+        "number": "2111",
+        "side": "debit",
+        "parentAccount": "211",
+        "source": "Công báo số 1101 + 1102, tr. 9",
+        "text": "Tài khoản 211: Số dư bên Nợ: Nguyên giá TSCĐ hiện có cuối kỳ ở doanh nghiệp."
+      },
+      {
+        "number": "2112",
+        "side": "debit",
+        "parentAccount": "211",
+        "source": "Công báo số 1101 + 1102, tr. 9",
+        "text": "Tài khoản 211: Số dư bên Nợ: Nguyên giá TSCĐ hiện có cuối kỳ ở doanh nghiệp."
+      },
+      {
+        "number": "2113",
+        "side": "debit",
+        "parentAccount": "211",
+        "source": "Công báo số 1101 + 1102, tr. 9",
+        "text": "Tài khoản 211: Số dư bên Nợ: Nguyên giá TSCĐ hiện có cuối kỳ ở doanh nghiệp."
+      },
+      {
+        "number": "217",
+        "side": "debit",
+        "parentAccount": "217",
+        "source": "Công báo số 1101 + 1102, tr. 15",
+        "text": "Tài khoản 217: Số dư bên Nợ: Nguyên giá BĐSĐT hiện có cuối kỳ."
+      },
+      {
+        "number": "2281",
+        "side": "debit",
+        "parentAccount": "228",
+        "source": "Công báo số 1101 + 1102, tr. 18",
+        "text": "Tài khoản 228: Số dư bên Nợ: Số vốn góp liên doanh vào cơ sở kinh doanh đồng kiểm soát hiện còn cuối"
+      },
+      {
+        "number": "2288",
+        "side": "debit",
+        "parentAccount": "228",
+        "source": "Công báo số 1101 + 1102, tr. 18",
+        "text": "Tài khoản 228: Số dư bên Nợ: Số vốn góp liên doanh vào cơ sở kinh doanh đồng kiểm soát hiện còn cuối"
+      },
+      {
+        "number": "2411",
+        "side": "debit",
+        "parentAccount": "241",
+        "source": "Công báo số 1101 + 1102, tr. 29",
+        "text": "Tài khoản 241: Số dư Nợ: - Chi phí dự án đầu tư xây dựng và sửa chữa lớn TSCĐ, BĐSĐT dở dang;"
+      },
+      {
+        "number": "2412",
+        "side": "debit",
+        "parentAccount": "241",
+        "source": "Công báo số 1101 + 1102, tr. 29",
+        "text": "Tài khoản 241: Số dư Nợ: - Chi phí dự án đầu tư xây dựng và sửa chữa lớn TSCĐ, BĐSĐT dở dang;"
+      },
+      {
+        "number": "2413",
+        "side": "debit",
+        "parentAccount": "241",
+        "source": "Công báo số 1101 + 1102, tr. 29",
+        "text": "Tài khoản 241: Số dư Nợ: - Chi phí dự án đầu tư xây dựng và sửa chữa lớn TSCĐ, BĐSĐT dở dang;"
+      },
+      {
+        "number": "242",
+        "side": "debit",
+        "parentAccount": "242",
+        "source": "Công báo số 1101 + 1102, tr. 31",
+        "text": "Tài khoản 242: Số dư bên Nợ: Các khoản chi phí trả trước chưa tính vào chi phí sản xuất, kinh doanh trong kỳ."
+      },
+      {
+        "number": "419",
+        "side": "debit",
+        "parentAccount": "419",
+        "source": "Công báo số 1101 + 1102, tr. 58",
+        "text": "Tài khoản 419: Số dư bên Nợ: Trị giá thực tế cổ phiếu quỹ hiện đang do công ty nắm giữ."
+      },
+      {
+        "number": "2141",
+        "side": "credit",
+        "parentAccount": "214",
+        "source": "Công báo số 1101 + 1102, tr. 11",
+        "text": "Tài khoản 214: Số dư bên Có: Giá trị hao mòn luỹ kế của TSCĐ, BĐSĐT hiện có cuối kỳ ở doanh nghiệp."
+      },
+      {
+        "number": "2142",
+        "side": "credit",
+        "parentAccount": "214",
+        "source": "Công báo số 1101 + 1102, tr. 11",
+        "text": "Tài khoản 214: Số dư bên Có: Giá trị hao mòn luỹ kế của TSCĐ, BĐSĐT hiện có cuối kỳ ở doanh nghiệp."
+      },
+      {
+        "number": "2143",
+        "side": "credit",
+        "parentAccount": "214",
+        "source": "Công báo số 1101 + 1102, tr. 11",
+        "text": "Tài khoản 214: Số dư bên Có: Giá trị hao mòn luỹ kế của TSCĐ, BĐSĐT hiện có cuối kỳ ở doanh nghiệp."
+      },
+      {
+        "number": "2147",
+        "side": "credit",
+        "parentAccount": "214",
+        "source": "Công báo số 1101 + 1102, tr. 11",
+        "text": "Tài khoản 214: Số dư bên Có: Giá trị hao mòn luỹ kế của TSCĐ, BĐSĐT hiện có cuối kỳ ở doanh nghiệp."
+      },
+      {
+        "number": "2291",
+        "side": "credit",
+        "parentAccount": "229",
+        "source": "Công báo số 1101 + 1102, tr. 26",
+        "text": "Tài khoản 229: Số dư bên Có: Số dự phòng tổn thất tài sản hiện có cuối kỳ."
+      },
+      {
+        "number": "2292",
+        "side": "credit",
+        "parentAccount": "229",
+        "source": "Công báo số 1101 + 1102, tr. 26",
+        "text": "Tài khoản 229: Số dư bên Có: Số dự phòng tổn thất tài sản hiện có cuối kỳ."
+      },
+      {
+        "number": "2293",
+        "side": "credit",
+        "parentAccount": "229",
+        "source": "Công báo số 1101 + 1102, tr. 26",
+        "text": "Tài khoản 229: Số dư bên Có: Số dự phòng tổn thất tài sản hiện có cuối kỳ."
+      },
+      {
+        "number": "2294",
+        "side": "credit",
+        "parentAccount": "229",
+        "source": "Công báo số 1101 + 1102, tr. 26",
+        "text": "Tài khoản 229: Số dư bên Có: Số dự phòng tổn thất tài sản hiện có cuối kỳ."
+      },
+      {
+        "number": "335",
+        "side": "credit",
+        "parentAccount": "335",
+        "source": "Công báo số 1101 + 1102, tr. 39",
+        "text": "Tài khoản 335: Số dư bên Có: Chi phí phải trả đã tính vào chi phí sản xuất, kinh doanh nhưng thực tế chưa phát sinh."
+      },
+      {
+        "number": "3361",
+        "side": "credit",
+        "parentAccount": "336",
+        "source": "Công báo số 1101 + 1102, tr. 40",
+        "text": "Tài khoản 336: Số dư bên Có: Số tiền còn phải trả, phải nộp cho doanh nghiệp và các đơn vị trong nội bộ doanh nghiệp."
+      },
+      {
+        "number": "3368",
+        "side": "credit",
+        "parentAccount": "336",
+        "source": "Công báo số 1101 + 1102, tr. 40",
+        "text": "Tài khoản 336: Số dư bên Có: Số tiền còn phải trả, phải nộp cho doanh nghiệp và các đơn vị trong nội bộ doanh nghiệp."
+      },
+      {
+        "number": "3411",
+        "side": "credit",
+        "parentAccount": "341",
+        "source": "Công báo số 1101 + 1102, tr. 46",
+        "text": "Tài khoản 341: Số dư bên Có: Số dư vay, nợ thuê tài chính chưa đến hạn trả."
+      },
+      {
+        "number": "3412",
+        "side": "credit",
+        "parentAccount": "341",
+        "source": "Công báo số 1101 + 1102, tr. 46",
+        "text": "Tài khoản 341: Số dư bên Có: Số dư vay, nợ thuê tài chính chưa đến hạn trả."
+      },
+      {
+        "number": "3521",
+        "side": "credit",
+        "parentAccount": "352",
+        "source": "Công báo số 1101 + 1102, tr. 47",
+        "text": "Tài khoản 352: Số dư bên Có: Phản ánh số dự phòng phải trả hiện có cuối kỳ."
+      },
+      {
+        "number": "3522",
+        "side": "credit",
+        "parentAccount": "352",
+        "source": "Công báo số 1101 + 1102, tr. 47",
+        "text": "Tài khoản 352: Số dư bên Có: Phản ánh số dự phòng phải trả hiện có cuối kỳ."
+      },
+      {
+        "number": "3524",
+        "side": "credit",
+        "parentAccount": "352",
+        "source": "Công báo số 1101 + 1102, tr. 47",
+        "text": "Tài khoản 352: Số dư bên Có: Phản ánh số dự phòng phải trả hiện có cuối kỳ."
+      },
+      {
+        "number": "3531",
+        "side": "credit",
+        "parentAccount": "353",
+        "source": "Công báo số 1101 + 1102, tr. 49",
+        "text": "Tài khoản 353: Số dư bên Có: Số quỹ khen thưởng, quỹ phúc lợi hiện còn của doanh nghiệp."
+      },
+      {
+        "number": "3532",
+        "side": "credit",
+        "parentAccount": "353",
+        "source": "Công báo số 1101 + 1102, tr. 49",
+        "text": "Tài khoản 353: Số dư bên Có: Số quỹ khen thưởng, quỹ phúc lợi hiện còn của doanh nghiệp."
+      },
+      {
+        "number": "3533",
+        "side": "credit",
+        "parentAccount": "353",
+        "source": "Công báo số 1101 + 1102, tr. 49",
+        "text": "Tài khoản 353: Số dư bên Có: Số quỹ khen thưởng, quỹ phúc lợi hiện còn của doanh nghiệp."
+      },
+      {
+        "number": "3534",
+        "side": "credit",
+        "parentAccount": "353",
+        "source": "Công báo số 1101 + 1102, tr. 49",
+        "text": "Tài khoản 353: Số dư bên Có: Số quỹ khen thưởng, quỹ phúc lợi hiện còn của doanh nghiệp."
+      },
+      {
+        "number": "3561",
+        "side": "credit",
+        "parentAccount": "356",
+        "source": "Công báo số 1101 + 1102, tr. 50",
+        "text": "Tài khoản 356: Số dư bên Có: Số quỹ phát triển khoa học và công nghệ hiện còn của doanh nghiệp."
+      },
+      {
+        "number": "3562",
+        "side": "credit",
+        "parentAccount": "356",
+        "source": "Công báo số 1101 + 1102, tr. 50",
+        "text": "Tài khoản 356: Số dư bên Có: Số quỹ phát triển khoa học và công nghệ hiện còn của doanh nghiệp."
+      },
+      {
+        "number": "4111",
+        "side": "credit",
+        "parentAccount": "411",
+        "source": "Công báo số 1101 + 1102, tr. 52",
+        "text": "Tài khoản 411: Số dư bên Có: Vốn đầu tư của chủ sở hữu hiện có của doanh nghiệp. (4112 ghi \"có thể có số dư Có hoặc số dư Nợ\" nên không vào đây)"
+      },
+      {
+        "number": "4118",
+        "side": "credit",
+        "parentAccount": "411",
+        "source": "Công báo số 1101 + 1102, tr. 52",
+        "text": "Tài khoản 411: Số dư bên Có: Vốn đầu tư của chủ sở hữu hiện có của doanh nghiệp. (4112 ghi \"có thể có số dư Có hoặc số dư Nợ\" nên không vào đây)"
+      },
+      {
+        "number": "418",
+        "side": "credit",
+        "parentAccount": "418",
+        "source": "Công báo số 1101 + 1102, tr. 58",
+        "text": "Tài khoản 418: Số dư bên Có: Số quỹ thuộc vốn chủ sở hữu hiện có."
+      }
+    ]
+  }
 }

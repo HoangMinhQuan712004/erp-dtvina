@@ -1,0 +1,141 @@
+{
+  "_comment": "Mẫu thuế tạo cùng hệ thống tài khoản Thông tư 133/2016, theo cách setup_taxes_and_charges của ERPNext (taxes_setup.py): thuế bán trên tài khoản 33311, thuế mua được khấu trừ trên 1331. Số hiệu tài khoản thay cho tên tài khoản của ERPNext. Mẫu cùng tên đã có thì bỏ qua.",
+  "sales_tax_templates": [
+    {
+      "title": "Thuế GTGT 10%",
+      "taxes": [
+        {
+          "account_head": "33311",
+          "rate": 10,
+          "description": "Thuế GTGT 10%"
+        }
+      ]
+    }
+  ],
+  "purchase_tax_templates": [
+    {
+      "title": "Thuế GTGT được khấu trừ 10%",
+      "taxes": [
+        {
+          "account_head": "1331",
+          "rate": 10,
+          "description": "Thuế GTGT được khấu trừ 10%"
+        }
+      ]
+    }
+  ],
+  "item_tax_templates": [
+    {
+      "title": "Thuế GTGT 0%",
+      "vat_kind": "byRate",
+      "taxes": [
+        {
+          "tax_type": "33311",
+          "tax_rate": 0,
+          "not_applicable": false
+        },
+        {
+          "tax_type": "1331",
+          "tax_rate": 0,
+          "not_applicable": false
+        }
+      ]
+    },
+    {
+      "title": "Thuế GTGT 5%",
+      "vat_kind": "byRate",
+      "taxes": [
+        {
+          "tax_type": "33311",
+          "tax_rate": 5,
+          "not_applicable": false
+        },
+        {
+          "tax_type": "1331",
+          "tax_rate": 5,
+          "not_applicable": false
+        }
+      ]
+    },
+    {
+      "title": "Thuế GTGT 8%",
+      "vat_kind": "byRate",
+      "taxes": [
+        {
+          "tax_type": "33311",
+          "tax_rate": 8,
+          "not_applicable": false
+        },
+        {
+          "tax_type": "1331",
+          "tax_rate": 8,
+          "not_applicable": false
+        }
+      ]
+    },
+    {
+      "title": "Thuế GTGT 10%",
+      "vat_kind": "byRate",
+      "taxes": [
+        {
+          "tax_type": "33311",
+          "tax_rate": 10,
+          "not_applicable": false
+        },
+        {
+          "tax_type": "1331",
+          "tax_rate": 10,
+          "not_applicable": false
+        }
+      ]
+    },
+    {
+      "title": "Không chịu thuế GTGT",
+      "vat_kind": "exempt",
+      "taxes": [
+        {
+          "tax_type": "33311",
+          "tax_rate": 0,
+          "not_applicable": true
+        },
+        {
+          "tax_type": "1331",
+          "tax_rate": 0,
+          "not_applicable": true
+        }
+      ]
+    },
+    {
+      "title": "Không kê khai, tính nộp thuế GTGT",
+      "vat_kind": "notDeclared",
+      "taxes": [
+        {
+          "tax_type": "33311",
+          "tax_rate": 0,
+          "not_applicable": true
+        },
+        {
+          "tax_type": "1331",
+          "tax_rate": 0,
+          "not_applicable": true
+        }
+      ]
+    },
+    {
+      "title": "Không thuộc phạm vi chịu thuế GTGT",
+      "vat_kind": "outOfScope",
+      "taxes": [
+        {
+          "tax_type": "33311",
+          "tax_rate": 0,
+          "not_applicable": true
+        },
+        {
+          "tax_type": "1331",
+          "tax_rate": 0,
+          "not_applicable": true
+        }
+      ]
+    }
+  ]
+}
