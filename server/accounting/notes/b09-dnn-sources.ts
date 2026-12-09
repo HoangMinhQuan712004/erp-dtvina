@@ -94,7 +94,7 @@ export const B09_DNN_SOURCES: Readonly<Record<number, RowSource>> = {
   126: pair('asAt', closing(['3386', '3387', '3388'], 'credit')),
   127: manualRow(OVERDUE, 2),
   // V.10 Thuế và các khoản phải nộp nhà nước: one line for each tax account, the same four figures as IV.4 of B09-DNSN.
-  129: B09_DNSN_SOURCES[30]!,
+  129: B09_DNSN_SOURCES[30],
   // V.12 Dự phòng phải trả: 3521, 3522, 3524.
   140: pair('asAt', closing(['3521'], 'credit')),
   141: pair('asAt', closing(['3522'], 'credit')),
