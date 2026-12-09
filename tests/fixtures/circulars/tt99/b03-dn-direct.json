@@ -1,0 +1,490 @@
+{
+ "form": "B03-DN",
+ "formLine": "Mẫu số B 03 – DN",
+ "issuedLine": "(Kèm theo Thông tư số 99/2025/TT-BTC ngày 27 tháng 10 năm 2025 của Bộ trưởng Bộ Tài chính)",
+ "heading": "Báo cáo lưu chuyển tiền tệ năm",
+ "title": "BÁO CÁO LƯU CHUYỂN TIỀN TỆ",
+ "dateLine": "Kỳ kế toán từ ngày .... đến ngày .....",
+ "subtitle": "(Theo phương pháp trực tiếp) (*)",
+ "source": {
+  "documents": [
+   {
+    "title": "Thông tư số 99/2025/TT-BTC ngày 27 tháng 10 năm 2025 của Bộ trưởng Bộ Tài chính hướng dẫn chế độ kế toán doanh nghiệp (bản ký số của Bộ Tài chính, 30/10/2025, 778 trang, bản scan)",
+    "url": "https://einvoice.vn/FileUpload/images/File/dd667042-286c-40c7-b29b-e7744329f28f.pdf",
+    "retrieved": "2026-12-09",
+    "pages": "trang tệp PDF 611 đến 612 (Phụ lục IV tr. 10 đến 11); hướng dẫn lập: trang tệp 733-762"
+   },
+   {
+    "title": "Công báo số 1577 + 1578 ngày 16-11-2025, Thông tư 99/2025/TT-BTC (bản có lớp chữ, dùng để đối chiếu máy)",
+    "url": "https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2025/10/46529/59652-1-20251577-157899-2025-tt-btc.pdf",
+    "retrieved": "2026-12-09",
+    "pages": "mẫu báo cáo (trang 33 đến 39 của Công báo)"
+   },
+   {
+    "title": "Công báo số 1579 + 1580 ngày 16-11-2025, Thông tư 99/2025/TT-BTC (bản có lớp chữ, dùng để đối chiếu máy)",
+    "url": "https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2025/10/46529/59655-1-20251579-158099-2025-tt-btc.pdf",
+    "retrieved": "2026-12-09",
+    "pages": "hướng dẫn lập B01-DN, B02-DN (Phụ lục IV mục 2, phần B, C)"
+   },
+   {
+    "title": "Công báo số 1581 + 1582 ngày 16-11-2025, Thông tư 99/2025/TT-BTC (bản có lớp chữ, dùng để đối chiếu máy)",
+    "url": "https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2025/10/46529/59658-1-20251581-158299-2025-tt-btc.pdf",
+    "retrieved": "2026-12-09",
+    "pages": "hướng dẫn lập B02-DN (phần cuối), B03-DN (phần D)"
+   },
+   {
+    "title": "Trang Công báo của Thông tư 99/2025/TT-BTC (mục \"Văn bản sửa đổi bổ sung/đính chính\" ghi 0 văn bản)",
+    "url": "https://congbao.chinhphu.vn/van-ban/thong-tu-so-99-2025-tt-btc-46529.htm",
+    "retrieved": "2026-12-09"
+   }
+  ],
+  "verifiedAgainst": "Tên và mã số của từng dòng: chép bằng mắt từ ảnh trang PDF ký số của Bộ Tài chính (pdftoppm -r 100), rồi so bằng máy với lớp chữ của Công báo ngày 2026-12-09: mọi mã số và tên khớp từng chữ, trừ các khác biệt về chính tả/khoảng trắng đã ghi dưới đây (theo PDF ký số): \"luỹ\" (PDF) và \"lũy\" (Công báo) ở 223, 226, 229, 242 của B01; khoảng trắng quanh dấu phép tính trong tên dòng ((50 = 20+30+40) ở PDF, (50 = 20 + 30 + 40) ở Công báo; \"20 +21\" ở PDF, \"20 + 21\" ở Công báo cho B02 mã 30). Văn bản không có sửa đổi hay đính chính nào theo trang Công báo. \"howTo\" là đoạn hướng dẫn lập của từng chỉ tiêu (Phụ lục IV mục 2), chép bằng mắt từ ảnh PDF ký số ở 100 dpi rồi so bằng máy với lớp chữ Công báo: 904 câu, 894 khớp từng chữ; 10 câu lệch chỉ do bố cục công thức/phân số, khoảng trắng hoặc lỗi in của Công báo (\"chi tiêu\")."
+ },
+ "columns": [
+  "Chỉ tiêu",
+  "Mã số",
+  "Thuyết minh",
+  "Năm nay",
+  "Năm trước"
+ ],
+ "notes": [
+  "Ghi chú: Các chỉ tiêu không có số liệu thì doanh nghiệp không phải trình bày nhưng không được đánh lại \"Mã số\" chỉ tiêu."
+ ],
+ "generalGuidance": [
+  "D. Hướng dẫn lập và trình bày Báo cáo lưu chuyển tiền tệ (Mẫu số B03 - DN)\n1. Nguyên tắc lập và trình bày Báo cáo lưu chuyển tiền tệ\n1.1. Việc lập và trình bày báo cáo lưu chuyển tiền tệ hàng năm và các kỳ kế toán giữa niên độ phải tuân thủ các quy định của Chuẩn mực kế toán Việt Nam số 24 - Báo cáo lưu chuyển tiền tệ và Chuẩn mực kế toán Việt Nam số 27 - Báo cáo tài chính giữa niên độ. Phương pháp lập Báo cáo lưu chuyển tiền tệ được hướng dẫn cho các giao dịch phổ biến nhất, doanh nghiệp căn cứ bản chất từng giao dịch để trình bày các luồng tiền một cách phù hợp nếu chưa có hướng dẫn cụ thể trong Thông tư này. Các chỉ tiêu không có số liệu thì không phải trình bày, doanh nghiệp được đánh lại số thứ tự nhưng không được thay đổi mã số của các chỉ tiêu.\n1.2. Các khoản đầu tư ngắn hạn được coi là tương đương tiền trình bày trên Báo cáo lưu chuyển tiền tệ chỉ bao gồm các khoản đầu tư ngắn hạn có thời hạn thu hồi hoặc đáo hạn không quá 3 tháng, có khả năng chuyển đổi dễ dàng thành một lượng tiền xác định và không có rủi ro trong chuyển đổi thành tiền kể từ ngày mua khoản đầu tư đó tại thời điểm kết thúc kỳ kế toán. Ví dụ: kỳ phiếu ngân hàng, tín phiếu kho bạc,... có thời hạn thu hồi hoặc đáo hạn không quá 3 tháng kể từ ngày mua.\n1.3. Doanh nghiệp phải trình bày các luồng tiền trên Báo cáo lưu chuyển tiền tệ theo ba loại hoạt động: Hoạt động kinh doanh, hoạt động đầu tư và hoạt động tài chính theo quy định của Chuẩn mực kế toán Việt Nam số 24 - Báo cáo lưu chuyển tiền tệ.\n- Luồng tiền từ hoạt động kinh doanh là luồng tiền phát sinh từ các hoạt động tạo ra doanh thu chủ yếu của doanh nghiệp và các hoạt động khác không phải là các hoạt động đầu tư hay hoạt động tài chính;\n- Luồng tiền từ hoạt động đầu tư là luồng tiền phát sinh từ các hoạt động mua sắm, xây dựng, thanh lý, nhượng bán các tài sản dài hạn và các khoản đầu tư khác không được phân loại là các khoản tương đương tiền;\n- Luồng tiền từ hoạt động tài chính là luồng tiền phát sinh từ các hoạt động tạo ra các thay đổi về quy mô và kết cấu của vốn chủ sở hữu và vốn vay của doanh nghiệp.\n1.4. Doanh nghiệp được trình bày luồng tiền từ các hoạt động kinh doanh, hoạt động đầu tư và hoạt động tài chính theo cách thức phù hợp nhất với đặc điểm kinh doanh của doanh nghiệp.\n1.5. Các luồng tiền phát sinh từ các hoạt động kinh doanh, hoạt động đầu tư và hoạt động tài chính sau đây được báo cáo trên cơ sở thuần:\n- Thu tiền và chi trả tiền hộ khách hàng như tiền thuê thu hộ, chi hộ và trả lại cho chủ sở hữu tài sản;\n- Thu tiền và chi tiền đối với các khoản có vòng quay nhanh, thời gian đáo hạn ngắn như: Mua, bán ngoại tệ; Mua, bán các khoản đầu tư; Các khoản đi vay hoặc cho vay ngắn hạn khác có thời hạn thanh toán không quá 3 tháng.\n1.6. Các luồng tiền phát sinh từ các giao dịch bằng ngoại tệ phải được quy đổi ra đồng tiền chính thức sử dụng trong ghi sổ kế toán và lập Báo cáo tài chính theo tỷ giá hối đoái tại thời điểm phát sinh giao dịch.",
+  "1.7. Các giao dịch về đầu tư và tài chính không trực tiếp sử dụng tiền hay các khoản tương đương tiền không được trình bày trong Báo cáo lưu chuyển tiền tệ. Ví dụ:\n- Việc mua tài sản bằng cách nhận các khoản nợ liên quan trực tiếp hoặc thông qua nghiệp vụ cho thuê tài chính;\n- Việc mua một doanh nghiệp thông qua phát hành cổ phiếu;\n- Việc chuyển nợ vay và nợ thuê tài chính thành vốn chủ sở hữu.\n1.8. Các khoản mục tiền và tương đương tiền đầu kỳ và cuối kỳ, ảnh hưởng của thay đổi tỷ giá hối đoái quy đổi tiền và các khoản tương đương tiền bằng ngoại tệ hiện có cuối kỳ phải được trình bày thành các chỉ tiêu riêng biệt trên Báo cáo lưu chuyển tiền tệ để đối chiếu số liệu với các khoản mục tương ứng trên Báo cáo tình hình tài chính.\n1.9. Doanh nghiệp phải trình bày giá trị và lý do của các khoản tiền và tương đương tiền có số dư cuối kỳ lớn do doanh nghiệp nắm giữ nhưng không được sử dụng do có sự hạn chế của pháp luật hoặc các ràng buộc khác mà doanh nghiệp phải thực hiện.\n1.10. Trường hợp doanh nghiệp đi vay để thanh toán thẳng cho nhà thầu, người cung cấp hàng hóa, dịch vụ (tiền vay được chuyển thẳng từ bên cho vay sang nhà thầu, người cung cấp mà không chuyển qua tài khoản của doanh nghiệp) thì doanh nghiệp vẫn phải trình bày trên Báo cáo lưu chuyển tiền tệ, cụ thể:\n- Số tiền đi vay được trình bày là luồng tiền vào của hoạt động tài chính;\n- Số tiền trả cho người cung cấp hàng hóa, dịch vụ hoặc trả cho nhà thầu được trình bày là luồng tiền ra từ hoạt động kinh doanh hoặc hoạt động đầu tư tùy thuộc vào từng giao dịch.\n1.11. Trường hợp doanh nghiệp phát sinh khoản thanh toán bù trừ với cùng một đối tượng, việc trình bày báo cáo lưu chuyển tiền tệ được thực hiện theo nguyên tắc:\n- Nếu việc thanh toán bù trừ liên quan đến các giao dịch được phân loại trong cùng một luồng tiền thì được trình bày trên cơ sở thuần (ví dụ: trong giao dịch hàng đổi hàng không tương tự khi bù trừ tiền mua hàng tồn kho và tiền bán hàng tồn kho,...);\n- Nếu việc thanh toán bù trừ liên quan đến các giao dịch được phân loại trong các luồng tiền khác nhau thì doanh nghiệp không được trình bày trên cơ sở thuần mà phải trình bày riêng rẽ giá trị của từng giao dịch (Ví dụ bù trừ tiền bán hàng phải thu với khoản đi vay,...).\n1.12. Đối với luồng tiền từ giao dịch mua, bán lại trái phiếu chính phủ và các giao dịch REPO chứng khoán: Bên bán trình bày là luồng tiền từ hoạt động tài chính; Bên mua trình bày là luồng tiền từ hoạt động đầu tư.",
+  "2. Cơ sở lập Báo cáo lưu chuyển tiền tệ\nViệc lập Báo cáo lưu chuyển tiền tệ được căn cứ vào:\n- Báo cáo tình hình tài chính;\n- Báo cáo kết quả hoạt động kinh doanh;\n- Bản thuyết minh Báo cáo tài chính;\n- Báo cáo lưu chuyển tiền tệ kỳ trước;\n- Các tài liệu kế toán khác, như: Sổ kế toán tổng hợp, sổ kế toán chi tiết các tài khoản \"Tiền mặt\", \"Tiền gửi không kỳ hạn\", \"Tiền đang chuyển\"; Sổ kế toán tổng hợp và sổ kế toán chi tiết của các tài khoản liên quan khác, bảng tính và phân bổ khấu hao TSCĐ và các tài liệu kế toán chi tiết khác,...",
+  "3. Yêu cầu về mở và ghi sổ kế toán phục vụ lập Báo cáo lưu chuyển tiền tệ\n- Sổ kế toán chi tiết các tài khoản phải thu, phải trả, hàng tồn kho phải được theo dõi chi tiết cho từng giao dịch để có thể trình bày luồng tiền thu hồi hoặc thanh toán theo 3 loại hoạt động: Hoạt động kinh doanh, hoạt động đầu tư và hoạt động tài chính. Ví dụ: Khoản tiền trả nợ cho nhà thầu liên quan đến hoạt động XDCB được phân loại là luồng tiền từ hoạt động đầu tư, khoản tiền trả nợ người cung cấp hàng hóa dịch vụ cho sản xuất, kinh doanh được phân loại là luồng tiền từ hoạt động kinh doanh.\n- Đối với sổ kế toán chi tiết các tài khoản phản ánh tiền phải được chi tiết để theo dõi các luồng tiền thu và chi liên quan đến 3 loại hoạt động: Hoạt động kinh doanh, hoạt động đầu tư và hoạt động tài chính làm căn cứ tổng hợp khi lập Báo cáo lưu chuyển tiền tệ. Ví dụ, đối với khoản tiền trả ngân hàng về gốc và lãi vay, doanh nghiệp phải phản ánh riêng số tiền trả lãi vay là luồng tiền từ hoạt động kinh doanh hoặc đầu tư và số tiền trả gốc vay là luồng tiền từ hoạt động tài chính.\n- Tại thời điểm cuối niên độ kế toán, khi lập Báo cáo lưu chuyển tiền tệ, doanh nghiệp phải xác định các khoản đầu tư ngắn hạn có thời hạn thu hồi hoặc đáo hạn không quá 3 tháng kể từ ngày mua thỏa mãn định nghĩa được coi là tương đương tiền phù hợp với quy định của Chuẩn mực \"Báo cáo lưu chuyển tiền tệ\" để loại trừ ra khỏi luồng tiền từ hoạt động đầu tư. Giá trị của các khoản tương đương tiền được cộng (+) vào chỉ tiêu \"Tiền và các khoản tương đương tiền cuối kỳ\" trên Báo cáo lưu chuyển tiền tệ.",
+  "4. Phương pháp lập Báo cáo lưu chuyển tiền tệ năm\n4.1. Lập báo cáo các chỉ tiêu luồng tiền từ hoạt động kinh doanh\nLuồng tiền từ hoạt động kinh doanh phản ánh các luồng tiền vào và luồng tiền ra liên quan đến hoạt động sản xuất, kinh doanh trong kỳ, bao gồm cả luồng tiền liên quan đến chứng khoán nắm giữ vì mục đích kinh doanh.\nLuồng tiền từ hoạt động kinh doanh được lập theo một trong hai phương pháp: Phương pháp trực tiếp hoặc phương pháp gián tiếp.\n4.1.1. Lập báo cáo các chỉ tiêu luồng tiền từ hoạt động kinh doanh theo phương pháp trực tiếp (Xem Mẫu số B 03-DN)\na) Nguyên tắc lập:\nTheo phương pháp trực tiếp, các luồng tiền vào và luồng tiền ra từ hoạt động kinh doanh được xác định và trình bày trong Báo cáo lưu chuyển tiền tệ bằng cách phân tích và tổng hợp trực tiếp các khoản tiền thu vào và chi ra theo từng nội dung thu, chi từ các sổ kế toán tổng hợp và chi tiết của doanh nghiệp.\nb) Phương pháp lập các chỉ tiêu cụ thể",
+  "4.2. Lập báo cáo các chỉ tiêu luồng tiền từ hoạt động đầu tư\na) Nguyên tắc lập:\n- Luồng tiền từ hoạt động đầu tư được lập và trình bày trên Báo cáo lưu chuyển tiền tệ một cách riêng biệt các luồng tiền vào và các luồng tiền ra, trừ trường hợp các luồng tiền được báo cáo trên cơ sở thuần đề cập trong đoạn 18 của Chuẩn mực kế toán Việt Nam số 24 - Báo cáo lưu chuyển tiền tệ.\n- Luồng tiền từ hoạt động đầu tư được lập theo phương pháp trực tiếp hoặc trực tiếp có điều chỉnh.\n+ Theo phương pháp trực tiếp, các luồng tiền vào, ra trong kỳ từ hoạt động đầu tư được xác định bằng cách phân tích và tổng hợp trực tiếp các khoản tiền thu vào và chi ra theo từng nội dung thu, chi từ các ghi chép kế toán của doanh nghiệp.\n+ Theo phương pháp trực tiếp có điều chỉnh, các luồng tiền vào và ra trong kỳ được xác định bằng số chênh lệch giữa số dư cuối kỳ và số dư đầu kỳ của các khoản mục trên Báo cáo tình hình tài chính có liên quan sau đó điều chỉnh cho ảnh hưởng của các khoản mục phi tiền tệ.\n+ Phụ lục này hướng dẫn lập luồng tiền từ hoạt động đầu tư theo phương pháp trực tiếp. Trường hợp lập theo phương pháp trực tiếp có điều chỉnh, doanh nghiệp vận dụng phương pháp lập Báo cáo lưu chuyển tiền tệ hợp nhất được quy định tại Thông tư số 202/2014/TT-BTC ngày 22/12/2014 của Bộ Tài chính hướng dẫn phương pháp lập và trình bày Báo cáo tài chính hợp nhất và các văn bản sửa đổi, bổ sung, thay thế (nếu có) để thực hiện.\nb) Phương pháp lập các chỉ tiêu cụ thể theo phương pháp trực tiếp (Xem Mẫu số B03-DN)",
+  "4.3. Lập báo cáo các chỉ tiêu luồng tiền từ hoạt động tài chính\na. Nguyên tắc lập:\n- Luồng tiền từ hoạt động tài chính được lập và trình bày trên Báo cáo lưu chuyển tiền tệ một cách riêng biệt các luồng tiền vào và các luồng tiền ra, trừ trường hợp các luồng tiền được báo cáo trên cơ sở thuần được đề cập trong Chuẩn mực kế toán Việt Nam số 24 - Báo cáo lưu chuyển tiền tệ.\n- Luồng tiền từ hoạt động tài chính được lập theo phương pháp trực tiếp hoặc trực tiếp có điều chỉnh.\n+ Theo phương pháp trực tiếp, các luồng tiền vào và ra trong kỳ từ hoạt động tài chính được xác định bằng cách phân tích và tổng hợp trực tiếp các khoản tiền thu vào và chi ra theo từng nội dung thu, chi từ các ghi chép kế toán của doanh nghiệp.\n+ Theo phương pháp trực tiếp có điều chỉnh, các luồng tiền vào và ra trong kỳ được xác định bằng số chênh lệch giữa số dư cuối kỳ và số dư đầu kỳ của các khoản mục trên Báo cáo tình hình tài chính có liên quan sau đó điều chỉnh cho ảnh hưởng của các khoản mục phi tiền tệ.\n+ Thông tư này hướng dẫn lập luồng tiền từ hoạt động tài chính theo phương pháp trực tiếp. Trường hợp lập theo phương pháp trực tiếp có điều chỉnh, doanh nghiệp vận dụng phương pháp lập Báo cáo lưu chuyển tiền tệ hợp nhất được quy định tại Thông tư số 202/2014/TT-BTC ngày 22/12/2014 của Bộ Tài chính hướng dẫn phương pháp lập và trình bày Báo cáo tài chính hợp nhất và các văn bản sửa đổi, bổ sung, thay thế (nếu có) để thực hiện.\nb. Phương pháp lập các chỉ tiêu cụ thể theo phương pháp trực tiếp (Xem Mẫu số B03-DN)",
+  "4.4. Tổng hợp các luồng tiền trong kỳ (Xem Mẫu số B03-DN)"
+ ],
+ "rows": [
+  {
+   "order": 1,
+   "code": null,
+   "name": "I. Lưu chuyển tiền từ hoạt động kinh doanh",
+   "note": null,
+   "pdfPage": 611,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": null
+  },
+  {
+   "order": 2,
+   "code": "01",
+   "name": "1. Tiền thu từ bán hàng, cung cấp dịch vụ và doanh thu khác",
+   "note": null,
+   "pdfPage": 611,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã thu (tổng giá thanh toán) trong kỳ do bán hàng hóa, sản phẩm, cung cấp dịch vụ, tiền bản quyền, phí, hoa hồng và các khoản doanh thu khác (bao gồm cả thu về bán thành phẩm và hàng hóa bất động sản, thu về cho thuê BĐSĐT & cho thuê TSCĐ, bán chứng khoán kinh doanh,...), kể cả các khoản tiền đã thu từ các khoản nợ phải thu liên quan đến các giao dịch bán hàng hóa, cung cấp dịch vụ và doanh thu khác phát sinh từ các kỳ trước nhưng kỳ này mới thu được tiền và số tiền ứng trước của người mua hàng hóa, dịch vụ.\nChỉ tiêu này không bao gồm các khoản tiền thu từ thanh lý, nhượng bán TSCĐ, BĐSĐT (kể cả BĐSĐT nắm giữ để cho thuê và BĐSĐT nắm giữ chờ tăng giá), tiền thu hồi các khoản cho vay, góp vốn đầu tư vào đơn vị khác, cổ tức và lợi nhuận được chia và các khoản tiền thu khác được phân loại là luồng tiền từ hoạt động đầu tư; Các khoản tiền thu được do đi vay, nhận vốn góp của chủ sở hữu và các khoản tiền thu khác được phân loại là luồng tiền từ hoạt động tài chính.\nSố liệu để ghi vào chỉ tiêu này được lấy từ sổ kế toán các Tài khoản 111 – Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn (phần thu tiền), sổ kế toán các tài khoản phải thu (chi tiết tiền thu từ bán hàng, cung cấp dịch vụ chuyển trả ngay các khoản nợ phải trả), sau khi đối chiếu với sổ kế toán các Tài khoản 511 – Doanh thu bán hàng và cung cấp dịch vụ, Tài khoản 131 - Phải thu của khách hàng (chi tiết các khoản doanh thu bán hàng, cung cấp dịch vụ đã thực hiện thu tiền ngay, số tiền thu hồi các khoản phải thu hoặc thu tiền ứng trước trong kỳ,...) hoặc các Tài khoản 515 - Doanh thu hoạt động tài chính, Tài khoản 121 – Chứng khoán kinh doanh (chi tiết số tiền thu từ bán chứng khoán kinh doanh).",
+   "howToPdfPages": [
+    737,
+    738
+   ]
+  },
+  {
+   "order": 3,
+   "code": "02",
+   "name": "2. Tiền chi trả cho người cung cấp hàng hóa và dịch vụ",
+   "note": null,
+   "pdfPage": 611,
+   "bold": false,
+   "italic": false,
+   "negative": true,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã trả trong kỳ do mua hàng hóa, dịch vụ, thanh toán các khoản chi phí phục vụ cho sản xuất, kinh doanh, kể cả số tiền chi mua chứng khoán kinh doanh và số tiền đã thanh toán các khoản nợ phải trả hoặc ứng trước cho người bán hàng hóa, cung cấp dịch vụ liên quan đến hoạt động sản xuất, kinh doanh.\nChỉ tiêu này không bao gồm các khoản tiền chi để mua sắm, đầu tư xây dựng TSCĐ, BĐSĐT (kể cả chi mua nguyên vật liệu để sử dụng cho XDCB), tiền chi cho vay, góp vốn đầu tư vào đơn vị khác và các khoản tiền chi khác được phân loại là luồng tiền từ hoạt động đầu tư; Các khoản tiền chi trả nợ gốc vay, trả lại vốn góp cho chủ sở hữu, cổ tức và lợi nhuận đã trả cho chủ sở hữu và các khoản tiền chi khác được phân loại là luồng tiền từ hoạt động tài chính.\nSố liệu để ghi vào chỉ tiêu này được lấy từ sổ kế toán các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn (phần chi tiền), sổ kế toán các tài khoản phải thu và đi vay (chi tiết tiền đi vay nhận được hoặc thu nợ phải thu chuyển trả ngay các khoản nợ phải trả), sau khi đối chiếu với sổ kế toán các Tài khoản 331 - Phải trả cho người bán, các Tài khoản phản ánh hàng tồn kho. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).",
+   "howToPdfPages": [
+    738,
+    739
+   ]
+  },
+  {
+   "order": 4,
+   "code": "03",
+   "name": "3. Tiền chi trả cho người lao động",
+   "note": null,
+   "pdfPage": 611,
+   "bold": false,
+   "italic": false,
+   "negative": true,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã trả cho người lao động trong kỳ báo cáo về tiền lương, tiền công, phụ cấp, tiền thưởng,... do doanh nghiệp đã thanh toán hoặc tạm ứng.\nSố liệu để ghi vào chỉ tiêu này được lấy từ sổ kế toán các Tài khoản 111 – Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn (chi tiết tiền trả cho người lao động), sau khi đối chiếu với sổ kế toán Tài khoản 334 - Phải trả người lao động (chi tiết số đã trả bằng tiền) trong kỳ báo cáo. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).",
+   "howToPdfPages": [
+    739
+   ]
+  },
+  {
+   "order": 5,
+   "code": "04",
+   "name": "4. Chi phí đi vay đã trả",
+   "note": null,
+   "pdfPage": 611,
+   "bold": false,
+   "italic": false,
+   "negative": true,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số chi phí đi vay đã trả trong kỳ báo cáo, bao gồm tiền chi phí đi vay phát sinh trong kỳ và trả ngay kỳ này, tiền lãi vay phải trả của các kỳ trước đã trả trong kỳ này, chi phí đi vay trả trước trong kỳ này.\nChỉ tiêu này không bao gồm số chi phí đi vay đã trả trong kỳ được vốn hóa vào giá trị các tài sản dở dang được phân loại là luồng tiền từ hoạt động đầu tư. Trường hợp số chi phí đi vay đã trả trong kỳ vừa được vốn hóa, vừa được tính vào chi phí tài chính thì doanh nghiệp căn cứ tỷ lệ vốn hóa lãi vay áp dụng cho kỳ báo cáo theo quy định của Chuẩn mực kế toán Việt Nam số 16 - Chi phí đi vay để xác định số chi phí đi vay đã trả của luồng tiền từ hoạt động kinh doanh và luồng tiền hoạt động đầu tư.\nSố liệu để ghi vào chỉ tiêu này được lấy từ sổ kế toán các Tài khoản 111 – Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, Tài khoản 113 - Tiền đang chuyển (chi tiết tiền chi trả chi phí đi vay); sổ kế toán các tài khoản phải thu (chi tiết tiền trả chi phí đi vay từ tiền thu các khoản phải thu) trong kỳ báo cáo, sau khi đối chiếu với sổ kế toán Tài khoản 335 - Chi phí phải trả, Tài khoản 635 – Chi phí tài chính, Tài khoản 341 - Vay và nợ thuê tài chính và các Tài khoản liên quan khác. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).",
+   "howToPdfPages": [
+    739,
+    740
+   ]
+  },
+  {
+   "order": 6,
+   "code": "05",
+   "name": "5. Thuế thu nhập doanh nghiệp đã nộp",
+   "note": null,
+   "pdfPage": 611,
+   "bold": false,
+   "italic": false,
+   "negative": true,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã nộp thuế TNDN cho Nhà nước trong kỳ báo cáo, bao gồm số tiền thuế TNDN đã nộp của kỳ này, số thuế TNDN còn nợ từ các kỳ trước đã nộp trong kỳ này và số thuế TNDN nộp trước (nếu có).\nSố liệu để ghi vào chỉ tiêu này được lấy từ sổ kế toán các Tài khoản 111 – Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, Tài khoản 113 - Tiền đang chuyển (chi tiết tiền nộp thuế TNDN), sau khi đối chiếu với sổ kế toán Tài khoản 3334 - Thuế thu nhập doanh nghiệp. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).",
+   "howToPdfPages": [
+    740
+   ]
+  },
+  {
+   "order": 7,
+   "code": "06",
+   "name": "6. Tiền thu khác từ hoạt động kinh doanh",
+   "note": null,
+   "pdfPage": 611,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã thu từ các khoản khác từ hoạt động kinh doanh, ngoài khoản tiền thu được phản ánh ở Mã số 01, như: Tiền thu từ khoản thu nhập khác (tiền thu về được bồi thường, được phạt, tiền thưởng và các khoản tiền thu khác,...); Tiền đã thu do được hoàn thuế; Tiền thu được do nhận ký quỹ, ký cược; Tiền thu hồi các khoản đưa đi ký quỹ, ký cược; Tiền được các tổ chức, cá nhân bên ngoài thưởng, hỗ trợ; Tiền nhận được ghi tăng các quỹ do cấp trên cấp hoặc cấp dưới nộp,...;\nSố liệu để ghi vào chỉ tiêu này lấy từ số thu trên sổ kế toán các Tài khoản 111 – Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn sau khi đối chiếu với sổ kế toán các Tài khoản 711- Thu nhập khác, Tài khoản 133 – Thuế GTGT được khấu trừ, Tài khoản 1383 - Thuế TTĐB của hàng nhập khẩu, Tài khoản 141 – Tạm ứng, Tài khoản 244 - Ký quỹ, ký cược, Tài khoản 333 – Thuế và các khoản phải nộp Nhà nước và số kế toán các tài khoản khác có liên quan trong kỳ báo cáo.",
+   "howToPdfPages": [
+    740,
+    741
+   ]
+  },
+  {
+   "order": 8,
+   "code": "07",
+   "name": "7. Tiền chi khác cho hoạt động kinh doanh",
+   "note": null,
+   "pdfPage": 611,
+   "bold": false,
+   "italic": false,
+   "negative": true,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã chi cho các khoản khác, ngoài các khoản tiền chi liên quan đến hoạt động sản xuất, kinh doanh trong kỳ báo cáo được phản ánh ở Mã số 02, 03, 04, 05, như: Tiền chi bồi thường, bị phạt và các khoản chi phí khác; Tiền nộp các loại thuế (không bao gồm thuế TNDN); Tiền nộp các loại phí, lệ phí, tiền thuê đất trả hàng năm; Tiền nộp các khoản BHXH, BHYT, BHTN, KPCĐ; Tiền chi đưa đi ký quỹ, ký cược; Tiền trả lại các khoản nhận ký quỹ, ký cược; Tiền chi trực tiếp bằng nguồn dự phòng phải trả; Tiền chi trực tiếp từ quỹ khen thưởng, phúc lợi; Tiền chi trực tiếp từ các quỹ khác thuộc vốn chủ sở hữu;...\nSố liệu để ghi vào chỉ tiêu này lấy từ số chi trên sổ kế toán các Tài khoản 111 – Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, Tài khoản 113 - Tiền đang chuyển trong kỳ báo cáo, sau khi đối chiếu với sổ kế toán các Tài khoản 811 - Chi phí khác, Tài khoản 244 - Ký quỹ, ký cược, Tài khoản 333 - Thuế và các khoản phải nộp Nhà nước, Tài khoản 338 - Phải trả, phải nộp khác, Tài khoản 344 - Nhận ký quỹ, ký cược, Tài khoản 352 - Dự phòng phải trả, Tài khoản 353 - Quỹ khen thưởng, phúc lợi, Tài khoản 356 - Quỹ phát triển khoa học và công nghệ và các Tài khoản liên quan khác. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).\"",
+   "howToPdfPages": [
+    741
+   ]
+  },
+  {
+   "order": 9,
+   "code": "20",
+   "name": "Lưu chuyển tiền thuần từ hoạt động kinh doanh",
+   "note": null,
+   "pdfPage": 611,
+   "bold": true,
+   "italic": true,
+   "negative": false,
+   "howTo": "Chỉ tiêu \"Lưu chuyển tiền thuần từ hoạt động kinh doanh\" phản ánh chênh lệch giữa tổng số tiền thu vào với tổng số tiền chi ra từ hoạt động kinh doanh trong kỳ báo cáo. Số liệu để ghi vào chỉ tiêu này được tính bằng tổng cộng số liệu các chỉ tiêu từ Mã số 01 đến Mã số 07. Nếu số liệu chỉ tiêu này là số âm thì ghi trong ngoặc đơn (...).\nMã số 20 = Mã số 01 + Mã số 02 + Mã số 03 + Mã số 04 + Mã số 05 + Mã số 06 + Mã số 07",
+   "howToPdfPages": [
+    741,
+    742
+   ]
+  },
+  {
+   "order": 10,
+   "code": null,
+   "name": "II. Lưu chuyển tiền từ hoạt động đầu tư",
+   "note": null,
+   "pdfPage": 611,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": null
+  },
+  {
+   "order": 11,
+   "code": "21",
+   "name": "1. Tiền chi để mua sắm, xây dựng TSCĐ và các tài sản dài hạn khác",
+   "note": null,
+   "pdfPage": 611,
+   "bold": false,
+   "italic": false,
+   "negative": true,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã thực chi để mua sắm, xây dựng TSCĐ hữu hình, TSCĐ vô hình, BĐSĐT, tiền thuê đất trả tiền một lần không đủ tiêu chuẩn ghi nhận là TSCĐ vô hình, tiền chi cho giai đoạn triển khai đã được vốn hóa thành TSCĐ vô hình, tiền chi cho hoạt động đầu tư xây dựng dở dang TSCĐ, BĐSĐT trong kỳ báo cáo. Chi phí sản xuất thử sau khi bù trừ với số tiền thu từ bán sản phẩm sản xuất thử của TSCĐ hình thành từ hoạt động XDCB được cộng vào chỉ tiêu này (nếu chi lớn hơn thu) hoặc trừ vào chỉ tiêu này (nếu chi nhỏ hơn thu).\nChỉ tiêu này phản ánh cả số tiền đã thực trả để mua nguyên vật liệu, tài sản, sử dụng cho XDCB nhưng đến cuối kỳ chưa xuất dùng cho hoạt động đầu tư XDCB; Số tiền đã ứng trước cho nhà thầu XDCB nhưng chưa nghiệm thu khối lượng; Số tiền đã trả để trả nợ người bán trong kỳ liên quan trực tiếp tới việc mua sắm, đầu tư XDCB.\nTrường hợp mua nguyên vật liệu, tài sản sử dụng chung cho cả mục đích sản xuất, kinh doanh và đầu tư XDCB nhưng cuối kỳ chưa xác định được giá trị nguyên vật liệu, tài sản sẽ sử dụng cho hoạt động đầu tư XDCB hay hoạt động sản xuất, kinh doanh thì số tiền đã trả không phản ánh vào chỉ tiêu này mà phản ánh ở luồng tiền từ hoạt động kinh doanh.\nChỉ tiêu này không bao gồm số nhận nợ thuê tài chính, giá trị tài sản phi tiền tệ khác dùng để thanh toán khi mua sắm TSCĐ, BĐSĐT, XDCB hoặc giá trị TSCĐ, BĐSĐT, XDCB tăng trong kỳ nhưng chưa được trả bằng tiền.\nSố liệu để ghi vào chỉ tiêu này căn cứ vào sổ kế toán các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, Tài khoản 113 - Tiền đang chuyển (chi tiết số tiền chi mua sắm, xây dựng TSCĐ và các tài sản dài hạn khác, kể cả chi phí đi vay đã trả được vốn hóa), sổ kế toán các tài khoản phải thu (chi tiết tiền thu nợ chuyển trả ngay cho hoạt động mua sắm, XDCB), sổ kế toán Tài khoản 3411 - Các khoản đi vay (chi tiết số tiền vay nhận được chuyển trả ngay cho người bán), sổ kế toán Tài khoản 331 - Phải trả cho người bán (chi tiết khoản ứng trước hoặc trả nợ cho nhà thầu XDCB, trả nợ cho người bán TSCĐ, BĐSĐT), sau khi đối chiếu với sổ kế toán các Tài khoản 211 - Tài sản cố định hữu hình, Tài khoản 213 - Tài sản cố định vô hình, Tài khoản 217 - Bất động sản đầu tư, Tài khoản 241 - Xây dựng cơ bản dở dang, Tài khoản 242 - Chi phí chờ phân bổ trong kỳ báo cáo. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).",
+   "howToPdfPages": [
+    752,
+    753
+   ]
+  },
+  {
+   "order": 12,
+   "code": "22",
+   "name": "2. Tiền thu từ thanh lý, nhượng bán TSCĐ và các tài sản dài hạn khác",
+   "note": null,
+   "pdfPage": 611,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào số tiền thuần đã thu từ việc thanh lý, nhượng bán TSCĐ hữu hình, TSCĐ vô hình, BĐSĐT (bao gồm BĐSĐT nắm giữ để cho thuê hoặc chờ tăng giá) trong kỳ báo cáo, kể cả số tiền thu hồi các khoản nợ phải thu liên quan trực tiếp tới việc thanh lý, nhượng bán TSCĐ và tài sản dài hạn khác.\nChỉ tiêu này không bao gồm số thu bằng tài sản phi tiền tệ hoặc số tiền phải thu nhưng chưa thu được trong kỳ báo cáo từ việc thanh lý nhượng bán TSCĐ, BĐSĐT và tài sản dài hạn khác; Không bao gồm các khoản chi phí phi tiền tệ liên quan đến hoạt động thanh lý nhượng bán TSCĐ, BĐSĐT và giá trị còn lại của TSCĐ, BĐSĐT do đem đi góp vốn liên doanh, liên kết hoặc các khoản tổn thất.\nSố liệu để ghi vào chỉ tiêu này là chênh lệch giữa số tiền thu và số tiền chi cho việc thanh lý, nhượng bán TSCĐ, BĐSĐT và các tài sản dài hạn khác. Số tiền thu được lấy từ sổ kế toán các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, Tài khoản 113 - Tiền đang chuyển, sau khi đối chiếu với sổ kế toán các Tài khoản 511 - Doanh thu bán hàng và cung cấp dịch vụ, Tài khoản 711 - Thu nhập khác, Tài khoản 131 - Phải thu của khách hàng (chi tiết tiền thu thanh lý, nhượng bán TSCĐ, BĐSĐT và các tài sản dài hạn khác) trong kỳ báo cáo. Số tiền chi được lấy từ sổ kế toán các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, Tài khoản 113 - Tiền đang chuyển, sau khi đối chiếu với sổ kế toán các Tài khoản 811 - Chi phí khác, Tài khoản 632 – Giá vốn hàng bán (Chi tiết chi về thanh lý, nhượng bán TSCĐ, BĐSĐT) trong kỳ báo cáo. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...) nếu số tiền thực thu nhỏ hơn số tiền thực chi.",
+   "howToPdfPages": [
+    753,
+    754
+   ]
+  },
+  {
+   "order": 13,
+   "code": "23",
+   "name": "3. Tiền chi cho vay, mua các công cụ nợ của đơn vị khác",
+   "note": null,
+   "pdfPage": 611,
+   "bold": false,
+   "italic": false,
+   "negative": true,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã gửi vào ngân hàng có kỳ hạn trên 3 tháng, tiền đã chi cho bên khác vay, tiền chi của bên mua trong giao dịch mua bán lại trái phiếu Chính phủ và REPO chứng khoán, chi mua các công cụ nợ của đơn vị khác (trái phiếu, thương phiếu, cổ phiếu ưu đãi phân loại là nợ phải trả,...) vì mục đích đầu tư nắm giữ đến ngày đáo hạn trong kỳ báo cáo.\nChỉ tiêu này không bao gồm tiền chi mua các công cụ nợ được coi là các khoản tương đương tiền và mua các công cụ nợ nắm giữ vì mục đích kinh doanh (kiếm lời từ chênh lệch giá mua, bán); Các khoản cho vay, mua các công cụ nợ đã trả bằng tài sản phi tiền tệ hoặc đảo nợ.\nSố liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, Tài khoản 113 - Tiền đang chuyển, sau khi đối chiếu với sổ kế toán Tài khoản 128 - Đầu tư nắm giữ đến ngày đáo hạn, Tài khoản 171 - Giao dịch mua bán lại trái phiếu chính phủ trong kỳ báo cáo. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).",
+   "howToPdfPages": [
+    754,
+    755
+   ]
+  },
+  {
+   "order": 14,
+   "code": "24",
+   "name": "4. Tiền thu hồi cho vay, bán lại các công cụ nợ của đơn vị khác",
+   "note": null,
+   "pdfPage": 611,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã thu từ việc rút tiền gửi ngân hàng có kỳ hạn trên 3 tháng; Tiền thu của bên mua trong giao dịch mua bán lại trái phiếu Chính phủ và REPO chứng khoán; Tiền thu hồi lại gốc đã cho vay, gốc trái phiếu, cổ phiếu ưu đãi được phân loại là nợ phải trả và các công cụ nợ của đơn vị khác trong kỳ báo cáo.\nChỉ tiêu này không bao gồm tiền thu từ bán các công cụ nợ được coi là các khoản tương đương tiền và bán các công cụ nợ được phân loại là chứng khoán kinh doanh; Không bao gồm các khoản thu hồi bằng tài sản phi tiền tệ hoặc chuyển công cụ nợ thành công cụ vốn của đơn vị khác.\nSố liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, Tài khoản 113 - Tiền đang chuyển, sau khi đối chiếu với sổ kế toán Tài khoản 128 - Đầu tư nắm giữ đến ngày đáo hạn, Tài khoản 171 - Giao dịch mua bán lại trái phiếu chính phủ trong kỳ báo cáo.",
+   "howToPdfPages": [
+    755
+   ]
+  },
+  {
+   "order": 15,
+   "code": "25",
+   "name": "5. Tiền chi đầu tư góp vốn vào đơn vị khác",
+   "note": null,
+   "pdfPage": 611,
+   "bold": false,
+   "italic": false,
+   "negative": true,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã chi để đầu tư vào công cụ vốn của đơn vị khác trong kỳ báo cáo (kể cả tiền chi trả nợ để mua công cụ vốn từ kỳ trước), bao gồm tiền chi đầu tư vốn dưới hình thức mua cổ phiếu phổ thông có quyền biểu quyết, mua cổ phiếu ưu đãi được phân loại là vốn chủ sở hữu, góp vốn vào công ty con, công ty liên doanh, liên kết, đầu tư khác,...\nChỉ tiêu này không bao gồm tiền chi mua cổ phiếu nắm giữ vì mục đích kinh doanh; Chi mua cổ phiếu ưu đãi được phân loại là nợ phải trả; Đầu tư vào đơn vị khác bằng tài sản phi tiền tệ; đầu tư dưới hình thức phát hành cổ phiếu hoặc trái phiếu; Chuyển công cụ nợ thành vốn góp hoặc còn nợ chưa thanh toán.\nSố liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, Tài khoản 113 - Tiền đang chuyển, sau khi đối chiếu với sổ kế toán các Tài khoản 221 - Đầu tư vào công ty con, Tài khoản 222 - Đầu tư vào công ty liên doanh, liên kết, Tài khoản 228 - Đầu tư khác, Tài khoản 331 - Phải trả cho người bán trong kỳ báo cáo và được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).",
+   "howToPdfPages": [
+    755,
+    756
+   ]
+  },
+  {
+   "order": 16,
+   "code": "26",
+   "name": "6. Tiền thu hồi đầu tư góp vốn vào đơn vị khác",
+   "note": null,
+   "pdfPage": 611,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã thu hồi do bán lại hoặc thanh lý các khoản đầu tư vào đơn vị khác trong kỳ báo cáo (kể cả tiền thu nợ phải thu bán công cụ vốn từ kỳ trước, bán tranh ảnh, vật phẩm nắm giữ chờ tăng giá).\nChỉ tiêu này không bao gồm tiền thu do bán cổ phiếu nắm giữ vì mục đích kinh doanh; Giá trị khoản đầu tư được thu hồi bằng tài sản phi tiền tệ, bằng công cụ nợ hoặc công cụ vốn của đơn vị khác hoặc chưa được thanh toán bằng tiền.\nSố liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, Tài khoản 113 - Tiền đang chuyển, sau khi đối chiếu với sổ kế toán các Tài khoản 221 - Đầu tư vào công ty con, Tài khoản 222 - Đầu tư vào công ty liên doanh, liên kết, Tài khoản 228 - Đầu tư khác, Tài khoản 131 - Phải thu của khách hàng trong kỳ báo cáo.",
+   "howToPdfPages": [
+    756
+   ]
+  },
+  {
+   "order": 17,
+   "code": "27",
+   "name": "7. Tiền thu lãi cho vay, cổ tức và lợi nhuận được chia",
+   "note": null,
+   "pdfPage": 611,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào số tiền thu về các khoản tiền lãi cho vay, lãi tiền gửi có kỳ hạn, lãi trái phiếu, cổ tức và lợi nhuận nhận được từ đầu tư vốn vào các đơn vị khác trong kỳ báo cáo.\nChỉ tiêu này không bao gồm các khoản lãi, cổ tức nhận được bằng cổ phiếu hoặc bằng tài sản phi tiền tệ, các khoản lãi từ tiền gửi không kỳ hạn của doanh nghiệp tại các ngân hàng.\nSố liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, sau khi đối chiếu với sổ kế toán Tài khoản 515 - Doanh thu hoạt động tài chính.",
+   "howToPdfPages": [
+    756
+   ]
+  },
+  {
+   "order": 18,
+   "code": "30",
+   "name": "Lưu chuyển tiền thuần từ hoạt động đầu tư",
+   "note": null,
+   "pdfPage": 611,
+   "bold": true,
+   "italic": true,
+   "negative": false,
+   "howTo": "Chỉ tiêu \"Lưu chuyển tiền thuần từ hoạt động đầu tư\" phản ánh chênh lệch giữa tổng số tiền thu vào với tổng số tiền chi ra từ hoạt động đầu tư trong kỳ báo cáo. Chỉ tiêu này được tính bằng tổng cộng số liệu các chỉ tiêu có mã số từ Mã số 21 đến Mã số 27. Nếu số liệu chỉ tiêu này là số âm thì được ghi dưới hình thức ghi trong ngoặc đơn (...).\nMã số 30 = Mã số 21 + Mã số 22 + Mã số 23 + Mã số 24 + Mã số 25 + Mã số 26 + Mã số 27.",
+   "howToPdfPages": [
+    756,
+    757
+   ]
+  },
+  {
+   "order": 19,
+   "code": null,
+   "name": "III. Lưu chuyển tiền từ hoạt động tài chính",
+   "note": null,
+   "pdfPage": 611,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": null
+  },
+  {
+   "order": 20,
+   "code": "31",
+   "name": "1. Tiền thu từ phát hành cổ phiếu, nhận vốn góp của chủ sở hữu",
+   "note": null,
+   "pdfPage": 611,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã thu do các chủ sở hữu của doanh nghiệp góp vốn trong kỳ báo cáo. Chỉ tiêu này không bao gồm các khoản vay và nợ thuê tài chính được chuyển thành vốn, khoản lợi nhuận sau thuế chưa phân phối chuyển thành vốn góp (kể cả trả cổ tức bằng cổ phiếu) hoặc nhận vốn góp của chủ sở hữu bằng tài sản phi tiền tệ.\nĐối với công ty cổ phần, chỉ tiêu này phản ánh số tiền đã thu do phát hành cổ phiếu phổ thông theo giá thực tế phát hành, kể cả tiền thu từ phát hành cổ phiếu ưu đãi được phân loại là vốn chủ sở hữu và phần quyền chọn của trái phiếu chuyển đổi nhưng không bao gồm số tiền đã thu do phát hành cổ phiếu ưu đãi được phân loại là nợ phải trả.\nSố liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, Tài khoản 113 - Tiền đang chuyển sau khi đối chiếu với sổ kế toán Tài khoản 411 - Vốn đầu tư của chủ sở hữu trong kỳ báo cáo.",
+   "howToPdfPages": [
+    757,
+    758
+   ]
+  },
+  {
+   "order": 21,
+   "code": "32",
+   "name": "2. Tiền trả lại vốn góp cho các chủ sở hữu, mua lại cổ phiếu đã phát hành",
+   "note": null,
+   "pdfPage": 611,
+   "bold": false,
+   "italic": false,
+   "negative": true,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã trả do hoàn lại vốn góp cho các chủ sở hữu của doanh nghiệp dưới các hình thức hoàn trả bằng tiền hoặc mua lại cổ phiếu của chính mình bằng tiền để hủy bỏ hoặc sử dụng cổ phiếu quỹ làm cổ phiếu thưởng trong kỳ báo cáo theo quy định của pháp luật.\nChỉ tiêu này không bao gồm các khoản trả lại cổ phiếu ưu đãi được phân loại là nợ phải trả, vốn góp của chủ sở hữu bằng tài sản phi tiền tệ.\nSố liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, Tài khoản 113 - Tiền đang chuyển, sau khi đối chiếu với sổ kế toán các Tài khoản 411 - Vốn đầu tư của chủ sở hữu, Tài khoản 419 - Cổ phiếu mua lại của chính mình trong kỳ báo cáo. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).",
+   "howToPdfPages": [
+    758
+   ]
+  },
+  {
+   "order": 22,
+   "code": "33",
+   "name": "3. Tiền thu từ đi vay",
+   "note": null,
+   "pdfPage": 611,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã nhận được trong kỳ do doanh nghiệp đi vay các tổ chức tài chính, tín dụng và các đối tượng khác trong kỳ báo cáo, kể cả vay dưới hình thức phát hành trái phiếu thông thường hoặc trái phiếu chuyển đổi hoặc phát hành cổ phiếu ưu đãi được phân loại là nợ phải trả. Chỉ tiêu này cũng bao gồm số tiền bên bán nhận được trong giao dịch mua bán lại trái phiếu Chính phủ và các giao dịch Repo chứng khoán khác. Chỉ tiêu này không bao gồm các khoản đi vay bằng tài sản phi tiền tệ hoặc nợ thuê tài chính.\nTrường hợp vay dưới hình thức phát hành trái phiếu thường, chỉ tiêu này phản ánh tổng số tiền đã nhận được trong kỳ (bằng mệnh giá trái phiếu điều chỉnh với các khoản chi phí phát hành trái phiếu, chiết khấu, phụ trội trái phiếu hoặc lãi trái phiếu trả trước - nếu có).\nTrường hợp vay dưới hình thức phát hành trái phiếu chuyển đổi, chỉ tiêu này phản ánh số tiền tương ứng với phần nợ gốc của trái phiếu chuyển đổi.\nTrường hợp vay dưới hình thức phát hành cổ phiếu ưu đãi, chỉ tiêu này phản ánh tổng số tiền đã nhận được trong kỳ do doanh nghiệp phát hành cổ phiếu ưu đãi được phân loại là nợ phải trả trong đó có kèm theo điều kiện người phát hành phải mua lại cổ phiếu tại một thời điểm nhất định trong tương lai. Trường hợp điều khoản quy định người phát hành chỉ có nghĩa vụ mua lại cổ phiếu từ người nắm giữ theo mệnh giá, chỉ tiêu này chỉ phản ánh số tiền thu được theo mệnh giá cổ phiếu ưu đãi (số tiền thu được cao hơn mệnh giá đã được hạch toán là thặng dư vốn được trình bày ở chỉ tiêu \"Tiền thu từ phát hành cổ phiếu, nhận vốn góp của chủ sở hữu\" (Mã số 31)).\nTrường hợp vay dưới trong giao dịch mua bán lại trái phiếu Chính phủ, chỉ tiêu này phản ánh tổng số tiền đã nhận được trong kỳ tại bên bán trong giao dịch mua, bán lại trái phiếu Chính phủ và REPO chứng khoán.\nSố liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, Tài khoản 113 - Tiền đang chuyển, các tài khoản phải trả (chi tiết tiền vay nhận được chuyển trả ngay các khoản nợ phải trả) sau khi đối chiếu với sổ kế toán các Tài khoản 171 - Giao dịch mua bán lại trái phiếu chính phủ, Tài khoản 3411 - Các khoản đi vay, Tài khoản 343 - Trái phiếu phát hành, Tài khoản 41112 - Cổ phiếu ưu đãi và các tài khoản khác có liên quan trong kỳ báo cáo.",
+   "howToPdfPages": [
+    758,
+    759
+   ]
+  },
+  {
+   "order": 23,
+   "code": "34",
+   "name": "4. Tiền trả nợ gốc vay",
+   "note": null,
+   "pdfPage": 611,
+   "bold": false,
+   "italic": false,
+   "negative": true,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã trả về khoản nợ gốc vay, kể cả tiền trả nợ gốc trái phiếu thông thường, trái phiếu chuyển đổi hoặc cổ phiếu ưu đãi được phân loại là nợ phải trả trong kỳ báo cáo. Chỉ tiêu này cũng bao gồm số tiền bên bán đã trả lại cho bên mua trong giao dịch mua bán lại trái phiếu Chính phủ và các giao dịch Repo chứng khoán khác.\nChỉ tiêu này không bao gồm các khoản trả gốc vay bằng tài sản phi tiền tệ hoặc chuyển nợ vay thành vốn góp.\nSố liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, sổ kế toán các tài khoản phải thu (phần tiền trả nợ vay từ tiền thu các khoản phải thu), sau khi đối chiếu với sổ kế toán Tài khoản 171 - Giao dịch mua bán lại trái phiếu chính phủ, Tài khoản 3411 - Các khoản đi vay, Tài khoản 343 - Trái phiếu phát hành, Tài khoản 41112 - Cổ phiếu ưu đãi trong kỳ báo cáo. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).",
+   "howToPdfPages": [
+    760
+   ]
+  },
+  {
+   "order": 24,
+   "code": "35",
+   "name": "5. Tiền trả nợ gốc thuê tài chính",
+   "note": null,
+   "pdfPage": 612,
+   "bold": false,
+   "italic": false,
+   "negative": true,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền đã trả về khoản nợ thuê tài chính trong kỳ báo cáo. Chỉ tiêu không bao gồm khoản trả nợ thuê tài chính bằng tài sản phi tiền tệ hoặc chuyển nợ thuê tài chính thành vốn góp.\nSố liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, Tài khoản 113 - Tiền đang chuyển, sổ kế toán các tài khoản phải thu (chi tiết tiền trả nợ thuê tài chính từ tiền thu các khoản phải thu), sau khi đối chiếu với sổ kế toán Tài khoản 3412 - Nợ thuê tài chính trong kỳ báo cáo. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).",
+   "howToPdfPages": [
+    760
+   ]
+  },
+  {
+   "order": 25,
+   "code": "36",
+   "name": "6. Cổ tức, lợi nhuận đã trả cho chủ sở hữu",
+   "note": null,
+   "pdfPage": 612,
+   "bold": false,
+   "italic": false,
+   "negative": true,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số tiền cổ tức và lợi nhuận đã trả cho các chủ sở hữu của doanh nghiệp (kể cả số thuế thu nhập cá nhân đã nộp thay cho chủ sở hữu) trong kỳ báo cáo.\nChỉ tiêu này không bao gồm khoản lợi nhuận được chuyển thành vốn góp của chủ sở hữu, trả cổ tức bằng cổ phiếu hoặc trả bằng tài sản phi tiền tệ và các khoản lợi nhuận đã dùng để trích lập các quỹ.\nSố liệu để ghi vào chỉ tiêu này lấy từ sổ kế toán các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, Tài khoản 113 - Tiền đang chuyển, sau khi đối chiếu với sổ kế toán các Tài khoản 421 - Lợi nhuận sau thuế chưa phân phối, Tài khoản 332 - Phải trả cổ tức, lợi nhuận (chi tiết số tiền đã trả về cổ tức và lợi nhuận) trong kỳ báo cáo. Chỉ tiêu này được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).",
+   "howToPdfPages": [
+    760,
+    761
+   ]
+  },
+  {
+   "order": 26,
+   "code": "40",
+   "name": "Lưu chuyển tiền thuần từ hoạt động tài chính",
+   "note": null,
+   "pdfPage": 612,
+   "bold": true,
+   "italic": true,
+   "negative": false,
+   "howTo": "Chỉ tiêu lưu chuyển tiền thuần từ hoạt động tài chính phản ánh chênh lệch giữa tổng số tiền thu vào với tổng số tiền chi ra từ hoạt động tài chính trong kỳ báo cáo. Chỉ tiêu này được tính bằng tổng cộng số liệu các chỉ tiêu có mã số từ Mã số 31 đến Mã số 36. Nếu số liệu chỉ tiêu này là số âm thì ghi trong ngoặc đơn (...).\nMã số 40 = Mã số 31 + Mã số 32 + Mã số 33 + Mã số 34 + Mã số 35 + Mã số 36.",
+   "howToPdfPages": [
+    761
+   ]
+  },
+  {
+   "order": 27,
+   "code": "50",
+   "name": "Lưu chuyển tiền thuần trong kỳ (50 = 20+30+40)",
+   "note": null,
+   "pdfPage": 612,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": "Chỉ tiêu \"Lưu chuyển tiền thuần trong kỳ\" phản ánh chênh lệch giữa tổng số tiền thu vào với tổng số tiền chi ra từ ba loại hoạt động: Hoạt động kinh doanh, hoạt động đầu tư và hoạt động tài chính của doanh nghiệp trong kỳ báo cáo. Nếu số liệu chỉ tiêu này là số âm thì ghi trong ngoặc đơn (...).\nMã số 50 = Mã số 20 + Mã số 30 + Mã số 40.",
+   "howToPdfPages": [
+    761
+   ]
+  },
+  {
+   "order": 28,
+   "code": "60",
+   "name": "Tiền và tương đương tiền đầu kỳ",
+   "note": null,
+   "pdfPage": 612,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào số liệu chỉ tiêu \"Tiền và tương đương tiền\" đầu kỳ báo cáo (Mã số 110, cột \"Số đầu kỳ\" trên Báo cáo tình hình tài chính).",
+   "howToPdfPages": [
+    761
+   ]
+  },
+  {
+   "order": 29,
+   "code": "61",
+   "name": "Ảnh hưởng của thay đổi tỷ giá hối đoái quy đổi ngoại tệ",
+   "note": null,
+   "pdfPage": 612,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào tổng số chênh lệch tỷ giá hối đoái do đánh giá lại số dư cuối kỳ của tiền và các khoản tương đương tiền bằng ngoại tệ, vàng tiền tệ (Mã số 110 của Báo cáo tình hình tài chính) tại thời điểm kết thúc kỳ kế toán.\nSố liệu để ghi vào chỉ tiêu này được lấy từ sổ kế toán các Tài khoản 111 - Tiền mặt, Tài khoản 112 - Tiền gửi không kỳ hạn, Tài khoản 113 - Tiền đang chuyển, Tài khoản 128 - Đầu tư nắm giữ đến ngày đáo hạn và các tài khoản liên quan (chi tiết các khoản thỏa mãn định nghĩa là tương đương tiền), sau khi đối chiếu với sổ kế toán chi tiết Tài khoản 515 - Doanh thu hoạt động tài chính hoặc Tài khoản 635 - Chi phí tài chính trong kỳ báo cáo. Chỉ tiêu này được ghi bằng số dương nếu có lãi tỷ giá và được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...) nếu phát sinh lỗ tỷ giá.",
+   "howToPdfPages": [
+    761,
+    762
+   ]
+  },
+  {
+   "order": 30,
+   "code": "70",
+   "name": "Tiền và tương đương tiền cuối kỳ (70 = 50+60+61)",
+   "note": null,
+   "pdfPage": 612,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": "Chỉ tiêu này được lập căn cứ vào số liệu chỉ tiêu \"Tiền và tương đương tiền\" cuối kỳ báo cáo (Mã số 110, cột \"Số cuối kỳ\" trên Báo cáo tình hình tài chính).\nChỉ tiêu này bằng số \"Tổng cộng\" của các chỉ tiêu Mã số 50, 60 và 61 và bằng chỉ tiêu Mã số 110 trên Báo cáo tình hình tài chính kỳ đó.\nMã số 70 = Mã số 50 + Mã số 60 + Mã số 61.",
+   "howToPdfPages": [
+    762
+   ]
+  }
+ ]
+}

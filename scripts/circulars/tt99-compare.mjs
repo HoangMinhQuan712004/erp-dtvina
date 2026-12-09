@@ -1,0 +1,831 @@
+#!/usr/bin/env node
+/**
+ * Read-only comparison of what erp2 says is "per Thông tư 99/2025/TT-BTC" against the circular's own text, kept as machine
+ * readable fixtures in tests/fixtures/circulars/tt99/ (accounts.json, b01-dn.json, b02-dn.json, b03-dn-direct.json,
+ * b03-dn-indirect.json, forms.json). Writes nothing; prints extras, missing, wrong names, wrong numbers, wrong parents,
+ * wrong order and wrong formulas.
+ *
+ *   node --no-warnings scripts/circulars/tt99-compare.mjs            text report
+ *   node --no-warnings scripts/circulars/tt99-compare.mjs --json     the same findings as JSON
+ *   node --no-warnings scripts/circulars/tt99-compare.mjs --strict   exit 1 when any finding is left (for a test)
+ *
+ * It imports TypeScript (Node strips the types), so it needs Node 22.6 or newer.
+ */
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  '..',
+);
+const FIX = path.join(ROOT, 'tests/fixtures/circulars/tt99');
+const args = new Set(process.argv.slice(2));
+const readJson = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
+const fixture = (name) => readJson(path.join(FIX, name));
+
+/** @type {{ section: string, kind: string, key: string, circular?: string, erp2?: string, note?: string }[]} */
+const findings = [];
+const add = (section, kind, key, circular, erp2, note) =>
+  findings.push({
+    section,
+    kind,
+    key,
+    ...(circular !== undefined ? { circular } : {}),
+    ...(erp2 !== undefined ? { erp2 } : {}),
+    ...(note ? { note } : {}),
+  });
+
+const nfc = (s) => (s ?? '').normalize('NFC');
+const squash = (s) => nfc(s).replace(/\s+/gu, ' ').trim();
+/** Differences that are not about words: dashes, spacing, braces. */
+const loose = (s) =>
+  squash(s)
+    .replace(/[–—]/gu, '-')
+    .replace(/\s*([+\-=(){}])\s*/gu, '$1')
+    .replace(/[.]+$/u, '');
+const bare = (s) =>
+  nfc(s)
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/đ/gu, 'd')
+    .replace(/Đ/gu, 'D')
+    .toLowerCase();
+function nameKind(circ, mine) {
+  if (nfc(circ) === nfc(mine)) return null;
+  if (squash(circ) === squash(mine)) return 'khoảng trắng';
+  if (loose(circ) === loose(mine))
+    return 'dấu gạch/khoảng trắng quanh dấu phép tính';
+  if (nfc(circ).toLowerCase() === nfc(mine).toLowerCase()) return 'hoa thường';
+  if (bare(circ) === bare(mine))
+    return 'sai dấu hoặc kiểu dấu (hoá/hóa, luỹ/lũy…)';
+  return 'khác chữ';
+}
+
+// ------------------------------------------------------------------ 1. chart of accounts
+{
+  const S = 'sơ đồ tài khoản';
+  const circ = fixture('accounts.json').accounts;
+  const chart = readJson(
+    path.join(ROOT, 'server/accounting/charts/vn_tt99_2025.json'),
+  );
+  const RESERVED = new Set([
+    'account_number',
+    'account_type',
+    'account_category',
+    'is_group',
+    'root_type',
+    'tax_rate',
+    'account_currency',
+  ]);
+  /** @type {Map<string, {number:string,name:string,parent:string|null,isGroup:boolean,root:string,order:number,type?:string,category?:string}>} */
+  const mine = new Map();
+  const containers = []; // nodes with no account number
+  let order = 0;
+  function walk(obj, parentNumber, rootName, pathNames) {
+    for (const [name, node] of Object.entries(obj)) {
+      if (RESERVED.has(name) || typeof node !== 'object' || node === null)
+        continue;
+      const number = node.account_number ? String(node.account_number) : null;
+      if (number) {
+        mine.set(number, {
+          number,
+          name,
+          parent: parentNumber,
+          isGroup:
+            Boolean(node.is_group) ||
+            Object.keys(node).some(
+              (k) => !RESERVED.has(k) && typeof node[k] === 'object',
+            ),
+          root: rootName,
+          order: order++,
+          type: node.account_type,
+          category: node.account_category,
+          under: pathNames,
+        });
+        walk(node, number, rootName, pathNames);
+      } else {
+        containers.push({ name, under: pathNames.join(' > '), root: rootName });
+        walk(node, parentNumber, rootName, [...pathNames, name]);
+      }
+    }
+  }
+  for (const [rootName, root] of Object.entries(chart.tree))
+    walk(root, null, rootName, [rootName]);
+  const circByNumber = new Map(circ.map((a) => [a.number, a]));
+  for (const a of circ) {
+    const m = mine.get(a.number);
+    if (!m) {
+      add(S, 'thiếu', a.number, a.name, undefined, `cấp ${a.level}`);
+      continue;
+    }
+    const k = nameKind(a.name, m.name);
+    if (k) add(S, 'sai tên (' + k + ')', a.number, a.name, m.name);
+    if ((m.parent ?? null) !== (a.parent ?? null))
+      add(S, 'sai cha', a.number, String(a.parent), String(m.parent));
+    const hasChildren = circ.some((x) => x.parent === a.number);
+    if (hasChildren !== m.isGroup)
+      add(
+        S,
+        'sai nhóm/chi tiết',
+        a.number,
+        hasChildren ? 'có tài khoản con' : 'không có con',
+        m.isGroup ? 'nhóm' : 'chi tiết',
+      );
+  }
+  for (const m of mine.values())
+    if (!circByNumber.has(m.number))
+      add(
+        S,
+        'thừa',
+        m.number,
+        undefined,
+        m.name,
+        `dưới ${m.parent ?? 'gốc ' + m.root}${m.type ? '; loại ' + m.type : ''}`,
+      );
+  for (const c of containers)
+    add(
+      S,
+      'thừa (nút nhóm không có số hiệu)',
+      c.name,
+      undefined,
+      c.name,
+      `dưới ${c.under}`,
+    );
+  // order: siblings in the circular's order (by position in accounts.json) must be in erp2's order, per parent (level 1: per erp2 root)
+  const pos = new Map(circ.map((a, i) => [a.number, i]));
+  const groupsOf = new Map();
+  for (const m of mine.values()) {
+    if (!pos.has(m.number)) continue;
+    const g = (m.parent ?? '') + '@' + (m.parent ? '' : m.root);
+    if (!groupsOf.has(g)) groupsOf.set(g, []);
+    groupsOf.get(g).push(m);
+  }
+  for (const [g, list] of groupsOf) {
+    const byMine = [...list]
+      .sort((x, y) => x.order - y.order)
+      .map((m) => m.number);
+    const byCirc = [...list]
+      .sort((x, y) => pos.get(x.number) - pos.get(y.number))
+      .map((m) => m.number);
+    if (byMine.join() !== byCirc.join())
+      add(S, 'sai thứ tự', g || 'cấp 1', byCirc.join(' '), byMine.join(' '));
+  }
+  add(
+    S,
+    'đếm',
+    'tài khoản',
+    String(circ.length),
+    String(mine.size),
+    'cấp 1/2/3/4 của thông tư: ' +
+      [1, 2, 3, 4]
+        .map((l) => circ.filter((a) => a.level === l).length)
+        .join('/'),
+  );
+  // the roots
+  const rootNames = Object.keys(chart.tree);
+  add(
+    S,
+    'gốc cây (ERPNext cần năm gốc; tên phải theo cách thông tư gọi loại tài khoản)',
+    rootNames.join(' | '),
+    'Loại tài khoản tài sản | nợ phải trả | vốn chủ sở hữu | doanh thu | chi phí sản xuất, kinh doanh | thu nhập khác | chi phí khác | xác định kết quả',
+    rootNames.map((n) => chart.tree[n].root_type).join(' | '),
+  );
+  // defaults file
+  const defaults = readJson(
+    path.join(ROOT, 'server/accounting/charts/vn_tt99_2025.defaults.json'),
+  );
+  for (const [field, number] of Object.entries(defaults)) {
+    if (field.startsWith('_')) continue;
+    if (!circByNumber.has(String(number)))
+      add(
+        S,
+        'tài khoản mặc định không có trong thông tư',
+        field,
+        undefined,
+        String(number),
+      );
+  }
+  // taxes file
+  const taxes = readJson(
+    path.join(ROOT, 'server/accounting/charts/vn_tt99_2025.taxes.json'),
+  );
+  const heads = new Set();
+  for (const t of [
+    ...taxes.sales_tax_templates,
+    ...taxes.purchase_tax_templates,
+  ])
+    for (const x of t.taxes) heads.add(String(x.account_head));
+  for (const t of taxes.item_tax_templates)
+    for (const x of t.taxes) heads.add(String(x.tax_type));
+  for (const h of heads)
+    if (!circByNumber.has(h))
+      add(S, 'tài khoản thuế không có trong thông tư', h);
+  globalThis.__chart = { mine, circ, circByNumber };
+}
+
+// ------------------------------------------------------------------ 2. statements
+const { TT99_TEMPLATES } = await import(
+  path.join(ROOT, 'server/accounting/financial/tt99-templates.ts')
+);
+const { TT99_CATEGORIES } = await import(
+  path.join(ROOT, 'server/accounting/financial/tt99-categories.ts')
+);
+
+/** Linear expansion of an expression of indicator codes: `a + b - (c + d)` → {a:1,b:1,c:-1,d:-1}. */
+function linear(expr) {
+  const tokens =
+    expr
+      .replace(/ms_/gu, '')
+      .replace(/Mã số\s*/gu, '')
+      .match(/[0-9]+[a-z]?|[a-z_0-9]+|[+\-–()]/gu) ?? [];
+  let i = 0;
+  const parse = (sign) => {
+    const out = {};
+    let s = sign;
+    while (i < tokens.length) {
+      const t = tokens[i++];
+      if (t === '+') s = sign;
+      else if (t === '-' || t === '–') s = -sign;
+      else if (t === '(') {
+        const inner = parse(s);
+        for (const [k, v] of Object.entries(inner)) out[k] = (out[k] ?? 0) + v;
+        s = sign;
+      } else if (t === ')') return out;
+      else {
+        out[t] = (out[t] ?? 0) + s;
+        s = sign;
+      }
+    }
+    return out;
+  };
+  const r = parse(1);
+  return Object.fromEntries(Object.entries(r).filter(([, v]) => v !== 0));
+}
+const showLin = (o) =>
+  Object.entries(o)
+    .sort()
+    .map(([k, v]) => (v < 0 ? '-' : '+') + k)
+    .join(' ');
+
+/** Formula of a total as the circular states it: in the row's name "(280 = 100 + 200)" or "{30 = …}", else the guidance "Mã số 100 = Mã số 110 + …". */
+function circularFormula(row) {
+  const fromName = /[({]\s*(\d+[a-z]?)\s*=\s*([^)}]+)[)}]/u.exec(row.name);
+  if (fromName && fromName[1] === row.code)
+    return { source: 'tên dòng', text: fromName[2] };
+  if (row.howTo) {
+    const m = new RegExp(
+      `Mã số\\s*${row.code}\\s*=\\s*((?:Mã số\\s*)?\\d+[a-z]?(?:\\s*[+\\-–]\\s*(?:\\(?\\s*)?(?:Mã số\\s*)?\\d+[a-z]?\\)?)*(?:\\s*[+\\-–]\\s*\\([^)]*\\))*)`,
+      'u',
+    ).exec(row.howTo);
+    if (m) return { source: 'hướng dẫn lập', text: m[1] };
+  }
+  return null;
+}
+
+const STATEMENTS = [
+  { key: 'B01', file: 'b01-dn.json', label: 'B01-DN' },
+  { key: 'B02', file: 'b02-dn.json', label: 'B02-DN' },
+  { key: 'B03I', file: 'b03-dn-indirect.json', label: 'B03-DN gián tiếp' },
+  { key: 'B03D', file: 'b03-dn-direct.json', label: 'B03-DN trực tiếp' },
+];
+const accountsByCategory = new Map();
+for (const m of globalThis.__chart.mine.values())
+  if (m.category) {
+    if (!accountsByCategory.has(m.category))
+      accountsByCategory.set(m.category, []);
+    accountsByCategory.get(m.category).push(m.number);
+  }
+
+function categoriesOf(row) {
+  const out = [];
+  const grab = (v) => {
+    if (Array.isArray(v)) v.forEach(grab);
+    else if (typeof v === 'string' && /^TT99-/u.test(v)) out.push(v);
+  };
+  try {
+    const parsed = JSON.parse(row.calculationFormula ?? 'null');
+    if (row.dataSource === 'accountData') grab(parsed);
+    else if (row.dataSource === 'customSource')
+      grab(parsed?.params?.categories);
+  } catch {
+    /* not JSON */
+  }
+  return out;
+}
+const numbersIn = (text) => {
+  const out = new Set();
+  for (const m of text.matchAll(
+    /(?:Tài khoản|TK|tài khoản)\s*((?:\d{3,6}(?:\s*(?:,|;|và|hoặc|đến|-)\s*)?)+)/gu,
+  ))
+    for (const n of m[1].match(/\d{3,6}/gu) ?? []) out.add(n);
+  return out;
+};
+
+for (const st of STATEMENTS) {
+  const S = st.label;
+  const fx = fixture(st.file);
+  const tpl = TT99_TEMPLATES.find((t) => t.key === st.key);
+  if (!tpl) {
+    add(S, 'thiếu', 'khuôn', fx.title, undefined, 'erp2 không có khuôn này');
+    continue;
+  }
+  const rowsMine = tpl.rows;
+  const byCode = new Map();
+  for (const r of rowsMine)
+    if (r.referenceCode.startsWith('ms_'))
+      byCode.set(r.referenceCode.slice(3), r);
+  const coded = fx.rows.filter((r) => r.code);
+  const headings = fx.rows.filter((r) => !r.code);
+  add(
+    S,
+    'đếm',
+    'chỉ tiêu có mã số',
+    String(coded.length),
+    String(byCode.size),
+    `dòng tiêu đề không mã số của thông tư: ${headings.length}`,
+  );
+  for (const r of coded) {
+    const m = byCode.get(r.code);
+    if (!m) {
+      add(S, 'thiếu', r.code, r.name);
+      continue;
+    }
+    const k = nameKind(r.name, m.displayName);
+    if (k) add(S, 'sai tên (' + k + ')', r.code, r.name, m.displayName);
+    if (/\(\*\)/u.test(r.name) !== /\(\*\)/u.test(m.displayName))
+      add(S, 'sai dấu (*)', r.code, r.name, m.displayName);
+  }
+  for (const [code, m] of byCode)
+    if (!coded.some((r) => r.code === code))
+      add(
+        S,
+        'thừa (mã số không có trong thông tư)',
+        code,
+        undefined,
+        m.displayName,
+      );
+  // rows that are not indicators
+  for (const m of rowsMine) {
+    if (m.referenceCode.startsWith('ms_')) continue;
+    const kind = m.displayName
+      ? 'thừa (dòng ngoài mẫu, hiện ra)'
+      : 'thừa (dòng trợ giúp ẩn trong khuôn)';
+    add(
+      S,
+      kind,
+      m.referenceCode,
+      undefined,
+      m.displayName || '(không tên)',
+      `${m.dataSource}${m.hiddenCalculation ? ', hiddenCalculation' : ''}`,
+    );
+  }
+  // headings of the circular (no code) must exist as rows
+  for (const h of headings) {
+    const m = rowsMine.find(
+      (x) => nameKind(h.name, x.displayName ?? '') === null,
+    );
+    if (!m) add(S, 'thiếu (dòng tiêu đề không mã số)', '-', h.name);
+  }
+  // order of indicators
+  const common = coded.filter((r) => byCode.has(r.code)).map((r) => r.code);
+  const minePos = new Map(
+    rowsMine.map((r, i) => [r.referenceCode.slice(3), i]),
+  );
+  const inMineOrder = [...common].sort(
+    (a, b) => minePos.get(a) - minePos.get(b),
+  );
+  if (common.join() !== inMineOrder.join()) {
+    const firstDiff = common.findIndex((c, i) => c !== inMineOrder[i]);
+    add(
+      S,
+      'sai thứ tự',
+      common[firstDiff],
+      common.join(' '),
+      inMineOrder.join(' '),
+    );
+  }
+  // formulas of the totals
+  for (const r of coded) {
+    const m = byCode.get(r.code);
+    if (!m) continue;
+    const cf = circularFormula(r);
+    if (!cf) continue;
+    if (m.dataSource !== 'calculatedAmount') {
+      add(
+        S,
+        'sai công thức (thông tư cho công thức, erp2 không tính)',
+        r.code,
+        `${r.code} = ${cf.text}`,
+        `${m.dataSource}`,
+        cf.source,
+      );
+      continue;
+    }
+    const a = linear(cf.text);
+    const b = linear(m.calculationFormula ?? '');
+    if (showLin(a) !== showLin(b))
+      add(
+        S,
+        'sai công thức',
+        r.code,
+        `${r.code} = ${cf.text.trim()}  [${cf.source}]`,
+        `${m.calculationFormula}`,
+        `thông tư: ${showLin(a)} | erp2: ${showLin(b)}`,
+      );
+  }
+  // account coverage: accounts the guidance names against accounts of the categories erp2 sums (a signal for a human, not a verdict)
+  for (const r of coded) {
+    const m = byCode.get(r.code);
+    if (!m || !r.howTo) continue;
+    const cats = categoriesOf(m);
+    if (!cats.length) continue;
+    const empty = cats.filter((c) => !(accountsByCategory.get(c) ?? []).length);
+    if (empty.length)
+      add(
+        S,
+        'lấy số: nhóm không gắn tài khoản nào trong sơ đồ (chỉ tiêu luôn bằng 0 nếu không có nguồn khác)',
+        r.code,
+        r.howTo
+          ? numbersIn(r.howTo).size
+            ? [...numbersIn(r.howTo)].join(', ')
+            : '(hướng dẫn không nêu số hiệu)'
+          : undefined,
+        empty.join(' + '),
+      );
+    const mineAcc = [
+      ...new Set(cats.flatMap((c) => accountsByCategory.get(c) ?? [])),
+    ];
+    const circNums = [...numbersIn(r.howTo)];
+    if (!circNums.length) continue;
+    const uncovered = circNums.filter(
+      (n) =>
+        !mineAcc.some((a) => a === n || a.startsWith(n) || n.startsWith(a)),
+    );
+    const stray = mineAcc.filter(
+      (a) =>
+        !circNums.some((n) => a === n || a.startsWith(n) || n.startsWith(a)),
+    );
+    if (uncovered.length)
+      add(
+        S,
+        'lấy số: tài khoản hướng dẫn nêu mà erp2 không cộng',
+        r.code,
+        uncovered.join(', '),
+        cats.join(' + '),
+        'tín hiệu cho người rà',
+      );
+    if (stray.length)
+      add(
+        S,
+        'lấy số: tài khoản erp2 cộng mà hướng dẫn không nêu',
+        r.code,
+        circNums.join(', '),
+        stray.join(', '),
+        'tín hiệu cho người rà',
+      );
+  }
+  // direct cash-flow rules (tt99.cashDirect): the table FLOW_RULES in tt99-sources.ts, read as text and evaluated here
+  if (st.key === 'B03D' || st.key === 'B03I') {
+    const text = fs.readFileSync(
+      path.join(ROOT, 'server/accounting/financial/tt99-sources.ts'),
+      'utf8',
+    );
+    const start = text.indexOf('const FLOW_RULES');
+    const body = text.slice(
+      text.indexOf('[', text.indexOf('=', start)),
+      text.indexOf('\n];', start) + 2,
+    );
+    const rules = new Function('r', `return ${body};`)(
+      (indicator, direction, categories = [], accounts = []) => ({
+        indicator,
+        direction,
+        categories,
+        accounts,
+      }),
+    );
+    // B03 indirect: rows 14 to 17 use the rules 04 to 07, rows 21 and up use their own; rows 01 to 13 are not cash rules
+    const ruleCode = (code) =>
+      st.key === 'B03I'
+        ? ({ 14: '04', 15: '05', 16: '06', 17: '07' }[Number(code)] ??
+          (Number(code) >= 21 ? code : null))
+        : code;
+    for (const r of coded) {
+      const rc = ruleCode(r.code);
+      const rule = rc ? rules.find((x) => x.indicator === rc) : null;
+      if (!rule || !r.howTo) continue;
+      const catAcc = rule.categories.flatMap((c) =>
+        (accountsByCategory.get(c.split(' ')[0]) ?? []).concat(
+          [...accountsByCategory]
+            .filter(([k]) => k.startsWith(c + ' '))
+            .flatMap(([, v]) => v),
+        ),
+      );
+      const mineAcc = [...new Set([...rule.accounts, ...catAcc])];
+      // the cash side (111, 112, 113) is implicit in the rule; the rule names the counter accounts
+      const circNums = [...numbersIn(r.howTo)].filter(
+        (n) => !['111', '112', '113'].includes(n),
+      );
+      const uncovered = circNums.filter(
+        (n) =>
+          !mineAcc.some((a) => a === n || a.startsWith(n) || n.startsWith(a)),
+      );
+      const stray = mineAcc.filter(
+        (a) =>
+          !circNums.some((n) => a === n || a.startsWith(n) || n.startsWith(a)),
+      );
+      if (uncovered.length)
+        add(
+          S,
+          'lấy số (tiền): tài khoản hướng dẫn nêu mà quy tắc erp2 không có',
+          r.code,
+          uncovered.join(', '),
+          `đối ứng: ${mineAcc.join(', ') || '(không có)'}`,
+          'tín hiệu cho người rà',
+        );
+      if (stray.length)
+        add(
+          S,
+          'lấy số (tiền): tài khoản quy tắc erp2 có mà hướng dẫn không nêu',
+          r.code,
+          circNums.join(', '),
+          stray.join(', '),
+          'tín hiệu cho người rà',
+        );
+    }
+  }
+  // columns of the print data
+  void fx.columns;
+}
+
+// ------------------------------------------------------------------ 3. print templates and forms
+function docxLines(file) {
+  const xml = execFileSync('unzip', ['-p', file, 'word/document.xml'], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  const text = xml
+    .replace(/<w:tab\/>/gu, ' ')
+    .replace(/<\/w:p>/gu, '\n')
+    .replace(/<\/w:tc>/gu, '\n\u0001\n')
+    .replace(/<[^>]+>/gu, '');
+  return text
+    .replace(/&amp;/gu, '&')
+    .replace(/&lt;/gu, '<')
+    .replace(/&gt;/gu, '>')
+    .replace(/&quot;/gu, '"')
+    .replace(/&apos;/gu, "'")
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && l !== '\u0001');
+}
+const PRINT = [
+  { file: 'b01-dn.docx', fx: 'b01-dn.json', label: 'mẫu in B01-DN' },
+  { file: 'b02-dn.docx', fx: 'b02-dn.json', label: 'mẫu in B02-DN' },
+  {
+    file: 'b03-dn-truc-tiep.docx',
+    fx: 'b03-dn-direct.json',
+    label: 'mẫu in B03-DN trực tiếp',
+  },
+  {
+    file: 'b03-dn-gian-tiep.docx',
+    fx: 'b03-dn-indirect.json',
+    label: 'mẫu in B03-DN gián tiếp',
+  },
+];
+for (const p of PRINT) {
+  const S = p.label;
+  const fx = fixture(p.fx);
+  const lines = docxLines(path.join(ROOT, 'server/print/templates', p.file));
+  const has = (text) => lines.some((l) => squash(l) === squash(text));
+  const hasLoose = (text) => lines.some((l) => loose(l) === loose(text));
+  if (!has(fx.formLine))
+    add(
+      S,
+      hasLoose(fx.formLine) ? 'sai dấu gạch' : 'thiếu',
+      'dòng "Mẫu số"',
+      fx.formLine,
+      lines.find((l) => /Mẫu số/u.test(l)) ?? '(không có)',
+    );
+  if (!has(fx.issuedLine))
+    add(
+      S,
+      'sai dòng ban hành',
+      'dòng ban hành theo thông tư',
+      fx.issuedLine,
+      lines.find((l) => /Thông tư/u.test(l)) ?? '(không có)',
+    );
+  if (!has(fx.title)) add(S, 'thiếu', 'tiêu đề', fx.title);
+  if (fx.subtitle && !hasLoose(fx.subtitle))
+    add(
+      S,
+      'thiếu/sai',
+      'dòng phụ đề',
+      fx.subtitle,
+      lines.find((l) => /Áp dụng|phương pháp/u.test(l)) ?? '(không có)',
+    );
+  const dateRoot = fx.dateLine.replace(/\s*\.+.*$/u, '').trim();
+  if (
+    !lines.some(
+      (l) =>
+        l.startsWith(dateRoot) ||
+        /\{d\.period\.(text|endText|startText)\}/u.test(l),
+    )
+  )
+    add(S, 'thiếu', 'dòng kỳ báo cáo', fx.dateLine);
+  // the period columns are filled in by tags ({d.period.curLabel}); only the fixed headings are compared
+  for (const col of fx.columns)
+    if (
+      !/Số cuối năm|Số đầu năm|Năm nay|Năm trước/u.test(col) &&
+      !hasLoose(col.replace(/\s*\(\d\)$/u, ''))
+    )
+      add(S, 'thiếu/sai', 'tiêu đề cột', col);
+  if (
+    !lines.some((l) => /\{d\.period\.curLabel\}|Số cuối năm|Năm nay/u.test(l))
+  )
+    add(S, 'thiếu', 'cột kỳ này', fx.columns[3]);
+  // extra header lines
+  for (const l of lines.slice(0, 12))
+    if (
+      /Mã số thuế|Đơn vị báo cáo|Địa chỉ/u.test(l) &&
+      !/Đơn vị báo cáo|Địa chỉ/u.test(fx.formLine + ' Đơn vị báo cáo Địa chỉ')
+    )
+      add(S, 'thừa', 'dòng đầu mẫu', undefined, l);
+  for (const l of lines.slice(0, 12))
+    if (/Mã số thuế/u.test(l))
+      add(
+        S,
+        'thừa',
+        'dòng đầu mẫu không có trong mẫu của thông tư',
+        undefined,
+        l,
+      );
+  for (const r of fx.rows) {
+    if (!has(r.name) && !hasLoose(r.name)) {
+      add(S, 'thiếu/sai tên', r.code ?? '-', r.name, undefined);
+      continue;
+    }
+    if (!has(r.name))
+      add(
+        S,
+        'sai dấu gạch/khoảng trắng',
+        r.code ?? '-',
+        r.name,
+        lines.find((l) => loose(l) === loose(r.name)),
+      );
+    if (
+      r.code &&
+      !lines.some(
+        (l, i) => loose(l) === loose(r.name) && lines[i + 1] === r.code,
+      )
+    )
+      add(
+        S,
+        'sai mã số',
+        r.code,
+        `${r.name} → ${r.code}`,
+        lines
+          .filter((l, i) => loose(l) === loose(r.name))
+          .map((l) => lines[lines.indexOf(l) + 1])
+          .join(' / '),
+      );
+  }
+}
+{
+  const forms = fixture('forms.json').forms;
+  const FILES = {
+    '01-TT': 'phieu-thu-01-tt.docx',
+    '02-TT': 'phieu-chi-02-tt.docx',
+  };
+  for (const f of forms) {
+    const S = `mẫu in ${f.form}`;
+    const lines = docxLines(
+      path.join(ROOT, 'server/print/templates', FILES[f.form]),
+    );
+    const has = (t) => lines.some((l) => loose(l) === loose(t));
+    if (!has(f.formLine))
+      add(
+        S,
+        'sai',
+        'dòng "Mẫu số"',
+        f.formLine,
+        lines.find((l) => /Mẫu số/u.test(l)),
+      );
+    if (!has(f.issuedLine))
+      add(
+        S,
+        'sai dòng ban hành',
+        'dòng ban hành',
+        f.issuedLine,
+        lines.find((l) => /Thông tư/u.test(l)),
+      );
+    if (!has(f.title)) add(S, 'thiếu', 'tiêu đề', f.title);
+    const label = (s) =>
+      s
+        .replace(/[:.…\s]+$/u, '')
+        .replace(/\s*\(Ký.*$/u, '')
+        .trim();
+    for (const field of f.fields) {
+      const lb = label(field.split(/:\s*\.{2,}|\s*\.{4,}/u)[0]);
+      if (!lb) continue;
+      if (!lines.some((l) => loose(l).includes(loose(lb))))
+        add(S, 'thiếu', 'nhãn', field.slice(0, 80), undefined);
+    }
+    const sig = [
+      'Giám đốc',
+      'Kế toán trưởng',
+      ...(f.form === '01-TT'
+        ? ['Người nộp tiền', 'Người lập phiếu', 'Thủ quỹ']
+        : ['Thủ quỹ', 'Người lập phiếu', 'Người nhận tiền']),
+    ];
+    const idx = sig.map((s) => lines.findIndex((l) => l.startsWith(s)));
+    if (
+      idx.some((i) => i < 0) ||
+      idx.join() !== [...idx].sort((a, b) => a - b).join()
+    )
+      add(
+        S,
+        'sai thứ tự ký',
+        'chữ ký',
+        sig.join(' | '),
+        lines.filter((l) => sig.some((s) => l.startsWith(s))).join(' | '),
+      );
+    for (const l of lines)
+      if (/Mã số thuế/u.test(l)) add(S, 'thừa', 'dòng ngoài mẫu', undefined, l);
+    if (!lines.some((l) => /đóng dấu/u.test(l)))
+      add(
+        S,
+        'sai',
+        'chữ ký Giám đốc',
+        'Giám đốc (Ký, họ tên, đóng dấu)',
+        'không có "đóng dấu"',
+      );
+  }
+}
+
+// ------------------------------------------------------------------ 4. wording elsewhere
+{
+  const S = 'chuỗi nhắc thông tư';
+  const files = [
+    'server/locales/vi-VN.ts',
+    'server/locales/en-US.ts',
+    'server/locales/zh-CN.ts',
+    'server/ai-reports/catalog-words.ts',
+    'server/print/seeds.ts',
+    'server/print/report-data.ts',
+    'scripts/print/build-templates.ts',
+  ];
+  const rx = /Thông tư|Circular|TT99|B01|B02|B03|01 ?- ?TT|02 ?- ?TT/u;
+  for (const f of files) {
+    const p = path.join(ROOT, f);
+    if (!fs.existsSync(p)) continue;
+    fs.readFileSync(p, 'utf8')
+      .split('\n')
+      .forEach((line, i) => {
+        if (rx.test(line) && /Thông tư|TT99/u.test(line))
+          add(
+            S,
+            'để rà bằng mắt',
+            `${f}:${i + 1}`,
+            undefined,
+            line.trim().slice(0, 200),
+          );
+      });
+  }
+}
+// categories are erp2's own internal groups: report the count only
+add(
+  'nhóm chỉ tiêu TT99-…',
+  'đếm',
+  'nhóm trong tt99-categories.ts',
+  undefined,
+  String(TT99_CATEGORIES.length),
+  'nhóm nội bộ, không phải nội dung thông tư; chỉ đối chiếu qua cách chúng cộng ra mã số (mục "lấy số")',
+);
+
+// ------------------------------------------------------------------ output
+if (args.has('--json')) {
+  process.stdout.write(JSON.stringify(findings, null, 1) + '\n');
+} else {
+  const bySection = new Map();
+  for (const f of findings) {
+    if (!bySection.has(f.section)) bySection.set(f.section, []);
+    bySection.get(f.section).push(f);
+  }
+  for (const [section, list] of bySection) {
+    console.log(`\n## ${section}  (${list.length})`);
+    const kinds = new Map();
+    for (const f of list) kinds.set(f.kind, (kinds.get(f.kind) ?? 0) + 1);
+    console.log('   ' + [...kinds].map(([k, n]) => `${k}: ${n}`).join(' | '));
+    for (const f of list)
+      console.log(
+        `- [${f.kind}] ${f.key}${f.circular !== undefined ? `\n    thông tư: ${f.circular}` : ''}${f.erp2 !== undefined ? `\n    erp2:     ${f.erp2}` : ''}${f.note ? `\n    ghi chú:  ${f.note}` : ''}`,
+      );
+  }
+}
+const real = findings.filter(
+  (f) => f.kind !== 'đếm' && f.kind !== 'để rà bằng mắt',
+);
+if (args.has('--strict') && real.length) process.exit(1);

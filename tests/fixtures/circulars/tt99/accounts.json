@@ -1,0 +1,1386 @@
+{
+ "source": {
+  "documents": [
+   {
+    "title": "Thông tư số 99/2025/TT-BTC ngày 27 tháng 10 năm 2025 của Bộ trưởng Bộ Tài chính hướng dẫn chế độ kế toán doanh nghiệp (bản ký số của Bộ Tài chính, 30/10/2025, 778 trang, bản scan)",
+    "url": "https://einvoice.vn/FileUpload/images/File/dd667042-286c-40c7-b29b-e7744329f28f.pdf",
+    "retrieved": "2026-12-09",
+    "pages": "trang tệp PDF 93 đến 99 (Phụ lục II, mục A, trang 1 đến 7 của phụ lục)"
+   },
+   {
+    "title": "Công báo số 1565 + 1566 ngày 16-11-2025, Thông tư 99/2025/TT-BTC (bản có lớp chữ, dùng để đối chiếu máy)",
+    "url": "https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2025/10/46529/59634-1-20251565-156699-2025-tt-btc.pdf",
+    "retrieved": "2026-12-09",
+    "pages": "Phụ lục II, mục A (trang 34 đến 39 của Công báo)"
+   },
+   {
+    "title": "Phụ lục II, bản gõ lại (Google Docs, không chính thức), dùng để lấy chữ",
+    "url": "https://docs.google.com/document/d/14NeM16EEKMINCoSraTafe0w_iySTX1Ub/export?format=pdf",
+    "retrieved": "2026-12-09",
+    "pages": "toàn bộ (6 trang)"
+   }
+  ],
+  "verifiedAgainst": "Chữ lấy từ bản gõ lại bằng máy, rồi so từng số hiệu, tên, thứ tự với ảnh bảy trang PDF ký số của Bộ Tài chính (trang tệp 93 đến 99) bằng mắt, và với lớp chữ của Công báo bằng máy (184 trên 184 số hiệu khớp, 170 tên khớp từng chữ; các tên còn lại chỉ khác do dòng gập, và 1363, 3363) ngày 2026-12-09. Văn bản không có sửa đổi hay đính chính nào theo trang Công báo ngày 2026-12-09. Khác nhau giữa các nguồn: 1363 và 3363 viết \"vốn hoá\" ở PDF ký số, \"vốn hóa\" ở bản gõ lại và ở Công báo (theo PDF ký số); không khác chỗ nào khác. Số \"level\": 1 = ba chữ số, 2 = bốn, 3 = năm, 4 = sáu (Phụ lục chỉ có hai cột Cấp 1 và Cấp 2). \"parent\" suy từ số hiệu (bỏ chữ số cuối), đúng với cách văn bản xếp dòng. \"group\" là dòng tiêu đề \"LOẠI TÀI KHOẢN ...\" đứng trên tài khoản; \"stt\" là cột Số TT của tài khoản cấp 1."
+ },
+ "accounts": [
+  {
+   "number": "111",
+   "name": "Tiền mặt",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "01"
+  },
+  {
+   "number": "112",
+   "name": "Tiền gửi không kỳ hạn",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "02"
+  },
+  {
+   "number": "113",
+   "name": "Tiền đang chuyển",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "03"
+  },
+  {
+   "number": "121",
+   "name": "Chứng khoán kinh doanh",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "04"
+  },
+  {
+   "number": "128",
+   "name": "Đầu tư nắm giữ đến ngày đáo hạn",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "05"
+  },
+  {
+   "number": "1281",
+   "name": "Tiền gửi có kỳ hạn",
+   "level": 2,
+   "parent": "128",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "1282",
+   "name": "Trái phiếu",
+   "level": 2,
+   "parent": "128",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "1283",
+   "name": "Cho vay",
+   "level": 2,
+   "parent": "128",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "1288",
+   "name": "Các khoản đầu tư khác nắm giữ đến ngày đáo hạn",
+   "level": 2,
+   "parent": "128",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "131",
+   "name": "Phải thu của khách hàng",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "06"
+  },
+  {
+   "number": "133",
+   "name": "Thuế GTGT được khấu trừ",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "07"
+  },
+  {
+   "number": "1331",
+   "name": "Thuế GTGT được khấu trừ của hàng hóa, dịch vụ",
+   "level": 2,
+   "parent": "133",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "1332",
+   "name": "Thuế GTGT được khấu trừ của TSCĐ",
+   "level": 2,
+   "parent": "133",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "136",
+   "name": "Phải thu nội bộ",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "08"
+  },
+  {
+   "number": "1361",
+   "name": "Vốn kinh doanh ở đơn vị trực thuộc",
+   "level": 2,
+   "parent": "136",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "1362",
+   "name": "Phải thu nội bộ về chênh lệch tỷ giá",
+   "level": 2,
+   "parent": "136",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "1363",
+   "name": "Phải thu nội bộ về chi phí đi vay đủ điều kiện được vốn hoá",
+   "level": 2,
+   "parent": "136",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "1368",
+   "name": "Phải thu nội bộ khác",
+   "level": 2,
+   "parent": "136",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "138",
+   "name": "Phải thu khác",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "09"
+  },
+  {
+   "number": "1381",
+   "name": "Tài sản thiếu chờ xử lý",
+   "level": 2,
+   "parent": "138",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "1383",
+   "name": "Thuế TTĐB của hàng nhập khẩu",
+   "level": 2,
+   "parent": "138",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "1388",
+   "name": "Phải thu khác",
+   "level": 2,
+   "parent": "138",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "141",
+   "name": "Tạm ứng",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "10"
+  },
+  {
+   "number": "151",
+   "name": "Hàng mua đang đi đường",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "11"
+  },
+  {
+   "number": "152",
+   "name": "Nguyên liệu, vật liệu",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "12"
+  },
+  {
+   "number": "153",
+   "name": "Công cụ, dụng cụ",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "13"
+  },
+  {
+   "number": "154",
+   "name": "Chi phí sản xuất, kinh doanh dở dang",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "14"
+  },
+  {
+   "number": "155",
+   "name": "Sản phẩm",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "15"
+  },
+  {
+   "number": "156",
+   "name": "Hàng hóa",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "16"
+  },
+  {
+   "number": "157",
+   "name": "Hàng gửi đi bán",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "17"
+  },
+  {
+   "number": "158",
+   "name": "Nguyên liệu, vật tư tại kho bảo thuế",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "18"
+  },
+  {
+   "number": "171",
+   "name": "Giao dịch mua, bán lại trái phiếu chính phủ",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "19"
+  },
+  {
+   "number": "211",
+   "name": "Tài sản cố định hữu hình",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "20"
+  },
+  {
+   "number": "212",
+   "name": "Tài sản cố định thuê tài chính",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "21"
+  },
+  {
+   "number": "213",
+   "name": "Tài sản cố định vô hình",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "22"
+  },
+  {
+   "number": "214",
+   "name": "Hao mòn tài sản cố định",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "23"
+  },
+  {
+   "number": "2141",
+   "name": "Hao mòn TSCĐ hữu hình",
+   "level": 2,
+   "parent": "214",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "2142",
+   "name": "Hao mòn TSCĐ thuê tài chính",
+   "level": 2,
+   "parent": "214",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "2143",
+   "name": "Hao mòn TSCĐ vô hình",
+   "level": 2,
+   "parent": "214",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "2147",
+   "name": "Hao mòn BĐSĐT",
+   "level": 2,
+   "parent": "214",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "215",
+   "name": "Tài sản sinh học",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "24"
+  },
+  {
+   "number": "2151",
+   "name": "Súc vật nuôi cho sản phẩm định kỳ",
+   "level": 2,
+   "parent": "215",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "21511",
+   "name": "Súc vật nuôi cho sản phẩm định kỳ chưa đạt đến giai đoạn trưởng thành",
+   "level": 3,
+   "parent": "2151",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "21512",
+   "name": "Súc vật nuôi cho sản phẩm định kỳ đạt đến giai đoạn trưởng thành",
+   "level": 3,
+   "parent": "2151",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "215121",
+   "name": "Nguyên giá",
+   "level": 4,
+   "parent": "21512",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "215122",
+   "name": "Giá trị khấu hao lũy kế",
+   "level": 4,
+   "parent": "21512",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "2152",
+   "name": "Súc vật nuôi lấy sản phẩm một lần",
+   "level": 2,
+   "parent": "215",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "2153",
+   "name": "Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần",
+   "level": 2,
+   "parent": "215",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "217",
+   "name": "Bất động sản đầu tư",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "25"
+  },
+  {
+   "number": "221",
+   "name": "Đầu tư vào công ty con",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "26"
+  },
+  {
+   "number": "222",
+   "name": "Đầu tư vào công ty liên doanh, liên kết",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "27"
+  },
+  {
+   "number": "228",
+   "name": "Đầu tư khác",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "28"
+  },
+  {
+   "number": "2281",
+   "name": "Đầu tư góp vốn vào đơn vị khác",
+   "level": 2,
+   "parent": "228",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "2288",
+   "name": "Đầu tư khác",
+   "level": 2,
+   "parent": "228",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "229",
+   "name": "Dự phòng tổn thất tài sản",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "29"
+  },
+  {
+   "number": "2291",
+   "name": "Dự phòng giảm giá chứng khoán kinh doanh",
+   "level": 2,
+   "parent": "229",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "2292",
+   "name": "Dự phòng tổn thất đầu tư vào đơn vị khác",
+   "level": 2,
+   "parent": "229",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "2293",
+   "name": "Dự phòng phải thu khó đòi",
+   "level": 2,
+   "parent": "229",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "2294",
+   "name": "Dự phòng giảm giá hàng tồn kho",
+   "level": 2,
+   "parent": "229",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "2295",
+   "name": "Dự phòng tổn thất tài sản sinh học",
+   "level": 2,
+   "parent": "229",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "241",
+   "name": "Xây dựng cơ bản dở dang",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "30"
+  },
+  {
+   "number": "2411",
+   "name": "Mua sắm TSCĐ",
+   "level": 2,
+   "parent": "241",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "2412",
+   "name": "Xây dựng cơ bản",
+   "level": 2,
+   "parent": "241",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "2413",
+   "name": "Sửa chữa, bảo dưỡng định kỳ TSCĐ",
+   "level": 2,
+   "parent": "241",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "2414",
+   "name": "Nâng cấp, cải tạo TSCĐ",
+   "level": 2,
+   "parent": "241",
+   "group": "Loại tài khoản tài sản"
+  },
+  {
+   "number": "242",
+   "name": "Chi phí chờ phân bổ",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "31"
+  },
+  {
+   "number": "243",
+   "name": "Tài sản thuế thu nhập hoãn lại",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "32"
+  },
+  {
+   "number": "244",
+   "name": "Ký quỹ, ký cược",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản tài sản",
+   "stt": "33"
+  },
+  {
+   "number": "331",
+   "name": "Phải trả cho người bán",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản nợ phải trả",
+   "stt": "34"
+  },
+  {
+   "number": "332",
+   "name": "Phải trả cổ tức, lợi nhuận",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản nợ phải trả",
+   "stt": "35"
+  },
+  {
+   "number": "333",
+   "name": "Thuế và các khoản phải nộp Nhà nước",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản nợ phải trả",
+   "stt": "36"
+  },
+  {
+   "number": "3331",
+   "name": "Thuế giá trị gia tăng phải nộp",
+   "level": 2,
+   "parent": "333",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "33311",
+   "name": "Thuế GTGT đầu ra",
+   "level": 3,
+   "parent": "3331",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "33312",
+   "name": "Thuế GTGT hàng nhập khẩu",
+   "level": 3,
+   "parent": "3331",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3332",
+   "name": "Thuế tiêu thụ đặc biệt",
+   "level": 2,
+   "parent": "333",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3333",
+   "name": "Thuế xuất, nhập khẩu",
+   "level": 2,
+   "parent": "333",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3334",
+   "name": "Thuế thu nhập doanh nghiệp",
+   "level": 2,
+   "parent": "333",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3335",
+   "name": "Thuế thu nhập cá nhân",
+   "level": 2,
+   "parent": "333",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3336",
+   "name": "Thuế tài nguyên",
+   "level": 2,
+   "parent": "333",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3337",
+   "name": "Thuế nhà đất, tiền thuê đất",
+   "level": 2,
+   "parent": "333",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3338",
+   "name": "Thuế bảo vệ môi trường và các loại thuế khác",
+   "level": 2,
+   "parent": "333",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "33381",
+   "name": "Thuế bảo vệ môi trường",
+   "level": 3,
+   "parent": "3338",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "33382",
+   "name": "Các loại thuế khác",
+   "level": 3,
+   "parent": "3338",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3339",
+   "name": "Phí, lệ phí và các khoản phải nộp khác",
+   "level": 2,
+   "parent": "333",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "334",
+   "name": "Phải trả người lao động",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản nợ phải trả",
+   "stt": "37"
+  },
+  {
+   "number": "335",
+   "name": "Chi phí phải trả",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản nợ phải trả",
+   "stt": "38"
+  },
+  {
+   "number": "336",
+   "name": "Phải trả nội bộ",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản nợ phải trả",
+   "stt": "39"
+  },
+  {
+   "number": "3361",
+   "name": "Phải trả nội bộ về vốn kinh doanh",
+   "level": 2,
+   "parent": "336",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3362",
+   "name": "Phải trả nội bộ về chênh lệch tỷ giá",
+   "level": 2,
+   "parent": "336",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3363",
+   "name": "Phải trả nội bộ về chi phí đi vay đủ điều kiện được vốn hoá",
+   "level": 2,
+   "parent": "336",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3368",
+   "name": "Phải trả nội bộ khác",
+   "level": 2,
+   "parent": "336",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "337",
+   "name": "Thanh toán theo tiến độ hợp đồng xây dựng",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản nợ phải trả",
+   "stt": "40"
+  },
+  {
+   "number": "338",
+   "name": "Phải trả, phải nộp khác",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản nợ phải trả",
+   "stt": "41"
+  },
+  {
+   "number": "3381",
+   "name": "Tài sản thừa chờ giải quyết",
+   "level": 2,
+   "parent": "338",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3382",
+   "name": "Kinh phí công đoàn",
+   "level": 2,
+   "parent": "338",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3383",
+   "name": "Bảo hiểm xã hội",
+   "level": 2,
+   "parent": "338",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3384",
+   "name": "Bảo hiểm y tế",
+   "level": 2,
+   "parent": "338",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3386",
+   "name": "Bảo hiểm thất nghiệp",
+   "level": 2,
+   "parent": "338",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3387",
+   "name": "Doanh thu chờ phân bổ",
+   "level": 2,
+   "parent": "338",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3388",
+   "name": "Phải trả, phải nộp khác",
+   "level": 2,
+   "parent": "338",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "341",
+   "name": "Vay và nợ thuê tài chính",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản nợ phải trả",
+   "stt": "42"
+  },
+  {
+   "number": "3411",
+   "name": "Các khoản đi vay",
+   "level": 2,
+   "parent": "341",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3412",
+   "name": "Nợ thuê tài chính",
+   "level": 2,
+   "parent": "341",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "343",
+   "name": "Trái phiếu phát hành",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản nợ phải trả",
+   "stt": "43"
+  },
+  {
+   "number": "3431",
+   "name": "Trái phiếu thường",
+   "level": 2,
+   "parent": "343",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3432",
+   "name": "Trái phiếu chuyển đổi",
+   "level": 2,
+   "parent": "343",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "344",
+   "name": "Nhận ký quỹ, ký cược",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản nợ phải trả",
+   "stt": "44"
+  },
+  {
+   "number": "347",
+   "name": "Thuế thu nhập hoãn lại phải trả",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản nợ phải trả",
+   "stt": "45"
+  },
+  {
+   "number": "352",
+   "name": "Dự phòng phải trả",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản nợ phải trả",
+   "stt": "46"
+  },
+  {
+   "number": "3521",
+   "name": "Dự phòng bảo hành sản phẩm, hàng hóa",
+   "level": 2,
+   "parent": "352",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3522",
+   "name": "Dự phòng bảo hành công trình xây dựng",
+   "level": 2,
+   "parent": "352",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3523",
+   "name": "Dự phòng tái cơ cấu doanh nghiệp",
+   "level": 2,
+   "parent": "352",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3525",
+   "name": "Dự phòng phải trả khác",
+   "level": 2,
+   "parent": "352",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "353",
+   "name": "Quỹ khen thưởng, phúc lợi",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản nợ phải trả",
+   "stt": "47"
+  },
+  {
+   "number": "3531",
+   "name": "Quỹ khen thưởng",
+   "level": 2,
+   "parent": "353",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3532",
+   "name": "Quỹ phúc lợi",
+   "level": 2,
+   "parent": "353",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3533",
+   "name": "Quỹ phúc lợi đã hình thành TSCĐ",
+   "level": 2,
+   "parent": "353",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3534",
+   "name": "Quỹ thưởng ban quản lý điều hành công ty",
+   "level": 2,
+   "parent": "353",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "356",
+   "name": "Quỹ phát triển khoa học và công nghệ",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản nợ phải trả",
+   "stt": "48"
+  },
+  {
+   "number": "3561",
+   "name": "Quỹ phát triển khoa học và công nghệ",
+   "level": 2,
+   "parent": "356",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "3562",
+   "name": "Quỹ phát triển khoa học và công nghệ đã hình thành tài sản",
+   "level": 2,
+   "parent": "356",
+   "group": "Loại tài khoản nợ phải trả"
+  },
+  {
+   "number": "357",
+   "name": "Quỹ bình ổn giá",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản nợ phải trả",
+   "stt": "49"
+  },
+  {
+   "number": "411",
+   "name": "Vốn đầu tư của chủ sở hữu",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản vốn chủ sở hữu",
+   "stt": "50"
+  },
+  {
+   "number": "4111",
+   "name": "Vốn góp của chủ sở hữu",
+   "level": 2,
+   "parent": "411",
+   "group": "Loại tài khoản vốn chủ sở hữu"
+  },
+  {
+   "number": "41111",
+   "name": "Cổ phiếu phổ thông có quyền biểu quyết",
+   "level": 3,
+   "parent": "4111",
+   "group": "Loại tài khoản vốn chủ sở hữu"
+  },
+  {
+   "number": "41112",
+   "name": "Cổ phiếu ưu đãi",
+   "level": 3,
+   "parent": "4111",
+   "group": "Loại tài khoản vốn chủ sở hữu"
+  },
+  {
+   "number": "4112",
+   "name": "Thặng dư vốn",
+   "level": 2,
+   "parent": "411",
+   "group": "Loại tài khoản vốn chủ sở hữu"
+  },
+  {
+   "number": "4113",
+   "name": "Quyền chọn chuyển đổi trái phiếu",
+   "level": 2,
+   "parent": "411",
+   "group": "Loại tài khoản vốn chủ sở hữu"
+  },
+  {
+   "number": "4118",
+   "name": "Vốn khác",
+   "level": 2,
+   "parent": "411",
+   "group": "Loại tài khoản vốn chủ sở hữu"
+  },
+  {
+   "number": "412",
+   "name": "Chênh lệch đánh giá lại tài sản",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản vốn chủ sở hữu",
+   "stt": "51"
+  },
+  {
+   "number": "413",
+   "name": "Chênh lệch tỷ giá hối đoái",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản vốn chủ sở hữu",
+   "stt": "52"
+  },
+  {
+   "number": "414",
+   "name": "Quỹ đầu tư phát triển",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản vốn chủ sở hữu",
+   "stt": "53"
+  },
+  {
+   "number": "418",
+   "name": "Các quỹ khác thuộc vốn chủ sở hữu",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản vốn chủ sở hữu",
+   "stt": "54"
+  },
+  {
+   "number": "419",
+   "name": "Cổ phiếu mua lại của chính mình",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản vốn chủ sở hữu",
+   "stt": "55"
+  },
+  {
+   "number": "421",
+   "name": "Lợi nhuận sau thuế chưa phân phối",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản vốn chủ sở hữu",
+   "stt": "56"
+  },
+  {
+   "number": "4211",
+   "name": "Lợi nhuận sau thuế chưa phân phối lũy kế đến cuối năm trước",
+   "level": 2,
+   "parent": "421",
+   "group": "Loại tài khoản vốn chủ sở hữu"
+  },
+  {
+   "number": "4212",
+   "name": "Lợi nhuận sau thuế chưa phân phối năm nay",
+   "level": 2,
+   "parent": "421",
+   "group": "Loại tài khoản vốn chủ sở hữu"
+  },
+  {
+   "number": "511",
+   "name": "Doanh thu bán hàng và cung cấp dịch vụ",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản doanh thu",
+   "stt": "57"
+  },
+  {
+   "number": "515",
+   "name": "Doanh thu hoạt động tài chính",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản doanh thu",
+   "stt": "58"
+  },
+  {
+   "number": "521",
+   "name": "Các khoản giảm trừ doanh thu",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản doanh thu",
+   "stt": "59"
+  },
+  {
+   "number": "621",
+   "name": "Chi phí nguyên liệu, vật liệu trực tiếp",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh",
+   "stt": "60"
+  },
+  {
+   "number": "622",
+   "name": "Chi phí nhân công trực tiếp",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh",
+   "stt": "61"
+  },
+  {
+   "number": "623",
+   "name": "Chi phí sử dụng máy thi công",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh",
+   "stt": "62"
+  },
+  {
+   "number": "6231",
+   "name": "Chi phí nhân công",
+   "level": 2,
+   "parent": "623",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6232",
+   "name": "Chi phí vật liệu",
+   "level": 2,
+   "parent": "623",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6233",
+   "name": "Chi phí dụng cụ sản xuất",
+   "level": 2,
+   "parent": "623",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6234",
+   "name": "Chi phí khấu hao máy thi công",
+   "level": 2,
+   "parent": "623",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6237",
+   "name": "Chi phí dịch vụ mua ngoài",
+   "level": 2,
+   "parent": "623",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6238",
+   "name": "Chi phí bằng tiền khác",
+   "level": 2,
+   "parent": "623",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "627",
+   "name": "Chi phí sản xuất chung",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh",
+   "stt": "63"
+  },
+  {
+   "number": "6271",
+   "name": "Chi phí nhân viên phân xưởng",
+   "level": 2,
+   "parent": "627",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6272",
+   "name": "Chi phí vật liệu",
+   "level": 2,
+   "parent": "627",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6273",
+   "name": "Chi phí dụng cụ sản xuất",
+   "level": 2,
+   "parent": "627",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6274",
+   "name": "Chi phí khấu hao TSCĐ",
+   "level": 2,
+   "parent": "627",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6275",
+   "name": "Thuế, phí, lệ phí",
+   "level": 2,
+   "parent": "627",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6277",
+   "name": "Chi phí dịch vụ mua ngoài",
+   "level": 2,
+   "parent": "627",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6278",
+   "name": "Chi phí bằng tiền khác",
+   "level": 2,
+   "parent": "627",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "632",
+   "name": "Giá vốn hàng bán",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh",
+   "stt": "64"
+  },
+  {
+   "number": "635",
+   "name": "Chi phí tài chính",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh",
+   "stt": "65"
+  },
+  {
+   "number": "641",
+   "name": "Chi phí bán hàng",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh",
+   "stt": "66"
+  },
+  {
+   "number": "6411",
+   "name": "Chi phí nhân viên",
+   "level": 2,
+   "parent": "641",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6412",
+   "name": "Chi phí vật liệu, bao bì",
+   "level": 2,
+   "parent": "641",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6413",
+   "name": "Chi phí dụng cụ, đồ dùng",
+   "level": 2,
+   "parent": "641",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6414",
+   "name": "Chi phí khấu hao TSCĐ",
+   "level": 2,
+   "parent": "641",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6415",
+   "name": "Thuế, phí, lệ phí",
+   "level": 2,
+   "parent": "641",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6417",
+   "name": "Chi phí dịch vụ mua ngoài",
+   "level": 2,
+   "parent": "641",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6418",
+   "name": "Chi phí bằng tiền khác",
+   "level": 2,
+   "parent": "641",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "642",
+   "name": "Chi phí quản lý doanh nghiệp",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh",
+   "stt": "67"
+  },
+  {
+   "number": "6421",
+   "name": "Chi phí nhân viên quản lý",
+   "level": 2,
+   "parent": "642",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6422",
+   "name": "Chi phí vật liệu quản lý",
+   "level": 2,
+   "parent": "642",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6423",
+   "name": "Chi phí đồ dùng văn phòng",
+   "level": 2,
+   "parent": "642",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6424",
+   "name": "Chi phí khấu hao TSCĐ",
+   "level": 2,
+   "parent": "642",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6425",
+   "name": "Thuế, phí và lệ phí",
+   "level": 2,
+   "parent": "642",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6426",
+   "name": "Chi phí dự phòng",
+   "level": 2,
+   "parent": "642",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6427",
+   "name": "Chi phí dịch vụ mua ngoài",
+   "level": 2,
+   "parent": "642",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "6428",
+   "name": "Chi phí bằng tiền khác",
+   "level": 2,
+   "parent": "642",
+   "group": "Loại tài khoản chi phí sản xuất, kinh doanh"
+  },
+  {
+   "number": "711",
+   "name": "Thu nhập khác",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản thu nhập khác",
+   "stt": "68"
+  },
+  {
+   "number": "811",
+   "name": "Chi phí khác",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản chi phí khác",
+   "stt": "69"
+  },
+  {
+   "number": "821",
+   "name": "Chi phí thuế thu nhập doanh nghiệp",
+   "level": 1,
+   "parent": null,
+   "group": "Loại tài khoản chi phí khác",
+   "stt": "70"
+  },
+  {
+   "number": "8211",
+   "name": "Chi phí thuế TNDN hiện hành",
+   "level": 2,
+   "parent": "821",
+   "group": "Loại tài khoản chi phí khác"
+  },
+  {
+   "number": "82111",
+   "name": "Chi phí thuế thu nhập doanh nghiệp hiện hành theo quy định của Luật thuế thu nhập doanh nghiệp",
+   "level": 3,
+   "parent": "8211",
+   "group": "Loại tài khoản chi phí khác"
+  },
+  {
+   "number": "82112",
+   "name": "Chi phí thuế thu nhập doanh nghiệp bổ sung theo quy định về thuế tối thiểu toàn cầu",
+   "level": 3,
+   "parent": "8211",
+   "group": "Loại tài khoản chi phí khác"
+  },
+  {
+   "number": "8212",
+   "name": "Chi phí thuế TNDN hoãn lại",
+   "level": 2,
+   "parent": "821",
+   "group": "Loại tài khoản chi phí khác"
+  },
+  {
+   "number": "911",
+   "name": "Xác định kết quả kinh doanh",
+   "level": 1,
+   "parent": null,
+   "group": "Tài khoản xác định kết quả kinh doanh",
+   "stt": "71"
+  }
+ ]
+}
