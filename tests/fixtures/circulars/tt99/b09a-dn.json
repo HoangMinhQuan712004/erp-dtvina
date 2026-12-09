@@ -1,0 +1,392 @@
+{
+ "form": "B09a-DN",
+ "formLine": "Mẫu số B 09a - DN",
+ "issuedLine": "(Kèm theo Thông tư số 99/2025/TT-BTC ngày 27 tháng 10 năm 2025 của Bộ trưởng Bộ Tài chính)",
+ "heading": "Bản thuyết minh Báo cáo tài chính chọn lọc",
+ "title": "BẢN THUYẾT MINH BÁO CÁO TÀI CHÍNH CHỌN LỌC",
+ "dateLine": "Kỳ kế toán từ ngày .... đến ngày ....",
+ "subtitle": null,
+ "source": {
+  "documents": [
+   {
+    "title": "Thông tư số 99/2025/TT-BTC ngày 27 tháng 10 năm 2025 của Bộ trưởng Bộ Tài chính hướng dẫn chế độ kế toán doanh nghiệp (bản ký số của Bộ Tài chính, 30/10/2025, 778 trang, bản scan)",
+    "url": "https://einvoice.vn/FileUpload/images/File/dd667042-286c-40c7-b29b-e7744329f28f.pdf",
+    "retrieved": "2026-12-09",
+    "pages": "trang tệp PDF 683 đến 684 (Phụ lục IV, mục 1, mục 10 của phụ lục: trang 82 đến 83); mục 14 ở trang tệp 687 chỉ dẫn \"Thực hiện theo Mẫu số B09a-DN\""
+   },
+   {
+    "title": "Công báo số 1579 + 1580 ngày 16-11-2025, Thông tư 99/2025/TT-BTC (bản có lớp chữ, dùng để đối chiếu máy)",
+    "url": "https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2025/10/46529/59655-1-20251579-158099-2025-tt-btc.pdf",
+    "retrieved": "2026-12-09",
+    "pages": "trang 49 đến 50 của Công báo; mục 14 ở trang 55"
+   }
+  ],
+  "verifiedAgainst": {
+   "byEye": "trang tệp PDF 683, 684 (ảnh 100 dpi): soát từng dòng, đủ 25 dòng",
+   "detail": "soát ngày 2026-12-10",
+   "textLayerOnly": null,
+   "corrections": [
+    "\"luỹ kế\" ở VI.3 theo PDF ký số (Công báo in \"lũy\")",
+    "mẫu in các mục I, II, III, IV, VI (không có mục V): giữ đúng như in; Công báo cùng in như vậy",
+    "mẫu không có bảng nào, các dòng \"1., 2., ...\" là nhãn của phần chữ do kế toán viết"
+   ],
+   "rule": "bản chính thức (PDF ký số của Bộ Tài chính) thắng bản gõ lại và lớp chữ của Công báo; hai nguồn lệch nhau thì theo ảnh trang",
+   "notes": [
+    "Số dấu chấm của các dòng chấm (Đơn vị báo cáo, Địa chỉ, Tại ngày..., Đơn vị tính...) không chép đúng số lượng: độ dài không thuộc mẫu."
+   ]
+  }
+ },
+ "rows": [
+  {
+   "order": 1,
+   "type": "section",
+   "level": 1,
+   "number": "I.",
+   "code": null,
+   "note": null,
+   "name": "I. Đặc điểm hoạt động của doanh nghiệp",
+   "table": null,
+   "values": null,
+   "pdfPage": 683
+  },
+  {
+   "order": 2,
+   "type": "part",
+   "level": 2,
+   "number": "1.",
+   "code": null,
+   "note": null,
+   "name": "1. Hình thức sở hữu vốn.",
+   "table": null,
+   "values": null,
+   "pdfPage": 683
+  },
+  {
+   "order": 3,
+   "type": "part",
+   "level": 2,
+   "number": "2.",
+   "code": null,
+   "note": null,
+   "name": "2. Lĩnh vực kinh doanh.",
+   "table": null,
+   "values": null,
+   "pdfPage": 683
+  },
+  {
+   "order": 4,
+   "type": "part",
+   "level": 2,
+   "number": "3.",
+   "code": null,
+   "note": null,
+   "name": "3. Ngành nghề kinh doanh.",
+   "table": null,
+   "values": null,
+   "pdfPage": 683
+  },
+  {
+   "order": 5,
+   "type": "part",
+   "level": 2,
+   "number": "4.",
+   "code": null,
+   "note": null,
+   "name": "4. Đặc điểm hoạt động kinh doanh của doanh nghiệp trong kỳ kế toán có ảnh hưởng đến Báo cáo tài chính.",
+   "table": null,
+   "values": null,
+   "pdfPage": 683
+  },
+  {
+   "order": 6,
+   "type": "section",
+   "level": 1,
+   "number": "II.",
+   "code": null,
+   "note": null,
+   "name": "II. Kỳ kế toán, đơn vị tiền tệ sử dụng trong kế toán",
+   "table": null,
+   "values": null,
+   "pdfPage": 683
+  },
+  {
+   "order": 7,
+   "type": "part",
+   "level": 2,
+   "number": "1.",
+   "code": null,
+   "note": null,
+   "name": "1. Kỳ kế toán năm (bắt đầu từ ngày .../.../... kết thúc vào ngày .../.../...).",
+   "table": null,
+   "values": null,
+   "pdfPage": 683
+  },
+  {
+   "order": 8,
+   "type": "part",
+   "level": 2,
+   "number": "2.",
+   "code": null,
+   "note": null,
+   "name": "2. Đơn vị tiền tệ sử dụng trong kế toán.",
+   "table": null,
+   "values": null,
+   "pdfPage": 683
+  },
+  {
+   "order": 9,
+   "type": "section",
+   "level": 1,
+   "number": "III.",
+   "code": null,
+   "note": null,
+   "name": "III. Chuẩn mực và chế độ kế toán áp dụng",
+   "table": null,
+   "values": null,
+   "pdfPage": 683
+  },
+  {
+   "order": 10,
+   "type": "part",
+   "level": 2,
+   "number": "1.",
+   "code": null,
+   "note": null,
+   "name": "1. Chế độ kế toán áp dụng.",
+   "table": null,
+   "values": null,
+   "pdfPage": 683
+  },
+  {
+   "order": 11,
+   "type": "part",
+   "level": 2,
+   "number": "2.",
+   "code": null,
+   "note": null,
+   "name": "2. Tuyên bố về việc tuân thủ Chuẩn mực kế toán Việt Nam và Chế độ kế toán",
+   "table": null,
+   "values": null,
+   "pdfPage": 683
+  },
+  {
+   "order": 12,
+   "type": "part",
+   "level": 2,
+   "number": "3.",
+   "code": null,
+   "note": null,
+   "name": "3. Hình thức kế toán áp dụng.",
+   "table": null,
+   "values": null,
+   "pdfPage": 683
+  },
+  {
+   "order": 13,
+   "type": "section",
+   "level": 1,
+   "number": "IV.",
+   "code": null,
+   "note": null,
+   "name": "IV. Các chính sách kế toán áp dụng",
+   "table": null,
+   "values": null,
+   "pdfPage": 683
+  },
+  {
+   "order": 14,
+   "type": "text",
+   "level": 2,
+   "number": null,
+   "code": null,
+   "note": null,
+   "name": "Doanh nghiệp phải công bố việc lập Báo cáo tài chính giữa niên độ và Báo cáo tài chính năm gần nhất là cùng áp dụng các chính sách kế toán như nhau. Trường hợp có thay đổi thì phải mô tả sự thay đổi và nêu rõ ảnh hưởng của những thay đổi đó.",
+   "table": null,
+   "values": null,
+   "pdfPage": 683
+  },
+  {
+   "order": 15,
+   "type": "section",
+   "level": 1,
+   "number": "VI.",
+   "code": null,
+   "note": null,
+   "name": "VI. Các sự kiện hoặc giao dịch trọng yếu trong kỳ kế toán giữa niên độ",
+   "table": null,
+   "values": null,
+   "pdfPage": 683
+  },
+  {
+   "order": 16,
+   "type": "part",
+   "level": 2,
+   "number": "1.",
+   "code": null,
+   "note": null,
+   "name": "1. Giải thích về tính thời vụ hoặc tính chu kỳ của các hoạt động kinh doanh trong kỳ kế toán giữa niên độ.",
+   "table": null,
+   "values": null,
+   "pdfPage": 683
+  },
+  {
+   "order": 17,
+   "type": "part",
+   "level": 2,
+   "number": "2.",
+   "code": null,
+   "note": null,
+   "name": "2. Trình bày tính chất và giá trị của các khoản mục ảnh hưởng đến tài sản, nợ phải trả, nguồn vốn chủ sở hữu, thu nhập thuần hoặc các luồng tiền được coi là yếu tố không bình thường do tính chất, quy mô hoặc tác động của chúng.",
+   "table": null,
+   "values": null,
+   "pdfPage": 684
+  },
+  {
+   "order": 18,
+   "type": "part",
+   "level": 2,
+   "number": "3.",
+   "code": null,
+   "note": null,
+   "name": "3. Trình bày những biến động trong nguồn vốn chủ sở hữu và giá trị luỹ kế tính đến ngày lập Báo cáo tài chính giữa niên độ, cũng như phần thuyết minh tương ứng mang tính so sánh của cùng kỳ kế toán trên của niên độ trước gần nhất.",
+   "table": null,
+   "values": null,
+   "pdfPage": 684
+  },
+  {
+   "order": 19,
+   "type": "part",
+   "level": 2,
+   "number": "4.",
+   "code": null,
+   "note": null,
+   "name": "4. Tính chất và giá trị của những thay đổi trong các ước tính kế toán đã được báo cáo trong báo cáo giữa niên độ trước của niên độ kế toán hiện tại hoặc những thay đổi trong các ước tính kế toán đã được báo cáo trong các niên độ trước, nếu những thay đổi này có ảnh hưởng trọng yếu đến kỳ kế toán giữa niên độ hiện tại.",
+   "table": null,
+   "values": null,
+   "pdfPage": 684
+  },
+  {
+   "order": 20,
+   "type": "part",
+   "level": 2,
+   "number": "5.",
+   "code": null,
+   "note": null,
+   "name": "5. Trình bày việc phát hành, mua lại và hoàn trả các chứng khoán nợ và chứng khoán vốn.",
+   "table": null,
+   "values": null,
+   "pdfPage": 684
+  },
+  {
+   "order": 21,
+   "type": "part",
+   "level": 2,
+   "number": "6.",
+   "code": null,
+   "note": null,
+   "name": "6. Cổ tức đã trả (tổng số hay trên mỗi cổ phần) của cổ phiếu phổ thông và cổ phiếu ưu đãi (áp dụng cho công ty cổ phần).",
+   "table": null,
+   "values": null,
+   "pdfPage": 684
+  },
+  {
+   "order": 22,
+   "type": "part",
+   "level": 2,
+   "number": "7.",
+   "code": null,
+   "note": null,
+   "name": "7. Trình bày doanh thu và kết quả kinh doanh bộ phận theo lĩnh vực kinh doanh hoặc khu vực địa lý dựa trên cơ sở phân chia của báo cáo bộ phận (Áp dụng cho công ty niêm yết).",
+   "table": null,
+   "values": null,
+   "pdfPage": 684
+  },
+  {
+   "order": 23,
+   "type": "part",
+   "level": 2,
+   "number": "8.",
+   "code": null,
+   "note": null,
+   "name": "8. Trình bày những sự kiện trọng yếu phát sinh sau ngày kết thúc kỳ kế toán giữa niên độ chưa được phản ánh trong Báo cáo tài chính giữa niên độ đó.",
+   "table": null,
+   "values": null,
+   "pdfPage": 684
+  },
+  {
+   "order": 24,
+   "type": "part",
+   "level": 2,
+   "number": "9.",
+   "code": null,
+   "note": null,
+   "name": "9. Trình bày những thay đổi trong các khoản nợ tiềm tàng hoặc tài sản tiềm tàng kể từ ngày kết thúc kỳ kế toán năm gần nhất.",
+   "table": null,
+   "values": null,
+   "pdfPage": 684
+  },
+  {
+   "order": 25,
+   "type": "part",
+   "level": 2,
+   "number": "10.",
+   "code": null,
+   "note": null,
+   "name": "10. Các thông tin khác.",
+   "table": null,
+   "values": null,
+   "pdfPage": 684
+  }
+ ],
+ "tables": [],
+ "layout": {
+  "beforeSection": [],
+  "sectionHeading": "10. Bản thuyết minh Báo cáo tài chính chọn lọc",
+  "headerLeft": [
+   "Đơn vị báo cáo: ........",
+   "Địa chỉ: ........"
+  ],
+  "periodLine": "Kỳ kế toán từ ngày .... đến ngày ....",
+  "subtitleLine": null,
+  "unitLine": null,
+  "columnNumbers": null,
+  "signature": {
+   "dateLine": "Phê duyệt, ngày... tháng... năm...",
+   "signers": [
+    {
+     "title": "NGƯỜI LẬP",
+     "hint": "(Ký, họ tên)"
+    },
+    {
+     "title": "KẾ TOÁN TRƯỞNG",
+     "hint": "(Ký, họ tên)"
+    },
+    {
+     "title": "NGƯỜI ĐẠI DIỆN THEO PHÁP LUẬT",
+     "hint": "(Ký, họ tên, đóng dấu)"
+    }
+   ]
+  },
+  "notesLabel": null
+ },
+ "signatureBlock": {
+  "approvalLine": "Phê duyệt, ngày... tháng... năm...",
+  "titles": [
+   "NGƯỜI LẬP",
+   "KẾ TOÁN TRƯỞNG",
+   "NGƯỜI ĐẠI DIỆN THEO PHÁP LUẬT"
+  ],
+  "hints": [
+   "(Ký, họ tên)",
+   "(Ký, họ tên)",
+   "(Ký, họ tên, đóng dấu)"
+  ]
+ },
+ "guide": {
+  "article": "Phụ lục IV mục 2, phần E, điểm 2.b (Công báo 1581+1582, trang 36)",
+  "note": "Phụ lục IV mục 2 không có hướng dẫn lập riêng cho từng phần của B09a; đoạn dưới đây là chỗ duy nhất nói về Bản thuyết minh chọn lọc của báo cáo giữa niên độ. Mục 14 của Phụ lục IV mục 1 (cả B01b, B02b, B03b) chỉ nói \"Thực hiện theo Mẫu số B09a-DN\".",
+  "paragraphs": [
+   "b) Khi lập Báo cáo tài chính giữa niên độ (kể cả dạng đầy đủ và dạng tóm lược) doanh nghiệp phải lập Bản thuyết minh Báo cáo tài chính chọn lọc theo quy định của Chuẩn mực kế toán Việt Nam số 27 - Báo cáo tài chính giữa niên độ và Thông tư hướng dẫn chuẩn mực."
+  ]
+ }
+}

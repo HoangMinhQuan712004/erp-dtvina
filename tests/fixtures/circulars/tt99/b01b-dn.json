@@ -1,0 +1,378 @@
+{
+ "form": "B01b-DN",
+ "formLine": "Mẫu số B 01b – DN",
+ "issuedLine": "(Kèm theo Thông tư số 99/2025/TT-BTC ngày 27 tháng 10 năm 2025 của Bộ trưởng Bộ Tài chính)",
+ "heading": "Báo cáo tình hình tài chính giữa niên độ (dạng tóm lược)",
+ "title": "BÁO CÁO TÌNH HÌNH TÀI CHÍNH GIỮA NIÊN ĐỘ",
+ "dateLine": "Tại ngày ... tháng ... năm ...",
+ "subtitle": "(Dạng tóm lược)",
+ "source": {
+  "documents": [
+   {
+    "title": "Thông tư số 99/2025/TT-BTC ngày 27 tháng 10 năm 2025 của Bộ trưởng Bộ Tài chính hướng dẫn chế độ kế toán doanh nghiệp (bản ký số của Bộ Tài chính, 30/10/2025, 778 trang, bản scan)",
+    "url": "https://einvoice.vn/FileUpload/images/File/dd667042-286c-40c7-b29b-e7744329f28f.pdf",
+    "retrieved": "2026-12-09",
+    "pages": "trang tệp PDF 685 (Phụ lục IV, mục 1, mục 11 của phụ lục: trang 84)"
+   },
+   {
+    "title": "Công báo số 1579 + 1580 ngày 16-11-2025, Thông tư 99/2025/TT-BTC (bản có lớp chữ, dùng để đối chiếu máy)",
+    "url": "https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2025/10/46529/59655-1-20251579-158099-2025-tt-btc.pdf",
+    "retrieved": "2026-12-09",
+    "pages": "trang 51 đến 52 của Công báo"
+   }
+  ],
+  "verifiedAgainst": {
+   "byEye": "trang tệp PDF 685 (ảnh 100 dpi): soát đủ 22 dòng",
+   "detail": "soát ngày 2026-12-10",
+   "textLayerOnly": null,
+   "corrections": [
+    "công thức mã 100 in \"(100=110+120+130+140+150+ 160)\" (có khoảng trắng trước 160), theo ảnh; Công báo (lớp chữ) bỏ khoảng trắng đó",
+    "mã 200 in \"(200 = 210 + 220 + 230 + 240 + 250 + 260 + 270)\"; mã 280, 300, 440 như in; chỉ A, B, \"TỔNG CỘNG\" và các mã 100, 200, 280, 300, 400, 440 in đậm; \"Đơn vị tính\" in dưới dòng \"Tại ngày\""
+   ],
+   "rule": "bản chính thức (PDF ký số của Bộ Tài chính) thắng bản gõ lại và lớp chữ của Công báo; hai nguồn lệch nhau thì theo ảnh trang",
+   "notes": [
+    "Số dấu chấm của các dòng chấm (Đơn vị báo cáo, Địa chỉ, Tại ngày..., Đơn vị tính...) không chép đúng số lượng: độ dài không thuộc mẫu."
+   ]
+  }
+ },
+ "columns": [
+  "TÀI SẢN",
+  "Mã số",
+  "Thuyết minh",
+  "Số cuối quý",
+  "Số đầu năm"
+ ],
+ "columnGroups": null,
+ "notes": [],
+ "rows": [
+  {
+   "order": 1,
+   "code": "100",
+   "name": "A - TÀI SẢN NGẮN HẠN\n(100=110+120+130+140+150+ 160)",
+   "note": null,
+   "pdfPage": 685,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 2,
+   "code": "110",
+   "name": "I. Tiền và các khoản tương đương tiền",
+   "note": null,
+   "pdfPage": 685,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 3,
+   "code": "120",
+   "name": "II. Đầu tư tài chính ngắn hạn",
+   "note": null,
+   "pdfPage": 685,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 4,
+   "code": "130",
+   "name": "III. Các khoản phải thu ngắn hạn",
+   "note": null,
+   "pdfPage": 685,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 5,
+   "code": "140",
+   "name": "IV. Hàng tồn kho",
+   "note": null,
+   "pdfPage": 685,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 6,
+   "code": "150",
+   "name": "V. Tài sản sinh học ngắn hạn",
+   "note": null,
+   "pdfPage": 685,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 7,
+   "code": "160",
+   "name": "VI. Tài sản ngắn hạn khác",
+   "note": null,
+   "pdfPage": 685,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 8,
+   "code": "200",
+   "name": "B - TÀI SẢN DÀI HẠN\n(200 = 210 + 220 + 230 + 240 + 250 + 260 + 270)",
+   "note": null,
+   "pdfPage": 685,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 9,
+   "code": "210",
+   "name": "I. Các khoản phải thu dài hạn",
+   "note": null,
+   "pdfPage": 685,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 10,
+   "code": "220",
+   "name": "II. Tài sản cố định",
+   "note": null,
+   "pdfPage": 685,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 11,
+   "code": "230",
+   "name": "III. Tài sản sinh học dài hạn",
+   "note": null,
+   "pdfPage": 685,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 12,
+   "code": "240",
+   "name": "IV. Bất động sản đầu tư",
+   "note": null,
+   "pdfPage": 685,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 13,
+   "code": "250",
+   "name": "V. Tài sản dở dang dài hạn",
+   "note": null,
+   "pdfPage": 685,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 14,
+   "code": "260",
+   "name": "VI. Đầu tư tài chính dài hạn",
+   "note": null,
+   "pdfPage": 685,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 15,
+   "code": "270",
+   "name": "VII. Tài sản dài hạn khác",
+   "note": null,
+   "pdfPage": 685,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 16,
+   "code": "280",
+   "name": "TỔNG CỘNG TÀI SẢN (280 = 100 + 200)",
+   "note": null,
+   "pdfPage": 685,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 17,
+   "code": null,
+   "name": "NGUỒN VỐN",
+   "note": null,
+   "pdfPage": 685,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 18,
+   "code": "300",
+   "name": "A - NỢ PHẢI TRẢ (300 = 310 + 330)",
+   "note": null,
+   "pdfPage": 685,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 19,
+   "code": "310",
+   "name": "I. Nợ ngắn hạn",
+   "note": null,
+   "pdfPage": 685,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 20,
+   "code": "330",
+   "name": "II. Nợ dài hạn",
+   "note": null,
+   "pdfPage": 685,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 21,
+   "code": "400",
+   "name": "B - VỐN CHỦ SỞ HỮU",
+   "note": null,
+   "pdfPage": 685,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 22,
+   "code": "440",
+   "name": "TỔNG CỘNG NGUỒN VỐN (440 = 300 + 400)",
+   "note": null,
+   "pdfPage": 685,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  }
+ ],
+ "signatureBlock": {
+  "approvalLine": "Phê duyệt, ngày... tháng... năm...",
+  "titles": [
+   "NGƯỜI LẬP",
+   "KẾ TOÁN TRƯỞNG",
+   "NGƯỜI ĐẠI DIỆN THEO PHÁP LUẬT"
+  ],
+  "hints": [
+   "(Ký, họ tên)",
+   "(Ký, họ tên)",
+   "(Ký, họ tên, đóng dấu)"
+  ]
+ },
+ "indexRow": [
+  "1",
+  "2",
+  "3",
+  "4",
+  "5"
+ ],
+ "layout": {
+  "beforeSection": [],
+  "sectionHeading": "11. Báo cáo tình hình tài chính giữa niên độ (dạng tóm lược)",
+  "headerLeft": [
+   "Đơn vị báo cáo: ........",
+   "Địa chỉ: ........"
+  ],
+  "periodLine": "Tại ngày ... tháng ... năm ...",
+  "subtitleLine": "(Dạng tóm lược)",
+  "unitLine": "Đơn vị tính: .............",
+  "columnNumbers": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5"
+  ],
+  "signature": {
+   "dateLine": "Phê duyệt, ngày... tháng... năm...",
+   "signers": [
+    {
+     "title": "NGƯỜI LẬP",
+     "hint": "(Ký, họ tên)"
+    },
+    {
+     "title": "KẾ TOÁN TRƯỞNG",
+     "hint": "(Ký, họ tên)"
+    },
+    {
+     "title": "NGƯỜI ĐẠI DIỆN THEO PHÁP LUẬT",
+     "hint": "(Ký, họ tên, đóng dấu)"
+    }
+   ]
+  },
+  "notesLabel": null
+ },
+ "howToSection": {
+  "note": "Phụ lục IV mục 2 không có hướng dẫn lập riêng cho mẫu giữa niên độ và không nói mẫu giữa niên độ dùng lại hướng dẫn của mẫu năm (đã đọc hết mục 2: chỉ có hai chỗ nhắc báo cáo giữa niên độ, dưới đây). Điều 17 khoản 4 chỉ nói biểu mẫu \"được hướng dẫn tại Phụ lục IV\".",
+  "statements": [
+   {
+    "article": "Phụ lục IV mục 2, phần D, điểm 1.1 (Công báo 1581+1582, trang 7)",
+    "text": "1.1. Việc lập và trình bày báo cáo lưu chuyển tiền tệ hàng năm và các kỳ kế toán giữa niên độ phải tuân thủ các quy định của Chuẩn mực kế toán Việt Nam số 24 - Báo cáo lưu chuyển tiền tệ và Chuẩn mực kế toán Việt Nam số 27 - Báo cáo tài chính giữa niên độ. Phương pháp lập Báo cáo lưu chuyển tiền tệ được hướng dẫn cho các giao dịch phổ biến nhất, doanh nghiệp căn cứ bản chất từng giao dịch để trình bày các luồng tiền một cách phù hợp nếu chưa có hướng dẫn cụ thể trong Thông tư này. Các chỉ tiêu không có số liệu thì không phải trình bày, doanh nghiệp được đánh lại số thứ tự nhưng không được thay đổi mã số của các chỉ tiêu."
+   }
+  ]
+ }
+}

@@ -1,0 +1,160 @@
+{
+ "form": "B02a-DN",
+ "formLine": "Mẫu số B 02a – DN",
+ "issuedLine": "(Kèm theo Thông tư số 99/2025/TT-BTC ngày 27 tháng 10 năm 2025 của Bộ trưởng Bộ Tài chính)",
+ "heading": "Báo cáo kết quả hoạt động kinh doanh giữa niên độ (dạng đầy đủ)",
+ "title": "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH GIỮA NIÊN ĐỘ",
+ "dateLine": "Kỳ kế toán từ ngày .... đến ngày ....",
+ "subtitle": "(Dạng đầy đủ)",
+ "source": {
+  "documents": [
+   {
+    "title": "Thông tư số 99/2025/TT-BTC ngày 27 tháng 10 năm 2025 của Bộ trưởng Bộ Tài chính hướng dẫn chế độ kế toán doanh nghiệp (bản ký số của Bộ Tài chính, 30/10/2025, 778 trang, bản scan)",
+    "url": "https://einvoice.vn/FileUpload/images/File/dd667042-286c-40c7-b29b-e7744329f28f.pdf",
+    "retrieved": "2026-12-09",
+    "pages": "trang tệp PDF 680 (Phụ lục IV, mục 1, mục 8 của phụ lục: trang 79)"
+   },
+   {
+    "title": "Công báo số 1579 + 1580 ngày 16-11-2025, Thông tư 99/2025/TT-BTC (bản có lớp chữ, dùng để đối chiếu máy)",
+    "url": "https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2025/10/46529/59655-1-20251579-158099-2025-tt-btc.pdf",
+    "retrieved": "2026-12-09",
+    "pages": "trang 46 của Công báo"
+   }
+  ],
+  "verifiedAgainst": {
+   "byEye": "trang tệp PDF 680 (ảnh 200 dpi, đầu bảng)",
+   "detail": "soát ngày 2026-12-10",
+   "textLayerOnly": null,
+   "corrections": [
+    "\"Luỹ kế\" theo PDF ký số (Công báo in \"Lũy\"); \"quý này\" in đúng \"quý\"",
+    "mẫu chỉ in một dòng chỉ tiêu (mã 01) và dòng \"... (*)\""
+   ],
+   "rule": "bản chính thức (PDF ký số của Bộ Tài chính) thắng bản gõ lại và lớp chữ của Công báo; hai nguồn lệch nhau thì theo ảnh trang",
+   "notes": [
+    "Số dấu chấm của các dòng chấm (Đơn vị báo cáo, Địa chỉ, Tại ngày..., Đơn vị tính...) không chép đúng số lượng: độ dài không thuộc mẫu."
+   ]
+  }
+ },
+ "columns": [
+  "CHỈ TIÊU",
+  "Mã số",
+  "Thuyết minh",
+  "Năm nay",
+  "Năm trước",
+  "Năm nay",
+  "Năm trước"
+ ],
+ "columnGroups": [
+  {
+   "label": "Quý.....",
+   "columns": [
+    3,
+    4
+   ]
+  },
+  {
+   "label": "Luỹ kế từ đầu năm đến cuối quý này",
+   "columns": [
+    5,
+    6
+   ]
+  }
+ ],
+ "notes": [],
+ "rows": [
+  {
+   "order": 1,
+   "code": "01",
+   "name": "1. Doanh thu bán hàng và cung cấp dịch vụ",
+   "note": null,
+   "pdfPage": 680,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 2,
+   "code": null,
+   "name": "... (*)",
+   "note": null,
+   "pdfPage": 680,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "placeholder": true,
+   "howTo": null,
+   "howToPdfPages": null
+  }
+ ],
+ "signatureBlock": {
+  "approvalLine": "Phê duyệt, ngày... tháng... năm...",
+  "titles": [
+   "NGƯỜI LẬP",
+   "KẾ TOÁN TRƯỞNG",
+   "NGƯỜI ĐẠI DIỆN THEO PHÁP LUẬT"
+  ],
+  "hints": [
+   "(Ký, họ tên)",
+   "(Ký, họ tên)",
+   "(Ký, họ tên, đóng dấu)"
+  ]
+ },
+ "indexRow": [
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7"
+ ],
+ "layout": {
+  "beforeSection": [],
+  "sectionHeading": "8. Báo cáo kết quả hoạt động kinh doanh giữa niên độ (dạng đầy đủ)",
+  "headerLeft": [
+   "Đơn vị báo cáo: ........",
+   "Địa chỉ: ........"
+  ],
+  "periodLine": "Kỳ kế toán từ ngày .... đến ngày ....",
+  "subtitleLine": "(Dạng đầy đủ)",
+  "unitLine": "Đơn vị tính: ............",
+  "columnNumbers": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5",
+   "6",
+   "7"
+  ],
+  "signature": {
+   "dateLine": "Phê duyệt, ngày... tháng... năm...",
+   "signers": [
+    {
+     "title": "NGƯỜI LẬP",
+     "hint": "(Ký, họ tên)"
+    },
+    {
+     "title": "KẾ TOÁN TRƯỞNG",
+     "hint": "(Ký, họ tên)"
+    },
+    {
+     "title": "NGƯỜI ĐẠI DIỆN THEO PHÁP LUẬT",
+     "hint": "(Ký, họ tên, đóng dấu)"
+    }
+   ]
+  },
+  "notesLabel": null
+ },
+ "howToSection": {
+  "note": "Phụ lục IV mục 2 không có hướng dẫn lập riêng cho mẫu giữa niên độ và không nói mẫu giữa niên độ dùng lại hướng dẫn của mẫu năm (đã đọc hết mục 2: chỉ có hai chỗ nhắc báo cáo giữa niên độ, dưới đây). Điều 17 khoản 4 chỉ nói biểu mẫu \"được hướng dẫn tại Phụ lục IV\".",
+  "statements": [
+   {
+    "article": "Phụ lục IV mục 2, phần D, điểm 1.1 (Công báo 1581+1582, trang 7)",
+    "text": "1.1. Việc lập và trình bày báo cáo lưu chuyển tiền tệ hàng năm và các kỳ kế toán giữa niên độ phải tuân thủ các quy định của Chuẩn mực kế toán Việt Nam số 24 - Báo cáo lưu chuyển tiền tệ và Chuẩn mực kế toán Việt Nam số 27 - Báo cáo tài chính giữa niên độ. Phương pháp lập Báo cáo lưu chuyển tiền tệ được hướng dẫn cho các giao dịch phổ biến nhất, doanh nghiệp căn cứ bản chất từng giao dịch để trình bày các luồng tiền một cách phù hợp nếu chưa có hướng dẫn cụ thể trong Thông tư này. Các chỉ tiêu không có số liệu thì không phải trình bày, doanh nghiệp được đánh lại số thứ tự nhưng không được thay đổi mã số của các chỉ tiêu."
+   }
+  ]
+ }
+}

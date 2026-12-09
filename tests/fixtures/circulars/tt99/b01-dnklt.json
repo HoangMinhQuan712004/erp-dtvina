@@ -1,0 +1,1041 @@
+{
+ "form": "B01-DNKLT",
+ "formLine": "Mẫu số B 01 – DNKLT",
+ "issuedLine": "(Kèm theo Thông tư số 99/2025/TT-BTC ngày 27 tháng 10 năm 2025 của Bộ trưởng Bộ Tài chính)",
+ "heading": "Báo cáo tình hình tài chính của doanh nghiệp không đáp ứng giả định hoạt động liên tục",
+ "title": "BÁO CÁO TÌNH HÌNH TÀI CHÍNH",
+ "dateLine": "Tại ngày ... tháng ... năm ... (1)",
+ "subtitle": "(Áp dụng cho doanh nghiệp không đáp ứng giả định hoạt động liên tục)",
+ "source": {
+  "documents": [
+   {
+    "title": "Thông tư số 99/2025/TT-BTC ngày 27 tháng 10 năm 2025 của Bộ trưởng Bộ Tài chính hướng dẫn chế độ kế toán doanh nghiệp (bản ký số của Bộ Tài chính, 30/10/2025, 778 trang, bản scan)",
+    "url": "https://einvoice.vn/FileUpload/images/File/dd667042-286c-40c7-b29b-e7744329f28f.pdf",
+    "retrieved": "2026-12-09",
+    "pages": "trang tệp PDF 607 đến 609 (Phụ lục IV, mục 1, mục 2 của phụ lục: trang 6 đến 8)"
+   },
+   {
+    "title": "Công báo số 1577 + 1578 ngày 16-11-2025, Thông tư 99/2025/TT-BTC (bản có lớp chữ, dùng để đối chiếu máy)",
+    "url": "https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2025/10/46529/59652-1-20251577-157899-2025-tt-btc.pdf",
+    "retrieved": "2026-12-09",
+    "pages": "mẫu báo cáo (trang 41 đến 45 của Công báo)"
+   },
+   {
+    "title": "Công báo số 1579 + 1580 ngày 16-11-2025, Thông tư 99/2025/TT-BTC (bản có lớp chữ, dùng để đối chiếu máy)",
+    "url": "https://congbaocdn.chinhphu.vn/CongBaoCP/VanBan/2025/10/46529/59655-1-20251579-158099-2025-tt-btc.pdf",
+    "retrieved": "2026-12-09",
+    "pages": "hướng dẫn lập, Phụ lục IV mục 2, phần B, điểm 2 (trang 88 đến 89 của Công báo)"
+   }
+  ],
+  "verifiedAgainst": {
+   "byEye": "trang tệp PDF 607, 608, 609 (ảnh 100 dpi): soát từng dòng, đủ 71 dòng",
+   "detail": "soát ngày 2026-12-10",
+   "textLayerOnly": null,
+   "corrections": [
+    "\"luỹ\" ở 418a theo PDF ký số (Công báo in \"lũy\")",
+    "khoảng trắng trong \"(Kèm theo Thông tư ...)\" và \"(440 = 300 + 400)\" theo ảnh; mã số, tên và thứ tự khớp lớp chữ Công báo từng dòng",
+    "ảnh in \"VI. Bất động sản đầu tư\" (số La Mã VI lặp lại, sau \"VI. Tài sản sinh học\") và \"VII. Chi phí xây dựng cơ bản dở dang\": giữ đúng như in; Công báo cũng in như vậy"
+   ],
+   "rule": "bản chính thức (PDF ký số của Bộ Tài chính) thắng bản gõ lại và lớp chữ của Công báo; hai nguồn lệch nhau thì theo ảnh trang",
+   "notes": [
+    "Số dấu chấm của các dòng chấm (Đơn vị báo cáo, Địa chỉ, Tại ngày..., Đơn vị tính...) không chép đúng số lượng: độ dài không thuộc mẫu."
+   ]
+  }
+ },
+ "columns": [
+  "TÀI SẢN",
+  "Mã số",
+  "Thuyết minh",
+  "Số cuối năm (3)",
+  "Số đầu năm (3)"
+ ],
+ "columnGroups": null,
+ "notes": [
+  "(1) Những chỉ tiêu không có số liệu được miễn trình bày nhưng không được đánh lại \"Mã số\" chỉ tiêu.",
+  "(2) Số liệu trong các chỉ tiêu có dấu (*) được ghi bằng số âm dưới hình thức ghi trong ngoặc đơn (...).",
+  "(3) Đối với doanh nghiệp có kỳ kế toán năm là năm dương lịch (X) thì \"Số cuối năm\" có thể ghi là \"31.12.X\"; \"Số đầu năm\" có thể ghi là \"01.01.X\"."
+ ],
+ "rows": [
+  {
+   "order": 1,
+   "code": "100",
+   "name": "A - TÀI SẢN",
+   "note": null,
+   "pdfPage": 607,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 2,
+   "code": "110",
+   "name": "I. Tiền và các khoản tương đương tiền",
+   "note": null,
+   "pdfPage": 607,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 3,
+   "code": "111",
+   "name": "1. Tiền",
+   "note": null,
+   "pdfPage": 607,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 4,
+   "code": "112",
+   "name": "2. Các khoản tương đương tiền",
+   "note": null,
+   "pdfPage": 607,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 5,
+   "code": "120",
+   "name": "II. Đầu tư tài chính",
+   "note": null,
+   "pdfPage": 607,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 6,
+   "code": "121",
+   "name": "1. Chứng khoán kinh doanh",
+   "note": null,
+   "pdfPage": 607,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": "a) Chỉ tiêu “Chứng khoán kinh doanh” (Mã số 121)\nChỉ tiêu này phản ánh giá trị ghi sổ của chứng khoán kinh doanh sau khi đã đánh giá lại. Doanh nghiệp không phải trình bày chỉ tiêu “Dự phòng giảm giá chứng khoán kinh doanh” do số dự phòng giảm giá được ghi giảm trực tiếp vào giá trị ghi sổ của chứng khoán kinh doanh.",
+   "howToPdfPages": null
+  },
+  {
+   "order": 7,
+   "code": "122",
+   "name": "2. Đầu tư nắm giữ đến ngày đáo hạn",
+   "note": null,
+   "pdfPage": 607,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": "b) Chỉ tiêu “Đầu tư nắm giữ đến ngày đáo hạn” (Mã số 122)\nChỉ tiêu này phản ánh giá trị ghi sổ của khoản đầu tư nắm giữ đến ngày đáo hạn sau khi đã đánh giá lại. Doanh nghiệp không phải trình bày chỉ tiêu “Dự phòng đầu tư nắm giữ đến ngày đáo hạn” do số dự phòng giảm giá được ghi giảm trực tiếp vào giá trị ghi sổ của khoản đầu tư.",
+   "howToPdfPages": null
+  },
+  {
+   "order": 8,
+   "code": "123",
+   "name": "3. Đầu tư vào công ty con",
+   "note": null,
+   "pdfPage": 607,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 9,
+   "code": "124",
+   "name": "4. Đầu tư vào công ty liên doanh, liên kết",
+   "note": null,
+   "pdfPage": 607,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 10,
+   "code": "125",
+   "name": "5. Đầu tư góp vốn vào đơn vị khác",
+   "note": null,
+   "pdfPage": 607,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 11,
+   "code": "130",
+   "name": "III. Các khoản phải thu",
+   "note": null,
+   "pdfPage": 607,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 12,
+   "code": "131",
+   "name": "1. Phải thu của khách hàng",
+   "note": null,
+   "pdfPage": 607,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 13,
+   "code": "132",
+   "name": "2. Trả trước cho người bán",
+   "note": null,
+   "pdfPage": 607,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 14,
+   "code": "133",
+   "name": "3. Vốn kinh doanh ở đơn vị trực thuộc",
+   "note": null,
+   "pdfPage": 607,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 15,
+   "code": "134",
+   "name": "4. Phải thu nội bộ",
+   "note": null,
+   "pdfPage": 607,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 16,
+   "code": "135",
+   "name": "5. Phải thu theo tiến độ hợp đồng xây dựng",
+   "note": null,
+   "pdfPage": 607,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 17,
+   "code": "136",
+   "name": "6. Phải thu khác",
+   "note": null,
+   "pdfPage": 607,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 18,
+   "code": "137",
+   "name": "7. Tài sản thiếu chờ xử lý",
+   "note": null,
+   "pdfPage": 607,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 19,
+   "code": "140",
+   "name": "IV. Hàng tồn kho",
+   "note": null,
+   "pdfPage": 607,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": "đ) Chỉ tiêu “Hàng tồn kho” Mã số 140\nChỉ tiêu này phản ánh giá trị ghi sổ của hàng tồn kho sau khi đã đánh giá lại. Số liệu chỉ tiêu này bao gồm cả các khoản chi phí sản xuất, kinh doanh dở dang và thiết bị, vật tư, phụ tùng thay thế được phân loại là dài hạn trên Báo cáo tình hình tài chính của doanh nghiệp đang hoạt động liên tục. Doanh nghiệp không phải trình bày chỉ tiêu “Dự phòng giảm giá hàng tồn kho” do số dự phòng giảm giá được ghi giảm trực tiếp vào giá trị ghi sổ của hàng tồn kho.",
+   "howToPdfPages": null
+  },
+  {
+   "order": 20,
+   "code": "150",
+   "name": "V. Tài sản cố định",
+   "note": null,
+   "pdfPage": 607,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 21,
+   "code": "151",
+   "name": "1. Tài sản cố định hữu hình",
+   "note": null,
+   "pdfPage": 607,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 22,
+   "code": "152",
+   "name": "2. Tài sản cố định thuê tài chính",
+   "note": null,
+   "pdfPage": 607,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 23,
+   "code": "153",
+   "name": "3. Tài sản cố định vô hình",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 24,
+   "code": "160",
+   "name": "VI. Tài sản sinh học",
+   "note": null,
+   "pdfPage": 608,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 25,
+   "code": "161",
+   "name": "1. Súc vật nuôi cho sản phẩm định kỳ",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 26,
+   "code": "162",
+   "name": "2. Súc vật nuôi lấy sản phẩm một lần",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 27,
+   "code": "163",
+   "name": "3. Cây trồng theo mùa vụ hoặc lấy sản phẩm một lần",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 28,
+   "code": "170",
+   "name": "VI. Bất động sản đầu tư",
+   "note": null,
+   "pdfPage": 608,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 29,
+   "code": "180",
+   "name": "VII. Chi phí xây dựng cơ bản dở dang",
+   "note": null,
+   "pdfPage": 608,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 30,
+   "code": "190",
+   "name": "VIII. Tài sản khác",
+   "note": null,
+   "pdfPage": 608,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 31,
+   "code": "191",
+   "name": "1. Chi phí chờ phân bổ",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 32,
+   "code": "192",
+   "name": "2. Thuế GTGT được khấu trừ",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 33,
+   "code": "193",
+   "name": "3. Thuế và các khoản khác phải thu Nhà nước",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 34,
+   "code": "194",
+   "name": "4. Giao dịch mua bán lại trái phiếu Chính phủ",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 35,
+   "code": "195",
+   "name": "5. Tài sản thuế thu nhập hoãn lại",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 36,
+   "code": "196",
+   "name": "6. Tài sản khác",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 37,
+   "code": "300",
+   "name": "B - NỢ PHẢI TRẢ",
+   "note": null,
+   "pdfPage": 608,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 38,
+   "code": "311",
+   "name": "1. Phải trả người bán",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 39,
+   "code": "312",
+   "name": "2. Người mua trả tiền trước",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 40,
+   "code": "313",
+   "name": "3. Phải trả về cổ tức, lợi nhuận",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 41,
+   "code": "314",
+   "name": "4. Thuế và các khoản phải nộp Nhà nước",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 42,
+   "code": "315",
+   "name": "5. Phải trả người lao động",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 43,
+   "code": "316",
+   "name": "6. Chi phí phải trả",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 44,
+   "code": "317",
+   "name": "7. Phải trả nội bộ về vốn kinh doanh",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 45,
+   "code": "318",
+   "name": "8. Phải trả nội bộ khác",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 46,
+   "code": "319",
+   "name": "9. Phải trả theo tiến độ hợp đồng xây dựng",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 47,
+   "code": "320",
+   "name": "10. Doanh thu chờ phân bổ",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 48,
+   "code": "321",
+   "name": "11. Phải trả khác",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 49,
+   "code": "322",
+   "name": "12. Vay và nợ thuê tài chính",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 50,
+   "code": "323",
+   "name": "13. Trái phiếu chuyển đổi",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 51,
+   "code": "324",
+   "name": "14. Cổ phiếu ưu đãi",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 52,
+   "code": "325",
+   "name": "15. Thuế thu nhập hoãn lại phải trả",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 53,
+   "code": "326",
+   "name": "16. Dự phòng phải trả",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 54,
+   "code": "327",
+   "name": "17. Quỹ khen thưởng, phúc lợi",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 55,
+   "code": "328",
+   "name": "18. Quỹ phát triển khoa học và công nghệ",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 56,
+   "code": "329",
+   "name": "19. Quỹ bình ổn giá",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 57,
+   "code": "330",
+   "name": "20. Giao dịch mua bán lại trái phiếu Chính phủ",
+   "note": null,
+   "pdfPage": 608,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 58,
+   "code": "400",
+   "name": "C - VỐN CHỦ SỞ HỮU",
+   "note": null,
+   "pdfPage": 608,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 59,
+   "code": "411",
+   "name": "1. Vốn góp của chủ sở hữu",
+   "note": null,
+   "pdfPage": 609,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 60,
+   "code": "411a",
+   "name": "- Cổ phiếu phổ thông có quyền biểu quyết",
+   "note": null,
+   "pdfPage": 609,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 61,
+   "code": "411b",
+   "name": "- Cổ phiếu ưu đãi",
+   "note": null,
+   "pdfPage": 609,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 62,
+   "code": "412",
+   "name": "2. Thặng dư vốn",
+   "note": null,
+   "pdfPage": 609,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 63,
+   "code": "413",
+   "name": "3. Quyền chọn chuyển đổi trái phiếu",
+   "note": null,
+   "pdfPage": 609,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 64,
+   "code": "414",
+   "name": "4. Vốn khác của chủ sở hữu",
+   "note": null,
+   "pdfPage": 609,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 65,
+   "code": "415",
+   "name": "5. Cổ phiếu mua lại của chính mình (*)",
+   "note": null,
+   "pdfPage": 609,
+   "bold": false,
+   "italic": false,
+   "negative": true,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 66,
+   "code": "416",
+   "name": "6. Quỹ đầu tư phát triển",
+   "note": null,
+   "pdfPage": 609,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 67,
+   "code": "417",
+   "name": "7. Quỹ khác thuộc vốn chủ sở hữu",
+   "note": null,
+   "pdfPage": 609,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 68,
+   "code": "418",
+   "name": "8. Lợi nhuận sau thuế chưa phân phối",
+   "note": null,
+   "pdfPage": 609,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 69,
+   "code": "418a",
+   "name": "- LNST chưa phân phối luỹ kế đến cuối kỳ trước",
+   "note": null,
+   "pdfPage": 609,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 70,
+   "code": "418b",
+   "name": "- LNST chưa phân phối kỳ này",
+   "note": null,
+   "pdfPage": 609,
+   "bold": false,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  },
+  {
+   "order": 71,
+   "code": "440",
+   "name": "TỔNG CỘNG NGUỒN VỐN (440 = 300 + 400)",
+   "note": null,
+   "pdfPage": 609,
+   "bold": true,
+   "italic": false,
+   "negative": false,
+   "howTo": null,
+   "howToPdfPages": null
+  }
+ ],
+ "signatureBlock": {
+  "approvalLine": "Phê duyệt, ngày... tháng... năm...",
+  "titles": [
+   "NGƯỜI LẬP",
+   "KẾ TOÁN TRƯỞNG",
+   "NGƯỜI ĐẠI DIỆN THEO PHÁP LUẬT"
+  ],
+  "hints": [
+   "(Ký, họ tên)",
+   "(Ký, họ tên)",
+   "(Ký, họ tên, đóng dấu)"
+  ]
+ },
+ "indexRow": [
+  "1",
+  "2",
+  "3",
+  "4",
+  "5"
+ ],
+ "layout": {
+  "beforeSection": [],
+  "sectionHeading": "2. Báo cáo tình hình tài chính của doanh nghiệp không đáp ứng giả định hoạt động liên tục",
+  "headerLeft": [
+   "Đơn vị báo cáo: ........",
+   "Địa chỉ: ........"
+  ],
+  "periodLine": "Tại ngày ... tháng ... năm ... (1)",
+  "subtitleLine": "(Áp dụng cho doanh nghiệp không đáp ứng giả định hoạt động liên tục)",
+  "unitLine": "Đơn vị tính: .............",
+  "columnNumbers": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5"
+  ],
+  "signature": {
+   "dateLine": "Phê duyệt, ngày... tháng... năm...",
+   "signers": [
+    {
+     "title": "NGƯỜI LẬP",
+     "hint": "(Ký, họ tên)"
+    },
+    {
+     "title": "KẾ TOÁN TRƯỞNG",
+     "hint": "(Ký, họ tên)"
+    },
+    {
+     "title": "NGƯỜI ĐẠI DIỆN THEO PHÁP LUẬT",
+     "hint": "(Ký, họ tên, đóng dấu)"
+    }
+   ]
+  },
+  "notesLabel": "Ghi chú:"
+ },
+ "howToSection": {
+  "article": "Phụ lục IV mục 2, phần B, điểm 2 (Công báo 1579+1580, trang 88 đến 89; PDF ký số: lập theo phần B ở trang tệp 688 trở đi)",
+  "reference": "Điểm 2.1: \"Việc trình bày các chỉ tiêu ... được thực hiện tương tự như Báo cáo tình hình tài chính của doanh nghiệp khi đang hoạt động ngoại trừ một số điều chỉnh sau\": hướng dẫn từng chỉ tiêu của B01-DN (tệp b01-dn.json) áp dụng, trừ các điều chỉnh dưới đây; mẫu này không có hướng dẫn riêng cho từng chỉ tiêu.",
+  "sectionText": [
+   {
+    "afterCode": null,
+    "text": "2. Lập và trình bày Báo cáo tình hình tài chính của doanh nghiệp không đáp ứng giả định hoạt động liên tục (Mẫu số B 01 - DNKLT)"
+   },
+   {
+    "afterCode": null,
+    "text": "2.1. Việc trình bày các chỉ tiêu của Báo cáo tình hình tài chính khi doanh nghiệp không đáp ứng giả định hoạt động liên tục được thực hiện tương tự như Báo cáo tình hình tài chính của doanh nghiệp khi đang hoạt động ngoại trừ một số điều chỉnh sau:"
+   },
+   {
+    "afterCode": null,
+    "text": "a) Không phân biệt ngắn hạn và dài hạn: Các chỉ tiêu được lập không căn cứ vào thời hạn còn lại là từ 12 tháng trở xuống hoặc trong một chu kỳ kinh doanh thông thường hay trên 12 tháng hoặc hơn một chu kỳ kinh doanh thông thường kể từ thời điểm kết thúc kỳ kế toán;"
+   },
+   {
+    "afterCode": null,
+    "text": "b) Không trình bày các chỉ tiêu dự phòng do toàn bộ tài sản, nợ phải trả đã được đánh giá lại theo giá trị thuần có thể thực hiện được, giá trị có thể thu hồi hoặc giá trị hợp lý."
+   },
+   {
+    "afterCode": null,
+    "text": "2.2. Một số chỉ tiêu có phương pháp lập khác với Báo cáo tình hình tài chính của doanh nghiệp đang hoạt động liên tục như sau:"
+   },
+   {
+    "afterCode": null,
+    "text": "2.3. Các chỉ tiêu khác được lập trình bày bằng cách gộp nội dung và số liệu của các chỉ tiêu tương ứng ở phần dài hạn và ngắn hạn của doanh nghiệp đang hoạt động liên tục."
+   }
+  ],
+  "groupGuidance": [
+   {
+    "item": "c",
+    "codes": [
+     "123",
+     "124",
+     "125"
+    ],
+    "codesBasis": "suy ra từ tên chỉ tiêu nêu trong đoạn, không phải thông tư liệt kê mã số",
+    "text": "c) Các chỉ tiêu liên quan đến các khoản đầu tư vào công ty con, công ty liên doanh, liên kết, đầu tư khác phản ánh theo giá trị ghi sổ sau khi đã đánh giá lại các khoản đầu tư trên. Doanh nghiệp không phải trình bày chỉ tiêu “Dự phòng tổn thất đầu tư vào đơn vị khác dài hạn” do số dự phòng được ghi giảm trực tiếp vào giá trị ghi sổ của các khoản đầu tư."
+   },
+   {
+    "item": "d",
+    "codes": [
+     "130",
+     "131",
+     "132",
+     "133",
+     "134",
+     "135",
+     "136",
+     "137"
+    ],
+    "codesBasis": "suy ra từ tên chỉ tiêu nêu trong đoạn, không phải thông tư liệt kê mã số",
+    "text": "d) Các chỉ tiêu liên quan đến các khoản phải thu phản ánh theo giá trị ghi sổ sau khi đã đánh giá lại các khoản phải thu. Doanh nghiệp không phải trình bày chỉ tiêu “Dự phòng phải thu khó đòi” do số dự phòng được ghi giảm trực tiếp vào giá trị ghi sổ của các khoản phải thu."
+   },
+   {
+    "item": "e",
+    "codes": [
+     "150",
+     "151",
+     "152",
+     "153",
+     "160",
+     "161",
+     "162",
+     "163",
+     "170"
+    ],
+    "codesBasis": "suy ra từ tên chỉ tiêu nêu trong đoạn, không phải thông tư liệt kê mã số",
+    "text": "e) Các chỉ tiêu liên quan đến TSCĐ hữu hình, TSCĐ vô hình, TSCĐ thuê tài chính, Tài sản sinh học, Bất động sản đầu tư phản ánh theo giá trị ghi sổ sau khi đã đánh giá lại các tài sản trên. Doanh nghiệp không phải trình bày chỉ tiêu “Nguyên giá” do giá trị sổ sách là giá đánh giá lại, không trình bày chỉ tiêu “Giá trị hao mòn lũy kế” do số khấu hao đã được ghi giảm trực tiếp vào giá trị sổ sách của tài sản."
+   }
+  ]
+ }
+}
