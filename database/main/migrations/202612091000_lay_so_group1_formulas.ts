@@ -104,6 +104,8 @@ const ADV133 = { receivable: ['TT133-131 Phải thu của khách hàng'], payabl
 const PATCHES: Patch[] = [
   { template: T99_B03, row: 'ms_09', key: 'advances', value: ADV99 },
   { template: T99_B03, row: 'ms_11', key: 'advances', value: ADV99 },
+  { template: T99_B03, row: 'ms_09', key: 'excludeInvestingPayables', value: true },
+  { template: T133_B03, row: 'ms_10', key: 'excludeInvestingPayables', value: true },
   { template: T133_B03, row: 'ms_10', key: 'advances', value: ADV133 },
   { template: T133_B03, row: 'ms_12', key: 'advances', value: ADV133 },
   { template: B01A, row: 'ms_134', key: 'excludeAccounts', value: DEBIT_OUT },

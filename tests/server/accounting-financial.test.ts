@@ -1471,3 +1471,34 @@ test('"Cách lấy số" nhóm 2: B03 gián tiếp mã 09 lấy 331 dư Nợ (tr
   await w.knex('payment_ledger_entries').whereIn('voucher_no', [a, b]).del();
   await w.knex('gl_entries').whereIn('voucher_no', [a, b]).del();
 }, 600_000);
+
+test('"Cách lấy số" nhóm 2: trả tiền người bán khoản đầu tư tài chính vào mã 25, thu tiền khách hàng bán khoản đầu tư vào mã 26, không vào mã 02/01 và không vào mã 09/11', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const direct = () => ok(w.plain, 'tt99/b03', { method: 'direct', filters: FISCAL });
+  const indirect = () => ok(w.plain, 'tt99/b03', { method: 'indirect', filters: FISCAL });
+  const at = (r: Row, code: string): number =>
+    (r.rows as Row[]).some((row) => row.referenceCode === code) ? (valueOf(r, code) ?? 0) : 0;
+  const base = await direct();
+  const baseIndirect = await indirect();
+  const day = `${YEAR}-12-27`;
+  // Mua cổ phiếu (2281 góp vốn) 400.000 chịu người bán, trả bằng tiền sau đó; bán khoản đầu tư (2281) 150.000 cho khách hàng chịu, khách trả sau.
+  const buy = await voucher(w, day, 'journalEntry', [['2281', 400_000, 0], ['331', 0, 400_000, 'supplier']]);
+  const pay = await voucher(w, day, 'paymentEntry', [['331', 400_000, 0, 'supplier'], ['112', 0, 400_000]], { against: ['journalEntry', buy] });
+  const sell = await voucher(w, day, 'journalEntry', [['131', 150_000, 0, 'customer'], ['2281', 0, 150_000]]);
+  const collect = await voucher(w, day, 'paymentEntry', [['112', 150_000, 0], ['131', 0, 150_000, 'customer']], { against: ['journalEntry', sell] });
+  const after = await direct();
+  const d = (code: string) => at(after, code) - at(base, code);
+  expect(d('ms_25')).toBe(-400_000);
+  expect(d('ms_26')).toBe(150_000);
+  expect(d('ms_02')).toBe(0);
+  expect(d('ms_01')).toBe(0);
+  expect(valueOf(after, 'check_cash')).toBe(0);
+  const afterIndirect = await indirect();
+  expect(at(afterIndirect, 'ms_09') - at(baseIndirect, 'ms_09')).toBe(0);
+  expect(at(afterIndirect, 'ms_11') - at(baseIndirect, 'ms_11')).toBe(0);
+  await w.knex('payment_ledger_entries').whereIn('voucher_no', [buy, pay, sell, collect]).del();
+  await w.knex('gl_entries').whereIn('voucher_no', [buy, pay, sell, collect]).del();
+}, 600_000);

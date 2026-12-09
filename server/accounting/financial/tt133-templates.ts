@@ -2044,7 +2044,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: true,
         calculationFormula:
-          '{"source":"fs.accountMovement","params":{"categories":["TT133-131 Phải thu của khách hàng","TT133-133 Phải thu ngắn hạn khác","TT133-134 Tài sản thiếu chờ xử lý","TT133-214 Phải thu dài hạn khác","TT133-151 Thuế GTGT được khấu trừ"],"side":"debit_minus_credit","excludeAccounts":["1332"],"framework":"tt133","advances":{"receivable":["TT133-131 Phải thu của khách hàng"],"payable":["TT133-411 Phải trả người bán"]}}}',
+          '{"source":"fs.accountMovement","params":{"categories":["TT133-131 Phải thu của khách hàng","TT133-133 Phải thu ngắn hạn khác","TT133-134 Tài sản thiếu chờ xử lý","TT133-214 Phải thu dài hạn khác","TT133-151 Thuế GTGT được khấu trừ"],"side":"debit_minus_credit","excludeAccounts":["1332"],"framework":"tt133","advances":{"receivable":["TT133-131 Phải thu của khách hàng"],"payable":["TT133-411 Phải trả người bán"]},"excludeInvestingPayables":true}}',
       },
       {
         referenceCode: 'ms_11',

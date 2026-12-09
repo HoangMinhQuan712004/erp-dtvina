@@ -2317,7 +2317,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: true,
         calculationFormula:
-          '{"source":"tt99.accountMovement","params":{"categories":["TT99-131 Phải thu của khách hàng","TT99-133 Phải thu nội bộ","TT99-135 Phải thu khác","TT99-137 Tài sản thiếu chờ xử lý","TT99-162 Thuế GTGT được khấu trừ","TT99-163 Thuế và các khoản khác phải thu Nhà nước"],"side":"debit_minus_credit","excludeAccounts":["1332"],"excludeCategories":["TT99-B03DT Phải thu, phải trả hoạt động đầu tư","TT99-B03TC Phải thu, phải trả hoạt động tài chính"],"advances":{"receivable":["TT99-131 Phải thu của khách hàng"],"payable":["TT99-311 Phải trả người bán"]}}}',
+          '{"source":"tt99.accountMovement","params":{"categories":["TT99-131 Phải thu của khách hàng","TT99-133 Phải thu nội bộ","TT99-135 Phải thu khác","TT99-137 Tài sản thiếu chờ xử lý","TT99-162 Thuế GTGT được khấu trừ","TT99-163 Thuế và các khoản khác phải thu Nhà nước"],"side":"debit_minus_credit","excludeAccounts":["1332"],"excludeCategories":["TT99-B03DT Phải thu, phải trả hoạt động đầu tư","TT99-B03TC Phải thu, phải trả hoạt động tài chính"],"advances":{"receivable":["TT99-131 Phải thu của khách hàng"],"payable":["TT99-311 Phải trả người bán"]},"excludeInvestingPayables":true}}',
       },
       {
         referenceCode: 'ms_10',

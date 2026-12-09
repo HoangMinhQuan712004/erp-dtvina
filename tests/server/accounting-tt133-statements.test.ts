@@ -692,3 +692,25 @@ test('"Cách lấy số" nhóm 2 (TT133): B03 gián tiếp mã 10 lấy 331 dư 
   expect(valueOf(after, 'check_cash')).toBe(0);
   await remove(w, [a, b]);
 }, 600_000);
+
+test('"Cách lấy số" nhóm 2 (TT133): trả người bán khoản đầu tư vào mã 23, thu khách hàng bán khoản đầu tư vào mã 24, không vào mã 02/01', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  const at = (r: any, code: string): number =>
+    r.rows.some((x: any) => x.referenceCode === code) ? valueOf(r, code) : 0;
+  const base = await get(w, 'b03', { method: 'direct' });
+  const day = `${YEAR}-12-27`;
+  const buy = await voucher(w, day, 'journalEntry', [['2281', 400_000, 0], ['331', 0, 400_000, 'supplier']]);
+  const pay = await voucher(w, day, 'paymentEntry', [['331', 400_000, 0, 'supplier'], ['1121', 0, 400_000]]);
+  const sell = await voucher(w, day, 'journalEntry', [['131', 150_000, 0, 'customer'], ['2281', 0, 150_000]]);
+  const collect = await voucher(w, day, 'paymentEntry', [['1121', 150_000, 0], ['131', 0, 150_000, 'customer']]);
+  await w.knex('gl_entries').whereIn('voucher_no', [pay, collect]).update({ against_voucher_type: 'journalEntry' });
+  await w.knex('gl_entries').where('voucher_no', pay).update({ against_voucher: buy });
+  await w.knex('gl_entries').where('voucher_no', collect).update({ against_voucher: sell });
+  const after = await get(w, 'b03', { method: 'direct' });
+  expect(at(after, 'ms_23') - at(base, 'ms_23')).toBe(-400_000);
+  expect(at(after, 'ms_24') - at(base, 'ms_24')).toBe(150_000);
+  expect(at(after, 'ms_01') - at(base, 'ms_01')).toBe(0);
+  expect(at(after, 'ms_02') - at(base, 'ms_02')).toBe(0);
+  expect(valueOf(after, 'check_cash')).toBe(0);
+  await remove(w, [buy, pay, sell, collect]);
+}, 600_000);

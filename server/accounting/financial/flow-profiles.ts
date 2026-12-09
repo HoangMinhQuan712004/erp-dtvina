@@ -38,6 +38,15 @@ export interface FlowProfile {
   /** The category of the supplier payables, and of the assets a payable may buy as an investment. */
   readonly supplierPayable: string;
   readonly investingAssets: readonly string[];
+  /**
+   * Financial investments (B03 guidance of 25/26 of Circular 99, 23/24 of Circular 133): paying the supplier, or collecting from the
+   * customer, of a purchase or sale of such an investment is that investing line, not an operating one. `customerReceivable` is the
+   * category of the customers' receivables, `financialOut` and `financialIn` the indicators.
+   */
+  readonly financialInvestments: readonly string[];
+  readonly customerReceivable: string;
+  readonly financialOut: string;
+  readonly financialIn: string;
   /** Counter categories of the disposal gain or loss. */
   readonly disposalCounter: readonly string[];
   /** The name of the B02 template whose `ms_50` is the profit before tax. */
@@ -117,6 +126,10 @@ const TT99_PROFILE: FlowProfile = {
     code === 'TT99-314' && !!account.number?.startsWith('3331'),
   supplierPayable: 'TT99-311',
   investingAssets: ['TT99-222', 'TT99-228', 'TT99-241', 'TT99-252'],
+  financialInvestments: ['TT99-261', 'TT99-262', 'TT99-263'],
+  customerReceivable: 'TT99-131',
+  financialOut: '25',
+  financialIn: '26',
   disposalCounter: [
     'TT99-222',
     'TT99-225',
@@ -187,6 +200,10 @@ const TT133_PROFILE: FlowProfile = {
     code === 'TT133-413' && !!account.number?.startsWith('3331'),
   supplierPayable: 'TT133-411',
   investingAssets: ['TT133-221', 'TT133-231', 'TT133-240'],
+  financialInvestments: ['TT133-123', 'TT133-251', 'TT133-253'],
+  customerReceivable: 'TT133-131',
+  financialOut: '23',
+  financialIn: '24',
   disposalCounter: [
     'TT133-221',
     'TT133-231',

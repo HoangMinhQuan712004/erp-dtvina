@@ -480,14 +480,20 @@ async function investingInvoices(
   env: RunEnv,
   upTo: string,
   profile: FlowProfile,
+  kind: 'fixed' | 'financial' | 'financialSale' = 'fixed',
 ): Promise<Set<string>> {
-  return env.once(`investingInvoices:${profile.key}:${upTo}`, async () => {
+  if (kind === 'financialSale') return financialSales(env, upTo, profile);
+  return env.once(`investingInvoices:${profile.key}:${kind}:${upTo}`, async () => {
     const categoryOf = (a: AccountNode): string | null =>
       (env.categories.get(a.id) ?? '').split(' ')[0] || null;
     const assets = env.accounts
       .filter(
         (a) =>
-          !a.isGroup && profile.investingAssets.includes(categoryOf(a) ?? ''),
+          !a.isGroup &&
+          (kind === 'fixed'
+            ? profile.investingAssets
+            : profile.financialInvestments
+          ).includes(categoryOf(a) ?? ''),
       )
       .map((a) => a.id);
     const payables = env.accounts
@@ -519,56 +525,114 @@ async function investingInvoices(
   });
 }
 
-/** Credit minus debit of the supplier-payable lines (of the accounts given) that belong to an investing invoice, in a column's days. */
+/** The vouchers up to a day that sold a financial investment on a customer's account (Nợ 131, Có 121, 128, 221, 222, 228...). */
+async function financialSales(
+  env: RunEnv,
+  upTo: string,
+  profile: FlowProfile,
+): Promise<Set<string>> {
+  return env.once(`financialSales:${profile.key}:${upTo}`, async () => {
+    const categoryOf = (a: AccountNode): string | null =>
+      (env.categories.get(a.id) ?? '').split(' ')[0] || null;
+    const assets = env.accounts
+      .filter(
+        (a) =>
+          !a.isGroup &&
+          profile.financialInvestments.includes(categoryOf(a) ?? ''),
+      )
+      .map((a) => a.id);
+    const receivables = env.accounts
+      .filter((a) => !a.isGroup && categoryOf(a) === profile.customerReceivable)
+      .map((a) => a.id);
+    if (!assets.length || !receivables.length) return new Set<string>();
+    env.statements += 1;
+    const rows = await rowsOf(
+      env.ctx
+        .knex(`${GL} as g`)
+        .distinct('g.voucher_type', 'g.voucher_no')
+        .where('g.is_cancelled', false)
+        .where('g.is_opening', false)
+        .where('g.posting_date', '<=', upTo)
+        .whereIn('g.account', receivables)
+        .where('g.debit', '>', 0)
+        .whereExists(function (this: import('knex').Knex.QueryBuilder) {
+          this.select(env.ctx.knex.raw('1'))
+            .from(`${GL} as k`)
+            .whereRaw(
+              'k.voucher_type = g.voucher_type AND k.voucher_no = g.voucher_no',
+            )
+            .where('k.is_cancelled', false)
+            .where('k.credit', '>', 0)
+            .whereIn('k.account', assets);
+        }),
+    );
+    return new Set(rows.map((r) => voucherKey(r.voucher_type, r.voucher_no)));
+  });
+}
+
+/**
+ * Debit and credit of the lines of the accounts given that belong to an investing voucher, in a column's days: the supplier-payable lines of
+ * an invoice that bought a fixed asset or a financial investment, and the customer-receivable lines of a sale of a financial investment.
+ */
 async function investingPayableMovement(
   env: RunEnv,
   accounts: readonly AccountNode[],
   column: EngineColumn,
   profile: FlowProfile,
 ): Promise<{ debit: number; credit: number }> {
-  const ids = accounts
-    .filter(
-      (a) =>
-        (env.categories.get(a.id) ?? '').split(' ')[0] ===
-        profile.supplierPayable,
-    )
+  const categoryOf = (a: AccountNode): string | null =>
+    (env.categories.get(a.id) ?? '').split(' ')[0] || null;
+  const payables = accounts
+    .filter((a) => categoryOf(a) === profile.supplierPayable)
     .map((a) => a.id);
-  const invoices = await investingInvoices(env, column.to, profile);
-  if (!ids.length || !invoices.size) return { debit: 0, credit: 0 };
-  env.statements += 1;
-  const rows = await rowsOf(
-    env.ctx
-      .knex(GL)
-      .select(
-        'voucher_type',
-        'voucher_no',
-        'against_voucher_type',
-        'against_voucher',
-      )
-      .sum({ d: 'debit', c: 'credit' })
-      .where('is_cancelled', false)
-      .where('is_opening', false)
-      .whereNot('voucher_type', 'periodClosingVoucher')
-      .where('posting_date', '>=', column.from)
-      .where('posting_date', '<=', column.to)
-      .whereIn('account', ids)
-      .groupBy(
-        'voucher_type',
-        'voucher_no',
-        'against_voucher_type',
-        'against_voucher',
-      ),
-  );
+  const receivables = accounts
+    .filter((a) => categoryOf(a) === profile.customerReceivable)
+    .map((a) => a.id);
+  const bought = new Set([
+    ...(await investingInvoices(env, column.to, profile, 'fixed')),
+    ...(await investingInvoices(env, column.to, profile, 'financial')),
+  ]);
+  const sold = await investingInvoices(env, column.to, profile, 'financialSale');
   let debit = 0;
   let credit = 0;
-  for (const row of rows)
-    if (
-      invoices.has(voucherKey(row.voucher_type, row.voucher_no)) ||
-      invoices.has(voucherKey(row.against_voucher_type, row.against_voucher))
-    ) {
-      debit += sumOf(row.d);
-      credit += sumOf(row.c);
-    }
+  for (const [ids, invoices] of [
+    [payables, bought],
+    [receivables, sold],
+  ] as const) {
+    if (!ids.length || !invoices.size) continue;
+    env.statements += 1;
+    const rows = await rowsOf(
+      env.ctx
+        .knex(GL)
+        .select(
+          'voucher_type',
+          'voucher_no',
+          'against_voucher_type',
+          'against_voucher',
+        )
+        .sum({ d: 'debit', c: 'credit' })
+        .where('is_cancelled', false)
+        .where('is_opening', false)
+        .whereNot('voucher_type', 'periodClosingVoucher')
+        .where('posting_date', '>=', column.from)
+        .where('posting_date', '<=', column.to)
+        .whereIn('account', ids)
+        .groupBy(
+          'voucher_type',
+          'voucher_no',
+          'against_voucher_type',
+          'against_voucher',
+        ),
+    );
+    for (const row of rows)
+      if (
+        invoices.has(voucherKey(row.voucher_type, row.voucher_no)) ||
+        invoices.has(voucherKey(row.against_voucher_type, row.against_voucher))
+      ) {
+        debit += sumOf(row.d);
+        credit += sumOf(row.c);
+      }
+  }
   return { debit, credit };
 }
 
@@ -778,6 +842,8 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
           .orderBy(['g.voucher_type', 'g.voucher_no']);
         const lines = await rowsOf(query);
         const investing = await investingInvoices(env, column.to, profile);
+        const financial = await investingInvoices(env, column.to, profile, 'financial');
+        const financialSale = await investingInvoices(env, column.to, profile, 'financialSale');
         const byVoucher = new Map<string, typeof lines>();
         for (const line of lines) {
           const id = `${str(line.voucher_type)}\u0000${str(line.voucher_no)}`;
@@ -790,7 +856,7 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
           const counter: {
             account: AccountNode;
             net: number;
-            investing: boolean;
+            investing: string | null;
           }[] = [];
           for (const line of voucher) {
             const net = sumOf(line.credit) - sumOf(line.debit);
@@ -802,13 +868,20 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
               counter.push({
                 account,
                 net,
-                // A line on a supplier's account that settles an invoice which bought an investing asset (indicator 21's guidance).
-                investing:
-                  investing.has(
-                    voucherKey(line.against_voucher_type, line.against_voucher),
-                  ) &&
-                  codeOf(env.categories.get(account.id) ?? null) ===
-                    profile.supplierPayable,
+                // A line on a supplier's account that settles an invoice which bought an investing asset (indicator 21's guidance), or a
+                // financial investment (25 of Circular 99, 23 of Circular 133); a line on a customer's account that collects the sale of a
+                // financial investment (26, 24). Công báo 1581 + 1582, B03 guidance of those indicators.
+                investing: (() => {
+                  const key = voucherKey(line.against_voucher_type, line.against_voucher);
+                  const category = codeOf(env.categories.get(account.id) ?? null);
+                  if (category === profile.supplierPayable) {
+                    if (investing.has(key)) return '21';
+                    if (financial.has(key)) return profile.financialOut;
+                  }
+                  if (category === profile.customerReceivable && financialSale.has(key))
+                    return profile.financialIn;
+                  return null;
+                })(),
               });
           }
           if (!counter.length || Math.abs(cashNet) < 0.5 / 10 ** env.precision)
@@ -827,11 +900,12 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
             profile.isTaxFollower(catCode(a), a);
           const indicatorOf = (
             a: AccountNode,
-            investing = false,
+            investing: string | null = null,
           ): string | null => {
             if (disposal) return '22';
             // Money paid to a supplier for an investing invoice: indicator 21 (Công báo 1581 + 1582 tr. 26, "trả nợ người bán ... mua sắm, đầu tư XDCB").
-            if (investing && direction === 'out') return '21';
+            if (investing && direction === (investing === profile.financialIn ? 'in' : 'out'))
+              return investing;
             for (const rule of profile.rules)
               if (
                 rule.direction === direction &&
