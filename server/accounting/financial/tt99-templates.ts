@@ -254,7 +254,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'ms_137',
         displayName: '7. Tài sản thiếu chờ xử lý',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: false,
@@ -262,7 +262,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         reverseSign: false,
         balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","=","TT99-137 Tài sản thiếu chờ xử lý"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-137 Tài sản thiếu chờ xử lý"],"side":"debit"}}',
       },
       {
         referenceCode: 'ms_140',
@@ -402,7 +402,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         referenceCode: 'h163_ad',
         displayName: '',
         indentationLevel: 2,
-        dataSource: 'accountData',
+        dataSource: 'customSource',
         boldText: false,
         italicText: false,
         hiddenCalculation: true,
@@ -410,7 +410,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         reverseSign: false,
         balanceType: 'closingBalance',
         calculationFormula:
-          '["account_category","=","TT99-163 Thuế và các khoản khác phải thu Nhà nước"]',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-163 Thuế và các khoản khác phải thu Nhà nước"],"side":"debit"}}',
       },
       {
         referenceCode: 'h163_s',
@@ -1236,7 +1236,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-320 Phải trả, phải nộp khác"],"side":"credit"}}',
+          '{"source":"tt99.balanceBySide","params":{"categories":["TT99-320 Phải trả, phải nộp khác"],"side":"credit","includeAccounts":["138"]}}',
       },
       {
         referenceCode: 'ms_321',

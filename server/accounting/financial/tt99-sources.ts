@@ -194,6 +194,8 @@ const balanceBySideSchema = z.object({
   side: z.enum(['debit', 'credit']),
   /** Accounts (by number prefix) a line leaves out though their category is listed: the guidance of a line names some accounts of a shared category only. */
   excludeAccounts: numberList.optional(),
+  /** Accounts (by number prefix) a line takes though their category is not listed: "số dư Có chi tiết TK 138" of B01-DN code 320. */
+  includeAccounts: numberList.optional(),
 });
 export const balanceBySide: CustomSource<z.infer<typeof balanceBySideSchema>> =
   {
@@ -209,9 +211,14 @@ export const balanceBySide: CustomSource<z.infer<typeof balanceBySideSchema>> =
           ? byNumber(env, params.excludeAccounts).map((a) => a.id)
           : [],
       );
-      const leaves = env
-        .leavesOf(params.categories)
-        .filter((account) => !skipped.has(account.id));
+      const listed = env.leavesOf(params.categories);
+      const seen = new Set(listed.map((a) => a.id));
+      const leaves = [
+        ...listed,
+        ...(params.includeAccounts
+          ? byNumber(env, params.includeAccounts).filter((a) => !seen.has(a.id))
+          : []),
+      ].filter((account) => !skipped.has(account.id));
       const out: Record<string, SourceValue> = {};
       for (const column of env.columns) {
         let total = 0;

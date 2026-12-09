@@ -1433,3 +1433,20 @@ test('"Cách lấy số" nhóm 1: thu thanh lý ở chứng từ A, chi phí tha
     await w.knex('gl_entries').where('voucher_no', no).del();
   }
 }, 600_000);
+
+test('"Cách lấy số" nhóm 1: B01 mã 320 nhận số dư Có chi tiết 138 (hướng dẫn: "số dư Có chi tiết của các tài khoản 338, 138, 344"), mã 137 và 163 chỉ lấy dư Nợ, B01 cân', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const sheet = () => ok(w.plain, 'tt99/b01', { filters: { ...FISCAL, ...AS_AT } });
+  const at = (r: Row, code: string): number =>
+    (r.rows as Row[]).some((row) => row.referenceCode === code) ? (valueOf(r, code) ?? 0) : 0;
+  const base = await sheet();
+  const no = await voucher(w, `${YEAR}-12-24`, 'journalEntry', [['111', 4_000, 0], ['1381', 0, 3_000], ['1383', 0, 1_000]]);
+  const after = await sheet();
+  expect(at(after, 'ms_320') - at(base, 'ms_320')).toBe(4_000);
+  expect(at(after, 'ms_137') - at(base, 'ms_137')).toBe(0);
+  expect(valueOf(after, 'ms_280') - valueOf(after, 'ms_440')).toBe(valueOf(base, 'ms_280') - valueOf(base, 'ms_440'));
+  await w.knex('gl_entries').where('voucher_no', no).del();
+}, 600_000);

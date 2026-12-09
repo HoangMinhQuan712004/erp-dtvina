@@ -6,6 +6,7 @@ import type { Knex } from 'knex';
  *
  * - TT99 B02 mã 22, 23: doanh thu/chi phí tài chính tách chênh lệch tỷ giá thuần (nguồn tt99.fxSplit).
  * - TT99 B02 mã 31, 32 và TT133 B02 mã 31, 32: thanh lý TSCĐ ghi tổng (711/811), báo cáo lấy chênh lệch (nguồn disposalSplit).
+ * - TT99 B01 mã 320 thêm dư Có chi tiết 138 (hướng dẫn: "số dư Có chi tiết của các tài khoản 338, 138, 344"). 1381 và 1383 chỉ còn dòng tài sản bên Nợ (balanceBySide), dư Có đi sang mã 320. 344 dư Nợ giữ ở mã 135 để B01 cân.
  * - TT133 B02 mã 02: các khoản giảm trừ chỉ gồm Nợ 511 đối ứng Có 111, 112, 131 (requireCounter), bỏ loại trừ 333.
  * - TT133 B01a mã 134/315 và B01b mã 133/415: loại các tài khoản (335, 3368 ở bên Nợ; 1368, 141 ở bên Có)
  *   không thuộc dòng theo hướng dẫn lập. 1381 và 1386 dư Có không có dòng nào trong hướng dẫn và thông tư không cấm số dư Có,
@@ -38,10 +39,19 @@ const SPLIT = (source: string, kind: string, category: string, framework: string
 const PL = (source: string, category: string, side: string) =>
   JSON.stringify({ source, params: { categories: [category], side, excludeCounter: ['911'] } });
 
+const T99_B01_NAME = 'TT99 B01-DN Báo cáo tình hình tài chính';
 const T99_B02 = 'TT99 B02-DN Báo cáo kết quả hoạt động kinh doanh';
 const T133_B02 = 'TT133 B02-DNN Báo cáo kết quả hoạt động kinh doanh';
 
+const BAL = (category: string) =>
+  JSON.stringify({ source: 'tt99.balanceBySide', params: { categories: [category], side: 'debit' } });
+const BYCAT = (category: string) => JSON.stringify(['account_category', '=', category]);
+const C137 = 'TT99-137 Tài sản thiếu chờ xử lý';
+const C163 = 'TT99-163 Thuế và các khoản khác phải thu Nhà nước';
+
 const WHOLE: Whole[] = [
+  { template: T99_B01_NAME, row: 'ms_137', up: { source: 'customSource', formula: BAL(C137) }, down: { source: 'accountData', formula: BYCAT(C137) } },
+  { template: T99_B01_NAME, row: 'h163_ad', up: { source: 'customSource', formula: BAL(C163) }, down: { source: 'accountData', formula: BYCAT(C163) } },
   {
     template: T99_B02,
     row: 'ms_22',
@@ -91,6 +101,7 @@ const PATCHES: Patch[] = [
   { template: B01A, row: 'ms_315', key: 'excludeAccounts', value: CREDIT_OUT },
   { template: B01B, row: 'ms_133', key: 'excludeAccounts', value: DEBIT_OUT },
   { template: B01B, row: 'ms_415', key: 'excludeAccounts', value: CREDIT_OUT },
+  { template: T99_B01_NAME, row: 'ms_320', key: 'includeAccounts', value: ['138'] },
   { template: T133_B02, row: 'ms_02', key: 'requireCounter', value: ['111', '112', '131'] },
 ];
 
