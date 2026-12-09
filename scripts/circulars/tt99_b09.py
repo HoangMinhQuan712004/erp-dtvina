@@ -186,21 +186,21 @@ MANUAL = {
         T('V.27.d', [841], [842], R(843, 853), KM, TWO),
         T('V.28', [872], [873], R(874, 876), KM, YEAR),
         T('V.29', [877], [878], R(879, 884), KM, YEAR),
-        T('V.30', [885], [886, 890], R(887, 889) + R(891, 893), KM, TWO),
+        T('V.30', [885], [886, 890], R(887, 889) + R(891, 893), '', TWO),
         T('V.31', R(922, 927), R(928, 930), R(931, 944), 'Khoản mục (Tùy thuộc vào nội dung khoản mục để thuyết minh cho phù hợp với thực tế của doanh nghiệp)', YEAR),
         T('VI.1', [954, 955], [953], R(956, 970), KM, YEAR),
-        T('VI.2', [978], [979], R(980, 983), KM, YEAR),
+        T('VI.2', [978], [979], R(980, 983), '', YEAR),
         T('VI.3', [984], [985], R(986, 997), KM, YEAR, join=[988]),
         T('VI.4', [998], [999], R(1000, 1003), KM, YEAR, bold=['Lãi/lỗ của hoạt động bán, thanh lý BĐSĐT']),
         T('VI.5', [1004], [1005], R(1006, 1014), KM, YEAR),
         T('VI.6', [1015], [1016, 1020], R(1017, 1019) + R(1021, 1025), KM, YEAR),
-        T('VI.7', [1026], [1027], R(1028, 1033), KM, YEAR),
+        T('VI.7', [1026], [1027], R(1028, 1033), '', YEAR),
         T('VI.8', [1034], [1035], R(1036, 1041), KM, YEAR),
         T('VI.9', [1042], [1043], R(1044, 1058), KM, YEAR),
         T('VI.10', [1059], [1060], R(1061, 1066), KM, YEAR),
         T('VI.11', [1081], [1082], R(1083, 1095), KM, YEAR),
         T('VI.11.hl', [], R(1099, 1101), R(1102, 1119), '(**) Chi phí thuế thu nhập doanh nghiệp hoãn lại', YEAR),
-        T('VII.2', [1126, 1127], [1128], R(1129, 1135), KM, YEAR),
+        T('VII.2', [1126, 1127], [1128], R(1129, 1135), '', YEAR),
     ],
 }
 
@@ -374,8 +374,19 @@ NOTE = ('Mỗi phần tử của `lines` là một dòng in của lớp chữ C�
         '`rows` và `tables` là cách bố trí lô-gic (xem đầu tệp tt99_b09.py).')
 
 
-def verified(pages, extra):
+def fix_from_image(rows, tdefs):
+    """Where the scan and the Cong bao text layer differ in a word, the scan wins (RULE). Each fix was read on a page image at 170 dpi."""
+    done = []
+    for r in rows:
+        if r['table'] == 'V.28' and r['type'] != 'tableTitle' and r['name'].startswith('Lý do thay đổi'):
+            done.append({'row': r['order'], 'table': 'V.28', 'was': 'Lý do', 'now': 'Lí do', 'why': 'bản ký số in "Lí do thay đổi giữa số đầu năm và cuối năm", lớp chữ Công báo ghi "Lý do"'})
+            r['name'] = 'Lí do' + r['name'][len('Lý do'):]
+    return done
+
+
+def verified(pages, extra, corrections=()):
     return {
+        'corrections': list(corrections),
         'date': '2026-12-10',
         'pages': pages,
         'what': 'Tiêu đề cột của mọi bảng, nhóm cột, chữ cái cột của bảng vốn chủ sở hữu, dòng đậm và các bảng có lưới đã đọc bằng mắt từ ảnh trang; tên dòng, thứ tự dòng lấy từ lớp chữ Công báo rồi soát với ảnh.',
@@ -393,6 +404,7 @@ def main():
     # B09-DN
     lines = lines_of(cb8, r'^I\. Đặc điểm hoạt động', r'^Phê duyệt, ngày')
     rows, tables = build('b09-dn', lines)
+    fixes = fix_from_image(rows, tables)
     doc = {
         'form': 'B09-DN',
         'formLine': 'Mẫu số B 09 – DN',
@@ -406,7 +418,7 @@ def main():
                           cb_doc('1577', 'trang 52 đến 96 của Công báo (mục 5 của Phụ lục IV mục 1)'),
                           cb_doc('1581', 'hướng dẫn lập, Phụ lục IV mục 2, phần E (trang 35 đến 51 của Công báo)')],
             'verifiedAgainst': verified('trang tệp PDF 615 đến 648 của bản ký số, xem từng trang ảnh (pdftoppm 75 đến 130 dpi)',
-                                        'Ô giá trị của bảng V.2.c in hai dòng chấm, giữ ở valueLines.'),
+                                        'Ô giá trị của bảng V.2.c in hai dòng chấm, giữ ở valueLines.', fixes),
         },
         'note': NOTE,
         'lines': lines,
@@ -421,6 +433,7 @@ def main():
     # B09-DNKLT
     klines = lines_of(cb9, r'^I\. Đặc điểm hoạt động', r'^Phê duyệt, ngày')
     krows, ktables = build('b09-dnklt', klines)
+    kfixes = fix_from_image(krows, ktables)
     start = next(i for i, p in enumerate(guide) if p.startswith('4.5. Các chính sách kế toán áp dụng trong trường hợp doanh nghiệp không đáp ứng'))
     end = next(i for i, p in enumerate(guide) if i > start and re.match(r'^4\.6\. ', p))
     kdoc = {
@@ -436,7 +449,7 @@ def main():
                           cb_doc('1579', 'trang 2 đến 43 của Công báo (mục 6 của Phụ lục IV mục 1)'),
                           cb_doc('1581', 'hướng dẫn lập, Phụ lục IV mục 2, phần E, mục 4.5 (trang 48 đến 49 của Công báo)')],
             'verifiedAgainst': verified('trang tệp PDF 649 đến 678 của bản ký số, xem từng trang ảnh (pdftoppm 75 dpi)',
-                                        'Trang đầu của mẫu (file 649, in số 48) đã đọc để khẳng định mẫu bắt đầu ở đó.'),
+                                        'Trang đầu của mẫu (file 649, in số 48) đã đọc để khẳng định mẫu bắt đầu ở đó. Dòng "+ Cổ phiếu ưu đãi (loại được phân loại là vốn chủ sở hữu" của bảng V.27.d thiếu dấu ")" cả ở ảnh lẫn ở lớp chữ (chữ bị đường kẻ ô cắt): giữ như in.', kfixes),
         },
         'note': NOTE,
         'lines': klines,

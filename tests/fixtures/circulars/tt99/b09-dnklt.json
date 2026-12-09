@@ -28,10 +28,19 @@
    }
   ],
   "verifiedAgainst": {
+   "corrections": [
+    {
+     "row": 479,
+     "table": "V.28",
+     "was": "Lý do",
+     "now": "Lí do",
+     "why": "bản ký số in \"Lí do thay đổi giữa số đầu năm và cuối năm\", lớp chữ Công báo ghi \"Lý do\""
+    }
+   ],
    "date": "2026-12-10",
    "pages": "trang tệp PDF 649 đến 678 của bản ký số, xem từng trang ảnh (pdftoppm 75 dpi)",
    "what": "Tiêu đề cột của mọi bảng, nhóm cột, chữ cái cột của bảng vốn chủ sở hữu, dòng đậm và các bảng có lưới đã đọc bằng mắt từ ảnh trang; tên dòng, thứ tự dòng lấy từ lớp chữ Công báo rồi soát với ảnh.",
-   "limits": "Chính tả (luỹ/lũy, quí/quý, hoá/hóa) không phân biệt được ở 75 dpi và không có OCR: lớp chữ Công báo giữ nguyên. Trang đầu của mẫu (file 649, in số 48) đã đọc để khẳng định mẫu bắt đầu ở đó. Công báo ngắt trang khác bản scan nên các dòng tiêu đề lặp ở chỗ ngắt trang đã bỏ.",
+   "limits": "Chính tả (luỹ/lũy, quí/quý, hoá/hóa) không phân biệt được ở 75 dpi và không có OCR: lớp chữ Công báo giữ nguyên. Trang đầu của mẫu (file 649, in số 48) đã đọc để khẳng định mẫu bắt đầu ở đó. Dòng \"+ Cổ phiếu ưu đãi (loại được phân loại là vốn chủ sở hữu\" của bảng V.27.d thiếu dấu \")\" cả ở ảnh lẫn ở lớp chữ (chữ bị đường kẻ ô cắt): giữ như in. Công báo ngắt trang khác bản scan nên các dòng tiêu đề lặp ở chỗ ngắt trang đã bỏ.",
    "rule": "bản chính thức (PDF ký số của Bộ Tài chính) thắng bản gõ lại và lớp chữ của Công báo; hai nguồn lệch nhau thì theo ảnh trang"
   }
  },
@@ -16906,7 +16915,7 @@
    "number": null,
    "code": null,
    "note": null,
-   "name": "Lý do thay đổi giữa số đầu năm và cuối năm (đánh giá lại trong trường hợp nào, tài sản nào được đánh giá lại, theo quyết định nào?...)",
+   "name": "Lí do thay đổi giữa số đầu năm và cuối năm (đánh giá lại trong trường hợp nào, tài sản nào được đánh giá lại, theo quyết định nào?...)",
    "table": "V.28",
    "values": [
     "...",
@@ -20810,7 +20819,7 @@
    "id": "V.30",
    "title": "30. Các khoản mục ngoài Báo cáo tình hình tài chính",
    "titleRow": 483,
-   "firstColumn": "Khoản mục",
+   "firstColumn": "",
    "columns": [
     "Cuối năm",
     "Đầu năm"
@@ -20852,7 +20861,7 @@
    "id": "VI.2",
    "title": "2. Các khoản giảm trừ doanh thu",
    "titleRow": 533,
-   "firstColumn": "Khoản mục",
+   "firstColumn": "",
    "columns": [
     "Năm nay",
     "Năm trước"
@@ -20922,7 +20931,7 @@
    "id": "VI.7",
    "title": "7. Thu nhập khác",
    "titleRow": 569,
-   "firstColumn": "Khoản mục",
+   "firstColumn": "",
    "columns": [
     "Năm nay",
     "Năm trước"
@@ -21006,7 +21015,7 @@
    "id": "VII.2",
    "title": "2. Các giao dịch không bằng tiền ảnh hưởng đến Báo cáo lưu chuyển tiền tệ trong tương lai",
    "titleRow": 627,
-   "firstColumn": "Khoản mục",
+   "firstColumn": "",
    "columns": [
     "Năm nay",
     "Năm trước"

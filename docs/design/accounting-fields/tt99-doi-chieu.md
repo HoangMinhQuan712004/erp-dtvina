@@ -23,7 +23,7 @@ Văn bản sửa đổi, đính chính: trang Công báo của Thông tư 99 ghi
 - `howTo` (hướng dẫn lập, Phụ lục IV mục 2): chép bằng mắt rồi so máy với Công báo: 904 câu, 894 khớp từng chữ; 10 câu lệch do bố cục công thức hoặc phân số, khoảng trắng, hoặc lỗi in của Công báo ("chi tiêu").
 - `forms.json`: nhãn, dòng đầu mẫu, thứ tự ký, dòng ban hành khớp Công báo. Số dấu chấm của dòng chấm không chép đúng số lượng.
 
-Phạm vi đã lấy: Phụ lục II mục A (tài khoản), Phụ lục IV mục 1 (B01-DN, B02-DN, B03-DN hai phương pháp), Phụ lục IV mục 2 (hướng dẫn lập các mẫu đó), Phụ lục I mẫu 01-TT, 02-TT. Thông tư còn B01-DNKLT, B02-DNKLT, B03-DNKLT, B01a/b, B02a/b, B03a/b, B09 (Điều 17, Công báo 1563+1564 tr. 33): erp2 không có; không đưa vào đợt này (xem 8).
+Phạm vi đã lấy: Phụ lục II mục A (tài khoản), Phụ lục IV mục 1 (B01-DN, B02-DN, B03-DN hai phương pháp), Phụ lục IV mục 2 (hướng dẫn lập các mẫu đó), Phụ lục I mẫu 01-TT, 02-TT. Các mẫu còn lại của Phụ lục IV mục 1 (B01-DNKLT, B01a/b, B02a/b, B03a/b, B09-DN, B09-DNKLT, B09a-DN) đã chép vào fixture ở đợt sau, xem mục 12; erp2 chưa có các mẫu đó (xem 8).
 
 ## 2. Sơ đồ tài khoản (Phụ lục II, trang tệp PDF 93 đến 99)
 
@@ -180,7 +180,7 @@ Các tệp in `b01-dn.docx`... là tệp đã đóng gói trong `server/print/sh
 
 Chuỗi (vi-VN) nhắc "Thông tư 99": tên và mô tả của ba báo cáo trong `server/ai-reports/catalog-words.ts:62-75` ("Báo cáo tình hình tài chính B01-DN (Thông tư 99)", "theo mẫu B01-DN của Thông tư 99/2025"), `server/print/seeds.ts:34-95` ("Phiếu thu theo Thông tư 99/2025/TT-BTC", "Mẫu số B 01 - DN theo Thông tư 99/2025/TT-BTC"), `server/print/report-data.ts` (chú thích). Số hiệu và tên thông tư đúng ("99/2025/TT-BTC"); các chuỗi mô tả viết "Mẫu số B 01 - DN" bằng gạch ngắn trong khi mẫu là gạch dài, mức dấu. Không thấy chuỗi nào trong `server/locales/*` nêu số mẫu hay tên thông tư.
 
-Thông tư có mà erp2 không có (Điều 17, Công báo 1563+1564 tr. 33): B01-DNKLT, B02-DNKLT, B03-DNKLT (doanh nghiệp không đáp ứng giả định hoạt động liên tục), B01a, B02a, B03a và B01b, B02b, B03b (giữa niên độ đầy đủ và tóm lược), B09-DN, B09-DNKLT, B09a-DN (thuyết minh). Lệnh của chủ dự án nói về phần erp2 đã tuyên bố theo TT99; erp2 chỉ tuyên bố ba báo cáo B01, B02, B03. Việc thiếu các mẫu còn lại không phải lỗi so với những gì erp2 tuyên bố nhưng là "thiếu" so với hệ thống báo cáo của thông tư: điều phối quyết có đưa vào phạm vi.
+Thông tư có mà erp2 không có (Điều 17, Công báo 1563+1564 tr. 33): B01-DNKLT, B02-DNKLT, B03-DNKLT (doanh nghiệp không đáp ứng giả định hoạt động liên tục), B01a, B02a, B03a và B01b, B02b, B03b (giữa niên độ đầy đủ và tóm lược), B09-DN, B09-DNKLT, B09a-DN (thuyết minh). Lệnh của chủ dự án nói về phần erp2 đã tuyên bố theo TT99; erp2 chỉ tuyên bố ba báo cáo B01, B02, B03. Việc thiếu các mẫu còn lại là "thiếu" so với hệ thống báo cáo của thông tư (chủ dự án 2026-12-10: đầy đủ, không thừa, không thiếu theo thông tư); văn bản của mọi mẫu đã chép ở mục 12, B02-DNKLT và B03-DNKLT không có mẫu riêng (mục 12.3).
 
 ## 9. Kế hoạch sửa (chưa làm)
 
@@ -206,3 +206,76 @@ Script đọc các tệp này, chỉ đọc: `node --no-warnings scripts/circula
 ## 11. Luật áp trong đợt này
 
 Quy tắc cấm thừa cấm thiếu của chủ dự án; chỉ đối chiếu và viết tài liệu, không sửa mã, khuôn, mẫu in, migration; mọi dòng nêu nguồn bằng số trang tệp PDF ký số hoặc số Công báo và trang; chữ theo PDF ký số khi khác Công báo, ghi lại chỗ khác; không cài gói hệ thống; không tự quyết các điểm xung đột (Stock Adjustment, Temporary, tên gốc Income/Expense, 911, giữ hay bỏ "Mã số thuế" và dòng kiểm).
+
+## 12. Các mẫu còn lại của Phụ lục IV mục 1 (đợt 2026-12-10)
+
+### 12.1 Tệp, số dòng, trang, soát
+
+Mọi tệp ở `tests/fixtures/circulars/tt99/`, dạng như mục 10 (mẫu báo cáo) hoặc như `tests/fixtures/circulars/tt133/b09-dnn.json` (hai mẫu thuyết minh B09-DN, B09-DNKLT). Mẫu nào có hai phương pháp thì có hai tệp (B03a); B03b chỉ có một mẫu in. Số trang là trang tệp PDF ký số; trang in n của Phụ lục IV mục 1 là trang tệp n + 601. Cột "Soát" ghi cách soát: mọi trang đã xem ảnh trang (pdftoppm 75 đến 130 dpi) và so từng dòng với lớp chữ Công báo; ảnh thắng khi hai nguồn lệch.
+
+| Tệp | Mẫu | Trang tệp | Dòng / bảng | Chỗ sửa so với lớp chữ Công báo |
+| --- | --- | --- | --- | --- |
+| `b01-dnklt.json` | B01-DNKLT | 607 đến 609 | 71 dòng chỉ tiêu | mã "suy ra từ tên chỉ tiêu" cho nhóm c, d, e; đánh số VI lặp theo bản in |
+| `b01a-dn.json` | B01a-DN | 679 | 4 dòng | "Luỹ kế" theo ảnh |
+| `b02a-dn.json` | B02a-DN | 680 | 2 dòng | "quí này" theo ảnh |
+| `b03a-dn-direct.json` | B03a-DN trực tiếp | 681 | 4 dòng | "quí này" theo ảnh |
+| `b03a-dn-indirect.json` | B03a-DN gián tiếp | 682 | 5 dòng | "quí này" theo ảnh |
+| `b09a-dn.json` | B09a-DN (dùng chung B01a/b, B02a/b, B03a/b) | 683 đến 684 | 25 dòng | đánh số IV rồi VI (không có V) theo bản in |
+| `b01b-dn.json` | B01b-DN | 685 | 22 dòng | "1.Tiền" không cách; "(100=...+ 160)" có cách |
+| `b02b-dn.json` | B02b-DN | 686 | 4 dòng | không |
+| `b03b-dn.json` | B03b-DN | 687 | 8 dòng | tên mẫu không có chữ "GIỮA NIÊN ĐỘ" theo ảnh |
+| `b09-dn.json` | B09-DN | 615 đến 648 | 728 dòng, 53 bảng, 232 đoạn hướng dẫn | 53 bảng viết tiêu đề cột từ ảnh; dòng tiêu đề lặp ở chỗ ngắt trang của Công báo đã bỏ; "Lí do" ở bảng 28 |
+| `b09-dnklt.json` | B09-DNKLT | 649 đến 678 | 659 dòng, 53 bảng | như B09-DN; ô gộp "Không trình bày" và "Trình bày theo giá trị có thể thu hồi" ở bảng V.13 ghi ở `mergedCell` |
+
+Soát bằng mắt: đã xem ảnh từng trang 607 đến 609, 615 đến 648, 649 đến 678 và 679 đến 687. Chỗ lệch giữa ảnh và Công báo tìm thấy ở hai mẫu thuyết minh: "Lí do thay đổi" ở bảng 28 (B09-DN, B09-DNKLT; Công báo ghi "Lý do"), ghi trong `source.verifiedAgainst.corrections` của hai tệp; cột đầu của các bảng V.30, VI.2, VI.7, VII.2 của B09-DNKLT để trống như in.
+
+Chỗ không đọc chắc: (1) chính tả "lí/lý", "luỹ/lũy", "quí/quý", "hoá/hóa", "xoá/xóa" ở các mẫu thuyết minh: bản scan và lớp chữ Công báo có chỗ khác nhau (đã thấy "Lí" ở bảng 28; "hóa" trong mục 30 b đã kiểm ở 170 dpi là khớp), ở 75 dpi không phân biệt được và không có OCR nên chỉ kiểm thêm được từng chỗ nghi ngờ; các chỗ còn lại lấy chữ Công báo, chỗ lệch giữa ảnh và Công báo đã ghi ở cột "Chỗ sửa" của bảng trên; (2) chữ "đ)" và "d)" ở 75 dpi nhìn giống nhau; ở 170 dpi đã xác nhận "đ)" (mục "đ) Cổ tức, lợi nhuận", "đ) Ngoại tệ các loại"), các chỗ khác lấy theo Công báo; dòng "+ Cổ phiếu ưu đãi (loại được phân loại là vốn chủ sở hữu" của bảng V.27.d thiếu dấu ")" cả ở ảnh lẫn ở lớp chữ, giữ như in; (3) trang bắt đầu B09-DNKLT là trang tệp 649 (in số 48): đã xem trang đó, tiêu đề "6. Bản thuyết minh ... không đáp ứng giả định hoạt động liên tục" in ngay trên trang này; (4) ô giá trị của bảng V.2.c của B09-DN in hai dòng chấm trong một ô, giữ ở `valueLines`.
+
+### 12.2 Danh sách mẫu theo Điều 17 và ai lập loại nào
+
+Điều 17 khoản 1 đến 3 (Công báo 1563+1564, trang 32 đến 33), nguyên văn:
+
+> "1. Hệ thống Báo cáo tài chính gồm: - Báo cáo tình hình tài chính; - Báo cáo kết quả hoạt động kinh doanh; - Báo cáo lưu chuyển tiền tệ; - Bản thuyết minh Báo cáo tài chính;"
+>
+> "2. Báo cáo tài chính năm: a) Báo cáo tài chính năm đối với doanh nghiệp đáp ứng giả định hoạt động liên tục, gồm: Báo cáo tình hình tài chính Mẫu số B 01 - DN; Báo cáo kết quả hoạt động kinh doanh Mẫu số B 02 - DN; Báo cáo lưu chuyển tiền tệ Mẫu số B 03 - DN; Bản thuyết minh Báo cáo tài chính Mẫu số B 09 - DN. b) Báo cáo tài chính năm đối với doanh nghiệp không đáp ứng giả định hoạt động liên tục, gồm: Báo cáo tình hình tài chính Mẫu số B 01 - DNKLT; Báo cáo kết quả hoạt động kinh doanh Mẫu số B 02 - DNKLT; Báo cáo lưu chuyển tiền tệ Mẫu số B 03 - DNKLT; Bản thuyết minh Báo cáo tài chính Mẫu số B 09 - DNKLT"
+>
+> "3. Báo cáo tài chính giữa niên độ gồm: a) Báo cáo tài chính giữa niên độ dạng đầy đủ, gồm: Báo cáo tình hình tài chính giữa niên độ Mẫu số B 01a - DN; Báo cáo kết quả hoạt động kinh doanh giữa niên độ Mẫu số B 02a - DN; Báo cáo lưu chuyển tiền tệ giữa niên độ Mẫu số B 03a - DN; Bản thuyết minh Báo cáo tài chính chọn lọc Mẫu số B 09a - DN. b) Báo cáo tài chính giữa niên độ dạng tóm lược, gồm: Báo cáo tình hình tài chính giữa niên độ Mẫu số B 01b - DN; Báo cáo kết quả hoạt động kinh doanh giữa niên độ Mẫu số B 02b - DN; Báo cáo lưu chuyển tiền tệ giữa niên độ Mẫu số B 03b - DN; Bản thuyết minh Báo cáo tài chính chọn lọc Mẫu số B 09a - DN."
+
+Văn bản chia theo loại báo cáo, không có chữ "tự nguyện": báo cáo năm đáp ứng giả định hoạt động liên tục (B01, B02, B03, B09-DN); báo cáo năm không đáp ứng giả định (B01, B02, B03, B09-DNKLT); báo cáo giữa niên độ đầy đủ (B01a, B02a, B03a, B09a-DN) và tóm lược (B01b, B02b, B03b, B09a-DN). B09a-DN dùng chung cho cả hai dạng giữa niên độ; B03a-DN có hai phương pháp (trực tiếp, gián tiếp), B03b-DN chỉ có một mẫu in.
+
+Ai phải lập loại nào, nguyên văn:
+
+- Điều 15 khoản 1: "Kỳ lập Báo cáo tài chính năm: Các doanh nghiệp phải lập Báo cáo tài chính năm theo quy định của Luật Kế toán." Khoản 2: "Kỳ lập Báo cáo tài chính giữa niên độ: Báo cáo tài chính giữa niên độ gồm Báo cáo tài chính quý (bao gồm cả quý IV) và Báo cáo tài chính bán niên (Báo cáo tài chính 6 tháng)." Khoản 3 điểm a: "Doanh nghiệp lập Báo cáo tài chính theo kỳ kế toán khác (ví dụ Báo cáo tài chính tháng,...) theo yêu cầu của pháp luật, của công ty mẹ hoặc của chủ sở hữu." Điểm b: "Doanh nghiệp bị chia, bị hợp nhất, bị sáp nhập, chuyển đổi loại hình doanh nghiệp, giải thể, phá sản phải lập Báo cáo tài chính tại thời điểm chia, hợp nhất, sáp nhập, chuyển đổi loại hình doanh nghiệp, giải thể, phá sản theo quy định của pháp luật."
+- Điều 16 khoản 1 (Công báo 1563+1564, trang 31 đến 32): "Các doanh nghiệp thuộc mọi lĩnh vực, mọi thành phần kinh tế phải lập Báo cáo tài chính năm dạng đầy đủ theo quy định tại Phụ lục IV ban hành kèm theo Thông tư này. Việc lập Báo cáo tài chính giữa niên độ, Báo cáo tài chính theo kỳ kế toán khác thực hiện theo quy định của pháp luật có liên quan hoặc yêu cầu quản lý của đơn vị. Trường hợp theo quy định của pháp luật có liên quan, doanh nghiệp thuộc đối tượng phải lập Báo cáo tài chính giữa niên độ nhưng pháp luật đó không có quy định cụ thể về loại Báo cáo tài chính giữa niên độ thì doanh nghiệp được lựa chọn lập Báo cáo tài chính giữa niên độ dưới dạng đầy đủ hoặc tóm lược."
+- Điều 24 khoản 1 (Công báo 1563+1564): "Doanh nghiệp bị coi là không hoạt động liên tục nếu doanh nghiệp dự kiến bị giải thể hoặc phá sản hoặc ngừng sản xuất kinh doanh hoặc thu hẹp đáng kể quy mô hoạt động theo quy định trong thời hạn từ 12 tháng trở xuống kể từ thời điểm kết thúc kỳ kế toán." Khoản 3 (xem 12.3).
+- Phụ lục IV mục 2 phần D điểm 1.1 (Công báo 1581+1582, trang 7), chép nguyên văn ở `b01a-dn.json` (`howToSection.statements`): "1.1. Việc lập và trình bày báo cáo lưu chuyển tiền tệ hàng năm và các kỳ kế toán giữa niên độ phải tuân thủ các quy định của Chuẩn mực kế toán Việt Nam số 24 - Báo cáo lưu chuyển tiền tệ và Chuẩn mực kế toán Việt Nam số 27 - Báo cáo tài chính giữa niên độ. ..." (đủ đoạn trong tệp).
+- Phụ lục IV mục 2 phần E điểm 2.b (Công báo 1581+1582, trang 36): "b) Khi lập Báo cáo tài chính giữa niên độ (kể cả dạng đầy đủ và dạng tóm lược) doanh nghiệp phải lập Bản thuyết minh Báo cáo tài chính chọn lọc theo quy định của Chuẩn mực kế toán Việt Nam số 27 - Báo cáo tài chính giữa niên độ và Thông tư hướng dẫn chuẩn mực."
+
+Không suy diễn thêm: văn bản không nói doanh nghiệp nào "tự nguyện" lập báo cáo giữa niên độ; nó nói việc lập giữa niên độ thực hiện theo pháp luật có liên quan hoặc yêu cầu quản lý của đơn vị, và chỉ cho chọn đầy đủ hoặc tóm lược khi pháp luật liên quan bắt lập mà không quy định loại.
+
+### 12.3 B02-DNKLT, B03-DNKLT và mục 14
+
+Điều 17 khoản 2b có tên B02-DNKLT và B03-DNKLT nhưng Phụ lục IV mục 1 không có mẫu riêng cho hai báo cáo này (thứ tự mẫu theo trang tệp: B01-DN 602 đến 606, B01-DNKLT 607 đến 609, B02-DN 610, B03-DN hai phương pháp 611 đến 614, B09-DN 615 đến 648, B09-DNKLT 649 đến 678, B01a 679 trở đi; không có trang nào cho B02-DNKLT hay B03-DNKLT). Điều 24 khoản 3 (Công báo 1563+1564, đọc trên ảnh trang tệp PDF 23) nói rõ, nguyên văn bảng bốn dòng:
+
+> "3. Khi không đáp ứng giả định hoạt động liên tục, doanh nghiệp vẫn phải lập đầy đủ các Báo cáo tài chính sau:
+> - Báo cáo tình hình tài chính áp dụng cho doanh nghiệp không đáp ứng giả định hoạt động liên tục | Mẫu B 01 - DNKLT và trình bày theo mẫu riêng
+> - Báo cáo kết quả hoạt động kinh doanh áp dụng cho doanh nghiệp không đáp ứng giả định hoạt động liên tục | Mẫu B 02 - DNKLT và được trình bày theo mẫu chung tương tự doanh nghiệp đáp ứng giả định hoạt động liên tục
+> - Báo cáo lưu chuyển tiền tệ áp dụng cho doanh nghiệp không đáp ứng giả định hoạt động liên tục | Mẫu B 03 - DNKLT và được trình bày theo mẫu chung tương tự doanh nghiệp đáp ứng giả định hoạt động liên tục
+> - Thuyết minh Báo cáo tài chính áp dụng cho doanh nghiệp không đáp ứng giả định hoạt động liên tục | Mẫu B 09 - DNKLT và được trình bày theo mẫu riêng"
+
+Nghĩa: B02-DNKLT và B03-DNKLT dùng mẫu chung B02-DN và B03-DN; chỉ B01-DNKLT và B09-DNKLT có mẫu riêng. Văn bản không nói "dùng phương pháp nào" của B03 (trực tiếp hay gián tiếp): vẫn là hai phương pháp của B03-DN.
+
+Mục 14 của Phụ lục IV mục 1 (trang tệp 687, cuối B03b) chỉ là câu trỏ "Thực hiện theo Mẫu số B09a-DN", không phải mẫu: nằm trong `b09a-dn.json` (`note`).
+
+### 12.4 Hướng dẫn lập của các mẫu này
+
+- B01-DNKLT: chỉ ba chỉ tiêu có hướng dẫn riêng (121, 122, 140) nằm ở `howTo`; phần mục 2 và các nhóm c, d, e ở `howToSection`.
+- Mẫu giữa niên độ: Phụ lục IV mục 2 không có hướng dẫn riêng và không nói dùng lại hướng dẫn của mẫu năm (đã đọc hết mục 2: chỉ hai chỗ nhắc báo cáo giữa niên độ, là D.1.1 và E.2.b trên). Vì vậy tệp giữa niên độ chỉ có `howToSection` chép hai chỗ đó, không có `howTo` theo từng chỉ tiêu. Điều 17 khoản 4 chỉ nói biểu mẫu "được hướng dẫn tại Phụ lục IV".
+- B09-DN: hướng dẫn phần E (232 đoạn) ở `guide.paragraphs`. B09-DNKLT: phần E không nhắc tên mẫu này; chỉ có mục 4.5 (chính sách kế toán khi không đáp ứng giả định hoạt động liên tục), chép ở `guide.paragraphs` của `b09-dnklt.json` cùng tiêu đề phần E.
+
+### 12.5 Việc còn lại và ghi chú cho người đọc sau
+
+- `scripts/circulars/tt99-compare.mjs` chưa đọc các tệp mới (chỉ so B01/B02/B03-DN và các tệp cũ); `--strict` vẫn thoát 0 với cả hai hồ sơ (tt99 và tt133). Chưa có test đọc các tệp mới.
+- Cách tái tạo: `scripts/circulars/tt99_forms.py` (B01-DNKLT và 8 mẫu giữa niên độ), `scripts/circulars/tt99_b09.py` (hai mẫu thuyết minh), `scripts/circulars/tt99_common.py` (dùng chung); đọc nguồn Công báo đã chạy qua `pdftotext -layout`.
+- Cột của bảng thuyết minh ghi theo chỉ số (`columnGroups[].columns` là chỉ số vào `columns`) vì tiêu đề lặp ("Giá gốc" dưới "Cuối năm" và dưới "Đầu năm").
+- Số thứ tự in sai của chính thông tư được giữ nguyên: B01-DNKLT phần II đánh số VI lặp, B09a-DN đánh IV rồi VI.

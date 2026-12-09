@@ -28,6 +28,15 @@
    }
   ],
   "verifiedAgainst": {
+   "corrections": [
+    {
+     "row": 528,
+     "table": "V.28",
+     "was": "Lý do",
+     "now": "Lí do",
+     "why": "bản ký số in \"Lí do thay đổi giữa số đầu năm và cuối năm\", lớp chữ Công báo ghi \"Lý do\""
+    }
+   ],
    "date": "2026-12-10",
    "pages": "trang tệp PDF 615 đến 648 của bản ký số, xem từng trang ảnh (pdftoppm 75 đến 130 dpi)",
    "what": "Tiêu đề cột của mọi bảng, nhóm cột, chữ cái cột của bảng vốn chủ sở hữu, dòng đậm và các bảng có lưới đã đọc bằng mắt từ ảnh trang; tên dòng, thứ tự dòng lấy từ lớp chữ Công báo rồi soát với ảnh.",
@@ -18853,7 +18862,7 @@
    "number": null,
    "code": null,
    "note": null,
-   "name": "Lý do thay đổi giữa số đầu năm và cuối năm (đánh giá lại trong trường hợp nào, tài sản nào được đánh giá lại, theo quyết định nào?...).",
+   "name": "Lí do thay đổi giữa số đầu năm và cuối năm (đánh giá lại trong trường hợp nào, tài sản nào được đánh giá lại, theo quyết định nào?...).",
    "table": "V.28",
    "values": [
     "...",
