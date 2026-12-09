@@ -213,3 +213,18 @@ Mọi migration mới, tự đủ, có `down`, không sửa migration đã chạ
 - "Cấm thừa, cấm thiếu" và "chuẩn theo thông tư" của chủ dự án: chữ lấy từ fixture đã soát mắt với Công báo, không đoán chữ của mẫu chưa có fixture; điều thông tư không nói (thời điểm xét siêu nhỏ) ghi là chưa kiểm, không bịa.
 - AGENTS.md: mỗi route có `authz` và tên trang trong `page-permission-titles.ts`; migration tự đủ có `down`; chuỗi giao diện qua khóa dịch; ràng buộc duy nhất và `ALREADY_EXISTS`; không cấp quyền cho `authenticated:*` hay `member`; mọi màn chi tiết có tab Nhật ký riêng.
 - Máy 8 GB: lệnh nặng bọc `flock /tmp/erp2-heavy.lock`, chạy lần lượt; commit bằng chỉ mục tạm (`GIT_INDEX_FILE`, `git read-tree HEAD` trước `git add`), không ghi chỉ mục thật, không push.
+
+## 10. Tiến độ dựng (cập nhật 2026-12-10)
+
+Đã làm và commit (mỗi mục có test, hai script `--strict` thoát 0):
+
+- 7b69c5fe: cột `fiscalYears.statementBasis` (migration `202612101000`), ô chọn "Tình trạng báo cáo" trên năm tài chính, từ chối `micro` với công ty TT99, năm tự tạo kế thừa tình trạng; dòng gợi ý dẫn Điều 5 Nghị định 80/2021/NĐ-CP. Luật Phát triển doanh nghiệp nhỏ và vừa 2026 (số 28/2026/QH16) có hiệu lực 01/7/2027 và có thể thay tiêu chí: sửa dòng gợi ý khi đó (`catalogs.hints.fiscalYearBasis` ở `client/locales/catalog-masters/*`). Chưa đọc được nguyên văn Điều 5 (thuvienphapluat.vn chặn truy cập tự động); dòng gợi ý chỉ nêu số hiệu và điều, không nêu ngưỡng.
+- 754cabbe: B01-DNNKLT, B01-DNSN, B02-DNSN (khuôn sinh bởi `scripts/circulars/tt133_gen_sets.py`, in Word từ fixture, Excel, AI, màn, menu), `GET /accounting/financial/framework` trả `basis` và `forms`, `ACCOUNTING_REPORT_BASIS_MISMATCH`, menu và danh sách AI theo tình trạng của năm hiện tại.
+
+Điều chưa làm: B09 (ba mẫu), cờ "Bên liên quan", trường sổ tài sản cho V.5, V.6, TT99 (chờ báo fixture), nghiệm thu trình duyệt bốn cỡ, deploy. Điểm phải ghi cho chủ dự án: B01-DNSN mã 430 cộng thêm chênh lệch tỷ giá (TK 413) để tổng nguồn vốn bằng tổng tài sản; hướng dẫn của mẫu chỉ nêu TK 418 trừ 419.
+
+### 10.1 B09, điểm dừng (2026-12-10)
+
+Đã khảo sát fixture, chưa viết mã B09. Cấu trúc `b09-*.json`: `rows[]` có `type` (`section`, `part`, `text`, `tableTitle`, `tableLabel`, `tableRow`, `tableTotal`, `tableGroup`), `table` (mã bảng, ví dụ `V.1`), `values` (`"..."` cho mỗi cột), `lineOrders` trỏ về `lines[]` (dòng in); `tables[]` có `id`, `title`, `columns`, `columnGroups`, `firstColumn`. Số liệu: B09-DNN 232 dòng, 22 bảng (V.1 đến V.13, VI.1 đến VI.9; V.11 và V.13 có nhóm cột); B09-DNNKLT 195 dòng, 19 bảng (V.1 đến V.10, VI.1 đến VI.9); B09-DNSN 47 dòng, 8 bảng (IV.1 đến IV.5, V.1 đến V.3; IV.5 không có dòng).
+
+Việc kế tiếp, theo thứ tự: (1) sinh `tests/fixtures/circulars/tt133/b09-sources.json` từ ba fixture, mỗi dòng `tableRow` một mục `kind` auto/text/manual, `source`, `reason`; (2) migration `financialNotes`, `financialNoteTexts`, `financialNoteCells` (unique năm + mẫu, `version`, ảnh chụp khi chốt, `down`); (3) loại chứng từ `financialNote` với tab Nhật ký, mục trong `permission-workspace.ts`; (4) nguồn `fs.noteCell` và khuôn `customFinancialStatement` cho từng B09; (5) màn theo `record-layout.md`; (6) in Word từ fixture, Excel, AI; (7) mở rộng `tt99-compare.mjs` cho mục, bảng, cột, dòng, nhãn; (8) cờ "Bên liên quan" trên khách hàng và nhà cung cấp; (9) trường sổ tài sản cho V.5, V.6 (đọc `asset-schedule.ts` trước, 929 dòng).
