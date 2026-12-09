@@ -139,7 +139,7 @@ export interface TemplateWarning {
     readonly number: string | null;
     readonly name: string;
     readonly amount: number;
-    readonly reason?: 'cashFlowRole' | 'borrowingCost' | 'investmentProperty';
+    readonly reason?: 'cashFlowRole' | 'borrowingCost' | 'investmentProperty' | 'exchangeDifferenceOpen';
   }[];
 }
 

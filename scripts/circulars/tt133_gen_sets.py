@@ -180,7 +180,7 @@ def main():
         '360': parts(['315', '317', '318', '319', '320']),
         '410': parts(['411', '412', '413']),
         '420': ('src', B01A['ms_417']),
-        '430': parts(['414', '415', '416']),
+        '430': parts(['414', '416']),  # TK 418 trừ TK 419 (hướng dẫn mã 430); TK 413 không có số dư cuối năm, số còn lại là chưa kết chuyển (cảnh báo trên màn)
     }
     rows, helpers = build(sn1, plan)
     helpers += [dict(B01A[k]) for k in ('h417a_ad', 'h417a_u', 'h417b_ad', 'h417b_u')]

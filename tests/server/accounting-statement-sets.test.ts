@@ -523,3 +523,46 @@ test('the AI report tools follow the basis: a statement of another basis is refu
     await basis(w, 'goingConcern');
   }
 });
+
+test('B01-DNSN code 430 is account 418 less 419 as its guide says, and a balance left on 413 is warned about, not added', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  try {
+    expect((await basis(w, 'micro')).status).toBe(200);
+    // Without a balance on 413 there is no warning and the statement balances.
+    const before = await get(w, 'b01sn');
+    expect(
+      before.warnings.filter((x: any) =>
+        x.accounts.some((a: any) => a.reason === 'exchangeDifferenceOpen'),
+      ),
+    ).toEqual([]);
+    expect(valueOf(before, 'ms_200')).toBe(valueOf(before, 'ms_500'));
+    // A revaluation gain of 100.000 left on 413 (not carried to 515 as Điều 52 requires at the end of the period).
+    await voucher(w, `${YEAR}-12-20`, 'journalEntry', [
+      ['1121', 100_000, 0],
+      ['413', 0, 100_000],
+    ]);
+    const after = await get(w, 'b01sn');
+    const warning = after.warnings.find((x: any) =>
+      x.accounts.some((a: any) => a.reason === 'exchangeDifferenceOpen'),
+    );
+    expect(
+      warning.accounts.filter(
+        (a: any) => a.reason === 'exchangeDifferenceOpen',
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        number: '413',
+        amount: -100_000, // the closing balance, debit positive
+        reason: 'exchangeDifferenceOpen',
+      }),
+    ]);
+    // 430 stays 418 - 419 (here nothing), so the two sides differ by the unclosed 413 and the screen says why.
+    expect(valueOf(after, 'ms_430')).toBe(valueOf(before, 'ms_430'));
+    expect(valueOf(after, 'ms_200') - valueOf(after, 'ms_500')).toBe(100_000);
+  } finally {
+    await basis(w, 'goingConcern');
+  }
+});

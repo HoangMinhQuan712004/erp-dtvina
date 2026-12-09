@@ -21,6 +21,8 @@ export const financial = {
       'Chưa có tài khoản chi tiết nào thuộc nhóm Chi phí đi vay; mở tài khoản chi tiết của 635 cho chi phí đi vay và gán nhóm.',
     investmentProperty:
       'Chưa có tài khoản doanh thu hoặc giá vốn nào thuộc nhóm bất động sản đầu tư; mở tài khoản chi tiết và gán nhóm.',
+    exchangeDifferenceOpen:
+      'Còn số dư trên TK 413 chưa kết chuyển vào doanh thu hoặc chi phí tài chính (Thông tư 133 Điều 52: TK 413 không có số dư); mã 430 chỉ lấy TK 418 trừ TK 419 nên hai bên cân đối lệch đúng số này.',
   },
   termWarning: {
     title: 'Một số khoản chưa chia được ngắn hạn và dài hạn',

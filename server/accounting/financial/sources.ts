@@ -155,7 +155,7 @@ export class RunEnv {
   readonly classWarnings = new Map<
     string,
     {
-      reason: 'cashFlowRole' | 'borrowingCost' | 'investmentProperty';
+      reason: 'cashFlowRole' | 'borrowingCost' | 'investmentProperty' | 'exchangeDifferenceOpen';
       amount: number;
     }
   >();

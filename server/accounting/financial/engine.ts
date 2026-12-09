@@ -270,7 +270,11 @@ export interface TemplateResult {
       name: string;
       amount: number;
       /** `ACCOUNTING_REPORT_MISSING_CLASSIFICATION` only: what the company has to set. */
-      reason?: 'cashFlowRole' | 'borrowingCost' | 'investmentProperty';
+      reason?:
+        | 'cashFlowRole'
+        | 'borrowingCost'
+        | 'investmentProperty'
+        | 'exchangeDifferenceOpen';
     }[];
   }[];
   readonly drillFilters: Record<string, unknown>;
@@ -576,7 +580,11 @@ async function classificationWarnings(run: CoreRun): Promise<
     number: string | null;
     name: string;
     amount: number;
-    reason: 'cashFlowRole' | 'borrowingCost' | 'investmentProperty';
+    reason:
+      | 'cashFlowRole'
+      | 'borrowingCost'
+      | 'investmentProperty'
+      | 'exchangeDifferenceOpen';
   }[]
 > {
   const { env, columns, template } = run;
@@ -585,7 +593,11 @@ async function classificationWarnings(run: CoreRun): Promise<
     number: string | null;
     name: string;
     amount: number;
-    reason: 'cashFlowRole' | 'borrowingCost' | 'investmentProperty';
+    reason:
+      | 'cashFlowRole'
+      | 'borrowingCost'
+      | 'investmentProperty'
+      | 'exchangeDifferenceOpen';
   }[] = [];
   for (const [id, item] of env.classWarnings) {
     const account = env.accounts.find((a) => a.id === id);
@@ -596,6 +608,26 @@ async function classificationWarnings(run: CoreRun): Promise<
       amount: roundTo(item.amount, env.precision),
       reason: item.reason,
     });
+  }
+  // B01-DNSN code 430 is account 418 less 419 as its guide says, so a balance left on 413 (which Circular 133 Điều 52 says has none at the
+  // end of the period: the net revaluation difference goes to 515 or 635) is not on the statement and the two sides differ by it.
+  if (template.name.startsWith('TT133 B01-DNSN')) {
+    const closing = await env.balances('closing', 'dropExceptHeads', [
+      columns[0],
+    ]);
+    for (const account of env.accounts.filter(
+      (a) => !a.isGroup && !!a.number && a.number.startsWith('413'),
+    )) {
+      const amount = closing.sums.get(account.id)?.[columns[0].key] ?? 0;
+      if (Math.abs(amount) >= 0.5 / 10 ** env.precision)
+        out.push({
+          id: account.id,
+          number: account.number,
+          name: account.name,
+          amount: roundTo(amount, env.precision),
+          reason: 'exchangeDifferenceOpen',
+        });
+    }
   }
   const key = template.name.startsWith('TT133') ? 'tt133' : 'tt99';
   const groups = CLASSIFIED_GROUPS[key];

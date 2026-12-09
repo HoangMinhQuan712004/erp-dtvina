@@ -22,6 +22,8 @@ export const financial = {
       'No detail account is placed in the borrowing cost group; open a detail account of 635 for borrowing costs and assign the group.',
     investmentProperty:
       'No income or cost account is placed in the investment property group; open a detail account and assign the group.',
+    exchangeDifferenceOpen:
+      'Account 413 still has a balance not carried to financial income or cost (Circular 133 Article 52: account 413 has no balance); code 430 takes only account 418 less 419, so the two sides differ by this amount.',
   },
   termWarning: {
     title: 'Some items could not be split into short term and long term',
