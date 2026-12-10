@@ -334,3 +334,10 @@ Chưa làm (ghi thẳng): Excel và danh mục AI cho B09 (danh sách điều ph
 - Chỉ hiện mẫu của thông tư công ty đang áp (lọc ở server): ô "Mẫu thuyết minh", báo cáo gửi email định kỳ, đối tượng và danh sách mẫu in. Test `accounting-circular-pickers.test.ts`.
 - Xuất Word cả bảy mẫu giữa niên độ và B09-DNKLT, xem từng bản, đối chiếu Công báo 1579+1580. Sửa: B01a, B01b in "(Dạng …)" trên dòng ngày; bản in thuyết minh (cả TT133 và TT99) thiếu tiêu đề nhóm, dòng nhãn và mục nằm trong bảng; bảng 4 cột bị gãy số hàng tỷ. Test `accounting-note-templates.test.ts` soát mọi dòng chữ của từng mẫu.
 - Staging `3b00231b` (sao lưu `2026-12-10_143111`, smoke 9/9, bản trước `54505759`). Bảy mẫu mở bằng trình duyệt ở 1440, 1024, 768, 390 (`storage/ui-workflow/bctc-bo-sung/staging-interim`). Đã tạo trên staging bản "B09a-DN Quý IV 2026" (trống) để kiểm.
+
+### 10.15 Kiểu chữ bản in thuyết minh theo Công báo; đợt này đã xong (2026-12-10)
+
+- Từng dòng chữ của B09 (TT133, TT99) và B09a-DN in đậm, nghiêng đúng như Công báo: mục đánh số in thường, tên bảng đậm nghiêng, đầu cột bảng TT133 phần lớn in thường. Kiểu chữ đọc từ lớp chữ của PDF Công báo bằng `scripts/circulars/note_styles.py`, lưu ở `scripts/print/note-styles.json`. Năm dòng không dò được (B09-DN 528, 541; B09-DNKLT 479, 489, 490) lấy kiểu thường như các dòng cùng loại.
+- Sửa thêm: B09-DNN, B09-DNNKLT, B09-DNKLT thiếu dòng "(Áp dụng cho doanh nghiệp …)"; B09-DNKLT phải ghi "Kỳ kế toán từ ngày … đến ngày …" thay cho "Năm …".
+- Commit `14c31a6b`, staging `14c31a6b` (sao lưu `2026-12-10_145959`, smoke 9/9, bản trước `3b00231b`; bản này gồm cả ba commit điều hướng phân hệ `ce9ab490`, `20622e7a`, `15df545f`). B01 280 = 440 = 1.683.477.100; B03 mã 70 = B01 mã 110 = 1.033.544.000 ở cả hai phương pháp.
+- Mọi mẫu trong phạm vi đã dựng, kiểm và lên staging. Đợt `bctc-bo-sung` đóng.
