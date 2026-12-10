@@ -253,10 +253,16 @@ describe('System settings navigation', () => {
       // viewer may open (`organizeNavigation`).
     ).toEqual([
       'home',
+      'funds',
+      'purchasing',
       'sales',
       'stock',
+      'fixedAssets',
+      'tax',
       'accounting',
-      'purchasing',
+      'budget',
+      'reports',
+      'catalogs',
       'settingsHome',
     ]);
   });
