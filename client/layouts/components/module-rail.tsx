@@ -41,7 +41,8 @@ import { useModuleDrawer } from './app-sidebar.js';
  * Application change: the first tier of the two-tier shell (docs/design/sidebar.md). From the top: the application's
  * mark (home), search, the inbox, the top-level pages (Home), a hairline, the subsystems, and System settings at the
  * bottom (docs/design/quy-hoach-erp.md). The account menu sits at the header's right (`HeaderActions`). Every icon names
- * itself in a tooltip and to assistive technology.
+ * itself in a tooltip and to assistive technology; a subsystem's cell also writes its name under the icon (mockup màn
+ * 2 of docs/design/quy-hoach-erp.md).
  *
  * A cell other than the one on screen opens its panel on hover (L10). Where the module sidebar is not docked, a tap
  * opens that cell's column in the drawer.
@@ -280,6 +281,7 @@ export const RailEntry = memo(function RailEntry({
           : undefined
       }
       label={label}
+      captioned={Boolean(item.subsystem)}
       onClick={
         onOpenColumn
           ? (event) => {
@@ -300,6 +302,11 @@ export const RailEntry = memo(function RailEntry({
           {initialOf(label)}
         </span>
       )}
+      {item.subsystem ? (
+        <span aria-hidden className='app-rail-label'>
+          {label}
+        </span>
+      ) : null}
     </RailLink>
   );
 });
@@ -307,6 +314,7 @@ export const RailEntry = memo(function RailEntry({
 function RailLink({
   active = false,
   brand = false,
+  captioned = false,
   cell,
   children,
   current = false,
@@ -320,6 +328,8 @@ function RailLink({
 }: {
   readonly active?: boolean;
   readonly brand?: boolean;
+  /** The cell writes its name under the icon. */
+  readonly captioned?: boolean;
   /** The handlers of a cell with a panel; its tooltip then shows for the keyboard only. */
   readonly cell?: FlyoutCellProps;
   readonly children: ReactNode;
@@ -358,6 +368,7 @@ function RailLink({
             className='app-rail-item'
             data-active={active || undefined}
             data-brand={brand || undefined}
+            data-captioned={captioned || undefined}
             data-tone={tone}
             style={tone ? toneVariables(tone) : undefined}
             to={to}

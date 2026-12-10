@@ -3,11 +3,11 @@ import type {
   AppClientRouteIcon,
 } from '@nocobase/app-client/plugins';
 import {
+  Building2,
   Calculator,
   ChartColumn,
   ShoppingBasket,
   ShoppingCart,
-  Truck,
   Undo2,
   Wallet,
   Warehouse,
@@ -359,7 +359,7 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
   {
     key: 'fixedAssets',
     title: 'moduleMap.fixedAssets',
-    icon: Truck,
+    icon: Building2,
     tone: 'violet',
     home: 'fixedAssetsHome',
     column: [

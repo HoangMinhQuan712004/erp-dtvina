@@ -77,6 +77,21 @@ const deny = (names: readonly string[]) =>
   );
 
 describe('the subsystem map', () => {
+  it('offers "All reports" only to someone who may open a report (L8)', () => {
+    const rowPages = (denied: ReadonlySet<string>) =>
+      buildRouteNavigation(runtime.routes, denied)
+        .filter((item) => item.subsystem)
+        .flatMap(leaves)
+        .flatMap((item) => item.pages ?? []);
+    expect(rowPages(new Set())).toContain('reportsHome');
+    const reports = REPORT_CATEGORIES.flatMap(([, names]) => names);
+    expect(rowPages(deny(reports))).not.toContain('reportsHome');
+    // One report is enough.
+    expect(
+      rowPages(deny(reports.filter((name) => name !== reports[0]))),
+    ).toContain('reportsHome');
+  });
+
   it('gives every page exactly one owner', () => {
     const twice = owned.filter((name, index) => owned.indexOf(name) !== index);
     expect(twice).toEqual([]);

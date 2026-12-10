@@ -765,6 +765,30 @@ label[data-focus-visible],
   width: 1.125rem;
   height: 1.125rem;
 }
+/* A subsystem's cell: its short name under the icon. As wide as the 3.5rem rail allows, so the docked sidebar's width
+   (and the 1280px it needs) stays the same; a name too long for one line wraps to a second. */
+.app-rail-item[data-captioned] {
+  display: flex;
+  width: 3.25rem;
+  height: auto;
+  min-height: 2.75rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  padding-block: 0.3125rem;
+}
+.app-rail-label {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.625rem;
+  font-weight: 500;
+  line-height: 0.75rem;
+  text-align: center;
+}
 /* A rail entry declared without an icon shows its first letter. */
 .app-rail-initial {
   font-size: 0.8125rem;

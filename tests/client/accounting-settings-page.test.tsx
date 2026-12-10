@@ -296,12 +296,14 @@ describe('the rows and the search catalogue', () => {
     expect(drawn).toContain('defaultAdvancePaidAccount');
   });
 
-  it('Thiết lập draws the 48 rows in the groups, the role that bypasses the block under its switch, and each is in the catalogue', async () => {
+  it('Thiết lập draws the 49 rows in the groups, the role that bypasses the block under its switch, and each is in the catalogue', async () => {
     await render('settings');
     await loaded();
     const declared = SETTINGS_GROUPS.flatMap((group) => group.rows);
-    // The rounding method moved to System Settings (danhmuc), so Accounts Settings has one row fewer.
-    expect(declared).toHaveLength(48);
+    // The rounding method moved to System Settings (danhmuc), one row fewer; the normal operating cycle, which splits
+    // short-term from long-term lines of the balance sheet (TT99, TT133), is one more.
+    expect(declared).toHaveLength(49);
+    expect(declared).toContain('normalOperatingCycleMonths');
     // The overdue block is on in the fixture, so its role row is drawn under it.
     expect(new Set(rowIds())).toEqual(new Set(declared));
     expect(new Set(tabRows('accountingAccountsSettings'))).toEqual(

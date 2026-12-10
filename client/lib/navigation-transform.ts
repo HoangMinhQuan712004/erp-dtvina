@@ -5,6 +5,7 @@ import {
   arrangeModules,
   MODULE_MAP,
 } from './module-map.js';
+import { REPORT_CATEGORIES } from '../pages/subsystem-home/report-categories.js';
 import type { RouteNavigationItem } from '../routing/route-navigation.js';
 
 /**
@@ -89,6 +90,11 @@ function withSubsystems(
     ...items.filter((item) => item.route.name === SETTINGS_GROUP),
     ...items.filter(business),
   ]);
+  // "Tất cả báo cáo" asks for no grant of its own: with no report to open, it is a way into an empty page (L8).
+  if (
+    !REPORT_CATEGORIES.some(([, names]) => names.some((name) => index.has(name)))
+  )
+    index.delete(ALL_REPORTS_ROUTE);
   return [
     ...rest.slice(0, at),
     ...arrange(index, items[at].route),

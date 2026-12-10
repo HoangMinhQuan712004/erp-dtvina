@@ -25,6 +25,8 @@ import {
 } from '../fixtures/permission-catalog.js';
 
 /** "Theo module" (docs/design/roles-page-ui.md, mục 7): every role on one module, edited and saved together. */
+/** The save bar's Save button writes its key beside its name (Ctrl S), which is part of what it is called. */
+const SAVE = /^Save(Ctrl S|⌘S)$/u;
 const namespace = '@nocobase/permission-module-access-test';
 const namespaces = {
   [namespace]: {
@@ -321,7 +323,7 @@ describe('Theo module', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Edit' }));
     await user.click(screen.getByRole('checkbox', { name: 'Clerk: Print' }));
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: SAVE }));
     expect(
       await screen.findByText('Just saved by someone else: Clerk'),
     ).toBeVisible();
@@ -356,7 +358,7 @@ describe('Theo module', () => {
     ).toEqual({ resourceType: 'settings', resourceId: 'erp.audit' });
     await user.click(screen.getByRole('button', { name: 'Edit' }));
     await user.click(screen.getByRole('checkbox', { name: 'Auditor: Export' }));
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: SAVE }));
     await waitFor(() =>
       expect(calls.find((call) => call.method === 'PUT')?.json).toEqual({
         resource: { type: 'settings', id: 'erp.audit' },

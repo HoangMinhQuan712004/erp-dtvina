@@ -79,6 +79,12 @@ const modules = (): HTMLElement =>
   screen.getByRole('navigation', { name: 'Modules' });
 
 describe('module rail', () => {
+  it("writes a subsystem's name under its icon, and nowhere else", () => {
+    renderRail(routeKey(home.route));
+    const labelled = [...document.querySelectorAll('.app-rail-label')];
+    expect(labelled.map((label) => label.textContent)).toEqual(['Orders']);
+  });
+
   it('puts the top-level pages first, then the subsystems, and System settings at the bottom', () => {
     renderRail(routeKey(home.route));
     expect(
