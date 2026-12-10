@@ -294,3 +294,14 @@ Chưa làm (ghi thẳng): Excel và danh mục AI cho B09 (danh sách điều ph
 - Staging đã lên `a1bc76a5` (sao lưu `2026-12-10_120101`).
 - Đã có: hai mẫu sinh từ fixture (`scripts/circulars/tt99_gen_notes.py`), chọn mẫu theo tình trạng năm tài chính, nhóm cột, cột ghi chữ (V.6 "Đối tượng nợ"), màn lập, "Đầu năm" lấy từ bản đã chốt năm trước, Excel, bản in Word, gợi ý AI, đủ en-US/zh-CN, `--strict` đối chiếu cả hai mẫu. Bản in TT133 được thêm hàng nhóm cột trước đây bị sót. Test: `tests/server/accounting-notes-b09-dn.test.ts`.
 - CHƯA xong: mọi ô của hai mẫu TT99 còn nhập tay (`b09-tt99-sources.ts`, lý do tạm "Chưa đọc từ sổ"). Việc tiếp: thêm nguồn tự động từng bảng (V.1, V.7, V.9 đến V.11, V.27, VII...), ô nào còn nhập tay phải ghi lý do thật; rồi kiểm trình duyệt 4 khổ; rồi báo cáo giữa niên độ. Chưa deploy phần này.
+
+### 10.10 B09-DN và B09-DNKLT: số từ sổ cái, cổng trình duyệt (2026-12-10)
+
+- Nguồn số ở `server/accounting/notes/b09-tt99-sources.ts`. Ô lấy từ sổ: tiền (V.1), vốn góp vào đơn vị khác (giá gốc), phải thu và phải trả (tổng ngắn, dài hạn, bên liên quan), hàng tồn kho (giá gốc theo tài khoản 151 đến 158), TSCĐ (cột Tổng cộng: nguyên giá, hao mòn, còn lại), chi phí chờ phân bổ, tài sản khác, vay (số dư; vay bên liên quan khi mọi dòng 341 ghi người cho vay), thuế (số dư), chi phí phải trả, 338 theo tài khoản, doanh thu chờ phân bổ, dự phòng phải trả (số dư), chi phí đi vay, chi phí bán hàng và quản lý, lợi nhuận trước thuế và chi phí thuế. Ô lấy theo chỉ tiêu B01-DN, B02-DN dùng đúng công thức của chỉ tiêu đó.
+- Ô còn nhập tay ghi lý do ngay trong tệp nguồn: giá trị hợp lý và có thể thu hồi (đánh giá của doanh nghiệp), chi tiết theo đối tượng trên 10%, tách theo loại mà sơ đồ tài khoản không tách (doanh thu, giá vốn, TSCĐ theo loại), nguyên nhân tăng giảm, hợp đồng vay (kỳ hạn, quá hạn), tính thuế, số lượng cổ phiếu và các khoản ngoài sổ.
+- Bảy dòng Cộng ở phần kết quả kinh doanh được so với B02; lệch thì màn hình báo.
+- Dòng Cộng của bảng hai phần (V.8, V.17, V.19, V.23.1, V.25, V.31) chỉ cộng phần của nó; dòng chi tiết nằm dưới dòng đã cộng không cộng lại.
+- Màn Thuyết minh nằm ở nhóm menu Báo cáo tài chính (cả hai thông tư thấy); trước đó nằm trong nhóm TT133 nên công ty TT99 không vào được.
+- Kiểm: hai `--strict` thoát 0; `accounting-notes-b09-dn.test.ts` đối chiếu ô tự động với B01, B02; trình duyệt 1440, 1024, 768, 390 cho cả hai mẫu (`storage/ui-workflow/bctc-bo-sung/b09dn`, `b09dnklt`); in PDF cả hai mẫu và xem bằng mắt (đã sửa cột tên bị bóp trên màn hình và số bị gãy dòng khi in bảng nhiều cột).
+- Còn lại của TT99: báo cáo giữa niên độ (B01a, B02a, B03a, B01b, B02b, B03b, B09a-DN).
+

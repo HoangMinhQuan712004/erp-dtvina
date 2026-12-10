@@ -228,7 +228,7 @@ export type TypedNames = ReadonlyMap<string, string>;
 
 /**
  * Puts the figures of a note together in the order of the form: the lines of the ledger, the typed lines, and each Cộng as the sum of the lines of
- * its table (a line the source marks `outOfTotal` is left out), unless the Cộng has a reading of its own in `sources`.
+ * its table since the Cộng before it (a line the source marks `outOfTotal` is left out), unless the Cộng has a reading of its own in `sources`.
  */
 export function assemble(
   form: NoteForm,
@@ -301,6 +301,9 @@ export function assemble(
     } else if (row.type === 'tableTotal' && row.table) {
       const source = sources[row.order];
       const count = widths.get(row.table)!;
+      // A table may have two parts, each with its own Cộng: the next one starts again.
+      const sum = sums.get(row.table);
+      sums.delete(row.table);
       if (source) {
         out.push({
           key: String(row.order),
@@ -312,7 +315,6 @@ export function assemble(
           })),
         });
       } else {
-        const sum = sums.get(row.table);
         out.push({
           key: String(row.order),
           row,

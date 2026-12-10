@@ -888,7 +888,9 @@ async function noteForm(key: NoteFormKey): Promise<Buffer> {
   const tableOf = (id: string, rows: typeof form.rows): string => {
     const spec = form.tables.find((item) => item.id === id)!;
     const figures = spec.columns.length;
-    const first = Math.round(width * (figures > 4 ? 0.3 : 0.5));
+    const first = Math.round(width * (figures > 4 ? 0.24 : 0.5));
+    // A table of many columns takes smaller type, so a figure in the billions stays on one line of the page.
+    const size = figures >= 8 ? 12 : figures >= 5 ? 15 : 20;
     const each = Math.floor((width - first) / figures);
     const widths = [
       first,
@@ -899,19 +901,22 @@ async function noteForm(key: NoteFormKey): Promise<Buffer> {
     const out: Cell[][] = [];
     // A heading over a group of columns ("Cuối năm" over "Giá gốc" and "Dự phòng") is a row of its own above the column names.
     if (spec.columnGroups) {
-      const over: Cell[] = [head('')];
+      const over: Cell[] = [{ ...head(''), size }];
       for (let column = 0; column < figures; column += 1) {
         const group = spec.columnGroups.find(
           (item) => item.columns[0] === column,
         );
-        over.push(head(group?.label ?? '', group?.columns.length ?? 1));
+        over.push({
+          ...head(group?.label ?? '', group?.columns.length ?? 1),
+          size,
+        });
         if (group) column += group.columns.length - 1;
       }
       out.push(over);
     }
     out.push([
-      head(spec.firstColumn ?? ''),
-      ...spec.columns.map((label) => head(label)),
+      { ...head(spec.firstColumn ?? ''), size },
+      ...spec.columns.map((label) => ({ ...head(label), size })),
     ]);
     for (const row of rows) {
       const bold = row.type === 'tableTotal';
@@ -921,25 +926,22 @@ async function noteForm(key: NoteFormKey): Promise<Buffer> {
           content: `{d.${prefix}.c${at}Text}`,
           align: 'right',
           b: bold,
-          size: 20,
+          size,
         }));
       if (source?.perAccount) {
         out.push([
-          { content: `{d.d${row.order}[i].name}`, size: 20 },
+          { content: `{d.d${row.order}[i].name}`, size },
           ...cells(`d${row.order}[i]`),
         ]);
         out.push([
-          { content: `{d.d${row.order}[i+1].name}`, size: 20 },
-          ...spec.columns.map(() => ({ content: '', size: 20 })),
+          { content: `{d.d${row.order}[i+1].name}`, size },
+          ...spec.columns.map(() => ({ content: '', size })),
         ]);
       } else {
         const name = source?.typedName
           ? `{d.r${row.order}.name}`
           : (row.name ?? '');
-        out.push([
-          { content: name, b: bold, size: 20 },
-          ...cells(`r${row.order}`),
-        ]);
+        out.push([{ content: name, b: bold, size }, ...cells(`r${row.order}`)]);
       }
     }
     return table({ widths, grid: true, header: true, rows: out });

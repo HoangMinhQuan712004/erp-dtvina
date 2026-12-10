@@ -292,27 +292,30 @@ function NoteTable({
                 className={`border-t border-border ${total ? 'bg-muted/30 font-semibold' : ''}`}
               >
                 <td className='border-r border-border px-3 py-2 align-middle'>
-                  {item.typedName ? (
-                    <NameBox
-                      value={item.name ?? ''}
-                      label={label}
-                      editable={editable}
-                      onSave={(name) =>
-                        void write('cell', {
-                          rowKey: item.key,
-                          column: -1,
-                          name,
-                        })
-                      }
-                    />
-                  ) : (
-                    <span>{label}</span>
-                  )}
-                  {item.hint ? (
-                    <p className='mt-0.5 text-xs text-muted-foreground'>
-                      {t(`accounting.financialNotes.hints.${item.hint}`)}
-                    </p>
-                  ) : null}
+                  {/* A table of many columns scrolls sideways; the names keep a readable width instead of one word a line. */}
+                  <div className='min-w-40 sm:min-w-56'>
+                    {item.typedName ? (
+                      <NameBox
+                        value={item.name ?? ''}
+                        label={label}
+                        editable={editable}
+                        onSave={(name) =>
+                          void write('cell', {
+                            rowKey: item.key,
+                            column: -1,
+                            name,
+                          })
+                        }
+                      />
+                    ) : (
+                      <span>{label}</span>
+                    )}
+                    {item.hint ? (
+                      <p className='mt-0.5 text-xs text-muted-foreground'>
+                        {t(`accounting.financialNotes.hints.${item.hint}`)}
+                      </p>
+                    ) : null}
+                  </div>
                 </td>
                 {item.cells.map((cell, index) => (
                   <td

@@ -138,14 +138,15 @@ export function catalogRoutes(
 }
 
 /**
- * The Thuyết minh (B09) joins the statements of Circular 133 in the menu. It is a catalog (a record with a log, comments and files), so
- * its route is built here: `accounting/reports/routes.ts` is imported by this module and cannot import it back.
+ * The Thuyết minh (B09) joins the financial statements in the menu, in the group both circulars see (each circular has a B09). It is a
+ * catalog (a record with a log, comments and files), so its route is built here: `accounting/reports/routes.ts` is imported by this
+ * module and cannot import it back.
  */
 function withFinancialNotes(
   route: AppClientRouteDefinition,
 ): AppClientRouteDefinition {
   const children = route.children?.map(withFinancialNotes);
-  if (route.name !== 'accountingTt133Reports')
+  if (route.name !== 'accountingFinancialReports')
     return children ? { ...route, children } : route;
   return {
     ...route,

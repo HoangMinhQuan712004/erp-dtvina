@@ -10,7 +10,12 @@ import { reportContext, rowsOf, str } from '../reports/shared.js';
 import { B09_DNN_CHECKS, B09_DNN_SOURCES } from './b09-dnn-sources.js';
 import { B09_DNNKLT_CHECKS, B09_DNNKLT_SOURCES } from './b09-dnnklt-sources.js';
 import { B09_DNSN_CHECKS, B09_DNSN_SOURCES } from './b09-dnsn-sources.js';
-import { B09_DN_SOURCES, B09_DNKLT_SOURCES } from './b09-tt99-sources.js';
+import {
+  B09_DN_CHECKS,
+  B09_DN_SOURCES,
+  B09_DNKLT_CHECKS,
+  B09_DNKLT_SOURCES,
+} from './b09-tt99-sources.js';
 import type { RowSource } from './note-dsl.js';
 import {
   assemble,
@@ -40,6 +45,8 @@ const NOTE_CHECKS: Partial<Record<NoteFormKey, typeof B09_DNSN_CHECKS>> = {
   b09dnn: B09_DNN_CHECKS,
   b09dnnklt: B09_DNNKLT_CHECKS,
   b09dnsn: B09_DNSN_CHECKS,
+  b09dn: B09_DN_CHECKS,
+  b09dnklt: B09_DNKLT_CHECKS,
 };
 
 /**

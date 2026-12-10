@@ -1,14 +1,17 @@
 /// <reference lib="dom" />
 import { expect, test, type Page } from '@playwright/test';
 
-// The Thuyết minh (B09) of Circular 133 (docs/design/accounting-fields/bctc-bo-sung.md 10): at 1440, 1024, 768 and 390 the list of notes,
+// The Thuyết minh (B09) of either circular (docs/design/accounting-fields/bctc-bo-sung.md 10): at 1440, 1024, 768 and 390 the list of notes,
 // the record's page with its "Thuyết minh" tab, a figure typed into a box and saved when the box loses focus, and no sideways scroll of the page.
 // It writes one typed figure (a note in the draft state). Run with APP_URL=http://127.0.0.1:13990/main E2E_EMAIL=… E2E_PASSWORD=… [SHOTS_DIR=…]
+// [NOTE_NAME="B09-DN 2026" for another form: the note must exist; one of Circular 99 also shows its grouped columns and its column of words]
 // pnpm exec playwright test tests/playwright/accounting-notes-flows.test.ts
 const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
 const email = process.env.E2E_EMAIL;
 const password = process.env.E2E_PASSWORD;
 const shots = process.env.SHOTS_DIR;
+const noteName = process.env.NOTE_NAME ?? 'B09-DNN 2026';
+const circular99 = /^B09-DN(KLT)? /.test(noteName);
 test.skip(
   !applicationUrl || !email || !password,
   'Set APP_URL, E2E_EMAIL and E2E_PASSWORD.',
@@ -60,7 +63,7 @@ for (const profile of profiles) {
           ),
         ).toBe(true);
       await page.goto(`${applicationUrl}/accounting/reports/financial-notes`);
-      const row = page.getByText('B09-DNN 2026').first();
+      const row = page.getByText(noteName).first();
       await expect(row).toBeVisible({ timeout: 30_000 });
       await noSideScroll();
       await shot('1-list');
@@ -90,6 +93,17 @@ for (const profile of profiles) {
       await expect(title).toBeVisible();
       await shot('5-table');
       await noSideScroll();
+      if (!circular99) return;
+      // Headings over groups of columns, then a column that takes words.
+      for (const [name, heading] of [
+        ['6-groups', /^a\) Chứng khoán kinh doanh/],
+        ['7-words', /^6\. Nợ xấu/],
+      ] as const) {
+        const table = page.getByRole('heading', { name: heading }).first();
+        await table.evaluate((node) => node.scrollIntoView({ block: 'start' }));
+        await shot(name);
+        await noSideScroll();
+      }
     });
   });
 }
