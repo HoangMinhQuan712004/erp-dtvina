@@ -110,6 +110,12 @@ export function ModuleFlyout({
           align='start'
           sideOffset={12}
           collisionPadding={8}
+          // Top-aligned with its cell and pushed up to fit, never flipped above it: the pointer's way in stays short.
+          collisionAvoidance={{
+            side: 'none',
+            align: 'shift',
+            fallbackAxisSide: 'none',
+          }}
           className='z-50'
         >
           <Popover.Popup

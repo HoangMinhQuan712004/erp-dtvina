@@ -64,7 +64,7 @@ export function packColumns(
 
 /**
  * Whether a pointer that moved from `from` to `to` is heading for the panel on its right, rather than going down the
- * rail: it moves rightwards at least half as fast as up or down, towards a point within the panel's height.
+ * rail: it moves rightwards at least a fifth as fast as up or down, towards a point within the panel's height.
  */
 export function aimsAt(
   from: Point,
@@ -77,7 +77,7 @@ export function aimsAt(
 ): boolean {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
-  if (dx <= 0 || dx < Math.abs(dy) / 2) return false;
+  if (dx <= 0 || dx < Math.abs(dy) / 5) return false;
   const arrives = from.y + (dy * (panel.left - from.x)) / dx;
   return arrives >= panel.top - 8 && arrives <= panel.bottom + 8;
 }

@@ -156,7 +156,9 @@ export function Breadcrumbs({
     routeLevelTitle(leaf) === undefined;
   const trailLevels = candidates.flatMap(
     (level, index): PageBreadcrumbLevel[] => {
-      if (!level.to) return [level];
+      // A subsystem's home asks for no grant. Its groups share its path, so a lookup by address finds a group, not the
+      // home, and would drop the level.
+      if (!level.to || level === subsystemLevel) return [level];
       const to = navigationDestination(level.to, routes, access);
       // Keep the current title during permission checks, but never expose an inaccessible ancestor's name.
       return to
