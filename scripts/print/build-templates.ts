@@ -996,6 +996,39 @@ async function statement133(
   return docx(body, A4, 22);
 }
 
+/** How the official gazette sets the words of a Thuyết minh (`scripts/circulars/note_styles.py` reads it from the gazette's pages). */
+type Face = '' | 'b' | 'i' | 'bi';
+type Faces = Face | readonly (readonly [string, Face])[];
+interface NoteStyle {
+  /** The line "(Áp dụng cho doanh nghiệp …)" under the period, where the form has it. */
+  readonly subtitle: Face | null;
+  /** By the `order` of the row. */
+  readonly rows: Readonly<Record<string, Faces>>;
+  /** The column names of each table, and the first column's name where it is set apart from them. */
+  readonly heads: Readonly<
+    Record<string, { readonly style: Face; readonly first?: Faces }>
+  >;
+}
+
+const face = (style: Face) => ({
+  b: style.includes('b'),
+  i: style.includes('i'),
+});
+
+/** The words as one paragraph, each piece in its own face. */
+const set = (
+  text: string,
+  faces: Faces,
+  size: number,
+  props: Parameters<typeof para>[1] = {},
+): string =>
+  para(
+    typeof faces === 'string'
+      ? [run(text, { ...face(faces), size })]
+      : faces.map(([piece, style]) => run(piece, { ...face(style), size })),
+    props,
+  );
+
 /**
  * B09 (Thuyết minh Báo cáo tài chính, Thông tư 133 and Thông tư 99): the form as the circular lays it out, from the rows of the note forms. A part the
  * person writes is `{d.t<order>}`; a line of a table is `{d.r<order>.name}` and `{d.r<order>.c<i>Text}`; the lines made one for each account
@@ -1023,6 +1056,20 @@ async function noteForm(key: NoteFormKey): Promise<Buffer> {
       b09dn: B09_DN_SOURCES,
       b09dnklt: B09_DNKLT_SOURCES,
     }[noteReportKey(key)] ?? {};
+  const style = (
+    JSON.parse(
+      await readFile(new URL('./note-styles.json', import.meta.url), 'utf8'),
+    ) as Record<string, NoteStyle>
+  )[noteReportKey(key)]!;
+  // A row the gazette's text could not be matched to takes the face most rows of its kind have.
+  const usual: Record<string, Face> = {
+    section: 'b',
+    tableTitle: 'bi',
+    tableGroup: 'b',
+    tableTotal: 'b',
+  };
+  const faceOf = (row: (typeof form.rows)[number]): Faces =>
+    style.rows[row.order] ?? usual[row.type] ?? '';
   const width = A4.width - A4.left - A4.right;
   const body: string[] = [
     table({
@@ -1039,24 +1086,20 @@ async function noteForm(key: NoteFormKey): Promise<Buffer> {
       before: 160,
       run: { b: true, size: 28 },
     }),
+    // B09-DNKLT of Circular 99 and the interim B09a name the period by its two days; the others by the year.
     para(
-      interimNoteQuarter(key)
+      fx.layout.periodLine?.startsWith('Kỳ kế toán') || interimNoteQuarter(key)
         ? 'Kỳ kế toán từ ngày {d.period.startText} đến ngày {d.period.endText}'
         : 'Năm {d.period.yearText}',
       { align: 'center', run: { i: true } },
     ),
+    ...(fx.layout.subtitleLine && style.subtitle !== null
+      ? [set(fx.layout.subtitleLine, style.subtitle, 22, { align: 'center' })]
+      : []),
   ];
-  const head = (text: string, span = 1): Cell => ({
-    content: text,
-    align: 'center',
-    b: true,
-    shade: 'F2F2F2',
-    size: 20,
-    span,
-  });
   /** A row of words: a heading, or a label or part with the text the person wrote under it. */
   const words = (row: (typeof form.rows)[number], size: number): string[] => [
-    para(row.name ?? '', { run: { b: row.type === 'tableGroup', size } }),
+    set(row.name ?? '', faceOf(row), size),
     ...(row.type === 'tableGroup'
       ? []
       : [para(`{d.t${row.order}}`, { run: { size } })]),
@@ -1076,25 +1119,34 @@ async function noteForm(key: NoteFormKey): Promise<Buffer> {
         at === figures - 1 ? width - first - each * (figures - 1) : each,
       ),
     ];
+    const heading = style.heads[id] ?? {
+      style: noteFrameworkOf(key) === 'tt133' ? '' : 'b',
+    };
+    const head = (text: string, span = 1, faces = heading.style): Cell => ({
+      content: [set(text, faces, size, { align: 'center' })],
+      shade: 'F2F2F2',
+      span,
+    });
     const out: Cell[][] = [];
     // A heading over a group of columns ("Cuối năm" over "Giá gốc" and "Dự phòng") is a row of its own above the column names.
     if (spec.columnGroups) {
-      const over: Cell[] = [{ ...head(''), size }];
+      const over: Cell[] = [head('')];
       for (let column = 0; column < figures; column += 1) {
         const group = spec.columnGroups.find(
           (item) => item.columns[0] === column,
         );
-        over.push({
-          ...head(group?.label ?? '', group?.columns.length ?? 1),
-          size,
-        });
+        over.push(head(group?.label ?? '', group?.columns.length ?? 1));
         if (group) column += group.columns.length - 1;
       }
       out.push(over);
     }
     out.push([
-      { ...head(spec.firstColumn ?? ''), size },
-      ...spec.columns.map((label) => ({ ...head(label), size })),
+      head(
+        spec.firstColumn ?? '',
+        1,
+        'first' in heading ? heading.first : undefined,
+      ),
+      ...spec.columns.map((label) => head(label)),
     ]);
     for (const row of rows) {
       // A heading inside the table ("Nguyên giá") and a line of words ("b) Đầu tư …", with what the person wrote under it) take
@@ -1108,7 +1160,11 @@ async function noteForm(key: NoteFormKey): Promise<Buffer> {
         ]);
         continue;
       }
+      const faces = faceOf(row);
+      // The figures of a total are bold like its name.
       const bold = row.type === 'tableTotal';
+      // A name the person types, or the account's own, takes the face the form's line starts with.
+      const named = face(typeof faces === 'string' ? faces : faces[0][1]);
       const source = sources[row.order];
       const cells = (prefix: string): Cell[] =>
         spec.columns.map((_, at) => ({
@@ -1119,18 +1175,20 @@ async function noteForm(key: NoteFormKey): Promise<Buffer> {
         }));
       if (source?.perAccount) {
         out.push([
-          { content: `{d.d${row.order}[i].name}`, size },
+          { content: `{d.d${row.order}[i].name}`, ...named, size },
           ...cells(`d${row.order}[i]`),
         ]);
         out.push([
-          { content: `{d.d${row.order}[i+1].name}`, size },
+          { content: `{d.d${row.order}[i+1].name}`, ...named, size },
           ...spec.columns.map(() => ({ content: '', size })),
         ]);
       } else {
-        const name = source?.typedName
-          ? `{d.r${row.order}.name}`
-          : (row.name ?? '');
-        out.push([{ content: name, b: bold, size }, ...cells(`r${row.order}`)]);
+        out.push([
+          source?.typedName
+            ? { content: `{d.r${row.order}.name}`, ...named, size }
+            : { content: [set(row.name ?? '', faces, size)] },
+          ...cells(`r${row.order}`),
+        ]);
       }
     }
     return table({ widths, grid: true, header: true, rows: out });
@@ -1138,21 +1196,14 @@ async function noteForm(key: NoteFormKey): Promise<Buffer> {
   for (let at = 0; at < form.rows.length; at += 1) {
     const row = form.rows[at];
     if (row.type === 'section')
-      body.push(
-        para(row.name ?? '', { before: 160, run: { b: true, size: 24 } }),
-      );
+      body.push(set(row.name ?? '', faceOf(row), 24, { before: 160 }));
     else if (row.type === 'part' || row.type === 'text')
       body.push(
-        para(row.name ?? '', {
-          before: 60,
-          run: { b: row.type === 'part', size: 22 },
-        }),
+        set(row.name ?? '', faceOf(row), 22, { before: 60 }),
         para(`{d.t${row.order}}`, { run: { size: 22 } }),
       );
     else if (row.type === 'tableTitle' && row.table) {
-      body.push(
-        para(row.name ?? '', { before: 100, run: { b: true, size: 22 } }),
-      );
+      body.push(set(row.name ?? '', faceOf(row), 22, { before: 100 }));
       const lines: (typeof form.rows)[number][] = [];
       while (form.rows[at + 1]?.table === row.table) {
         at += 1;
