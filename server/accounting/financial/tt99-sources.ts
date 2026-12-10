@@ -179,7 +179,9 @@ async function partySplit(
 }
 
 /** The customers and suppliers marked "Bên liên quan", as the `party_type\0party` keys of the payment ledger. */
-export async function relatedParties(env: RunEnv): Promise<ReadonlySet<string>> {
+export async function relatedParties(
+  env: RunEnv,
+): Promise<ReadonlySet<string>> {
   return env.once('relatedParties', async () => {
     env.statements += 1;
     const keys = new Set<string>();
@@ -1295,6 +1297,8 @@ async function offsetFlows(
 const cashDirectSchema = z.object({
   indicator: z.string().regex(/^(\d{2}|unclassified)$/),
   framework: frameworkParam,
+  /** The indirect method's "other" receipts and payments: only the money no earlier line of that method already counts. */
+  indirect: z.boolean().optional(),
 });
 export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
   name: 'tt99.cashDirect',
@@ -1478,7 +1482,26 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
             // has no "Chưa phân loại" line, so nothing is left outside it and code 70 stays equal to the cash on the balance sheet.
             return direction === 'in' ? '06' : '07';
           };
-          const own: { indicator: string | null; amount: number }[] = [];
+          const own: {
+            indicator: string | null;
+            amount: number;
+            covered: boolean;
+          }[] = [];
+          const covered = (a: AccountNode): boolean =>
+            a.rootType === 'income' ||
+            a.rootType === 'expense' ||
+            (profile.indirectCovered.categories.includes(catCode(a) ?? '') &&
+              !profile.indirectCovered.except.some((n) =>
+                a.number?.startsWith(n),
+              ));
+          const add = (indicator: string, amount: number, over: boolean) => {
+            totals.set(indicator, (totals.get(indicator) ?? 0) + amount);
+            if (!over)
+              totals.set(
+                `${indicator}:beyond`,
+                (totals.get(`${indicator}:beyond`) ?? 0) + amount,
+              );
+          };
           const follow: number[] = [];
           for (const c of counter) {
             const amount = s * c.net;
@@ -1499,6 +1522,7 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
               own.push({
                 indicator: indicatorOf(c.account, c.investing),
                 amount,
+                covered: covered(c.account),
               });
           }
           let followTotal = follow.reduce((a, b) => a + b, 0);
@@ -1509,6 +1533,7 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
                 own.push({
                   indicator: indicatorOf(c.account),
                   amount: s * c.net,
+                  covered: covered(c.account),
                 });
             followTotal = 0;
           }
@@ -1526,11 +1551,7 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
                 label: id.split('\u0000')[0],
                 amount: env.round(s * o.amount),
               });
-            } else
-              totals.set(
-                o.indicator,
-                (totals.get(o.indicator) ?? 0) + o.amount,
-              );
+            } else add(o.indicator, o.amount, o.covered);
           }
           if (followTotal) {
             if (base > 0) {
@@ -1541,10 +1562,7 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
                     ? left
                     : env.round((followTotal * Math.abs(o.amount)) / base);
                 left -= part;
-                totals.set(
-                  o.indicator!,
-                  (totals.get(o.indicator!) ?? 0) + part,
-                );
+                add(o.indicator!, part, o.covered);
               });
             } else {
               perColumn[column.key].unclassifiedTotal += s * followTotal;
@@ -1579,7 +1597,11 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
         };
       else
         out[column.key] = {
-          value: env.round(one.totals.get(params.indicator) ?? 0),
+          value: env.round(
+            one.totals.get(
+              params.indirect ? `${params.indicator}:beyond` : params.indicator,
+            ) ?? 0,
+          ),
         };
     }
     return out;
