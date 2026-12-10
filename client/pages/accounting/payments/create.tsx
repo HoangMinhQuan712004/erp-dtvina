@@ -13,7 +13,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useDrawerHeadControls } from '#components/drawer-head';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
-import { IconTile } from '#components/icon-tile';
+import { HeadTile } from '#components/head-tile';
 import { RouteDrawer } from '#components/route-drawer';
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { Skeleton } from '#components/ui/skeleton';
@@ -74,7 +74,7 @@ function CreateHead({
   return (
     <header className='sticky top-0 z-10 flex items-center gap-3 border-b bg-popover px-4 py-3 sm:px-6'>
       {controls?.start}
-      <IconTile icon={PAYMENT_ICON} tone='green' size={40} />
+      <HeadTile icon={PAYMENT_ICON} tone='green' size={40} />
       <div className='min-w-0 flex-1'>
         <p className='text-xs text-muted-foreground'>{eyebrow}</p>
         <h2 className='font-heading text-lg font-semibold break-words'>
@@ -138,7 +138,9 @@ function CreateForm({
   // Sửa đổi: the form opens on the copy of the cancelled payment and saves nothing until it is saved (form.js amend_doc).
   const amend = useAmendDraft(PAYMENT_TYPE);
   const amended =
-    description && amend.draft ? draftOf(description, amend.draft.record) : undefined;
+    description && amend.draft
+      ? draftOf(description, amend.draft.record)
+      : undefined;
   const initial = amend.id
     ? amended
     : from

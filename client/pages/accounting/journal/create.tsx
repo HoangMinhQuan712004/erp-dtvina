@@ -13,7 +13,7 @@ import { useNavigate, useSearchParams } from 'react-router';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useDrawerHeadControls } from '#components/drawer-head';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
-import { IconTile } from '#components/icon-tile';
+import { HeadTile } from '#components/head-tile';
 import { RouteDrawer } from '#components/route-drawer';
 import { Alert, AlertTitle } from '#components/ui/alert';
 import { Skeleton } from '#components/ui/skeleton';
@@ -62,7 +62,7 @@ function CreateHead({
   return (
     <header className='sticky top-0 z-10 flex items-center gap-3 border-b bg-popover px-4 py-3 sm:px-6'>
       {controls?.start}
-      <IconTile icon={BookOpenText} tone={tone} size={40} />
+      <HeadTile icon={BookOpenText} tone={tone} size={40} />
       <div className='min-w-0 flex-1'>
         <p className='text-xs text-muted-foreground'>{eyebrow}</p>
         <h2 className='font-heading text-lg font-semibold break-words'>
@@ -182,9 +182,7 @@ function CreateForm({
 
   const edited = draft && initial ? editedCells(initial, draft) : 0;
   const dirty = typed !== undefined && edited > 0;
-  const submitRef = useRef<() => Promise<void>>(
-    async () => undefined,
-  );
+  const submitRef = useRef<() => Promise<void>>(async () => undefined);
   // The question of luồng 8: "Còn N ô chưa lưu" with save and leave, discard and stay. A refused save keeps the person here,
   // where the strip says what was refused.
   const leave = usePageLeave(dirty && !busy, busy, () => setTyped(undefined), {

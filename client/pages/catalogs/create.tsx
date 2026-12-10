@@ -16,7 +16,7 @@ import type { DocumentTypeDescription } from '#components/document-list';
 import { DocBar } from '#components/document-form';
 import { useDrawerHeadControls } from '#components/drawer-head';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
-import { IconTile } from '#components/icon-tile';
+import { HeadTile } from '#components/head-tile';
 import { useMediaQuery } from '#components/list-detail/layout';
 import {
   OverlayHeader,
@@ -138,7 +138,8 @@ function CreateForm({
         const next = { ...held };
         for (const [field, setting] of Object.entries(wanted.fields)) {
           const value = values[setting];
-          if (!next[field] && typeof value === 'string' && value) next[field] = value;
+          if (!next[field] && typeof value === 'string' && value)
+            next[field] = value;
         }
         return next;
       });
@@ -503,7 +504,7 @@ function DrawerCreateHead({
   return (
     <header className='sticky top-0 z-10 flex items-center gap-3 border-b bg-popover px-4 py-3 sm:px-6'>
       {controls?.start}
-      <IconTile icon={icon} tone={tone} size={40} />
+      <HeadTile icon={icon} tone={tone} size={40} />
       <div className='min-w-0 flex-1'>
         <p className='text-xs text-muted-foreground'>{eyebrow}</p>
         <h2 className='font-heading text-lg font-semibold break-words'>
@@ -537,9 +538,15 @@ function CatalogCreate({
 /** The add form of one catalog under one module: a dialog, or a drawer for the long ones. */
 /** The settings a new record's blank fields start from, by catalog: field of the form, then the setting that fills it. */
 const SETTING_DEFAULTS: Readonly<
-  Record<string, { group: SettingGroup; fields: Readonly<Record<string, string>> }>
+  Record<
+    string,
+    { group: SettingGroup; fields: Readonly<Record<string, string>> }
+  >
 > = {
-  customer: { group: 'selling', fields: { customerGroup: 'customerGroup', territory: 'territory' } },
+  customer: {
+    group: 'selling',
+    fields: { customerGroup: 'customerGroup', territory: 'territory' },
+  },
   supplier: { group: 'buying', fields: { supplierGroup: 'supplierGroup' } },
   item: { group: 'stock', fields: { itemGroup: 'itemGroup', uom: 'stockUom' } },
 };

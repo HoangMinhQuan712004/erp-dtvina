@@ -140,8 +140,10 @@ sách, Báo cáo, Danh mục. Paths, route names, route ids and permissions did 
   and flyout header have no home link.
 - The breadcrumb's first level is the page's subsystem, not its URL (`moduleOfTrail`): `/accounting/payment-entries`
   reads "Quỹ và ngân hàng". A record page that declares its own trail gets the same level in front.
-- The route groups of `modules.ts` (`accountingBankWork`, `accountingBookReports`...) are structure only now; the page
-  header tone still comes from `modules.ts`, not from the subsystem.
+- The route groups of `modules.ts` (`accountingBankWork`, `accountingBookReports`...) are structure only now.
+- A page's, record's or add form's title tile is a `HeadTile` (`components/head-tile.tsx`; `PageHeader` uses it), which
+  takes the subsystem's tone over the one passed, so it matches the rail cell. A new head uses `HeadTile`, not
+  `IconTile`. Test: `tests/client/head-tile.test.tsx`.
 - A menu label, page title and page-permission name is the short Vietnamese name ("Ghi lại sổ cái", "Phiếu nhắc nợ");
   the English name lives in the en-US locale only, never in brackets in vi-VN.
 
