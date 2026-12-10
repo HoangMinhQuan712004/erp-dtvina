@@ -179,7 +179,7 @@ async function partySplit(
 }
 
 /** The customers and suppliers marked "Bên liên quan", as the `party_type\0party` keys of the payment ledger. */
-async function relatedParties(env: RunEnv): Promise<ReadonlySet<string>> {
+export async function relatedParties(env: RunEnv): Promise<ReadonlySet<string>> {
   return env.once('relatedParties', async () => {
     env.statements += 1;
     const keys = new Set<string>();

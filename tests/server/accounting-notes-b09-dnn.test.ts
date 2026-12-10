@@ -553,3 +553,142 @@ test('B09-DNN V.9: the related-party lines read only the parties marked on their
     .update({ related_party: false });
   expect((await read()).map((line) => line.value)).toEqual([0, 400_000]);
 });
+
+test('B09-DNN V.11: the loans from related parties are typed while a line of the loan account names no lender, and read from the ledger once each does', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const existing = (await w
+    .knex('financial_notes')
+    .where('note_form', 'b09dnn')
+    .first()) as { id: string } | undefined;
+  const id =
+    existing?.id ??
+    ((
+      await call(
+        w.admin,
+        '/documents/financialNote/records',
+        send({ values: { fiscalYear: FISCAL.toFiscalYear } }),
+      )
+    ).body.data.id as string);
+  const view = async () =>
+    (await call(w.admin, `/accounting/notes/${id}`)).body.data;
+  const row = (data: any, key: string) =>
+    data.rows.find((item: any) => item.key === key);
+  const sources = (data: any, key: string) =>
+    row(data, key).cells.map((item: any) => item.source);
+  // The loan of 10.000.000 on 3411 names no lender: the line is typed, and says why. 3412 has no line at all: read (nil).
+  let data = await view();
+  expect(sources(data, '133')).toEqual([
+    'manual',
+    'manual',
+    'manual',
+    'manual',
+  ]);
+  expect(row(data, '133').hint).toBe('noLender');
+  expect(sources(data, '137')).toEqual(['auto', 'auto', 'auto', 'auto']);
+  expect(row(data, '137').hint).toBeUndefined();
+  expect(
+    (
+      await call(
+        w.admin,
+        `/accounting/notes/${id}/cell`,
+        send(
+          {
+            rowKey: '133',
+            column: 0,
+            amount: 5,
+            version: data.note.version,
+          },
+          'PUT',
+        ),
+      )
+    ).status,
+  ).toBe(200);
+  // What the hint says to do: the loan account takes the type Payable, and the lender is chosen on the entry.
+  expect(
+    (
+      await call(
+        w.admin,
+        `/documents/account/records/${w.acc['3411']}`,
+        send({ values: { accountType: 'payable' } }, 'PATCH'),
+      )
+    ).status,
+  ).toBe(200);
+  const old = (await w
+    .knex('gl_entries')
+    .where({ account: w.acc['3411'], is_cancelled: false })
+    .select('id')) as { id: string }[];
+  const oldIds = old.map((item) => item.id);
+  await w
+    .knex('gl_entries')
+    .whereIn('id', oldIds)
+    .update({ is_cancelled: true });
+  const entry = await call(
+    w.admin,
+    '/documents/journalEntry/records',
+    send({
+      values: { postingDate: `${YEAR}-03-01` },
+      lines: {
+        accounts: [
+          {
+            values: {
+              account: w.acc['1121'],
+              debitInAccountCurrency: 7_000_000,
+              creditInAccountCurrency: 0,
+            },
+          },
+          {
+            values: {
+              account: w.acc['3411'],
+              partyType: 'supplier',
+              party: w.supplier,
+              debitInAccountCurrency: 0,
+              creditInAccountCurrency: 7_000_000,
+            },
+          },
+        ],
+      },
+    }),
+  );
+  expect({ status: entry.status, error: entry.body.error }).toEqual({
+    status: 201,
+    error: undefined,
+  });
+  expect(
+    (
+      await call(
+        w.admin,
+        `/documents/journalEntry/records/${entry.body.data.id}/transitions/submit`,
+        send({}),
+      )
+    ).status,
+  ).toBe(200);
+  // Every line names its lender now: the figure is the ledger's (nil while the lender is not marked), no longer typed.
+  data = await view();
+  expect(sources(data, '133')).toEqual(['auto', 'auto', 'auto', 'auto']);
+  expect(row(data, '133').hint).toBeUndefined();
+  expect(row(data, '133').cells.map((item: any) => item.value)).toEqual([
+    0, 0, 0, 0,
+  ]);
+  await w
+    .knex('suppliers')
+    .where('id', w.supplier)
+    .update({ related_party: true });
+  data = await view();
+  // Cuối năm, Tăng, Giảm, Đầu năm: borrowed 7.000.000 in the year from a related party; short-term, so nothing on the long-term line.
+  expect(row(data, '133').cells.map((item: any) => item.value)).toEqual([
+    7_000_000, 7_000_000, 0, 0,
+  ]);
+  expect(row(data, '135').cells.map((item: any) => item.value)).toEqual([
+    0, 0, 0, 0,
+  ]);
+  // Outside the Cộng: the Cộng is line 316 of the statement, the same with the lender marked or not.
+  const total = row(data, '138').cells[0].value as number;
+  await w
+    .knex('suppliers')
+    .where('id', w.supplier)
+    .update({ related_party: false });
+  expect(row(await view(), '138').cells[0].value).toBe(total);
+});

@@ -225,6 +225,7 @@ function NoteTable({
   readonly language: string;
   readonly write: (path: string, body: object) => Promise<boolean>;
 }): ReactElement {
+  const { t } = useTranslation();
   const width = table.columns.length + 1;
   return (
     <div className='overflow-x-auto rounded-lg border border-border'>
@@ -284,6 +285,11 @@ function NoteTable({
                   ) : (
                     <span>{label}</span>
                   )}
+                  {item.hint ? (
+                    <p className='mt-0.5 text-xs text-muted-foreground'>
+                      {t(`accounting.financialNotes.hints.${item.hint}`)}
+                    </p>
+                  ) : null}
                 </td>
                 {item.cells.map((cell, index) => (
                   <td

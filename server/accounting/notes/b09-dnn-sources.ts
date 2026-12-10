@@ -7,6 +7,7 @@ import {
   movement,
   pair,
   related,
+  relatedLoan,
   same,
   type AutoCell,
   type Layout,
@@ -24,8 +25,6 @@ const DETAIL =
   'The circular names this line but the chart of accounts has no account for it: the person who writes the note types the figure.';
 const SPLIT =
   'The circular splits this line by kind, and the chart of accounts does not: the person who writes the note types the figure, and the Cộng is checked against the statement.';
-const FLAG =
-  'The loans are not kept by party in the ledger, so the part from related parties cannot be read from it: the person who writes the note types the figure.';
 const OVERDUE =
   'Overdue receivables need the agreed due dates of each debt; the ledger does not carry them for this line, so the person who writes the note types the figure.';
 
@@ -265,7 +264,7 @@ export const B09_DNN_SOURCES: Readonly<Record<number, RowSource>> = {
   101: manualRow(DETAIL, 4),
   102: manualRow(DETAIL, 4),
   // V.11 Vay và nợ thuê tài chính: the short-term part by the terms of the accounts, the movement of the loans typed by term; the Cộng is
-  // line 316 of the statement with the movement of 341; the related-party lines wait for the flag.
+  // line 316 of the statement with the movement of 341.
   132: {
     cells: [
       {
@@ -284,9 +283,11 @@ export const B09_DNN_SOURCES: Readonly<Record<number, RowSource>> = {
       },
     ],
   },
-  133: { ...manualRow(FLAG, 4), outOfTotal: true },
-  135: { ...manualRow(FLAG, 4), outOfTotal: true },
-  137: { ...manualRow(FLAG, 4), outOfTotal: true },
+  // The related-party lines, by the lender on the ledger lines: short-term and long-term loans (3411) told apart by the category of the
+  // account, and the finance leases (3412).
+  133: relatedLoan(['3411'], 'TT133-416 Vay và nợ thuê tài chính ngắn hạn'),
+  135: relatedLoan(['3411'], 'TT133-425 Vay và nợ thuê tài chính dài hạn'),
+  137: relatedLoan(['3412']),
   138: {
     cells: [
       { kind: 'auto', layout: 'asAt', column: 0, body: same('B01a', 'ms_316') },

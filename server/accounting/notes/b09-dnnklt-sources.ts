@@ -6,6 +6,7 @@ import {
   movement,
   pair,
   related,
+  relatedLoan,
   same,
   type AutoCell,
   type RowSource,
@@ -106,8 +107,6 @@ const TWINS: readonly (readonly [number, number])[] = [
 
 const DETAIL =
   'The circular names this line but the chart of accounts has no account for it: the person who writes the note types the figure.';
-const FLAG =
-  'The loans are not kept by party in the ledger, so the part from related parties cannot be read from it: the person who writes the note types the figure.';
 
 /**
  * V.5: the net book value of each kind of fixed asset, opening, increase, decrease and closing. The value is the cost account and its
@@ -168,9 +167,9 @@ const own: Readonly<Record<number, RowSource>> = {
   100: B09_DNSN_SOURCES[30],
   // V.6: loans have the same term split as V.11 of B09-DNN: typed until that table is automated.
   81: manualRow(DETAIL, 4),
-  82: manualRow(FLAG, 4),
+  82: relatedLoan(['3411']),
   83: manualRow(DETAIL, 4),
-  84: manualRow(FLAG, 4),
+  84: relatedLoan(['3412']),
 };
 
 export const B09_DNNKLT_SOURCES: Readonly<Record<number, RowSource>> = {

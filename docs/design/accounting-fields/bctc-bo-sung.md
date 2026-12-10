@@ -268,3 +268,9 @@ Xong và commit (có test, tsc sạch):
 - Deploy staging: 9df16bd9 rồi 76c8c8fe (sao lưu DB `/srv/erp/staging/backups/2026-12-10_073008` trước khi lên; smoke 9/9 cả hai lần; staging vẫn là công ty TT99, B01/B02/B03 không đổi số).
 
 Chưa làm (ghi thẳng): Excel và danh mục AI cho B09 (danh sách điều phối chỉ nêu in Word); các dòng vay từ bên liên quan nhập tay; TT99 (chỉ làm sau khi TT133 xong).
+
+### 10.6 Excel, AI và vay từ bên liên quan (2026-12-10, phiên bctc-bo-sung thứ ba)
+
+- 0224d9f9: Excel cho ba B09 (nút "Xuất Excel" trên tab Thuyết minh, khoá `tt133b09dnn|b09dnnklt|b09dnsn`, lọc `noteId`, một bảng tính theo đúng thứ tự mẫu, số của màn) và ba báo cáo AI `tt133-b09-dnn|dnnklt|dnsn` (đọc bản đã lập của năm `fiscalYear`, chỉ hiện đúng mẫu theo tình trạng của năm hiện tại, chưa lập thì trả `AI_REPORT_NOTE_MISSING`).
+- Vay từ bên liên quan (DNN 133, 135, 137; KLT 82, 84). Sổ cái có cột đối tượng, nhưng TK 3411, 3412 của biểu đồ TT133 không có loại tài khoản nên bút toán nhật ký không cho chọn đối tượng; đặt loại "Phải trả" cho tài khoản vay thì mỗi dòng bắt buộc có nhà cung cấp (bên cho vay). Vì vậy: khi mọi dòng sổ của tài khoản vay (trong năm, và số dư trước năm) đều có đối tượng, bốn số đọc từ sổ cái theo cờ "Bên liên quan" (nguồn `fs.noteRelatedLoan`: số dư theo từng đối tượng, phát sinh Có là tăng, Nợ là giảm); còn một dòng không ghi đối tượng thì cả dòng thuyết minh là ô nhập tay, màn ghi lý do và cách làm để tự lấy. 133 và 135 tách ngắn hạn, dài hạn theo nhóm của tài khoản con 3411 (TT133-416, TT133-425); 137 và KLT 84 là 3412. Test: `accounting-notes-b09-dnn.test.ts` (đổi loại tài khoản qua API, lập bút toán có nhà cung cấp, đọc lại).
+- Ghi nhận, chưa đổi: B09-DNNKLT dòng a) "Vay" (81) và b) "nợ gốc thuê tài chính" (83) vẫn nhập tay từ đợt trước.

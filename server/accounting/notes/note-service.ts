@@ -39,6 +39,48 @@ const NOTE_CHECKS: Partial<Record<NoteFormKey, typeof B09_DNSN_CHECKS>> = {
   b09dnsn: B09_DNSN_CHECKS,
 };
 
+/**
+ * Whether every ledger line of the accounts names its party, as far as the note reads: no line of the year is without one, and what the
+ * lines before the year without one left owing is nil.
+ */
+async function partyKnown(
+  knex: Knex,
+  accounts: readonly string[],
+  year: NoteYear,
+): Promise<boolean> {
+  const ids = (
+    await rowsOf(
+      knex('accounts').select('id', 'account_number').where('is_group', false),
+    )
+  )
+    .filter((row) =>
+      accounts.some((n) => str(row.account_number).startsWith(n)),
+    )
+    .map((row) => str(row.id));
+  if (!ids.length) return true;
+  const unnamed = () =>
+    knex('gl_entries')
+      .whereIn('account', ids)
+      .where('is_cancelled', false)
+      .whereNull('party');
+  const inYear = await rowsOf(
+    unnamed()
+      .select('id')
+      .where('posting_date', '>=', year.start)
+      .where('posting_date', '<=', year.end)
+      .limit(1),
+  );
+  if (inYear.length) return false;
+  const [before] = await rowsOf(
+    unnamed()
+      .where('posting_date', '<', year.start)
+      .sum({ debit: 'debit', credit: 'credit' }),
+  );
+  return (
+    Math.abs(Number(before?.debit ?? 0) - Number(before?.credit ?? 0)) < 0.5
+  );
+}
+
 export interface NoteDeps {
   readonly connection: () => DatabaseConnection;
   readonly registry: () => SourceRegistry;
@@ -67,6 +109,8 @@ export interface NoteView {
     readonly manualCells: readonly boolean[];
     /** The person who writes the note names this line (the circular leaves its name to them). */
     readonly typedName: boolean;
+    /** Why a line the ledger could give is typed here. */
+    readonly hint?: 'noLender';
   })[];
   /** The typed parts, by the `order` of the part. */
   readonly texts: Readonly<Record<string, string>>;
@@ -168,10 +212,31 @@ export class NoteService {
     return { typed, names, texts };
   }
 
+  /** The sources of a form for a year: a line the ledger can give when it names the parties reads it then, and is typed when not. */
+  private async sourcesOf(
+    form: NoteForm,
+    year: NoteYear,
+  ): Promise<{
+    sources: Readonly<Record<number, RowSource>>;
+    typedForNoParty: ReadonlySet<number>;
+  }> {
+    const knex = await this.knex();
+    const sources = { ...(NOTE_SOURCES[form.key] ?? {}) };
+    const typedForNoParty = new Set<number>();
+    for (const [order, source] of Object.entries(sources)) {
+      const read = source.whenPartyKnown;
+      if (!read) continue;
+      if (await partyKnown(knex, read.accounts, year))
+        sources[Number(order)] = { ...source, cells: read.cells };
+      else typedForNoParty.add(Number(order));
+    }
+    return { sources, typedForNoParty };
+  }
+
   /** The note as the screen draws it: the figures of the ledger (or of the snapshot once final) with what the person typed. */
   async view(id: string): Promise<NoteView> {
     const { note, year, form } = await this.load(id);
-    const sources = NOTE_SOURCES[form.key] ?? {};
+    const { sources, typedForNoParty } = await this.sourcesOf(form, year);
     const { typed, names, texts } = await this.typed(id);
     const final = str(note.note_state) === 'final';
     let comparison: NoteView['comparison'] = 'ledger';
@@ -240,6 +305,9 @@ export class NoteService {
         ...row,
         manualCells: row.cells.map((cell) => cell.source === 'manual'),
         typedName: sources[row.row.order]?.typedName === true,
+        ...(!final && typedForNoParty.has(row.row.order)
+          ? { hint: 'noLender' as const }
+          : {}),
       })),
       texts,
       comparison,
@@ -386,9 +454,9 @@ export class NoteService {
     userId: string,
   ): Promise<number> {
     const note = await this.mayChange(id, version);
-    const { form } = await this.load(id);
+    const { form, year } = await this.load(id);
     const order = Number(rowKey.split('/')[0]);
-    const source = (NOTE_SOURCES[form.key] ?? {})[order];
+    const source = (await this.sourcesOf(form, year)).sources[order];
     const row = form.rows.find((r) => r.order === order);
     const typedCell =
       column === -1

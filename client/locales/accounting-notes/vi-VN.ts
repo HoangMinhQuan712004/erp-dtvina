@@ -33,6 +33,10 @@ export const catalogScreens = {
 };
 
 export const screen = {
+  hints: {
+    noLender:
+      'Nhập tay vì có bút toán trên TK vay chưa ghi bên cho vay. Đặt loại tài khoản vay là "Phải trả" rồi chọn bên cho vay trên từng bút toán thì số tự lấy từ sổ.',
+  },
   exportExcel: 'Xuất Excel',
   tab: 'Thuyết minh',
   state: { draft: 'Đang lập', final: 'Đã chốt' },

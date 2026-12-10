@@ -33,6 +33,10 @@ export const catalogScreens = {
 };
 
 export const screen = {
+  hints: {
+    noLender:
+      '由于借款科目上有分录未填写出借方，需手工填写。将借款科目类型设为“应付”并在每笔分录上选择出借方后，数字将自动从账簿读取。',
+  },
   exportExcel: '导出 Excel',
   tab: '附注',
   state: { draft: '编制中', final: '已定稿' },

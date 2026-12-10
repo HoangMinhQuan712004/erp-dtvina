@@ -28,6 +28,7 @@ export interface NoteRowView {
   };
   readonly name: string | null;
   readonly typedName: boolean;
+  readonly hint?: 'noLender';
   readonly cells: readonly {
     readonly value: number | null;
     readonly source: 'auto' | 'manual' | 'total';

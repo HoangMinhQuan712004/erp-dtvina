@@ -25,7 +25,7 @@ import {
   FS_SOURCES,
   TT99_SOURCES,
 } from '../accounting/financial/tt99-sources.js';
-import { noteMovement } from '../accounting/notes/note-source.js';
+import { noteMovement, noteRelatedLoan } from '../accounting/notes/note-source.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 
@@ -50,6 +50,7 @@ export default class AccountingFinancialProvider extends ServiceProvider<Applica
       for (const source of FS_SOURCES) registry.add(source);
       // The movement of accounts by number, for the figures of the Thuyết minh (B09).
       registry.add(noteMovement as unknown as CustomSource<never>);
+      registry.add(noteRelatedLoan as unknown as CustomSource<never>);
       return registry;
     });
     container.singleton(

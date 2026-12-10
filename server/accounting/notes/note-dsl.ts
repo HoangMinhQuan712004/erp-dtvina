@@ -43,6 +43,14 @@ export interface RowSource {
   readonly outOfTotal?: boolean;
   /** The line has no name on the form: the person who writes the note names it. */
   readonly typedName?: boolean;
+  /**
+   * A typed line the ledger can give when every line of these accounts names its party: then `cells` replaces the typed ones, else the
+   * screen says why they are typed.
+   */
+  readonly whenPartyKnown?: {
+    readonly accounts: readonly string[];
+    readonly cells: readonly Cell[];
+  };
 }
 
 const templateRow = (key: string, code: string): TemplateRowSeed => {
@@ -151,3 +159,47 @@ export const manualRow = (
   count: number,
   extra: Partial<RowSource> = {},
 ): RowSource => ({ cells: manual(reason, count), ...extra });
+
+/** Why the loans from related parties are typed when the ledger does not name each lender. */
+export const NO_LENDER =
+  'A line of the loan account names no lender, so the part from related parties cannot be read from the ledger: the person who writes the note types the figure.';
+
+/**
+ * "Trong đó: … từ các bên liên quan" of the loans table, four figures (Cuối năm, Tăng trong năm, Giảm trong năm, Đầu năm): read from the
+ * ledger by the lender on each line (`fs.noteRelatedLoan`) when every line of the accounts has one, typed when not. Outside the Cộng.
+ */
+export const relatedLoan = (
+  accounts: readonly string[],
+  category?: string,
+): RowSource => {
+  const cell = (
+    layout: Layout,
+    column: 0 | 1,
+    measure: 'balance' | 'increase' | 'decrease',
+  ): AutoCell => ({
+    kind: 'auto',
+    layout,
+    column,
+    body: {
+      dataSource: 'customSource',
+      reverseSign: false,
+      calculationFormula: JSON.stringify({
+        source: 'fs.noteRelatedLoan',
+        params: { accounts, ...(category ? { category } : {}), measure },
+      }),
+    },
+  });
+  return {
+    cells: manual(NO_LENDER, 4),
+    outOfTotal: true,
+    whenPartyKnown: {
+      accounts,
+      cells: [
+        cell('asAt', 0, 'balance'),
+        cell('period', 0, 'increase'),
+        cell('period', 0, 'decrease'),
+        cell('asAt', 1, 'balance'),
+      ],
+    },
+  };
+};

@@ -35,6 +35,10 @@ export const catalogScreens = {
 };
 
 export const screen = {
+  hints: {
+    noLender:
+      'Typed by hand because a line on the loan account names no lender. Set the loan account type to "Payable" and choose the lender on each entry, and the figure is read from the ledger.',
+  },
   exportExcel: 'Export to Excel',
   tab: 'Notes',
   state: { draft: 'Draft', final: 'Final' },
