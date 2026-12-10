@@ -1,6 +1,7 @@
 # Điều hướng theo phân hệ
 
-Trạng thái: **đề xuất, chờ duyệt** (2026-12-10). Chưa sửa code. Tài liệu này đổi cách chia phân hệ (nhóm chức năng
+Trạng thái: **đã duyệt, đã làm đợt 1 và 2** (2026-12-10). Chưa làm: chữ dưới biểu tượng (chờ chủ quyết) và trang chủ có
+sơ đồ (đợt 3), nên sáu phân hệ mới chưa có trang chủ. Tài liệu này đổi cách chia phân hệ (nhóm chức năng
 trên thanh bên) và thêm bảng con khi rê chuột; khung hai tầng trong [sidebar.md](sidebar.md) giữ nguyên.
 
 Yêu cầu của chủ dự án (2026-12-10): "cách sắp của misa khá là thông minh và khoa học, kể cả lúc hover chuột vào navbar

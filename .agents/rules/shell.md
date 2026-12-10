@@ -110,7 +110,7 @@ The template's dark-mode palette override for `.auth-page` in `client/pages/auth
 
 ## Two-tier navigation
 
-Application change, designed in `docs/design/sidebar.md` after Frappe's desk. `AppLayout` splits the permission-filtered navigation with `client/layouts/module-navigation.ts`: a top-level entry with children is a module, the `settingsHome` entry is System settings, and anything else is a top-level page. Tier 1 is `components/module-rail.tsx`: a 56px rail with the app's initial (home), the inbox (`useInboxUnreadCount`, dot plus "Inbox, N unread"), a hairline, then System settings first and the modules in order, each a 34px icon cell with a right-hand tooltip. Tier 2 is the open module's 224px sidebar (title plus `NavigationMenu` with `sections={false}`, the module's own page listed first as "Home"); it shows only while the current page belongs to a module or to System settings, so Home and the inbox show the rail alone. `AppSidebar` renders both tiers inside shadcn's `Sidebar` (`collapsible='icon'`, nested-sidebar `flex-row`); icon mode keeps the rail and hides tier 2, and the header toggle and edge handle exist only while a second tier is shown (below 1280px the tier opens in a drawer instead, see [Tablet layout](#tablet-layout)). The header is 48px: toggle and breadcrumb on the left, `HeaderActions` (the 32px account avatar) on the right. On a phone the sheet has the same two tiers with labels, see [Phone navigation](#phone-navigation). Row sizes live in the `.app-rail*`, `.app-module-header` and `.app-navigation` rules of `client/styles.css`; sidebar colors are the `--sidebar-*` tokens in both theme presets: since the UI redesign of 2026-11-21 the rail and tier 2 are parchment (`#f5f5f7`, dark `#1d1d1f`) beside the white working canvas, with the selected entry a white cell (dark `#2a2a2c`); they no longer take `var(--background)`. `app-brand.tsx` and `sidebar-footer.tsx` are no longer rendered but are kept for template reconciliation. Command search (Ctrl+K) is described under [Global search](#global-search).
+Application change, designed in `docs/design/sidebar.md` after Frappe's desk. `AppLayout` splits the permission-filtered navigation with `client/layouts/module-navigation.ts`: a top-level entry with children is a module, the `settingsHome` entry is System settings, and anything else is a top-level page. Tier 1 is `components/module-rail.tsx`: a 56px rail with the app's initial (home), the inbox (`useInboxUnreadCount`, dot plus "Inbox, N unread"), a hairline, then System settings first and the subsystems in order (a hairline before Danh mục), each a 34px icon cell. A cell with pages inside opens [the module flyout](#the-module-flyout-2026-12-10); the others have a right-hand tooltip. Tier 2 is the open module's 224px sidebar (title plus `NavigationMenu` with `sections={false}`, the module's own page listed first as "Home"); it shows only while the current page belongs to a module or to System settings, so Home and the inbox show the rail alone. `AppSidebar` renders both tiers inside shadcn's `Sidebar` (`collapsible='icon'`, nested-sidebar `flex-row`); icon mode keeps the rail and hides tier 2, and the header toggle and edge handle exist only while a second tier is shown (below 1280px the tier opens in a drawer instead, see [Tablet layout](#tablet-layout)). The header is 48px: toggle and breadcrumb on the left, `HeaderActions` (the 32px account avatar) on the right. On a phone the sheet has the same two tiers with labels, see [Phone navigation](#phone-navigation). Row sizes live in the `.app-rail*`, `.app-module-header` and `.app-navigation` rules of `client/styles.css`; sidebar colors are the `--sidebar-*` tokens in both theme presets: since the UI redesign of 2026-11-21 the rail and tier 2 are parchment (`#f5f5f7`, dark `#1d1d1f`) beside the white working canvas, with the selected entry a white cell (dark `#2a2a2c`); they no longer take `var(--background)`. `app-brand.tsx` and `sidebar-footer.tsx` are no longer rendered but are kept for template reconciliation. Command search (Ctrl+K) is described under [Global search](#global-search).
 
 System settings has a second tier too, a deliberate departure from [settings-navigation](../skills/nocobase-app-development/references/settings-navigation.md), which forbids a resident settings sidebar: the owner asked for it on 2026-11-21. `settingsSidebar` in `module-navigation.ts` builds it from `buildSettingsCatalog`, the same permission-filtered catalog as the card home: "Overview" (the card home, `navigation.settingsOverview`) first, then one section per category and one entry per module, drawn by `NavigationMenu` with sections. The rail's settings entry stays selected on every settings page (`collapseSettingsNavigation`), so the tier marks its own entry: the module whose route subtree the URL matches, else the module whose path the URL lies under (the capability guide's entries are siblings of its module), else the overview on the home. Everything the skill requires still holds: one rail entry, the card home, tabs inside modules, and no settings entry outside System settings. On upgrade, keep this unless the owner withdraws it; `tests/client/module-rail.test.tsx` covers it.
 
@@ -118,50 +118,48 @@ System settings has a second tier too, a deliberate departure from [settings-nav
 
 Application change of 2026-11-22 (owner: opening a module must show its menu at once). shadcn's `Sidebar` animates the gap and the panel's width over 200ms (`transition-[width]` on `sidebar-gap`, `transition-[left,right,width]` on `sidebar-container`) and slides group labels by their margin; measured on the site at 1440 the module sidebar grew from 57px to 282px across 12 frames. `AppSidebarProvider` switches these off from the outside with `**:data-[slot=sidebar-gap]:transition-none`, `**:data-[slot=sidebar-container]:transition-none` and `**:data-[sidebar=group-label]:transition-none`, so `components/ui/sidebar.tsx` stays as shadcn ships it. The tablet `ModuleDrawer` sheet opens and closes without its slide (`data-open:animate-none data-closed:animate-none`), and the phone sheet's module tier no longer slides in from the right. Hover colours and the chevrons' rotation keep their transitions. `storage/ui-workflow/shell/module-menu-probe.mjs` records the sidebar's width and the running animations frame by frame after a module click; `tests/client/client-shell.test.tsx` checks the classes.
 
-### Business modules (Sales, Stock)
+### Subsystems: the menu is not the route tree (2026-12-10)
 
-Application change of 2026-11-25 (`docs/design/catalogs.md`). Their routes are generated from
-`client/pages/catalogs/modules.ts` and added in `client/routes.ts` after the other application routes. Each module is a
-top-level route with its own home page and `authz: 'skip'`; its menu groups are navigation-only routes.
-`client/lib/navigation-transform.ts` (`BUSINESS_MODULES`) drops a module that has no child left after permission
-filtering, so the rail never shows it as a lone page, and marks the groups `section: true`: headings that are always
-open, not collapsible sub-menus. A group has no page but its path is the module's, so it matches the module's address:
-the module page tells its home apart with `useMatch`, not with an empty outlet.
+Application change (`docs/design/dieu-huong-phan-he.md`). Business pages are still declared under four route groups
+(`sales`, `stock`, `accounting`, `purchasing`; `client/pages/catalogs/routes.ts` and `client/pages/accounting/*/routes.ts`),
+but the menu shows ten subsystems: Quỹ và ngân hàng, Mua hàng, Bán hàng, Kho, Tài sản cố định, Thuế, Tổng hợp, Ngân
+sách, Báo cáo, Danh mục. Paths, route names, route ids and permissions did not change.
 
-### Module menu groups: Chứng từ, Báo cáo, Danh mục (job 3 of "Làm lại 4", 2026-11-29)
+- `client/lib/module-map.ts` is the one place that says which subsystem and group a page belongs to. A new business
+  page gets a line there; `tests/client/module-map.test.ts` fails when a menu page is missing or listed twice. A page
+  left out shows at the end of Tổng hợp's "Công cụ".
+- `organizeNavigation` (`client/lib/navigation-transform.ts`) rebuilds the permission-filtered tree from the map, so
+  the rail, the module sidebar, the flyout, the phone sheet and Ctrl+K cannot disagree. A subsystem or group with
+  nothing the viewer may open is left out. The subsystem and group entries it builds are not routes (`/-menu/...`).
+- Groups, in order: "Chứng từ" (`section: true`, always open), "Công cụ" and "Báo cáo" (fold, open at first), "Danh
+  mục" (folds, closed at first when longer than 5). A group may hold one entry. Báo cáo is grouped by kind, only the
+  first open; Danh mục by kind, all open; Kho is a flat list. The group holding the page on screen always opens, and
+  what a person opened or closed is remembered.
+- Sales, Buying, Stock and Tổng hợp have a home page (`home` in the map, `authz: 'skip'`, told apart with `useMatch`).
+  The other six have none yet: their rail cell opens the first page the viewer may open, and their breadcrumb level
+  and flyout header have no home link.
+- The breadcrumb's first level is the page's subsystem, not its URL (`moduleOfTrail`): `/accounting/payment-entries`
+  reads "Quỹ và ngân hàng". A record page that declares its own trail gets the same level in front.
+- The route groups of `modules.ts` (`accountingBankWork`, `accountingBookReports`...) are structure only now; the page
+  header tone still comes from `modules.ts`, not from the subsystem.
+- A menu label, page title and page-permission name is the short Vietnamese name ("Ghi lại sổ cái", "Phiếu nhắc nợ");
+  the English name lives in the en-US locale only, never in brackets in vi-VN.
 
-`docs/design/accounting-ui.md` "Làm lại 4", "Thanh bên". A module with documents has exactly the groups "Chứng từ" (a
-headed section, always open), "Báo cáo" (Kế toán only) and "Danh mục"; a module with only catalogs (Kho) is a flat list with
-no heading. The shell is unchanged apart from two additions:
+### The module flyout (2026-12-10)
 
-- `client/pages/catalogs/routes.ts` (`catalogMenu`) declares one `<module>Catalogs` group holding every catalog page of the
-  module in `modules.ts` order; Kho's pages sit directly under the module. The `groups` of `modules.ts` are no longer
-  menu groups: they remain the headings of the module home. A route whose name ends in `Documents` is a section; every
-  other group without a page is collapsible.
-- `RouteNavigationItem.collapsedByDefault` (set in `withCatalogModules`): `true` for Kế toán's "Báo cáo" and "Danh mục",
-  `false` elsewhere (open at first). The group holding the page on screen always opens (`useDisclosure`). A closed group shows
-  "N mục" beside its chevron (`catalogList.groups.count`). The state is kept for the session, not across reloads.
-- Never give a heading to a single entry other than "Chứng từ". Test: `tests/client/business-module-menu.test.ts`.
-- Nhóm "Tài sản cố định" (`accountingFixedAssets`, U-B20-1, 2026-11-30) nằm trong module Kế toán, giữa "Ngân sách" và các báo cáo, không thành module riêng: ERPNext có workspace Assets riêng nhưng tài sản ở đây ghi sổ qua cùng sổ cái, cùng kỳ khoá và cùng người dùng với kế toán, và một module nữa trên thanh bên trái là thêm một chỗ phải nhớ mà chỉ có hai màn (Thẻ tài sản, Điều chuyển tài sản); danh mục của nó (Nhóm tài sản, Vị trí, Hệ số ca) ở nhóm "Danh mục" như mọi danh mục. Khi B20-2 và B20-3 thêm Lịch khấu hao, Phân bổ ca, Mua tài sản, Thanh lý, thì thêm vào nhóm này (nhóm mở rộng được tới khoảng 6 mục); tới đó nếu nhóm dài hơn thì mới xét tách module. Test `business-module-menu.test.ts` giữ danh sách tên nhóm.
-- Nhóm Kế toán (U11-D, 2026-11-29): "Chứng từ" holds only what is written every day (Phiếu kế toán, Chứng từ thanh toán, Phiếu
-  nhắc nợ, Yêu cầu thanh toán, Thuê bao, 5 mục); the rest follow ERPNext's Accounting workspace: "Ngân hàng" (`accountingBankWork`: Đối chiếu
-  ngân hàng, Nhập sao kê, Ngày tiền về) and "Công cụ" (`accountingTools`: Đối trừ công nợ, Tiến trình đối trừ tự động, Ghi lại
-  sổ cái, Ghi lại sổ công nợ, Công nợ đầu kỳ, Kết chuyển cuối kỳ), "Tự động" (`accountingAutomation`, U11-B14: Lặp lại tự động, Chạy thuê bao; U-B19: Chạy phân bổ. Chạy thuê bao và Chạy phân bổ là chứng từ duyệt được có tab Nhật ký nên không để trong Cài đặt hệ thống; nhóm có 3 mục), "Ngân sách" (`accountingBudgeting`, U-B18: Ngân sách, Ngân sách và thực tế; ERPNext sets Budget and Budget Variance side by side under Budgeting, so the report sits with the document, not in a report group), then "Báo cáo", "Danh mục". Name a new group so it does
-  not end in `Documents`, or it becomes an always-open section. A section stays at 5 entries or fewer: a sixth goes in the group
-  it belongs to, or in a new collapsible one.
-- Báo cáo: các nhóm ngang hàng (U11-P2, 2026-11-30; replaces "two folds" and "six groups"): "Báo cáo" is not a folder holding folders. Each
-  report group is a sibling of "Chứng từ" and "Danh mục" in the module (`ACCOUNTING_REPORT_GROUPS` in `client/pages/accounting/reports/routes.ts`,
-  spread by `catalogs/routes.ts`), so the sidebar is at most two tiers (group, then page) and a group holds one kind of report, as ERPNext's
-  Accounting workspace cards do: "Sổ sách" (`accountingBookReports`: Sổ cái, Bảng cân đối số phát sinh, Sổ nhật ký, Kiểm sổ), "Công nợ"
-  (`accountingPartyReports`), "Báo cáo thuế" (`accountingTaxReports`: Bảng kê theo thuế suất, Tờ khai GTGT), "Báo cáo tài chính"
-  (`accountingFinancialReports`: Bảng cân đối kế toán, Lãi lỗ, Lưu chuyển tiền tệ, Chỉ số tài chính), "Thông tư 99" (`accountingTt99Reports`)
-  and "Lãi lỗ và phân tích" (`accountingAnalysisReports`: Lãi gộp và lãi ròng, Khả năng sinh lời, Số dư theo chiều) and "Báo cáo tài sản" (`accountingAssetReports`, B20-R: Sổ tài sản cố định, Sổ khấu hao tài sản, Khấu hao và số dư tài sản; its own group because "Tài sản cố định" already holds seven entries). The bank reconciliation
-  report sits in "Ngân hàng" (`accountingBankWork`) with the rest of the bank work. Reason: the old shape had a "Báo cáo" heading with some
-  entries straight under it and some inside a fold, which a person could not scan; two tiers of one kind each can. The paths stay
-  `reports/<page>` whatever the group, so a page finds its neighbours by replacing its last segment. A new report goes in the group of its
-  kind, never in a new fold inside a group. Test: `tests/client/business-module-menu.test.ts` holds the group names.
-- A menu label, page title and page-permission name is the short Vietnamese name ("Ghi lại sổ cái", "Phiếu nhắc nợ"); the
-  English name lives in the en-US locale only, never in brackets in vi-VN.
+A rail cell of a subsystem, and of System settings, opens a panel of all its pages in up to four columns
+(`components/module-flyout.tsx` draws, `hooks/use-module-flyout.ts` decides when, `lib/module-flyout-model.ts` lays
+out). Keep these when changing it:
+
+- Mouse: opens 150ms after the pointer reaches a cell, switches at once between cells, waits 300ms while the pointer
+  heads for the panel, closes 300ms after it leaves both. It opens only on real pointer movement, never because
+  something appeared under a resting pointer. A click on the cell goes to the subsystem.
+- Touch (by the event's `pointerType`, not the screen width): the first tap opens, the second tap on the same cell
+  navigates. The phone has no flyout; its two-tier sheet lists the same groups.
+- Keyboard: focus opens nothing and shows the tooltip; ArrowRight opens and focuses the first row; arrows move; Escape
+  or ArrowLeft in the first column returns to the cell; Tab past the last row closes.
+- Escape, a press outside, a chosen row, a route change and the window losing focus close it at once.
+- No animation, no dimming, rows 32px (44px under a finger). It must paint within 100ms of its delay.
 
 ### Document view access
 
@@ -249,7 +247,6 @@ Three dev-only settings in `vite.config.ts`, none of which touch a build:
 ### The account menu never opens by itself (2026-12-04)
 
 The avatar opens its menu on hover (`openOnHover`, no delay). A drawer's × sits exactly over the avatar, so after the drawer closes under a still pointer the browser sends `pointerenter` (`movementX/Y` = 0) to the avatar and the menu used to open by itself (seen after closing a record opened from the Inbox; 1440 px: 2 of 3 closes with the × button). `UserMenu` now cancels a `trigger-hover` open unless a real pointer move (non-zero movement) happened in the last 250 ms with no press or key since (`useRealHover` in `client/layouts/components/user-menu.tsx`). Any new hover-opened control that can sit under a close button needs the same guard. `tests/client/user-menu.test.tsx` covers it; `storage/ui-workflow/account-menu/repro.mjs` reproduces it in the browser.
-
 
 ## Menu theo chế độ kế toán (2026-12-09)
 
