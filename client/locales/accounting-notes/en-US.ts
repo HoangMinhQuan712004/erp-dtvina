@@ -5,6 +5,7 @@ export const catalogTypes = {
 };
 
 export const catalogFields = {
+  fiscalYear: 'Fiscal year',
   noteForm: 'Notes form',
   noteState: 'Status',
   finalizedAt: 'Finalized at',

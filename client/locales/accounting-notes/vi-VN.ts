@@ -3,6 +3,7 @@
 export const catalogTypes = { financialNote: 'Thuyết minh báo cáo tài chính' };
 
 export const catalogFields = {
+  fiscalYear: 'Năm tài chính',
   noteForm: 'Mẫu thuyết minh',
   noteState: 'Tình trạng',
   finalizedAt: 'Chốt lúc',

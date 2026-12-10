@@ -3,6 +3,7 @@
 export const catalogTypes = { financialNote: '财务报表附注' };
 
 export const catalogFields = {
+  fiscalYear: '会计年度',
   noteForm: '附注表样',
   noteState: '状态',
   finalizedAt: '定稿时间',
