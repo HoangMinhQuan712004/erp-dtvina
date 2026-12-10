@@ -7,6 +7,26 @@ export const moduleMap = {
   reports: 'Reports',
   catalogs: 'Master data',
   home: 'Home',
+  process: {
+    title: 'Process',
+    steps: {
+      runSubscriptions: 'Run subscriptions',
+      receive: 'Receive payment',
+      pay: 'Pay',
+      receiveAndPay: 'Receipts and payments',
+      importStatement: 'Import statement',
+      statements: 'Financial statements',
+      lockBooks: 'Lock the books',
+    },
+  },
+  descriptions: {
+    funds: 'Receipts, payments, banks and statement reconciliation.',
+    fixedAssets: 'Asset cards, depreciation, repairs and maintenance.',
+    tax: 'Returns, tax statements and tax setup.',
+    budget: 'Set budgets and compare them with actuals.',
+    reports: 'Every report of every module.',
+    catalogs: 'All master data, by module.',
+  },
   groups: {
     documents: 'Documents',
     tools: 'Tools',

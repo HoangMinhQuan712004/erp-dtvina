@@ -6,7 +6,6 @@ import {
   ChevronRight,
   FilePlus2,
   Scale,
-  SearchIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
@@ -20,11 +19,9 @@ import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
-import { Input } from '#components/ui/input';
 import { Skeleton } from '#components/ui/skeleton';
 import { useDataChange } from '#hooks/use-data-changes';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
-import { matchesSearch } from '#lib/search-text';
 import {
   DOCUMENT_STATUSES,
   type DocumentStatus,
@@ -39,18 +36,25 @@ import {
 } from '../../catalogs/module-home.js';
 import type { CatalogModule } from '../../catalogs/modules.js';
 import { INVOICE_KINDS } from '../invoices/kinds.js';
-import { REPORT_ENTRIES, REPORT_GROUPS } from '../reports/entries.js';
+import { ModuleProcess } from '../../subsystem-home/parts.js';
 import { AccountingStats } from './stats.js';
 import { useRoutePaths } from './use-route-paths.js';
 
 /**
- * The home of the Kế toán module (docs/design/accounting-ui.md 9): the figures of the books, then the documents, the tools,
- * the reports (under their headings, with a box that finds one by name) and the catalogs, and, beside them, what changed last.
+ * The home of the Tổng hợp subsystem (docs/design/accounting-ui.md 9, dieu-huong-phan-he.md): the process diagram, the
+ * figures of the books, then the documents, the tools and the catalogs, and, beside them, what changed last. The reports
+ * are on the Báo cáo subsystem's home.
  * Every card shows only when the viewer may open the page it leads to, and a screen that is not in `client/routes.ts` yet
  * (payments, reconciliation, opening balances) has no card: the cards are found by route name, not imported.
  */
 
 const RECENT = 6;
+/** The reports the figures read (`stats.tsx`). */
+const FIGURE_ROUTES = [
+  'accountingGeneralLedger',
+  'accountingAgingReceivable',
+  'accountingAgingPayable',
+];
 const ROW =
   'flex min-h-11 min-w-0 items-center gap-3 rounded-lg px-2 py-1.5 text-sm outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50';
 
@@ -335,11 +339,11 @@ export function AccountingHome({
 }): ReactElement {
   const { t } = useTranslation();
   const links = useCatalogLinks(module.key);
-  const [search, setSearch] = useState('');
   const names = useMemo(
     () => [
       ...DOCUMENTS.map((card) => card.route),
       ...TOOLS.map((card) => card.route),
+      ...FIGURE_ROUTES,
     ],
     [],
   );
@@ -352,13 +356,6 @@ export function AccountingHome({
     const to = paths.get(card.route);
     return to ? [{ ...card, to }] : [];
   });
-  const reports = REPORT_ENTRIES.filter((entry) => links.opens(entry.route));
-  const found = reports.filter((entry) =>
-    matchesSearch(
-      `${t(`accountingReports.${entry.key}.title`)} ${t(`accountingReports.${entry.key}.description`)}`,
-      search,
-    ),
-  );
   const groups = module.groups.flatMap((group) => {
     const rows = group.places.flatMap((place) => {
       const path =
@@ -379,7 +376,9 @@ export function AccountingHome({
       tone={module.tone}
     />
   );
-  if (!groups.length && !documents.length && !reports.length && !tools.length)
+  // Whoever may open only the reports still has the figures here.
+  const figures = FIGURE_ROUTES.some((name) => paths.get(name));
+  if (!groups.length && !documents.length && !tools.length && !figures)
     return (
       <PageContainer>
         {header}
@@ -396,6 +395,7 @@ export function AccountingHome({
       {header}
       <div className='@container flex min-w-0 flex-col gap-6'>
         <ModuleQuickActions module={module.key} />
+        <ModuleProcess module='accounting' />
         <AccountingStats />
         <div className='grid min-w-0 gap-6 @[680px]:grid-cols-[minmax(0,1fr)_320px] @[1100px]:grid-cols-[minmax(0,1fr)_360px]'>
           <div className='flex min-w-0 flex-col gap-6'>
@@ -443,73 +443,6 @@ export function AccountingHome({
                       />
                     ))}
                   </ul>
-                </div>
-              ) : null}
-              {reports.length ? (
-                <div
-                  data-slot='catalog-home-reports'
-                  className='flex min-w-0 flex-col gap-3'
-                >
-                  <div className='flex flex-wrap items-center justify-between gap-2'>
-                    <Heading>{t('accountingReports.menu')}</Heading>
-                    <div className='relative w-full sm:w-64'>
-                      <SearchIcon
-                        aria-hidden
-                        className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
-                      />
-                      <Input
-                        type='search'
-                        value={search}
-                        aria-label={t('accountingReports.home.searchReports')}
-                        placeholder={t('accountingReports.home.searchReports')}
-                        className='pl-8'
-                        onChange={(event) => setSearch(event.target.value)}
-                      />
-                    </div>
-                  </div>
-                  {found.length === 0 ? (
-                    <p
-                      role='status'
-                      className='px-2 py-2 text-sm text-muted-foreground'
-                    >
-                      {t('accountingReports.home.noReport', {
-                        search: search.trim(),
-                      })}
-                    </p>
-                  ) : (
-                    REPORT_GROUPS.map((group) => {
-                      const rows = found.filter(
-                        (entry) => entry.group === group,
-                      );
-                      return rows.length ? (
-                        <div
-                          key={group}
-                          data-group={group}
-                          className='flex min-w-0 flex-col gap-1'
-                        >
-                          <h3 className='px-2 text-sm font-medium'>
-                            {t(`accountingReports.home.groups.${group}`)}
-                          </h3>
-                          <ul className='grid grid-cols-1 gap-x-4 @[560px]:grid-cols-2'>
-                            {rows.map((entry) => (
-                              <CardRow
-                                key={entry.route}
-                                to={entry.path}
-                                icon={entry.icon}
-                                title={t(
-                                  `accountingReports.${entry.key}.title`,
-                                )}
-                                description={t(
-                                  `accountingReports.${entry.key}.description`,
-                                )}
-                                module={module}
-                              />
-                            ))}
-                          </ul>
-                        </div>
-                      ) : null;
-                    })
-                  )}
                 </div>
               ) : null}
               {groups.map(({ group, rows }) => (

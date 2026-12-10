@@ -1,6 +1,5 @@
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
-import { CATALOG_MODULES } from '../pages/catalogs/modules.js';
-import { arrangeModules } from './module-map.js';
+import { arrangeModules, MODULE_MAP } from './module-map.js';
 import type { RouteNavigationItem } from '../routing/route-navigation.js';
 
 /**
@@ -25,12 +24,13 @@ export function organizeNavigation(
 }
 
 /**
- * The route groups business pages are declared in, read from `CATALOG_MODULES`. The menu does not show them as they
- * are: their pages are rearranged into the subsystems of `#lib/module-map` (docs/design/dieu-huong-phan-he.md). A
- * subsystem with nothing the viewer may open is left out, so a lone home page that asks for no grant never shows.
+ * The top-level routes of the business pages: the route groups they are declared in, and the homes of the subsystems
+ * that have none (`#pages/subsystem-home`). The menu does not show them as they are: their pages are rearranged into the
+ * subsystems of `#lib/module-map` (docs/design/dieu-huong-phan-he.md). A subsystem with nothing the viewer may open is
+ * left out, so a lone home page that asks for no grant never shows.
  */
-export const BUSINESS_MODULES: readonly string[] = CATALOG_MODULES.map(
-  (module) => module.key,
+export const BUSINESS_MODULES: readonly string[] = MODULE_MAP.map(
+  (module) => module.home,
 );
 
 function withSubsystems(items: RouteNavigationItem[]): RouteNavigationItem[] {

@@ -1,7 +1,6 @@
 # Điều hướng theo phân hệ
 
-Trạng thái: **đã duyệt, đã làm đợt 1 và 2** (2026-12-10). Chưa làm: chữ dưới biểu tượng (chờ chủ quyết) và trang chủ có
-sơ đồ (đợt 3), nên sáu phân hệ mới chưa có trang chủ. Tài liệu này đổi cách chia phân hệ (nhóm chức năng
+Trạng thái: **đã duyệt, đã làm cả ba đợt** (2026-12-10). Chưa làm: chữ dưới biểu tượng (chờ chủ quyết). Tài liệu này đổi cách chia phân hệ (nhóm chức năng
 trên thanh bên) và thêm bảng con khi rê chuột; khung hai tầng trong [sidebar.md](sidebar.md) giữ nguyên.
 
 Yêu cầu của chủ dự án (2026-12-10): "cách sắp của misa khá là thông minh và khoa học, kể cả lúc hover chuột vào navbar
@@ -423,6 +422,14 @@ thống, chỉ hiện cho người có quyền cài đặt kế toán.
 
 Dựng bằng HTML và CSS, không thêm thư viện. Điện thoại: các bước xếp dọc. Người không được mở một trang thì ô đó không
 hiện, các ô còn lại nối tiếp nhau; còn dưới hai ô thì ẩn cả sơ đồ.
+
+Đã dựng 2026-12-10 (`client/lib/module-process.ts`). Khác sơ đồ trên sau khi kiểm trong code:
+
+- Thuế: tờ khai 01/GTGT tính thẳng từ hoá đơn đã duyệt, không qua bảng kê, nên hai báo cáo đứng song song.
+- Tổng hợp: Phiếu kế toán, Chạy phân bổ, Đánh giá lại tỷ giá cùng đi vào Kết chuyển cuối kỳ rồi Báo cáo tài chính.
+  Khoá sổ là thiết lập riêng nên đứng một mình, không có mũi tên.
+- Trang chủ Quỹ và ngân hàng, Ngân sách chưa có nút tạo nhanh vì hai loại chứng từ này chưa khai trong
+  `DOCUMENT_TYPE_ROUTES`.
 
 ## Quyền
 

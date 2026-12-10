@@ -7,6 +7,26 @@ export const moduleMap = {
   reports: '报表',
   catalogs: '基础资料',
   home: '首页',
+  process: {
+    title: '业务流程',
+    steps: {
+      runSubscriptions: '执行订阅',
+      receive: '收款',
+      pay: '付款',
+      receiveAndPay: '收付款',
+      importStatement: '导入对账单',
+      statements: '财务报表',
+      lockBooks: '结账锁定',
+    },
+  },
+  descriptions: {
+    funds: '收付款、银行与对账。',
+    fixedAssets: '资产卡片、折旧、维修与保养。',
+    tax: '纳税申报、税务清单与税务设置。',
+    budget: '编制预算并与实际对比。',
+    reports: '各模块的全部报表。',
+    catalogs: '按模块列出的全部基础资料。',
+  },
   groups: {
     documents: '单据',
     tools: '工具',

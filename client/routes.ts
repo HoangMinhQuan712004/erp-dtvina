@@ -1,4 +1,5 @@
 import catalogModuleRoutes from './pages/catalogs/routes.js';
+import subsystemHomeRoutes from './pages/subsystem-home/routes.js';
 import auditRoutes from './pages/settings/audit/routes.js';
 import databaseExplorerRoutes from './pages/settings/database-explorer/routes.js';
 import numberingRoutes from './pages/settings/numbering/routes.js';
@@ -136,6 +137,8 @@ export function createApplicationRoutes(
     appRoutes,
     // Application change: the Sales and Stock modules and their catalogs (docs/design/catalogs.md).
     catalogModuleRoutes,
+    // Application change: the homes of the subsystems with no route group (docs/design/dieu-huong-phan-he.md).
+    subsystemHomeRoutes,
     settingsShellRoutes,
     // Personal settings (/me): the template's frame for the pages of the signed-in person's own account.
     personalSettingsRoutes,

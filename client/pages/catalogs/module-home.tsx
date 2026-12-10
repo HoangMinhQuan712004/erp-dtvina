@@ -179,10 +179,20 @@ export function ModuleQuickActions({
 }: {
   readonly module: CatalogModuleKey;
 }): ReactElement | null {
+  return <QuickCreate types={QUICK_CREATE[module]} module={module} />;
+}
+
+/** A button for each of `types` the viewer may create; none draws nothing. */
+export function QuickCreate({
+  types,
+  module = 'accounting',
+}: {
+  readonly types: readonly string[];
+  readonly module?: CatalogModuleKey;
+}): ReactElement | null {
   const { t } = useTranslation();
   const links = useCatalogLinks(module);
-  const wanted = QUICK_CREATE[module] ?? [];
-  const actions = wanted.flatMap((type) => {
+  const actions = types.flatMap((type) => {
     const entry = links.creates.find((create) => create.type === type);
     return entry ? [entry] : [];
   });

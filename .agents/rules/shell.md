@@ -147,6 +147,17 @@ sách, Báo cáo, Danh mục. Paths, route names, route ids and permissions did 
 - A menu label, page title and page-permission name is the short Vietnamese name ("Ghi lại sổ cái", "Phiếu nhắc nợ");
   the English name lives in the en-US locale only, never in brackets in vi-VN.
 
+### Subsystem homes and process diagrams (2026-12-10)
+
+Every subsystem has a home (`home` in `#lib/module-map`). Sales, Buying, Stock and General ledger keep their route
+group's page; the other six are `pages/subsystem-home`. A home reads its pages from the menu itself
+(`useSubsystemMenu`), so it never offers what the menu hides; Báo cáo and Danh mục are the only places that list another
+subsystem's pages.
+
+The diagram is data in `client/lib/module-process.ts`. Add an arrow only after finding the code that hands one record or
+figure to the next, and write that down in the file's comment. A step the viewer may not open is dropped and its
+neighbours join; fewer than two steps, no diagram. Guard: `tests/client/subsystem-home.test.tsx`.
+
 ### The module flyout (2026-12-10)
 
 A rail cell of a subsystem, and of System settings, opens a panel of all its pages in up to four columns

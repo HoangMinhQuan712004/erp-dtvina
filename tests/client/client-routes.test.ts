@@ -23,6 +23,7 @@ const byName = (a: { name: string }, b: { name: string }): number =>
 const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   { name: 'home', authorizedAs: null },
   { name: 'inbox', authorizedAs: null },
+  { name: 'taxHome', authorizedAs: null },
   { name: 'todos', authorizedAs: null },
   { name: 'pushDevices', authorizedAs: null },
   // Template 2.0.0-beta.11 personal settings (/me), open to every signed-in person.
@@ -30,6 +31,7 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   { name: 'personalAppearance', authorizedAs: null },
   { name: 'search', authorizedAs: null },
   { name: 'recordForward', authorizedAs: null },
+  { name: 'reportsHome', authorizedAs: null },
   { name: 'sales', authorizedAs: null },
   { name: 'salesInvoices', authorizedAs: 'composite:doc.salesInvoice' },
   { name: 'salesInvoicesNew', authorizedAs: 'composite:doc.salesInvoice' },
@@ -1097,6 +1099,8 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
     name: 'generalSellingSettings',
     authorizedAs: 'settings:accounting.settings',
   },
+  { name: 'fixedAssetsHome', authorizedAs: null },
+  { name: 'fundsHome', authorizedAs: null },
   {
     name: 'generalBuyingSettings',
     authorizedAs: 'settings:accounting.settings',
@@ -1156,6 +1160,8 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   { name: 'printLog', authorizedAs: 'settings:audit.events' },
   { name: 'backgroundJobs', authorizedAs: 'settings:jobs.backend' },
   { name: 'backgroundJobsFailed', authorizedAs: 'settings:jobs.backend' },
+  { name: 'budgetingHome', authorizedAs: null },
+  { name: 'catalogsHome', authorizedAs: null },
   { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
 ];
 

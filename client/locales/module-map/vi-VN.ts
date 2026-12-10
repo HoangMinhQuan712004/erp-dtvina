@@ -7,6 +7,26 @@ export const moduleMap = {
   reports: 'Báo cáo',
   catalogs: 'Danh mục',
   home: 'Trang chủ',
+  process: {
+    title: 'Quy trình',
+    steps: {
+      runSubscriptions: 'Chạy thuê bao',
+      receive: 'Thu tiền',
+      pay: 'Trả tiền',
+      receiveAndPay: 'Thu, chi tiền',
+      importStatement: 'Nhập sao kê',
+      statements: 'Báo cáo tài chính',
+      lockBooks: 'Khoá sổ',
+    },
+  },
+  descriptions: {
+    funds: 'Thu chi, ngân hàng và đối chiếu sao kê.',
+    fixedAssets: 'Thẻ tài sản, khấu hao, sửa chữa và bảo trì.',
+    tax: 'Tờ khai, bảng kê và thiết lập thuế.',
+    budget: 'Lập ngân sách và so với thực tế.',
+    reports: 'Mọi báo cáo của các phân hệ.',
+    catalogs: 'Mọi danh mục, xếp theo phân hệ.',
+  },
   groups: {
     documents: 'Chứng từ',
     tools: 'Công cụ',

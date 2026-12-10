@@ -54,8 +54,8 @@ export interface ModuleDefinition {
   readonly title: string;
   readonly icon: AppClientRouteIcon;
   readonly tone: Tone;
-  /** The route name of the subsystem's own home page; without one, the rail opens its first page. */
-  readonly home?: string;
+  /** The route name of the subsystem's own home page. */
+  readonly home: string;
   /** A rail hairline above it: the shared catalogs stand apart from the work. */
   readonly startGroup?: boolean;
   readonly groups: readonly ModuleGroupDefinition[];
@@ -98,6 +98,7 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
     title: 'moduleMap.funds',
     icon: Landmark,
     tone: 'cyan',
+    home: 'fundsHome',
     groups: [
       documents(
         acc('PaymentEntries PaymentRequests BankTransactions BankGuarantees'),
@@ -160,6 +161,7 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
     title: 'moduleMap.fixedAssets',
     icon: Truck,
     tone: 'violet',
+    home: 'fixedAssetsHome',
     groups: [
       documents(
         acc(
@@ -177,6 +179,7 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
     title: 'moduleMap.tax',
     icon: Receipt,
     tone: 'rose',
+    home: 'taxHome',
     groups: [
       reports(acc('VatReturn TaxStatement')),
       catalogs(
@@ -213,6 +216,7 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
     title: 'moduleMap.budget',
     icon: PiggyBank,
     tone: 'amber',
+    home: 'budgetingHome',
     groups: [documents(acc('Budgets')), reports(acc('BudgetVariance'))],
   },
   {
@@ -220,6 +224,7 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
     title: 'moduleMap.reports',
     icon: ChartColumn,
     tone: 'magenta',
+    home: 'reportsHome',
     groups: [
       group(
         'financial',
@@ -252,6 +257,7 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
     title: 'moduleMap.catalogs',
     icon: Library,
     tone: 'lime',
+    home: 'catalogsHome',
     startGroup: true,
     groups: [
       group('currency', acc('Currencies CurrencyExchanges FinanceBooks')),
@@ -267,10 +273,9 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
 /** The subsystem a page belongs to, by route name; a subsystem's home belongs to it too. */
 export const MODULE_OF_ROUTE: ReadonlyMap<string, ModuleDefinition> = new Map(
   MODULE_MAP.flatMap((module) =>
-    [
-      ...(module.home ? [module.home] : []),
-      ...module.groups.flatMap((item) => item.pages),
-    ].map((name) => [name, module] as const),
+    [module.home, ...module.groups.flatMap((item) => item.pages)].map(
+      (name) => [name, module] as const,
+    ),
   ),
 );
 
@@ -376,7 +381,7 @@ export function arrangeModules(
                 : definition.key === 'catalogs' && items.length > OPEN_CATALOGS,
           };
         });
-    const home = module.home ? homes.get(module.home) : undefined;
+    const home = homes.get(module.home);
     const own = home ?? menuRoute(base, module.key, module.title);
     return [
       {
