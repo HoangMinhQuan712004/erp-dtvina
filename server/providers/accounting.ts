@@ -22,6 +22,7 @@ import {
   ACCOUNTING_SUBSYSTEM,
   ACCOUNTING_TONE,
 } from '../accounting/types.js';
+import { companyFramework } from '../accounting/financial/statutory.js';
 import {
   AccountingLedger,
   accountingLedgerToken,
@@ -580,7 +581,14 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       documents.useRules(ALLOCATION_TYPE, costCenterAllocationRules()),
       documents.useRules(TAX_CATEGORY_TYPE, taxCategoryRules()),
       documents.useRules(TAX_RULE_TYPE, taxRuleRules()),
-      documents.useRules(FINANCIAL_NOTE_TYPE, financialNoteRules()),
+      documents.useRules(
+        FINANCIAL_NOTE_TYPE,
+        financialNoteRules(() =>
+          companyFramework(
+            container.resolve(databaseManagerToken).connection(),
+          ),
+        ),
+      ),
       documents.useRules(LEDGER_MERGE_TYPE, ledgerMergeRules()),
       documents.useRules(JOURNAL_TEMPLATE_TYPE, journalTemplateRules()),
       documents.useRules(SUBSCRIPTION_PLAN, subscriptionPlanRules()),

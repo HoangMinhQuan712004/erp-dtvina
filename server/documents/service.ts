@@ -656,7 +656,9 @@ export class DocumentService {
    * `check_if_locked` (`model/document.py:1110`): a document whose submit or cancel waits in the submission queue is not saved, deleted,
    * cancelled or stepped by anyone else. One guard (`server/documents/submission-queue.ts`); returns the removal.
    */
-  useLockGuard(guard: (typeKey: string, id: string) => Promise<void>): () => void {
+  useLockGuard(
+    guard: (typeKey: string, id: string) => Promise<void>,
+  ): () => void {
     this.lockGuard = guard;
     return () => {
       if (this.lockGuard === guard) this.lockGuard = undefined;
@@ -2079,9 +2081,11 @@ export class DocumentService {
         searchable: ['number', 'referenceNo', 'code'].includes(name),
         ...(COMMON_REFS[name] ? { ref: COMMON_REFS[name] } : {}),
       }));
+    const offered = (await this.rules.get(type.key)?.offeredOptions?.()) ?? {};
     const business = (
       fields: Readonly<Record<string, DocumentFieldDefinition>>,
       groupOf?: ReadonlyMap<string, string>,
+      narrowed: Readonly<Record<string, readonly string[]>> = {},
     ) =>
       Object.entries(fields).map(([name, field]): DescribedField => ({
         name,
@@ -2098,7 +2102,15 @@ export class DocumentService {
         ...(field.max !== undefined ? { max: field.max } : {}),
         ...(field.catalog ? { catalog: field.catalog } : {}),
         ...(field.dynamicLink ? { dynamicLink: field.dynamicLink } : {}),
-        ...(field.options ? { options: field.options } : {}),
+        ...(field.options
+          ? {
+              options: narrowed[name]
+                ? field.options.filter((one) =>
+                    narrowed[name].includes(one.value),
+                  )
+                : field.options,
+            }
+          : {}),
         // A form holds every value as text, so a boolean's default is described as "true" or "false".
         ...(field.default !== undefined
           ? { default: String(field.default) }
@@ -2113,7 +2125,7 @@ export class DocumentService {
       statuses: type.kind === 'document' ? [...DOCUMENT_STATUSES] : [],
       fields: [
         ...common,
-        ...business(type.fields, type.groupOf).filter((field) =>
+        ...business(type.fields, type.groupOf, offered).filter((field) =>
           visible.has(field.name),
         ),
       ],
@@ -2917,7 +2929,12 @@ export class DocumentService {
         : (type.kind === 'document' ? input.number : input.code)?.trim() ||
           null;
     // Item Code naming: the code is the item's name and cannot be empty (`item.py:185`).
-    if (naming?.typed && namingSettings && naming.typed(namingSettings) && !typed)
+    if (
+      naming?.typed &&
+      namingSettings &&
+      naming.typed(namingSettings) &&
+      !typed
+    )
       throw new DocumentError('INVALID_VALUE', 'The code is required.', 'code');
     if (typed && typed.length > (type.kind === 'document' ? 64 : 100))
       throw new DocumentError(
@@ -2925,19 +2942,20 @@ export class DocumentService {
         `${numberField} is too long.`,
         numberField,
       );
-    const plan = numbering && keyed === null
-      ? typed
-        ? (amended
-            ? undefined
-            : await numbering.assertManualAllowed(type.key, numberField),
-          undefined)
-        : await numbering.plan(type.key, {
-            ...values,
-            unitId,
-            ownerId,
-            referenceNo: input.referenceNo ?? null,
-          })
-      : undefined;
+    const plan =
+      numbering && keyed === null
+        ? typed
+          ? (amended
+              ? undefined
+              : await numbering.assertManualAllowed(type.key, numberField),
+            undefined)
+          : await numbering.plan(type.key, {
+              ...values,
+              unitId,
+              ownerId,
+              referenceNo: input.referenceNo ?? null,
+            })
+        : undefined;
     const sourceScopes = new Map<string, Scope | false>();
     for (const source of sources)
       if (type.sources.includes(source.type) && !sourceScopes.has(source.type))
@@ -4718,8 +4736,9 @@ export class DocumentService {
     if (type.kind !== 'document') return { from: null, to: null };
     const key = docKey(type.key, id);
     const query = this.database.connection().query;
-    const side = (row: { recordId: string; number: string | null } | undefined) =>
-      row ? { id: row.recordId, number: row.number ?? '' } : null;
+    const side = (
+      row: { recordId: string; number: string | null } | undefined,
+    ) => (row ? { id: row.recordId, number: row.number ?? '' } : null);
     const own = await query
       .selectFrom('docRegistry')
       .select(['amendedFrom'])

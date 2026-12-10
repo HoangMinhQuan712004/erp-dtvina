@@ -347,7 +347,7 @@ export const printRoutes: AppApiRouteContribution<Application> =
             domain: 'print',
             message: 'Needs erp.print manage.',
           });
-        return context.json({ data: print().targets() });
+        return context.json({ data: await print().targets() });
       },
     );
 

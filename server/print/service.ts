@@ -56,6 +56,7 @@ import {
   resolvePrintLanguage,
   type PrintLanguage,
 } from './language.js';
+import { ofOtherFramework } from '../accounting/framework.js';
 import { REGIME_SEEDS, SEED_TEMPLATES, shippedTemplate } from './seeds.js';
 import { sheetWord } from './sheet-words.js';
 import { sampleData, tagPaths, COMMON_TAGS } from './tags.js';
@@ -122,6 +123,20 @@ export interface AuthorizationFor {
     principal: { type: string; id: string };
     subjects?: { type: string; id: string }[];
   }): AuthorizationContext;
+}
+
+/**
+ * A template of the circular the company does not keep its books under: a report of it, or one of the issued documents that exist
+ * once for each circular (the Phiếu thu/chi of Circular 99 and of 133 share the document type). It is neither listed nor picked.
+ */
+function otherRegime(
+  template: TemplateView,
+  framework: 'tt99' | 'tt133',
+): boolean {
+  if (template.targetKind === 'report')
+    return ofOtherFramework(template.targetKey, framework);
+  const seed = REGIME_SEEDS[template.id.replace(/^seed-/u, '')];
+  return seed !== undefined && seed !== framework;
 }
 
 /** What a report print needs of the report engine (`ReportRunService`, `seedTt99`, the row labels of the tree). */
@@ -315,10 +330,11 @@ export class PrintService {
   // ----------------------------------------------------------- targets
 
   /** The document types that can have a print (every registered document, not a catalog) and the reports. */
-  targets(): {
+  async targets(): Promise<{
     documents: readonly { key: string; titleKey: string; subsystem: string }[];
     reports: readonly { key: string; titleKey: string }[];
-  } {
+  }> {
+    const framework = await this.documentFramework();
     return {
       documents: this.deps.registry
         .list()
@@ -328,7 +344,9 @@ export class PrintService {
           titleKey: type.title,
           subsystem: type.subsystem,
         })),
-      reports: REPORT_TARGETS.map(({ key, titleKey }) => ({ key, titleKey })),
+      reports: REPORT_TARGETS.filter(
+        ({ key }) => !framework || !ofOtherFramework(key, framework),
+      ).map(({ key, titleKey }) => ({ key, titleKey })),
     };
   }
 
@@ -691,7 +709,11 @@ export class PrintService {
   ): Promise<TemplateView[]> {
     const manage = await this.can(actor, 'manage');
     if (!manage) await this.require(actor, 'print');
-    return this.rows({ ...filter, activeOnly: !manage });
+    const framework = await this.documentFramework();
+    const rows = await this.rows({ ...filter, activeOnly: !manage });
+    return framework
+      ? rows.filter((template) => !otherRegime(template, framework))
+      : rows;
   }
 
   async get(actor: PrintActor, id: string): Promise<TemplateView> {
@@ -1483,14 +1505,7 @@ export class PrintService {
   ): TemplateView | undefined {
     const active = templates.filter(
       (template) =>
-        template.active &&
-        // An issued template of the other regime is not offered (the Phiếu thu/chi of Circular 99 and of 133 share the document type).
-        !(
-          framework &&
-          template.targetKind === 'document' &&
-          REGIME_SEEDS[template.id.replace(/^seed-/u, '')] &&
-          REGIME_SEEDS[template.id.replace(/^seed-/u, '')] !== framework
-        ),
+        template.active && !(framework && otherRegime(template, framework)),
     );
     const applies = (template: TemplateView): boolean => {
       if (!template.whenField) return true;

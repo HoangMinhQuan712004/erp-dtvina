@@ -7,13 +7,18 @@ import type {
   DocumentRules,
 } from '../../documents/rules.js';
 import { AccountingError } from '../errors.js';
-import { accountingFramework, isStatementBasis } from '../framework.js';
+import {
+  accountingFramework,
+  isStatementBasis,
+  type AccountingFramework,
+} from '../framework.js';
 import { readCompanyRow, text } from '../records.js';
 import { ACCOUNTING_SUBSYSTEM } from '../types.js';
 import {
   interimNoteQuarter,
   NOTE_FORM_KEYS,
   noteFormOfBasis,
+  noteFrameworkOf,
   type NoteFormKey,
 } from './note-types.js';
 
@@ -62,8 +67,19 @@ const SET_BY_SERVICE = [
 ] as const;
 const FIXED = ['fiscalYear', 'noteForm', 'name'] as const;
 
-export function financialNoteRules(): DocumentRules {
+export function financialNoteRules(
+  companyFramework: () => Promise<AccountingFramework>,
+): DocumentRules {
   return {
+    // The company's circular only: a Circular 99 company is not offered the forms of Circular 133, and the other way round.
+    offeredOptions: async () => {
+      const framework = await companyFramework();
+      return {
+        noteForm: NOTE_FORM_KEYS.filter(
+          (key) => noteFrameworkOf(key) === framework,
+        ),
+      };
+    },
     beforeCreate: async ({ tx }: DocumentRuleContext, values) => {
       for (const name of SET_BY_SERVICE) delete values[name];
       const year = await tx.query
