@@ -9,25 +9,29 @@ cách sắp xếp và gộp". Tài liệu này đi theo năm bước: người d
 - erp2 là ERP, không phải phần mềm riêng cho kế toán.
 - Menu hai lớp. Lớp ngoài chỉ có phân hệ; lớp trong là cột menu của phân hệ.
 - Thiết lập của phân hệ nào thì nằm trong phân hệ đó. Cài đặt hệ thống chỉ giữ phần dùng chung và phần kỹ thuật.
-- MISA chỉ là nguồn cho cách đặt tên và cách làm màn danh sách, màn chứng từ. Không lấy cây phân hệ của MISA.
+- Nhóm gì, đặt ở đâu thì **bám ERPNext và MISA** (chủ, 2026-12-10: "mục tiêu là nhóm và để nó ở chỗ mới hợp lý hơn,
+  bạn nên tham khảo và bám vào erpnext và misa"). ERPNext cho cây phân hệ, các nhóm trong cột và chỗ đặt từng trang
+  (đọc thẳng tệp sidebar trong mã nguồn). MISA cho tên tiếng Việt và cách gộp quen với kế toán Việt (Tổng hợp, Thu nợ,
+  Số dư ban đầu). Chỗ hai bên khác nhau thì lấy ERPNext, trừ tên gọi. Odoo, Business Central và các nguồn khác chỉ để
+  đối chứng.
 
 ## 1. Người dùng và việc của họ
 
 Tần suất: **N** hằng ngày, **T** hằng tuần, **Th** cuối tháng, **Nă** cuối năm hoặc giữa niên độ, **K** khi khởi tạo hoặc
 lâu lâu mới sửa, **H** hiếm (sửa lỗi, kỹ thuật).
 
-| Vai trò                  | Việc chính (tần suất)                                                                                                                                               | Phân hệ chính      |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| Nhân viên bán hàng       | Lập hoá đơn bán (N); tra khách hàng, mặt hàng, bảng giá (N); xem khách còn nợ bao nhiêu (N); nhắc nợ (T)                                                           | Bán hàng           |
-| Nhân viên mua hàng       | Lập hoá đơn mua (N); tra nhà cung cấp, mặt hàng (N); xem còn nợ nhà cung cấp (T)                                                                                    | Mua hàng           |
-| Thủ kho                  | Tra mặt hàng, kho (N); sau này phiếu nhập, xuất, chuyển, kiểm kê                                                                                                   | Kho                |
-| Thủ quỹ                  | Lập phiếu thu, phiếu chi (N); xem tồn quỹ (N)                                                                                                                       | Kế toán (Tiền)     |
-| Kế toán ngân hàng        | Nhập sao kê, giao dịch ngân hàng (N); đối chiếu ngân hàng (T, Th)                                                                                                   | Kế toán (Tiền)     |
-| Kế toán công nợ          | Thu tiền, trả tiền theo hoá đơn (N); đối trừ công nợ (N, T); tuổi nợ (T); sổ chi tiết, tổng hợp công nợ (Th)                                                       | Kế toán, Bán, Mua  |
-| Kế toán tổng hợp         | Phiếu kế toán (N); phân bổ chi phí, khấu hao, đánh giá lại tỷ giá (Th); kết chuyển, khoá sổ (Th); sổ cái, cân đối phát sinh (Th); tờ khai GTGT (Th hoặc quý) | Kế toán            |
-| Kế toán trưởng           | Duyệt chứng từ (N, trong Hộp thư); báo cáo tài chính (Nă, giữa niên độ); sổ sách (Th); năm tài chính, thiết lập kế toán (K)                                     | Kế toán, Hộp thư   |
-| Giám đốc                 | Duyệt (N); tổng quan tiền, công nợ, kết quả kinh doanh (T); báo cáo quản trị (Th)                                                                                  | Trang chủ, Kế toán |
-| Quản trị hệ thống        | Người dùng, vai trò, tổ chức (K); quy trình duyệt, đánh số, mẫu in, thông báo (K); AI, plugin, hạ tầng (H)                                                        | Cài đặt            |
+| Vai trò            | Việc chính (tần suất)                                                                                                                                        | Phân hệ chính      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ |
+| Nhân viên bán hàng | Lập hoá đơn bán (N); tra khách hàng, mặt hàng, bảng giá (N); xem khách còn nợ bao nhiêu (N); nhắc nợ (T)                                                     | Bán hàng           |
+| Nhân viên mua hàng | Lập hoá đơn mua (N); tra nhà cung cấp, mặt hàng (N); xem còn nợ nhà cung cấp (T)                                                                             | Mua hàng           |
+| Thủ kho            | Tra mặt hàng, kho (N); sau này phiếu nhập, xuất, chuyển, kiểm kê                                                                                             | Kho                |
+| Thủ quỹ            | Lập phiếu thu, phiếu chi (N); xem tồn quỹ (N)                                                                                                                | Kế toán (Tiền)     |
+| Kế toán ngân hàng  | Nhập sao kê, giao dịch ngân hàng (N); đối chiếu ngân hàng (T, Th)                                                                                            | Kế toán (Tiền)     |
+| Kế toán công nợ    | Thu tiền, trả tiền theo hoá đơn (N); đối trừ công nợ (N, T); tuổi nợ (T); sổ chi tiết, tổng hợp công nợ (Th)                                                 | Kế toán, Bán, Mua  |
+| Kế toán tổng hợp   | Phiếu kế toán (N); phân bổ chi phí, khấu hao, đánh giá lại tỷ giá (Th); kết chuyển, khoá sổ (Th); sổ cái, cân đối phát sinh (Th); tờ khai GTGT (Th hoặc quý) | Kế toán            |
+| Kế toán trưởng     | Duyệt chứng từ (N, trong Hộp thư); báo cáo tài chính (Nă, giữa niên độ); sổ sách (Th); năm tài chính, thiết lập kế toán (K)                                  | Kế toán, Hộp thư   |
+| Giám đốc           | Duyệt (N); tổng quan tiền, công nợ, kết quả kinh doanh (T); báo cáo quản trị (Th)                                                                            | Trang chủ, Kế toán |
+| Quản trị hệ thống  | Người dùng, vai trò, tổ chức (K); quy trình duyệt, đánh số, mẫu in, thông báo (K); AI, plugin, hạ tầng (H)                                                   | Cài đặt            |
 
 Nhận xét rút ra:
 
@@ -138,42 +142,94 @@ Business Central, Zoho Books, NetSuite, MISA, Linear, Stripe. Những điều đ
 5. Việc cuối kỳ là việc làm của kế toán, gọi đúng tên việc, không nằm trong thiết lập.
 6. Menu lọc theo quyền; nhóm rỗng và phân hệ rỗng không hiện.
 
+### Bám ERPNext và MISA: đã đọc gì, lấy gì
+
+ERPNext, đọc trong `erpnext/*/sidebar/*/*.json` và `erpnext/workspace_sidebar/*.json`:
+
+| Phân hệ ERPNext | Mục phẳng                                                                                                          | Nhóm gập                                   |
+| --------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------ |
+| Accounts        | Dashboard, Chart of Accounts, Sales Invoice, Purchase Invoice, Payment Entry, Journal Entry                        | Reports, Banking, Taxes, Budgeting, Setup  |
+| Buying          | Dashboard, Supplier, Material Request, RFQ, Supplier Quotation, Purchase Order, Purchase Receipt, Purchase Invoice | Reports, Items, Setup                      |
+| Selling         | Dashboard, Customer, Quotation, Sales Order, Delivery Note, Sales Invoice                                          | Reports, Items, POS, Setup                 |
+| Stock           | Dashboard, Item, Warehouse, Material Request, Stock Entry, Stock Reconciliation, Purchase Receipt, Delivery Note   | Reports, Tools, Serial & Batch, Setup      |
+| Assets          | Dashboard, Asset, Depreciation Schedule, Asset Movement, Fixed Asset Register                                      | Reports, Value Changes, Maintenance, Setup |
+
+- Thứ tự phân hệ trên trang chủ ERPNext: Accounting, Buying, Selling, Stock, Assets, rồi Manufacturing, Projects…;
+  ERPNext Settings ở cuối.
+- Nhóm Setup của từng phân hệ gộp **cả danh mục phân loại lẫn trang Settings**: Accounts Setup có Company, Fiscal Year,
+  Chart of Cost Centers, Accounting Dimension, Mode of Payment, Payment Terms Template, Currency Exchange, Accounts
+  Settings; Selling Setup có Customer Group, Territory, Sales Person, Selling Settings. Không có nhóm "Danh mục" riêng.
+- Danh mục chính của phân hệ đứng phẳng (Customer, Supplier, Item, Warehouse, Asset). Mặt hàng có ở ba phân hệ; Sales
+  Invoice có ở cả Accounts và Selling; Purchase Invoice ở cả Accounts và Buying; Purchase Receipt ở Buying và Stock.
+- Không có nhóm "Cuối kỳ". Payment Reconciliation, Period Closing Voucher, Exchange Rate Revaluation nằm ở trang chủ
+  Accounting và workspace Invoicing, không phải một chuỗi trong cột.
+- Phân bổ trung tâm chi phí (Cost Center Allocation) nằm trong Budgeting.
+
+MISA, từ [tham-khao-misa.md](tham-khao-misa.md):
+
+- Phân hệ: Tiền mặt, Tiền gửi, Mua hàng, Bán hàng, Quản lý hoá đơn, Kho, Công cụ dụng cụ, Tài sản cố định, Tiền lương,
+  Thuế, Giá thành, Tổng hợp, Ngân sách, Báo cáo, Danh mục, Số dư ban đầu. Mua đứng trước Bán; Tài sản cố định là phân hệ
+  riêng; **Tổng hợp** gom việc kế toán chung và cuối kỳ (chứng từ nghiệp vụ khác, phân bổ, đánh giá lại ngoại tệ, kết
+  chuyển lãi lỗ, khoá sổ).
+- Bán hàng có Trả lại hàng bán, **Thu nợ**; Mua hàng có Trả lại hàng mua. Đối trừ chứng từ nằm trong Tiện ích của Bán
+  hàng và Mua hàng. Khách hàng, Hàng hoá dịch vụ có ở cả Bán và Mua.
+- Menu bánh răng gom Quản lý danh mục, Nhập số dư ban đầu, Công ty của bạn, Thiết lập vào **một chỗ**.
+
+Hai bên cùng làm, erp2 lấy: Tài sản là phân hệ riêng; Mua, Bán, Kho, Tài sản theo thứ tự đó; danh mục phân loại và
+thiết lập ở chung một chỗ; danh mục chính đứng phẳng; hoá đơn và mặt hàng hiện ở mọi phân hệ cần. Hai bên khác nhau:
+Tiền và Thuế (MISA tách phân hệ, ERPNext để nhóm trong Accounts) lấy ERPNext; Đối trừ chứng từ (MISA ở Bán và Mua,
+ERPNext ở phía kế toán) lấy ERPNext, vì erp2 làm kế toán theo ERPNext; việc cuối kỳ lấy tên và cách gom **Tổng hợp** của
+MISA, vì ERPNext không có nhóm nào cho chúng trong cột.
+
 ## 4. Luật sắp xếp và gộp
 
-**L1. Lớp ngoài.** Ba ô cố định ở đầu (Tìm kiếm, Hộp thư, Trang chủ), một vạch, rồi các phân hệ theo dòng chảy kinh
-doanh: **Bán hàng, Mua hàng, Kho, Kế toán**; sau này Sản xuất, Nhân sự, Dự án chen vào đúng chỗ. Cài đặt hệ thống ở cuối
-thanh. Bỏ sáu ô Quỹ và ngân hàng, Tài sản cố định, Thuế, Tổng hợp, Ngân sách, Báo cáo và ô Danh mục. Phân hệ gọi là
-**"Kế toán"** ở mọi chỗ (thanh, cột, breadcrumb), không dùng hai tên.
+**L1. Lớp ngoài.** Ba ô cố định ở đầu (Tìm kiếm, Hộp thư, Trang chủ), một vạch, rồi các phân hệ
+theo thứ tự trang chủ ERPNext: **Kế toán, Mua hàng, Bán hàng, Kho, Tài sản**; sau này Sản xuất, Dự án, Nhân sự chen vào
+đúng chỗ ERPNext đặt chúng. Mua trước Bán, Tài sản sau Kho là chỗ ERPNext và MISA cùng làm. Cài đặt hệ thống ở cuối
+thanh. Bỏ các ô Quỹ và ngân hàng, Thuế, Tổng hợp, Ngân sách, Báo cáo, Danh mục; Tài sản cố định giữ ô riêng, đổi tên
+thành **Tài sản**. Phân hệ gọi là **"Kế toán"** ở mọi chỗ (thanh, cột, breadcrumb), không dùng hai tên. Công cụ dụng cụ
+(MISA có) chỉ thêm vào Tài sản khi làm, không dựng trước.
 
 **L2. Khuôn cột, giống nhau ở mọi phân hệ.** Theo thứ tự:
 
 1. Tổng quan (trang chủ phân hệ: số liệu, sơ đồ quy trình, và **lối vào đủ mọi trang** của phân hệ).
-2. Mục phẳng: việc hằng ngày và hằng tuần theo dòng chảy, 3 đến 7 mục, rồi 1 đến 2 danh mục chính (Khách hàng, Mặt hàng).
-3. Nhóm chuyên đề (gập), chỉ phân hệ lớn mới có. Kế toán có: Ngân hàng, Thuế, Tài sản, Cuối kỳ, Ngân sách. Mỗi nhóm chứa
-   việc của chuyên đề đó **và danh mục riêng của nó** (tài khoản ngân hàng nằm trong Ngân hàng, mẫu thuế nằm trong Thuế).
+2. Mục phẳng, như ERPNext: danh mục chính của phân hệ trước (Nhà cung cấp, Khách hàng, Mặt hàng, Tài sản cố định), rồi
+   chứng từ hằng ngày theo dòng chảy. Riêng Kế toán theo đúng ERPNext Accounts: Hệ thống tài khoản, Hoá đơn bán, Hoá đơn
+   mua, Thu, chi tiền, Phiếu kế toán.
+3. Nhóm chuyên đề (gập), lấy tên nhóm của ERPNext, gọi bằng tiếng Việt: Kế toán có Ngân hàng, Thuế, Tổng hợp, Ngân sách;
+   Bán hàng có Mặt hàng, Thuê bao; Mua hàng có Mặt hàng; Tài sản có Thay đổi giá trị, Bảo trì. Mỗi nhóm chứa việc của
+   chuyên đề đó **và danh mục riêng của nó** (tài khoản ngân hàng nằm trong Ngân hàng, mẫu thuế nằm trong Thuế), như
+   Banking và Taxes của ERPNext.
 4. Báo cáo (gập): tối đa 6 báo cáo hay xem của phân hệ, dòng cuối "Tất cả báo cáo" mở trang báo cáo đã lọc theo phân hệ.
-5. Danh mục (gập): danh mục lâu lâu mới sửa không thuộc chuyên đề nào.
-6. Thiết lập, đứng cuối: trang thiết lập của phân hệ, Số dư ban đầu, và với Kế toán thêm nhóm công cụ sửa sổ.
+5. Thiết lập (gập), đứng cuối, như nhóm Setup của ERPNext và menu bánh răng của MISA: đầu nhóm là trang thiết lập của
+   phân hệ (Kế toán thêm Số dư ban đầu); dưới vạch "Danh mục" là danh mục phân loại lâu lâu mới sửa; Kế toán thêm vạch
+   "Công cụ sửa sổ". Không còn nhóm "Danh mục" riêng.
 
 Đích: vừa mở thấy **không quá 13 dòng**. Nhóm nào chỉ có một mục thì không làm nhóm, mục đó đứng phẳng.
 
 **L3. Tần suất quyết định chỗ, nghĩa quyết định nhóm.** Hằng ngày hoặc hằng tuần: phẳng. Cuối tháng, cuối năm: nhóm
-chuyên đề hoặc Báo cáo. Khởi tạo: Danh mục hoặc Thiết lập. Hiếm, kỹ thuật: Thiết lập › Công cụ sửa sổ, và Ctrl K. Không
+chuyên đề hoặc Báo cáo. Khởi tạo: Thiết lập (vạch Danh mục). Hiếm, kỹ thuật: Thiết lập › Công cụ sửa sổ, và Ctrl K. Không
 bao giờ đưa một trang vào nhóm sai nghĩa chỉ để cột ngắn lại (bản mockup trước đưa Yêu cầu thanh toán vào "Tiện ích" là
 sai luật này).
 
 **L4. Thứ dùng chung: một màn, nhiều lối vào.** Mỗi thứ có đúng một phân hệ chủ:
 
-| Thứ                                          | Phân hệ chủ | Có lối vào ở                                   |
-| -------------------------------------------- | ----------- | ---------------------------------------------- |
-| Khách hàng                                   | Bán hàng    | Bán hàng (phẳng), Kế toán (Danh mục)           |
-| Nhà cung cấp                                 | Mua hàng    | Mua hàng (phẳng), Kế toán (Danh mục)           |
-| Mặt hàng                                     | Kho         | Kho, Bán hàng, Mua hàng (phẳng cả ba)          |
-| Nhóm hàng, Đơn vị tính                       | Kho         | Kho (Danh mục); Nhóm hàng thêm ở Bán, Mua      |
-| Điều khoản thanh toán                        | Kế toán     | Kế toán, Bán hàng, Mua hàng (Danh mục)         |
-| Thu tiền khách hàng, Trả tiền nhà cung cấp   | Kế toán     | Bán hàng, Mua hàng (phẳng, danh sách lọc sẵn)  |
-| Báo cáo công nợ (tuổi nợ, sổ chi tiết)       | Kế toán     | Bán hàng (phải thu), Mua hàng (phải trả)       |
-| Công ty                                      | Cài đặt     | Cài đặt (Công ty và con người), Kế toán (Thiết lập) |
+| Thứ                                    | Phân hệ chủ | Có lối vào ở                                                       |
+| -------------------------------------- | ----------- | ------------------------------------------------------------------ |
+| Khách hàng                             | Bán hàng    | Bán hàng (phẳng)                                                   |
+| Nhà cung cấp                           | Mua hàng    | Mua hàng (phẳng)                                                   |
+| Mặt hàng                               | Kho         | Kho (phẳng), Bán hàng và Mua hàng (nhóm Mặt hàng)                  |
+| Nhóm hàng                              | Kho         | Kho (Thiết lập), Mua hàng (nhóm Mặt hàng)                          |
+| Hoá đơn bán                            | Bán hàng    | Bán hàng, Kế toán (phẳng cả hai)                                   |
+| Hoá đơn mua                            | Mua hàng    | Mua hàng, Kế toán (phẳng cả hai)                                   |
+| Thu nợ                                 | Kế toán     | Bán hàng (phẳng): trang Thu, chi tiền lọc sẵn phiếu thu khách hàng |
+| Điều khoản thanh toán                  | Kế toán     | Kế toán (Thiết lập)                                                |
+| Báo cáo công nợ (tuổi nợ, sổ chi tiết) | Kế toán     | Bán hàng (phải thu), Mua hàng (phải trả)                           |
+| Công ty                                | Cài đặt     | Cài đặt (Công ty và con người), Kế toán (Thiết lập)                |
+
+Bảng này theo đúng chỗ ERPNext lặp: Khách hàng và Nhà cung cấp không có trong cột Accounts nên không lặp ở Kế toán (mở từ
+hoá đơn, hoặc Ctrl K); Payment Terms Template chỉ nằm trong Accounts Setup. "Thu nợ" lấy từ Bán hàng của MISA. "Trả tiền
+nhà cung cấp" bỏ, vì Mua hàng của cả ERPNext lẫn MISA đều không có.
 
 Mở từ phân hệ nào thì thanh tô sáng phân hệ đó, cột là cột của phân hệ đó, breadcrumb ghi phân hệ đó (như ERPNext). Mở
 từ Ctrl K, thông báo, liên kết trong chứng từ thì về phân hệ chủ. Đường dẫn URL, route id và quyền trang giữ nguyên.
@@ -187,9 +243,10 @@ chung cho mọi phân hệ; Thiết lập theo phân hệ (lối tắt, như tra
 thiết lập vẫn giữ đường dẫn dưới `/settings`; chỉ chỗ hiện trong menu đổi. AGENTS.md đang ghi mọi màn quản trị chỉ nằm
 trong System settings: khi làm phải ghi ngoại lệ do chủ ra lệnh vào `.agents/rules/shell.md`.
 
-**L7. Cuối kỳ là một chuỗi.** Nhóm "Cuối kỳ" của Kế toán xếp đúng thứ tự làm: Chạy phân bổ, Đánh giá lại tỷ giá, Kết
-chuyển cuối kỳ, Khoá sổ. Khoá sổ chuyển từ Cài đặt sang đây. Công cụ đối trừ phụ (Bỏ đối trừ, Đối trừ tự động) và lặp
-lại tự động đứng sau, dưới vạch "Công cụ".
+**L7. Tổng hợp.** Nhóm "Tổng hợp" của Kế toán lấy tên và cách gom của phân hệ Tổng hợp trong MISA. Trên cùng là đối trừ
+(Đối trừ chứng từ, Bỏ đối trừ, Đối trừ tự động) và Lặp lại tự động; dưới vạch "Cuối kỳ" là chuỗi xếp đúng thứ tự làm:
+Chạy phân bổ, Đánh giá lại tỷ giá, Kết chuyển cuối kỳ, Khoá sổ. Khoá sổ chuyển từ Cài đặt sang đây. Phiếu kế toán vẫn
+đứng phẳng như Journal Entry của ERPNext, dù MISA để chứng từ nghiệp vụ khác trong Tổng hợp.
 
 **L8. Quyền.** Mục không được mở thì không hiện; nhóm rỗng không hiện; phân hệ rỗng không có ô trên thanh. Người chỉ có
 một phân hệ đăng nhập xong vào thẳng Tổng quan của phân hệ đó.
@@ -203,76 +260,86 @@ dưới (luật Phone navigation hiện hành, đúng cách ERPNext làm).
 
 ## 5. Cột menu từng phân hệ theo luật
 
-Dấu ▸ là nhóm gập. Số trong ngoặc là số dòng thấy khi vừa mở.
+Dấu ▸ là nhóm gập. Số trong ngoặc là số dòng thấy khi vừa mở. Trong ngoặc sau tên nhóm là nhóm tương ứng bên ERPNext hoặc MISA.
 
-**Bán hàng (11):** Tổng quan; Hoá đơn bán; Trả lại hàng bán; Thu tiền khách hàng; Phiếu nhắc nợ; Khách hàng; Mặt hàng;
-▸ Thuê bao (Thuê bao, Chạy thuê bao, Gói thuê bao); ▸ Báo cáo (Tuổi nợ phải thu, Sổ chi tiết công nợ khách hàng, Tổng hợp
-công nợ phải thu, Tất cả báo cáo); ▸ Danh mục (Bảng giá, Nhóm khách hàng, Nhóm hàng, Khu vực, Phân khúc thị trường,
-Ngành, Loại nhắc nợ, Điều khoản thanh toán); Thiết lập bán hàng.
-
-**Mua hàng (9):** Tổng quan; Hoá đơn mua; Trả lại hàng mua; Trả tiền nhà cung cấp; Nhà cung cấp; Mặt hàng; ▸ Báo cáo
-(Tuổi nợ phải trả, Sổ chi tiết công nợ nhà cung cấp, Tổng hợp công nợ phải trả, Tất cả báo cáo); ▸ Danh mục (Nhóm nhà
-cung cấp, Nhóm hàng, Điều khoản thanh toán); Thiết lập mua hàng.
-
-**Kho (5):** Tổng quan; Mặt hàng; Kho; ▸ Danh mục (Nhóm hàng, Đơn vị tính, Nhóm đơn vị tính); Thiết lập kho. Phiếu nhập,
-xuất, chuyển kho, kiểm kê, thẻ kho vào đây khi làm (lộ trình), không dựng trước.
-
-**Kế toán (13):**
+**Kế toán (12)**, theo ERPNext Accounts:
 
 - Tổng quan
-- Thu, chi tiền; Đối trừ chứng từ; Phiếu kế toán; Hệ thống tài khoản
-- ▸ Ngân hàng: Giao dịch ngân hàng, Nhập sao kê, Đối chiếu ngân hàng, Ngày tiền về, Yêu cầu thanh toán, Bảo lãnh ngân
-  hàng; vạch Danh mục: Tài khoản ngân hàng, Ngân hàng, Hình thức thanh toán, Luật giao dịch ngân hàng, Loại tài khoản
+- Hệ thống tài khoản; Hoá đơn bán; Hoá đơn mua; Thu, chi tiền; Phiếu kế toán (đúng sáu mục phẳng của Accounts)
+- ▸ Ngân hàng (Banking; MISA Tiền gửi): Giao dịch ngân hàng, Nhập sao kê, Đối chiếu ngân hàng, Ngày tiền về, Yêu cầu
+  thanh toán, Bảo lãnh ngân hàng; vạch Danh mục: Tài khoản ngân hàng, Ngân hàng, Luật giao dịch ngân hàng, Loại tài khoản
   ngân hàng, Phân loại tài khoản ngân hàng, Số dư theo sao kê
-- ▸ Thuế: Tờ khai thuế GTGT, Bảng kê hoá đơn theo thuế suất; vạch Danh mục: Mẫu thuế bán hàng, Mẫu thuế mua hàng, Mẫu
-  thuế theo mặt hàng, Nhóm thuế, Luật thuế
-- ▸ Tài sản: Tài sản cố định, Điều chuyển tài sản, Đánh giá lại tài sản, Sửa chữa tài sản, Vốn hoá tài sản, Bảo trì tài
-  sản, Nhật ký bảo trì, Phân ca khấu hao; vạch Danh mục: Nhóm tài sản, Vị trí, Hệ số ca, Đội bảo trì
-- ▸ Cuối kỳ: Chạy phân bổ, Đánh giá lại tỷ giá, Kết chuyển cuối kỳ, Khoá sổ; vạch Công cụ: Bỏ đối trừ, Đối trừ tự động,
-  Lặp lại tự động, Phân bổ trung tâm chi phí
-- ▸ Ngân sách: Ngân sách, Ngân sách và thực tế
-- ▸ Báo cáo: các mẫu B01, B02, B03, B09 của chế độ công ty, Sổ nhật ký chung, Sổ chi tiết các tài khoản, Bảng cân đối số
-  phát sinh, Tất cả báo cáo
-- ▸ Danh mục: Nhóm tài khoản, Trung tâm chi phí, Dự án, Chiều kế toán, Bộ lọc chiều kế toán, Mẫu bút toán, Năm tài chính,
-  Kỳ kế toán, Tiền tệ, Tỷ giá, Sổ tài chính, Điều khoản thanh toán, Mẫu điều khoản thanh toán, Khách hàng, Nhà cung cấp
-- Thiết lập kế toán (các tab Công ty, Thiết lập, Nạp hệ thống tài khoản, Tỷ giá, Email báo cáo); Số dư ban đầu (hiện là
-  Công nợ đầu kỳ); ▸ Công cụ sửa sổ (Ghi lại sổ cái, Ghi lại sổ công nợ, Gộp tài khoản, Hàng đợi duyệt phiếu)
+- ▸ Thuế (Taxes; MISA Thuế): Tờ khai thuế GTGT, Bảng kê hoá đơn theo thuế suất; vạch Danh mục: Mẫu thuế bán hàng, Mẫu thuế
+  mua hàng, Mẫu thuế theo mặt hàng, Nhóm thuế, Luật thuế
+- ▸ Tổng hợp (MISA Tổng hợp): Đối trừ chứng từ, Bỏ đối trừ, Đối trừ tự động, Lặp lại tự động; vạch Cuối kỳ: Chạy phân bổ,
+  Đánh giá lại tỷ giá, Kết chuyển cuối kỳ, Khoá sổ
+- ▸ Ngân sách (Budgeting): Ngân sách, Phân bổ trung tâm chi phí, Ngân sách và thực tế
+- ▸ Báo cáo (Reports): các mẫu B01, B02, B03, B09 của chế độ công ty, Sổ nhật ký chung, Sổ chi tiết các tài khoản, Bảng cân
+  đối số phát sinh, Tất cả báo cáo
+- ▸ Thiết lập (Setup; MISA menu bánh răng): Thiết lập kế toán (các tab Công ty, Thiết lập, Nạp hệ thống tài khoản, Tỷ giá,
+  Email báo cáo), Số dư ban đầu (hiện là Công nợ đầu kỳ); vạch Danh mục: Năm tài chính, Kỳ kế toán, Trung tâm chi phí, Dự
+  án, Chiều kế toán, Bộ lọc chiều kế toán, Nhóm tài khoản, Sổ tài chính, Mẫu bút toán, Hình thức thanh toán, Điều khoản
+  thanh toán, Mẫu điều khoản thanh toán, Tiền tệ, Tỷ giá; vạch Công cụ sửa sổ: Ghi lại sổ cái, Ghi lại sổ công nợ, Gộp
+  tài khoản, Hàng đợi duyệt phiếu
 
-Vừa mở thấy: Tổng quan, 4 mục phẳng, 7 nhóm (Ngân hàng, Thuế, Tài sản, Cuối kỳ, Ngân sách, Báo cáo, Danh mục), Thiết lập
-kế toán, Số dư ban đầu, Công cụ sửa sổ = 15. Để về 13: Số dư ban đầu và Công cụ sửa sổ vào chung một nhóm ▸ Thiết lập
-(Thiết lập kế toán, Số dư ban đầu, Công cụ sửa sổ). Kết quả: **13 dòng**.
+Vừa mở: Tổng quan, 5 mục phẳng, 6 nhóm = **12 dòng**. Tài sản ra phân hệ riêng nên cột ngắn hơn bản trước một dòng dù
+thêm hai hoá đơn.
 
-**Cài đặt hệ thống:** Tổng quan; Công ty và con người (Công ty, Tổ chức, Người dùng, Vai trò); Dùng chung (Quy trình
-duyệt, Tác vụ định kỳ, Đánh số chứng từ, Mẫu in, Thông báo, Nhập và xuất Excel, Nhật ký, Thiết lập hệ thống); Thiết lập
-theo phân hệ (Bán hàng, Mua hàng, Kho, Kế toán); ▸ Kỹ thuật (Agent, Dịch vụ mô hình, Runner, Skill, Mức sử dụng, Xác thực,
-API key, Việc nền, Lưu trữ tệp, Cơ sở dữ liệu, Plugin). Đầu thư, Tiêu đề in, Điều khoản và điều kiện về Mẫu in; Ngôn ngữ,
-Quốc gia về Thiết lập hệ thống. "Cài đặt chung" không còn: phần Hệ thống thành Thiết lập hệ thống, ba phần còn lại về ba
-phân hệ.
+**Mua hàng (7)**, theo ERPNext Buying: Tổng quan; Nhà cung cấp; Hoá đơn mua; Trả lại hàng mua (MISA); ▸ Mặt hàng (Items:
+Mặt hàng, Nhóm hàng); ▸ Báo cáo (Tuổi nợ phải trả, Sổ chi tiết công nợ nhà cung cấp, Tổng hợp công nợ phải trả, Tất cả
+báo cáo); ▸ Thiết lập (Thiết lập mua hàng; vạch Danh mục: Nhóm nhà cung cấp). Lộ trình theo ERPNext: Đơn mua hàng, Phiếu
+nhập mua chen giữa Nhà cung cấp và Hoá đơn mua.
+
+**Bán hàng (10)**, theo ERPNext Selling: Tổng quan; Khách hàng; Hoá đơn bán; Trả lại hàng bán (MISA); Thu nợ (MISA, trang
+Thu, chi tiền lọc sẵn); Phiếu nhắc nợ; ▸ Mặt hàng (Items: Mặt hàng, Bảng giá); ▸ Thuê bao (Thuê bao, Chạy thuê bao, Gói
+thuê bao); ▸ Báo cáo (Tuổi nợ phải thu, Sổ chi tiết công nợ khách hàng, Tổng hợp công nợ phải thu, Tất cả báo cáo);
+▸ Thiết lập (Thiết lập bán hàng; vạch Danh mục: Nhóm khách hàng, Khu vực, Phân khúc thị trường, Ngành, Loại nhắc nợ). Lộ
+trình: Báo giá, Đơn hàng bán, Phiếu giao hàng chen giữa Khách hàng và Hoá đơn bán.
+
+**Kho (4)**, theo ERPNext Stock: Tổng quan; Mặt hàng; Kho; ▸ Thiết lập (Thiết lập kho; vạch Danh mục: Nhóm hàng, Đơn vị tính, Nhóm
+đơn vị tính). Phiếu nhập, xuất, chuyển kho, kiểm kê, thẻ kho đứng phẳng sau Kho khi làm (lộ trình), không dựng
+trước.
+
+**Tài sản (8)**, theo ERPNext Assets và phân hệ Tài sản cố định của MISA: Tổng quan; Tài sản cố định; Điều chuyển tài sản;
+Phân ca khấu hao; ▸ Thay đổi giá trị (Value Changes: Đánh giá lại tài sản, Vốn hoá tài sản); ▸ Bảo trì (Maintenance: Bảo
+trì tài sản, Nhật ký bảo trì, Sửa chữa tài sản, Đội bảo trì); ▸ Báo cáo (Sổ tài sản cố định, Sổ khấu hao tài sản, Khấu
+hao và số dư tài sản, Tất cả báo cáo); ▸ Thiết lập (Nhóm tài sản, Vị trí, Hệ số ca). Hạch toán tài sản
+vẫn ra Sổ cái của Kế toán như hiện nay; chỉ chỗ trong menu đổi.
+
+**Cài đặt hệ thống**, theo phân hệ Setup của ERPNext (Company, Users; Organization, Access, Printing, Email, Data,
+Integrations, Settings) và menu bánh răng MISA: Tổng quan; Công ty và con người (Công ty, Tổ chức, Người dùng, Vai trò);
+Dùng chung (Quy trình duyệt, Tác vụ định kỳ, Đánh số chứng từ, Mẫu in, Thông báo, Nhập và xuất Excel, Nhật ký, Thiết lập
+hệ thống); Thiết lập theo phân hệ (Kế toán, Mua hàng, Bán hàng, Kho, Tài sản; như trang ERPNext Settings); ▸ Kỹ thuật
+(Agent, Dịch vụ mô hình, Runner, Skill, Mức sử dụng, Xác thực, API key, Việc nền, Lưu trữ tệp, Cơ sở dữ liệu, Plugin).
+Đầu thư, Tiêu đề in, Điều khoản và điều kiện về Mẫu in; Ngôn ngữ, Quốc gia về Thiết lập hệ thống. "Cài đặt chung" không
+còn: phần Hệ thống thành Thiết lập hệ thống, ba phần còn lại về ba phân hệ.
 
 ## 6. Đếm số lần bấm
 
 Đếm từ một phân hệ khác, bấm chuột (không dùng Ctrl K, không dùng bảng con). "Mới" là lần đầu mở nhóm; "sau" là khi nhóm
 đã nhớ trạng thái mở (L9). Bảng con khi rê chuột: cả hai cách đều là rê rồi 1 lần bấm.
 
-| Việc                                    | Menu đang chạy (10 phân hệ)                    | Đề xuất                                   |
-| --------------------------------------- | ---------------------------------------------- | ----------------------------------------- |
-| Lập phiếu thu                           | Tiền › Chứng từ thanh toán › Lập: 3            | Kế toán › Thu, chi tiền › Lập: 3          |
-| Lập hoá đơn bán                         | 3                                              | 3                                         |
-| Tra khách hàng khi đang bán hàng        | Bán hàng › mở Danh mục › Khách hàng: 3         | Bán hàng › Khách hàng: **2**              |
-| Đối trừ công nợ                         | Tổng hợp › Đối trừ công nợ: 2                  | Kế toán › Đối trừ chứng từ: 2             |
-| Đối chiếu ngân hàng                     | Tiền › Đối chiếu: 2                            | Kế toán › Ngân hàng › Đối chiếu: 3 mới, 2 sau |
-| Kết chuyển rồi khoá sổ                  | Tổng hợp › Kết chuyển: 2; Cài đặt › Kế toán › tab Khoá sổ: 3 | Kế toán › Cuối kỳ › Kết chuyển: 3 mới, 2 sau; Khoá sổ ngay dưới: **1** |
-| Xem B01                                 | Báo cáo › B01: 2                               | Kế toán › Báo cáo › B01: 3 mới, 2 sau     |
-| Tờ khai thuế GTGT                       | Thuế › Tờ khai: 2                              | 3 mới, 2 sau                              |
-| Thêm tài khoản ngân hàng                | Tiền › mở Danh mục › Tài khoản ngân hàng: 3    | Kế toán › Ngân hàng › Tài khoản ngân hàng: 3 |
-| Thiết lập bán hàng                      | Cài đặt › Cài đặt chung › tab Bán hàng: 3      | Bán hàng › Thiết lập bán hàng: **2**      |
-| Tuổi nợ phải thu (người bán hàng)       | Bán hàng › Tuổi nợ: 2                          | Bán hàng › Báo cáo › Tuổi nợ: 3 mới, 2 sau |
-| Chuyển giữa Bán hàng và Kế toán         | 1                                              | 1                                         |
+| Việc                               | Menu đang chạy (10 phân hệ)                                  | Đề xuất                                                                 |
+| ---------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Lập phiếu thu                      | Tiền › Chứng từ thanh toán › Lập: 3                          | Kế toán › Thu, chi tiền › Lập: 3                                        |
+| Lập hoá đơn bán                    | 3                                                            | 3                                                                       |
+| Tra khách hàng khi đang bán hàng   | Bán hàng › mở Danh mục › Khách hàng: 3                       | Bán hàng › Khách hàng: **2**                                            |
+| Đối trừ công nợ                    | Tổng hợp › Đối trừ công nợ: 2                                | Kế toán › Tổng hợp › Đối trừ: 3 mới, 2 sau                              |
+| Đối chiếu ngân hàng                | Tiền › Đối chiếu: 2                                          | Kế toán › Ngân hàng › Đối chiếu: 3 mới, 2 sau                           |
+| Kết chuyển rồi khoá sổ             | Tổng hợp › Kết chuyển: 2; Cài đặt › Kế toán › tab Khoá sổ: 3 | Kế toán › Tổng hợp › Kết chuyển: 3 mới, 2 sau; Khoá sổ ngay dưới: **1** |
+| Xem B01                            | Báo cáo › B01: 2                                             | Kế toán › Báo cáo › B01: 3 mới, 2 sau                                   |
+| Tờ khai thuế GTGT                  | Thuế › Tờ khai: 2                                            | 3 mới, 2 sau                                                            |
+| Thêm tài khoản ngân hàng           | Tiền › mở Danh mục › Tài khoản ngân hàng: 3                  | Kế toán › Ngân hàng › Tài khoản ngân hàng: 3                            |
+| Thiết lập bán hàng                 | Cài đặt › Cài đặt chung › tab Bán hàng: 3                    | Bán hàng › Thiết lập › Thiết lập bán hàng: 3 mới, 2 sau                 |
+| Tuổi nợ phải thu (người bán hàng)  | Bán hàng › Tuổi nợ: 2                                        | Bán hàng › Báo cáo › Tuổi nợ: 3 mới, 2 sau                              |
+| Chuyển giữa Bán hàng và Kế toán    | 1                                                            | 1                                                                       |
+| Xem danh sách tài sản cố định      | Tài sản cố định › Tài sản: 2                                 | Tài sản › Tài sản cố định: 2                                            |
+| Lập hoá đơn bán khi đang ở Kế toán | Bán hàng › Hoá đơn bán › Lập: 3                              | Hoá đơn bán ngay trong cột Kế toán › Lập: **2**                         |
 
 Kết luận đếm:
 
-- Việc hằng ngày bằng hoặc ít bấm hơn: tra khách hàng, thiết lập phân hệ, khoá sổ đều bớt một lần.
-- Việc cuối tháng nằm trong nhóm gập thêm **một lần bấm ở lần đầu**. Sau đó nhóm nhớ trạng thái nên bằng menu cũ. Bảng
-  con và Ctrl K vẫn là một lần.
-- Đổi lại, thanh từ 10 ô xuống 4 ô; người bán hàng không còn thấy sáu ô kế toán; cột Kế toán vừa mở 13 dòng thay cho
+- Việc hằng ngày bằng hoặc ít bấm hơn: tra khách hàng, lập hoá đơn từ Kế toán, khoá sổ đều bớt một lần.
+- Việc cuối tháng và thiết lập nằm trong nhóm gập thêm **một lần bấm ở lần đầu**; đối trừ chứng từ cũng vậy, vì ERPNext
+  không để nó phẳng trong Accounts. Sau đó nhóm nhớ trạng thái nên bằng menu cũ. Bảng con và Ctrl K vẫn là một lần.
+- Đổi lại, thanh từ 10 ô xuống 5 ô; người bán hàng không còn thấy các ô kế toán; cột Kế toán vừa mở 12 dòng thay cho
   việc phải nhảy giữa sáu phân hệ con.

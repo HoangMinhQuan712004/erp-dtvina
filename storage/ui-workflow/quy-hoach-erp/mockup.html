@@ -12,6 +12,7 @@
   --buy:#2563eb; --buy-soft:#eef4ff;
   --stock:#0d9488; --stock-soft:#e9f8f6;
   --fin:#16a34a; --fin-soft:#ebf8ef;
+  --asset:#7c3aed; --asset-soft:#f3efff;
   --set:#475569; --set-soft:#f1f5f9;
   --misa:#c2410c;
   --ok:#16a34a; --ok-soft:#dcfce7; --draft:#64748b; --draft-soft:#eef2f6; --bad:#dc2626; --bad-soft:#fee2e2; --warn:#d97706; --warn-soft:#fef3c7;
@@ -182,7 +183,7 @@ tr.tot td{background:#f8fafc;font-weight:600}
 .board{width:1440px;padding:22px;background:var(--bg)}
 .board h1{font-size:22px;margin:0 0 4px}
 .board .lead{color:var(--muted);margin:0 0 16px}
-.mods{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.mods{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
 .mod{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px}
 .mod h3{margin:0 0 2px;display:flex;align-items:center;gap:8px;font-size:16px}
 .mod h3 i{width:30px;height:30px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center}
@@ -213,43 +214,49 @@ set:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.
 cash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>',
 doc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>',
 lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+asset:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 21h18M5 21V9l7-5 7 5v12"/><path d="M9 21v-6h6v6M9 11h.01M15 11h.01"/></svg>',
 chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 3v18h18M8 16v-5M13 16V8M18 16v-3"/></svg>',
 };
-const TONE={sales:['--sales','--sales-soft'],buy:['--buy','--buy-soft'],stock:['--stock','--stock-soft'],fin:['--fin','--fin-soft'],set:['--set','--set-soft']};
+const TONE={sales:['--sales','--sales-soft'],buy:['--buy','--buy-soft'],stock:['--stock','--stock-soft'],fin:['--fin','--fin-soft'],asset:['--asset','--asset-soft'],set:['--set','--set-soft']};
 const tone=k=>`--tone:var(${TONE[k][0]});--tone-soft:var(${TONE[k][1]})`;
 
 /* ---------- what each module holds (docs/design/quy-hoach-erp.md section 5) ---------- */
 const G=(g,items,subs=[])=>({g,items,subs});
 const MOD={
- sales:{name:'Bán hàng',short:'Bán hàng',who:'Nhân viên bán hàng, kế toán bán hàng',
-  col:['Tổng quan','Hoá đơn bán','Trả lại hàng bán','Thu tiền khách hàng','Phiếu nhắc nợ','Khách hàng','Mặt hàng',
+ fin:{name:'Kế toán',short:'Kế toán',who:'Kế toán, thủ quỹ, kế toán trưởng, giám đốc tài chính. Theo ERPNext Accounts',
+  col:['Tổng quan','Hệ thống tài khoản','Hoá đơn bán','Hoá đơn mua','Thu, chi tiền','Phiếu kế toán',
+   G('Ngân hàng',['Giao dịch ngân hàng','Nhập sao kê','Đối chiếu ngân hàng','Ngày tiền về','Yêu cầu thanh toán','Bảo lãnh ngân hàng'],[['Danh mục',['Tài khoản ngân hàng','Ngân hàng','Luật giao dịch ngân hàng','Loại tài khoản ngân hàng','Phân loại tài khoản ngân hàng','Số dư theo sao kê']]]),
+   G('Thuế',['Tờ khai thuế GTGT','Bảng kê hoá đơn theo thuế suất'],[['Danh mục',['Mẫu thuế bán hàng','Mẫu thuế mua hàng','Mẫu thuế theo mặt hàng','Nhóm thuế','Luật thuế']]]),
+   G('Tổng hợp',['Đối trừ chứng từ','Bỏ đối trừ','Đối trừ tự động','Lặp lại tự động'],[['Cuối kỳ',['Chạy phân bổ','Đánh giá lại tỷ giá','Kết chuyển cuối kỳ','Khoá sổ']]]),
+   G('Ngân sách',['Ngân sách','Phân bổ trung tâm chi phí','Ngân sách và thực tế']),
+   G('Báo cáo',['B01-DN Tình hình tài chính','B02-DN Kết quả kinh doanh','B03-DN Lưu chuyển tiền tệ','B09-DN Thuyết minh','Sổ nhật ký chung','Sổ chi tiết các tài khoản','Bảng cân đối số phát sinh','Tất cả báo cáo']),
+   G('Thiết lập',['Thiết lập kế toán','Số dư ban đầu'],[['Danh mục',['Năm tài chính','Kỳ kế toán','Trung tâm chi phí','Dự án','Chiều kế toán','Bộ lọc chiều kế toán','Nhóm tài khoản','Sổ tài chính','Mẫu bút toán','Hình thức thanh toán','Điều khoản thanh toán','Mẫu điều khoản thanh toán','Tiền tệ','Tỷ giá']],['Công cụ sửa sổ',['Ghi lại sổ cái','Ghi lại sổ công nợ','Gộp tài khoản','Hàng đợi duyệt phiếu']]])],
+  road:'Lộ trình: Số dư ban đầu đủ loại, Sổ quỹ, Sổ tiền gửi'},
+ buy:{name:'Mua hàng',short:'Mua hàng',who:'Nhân viên mua hàng, kế toán mua hàng. Theo ERPNext Buying',
+  col:['Tổng quan','Nhà cung cấp','Hoá đơn mua','Trả lại hàng mua',
+   G('Mặt hàng',['Mặt hàng','Nhóm hàng']),
+   G('Báo cáo',['Tuổi nợ phải trả','Sổ chi tiết công nợ nhà cung cấp','Tổng hợp công nợ phải trả','Tất cả báo cáo']),
+   G('Thiết lập',['Thiết lập mua hàng'],[['Danh mục',['Nhóm nhà cung cấp']]])],
+  road:'Lộ trình: Đơn mua hàng, Phiếu nhập mua (chen giữa Nhà cung cấp và Hoá đơn mua)'},
+ sales:{name:'Bán hàng',short:'Bán hàng',who:'Nhân viên bán hàng, kế toán bán hàng. Theo ERPNext Selling',
+  col:['Tổng quan','Khách hàng','Hoá đơn bán','Trả lại hàng bán','Thu nợ','Phiếu nhắc nợ',
+   G('Mặt hàng',['Mặt hàng','Bảng giá']),
    G('Thuê bao',['Thuê bao','Chạy thuê bao','Gói thuê bao']),
    G('Báo cáo',['Tuổi nợ phải thu','Sổ chi tiết công nợ khách hàng','Tổng hợp công nợ phải thu','Tất cả báo cáo']),
-   G('Danh mục',['Bảng giá','Nhóm khách hàng','Nhóm hàng','Khu vực','Phân khúc thị trường','Ngành','Loại nhắc nợ','Điều khoản thanh toán']),
-   'Thiết lập bán hàng'],
-  road:'Lộ trình: Báo giá, Đơn hàng bán, Phiếu giao hàng'},
- buy:{name:'Mua hàng',short:'Mua hàng',who:'Nhân viên mua hàng, kế toán mua hàng',
-  col:['Tổng quan','Hoá đơn mua','Trả lại hàng mua','Trả tiền nhà cung cấp','Nhà cung cấp','Mặt hàng',
-   G('Báo cáo',['Tuổi nợ phải trả','Sổ chi tiết công nợ nhà cung cấp','Tổng hợp công nợ phải trả','Tất cả báo cáo']),
-   G('Danh mục',['Nhóm nhà cung cấp','Nhóm hàng','Điều khoản thanh toán']),
-   'Thiết lập mua hàng'],
-  road:'Lộ trình: Đơn mua hàng, Phiếu nhập mua'},
- stock:{name:'Kho',short:'Kho',who:'Thủ kho, kế toán kho',
-  col:['Tổng quan','Mặt hàng','Kho',G('Danh mục',['Nhóm hàng','Đơn vị tính','Nhóm đơn vị tính']),'Thiết lập kho'],
+   G('Thiết lập',['Thiết lập bán hàng'],[['Danh mục',['Nhóm khách hàng','Khu vực','Phân khúc thị trường','Ngành','Loại nhắc nợ']]])],
+  road:'Lộ trình: Báo giá, Đơn hàng bán, Phiếu giao hàng (chen giữa Khách hàng và Hoá đơn bán)'},
+ stock:{name:'Kho',short:'Kho',who:'Thủ kho, kế toán kho. Theo ERPNext Stock',
+  col:['Tổng quan','Mặt hàng','Kho',G('Thiết lập',['Thiết lập kho'],[['Danh mục',['Nhóm hàng','Đơn vị tính','Nhóm đơn vị tính']]])],
   road:'Lộ trình: Phiếu nhập kho, Phiếu xuất kho, Chuyển kho, Kiểm kê, Thẻ kho, Tồn kho đầu kỳ'},
- fin:{name:'Kế toán',short:'Kế toán',who:'Kế toán, thủ quỹ, kế toán trưởng, giám đốc tài chính',
-  col:['Tổng quan','Thu, chi tiền','Đối trừ chứng từ','Phiếu kế toán','Hệ thống tài khoản',
-   G('Ngân hàng',['Giao dịch ngân hàng','Nhập sao kê','Đối chiếu ngân hàng','Ngày tiền về','Yêu cầu thanh toán','Bảo lãnh ngân hàng'],[['Danh mục',['Tài khoản ngân hàng','Ngân hàng','Hình thức thanh toán','Luật giao dịch ngân hàng','Loại tài khoản ngân hàng','Phân loại tài khoản ngân hàng','Số dư theo sao kê']]]),
-   G('Thuế',['Tờ khai thuế GTGT','Bảng kê hoá đơn theo thuế suất'],[['Danh mục',['Mẫu thuế bán hàng','Mẫu thuế mua hàng','Mẫu thuế theo mặt hàng','Nhóm thuế','Luật thuế']]]),
-   G('Tài sản',['Tài sản cố định','Điều chuyển tài sản','Đánh giá lại tài sản','Sửa chữa tài sản','Vốn hoá tài sản','Bảo trì tài sản','Nhật ký bảo trì','Phân ca khấu hao'],[['Danh mục',['Nhóm tài sản','Vị trí','Hệ số ca','Đội bảo trì']]]),
-   G('Cuối kỳ',['Chạy phân bổ','Đánh giá lại tỷ giá','Kết chuyển cuối kỳ','Khoá sổ'],[['Công cụ',['Bỏ đối trừ','Đối trừ tự động','Lặp lại tự động','Phân bổ trung tâm chi phí']]]),
-   G('Ngân sách',['Ngân sách','Ngân sách và thực tế']),
-   G('Báo cáo',['B01-DN Tình hình tài chính','B02-DN Kết quả kinh doanh','B03-DN Lưu chuyển tiền tệ','B09-DN Thuyết minh','Sổ nhật ký chung','Sổ chi tiết các tài khoản','Bảng cân đối số phát sinh','Tất cả báo cáo']),
-   G('Danh mục',['Nhóm tài khoản','Trung tâm chi phí','Dự án','Chiều kế toán','Bộ lọc chiều kế toán','Mẫu bút toán','Năm tài chính','Kỳ kế toán','Tiền tệ','Tỷ giá','Sổ tài chính','Điều khoản thanh toán','Mẫu điều khoản thanh toán','Khách hàng','Nhà cung cấp']),
-   G('Thiết lập',['Thiết lập kế toán','Số dư ban đầu'],[['Công cụ sửa sổ',['Ghi lại sổ cái','Ghi lại sổ công nợ','Gộp tài khoản','Hàng đợi duyệt phiếu']]])],
-  road:'Lộ trình: Số dư ban đầu đủ loại, Sổ quỹ, Sổ tiền gửi'},
+ asset:{name:'Tài sản',short:'Tài sản',who:'Kế toán tài sản, bộ phận bảo trì. Theo ERPNext Assets và phân hệ TSCĐ của MISA',
+  col:['Tổng quan','Tài sản cố định','Điều chuyển tài sản','Phân ca khấu hao',
+   G('Thay đổi giá trị',['Đánh giá lại tài sản','Vốn hoá tài sản']),
+   G('Bảo trì',['Bảo trì tài sản','Nhật ký bảo trì','Sửa chữa tài sản','Đội bảo trì']),
+   G('Báo cáo',['Sổ tài sản cố định','Sổ khấu hao tài sản','Khấu hao và số dư tài sản','Tất cả báo cáo']),
+   G('Thiết lập',['Nhóm tài sản','Vị trí','Hệ số ca'])],
+  road:'Lộ trình: Công cụ dụng cụ (như MISA) khi làm'},
 };
-const ORDER=['sales','buy','stock','fin'];
+const ORDER=['fin','buy','sales','stock','asset'];
 const visibleCount=k=>MOD[k].col.length;
 
 function rail(active){
@@ -306,7 +313,7 @@ const S=[];
 /* 0. module list */
 S.push(['1. Danh sách phân hệ',()=>{
   let h=`<div class="board"><h1>Danh sách phân hệ và cột menu</h1>
-  <p class="lead">Lớp ngoài 4 phân hệ. Mỗi cột cùng một khuôn: Tổng quan; việc hằng ngày để phẳng; nhóm chuyên đề gập (▸); Báo cáo; Danh mục; Thiết lập cuối cùng. Vừa mở không quá 13 dòng. Mỗi nhóm chuyên đề mang luôn danh mục riêng của nó. Đủ khoảng 150 trang hiện có, không trang nào mất.</p><div class="mods">`;
+  <p class="lead">Bám ERPNext và MISA. Lớp ngoài 5 phân hệ theo thứ tự trang chủ ERPNext. Mỗi cột theo cột tương ứng của ERPNext: Tổng quan; danh mục chính và chứng từ để phẳng; nhóm chuyên đề gập (▸); Báo cáo; Thiết lập cuối cùng, gom cả danh mục phân loại. Tên gọi theo MISA (Tổng hợp, Thu nợ, Trả lại hàng bán, Số dư ban đầu). Vừa mở không quá 13 dòng. Đủ khoảng 150 trang hiện có, không trang nào mất.</p><div class="mods">`;
   for(const k of ORDER){const m=MOD[k];
     h+=`<div class="mod" style="${tone(k)}"><h3><i style="background:var(--tone-soft);color:var(--tone)">${I[k]}</i>${m.name}</h3><div class="who">${m.who}. Vừa mở: ${visibleCount(k)} dòng</div><ul style="list-style:none;padding:0">`;
     for(const e of m.col){
@@ -319,14 +326,13 @@ S.push(['1. Danh sách phân hệ',()=>{
    <div class="mod"><h3><i style="background:var(--set-soft);color:var(--set)">${I.set}</i>Cài đặt hệ thống</h3><div class="who">Chỉ còn phần dùng chung và kỹ thuật</div>
     <div class="gt">Công ty và con người</div><ul><li>Công ty, Tổ chức, Người dùng, Vai trò</li></ul>
     <div class="gt">Dùng chung cho mọi phân hệ</div><ul><li>Quy trình duyệt, Tác vụ định kỳ, Đánh số chứng từ</li><li>Mẫu in (gộp Đầu thư, Tiêu đề in, Điều khoản và điều kiện)</li><li>Thông báo, Nhập và xuất Excel, Nhật ký</li><li>Thiết lập hệ thống (gộp Ngôn ngữ, Quốc gia)</li></ul>
-    <div class="gt">Thiết lập theo phân hệ (lối tắt)</div><ul><li>Bán hàng, Mua hàng, Kho, Kế toán</li></ul>
+    <div class="gt">Thiết lập theo phân hệ (lối tắt)</div><ul><li>Kế toán, Mua hàng, Bán hàng, Kho, Tài sản</li></ul>
     <div class="gt">▸ Kỹ thuật (gập, để cuối)</div><ul><li>Agent, Dịch vụ mô hình, Runner, Skill, Mức sử dụng, Xác thực, API key, Việc nền, Lưu trữ tệp, Cơ sở dữ liệu, Plugin</li></ul></div>
    <div class="mod"><h3><i style="background:#f5f3ff;color:#7c3aed">${I.doc}</i>Thứ dùng chung: một màn, nhiều lối vào</h3><div class="who">Mở từ phân hệ nào thì sáng phân hệ đó; từ Ctrl K hay thông báo thì về phân hệ chủ</div><ul>
-    <li>Khách hàng: chủ Bán hàng; thêm ở Kế toán</li>
-    <li>Nhà cung cấp: chủ Mua hàng; thêm ở Kế toán</li>
-    <li>Mặt hàng: chủ Kho; thêm ở Bán hàng, Mua hàng</li>
-    <li>Điều khoản thanh toán: chủ Kế toán; thêm ở Bán, Mua</li>
-    <li>Thu tiền khách hàng, Trả tiền nhà cung cấp: trang Thu, chi tiền lọc sẵn, chủ Kế toán</li>
+    <li>Mặt hàng: chủ Kho; thêm ở Bán hàng, Mua hàng (nhóm Mặt hàng, như ERPNext)</li>
+    <li>Hoá đơn bán, Hoá đơn mua: chủ Bán hàng, Mua hàng; thêm ở Kế toán (như ERPNext)</li>
+    <li>Thu nợ (tên MISA): trang Thu, chi tiền lọc sẵn, chủ Kế toán; hiện ở Bán hàng</li>
+    <li>Khách hàng, Nhà cung cấp, Điều khoản thanh toán: chỉ một chỗ, như cột Accounts của ERPNext</li>
     <li>Báo cáo công nợ: chủ Kế toán; phải thu thêm ở Bán, phải trả thêm ở Mua</li>
     <li>Công ty: chủ Cài đặt; thêm ở Kế toán › Thiết lập</li></ul></div>
   </div></div>`;return h;}]);
@@ -365,13 +371,13 @@ function cashList(extra=''){
   </div></div>${extra}</div>`;
 }
 S.push(['2. Khung và danh sách',()=>cashList(
-  A(1,'Kế toán',1,8,-6)+A(2,'Phiếu kế toán',1,-60,0)+A(3,'Hệ thống tài khoản',1,-60,0)+A(4,'Cuối kỳ',1,120,0)+A(13,'Báo cáo',1,120,0)+A(5,'Tổng thu trong kỳ',0,20,0)+A(6,'Kỳ: Tháng này',0,8,0)+A(7,'Số chứng từ',0,12,0)+A(8,'PT-2026-0148',0,10,0)+A(9,'Tổng cộng 12',0,12,0)+A(10,'▾',0,4,-4)+A(11,'Công ty TNHH Minh An',0,-30,8)+A(12,'Cách xem',0,-10,-8)
+  A(1,'Kế toán',1,8,-6)+A(2,'Phiếu kế toán',1,-60,0)+A(3,'Hoá đơn mua',1,-60,0)+A(4,'Tổng hợp',1,120,0)+A(13,'Thiết lập',1,120,0)+A(5,'Tổng thu trong kỳ',0,20,0)+A(6,'Kỳ: Tháng này',0,8,0)+A(7,'Số chứng từ',0,12,0)+A(8,'PT-2026-0148',0,10,0)+A(9,'Tổng cộng 12',0,12,0)+A(10,'▾',0,4,-4)+A(11,'Công ty TNHH Minh An',0,-30,8)+A(12,'Cách xem',0,-10,-8)
  )+notes([
-  [1,'Lớp ngoài chỉ 4 phân hệ. Tìm kiếm, Hộp thư, Trang chủ ở cụm trên; Cài đặt ở cuối. Một tên "Kế toán" ở mọi chỗ',1],
-  [2,'Việc hằng ngày để phẳng ngay dưới Tổng quan: Thu, chi tiền; Đối trừ chứng từ; Phiếu kế toán',1],
-  [3,'Danh mục chính để phẳng sau việc hằng ngày (ERPNext, BC, MISA cùng làm)',1],
-  [4,'Nhóm chuyên đề gập: Ngân hàng, Thuế, Tài sản, Cuối kỳ, Ngân sách; mỗi nhóm mang luôn danh mục riêng',1],
-  [13,'Báo cáo, Danh mục, Thiết lập đứng cuối. Vừa mở 13 dòng; nhóm đã mở thì lần sau vẫn mở',1],
+  [1,'Lớp ngoài 5 phân hệ theo thứ tự trang chủ ERPNext: Kế toán, Mua hàng, Bán hàng, Kho, Tài sản. Tìm kiếm, Hộp thư, Trang chủ ở cụm trên; Cài đặt ở cuối',1],
+  [2,'Sáu mục phẳng đúng như cột Accounts của ERPNext: Tổng quan, Hệ thống tài khoản, Hoá đơn bán, Hoá đơn mua, Thu, chi tiền, Phiếu kế toán',1],
+  [3,'Hoá đơn bán, mua hiện cả ở Kế toán lẫn Bán hàng, Mua hàng: cùng một màn, như ERPNext',1],
+  [4,'Nhóm gập theo ERPNext: Ngân hàng, Thuế, Ngân sách; thêm Tổng hợp lấy tên và cách gom của MISA (đối trừ, cuối kỳ). Mỗi nhóm mang luôn danh mục riêng',1],
+  [13,'Báo cáo rồi Thiết lập đứng cuối; Thiết lập gom cả danh mục phân loại như nhóm Setup của ERPNext và menu bánh răng MISA. Vừa mở 12 dòng',1],
   [5,'Ô số tiền trên đầu danh sách: Tổng thu, Tổng chi, Tồn quỹ, Chờ duyệt; bấm ô thì lọc',0],
   [6,'Kỳ hiện sẵn trên thanh lọc, không giấu trong Lọc',0],
   [7,'Tên theo thói quen kế toán Việt: "Thu, chi tiền", "Phiếu thu", "Phiếu chi", "Số chứng từ", "Ngày hạch toán"',0],
@@ -386,14 +392,14 @@ S.push(['2. Khung và danh sách',()=>cashList(
 S.push(['3. Bảng con khi rê',()=>{
   const m=MOD.sales;const flats=m.col.filter(e=>typeof e==='string'&&e!=='Tổng quan'&&!e.startsWith('Thiết lập'));const gs=m.col.filter(e=>typeof e!=='string');
   let f=`<div class="fly" style="${tone('sales')};top:196px;width:760px"><div class="fh"><i style="width:26px;height:26px;border-radius:7px;background:var(--tone-soft);color:var(--tone);display:inline-flex;align-items:center;justify-content:center">${I.sales}</i>Bán hàng<a>Mở Tổng quan Bán hàng</a></div><div class="fb">
-   <div><div class="gt">Việc hằng ngày</div>${flats.map(i=>`<div class="it">${i}</div>`).join('')}<div class="gt">Thiết lập</div><div class="it">Thiết lập bán hàng</div></div>
+   <div><div class="gt">Hằng ngày</div>${flats.map(i=>`<div class="it">${i}</div>`).join('')}</div>
    <div>${gs.slice(0,2).map(g=>`<div class="gt">${g.g}</div>${g.items.map(i=>`<div class="it">${i}</div>`).join('')}`).join('')}</div>
-   <div><div class="gt">${gs[2].g}</div>${gs[2].items.map(i=>`<div class="it">${i}</div>`).join('')}</div>
+   <div>${gs.slice(2).map(g=>`<div class="gt">${g.g}</div>${g.items.map(i=>`<div class="it">${i}</div>`).join('')}${g.subs.map(([t,l])=>`<div class="subt">${t}</div>${l.map(i=>`<div class="it">${i}</div>`).join('')}`).join('')}`).join('')}</div>
   </div></div>`;
-  return cashList(f+A(1,'Bán hàng',1,8,-6)+A(2,'Mở Tổng quan Bán hàng',1,8,0)+A(3,'Việc hằng ngày',1,-10,0))+notes([
+  return cashList(f+A(1,'Bán hàng',1,8,-6)+A(2,'Mở Tổng quan Bán hàng',1,8,0)+A(3,'Hằng ngày',1,-10,0))+notes([
    [1,'Đang ở Kế toán, rê chuột vào Bán hàng thì bảng con hiện để xem trước và nhảy thẳng tới trang cần: luôn một lần bấm',1],
    [2,'Bảng con có đủ mọi nhóm của phân hệ, mở sẵn hết (cột thì gập, bảng con thì không)',1],
-   [3,'Cùng thứ tự với cột: việc hằng ngày, nhóm chuyên đề, Báo cáo, Danh mục, Thiết lập',1],
+   [3,'Cùng thứ tự với cột: mục phẳng, nhóm chuyên đề (Mặt hàng, Thuê bao), Báo cáo, Thiết lập',1],
    [4,'Rê vào chính phân hệ đang mở thì KHÔNG bật bảng con, vì cột menu đã hiện. Máy tính bảng và điện thoại không có rê chuột: chạm là mở cột',1],
   ]);}]);
 S.push(['4. Lập phiếu thu',()=>cashList(`<div class="shade"></div><div class="drawer">
@@ -479,10 +485,10 @@ S.push(['7. Cài đặt hệ thống',()=>{
  const col=`<div class="col" style="${tone('set')}"><h2><i>${I.set}</i>Cài đặt hệ thống</h2><div class="it on">Tổng quan</div>
   <div class="gt">Công ty và con người</div><div class="it">Công ty</div><div class="it">Tổ chức</div><div class="it">Người dùng</div><div class="it">Vai trò</div>
   <div class="gt">Dùng chung</div><div class="it">Quy trình duyệt</div><div class="it">Tác vụ định kỳ</div><div class="it">Đánh số chứng từ</div><div class="it">Mẫu in</div><div class="it">Thông báo</div><div class="it">Nhập và xuất Excel</div><div class="it">Nhật ký</div><div class="it">Thiết lập hệ thống</div>
-  <div class="gt">Thiết lập theo phân hệ</div><div class="it">Bán hàng</div><div class="it">Mua hàng</div><div class="it">Kho</div><div class="it">Kế toán</div>
+  <div class="gt">Thiết lập theo phân hệ</div><div class="it">Kế toán</div><div class="it">Mua hàng</div><div class="it">Bán hàng</div><div class="it">Kho</div><div class="it">Tài sản</div>
   <div class="csep"></div><div class="it grp-h"><span><b class="chev">▸</b>Kỹ thuật</span><em>11</em></div></div>`;
  return `<div class="app">${rail('set')}${col}<div class="main">${topbar('<b>Cài đặt hệ thống</b>')}<div class="body">${body}</div></div>${A(1,'Thiết lập theo phân hệ',1,8,0)+A(2,'Dùng chung cho mọi phân hệ',1,8,0)+A(3,'.tech',1,0,0)}</div>`+notes([
-  [1,'Thiết lập riêng của Bán hàng, Mua hàng, Kho, Kế toán nằm trong phân hệ; ở đây chỉ là lối tắt (như trang ERPNext Settings)',1],
+  [1,'Thiết lập riêng của Kế toán, Mua hàng, Bán hàng, Kho, Tài sản nằm trong phân hệ; ở đây chỉ là lối tắt (như trang ERPNext Settings)',1],
   [2,'Chia theo việc người dùng cần làm, không theo loại kỹ thuật. Không còn nhóm chỉ một mục. "Cài đặt chung" không còn',1],
   [3,'Phần kỹ thuật gập ở cuối cột; trên trang là 3 thẻ AI, Bảo mật, Hạ tầng',1],
   [4,'Tham khảo menu bánh răng MISA: Công ty của bạn, Thiết lập, Tiện ích tách bạch',0],
@@ -504,12 +510,12 @@ S.push(['8. Tổng quan kế toán',()=>{
   <div class="strip"><span class="chip">Hệ thống tài khoản</span><span class="chip">Ngân hàng</span><span class="chip">Mẫu thuế</span><span class="chip">Trung tâm chi phí</span><span class="chip">Năm tài chính</span><span class="chip">Xem cả danh mục</span></div>
  </div>
  <div class="ov" style="grid-template-columns:1fr 1fr;margin-top:12px"><div class="box"><h4>Việc cần làm</h4><div class="kv"><span>Phiếu chờ duyệt</span><b>1</b></div><div class="kv"><span>Hoá đơn bán quá hạn</span><b style="color:var(--bad)">7</b></div><div class="kv"><span>Giao dịch ngân hàng chưa đối chiếu</span><b>12</b></div><div class="kv"><span>Tháng 11 chưa kết chuyển</span><b style="color:var(--warn)">Chưa làm</b></div></div><div class="box"><h4>Báo cáo yêu thích</h4><div class="row"><span class="star on">★</span><span class="code">B01-DN</span>Báo cáo tình hình tài chính</div><div class="row"><span class="star on">★</span><span class="code">B02-DN</span>Báo cáo kết quả hoạt động kinh doanh</div><div class="row"><span class="star on">★</span>Sổ nhật ký chung</div><div class="row"><span class="star on">★</span>Tuổi nợ phải thu</div></div></div>`;
- return `<div class="app" style="${tone('fin')}">${rail('fin')}${column('fin','Tổng quan',['Cuối kỳ'])}<div class="main">${topbar('Kế toán <span> › </span><b>Tổng quan</b>')}<div class="body">${body}</div></div>${A(5,'Chạy phân bổ',1,-20,0)+A(1,'Tiền hiện có',0,8,0)+A(2,'Quy trình kế toán',0,8,0)+A(3,'.strip',0,0,0)+A(4,'Việc cần làm',1,8,0)}</div>`+notes([
+ return `<div class="app" style="${tone('fin')}">${rail('fin')}${column('fin','Tổng quan',['Tổng hợp'])}<div class="main">${topbar('Kế toán <span> › </span><b>Tổng quan</b>')}<div class="body">${body}</div></div>${A(5,'Chạy phân bổ',1,-20,0)+A(1,'Tiền hiện có',0,8,0)+A(2,'Quy trình kế toán',0,8,0)+A(3,'.strip',0,0,0)+A(4,'Việc cần làm',1,8,0)}</div>`+notes([
   [1,'Số liệu tài chính ngay trên Tổng quan: tiền, công nợ theo hạn, kết quả kinh doanh; bấm vào là sang báo cáo (MISA)',0],
   [2,'Sơ đồ quy trình trên trục ngang, biểu tượng lớn, mỗi bước bấm được; chỉ vẽ luồng đã có thật',0],
   [3,'Dải danh mục ngay dưới sơ đồ (MISA)',0],
   [4,'Việc cần làm và báo cáo yêu thích ngay trên Tổng quan',1],
-  [5,'Nhóm Cuối kỳ đang mở: xếp đúng thứ tự làm (phân bổ, đánh giá lại tỷ giá, kết chuyển, khoá sổ); dưới vạch Công cụ là việc phụ',1],
+  [5,'Nhóm Tổng hợp đang mở (như phân hệ Tổng hợp của MISA): đối trừ ở trên; dưới vạch Cuối kỳ là chuỗi theo thứ tự làm: phân bổ, đánh giá lại tỷ giá, kết chuyển, khoá sổ',1],
  ]);}]);
 
 S.push(['9. Máy tính bảng',()=>{
@@ -533,7 +539,7 @@ S.push(['10. Điện thoại',()=>{
     <div class="ph-card"><a class="lnk">PC-2026-0212</a> <span class="st ok">Đã duyệt</span><div>Điện lực Hà Nội</div><div style="text-align:right;font-weight:600">4.860.000</div></div>
     ${sheet?`<div class="shade"></div><div class="sheet"><div class="grab"></div><div class="mrow">${mods}</div><div style="display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)"><span>${I.search.replace('<svg','<svg width="16" height="16"')}</span>Tìm kiếm<span style="margin-left:auto">Hộp thư</span><span>Trang chủ</span><span>Cài đặt</span></div>${column('fin','Thu, chi tiền',['Cuối kỳ']).replace('<h2>','<h2 style="display:none">')}</div>`:''}</div>`;
   return `<div class="dev" style="gap:60px">${phone(false)}${phone(true)}</div>`+notes([
-   [1,'Điện thoại: nút ☰ mở một tấm trượt từ dưới lên. Hàng 4 phân hệ ở trên, đổi bằng một chạm',1],
+   [1,'Điện thoại: nút ☰ mở một tấm trượt từ dưới lên. Hàng 5 phân hệ ở trên, đổi bằng một chạm',1],
    [2,'Ngay dưới là cột menu của phân hệ đang đứng, cùng nhóm gập như máy tính. Tìm kiếm, Hộp thư, Trang chủ, Cài đặt là một dòng riêng',1],
    [3,'Đúng cách ERPNext làm trên điện thoại; khớp luật Phone navigation đang có (một tấm, hai lớp)',1],
   ]);}]);
