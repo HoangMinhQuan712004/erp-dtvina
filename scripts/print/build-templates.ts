@@ -846,7 +846,9 @@ async function interimStatement(
       before: 160,
       run: { b: true, size: 28 },
     }),
-    ...(base === 'b01' ? [date, ...subtitle] : [...subtitle, date]),
+    // Every interim form of the gazette (Công báo 1579+1580) prints "(Dạng …)" under the title, then the date or the period.
+    ...subtitle,
+    date,
     para(sheet('currencyUnit'), {
       align: 'right',
       after: 60,
@@ -1052,10 +1054,19 @@ async function noteForm(key: NoteFormKey): Promise<Buffer> {
     size: 20,
     span,
   });
+  /** A row of words: a heading, or a label or part with the text the person wrote under it. */
+  const words = (row: (typeof form.rows)[number], size: number): string[] => [
+    para(row.name ?? '', { run: { b: row.type === 'tableGroup', size } }),
+    ...(row.type === 'tableGroup'
+      ? []
+      : [para(`{d.t${row.order}}`, { run: { size } })]),
+  ];
   const tableOf = (id: string, rows: typeof form.rows): string => {
     const spec = form.tables.find((item) => item.id === id)!;
     const figures = spec.columns.length;
-    const first = Math.round(width * (figures > 4 ? 0.24 : 0.5));
+    const first = Math.round(
+      width * (figures > 4 ? 0.24 : figures === 4 ? 0.36 : 0.5),
+    );
     // A table of many columns takes smaller type, so a figure in the billions stays on one line of the page.
     const size = figures >= 8 ? 12 : figures >= 5 ? 15 : 20;
     const each = Math.floor((width - first) / figures);
@@ -1086,6 +1097,17 @@ async function noteForm(key: NoteFormKey): Promise<Buffer> {
       ...spec.columns.map((label) => ({ ...head(label), size })),
     ]);
     for (const row of rows) {
+      // A heading inside the table ("Nguyên giá") and a line of words ("b) Đầu tư …", with what the person wrote under it) take
+      // the whole width, where the form has them.
+      if (row.type !== 'tableRow' && row.type !== 'tableTotal') {
+        out.push([
+          {
+            content: words(row, size),
+            span: figures + 1,
+          },
+        ]);
+        continue;
+      }
       const bold = row.type === 'tableTotal';
       const source = sources[row.order];
       const cells = (prefix: string): Cell[] =>
@@ -1132,17 +1154,18 @@ async function noteForm(key: NoteFormKey): Promise<Buffer> {
         para(row.name ?? '', { before: 100, run: { b: true, size: 22 } }),
       );
       const lines: (typeof form.rows)[number][] = [];
-      const labels: number[] = [];
       while (form.rows[at + 1]?.table === row.table) {
         at += 1;
-        const next = form.rows[at];
-        if (next.type === 'tableLabel') labels.push(next.order);
-        else if (next.type === 'tableRow' || next.type === 'tableTotal')
-          lines.push(next);
+        lines.push(form.rows[at]);
       }
-      for (const order of labels)
-        body.push(para(`{d.t${order}}`, { run: { size: 22 } }));
-      if (lines.length) body.push(tableOf(row.table, lines));
+      if (
+        lines.some(
+          (line) => line.type === 'tableRow' || line.type === 'tableTotal',
+        )
+      )
+        body.push(tableOf(row.table, lines));
+      // A title with words only under it: no table to draw.
+      else for (const line of lines) body.push(...words(line, 22));
     }
   }
   const sign = fx.layout.signature;

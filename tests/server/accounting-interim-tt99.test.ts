@@ -310,6 +310,11 @@ test('interim statements: the columns of the quarter and of the year to date, fu
     expect(words).not.toContain('{d.');
     expect(words).toContain(`B ${form.slice(1)} – DN`);
     expect(words).toContain(`30/06/${YEAR}`);
+    // As the gazette prints it: "(Dạng …)" under the title, then the date or the period.
+    expect(words.indexOf('(Dạng ')).toBeGreaterThan(0);
+    expect(words.indexOf('(Dạng ')).toBeLessThan(
+      words.indexOf(`30/06/${YEAR}`),
+    );
     if (form === 'b02a') {
       expect(words).toContain('Quý II');
       expect(words).toContain('2.000.000');
