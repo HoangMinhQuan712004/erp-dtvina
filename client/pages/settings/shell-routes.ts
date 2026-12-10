@@ -10,9 +10,13 @@ import {
  * `defineSettingsCategories()` rather than declaring it again. A module with several views is a `kind: 'module'` group
  * whose pages become its tabs (`SettingsModulePage`). A category the viewer can open nothing in is not shown.
  *
- * Application change: the built-in categories have no place for the business setup (accounting, company, general
- * settings), so `settingsBusiness` is the application's own category (`category: true`), named by `parent:
- * 'settingsBusiness'`; its title is `settings.categories.business`, ordered between Accounts & permissions (100) and Workflows and automation (200).
+ * Application change (docs/design/quy-hoach-erp.md, L6; .agents/rules/users-permissions.md "Four settings groups"):
+ * System settings shows four groups by what a person comes to do, not by kind of technology. Three are built-in
+ * categories reworded in the locale files (`overrides['@nocobase/app-client']`): `account` is Công ty và con người,
+ * `automation` is Dùng chung, `other` is Kỹ thuật. The fourth, Thiết lập theo phân hệ, has no built-in category, so
+ * `settingsBusiness` is the application's own (`category: true`, `settings.categories.business`). The categories
+ * `messages`, `ai`, `data` and `system` get no page, so they are not shown; a plugin that files pages there is moved to
+ * `other` in `client/plugins.ts`. Order and labels inside the groups: `#lib/settings-arrangement`.
  */
 const settingsShellRoutes: AppClientRouteContribution =
   defineSystemSettingsRoutes([
@@ -27,7 +31,7 @@ const settingsShellRoutes: AppClientRouteContribution =
     {
       name: 'settingsBusiness',
       category: true,
-      navigation: { title: 'settings.categories.business', order: 150 },
+      navigation: { title: 'settings.categories.business', order: 250 },
       children: [],
     },
   ]);

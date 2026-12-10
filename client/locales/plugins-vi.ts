@@ -39,13 +39,13 @@ export function merge(base: Tree, over: Tree): Tree {
 
 /** `@nocobase/app-client`: the built-in System settings and personal settings groups (it ships no vi-VN). */
 export const appClient = nest({
-  'settings.categories.account': 'Tài khoản và quyền',
-  'settings.categories.automation': 'Quy trình và tự động hoá',
+  'settings.categories.account': 'Công ty và con người',
+  'settings.categories.automation': 'Dùng chung',
   'settings.categories.messages': 'Thông tin liên lạc',
   'settings.categories.ai': 'AI',
   'settings.categories.data': 'Dữ liệu và tệp',
   'settings.categories.system': 'Hệ thống',
-  'settings.categories.other': 'Khác',
+  'settings.categories.other': 'Kỹ thuật',
   'settings.personal.categories.account': 'Tài khoản',
   'settings.personal.categories.integrations': 'Tích hợp',
 });

@@ -587,7 +587,7 @@ const viVN: AppResource = {
         settings: 'Cài đặt kế toán',
       },
       processDeferredAccounting: 'Xử lý hạch toán trả chậm',
-      settings: { selling: 'Cài đặt bán hàng' },
+      settings: { selling: 'Thiết lập bán hàng' },
       work: { step: 'Bước phân việc' },
       approval: {
         flow: 'Luồng duyệt',
@@ -4400,7 +4400,7 @@ const viVN: AppResource = {
   process: {
     // System settings › Quy trình (client/pages/settings/process, approval.md "Giao diện: chi tiết").
     admin: {
-      title: 'Quy trình',
+      title: 'Quy trình duyệt',
       description: 'Quy trình chứng từ, luồng duyệt, uỷ quyền và lịch sử chạy.',
       tabs: {
         definitions: 'Quy trình',
@@ -5475,6 +5475,16 @@ const viVN: AppResource = {
   },
   // Làm lại giao diện A1: số liệu sống trên thẻ Cài đặt hệ thống (`settings-home-figures.tsx`).
   settingsHome: {
+    company: 'Công ty',
+    companyDescription: 'Tên, mã số thuế, địa chỉ, tiền tệ',
+    modulesHint: 'Mở thẳng trang thiết lập của từng phân hệ',
+    sharedTitle: 'Dùng chung cho mọi phân hệ',
+    technicalHint: 'Dành cho quản trị kỹ thuật',
+    technical: {
+      ai: 'AI',
+      security: 'Bảo mật',
+      infrastructure: 'Hạ tầng',
+    },
     emptyDescription:
       'Mô-đun sẽ hiện ở đây khi quản trị viên cấp quyền cho bạn.',
     figures: {
@@ -6190,7 +6200,7 @@ const viVN: AppResource = {
     },
     categories: {
       account: 'Tài khoản và quyền',
-      business: 'Cấu hình nghiệp vụ',
+      business: 'Thiết lập theo phân hệ',
       automation: 'Quy trình và tự động hoá',
       messages: 'Thông tin liên lạc',
       ai: 'AI',
@@ -6976,7 +6986,7 @@ const viVN: AppResource = {
       agentsViOverrides,
     ) as never, // en-US now carries the rebranded keys (rebrand.ts); this loose tree holds them in Vietnamese
     // Strings the plugins ship in English: client/locales/plugins-vi.ts.
-    '@nocobase/app-client': pluginsVi.appClient,
+    '@nocobase/app-client': pluginsVi.appClient as never, // nested from flat keys, typed loosely like authentication's
     '@nocobase/app-plugin-api-keys': pluginsVi.apiKeys,
     '@nocobase/app-plugin-authentication': pluginsVi.authentication as never,
     '@nocobase/app-plugin-notification': pluginsVi.merge(

@@ -8,7 +8,7 @@ export const generalSettings = {
   digitsEmpty: '未设置（由数字格式决定）',
   system: {
     tab: '系统',
-    title: '系统设置',
+    title: '系统配置',
     description: '金额的舍入方式与小数位数，适用于所有页面。',
     roundingMethod: {
       label: '舍入方式',

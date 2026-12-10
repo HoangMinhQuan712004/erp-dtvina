@@ -45,11 +45,9 @@ export function GeneralSettingsPage({
 }): ReactElement {
   const { t } = useTranslation();
   const group = SETTING_GROUPS.find((item) => item.key === key)!;
-  const form = useAccountingForm(
-    `settings/${key}`,
-    (draft) => draft,
-    { tab: t(`generalSettings.${key}.tab`) },
-  );
+  const form = useAccountingForm(`settings/${key}`, (draft) => draft, {
+    tab: t(`generalSettings.${key}.tab`),
+  });
   const { current, canUpdate, value, set, error } = form;
   // What other screens read of these settings (the digits of an amount, the group a new customer starts in) is read again after
   // the tab is left, so a saved change is there on the next form.
@@ -83,7 +81,11 @@ export function GeneralSettingsPage({
           checked={value(name) === true}
           readOnly={!canUpdate}
           changed={form.changed(name)}
-          previous={t(current?.[name] === true ? 'generalSettings.on' : 'generalSettings.off')}
+          previous={t(
+            current?.[name] === true
+              ? 'generalSettings.on'
+              : 'generalSettings.off',
+          )}
           error={error(name)}
           onChange={(next) => set(name, next)}
         />
@@ -104,7 +106,9 @@ export function GeneralSettingsPage({
           choices={row.options.map((option) => ({
             value: option,
             label: optionLabel(row, option),
-            description: t(`generalSettings.${key}.${name}.options.${option}.description`),
+            description: t(
+              `generalSettings.${key}.${name}.options.${option}.description`,
+            ),
           }))}
           onChange={(next) => set(name, next)}
         />
@@ -112,7 +116,9 @@ export function GeneralSettingsPage({
     if (row.kind === 'choice' || row.kind === 'digits') {
       const empty = row.kind === 'digits';
       const items = [
-        ...(empty ? [{ value: NONE, label: t('generalSettings.digitsEmpty') }] : []),
+        ...(empty
+          ? [{ value: NONE, label: t('generalSettings.digitsEmpty') }]
+          : []),
         ...(row.kind === 'digits'
           ? Array.from({ length: 10 - (row.from ?? 0) }, (_, index) => {
               const digits = String((row.from ?? 0) + index);
@@ -127,7 +133,10 @@ export function GeneralSettingsPage({
       const shown = current_ === '' && empty ? NONE : current_;
       const textOfSaved = (): string => {
         const saved = savedBefore(name);
-        return items.find((item) => item.value === (saved === '' ? NONE : saved))?.label ?? saved;
+        return (
+          items.find((item) => item.value === (saved === '' ? NONE : saved))
+            ?.label ?? saved
+        );
       };
       return (
         <SettingRow
@@ -167,7 +176,10 @@ export function GeneralSettingsPage({
                 >
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent alignItemWithTrigger={false} className={LIST_CLASS}>
+                <SelectContent
+                  alignItemWithTrigger={false}
+                  className={LIST_CLASS}
+                >
                   {items.map((item) => (
                     <SelectItem key={item.value} value={item.value}>
                       {item.label}
@@ -211,7 +223,7 @@ export function GeneralSettingsPage({
   };
 
   return (
-    <SettingsModulePage layout='form' description={t('generalSettings.description')}>
+    <SettingsModulePage layout='form' title={t(`generalSettings.${key}.title`)}>
       <FormFrame form={form}>
         {current ? (
           <SettingsLayout>
@@ -219,7 +231,7 @@ export function GeneralSettingsPage({
               id={`general-${key}`}
               tone={group.tone}
               icon={group.icon}
-              title={t(`generalSettings.${key}.title`)}
+              title={t(`generalSettings.${key}.tab`)}
               description={t(`generalSettings.${key}.description`)}
             >
               {group.rows.map((row) => rowFor(row))}

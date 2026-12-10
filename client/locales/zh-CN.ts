@@ -89,7 +89,7 @@ const zhCN: AppResource = {
     },
     categories: {
       account: '账号与权限',
-      business: '业务配置',
+      business: '模块设置',
       automation: '流程与自动化',
       messages: '通信',
       ai: 'AI',
@@ -5194,6 +5194,16 @@ const zhCN: AppResource = {
   },
   // Visual redo A1: the live figures on the System settings cards (`settings-home-figures.tsx`).
   settingsHome: {
+    company: '公司',
+    companyDescription: '名称、税号、地址、币种',
+    modulesHint: '直接打开各模块的设置页面',
+    sharedTitle: '各模块通用',
+    technicalHint: '供技术管理员使用',
+    technical: {
+      ai: 'AI',
+      security: '安全',
+      infrastructure: '基础设施',
+    },
     emptyDescription: '管理员为你开通权限后，模块会显示在这里。',
     figures: {
       users_one: '{{total}} 名用户',
@@ -6558,6 +6568,16 @@ const zhCN: AppResource = {
   },
   overrides: {
     ...rebrandZhCN,
+    // The built-in settings categories as three of the four groups of System settings (`pages/settings/shell-routes.ts`).
+    '@nocobase/app-client': {
+      settings: {
+        categories: {
+          account: '公司与人员',
+          automation: '通用',
+          other: '技术',
+        },
+      },
+    },
     // UX review 2026-11-21, F17: one term per concept ("Vai trò" for a permission set) and no mistranslations.
     '@nocobase/app-plugin-authorization': {
       sections: {

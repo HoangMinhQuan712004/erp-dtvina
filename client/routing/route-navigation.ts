@@ -25,6 +25,7 @@ import {
   type SettingsCategory,
   type SettingsModule,
 } from '#lib/navigation-transform';
+import { arrangeSettingsCatalog } from '#lib/settings-arrangement';
 
 import { canAccess } from './document-view-access.js';
 
@@ -63,7 +64,12 @@ export function buildSettingsCatalog(
   denied: ReadonlySet<string>,
 ): SettingsCategory[] {
   const routes = withSettingsShell(registered);
-  return settingsCatalog(visibleRouteNavigation(routes, denied));
+  // Application change: order, short names and the Công ty shortcut of the four groups (`#lib/settings-arrangement`).
+  return arrangeSettingsCatalog(
+    settingsCatalog(visibleRouteNavigation(routes, denied)),
+    routes,
+    (route) => !denied.has(routeKey(route)),
+  );
 }
 
 /** The settings navigation (`settingsNavigation`) the viewer may open. */

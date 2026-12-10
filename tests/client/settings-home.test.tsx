@@ -56,7 +56,7 @@ it('groups the modules an administrator may open into categories of cards that o
   const user = userEvent.setup();
   await mount();
   const account = await screen.findByRole('region', {
-    name: 'Accounts & permissions',
+    name: 'Company & people',
   });
   const cards = within(account).getAllByRole('link');
   expect(cards.map((card) => card.textContent)).toEqual([
@@ -87,7 +87,7 @@ it('shows a restricted viewer only what they may open, opening a tabbed module o
     ],
   });
   const account = await screen.findByRole('region', {
-    name: 'Accounts & permissions',
+    name: 'Company & people',
   });
   // Categories without a module this viewer may open are not shown.
   expect(screen.getAllByRole('region')).toHaveLength(1);

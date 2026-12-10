@@ -283,3 +283,32 @@ undo, everyone, recipients; matrix columns), `tests/client/person-roles.test.tsx
 this application keeps its own Người dùng and Vai trò pages (`client/pages/settings/routes.ts`) at the same paths and page ids as before, because stored page grants name them, and its own Hộp thư page and header bell. So `client/plugins.ts` registers `authorization({ routes: false })`, `notificationInApp({ inboxRoute: false, headerButton: false })`, `notification({ settingsPage: false })` and a Users registration without its management routes, and the template's role editor (`client/pages/settings/permission-workspace.ts`, the three-tab guide above) is not used. Its own Business category (`settingsBusiness`) holds accounting and general settings.
 
 The Users registration drops only its System settings contribution (`usersWithoutManagementPages` in `client/plugins.ts`); its invitation page at `/invite/:token`, providers and locales stay. The Users plugin has no option to leave its pages out, so the wrapper filters the registration. Keep it until the plugin offers one.
+
+## Four settings groups (2026-12-10)
+
+System settings has four groups, by what a person comes to do (docs/design/quy-hoach-erp.md, L6). A new settings page
+joins one with `parent`; never add a fifth group or leave a group with one entry.
+
+| Group (sidebar)        | Category (`parent`) | Holds                                                                    |
+| ---------------------- | ------------------- | ------------------------------------------------------------------------ |
+| Công ty và con người   | `account`           | Công ty, Tổ chức, Người dùng, Vai trò                                    |
+| Dùng chung             | `automation`        | what every module uses: processes, schedules, numbering, print, notices… |
+| Thiết lập theo phân hệ | `settingsBusiness`  | shortcuts to each module's own settings page                             |
+| Kỹ thuật               | `other`             | AI, sign-in, API keys, background jobs, file storage, database, plugins  |
+
+- The three built-in categories are reworded in the locale files (`overrides['@nocobase/app-client']`, Vietnamese in
+  `client/locales/plugins-vi.ts`). Never file a page in `messages`, `ai`, `data` or `system`: they are not part of the
+  menu and would show as a fifth group.
+- Order inside a group, the short module names and the Công ty shortcut are `client/lib/settings-arrangement.ts`
+  (`arrangeSettingsCatalog`, applied in `buildSettingsCatalog`). Add a new page's route name to `ORDER` there.
+- Công ty is not a route: it is the `accountingCompany` tab of the Kế toán settings, listed a second time. While it is
+  listed, the Kế toán shortcut opens the next tab so the two are never both marked.
+- **Plugin pages** can only be moved by changing their definition's `parent`, which no plugin option does and
+  `defineSettingsCategories()` cannot (it renames, orders or hides a whole category). `underTechnicalSettings` in
+  `client/plugins.ts` rewrites `parent` to `other` for Authentication, API keys, File, Foundation and Agents; ids,
+  paths and `authz` stay the plugin's. Scheduler's page stays in `automation` (Dùng chung). A newly registered plugin
+  with settings pages needs the same decision; `tests/client/settings-navigation.test.ts` ("the four groups") fails
+  until it is made.
+- The module settings pages keep their addresses under `/settings` and their grants. `generalSettings`, the four-tab
+  module "Cài đặt chung", is gone: `generalSystemSettings`, `generalSellingSettings`, `generalBuyingSettings` and
+  `generalStockSettings` are pages of their own.

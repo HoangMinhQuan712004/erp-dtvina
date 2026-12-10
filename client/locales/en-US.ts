@@ -94,7 +94,7 @@ const enUS = {
     },
     categories: {
       account: 'Accounts and permissions',
-      business: 'Business configuration',
+      business: 'Module settings',
       automation: 'Workflows & automation',
       messages: 'Communications',
       ai: 'AI',
@@ -5577,6 +5577,16 @@ const enUS = {
   },
   // Visual redo A1: the live figures on the System settings cards (`settings-home-figures.tsx`).
   settingsHome: {
+    company: 'Company',
+    companyDescription: 'Name, tax ID, address, currency',
+    modulesHint: 'Opens the settings page of each module',
+    sharedTitle: 'Shared by every module',
+    technicalHint: 'For technical administrators',
+    technical: {
+      ai: 'AI',
+      security: 'Security',
+      infrastructure: 'Infrastructure',
+    },
     emptyDescription:
       'Modules appear here once an administrator gives you access to them.',
     figures: {
@@ -7026,6 +7036,16 @@ const enUS = {
   },
   overrides: {
     ...rebrandEnUS,
+    // The built-in settings categories as three of the four groups of System settings (`pages/settings/shell-routes.ts`).
+    '@nocobase/app-client': {
+      settings: {
+        categories: {
+          account: 'Company & people',
+          automation: 'Shared',
+          other: 'Technical',
+        },
+      },
+    },
     // UX review 2026-11-21, F17: one term per concept ("Vai trò" for a permission set) and no mistranslations.
     '@nocobase/app-plugin-authorization': {
       sections: {

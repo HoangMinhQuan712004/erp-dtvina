@@ -51,11 +51,11 @@ const excelRoutes: AppClientRouteContribution = defineAppRoutes([
   },
 ]);
 
-/** System settings → Nhập và xuất Excel (the module group; joins the System category). */
+/** System settings → Nhập và xuất Excel (the module group; among the shared settings, category `automation`). */
 export const excelSettingsRoutes: AppClientRouteContribution =
   defineSystemSettingsRoutes([
     {
-      parent: SYSTEM_SETTINGS_CATEGORIES.system,
+      parent: SYSTEM_SETTINGS_CATEGORIES.automation,
       kind: 'module',
       name: 'excelAdmin',
       // Module tone (docs/design/visual-language.md): teal, as the personal page.

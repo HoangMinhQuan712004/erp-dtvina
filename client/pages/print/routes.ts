@@ -26,7 +26,7 @@ const MANAGE = {
  */
 const printRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
   {
-    parent: SYSTEM_SETTINGS_CATEGORIES.system,
+    parent: SYSTEM_SETTINGS_CATEGORIES.automation,
     kind: 'module',
     name: 'printAdmin',
     navigation: withTone({

@@ -9,7 +9,7 @@ import { withTone } from '#lib/module-tone';
 
 export default defineSystemSettingsRoutes([
   {
-    parent: SYSTEM_SETTINGS_CATEGORIES.data,
+    parent: SYSTEM_SETTINGS_CATEGORIES.other,
     name: 'databaseExplorer',
     path: '/database-explorer',
     auth: 'required',
