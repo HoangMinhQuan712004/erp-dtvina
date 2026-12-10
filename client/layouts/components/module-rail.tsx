@@ -2,7 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { Inbox, Search } from 'lucide-react';
 import { resolveAssetUrl } from '@nocobase/app-client';
 import { capCount } from '#extensions/nocobase-inbox/use-inbox-data';
-import { Fragment, type ReactElement, type ReactNode } from 'react';
+import { Fragment, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import {
@@ -12,7 +12,13 @@ import {
 } from '#components/ui/tooltip';
 import { Kbd } from '#components/ui/kbd';
 import { useCommandPalette } from '#components/command-palette';
+import { ModuleFlyout } from '#components/module-flyout';
 import { toneVariables, type Tone } from '#components/tone';
+import {
+  useModuleFlyout,
+  type FlyoutCellProps,
+  type ModuleFlyoutController,
+} from '#hooks/use-module-flyout';
 import { declaredTone, SHELL_PAGE_TONES } from '#lib/module-tone';
 
 import {
@@ -42,7 +48,13 @@ export function ModuleRail({
   rail,
   selectedKey,
   settings = [],
+  settingsMenu,
 }: {
+  /** System settings' categories and pages, for its panel (`settingsSidebar`). */
+  readonly settingsMenu?: {
+    readonly items: readonly RouteNavigationItem[];
+    readonly selectedKey: string | undefined;
+  };
   readonly rail: readonly RouteNavigationItem[];
   /** System settings: the first icon under the hairline, where Frappe's desk keeps its Setup module. */
   readonly settings?: readonly RouteNavigationItem[];
@@ -57,6 +69,30 @@ export function ModuleRail({
   const { t } = useTranslation();
   const search = useCommandPalette();
   const unreadText = capCount(inbox?.unread ?? 0);
+  const flyout = useModuleFlyout();
+  // What each cell's panel lists: a module's groups, or the settings categories. A lone page has no panel.
+  const panels = new Map(
+    [
+      ...settings.map((item) => ({
+        item,
+        groups: (settingsMenu?.items ?? []).filter(
+          (group) => group.children.length > 0,
+        ),
+        selectedKey: settingsMenu?.selectedKey,
+      })),
+      ...rail.map((item) => ({ item, groups: item.children, selectedKey })),
+    ]
+      .filter((panel) => panel.groups.length > 0)
+      .map((panel) => [routeKey(panel.item.route), panel] as const),
+  );
+  const entry = (item: RouteNavigationItem) => (
+    <RailEntry
+      item={item}
+      selectedKey={selectedKey}
+      flyout={panels.has(routeKey(item.route)) ? flyout : undefined}
+    />
+  );
+  const shown = flyout.open ? panels.get(flyout.open.key) : undefined;
   return (
     <div data-slot='app-rail' className='app-rail'>
       <div className='app-rail-top'>
@@ -92,21 +128,18 @@ export function ModuleRail({
         className='app-rail-list'
       >
         {settings.map((item) => (
-          <RailEntry
-            key={routeKey(item.route)}
-            item={item}
-            selectedKey={selectedKey}
-          />
+          <Fragment key={routeKey(item.route)}>{entry(item)}</Fragment>
         ))}
         {rail.map((item) => (
           <Fragment key={routeKey(item.route)}>
             {item.startGroup ? (
               <div aria-hidden className='app-rail-divider' />
             ) : null}
-            <RailEntry item={item} selectedKey={selectedKey} />
+            {entry(item)}
           </Fragment>
         ))}
       </nav>
+      {shown ? <ModuleFlyout flyout={flyout} {...shown} /> : null}
     </div>
   );
 }
@@ -170,9 +203,12 @@ export function RailEntry({
   item,
   selectedKey,
   side = 'right',
+  flyout,
 }: {
   readonly item: RouteNavigationItem;
   readonly selectedKey: string | undefined;
+  /** The rail's panel, for a cell that opens one. */
+  readonly flyout?: ModuleFlyoutController;
   /** Where the tooltip opens: beside the rail, or below an icon in the header. */
   readonly side?: 'right' | 'bottom';
 }): ReactElement | null {
@@ -186,6 +222,7 @@ export function RailEntry({
     <RailLink
       active={containsSelection(item, selectedKey)}
       current={routeKey(target) === selectedKey}
+      cell={flyout?.cellProps(routeKey(item.route))}
       label={label}
       side={side}
       tone={declaredTone(item.route)}
@@ -205,6 +242,7 @@ export function RailEntry({
 function RailLink({
   active = false,
   brand = false,
+  cell,
   children,
   current = false,
   dot = false,
@@ -215,6 +253,8 @@ function RailLink({
 }: {
   readonly active?: boolean;
   readonly brand?: boolean;
+  /** The handlers of a cell with a panel; its tooltip then shows for the keyboard only. */
+  readonly cell?: FlyoutCellProps;
   readonly children: ReactNode;
   /** The link opens the page on screen, not just the module holding it. */
   readonly current?: boolean;
@@ -225,11 +265,25 @@ function RailLink({
   readonly tone?: Tone;
   readonly to: string;
 }): ReactElement {
+  // The panel names itself, so a pointer gets no tooltip over it; keyboard focus opens no panel and gets the name.
+  const [focused, setFocused] = useState(false);
   return (
-    <Tooltip>
+    <Tooltip
+      {...(cell
+        ? {
+            open: focused && !cell['aria-expanded'],
+            onOpenChange: () => {},
+          }
+        : {})}
+    >
       <TooltipTrigger
         render={
           <Link
+            {...cell}
+            onBlur={() => setFocused(false)}
+            onFocus={(event) =>
+              setFocused(isKeyboardFocus(event.currentTarget))
+            }
             aria-current={current ? 'page' : active ? 'true' : undefined}
             aria-label={label}
             className='app-rail-item'
@@ -249,6 +303,15 @@ function RailLink({
       </TooltipContent>
     </Tooltip>
   );
+}
+
+/** `:focus-visible`, where the environment knows it. */
+function isKeyboardFocus(element: Element): boolean {
+  try {
+    return element.matches(':focus-visible');
+  } catch {
+    return false;
+  }
 }
 
 function initialOf(text: string): string {

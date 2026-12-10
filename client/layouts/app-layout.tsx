@@ -224,6 +224,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
     () => (
       <ModuleRail
         settings={foot}
+        settingsMenu={settingsNavigation}
         inbox={
           inboxPath
             ? { path: inboxPath, active: inboxActive, unread }
@@ -233,7 +234,15 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
         selectedKey={selectedKey}
       />
     ),
-    [foot, inboxPath, inboxActive, unread, rail, selectedKey],
+    [
+      foot,
+      settingsNavigation,
+      inboxPath,
+      inboxActive,
+      unread,
+      rail,
+      selectedKey,
+    ],
   );
   const moduleMenuTitle = activeModule
     ? tModule(moduleTitle, { defaultValue: moduleTitle })

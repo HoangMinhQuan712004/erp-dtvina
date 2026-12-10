@@ -1,0 +1,83 @@
+import type { RouteNavigationItem } from '../routing/route-navigation.js';
+
+export interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** A group's rows as one column holds them; `group` names them, and is absent for loose pages and a second half. */
+export interface FlyoutBlockModel {
+  readonly group: RouteNavigationItem | undefined;
+  readonly items: readonly RouteNavigationItem[];
+}
+
+/** A longer group takes two columns' worth. */
+const LONG_GROUP = 10;
+
+const pages = (item: RouteNavigationItem): RouteNavigationItem[] =>
+  item.children.length ? item.children.flatMap(pages) : [item];
+
+/**
+ * The groups of a subsystem laid into at most `maxColumns` columns, in order: short groups stack in one column, a group
+ * longer than ten rows is cut in two. Columns are as short as that allows.
+ */
+export function packColumns(
+  groups: readonly RouteNavigationItem[],
+  maxColumns: number,
+): FlyoutBlockModel[][] {
+  const blocks: FlyoutBlockModel[] = [];
+  const loose = groups.filter((item) => item.children.length === 0);
+  for (const item of groups) {
+    if (item.children.length === 0) continue;
+    const rows = pages(item);
+    if (rows.length > LONG_GROUP) {
+      const half = Math.ceil(rows.length / 2);
+      blocks.push({ group: item, items: rows.slice(0, half) });
+      blocks.push({ group: undefined, items: rows.slice(half) });
+    } else blocks.push({ group: item, items: rows });
+  }
+  if (loose.length) blocks.unshift({ group: undefined, items: loose });
+  if (!blocks.length) return [];
+  // A block's height in rows, its heading and the gap after it counting as one.
+  const height = (block: FlyoutBlockModel) =>
+    block.items.length + (block.group ? 1 : 0);
+  const total = blocks.reduce((sum, block) => sum + height(block), 0);
+  let limit = Math.max(
+    ...blocks.map(height),
+    Math.ceil(total / Math.max(1, maxColumns)),
+  );
+  for (;;) {
+    const columns: FlyoutBlockModel[][] = [[]];
+    let used = 0;
+    for (const block of blocks) {
+      if (used && used + height(block) > limit) {
+        columns.push([]);
+        used = 0;
+      }
+      columns.at(-1)!.push(block);
+      used += height(block);
+    }
+    if (columns.length <= maxColumns) return columns;
+    limit += 1;
+  }
+}
+
+/**
+ * Whether a pointer that moved from `from` to `to` is heading for the panel on its right, rather than going down the
+ * rail: it moves rightwards at least half as fast as up or down, towards a point within the panel's height.
+ */
+export function aimsAt(
+  from: Point,
+  to: Point,
+  panel: {
+    readonly left: number;
+    readonly top: number;
+    readonly bottom: number;
+  },
+): boolean {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  if (dx <= 0 || dx < Math.abs(dy) / 2) return false;
+  const arrives = from.y + (dy * (panel.left - from.x)) / dx;
+  return arrives >= panel.top - 8 && arrives <= panel.bottom + 8;
+}
