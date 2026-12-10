@@ -283,3 +283,8 @@ Chưa làm (ghi thẳng): Excel và danh mục AI cho B09 (danh sách điều ph
 - Kiểm: `tests/server/accounting-statement-sets-tt99.test.ts`; `tt99-compare.mjs --strict` gồm B01-DNKLT và bốn bản in DNKLT.
 - Sửa lỗi có sẵn: mẫu in B09-DNN và B09-DNNKLT dựng thiếu danh sách "mỗi tài khoản một dòng", nên in báo lỗi thẻ; đã dựng lại hai tệp.
 - B09-DNKLT chưa có (làm cùng B09-DN).
+### 10.8 Cổng trình duyệt cho DNKLT (2026-12-10)
+
+- App thử riêng (SQLite tạm, TT99): B01/B02/B03-DNKLT ở 1440, 1024, 768, 390 (`tests/playwright/accounting-statement-sets-flows.test.ts`, ảnh `storage/ui-workflow/bctc-bo-sung/*-tt99-b0*klt.png`), bản in PDF bốn mẫu (`print-b0*klt*.png`); đổi năm về hoạt động liên tục thì B01/B02/B03-DN vẫn đúng ở bốn khổ.
+- Sửa khi kiểm: B01-DNKLT còn cảnh báo "chưa chia ngắn hạn, dài hạn" dù mẫu không phân biệt; engine bỏ cảnh báo này cho mẫu đó.
+- Giữa niên độ: điều phối chốt dạng đầy đủ dùng đủ chỉ tiêu mẫu năm, dạng tóm lược gộp các chỉ tiêu cùng nội dung; căn cứ "Phụ lục IV E.2.b dẫn VAS 27" (repo chưa có văn bản VAS 27 thì ghi là chưa trích được). Làm sau B09-DN.

@@ -6,6 +6,7 @@ import {
   type AccountNode,
   type ReportContext,
 } from '../reports/shared.js';
+import { TT99_B01KLT } from './tt99-sets-templates.js';
 import { evaluateFormula, FormulaError, referencesOf } from './formula.js';
 import {
   addDaysText,
@@ -843,7 +844,8 @@ export async function runTemplate(
       });
   }
   // The accounts a short or long line could not split for lack of term data (cach-lay-so.md 5.4): they stayed on the line of their category.
-  if (run.env.termWarnings.size) {
+  // B01-DNKLT adds the short and the long term of each line together (Thông tư 99, mục 2.1a), so a missing split changes nothing.
+  if (run.env.termWarnings.size && template.name !== TT99_B01KLT.templateName) {
     const byId = new Map(run.env.accounts.map((a) => [a.id, a]));
     warnings.push({
       code: 'ACCOUNTING_REPORT_MISSING_TERM_DATA',

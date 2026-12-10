@@ -348,6 +348,13 @@ test('a year that is not a going concern: B01-DNKLT balances and merges the line
     const klt = await get(w, 'b01klt');
     expect(valueOf(klt, 'ms_440')).toBeGreaterThan(0);
     expect(valueOf(klt, 'ms_100')).toBe(valueOf(klt, 'ms_440'));
+    // The loan of the sample ledger has no term data: B01-DN says it could not split it, B01-DNKLT has nothing to split.
+    const noTerm = (result: any) =>
+      result.warnings.some(
+        (x: any) => x.code === 'ACCOUNTING_REPORT_MISSING_TERM_DATA',
+      );
+    expect(noTerm(going)).toBe(true);
+    expect(noTerm(klt)).toBe(false);
     // The sample ledger holds no provision, so the totals are those of B01-DN.
     expect(valueOf(klt, 'ms_100')).toBe(valueOf(going, 'ms_280'));
     expect(valueOf(klt, 'ms_300')).toBe(valueOf(going, 'ms_300'));
