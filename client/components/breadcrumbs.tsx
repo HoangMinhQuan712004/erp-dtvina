@@ -27,6 +27,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
+import { moduleOfTrail } from '#lib/module-map';
 import { settingsAreaHomeRoute } from '#lib/navigation-transform';
 import { cn } from 'cn';
 
@@ -99,11 +100,28 @@ export function Breadcrumbs({
   // A page that declares its own trail still sits in its settings area: the area's level leads it, unless the page
   // already starts at the area's home.
   const area = trail.map(areaLevel).find((level) => level !== undefined);
+  // Application change (docs/design/dieu-huong-phan-he.md): a business page's first level is its subsystem
+  // (`#lib/module-map`), which the URL does not say. It links to the subsystem's home page when it has one.
+  const subsystem = moduleOfTrail(trail.map(({ route }) => route.name));
+  const home = routes.find(
+    (route) => route.componentLoader && route.name === subsystem?.home,
+  );
+  const subsystemLevel: PageBreadcrumbLevel | undefined = subsystem && {
+    label: t(subsystem.title, { ns: trail[0]?.route.packageName }),
+    ...(home
+      ? {
+          to: { pathname: home.path, search: searches.get(home.path) ?? '' },
+        }
+      : {}),
+  };
+  const lead = area ?? subsystemLevel;
   const candidates = declared
-    ? area && !startsAt(declared, area)
-      ? [area, ...declared]
+    ? lead && !startsAt(declared, lead)
+      ? [lead, ...declared]
       : declared
-    : trail.flatMap((entry): PageBreadcrumbLevel[] => {
+    : trail.flatMap((entry, depth): PageBreadcrumbLevel[] => {
+        // The route group the page is declared in gives way to the subsystem.
+        if (depth === 0 && subsystemLevel) return [subsystemLevel];
         const title = routeLevelTitle(entry);
         if (title === undefined || denied?.has(routeKey(entry.route)))
           return [];
@@ -450,6 +468,7 @@ function startsAt(
   declared: readonly PageBreadcrumbLevel[],
   area: PageBreadcrumbLevel,
 ): boolean {
+  if (declared[0]?.label === area.label) return true;
   const first = declared[0]?.to;
   if (!first || !area.to) return false;
   const path = (to: NonNullable<PageBreadcrumbLevel['to']>) =>

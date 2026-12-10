@@ -51,6 +51,7 @@ import * as catalogList from './catalog-list/zh-CN.js';
 import { catalogWords } from './catalog-words/zh-CN.js';
 import * as accountingReports from './accounting-reports/zh-CN.js';
 import * as printWords from './print/zh-CN.js';
+import { moduleMap } from './module-map/zh-CN.js';
 import notificationSettings from './notification-settings/zh-CN.js';
 import inboxZhCN from '../extensions/nocobase-inbox/locales/zh-CN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-CN.js';
@@ -924,6 +925,7 @@ const zhCN: AppResource = {
     },
   },
   generalSettings,
+  moduleMap,
   catalogs: {
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
@@ -940,7 +942,7 @@ const zhCN: AppResource = {
         description: '物料、仓库和计量单位。',
       },
       accounting: {
-        title: '会计',
+        title: '总账',
         description:
           '会计凭证、应收应付、报表，以及科目表、成本中心和会计年度等目录。',
       },

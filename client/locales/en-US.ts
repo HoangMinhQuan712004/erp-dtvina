@@ -51,6 +51,7 @@ import * as catalogList from './catalog-list/en-US.js';
 import { catalogWords } from './catalog-words/en-US.js';
 import * as accountingReports from './accounting-reports/en-US.js';
 import * as printWords from './print/en-US.js';
+import { moduleMap } from './module-map/en-US.js';
 import notificationSettings from './notification-settings/en-US.js';
 import inboxEnUS from '../extensions/nocobase-inbox/locales/en-US.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/en-US.js';
@@ -947,6 +948,7 @@ const enUS = {
     },
   },
   generalSettings,
+  moduleMap,
   catalogs: {
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
@@ -963,7 +965,7 @@ const enUS = {
         description: 'Items, warehouses and units of measure.',
       },
       accounting: {
-        title: 'Accounting',
+        title: 'General ledger',
         description:
           'Accounting documents, receivables and payables, reports, and the catalogs: chart of accounts, cost centers and fiscal years.',
       },

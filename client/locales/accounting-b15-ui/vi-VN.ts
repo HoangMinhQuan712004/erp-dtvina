@@ -263,7 +263,7 @@ export const messages = {
     },
   },
   report: {
-    title: 'Đối chiếu ngân hàng',
+    title: 'Báo cáo đối chiếu ngân hàng',
     date: 'Ngày báo cáo',
     pick: 'Chọn tài khoản ngân hàng để xem báo cáo.',
     empty: 'Mọi chứng từ đã được ngân hàng ghi nhận.',

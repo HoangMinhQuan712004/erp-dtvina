@@ -2,7 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { Inbox, Search } from 'lucide-react';
 import { resolveAssetUrl } from '@nocobase/app-client';
 import { capCount } from '#extensions/nocobase-inbox/use-inbox-data';
-import type { ReactElement, ReactNode } from 'react';
+import { Fragment, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import {
@@ -91,12 +91,20 @@ export function ModuleRail({
         aria-label={t('navigation.modules', { defaultValue: 'Modules' })}
         className='app-rail-list'
       >
-        {[...settings, ...rail].map((item) => (
+        {settings.map((item) => (
           <RailEntry
             key={routeKey(item.route)}
             item={item}
             selectedKey={selectedKey}
           />
+        ))}
+        {rail.map((item) => (
+          <Fragment key={routeKey(item.route)}>
+            {item.startGroup ? (
+              <div aria-hidden className='app-rail-divider' />
+            ) : null}
+            <RailEntry item={item} selectedKey={selectedKey} />
+          </Fragment>
         ))}
       </nav>
     </div>

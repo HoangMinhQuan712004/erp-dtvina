@@ -1,5 +1,6 @@
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { CATALOG_MODULES } from '../pages/catalogs/modules.js';
+import { arrangeModules } from './module-map.js';
 import type { RouteNavigationItem } from '../routing/route-navigation.js';
 
 /**
@@ -19,44 +20,30 @@ export const SETTINGS_FALLBACK_CATEGORY = 'systemSettings.other';
 export function organizeNavigation(
   items: RouteNavigationItem[],
 ): RouteNavigationItem[] {
-  // Application change: the business modules' groups (docs/design/catalogs.md); see withCatalogModules.
-  return collapseSettingsNavigation(withCatalogModules(items));
+  // Application change: business pages are shown by subsystem (`#lib/module-map`).
+  return collapseSettingsNavigation(withSubsystems(items));
 }
 
 /**
- * The business modules with a home page of their own (docs/design/catalogs.md, "Menu phân hệ"). Their home asks for no
- * grant, so permission filtering keeps it with nothing below; drop it then, or the rail would show a lone page. Their
- * groups are headed sections of the module's menu, always open, rather than collapsible sub-menus. The list is read from
- * `CATALOG_MODULES`, so a module added there joins it with nothing else to remember (it was a hand-written list that left
- * Kế toán and Mua hàng with collapsible groups).
+ * The route groups business pages are declared in, read from `CATALOG_MODULES`. The menu does not show them as they
+ * are: their pages are rearranged into the subsystems of `#lib/module-map` (docs/design/dieu-huong-phan-he.md). A
+ * subsystem with nothing the viewer may open is left out, so a lone home page that asks for no grant never shows.
  */
 export const BUSINESS_MODULES: readonly string[] = CATALOG_MODULES.map(
   (module) => module.key,
 );
 
-function withCatalogModules(
-  items: RouteNavigationItem[],
-): RouteNavigationItem[] {
-  return items.flatMap((item) => {
-    if (!BUSINESS_MODULES.includes(item.route.name)) return [item];
-    if (!item.children.length) return [];
-    return [
-      {
-        ...item,
-        children: item.children.map((child) => {
-          if (child.route.componentLoader) return child;
-          // "Chứng từ" is a headed section, always open; the other groups ("Báo cáo", "Danh mục") collapse
-          // (docs/design/accounting-ui.md, "Làm lại 4", "Thanh bên"). Kế toán's two start closed.
-          if (child.route.name.endsWith('Documents'))
-            return { ...child, section: true };
-          return {
-            ...child,
-            collapsedByDefault: item.route.name === 'accounting',
-          };
-        }),
-      },
-    ];
-  });
+function withSubsystems(items: RouteNavigationItem[]): RouteNavigationItem[] {
+  const business = (item: RouteNavigationItem) =>
+    BUSINESS_MODULES.includes(item.route.name);
+  const at = items.findIndex(business);
+  if (at < 0) return items;
+  const rest = items.filter((item) => !business(item));
+  return [
+    ...rest.slice(0, at),
+    ...arrangeModules(items.filter(business)),
+    ...rest.slice(at),
+  ];
 }
 
 /** The settings home page of a settings group route, when the application registers one. */

@@ -1,0 +1,27 @@
+/** The menu's subsystems and their groups (`#lib/module-map`, docs/design/dieu-huong-phan-he.md). */
+export const moduleMap = {
+  funds: 'Cash and bank',
+  fixedAssets: 'Fixed assets',
+  tax: 'Tax',
+  budget: 'Budget',
+  reports: 'Reports',
+  catalogs: 'Master data',
+  home: 'Home',
+  groups: {
+    documents: 'Documents',
+    tools: 'Tools',
+    reports: 'Reports',
+    catalogs: 'Master data',
+    financial: 'Financial statements',
+    tt99: 'Circular 99',
+    tt99Interim: 'Interim (Circular 99)',
+    tt133: 'Circular 133',
+    books: 'Books',
+    parties: 'Receivables and payables',
+    analysis: 'Profit and analysis',
+    reportSetup: 'Report setup',
+    currency: 'Currency',
+    payment: 'Payment',
+    locale: 'Printing and locale',
+  },
+};

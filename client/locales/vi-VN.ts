@@ -51,6 +51,7 @@ import * as catalogList from './catalog-list/vi-VN.js';
 import { catalogWords } from './catalog-words/vi-VN.js';
 import * as accountingReports from './accounting-reports/vi-VN.js';
 import * as printWords from './print/vi-VN.js';
+import { moduleMap } from './module-map/vi-VN.js';
 import notificationSettings from './notification-settings/vi-VN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/vi-VN.js';
 import inboxViVN from '../extensions/nocobase-inbox/locales/vi-VN.js';
@@ -887,6 +888,7 @@ const viVN: AppResource = {
     },
   },
   generalSettings,
+  moduleMap,
   catalogs: {
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
@@ -903,7 +905,7 @@ const viVN: AppResource = {
         description: 'Mặt hàng, kho và đơn vị tính.',
       },
       accounting: {
-        title: 'Kế toán',
+        title: 'Tổng hợp',
         description:
           'Chứng từ kế toán, công nợ phải thu và phải trả, báo cáo, cùng danh mục sơ đồ tài khoản, trung tâm chi phí và năm tài chính.',
       },

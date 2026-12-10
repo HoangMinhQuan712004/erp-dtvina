@@ -1,0 +1,27 @@
+/** The menu's subsystems and their groups (`#lib/module-map`, docs/design/dieu-huong-phan-he.md). */
+export const moduleMap = {
+  funds: '现金与银行',
+  fixedAssets: '固定资产',
+  tax: '税务',
+  budget: '预算',
+  reports: '报表',
+  catalogs: '基础资料',
+  home: '首页',
+  groups: {
+    documents: '单据',
+    tools: '工具',
+    reports: '报表',
+    catalogs: '基础资料',
+    financial: '财务报表',
+    tt99: '第99号通知',
+    tt99Interim: '中期报表（第99号通知）',
+    tt133: '第133号通知',
+    books: '账簿',
+    parties: '往来款项',
+    analysis: '损益与分析',
+    reportSetup: '报表设置',
+    currency: '货币',
+    payment: '付款',
+    locale: '打印与地区',
+  },
+};

@@ -95,7 +95,8 @@ const routes: AppClientRegisteredRoute[] = [
   route('home', '/', { navigation: { title: 'test.home' } }),
   route('inbox', '/inbox'),
   {
-    ...route('sales', '/sales', { componentLoader: undefined }),
+    // Not named `sales`: the application's business roots are rearranged into subsystems (`#lib/module-map`).
+    ...route('selling', '/sales', { componentLoader: undefined }),
     navigation: { title: 'test.sales' },
     children: [
       route('orders', '/sales/orders', {
@@ -565,7 +566,12 @@ describe('search page', () => {
         method: 'GET',
         path: 'documents/salesOrder/records',
         // A search lists cancelled documents too (the shared list toolbar's `includeCancelled`).
-        query: { includeCancelled: 'true', limit: '20', offset: '0', q: 'order' },
+        query: {
+          includeCancelled: 'true',
+          limit: '20',
+          offset: '0',
+          q: 'order',
+        },
       }),
     );
     const name = await screen.findAllByText('Order', { selector: 'strong' });

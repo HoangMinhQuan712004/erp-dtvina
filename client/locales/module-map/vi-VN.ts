@@ -1,0 +1,27 @@
+/** The menu's subsystems and their groups (`#lib/module-map`, docs/design/dieu-huong-phan-he.md). */
+export const moduleMap = {
+  funds: 'Quỹ và ngân hàng',
+  fixedAssets: 'Tài sản cố định',
+  tax: 'Thuế',
+  budget: 'Ngân sách',
+  reports: 'Báo cáo',
+  catalogs: 'Danh mục',
+  home: 'Trang chủ',
+  groups: {
+    documents: 'Chứng từ',
+    tools: 'Công cụ',
+    reports: 'Báo cáo',
+    catalogs: 'Danh mục',
+    financial: 'Báo cáo tài chính',
+    tt99: 'Thông tư 99',
+    tt99Interim: 'Giữa niên độ (Thông tư 99)',
+    tt133: 'Thông tư 133',
+    books: 'Sổ sách',
+    parties: 'Công nợ',
+    analysis: 'Lãi lỗ và phân tích',
+    reportSetup: 'Thiết lập báo cáo',
+    currency: 'Tiền tệ',
+    payment: 'Thanh toán',
+    locale: 'In và địa phương',
+  },
+};
