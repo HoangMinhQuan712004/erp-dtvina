@@ -3,6 +3,7 @@ export const moduleMap = {
   fixedAssets: '资产',
   overview: '概览',
   openOverview: '打开{{module}}概览',
+  backTo: '返回{{module}}',
   settingsShort: '设置',
   daily: '日常',
   process: {

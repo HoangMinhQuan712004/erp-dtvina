@@ -64,6 +64,43 @@ export function packColumns(
   }
 }
 
+/** About how many rows one column of a group's own panel holds. */
+const GROUP_COLUMN = 10;
+
+/**
+ * One group's rows laid into columns for its own panel (a group's row in the module sidebar): read down, then across.
+ * A caption near the end of a column starts the next one.
+ */
+export function splitGroup(
+  rows: readonly RouteNavigationItem[],
+  maxColumns: number,
+): FlyoutBlockModel[][] {
+  const height = (row: RouteNavigationItem) => (row.heading ? 2 : 1);
+  const total = rows.reduce((sum, row) => sum + height(row), 0);
+  const count = Math.max(
+    1,
+    Math.min(maxColumns, Math.ceil(total / GROUP_COLUMN)),
+  );
+  const limit = Math.ceil(total / count);
+  const columns: RouteNavigationItem[][] = [[]];
+  let used = 0;
+  for (const row of rows) {
+    if (
+      used &&
+      columns.length < count &&
+      (used >= limit || (row.heading && used >= limit * 0.7))
+    ) {
+      columns.push([]);
+      used = 0;
+    }
+    columns.at(-1)!.push(row);
+    used += height(row);
+  }
+  return columns
+    .filter((items) => items.length > 0)
+    .map((items) => [{ group: undefined, items }]);
+}
+
 /**
  * Whether a pointer that moved from `from` to `to` is heading for the panel on its right, rather than going down the
  * rail: it moves rightwards at least a fifth as fast as up or down, towards a point within the panel's height.

@@ -2,10 +2,12 @@ import type {
   AppClientRegisteredRoute,
   AppClientRouteIcon,
 } from '@nocobase/app-client/plugins';
+import { Wrench } from 'lucide-react';
 
 import { matchPath } from 'react-router';
 
 import { SETTINGS_REGION } from '#lib/module-map';
+import { SETTINGS_CATEGORY } from '#lib/settings-arrangement';
 import {
   SETTINGS_HOME,
   type SettingsCategory,
@@ -137,16 +139,33 @@ export function settingsSidebar(
     (SETTINGS_REGION[name] ?? []).flatMap((page) => pageOf(page) ?? []);
   const items: RouteNavigationItem[] = [
     { route: { ...home, navigation: overview }, children: [] },
-    ...catalog.map((category) => ({
-      route: category.route,
-      children: category.modules.flatMap((module) => [
+    ...catalog.map((category): RouteNavigationItem => {
+      const children = category.modules.flatMap((module) => [
         {
           route: { ...module.target, navigation: module.route.navigation },
           children: [],
         },
         ...beside(module.route.name).map((route) => ({ route, children: [] })),
-      ]),
-    })),
+      ]);
+      // The long technical category is one row with a panel (owner, 2026-12-11); the others stay headed lists.
+      if (
+        category.route.name !== SETTINGS_CATEGORY.technical ||
+        children.length < 2
+      )
+        return { route: category.route, children };
+      return {
+        route: {
+          ...category.route,
+          navigation: {
+            ...category.route.navigation,
+            title: category.route.navigation?.title ?? '',
+            icon: Wrench,
+          },
+        },
+        children,
+        panel: true,
+      };
+    }),
   ];
   const keys = new Set(matched.map(routeKey));
   const sibling = catalog

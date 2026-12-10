@@ -3,6 +3,7 @@ export const moduleMap = {
   fixedAssets: 'Tài sản',
   overview: 'Tổng quan',
   openOverview: 'Mở Tổng quan {{module}}',
+  backTo: 'Quay lại {{module}}',
   settingsShort: 'Cài đặt',
   daily: 'Hằng ngày',
   process: {

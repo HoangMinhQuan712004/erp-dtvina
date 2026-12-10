@@ -343,6 +343,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
               <NavigationMenu
                 items={moduleEntries(activeModule, moduleHome, LayoutDashboard)}
                 label={navigationLabel}
+                title={moduleMenuTitle}
                 selectedKey={selectedKey}
               />
             ),
@@ -354,6 +355,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
                 <NavigationMenu
                   items={settingsTier.items}
                   label={navigationLabel}
+                  title={moduleMenuTitle}
                   selectedKey={settingsTier.selectedKey}
                 />
               ),

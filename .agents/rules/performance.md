@@ -171,6 +171,15 @@ on hot paths", [perf-client.md](../../docs/design/perf-client.md) sections 9 to 
     while the pointer waits"). Use it for any hover card or menu with a delay; do not use a popover component for a box
     whose place is already known.
 
+    The panel of a group's row in the module sidebar (2026-12-11) is the same box and the same preparation. Two things made
+    opening it redraw the whole column: a default `badges = {}` that gave a context a new value on every draw, and rows
+    that read which panel is open. Now there is one `NO_BADGES` object, the rows are `memo`, and a group's row is told
+    only whether it is the open one. Dev server, medians of 7, ms to the second frame, CPU x1 / x4: a click on the row
+    30-23 to 15-16 / 93-108 to 63-68; hover, after the 150 ms wait, 16-17 to 15-16 / 63-75 to 32-35 (the rail's flyout,
+    same server and method: 31-32 / 41-44). A click that no hover prepared builds the panel from nothing, which is the
+    x4 figure. Measure: `ONLY=speed node storage/ui-workflow/nhom-bang-con/check.mjs` (needs `E2E_EMAIL`,
+    `E2E_PASSWORD`; baseline `rail-baseline.mjs` beside it).
+
 ## Checklist for a new module
 
 - [ ] Server items 1 to 5 hold for every new endpoint, with a query-count test and an `EXPLAIN` on PostgreSQL for each

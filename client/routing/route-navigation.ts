@@ -37,6 +37,8 @@ export interface RouteNavigationItem {
   /** Route keys represented by a single sidebar entry whose content uses tabs. */
   readonly activeRouteKeys?: readonly string[];
   readonly section?: boolean;
+  /** A group drawn as one row that opens a panel of its pages, not listed in the column (owner, 2026-12-11). */
+  readonly panel?: boolean;
   /** The subsystem whose column holds the entry; its links open the page from there (`#lib/subsystem`). */
   readonly subsystem?: ModuleKey;
   /** The route names of the pages a column's row stands for. */

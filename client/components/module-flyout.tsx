@@ -13,7 +13,7 @@ import { Link } from 'react-router';
 
 import { toneVariables } from '#components/tone';
 import type { ModuleFlyoutController } from '#hooks/use-module-flyout';
-import { packColumns } from '#lib/module-flyout-model';
+import { packColumns, splitGroup } from '#lib/module-flyout-model';
 import { routeTone } from '#lib/module-tone';
 import { openState } from '#lib/subsystem';
 
@@ -27,6 +27,9 @@ import {
  * listing every page of its subsystem in columns, one click from anywhere. `useModuleFlyout` says when it is open.
  * Nothing animates (.agents/rules/shell.md, "No sidebar motion").
  *
+ * The same panel opens beside a group's row in the module sidebar, listing that group alone (`single`; owner,
+ * 2026-12-11).
+ *
  * It is drawn hidden while the pointer waits on the cell and then only made visible (.agents/rules/performance.md), and
  * it is a plain fixed box rather than a popover: its place is known from its cell, and a popover's mount alone cost a
  * slow machine more than the whole budget.
@@ -35,11 +38,14 @@ import {
 /** A column's width in px, and what the rail and the margins take. */
 const COLUMN_WIDTH = 220;
 const BESIDE = 88;
+/** What the rail and the module sidebar take, and the most columns one group's panel has. */
+const BESIDE_COLUMN = 300;
+const GROUP_COLUMNS = 3;
 /** From the cell to the panel, and from the panel to the window's edge. */
 const GAP = 12;
 const MARGIN = 8;
 
-/** The panel of one rail cell, shown or waiting to be. */
+/** The panel of one rail cell or group row, shown or waiting to be. */
 export function ModuleFlyout({
   flyout,
   anchor,
@@ -47,13 +53,16 @@ export function ModuleFlyout({
   item,
   groups,
   selectedKey,
+  single = false,
 }: {
   readonly flyout: ModuleFlyoutController;
-  /** The rail cell it sits beside. */
+  /** The rail cell or group row it sits beside. */
   readonly anchor: HTMLElement;
   readonly shown: boolean;
-  /** The rail entry: its name, icon, tone and home page. */
+  /** The rail entry or group: its name, icon, tone and home page. */
   readonly item: RouteNavigationItem;
+  /** `item` is one group and `groups` its rows. */
+  readonly single?: boolean;
   /** Its groups and loose pages, as the module sidebar lists them. */
   readonly groups: readonly RouteNavigationItem[];
   readonly selectedKey: string | undefined;
@@ -140,7 +149,12 @@ export function ModuleFlyout({
         if ((event.target as Element).closest('a')) close();
       }}
     >
-      <FlyoutContent item={item} groups={groups} selectedKey={selectedKey} />
+      <FlyoutContent
+        item={item}
+        groups={groups}
+        selectedKey={selectedKey}
+        single={single}
+      />
     </nav>,
     document.body,
   );
@@ -151,10 +165,12 @@ const FlyoutContent = memo(function FlyoutContent({
   item,
   groups,
   selectedKey,
+  single,
 }: {
   readonly item: RouteNavigationItem;
   readonly groups: readonly RouteNavigationItem[];
   readonly selectedKey: string | undefined;
+  readonly single: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   // One translator for every row, each in its own route's namespace.
@@ -163,13 +179,14 @@ const FlyoutContent = memo(function FlyoutContent({
     return t(title, { ns: route.packageName, defaultValue: title });
   };
   const Icon = item.route.navigation?.icon;
-  const columns = packColumns(
-    groups,
+  const fit = (beside: number, most: number): number =>
     Math.min(
-      4,
-      Math.max(1, Math.floor((window.innerWidth - BESIDE) / COLUMN_WIDTH)),
-    ),
-  );
+      most,
+      Math.max(1, Math.floor((window.innerWidth - beside) / COLUMN_WIDTH)),
+    );
+  const columns = single
+    ? splitGroup(groups, fit(BESIDE_COLUMN, GROUP_COLUMNS))
+    : packColumns(groups, fit(BESIDE, 4));
   return (
     <>
       <div className='flex min-w-55 items-center gap-2 border-b px-3 py-2'>
@@ -209,7 +226,7 @@ const FlyoutContent = memo(function FlyoutContent({
                   <p className='px-2 pb-1 text-xs font-semibold text-muted-foreground'>
                     {titleOf(block.group)}
                   </p>
-                ) : item.subsystem && block === columns[0][0] ? (
+                ) : !single && item.subsystem && block === columns[0][0] ? (
                   // The daily pages, which the column lists above its groups.
                   <p className='px-2 pb-1 text-xs font-semibold text-muted-foreground'>
                     {t('moduleMap.daily')}

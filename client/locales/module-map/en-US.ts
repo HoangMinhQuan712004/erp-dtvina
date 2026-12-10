@@ -3,6 +3,7 @@ export const moduleMap = {
   fixedAssets: 'Assets',
   overview: 'Overview',
   openOverview: 'Open {{module}} overview',
+  backTo: 'Back to {{module}}',
   settingsShort: 'Settings',
   daily: 'Daily',
   process: {

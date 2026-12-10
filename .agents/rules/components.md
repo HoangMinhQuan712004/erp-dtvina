@@ -1727,12 +1727,20 @@ The owner opened a draft sales invoice (HDB-2026-01030, 1780px, drawer expanded)
 
 **States to open for line tables while editing** (every table of `DocLines` and `LinesEditor`, new record, one line added, every picker filled with the longest real name, `[smoke]` and `[e2e]` data): 1780 (drawer expanded), 1440, 1280, 1024, 768 and 390 by touch, and dark at 1440 and 390; close-up of the table at each width, then the in-page audit (text cut, control clipped, inputs of one row not one height or centre line, a sub-line in an editing table, touch targets under 44px, header, actions column and add row on the columns, sideways scroll). Run `node` over `storage/ui-workflow/line-edit-sweep/` the way its README line says.
 
-## Owner's review of 2026-12-11: no folding menu groups with counts
+## Owner's review of 2026-12-11: a menu column shows group rows, and a group shows a panel
 
-**Cột menu không dùng nhóm gập có con số đếm.** The owner rejected a module column of rows like "Ngân hàng 13 mục ›" that
-had to be clicked open, and approved the flyout: a small muted heading with every entry listed under it. Any menu column,
-drawer or sheet is drawn that way; length is handled by scrolling the column, with the current page scrolled into view.
-Rules and files: [shell.md, "Column groups never fold"](shell.md#column-groups-never-fold-owner-2026-12-11).
+**Cột cấp 2 chỉ hiện dòng nhóm; rê chuột vào nhóm thì hiện bảng như bảng con trên thanh.** The owner rejected two
+columns: rows like "Ngân hàng 13 mục ›" that had to be clicked open, and then every page of every group listed (66 rows).
 
-**States to open**: the longest column (Kế toán) and System settings at 1440, 1024 (drawer), 768 and 390 (sheet), light
-and dark; a page deep in the column (Sổ tài chính) loaded directly.
+- No folding group with a count, and no column that lists every page of every group.
+- A long group is one row (icon, name, ›). Under a mouse, resting on it opens the flyout's panel for that group: reuse
+  `ModuleFlyout`, never a new panel style. A click or Enter opens it too.
+- Where nothing hovers (tablet drawer, phone sheet) a tap slides to the group's list with "‹ <module>" on top; nothing
+  unfolds in place.
+- The row holding the page on screen is marked, and so is the page inside the panel or list.
+
+Rules and files: [shell.md, "A group is one row with a panel"](shell.md#a-group-is-one-row-with-a-panel-owner-2026-12-11).
+
+**States to open**: Kế toán's column at 1440 with the pointer on every group; a page deep in a group (Sổ tài chính) loaded
+directly, at 1440, 1024, 768 and 390 (the group's list), light and dark; System settings' "Kỹ thuật" near the bottom of
+the window.

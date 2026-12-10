@@ -3,9 +3,19 @@ import type {
   AppClientRouteIcon,
 } from '@nocobase/app-client/plugins';
 import {
+  ArrowLeftRight,
+  BookOpen,
   Building2,
   Calculator,
   ChartColumn,
+  Landmark,
+  Package,
+  Percent,
+  Repeat,
+  Settings2,
+  Target,
+  TrendingUp,
+  Wrench,
   ShoppingBasket,
   ShoppingCart,
   Undo2,
@@ -22,7 +32,8 @@ import type { RouteNavigationItem } from '../routing/route-navigation.js';
  * column of each, the one place that says where a business page shows. It names routes only: the route tree, the paths,
  * the route ids and the permissions are untouched.
  *
- * A column is flat daily rows, then groups under a small heading with every row shown (owner, 2026-12-11: no folding). Every business page has exactly one owner
+ * A column is flat daily rows, then one row per group, which opens a panel of the group's pages (owner, 2026-12-11:
+ * neither a fold with a count nor every page listed in the column). Every business page has exactly one owner
  * subsystem (`page`, or `reportPages` for a report listed only on "Tất cả báo cáo"); it may also have entries in other
  * subsystems (`also`, `view`). A page opened from a menu stays in that subsystem; opened any other way it shows in its
  * owner (`#lib/subsystem`). `tests/client/module-map.test.ts` fails when a menu page has no owner or two.
@@ -144,6 +155,20 @@ const heading = (key: string): HeadingRow => ({
   kind: 'heading',
   title: `moduleMap.headings.${key}`,
 });
+/** The icon of a group's row in the column. */
+const GROUP_ICONS: Readonly<Record<string, AppClientRouteIcon>> = {
+  banking: Landmark,
+  tax: Percent,
+  general: ArrowLeftRight,
+  budget: Target,
+  reports: ChartColumn,
+  setup: Settings2,
+  items: Package,
+  subscriptions: Repeat,
+  valueChanges: TrendingUp,
+  maintenance: Wrench,
+};
+
 const group = (key: string, rows: readonly MenuRow[]): GroupDefinition => ({
   kind: 'group',
   key,
@@ -584,14 +609,27 @@ export function arrangeModules(
       const items = groupItems(module, entry.rows, index);
       if (items.length === 0) return [];
       if (items.length === 1) return [{ ...items[0], heading: undefined }];
+      const route = menuRoute(base, `${module.key}-${entry.key}`, entry.title);
       return [
         {
-          route: menuRoute(base, `${module.key}-${entry.key}`, entry.title),
+          route: {
+            ...route,
+            navigation: {
+              title: entry.title,
+              icon: GROUP_ICONS[entry.key] ?? BookOpen,
+              // Its panel's header takes the subsystem's tone.
+              ...({ tone: module.tone } as object),
+            },
+          },
           children: items,
+          panel: true,
           subsystem: module.key,
         },
       ];
     });
+    // A line sets the groups' rows apart from the pages above them.
+    const first = children.findIndex((child) => child.panel);
+    if (first > 0) children[first] = { ...children[first], startGroup: true };
     return [moduleItem(module, index.get(module.home), base, children)];
   });
 }

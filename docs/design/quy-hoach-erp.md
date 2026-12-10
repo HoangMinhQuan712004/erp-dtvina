@@ -205,9 +205,10 @@ thành **Tài sản**. Phân hệ gọi là **"Kế toán"** ở mọi chỗ (th
    phân hệ (Kế toán thêm Số dư ban đầu); dưới vạch "Danh mục" là danh mục phân loại lâu lâu mới sửa; Kế toán thêm vạch
    "Công cụ sửa sổ". Không còn nhóm "Danh mục" riêng.
 
-**Chủ chốt 2026-12-11: bỏ nhóm gập và con số đếm.** Cột hiện đủ mọi nhóm như bảng con khi rê chuột: tên nhóm là tiêu đề
-nhỏ màu nhạt, các mục hiện sẵn bên dưới; cột dài thì cuộn trong cột. Đích cũ "vừa mở thấy không quá 13 dòng" bỏ theo.
-Nhóm nào chỉ có một mục thì không làm nhóm, mục đó đứng phẳng.
+**Chủ chốt 2026-12-11: cột chỉ hiện dòng nhóm.** Trong cột, mục 3, 4, 5 ở trên mỗi nhóm là **một dòng** (biểu tượng, tên,
+dấu ›); không con số, không thả xuống, không liệt kê mục con. Rê chuột vào dòng đó thì hiện bảng các mục của riêng nhóm,
+cùng kiểu với bảng con trên thanh (tiêu đề phụ, chia cột khi dài). Nhóm nào chỉ có một mục thì không làm nhóm, mục đó
+đứng phẳng.
 
 **L3. Tần suất quyết định chỗ, nghĩa quyết định nhóm.** Hằng ngày hoặc hằng tuần: phẳng. Cuối tháng, cuối năm: nhóm
 chuyên đề hoặc Báo cáo. Khởi tạo: Thiết lập (vạch Danh mục). Hiếm, kỹ thuật: Thiết lập › Công cụ sửa sổ, và Ctrl K. Không
@@ -253,9 +254,11 @@ Chạy phân bổ, Đánh giá lại tỷ giá, Kết chuyển cuối kỳ, Kho�
 **L8. Quyền.** Mục không được mở thì không hiện; nhóm rỗng không hiện; phân hệ rỗng không có ô trên thanh. Người chỉ có
 một phân hệ đăng nhập xong vào thẳng Tổng quan của phân hệ đó.
 
-**L9. Nhóm luôn mở (chủ 2026-12-11, thay luật nhớ trạng thái gập).** Cột menu, ngăn kéo, tấm trượt điện thoại và cột Cài
-đặt (cả nhóm Kỹ thuật) không có nhóm gập, không mũi tên, không con số đếm, nên không còn gì để nhớ. Vào một trang thì cột
-tự cuộn tới mục đang mở.
+**L9. Mở nhóm (chủ 2026-12-11, thay luật nhóm luôn mở).** Máy tính: rê chuột, bấm hoặc Enter vào dòng nhóm mở bảng bên
+phải cột; Esc hoặc rời chuột thì tắt. Ngăn kéo máy tính bảng và tấm trượt điện thoại: chạm dòng nhóm thì nội dung trượt
+sang danh sách của nhóm, đầu danh sách có nút "‹ tên phân hệ" để quay lại. Dòng nhóm chứa trang đang mở sáng lên, trong
+bảng hay danh sách trang đó cũng sáng. Cột Cài đặt hệ thống chỉ nhóm Kỹ thuật làm dòng nhóm; ba nhóm còn lại hiện sẵn
+tiêu đề và mục. Không có gì phải nhớ trạng thái.
 
 **L10. Thiết bị.** Từ 1280px: hai lớp như trên. 768 đến 1279px: thanh luôn hiện, cột mở thành ngăn kéo khi chạm biểu
 tượng (luật Tablet layout hiện hành). Điện thoại: một tấm trượt, hàng phân hệ ở trên, cột menu của phân hệ đang đứng ở
@@ -320,7 +323,7 @@ còn: phần Hệ thống thành Thiết lập hệ thống, ba phần còn lạ
 ## 6. Đếm số lần bấm
 
 Đếm từ một phân hệ khác, bấm chuột (không dùng Ctrl K, không dùng bảng con). "Mới" là lần đầu mở nhóm; "sau" là khi nhóm
-đã nhớ trạng thái mở (L9). Bảng con khi rê chuột: cả hai cách đều là rê rồi 1 lần bấm.
+đã nhớ trạng thái mở (từ 2026-12-11 là rê vào nhóm rồi bấm, L9). Bảng con khi rê chuột: cả hai cách đều là rê rồi 1 lần bấm.
 
 | Việc                               | Menu đang chạy (10 phân hệ)                                  | Đề xuất                                                                 |
 | ---------------------------------- | ------------------------------------------------------------ | ----------------------------------------------------------------------- |

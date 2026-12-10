@@ -13,13 +13,15 @@ import { useLocation } from 'react-router';
 import { aimsAt, type Point } from '#lib/module-flyout-model';
 
 /**
- * Application change (docs/design/dieu-huong-phan-he.md, "Bảng con"): when the panel beside the rail opens and closes
- * (`#components/module-flyout` draws it).
+ * Application change (docs/design/dieu-huong-phan-he.md, "Bảng con"): when the panel beside the rail, or beside a group's
+ * row in the module sidebar (`GROUP_ROW_CELLS`), opens and closes (`#components/module-flyout` draws it).
  *
  * - Mouse: opens after the pointer rests on a cell, switches at once between cells, waits while the pointer heads for the
  *   open panel, and closes a little after the pointer leaves both. A click on the cell still goes to the subsystem.
  * - Touch: the first tap opens the panel, a second tap on the same cell goes to the subsystem.
  * - Keyboard: focus alone opens nothing; the right arrow opens and enters the panel, arrows move, Escape returns.
+ * - A group's row is no link: a click, a tap or Enter on it opens its panel.
+ * - One panel at a time: opening one closes the other controller's.
  *
  * Nothing animates (.agents/rules/shell.md, "No sidebar motion").
  */
@@ -33,6 +35,24 @@ export const FLYOUT_DELAY = {
   /** The pointer left the cell and the panel. */
   close: 300,
 };
+
+export interface FlyoutCells {
+  /** The cells the up and down arrows move between, within the cell's `nav`. */
+  readonly cells: string;
+  /** A click opens the panel and nothing else. */
+  readonly clickOpens: boolean;
+}
+
+const RAIL_CELLS: FlyoutCells = { cells: '.app-rail-item', clickOpens: false };
+
+/** The rows of the module sidebar: pages and the groups that open a panel. */
+export const GROUP_ROW_CELLS: FlyoutCells = {
+  cells: '[data-sidebar="menu-button"]',
+  clickOpens: true,
+};
+
+/** Closes whichever controller's panel is open. */
+let closeShown: (() => void) | null = null;
 
 interface PanelPlace {
   readonly key: string;
@@ -73,11 +93,12 @@ export interface ModuleFlyoutController {
 }
 
 /**
- * Which panel is open, and when it opens and closes. One per rail. Where the module sidebar is not docked, `tap` takes a
+ * Which panel is open, and when it opens and closes. One per rail and one per module sidebar. Where the module sidebar is not docked, `tap` takes a
  * finger's tap instead of the panel: it opens the cell's column in the drawer.
  */
 export function useModuleFlyout(
   tap?: (key: string) => void,
+  { cells: cellSelector, clickOpens }: FlyoutCells = RAIL_CELLS,
 ): ModuleFlyoutController {
   const [open, setOpen] = useState<OpenPanel | null>(null);
   const openRef = useRef<OpenPanel | null>(null);
@@ -102,15 +123,21 @@ export function useModuleFlyout(
     stopTimers();
     setPrepared(null);
   }, [stopTimers]);
+  const close = useCallback(() => {
+    cancel();
+    openRef.current = null;
+    setOpen(null);
+  }, [cancel]);
   const set = useCallback(
-    (next: OpenPanel | null) => {
+    (next: OpenPanel) => {
       cancel();
+      if (closeShown !== close) closeShown?.();
+      closeShown = close;
       openRef.current = next;
       setOpen(next);
     },
-    [cancel],
+    [cancel, close],
   );
-  const close = useCallback(() => set(null), [set]);
   const release = useCallback(() => {
     window.clearTimeout(closingRef.current);
     if (openRef.current)
@@ -213,6 +240,12 @@ export function useModuleFlyout(
         pointerRef.current = event.pointerType;
       },
       onClick(event) {
+        if (clickOpens) {
+          pointerRef.current = '';
+          // `detail` is 0 for Enter and Space: focus follows into the panel.
+          set({ key, anchor: event.currentTarget, focus: event.detail === 0 });
+          return;
+        }
         const touch =
           pointerRef.current === 'touch' || pointerRef.current === 'pen';
         pointerRef.current = '';
@@ -240,7 +273,7 @@ export function useModuleFlyout(
           const cells = Array.from(
             event.currentTarget
               .closest('nav')
-              ?.querySelectorAll<HTMLElement>('.app-rail-item') ?? [],
+              ?.querySelectorAll<HTMLElement>(cellSelector) ?? [],
           );
           const at = cells.indexOf(event.currentTarget);
           cells[at + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
@@ -248,7 +281,7 @@ export function useModuleFlyout(
         }
       },
     }),
-    [set, cancel, close, release, tap],
+    [set, cancel, close, release, tap, cellSelector, clickOpens],
   );
 
   return {

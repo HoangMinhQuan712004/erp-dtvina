@@ -18,7 +18,7 @@ The header carries no Settings entry, and the Inbox page's entry is a rail icon 
 
 `client/lib/navigation-transform.ts` is the application-owned hook for customizing the permission-filtered navigation tree. The shared sidebar supports static section labels with direct links as well as collapsible groups.
 
-A subsystem's column and System settings have no folding groups (see [Column groups](#column-groups-never-fold-owner-2026-12-11)). Where a nested group or a parent with a page does fold, it retains its state while the navigation tree stays mounted. Selecting a new page expands its ancestor groups without collapsing other groups; users can still collapse the active group manually.
+A subsystem's column and System settings have no folding groups (see [A group is one row with a panel](#a-group-is-one-row-with-a-panel-owner-2026-12-11)). Where a nested group or a parent with a page does fold, it retains its state while the navigation tree stays mounted. Selecting a new page expands its ancestor groups without collapsing other groups; users can still collapse the active group manually.
 
 ## Toasts
 
@@ -125,8 +125,8 @@ under four route groups (`sales`, `stock`, `accounting`, `purchasing`), but the 
 Mua hàng, Bán hàng, Kho, Tài sản. Paths, route names, route ids and permissions did not change.
 
 - `client/lib/module-map.ts` is the one place that says what each column lists. A column is flat daily rows, then
-  groups under a small heading, every row shown, with captions inside ("Danh mục", "Cuối kỳ", "Công cụ sửa sổ"). A group
-  of one row stands flat. Every page has exactly one owner; another subsystem may list it as a guest (`also`), or open it narrowed
+  one row per group, whose pages show in its panel with captions inside ("Danh mục", "Cuối kỳ", "Công cụ sửa sổ"). A
+  group of one row stands flat. Every page has exactly one owner; another subsystem may list it as a guest (`also`), or open it narrowed
   under its own name (`view`: Thu nợ, Trả lại hàng bán/mua, a party's ledger). Reports with no row are in
   `reportPages` and show on "Tất cả báo cáo" only. A new business page gets a line here;
   `tests/client/module-map.test.ts` fails when a menu page has no owner or two.
@@ -155,22 +155,30 @@ Mua hàng, Bán hàng, Kho, Tài sản. Paths, route names, route ids and permis
 - A menu label, page title and page-permission name is the short Vietnamese name; the English name lives in the en-US
   locale only, never in brackets in vi-VN.
 
-### Column groups never fold (owner, 2026-12-11)
+### A group is one row with a panel (owner, 2026-12-11)
 
-The owner rejected the column's folding rows ("Ngân hàng 13 mục ›": "tôi không thích làm kiểu số xuống ấy") and kept the
-flyout's look. So in the docked column, the tablet drawer, the phone sheet and System settings ("Kỹ thuật" included):
+The owner rejected folding rows with a count ("Ngân hàng 13 mục ›": "tôi không thích làm kiểu số xuống ấy"), then the
+column that listed every page (66 rows), and asked that pointing at a group's name ("Thiết lập") show the rail flyout's
+look. So a subsystem's column is "Tổng quan", the flat pages, a line, then one row per group (icon, name, a small ›; no
+count, nothing unfolds). In System settings only "Kỹ thuật" is such a row; the other three categories are short enough
+to stay headed lists with every entry shown. The data says which: `panel: true` on the item (`arrangeModules` for every
+group of a column, `settingsSidebar` for the technical category). A new subsystem group needs an icon in `GROUP_ICONS`.
 
-- A group is a heading in the flyout's style (12px, weight 600, `--muted-foreground`, no icon) with all its rows under
-  it. No chevron, no count, nothing to open, nothing remembered. A caption inside a group is the flyout's caption
-  (12px, weight 400). `.app-navigation [data-sidebar='group-label']` and `SubHeading` must stay in step with
-  `module-flyout.tsx`.
-- A row of its own that follows a headed group (a group left with one page) has a line above it, so it does not read as
-  part of that group.
-- The column scrolls inside itself under its title. `useSelectedInView` (`navigation-menu.tsx`) scrolls the column, and
-  only the column, to the page on screen when the menu appears or the page changes; a row already in view stays put.
-- Rows mount a tooltip only in the icon mode: the Accounting column draws over sixty rows.
+- **Docked column**: `GroupRow` in `navigation-menu.tsx` is a button. The pointer resting on it, a click, a tap or Enter
+  opens `ModuleFlyout` with `single`: the group's name as the title, its captions, one to three columns of about ten rows
+  (`splitGroup`), left of nothing but the column, top level with the row and pushed up to fit. Timing, aiming, Escape
+  and the press outside are the rail flyout's (`useModuleFlyout` with `GROUP_ROW_CELLS`). A click opens and keeps it
+  open; Enter and ArrowRight move focus to its first row; ArrowUp and ArrowDown move along the column. One panel at a
+  time, the rail's included.
+- **Tablet drawer and phone sheet**: nothing hovers. A tap slides the menu over to the group's list (`DrillBack`,
+  "‹ Kế toán", stays on top; the captions as in the panel). No panel and no unfolding in place. This 150ms slide is the
+  one motion of the menu (`motion-reduce` turns it off).
+- **Where you are**: the group holding the page on screen is marked like a selected row (`aria-current="true"`), and the
+  page is marked in its panel or list.
+- The column scrolls inside itself under its title (`useSelectedInView`, `navigation-menu.tsx`).
+- Rows mount a tooltip only in the icon mode.
 
-Tests: "sections" in `tests/client/navigation-menu.test.tsx`.
+Tests: `tests/client/group-panel.test.tsx`. Browser check and timing: `storage/ui-workflow/nhom-bang-con/check.mjs`.
 
 ### Subsystem overviews, process diagrams and "Tất cả báo cáo"
 
@@ -188,15 +196,16 @@ neighbours join; fewer than two steps, no diagram. Guard: `tests/client/subsyste
 
 A rail cell of a subsystem, and of System settings, other than the one on screen, opens a panel of all its pages in up to four columns
 (`components/module-flyout.tsx` draws, `hooks/use-module-flyout.ts` decides when, `lib/module-flyout-model.ts` lays
-out). Keep these when changing it:
+out). A group's row in the module sidebar opens the same panel for its own pages
+([above](#a-group-is-one-row-with-a-panel-owner-2026-12-11)). Keep these when changing it:
 
 - Mouse: opens 150ms after the pointer reaches a cell, switches at once between cells, waits 300ms while the pointer
   heads for the panel, closes 300ms after it leaves both. It opens only on real pointer movement, never because
   something appeared under a resting pointer. A click on the cell goes to the subsystem.
 - Touch (by the event's `pointerType`, not the screen width): where the module sidebar is docked, the first tap opens
   and the second tap on the same cell navigates; below 1280px a tap opens that cell's column in the drawer
-  (`useModuleDrawer().openFor`), and so does a click on the cell on screen. The phone has no flyout; its sheet lists the
-  same groups.
+  (`useModuleDrawer().openFor`), and so does a click on the cell on screen. The phone has no flyout; its sheet has a row
+  for each of the same groups.
 - Keyboard: focus opens nothing and shows the tooltip; ArrowRight opens and focuses the first row; arrows move; Escape
   or ArrowLeft in the first column returns to the cell; Tab past the last row closes.
 - Escape, a press outside, a chosen row, a route change and the window losing focus close it at once.
@@ -262,7 +271,7 @@ Application change (`docs/design/quy-hoach-erp.md`, màn 10; replaces the two-ti
   permission-filtered navigation; never re-check permissions here.
 - `components/phone-navigation.tsx`: a sheet from the bottom (85dvh). A row of the subsystems as 56px tiles, one tap
   changes the column below without navigating; a row with search, the inbox, Home and System settings; then the same
-  `NavigationMenu` the desktop draws. The sheet unmounts while closed, so it always opens on `current` (the first
+  `NavigationMenu` the desktop draws, where a group's row slides over to the group's list. The sheet unmounts while closed, so it always opens on `current` (the first
   subsystem outside every module). Escape, a tap outside, the close button or choosing a link closes it.
 - `PhoneNavigationButton` replaces the panel icon in the phone header (`AppSidebarToggle`'s `phone` prop): the place on screen as an `IconTile` (module icon and tone, or a slate menu icon outside every module) plus a chevron, `aria-expanded`, a dot when the inbox has unread messages. `Breadcrumbs` takes `caption`, the module's name shown over the current title below `md` only; the parent arrow stays its own 44px column, so the header stays 48px.
 - Phone header title (2026-11-22): at 390px the row is the navigation button, the parent arrow, the title block, search, the bell and the avatar, and the title had ~110px on one line, so half the settings pages were cut ("Đánh số ch…"). Below 768px the current title (`CurrentTitle` in `components/breadcrumbs.tsx`) now wraps to two balanced lines (`max-md:line-clamp-2 max-md:text-balance`), cut with "…" only past the second; from 768px it stays one truncated line for `FoldingTrail`. The module caption gives way (`hidden`) while the title needs both lines, measured from the title's `scrollHeight` against its line height, so the header stays 48px (caption 16px + one 20px line, or two 20px lines); hiding the caption does not change the title's width, so the measurement cannot loop. The gaps below 768px are tight to give the title ~126px a line: none between the header's groups' 44px targets (`HeaderActions`, the search button, the navigation button and the parent arrow carry their own padding), `gap-1` between the two halves, and the navigation button's chevron `gap-0.5 pr-1`. From 768px the gaps are as before. `storage/ui-workflow/main-check/trail-sweep.mjs` counts a title cut on either axis and a header over 48px; `phone-header-check.mjs` next to it screenshots the header of a few pages at 1440/1024/768/390. Test: "phone title" in `tests/client/navigation-parent.test.tsx`.
