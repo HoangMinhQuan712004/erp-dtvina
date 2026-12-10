@@ -457,3 +457,35 @@ test('B09-DNN: a note made for a going-concern year opens with the tables, the t
   const equity = view.rows.find((row: any) => row.key === '149');
   expect(equity.cells).toHaveLength(7);
 });
+
+test('B09-DNN V.5, V.6 and V.11: cost, depreciation and book value by kind of asset, the movement of each, and the loans', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const { grid } = await figures(app);
+  const a = await statement(w, 'b01a');
+  // V.5 tangible assets: cost 8.000.000 bought in the year, depreciation 100.000; each line is opening, increase, decrease, closing.
+  const line = (order: number) =>
+    [0, 1, 2, 3].map((at) => cell(grid, order, at));
+  expect(line(77)).toEqual([0, 8_000_000, 0, 8_000_000]);
+  expect(line(78)).toEqual([0, 100_000, 0, 100_000]);
+  expect(line(79)).toEqual([0, 8_000_000, 100_000, 7_900_000]);
+  for (const order of [77, 78, 79, 81, 82, 83, 85, 86, 87, 95, 96, 97]) {
+    const [open, more, less, end] = line(order);
+    expect(open + more - less).toBe(end);
+  }
+  // The book value of the tangible assets is line 151 + 152 of the statement.
+  expect(cell(grid, 79, 3)).toBe(valueOf(a, 'ms_150'));
+  // V.6: nothing owned; the typed lines are typed.
+  expect(line(97)).toEqual([0, 0, 0, 0]);
+  expect(grid.find((row: any) => row.key === '99')!.cells[0].source).toBe(
+    'manual',
+  );
+  // V.11: the loan 3411 of 10.000.000 raised in the year, all of it long-term here or short-term by the account's term: the Cộng is line 316.
+  expect(cell(grid, 138, 0)).toBe(valueOf(a, 'ms_316'));
+  expect(cell(grid, 138, 0)).toBe(10_000_000);
+  expect(cell(grid, 138, 1)).toBe(10_000_000);
+  expect(cell(grid, 138, 2)).toBe(0);
+  expect(cell(grid, 138, 3)).toBe(0);
+});

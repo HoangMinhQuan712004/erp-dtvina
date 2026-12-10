@@ -1120,6 +1120,33 @@ add(
   'nhóm nội bộ, không phải nội dung thông tư; chỉ đối chiếu qua cách chúng cộng ra mã số (mục "lấy số")',
 );
 
+// ------------------------------------------------------------------ the notes (B09) of Circular 133
+// The Thuyết minh forms are generated from the fixtures (`scripts/circulars/tt133_gen_notes.py`) and their figures come from a registry of
+// sources (`server/accounting/notes/b09-*-sources.ts`); `note-sources-report.ts` compares both with the fixtures (it runs under `tsx`).
+if (PROFILE_KEY === 'tt133' && !process.env.CIRCULAR_FIXTURES) {
+  const raw = execFileSync(
+    'npx',
+    [
+      '--no-install',
+      'tsx',
+      path.join(ROOT, 'scripts/circulars/note-sources-report.ts'),
+    ],
+    { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
+  );
+  for (const f of JSON.parse(raw.slice(raw.indexOf('[')))) {
+    add(
+      `thuyết minh ${f.form}`,
+      `thuyết minh: ${f.kind}`,
+      f.key,
+      f.circular,
+      f.erp2,
+      f.kind === 'dòng bảng chưa có nguồn số'
+        ? 'cần một mục trong registry nguồn của mẫu (số tự lấy hoặc nhập tay kèm lý do)'
+        : undefined,
+    );
+  }
+}
+
 // ------------------------------------------------------------------ verdicts of the signals
 const UNSETTLED = new Set([
   'lấy số: chưa có phán quyết',

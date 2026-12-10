@@ -126,6 +126,77 @@ const equityMovement = (side: 'credit' | 'debit'): RowSource => ({
   ),
 });
 
+/**
+ * V.5 and V.6: for one kind of asset the cost, the accumulated depreciation and the book value, each with its opening, increase, decrease and
+ * closing. The cost grows on the debit side, the depreciation on the credit side; the book value is both accounts together, so its increase is
+ * the debit side of both and its decrease the credit side, and opening + increase - decrease = closing on every line.
+ */
+const assetLine = (
+  accounts: readonly string[],
+  side: 'debit' | 'credit',
+): RowSource => {
+  const grow = side === 'debit' ? 'debit' : 'credit';
+  const shrink = side === 'debit' ? 'credit' : 'debit';
+  return {
+    cells: [
+      {
+        kind: 'auto',
+        layout: 'asAt',
+        column: 1,
+        body: closing(accounts, side),
+      },
+      {
+        kind: 'auto',
+        layout: 'period',
+        column: 0,
+        body: movement(accounts, 'mv', grow),
+      },
+      {
+        kind: 'auto',
+        layout: 'period',
+        column: 0,
+        body: movement(accounts, 'mv', shrink),
+      },
+      {
+        kind: 'auto',
+        layout: 'asAt',
+        column: 0,
+        body: closing(accounts, side),
+      },
+    ] satisfies AutoCell[],
+  };
+};
+const bookLine = (cost: string, depreciation: string): RowSource => ({
+  cells: [
+    {
+      kind: 'auto',
+      layout: 'asAt',
+      column: 1,
+      body: closing([cost, depreciation]),
+    },
+    {
+      kind: 'auto',
+      layout: 'period',
+      column: 0,
+      body: movement([cost, depreciation], 'mv', 'debit'),
+    },
+    {
+      kind: 'auto',
+      layout: 'period',
+      column: 0,
+      body: movement([cost, depreciation], 'mv', 'credit'),
+    },
+    {
+      kind: 'auto',
+      layout: 'asAt',
+      column: 0,
+      body: closing([cost, depreciation]),
+    },
+  ] satisfies AutoCell[],
+});
+const TERM =
+  'The circular splits the movement of the loans by term; the ledger holds the movement of the account, not of its term, so the person who writes the note types it.';
+
 export const B09_DNN_SOURCES: Readonly<Record<number, RowSource>> = {
   // V.1 Tiền và tương đương tiền: 111, 112 and the rest of code 110 of the statement (term deposits of up to three months).
   29: pair('asAt', closing(['111'])),
@@ -173,6 +244,66 @@ export const B09_DNN_SOURCES: Readonly<Record<number, RowSource>> = {
   68: pair('asAt', closing(['157'])),
   71: { ...manualRow(DETAIL, 2), outOfTotal: true },
   72: { ...manualRow(DETAIL, 2), outOfTotal: true },
+  // V.5 Tăng, giảm tài sản cố định: tangible (2111, 2141), intangible (2113, 2143) and leased (2112, 2142) assets.
+  77: assetLine(['2111'], 'debit'),
+  78: assetLine(['2141'], 'credit'),
+  79: bookLine('2111', '2141'),
+  81: assetLine(['2113'], 'debit'),
+  82: assetLine(['2143'], 'credit'),
+  83: bookLine('2113', '2143'),
+  85: assetLine(['2112'], 'debit'),
+  86: assetLine(['2142'], 'credit'),
+  87: bookLine('2112', '2142'),
+  // V.6 Bất động sản đầu tư: the chart has one account for it (217) and one for its depreciation (2147), so the lines of the property
+  // for lease take both; the property held for a rise in price, and its impairment, are typed.
+  95: assetLine(['217'], 'debit'),
+  96: assetLine(['2147'], 'credit'),
+  97: bookLine('217', '2147'),
+  99: manualRow(DETAIL, 4),
+  100: manualRow(DETAIL, 4),
+  101: manualRow(DETAIL, 4),
+  102: manualRow(DETAIL, 4),
+  // V.11 Vay và nợ thuê tài chính: the short-term part by the terms of the accounts, the movement of the loans typed by term; the Cộng is
+  // line 316 of the statement with the movement of 341; the related-party lines wait for the flag.
+  132: {
+    cells: [
+      {
+        kind: 'auto',
+        layout: 'asAt',
+        column: 0,
+        body: bySide(['TT133-416 Vay và nợ thuê tài chính ngắn hạn'], 'credit'),
+      },
+      { kind: 'manual', reason: TERM },
+      { kind: 'manual', reason: TERM },
+      {
+        kind: 'auto',
+        layout: 'asAt',
+        column: 1,
+        body: bySide(['TT133-416 Vay và nợ thuê tài chính ngắn hạn'], 'credit'),
+      },
+    ],
+  },
+  133: { ...manualRow(FLAG, 4), outOfTotal: true },
+  135: { ...manualRow(FLAG, 4), outOfTotal: true },
+  137: { ...manualRow(FLAG, 4), outOfTotal: true },
+  138: {
+    cells: [
+      { kind: 'auto', layout: 'asAt', column: 0, body: same('B01a', 'ms_316') },
+      {
+        kind: 'auto',
+        layout: 'period',
+        column: 0,
+        body: movement(['341'], 'mv', 'credit'),
+      },
+      {
+        kind: 'auto',
+        layout: 'period',
+        column: 0,
+        body: movement(['341'], 'mv', 'debit'),
+      },
+      { kind: 'auto', layout: 'asAt', column: 1, body: same('B01a', 'ms_316') },
+    ],
+  },
   // V.7 Xây dựng cơ bản dở dang: 2411, 2412, 2413.
   107: pair('asAt', closing(['2411'])),
   108: pair('asAt', closing(['2412'])),

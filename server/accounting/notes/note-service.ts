@@ -590,7 +590,12 @@ function lift(form: NoteForm, rows: GridRow[], prior: Snapshot): GridRow[] {
           ? table.columns.indexOf('Cuối năm')
           : name === 'Năm trước'
             ? table.columns.indexOf('Năm nay')
-            : -1;
+            : // The tables of the fixed assets name the opening and the closing figure on their own.
+              name === 'Số dư đầu năm'
+              ? table.columns.indexOf('Số dư cuối năm')
+              : name === 'Số đầu năm'
+                ? table.columns.indexOf('Số cuối năm')
+                : -1;
       if (from < 0 || cell.source === 'manual') return cell;
       const value = before.cells[from]?.value;
       return value === undefined ? cell : { value, source: cell.source };
