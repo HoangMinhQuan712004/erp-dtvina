@@ -328,3 +328,9 @@ Chưa làm (ghi thẳng): Excel và danh mục AI cho B09 (danh sách điều ph
 - Sao lưu trước: `/srv/erp/staging/backups/2026-12-10_135448`. Smoke 9/9. Bản trước: `9961935e`.
 - Số năm chỉ lệch đúng hoá đơn smoke 3.750.000: B01 280 = 440 = 1.675.977.100; B03 mã 70 = B01 mã 110 = 1.033.544.000 ở cả hai phương pháp.
 - B01b, B02b, B03b quý IV đọc được trên staging; luỹ kế khớp số năm, B03b mã 62 = 0.
+
+### 10.14 Đóng đợt: lọc mẫu theo thông tư, soát bản in, deploy 3b00231b (2026-12-10)
+
+- Chỉ hiện mẫu của thông tư công ty đang áp (lọc ở server): ô "Mẫu thuyết minh", báo cáo gửi email định kỳ, đối tượng và danh sách mẫu in. Test `accounting-circular-pickers.test.ts`.
+- Xuất Word cả bảy mẫu giữa niên độ và B09-DNKLT, xem từng bản, đối chiếu Công báo 1579+1580. Sửa: B01a, B01b in "(Dạng …)" trên dòng ngày; bản in thuyết minh (cả TT133 và TT99) thiếu tiêu đề nhóm, dòng nhãn và mục nằm trong bảng; bảng 4 cột bị gãy số hàng tỷ. Test `accounting-note-templates.test.ts` soát mọi dòng chữ của từng mẫu.
+- Staging `3b00231b` (sao lưu `2026-12-10_143111`, smoke 9/9, bản trước `54505759`). Bảy mẫu mở bằng trình duyệt ở 1440, 1024, 768, 390 (`storage/ui-workflow/bctc-bo-sung/staging-interim`). Đã tạo trên staging bản "B09a-DN Quý IV 2026" (trống) để kiểm.
