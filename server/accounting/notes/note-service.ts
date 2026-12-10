@@ -35,6 +35,7 @@ export const NOTE_SOURCES: Partial<
 /** The sums a form's typed tables must agree with, by form. */
 const NOTE_CHECKS: Partial<Record<NoteFormKey, typeof B09_DNSN_CHECKS>> = {
   b09dnn: B09_DNN_CHECKS,
+  b09dnnklt: B09_DNNKLT_CHECKS,
   b09dnsn: B09_DNSN_CHECKS,
 };
 
