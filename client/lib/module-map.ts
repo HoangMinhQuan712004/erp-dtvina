@@ -22,7 +22,7 @@ import type { RouteNavigationItem } from '../routing/route-navigation.js';
  * column of each, the one place that says where a business page shows. It names routes only: the route tree, the paths,
  * the route ids and the permissions are untouched.
  *
- * A column is flat rows, then folding groups, as ERPNext's module sidebars. Every business page has exactly one owner
+ * A column is flat daily rows, then groups under a small heading with every row shown (owner, 2026-12-11: no folding). Every business page has exactly one owner
  * subsystem (`page`, or `reportPages` for a report listed only on "Tất cả báo cáo"); it may also have entries in other
  * subsystems (`also`, `view`). A page opened from a menu stays in that subsystem; opened any other way it shows in its
  * owner (`#lib/subsystem`). `tests/client/module-map.test.ts` fails when a menu page has no owner or two.
@@ -576,7 +576,6 @@ export function arrangeModules(
 ): RouteNavigationItem[] {
   return MODULE_MAP.flatMap((module): RouteNavigationItem[] => {
     if (!ownedPages(module).some((name) => index.has(name))) return [];
-    let grouped = false;
     const children = module.column.flatMap((entry): RouteNavigationItem[] => {
       if (entry.kind !== 'group') {
         const item = rowItem(module, entry, index);
@@ -585,16 +584,11 @@ export function arrangeModules(
       const items = groupItems(module, entry.rows, index);
       if (items.length === 0) return [];
       if (items.length === 1) return [{ ...items[0], heading: undefined }];
-      // A line sets the groups apart from the daily rows, and the setup apart from the work.
-      const startGroup = !grouped || entry.key === 'setup';
-      grouped = true;
       return [
         {
           route: menuRoute(base, `${module.key}-${entry.key}`, entry.title),
           children: items,
-          collapsedByDefault: true,
           subsystem: module.key,
-          startGroup,
         },
       ];
     });

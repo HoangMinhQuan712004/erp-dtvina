@@ -22,5 +22,5 @@ export const messages = {
       draftPurchase: '草稿采购发票',
     },
   },
-  groups: { catalogs: '主数据', count_one: '{{count}} 项', count_other: '{{count}} 项' },
+  groups: { catalogs: '主数据' },
 };

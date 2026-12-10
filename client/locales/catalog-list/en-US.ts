@@ -22,5 +22,5 @@ export const messages = {
       draftPurchase: 'Draft purchase invoices',
     },
   },
-  groups: { catalogs: 'Catalogs', count_one: '{{count}} item', count_other: '{{count}} items' },
+  groups: { catalogs: 'Catalogs' },
 };

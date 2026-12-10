@@ -18,7 +18,7 @@ The header carries no Settings entry, and the Inbox page's entry is a rail icon 
 
 `client/lib/navigation-transform.ts` is the application-owned hook for customizing the permission-filtered navigation tree. The shared sidebar supports static section labels with direct links as well as collapsible groups.
 
-Navigation groups retain their expanded or collapsed state while the navigation tree stays mounted. Selecting a new page expands its ancestor groups without collapsing other groups; users can still collapse the active group manually.
+A subsystem's column and System settings have no folding groups (see [Column groups](#column-groups-never-fold-owner-2026-12-11)). Where a nested group or a parent with a page does fold, it retains its state while the navigation tree stays mounted. Selecting a new page expands its ancestor groups without collapsing other groups; users can still collapse the active group manually.
 
 ## Toasts
 
@@ -110,7 +110,7 @@ The template's dark-mode palette override for `.auth-page` in `client/pages/auth
 
 ## Two-tier navigation
 
-Application change, designed in `docs/design/sidebar.md` after Frappe's desk. `AppLayout` splits the permission-filtered navigation with `client/layouts/module-navigation.ts`: a top-level entry with children is a module, the `settingsHome` entry is System settings, and anything else is a top-level page. Tier 1 is `components/module-rail.tsx`: a 56px rail with the app's mark (home), search, the inbox (`useInboxUnreadCount`, dot plus "Inbox, N unread"), the top-level pages, a hairline, the five subsystems, and System settings at the bottom, each a 34px icon cell; a subsystem's cell is 52 by 44px or more and writes its name under the icon (`.app-rail-label`, 10px, two lines at most, 2026-12-10, mockup màn 2). The other cells stay icon only, and the rail stays 56px wide: widening it moves the 1280px at which the module sidebar docks. A cell with pages inside, other than the one on screen, opens [the module flyout](#the-module-flyout-2026-12-10); the others have a right-hand tooltip. Tier 2 is the open module's 224px sidebar (title plus `NavigationMenu` with `sections={false}`, the module's own page listed first as "Tổng quan"); it shows only while the current page belongs to a module or to System settings, so Home and the inbox show the rail alone. `AppSidebar` renders both tiers inside shadcn's `Sidebar` (`collapsible='icon'`, nested-sidebar `flex-row`); icon mode keeps the rail and hides tier 2, and the header toggle and edge handle exist only while a second tier is shown (below 1280px the tier opens in a drawer instead, see [Tablet layout](#tablet-layout)). The header is 48px: toggle and breadcrumb on the left, `HeaderActions` (the 32px account avatar) on the right. On a phone the sheet has the same two tiers with labels, see [Phone navigation](#phone-navigation). Row sizes live in the `.app-rail*`, `.app-module-header` and `.app-navigation` rules of `client/styles.css`; sidebar colors are the `--sidebar-*` tokens in both theme presets: since the UI redesign of 2026-11-21 the rail and tier 2 are parchment (`#f5f5f7`, dark `#1d1d1f`) beside the white working canvas, with the selected entry a white cell (dark `#2a2a2c`); they no longer take `var(--background)`. `app-brand.tsx` and `sidebar-footer.tsx` are no longer rendered but are kept for template reconciliation. Command search (Ctrl+K) is described under [Global search](#global-search).
+Application change, designed in `docs/design/sidebar.md` after Frappe's desk. `AppLayout` splits the permission-filtered navigation with `client/layouts/module-navigation.ts`: a top-level entry with children is a module, the `settingsHome` entry is System settings, and anything else is a top-level page. Tier 1 is `components/module-rail.tsx`: a 56px rail with the app's mark (home), search, the inbox (`useInboxUnreadCount`, dot plus "Inbox, N unread"), the top-level pages, a hairline, the five subsystems, and System settings at the bottom, each a 34px icon cell; a subsystem's cell is 52 by 44px or more and writes its name under the icon (`.app-rail-label`, 10px, two lines at most, 2026-12-10, mockup màn 2). The other cells stay icon only, and the rail stays 56px wide: widening it moves the 1280px at which the module sidebar docks. A cell with pages inside, other than the one on screen, opens [the module flyout](#the-module-flyout-2026-12-10); the others have a right-hand tooltip. Tier 2 is the open module's 224px sidebar (title plus `NavigationMenu`, the module's own page listed first as "Tổng quan"); it shows only while the current page belongs to a module or to System settings, so Home and the inbox show the rail alone. `AppSidebar` renders both tiers inside shadcn's `Sidebar` (`collapsible='icon'`, nested-sidebar `flex-row`); icon mode keeps the rail and hides tier 2, and the header toggle and edge handle exist only while a second tier is shown (below 1280px the tier opens in a drawer instead, see [Tablet layout](#tablet-layout)). The header is 48px: toggle and breadcrumb on the left, `HeaderActions` (the 32px account avatar) on the right. On a phone the sheet has the same two tiers with labels, see [Phone navigation](#phone-navigation). Row sizes live in the `.app-rail*`, `.app-module-header` and `.app-navigation` rules of `client/styles.css`; sidebar colors are the `--sidebar-*` tokens in both theme presets: since the UI redesign of 2026-11-21 the rail and tier 2 are parchment (`#f5f5f7`, dark `#1d1d1f`) beside the white working canvas, with the selected entry a white cell (dark `#2a2a2c`); they no longer take `var(--background)`. `app-brand.tsx` and `sidebar-footer.tsx` are no longer rendered but are kept for template reconciliation. Command search (Ctrl+K) is described under [Global search](#global-search).
 
 System settings has a second tier too, a deliberate departure from [settings-navigation](../skills/nocobase-app-development/references/settings-navigation.md), which forbids a resident settings sidebar: the owner asked for it on 2026-11-21. `settingsSidebar` in `module-navigation.ts` builds it from `buildSettingsCatalog`, the same permission-filtered catalog as the card home: "Overview" (the card home, `navigation.settingsOverview`) first, then one section per category and one entry per module, drawn by `NavigationMenu` with sections. The rail's settings entry stays selected on every settings page (`collapseSettingsNavigation`), so the tier marks its own entry: the module whose route subtree the URL matches, else the module whose path the URL lies under (the capability guide's entries are siblings of its module), else the overview on the home. Everything the skill requires still holds: one rail entry, the card home, tabs inside modules, and no settings entry outside System settings. On upgrade, keep this unless the owner withdraws it; `tests/client/module-rail.test.tsx` covers it.
 
@@ -125,8 +125,8 @@ under four route groups (`sales`, `stock`, `accounting`, `purchasing`), but the 
 Mua hàng, Bán hàng, Kho, Tài sản. Paths, route names, route ids and permissions did not change.
 
 - `client/lib/module-map.ts` is the one place that says what each column lists. A column is flat daily rows, then
-  folding groups (closed at first) with captions inside ("Danh mục", "Cuối kỳ", "Công cụ sửa sổ"). A group of one row
-  stands flat. Every page has exactly one owner; another subsystem may list it as a guest (`also`), or open it narrowed
+  groups under a small heading, every row shown, with captions inside ("Danh mục", "Cuối kỳ", "Công cụ sửa sổ"). A group
+  of one row stands flat. Every page has exactly one owner; another subsystem may list it as a guest (`also`), or open it narrowed
   under its own name (`view`: Thu nợ, Trả lại hàng bán/mua, a party's ledger). Reports with no row are in
   `reportPages` and show on "Tất cả báo cáo" only. A new business page gets a line here;
   `tests/client/module-map.test.ts` fails when a menu page has no owner or two.
@@ -150,12 +150,27 @@ Mua hàng, Bán hàng, Kho, Tài sản. Paths, route names, route ids and permis
   `navigation-transform.ts` leaves it out of the menu and Ctrl+K when the viewer may open no report.
 - Sales' "Mặt hàng" and "Nhóm hàng" use the same grant as Stock's, and each "Thiết lập …" page of a subsystem the
   accounting settings' grant: a role holding one of them sees the other subsystem too.
-- Which groups a person opened is remembered on that machine under their own key (`NavigationOwnerContext`). The group
-  holding the page on screen always opens.
 - A page's, record's or add form's title tile is a `HeadTile`, which takes the subsystem's tone over the one passed.
   A new head uses `HeadTile`, not `IconTile`. Test: `tests/client/head-tile.test.tsx`.
 - A menu label, page title and page-permission name is the short Vietnamese name; the English name lives in the en-US
   locale only, never in brackets in vi-VN.
+
+### Column groups never fold (owner, 2026-12-11)
+
+The owner rejected the column's folding rows ("Ngân hàng 13 mục ›": "tôi không thích làm kiểu số xuống ấy") and kept the
+flyout's look. So in the docked column, the tablet drawer, the phone sheet and System settings ("Kỹ thuật" included):
+
+- A group is a heading in the flyout's style (12px, weight 600, `--muted-foreground`, no icon) with all its rows under
+  it. No chevron, no count, nothing to open, nothing remembered. A caption inside a group is the flyout's caption
+  (12px, weight 400). `.app-navigation [data-sidebar='group-label']` and `SubHeading` must stay in step with
+  `module-flyout.tsx`.
+- A row of its own that follows a headed group (a group left with one page) has a line above it, so it does not read as
+  part of that group.
+- The column scrolls inside itself under its title. `useSelectedInView` (`navigation-menu.tsx`) scrolls the column, and
+  only the column, to the page on screen when the menu appears or the page changes; a row already in view stays put.
+- Rows mount a tooltip only in the icon mode: the Accounting column draws over sixty rows.
+
+Tests: "sections" in `tests/client/navigation-menu.test.tsx`.
 
 ### Subsystem overviews, process diagrams and "Tất cả báo cáo"
 
@@ -211,7 +226,7 @@ Application change of 2026-11-21, after the owner rejected the shell on an iPad:
 
 - The phone layout (the two-tier sheet, [Phone navigation](#phone-navigation)) still starts below 768px (`useIsMobile`). From 768px the module sidebar is docked only while the page keeps at least `MIN_CONTENT_WIDTH` (998px) beside it, measured against the expanded width (17.5rem plus two hairlines), so from a 1280px window up. Every iPad, in either orientation, and a 1024px window get the rail and the drawer: an independent audit found that docking at 1080/1180 left pages 798/898px and pushed Permissions, Users and Organization into their narrow layouts, narrower than at 1024. `useModuleSidebarDocked` reads `window.innerWidth` through `useSyncExternalStore`.
 - Undocked, the shell shows the rail only, whatever the collapse preference says, and the header button ("Open navigation", `aria-expanded`) opens the module's list in a left sheet (`ModuleDrawer`, 20rem, the module title, a 44px close button, the same `NavigationMenu`). Choosing a link closes it, and so does any route change. The 16px edge handle is not rendered there.
-- The drawer wraps its menu in `ExpandedNavigation` (`navigation-menu.tsx`), because the provider reports `collapsed` there and `NavigationItem` would otherwise draw each group as the icon mode's hover popover, which has no fold to remember (U11-P1, 2026-11-29: Kế toán at 1024 and 768 forgot its folded groups). Inside the drawer groups are `Collapsible`s and their state is stored like on the desktop.
+- The drawer wraps its menu in `ExpandedNavigation` (`navigation-menu.tsx`), because the provider reports `collapsed` there and `NavigationItem` would otherwise draw its rows as the icon mode does, with hover tooltips, dots and popovers (U11-P1, 2026-11-29).
 - The collapse preference (`useSidebarPreference`) is read and written only while docked; opening or closing the drawer never touches it, so widening the window restores the person's choice. A drawer left open closes when the window becomes wide enough to dock.
 - Sidebar labels (docked sidebar, drawer and phone sheet) wrap to a second line rather than truncating: `.app-navigation` rows have a minimum height (28px, 40px in the phone sheet, 44px under a finger) and grow with the label, the icon top-aligned to the first line, and a label is cut only past two lines. The Inbox route declares `breadcrumb: { title: 'navigation.inbox' }` so its header is not empty.
 - The phone sheet's System settings shortcut shows `settingsSidebar` (the overview first, then the catalog's categories), so a settings module is two taps away; on a settings page the sheet opens on that column with the module's row selected.

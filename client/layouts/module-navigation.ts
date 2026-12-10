@@ -7,7 +7,6 @@ import { matchPath } from 'react-router';
 
 import { SETTINGS_REGION } from '#lib/module-map';
 import {
-  SETTINGS_FALLBACK_CATEGORY,
   SETTINGS_HOME,
   type SettingsCategory,
 } from '#lib/navigation-transform';
@@ -147,10 +146,6 @@ export function settingsSidebar(
         },
         ...beside(module.route.name).map((route) => ({ route, children: [] })),
       ]),
-      // The technical pages are rare: their group starts closed (quy-hoach-erp.md, L6).
-      ...(category.route.name === SETTINGS_FALLBACK_CATEGORY
-        ? { collapsedByDefault: true }
-        : {}),
     })),
   ];
   const keys = new Set(matched.map(routeKey));
@@ -193,8 +188,8 @@ export interface PhoneModule {
   readonly entries: readonly RouteNavigationItem[];
   /** The tier-2 entry to mark as the page on screen. */
   readonly selectedKey: string | undefined;
-  /** Whether tier 2 draws its top-level groups as headed sections (System settings) or as collapsible groups. */
-  readonly sections: boolean;
+  /** System settings, which the phone's sheet opens from the second row rather than from a subsystem tile. */
+  readonly settings: boolean;
 }
 
 export interface PhoneNavigationModel {
@@ -244,7 +239,7 @@ export function phoneNavigation({
       item: settingsEntry,
       entries: settings.items,
       selectedKey: settings.selectedKey,
-      sections: true,
+      settings: true,
     });
   for (const item of rail)
     if (isModule(item))
@@ -253,7 +248,7 @@ export function phoneNavigation({
         item,
         entries: moduleEntries(item, moduleHome.title, moduleHome.icon),
         selectedKey,
-        sections: false,
+        settings: false,
       });
   const current =
     rail.find(

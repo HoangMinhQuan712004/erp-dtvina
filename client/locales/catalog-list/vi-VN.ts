@@ -22,5 +22,5 @@ export const messages = {
       draftPurchase: 'Hoá đơn mua nháp',
     },
   },
-  groups: { catalogs: 'Danh mục', count_one: '{{count}} mục', count_other: '{{count}} mục' },
+  groups: { catalogs: 'Danh mục' },
 };

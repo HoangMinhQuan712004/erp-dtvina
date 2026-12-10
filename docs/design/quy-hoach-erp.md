@@ -196,16 +196,18 @@ thành **Tài sản**. Phân hệ gọi là **"Kế toán"** ở mọi chỗ (th
 2. Mục phẳng, như ERPNext: danh mục chính của phân hệ trước (Nhà cung cấp, Khách hàng, Mặt hàng, Tài sản cố định), rồi
    chứng từ hằng ngày theo dòng chảy. Riêng Kế toán theo đúng ERPNext Accounts: Hệ thống tài khoản, Hoá đơn bán, Hoá đơn
    mua, Thu, chi tiền, Phiếu kế toán.
-3. Nhóm chuyên đề (gập), lấy tên nhóm của ERPNext, gọi bằng tiếng Việt: Kế toán có Ngân hàng, Thuế, Tổng hợp, Ngân sách;
+3. Nhóm chuyên đề, lấy tên nhóm của ERPNext, gọi bằng tiếng Việt: Kế toán có Ngân hàng, Thuế, Tổng hợp, Ngân sách;
    Bán hàng có Mặt hàng, Thuê bao; Mua hàng có Mặt hàng; Tài sản có Thay đổi giá trị, Bảo trì. Mỗi nhóm chứa việc của
    chuyên đề đó **và danh mục riêng của nó** (tài khoản ngân hàng nằm trong Ngân hàng, mẫu thuế nằm trong Thuế), như
    Banking và Taxes của ERPNext.
-4. Báo cáo (gập): tối đa 6 báo cáo hay xem của phân hệ, dòng cuối "Tất cả báo cáo" mở trang báo cáo đã lọc theo phân hệ.
-5. Thiết lập (gập), đứng cuối, như nhóm Setup của ERPNext và menu bánh răng của MISA: đầu nhóm là trang thiết lập của
+4. Báo cáo: tối đa 6 báo cáo hay xem của phân hệ, dòng cuối "Tất cả báo cáo" mở trang báo cáo đã lọc theo phân hệ.
+5. Thiết lập, đứng cuối, như nhóm Setup của ERPNext và menu bánh răng của MISA: đầu nhóm là trang thiết lập của
    phân hệ (Kế toán thêm Số dư ban đầu); dưới vạch "Danh mục" là danh mục phân loại lâu lâu mới sửa; Kế toán thêm vạch
    "Công cụ sửa sổ". Không còn nhóm "Danh mục" riêng.
 
-Đích: vừa mở thấy **không quá 13 dòng**. Nhóm nào chỉ có một mục thì không làm nhóm, mục đó đứng phẳng.
+**Chủ chốt 2026-12-11: bỏ nhóm gập và con số đếm.** Cột hiện đủ mọi nhóm như bảng con khi rê chuột: tên nhóm là tiêu đề
+nhỏ màu nhạt, các mục hiện sẵn bên dưới; cột dài thì cuộn trong cột. Đích cũ "vừa mở thấy không quá 13 dòng" bỏ theo.
+Nhóm nào chỉ có một mục thì không làm nhóm, mục đó đứng phẳng.
 
 **L3. Tần suất quyết định chỗ, nghĩa quyết định nhóm.** Hằng ngày hoặc hằng tuần: phẳng. Cuối tháng, cuối năm: nhóm
 chuyên đề hoặc Báo cáo. Khởi tạo: Thiết lập (vạch Danh mục). Hiếm, kỹ thuật: Thiết lập › Công cụ sửa sổ, và Ctrl K. Không
@@ -239,7 +241,7 @@ lọc đúng loại của mình. Người đánh sao thì báo cáo đó lên m�
 mẫu Thông tư 133 và ngược lại (như hiện nay).
 
 **L6. Thiết lập.** Thiết lập của phân hệ nằm cuối cột phân hệ đó. Cài đặt hệ thống chỉ còn: Công ty và con người; Dùng
-chung cho mọi phân hệ; Thiết lập theo phân hệ (lối tắt, như trang ERPNext Settings); Kỹ thuật (gập, để cuối). Trang
+chung cho mọi phân hệ; Thiết lập theo phân hệ (lối tắt, như trang ERPNext Settings); Kỹ thuật (để cuối). Trang
 thiết lập vẫn giữ đường dẫn dưới `/settings`; chỉ chỗ hiện trong menu đổi. AGENTS.md đang ghi mọi màn quản trị chỉ nằm
 trong System settings: khi làm phải ghi ngoại lệ do chủ ra lệnh vào `.agents/rules/shell.md`.
 
@@ -251,8 +253,9 @@ Chạy phân bổ, Đánh giá lại tỷ giá, Kết chuyển cuối kỳ, Kho�
 **L8. Quyền.** Mục không được mở thì không hiện; nhóm rỗng không hiện; phân hệ rỗng không có ô trên thanh. Người chỉ có
 một phân hệ đăng nhập xong vào thẳng Tổng quan của phân hệ đó.
 
-**L9. Nhóm nhớ trạng thái.** Nhóm đã mở thì lần sau vẫn mở (nhớ theo người, trên máy đó). Trang đang xem luôn mở nhóm
-chứa nó. Bảng con khi rê chuột luôn hiện đủ mọi nhóm đã mở sẵn, nên từ phân hệ khác vẫn chỉ một lần bấm.
+**L9. Nhóm luôn mở (chủ 2026-12-11, thay luật nhớ trạng thái gập).** Cột menu, ngăn kéo, tấm trượt điện thoại và cột Cài
+đặt (cả nhóm Kỹ thuật) không có nhóm gập, không mũi tên, không con số đếm, nên không còn gì để nhớ. Vào một trang thì cột
+tự cuộn tới mục đang mở.
 
 **L10. Thiết bị.** Từ 1280px: hai lớp như trên. 768 đến 1279px: thanh luôn hiện, cột mở thành ngăn kéo khi chạm biểu
 tượng (luật Tablet layout hiện hành). Điện thoại: một tấm trượt, hàng phân hệ ở trên, cột menu của phân hệ đang đứng ở
@@ -260,7 +263,7 @@ dưới (luật Phone navigation hiện hành, đúng cách ERPNext làm).
 
 ## 5. Cột menu từng phân hệ theo luật
 
-Dấu ▸ là nhóm gập. Số trong ngoặc là số dòng thấy khi vừa mở. Trong ngoặc sau tên nhóm là nhóm tương ứng bên ERPNext hoặc MISA.
+Dấu ▸ là một nhóm (từ 2026-12-11 không gập nữa; các số dòng và số lần bấm mở nhóm trong tài liệu này là của lúc nhóm còn gập). Trong ngoặc sau tên nhóm là nhóm tương ứng bên ERPNext hoặc MISA.
 
 **Kế toán (12)**, theo ERPNext Accounts:
 

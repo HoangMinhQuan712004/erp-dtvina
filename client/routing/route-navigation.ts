@@ -37,8 +37,6 @@ export interface RouteNavigationItem {
   /** Route keys represented by a single sidebar entry whose content uses tabs. */
   readonly activeRouteKeys?: readonly string[];
   readonly section?: boolean;
-  /** A collapsible group starts closed (until it holds the page on screen) unless this is true. Set by the module menus. */
-  readonly collapsedByDefault?: boolean;
   /** The subsystem whose column holds the entry; its links open the page from there (`#lib/subsystem`). */
   readonly subsystem?: ModuleKey;
   /** The route names of the pages a column's row stands for. */

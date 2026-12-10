@@ -123,7 +123,7 @@ describe('the subsystem map', () => {
     ).toEqual([]);
   });
 
-  it('shows five subsystems in order, with the planned number of lines', () => {
+  it('shows five subsystems in order, with the planned daily rows and groups', () => {
     expect(
       subsystems.map((item) => [item.subsystem, item.children.length + 1]),
     ).toEqual([

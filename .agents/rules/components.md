@@ -1726,3 +1726,13 @@ The owner opened a draft sales invoice (HDB-2026-01030, 1780px, drawer expanded)
 - **A button, an icon or a value is never half drawn.** A control wider than its cell, or hidden by the cell's `overflow`, is a defect found by the audit (`control clipped`, `control spills out of its cell`), not by eye.
 
 **States to open for line tables while editing** (every table of `DocLines` and `LinesEditor`, new record, one line added, every picker filled with the longest real name, `[smoke]` and `[e2e]` data): 1780 (drawer expanded), 1440, 1280, 1024, 768 and 390 by touch, and dark at 1440 and 390; close-up of the table at each width, then the in-page audit (text cut, control clipped, inputs of one row not one height or centre line, a sub-line in an editing table, touch targets under 44px, header, actions column and add row on the columns, sideways scroll). Run `node` over `storage/ui-workflow/line-edit-sweep/` the way its README line says.
+
+## Owner's review of 2026-12-11: no folding menu groups with counts
+
+**Cột menu không dùng nhóm gập có con số đếm.** The owner rejected a module column of rows like "Ngân hàng 13 mục ›" that
+had to be clicked open, and approved the flyout: a small muted heading with every entry listed under it. Any menu column,
+drawer or sheet is drawn that way; length is handled by scrolling the column, with the current page scrolled into view.
+Rules and files: [shell.md, "Column groups never fold"](shell.md#column-groups-never-fold-owner-2026-12-11).
+
+**States to open**: the longest column (Kế toán) and System settings at 1440, 1024 (drawer), 768 and 390 (sheet), light
+and dark; a page deep in the column (Sổ tài chính) loaded directly.

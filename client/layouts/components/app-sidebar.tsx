@@ -368,7 +368,7 @@ export function AppSidebar({
           open={drawer.open}
           onOpenChange={drawer.setOpen}
         >
-          {/* Another column is another menu: its groups read their own remembered state. */}
+          {/* Another column is another menu: it starts at its own top, or at its selected row. */}
           <div key={drawer.peek ?? ''}>{drawerModule.menu}</div>
         </ModuleDrawer>
       ) : null}

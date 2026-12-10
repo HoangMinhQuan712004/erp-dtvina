@@ -31,7 +31,7 @@ type Icon = ComponentType<{ readonly className?: string }>;
  *
  * - a row of the subsystems, one tap to change which column shows, without navigating;
  * - a row with search, the inbox, the top-level pages (Home) and System settings;
- * - the column of the subsystem shown, the list the desktop's module sidebar shows, its groups folding the same way.
+ * - the column of the subsystem shown, the list the desktop's module sidebar shows, under the same headings.
  *   Choosing a page closes the sheet (`NavigationMenu` closes the phone's sheet on navigation).
  *
  * The sheet unmounts while closed, so every opening starts on the module holding the page on screen, or on the first.
@@ -56,9 +56,9 @@ export function PhoneNavigation({
   const { t } = useTranslation();
   const { setOpenMobile } = useSidebar();
   const search = useCommandPalette();
-  // System settings draws sections; every other module is a tile of the top row.
-  const tiles = model.modules.filter((module) => !module.sections);
-  const settings = model.modules.find((module) => module.sections);
+  // Every module but System settings is a tile of the top row.
+  const tiles = model.modules.filter((module) => !module.settings);
+  const settings = model.modules.find((module) => module.settings);
   const [open, setOpen] = useState<string | undefined>(model.current);
   // A module that left the navigation while open (a permission change) shows the first instead.
   const shown =
@@ -265,7 +265,6 @@ function ModuleColumn({
         items={module.entries}
         label={title}
         selectedKey={module.selectedKey}
-        sections={module.sections}
         badges={badges}
       />
     </SidebarContent>

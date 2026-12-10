@@ -4,7 +4,6 @@ import {
   useInboxRefresh,
   useInboxUnreadCount,
 } from '@nocobase/app-plugin-notification-in-app/client/inbox';
-import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { LayoutDashboard, LayoutGrid, Menu } from 'lucide-react';
 import { useCallback, useMemo, type ReactElement } from 'react';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
@@ -48,10 +47,7 @@ import {
 } from './components/app-sidebar.js';
 import { HeaderActions } from './components/header-actions.js';
 import { ModuleRail } from './components/module-rail.js';
-import {
-  NavigationMenu,
-  NavigationOwnerContext,
-} from './components/navigation-menu.js';
+import { NavigationMenu } from './components/navigation-menu.js';
 import { PersonalSettingsIdentity } from './components/personal-settings-identity.js';
 import {
   PhoneNavigation,
@@ -99,7 +95,6 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
   const { t } = useTranslation();
   const location = useLocation();
   const { pathname, search } = location;
-  const userId = useAuthentication().session?.user.id;
   const { items: menuItems, denied, loading } = useRouteNavigation(routes);
   const access = useMemo(() => ({ denied, loading }), [denied, loading]);
   const navigationSelection = selectedNavigationId(routes, pathname, denied);
@@ -348,7 +343,6 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
               <NavigationMenu
                 items={moduleEntries(activeModule, moduleHome, LayoutDashboard)}
                 label={navigationLabel}
-                sections={false}
                 selectedKey={selectedKey}
               />
             ),
@@ -419,7 +413,6 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
           <NavigationMenu
             items={module.entries}
             label={name}
-            sections={module.sections}
             selectedKey={module.selectedKey}
           />
         ),
@@ -439,72 +432,70 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
     <AppLayoutProviders>
       <RouteTreeProvider routes={routes} access={access}>
         <ActiveSubsystemContext value={activeSubsystem}>
-          <NavigationOwnerContext value={userId ?? ''}>
-            <SubsystemToneContext value={subsystemTone}>
-              {/* Frappe's `notify` of a background submit or cancel: a request that ended within a minute shows here at once. */}
-              <SubmissionQueueNotices />
-              {/* Application change (phase 6l, docs/design/sidebar.md "Tìm kiếm chung"): global search. The palette reads the
+          <SubsystemToneContext value={subsystemTone}>
+            {/* Frappe's `notify` of a background submit or cancel: a request that ended within a minute shows here at once. */}
+            <SubmissionQueueNotices />
+            {/* Application change (phase 6l, docs/design/sidebar.md "Tìm kiếm chung"): global search. The palette reads the
           route tree and page access above, so it lists the pages the menu does; the rail and the phone header open it,
           as does Ctrl+K anywhere below. See .agents/rules/shell.md#global-search. */}
-              <CommandPaletteProvider>
-                <PageBreadcrumbProvider>
-                  <AppSidebarProvider secondary={secondary}>
-                    {/* Application change: the template's sidebar footer (`AppSidebarFooter`: "AI + NocoBase", the slogan and the
+            <CommandPaletteProvider>
+              <PageBreadcrumbProvider>
+                <AppSidebarProvider secondary={secondary}>
+                  {/* Application change: the template's sidebar footer (`AppSidebarFooter`: "AI + NocoBase", the slogan and the
               version) is removed at the owner's request. See .agents/rules/shell.md#sidebar-footer. */}
-                    <AppSidebar
-                      label={navigationLabel}
-                      rail={railElement}
-                      module={moduleElement}
-                      moduleFor={moduleFor}
-                      phone={phoneElement}
-                    />
-                    <div className='flex min-w-0 flex-1 flex-col'>
-                      {/* Below 768px the gaps are tighter (2026-11-22, phone header): every control there is a 44px target with
+                  <AppSidebar
+                    label={navigationLabel}
+                    rail={railElement}
+                    module={moduleElement}
+                    moduleFor={moduleFor}
+                    phone={phoneElement}
+                  />
+                  <div className='flex min-w-0 flex-1 flex-col'>
+                    {/* Below 768px the gaps are tighter (2026-11-22, phone header): every control there is a 44px target with
                   its own padding, and the page title needs the width. See .agents/rules/shell.md#phone-navigation. */}
-                      <LayoutHeader className='sticky top-0 z-40 justify-between gap-1 md:gap-3'>
-                        {/* Takes the header's free width, so the trail can measure whether every level fits (tablet layout). */}
-                        <div className='flex min-w-0 flex-1 items-center md:gap-2'>
-                          <AppSidebarToggle
-                            secondary={secondary}
-                            phone={phoneCurrent}
-                          />
-                          {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`).
+                    <LayoutHeader className='sticky top-0 z-40 justify-between gap-1 md:gap-3'>
+                      {/* Takes the header's free width, so the trail can measure whether every level fits (tablet layout). */}
+                      <div className='flex min-w-0 flex-1 items-center md:gap-2'>
+                        <AppSidebarToggle
+                          secondary={secondary}
+                          phone={phoneCurrent}
+                        />
+                        {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`).
                       On a phone the module's name sits over the page title (phone navigation). */}
-                          <Breadcrumbs denied={denied} caption={placeName} />
-                        </div>
-                        <div className='flex shrink-0 items-center md:gap-1'>
-                          <CommandPaletteButton />
-                          <HeaderActions />
-                        </div>
-                      </LayoutHeader>
-                      {/* Application change (.agents/rules/inbox.md, "Focus and Esc after a record"): closing a record opened from
-                elsewhere puts focus back on the row that opened it, or on this region when that row is gone. */}
-                      <ReturnFocus />
-                      {/* Application change (agents plugin): the content row holds the page and the plugins' aside (the Agent chat
-                  panel) side by side; `AppAsideOutlet` renders nothing when no plugin has an aside open. See .agents/rules/agents.md. */}
-                      <div className='flex min-h-0 min-w-0 flex-1'>
-                        <main
-                          tabIndex={-1}
-                          className='app-brand-surface relative isolate min-w-0 flex-1 overflow-hidden outline-none'
-                        >
-                          {/* Application change: the template's faint NocoBase watermark (`BrandWatermark`) is removed from the
-                  page background at the owner's request. See .agents/rules/shell.md#brand-watermark. */}
-                          {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
-            moved by the page's scrolling nor stretched by its height. */}
-                          <div className='h-full overflow-y-auto'>
-                            <RouteLeaveBoundary hidden={loading}>
-                              <Outlet />
-                            </RouteLeaveBoundary>
-                          </div>
-                        </main>
-                        <AppAsideOutlet />
+                        <Breadcrumbs denied={denied} caption={placeName} />
                       </div>
+                      <div className='flex shrink-0 items-center md:gap-1'>
+                        <CommandPaletteButton />
+                        <HeaderActions />
+                      </div>
+                    </LayoutHeader>
+                    {/* Application change (.agents/rules/inbox.md, "Focus and Esc after a record"): closing a record opened from
+                elsewhere puts focus back on the row that opened it, or on this region when that row is gone. */}
+                    <ReturnFocus />
+                    {/* Application change (agents plugin): the content row holds the page and the plugins' aside (the Agent chat
+                  panel) side by side; `AppAsideOutlet` renders nothing when no plugin has an aside open. See .agents/rules/agents.md. */}
+                    <div className='flex min-h-0 min-w-0 flex-1'>
+                      <main
+                        tabIndex={-1}
+                        className='app-brand-surface relative isolate min-w-0 flex-1 overflow-hidden outline-none'
+                      >
+                        {/* Application change: the template's faint NocoBase watermark (`BrandWatermark`) is removed from the
+                  page background at the owner's request. See .agents/rules/shell.md#brand-watermark. */}
+                        {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
+            moved by the page's scrolling nor stretched by its height. */}
+                        <div className='h-full overflow-y-auto'>
+                          <RouteLeaveBoundary hidden={loading}>
+                            <Outlet />
+                          </RouteLeaveBoundary>
+                        </div>
+                      </main>
+                      <AppAsideOutlet />
                     </div>
-                  </AppSidebarProvider>
-                </PageBreadcrumbProvider>
-              </CommandPaletteProvider>
-            </SubsystemToneContext>
-          </NavigationOwnerContext>
+                  </div>
+                </AppSidebarProvider>
+              </PageBreadcrumbProvider>
+            </CommandPaletteProvider>
+          </SubsystemToneContext>
         </ActiveSubsystemContext>
       </RouteTreeProvider>
     </AppLayoutProviders>

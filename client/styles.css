@@ -838,11 +838,13 @@ label[data-focus-visible],
 .app-navigation > nav > [data-slot='sidebar-group'] {
   padding: 0 0.5rem 0.5rem;
 }
-/* A section's heading reads as a heading over its entries, not as one of them. */
+/* A section's heading reads as a heading over its entries, not as one of them: the module flyout's group heading
+   (module-flyout.tsx), which the owner chose on 2026-12-11. */
 .app-navigation [data-sidebar='group-label'] {
   height: 1.75rem;
   padding-inline: 0.5rem;
-  color: color-mix(in oklch, var(--sidebar-foreground) 50%, var(--sidebar));
+  color: var(--muted-foreground);
+  font-weight: 600;
 }
 .app-navigation
   :is(
@@ -1937,11 +1939,13 @@ html[data-phone-picker] [data-doc-detail-sheet] {
   background: var(--muted);
   color: var(--muted-foreground);
 }
-[data-slot='dropdown-menu-item'][data-agent] [data-slot='badge'][data-tone='blue'] {
+[data-slot='dropdown-menu-item'][data-agent]
+  [data-slot='badge'][data-tone='blue'] {
   background: color-mix(in srgb, var(--primary) 10%, var(--card));
   color: var(--primary);
 }
-[data-slot='dropdown-menu-item'][data-agent] [data-slot='badge'][data-tone='amber'] {
+[data-slot='dropdown-menu-item'][data-agent]
+  [data-slot='badge'][data-tone='amber'] {
   background: var(--status-warning-background);
   color: var(--status-warning);
 }
