@@ -45,7 +45,7 @@ function Tt99Screen({
   readonly kind: Tt99Kind;
   /** The circular the statement is of (`tt133`: B01a-DNN, B01b-DNN, B02-DNN, B03-DNN); `kind` stays the layout of the form. */
   readonly framework?: 'tt99' | 'tt133';
-  /** The statement as the server names it: `b01`, `b02`, `b03` (Circular 99) or `b01a`, `b01b`, `b02`, `b03` (Circular 133). */
+  /** The statement as the server names it: `b01`, `b02`, `b03` and their `…klt` forms (Circular 99) or `b01a`, `b01b`, `b02`, `b03` (Circular 133). */
   readonly form?: string;
 }): ReactElement {
   const { t } = useTranslation();
@@ -207,6 +207,7 @@ function templateOf(
       ? 'TT133 B03-DNN Báo cáo lưu chuyển tiền tệ (phương pháp trực tiếp)'
       : 'TT133 B03-DNN Báo cáo lưu chuyển tiền tệ (phương pháp gián tiếp)';
   }
+  if (form === 'b01klt') return 'TT99 B01-DNKLT Báo cáo tình hình tài chính';
   if (kind === 'b01') return 'TT99 B01-DN Báo cáo tình hình tài chính';
   if (kind === 'b02') return 'TT99 B02-DN Báo cáo kết quả hoạt động kinh doanh';
   return method === 'direct'
@@ -222,6 +223,17 @@ export function Tt99B02Page(): ReactElement {
 }
 export function Tt99B03Page(): ReactElement {
   return <Tt99Screen kind='b03' />;
+}
+
+/** B01-DNKLT, B02-DNKLT and B03-DNKLT of an enterprise that is not a going concern. */
+export function Tt99B01KltPage(): ReactElement {
+  return <Tt99Screen kind='b01' form='b01klt' />;
+}
+export function Tt99B02KltPage(): ReactElement {
+  return <Tt99Screen kind='b02' form='b02klt' />;
+}
+export function Tt99B03KltPage(): ReactElement {
+  return <Tt99Screen kind='b03' form='b03klt' />;
 }
 
 /** B01a-DNN, B01b-DNN, B02-DNN and B03-DNN of Thông tư 133/2016/TT-BTC: the same screen on the Circular 133 templates. */

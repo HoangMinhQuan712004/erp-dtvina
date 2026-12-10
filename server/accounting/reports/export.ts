@@ -74,6 +74,9 @@ export const REPORT_KEYS = [
   'tt99b01',
   'tt99b02',
   'tt99b03',
+  'tt99b01klt',
+  'tt99b02klt',
+  'tt99b03klt',
   'tt133b01a',
   'tt133b01b',
   'tt133b01klt',
@@ -250,11 +253,23 @@ export class AccountingReportExporter implements ReportExporter {
       }
       case 'financialStatement': {
         // A statement run on a template of the engine (`report_template`): the template is named in the filters.
-        const { template, ...rest } = filters as { template: string } & Record<string, unknown>;
-        const result = await this.deps.compute('financialStatement', template, rest);
+        const { template, ...rest } = filters as { template: string } & Record<
+          string,
+          unknown
+        >;
+        const result = await this.deps.compute(
+          'financialStatement',
+          template,
+          rest,
+        );
         if (!isTemplate(result))
           throw new Error('A template statement was expected.');
-        return templateSource(result, result.template.name, request.labels ?? {}, t);
+        return templateSource(
+          result,
+          result.template.name,
+          request.labels ?? {},
+          t,
+        );
       }
       case 'dayBook':
         return dayBookSource(
@@ -353,11 +368,18 @@ export class AccountingReportExporter implements ReportExporter {
             'ACCOUNTING_REPORT_BASIS_MISMATCH',
             'The note is not of the form this report names.',
           );
-        return noteSource(view, t(`accountingReports.reports.${request.report}`), t);
+        return noteSource(
+          view,
+          t(`accountingReports.reports.${request.report}`),
+          t,
+        );
       }
       case 'tt99b01':
       case 'tt99b02':
       case 'tt99b03':
+      case 'tt99b01klt':
+      case 'tt99b02klt':
+      case 'tt99b03klt':
       case 'tt133b01a':
       case 'tt133b01b':
       case 'tt133b01klt':
@@ -366,15 +388,7 @@ export class AccountingReportExporter implements ReportExporter {
       case 'tt133b02sn':
       case 'tt133b03': {
         const framework = request.report.startsWith('tt133') ? 'tt133' : 'tt99';
-        const which = request.report.slice(framework.length) as
-          | 'b01'
-          | 'b01a'
-          | 'b01b'
-          | 'b01klt'
-          | 'b01sn'
-          | 'b02'
-          | 'b02sn'
-          | 'b03';
+        const which = request.report.slice(framework.length) as StatutoryReport;
         const name = await this.deps.statutory(
           which,
           request.method ?? 'indirect',

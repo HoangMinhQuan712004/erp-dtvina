@@ -108,7 +108,8 @@ const enUS = {
         body: '{{author}} assigned a new task {{type}} {{number}} to you. {{note}}',
       },
       removed: {
-        title: 'Your assignment on {{type}} {{number}} was removed by {{author}}',
+        title:
+          'Your assignment on {{type}} {{number}} was removed by {{author}}',
         body: 'Your assignment on {{type}} {{number}} has been removed by {{author}}.',
       },
     },
@@ -459,6 +460,10 @@ const enUS = {
       tt99b01: 'B01-DN Statement of financial position',
       tt99b02: 'B02-DN Statement of profit or loss',
       tt99b03: 'B03-DN Statement of cash flows',
+      tt99b01klt:
+        'B01-DNKLT Statement of financial position (not a going concern)',
+      tt99b02klt: 'B02-DNKLT Statement of profit or loss (not a going concern)',
+      tt99b03klt: 'B03-DNKLT Statement of cash flows (not a going concern)',
       tt133b01a: 'B01a-DNN Statement of financial position',
       tt133b01b: 'B01b-DNN Statement of financial position',
       tt133b01klt: 'B01-DNNKLT Statement of financial position',

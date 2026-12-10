@@ -169,6 +169,18 @@ export const financial = {
       menu: 'B03 Lưu chuyển tiền tệ',
       title: 'B03-DN Báo cáo lưu chuyển tiền tệ',
     },
+    b01klt: {
+      menu: 'B01 Tình hình tài chính (không hoạt động liên tục)',
+      title: 'B01-DNKLT Báo cáo tình hình tài chính',
+    },
+    b02klt: {
+      menu: 'B02 Kết quả kinh doanh (không hoạt động liên tục)',
+      title: 'B02-DNKLT Báo cáo kết quả hoạt động kinh doanh',
+    },
+    b03klt: {
+      menu: 'B03 Lưu chuyển tiền tệ (không hoạt động liên tục)',
+      title: 'B03-DNKLT Báo cáo lưu chuyển tiền tệ',
+    },
     item: 'Chỉ tiêu',
     code: 'Mã số',
     codeShort: 'Mã {{code}}',
@@ -190,6 +202,19 @@ export const financial = {
         ms_60: 'Lợi nhuận sau thuế',
       },
       b03: {
+        ms_20: 'Tiền từ kinh doanh',
+        ms_30: 'Tiền từ đầu tư',
+        ms_40: 'Tiền từ tài chính',
+        ms_70: 'Tiền cuối kỳ',
+      },
+      b01klt: { ms_100: 'Tổng tài sản', ms_440: 'Tổng nguồn vốn' },
+      b02klt: {
+        ms_10: 'Doanh thu thuần',
+        ms_20: 'Lợi nhuận gộp',
+        ms_50: 'Lợi nhuận trước thuế',
+        ms_60: 'Lợi nhuận sau thuế',
+      },
+      b03klt: {
         ms_20: 'Tiền từ kinh doanh',
         ms_30: 'Tiền từ đầu tư',
         ms_40: 'Tiền từ tài chính',

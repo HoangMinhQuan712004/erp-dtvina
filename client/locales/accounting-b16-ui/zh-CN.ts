@@ -156,6 +156,18 @@ export const financial = {
       menu: 'B03 现金流量',
       title: 'B03-DN 现金流量表',
     },
+    b01klt: {
+      menu: 'B01 财务状况（非持续经营）',
+      title: 'B01-DNKLT 财务状况表',
+    },
+    b02klt: {
+      menu: 'B02 经营成果（非持续经营）',
+      title: 'B02-DNKLT 经营成果表',
+    },
+    b03klt: {
+      menu: 'B03 现金流量（非持续经营）',
+      title: 'B03-DNKLT 现金流量表',
+    },
     item: '项目',
     code: '代码',
     codeShort: '代码 {{code}}',
@@ -177,6 +189,19 @@ export const financial = {
         ms_60: '税后利润',
       },
       b03: {
+        ms_20: '经营现金',
+        ms_30: '投资现金',
+        ms_40: '筹资现金',
+        ms_70: '期末现金',
+      },
+      b01klt: { ms_100: '资产总计', ms_440: '资本总计' },
+      b02klt: {
+        ms_10: '营业收入净额',
+        ms_20: '毛利',
+        ms_50: '税前利润',
+        ms_60: '税后利润',
+      },
+      b03klt: {
         ms_20: '经营现金',
         ms_30: '投资现金',
         ms_40: '筹资现金',

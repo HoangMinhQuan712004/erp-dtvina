@@ -87,6 +87,9 @@ export const REPORT_DATE_FIELDS: Readonly<
   tt99b01: ['periodStartDate', 'periodEndDate'],
   tt99b02: ['periodStartDate', 'periodEndDate'],
   tt99b03: ['periodStartDate', 'periodEndDate'],
+  tt99b01klt: ['periodStartDate', 'periodEndDate'],
+  tt99b02klt: ['periodStartDate', 'periodEndDate'],
+  tt99b03klt: ['periodStartDate', 'periodEndDate'],
   tt133b01a: ['periodStartDate', 'periodEndDate'],
   tt133b01b: ['periodStartDate', 'periodEndDate'],
   tt133b01klt: ['periodStartDate', 'periodEndDate'],
@@ -407,7 +410,10 @@ function fileChecked(file: ReportFile): ReportFile {
 }
 
 /** The export request of a row for today: a PDF is built with the print's own source (letter head), the others as a workbook. */
-function requestOf(row: AutoEmailReportView, today: string): ReportExportRequest {
+function requestOf(
+  row: AutoEmailReportView,
+  today: string,
+): ReportExportRequest {
   return {
     report: row.report as ReportKey,
     filters: filtersFor(row, today),
@@ -770,7 +776,9 @@ export class AutoEmailReportService {
         to: addressesOf(row.emailTo),
         subject: row.name,
         html,
-        text: [row.name, row.description ?? '', when].filter(Boolean).join('\n'),
+        text: [row.name, row.description ?? '', when]
+          .filter(Boolean)
+          .join('\n'),
         ...(stored ? { attachments: [stored.ref] } : {}),
       });
       if ('refused' in result) {
@@ -911,7 +919,11 @@ export class AutoEmailReportService {
   }
 
   private async drop(key: string | undefined): Promise<void> {
-    if (key) await this.deps.files?.().delete(key).catch(() => undefined);
+    if (key)
+      await this.deps
+        .files?.()
+        .delete(key)
+        .catch(() => undefined);
   }
 
   /**

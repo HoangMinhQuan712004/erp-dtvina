@@ -394,15 +394,19 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
       authz.middleware(),
       describeRoute({
         tags,
-        summary: 'Run B01-DN, B02-DN or B03-DN (R5, R6, R7)',
+        summary: 'Run B01-DN, B02-DN or B03-DN, or their DNKLT forms',
         description:
-          'The Thông tư 99/2025 statements on the engine: `b01` (financial position), `b02` (results), `b03` (cash flow; `method` indirect, the default, or direct). ',
+          'The Thông tư 99/2025 statements on the engine: `b01` (financial position), `b02` (results), `b03` (cash flow; `method` indirect, the default, or direct), and the set of an enterprise that is not a going concern: `b01klt`, `b02klt`, `b03klt`. The statement must belong to the basis of the fiscal year of the period (400 `ACCOUNTING_REPORT_BASIS_MISMATCH` otherwise).',
         operationId: 'runTt99Statement',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
       apiValidator(
         'param',
-        z.object({ report: z.enum(['b01', 'b02', 'b03']) }).strict(),
+        z
+          .object({
+            report: z.enum(['b01', 'b02', 'b03', 'b01klt', 'b02klt', 'b03klt']),
+          })
+          .strict(),
       ),
       apiValidator('json', Tt99Body),
       async (context) => {
@@ -410,6 +414,11 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         const { report } = context.req.valid('param');
         const body = context.req.valid('json');
         await requireFramework('tt99');
+        await requireForm('tt99', report, {
+          toFiscalYear: body.filters.toFiscalYear,
+          periodEndDate: body.filters.periodEndDate,
+          asAt: body.filters.asAt,
+        });
         const name = statutoryTemplateName(report, body.method ?? 'indirect');
         await ensureSeeded('tt99');
         const data = await translate(() =>

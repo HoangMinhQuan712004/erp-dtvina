@@ -202,14 +202,15 @@ const statement = (
 const tt99 = (
   key: string,
   tool: string,
-  report: 'b01' | 'b02' | 'b03',
+  report: 'b01' | 'b02' | 'b03' | 'b01klt' | 'b02klt' | 'b03klt',
 ): AiReportDefinition =>
   define({
     key,
     tool,
     framework: 'tt99',
+    form: report,
     input:
-      report === 'b03'
+      report === 'b03' || report === 'b03klt'
         ? statementInput.extend({
             method: z.enum(['indirect', 'direct']).optional(),
           })
@@ -219,6 +220,7 @@ const tt99 = (
         method?: 'indirect' | 'direct';
       };
       await requireFramework(deps, 'tt99');
+      await requireForm(deps, 'tt99', report, filters);
       await ensureSeeded(deps, 'tt99');
       return deps
         .runs()
@@ -537,6 +539,9 @@ export const AI_REPORTS: readonly AiReportDefinition[] = [
   tt99('tt99-b01', 'accounting_tt99_b01', 'b01'),
   tt99('tt99-b02', 'accounting_tt99_b02', 'b02'),
   tt99('tt99-b03', 'accounting_tt99_b03', 'b03'),
+  tt99('tt99-b01klt', 'accounting_tt99_b01klt', 'b01klt'),
+  tt99('tt99-b02klt', 'accounting_tt99_b02klt', 'b02klt'),
+  tt99('tt99-b03klt', 'accounting_tt99_b03klt', 'b03klt'),
   tt133('tt133-b01a', 'accounting_tt133_b01a', 'b01a'),
   tt133('tt133-b01b', 'accounting_tt133_b01b', 'b01b'),
   tt133('tt133-b01klt', 'accounting_tt133_b01klt', 'b01klt'),

@@ -74,6 +74,21 @@ export const AI_REPORT_WORDS: Readonly<Record<string, AiReportWords>> = {
     description:
       'Báo cáo lưu chuyển tiền tệ theo mẫu B03-DN của Thông tư 99/2025; `method` là `indirect` (gián tiếp, mặc định) hoặc `direct` (trực tiếp).',
   },
+  'tt99-b01klt': {
+    title: 'Báo cáo tình hình tài chính B01-DNKLT (Thông tư 99)',
+    description:
+      'Báo cáo tình hình tài chính theo mẫu B01-DNKLT của Thông tư 99/2025, cho năm tài chính không còn đáp ứng giả định hoạt động liên tục (không tách ngắn hạn, dài hạn).',
+  },
+  'tt99-b02klt': {
+    title: 'Báo cáo kết quả hoạt động kinh doanh B02-DNKLT (Thông tư 99)',
+    description:
+      'Báo cáo kết quả hoạt động kinh doanh B02-DNKLT của Thông tư 99/2025, cho năm tài chính không còn đáp ứng giả định hoạt động liên tục.',
+  },
+  'tt99-b03klt': {
+    title: 'Báo cáo lưu chuyển tiền tệ B03-DNKLT (Thông tư 99)',
+    description:
+      'Báo cáo lưu chuyển tiền tệ B03-DNKLT của Thông tư 99/2025, cho năm tài chính không còn đáp ứng giả định hoạt động liên tục; `method` là `indirect` (gián tiếp, mặc định) hoặc `direct` (trực tiếp).',
+  },
   'tt133-b01a': {
     title: 'Báo cáo tình hình tài chính B01a-DNN (Thông tư 133)',
     description:

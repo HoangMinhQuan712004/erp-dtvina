@@ -23,8 +23,23 @@
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import { register } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+// A template module that builds on another imports it as `./x.js` (the TypeScript convention); Node strips types but does not map
+// the extension, so this hook does.
+register(
+  `data:text/javascript,${encodeURIComponent(`export async function resolve(specifier, context, next) {
+    try {
+      return await next(specifier, context);
+    } catch (error) {
+      if (specifier.startsWith('.') && specifier.endsWith('.js'))
+        return next(specifier.slice(0, -3) + '.ts', context);
+      throw error;
+    }
+  }`)}`,
+);
 
 const ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -39,6 +54,9 @@ const PROFILES = {
     chart: 'vn_tt99_2025',
     templatesModule: 'tt99-templates.ts',
     templatesExport: 'TT99_TEMPLATES',
+    // B01-DNKLT, of an enterprise that is not a going concern; B02-DNKLT and B03-DNKLT run the templates of B02-DN and B03-DN
+    extraTemplatesModule: 'tt99-sets-templates.ts',
+    extraTemplatesExport: 'TT99_SET_TEMPLATES',
     categoriesModule: 'tt99-categories.ts',
     categoriesExport: 'TT99_CATEGORIES',
     categoryPrefix: /^TT99-/u,
@@ -52,6 +70,7 @@ const PROFILES = {
       { key: 'B02', file: 'b02-dn.json', label: 'B02-DN' },
       { key: 'B03I', file: 'b03-dn-indirect.json', label: 'B03-DN gián tiếp' },
       { key: 'B03D', file: 'b03-dn-direct.json', label: 'B03-DN trực tiếp' },
+      { key: 'B01KLT', file: 'b01-dnklt.json', label: 'B01-DNKLT' },
     ],
     print: [
       { file: 'b01-dn.docx', fx: 'b01-dn.json', label: 'mẫu in B01-DN' },
@@ -65,6 +84,30 @@ const PROFILES = {
         file: 'b03-dn-gian-tiep.docx',
         fx: 'b03-dn-indirect.json',
         label: 'mẫu in B03-DN gián tiếp',
+      },
+      {
+        file: 'b01-tt99-dnklt.docx',
+        fx: 'b01-dnklt.json',
+        label: 'mẫu in B01-DNKLT',
+      },
+      // Điều 24 khoản 3: B02-DNKLT and B03-DNKLT are the layouts of B02-DN and B03-DN under their own form numbers.
+      {
+        file: 'b02-tt99-dnklt.docx',
+        fx: 'b02-dn.json',
+        formLine: 'Mẫu số B 02 – DNKLT',
+        label: 'mẫu in B02-DNKLT',
+      },
+      {
+        file: 'b03-tt99-dnklt-truc-tiep.docx',
+        fx: 'b03-dn-direct.json',
+        formLine: 'Mẫu số B 03 – DNKLT',
+        label: 'mẫu in B03-DNKLT trực tiếp',
+      },
+      {
+        file: 'b03-tt99-dnklt-gian-tiep.docx',
+        fx: 'b03-dn-indirect.json',
+        formLine: 'Mẫu số B 03 – DNKLT',
+        label: 'mẫu in B03-DNKLT gián tiếp',
       },
     ],
     forms: { '01-TT': 'phieu-thu-01-tt.docx', '02-TT': 'phieu-chi-02-tt.docx' },
@@ -844,6 +887,7 @@ const PRINT = PROFILE.print;
 for (const p of PRINT) {
   const S = p.label;
   const fx = fixture(p.fx);
+  if (p.formLine) fx.formLine = p.formLine;
   // Circular 133 fixtures keep the page furniture under `layout` (and F01-DNN's signature at the top); give them the shape the checks read.
   if (fx.layout) {
     fx.dateLine ??= fx.layout.periodLine;

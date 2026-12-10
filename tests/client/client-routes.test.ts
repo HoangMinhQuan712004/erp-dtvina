@@ -559,6 +559,18 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   { name: 'accountingTt99B01', authorizedAs: 'settings:accounting.reports' },
   { name: 'accountingTt99B02', authorizedAs: 'settings:accounting.reports' },
   { name: 'accountingTt99B03', authorizedAs: 'settings:accounting.reports' },
+  {
+    name: 'accountingTt99B01Klt',
+    authorizedAs: 'settings:accounting.reports',
+  },
+  {
+    name: 'accountingTt99B02Klt',
+    authorizedAs: 'settings:accounting.reports',
+  },
+  {
+    name: 'accountingTt99B03Klt',
+    authorizedAs: 'settings:accounting.reports',
+  },
   { name: 'accountingReportRuns', authorizedAs: 'settings:accounting.reports' },
   {
     name: 'accountingReportRunsRecord',

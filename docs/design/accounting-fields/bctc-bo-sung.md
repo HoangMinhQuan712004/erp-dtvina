@@ -274,3 +274,12 @@ Chưa làm (ghi thẳng): Excel và danh mục AI cho B09 (danh sách điều ph
 - 0224d9f9: Excel cho ba B09 (nút "Xuất Excel" trên tab Thuyết minh, khoá `tt133b09dnn|b09dnnklt|b09dnsn`, lọc `noteId`, một bảng tính theo đúng thứ tự mẫu, số của màn) và ba báo cáo AI `tt133-b09-dnn|dnnklt|dnsn` (đọc bản đã lập của năm `fiscalYear`, chỉ hiện đúng mẫu theo tình trạng của năm hiện tại, chưa lập thì trả `AI_REPORT_NOTE_MISSING`).
 - Vay từ bên liên quan (DNN 133, 135, 137; KLT 82, 84). Sổ cái có cột đối tượng, nhưng TK 3411, 3412 của biểu đồ TT133 không có loại tài khoản nên bút toán nhật ký không cho chọn đối tượng; đặt loại "Phải trả" cho tài khoản vay thì mỗi dòng bắt buộc có nhà cung cấp (bên cho vay). Vì vậy: khi mọi dòng sổ của tài khoản vay (trong năm, và số dư trước năm) đều có đối tượng, bốn số đọc từ sổ cái theo cờ "Bên liên quan" (nguồn `fs.noteRelatedLoan`: số dư theo từng đối tượng, phát sinh Có là tăng, Nợ là giảm); còn một dòng không ghi đối tượng thì cả dòng thuyết minh là ô nhập tay, màn ghi lý do và cách làm để tự lấy. 133 và 135 tách ngắn hạn, dài hạn theo nhóm của tài khoản con 3411 (TT133-416, TT133-425); 137 và KLT 84 là 3412. Test: `accounting-notes-b09-dnn.test.ts` (đổi loại tài khoản qua API, lập bút toán có nhà cung cấp, đọc lại).
 - Ghi nhận, chưa đổi: B09-DNNKLT dòng a) "Vay" (81) và b) "nợ gốc thuê tài chính" (83) vẫn nhập tay từ đợt trước.
+
+### 10.7 TT99 không hoạt động liên tục: B01-DNKLT, B02-DNKLT, B03-DNKLT (xong)
+
+- B01-DNKLT: khuôn `server/accounting/financial/tt99-sets-templates.ts`. Mỗi dòng cộng đúng các dòng B01-DN tương ứng (ngắn hạn + dài hạn, mục 2.3), B01-DN nằm trong khuôn dưới dạng dòng ẩn nên hai mẫu không thể đọc tài khoản khác nhau. Không có dòng dự phòng (điểm 2.1b, 2.2); số dư còn lại trên TK dự phòng, 412, 413 hiện thành chênh lệch ở dòng kiểm.
+- B02-DNKLT, B03-DNKLT: Điều 24 khoản 3 dùng mẫu chung, nên chạy khuôn B02-DN, B03-DN; bản in ghi "Mẫu số B 02 – DNKLT", "B 03 – DNKLT".
+- Đã nối: màn và menu (chỉ hiện khi năm tài chính "không hoạt động liên tục"; route TT99 nay từ chối mẫu sai tình trạng như TT133), in Word, Excel, gửi email định kỳ, gợi ý AI, vi/en/zh.
+- Kiểm: `tests/server/accounting-statement-sets-tt99.test.ts`; `tt99-compare.mjs --strict` gồm B01-DNKLT và bốn bản in DNKLT.
+- Sửa lỗi có sẵn: mẫu in B09-DNN và B09-DNNKLT dựng thiếu danh sách "mỗi tài khoản một dòng", nên in báo lỗi thẻ; đã dựng lại hai tệp.
+- B09-DNKLT chưa có (làm cùng B09-DN).

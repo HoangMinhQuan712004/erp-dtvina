@@ -197,6 +197,9 @@ const ReportParams = z
       'tt99.b01',
       'tt99.b02',
       'tt99.b03',
+      'tt99.b01klt',
+      'tt99.b02klt',
+      'tt99.b03klt',
       'tt133.b01a',
       'tt133.b01b',
       'tt133.b01klt',
@@ -369,7 +372,9 @@ export const printRoutes: AppApiRouteContribution<Application> =
             conditions:
               query.kind === 'document'
                 ? print().conditionFields(query.key)
-                : query.key === 'tt99.b03' || query.key === 'tt133.b03'
+                : query.key === 'tt99.b03' ||
+                    query.key === 'tt99.b03klt' ||
+                    query.key === 'tt133.b03'
                   ? [{ field: 'method', values: ['indirect', 'direct'] }]
                   : [],
           },

@@ -1,8 +1,8 @@
 import {
   TT133_ALL_TEMPLATES,
+  TT99_ALL_TEMPLATES,
   type StatutoryReport,
 } from '../accounting/financial/template.js';
-import { TT99_TEMPLATES } from '../accounting/financial/tt99-templates.js';
 import type { TrialBalanceResult } from '../accounting/reports/trial-balance.js';
 import type { TemplateResult } from '../accounting/financial/engine.js';
 import type { StatementResult } from '../accounting/financial/statements.js';
@@ -36,6 +36,9 @@ export const REPORT_TARGETS: readonly ReportTarget[] = [
   { key: 'tt99.b01', titleKey: 'print.reports.b01', kind: 'tt99' },
   { key: 'tt99.b02', titleKey: 'print.reports.b02', kind: 'tt99' },
   { key: 'tt99.b03', titleKey: 'print.reports.b03', kind: 'tt99' },
+  { key: 'tt99.b01klt', titleKey: 'print.reports.tt99b01klt', kind: 'tt99' },
+  { key: 'tt99.b02klt', titleKey: 'print.reports.tt99b02klt', kind: 'tt99' },
+  { key: 'tt99.b03klt', titleKey: 'print.reports.tt99b03klt', kind: 'tt99' },
   { key: 'tt133.b01a', titleKey: 'print.reports.tt133b01a', kind: 'tt133' },
   { key: 'tt133.b01b', titleKey: 'print.reports.tt133b01b', kind: 'tt133' },
   { key: 'tt133.b01klt', titleKey: 'print.reports.tt133b01klt', kind: 'tt133' },
@@ -74,6 +77,9 @@ const TT99_KEY: Readonly<Record<string, readonly string[]>> = {
   'tt99.b01': ['B01'],
   'tt99.b02': ['B02'],
   'tt99.b03': ['B03I', 'B03D'],
+  'tt99.b01klt': ['B01KLT'],
+  'tt99.b02klt': ['B02'],
+  'tt99.b03klt': ['B03I', 'B03D'],
   'tt133.b01a': ['B01a'],
   'tt133.b01b': ['B01b'],
   'tt133.b01klt': ['B01KLT'],
@@ -86,7 +92,9 @@ const TT99_KEY: Readonly<Record<string, readonly string[]>> = {
 /** The indicator codes (`ms_100`, …) of a statement, over every method it has. */
 function indicatorCodes(key: string): string[] {
   const codes = new Set<string>();
-  const seeds = key.startsWith('tt133.') ? TT133_ALL_TEMPLATES : TT99_TEMPLATES;
+  const seeds = key.startsWith('tt133.')
+    ? TT133_ALL_TEMPLATES
+    : TT99_ALL_TEMPLATES;
   for (const seed of seeds)
     if (TT99_KEY[key]?.includes(seed.key))
       for (const row of seed.rows)

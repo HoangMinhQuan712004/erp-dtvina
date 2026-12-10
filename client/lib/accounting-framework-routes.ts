@@ -16,6 +16,9 @@ const FRAMEWORK_ROUTES: Readonly<
     'accountingTt99B01',
     'accountingTt99B02',
     'accountingTt99B03',
+    'accountingTt99B01Klt',
+    'accountingTt99B02Klt',
+    'accountingTt99B03Klt',
   ]),
   tt133: new Set([
     'accountingTt133Reports',
@@ -44,6 +47,9 @@ const FORM_ROUTES: Readonly<
     b01: 'accountingTt99B01',
     b02: 'accountingTt99B02',
     b03: 'accountingTt99B03',
+    b01klt: 'accountingTt99B01Klt',
+    b02klt: 'accountingTt99B02Klt',
+    b03klt: 'accountingTt99B03Klt',
   },
   tt133: {
     b01a: 'accountingTt133B01a',

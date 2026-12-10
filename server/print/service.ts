@@ -1062,7 +1062,7 @@ export class PrintService {
       );
     if (kind === 'report') {
       if (
-        (key === 'tt99.b03' || key === 'tt133.b03') &&
+        (key === 'tt99.b03' || key === 'tt99.b03klt' || key === 'tt133.b03') &&
         field === 'method' &&
         ['indirect', 'direct'].includes(value)
       )

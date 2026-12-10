@@ -13,10 +13,14 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { TT133_ALL_TEMPLATES } from '../../server/accounting/financial/template.js';
+import {
+  TT133_ALL_TEMPLATES,
+  TT99_ALL_TEMPLATES,
+} from '../../server/accounting/financial/template.js';
+import { B09_DNN_SOURCES } from '../../server/accounting/notes/b09-dnn-sources.js';
+import { B09_DNNKLT_SOURCES } from '../../server/accounting/notes/b09-dnnklt-sources.js';
 import { B09_DNSN_SOURCES } from '../../server/accounting/notes/b09-dnsn-sources.js';
 import { TT133_NOTE_FORMS } from '../../server/accounting/notes/tt133-note-forms.js';
-import { TT99_TEMPLATES } from '../../server/accounting/financial/tt99-templates.js';
 import {
   A4,
   A5_LANDSCAPE,
@@ -565,18 +569,22 @@ async function invoice(kind: 'sales' | 'purchase'): Promise<Buffer> {
  * does not read Excel; an accountant who prefers a sheet uploads an XLSX as another template.)
  */
 async function statement(
-  key: 'B01' | 'B02' | 'B03I' | 'B03D',
+  key: 'B01' | 'B01KLT' | 'B02' | 'B03I' | 'B03D',
+  // B02-DNKLT and B03-DNKLT have no layout of their own: the circular prints them on the forms of B02-DN and B03-DN (Điều 24
+  // khoản 3) under their own form numbers (Điều 17 khoản 2b).
+  formLine?: string,
 ): Promise<Buffer> {
-  const seed = TT99_TEMPLATES.find((t) => t.key === key)!;
+  const seed = TT99_ALL_TEMPLATES.find((t) => t.key === key)!;
   const fx = await fixture(
     {
       B01: 'b01-dn.json',
+      B01KLT: 'b01-dnklt.json',
       B02: 'b02-dn.json',
       B03I: 'b03-dn-indirect.json',
       B03D: 'b03-dn-direct.json',
     }[key],
   );
-  const asAt = key === 'B01';
+  const asAt = key === 'B01' || key === 'B01KLT';
   const width = A4.width - A4.left - A4.right;
   const w = [4300, 700, 1000, 1819, width - 4300 - 700 - 1000 - 1819];
   const head = (text: string): Cell => ({
@@ -654,7 +662,10 @@ async function statement(
       rows: [
         [
           { content: unitBlock(sheet('reportingUnit')), vAlign: 'top' },
-          { content: formMark(fx.formLine, fx.issuedLine), vAlign: 'top' },
+          {
+            content: formMark(formLine ?? fx.formLine, fx.issuedLine),
+            vAlign: 'top',
+          },
         ],
       ],
     }),
@@ -664,7 +675,7 @@ async function statement(
       run: { b: true, size: 28 },
     }),
     // B01 and B02 put the period first and the subtitle after it; B03 puts its method (the subtitle) first.
-    ...(key === 'B01' ? [...date, ...subtitle] : [...subtitle, ...date]),
+    ...(asAt ? [...date, ...subtitle] : [...subtitle, ...date]),
     para(sheet('currencyUnit'), {
       align: 'right',
       after: 60,
@@ -826,8 +837,13 @@ async function note133(
   const fx = (await fixture133(
     `${{ b09dnn: 'b09-dnn', b09dnnklt: 'b09-dnnklt', b09dnsn: 'b09-dnsn' }[key]}.json`,
   )) as Form133;
+  // Where a row's figures come from decides its tags (`noteTags`): a line made for each account repeats.
   const sources: Record<number, { typedName?: boolean; perAccount?: unknown }> =
-    key === 'b09dnsn' ? B09_DNSN_SOURCES : {};
+    {
+      b09dnn: B09_DNN_SOURCES,
+      b09dnnklt: B09_DNNKLT_SOURCES,
+      b09dnsn: B09_DNSN_SOURCES,
+    }[key];
   const width = A4.width - A4.left - A4.right;
   const body: string[] = [
     table({
@@ -1185,6 +1201,16 @@ async function main(): Promise<void> {
     'b02-dn.docx': await statement('B02'),
     'b03-dn-gian-tiep.docx': await statement('B03I'),
     'b03-dn-truc-tiep.docx': await statement('B03D'),
+    'b01-tt99-dnklt.docx': await statement('B01KLT'),
+    'b02-tt99-dnklt.docx': await statement('B02', 'Mẫu số B 02 – DNKLT'),
+    'b03-tt99-dnklt-gian-tiep.docx': await statement(
+      'B03I',
+      'Mẫu số B 03 – DNKLT',
+    ),
+    'b03-tt99-dnklt-truc-tiep.docx': await statement(
+      'B03D',
+      'Mẫu số B 03 – DNKLT',
+    ),
     // Thông tư 133/2016: the second accounting regime's forms, from its own fixtures.
     'phieu-thu-01-tt-133.docx': await voucher('receipt', 'tt133'),
     'phieu-chi-02-tt-133.docx': await voucher('payment', 'tt133'),

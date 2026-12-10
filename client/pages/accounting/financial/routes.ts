@@ -103,6 +103,28 @@ export const TT99_B03_ROUTE = page(
   FileTextIcon,
   () => import('./tt99-page.js').then((m) => ({ default: m.Tt99B03Page })),
 );
+/** The set of an enterprise that is not a going concern: B01-DNKLT, B02-DNKLT, B03-DNKLT. */
+export const TT99_B01KLT_ROUTE = page(
+  'accountingTt99B01Klt',
+  'reports/tt99-b01klt',
+  'tt99.b01klt',
+  FileTextIcon,
+  () => import('./tt99-page.js').then((m) => ({ default: m.Tt99B01KltPage })),
+);
+export const TT99_B02KLT_ROUTE = page(
+  'accountingTt99B02Klt',
+  'reports/tt99-b02klt',
+  'tt99.b02klt',
+  FileTextIcon,
+  () => import('./tt99-page.js').then((m) => ({ default: m.Tt99B02KltPage })),
+);
+export const TT99_B03KLT_ROUTE = page(
+  'accountingTt99B03Klt',
+  'reports/tt99-b03klt',
+  'tt99.b03klt',
+  FileTextIcon,
+  () => import('./tt99-page.js').then((m) => ({ default: m.Tt99B03KltPage })),
+);
 /**
  * Thông tư 133/2016: B01a-DNN, B01b-DNN, B02-DNN and B03-DNN, and the trial balance F01-DNN. A company keeps its books under one
  * circular, so the menu shows one of the two sets (`client/lib/accounting-framework-routes.ts`).
@@ -197,7 +219,14 @@ export const FINANCIAL_REPORT_GROUPS: readonly AppClientRouteDefinition[] = [
   {
     name: 'accountingTt99Reports',
     navigation: { title: 'financial.groups.tt99' },
-    children: [TT99_B01_ROUTE, TT99_B02_ROUTE, TT99_B03_ROUTE],
+    children: [
+      TT99_B01_ROUTE,
+      TT99_B02_ROUTE,
+      TT99_B03_ROUTE,
+      TT99_B01KLT_ROUTE,
+      TT99_B02KLT_ROUTE,
+      TT99_B03KLT_ROUTE,
+    ],
   },
   {
     name: 'accountingTt133Reports',

@@ -168,6 +168,18 @@ export const financial = {
       menu: 'B03 Cash flows',
       title: 'B03-DN Statement of cash flows',
     },
+    b01klt: {
+      menu: 'B01 Financial position (not a going concern)',
+      title: 'B01-DNKLT Statement of financial position',
+    },
+    b02klt: {
+      menu: 'B02 Business results (not a going concern)',
+      title: 'B02-DNKLT Statement of business results',
+    },
+    b03klt: {
+      menu: 'B03 Cash flows (not a going concern)',
+      title: 'B03-DNKLT Statement of cash flows',
+    },
     item: 'Item',
     code: 'Code',
     codeShort: 'Code {{code}}',
@@ -189,6 +201,19 @@ export const financial = {
         ms_60: 'Profit after tax',
       },
       b03: {
+        ms_20: 'Cash from operations',
+        ms_30: 'Cash from investing',
+        ms_40: 'Cash from financing',
+        ms_70: 'Closing cash',
+      },
+      b01klt: { ms_100: 'Total assets', ms_440: 'Total capital' },
+      b02klt: {
+        ms_10: 'Net revenue',
+        ms_20: 'Gross profit',
+        ms_50: 'Profit before tax',
+        ms_60: 'Profit after tax',
+      },
+      b03klt: {
         ms_20: 'Cash from operations',
         ms_30: 'Cash from investing',
         ms_40: 'Cash from financing',

@@ -279,6 +279,50 @@ const HAND_MADE: readonly SeedTemplate[] = [
     whenValue: 'direct',
   },
   {
+    seedKey: 'tt99.b01klt',
+    targetKind: 'report',
+    targetKey: 'tt99.b01klt',
+    name: 'B01-DNKLT Báo cáo tình hình tài chính',
+    description:
+      'Mẫu số B 01 – DNKLT theo Thông tư 99/2025/TT-BTC (không đáp ứng giả định hoạt động liên tục).',
+    file: 'b01-tt99-dnklt.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'tt99.b02klt',
+    targetKind: 'report',
+    targetKey: 'tt99.b02klt',
+    name: 'B02-DNKLT Báo cáo kết quả hoạt động kinh doanh',
+    description:
+      'Mẫu số B 02 – DNKLT theo Thông tư 99/2025/TT-BTC (trình bày theo mẫu chung, Điều 24 khoản 3).',
+    file: 'b02-tt99-dnklt.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'tt99.b03klt.indirect',
+    targetKind: 'report',
+    targetKey: 'tt99.b03klt',
+    name: 'B03-DNKLT Báo cáo lưu chuyển tiền tệ (gián tiếp)',
+    description:
+      'Mẫu số B 03 – DNKLT theo Thông tư 99/2025/TT-BTC, phương pháp gián tiếp.',
+    file: 'b03-tt99-dnklt-gian-tiep.docx',
+    format: 'docx',
+    whenField: 'method',
+    whenValue: 'indirect',
+  },
+  {
+    seedKey: 'tt99.b03klt.direct',
+    targetKind: 'report',
+    targetKey: 'tt99.b03klt',
+    name: 'B03-DNKLT Báo cáo lưu chuyển tiền tệ (trực tiếp)',
+    description:
+      'Mẫu số B 03 – DNKLT theo Thông tư 99/2025/TT-BTC, phương pháp trực tiếp.',
+    file: 'b03-tt99-dnklt-truc-tiep.docx',
+    format: 'docx',
+    whenField: 'method',
+    whenValue: 'direct',
+  },
+  {
     seedKey: 'balanceSheet.tree',
     targetKind: 'report',
     targetKey: 'balanceSheet',
