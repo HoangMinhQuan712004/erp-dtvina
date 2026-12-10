@@ -32,6 +32,8 @@ export interface NoteRowView {
   readonly cells: readonly {
     readonly value: number | null;
     readonly source: 'auto' | 'manual' | 'total';
+    /** The words of a cell in a column of words (`textColumns`); its value stays null. */
+    readonly text?: string | null;
   }[];
 }
 
@@ -40,6 +42,11 @@ export interface NoteTableView {
   readonly title: string;
   readonly firstColumn: string | null;
   readonly columns: readonly string[];
+  /** Headings over groups of columns ("Cuối năm" over two of them), as the form prints them. */
+  readonly columnGroups?:
+    | readonly { readonly label: string; readonly columns: readonly number[] }[]
+    | null;
+  readonly textColumns?: readonly number[];
 }
 
 export interface NoteViewData {
@@ -47,7 +54,7 @@ export interface NoteViewData {
     readonly id: string;
     readonly name: string;
     readonly form: string;
-    readonly formKey: 'b09dnn' | 'b09dnnklt' | 'b09dnsn';
+    readonly formKey: 'b09dnn' | 'b09dnnklt' | 'b09dnsn' | 'b09dn' | 'b09dnklt';
     readonly state: 'draft' | 'final';
     readonly version: number;
     readonly finalizedAt: string | null;

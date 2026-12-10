@@ -138,15 +138,17 @@ function TextBox({
   );
 }
 
-/** The name the person gives to a line the circular leaves to them (`typedName`). */
+/** Words a person puts in one box: the name of a line the circular leaves to them (`typedName`), or a cell in a column of words. */
 function NameBox({
   value,
   label,
+  placeholder,
   editable,
   onSave,
 }: {
   readonly value: string;
   readonly label: string;
+  readonly placeholder?: string;
   readonly editable: boolean;
   readonly onSave: (name: string | null) => void;
 }): ReactElement {
@@ -165,7 +167,7 @@ function NameBox({
   return (
     <Input
       aria-label={label}
-      placeholder={t('accounting.financialNotes.typedName')}
+      placeholder={placeholder ?? t('accounting.financialNotes.typedName')}
       className='h-9 min-w-40 pointer-coarse:h-11'
       value={draft ?? value}
       onChange={(event) => setDraft(event.target.value)}
@@ -231,6 +233,27 @@ function NoteTable({
     <div className='overflow-x-auto rounded-lg border border-border'>
       <table className='w-full min-w-120 border-collapse text-sm'>
         <thead>
+          {table.columnGroups ? (
+            <tr className='border-b border-border bg-muted/50 text-muted-foreground'>
+              <td className='border-r border-border' />
+              {table.columns.map((_, index) => {
+                const group = table.columnGroups?.find((item) =>
+                  item.columns.includes(index),
+                );
+                if (group && group.columns[0] !== index) return null;
+                return (
+                  <th
+                    key={index}
+                    scope={group ? 'colgroup' : undefined}
+                    colSpan={group?.columns.length ?? 1}
+                    className='border-r border-border px-3 py-2 text-center font-medium last:border-r-0'
+                  >
+                    {group?.label}
+                  </th>
+                );
+              })}
+            </tr>
+          ) : null}
           <tr className='bg-muted/50 text-muted-foreground'>
             <th
               scope='col'
@@ -296,7 +319,23 @@ function NoteTable({
                     key={index}
                     className='border-r border-border px-3 py-2 text-right tabular-nums align-middle last:border-r-0'
                   >
-                    {cell.source === 'manual' && editable ? (
+                    {table.textColumns?.includes(index) ? (
+                      cell.source === 'manual' ? (
+                        <NameBox
+                          value={cell.text ?? ''}
+                          label={`${label} ${table.columns[index] ?? ''}`.trim()}
+                          placeholder={table.columns[index]}
+                          editable={editable}
+                          onSave={(name) =>
+                            void write('cell', {
+                              rowKey: item.key,
+                              column: index,
+                              name,
+                            })
+                          }
+                        />
+                      ) : null
+                    ) : cell.source === 'manual' && editable ? (
                       <AmountBox
                         value={cell.value}
                         language={language}
@@ -351,6 +390,10 @@ function NoteBody({
       </div>
     );
   const language = i18n.language;
+  const framework =
+    view.note.formKey === 'b09dn' || view.note.formKey === 'b09dnklt'
+      ? 'tt99'
+      : 'tt133';
   const final = view.note.state === 'final';
   const mayChange = page.bundle.permissions.update;
   const editable = mayChange && !final;
@@ -408,7 +451,7 @@ function NoteBody({
               void exporter.start(
                 'accounting/reports/export',
                 {
-                  report: `tt133${view.note.formKey}`,
+                  report: `${framework}${view.note.formKey}`,
                   filters: { noteId: id },
                   format: 'xlsx',
                   ...(['vi-VN', 'en-US', 'zh-CN'].includes(language)
@@ -425,7 +468,11 @@ function NoteBody({
           <PrintButton
             target={{
               kind: 'report',
-              report: `tt133.${view.note.formKey}`,
+              report:
+                view.note.formKey === 'b09dn' ||
+                view.note.formKey === 'b09dnklt'
+                  ? `tt99.${view.note.formKey}`
+                  : `tt133.${view.note.formKey}`,
               filters: { noteId: id },
               fileName: view.note.name,
               title: view.note.name,

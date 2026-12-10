@@ -38,9 +38,12 @@ def main():
         out.append('    ],')
         out.append('    tables: [')
         for t in d['tables']:
+            # Nhóm cột ghi theo chỉ số của cột (như TT99, nơi tên cột lặp lại dưới hai nhóm).
+            groups = t['columnGroups'] and [
+                {'label': g['label'], 'columns': [t['columns'].index(c) for c in g['columns']]} for g in t['columnGroups']]
             out.append('      { ' + ', '.join([
                 f"id: {q(t['id'])}", f"title: {q(t['title'])}", f"firstColumn: {q(t['firstColumn'])}", f"columns: {q(t['columns'])}",
-                f"columnGroups: {q(t['columnGroups'])}", f"bordered: {q(t['bordered'])}"]) + ' },')
+                f"columnGroups: {q(groups)}", f"bordered: {q(t['bordered'])}"]) + ' },')
         out.append('    ],')
         out.append('  },')
     out += ['];', '']

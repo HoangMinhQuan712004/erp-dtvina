@@ -288,3 +288,9 @@ Chưa làm (ghi thẳng): Excel và danh mục AI cho B09 (danh sách điều ph
 - App thử riêng (SQLite tạm, TT99): B01/B02/B03-DNKLT ở 1440, 1024, 768, 390 (`tests/playwright/accounting-statement-sets-flows.test.ts`, ảnh `storage/ui-workflow/bctc-bo-sung/*-tt99-b0*klt.png`), bản in PDF bốn mẫu (`print-b0*klt*.png`); đổi năm về hoạt động liên tục thì B01/B02/B03-DN vẫn đúng ở bốn khổ.
 - Sửa khi kiểm: B01-DNKLT còn cảnh báo "chưa chia ngắn hạn, dài hạn" dù mẫu không phân biệt; engine bỏ cảnh báo này cho mẫu đó.
 - Giữa niên độ: điều phối chốt dạng đầy đủ dùng đủ chỉ tiêu mẫu năm, dạng tóm lược gộp các chỉ tiêu cùng nội dung; căn cứ "Phụ lục IV E.2.b dẫn VAS 27" (repo chưa có văn bản VAS 27 thì ghi là chưa trích được). Làm sau B09-DN.
+
+### 10.9 B09-DN và B09-DNKLT: khung (2026-12-10)
+
+- Staging đã lên `a1bc76a5` (sao lưu `2026-12-10_120101`).
+- Đã có: hai mẫu sinh từ fixture (`scripts/circulars/tt99_gen_notes.py`), chọn mẫu theo tình trạng năm tài chính, nhóm cột, cột ghi chữ (V.6 "Đối tượng nợ"), màn lập, "Đầu năm" lấy từ bản đã chốt năm trước, Excel, bản in Word, gợi ý AI, đủ en-US/zh-CN, `--strict` đối chiếu cả hai mẫu. Bản in TT133 được thêm hàng nhóm cột trước đây bị sót. Test: `tests/server/accounting-notes-b09-dn.test.ts`.
+- CHƯA xong: mọi ô của hai mẫu TT99 còn nhập tay (`b09-tt99-sources.ts`, lý do tạm "Chưa đọc từ sổ"). Việc tiếp: thêm nguồn tự động từng bảng (V.1, V.7, V.9 đến V.11, V.27, VII...), ô nào còn nhập tay phải ghi lý do thật; rồi kiểm trình duyệt 4 khổ; rồi báo cáo giữa niên độ. Chưa deploy phần này.

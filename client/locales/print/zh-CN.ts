@@ -114,6 +114,8 @@ export const print = {
     tt133b09dnn: '财务报表附注 (B09-DNN)',
     tt133b09dnnklt: '财务报表附注 (B09-DNNKLT)',
     tt133b09dnsn: '财务报表附注 (B09-DNSN)',
+    tt99b09dn: '财务报表附注 (B09-DN)',
+    tt99b09dnklt: '财务报表附注 (B09-DNKLT)',
     balanceSheet: '资产负债表',
     profitAndLoss: '利润表',
     cashFlow: '现金流量表',

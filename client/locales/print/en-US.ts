@@ -113,6 +113,8 @@ export const print = {
     tt133b09dnn: 'Notes to the financial statements (B09-DNN)',
     tt133b09dnnklt: 'Notes to the financial statements (B09-DNNKLT)',
     tt133b09dnsn: 'Notes to the financial statements (B09-DNSN)',
+    tt99b09dn: 'Notes to the financial statements (B09-DN)',
+    tt99b09dnklt: 'Notes to the financial statements (B09-DNKLT)',
     balanceSheet: 'Balance Sheet',
     profitAndLoss: 'Profit and Loss',
     cashFlow: 'Cash Flow',

@@ -20,7 +20,15 @@ import {
 import { B09_DNN_SOURCES } from '../../server/accounting/notes/b09-dnn-sources.js';
 import { B09_DNNKLT_SOURCES } from '../../server/accounting/notes/b09-dnnklt-sources.js';
 import { B09_DNSN_SOURCES } from '../../server/accounting/notes/b09-dnsn-sources.js';
-import { TT133_NOTE_FORMS } from '../../server/accounting/notes/tt133-note-forms.js';
+import {
+  B09_DN_SOURCES,
+  B09_DNKLT_SOURCES,
+} from '../../server/accounting/notes/b09-tt99-sources.js';
+import { NOTE_FORMS } from '../../server/accounting/notes/note-forms.js';
+import {
+  noteFrameworkOf,
+  type NoteFormKey,
+} from '../../server/accounting/notes/note-types.js';
 import {
   A4,
   A5_LANDSCAPE,
@@ -826,23 +834,30 @@ async function statement133(
 }
 
 /**
- * B09 (Thuyết minh Báo cáo tài chính, Thông tư 133): the form as the circular lays it out, from the rows of `tt133-note-forms.ts`. A part the
+ * B09 (Thuyết minh Báo cáo tài chính, Thông tư 133 and Thông tư 99): the form as the circular lays it out, from the rows of the note forms. A part the
  * person writes is `{d.t<order>}`; a line of a table is `{d.r<order>.name}` and `{d.r<order>.c<i>Text}`; the lines made one for each account
  * repeat (`{d.d<order>[i]...}`). The figures come from `noteData` (`server/print/report-data.ts`).
  */
-async function note133(
-  key: 'b09dnn' | 'b09dnnklt' | 'b09dnsn',
-): Promise<Buffer> {
-  const form = TT133_NOTE_FORMS.find((item) => item.key === key)!;
-  const fx = (await fixture133(
-    `${{ b09dnn: 'b09-dnn', b09dnnklt: 'b09-dnnklt', b09dnsn: 'b09-dnsn' }[key]}.json`,
-  )) as Form133;
+async function noteForm(key: NoteFormKey): Promise<Buffer> {
+  const form = NOTE_FORMS.find((item) => item.key === key)!;
+  const file = {
+    b09dnn: 'b09-dnn',
+    b09dnnklt: 'b09-dnnklt',
+    b09dnsn: 'b09-dnsn',
+    b09dn: 'b09-dn',
+    b09dnklt: 'b09-dnklt',
+  }[key];
+  const fx = (await (noteFrameworkOf(key) === 'tt133'
+    ? fixture133(`${file}.json`)
+    : fixture(`${file}.json`))) as unknown as Form133;
   // Where a row's figures come from decides its tags (`noteTags`): a line made for each account repeats.
   const sources: Record<number, { typedName?: boolean; perAccount?: unknown }> =
     {
       b09dnn: B09_DNN_SOURCES,
       b09dnnklt: B09_DNNKLT_SOURCES,
       b09dnsn: B09_DNSN_SOURCES,
+      b09dn: B09_DN_SOURCES,
+      b09dnklt: B09_DNKLT_SOURCES,
     }[key];
   const width = A4.width - A4.left - A4.right;
   const body: string[] = [
@@ -862,12 +877,13 @@ async function note133(
     }),
     para('Năm {d.period.yearText}', { align: 'center', run: { i: true } }),
   ];
-  const head = (text: string): Cell => ({
+  const head = (text: string, span = 1): Cell => ({
     content: text,
     align: 'center',
     b: true,
     shade: 'F2F2F2',
     size: 20,
+    span,
   });
   const tableOf = (id: string, rows: typeof form.rows): string => {
     const spec = form.tables.find((item) => item.id === id)!;
@@ -880,12 +896,23 @@ async function note133(
         at === figures - 1 ? width - first - each * (figures - 1) : each,
       ),
     ];
-    const out: Cell[][] = [
-      [
-        head(spec.firstColumn ?? ''),
-        ...spec.columns.map((label) => head(label)),
-      ],
-    ];
+    const out: Cell[][] = [];
+    // A heading over a group of columns ("Cuối năm" over "Giá gốc" and "Dự phòng") is a row of its own above the column names.
+    if (spec.columnGroups) {
+      const over: Cell[] = [head('')];
+      for (let column = 0; column < figures; column += 1) {
+        const group = spec.columnGroups.find(
+          (item) => item.columns[0] === column,
+        );
+        over.push(head(group?.label ?? '', group?.columns.length ?? 1));
+        if (group) column += group.columns.length - 1;
+      }
+      out.push(over);
+    }
+    out.push([
+      head(spec.firstColumn ?? ''),
+      ...spec.columns.map((label) => head(label)),
+    ]);
     for (const row of rows) {
       const bold = row.type === 'tableTotal';
       const source = sources[row.order];
@@ -1223,9 +1250,11 @@ async function main(): Promise<void> {
     'b03-dnn-gian-tiep.docx': await statement133('B03I'),
     'b03-dnn-truc-tiep.docx': await statement133('B03D'),
     'f01-dnn.docx': await f01(),
-    'b09-dnn.docx': await note133('b09dnn'),
-    'b09-dnnklt.docx': await note133('b09dnnklt'),
-    'b09-dnsn.docx': await note133('b09dnsn'),
+    'b09-dnn.docx': await noteForm('b09dnn'),
+    'b09-dnnklt.docx': await noteForm('b09dnnklt'),
+    'b09-dnsn.docx': await noteForm('b09dnsn'),
+    'b09-dn.docx': await noteForm('b09dn'),
+    'b09-dnklt.docx': await noteForm('b09dnklt'),
     'bang-can-doi-ke-toan.docx': await translated(() =>
       tree('balanceSheetTitle'),
     ),

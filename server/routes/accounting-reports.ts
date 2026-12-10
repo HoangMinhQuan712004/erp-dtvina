@@ -425,6 +425,8 @@ const FILTER_SCHEMAS: Readonly<
   tt133b09dnn: NoteFilters,
   tt133b09dnnklt: NoteFilters,
   tt133b09dnsn: NoteFilters,
+  tt99b09dn: NoteFilters,
+  tt99b09dnklt: NoteFilters,
   grossNet: StatementFilters,
   // ERPNext's `report_template` on a statement: any template of the engine, by id or name, with the statement's filters.
   financialStatement: withDimensionFilters(

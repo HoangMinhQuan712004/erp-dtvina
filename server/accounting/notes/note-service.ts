@@ -10,6 +10,7 @@ import { reportContext, rowsOf, str } from '../reports/shared.js';
 import { B09_DNN_CHECKS, B09_DNN_SOURCES } from './b09-dnn-sources.js';
 import { B09_DNNKLT_CHECKS, B09_DNNKLT_SOURCES } from './b09-dnnklt-sources.js';
 import { B09_DNSN_CHECKS, B09_DNSN_SOURCES } from './b09-dnsn-sources.js';
+import { B09_DN_SOURCES, B09_DNKLT_SOURCES } from './b09-tt99-sources.js';
 import type { RowSource } from './note-dsl.js';
 import {
   assemble,
@@ -21,7 +22,7 @@ import {
 } from './note-figures.js';
 import { FINANCIAL_NOTE_TYPE } from './financial-note-type.js';
 import type { NoteForm, NoteFormKey } from './note-types.js';
-import { TT133_NOTE_FORMS } from './tt133-note-forms.js';
+import { NOTE_FORMS } from './note-forms.js';
 
 /** The reading of each form's figures: only the forms built so far have one. */
 export const NOTE_SOURCES: Partial<
@@ -30,6 +31,8 @@ export const NOTE_SOURCES: Partial<
   b09dnn: B09_DNN_SOURCES,
   b09dnnklt: B09_DNNKLT_SOURCES,
   b09dnsn: B09_DNSN_SOURCES,
+  b09dn: B09_DN_SOURCES,
+  b09dnklt: B09_DNKLT_SOURCES,
 };
 
 /** The sums a form's typed tables must agree with, by form. */
@@ -162,7 +165,7 @@ export class NoteService {
     const year = (await knex('fiscal_years')
       .where('id', str(note.fiscal_year))
       .first()) as Record<string, unknown> | undefined;
-    const form = TT133_NOTE_FORMS.find((f) => f.key === str(note.note_form));
+    const form = NOTE_FORMS.find((f) => f.key === str(note.note_form));
     if (!year || !form)
       throw new AccountingError(
         'ACCOUNTING_NOTE_FORM',
@@ -198,7 +201,9 @@ export class NoteService {
     for (const cell of cells) {
       if (Number(cell.col) === -1) {
         if (cell.note) names.set(str(cell.row_key), str(cell.note));
-      } else if (cell.amount !== null && cell.amount !== undefined)
+      } else if (cell.note)
+        names.set(`${str(cell.row_key)}:${Number(cell.col)}`, str(cell.note));
+      else if (cell.amount !== null && cell.amount !== undefined)
         typed.set(
           `${str(cell.row_key)}:${Number(cell.col)}`,
           Number(cell.amount),
@@ -444,7 +449,7 @@ export class NoteService {
     });
   }
 
-  /** Writes one typed cell (`column` -1 is the name of a line the person names). */
+  /** Writes one typed cell (`column` -1 is the name of a line the person names; a cell of a text column takes `name` too). */
   async saveCell(
     id: string,
     rowKey: string,
@@ -458,6 +463,11 @@ export class NoteService {
     const order = Number(rowKey.split('/')[0]);
     const source = (await this.sourcesOf(form, year)).sources[order];
     const row = form.rows.find((r) => r.order === order);
+    const words =
+      column === -1 ||
+      form.tables
+        .find((table) => table.id === row?.table)
+        ?.textColumns?.includes(column) === true;
     const typedCell =
       column === -1
         ? source?.typedName === true
@@ -469,7 +479,7 @@ export class NoteService {
         'cell',
       );
     if (
-      column !== -1 &&
+      !words &&
       value.amount !== null &&
       value.amount !== undefined &&
       !Number.isFinite(value.amount)
@@ -485,8 +495,8 @@ export class NoteService {
       const before = (await knex('financial_note_cells')
         .where(where)
         .first()) as Record<string, unknown> | undefined;
-      const amount = column === -1 ? null : (value.amount ?? null);
-      const name = column === -1 ? value.name?.trim() || null : null;
+      const amount = words ? null : (value.amount ?? null);
+      const name = words ? value.name?.trim() || null : null;
       if (amount === null && name === null) {
         if (before)
           await knex('financial_note_cells')
@@ -524,7 +534,7 @@ export class NoteService {
             before: before
               ? (asNumber(before.amount) ?? str(before.note))
               : null,
-            after: column === -1 ? name : amount,
+            after: words ? name : amount,
           },
         },
       });
@@ -544,6 +554,7 @@ export class NoteService {
         cells: row.cells.map((cell) => ({
           value: cell.value,
           source: cell.source,
+          ...(cell.text ? { text: cell.text } : {}),
         })),
       })),
     };
@@ -613,6 +624,7 @@ interface Snapshot {
     readonly cells: readonly {
       readonly value: number | null;
       readonly source: string;
+      readonly text?: string;
     }[];
   }[];
 }
@@ -634,6 +646,7 @@ function fromSnapshot(form: NoteForm, snapshot: Snapshot): GridRow[] {
         source: SNAPSHOT_SOURCES.has(cell.source)
           ? (cell.source as 'auto')
           : 'auto',
+        ...(cell.text ? { text: cell.text } : {}),
       })),
     });
   }
@@ -642,7 +655,8 @@ function fromSnapshot(form: NoteForm, snapshot: Snapshot): GridRow[] {
 
 /**
  * "Đầu năm" and "Năm trước" from the final note of the year before: the column named so takes the figure of "Cuối năm" (or "Năm nay") of the
- * same line of that note when it has one (TT133 Điều 81 mục 2.5.5 to 2.5.7).
+ * same line of that note when it has one (TT133 Điều 81 mục 2.5.5 to 2.5.7). Where "Cuối năm" and "Đầu năm" head groups of columns,
+ * a column of the opening group takes the closing column of the same name.
  */
 function lift(form: NoteForm, rows: GridRow[], prior: Snapshot): GridRow[] {
   const byKey = new Map(prior.rows.map((row) => [row.key, row]));
@@ -653,8 +667,19 @@ function lift(form: NoteForm, rows: GridRow[], prior: Snapshot): GridRow[] {
     if (!table || !before) return row;
     const cells = row.cells.map((cell, index) => {
       const name = table.columns[index];
-      const from =
-        name === 'Đầu năm'
+      const group = table.columnGroups?.find((g) => g.columns.includes(index));
+      const closingGroup = table.columnGroups?.find(
+        (g) =>
+          g.label ===
+          (group?.label === 'Đầu năm'
+            ? 'Cuối năm'
+            : group?.label === 'Năm trước'
+              ? 'Năm nay'
+              : undefined),
+      );
+      const from = closingGroup
+        ? (closingGroup.columns.find((c) => table.columns[c] === name) ?? -1)
+        : name === 'Đầu năm'
           ? table.columns.indexOf('Cuối năm')
           : name === 'Năm trước'
             ? table.columns.indexOf('Năm nay')

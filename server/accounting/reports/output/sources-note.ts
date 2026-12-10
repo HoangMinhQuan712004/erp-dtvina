@@ -47,6 +47,16 @@ export function noteSource(
   ];
   const tables = new Map(view.tables.map((table) => [table.id, table]));
 
+  /** The headings over groups of columns, each at the first column of its group. */
+  const groupLine = (
+    table: NoteView['tables'][number],
+  ): readonly (string | null)[] =>
+    table.columns.map(
+      (_, at) =>
+        table.columnGroups?.find((group) => group.columns[0] === at)?.label ??
+        null,
+    );
+
   async function* rows(): AsyncIterable<OutRow> {
     let headed = '';
     for (const item of view.rows) {
@@ -81,6 +91,12 @@ export function noteSource(
           // The names of the columns come once, above the first line of the table.
           if (table && headed !== table.id) {
             headed = table.id;
+            if (table.columnGroups)
+              yield {
+                cells: cellsOf('', groupLine(table)),
+                kind: 'group',
+                indent: 1,
+              };
             yield {
               cells: cellsOf(table.firstColumn ?? '', table.columns),
               kind: 'group',
@@ -90,7 +106,7 @@ export function noteSource(
           yield {
             cells: cellsOf(
               item.name ?? row.name ?? '',
-              item.cells.map((cell) => cell.value),
+              item.cells.map((cell) => cell.text ?? cell.value),
             ),
             kind: row.type === 'tableTotal' ? 'total' : 'row',
             indent: 2,

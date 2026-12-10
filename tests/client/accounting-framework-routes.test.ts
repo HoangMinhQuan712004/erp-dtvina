@@ -42,10 +42,13 @@ describe('the statement pages by accounting regime', () => {
         'accountingTt133B02Sn',
       ].sort(),
     );
-    // The list of the notes (B09) is one page for the three forms of Circular 133: it leaves the menu with the rest of that circular.
+    // The list of the notes (B09) is one page for the forms of both circulars, so neither regime hides it.
     expect([...frameworkHiddenNames('tt99')].sort()).toEqual(
-      [...tt133, ...tt99Klt, 'accountingFinancialNotes'].sort(),
+      [...tt133, ...tt99Klt].sort(),
     );
+    expect(
+      frameworkHiddenNames(undefined).has('accountingFinancialNotes'),
+    ).toBe(false);
     expect(
       [
         ...frameworkHiddenNames('tt99', ['b01klt', 'b02klt', 'b03klt', 'b09']),

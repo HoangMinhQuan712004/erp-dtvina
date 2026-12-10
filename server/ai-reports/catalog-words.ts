@@ -139,6 +139,16 @@ export const AI_REPORT_WORDS: Readonly<Record<string, AiReportWords>> = {
     description:
       'Đọc bản thuyết minh đã lập theo mẫu B09-DNSN của Thông tư 133/2016, cho năm tài chính của doanh nghiệp siêu nhỏ: phần chữ người lập đã viết và số của từng bảng. `fiscalYear` là tên năm tài chính, bỏ trống là năm hiện tại.',
   },
+  'tt99-b09-dn': {
+    title: 'Bản thuyết minh Báo cáo tài chính B09-DN (Thông tư 99)',
+    description:
+      'Đọc bản thuyết minh đã lập theo mẫu B09-DN của Thông tư 99/2025, cho năm tài chính hoạt động liên tục: phần chữ người lập đã viết và số của từng bảng. `fiscalYear` là tên năm tài chính, bỏ trống là năm hiện tại.',
+  },
+  'tt99-b09-dnklt': {
+    title: 'Bản thuyết minh Báo cáo tài chính B09-DNKLT (Thông tư 99)',
+    description:
+      'Đọc bản thuyết minh đã lập theo mẫu B09-DNKLT của Thông tư 99/2025, cho năm tài chính không còn đáp ứng giả định hoạt động liên tục: phần chữ người lập đã viết và số của từng bảng. `fiscalYear` là tên năm tài chính, bỏ trống là năm hiện tại.',
+  },
   'financial-statement': {
     title: 'Báo cáo tài chính theo mẫu',
     description:

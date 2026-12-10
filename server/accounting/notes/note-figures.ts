@@ -206,6 +206,8 @@ export async function autoFigures(
 export interface GridCell {
   readonly value: number | null;
   readonly source: 'auto' | 'manual' | 'total';
+  /** The words of a cell of a text column (`NoteTable.textColumns`). */
+  readonly text?: string;
 }
 export interface GridRow {
   /** `order`, or `order/account number` for a line made for an account. */
@@ -218,7 +220,10 @@ export interface GridRow {
 
 /** The typed figures: `<row key>:<column index>` to the amount. */
 export type Typed = ReadonlyMap<string, number>;
-/** The names the person typed for the lines the circular leaves to them: `<row key>` to the name. */
+/**
+ * The words the person typed: `<row key>` to the name of a line the circular leaves to them, `<row key>:<column index>` to the
+ * content of a cell of a text column.
+ */
 export type TypedNames = ReadonlyMap<string, string>;
 
 /**
@@ -233,6 +238,9 @@ export function assemble(
   names: TypedNames = new Map(),
 ): GridRow[] {
   const widths = new Map(form.tables.map((t) => [t.id, t.columns.length]));
+  const worded = new Map(
+    form.tables.map((t) => [t.id, new Set(t.textColumns ?? [])]),
+  );
   const out: GridRow[] = [];
   const sums = new Map<string, (number | null)[]>();
   const cellsFor = (
@@ -246,7 +254,12 @@ export function assemble(
       if (cell?.kind === 'auto')
         return { value: read?.[index] ?? 0, source: 'auto' };
       const value = typed.get(`${key}:${index}`);
-      return { value: value ?? null, source: 'manual' };
+      const text = names.get(`${key}:${index}`);
+      return {
+        value: value ?? null,
+        source: 'manual',
+        ...(text ? { text } : {}),
+      };
     });
   };
   for (const row of form.rows) {
@@ -305,7 +318,10 @@ export function assemble(
           row,
           name: null,
           cells: Array.from({ length: count }, (_, index) => ({
-            value: sum?.[index] ?? 0,
+            // Words are not added up.
+            value: worded.get(row.table!)?.has(index)
+              ? null
+              : (sum?.[index] ?? 0),
             source: 'total',
           })),
         });

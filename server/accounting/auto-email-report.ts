@@ -100,6 +100,8 @@ export const REPORT_DATE_FIELDS: Readonly<
   tt133b09dnn: [],
   tt133b09dnnklt: [],
   tt133b09dnsn: [],
+  tt99b09dn: [],
+  tt99b09dnklt: [],
   grossNet: ['periodStartDate', 'periodEndDate'],
   financialStatement: ['periodStartDate', 'periodEndDate'],
   dayBook: ['from', 'to'],

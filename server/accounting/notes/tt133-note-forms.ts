@@ -2202,9 +2202,7 @@ export const TT133_NOTE_FORMS: readonly NoteForm[] = [
         title: '11. Vay và nợ thuê tài chính',
         firstColumn: null,
         columns: ['Cuối năm', 'Tăng trong năm', 'Giảm trong năm', 'Đầu năm'],
-        columnGroups: [
-          { label: 'Trong năm', columns: ['Tăng trong năm', 'Giảm trong năm'] },
-        ],
+        columnGroups: [{ label: 'Trong năm', columns: [1, 2] }],
         bordered: false,
       },
       {
@@ -2231,15 +2229,7 @@ export const TT133_NOTE_FORMS: readonly NoteForm[] = [
         columnGroups: [
           {
             label: 'Các khoản mục thuộc vốn chủ sở hữu',
-            columns: [
-              'Vốn góp của chủ sở hữu',
-              'Thặng dư vốn cổ phần',
-              'Vốn khác của chủ sở hữu',
-              'Cổ phiếu quỹ',
-              'Chênh lệch tỷ giá',
-              'LNST thuế chưa phân phối và các quỹ',
-              'Cộng',
-            ],
+            columns: [0, 1, 2, 3, 4, 5, 6],
           },
         ],
         bordered: true,
@@ -4133,9 +4123,7 @@ export const TT133_NOTE_FORMS: readonly NoteForm[] = [
         title: '6. Vay và nợ thuê tài chính',
         firstColumn: null,
         columns: ['Cuối năm', 'Tăng trong năm', 'Giảm trong năm', 'Đầu năm'],
-        columnGroups: [
-          { label: 'Trong năm', columns: ['Tăng trong năm', 'Giảm trong năm'] },
-        ],
+        columnGroups: [{ label: 'Trong năm', columns: [1, 2] }],
         bordered: false,
       },
       {
@@ -4183,15 +4171,7 @@ export const TT133_NOTE_FORMS: readonly NoteForm[] = [
         columnGroups: [
           {
             label: 'Các khoản mục thuộc vốn chủ sở hữu',
-            columns: [
-              'Vốn góp của chủ sở hữu',
-              'Thặng dư vốn cổ phần',
-              'Vốn khác của chủ sở hữu',
-              'Cổ phiếu quỹ',
-              'Chênh lệch tỷ giá',
-              'LNST thuế chưa phân phối và các quỹ',
-              'Cộng',
-            ],
+            columns: [0, 1, 2, 3, 4, 5, 6],
           },
         ],
         bordered: true,

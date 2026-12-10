@@ -208,6 +208,26 @@ const HAND_MADE: readonly SeedTemplate[] = [
     format: 'docx',
   },
   {
+    seedKey: 'tt99.b09dn',
+    targetKind: 'report',
+    targetKey: 'tt99.b09dn',
+    name: 'B09-DN Bản thuyết minh Báo cáo tài chính',
+    description:
+      'Mẫu số B 09 – DN theo Thông tư 99/2025/TT-BTC; phần chữ và số nhập tay lấy từ bản thuyết minh đã lưu.',
+    file: 'b09-dn.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'tt99.b09dnklt',
+    targetKind: 'report',
+    targetKey: 'tt99.b09dnklt',
+    name: 'B09-DNKLT Bản thuyết minh Báo cáo tài chính',
+    description:
+      'Mẫu số B 09 – DNKLT theo Thông tư 99/2025/TT-BTC; phần chữ và số nhập tay lấy từ bản thuyết minh đã lưu.',
+    file: 'b09-dnklt.docx',
+    format: 'docx',
+  },
+  {
     seedKey: 'journalEntry.voucher',
     targetKind: 'document',
     targetKey: 'journalEntry',

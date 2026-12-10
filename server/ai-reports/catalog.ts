@@ -325,7 +325,8 @@ function noteAnswer(view: NoteView) {
         )
         .map((item) => ({
           name: item.name ?? item.row.name,
-          values: item.cells.map((cell) => cell.value),
+          // A cell of a column of words answers its words.
+          values: item.cells.map((cell) => cell.text ?? cell.value),
         })),
     })),
     /** Totals of the note that do not agree with the statement. */
@@ -337,24 +338,26 @@ const note = (
   key: string,
   tool: string,
   basis: StatementBasis,
+  framework: AccountingFramework = 'tt133',
 ): AiReportDefinition =>
   define({
     key,
     tool,
-    framework: 'tt133',
+    framework,
     basis,
     input: z
       .object({ fiscalYear: z.string().min(1).max(64).optional() })
       .strict(),
     run: async (deps, input) => {
-      await requireFramework(deps, 'tt133');
+      await requireFramework(deps, framework);
       const year = await fiscalYearOf(deps, input.fiscalYear);
       const actual = (year.statementBasis ?? 'goingConcern') as StatementBasis;
-      const form: NoteFormKey = noteFormOfBasis(basis).key;
+      const wanted = noteFormOfBasis(framework, basis);
+      const form: NoteFormKey = wanted.key;
       if (actual !== basis)
         throw new AiReportError(
           'ACCOUNTING_REPORT_BASIS_MISMATCH',
-          `Năm tài chính ${year.name} lập bản thuyết minh ${noteFormOfBasis(actual).form}, không phải ${noteFormOfBasis(basis).form}.`,
+          `Năm tài chính ${year.name} lập bản thuyết minh ${noteFormOfBasis(framework, actual).form}, không phải ${wanted.form}.`,
           400,
         );
       const saved = await deps
@@ -367,7 +370,7 @@ const note = (
       if (!saved)
         throw new AiReportError(
           'AI_REPORT_NOTE_MISSING',
-          `Chưa lập bản thuyết minh ${noteFormOfBasis(basis).form} của năm ${year.name}. Người dùng lập ở menu Kế toán, mục Thuyết minh báo cáo tài chính.`,
+          `Chưa lập bản thuyết minh ${wanted.form} của năm ${year.name}. Người dùng lập ở menu Kế toán, mục Thuyết minh báo cáo tài chính.`,
           404,
         );
       return noteAnswer(await deps.note(saved.id));
@@ -552,6 +555,13 @@ export const AI_REPORTS: readonly AiReportDefinition[] = [
   note('tt133-b09-dnn', 'accounting_tt133_b09_dnn', 'goingConcern'),
   note('tt133-b09-dnnklt', 'accounting_tt133_b09_dnnklt', 'notGoingConcern'),
   note('tt133-b09-dnsn', 'accounting_tt133_b09_dnsn', 'micro'),
+  note('tt99-b09-dn', 'accounting_tt99_b09_dn', 'goingConcern', 'tt99'),
+  note(
+    'tt99-b09-dnklt',
+    'accounting_tt99_b09_dnklt',
+    'notGoingConcern',
+    'tt99',
+  ),
   define({
     key: 'financial-statement',
     tool: 'accounting_financial_statement',

@@ -45,6 +45,7 @@ import {
   templateSource,
   type Labels,
 } from './output/sources-financial.js';
+import { noteFrameworkOf } from '../notes/note-types.js';
 import { ReportError, type ReportContext } from './shared.js';
 import type { AccountingReportService, PartyLedgerFilters } from './service.js';
 import type { TaxStatementFilters } from './tax-statement.js';
@@ -87,6 +88,8 @@ export const REPORT_KEYS = [
   'tt133b09dnn',
   'tt133b09dnnklt',
   'tt133b09dnsn',
+  'tt99b09dn',
+  'tt99b09dnklt',
   'grossNet',
   'financialStatement',
   'dayBook',
@@ -357,13 +360,18 @@ export class AccountingReportExporter implements ReportExporter {
         );
       case 'tt133b09dnn':
       case 'tt133b09dnnklt':
-      case 'tt133b09dnsn': {
+      case 'tt133b09dnsn':
+      case 'tt99b09dn':
+      case 'tt99b09dnklt': {
         const noteId = (filters as { noteId?: unknown }).noteId;
         if (!this.deps.note || typeof noteId !== 'string')
           throw new Error('The Thuyết minh is not available.');
         const view = await this.deps.note(noteId);
         // The file is the form the report names: a B09-DNSN is not written under the name of a B09-DNN.
-        if (`tt133${view.note.formKey}` !== request.report)
+        if (
+          `${noteFrameworkOf(view.note.formKey)}${view.note.formKey}` !==
+          request.report
+        )
           throw new ReportError(
             'ACCOUNTING_REPORT_BASIS_MISMATCH',
             'The note is not of the form this report names.',

@@ -30,8 +30,6 @@ const FRAMEWORK_ROUTES: Readonly<
     'accountingTt133B02Sn',
     'accountingTt133B03',
     'accountingTt133F01',
-    // The Thuyết minh list (catalogs/routes.ts): one page for the three B09 forms, so no FORM_ROUTES entry.
-    'accountingFinancialNotes',
   ]),
 };
 
@@ -78,6 +76,7 @@ export function frameworkHiddenNames(
   framework: AccountingFramework | undefined,
   forms?: readonly string[],
 ): ReadonlySet<string> {
+  // The list of the notes (`accountingFinancialNotes`) is in neither set: both circulars have a B09, on one page.
   if (!framework)
     return new Set([...FRAMEWORK_ROUTES.tt99, ...FRAMEWORK_ROUTES.tt133]);
   const other = framework === 'tt99' ? 'tt133' : 'tt99';

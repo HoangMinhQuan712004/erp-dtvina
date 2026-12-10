@@ -1164,10 +1164,11 @@ add(
   'nhóm nội bộ, không phải nội dung thông tư; chỉ đối chiếu qua cách chúng cộng ra mã số (mục "lấy số")',
 );
 
-// ------------------------------------------------------------------ the notes (B09) of Circular 133
-// The Thuyết minh forms are generated from the fixtures (`scripts/circulars/tt133_gen_notes.py`) and their figures come from a registry of
-// sources (`server/accounting/notes/b09-*-sources.ts`); `note-sources-report.ts` compares both with the fixtures (it runs under `tsx`).
-if (PROFILE_KEY === 'tt133' && !process.env.CIRCULAR_FIXTURES) {
+// ------------------------------------------------------------------ the notes (B09) of both circulars
+// The Thuyết minh forms are generated from the fixtures (`scripts/circulars/tt133_gen_notes.py`, `tt99_gen_notes.py`) and their figures come
+// from a registry of sources (`server/accounting/notes/b09-*-sources.ts`); `note-sources-report.ts` compares both with the fixtures (it runs
+// under `tsx`) for the circular named by `CIRCULAR_PROFILE`.
+if (!process.env.CIRCULAR_FIXTURES) {
   const raw = execFileSync(
     'npx',
     [

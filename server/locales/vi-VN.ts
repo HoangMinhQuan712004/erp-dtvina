@@ -467,6 +467,8 @@ const viVN: AppServerResource = {
       tt133b09dnn: 'B09-DNN Bản thuyết minh Báo cáo tài chính',
       tt133b09dnnklt: 'B09-DNNKLT Bản thuyết minh Báo cáo tài chính',
       tt133b09dnsn: 'B09-DNSN Bản thuyết minh Báo cáo tài chính',
+      tt99b09dn: 'B09-DN Bản thuyết minh Báo cáo tài chính',
+      tt99b09dnklt: 'B09-DNKLT Bản thuyết minh Báo cáo tài chính',
     },
     rows: {
       noteItem: 'Chỉ tiêu',

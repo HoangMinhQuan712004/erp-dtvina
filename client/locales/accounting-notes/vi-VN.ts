@@ -16,6 +16,8 @@ export const catalogOptions = {
     b09dnn: 'B09-DNN',
     b09dnnklt: 'B09-DNNKLT',
     b09dnsn: 'B09-DNSN',
+    b09dn: 'B09-DN',
+    b09dnklt: 'B09-DNKLT',
   },
   noteState: { draft: 'Đang lập', final: 'Đã chốt' },
 };

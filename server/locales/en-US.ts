@@ -474,6 +474,8 @@ const enUS = {
       tt133b09dnn: 'B09-DNN Notes to the financial statements',
       tt133b09dnnklt: 'B09-DNNKLT Notes to the financial statements',
       tt133b09dnsn: 'B09-DNSN Notes to the financial statements',
+      tt99b09dn: 'B09-DN Notes to the financial statements',
+      tt99b09dnklt: 'B09-DNKLT Notes to the financial statements',
     },
     rows: {
       noteItem: 'Item',

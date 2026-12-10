@@ -114,6 +114,8 @@ export const print = {
     tt133b09dnn: 'Bản thuyết minh Báo cáo tài chính (B09-DNN)',
     tt133b09dnnklt: 'Bản thuyết minh Báo cáo tài chính (B09-DNNKLT)',
     tt133b09dnsn: 'Bản thuyết minh Báo cáo tài chính (B09-DNSN)',
+    tt99b09dn: 'Bản thuyết minh Báo cáo tài chính (B09-DN)',
+    tt99b09dnklt: 'Bản thuyết minh Báo cáo tài chính (B09-DNKLT)',
     balanceSheet: 'Bảng cân đối kế toán',
     profitAndLoss: 'Báo cáo kết quả kinh doanh',
     cashFlow: 'Báo cáo lưu chuyển tiền tệ',

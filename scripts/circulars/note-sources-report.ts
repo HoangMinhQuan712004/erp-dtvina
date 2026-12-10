@@ -7,8 +7,9 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { NOTE_FORMS } from '../../server/accounting/notes/note-forms.js';
 import { NOTE_SOURCES } from '../../server/accounting/notes/note-service.js';
-import { TT133_NOTE_FORMS } from '../../server/accounting/notes/tt133-note-forms.js';
+import { noteFrameworkOf } from '../../server/accounting/notes/note-types.js';
 
 const ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -18,7 +19,11 @@ const FILES = {
   b09dnn: 'b09-dnn.json',
   b09dnnklt: 'b09-dnnklt.json',
   b09dnsn: 'b09-dnsn.json',
+  b09dn: 'b09-dn.json',
+  b09dnklt: 'b09-dnklt.json',
 } as const;
+// Which circular's forms are asked for, as the compare script runs once for each (`CIRCULAR_PROFILE`).
+const PROFILE = process.env.CIRCULAR_PROFILE === 'tt133' ? 'tt133' : 'tt99';
 
 interface Finding {
   form: string;
@@ -28,15 +33,20 @@ interface Finding {
   erp2?: string;
 }
 const out: Finding[] = [];
-for (const form of TT133_NOTE_FORMS) {
+for (const form of NOTE_FORMS) {
+  if (noteFrameworkOf(form.key) !== PROFILE) continue;
   const fixture = JSON.parse(
     readFileSync(
-      path.join(ROOT, 'tests/fixtures/circulars/tt133', FILES[form.key]),
+      path.join(ROOT, 'tests/fixtures/circulars', PROFILE, FILES[form.key]),
       'utf8',
     ),
   ) as {
     rows: { type: string; name?: string | null; table?: string | null }[];
-    tables: { id: string; columns: string[] }[];
+    tables: {
+      id: string;
+      columns: string[];
+      columnGroups: { label: string; columns: unknown[] }[] | null;
+    }[];
   };
   const label = form.form;
   // The form against the fixture: the same rows in the same order with the same words, the same tables and columns.
@@ -73,6 +83,20 @@ for (const form of TT133_NOTE_FORMS) {
         key: table.id,
         circular: table.columns.join(' | '),
         erp2: mine?.columns.join(' | ') ?? '(không có)',
+      });
+    const groups = (
+      list: readonly { label: string; columns: readonly unknown[] }[] | null,
+    ): string =>
+      (list ?? [])
+        .map((group) => `${group.label} (${group.columns.length})`)
+        .join(' | ');
+    if (mine && groups(mine.columnGroups) !== groups(table.columnGroups))
+      out.push({
+        form: label,
+        kind: 'nhóm cột của mẫu khác thông tư',
+        key: table.id,
+        circular: groups(table.columnGroups),
+        erp2: groups(mine.columnGroups),
       });
   }
   // The sources against the form: a line of a table has a source, a source names a line, a typed cell says why.

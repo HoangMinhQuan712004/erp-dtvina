@@ -10,7 +10,8 @@ import type { TagInfo } from './dto.js';
 import type { PrintLanguage } from './language.js';
 import { sheetWord } from './sheet-words.js';
 import { dateParts, numberText, statementText } from './format.js';
-import { TT133_NOTE_FORMS } from '../accounting/notes/tt133-note-forms.js';
+import { NOTE_FORMS } from '../accounting/notes/note-forms.js';
+import { noteFrameworkOf } from '../accounting/notes/note-types.js';
 import {
   NOTE_SOURCES,
   type NoteView,
@@ -56,6 +57,12 @@ export const REPORT_TARGETS: readonly ReportTarget[] = [
   {
     key: 'tt133.b09dnsn',
     titleKey: 'print.reports.tt133b09dnsn',
+    kind: 'note',
+  },
+  { key: 'tt99.b09dn', titleKey: 'print.reports.tt99b09dn', kind: 'note' },
+  {
+    key: 'tt99.b09dnklt',
+    titleKey: 'print.reports.tt99b09dnklt',
     kind: 'note',
   },
   { key: 'balanceSheet', titleKey: 'print.reports.balanceSheet', kind: 'tree' },
@@ -389,7 +396,9 @@ export function trialData(result: TrialBalanceResult): Record<string, unknown> {
  * `{d.d<order>[i].c<i>Text}` the lines made for one account each (the order is the row's `order` in the form).
  */
 export function noteTags(key: string): TagInfo[] {
-  const form = TT133_NOTE_FORMS.find((item) => `tt133.${item.key}` === key);
+  const form = NOTE_FORMS.find(
+    (item) => `${noteFrameworkOf(item.key)}.${item.key}` === key,
+  );
   if (!form) return [];
   const out: TagInfo[] = [];
   for (const row of form.rows) {
@@ -432,7 +441,7 @@ export function noteData(view: NoteView): Record<string, unknown> {
     Object.fromEntries(
       cells.map((cell, at) => [
         `c${at}Text`,
-        cell.value === null ? '' : statementText(cell.value),
+        cell.text ?? (cell.value === null ? '' : statementText(cell.value)),
       ]),
     );
   for (const item of view.rows) {

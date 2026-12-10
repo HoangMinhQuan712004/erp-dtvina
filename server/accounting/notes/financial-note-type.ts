@@ -84,15 +84,15 @@ export function financialNoteRules(): DocumentRules {
         text((await readCompanyRow(tx)).chartOfAccounts),
       );
       const wanted = noteFormOfBasis(
+        framework,
         isStatementBasis(year.statementBasis)
           ? year.statementBasis
           : 'goingConcern',
       );
       if (
-        framework !== 'tt133' ||
-        (values.noteForm !== undefined &&
-          values.noteForm !== null &&
-          values.noteForm !== wanted.key)
+        values.noteForm !== undefined &&
+        values.noteForm !== null &&
+        values.noteForm !== wanted.key
       )
         throw new AccountingError(
           'ACCOUNTING_NOTE_FORM',

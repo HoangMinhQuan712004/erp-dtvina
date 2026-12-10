@@ -464,6 +464,8 @@ const zhCN: AppServerResource = {
       tt133b09dnn: 'B09-DNN 财务报表附注',
       tt133b09dnnklt: 'B09-DNNKLT 财务报表附注',
       tt133b09dnsn: 'B09-DNSN 财务报表附注',
+      tt99b09dn: 'B09-DN 财务报表附注',
+      tt99b09dnklt: 'B09-DNKLT 财务报表附注',
     },
     rows: {
       noteItem: '项目',
