@@ -59,5 +59,17 @@ export function statementForms(
     return ['b01a', 'b01b', 'b02', 'b03', 'f01', 'b09'];
   }
   if (basis === 'notGoingConcern') return ['b01klt', 'b02klt', 'b03klt', 'b09'];
-  return ['b01', 'b02', 'b03', 'b09'];
+  // The interim statements (Điều 17 khoản 3) belong to a going concern, like the annual set they are read from.
+  return [
+    'b01',
+    'b02',
+    'b03',
+    'b09',
+    'b01a',
+    'b02a',
+    'b03a',
+    'b01b',
+    'b02b',
+    'b03b',
+  ];
 }

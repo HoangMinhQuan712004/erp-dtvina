@@ -45,7 +45,7 @@ import {
   templateSource,
   type Labels,
 } from './output/sources-financial.js';
-import { noteFrameworkOf } from '../notes/note-types.js';
+import { noteFrameworkOf, noteReportKey } from '../notes/note-types.js';
 import { ReportError, type ReportContext } from './shared.js';
 import type { AccountingReportService, PartyLedgerFilters } from './service.js';
 import type { TaxStatementFilters } from './tax-statement.js';
@@ -78,6 +78,12 @@ export const REPORT_KEYS = [
   'tt99b01klt',
   'tt99b02klt',
   'tt99b03klt',
+  'tt99b01a',
+  'tt99b02a',
+  'tt99b03a',
+  'tt99b01b',
+  'tt99b02b',
+  'tt99b03b',
   'tt133b01a',
   'tt133b01b',
   'tt133b01klt',
@@ -90,6 +96,7 @@ export const REPORT_KEYS = [
   'tt133b09dnsn',
   'tt99b09dn',
   'tt99b09dnklt',
+  'tt99b09a',
   'grossNet',
   'financialStatement',
   'dayBook',
@@ -362,14 +369,15 @@ export class AccountingReportExporter implements ReportExporter {
       case 'tt133b09dnnklt':
       case 'tt133b09dnsn':
       case 'tt99b09dn':
-      case 'tt99b09dnklt': {
+      case 'tt99b09dnklt':
+      case 'tt99b09a': {
         const noteId = (filters as { noteId?: unknown }).noteId;
         if (!this.deps.note || typeof noteId !== 'string')
           throw new Error('The Thuyết minh is not available.');
         const view = await this.deps.note(noteId);
         // The file is the form the report names: a B09-DNSN is not written under the name of a B09-DNN.
         if (
-          `${noteFrameworkOf(view.note.formKey)}${view.note.formKey}` !==
+          `${noteFrameworkOf(view.note.formKey)}${noteReportKey(view.note.formKey)}` !==
           request.report
         )
           throw new ReportError(
@@ -388,6 +396,12 @@ export class AccountingReportExporter implements ReportExporter {
       case 'tt99b01klt':
       case 'tt99b02klt':
       case 'tt99b03klt':
+      case 'tt99b01a':
+      case 'tt99b02a':
+      case 'tt99b03a':
+      case 'tt99b01b':
+      case 'tt99b02b':
+      case 'tt99b03b':
       case 'tt133b01a':
       case 'tt133b01b':
       case 'tt133b01klt':

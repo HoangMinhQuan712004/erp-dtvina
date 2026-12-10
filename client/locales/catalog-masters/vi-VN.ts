@@ -152,6 +152,8 @@ export const catalogGroups = {
 };
 
 export const catalogHints = {
+  financialNoteForm:
+    'Để trống để lập thuyết minh năm. Chọn B09a-DN để lập thuyết minh giữa niên độ của một quý.',
   fiscalYearBasis:
     'Doanh nghiệp siêu nhỏ lập bộ báo cáo riêng. Tiêu chí xác định: Điều 5 Nghị định 80/2021/NĐ-CP.',
   accountOriginalTerm:

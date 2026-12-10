@@ -29,7 +29,11 @@ export const financial = {
     title: 'Some items could not be split into short term and long term',
     body: 'These accounts have a balance but no due schedule or original term, so each stays on the line of its own group. Open the account in Accounting > Catalogs > Accounts and fill its term data.',
   },
-  groups: { statements: 'Financial statements', tt99: 'Circular 99' },
+  groups: {
+    statements: 'Financial statements',
+    tt99: 'Circular 99',
+    tt99Interim: 'Interim (Circular 99)',
+  },
   filters: {
     basedOn: 'Based on',
     byYear: 'Fiscal year',
@@ -155,7 +159,46 @@ export const financial = {
     text: 'Set the filters and generate a new one.',
     generate: 'Generate new report',
   },
+  interim: {
+    quarter: 'Quarter',
+    quarters: {
+      q1: 'Quarter 1',
+      q2: 'Quarter 2 (half year)',
+      q3: 'Quarter 3',
+      q4: 'Quarter 4',
+    },
+    closing: 'End of quarter',
+    opening: 'Start of year',
+    quarterThis: 'Quarter {{quarter}}, this year',
+    quarterLast: 'Quarter {{quarter}}, last year',
+    cumulativeThis: 'To date, this year',
+    cumulativeLast: 'To date, last year',
+  },
   tt99: {
+    b01a: {
+      menu: 'B01a Financial position (full)',
+      title: 'B01a-DN Interim statement of financial position (full)',
+    },
+    b02a: {
+      menu: 'B02a Results (full)',
+      title: 'B02a-DN Interim statement of profit or loss (full)',
+    },
+    b03a: {
+      menu: 'B03a Cash flows (full)',
+      title: 'B03a-DN Interim statement of cash flows (full)',
+    },
+    b01b: {
+      menu: 'B01b Financial position (condensed)',
+      title: 'B01b-DN Interim statement of financial position (condensed)',
+    },
+    b02b: {
+      menu: 'B02b Results (condensed)',
+      title: 'B02b-DN Interim statement of profit or loss (condensed)',
+    },
+    b03b: {
+      menu: 'B03b Cash flows (condensed)',
+      title: 'B03b-DN Interim statement of cash flows (condensed)',
+    },
     b01: {
       menu: 'B01 Financial position',
       title: 'B01-DN Statement of financial position',

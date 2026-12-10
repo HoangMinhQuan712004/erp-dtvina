@@ -18,6 +18,10 @@ export const catalogOptions = {
     b09dnsn: 'B09-DNSN',
     b09dn: 'B09-DN',
     b09dnklt: 'B09-DNKLT',
+    b09aq1: 'B09a-DN giữa niên độ, quý I',
+    b09aq2: 'B09a-DN giữa niên độ, quý II',
+    b09aq3: 'B09a-DN giữa niên độ, quý III',
+    b09aq4: 'B09a-DN giữa niên độ, quý IV',
   },
   noteState: { draft: 'Đang lập', final: 'Đã chốt' },
 };

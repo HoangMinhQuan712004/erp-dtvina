@@ -22,8 +22,9 @@ describe('the statement pages by accounting regime', () => {
   test('every page of a circular is in the set of that circular and the sets share nothing', () => {
     const tt99 = of('accountingTt99');
     const tt133 = of('accountingTt133');
-    // B01, B02, B03 and their forms for an enterprise that is not a going concern, and the group that holds them.
-    expect(tt99.length).toBe(7);
+    // B01, B02, B03, their forms for an enterprise that is not a going concern and the six interim forms, and the two groups that
+    // hold them.
+    expect(tt99.length).toBe(14);
     const tt99Klt = [
       'accountingTt99B01Klt',
       'accountingTt99B02Klt',
@@ -53,7 +54,18 @@ describe('the statement pages by accounting regime', () => {
       [
         ...frameworkHiddenNames('tt99', ['b01klt', 'b02klt', 'b03klt', 'b09']),
       ].filter((name) => name.startsWith('accountingTt99')),
-    ).toEqual(['accountingTt99B01', 'accountingTt99B02', 'accountingTt99B03']);
+    ).toEqual([
+      'accountingTt99B01',
+      'accountingTt99B02',
+      'accountingTt99B03',
+      'accountingTt99B01a',
+      'accountingTt99B02a',
+      'accountingTt99B03a',
+      'accountingTt99B01b',
+      'accountingTt99B02b',
+      'accountingTt99B03b',
+      'accountingTt99InterimReports',
+    ]);
   });
 
   test('a company under Circular 133 sees no Circular 99 page and the other way round, the shared pages stay', () => {

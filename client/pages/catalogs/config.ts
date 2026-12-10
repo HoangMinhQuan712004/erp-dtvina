@@ -1084,7 +1084,9 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     filters: ['fiscalYear', 'noteForm', 'noteState'],
     card: ['fiscalYear', 'noteState'],
     lockedOnEdit: ['fiscalYear', 'noteForm', 'noteState'],
-    form: [{ rows: ['fiscalYear'] }],
+    // The form is picked by the server from the year; a person names one only to make the selected notes of a quarter (B09a-DN).
+    form: [{ rows: ['fiscalYear', 'noteForm'] }],
+    fieldHints: { noteForm: 'catalogs.hints.financialNoteForm' },
     defaultSort: '-createdAt',
     createAs: 'dialog',
     drawer: 'simple',

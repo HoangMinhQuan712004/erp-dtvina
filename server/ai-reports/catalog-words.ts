@@ -89,6 +89,48 @@ export const AI_REPORT_WORDS: Readonly<Record<string, AiReportWords>> = {
     description:
       'Báo cáo lưu chuyển tiền tệ B03-DNKLT của Thông tư 99/2025, cho năm tài chính không còn đáp ứng giả định hoạt động liên tục; `method` là `indirect` (gián tiếp, mặc định) hoặc `direct` (trực tiếp).',
   },
+  'tt99-b01a': {
+    title:
+      'Báo cáo tình hình tài chính giữa niên độ B01a-DN (dạng đầy đủ, Thông tư 99)',
+    description:
+      'Báo cáo tình hình tài chính giữa niên độ dạng đầy đủ theo mẫu B01a-DN của Thông tư 99/2025. `quarter` là quý 1 đến 4 (báo cáo bán niên là quý 2); `toFiscalYear` là năm tài chính, bỏ trống là năm nay.',
+  },
+  'tt99-b02a': {
+    title:
+      'Báo cáo kết quả hoạt động kinh doanh giữa niên độ B02a-DN (dạng đầy đủ, Thông tư 99)',
+    description:
+      'Báo cáo kết quả hoạt động kinh doanh giữa niên độ dạng đầy đủ theo mẫu B02a-DN của Thông tư 99/2025. `quarter` là quý 1 đến 4 (báo cáo bán niên là quý 2); `toFiscalYear` là năm tài chính, bỏ trống là năm nay.',
+  },
+  'tt99-b03a': {
+    title:
+      'Báo cáo lưu chuyển tiền tệ giữa niên độ B03a-DN (dạng đầy đủ, Thông tư 99)',
+    description:
+      'Báo cáo lưu chuyển tiền tệ giữa niên độ dạng đầy đủ theo mẫu B03a-DN của Thông tư 99/2025. `quarter` là quý 1 đến 4 (báo cáo bán niên là quý 2); `toFiscalYear` là năm tài chính, bỏ trống là năm nay; `method` là `indirect` (gián tiếp, mặc định) hoặc `direct` (trực tiếp).',
+  },
+  'tt99-b01b': {
+    title:
+      'Báo cáo tình hình tài chính giữa niên độ B01b-DN (dạng tóm lược, Thông tư 99)',
+    description:
+      'Báo cáo tình hình tài chính giữa niên độ dạng tóm lược theo mẫu B01b-DN của Thông tư 99/2025. `quarter` là quý 1 đến 4 (báo cáo bán niên là quý 2); `toFiscalYear` là năm tài chính, bỏ trống là năm nay.',
+  },
+  'tt99-b02b': {
+    title:
+      'Báo cáo kết quả hoạt động kinh doanh giữa niên độ B02b-DN (dạng tóm lược, Thông tư 99)',
+    description:
+      'Báo cáo kết quả hoạt động kinh doanh giữa niên độ dạng tóm lược theo mẫu B02b-DN của Thông tư 99/2025. `quarter` là quý 1 đến 4 (báo cáo bán niên là quý 2); `toFiscalYear` là năm tài chính, bỏ trống là năm nay.',
+  },
+  'tt99-b03b': {
+    title:
+      'Báo cáo lưu chuyển tiền tệ giữa niên độ B03b-DN (dạng tóm lược, Thông tư 99)',
+    description:
+      'Báo cáo lưu chuyển tiền tệ giữa niên độ dạng tóm lược theo mẫu B03b-DN của Thông tư 99/2025. `quarter` là quý 1 đến 4 (báo cáo bán niên là quý 2); `toFiscalYear` là năm tài chính, bỏ trống là năm nay.',
+  },
+  'tt99-b09a-dn': {
+    title:
+      'Bản thuyết minh Báo cáo tài chính chọn lọc B09a-DN (giữa niên độ, Thông tư 99)',
+    description:
+      'Đọc bản thuyết minh chọn lọc đã lập cho một quý theo mẫu B09a-DN của Thông tư 99/2025. `quarter` là quý 1 đến 4; `fiscalYear` là năm tài chính, bỏ trống là năm nay.',
+  },
   'tt133-b01a': {
     title: 'Báo cáo tình hình tài chính B01a-DNN (Thông tư 133)',
     description:

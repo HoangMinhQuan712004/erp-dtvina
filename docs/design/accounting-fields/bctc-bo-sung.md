@@ -305,3 +305,18 @@ Chưa làm (ghi thẳng): Excel và danh mục AI cho B09 (danh sách điều ph
 - Kiểm: hai `--strict` thoát 0; `accounting-notes-b09-dn.test.ts` đối chiếu ô tự động với B01, B02; trình duyệt 1440, 1024, 768, 390 cho cả hai mẫu (`storage/ui-workflow/bctc-bo-sung/b09dn`, `b09dnklt`); in PDF cả hai mẫu và xem bằng mắt (đã sửa cột tên bị bóp trên màn hình và số bị gãy dòng khi in bảng nhiều cột).
 - Còn lại của TT99: báo cáo giữa niên độ (B01a, B02a, B03a, B01b, B02b, B03b, B09a-DN).
 
+
+### 10.11 Giữa niên độ TT99: B01a, B02a, B03a, B01b, B02b, B03b, B09a-DN (2026-12-10)
+
+- Căn cứ cách lấy số: Phụ lục IV E.2.b dẫn VAS 27. Văn bản VAS 27 không có trong repo nên chưa trích được câu nào. Thông tư in "..." ở chỉ tiêu của dạng đầy đủ và không cho cách lấy số riêng.
+- Dạng đầy đủ (a): đủ chỉ tiêu của mẫu năm. Dạng tóm lược (b): đúng các dòng thông tư in, mỗi dòng đọc từ chỉ tiêu mẫu năm cùng nội dung (`scripts/circulars/tt99_gen_interim.py`). B02b mã 31 = mã 22 + mã 31 của B02-DN. B03b mã 62 để trống số: cả mẫu năm lẫn Phụ lục IV không nói cách lấy.
+- Cột: B01 là số cuối quý và số đầu năm; B02a, B02b, B03b có quý này và luỹ kế, mỗi thứ cho năm nay và năm trước; B03a chỉ luỹ kế. Báo cáo sáu tháng là quý II (cột luỹ kế là sáu tháng).
+- Mỗi cột là một lần chạy khuôn năm (`server/accounting/financial/interim.ts`), nên số giữa niên độ và số năm không thể lệch cách tính.
+- B09a-DN: mẫu chữ, một bản cho mỗi quý (khoá `b09aq1` đến `b09aq4`, không cần migration). Ô "Mẫu thuyết minh" để trống thì lập thuyết minh năm; ô chọn còn liệt kê cả mẫu của thông tư khác, server từ chối mẫu sai.
+- Đã nối: menu "Giữa niên độ (Thông tư 99)" (chỉ năm hoạt động liên tục), chọn quý, in Word, Excel, AI, vi/en/zh; `--strict` đối chiếu bảy bản in.
+- Kiểm: `tests/server/accounting-interim-tt99.test.ts`; trình duyệt 1440, 1024, 768, 390 (`tests/playwright/accounting-interim-flows.test.ts`, ảnh `storage/ui-workflow/bctc-bo-sung/interim`); xem bằng mắt bản PDF B02a và B09a.
+
+### 10.12 Lỗi có sẵn: B03 gián tiếp tính trùng "tiền thu khác, chi khác" (commit 8f1cbd86)
+
+- Dòng thu khác, chi khác của phương pháp gián tiếp (TT99 mã 16, 17; TT133 mã 17, 18) lấy toàn bộ tiền của mã 06, 07 phương pháp trực tiếp, gồm cả tiền đã nằm trong lợi nhuận (711, 811) hoặc trong dòng vốn lưu động (138, 338…), nên tiền cuối kỳ không khớp bảng cân đối.
+- Sửa: nguồn `cashDirect` nhận tham số `indirect`, chỉ giữ phần chưa dòng nào tính; migration `202612101300_b03_indirect_other_flows` đặt tham số cho khuôn đã có. Test: `tests/server/accounting-cash-flow-methods.test.ts`.

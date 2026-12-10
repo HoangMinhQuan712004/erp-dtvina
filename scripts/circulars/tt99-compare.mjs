@@ -109,6 +109,49 @@ const PROFILES = {
         formLine: 'Mẫu số B 03 – DNKLT',
         label: 'mẫu in B03-DNKLT gián tiếp',
       },
+      {
+        file: 'b01a-tt99.docx',
+        fx: 'b01a-dn.json',
+        // The circular prints "..." for the lines of a full interim form: they are those of the annual form.
+        rowsFrom: 'b01-dn.json',
+        label: 'mẫu in B01a-DN',
+      },
+      {
+        file: 'b02a-tt99.docx',
+        fx: 'b02a-dn.json',
+        // The circular prints "..." for the lines of a full interim form: they are those of the annual form.
+        rowsFrom: 'b02-dn.json',
+        label: 'mẫu in B02a-DN',
+      },
+      {
+        file: 'b03a-tt99-truc-tiep.docx',
+        fx: 'b03a-dn-direct.json',
+        // The circular prints "..." for the lines of a full interim form: they are those of the annual form.
+        rowsFrom: 'b03-dn-direct.json',
+        label: 'mẫu in B03a-DN trực tiếp',
+      },
+      {
+        file: 'b03a-tt99-gian-tiep.docx',
+        fx: 'b03a-dn-indirect.json',
+        // The circular prints "..." for the lines of a full interim form: they are those of the annual form.
+        rowsFrom: 'b03-dn-indirect.json',
+        label: 'mẫu in B03a-DN gián tiếp',
+      },
+      {
+        file: 'b01b-tt99.docx',
+        fx: 'b01b-dn.json',
+        label: 'mẫu in B01b-DN',
+      },
+      {
+        file: 'b02b-tt99.docx',
+        fx: 'b02b-dn.json',
+        label: 'mẫu in B02b-DN',
+      },
+      {
+        file: 'b03b-tt99.docx',
+        fx: 'b03b-dn.json',
+        label: 'mẫu in B03b-DN',
+      },
     ],
     forms: { '01-TT': 'phieu-thu-01-tt.docx', '02-TT': 'phieu-chi-02-tt.docx' },
     roots: [
@@ -888,6 +931,7 @@ for (const p of PRINT) {
   const S = p.label;
   const fx = fixture(p.fx);
   if (p.formLine) fx.formLine = p.formLine;
+  if (p.rowsFrom) fx.rows = fixture(p.rowsFrom).rows;
   // Circular 133 fixtures keep the page furniture under `layout` (and F01-DNN's signature at the top); give them the shape the checks read.
   if (fx.layout) {
     fx.dateLine ??= fx.layout.periodLine;
@@ -926,7 +970,8 @@ for (const p of PRINT) {
       lines.find((l) => /Thông tư/u.test(l)) ?? '(không có)',
     );
   if (!has(fx.title)) add(S, 'thiếu', 'tiêu đề', fx.title);
-  if (fx.subtitle && !hasLoose(fx.subtitle))
+  // A subtitle of two lines is printed as two paragraphs.
+  if (fx.subtitle && !fx.subtitle.split('\n').every(hasLoose))
     add(
       S,
       'thiếu/sai',
@@ -963,6 +1008,13 @@ for (const p of PRINT) {
       if (!lines.some((l) => l === hint))
         add(S, 'thiếu', 'dòng dưới chữ ký', hint);
   }
+  // A heading over some of the columns; the quarter's number is filled in where the form has dots.
+  for (const group of fx.columnGroups ?? [])
+    if (
+      group.label &&
+      !hasLoose(group.label.replace(/^Quý\.+$/u, 'Quý {d.period.quarterText}'))
+    )
+      add(S, 'thiếu/sai', 'tiêu đề nhóm cột', group.label);
   const dateRoot = fx.dateLine.replace(/\s*\.+.*$/u, '').trim();
   if (
     !lines.some(
@@ -995,7 +1047,9 @@ for (const p of PRINT) {
       add(S, 'thiếu/sai', 'tiêu đề cột', col);
   if (
     !heads &&
-    !lines.some((l) => /\{d\.period\.curLabel\}|Số cuối năm|Năm nay/u.test(l))
+    !lines.some((l) =>
+      /\{d\.period\.curLabel\}|Số cuối năm|Số cuối quý|Năm nay/u.test(l),
+    )
   )
     add(S, 'thiếu', 'cột kỳ này', fx.columns[3]);
   // extra header lines

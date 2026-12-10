@@ -27,6 +27,8 @@ import {
 import { NOTE_FORMS } from '../../server/accounting/notes/note-forms.js';
 import {
   noteFrameworkOf,
+  noteReportKey,
+  interimNoteQuarter,
   type NoteFormKey,
 } from '../../server/accounting/notes/note-types.js';
 import {
@@ -42,6 +44,8 @@ import {
   type Cell,
 } from './office.js';
 import { sheet, translated } from './words.js';
+import type { InterimForm } from '../../server/accounting/financial/interim.js';
+import { INTERIM_CONDENSED } from '../../server/accounting/financial/tt99-interim-rows.js';
 
 const OUT = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -703,6 +707,163 @@ async function statement(
 }
 
 /**
+ * The interim statements of Thông tư 99 (B01a, B02a, B03a full; B01b, B02b, B03b condensed), from their fixtures: the lines of a full
+ * form are those of the annual template (the circular prints "..." for them), those of a condensed form the ones it prints.
+ */
+async function interimStatement(
+  form: InterimForm,
+  method: 'indirect' | 'direct' = 'indirect',
+): Promise<Buffer> {
+  const base = form.slice(0, 3) as 'b01' | 'b02' | 'b03';
+  const fx = (await fixture(
+    form === 'b03a' ? `b03a-dn-${method}.json` : `${form}-dn.json`,
+  )) as FormFixture & {
+    readonly columnGroups?: readonly {
+      readonly label: string;
+      readonly columns: readonly number[];
+    }[];
+  };
+  const annual =
+    base === 'b01'
+      ? 'B01'
+      : base === 'b02'
+        ? 'B02'
+        : method === 'direct'
+          ? 'B03D'
+          : 'B03I';
+  const lines =
+    form === 'b01b' || form === 'b02b' || form === 'b03b'
+      ? INTERIM_CONDENSED[form].map((line) => ({
+          code: line.code,
+          name: line.name,
+          level: line.indent,
+          bold: line.bold,
+          italic: false,
+        }))
+      : TT99_ALL_TEMPLATES.find((t) => t.key === annual)!
+          .rows.filter(
+            (row) =>
+              !row.hiddenCalculation &&
+              (row.referenceCode.startsWith('ms_') ||
+                (row.dataSource === 'blankLine' && row.displayName !== '')),
+          )
+          .map((row) => ({
+            code: row.referenceCode.startsWith('ms_')
+              ? row.referenceCode.slice(3)
+              : null,
+            name: row.displayName,
+            level: Math.min(row.indentationLevel, 3),
+            bold: row.boldText,
+            italic: row.italicText,
+          }));
+  const width = A4.width - A4.left - A4.right;
+  const figures = fx.columns.length - 3;
+  const first = figures > 2 ? 3300 : 4300;
+  const middle = figures > 2 ? [560, 840] : [700, 1000];
+  const rest = width - first - middle[0] - middle[1];
+  const each = Math.floor(rest / figures);
+  const w = [
+    first,
+    ...middle,
+    ...Array.from({ length: figures }, (_, at) =>
+      at === figures - 1 ? rest - each * (figures - 1) : each,
+    ),
+  ];
+  const size = figures > 2 ? 18 : 22;
+  const head = (text: string, span = 1): Cell => ({
+    content: text,
+    align: 'center',
+    b: true,
+    shade: 'F2F2F2',
+    size,
+    span,
+  });
+  const groups = fx.columnGroups ?? [];
+  // "Quý....." is where the person writes the quarter.
+  const label = (text: string): string =>
+    text.replace(/^Quý\.+$/u, 'Quý {d.period.quarterText}');
+  const rows: Cell[][] = [];
+  if (groups.length)
+    rows.push([
+      head(fx.columns[0]!),
+      head(fx.columns[1]!),
+      head(fx.columns[2]!),
+      ...groups.map((group) => head(label(group.label), group.columns.length)),
+    ]);
+  rows.push(
+    fx.columns.map((column, at) => head(groups.length && at < 3 ? '' : column)),
+  );
+  rows.push(
+    fx.columns.map((_, at) => ({
+      content: String(at + 1),
+      align: 'center' as const,
+      i: true,
+      size: 18,
+    })),
+  );
+  const tags = ['curText', 'prevText', 'ytdText', 'ytdPrevText'];
+  for (const line of lines)
+    rows.push([
+      {
+        content: [
+          para(line.name, {
+            left: line.level * 160,
+            run: { b: line.bold, i: line.italic, size },
+          }),
+        ],
+      },
+      { content: line.code ?? '', align: 'center', b: line.bold, size },
+      { content: '', size },
+      ...tags.slice(0, figures).map((name): Cell => ({
+        content: line.code ? `{d.ms_${line.code}.${name}}` : '',
+        align: 'right',
+        b: line.bold,
+        size,
+      })),
+    ]);
+  const subtitle = (fx.subtitle ?? '')
+    .split('\n')
+    .filter(Boolean)
+    .map((text) => para(text, { align: 'center', run: { b: true, size: 24 } }));
+  const date = para(
+    base === 'b01'
+      ? 'Tại ngày {d.period.endText}'
+      : 'Kỳ kế toán từ ngày {d.period.startText} đến ngày {d.period.endText}',
+    { align: 'center', run: { i: true } },
+  );
+  const body = [
+    table({
+      widths: [Math.round(width * 0.55), width - Math.round(width * 0.55)],
+      rows: [
+        [
+          { content: unitBlock(sheet('reportingUnit')), vAlign: 'top' },
+          { content: formMark(fx.formLine, fx.issuedLine), vAlign: 'top' },
+        ],
+      ],
+    }),
+    para(fx.title, {
+      align: 'center',
+      before: 160,
+      run: { b: true, size: 28 },
+    }),
+    ...(base === 'b01' ? [date, ...subtitle] : [...subtitle, date]),
+    para(sheet('currencyUnit'), {
+      align: 'right',
+      after: 60,
+      run: { size: 22 },
+    }),
+    table({ widths: w, grid: true, header: true, rows }),
+    para(fx.signatureBlock.approvalLine, {
+      align: 'right',
+      before: 160,
+      run: { i: true },
+    }),
+    signatures(width, fx.signatureBlock.titles, fx.signatureBlock.hints, 700),
+  ];
+  return docx(body, A4, 22);
+}
+
+/**
  * B01a-DNN, B01b-DNN, B02-DNN and B03-DNN of Thông tư 133/2016/TT-BTC: the same Word table with a row for each line of the form, from the
  * Circular 133 fixture (tests/fixtures/circulars/tt133/) and the Circular 133 template, so the words, the order and the codes are the
  * circular's. The lines around the table (period, subtitle, notes, signatures) are the fixture's `layout`.
@@ -846,7 +1007,8 @@ async function noteForm(key: NoteFormKey): Promise<Buffer> {
     b09dnsn: 'b09-dnsn',
     b09dn: 'b09-dn',
     b09dnklt: 'b09-dnklt',
-  }[key];
+    b09a: 'b09a-dn',
+  }[noteReportKey(key)]!;
   const fx = (await (noteFrameworkOf(key) === 'tt133'
     ? fixture133(`${file}.json`)
     : fixture(`${file}.json`))) as unknown as Form133;
@@ -858,7 +1020,7 @@ async function noteForm(key: NoteFormKey): Promise<Buffer> {
       b09dnsn: B09_DNSN_SOURCES,
       b09dn: B09_DN_SOURCES,
       b09dnklt: B09_DNKLT_SOURCES,
-    }[key];
+    }[noteReportKey(key)] ?? {};
   const width = A4.width - A4.left - A4.right;
   const body: string[] = [
     table({
@@ -875,7 +1037,12 @@ async function noteForm(key: NoteFormKey): Promise<Buffer> {
       before: 160,
       run: { b: true, size: 28 },
     }),
-    para('Năm {d.period.yearText}', { align: 'center', run: { i: true } }),
+    para(
+      interimNoteQuarter(key)
+        ? 'Kỳ kế toán từ ngày {d.period.startText} đến ngày {d.period.endText}'
+        : 'Năm {d.period.yearText}',
+      { align: 'center', run: { i: true } },
+    ),
   ];
   const head = (text: string, span = 1): Cell => ({
     content: text,
@@ -1240,6 +1407,14 @@ async function main(): Promise<void> {
       'B03D',
       'Mẫu số B 03 – DNKLT',
     ),
+    // Thông tư 99, giữa niên độ.
+    'b01a-tt99.docx': await interimStatement('b01a'),
+    'b02a-tt99.docx': await interimStatement('b02a'),
+    'b01b-tt99.docx': await interimStatement('b01b'),
+    'b02b-tt99.docx': await interimStatement('b02b'),
+    'b03b-tt99.docx': await interimStatement('b03b'),
+    'b03a-tt99-gian-tiep.docx': await interimStatement('b03a'),
+    'b03a-tt99-truc-tiep.docx': await interimStatement('b03a', 'direct'),
     // Thông tư 133/2016: the second accounting regime's forms, from its own fixtures.
     'phieu-thu-01-tt-133.docx': await voucher('receipt', 'tt133'),
     'phieu-chi-02-tt-133.docx': await voucher('payment', 'tt133'),
@@ -1257,6 +1432,7 @@ async function main(): Promise<void> {
     'b09-dnsn.docx': await noteForm('b09dnsn'),
     'b09-dn.docx': await noteForm('b09dn'),
     'b09-dnklt.docx': await noteForm('b09dnklt'),
+    'b09a-dn.docx': await noteForm('b09aq1'),
     'bang-can-doi-ke-toan.docx': await translated(() =>
       tree('balanceSheetTitle'),
     ),

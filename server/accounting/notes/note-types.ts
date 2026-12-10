@@ -63,12 +63,30 @@ export const NOTE_FORM_KEYS = [
   'b09dnsn',
   'b09dn',
   'b09dnklt',
+  // B09a-DN, the selected notes of an interim report: one form, one note for each quarter of a year.
+  'b09aq1',
+  'b09aq2',
+  'b09aq3',
+  'b09aq4',
 ] as const;
 export type NoteFormKey = (typeof NOTE_FORM_KEYS)[number];
 
 /** The circular a form is of: what its print and export keys start with (`tt99.b09dn`, `tt99b09dn`). */
 export function noteFrameworkOf(key: NoteFormKey): AccountingFramework {
-  return key === 'b09dn' || key === 'b09dnklt' ? 'tt99' : 'tt133';
+  return key === 'b09dn' || key === 'b09dnklt' || interimNoteQuarter(key)
+    ? 'tt99'
+    : 'tt133';
+}
+
+/** The quarter of an interim note (B09a-DN), or null for the note of a year. */
+export function interimNoteQuarter(key: unknown): number | null {
+  const found = typeof key === 'string' ? /^b09aq([1-4])$/u.exec(key) : null;
+  return found ? Number(found[1]) : null;
+}
+
+/** The form's name in print and export keys: the four quarters of B09a-DN share one (`tt99.b09a`). */
+export function noteReportKey(key: NoteFormKey): string {
+  return interimNoteQuarter(key) ? 'b09a' : key;
 }
 
 /**

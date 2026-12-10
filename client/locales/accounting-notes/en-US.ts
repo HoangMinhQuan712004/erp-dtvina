@@ -20,6 +20,10 @@ export const catalogOptions = {
     b09dnsn: 'B09-DNSN',
     b09dn: 'B09-DN',
     b09dnklt: 'B09-DNKLT',
+    b09aq1: 'B09a-DN interim, quarter I',
+    b09aq2: 'B09a-DN interim, quarter II',
+    b09aq3: 'B09a-DN interim, quarter III',
+    b09aq4: 'B09a-DN interim, quarter IV',
   },
   noteState: { draft: 'Draft', final: 'Final' },
 };

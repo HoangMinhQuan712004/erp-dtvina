@@ -42,7 +42,10 @@ import {
   trialData,
   tt99Data,
 } from './report-data.js';
-import { noteFrameworkOf } from '../accounting/notes/note-types.js';
+import {
+  noteFrameworkOf,
+  noteReportKey,
+} from '../accounting/notes/note-types.js';
 import type {
   PrintFormat,
   RenderedFile,
@@ -1063,7 +1066,7 @@ export class PrintService {
       );
     if (kind === 'report') {
       if (
-        (key === 'tt99.b03' || key === 'tt99.b03klt' || key === 'tt133.b03') &&
+        ['tt99.b03', 'tt99.b03klt', 'tt99.b03a', 'tt133.b03'].includes(key) &&
         field === 'method' &&
         ['indirect', 'direct'].includes(value)
       )
@@ -1811,7 +1814,7 @@ export class PrintService {
       >[0];
       // The form the note is on must be the form of the template asked for (a B09-DNN template does not print a B09-DNSN).
       if (
-        `${noteFrameworkOf(view.note.formKey)}.${view.note.formKey}` !==
+        `${noteFrameworkOf(view.note.formKey)}.${noteReportKey(view.note.formKey)}` !==
         target.key
       )
         throw new PrintError('TARGET_UNKNOWN', 'The note is on another form.');

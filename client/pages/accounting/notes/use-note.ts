@@ -54,7 +54,16 @@ export interface NoteViewData {
     readonly id: string;
     readonly name: string;
     readonly form: string;
-    readonly formKey: 'b09dnn' | 'b09dnnklt' | 'b09dnsn' | 'b09dn' | 'b09dnklt';
+    readonly formKey:
+      | 'b09dnn'
+      | 'b09dnnklt'
+      | 'b09dnsn'
+      | 'b09dn'
+      | 'b09dnklt'
+      | 'b09aq1'
+      | 'b09aq2'
+      | 'b09aq3'
+      | 'b09aq4';
     readonly state: 'draft' | 'final';
     readonly version: number;
     readonly finalizedAt: string | null;

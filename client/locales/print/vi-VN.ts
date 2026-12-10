@@ -105,6 +105,14 @@ export const print = {
     tt99b01klt: 'Báo cáo tình hình tài chính (B01-DNKLT)',
     tt99b02klt: 'Báo cáo kết quả hoạt động kinh doanh (B02-DNKLT)',
     tt99b03klt: 'Báo cáo lưu chuyển tiền tệ (B03-DNKLT)',
+    tt99b01a: 'B01a-DN Báo cáo tình hình tài chính giữa niên độ (đầy đủ)',
+    tt99b02a:
+      'B02a-DN Báo cáo kết quả hoạt động kinh doanh giữa niên độ (đầy đủ)',
+    tt99b03a: 'B03a-DN Báo cáo lưu chuyển tiền tệ giữa niên độ (đầy đủ)',
+    tt99b01b: 'B01b-DN Báo cáo tình hình tài chính giữa niên độ (tóm lược)',
+    tt99b02b:
+      'B02b-DN Báo cáo kết quả hoạt động kinh doanh giữa niên độ (tóm lược)',
+    tt99b03b: 'B03b-DN Báo cáo lưu chuyển tiền tệ giữa niên độ (tóm lược)',
     tt133b01klt: 'Báo cáo tình hình tài chính (B01-DNNKLT)',
     tt133b01sn: 'Báo cáo tình hình tài chính (B01-DNSN)',
     tt133b02: 'Báo cáo kết quả hoạt động kinh doanh (B02-DNN)',
@@ -116,6 +124,7 @@ export const print = {
     tt133b09dnsn: 'Bản thuyết minh Báo cáo tài chính (B09-DNSN)',
     tt99b09dn: 'Bản thuyết minh Báo cáo tài chính (B09-DN)',
     tt99b09dnklt: 'Bản thuyết minh Báo cáo tài chính (B09-DNKLT)',
+    tt99b09a: 'Bản thuyết minh Báo cáo tài chính chọn lọc (B09a-DN)',
     balanceSheet: 'Bảng cân đối kế toán',
     profitAndLoss: 'Báo cáo kết quả kinh doanh',
     cashFlow: 'Báo cáo lưu chuyển tiền tệ',

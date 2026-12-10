@@ -40,6 +40,12 @@ import {
   companyFramework,
   ensureFrameworkSeeded,
 } from '../accounting/financial/statutory.js';
+import {
+  INTERIM_FORMS,
+  type InterimForm,
+} from '../accounting/financial/interim.js';
+import { yearAt } from '../accounting/financial/periods.js';
+import { statementContext } from '../accounting/financial/statements.js';
 import { statutoryTemplateName } from '../accounting/financial/template.js';
 import {
   statementForms,
@@ -232,6 +238,46 @@ const tt99 = (
     },
   });
 
+/** An interim statement of Thông tư 99: a quarter of a fiscal year (the one of today when none is named). */
+const tt99Interim = (form: InterimForm): AiReportDefinition =>
+  define({
+    key: `tt99-${form}`,
+    tool: `accounting_tt99_${form}`,
+    framework: 'tt99',
+    form,
+    input: statementInput.omit({ interim: true }).extend({
+      quarter: z.number().int().min(1).max(4),
+      ...(form === 'b03a'
+        ? { method: z.enum(['indirect', 'direct']).optional() }
+        : {}),
+    }),
+    run: async (deps, input) => {
+      const { method, quarter, toFiscalYear, ...filters } = input as {
+        method?: 'indirect' | 'direct';
+        quarter: number;
+        toFiscalYear?: string;
+      };
+      await requireFramework(deps, 'tt99');
+      const { years, today } = await statementContext(await context(deps), {});
+      const fiscalYear = toFiscalYear ?? yearAt(years, today)?.id;
+      if (!fiscalYear)
+        throw new AiReportError(
+          'AI_REPORT_INPUT_INVALID',
+          'Hãy chọn năm tài chính (`toFiscalYear`).',
+          400,
+        );
+      await requireForm(deps, 'tt99', form, { toFiscalYear: fiscalYear });
+      await ensureSeeded(deps, 'tt99');
+      return deps
+        .runs()
+        .read(
+          'financialStatement',
+          statutoryTemplateName(form, method ?? 'indirect', 'tt99'),
+          clean({ ...filters, interim: { form, quarter, fiscalYear } }),
+        );
+    },
+  });
+
 const tt133 = (
   key: string,
   tool: string,
@@ -376,6 +422,38 @@ const note = (
       return noteAnswer(await deps.note(saved.id));
     },
   });
+
+/** The selected notes of a quarter (B09a-DN of Circular 99), as the person wrote them. */
+const interimNote = define({
+  key: 'tt99-b09a-dn',
+  tool: 'accounting_tt99_b09a_dn',
+  framework: 'tt99',
+  basis: 'goingConcern',
+  input: z
+    .object({
+      quarter: z.number().int().min(1).max(4),
+      fiscalYear: z.string().min(1).max(64).optional(),
+    })
+    .strict(),
+  run: async (deps, input) => {
+    await requireFramework(deps, 'tt99');
+    const year = await fiscalYearOf(deps, input.fiscalYear);
+    const saved = await deps
+      .connection()
+      .query.selectFrom('financialNotes')
+      .select(['id'])
+      .where('fiscalYear', '=', year.id)
+      .where('noteForm', '=', `b09aq${input.quarter}`)
+      .executeTakeFirst<{ id: string }>();
+    if (!saved)
+      throw new AiReportError(
+        'AI_REPORT_NOTE_MISSING',
+        `Chưa lập bản thuyết minh B09a-DN quý ${input.quarter} của năm ${year.name}. Người dùng lập ở menu Kế toán, mục Thuyết minh báo cáo tài chính.`,
+        404,
+      );
+    return noteAnswer(await deps.note(saved.id));
+  },
+});
 
 export const AI_REPORTS: readonly AiReportDefinition[] = [
   define({
@@ -545,6 +623,8 @@ export const AI_REPORTS: readonly AiReportDefinition[] = [
   tt99('tt99-b01klt', 'accounting_tt99_b01klt', 'b01klt'),
   tt99('tt99-b02klt', 'accounting_tt99_b02klt', 'b02klt'),
   tt99('tt99-b03klt', 'accounting_tt99_b03klt', 'b03klt'),
+  ...INTERIM_FORMS.map(tt99Interim),
+  interimNote,
   tt133('tt133-b01a', 'accounting_tt133_b01a', 'b01a'),
   tt133('tt133-b01b', 'accounting_tt133_b01b', 'b01b'),
   tt133('tt133-b01klt', 'accounting_tt133_b01klt', 'b01klt'),

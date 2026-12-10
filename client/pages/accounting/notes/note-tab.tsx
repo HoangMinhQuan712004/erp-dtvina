@@ -393,10 +393,14 @@ function NoteBody({
       </div>
     );
   const language = i18n.language;
+  // The four quarters of B09a-DN print on one form.
+  const interim = view.note.formKey.startsWith('b09aq');
   const framework =
-    view.note.formKey === 'b09dn' || view.note.formKey === 'b09dnklt'
+    interim || view.note.formKey === 'b09dn' || view.note.formKey === 'b09dnklt'
       ? 'tt99'
       : 'tt133';
+  const report = `${framework}.${interim ? 'b09a' : view.note.formKey}` as
+    'tt99.b09dn' | 'tt99.b09a';
   const final = view.note.state === 'final';
   const mayChange = page.bundle.permissions.update;
   const editable = mayChange && !final;
@@ -425,13 +429,16 @@ function NoteBody({
           <StatusBadge tone={final ? 'success' : 'warning'} size='sm'>
             {t(`accounting.financialNotes.state.${view.note.state}`)}
           </StatusBadge>
-          <span>
-            {t(
-              view.comparison === 'priorNote'
-                ? 'accounting.financialNotes.fromPriorNote'
-                : 'accounting.financialNotes.fromLedger',
-            )}
-          </span>
+          {/* The interim notes are text only: no column comes from anywhere. */}
+          {view.tables.length > 0 && (
+            <span>
+              {t(
+                view.comparison === 'priorNote'
+                  ? 'accounting.financialNotes.fromPriorNote'
+                  : 'accounting.financialNotes.fromLedger',
+              )}
+            </span>
+          )}
         </div>
         <div className='flex flex-wrap items-center gap-2'>
           <span
@@ -471,11 +478,7 @@ function NoteBody({
           <PrintButton
             target={{
               kind: 'report',
-              report:
-                view.note.formKey === 'b09dn' ||
-                view.note.formKey === 'b09dnklt'
-                  ? `tt99.${view.note.formKey}`
-                  : `tt133.${view.note.formKey}`,
+              report,
               filters: { noteId: id },
               fileName: view.note.name,
               title: view.note.name,

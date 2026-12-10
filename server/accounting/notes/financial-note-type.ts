@@ -10,7 +10,12 @@ import { AccountingError } from '../errors.js';
 import { accountingFramework, isStatementBasis } from '../framework.js';
 import { readCompanyRow, text } from '../records.js';
 import { ACCOUNTING_SUBSYSTEM } from '../types.js';
-import { NOTE_FORM_KEYS, noteFormOfBasis } from './note-types.js';
+import {
+  interimNoteQuarter,
+  NOTE_FORM_KEYS,
+  noteFormOfBasis,
+  type NoteFormKey,
+} from './note-types.js';
 
 /**
  * The Thuyết minh (B09) of one fiscal year as a record (docs/design/accounting-fields/bctc-bo-sung.md 2.3): a catalog `financialNote`, one for
@@ -83,12 +88,18 @@ export function financialNoteRules(): DocumentRules {
       const framework = accountingFramework(
         text((await readCompanyRow(tx)).chartOfAccounts),
       );
-      const wanted = noteFormOfBasis(
-        framework,
-        isStatementBasis(year.statementBasis)
-          ? year.statementBasis
-          : 'goingConcern',
-      );
+      const basis = isStatementBasis(year.statementBasis)
+        ? year.statementBasis
+        : 'goingConcern';
+      // The person may ask for the selected notes of a quarter (B09a-DN, Circular 99, a going concern); else the note of the year.
+      const quarter = interimNoteQuarter(values.noteForm);
+      const wanted =
+        quarter && framework === 'tt99' && basis === 'goingConcern'
+          ? {
+              key: values.noteForm as NoteFormKey,
+              form: `B09a-DN Quý ${['I', 'II', 'III', 'IV'][quarter - 1]}`,
+            }
+          : noteFormOfBasis(framework, basis);
       if (
         values.noteForm !== undefined &&
         values.noteForm !== null &&

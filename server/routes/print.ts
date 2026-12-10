@@ -200,6 +200,12 @@ const ReportParams = z
       'tt99.b01klt',
       'tt99.b02klt',
       'tt99.b03klt',
+      'tt99.b01a',
+      'tt99.b02a',
+      'tt99.b03a',
+      'tt99.b01b',
+      'tt99.b02b',
+      'tt99.b03b',
       'tt133.b01a',
       'tt133.b01b',
       'tt133.b01klt',
@@ -213,6 +219,7 @@ const ReportParams = z
       'tt133.b09dnsn',
       'tt99.b09dn',
       'tt99.b09dnklt',
+      'tt99.b09a',
       'balanceSheet',
       'profitAndLoss',
       'cashFlow',
@@ -376,6 +383,7 @@ export const printRoutes: AppApiRouteContribution<Application> =
                 ? print().conditionFields(query.key)
                 : query.key === 'tt99.b03' ||
                     query.key === 'tt99.b03klt' ||
+                    query.key === 'tt99.b03a' ||
                     query.key === 'tt133.b03'
                   ? [{ field: 'method', values: ['indirect', 'direct'] }]
                   : [],

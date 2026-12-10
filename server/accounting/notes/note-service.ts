@@ -26,8 +26,26 @@ import {
   type TypedNames,
 } from './note-figures.js';
 import { FINANCIAL_NOTE_TYPE } from './financial-note-type.js';
-import type { NoteForm, NoteFormKey } from './note-types.js';
+import { interimRange } from '../financial/interim.js';
+import {
+  interimNoteQuarter,
+  type NoteForm,
+  type NoteFormKey,
+} from './note-types.js';
 import { NOTE_FORMS } from './note-forms.js';
+
+function periodOfNote(
+  key: NoteFormKey,
+  year: NoteYear,
+): { readonly start: string; readonly end: string } {
+  const quarter = interimNoteQuarter(key);
+  if (!quarter) return { start: year.start, end: year.end };
+  const range = interimRange(
+    [{ id: year.id, name: '', start: year.start, end: year.end }],
+    { quarter, fiscalYear: year.id },
+  );
+  return { start: range.quarterStart, end: range.quarterEnd };
+}
 
 /** The reading of each form's figures: only the forms built so far have one. */
 export const NOTE_SOURCES: Partial<
@@ -309,8 +327,8 @@ export class NoteService {
         state: final ? 'final' : 'draft',
         version: Number(note.note_version ?? 1),
         finalizedAt: instantText(note.finalized_at),
-        start: year.start,
-        end: year.end,
+        // An interim note is of its quarter, not of the year.
+        ...periodOfNote(form.key, year),
       },
       tables: form.tables,
       rows: rows.map((row) => ({

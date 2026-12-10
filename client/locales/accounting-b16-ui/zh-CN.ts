@@ -28,7 +28,11 @@ export const financial = {
     title: '部分项目尚无法区分短期与长期',
     body: '这些科目有余额但未填写到期计划或原始期限，因此各自仍列在所属类别的行中。请在 会计 > 目录 > 科目 中打开科目并补充期限数据。',
   },
-  groups: { statements: '财务报表', tt99: '第99号通知' },
+  groups: {
+    statements: '财务报表',
+    tt99: '第99号通知',
+    tt99Interim: '中期报告（第99号通知）',
+  },
   filters: {
     basedOn: '依据',
     byYear: '会计年度',
@@ -143,7 +147,46 @@ export const financial = {
     text: '设置筛选条件后生成新的报表。',
     generate: '生成新报表',
   },
+  interim: {
+    quarter: '季度',
+    quarters: {
+      q1: '第一季度',
+      q2: '第二季度（半年度）',
+      q3: '第三季度',
+      q4: '第四季度',
+    },
+    closing: '季末数',
+    opening: '年初数',
+    quarterThis: '本年第{{quarter}}季度',
+    quarterLast: '上年第{{quarter}}季度',
+    cumulativeThis: '本年累计',
+    cumulativeLast: '上年累计',
+  },
   tt99: {
+    b01a: {
+      menu: 'B01a 财务状况（完整）',
+      title: 'B01a-DN 中期财务状况表（完整）',
+    },
+    b02a: {
+      menu: 'B02a 经营成果（完整）',
+      title: 'B02a-DN 中期经营成果表（完整）',
+    },
+    b03a: {
+      menu: 'B03a 现金流量（完整）',
+      title: 'B03a-DN 中期现金流量表（完整）',
+    },
+    b01b: {
+      menu: 'B01b 财务状况（简要）',
+      title: 'B01b-DN 中期财务状况表（简要）',
+    },
+    b02b: {
+      menu: 'B02b 经营成果（简要）',
+      title: 'B02b-DN 中期经营成果表（简要）',
+    },
+    b03b: {
+      menu: 'B03b 现金流量（简要）',
+      title: 'B03b-DN 中期现金流量表（简要）',
+    },
     b01: {
       menu: 'B01 财务状况',
       title: 'B01-DN 财务状况表',

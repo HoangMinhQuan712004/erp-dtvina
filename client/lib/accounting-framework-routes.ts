@@ -19,6 +19,13 @@ const FRAMEWORK_ROUTES: Readonly<
     'accountingTt99B01Klt',
     'accountingTt99B02Klt',
     'accountingTt99B03Klt',
+    'accountingTt99InterimReports',
+    'accountingTt99B01a',
+    'accountingTt99B02a',
+    'accountingTt99B03a',
+    'accountingTt99B01b',
+    'accountingTt99B02b',
+    'accountingTt99B03b',
   ]),
   tt133: new Set([
     'accountingTt133Reports',
@@ -48,6 +55,12 @@ const FORM_ROUTES: Readonly<
     b01klt: 'accountingTt99B01Klt',
     b02klt: 'accountingTt99B02Klt',
     b03klt: 'accountingTt99B03Klt',
+    b01a: 'accountingTt99B01a',
+    b02a: 'accountingTt99B02a',
+    b03a: 'accountingTt99B03a',
+    b01b: 'accountingTt99B01b',
+    b02b: 'accountingTt99B02b',
+    b03b: 'accountingTt99B03b',
   },
   tt133: {
     b01a: 'accountingTt133B01a',
@@ -64,7 +77,7 @@ const FORM_ROUTES: Readonly<
 /** The forms of the default basis (going concern), used while the basis is not yet known. */
 const DEFAULT_FORMS: Readonly<Record<AccountingFramework, readonly string[]>> =
   {
-    tt99: ['b01', 'b02', 'b03'],
+    tt99: ['b01', 'b02', 'b03', 'b01a', 'b02a', 'b03a', 'b01b', 'b02b', 'b03b'],
     tt133: ['b01a', 'b01b', 'b02', 'b03', 'f01'],
   };
 
@@ -84,6 +97,9 @@ export function frameworkHiddenNames(
   const shown = new Set(forms ?? DEFAULT_FORMS[framework]);
   for (const [form, name] of Object.entries(FORM_ROUTES[framework]))
     if (!shown.has(form)) hidden.add(name);
+  // The fold of the interim statements goes with its pages.
+  if (framework === 'tt99' && !shown.has('b01a'))
+    hidden.add('accountingTt99InterimReports');
   return hidden;
 }
 

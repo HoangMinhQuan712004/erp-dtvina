@@ -457,6 +457,14 @@ const viVN: AppServerResource = {
       tt99b01klt: 'B01-DNKLT Báo cáo tình hình tài chính',
       tt99b02klt: 'B02-DNKLT Báo cáo kết quả hoạt động kinh doanh',
       tt99b03klt: 'B03-DNKLT Báo cáo lưu chuyển tiền tệ',
+      tt99b01a: 'B01a-DN Báo cáo tình hình tài chính giữa niên độ (đầy đủ)',
+      tt99b02a:
+        'B02a-DN Báo cáo kết quả hoạt động kinh doanh giữa niên độ (đầy đủ)',
+      tt99b03a: 'B03a-DN Báo cáo lưu chuyển tiền tệ giữa niên độ (đầy đủ)',
+      tt99b01b: 'B01b-DN Báo cáo tình hình tài chính giữa niên độ (tóm lược)',
+      tt99b02b:
+        'B02b-DN Báo cáo kết quả hoạt động kinh doanh giữa niên độ (tóm lược)',
+      tt99b03b: 'B03b-DN Báo cáo lưu chuyển tiền tệ giữa niên độ (tóm lược)',
       tt133b01a: 'B01a-DNN Báo cáo tình hình tài chính',
       tt133b01b: 'B01b-DNN Báo cáo tình hình tài chính',
       tt133b01klt: 'B01-DNNKLT Báo cáo tình hình tài chính',
@@ -469,6 +477,7 @@ const viVN: AppServerResource = {
       tt133b09dnsn: 'B09-DNSN Bản thuyết minh Báo cáo tài chính',
       tt99b09dn: 'B09-DN Bản thuyết minh Báo cáo tài chính',
       tt99b09dnklt: 'B09-DNKLT Bản thuyết minh Báo cáo tài chính',
+      tt99b09a: 'B09a-DN Bản thuyết minh Báo cáo tài chính chọn lọc',
     },
     rows: {
       noteItem: 'Chỉ tiêu',

@@ -21,6 +21,10 @@ const FILES = {
   b09dnsn: 'b09-dnsn.json',
   b09dn: 'b09-dn.json',
   b09dnklt: 'b09-dnklt.json',
+  b09aq1: 'b09a-dn.json',
+  b09aq2: 'b09a-dn.json',
+  b09aq3: 'b09a-dn.json',
+  b09aq4: 'b09a-dn.json',
 } as const;
 // Which circular's forms are asked for, as the compare script runs once for each (`CIRCULAR_PROFILE`).
 const PROFILE = process.env.CIRCULAR_PROFILE === 'tt133' ? 'tt133' : 'tt99';

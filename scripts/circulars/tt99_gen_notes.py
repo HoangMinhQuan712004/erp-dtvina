@@ -7,7 +7,7 @@ import os
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 FIX = os.path.join(ROOT_DIR, 'tests/fixtures/circulars/tt99')
 OUT = os.path.join(ROOT_DIR, 'server/accounting/notes/tt99-note-forms.ts')
-FORMS = [('b09dn', 'b09-dn.json'), ('b09dnklt', 'b09-dnklt.json')]
+FORMS = [('b09dn', 'b09-dn.json'), ('b09dnklt', 'b09-dnklt.json'), ('b09aq1', 'b09a-dn.json')]
 # Cột ghi chữ chứ không ghi số ("Đối tượng nợ" của bảng nợ xấu).
 TEXT_COLUMNS = {'Đối tượng nợ'}
 

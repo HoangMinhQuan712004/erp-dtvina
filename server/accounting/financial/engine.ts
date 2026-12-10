@@ -7,6 +7,7 @@ import {
   type ReportContext,
 } from '../reports/shared.js';
 import { TT99_B01KLT } from './tt99-sets-templates.js';
+import { runInterim, type InterimChoice } from './interim.js';
 import { evaluateFormula, FormulaError, referencesOf } from './formula.js';
 import {
   addDaysText,
@@ -137,6 +138,8 @@ export interface RunFilters extends PeriodFilters, StatementFilters {
    * answer of the assistant cannot show it.
    */
   readonly includeHidden?: boolean | undefined;
+  /** An interim statement of Thông tư 99 (`interim.ts`): the template is the annual one it is read from. */
+  readonly interim?: InterimChoice | undefined;
 }
 
 function monthsBetween(from: string, to: string): number {
@@ -244,6 +247,12 @@ export interface ResultRow {
 
 export interface TemplateResult {
   readonly report: 'financialStatement';
+  /** Set when this is an interim statement: the choice and the days of its quarter. */
+  readonly interim?: InterimChoice & {
+    readonly quarterStart: string;
+    readonly quarterEnd: string;
+    readonly yearName: string;
+  };
   readonly template: {
     readonly id: string;
     readonly name: string;
@@ -688,6 +697,12 @@ export async function runTemplate(
       400,
       'template',
     );
+  if (filters.interim) {
+    const { years } = await statementContext(ctx, filters);
+    return runInterim(template, filters.interim, filters, years, (one) =>
+      runTemplate(ctx, registry, template, one),
+    );
+  }
   const run = await core(ctx, registry, template, filters, 0);
   const { columns, byCode, env } = run;
   const showZero = filters.showZeroValues === true;

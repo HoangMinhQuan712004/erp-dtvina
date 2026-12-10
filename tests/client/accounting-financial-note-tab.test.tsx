@@ -53,6 +53,7 @@ function view(options: {
       note: {
         id: 'n1',
         name: 'B09-DNSN 2026',
+        formKey: 'b09dnsn',
         form: 'B09-DNSN',
         state: options.state ?? 'draft',
         version: options.version ?? 1,

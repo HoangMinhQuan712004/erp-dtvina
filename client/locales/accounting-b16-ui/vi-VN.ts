@@ -28,7 +28,11 @@ export const financial = {
     title: 'Một số khoản chưa chia được ngắn hạn và dài hạn',
     body: 'Các tài khoản này có số dư nhưng chưa khai lịch đến hạn hoặc kỳ hạn gốc, nên mỗi khoản đang nằm ở dòng của nhóm mình. Mở tài khoản trong Kế toán > Danh mục > Tài khoản kế toán và khai kỳ hạn.',
   },
-  groups: { statements: 'Báo cáo tài chính', tt99: 'Thông tư 99' },
+  groups: {
+    statements: 'Báo cáo tài chính',
+    tt99: 'Thông tư 99',
+    tt99Interim: 'Giữa niên độ (Thông tư 99)',
+  },
   filters: {
     basedOn: 'Tính theo',
     byYear: 'Năm tài chính',
@@ -156,7 +160,48 @@ export const financial = {
     text: 'Đặt bộ lọc rồi tạo một báo cáo mới.',
     generate: 'Tạo báo cáo mới',
   },
+  interim: {
+    quarter: 'Quý',
+    quarters: {
+      q1: 'Quý I',
+      q2: 'Quý II (bán niên)',
+      q3: 'Quý III',
+      q4: 'Quý IV',
+    },
+    closing: 'Số cuối quý',
+    opening: 'Số đầu năm',
+    quarterThis: 'Quý {{quarter}} năm nay',
+    quarterLast: 'Quý {{quarter}} năm trước',
+    cumulativeThis: 'Luỹ kế năm nay',
+    cumulativeLast: 'Luỹ kế năm trước',
+  },
   tt99: {
+    b01a: {
+      menu: 'B01a Tình hình tài chính (đầy đủ)',
+      title: 'B01a-DN Báo cáo tình hình tài chính giữa niên độ (đầy đủ)',
+    },
+    b02a: {
+      menu: 'B02a Kết quả kinh doanh (đầy đủ)',
+      title:
+        'B02a-DN Báo cáo kết quả hoạt động kinh doanh giữa niên độ (đầy đủ)',
+    },
+    b03a: {
+      menu: 'B03a Lưu chuyển tiền tệ (đầy đủ)',
+      title: 'B03a-DN Báo cáo lưu chuyển tiền tệ giữa niên độ (đầy đủ)',
+    },
+    b01b: {
+      menu: 'B01b Tình hình tài chính (tóm lược)',
+      title: 'B01b-DN Báo cáo tình hình tài chính giữa niên độ (tóm lược)',
+    },
+    b02b: {
+      menu: 'B02b Kết quả kinh doanh (tóm lược)',
+      title:
+        'B02b-DN Báo cáo kết quả hoạt động kinh doanh giữa niên độ (tóm lược)',
+    },
+    b03b: {
+      menu: 'B03b Lưu chuyển tiền tệ (tóm lược)',
+      title: 'B03b-DN Báo cáo lưu chuyển tiền tệ giữa niên độ (tóm lược)',
+    },
     b01: {
       menu: 'B01 Tình hình tài chính',
       title: 'B01-DN Báo cáo tình hình tài chính',

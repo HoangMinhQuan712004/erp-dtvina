@@ -1,3 +1,4 @@
+import { INTERIM_CONDENSED } from '../accounting/financial/tt99-interim-rows.js';
 import {
   TT133_ALL_TEMPLATES,
   TT99_ALL_TEMPLATES,
@@ -11,7 +12,10 @@ import type { PrintLanguage } from './language.js';
 import { sheetWord } from './sheet-words.js';
 import { dateParts, numberText, statementText } from './format.js';
 import { NOTE_FORMS } from '../accounting/notes/note-forms.js';
-import { noteFrameworkOf } from '../accounting/notes/note-types.js';
+import {
+  noteFrameworkOf,
+  noteReportKey,
+} from '../accounting/notes/note-types.js';
 import {
   NOTE_SOURCES,
   type NoteView,
@@ -40,6 +44,12 @@ export const REPORT_TARGETS: readonly ReportTarget[] = [
   { key: 'tt99.b01klt', titleKey: 'print.reports.tt99b01klt', kind: 'tt99' },
   { key: 'tt99.b02klt', titleKey: 'print.reports.tt99b02klt', kind: 'tt99' },
   { key: 'tt99.b03klt', titleKey: 'print.reports.tt99b03klt', kind: 'tt99' },
+  { key: 'tt99.b01a', titleKey: 'print.reports.tt99b01a', kind: 'tt99' },
+  { key: 'tt99.b02a', titleKey: 'print.reports.tt99b02a', kind: 'tt99' },
+  { key: 'tt99.b03a', titleKey: 'print.reports.tt99b03a', kind: 'tt99' },
+  { key: 'tt99.b01b', titleKey: 'print.reports.tt99b01b', kind: 'tt99' },
+  { key: 'tt99.b02b', titleKey: 'print.reports.tt99b02b', kind: 'tt99' },
+  { key: 'tt99.b03b', titleKey: 'print.reports.tt99b03b', kind: 'tt99' },
   { key: 'tt133.b01a', titleKey: 'print.reports.tt133b01a', kind: 'tt133' },
   { key: 'tt133.b01b', titleKey: 'print.reports.tt133b01b', kind: 'tt133' },
   { key: 'tt133.b01klt', titleKey: 'print.reports.tt133b01klt', kind: 'tt133' },
@@ -60,6 +70,7 @@ export const REPORT_TARGETS: readonly ReportTarget[] = [
     kind: 'note',
   },
   { key: 'tt99.b09dn', titleKey: 'print.reports.tt99b09dn', kind: 'note' },
+  { key: 'tt99.b09a', titleKey: 'print.reports.tt99b09a', kind: 'note' },
   {
     key: 'tt99.b09dnklt',
     titleKey: 'print.reports.tt99b09dnklt',
@@ -87,6 +98,12 @@ const TT99_KEY: Readonly<Record<string, readonly string[]>> = {
   'tt99.b01klt': ['B01KLT'],
   'tt99.b02klt': ['B02'],
   'tt99.b03klt': ['B03I', 'B03D'],
+  'tt99.b01a': ['B01'],
+  'tt99.b02a': ['B02'],
+  'tt99.b03a': ['B03I', 'B03D'],
+  'tt99.b01b': ['B01'],
+  'tt99.b02b': ['B02'],
+  'tt99.b03b': ['B03I', 'B03D'],
   'tt133.b01a': ['B01a'],
   'tt133.b01b': ['B01b'],
   'tt133.b01klt': ['B01KLT'],
@@ -99,6 +116,11 @@ const TT99_KEY: Readonly<Record<string, readonly string[]>> = {
 /** The indicator codes (`ms_100`, …) of a statement, over every method it has. */
 function indicatorCodes(key: string): string[] {
   const codes = new Set<string>();
+  // A condensed interim form prints its own few lines.
+  if (key === 'tt99.b01b' || key === 'tt99.b02b' || key === 'tt99.b03b')
+    return INTERIM_CONDENSED[key.slice(5) as 'b01b'].flatMap((line) =>
+      line.code ? [`ms_${line.code}`] : [],
+    );
   const seeds = key.startsWith('tt133.')
     ? TT133_ALL_TEMPLATES
     : TT99_ALL_TEMPLATES;
@@ -122,6 +144,9 @@ export function reportTags(key: string): TagInfo[] {
   if (!target) return [];
   const common: TagInfo[] = [
     tag('period.yearText', '2026'),
+    ...(/^tt99\.b0[123][ab]$/u.test(key)
+      ? [tag('period.quarterText', 'II')]
+      : []),
     tag('period.curLabel', 'Số cuối năm'),
     tag('period.prevLabel', 'Số đầu năm'),
     tag('period.startText', '01/01/2026', 'date'),
@@ -165,6 +190,14 @@ export function reportTags(key: string): TagInfo[] {
         tag(`${code}.curText`, '1.250.000'),
         tag(`${code}.prevText`, '980.000'),
       );
+      // The interim forms with the year to date beside the quarter.
+      if (/^tt99\.b0(2a|2b|3b)$/u.test(key))
+        own.push(
+          tag(`${code}.ytd`, '2250000', 'number'),
+          tag(`${code}.ytdPrev`, '1980000', 'number'),
+          tag(`${code}.ytdText`, '2.250.000'),
+          tag(`${code}.ytdPrevText`, '1.980.000'),
+        );
     }
     return [...common, ...own];
   }
@@ -256,12 +289,19 @@ export function tt99Data(
   compareWith?: string,
 ): Record<string, unknown> {
   const columns = result.columns;
+  const period = periodOf(
+    columns,
+    report.startsWith('b01'),
+    tt99ColumnTitles(report, compareWith),
+  );
   const data: Record<string, unknown> = {
-    period: periodOf(
-      columns,
-      report.startsWith('b01'),
-      tt99ColumnTitles(report, compareWith),
-    ),
+    // An interim form names its quarter; its columns keep the names printed on it.
+    period: result.interim
+      ? {
+          ...period,
+          quarterText: ['I', 'II', 'III', 'IV'][result.interim.quarter - 1],
+        }
+      : period,
     currency: result.currency,
     currencyName: result.currency === 'VND' ? 'Đồng' : result.currency,
     method: {
@@ -269,16 +309,27 @@ export function tt99Data(
       label: method === 'direct' ? 'Trực tiếp' : 'Gián tiếp',
     },
   };
-  const [first, second] = columns;
+  const [first, second, third, fourth] = columns;
   for (const row of result.rows) {
     if (!row.referenceCode.startsWith('ms_')) continue;
-    const cur = first ? (row.values[first.key] ?? null) : null;
-    const prev = second ? (row.values[second.key] ?? null) : null;
+    const of = (column: typeof first | undefined) =>
+      column ? (row.values[column.key] ?? null) : null;
+    const cur = of(first);
+    const prev = of(second);
     data[row.referenceCode] = {
       cur,
       prev,
       curText: statementText(cur),
       prevText: statementText(prev),
+      // The year to date of an interim form with the quarter beside it.
+      ...(third
+        ? {
+            ytd: of(third),
+            ytdPrev: of(fourth),
+            ytdText: statementText(of(third)),
+            ytdPrevText: statementText(of(fourth)),
+          }
+        : {}),
     };
   }
   return data;
@@ -397,7 +448,7 @@ export function trialData(result: TrialBalanceResult): Record<string, unknown> {
  */
 export function noteTags(key: string): TagInfo[] {
   const form = NOTE_FORMS.find(
-    (item) => `${noteFrameworkOf(item.key)}.${item.key}` === key,
+    (item) => `${noteFrameworkOf(item.key)}.${noteReportKey(item.key)}` === key,
   );
   if (!form) return [];
   const out: TagInfo[] = [];

@@ -19,6 +19,12 @@ import { usePageSearchParams } from '#hooks/use-page-search';
 
 import { FinancialToolbar } from './financial-toolbar.js';
 import { columnTitle, tt99Body } from './model.js';
+import {
+  interimBody,
+  interimFormOf,
+  interimHeading,
+  quarterOfToday,
+} from './interim.js';
 import { PreparedBox } from './prepared-box.js';
 import { isPrepared } from './use-queue-run.js';
 import { Tt99Table, type Tt99Kind } from './tt99-view.js';
@@ -55,7 +61,26 @@ function Tt99Screen({
   const method =
     kind === 'b03' && params.get('method') === 'direct' ? 'direct' : 'indirect';
   const { years, current } = useFiscalYears();
-  const body = useMemo(() => tt99Body(filters, kind), [filters, kind]);
+  // An interim statement is of one quarter of one fiscal year, not of free dates.
+  const interim = interimFormOf(framework, form);
+  const quarter = Number(params.get('quarter')) || quarterOfToday();
+  const fiscalYear = filters.fromFiscalYear || current?.id || '';
+  const body = useMemo(
+    () =>
+      interim
+        ? interimBody(filters, { form: interim, quarter, fiscalYear })
+        : tt99Body(filters, kind),
+    [filters, kind, interim, quarter, fiscalYear],
+  );
+  const onQuarter = useCallback(
+    (next: number) =>
+      setParams((current) => {
+        const out = new URLSearchParams(current);
+        out.set('quarter', String(next));
+        return out;
+      }),
+    [setParams],
+  );
   // The body of a request is `{ method?, filters }`; the filters are the screen's.
   const wire = useMemo(
     () => (kind === 'b03' ? { method, filters: body } : { filters: body }),
@@ -63,7 +88,8 @@ function Tt99Screen({
   );
   const read = useFinancialRead<TemplateResult>(
     `accounting/financial/${framework}/${form}`,
-    wire,
+    // Nothing is asked before the fiscal year of an interim statement is known.
+    interim && !fiscalYear ? null : wire,
   );
   const result = read.data;
   const failure = read.status === 'error' ? read.failure : undefined;
@@ -92,10 +118,12 @@ function Tt99Screen({
       labels: Object.fromEntries(
         (result?.columns ?? []).map((column) => [
           `column:${column.key}`,
-          columnTitle(column, {
-            kind: kind === 'b01' ? 'asAt' : 'template',
-            t,
-          }),
+          result?.interim
+            ? interimHeading(t, result.interim, column).text
+            : columnTitle(column, {
+                kind: kind === 'b01' ? 'asAt' : 'template',
+                t,
+              }),
         ]),
       ),
       template: {
@@ -121,9 +149,10 @@ function Tt99Screen({
             size='compact'
             icon={Icon}
             tone='green'
-            label={t(`financial.${framework}.summary.${form}.${card.code}`, {
-              defaultValue: card.label,
-            })}
+            label={t(
+              `financial.${framework}.summary.${interim ? kind : form}.${card.code}`,
+              { defaultValue: card.label },
+            )}
             value={format.money(card.value)}
           />
         ))}
@@ -146,7 +175,9 @@ function Tt99Screen({
           years={years}
           current={current}
           method={method}
-          onMethod={onMethod}
+          // B03b prints one form: it has no choice of method.
+          onMethod={form === 'b03b' ? undefined : onMethod}
+          {...(interim ? { interim: { quarter, onQuarter } } : {})}
         />
       }
       strip={strip}
@@ -258,4 +289,24 @@ export function Tt133B02Page(): ReactElement {
 }
 export function Tt133B03Page(): ReactElement {
   return <Tt99Screen kind='b03' framework='tt133' form='b03' />;
+}
+
+/** The interim statements (quarter and six months). */
+export function Tt99B01aPage(): ReactElement {
+  return <Tt99Screen kind='b01' form='b01a' />;
+}
+export function Tt99B02aPage(): ReactElement {
+  return <Tt99Screen kind='b02' form='b02a' />;
+}
+export function Tt99B03aPage(): ReactElement {
+  return <Tt99Screen kind='b03' form='b03a' />;
+}
+export function Tt99B01bPage(): ReactElement {
+  return <Tt99Screen kind='b01' form='b01b' />;
+}
+export function Tt99B02bPage(): ReactElement {
+  return <Tt99Screen kind='b02' form='b02b' />;
+}
+export function Tt99B03bPage(): ReactElement {
+  return <Tt99Screen kind='b03' form='b03b' />;
 }

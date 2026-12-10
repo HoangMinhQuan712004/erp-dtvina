@@ -415,6 +415,12 @@ const FILTER_SCHEMAS: Readonly<
   tt99b01klt: StatementFilters,
   tt99b02klt: StatementFilters,
   tt99b03klt: StatementFilters,
+  tt99b01a: StatementFilters,
+  tt99b02a: StatementFilters,
+  tt99b03a: StatementFilters,
+  tt99b01b: StatementFilters,
+  tt99b02b: StatementFilters,
+  tt99b03b: StatementFilters,
   tt133b01a: StatementFilters,
   tt133b01b: StatementFilters,
   tt133b01klt: StatementFilters,
@@ -427,6 +433,7 @@ const FILTER_SCHEMAS: Readonly<
   tt133b09dnsn: NoteFilters,
   tt99b09dn: NoteFilters,
   tt99b09dnklt: NoteFilters,
+  tt99b09a: NoteFilters,
   grossNet: StatementFilters,
   // ERPNext's `report_template` on a statement: any template of the engine, by id or name, with the statement's filters.
   financialStatement: withDimensionFilters(
