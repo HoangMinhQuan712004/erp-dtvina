@@ -158,6 +158,18 @@ on hot paths", [perf-client.md](../../docs/design/perf-client.md) sections 9 to 
     showing the sort arrow and the loading state from a small component outside the table so the click paints before the table
     re-renders. Measure with `Tracing` first (this item), not with the CPU profile's self times, which put layout flushes on the
     first function that reads a size.
+13. **Something that opens after a hover delay is built during the delay** (the rail's flyout, 2026-12-10). The delay is
+    free time: after 30 ms on the cell (a pointer sweeping past never gets that far) the panel is rendered with
+    `visibility: hidden` and `inert`, positioned, and when the 150 ms end only the visibility changes
+    (`prepared` in `client/hooks/use-module-flyout.ts`, keyed by cell so the same instance shows; the content is `memo`,
+    so showing it redraws nothing). With it, two things that made the mount itself dear: the Base UI popover was replaced by
+    a plain `fixed` box placed once from its cell's rectangle (a popover costs a store, floating-ui, observers and a forced
+    style flush on mount), and the rail's cells are `memo` with handlers that never change, so opening redraws one cell,
+    not every cell and its tooltip. One `useTranslation` for the whole panel instead of one per row. Production build,
+    ms from the end of the delay to the frame showing the panel, medians: CPU x4 open 100-122 to 33-46, switch between
+    cells 89-122 to 72-75; CPU x1 23-33 to 19-25. Guard: `tests/client/module-flyout.test.tsx` ("builds the panel hidden
+    while the pointer waits"). Use it for any hover card or menu with a delay; do not use a popover component for a box
+    whose place is already known.
 
 ## Checklist for a new module
 

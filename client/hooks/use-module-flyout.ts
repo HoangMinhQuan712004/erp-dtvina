@@ -24,6 +24,8 @@ import { aimsAt, type Point } from '#lib/module-flyout-model';
  * Nothing animates (.agents/rules/shell.md, "No sidebar motion").
  */
 export const FLYOUT_DELAY = {
+  /** A resting pointer: the panel is built, hidden, so that showing it costs only a paint. A sweep passes sooner. */
+  prepare: 30,
   /** A resting pointer, no panel open. */
   open: 150,
   /** A pointer crossing other cells on its way to the panel. */
@@ -32,10 +34,13 @@ export const FLYOUT_DELAY = {
   close: 300,
 };
 
-interface OpenPanel {
+interface PanelPlace {
   readonly key: string;
   /** The rail cell the panel sits beside. */
   readonly anchor: HTMLElement;
+}
+
+interface OpenPanel extends PanelPlace {
   /** Opened from the keyboard: focus moves to the first row. */
   readonly focus: boolean;
 }
@@ -51,10 +56,15 @@ export interface FlyoutCellProps {
   readonly onPointerMove: (event: ReactPointerEvent<HTMLElement>) => void;
 }
 
+/** What one cell is given; the same functions for the rail's whole life, so a cell redraws only when it changes. */
+export type FlyoutCellHandlers = Omit<FlyoutCellProps, 'aria-expanded'>;
+
 export interface ModuleFlyoutController {
   readonly open: OpenPanel | null;
+  /** The panel waiting to open: drawn hidden. */
+  readonly prepared: PanelPlace | null;
   readonly panelRef: RefObject<HTMLElement | null>;
-  readonly cellProps: (key: string) => FlyoutCellProps;
+  readonly cellProps: (key: string) => FlyoutCellHandlers;
   readonly close: () => void;
   /** The pointer is on the panel: nothing pending happens. */
   readonly hold: () => void;
@@ -66,6 +76,8 @@ export interface ModuleFlyoutController {
 export function useModuleFlyout(): ModuleFlyoutController {
   const [open, setOpen] = useState<OpenPanel | null>(null);
   const openRef = useRef<OpenPanel | null>(null);
+  const [prepared, setPrepared] = useState<PanelPlace | null>(null);
+  const preparingRef = useRef<number | undefined>(undefined);
   const panelRef = useRef<HTMLElement | null>(null);
   const pendingRef = useRef<{ key: string; timer: number } | null>(null);
   const closingRef = useRef<number | undefined>(undefined);
@@ -75,11 +87,16 @@ export function useModuleFlyout(): ModuleFlyoutController {
   const dismissedRef = useRef<string | null>(null);
   const { key: locationKey } = useLocation();
 
-  const cancel = useCallback(() => {
+  const stopTimers = useCallback(() => {
     if (pendingRef.current) window.clearTimeout(pendingRef.current.timer);
     pendingRef.current = null;
     window.clearTimeout(closingRef.current);
+    window.clearTimeout(preparingRef.current);
   }, []);
+  const cancel = useCallback(() => {
+    stopTimers();
+    setPrepared(null);
+  }, [stopTimers]);
   const set = useCallback(
     (next: OpenPanel | null) => {
       cancel();
@@ -100,12 +117,13 @@ export function useModuleFlyout(): ModuleFlyoutController {
   if (shownAt !== locationKey) {
     setShownAt(locationKey);
     setOpen(null);
+    setPrepared(null);
   }
   useEffect(() => {
     openRef.current = null;
-    cancel();
-  }, [locationKey, cancel]);
-  useEffect(() => cancel, [cancel]);
+    stopTimers();
+  }, [locationKey, stopTimers]);
+  useEffect(() => stopTimers, [stopTimers]);
 
   useEffect(() => {
     if (!open) return;
@@ -137,8 +155,7 @@ export function useModuleFlyout(): ModuleFlyoutController {
   }, [open, close]);
 
   const cellProps = useCallback(
-    (key: string): FlyoutCellProps => ({
-      'aria-expanded': open?.key === key,
+    (key: string): FlyoutCellHandlers => ({
       'aria-haspopup': 'true',
       'data-flyout-cell': key,
       onPointerMove(event) {
@@ -160,6 +177,10 @@ export function useModuleFlyout(): ModuleFlyoutController {
         const schedule = (delay: number) => {
           if (pendingRef.current?.key === key) return;
           cancel();
+          preparingRef.current = window.setTimeout(
+            () => setPrepared({ key, anchor }),
+            FLYOUT_DELAY.prepare,
+          );
           pendingRef.current = {
             key,
             timer: window.setTimeout(
@@ -180,8 +201,7 @@ export function useModuleFlyout(): ModuleFlyoutController {
       onPointerLeave(event) {
         if (event.pointerType === 'touch') return;
         dismissedRef.current = null;
-        if (pendingRef.current) window.clearTimeout(pendingRef.current.timer);
-        pendingRef.current = null;
+        cancel();
         release();
       },
       onPointerDown(event) {
@@ -217,8 +237,16 @@ export function useModuleFlyout(): ModuleFlyoutController {
         }
       },
     }),
-    [open, set, cancel, close, release],
+    [set, cancel, close, release],
   );
 
-  return { open, panelRef, cellProps, close, hold: cancel, release };
+  return {
+    open,
+    prepared,
+    panelRef,
+    cellProps,
+    close,
+    hold: cancel,
+    release,
+  };
 }

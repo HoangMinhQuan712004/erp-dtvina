@@ -162,6 +162,8 @@ out). Keep these when changing it:
   or ArrowLeft in the first column returns to the cell; Tab past the last row closes.
 - Escape, a press outside, a chosen row, a route change and the window losing focus close it at once.
 - No animation, no dimming, rows 32px (44px under a finger). It must paint within 100ms of its delay.
+- It is a plain `fixed` box portalled to `body`, not a popover, and is drawn hidden while the pointer waits
+  ([performance.md](performance.md), browser item 13). Keep both: opening went from 122ms to under 50ms at CPU x4.
 
 ### Document view access
 

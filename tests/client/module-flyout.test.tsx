@@ -117,6 +117,28 @@ describe('module flyout', () => {
     expect(cell('Sales')).toHaveAttribute('aria-expanded', 'true');
   });
 
+  it('builds the panel hidden while the pointer waits, and shows that same one', async () => {
+    renderRail();
+    hover(cell('Sales'));
+    await wait(FLYOUT_DELAY.prepare);
+    const waiting = document.querySelector(
+      '[data-slot="module-flyout-prepared"]',
+    )!;
+    expect(waiting).toHaveAttribute('inert');
+    expect(panel('Sales')).toBeNull();
+    await wait(FLYOUT_DELAY.open);
+    expect(panel('Sales')).toBe(waiting);
+  });
+
+  it('drops the prepared panel when the pointer moves on before it opens', async () => {
+    renderRail();
+    hover(cell('Sales'));
+    await wait(FLYOUT_DELAY.prepare);
+    leave(cell('Sales'));
+    await wait(1000);
+    expect(document.querySelector('[data-slot^="module-flyout"]')).toBeNull();
+  });
+
   it('switches at once to another cell, and closes a while after the pointer leaves', async () => {
     renderRail();
     hover(cell('Sales'));

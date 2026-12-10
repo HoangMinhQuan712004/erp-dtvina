@@ -2,7 +2,14 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { Inbox, Search } from 'lucide-react';
 import { resolveAssetUrl } from '@nocobase/app-client';
 import { capCount } from '#extensions/nocobase-inbox/use-inbox-data';
-import { Fragment, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  Fragment,
+  memo,
+  useMemo,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { Link } from 'react-router';
 
 import {
@@ -16,8 +23,8 @@ import { ModuleFlyout } from '#components/module-flyout';
 import { toneVariables, type Tone } from '#components/tone';
 import {
   useModuleFlyout,
+  type FlyoutCellHandlers,
   type FlyoutCellProps,
-  type ModuleFlyoutController,
 } from '#hooks/use-module-flyout';
 import { declaredTone, SHELL_PAGE_TONES } from '#lib/module-tone';
 
@@ -70,14 +77,18 @@ export function ModuleRail({
   const search = useCommandPalette();
   const unreadText = capCount(inbox?.unread ?? 0);
   const flyout = useModuleFlyout();
+  // The same array across renders, so a drawn panel is not drawn again (`FlyoutContent`).
+  const categories = useMemo(
+    () =>
+      (settingsMenu?.items ?? []).filter((group) => group.children.length > 0),
+    [settingsMenu?.items],
+  );
   // What each cell's panel lists: a module's groups, or the settings categories. A lone page has no panel.
   const panels = new Map(
     [
       ...settings.map((item) => ({
         item,
-        groups: (settingsMenu?.items ?? []).filter(
-          (group) => group.children.length > 0,
-        ),
+        groups: categories,
         selectedKey: settingsMenu?.selectedKey,
       })),
       ...rail.map((item) => ({ item, groups: item.children, selectedKey })),
@@ -89,10 +100,12 @@ export function ModuleRail({
     <RailEntry
       item={item}
       selectedKey={selectedKey}
-      flyout={panels.has(routeKey(item.route)) ? flyout : undefined}
+      flyoutCell={
+        panels.has(routeKey(item.route)) ? flyout.cellProps : undefined
+      }
+      expanded={flyout.open?.key === routeKey(item.route)}
     />
   );
-  const shown = flyout.open ? panels.get(flyout.open.key) : undefined;
   return (
     <div data-slot='app-rail' className='app-rail'>
       <div className='app-rail-top'>
@@ -139,7 +152,19 @@ export function ModuleRail({
           </Fragment>
         ))}
       </nav>
-      {shown ? <ModuleFlyout flyout={flyout} {...shown} /> : null}
+      {/* Keyed by cell, so the panel prepared hidden is the one that shows. */}
+      {[flyout.open, flyout.prepared].map((place) => {
+        const panel = place ? panels.get(place.key) : undefined;
+        return place && panel ? (
+          <ModuleFlyout
+            key={place.key}
+            flyout={flyout}
+            anchor={place.anchor}
+            shown={place === flyout.open}
+            {...panel}
+          />
+        ) : null;
+      })}
     </div>
   );
 }
@@ -199,16 +224,18 @@ function RailSearch({
   );
 }
 
-export function RailEntry({
+export const RailEntry = memo(function RailEntry({
   item,
   selectedKey,
   side = 'right',
-  flyout,
+  flyoutCell,
+  expanded = false,
 }: {
   readonly item: RouteNavigationItem;
   readonly selectedKey: string | undefined;
-  /** The rail's panel, for a cell that opens one. */
-  readonly flyout?: ModuleFlyoutController;
+  /** The rail's panel handlers, for a cell that opens one. */
+  readonly flyoutCell?: (key: string) => FlyoutCellHandlers;
+  readonly expanded?: boolean;
   /** Where the tooltip opens: beside the rail, or below an icon in the header. */
   readonly side?: 'right' | 'bottom';
 }): ReactElement | null {
@@ -222,7 +249,11 @@ export function RailEntry({
     <RailLink
       active={containsSelection(item, selectedKey)}
       current={routeKey(target) === selectedKey}
-      cell={flyout?.cellProps(routeKey(item.route))}
+      cell={
+        flyoutCell
+          ? { ...flyoutCell(routeKey(item.route)), 'aria-expanded': expanded }
+          : undefined
+      }
       label={label}
       side={side}
       tone={declaredTone(item.route)}
@@ -237,7 +268,7 @@ export function RailEntry({
       )}
     </RailLink>
   );
-}
+});
 
 function RailLink({
   active = false,
