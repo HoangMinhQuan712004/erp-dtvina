@@ -435,3 +435,25 @@ test('B09-DNN V.13: opening + increase - decrease = closing for each kind of equ
   expect(cell(grid, 149, 0)).toBe(12_000_000);
   expect(cell(grid, 149, 6)).toBe(valueOf(a, 'ms_400'));
 });
+
+test('B09-DNN: a note made for a going-concern year opens with the tables, the tax lines and the checks of its statements', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const made = await call(
+    w.admin,
+    '/documents/financialNote/records',
+    send({ values: { fiscalYear: FISCAL.toFiscalYear } }),
+  );
+  expect(made.status).toBe(201);
+  expect(made.body.data.noteForm).toBe('b09dnn');
+  const view = (await call(w.admin, `/accounting/notes/${made.body.data.id}`))
+    .body.data;
+  expect(view.note.form).toBe('B09-DNN');
+  expect(view.rows.some((row: any) => row.key === '129/33311')).toBe(true);
+  // The typed split of the deductions is empty, so the Cộng of VI.2 disagrees with line 02 of B02-DNN only if the statement has a figure.
+  expect(Array.isArray(view.checks)).toBe(true);
+  const equity = view.rows.find((row: any) => row.key === '149');
+  expect(equity.cells).toHaveLength(7);
+});

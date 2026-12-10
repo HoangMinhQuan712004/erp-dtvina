@@ -8,6 +8,7 @@ import { AccountingError } from '../errors.js';
 import type { SourceRegistry } from '../financial/sources.js';
 import { reportContext, rowsOf, str } from '../reports/shared.js';
 import { B09_DNN_CHECKS, B09_DNN_SOURCES } from './b09-dnn-sources.js';
+import { B09_DNNKLT_CHECKS, B09_DNNKLT_SOURCES } from './b09-dnnklt-sources.js';
 import { B09_DNSN_CHECKS, B09_DNSN_SOURCES } from './b09-dnsn-sources.js';
 import type { RowSource } from './note-dsl.js';
 import {
@@ -25,7 +26,11 @@ import { TT133_NOTE_FORMS } from './tt133-note-forms.js';
 /** The reading of each form's figures: only the forms built so far have one. */
 export const NOTE_SOURCES: Partial<
   Record<NoteFormKey, Readonly<Record<number, RowSource>>>
-> = { b09dnn: B09_DNN_SOURCES, b09dnsn: B09_DNSN_SOURCES };
+> = {
+  b09dnn: B09_DNN_SOURCES,
+  b09dnnklt: B09_DNNKLT_SOURCES,
+  b09dnsn: B09_DNSN_SOURCES,
+};
 
 /** The sums a form's typed tables must agree with, by form. */
 const NOTE_CHECKS: Partial<Record<NoteFormKey, typeof B09_DNSN_CHECKS>> = {
