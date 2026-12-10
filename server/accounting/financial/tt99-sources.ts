@@ -178,6 +178,24 @@ async function partySplit(
   );
 }
 
+/** The customers and suppliers marked "Bên liên quan", as the `party_type\0party` keys of the payment ledger. */
+async function relatedParties(env: RunEnv): Promise<ReadonlySet<string>> {
+  return env.once('relatedParties', async () => {
+    env.statements += 1;
+    const keys = new Set<string>();
+    for (const [table, type] of [
+      ['customers', 'customer'],
+      ['suppliers', 'supplier'],
+    ] as const) {
+      const rows = await rowsOf(
+        env.ctx.knex(table).select('id').where('related_party', true),
+      );
+      for (const row of rows) keys.add(`${type}\u0000${str(row.id)}`);
+    }
+    return keys;
+  });
+}
+
 /** 6.5.1 `tt99.partyBalance`. */
 const partyBalanceSchema = z.object({
   categories: categoryList,
@@ -185,6 +203,8 @@ const partyBalanceSchema = z.object({
   term: z.enum(['short', 'long', 'all']).default('all'),
   /** "hoặc trong một chu kỳ kinh doanh thông thường": the limit is the longer of a year and the company's normal operating cycle. */
   cycle: z.boolean().default(false),
+  /** Only the parties marked (true) or not marked (false) "Bên liên quan" on their customer or supplier record; absent = all. */
+  related: z.boolean().optional(),
 });
 export const partyBalance: CustomSource<z.infer<typeof partyBalanceSchema>> = {
   name: 'tt99.partyBalance',
@@ -198,9 +218,12 @@ export const partyBalance: CustomSource<z.infer<typeof partyBalanceSchema>> = {
       const asAt = column.to;
       const limit = await limitOf(env, asAt, params.cycle);
       const parties = await partySplit(env, accounts, asAt, wanted, limit);
+      const related =
+        params.related === undefined ? null : await relatedParties(env);
       let total = 0;
       const details: SourceDetail[] = [];
       for (const [key, party] of parties) {
+        if (related && related.has(key) !== params.related) continue;
         const part =
           params.term === 'all'
             ? party.balance

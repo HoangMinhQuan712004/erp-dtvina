@@ -75,6 +75,12 @@ const supplier = catalog(
       default: false,
       filterable: true,
     }),
+    // Bên liên quan (TT133 B09 V.9): the Thuyết minh splits payables and prepayments with related parties.
+    relatedParty: field('relatedParty', {
+      type: 'boolean',
+      default: false,
+      filterable: true,
+    }),
     // add-e4 (supplier.json): the currency its invoices are made in, the company bank account a payment to it starts with, its website
     // and the notes about it, then `country` and `language` (supplier.json).
     country: link('country'),

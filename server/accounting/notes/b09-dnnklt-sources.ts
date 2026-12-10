@@ -5,6 +5,7 @@ import {
   manualRow,
   movement,
   pair,
+  related,
   same,
   type AutoCell,
   type RowSource,
@@ -106,7 +107,7 @@ const TWINS: readonly (readonly [number, number])[] = [
 const DETAIL =
   'The circular names this line but the chart of accounts has no account for it: the person who writes the note types the figure.';
 const FLAG =
-  'The line asks for the related parties, which the customer and supplier records do not mark yet: the person who writes the note types the figure.';
+  'The loans are not kept by party in the ledger, so the part from related parties cannot be read from it: the person who writes the note types the figure.';
 
 /**
  * V.5: the net book value of each kind of fixed asset, opening, increase, decrease and closing. The value is the cost account and its
@@ -147,8 +148,14 @@ const own: Readonly<Record<number, RowSource>> = {
   39: pair('asAt', closing(['1281'])),
   41: pair('asAt', closing(['228'])),
   // V.3: the related-party lines.
-  44: manualRow(FLAG, 2),
-  46: manualRow(FLAG, 2),
+  44: {
+    ...pair('asAt', related(['TT133-131 Phải thu của khách hàng'], 'debit')),
+    outOfTotal: true,
+  },
+  46: {
+    ...pair('asAt', related(['TT133-411 Phải trả người bán'], 'debit')),
+    outOfTotal: true,
+  },
   // V.5: net book value of the tangible, intangible and leased assets and of the investment property.
   73: bookValue(['2111', '2141']),
   74: bookValue(['2113', '2143']),
@@ -156,7 +163,7 @@ const own: Readonly<Record<number, RowSource>> = {
   76: bookValue(['217', '2147']),
   // V.7: a) payables to suppliers, and the related-party line.
   87: pair('asAt', same('B01a', 'ms_311')),
-  90: manualRow(FLAG, 2),
+  90: { ...B09_DNN_SOURCES[119], outOfTotal: true },
   // V.8: one line for each tax account.
   100: B09_DNSN_SOURCES[30],
   // V.6: loans have the same term split as V.11 of B09-DNN: typed until that table is automated.

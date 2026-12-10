@@ -6,6 +6,7 @@ import {
   manualRow,
   movement,
   pair,
+  related,
   same,
   type AutoCell,
   type Layout,
@@ -24,7 +25,7 @@ const DETAIL =
 const SPLIT =
   'The circular splits this line by kind, and the chart of accounts does not: the person who writes the note types the figure, and the Cộng is checked against the statement.';
 const FLAG =
-  'The line asks for the related parties, which the customer and supplier records do not mark yet: the person who writes the note types the figure.';
+  'The loans are not kept by party in the ledger, so the part from related parties cannot be read from it: the person who writes the note types the figure.';
 const OVERDUE =
   'Overdue receivables need the agreed due dates of each debt; the ledger does not carry them for this line, so the person who writes the note types the figure.';
 
@@ -315,9 +316,15 @@ export const B09_DNN_SOURCES: Readonly<Record<number, RowSource>> = {
     bySide(['TT133-413 Thuế và các khoản phải nộp Nhà nước'], 'debit'),
   ),
 
-  // V.9 Các khoản phải trả: the accounts of the lines (credit balances); the related-party lines wait for the flag on the party.
-  117: manualRow(FLAG, 2),
-  119: manualRow(FLAG, 2),
+  // V.9 Các khoản phải trả: the accounts of the lines (credit balances); the related-party lines are the parties marked on their customer or supplier record.
+  117: {
+    ...pair('asAt', related(['TT133-411 Phải trả người bán'], 'credit')),
+    outOfTotal: true,
+  },
+  119: {
+    ...pair('asAt', related(['TT133-131 Phải thu của khách hàng'], 'credit')),
+    outOfTotal: true,
+  },
   121: pair('asAt', closing(['335'], 'credit')),
   122: pair('asAt', closing(['3368'], 'credit')),
   123: pair('asAt', closing(['338'], 'credit')),

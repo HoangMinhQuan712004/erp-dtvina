@@ -1577,6 +1577,7 @@ const viVN: AppResource = {
       paymentTerms: 'Mẫu điều khoản thanh toán',
       releaseDate: 'Tạm giữ đến ngày',
       isFrozen: 'Đóng băng',
+      relatedParty: 'Bên liên quan',
       account: 'Tài khoản phải thu, phải trả',
       advanceAccount: 'Tài khoản trả trước',
       overdueBillingThreshold: 'Hạn mức nợ quá hạn',

@@ -1588,6 +1588,7 @@ const zhCN: AppResource = {
       paymentTerms: '付款条款模板',
       releaseDate: '暂停至',
       isFrozen: '冻结',
+      relatedParty: '关联方',
       account: '应收或应付科目',
       advanceAccount: '预付科目',
       overdueBillingThreshold: '逾期额度',

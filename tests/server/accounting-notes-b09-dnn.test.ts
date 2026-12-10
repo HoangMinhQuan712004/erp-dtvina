@@ -489,3 +489,67 @@ test('B09-DNN V.5, V.6 and V.11: cost, depreciation and book value by kind of as
   expect(cell(grid, 138, 2)).toBe(0);
   expect(cell(grid, 138, 3)).toBe(0);
 });
+
+test('B09-DNN V.9: the related-party lines read only the parties marked on their record, and stay out of the Cộng', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const day = `${YEAR}-02-10`;
+  // The supplier is owed 300.000 and the customer has paid 400.000 in advance.
+  await voucher(w, day, 'purchaseInvoice', [
+    ['632', 300_000, 0],
+    ['331', 0, 300_000, 'supplier'],
+  ]);
+  await voucher(w, day, 'paymentEntry', [
+    ['1121', 400_000, 0],
+    ['131', 0, 400_000, 'customer'],
+  ]);
+  const read = async () => {
+    const { grid } = await figures(app);
+    return [117, 119].map((order) => ({
+      value: cell(grid, order, 0),
+      source: grid.find((row: any) => row.key === String(order))!.cells[0]
+        .source,
+    }));
+  };
+  // Nobody is marked: both lines are the ledger's, and zero.
+  expect(await read()).toEqual([
+    { value: 0, source: 'auto' },
+    { value: 0, source: 'auto' },
+  ]);
+  await w
+    .knex('suppliers')
+    .where('id', w.supplier)
+    .update({ related_party: true });
+  expect((await read()).map((line) => line.value)).toEqual([300_000, 0]);
+  await w
+    .knex('customers')
+    .where('id', w.customer)
+    .update({ related_party: true });
+  expect((await read()).map((line) => line.value)).toEqual([300_000, 400_000]);
+  // The Cộng of V.9 is the sum of its lines without the two "Trong đó".
+  const { grid } = await figures(app);
+  const total = grid.find(
+    (row: any) => row.row.table === 'V.9' && row.row.type === 'tableTotal',
+  );
+  if (total) {
+    const lines = grid.filter(
+      (row: any) =>
+        row.row.table === 'V.9' &&
+        row.row.type === 'tableRow' &&
+        ![117, 119].includes(row.row.order),
+    );
+    expect(total.cells[0].value).toBe(
+      lines.reduce(
+        (sum: number, row: any) => sum + (row.cells[0].value ?? 0),
+        0,
+      ),
+    );
+  }
+  await w
+    .knex('suppliers')
+    .where('id', w.supplier)
+    .update({ related_party: false });
+  expect((await read()).map((line) => line.value)).toEqual([0, 400_000]);
+});

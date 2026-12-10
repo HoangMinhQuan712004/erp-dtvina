@@ -105,6 +105,22 @@ export const bySide = (
   }),
 });
 
+/**
+ * What the parties marked "Bên liên quan" owe or are owed on the accounts of a category (`fs.partyBalance`, one side, no term split): the
+ * "Trong đó: … các bên liên quan" lines of the receivables and payables tables.
+ */
+export const related = (
+  categories: readonly string[],
+  side: 'debit' | 'credit',
+): RowBody => ({
+  dataSource: 'customSource',
+  reverseSign: false,
+  calculationFormula: JSON.stringify({
+    source: 'fs.partyBalance',
+    params: { categories, side, term: 'all', related: true },
+  }),
+});
+
 /** A calculated line: `formula` over the names of `helpers` (and nothing else). */
 export const calc = (formula: string): RowBody => ({
   dataSource: 'calculatedAmount',

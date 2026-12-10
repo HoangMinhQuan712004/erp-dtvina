@@ -712,6 +712,12 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
         default: false,
         filterable: true,
       }),
+      // Bên liên quan (TT133 B09 V.9, V.2.): the Thuyết minh splits receivables and payables with related parties.
+      relatedParty: field('relatedParty', {
+        type: 'boolean',
+        default: false,
+        filterable: true,
+      }),
       taxId: field('taxId', {
         type: 'string',
         maxLength: 32,

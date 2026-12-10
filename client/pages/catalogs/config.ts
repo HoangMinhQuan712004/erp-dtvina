@@ -533,6 +533,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
           'accountManager',
           'marketSegment',
           'industry',
+          'relatedParty',
           'website',
           'customerDetails',
         ],
@@ -610,7 +611,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       {
         title: 'catalogForm.groups.moreInfo',
         fold: true,
-        rows: ['website', 'supplierDetails'],
+        rows: ['relatedParty', 'website', 'supplierDetails'],
       },
     ],
     showWhen: { holdType: 'onHold', releaseDate: 'onHold' },

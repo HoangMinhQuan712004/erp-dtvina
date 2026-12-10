@@ -1647,6 +1647,7 @@ const enUS = {
       paymentTerms: 'Payment terms template',
       releaseDate: 'Held until',
       isFrozen: 'Frozen',
+      relatedParty: 'Related party',
       account: 'Receivable or payable account',
       advanceAccount: 'Advance account',
       overdueBillingThreshold: 'Overdue limit',

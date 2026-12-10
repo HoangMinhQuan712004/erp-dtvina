@@ -105,6 +105,7 @@ const BEFORE: Record<string, string[]> = {
     'onHold',
     'paymentTerms',
     'phone',
+    'relatedParty',
     'releaseDate',
     'taxCategory',
     'taxId',
@@ -118,6 +119,7 @@ const BEFORE: Record<string, string[]> = {
     'parentSupplierGroup',
     'paymentTerms',
   ],
+  // `relatedParty` (Bên liên quan) came with the B09 notes (2026-12-10).
   // The country and the language (supplier.json `country`, `language`) came with the catalog masters (2026-12-01).
   supplier: [
     'code',
@@ -131,6 +133,7 @@ const BEFORE: Record<string, string[]> = {
     'name',
     'onHold',
     'paymentTerms',
+    'relatedParty',
     'releaseDate',
     'supplierDetails',
     'supplierGroup',
