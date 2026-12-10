@@ -33,6 +33,7 @@ export const catalogScreens = {
 };
 
 export const screen = {
+  exportExcel: 'Xuất Excel',
   tab: 'Thuyết minh',
   state: { draft: 'Đang lập', final: 'Đã chốt' },
   finalize: 'Chốt thuyết minh',

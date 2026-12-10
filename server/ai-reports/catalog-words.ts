@@ -109,6 +109,21 @@ export const AI_REPORT_WORDS: Readonly<Record<string, AiReportWords>> = {
     description:
       'Báo cáo lưu chuyển tiền tệ theo mẫu B03-DNN của Thông tư 133/2016, cho công ty hạch toán theo Thông tư 133; `method` là `indirect` (gián tiếp, mặc định) hoặc `direct` (trực tiếp).',
   },
+  'tt133-b09-dnn': {
+    title: 'Bản thuyết minh Báo cáo tài chính B09-DNN (Thông tư 133)',
+    description:
+      'Đọc bản thuyết minh đã lập theo mẫu B09-DNN của Thông tư 133/2016, cho năm tài chính hoạt động liên tục: phần chữ người lập đã viết và số của từng bảng. `fiscalYear` là tên năm tài chính, bỏ trống là năm hiện tại.',
+  },
+  'tt133-b09-dnnklt': {
+    title: 'Bản thuyết minh Báo cáo tài chính B09-DNNKLT (Thông tư 133)',
+    description:
+      'Đọc bản thuyết minh đã lập theo mẫu B09-DNNKLT của Thông tư 133/2016, cho năm tài chính không còn đáp ứng giả định hoạt động liên tục: phần chữ người lập đã viết và số của từng bảng. `fiscalYear` là tên năm tài chính, bỏ trống là năm hiện tại.',
+  },
+  'tt133-b09-dnsn': {
+    title: 'Bản thuyết minh Báo cáo tài chính B09-DNSN (Thông tư 133)',
+    description:
+      'Đọc bản thuyết minh đã lập theo mẫu B09-DNSN của Thông tư 133/2016, cho năm tài chính của doanh nghiệp siêu nhỏ: phần chữ người lập đã viết và số của từng bảng. `fiscalYear` là tên năm tài chính, bỏ trống là năm hiện tại.',
+  },
   'financial-statement': {
     title: 'Báo cáo tài chính theo mẫu',
     description:

@@ -35,6 +35,7 @@ export const catalogScreens = {
 };
 
 export const screen = {
+  exportExcel: 'Export to Excel',
   tab: 'Notes',
   state: { draft: 'Draft', final: 'Final' },
   finalize: 'Finalize notes',

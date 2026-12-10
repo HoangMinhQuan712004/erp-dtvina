@@ -9,6 +9,8 @@ import { ServiceProvider } from '@nocobase/service-provider';
 
 import { reportRunServiceToken } from '../accounting/financial/runs.js';
 import { ReportError } from '../accounting/reports/shared.js';
+import { reportSourceRegistryToken } from '../accounting/financial/sources.js';
+import { NoteService } from '../accounting/notes/note-service.js';
 import { accountingReportServiceToken } from '../accounting/reports/service.js';
 import { auditServiceToken } from '../audit/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
@@ -63,6 +65,13 @@ export default class AiReportsProvider extends ServiceProvider<Application> {
             connection: () =>
               container.resolve(databaseManagerToken).connection(),
             registry: () => container.resolve(documentRegistryToken),
+            note: (id) =>
+              new NoteService({
+                connection: () =>
+                  container.resolve(databaseManagerToken).connection(),
+                registry: () => container.resolve(reportSourceRegistryToken),
+                audit: () => undefined,
+              }).view(id),
           },
           () =>
             container.has(auditServiceToken)

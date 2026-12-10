@@ -33,6 +33,7 @@ export const catalogScreens = {
 };
 
 export const screen = {
+  exportExcel: '导出 Excel',
   tab: '附注',
   state: { draft: '编制中', final: '已定稿' },
   finalize: '定稿',

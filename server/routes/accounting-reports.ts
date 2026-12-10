@@ -378,6 +378,9 @@ const BudgetBody = z
   .strict();
 const BankBody = z.object({ account: id, reportDate: day }).strict();
 
+/** A Thuyết minh (B09) is one saved note: the export names it. */
+const NoteFilters = z.object({ noteId: z.string().min(1).max(64) }).strict();
+
 /**
  * Each report's filters, as its own screen sends them (the schemas of the read routes). The statements on the account
  * tree and on the templates share `StatementFilters`, and the page sends what its toolbar holds; a filter the report does
@@ -404,6 +407,9 @@ const FILTER_SCHEMAS: Readonly<Record<ReportKey, z.ZodType<Record<string, unknow
   tt133b02: StatementFilters,
   tt133b02sn: StatementFilters,
   tt133b03: StatementFilters,
+  tt133b09dnn: NoteFilters,
+  tt133b09dnnklt: NoteFilters,
+  tt133b09dnsn: NoteFilters,
   grossNet: StatementFilters,
   // ERPNext's `report_template` on a statement: any template of the engine, by id or name, with the statement's filters.
   financialStatement: withDimensionFilters(

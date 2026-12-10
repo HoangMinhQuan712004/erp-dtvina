@@ -463,6 +463,7 @@ const zhCN: AppServerResource = {
       tt133b09dnsn: 'B09-DNSN 财务报表附注',
     },
     rows: {
+      noteItem: '项目',
       reversal: '冲销',
       noDimension: '无值',
       otherVoucher: '其他凭证',

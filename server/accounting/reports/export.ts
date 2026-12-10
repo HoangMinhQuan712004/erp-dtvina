@@ -45,10 +45,12 @@ import {
   templateSource,
   type Labels,
 } from './output/sources-financial.js';
-import type { ReportContext } from './shared.js';
+import { ReportError, type ReportContext } from './shared.js';
 import type { AccountingReportService, PartyLedgerFilters } from './service.js';
 import type { TaxStatementFilters } from './tax-statement.js';
 import { reportLetterHead } from '../../print/letter-head.js';
+import type { NoteView } from '../notes/note-service.js';
+import { noteSource } from './output/sources-note.js';
 import type { RunFilters } from '../financial/engine.js';
 import type { RunReport, RunResult } from '../financial/runs.js';
 
@@ -79,6 +81,9 @@ export const REPORT_KEYS = [
   'tt133b02',
   'tt133b02sn',
   'tt133b03',
+  'tt133b09dnn',
+  'tt133b09dnnklt',
+  'tt133b09dnsn',
   'grossNet',
   'financialStatement',
   'dayBook',
@@ -157,6 +162,8 @@ export interface ReportExporterDeps {
   readonly registry: () => DocumentRegistry;
   /** The accounting document types that write the ledger (for the invalid entries check). */
   readonly ledgerTypes: () => readonly { key: string; collection: string }[];
+  /** A saved Thuyết minh (B09) as the screen draws it (`NoteService.view`), so the file has the screen's figures. */
+  readonly note?: ((id: string) => Promise<NoteView>) | undefined;
 }
 
 export class AccountingReportExporter implements ReportExporter {
@@ -333,6 +340,21 @@ export class AccountingReportExporter implements ReportExporter {
           t,
           filters,
         );
+      case 'tt133b09dnn':
+      case 'tt133b09dnnklt':
+      case 'tt133b09dnsn': {
+        const noteId = (filters as { noteId?: unknown }).noteId;
+        if (!this.deps.note || typeof noteId !== 'string')
+          throw new Error('The Thuyết minh is not available.');
+        const view = await this.deps.note(noteId);
+        // The file is the form the report names: a B09-DNSN is not written under the name of a B09-DNN.
+        if (`tt133${view.note.formKey}` !== request.report)
+          throw new ReportError(
+            'ACCOUNTING_REPORT_BASIS_MISMATCH',
+            'The note is not of the form this report names.',
+          );
+        return noteSource(view, t(`accountingReports.reports.${request.report}`), t);
+      }
       case 'tt99b01':
       case 'tt99b02':
       case 'tt99b03':

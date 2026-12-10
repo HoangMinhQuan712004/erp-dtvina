@@ -9,6 +9,7 @@ import {
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
 import { databaseManagerToken, type DatabaseConnection } from '@nocobase/db';
+import ExcelJS from 'exceljs';
 import type { Knex } from 'knex';
 import { expect } from 'vitest';
 
@@ -382,6 +383,37 @@ const rowOf = (view: any, key: string) =>
 const put = (w: World, id: string, path: string, body: object) =>
   call(w.admin, `/accounting/notes/${id}/${path}`, send(body, 'PUT'));
 
+/** The Excel file of a note, started through the export route and read back as the cells of its first sheet. */
+async function fileOf(w: World, body: Row): Promise<unknown[][]> {
+  const started = await call(
+    w.admin,
+    '/accounting/reports/export',
+    send({ locale: 'vi-VN', format: 'xlsx', ...body }),
+  );
+  expect(started.status).toBe(202);
+  const id = started.body.data.id as string;
+  const begun = Date.now();
+  for (;;) {
+    const task = (await call(w.admin, `/excel/tasks/${id}`)).body.data as Row;
+    if (!['queued', 'running'].includes(String(task.status))) {
+      expect(task.status).toBe('completed');
+      break;
+    }
+    if (Date.now() - begun > 90_000) throw new Error('The file did not end.');
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  const file = await w.admin.fetch(`/excel/tasks/${id}/file`);
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(
+    Buffer.from(await file.arrayBuffer()) as unknown as ExcelJS.Buffer,
+  );
+  const rows: unknown[][] = [];
+  workbook.worksheets[0]!.eachRow((row) =>
+    rows.push((row.values as unknown[]).slice(1)),
+  );
+  return rows;
+}
+
 test('B09-DNSN note: made for a year of the micro basis, typed cells and parts, checks, final and reopen, the year before as "Đầu năm"', async ({
   app,
   testApp,
@@ -401,6 +433,12 @@ test('B09-DNSN note: made for a year of the micro basis, typed cells and parts, 
     expect(wrong.body.error?.reason).toBe('ACCOUNTING_NOTE_FORM');
     expect((await basisOf(w, 'micro')).status).toBe(200);
     expect((await basisOf(w, 'micro', prior.id)).status).toBe(200);
+    // No note made yet: the AI is told so.
+    const none = await call(w.plain, '/ai/reports/tt133-b09-dnsn', send({}));
+    expect([none.status, none.body.error?.reason]).toEqual([
+      404,
+      'AI_REPORT_NOTE_MISSING',
+    ]);
     // The year before first: a typed figure of 777 on IV.2, made final.
     const earlier = await makeNote(w, { fiscalYear: prior.id });
     expect(earlier.status).toBe(201);
@@ -539,6 +577,49 @@ test('B09-DNSN note: made for a year of the micro basis, typed cells and parts, 
       version: 6,
     });
     expect((await noteView(w, id)).body.data.note.state).toBe('draft');
+    // The Excel file holds the screen's figures as numbers, the typed part and the typed name of a line.
+    const sheet = await fileOf(w, {
+      report: 'tt133b09dnsn',
+      filters: { noteId: id },
+    });
+    const line = (name: string) => sheet.find((row) => row[0] === name);
+    expect(line('Phải thu khác')?.[1]).toBe(1_500_000);
+    expect(line('Công ty TNHH một thành viên')).toBeDefined();
+    const form = TT133_NOTE_FORMS.find((f) => f.key === 'b09dnsn')!;
+    for (const row of form.rows)
+      if (row.type === 'section' || row.type === 'tableTitle')
+        expect({ name: row.name, found: Boolean(line(row.name!)) }).toEqual({
+          name: row.name,
+          found: true,
+        });
+    // The AI reads the same note: only the form of the year's basis, with the same figures.
+    const ask = (key: string, body: object = {}) =>
+      call(w.plain, `/ai/reports/${key}`, send(body));
+    const answer = await ask('tt133-b09-dnsn');
+    expect(answer.status).toBe(200);
+    expect(answer.body.data.data.note).toMatchObject({
+      name: `B09-DNSN ${YEAR}`,
+      state: 'Đang lập',
+    });
+    expect(answer.body.data.truncated).toBe(false);
+    const table = answer.body.data.data.tables.find(
+      (item: any) => item.table === 'IV.2',
+    );
+    expect(
+      table.lines.find((item: any) => item.name === 'Phải thu khác').values[0],
+    ).toBe(1_500_000);
+    expect(answer.body.data.data.texts).toEqual([
+      expect.objectContaining({ text: 'Công ty TNHH một thành viên' }),
+    ]);
+    expect((await ask('tt133-b09-dnn')).body.error?.reason).toBe(
+      'ACCOUNTING_REPORT_BASIS_MISMATCH',
+    );
+    expect(
+      (await ask('tt133-b09-dnsn', { fiscalYear: '1999' })).body.error?.reason,
+    ).toBe('AI_REPORT_INPUT_INVALID');
+    expect(
+      (await call(w.none, '/ai/reports/tt133-b09-dnsn', send({}))).status,
+    ).toBe(403);
     // Every change is in the record's log.
     const log = (await w
       .knex('audit_events')

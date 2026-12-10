@@ -44,7 +44,13 @@ import { statutoryTemplateName } from '../accounting/financial/template.js';
 import {
   statementForms,
   type AccountingFramework,
+  type StatementBasis,
 } from '../accounting/framework.js';
+import type { NoteView } from '../accounting/notes/note-service.js';
+import {
+  noteFormOfBasis,
+  type NoteFormKey,
+} from '../accounting/notes/note-types.js';
 import { statementBasisOf } from '../accounting/statement-basis.js';
 import { AiReportError } from './errors.js';
 import type { RunFilters } from '../accounting/financial/engine.js';
@@ -90,6 +96,8 @@ export interface AiReportDeps {
   readonly runs: () => ReportRunService;
   readonly connection: () => DatabaseConnection;
   readonly registry: () => DocumentRegistry;
+  /** A saved Thuyết minh (B09) as the screen draws it (`NoteService.view`). */
+  readonly note: (id: string) => Promise<NoteView>;
 }
 
 export interface AiReportDefinition {
@@ -101,6 +109,8 @@ export interface AiReportDefinition {
   readonly framework?: AccountingFramework;
   /** The statement (`b01a`, `b01klt`, …) of a statutory report: it is listed for, and runs on, a period whose fiscal year has this statement (the basis of the year). */
   readonly form?: string;
+  /** A Thuyết minh has one form for each basis: the entry is listed when the current fiscal year has this basis. */
+  readonly basis?: StatementBasis;
   /** The input the model or the command line supplies. */
   readonly input: z.ZodType<Record<string, unknown>>;
   /** Reports that list lines refuse a period longer than `AI_MAX_DAYS`; names the two ends of the period in the input. */
@@ -250,6 +260,115 @@ const tt133 = (
           statutoryTemplateName(report, method ?? 'indirect', 'tt133'),
           clean(filters),
         );
+    },
+  });
+
+/** The fiscal year asked for (by its name, `2026`), or the one that holds today. */
+async function fiscalYearOf(
+  deps: AiReportDeps,
+  name: string | undefined,
+): Promise<{ id: string; name: string; statementBasis: string | null }> {
+  const today = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+  }).format(new Date());
+  let query = deps
+    .connection()
+    .query.selectFrom('fiscalYears')
+    .select(['id', 'name', 'statementBasis']);
+  query = name
+    ? query.where('name', '=', name)
+    : query
+        .where('yearStartDate', '<=', today)
+        .where('yearEndDate', '>=', today);
+  const year = await query.executeTakeFirst<{
+    id: string;
+    name: string;
+    statementBasis: string | null;
+  }>();
+  if (!year)
+    throw new AiReportError(
+      'AI_REPORT_INPUT_INVALID',
+      name
+        ? `Không có năm tài chính "${name}".`
+        : 'Chưa có năm tài chính cho ngày hôm nay; hãy nêu `fiscalYear`.',
+      400,
+    );
+  return year;
+}
+
+/** The note as lists a model reads: the parts the accountant wrote, and each table with its lines and figures. */
+function noteAnswer(view: NoteView) {
+  return {
+    note: {
+      name: view.note.name,
+      form: view.note.form,
+      fiscalYear: view.note.yearName,
+      from: view.note.start,
+      to: view.note.end,
+      state: view.note.state === 'final' ? 'Đã chốt' : 'Đang lập',
+    },
+    texts: view.rows.flatMap((item) => {
+      const text = view.texts[String(item.row.order)];
+      return text ? [{ part: item.row.name ?? item.row.number, text }] : [];
+    }),
+    tables: view.tables.map((table) => ({
+      table: table.id,
+      title: table.title,
+      columns: table.columns,
+      lines: view.rows
+        .filter(
+          (item) =>
+            item.row.table === table.id &&
+            (item.row.type === 'tableRow' || item.row.type === 'tableTotal'),
+        )
+        .map((item) => ({
+          name: item.name ?? item.row.name,
+          values: item.cells.map((cell) => cell.value),
+        })),
+    })),
+    /** Totals of the note that do not agree with the statement. */
+    mismatches: view.checks,
+  };
+}
+
+const note = (
+  key: string,
+  tool: string,
+  basis: StatementBasis,
+): AiReportDefinition =>
+  define({
+    key,
+    tool,
+    framework: 'tt133',
+    basis,
+    input: z
+      .object({ fiscalYear: z.string().min(1).max(64).optional() })
+      .strict(),
+    run: async (deps, input) => {
+      await requireFramework(deps, 'tt133');
+      const year = await fiscalYearOf(deps, input.fiscalYear);
+      const actual = (year.statementBasis ?? 'goingConcern') as StatementBasis;
+      const form: NoteFormKey = noteFormOfBasis(basis).key;
+      if (actual !== basis)
+        throw new AiReportError(
+          'ACCOUNTING_REPORT_BASIS_MISMATCH',
+          `Năm tài chính ${year.name} lập bản thuyết minh ${noteFormOfBasis(actual).form}, không phải ${noteFormOfBasis(basis).form}.`,
+          400,
+        );
+      const saved = await deps
+        .connection()
+        .query.selectFrom('financialNotes')
+        .select(['id'])
+        .where('fiscalYear', '=', year.id)
+        .where('noteForm', '=', form)
+        .executeTakeFirst<{ id: string }>();
+      if (!saved)
+        throw new AiReportError(
+          'AI_REPORT_NOTE_MISSING',
+          `Chưa lập bản thuyết minh ${noteFormOfBasis(basis).form} của năm ${year.name}. Người dùng lập ở menu Kế toán, mục Thuyết minh báo cáo tài chính.`,
+          404,
+        );
+      return noteAnswer(await deps.note(saved.id));
     },
   });
 
@@ -425,6 +544,9 @@ export const AI_REPORTS: readonly AiReportDefinition[] = [
   tt133('tt133-b02', 'accounting_tt133_b02', 'b02'),
   tt133('tt133-b02sn', 'accounting_tt133_b02sn', 'b02sn'),
   tt133('tt133-b03', 'accounting_tt133_b03', 'b03'),
+  note('tt133-b09-dnn', 'accounting_tt133_b09_dnn', 'goingConcern'),
+  note('tt133-b09-dnnklt', 'accounting_tt133_b09_dnnklt', 'notGoingConcern'),
+  note('tt133-b09-dnsn', 'accounting_tt133_b09_dnsn', 'micro'),
   define({
     key: 'financial-statement',
     tool: 'accounting_financial_statement',

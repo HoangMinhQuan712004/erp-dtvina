@@ -466,6 +466,7 @@ const viVN: AppServerResource = {
       tt133b09dnsn: 'B09-DNSN Bản thuyết minh Báo cáo tài chính',
     },
     rows: {
+      noteItem: 'Chỉ tiêu',
       reversal: 'Bút toán đảo',
       noDimension: 'Không có giá trị',
       otherVoucher: 'Chứng từ khác',

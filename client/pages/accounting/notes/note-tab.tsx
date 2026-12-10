@@ -1,7 +1,9 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { useToaster } from '@nocobase/app-client';
+import { FileDownIcon } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
+import { useExcelExport } from '#components/excel/use-excel-export';
 import { ConfirmDialog } from '#components/overlay';
 import { PrintButton } from '#components/print/print-button';
 import type {
@@ -325,6 +327,7 @@ function NoteBody({
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const toaster = useToaster();
+  const exporter = useExcelExport();
   const id = String(page.bundle.record.id);
   const { view, failed, saving, write } = useNote(id);
   const [asking, setAsking] = useState<'finalize' | 'reopen'>();
@@ -378,7 +381,7 @@ function NoteBody({
             )}
           </span>
         </div>
-        <div className='flex items-center gap-2'>
+        <div className='flex flex-wrap items-center gap-2'>
           <span
             role='status'
             aria-live='polite'
@@ -390,6 +393,29 @@ function NoteBody({
                 ? t('accounting.financialNotes.saved')
                 : ''}
           </span>
+          <Button
+            type='button'
+            variant='secondary'
+            data-slot='note-export'
+            className='pointer-coarse:min-h-11'
+            onClick={() =>
+              void exporter.start(
+                'accounting/reports/export',
+                {
+                  report: `tt133${view.note.formKey}`,
+                  filters: { noteId: id },
+                  format: 'xlsx',
+                  ...(['vi-VN', 'en-US', 'zh-CN'].includes(language)
+                    ? { locale: language }
+                    : {}),
+                },
+                view.note.name,
+              )
+            }
+          >
+            <FileDownIcon aria-hidden />
+            {t('accounting.financialNotes.exportExcel')}
+          </Button>
           <PrintButton
             target={{
               kind: 'report',
@@ -514,6 +540,7 @@ function NoteBody({
         busy={busy}
         onConfirm={() => asking && void move(asking)}
       />
+      {exporter.dialog}
     </div>
   );
 }

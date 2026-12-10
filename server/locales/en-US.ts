@@ -471,6 +471,7 @@ const enUS = {
       tt133b09dnsn: 'B09-DNSN Notes to the financial statements',
     },
     rows: {
+      noteItem: 'Item',
       reversal: 'Reversal',
       noDimension: 'No value',
       otherVoucher: 'Other voucher',
