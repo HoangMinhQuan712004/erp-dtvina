@@ -322,3 +322,9 @@ Chưa làm (ghi thẳng): Excel và danh mục AI cho B09 (danh sách điều ph
 
 - Dòng thu khác, chi khác của phương pháp gián tiếp (TT99 mã 16, 17; TT133 mã 17, 18) lấy toàn bộ tiền của mã 06, 07 phương pháp trực tiếp, gồm cả tiền đã nằm trong lợi nhuận (711, 811) hoặc trong dòng vốn lưu động (138, 338…), nên tiền cuối kỳ không khớp bảng cân đối.
 - Sửa: nguồn `cashDirect` nhận tham số `indirect`, chỉ giữ phần chưa dòng nào tính; migration `202612101300_b03_indirect_other_flows` đặt tham số cho khuôn đã có. Test: `tests/server/accounting-cash-flow-methods.test.ts`.
+
+### 10.13 Deploy staging 54505759 (2026-12-10)
+
+- Sao lưu trước: `/srv/erp/staging/backups/2026-12-10_135448`. Smoke 9/9. Bản trước: `9961935e`.
+- Số năm chỉ lệch đúng hoá đơn smoke 3.750.000: B01 280 = 440 = 1.675.977.100; B03 mã 70 = B01 mã 110 = 1.033.544.000 ở cả hai phương pháp.
+- B01b, B02b, B03b quý IV đọc được trên staging; luỹ kế khớp số năm, B03b mã 62 = 0.
