@@ -5,13 +5,11 @@ import type {
 import {
   Calculator,
   ChartColumn,
-  Landmark,
-  Library,
-  PiggyBank,
-  Receipt,
   ShoppingBasket,
   ShoppingCart,
   Truck,
+  Undo2,
+  Wallet,
   Warehouse,
 } from 'lucide-react';
 
@@ -20,33 +18,62 @@ import type { Tone } from '#components/tone';
 import type { RouteNavigationItem } from '../routing/route-navigation.js';
 
 /**
- * Application change (docs/design/dieu-huong-phan-he.md): the subsystems of the menu, the one place that says which
- * subsystem and which group a business page belongs to. It names routes only: the route tree, the paths, the route ids and
- * the permissions are untouched, so the rail, the module sidebar, the flyout, the phone sheet, the breadcrumb and Ctrl+K all
- * rearrange from here (`organizeNavigation`).
+ * Application change (docs/design/quy-hoach-erp.md, quy-hoach-erp-dung.md): the five subsystems of the menu and the
+ * column of each, the one place that says where a business page shows. It names routes only: the route tree, the paths,
+ * the route ids and the permissions are untouched.
  *
- * Every page with a menu entry under a business module must be listed exactly once
- * (`tests/client/module-map.test.ts`). A page left out still shows, at the end of Tổng hợp, so it is never lost.
+ * A column is flat rows, then folding groups, as ERPNext's module sidebars. Every business page has exactly one owner
+ * subsystem (`page`, or `reportPages` for a report listed only on "Tất cả báo cáo"); it may also have entries in other
+ * subsystems (`also`, `view`). A page opened from a menu stays in that subsystem; opened any other way it shows in its
+ * owner (`#lib/subsystem`). `tests/client/module-map.test.ts` fails when a menu page has no owner or two.
  */
 export type ModuleKey =
-  | 'funds'
-  | 'purchasing'
-  | 'sales'
-  | 'stock'
-  | 'fixedAssets'
-  | 'tax'
-  | 'accounting'
-  | 'budget'
-  | 'reports'
-  | 'catalogs';
+  'accounting' | 'purchasing' | 'sales' | 'stock' | 'fixedAssets';
 
-export interface ModuleGroupDefinition {
+type Query = Readonly<Record<string, string>>;
+
+export interface PageRow {
+  readonly kind: 'page';
+  /** The route name the row opens. */
+  readonly page: string;
+  /** Another subsystem owns the page; this is a way in. */
+  readonly guest?: boolean;
+  /** A key of its own, for a row that opens a page already narrowed. */
+  readonly key?: string;
+  /** A translation key, when the row is not called by the page's name. */
+  readonly title?: string;
+  /** The query the row opens the page with. */
+  readonly query?: Query;
+  /** The part of the query that says the page on screen is this row's; the whole query by default. */
+  readonly match?: Query;
+  readonly icon?: AppClientRouteIcon;
+}
+
+/** One row over the tabs of a settings module: it opens the first tab the viewer may open. */
+export interface TabsRow {
+  readonly kind: 'tabs';
+  readonly key: string;
+  readonly title: string;
+  readonly tabs: readonly string[];
+}
+
+/** A caption above the rows that follow it inside a group. */
+export interface HeadingRow {
+  readonly kind: 'heading';
+  readonly title: string;
+}
+
+export type MenuRow = PageRow | TabsRow | HeadingRow;
+
+export interface GroupDefinition {
+  readonly kind: 'group';
   readonly key: string;
   /** Translation key. */
   readonly title: string;
-  /** Route names, in menu order. */
-  readonly pages: readonly string[];
+  readonly rows: readonly MenuRow[];
 }
+
+export type ColumnEntry = PageRow | TabsRow | GroupDefinition;
 
 export interface ModuleDefinition {
   readonly key: ModuleKey;
@@ -54,63 +81,183 @@ export interface ModuleDefinition {
   readonly title: string;
   readonly icon: AppClientRouteIcon;
   readonly tone: Tone;
-  /** The route name of the subsystem's own home page. */
+  /** The route name of the subsystem's own home page ("Tổng quan"). */
   readonly home: string;
-  /** A rail hairline above it: the shared catalogs stand apart from the work. */
-  readonly startGroup?: boolean;
-  readonly groups: readonly ModuleGroupDefinition[];
+  readonly column: readonly ColumnEntry[];
+  /** Reports it owns that have no row in the column: "Tất cả báo cáo" lists them. */
+  readonly reportPages?: readonly string[];
 }
+
+/** The page "Tất cả báo cáo", every subsystem's way to its reports. */
+export const ALL_REPORTS_ROUTE = 'reportsHome';
+
+/**
+ * The business pages shown with System settings' menu instead of a subsystem's, beside the settings page each belongs to
+ * (`settingsSidebar`).
+ */
+export const SETTINGS_REGION: Readonly<Record<string, readonly string[]>> = {
+  printAdmin: [
+    'accountingLetterHeads',
+    'accountingPrintHeadings',
+    'accountingTermsAndConditions',
+  ],
+  generalSystemSettings: ['accountingLanguages', 'accountingCountries'],
+};
 
 const words = (names: string): string[] => names.trim().split(/\s+/);
 /** The route names that start with `accounting`, written without it. */
 const acc = (names: string): string[] =>
   words(names).map((name) => `accounting${name}`);
 
-const documents = (pages: string[]): ModuleGroupDefinition => ({
-  key: 'documents',
-  title: 'moduleMap.groups.documents',
-  pages,
+const page = (name: string, title?: string): PageRow => ({
+  kind: 'page',
+  page: name,
+  ...(title ? { title } : {}),
 });
-const tools = (pages: string[]): ModuleGroupDefinition => ({
-  key: 'tools',
-  title: 'moduleMap.groups.tools',
-  pages,
+const also = (name: string): PageRow => ({
+  kind: 'page',
+  page: name,
+  guest: true,
 });
-const reports = (pages: string[]): ModuleGroupDefinition => ({
-  key: 'reports',
-  title: 'moduleMap.groups.reports',
-  pages,
+const pages = (names: readonly string[]): PageRow[] =>
+  names.map((name) => page(name));
+
+/** A page of any subsystem opened already narrowed, under a name of its own. */
+function view(
+  key: string,
+  name: string,
+  query: Query,
+  icon?: AppClientRouteIcon,
+): PageRow {
+  return {
+    kind: 'page',
+    page: name,
+    guest: true,
+    key,
+    title: `moduleMap.entries.${key}`,
+    query,
+    ...(icon ? { icon } : {}),
+  };
+}
+
+const heading = (key: string): HeadingRow => ({
+  kind: 'heading',
+  title: `moduleMap.headings.${key}`,
 });
-const catalogs = (pages: string[]): ModuleGroupDefinition => ({
-  key: 'catalogs',
-  title: 'moduleMap.groups.catalogs',
-  pages,
-});
-const group = (key: string, pages: string[]): ModuleGroupDefinition => ({
+const group = (key: string, rows: readonly MenuRow[]): GroupDefinition => ({
+  kind: 'group',
   key,
   title: `moduleMap.groups.${key}`,
-  pages,
+  rows,
 });
+
+function allReports(module: ModuleKey, category?: string): PageRow {
+  return {
+    kind: 'page',
+    page: ALL_REPORTS_ROUTE,
+    guest: true,
+    key: 'allReports',
+    title: 'moduleMap.entries.allReports',
+    icon: ChartColumn,
+    // Accounting owns the page: its address needs no word about the subsystem.
+    ...(module === 'accounting'
+      ? {}
+      : {
+          query: { module, ...(category ? { category } : {}) },
+          match: { module },
+        }),
+  };
+}
+
+/** A filter of a document list, as the list reads it from its address. */
+const filter = (field: string, op: string, value: unknown): string =>
+  JSON.stringify([{ field, op, value }]);
 
 export const MODULE_MAP: readonly ModuleDefinition[] = [
   {
-    key: 'funds',
-    title: 'moduleMap.funds',
-    icon: Landmark,
-    tone: 'cyan',
-    home: 'fundsHome',
-    groups: [
-      documents(
-        acc('PaymentEntries PaymentRequests BankTransactions BankGuarantees'),
-      ),
-      tools(acc('BankStatements BankReconciliation BankClearance')),
-      reports(acc('BankReconciliationStatement')),
-      catalogs(
-        acc(
-          'BankAccounts Banks ModeOfPayments BankTransactionRules BankAccountBalances BankAccountTypes BankAccountSubtypes',
+    key: 'accounting',
+    title: 'catalogs.modules.accounting.title',
+    icon: Calculator,
+    tone: 'green',
+    home: 'accounting',
+    column: [
+      page('accountingAccounts'),
+      also('salesInvoices'),
+      also('purchaseInvoices'),
+      page('accountingPaymentEntries'),
+      page('accountingJournalEntries'),
+      group('banking', [
+        ...pages(
+          acc(
+            'BankTransactions BankStatements BankReconciliation BankClearance PaymentRequests BankGuarantees BankReconciliationStatement',
+          ),
         ),
+        heading('catalogs'),
+        ...pages(
+          acc(
+            'BankAccounts Banks BankTransactionRules BankAccountTypes BankAccountSubtypes BankAccountBalances',
+          ),
+        ),
+      ]),
+      group('tax', [
+        ...pages(acc('VatReturn TaxStatement')),
+        heading('catalogs'),
+        ...pages(
+          acc(
+            'SalesTaxTemplates PurchaseTaxTemplates ItemTaxTemplates TaxCategories TaxRules',
+          ),
+        ),
+      ]),
+      group('general', [
+        ...pages(
+          acc(
+            'Reconciliation UnreconcilePayments AutoReconciliations AutoRepeats',
+          ),
+        ),
+        heading('periodEnd'),
+        // In the order the month is closed; closing the books is a settings page.
+        ...pages(acc('ProcessDeferred Revaluations PeriodClosings Closing')),
+      ]),
+      group(
+        'budget',
+        pages(acc('Budgets CostCenterAllocations BudgetVariance')),
       ),
+      group('reports', [
+        // The statements of both regimes are named; a company sees its own only (`accounting-framework-routes`).
+        ...pages(
+          acc(
+            'Tt99B01 Tt99B02 Tt99B03 Tt99B01Klt Tt99B02Klt Tt99B03Klt Tt133B01a Tt133B01b Tt133B01Klt Tt133B01Sn Tt133B02 Tt133B02Sn Tt133B03 FinancialNotes DayBook GeneralLedger TrialBalance',
+          ),
+        ),
+        allReports('accounting'),
+      ]),
+      group('setup', [
+        {
+          kind: 'tabs',
+          key: 'accountingSettings',
+          title: 'moduleMap.entries.accountingSettings',
+          tabs: acc(
+            'Company AccountsSettings ExchangeRates ChartLoader AutoEmail',
+          ),
+        },
+        page('accountingOpeningInvoices'),
+        heading('catalogs'),
+        ...pages(
+          acc(
+            'FiscalYears AccountingPeriods CostCenters Projects AccountingDimensions AccountingDimensionFilters AccountCategories FinanceBooks JournalEntryTemplates ModeOfPayments PaymentTerms PaymentTermsTemplates Currencies CurrencyExchanges FinancialReportTemplates',
+          ),
+        ),
+        heading('repair'),
+        ...pages(
+          acc(
+            'RepostAccountingLedgers RepostPaymentLedgers LedgerMerges SubmissionQueue',
+          ),
+        ),
+      ]),
     ],
+    reportPages: acc(
+      'BalanceSheet ProfitAndLoss CashFlow Ratios ReportRuns Tt99B01a Tt99B02a Tt99B03a Tt99B01b Tt99B02b Tt99B03b Tt133F01 AuditBooks AgingReceivable AgingPayable PartyLedger PartySummary GrossNet Profitability DimensionBalance',
+    ),
   },
   {
     key: 'purchasing',
@@ -118,10 +265,31 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
     icon: ShoppingBasket,
     tone: 'blue',
     home: 'purchasing',
-    groups: [
-      documents(['purchaseInvoices']),
-      reports(acc('AgingPayable')),
-      catalogs(words('purchasingSuppliers purchasingSupplierGroups')),
+    column: [
+      page('purchasingSuppliers'),
+      page('purchaseInvoices'),
+      view(
+        'purchaseReturns',
+        'purchaseInvoices',
+        { filter: filter('isReturn', 'eq', true) },
+        Undo2,
+      ),
+      group('items', [also('stockItems'), also('stockItemGroups')]),
+      group('reports', [
+        also('accountingAgingPayable'),
+        view('supplierLedger', 'accountingPartyLedger', {
+          partyType: 'supplier',
+        }),
+        view('supplierSummary', 'accountingPartySummary', {
+          partyType: 'supplier',
+        }),
+        allReports('purchasing', 'parties'),
+      ]),
+      group('setup', [
+        page('generalBuyingSettings'),
+        heading('catalogs'),
+        page('purchasingSupplierGroups'),
+      ]),
     ],
   },
   {
@@ -130,15 +298,45 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
     icon: ShoppingCart,
     tone: 'orange',
     home: 'sales',
-    groups: [
-      documents(['salesInvoices', ...acc('Dunnings Subscriptions')]),
-      tools(acc('ProcessSubscriptions')),
-      reports(acc('AgingReceivable')),
-      catalogs([
-        ...words(
-          'salesCustomers salesCustomerGroups salesItems salesItemGroups salesPriceLists salesTerritories salesMarketSegments salesIndustryTypes',
+    column: [
+      page('salesCustomers'),
+      page('salesInvoices'),
+      view(
+        'salesReturns',
+        'salesInvoices',
+        { filter: filter('isReturn', 'eq', true) },
+        Undo2,
+      ),
+      view(
+        'collections',
+        'accountingPaymentEntries',
+        { tab: 'receive', filter: filter('partyType', 'in', ['customer']) },
+        Wallet,
+      ),
+      page('accountingDunnings'),
+      group('items', pages(words('salesItems salesPriceLists'))),
+      group(
+        'subscriptions',
+        pages(acc('Subscriptions ProcessSubscriptions SubscriptionPlans')),
+      ),
+      group('reports', [
+        also('accountingAgingReceivable'),
+        view('customerLedger', 'accountingPartyLedger', {
+          partyType: 'customer',
+        }),
+        view('customerSummary', 'accountingPartySummary', {
+          partyType: 'customer',
+        }),
+        allReports('sales', 'parties'),
+      ]),
+      group('setup', [
+        page('generalSellingSettings'),
+        heading('catalogs'),
+        ...pages(
+          words(
+            'salesCustomerGroups salesItemGroups salesTerritories salesMarketSegments salesIndustryTypes accountingDunningTypes',
+          ),
         ),
-        ...acc('SubscriptionPlans DunningTypes'),
       ]),
     ],
   },
@@ -148,12 +346,14 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
     icon: Warehouse,
     tone: 'teal',
     home: 'stock',
-    groups: [
-      catalogs(
-        words(
-          'stockItems stockItemGroups stockWarehouses stockUoms stockUomCategories',
-        ),
-      ),
+    column: [
+      page('stockItems'),
+      page('stockWarehouses'),
+      group('setup', [
+        page('generalStockSettings'),
+        heading('catalogs'),
+        ...pages(words('stockItemGroups stockUoms stockUomCategories')),
+      ]),
     ],
   },
   {
@@ -162,144 +362,94 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
     icon: Truck,
     tone: 'violet',
     home: 'fixedAssetsHome',
-    groups: [
-      documents(
-        acc(
-          'Assets AssetMovements AssetValueAdjustments AssetRepairs AssetCapitalizations AssetShifts AssetMaintenances MaintenanceLogs',
-        ),
-      ),
-      reports(acc('AssetRegister AssetDepreciationLedger AssetBalances')),
-      catalogs(
-        acc('AssetCategories Locations AssetShiftFactors MaintenanceTeams'),
-      ),
-    ],
-  },
-  {
-    key: 'tax',
-    title: 'moduleMap.tax',
-    icon: Receipt,
-    tone: 'rose',
-    home: 'taxHome',
-    groups: [
-      reports(acc('VatReturn TaxStatement')),
-      catalogs(
-        acc(
-          'SalesTaxTemplates PurchaseTaxTemplates ItemTaxTemplates TaxCategories TaxRules',
-        ),
-      ),
-    ],
-  },
-  {
-    key: 'accounting',
-    title: 'catalogs.modules.accounting.title',
-    icon: Calculator,
-    tone: 'green',
-    home: 'accounting',
-    groups: [
-      documents(
-        acc('JournalEntries Revaluations PeriodClosings OpeningInvoices'),
-      ),
-      tools(
-        acc(
-          'Reconciliation UnreconcilePayments AutoReconciliations ProcessDeferred AutoRepeats CostCenterAllocations RepostAccountingLedgers RepostPaymentLedgers LedgerMerges',
-        ),
-      ),
-      catalogs(
-        acc(
-          'Accounts AccountCategories CostCenters FiscalYears AccountingPeriods AccountingDimensions AccountingDimensionFilters Projects JournalEntryTemplates',
-        ),
-      ),
-    ],
-  },
-  {
-    key: 'budget',
-    title: 'moduleMap.budget',
-    icon: PiggyBank,
-    tone: 'amber',
-    home: 'budgetingHome',
-    groups: [documents(acc('Budgets')), reports(acc('BudgetVariance'))],
-  },
-  {
-    key: 'reports',
-    title: 'moduleMap.reports',
-    icon: ChartColumn,
-    tone: 'magenta',
-    home: 'reportsHome',
-    groups: [
+    column: [
+      ...pages(acc('Assets AssetMovements AssetShifts')),
       group(
-        'financial',
-        acc(
-          'BalanceSheet ProfitAndLoss CashFlow FinancialNotes Ratios ReportRuns',
-        ),
+        'valueChanges',
+        pages(acc('AssetValueAdjustments AssetCapitalizations')),
       ),
       group(
-        'tt99',
-        acc('Tt99B01 Tt99B02 Tt99B03 Tt99B01Klt Tt99B02Klt Tt99B03Klt'),
-      ),
-      group(
-        'tt99Interim',
-        acc('Tt99B01a Tt99B02a Tt99B03a Tt99B01b Tt99B02b Tt99B03b'),
-      ),
-      group(
-        'tt133',
-        acc(
-          'Tt133B01a Tt133B01b Tt133B01Klt Tt133B01Sn Tt133B02 Tt133B02Sn Tt133B03 Tt133F01',
+        'maintenance',
+        pages(
+          acc(
+            'AssetMaintenances MaintenanceLogs AssetRepairs MaintenanceTeams',
+          ),
         ),
       ),
-      group('books', acc('GeneralLedger TrialBalance DayBook AuditBooks')),
-      group('parties', acc('PartyLedger PartySummary')),
-      group('analysis', acc('GrossNet Profitability DimensionBalance')),
-      group('reportSetup', acc('FinancialReportTemplates')),
-    ],
-  },
-  {
-    key: 'catalogs',
-    title: 'moduleMap.catalogs',
-    icon: Library,
-    tone: 'lime',
-    home: 'catalogsHome',
-    startGroup: true,
-    groups: [
-      group('currency', acc('Currencies CurrencyExchanges FinanceBooks')),
-      group('payment', acc('PaymentTerms PaymentTermsTemplates')),
-      group(
-        'locale',
-        acc('TermsAndConditions LetterHeads PrintHeadings Languages Countries'),
-      ),
+      group('reports', [
+        ...pages(acc('AssetRegister AssetDepreciationLedger AssetBalances')),
+        allReports('fixedAssets', 'assets'),
+      ]),
+      group('setup', pages(acc('AssetCategories Locations AssetShiftFactors'))),
     ],
   },
 ];
 
-/** The subsystem a page belongs to, by route name; a subsystem's home belongs to it too. */
+export function moduleByKey(key: ModuleKey): ModuleDefinition {
+  return MODULE_MAP.find((module) => module.key === key)!;
+}
+
+const rowsOf = (module: ModuleDefinition): (PageRow | TabsRow)[] =>
+  module.column
+    .flatMap((entry) => (entry.kind === 'group' ? entry.rows : [entry]))
+    .filter((row): row is PageRow | TabsRow => row.kind !== 'heading');
+
+/** The pages a subsystem owns, home excluded. */
+export function ownedPages(module: ModuleDefinition): string[] {
+  return [
+    ...rowsOf(module).flatMap((row) =>
+      row.kind === 'tabs' ? row.tabs : row.guest ? [] : [row.page],
+    ),
+    ...(module.reportPages ?? []),
+  ];
+}
+
+/** The owner of a page, by route name; a subsystem's home belongs to it, "Tất cả báo cáo" to Accounting. */
 export const MODULE_OF_ROUTE: ReadonlyMap<string, ModuleDefinition> = new Map(
   MODULE_MAP.flatMap((module) =>
-    [module.home, ...module.groups.flatMap((item) => item.pages)].map(
-      (name) => [name, module] as const,
-    ),
+    [
+      module.home,
+      ...ownedPages(module),
+      ...(module.key === 'accounting' ? [ALL_REPORTS_ROUTE] : []),
+    ].map((name) => [name, module] as const),
   ),
 );
 
+/** Whether a subsystem may show a page: it owns it or has a way in to it. */
+export function offersPage(key: ModuleKey, name: string): boolean {
+  const module = moduleByKey(key);
+  return (
+    module.home === name ||
+    ownedPages(module).includes(name) ||
+    rowsOf(module).some((row) => row.kind === 'page' && row.page === name)
+  );
+}
+
+/** The page of the menu a matched route trail is on (a record's drawer is on its list's page). */
+export function pageOfTrail(names: readonly string[]): string | undefined {
+  for (let index = names.length - 1; index >= 0; index -= 1)
+    if (MODULE_OF_ROUTE.has(names[index])) return names[index];
+  return undefined;
+}
+
+/** Whether a matched route trail is one of the pages listed in System settings' menu (`SETTINGS_REGION`). */
+export function inSettingsRegion(names: readonly string[]): boolean {
+  const region = Object.values(SETTINGS_REGION).flat();
+  return names.some((name) => region.includes(name));
+}
+
 /**
- * The subsystem of a matched route trail, given its route names from the root down; `undefined` outside the business
- * modules. The URL does not say it: `/accounting/payment-entries` belongs to Quỹ và ngân hàng.
+ * The owner subsystem of a matched route trail, given its route names from the root down; `undefined` outside the
+ * business modules. The URL does not say it: `/settings/general/selling` belongs to Bán hàng.
  */
 export function moduleOfTrail(
   names: readonly string[],
 ): ModuleDefinition | undefined {
-  const root = MODULE_OF_ROUTE.get(names[0] ?? '');
-  if (!root || root.home !== names[0]) return undefined;
-  for (let index = names.length - 1; index > 0; index -= 1) {
-    const found = MODULE_OF_ROUTE.get(names[index]);
-    if (found) return found;
-  }
-  return root;
+  // The pages of System settings' menu live under the Accounting module's address.
+  if (inSettingsRegion(names)) return undefined;
+  const name = pageOfTrail(names);
+  return name === undefined ? undefined : MODULE_OF_ROUTE.get(name);
 }
-
-/** Where a page the map does not name goes. */
-const FALLBACK: ModuleKey = 'accounting';
-
-/** The "Danh mục" group starts closed once it is longer than this. */
-const OPEN_CATALOGS = 5;
 
 /** The prefix of the synthetic routes the menu builds for subsystems and groups; they are not pages. */
 const MENU_PATH = '/-menu';
@@ -322,82 +472,198 @@ function menuRoute(
   };
 }
 
-/** Every page below an item, in menu order. */
-function pagesBelow(item: RouteNavigationItem): RouteNavigationItem[] {
-  return item.children.flatMap((child) =>
-    child.route.componentLoader ? [child] : pagesBelow(child),
-  );
+type PageIndex = ReadonlyMap<string, AppClientRegisteredRoute>;
+
+/** One row as a menu item, or nothing when the viewer may not open its page. */
+function rowItem(
+  module: ModuleDefinition,
+  row: PageRow | TabsRow,
+  index: PageIndex,
+): RouteNavigationItem | undefined {
+  if (row.kind === 'tabs') {
+    const open = row.tabs.flatMap((name) => index.get(name) ?? []);
+    const target = open[0];
+    if (!target) return undefined;
+    return {
+      route: {
+        ...target,
+        id: `menu:${module.key}:${row.key}`,
+        navigation: { ...target.navigation, title: row.title },
+      },
+      children: [],
+      subsystem: module.key,
+      pages: row.tabs,
+    };
+  }
+  const target = index.get(row.page);
+  if (!target) return undefined;
+  const base = {
+    children: [],
+    subsystem: module.key,
+    pages: [row.page],
+    ...(row.query ? { match: row.match ?? row.query } : {}),
+  };
+  if (!row.guest && !row.title && !row.query) return { ...base, route: target };
+  const search = row.query ? `?${new URLSearchParams(row.query)}` : '';
+  return {
+    ...base,
+    route: {
+      ...target,
+      // A way in has a key of its own, so only the column on screen marks it.
+      id: row.guest ? `menu:${module.key}:${row.key ?? row.page}` : target.id,
+      path: `${target.path}${search}`,
+      navigation: {
+        ...target.navigation,
+        title: row.title ?? target.navigation?.title ?? '',
+        ...(row.icon ? { icon: row.icon } : {}),
+      },
+    },
+  };
+}
+
+/** The rows of a group the viewer may open; a caption moves to the first of its rows that is left. */
+function groupItems(
+  module: ModuleDefinition,
+  rows: readonly MenuRow[],
+  index: PageIndex,
+): RouteNavigationItem[] {
+  const items: RouteNavigationItem[] = [];
+  let caption: string | undefined;
+  for (const row of rows) {
+    if (row.kind === 'heading') {
+      caption = row.title;
+      continue;
+    }
+    const item = rowItem(module, row, index);
+    if (!item) continue;
+    items.push(caption ? { ...item, heading: caption } : item);
+    caption = undefined;
+  }
+  return items;
+}
+
+function moduleItem(
+  module: ModuleDefinition,
+  home: AppClientRegisteredRoute | undefined,
+  base: AppClientRegisteredRoute,
+  children: readonly RouteNavigationItem[],
+): RouteNavigationItem {
+  const own = home ?? menuRoute(base, module.key, module.title);
+  return {
+    route: {
+      ...own,
+      navigation: {
+        ...own.navigation,
+        title: module.title,
+        icon: module.icon,
+        // The framework's navigation type has no tone (`#lib/module-tone`); the field travels with the object.
+        ...({ tone: module.tone } as object),
+      },
+    },
+    children,
+    subsystem: module.key,
+  };
 }
 
 /**
- * The application's business modules, as the permission-filtered route tree gives them, rearranged into the subsystems
- * of `MODULE_MAP`. A subsystem with no page the viewer may open is left out, a group likewise.
+ * The columns of the five subsystems from the pages the viewer may open (`index`, by route name; `homes` the same for the
+ * subsystems' homes). A subsystem with none of its own pages is left out, so is an empty group; a group left with one
+ * page shows that page in its place.
  */
 export function arrangeModules(
-  roots: readonly RouteNavigationItem[],
+  index: PageIndex,
+  base: AppClientRegisteredRoute,
 ): RouteNavigationItem[] {
-  const base = roots[0]?.route;
-  if (!base) return [];
-  const pages = new Map(
-    roots.flatMap(pagesBelow).map((item) => [item.route.name, item]),
-  );
-  const homes = new Map(roots.map((item) => [item.route.name, item.route]));
-  const unmapped = [...pages.values()].filter(
-    (item) => !MODULE_OF_ROUTE.has(item.route.name),
+  return MODULE_MAP.flatMap((module): RouteNavigationItem[] => {
+    if (!ownedPages(module).some((name) => index.has(name))) return [];
+    let grouped = false;
+    const children = module.column.flatMap((entry): RouteNavigationItem[] => {
+      if (entry.kind !== 'group') {
+        const item = rowItem(module, entry, index);
+        return item ? [item] : [];
+      }
+      const items = groupItems(module, entry.rows, index);
+      if (items.length === 0) return [];
+      if (items.length === 1) return [{ ...items[0], heading: undefined }];
+      // A line sets the groups apart from the daily rows, and the setup apart from the work.
+      const startGroup = !grouped || entry.key === 'setup';
+      grouped = true;
+      return [
+        {
+          route: menuRoute(base, `${module.key}-${entry.key}`, entry.title),
+          children: items,
+          collapsedByDefault: true,
+          subsystem: module.key,
+          startGroup,
+        },
+      ];
+    });
+    return [moduleItem(module, index.get(module.home), base, children)];
+  });
+}
+
+/**
+ * Every page once, under its owner, grouped as the column groups them: what Ctrl+K and the role editor list. No way in,
+ * no narrowed entry and no settings page (System settings lists those).
+ */
+export function arrangeCatalog(
+  index: PageIndex,
+  base: AppClientRegisteredRoute,
+  settingsPages: ReadonlySet<string>,
+): RouteNavigationItem[] {
+  const placed = new Set<string>();
+  const leaf = (name: string): RouteNavigationItem[] => {
+    const route = index.get(name);
+    if (!route || settingsPages.has(name) || placed.has(name)) return [];
+    placed.add(name);
+    return [{ route, children: [] }];
+  };
+  const owned = new Set(MODULE_MAP.flatMap(ownedPages));
+  const region = Object.values(SETTINGS_REGION).flat();
+  const unmapped = [...index.keys()].filter(
+    (name) =>
+      !owned.has(name) &&
+      !region.includes(name) &&
+      !MODULE_MAP.some((module) => module.home === name) &&
+      name !== ALL_REPORTS_ROUTE,
   );
   return MODULE_MAP.flatMap((module): RouteNavigationItem[] => {
-    const groups = module.groups
-      .map((definition) => ({
-        definition,
-        items: [
-          ...definition.pages.flatMap((name) => pages.get(name) ?? []),
-          ...(module.key === FALLBACK && definition.key === 'tools'
-            ? unmapped
-            : []),
-        ],
-      }))
-      .filter((entry) => entry.items.length > 0);
-    if (groups.length === 0) return [];
-    // A subsystem that is only catalogs (Kho) is a flat list with no heading.
-    const flat =
-      module.groups.length === 1 && module.groups[0]?.key === 'catalogs';
-    const children = flat
-      ? groups[0].items
-      : groups.map(({ definition, items }, index): RouteNavigationItem => {
-          const route = menuRoute(
-            base,
-            `${module.key}-${definition.key}`,
-            definition.title,
-          );
-          // "Chứng từ" is a heading, always open; the others fold.
-          if (definition.key === 'documents')
-            return { route, children: items, section: true };
-          return {
-            route,
-            children: items,
-            collapsedByDefault:
-              module.key === 'reports'
-                ? index > 0
-                : definition.key === 'catalogs' && items.length > OPEN_CATALOGS,
-          };
-        });
-    const home = homes.get(module.home);
-    const own = home ?? menuRoute(base, module.key, module.title);
-    return [
-      {
-        route: {
-          ...own,
-          navigation: {
-            ...own.navigation,
-            title: module.title,
-            icon: module.icon,
-            // The framework's navigation type has no tone (`#lib/module-tone`); the field travels with the object.
-            ...({ tone: module.tone } as object),
-          },
-        },
-        children,
-        startGroup: module.startGroup,
-      },
-    ];
+    const folder = (
+      key: string,
+      title: string,
+      names: readonly string[],
+    ): RouteNavigationItem[] => {
+      const items = names.flatMap(leaf);
+      return items.length
+        ? [
+            {
+              route: menuRoute(base, `${module.key}-${key}`, title),
+              children: items,
+            },
+          ]
+        : [];
+    };
+    const children = module.column.flatMap((entry) => {
+      if (entry.kind === 'tabs') return entry.tabs.flatMap(leaf);
+      if (entry.kind === 'page') return entry.guest ? [] : leaf(entry.page);
+      const names = entry.rows.flatMap((row) => {
+        if (row.kind === 'tabs') return [...row.tabs];
+        return row.kind === 'page' && !row.guest ? [row.page] : [];
+      });
+      if (entry.key === 'reports')
+        names.push(
+          ...(module.reportPages ?? []),
+          ...(module.key === 'accounting' ? [ALL_REPORTS_ROUTE] : []),
+        );
+      return folder(entry.key, entry.title, names);
+    });
+    if (module.key === 'accounting')
+      children.push(
+        ...folder('locale', 'moduleMap.groups.locale', region),
+        ...folder('other', 'moduleMap.groups.other', unmapped),
+      );
+    return children.length
+      ? [moduleItem(module, index.get(module.home), base, children)]
+      : [];
   });
 }

@@ -7,7 +7,7 @@ const kindLabels = (receive: string, pay: string, transfer: string) => ({
 });
 
 export const messages = {
-  title: 'Chứng từ thanh toán',
+  title: 'Thu, chi tiền',
   description:
     'Thu tiền khách, chi tiền nhà cung cấp và chuyển tiền giữa các tài khoản. Duyệt thì ghi sổ.',
   new: 'Lập chứng từ thanh toán',
@@ -274,7 +274,7 @@ export const messages = {
 };
 
 export const reconciliation = {
-  title: 'Đối trừ công nợ',
+  title: 'Đối trừ chứng từ',
   partyType: 'Loại đối tượng',
   partyTypes: { customer: 'Khách hàng', supplier: 'Nhà cung cấp' },
   party: 'Đối tượng',

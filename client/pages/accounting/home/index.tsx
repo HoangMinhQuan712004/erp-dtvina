@@ -36,6 +36,7 @@ import {
 } from '../../catalogs/module-home.js';
 import type { CatalogModule } from '../../catalogs/modules.js';
 import { INVOICE_KINDS } from '../invoices/kinds.js';
+import { ModuleEntries } from '../../subsystem-home/entries.js';
 import { ModuleProcess } from '../../subsystem-home/parts.js';
 import { AccountingStats } from './stats.js';
 import { useRoutePaths } from './use-route-paths.js';
@@ -468,6 +469,7 @@ export function AccountingHome({
             <Recent types={recentTypes} module={module} />
           ) : null}
         </div>
+        <ModuleEntries module='accounting' />
       </div>
     </PageContainer>
   );

@@ -60,18 +60,6 @@ export const MODULE_PROCESSES: Partial<
       [{ route: 'accountingPaymentEntries', label: step('pay') }],
     ],
   ],
-  funds: [
-    [
-      [{ route: 'accountingBankStatements', label: step('importStatement') }],
-      [{ route: 'accountingBankTransactions' }],
-      [RECONCILE],
-      [{ route: 'accountingBankReconciliationStatement' }],
-    ],
-    [
-      [{ route: 'accountingPaymentEntries', label: step('receiveAndPay') }],
-      [RECONCILE],
-    ],
-  ],
   fixedAssets: [
     [
       [{ route: 'accountingAssetCapitalizations' }],
@@ -88,12 +76,6 @@ export const MODULE_PROCESSES: Partial<
       [ASSET],
       [{ route: 'accountingAssetMaintenances' }],
       [{ route: 'accountingMaintenanceLogs' }],
-    ],
-  ],
-  tax: [
-    [
-      [SALES_INVOICE, PURCHASE_INVOICE],
-      [{ route: 'accountingTaxStatement' }, { route: 'accountingVatReturn' }],
     ],
   ],
   accounting: [
@@ -116,9 +98,16 @@ export const MODULE_PROCESSES: Partial<
       ],
     ],
     [[{ route: 'accountingClosing', label: step('lockBooks') }]],
-  ],
-  budget: [
-    [[{ route: 'accountingBudgets' }], [{ route: 'accountingBudgetVariance' }]],
+    [
+      [{ route: 'accountingBankStatements', label: step('importStatement') }],
+      [{ route: 'accountingBankTransactions' }],
+      [RECONCILE],
+      [{ route: 'accountingBankReconciliationStatement' }],
+    ],
+    [
+      [{ route: 'accountingPaymentEntries', label: step('receiveAndPay') }],
+      [RECONCILE],
+    ],
   ],
 };
 

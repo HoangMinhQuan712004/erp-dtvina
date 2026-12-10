@@ -7,6 +7,7 @@ import {
   memo,
   useMemo,
   useState,
+  type MouseEvent,
   type ReactElement,
   type ReactNode,
 } from 'react';
@@ -27,18 +28,23 @@ import {
   type FlyoutCellProps,
 } from '#hooks/use-module-flyout';
 import { declaredTone, SHELL_PAGE_TONES } from '#lib/module-tone';
+import { openState } from '#lib/subsystem';
 
 import {
   routeKey,
   type RouteNavigationItem,
 } from '../../routing/route-navigation.js';
 import { containsSelection, railTarget } from '../module-navigation.js';
+import { useModuleDrawer } from './app-sidebar.js';
 
 /**
  * Application change: the first tier of the two-tier shell (docs/design/sidebar.md). From the top: the application's
- * mark (home), the inbox, a hairline, then System settings first, where Frappe's desk keeps its Setup module, and one
- * icon per module or top-level page. The account menu sits at the header's right (`HeaderActions`). Every icon names
+ * mark (home), search, the inbox, the top-level pages (Home), a hairline, the subsystems, and System settings at the
+ * bottom (docs/design/quy-hoach-erp.md). The account menu sits at the header's right (`HeaderActions`). Every icon names
  * itself in a tooltip and to assistive technology.
+ *
+ * A cell other than the one on screen opens its panel on hover (L10). Where the module sidebar is not docked, a tap
+ * opens that cell's column in the drawer.
  *
  * Application change (phase 6l, docs/design/sidebar.md "Tìm kiếm chung"): a search button under the mark opens the
  * command palette, the same as Ctrl+K. It shows when the rail sits inside `CommandPaletteProvider` (the App layout); a
@@ -63,7 +69,7 @@ export function ModuleRail({
     readonly selectedKey: string | undefined;
   };
   readonly rail: readonly RouteNavigationItem[];
-  /** System settings: the first icon under the hairline, where Frappe's desk keeps its Setup module. */
+  /** System settings: the icon at the bottom. */
   readonly settings?: readonly RouteNavigationItem[];
   readonly selectedKey: string | undefined;
   /** The inbox page, when the application registers one, with what waits there. */
@@ -76,7 +82,9 @@ export function ModuleRail({
   const { t } = useTranslation();
   const search = useCommandPalette();
   const unreadText = capCount(inbox?.unread ?? 0);
-  const flyout = useModuleFlyout();
+  const drawer = useModuleDrawer();
+  const openDrawer = drawer.docked ? undefined : drawer.openFor;
+  const flyout = useModuleFlyout(openDrawer);
   // The same array across renders, so a drawn panel is not drawn again (`FlyoutContent`).
   const categories = useMemo(
     () =>
@@ -93,7 +101,12 @@ export function ModuleRail({
       })),
       ...rail.map((item) => ({ item, groups: item.children, selectedKey })),
     ]
-      .filter((panel) => panel.groups.length > 0)
+      // The cell on screen has its column beside it already.
+      .filter(
+        (panel) =>
+          panel.groups.length > 0 &&
+          !containsSelection(panel.item, selectedKey),
+      )
       .map((panel) => [routeKey(panel.item.route), panel] as const),
   );
   const entry = (item: RouteNavigationItem) => (
@@ -104,8 +117,15 @@ export function ModuleRail({
         panels.has(routeKey(item.route)) ? flyout.cellProps : undefined
       }
       expanded={flyout.open?.key === routeKey(item.route)}
+      onOpenColumn={
+        item.children.length > 0 && containsSelection(item, selectedKey)
+          ? openDrawer
+          : undefined
+      }
     />
   );
+  const pages = rail.filter((item) => !item.subsystem);
+  const subsystems = rail.filter((item) => item.subsystem);
   return (
     <div data-slot='app-rail' className='app-rail'>
       <div className='app-rail-top'>
@@ -133,23 +153,25 @@ export function ModuleRail({
           >
             <Inbox aria-hidden />
           </RailLink>
-          <div aria-hidden className='app-rail-divider' />
         </>
       ) : null}
       <nav
         aria-label={t('navigation.modules', { defaultValue: 'Modules' })}
         className='app-rail-list'
       >
-        {settings.map((item) => (
+        {pages.map((item) => (
           <Fragment key={routeKey(item.route)}>{entry(item)}</Fragment>
         ))}
-        {rail.map((item) => (
-          <Fragment key={routeKey(item.route)}>
-            {item.startGroup ? (
-              <div aria-hidden className='app-rail-divider' />
-            ) : null}
+        {subsystems.length > 0 ? (
+          <div aria-hidden className='app-rail-divider' />
+        ) : null}
+        {subsystems.map((item) => (
+          <Fragment key={routeKey(item.route)}>{entry(item)}</Fragment>
+        ))}
+        {settings.map((item) => (
+          <div key={routeKey(item.route)} className='mt-auto'>
             {entry(item)}
-          </Fragment>
+          </div>
         ))}
       </nav>
       {/* Keyed by cell, so the panel prepared hidden is the one that shows. */}
@@ -230,8 +252,11 @@ export const RailEntry = memo(function RailEntry({
   side = 'right',
   flyoutCell,
   expanded = false,
+  onOpenColumn,
 }: {
   readonly item: RouteNavigationItem;
+  /** Opens the cell's column in the drawer instead of navigating, for the module on screen. */
+  readonly onOpenColumn?: (key: string) => void;
   readonly selectedKey: string | undefined;
   /** The rail's panel handlers, for a cell that opens one. */
   readonly flyoutCell?: (key: string) => FlyoutCellHandlers;
@@ -255,7 +280,16 @@ export const RailEntry = memo(function RailEntry({
           : undefined
       }
       label={label}
+      onClick={
+        onOpenColumn
+          ? (event) => {
+              event.preventDefault();
+              onOpenColumn(routeKey(item.route));
+            }
+          : undefined
+      }
       side={side}
+      state={item.subsystem ? openState(item.subsystem) : undefined}
       tone={declaredTone(item.route)}
       to={target.path}
     >
@@ -278,7 +312,9 @@ function RailLink({
   current = false,
   dot = false,
   label,
+  onClick,
   side = 'right',
+  state,
   tone,
   to,
 }: {
@@ -291,26 +327,28 @@ function RailLink({
   readonly current?: boolean;
   readonly dot?: boolean;
   readonly label: string;
+  readonly onClick?: (event: MouseEvent<HTMLAnchorElement>) => void;
   readonly side?: 'right' | 'bottom';
+  readonly state?: unknown;
   /** The entry's identity tone, drawn only while it is the open module (`data-active`). */
   readonly tone?: Tone;
   readonly to: string;
 }): ReactElement {
   // The panel names itself, so a pointer gets no tooltip over it; keyboard focus opens no panel and gets the name.
   const [focused, setFocused] = useState(false);
+  const [hinted, setHinted] = useState(false);
   return (
+    // Always controlled: a cell gains and loses its panel as the module on screen changes.
     <Tooltip
-      {...(cell
-        ? {
-            open: focused && !cell['aria-expanded'],
-            onOpenChange: () => {},
-          }
-        : {})}
+      open={cell ? focused && !cell['aria-expanded'] : hinted}
+      onOpenChange={setHinted}
     >
       <TooltipTrigger
         render={
           <Link
             {...cell}
+            {...(onClick ? { onClick } : {})}
+            state={state}
             onBlur={() => setFocused(false)}
             onFocus={(event) =>
               setFocused(isKeyboardFocus(event.currentTarget))

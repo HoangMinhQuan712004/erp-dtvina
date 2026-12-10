@@ -1,5 +1,6 @@
-// docs/design/dieu-huong-phan-he.md: every business page of the menu belongs to exactly one subsystem and group. A page
-// added to the routes and forgotten in `#lib/module-map` fails here.
+// docs/design/quy-hoach-erp.md: five subsystems, each page with exactly one owner, ways in elsewhere, and the subsystem
+// on screen being where the page was opened from. A page added to the routes and forgotten in `#lib/module-map` fails
+// here.
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import {
   defineAppRuntime,
@@ -7,12 +8,30 @@ import {
 } from '@nocobase/app-client/runtime';
 import { describe, expect, it } from 'vitest';
 
-import { MODULE_MAP, moduleOfTrail } from '../../client/lib/module-map.js';
+import { palettePages } from '../../client/components/command-palette-model.js';
+import {
+  MODULE_MAP,
+  moduleOfTrail,
+  ownedPages,
+  SETTINGS_REGION,
+} from '../../client/lib/module-map.js';
 import { BUSINESS_MODULES } from '../../client/lib/navigation-transform.js';
+import {
+  openState,
+  resolveSubsystem,
+  selectedRow,
+} from '../../client/lib/subsystem.js';
+import {
+  settingsSidebar,
+  splitShellNavigation,
+} from '../../client/layouts/module-navigation.js';
+import { REPORT_CATEGORIES } from '../../client/pages/subsystem-home/report-categories.js';
 import { createApplicationRoutes } from '../../client/routes.js';
 import appRuntime from '../../client/runtime.js';
 import {
+  buildPageNavigation,
   buildRouteNavigation,
+  buildSettingsCatalog,
   routeKey,
   type RouteNavigationItem,
 } from '../../client/routing/route-navigation.js';
@@ -27,68 +46,232 @@ const runtime = await resolveAppRuntime(
   }),
 );
 
-const menuPages = (route: AppClientRegisteredRoute): string[] =>
-  (route.children ?? []).flatMap((child) => [
-    ...(child.navigation && child.componentLoader ? [child.name] : []),
-    ...menuPages(child),
-  ]);
+const flatten = (
+  routes: readonly AppClientRegisteredRoute[],
+): AppClientRegisteredRoute[] =>
+  routes.flatMap((route) => [route, ...flatten(route.children ?? [])]);
+const allRoutes = flatten(runtime.routes);
+const byName = (name: string) =>
+  allRoutes.find((route) => route.name === name)!;
+
+/** The pages the four route groups put in a menu. */
 const businessPages = runtime.routes
   .filter((route) => BUSINESS_MODULES.includes(route.name))
-  .flatMap(menuPages);
-const mapped = MODULE_MAP.flatMap((module) =>
-  module.groups.flatMap((group) => group.pages),
-);
-const names = (items: readonly RouteNavigationItem[]): string[] =>
-  items.flatMap((item) => [
-    ...(item.route.componentLoader ? [item.route.name] : []),
-    ...names(item.children),
-  ]);
+  .flatMap((route) => flatten(route.children ?? []))
+  .filter((route) => route.navigation && route.componentLoader)
+  .map((route) => route.name);
+const owned = MODULE_MAP.flatMap(ownedPages);
+const region = Object.values(SETTINGS_REGION).flat();
+
+const leaves = (item: RouteNavigationItem): RouteNavigationItem[] =>
+  item.children.length ? item.children.flatMap(leaves) : [item];
 const navigation = buildRouteNavigation(runtime.routes, new Set());
-const subsystems = navigation.filter((item) =>
-  MODULE_MAP.some((module) => module.title === item.route.navigation?.title),
-);
+const subsystems = navigation.filter((item) => item.subsystem);
+const column = (key: string) =>
+  subsystems.find((item) => item.subsystem === key)!;
+const row = (key: string, title: string) =>
+  leaves(column(key)).find((item) => item.route.navigation?.title === title)!;
+const deny = (names: readonly string[]) =>
+  new Set(
+    allRoutes.filter((route) => names.includes(route.name)).map(routeKey),
+  );
 
 describe('the subsystem map', () => {
-  it('names every business page of the menu exactly once, and no other', () => {
+  it('gives every page exactly one owner', () => {
+    const twice = owned.filter((name, index) => owned.indexOf(name) !== index);
+    expect(twice).toEqual([]);
+    expect(owned.filter((name) => !byName(name))).toEqual([]);
     expect(businessPages.length).toBeGreaterThan(100);
-    expect([...mapped].sort()).toEqual([...businessPages].sort());
+    expect(
+      businessPages.filter(
+        (name) => !owned.includes(name) && !region.includes(name),
+      ),
+    ).toEqual([]);
   });
 
-  it('shows the ten subsystems in order, each page once', () => {
-    expect(subsystems.map((item) => item.route.navigation?.title)).toEqual(
-      MODULE_MAP.map((module) => module.title),
+  it('shows every page in a column, on "All reports" or in System settings', () => {
+    const inColumns = new Set(
+      subsystems.flatMap((item) =>
+        leaves(item).flatMap((leaf) => leaf.pages ?? []),
+      ),
     );
-    const shown = subsystems.flatMap((item) => names(item.children));
-    expect([...shown].sort()).toEqual([...businessPages].sort());
+    const onReports = new Set(
+      REPORT_CATEGORIES.flatMap(([, names]) => [...names]),
+    );
+    expect(
+      [...owned, ...businessPages].filter(
+        (name) =>
+          !inColumns.has(name) &&
+          !onReports.has(name) &&
+          !region.includes(name),
+      ),
+    ).toEqual([]);
   });
 
-  it('leaves out a subsystem and a group with nothing the viewer may open', () => {
-    const budgets = new Set(['accountingBudgets', 'accountingBudgetVariance']);
-    const denied = new Set<string>();
-    const deny = (routes: readonly AppClientRegisteredRoute[]) => {
-      for (const route of routes) {
-        if (budgets.has(route.name)) denied.add(routeKey(route));
-        deny(route.children ?? []);
-      }
-    };
-    deny(runtime.routes);
-    const titles = buildRouteNavigation(runtime.routes, denied).map(
+  it('shows five subsystems in order, with the planned number of lines', () => {
+    expect(
+      subsystems.map((item) => [item.subsystem, item.children.length + 1]),
+    ).toEqual([
+      ['accounting', 12],
+      ['purchasing', 7],
+      ['sales', 10],
+      ['stock', 4],
+      ['fixedAssets', 8],
+    ]);
+  });
+
+  it('lists each page once for Ctrl+K and the role editor', () => {
+    const names = buildPageNavigation(runtime.routes, new Set())
+      .flatMap(leaves)
+      .map((item) => item.route.name)
+      .filter((name) => owned.includes(name));
+    expect(names.length).toBe(new Set(names).size);
+  });
+
+  it('lets Ctrl+K find the settings pages a column lists, by their names there', () => {
+    const found = palettePages(runtime.routes, new Set(), (title) => title).map(
+      (page) => page.title,
+    );
+    expect(found).toContain(byName('accountingClosing').navigation!.title);
+    expect(found).toContain('moduleMap.entries.accountingSettings');
+    expect(found).toContain(byName('generalSellingSettings').navigation!.title);
+  });
+
+  it('leaves out a subsystem with none of its own pages, and flattens a group of one', () => {
+    const assets = ownedPages(
+      MODULE_MAP.find((module) => module.key === 'fixedAssets')!,
+    );
+    expect(
+      buildRouteNavigation(runtime.routes, deny(assets))
+        .map((item) => item.subsystem)
+        .filter(Boolean),
+    ).toEqual(['accounting', 'purchasing', 'sales', 'stock']);
+    const accounting = buildRouteNavigation(
+      runtime.routes,
+      deny(['accountingBudgets', 'accountingCostCenterAllocations']),
+    ).find((item) => item.subsystem === 'accounting')!;
+    const titles = accounting.children.map(
       (item) => item.route.navigation?.title,
     );
-    expect(titles).not.toContain('moduleMap.budget');
-    expect(titles).toContain('moduleMap.funds');
+    expect(titles).not.toContain('moduleMap.groups.budget');
+    expect(accounting.children.flatMap((item) => item.pages ?? [])).toContain(
+      'accountingBudgetVariance',
+    );
   });
 
-  it('finds the subsystem of a page whose URL sits under another', () => {
+  it('opens a narrowed entry with its filter in the address', () => {
+    expect(row('sales', 'moduleMap.entries.salesReturns').route.path).toContain(
+      '?filter=',
+    );
+    const collections = row('sales', 'moduleMap.entries.collections');
+    expect(collections.route.path).toContain('tab=receive');
     expect(
-      moduleOfTrail([
-        'accounting',
-        'accountingDocuments',
-        'accountingPaymentEntries',
-        'accountingPaymentEntriesRecord',
-      ])?.key,
-    ).toBe('funds');
-    expect(moduleOfTrail(['accounting'])?.key).toBe('accounting');
-    expect(moduleOfTrail(['settings', 'accountingBanks'])).toBeUndefined();
+      new URLSearchParams(collections.route.path.split('?')[1]).get('filter'),
+    ).toContain('customer');
+    expect(
+      row('purchasing', 'moduleMap.entries.supplierLedger').route.path,
+    ).toContain('partyType=supplier');
+  });
+
+  it('marks the narrowed row the address matches, else the plain one', () => {
+    const returns = row('sales', 'moduleMap.entries.salesReturns');
+    const search = returns.route.path.slice(returns.route.path.indexOf('?'));
+    expect(selectedRow(column('sales'), 'salesInvoices', search)).toBe(returns);
+    expect(selectedRow(column('sales'), 'salesInvoices', '')?.route.name).toBe(
+      'salesInvoices',
+    );
+    expect(selectedRow(column('sales'), 'salesInvoices', '')).not.toBe(returns);
+  });
+});
+
+describe('the subsystem on screen', () => {
+  const at = (names: string[], state?: unknown, key = 'a', search = '') => ({
+    names,
+    location: { key, search, state },
+  });
+  const invoices = ['sales', 'salesInvoices'];
+
+  it('is where the page was opened from, else its owner', () => {
+    expect(
+      resolveSubsystem(
+        at(invoices, openState('accounting')),
+        undefined,
+        new Map(),
+      ).subsystem,
+    ).toBe('accounting');
+    expect(resolveSubsystem(at(invoices), undefined, new Map()).subsystem).toBe(
+      'sales',
+    );
+    // The palette says "the owner"; a state kept over a reload is not believed.
+    expect(
+      resolveSubsystem(at(invoices, openState(null)), undefined, new Map())
+        .subsystem,
+    ).toBe('sales');
+    expect(
+      resolveSubsystem(
+        at(invoices, { opened: { from: 'accounting', boot: 'before' } }),
+        undefined,
+        new Map(),
+      ).subsystem,
+    ).toBe('sales');
+  });
+
+  it('stays through a filter or a drawer, and returns with history', () => {
+    const first = resolveSubsystem(
+      at(invoices, openState('accounting')),
+      undefined,
+      new Map(),
+    );
+    expect(
+      resolveSubsystem(at(invoices, undefined, 'b'), first, new Map())
+        .subsystem,
+    ).toBe('accounting');
+    expect(
+      resolveSubsystem(
+        at(invoices, undefined, 'a'),
+        undefined,
+        new Map([['a', 'accounting' as const]]),
+      ).subsystem,
+    ).toBe('accounting');
+  });
+
+  it('reads the subsystem of "All reports" from its address', () => {
+    expect(
+      resolveSubsystem(
+        at(['reportsHome'], undefined, 'a', '?module=sales'),
+        undefined,
+        new Map(),
+      ).subsystem,
+    ).toBe('sales');
+  });
+
+  it('is the subsystem for its settings pages, and System settings for the ones beside it', () => {
+    expect(moduleOfTrail(['settings', 'generalSellingSettings'])?.key).toBe(
+      'sales',
+    );
+    expect(
+      moduleOfTrail(['settings', 'accountingSettings', 'accountingCompany'])
+        ?.key,
+    ).toBe('accounting');
+    expect(
+      moduleOfTrail(['accounting', 'accountingCountries']),
+    ).toBeUndefined();
+    expect(moduleOfTrail(['settings', 'users'])).toBeUndefined();
+  });
+
+  it('lists the pages beside a settings module in the settings column', () => {
+    const { foot } = splitShellNavigation(navigation, undefined);
+    const home = byName(foot[0].route.name);
+    const sidebar = settingsSidebar(
+      home,
+      buildSettingsCatalog(runtime.routes, new Set()),
+      [byName('accountingCountries')],
+      byName('accountingCountries').path,
+      { title: 'Overview', icon: () => null },
+      byName,
+    );
+    const listed = sidebar.items.flatMap(leaves).map((item) => item.route.name);
+    for (const name of region) expect(listed).toContain(name);
+    expect(sidebar.selectedKey).toBe(routeKey(byName('accountingCountries')));
   });
 });

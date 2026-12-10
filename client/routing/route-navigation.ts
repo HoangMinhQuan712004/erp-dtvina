@@ -14,11 +14,13 @@ import {
   frameworkHiddenNames,
 } from '#lib/accounting-framework-routes';
 import { EMPTY_ARRAY } from '#lib/constants';
+import type { ModuleKey } from '#lib/module-map';
 import {
   isPersonalSettingsShell,
   withSettingsShell,
 } from './settings-shell.js';
 import {
+  organizeCatalog,
   organizeNavigation,
   settingsCatalog,
   settingsNavigation,
@@ -37,6 +39,14 @@ export interface RouteNavigationItem {
   readonly section?: boolean;
   /** A collapsible group starts closed (until it holds the page on screen) unless this is true. Set by the module menus. */
   readonly collapsedByDefault?: boolean;
+  /** The subsystem whose column holds the entry; its links open the page from there (`#lib/subsystem`). */
+  readonly subsystem?: ModuleKey;
+  /** The route names of the pages a column's row stands for. */
+  readonly pages?: readonly string[];
+  /** A row that opens a page narrowed: the query that tells it apart. */
+  readonly match?: Readonly<Record<string, string>>;
+  /** A translation key: a caption above this row inside its group. */
+  readonly heading?: string;
   readonly route: AppClientRegisteredRoute;
   readonly children: readonly RouteNavigationItem[];
 }
@@ -53,6 +63,18 @@ export function buildRouteNavigation(
   // Personal settings open from the account menu, never from the application's menu.
   return organizeNavigation(
     visibleRouteNavigation(routes, denied).filter(
+      (item) => !isPersonalSettingsShell(item.route),
+    ),
+  );
+}
+
+/** Every page once under its owner subsystem (`organizeCatalog`): what Ctrl+K and the role editor list. */
+export function buildPageNavigation(
+  registered: readonly AppClientRegisteredRoute[],
+  denied: ReadonlySet<string>,
+): RouteNavigationItem[] {
+  return organizeCatalog(
+    visibleRouteNavigation(withSettingsShell(registered), denied).filter(
       (item) => !isPersonalSettingsShell(item.route),
     ),
   );

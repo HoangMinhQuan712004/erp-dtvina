@@ -36,6 +36,7 @@ import {
 import {
   ExpandedNavigation,
   NavigationMenu,
+  NavigationOwnerContext,
   type NavigationBadges,
 } from '../../client/layouts/components/navigation-menu.js';
 
@@ -199,6 +200,25 @@ describe('a module group that starts closed (R4-4)', () => {
     expect(open()).toHaveAttribute('aria-expanded', 'true');
     first.unmount();
     render(shell([closed], 'elsewhere', false), { wrapper: I18n });
+    expect(open()).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('remembers it for each person on the machine, and always opens for the page on screen', async () => {
+    const user = userEvent.setup();
+    const as = (person: string, selected = 'elsewhere') => (
+      <NavigationOwnerContext value={person}>
+        {shell([closed], selected, false)}
+      </NavigationOwnerContext>
+    );
+    const first = render(as('one'), { wrapper: I18n });
+    await user.click(open());
+    first.unmount();
+    const second = render(as('two'), { wrapper: I18n });
+    expect(open()).toHaveAttribute('aria-expanded', 'false');
+    second.rerender(as('two', routeKey(child)));
+    expect(open()).toHaveAttribute('aria-expanded', 'true');
+    second.unmount();
+    render(as('one'), { wrapper: I18n });
     expect(open()).toHaveAttribute('aria-expanded', 'true');
   });
 

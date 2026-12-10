@@ -3,6 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { ChevronRight } from 'lucide-react';
 import {
   createContext,
+  Fragment,
   useContext,
   useRef,
   useState,
@@ -36,6 +37,7 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from '#components/ui/sidebar';
+import { openState } from '#lib/subsystem';
 
 import {
   routeKey,
@@ -79,6 +81,17 @@ export function ExpandedNavigation({
     </ExpandedNavigationContext.Provider>
   );
 }
+
+/**
+ * Application change (quy-hoach-erp.md, L9): whose open groups are remembered on this machine; the App layout gives the
+ * signed-in person's id.
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- the menu and the context it reads belong together
+export const NavigationOwnerContext = createContext('');
+
+/** A link of a subsystem's column opens its page from that subsystem (`#lib/subsystem`). */
+const linkState = (item: RouteNavigationItem) =>
+  item.subsystem ? openState(item.subsystem) : undefined;
 
 const noBadge = (): AppClientBadge | undefined => undefined;
 
@@ -140,6 +153,8 @@ export function NavigationMenu({
     sections &&
     item.children.length > 0 &&
     !item.route.componentLoader &&
+    // A group that folds, such as the technical settings, is an entry of its own rather than an open section.
+    item.collapsedByDefault === undefined &&
     !item.children.some((child) => child.section);
   // Consecutive plain entries share one sidebar group; each section is a group of its own.
   const runs: (RouteNavigationItem | RouteNavigationItem[])[] = [];
@@ -331,6 +346,7 @@ function NavigationItem({
   const link = item.route.componentLoader ? (
     <Link
       to={item.route.path}
+      state={linkState(item)}
       onClick={navigate}
       aria-current={isSelected ? 'page' : undefined}
     />
@@ -417,16 +433,36 @@ function NavigationItem({
       <CollapsibleContent>
         <SidebarMenuSub>
           {children.map((child) => (
-            <NavigationSubItem
-              key={routeKey(child.route)}
-              item={child}
-              selectedKey={selectedKey}
-              onNavigate={navigate}
-            />
+            <Fragment key={routeKey(child.route)}>
+              <SubHeading item={child} />
+              <NavigationSubItem
+                item={child}
+                selectedKey={selectedKey}
+                onNavigate={navigate}
+              />
+            </Fragment>
           ))}
         </SidebarMenuSub>
       </CollapsibleContent>
     </Collapsible>
+  );
+}
+
+/** The caption above a row inside a group ("Danh mục", "Cuối kỳ"). */
+function SubHeading({
+  item,
+}: {
+  readonly item: RouteNavigationItem;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  if (!item.heading) return null;
+  return (
+    <li
+      data-slot='navigation-heading'
+      className='px-2 pt-2 pb-0.5 text-xs leading-4 text-sidebar-foreground/60'
+    >
+      {t(item.heading)}
+    </li>
   );
 }
 
@@ -557,6 +593,7 @@ function NavigationSubItem({
   const link = item.route.componentLoader ? (
     <Link
       to={item.route.path}
+      state={linkState(item)}
       onClick={onNavigate}
       aria-current={isSelected ? 'page' : undefined}
     />
@@ -633,12 +670,14 @@ function NavigationSubItem({
       <CollapsibleContent>
         <SidebarMenuSub>
           {children.map((child) => (
-            <NavigationSubItem
-              key={routeKey(child.route)}
-              item={child}
-              selectedKey={selectedKey}
-              onNavigate={onNavigate}
-            />
+            <Fragment key={routeKey(child.route)}>
+              <SubHeading item={child} />
+              <NavigationSubItem
+                item={child}
+                selectedKey={selectedKey}
+                onNavigate={onNavigate}
+              />
+            </Fragment>
           ))}
         </SidebarMenuSub>
       </CollapsibleContent>
@@ -658,11 +697,13 @@ function useDisclosure(
   // A module group that starts closed keeps what the person chose across a reload (R4-4), under the group's own route key.
   const remembered = item.collapsedByDefault !== undefined;
   const id = routeKey(item.route);
+  const owner = useContext(NavigationOwnerContext);
+  const store = owner ? `${GROUP_STATE_KEY}:${owner}` : GROUP_STATE_KEY;
   const [disclosure, setDisclosure] = useState(() => ({
     key: selectedKey,
     expanded:
       selected ||
-      ((remembered ? readGroupState(id) : undefined) ??
+      ((remembered ? readGroupState(store, id) : undefined) ??
         item.collapsedByDefault === false),
   }));
   if (disclosure.key !== selectedKey)
@@ -674,7 +715,7 @@ function useDisclosure(
     expanded: disclosure.expanded,
     setExpanded: (expanded) => {
       setDisclosure({ key: selectedKey, expanded });
-      if (remembered) writeGroupState(id, expanded);
+      if (remembered) writeGroupState(store, id, expanded);
     },
   };
 }
@@ -682,10 +723,10 @@ function useDisclosure(
 const GROUP_STATE_KEY = 'erp2.navigation.groups';
 
 /** Which groups the person opened or closed, by route key; storage can be absent or full, so every touch is guarded. */
-function readGroupState(id: string): boolean | undefined {
+function readGroupState(store: string, id: string): boolean | undefined {
   try {
     const stored = JSON.parse(
-      window.localStorage.getItem(GROUP_STATE_KEY) ?? '{}',
+      window.localStorage.getItem(store) ?? '{}',
     ) as Record<string, unknown>;
     return typeof stored[id] === 'boolean' ? stored[id] : undefined;
   } catch {
@@ -693,13 +734,13 @@ function readGroupState(id: string): boolean | undefined {
   }
 }
 
-function writeGroupState(id: string, expanded: boolean): void {
+function writeGroupState(store: string, id: string, expanded: boolean): void {
   try {
     const stored = JSON.parse(
-      window.localStorage.getItem(GROUP_STATE_KEY) ?? '{}',
+      window.localStorage.getItem(store) ?? '{}',
     ) as Record<string, unknown>;
     window.localStorage.setItem(
-      GROUP_STATE_KEY,
+      store,
       JSON.stringify({ ...stored, [id]: expanded }),
     );
   } catch {
@@ -770,6 +811,7 @@ function NavigationPopover({
               page ? (
                 <Link
                   to={item.route.path}
+                  state={linkState(item)}
                   aria-current={
                     routeKey(item.route) === selectedKey ? 'page' : undefined
                   }

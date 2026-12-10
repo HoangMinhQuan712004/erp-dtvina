@@ -315,7 +315,7 @@ export function PaymentListPage(): ReactElement {
     // a chip is dropped and the list never changes (the same as the invoices' payment status).
     filterFields: (description, built) =>
       built.map((field) => {
-        if (field.name !== 'paymentType' && field.name !== 'status')
+        if (!['paymentType', 'status', 'partyType'].includes(field.name))
           return field;
         const choices =
           description.fields.find((item) => item.name === field.name)
@@ -329,9 +329,13 @@ export function PaymentListPage(): ReactElement {
                 ? t(`accountingPayment.kinds.${choice.value}`, {
                     defaultValue: choice.value,
                   })
-                : t(`docs.statuses.${choice.value}`, {
-                    defaultValue: choice.value,
-                  }),
+                : field.name === 'partyType'
+                  ? t(`accountingReconciliation.partyTypes.${choice.value}`, {
+                      defaultValue: choice.value,
+                    })
+                  : t(`docs.statuses.${choice.value}`, {
+                      defaultValue: choice.value,
+                    }),
           })),
         };
       }),

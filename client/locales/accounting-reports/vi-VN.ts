@@ -24,7 +24,8 @@ export const messages = {
     includeIndentation: 'Gồm thụt lề',
     includeFilters: 'Gồm bộ lọc',
     download: 'Tải xuống',
-    backgroundStarted: 'Tệp đang được tạo ở chế độ nền. Khi xong, mở tệp từ lịch sử Excel của bạn.',
+    backgroundStarted:
+      'Tệp đang được tạo ở chế độ nền. Khi xong, mở tệp từ lịch sử Excel của bạn.',
     printTitle: 'In: {{name}}',
     printDescription: 'Báo cáo như khi in ra.',
     orientation: 'Hướng giấy',
@@ -48,7 +49,7 @@ export const messages = {
     backToDate: 'Về thứ tự theo ngày',
   },
   generalLedger: {
-    title: 'Sổ cái chi tiết',
+    title: 'Sổ chi tiết các tài khoản',
     description:
       'Mọi bút toán đã ghi sổ trong một khoảng ngày, kèm số dư sau từng dòng. Dùng khi cần biết một tài khoản, một khách hàng hay một chứng từ đã phát sinh những gì.',
   },
@@ -85,7 +86,8 @@ export const messages = {
     modeSummary: 'Tổng hợp',
     barTitle: 'Nợ theo tuổi',
     barTotal: 'Tổng còn nợ',
-    barHint: 'Bấm một khoảng tuổi để chỉ xem các dòng trong khoảng đó; bấm lại để xem tất cả.',
+    barHint:
+      'Bấm một khoảng tuổi để chỉ xem các dòng trong khoảng đó; bấm lại để xem tất cả.',
     allRanges: 'Tất cả',
     notDue: 'Chưa đến hạn',
     daysRange: '{{range}} ngày',
@@ -98,7 +100,8 @@ export const messages = {
     openParty: 'Mở các hoá đơn của {{name}}',
     backToSummary: 'Về tổng hợp mọi đối tượng',
     emptyTitle: 'Không còn khoản nào nợ',
-    emptyText: 'Ngày {{date}} không còn khoản nào chưa thanh toán với các bộ lọc này.',
+    emptyText:
+      'Ngày {{date}} không còn khoản nào chưa thanh toán với các bộ lọc này.',
     cols: {
       type: 'Loại chứng từ',
       group: 'Nhóm',
@@ -125,7 +128,8 @@ export const messages = {
       reportDate: 'Ngày báo cáo',
       basis: 'Tính tuổi nợ theo',
       ageAsOn: 'Tính tuổi đến ngày',
-      ageAsOnHelp: 'Số ngày tuổi đếm đến ngày của báo cáo, hoặc đến hôm nay dù xem báo cáo của ngày cũ.',
+      ageAsOnHelp:
+        'Số ngày tuổi đếm đến ngày của báo cáo, hoặc đến hôm nay dù xem báo cáo của ngày cũ.',
       ageAsOnReport: 'Ngày của báo cáo',
       ageAsOnToday: 'Hôm nay',
       byDueDate: 'Theo ngày đến hạn',
@@ -197,8 +201,10 @@ export const messages = {
     total: 'Tổng cộng',
     return: 'Trả hàng.',
     emptyTitle: 'Không có hoá đơn trong kỳ này',
-    emptyTextSales: 'Không có hoá đơn bán đã duyệt trong {{range}} với các bộ lọc này.',
-    emptyTextPurchase: 'Không có hoá đơn mua đã duyệt trong {{range}} với các bộ lọc này.',
+    emptyTextSales:
+      'Không có hoá đơn bán đã duyệt trong {{range}} với các bộ lọc này.',
+    emptyTextPurchase:
+      'Không có hoá đơn mua đã duyệt trong {{range}} với các bộ lọc này.',
     summary: {
       invoices: 'Số hoá đơn',
       taxable: 'Doanh số chưa thuế (VND)',
@@ -231,16 +237,18 @@ export const messages = {
     },
     cards: {
       payment: {
-        title: 'Chứng từ thanh toán',
+        title: 'Thu, chi tiền',
         description: 'Phiếu thu, phiếu chi tiền và việc gán vào hoá đơn.',
       },
       reconciliation: {
-        title: 'Đối trừ công nợ',
-        description: 'Gán một khoản thanh toán hoặc tiền trả trước vào các hoá đơn nó thanh toán.',
+        title: 'Đối trừ chứng từ',
+        description:
+          'Gán một khoản thanh toán hoặc tiền trả trước vào các hoá đơn nó thanh toán.',
       },
       opening: {
-        title: 'Công nợ đầu kỳ',
-        description: 'Nhập số khách hàng và nhà cung cấp còn nợ lúc bắt đầu dùng sổ.',
+        title: 'Số dư ban đầu',
+        description:
+          'Nhập số khách hàng và nhà cung cấp còn nợ lúc bắt đầu dùng sổ.',
       },
     },
   },
@@ -284,7 +292,8 @@ export const messages = {
     cancelled: 'Chứng từ đã huỷ',
   },
   rows: {
-    dimensionsNeedLines: 'Chiều và dự án của từng dòng sổ chỉ có khi xem dòng chưa gộp; đang nhóm theo chứng từ nên chưa hiện.',
+    dimensionsNeedLines:
+      'Chiều và dự án của từng dòng sổ chỉ có khi xem dòng chưa gộp; đang nhóm theo chứng từ nên chưa hiện.',
     opening: 'Số dư đầu kỳ',
     total: 'Cộng phát sinh',
     closing: 'Số dư cuối kỳ',
@@ -320,7 +329,8 @@ export const messages = {
     voucher: 'Số chứng từ',
     voucherHint: 'Số chứng từ, Enter để lọc',
     againstVoucher: 'Số chứng từ đối ứng',
-    againstVoucherHelp: 'Chỉ các dòng ghi đối ứng với chứng từ này, ví dụ các dòng thu tiền của một hoá đơn.',
+    againstVoucherHelp:
+      'Chỉ các dòng ghi đối ứng với chứng từ này, ví dụ các dòng thu tiền của một hoá đơn.',
     againstVoucherHint: 'Số chứng từ đối ứng, Enter để lọc',
     showGroupsTitle: 'Hiện tài khoản nhóm',
     showGroups: 'Hiện cả tài khoản nhóm kèm số cộng của các tài khoản con',
@@ -332,7 +342,8 @@ export const messages = {
     includeDefaultBook: 'Gồm bút toán sổ mặc định',
     defaultBookOff: 'Không gồm bút toán sổ mặc định',
     includeDimensionsTitle: 'Hiện cột chiều và dự án',
-    includeDimensionsHelp: 'Cột chiều chỉ có khi xem dòng chưa gộp (không nhóm theo chứng từ).',
+    includeDimensionsHelp:
+      'Cột chiều chỉ có khi xem dòng chưa gộp (không nhóm theo chứng từ).',
     includeDimensionsOff: 'Ẩn cột chiều',
     addValue: 'Thêm {{name}}',
     addCostCenter: 'Thêm trung tâm chi phí',
@@ -363,8 +374,7 @@ export const messages = {
     showCancelled: 'Hiện cả chứng từ đã huỷ',
     showOpeningTitle: 'Bút toán đầu kỳ',
     showOpening: 'Hiện cả bút toán số dư đầu kỳ',
-    showOpeningTrial:
-      'Gồm bút toán số dư đầu kỳ (phiếu nhập số dư ban đầu)',
+    showOpeningTrial: 'Gồm bút toán số dư đầu kỳ (phiếu nhập số dư ban đầu)',
     showZeroTitle: 'Tài khoản không có số',
     showZero: 'Hiện cả tài khoản không có số',
     showNetTitle: 'Số ròng',
@@ -392,7 +402,8 @@ export const messages = {
       'Hãy nhờ quản trị viên cấp quyền “Báo cáo kế toán” cho vai trò của bạn.',
     failedTitle: 'Không chạy được báo cáo',
     failed: 'Có lỗi khi chạy báo cáo. Hãy thử lại.',
-    network: 'Không kết nối được tới máy chủ. Các bộ lọc của bạn vẫn còn, hãy thử lại.',
+    network:
+      'Không kết nối được tới máy chủ. Các bộ lọc của bạn vẫn còn, hãy thử lại.',
     retry: 'Thử lại',
   },
   empty: {

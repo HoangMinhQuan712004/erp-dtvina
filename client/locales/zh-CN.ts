@@ -942,7 +942,7 @@ const zhCN: AppResource = {
         description: '物料、仓库和计量单位。',
       },
       accounting: {
-        title: '总账',
+        title: '会计',
         description:
           '会计凭证、应收应付、报表，以及科目表、成本中心和会计年度等目录。',
       },

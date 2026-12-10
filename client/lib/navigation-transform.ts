@@ -1,5 +1,10 @@
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
-import { arrangeModules, MODULE_MAP } from './module-map.js';
+import {
+  ALL_REPORTS_ROUTE,
+  arrangeCatalog,
+  arrangeModules,
+  MODULE_MAP,
+} from './module-map.js';
 import type { RouteNavigationItem } from '../routing/route-navigation.js';
 
 /**
@@ -20,28 +25,73 @@ export function organizeNavigation(
   items: RouteNavigationItem[],
 ): RouteNavigationItem[] {
   // Application change: business pages are shown by subsystem (`#lib/module-map`).
-  return collapseSettingsNavigation(withSubsystems(items));
+  return collapseSettingsNavigation(
+    withSubsystems(items, (index, base) => arrangeModules(index, base)),
+  );
 }
 
 /**
- * The top-level routes of the business pages: the route groups they are declared in, and the homes of the subsystems
- * that have none (`#pages/subsystem-home`). The menu does not show them as they are: their pages are rearranged into the
- * subsystems of `#lib/module-map` (docs/design/dieu-huong-phan-he.md). A subsystem with nothing the viewer may open is
- * left out, so a lone home page that asks for no grant never shows.
+ * Every page once under its owner subsystem, for what lists pages rather than draws the menu: Ctrl+K and the role
+ * editor.
  */
-export const BUSINESS_MODULES: readonly string[] = MODULE_MAP.map(
-  (module) => module.home,
-);
+export function organizeCatalog(
+  items: RouteNavigationItem[],
+): RouteNavigationItem[] {
+  const settings = new Set(
+    items
+      .filter((item) => item.route.name === SETTINGS_GROUP)
+      .flatMap((item) => [...routeIndex(item.children).keys()]),
+  );
+  return collapseSettingsNavigation(
+    withSubsystems(items, (index, base) =>
+      arrangeCatalog(index, base, settings),
+    ),
+  );
+}
 
-function withSubsystems(items: RouteNavigationItem[]): RouteNavigationItem[] {
+/**
+ * The top-level routes of the business pages: the route groups they are declared in, the homes of the subsystems that
+ * have none (`#pages/subsystem-home`) and "Tất cả báo cáo". The menu does not show them as they are: their pages are
+ * rearranged into the subsystems of `#lib/module-map`. A subsystem with nothing the viewer may open is left out, so a
+ * lone home page that asks for no grant never shows.
+ */
+export const BUSINESS_MODULES: readonly string[] = [
+  ...MODULE_MAP.map((module) => module.home),
+  ALL_REPORTS_ROUTE,
+];
+
+/** Every page of a navigation tree, by route name. */
+function routeIndex(
+  items: readonly RouteNavigationItem[],
+  index = new Map<string, AppClientRegisteredRoute>(),
+): Map<string, AppClientRegisteredRoute> {
+  for (const item of items) {
+    if (item.route.componentLoader) index.set(item.route.name, item.route);
+    routeIndex(item.children, index);
+  }
+  return index;
+}
+
+function withSubsystems(
+  items: RouteNavigationItem[],
+  arrange: (
+    index: ReadonlyMap<string, AppClientRegisteredRoute>,
+    base: AppClientRegisteredRoute,
+  ) => RouteNavigationItem[],
+): RouteNavigationItem[] {
   const business = (item: RouteNavigationItem) =>
     BUSINESS_MODULES.includes(item.route.name);
   const at = items.findIndex(business);
   if (at < 0) return items;
   const rest = items.filter((item) => !business(item));
+  // A subsystem's column also holds its settings pages, which are declared under System settings.
+  const index = routeIndex([
+    ...items.filter((item) => item.route.name === SETTINGS_GROUP),
+    ...items.filter(business),
+  ]);
   return [
     ...rest.slice(0, at),
-    ...arrangeModules(items.filter(business)),
+    ...arrange(index, items[at].route),
     ...rest.slice(at),
   ];
 }

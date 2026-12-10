@@ -38,9 +38,11 @@ export function packColumns(
   }
   if (loose.length) blocks.unshift({ group: undefined, items: loose });
   if (!blocks.length) return [];
-  // A block's height in rows, its heading and the gap after it counting as one.
+  // A block's height in rows, its heading and the gap after it counting as one, each caption inside it too.
   const height = (block: FlyoutBlockModel) =>
-    block.items.length + (block.group ? 1 : 0);
+    block.items.length +
+    block.items.filter((item) => item.heading).length +
+    (block.group ? 1 : 0);
   const total = blocks.reduce((sum, block) => sum + height(block), 0);
   let limit = Math.max(
     ...blocks.map(height),

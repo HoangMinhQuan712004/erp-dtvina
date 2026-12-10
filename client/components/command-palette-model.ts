@@ -9,6 +9,7 @@ import { SETTINGS_HOME } from '#lib/navigation-transform';
 import { foldSearchText, matchesSearch, searchWords } from '#lib/search-text';
 
 import {
+  buildPageNavigation,
   buildRouteNavigation,
   buildSettingsCatalog,
   routeKey,
@@ -17,7 +18,7 @@ import {
 
 /**
  * What the command palette lists without asking the server (docs/design/sidebar.md, "Tìm kiếm chung"): the pages of
- * the menu the viewer may open, built from the shell's permission-filtered navigation (`buildRouteNavigation`, the
+ * the menu the viewer may open, built from the shell's permission-filtered navigation (`buildPageNavigation`, the
  * tree the sidebar draws) and System settings' catalog (`buildSettingsCatalog`, the tree its second tier draws), so
  * page permissions are never worked out a second time here.
  */
@@ -61,6 +62,9 @@ function subtreeKeys(route: AppClientRegisteredRoute): string[] {
   ];
 }
 
+const leaves = (item: RouteNavigationItem): RouteNavigationItem[] =>
+  item.children.length ? item.children.flatMap(leaves) : [item];
+
 export function palettePages(
   routes: readonly AppClientRegisteredRoute[],
   denied: ReadonlySet<string>,
@@ -100,8 +104,26 @@ export function palettePages(
       walk(item.children, name ? [...context, name] : context, tone);
     }
   };
-  walk(buildRouteNavigation(routes, denied), [], 'slate');
+  walk(buildPageNavigation(routes, denied), [], 'slate');
   for (const page of extra) add(page);
+  // A settings page that a subsystem's column lists is found by the name it has there ("Khoá sổ").
+  for (const subsystem of buildRouteNavigation(routes, denied)) {
+    if (!subsystem.subsystem) continue;
+    const moduleName = named(subsystem.route);
+    for (const item of subsystem.children.flatMap(leaves)) {
+      const name = named(item.route);
+      if (!name || !item.route.path.startsWith('/settings/')) continue;
+      add({
+        key: routeKey(item.route),
+        matchKeys: [routeKey(item.route)],
+        path: item.route.path,
+        title: name,
+        context: moduleName ? [moduleName] : [],
+        icon: item.route.navigation?.icon,
+        tone: declaredTone(subsystem.route) ?? 'slate',
+      });
+    }
+  }
 
   // System settings is one menu entry; its modules are pages of the second tier.
   const homeRoute = findRouteByName(routes, SETTINGS_HOME);

@@ -72,8 +72,13 @@ export interface ModuleFlyoutController {
   readonly release: () => void;
 }
 
-/** Which panel is open, and when it opens and closes. One per rail. */
-export function useModuleFlyout(): ModuleFlyoutController {
+/**
+ * Which panel is open, and when it opens and closes. One per rail. Where the module sidebar is not docked, `tap` takes a
+ * finger's tap instead of the panel: it opens the cell's column in the drawer.
+ */
+export function useModuleFlyout(
+  tap?: (key: string) => void,
+): ModuleFlyoutController {
   const [open, setOpen] = useState<OpenPanel | null>(null);
   const openRef = useRef<OpenPanel | null>(null);
   const [prepared, setPrepared] = useState<PanelPlace | null>(null);
@@ -211,6 +216,12 @@ export function useModuleFlyout(): ModuleFlyoutController {
         const touch =
           pointerRef.current === 'touch' || pointerRef.current === 'pen';
         pointerRef.current = '';
+        if (touch && tap) {
+          event.preventDefault();
+          close();
+          tap(key);
+          return;
+        }
         if (touch && openRef.current?.key !== key) {
           event.preventDefault();
           set({ key, anchor: event.currentTarget, focus: false });
@@ -237,7 +248,7 @@ export function useModuleFlyout(): ModuleFlyoutController {
         }
       },
     }),
-    [set, cancel, close, release],
+    [set, cancel, close, release, tap],
   );
 
   return {

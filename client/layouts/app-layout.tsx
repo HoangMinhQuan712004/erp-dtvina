@@ -4,8 +4,9 @@ import {
   useInboxRefresh,
   useInboxUnreadCount,
 } from '@nocobase/app-plugin-notification-in-app/client/inbox';
-import { House, LayoutGrid, Menu } from 'lucide-react';
-import { useMemo, type ReactElement } from 'react';
+import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
+import { LayoutDashboard, LayoutGrid, Menu } from 'lucide-react';
+import { useCallback, useMemo, type ReactElement } from 'react';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { matchPath, Outlet, useLocation } from 'react-router';
 
@@ -16,7 +17,19 @@ import {
   CommandPaletteProvider,
 } from '#components/command-palette';
 import { SETTINGS_HOME } from '#lib/navigation-transform';
-import { moduleOfTrail } from '#lib/module-map';
+import {
+  ALL_REPORTS_ROUTE,
+  inSettingsRegion,
+  moduleByKey,
+  offersPage,
+  pageOfTrail,
+  SETTINGS_REGION,
+} from '#lib/module-map';
+import {
+  ActiveSubsystemContext,
+  selectedRow,
+  useActiveSubsystem,
+} from '#lib/subsystem';
 import { SubsystemToneContext } from '#lib/subsystem-tone';
 import { ReturnFocus } from '#lib/return-focus';
 import { isPersonalSettingsPath } from '../routing/settings-shell.js';
@@ -35,7 +48,10 @@ import {
 } from './components/app-sidebar.js';
 import { HeaderActions } from './components/header-actions.js';
 import { ModuleRail } from './components/module-rail.js';
-import { NavigationMenu } from './components/navigation-menu.js';
+import {
+  NavigationMenu,
+  NavigationOwnerContext,
+} from './components/navigation-menu.js';
 import { PersonalSettingsIdentity } from './components/personal-settings-identity.js';
 import {
   PhoneNavigation,
@@ -57,6 +73,16 @@ import {
   selectedNavigationId,
 } from '../routing/route-navigation.js';
 
+/** The route with this name, when the viewer may open it. */
+function permittedRoute(
+  routes: readonly AppClientRegisteredRoute[],
+  name: string,
+  denied: ReadonlySet<string>,
+): AppClientRegisteredRoute | undefined {
+  const route = findRoute(routes, name);
+  return route && !denied.has(routeKey(route)) ? route : undefined;
+}
+
 export interface AppLayoutProps {
   readonly routes: readonly AppClientRegisteredRoute[];
 }
@@ -71,7 +97,9 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
   useSyncServerLocale();
 
   const { t } = useTranslation();
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname, search } = location;
+  const userId = useAuthentication().session?.user.id;
   const { items: menuItems, denied, loading } = useRouteNavigation(routes);
   const access = useMemo(() => ({ denied, loading }), [denied, loading]);
   const navigationSelection = selectedNavigationId(routes, pathname, denied);
@@ -87,8 +115,44 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
   const unreadQuery = useInboxUnreadCount();
   useInboxRefresh();
   const unread = typeof unreadQuery.data === 'number' ? unreadQuery.data : 0;
+  // Application change (quy-hoach-erp.md, L4): the subsystem on screen is where the page was opened from, and the
+  // rail, the column and the breadcrumb all show that one. A settings page that belongs to a subsystem shows in it; the
+  // few listed beside a settings module (`SETTINGS_REGION`) show in System settings.
+  const matched = (matchRouteTree(routes, pathname) ?? []).map(
+    (match) => match.route,
+  );
+  const names = matched.map((route) => route.name);
+  const page = pageOfTrail(names);
+  const opened = useActiveSubsystem(names, location);
+  const besideSettings = inSettingsRegion(names);
+  const column =
+    page === undefined || besideSettings
+      ? undefined
+      : (menuItems.find((item) => opened && item.subsystem === opened) ??
+        menuItems.find(
+          (item) => item.subsystem && offersPage(item.subsystem, page),
+        ));
+  const subsystem = column?.subsystem;
+  // Before the permissions arrive there is no column yet; the address already says which subsystem.
+  const activeSubsystem = subsystem ?? (besideSettings ? undefined : opened);
+  const row =
+    column && page !== undefined
+      ? (selectedRow(column, page, search) ??
+        // A report with no row of its own sits under "All reports".
+        selectedRow(column, ALL_REPORTS_ROUTE, search) ??
+        column)
+      : undefined;
+  const settingsItem = menuItems.find(
+    (item) => item.route.name === SETTINGS_HOME,
+  );
   const selectedKey =
-    inboxActive && inboxRoute ? routeKey(inboxRoute) : navigationSelection;
+    inboxActive && inboxRoute
+      ? routeKey(inboxRoute)
+      : besideSettings && settingsItem
+        ? routeKey(settingsItem.route)
+        : row
+          ? routeKey(row.route)
+          : navigationSelection;
 
   // Application change (docs/design/drawer.md, "Hết khựng"): this layout re-renders on every location change, a drawer
   // opening included. The navigation below is memoised on what it shows (the selection, the menu, the language), so
@@ -99,7 +163,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
   );
   const moduleTitle = activeModule?.route.navigation?.title ?? '';
   const { t: tModule } = useTranslation(activeModule?.route.packageName);
-  const moduleHome = t('navigation.moduleHome', { defaultValue: 'Home' });
+  const moduleHome = t('moduleMap.overview');
 
   // Application change, at the owner's request (2026-11-21): System settings opens a second tier of its own, built
   // from the same catalog as its card home (`settingsSidebar`, docs/design/sidebar.md#cài-đặt-hệ-thống).
@@ -117,6 +181,16 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
   // System settings' second tier, built whenever the viewer may open it: the desktop shows it on a settings page, the
   // phone's navigation lets the person drill into it from anywhere.
   const settingsOpenable = foot.length > 0;
+  // The business pages the viewer may open, for those listed in the settings column.
+  const pageOf = useCallback(
+    (name: string) =>
+      denied && !loading
+        ? Object.values(SETTINGS_REGION).some((pages) => pages.includes(name))
+          ? permittedRoute(routes, name, denied)
+          : undefined
+        : undefined,
+    [routes, denied, loading],
+  );
   const settingsSelection = useMemo(
     () =>
       settingsHomeRoute && settingsOpenable
@@ -128,6 +202,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
             ),
             pathname,
             { title: settingsOverview, icon: LayoutGrid },
+            pageOf,
           )
         : undefined,
     [
@@ -137,18 +212,29 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
       routes,
       pathname,
       settingsOverview,
+      pageOf,
     ],
   );
   // The entries do not depend on the location, only the selection does: keep them while the selection stays.
   const settingsItems = useMemo(
     () =>
       settingsHomeRoute && settingsOpenable
-        ? settingsSidebar(settingsHomeRoute, settingsCatalog, [], '', {
-            title: settingsOverview,
-            icon: LayoutGrid,
-          }).items
+        ? settingsSidebar(
+            settingsHomeRoute,
+            settingsCatalog,
+            [],
+            '',
+            { title: settingsOverview, icon: LayoutGrid },
+            pageOf,
+          ).items
         : undefined,
-    [settingsHomeRoute, settingsOpenable, settingsCatalog, settingsOverview],
+    [
+      settingsHomeRoute,
+      settingsOpenable,
+      settingsCatalog,
+      settingsOverview,
+      pageOf,
+    ],
   );
   const settingsSelectedKey = settingsSelection?.selectedKey;
   const settingsNavigation = useMemo(
@@ -197,7 +283,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
         rail,
         foot,
         selectedKey,
-        moduleHome: { title: moduleHome, icon: House },
+        moduleHome: { title: moduleHome, icon: LayoutDashboard },
         settings: settingsNavigation,
       }),
     [rail, foot, selectedKey, moduleHome, settingsNavigation],
@@ -260,7 +346,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
             title: moduleMenuTitle,
             menu: (
               <NavigationMenu
-                items={moduleEntries(activeModule, moduleHome, House)}
+                items={moduleEntries(activeModule, moduleHome, LayoutDashboard)}
                 label={navigationLabel}
                 sections={false}
                 selectedKey={selectedKey}
@@ -319,80 +405,107 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
     [phoneModel, inboxPath, inboxName, inboxActive, unread, navigationLabel],
   );
 
-  // The page's title tile takes its subsystem's tone (`HeadTile`), from the address alone, so it does not wait for
-  // the permissions.
-  const subsystemTone = moduleOfTrail(
-    (matchRouteTree(routes, pathname) ?? []).map((match) => match.route.name),
-  )?.tone;
+  // The tablet's drawer opened from the rail shows the tapped cell's column.
+  const moduleFor = useCallback(
+    (key: string) => {
+      const module = phoneModel.modules.find((entry) => entry.key === key);
+      if (!module) return undefined;
+      const { navigation, packageName } = module.item.route;
+      const title = navigation?.title ?? '';
+      const name = t(title, { ns: packageName, defaultValue: title });
+      return {
+        title: name,
+        menu: (
+          <NavigationMenu
+            items={module.entries}
+            label={name}
+            sections={module.sections}
+            selectedKey={module.selectedKey}
+          />
+        ),
+      };
+    },
+    [phoneModel, t],
+  );
+
+  // The page's title tile takes its subsystem's tone (`HeadTile`), from the address until the menu is there.
+  const subsystemTone = activeSubsystem
+    ? moduleByKey(activeSubsystem).tone
+    : undefined;
 
   return (
     // The shell owns the business route tree used by its pages and navigation.
     // The plugins' layout providers (such as the Agent panel's) wrap all of it (template 2.0.0-beta.11).
     <AppLayoutProviders>
       <RouteTreeProvider routes={routes} access={access}>
-        <SubsystemToneContext value={subsystemTone}>
-          {/* Frappe's `notify` of a background submit or cancel: a request that ended within a minute shows here at once. */}
-          <SubmissionQueueNotices />
-          {/* Application change (phase 6l, docs/design/sidebar.md "Tìm kiếm chung"): global search. The palette reads the
+        <ActiveSubsystemContext value={activeSubsystem}>
+          <NavigationOwnerContext value={userId ?? ''}>
+            <SubsystemToneContext value={subsystemTone}>
+              {/* Frappe's `notify` of a background submit or cancel: a request that ended within a minute shows here at once. */}
+              <SubmissionQueueNotices />
+              {/* Application change (phase 6l, docs/design/sidebar.md "Tìm kiếm chung"): global search. The palette reads the
           route tree and page access above, so it lists the pages the menu does; the rail and the phone header open it,
           as does Ctrl+K anywhere below. See .agents/rules/shell.md#global-search. */}
-          <CommandPaletteProvider>
-            <PageBreadcrumbProvider>
-              <AppSidebarProvider secondary={secondary}>
-                {/* Application change: the template's sidebar footer (`AppSidebarFooter`: "AI + NocoBase", the slogan and the
+              <CommandPaletteProvider>
+                <PageBreadcrumbProvider>
+                  <AppSidebarProvider secondary={secondary}>
+                    {/* Application change: the template's sidebar footer (`AppSidebarFooter`: "AI + NocoBase", the slogan and the
               version) is removed at the owner's request. See .agents/rules/shell.md#sidebar-footer. */}
-                <AppSidebar
-                  label={navigationLabel}
-                  rail={railElement}
-                  module={moduleElement}
-                  phone={phoneElement}
-                />
-                <div className='flex min-w-0 flex-1 flex-col'>
-                  {/* Below 768px the gaps are tighter (2026-11-22, phone header): every control there is a 44px target with
+                    <AppSidebar
+                      label={navigationLabel}
+                      rail={railElement}
+                      module={moduleElement}
+                      moduleFor={moduleFor}
+                      phone={phoneElement}
+                    />
+                    <div className='flex min-w-0 flex-1 flex-col'>
+                      {/* Below 768px the gaps are tighter (2026-11-22, phone header): every control there is a 44px target with
                   its own padding, and the page title needs the width. See .agents/rules/shell.md#phone-navigation. */}
-                  <LayoutHeader className='sticky top-0 z-40 justify-between gap-1 md:gap-3'>
-                    {/* Takes the header's free width, so the trail can measure whether every level fits (tablet layout). */}
-                    <div className='flex min-w-0 flex-1 items-center md:gap-2'>
-                      <AppSidebarToggle
-                        secondary={secondary}
-                        phone={phoneCurrent}
-                      />
-                      {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`).
+                      <LayoutHeader className='sticky top-0 z-40 justify-between gap-1 md:gap-3'>
+                        {/* Takes the header's free width, so the trail can measure whether every level fits (tablet layout). */}
+                        <div className='flex min-w-0 flex-1 items-center md:gap-2'>
+                          <AppSidebarToggle
+                            secondary={secondary}
+                            phone={phoneCurrent}
+                          />
+                          {/* The current page's trail: the route tree's, or the one the page declares (`usePageBreadcrumb`).
                       On a phone the module's name sits over the page title (phone navigation). */}
-                      <Breadcrumbs denied={denied} caption={placeName} />
-                    </div>
-                    <div className='flex shrink-0 items-center md:gap-1'>
-                      <CommandPaletteButton />
-                      <HeaderActions />
-                    </div>
-                  </LayoutHeader>
-                  {/* Application change (.agents/rules/inbox.md, "Focus and Esc after a record"): closing a record opened from
+                          <Breadcrumbs denied={denied} caption={placeName} />
+                        </div>
+                        <div className='flex shrink-0 items-center md:gap-1'>
+                          <CommandPaletteButton />
+                          <HeaderActions />
+                        </div>
+                      </LayoutHeader>
+                      {/* Application change (.agents/rules/inbox.md, "Focus and Esc after a record"): closing a record opened from
                 elsewhere puts focus back on the row that opened it, or on this region when that row is gone. */}
-                  <ReturnFocus />
-                  {/* Application change (agents plugin): the content row holds the page and the plugins' aside (the Agent chat
+                      <ReturnFocus />
+                      {/* Application change (agents plugin): the content row holds the page and the plugins' aside (the Agent chat
                   panel) side by side; `AppAsideOutlet` renders nothing when no plugin has an aside open. See .agents/rules/agents.md. */}
-                  <div className='flex min-h-0 min-w-0 flex-1'>
-                    <main
-                      tabIndex={-1}
-                      className='app-brand-surface relative isolate min-w-0 flex-1 overflow-hidden outline-none'
-                    >
-                      {/* Application change: the template's faint NocoBase watermark (`BrandWatermark`) is removed from the
+                      <div className='flex min-h-0 min-w-0 flex-1'>
+                        <main
+                          tabIndex={-1}
+                          className='app-brand-surface relative isolate min-w-0 flex-1 overflow-hidden outline-none'
+                        >
+                          {/* Application change: the template's faint NocoBase watermark (`BrandWatermark`) is removed from the
                   page background at the owner's request. See .agents/rules/shell.md#brand-watermark. */}
-                      {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
+                          {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
             moved by the page's scrolling nor stretched by its height. */}
-                      <div className='h-full overflow-y-auto'>
-                        <RouteLeaveBoundary hidden={loading}>
-                          <Outlet />
-                        </RouteLeaveBoundary>
+                          <div className='h-full overflow-y-auto'>
+                            <RouteLeaveBoundary hidden={loading}>
+                              <Outlet />
+                            </RouteLeaveBoundary>
+                          </div>
+                        </main>
+                        <AppAsideOutlet />
                       </div>
-                    </main>
-                    <AppAsideOutlet />
-                  </div>
-                </div>
-              </AppSidebarProvider>
-            </PageBreadcrumbProvider>
-          </CommandPaletteProvider>
-        </SubsystemToneContext>
+                    </div>
+                  </AppSidebarProvider>
+                </PageBreadcrumbProvider>
+              </CommandPaletteProvider>
+            </SubsystemToneContext>
+          </NavigationOwnerContext>
+        </ActiveSubsystemContext>
       </RouteTreeProvider>
     </AppLayoutProviders>
   );

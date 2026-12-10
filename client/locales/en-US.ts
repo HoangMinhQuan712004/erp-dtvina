@@ -965,7 +965,7 @@ const enUS = {
         description: 'Items, warehouses and units of measure.',
       },
       accounting: {
-        title: 'General ledger',
+        title: 'Accounting',
         description:
           'Accounting documents, receivables and payables, reports, and the catalogs: chart of accounts, cost centers and fiscal years.',
       },

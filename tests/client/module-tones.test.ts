@@ -82,11 +82,15 @@ describe('module tones', () => {
     expect(tones.length).toBeGreaterThanOrEqual(3);
     for (const [name, tone] of tones)
       expect(TONES, `rail entry ${name}`).toContain(tone);
-    for (let index = 1; index < tones.length; index += 1)
+    // Hairlines set Home, the inbox and System settings apart; the subsystems stand side by side.
+    const subsystems = rail
+      .filter((item) => item.subsystem)
+      .map((item) => [item.subsystem, declaredTone(item.route)] as const);
+    for (let index = 1; index < subsystems.length; index += 1)
       expect(
-        tones[index]![1],
-        `${tones[index - 1]![0]} and ${tones[index]![0]} sit side by side`,
-      ).not.toBe(tones[index - 1]![1]);
+        subsystems[index]![1],
+        `${subsystems[index - 1]![0]} and ${subsystems[index]![0]} sit side by side`,
+      ).not.toBe(subsystems[index - 1]![1]);
   });
 
   it('gives every System settings module a declared tone, and neighbours within a category differ', () => {

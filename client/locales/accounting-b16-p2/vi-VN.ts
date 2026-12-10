@@ -1,7 +1,8 @@
 /** Từ ngữ B16 phần 2 (màn hình): tờ khai 01/GTGT, sổ nhật ký, kiểm sổ, số dư theo chiều, khả năng sinh lời, chỉ số tài chính, tổng hợp công nợ. */
 
 export const errors = {
-  ACCOUNTING_VAT_RETURN_BAD_ENTRY: 'Một ô nhập tay không hợp lệ. Số phải từ 0 trở lên, [40b] không quá [40a], [42] không quá [41].',
+  ACCOUNTING_VAT_RETURN_BAD_ENTRY:
+    'Một ô nhập tay không hợp lệ. Số phải từ 0 trở lên, [40b] không quá [40a], [42] không quá [41].',
   ACCOUNTING_VAT_RETURN_PERIOD: 'Kỳ khai không hợp lệ.',
   ACCOUNTING_VAT_RETURN_RATE_8: 'Có hoá đơn thuế suất 8%.',
 } as const;
@@ -20,7 +21,10 @@ export const vatReturn = {
   deductibleFilter: 'Thuế khấu trừ',
   deductibleFilterOn: 'Chỉ phần được khấu trừ',
   kind: { month: 'Tháng', quarter: 'Quý' },
-  period: { month: 'Tháng {{period}}/{{year}}', quarter: 'Quý {{period}}/{{year}}' },
+  period: {
+    month: 'Tháng {{period}}/{{year}}',
+    quarter: 'Quý {{period}}/{{year}}',
+  },
   filters: {
     kind: 'Kỳ khai',
     period: 'Kỳ',
@@ -80,7 +84,12 @@ export const vatReturn = {
     '42': 'Thuế GTGT đề nghị hoàn',
     '43': 'Thuế GTGT còn được khấu trừ chuyển kỳ sau',
   },
-  source: { computed: 'Tính', manual: 'Nhập tay', previous: 'Kỳ trước', derived: 'Tính theo chỉ tiêu khác' },
+  source: {
+    computed: 'Tính',
+    manual: 'Nhập tay',
+    previous: 'Kỳ trước',
+    derived: 'Tính theo chỉ tiêu khác',
+  },
   noActivity: { yes: 'Không phát sinh', no: 'Có phát sinh' },
   entry: {
     negative: 'Số phải từ 0 trở lên.',
@@ -89,7 +98,8 @@ export const vatReturn = {
   },
   drill: { open: 'Mở bảng kê hoá đơn của {{code}}' },
   warning: {
-    rate8: 'Có hàng thuế suất 8%: hãy lập phụ lục giảm thuế ngoài hệ thống. Giá trị vào [32], thuế vào [33] theo thuế thực tính.',
+    rate8:
+      'Có hàng thuế suất 8%: hãy lập phụ lục giảm thuế ngoài hệ thống. Giá trị vào [32], thuế vào [33] theo thuế thực tính.',
   },
 } as const;
 
@@ -110,7 +120,8 @@ export const auditBooks = {
     reversal: 'Hiện dòng đảo',
     reversalChip: 'Có dòng đảo',
     reversalOff: 'Ẩn dòng đảo',
-    reversalHint: 'Sổ bất biến ghi thêm dòng đảo khi huỷ chứng từ. Bật để thấy cả chúng.',
+    reversalHint:
+      'Sổ bất biến ghi thêm dòng đảo khi huỷ chứng từ. Bật để thấy cả chúng.',
     detailed: 'Chi tiết',
     detailedChip: 'Mọi dòng của chứng từ',
     showRemarks: 'Hiện ghi chú',
@@ -132,9 +143,14 @@ export const auditBooks = {
     reason: 'Lý do',
   },
   reversal: 'Đảo',
-  total: { debit: 'Tổng Nợ', credit: 'Tổng Có', vouchers: 'Số chứng từ', lines: 'Số dòng' },
+  total: {
+    debit: 'Tổng Nợ',
+    credit: 'Tổng Có',
+    vouchers: 'Số chứng từ',
+    lines: 'Số dòng',
+  },
   dayBook: {
-    menu: 'Sổ nhật ký',
+    menu: 'Sổ nhật ký chung',
     title: 'Sổ nhật ký',
     emptyTitle: 'Chưa có chứng từ',
     emptyText: 'Không có chứng từ nào đã ghi sổ trong {{range}}.',
@@ -143,7 +159,11 @@ export const auditBooks = {
     menu: 'Kiểm sổ',
     title: 'Kiểm sổ',
   },
-  tab: { label: 'Phép kiểm', balance: 'Chứng từ lệch Nợ Có', invalid: 'Dòng sổ không hợp lệ' },
+  tab: {
+    label: 'Phép kiểm',
+    balance: 'Chứng từ lệch Nợ Có',
+    invalid: 'Dòng sổ không hợp lệ',
+  },
   clean: {
     title: 'Sổ khớp',
     balance: 'Mọi chứng từ trong kỳ đều cân Nợ Có.',
@@ -159,7 +179,12 @@ export const auditBooks = {
 export const analysis = {
   none: '—',
   total: 'Tổng',
-  groups: { party: 'Công nợ', tax: 'Báo cáo thuế', analysis: 'Lãi lỗ và phân tích', books: 'Sổ sách' },
+  groups: {
+    party: 'Công nợ',
+    tax: 'Báo cáo thuế',
+    analysis: 'Lãi lỗ và phân tích',
+    books: 'Sổ sách',
+  },
   dimension: { costCenter: 'Bộ phận', project: 'Dự án' },
   col: { account: 'Tài khoản', total: 'Cộng' },
   filters: {
@@ -185,7 +210,8 @@ export const analysis = {
     profit: 'Lãi lỗ',
     noDimension: 'Không gắn chiều',
     emptyTitle: 'Chưa có số liệu',
-    emptyText: 'Năm tài chính này chưa có thu nhập hay chi phí theo chiều đã chọn.',
+    emptyText:
+      'Năm tài chính này chưa có thu nhập hay chi phí theo chiều đã chọn.',
   },
   ratios: {
     menu: 'Chỉ số tài chính',
@@ -195,7 +221,11 @@ export const analysis = {
     toYear: 'Đến năm',
     emptyTitle: 'Chưa có chỉ số',
     emptyText: 'Chưa có số liệu trong các năm đã chọn.',
-    group: { liquidity: 'Khả năng thanh toán', solvency: 'Cơ cấu nợ và lợi nhuận', turnover: 'Vòng quay' },
+    group: {
+      liquidity: 'Khả năng thanh toán',
+      solvency: 'Cơ cấu nợ và lợi nhuận',
+      turnover: 'Vòng quay',
+    },
     key: {
       currentRatio: 'Hệ số thanh toán hiện hành',
       quickRatio: 'Hệ số thanh toán nhanh',

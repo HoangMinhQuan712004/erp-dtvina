@@ -16,17 +16,17 @@ describe('the title tile', () => {
     const subsystem = moduleOfTrail([
       'accounting',
       'accountingDocuments',
-      'accountingPaymentEntries',
+      'accountingDunnings',
     ]);
     expect(subsystem?.tone).toBe(
-      MODULE_MAP.find((module) => module.key === 'funds')?.tone,
+      MODULE_MAP.find((module) => module.key === 'sales')?.tone,
     );
     const { container } = render(
       <SubsystemToneContext value={subsystem?.tone}>
         {header}
       </SubsystemToneContext>,
     );
-    expect(toneShown(container)).toBe('cyan');
+    expect(toneShown(container)).toBe('orange');
   });
 
   it('keeps the page tone outside the business subsystems', () => {

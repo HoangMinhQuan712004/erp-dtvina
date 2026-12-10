@@ -71,6 +71,7 @@ import {
 } from '#lib/document-links';
 import { SHELL_PAGE_TONES } from '#lib/module-tone';
 import { originState } from '#lib/return-origin';
+import { openState } from '#lib/subsystem';
 import { matchesSearch } from '#lib/search-text';
 
 import { useRouteAccess, useRouteTree } from '../routing/route-context.js';
@@ -438,12 +439,13 @@ function PaletteBody({
     close(true);
     // A record opened from the palette returns to the page the palette was opened on, with its tab, filters and
     // scroll place (inbox.md rule 16; `client/lib/return-origin.ts`).
-    void navigate(
-      path,
-      fromHere
-        ? { state: originState(here, t('returnOrigin.previous')) }
-        : undefined,
-    );
+    // The palette shows a page in its owner subsystem (quy-hoach-erp.md, L4).
+    void navigate(path, {
+      state: {
+        ...openState(null),
+        ...(fromHere ? originState(here, t('returnOrigin.previous')) : {}),
+      },
+    });
   };
   const openDocument = (document: RecentDocument) => {
     recent.rememberDocument(document);
@@ -594,7 +596,7 @@ function PaletteBody({
               onSelect={() => {
                 close(true);
                 void navigate(`${path}#${entry.id}`, {
-                  state: { settingQuery: q },
+                  state: { ...openState(null), settingQuery: q },
                 });
               }}
             >
@@ -816,7 +818,10 @@ function PaletteBody({
           {t('search.palette.close')}
         </Button>
       </div>
-      <CommandList label={t('listToolbar.add.suggestions')} className='max-h-none min-h-0 flex-1 p-2 sm:max-h-[min(30rem,60dvh)]'>
+      <CommandList
+        label={t('listToolbar.add.suggestions')}
+        className='max-h-none min-h-0 flex-1 p-2 sm:max-h-[min(30rem,60dvh)]'
+      >
         {groups}
         {(nothingYet ?? tooShort ?? searchedNothing) ? (
           <p className='px-3 py-8 text-center text-sm text-muted-foreground'>

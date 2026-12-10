@@ -36,6 +36,7 @@ import {
   PAYMENT_ROUTE_NAME,
   PAYMENT_TYPE,
 } from '../accounting/payments/kinds.js';
+import { ModuleEntries } from '../subsystem-home/entries.js';
 import { ModuleProcess } from '../subsystem-home/parts.js';
 import { useCatalogLinks } from './links.js';
 import { ModuleAttention, ModuleQuickActions } from './module-home.js';
@@ -494,6 +495,7 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
             )}
           </section>
         </div>
+        <ModuleEntries module={module.key} />
       </div>
     </PageContainer>
   );

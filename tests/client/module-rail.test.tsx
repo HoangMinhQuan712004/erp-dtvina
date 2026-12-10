@@ -45,6 +45,7 @@ const reports = page('Reports');
 const orders: RouteNavigationItem = {
   route: page('Orders'),
   children: [{ route: reports, children: [] }],
+  subsystem: 'sales',
 };
 const settings: RouteNavigationItem = {
   route: page('settingsHome', {
@@ -78,13 +79,13 @@ const modules = (): HTMLElement =>
   screen.getByRole('navigation', { name: 'Modules' });
 
 describe('module rail', () => {
-  it('puts System settings first under the hairline, as Frappe keeps Setup, then the modules in order', () => {
+  it('puts the top-level pages first, then the subsystems, and System settings at the bottom', () => {
     renderRail(routeKey(home.route));
     expect(
       within(modules())
         .getAllByRole('link')
         .map((link) => link.getAttribute('aria-label')),
-    ).toEqual(['System settings', 'Home', 'Orders']);
+    ).toEqual(['Home', 'Orders', 'System settings']);
     expect(
       within(modules()).getByRole('link', { name: 'System settings' }),
     ).toHaveAttribute('href', '/settingsHome');

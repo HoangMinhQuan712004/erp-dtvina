@@ -905,7 +905,7 @@ const viVN: AppResource = {
         description: 'Mặt hàng, kho và đơn vị tính.',
       },
       accounting: {
-        title: 'Tổng hợp',
+        title: 'Kế toán',
         description:
           'Chứng từ kế toán, công nợ phải thu và phải trả, báo cáo, cùng danh mục sơ đồ tài khoản, trung tâm chi phí và năm tài chính.',
       },
@@ -1017,7 +1017,7 @@ const viVN: AppResource = {
       searchPlaceholder: 'Tìm mã, tên, điện thoại, địa chỉ',
     },
     account: {
-      title: 'Tài khoản kế toán',
+      title: 'Hệ thống tài khoản',
       description:
         'Hệ thống tài khoản của công ty, theo cây: nhóm và tài khoản chi tiết.',
       new: 'Thêm tài khoản',
@@ -3446,7 +3446,7 @@ const viVN: AppResource = {
     salesInvoice: { title: 'Hoá đơn bán' },
     purchaseInvoice: { title: 'Hoá đơn mua' },
     unreconcilePayment: {
-      title: 'Gỡ đối trừ',
+      title: 'Bỏ đối trừ',
       lines: { allocations: 'Dòng đã đối trừ' },
       fields: {
         voucherType: 'Loại chứng từ',

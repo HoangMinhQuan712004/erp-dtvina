@@ -1,5 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  Fragment,
   memo,
   useEffect,
   useLayoutEffect,
@@ -14,6 +15,7 @@ import { toneVariables } from '#components/tone';
 import type { ModuleFlyoutController } from '#hooks/use-module-flyout';
 import { packColumns } from '#lib/module-flyout-model';
 import { routeTone } from '#lib/module-tone';
+import { openState } from '#lib/subsystem';
 
 import {
   routeKey,
@@ -186,9 +188,10 @@ const FlyoutContent = memo(function FlyoutContent({
           <Link
             data-flyout-home
             to={item.route.path}
+            state={item.subsystem ? openState(item.subsystem) : undefined}
             className='flex h-8 shrink-0 items-center rounded-md px-2 text-sm text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11'
           >
-            {t('moduleMap.home')}
+            {t('moduleMap.openOverview', { module: titleOf(item) })}
           </Link>
         ) : null}
       </div>
@@ -206,22 +209,37 @@ const FlyoutContent = memo(function FlyoutContent({
                   <p className='px-2 pb-1 text-xs font-semibold text-muted-foreground'>
                     {titleOf(block.group)}
                   </p>
+                ) : item.subsystem && block === columns[0][0] ? (
+                  // The daily pages, which the column lists above its groups.
+                  <p className='px-2 pb-1 text-xs font-semibold text-muted-foreground'>
+                    {t('moduleMap.daily')}
+                  </p>
                 ) : null}
                 <ul>
                   {block.items.map((row) => (
-                    <li key={routeKey(row.route)}>
-                      <Link
-                        to={row.route.path}
-                        aria-current={
-                          routeKey(row.route) === selectedKey
-                            ? 'page'
-                            : undefined
-                        }
-                        className='flex min-h-8 items-center rounded-md px-2 py-1 text-sm leading-5 outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-accent aria-[current=page]:font-semibold pointer-coarse:min-h-11'
-                      >
-                        {titleOf(row)}
-                      </Link>
-                    </li>
+                    <Fragment key={routeKey(row.route)}>
+                      {row.heading ? (
+                        <li className='px-2 pt-2 pb-0.5 text-xs leading-4 text-muted-foreground'>
+                          {t(row.heading)}
+                        </li>
+                      ) : null}
+                      <li>
+                        <Link
+                          to={row.route.path}
+                          state={
+                            row.subsystem ? openState(row.subsystem) : undefined
+                          }
+                          aria-current={
+                            routeKey(row.route) === selectedKey
+                              ? 'page'
+                              : undefined
+                          }
+                          className='flex min-h-8 items-center rounded-md px-2 py-1 text-sm leading-5 outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-accent aria-[current=page]:font-semibold pointer-coarse:min-h-11'
+                        >
+                          {titleOf(row)}
+                        </Link>
+                      </li>
+                    </Fragment>
                   ))}
                 </ul>
               </div>

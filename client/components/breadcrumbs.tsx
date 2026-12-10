@@ -4,6 +4,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { ArrowLeftIcon, MoreHorizontalIcon } from 'lucide-react';
 import {
   Fragment,
+  useContext,
   useLayoutEffect,
   useRef,
   useState,
@@ -27,7 +28,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
-import { moduleOfTrail } from '#lib/module-map';
+import {
+  ALL_REPORTS_ROUTE,
+  inSettingsRegion,
+  moduleByKey,
+  moduleOfTrail,
+} from '#lib/module-map';
+import { ActiveSubsystemContext } from '#lib/subsystem';
 import { settingsAreaHomeRoute } from '#lib/navigation-transform';
 import { cn } from 'cn';
 
@@ -102,7 +109,10 @@ export function Breadcrumbs({
   const area = trail.map(areaLevel).find((level) => level !== undefined);
   // Application change (docs/design/dieu-huong-phan-he.md): a business page's first level is its subsystem
   // (`#lib/module-map`), which the URL does not say. It links to the subsystem's home page when it has one.
-  const subsystem = moduleOfTrail(trail.map(({ route }) => route.name));
+  // That is the one it was opened from (quy-hoach-erp.md, L4), else its owner.
+  const active = useContext(ActiveSubsystemContext);
+  const names = trail.map(({ route }) => route.name);
+  const subsystem = active ? moduleByKey(active) : moduleOfTrail(names);
   const home = routes.find(
     (route) => route.componentLoader && route.name === subsystem?.home,
   );
@@ -114,20 +124,40 @@ export function Breadcrumbs({
         }
       : {}),
   };
-  const lead = area ?? subsystemLevel;
+  // A business page listed in System settings' menu is led by System settings, not by its address's module.
+  const regionLevel: PageBreadcrumbLevel | undefined = inSettingsRegion(names)
+    ? { label: t('settings.title'), to: { pathname: '/settings' } }
+    : undefined;
+  // A settings page shown in a subsystem is led by the subsystem, not by System settings.
+  const lead = subsystemLevel ?? area;
+  // "Khoá sổ" and "Hàng đợi duyệt phiếu" are entries of their own, though their address is a tab of the accounting
+  // settings.
+  const ownEntry = names.some(
+    (name) =>
+      name === 'accountingClosing' || name === 'accountingSubmissionQueue',
+  );
   const candidates = declared
     ? lead && !startsAt(declared, lead)
       ? [lead, ...declared]
       : declared
     : trail.flatMap((entry, depth): PageBreadcrumbLevel[] => {
-        // The route group the page is declared in gives way to the subsystem.
-        if (depth === 0 && subsystemLevel) return [subsystemLevel];
-        const title = routeLevelTitle(entry);
+        // The route group the page is declared in gives way to the subsystem; "All reports" is a page itself.
+        if (depth === 0 && regionLevel) return [regionLevel];
+        const first = depth === 0 && subsystemLevel ? [subsystemLevel] : [];
+        if (first.length && entry.route.name !== ALL_REPORTS_ROUTE)
+          return first;
+        const title =
+          subsystemLevel && entry.route.name === 'accountingSettings'
+            ? ownEntry
+              ? undefined
+              : 'moduleMap.entries.accountingSettings'
+            : routeLevelTitle(entry);
         if (title === undefined || denied?.has(routeKey(entry.route)))
-          return [];
+          return first;
         const level = areaLevel(entry);
-        if (level) return [level];
+        if (level) return subsystemLevel ? first : [level];
         return [
+          ...first,
           {
             label: t(title, {
               ns: entry.route.packageName,

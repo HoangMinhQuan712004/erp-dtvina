@@ -29,18 +29,14 @@ export function useSubsystemMenu(): (
   return (key) => menu.find((item) => item.route.name === moduleOf(key).home);
 }
 
-/** The pages of one group of a subsystem (`documents`, `reports`, `catalogs`...); Kho's menu has no groups. */
+/** The pages of one group of a subsystem (`reports`, `setup`...). */
 export function pagesOfGroup(
   key: ModuleKey,
   item: RouteNavigationItem | undefined,
   group: string,
 ): readonly RouteNavigationItem[] {
-  if (!item) return [];
-  const found = item.children.find(
-    (child) => child.route.name === `${key}-${group}`,
+  return (
+    item?.children.find((child) => child.route.name === `${key}-${group}`)
+      ?.children ?? []
   );
-  if (found) return found.children;
-  return group === 'catalogs'
-    ? item.children.filter((child) => child.route.componentLoader)
-    : [];
 }

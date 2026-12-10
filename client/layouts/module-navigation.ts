@@ -5,7 +5,9 @@ import type {
 
 import { matchPath } from 'react-router';
 
+import { SETTINGS_REGION } from '#lib/module-map';
 import {
+  SETTINGS_FALLBACK_CATEGORY,
   SETTINGS_HOME,
   type SettingsCategory,
 } from '#lib/navigation-transform';
@@ -80,6 +82,7 @@ export function moduleEntries(
         navigation: { title: homeTitle, icon: homeIcon },
       },
       children: [],
+      subsystem: module.subsystem,
     },
     ...module.children,
   ];
@@ -127,18 +130,35 @@ export function settingsSidebar(
   matched: readonly AppClientRegisteredRoute[],
   pathname: string,
   overview: { readonly title: string; readonly icon: AppClientRouteIcon },
+  /** A business page the viewer may open, by name: the pages shown beside a settings module (`SETTINGS_REGION`). */
+  pageOf: (name: string) => AppClientRegisteredRoute | undefined = () =>
+    undefined,
 ): { items: RouteNavigationItem[]; selectedKey: string | undefined } {
+  const beside = (name: string): AppClientRegisteredRoute[] =>
+    (SETTINGS_REGION[name] ?? []).flatMap((page) => pageOf(page) ?? []);
   const items: RouteNavigationItem[] = [
     { route: { ...home, navigation: overview }, children: [] },
     ...catalog.map((category) => ({
       route: category.route,
-      children: category.modules.map((module) => ({
-        route: { ...module.target, navigation: module.route.navigation },
-        children: [],
-      })),
+      children: category.modules.flatMap((module) => [
+        {
+          route: { ...module.target, navigation: module.route.navigation },
+          children: [],
+        },
+        ...beside(module.route.name).map((route) => ({ route, children: [] })),
+      ]),
+      // The technical pages are rare: their group starts closed (quy-hoach-erp.md, L6).
+      ...(category.route.name === SETTINGS_FALLBACK_CATEGORY
+        ? { collapsedByDefault: true }
+        : {}),
     })),
   ];
   const keys = new Set(matched.map(routeKey));
+  const sibling = catalog
+    .flatMap((category) => category.modules)
+    .flatMap((module) => beside(module.route.name))
+    .find((route) => keys.has(routeKey(route)));
+  if (sibling) return { items, selectedKey: routeKey(sibling) };
   const modules = catalog.flatMap((category) => category.modules);
   const current =
     modules.find((module) =>

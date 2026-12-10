@@ -54,15 +54,12 @@ function Location() {
   return <p data-testid='location'>{useLocation().pathname}</p>;
 }
 
-function renderRail(): void {
+function renderRail(selectedKey = routeKey(home.route)): void {
   render(
     <TestI18nProvider runtime={runtime}>
       <MemoryRouter>
         <TooltipProvider>
-          <ModuleRail
-            rail={[home, sales, funds]}
-            selectedKey={routeKey(aging.route)}
-          />
+          <ModuleRail rail={[home, sales, funds]} selectedKey={selectedKey} />
           <Location />
           <p>outside</p>
         </TooltipProvider>
@@ -98,7 +95,7 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe('module flyout', () => {
-  it('opens for a resting pointer, lists the groups and marks the current page', async () => {
+  it('opens for a resting pointer and lists the groups', async () => {
     renderRail();
     hover(cell('Sales'));
     await wait(FLYOUT_DELAY.open - 10);
@@ -109,12 +106,15 @@ describe('module flyout', () => {
       within(open)
         .getAllByRole('link')
         .map((link) => link.textContent),
-    ).toEqual(['moduleMap.home', 'Invoices', 'Dunnings', 'Aging']);
-    expect(within(open).getByRole('link', { name: 'Aging' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    ).toEqual(['moduleMap.openOverview', 'Invoices', 'Dunnings', 'Aging']);
     expect(cell('Sales')).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('opens no panel for the cell on screen, whose column is beside it', async () => {
+    renderRail(routeKey(aging.route));
+    hover(cell('Sales'));
+    await wait(1000);
+    expect(panel('Sales')).toBeNull();
   });
 
   it('builds the panel hidden while the pointer waits, and shows that same one', async () => {
