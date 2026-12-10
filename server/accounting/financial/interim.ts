@@ -15,9 +15,10 @@ import { TT99_TEMPLATES } from './tt99-templates.js';
  *
  * - `b01a`, `b02a`, `b03a` (full form): the indicators of the annual forms B01-DN, B02-DN, B03-DN, with the columns of the interim
  *   form. The circular prints "..." for the indicators and gives no way of getting them of their own; Phụ lục IV E.2.b sends interim
- *   reports to VAS 27 (whose text is not in this repository), so every line is read as on the annual form.
+ *   reports to VAS 27 (paragraph 8: a full interim statement has the form and content of the annual one), so every line is read as on
+ *   the annual form.
  * - `b01b`, `b02b`, `b03b` (condensed form): the lines the circular prints, each read from the annual indicators of the same content
- *   (`INTERIM_CONDENSED`).
+ *   (`INTERIM_CONDENSED`), as VAS 27 paragraph 9 asks (the headings and subtotals of the latest annual statements).
  *
  * Nothing here has a figure of its own: each column is one run of the annual template, so the two can never disagree.
  */
@@ -214,7 +215,8 @@ function condensedRows(
         if (!row) throw new Error(`${form}: the annual form has no ${code}`);
         return row;
       });
-      const values = parts.length
+      // A line with a code and no annual indicator (B03b 62) is zero, never blank: see tt99_gen_interim.py.
+      const values = line.code
         ? Object.fromEntries(
             columns.map((c) => [
               c.key,

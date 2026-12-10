@@ -268,6 +268,16 @@ test('interim statements: the columns of the quarter and of the year to date, fu
   expect(shortFlows.of('60').ytd).toBe(3_000_000);
   expect(shortFlows.of('70').current).toBe(6_340_000);
   expect(shortFlows.of('70').ytd).toBe(6_340_000);
+  // Line 62 has a figure (zero), and the form's own total 70 = 50 + 60 + 61 + 62 holds in every column.
+  for (const key of ['current', 'compare', 'ytd', 'ytdCompare']) {
+    expect(shortFlows.of('62')[key]).toBe(0);
+    expect(shortFlows.of('70')[key]).toBe(
+      ['50', '60', '61', '62'].reduce(
+        (sum, code) => sum + (shortFlows.of(code)[key] ?? 0),
+        0,
+      ),
+    );
+  }
 
   // The choice of the period belongs to an interim statement and to no other.
   for (const [report, filters] of [

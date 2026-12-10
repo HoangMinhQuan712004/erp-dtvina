@@ -8,8 +8,9 @@ OUT = pathlib.Path('server/accounting/financial/tt99-interim-rows.ts')
 
 # The annual indicators of a condensed line, where they are not the one of the same code. B02b prints "Doanh thu hoạt động tài chính
 # và thu nhập khác" with the code 31: on B02-DN those are 22 (Doanh thu hoạt động tài chính) and 31 (Thu nhập khác).
-# B03b prints 62 "Ảnh hưởng của việc tái phân loại các khoản tương đương tiền cuối kỳ", which neither the annual form nor Phụ lục IV
-# gives a way to get: the line is printed with no figure.
+# B03b prints 62 "Ảnh hưởng của việc tái phân loại các khoản tương đương tiền cuối kỳ", which the annual form does not have: there
+# 70 = 50 + 60 + 61, so no amount is left for it. In the books a cash equivalent is classified by its original term (B01-DN 112) and
+# is never reclassified at a report date; moving one to another account is an entry, already in the flows. The line is therefore 0.
 MERGED = {'b02b': {'31': ['22', '31']}, 'b03b': {'62': []}}
 
 
