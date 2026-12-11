@@ -10,16 +10,9 @@ import { EmptyState } from '#components/empty-state';
 import { IconTile } from '#components/icon-tile';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { StatStrip, StatTile } from '#components/stat-tile';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '#components/ui/tooltip';
 import { useDataChange } from '#hooks/use-data-changes';
-import { buildListPath, useListData } from '#hooks/use-list-data';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
 
 import {
@@ -29,7 +22,6 @@ import {
 } from './config.js';
 import { textOf } from './form-model.js';
 import { AccountingHome } from '../accounting/home/index.js';
-import { PayableDueTile } from '../accounting/home/stats.js';
 import { INVOICE_KINDS } from '../accounting/invoices/kinds.js';
 import {
   PAYMENT_ICON,
@@ -43,107 +35,9 @@ import {
   catalogModule,
   type CatalogModule,
   type CatalogPlace,
-  type CatalogStat,
 } from './modules.js';
 
 const RECENT = 6;
-/** The server stops counting here and says "capped". */
-type Count = { readonly total: number; readonly capped: boolean };
-
-interface CountAnswer {
-  readonly data: { readonly total?: number; readonly totalCapped?: boolean };
-}
-
-function countOf(answer: CountAnswer | undefined): Count | undefined {
-  return answer?.data.total === undefined
-    ? undefined
-    : { total: answer.data.total, capped: answer.data.totalCapped === true };
-}
-
-function countPath(key: CatalogKey, extra?: CatalogStat['hint']): string {
-  const month = new Date();
-  const monthStart = new Date(
-    month.getFullYear(),
-    month.getMonth(),
-    1,
-  ).toISOString();
-  return buildListPath(`documents/${key}/records`, {
-    filter: JSON.stringify([
-      { field: 'active', op: 'eq', value: true },
-      ...(extra
-        ? [
-            {
-              field: extra.field,
-              op: extra.op,
-              value: extra.value === 'monthStart' ? monthStart : extra.value,
-            },
-          ]
-        : []),
-    ]),
-    limit: 1,
-    count: 'true',
-  });
-}
-
-/** One figure: the records in use of a catalog, as a link to its list. Left out when the viewer may not read them. */
-function Stat({
-  stat,
-  module,
-  to,
-}: {
-  readonly stat: CatalogStat;
-  readonly module: CatalogModule;
-  readonly to: string;
-}): ReactElement | null {
-  const { t, i18n } = useTranslation();
-  const config = CATALOG_CONFIGS[stat.key]!;
-  const scopes = useMemo(() => [`documents/${stat.key}`], [stat.key]);
-  const total = useListData<CountAnswer>(countPath(stat.key), { scopes });
-  const extra = useListData<CountAnswer>(
-    stat.hint ? countPath(stat.key, stat.hint) : '',
-    { active: Boolean(stat.hint), scopes },
-  );
-  if ((total.error as { status?: number } | undefined)?.status === 403)
-    return null;
-  const format = (count: Count) =>
-    `${new Intl.NumberFormat(i18n.language).format(count.total)}${count.capped ? '+' : ''}`;
-  const count = countOf(total.data);
-  const added = countOf(extra.data);
-  return (
-    <Link
-      to={to}
-      data-stat={stat.key}
-      className='group/stat-link flex min-w-0 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:flex-1'
-    >
-      <StatTile
-        icon={config.icon}
-        tone={module.tone}
-        label={t(`catalogs.${stat.key}.title`)}
-        value={
-          count ? (
-            format(count)
-          ) : total.error ? (
-            <Tooltip>
-              <TooltipTrigger render={<span />}>
-                —<span className='sr-only'>{t('catalogs.home.failed')}</span>
-              </TooltipTrigger>
-              <TooltipContent>{t('catalogs.home.failed')}</TooltipContent>
-            </Tooltip>
-          ) : (
-            <Skeleton className='my-1 h-6 w-16' />
-          )
-        }
-        hint={
-          stat.hint && added?.total
-            ? t(stat.hint.label, { count: added.total, value: format(added) })
-            : undefined
-        }
-        className='flex-1 group-hover/stat-link:bg-hover'
-      />
-    </Link>
-  );
-}
-
 interface Change {
   readonly key: CatalogKey;
   readonly record: DocumentRecord;
@@ -321,31 +215,14 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
         />
       </PageContainer>
     );
-  const stats = module.stats.filter((stat) => open.has(stat.key));
   return (
     <PageContainer>
       {header}
       <div className='@container flex min-w-0 flex-col gap-6'>
         <ModuleQuickActions module={module.key} />
         <ModuleProcess module={module.key} />
-        {stats.length ? (
-          <StatStrip label={t('catalogs.home.stats')}>
-            {stats.map((stat) => (
-              <Stat
-                key={stat.key}
-                stat={stat}
-                module={module}
-                to={open.get(stat.key)!}
-              />
-            ))}
-            {/* What is owed to suppliers and already due (docs/design/accounting-ui.md 9); alone in the book's rights. */}
-            {module.key === 'purchasing' ? <PayableDueTile /> : null}
-          </StatStrip>
-        ) : null}
         <div className='grid min-w-0 gap-6 @[680px]:grid-cols-[minmax(0,1fr)_360px]'>
-          <div className='flex min-w-0 flex-col gap-6'>
-            <ModuleAttention module={module.key} />
-          </div>
+          <ModuleAttention module={module.key} />
           <section
             aria-label={t('catalogs.home.recent')}
             data-slot='catalog-home-recent'

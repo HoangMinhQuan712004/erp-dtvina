@@ -192,7 +192,8 @@ thành **Tài sản**. Phân hệ gọi là **"Kế toán"** ở mọi chỗ (th
 
 **L2. Khuôn cột, giống nhau ở mọi phân hệ.** Theo thứ tự:
 
-1. Tổng quan (trang chủ phân hệ: nút tạo nhanh, sơ đồ quy trình cạnh báo cáo, số liệu, việc cần chú ý, mới cập nhật).
+1. Tổng quan (trang chủ phân hệ: nút tạo nhanh, sơ đồ quy trình cạnh báo cáo, việc cần chú ý, mới cập nhật; chủ cũng
+   bỏ các ô số liệu Phải thu, Phải trả, Tiền và ngân hàng).
    Chủ 2026-12-11 chê Tổng quan nhồi mọi thứ: **không** liệt kê lại trang của phân hệ (bỏ "Mọi lối vào" và các khối
    Chứng từ, Công cụ, Danh mục), vì cột và bảng con của nhóm đã có đủ.
 2. Mục phẳng, như ERPNext: danh mục chính của phân hệ trước (Nhà cung cấp, Khách hàng, Mặt hàng, Tài sản cố định), rồi

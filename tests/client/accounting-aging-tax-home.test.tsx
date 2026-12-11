@@ -608,19 +608,14 @@ async function renderHome(closed = false) {
 }
 
 describe('the module home', () => {
-  it('shows the figures to a viewer who may open the reports, each tile on its report', async () => {
+  it('shows no figure tiles: the owner had them taken off the overview (2026-12-11)', async () => {
     await renderHome();
-    await waitFor(
-      () =>
-        expect(document.querySelector('[data-stat=receivable]')).not.toBeNull(),
-      { timeout: 5000 },
-    );
     expect(
-      document.querySelector('[data-stat=receivable]')?.getAttribute('href'),
-    ).toMatch(/aging-receivable\?mode=summary$/u);
-    expect(document.querySelector('[data-stat=payable]')).not.toBeNull();
-    // The overdue invoices are listed once, under "Cần chú ý" (R4-4): the strip carries no second figure of the same thing.
-    expect(document.querySelector('[data-stat=overdue]')).toBeNull();
+      await screen.findByRole('heading', { level: 1 }, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(enUS.catalogs.home.noAccessText)).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(document.querySelector('[data-stat]')).toBeNull();
   });
 
   it('leaves out the figures for a viewer without the reports right', async () => {

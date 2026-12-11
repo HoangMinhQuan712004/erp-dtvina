@@ -184,7 +184,7 @@ Tests: `tests/client/group-panel.test.tsx`. Browser check and timing: `storage/u
 
 Each of the five has an overview, the column's first row. Four are their route group's page; Tài sản's is
 `pages/subsystem-home/home.tsx`. An overview holds only the quick-create buttons, the process diagram beside the
-module's reports, its figures, what needs attention and what changed last. It never lists the module's pages again: the
+module's reports, what needs attention and what changed last (the owner had the figure tiles removed the same day). It never lists the module's pages again: the
 owner (2026-12-11) found the "Mọi lối vào" block and the document, tool and catalog lists a third copy of the menu, and
 they were removed; the column and its group panels are the way to a page. `/reports` is "Tất cả báo cáo"
 (`all-reports.tsx`): `?category=` shows one kind, `?module=` says which subsystem it was opened from and narrows the

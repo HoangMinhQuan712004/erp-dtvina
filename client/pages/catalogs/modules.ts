@@ -37,20 +37,6 @@ export interface CatalogModule {
   readonly icon: LucideIcon;
   readonly tone: Tone;
   readonly groups: readonly CatalogGroup[];
-  /** The figures of the module's home, in order; each shows when its list can be opened. */
-  readonly stats: readonly CatalogStat[];
-}
-
-export interface CatalogStat {
-  readonly key: CatalogKey;
-  /** The second line: how many of the records in use also match this condition. */
-  readonly hint?: {
-    readonly label: string;
-    readonly field: string;
-    readonly op: 'eq' | 'gte';
-    /** `monthStart` is the first moment of the current month, in the viewer's time. */
-    readonly value: string;
-  };
 }
 
 const place = (
@@ -64,13 +50,6 @@ const place = (
   name: `${module}${plural}`,
   path: `/${path}`,
 });
-
-const SERVICES: CatalogStat['hint'] = {
-  label: 'catalogs.home.services',
-  field: 'itemType',
-  op: 'eq',
-  value: 'service',
-};
 
 /** The two modules and their menu column (docs/design/catalogs.md, "Menu phân hệ"). */
 export const CATALOG_MODULES: readonly CatalogModule[] = [
@@ -100,19 +79,6 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
         ],
       },
     ],
-    stats: [
-      { key: 'item', hint: SERVICES },
-      {
-        key: 'customer',
-        hint: {
-          label: 'catalogs.home.newThisMonth',
-          field: 'createdAt',
-          op: 'gte',
-          value: 'monthStart',
-        },
-      },
-      { key: 'priceList' },
-    ],
   },
   {
     key: 'stock',
@@ -137,7 +103,6 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
         ],
       },
     ],
-    stats: [{ key: 'item', hint: SERVICES }, { key: 'warehouse' }],
   },
   {
     key: 'accounting',
@@ -347,7 +312,6 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
         ],
       },
     ],
-    stats: [{ key: 'account' }, { key: 'costCenter' }, { key: 'fiscalYear' }],
   },
   {
     key: 'purchasing',
@@ -368,7 +332,6 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
         ],
       },
     ],
-    stats: [{ key: 'supplier' }],
   },
 ];
 

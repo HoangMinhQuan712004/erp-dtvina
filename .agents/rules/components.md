@@ -1731,9 +1731,10 @@ The owner opened a draft sales invoice (HDB-2026-01030, 1780px, drawer expanded)
 
 **Tổng quan không liệt kê lại trang của phân hệ.** The owner found the overviews "nhồi mọi thứ": below the diagram,
 reports, figures and attention list came the documents, tools and every catalog with descriptions, then "Mọi lối vào"
-with every page of the column again, about 4,000 px at 1440. An overview keeps quick-create buttons, the process diagram
-beside the reports, figures, "Cần chú ý" and "Mới cập nhật"; finding a page is the column's and its group panels' job.
-Do not add a block that lists a module's pages, catalogs or settings to an overview.
+with every page of the column again, about 4,000 px at 1440. Then the owner had the figure tiles (Phải thu, Phải trả,
+Tiền và ngân hàng; catalog counts) taken off too, and kept "Cần chú ý". An overview holds quick-create buttons, the
+process diagram beside the reports, "Cần chú ý" and "Mới cập nhật"; finding a page is the column's and its group panels'
+job. Do not add a block that lists a module's pages, catalogs or settings, or a strip of figure tiles, to an overview.
 
 ## Owner's review of 2026-12-11: a menu column shows group rows, and a group shows a panel
 
