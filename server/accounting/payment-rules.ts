@@ -2,6 +2,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import { docKey } from '../documents/registry.js';
 import { lockEntries } from '../process/progress.js';
+import { bookedRateOfReturn } from './advance-rate.js';
 import type { CompanyView } from './company.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
 import {
@@ -416,7 +417,11 @@ async function readReference(
       .execute<Row>();
     const total = numberOf(record.roundedTotal) || numberOf(record.grandTotal);
     return {
-      exchangeRate: numberOf(record.conversionRate) || 1,
+      exchangeRate:
+        (flag(record.isReturn)
+          ? await bookedRateOfReturn(tx, spec, record)
+          : null) ??
+        (numberOf(record.conversionRate) || 1),
       currency: text(record.currency),
       total,
       outstanding: numberOf(record.outstandingAmount),

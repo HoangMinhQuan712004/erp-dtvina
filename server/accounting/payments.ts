@@ -253,7 +253,7 @@ export async function allocateToReference(
       readonly exchangeRate?: number;
     };
   },
-): Promise<void> {
+): Promise<{ readonly exchangeGainLoss: number }> {
   const payment = await lockedPayment(tx, input.paymentEntryId);
   if (
     !payment ||
@@ -359,6 +359,7 @@ export async function allocateToReference(
       type: PAYMENT_TYPE,
       id: input.paymentEntryId,
     });
+  return { exchangeGainLoss: gainLoss };
 }
 
 /**
@@ -453,6 +454,7 @@ export async function releaseReference(
 /**
  * An invoice was approved: the advance rows it carries (the payments it takes) are applied to those payments, oldest id first so
  * two invoices that take from one payment meet in the same order (`reconcile_against_document` on submit, `set_advances`).
+ * Returns the payments whose allocation made an exchange difference (money dated after the invoice), for their journals.
  */
 export async function takeAdvances(
   tx: DatabaseConnection,
@@ -460,7 +462,8 @@ export async function takeAdvances(
   spec: InvoiceSpec,
   invoice: Row,
   precision: number,
-): Promise<void> {
+): Promise<string[]> {
+  const differing = new Set<string>();
   const rows = await tx.query
     .selectFrom(spec.lineTables.advances)
     .selectAll()
@@ -476,7 +479,7 @@ export async function takeAdvances(
         text(row.referenceName),
     )
     .sort((a, b) => String(a.referenceName).localeCompare(String(b.referenceName)));
-  if (!wanted.length) return;
+  if (!wanted.length) return [];
   // The rate of the reference row: the advance's own where the invoice was booked at it, so no exchange difference comes of it
   // (`advance-rate.ts`); else the invoice's rate, in the currency of its account.
   const company = await readCompany(tx);
@@ -508,7 +511,7 @@ export async function takeAdvances(
       });
       continue;
     }
-    await allocateToReference(tx, posting, {
+    const { exchangeGainLoss } = await allocateToReference(tx, posting, {
       paymentEntryId: String(row.referenceName),
       referenceType: spec.type,
       referenceName: String(invoice.id),
@@ -530,7 +533,9 @@ export async function takeAdvances(
           )?.rate ?? invoiceRate,
       },
     });
+    if (exchangeGainLoss) differing.add(String(row.referenceName));
   }
+  return [...differing];
 }
 
 /**

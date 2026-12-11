@@ -423,6 +423,18 @@ export async function buildInvoiceLines(
     header,
     lines,
   );
+  // What a return takes beyond the debt depends on what was owed the day it was posted: kept, so a repost reads the same.
+  if (
+    advanced?.returned !== undefined &&
+    header.status === 'approved' &&
+    (header.advanceRateReturned === null ||
+      header.advanceRateReturned === undefined)
+  )
+    await context.connection.query
+      .updateTable(spec.collection)
+      .set({ advanceRateReturned: advanced.returned })
+      .where('id', '=', voucherId)
+      .execute();
   const shareOf = (row: Row): number =>
     advanced?.shares.get(String(row.id)) ?? 0;
   const advanceRates = new Map<PostingLine, number>();
@@ -575,6 +587,27 @@ export async function buildInvoiceLines(
           },
         })),
       );
+
+  // The exchange gain or loss of a return against an invoice paid in advance (`advance-rate.ts`): a credit is a gain.
+  if (advanced?.exchange) {
+    const gain = sales === advanced.exchange > 0;
+    const account =
+      (gain ? company.exchangeGainAccount : company.exchangeLossAccount) ??
+      company.exchangeGainLossAccount;
+    if (!account)
+      throw new AccountingError(
+        'ACCOUNTING_FX_GAIN_LOSS_ACCOUNT',
+        'Set the exchange gain and loss accounts in the company.',
+      );
+    out.push({
+      account,
+      ...earned(advanced.exchange),
+      ...doc(!sales, 0),
+      costCenter: centre ?? company.costCenter,
+      ...carry(),
+      remarks,
+    });
+  }
 
   // 6 (sales) / 3 (purchase). Precision lost when the net total is multiplied by the exchange rate: nothing in one currency.
   const loss = money(

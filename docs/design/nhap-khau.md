@@ -221,7 +221,9 @@ Không thêm gì cho bên xuất khẩu trong đợt này.
 
 Thông tư: phần hàng (doanh thu) ứng với tiền đã trả (nhận) trước ghi theo tỷ giá ngày trả trước, phần còn lại theo tỷ giá hoá đơn; phần đã cấn không sinh chênh lệch tỷ giá. Mã: `server/accounting/advance-rate.ts`.
 
-**Khi nào áp:** hoá đơn ngoại tệ, lúc ghi sổ bảng tiền trả trước có khoản (phiếu thu/chi hoặc dòng phiếu kế toán) nằm đúng tài khoản công nợ của hoá đơn, cùng đồng tiền, tỷ giá khác tỷ giá hoá đơn. Ngoài trường hợp đó sổ ghi như trước, tới từng đồng.
+**Khi nào áp:** hoá đơn ngoại tệ, lúc ghi sổ bảng tiền trả trước có khoản (phiếu thu/chi hoặc dòng phiếu kế toán) nằm đúng tài khoản công nợ của hoá đơn, cùng đồng tiền, tỷ giá khác tỷ giá hoá đơn, và **ngày ghi sổ không sau ngày ghi sổ hoá đơn**. Ngoài trường hợp đó sổ ghi như trước, tới từng đồng.
+
+Khoản thu/chi có ngày sau ngày hoá đơn không phải tiền trả trước: cấn vào bảng đó thì hoá đơn vẫn ghi theo tỷ giá của nó, phiếu chênh lệch tỷ giá của phiếu thu/chi được lập ngay khi duyệt hoá đơn.
 
 **Ghi:** dòng 131/331 tách mỗi khoản một dòng (ngoại tệ cấn × tỷ giá của khoản đó) cộng một dòng phần còn lại theo tỷ giá hoá đơn. Chênh so với ghi một tỷ giá dồn vào dòng hàng/doanh thu theo tỷ lệ giá trị dòng, dòng cuối nhận số dư làm tròn. Thuế, các ô quy đổi trên hoá đơn, tờ khai và bảng kê GTGT vẫn theo tỷ giá hoá đơn. Giá gốc thẻ tài sản cố định và số phân bổ nhiều kỳ lấy theo số đã vào sổ.
 
@@ -239,5 +241,20 @@ Không có 515, 635. Dòng tham chiếu của phiếu chi mang tỷ giá 25.000,
 - Huỷ hoá đơn đảo đúng các dòng đã ghi và luôn gỡ khoản trả trước ra (kể cả khi công ty tắt tự gỡ thanh toán lúc huỷ).
 - Gỡ cấn trừ, hoặc huỷ phiếu thu/chi, phiếu kế toán của khoản đã ghi theo tỷ giá riêng: **bị từ chối** (`ACCOUNTING_PE_ADVANCE_RATE_BOOKED`), phải huỷ hoá đơn trước. Cho gỡ thì sổ hoá đơn còn tỷ giá của một khoản tiền nó không còn giữ, và lần cấn sau tính chênh lệch sai.
 - Cấn trừ thủ công về sau (màn đối trừ), kể cả khoản có ngày trước hoá đơn: giữ như cũ, chênh lệch vào 515, 635; sổ hoá đơn không ghi lại. Muốn đúng thông tư thì huỷ hoá đơn, lập lại và chọn khoản đó ở bảng tiền trả trước.
-- Trả hàng của hoá đơn đó: tiền hàng và công nợ lấy đúng tỷ lệ đã ghi của hoá đơn gốc; thuế theo tỷ giá hoá đơn.
 - Ghi lại sổ đọc cùng dữ liệu nên ra y như lúc ghi.
+
+**Trả hàng của hoá đơn đó:**
+
+- Dòng hàng/doanh thu đảo đúng tỷ lệ đã ghi của hoá đơn gốc; thuế theo tỷ giá hoá đơn.
+- Dòng 131/331: phần trừ vào nợ hoá đơn gốc còn lại theo tỷ giá hoá đơn; phần vượt nợ còn lại (tiền đã trả đủ) theo tỷ giá khoản trả trước (bình quân nếu nhiều khoản), tối đa bằng số trả trước chưa phiếu trả nào dùng.
+- Lệch giữa hai bên vào 515 hoặc 635 (tài khoản chênh lệch tỷ giá của công ty). Trả hết ngoại tệ thì 131/331 về đúng 0 đồng.
+- Số vượt nợ phụ thuộc nợ còn lại đúng ngày duyệt nên được lưu ở cột `advanceRateReturned` của phiếu trả. Hoàn tiền cho phần đó lấy tỷ giá đã ghi của phiếu trả.
+
+Với ví dụ trên, trả lại 20% (2.000 USD):
+
+| Lúc trả hàng | Nợ 331 | Có 156 | Chênh lệch |
+|---|---|---|---|
+| Còn nợ 6.000 USD | 51.000.000 | 50.600.000 | Có 515 400.000 |
+| Đã trả đủ | 50.000.000 | 50.600.000 | Nợ 635 600.000 |
+
+Dòng đầu: trả nốt 4.000 USD thì 331 về 0.

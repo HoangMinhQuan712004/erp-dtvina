@@ -1,17 +1,31 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { docKey } from '../documents/registry.js';
+import { lockEntries } from '../process/progress.js';
 import { readCompany } from './company.js';
-import { storedInvoice, storedLines, type Row } from './invoice-store.js';
+import {
+  approvedReturns,
+  storedInvoice,
+  storedLines,
+  type Row,
+} from './invoice-store.js';
 import type { InvoiceSpec } from './invoice-types.js';
-import { JOURNAL_LINES_COLLECTION } from './journal-types.js';
+import {
+  JOURNAL_COLLECTION,
+  JOURNAL_LINES_COLLECTION,
+} from './journal-types.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import { PAYMENT_COLLECTION } from './payment-types.js';
-import { flag, text } from './records.js';
+import { dateText, flag, text } from './records.js';
 
 /**
  * The rate of money paid in advance (TT99 and TT133, docs/design/nhap-khau.md 9.1): the part of the goods (or the revenue) that was
  * paid for before it was received is booked at the rate of the day it was paid, the rest at the invoice's rate, and the part paid
- * in advance makes no exchange difference. **Not ERPNext**, which books the whole invoice at one rate.
+ * in advance makes no exchange difference. Money dated after the invoice was not paid in advance. **Not ERPNext**, which books the whole invoice at one rate.
+ *
+ * A return gives the goods back at what they were booked for. What it takes off the debt still owed is at the invoice's rate, so
+ * the debt closes to nothing; what goes beyond it gives advance money back, at the advance's rate. The two sides differ by an
+ * exchange gain or loss.
  *
  * Only the general ledger and the payment ledger change: the receivable or payable line is split, and what that moves is spread
  * over the item rows. The `base_*` columns of the invoice, the taxes and the VAT return stay at the invoice's rate.
@@ -37,10 +51,14 @@ export interface AdvanceRateBooking {
   readonly parts: readonly AdvanceRatePart[];
   /** What is left of the receivable or payable, at the invoice's rate. */
   readonly rest: { readonly amount: number; readonly base: number };
-  /** What the receivable or payable, and the item rows together, are worth more (or less) than at the invoice's rate. */
+  /** What the receivable or payable line is worth more (or less) than at the invoice's rate. */
   readonly difference: number;
-  /** The share of `difference` of each item row, by the row's id. */
+  /** What each item row is worth more (or less), by the row's id. On an invoice they add up to `difference`. */
   readonly shares: ReadonlyMap<string, number>;
+  /** `difference` less the shares: an exchange gain or loss of a return, booked on the side of the item rows. */
+  readonly exchange: number;
+  /** Of a return: the amount, in its currency, that goes beyond the debt still owed (kept as `advanceRateReturned`). */
+  readonly returned?: number;
 }
 
 export const advanceKey = (
@@ -57,9 +75,12 @@ async function rateOfAdvance(
   row: Row,
   account: string,
   currency: string,
+  invoiceDate: string | null,
 ): Promise<number | null> {
   const name = text(row.referenceName);
   if (!name) return null;
+  const after = (day: unknown): boolean =>
+    Boolean(invoiceDate) && (dateText(day) ?? '') > (invoiceDate as string);
   if (row.referenceType === 'paymentEntry') {
     const payment = await tx.query
       .selectFrom(PAYMENT_COLLECTION)
@@ -69,6 +90,7 @@ async function rateOfAdvance(
     const receive = spec.kind === 'sales';
     if (
       !payment ||
+      after(payment.postingDate) ||
       text(payment.paymentType) !== (receive ? 'receive' : 'pay') ||
       // Money kept in the party's separate advance account is not on the invoice's account.
       flag(payment.bookAdvancePaymentsInSeparatePartyAccount) ||
@@ -94,8 +116,15 @@ async function rateOfAdvance(
     .where('id', '=', lineId)
     .where('documentId', '=', name)
     .executeTakeFirst<Row>();
+  const entry = await tx.query
+    .selectFrom(JOURNAL_COLLECTION)
+    .select(['postingDate'])
+    .where('id', '=', name)
+    .executeTakeFirst<Row>();
   if (
     !line ||
+    !entry ||
+    after(entry.postingDate) ||
     text(line.account) !== account ||
     text(line.accountCurrency) !== currency
   )
@@ -159,23 +188,57 @@ export async function advanceRateBooking(
   const precision = precisionOf(company.defaultCurrency);
 
   if (flag(header.isReturn)) {
-    // A return takes back the goods at what the invoice booked them for, in the same proportion.
     const against = text(header.returnAgainst);
-    const original = against
-      ? await storedInvoice(tx, spec, against)
-      : undefined;
+    if (!against) return null;
+    const stored = header.advanceRateReturned;
+    const first = stored === null || stored === undefined;
+    // Two returns of one invoice approved at once must not both read the same debt.
+    if (first && header.status === 'approved')
+      await lockEntries(tx, [docKey(spec.type, against)]);
+    const original = await storedInvoice(tx, spec, against);
     if (!original || flag(original.isReturn)) return null;
-    const originalLines = await storedLines(tx, spec, String(original.id));
+    const originalLines = await storedLines(tx, spec, against);
     const booked = await advanceRateBooking(tx, spec, original, originalLines);
     const whole = valueOf(originalLines.items);
     if (!booked || !whole) return null;
-    const difference = roundTo(
+    const goods = roundTo(
       (booked.difference * valueOf(lines.items)) / whole,
       precision,
     );
-    const shares = sharesOf(lines.items, difference, precision);
-    if (!difference || !shares.size) return null;
-    return { parts: [], rest: { amount: 0, base: 0 }, difference, shares };
+    const shares = sharesOf(lines.items, goods, precision);
+    const advanced = booked.parts.reduce((sum, part) => sum + part.amount, 0);
+    const advancedBase = booked.parts.reduce((sum, part) => sum + part.base, 0);
+    let returned = numberOf(stored);
+    if (first) {
+      const value = Math.abs(
+        numberOf(header.roundedTotal) || numberOf(header.grandTotal),
+      );
+      const owed = Math.max(0, numberOf(original.outstandingAmount));
+      const earlier = (
+        await approvedReturns(tx, spec, against, text(header.id))
+      ).reduce((sum, row) => sum + numberOf(row.advanceRateReturned), 0);
+      returned = roundTo(
+        Math.min(Math.max(0, value - owed), Math.max(0, advanced - earlier)),
+        precisionOf(currency),
+      );
+    }
+    // The return's total is negative: the advance money it gives back is taken out at its own rate instead of the invoice's.
+    const difference =
+      returned && advanced
+        ? roundTo(
+            returned * (numberOf(original.conversionRate) || 1),
+            precision,
+          ) - roundTo((returned * advancedBase) / advanced, precision)
+        : 0;
+    const spread = [...shares.values()].reduce((sum, value) => sum + value, 0);
+    return {
+      parts: [],
+      rest: { amount: 0, base: 0 },
+      difference,
+      shares,
+      exchange: roundTo(difference - spread, precision),
+      returned,
+    };
   }
 
   if (!lines.advances.length) return null;
@@ -190,7 +253,14 @@ export async function advanceRateBooking(
   for (const row of lines.advances) {
     const amount = numberOf(row.allocatedAmount);
     if (!(amount > 0)) continue;
-    const rate = await rateOfAdvance(tx, spec, row, account, currency);
+    const rate = await rateOfAdvance(
+      tx,
+      spec,
+      row,
+      account,
+      currency,
+      dateText(header.postingDate),
+    );
     if (rate === null || rate === invoiceRate) continue;
     const key = advanceKey(
       row.referenceType,
@@ -239,7 +309,33 @@ export async function advanceRateBooking(
     rest: { amount: restAmount, base: roundTo(restBase, precision) },
     difference,
     shares,
+    exchange: 0,
   };
+}
+
+/**
+ * The rate what is left of a return was booked at, from its payment ledger: refunding it at any other would leave the
+ * receivable or payable with money in the company's currency and none in the invoice's.
+ */
+export async function bookedRateOfReturn(
+  tx: DatabaseConnection,
+  spec: InvoiceSpec,
+  record: Row,
+): Promise<number | null> {
+  if (!numberOf(record.advanceRateReturned)) return null;
+  const rows = await tx.query
+    .selectFrom('paymentLedgerEntries')
+    .select(['amount', 'amountInAccountCurrency'])
+    .where('againstVoucherType', '=', spec.type)
+    .where('againstVoucherNo', '=', String(record.id))
+    .where('delinked', '=', false)
+    .execute<Row>();
+  const base = rows.reduce((sum, row) => sum + numberOf(row.amount), 0);
+  const amount = rows.reduce(
+    (sum, row) => sum + numberOf(row.amountInAccountCurrency),
+    0,
+  );
+  return amount ? base / amount : null;
 }
 
 /** The same, for an invoice as stored. */

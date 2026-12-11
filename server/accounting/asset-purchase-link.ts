@@ -1,7 +1,9 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { advanceRateBookingOf } from './advance-rate.js';
 import { AccountingError } from './errors.js';
 import { importCostOfRow } from './import-purchase.js';
+import { INVOICE_SPECS } from './invoice-types.js';
 import { numberOf, roundTo } from './posting-math.js';
 import { text } from './records.js';
 
@@ -52,10 +54,21 @@ export async function linkCardToPurchaseRow(input: {
     .orderBy('sort')
     .orderBy('id')
     .execute<Row>();
-  /** The cost of one unit of a row: its net rate, plus its share of the import taxes that are part of the cost. */
+  const advanced = await advanceRateBookingOf(
+    tx,
+    INVOICE_SPECS.find((spec) => spec.kind === 'purchase')!,
+    invoiceId,
+  );
+  /**
+   * The cost of one unit of a row: its net rate, plus its share of the import taxes that are part of the cost and of what money
+   * paid in advance at another rate moved (`advance-rate.ts`).
+   */
   const unitCost = (row: Row): number =>
     numberOf(row.baseNetRate) +
-    (numberOf(row.qty) ? importCostOfRow(row) / numberOf(row.qty) : 0);
+    (numberOf(row.qty)
+      ? (importCostOfRow(row) + (advanced?.shares.get(String(row.id)) ?? 0)) /
+        numberOf(row.qty)
+      : 0);
   const linked = await tx.query
     .selectFrom('assets')
     .select(['id', 'assetQuantity', 'purchaseInvoiceItem'])

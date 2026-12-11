@@ -325,7 +325,7 @@ chưa có logic cấn), B8 kiểm hạn mức tín dụng và hạn mức quá h
 
 ## Tỷ giá của tiền trả trước trên hoá đơn ngoại tệ (TT99, TT133; 2026-12-11)
 
-Phần đã trả (nhận) trước ghi sổ theo tỷ giá của khoản đó, không sinh chênh lệch tỷ giá (**khác ERPNext**; đặc tả `docs/design/nhap-khau.md` 9.1). Một chỗ tính: `server/accounting/advance-rate.ts`. Chỉ sổ cái và sổ công nợ đổi; `base_*` của hoá đơn, thuế và tờ khai giữ tỷ giá hoá đơn. Vì vậy **chỗ nào lấy `baseNetAmount` của dòng hàng để ghi sổ tiếp phải cộng phần `shares` của dòng** (đang có: phân bổ nhiều kỳ, thẻ tài sản, bán thanh lý, trả hàng). Gỡ cấn trừ hoặc huỷ phiếu của khoản đã ghi theo tỷ giá riêng bị từ chối (`ACCOUNTING_PE_ADVANCE_RATE_BOOKED`): huỷ hoá đơn trước. Test: `tests/server/accounting-advance-rate.test.ts`.
+Phần đã trả (nhận) trước ghi sổ theo tỷ giá của khoản đó, không sinh chênh lệch tỷ giá (**khác ERPNext**; đặc tả `docs/design/nhap-khau.md` 9.1). Một chỗ tính: `server/accounting/advance-rate.ts`. Chỉ sổ cái và sổ công nợ đổi; `base_*` của hoá đơn, thuế và tờ khai giữ tỷ giá hoá đơn. Vì vậy **chỗ nào lấy `baseNetAmount` của dòng hàng để ghi sổ tiếp phải cộng phần `shares` của dòng** (đang có: phân bổ nhiều kỳ, tạo thẻ tài sản và kiểm nguyên giá thẻ, bán thanh lý, trả hàng). Khoản có ngày sau ngày hoá đơn không phải trả trước. Phiếu trả hàng: phần vượt nợ còn lại ghi theo tỷ giá trả trước, lưu ở `advanceRateReturned` để ghi lại sổ ra y cũ, lệch vào 515/635. Gỡ cấn trừ hoặc huỷ phiếu của khoản đã ghi theo tỷ giá riêng bị từ chối (`ACCOUNTING_PE_ADVANCE_RATE_BOOKED`): huỷ hoá đơn trước. Test: `tests/server/accounting-advance-rate.test.ts`.
 
 ## Chứng từ thanh toán và tiền trả trước (B7a, server)
 

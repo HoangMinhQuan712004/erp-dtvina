@@ -315,9 +315,7 @@ const unreconcile = (
     send({
       voucherType: 'paymentEntry',
       voucherNo,
-      allocations: [
-        { referenceDoctype: TYPE[side], referenceName: invoiceId },
-      ],
+      allocations: [{ referenceDoctype: TYPE[side], referenceName: invoiceId }],
     }),
   );
 
@@ -424,9 +422,9 @@ test('sales with VAT and two advances: the revenue takes the difference, the tax
   expect(amount(head.baseNetTotal)).toBe(255_000_000);
   expect(amount(head.baseTotalTaxesAndCharges)).toBe(25_500_000);
   for (const advance of [first, second]) {
-    expect(
-      amount((await references(app, advance))[0].exchangeGainLoss),
-    ).toBe(0);
+    expect(amount((await references(app, advance))[0].exchangeGainLoss)).toBe(
+      0,
+    );
     expect(await gainLossJournals(app, advance)).toHaveLength(0);
   }
   expect(await owed(app, id)).toEqual([6_000, 153_000_000]);
@@ -442,10 +440,12 @@ test('sales with VAT and two advances: the revenue takes the difference, the tax
       updateOutstandingForSelf: true,
     },
   });
+  // It comes off the debt at the invoice's rate (56 100 000); the 900 000 between the two is an exchange loss.
   expect(await ledger(app, w, returned)).toEqual({
-    '131U': [0, 55_200_000],
+    '131U': [0, 56_100_000],
     '33311': [5_100_000, 0],
     '511': [50_100_000, 0],
+    '635': [900_000, 0],
   });
 });
 
@@ -551,10 +551,295 @@ test('no advance, or an advance at the invoice rate: the ledger is as it always 
   ok(await unreconcile(w, same, 'purchase', id), 201);
 
   // Paid after the invoice, outside its advance table: the difference goes to the exchange accounts, as before.
-  const later = await payment(w, 'purchase', supplier, 4, 10_000, 25_600, plain);
+  const later = await payment(
+    w,
+    'purchase',
+    supplier,
+    4,
+    10_000,
+    25_600,
+    plain,
+  );
   const journals = await gainLossJournals(app, later);
   expect(journals).toHaveLength(1);
   expect((await ledger(app, w, String(journals[0].id)))['635']).toEqual([
     1_000_000, 0,
   ]);
+});
+
+/** What a party's account holds in all, as `[dollars, dong]`, debit positive. */
+async function balance(app: Application, account: string, who: string) {
+  const rows = (
+    await connectionOf(app)
+      .query.selectFrom('glEntries')
+      .selectAll()
+      .where('account', '=', account)
+      .where('party', '=', who)
+      .execute<Row>()
+  ).filter((line) => line.isCancelled !== true && line.isCancelled !== 1);
+  return [
+    rows.reduce(
+      (sum, l) =>
+        sum +
+        amount(l.debitInAccountCurrency) -
+        amount(l.creditInAccountCurrency),
+      0,
+    ),
+    rows.reduce((sum, l) => sum + amount(l.debit) - amount(l.credit), 0),
+  ];
+}
+
+const giveBack = (w: World, who: string, against: string, month: number) =>
+  invoice(w, 'purchase', who, {
+    items: [{ qty: -2, rate: 1_000 }],
+    values: {
+      isReturn: true,
+      returnAgainst: against,
+      postingDate: day(month),
+      updateOutstandingForSelf: false,
+    },
+  });
+
+test('a fifth returned off the debt, then the rest paid: the payable closes to nothing', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const supplier = await party(w, 'purchase');
+  const advance = await payment(w, 'purchase', supplier, 2, 4_000, 25_000);
+  const id = await invoice(w, 'purchase', supplier, {
+    advances: [taking(advance, 4_000)],
+  });
+  const returned = await giveBack(w, supplier, id, 4);
+  // The goods at what they were booked for (50 600 000), the debt at the invoice's rate (51 000 000): a gain.
+  const expected = {
+    '331U': [51_000_000, 0],
+    '156': [0, 50_600_000],
+    '515': [0, 400_000],
+  };
+  expect(await ledger(app, w, returned)).toEqual(expected);
+  expect(await owed(app, id)).toEqual([4_000, 102_000_000]);
+  const posting = app.container.resolve(postingServiceToken);
+  await connectionOf(app).transaction((tx) =>
+    posting.repost(tx, { type: 'purchaseInvoice', id: returned }),
+  );
+  expect(await ledger(app, w, returned)).toEqual(expected);
+
+  await payment(w, 'purchase', supplier, 5, 4_000, 25_600, id);
+  expect(await owed(app, id)).toEqual([0, 0]);
+  expect(await balance(app, w.acc['331U'], supplier)).toEqual([0, 0]);
+});
+
+test('a return of what is already paid gives advance money back at its rate, and the refund closes to nothing', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const supplier = await party(w, 'purchase');
+  const advance = await payment(w, 'purchase', supplier, 2, 4_000, 25_000);
+  const id = await invoice(w, 'purchase', supplier, {
+    advances: [taking(advance, 4_000)],
+  });
+  await payment(w, 'purchase', supplier, 4, 6_000, 25_500, id);
+  const returned = await giveBack(w, supplier, id, 5);
+  const expected = {
+    '331U': [50_000_000, 0],
+    '156': [0, 50_600_000],
+    '635': [600_000, 0],
+  };
+  expect(await ledger(app, w, returned)).toEqual(expected);
+  expect(
+    amount(
+      (await rowOf(app, 'purchaseInvoices', returned)).advanceRateReturned,
+    ),
+  ).toBe(2_000);
+  const posting = app.container.resolve(postingServiceToken);
+  await connectionOf(app).transaction((tx) =>
+    posting.repost(tx, { type: 'purchaseInvoice', id: returned }),
+  );
+  expect(await ledger(app, w, returned)).toEqual(expected);
+
+  // The supplier pays the 2 000 back at 25 600.
+  const refund = await call(
+    w.admin,
+    '/documents/paymentEntry/records',
+    send({
+      values: {
+        paymentType: 'receive',
+        postingDate: day(6),
+        partyType: 'supplier',
+        party: supplier,
+        paidFrom: w.acc['331U'],
+        paidTo: w.acc['111U'],
+        paidAmount: 2_000,
+        receivedAmount: 2_000,
+        sourceExchangeRate: 25_600,
+        targetExchangeRate: 25_600,
+      },
+      lines: {
+        references: [
+          {
+            values: {
+              referenceDoctype: 'purchaseInvoice',
+              referenceName: returned,
+              allocatedAmount: -2_000,
+            },
+          },
+        ],
+      },
+    }),
+  );
+  ok(refund, 201);
+  await submit(w, 'paymentEntry', refund.body.data!.id);
+  expect(await owed(app, returned)).toEqual([0, 0]);
+  expect(await balance(app, w.acc['331U'], supplier)).toEqual([0, 0]);
+});
+
+test('money dated after the invoice is not an advance: the invoice keeps its rate and the difference is a gain or loss', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const supplier = await party(w, 'purchase');
+  const after = await payment(w, 'purchase', supplier, 4, 4_000, 25_000);
+  const id = await invoice(w, 'purchase', supplier, {
+    advances: [taking(after, 4_000)],
+  });
+  expect(await partyLines(app, id, w.acc['331U'])).toEqual([
+    [10_000, 255_000_000],
+  ]);
+  const [reference] = await references(app, after);
+  expect(amount(reference.exchangeRate)).toBe(25_500);
+  const journals = await gainLossJournals(app, after);
+  expect(journals).toHaveLength(1);
+  expect((await ledger(app, w, String(journals[0].id)))['515']).toEqual([
+    0, 2_000_000,
+  ]);
+  expect(await owed(app, id)).toEqual([6_000, 153_000_000]);
+});
+
+test('a deferred expense moves out of 242 what the advance rate put in', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const supplier = await party(w, 'purchase');
+  const advance = await payment(w, 'purchase', supplier, 2, 4_000, 25_000);
+  const id = await invoice(w, 'purchase', supplier, {
+    items: [
+      {
+        qty: 10,
+        rate: 1_000,
+        enableDeferredExpense: true,
+        deferredExpenseAccount: w.acc['242'],
+        serviceStartDate: `${YEAR}-03-01`,
+        serviceEndDate: `${YEAR}-03-31`,
+      },
+    ],
+    advances: [taking(advance, 4_000)],
+  });
+  expect((await ledger(app, w, id))['242']).toEqual([253_000_000, 0]);
+  ok(
+    await call(
+      w.admin,
+      '/accounting/settings',
+      send({ automaticallyProcessDeferredAccountingEntry: false }, 'PUT'),
+    ),
+    200,
+  );
+  const run = await create(w.admin, 'processDeferredAccounting', {
+    type: 'expense',
+    startDate: `${YEAR}-03-01`,
+    endDate: `${YEAR}-03-31`,
+    postingDate: day(4),
+  });
+  await submit(w, 'processDeferredAccounting', run);
+  expect((await ledger(app, w, id))['242']).toEqual([253_000_000, 253_000_000]);
+});
+
+test('the card of a fixed asset costs what the ledger holds for it', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const mark = randomUUID().slice(0, 6);
+  const ofType = async (accountType: string) =>
+    String(
+      (
+        await connectionOf(app)
+          .query.selectFrom('accounts')
+          .select(['id'])
+          .where('accountType', '=', accountType)
+          .where('isGroup', '=', false)
+          .executeTakeFirstOrThrow<Row>()
+      ).id,
+    );
+  const category = await create(
+    w.admin,
+    'assetCategory',
+    { name: `Máy móc ${mark}` },
+    {
+      lines: {
+        financeBooks: [
+          {
+            values: {
+              depreciationMethod: 'straightLine',
+              totalNumberOfDepreciations: 60,
+              frequencyOfDepreciation: 1,
+            },
+          },
+        ],
+        accounts: [
+          {
+            values: {
+              fixedAssetAccount: await ofType('fixedAsset'),
+              accumulatedDepreciationAccount: await ofType(
+                'accumulatedDepreciation',
+              ),
+              depreciationExpenseAccount: await ofType('depreciation'),
+            },
+          },
+        ],
+      },
+    },
+  );
+  const item = await create(w.admin, 'item', {
+    name: `Máy cắt ${mark}`,
+    uom: await create(w.admin, 'uom', { name: `Chiếc ${mark}` }),
+    itemGroup: await create(w.admin, 'itemGroup', { name: `TSCĐ ${mark}` }),
+    itemType: 'service',
+    isFixedAsset: true,
+    assetCategory: category,
+    autoCreateAssets: true,
+    assetNamingSeries: 'TS-',
+  });
+  const root = await connectionOf(app)
+    .query.selectFrom('locations')
+    .select(['id'])
+    .where('parentLocation', 'is', null)
+    .executeTakeFirstOrThrow<Row>();
+  const hall = await create(w.admin, 'location', {
+    name: `Xưởng ${mark}`,
+    parentLocation: root.id,
+  });
+  const supplier = await party(w, 'purchase');
+  const advance = await payment(w, 'purchase', supplier, 2, 4_000, 25_000);
+  const id = await invoice(w, 'purchase', supplier, {
+    items: [
+      {
+        itemCode: item,
+        qty: 1,
+        rate: 10_000,
+        assetLocation: hall,
+        expenseAccount: undefined,
+      },
+    ],
+    advances: [taking(advance, 4_000)],
+  });
+  const card = await connectionOf(app)
+    .query.selectFrom('assets')
+    .selectAll()
+    .where('purchaseInvoice', '=', id)
+    .executeTakeFirstOrThrow<Row>();
+  expect(amount(card.netPurchaseAmount)).toBe(253_000_000);
 });
