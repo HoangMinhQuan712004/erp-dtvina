@@ -2,12 +2,18 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import { docKey } from '../documents/registry.js';
 import { lockEntries } from '../process/progress.js';
+import {
+  advanceKey,
+  advanceRateBooking,
+  advanceRateBookingOf,
+} from './advance-rate.js';
 import { AccountingError } from './errors.js';
 import { newId } from './ledger-sql.js';
 import {
   readParty,
   readPartyAdvanceAccount,
   storedInvoice,
+  storedLines,
 } from './invoice-store.js';
 import { INVOICE_SPECS, type InvoiceSpec } from './invoice-types.js';
 import {
@@ -197,7 +203,8 @@ export async function unallocatedOf(
 const refuse = (
   reason:
     | 'ACCOUNTING_PE_ADVANCE_EXCEEDS_UNALLOCATED'
-    | 'ACCOUNTING_PE_INVOICE_HAS_PAYMENTS',
+    | 'ACCOUNTING_PE_INVOICE_HAS_PAYMENTS'
+    | 'ACCOUNTING_PE_ADVANCE_RATE_BOOKED',
   message: string,
   field?: string,
   metadata?: Readonly<Record<string, unknown>>,
@@ -469,6 +476,22 @@ export async function takeAdvances(
         text(row.referenceName),
     )
     .sort((a, b) => String(a.referenceName).localeCompare(String(b.referenceName)));
+  if (!wanted.length) return;
+  // The rate of the reference row: the advance's own where the invoice was booked at it, so no exchange difference comes of it
+  // (`advance-rate.ts`); else the invoice's rate, in the currency of its account.
+  const company = await readCompany(tx);
+  const booking = await advanceRateBooking(
+    tx,
+    spec,
+    invoice,
+    await storedLines(tx, spec, String(invoice.id)),
+  );
+  const accountCurrency =
+    text(invoice.partyAccountCurrency) ?? text(invoice.currency);
+  const invoiceRate =
+    !accountCurrency || accountCurrency === company.defaultCurrency
+      ? 1
+      : numberOf(invoice.conversionRate) || 1;
   for (const row of wanted) {
     const total = numberOf(invoice.roundedTotal) || numberOf(invoice.grandTotal);
     if (row.referenceType === 'journalEntry') {
@@ -499,6 +522,12 @@ export async function takeAdvances(
         account: text(invoice[spec.accountField]),
         accountType: spec.accountType,
         postingDate: dateText(invoice.postingDate),
+        exchangeRate:
+          booking?.parts.find(
+            (part) =>
+              part.key ===
+              advanceKey(row.referenceType, row.referenceName, null),
+          )?.rate ?? invoiceRate,
       },
     });
   }
@@ -516,7 +545,12 @@ export async function releasePayments(
   invoiceId: string,
   options: { readonly unlink: boolean; readonly precision: number },
 ): Promise<void> {
-  if (!options.unlink) {
+  // An invoice booked at the rate of its advances cannot be let go of by cancelling the payment first (that is refused,
+  // `forgetAdvanceRows`), so cancelling the invoice always lets its payments go.
+  const atAdvanceRate = Boolean(
+    (await advanceRateBookingOf(tx, spec, invoiceId))?.parts.length,
+  );
+  if (!options.unlink && !atAdvanceRate) {
     const named = await tx.query
       .selectFrom(PAYMENT_LINE_TABLES.references)
       .select(['documentId'])
@@ -584,6 +618,24 @@ export async function forgetAdvanceRows(
       : found
     ).execute<Row>();
     if (!rows.length) continue;
+    // Cancelling a payment or unreconciling it would leave the invoice's ledger at the rate of money it no longer holds.
+    const going = new Set(
+      rows.map((row) =>
+        advanceKey(row.referenceType, row.referenceName, row.referenceRow),
+      ),
+    );
+    for (const documentId of new Set(rows.map((row) => String(row.documentId)))) {
+      const invoice = await storedInvoice(tx, spec, documentId);
+      if (invoice?.status !== 'approved') continue;
+      const booked = await advanceRateBookingOf(tx, spec, documentId);
+      if (booked?.parts.some((part) => going.has(part.key)))
+        refuse(
+          'ACCOUNTING_PE_ADVANCE_RATE_BOOKED',
+          `The invoice ${text(invoice.number) ?? documentId} is booked at the rate of this advance: cancel the invoice first.`,
+          undefined,
+          { invoice: documentId, number: text(invoice.number) },
+        );
+    }
     await tx.query
       .deleteFrom(spec.lineTables.advances)
       .where('id', 'in', rows.map((row) => String(row.id)))

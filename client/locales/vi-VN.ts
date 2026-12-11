@@ -2081,6 +2081,8 @@ const viVN: AppResource = {
         'Thuế loại số tiền cố định không thể gồm trong số tiền chi ra.',
       ACCOUNTING_PE_INVOICE_HAS_PAYMENTS:
         'Hoá đơn đã có chứng từ thanh toán được duyệt: huỷ chứng từ thanh toán trước.',
+      ACCOUNTING_PE_ADVANCE_RATE_BOOKED:
+        'Hoá đơn đã ghi sổ theo tỷ giá của khoản trả trước này: huỷ hoá đơn trước.',
       ACCOUNTING_RECON_PARTY_REQUIRED: 'Chọn đối tượng cần đối chiếu.',
       ACCOUNTING_RECON_ACCOUNT_REQUIRED: 'Chọn tài khoản công nợ.',
       ACCOUNTING_RECON_ACCOUNT_INVALID:

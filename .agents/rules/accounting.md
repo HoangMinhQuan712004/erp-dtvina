@@ -323,6 +323,10 @@ chưa có logic cấn), B8 kiểm hạn mức tín dụng và hạn mức quá h
 - **Nộp thuế** bằng phiếu kế toán đang có (Nợ 3333, 33312 / Có tiền).
 - Giá gốc tài sản cố định cộng phần thuế vào giá (`importCostOfRow`).
 
+## Tỷ giá của tiền trả trước trên hoá đơn ngoại tệ (TT99, TT133; 2026-12-11)
+
+Phần đã trả (nhận) trước ghi sổ theo tỷ giá của khoản đó, không sinh chênh lệch tỷ giá (**khác ERPNext**; đặc tả `docs/design/nhap-khau.md` 9.1). Một chỗ tính: `server/accounting/advance-rate.ts`. Chỉ sổ cái và sổ công nợ đổi; `base_*` của hoá đơn, thuế và tờ khai giữ tỷ giá hoá đơn. Vì vậy **chỗ nào lấy `baseNetAmount` của dòng hàng để ghi sổ tiếp phải cộng phần `shares` của dòng** (đang có: phân bổ nhiều kỳ, thẻ tài sản, bán thanh lý, trả hàng). Gỡ cấn trừ hoặc huỷ phiếu của khoản đã ghi theo tỷ giá riêng bị từ chối (`ACCOUNTING_PE_ADVANCE_RATE_BOOKED`): huỷ hoá đơn trước. Test: `tests/server/accounting-advance-rate.test.ts`.
+
 ## Chứng từ thanh toán và tiền trả trước (B7a, server)
 
 Loại `paymentEntry` (`server/accounting/payment-entry.ts`, luật lưu `payment-rules.ts`, tính số thuần `payment-calc.ts`, dịch vụ cấn `payments.ts`, provider `server/providers/payments.ts`). Bảng: `paymentEntries`, `paymentEntryReferences`, `paymentEntryDeductions`, `advanceTaxesAndCharges`, `advancePaymentLedgerEntries` (migration `202611281400_accounting_payment_entry`, có 3 mẫu số theo điều kiện PT/PC/CT-{YYYY}-{#####}).

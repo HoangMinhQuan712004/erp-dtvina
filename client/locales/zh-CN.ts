@@ -2020,6 +2020,8 @@ const zhCN: AppResource = {
       ACCOUNTING_PE_TAX_INCLUDED_ACTUAL: '实际金额类税费不能含在付款金额内。',
       ACCOUNTING_PE_INVOICE_HAS_PAYMENTS:
         '该发票已有审批的付款单，请先取消付款单。',
+      ACCOUNTING_PE_ADVANCE_RATE_BOOKED:
+        '有发票按此预付款的汇率入账，请先取消该发票。',
       ACCOUNTING_RECON_PARTY_REQUIRED: '请选择要核销的往来单位。',
       ACCOUNTING_RECON_ACCOUNT_REQUIRED: '请选择应收或应付科目。',
       ACCOUNTING_RECON_ACCOUNT_INVALID: '该科目不是应收或应付科目。',

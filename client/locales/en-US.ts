@@ -2147,6 +2147,8 @@ const enUS = {
         'A tax of type actual cannot be included in the paid amount.',
       ACCOUNTING_PE_INVOICE_HAS_PAYMENTS:
         'This invoice is paid by an approved payment: cancel the payment first.',
+      ACCOUNTING_PE_ADVANCE_RATE_BOOKED:
+        'An invoice is booked at the rate of this advance: cancel the invoice first.',
       ACCOUNTING_RECON_PARTY_REQUIRED: 'Choose the party to reconcile.',
       ACCOUNTING_RECON_ACCOUNT_REQUIRED:
         'Choose the receivable or payable account.',

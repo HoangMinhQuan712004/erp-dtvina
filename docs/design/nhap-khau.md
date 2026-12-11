@@ -1,6 +1,6 @@
 # Mua hàng nhập khẩu
 
-Trạng thái: đã duyệt, đã dựng mục 2 đến 6 (2026-12-11); mục 9.1 (tỷ giá phần trả trước) chưa làm. Hình phác: [nhập liệu](mockups/nhap-khau/lap.html), [sau khi duyệt](mockups/nhap-khau/da-duyet.html). Ảnh 1440 và 390: `storage/ui-workflow/nhap-khau/`.
+Trạng thái: đã duyệt, đã dựng mục 2 đến 6 (2026-12-11); mục 9.1 (tỷ giá phần trả trước) đã làm (2026-12-11). Hình phác: [nhập liệu](mockups/nhap-khau/lap.html), [sau khi duyệt](mockups/nhap-khau/da-duyet.html). Ảnh 1440 và 390: `storage/ui-workflow/nhap-khau/`.
 
 ## 1. Kết luận
 
@@ -205,14 +205,39 @@ Lấy từ ERPNext: người bán chỉ nhận tiền hàng, thuế đứng ngo�
 | Thời điểm | ngày hạch toán hoá đơn | đúng nếu người dùng ghi chậm nhất ngày làm việc sau ngày thông quan (Nghị định 181 Điều 15 khoản 1) |
 | Điều kiện khấu trừ đầu vào của hàng xuất khẩu | hợp đồng, hoá đơn, tờ khai, thanh toán qua ngân hàng (Điều 27) | hồ sơ, đính kèm tệp; app không cần thêm ô |
 | Thuế xuất khẩu | không nhập được trên hoá đơn bán (dòng thuế 3333 sẽ cộng vào phải thu khách) | không thiếu luật: lập phiếu kế toán Nợ 511 / Có 3333 (TT99 TK 333 mục 3.3.2.a cho phép ghi doanh thu gồm thuế rồi ghi giảm; TT133 Điều 41 mục 1.3 cũng vậy). Nộp: Nợ 3333 / Có 112 |
-| Tỷ giá doanh thu | tỷ giá hoá đơn, người dùng sửa được; lãi lỗ tỷ giá vào 515, 635 | đúng, trừ phần khách trả trước (mục 9) |
+| Tỷ giá doanh thu | tỷ giá hoá đơn, người dùng sửa được; lãi lỗ tỷ giá vào 515, 635 | đúng; phần khách trả trước theo tỷ giá ngày nhận tiền (mục 9.1) |
 
 Không thêm gì cho bên xuất khẩu trong đợt này.
 
 ## 9. Chỗ chưa chắc, kèm đề xuất mặc định
 
-1. **Tỷ giá của phần đã trả trước.** TT99 và TT133 buộc phần hàng (hoặc doanh thu) ứng với tiền đã trả trước ghi theo tỷ giá ngày trả trước, phần còn lại theo ngày nhận hàng. App (như ERPNext) ghi cả hoá đơn theo một tỷ giá rồi đưa chênh lệch vào 515, 635: **chưa đúng thông tư**, ở cả mua và bán. Sửa phải đụng đường ghi sổ chung và đối trừ. Đề xuất: làm ngay sau phần nhập khẩu, thành một việc riêng cho cả hai bên: hoá đơn có cấn tiền trả trước thì dòng 331 (131) tách theo từng khoản trả trước với tỷ giá của khoản đó, phần còn lại theo tỷ giá hoá đơn, không sinh phiếu chênh lệch tỷ giá cho phần đã cấn.
+1. **Tỷ giá của phần đã trả trước: đã làm** (2026-12-11), cho cả mua và bán, hai chế độ ghi như nhau. Cách ghi ở mục 9.1.
 2. **Kỳ khấu trừ.** Nghị định không có câu "khấu trừ vào kỳ nộp thuế"; suy ra từ Điều 25 cộng thực hành kê khai. Đề xuất: theo ngày nộp.
 3. **Mẫu 01/GTGT của TT89/2026** chưa đọc được bản gốc, cách ghi [23a], [24a] lấy từ nguồn thứ cấp.
 4. **TTĐB của xăng** nhập khẩu ghi qua 1383 (TT99). Đề xuất: không làm riêng.
 5. **Ngoài phạm vi:** nhập khẩu uỷ thác, tạm nhập tái xuất, hàng đang đi đường qua 151 (người dùng chọn 151 làm tài khoản dòng hàng, cuối kỳ sau chuyển 156 bằng phiếu kế toán), dịch vụ mua của nhà thầu nước ngoài.
+
+### 9.1 Tiền trả trước bằng ngoại tệ (đã làm)
+
+Thông tư: phần hàng (doanh thu) ứng với tiền đã trả (nhận) trước ghi theo tỷ giá ngày trả trước, phần còn lại theo tỷ giá hoá đơn; phần đã cấn không sinh chênh lệch tỷ giá. Mã: `server/accounting/advance-rate.ts`.
+
+**Khi nào áp:** hoá đơn ngoại tệ, lúc ghi sổ bảng tiền trả trước có khoản (phiếu thu/chi hoặc dòng phiếu kế toán) nằm đúng tài khoản công nợ của hoá đơn, cùng đồng tiền, tỷ giá khác tỷ giá hoá đơn. Ngoài trường hợp đó sổ ghi như trước, tới từng đồng.
+
+**Ghi:** dòng 131/331 tách mỗi khoản một dòng (ngoại tệ cấn × tỷ giá của khoản đó) cộng một dòng phần còn lại theo tỷ giá hoá đơn. Chênh so với ghi một tỷ giá dồn vào dòng hàng/doanh thu theo tỷ lệ giá trị dòng, dòng cuối nhận số dư làm tròn. Thuế, các ô quy đổi trên hoá đơn, tờ khai và bảng kê GTGT vẫn theo tỷ giá hoá đơn. Giá gốc thẻ tài sản cố định và số phân bổ nhiều kỳ lấy theo số đã vào sổ.
+
+Ví dụ: mua 10.000 USD, tỷ giá hoá đơn 25.500, đã trả trước 4.000 USD tỷ giá 25.000.
+
+| Nợ | Có | Số tiền |
+|---|---|---|
+| 156 | 331 (4.000 USD) | 100.000.000 |
+| 156 | 331 (6.000 USD) | 153.000.000 |
+
+Không có 515, 635. Dòng tham chiếu của phiếu chi mang tỷ giá 25.000, chênh lệch 0. Trả 6.000 USD còn lại ở 25.600 thì lỗ 600.000 vào 635 như trước.
+
+**Sau khi ghi sổ:**
+
+- Huỷ hoá đơn đảo đúng các dòng đã ghi và luôn gỡ khoản trả trước ra (kể cả khi công ty tắt tự gỡ thanh toán lúc huỷ).
+- Gỡ cấn trừ, hoặc huỷ phiếu thu/chi, phiếu kế toán của khoản đã ghi theo tỷ giá riêng: **bị từ chối** (`ACCOUNTING_PE_ADVANCE_RATE_BOOKED`), phải huỷ hoá đơn trước. Cho gỡ thì sổ hoá đơn còn tỷ giá của một khoản tiền nó không còn giữ, và lần cấn sau tính chênh lệch sai.
+- Cấn trừ thủ công về sau (màn đối trừ), kể cả khoản có ngày trước hoá đơn: giữ như cũ, chênh lệch vào 515, 635; sổ hoá đơn không ghi lại. Muốn đúng thông tư thì huỷ hoá đơn, lập lại và chọn khoản đó ở bảng tiền trả trước.
+- Trả hàng của hoá đơn đó: tiền hàng và công nợ lấy đúng tỷ lệ đã ghi của hoá đơn gốc; thuế theo tỷ giá hoá đơn.
+- Ghi lại sổ đọc cùng dữ liệu nên ra y như lúc ghi.

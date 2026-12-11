@@ -6,6 +6,7 @@ import type {
 } from '../documents/registry.js';
 import type { DocumentRules } from '../documents/rules.js';
 import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
+import { advanceRateBooking } from './advance-rate.js';
 import { readCompany } from './company.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
 import { checkInvoice, type InvoiceContext } from './invoice-rules.js';
@@ -414,17 +415,40 @@ export async function buildInvoiceLines(
   const docTotal = rounding
     ? docMoney(header.roundedTotal)
     : docMoney(header.grandTotal);
-  if (total)
-    out.push({
-      account: partyAccount,
-      ...owed(total),
-      ...inParty(sales, docTotal),
-      ...doc(sales, docTotal),
-      ...settle,
-      costCenter: centre,
-      ...carry(),
-      remarks,
-    });
+  // Money paid in advance is booked at its own rate (TT99, TT133; `advance-rate.ts`): the line is split, one for each advance and
+  // one for the rest, and the item rows below take the difference.
+  const advanced = await advanceRateBooking(
+    context.connection,
+    spec,
+    header,
+    lines,
+  );
+  const shareOf = (row: Row): number =>
+    advanced?.shares.get(String(row.id)) ?? 0;
+  const advanceRates = new Map<PostingLine, number>();
+  const partyLine = (base: number, amount: number): PostingLine => ({
+    account: partyAccount,
+    ...owed(base),
+    ...inParty(sales, amount),
+    ...doc(sales, amount),
+    ...settle,
+    costCenter: centre,
+    ...carry(),
+    remarks,
+  });
+  if (total && advanced?.parts.length) {
+    for (const part of advanced.parts) {
+      const line = {
+        ...partyLine(part.base, part.amount),
+        voucherDetailNo: part.rowId,
+      };
+      advanceRates.set(line, part.rate);
+      out.push(line);
+    }
+    if (advanced.rest.amount)
+      out.push(partyLine(advanced.rest.base, advanced.rest.amount));
+  } else if (total)
+    out.push(partyLine(money(total + (advanced?.difference ?? 0)), docTotal));
 
   // 2 (sales) / 4 (purchase). The tax rows.
   // With discount accounting the sales invoice books the discount to its own account, so income and tax keep the amounts before the
@@ -483,7 +507,10 @@ export async function buildInvoiceLines(
       itemLines.push(
         ...(await assetSaleLines({
           tx: context.connection,
-          row,
+          row: {
+            ...row,
+            baseNetAmount: money(numberOf(row.baseNetAmount) + shareOf(row)),
+          },
           isReturn,
           remarks,
           dimensions: (item) => {
@@ -494,7 +521,7 @@ export async function buildInvoiceLines(
       );
       continue;
     }
-    const amount = bookDiscount
+    const atInvoiceRate = bookDiscount
       ? distributed
         ? money(
             numberOf(row.baseNetAmount) +
@@ -505,6 +532,7 @@ export async function buildInvoiceLines(
           )
         : money(row.baseAmount)
       : money(row.baseNetAmount);
+    const amount = money(atInvoiceRate + shareOf(row));
     if (!amount) continue;
     const docAmount = bookDiscount
       ? distributed
@@ -699,7 +727,14 @@ export async function buildInvoiceLines(
       remarks,
     });
   }
-  return out.map((line) => withTransaction(line, currency, conversion, docPrecision));
+  return out.map((line) =>
+    withTransaction(
+      line,
+      currency,
+      advanceRates.get(line) ?? conversion,
+      docPrecision,
+    ),
+  );
 }
 
 function roundOffAccount(

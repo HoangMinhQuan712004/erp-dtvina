@@ -8,6 +8,8 @@ import { readCompany } from './company.js';
 import { AccountingError } from './errors.js';
 import { importCostOfRow } from './import-purchase.js';
 import type { InvoicePostingHooks } from './invoice-build.js';
+import { advanceRateBookingOf } from './advance-rate.js';
+import { INVOICE_SPECS } from './invoice-types.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import { flag, text } from './records.js';
 
@@ -165,6 +167,12 @@ export async function planAssets(
   if (!head) return [];
   const company = await readCompany(conn);
   const precision = precisionOf(company.defaultCurrency);
+  // The row's share of what money paid in advance at another rate moved (`advance-rate.ts`): part of the cost, as the ledger has it.
+  const advanced = await advanceRateBookingOf(
+    conn,
+    INVOICE_SPECS.find((spec) => spec.kind === 'purchase')!,
+    invoiceId,
+  );
   const planned: Planned[] = [];
   for (const [index, { row, item }] of (await assetRowsOf(conn, invoiceId)).entries()) {
     if (!item || !flag(item.autoCreateAssets)) continue;
@@ -195,7 +203,11 @@ export async function planAssets(
     // goods add the taxes that are part of their cost (docs/design/nhap-khau.md, 6.2).
     const amount = roundTo(
       qty
-        ? ((numberOf(row.baseNetAmount) + importCostOfRow(row)) / qty) * per
+        ? ((numberOf(row.baseNetAmount) +
+            (advanced?.shares.get(String(row.id)) ?? 0) +
+            importCostOfRow(row)) /
+            qty) *
+          per
         : 0,
       precision,
     );
