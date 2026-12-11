@@ -1027,7 +1027,8 @@ const enUS = {
       new: 'Add warehouse',
       newTitle: 'New warehouse',
       emptyTitle: 'No warehouses yet',
-      emptyText: 'Add a warehouse to receive and issue goods by place later.',
+      emptyText:
+        'Add a warehouse, then set it as the default warehouse of an item.',
     },
     customerGroup: {
       title: 'Customer groups',
@@ -1073,7 +1074,8 @@ const enUS = {
       new: 'Add customer',
       newTitle: 'New customer',
       emptyTitle: 'No customers yet',
-      emptyText: 'Add customers to use in quotations and orders later.',
+      emptyText:
+        'Add customers to make sales invoices and follow what they owe.',
       searchPlaceholder: 'Search code, name, phone, address',
     },
     account: {
@@ -1084,7 +1086,7 @@ const enUS = {
       newTitle: 'New account',
       emptyTitle: 'No accounts yet',
       emptyText:
-        'Load a chart in System settings, Accounting, Chart of accounts.',
+        'Load a chart in Accounting › Setup › Accounting settings, Chart of accounts tab.',
       searchPlaceholder: 'Search number or name',
     },
     costCenter: {
@@ -1149,7 +1151,8 @@ const enUS = {
       new: 'Add supplier',
       newTitle: 'New supplier',
       emptyTitle: 'No suppliers yet',
-      emptyText: 'Add suppliers to use on purchase invoices later.',
+      emptyText:
+        'Add suppliers to enter purchase invoices and follow what you owe.',
     },
     bank: {
       title: 'Banks',
@@ -1988,6 +1991,11 @@ const enUS = {
         'The company uses this cost center as a default; change it in Company first.',
       ACCOUNTING_FISCAL_YEAR_DATES:
         'The end date cannot be before the start date.',
+      ACCOUNTING_SETUP_COMPANY_NAME: 'Enter the company name.',
+      ACCOUNTING_SETUP_CHART: 'Choose the accounting regime.',
+      ACCOUNTING_SETUP_START: 'Choose the first day of the fiscal year.',
+      ACCOUNTING_SETUP_TT99_START:
+        'Circular 99 applies only to fiscal years starting on or after 01/01/2026. Choose such a day, or choose Circular 133.',
       ACCOUNTING_FISCAL_YEAR_NOT_ONE_YEAR:
         'A fiscal year is one year less a day; tick "Short year" for another length.',
       ACCOUNTING_FISCAL_YEAR_OVERLAP:
@@ -5607,6 +5615,66 @@ const enUS = {
     },
   },
   // Visual redo A1: the home page's figures and recent pages and documents (`client/pages/home/dashboard.tsx`).
+  homeSetup: {
+    form: {
+      title: 'First setup',
+      intro: 'Fill in these four things to start keeping the books.',
+      companyName: 'Company name',
+      taxId: 'Tax code',
+      chart: 'Accounting regime',
+      tt99: 'Circular 99/2025/TT-BTC, enterprises',
+      tt133: 'Circular 133/2016/TT-BTC, small and medium enterprises',
+      chartLocked: 'The chart of accounts is loaded, so it cannot change here.',
+      chartFromFile: 'Chart of accounts loaded from a file',
+      start: 'First day of the fiscal year',
+      startHint: 'The fiscal year lasts 12 months from this day.',
+      startLocked: 'The fiscal year already exists.',
+      submit: 'Start using',
+      working: 'Setting up…',
+      failed:
+        'The setup did not finish. Check the connection and press again; what is done is kept.',
+    },
+    guide: {
+      title: 'Get started',
+      progress: '{{done}} of {{total}} done',
+      hide: 'Hide',
+      hideFailed: 'It could not be hidden. Try again.',
+      done: 'Done',
+      notDone: 'Not done',
+    },
+    steps: {
+      bank: {
+        title: 'Bank accounts',
+        text: 'To receive, pay and reconcile money in the bank.',
+      },
+      parties: {
+        title: 'Customers and suppliers',
+        text: 'To make invoices and follow what is owed.',
+      },
+      stock: {
+        title: 'Warehouses and items',
+        text: 'To pick goods on an invoice.',
+      },
+      opening: {
+        title: 'Opening balances',
+        text: 'Enter the debts and account balances you start with.',
+      },
+      users: {
+        title: 'Invite people',
+        text: 'Add the colleagues who work with you.',
+      },
+    },
+    links: {
+      bank: 'Open the list',
+      customers: 'Customers',
+      suppliers: 'Suppliers',
+      warehouses: 'Warehouses',
+      items: 'Items',
+      openingInvoices: 'Receivables and payables',
+      openingJournal: 'Account balances',
+      users: 'Add a user',
+    },
+  },
   homeDashboard: {
     stats: {
       label: 'At a glance',

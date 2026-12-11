@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { HomeIcon } from 'lucide-react';
-import { useMemo, useState, type ReactElement } from 'react';
+import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
 
 import { useCommandPalette } from '#components/command-palette';
@@ -13,6 +13,9 @@ import { railTarget } from '../../layouts/module-navigation.js';
 import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
 import { buildRouteNavigation } from '../../routing/route-navigation.js';
 import { HomeDashboard } from './dashboard.js';
+import { SetupForm } from './setup-form.js';
+import { SetupGuide } from './setup-guide.js';
+import { useSetup, type SetupGuideItems } from './use-setup.js';
 
 /**
  * The landing page. Application change (docs/design/visual-language.md, bước 3; storage/ui-workflow/visual-redo-a1/
@@ -26,6 +29,9 @@ import { HomeDashboard } from './dashboard.js';
  *
  * Application change (docs/design/quy-hoach-erp.md, L8): a person who may open one subsystem only goes straight to its
  * overview, after signing in as much as on any later visit to `/`.
+ *
+ * Application change (2026-12-11, .agents/rules/accounting.md, "Thiết lập ban đầu"): for whoever may change the accounting
+ * settings, a new installation shows the declaration form here, then the "Bắt đầu sử dụng" list in place of the figures.
  */
 export default function HomeRoute(): ReactElement {
   const routes = useRouteTree();
@@ -47,8 +53,56 @@ export default function HomeRoute(): ReactElement {
 }
 
 function HomePage(): ReactElement {
-  const { t, i18n } = useTranslation();
   const palette = useCommandPalette();
+  // The figures, the recent lists and the first setup belong to the signed-in shell; outside it they are left out.
+  return palette ? <ShellHome palette={palette} /> : <HomeFrame />;
+}
+
+function ShellHome({
+  palette,
+}: {
+  readonly palette: NonNullable<ReturnType<typeof useCommandPalette>>;
+}): ReactElement {
+  const setup = useSetup();
+  const { status } = setup;
+  if (status && !status.declared)
+    return (
+      <PageContainer className='mx-auto max-w-6xl'>
+        <SetupForm status={status} onDone={setup.take} />
+      </PageContainer>
+    );
+  const items =
+    status?.guide && !status.guide.hidden && !allDone(status.guide.items)
+      ? status.guide.items
+      : null;
+  return (
+    <HomeFrame>
+      {setup.waiting ? (
+        <Loading />
+      ) : (
+        <HomeDashboard
+          pages={palette.pages}
+          recent={palette.recent}
+          lead={
+            status && items ? (
+              <SetupGuide status={status} items={items} onChange={setup.take} />
+            ) : undefined
+          }
+        />
+      )}
+    </HomeFrame>
+  );
+}
+
+const allDone = (items: SetupGuideItems | null): boolean =>
+  !items || Object.values(items).every(Boolean);
+
+function HomeFrame({
+  children,
+}: {
+  readonly children?: ReactNode;
+}): ReactElement {
+  const { t, i18n } = useTranslation();
   // The day the page was opened; a page left open overnight shows it until the next visit.
   const [now] = useState(() => new Date());
   const today = new Intl.DateTimeFormat(i18n.language, {
@@ -63,10 +117,7 @@ function HomePage(): ReactElement {
         title={t('navigation.home')}
         description={today}
       />
-      {/* The figures and the recent lists read the shell's inbox and palette; outside the shell they are left out. */}
-      {palette ? (
-        <HomeDashboard pages={palette.pages} recent={palette.recent} />
-      ) : null}
+      {children}
     </PageContainer>
   );
 }

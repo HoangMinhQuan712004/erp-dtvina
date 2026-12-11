@@ -1002,7 +1002,7 @@ const zhCN: AppResource = {
       new: '添加仓库',
       newTitle: '新仓库',
       emptyTitle: '还没有仓库',
-      emptyText: '添加仓库，以便之后按地点办理出入库。',
+      emptyText: '添加仓库后，可将其设为物料的默认仓库。',
     },
     customerGroup: {
       title: '客户组',
@@ -1045,7 +1045,7 @@ const zhCN: AppResource = {
       new: '添加客户',
       newTitle: '新客户',
       emptyTitle: '还没有客户',
-      emptyText: '添加客户，以便之后用于报价和订单。',
+      emptyText: '添加客户，用于开销售发票和跟踪应收款。',
       searchPlaceholder: '搜索编码、名称、电话、地址',
     },
     account: {
@@ -1054,7 +1054,7 @@ const zhCN: AppResource = {
       new: '添加科目',
       newTitle: '新科目',
       emptyTitle: '还没有科目',
-      emptyText: '请在系统设置的会计 › 科目表中加载科目表。',
+      emptyText: '请在“会计 › 设置 › 会计设置”的“科目表”页签中加载科目表。',
       searchPlaceholder: '搜索编号或名称',
     },
     costCenter: {
@@ -1112,7 +1112,7 @@ const zhCN: AppResource = {
       new: '添加供应商',
       newTitle: '新供应商',
       emptyTitle: '还没有供应商',
-      emptyText: '添加供应商，以后开采购发票时使用。',
+      emptyText: '添加供应商，用于录入采购发票和跟踪应付款。',
     },
     bank: {
       title: '银行',
@@ -1912,6 +1912,11 @@ const zhCN: AppResource = {
       ACCOUNTING_COST_CENTER_IS_DEFAULT:
         '公司将此成本中心用作默认值，请先在公司设置中更改。',
       ACCOUNTING_FISCAL_YEAR_DATES: '结束日期不能早于开始日期。',
+      ACCOUNTING_SETUP_COMPANY_NAME: '请输入公司名称。',
+      ACCOUNTING_SETUP_CHART: '请选择会计制度。',
+      ACCOUNTING_SETUP_START: '请选择会计年度开始日期。',
+      ACCOUNTING_SETUP_TT99_START:
+        '第99号通知仅适用于2026年1月1日起开始的会计年度。请选择该日期之后的日期，或选择第133号通知。',
       ACCOUNTING_FISCAL_YEAR_NOT_ONE_YEAR:
         '会计年度为一年减一天；其他长度请勾选"短年度"。',
       ACCOUNTING_FISCAL_YEAR_OVERLAP: '该年度日期与另一会计年度重叠。',
@@ -5223,6 +5228,50 @@ const zhCN: AppResource = {
     },
   },
   // Visual redo A1: the home page's figures and recent pages and documents (`client/pages/home/dashboard.tsx`).
+  homeSetup: {
+    form: {
+      title: '初始设置',
+      intro: '填写以下四项即可开始记账。',
+      companyName: '公司名称',
+      taxId: '税号',
+      chart: '会计制度',
+      tt99: '第99/2025/TT-BTC号通知，企业',
+      tt133: '第133/2016/TT-BTC号通知，中小企业',
+      chartLocked: '科目表已导入，不能在此更改。',
+      chartFromFile: '从文件导入的科目表',
+      start: '会计年度开始日期',
+      startHint: '会计年度自该日起为期12个月。',
+      startLocked: '会计年度已存在。',
+      submit: '开始使用',
+      working: '正在设置…',
+      failed: '设置未完成。请检查网络后重试，已完成的部分会保留。',
+    },
+    guide: {
+      title: '开始使用',
+      progress: '已完成 {{done}}/{{total}}',
+      hide: '隐藏',
+      hideFailed: '未能隐藏，请重试。',
+      done: '已完成',
+      notDone: '未完成',
+    },
+    steps: {
+      bank: { title: '银行账户', text: '用于收款、付款和银行对账。' },
+      parties: { title: '客户和供应商', text: '用于开具发票和跟踪往来款。' },
+      stock: { title: '仓库和物料', text: '开发票时用于选择货物。' },
+      opening: { title: '期初余额', text: '录入现有的往来款和科目余额。' },
+      users: { title: '邀请用户', text: '添加一起工作的同事。' },
+    },
+    links: {
+      bank: '打开列表',
+      customers: '客户',
+      suppliers: '供应商',
+      warehouses: '仓库',
+      items: '物料',
+      openingInvoices: '往来款',
+      openingJournal: '科目余额',
+      users: '添加用户',
+    },
+  },
   homeDashboard: {
     stats: {
       label: '概览',

@@ -967,7 +967,7 @@ const viVN: AppResource = {
       new: 'Thêm kho',
       newTitle: 'Kho mới',
       emptyTitle: 'Chưa có kho nào',
-      emptyText: 'Thêm kho để sau này nhập xuất hàng theo từng nơi.',
+      emptyText: 'Thêm kho rồi chọn làm kho mặc định cho mặt hàng.',
     },
     customerGroup: {
       title: 'Nhóm khách hàng',
@@ -1013,7 +1013,7 @@ const viVN: AppResource = {
       new: 'Thêm khách hàng',
       newTitle: 'Khách hàng mới',
       emptyTitle: 'Chưa có khách hàng nào',
-      emptyText: 'Thêm khách hàng để dùng khi lập báo giá và đơn hàng sau này.',
+      emptyText: 'Thêm khách hàng để lập hoá đơn bán và theo dõi công nợ.',
       searchPlaceholder: 'Tìm mã, tên, điện thoại, địa chỉ',
     },
     account: {
@@ -1024,7 +1024,7 @@ const viVN: AppResource = {
       newTitle: 'Tài khoản mới',
       emptyTitle: 'Chưa có tài khoản',
       emptyText:
-        'Nạp sơ đồ tài khoản ở Cài đặt hệ thống, Kế toán, Sơ đồ tài khoản.',
+        'Nạp sơ đồ tài khoản ở Kế toán › Thiết lập › Thiết lập kế toán, thẻ Sơ đồ tài khoản.',
       searchPlaceholder: 'Tìm số hiệu hoặc tên',
     },
     costCenter: {
@@ -1087,7 +1087,7 @@ const viVN: AppResource = {
       new: 'Thêm nhà cung cấp',
       newTitle: 'Nhà cung cấp mới',
       emptyTitle: 'Chưa có nhà cung cấp nào',
-      emptyText: 'Thêm nhà cung cấp để dùng khi lập hoá đơn mua sau này.',
+      emptyText: 'Thêm nhà cung cấp để lập hoá đơn mua và theo dõi công nợ.',
     },
     bank: {
       title: 'Ngân hàng',
@@ -1916,6 +1916,11 @@ const viVN: AppResource = {
         'Công ty đang dùng trung tâm chi phí này làm mặc định, hãy đổi ở Công ty trước.',
       ACCOUNTING_FISCAL_YEAR_DATES:
         'Ngày kết thúc không thể trước ngày bắt đầu.',
+      ACCOUNTING_SETUP_COMPANY_NAME: 'Nhập tên công ty.',
+      ACCOUNTING_SETUP_CHART: 'Chọn chế độ kế toán.',
+      ACCOUNTING_SETUP_START: 'Chọn ngày bắt đầu năm tài chính.',
+      ACCOUNTING_SETUP_TT99_START:
+        'Thông tư 99 chỉ áp dụng cho năm tài chính bắt đầu từ 01/01/2026. Chọn ngày từ 01/01/2026 trở đi, hoặc chọn Thông tư 133.',
       ACCOUNTING_FISCAL_YEAR_NOT_ONE_YEAR:
         'Năm tài chính dài đúng một năm trừ một ngày; muốn khác thì đánh dấu "Năm ngắn".',
       ACCOUNTING_FISCAL_YEAR_OVERLAP:
@@ -5505,6 +5510,66 @@ const viVN: AppResource = {
     },
   },
   // Làm lại giao diện A1: ô số và trang, chứng từ vừa mở trên Trang chủ (`client/pages/home/dashboard.tsx`).
+  homeSetup: {
+    form: {
+      title: 'Khai báo ban đầu',
+      intro: 'Điền bốn thông tin này để bắt đầu ghi sổ.',
+      companyName: 'Tên công ty',
+      taxId: 'Mã số thuế',
+      chart: 'Chế độ kế toán',
+      tt99: 'Thông tư 99/2025/TT-BTC, doanh nghiệp',
+      tt133: 'Thông tư 133/2016/TT-BTC, doanh nghiệp nhỏ và vừa',
+      chartLocked: 'Sơ đồ tài khoản đã nạp nên không đổi được ở đây.',
+      chartFromFile: 'Sơ đồ tài khoản nạp từ tệp',
+      start: 'Ngày bắt đầu năm tài chính',
+      startHint: 'Năm tài chính dài 12 tháng tính từ ngày này.',
+      startLocked: 'Năm tài chính đã có.',
+      submit: 'Bắt đầu sử dụng',
+      working: 'Đang thiết lập…',
+      failed:
+        'Chưa thiết lập xong. Kiểm tra mạng rồi bấm lại, phần đã làm xong được giữ nguyên.',
+    },
+    guide: {
+      title: 'Bắt đầu sử dụng',
+      progress: 'Đã xong {{done}} trên {{total}}',
+      hide: 'Ẩn',
+      hideFailed: 'Chưa ẩn được. Hãy thử lại.',
+      done: 'Đã xong',
+      notDone: 'Chưa xong',
+    },
+    steps: {
+      bank: {
+        title: 'Tài khoản ngân hàng',
+        text: 'Để thu, chi và đối chiếu tiền gửi.',
+      },
+      parties: {
+        title: 'Khách hàng, nhà cung cấp',
+        text: 'Để lập hoá đơn và theo dõi công nợ.',
+      },
+      stock: {
+        title: 'Kho, mặt hàng',
+        text: 'Để chọn hàng khi lập hoá đơn.',
+      },
+      opening: {
+        title: 'Số dư ban đầu',
+        text: 'Nhập công nợ và số dư tài khoản đang có.',
+      },
+      users: {
+        title: 'Mời người dùng',
+        text: 'Thêm đồng nghiệp cùng làm việc.',
+      },
+    },
+    links: {
+      bank: 'Mở danh sách',
+      customers: 'Khách hàng',
+      suppliers: 'Nhà cung cấp',
+      warehouses: 'Kho',
+      items: 'Mặt hàng',
+      openingInvoices: 'Công nợ',
+      openingJournal: 'Số dư tài khoản',
+      users: 'Thêm người dùng',
+    },
+  },
   homeDashboard: {
     stats: {
       label: 'Tổng quan',

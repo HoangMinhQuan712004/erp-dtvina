@@ -1331,3 +1331,19 @@ Chi tiết từng chỉ tiêu: `docs/design/accounting-fields/cach-lay-so.md` (m
 - **Chu kỳ kinh doanh thông thường**: `account_settings.normal_operating_cycle_months` (từ 12, mặc định 12) áp cho dòng có chữ "hoặc trong một chu kỳ kinh doanh thông thường".
 - **Ngày dự kiến giao hoặc nhận hàng** của khoản ứng trước: `paymentEntries.expectedDeliveryDate` trên phiếu thu và chi, thành ngày đến hạn trong sổ thanh toán.
 - **Phán quyết tín hiệu**: `tests/fixtures/circulars/{tt99,tt133}/howto-verdicts.json`; thêm quy tắc dòng tiền hay đổi nhóm làm xuất hiện tín hiệu mới thì phải thêm phán quyết (id in bằng `tt99-compare.mjs --verdict-ids`), nếu không `--strict` đỏ. Phán quyết chỉ có giá trị `khớp`, lý do dẫn câu của thông tư; để lệch chữ hướng dẫn "có chủ đích" là không được, phải sửa mã (script đỏ với giá trị khác). 171 theo `cashFlowRole` trên tài khoản chi tiết; 635 và 217 chưa gán nhóm thì báo cáo cảnh báo `ACCOUNTING_REPORT_MISSING_CLASSIFICATION`.
+
+## Thiết lập ban đầu (màn khai báo và "Bắt đầu sử dụng", 2026-12-11)
+
+Chủ duyệt: một tài khoản quản trị thiết lập, một màn bốn ô rồi một danh sách năm việc, đều ở Trang chủ. Không thêm bước, không
+chia tầng, không đặt khối này ở phân hệ. Chỉ người có `accounting.settings` sửa thấy; người khác thấy Trang chủ như thường.
+
+- Server: `server/accounting/setup.ts`, `/api/erp/setup` (GET trạng thái, POST khai báo, POST `hideGuide`). "Đã khai báo" = có
+  tài khoản **và** có năm tài chính, đọc từ bảng, không nhớ cờ nào. Khai báo đi qua `updateCompany`, `loadTemplate` và
+  `documents.create('fiscalYear')`, mỗi bước một giao dịch và bỏ qua phần đã có, nên gửi lại sau khi hỏng giữa chừng thì
+  chạy tiếp; sơ đồ đã có không bao giờ nạp lại.
+- Năm việc tự đánh dấu theo dữ liệu. Bản ghi không có `createdById` (kho gốc do migration tạo) không tính. Thêm hay đổi một
+  việc: `SetupService.guide()` và `setupSteps` (`client/pages/home/setup-guide.tsx`). GET chỉ gồm các câu đọc một dòng; đã ẩn
+  thì không đọc gì thêm.
+- "Ẩn" là `systemSettings.setupGuideHidden`, chung cho cả ứng dụng; migration `202612111000` đặt sẵn ẩn nơi đã có bút toán.
+- Test: `tests/server/erp-setup.test.ts`, `tests/database/setup-guide-hidden-migration.test.ts`,
+  `tests/client/home-setup.test.tsx`.

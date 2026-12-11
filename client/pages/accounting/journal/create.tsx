@@ -89,6 +89,7 @@ function CreateForm({
     kept.delete('reverse');
     kept.delete(AMEND_PARAM);
     kept.delete('fromAsset');
+    kept.delete('voucherType');
     return kept.size ? `?${kept}` : '';
   });
   const links = useCatalogLinks('accounting');
@@ -169,7 +170,13 @@ function CreateForm({
           ? reversal
             ? draftOf(description, reversal)
             : undefined
-          : draftOf(description, undefined, { postingDate: today() })
+          : draftOf(description, undefined, {
+              postingDate: today(),
+              // "Số dư tài khoản đầu kỳ" of the home page's setup list opens the form on that kind of entry.
+              ...(params.get('voucherType') === 'openingEntry'
+                ? { voucherType: 'openingEntry', isOpening: 'true' }
+                : {}),
+            })
       : undefined;
   const draft = typed ?? initial;
 

@@ -49,9 +49,12 @@ function statementsOf(api: ApiClient): Promise<AccountingStatements> {
   return request;
 }
 
-/** Asks again the next time: after the chart of accounts was loaded the regime may have changed. */
+const listeners = new Set<() => void>();
+
+/** Asks again, in the views that are open too: after the chart of accounts was loaded the regime may have changed. */
 export function forgetAccountingFramework(api: ApiClient): void {
   asked.delete(api);
+  for (const listener of listeners) listener();
 }
 
 export function useAccountingStatements(): AccountingStatements | undefined {
@@ -62,11 +65,15 @@ export function useAccountingStatements(): AccountingStatements | undefined {
   }>();
   useEffect(() => {
     let active = true;
-    void statementsOf(api).then((value) => {
-      if (active) setState({ api, value });
-    });
+    const read = () =>
+      void statementsOf(api).then((value) => {
+        if (active) setState({ api, value });
+      });
+    read();
+    listeners.add(read);
     return () => {
       active = false;
+      listeners.delete(read);
     };
   }, [api]);
   return state?.api === api ? state.value : undefined;

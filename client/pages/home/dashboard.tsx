@@ -58,14 +58,20 @@ const RECENT_DOCUMENTS = 5;
 export function HomeDashboard({
   pages,
   recent,
+  lead,
 }: {
   readonly pages: readonly PalettePage[];
   readonly recent: RecentItems;
+  /**
+   * A block that takes the place of the figures (the "Bắt đầu sử dụng" list of a new installation). The recent lists
+   * then show only once there is something in them.
+   */
+  readonly lead?: ReactNode;
 }): ReactElement {
   return (
     <>
-      <HomeFigures />
-      <HomeRecent pages={pages} recent={recent} />
+      {lead ?? <HomeFigures />}
+      <HomeRecent pages={pages} recent={recent} hideWhenEmpty={Boolean(lead)} />
     </>
   );
 }
@@ -217,10 +223,12 @@ function isDocumentStatus(value: unknown): value is DocumentStatus {
 function HomeRecent({
   pages,
   recent,
+  hideWhenEmpty,
 }: {
   readonly pages: readonly PalettePage[];
   readonly recent: RecentItems;
-}): ReactElement {
+  readonly hideWhenEmpty: boolean;
+}): ReactElement | null {
   const { t } = useTranslation();
   const routes = useRouteTree();
   const { denied } = useRouteAccess();
@@ -238,6 +246,7 @@ function HomeRecent({
     .slice(0, RECENT_PAGES);
   const recentDocuments = recent.documents.slice(0, RECENT_DOCUMENTS);
   const empty = recentPages.length === 0 && recentDocuments.length === 0;
+  if (empty && hideWhenEmpty) return null;
 
   return (
     <section aria-labelledby='home-recent' className='space-y-3'>
