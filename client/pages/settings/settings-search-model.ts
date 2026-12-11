@@ -46,7 +46,7 @@ export function routeText(
 }
 
 /**
- * What the search of the settings page looks through: the pages of its four groups, the settings pages of the
+ * What the search of the settings page looks through: the pages of its five groups, the settings pages of the
  * subsystems (not listed on the page, still found by it), and the single settings the modules registered for Ctrl K.
  */
 export function settingsSearchIndex(

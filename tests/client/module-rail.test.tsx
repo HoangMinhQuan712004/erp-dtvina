@@ -192,7 +192,7 @@ describe('module rail', () => {
         'settingsUsers',
         'settingsPermissions',
         'settingsHome.groups.documents',
-        // The audit trail is the only page of "Hệ thống" here.
+        // The audit trail is the only page of "Dùng chung" here.
         'auditManagement',
         'settingsHome.groups.technical',
       ]);
@@ -212,7 +212,7 @@ describe('module rail', () => {
       expect(titles(groups)).toEqual([
         'settingsHome.groups.company',
         'settingsHome.groups.documents',
-        'settingsHome.groups.system',
+        'settingsHome.groups.shared',
         'settingsHome.groups.technical',
       ]);
     });

@@ -116,32 +116,37 @@ System settings has a second tier too, a deliberate departure from [settings-nav
 
 ### System settings: the column and the page (owner, 2026-12-11)
 
-The owner rejected a column of more than 25 rows and a home that repeated it as a dozen cards. Both now show four
-groups, built by `settingsGroups` in `client/lib/settings-arrangement.ts`, a view over the permission-filtered
+The owner rejected a column of more than 25 rows and a home that repeated it as a dozen cards. Both now show five
+groups (rearranged the same day, at the owner's order), built by `settingsGroups` in `client/lib/settings-arrangement.ts`, a view over the permission-filtered
 `buildSettingsCatalog`. Ctrl+K and the role editor still read the catalog itself.
 
-| Group                 | In the column | Pages                                                                                                |
-| --------------------- | ------------- | ---------------------------------------------------------------------------------------------------- |
-| Công ty và người dùng | flat rows     | Công ty, Tổ chức, Người dùng, Vai trò                                                                |
-| Chứng từ              | panel row     | Quy trình duyệt, Đánh số chứng từ, Mẫu in, Đầu thư, Tiêu đề in, Ngôn ngữ in, Điều khoản và điều kiện |
-| Hệ thống              | panel row     | Thiết lập hệ thống, Thông báo, Tác vụ định kỳ, Nhập và xuất Excel, Nhật ký, Quốc gia                 |
-| Kỹ thuật              | panel row     | every other settings page, captioned AI, Bảo mật, Hạ tầng                                            |
+| Group                 | Column    | Tone   | Pages                                                                                                      |
+| --------------------- | --------- | ------ | ---------------------------------------------------------------------------------------------------------- |
+| Công ty và người dùng | flat rows | green  | Công ty, Tổ chức, Người dùng, Vai trò                                                                      |
+| Chứng từ và in ấn     | panel row | rose   | Quy trình duyệt, Đánh số chứng từ, Điều khoản và điều kiện, Mẫu in, Đầu thư, Tiêu đề in, Ngôn ngữ in       |
+| Dùng chung            | panel row | blue   | Định dạng số, Quốc gia, Thông báo, Nhập và xuất Excel, Nhật ký                                             |
+| AI                    | panel row | violet | Agent, Dịch vụ mô hình, Runner, Skill, Mức sử dụng AI                                                      |
+| Kỹ thuật              | panel row | slate  | Xác thực, API key, Tác vụ định kỳ, Việc nền, Lưu trữ tệp, Cơ sở dữ liệu, Plugin, and every page not listed |
 
-- A new settings page falls into Kỹ thuật by itself. To put it elsewhere, add its route name to `LISTED` and its
-  one-line description to `settingsHome.descriptions.<routeName>` in the three locales.
+- A new settings page falls at the end of Kỹ thuật by itself, with no description. List it: add its route name to
+  `LISTED` and its one-line description (30 characters at most, or a row cuts it at 1440) to
+  `settingsHome.descriptions.<routeName>` in the three locales; `tests/client/settings-groups.test.ts` asks for both.
+- One tone per group: the settings page's icons and, through `SubsystemToneContext`, the title tile of the group's
+  pages. A module's own tone (`withTone`) still shows in Ctrl+K.
 - A subsystem's own settings pages (accounting, selling, buying, stock, assets) are not listed here; each is in its
   subsystem's column. Ctrl+K and the search box of `/settings` still find them. `tests/client/settings-groups.test.ts`
   fails when a registered settings page is in neither place.
 - No "Tổng quan" row: the column's title is the link to `/settings` (the drawer's title too; the phone sheet has a
   row for it above the list). A group of which the viewer may open one page shows that page instead of a panel row.
-- The rail's gear panel, the tablet drawer and the phone sheet use the same four groups.
+- The rail's gear panel, the tablet drawer and the phone sheet use the same five groups.
 - Công ty is the `accountingCompany` tab of the accounting settings. A link from System settings carries
   `openState('settings')` (`linkState` for a menu item), so the rail's gear, this column and the breadcrumb stay; its
   other tabs keep them. Opened from Kế toán it stays in Kế toán.
 - The selected row is the page whose route subtree the URL matches, else the page whose path the URL lies under.
 - The page (`pages/settings/settings-home.tsx`) is for finding a setting and fits 1440 by 900 without scrolling: a
-  search box ("/" focuses it; nothing focuses it by itself) and the four groups as lists of 48px rows, three columns
-  at 1440, two from 576px of content, one on a phone. Kỹ thuật shows names only. No cards, arrows or counts.
+  search box ("/" focuses it; nothing focuses it by itself) and the five groups as full-width bands of 48px rows, four
+  to a line at 1440 (Dùng chung and AI share a line, two each), two from 576px of content, one on a phone. Every row has
+  a description. No arrows or counts.
 - The search (`settings-search-model.ts`) matches page names, then descriptions, then the single settings registered
   for Ctrl+K (`openableSettings`, `searchSettings`), accents ignored.
 
@@ -177,7 +182,7 @@ Mua hàng, Bán hàng, Kho, Tài sản. Paths, route names, route ids and permis
   approval queue and the selling, buying and stock settings are under `/settings/...` but show the subsystem's rail
   cell, column and breadcrumb, not System settings' (the owner's plan; ERPNext and MISA keep them with the module).
   The reverse for `SETTINGS_REGION` (letter heads, print headings, terms, languages, countries): business pages listed
-  in System settings' groups Chứng từ and Hệ thống, so only someone who may open System settings sees them in a menu.
+  in System settings' groups Chứng từ và in ấn and Dùng chung, so only someone who may open System settings sees them in a menu.
   Công ty is in both: it shows where it was opened from.
 - A person who may open one subsystem only goes from `/` straight to its overview (L8, `pages/home/index.tsx`); the
   page waits for the permission check before it shows either. "Tất cả báo cáo" asks for no grant of its own, so

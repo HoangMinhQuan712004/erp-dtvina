@@ -320,10 +320,12 @@ vẫn ra Sổ cái của Kế toán như hiện nay; chỉ chỗ trong menu đ�
 
 - Đầu cột "Cài đặt hệ thống" bấm được, mở trang Cài đặt hệ thống; không có dòng Tổng quan
 - Công ty; Tổ chức; Người dùng; Vai trò
-- ▸ Chứng từ: Quy trình duyệt, Đánh số chứng từ, Mẫu in, Đầu thư, Tiêu đề in, Ngôn ngữ in, Điều khoản và điều kiện
-- ▸ Hệ thống: Thiết lập hệ thống, Thông báo, Tác vụ định kỳ, Nhập và xuất Excel, Nhật ký, Quốc gia
-- ▸ Kỹ thuật: vạch AI (Agent, Dịch vụ mô hình, Runner, Skill, Mức sử dụng); vạch Bảo mật (Xác thực, API key); vạch Hạ
-  tầng (Việc nền, Lưu trữ tệp, Cơ sở dữ liệu, Plugin)
+- ▸ Chứng từ và in ấn: Quy trình duyệt, Đánh số chứng từ, Điều khoản và điều kiện, Mẫu in, Đầu thư, Tiêu đề in, Ngôn
+  ngữ in
+- ▸ Dùng chung: Định dạng số, Quốc gia, Thông báo, Nhập và xuất Excel, Nhật ký
+- ▸ AI: Agent, Dịch vụ mô hình, Runner, Skill, Mức sử dụng AI
+- ▸ Kỹ thuật: vạch Bảo mật (Xác thực, API key); vạch Hạ tầng (Tác vụ định kỳ, Việc nền, Lưu trữ tệp, Cơ sở dữ liệu,
+  Plugin)
 
 Trang Công ty mở từ đây thì vẫn đứng trong Cài đặt hệ thống; mở từ Kế toán thì đứng trong Kế toán. "Cài đặt chung"
 không còn: phần Hệ thống thành Thiết lập hệ thống, ba phần còn lại về ba phân hệ.

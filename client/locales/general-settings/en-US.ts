@@ -8,7 +8,7 @@ export const generalSettings = {
   digitsEmpty: 'Not set (the number format decides)',
   system: {
     tab: 'System',
-    title: 'System setup',
+    title: 'Number format',
     description: 'How amounts are rounded and how many digits they have, for every screen.',
     roundingMethod: {
       label: 'Rounding method',
@@ -25,7 +25,7 @@ export const generalSettings = {
       },
     },
     numberFormat: {
-      label: 'Number format',
+      label: 'How numbers are written',
       hint: 'How numbers are written and, with no currency precision, how many digits an amount has.',
       options: {
         commaDot2: {

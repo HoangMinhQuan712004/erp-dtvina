@@ -8,7 +8,7 @@ export const generalSettings = {
   digitsEmpty: 'Để trống (theo định dạng số)',
   system: {
     tab: 'Hệ thống',
-    title: 'Thiết lập hệ thống',
+    title: 'Định dạng số',
     description: 'Cách làm tròn tiền và số chữ số thập phân, dùng cho mọi màn hình.',
     roundingMethod: {
       label: 'Cách làm tròn',
@@ -25,7 +25,7 @@ export const generalSettings = {
       },
     },
     numberFormat: {
-      label: 'Định dạng số',
+      label: 'Cách hiện số',
       hint: 'Cách viết số và, khi chưa đặt số chữ số tiền tệ, số chữ số thập phân của tiền.',
       options: {
         commaDot2: {

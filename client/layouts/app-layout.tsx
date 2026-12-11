@@ -420,9 +420,12 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
   );
 
   // The page's title tile takes its subsystem's tone (`HeadTile`), from the address until the menu is there.
+  // A page of System settings takes its group's, as the settings page lists it.
   const subsystemTone = activeSubsystem
     ? moduleByKey(activeSubsystem).tone
-    : undefined;
+    : inSettings
+      ? settingsSelection?.tone
+      : undefined;
 
   return (
     // The shell owns the business route tree used by its pages and navigation.

@@ -19,7 +19,7 @@ const SETTINGS_READ = {
  * "Cài đặt"), all four under the settings item `accounting.settings`.
  *
  * They were the four tabs of one module, Cài đặt chung, which mixed the system's settings with those of three business
- * modules (docs/design/quy-hoach-erp.md, L6). Each is now a page of its own: Thiết lập hệ thống among the shared
+ * modules (docs/design/quy-hoach-erp.md, L6). Each is now a page of its own: Định dạng số among the shared
  * settings, the other three under Thiết lập theo phân hệ and in their module's menu. Route names, paths and `authz`
  * are the ones they had. Their navigation title is the full one, for the module menus; System settings shows the short
  * module name under its own heading (`#lib/settings-arrangement`).

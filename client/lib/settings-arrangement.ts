@@ -2,12 +2,12 @@ import type {
   AppClientRegisteredRoute,
   AppClientRouteIcon,
 } from '@nocobase/app-client/plugins';
-import { Building2, FileText, Settings2, Wrench } from 'lucide-react';
+import { Building2, FileText, Settings2, Sparkles, Wrench } from 'lucide-react';
 
 import type { Tone } from '#components/tone';
 
 import { MODULE_OF_ROUTE, SETTINGS_REGION } from './module-map.js';
-import { declaredTone, withTone } from './module-tone.js';
+import { withTone } from './module-tone.js';
 import type {
   SettingsCategory,
   SettingsModule,
@@ -162,11 +162,12 @@ export function arrangeSettingsCatalog(
 }
 
 /**
- * Application change (owner, 2026-12-11; docs/design/quy-hoach-erp.md, L6 and màn 7): the four groups System settings
+ * Application change (owner, 2026-12-11; docs/design/quy-hoach-erp.md, L6 and màn 7): the five groups System settings
  * shows, in its column, its panel on the rail, the drawer, the phone's sheet and its page. They are a view over the
  * catalog above, which Ctrl K and the role editor keep reading as it is.
  */
-export type SettingsGroupKey = 'company' | 'documents' | 'system' | 'technical';
+export type SettingsGroupKey =
+  'company' | 'documents' | 'shared' | 'ai' | 'technical';
 
 export interface SettingsEntry {
   /** The page it opens, carrying the name and icon it is listed under. */
@@ -174,7 +175,7 @@ export interface SettingsEntry {
   /** The registered module or page whose routes all count as being on this entry. */
   readonly module: AppClientRegisteredRoute;
   readonly tone: Tone;
-  /** Translation key of the one line under the name on the settings page; none for the technical pages. */
+  /** Translation key of the one line under the name on the settings page; none for a page nobody listed yet. */
   readonly description?: string;
   /** Translation key of a caption above this entry inside its group. */
   readonly heading?: string;
@@ -185,13 +186,13 @@ export interface SettingsGroup {
   /** Translation key. */
   readonly title: string;
   readonly icon: AppClientRouteIcon;
+  /** The one tone of the group: its icons on the settings page, and the title tile of its pages. */
+  readonly tone: Tone;
   readonly entries: readonly SettingsEntry[];
 }
 
-/** The pages of the first three groups, in order. Every other settings page is technical, so none is ever lost. */
-const LISTED: Readonly<
-  Record<Exclude<SettingsGroupKey, 'technical'>, readonly string[]>
-> = {
+/** The pages of the groups, in order. A settings page not listed goes last in the technical group, so none is lost. */
+const LISTED: Readonly<Record<SettingsGroupKey, readonly string[]>> = {
   company: [
     'accountingCompany',
     'settingsOrganization',
@@ -201,33 +202,68 @@ const LISTED: Readonly<
   documents: [
     'processManagement',
     'numberingSettings',
+    'accountingTermsAndConditions',
     'printAdmin',
     'accountingLetterHeads',
     'accountingPrintHeadings',
     'accountingLanguages',
-    'accountingTermsAndConditions',
   ],
-  system: [
+  shared: [
     'generalSystemSettings',
+    'accountingCountries',
     'notificationManagement',
-    'schedules',
     'excelAdmin',
     'auditManagement',
-    'accountingCountries',
+  ],
+  ai: ['agents', 'models', 'runtimes', 'skills', 'usage'],
+  technical: [
+    'authenticationSettings',
+    'apiKeysSystem',
+    'schedules',
+    'backgroundJobs',
+    'fileStorage',
+    'databaseExplorer',
+    'plugins',
   ],
 };
 
-const AI = ['agents', 'models', 'runtimes', 'skills', 'usage'];
-const SECURITY = ['authenticationSettings', 'apiKeysSystem'];
-const technicalList = (name: string): 0 | 1 | 2 =>
-  AI.includes(name) ? 0 : SECURITY.includes(name) ? 1 : 2;
-const TECHNICAL_HEADINGS = ['ai', 'security', 'infrastructure'] as const;
+/** Captions inside a group's panel, by the page each stands above. */
+const HEADINGS: Readonly<Record<string, string>> = {
+  authenticationSettings: 'settingsHome.technical.security',
+  schedules: 'settingsHome.technical.infrastructure',
+};
 
 const GROUPS: readonly Omit<SettingsGroup, 'entries'>[] = [
-  { key: 'company', title: 'settingsHome.groups.company', icon: Building2 },
-  { key: 'documents', title: 'settingsHome.groups.documents', icon: FileText },
-  { key: 'system', title: 'settingsHome.groups.system', icon: Settings2 },
-  { key: 'technical', title: 'settingsHome.groups.technical', icon: Wrench },
+  {
+    key: 'company',
+    title: 'settingsHome.groups.company',
+    icon: Building2,
+    tone: 'green',
+  },
+  {
+    key: 'documents',
+    title: 'settingsHome.groups.documents',
+    icon: FileText,
+    tone: 'rose',
+  },
+  {
+    key: 'shared',
+    title: 'settingsHome.groups.shared',
+    icon: Settings2,
+    tone: 'blue',
+  },
+  {
+    key: 'ai',
+    title: 'settingsHome.groups.ai',
+    icon: Sparkles,
+    tone: 'violet',
+  },
+  {
+    key: 'technical',
+    title: 'settingsHome.groups.technical',
+    icon: Wrench,
+    tone: 'slate',
+  },
 ];
 
 /**
@@ -249,56 +285,38 @@ export function settingsGroups(
   catalog: readonly SettingsCategory[],
   pageOf: (name: string) => AppClientRegisteredRoute | undefined,
 ): SettingsGroup[] {
-  const found = new Map<string, Omit<SettingsEntry, 'description'>>();
+  const found = new Map<string, Pick<SettingsEntry, 'route' | 'module'>>();
   for (const category of catalog)
     for (const module of category.modules) {
       if (inSubsystem(module)) continue;
-      const tone = declaredTone(module.route) ?? 'slate';
       found.set(module.route.name, {
         route: { ...module.target, navigation: module.route.navigation },
         module: module.route,
-        tone,
       });
     }
-  for (const [beside, names] of Object.entries(SETTINGS_REGION))
-    for (const name of names) {
-      const route = pageOf(name);
-      if (!route) continue;
-      // A business page declares no tone of its own: it takes the tone of the settings page it sits beside.
-      const owner = catalog
-        .flatMap((category) => category.modules)
-        .find((module) => module.route.name === beside);
-      found.set(name, {
-        route,
-        module: route,
-        tone:
-          declaredTone(route) ??
-          (owner ? declaredTone(owner.route) : undefined) ??
-          'slate',
-      });
-    }
+  for (const name of Object.values(SETTINGS_REGION).flat()) {
+    const route = pageOf(name);
+    if (route) found.set(name, { route, module: route });
+  }
   const listed = new Set(Object.values(LISTED).flat());
-  const technical = [...found.keys()]
-    .filter((name) => !listed.has(name))
-    .sort((a, b) => technicalList(a) - technicalList(b));
+  const unlisted = [...found.keys()].filter((name) => !listed.has(name));
   return GROUPS.flatMap((group) => {
-    const names = group.key === 'technical' ? technical : LISTED[group.key];
-    let list: number | undefined;
+    const names =
+      group.key === 'technical'
+        ? [...LISTED.technical, ...unlisted]
+        : LISTED[group.key];
     const entries = names.flatMap((name): SettingsEntry[] => {
       const entry = found.get(name);
       if (!entry) return [];
-      if (group.key !== 'technical')
-        return [{ ...entry, description: `settingsHome.descriptions.${name}` }];
-      const own = technicalList(name);
-      const starts = own !== list;
-      list = own;
       return [
-        starts
-          ? {
-              ...entry,
-              heading: `settingsHome.technical.${TECHNICAL_HEADINGS[own]}`,
-            }
-          : entry,
+        {
+          ...entry,
+          tone: group.tone,
+          ...(listed.has(name)
+            ? { description: `settingsHome.descriptions.${name}` }
+            : {}),
+          ...(HEADINGS[name] ? { heading: HEADINGS[name] } : {}),
+        },
       ];
     });
     return entries.length ? [{ ...group, entries }] : [];

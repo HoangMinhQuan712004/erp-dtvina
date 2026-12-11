@@ -22,7 +22,7 @@ export const SETTINGS_MODULE_TONES: Readonly<Record<string, Tone>> = {
   backgroundJobs: 'violet',
   // System settings → Kế toán (.agents/rules/accounting.md).
   accountingSettings: 'green',
-  // Thiết lập hệ thống, and the settings of Bán hàng, Mua hàng and Kho.
+  // Định dạng số, and the settings of Bán hàng, Mua hàng and Kho.
   generalSystemSettings: 'blue',
   generalSellingSettings: 'orange',
   generalBuyingSettings: 'blue',

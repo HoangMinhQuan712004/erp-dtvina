@@ -4,6 +4,7 @@ import type {
 } from '@nocobase/app-client/plugins';
 import { matchPath } from 'react-router';
 
+import type { Tone } from '#components/tone';
 import { settingsGroups } from '#lib/settings-arrangement';
 import {
   SETTINGS_HOME,
@@ -117,7 +118,7 @@ export function findRoute(
  * people as flat rows, a line, then one row per group, which opens a panel of its pages. A group the viewer may open
  * one page of shows that page. There is no "Overview" row: the column's title leads to `/settings`.
  *
- * `items` is the column (also the tablet's drawer and the phone's sheet); `groups` is the same pages under their four
+ * `items` is the column (also the tablet's drawer and the phone's sheet); `groups` is the same pages under their five
  * names, for the panel of the rail's cell.
  *
  * The rail's settings entry stays selected on every settings page (`collapseSettingsNavigation`), so the entry to mark
@@ -137,6 +138,8 @@ export function settingsSidebar(
   items: RouteNavigationItem[];
   groups: RouteNavigationItem[];
   selectedKey: string | undefined;
+  /** The tone of the group the page on screen is in, for its title tile. */
+  tone: Tone | undefined;
 } {
   const sections = settingsGroups(catalog, pageOf);
   const groups = sections.map((section): RouteNavigationItem => ({
@@ -190,7 +193,7 @@ export function settingsSidebar(
     : keys.has(routeKey(home))
       ? routeKey(home)
       : undefined;
-  return { items, groups, selectedKey };
+  return { items, groups, selectedKey, tone: current?.tone };
 }
 
 function subtree(route: AppClientRegisteredRoute): AppClientRegisteredRoute[] {

@@ -16,7 +16,7 @@ import {
  * chung, `other` is Kỹ thuật. The fourth, Thiết lập theo phân hệ, has no built-in category, so `settingsBusiness` is
  * the application's own (`category: true`, `settings.categories.business`). The categories `messages`, `ai`, `data`
  * and `system` get no page, so they are not shown; a plugin that files pages there is moved to `other` in
- * `client/plugins.ts`. System settings itself shows its own four groups over this catalog (`settingsGroups`,
+ * `client/plugins.ts`. System settings itself shows its own five groups over this catalog (`settingsGroups`,
  * `#lib/settings-arrangement`).
  */
 const settingsShellRoutes: AppClientRouteContribution =

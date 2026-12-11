@@ -28,6 +28,7 @@ import {
   settingsRegionPages,
   type SettingsEntry,
   type SettingsGroup,
+  type SettingsGroupKey,
 } from '#lib/settings-arrangement';
 import { openState } from '#lib/subsystem';
 
@@ -44,8 +45,8 @@ import {
 
 /**
  * The System settings page: the place to find a setting (owner, 2026-12-11; .agents/rules/shell.md, "System settings:
- * the column and the page"). A search box over every settings page and single setting, and under it the four groups of
- * the settings column as short lists, all of it on one desktop screen. Everything shown comes from the registered routes and the shell's permission
+ * the column and the page"). A search box over every settings page and single setting, and under it the five groups of
+ * the settings column as bands of short rows, all of it on one desktop screen. Everything shown comes from the registered routes and the shell's permission
  * check, so a page appears here once it is registered and disappears with its permission.
  *
  * Application change: replaces the template's card home (settings-navigation.md).
@@ -102,7 +103,7 @@ export default function SettingsHomePage(): ReactElement {
             <Results hits={hits} query={asked} listRef={results} />
           ) : (
             <div className='@container'>
-              <div className='grid grid-cols-1 items-start gap-4 @xl:grid-cols-2 @5xl:grid-cols-3'>
+              <div className='grid grid-cols-1 gap-4 @5xl:grid-cols-2'>
                 {groups.map((group) => (
                   <GroupBlock key={group.key} group={group} />
                 ))}
@@ -207,7 +208,10 @@ const ROW =
 const TWO_LINES = `${ROW} min-h-[48px] gap-3`;
 const NAME_ONLY = `${ROW} min-h-[40px] gap-2 pointer-coarse:min-h-[44px]`;
 
-/** One group: its name and a short row for each page. The technical pages, which few people need, show names only. */
+/** The groups that share a line on a desktop; every other group is as wide as the page. */
+const HALF: readonly SettingsGroupKey[] = ['shared', 'ai'];
+
+/** One group: its name and a short row for each page, side by side so that a group leaves no hole beside it. */
 function GroupBlock({
   group,
 }: {
@@ -215,20 +219,18 @@ function GroupBlock({
 }): ReactElement {
   const { t } = useTranslation();
   const title = t(group.title);
-  const technical = group.key === 'technical';
+  const half = HALF.includes(group.key);
   return (
     <section
       aria-label={title}
       data-group={group.key}
-      className={`${BLOCK} ${technical ? '@5xl:col-span-3' : ''}`}
+      className={`${BLOCK} ${half ? '' : '@5xl:col-span-2'}`}
     >
       <h2 className='px-2 pt-1 pb-1.5 font-heading text-sm font-semibold'>
         {title}
       </h2>
       <ul
-        className={
-          technical ? 'grid grid-cols-2 gap-x-2 @5xl:grid-cols-4' : undefined
-        }
+        className={`grid grid-cols-1 gap-x-2 @xl:grid-cols-2 ${half ? '' : '@5xl:grid-cols-4'}`}
       >
         {group.entries.map((entry) => (
           <li key={routeKey(entry.route)} className='min-w-0'>

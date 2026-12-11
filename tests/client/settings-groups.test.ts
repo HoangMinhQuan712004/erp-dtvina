@@ -1,11 +1,17 @@
-// docs/design/quy-hoach-erp.md, L6 (owner, 2026-12-11): the four groups of System settings, with every settings page
+// docs/design/quy-hoach-erp.md, L6 (owner, 2026-12-11): the five groups of System settings, with every settings page
 // of the application and its plugins reachable from them or from a subsystem's column.
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { resolveAppRuntime } from '@nocobase/app-client/runtime';
 import { describe, expect, it } from 'vitest';
 
 import { settingsSidebar } from '../../client/layouts/module-navigation.js';
-import { settingsRegionPages } from '../../client/lib/settings-arrangement.js';
+import {
+  settingsGroups,
+  settingsRegionPages,
+} from '../../client/lib/settings-arrangement.js';
+import enUS from '../../client/locales/en-US.js';
+import viVN from '../../client/locales/vi-VN.js';
+import zhCN from '../../client/locales/zh-CN.js';
 import appRuntime from '../../client/runtime.js';
 import {
   buildRouteNavigation,
@@ -41,7 +47,7 @@ const names = (items: readonly RouteNavigationItem[]) =>
   items.map((item) => item.route.name);
 
 describe('System settings', () => {
-  it('shows the company and its people flat, then three rows that open a panel', () => {
+  it('shows the company and its people flat, then four rows that open a panel', () => {
     const { items, groups } = settings();
     expect(names(items)).toEqual([
       'accountingCompany',
@@ -49,20 +55,21 @@ describe('System settings', () => {
       'settingsUsers',
       'settingsPermissions',
       'settings-documents',
-      'settings-system',
+      'settings-shared',
+      'settings-ai',
       'settings-technical',
     ]);
     expect(
       groups.map((group) => [group.route.name, group.children.length]),
     ).toEqual([
       ['settings-company', 4],
-      ['settings-documents', 6],
-      ['settings-system', 7],
-      ['settings-technical', 11],
+      ['settings-documents', 7],
+      ['settings-shared', 5],
+      ['settings-ai', 5],
+      ['settings-technical', 7],
     ]);
     const technical = groups.at(-1)!.children;
     expect(technical.flatMap((item) => item.heading ?? [])).toEqual([
-      'settingsHome.technical.ai',
       'settingsHome.technical.security',
       'settingsHome.technical.infrastructure',
     ]);
@@ -124,5 +131,46 @@ describe('System settings', () => {
         .flatMap((item) => item.pages ?? []),
     ).toContain('accountingAccountsSettings');
     expect(names(settings(denied).items)).toContain('accountingCompany');
+  });
+});
+
+describe('a group of System settings', () => {
+  const groups = settingsGroups(
+    buildSettingsCatalog(routes, new Set()),
+    settingsRegionPages(routes, () => true),
+  );
+
+  it('explains every page it lists, in the three languages', () => {
+    for (const group of groups)
+      for (const entry of group.entries) {
+        expect(entry.description).toBeTruthy();
+        for (const language of [viVN, enUS, zhCN])
+          expect(language.settingsHome.descriptions).toHaveProperty(
+            entry.module.name,
+          );
+      }
+  });
+
+  it('has one tone, which the title tile of its pages takes', () => {
+    expect(groups.map((group) => [group.key, group.tone])).toEqual([
+      ['company', 'green'],
+      ['documents', 'rose'],
+      ['shared', 'blue'],
+      ['ai', 'violet'],
+      ['technical', 'slate'],
+    ]);
+    for (const group of groups)
+      for (const entry of group.entries) {
+        expect(entry.tone).toBe(group.tone);
+        expect(
+          settingsSidebar(
+            byName('settingsHome'),
+            buildSettingsCatalog(routes, new Set()),
+            [entry.module],
+            entry.route.path,
+            settingsRegionPages(routes, () => true),
+          ).tone,
+        ).toBe(group.tone);
+      }
   });
 });
