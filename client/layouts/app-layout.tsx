@@ -423,9 +423,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
   // A page of System settings takes its group's, as the settings page lists it.
   const subsystemTone = activeSubsystem
     ? moduleByKey(activeSubsystem).tone
-    : inSettings
-      ? settingsSelection?.tone
-      : undefined;
+    : settingsSelection?.tone;
 
   return (
     // The shell owns the business route tree used by its pages and navigation.
