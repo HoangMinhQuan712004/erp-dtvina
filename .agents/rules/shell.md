@@ -325,3 +325,12 @@ The avatar opens its menu on hover (`openOnHover`, no delay). A drawer's × sits
 ## Menu theo chế độ kế toán (2026-12-09)
 
 `useRouteNavigation` (`client/routing/route-navigation.ts`) gộp tên route báo cáo của chế độ kế toán KHÔNG dùng vào tập `denied` (xem `client/lib/accounting-framework-routes.ts`, `useAccountingFramework`), nên menu và bảng lệnh chỉ hiện bộ Thông tư 99 hoặc Thông tư 133 của công ty. Đây là thay đổi vỏ ứng dụng chứ không phải quyền: server vẫn kiểm riêng. Khi nâng template, giữ đoạn này.
+
+## Trang chủ (phần hằng ngày, 2026-12-11)
+
+`client/pages/home/dashboard.tsx`: "Cần xử lý" và "Tình hình tài chính" ở cột trái, "Mở gần đây" ở cột phải 340px từ 1024px; dưới đó một cột theo đúng thứ tự ấy. Đầu trang và khối thiết lập ở `index.tsx`, truyền vào qua `lead`; `leadOnly` thì chỉ vẽ khối đó và "Mở gần đây". Không thêm lại ô đếm người dùng, đơn vị, thư chưa đọc.
+
+- **Cần xử lý** (`todo.tsx`, `GET /api/accounting/homeSummary?detail=true`): chỉ dòng lớn hơn 0 và người xem có quyền; mỗi dòng mở đúng danh sách đã lọc (`?tab=`, và `?filter=` cho "đến hạn trong 7 ngày"). Không `detail` thì câu trả lời như cũ cho "Cần chú ý" ở Tổng quan phân hệ. Thêm một dòng: thêm khoá ở route, rồi vào `ROWS`.
+- **Tình hình tài chính** (`finance.tsx`, `GET /api/accounting/homeFinance`, cần `accounting.reports`): không tự tính, lấy từ bộ tính của báo cáo (`server/accounting/reports/home-finance.ts`): cân đối phát sinh, tuổi nợ, lãi lỗ theo tháng; nhớ 60 giây (`result-cache.ts`). Chưa có bút toán thì `data: null` và không vẽ khối. Test so từng số với báo cáo ở TT99 và TT133: `tests/server/accounting-home-finance.test.ts`.
+- **Mở gần đây** (`recent-rows.ts`): chứng từ và hồ sơ trước, tối đa 6 dòng, bỏ Trang chủ, Hộp thư và trang tổng quan phân hệ.
+- Biểu đồ là hộp CSS (`finance-chart.tsx`), không thư viện; giá trị hiện khi rê, chạm hoặc focus chỉ bằng CSS.

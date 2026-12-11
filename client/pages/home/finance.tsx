@@ -88,6 +88,9 @@ function FinanceBlock(): ReactElement | null {
     [i18n.language, currency],
   );
   const title = t('homeDashboard.finance.title');
+  const note = t('homeDashboard.finance.note', {
+    unit: currency === 'VND' ? t('homeDashboard.finance.dong') : currency,
+  });
 
   if (read.data && !data) return null;
   if (!data)
@@ -97,6 +100,7 @@ function FinanceBlock(): ReactElement | null {
         slot='home-finance'
         busy={!read.error}
         className='@container'
+        note={note}
       >
         {read.error ? (
           <div className='flex flex-wrap items-center justify-between gap-2 border-t px-4 py-3 text-sm'>
@@ -122,7 +126,8 @@ function FinanceBlock(): ReactElement | null {
               ))}
             </div>
             <div className='px-4 py-3'>
-              <Skeleton className='h-52 w-full' />
+              {/* The legend takes a line of its own in a narrow block. */}
+              <Skeleton className='h-57 w-full @md:h-51' />
             </div>
           </>
         )}
@@ -156,9 +161,7 @@ function FinanceBlock(): ReactElement | null {
       title={title}
       slot='home-finance'
       className='@container'
-      note={t('homeDashboard.finance.note', {
-        unit: currency === 'VND' ? t('homeDashboard.finance.dong') : currency,
-      })}
+      note={note}
     >
       <div className={FIGURES}>
         <Amount
