@@ -114,12 +114,12 @@ export function findRoute(
 
 /**
  * Application change, at the owner's request (2026-11-21, docs/design/sidebar.md#cài-đặt-hệ-thống): System settings
- * gets a second tier like a module. Since 2026-12-11 (owner) it reads like a subsystem's column: the company and its
- * people as flat rows, a line, then one row per group, which opens a panel of its pages. A group the viewer may open
- * one page of shows that page. There is no "Overview" row: the column's title leads to `/settings`.
+ * gets a second tier like a module. Since 2026-12-12 (owner, docs/design/cai-dat-gon.md) it is eleven flat rows in three
+ * blocks with a line between them, no panel and no group name. There is no "Overview" row: the column's title leads to
+ * `/settings`.
  *
- * `items` is the column (also the tablet's drawer and the phone's sheet); `groups` is the same pages under their five
- * names, for the panel of the rail's cell.
+ * `items` is the column (also the tablet's drawer and the phone's sheet); `groups` is the same rows, for the panel of the
+ * rail's cell.
  *
  * The rail's settings entry stays selected on every settings page (`collapseSettingsNavigation`), so the entry to mark
  * here is worked out separately: the entry whose routes the current URL matches; failing that, the one whose path the
@@ -142,42 +142,24 @@ export function settingsSidebar(
   tone: Tone | undefined;
 } {
   const sections = settingsGroups(catalog, pageOf);
-  const groups = sections.map((section): RouteNavigationItem => ({
-    route: {
-      ...home,
-      name: `settings-${section.key}`,
-      id: `menu:settings-${section.key}`,
-      path: `/-menu/settings-${section.key}`,
-      authz: 'skip',
-      componentLoader: undefined,
-      children: [],
-      navigation: { title: section.title, icon: section.icon },
-    },
-    children: section.entries.map((entry) => ({
+  // Eleven flat rows in three blocks, a line between the blocks (docs/design/cai-dat-gon.md, mục 1). The rail's gear
+  // lists the same rows, with no group name.
+  const items = sections.flatMap((section, index): RouteNavigationItem[] =>
+    section.entries.map((entry, at) => ({
       route: entry.route,
       children: [],
-      ...(entry.heading ? { heading: entry.heading } : {}),
+      ...(index > 0 && at === 0 ? { startGroup: true } : {}),
     })),
-  }));
-  const items = sections.flatMap((section, index): RouteNavigationItem[] => {
-    const group = groups[index];
-    if (section.key === 'company') return [...group.children];
-    if (group.children.length === 1)
-      return [{ ...group.children[0], heading: undefined }];
-    return [{ ...group, panel: true }];
-  });
-  // A line sets the groups' rows apart from the pages above them.
-  const first = items.findIndex((item) => item.panel);
-  if (first > 0) items[first] = { ...items[first], startGroup: true };
+  );
+  const groups = items;
 
   const entries = sections.flatMap((section) => section.entries);
   const keys = new Set(matched.map(routeKey));
   const current =
     entries.find((entry) =>
-      [
-        ...subtree(entry.module),
-        ...(entry.also ? [entry.also] : []),
-      ].some((route) => keys.has(routeKey(route))),
+      [entry.module, ...entry.also]
+        .flatMap(subtree)
+        .some((route) => keys.has(routeKey(route))),
     ) ??
     entries
       .filter(

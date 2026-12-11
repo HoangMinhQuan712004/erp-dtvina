@@ -10,6 +10,30 @@ export const pageTabs = {
     inbox: '收件箱',
     todos: '我的待办',
   },
+  print: {
+    title: '打印',
+    templates: '打印模板',
+    letterHeads: '信头',
+    terms: '条款',
+    headings: '打印标题',
+    tags: '数据标签',
+    log: '日志',
+  },
+  audit: {
+    title: '日志',
+    events: '操作记录',
+    excel: 'Excel 导入导出',
+    retention: '保留期限',
+    excelSettings: 'Excel 限制',
+  },
+  ai: {
+    title: 'AI',
+    agents: '智能体',
+    models: '模型',
+    runtimes: 'Runner',
+    skills: '技能',
+    usage: '用量',
+  },
 };
 
 export const ownPages = {

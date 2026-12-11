@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { Search, Settings, X } from 'lucide-react';
+import { AlertTriangle, Search, Settings, X } from 'lucide-react';
 import {
   useDeferredValue,
   useEffect,
@@ -10,6 +10,8 @@ import {
   type ReactElement,
 } from 'react';
 import { Link } from 'react-router';
+
+import { useSystemStatusSummary } from '#hooks/use-system-status';
 
 import { EmptyState } from '#components/empty-state';
 import { IconTile } from '#components/icon-tile';
@@ -28,7 +30,6 @@ import {
   settingsRegionPages,
   type SettingsEntry,
   type SettingsGroup,
-  type SettingsGroupKey,
 } from '#lib/settings-arrangement';
 import { openState } from '#lib/subsystem';
 
@@ -67,6 +68,15 @@ export default function SettingsHomePage(): ReactElement {
       ),
     [catalog, routes, denied],
   );
+  // The one line about the system, shown only when something needs a look (docs/design/cai-dat-gon.md, mục 5).
+  const status = useSystemStatusSummary(
+    groups.some((group) =>
+      group.entries.some((entry) => entry.key === 'systemStatus'),
+    ),
+  );
+  const statusRow = groups
+    .flatMap((group) => group.entries)
+    .find((entry) => entry.key === 'systemStatus');
   const [query, setQuery] = useState('');
   // The box answers each key at once; the list follows.
   const asked = useDeferredValue(query.trim());
@@ -99,11 +109,18 @@ export default function SettingsHomePage(): ReactElement {
             onEnter={() => results.current?.querySelector('a')?.click()}
             onDown={() => results.current?.querySelector('a')?.focus()}
           />
+          {status && status.problems > 0 && statusRow ? (
+            <StatusLine
+              problems={status.problems}
+              down={status.level === 'down'}
+              to={statusRow.route.path}
+            />
+          ) : null}
           {searching ? (
             <Results hits={hits} query={asked} listRef={results} />
           ) : (
             <div className='@container'>
-              <div className='grid grid-cols-1 gap-4 @5xl:grid-cols-2'>
+              <div className='grid grid-cols-1 gap-3'>
                 {groups.map((group) => (
                   <GroupBlock key={group.key} group={group} />
                 ))}
@@ -208,29 +225,21 @@ const ROW =
 const TWO_LINES = `${ROW} min-h-[48px] gap-3`;
 const NAME_ONLY = `${ROW} min-h-[40px] gap-2 pointer-coarse:min-h-[44px]`;
 
-/** The groups that share a line on a desktop; every other group is as wide as the page. */
-const HALF: readonly SettingsGroupKey[] = ['shared', 'ai'];
-
-/** One group: its name and a short row for each page, side by side so that a group leaves no hole beside it. */
+/** One block: a short row for each page, side by side so that a block leaves no hole beside it. It has no name on screen. */
 function GroupBlock({
   group,
 }: {
   readonly group: SettingsGroup;
 }): ReactElement {
   const { t } = useTranslation();
-  const title = t(group.title);
-  const half = HALF.includes(group.key);
   return (
     <section
-      aria-label={title}
+      aria-label={t(group.title)}
       data-group={group.key}
-      className={`${BLOCK} ${half ? '' : '@5xl:col-span-2'}`}
+      className={BLOCK}
     >
-      <h2 className='px-2 pt-1 pb-1.5 font-heading text-sm font-semibold'>
-        {title}
-      </h2>
       <ul
-        className={`grid grid-cols-1 gap-x-2 @xl:grid-cols-2 ${half ? '' : '@5xl:grid-cols-4'}`}
+        className={`grid grid-cols-1 gap-x-2 @xl:grid-cols-2 ${group.entries.length === 5 ? '@5xl:grid-cols-5' : '@5xl:grid-cols-4'}`}
       >
         {group.entries.map((entry) => (
           <li key={routeKey(entry.route)} className='min-w-0'>
@@ -239,6 +248,41 @@ function GroupBlock({
         ))}
       </ul>
     </section>
+  );
+}
+
+/** "2 chỗ cần xem" and the way to the page that says which. */
+function StatusLine({
+  problems,
+  down,
+  to,
+}: {
+  readonly problems: number;
+  readonly down: boolean;
+  readonly to: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <div
+      role='status'
+      data-slot='settings-status-line'
+      className='flex max-w-2xl items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm'
+    >
+      <AlertTriangle
+        aria-hidden
+        className={`size-4 shrink-0 ${down ? 'text-destructive' : 'text-(--status-warning)'}`}
+      />
+      <span className='min-w-0 flex-1 font-medium'>
+        {t('systemStatus.problems', { count: problems })}
+      </span>
+      <Link
+        to={to}
+        state={openState(null)}
+        className='shrink-0 rounded-md px-2 py-1 text-primary outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:py-2.5'
+      >
+        {t('settingsHome.statusOpen')}
+      </Link>
+    </div>
   );
 }
 

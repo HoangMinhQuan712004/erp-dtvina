@@ -14,7 +14,11 @@ import { MODULE_OF_ROUTE } from '#lib/module-map';
 import { declaredTone } from '#lib/module-tone';
 import type { SettingsCategory } from '#lib/navigation-transform';
 import { matchesSearch } from '#lib/search-text';
-import { inSubsystem, type SettingsGroup } from '#lib/settings-arrangement';
+import {
+  inSubsystem,
+  settingsRowOfNames,
+  type SettingsGroup,
+} from '#lib/settings-arrangement';
 import { openState } from '#lib/subsystem';
 
 import { routeKey } from '../../routing/route-navigation.js';
@@ -71,6 +75,36 @@ export function settingsSearchIndex(
   );
   const listed = new Set(pages.map((page) => page.key));
   const modules = catalog.flatMap((category) => category.modules);
+  // The tabs of a row of several pages (In ấn, Nhật ký, AI) and the technical screens are found by their own names too.
+  const rows = new Map(
+    groups.flatMap((group) =>
+      group.entries.map((entry) => [entry.key, entry] as const),
+    ),
+  );
+  for (const module of modules) {
+    const row = settingsRowOfNames([module.route.name]);
+    const entry = row && rows.get(row.key);
+    if (!row?.title || !entry) continue;
+    const tabs = module.route.componentLoader
+      ? [module.target]
+      : (module.route.children ?? []).filter(
+          (tab) =>
+            tab.componentLoader && tab.navigation && !denied.has(routeKey(tab)),
+        );
+    for (const tab of tabs) {
+      if (listed.has(routeKey(tab))) continue;
+      pages.push({
+        key: routeKey(tab),
+        title: routeText(t, tab),
+        description: routeText(t, module.route, 'description'),
+        where: routeText(t, entry.route),
+        path: tab.path,
+        state: openState(null),
+        icon: tab.navigation?.icon ?? Settings,
+        tone: entry.tone,
+      });
+    }
+  }
   for (const module of modules.filter(inSubsystem)) {
     const owner = MODULE_OF_ROUTE.get(module.target.name);
     const tabs = module.route.componentLoader
@@ -123,11 +157,7 @@ export function settingsSearchIndex(
           key: `${path}#${entry.id}`,
           title: entry.label,
           // A tab such as "Cách hạch toán" says little alone: its subsystem leads. The company belongs to none.
-          where: [
-            subsystemOf(entry.tab),
-            entry.tabLabel,
-            entry.groupTitle,
-          ]
+          where: [subsystemOf(entry.tab), entry.tabLabel, entry.groupTitle]
             .filter(Boolean)
             .join(' › '),
           path: `${path}#${entry.id}`,

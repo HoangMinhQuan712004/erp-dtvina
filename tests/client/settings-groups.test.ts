@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { settingsSidebar } from '../../client/layouts/module-navigation.js';
 import { MODULE_MAP } from '../../client/lib/module-map.js';
 import {
+  listedSettingsPages,
   settingsGroups,
   settingsRegionPages,
 } from '../../client/lib/settings-arrangement.js';
@@ -48,38 +49,47 @@ const names = (items: readonly RouteNavigationItem[]) =>
   items.map((item) => item.route.name);
 
 describe('System settings', () => {
-  it('shows the company and its people flat, then four rows that open a panel', () => {
+  it('shows eleven flat rows in three blocks, with no panel (docs/design/cai-dat-gon.md)', () => {
     const { items, groups } = settings();
-    expect(names(items)).toEqual([
-      'accountingCompany',
-      'settingsOrganization',
-      'settingsUsers',
-      'settingsPermissions',
-      'settings-documents',
-      'settings-shared',
-      'settings-ai',
-      'settings-technical',
-    ]);
+    expect(items).toHaveLength(11);
     expect(
-      groups.map((group) => [group.route.name, group.children.length]),
-    ).toEqual([
-      ['settings-company', 4],
-      ['settings-documents', 7],
-      // The number settings are a group of the company's page (docs/design/cai-dat-gon.md).
-      ['settings-shared', 4],
-      ['settings-ai', 5],
-      ['settings-technical', 7],
+      items.every((item) => !item.panel && item.children.length === 0),
+    ).toBe(true);
+    // The rail's gear lists the same rows.
+    expect(names(groups)).toEqual(names(items));
+    // A line before the second and the third block.
+    expect(items.flatMap((item, at) => (item.startGroup ? [at] : []))).toEqual([
+      4, 9,
     ]);
-    const technical = groups.at(-1)!.children;
-    expect(technical.flatMap((item) => item.heading ?? [])).toEqual([
-      'settingsHome.technical.security',
-      'settingsHome.technical.infrastructure',
+    const blocks = settingsGroups(
+      buildSettingsCatalog(routes, new Set()),
+      settingsRegionPages(routes, () => true),
+    );
+    expect(
+      blocks.map((block) => block.entries.map((entry) => entry.module.name)),
+    ).toEqual([
+      [
+        'accountingCompany',
+        'settingsOrganization',
+        'settingsUsers',
+        'settingsPermissions',
+      ],
+      [
+        'processManagement',
+        'numberingSettings',
+        'printAdmin',
+        'notificationManagement',
+        'auditManagement',
+      ],
+      ['agents', 'systemStatus'],
     ]);
   });
 
   it('loses no registered settings page: each is here or in a subsystem’s column', () => {
     const { items } = settings();
     const here = new Set(items.flatMap(leaves).map((item) => item.route.path));
+    // A page of a row of several pages is a tab of the row's strip or a screen opened from it.
+    const listed = listedSettingsPages();
     const columns = new Set([
       ...buildRouteNavigation(routes, new Set())
         .filter((item) => item.subsystem)
@@ -95,7 +105,8 @@ describe('System settings', () => {
     );
     expect(modules.length).toBeGreaterThan(20);
     const lost = modules.filter((module) => {
-      if (here.has(module.target.path)) return false;
+      if (here.has(module.target.path) || listed.has(module.route.name))
+        return false;
       // Its address forwards to the company's page, whose "Cách hiện số" group it is.
       if (module.route.name === 'generalSystemSettings') return false;
       const tabs = module.route.componentLoader
@@ -153,32 +164,27 @@ describe('a group of System settings', () => {
       for (const entry of group.entries) {
         expect(entry.description).toBeTruthy();
         for (const language of [viVN, enUS, zhCN])
-          expect(language.settingsHome.descriptions).toHaveProperty(
-            entry.module.name,
-          );
+          expect(language.settingsHome.descriptions).toHaveProperty(entry.key);
       }
   });
 
-  it('has one tone, which the title tile of its pages takes', () => {
-    expect(groups.map((group) => [group.key, group.tone])).toEqual([
-      ['company', 'green'],
-      ['documents', 'rose'],
-      ['shared', 'blue'],
-      ['ai', 'violet'],
-      ['technical', 'slate'],
+  it('has one tone per row, which the title tile of its pages takes', () => {
+    expect(groups.map((group) => group.key)).toEqual([
+      'people',
+      'work',
+      'system',
     ]);
     for (const group of groups)
       for (const entry of group.entries) {
-        expect(entry.tone).toBe(group.tone);
         expect(
           settingsSidebar(
             byName('settingsHome'),
             buildSettingsCatalog(routes, new Set()),
-            [entry.module],
+            [entry.module, ...entry.also],
             entry.route.path,
             settingsRegionPages(routes, () => true),
           ).tone,
-        ).toBe(group.tone);
+        ).toBe(entry.tone);
       }
   });
 });

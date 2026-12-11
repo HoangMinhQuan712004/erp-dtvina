@@ -245,8 +245,8 @@ lọc đúng loại của mình. Người đánh sao thì báo cáo đó lên m�
 mẫu Thông tư 133 và ngược lại (như hiện nay).
 
 **L6. Thiết lập.** Thiết lập của phân hệ nằm cuối cột phân hệ đó, và chỉ ở đó. Cài đặt hệ thống chỉ còn phần dùng chung
-và kỹ thuật, bốn nhóm: Công ty và người dùng; Chứng từ; Hệ thống; Kỹ thuật (để cuối). Nhóm "Thiết lập theo phân hệ"
-bỏ ngày 2026-12-11; Ctrl K và ô tìm ở trang Cài đặt hệ thống vẫn tìm ra các trang đó. Trang
+và kỹ thuật: từ 2026-12-12 (chủ, [cai-dat-gon.md](cai-dat-gon.md)) là 11 dòng phẳng chia ba khối, không nhóm, không bảng
+bung, tối đa 12 dòng (test chặn). Nhóm "Thiết lập theo phân hệ" bỏ ngày 2026-12-11; Ctrl K và ô tìm ở trang Cài đặt hệ thống vẫn tìm ra các trang đó. Trang
 thiết lập vẫn giữ đường dẫn dưới `/settings`; chỉ chỗ hiện trong menu đổi. AGENTS.md đang ghi mọi màn quản trị chỉ nằm
 trong System settings: khi làm phải ghi ngoại lệ do chủ ra lệnh vào `.agents/rules/shell.md`.
 
@@ -261,8 +261,8 @@ một phân hệ đăng nhập xong vào thẳng Tổng quan của phân hệ đ
 **L9. Mở nhóm (chủ 2026-12-11, thay luật nhóm luôn mở).** Máy tính: rê chuột, bấm hoặc Enter vào dòng nhóm mở bảng bên
 phải cột; Esc hoặc rời chuột thì tắt. Ngăn kéo máy tính bảng và tấm trượt điện thoại: chạm dòng nhóm thì nội dung trượt
 sang danh sách của nhóm, đầu danh sách có nút "‹ tên phân hệ" để quay lại. Dòng nhóm chứa trang đang mở sáng lên, trong
-bảng hay danh sách trang đó cũng sáng. Cột Cài đặt hệ thống cũng vậy: bốn trang công ty đứng phẳng, rồi ba dòng nhóm.
-Không có gì phải nhớ trạng thái.
+bảng hay danh sách trang đó cũng sáng. Riêng cột Cài đặt hệ thống từ 2026-12-12 không có dòng nhóm nào: 11 dòng phẳng, một vạch giữa các khối
+([cai-dat-gon.md](cai-dat-gon.md)); bánh răng bung ra đúng 11 dòng ấy. Không có gì phải nhớ trạng thái.
 
 **L10. Thiết bị.** Từ 1280px: hai lớp như trên. 768 đến 1279px: thanh luôn hiện, cột mở thành ngăn kéo khi chạm biểu
 tượng (luật Tablet layout hiện hành). Điện thoại: một tấm trượt, hàng phân hệ ở trên, cột menu của phân hệ đang đứng ở

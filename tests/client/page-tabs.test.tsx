@@ -91,11 +91,29 @@ describe('the common tab strips', () => {
     expect(PAGE_TABS.map((strip) => strip.key)).toEqual([
       'exchangeRates',
       'inbox',
+      'print',
+      'audit',
+      'ai',
     ]);
     expect(PAGE_TABS.map((strip) => strip.tabs.map((tab) => tab.page))).toEqual(
       [
         ['accountingCurrencyExchanges', 'accountingExchangeRates'],
         ['inbox', 'todos'],
+        [
+          'printTemplates',
+          'accountingLetterHeads',
+          'accountingTermsAndConditions',
+          'accountingPrintHeadings',
+          'printTags',
+          'printLog',
+        ],
+        [
+          'auditEvents',
+          'excelAdminHistory',
+          'auditRetention',
+          'excelAdminSettings',
+        ],
+        ['agents', 'models', 'runtimes', 'skills', 'usage'],
       ],
     );
     const word = (tree: Record<string, unknown>, key: string): unknown =>

@@ -1,5 +1,6 @@
 import { usePageBreadcrumbLevels } from '@nocobase/app-client';
 import type { PageBreadcrumbLevel } from '@nocobase/app-client';
+import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ArrowLeftIcon, MoreHorizontalIcon } from 'lucide-react';
 import {
@@ -34,6 +35,8 @@ import {
   moduleByKey,
   moduleOfTrail,
 } from '#lib/module-map';
+import { PAGE_TABS } from '#lib/page-tabs';
+import { settingsRowOfNames } from '#lib/settings-arrangement';
 import { ActiveSubsystemContext } from '#lib/subsystem';
 import { settingsAreaHomeRoute } from '#lib/navigation-transform';
 import { cn } from 'cn';
@@ -137,49 +140,107 @@ export function Breadcrumbs({
       name === 'accountingDefaultAccounts' ||
       name === 'accountingAccountsSettings',
   );
-  const candidates = declared
-    ? lead && !startsAt(declared, lead)
-      ? [lead, ...declared]
-      : declared
-    : trail.flatMap((entry, depth): PageBreadcrumbLevel[] => {
-        // The route group the page is declared in gives way to the subsystem; "All reports" is a page itself.
-        if (depth === 0 && regionLevel) return [regionLevel];
-        const first = depth === 0 && subsystemLevel ? [subsystemLevel] : [];
-        if (first.length && entry.route.name !== ALL_REPORTS_ROUTE)
-          return first;
-        const title =
-          entry.route.name === 'accountingSettings'
-            ? !inAccountingSettings
-              ? undefined
-              : subsystemLevel
-                ? 'moduleMap.entries.accountingSettings'
-                : routeLevelTitle(entry)
-            : routeLevelTitle(entry);
-        if (title === undefined || denied?.has(routeKey(entry.route)))
-          return first;
-        const level = areaLevel(entry);
-        if (level) return subsystemLevel ? first : [level];
-        return [
-          ...first,
-          {
-            label: t(title, {
-              ns: entry.route.packageName,
-              defaultValue: title,
-            }),
-            ...(entry.route.componentLoader
-              ? {
-                  to: {
-                    pathname: entry.pathname,
-                    search:
-                      searches.get(
-                        entry.pathname.replace(/\/+$/u, '') || '/',
-                      ) ?? '',
+  // Application change (docs/design/cai-dat-gon.md, mục 1): a screen of a row that is several pages (In ấn, Nhật ký, AI,
+  // Tình trạng hệ thống) reads "Cài đặt hệ thống › <row> › <screen>", whichever tree the screen is declared in.
+  const row =
+    !declared && !subsystemLevel ? settingsRowOfNames(names) : undefined;
+  const rowTitle = row?.title;
+  const rowPaths = row
+    ? [
+        ...(PAGE_TABS.find((strip) =>
+          strip.tabs.some((tab) => names.includes(tab.page)),
+        )?.tabs.map((tab) => tab.page) ?? []),
+        ...row.pages,
+      ]
+    : [];
+  const rowLanding = rowPaths
+    .map((name) => findByName(routes, name))
+    .find((route) => route?.componentLoader && !denied?.has(routeKey(route)));
+  const rowCandidates: PageBreadcrumbLevel[] | undefined =
+    rowTitle && rowLanding
+      ? [
+          { label: t('settings.title'), to: { pathname: '/settings' } },
+          { label: t(rowTitle), to: { pathname: rowLanding.path } },
+          ...trail.flatMap((entry): PageBreadcrumbLevel[] => {
+            const title = routeLevelTitle(entry);
+            if (
+              title === undefined ||
+              !entry.route.componentLoader ||
+              denied?.has(routeKey(entry.route))
+            )
+              return [];
+            // A tab of the row's strip is named as its tab is.
+            const tab = PAGE_TABS.flatMap((strip) => strip.tabs).find(
+              (candidate) => candidate.page === entry.route.name,
+            );
+            const label = tab
+              ? t(tab.title)
+              : t(title, {
+                  ns: entry.route.packageName,
+                  defaultValue: title,
+                });
+            return label === t(rowTitle)
+              ? []
+              : [
+                  {
+                    label,
+                    to: {
+                      pathname: entry.pathname,
+                      search:
+                        searches.get(
+                          entry.pathname.replace(/\/+$/u, '') || '/',
+                        ) ?? '',
+                    },
                   },
-                }
-              : {}),
-          },
-        ];
-      });
+                ];
+          }),
+        ]
+      : undefined;
+  const candidates = rowCandidates
+    ? rowCandidates
+    : declared
+      ? lead && !startsAt(declared, lead)
+        ? [lead, ...declared]
+        : declared
+      : trail.flatMap((entry, depth): PageBreadcrumbLevel[] => {
+          // The route group the page is declared in gives way to the subsystem; "All reports" is a page itself.
+          if (depth === 0 && regionLevel) return [regionLevel];
+          const first = depth === 0 && subsystemLevel ? [subsystemLevel] : [];
+          if (first.length && entry.route.name !== ALL_REPORTS_ROUTE)
+            return first;
+          const title =
+            entry.route.name === 'accountingSettings'
+              ? !inAccountingSettings
+                ? undefined
+                : subsystemLevel
+                  ? 'moduleMap.entries.accountingSettings'
+                  : routeLevelTitle(entry)
+              : routeLevelTitle(entry);
+          if (title === undefined || denied?.has(routeKey(entry.route)))
+            return first;
+          const level = areaLevel(entry);
+          if (level) return subsystemLevel ? first : [level];
+          return [
+            ...first,
+            {
+              label: t(title, {
+                ns: entry.route.packageName,
+                defaultValue: title,
+              }),
+              ...(entry.route.componentLoader
+                ? {
+                    to: {
+                      pathname: entry.pathname,
+                      search:
+                        searches.get(
+                          entry.pathname.replace(/\/+$/u, '') || '/',
+                        ) ?? '',
+                    },
+                  }
+                : {}),
+            },
+          ];
+        });
 
   // An untitled detail still has a parent while its record is loading or unavailable.
   const leaf = trail.at(-1);
@@ -493,6 +554,18 @@ function routeLevelTitle(entry: RouteTrailEntry): string | undefined {
   const { route } = entry;
   if (route.breadcrumb) return route.breadcrumb.title;
   if (route.navigation && route.componentLoader) return route.navigation.title;
+  return undefined;
+}
+
+function findByName(
+  routes: readonly AppClientRegisteredRoute[],
+  name: string,
+): AppClientRegisteredRoute | undefined {
+  for (const route of routes) {
+    if (route.name === name) return route;
+    const nested = findByName(route.children ?? [], name);
+    if (nested) return nested;
+  }
   return undefined;
 }
 

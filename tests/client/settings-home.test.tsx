@@ -56,7 +56,7 @@ it('lists the pages an administrator may open as short rows that open by keyboar
   const user = userEvent.setup();
   await mount();
   const company = await screen.findByRole('region', {
-    name: 'Company & users',
+    name: 'Company and people',
   });
   const rows = within(company).getAllByRole('link');
   expect(rows.map((row) => row.textContent)).toEqual([
@@ -91,7 +91,7 @@ it('finds a setting as it is typed, after "/", and opens it with Enter', async (
     within(results)
       .getAllByRole('link')
       .map((link) => link.textContent),
-  ).toEqual(['UsersCompany & users']);
+  ).toEqual(['UsersCompany and people']);
   expect(screen.queryByRole('region')).toBeNull();
   await user.keyboard('{Escape}');
   expect(box).toHaveValue('');
@@ -120,7 +120,7 @@ it('shows a restricted viewer only what they may open', async () => {
     ],
   });
   const company = await screen.findByRole('region', {
-    name: 'Company & users',
+    name: 'Company and people',
   });
   expect(screen.getAllByRole('region')).toHaveLength(1);
   const rows = within(company).getAllByRole('link');

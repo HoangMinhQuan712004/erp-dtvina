@@ -10,6 +10,30 @@ export const pageTabs = {
     inbox: 'Hộp thư',
     todos: 'Việc của tôi',
   },
+  print: {
+    title: 'In ấn',
+    templates: 'Mẫu in',
+    letterHeads: 'Đầu thư',
+    terms: 'Điều khoản',
+    headings: 'Tiêu đề in',
+    tags: 'Thẻ dữ liệu',
+    log: 'Nhật ký',
+  },
+  audit: {
+    title: 'Nhật ký',
+    events: 'Hoạt động',
+    excel: 'Nhập và xuất Excel',
+    retention: 'Thời hạn lưu',
+    excelSettings: 'Giới hạn Excel',
+  },
+  ai: {
+    title: 'AI',
+    agents: 'Agent',
+    models: 'Mô hình',
+    runtimes: 'Runner',
+    skills: 'Skill',
+    usage: 'Mức sử dụng',
+  },
 };
 
 export const ownPages = {

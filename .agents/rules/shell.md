@@ -114,45 +114,31 @@ Application change, designed in `docs/design/sidebar.md` after Frappe's desk. `A
 
 System settings has a second tier too, a deliberate departure from [settings-navigation](../skills/nocobase-app-development/references/settings-navigation.md), which forbids a resident settings sidebar: the owner asked for it on 2026-11-21. What it lists, and the page it opens, are under [System settings: the column and the page](#system-settings-the-column-and-the-page-owner-2026-12-11).
 
-### System settings: the column and the page (owner, 2026-12-11)
+### System settings: the column and the page (owner, 2026-12-12; docs/design/cai-dat-gon.md, mục 1)
 
-The owner rejected a column of more than 25 rows and a home that repeated it as a dozen cards. Both now show five
-groups (rearranged the same day, at the owner's order), built by `settingsGroups` in `client/lib/settings-arrangement.ts`, a view over the permission-filtered
-`buildSettingsCatalog`. Ctrl+K and the role editor still read the catalog itself.
+Replaces the five groups of 2026-12-11. System settings is **eleven flat rows in three blocks, no panel row, no group name**: a line before the second and the third block. The column, the rail's gear panel (one column of the same rows, `packColumns` reads loose rows as one column, a separator at each `startGroup`), the tablet drawer, the phone sheet and `/settings` all show them. They come from `SETTINGS_ROWS` in `client/lib/settings-arrangement.ts` through `settingsGroups`, a view over the permission-filtered `buildSettingsCatalog` (Ctrl+K and the role editor still read the catalog itself).
 
-| Group                 | Column    | Tone   | Pages                                                                                                      |
-| --------------------- | --------- | ------ | ---------------------------------------------------------------------------------------------------------- |
-| Công ty và người dùng | flat rows | green  | Công ty, Tổ chức, Người dùng, Vai trò                                                                      |
-| Chứng từ và in ấn     | panel row | rose   | Quy trình duyệt, Đánh số chứng từ, Điều khoản và điều kiện, Mẫu in, Đầu thư, Tiêu đề in, Ngôn ngữ in       |
-| Dùng chung            | panel row | blue   | Định dạng số, Quốc gia, Thông báo, Nhập và xuất Excel, Nhật ký                                             |
-| AI                    | panel row | violet | Agent, Dịch vụ mô hình, Runner, Skill, Mức sử dụng AI                                                      |
-| Kỹ thuật              | panel row | slate  | Xác thực, API key, Tác vụ định kỳ, Việc nền, Lưu trữ tệp, Cơ sở dữ liệu, Plugin, and every page not listed |
+| Block | Row (key)                                  | Pages that light the row                                                                              |
+| ----- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| 1     | Công ty (`accountingCompany`)              | company, its old number-settings address `generalSystemSettings`, Quốc gia (hidden)                   |
+| 1     | Tổ chức, Người dùng, Vai trò               | one page each                                                                                         |
+| 2     | Quy trình duyệt, Đánh số chứng từ          | one page each                                                                                         |
+| 2     | In ấn (`printAdmin`)                       | strip `print`: Mẫu in, Đầu thư, Điều khoản, Tiêu đề in, Thẻ dữ liệu, Nhật ký; Ngôn ngữ in (hidden)    |
+| 2     | Thông báo                                  | one page                                                                                              |
+| 2     | Nhật ký (`auditManagement`)                | strip `audit`: Hoạt động, Nhập và xuất Excel, Thời hạn lưu, Giới hạn Excel                            |
+| 3     | AI (`agents`)                              | strip `ai`: Agent, Mô hình, Runner, Skill, Mức sử dụng                                                |
+| 3     | Tình trạng hệ thống (`systemStatus`)       | the status page and the seven technical screens it opens (Xác thực … Plugin); no strip                |
 
-- A new settings page falls at the end of Kỹ thuật by itself, with no description. List it: add its route name to
-  `LISTED` and its one-line description (30 characters at most, or a row cuts it at 1440) to
-  `settingsHome.descriptions.<routeName>` in the three locales; `tests/client/settings-groups.test.ts` asks for both.
-- One tone per group: the settings page's icons and, through `SubsystemToneContext`, the title tile of the group's
-  pages. A module's own tone (`withTone`) still shows in Ctrl+K.
-- A subsystem's own settings pages (accounting, selling, buying, stock, assets) are not listed here; each is in its
-  subsystem's column. Ctrl+K and the search box of `/settings` still find them. `tests/client/settings-groups.test.ts`
-  fails when a registered settings page is in neither place.
-- No "Tổng quan" row: the column's title is the link to `/settings` (the drawer's title too; the phone sheet has a
-  row for it above the list). A group of which the viewer may open one page shows that page instead of a panel row.
-- The rail's gear panel, the tablet drawer and the phone sheet use the same five groups.
-- Công ty is the `accountingCompany` tab of the accounting settings. A link from System settings carries
-  `openState('settings')` (`linkState` for a menu item), so the rail's gear, this column and the breadcrumb stay; its
-  other tabs keep them. Opened from Kế toán it stays in Kế toán. "Tài khoản mặc định" (`accountingDefaultAccounts`) is
-  the tab after it and is listed only in Kế toán › Thiết lập, not in System settings.
-- The selected row is the page whose route subtree the URL matches, else the page whose path the URL lies under.
-- The page (`pages/settings/settings-home.tsx`) is for finding a setting and fits 1440 by 900 without scrolling: a
-  search box ("/" focuses it; nothing focuses it by itself) and the five groups as full-width bands of 48px rows, four
-  to a line at 1440 (Dùng chung and AI share a line, two each), two from 576px of content, one on a phone. Every row has
-  a description. No arrows or counts.
-- The search (`settings-search-model.ts`) matches page names, then descriptions, then the single settings registered
-  for Ctrl+K (`openableSettings`, `searchSettings`), accents ignored.
+- **The law (12 rows, no more):** the column holds at most `MAX_SETTINGS_ROWS` (12) rows and there are 11. A settings page no row lists fails `tests/client/settings-rows.test.ts` ("thiết lập của phân hệ thuộc cột phân hệ"); it is not shown in the column. **To add a settings page:** if it is a setting of one subsystem, declare it in that subsystem's column (`client/lib/module-map.ts`); if it is a setting of the whole company, add its route name to `pages` (or `hidden`, when it is no menu entry) of the row it belongs to in `SETTINGS_ROWS`, add it as a tab of that row's strip in `PAGE_TABS` when the row has one, and add its description to `settingsHome.descriptions.<row key>` if the row's wording needs it. Never add a 13th row: put the page in a row, or take a row away first.
+- A row of several pages has an own `title` and `icon` (`settingsHome.rows.*`), keeps the first page's address as where it leads, and lights for any page of `pages` or `hidden` (the match walks the whole route subtree, so a drawer of a tab counts). The first listed page the viewer may open is where the row leads.
+- **Breadcrumb** of a screen of such a row: System settings › row › screen (`settingsRowOfNames` in `client/components/breadcrumbs.tsx`), for the technical screens System settings › Tình trạng hệ thống › Việc nền. A page opened from a subsystem keeps the subsystem's trail.
+- Quốc gia and Ngôn ngữ in are no menu entry (`hidden`); their paths work, Ctrl+K finds them. The language box of a customer or supplier offers three languages (migration `202612121100_languages_three`: vi, en, zh on; the rest off unless a record uses one).
+- One tone per row (`SETTINGS_ROWS[].tone`): the page's icon on `/settings` and, through `SubsystemToneContext`, the title tile of its pages. A module's own tone (`withTone`) still shows in Ctrl+K.
+- A subsystem's own settings pages (accounting, selling, buying, stock, assets) are not listed here; each is in its subsystem's column. Ctrl+K and the search box of `/settings` still find them.
+- No "Tổng quan" row: the column's title is the link to `/settings`. The selected row is the one whose route subtree the URL matches, else the one whose path the URL lies under.
+- The page (`pages/settings/settings-home.tsx`): the search box ("/" focuses it), then, only when something needs a look, one line "N chỗ cần xem" with "Xem" to the status page (`useSystemStatusSummary`, asked only when the viewer may open that page), then three blocks of cards with no heading on screen (four to a line at 1440, five for a block of five, two from 576px, one on a phone). Every card has a description (30 characters at most). The search also finds the tabs of a row of several pages by name.
 
-Tests: `tests/client/settings-home.test.tsx`, `settings-groups.test.ts`, `module-rail.test.tsx`. Browser check:
-`storage/ui-workflow/cai-dat-moi/check.mjs`.
+Tests: `tests/client/settings-home.test.tsx`, `settings-groups.test.ts`, `settings-rows.test.ts` (the law), `module-rail.test.tsx`, `tests/database/languages-three-migration.test.ts`. Browser check: `storage/ui-workflow/cai-dat-gon-2/`.
 
 ### No sidebar motion
 
@@ -200,8 +186,7 @@ Mua hàng, Bán hàng, Kho, Tài sản. Paths, route names, route ids and permis
 The owner rejected folding rows with a count ("Ngân hàng 13 mục ›": "tôi không thích làm kiểu số xuống ấy"), then the
 column that listed every page (66 rows), and asked that pointing at a group's name ("Thiết lập") show the rail flyout's
 look. So a subsystem's column is "Tổng quan", the flat pages, a line, then one row per group (icon, name, a small ›; no
-count, nothing unfolds). System settings' column is the four company pages flat, a line, then Chứng từ, Hệ thống and
-Kỹ thuật as such rows. The data says which: `panel: true` on the item (`arrangeModules` for every group of a column,
+count, nothing unfolds). System settings' column (since 2026-12-12) is eleven flat rows with no panel row at all. The data says which: `panel: true` on the item (`arrangeModules` for every group of a column,
 `settingsSidebar` for System settings). A new subsystem group needs an icon in `GROUP_ICONS`.
 
 - **Docked column**: `GroupRow` in `navigation-menu.tsx` is a button. The pointer resting on it, a click, a tap or Enter
@@ -378,7 +363,7 @@ The avatar opens its menu on hover (`openOnHover`, no delay). A drawer's × sits
 
 ## Common tab strips and pages outside every subsystem (2026-12-12, docs/design/cai-dat-gon.md, wave 1)
 
-- **Common tab strip** (`client/lib/page-tabs.ts`, `client/components/page-tabs.tsx`): two or more pages that are views of one thing share one strip drawn by `AppLayout` above the page, so it stays mounted while a tab is switched. `PAGE_TABS` is the only place a strip is declared (today `exchangeRates`: rate table, automatic fetch; `inbox`: Inbox, My tasks). Each tab is a route with its own address, permission and `authz`; a tab the viewer may not open is not drawn, and with one left there is no strip. A page that is a tab never draws its own strip (`SettingsModulePage` checks `pageTabsOf`). Switching navigates with `openState(null)`. To add a strip: add it to `PAGE_TABS`, add its `pageTabs.*` keys in `client/locales/cai-dat-gon/`, and give each tab page a heading of its own.
-- **Công ty is outside every subsystem.** `PlaceKey` `'settings'` and `fromSettings` are gone: the company page is a System settings row (`settingsGroups`; it also marks the row for its old number-settings address, `also`), its breadcrumb is System settings › Công ty, and `/settings/general/system` forwards to it for anyone who may open it (the number settings are its "Cách hiện số" group, saved with the company in one bar through `useAccountingForm(..., { also })`).
+- **Common tab strip** (`client/lib/page-tabs.ts`, `client/components/page-tabs.tsx`): two or more pages that are views of one thing share one strip drawn by `AppLayout` above the page, so it stays mounted while a tab is switched. `PAGE_TABS` is the only place a strip is declared (today `exchangeRates`: rate table, automatic fetch; `inbox`: Inbox, My tasks; since wave 2 `print`, `audit` and `ai`, the tabs of the System settings rows of the same names; a page of such a strip under `SettingsModulePage` is headed by the strip's name). Each tab is a route with its own address, permission and `authz`; a tab the viewer may not open is not drawn, and with one left there is no strip. A page that is a tab never draws its own strip (`SettingsModulePage` checks `pageTabsOf`). Switching navigates with `openState(null)`. To add a strip: add it to `PAGE_TABS`, add its `pageTabs.*` keys in `client/locales/cai-dat-gon/`, and give each tab page a heading of its own.
+- **Công ty is outside every subsystem.** `PlaceKey` `'settings'` and `fromSettings` are gone: the company page is a System settings row (`SETTINGS_ROWS`; it also marks the row for its old number-settings address, `also`), its breadcrumb is System settings › Công ty, and `/settings/general/system` forwards to it for anyone who may open it (the number settings are its "Cách hiện số" group, saved with the company in one bar through `useAccountingForm(..., { also })`).
 - **Pages listed under another row** (`unlisted` in `MODULE_MAP`): the chart loader (under Hệ thống tài khoản, button "Nạp bộ tài khoản") and the submission queue (under Phiếu kế toán) have no row of their own but still light the row they belong to and are found by Ctrl K.
 - **Own pages inside a settings module** use `SettingsModulePage ownPage` (its own name and icon, no tab bar); `moduleTabs` limits which pages of the module are tabs.

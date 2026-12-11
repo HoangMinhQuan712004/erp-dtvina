@@ -10,6 +10,7 @@ import { SETTINGS_HOME } from '#lib/navigation-transform';
 import { foldSearchText, matchesSearch, searchWords } from '#lib/search-text';
 
 import { PAGE_TABS } from '#lib/page-tabs';
+import { settingsRowOfNames } from '#lib/settings-arrangement';
 
 import {
   buildPageNavigation,
@@ -173,6 +174,7 @@ export function palettePages(
     for (const module of category.modules) {
       const name = named(module.route);
       if (!name) continue;
+      const row = settingsRowOfNames([module.route.name]);
       add({
         key: routeKey(module.target),
         matchKeys: subtreeKeys(module.route),
@@ -180,7 +182,13 @@ export function palettePages(
         title: name,
         context: [
           ...(settingsHome ? [settingsHome.title] : []),
-          ...(categoryTitle ? [categoryTitle] : []),
+          // A page of a System settings row is placed by that row (docs/design/cai-dat-gon.md); the catalog's
+          // categories are no longer shown anywhere, so only a page no row lists keeps its category.
+          ...(row?.title
+            ? [title(row.title, module.route.packageName)]
+            : !row && categoryTitle
+              ? [categoryTitle]
+              : []),
         ],
         icon: module.route.navigation?.icon,
         tone: declaredTone(module.route) ?? 'slate',

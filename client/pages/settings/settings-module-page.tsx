@@ -130,7 +130,8 @@ export function SettingsModulePage({
           : pages,
     [ownPage, moduleTabs, pages],
   );
-  const inCommonStrip = Boolean(active && pageTabsOf([active.name]));
+  const strip = active ? pageTabsOf([active.name])?.strip : undefined;
+  const inCommonStrip = Boolean(strip);
   const { loading } = useRouteAccess();
   // The strip's box: the selected tab is found inside it (ScrollTabs owns the buttons).
   const stripRef = useRef<HTMLDivElement>(null);
@@ -147,7 +148,9 @@ export function SettingsModulePage({
         defaultValue: active.navigation.title,
       })
     : undefined;
-  const heading = title ?? (ownPage ? ownTitle : moduleTitle);
+  // A page in a common strip is headed by the strip's name, whichever of its tabs it is.
+  const heading =
+    title ?? (strip ? t(strip.title) : ownPage ? ownTitle : moduleTitle);
   // The tone the module's route declares (`withTone`, `#lib/module-tone`) wins; `SETTINGS_MODULE_TONES` covers a route
   // that declares none.
   const moduleTone =
@@ -221,7 +224,9 @@ export function SettingsModulePage({
       >
         {header}
         <Tabs
-          className='gap-6'
+          // With no strip of its own (a page under the common strip, or a module of one view) the content would touch the
+          // header's description.
+          className={cn('gap-6', !showTabs && !form && 'mt-4')}
           value={value}
           onValueChange={(next) => {
             const tab = tabs.find((candidate) => routeKey(candidate) === next);

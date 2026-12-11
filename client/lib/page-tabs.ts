@@ -27,7 +27,10 @@ export const PAGE_TABS: readonly PageTabsDefinition[] = [
         page: 'accountingCurrencyExchanges',
         title: 'pageTabs.exchangeRates.table',
       },
-      { page: 'accountingExchangeRates', title: 'pageTabs.exchangeRates.source' },
+      {
+        page: 'accountingExchangeRates',
+        title: 'pageTabs.exchangeRates.source',
+      },
     ],
   },
   {
@@ -36,6 +39,42 @@ export const PAGE_TABS: readonly PageTabsDefinition[] = [
     tabs: [
       { page: 'inbox', title: 'pageTabs.inbox.inbox' },
       { page: 'todos', title: 'pageTabs.inbox.todos' },
+    ],
+  },
+  {
+    key: 'print',
+    title: 'pageTabs.print.title',
+    tabs: [
+      { page: 'printTemplates', title: 'pageTabs.print.templates' },
+      { page: 'accountingLetterHeads', title: 'pageTabs.print.letterHeads' },
+      {
+        page: 'accountingTermsAndConditions',
+        title: 'pageTabs.print.terms',
+      },
+      { page: 'accountingPrintHeadings', title: 'pageTabs.print.headings' },
+      { page: 'printTags', title: 'pageTabs.print.tags' },
+      { page: 'printLog', title: 'pageTabs.print.log' },
+    ],
+  },
+  {
+    key: 'audit',
+    title: 'pageTabs.audit.title',
+    tabs: [
+      { page: 'auditEvents', title: 'pageTabs.audit.events' },
+      { page: 'excelAdminHistory', title: 'pageTabs.audit.excel' },
+      { page: 'auditRetention', title: 'pageTabs.audit.retention' },
+      { page: 'excelAdminSettings', title: 'pageTabs.audit.excelSettings' },
+    ],
+  },
+  {
+    key: 'ai',
+    title: 'pageTabs.ai.title',
+    tabs: [
+      { page: 'agents', title: 'pageTabs.ai.agents' },
+      { page: 'models', title: 'pageTabs.ai.models' },
+      { page: 'runtimes', title: 'pageTabs.ai.runtimes' },
+      { page: 'skills', title: 'pageTabs.ai.skills' },
+      { page: 'usage', title: 'pageTabs.ai.usage' },
     ],
   },
 ];

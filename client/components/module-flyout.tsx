@@ -239,6 +239,12 @@ const FlyoutContent = memo(function FlyoutContent({
                 <ul>
                   {block.items.map((row) => (
                     <Fragment key={routeKey(row.route)}>
+                      {row.startGroup && row !== block.items[0] ? (
+                        <li
+                          role='separator'
+                          className='mx-2 my-1 border-t border-border'
+                        />
+                      ) : null}
                       {row.heading ? (
                         <li className='px-2 pt-2 pb-0.5 text-xs leading-4 text-muted-foreground'>
                           {t(row.heading)}

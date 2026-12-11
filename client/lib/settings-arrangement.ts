@@ -2,7 +2,13 @@ import type {
   AppClientRegisteredRoute,
   AppClientRouteIcon,
 } from '@nocobase/app-client/plugins';
-import { Building2, FileText, Settings2, Sparkles, Wrench } from 'lucide-react';
+import {
+  Building2,
+  HeartPulse,
+  History,
+  Printer,
+  Sparkles,
+} from 'lucide-react';
 
 import type { Tone } from '#components/tone';
 
@@ -169,111 +175,172 @@ export function arrangeSettingsCatalog(
 }
 
 /**
- * Application change (owner, 2026-12-11; docs/design/quy-hoach-erp.md, L6 and màn 7): the five groups System settings
- * shows, in its column, its panel on the rail, the drawer, the phone's sheet and its page. They are a view over the
- * catalog above, which Ctrl K and the role editor keep reading as it is.
+ * Application change (owner, 2026-12-12; docs/design/cai-dat-gon.md, mục 1): what System settings shows is eleven flat
+ * rows in three blocks, in its column, in the rail's gear, the tablet's drawer, the phone's sheet and on its page. They
+ * are a view over the catalog above, which Ctrl K and the role editor keep reading as it is.
+ *
+ * A row is one or several settings pages: `pages` are all the route names whose screens light the row, and a row of
+ * several shows them as the tabs of a common strip (`#lib/page-tabs`). The shape is a law, checked by
+ * `tests/client/settings-rows.test.ts`: at most `MAX_SETTINGS_ROWS` rows, and a settings page no row lists fails it
+ * ("thiết lập của phân hệ thuộc cột phân hệ"). To add a settings page, put its route name in the `pages` of the row it
+ * belongs to; never add a row without taking one away.
  */
-export type SettingsGroupKey =
-  'company' | 'documents' | 'shared' | 'ai' | 'technical';
+export type SettingsGroupKey = 'people' | 'work' | 'system';
 
 export interface SettingsEntry {
   /** The page it opens, carrying the name and icon it is listed under. */
   readonly route: AppClientRegisteredRoute;
-  /** The registered module or page whose routes all count as being on this entry. */
+  /** The first registered module or page the row has, whose routes count as being on this entry. */
   readonly module: AppClientRegisteredRoute;
-  /** A second page that counts as being on this entry. */
-  readonly also?: AppClientRegisteredRoute;
+  /** The other registered modules or pages of the row, whose routes count as being on it too. */
+  readonly also: readonly AppClientRegisteredRoute[];
+  /** The row's key: the name of its first page, which also names its description. */
+  readonly key: string;
   readonly tone: Tone;
-  /** Translation key of the one line under the name on the settings page; none for a page nobody listed yet. */
-  readonly description?: string;
-  /** Translation key of a caption above this entry inside its group. */
-  readonly heading?: string;
+  /** Translation key of the one line under the name on the settings page. */
+  readonly description: string;
+  /** Translation key naming the row in a breadcrumb, when the row is several pages. */
+  readonly crumb?: string;
 }
 
 export interface SettingsGroup {
   readonly key: SettingsGroupKey;
   /** Translation key. */
   readonly title: string;
-  readonly icon: AppClientRouteIcon;
-  /** The one tone of the group: its icons on the settings page, and the title tile of its pages. */
-  readonly tone: Tone;
   readonly entries: readonly SettingsEntry[];
 }
 
-/** The pages of the groups, in order. A settings page not listed goes last in the technical group, so none is lost. */
-const LISTED: Readonly<Record<SettingsGroupKey, readonly string[]>> = {
-  company: [
-    'accountingCompany',
-    'settingsOrganization',
-    'settingsUsers',
-    'settingsPermissions',
-  ],
-  documents: [
-    'processManagement',
-    'numberingSettings',
-    'accountingTermsAndConditions',
-    'printAdmin',
-    'accountingLetterHeads',
-    'accountingPrintHeadings',
-    'accountingLanguages',
-  ],
-  shared: [
-    'generalSystemSettings',
-    'accountingCountries',
-    'notificationManagement',
-    'excelAdmin',
-    'auditManagement',
-  ],
-  ai: ['agents', 'models', 'runtimes', 'skills', 'usage'],
-  technical: [
-    'authenticationSettings',
-    'apiKeysSystem',
-    'schedules',
-    'backgroundJobs',
-    'fileStorage',
-    'databaseExplorer',
-    'plugins',
-  ],
-};
+/** The most rows the column may hold (docs/design/cai-dat-gon.md: eleven, with one to spare, never more than twelve). */
+export const MAX_SETTINGS_ROWS = 12;
 
-/** Captions inside a group's panel, by the page each stands above. */
-const HEADINGS: Readonly<Record<string, string>> = {
-  authenticationSettings: 'settingsHome.technical.security',
-  schedules: 'settingsHome.technical.infrastructure',
-};
+interface RowDefinition {
+  /** The row's first page. */
+  readonly key: string;
+  readonly block: SettingsGroupKey;
+  readonly tone: Tone;
+  /** Route names whose screens light the row, the first openable one being where it leads. */
+  readonly pages: readonly string[];
+  /** Pages that light the row but are no menu entry (a catalog the owner took off the menu; Ctrl K still finds it). */
+  readonly hidden?: readonly string[];
+  /** A name and icon of the row's own, where the first page's would not fit several pages. */
+  readonly title?: string;
+  readonly icon?: AppClientRouteIcon;
+}
 
-const GROUPS: readonly Omit<SettingsGroup, 'entries'>[] = [
+export const SETTINGS_ROWS: readonly RowDefinition[] = [
   {
-    key: 'company',
-    title: 'settingsHome.groups.company',
-    icon: Building2,
+    key: 'accountingCompany',
+    block: 'people',
     tone: 'green',
+    pages: ['accountingCompany', 'generalSystemSettings'],
+    hidden: ['accountingCountries'],
   },
   {
-    key: 'documents',
-    title: 'settingsHome.groups.documents',
-    icon: FileText,
+    key: 'settingsOrganization',
+    block: 'people',
+    tone: 'green',
+    pages: ['settingsOrganization'],
+  },
+  {
+    key: 'settingsUsers',
+    block: 'people',
+    tone: 'green',
+    pages: ['settingsUsers'],
+  },
+  {
+    key: 'settingsPermissions',
+    block: 'people',
+    tone: 'green',
+    pages: ['settingsPermissions'],
+  },
+  {
+    key: 'processManagement',
+    block: 'work',
     tone: 'rose',
+    pages: ['processManagement'],
   },
   {
-    key: 'shared',
-    title: 'settingsHome.groups.shared',
-    icon: Settings2,
+    key: 'numberingSettings',
+    block: 'work',
+    tone: 'rose',
+    pages: ['numberingSettings'],
+  },
+  {
+    key: 'printAdmin',
+    block: 'work',
+    tone: 'rose',
+    // The tabs of the print strip, in order (`#lib/page-tabs`); the module group itself is listed to carry its tabs.
+    pages: [
+      'printAdmin',
+      'accountingLetterHeads',
+      'accountingTermsAndConditions',
+      'accountingPrintHeadings',
+    ],
+    hidden: ['accountingLanguages'],
+    title: 'settingsHome.rows.print',
+    icon: Printer,
+  },
+  {
+    key: 'notificationManagement',
+    block: 'work',
     tone: 'blue',
+    pages: ['notificationManagement'],
   },
   {
-    key: 'ai',
-    title: 'settingsHome.groups.ai',
-    icon: Sparkles,
+    key: 'auditManagement',
+    block: 'work',
+    tone: 'blue',
+    pages: ['auditManagement', 'excelAdmin'],
+    title: 'settingsHome.rows.audit',
+    icon: History,
+  },
+  {
+    key: 'agents',
+    block: 'system',
     tone: 'violet',
+    pages: ['agents', 'models', 'runtimes', 'skills', 'usage'],
+    title: 'settingsHome.rows.ai',
+    icon: Sparkles,
   },
   {
-    key: 'technical',
-    title: 'settingsHome.groups.technical',
-    icon: Wrench,
+    key: 'systemStatus',
+    block: 'system',
     tone: 'slate',
+    // The seven technical screens open from the status page (docs/design/cai-dat-gon.md, mục 5) and light this row.
+    pages: [
+      'systemStatus',
+      'authenticationSettings',
+      'apiKeysSystem',
+      'schedules',
+      'backgroundJobs',
+      'fileStorage',
+      'databaseExplorer',
+      'plugins',
+    ],
+    title: 'settingsHome.rows.status',
+    icon: HeartPulse,
   },
 ];
+
+const BLOCKS: readonly SettingsGroupKey[] = ['people', 'work', 'system'];
+
+/** The row a matched route trail (route names from the root down) is on, if any. */
+export function settingsRowOfNames(
+  names: readonly string[],
+): RowDefinition | undefined {
+  return SETTINGS_ROWS.find((row) =>
+    names.some(
+      (name) => row.pages.includes(name) || row.hidden?.includes(name),
+    ),
+  );
+}
+
+/** Every page name some row lists: the pages the column can show. */
+export function listedSettingsPages(): ReadonlySet<string> {
+  return new Set(
+    SETTINGS_ROWS.flatMap((row) => [...row.pages, ...(row.hidden ?? [])]),
+  );
+}
 
 /**
  * Whether a settings module is a subsystem's own settings: its subsystem's column lists it, so System settings does not
@@ -284,8 +351,9 @@ export function inSubsystem(module: SettingsModule): boolean {
 }
 
 /**
- * The groups the viewer may open: the catalog's modules and the business pages shown beside them (`SETTINGS_REGION`,
- * found with `pageOf`). A group with nothing in it is left out.
+ * The rows the viewer may open, in three blocks: the catalog's modules and the business pages shown beside them
+ * (`SETTINGS_REGION`, found with `pageOf`) gathered under the rows of `SETTINGS_ROWS`. A row with no page the viewer may
+ * open is left out. A page no row lists is shown nowhere here (the test of the rows fails first).
  */
 export function settingsGroups(
   catalog: readonly SettingsCategory[],
@@ -293,7 +361,7 @@ export function settingsGroups(
 ): SettingsGroup[] {
   const found = new Map<
     string,
-    Pick<SettingsEntry, 'route' | 'module' | 'also'>
+    { route: AppClientRegisteredRoute; module: AppClientRegisteredRoute }
   >();
   for (const category of catalog)
     for (const module of category.modules) {
@@ -307,40 +375,43 @@ export function settingsGroups(
     const route = pageOf(name);
     if (route) found.set(name, { route, module: route });
   }
-  // The number settings are a group of the company's page (docs/design/cai-dat-gon.md, "Công ty"); their own page is
-  // listed only for someone who may not open the company.
-  const numbers = found.get('generalSystemSettings');
-  const company = found.get('accountingCompany');
-  if (numbers && company) {
-    found.delete('generalSystemSettings');
-    // Its old address still marks the company's row while it forwards there.
-    found.set('accountingCompany', {
-      ...company,
-      also: numbers.module,
-    });
-  }
-  const listed = new Set(Object.values(LISTED).flat());
-  const unlisted = [...found.keys()].filter((name) => !listed.has(name));
-  return GROUPS.flatMap((group) => {
-    const names =
-      group.key === 'technical'
-        ? [...LISTED.technical, ...unlisted]
-        : LISTED[group.key];
-    const entries = names.flatMap((name): SettingsEntry[] => {
-      const entry = found.get(name);
-      if (!entry) return [];
+  const entries = SETTINGS_ROWS.flatMap(
+    (row): (SettingsEntry & { block: SettingsGroupKey })[] => {
+      const members = row.pages.flatMap((name) => found.get(name) ?? []);
+      // The hidden pages light the row for whoever may open one, but are never what the row leads to.
+      const extra = (row.hidden ?? []).flatMap((name) => found.get(name) ?? []);
+      const first = members[0];
+      if (!first) return [];
+      const navigation = first.route.navigation;
       return [
         {
-          ...entry,
-          tone: group.tone,
-          ...(listed.has(name)
-            ? { description: `settingsHome.descriptions.${name}` }
-            : {}),
-          ...(HEADINGS[name] ? { heading: HEADINGS[name] } : {}),
+          block: row.block,
+          key: row.key,
+          route: {
+            ...first.route,
+            navigation:
+              navigation && (row.title || row.icon)
+                ? {
+                    ...navigation,
+                    ...(row.title ? { title: row.title } : {}),
+                    ...(row.icon ? { icon: row.icon } : {}),
+                  }
+                : navigation,
+          },
+          module: first.module,
+          also: [...members.slice(1), ...extra].map((member) => member.module),
+          tone: row.tone,
+          description: `settingsHome.descriptions.${row.key}`,
+          ...(row.title ? { crumb: row.title } : {}),
         },
       ];
-    });
-    return entries.length ? [{ ...group, entries }] : [];
+    },
+  );
+  return BLOCKS.flatMap((key) => {
+    const rows = entries.filter((entry) => entry.block === key);
+    return rows.length
+      ? [{ key, title: `settingsHome.groups.${key}`, entries: rows }]
+      : [];
   });
 }
 

@@ -232,7 +232,9 @@ export function NavigationMenu({
                     // a line, so it does not read as part of that group; so are the group rows from the pages above.
                     className={
                       index > 0 &&
-                      (!Array.isArray(runs[index - 1]) || run[0].panel)
+                      (!Array.isArray(runs[index - 1]) ||
+                        run[0].panel ||
+                        run[0].startGroup)
                         ? 'border-t border-sidebar-border pt-2!'
                         : undefined
                     }

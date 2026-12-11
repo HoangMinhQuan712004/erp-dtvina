@@ -186,35 +186,31 @@ describe('module rail', () => {
     const titles = (items: readonly RouteNavigationItem[]) =>
       items.map((item) => item.route.navigation?.title);
 
-    it('lists the company and its people, then one row per group, a group of one page as that page', () => {
+    it('lists the rows as they come, flat and in three blocks; a page no row lists is not listed', () => {
       const { items, groups } = sidebar([settingsHome], '/settings');
       expect(titles(items)).toEqual([
         'settingsUsers',
         'settingsPermissions',
-        'settingsHome.groups.documents',
-        // The audit trail is the only page of "Dùng chung" here.
-        'auditManagement',
-        'settingsHome.groups.technical',
+        'numberingSettings',
+        'settingsHome.rows.print',
+        'settingsHome.rows.audit',
+        // A technical screen is on the row of the system status.
+        'settingsHome.rows.status',
       ]);
       expect(items.map((item) => Boolean(item.panel))).toEqual([
         false,
         false,
-        true,
         false,
-        true,
+        false,
+        false,
+        false,
       ]);
-      expect(items[2]!.startGroup).toBe(true);
-      // A page nobody listed is technical, so none is ever lost.
-      expect(titles(items[4]!.children)).toEqual([
-        'backgroundJobs',
-        'aNewPlugin',
-      ]);
-      expect(titles(groups)).toEqual([
-        'settingsHome.groups.company',
-        'settingsHome.groups.documents',
-        'settingsHome.groups.shared',
-        'settingsHome.groups.technical',
-      ]);
+      // A line before the second block and before the third.
+      expect(
+        items.flatMap((item, at) => (item.startGroup ? [at] : [])),
+      ).toEqual([2, 5]);
+      // The rail's gear lists the same rows, with no group name.
+      expect(titles(groups)).toEqual(titles(items));
     });
 
     it('marks the home on the home and the entry holding a deeper page', () => {

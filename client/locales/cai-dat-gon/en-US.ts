@@ -10,6 +10,30 @@ export const pageTabs = {
     inbox: 'Inbox',
     todos: 'My tasks',
   },
+  print: {
+    title: 'Printing',
+    templates: 'Templates',
+    letterHeads: 'Letter heads',
+    terms: 'Terms',
+    headings: 'Print headings',
+    tags: 'Data tags',
+    log: 'Log',
+  },
+  audit: {
+    title: 'Audit log',
+    events: 'Activity',
+    excel: 'Excel imports and exports',
+    retention: 'Retention',
+    excelSettings: 'Excel limits',
+  },
+  ai: {
+    title: 'AI',
+    agents: 'Agents',
+    models: 'Models',
+    runtimes: 'Runners',
+    skills: 'Skills',
+    usage: 'Usage',
+  },
 };
 
 export const ownPages = {

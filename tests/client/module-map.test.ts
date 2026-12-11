@@ -286,16 +286,15 @@ describe('the subsystem on screen', () => {
     const trail = ['settings', 'accountingSettings', 'accountingCompany'];
     for (const state of [openState('accounting'), openState(null), undefined])
       expect(
-        resolveSubsystem(at(trail, state, 'c'), undefined, new Map())
-          .subsystem,
+        resolveSubsystem(at(trail, state, 'c'), undefined, new Map()).subsystem,
       ).toBeUndefined();
   });
 
   it('marks the row a page with none of its own is under', () => {
     const accounting = column('accounting');
-    expect(selectedRow(accounting, 'accountingChartLoader', '')?.route.name).toBe(
-      'accountingAccounts',
-    );
+    expect(
+      selectedRow(accounting, 'accountingChartLoader', '')?.route.name,
+    ).toBe('accountingAccounts');
     expect(
       selectedRow(accounting, 'accountingExchangeRates', '')?.pages,
     ).toContain('accountingCurrencyExchanges');
@@ -311,8 +310,24 @@ describe('the subsystem on screen', () => {
       byName('accountingCountries').path,
       byName,
     );
-    const listed = sidebar.items.flatMap(leaves).map((item) => item.route.name);
-    for (const name of region) expect(listed).toContain(name);
-    expect(sidebar.selectedKey).toBe(routeKey(byName('accountingCountries')));
+    // Since docs/design/cai-dat-gon.md the column is eleven rows: a page beside a settings module lights its row, and a
+    // page the owner took off the menu (Quốc gia, Ngôn ngữ in) lights the row it belongs to without being a row.
+    expect(sidebar.items).toHaveLength(11);
+    const selected = sidebar.items.find(
+      (item) => routeKey(item.route) === sidebar.selectedKey,
+    );
+    expect(selected?.route.name).toBe('accountingCompany');
+    const printing = settingsSidebar(
+      home,
+      buildSettingsCatalog(runtime.routes, new Set()),
+      [byName('accountingLetterHeads')],
+      byName('accountingLetterHeads').path,
+      byName,
+    );
+    expect(
+      printing.items.find(
+        (item) => routeKey(item.route) === printing.selectedKey,
+      )?.route.navigation?.title,
+    ).toBe('settingsHome.rows.print');
   });
 });

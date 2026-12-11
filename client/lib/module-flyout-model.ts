@@ -45,6 +45,8 @@ export function packColumns(
   }
   if (loose.length) blocks.unshift({ group: undefined, items: loose });
   if (!blocks.length) return [];
+  // Pages with no group at all (System settings' rows) read down one column, as the sidebar lists them.
+  if (blocks.length === 1 && !blocks[0].group) return [[blocks[0]]];
   // A block's height in rows, its heading and the gap after it counting as one, each caption inside it too.
   const height = (block: FlyoutBlockModel) =>
     block.items.length +
