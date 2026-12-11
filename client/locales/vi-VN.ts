@@ -1898,7 +1898,7 @@ const viVN: AppResource = {
       ACCOUNTING_ACCOUNT_TYPE_BLOCKS_GROUP:
         'Tài khoản có loại tài khoản này không thể thành nhóm.',
       ACCOUNTING_ACCOUNT_IS_DEFAULT:
-        'Công ty đang dùng tài khoản này làm tài khoản mặc định, hãy đổi ở Công ty trước.',
+        'Tài khoản này đang là tài khoản mặc định, hãy đổi ở Tài khoản mặc định trước.',
       ACCOUNTING_ACCOUNT_FREEZE_NOT_ALLOWED:
         'Bạn không có vai trò được phép đóng băng hay mở băng tài khoản.',
       ACCOUNTING_ACCOUNT_BALANCE_MUST_BE:
@@ -1916,7 +1916,7 @@ const viVN: AppResource = {
         'Trung tâm chi phí đã có bút toán nên không đổi được.',
       ACCOUNTING_COST_CENTER_NUMBER_LOCKED: 'Số hiệu đã lưu thì không đổi nữa.',
       ACCOUNTING_COST_CENTER_IS_DEFAULT:
-        'Công ty đang dùng trung tâm chi phí này làm mặc định, hãy đổi ở Công ty trước.',
+        'Trung tâm chi phí này đang là mặc định, hãy đổi ở Tài khoản mặc định trước.',
       ACCOUNTING_FISCAL_YEAR_DATES:
         'Ngày kết thúc không thể trước ngày bắt đầu.',
       ACCOUNTING_SETUP_COMPANY_NAME: 'Nhập tên công ty.',
@@ -1978,7 +1978,7 @@ const viVN: AppResource = {
       ACCOUNTING_GL_PARTY_DISABLED: 'Đối tượng này đã bị tắt.',
       ACCOUNTING_GL_PARTY_FROZEN: 'Đối tượng này đang bị đóng băng.',
       ACCOUNTING_GL_ROUND_OFF_ACCOUNT:
-        'Công ty chưa khai tài khoản làm tròn hoặc trung tâm chi phí làm tròn.',
+        'Chưa chọn tài khoản làm tròn hoặc trung tâm chi phí làm tròn ở Tài khoản mặc định.',
       ACCOUNTING_GL_SINGLE_ENTRY:
         'Chứng từ chỉ tạo ra một bút toán; cần ít nhất hai.',
       ACCOUNTING_GL_UNBALANCED: 'Tổng Nợ và tổng Có không bằng nhau.',
@@ -2019,7 +2019,7 @@ const viVN: AppResource = {
       ACCOUNTING_PE_ACCOUNT_SAME:
         'Tài khoản chi ra và nhận vào phải khác nhau.',
       ACCOUNTING_PE_ADVANCE_ACCOUNT_REQUIRED:
-        'Chưa đặt tài khoản trả trước mặc định của công ty (Thiết lập kế toán › Công ty), hoặc tài khoản trả trước của đối tượng.',
+        'Đối tượng này chưa có tài khoản trả trước.',
       ACCOUNTING_PE_ACCOUNT_PARTY_TYPE:
         'Tài khoản của đối tượng phải là phải thu (khách hàng) hoặc phải trả (nhà cung cấp).',
       ACCOUNTING_PE_CURRENCY:
@@ -2037,7 +2037,7 @@ const viVN: AppResource = {
       ACCOUNTING_PE_DIFFERENCE_NOT_ZERO:
         'Chênh lệch phải bằng 0 mới duyệt được chứng từ.',
       ACCOUNTING_PE_EXCHANGE_ACCOUNT_REQUIRED:
-        'Cần đặt tài khoản phí ngân hàng và trung tâm chi phí trong công ty để hạch toán phần chênh.',
+        'Chọn tài khoản phí ngân hàng và trung tâm chi phí ở Tài khoản mặc định để hạch toán phần chênh.',
       ACCOUNTING_PE_REFERENCE_TYPE_INVALID:
         'Đối tượng này không phân bổ được vào loại chứng từ này.',
       ACCOUNTING_PE_REFERENCE_REQUIRED:
@@ -2440,7 +2440,7 @@ const viVN: AppResource = {
         'Phân bổ theo điều khoản thì mỗi dòng phải chọn điều khoản.',
       ACCOUNTING_TEMPLATE_DUPLICATE_TERM: 'Hai dòng có thể trùng điều khoản.',
       ACCOUNTING_TEMPLATE_IS_COMPANY_DEFAULT:
-        'Công ty đang dùng mẫu này làm mặc định, hãy đổi ở Công ty trước.',
+        'Mẫu này đang là mặc định, hãy đổi ở Thiết lập kế toán trước.',
       ACCOUNTING_BANK_NAME_TAKEN: 'Đã có ngân hàng tên này.',
       ACCOUNTING_BANK_ACCOUNT_NAME_TAKEN:
         'Ngân hàng này đã có tài khoản tên này.',
@@ -3206,13 +3206,15 @@ const viVN: AppResource = {
     refusals: accountingSettings.refusals,
     search: accountingSettings.search,
     title: 'Thiết lập kế toán',
-    description: 'Công ty, thiết lập kế toán và sơ đồ tài khoản.',
+    description:
+      'Công ty, tài khoản mặc định, thiết lập kế toán và sơ đồ tài khoản.',
     saved: 'Đã lưu',
     save: 'Lưu',
     cancel: 'Huỷ',
     discard: 'Huỷ thay đổi',
     module: {
-      description: 'Công ty, cách hạch toán, hệ thống tài khoản và khoá sổ.',
+      description:
+        'Tài khoản mặc định, cách hạch toán, hệ thống tài khoản và khoá sổ.',
       openChart: 'Hệ thống tài khoản',
     },
     form: {
@@ -3835,6 +3837,7 @@ const viVN: AppResource = {
         unreconcile: 'Gỡ đối trừ',
       },
     },
+    defaultAccounts: accountingSettings.defaultAccounts,
     company: {
       ...accountingSettings.company,
       tab: 'Công ty',
@@ -3853,6 +3856,7 @@ const viVN: AppResource = {
         defaultSellingTerms: 'Điều khoản bán hàng mặc định',
         defaultBuyingTerms: 'Điều khoản mua hàng mặc định',
         dateOfEstablishment: 'Ngày thành lập',
+        address: 'Địa chỉ',
         phoneNo: 'Điện thoại',
         email: 'Email',
         website: 'Trang web',
@@ -3897,7 +3901,8 @@ const viVN: AppResource = {
         taxes: 'Thuế',
         credit: 'Hạn mức và quá hạn',
         reports: 'Sổ và báo cáo',
-        reconcile: 'Đối trừ tự động',
+        reconcile: 'Đối trừ',
+        budget: 'Ngân sách',
         bank: 'Đối chiếu ngân hàng',
         subscription: 'Thuê bao',
         ...accountingAddE3.settingsGroups,
@@ -4064,7 +4069,7 @@ const viVN: AppResource = {
         missingTypes: 'Thiếu tài khoản thuộc các loại: {{list}}.',
       },
       load: {
-        sub: 'Sẽ xoá {{removed}} tài khoản, tạo {{created}} tài khoản cùng các trung tâm chi phí gốc và "Chính", rồi điền {{defaults}} tài khoản mặc định ở tab Công ty.',
+        sub: 'Sẽ xoá {{removed}} tài khoản, tạo {{created}} tài khoản cùng các trung tâm chi phí gốc và "Chính", rồi điền {{defaults}} tài khoản ở Tài khoản mặc định.',
         subNoDefaults:
           'Sẽ xoá {{removed}} tài khoản, tạo {{created}} tài khoản cùng các trung tâm chi phí gốc và "Chính".',
         waiting: 'Có bản xem trước không lỗi thì số liệu hiện ở đây.',
@@ -4091,11 +4096,10 @@ const viVN: AppResource = {
       loaded: 'Đã nạp sơ đồ tài khoản',
       result: {
         main: 'Đã nạp {{accounts}} tài khoản và {{costCenters}} trung tâm chi phí.',
-        defaultsSet_one: 'Đã điền {{count}} tài khoản mặc định ở tab Công ty.',
-        defaultsSet_other:
-          'Đã điền {{count}} tài khoản mặc định ở tab Công ty.',
+        defaultsSet_one: 'Đã điền {{count}} ô ở Tài khoản mặc định.',
+        defaultsSet_other: 'Đã điền {{count}} ô ở Tài khoản mặc định.',
         defaultsMissing: 'Chưa đặt được tài khoản mặc định: {{list}}.',
-        viewCompany: 'Xem tab Công ty',
+        viewDefaults: 'Xem Tài khoản mặc định',
       },
     },
     closing: {
@@ -5488,7 +5492,7 @@ const viVN: AppResource = {
   // Trang Cài đặt hệ thống và năm nhóm của nó (`settings-home.tsx`, `settingsGroups`).
   settingsHome: {
     company: 'Công ty',
-    companyDescription: 'Tên, mã số thuế, địa chỉ, tiền tệ',
+    companyDescription: 'Tên, mã số thuế, địa chỉ, liên hệ, bản in',
     groups: {
       company: 'Công ty và người dùng',
       documents: 'Chứng từ và in ấn',
@@ -5507,7 +5511,7 @@ const viVN: AppResource = {
       none: 'Không tìm thấy thiết lập nào khớp “{{query}}”.',
     },
     descriptions: {
-      accountingCompany: 'Tên, mã số thuế, địa chỉ, tiền tệ',
+      accountingCompany: 'Tên, mã số thuế, địa chỉ, liên hệ, bản in',
       settingsOrganization: 'Cây đơn vị, trưởng đơn vị',
       settingsUsers: 'Tài khoản đăng nhập và lời mời',
       settingsPermissions: 'Quyền và người được gán',

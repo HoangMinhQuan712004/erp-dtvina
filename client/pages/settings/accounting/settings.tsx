@@ -33,7 +33,13 @@ import {
 
 import { useRoles, useTitle } from '../permissions/data.js';
 import { ageingRangeIsValid } from './ageing.js';
-import { SETTINGS_GROUPS, type FieldGroup } from './fields.js';
+import { companyBody } from './company-body.js';
+import { useCompanyRows } from './company-rows.js';
+import {
+  COMPANY_ROWS_IN_SETTINGS,
+  SETTINGS_GROUPS,
+  type FieldGroup,
+} from './fields.js';
 import { RoleField } from './form.js';
 import { RepostTypesRow } from './repost-types-row.js';
 import { FormFrame } from './form-frame.js';
@@ -279,7 +285,11 @@ function AgeingRow({
   );
 }
 
-/** System settings → Kế toán → Thiết lập (Accounts Settings, stage 1; docs/design/accounting-ui.md, "Tab Thiết lập"). */
+/**
+ * System settings → Kế toán → Thiết lập (Accounts Settings, stage 1; docs/design/accounting-ui.md, "Tab Thiết lập"),
+ * with the company's own rows about credit, budget, reconciliation, revaluation and the finance book
+ * (docs/design/thiet-lap-cong-ty.md, 3), which are saved at `accounting/company`.
+ */
 export default function AccountingAccountsSettingsPage(): ReactElement {
   const { t } = useTranslation();
   const exists = keyExists(t);
@@ -301,8 +311,19 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
       }
       return json;
     },
-    { tab: t('accounting.settings.tab'), groupOf },
+    {
+      tab: t('accounting.settings.tab'),
+      groupOf,
+      also: {
+        path: 'accounting/company',
+        fields: COMPANY_ROWS_IN_SETTINGS,
+        body: companyBody,
+      },
+    },
   );
+  const companyRowFor = useCompanyRows(form, {
+    fields: COMPANY_ROWS_IN_SETTINGS,
+  });
   const { current, canUpdate, value, set, error } = form;
   const roles = useRoles().data?.data;
   const roleTitle = useTitle();
@@ -338,6 +359,7 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
     flag === true ? t('settingsForm.yes') : t('settingsForm.no');
 
   const rowFor = (name: string): ReactElement | null => {
+    if (COMPANY_ROWS_IN_SETTINGS.includes(name)) return companyRowFor(name);
     if (SWITCHES.has(name))
       return (
         <SwitchSettingRow

@@ -1,3 +1,4 @@
+import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, type ReactElement } from 'react';
 
@@ -20,6 +21,8 @@ import {
 import { forgetErpSettings } from '#hooks/use-erp-settings';
 import { forgetCurrencies } from '#hooks/use-currencies';
 
+import { companyBody } from '../accounting/company-body.js';
+import { useCompanyRows } from '../accounting/company-rows.js';
 import { FormFrame } from '../accounting/form-frame.js';
 import { asText, useAccountingForm } from '../accounting/use-form.js';
 import { SettingsModulePage } from '../settings-module-page.js';
@@ -36,7 +39,8 @@ const LIST_CLASS =
 /**
  * One of System Settings, Selling Settings, Buying Settings and Stock Settings (docs/design/catalogs.md, "Cài đặt"): the rows of its group
  * in `groups.ts`, read and saved through `GET`/`PUT /api/settings/:group`. The words are `generalSettings.<group>.<row>`; the save bar,
- * the "Đã sửa" marks, the leave question and the refusals under a row are the ones of the Accounts Settings tab.
+ * the "Đã sửa" marks, the leave question and the refusals under a row are the ones of the Accounts Settings tab. Selling and Buying
+ * also show the company's default terms, which are saved on the company.
  */
 export function GeneralSettingsPage({
   group: key,
@@ -45,8 +49,26 @@ export function GeneralSettingsPage({
 }): ReactElement {
   const { t } = useTranslation();
   const group = SETTING_GROUPS.find((item) => item.key === key)!;
+  const readsAccounting = useCan({
+    resource: { type: 'settings', id: 'accounting.settings' },
+    action: 'read',
+  }).can;
+  const terms = group.companyRow;
   const form = useAccountingForm(`settings/${key}`, (draft) => draft, {
     tab: t(`generalSettings.${key}.tab`),
+    ...(terms
+      ? {
+          also: {
+            path: 'accounting/company',
+            fields: [terms],
+            body: companyBody,
+            active: readsAccounting,
+          },
+        }
+      : {}),
+  });
+  const companyRowFor = useCompanyRows(form, {
+    fields: terms ? [terms] : [],
   });
   const { current, canUpdate, value, set, error } = form;
   // What other screens read of these settings (the digits of an amount, the group a new customer starts in) is read again after
@@ -235,6 +257,7 @@ export function GeneralSettingsPage({
               description={t(`generalSettings.${key}.description`)}
             >
               {group.rows.map((row) => rowFor(row))}
+              {terms && readsAccounting ? companyRowFor(terms) : null}
             </SettingsGroup>
           </SettingsLayout>
         ) : null}

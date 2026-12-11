@@ -69,7 +69,7 @@ export const errors = {
   ACCOUNTING_PI_IMPORT_RECEIPT_REQUIRED:
     'Enter the payment slip number with the payment date.',
   ACCOUNTING_PI_IMPORT_ACCOUNT_REQUIRED:
-    'The company has no account for import taxes. Set it in the company default accounts.',
+    'There is no account for import taxes. Pick it on Default accounts.',
   ACCOUNTING_PI_NOT_IMPORT:
     'Only an invoice of imported goods takes a tax payment date and slip number.',
 };

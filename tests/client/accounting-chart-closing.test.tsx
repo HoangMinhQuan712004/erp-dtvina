@@ -77,8 +77,8 @@ async function render(
           element={<AccountingClosingPage />}
         />
         <Route
-          path='/settings/accounting/company'
-          element={<p>Company tab</p>}
+          path='/settings/accounting/default-accounts'
+          element={<p>Default accounts tab</p>}
         />
       </Routes>
       <LocationProbe />
@@ -777,7 +777,7 @@ describe('Sơ đồ tài khoản: the books have no entries', () => {
     ).toBeTruthy();
   });
 
-  it('asks before loading with "Cancel" focused and "This cannot be undone"; loading gives the result line and the Company tab link', async () => {
+  it('asks before loading with "Cancel" focused and "This cannot be undone"; loading gives the result line and the Default accounts link', async () => {
     const world = chartWorld(false, [cleanPreview]);
     const { user, calls } = await render('chart', world.answer);
     await screen.findByText('Reload the chart of accounts', {}, LOAD);
@@ -817,16 +817,16 @@ describe('Sơ đồ tài khoản: the books have no entries', () => {
     );
     await screen.findByText('Loaded 3 accounts and 3 cost centres.', {}, LOAD);
     expect(
-      screen.getByText('Filled 2 default accounts on the Company tab.'),
+      screen.getByText('Filled 2 default accounts on Default accounts.'),
     ).toBeTruthy();
     // The three steps are folded into the one line.
     expect(document.querySelector('[data-slot="chart-step"]')).toBeNull();
     await user.click(
-      screen.getByRole('button', { name: 'See the Company tab' }),
+      screen.getByRole('button', { name: 'See Default accounts' }),
     );
     const here = screen.getByTestId('location');
-    expect(here.textContent).toBe('/settings/accounting/company');
-    // The Company tab learns which rows were just filled from the route's state, nowhere else.
+    expect(here.textContent).toBe('/settings/accounting/default-accounts');
+    // The Default accounts tab learns which rows were just filled from the route's state, nowhere else.
     expect(JSON.parse(here.dataset.state ?? 'null')).toEqual({
       justFilled: ['defaultReceivableAccount', 'defaultPayableAccount'],
     });

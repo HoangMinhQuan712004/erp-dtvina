@@ -1896,7 +1896,7 @@ const zhCN: AppResource = {
         '该分支已有分录，不能更改报表类型。',
       ACCOUNTING_ACCOUNT_TYPE_BLOCKS_GROUP: '此类型的科目不能变为分组。',
       ACCOUNTING_ACCOUNT_IS_DEFAULT:
-        '公司将此科目用作默认科目，请先在公司设置中更改。',
+        '该科目是默认科目，请先在“默认科目”中更换。',
       ACCOUNTING_ACCOUNT_FREEZE_NOT_ALLOWED: '您没有冻结或解冻科目所需的角色。',
       ACCOUNTING_ACCOUNT_BALANCE_MUST_BE: '当前余额与"余额方向"不符。',
       ACCOUNTING_ACCOUNT_CURRENCY: '科目币种无效。',
@@ -1909,7 +1909,7 @@ const zhCN: AppResource = {
       ACCOUNTING_COST_CENTER_HAS_ENTRIES: '该成本中心已有分录，不能更改。',
       ACCOUNTING_COST_CENTER_NUMBER_LOCKED: '已保存的编号不能更改。',
       ACCOUNTING_COST_CENTER_IS_DEFAULT:
-        '公司将此成本中心用作默认值，请先在公司设置中更改。',
+        '该成本中心是默认值，请先在“默认科目”中更换。',
       ACCOUNTING_FISCAL_YEAR_DATES: '结束日期不能早于开始日期。',
       ACCOUNTING_SETUP_COMPANY_NAME: '请输入公司名称。',
       ACCOUNTING_SETUP_CHART: '请选择会计制度。',
@@ -1953,7 +1953,8 @@ const zhCN: AppResource = {
       ACCOUNTING_GL_PARTY_NOT_FOUND: '分录的往来单位已不存在。',
       ACCOUNTING_GL_PARTY_DISABLED: '该往来单位已停用。',
       ACCOUNTING_GL_PARTY_FROZEN: '该往来单位已冻结。',
-      ACCOUNTING_GL_ROUND_OFF_ACCOUNT: '公司未设置尾差科目或尾差成本中心。',
+      ACCOUNTING_GL_ROUND_OFF_ACCOUNT:
+        '请在“默认科目”中选择舍入科目和舍入成本中心。',
       ACCOUNTING_GL_SINGLE_ENTRY: '单据只生成一条分录，至少需要两条。',
       ACCOUNTING_GL_UNBALANCED: '借方合计与贷方合计不相等。',
       ACCOUNTING_GL_ZERO_AMOUNT: '每条分录都需要借方或贷方金额。',
@@ -1980,8 +1981,7 @@ const zhCN: AppResource = {
       ACCOUNTING_PE_ACCOUNT_REQUIRED: '请选择科目。',
       ACCOUNTING_PE_ACCOUNT_INVALID: '科目必须是启用的明细科目。',
       ACCOUNTING_PE_ACCOUNT_SAME: '付款账户与收款账户必须不同。',
-      ACCOUNTING_PE_ADVANCE_ACCOUNT_REQUIRED:
-        '请设置公司默认的预收预付科目，或往来方的预收预付科目。',
+      ACCOUNTING_PE_ADVANCE_ACCOUNT_REQUIRED: '该往来单位没有预收预付科目。',
       ACCOUNTING_PE_ACCOUNT_PARTY_TYPE: '往来科目：客户用应收，供应商用应付。',
       ACCOUNTING_PE_CURRENCY: '科目币种与公司币种不同。',
       ACCOUNTING_PE_AMOUNT_REQUIRED: '请输入金额。',
@@ -1993,7 +1993,7 @@ const zhCN: AppResource = {
         '不能对负的未结金额向客户收款。',
       ACCOUNTING_PE_DIFFERENCE_NOT_ZERO: '差额为零才能审批。',
       ACCOUNTING_PE_EXCHANGE_ACCOUNT_REQUIRED:
-        '请在公司设置中指定银行手续费科目和成本中心，以核算差额。',
+        '请在“默认科目”中选择银行手续费科目和成本中心，以记录差额。',
       ACCOUNTING_PE_REFERENCE_TYPE_INVALID: '该往来方不能对此类单据付款。',
       ACCOUNTING_PE_REFERENCE_REQUIRED: '请填写引用单据的类型和编号。',
       ACCOUNTING_PE_REFERENCE_NOT_FOUND: '该单据不存在。',
@@ -2275,7 +2275,7 @@ const zhCN: AppResource = {
       ACCOUNTING_TEMPLATE_TERM_REQUIRED: '按条款分配时，每行都要选择条款。',
       ACCOUNTING_TEMPLATE_DUPLICATE_TERM: '两行可能是同一条款。',
       ACCOUNTING_TEMPLATE_IS_COMPANY_DEFAULT:
-        '公司正用该模板作默认，请先在公司处更换。',
+        '该模板是默认模板，请先在会计设置中更换。',
       ACCOUNTING_BANK_NAME_TAKEN: '已有同名银行。',
       ACCOUNTING_BANK_ACCOUNT_NAME_TAKEN: '该银行已有同名账户。',
       ACCOUNTING_BANK_ACCOUNT_LEDGER_REQUIRED: '公司账户必须选择总账科目。',
@@ -3617,6 +3617,7 @@ const zhCN: AppResource = {
         unreconcile: '取消核销',
       },
     },
+    defaultAccounts: accountingSettings.defaultAccounts,
     company: {
       ...accountingSettings.company,
       tab: '公司',
@@ -3634,6 +3635,7 @@ const zhCN: AppResource = {
         defaultSellingTerms: '默认销售条款',
         defaultBuyingTerms: '默认采购条款',
         dateOfEstablishment: '成立日期',
+        address: '地址',
         phoneNo: '电话',
         email: '电子邮件',
         website: '网站',
@@ -3675,7 +3677,8 @@ const zhCN: AppResource = {
         taxes: '税',
         credit: '额度和逾期',
         reports: '账簿和报表',
-        reconcile: '自动核销',
+        reconcile: '核销',
+        budget: '预算',
         bank: '银行对账',
         subscription: '订阅',
         ...accountingAddE3.settingsGroups,
@@ -3828,7 +3831,7 @@ const zhCN: AppResource = {
         missingTypes: '缺少这些类型的科目:{{list}}。',
       },
       load: {
-        sub: '将删除 {{removed}} 个科目,创建 {{created}} 个科目及根成本中心和“Main”,然后在“公司”页填入 {{defaults}} 个默认科目。',
+        sub: '将删除 {{removed}} 个科目,创建 {{created}} 个科目及根成本中心和“Main”,然后在“默认科目”填入 {{defaults}} 个默认科目。',
         subNoDefaults:
           '将删除 {{removed}} 个科目,创建 {{created}} 个科目及根成本中心和“Main”。',
         waiting: '有了无错误的预览,数字会显示在这里。',
@@ -3854,10 +3857,10 @@ const zhCN: AppResource = {
       loaded: '已载入科目表',
       result: {
         main: '已载入 {{accounts}} 个科目和 {{costCenters}} 个成本中心。',
-        defaultsSet_one: '已在“公司”页填入 {{count}} 个默认科目。',
-        defaultsSet_other: '已在“公司”页填入 {{count}} 个默认科目。',
+        defaultsSet_one: '已在“默认科目”填入 {{count}} 个默认科目。',
+        defaultsSet_other: '已在“默认科目”填入 {{count}} 个默认科目。',
         defaultsMissing: '无法设置的默认科目:{{list}}。',
-        viewCompany: '查看“公司”页',
+        viewDefaults: '查看默认科目',
       },
     },
     closing: {
@@ -5203,7 +5206,7 @@ const zhCN: AppResource = {
   // The System settings page and its five groups (`settings-home.tsx`, `settingsGroups`).
   settingsHome: {
     company: '公司',
-    companyDescription: '名称、税号、地址、货币',
+    companyDescription: '名称、税号、地址、联系方式、打印',
     groups: {
       company: '公司与用户',
       documents: '单据与打印',
@@ -5222,7 +5225,7 @@ const zhCN: AppResource = {
       none: '没有与“{{query}}”匹配的设置。',
     },
     descriptions: {
-      accountingCompany: '名称、税号、地址、货币',
+      accountingCompany: '名称、税号、地址、联系方式、打印',
       settingsOrganization: '部门树、负责人、副职和成员',
       settingsUsers: '登录账号和邀请',
       settingsPermissions: '按工作分配的权限及人员',

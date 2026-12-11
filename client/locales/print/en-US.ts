@@ -176,7 +176,6 @@ export const print = {
     RUN_NOT_READY: 'The print is not ready yet.',
     REPORT_TOO_LARGE:
       'The report is too large to print at once; it now runs in the background.',
-    INVALID_SETTING: 'A value is too long.',
   },
   permissions: {
     section: 'Print templates',
@@ -192,16 +191,13 @@ export const print = {
       'Word and Excel templates for documents and reports, with preview and a default.',
     templatesTab: 'Templates',
     tagsTab: 'Data tags',
-    settingsTab: 'Header',
     logTab: 'Log',
     templatesDescription:
       'Each document type or report can have several templates. The default is chosen when printing.',
     tagsDescription:
       'The tags written in a Word or Excel file; the application replaces them with data when printing.',
-    settingsDescription:
-      'The lines printed under the company name at the top of a print.',
     logDescription:
-      "Changes to templates and the header, and every report print. A print of a document is in that document's own log.",
+      "Changes to templates, and every report print. A print of a document is in that document's own log.",
     defaultLanguage: {
       title: 'Default print language',
       none: 'The language of the person printing',
@@ -307,17 +303,6 @@ export const print = {
         boolean: 'Yes or no',
         choice: 'Choice',
       },
-    },
-    settings: {
-      saved: 'Header saved',
-      company:
-        'The name and tax code come from Accounts Settings: {{name}}, tax code {{taxId}}.',
-      noCompany:
-        'The company has no details yet. Enter them in Accounts Settings.',
-      address: 'Address',
-      phone: 'Phone',
-      email: 'Email',
-      save: 'Save',
     },
     log: {
       empty: 'Nothing has changed yet.',

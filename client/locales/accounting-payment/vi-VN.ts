@@ -152,7 +152,7 @@ export const messages = {
       'Còn lệch {{amount}}. Chênh lệch phải về 0 mới duyệt được: xoá sổ phần lệch vào khấu trừ, hoặc sửa số tiền.',
     writeOff: 'Xoá sổ phần chênh',
     writeOffText: 'Xoá sổ phần chênh lệch',
-    noWriteOffAccount: 'Công ty chưa chọn tài khoản xoá sổ chênh lệch.',
+    noWriteOffAccount: 'Chưa chọn tài khoản xoá nợ ở Tài khoản mặc định.',
     openSettings: 'Mở cài đặt kế toán',
   },
   deductionsTitle: 'Khấu trừ',

@@ -1,4 +1,5 @@
-// System settings › Kế toán › Công ty and Thiết lập (docs/design/accounting-ui.md, "Tab Công ty", "Tab Thiết lập", "Giải
+// System settings › Kế toán › Công ty, Tài khoản mặc định and Thiết lập (docs/design/thiet-lap-cong-ty.md;
+// docs/design/accounting-ui.md, "Giải
 // thích bằng lời thường", "Tìm cài đặt", luồng 3), against answered `/api/accounting/*` responses shaped like the live
 // routes: every row is there and is in the search catalogue and the other way round, the two tax flags are one choice, the ageing limits are checked in the browser, a reader
 // gets text and no bar, and a refused save puts every message on its row and walks to it.
@@ -23,8 +24,11 @@ import { settingsIndexSources } from '#components/settings-form';
 import enUS from '../../client/locales/en-US.js';
 import * as enWords from '../../client/locales/accounting-settings/en-US.js';
 import AccountingCompanyPage from '../../client/pages/settings/accounting/company.js';
+import AccountingDefaultAccountsPage from '../../client/pages/settings/accounting/default-accounts.js';
 import {
   COMPANY_GROUPS,
+  COMPANY_ROWS_IN_SETTINGS,
+  DEFAULT_ACCOUNT_GROUPS,
   SETTINGS_GROUPS,
 } from '../../client/pages/settings/accounting/fields.js';
 import '../../client/pages/settings/accounting/routes.js';
@@ -85,6 +89,10 @@ const OPTIONS: Record<
 const COMPANY = {
   companyName: 'Công ty Minh An',
   taxId: '0312345673',
+  address: '12 Nguyễn Huệ',
+  phoneNo: null,
+  email: null,
+  website: null,
   defaultCurrency: 'VND',
   costCenter: 'cc1',
   defaultReceivableAccount: 'a131',
@@ -159,7 +167,7 @@ const permitted = (actions: readonly string[]) => ({
 });
 
 async function render(
-  page: 'company' | 'settings',
+  page: 'company' | 'default-accounts' | 'settings',
   options: {
     actions?: readonly string[];
     put?: (call: ApiCall) => unknown;
@@ -206,6 +214,10 @@ async function render(
         element={<AccountingCompanyPage />}
       />
       <Route
+        path='/settings/accounting/default-accounts'
+        element={<AccountingDefaultAccountsPage />}
+      />
+      <Route
         path='/settings/accounting/settings'
         element={<AccountingAccountsSettingsPage />}
       />
@@ -213,7 +225,7 @@ async function render(
         path='/start'
         element={
           <Navigate
-            to='/settings/accounting/company'
+            to='/settings/accounting/default-accounts'
             state={options.state}
             replace
           />
@@ -283,27 +295,65 @@ describe('the rows and the search catalogue', () => {
   const tabRows = (tab: string) =>
     index.filter((entry) => entry.tab === tab).map((entry) => entry.id);
 
-  it('Công ty draws the 59 rows of the table in its twelve groups, and each is in the catalogue', async () => {
+  it('Công ty draws its eleven rows in three groups with no index, and each is in the catalogue', async () => {
     await render('company');
     await loaded();
-    const drawn = rowIds();
     const declared = COMPANY_GROUPS.flatMap((group) => group.rows);
-    expect(declared).toHaveLength(59);
-    expect(new Set(drawn)).toEqual(new Set(declared));
+    expect(declared).toEqual([
+      'companyName',
+      'taxId',
+      'address',
+      'country',
+      'defaultCurrency',
+      'phoneNo',
+      'email',
+      'website',
+      'companyLogo',
+      'defaultLetterHead',
+      'defaultLetterHeadReport',
+    ]);
+    expect(rowIds()).toEqual(declared);
     expect(new Set(tabRows('accountingCompany'))).toEqual(new Set(declared));
-    expect(document.querySelectorAll('[data-settings-group]')).toHaveLength(12);
-    // The company has the three rows of a switch's band on, so all of them are drawn.
-    expect(drawn).toContain('defaultAdvancePaidAccount');
+    expect(document.querySelectorAll('[data-settings-group]')).toHaveLength(3);
+    expect(document.querySelector('[data-slot="group-index"]')).toBeNull();
   });
 
-  it('Thiết lập draws the 49 rows in the groups, the role that bypasses the block under its switch, and each is in the catalogue', async () => {
+  it('Tài khoản mặc định draws every default account and cost centre in eight groups, and each is in the catalogue', async () => {
+    await render('default-accounts');
+    await loaded();
+    const declared = DEFAULT_ACCOUNT_GROUPS.flatMap((group) => group.rows);
+    expect(declared).toHaveLength(31);
+    expect(rowIds()).toEqual(declared);
+    expect(new Set(tabRows('accountingDefaultAccounts'))).toEqual(
+      new Set(declared),
+    );
+    expect(document.querySelectorAll('[data-settings-group]')).toHaveLength(8);
+  });
+
+  it('shows no row of the advance accounts anywhere: neither circular has an account the switch takes', () => {
+    const everywhere = index.map((entry) => entry.id);
+    for (const gone of [
+      'bookAdvancePaymentsInSeparatePartyAccount',
+      'defaultAdvanceReceivedAccount',
+      'defaultAdvancePaidAccount',
+      'reconcileOnAdvancePaymentDate',
+      'dateOfEstablishment',
+      'registrationDetails',
+      'companyDescription',
+      'reportingCurrency',
+    ])
+      expect(everywhere).not.toContain(gone);
+  });
+
+  it('Thiết lập draws its rows and the company rows moved to it, the role that bypasses the block under its switch', async () => {
     await render('settings');
     await loaded();
     const declared = SETTINGS_GROUPS.flatMap((group) => group.rows);
-    // The rounding method moved to System Settings (danhmuc), one row fewer; the normal operating cycle, which splits
-    // short-term from long-term lines of the balance sheet (TT99, TT133), is one more.
-    expect(declared).toHaveLength(49);
-    expect(declared).toContain('normalOperatingCycleMonths');
+    // The 49 rows of Accounts Settings and the eight rows of the company.
+    expect(declared).toHaveLength(57);
+    expect(declared).toEqual(
+      expect.arrayContaining([...COMPANY_ROWS_IN_SETTINGS]),
+    );
     // The overdue block is on in the fixture, so its role row is drawn under it.
     expect(new Set(rowIds())).toEqual(new Set(declared));
     expect(new Set(tabRows('accountingAccountsSettings'))).toEqual(
@@ -316,18 +366,6 @@ describe('the rows and the search catalogue', () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
     expect(band.contains(row('roleAllowedToBypassOverdueBilling'))).toBe(true);
-  });
-
-  it('hides the rows that depend on a switch while it is off, without losing their values', async () => {
-    await render('company', {
-      company: {
-        ...COMPANY,
-        bookAdvancePaymentsInSeparatePartyAccount: false,
-      },
-    });
-    await loaded();
-    expect(rowIds()).not.toContain('defaultAdvanceReceivedAccount');
-    expect(rowIds()).toContain('reconciliationTakesEffectOn');
   });
 
   it('puts the chart template and the two closing rows in the catalogue for their tabs', () => {
@@ -343,9 +381,15 @@ describe('the rows and the search catalogue', () => {
       (item) => item.id === 'accounting',
     )!;
     expect(source).toBeTruthy();
-    expect(
-      source.pathOf({ ...index[0]!, tab: 'accountingAccountsSettings' }),
-    ).toBe('/settings/accounting/settings');
+    const pathOf = (id: string) =>
+      source.pathOf(index.find((entry) => entry.id === id)!);
+    expect(pathOf('address')).toBe('/settings/accounting/company');
+    expect(pathOf('defaultIncomeAccount')).toBe(
+      '/settings/accounting/default-accounts',
+    );
+    expect(pathOf('creditLimit')).toBe('/settings/accounting/settings');
+    expect(pathOf('defaultSellingTerms')).toBe('/settings/general/selling');
+    expect(pathOf('defaultBuyingTerms')).toBe('/settings/general/buying');
   });
 });
 
@@ -445,7 +489,7 @@ describe('the ageing limits', () => {
 
 describe('just filled by a chart load', () => {
   it('says "Just filled" on the rows the Sơ đồ tab names in the route state, and on no other', async () => {
-    await render('company', {
+    await render('default-accounts', {
       state: { justFilled: ['defaultReceivableAccount'] },
     });
     await loaded();
@@ -461,7 +505,7 @@ describe('just filled by a chart load', () => {
 
 describe('a reader', () => {
   it('sees text where the controls were, and no bar to save', async () => {
-    await render('company', { actions: ['read'] });
+    await render('default-accounts', { actions: ['read'] });
     await loaded();
     expect(
       document.querySelectorAll(
@@ -474,7 +518,6 @@ describe('a reader', () => {
         'Phải thu của khách hàng',
       ),
     );
-    expect(row('companyName').textContent).toContain('Công ty Minh An');
     expect(screen.queryByRole('button', { name: /^Save/ })).toBeNull();
     // The index of groups is still there.
     expect(document.querySelector('[data-slot="group-index"]')).toBeTruthy();
@@ -492,7 +535,7 @@ describe('a reader', () => {
 
 describe('an empty account row', () => {
   it('says why when the catalog has nothing for it, with a link to the chart, and says nothing for a row that has choices', async () => {
-    await render('company');
+    await render('default-accounts');
     await loaded();
     const note = await waitFor(() => {
       const found = row('roundOffForOpening').querySelector(
@@ -516,7 +559,7 @@ describe('an empty account row', () => {
 
 describe('a refused save (flow 3)', () => {
   it('puts the message on the row of a field that was not edited, goes to it and counts it in the index and the bar', async () => {
-    const { user, calls } = await render('company', {
+    const { user, calls } = await render('settings', {
       put: () =>
         Response.json(
           {
@@ -539,9 +582,8 @@ describe('a refused save (flow 3)', () => {
     });
     await loaded();
     // Edit a field that is not the refused one.
-    const name = document.getElementById('company-taxId') as HTMLInputElement;
-    await user.clear(name);
-    await user.type(name, '0312345674');
+    const edited = within(row('submitErrJv')).getByRole('switch');
+    await user.click(edited);
     await user.click(screen.getByRole('button', { name: /^Save/ }));
     await waitFor(() => expect(puts(calls)).toHaveLength(1));
 
@@ -558,19 +600,99 @@ describe('a refused save (flow 3)', () => {
     expect(terms.querySelector('[data-slot="changed-chip"]')).toBeNull();
     // The index of groups says "1 errors" at Công nợ, and the bar's text button says how many fields to fix.
     expect(
-      document.querySelector('[data-index-item="company-group-credit"]')
+      document.querySelector('[data-index-item="settings-group-credit"]')
         ?.textContent,
     ).toContain('1 errors');
     expect(
       screen.getByRole('button', { name: '1 fields to fix before saving' }),
     ).toBeTruthy();
     // The value being edited is kept.
-    expect(name.value).toBe('0312345674');
+    expect(edited).toBeChecked();
     // Clearing the field clears its message at once.
     await user.click(
       within(terms).getByRole('button', { name: /Clear|Remove|×/i }),
     );
     await waitFor(() => expect(terms.dataset.invalid).toBeUndefined());
+  });
+});
+
+const REFUSED_TERMS = () =>
+  Response.json(
+    {
+      error: {
+        code: 400,
+        status: 'INVALID_ARGUMENT',
+        message: 'The payment terms template is off.',
+        reason: 'ACCOUNTING_COMPANY_PAYMENT_TERMS_INVALID',
+        fieldViolations: [
+          {
+            field: 'paymentTerms',
+            reason: 'ACCOUNTING_COMPANY_PAYMENT_TERMS_INVALID',
+            description: 'off',
+          },
+        ],
+      },
+    },
+    { status: 400 },
+  );
+
+describe('Thiết lập saves two records with one button', () => {
+  const edit = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(within(row('createPrInDraftStatus')).getByRole('switch'));
+    await user.click(within(row('submitErrJv')).getByRole('switch'));
+  };
+
+  it('sends each address only its own fields, and Undo puts both back', async () => {
+    const { user, calls } = await render('settings');
+    await loaded();
+    await edit(user);
+    await user.click(screen.getByRole('button', { name: /^Save/ }));
+    await waitFor(() => expect(puts(calls)).toHaveLength(2));
+    expect(puts(calls).map((call) => [call.path, call.json])).toEqual([
+      ['accounting/settings', { createPrInDraftStatus: false }],
+      ['accounting/company', { submitErrJv: true }],
+    ]);
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(puts(calls)).toHaveLength(4));
+    expect(
+      puts(calls)
+        .slice(2)
+        .map((call) => [call.path, call.json]),
+    ).toEqual([
+      ['accounting/settings', { createPrInDraftStatus: true }],
+      ['accounting/company', { submitErrJv: null }],
+    ]);
+  });
+
+  it('calls only the address that has a change', async () => {
+    const { user, calls } = await render('settings');
+    await loaded();
+    await user.click(within(row('submitErrJv')).getByRole('switch'));
+    await user.click(screen.getByRole('button', { name: /^Save/ }));
+    await waitFor(() => expect(puts(calls)).toHaveLength(1));
+    expect(puts(calls)[0]!.path).toBe('accounting/company');
+  });
+
+  it('keeps what saved when the other address refuses, and marks the refused row only', async () => {
+    const { user, calls } = await render('settings', {
+      put: (call) =>
+        call.path === 'accounting/company' ? REFUSED_TERMS() : { data: {} },
+    });
+    await loaded();
+    await edit(user);
+    await user.click(screen.getByRole('button', { name: /^Save/ }));
+    await waitFor(() => expect(puts(calls)).toHaveLength(2));
+    await waitFor(() =>
+      expect(row('paymentTerms').dataset.invalid).toBe('true'),
+    );
+    // The saved switch has lost its "Edited" mark; the refused record's switch keeps it.
+    expect(
+      row('createPrInDraftStatus').querySelector('[data-slot="changed-chip"]'),
+    ).toBeNull();
+    expect(
+      row('submitErrJv').querySelector('[data-slot="changed-chip"]'),
+    ).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeTruthy();
   });
 });
 

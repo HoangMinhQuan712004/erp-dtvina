@@ -1968,7 +1968,7 @@ const enUS = {
       ACCOUNTING_ACCOUNT_TYPE_BLOCKS_GROUP:
         'An account of this type cannot become a group.',
       ACCOUNTING_ACCOUNT_IS_DEFAULT:
-        'The company uses this account as a default; change it in Company first.',
+        'This account is a default account. Change it on Default accounts first.',
       ACCOUNTING_ACCOUNT_FREEZE_NOT_ALLOWED:
         'You do not hold the role that may freeze or unfreeze accounts.',
       ACCOUNTING_ACCOUNT_BALANCE_MUST_BE:
@@ -1986,7 +1986,7 @@ const enUS = {
         'The cost center has entries, so this cannot change.',
       ACCOUNTING_COST_CENTER_NUMBER_LOCKED: 'A saved number cannot change.',
       ACCOUNTING_COST_CENTER_IS_DEFAULT:
-        'The company uses this cost center as a default; change it in Company first.',
+        'This cost center is a default one. Change it on Default accounts first.',
       ACCOUNTING_FISCAL_YEAR_DATES:
         'The end date cannot be before the start date.',
       ACCOUNTING_SETUP_COMPANY_NAME: 'Enter the company name.',
@@ -2045,7 +2045,7 @@ const enUS = {
       ACCOUNTING_GL_PARTY_DISABLED: 'This party is disabled.',
       ACCOUNTING_GL_PARTY_FROZEN: 'This party is frozen.',
       ACCOUNTING_GL_ROUND_OFF_ACCOUNT:
-        "The company's round-off account or round-off cost center is not set.",
+        'Pick the round-off account and round-off cost center on Default accounts.',
       ACCOUNTING_GL_SINGLE_ENTRY:
         'The document makes one entry; at least two are needed.',
       ACCOUNTING_GL_UNBALANCED: 'Total debit and total credit are not equal.',
@@ -2086,7 +2086,7 @@ const enUS = {
       ACCOUNTING_PE_ACCOUNT_SAME:
         'Paid from and paid to must be different accounts.',
       ACCOUNTING_PE_ADVANCE_ACCOUNT_REQUIRED:
-        "Set the default advance account of the company (Accounting settings › Company), or the party's advance account.",
+        'This party has no advance account.',
       ACCOUNTING_PE_ACCOUNT_PARTY_TYPE:
         'The party account must be a receivable account for a customer and a payable account for a supplier.',
       ACCOUNTING_PE_CURRENCY:
@@ -2103,7 +2103,7 @@ const enUS = {
       ACCOUNTING_PE_DIFFERENCE_NOT_ZERO:
         'The difference must be zero before the payment is approved.',
       ACCOUNTING_PE_EXCHANGE_ACCOUNT_REQUIRED:
-        'Set the bank charges account and the cost center in the company to account for the difference.',
+        'Pick the bank charges account and a cost center on Default accounts to book the difference.',
       ACCOUNTING_PE_REFERENCE_TYPE_INVALID:
         'This party cannot be paid against this type of document.',
       ACCOUNTING_PE_REFERENCE_REQUIRED:
@@ -2509,7 +2509,7 @@ const enUS = {
         'When allocating by terms, every row must name its term.',
       ACCOUNTING_TEMPLATE_DUPLICATE_TERM: 'Two rows may be the same term.',
       ACCOUNTING_TEMPLATE_IS_COMPANY_DEFAULT:
-        'The company uses this template as its default; change that on the company first.',
+        'This template is the default one. Change it on Accounting settings first.',
       ACCOUNTING_BANK_NAME_TAKEN: 'A bank with this name already exists.',
       ACCOUNTING_BANK_ACCOUNT_NAME_TAKEN:
         'This bank already has an account with this name.',
@@ -3912,6 +3912,7 @@ const enUS = {
         unreconcile: 'Unreconcile',
       },
     },
+    defaultAccounts: accountingSettings.defaultAccounts,
     company: {
       ...accountingSettings.company,
       tab: 'Company',
@@ -3929,6 +3930,7 @@ const enUS = {
         defaultSellingTerms: 'Default selling terms',
         defaultBuyingTerms: 'Default buying terms',
         dateOfEstablishment: 'Date of establishment',
+        address: 'Address',
         phoneNo: 'Phone',
         email: 'Email',
         website: 'Website',
@@ -3972,7 +3974,8 @@ const enUS = {
         taxes: 'Taxes',
         credit: 'Credit limits and overdue',
         reports: 'Ledgers and reports',
-        reconcile: 'Automatic reconciliation',
+        reconcile: 'Reconciliation',
+        budget: 'Budget',
         bank: 'Bank reconciliation',
         subscription: 'Subscriptions',
         ...accountingAddE3.settingsGroups,
@@ -4142,7 +4145,7 @@ const enUS = {
         missingTypes: 'Missing accounts of the types: {{list}}.',
       },
       load: {
-        sub: 'Deletes {{removed}} accounts, creates {{created}} accounts with the root cost centres and "Main", then fills {{defaults}} default accounts on the Company tab.',
+        sub: 'Deletes {{removed}} accounts, creates {{created}} accounts with the root cost centres and "Main", then fills {{defaults}} default accounts on Default accounts.',
         subNoDefaults:
           'Deletes {{removed}} accounts, creates {{created}} accounts with the root cost centres and "Main".',
         waiting:
@@ -4175,11 +4178,12 @@ const enUS = {
       loaded: 'Chart of accounts loaded',
       result: {
         main: 'Loaded {{accounts}} accounts and {{costCenters}} cost centres.',
-        defaultsSet_one: 'Filled {{count}} default account on the Company tab.',
+        defaultsSet_one:
+          'Filled {{count}} default account on Default accounts.',
         defaultsSet_other:
-          'Filled {{count}} default accounts on the Company tab.',
+          'Filled {{count}} default accounts on Default accounts.',
         defaultsMissing: 'Default accounts that could not be set: {{list}}.',
-        viewCompany: 'See the Company tab',
+        viewDefaults: 'See Default accounts',
       },
     },
     closing: {
@@ -5588,7 +5592,7 @@ const enUS = {
   // The System settings page and its five groups (`settings-home.tsx`, `settingsGroups`).
   settingsHome: {
     company: 'Company',
-    companyDescription: 'Name, tax ID, address, currency',
+    companyDescription: 'Name, tax ID, address, contact, printing',
     groups: {
       company: 'Company & users',
       documents: 'Documents and printing',
@@ -5607,7 +5611,7 @@ const enUS = {
       none: 'No setting matches “{{query}}”.',
     },
     descriptions: {
-      accountingCompany: 'Name, tax ID, address, currency',
+      accountingCompany: 'Name, tax ID, address, contact, printing',
       settingsOrganization: 'Unit tree, heads and members',
       settingsUsers: 'Sign-in accounts and invitations',
       settingsPermissions: 'Access by job, and who holds it',

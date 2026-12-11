@@ -127,6 +127,7 @@ const CompanyInput = z
     defaultSellingTerms: text(64),
     defaultBuyingTerms: text(64),
     dateOfEstablishment: date.nullable(),
+    address: text(500),
     phoneNo: text(140),
     email: text(255),
     website: text(255),

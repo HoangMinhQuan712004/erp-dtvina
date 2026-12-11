@@ -500,13 +500,13 @@ export default function AccountingChartPage(): ReactElement {
                   </span>
                 ) : null}
               </div>
-              {/* The route's state is how the Company tab learns which rows were just filled (never stored). */}
+              {/* The route's state is how the Tài khoản mặc định tab learns which rows were just filled (never stored). */}
               <Button
                 variant='outline'
                 nativeButton={false}
                 render={
                   <Link
-                    to={tabPath('accountingCompany')}
+                    to={tabPath('accountingDefaultAccounts')}
                     state={
                       {
                         justFilled: result.defaultsSet,
@@ -515,7 +515,7 @@ export default function AccountingChartPage(): ReactElement {
                   />
                 }
               >
-                {t('accounting.chart.result.viewCompany')}
+                {t('accounting.chart.result.viewDefaults')}
               </Button>
             </section>
           ) : canUpdate ? (

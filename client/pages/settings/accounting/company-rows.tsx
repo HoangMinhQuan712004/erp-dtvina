@@ -1,0 +1,699 @@
+/* eslint-disable react-refresh/only-export-components -- a hook and the rows only it renders */
+import { useApiClient } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { BookMarked, Globe, Lock, ScrollText, Stamp } from 'lucide-react';
+import { useEffect, useState, type ReactElement } from 'react';
+import { Link } from 'react-router';
+
+import { CatalogPicker, type CatalogOption } from '#components/catalog-picker';
+import {
+  ReadOnlyValue,
+  SettingRow,
+  SwitchSettingRow,
+} from '#components/settings-form';
+import { Button } from '#components/ui/button';
+
+import { useRoles, useTitle } from '../permissions/data.js';
+import { LINK_KINDS } from './fields.js';
+import {
+  AccountPicker,
+  ChoiceField,
+  MoneyField,
+  RoleField,
+  TextInput,
+  type AccountFilter,
+} from './form.js';
+import { LinkValue, optionText } from './link-value.js';
+import { companyHint, companyLabel, keyExists } from './row-text.js';
+import { asText, type useAccountingForm } from './use-form.js';
+import { useHasChoices, useOptionLookup } from './use-has-choices.js';
+
+/**
+ * The rows of the company record, drawn the same wherever they stand (docs/design/thiet-lap-cong-ty.md): Công ty, Tài
+ * khoản mặc định, Thiết lập kế toán, and the terms rows of Thiết lập bán hàng and mua hàng. A page gives its form (whose
+ * fields of the company are saved at `accounting/company`) and asks for a row by the field's name.
+ */
+
+type Form = ReturnType<typeof useAccountingForm>;
+type Lookup = ReadonlyMap<string, CatalogOption>;
+
+const RECONCILIATION = [
+  'advancePaymentDate',
+  'oldestOfInvoiceOrAdvance',
+  'reconciliationDate',
+] as const;
+
+const FREQUENCIES = ['daily', 'weekly', 'monthly'] as const;
+
+/** The logo is read as a data URL; the server keeps at most 300 KB of image. */
+const LOGO_MAX_BYTES = 300 * 1024;
+
+/**
+ * The filter of each account field, as ERPNext's `setup_queries` (company.js 292 to 342) gives it; the values are the stored
+ * keys of the account's use and root. A field with no entry takes any ledger account.
+ */
+export const FILTERS: Readonly<Record<string, AccountFilter>> = {
+  defaultReceivableAccount: {
+    rootType: ['asset'],
+    accountType: ['receivable'],
+  },
+  defaultPayableAccount: {
+    rootType: ['liability'],
+    accountType: ['payable'],
+  },
+  defaultIncomeAccount: { rootType: ['income'] },
+  defaultExpenseAccount: { rootType: ['expense'] },
+  defaultDiscountAccount: { rootType: ['expense'] },
+  writeOffAccount: { rootType: ['expense'] },
+  bankChargesAccount: { rootType: ['expense'] },
+  roundOffAccount: { rootType: ['expense', 'income'] },
+  roundOffForOpening: {
+    rootType: ['liability'],
+    accountType: ['roundOffForOpening'],
+  },
+  defaultCashAccount: { accountType: ['cash'] },
+  defaultBankAccount: { accountType: ['bank'] },
+  // company.js 310 to 316: the gain and loss accounts are Income or Expense accounts.
+  exchangeGainAccount: { rootType: ['income', 'expense'] },
+  exchangeLossAccount: { rootType: ['income', 'expense'] },
+  // Both circulars keep the unrealized difference in equity (413).
+  unrealizedExchangeGainLossAccount: {
+    rootType: ['equity', 'income', 'expense'],
+  },
+  // company.js 305 to 306: no filter but a ledger account (the holding account is a balance sheet one by use, not by rule).
+  defaultDeferredRevenueAccount: {},
+  defaultDeferredExpenseAccount: {},
+  // The taxes of imported goods are owed to the State (333x); the deductible VAT is an asset (133x).
+  importDutyAccount: { rootType: ['liability'] },
+  importExciseAccount: { rootType: ['liability'] },
+  importEnvironmentTaxAccount: { rootType: ['liability'] },
+  importVatAccount: { rootType: ['liability'] },
+  importVatDeductibleAccount: { rootType: ['asset'] },
+  importVatAssetAccount: { rootType: ['asset'] },
+  // company.js (asset accounts): the account's use is its kind; the disposal gain is income and the loss an expense (TT99: 711, 811).
+  accumulatedDepreciationAccount: { accountType: ['accumulatedDepreciation'] },
+  depreciationExpenseAccount: { accountType: ['depreciation'] },
+  capitalWorkInProgressAccount: { accountType: ['capitalWorkInProgress'] },
+  assetReceivedButNotBilled: { accountType: ['assetReceivedButNotBilled'] },
+  disposalGainAccount: { rootType: ['income'] },
+  disposalLossAccount: { rootType: ['expense'] },
+};
+
+/** Where the pickers of the company's links to the masters read their choices, and what they are called. */
+const MASTER_PICKS = {
+  country: {
+    source: 'documents/supplier/options/country',
+    icon: Globe,
+    tone: 'blue',
+    noun: 'country',
+  },
+  defaultLetterHead: {
+    source: 'documents/salesInvoice/options/letterHead',
+    icon: Stamp,
+    tone: 'violet',
+    noun: 'letterHead',
+    // company.js:79-95: the letter head for documents, and the one for reports, are two pickers.
+    query: { letterHeadFor: 'docType' },
+  },
+  defaultLetterHeadReport: {
+    source: 'documents/salesInvoice/options/letterHead',
+    icon: Stamp,
+    tone: 'violet',
+    noun: 'letterHead',
+    query: { letterHeadFor: 'report' },
+  },
+  defaultSellingTerms: {
+    source: 'documents/salesInvoice/options/tcName',
+    icon: ScrollText,
+    tone: 'orange',
+    noun: 'termsAndConditions',
+  },
+  defaultBuyingTerms: {
+    source: 'documents/purchaseInvoice/options/tcName',
+    icon: ScrollText,
+    tone: 'orange',
+    noun: 'termsAndConditions',
+  },
+  defaultFinanceBook: {
+    source: 'documents/journalEntry/options/financeBook',
+    icon: BookMarked,
+    tone: 'teal',
+    noun: 'financeBook',
+  },
+} as const;
+
+type MasterName = keyof typeof MASTER_PICKS;
+
+const CATALOG_PATHS = {
+  account: '/accounting/accounts',
+  costCenter: '/accounting/cost-centers',
+  paymentTermsTemplate: '/accounting/payment-terms-templates',
+} as const;
+
+/** The name of a saved record a link points at: what a reader sees, and what an edited row held before. */
+function useOptionName(source: string, id: string): string {
+  const api = useApiClient();
+  const [found, setFound] = useState<{ id: string; name: string }>();
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    void api
+      .request<{ data: { id: string; name: string }[] }>({
+        path: source,
+        query: { ids: id },
+      })
+      .then(
+        ({ data }) => {
+          if (live && data[0]) setFound({ id, name: data[0].name });
+        },
+        () => undefined,
+      );
+    return () => {
+      live = false;
+    };
+  }, [api, source, id]);
+  return found?.id === id ? found.name : '';
+}
+
+/** The filter in words: the use ("Phải thu") when it has one, else the root ("Chi phí / Doanh thu"). */
+function filterWords(
+  t: (key: string, options?: Record<string, string>) => string,
+  filter: AccountFilter | undefined,
+): { names: string; what: string } | undefined {
+  if (!filter) return undefined;
+  const types = (filter.accountType ?? []).map((key) =>
+    t(`accounting.company.types.${key}`),
+  );
+  const roots = (filter.rootType ?? []).map((key) =>
+    t(`accounting.company.roots.${key}`),
+  );
+  const names = (types.length ? types : roots).join(' / ');
+  return {
+    names,
+    what: t(
+      types.length ? 'accounting.company.byType' : 'accounting.company.byRoot',
+      { names },
+    ),
+  };
+}
+
+/**
+ * One row that picks a record of a catalog: an account, a cost centre or a payment terms template. An empty row says why
+ * when the catalog has nothing for it.
+ */
+function LinkRow({
+  name,
+  form,
+  lookup,
+  filled,
+  onPicked,
+}: {
+  readonly name: string;
+  readonly form: Form;
+  readonly lookup: Lookup;
+  /** The chart load just filled this row (route state from the Sơ đồ tab). */
+  readonly filled: boolean;
+  readonly onPicked?: (name: string, option: CatalogOption | undefined) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const kind = LINK_KINDS[name];
+  const filter = FILTERS[name];
+  const label = companyLabel(t, keyExists(t), name);
+  const chosen = (form.value(name) as string | null) || null;
+  const saved = (form.current?.[name] as string | null | undefined) || null;
+  const controlId = `company-${name}`;
+  const empty = chosen === null && form.canUpdate;
+  const has = useHasChoices(`accounting/options/${kind}`, filter, empty);
+  const path = CATALOG_PATHS[kind];
+  const words = filterWords(t, filter);
+  const picked = chosen ? lookup.get(chosen) : undefined;
+  let note: ReactElement | undefined;
+  if (empty && has === false) {
+    note = (
+      <span data-slot='no-choices'>
+        {kind === 'account'
+          ? t('accounting.company.noChoices', { what: words?.what ?? '' })
+          : kind === 'costCenter'
+            ? t('accounting.company.noCostCenters')
+            : t('accounting.company.noTemplates')}{' '}
+        <Link
+          to={path}
+          data-slot='note-link'
+          className='font-medium underline underline-offset-2'
+        >
+          {kind === 'account'
+            ? t('accounting.company.noChoicesOpen')
+            : kind === 'costCenter'
+              ? t('accounting.company.noCostCentersOpen')
+              : t('accounting.company.noTemplatesOpen')}
+        </Link>
+        {kind === 'account' && words
+          ? ` ${t('accounting.company.noChoicesAfter', { how: words.what })}`
+          : null}
+      </span>
+    );
+  }
+  const hasFilterNote = kind === 'account' && filter;
+  return (
+    <SettingRow
+      id={name}
+      controlId={controlId}
+      label={label}
+      hint={companyHint(t, name)}
+      {...(filled ? { badge: t('accounting.company.justFilled') } : {})}
+      changed={form.changed(name)}
+      previous={
+        optionText(saved ? lookup.get(saved) : undefined) ??
+        (saved ? '' : t('accounting.company.unset'))
+      }
+      error={form.error(name)}
+      {...(note ? { note } : {})}
+      control={
+        form.canUpdate ? (
+          <AccountPicker
+            id={controlId}
+            kind={kind}
+            label={label}
+            value={chosen}
+            invalid={form.error(name) !== undefined}
+            {...(filter ? { filter } : {})}
+            {...(hasFilterNote && words
+              ? {
+                  filterNote: t('accounting.company.filterNote', {
+                    what: words.names,
+                  }),
+                  footerNote: t('accounting.company.footerNote'),
+                }
+              : {})}
+            onChange={(next, option) => {
+              onPicked?.(name, option);
+              form.set(name, next);
+            }}
+          />
+        ) : (
+          <ReadOnlyValue empty={t('accounting.company.unset')}>
+            {picked ? <LinkValue option={picked} /> : undefined}
+          </ReadOnlyValue>
+        )
+      }
+    />
+  );
+}
+
+/** A link to one of the masters: a country, a letter head, terms and conditions or a finance book. */
+function MasterRow({
+  name,
+  form,
+}: {
+  readonly name: MasterName;
+  readonly form: Form;
+}): ReactElement {
+  const { t } = useTranslation();
+  const pick = MASTER_PICKS[name];
+  const label = companyLabel(t, keyExists(t), name);
+  const saved = asText(form.current?.[name]);
+  const savedName = useOptionName(pick.source, saved);
+  return (
+    <SettingRow
+      id={name}
+      controlId={`company-${name}`}
+      label={label}
+      hint={companyHint(t, name)}
+      changed={form.changed(name)}
+      previous={savedName || (saved ? '' : t('accounting.company.unset'))}
+      error={form.error(name)}
+      control={
+        !form.canUpdate ? (
+          <ReadOnlyValue empty={t('accounting.company.unset')}>
+            {savedName || undefined}
+          </ReadOnlyValue>
+        ) : (
+          <CatalogPicker
+            id={`company-${name}`}
+            label={label}
+            noun={
+              name === 'defaultFinanceBook'
+                ? t('accounting.company.financeBookNoun')
+                : t(`catalogs.types.${pick.noun}`).toLocaleLowerCase()
+            }
+            source={pick.source}
+            {...('query' in pick ? { query: pick.query } : {})}
+            invalid={form.error(name) !== undefined}
+            value={(form.value(name) as string | null) || null}
+            icon={pick.icon}
+            tone={pick.tone}
+            clearable={name !== 'country'}
+            onChange={(next) => form.set(name, next ?? '')}
+          />
+        )
+      }
+    />
+  );
+}
+
+function LogoRow({ form }: { readonly form: Form }): ReactElement {
+  const { t } = useTranslation();
+  const [tooBig, setTooBig] = useState(false);
+  const label = companyLabel(t, keyExists(t), 'companyLogo');
+  const picked = asText(form.value('companyLogo'));
+  const change = (file: File | undefined): void => {
+    if (!file) return;
+    if (file.size > LOGO_MAX_BYTES) {
+      form.set('companyLogo', '');
+      setTooBig(true);
+      return;
+    }
+    setTooBig(false);
+    const reader = new FileReader();
+    reader.onload = () =>
+      form.set(
+        'companyLogo',
+        typeof reader.result === 'string' ? reader.result : '',
+      );
+    reader.readAsDataURL(file);
+  };
+  return (
+    <SettingRow
+      id='companyLogo'
+      controlId='company-companyLogo'
+      label={label}
+      hint={companyHint(t, 'companyLogo')}
+      changed={form.changed('companyLogo')}
+      previous={
+        asText(form.current?.companyLogo)
+          ? t('accounting.company.logoSet')
+          : t('accounting.company.unset')
+      }
+      error={
+        tooBig ? t('accounting.company.logoTooBig') : form.error('companyLogo')
+      }
+      control={
+        <div className='flex flex-wrap items-center gap-3'>
+          {picked ? (
+            <img
+              data-slot='company-logo'
+              src={picked}
+              alt={label}
+              className='h-14 max-w-40 rounded-md border border-border bg-background object-contain p-1'
+            />
+          ) : form.canUpdate ? null : (
+            <ReadOnlyValue empty={t('accounting.company.unset')}>
+              {undefined}
+            </ReadOnlyValue>
+          )}
+          {form.canUpdate ? (
+            <>
+              {/* Only the formats a report can draw. */}
+              <input
+                id='company-companyLogo'
+                type='file'
+                accept='image/png,image/jpeg,image/gif'
+                className='sr-only'
+                onChange={(event) => {
+                  change(event.target.files?.[0]);
+                  event.target.value = '';
+                }}
+              />
+              <Button
+                type='button'
+                variant='outline'
+                className='pointer-coarse:min-h-11'
+                onClick={() =>
+                  document.getElementById('company-companyLogo')?.click()
+                }
+              >
+                {t(
+                  picked
+                    ? 'accounting.company.logoChange'
+                    : 'accounting.company.logoPick',
+                )}
+              </Button>
+              {picked ? (
+                <Button
+                  type='button'
+                  variant='ghost'
+                  className='pointer-coarse:min-h-11'
+                  onClick={() => form.set('companyLogo', '')}
+                >
+                  {t('accounting.company.logoRemove')}
+                </Button>
+              ) : null}
+            </>
+          ) : null}
+        </div>
+      }
+    />
+  );
+}
+
+/** "Budget Detail": the role that may go over a budget set to Stop (a Link to Role in company.json). */
+function BudgetRoleRow({ form }: { readonly form: Form }): ReactElement {
+  const { t } = useTranslation();
+  const name = 'exceptionBudgetApproverRole';
+  const label = companyLabel(t, keyExists(t), name);
+  const roles = useRoles().data?.data;
+  const title = useTitle();
+  const saved = asText(form.current?.[name]);
+  const found = roles?.find((role) => role.key === saved);
+  const savedName = found ? title(found.title, found.key) : saved;
+  return (
+    <SettingRow
+      id={name}
+      controlId={`company-${name}`}
+      label={label}
+      hint={companyHint(t, name)}
+      changed={form.changed(name)}
+      previous={savedName || t('accounting.company.unset')}
+      error={form.error(name)}
+      control={
+        form.canUpdate ? (
+          <RoleField
+            id={`company-${name}`}
+            label={label}
+            value={asText(form.value(name))}
+            onChange={(next) => form.set(name, next)}
+          />
+        ) : (
+          <ReadOnlyValue empty={t('accounting.company.unset')}>
+            {savedName || undefined}
+          </ReadOnlyValue>
+        )
+      }
+    />
+  );
+}
+
+/**
+ * The renderer of the company's rows for one page. `fields` are the ones the page shows, so the accounts and cost centres
+ * they hold are named in one read of each kind.
+ */
+export function useCompanyRows(
+  form: Form,
+  {
+    fields,
+    filled = [],
+    onPicked,
+  }: {
+    readonly fields: readonly string[];
+    readonly filled?: readonly string[];
+    readonly onPicked?: (
+      name: string,
+      option: CatalogOption | undefined,
+    ) => void;
+  },
+): (name: string) => ReactElement {
+  const { t, i18n } = useTranslation();
+  const exists = keyExists(t);
+  const { current, canUpdate } = form;
+
+  // The saved records, to name what a row held before it was edited and to show them to a reader.
+  const idsOf = (kind: string): string[] =>
+    fields.flatMap((name) => {
+      const id = current?.[name];
+      return LINK_KINDS[name] === kind && typeof id === 'string' && id
+        ? [id]
+        : [];
+    });
+  const accounts = useOptionLookup('account', idsOf('account'));
+  const centers = useOptionLookup('costCenter', idsOf('costCenter'));
+  const templates = useOptionLookup(
+    'paymentTermsTemplate',
+    idsOf('paymentTermsTemplate'),
+  );
+
+  const label = (name: string) => companyLabel(t, exists, name);
+  const unset = () => t('accounting.company.unset');
+  const savedText = (name: string): string => asText(current?.[name]);
+
+  return (name: string): ReactElement => {
+    if (name in MASTER_PICKS)
+      return <MasterRow key={name} name={name as MasterName} form={form} />;
+    if (name === 'companyLogo') return <LogoRow key={name} form={form} />;
+    if (name === 'exceptionBudgetApproverRole')
+      return <BudgetRoleRow key={name} form={form} />;
+    if (
+      name === 'companyName' ||
+      name === 'taxId' ||
+      name === 'address' ||
+      name === 'phoneNo' ||
+      name === 'email' ||
+      name === 'website'
+    )
+      return (
+        <SettingRow
+          key={name}
+          id={name}
+          controlId={`company-${name}`}
+          label={label(name)}
+          hint={companyHint(t, name)}
+          changed={form.changed(name)}
+          previous={savedText(name) || unset()}
+          error={form.error(name)}
+          control={
+            canUpdate ? (
+              <TextInput
+                id={`company-${name}`}
+                value={asText(form.value(name))}
+                invalid={form.error(name) !== undefined}
+                onChange={(next) => form.set(name, next)}
+              />
+            ) : (
+              <ReadOnlyValue empty={unset()}>
+                {savedText(name) || undefined}
+              </ReadOnlyValue>
+            )
+          }
+        />
+      );
+    if (name === 'defaultCurrency')
+      return (
+        <SettingRow
+          key={name}
+          id={name}
+          label={label(name)}
+          hint={companyHint(t, name)}
+          control={
+            <span
+              data-slot='currency-value'
+              className='flex min-h-8 items-center gap-2 rounded-lg border border-input bg-muted/60 px-2.5 text-sm pointer-coarse:min-h-11'
+            >
+              <b className='rounded-sm bg-background px-1.5 py-0.5 text-xs font-semibold'>
+                {savedText('defaultCurrency') || t('accounting.company.unit')}
+              </b>
+              <span className='min-w-0 flex-1'>
+                {t('accounting.company.currencyName')}
+              </span>
+              <Lock aria-hidden className='size-3.5 text-muted-foreground' />
+            </span>
+          }
+        />
+      );
+    if (name === 'creditLimit') {
+      const raw = savedText(name);
+      const shown = raw
+        ? `${Number(raw).toLocaleString(i18n.language)} ${t('accounting.company.unit')}`
+        : undefined;
+      return (
+        <SettingRow
+          key={name}
+          id={name}
+          controlId={`company-${name}`}
+          label={label(name)}
+          hint={companyHint(t, name)}
+          changed={form.changed(name)}
+          previous={shown ?? unset()}
+          error={form.error(name)}
+          control={
+            canUpdate ? (
+              <MoneyField
+                id={`company-${name}`}
+                label={label(name)}
+                value={asText(form.value(name))}
+                invalid={form.error(name) !== undefined}
+                onChange={(next) => form.set(name, next)}
+              />
+            ) : (
+              <ReadOnlyValue empty={unset()}>{shown}</ReadOnlyValue>
+            )
+          }
+        />
+      );
+    }
+    if (name === 'autoExchangeRateRevaluation' || name === 'submitErrJv')
+      return (
+        <SwitchSettingRow
+          key={name}
+          id={name}
+          controlId={`company-${name}`}
+          label={label(name)}
+          hint={companyHint(t, name)}
+          checked={form.value(name) === true}
+          readOnly={!canUpdate}
+          changed={form.changed(name)}
+          previous={
+            current?.[name] === true
+              ? t('settingsForm.yes')
+              : t('settingsForm.no')
+          }
+          error={form.error(name)}
+          onChange={(next) => form.set(name, next)}
+        />
+      );
+    if (name === 'reconciliationTakesEffectOn' || name === 'autoErrFrequency') {
+      const options =
+        name === 'autoErrFrequency'
+          ? FREQUENCIES.map((option) => ({
+              value: option,
+              label: t(`accounting.company.frequency.${option}`),
+            }))
+          : RECONCILIATION.map((option) => ({
+              value: option,
+              label: t(`accounting.company.reconciliation.${option}`),
+            }));
+      const was = options.find(
+        (option) => option.value === savedText(name),
+      )?.label;
+      return (
+        <SettingRow
+          key={name}
+          id={name}
+          controlId={`company-${name}`}
+          label={label(name)}
+          hint={companyHint(t, name)}
+          changed={form.changed(name)}
+          previous={was ?? unset()}
+          error={form.error(name)}
+          control={
+            canUpdate ? (
+              <ChoiceField
+                id={`company-${name}`}
+                label={label(name)}
+                value={asText(form.value(name))}
+                options={options}
+                onChange={(next) => form.set(name, next)}
+              />
+            ) : (
+              <ReadOnlyValue empty={unset()}>{was}</ReadOnlyValue>
+            )
+          }
+        />
+      );
+    }
+    return (
+      <LinkRow
+        key={name}
+        name={name}
+        form={form}
+        lookup={
+          LINK_KINDS[name] === 'account'
+            ? accounts
+            : LINK_KINDS[name] === 'costCenter'
+              ? centers
+              : templates
+        }
+        filled={filled.includes(name)}
+        {...(onPicked ? { onPicked } : {})}
+      />
+    );
+  };
+}

@@ -173,7 +173,6 @@ export const print = {
     RUN_NOT_FOUND: 'Không tìm thấy lượt in này.',
     RUN_NOT_READY: 'Bản in chưa xong.',
     REPORT_TOO_LARGE: 'Báo cáo quá lớn để in ngay, đang chuyển sang chạy nền.',
-    INVALID_SETTING: 'Giá trị nhập quá dài.',
   },
   permissions: {
     section: 'Mẫu in',
@@ -189,15 +188,13 @@ export const print = {
       'Mẫu Word, Excel cho chứng từ và báo cáo, xem trước và đặt mặc định.',
     templatesTab: 'Mẫu in',
     tagsTab: 'Thẻ dữ liệu',
-    settingsTab: 'Tiêu đề',
     logTab: 'Nhật ký',
     templatesDescription:
       'Mỗi loại chứng từ hoặc báo cáo có thể có nhiều mẫu. Mẫu mặc định được chọn sẵn khi in.',
     tagsDescription:
       'Các thẻ viết trong tệp Word hoặc Excel, hệ thống thay bằng dữ liệu khi in.',
-    settingsDescription: 'Các dòng in dưới tên công ty ở đầu bản in.',
     logDescription:
-      'Thay đổi mẫu in, tiêu đề và các lần in báo cáo. Lần in chứng từ nằm ở Nhật ký của chứng từ đó.',
+      'Thay đổi mẫu in và các lần in báo cáo. Lần in chứng từ nằm ở Nhật ký của chứng từ đó.',
     defaultLanguage: {
       title: 'Ngôn ngữ in mặc định',
       none: 'Theo ngôn ngữ của người in',
@@ -301,16 +298,6 @@ export const print = {
         boolean: 'Có hoặc không',
         choice: 'Lựa chọn',
       },
-    },
-    settings: {
-      saved: 'Đã lưu tiêu đề',
-      company:
-        'Tên công ty và mã số thuế lấy từ Cài đặt kế toán: {{name}}, mã số thuế {{taxId}}.',
-      noCompany: 'Chưa có thông tin công ty. Hãy nhập ở Cài đặt kế toán.',
-      address: 'Địa chỉ',
-      phone: 'Điện thoại',
-      email: 'Email',
-      save: 'Lưu',
     },
     log: {
       empty: 'Chưa có thay đổi nào.',

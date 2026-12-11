@@ -1367,104 +1367,6 @@ export class PrintService {
     };
   }
 
-  // ---------------------------------------------------------- settings
-
-  async settings(actor: PrintActor): Promise<{
-    address: string;
-    phone: string;
-    email: string;
-    company: {
-      name: string;
-      taxId: string;
-      phone: string;
-      email: string;
-      website: string;
-    };
-  }> {
-    await this.require(actor, 'manage');
-    return this.settingsNow();
-  }
-
-  private async settingsNow() {
-    const row = await this.connection()
-      .query.selectFrom('printSettings')
-      .selectAll()
-      .where('id', '=', 'main')
-      .executeTakeFirst<TemplateRow>();
-    const company: Record<string, unknown> = await readCompanyRow(
-      this.connection(),
-    ).catch(() => ({}));
-    return {
-      address: text(row?.address),
-      phone: text(row?.phone),
-      email: text(row?.email),
-      company: {
-        name: text(company.companyName),
-        taxId: text(company.taxId),
-        phone: text(company.phoneNo),
-        email: text(company.email),
-        website: text(company.website),
-      },
-    };
-  }
-
-  async updateSettings(
-    actor: PrintActor,
-    patch: { address?: string; phone?: string; email?: string },
-    receipt?: OperationReceipt,
-  ) {
-    await this.require(actor, 'manage');
-    const call = receiptCall(receipt, {
-      operation: 'print.settingsUpdate',
-      input: patch,
-    });
-    if (await replayReceipt(this.connection(), call)) return this.settingsNow();
-    const before = await this.settingsNow();
-    const next = {
-      address: (patch.address ?? before.address).trim(),
-      phone: (patch.phone ?? before.phone).trim(),
-      email: (patch.email ?? before.email).trim(),
-    };
-    if (
-      next.address.length > 500 ||
-      next.phone.length > 64 ||
-      next.email.length > 255
-    )
-      throw new PrintError('INVALID_SETTING', 'A value is too long.');
-    const fields: Record<string, { from: unknown; to: unknown }> = {};
-    for (const key of ['address', 'phone', 'email'] as const)
-      if (before[key] !== next[key])
-        fields[key] = { from: before[key], to: next[key] };
-    await this.as(actor, () =>
-      transactionUnder(this.connection(), call, async (tx) => {
-        const values = {
-          ...next,
-          updatedById: actor.userId,
-          updatedAt: new Date(),
-        };
-        const updated = await tx.query
-          .updateTable('printSettings')
-          .set(values)
-          .where('id', '=', 'main')
-          .execute();
-        if (!updated.updatedCount)
-          await tx.query
-            .insertInto('printSettings')
-            .values({ id: 'main', ...values })
-            .execute();
-        if (Object.keys(fields).length)
-          await this.deps.audit()?.record(tx, {
-            category: 'admin',
-            action: 'print.settingsUpdate',
-            objectType: 'print.settings',
-            objectId: 'main',
-            changes: { fields },
-          });
-      }),
-    );
-    return this.settingsNow();
-  }
-
   // ---------------------------------------------------------- printing
 
   /** The lines every print has: the company, the header switch, who printed and when. */
@@ -1472,20 +1374,19 @@ export class PrintService {
     actor: PrintActor,
     letterhead: boolean,
   ): Promise<Record<string, unknown>> {
-    const settings = await this.settingsNow();
     const now = new Date();
     const parts = dateParts(now);
-    const company = letterhead
-      ? {
-          name: settings.company.name,
-          taxId: settings.company.taxId,
-          address: settings.address,
-          // The print settings' own phone and email win; the company's details (company.json) are the fallback.
-          phone: settings.phone || settings.company.phone,
-          email: settings.email || settings.company.email,
-          website: settings.company.website,
-        }
-      : { name: '', taxId: '', address: '', phone: '', email: '', website: '' };
+    const record: Record<string, unknown> = letterhead
+      ? await readCompanyRow(this.connection()).catch(() => ({}))
+      : {};
+    const company = {
+      name: text(record.companyName),
+      taxId: text(record.taxId),
+      address: text(record.address),
+      phone: text(record.phoneNo),
+      email: text(record.email),
+      website: text(record.website),
+    };
     return {
       company,
       letterhead,

@@ -141,7 +141,8 @@ groups (rearranged the same day, at the owner's order), built by `settingsGroups
 - The rail's gear panel, the tablet drawer and the phone sheet use the same five groups.
 - Công ty is the `accountingCompany` tab of the accounting settings. A link from System settings carries
   `openState('settings')` (`linkState` for a menu item), so the rail's gear, this column and the breadcrumb stay; its
-  other tabs keep them. Opened from Kế toán it stays in Kế toán.
+  other tabs keep them. Opened from Kế toán it stays in Kế toán. "Tài khoản mặc định" (`accountingDefaultAccounts`) is
+  the tab after it and is listed only in Kế toán › Thiết lập, not in System settings.
 - The selected row is the page whose route subtree the URL matches, else the page whose path the URL lies under.
 - The page (`pages/settings/settings-home.tsx`) is for finding a setting and fits 1440 by 900 without scrolling: a
   search box ("/" focuses it; nothing focuses it by itself) and the five groups as full-width bands of 48px rows, four

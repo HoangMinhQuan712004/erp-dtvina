@@ -20,7 +20,7 @@ export const errors = {
   ACCOUNTING_FX_GAIN_LOSS_CALLER:
     'Không có người để lập phiếu chênh lệch tỷ giá.',
   ACCOUNTING_FX_GAIN_LOSS_ACCOUNT:
-    'Hãy đặt tài khoản lãi và lỗ tỷ giá của công ty trước.',
+    'Hãy chọn tài khoản lãi và lỗ tỷ giá ở Tài khoản mặc định trước.',
   ACCOUNTING_FX_SOURCE_INVALID: 'Nguồn tỷ giá chưa được cài đúng.',
   ACCOUNTING_FX_ACCESS_KEY: 'Nguồn tỷ giá này cần khoá truy cập.',
   ACCOUNTING_FX_SOURCE_FAILED: 'Nguồn tỷ giá không trả về tỷ giá.',
@@ -41,7 +41,7 @@ export const errors = {
   ACCOUNTING_ERR_REVERSE_DRAFT:
     'Lần đánh giá lại này đã có phiếu đảo đang ở trạng thái nháp. Hãy duyệt hoặc xoá phiếu đó trước.',
   ACCOUNTING_ERR_UNREALIZED_ACCOUNT:
-    'Hãy đặt tài khoản lãi lỗ tỷ giá chưa thực hiện của công ty trước.',
+    'Hãy chọn tài khoản lãi lỗ tỷ giá chưa thực hiện ở Tài khoản mặc định trước.',
   ACCOUNTING_ERR_NOT_APPROVED: 'Hãy duyệt phiếu đánh giá lại trước.',
   ACCOUNTING_BG_PARTY_REQUIRED: 'Chọn khách hàng hoặc nhà cung cấp.',
   ACCOUNTING_BG_NUMBER_REQUIRED: 'Nhập số thư bảo lãnh trước khi duyệt.',

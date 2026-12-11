@@ -66,6 +66,6 @@ export const errors = {
   ACCOUNTING_PI_CUSTOMS_RATE_REQUIRED: '请输入海关汇率。',
   ACCOUNTING_PI_IMPORT_RECEIPT_REQUIRED: '填写缴税日期时必须填写缴款书号。',
   ACCOUNTING_PI_IMPORT_ACCOUNT_REQUIRED:
-    '公司未设置进口环节税科目。请在公司默认科目中设置。',
+    '没有进口环节税科目。请在“默认科目”中选择。',
   ACCOUNTING_PI_NOT_IMPORT: '只有进口货物发票才能填写缴税日期和缴款书号。',
 };

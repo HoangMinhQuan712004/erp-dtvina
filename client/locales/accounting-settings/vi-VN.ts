@@ -1,85 +1,71 @@
 /**
- * The words of the rebuilt Công ty and Thiết lập tabs of System settings › Kế toán (docs/design/accounting-ui.md): the
+ * The words of the Công ty, Tài khoản mặc định and Thiết lập tabs of System settings › Kế toán (docs/design/accounting-ui.md): the
  * groups, the hints under the rows, the plain-words "Giải thích" of every row and the keywords of the settings search.
  * Spread into `accounting.company`, `accounting.settings` and `accounting` of `vi-VN.ts`.
  */
 
 export const company = {
   groups: {
+    general: {
+      title: 'Thông tin chung',
+      short: 'Thông tin chung',
+      description: 'Tên, mã số thuế và địa chỉ in trên chứng từ.',
+    },
+    contact: {
+      title: 'Liên hệ',
+      short: 'Liên hệ',
+      description: 'Cách liên hệ với công ty, in cùng địa chỉ trên bản in.',
+    },
+    print: {
+      title: 'Bản in',
+      short: 'Bản in',
+      description: 'Biểu trưng và đầu thư dùng khi in.',
+    },
+    credit: {
+      title: 'Công nợ',
+      short: 'Công nợ',
+      description: 'Tài khoản ghi tiền khách còn nợ và tiền còn nợ người bán.',
+    },
+    income: {
+      title: 'Doanh thu và chi phí',
+      short: 'Doanh thu và chi phí',
+      description: 'Dùng khi mặt hàng và nhóm hàng không chọn tài khoản riêng.',
+    },
+    money: {
+      title: 'Tiền',
+      short: 'Tiền',
+      description: 'Tài khoản điền sẵn khi lập phiếu thu, phiếu chi.',
+    },
+    rounding: {
+      title: 'Làm tròn',
+      short: 'Làm tròn',
+      description: 'Nơi ghi vài đồng lệch do làm tròn.',
+    },
+    foreign: {
+      title: 'Ngoại tệ',
+      short: 'Ngoại tệ',
+      description: 'Nơi ghi lãi, lỗ khi tỷ giá thay đổi.',
+    },
     importTax: {
       title: 'Thuế hàng nhập khẩu',
       short: 'Thuế nhập khẩu',
-      description:
-        'Tài khoản ghi thuế khâu nhập khẩu trên hoá đơn mua hàng nhập khẩu.',
+      description: 'Tài khoản ghi thuế trên hoá đơn mua hàng nhập khẩu.',
     },
     deferred: {
       title: 'Phân bổ nhiều kỳ',
       short: 'Phân bổ nhiều kỳ',
       description:
-        'Tài khoản chờ phân bổ khi mặt hàng và nhóm hàng không đặt tài khoản riêng.',
+        'Dùng khi mặt hàng và nhóm hàng không chọn tài khoản chờ phân bổ riêng.',
     },
     assets: {
       title: 'Tài sản cố định',
       short: 'Tài sản cố định',
-      description:
-        'Tài khoản khấu hao, thanh lý và xây dựng cơ bản dở dang của tài sản cố định.',
-    },
-    budget: {
-      title: 'Ngân sách',
-      short: 'Ngân sách',
-      description: 'Vai trò được duyệt chứng từ làm vượt ngân sách.',
-    },
-    foreign: {
-      title: 'Ngoại tệ',
-      short: 'Ngoại tệ',
-      description:
-        'Tài khoản ghi lãi lỗ tỷ giá, đánh giá lại tự động và sổ tài chính mặc định.',
-    },
-    general: {
-      title: 'Thông tin chung',
-      short: 'Thông tin chung',
-      description:
-        'Tên và mã số thuế in trên chứng từ; tiền tệ và trung tâm chi phí mặc định.',
-    },
-    contact: {
-      title: 'Liên hệ và đăng ký',
-      short: 'Liên hệ',
-      description:
-        'Điện thoại, email, trang web và thông tin đăng ký của công ty.',
-    },
-    credit: {
-      title: 'Công nợ',
-      short: 'Công nợ',
-      description:
-        'Tài khoản và hạn mức dùng khi khách hàng, nhà cung cấp không có cài đặt riêng.',
-    },
-    income: {
-      title: 'Doanh thu và chi phí',
-      short: 'Doanh thu và chi phí',
-      description:
-        'Tài khoản mặc định khi mặt hàng, nhóm hàng không đặt tài khoản riêng.',
-    },
-    money: {
-      title: 'Tiền',
-      short: 'Tiền',
-      description:
-        'Tài khoản điền sẵn ở chứng từ thanh toán và phiếu thu, chi.',
-    },
-    rounding: {
-      title: 'Làm tròn',
-      short: 'Làm tròn',
-      description:
-        'Nơi ghi phần lẻ khi tổng Nợ và tổng Có lệch vài đồng vì làm tròn.',
-    },
-    advance: {
-      title: 'Trả trước và đối trừ',
-      short: 'Trả trước, đối trừ',
-      description:
-        'Cách ghi tiền khách trả trước, tiền trả trước cho người bán và ngày ghép tiền vào hoá đơn.',
+      description: 'Tài khoản dùng khi mua, khấu hao và thanh lý tài sản.',
     },
   },
   /** The label of a row: the field's name without the word "mặc định" every row would repeat. */
   labels: {
+    address: 'Địa chỉ',
     importDutyAccount: 'Tài khoản thuế nhập khẩu',
     importExciseAccount: 'Tài khoản thuế tiêu thụ đặc biệt',
     importEnvironmentTaxAccount: 'Tài khoản thuế bảo vệ môi trường',
@@ -114,90 +100,85 @@ export const company = {
     defaultDiscountAccount: 'Tài khoản chiết khấu thanh toán',
     defaultCashAccount: 'Tài khoản tiền mặt',
     defaultBankAccount: 'Tài khoản tiền gửi ngân hàng',
-    defaultAdvanceReceivedAccount: 'Tài khoản người mua trả tiền trước',
-    defaultAdvancePaidAccount: 'Tài khoản trả trước cho người bán',
   },
   hints: {
-    importDutyAccount: 'Số hiệu thường dùng: 3333.',
-    importExciseAccount: 'Số hiệu thường dùng: 3332.',
-    importEnvironmentTaxAccount: 'Số hiệu thường dùng: 33381.',
-    importVatAccount: 'Số hiệu thường dùng: 33312.',
-    importVatDeductibleAccount: 'Số hiệu thường dùng: 1331.',
-    importVatAssetAccount: 'Số hiệu thường dùng: 1332.',
+    companyName: 'In trên mọi chứng từ.',
+    taxId: 'In trên hoá đơn và báo cáo thuế.',
+    address: 'In dưới tên công ty ở đầu bản in.',
+    country: 'Quốc gia công ty đăng ký.',
+    defaultCurrency:
+      'Tiền ghi sổ. Chứng từ bằng tiền khác được quy đổi về tiền này.',
+    phoneNo: 'Số điện thoại in trên bản in.',
+    email: 'Email in trên bản in.',
+    website: 'Trang web in trên bản in.',
+    companyLogo:
+      'In ở đầu báo cáo khi đầu thư của báo cáo không có ảnh. Ảnh PNG, JPEG hoặc GIF, tối đa 300 KB.',
+    defaultLetterHead: 'Hoá đơn mới lấy đầu thư này.',
+    defaultLetterHeadReport: 'Báo cáo in ra mang đầu thư này.',
+    defaultReceivableAccount: 'Hoá đơn bán ghi nợ khách vào tài khoản này.',
+    defaultPayableAccount: 'Hoá đơn mua ghi nợ người bán vào tài khoản này.',
+    defaultIncomeAccount: 'Hoá đơn bán ghi doanh thu vào tài khoản này.',
+    defaultExpenseAccount:
+      'Dòng hàng trên hoá đơn mua ghi chi phí vào tài khoản này.',
+    defaultDiscountAccount: 'Khoản giảm cho khách trả tiền sớm ghi vào đây.',
+    writeOffAccount:
+      'Phần tiền lẻ còn thiếu khi thu, trả. Nợ khó đòi thì lập dự phòng rồi xoá bằng bút toán.',
+    bankChargesAccount: 'Phí ngân hàng trừ khi chuyển tiền ghi vào đây.',
+    costCenter:
+      'Chứng từ không chọn trung tâm chi phí thì tính cho trung tâm này.',
+    defaultCashAccount: 'Phiếu thu, chi bằng tiền mặt điền sẵn tài khoản này.',
+    defaultBankAccount: 'Phiếu thu, chi qua ngân hàng điền sẵn tài khoản này.',
+    roundOffAccount: 'Vài đồng lệch giữa tổng Nợ và tổng Có được ghi vào đây.',
+    roundOffCostCenter: 'Trung tâm chi phí chịu phần lệch do làm tròn.',
+    roundOffForOpening:
+      'Phần lệch do làm tròn khi nhập số dư đầu kỳ ghi vào đây.',
+    exchangeGainAccount: 'Thu, trả ngoại tệ mà có lãi tỷ giá thì ghi vào đây.',
+    exchangeLossAccount: 'Thu, trả ngoại tệ mà bị lỗ tỷ giá thì ghi vào đây.',
+    unrealizedExchangeGainLossAccount:
+      'Đánh giá lại số dư ngoại tệ cuối kỳ ghi phần chênh lệch vào đây.',
+    importDutyAccount:
+      'Hoá đơn mua hàng nhập khẩu ghi thuế nhập khẩu phải nộp vào đây.',
+    importExciseAccount:
+      'Hoá đơn mua hàng nhập khẩu ghi thuế tiêu thụ đặc biệt phải nộp vào đây.',
+    importEnvironmentTaxAccount:
+      'Hoá đơn mua hàng nhập khẩu ghi thuế bảo vệ môi trường phải nộp vào đây.',
+    importVatAccount:
+      'Hoá đơn mua hàng nhập khẩu ghi thuế GTGT phải nộp vào đây.',
+    importVatDeductibleAccount:
+      'Thuế GTGT hàng nhập khẩu được khấu trừ ghi vào đây.',
+    importVatAssetAccount:
+      'Dùng thay ô trên khi hàng nhập khẩu là tài sản cố định.',
     defaultDeferredRevenueAccount:
-      'Giữ tiền đã thu trước cho dịch vụ chưa cung cấp, tới khi được phân bổ vào doanh thu.',
+      'Tiền thu trước của dịch vụ nằm ở đây, rồi tính dần vào doanh thu.',
     defaultDeferredExpenseAccount:
-      'Giữ tiền đã trả trước cho dịch vụ chưa dùng, tới khi được phân bổ vào chi phí.',
+      'Tiền trả trước cho dịch vụ nằm ở đây, rồi tính dần vào chi phí.',
     accumulatedDepreciationAccount:
-      'Nhóm tài sản không đặt riêng thì lấy tài khoản này (214).',
+      'Khấu hao cộng dồn vào đây khi nhóm tài sản không chọn tài khoản riêng.',
     depreciationExpenseAccount:
-      'Nhóm tài sản không đặt riêng thì lấy tài khoản này (6274, 6414…).',
+      'Chi phí khấu hao hằng tháng ghi vào đây khi nhóm tài sản không chọn riêng.',
     depreciationCostCenter:
-      'Trung tâm chi phí chịu khấu hao khi thẻ tài sản không đặt riêng.',
+      'Trung tâm chi phí chịu khấu hao khi thẻ tài sản không chọn riêng.',
     capitalWorkInProgressAccount:
-      'Giữ chi phí xây dựng, lắp đặt tài sản chưa đưa vào dùng (241).',
-    assetReceivedButNotBilled:
-      'Giữ giá trị tài sản đã nhận mà hoá đơn chưa về.',
-    disposalGainAccount: 'Ghi phần thu về khi thanh lý, nhượng bán tài sản.',
+      'Chi phí xây dựng, lắp đặt nằm ở đây tới khi tài sản được đưa vào dùng.',
+    assetReceivedButNotBilled: 'Dùng khi đã nhận tài sản mà hoá đơn chưa về.',
+    disposalGainAccount: 'Tiền bán, thanh lý tài sản ghi thu nhập vào đây.',
     disposalLossAccount:
-      'Ghi giá trị còn lại của tài sản khi thanh lý, nhượng bán.',
+      'Giá trị còn lại của tài sản bán hoặc thanh lý ghi chi phí vào đây.',
+    creditLimit:
+      'Dùng khi khách chưa có hạn mức riêng. Để trống là không giới hạn.',
+    paymentTerms: 'Lịch trả tiền mặc định của hoá đơn.',
     exceptionBudgetApproverRole:
       'Người giữ vai trò này vẫn duyệt được chứng từ làm vượt ngân sách đặt "Dừng"; họ chỉ nhận cảnh báo.',
-    exchangeGainAccount:
-      'Gốc Doanh thu hoặc Chi phí. Ghi lãi khi thu, trả tiền ở tỷ giá khác tỷ giá hoá đơn.',
-    exchangeLossAccount:
-      'Gốc Doanh thu hoặc Chi phí. Ghi lỗ khi thu, trả tiền ở tỷ giá khác tỷ giá hoá đơn.',
-    unrealizedExchangeGainLossAccount:
-      'Gốc Doanh thu hoặc Chi phí. Ghi chênh lệch khi đánh giá lại số dư cuối kỳ.',
-    defaultFinanceBook: 'Báo cáo chọn sổ này khi người xem chưa chọn sổ nào.',
+    reconciliationTakesEffectOn: 'Ngày ghi bút toán khi ghép tiền vào hoá đơn.',
     autoExchangeRateRevaluation:
       'Cuối mỗi kỳ hệ thống tự lập phiếu đánh giá lại các số dư ngoại tệ.',
     autoErrFrequency: 'Chu kỳ của lần tự lập: hằng ngày, tuần hoặc tháng.',
     submitErrJv:
       'Bật thì phiếu kế toán của lần đánh giá lại tự lập được duyệt luôn.',
-    companyName: 'In trên mọi chứng từ.',
-    taxId: 'In trên hoá đơn và báo cáo thuế.',
-    country: 'Chọn quốc gia của công ty.',
-    defaultLetterHead: 'Hoá đơn mới lấy đầu thư này.',
-    defaultLetterHeadReport: 'Báo cáo in ra mang đầu thư này.',
+    defaultFinanceBook: 'Báo cáo chọn sổ này khi người xem chưa chọn sổ nào.',
     defaultSellingTerms: 'Hoá đơn bán mới lấy điều khoản này.',
     defaultBuyingTerms: 'Hoá đơn mua mới lấy điều khoản này.',
-    dateOfEstablishment: 'Ngày công ty được thành lập.',
-    phoneNo: 'Số điện thoại của công ty.',
-    email: 'Địa chỉ email của công ty.',
-    website: 'Địa chỉ trang web của công ty.',
-    registrationDetails: 'Số giấy đăng ký kinh doanh, ngày cấp, nơi cấp.',
-    companyDescription: 'Vài dòng giới thiệu về công ty.',
-    companyLogo: 'Ảnh PNG, JPEG, WebP hoặc GIF, tối đa 300 KB.',
-    reportingCurrency:
-      'Luôn bằng tiền tệ của công ty; hệ thống tự đặt khi lưu.',
-    defaultCurrency:
-      'Tiền tệ ghi sổ. Chứng từ bằng tiền khác được quy đổi về tiền này.',
-    costCenter: 'Dùng khi chứng từ không chọn trung tâm chi phí.',
-    defaultReceivableAccount: 'Tài khoản chi tiết loại Phải thu, gốc Tài sản.',
-    defaultPayableAccount: 'Tài khoản chi tiết loại Phải trả, gốc Nợ phải trả.',
-    creditLimit:
-      'Dùng khi khách chưa có hạn mức riêng. Để trống là không giới hạn.',
-    paymentTerms: 'Lịch trả tiền mặc định của hoá đơn.',
-    defaultIncomeAccount: 'Tài khoản chi tiết gốc Doanh thu.',
-    defaultExpenseAccount: 'Tài khoản chi tiết gốc Chi phí.',
-    defaultDiscountAccount: 'Gốc Chi phí. Khoản giảm khi khách trả sớm.',
-    writeOffAccount: 'Gốc Chi phí. Ghi phần nợ không đòi được.',
-    bankChargesAccount: 'Gốc Chi phí. Phí ngân hàng thu khi chuyển tiền.',
-    defaultCashAccount: 'Tài khoản chi tiết loại Tiền mặt.',
-    defaultBankAccount: 'Tài khoản chi tiết loại Ngân hàng.',
-    roundOffAccount: 'Gốc Doanh thu hoặc Chi phí.',
-    roundOffCostCenter: 'Trung tâm chi phí chịu phần làm tròn.',
-    roundOffForOpening: 'Loại Làm tròn đầu kỳ, gốc Nợ phải trả.',
-    bookAdvancePaymentsInSeparatePartyAccount:
-      'Bật thì tiền trả trước không trừ thẳng vào phải thu, phải trả mà nằm ở tài khoản riêng tới khi đối trừ.',
-    defaultAdvanceReceivedAccount: 'Loại Phải thu, gốc Nợ phải trả.',
-    defaultAdvancePaidAccount: 'Loại Phải trả, gốc Tài sản.',
-    reconcileOnAdvancePaymentDate:
-      'Đối trừ theo ngày trả trước, không theo ngày hoá đơn.',
-    reconciliationTakesEffectOn: 'Ngày ghi bút toán khi ghép tiền vào hoá đơn.',
   },
-  revealAdvance: 'Hiện vì đang bật “Ghi tiền trả trước vào tài khoản riêng”.',
   currencyName: 'Đồng Việt Nam',
   logoTooBig: 'Ảnh quá lớn, tối đa 300 KB.',
   logoSet: 'Đã có biểu trưng',
@@ -244,34 +225,40 @@ export const company = {
   /** What the row says when the viewer may read but not change. */
   justFilled: 'Vừa điền',
   unset: 'Chưa đặt',
-  footerIndex:
-    '{{count}} ô. Ngày khoá sổ ở tab Khoá sổ, mẫu sơ đồ ở tab Sơ đồ tài khoản.',
+};
+
+/** Kế toán, Tài khoản mặc định (docs/design/thiet-lap-cong-ty.md, 2). */
+export const defaultAccounts = {
+  tab: 'Tài khoản mặc định',
+  footerIndex: '{{count}} ô. Chứng từ đã ghi sổ giữ nguyên.',
 };
 
 export const settings = {
   groupDescriptions: {
+    budget: 'Ai được duyệt chứng từ làm vượt ngân sách.',
+    reports: 'Sổ tài chính mặc định, cách ghi sổ cái và cách đọc báo cáo.',
+    currency: 'Tỷ giá cũ, lãi lỗ tỷ giá và đánh giá lại cuối kỳ.',
+    reconcile: 'Ngày ghi khi đối trừ và đối trừ tự động trong nền.',
+    credit: 'Hạn mức công nợ, điều khoản thanh toán và ai được vượt hạn mức.',
     paymentRequest: 'Điều gì xảy ra khi tạo yêu cầu thanh toán từ hoá đơn.',
     deferred: 'Cách ghi tự động doanh thu, chi phí trả trước vào từng kỳ.',
     assets:
       'Cách chạy việc tính khấu hao hằng tháng và người được báo khi việc lỗi.',
-    currency: 'Tỷ giá cũ và ngày ghi lãi lỗ tỷ giá.',
     subscription:
       'Khi nào thuê bao bị coi là chưa trả và cách tính tiền khi đổi gói giữa kỳ.',
     bank: 'Khớp giao dịch ngân hàng với chứng từ trong sổ: khớp đối tác, quy tắc và chuyển khoản.',
     invoicing: 'Kiểm tra khi lập, huỷ hoá đơn và khi ghi sổ.',
     taxes: 'Thuế được thêm vào chứng từ thế nào và làm tròn ra sao.',
-    credit: 'Ai được vượt hạn mức công nợ và có chặn khách nợ quá hạn không.',
-    reports: 'Cách ghi sổ cái và cách đọc báo cáo.',
-    reconcile: 'Tự đối trừ thanh toán và hoá đơn trong nền.',
   },
   groupShort: {
+    budget: 'Ngân sách',
+    reconcile: 'Đối trừ',
     paymentRequest: 'Yêu cầu thanh toán',
     deferred: 'Phân bổ nhiều kỳ',
     assets: 'Tài sản cố định',
     currency: 'Ngoại tệ',
     subscription: 'Thuê bao',
     bank: 'Đối chiếu ngân hàng',
-    reconcile: 'Đối trừ tự động',
     invoicing: 'Hoá đơn, thanh toán',
     taxes: 'Thuế',
     credit: 'Hạn mức, quá hạn',
@@ -472,15 +459,14 @@ export const refusals = {
 
 export const search = {
   keywords: {
+    address: 'địa chỉ, trụ sở, liên hệ',
+    defaultSellingTerms: 'điều khoản bán, điều kiện bán hàng',
+    defaultBuyingTerms: 'điều khoản mua, điều kiện mua hàng',
     country: 'quốc gia, nước',
     phoneNo: 'điện thoại, liên hệ',
     email: 'thư điện tử, liên hệ',
     website: 'trang web, liên hệ',
-    registrationDetails: 'đăng ký kinh doanh, giấy phép',
     companyLogo: 'biểu trưng, ảnh, biểu tượng',
-    reportingCurrency: 'tiền tệ báo cáo, tiền tệ công ty',
-    dateOfEstablishment: 'thành lập, ngày',
-    companyDescription: 'mô tả, giới thiệu',
     fetchPaymentScheduleInPaymentRequest:
       'yêu cầu thanh toán, lịch thanh toán, đợt thanh toán, điều khoản',
     createPrInDraftStatus: 'yêu cầu thanh toán, nháp, lưu',
@@ -534,11 +520,6 @@ export const search = {
     roundOffAccount: 'làm tròn, chênh lệch lẻ',
     roundOffCostCenter: 'làm tròn, chênh lệch lẻ',
     roundOffForOpening: 'làm tròn, số dư đầu kỳ',
-    bookAdvancePaymentsInSeparatePartyAccount:
-      'trả trước, ứng trước, đặt cọc, khách ứng',
-    defaultAdvanceReceivedAccount: 'trả trước, ứng trước, đặt cọc',
-    defaultAdvancePaidAccount: 'trả trước, ứng trước, đặt cọc',
-    reconcileOnAdvancePaymentDate: 'đối trừ, cấn trừ, trả trước',
     reconciliationTakesEffectOn: 'đối trừ, cấn trừ, ngày hiệu lực',
     taxSource: 'thuế, VAT, GTGT, mẫu thuế',
     roundRowWiseTax: 'làm tròn, thuế, VAT',
@@ -570,12 +551,16 @@ export const search = {
     chartTemplate: 'sơ đồ, hệ thống tài khoản, nạp, mẫu, Thông tư',
   },
   tabs: {
+    accountingDefaultAccounts: 'Tài khoản mặc định',
+    generalSellingSettings: 'Thiết lập bán hàng',
+    generalBuyingSettings: 'Thiết lập mua hàng',
     accountingCompany: 'Công ty',
     accountingAccountsSettings: 'Thiết lập',
     accountingChartLoader: 'Sơ đồ tài khoản',
     accountingClosing: 'Khoá sổ',
   },
   groups: {
+    terms: 'Điều khoản',
     chart: 'Mẫu sơ đồ',
     closing: 'Kỳ đã khoá',
   },

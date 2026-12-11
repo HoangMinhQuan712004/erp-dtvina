@@ -103,7 +103,10 @@ export async function scrapAsset(
       const fixed = await fixedAssetAccountOf(tx, fresh.assetCategory ?? '');
       const accounts = accumulated ? await depreciationAccounts(tx, fresh) : null;
       const common = {
-        costCenter: fresh.costCenter ?? company.depreciationCostCenter,
+        costCenter:
+          fresh.costCenter ??
+          company.depreciationCostCenter ??
+          company.costCenter,
         referenceType: 'asset',
         referenceName: assetId,
         exchangeRate: 1,

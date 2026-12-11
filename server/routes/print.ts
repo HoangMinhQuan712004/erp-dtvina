@@ -79,7 +79,6 @@ const STATUS: Record<PrintErrorReason, Status> = {
   RUN_NOT_FOUND: 'NOT_FOUND',
   RUN_NOT_READY: 'FAILED_PRECONDITION',
   REPORT_TOO_LARGE: 'INVALID_ARGUMENT',
-  INVALID_SETTING: 'INVALID_ARGUMENT',
 };
 
 /** A file or a run too large for one answer is 413, so the client can ask again as a background run. */
@@ -241,14 +240,6 @@ const Patch = z
     defaultPrintLanguage: z.enum(PRINT_LANGUAGES).nullable().optional(),
   })
   .strict();
-const Settings = z
-  .object({
-    address: z.string().max(500).optional(),
-    phone: z.string().max(64).optional(),
-    email: z.string().max(255).optional(),
-  })
-  .strict();
-
 const MIME: Record<string, string> = {
   pdf: 'application/pdf',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -256,7 +247,7 @@ const MIME: Record<string, string> = {
 };
 
 /**
- * `/api/print/*` (`.agents/rules/print.md`): the print templates and their revisions, the print settings, and printing a
+ * `/api/print/*` (`.agents/rules/print.md`): the print templates and their revisions, and printing a
  * record, several records or a report from a template. Mounting authenticates nothing: the paths this route owns install
  * `auth.required()`; each action then needs `erp.print` `manage` (templates, settings, preview) or `print`, and a print of a
  * record also needs the caller's own view of that record.
@@ -774,43 +765,6 @@ export const printRoutes: AppApiRouteContribution<Application> =
           print().download(actor(context), templateId, query.revisionId),
         );
         return sendDrive(context, file, MIME[file.format]);
-      },
-    );
-
-    router.get(
-      '/print/settings',
-      describeRoute({
-        tags,
-        summary:
-          'The print settings (company address, phone and email on the letterhead)',
-        description: 'Needs `erp.print` `manage`.',
-        operationId: 'getPrintSettings',
-        responses: { '200': dataResponse(anyData), ...errors },
-      }),
-      async (context) =>
-        context.json({
-          data: await printTranslate(() => print().settings(actor(context))),
-        }),
-    );
-
-    router.put(
-      '/print/settings',
-      describeRoute({
-        tags,
-        summary: 'Change the print settings',
-        description: 'Needs `erp.print` `manage`.' + RECEIPT_NOTE,
-        operationId: 'updatePrintSettings',
-        responses: { '200': dataResponse(anyData), ...errors },
-      }),
-      apiValidator('json', Settings),
-      async (context) => {
-        const who = actor(context);
-        const receipt = operationReceipt(context, app.appName, who.userId);
-        const data = await printTranslate(() =>
-          print().updateSettings(who, context.req.valid('json'), receipt),
-        );
-        markReplayed(context, receipt);
-        return context.json({ data });
       },
     );
 

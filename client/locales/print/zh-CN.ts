@@ -166,7 +166,6 @@ export const print = {
     RUN_NOT_FOUND: '找不到该次打印。',
     RUN_NOT_READY: '打印件尚未完成。',
     REPORT_TOO_LARGE: '报表过大，无法立即打印，已转为后台运行。',
-    INVALID_SETTING: '输入的值过长。',
   },
   permissions: {
     section: '打印模板',
@@ -181,15 +180,13 @@ export const print = {
     description: '单据和报表的 Word、Excel 模板，可预览并设为默认。',
     templatesTab: '模板',
     tagsTab: '数据标签',
-    settingsTab: '抬头',
     logTab: '日志',
     templatesDescription:
       '每种单据或报表可有多个模板。打印时默认选中默认模板。',
     tagsDescription:
       '写在 Word 或 Excel 文件中的标签，打印时由系统替换为数据。',
-    settingsDescription: '打印件顶部公司名称下方的几行信息。',
     logDescription:
-      '模板和抬头的变更，以及每次报表打印。单据的打印记录在该单据自己的日志中。',
+      '模板的变更，以及每次报表打印。单据的打印记录在该单据自己的日志中。',
     defaultLanguage: {
       title: '默认打印语言',
       none: '按打印者的语言',
@@ -290,15 +287,6 @@ export const print = {
         boolean: '是或否',
         choice: '选项',
       },
-    },
-    settings: {
-      saved: '抬头已保存',
-      company: '名称和税号来自会计设置：{{name}}，税号 {{taxId}}。',
-      noCompany: '公司信息尚未填写，请在会计设置中填写。',
-      address: '地址',
-      phone: '电话',
-      email: '邮箱',
-      save: '保存',
     },
     log: {
       empty: '还没有任何变更。',

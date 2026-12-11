@@ -263,7 +263,7 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
           key: 'accountingSettings',
           title: 'moduleMap.entries.accountingSettings',
           tabs: acc(
-            'Company AccountsSettings ExchangeRates ChartLoader AutoEmail',
+            'Company DefaultAccounts AccountsSettings ExchangeRates ChartLoader AutoEmail',
           ),
         },
         page('accountingOpeningInvoices'),

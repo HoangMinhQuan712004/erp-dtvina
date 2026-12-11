@@ -155,14 +155,20 @@ export async function applySalesAssetRow(input: {
       at,
     );
   const company = await readCompany(tx);
-  // `get_disposal_account_and_cost_center`: the two accounts of the split (decision 1) and the cost centre.
-  if (!company.disposalGainAccount || !company.disposalLossAccount || !company.depreciationCostCenter)
+  // `get_disposal_account_and_cost_center`: the two accounts of the split (decision 1) and the cost centre, which is the
+  // company's default one while no depreciation cost centre is set.
+  const disposalCenter = company.depreciationCostCenter ?? company.costCenter;
+  if (
+    !company.disposalGainAccount ||
+    !company.disposalLossAccount ||
+    !disposalCenter
+  )
     fail(
       'ACCOUNTING_ASSET_DISPOSAL_ACCOUNTS_MISSING',
       'Please set the gain and the loss account on asset disposal and the asset depreciation cost center in the company.',
     );
   row.incomeAccount = company.disposalGainAccount;
-  if (!text(row.costCenter)) row.costCenter = company.depreciationCostCenter;
+  if (!text(row.costCenter)) row.costCenter = disposalCenter;
   if (input.isReturn) {
     if (!input.returnAgainst)
       fail(
@@ -273,7 +279,8 @@ export async function assetSaleLines(input: {
   const accumulated = roundTo(gross - value, precision);
   const selling = Math.abs(roundTo(numberOf(row.baseNetAmount), precision));
   const fixed = await fixedAssetAccountOf(tx, asset.assetCategory ?? '');
-  const centre = asset.costCenter ?? company.depreciationCostCenter;
+  const centre =
+    asset.costCenter ?? company.depreciationCostCenter ?? company.costCenter;
   const base: Partial<PostingLine> = {
     costCenter: centre,
     voucherDetailNo: text(row.id),

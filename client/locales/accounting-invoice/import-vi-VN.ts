@@ -67,7 +67,7 @@ export const errors = {
   ACCOUNTING_PI_IMPORT_RECEIPT_REQUIRED:
     'Đã có ngày nộp thuế thì phải nhập số giấy nộp tiền.',
   ACCOUNTING_PI_IMPORT_ACCOUNT_REQUIRED:
-    'Công ty chưa khai tài khoản thuế khâu nhập khẩu. Hãy khai ở tài khoản mặc định của công ty.',
+    'Chưa có tài khoản thuế hàng nhập khẩu. Hãy chọn ở Tài khoản mặc định.',
   ACCOUNTING_PI_NOT_IMPORT:
     'Chỉ hoá đơn hàng nhập khẩu mới ghi ngày nộp thuế và số giấy nộp tiền.',
 };

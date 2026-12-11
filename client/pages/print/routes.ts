@@ -1,10 +1,4 @@
-import {
-  FileTextIcon,
-  History,
-  PrinterIcon,
-  SlidersHorizontal,
-  TagsIcon,
-} from 'lucide-react';
+import { FileTextIcon, History, PrinterIcon, TagsIcon } from 'lucide-react';
 import {
   defineSystemSettingsRoutes,
   SYSTEM_SETTINGS_CATEGORIES,
@@ -20,7 +14,7 @@ const MANAGE = {
 
 /**
  * System settings → Mẫu in (`.agents/rules/print.md`): the print templates of every document type and report, the tags a
- * template may use, the company lines of the letterhead, and the module's own Nhật ký. Every tab needs `erp.print`
+ * template may use, and the module's own Nhật ký. Every tab needs `erp.print`
  * `manage` (the Nhật ký tab also the audit trail's read). Printing itself has no page: it is the "In" screen opened from
  * a record, a list or a report.
  */
@@ -62,18 +56,6 @@ const printRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         navigation: { title: 'print.admin.tagsTab', icon: TagsIcon },
         breadcrumb: { title: 'print.admin.tagsTab' },
         componentLoader: () => import('./tags.js'),
-      },
-      {
-        name: 'printSettings',
-        path: '/print/settings',
-        auth: 'required',
-        authz: MANAGE,
-        navigation: {
-          title: 'print.admin.settingsTab',
-          icon: SlidersHorizontal,
-        },
-        breadcrumb: { title: 'print.admin.settingsTab' },
-        componentLoader: () => import('./settings.js'),
       },
       {
         name: 'printLog',

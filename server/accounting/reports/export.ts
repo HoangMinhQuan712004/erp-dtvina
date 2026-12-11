@@ -49,7 +49,7 @@ import { noteFrameworkOf, noteReportKey } from '../notes/note-types.js';
 import { ReportError, type ReportContext } from './shared.js';
 import type { AccountingReportService, PartyLedgerFilters } from './service.js';
 import type { TaxStatementFilters } from './tax-statement.js';
-import { reportLetterHead } from '../../print/letter-head.js';
+import { reportLetterHead, reportLogo } from '../../print/letter-head.js';
 import type { NoteView } from '../notes/note-service.js';
 import { noteSource } from './output/sources-note.js';
 import type { RunFilters } from '../financial/engine.js';
@@ -202,13 +202,19 @@ export class AccountingReportExporter implements ReportExporter {
 
   /**
    * The source of a report. A print (PDF) carries the company's letter head for reports (`default_letter_head_report`, the one
-   * `report_print.js` takes), a file does not.
+   * `report_print.js` takes), a file does not. A print and an Excel file carry the company's logo where that letter head has no
+   * picture; a CSV file holds the figures alone.
    */
   async source(request: ReportExportRequest, t: Translate): Promise<OutSource> {
     const source = await this.plainSource(request, t);
-    if (request.format !== 'pdf') return source;
+    if (request.format === 'csv') return source;
     const letterHead = await reportLetterHead(this.deps.connection());
-    return letterHead ? { ...source, letterHead } : source;
+    const logo = await reportLogo(this.deps.connection(), letterHead);
+    return {
+      ...source,
+      ...(logo ? { logo } : {}),
+      ...(letterHead && request.format === 'pdf' ? { letterHead } : {}),
+    };
   }
 
   private async plainSource(

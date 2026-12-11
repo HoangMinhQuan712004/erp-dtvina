@@ -7,6 +7,7 @@ import {
   LockKeyhole,
   Mail,
   SlidersHorizontal,
+  Wallet,
 } from 'lucide-react';
 import {
   defineSystemSettingsRoutes,
@@ -26,8 +27,8 @@ const SETTINGS_READ = {
 } as const;
 
 /**
- * System settings → Kế toán (docs/design/system-settings.md; .agents/rules/accounting.md): a module of five tabs under
- * the settings item `accounting.settings`: the company, Accounts Settings, the source of exchange rates (Tỷ giá), the chart of accounts loader and the closing of
+ * System settings → Kế toán (docs/design/system-settings.md; .agents/rules/accounting.md): a module of tabs under
+ * the settings item `accounting.settings`: the company, its default accounts, Accounts Settings, the source of exchange rates (Tỷ giá), the chart of accounts loader and the closing of
  * the books (Khoá sổ). The accounts,
  * cost centres and fiscal years are catalogs in the Kế toán module of the sidebar, not here.
  */
@@ -52,6 +53,15 @@ const accountingSettingsRoutes: AppClientRouteContribution = defineSystemSetting
         navigation: { title: 'accounting.company.tab', icon: Building2 },
         breadcrumb: { title: 'accounting.company.tab' },
         componentLoader: () => import('./company.js'),
+      },
+      {
+        name: 'accountingDefaultAccounts',
+        path: '/accounting/default-accounts',
+        auth: 'required',
+        authz: SETTINGS_READ,
+        navigation: { title: 'accounting.defaultAccounts.tab', icon: Wallet },
+        breadcrumb: { title: 'accounting.defaultAccounts.tab' },
+        componentLoader: () => import('./default-accounts.js'),
       },
       {
         name: 'accountingAccountsSettings',

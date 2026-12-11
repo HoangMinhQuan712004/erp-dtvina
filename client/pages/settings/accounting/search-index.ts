@@ -1,4 +1,4 @@
-import { FileSpreadsheet, LockKeyhole } from 'lucide-react';
+import { FileSpreadsheet, LockKeyhole, ScrollText } from 'lucide-react';
 
 import {
   registerSettingsIndex,
@@ -6,7 +6,13 @@ import {
   type Translate,
 } from '#components/settings-form';
 
-import { COMPANY_GROUPS, SETTINGS_GROUPS, type FieldGroup } from './fields.js';
+import {
+  COMPANY_GROUPS,
+  COMPANY_ROWS_IN_SETTINGS,
+  DEFAULT_ACCOUNT_GROUPS,
+  SETTINGS_GROUPS,
+  type FieldGroup,
+} from './fields.js';
 import {
   companyHint,
   companyLabel,
@@ -17,9 +23,12 @@ import {
 /** The tabs of Kế toán by route name and the path each opens at (the id of a setting is its `#hash`). */
 export const ACCOUNTING_TABS = {
   accountingCompany: '/settings/accounting/company',
+  accountingDefaultAccounts: '/settings/accounting/default-accounts',
   accountingAccountsSettings: '/settings/accounting/settings',
   accountingChartLoader: '/settings/accounting/chart',
   accountingClosing: '/settings/accounting/closing',
+  generalSellingSettings: '/settings/general/selling',
+  generalBuyingSettings: '/settings/general/buying',
 } as const;
 
 type TabName = keyof typeof ACCOUNTING_TABS;
@@ -30,7 +39,8 @@ export const tabPath = (tab: string): string =>
 
 /**
  * The catalogue of what the settings search finds (docs/design/accounting-ui.md, "Tìm cài đặt"): one entry for each row
- * of the Công ty and Thiết lập tabs, the chart template of the Sơ đồ tab and the two rows of Khoá sổ. The id of an entry
+ * of the Công ty, Tài khoản mặc định and Thiết lập tabs, the company's terms on Thiết lập bán hàng and mua hàng, the chart
+ * template of the Sơ đồ tab and the two rows of Khoá sổ. The id of an entry
  * is the row's name, which the row carries as `data-setting-id` and the address as `#<id>`. It serves the "Cài đặt" group of Ctrl K.
  */
 export function buildAccountingIndex(
@@ -77,21 +87,45 @@ export function buildAccountingIndex(
     label: t(`accounting.company.fields.${id}`),
     ...(keywords(id) ? { keywords: keywords(id)! } : {}),
   });
-  return [
-    ...fromGroups(
-      'accountingCompany',
-      COMPANY_GROUPS,
+  const companyTab = (
+    tab: TabName,
+    groups: readonly FieldGroup[],
+  ): SettingSearchEntry[] =>
+    fromGroups(
+      tab,
+      groups,
       (group) => t(`accounting.company.groups.${group.id}.title`),
       (id) => companyLabel(t, exists, id),
       (id) => companyHint(t, id),
-    ),
+    );
+  const terms = (tab: TabName, id: string): SettingSearchEntry => ({
+    id,
+    tab,
+    tabLabel: t(`accounting.search.tabs.${tab}`),
+    groupId: 'terms',
+    groupTitle: t('accounting.search.groups.terms'),
+    tone: 'orange',
+    icon: ScrollText,
+    label: companyLabel(t, exists, id),
+    hint: companyHint(t, id),
+    ...(keywords(id) ? { keywords: keywords(id)! } : {}),
+  });
+  const ofCompany = (id: string) => COMPANY_ROWS_IN_SETTINGS.includes(id);
+  return [
+    ...companyTab('accountingCompany', COMPANY_GROUPS),
+    ...companyTab('accountingDefaultAccounts', DEFAULT_ACCOUNT_GROUPS),
     ...fromGroups(
       'accountingAccountsSettings',
       SETTINGS_GROUPS,
       (group) => t(`accounting.settings.groups.${group.id}`),
-      (id) => settingsLabel(t, exists, id),
-      (id) => settingsHint(t, id),
+      (id) =>
+        ofCompany(id)
+          ? companyLabel(t, exists, id)
+          : settingsLabel(t, exists, id),
+      (id) => (ofCompany(id) ? companyHint(t, id) : settingsHint(t, id)),
     ),
+    terms('generalSellingSettings', 'defaultSellingTerms'),
+    terms('generalBuyingSettings', 'defaultBuyingTerms'),
     {
       id: 'chartTemplate',
       tab: 'accountingChartLoader',

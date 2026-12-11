@@ -101,6 +101,8 @@ export interface CompanyView {
   defaultSellingTerms: string | null;
   defaultBuyingTerms: string | null;
   dateOfEstablishment: string | null;
+  /** The address the prints put under the company's name. */
+  address: string | null;
   phoneNo: string | null;
   email: string | null;
   website: string | null;
@@ -159,6 +161,7 @@ export const COMPANY_FIELDS = [
   'defaultSellingTerms',
   'defaultBuyingTerms',
   'dateOfEstablishment',
+  'address',
   'phoneNo',
   'email',
   'website',
@@ -210,6 +213,7 @@ export function companyView(row: Record<string, unknown>): CompanyView {
     defaultSellingTerms: text(row.defaultSellingTerms),
     defaultBuyingTerms: text(row.defaultBuyingTerms),
     dateOfEstablishment: dateText(row.dateOfEstablishment),
+    address: text(row.address),
     phoneNo: text(row.phoneNo),
     email: text(row.email),
     website: text(row.website),

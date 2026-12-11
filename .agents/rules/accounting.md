@@ -130,7 +130,33 @@ Lỗi của luật mang mã lý do và ô bị lỗi (`.agents/rules/documents.m
   `get_mandatory_account_types`); erp2 đòi cho mọi sơ đồ, kể cả mẫu có sẵn. Hai kiểm tra đó là `assertChartComplete`.
 - Tệp CSV/Excel: tám cột của `chart_of_accounts_importer`, tối đa 2 MB; lỗi dòng gộp lại thành một thông báo.
 - **Xem trước (U4)**: `chart-preview.ts` liệt kê mọi lỗi của tệp theo dòng (số dòng là dòng của tệp, tiêu đề là dòng 1) rồi chạy lại `chartFromRows` và `assertChartComplete`, nên xem trước không bao giờ nói được khi nạp từ chối. Route: `GET charts/status`, `GET charts/sample`, `POST charts/preview` (mẫu có sẵn), `POST charts/preview-upload` (tệp); đều `auth.required()` và quyền `accounting.settings`. Cha của dòng tệp được tìm theo cột Parent Account (tên), không theo số.
-- Màn Cài đặt kế toán có bốn tab (Công ty, Thiết lập, Sơ đồ tài khoản, Khoá sổ), mỗi tab là một route; Công ty và Khoá sổ cùng lưu qua `accounting/company`. Hook `useAccountingForm` giữ bản nháp, thanh lưu nổi và hỏi khi rời tab chưa lưu.
+- Mỗi tab của Cài đặt kế toán là một route; Công ty, Tài khoản mặc định và Khoá sổ cùng lưu qua `accounting/company`. Hook `useAccountingForm` giữ bản nháp, thanh lưu nổi và hỏi khi rời tab chưa lưu.
+
+### Công ty, Tài khoản mặc định, Thiết lập kế toán (`docs/design/thiet-lap-cong-ty.md`, 2026-12-11)
+
+Một bản ghi `companies`, chia theo người dùng nó. Ô mới của công ty đặt vào đúng một chỗ:
+
+| Trang | Chứa | Khai ở |
+| --- | --- | --- |
+| Công ty (`/settings/accounting/company`, Cài đặt hệ thống) | tên, mã số thuế, địa chỉ, liên hệ, logo, đầu thư | `COMPANY_GROUPS` |
+| Tài khoản mặc định (`/settings/accounting/default-accounts`, Kế toán › Thiết lập) | mọi tài khoản và trung tâm chi phí mặc định | `DEFAULT_ACCOUNT_GROUPS` |
+| Thiết lập kế toán | các ô còn lại là lựa chọn nghiệp vụ (hạn mức công nợ, đánh giá lại tỷ giá, sổ tài chính mặc định…) | `COMPANY_ROWS_IN_SETTINGS` trong `SETTINGS_GROUPS` |
+| Thiết lập bán hàng, mua hàng | điều khoản mặc định | `companyRow` trong `general/groups.ts` |
+
+- Hàng của ô công ty vẽ bằng `useCompanyRows` (`company-rows.tsx`) ở mọi trang; đừng chép.
+- Trang lưu hai bản ghi dùng `useAccountingForm(..., { also })`: một nút Lưu chỉ gọi API có ô đổi, bên nào lưu được thì
+  giữ, bên bị từ chối báo lỗi ngay tại ô, Hoàn tác trả lại những gì đã lưu. Trang bán hàng, mua hàng chỉ đọc công ty khi
+  người xem có quyền đọc Thiết lập kế toán.
+- Ô không nơi nào đọc (ngày thành lập, số đăng ký, mô tả, tiền tệ báo cáo) và cả nhóm "trả trước vào tài khoản riêng"
+  (công tắc, hai tài khoản, ngày đối trừ theo khoản trả trước) không có trên màn; cột và API giữ nguyên. Hai thông tư để
+  tiền trả trước ngay trên 131, 331 nên không tài khoản nào hợp với công tắc đó; migration `202612111400` đã tắt nó.
+  `reconciliationTakesEffectOn` vẫn trên màn theo bản thiết kế, nhưng server chỉ đọc nó cho khoản trả ở tài khoản riêng.
+- Hai sơ đồ điền sẵn 711, 811 và trung tâm chi phí khấu hao (= trung tâm chi phí mặc định) khi nạp; bán và huỷ bỏ tài
+  sản cũng lấy trung tâm chi phí mặc định khi ô khấu hao trống. Tài khoản chênh lệch tỷ giá chưa thực hiện nhận cả vốn
+  chủ sở hữu (413).
+- Địa chỉ, điện thoại, email của bản in đọc từ công ty (`companies.address`). Logo đứng đầu báo cáo Excel và PDF khi đầu
+  thư báo cáo không có ảnh (`reportLogo`); Excel quá 20.000 dòng ghi dạng dòng chảy nên không có ảnh; ảnh webp không vẽ
+  được vào Excel, ô chọn logo chỉ nhận PNG, JPG, GIF.
 
 ## Tiền tệ công ty và tiền tệ tài khoản (đã đổi ở B17)
 
