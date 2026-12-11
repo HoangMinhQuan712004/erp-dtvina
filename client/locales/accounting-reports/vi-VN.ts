@@ -65,12 +65,12 @@ export const messages = {
       'Số dư đầu kỳ, số phát sinh trong kỳ và số dư cuối kỳ của từng tài khoản. Tổng bên Nợ phải bằng tổng bên Có; lệch nghĩa là sổ có chỗ chưa đúng.',
   },
   agingReceivable: {
-    title: 'Tuổi nợ phải thu',
+    title: 'Công nợ phải thu',
     description:
       'Khách hàng còn nợ mình bao nhiêu và đã nợ bao lâu, chia theo số ngày trễ. Dùng để biết khoản nào cần đòi trước.',
   },
   agingPayable: {
-    title: 'Tuổi nợ phải trả',
+    title: 'Công nợ phải trả',
     description:
       'Mình còn nợ nhà cung cấp bao nhiêu và đã nợ bao lâu, chia theo số ngày trễ. Dùng để biết khoản nào cần trả trước.',
   },
@@ -80,7 +80,6 @@ export const messages = {
       'Hoá đơn đã duyệt của một kỳ, chia theo thuế suất GTGT (0 %, 5 %, 8 %, 10 %…), có dòng cộng từng nhóm. Dùng để đối chiếu và kê khai thuế.',
   },
   aging: {
-    link: 'Tuổi nợ',
     mode: 'Dạng xem',
     modeDetail: 'Chi tiết',
     modeSummary: 'Tổng hợp',
@@ -257,8 +256,8 @@ export const messages = {
     generalLedger: 'Sổ cái chi tiết',
     partyLedger: 'Sổ chi tiết công nợ',
     trialBalance: 'Bảng cân đối số phát sinh',
-    agingDetail: 'Tuổi nợ chi tiết',
-    agingSummary: 'Tuổi nợ tổng hợp',
+    agingDetail: 'Công nợ chi tiết',
+    agingSummary: 'Công nợ tổng hợp',
     taxStatement: 'Bảng kê hoá đơn theo thuế suất',
     ledgerCheck: 'Đối chiếu sổ cái và sổ công nợ',
   },

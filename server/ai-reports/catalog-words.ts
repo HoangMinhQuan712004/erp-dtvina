@@ -25,7 +25,7 @@ export const AI_REPORT_WORDS: Readonly<Record<string, AiReportWords>> = {
       'Cây tài khoản với số dư đầu kỳ, phát sinh nợ, phát sinh có và số dư cuối kỳ của từng tài khoản. Dùng để nắm tổng quan số liệu sổ sách của một kỳ trong một năm tài chính.',
   },
   aging: {
-    title: 'Tuổi nợ phải thu, phải trả',
+    title: 'Công nợ phải thu, phải trả',
     description:
       'Số còn nợ tại ngày `reportDate`, chia theo độ tuổi nợ (chưa đến hạn, 0 đến 30 ngày…). `accountType` là `receivable` (phải thu của khách) hoặc `payable` (phải trả nhà cung cấp). Mặc định `mode` là `summary` (mỗi đối tượng một dòng); `detail` liệt kê từng hoá đơn.',
   },

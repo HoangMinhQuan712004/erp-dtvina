@@ -234,7 +234,7 @@ for (const profile of profiles) {
     }) => {
       await page.goto(`${applicationUrl}/accounting/reports/aging-receivable`);
       await expect(
-        page.getByRole('heading', { name: 'Tuổi nợ phải thu' }),
+        page.getByRole('heading', { name: 'Công nợ phải thu' }),
       ).toBeVisible({ timeout: 30_000 });
       await press(page, page.locator('[data-slot=report-filter-button]'));
       const panel = page.locator('[data-slot=report-filter-panel]');

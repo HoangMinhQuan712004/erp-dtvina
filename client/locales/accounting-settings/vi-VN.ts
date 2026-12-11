@@ -278,7 +278,7 @@ export const settings = {
   revealOverdue: 'Hiện vì đang bật “Chặn hoá đơn bán khi khách nợ quá hạn”.',
   ageing: {
     label: 'Khoảng tuổi nợ mặc định',
-    hint: 'Các mốc ngày chia nhóm tuổi nợ, dùng ở báo cáo tuổi nợ.',
+    hint: 'Các mốc ngày chia nhóm tuổi nợ, dùng ở báo cáo công nợ phải thu, phải trả.',
     mark: 'Mốc {{n}}',
     add: '+ Mốc',
     remove: 'Bỏ mốc {{n}}',
@@ -395,7 +395,7 @@ export const settings = {
     mergeSimilarAccountHeads:
       'Chỉ áp cho phiếu kế toán và chứng từ thanh toán.',
     defaultAgeingRange:
-      'Các mốc ngày chia nhóm tuổi nợ, dùng ở báo cáo tuổi nợ.',
+      'Các mốc ngày chia nhóm tuổi nợ, dùng ở báo cáo công nợ phải thu, phải trả.',
     generalLedgerRemarksLength: '0 là không giới hạn.',
     receivablePayableRemarksLength: '0 là không giới hạn.',
     ignoreAccountClosingBalance:

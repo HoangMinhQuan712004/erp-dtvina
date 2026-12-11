@@ -1,6 +1,6 @@
 import { companyDate } from '#lib/company-day';
 /**
- * What the two ageing reports (Tuổi nợ phải thu, Tuổi nợ phải trả) share (docs/design/accounting-ui.md 8.3): the shapes the
+ * What the two ageing reports (Công nợ phải thu, Công nợ phải trả) share (docs/design/accounting-ui.md 8.3): the shapes the
  * ageing API answers with, how the filters live on the URL, how the age bar and the "only this age range" choice work on the
  * rows already read, and how a row of the summary becomes the detail of its party.
  */
