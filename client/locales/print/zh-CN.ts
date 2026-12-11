@@ -278,7 +278,14 @@ export const print = {
       meaning: '含义',
       example: '示例',
       copy: '复制标签 {{tag}}',
+      searchType: '搜索单据或报表类型',
       copied: '已复制',
+      groups: {
+        company: '公司',
+        document: '单据',
+        lines: '明细行',
+        extras: '信头和条款',
+      },
       repeats: '按每一行重复',
       kinds: {
         text: '文本',
@@ -289,6 +296,18 @@ export const print = {
       },
     },
     log: {
+      search: '按模板名称搜索',
+      previous: '上一页',
+      next: '下一页',
+      page: '第 {{page}} 页',
+      chips: {
+        all: '全部',
+        upload: '新模板',
+        update: '修改',
+        delete: '删除',
+        default: '更换默认',
+        render: '打印',
+      },
       empty: '还没有任何变更。',
       time: '时间',
       actor: '操作人',

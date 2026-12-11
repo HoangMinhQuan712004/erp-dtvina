@@ -16,11 +16,7 @@ import {
 } from '#components/ui/dialog';
 import { Input } from '#components/ui/input';
 
-interface Row {
-  readonly id: string;
-  readonly number?: string | null;
-  readonly name?: string | null;
-}
+import { recordSubtitle, type Row } from './record-subtitle.js';
 
 /** The records of a type, a few at a time, by search (`GET /api/documents/:type/records`): the person picks the one to try on. */
 function RecordPicker({
@@ -73,8 +69,15 @@ function RecordPicker({
               className='hover:bg-muted flex min-h-11 w-full items-center px-3 text-left text-sm'
               onClick={() => onPick(row)}
             >
-              <span className='font-medium tabular-nums'>
-                {row.number ?? row.name ?? row.id}
+              <span className='grid min-w-0'>
+                <span className='font-medium tabular-nums'>
+                  {row.number ?? row.name ?? row.id}
+                </span>
+                {recordSubtitle(row) ? (
+                  <span className='text-muted-foreground break-words text-xs'>
+                    {recordSubtitle(row)}
+                  </span>
+                ) : null}
               </span>
             </button>
           </li>
@@ -100,8 +103,13 @@ export function TemplatePreview({
   if (template.targetKind === 'report') {
     const target: PrintTarget = {
       kind: 'report',
-      report: template.targetKey as Extract<PrintTarget, { kind: 'report' }>['report'],
-      ...((template.targetKey === 'tt99.b03' || template.targetKey === 'tt133.b03') && template.whenValue
+      report: template.targetKey as Extract<
+        PrintTarget,
+        { kind: 'report' }
+      >['report'],
+      ...((template.targetKey === 'tt99.b03' ||
+        template.targetKey === 'tt133.b03') &&
+      template.whenValue
         ? { method: template.whenValue as 'indirect' | 'direct' }
         : {}),
       filters: {},

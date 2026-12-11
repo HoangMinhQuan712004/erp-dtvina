@@ -31,6 +31,8 @@ export const chungTu = {
     whoApproves: '谁审批',
     noneYet: '此类型没有审批步骤，单据直接确认。',
     tryOrder: '流程从上到下依次判断，都不符合时使用默认流程。',
+    listLine: '{{flows}} 个流程，{{waiting}} 份单据待审',
+    listImmediate: '直接通过',
     addStep: '添加审批步骤',
     conditionalHint:
       'Use it when each kind of document should take a different flow (for example an invoice over 100 million also goes to the director). 流程从上到下依次判断，都不符合时使用默认流程。',
@@ -71,6 +73,8 @@ export const chungTu = {
       multiHint: '仅用于多人共同审批的步骤。只有一位审批人的步骤保持默认即可。',
       save: '保存审批步骤',
       commonFields: '常用',
+      searchField: '搜索字段',
+      noField: '没有匹配的字段。',
       allFields: '所有字段',
       saved: '已添加审批步骤。',
     },

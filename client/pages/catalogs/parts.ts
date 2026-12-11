@@ -15,7 +15,7 @@ import type { LineRules } from './conditions.js';
 import type { LineHints } from './lines-editor.js';
 import type { CatalogKey } from './config.js';
 import { useCustomerSummary } from './customer-summary.js';
-import type { LineDraft } from './form-model.js';
+import type { CatalogDraft, LineDraft } from './form-model.js';
 import { AccountActions } from '../accounting/accounts/account-actions.js';
 import { ItemImage } from './item-image.js';
 import {
@@ -70,6 +70,7 @@ import {
 } from './dimension-lines.js';
 import { PriceLinesEditor } from './price-lines.js';
 import { TemplateRowLines } from './template-rows.js';
+import { LetterHeadPreview, TermsPreview } from './print-previews.js';
 
 export interface CatalogLinesProps {
   readonly place: CatalogPlace;
@@ -110,6 +111,8 @@ export interface CatalogParts {
    * record is read. They act on the saved record, so they show only to someone who may change it.
    */
   readonly Actions?: ComponentType<{ readonly page: RecordPageContextValue }>;
+  /** Under the fields, live while the form is typed in: the page as it will read (a letter head, the terms). */
+  readonly Preview?: ComponentType<{ readonly draft: CatalogDraft }>;
   /** The figures of the record drawer's "Tóm tắt"; a hook, so it may read more. */
   readonly useSummary?: (
     bundle: RecordPageBundle | undefined,
@@ -219,6 +222,8 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
     Lines: linesFor('account', { termSchedule: TERM_SCHEDULE_SPEC }),
   },
   accountCategory: {},
+  letterHead: { Preview: LetterHeadPreview },
+  termsAndConditions: { Preview: TermsPreview },
   // The rows of a report template, with "Kiểm trước" and "Xem trước" over them.
   financialReportTemplate: { Lines: TemplateRowLines },
 };

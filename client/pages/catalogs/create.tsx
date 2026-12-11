@@ -39,6 +39,7 @@ import {
 import { CATALOG_CONFIGS, type CatalogConfig } from './config.js';
 import { focusFirstInvalid, useFormProblems } from './errors.js';
 import { CatalogFields } from './fields.js';
+import { CATALOG_PARTS } from './parts.js';
 import {
   createBody,
   draftOf,
@@ -375,6 +376,7 @@ function CreateForm({
 
   const title =
     draft?.values.name?.trim() || t(`catalogs.${config.key}.newTitle`);
+  const Preview = CATALOG_PARTS[config.key]?.Preview;
   const body = (
     <fieldset
       ref={rootRef}
@@ -406,6 +408,7 @@ function CreateForm({
       ) : (
         <Skeleton className='h-24 w-full' />
       )}
+      {draft && Preview ? <Preview draft={draft} /> : null}
     </fieldset>
   );
   const guard = () => dirtyRef.current && dirty;

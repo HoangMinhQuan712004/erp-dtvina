@@ -5,13 +5,7 @@ import { useMemo, useState, type ReactElement } from 'react';
 
 import { Loading } from '#components/loading';
 import { Button } from '#components/ui/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
+import { ChoiceSelect } from '#components/approval/choice-select';
 import {
   Table,
   TableBody,
@@ -24,7 +18,7 @@ import { usePageSearchParams } from '#hooks/use-page-search';
 
 import { SettingsModulePage } from '../settings/settings-module-page.js';
 import { SettingsError } from '../settings/shared.js';
-import { useTags, useTargets } from './admin.js';
+import { useTags, useTargets, type TagRow } from './admin.js';
 
 /**
  * System settings > Mau in > The du lieu: the tags a template of one document type or report may use, each with an
@@ -37,7 +31,8 @@ export default function PrintTagsPage(): ReactElement {
   const wanted = params.get('target') ?? '';
   const [copied, setCopied] = useState<string>();
   // The first choice is the receipt/payment type (the one most templates are for), else the first in the list.
-  const first = targets?.find((item) => item.key === 'paymentEntry') ?? targets?.[0];
+  const first =
+    targets?.find((item) => item.key === 'paymentEntry') ?? targets?.[0];
   const value = wanted || (first ? `${first.kind}:${first.key}` : '');
   const [kind, key] = value.split(':') as [
     'document' | 'report' | undefined,
@@ -52,6 +47,26 @@ export default function PrintTagsPage(): ReactElement {
       })),
     [targets],
   );
+  // Company, the document itself, its lines, then the letter head and terms (docs/design/lam-lai-chung-tu.md, 4.4).
+  const sections = useMemo(() => {
+    const order = ['company', 'document', 'lines', 'extras'] as const;
+    const groupOf = (row: TagRow): (typeof order)[number] =>
+      row.line
+        ? 'lines'
+        : row.tag.startsWith('{d.company.')
+          ? 'company'
+          : /letterhead|termsText|\{d\.terms\}|selectPrintHeading/iu.test(
+                row.tag,
+              )
+            ? 'extras'
+            : 'document';
+    return order
+      .map((group) => ({
+        group,
+        rows: (tags.data?.tags ?? []).filter((row) => groupOf(row) === group),
+      }))
+      .filter((section) => section.rows.length > 0);
+  }, [tags.data]);
   const copy = async (tag: string) => {
     // The clipboard may be refused: the tag stays on the screen to be typed.
     if (await copyText(tag)) {
@@ -66,34 +81,24 @@ export default function PrintTagsPage(): ReactElement {
       description={t('print.admin.tagsDescription')}
     >
       <div className='mb-3 flex flex-wrap items-center gap-3'>
-        <Select
-          items={items}
+        <ChoiceSelect
+          searchable
+          searchLabel={t('print.admin.tags.searchType')}
+          className='sm:w-80'
+          ariaLabel={t('print.admin.upload.target')}
           value={value}
-          onValueChange={(next) =>
+          options={items}
+          onChange={(next) =>
             setParams(
               (current) => {
                 const out = new URLSearchParams(current);
-                out.set('target', String(next ?? ''));
+                out.set('target', next);
                 return out;
               },
               { replace: true },
             )
           }
-        >
-          <SelectTrigger
-            aria-label={t('print.admin.upload.target')}
-            className='w-full sm:w-80'
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {items.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        />
       </div>
       <SettingsError error={tags.error} retry={() => void tags.refetch()} />
       {tags.isPending && value ? <Loading /> : null}
@@ -108,37 +113,50 @@ export default function PrintTagsPage(): ReactElement {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {tags.data.tags.map((row) => (
-                <TableRow key={row.tag}>
-                  <TableCell className='min-w-56 font-mono text-xs'>
-                    <Button
-                      variant='ghost'
-                      size='sm'
-                      className='h-auto max-w-72 px-1 text-left font-mono text-xs break-words whitespace-normal pointer-coarse:min-h-11'
-                      onClick={() => void copy(row.tag)}
-                      aria-label={t('print.admin.tags.copy', { tag: row.tag })}
-                    >
-                      {row.tag}
-                    </Button>
-                    {copied === row.tag ? (
-                      <span className='text-muted-foreground ml-2 text-xs'>
-                        {t('print.admin.tags.copied')}
-                      </span>
-                    ) : null}
-                  </TableCell>
-                  <TableCell>
-                    {row.titleKey
-                      ? t(row.titleKey, { defaultValue: row.tag })
-                      : t(`print.admin.tags.kinds.${row.kind}`, { defaultValue: row.kind })}
-                    {row.line ? (
-                      <span className='text-muted-foreground block text-xs'>
-                        {t('print.admin.tags.repeats')}
-                      </span>
-                    ) : null}
-                  </TableCell>
-                  <TableCell className='text-muted-foreground'>{row.example}</TableCell>
-                </TableRow>
-              ))}
+              {sections.flatMap((section) => [
+                <TableRow key={`group-${section.group}`} className='bg-muted'>
+                  <TableHead colSpan={3} className='font-semibold'>
+                    {t(`print.admin.tags.groups.${section.group}`)}
+                  </TableHead>
+                </TableRow>,
+                ...section.rows.map((row) => (
+                  <TableRow key={row.tag}>
+                    <TableCell className='min-w-56 font-mono text-xs'>
+                      <Button
+                        variant='ghost'
+                        size='sm'
+                        className='h-auto max-w-72 px-1 text-left font-mono text-xs break-words whitespace-normal pointer-coarse:min-h-11'
+                        onClick={() => void copy(row.tag)}
+                        aria-label={t('print.admin.tags.copy', {
+                          tag: row.tag,
+                        })}
+                      >
+                        {row.tag}
+                      </Button>
+                      {copied === row.tag ? (
+                        <span className='text-muted-foreground ml-2 text-xs'>
+                          {t('print.admin.tags.copied')}
+                        </span>
+                      ) : null}
+                    </TableCell>
+                    <TableCell>
+                      {row.titleKey
+                        ? t(row.titleKey, { defaultValue: row.tag })
+                        : t(`print.admin.tags.kinds.${row.kind}`, {
+                            defaultValue: row.kind,
+                          })}
+                      {row.line ? (
+                        <span className='text-muted-foreground block text-xs'>
+                          {t('print.admin.tags.repeats')}
+                        </span>
+                      ) : null}
+                    </TableCell>
+                    <TableCell className='text-muted-foreground'>
+                      {row.example}
+                    </TableCell>
+                  </TableRow>
+                )),
+              ])}
             </TableBody>
           </Table>
         </div>

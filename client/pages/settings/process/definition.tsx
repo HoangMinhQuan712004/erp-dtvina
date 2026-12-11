@@ -107,7 +107,7 @@ export default function ProcessDefinitionPage(): ReactElement {
                 {canFlows ? (
                   <Button
                     nativeButton={false}
-                    className='pointer-coarse:min-h-11'
+                    className='max-md:hidden pointer-coarse:min-h-11'
                     render={<Link to='steps/new' />}
                   >
                     <Plus aria-hidden />
@@ -209,6 +209,20 @@ export default function ProcessDefinitionPage(): ReactElement {
           </Block>
         ) : null}
         <WorkSteps type={data.type} />
+        {canFlows ? (
+          // Under 768 px the main action stays in reach while the page scrolls (docs/design/lam-lai-chung-tu.md, 2.1);
+          // the inline button above is hidden there so the page has one "Thêm bước duyệt".
+          <div className='sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 md:hidden'>
+            <Button
+              nativeButton={false}
+              className='w-full shadow-md pointer-coarse:min-h-11'
+              render={<Link to='steps/new' />}
+            >
+              <Plus aria-hidden />
+              {t('chungTu.process.addStep')}
+            </Button>
+          </div>
+        ) : null}
       </div>
     );
 

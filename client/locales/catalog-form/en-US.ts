@@ -13,6 +13,18 @@ export const messages = {
   foldOthers: '+{{count}}',
   inheritedShort: 'Company default',
   inheritedNote: 'An empty box uses the company default.',
+  preview: {
+    letterHead: 'Letter head preview',
+    header: 'Header',
+    footer: 'Footer',
+    letterHeadNote:
+      'An A4 page drawn small: the header on top, the footer below. A picture shows at the width and height (px) typed; empty means its own size.',
+    terms: 'Terms preview',
+    termsNote:
+      'Shown on an example invoice: each field name written in double curly braces is replaced by the invoice value.',
+    termsUnknown:
+      'Shown on an example invoice. No example value for: {{names}} (kept as written; a real invoice fills it if it has that field).',
+  },
   requiredNote: '* is required',
   lockedHint: 'Locked: cannot be changed here',
   short: {

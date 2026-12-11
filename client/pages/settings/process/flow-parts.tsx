@@ -1,6 +1,14 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { Plus, Trash2 } from 'lucide-react';
-import { useId, type ReactElement, type ReactNode } from 'react';
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 
 import { ChoiceSelect, type Choice } from '#components/approval/choice-select';
 import { OrgUnitPicker } from '#components/org-unit-picker';
@@ -10,6 +18,12 @@ import { Label } from '#components/ui/label';
 import { cn } from '#lib/utils';
 
 import { UserPicker } from '../organization/user-picker.js';
+import {
+  groupTyped,
+  marksFor,
+  parseTyped,
+  showNumber,
+} from './grouped-number.js';
 import {
   FLOW_LIMITS,
   isDateField,
@@ -172,6 +186,64 @@ export function ConditionsEditor({
   );
 }
 
+/**
+ * A number typed with thousands separators ("1.000.000"); the value it reports is the number, or the raw text while it
+ * does not read as one. The caret stays after the same digit when the separators move.
+ */
+function GroupedNumberInput({
+  value,
+  onValue,
+  ...rest
+}: {
+  readonly value: number | string | undefined;
+  readonly onValue: (value: number | string) => void;
+} & Omit<
+  ComponentProps<typeof Input>,
+  'value' | 'onChange' | 'type'
+>): ReactElement {
+  const { i18n } = useTranslation();
+  const marks = marksFor(i18n.language);
+  const [draft, setDraft] = useState<string | null>(null);
+  const ref = useRef<HTMLInputElement>(null);
+  const caret = useRef<number | null>(null);
+  // The draft is kept only while it still means the stored value ("12," stays "12," until a digit follows).
+  const shown =
+    draft !== null && parseTyped(draft, marks) === (value ?? '')
+      ? draft
+      : showNumber(value, marks);
+  useLayoutEffect(() => {
+    if (caret.current !== null && ref.current) {
+      ref.current.setSelectionRange(caret.current, caret.current);
+      caret.current = null;
+    }
+  });
+  return (
+    <Input
+      {...rest}
+      ref={ref}
+      type='text'
+      inputMode='decimal'
+      value={shown}
+      onChange={(event) => {
+        const raw = event.target.value;
+        const at = event.target.selectionStart ?? raw.length;
+        const significant = raw.slice(0, at).replaceAll(marks.group, '').length;
+        const text = groupTyped(raw, marks);
+        // Put the caret after the same count of characters that are not separators.
+        let seen = 0;
+        let position = 0;
+        while (position < text.length && seen < significant) {
+          if (text[position] !== marks.group) seen += 1;
+          position += 1;
+        }
+        caret.current = position;
+        setDraft(text);
+        onValue(parseTyped(text, marks));
+      }}
+    />
+  );
+}
+
 function ConditionRow({
   condition,
   context,
@@ -255,6 +327,23 @@ function ConditionRow({
           path={`${path}.value`}
         />
       );
+    else if (isNumberField(field) && condition.op !== 'in')
+      valueControl = (
+        <GroupedNumberInput
+          id={`${id}-value`}
+          disabled={readOnly}
+          aria-invalid={Boolean(valueError) || undefined}
+          data-flow-path={`${path}.value`}
+          value={
+            typeof condition.value === 'number' ||
+            typeof condition.value === 'string'
+              ? condition.value
+              : undefined
+          }
+          onValue={(value) => onChange({ ...condition, value })}
+          className='pointer-coarse:min-h-11'
+        />
+      );
     else
       valueControl = (
         <Input
@@ -281,11 +370,7 @@ function ConditionRow({
               value:
                 condition.op === 'in'
                   ? text.split(',').map((item) => item.trim())
-                  : isNumberField(field) &&
-                      text.trim() !== '' &&
-                      !Number.isNaN(Number(text))
-                    ? Number(text)
-                    : text,
+                  : text,
             });
           }}
           className='pointer-coarse:min-h-11'
@@ -310,6 +395,7 @@ function ConditionRow({
           });
         }}
         options={fieldChoices(fields, t)}
+        searchable={fields.length >= 12}
       />
       <ChoiceSelect
         ariaLabel={t('process.admin.flow.condition.op')}

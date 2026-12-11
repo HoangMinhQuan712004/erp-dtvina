@@ -14,6 +14,18 @@ export const messages = {
   foldOthers: '+{{count}}',
   inheritedShort: 'Mặc định công ty',
   inheritedNote: 'Ô để trống thì dùng mặc định của công ty.',
+  preview: {
+    letterHead: 'Xem trước đầu thư',
+    header: 'Phần đầu',
+    footer: 'Phần chân',
+    letterHeadNote:
+      'Trang A4 thu nhỏ: phần đầu ở trên, phần chân ở dưới. Ảnh hiện theo chiều rộng và chiều cao (px) đã nhập; để trống thì theo ảnh.',
+    terms: 'Xem trước điều khoản',
+    termsNote:
+      'Ví dụ trên một hoá đơn mẫu: mỗi tên ô viết trong dấu ngoặc nhọn kép được thay bằng giá trị của hoá đơn.',
+    termsUnknown:
+      'Ví dụ trên một hoá đơn mẫu. Chưa có giá trị mẫu cho: {{names}} (giữ nguyên chữ viết, hoá đơn thật sẽ điền nếu có ô tên đó).',
+  },
   requiredNote: '* là bắt buộc',
   lockedHint: 'Đã khoá, không sửa được ở đây',
   short: {

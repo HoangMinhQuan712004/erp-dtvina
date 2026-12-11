@@ -294,7 +294,14 @@ export const print = {
       meaning: 'Meaning',
       example: 'Example',
       copy: 'Copy the tag {{tag}}',
+      searchType: 'Search document types or reports',
       copied: 'Copied',
+      groups: {
+        company: 'Company',
+        document: 'Document',
+        lines: 'Lines',
+        extras: 'Letter head and terms',
+      },
       repeats: 'Repeats for each line',
       kinds: {
         text: 'Text',
@@ -305,6 +312,18 @@ export const print = {
       },
     },
     log: {
+      search: 'Search by template name',
+      previous: 'Previous page',
+      next: 'Next page',
+      page: 'Page {{page}}',
+      chips: {
+        all: 'All',
+        upload: 'New template',
+        update: 'Edit',
+        delete: 'Delete',
+        default: 'Default changed',
+        render: 'Print',
+      },
       empty: 'Nothing has changed yet.',
       time: 'Time',
       actor: 'By',

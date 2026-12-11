@@ -33,6 +33,8 @@ export const chungTu = {
     noneYet: 'This type has no approval step: documents are confirmed at once.',
     tryOrder:
       'Flows are tried from the top; the default flow is used when none matches.',
+    listLine: '{{flows}} flows, {{waiting}} documents waiting',
+    listImmediate: 'Approved at once',
     addStep: 'Add approval step',
     conditionalHint:
       'Use it when each kind of document should take a different flow (for example an invoice over 100 million also goes to the director). Flows are tried from the top; the default flow is used when none matches.',
@@ -75,6 +77,8 @@ export const chungTu = {
         'Only for a step several people approve together. A step with one approver can stay as it is.',
       save: 'Save approval step',
       commonFields: 'Often used',
+      searchField: 'Search fields',
+      noField: 'No field matches.',
       allFields: 'All fields',
       saved: 'Approval step added.',
     },

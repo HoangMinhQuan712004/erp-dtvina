@@ -174,12 +174,36 @@ export const processRoutes: AppApiRouteContribution<Application> =
         tags: ['Process'],
         summary: 'Document types and their processes',
         description:
-          'Every registered document type: its process version, whether it has an execution part, its parts and how many parameters it declares. Titles are translation keys.',
+          "Every registered document type: its process version, whether it has an execution part, its parts and how many parameters it declares, how many active approval flows it has (`flowCount`) and how many of its documents are in a running approval (`waitingCount`, counted over all documents, not by the caller's view scope). Titles are translation keys.",
         operationId: 'listProcessTypes',
         responses: { '200': dataResponse(z.array(Anything)), ...errors },
       }),
-      (context) =>
-        context.json({
+      async (context) => {
+        // How many approval flows each type has and how many of its documents wait for approval: two grouped queries
+        // over all types (never one call per type), for the list's second line (docs/design/lam-lai-chung-tu.md, 2.1).
+        const query = app.container
+          .resolve(databaseManagerToken)
+          .connection().query;
+        const toMap = (
+          rows: readonly { type: string; count: number | string }[],
+        ) => new Map(rows.map((row) => [row.type, Number(row.count)]));
+        const flows = toMap(
+          await query
+            .selectFrom('approvalFlows')
+            .select((eb) => ['type', eb.fn.countAll().as('count')])
+            .where('active', '=', true)
+            .groupBy('type')
+            .execute<{ type: string; count: number | string }>(),
+        );
+        const waiting = toMap(
+          await query
+            .selectFrom('approvalRuns')
+            .select((eb) => ['type', eb.fn.countAll().as('count')])
+            .where('status', '=', 'running')
+            .groupBy('type')
+            .execute<{ type: string; count: number | string }>(),
+        );
+        return context.json({
           data: app.container
             .resolve(documentRegistryToken)
             .list()
@@ -196,8 +220,11 @@ export const processRoutes: AppApiRouteContribution<Application> =
                 title: part.title,
               })),
               parameterCount: Object.keys(type.processModel.parameters).length,
+              flowCount: flows.get(type.key) ?? 0,
+              waitingCount: waiting.get(type.key) ?? 0,
             })),
-        }),
+        });
+      },
     );
 
     router.get(

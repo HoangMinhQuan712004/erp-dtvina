@@ -143,8 +143,20 @@ export default function ProcessDefinitionsPage(): ReactElement {
                                 'bg-accent font-semibold text-accent-foreground',
                             )}
                           >
-                            <span className='min-w-0 flex-1 break-words'>
-                              {t(item.title, { defaultValue: item.type })}
+                            <span className='grid min-w-0 flex-1'>
+                              <span className='break-words'>
+                                {t(item.title, { defaultValue: item.type })}
+                              </span>
+                              {item.flowCount === undefined ? null : (
+                                <span className='text-xs font-normal break-words text-muted-foreground'>
+                                  {item.flowCount === 0
+                                    ? t('chungTu.process.listImmediate')
+                                    : t('chungTu.process.listLine', {
+                                        flows: item.flowCount,
+                                        waiting: item.waitingCount ?? 0,
+                                      })}
+                                </span>
+                              )}
                             </span>
                             <ChevronRight
                               className='size-4 shrink-0 text-muted-foreground md:hidden'

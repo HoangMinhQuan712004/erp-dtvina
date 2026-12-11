@@ -181,6 +181,7 @@ function InfoTab({
   const changed = changedCount(description, kept);
   const leave = () => (changed ? setAsking(true) : onLeaveEdit(true));
   const Lead = CATALOG_PARTS[config.key]?.Lead;
+  const Preview = CATALOG_PARTS[config.key]?.Preview;
   const canEdit = page.editable;
   return (
     <div
@@ -232,6 +233,7 @@ function InfoTab({
         recordId={String(record.id)}
         autoFocus={editing ? firstBox(config) : undefined}
       />
+      {Preview ? <Preview draft={draft} /> : null}
       {/* A page with no side column ends in "Người" (rule 27), above the bar. */}
       {/* With a side column, "Người" stands in it from 48rem and closes the body under that. */}
       <div

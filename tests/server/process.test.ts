@@ -616,9 +616,9 @@ test('the first B starts A, cancelling every B returns it to Đã duyệt, and t
   });
   const b2 = await created(await createB(admin, a, line, 20));
   // A draft cannot be cancelled (Frappe, document.py:1809): b1 is approved first, then cancelled.
-  expect((await step(admin, 'B', b1, 'cancel', { reason: 'nhầm' })).status).toBe(
-    400,
-  );
+  expect(
+    (await step(admin, 'B', b1, 'cancel', { reason: 'nhầm' })).status,
+  ).toBe(400);
   expect((await step(admin, 'B', b1, 'submit')).status).toBe(200);
   expect(
     (await step(admin, 'B', b1, 'cancel', { reason: 'nhầm' })).status,
@@ -948,7 +948,17 @@ test('the process routes need a session, the process settings and the document',
     ).status,
   ).toBe(401);
   expect((await api(stranger, '/process/types')).status).toBe(403);
-  expect((await api(reader, '/process/types')).status).toBe(200);
+  const listed = await api(reader, '/process/types');
+  expect(listed.status).toBe(200);
+  // Counted in two grouped queries over all types: a type with no flow and no run in approval answers 0 and 0.
+  const typeA = (
+    listed.body.data as unknown as {
+      type: string;
+      flowCount: number;
+      waitingCount: number;
+    }[]
+  ).find((item) => item.type === 'A');
+  expect(typeA).toMatchObject({ flowCount: 0, waitingCount: 0 });
   const detail = await api(reader, '/process/types/A');
   expect(detail.status).toBe(200);
   expect(detail.body.data).toMatchObject({

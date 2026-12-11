@@ -13,6 +13,17 @@ export const messages = {
   foldOthers: '+{{count}}',
   inheritedShort: '公司默认',
   inheritedNote: '留空则使用公司默认值。',
+  preview: {
+    letterHead: '信头预览',
+    header: '页眉',
+    footer: '页脚',
+    letterHeadNote:
+      '缩小的 A4 页面：页眉在上，页脚在下。图片按所填宽度和高度（px）显示，留空则按图片原尺寸。',
+    terms: '条款预览',
+    termsNote: '以示例发票显示：双花括号内写的每个字段名会被发票上的值替换。',
+    termsUnknown:
+      '以示例发票显示。以下没有示例值：{{names}}（保持原文，真实发票若有该字段会填入）。',
+  },
   requiredNote: '* 为必填',
   lockedHint: '已锁定：此处不可修改',
   short: {
@@ -45,7 +56,8 @@ export const messages = {
     checking: '正在检查使用位置',
     usedBy: '因已在以下位置使用而无法彻底删除：',
     openList: '打开已筛选的列表',
-    deactivateHint: '停用后，{{noun}}不再出现在新记录的选择列表中；已有单据保持不变。',
+    deactivateHint:
+      '停用后，{{noun}}不再出现在新记录的选择列表中；已有单据保持不变。',
     cannotDeactivate: '仍有记录引用它，无法删除。',
     free: '删除后无法恢复。',
     instead: '改为停用',

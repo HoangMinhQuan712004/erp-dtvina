@@ -1,7 +1,7 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Plus } from 'lucide-react';
-import { useMemo, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useNavigate, useOutletContext } from 'react-router';
 
 import { refusalOf } from '#components/approval/model';
@@ -133,6 +133,34 @@ export default function ProcessStepDrawer(): ReactElement {
     }),
     [users, units, roleCatalog],
   );
+
+  // "Chỉ khi…" always shows one condition to fill: a money amount is what most approvals depend on, so that field is offered
+  // first. When the fields arrive after the choice was made (a slow load), the row is added then.
+  const seeded = useRef(false);
+  useEffect(() => {
+    if (when !== 'when') {
+      seeded.current = false;
+      return;
+    }
+    // Once per choice: a person who removes the row is not given it back.
+    const list = fieldList.data?.data ?? [];
+    if (seeded.current || level.conditions.length || !list.length) return;
+    seeded.current = true;
+    const first =
+      list.find((item) => item.name === 'grandTotal') ??
+      list.find(isNumberField) ??
+      list[0];
+    setLevel((old) => ({
+      ...old,
+      conditions: [
+        {
+          field: first.name,
+          op: opsFor(first).includes('gt') ? 'gt' : 'eq',
+          value: '',
+        },
+      ],
+    }));
+  }, [when, fieldList.data, level.conditions.length]);
 
   const insertIndex = after === null ? existing.length : after + 1;
   // The first group's people come from the three questions; further groups are the owner's, edited as groups.
@@ -441,26 +469,7 @@ export default function ProcessStepDrawer(): ReactElement {
               type='button'
               aria-pressed={when === 'when'}
               className={cardClass(when === 'when')}
-              onClick={() => {
-                setWhen('when');
-                if (!level.conditions.length && fields.length) {
-                  // A money amount is what most approvals depend on, so it is the field offered first.
-                  const first =
-                    fields.find((item) => item.name === 'grandTotal') ??
-                    fields.find(isNumberField) ??
-                    fields[0];
-                  setLevel({
-                    ...level,
-                    conditions: [
-                      {
-                        field: first.name,
-                        op: opsFor(first).includes('gt') ? 'gt' : 'eq',
-                        value: '',
-                      },
-                    ],
-                  });
-                }
-              }}
+              onClick={() => setWhen('when')}
             >
               {t('chungTu.process.step.onlyWhen')}
             </button>

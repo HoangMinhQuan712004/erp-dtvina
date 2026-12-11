@@ -33,6 +33,8 @@ export const chungTu = {
     noneYet: 'Loại này chưa có bước duyệt, chứng từ được xác nhận ngay.',
     tryOrder:
       'Luồng được xét từ trên xuống; luồng mặc định dùng khi không luồng nào khớp.',
+    listLine: '{{flows}} luồng, {{waiting}} chứng từ chờ',
+    listImmediate: 'Duyệt ngay',
     addStep: 'Thêm bước duyệt',
     conditionalHint:
       'Dùng khi muốn mỗi loại chứng từ đi một luồng khác nhau (ví dụ hoá đơn trên 100 triệu thì thêm giám đốc). Luồng được xét từ trên xuống, luồng mặc định dùng khi không luồng nào khớp.',
@@ -75,6 +77,8 @@ export const chungTu = {
         'Chỉ dùng khi một bước có nhiều người cùng duyệt. Bước thường chỉ cần một người thì để như mặc định.',
       save: 'Lưu bước duyệt',
       commonFields: 'Hay dùng',
+      searchField: 'Tìm trường',
+      noField: 'Không có trường nào khớp.',
       allFields: 'Tất cả trường',
       saved: 'Đã thêm bước duyệt.',
     },

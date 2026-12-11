@@ -36,6 +36,9 @@ export interface ProcessTypeSummary {
     readonly title: string;
   }[];
   readonly parameterCount: number;
+  /** Active approval flows of the type, and its documents in a running approval. */
+  readonly flowCount?: number;
+  readonly waitingCount?: number;
 }
 
 export interface ProcessParameter {
