@@ -11,7 +11,6 @@ export const messages = {
   home: {
     attention: 'Cần chú ý',
     attentionNone: 'Không có gì cần chú ý.',
-    quickActions: 'Tạo nhanh',
     capped: '{{count}}+',
     items: {
       overdueSales: 'Hoá đơn bán quá hạn',

@@ -1732,9 +1732,17 @@ The owner opened a draft sales invoice (HDB-2026-01030, 1780px, drawer expanded)
 **Tổng quan không liệt kê lại trang của phân hệ.** The owner found the overviews "nhồi mọi thứ": below the diagram,
 reports, figures and attention list came the documents, tools and every catalog with descriptions, then "Mọi lối vào"
 with every page of the column again, about 4,000 px at 1440. Then the owner had the figure tiles (Phải thu, Phải trả,
-Tiền và ngân hàng; catalog counts) taken off too, and kept "Cần chú ý". An overview holds quick-create buttons, the
-process diagram beside the reports, "Cần chú ý" and "Mới cập nhật"; finding a page is the column's and its group panels'
-job. Do not add a block that lists a module's pages, catalogs or settings, or a strip of figure tiles, to an overview.
+Tiền và ngân hàng; catalog counts) taken off, and then the three quick-create buttons and the reports column, asking for
+the page to be redesigned. An overview holds the process diagram, "Cần chú ý" and "Mới cập nhật". Do not add a block
+that lists a module's pages, reports, catalogs or settings, a strip of figure tiles, or a row of create buttons.
+
+**Sơ đồ phải thẳng hàng.** The first diagram was rejected as messy: boxes of different widths and heights, names on two
+and three lines at 1440, a step drawn twice. The approved form (direction B, after MISA's "Quy trình" screen): one card
+per flow, a large icon with the name under it, equal grid cells, icons of a row on one line, right-angle arrows, every
+name on one line from 1024 up and at most two on a phone.
+
+**States to open**: all five overviews at 1440, 1024, 768 and 390, light and dark; a step hovered and focused with the
+keyboard; "Cần chú ý" and "Mới cập nhật" loading, failed and empty.
 
 ## Owner's review of 2026-12-11: a menu column shows group rows, and a group shows a panel
 

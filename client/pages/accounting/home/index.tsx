@@ -1,299 +1,47 @@
-import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  BookOpenText,
-  Banknote,
-  FilePlus2,
-  Scale,
-  type LucideIcon,
-} from 'lucide-react';
-import { useEffect, useMemo, useState, type ReactElement } from 'react';
-import { Link } from 'react-router';
-import { cn } from 'cn';
+import { BookOpenText, Banknote } from 'lucide-react';
+import { useMemo, type ReactElement } from 'react';
 
-import { InvoiceStatusBadge } from '#components/accounting-document/payment-status';
 import { EmptyState } from '#components/empty-state';
-import { IconTile } from '#components/icon-tile';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { StatusBadge } from '#components/status-badge';
-import { Button } from '#components/ui/button';
-import { Skeleton } from '#components/ui/skeleton';
-import { useDataChange } from '#hooks/use-data-changes';
-import { relativeTime } from '#extensions/nocobase-inbox/model';
-import {
-  DOCUMENT_STATUSES,
-  type DocumentStatus,
-} from '#components/document-status';
 
 import { CATALOG_CONFIGS } from '../../catalogs/config.js';
-import { textOf } from '../../catalogs/form-model.js';
 import { useCatalogLinks } from '../../catalogs/links.js';
-import {
-  ModuleAttention,
-  ModuleQuickActions,
-} from '../../catalogs/module-home.js';
+import { ModuleAttention } from '../../catalogs/module-home.js';
 import type { CatalogModule } from '../../catalogs/modules.js';
 import { INVOICE_KINDS } from '../invoices/kinds.js';
-import { ModuleProcess } from '../../subsystem-home/parts.js';
+import { Overview } from '../../subsystem-home/overview.js';
+import { RecentDocuments } from '../../subsystem-home/recent-documents.js';
 import { useRoutePaths } from './use-route-paths.js';
 
 /**
- * The home of the Tổng hợp subsystem (docs/design/accounting-ui.md 9, dieu-huong-phan-he.md): the process diagram, the
- * counts that need a person and, beside them, the documents changed last. The owner (2026-12-11) had the page lists (a
- * third copy of the menu) and the figure tiles taken out; the pages themselves are in the column and its group panels.
- * Every card shows only when the viewer may open the page it leads to, and a screen that is not in `client/routes.ts` yet
- * (payments, reconciliation, opening balances) has no card: the cards are found by route name, not imported.
+ * The overview of Kế toán (docs/design/accounting-ui.md 9, dieu-huong-phan-he.md): the two flows, the counts that need a
+ * person and the documents changed last. The pages themselves are in the column and its group panels. A screen that is not
+ * in `client/routes.ts` yet is found by route name, so it leaves nothing behind.
  */
 
-const RECENT = 6;
-/** Reports the viewer may open keep the home (the diagram's reports column) even with no document open. */
-const FIGURE_ROUTES = [
+/** The documents whose changes are listed, in the order people reach for them. */
+const DOCUMENTS = [
+  { route: 'salesInvoices', type: 'salesInvoice' },
+  { route: 'purchaseInvoices', type: 'purchaseInvoice' },
+  { route: 'accountingPaymentEntries', type: 'paymentEntry' },
+  { route: 'accountingJournalEntries', type: 'journalEntry' },
+] as const;
+const ICONS = {
+  salesInvoice: INVOICE_KINDS.sales.icon,
+  purchaseInvoice: INVOICE_KINDS.purchase.icon,
+  paymentEntry: Banknote,
+  journalEntry: BookOpenText,
+};
+/** Whoever may open only a tool or a report of the books still has an overview, not "no access". */
+const OTHER_ROUTES = [
+  'accountingReconciliation',
+  'accountingOpeningInvoices',
   'accountingGeneralLedger',
   'accountingAgingReceivable',
   'accountingAgingPayable',
 ];
-const ROW =
-  'flex min-h-11 min-w-0 items-center gap-3 rounded-lg px-2 py-1.5 text-sm outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50';
-
-interface Card {
-  readonly route: string;
-  readonly icon: LucideIcon;
-  readonly title: string;
-  readonly description: string;
-}
-
-/** The documents, in the order people reach for them. Payment is another session's screen: found by its route name. */
-const DOCUMENTS: readonly (Card & { readonly type: string })[] = [
-  {
-    route: 'salesInvoices',
-    type: 'salesInvoice',
-    icon: INVOICE_KINDS.sales.icon,
-    title: 'accountingInvoice.sales.title',
-    description: 'accountingInvoice.sales.description',
-  },
-  {
-    route: 'purchaseInvoices',
-    type: 'purchaseInvoice',
-    icon: INVOICE_KINDS.purchase.icon,
-    title: 'accountingInvoice.purchase.title',
-    description: 'accountingInvoice.purchase.description',
-  },
-  {
-    route: 'accountingPaymentEntries',
-    type: 'paymentEntry',
-    icon: Banknote,
-    title: 'accountingReports.home.cards.payment.title',
-    description: 'accountingReports.home.cards.payment.description',
-  },
-  {
-    route: 'accountingJournalEntries',
-    type: 'journalEntry',
-    icon: BookOpenText,
-    title: 'accountingDocument.journal.title',
-    description: 'accountingDocument.journal.description',
-  },
-];
-
-/** The tools that work on the books and are not a document of their own. */
-const TOOLS: readonly Card[] = [
-  {
-    route: 'accountingReconciliation',
-    icon: Scale,
-    title: 'accountingReports.home.cards.reconciliation.title',
-    description: 'accountingReports.home.cards.reconciliation.description',
-  },
-  {
-    route: 'accountingOpeningInvoices',
-    icon: FilePlus2,
-    title: 'accountingReports.home.cards.opening.title',
-    description: 'accountingReports.home.cards.opening.description',
-  },
-];
-
-function Heading({ children }: { readonly children: string }): ReactElement {
-  return (
-    <h2 className='px-2 text-xs font-medium text-muted-foreground uppercase'>
-      {children}
-    </h2>
-  );
-}
-
-interface Change {
-  readonly type: string;
-  readonly record: Readonly<Record<string, unknown>> & { readonly id: string };
-}
-
-/** The documents changed last across the types the viewer may open: each type is asked, the newest few are kept. */
-function useRecentVouchers(types: readonly string[]) {
-  const api = useApiClient();
-  const wanted = types.join(',');
-  const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{
-    readonly wanted: string;
-    readonly items?: readonly Change[];
-  }>();
-  const scopes = useMemo(
-    () => (wanted ? wanted.split(',').map((type) => `documents/${type}`) : []),
-    [wanted],
-  );
-  useDataChange(scopes, () => setAttempt((count) => count + 1));
-  useEffect(() => {
-    if (!wanted) return;
-    const controller = new AbortController();
-    void Promise.allSettled(
-      wanted.split(',').map(async (type) => {
-        const { data } = await api.request<{
-          data: { items: Change['record'][] };
-        }>({
-          path: `documents/${type}/records`,
-          query: { sort: '-updatedAt', limit: String(RECENT) },
-          signal: controller.signal,
-        });
-        return data.items.map((record) => ({ type, record }));
-      }),
-    ).then((answers) => {
-      if (controller.signal.aborted) return;
-      // A type the viewer may not read is left out; any other failure fails the block.
-      const broken = answers.some(
-        (answer) =>
-          answer.status === 'rejected' &&
-          (answer.reason as { status?: number } | undefined)?.status !== 403,
-      );
-      setResult({
-        wanted,
-        items: broken
-          ? undefined
-          : answers
-              .flatMap((answer) =>
-                answer.status === 'fulfilled' ? answer.value : [],
-              )
-              .sort((a, b) =>
-                textOf(b.record.updatedAt).localeCompare(
-                  textOf(a.record.updatedAt),
-                ),
-              )
-              .slice(0, RECENT),
-      });
-    });
-    return () => controller.abort();
-  }, [api, wanted, attempt]);
-  const current = result?.wanted === wanted ? result : undefined;
-  return {
-    items: current?.items,
-    failed: current !== undefined && current.items === undefined,
-    retry: () => {
-      setResult(undefined);
-      setAttempt((count) => count + 1);
-    },
-  };
-}
-
-function Recent({
-  types,
-  module,
-}: {
-  readonly types: readonly string[];
-  readonly module: CatalogModule;
-}): ReactElement {
-  const { t, i18n } = useTranslation();
-  const links = useCatalogLinks(module.key);
-  const recent = useRecentVouchers(types);
-  const icons: Record<string, LucideIcon> = {
-    salesInvoice: INVOICE_KINDS.sales.icon,
-    purchaseInvoice: INVOICE_KINDS.purchase.icon,
-    journalEntry: BookOpenText,
-    paymentEntry: Banknote,
-  };
-  return (
-    <section
-      aria-label={t('accountingReports.home.recent')}
-      data-slot='catalog-home-recent'
-      className='flex min-w-0 flex-col gap-1'
-    >
-      <Heading>{t('accountingReports.home.recent')}</Heading>
-      {recent.failed ? (
-        <div
-          role='alert'
-          className='flex flex-wrap items-center gap-2 px-2 text-sm text-muted-foreground'
-        >
-          {t('accountingReports.home.failed')}
-          <Button
-            variant='link'
-            size='sm'
-            className='pointer-coarse:min-h-11'
-            onClick={recent.retry}
-          >
-            {t('accountingReports.states.retry')}
-          </Button>
-        </div>
-      ) : !recent.items ? (
-        <div className='flex flex-col gap-2 px-2' aria-busy='true'>
-          <Skeleton className='h-9 w-full' />
-          <Skeleton className='h-9 w-full' />
-          <Skeleton className='h-9 w-full' />
-        </div>
-      ) : recent.items.length === 0 ? (
-        <p className='px-2 py-1 text-sm text-muted-foreground'>
-          {t('accountingReports.home.noChanges')}
-        </p>
-      ) : (
-        <ul className='flex flex-col'>
-          {recent.items.map(({ type, record }) => {
-            const path = links.recordPath(type, record.id);
-            const at = textOf(record.updatedAt);
-            const status = record.status;
-            const isInvoice =
-              type === 'salesInvoice' || type === 'purchaseInvoice';
-            const body = (
-              <>
-                <IconTile
-                  icon={icons[type] ?? BookOpenText}
-                  tone={module.tone}
-                  size={24}
-                />
-                <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                  <span
-                    className='truncate font-medium'
-                    title={textOf(record.number)}
-                  >
-                    {textOf(record.number) || record.id}
-                  </span>
-                  <span className='flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground'>
-                    {isInvoice ? (
-                      <InvoiceStatusBadge record={record} size='sm' />
-                    ) : DOCUMENT_STATUSES.includes(status as DocumentStatus) ? (
-                      <StatusBadge status={status as DocumentStatus} size='sm'>
-                        {t(`docs.statuses.${status as DocumentStatus}`)}
-                      </StatusBadge>
-                    ) : null}
-                    <time
-                      dateTime={at}
-                      title={new Date(at).toLocaleString(i18n.language)}
-                    >
-                      {relativeTime(at, i18n.language)}
-                    </time>
-                  </span>
-                </span>
-              </>
-            );
-            return (
-              <li key={`${type}-${record.id}`}>
-                {path ? (
-                  <Link to={path} className={ROW}>
-                    {body}
-                  </Link>
-                ) : (
-                  <div className={cn(ROW, 'hover:bg-transparent')}>{body}</div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
-  );
-}
 
 export function AccountingHome({
   module,
@@ -303,33 +51,21 @@ export function AccountingHome({
   const { t } = useTranslation();
   const links = useCatalogLinks(module.key);
   const names = useMemo(
-    () => [
-      ...DOCUMENTS.map((card) => card.route),
-      ...TOOLS.map((card) => card.route),
-      ...FIGURE_ROUTES,
-    ],
+    () => [...DOCUMENTS.map((entry) => entry.route), ...OTHER_ROUTES],
     [],
   );
   const paths = useRoutePaths(names);
-  const documents = DOCUMENTS.flatMap((card) => {
-    const to = paths.get(card.route);
-    return to ? [{ ...card, to }] : [];
-  });
-  const tools = TOOLS.flatMap((card) => {
-    const to = paths.get(card.route);
-    return to ? [{ ...card, to }] : [];
-  });
-  const groups = module.groups.flatMap((group) => {
-    const rows = group.places.flatMap((place) => {
-      const path =
-        CATALOG_CONFIGS[place.key] && links.opens(place.name)
-          ? links.listPath(place.key)
-          : undefined;
-      return path ? [{ place, path }] : [];
-    });
-    return rows.length ? [{ group, rows }] : [];
-  });
-  const recentTypes = documents.map((card) => card.type);
+  const catalogs = module.groups.some((group) =>
+    group.places.some(
+      (place) =>
+        CATALOG_CONFIGS[place.key] &&
+        links.opens(place.name) &&
+        links.listPath(place.key),
+    ),
+  );
+  const recentTypes = DOCUMENTS.flatMap((entry) =>
+    paths.get(entry.route) ? [entry.type] : [],
+  );
   const title = t(`catalogs.modules.${module.key}.title`);
   const header = (
     <PageHeader
@@ -339,9 +75,7 @@ export function AccountingHome({
       tone={module.tone}
     />
   );
-  // Whoever may open only the reports still has the figures here.
-  const figures = FIGURE_ROUTES.some((name) => paths.get(name));
-  if (!groups.length && !documents.length && !tools.length && !figures)
+  if (!catalogs && !names.some((name) => paths.get(name)))
     return (
       <PageContainer>
         {header}
@@ -356,16 +90,19 @@ export function AccountingHome({
   return (
     <PageContainer>
       {header}
-      <div className='@container flex min-w-0 flex-col gap-6'>
-        <ModuleQuickActions module={module.key} />
-        <ModuleProcess module='accounting' />
-        <div className='grid min-w-0 gap-6 @[680px]:grid-cols-[minmax(0,1fr)_320px] @[1100px]:grid-cols-[minmax(0,1fr)_360px]'>
-          <ModuleAttention module={module.key} />
-          {recentTypes.length ? (
-            <Recent types={recentTypes} module={module} />
-          ) : null}
-        </div>
-      </div>
+      <Overview
+        module='accounting'
+        attention={<ModuleAttention module={module.key} />}
+        recent={
+          recentTypes.length ? (
+            <RecentDocuments
+              types={recentTypes}
+              tone={module.tone}
+              icons={ICONS}
+            />
+          ) : null
+        }
+      />
     </PageContainer>
   );
 }

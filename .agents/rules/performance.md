@@ -180,6 +180,17 @@ on hot paths", [perf-client.md](../../docs/design/perf-client.md) sections 9 to 
     x4 figure. Measure: `ONLY=speed node storage/ui-workflow/nhom-bang-con/check.mjs` (needs `E2E_EMAIL`,
     `E2E_PASSWORD`; baseline `rail-baseline.mjs` beside it).
 
+14. **A diagram whose shape is known is placed with CSS, not measured** (the subsystem overviews, 2026-12-11). Equal grid
+    columns and fixed row and icon sizes let every arrow be a box positioned with `calc()`
+    (`client/pages/subsystem-home/process-diagram.tsx`): no layout effect, no second paint, no resize observer.
+
+    Opening the Kế toán overview from "Phiếu kế toán" by its menu row, production build, 1440 wide, ms from the press to
+    the second frame, medians of 7. New page: diagram drawn 168 at CPU x1 and 698 at x4 (first visit 213 and 915); with
+    "Cần chú ý" and "Mới cập nhật" filled 529 and 1125. The page it replaced (staging image 42f66fd8, same script, other
+    data, so only the diagram figure compares): 182 and 788. **Both are over the 100 ms budget**; where the time goes in
+    this route change has not been profiled. Measure: `storage/ui-workflow/tong-quan-moi/dung/do-toc-do.mjs`
+    (`BASE=<app address>`, login from `/root/.config/erp2-e2e.env`).
+
 ## Checklist for a new module
 
 - [ ] Server items 1 to 5 hold for every new endpoint, with a query-count test and an `EXPLAIN` on PostgreSQL for each

@@ -192,10 +192,10 @@ thành **Tài sản**. Phân hệ gọi là **"Kế toán"** ở mọi chỗ (th
 
 **L2. Khuôn cột, giống nhau ở mọi phân hệ.** Theo thứ tự:
 
-1. Tổng quan (trang chủ phân hệ: nút tạo nhanh, sơ đồ quy trình cạnh báo cáo, việc cần chú ý, mới cập nhật; chủ cũng
-   bỏ các ô số liệu Phải thu, Phải trả, Tiền và ngân hàng).
-   Chủ 2026-12-11 chê Tổng quan nhồi mọi thứ: **không** liệt kê lại trang của phân hệ (bỏ "Mọi lối vào" và các khối
-   Chứng từ, Công cụ, Danh mục), vì cột và bảng con của nhóm đã có đủ.
+1. Tổng quan (trang chủ phân hệ): sơ đồ quy trình, việc cần chú ý, mới cập nhật. Chủ 2026-12-11 chê Tổng quan nhồi mọi
+   thứ và lần lượt bỏ: danh sách trang ("Mọi lối vào", Chứng từ, Công cụ, Danh mục), các ô số liệu, ba nút tạo nhanh và
+   cột báo cáo. Sơ đồ vẽ kiểu MISA (mỗi luồng một thẻ, biểu tượng lớn có tên bên dưới); Cần chú ý và Mới cập nhật ở cột
+   phải trên màn rộng, trên điện thoại Cần chú ý lên đầu.
 2. Mục phẳng, như ERPNext: danh mục chính của phân hệ trước (Nhà cung cấp, Khách hàng, Mặt hàng, Tài sản cố định), rồi
    chứng từ hằng ngày theo dòng chảy. Riêng Kế toán theo đúng ERPNext Accounts: Hệ thống tài khoản, Hoá đơn bán, Hoá đơn
    mua, Thu, chi tiền, Phiếu kế toán.

@@ -28,15 +28,3 @@ export function useSubsystemMenu(): (
   );
   return (key) => menu.find((item) => item.route.name === moduleOf(key).home);
 }
-
-/** The pages of one group of a subsystem (`reports`, `setup`...). */
-export function pagesOfGroup(
-  key: ModuleKey,
-  item: RouteNavigationItem | undefined,
-  group: string,
-): readonly RouteNavigationItem[] {
-  return (
-    item?.children.find((child) => child.route.name === `${key}-${group}`)
-      ?.children ?? []
-  );
-}

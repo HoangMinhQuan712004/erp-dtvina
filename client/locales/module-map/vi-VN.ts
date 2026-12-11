@@ -16,6 +16,17 @@ export const moduleMap = {
       importStatement: 'Nhập sao kê',
       statements: 'Báo cáo tài chính',
       lockBooks: 'Khoá sổ',
+      asset: 'Tài sản',
+      reconcile: 'Đối chiếu',
+      reconcileReport: 'Báo cáo đối chiếu',
+    },
+    lanes: {
+      periodEnd: 'Cuối kỳ',
+      bank: 'Ngân hàng',
+      subscriptionToCash: 'Từ thuê bao đến thu tiền',
+      invoiceToPayment: 'Từ hoá đơn đến trả tiền',
+      itemToDocuments: 'Mặt hàng đi vào chứng từ',
+      assetLife: 'Vòng đời tài sản',
     },
   },
   descriptions: {

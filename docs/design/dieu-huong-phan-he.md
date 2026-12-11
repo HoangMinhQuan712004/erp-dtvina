@@ -431,6 +431,14 @@ hiện, các ô còn lại nối tiếp nhau; còn dưới hai ô thì ẩn cả
 - Trang chủ Quỹ và ngân hàng, Ngân sách chưa có nút tạo nhanh vì hai loại chứng từ này chưa khai trong
   `DOCUMENT_TYPE_ROUTES`.
 
+Làm lại 2026-12-11 (chủ chốt phương án B, ảnh ở `storage/ui-workflow/tong-quan-moi/`). Thay cho phần hình vẽ ở trên:
+
+- Năm Tổng quan là năm phân hệ của thanh trái. Kế toán có hai thẻ Cuối kỳ và Ngân hàng ("Thu, chi tiền" nối thẳng vào
+  Đối chiếu, mỗi trang chỉ hiện một lần). Kho có sơ đồ: Nhóm hàng, Đơn vị tính, Kho → Mặt hàng → Hoá đơn mua, Hoá đơn
+  bán, Tài sản.
+- Không còn nút tạo nhanh và cột báo cáo trên Tổng quan.
+- Điện thoại: sơ đồ giữ dạng ngang, ô nhỏ lại, tên tối đa hai dòng.
+
 ## Quyền
 
 - Bảng con, cột menu, sơ đồ, hai trang liệt kê, bảng lệnh Ctrl K đều dựng từ **cùng một cây điều hướng đã lọc quyền** của

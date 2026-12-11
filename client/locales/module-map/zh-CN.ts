@@ -16,6 +16,17 @@ export const moduleMap = {
       importStatement: '导入对账单',
       statements: '财务报表',
       lockBooks: '关账',
+      asset: '资产',
+      reconcile: '对账',
+      reconcileReport: '对账报表',
+    },
+    lanes: {
+      periodEnd: '期末',
+      bank: '银行',
+      subscriptionToCash: '从订阅到收款',
+      invoiceToPayment: '从发票到付款',
+      itemToDocuments: '物料的去向',
+      assetLife: '资产生命周期',
     },
   },
   descriptions: {

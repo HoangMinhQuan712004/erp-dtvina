@@ -28,9 +28,9 @@ import {
   PAYMENT_ROUTE_NAME,
   PAYMENT_TYPE,
 } from '../accounting/payments/kinds.js';
-import { ModuleProcess } from '../subsystem-home/parts.js';
+import { Overview } from '../subsystem-home/overview.js';
 import { useCatalogLinks } from './links.js';
-import { ModuleAttention, ModuleQuickActions } from './module-home.js';
+import { CARD, ModuleAttention } from './module-home.js';
 import {
   catalogModule,
   type CatalogModule,
@@ -116,16 +116,8 @@ function useRecentChanges(keys: readonly CatalogKey[]) {
   };
 }
 
-function Heading({ children }: { readonly children: string }): ReactElement {
-  return (
-    <h2 className='px-2 text-xs font-medium text-muted-foreground uppercase'>
-      {children}
-    </h2>
-  );
-}
-
 const ROW =
-  'flex min-h-11 min-w-0 items-center gap-3 rounded-lg px-2 py-1.5 text-sm outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50';
+  'flex min-h-12 min-w-0 items-center gap-3 rounded-lg px-2 py-1 text-sm outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50';
 
 function Home({ module }: { readonly module: CatalogModule }): ReactElement {
   const { t, i18n } = useTranslation();
@@ -218,17 +210,18 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
   return (
     <PageContainer>
       {header}
-      <div className='@container flex min-w-0 flex-col gap-6'>
-        <ModuleQuickActions module={module.key} />
-        <ModuleProcess module={module.key} />
-        <div className='grid min-w-0 gap-6 @[680px]:grid-cols-[minmax(0,1fr)_360px]'>
-          <ModuleAttention module={module.key} />
+      <Overview
+        module={module.key}
+        attention={<ModuleAttention module={module.key} />}
+        recent={
           <section
             aria-label={t('catalogs.home.recent')}
             data-slot='catalog-home-recent'
-            className='flex min-w-0 flex-col gap-1'
+            className={cn(CARD, 'gap-1')}
           >
-            <Heading>{t('catalogs.home.recent')}</Heading>
+            <h2 className='px-2 text-sm font-semibold'>
+              {t('catalogs.home.recent')}
+            </h2>
             {recent.failed ? (
               <div
                 role='alert'
@@ -300,8 +293,8 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
               </ul>
             )}
           </section>
-        </div>
-      </div>
+        }
+      />
     </PageContainer>
   );
 }

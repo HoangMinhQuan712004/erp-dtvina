@@ -16,6 +16,17 @@ export const moduleMap = {
       importStatement: 'Import statement',
       statements: 'Financial statements',
       lockBooks: 'Close the books',
+      asset: 'Asset',
+      reconcile: 'Reconcile',
+      reconcileReport: 'Reconciliation report',
+    },
+    lanes: {
+      periodEnd: 'Period end',
+      bank: 'Banking',
+      subscriptionToCash: 'From subscription to cash',
+      invoiceToPayment: 'From invoice to payment',
+      itemToDocuments: 'Where items are used',
+      assetLife: 'Life of an asset',
     },
   },
   descriptions: {

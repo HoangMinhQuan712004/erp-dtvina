@@ -11,7 +11,6 @@ export const messages = {
   home: {
     attention: 'Needs attention',
     attentionNone: 'Nothing needs attention.',
-    quickActions: 'Create',
     capped: '{{count}}+',
     items: {
       overdueSales: 'Overdue sales invoices',

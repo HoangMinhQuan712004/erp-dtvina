@@ -1,16 +1,13 @@
-// "Cần chú ý" and "Tạo nhanh" of the module homes (docs/design/accounting-ui.md, "Làm lại 4", "Trang chủ phân hệ"): the
-// figures come from `GET /api/accounting/homeSummary`, each a link to the list on the tab that holds exactly those records;
-// a figure the server leaves out has no row, and a page the viewer may not open has no link or button.
+// "Cần chú ý" of the module overviews (docs/design/accounting-ui.md, "Làm lại 4", "Trang chủ phân hệ"): the figures come
+// from `GET /api/accounting/homeSummary`, each a link to the list on the tab that holds exactly those records; a figure the
+// server leaves out has no row, and a page the viewer may not open has no link.
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
-import {
-  ModuleAttention,
-  ModuleQuickActions,
-} from '../../client/pages/catalogs/module-home.js';
+import { ModuleAttention } from '../../client/pages/catalogs/module-home.js';
 import { RouteTreeProvider } from '../../client/routing/route-context.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 
@@ -33,12 +30,8 @@ const page = (
 const routes = [
   page('accounting', '/accounting', {
     children: [
-      page('salesInvoices', '/accounting/sales-invoices', {
-        children: [
-          page('salesInvoicesNew', '/accounting/sales-invoices/new'),
-        ],
-      }),
-      // No payment page the viewer may open: neither its figure nor its button is drawn.
+      page('salesInvoices', '/accounting/sales-invoices'),
+      // No payment page the viewer may open: its figure is not drawn.
     ],
   }),
 ];
@@ -48,11 +41,14 @@ const summary = (data: unknown) =>
   );
 
 async function render(ui: React.ReactElement, data: unknown) {
-  await renderWithApp(<RouteTreeProvider routes={routes}>{ui}</RouteTreeProvider>, {
-    namespace: packageMetadata.name,
-    namespaces: { [packageMetadata.name]: enUS },
-    fetch: summary(data),
-  });
+  await renderWithApp(
+    <RouteTreeProvider routes={routes}>{ui}</RouteTreeProvider>,
+    {
+      namespace: packageMetadata.name,
+      namespaces: { [packageMetadata.name]: enUS },
+      fetch: summary(data),
+    },
+  );
 }
 
 describe('module home "Needs attention"', () => {
@@ -81,7 +77,9 @@ describe('module home "Needs attention"', () => {
       within(region).queryByText(/unallocated amount/u),
     ).not.toBeInTheDocument();
     // A figure of zero needs nobody's attention.
-    expect(within(region).queryByText(/Draft journal/u)).not.toBeInTheDocument();
+    expect(
+      within(region).queryByText(/Draft journal/u),
+    ).not.toBeInTheDocument();
   });
 
   it('draws no block when the server sent no figure', async () => {
@@ -91,14 +89,20 @@ describe('module home "Needs attention"', () => {
       document.querySelector('[data-slot="module-home-attention"]'),
     ).toBeNull();
   });
-});
 
-describe('module home "Create"', () => {
-  it('offers only the documents whose create page the viewer may open', async () => {
-    await render(<ModuleQuickActions module='accounting' />, {});
-    const nav = await screen.findByRole('navigation', {}, LOAD);
-    const links = within(nav).getAllByRole('link');
-    expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAttribute('href', '/accounting/sales-invoices/new');
+  it('draws nothing at all, not even a loading block, for a module with no figure', async () => {
+    await render(<ModuleAttention module='stock' />, {});
+    expect(
+      document.querySelector('[data-slot="module-home-attention"]'),
+    ).toBeNull();
+  });
+
+  it('says there is nothing to do when every figure is zero', async () => {
+    await render(<ModuleAttention module='accounting' />, {
+      overdueSales: { count: 0, capped: false },
+    });
+    expect(
+      await screen.findByText(enUS.catalogList.home.attentionNone, {}, LOAD),
+    ).toBeInTheDocument();
   });
 });

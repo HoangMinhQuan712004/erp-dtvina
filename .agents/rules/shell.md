@@ -183,16 +183,24 @@ Tests: `tests/client/group-panel.test.tsx`. Browser check and timing: `storage/u
 ### Subsystem overviews, process diagrams and "Tất cả báo cáo"
 
 Each of the five has an overview, the column's first row. Four are their route group's page; Tài sản's is
-`pages/subsystem-home/home.tsx`. An overview holds only the quick-create buttons, the process diagram beside the
-module's reports, what needs attention and what changed last (the owner had the figure tiles removed the same day). It never lists the module's pages again: the
-owner (2026-12-11) found the "Mọi lối vào" block and the document, tool and catalog lists a third copy of the menu, and
-they were removed; the column and its group panels are the way to a page. `/reports` is "Tất cả báo cáo"
-(`all-reports.tsx`): `?category=` shows one kind, `?module=` says which subsystem it was opened from and narrows the
-party reports to its side. `/funds`, `/tax`, `/budgeting` and `/catalogs` redirect to `/accounting`.
+`pages/subsystem-home/home.tsx`. An overview holds the process diagram, "Cần chú ý" and "Mới cập nhật", and nothing
+else: the owner (2026-12-11) had the page lists, the figure tiles, the quick-create buttons and the reports column taken
+off, the column and its group panels being the way to a page. All five draw their body with
+`pages/subsystem-home/overview.tsx`: the flows on the left and the other two blocks in a 340px column from 920px of
+content; below that the flows, then the two side by side from 600px; on a phone attention, flows, changes. Kho and Tài
+sản have no "Cần chú ý" figure, so no block. "Mới cập nhật" of Kế toán and Tài sản is `recent-documents.tsx`.
+`/reports` is "Tất cả báo cáo" (`all-reports.tsx`): `?category=` shows one kind, `?module=` says which subsystem it was
+opened from and narrows the party reports to its side. `/funds`, `/tax`, `/budgeting` and `/catalogs` redirect to
+`/accounting`.
 
-The diagram is data in `client/lib/module-process.ts`. Add an arrow only after finding the code that hands one record or
-figure to the next, and write that down in the file's comment. A step the viewer may not open is dropped and its
-neighbours join; fewer than two steps, no diagram. Guard: `tests/client/subsystem-home.test.tsx`.
+The diagram is data in `client/lib/module-process.ts`: one card per flow, each step on a grid cell (`col`, `row`) with
+its arrows listed. Add an arrow only after finding the code that hands one record or figure to the next, and write that
+down in the file's comment. A page appears once in a subsystem's diagram; arrows go left to right; a step with no arrow
+in the definition is drawn dashed. A step the viewer may not open is dropped and its neighbours join; a lane left with
+one connected step goes, and fewer than two steps means no diagram. A step may have a shorter `label`, while
+`aria-label` and the tooltip stay the page's own name. `process-diagram.tsx` places the arrows with `calc()` from the
+grid alone (equal columns, `--row`, `--tile`): never measure the DOM for them. Guard:
+`tests/client/subsystem-home.test.tsx`.
 
 ### The module flyout (2026-12-10)
 

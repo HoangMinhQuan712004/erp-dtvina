@@ -1,4 +1,12 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import {
+  ArrowLeftRight,
+  Building2,
+  CalendarClock,
+  CircleDollarSign,
+  Layers,
+  Wrench,
+} from 'lucide-react';
 import type { ReactElement } from 'react';
 
 import { EmptyState } from '#components/empty-state';
@@ -6,13 +14,25 @@ import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 
 import { useRouteAccess } from '../../routing/route-context.js';
-import { QuickCreate } from '../catalogs/module-home.js';
+import { useCatalogLinks } from '../catalogs/links.js';
 import { moduleOf, useSubsystemMenu } from './menu.js';
-import { ModuleProcess } from './parts.js';
+import { Overview } from './overview.js';
+import { RecentDocuments } from './recent-documents.js';
+
+/** The documents of the assets whose changes "Mới cập nhật" lists. */
+const ICONS = {
+  asset: Building2,
+  assetMovement: ArrowLeftRight,
+  assetValueAdjustment: CircleDollarSign,
+  assetRepair: Wrench,
+  assetCapitalization: Layers,
+  assetShiftAllocation: CalendarClock,
+  assetMaintenanceLog: Wrench,
+};
 
 /**
  * Application change (docs/design/quy-hoach-erp.md): the overview of Tài sản, the one subsystem without a route group
- * of its own: the create button, the process diagram and its reports; the pages themselves are in the column. The other four
+ * of its own: the flow of an asset and the documents changed last; the pages themselves are in the column. The other four
  * overviews are their module's home page.
  */
 export function SubsystemHomePage(): ReactElement {
@@ -20,6 +40,8 @@ export function SubsystemHomePage(): ReactElement {
   const { icon, tone, title } = moduleOf('fixedAssets');
   const { loading } = useRouteAccess();
   const item = useSubsystemMenu()('fixedAssets');
+  const links = useCatalogLinks('accounting');
+  const types = Object.keys(ICONS).filter((type) => links.listPath(type));
   return (
     <PageContainer>
       <PageHeader
@@ -36,10 +58,14 @@ export function SubsystemHomePage(): ReactElement {
           description={t('catalogs.home.noAccessText')}
         />
       ) : (
-        <div className='@container flex min-w-0 flex-col gap-6'>
-          <QuickCreate types={['asset']} />
-          <ModuleProcess module='fixedAssets' />
-        </div>
+        <Overview
+          module='fixedAssets'
+          recent={
+            types.length ? (
+              <RecentDocuments types={types} tone={tone} icons={ICONS} />
+            ) : null
+          }
+        />
       )}
     </PageContainer>
   );

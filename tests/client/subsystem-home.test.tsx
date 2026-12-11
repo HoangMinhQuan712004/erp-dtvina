@@ -1,4 +1,4 @@
-// docs/design/quy-hoach-erp.md: a subsystem's overview (process diagram, every page of its column) and "All reports",
+// docs/design/quy-hoach-erp.md: a subsystem's overview (its flows and what changed last) and "All reports",
 // built from the same permission-filtered routes as the menu.
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import {
@@ -18,6 +18,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   MODULE_PROCESSES,
   openProcess,
+  processRoutes,
 } from '../../client/lib/module-process.js';
 import { moduleByKey, ownedPages } from '../../client/lib/module-map.js';
 import { AllReportsPage } from '../../client/pages/subsystem-home/all-reports.js';
@@ -27,9 +28,11 @@ import appRuntime from '../../client/runtime.js';
 import { RouteTreeProvider } from '../../client/routing/route-context.js';
 import { routeKey } from '../../client/routing/route-navigation.js';
 
-// The create buttons read the viewer's rights from the server; not what these tests are about.
-vi.mock('../../client/pages/catalogs/module-home.js', () => ({
-  QuickCreate: () => null,
+// "Mới cập nhật" reads records from the server; here only which types it is asked for matters.
+vi.mock('../../client/pages/subsystem-home/recent-documents.js', () => ({
+  RecentDocuments: ({ types }: { types: readonly string[] }) => (
+    <section data-slot='catalog-home-recent' data-types={types.join(',')} />
+  ),
 }));
 
 const runtime = await resolveAppRuntime(
@@ -85,20 +88,65 @@ describe('the process diagrams', () => {
         .filter((route) => route.componentLoader)
         .map((route) => route.name),
     );
-    const named = Object.values(MODULE_PROCESSES)
-      .flat(3)
-      .flatMap((node) => node.route);
+    const named = processRoutes(Object.values(MODULE_PROCESSES).flat());
     expect(named.filter((name) => !pages.has(name))).toEqual([]);
   });
 
-  it('join up around a step the viewer may not open, and go when one step is left', () => {
-    const lanes = [[[{ route: 'a' }], [{ route: 'b' }], [{ route: 'c' }]]];
-    const open = (names: string[]) =>
-      openProcess(lanes, (name) => (names.includes(name) ? name : undefined))
-        .flat(2)
-        .map((entry) => entry.page);
-    expect(open(['a', 'c'])).toEqual(['a', 'c']);
+  it('put each page once on a cell of its own, with arrows between its steps, left to right', () => {
+    for (const lanes of Object.values(MODULE_PROCESSES)) {
+      const nodes = lanes.flatMap((lane) => Object.values(lane.nodes));
+      const pages = nodes.map((node) => [node.route].flat()[0]);
+      expect(new Set(pages).size).toBe(pages.length);
+      for (const lane of lanes) {
+        const cells = Object.values(lane.nodes).map(
+          (node) => `${node.col},${node.row}`,
+        );
+        expect(new Set(cells).size).toBe(cells.length);
+        for (const [from, to] of lane.edges)
+          expect(lane.nodes[from].col).toBeLessThan(lane.nodes[to].col);
+      }
+    }
+  });
+
+  const lanes = [
+    {
+      title: 'chain',
+      nodes: {
+        a: { route: 'a', col: 0, row: 0 },
+        b: { route: 'b', col: 1, row: 0 },
+        c: { route: 'c', col: 2, row: 0 },
+        lock: { route: 'lock', col: 3, row: 0 },
+      },
+      edges: [
+        ['a', 'b'],
+        ['b', 'c'],
+      ] as const,
+    },
+  ];
+  const open = (names: string[]) =>
+    openProcess(lanes, (name) => (names.includes(name) ? name : undefined));
+
+  it('join up around a step the viewer may not open, and close the gap', () => {
+    const [lane] = open(['a', 'c']);
+    expect(lane.steps.map((step) => [step.page, step.col])).toEqual([
+      ['a', 0],
+      ['c', 1],
+    ]);
+    expect(lane.edges).toEqual([['a', 'c']]);
+    expect(lane.columns).toBe(2);
+  });
+
+  it('go when one step is left', () => {
     expect(open(['b'])).toEqual([]);
+    expect(open(['lock'])).toEqual([]);
+  });
+
+  it('draw no arrow to a step that has none in the definition', () => {
+    const [lane] = open(['a', 'b', 'c', 'lock']);
+    expect(lane.steps.find((step) => step.id === 'lock')?.alone).toBe(true);
+    expect(lane.edges.flat()).not.toContain('lock');
+    const closing = MODULE_PROCESSES.accounting!.flatMap((item) => item.edges);
+    expect(closing.flat()).not.toContain('lock');
   });
 });
 
@@ -106,15 +154,32 @@ const region = (name: string) => screen.queryByRole('region', { name });
 const assetPages = ownedPages(moduleByKey('fixedAssets'));
 
 describe('a subsystem overview', () => {
-  it('draws the process with its reports beside it, and no copy of the menu', () => {
+  it('draws the flow and what changed last: no reports, no create buttons, no copy of the menu', () => {
     renderPage(<SubsystemHomePage />);
     expect(hrefs(diagram()!)).toContain('/accounting/asset-capitalizations');
     expect(
-      screen.getAllByRole('region', { name: 'moduleMap.groups.reports' })[0],
-    ).toHaveAttribute('data-slot', 'module-home-reports');
-    // Owner 2026-12-11: the overview does not list every page again; the column and its group panels do.
-    expect(document.querySelector('[data-slot="module-entries"]')).toBeNull();
+      document.querySelector('[data-slot="catalog-home-recent"]'),
+    ).toHaveAttribute('data-types', expect.stringContaining('asset,'));
+    expect(region('moduleMap.groups.reports')).toBeNull();
+    for (const slot of [
+      'module-entries',
+      'module-home-actions',
+      'module-home-reports',
+    ])
+      expect(document.querySelector(`[data-slot="${slot}"]`)).toBeNull();
     expect(screen.queryByRole('searchbox')).toBeNull();
+    // Every link of the overview is a step of the flow.
+    expect(screen.getAllByRole('link')).toEqual(
+      within(diagram()!).getAllByRole('link'),
+    );
+  });
+
+  it('calls each step by its page name for a screen reader and on hover', () => {
+    renderPage(<SubsystemHomePage />);
+    for (const link of within(diagram()!).getAllByRole('link')) {
+      expect(link.getAttribute('aria-label')).toBeTruthy();
+      expect(link).toHaveAttribute('title', link.getAttribute('aria-label'));
+    }
   });
 
   it('shows no link to a page the viewer may not open', () => {
