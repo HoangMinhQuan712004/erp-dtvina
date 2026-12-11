@@ -457,7 +457,8 @@ export const PURCHASE_ITEM_FIELDS: Readonly<
   exciseAmount: num('exciseAmount'),
   environmentTaxAmount: num('environmentTaxAmount'),
   importVatRate: pct('importVatRate'),
-  importVatAmount: num('importVatAmount'),
+  // Filterable: the warning of the 01/GTGT lists the invoices that still have import VAT to pay.
+  importVatAmount: num('importVatAmount', { filterable: true }),
   importVatDeductible: flag('importVatDeductible', { default: true }),
 };
 

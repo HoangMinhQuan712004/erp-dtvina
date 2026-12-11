@@ -485,6 +485,24 @@ test('the payment of the import VAT is filled in after approval and moves no ent
   const june = await vatReturn(w, 6);
   expect(june['23']).toBe(before['23']);
   expect(june.unpaid).toBe(before.unpaid + 1);
+  // The list the warning opens holds the same invoices: one that is not subject to VAT has nothing to pay and stays out.
+  const exempt = await approved(w, { postingDate: day(6) }, [
+    { importDutyRate: 10, importVatRate: null },
+  ]);
+  const filter = JSON.stringify([
+    { field: 'isImport', op: 'eq', value: true },
+    { field: 'items.importVatAmount', op: 'gt', value: '0' },
+    { field: 'importVatPaidDate', op: 'empty' },
+  ]);
+  const owing = await call(
+    w.admin,
+    `/documents/purchaseInvoice/records?${new URLSearchParams({ filter })}`,
+  );
+  const listed = (owing.body.data as unknown as { items: Row[] }).items.map(
+    (item) => item.id,
+  );
+  expect(listed).toContain(id);
+  expect(listed).not.toContain(exempt);
 
   expect(reason(await patch(w, id, { importVatPaidDate: day(8) }))).toBe(
     'ACCOUNTING_PI_IMPORT_RECEIPT_REQUIRED',
@@ -652,6 +670,7 @@ test133('Circular 133 posts example A to the same account numbers', async ({
 }) => {
   const w = await world(app, testApp, 'vn_tt133_2016');
   const id = await approved(w);
+  // eslint-disable-next-line vitest/no-standalone-expect -- `test133` is `test` with the Circular 133 world.
   expect(await ledger(app, w, id)).toEqual({
     '156': [289_150_000, 0],
     '331U': [0, 263_000_000],

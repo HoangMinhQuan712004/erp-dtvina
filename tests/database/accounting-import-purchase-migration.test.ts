@@ -65,3 +65,17 @@ describeMigration('202612111200_import_purchase', {
     await expectCollection('purchaseInvoices').toHaveField('isImport');
   },
 });
+
+describeMigration('202612111300_import_vat_amount_index', {
+  sources,
+  up: async ({ expectCollection }) => {
+    await expectCollection('purchaseInvoiceItems').toHaveIndex([
+      'importVatAmount',
+    ]);
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('purchaseInvoiceItems').toHaveField(
+      'importVatAmount',
+    );
+  },
+});

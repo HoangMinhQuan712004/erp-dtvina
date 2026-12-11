@@ -90,7 +90,9 @@ export async function applyImport(input: {
       if (hasValue(header[name])) set(name, null);
     for (const row of items) {
       for (const name of ROW_FIELDS) if (hasValue(row[name])) row[name] = null;
-      if (row.importVatDeductible === false) row.importVatDeductible = true;
+      // The form sends an empty yes/no as null; the column takes none.
+      if (row.importVatDeductible === false || row.importVatDeductible === null)
+        row.importVatDeductible = true;
     }
     return;
   }
