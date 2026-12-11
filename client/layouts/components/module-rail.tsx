@@ -5,7 +5,6 @@ import { capCount } from '#extensions/nocobase-inbox/use-inbox-data';
 import {
   Fragment,
   memo,
-  useMemo,
   useState,
   type MouseEvent,
   type ReactElement,
@@ -27,6 +26,7 @@ import {
   type FlyoutCellHandlers,
   type FlyoutCellProps,
 } from '#hooks/use-module-flyout';
+import { EMPTY_ARRAY } from '#lib/constants';
 import { declaredTone, SHELL_PAGE_TONES } from '#lib/module-tone';
 import { openState } from '#lib/subsystem';
 
@@ -64,9 +64,9 @@ export function ModuleRail({
   settings = [],
   settingsMenu,
 }: {
-  /** System settings' categories and pages, for its panel (`settingsSidebar`). */
+  /** System settings' groups and pages, for its panel (`settingsSidebar`). */
   readonly settingsMenu?: {
-    readonly items: readonly RouteNavigationItem[];
+    readonly groups: readonly RouteNavigationItem[];
     readonly selectedKey: string | undefined;
   };
   readonly rail: readonly RouteNavigationItem[];
@@ -86,18 +86,13 @@ export function ModuleRail({
   const drawer = useModuleDrawer();
   const openDrawer = drawer.docked ? undefined : drawer.openFor;
   const flyout = useModuleFlyout(openDrawer);
-  // The same array across renders, so a drawn panel is not drawn again (`FlyoutContent`).
-  const categories = useMemo(
-    () =>
-      (settingsMenu?.items ?? []).filter((group) => group.children.length > 0),
-    [settingsMenu?.items],
-  );
-  // What each cell's panel lists: a module's groups, or the settings categories. A lone page has no panel.
+  // What each cell's panel lists: a module's groups, or System settings'. A lone page has no panel.
   const panels = new Map(
     [
       ...settings.map((item) => ({
         item,
-        groups: categories,
+        // The same array across renders, so a drawn panel is not drawn again (`FlyoutContent`).
+        groups: settingsMenu?.groups ?? EMPTY_ARRAY,
         selectedKey: settingsMenu?.selectedKey,
       })),
       ...rail.map((item) => ({ item, groups: item.children, selectedKey })),

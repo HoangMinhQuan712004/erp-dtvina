@@ -244,8 +244,9 @@ từ Ctrl K, thông báo, liên kết trong chứng từ thì về phân hệ ch
 lọc đúng loại của mình. Người đánh sao thì báo cáo đó lên mục Yêu thích đầu trang. Công ty theo Thông tư 99 không thấy
 mẫu Thông tư 133 và ngược lại (như hiện nay).
 
-**L6. Thiết lập.** Thiết lập của phân hệ nằm cuối cột phân hệ đó. Cài đặt hệ thống chỉ còn: Công ty và con người; Dùng
-chung cho mọi phân hệ; Thiết lập theo phân hệ (lối tắt, như trang ERPNext Settings); Kỹ thuật (để cuối). Trang
+**L6. Thiết lập.** Thiết lập của phân hệ nằm cuối cột phân hệ đó, và chỉ ở đó. Cài đặt hệ thống chỉ còn phần dùng chung
+và kỹ thuật, bốn nhóm: Công ty và người dùng; Chứng từ; Hệ thống; Kỹ thuật (để cuối). Nhóm "Thiết lập theo phân hệ"
+bỏ ngày 2026-12-11; Ctrl K và ô tìm ở trang Cài đặt hệ thống vẫn tìm ra các trang đó. Trang
 thiết lập vẫn giữ đường dẫn dưới `/settings`; chỉ chỗ hiện trong menu đổi. AGENTS.md đang ghi mọi màn quản trị chỉ nằm
 trong System settings: khi làm phải ghi ngoại lệ do chủ ra lệnh vào `.agents/rules/shell.md`.
 
@@ -260,8 +261,8 @@ một phân hệ đăng nhập xong vào thẳng Tổng quan của phân hệ đ
 **L9. Mở nhóm (chủ 2026-12-11, thay luật nhóm luôn mở).** Máy tính: rê chuột, bấm hoặc Enter vào dòng nhóm mở bảng bên
 phải cột; Esc hoặc rời chuột thì tắt. Ngăn kéo máy tính bảng và tấm trượt điện thoại: chạm dòng nhóm thì nội dung trượt
 sang danh sách của nhóm, đầu danh sách có nút "‹ tên phân hệ" để quay lại. Dòng nhóm chứa trang đang mở sáng lên, trong
-bảng hay danh sách trang đó cũng sáng. Cột Cài đặt hệ thống chỉ nhóm Kỹ thuật làm dòng nhóm; ba nhóm còn lại hiện sẵn
-tiêu đề và mục. Không có gì phải nhớ trạng thái.
+bảng hay danh sách trang đó cũng sáng. Cột Cài đặt hệ thống cũng vậy: bốn trang công ty đứng phẳng, rồi ba dòng nhóm.
+Không có gì phải nhớ trạng thái.
 
 **L10. Thiết bị.** Từ 1280px: hai lớp như trên. 768 đến 1279px: thanh luôn hiện, cột mở thành ngăn kéo khi chạm biểu
 tượng (luật Tablet layout hiện hành). Điện thoại: một tấm trượt, hàng phân hệ ở trên, cột menu của phân hệ đang đứng ở
@@ -315,13 +316,17 @@ trì tài sản, Nhật ký bảo trì, Sửa chữa tài sản, Đội bảo tr
 hao và số dư tài sản, Tất cả báo cáo); ▸ Thiết lập (Nhóm tài sản, Vị trí, Hệ số ca). Hạch toán tài sản
 vẫn ra Sổ cái của Kế toán như hiện nay; chỉ chỗ trong menu đổi.
 
-**Cài đặt hệ thống**, theo phân hệ Setup của ERPNext (Company, Users; Organization, Access, Printing, Email, Data,
-Integrations, Settings) và menu bánh răng MISA: Tổng quan; Công ty và con người (Công ty, Tổ chức, Người dùng, Vai trò);
-Dùng chung (Quy trình duyệt, Tác vụ định kỳ, Đánh số chứng từ, Mẫu in, Thông báo, Nhập và xuất Excel, Nhật ký, Thiết lập
-hệ thống); Thiết lập theo phân hệ (Kế toán, Mua hàng, Bán hàng, Kho, Tài sản; như trang ERPNext Settings); ▸ Kỹ thuật
-(Agent, Dịch vụ mô hình, Runner, Skill, Mức sử dụng, Xác thực, API key, Việc nền, Lưu trữ tệp, Cơ sở dữ liệu, Plugin).
-Đầu thư, Tiêu đề in, Điều khoản và điều kiện về Mẫu in; Ngôn ngữ, Quốc gia về Thiết lập hệ thống. "Cài đặt chung" không
-còn: phần Hệ thống thành Thiết lập hệ thống, ba phần còn lại về ba phân hệ.
+**Cài đặt hệ thống** (làm lại 2026-12-11), theo phân hệ Setup của ERPNext (Company, Users đứng phẳng, còn lại là nhóm):
+
+- Đầu cột "Cài đặt hệ thống" bấm được, mở trang Cài đặt hệ thống; không có dòng Tổng quan
+- Công ty; Tổ chức; Người dùng; Vai trò
+- ▸ Chứng từ: Quy trình duyệt, Đánh số chứng từ, Mẫu in, Đầu thư, Tiêu đề in, Điều khoản và điều kiện
+- ▸ Hệ thống: Thiết lập hệ thống, Thông báo, Tác vụ định kỳ, Nhập và xuất Excel, Nhật ký, Ngôn ngữ, Quốc gia
+- ▸ Kỹ thuật: vạch AI (Agent, Dịch vụ mô hình, Runner, Skill, Mức sử dụng); vạch Bảo mật (Xác thực, API key); vạch Hạ
+  tầng (Việc nền, Lưu trữ tệp, Cơ sở dữ liệu, Plugin)
+
+Trang Công ty mở từ đây thì vẫn đứng trong Cài đặt hệ thống; mở từ Kế toán thì đứng trong Kế toán. "Cài đặt chung"
+không còn: phần Hệ thống thành Thiết lập hệ thống, ba phần còn lại về ba phân hệ.
 
 ## 6. Đếm số lần bấm
 

@@ -17,9 +17,16 @@ const LONG_GROUP = 10;
 const pages = (item: RouteNavigationItem): RouteNavigationItem[] =>
   item.children.length ? item.children.flatMap(pages) : [item];
 
+/** A caption within two rows of the middle starts the second half, so its rows are not parted from it. */
+function cutNear(rows: readonly RouteNavigationItem[], middle: number): number {
+  for (const offset of [0, -1, 1, -2, 2])
+    if (rows[middle + offset]?.heading) return middle + offset;
+  return middle;
+}
+
 /**
  * The groups of a subsystem laid into at most `maxColumns` columns, in order: short groups stack in one column, a group
- * longer than ten rows is cut in two. Columns are as short as that allows.
+ * longer than ten rows is cut in two, at a caption when one is near the middle. Columns are as short as that allows.
  */
 export function packColumns(
   groups: readonly RouteNavigationItem[],
@@ -31,7 +38,7 @@ export function packColumns(
     if (item.children.length === 0) continue;
     const rows = pages(item);
     if (rows.length > LONG_GROUP) {
-      const half = Math.ceil(rows.length / 2);
+      const half = cutNear(rows, Math.ceil(rows.length / 2));
       blocks.push({ group: item, items: rows.slice(0, half) });
       blocks.push({ group: undefined, items: rows.slice(half) });
     } else blocks.push({ group: item, items: rows });

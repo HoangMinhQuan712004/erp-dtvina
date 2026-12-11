@@ -1,7 +1,14 @@
-import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronRight, Settings } from 'lucide-react';
-import { useMemo, type ReactElement, type ReactNode } from 'react';
+import { Search, Settings, X } from 'lucide-react';
+import {
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactElement,
+} from 'react';
 import { Link } from 'react-router';
 
 import { EmptyState } from '#components/empty-state';
@@ -9,54 +16,74 @@ import { IconTile } from '#components/icon-tile';
 import { Loading } from '#components/loading';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { routeTone } from '#lib/module-tone';
-import type {
-  SettingsCategory,
-  SettingsModule,
-} from '#lib/navigation-transform';
-import { SETTINGS_CATEGORY } from '#lib/settings-arrangement';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '#components/ui/input-group';
+import { Kbd } from '#components/ui/kbd';
+import {
+  settingsGroups,
+  settingsRegionPages,
+  type SettingsEntry,
+  type SettingsGroup,
+} from '#lib/settings-arrangement';
+import { openState } from '#lib/subsystem';
 
 import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
 import {
   buildSettingsCatalog,
   routeKey,
 } from '../../routing/route-navigation.js';
-import { SettingsModuleFigure } from './settings-home-figures.js';
+import {
+  routeText,
+  settingsSearchIndex,
+  type SettingHit,
+} from './settings-search-model.js';
 
 /**
- * The System settings home: the settings modules the viewer may open, grouped by category. Everything shown comes from
- * the registered routes and the shell's permission check, so a module appears here once it is registered under a
- * settings category, and disappears with its permission.
+ * The System settings page: the place to find a setting (owner, 2026-12-11; .agents/rules/shell.md, "System settings:
+ * the column and the page"). A search box over every settings page and single setting, and under it the four groups of
+ * the settings column as short lists, all of it on one desktop screen. Everything shown comes from the registered routes and the shell's permission
+ * check, so a page appears here once it is registered and disappears with its permission.
  *
- * Application change (docs/design/quy-hoach-erp.md, L6 and màn 7): the four groups of the settings sidebar, drawn by
- * what each holds. The module settings come first as a row of shortcuts; the company and the shared settings are
- * cards; the technical pages, which most people never need, are three short lists at the end. Each card shows the
- * module's tile in the tone its route declares (`withTone`), its description and, where an endpoint already counts what
- * the module manages, a live figure (`settings-home-figures.tsx`). Cards have a thin frame on all four sides and no
- * shadow (DESIGN.md).
+ * Application change: replaces the template's card home (settings-navigation.md).
  */
 export default function SettingsHomePage(): ReactElement {
   const { t } = useTranslation();
   const routes = useRouteTree();
   const { denied, loading } = useRouteAccess();
-  const categories = useMemo(() => {
-    const catalog = buildSettingsCatalog(routes, denied);
-    // The shortcuts lead the page; the sidebar keeps the catalog's own order.
-    const first = (category: SettingsCategory) =>
-      category.route.name === SETTINGS_CATEGORY.modules ? 0 : 1;
-    return [...catalog].sort((a, b) => first(a) - first(b));
-  }, [routes, denied]);
+  const catalog = useMemo(
+    () => buildSettingsCatalog(routes, denied),
+    [routes, denied],
+  );
+  const groups = useMemo(
+    () =>
+      settingsGroups(
+        catalog,
+        settingsRegionPages(routes, (route) => !denied.has(routeKey(route))),
+      ),
+    [catalog, routes, denied],
+  );
+  const [query, setQuery] = useState('');
+  // The box answers each key at once; the list follows.
+  const asked = useDeferredValue(query.trim());
+  const searching = asked.length > 0;
+  // Built on the first key, in the language at hand, and not again for the next ones.
+  const search = useMemo(
+    () =>
+      searching ? settingsSearchIndex(t, groups, catalog, denied) : undefined,
+    [searching, t, groups, catalog, denied],
+  );
+  const hits = useMemo(() => search?.(asked) ?? [], [search, asked]);
+  const results = useRef<HTMLUListElement>(null);
   return (
-    <PageContainer className='space-y-8'>
-      <PageHeader
-        icon={Settings}
-        tone='slate'
-        title={t('settings.title')}
-        description={t('settings.home.description')}
-      />
+    <PageContainer className='space-y-4 sm:space-y-4 md:p-6'>
+      <PageHeader icon={Settings} tone='slate' title={t('settings.title')} />
       {loading ? (
         <Loading />
-      ) : categories.length === 0 ? (
+      ) : groups.length === 0 ? (
         <EmptyState
           icon={Settings}
           tone='slate'
@@ -64,202 +91,233 @@ export default function SettingsHomePage(): ReactElement {
           description={t('settingsHome.emptyDescription')}
         />
       ) : (
-        categories.map((category) => (
-          <CategorySection key={routeKey(category.route)} category={category} />
-        ))
+        <>
+          <SearchBox
+            query={query}
+            onQuery={setQuery}
+            onEnter={() => results.current?.querySelector('a')?.click()}
+            onDown={() => results.current?.querySelector('a')?.focus()}
+          />
+          {searching ? (
+            <Results hits={hits} query={asked} listRef={results} />
+          ) : (
+            <div className='@container'>
+              <div className='grid grid-cols-1 items-start gap-4 @xl:grid-cols-2 @5xl:grid-cols-3'>
+                {groups.map((group) => (
+                  <GroupBlock key={group.key} group={group} />
+                ))}
+              </div>
+            </div>
+          )}
+        </>
       )}
     </PageContainer>
   );
 }
 
-function CategorySection({
-  category,
+/** "/" puts the cursor in the box. Nothing focuses it by itself, so a phone's keyboard does not cover the page. */
+function SearchBox({
+  query,
+  onQuery,
+  onEnter,
+  onDown,
 }: {
-  readonly category: SettingsCategory;
+  readonly query: string;
+  readonly onQuery: (query: string) => void;
+  readonly onEnter: () => void;
+  readonly onDown: () => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const title = routeText(t, category.route, 'title');
-  const name = category.route.name;
-  if (name === SETTINGS_CATEGORY.modules)
-    return (
-      <Section title={title} hint={t('settingsHome.modulesHint')}>
-        <ul className='grid grid-cols-2 gap-3 lg:grid-cols-4'>
-          {category.modules.map((module) => (
-            <li key={routeKey(module.route)} className='min-w-0'>
-              <Shortcut module={module} />
-            </li>
-          ))}
-        </ul>
-      </Section>
-    );
-  if (name === SETTINGS_CATEGORY.technical)
-    return (
-      <Section title={title} hint={t('settingsHome.technicalHint')}>
-        <TechnicalLists modules={category.modules} />
-      </Section>
-    );
+  const input = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey)
+        return;
+      const target = event.target as HTMLElement;
+      // Typing "/" in a field, or anything over an open dialog, stays where it is.
+      if (
+        target.closest('input, textarea, select, [contenteditable="true"]') ||
+        document.querySelector('[role="dialog"]')
+      )
+        return;
+      event.preventDefault();
+      input.current?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+  const label = t('settingsHome.search.label');
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === 'Escape' && query) {
+      event.preventDefault();
+      onQuery('');
+    } else if (event.key === 'Enter' && query.trim()) {
+      event.preventDefault();
+      onEnter();
+    } else if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      onDown();
+    }
+  };
   return (
-    <Section
-      title={title}
-      heading={
-        name === SETTINGS_CATEGORY.shared
-          ? t('settingsHome.sharedTitle')
-          : undefined
-      }
-    >
-      <ul className='grid gap-3 sm:grid-cols-2 xl:grid-cols-3'>
-        {category.modules.map((module) => (
-          <li key={routeKey(module.route)} className='min-w-0'>
-            <SettingsCard module={module} />
-          </li>
-        ))}
-      </ul>
-    </Section>
+    <InputGroup className='h-10 max-w-2xl bg-card pointer-coarse:h-11'>
+      <InputGroupAddon>
+        <Search aria-hidden />
+      </InputGroupAddon>
+      <InputGroupInput
+        ref={input}
+        type='text'
+        role='searchbox'
+        enterKeyHint='search'
+        autoComplete='off'
+        aria-label={label}
+        aria-keyshortcuts='/'
+        placeholder={label}
+        value={query}
+        onChange={(event) => onQuery(event.target.value)}
+        onKeyDown={onKeyDown}
+      />
+      <InputGroupAddon align='inline-end'>
+        {query ? (
+          <InputGroupButton
+            size='icon-xs'
+            aria-label={t('settingsHome.search.clear')}
+            className='pointer-coarse:size-11'
+            onClick={() => {
+              onQuery('');
+              input.current?.focus();
+            }}
+          >
+            <X />
+          </InputGroupButton>
+        ) : (
+          <Kbd className='pointer-coarse:hidden'>/</Kbd>
+        )}
+      </InputGroupAddon>
+    </InputGroup>
   );
 }
 
-/** A category: its name, as the sidebar has it, or the longer `heading` the page has room for. */
-function Section({
-  title,
-  heading = title,
-  hint,
-  children,
+const BLOCK =
+  'rounded-xl border border-border bg-card p-2 text-card-foreground';
+const ROW =
+  'flex items-center rounded-lg px-2 py-1 outline-none transition-colors hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50';
+/** A row with a line under its name, and one with the name alone, both a finger's size under a finger. */
+const TWO_LINES = `${ROW} min-h-[48px] gap-3`;
+const NAME_ONLY = `${ROW} min-h-[40px] gap-2 pointer-coarse:min-h-[44px]`;
+
+/** One group: its name and a short row for each page. The technical pages, which few people need, show names only. */
+function GroupBlock({
+  group,
 }: {
-  readonly title: string | undefined;
-  readonly heading?: string;
-  readonly hint?: string;
-  readonly children: ReactNode;
+  readonly group: SettingsGroup;
 }): ReactElement {
+  const { t } = useTranslation();
+  const title = t(group.title);
+  const technical = group.key === 'technical';
   return (
-    <section aria-label={title} className='space-y-3'>
-      <div className='flex flex-wrap items-baseline gap-x-3 gap-y-1'>
-        <h2 className='font-heading text-16 font-semibold'>{heading}</h2>
-        {hint ? <p className='text-sm text-muted-foreground'>{hint}</p> : null}
-      </div>
-      {children}
+    <section
+      aria-label={title}
+      data-group={group.key}
+      className={`${BLOCK} ${technical ? '@5xl:col-span-3' : ''}`}
+    >
+      <h2 className='px-2 pt-1 pb-1.5 font-heading text-sm font-semibold'>
+        {title}
+      </h2>
+      <ul
+        className={
+          technical ? 'grid grid-cols-2 gap-x-2 @5xl:grid-cols-4' : undefined
+        }
+      >
+        {group.entries.map((entry) => (
+          <li key={routeKey(entry.route)} className='min-w-0'>
+            <EntryRow entry={entry} />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
 
-const CARD =
-  'group flex h-full gap-3 rounded-xl border border-border bg-card text-card-foreground transition-colors outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50';
-
-function Shortcut({
-  module,
-}: {
-  readonly module: SettingsModule;
-}): ReactElement {
+function EntryRow({ entry }: { readonly entry: SettingsEntry }): ReactElement {
   const { t } = useTranslation();
+  const description = entry.description ? t(entry.description) : undefined;
   return (
     <Link
-      to={module.target.path}
-      data-slot='settings-shortcut'
-      className={`${CARD} items-center p-3`}
+      to={entry.route.path}
+      state={openState('settings')}
+      data-slot='settings-link'
+      className={description ? TWO_LINES : NAME_ONLY}
     >
       <IconTile
-        icon={module.route.navigation?.icon ?? Settings}
-        tone={routeTone(module.route)}
-        size={40}
+        icon={entry.route.navigation?.icon ?? Settings}
+        tone={entry.tone}
+        size={description ? 32 : 24}
       />
-      <span className='min-w-0 text-16 font-medium'>
-        {routeText(t, module.route, 'title')}
+      <span className='min-w-0 flex-1'>
+        <span className='block text-sm leading-5 font-medium'>
+          {routeText(t, entry.route)}
+        </span>
+        {description ? (
+          <span
+            title={description}
+            className='block truncate text-xs leading-4 text-muted-foreground'
+          >
+            {description}
+          </span>
+        ) : null}
       </span>
     </Link>
   );
 }
 
-function SettingsCard({ module }: { module: SettingsModule }): ReactElement {
-  const { t } = useTranslation();
-  // The card's text is its accessible name: the module, what it is for, and its figure.
-  const title = routeText(t, module.route, 'title');
-  const description = routeText(t, module.route, 'description');
-  const Icon = module.route.navigation?.icon ?? Settings;
-  return (
-    <Link
-      to={module.target.path}
-      data-slot='settings-card'
-      className={`${CARD} items-start p-4`}
-    >
-      <IconTile icon={Icon} tone={routeTone(module.route)} size={40} />
-      <div className='flex min-w-0 flex-1 flex-col gap-1'>
-        <span className='text-16 font-medium'>{title}</span>
-        {description ? (
-          <span className='text-sm leading-6 text-muted-foreground'>
-            {description}
-          </span>
-        ) : null}
-        <SettingsModuleFigure route={module.route} />
-      </div>
-      <ChevronRight
-        aria-hidden
-        className='mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none'
-      />
-    </Link>
-  );
-}
-
-const AI = new Set(['agents', 'models', 'runtimes', 'skills', 'usage']);
-const SECURITY = new Set(['authenticationSettings', 'apiKeysSystem']);
-
-/** The technical pages in three lists; a page in neither of the first two is infrastructure. */
-function TechnicalLists({
-  modules,
+function Results({
+  hits,
+  query,
+  listRef,
 }: {
-  readonly modules: readonly SettingsModule[];
+  readonly hits: readonly SettingHit[];
+  readonly query: string;
+  readonly listRef: React.RefObject<HTMLUListElement | null>;
 }): ReactElement {
   const { t } = useTranslation();
-  const listOf = (module: SettingsModule) =>
-    AI.has(module.route.name)
-      ? 'ai'
-      : SECURITY.has(module.route.name)
-        ? 'security'
-        : 'infrastructure';
+  if (hits.length === 0)
+    return (
+      <p role='status' className='max-w-2xl px-1 text-sm text-muted-foreground'>
+        {t('settingsHome.search.none', { query })}
+      </p>
+    );
+  // Up and down move between the rows.
+  const onKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    const links = Array.from(event.currentTarget.querySelectorAll('a'));
+    const at = links.indexOf(document.activeElement as HTMLAnchorElement);
+    links[at + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
+  };
   return (
-    <div className='grid items-start gap-3 sm:grid-cols-2 xl:grid-cols-3'>
-      {(['ai', 'security', 'infrastructure'] as const).map((list) => {
-        const own = modules.filter((module) => listOf(module) === list);
-        if (own.length === 0) return null;
-        const title = t(`settingsHome.technical.${list}`);
-        return (
-          <div
-            key={list}
-            role='group'
-            aria-label={title}
-            className='rounded-xl border border-border bg-card p-2 text-card-foreground'
-          >
-            <h3 className='px-2 py-1 font-medium'>{title}</h3>
-            <ul>
-              {own.map((module) => {
-                const Icon = module.route.navigation?.icon ?? Settings;
-                return (
-                  <li key={routeKey(module.route)}>
-                    <Link
-                      to={module.target.path}
-                      data-slot='settings-link'
-                      className='flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm transition-colors outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50'
-                    >
-                      <Icon className='size-4 shrink-0 text-muted-foreground' />
-                      <span className='min-w-0'>
-                        {routeText(t, module.route, 'title')}
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        );
-      })}
-    </div>
+    <ul
+      ref={listRef}
+      aria-label={t('settingsHome.search.results')}
+      className={`${BLOCK} max-w-2xl`}
+      onKeyDown={onKeyDown}
+    >
+      {hits.map((hit) => (
+        <li key={hit.key}>
+          <Link to={hit.path} state={hit.state} className={TWO_LINES}>
+            <IconTile icon={hit.icon} tone={hit.tone} size={32} />
+            <span className='min-w-0 flex-1'>
+              <span className='block text-sm leading-5 font-medium'>
+                {hit.title}
+              </span>
+              <span className='block text-xs leading-4 text-muted-foreground'>
+                {hit.where}
+              </span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
-}
-
-/** A navigation text of a route, translated in the namespace of the package that registered it. */
-function routeText(
-  t: ReturnType<typeof useTranslation>['t'],
-  route: AppClientRegisteredRoute,
-  field: 'title' | 'description',
-): string | undefined {
-  const key = route.navigation?.[field];
-  return key ? t(key, { ns: route.packageName, defaultValue: key }) : undefined;
 }

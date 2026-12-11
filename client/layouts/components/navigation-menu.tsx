@@ -48,7 +48,7 @@ import {
   useModuleFlyout,
   type FlyoutCellHandlers,
 } from '#hooks/use-module-flyout';
-import { openState } from '#lib/subsystem';
+import { linkState } from '#lib/subsystem';
 
 import {
   routeKey,
@@ -106,10 +106,6 @@ const GroupRowsContext = createContext<{
   readonly drill: (key: string) => void;
 }>({ cellProps: undefined, openKey: undefined, drill: () => {} });
 
-/** A link of a subsystem's column opens its page from that subsystem (`#lib/subsystem`). */
-const linkState = (item: RouteNavigationItem) =>
-  item.subsystem ? openState(item.subsystem) : undefined;
-
 const noBadge = (): AppClientBadge | undefined => undefined;
 
 /**
@@ -143,7 +139,7 @@ function useNavigationBadge(item: RouteNavigationItem): {
 
 /**
  * A permission-filtered route tree as the sidebar's menu, drawn with shadcn's Sidebar primitives. A `panel` group
- * (every group of a subsystem's column, "Kỹ thuật" in System settings) is one row that opens its pages beside the column,
+ * (every group of a subsystem's column and of System settings') is one row that opens its pages beside the column,
  * or in the drawer and the phone's sheet slides over to them (owner, 2026-12-11: no folds, and not every page listed).
  * Any other top-level group with no page of its own is a section: a sidebar group under a small heading, its entries
  * always shown. Nested groups and parents with a page are collapsible sub-menus. In the desktop icon mode the labels and headings hide, every entry
@@ -156,9 +152,12 @@ export function NavigationMenu({
   sections = true,
   badges = NO_BADGES,
   title,
+  lead,
 }: {
   readonly items: readonly RouteNavigationItem[];
   readonly label: string;
+  /** Above the first row, and gone while a group's list is open. */
+  readonly lead?: ReactNode;
   /** The module's name, on the button that leads back from a group's list; `label` by default. */
   readonly title?: string;
   readonly selectedKey: string | undefined;
@@ -223,39 +222,42 @@ export function NavigationMenu({
               <NavigationGroup item={inside} selectedKey={selectedKey} />
             </div>
           ) : (
-            runs.map((run, index) =>
-              Array.isArray(run) ? (
-                <SidebarGroup
-                  key={routeKey(run[0].route)}
-                  // A row on its own after a headed group (a group with one page the viewer may open) is set apart by
-                  // a line, so it does not read as part of that group; so are the group rows from the pages above.
-                  className={
-                    index > 0 &&
-                    (!Array.isArray(runs[index - 1]) || run[0].panel)
-                      ? 'border-t border-sidebar-border pt-2!'
-                      : undefined
-                  }
-                >
-                  <SidebarGroupContent>
-                    <SidebarMenu>
-                      {run.map((item) => (
-                        <NavigationItem
-                          key={routeKey(item.route)}
-                          item={item}
-                          selectedKey={selectedKey}
-                        />
-                      ))}
-                    </SidebarMenu>
-                  </SidebarGroupContent>
-                </SidebarGroup>
-              ) : (
-                <NavigationGroup
-                  key={routeKey(run.route)}
-                  item={run}
-                  selectedKey={selectedKey}
-                />
+            [
+              lead ? <Fragment key='lead'>{lead}</Fragment> : null,
+              ...runs.map((run, index) =>
+                Array.isArray(run) ? (
+                  <SidebarGroup
+                    key={routeKey(run[0].route)}
+                    // A row on its own after a headed group (a group with one page the viewer may open) is set apart by
+                    // a line, so it does not read as part of that group; so are the group rows from the pages above.
+                    className={
+                      index > 0 &&
+                      (!Array.isArray(runs[index - 1]) || run[0].panel)
+                        ? 'border-t border-sidebar-border pt-2!'
+                        : undefined
+                    }
+                  >
+                    <SidebarGroupContent>
+                      <SidebarMenu>
+                        {run.map((item) => (
+                          <NavigationItem
+                            key={routeKey(item.route)}
+                            item={item}
+                            selectedKey={selectedKey}
+                          />
+                        ))}
+                      </SidebarMenu>
+                    </SidebarGroupContent>
+                  </SidebarGroup>
+                ) : (
+                  <NavigationGroup
+                    key={routeKey(run.route)}
+                    item={run}
+                    selectedKey={selectedKey}
+                  />
+                ),
               ),
-            )
+            ]
           )}
         </nav>
         {/* Keyed by row, so the panel prepared hidden is the one that shows. */}

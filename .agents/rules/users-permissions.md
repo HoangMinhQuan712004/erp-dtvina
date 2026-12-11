@@ -284,17 +284,19 @@ this application keeps its own Người dùng and Vai trò pages (`client/pages/
 
 The Users registration drops only its System settings contribution (`usersWithoutManagementPages` in `client/plugins.ts`); its invitation page at `/invite/:token`, providers and locales stay. The Users plugin has no option to leave its pages out, so the wrapper filters the registration. Keep it until the plugin offers one.
 
-## Four settings groups (2026-12-10)
+## Settings categories (2026-12-10, menu redone 2026-12-11)
 
-System settings has four groups, by what a person comes to do (docs/design/quy-hoach-erp.md, L6). A new settings page
-joins one with `parent`; never add a fifth group or leave a group with one entry.
+The menu and `/settings` show their own four groups
+([shell.md](shell.md#system-settings-the-column-and-the-page-owner-2026-12-11)). The categories below are what a
+page's `parent` names; Ctrl+K and the role editor still list pages by them. A new settings page joins one; never add
+another.
 
-| Group (sidebar)        | Category (`parent`) | Holds                                                                    |
-| ---------------------- | ------------------- | ------------------------------------------------------------------------ |
-| Công ty và con người   | `account`           | Công ty, Tổ chức, Người dùng, Vai trò                                    |
-| Dùng chung             | `automation`        | what every module uses: processes, schedules, numbering, print, notices… |
-| Thiết lập theo phân hệ | `settingsBusiness`  | shortcuts to each module's own settings page                             |
-| Kỹ thuật               | `other`             | AI, sign-in, API keys, background jobs, file storage, database, plugins  |
+| Category (`parent`) | Title                  | Holds                                                                   |
+| ------------------- | ---------------------- | ----------------------------------------------------------------------- |
+| `account`           | Công ty và người dùng  | Công ty, Tổ chức, Người dùng, Vai trò                                   |
+| `automation`        | Dùng chung             | what every module uses: processes, schedules, numbering, print, notices |
+| `settingsBusiness`  | Thiết lập theo phân hệ | each subsystem's own settings page; not in the settings menu            |
+| `other`             | Kỹ thuật               | AI, sign-in, API keys, background jobs, file storage, database, plugins |
 
 - The three built-in categories are reworded in the locale files (`overrides['@nocobase/app-client']`, Vietnamese in
   `client/locales/plugins-vi.ts`). Never file a page in `messages`, `ai`, `data` or `system`: they are not part of the

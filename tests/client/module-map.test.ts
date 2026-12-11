@@ -274,6 +274,40 @@ describe('the subsystem on screen', () => {
     expect(moduleOfTrail(['settings', 'users'])).toBeUndefined();
   });
 
+  it('keeps the company in System settings when it was opened from there', () => {
+    const trail = ['settings', 'accountingSettings', 'accountingCompany'];
+    const from = resolveSubsystem(
+      at(trail, openState('settings'), 'a'),
+      undefined,
+      new Map(),
+    );
+    expect(from.subsystem).toBe('settings');
+    // Its other tabs, reached from it, stay there; Kế toán and any other way in show Kế toán.
+    expect(
+      resolveSubsystem(
+        at(
+          ['settings', 'accountingSettings', 'accountingClosing'],
+          undefined,
+          'b',
+        ),
+        from,
+        new Map(),
+      ).subsystem,
+    ).toBe('settings');
+    for (const state of [openState('accounting'), openState(null), undefined])
+      expect(
+        resolveSubsystem(at(trail, state, 'c'), undefined, new Map()).subsystem,
+      ).toBe('accounting');
+    // Only the company's module may be shown there.
+    expect(
+      resolveSubsystem(
+        at(['accounting', 'accountingAccounts'], openState('settings'), 'd'),
+        undefined,
+        new Map(),
+      ).subsystem,
+    ).toBe('accounting');
+  });
+
   it('lists the pages beside a settings module in the settings column', () => {
     const { foot } = splitShellNavigation(navigation, undefined);
     const home = byName(foot[0].route.name);
@@ -282,7 +316,6 @@ describe('the subsystem on screen', () => {
       buildSettingsCatalog(runtime.routes, new Set()),
       [byName('accountingCountries')],
       byName('accountingCountries').path,
-      { title: 'Overview', icon: () => null },
       byName,
     );
     const listed = sidebar.items.flatMap(leaves).map((item) => item.route.name);

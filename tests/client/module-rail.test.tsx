@@ -4,7 +4,7 @@ import {
   TestI18nProvider,
 } from '@nocobase/i18n/testing';
 import { render, screen, within } from '@testing-library/react';
-import { LayoutGrid, Settings } from 'lucide-react';
+import { Settings } from 'lucide-react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
@@ -135,62 +135,89 @@ describe('module rail', () => {
     expect(inbox.querySelector('.app-rail-dot')).toBeNull();
   });
 
-  // Owner's change (2026-11-21, docs/design/sidebar.md#cài-đặt-hệ-thống): System settings has a second tier.
+  // Owner's change (2026-11-21, docs/design/sidebar.md#cài-đặt-hệ-thống): System settings has a second tier; since
+  // 2026-12-11 it reads like a subsystem's column.
   describe('settings sidebar', () => {
     const settingsHome = page('settingsHome', { path: '/settings' });
-    const account = page('settingsAccount', {
+    const category = page('systemSettings.account', {
       path: '/settings',
-      navigation: { title: 'Account' },
       componentLoader: undefined,
     });
     const userEdit = page('userEdit', { path: '/settings/users/:id/edit' });
-    const users = page('users', {
+    const users = page('settingsUsers', {
       path: '/settings/users',
       children: [userEdit],
     });
-    const audit = page('audit', {
+    const roles = page('settingsPermissions', {
+      path: '/settings/permissions',
+    });
+    const audit = page('auditManagement', {
       path: '/settings/audit',
       componentLoader: undefined,
       children: [page('auditEvents', { path: '/settings/audit/events' })],
     });
-    const auditEvents = audit.children![0];
-    const guide = page('guide', { path: '/settings/guide' });
+    const auditEvents = audit.children![0]!;
+    const numbering = page('numberingSettings', {
+      path: '/settings/numbering',
+    });
+    const printing = page('printAdmin', { path: '/settings/print' });
+    const jobs = page('backgroundJobs', { path: '/settings/jobs' });
+    const unknown = page('aNewPlugin', { path: '/settings/new' });
+    const module = (route: AppClientRegisteredRoute, target = route) => ({
+      route,
+      target,
+    });
     const catalog = [
       {
-        route: account,
+        route: category,
         modules: [
-          { route: users, target: users },
-          { route: audit, target: auditEvents },
-          { route: guide, target: guide },
+          module(users),
+          module(roles),
+          module(audit, auditEvents),
+          module(numbering),
+          module(printing),
+          module(jobs),
+          module(unknown),
         ],
       },
     ];
     const sidebar = (matched: AppClientRegisteredRoute[], pathname: string) =>
-      settingsSidebar(settingsHome, catalog, matched, pathname, {
-        title: 'Overview',
-        icon: LayoutGrid,
-      });
+      settingsSidebar(settingsHome, catalog, matched, pathname);
+    const titles = (items: readonly RouteNavigationItem[]) =>
+      items.map((item) => item.route.navigation?.title);
 
-    it('lists the overview first, then one section per category with one entry per module', () => {
-      const { items } = sidebar([settingsHome], '/settings');
-      expect(items.map((item) => item.route.navigation?.title)).toEqual([
-        'Overview',
-        'Account',
+    it('lists the company and its people, then one row per group, a group of one page as that page', () => {
+      const { items, groups } = sidebar([settingsHome], '/settings');
+      expect(titles(items)).toEqual([
+        'settingsUsers',
+        'settingsPermissions',
+        'settingsHome.groups.documents',
+        // The audit trail is the only page of "Hệ thống" here.
+        'auditManagement',
+        'settingsHome.groups.technical',
       ]);
-      expect(items[0].route.componentLoader).toBeDefined();
-      expect(
-        items[1].children.map((child) => [
-          child.route.path,
-          child.route.navigation?.title,
-        ]),
-      ).toEqual([
-        ['/settings/users', 'users'],
-        ['/settings/audit/events', 'audit'],
-        ['/settings/guide', 'guide'],
+      expect(items.map((item) => Boolean(item.panel))).toEqual([
+        false,
+        false,
+        true,
+        false,
+        true,
+      ]);
+      expect(items[2]!.startGroup).toBe(true);
+      // A page nobody listed is technical, so none is ever lost.
+      expect(titles(items[4]!.children)).toEqual([
+        'backgroundJobs',
+        'aNewPlugin',
+      ]);
+      expect(titles(groups)).toEqual([
+        'settingsHome.groups.company',
+        'settingsHome.groups.documents',
+        'settingsHome.groups.system',
+        'settingsHome.groups.technical',
       ]);
     });
 
-    it('marks the overview on the home and the module holding a deeper page', () => {
+    it('marks the home on the home and the entry holding a deeper page', () => {
       expect(sidebar([settingsHome], '/settings').selectedKey).toBe(
         routeKey(settingsHome),
       );
@@ -203,9 +230,11 @@ describe('module rail', () => {
     });
 
     it('marks a module whose detail page is registered beside it by its path', () => {
-      const entry = page('guideEntry', { path: '/settings/guide/:id' });
-      expect(sidebar([entry], '/settings/guide/agents').selectedKey).toBe(
-        routeKey(guide),
+      const entry = page('userEntry', {
+        path: '/settings/permissions/:id',
+      });
+      expect(sidebar([entry], '/settings/permissions/agents').selectedKey).toBe(
+        routeKey(roles),
       );
     });
   });

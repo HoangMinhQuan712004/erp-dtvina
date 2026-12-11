@@ -805,9 +805,9 @@ columns, `orgUnits.tone` (migration 202611212000) and `erpRoleProfiles.tone` (20
   module's tone equal to its `SETTINGS_MODULE_TONES` entry; `tests/client/module-tones.test.ts` checks both.
 - `toneVariables(tone)` in `#components/tone`: the `--tone-current*` CSS variables, for a rule in `styles.css` that
   tints by data attribute (the rail's active cell) instead of a class per tone.
-- System settings cards (`settings-home.tsx`): an `IconTile` of 40px in the module's tone, the description, and a live
-  figure from `settings-home-figures.tsx`, which reads only endpoints the module's own page already reads. Add a figure
-  there by route name or route id; a module without one shows none.
+- The System settings page (`settings-home.tsx`) is a search box over every setting and four blocks of short rows
+  (owner, 2026-12-11: no big cards, no counts, no chevron per row); see
+  [shell.md](shell.md#system-settings-the-column-and-the-page-owner-2026-12-11).
 - Home (`client/pages/home/dashboard.tsx`): linked `StatTile`s (unread, to do, and users and units for a viewer who
   may read them) and recent pages and documents, read from `useCommandPalette().pages` and `.recent`.
 - The inbox (`client/extensions/nocobase-inbox/`, [inbox.md](inbox.md)) takes `icon` and `tone` for its header and empty states. A row's

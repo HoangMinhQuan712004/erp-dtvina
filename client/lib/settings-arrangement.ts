@@ -1,19 +1,25 @@
-import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
-import { Building2 } from 'lucide-react';
+import type {
+  AppClientRegisteredRoute,
+  AppClientRouteIcon,
+} from '@nocobase/app-client/plugins';
+import { Building2, FileText, Settings2, Wrench } from 'lucide-react';
 
-import { withTone } from './module-tone.js';
+import type { Tone } from '#components/tone';
+
+import { MODULE_OF_ROUTE, SETTINGS_REGION } from './module-map.js';
+import { declaredTone, withTone } from './module-tone.js';
 import type {
   SettingsCategory,
   SettingsModule,
 } from './navigation-transform.js';
 
 /**
- * Application change (docs/design/quy-hoach-erp.md, L6 and màn 7): what the four groups of System settings hold, in
- * what order. Which group a page is in stays its route's `parent`; this arranges the catalog the settings home, the
- * settings sidebar and Ctrl K all read (`buildSettingsCatalog`).
+ * Application change (docs/design/quy-hoach-erp.md, L6): the settings catalog Ctrl K and the role editor read
+ * (`buildSettingsCatalog`): which category a page is in stays its route's `parent`; this orders the modules, shortens
+ * names and adds Công ty. What System settings itself shows is `settingsGroups`, below.
  */
 export const SETTINGS_CATEGORY = {
-  /** Công ty và con người. */
+  /** Công ty và người dùng. */
   company: 'systemSettings.account',
   /** Dùng chung. */
   shared: 'systemSettings.automation',
@@ -153,4 +159,161 @@ export function arrangeSettingsCatalog(
       .map((module) => arranged(module, Boolean(company), mayOpen))
       .sort((a, b) => rank(a) - rank(b)),
   }));
+}
+
+/**
+ * Application change (owner, 2026-12-11; docs/design/quy-hoach-erp.md, L6 and màn 7): the four groups System settings
+ * shows, in its column, its panel on the rail, the drawer, the phone's sheet and its page. They are a view over the
+ * catalog above, which Ctrl K and the role editor keep reading as it is.
+ */
+export type SettingsGroupKey = 'company' | 'documents' | 'system' | 'technical';
+
+export interface SettingsEntry {
+  /** The page it opens, carrying the name and icon it is listed under. */
+  readonly route: AppClientRegisteredRoute;
+  /** The registered module or page whose routes all count as being on this entry. */
+  readonly module: AppClientRegisteredRoute;
+  readonly tone: Tone;
+  /** Translation key of the one line under the name on the settings page; none for the technical pages. */
+  readonly description?: string;
+  /** Translation key of a caption above this entry inside its group. */
+  readonly heading?: string;
+}
+
+export interface SettingsGroup {
+  readonly key: SettingsGroupKey;
+  /** Translation key. */
+  readonly title: string;
+  readonly icon: AppClientRouteIcon;
+  readonly entries: readonly SettingsEntry[];
+}
+
+/** The pages of the first three groups, in order. Every other settings page is technical, so none is ever lost. */
+const LISTED: Readonly<
+  Record<Exclude<SettingsGroupKey, 'technical'>, readonly string[]>
+> = {
+  company: [
+    'accountingCompany',
+    'settingsOrganization',
+    'settingsUsers',
+    'settingsPermissions',
+  ],
+  documents: [
+    'processManagement',
+    'numberingSettings',
+    'printAdmin',
+    'accountingLetterHeads',
+    'accountingPrintHeadings',
+    'accountingTermsAndConditions',
+  ],
+  system: [
+    'generalSystemSettings',
+    'notificationManagement',
+    'schedules',
+    'excelAdmin',
+    'auditManagement',
+    'accountingLanguages',
+    'accountingCountries',
+  ],
+};
+
+const AI = ['agents', 'models', 'runtimes', 'skills', 'usage'];
+const SECURITY = ['authenticationSettings', 'apiKeysSystem'];
+const technicalList = (name: string): 0 | 1 | 2 =>
+  AI.includes(name) ? 0 : SECURITY.includes(name) ? 1 : 2;
+const TECHNICAL_HEADINGS = ['ai', 'security', 'infrastructure'] as const;
+
+const GROUPS: readonly Omit<SettingsGroup, 'entries'>[] = [
+  { key: 'company', title: 'settingsHome.groups.company', icon: Building2 },
+  { key: 'documents', title: 'settingsHome.groups.documents', icon: FileText },
+  { key: 'system', title: 'settingsHome.groups.system', icon: Settings2 },
+  { key: 'technical', title: 'settingsHome.groups.technical', icon: Wrench },
+];
+
+/**
+ * Whether a settings module is a subsystem's own settings: its subsystem's column lists it, so System settings does not
+ * list it a second time. The company is the one page both list.
+ */
+export function inSubsystem(module: SettingsModule): boolean {
+  return (
+    module.route.name !== 'accountingCompany' &&
+    MODULE_OF_ROUTE.has(module.target.name)
+  );
+}
+
+/**
+ * The groups the viewer may open: the catalog's modules and the business pages shown beside them (`SETTINGS_REGION`,
+ * found with `pageOf`). A group with nothing in it is left out.
+ */
+export function settingsGroups(
+  catalog: readonly SettingsCategory[],
+  pageOf: (name: string) => AppClientRegisteredRoute | undefined,
+): SettingsGroup[] {
+  const found = new Map<string, Omit<SettingsEntry, 'description'>>();
+  for (const category of catalog)
+    for (const module of category.modules) {
+      if (inSubsystem(module)) continue;
+      const tone = declaredTone(module.route) ?? 'slate';
+      found.set(module.route.name, {
+        route: { ...module.target, navigation: module.route.navigation },
+        module: module.route,
+        tone,
+      });
+    }
+  for (const [beside, names] of Object.entries(SETTINGS_REGION))
+    for (const name of names) {
+      const route = pageOf(name);
+      if (!route) continue;
+      // A business page declares no tone of its own: it takes the tone of the settings page it sits beside.
+      const owner = catalog
+        .flatMap((category) => category.modules)
+        .find((module) => module.route.name === beside);
+      found.set(name, {
+        route,
+        module: route,
+        tone:
+          declaredTone(route) ??
+          (owner ? declaredTone(owner.route) : undefined) ??
+          'slate',
+      });
+    }
+  const listed = new Set(Object.values(LISTED).flat());
+  const technical = [...found.keys()]
+    .filter((name) => !listed.has(name))
+    .sort((a, b) => technicalList(a) - technicalList(b));
+  return GROUPS.flatMap((group) => {
+    const names = group.key === 'technical' ? technical : LISTED[group.key];
+    let list: number | undefined;
+    const entries = names.flatMap((name): SettingsEntry[] => {
+      const entry = found.get(name);
+      if (!entry) return [];
+      if (group.key !== 'technical')
+        return [{ ...entry, description: `settingsHome.descriptions.${name}` }];
+      const own = technicalList(name);
+      const starts = own !== list;
+      list = own;
+      return [
+        starts
+          ? {
+              ...entry,
+              heading: `settingsHome.technical.${TECHNICAL_HEADINGS[own]}`,
+            }
+          : entry,
+      ];
+    });
+    return entries.length ? [{ ...group, entries }] : [];
+  });
+}
+
+/** The business pages shown in System settings the viewer may open, by name. */
+export function settingsRegionPages(
+  routes: readonly AppClientRegisteredRoute[],
+  mayOpen: (route: AppClientRegisteredRoute) => boolean,
+): (name: string) => AppClientRegisteredRoute | undefined {
+  const region = Object.values(SETTINGS_REGION).flat();
+  return (name) => {
+    if (!region.includes(name)) return undefined;
+    const route = find(routes, name);
+    return route && mayOpen(route) ? route : undefined;
+  };
 }

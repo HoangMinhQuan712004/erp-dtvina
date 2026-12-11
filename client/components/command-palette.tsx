@@ -40,12 +40,7 @@ import {
   type DocumentStatus,
 } from '#components/document-status';
 import { SearchHighlight } from '#components/search-highlight';
-import {
-  keyExists,
-  searchSettings,
-  settingsIndexSources,
-  type SettingSearchEntry,
-} from '#components/settings-form';
+import { searchSettings, openableSettings } from '#components/settings-form';
 import { StatusBadge } from '#components/status-badge';
 import { TONE_CLASSES, type Tone } from '#components/tone';
 import { Button } from '#components/ui/button';
@@ -532,18 +527,10 @@ const PaletteResults = memo(function PaletteResults({
   const searching = q.length >= 2;
   const settingsEntries = useMemo(() => {
     if (!searching) return [];
-    // A module appears in the menu once, at its first tab, and the tabs behind it share its access: a setting is offered
-    // when its path is that page or lies in the same folder.
-    const folders = pages.map((page) => page.path.replace(/\/[^/]+$/, '/'));
-    const canOpen = (path: string) =>
-      folders.some((folder) => folder.length > 1 && path.startsWith(folder));
-    const entries: { entry: SettingSearchEntry; path: string }[] = [];
-    for (const source of settingsIndexSources())
-      for (const entry of source.build(t, keyExists(t))) {
-        const path = source.pathOf(entry);
-        if (canOpen(path)) entries.push({ entry, path });
-      }
-    return entries;
+    return openableSettings(
+      t,
+      pages.map((page) => page.path),
+    );
   }, [searching, pages, t]);
   const settingsHits = useMemo(() => {
     if (!settingsEntries.length) return [];

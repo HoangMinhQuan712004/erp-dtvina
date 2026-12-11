@@ -11,12 +11,13 @@ import {
  * whose pages become its tabs (`SettingsModulePage`). A category the viewer can open nothing in is not shown.
  *
  * Application change (docs/design/quy-hoach-erp.md, L6; .agents/rules/users-permissions.md "Four settings groups"):
- * System settings shows four groups by what a person comes to do, not by kind of technology. Three are built-in
- * categories reworded in the locale files (`overrides['@nocobase/app-client']`): `account` is Công ty và con người,
- * `automation` is Dùng chung, `other` is Kỹ thuật. The fourth, Thiết lập theo phân hệ, has no built-in category, so
- * `settingsBusiness` is the application's own (`category: true`, `settings.categories.business`). The categories
- * `messages`, `ai`, `data` and `system` get no page, so they are not shown; a plugin that files pages there is moved to
- * `other` in `client/plugins.ts`. Order and labels inside the groups: `#lib/settings-arrangement`.
+ * the catalog Ctrl K and the role editor read files every page in four categories. Three are built-in ones reworded in
+ * the locale files (`overrides['@nocobase/app-client']`): `account` is Công ty và người dùng, `automation` is Dùng
+ * chung, `other` is Kỹ thuật. The fourth, Thiết lập theo phân hệ, has no built-in category, so `settingsBusiness` is
+ * the application's own (`category: true`, `settings.categories.business`). The categories `messages`, `ai`, `data`
+ * and `system` get no page, so they are not shown; a plugin that files pages there is moved to `other` in
+ * `client/plugins.ts`. System settings itself shows its own four groups over this catalog (`settingsGroups`,
+ * `#lib/settings-arrangement`).
  */
 const settingsShellRoutes: AppClientRouteContribution =
   defineSystemSettingsRoutes([

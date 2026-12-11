@@ -112,7 +112,13 @@ export function Breadcrumbs({
   // That is the one it was opened from (quy-hoach-erp.md, L4), else its owner.
   const active = useContext(ActiveSubsystemContext);
   const names = trail.map(({ route }) => route.name);
-  const subsystem = active ? moduleByKey(active) : moduleOfTrail(names);
+  // The company opened from System settings is led by System settings, like every page there.
+  const fromSettings = active === 'settings';
+  const subsystem = fromSettings
+    ? undefined
+    : active
+      ? moduleByKey(active)
+      : moduleOfTrail(names);
   const home = routes.find(
     (route) => route.componentLoader && route.name === subsystem?.home,
   );
@@ -143,6 +149,9 @@ export function Breadcrumbs({
     : trail.flatMap((entry, depth): PageBreadcrumbLevel[] => {
         // The route group the page is declared in gives way to the subsystem; "All reports" is a page itself.
         if (depth === 0 && regionLevel) return [regionLevel];
+        // In System settings the company is a page of its own, not a tab of "Kế toán".
+        if (fromSettings && entry.route.name === 'accountingSettings')
+          return [];
         const first = depth === 0 && subsystemLevel ? [subsystemLevel] : [];
         if (first.length && entry.route.name !== ALL_REPORTS_ROUTE)
           return first;

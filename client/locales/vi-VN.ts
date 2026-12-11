@@ -73,7 +73,6 @@ const viVN: AppResource = {
   navigation: {
     ...systemViVN.navigation,
     moduleHome: 'Trang chủ',
-    settingsOverview: 'Tổng quan',
     modules: 'Phân hệ',
     homeLink: 'Về trang chủ',
     inbox: 'Hộp thư',
@@ -5480,36 +5479,48 @@ const viVN: AppResource = {
     signOutFailed:
       'Không gỡ được trình duyệt này khỏi thông báo đẩy. Vui lòng thử lại.',
   },
-  // Làm lại giao diện A1: số liệu sống trên thẻ Cài đặt hệ thống (`settings-home-figures.tsx`).
+  // Trang Cài đặt hệ thống và bốn nhóm của nó (`settings-home.tsx`, `settingsGroups`).
   settingsHome: {
     company: 'Công ty',
     companyDescription: 'Tên, mã số thuế, địa chỉ, tiền tệ',
-    modulesHint: 'Mở thẳng trang thiết lập của từng phân hệ',
-    sharedTitle: 'Dùng chung cho mọi phân hệ',
-    technicalHint: 'Dành cho quản trị kỹ thuật',
+    groups: {
+      company: 'Công ty và người dùng',
+      documents: 'Chứng từ',
+      system: 'Hệ thống',
+      technical: 'Kỹ thuật',
+    },
     technical: {
       ai: 'AI',
       security: 'Bảo mật',
       infrastructure: 'Hạ tầng',
     },
+    search: {
+      label: 'Tìm thiết lập',
+      clear: 'Xoá nội dung tìm',
+      results: 'Kết quả tìm',
+      none: 'Không tìm thấy thiết lập nào khớp “{{query}}”.',
+    },
+    descriptions: {
+      accountingCompany: 'Tên, mã số thuế, địa chỉ, tiền tệ',
+      settingsOrganization: 'Cây đơn vị, trưởng, phó và thành viên',
+      settingsUsers: 'Tài khoản đăng nhập và lời mời',
+      settingsPermissions: 'Quyền theo công việc và người được gán',
+      processManagement: 'Luồng duyệt, uỷ quyền và lịch sử chạy',
+      numberingSettings: 'Mẫu số và bộ đếm của chứng từ, danh mục',
+      printAdmin: 'Mẫu Word, Excel để in chứng từ, báo cáo',
+      accountingLetterHeads: 'Phần đầu trang của bản in',
+      accountingPrintHeadings: 'Tên chứng từ ghi trên bản in',
+      accountingTermsAndConditions: 'Điều khoản soạn sẵn cho đơn hàng, hoá đơn',
+      generalSystemSettings: 'Làm tròn tiền, số chữ số thập phân',
+      notificationManagement: 'Loại thông báo, kênh gửi, lịch sử gửi',
+      schedules: 'Lịch chạy tự động của hệ thống',
+      excelAdmin: 'Giới hạn và lịch sử nhập, xuất tệp',
+      auditManagement: 'Lịch sử thao tác và thời hạn lưu',
+      accountingLanguages: 'Ngôn ngữ dùng trên chứng từ, bản in',
+      accountingCountries: 'Quốc gia, định dạng ngày và múi giờ',
+    },
     emptyDescription:
       'Mô-đun sẽ hiện ở đây khi quản trị viên cấp quyền cho bạn.',
-    figures: {
-      users_one: '{{total}} người dùng',
-      users_other: '{{total}} người dùng',
-      usersLocked: '{{total}} đã tắt',
-      roles_one: '{{total}} vai trò',
-      roles_other: '{{total}} vai trò',
-      rolesUnassigned: '{{total}} chưa gán cho ai',
-      units_one: '{{total}} đơn vị',
-      units_other: '{{total}} đơn vị',
-      unitsWithoutHead: '{{total}} chưa có trưởng',
-      audit_one: '{{total}} sự kiện trong 24 giờ',
-      audit_other: '{{total}} sự kiện trong 24 giờ',
-      auditCapped: 'Hơn {{total}} sự kiện trong 24 giờ',
-      capabilities_one: '{{total}} tính năng',
-      capabilities_other: '{{total}} tính năng',
-    },
   },
   // Làm lại giao diện A1: ô số và trang, chứng từ vừa mở trên Trang chủ (`client/pages/home/dashboard.tsx`).
   homeSetup: homeSetupWords,
@@ -6162,6 +6173,8 @@ const viVN: AppResource = {
   // One word for one action on the Users page: "Tắt"/"Bật", as everywhere else in the application.
   settings: {
     ...systemViVN.settings,
+    // The system's description line is left out: the settings page has none (2026-12-11).
+    home: { empty: systemViVN.settings.home.empty },
     // Application change (template 2.0.0-beta.11): keys the template's settings copy no longer carries but the
     // application's Users and Permission pages still read. See .agents/rules/users-permissions.md.
     notificationManagementDescription:
@@ -6175,11 +6188,6 @@ const viVN: AppResource = {
     allRoles: 'Tất cả vai trò',
     assignedRoles: 'Vai trò đã gán',
     passwordPolicy: 'Mật khẩu không đáp ứng chính sách mật khẩu hiện tại.',
-    home: {
-      ...systemViVN.settings.home,
-      description:
-        'Tài khoản, quyền, cấu hình nghiệp vụ và các khả năng hệ thống đều ở đây.',
-    },
     categories: {
       account: 'Tài khoản và quyền',
       business: 'Thiết lập theo phân hệ',

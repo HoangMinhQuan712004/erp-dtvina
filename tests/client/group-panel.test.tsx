@@ -289,7 +289,7 @@ describe('which groups are rows with a panel', () => {
     expect(groups.every((item) => item.route.navigation?.icon)).toBe(true);
   });
 
-  it('of System settings, the technical one alone', () => {
+  it('every group of System settings, the company standing flat', () => {
     const module = (name: string) => ({
       route: route(name),
       target: route(name),
@@ -299,22 +299,31 @@ describe('which groups are rows with a panel', () => {
       [
         {
           route: route('systemSettings.account', false),
-          modules: [module('a'), module('b')],
-        },
-        {
-          route: route('systemSettings.other', false),
-          modules: [module('c'), module('d')],
+          modules: [
+            'settingsUsers',
+            'settingsPermissions',
+            'processManagement',
+            'numberingSettings',
+            'excelAdmin',
+            'auditManagement',
+            'plugins',
+            'fileStorage',
+          ].map(module),
         },
       ],
       [],
       '',
-      { title: 'Overview', icon: () => null },
     );
     expect(items.map((item) => Boolean(item.panel))).toEqual([
       false,
       false,
       true,
+      true,
+      true,
     ]);
+    expect(
+      items.every((item) => !item.panel || item.route.navigation?.icon),
+    ).toBe(true);
   });
 });
 

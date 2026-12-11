@@ -89,11 +89,6 @@ const enUS = {
       revokeSessions: 'Revoked active sessions for "{{name}}"',
     },
     passwordPolicy: 'Password does not meet the current password policy.',
-    home: {
-      ...systemEnUS.settings.home,
-      description:
-        'Accounts, permissions, business configuration and system capabilities are all here.',
-    },
     categories: {
       account: 'Accounts and permissions',
       business: 'Module settings',
@@ -131,7 +126,6 @@ const enUS = {
     ...systemEnUS.navigation,
     // Application change: the two-tier shell (docs/design/sidebar.md).
     moduleHome: 'Home',
-    settingsOverview: 'Overview',
     modules: 'Modules',
     homeLink: 'Go to the home page',
     inbox: 'Inbox',
@@ -5585,36 +5579,48 @@ const enUS = {
     signOutFailed:
       'Unable to remove this browser from push notifications. Please try again.',
   },
-  // Visual redo A1: the live figures on the System settings cards (`settings-home-figures.tsx`).
+  // The System settings page and its four groups (`settings-home.tsx`, `settingsGroups`).
   settingsHome: {
     company: 'Company',
     companyDescription: 'Name, tax ID, address, currency',
-    modulesHint: 'Opens the settings page of each module',
-    sharedTitle: 'Shared by every module',
-    technicalHint: 'For technical administrators',
+    groups: {
+      company: 'Company & users',
+      documents: 'Documents',
+      system: 'System',
+      technical: 'Technical',
+    },
     technical: {
       ai: 'AI',
       security: 'Security',
       infrastructure: 'Infrastructure',
     },
+    search: {
+      label: 'Find a setting',
+      clear: 'Clear the search',
+      results: 'Search results',
+      none: 'No setting matches “{{query}}”.',
+    },
+    descriptions: {
+      accountingCompany: 'Name, tax ID, address, currency',
+      settingsOrganization: 'Unit tree, heads, deputies and members',
+      settingsUsers: 'Sign-in accounts and invitations',
+      settingsPermissions: 'Access by job, and who holds it',
+      processManagement: 'Approval flows, delegation and run history',
+      numberingSettings: 'Number patterns and counters',
+      printAdmin: 'Word and Excel templates for printing',
+      accountingLetterHeads: 'The header printed at the top of a page',
+      accountingPrintHeadings: 'Document names as printed',
+      accountingTermsAndConditions: 'Ready-made terms for orders and invoices',
+      generalSystemSettings: 'Money rounding and decimal places',
+      notificationManagement: 'Notification types, channels and history',
+      schedules: 'What the system runs on a schedule',
+      excelAdmin: 'Limits and history of file imports and exports',
+      auditManagement: 'History of actions and how long it is kept',
+      accountingLanguages: 'Languages used on documents and printouts',
+      accountingCountries: 'Countries, date formats and time zones',
+    },
     emptyDescription:
       'Modules appear here once an administrator gives you access to them.',
-    figures: {
-      users_one: '{{total}} user',
-      users_other: '{{total}} users',
-      usersLocked: '{{total}} disabled',
-      roles_one: '{{total}} role',
-      roles_other: '{{total}} roles',
-      rolesUnassigned: '{{total}} held by nobody',
-      units_one: '{{total}} unit',
-      units_other: '{{total}} units',
-      unitsWithoutHead: '{{total}} without a head',
-      audit_one: '{{total}} event in 24 hours',
-      audit_other: '{{total}} events in 24 hours',
-      auditCapped: 'Over {{total}} events in 24 hours',
-      capabilities_one: '{{total}} capability',
-      capabilities_other: '{{total}} capabilities',
-    },
   },
   // Visual redo A1: the home page's figures and recent pages and documents (`client/pages/home/dashboard.tsx`).
   homeSetup: homeSetupWords,
@@ -7025,7 +7031,7 @@ const enUS = {
     '@nocobase/app-client': {
       settings: {
         categories: {
-          account: 'Company & people',
+          account: 'Company & users',
           automation: 'Shared',
           other: 'Technical',
         },

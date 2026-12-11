@@ -1,7 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronDown, Folder, Search, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, Folder, Search, X } from 'lucide-react';
 import { useState, type ComponentType, type ReactElement } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { capCount } from '#extensions/nocobase-inbox/use-inbox-data';
 
 import { useCommandPalette } from '#components/command-palette';
@@ -258,7 +258,10 @@ function ModuleColumn({
   readonly module: PhoneModule;
   readonly badges: NavigationBadges;
 }): ReactElement {
+  const { pathname } = useLocation();
+  const atHome = pathname === module.item.route.path;
   const title = useItemTitle(module.item);
+  const { setOpenMobile } = useSidebar();
   return (
     <SidebarContent key={module.key} className='app-navigation pt-1'>
       <NavigationMenu
@@ -266,6 +269,23 @@ function ModuleColumn({
         label={title}
         selectedKey={module.selectedKey}
         badges={badges}
+        lead={
+          // System settings has a page of its own, which its name leads to; a subsystem lists it as "Tổng quan".
+          module.settings ? (
+            <Link
+              to={module.item.route.path}
+              aria-current={atHome ? 'page' : undefined}
+              className='mx-2 mb-1 flex min-h-11 items-center justify-between gap-2 rounded-md px-2 text-sm font-semibold outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current=page]:bg-sidebar-primary aria-[current=page]:text-sidebar-primary-foreground'
+              onClick={() => setOpenMobile(false)}
+            >
+              <span className='truncate'>{title}</span>
+              <ChevronRight
+                aria-hidden
+                className='size-4 shrink-0 opacity-60'
+              />
+            </Link>
+          ) : null
+        }
       />
     </SidebarContent>
   );

@@ -85,10 +85,6 @@ const zhCN: AppResource = {
       revokeSessions: '已撤销“{{name}}”的登录会话',
     },
     passwordPolicy: '密码不符合当前密码策略。',
-    home: {
-      ...systemZhCN.settings.home,
-      description: '账号、权限、业务配置和系统能力都在这里。',
-    },
     categories: {
       account: '账号与权限',
       business: '模块设置',
@@ -120,7 +116,6 @@ const zhCN: AppResource = {
   navigation: {
     ...systemZhCN.navigation,
     moduleHome: '首页',
-    settingsOverview: '概览',
     modules: '模块',
     homeLink: '前往首页',
     inbox: '收件箱',
@@ -5199,35 +5194,47 @@ const zhCN: AppResource = {
     menu: '浏览器通知',
     signOutFailed: '无法将此浏览器从推送通知中移除，请重试。',
   },
-  // Visual redo A1: the live figures on the System settings cards (`settings-home-figures.tsx`).
+  // The System settings page and its four groups (`settings-home.tsx`, `settingsGroups`).
   settingsHome: {
     company: '公司',
-    companyDescription: '名称、税号、地址、币种',
-    modulesHint: '直接打开各模块的设置页面',
-    sharedTitle: '各模块通用',
-    technicalHint: '供技术管理员使用',
+    companyDescription: '名称、税号、地址、货币',
+    groups: {
+      company: '公司与用户',
+      documents: '单据',
+      system: '系统',
+      technical: '技术',
+    },
     technical: {
       ai: 'AI',
       security: '安全',
       infrastructure: '基础设施',
     },
-    emptyDescription: '管理员为你开通权限后，模块会显示在这里。',
-    figures: {
-      users_one: '{{total}} 名用户',
-      users_other: '{{total}} 名用户',
-      usersLocked: '{{total}} 名已停用',
-      roles_one: '{{total}} 个角色',
-      roles_other: '{{total}} 个角色',
-      rolesUnassigned: '{{total}} 个未分配',
-      units_one: '{{total}} 个单位',
-      units_other: '{{total}} 个单位',
-      unitsWithoutHead: '{{total}} 个没有负责人',
-      audit_one: '24 小时内 {{total}} 条事件',
-      audit_other: '24 小时内 {{total}} 条事件',
-      auditCapped: '24 小时内超过 {{total}} 条事件',
-      capabilities_one: '{{total}} 项能力',
-      capabilities_other: '{{total}} 项能力',
+    search: {
+      label: '查找设置',
+      clear: '清除搜索内容',
+      results: '搜索结果',
+      none: '没有与“{{query}}”匹配的设置。',
     },
+    descriptions: {
+      accountingCompany: '名称、税号、地址、货币',
+      settingsOrganization: '部门树、负责人、副职和成员',
+      settingsUsers: '登录账号和邀请',
+      settingsPermissions: '按工作分配的权限及人员',
+      processManagement: '审批流程、委托和运行记录',
+      numberingSettings: '单据和资料的编号规则与计数器',
+      printAdmin: '打印单据和报表的 Word、Excel 模板',
+      accountingLetterHeads: '打印件的页眉内容',
+      accountingPrintHeadings: '打印件上的单据名称',
+      accountingTermsAndConditions: '订单、发票使用的预设条款',
+      generalSystemSettings: '金额舍入和小数位数',
+      notificationManagement: '通知类型、发送渠道和发送记录',
+      schedules: '系统按计划自动运行的任务',
+      excelAdmin: '文件导入导出的限制和记录',
+      auditManagement: '操作记录和保存期限',
+      accountingLanguages: '单据和打印件使用的语言',
+      accountingCountries: '国家、日期格式和时区',
+    },
+    emptyDescription: '管理员为你开通权限后，模块会显示在这里。',
   },
   // Visual redo A1: the home page's figures and recent pages and documents (`client/pages/home/dashboard.tsx`).
   homeSetup: homeSetupWords,
@@ -6555,7 +6562,7 @@ const zhCN: AppResource = {
     '@nocobase/app-client': {
       settings: {
         categories: {
-          account: '公司与人员',
+          account: '公司与用户',
           automation: '通用',
           other: '技术',
         },

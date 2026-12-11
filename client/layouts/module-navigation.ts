@@ -2,12 +2,9 @@ import type {
   AppClientRegisteredRoute,
   AppClientRouteIcon,
 } from '@nocobase/app-client/plugins';
-import { Wrench } from 'lucide-react';
-
 import { matchPath } from 'react-router';
 
-import { SETTINGS_REGION } from '#lib/module-map';
-import { SETTINGS_CATEGORY } from '#lib/settings-arrangement';
+import { settingsGroups } from '#lib/settings-arrangement';
 import {
   SETTINGS_HOME,
   type SettingsCategory,
@@ -116,81 +113,84 @@ export function findRoute(
 
 /**
  * Application change, at the owner's request (2026-11-21, docs/design/sidebar.md#cài-đặt-hệ-thống): System settings
- * gets a second tier like a module. The template keeps settings to a card home without a resident sidebar
- * (settings-navigation.md); here the card home stays, as the first entry ("Overview"), and the sidebar lists the same
- * catalog the home shows: one section per category, one entry per module. A module's tabs stay inside its page.
+ * gets a second tier like a module. Since 2026-12-11 (owner) it reads like a subsystem's column: the company and its
+ * people as flat rows, a line, then one row per group, which opens a panel of its pages. A group the viewer may open
+ * one page of shows that page. There is no "Overview" row: the column's title leads to `/settings`.
+ *
+ * `items` is the column (also the tablet's drawer and the phone's sheet); `groups` is the same pages under their four
+ * names, for the panel of the rail's cell.
  *
  * The rail's settings entry stays selected on every settings page (`collapseSettingsNavigation`), so the entry to mark
- * here is worked out separately: the module whose routes the current URL matches; failing that, the module whose path
- * the URL lies under (a plugin's detail page registered beside its module, such as the capability guide's entries);
- * the home on the home itself.
+ * here is worked out separately: the entry whose routes the current URL matches; failing that, the one whose path the
+ * URL lies under (a plugin's detail page registered beside its module); the home on the home itself, which marks the
+ * column's title.
  */
 export function settingsSidebar(
   home: AppClientRegisteredRoute,
   catalog: readonly SettingsCategory[],
   matched: readonly AppClientRegisteredRoute[],
   pathname: string,
-  overview: { readonly title: string; readonly icon: AppClientRouteIcon },
-  /** A business page the viewer may open, by name: the pages shown beside a settings module (`SETTINGS_REGION`). */
+  /** A business page the viewer may open, by name: the pages shown in System settings (`SETTINGS_REGION`). */
   pageOf: (name: string) => AppClientRegisteredRoute | undefined = () =>
     undefined,
-): { items: RouteNavigationItem[]; selectedKey: string | undefined } {
-  const beside = (name: string): AppClientRegisteredRoute[] =>
-    (SETTINGS_REGION[name] ?? []).flatMap((page) => pageOf(page) ?? []);
-  const items: RouteNavigationItem[] = [
-    { route: { ...home, navigation: overview }, children: [] },
-    ...catalog.map((category): RouteNavigationItem => {
-      const children = category.modules.flatMap((module) => [
-        {
-          route: { ...module.target, navigation: module.route.navigation },
-          children: [],
-        },
-        ...beside(module.route.name).map((route) => ({ route, children: [] })),
-      ]);
-      // The long technical category is one row with a panel (owner, 2026-12-11); the others stay headed lists.
-      if (
-        category.route.name !== SETTINGS_CATEGORY.technical ||
-        children.length < 2
-      )
-        return { route: category.route, children };
-      return {
-        route: {
-          ...category.route,
-          navigation: {
-            ...category.route.navigation,
-            title: category.route.navigation?.title ?? '',
-            icon: Wrench,
-          },
-        },
-        children,
-        panel: true,
-      };
-    }),
-  ];
+): {
+  items: RouteNavigationItem[];
+  groups: RouteNavigationItem[];
+  selectedKey: string | undefined;
+} {
+  const sections = settingsGroups(catalog, pageOf);
+  const groups = sections.map((section): RouteNavigationItem => ({
+    route: {
+      ...home,
+      name: `settings-${section.key}`,
+      id: `menu:settings-${section.key}`,
+      path: `/-menu/settings-${section.key}`,
+      authz: 'skip',
+      componentLoader: undefined,
+      children: [],
+      navigation: { title: section.title, icon: section.icon },
+    },
+    children: section.entries.map((entry) => ({
+      route: entry.route,
+      children: [],
+      settings: true,
+      ...(entry.heading ? { heading: entry.heading } : {}),
+    })),
+  }));
+  const items = sections.flatMap((section, index): RouteNavigationItem[] => {
+    const group = groups[index];
+    if (section.key === 'company') return [...group.children];
+    if (group.children.length === 1)
+      return [{ ...group.children[0], heading: undefined }];
+    return [{ ...group, panel: true }];
+  });
+  // A line sets the groups' rows apart from the pages above them.
+  const first = items.findIndex((item) => item.panel);
+  if (first > 0) items[first] = { ...items[first], startGroup: true };
+
+  const entries = sections.flatMap((section) => section.entries);
   const keys = new Set(matched.map(routeKey));
-  const sibling = catalog
-    .flatMap((category) => category.modules)
-    .flatMap((module) => beside(module.route.name))
-    .find((route) => keys.has(routeKey(route)));
-  if (sibling) return { items, selectedKey: routeKey(sibling) };
-  const modules = catalog.flatMap((category) => category.modules);
   const current =
-    modules.find((module) =>
-      subtree(module.route).some((route) => keys.has(routeKey(route))),
+    entries.find((entry) =>
+      subtree(entry.module).some((route) => keys.has(routeKey(route))),
     ) ??
-    modules
+    // The company is a tab of the accounting settings: its other tabs, reached from it, stay under it.
+    (matched.some((route) => route.name === 'accountingSettings')
+      ? entries.find((entry) => entry.route.name === 'accountingCompany')
+      : undefined) ??
+    entries
       .filter(
-        (module) =>
-          module.route.path !== home.path &&
-          matchPath({ path: module.route.path, end: false }, pathname),
+        (entry) =>
+          entry.module.path !== home.path &&
+          matchPath({ path: entry.module.path, end: false }, pathname),
       )
-      .sort((a, b) => b.route.path.length - a.route.path.length)[0];
+      .sort((a, b) => b.module.path.length - a.module.path.length)[0];
   const selectedKey = current
-    ? routeKey(current.target)
+    ? routeKey(current.route)
     : keys.has(routeKey(home))
       ? routeKey(home)
       : undefined;
-  return { items, selectedKey };
+  return { items, groups, selectedKey };
 }
 
 function subtree(route: AppClientRegisteredRoute): AppClientRegisteredRoute[] {

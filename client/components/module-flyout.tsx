@@ -15,7 +15,8 @@ import { toneVariables } from '#components/tone';
 import type { ModuleFlyoutController } from '#hooks/use-module-flyout';
 import { packColumns, splitGroup } from '#lib/module-flyout-model';
 import { routeTone } from '#lib/module-tone';
-import { openState } from '#lib/subsystem';
+import { SETTINGS_HOME } from '#lib/navigation-transform';
+import { linkState } from '#lib/subsystem';
 
 import {
   routeKey,
@@ -205,10 +206,13 @@ const FlyoutContent = memo(function FlyoutContent({
           <Link
             data-flyout-home
             to={item.route.path}
-            state={item.subsystem ? openState(item.subsystem) : undefined}
+            state={linkState(item)}
             className='flex h-8 shrink-0 items-center rounded-md px-2 text-sm text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11'
           >
-            {t('moduleMap.openOverview', { module: titleOf(item) })}
+            {item.route.name === SETTINGS_HOME
+              ? // System settings' own page is where a setting is searched for.
+                t('settingsHome.search.label')
+              : t('moduleMap.openOverview', { module: titleOf(item) })}
           </Link>
         ) : null}
       </div>
@@ -243,9 +247,7 @@ const FlyoutContent = memo(function FlyoutContent({
                       <li>
                         <Link
                           to={row.route.path}
-                          state={
-                            row.subsystem ? openState(row.subsystem) : undefined
-                          }
+                          state={linkState(row)}
                           aria-current={
                             routeKey(row.route) === selectedKey
                               ? 'page'

@@ -4,7 +4,7 @@ import {
   useInboxRefresh,
   useInboxUnreadCount,
 } from '@nocobase/app-plugin-notification-in-app/client/inbox';
-import { LayoutDashboard, LayoutGrid, Menu } from 'lucide-react';
+import { LayoutDashboard, Menu } from 'lucide-react';
 import { useCallback, useMemo, type ReactElement } from 'react';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { matchPath, Outlet, useLocation } from 'react-router';
@@ -22,14 +22,15 @@ import {
   moduleByKey,
   offersPage,
   pageOfTrail,
-  SETTINGS_REGION,
 } from '#lib/module-map';
+import { settingsRegionPages } from '#lib/settings-arrangement';
 import {
   ActiveSubsystemContext,
   selectedRow,
   useActiveSubsystem,
 } from '#lib/subsystem';
 import { SubsystemToneContext } from '#lib/subsystem-tone';
+import { EMPTY_ARRAY } from '#lib/constants';
 import { ReturnFocus } from '#lib/return-focus';
 import { isPersonalSettingsPath } from '../routing/settings-shell.js';
 import { routeTone } from '#lib/module-tone';
@@ -69,16 +70,6 @@ import {
   selectedNavigationId,
 } from '../routing/route-navigation.js';
 
-/** The route with this name, when the viewer may open it. */
-function permittedRoute(
-  routes: readonly AppClientRegisteredRoute[],
-  name: string,
-  denied: ReadonlySet<string>,
-): AppClientRegisteredRoute | undefined {
-  const route = findRoute(routes, name);
-  return route && !denied.has(routeKey(route)) ? route : undefined;
-}
-
 export interface AppLayoutProps {
   readonly routes: readonly AppClientRegisteredRoute[];
 }
@@ -112,16 +103,18 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
   const unread = typeof unreadQuery.data === 'number' ? unreadQuery.data : 0;
   // Application change (quy-hoach-erp.md, L4): the subsystem on screen is where the page was opened from, and the
   // rail, the column and the breadcrumb all show that one. A settings page that belongs to a subsystem shows in it; the
-  // few listed beside a settings module (`SETTINGS_REGION`) show in System settings.
+  // few listed beside a settings module (`SETTINGS_REGION`) show in System settings, and so does the company when it was
+  // opened from there.
   const matched = (matchRouteTree(routes, pathname) ?? []).map(
     (match) => match.route,
   );
   const names = matched.map((route) => route.name);
   const page = pageOfTrail(names);
   const opened = useActiveSubsystem(names, location);
-  const besideSettings = inSettingsRegion(names);
+  const fromSettings = opened === 'settings';
+  const inSettings = fromSettings || inSettingsRegion(names);
   const column =
-    page === undefined || besideSettings
+    page === undefined || inSettings
       ? undefined
       : (menuItems.find((item) => opened && item.subsystem === opened) ??
         menuItems.find(
@@ -129,7 +122,8 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
         ));
   const subsystem = column?.subsystem;
   // Before the permissions arrive there is no column yet; the address already says which subsystem.
-  const activeSubsystem = subsystem ?? (besideSettings ? undefined : opened);
+  const activeSubsystem =
+    subsystem ?? (opened === 'settings' || inSettings ? undefined : opened);
   const row =
     column && page !== undefined
       ? (selectedRow(column, page, search) ??
@@ -143,7 +137,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
   const selectedKey =
     inboxActive && inboxRoute
       ? routeKey(inboxRoute)
-      : besideSettings && settingsItem
+      : inSettings && settingsItem
         ? routeKey(settingsItem.route)
         : row
           ? routeKey(row.route)
@@ -161,14 +155,11 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
   const moduleHome = t('moduleMap.overview');
 
   // Application change, at the owner's request (2026-11-21): System settings opens a second tier of its own, built
-  // from the same catalog as its card home (`settingsSidebar`, docs/design/sidebar.md#cài-đặt-hệ-thống).
+  // from the same catalog as its page (`settingsSidebar`, docs/design/sidebar.md#cài-đặt-hệ-thống).
   const settingsEntry = foot.find(
     (item) => routeKey(item.route) === selectedKey,
   );
   const settingsHomeRoute = findRoute(routes, SETTINGS_HOME);
-  const settingsOverview = t('navigation.settingsOverview', {
-    defaultValue: 'Overview',
-  });
   const settingsCatalog = useMemo(
     () => buildSettingsCatalog(routes, denied),
     [routes, denied],
@@ -177,13 +168,12 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
   // phone's navigation lets the person drill into it from anywhere.
   const settingsOpenable = foot.length > 0;
   // The business pages the viewer may open, for those listed in the settings column.
-  const pageOf = useCallback(
-    (name: string) =>
-      denied && !loading
-        ? Object.values(SETTINGS_REGION).some((pages) => pages.includes(name))
-          ? permittedRoute(routes, name, denied)
-          : undefined
-        : undefined,
+  const pageOf = useMemo(
+    () =>
+      settingsRegionPages(
+        routes,
+        (route) => !loading && !denied.has(routeKey(route)),
+      ),
     [routes, denied, loading],
   );
   const settingsSelection = useMemo(
@@ -196,7 +186,6 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
               (match) => match.route,
             ),
             pathname,
-            { title: settingsOverview, icon: LayoutGrid },
             pageOf,
           )
         : undefined,
@@ -206,39 +195,31 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
       settingsCatalog,
       routes,
       pathname,
-      settingsOverview,
       pageOf,
     ],
   );
   // The entries do not depend on the location, only the selection does: keep them while the selection stays.
-  const settingsItems = useMemo(
+  const settingsMenu = useMemo(
     () =>
       settingsHomeRoute && settingsOpenable
-        ? settingsSidebar(
-            settingsHomeRoute,
-            settingsCatalog,
-            [],
-            '',
-            { title: settingsOverview, icon: LayoutGrid },
-            pageOf,
-          ).items
+        ? settingsSidebar(settingsHomeRoute, settingsCatalog, [], '', pageOf)
         : undefined,
-    [
-      settingsHomeRoute,
-      settingsOpenable,
-      settingsCatalog,
-      settingsOverview,
-      pageOf,
-    ],
+    [settingsHomeRoute, settingsOpenable, settingsCatalog, pageOf],
   );
   const settingsSelectedKey = settingsSelection?.selectedKey;
   const settingsNavigation = useMemo(
     () =>
-      settingsItems
-        ? { items: settingsItems, selectedKey: settingsSelectedKey }
+      settingsMenu && settingsMenu.items.length > 0
+        ? {
+            items: settingsMenu.items,
+            groups: settingsMenu.groups,
+            selectedKey: settingsSelectedKey,
+          }
         : undefined,
-    [settingsItems, settingsSelectedKey],
+    [settingsMenu, settingsSelectedKey],
   );
+  // Someone whose only settings are a subsystem's finds them there: System settings would be an empty page.
+  const settingsFoot = settingsNavigation ? foot : EMPTY_ARRAY;
   const settingsTier = settingsEntry ? settingsNavigation : undefined;
   // Application change (template 2.0.0-beta.11): the person's own settings (`/me`) take the second tier too, with the
   // person's identity above their menu; the rail keeps no module selected there.
@@ -276,12 +257,12 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
     () =>
       phoneNavigation({
         rail,
-        foot,
+        foot: settingsFoot,
         selectedKey,
         moduleHome: { title: moduleHome, icon: LayoutDashboard },
         settings: settingsNavigation,
       }),
-    [rail, foot, selectedKey, moduleHome, settingsNavigation],
+    [rail, settingsFoot, selectedKey, moduleHome, settingsNavigation],
   );
   const placeEntry = activeModule ?? settingsEntry;
   const placeTitle = placeEntry?.route.navigation?.title ?? '';
@@ -306,7 +287,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
   const railElement = useMemo(
     () => (
       <ModuleRail
-        settings={foot}
+        settings={settingsFoot}
         settingsMenu={settingsNavigation}
         inbox={
           inboxPath
@@ -318,7 +299,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
       />
     ),
     [
-      foot,
+      settingsFoot,
       settingsNavigation,
       inboxPath,
       inboxActive,
@@ -334,6 +315,10 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
       : personalTier
         ? t('settings.personal.title')
         : '';
+  const settingsHomePath = settingsHomeRoute?.path;
+  const settingsHomeKey = settingsHomeRoute
+    ? routeKey(settingsHomeRoute)
+    : undefined;
   const moduleElement = useMemo(
     () =>
       activeModule
@@ -351,6 +336,9 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
         : settingsTier
           ? {
               title: moduleMenuTitle,
+              // The column's title is the way to System settings' page.
+              href: settingsHomePath,
+              current: settingsTier.selectedKey === settingsHomeKey,
               menu: (
                 <NavigationMenu
                   items={settingsTier.items}
@@ -383,6 +371,8 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
       navigationLabel,
       selectedKey,
       settingsTier,
+      settingsHomePath,
+      settingsHomeKey,
       t,
     ],
   );
@@ -411,6 +401,12 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
       const name = t(title, { ns: packageName, defaultValue: title });
       return {
         title: name,
+        ...(module.settings
+          ? {
+              href: module.item.route.path,
+              current: module.selectedKey === settingsHomeKey,
+            }
+          : {}),
         menu: (
           <NavigationMenu
             items={module.entries}
@@ -420,7 +416,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
         ),
       };
     },
-    [phoneModel, t],
+    [phoneModel, settingsHomeKey, t],
   );
 
   // The page's title tile takes its subsystem's tone (`HeadTile`), from the address until the menu is there.
@@ -433,7 +429,9 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
     // The plugins' layout providers (such as the Agent panel's) wrap all of it (template 2.0.0-beta.11).
     <AppLayoutProviders>
       <RouteTreeProvider routes={routes} access={access}>
-        <ActiveSubsystemContext value={activeSubsystem}>
+        <ActiveSubsystemContext
+          value={fromSettings ? 'settings' : activeSubsystem}
+        >
           <SubsystemToneContext value={subsystemTone}>
             {/* Frappe's `notify` of a background submit or cancel: a request that ended within a minute shows here at once. */}
             <SubmissionQueueNotices />
