@@ -1,8 +1,7 @@
 import { useApiClient } from '@nocobase/app-client';
-import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { ChevronLeft, ChevronRight, FileSpreadsheet, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import {
   useCallback,
   useEffect,
@@ -794,30 +793,12 @@ export function CatalogTreeView({
     </div>
   );
 
-  // The chart of accounts is loaded from here (docs/design/cai-dat-gon.md, "Kế toán"), by whoever may open the loader.
-  const readsAccounting = useCan({
-    resource: { type: 'settings', id: 'accounting.settings' },
-    action: 'read',
-  }).can;
   const header = (
     <PageHeader
       title={title}
       description={t(`catalogs.${config.key}.description`)}
       icon={config.icon}
       tone={tone}
-      actions={
-        config.key === 'account' && readsAccounting ? (
-          <Button
-            variant='secondary'
-            className='pointer-coarse:min-h-11'
-            nativeButton={false}
-            render={<Link to='/settings/accounting/chart' />}
-          >
-            <FileSpreadsheet aria-hidden />
-            {t('moduleMap.entries.loadChart')}
-          </Button>
-        ) : undefined
-      }
       primaryAction={
         permissions.create
           ? {

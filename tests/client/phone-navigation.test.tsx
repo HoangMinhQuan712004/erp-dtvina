@@ -1,4 +1,5 @@
-// Phone navigation: the modules across the top, one's column below (.agents/rules/shell.md#phone-navigation), proven at the scale the owner named: 10 subsystems of 5 pages each, one page denied. The tree is synthetic and
+// Phone navigation in two tiers (.agents/rules/shell.md#phone-navigation, docs/design/sidebar.md "Điện thoại: hai
+// tầng"), proven at the scale the owner named: 10 subsystems of 5 pages each, one page denied. The tree is synthetic and
 // lives only in this test; the application registers no demo routes.
 import {
   createAppSidebarPreferenceStore,
@@ -169,53 +170,61 @@ describe('phone navigation sheet', () => {
   const sheet = () =>
     screen.getByRole('dialog', { name: 'Application navigation' });
 
-  const tiles = () =>
-    within(sheet()).getAllByRole('button', { name: /^Module \d+$/ });
-  const column = (name: string) =>
-    within(sheet()).getByRole('navigation', { name });
-
-  it('opens on the page module and changes the column with one tap, without navigating', async () => {
+  it('opens on the page module, goes back to every module and drills into another', async () => {
     renderApplication('/m7/p5');
     expect(
       await screen.findByRole('heading', { name: 'Page 7.5 page' }),
     ).toBeVisible();
 
     // The header names the module on screen.
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: 'Open navigation, in Module 7',
-      }),
-    );
+    const open = await screen.findByRole('button', {
+      name: 'Open navigation, in Module 7',
+    });
+    fireEvent.click(open);
     await screen.findByRole('dialog', { name: 'Application navigation' });
 
-    // Every module across the top, Module 7 pressed, its five pages below with the current one selected.
-    expect(tiles()).toHaveLength(MODULES);
+    // Tier 2 of Module 7, its five pages, the current one selected.
     expect(
-      within(sheet()).getByRole('button', { name: 'Module 7' }),
-    ).toHaveAttribute('aria-pressed', 'true');
-    expect(within(column('Module 7')).getAllByRole('link')).toHaveLength(PAGES);
+      within(sheet()).getByRole('heading', { name: 'Module 7' }),
+    ).toBeVisible();
+    const tier2 = within(sheet()).getByRole('navigation', { name: 'Module 7' });
+    expect(within(tier2).getAllByRole('link')).toHaveLength(PAGES);
     expect(
-      within(column('Module 7')).getByRole('link', { name: 'Page 7.5' }),
+      within(tier2).getByRole('link', { name: 'Page 7.5' }),
     ).toHaveAttribute('aria-current', 'page');
     expect(within(sheet()).queryByText('Page 6.1')).toBeNull();
 
-    // Module 4: four pages, the denied one is never shown; the URL does not change.
-    fireEvent.click(within(sheet()).getByRole('button', { name: 'Module 4' }));
-    expect(within(column('Module 4')).getAllByRole('link')).toHaveLength(
-      PAGES - 1,
+    // Back: tier 1 with all ten modules, Module 7 marked.
+    fireEvent.click(
+      within(sheet()).getByRole('button', { name: 'Back to all modules' }),
     );
+    const modules = within(sheet()).getAllByRole('button', {
+      name: /^Module \d+$/,
+    });
+    expect(modules).toHaveLength(MODULES);
     expect(
-      within(column('Module 4')).queryByRole('link', { name: 'Page 4.3' }),
-    ).toBeNull();
+      within(sheet()).getByRole('button', { name: 'Module 7' }),
+    ).toHaveAttribute('aria-current', 'true');
+    expect(within(sheet()).getByRole('link', { name: 'Home' })).toBeVisible();
+    // Focus returns to the row of the module just left.
+    await waitFor(() =>
+      expect(
+        within(sheet()).getByRole('button', { name: 'Module 7' }),
+      ).toHaveFocus(),
+    );
+
+    // Drill into Module 4: four pages, the denied one is never shown; the URL does not change.
+    fireEvent.click(within(sheet()).getByRole('button', { name: 'Module 4' }));
+    const tier4 = within(sheet()).getByRole('navigation', { name: 'Module 4' });
+    expect(within(tier4).getAllByRole('link')).toHaveLength(PAGES - 1);
+    expect(within(tier4).queryByRole('link', { name: 'Page 4.3' })).toBeNull();
     // The page under the modal sheet is hidden from assistive technology, but still the one on screen.
     expect(
       screen.getByRole('heading', { name: 'Page 7.5 page', hidden: true }),
     ).toBeInTheDocument();
 
     // Choosing a page navigates and closes the sheet; opening again lands on Module 4 with that page selected.
-    fireEvent.click(
-      within(column('Module 4')).getByRole('link', { name: 'Page 4.2' }),
-    );
+    fireEvent.click(within(tier4).getByRole('link', { name: 'Page 4.2' }));
     expect(
       await screen.findByRole('heading', { name: 'Page 4.2 page' }),
     ).toBeVisible();
@@ -229,11 +238,13 @@ describe('phone navigation sheet', () => {
     );
     await screen.findByRole('dialog', { name: 'Application navigation' });
     expect(
-      within(column('Module 4')).getByRole('link', { name: 'Page 4.2' }),
+      within(
+        within(sheet()).getByRole('navigation', { name: 'Module 4' }),
+      ).getByRole('link', { name: 'Page 4.2' }),
     ).toHaveAttribute('aria-current', 'page');
   });
 
-  it('shows the first module outside every module, with Home and the inbox, without tooltips', async () => {
+  it('opens on tier 1 outside every module, without tooltips', async () => {
     renderApplication('/');
     expect(
       await screen.findByRole('heading', { name: 'Home page' }),
@@ -242,8 +253,11 @@ describe('phone navigation sheet', () => {
       await screen.findByRole('button', { name: /^Open navigation/ }),
     );
     await screen.findByRole('dialog', { name: 'Application navigation' });
-    await waitFor(() => expect(tiles()).toHaveLength(MODULES));
-    expect(column('Module 1')).toBeVisible();
+    await waitFor(() =>
+      expect(
+        within(sheet()).getAllByRole('button', { name: /^Module \d+$/ }),
+      ).toHaveLength(MODULES),
+    );
     expect(within(sheet()).getByRole('link', { name: 'Home' })).toHaveAttribute(
       'aria-current',
       'page',

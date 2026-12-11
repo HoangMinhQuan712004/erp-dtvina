@@ -10,8 +10,6 @@
 #   SHA256SUMS     sha256 of every file above
 # Keeps the 7 newest backups and the newest backup of each of the 4 most recent weeks; deletes the rest after a
 # successful run. Stops before writing anything when less than 2 GB is free. A failed run leaves no half backup.
-# The result of the run (time, success, size, copied off the machine) is written to the application's database for the
-# page System settings › Tình trạng hệ thống.
 # Optional /srv/erp/<env>/backup.conf (mode 600): OFFSITE_COMMAND='...' runs after a good backup with the backup
 # directory as $1 (off-machine copy; NOT configured yet, see .agents/rules/build-and-deploy.md).
 set -eu
@@ -29,16 +27,6 @@ umask 077
 mkdir -p "$BACKUPS"; chmod 700 "$BACKUPS"
 exec 9>"$BACKUPS/.lock"
 flock -n 9 || { echo "backup: another backup of $ENV_NAME is running" >&2; exit 1; }
-
-# From here a run that ends in an error is recorded as a failed backup (not one that only found another running).
-WORK=
-RECORDED=
-on_exit() {
-  status=$?
-  [ -z "$WORK" ] || rm -rf "$WORK"
-  [ "$status" -eq 0 ] || [ -n "$RECORDED" ] || record_backup false null false || true
-}
-trap on_exit EXIT
 
 free=$(free_kb "$BACKUPS")
 if [ "$free" -lt "$MIN_FREE_KB" ]; then
@@ -58,6 +46,7 @@ NET=$(docker inspect -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}}{{en
 STAMP=$(date +%Y-%m-%d_%H%M%S)
 TARGET=$BACKUPS/$STAMP
 WORK=$BACKUPS/.partial-$STAMP
+trap 'rm -rf "$WORK"' EXIT
 mkdir -m 700 "$WORK" "$WORK/config" "$WORK/files"
 started=$(date +%s)
 
@@ -102,11 +91,7 @@ printf 'env=%s\nimage=%s\ntime=%s\n' "$ENV_NAME" "$IMAGE" "$STAMP" > "$WORK/meta
 (cd "$WORK" && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS)
 
 mv "$WORK" "$TARGET"
-WORK=
-# The backup is good from here, whatever happens to the cleanup and the off-machine copy below.
-total_bytes=$(($(du -sk "$TARGET" | cut -f1) * 1024))
-RECORDED=yes
-record_backup true "$total_bytes" false || true
+trap - EXIT
 size=$(du -sh "$TARGET" | cut -f1)
 echo "backup: $TARGET done in $(($(date +%s) - started)) s, $size, $(grep -c '^table ' "$TARGET/summary.txt") tables, $objects objects"
 
@@ -133,7 +118,6 @@ find "$BACKUPS" -maxdepth 1 -name '.partial-*' -mmin +1440 -exec rm -rf {} + 2>/
 OFFSITE_COMMAND=$(value OFFSITE_COMMAND "$ENV_DIR/backup.conf")
 if [ -n "$OFFSITE_COMMAND" ]; then
   sh -c "$OFFSITE_COMMAND" offsite "$TARGET" || { echo "backup: OFF-MACHINE COPY FAILED (the local backup is good)" >&2; exit 3; }
-  record_backup true "$total_bytes" true || true
 else
   echo "backup: no off-machine copy configured (OFFSITE_COMMAND in $ENV_DIR/backup.conf)"
 fi

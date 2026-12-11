@@ -374,7 +374,7 @@ test('a revaluation down and up changes the cost account, plans the schedule aga
   expect(await glOf(app, id)).toHaveLength(0);
   const journal = await row(app, 'journalEntries', revaluation);
   expect(journal).toMatchObject({ status: 'approved' });
-  expect(String(journal.remark)).toContain('Đánh giá lại tài sản');
+  expect(String(journal.remark)).toContain('Revaluation Entry against');
   const entries = await glOf(app, revaluation);
   expect(sumBy(entries, a.fixed, 'credit')).toBe(5_000_000);
   expect(sumBy(entries, a.loss, 'debit')).toBe(5_000_000);

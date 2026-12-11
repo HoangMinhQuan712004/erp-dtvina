@@ -49,18 +49,6 @@ export function basisAllowed(
  * (a choice of the same report), `b01klt`, `b01sn`, `b02`, `b02sn`, `b03`, `f01`, `b09`. B03 is "khuyến khích" in Circular 133 and
  * mandatory in Circular 99; both are in the set. F01 is only in the going-concern set of Circular 133 (Điều 71 khoản 1).
  */
-/**
- * A report or template key that names a circular (`tt99.b01`, `tt133b09dnn`) of the other one: no picker offers it. A key that names
- * neither is offered to both.
- */
-export function ofOtherFramework(
-  key: string,
-  framework: AccountingFramework,
-): boolean {
-  const named = /^tt(?:99|133)(?!\d)/u.exec(key)?.[0];
-  return named !== undefined && named !== framework;
-}
-
 export function statementForms(
   framework: AccountingFramework,
   basis: StatementBasis,
@@ -71,17 +59,5 @@ export function statementForms(
     return ['b01a', 'b01b', 'b02', 'b03', 'f01', 'b09'];
   }
   if (basis === 'notGoingConcern') return ['b01klt', 'b02klt', 'b03klt', 'b09'];
-  // The interim statements (Điều 17 khoản 3) belong to a going concern, like the annual set they are read from.
-  return [
-    'b01',
-    'b02',
-    'b03',
-    'b09',
-    'b01a',
-    'b02a',
-    'b03a',
-    'b01b',
-    'b02b',
-    'b03b',
-  ];
+  return ['b01', 'b02', 'b03', 'b09'];
 }

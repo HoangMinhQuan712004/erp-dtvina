@@ -8,7 +8,7 @@ export const generalSettings = {
   digitsEmpty: 'Not set (the number format decides)',
   system: {
     tab: 'System',
-    title: 'Number format',
+    title: 'System Settings',
     description: 'How amounts are rounded and how many digits they have, for every screen.',
     roundingMethod: {
       label: 'Rounding method',
@@ -25,7 +25,7 @@ export const generalSettings = {
       },
     },
     numberFormat: {
-      label: 'How numbers are written',
+      label: 'Number format',
       hint: 'How numbers are written and, with no currency precision, how many digits an amount has.',
       options: {
         commaDot2: {
@@ -75,7 +75,7 @@ export const generalSettings = {
   },
   selling: {
     tab: 'Selling',
-    title: 'Selling settings',
+    title: 'Selling Settings',
     description: 'How a customer is named and what a new customer and a sale start with.',
     custMasterName: {
       label: 'Customer naming by',
@@ -109,7 +109,7 @@ export const generalSettings = {
   },
   buying: {
     tab: 'Buying',
-    title: 'Buying settings',
+    title: 'Buying Settings',
     description: 'How a supplier is named and what a new supplier starts with.',
     suppMasterName: {
       label: 'Supplier naming by',
@@ -138,7 +138,7 @@ export const generalSettings = {
   },
   stock: {
     tab: 'Stock',
-    title: 'Stock settings',
+    title: 'Stock Settings',
     description: 'How an item is named and what a new item starts with.',
     itemNamingBy: {
       label: 'Item naming by',

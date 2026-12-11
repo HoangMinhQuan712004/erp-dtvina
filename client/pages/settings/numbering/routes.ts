@@ -23,7 +23,7 @@ const UPDATE = {
  */
 const numberingRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
   {
-    parent: SYSTEM_SETTINGS_CATEGORIES.automation,
+    parent: SYSTEM_SETTINGS_CATEGORIES.system,
     name: 'numberingSettings',
     path: '/numbering',
     auth: 'required',

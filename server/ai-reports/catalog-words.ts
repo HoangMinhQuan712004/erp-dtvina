@@ -25,7 +25,7 @@ export const AI_REPORT_WORDS: Readonly<Record<string, AiReportWords>> = {
       'Cây tài khoản với số dư đầu kỳ, phát sinh nợ, phát sinh có và số dư cuối kỳ của từng tài khoản. Dùng để nắm tổng quan số liệu sổ sách của một kỳ trong một năm tài chính.',
   },
   aging: {
-    title: 'Công nợ phải thu, phải trả',
+    title: 'Tuổi nợ phải thu, phải trả',
     description:
       'Số còn nợ tại ngày `reportDate`, chia theo độ tuổi nợ (chưa đến hạn, 0 đến 30 ngày…). `accountType` là `receivable` (phải thu của khách) hoặc `payable` (phải trả nhà cung cấp). Mặc định `mode` là `summary` (mỗi đối tượng một dòng); `detail` liệt kê từng hoá đơn.',
   },
@@ -74,63 +74,6 @@ export const AI_REPORT_WORDS: Readonly<Record<string, AiReportWords>> = {
     description:
       'Báo cáo lưu chuyển tiền tệ theo mẫu B03-DN của Thông tư 99/2025; `method` là `indirect` (gián tiếp, mặc định) hoặc `direct` (trực tiếp).',
   },
-  'tt99-b01klt': {
-    title: 'Báo cáo tình hình tài chính B01-DNKLT (Thông tư 99)',
-    description:
-      'Báo cáo tình hình tài chính theo mẫu B01-DNKLT của Thông tư 99/2025, cho năm tài chính không còn đáp ứng giả định hoạt động liên tục (không tách ngắn hạn, dài hạn).',
-  },
-  'tt99-b02klt': {
-    title: 'Báo cáo kết quả hoạt động kinh doanh B02-DNKLT (Thông tư 99)',
-    description:
-      'Báo cáo kết quả hoạt động kinh doanh B02-DNKLT của Thông tư 99/2025, cho năm tài chính không còn đáp ứng giả định hoạt động liên tục.',
-  },
-  'tt99-b03klt': {
-    title: 'Báo cáo lưu chuyển tiền tệ B03-DNKLT (Thông tư 99)',
-    description:
-      'Báo cáo lưu chuyển tiền tệ B03-DNKLT của Thông tư 99/2025, cho năm tài chính không còn đáp ứng giả định hoạt động liên tục; `method` là `indirect` (gián tiếp, mặc định) hoặc `direct` (trực tiếp).',
-  },
-  'tt99-b01a': {
-    title:
-      'Báo cáo tình hình tài chính giữa niên độ B01a-DN (dạng đầy đủ, Thông tư 99)',
-    description:
-      'Báo cáo tình hình tài chính giữa niên độ dạng đầy đủ theo mẫu B01a-DN của Thông tư 99/2025. `quarter` là quý 1 đến 4 (báo cáo bán niên là quý 2); `toFiscalYear` là năm tài chính, bỏ trống là năm nay.',
-  },
-  'tt99-b02a': {
-    title:
-      'Báo cáo kết quả hoạt động kinh doanh giữa niên độ B02a-DN (dạng đầy đủ, Thông tư 99)',
-    description:
-      'Báo cáo kết quả hoạt động kinh doanh giữa niên độ dạng đầy đủ theo mẫu B02a-DN của Thông tư 99/2025. `quarter` là quý 1 đến 4 (báo cáo bán niên là quý 2); `toFiscalYear` là năm tài chính, bỏ trống là năm nay.',
-  },
-  'tt99-b03a': {
-    title:
-      'Báo cáo lưu chuyển tiền tệ giữa niên độ B03a-DN (dạng đầy đủ, Thông tư 99)',
-    description:
-      'Báo cáo lưu chuyển tiền tệ giữa niên độ dạng đầy đủ theo mẫu B03a-DN của Thông tư 99/2025. `quarter` là quý 1 đến 4 (báo cáo bán niên là quý 2); `toFiscalYear` là năm tài chính, bỏ trống là năm nay; `method` là `indirect` (gián tiếp, mặc định) hoặc `direct` (trực tiếp).',
-  },
-  'tt99-b01b': {
-    title:
-      'Báo cáo tình hình tài chính giữa niên độ B01b-DN (dạng tóm lược, Thông tư 99)',
-    description:
-      'Báo cáo tình hình tài chính giữa niên độ dạng tóm lược theo mẫu B01b-DN của Thông tư 99/2025. `quarter` là quý 1 đến 4 (báo cáo bán niên là quý 2); `toFiscalYear` là năm tài chính, bỏ trống là năm nay.',
-  },
-  'tt99-b02b': {
-    title:
-      'Báo cáo kết quả hoạt động kinh doanh giữa niên độ B02b-DN (dạng tóm lược, Thông tư 99)',
-    description:
-      'Báo cáo kết quả hoạt động kinh doanh giữa niên độ dạng tóm lược theo mẫu B02b-DN của Thông tư 99/2025. `quarter` là quý 1 đến 4 (báo cáo bán niên là quý 2); `toFiscalYear` là năm tài chính, bỏ trống là năm nay.',
-  },
-  'tt99-b03b': {
-    title:
-      'Báo cáo lưu chuyển tiền tệ giữa niên độ B03b-DN (dạng tóm lược, Thông tư 99)',
-    description:
-      'Báo cáo lưu chuyển tiền tệ giữa niên độ dạng tóm lược theo mẫu B03b-DN của Thông tư 99/2025. `quarter` là quý 1 đến 4 (báo cáo bán niên là quý 2); `toFiscalYear` là năm tài chính, bỏ trống là năm nay.',
-  },
-  'tt99-b09a-dn': {
-    title:
-      'Bản thuyết minh Báo cáo tài chính chọn lọc B09a-DN (giữa niên độ, Thông tư 99)',
-    description:
-      'Đọc bản thuyết minh chọn lọc đã lập cho một quý theo mẫu B09a-DN của Thông tư 99/2025. `quarter` là quý 1 đến 4; `fiscalYear` là năm tài chính, bỏ trống là năm nay.',
-  },
   'tt133-b01a': {
     title: 'Báo cáo tình hình tài chính B01a-DNN (Thông tư 133)',
     description:
@@ -165,31 +108,6 @@ export const AI_REPORT_WORDS: Readonly<Record<string, AiReportWords>> = {
     title: 'Báo cáo lưu chuyển tiền tệ B03-DNN (Thông tư 133)',
     description:
       'Báo cáo lưu chuyển tiền tệ theo mẫu B03-DNN của Thông tư 133/2016, cho công ty hạch toán theo Thông tư 133; `method` là `indirect` (gián tiếp, mặc định) hoặc `direct` (trực tiếp).',
-  },
-  'tt133-b09-dnn': {
-    title: 'Bản thuyết minh Báo cáo tài chính B09-DNN (Thông tư 133)',
-    description:
-      'Đọc bản thuyết minh đã lập theo mẫu B09-DNN của Thông tư 133/2016, cho năm tài chính hoạt động liên tục: phần chữ người lập đã viết và số của từng bảng. `fiscalYear` là tên năm tài chính, bỏ trống là năm hiện tại.',
-  },
-  'tt133-b09-dnnklt': {
-    title: 'Bản thuyết minh Báo cáo tài chính B09-DNNKLT (Thông tư 133)',
-    description:
-      'Đọc bản thuyết minh đã lập theo mẫu B09-DNNKLT của Thông tư 133/2016, cho năm tài chính không còn đáp ứng giả định hoạt động liên tục: phần chữ người lập đã viết và số của từng bảng. `fiscalYear` là tên năm tài chính, bỏ trống là năm hiện tại.',
-  },
-  'tt133-b09-dnsn': {
-    title: 'Bản thuyết minh Báo cáo tài chính B09-DNSN (Thông tư 133)',
-    description:
-      'Đọc bản thuyết minh đã lập theo mẫu B09-DNSN của Thông tư 133/2016, cho năm tài chính của doanh nghiệp siêu nhỏ: phần chữ người lập đã viết và số của từng bảng. `fiscalYear` là tên năm tài chính, bỏ trống là năm hiện tại.',
-  },
-  'tt99-b09-dn': {
-    title: 'Bản thuyết minh Báo cáo tài chính B09-DN (Thông tư 99)',
-    description:
-      'Đọc bản thuyết minh đã lập theo mẫu B09-DN của Thông tư 99/2025, cho năm tài chính hoạt động liên tục: phần chữ người lập đã viết và số của từng bảng. `fiscalYear` là tên năm tài chính, bỏ trống là năm hiện tại.',
-  },
-  'tt99-b09-dnklt': {
-    title: 'Bản thuyết minh Báo cáo tài chính B09-DNKLT (Thông tư 99)',
-    description:
-      'Đọc bản thuyết minh đã lập theo mẫu B09-DNKLT của Thông tư 99/2025, cho năm tài chính không còn đáp ứng giả định hoạt động liên tục: phần chữ người lập đã viết và số của từng bảng. `fiscalYear` là tên năm tài chính, bỏ trống là năm hiện tại.',
   },
   'financial-statement': {
     title: 'Báo cáo tài chính theo mẫu',

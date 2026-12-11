@@ -22,8 +22,6 @@ import {
 import { ServiceProvider } from '@nocobase/service-provider';
 
 import { reportRunServiceToken } from '../accounting/financial/runs.js';
-import { reportSourceRegistryToken } from '../accounting/financial/sources.js';
-import { NoteService } from '../accounting/notes/note-service.js';
 import { statutoryFor } from '../accounting/financial/statutory.js';
 import { AccountingReportExporter } from '../accounting/reports/export.js';
 import { CarboneRenderer } from '../print/renderer.js';
@@ -136,6 +134,7 @@ export default class ExcelProvider extends ServiceProvider<Application> {
                   container
                     .resolve(reportRunServiceToken)
                     .compute(report, template, filters),
+                // The Thông tư 99 set is added the first time one is asked for, as the statement routes do.
                 // The set of the company's regime is added the first time one is asked for, as the statement routes do.
                 statutory: (report, method, framework) =>
                   statutoryFor(
@@ -147,17 +146,6 @@ export default class ExcelProvider extends ServiceProvider<Application> {
                 connection: () =>
                   container.resolve(databaseManagerToken).connection(),
                 registry: () => container.resolve(documentRegistryToken),
-                note: (id) =>
-                  new NoteService({
-                    connection: () =>
-                      container.resolve(databaseManagerToken).connection(),
-                    registry: () =>
-                      container.resolve(reportSourceRegistryToken),
-                    audit: () =>
-                      container.has(auditServiceToken)
-                        ? container.resolve(auditServiceToken)
-                        : undefined,
-                  }).view(id),
                 ledgerTypes: () =>
                   container
                     .resolve(documentRegistryToken)
@@ -182,8 +170,7 @@ export default class ExcelProvider extends ServiceProvider<Application> {
             ? container.resolve(numberingServiceToken)
             : undefined,
         // An object store needs a body's length up front: a stream is spooled to a file first (sized-stream-disk.ts).
-        disk: () =>
-          withSizedStreams(container.resolve(driveManagerToken).use()),
+        disk: () => withSizedStreams(container.resolve(driveManagerToken).use()),
         translator,
         dispatch: (taskId) => this.dispatch(taskId),
         notify: (notice) => notifier.send(notice),

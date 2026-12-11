@@ -111,7 +111,6 @@ export async function loadChart(
   const cleared: Record<string, null> = {
     roundOffCostCenter: null,
     costCenter: null,
-    depreciationCostCenter: null,
   };
   for (const field of COMPANY_ACCOUNT_FIELDS) cleared[field] = null;
   await tx.query
@@ -227,8 +226,6 @@ export async function loadChart(
       ...found,
       costCenter: mainCenter.id,
       roundOffCostCenter: mainCenter.id,
-      // ERPNext's company setup books depreciation to the default cost centre too.
-      depreciationCostCenter: mainCenter.id,
       chartOfAccounts: source.key,
       // `validate_coa_input`: a chart from a file is a custom one but the company is still "Standard Template" (company.py 664).
       createChartOfAccountsBasedOn: 'standardTemplate',

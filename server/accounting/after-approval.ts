@@ -1,5 +1,3 @@
-import type { DatabaseConnection } from '@nocobase/db';
-
 import type { DocumentTypeDefinition } from '../documents/registry.js';
 import { assertDimensionCells } from './dimension-rules.js';
 import {
@@ -9,7 +7,7 @@ import {
 } from './dimension-schema.js';
 import { AccountingError } from './errors.js';
 import { postingInUse } from './posting.js';
-import { dateText, flag, text } from './records.js';
+import { dateText } from './records.js';
 import { readSettings, repostTypesOf } from './settings.js';
 
 /**
@@ -84,13 +82,6 @@ export function afterApprovalOf(
             where,
           );
       }
-      if (
-        change.changed.some(
-          (name) =>
-            name === 'importVatPaidDate' || name === 'importTaxReceiptNo',
-        )
-      )
-        await assertImportPayment(tx, change.id);
       // `accounting_dimensions_...` of accounts_controller.py: a dimension is `allow_on_submit` only when the voucher type is one
       // the Repost Accounting Ledger Settings allow; the project always is. A cell that changed must name a real record.
       if (
@@ -164,36 +155,6 @@ export function afterApprovalOf(
   return rules;
 }
 
-/**
- * The payment of the import VAT, filled in after approval (docs/design/nhap-khau.md, 3.1): only on an invoice of imported
- * goods that is not a return, and a payment day comes with the number of the payment slip.
- */
-async function assertImportPayment(
-  tx: DatabaseConnection,
-  id: string,
-): Promise<void> {
-  const row = await tx.query
-    .selectFrom('purchaseInvoices')
-    .select(['isImport', 'isReturn', 'importVatPaidDate', 'importTaxReceiptNo'])
-    .where('id', '=', id)
-    .executeTakeFirst<Record<string, unknown>>();
-  if (!row) return;
-  const paid = dateText(row.importVatPaidDate);
-  const receipt = text(row.importTaxReceiptNo);
-  if ((paid || receipt) && (!flag(row.isImport) || flag(row.isReturn)))
-    throw new AccountingError(
-      'ACCOUNTING_PI_NOT_IMPORT',
-      'Only an invoice of imported goods records the payment of import VAT.',
-      'importVatPaidDate',
-    );
-  if (paid && !receipt)
-    throw new AccountingError(
-      'ACCOUNTING_PI_IMPORT_RECEIPT_REQUIRED',
-      'The payment slip number is required with the payment date.',
-      'importTaxReceiptNo',
-    );
-}
-
 /** The `allow_on_submit` fields of the sales invoice, the purchase invoice, the payment entry and the journal entry. */
 export const AFTER_APPROVAL = {
   salesInvoice: {
@@ -241,9 +202,6 @@ export const AFTER_APPROVAL = {
       'letterHead',
       'groupSameItems',
       'selectPrintHeading',
-      // Imported goods paid after approval (docs/design/nhap-khau.md, 2 step 8); neither posts.
-      'importVatPaidDate',
-      'importTaxReceiptNo',
       ...CELLS,
     ],
     lines: {

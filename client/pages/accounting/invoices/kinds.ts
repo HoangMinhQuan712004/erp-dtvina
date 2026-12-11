@@ -201,15 +201,8 @@ export const PURCHASE_HEAD: CatalogConfig = {
       ],
     },
   ],
-  depends: { ...SALES_HEAD.depends, customsExchangeRate: FOREIGN },
   mandatory: { supplier: {}, postingDate: {}, conversionRate: FOREIGN },
-  // Imported goods (nhap-khau.md 3.1): a draft is saved without these, approving asks for them.
-  expected: {
-    customsDeclarationNo: {},
-    customsDeclarationDate: {},
-    customsExchangeRate: {},
-    importTaxReceiptNo: { field: 'importVatPaidDate', filled: true },
-  },
+  expected: {},
 };
 
 /** Paid at once (purchase): the cash or bank cells, and the write-off group. */
@@ -1118,12 +1111,6 @@ export const HEAD_SURFACE = {
     'releaseDate',
     'holdComment',
     'isImport',
-    // Imported goods: the customs declaration under the item table.
-    'customsDeclarationNo',
-    'customsDeclarationDate',
-    'customsExchangeRate',
-    'importVatPaidDate',
-    'importTaxReceiptNo',
     // The Print Settings section (letter head, print heading, group same items) and the terms (tc_name, terms).
     'letterHead',
     'selectPrintHeading',
@@ -1225,16 +1212,6 @@ export const ITEM_SURFACE = {
     'assetLocation',
     'assetCategory',
     'wipCompositeAsset',
-    // Imported goods: the import tax table under the item table, and its line popup.
-    'customsValue',
-    'importDutyRate',
-    'importDutyAmount',
-    'exciseRate',
-    'exciseAmount',
-    'environmentTaxAmount',
-    'importVatRate',
-    'importVatAmount',
-    'importVatDeductible',
   ],
   shown: [
     'stockUom',

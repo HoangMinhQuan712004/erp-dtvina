@@ -1,12 +1,6 @@
 /** B16 第一部分用语(服务器部分):科目类别与财务报表模板。 */
 
 export const errors = {
-  ACCOUNTING_NOTE_FORM:
-    '该附注表格不属于所选会计年度所用的报表组合（微型企业：B09-DNSN；不满足持续经营：B09-DNNKLT；其余：B09-DNN），或公司未采用第133号通知。',
-  ACCOUNTING_NOTE_LOCKED: '已建立的附注，其会计年度和表格不能更改。',
-  ACCOUNTING_NOTE_FINAL: '附注已定稿。请先重新打开再修改。',
-  ACCOUNTING_NOTE_STALE: '附注已被他人修改。请重新加载后再修改。',
-  ACCOUNTING_NOTE_CELL: '该单元格不可手工填写，或所填数字无效。',
   ACCOUNTING_ACCOUNT_CATEGORY_IN_USE:
     '该类别正被科目或模板行使用,请先更改它们。',
   ACCOUNTING_REPORT_TEMPLATE_CODE_INVALID:

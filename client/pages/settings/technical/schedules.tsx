@@ -10,6 +10,11 @@ import { EmptyState } from '#components/empty-state';
 import { Loading } from '#components/loading';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '#components/ui/collapsible';
 import { Switch } from '#components/ui/switch';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { buildListPath, useListData } from '#hooks/use-list-data';
@@ -777,11 +782,13 @@ function JobsDetails({
     [t('technical.schedules.jobsConcurrency'), `${jobs.concurrency ?? ''}`],
   ];
   return (
-    <section className='space-y-2 rounded-lg border p-3 text-sm'>
-      <h3 className='font-medium text-muted-foreground'>
+    <Collapsible className='rounded-lg border'>
+      <CollapsibleTrigger className='flex min-h-11 w-full items-center px-3 text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring'>
         {t('technical.common.technical')}
-      </h3>
-      <Facts items={items.filter(([, value]) => value)} />
-    </section>
+      </CollapsibleTrigger>
+      <CollapsibleContent className='border-t p-3 text-sm'>
+        <Facts items={items.filter(([, value]) => value)} />
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

@@ -54,7 +54,7 @@ import {
 } from '#components/approval/submit-actions';
 import { documentTypeTone } from '#components/command-palette-model';
 import { useDrawerHeadControls } from '#components/drawer-head';
-import { HeadTile } from '#components/head-tile';
+import { IconTile } from '#components/icon-tile';
 import { RecordTabStrip } from '#components/record-frame/tab-strip';
 import {
   RecordPeopleContext,
@@ -707,10 +707,8 @@ function LoadedRecordPage({
       ) || 0;
     const observer = new IntersectionObserver(
       ([entry]) => setBandOut(!entry.isIntersecting),
-      {
-        root: scroller, // One pixel more than the head: a band that just touches the head's lower edge is out, so the summary shows once the strip has stuck.
-        rootMargin: `-${Math.round(head) + 1}px 0px 0px 0px`,
-      },
+      { root: scroller, // One pixel more than the head: a band that just touches the head's lower edge is out, so the summary shows once the strip has stuck.
+        rootMargin: `-${Math.round(head) + 1}px 0px 0px 0px` },
     );
     observer.observe(aboveNode);
     return () => {
@@ -1442,7 +1440,7 @@ function LoadedRecordPage({
       {drawerStart ? (
         <div className='col-start-1 row-start-1 self-start'>{drawerStart}</div>
       ) : null}
-      <HeadTile
+      <IconTile
         icon={icon ?? FileText}
         tone={tone}
         size={40}

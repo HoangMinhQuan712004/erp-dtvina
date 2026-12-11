@@ -178,6 +178,40 @@ describe.each([
   });
 });
 
+describe('a module group that starts closed (R4-4)', () => {
+  const closed: RouteNavigationItem = {
+    route: { ...page('Group'), componentLoader: undefined },
+    collapsedByDefault: true,
+    children: [
+      { route: child, children: [] },
+      { route: sibling, children: [] },
+    ],
+  };
+  const open = () => screen.getByRole('button', { name: /Group/u });
+
+  it('stays as the person left it after the page is loaded again', async () => {
+    const user = userEvent.setup();
+    const first = render(shell([closed], 'elsewhere', false), {
+      wrapper: I18n,
+    });
+    expect(open()).toHaveAttribute('aria-expanded', 'false');
+    await user.click(open());
+    expect(open()).toHaveAttribute('aria-expanded', 'true');
+    first.unmount();
+    render(shell([closed], 'elsewhere', false), { wrapper: I18n });
+    expect(open()).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('opens closed when nothing was chosen, and survives a store that refuses to answer', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    render(shell([closed], 'elsewhere', false), { wrapper: I18n });
+    expect(open()).toHaveAttribute('aria-expanded', 'false');
+    vi.restoreAllMocks();
+  });
+});
+
 describe('sections', () => {
   const group: RouteNavigationItem = {
     route: { ...page('Group'), componentLoader: undefined },
@@ -202,61 +236,6 @@ describe('sections', () => {
     expect(screen.getByRole('link', { name: 'sibling' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Home' })).toBeVisible();
   });
-
-  // Owner, 2026-12-11: a column's groups are headings over rows always shown, never a fold with a count.
-  it('shows every row of a group with its captions, and nothing to open or count', () => {
-    const banking: RouteNavigationItem = {
-      ...group,
-      children: [
-        { route: child, children: [] },
-        { route: sibling, children: [], heading: 'Catalogs' },
-      ],
-    };
-    render(shell([banking], 'elsewhere'), { wrapper: I18n });
-    const menu = screen.getByRole('navigation', { name: 'Menu' });
-    expect(within(menu).queryByRole('button')).not.toBeInTheDocument();
-    expect(menu).toHaveTextContent(/^GroupchildCatalogssibling$/u);
-    expect(
-      menu.querySelector('[data-slot="navigation-heading"]'),
-    ).toHaveTextContent('Catalogs');
-  });
-
-  it('sets a row of its own apart from the headed group above it', () => {
-    render(shell([group, { route: page('Alone'), children: [] }]), {
-      wrapper: I18n,
-    });
-    expect(
-      screen
-        .getByRole('link', { name: 'Alone' })
-        .closest('[data-slot="sidebar-group"]'),
-    ).toHaveClass('border-t');
-  });
-
-  it.each([
-    { where: 'below the column', top: 900, scrolled: 620 },
-    { where: 'already in view', top: 300, scrolled: 0 },
-  ])(
-    'scrolls the column to the page on screen when it is $where',
-    ({ top, scrolled }) => {
-      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
-        function (this: Element) {
-          const row = this.getAttribute('aria-current') === 'page';
-          return (
-            row
-              ? { top, bottom: top + 40, height: 40 }
-              : { top: 0, bottom: 600, height: 600 }
-          ) as DOMRect;
-        },
-      );
-      render(shell([group], routeKey(sibling)), { wrapper: I18n });
-      expect(
-        screen
-          .getByRole('link', { name: 'sibling' })
-          .closest('[data-slot="sidebar-content"]')?.scrollTop,
-      ).toBe(scrolled);
-      vi.restoreAllMocks();
-    },
-  );
 
   it('keeps a group divided into sections as one collapsible entry', () => {
     const divided: RouteNavigationItem = {
@@ -437,7 +416,7 @@ describe('collapsed navigation', () => {
         wrapper: I18n,
       },
     );
-    const group = screen.getByRole('button', { name: 'Group' });
+    const group = screen.getByRole('button', { name: /^Group/ });
     expect(group).toHaveAttribute('aria-expanded', 'false');
     await user.click(group);
     expect(group).toHaveAttribute('aria-expanded', 'true');

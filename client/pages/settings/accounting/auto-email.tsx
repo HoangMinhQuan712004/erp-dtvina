@@ -23,7 +23,7 @@ import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 
-import { SettingsModulePage } from '../settings-module-page.js';
+import { AccountingSettingsPage } from './frame.js';
 
 type State =
   | { readonly phase: 'loading' }
@@ -36,7 +36,7 @@ const dayText = (value: string | null): string =>
     : '';
 
 /**
- * Kế toán › Báo cáo › Gửi báo cáo qua email (Frappe's Auto Email Report list, `auto_email_report_list.js` and `auto_email_report.js`):
+ * System settings › Kế toán › Email báo cáo (Frappe's Auto Email Report list, `auto_email_report_list.js` and `auto_email_report.js`):
  * the reports that are mailed by themselves, who gets each, how often and in what format; "Gửi ngay" (`send_now`) and "Tải xuống"
  * (`download`) on each row. The daily job sends the rest (`server/accounting/auto-email-report.ts`). A person sees their own;
  * the manager of the accounting settings sees every one.
@@ -141,14 +141,12 @@ export default function AccountingAutoEmailPage(): ReactElement {
 
   const rows = state.phase === 'ready' ? state.rows : [];
   return (
-    <SettingsModulePage
-      layout='form'
-      ownPage
-      title={t('accounting.autoEmail.tab')}
-      description={t('accounting.autoEmail.intro')}
-    >
+    <AccountingSettingsPage>
       <div className='flex flex-col gap-4' data-slot='auto-email-page'>
-        <div className='flex flex-wrap items-center justify-end gap-2'>
+        <div className='flex flex-wrap items-center justify-between gap-2'>
+          <p className='max-w-prose text-sm text-muted-foreground'>
+            {t('accounting.autoEmail.intro')}
+          </p>
           <Button
             type='button'
             data-slot='auto-email-new'
@@ -297,6 +295,6 @@ export default function AccountingAutoEmailPage(): ReactElement {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </SettingsModulePage>
+    </AccountingSettingsPage>
   );
 }

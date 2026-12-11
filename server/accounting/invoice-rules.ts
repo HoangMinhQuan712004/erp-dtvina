@@ -24,7 +24,6 @@ import {
   missingRate,
   sideOf,
 } from './fx.js';
-import { applyImport, assertNoImportVatRow } from './import-purchase.js';
 import { calcReason } from './invoice-errors.js';
 import { dueDateFinding } from './invoice-due-date.js';
 import {
@@ -718,12 +717,6 @@ export async function checkInvoice(
     items.push(row);
   }
 
-  // A return of imported goods is one too (docs/design/nhap-khau.md, 4, C): it takes no VAT of the goods either.
-  if (spec.kind === 'purchase' && isReturn && text(header.returnAgainst)) {
-    const source = await storedInvoice(tx, spec, String(header.returnAgainst));
-    if (source && flag(source.isImport)) set('isImport', true);
-  }
-
   // ---- 2.1 step 6: the tax rows ---------------------------------------------------------------------------------------
   let taxes = input.refreshTaxes
     ? []
@@ -768,8 +761,6 @@ export async function checkInvoice(
         `Tax row ${index + 1}: the account must be a ledger account in use.`,
         cell('taxes', index, 'accountHead'),
       );
-    if (spec.kind === 'purchase' && flag(header.isImport))
-      assertNoImportVatRow(account.accountNumber, index);
     if (!text(row.costCenter)) row.costCenter = text(header.costCenter);
     row.accountCurrency = text(row.accountCurrency) ?? currency;
     if (!text(row.description)) row.description = account.name;
@@ -1310,16 +1301,6 @@ export async function checkInvoice(
   const outItems = items.map((row, index) =>
     itemRowOf(row, calc.items[index], spec, currency),
   );
-  if (spec.kind === 'purchase')
-    await applyImport({
-      tx,
-      header,
-      items: outItems,
-      company,
-      currency,
-      mode: ctx.mode,
-      set,
-    });
   const outTaxes = taxes.map((row, index) => taxRowOf(row, calc.taxes[index]));
   const outDetails = calc.itemWiseTaxDetails.map((detail) => ({
     itemRow: String(detail.itemRow),

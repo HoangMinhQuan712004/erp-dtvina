@@ -855,7 +855,7 @@ export const TT133_SET_TEMPLATES: readonly TemplateSeed[] = [
         hiddenCalculation: false,
         hideWhenEmpty: false,
         reverseSign: false,
-        calculationFormula: 'h_430_414+h_430_416',
+        calculationFormula: 'h_430_414+h_430_415+h_430_416',
       },
       {
         referenceCode: 'ms_500',
@@ -1250,6 +1250,20 @@ export const TT133_SET_TEMPLATES: readonly TemplateSeed[] = [
         reverseSign: true,
         balanceType: 'closingBalance',
         calculationFormula: '["account_category","=","TT133-514 Cổ phiếu quỹ"]',
+      },
+      {
+        referenceCode: 'h_430_415',
+        displayName: '',
+        indentationLevel: 0,
+        dataSource: 'accountData',
+        boldText: false,
+        italicText: false,
+        hiddenCalculation: true,
+        hideWhenEmpty: false,
+        reverseSign: true,
+        balanceType: 'closingBalance',
+        calculationFormula:
+          '["account_category","=","TT133-515 Chênh lệch tỷ giá hối đoái"]',
       },
       {
         referenceCode: 'h_430_416',

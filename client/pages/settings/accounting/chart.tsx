@@ -1,8 +1,4 @@
-import {
-  useApiClient,
-  usePageBreadcrumb,
-  useToaster,
-} from '@nocobase/app-client';
+import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -51,7 +47,6 @@ import { cn } from 'cn';
 
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { useSettingsData, useSettingsLeave } from '../hooks.js';
-import { SettingsModulePage } from '../settings-module-page.js';
 import { SettingsError } from '../shared.js';
 import { ChartPreviewTree, type PreviewAccount } from './chart-preview-tree.js';
 import {
@@ -59,6 +54,7 @@ import {
   errorCount,
   type ErrorComparison,
 } from './chart-model.js';
+import { AccountingSettingsPage } from './frame.js';
 import { ChoiceField } from './form.js';
 import { tabPath } from './search-index.js';
 import { useErrorWords } from './words.js';
@@ -141,14 +137,6 @@ export default function AccountingChartPage(): ReactElement {
   const submissions = useSubmissions();
   const links = useCatalogLinks('accounting');
   const accountsPath = links.listPath('account');
-  // Reached from the chart of accounts, so the trail goes through it (docs/design/cai-dat-gon.md, "Kế toán").
-  usePageBreadcrumb([
-    {
-      label: t('catalogs.account.title'),
-      ...(accountsPath ? { to: accountsPath } : {}),
-    },
-    { label: t('moduleMap.entries.loadChart') },
-  ]);
   const canUpdate = useCan({
     resource: { type: 'settings', id: 'accounting.settings' },
     action: 'update',
@@ -382,12 +370,7 @@ export default function AccountingChartPage(): ReactElement {
   };
 
   return (
-    <SettingsModulePage
-      layout='form'
-      ownPage
-      title={t('moduleMap.entries.loadChart')}
-      description={t('ownPages.loadChart')}
-    >
+    <AccountingSettingsPage>
       <SettingsError
         error={templatesRequest.error ?? statusRequest.error}
         retry={() => {
@@ -517,13 +500,13 @@ export default function AccountingChartPage(): ReactElement {
                   </span>
                 ) : null}
               </div>
-              {/* The route's state is how the Tài khoản mặc định tab learns which rows were just filled (never stored). */}
+              {/* The route's state is how the Company tab learns which rows were just filled (never stored). */}
               <Button
                 variant='outline'
                 nativeButton={false}
                 render={
                   <Link
-                    to={tabPath('accountingDefaultAccounts')}
+                    to={tabPath('accountingCompany')}
                     state={
                       {
                         justFilled: result.defaultsSet,
@@ -532,7 +515,7 @@ export default function AccountingChartPage(): ReactElement {
                   />
                 }
               >
-                {t('accounting.chart.result.viewDefaults')}
+                {t('accounting.chart.result.viewCompany')}
               </Button>
             </section>
           ) : canUpdate ? (
@@ -862,7 +845,7 @@ export default function AccountingChartPage(): ReactElement {
         </AlertDialogContent>
       </AlertDialog>
       {leave.dialog}
-    </SettingsModulePage>
+    </AccountingSettingsPage>
   );
 }
 

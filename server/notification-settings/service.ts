@@ -53,7 +53,6 @@ export const SCENARIO_GROUPS = [
   'assignment',
   'record',
   'excel',
-  'system',
 ] as const;
 export type ScenarioGroup = (typeof SCENARIO_GROUPS)[number];
 

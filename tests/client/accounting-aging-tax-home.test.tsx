@@ -304,13 +304,7 @@ beforeEach(() => {
 
 describe('the age bar model', () => {
   it('lays the slices out with "not yet due" first and names the ranges', () => {
-    expect(rangeLabels(RANGES)).toEqual([
-      '0–30',
-      '31–60',
-      '61–90',
-      '91–120',
-      '121+',
-    ]);
+    expect(rangeLabels(RANGES)).toEqual(['0–30', '31–60', '61–90', '91–120', '121+']);
     expect(slicesOf({ ...base.totals, notDue: 50 })).toEqual([
       { key: 'notDue', amount: 50 },
       { key: 0, amount: 100 },
@@ -373,10 +367,7 @@ describe('the tax statement model', () => {
       to: '2026-11-30',
     });
     const sections = sectionsOf(taxPage.groups, taxPage.rows);
-    expect(sections.map((section) => section.group)).toEqual([
-      'rate8',
-      'rate10',
-    ]);
+    expect(sections.map((section) => section.group)).toEqual(['rate8', 'rate10']);
     expect(sections.map((section) => section.whole)).toEqual([true, true]);
     const half = sectionsOf(taxPage.groups, taxPage.rows.slice(0, 2));
     expect(half[1]?.whole).toBe(false);
@@ -393,9 +384,7 @@ describe('the receivable ageing screen', () => {
     const bar = document.querySelector('[data-slot=age-tabs]') as HTMLElement;
     expect(bar).toHaveTextContent('600');
     // "0–30" holds 100, "31–60" holds 500: the three invoices are all in the table before any press.
-    expect(
-      screen.getAllByText(/HDB-2026-0000\d/u).length,
-    ).toBeGreaterThanOrEqual(3);
+    expect(screen.getAllByText(/HDB-2026-0000\d/u).length).toBeGreaterThanOrEqual(3);
 
     await user.click(
       within(bar).getByRole('tab', { name: /31–60/u, selected: false }),
@@ -417,9 +406,7 @@ describe('the receivable ageing screen', () => {
     await waitFor(() =>
       expect(screen.getByTestId('where').textContent).not.toContain('slice='),
     );
-    expect(
-      (await screen.findAllByText('HDB-2026-00001')).length,
-    ).toBeGreaterThan(0);
+    expect((await screen.findAllByText('HDB-2026-00001')).length).toBeGreaterThan(0);
   });
 
   it('has the full columns in the detail, "Not yet due" before the ranges, and the amounts add up to the total line', async () => {
@@ -437,9 +424,7 @@ describe('the receivable ageing screen', () => {
 
     // The columns after "Still owed" are the slices: they add up to it on the total line. The label cell spans the
     // first columns, so the figures are lined up with the heads through its span.
-    const total = document.querySelector(
-      '[data-line-key=total]',
-    ) as HTMLElement;
+    const total = document.querySelector('[data-line-key=total]') as HTMLElement;
     const [label, ...figures] = [...total.querySelectorAll('td')];
     const span = Number(label!.getAttribute('colspan') ?? 1);
     const at = (head: string) =>
@@ -450,14 +435,7 @@ describe('the receivable ageing screen', () => {
         ),
       ) || 0;
     const owed = at('Still owed');
-    const slices = [
-      'Not yet due',
-      '0–30 days',
-      '31–60 days',
-      '61–90 days',
-      '91–120 days',
-      '121+ days',
-    ];
+    const slices = ['Not yet due', '0–30 days', '31–60 days', '61–90 days', '91–120 days', '121+ days'];
     expect(owed).toBe(600);
     expect(slices.reduce((sum, head) => sum + at(head), 0)).toBe(owed);
   });
@@ -519,9 +497,7 @@ describe('the tax statement screen', () => {
       screen.getAllByText(enUS.accountingReports.tax.total).length,
     ).toBeGreaterThan(0);
     // The one invoice with two rates stands in both groups.
-    expect(screen.getAllByText('HDB-2026-00001').length).toBeGreaterThanOrEqual(
-      2,
-    );
+    expect(screen.getAllByText('HDB-2026-00001').length).toBeGreaterThanOrEqual(2);
     // The return: a negative number, not a bare mark.
     expect(screen.getAllByText(/-200/u).length).toBeGreaterThan(0);
     // The request carried the kind and the period.
@@ -577,9 +553,7 @@ const homeRoutes: AppClientRegisteredRoute[] = [
     componentLoader: async () => ({
       default: () => <AccountingHome module={catalogModule('accounting')} />,
     }),
-    children: ACCOUNTING_REPORT_GROUPS.map((group) =>
-      register(group, '/accounting'),
-    ),
+    children: ACCOUNTING_REPORT_GROUPS.map((group) => register(group, '/accounting')),
   } as AppClientRegisteredRoute,
 ];
 
@@ -593,7 +567,10 @@ async function renderHome(closed = false) {
   };
   if (closed) walk(homeRoutes);
   return renderWithApp(
-    <RouteTreeProvider routes={homeRoutes} access={{ denied, loading: false }}>
+    <RouteTreeProvider
+      routes={homeRoutes}
+      access={{ denied, loading: false }}
+    >
       <Probe />
       <Routes>{renderRouteTree(homeRoutes)}</Routes>
     </RouteTreeProvider>,
@@ -608,26 +585,42 @@ async function renderHome(closed = false) {
 }
 
 describe('the module home', () => {
-  it('shows no figure tiles: the owner had them taken off the overview (2026-12-11)', async () => {
+  it('shows the figures and the reports to a viewer who may open them, each tile on its report', async () => {
     await renderHome();
+    const reportsLink = await screen.findByRole('link', {
+      name: new RegExp(enUS.accountingReports.taxStatement.title, 'u'),
+    });
+    expect(reportsLink).toBeInTheDocument();
+    await waitFor(() =>
+      expect(document.querySelector('[data-stat=receivable]')).not.toBeNull(),
+    );
     expect(
-      await screen.findByRole('heading', { level: 1 }, { timeout: 5000 }),
-    ).toBeInTheDocument();
-    expect(screen.queryByText(enUS.catalogs.home.noAccessText)).toBeNull();
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    expect(document.querySelector('[data-stat]')).toBeNull();
+      document.querySelector('[data-stat=receivable]')?.getAttribute('href'),
+    ).toMatch(/aging-receivable\?mode=summary$/u);
+    expect(document.querySelector('[data-stat=payable]')).not.toBeNull();
+    // The overdue invoices are listed once, under "Cần chú ý" (R4-4): the strip carries no second figure of the same thing.
+    expect(document.querySelector('[data-stat=overdue]')).toBeNull();
   });
 
-  it('leaves out the figures for a viewer without the reports right', async () => {
+  it('leaves out the figures and the whole reports area for a viewer without the reports right', async () => {
     // Each report route carries its own right (accounting.reports view): the shell's check closes them all.
     await renderHome(true);
     // The home itself is there (saying there is nothing to open), so an absent card is a hidden one.
-    expect(
-      await screen.findByText(enUS.catalogs.home.noAccessText),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(enUS.catalogs.home.noAccessText)).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 300));
+    // The card of a closed report goes once the viewer's rights are in; the figures go with it.
     await waitFor(() =>
-      expect(document.querySelector('[data-stat]')).toBeNull(),
+      expect(
+        screen.queryAllByText(enUS.accountingReports.generalLedger.title),
+      ).toHaveLength(0),
     );
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('link', {
+          name: new RegExp(enUS.accountingReports.taxStatement.title, 'u'),
+        }),
+      ).toBeNull();
+      expect(document.querySelector('[data-stat]')).toBeNull();
+    });
   });
 });

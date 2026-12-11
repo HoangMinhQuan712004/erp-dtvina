@@ -4,16 +4,11 @@ import type {
 } from '@nocobase/app-client/plugins';
 
 import { TONES, toneOf, type Tone } from '#components/tone';
-import { MODULE_MAP, ownedPages } from '#lib/module-map';
 import { declaredTone } from '#lib/module-tone';
 import { SETTINGS_HOME } from '#lib/navigation-transform';
 import { foldSearchText, matchesSearch, searchWords } from '#lib/search-text';
 
-import { PAGE_TABS } from '#lib/page-tabs';
-import { settingsRowOfNames } from '#lib/settings-arrangement';
-
 import {
-  buildPageNavigation,
   buildRouteNavigation,
   buildSettingsCatalog,
   routeKey,
@@ -22,7 +17,7 @@ import {
 
 /**
  * What the command palette lists without asking the server (docs/design/sidebar.md, "Tìm kiếm chung"): the pages of
- * the menu the viewer may open, built from the shell's permission-filtered navigation (`buildPageNavigation`, the
+ * the menu the viewer may open, built from the shell's permission-filtered navigation (`buildRouteNavigation`, the
  * tree the sidebar draws) and System settings' catalog (`buildSettingsCatalog`, the tree its second tier draws), so
  * page permissions are never worked out a second time here.
  */
@@ -43,11 +38,6 @@ export interface PalettePage {
    */
   readonly tone: Tone;
 }
-
-/** The name Ctrl+K gives a tab whose own word ("Lấy tự động") says too little alone. */
-const UNLISTED_TITLES: Readonly<Record<string, string>> = {
-  accountingExchangeRates: 'moduleMap.entries.fxSource',
-};
 
 /** Translates a route's title in the route's own package namespace. */
 export type RouteTitle = (title: string, packageName: string) => string;
@@ -70,9 +60,6 @@ function subtreeKeys(route: AppClientRegisteredRoute): string[] {
     ...(route.children ?? []).flatMap(subtreeKeys),
   ];
 }
-
-const leaves = (item: RouteNavigationItem): RouteNavigationItem[] =>
-  item.children.length ? item.children.flatMap(leaves) : [item];
 
 export function palettePages(
   routes: readonly AppClientRegisteredRoute[],
@@ -113,56 +100,8 @@ export function palettePages(
       walk(item.children, name ? [...context, name] : context, tone);
     }
   };
-  walk(buildPageNavigation(routes, denied), [], 'slate');
+  walk(buildRouteNavigation(routes, denied), [], 'slate');
   for (const page of extra) add(page);
-  // A settings page that a subsystem's column lists is found by the name it has there ("Khoá sổ").
-  for (const subsystem of buildRouteNavigation(routes, denied)) {
-    if (!subsystem.subsystem) continue;
-    const moduleName = named(subsystem.route);
-    for (const item of subsystem.children.flatMap(leaves)) {
-      const name = named(item.route);
-      if (!name || !item.route.path.startsWith('/settings/')) continue;
-      add({
-        key: routeKey(item.route),
-        matchKeys: [routeKey(item.route)],
-        path: item.route.path,
-        title: name,
-        context: moduleName ? [moduleName] : [],
-        icon: item.route.navigation?.icon,
-        tone: declaredTone(subsystem.route) ?? 'slate',
-      });
-    }
-  }
-
-  // Pages of System settings' address that no menu row names (docs/design/cai-dat-gon.md): those no menu lists at all,
-  // and those that are only a tab of a common strip ("Lấy tỷ giá tự động").
-  for (const module of MODULE_MAP) {
-    const listed = [
-      ...(module.unlisted ?? []),
-      ...PAGE_TABS.flatMap((strip) => strip.tabs),
-    ];
-    for (const entry of listed) {
-      const route = findRouteByName(routes, entry.page);
-      if (
-        !route?.path.startsWith('/settings/') ||
-        denied.has(routeKey(route)) ||
-        !ownedPages(module).includes(entry.page)
-      )
-        continue;
-      add({
-        key: routeKey(route),
-        matchKeys: [routeKey(route)],
-        path: route.path,
-        title: title(
-          UNLISTED_TITLES[entry.page] ?? entry.title,
-          route.packageName,
-        ),
-        context: [title(module.title, route.packageName)],
-        icon: route.navigation?.icon,
-        tone: module.tone,
-      });
-    }
-  }
 
   // System settings is one menu entry; its modules are pages of the second tier.
   const homeRoute = findRouteByName(routes, SETTINGS_HOME);
@@ -174,7 +113,6 @@ export function palettePages(
     for (const module of category.modules) {
       const name = named(module.route);
       if (!name) continue;
-      const row = settingsRowOfNames([module.route.name]);
       add({
         key: routeKey(module.target),
         matchKeys: subtreeKeys(module.route),
@@ -182,13 +120,7 @@ export function palettePages(
         title: name,
         context: [
           ...(settingsHome ? [settingsHome.title] : []),
-          // A page of a System settings row is placed by that row (docs/design/cai-dat-gon.md); the catalog's
-          // categories are no longer shown anywhere, so only a page no row lists keeps its category.
-          ...(row?.title
-            ? [title(row.title, module.route.packageName)]
-            : !row && categoryTitle
-              ? [categoryTitle]
-              : []),
+          ...(categoryTitle ? [categoryTitle] : []),
         ],
         icon: module.route.navigation?.icon,
         tone: declaredTone(module.route) ?? 'slate',

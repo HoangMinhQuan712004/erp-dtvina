@@ -3,7 +3,7 @@ import {
   PERSONAL_SETTINGS_CATEGORIES,
   type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
-import { BellRing, Palette } from 'lucide-react';
+import { Palette } from 'lucide-react';
 
 /**
  * The personal settings home and built-in pages. Every page declared with `definePersonalSettingsRoutes()`, by the
@@ -31,18 +31,6 @@ const personalSettingsRoutes: AppClientRouteContribution =
       },
       breadcrumb: { title: 'settings.personal.appearance.title' },
       componentLoader: () => import('./appearance.js'),
-    },
-    {
-      parent: PERSONAL_SETTINGS_CATEGORIES.account,
-      name: 'personalPushDevices',
-      path: '/push-devices',
-      navigation: {
-        title: 'pushDevices.menu',
-        icon: BellRing,
-        order: 300,
-      },
-      breadcrumb: { title: 'pushDevices.title' },
-      componentLoader: () => import('./push-devices.js'),
     },
   ]);
 

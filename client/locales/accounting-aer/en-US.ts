@@ -30,7 +30,7 @@ export const notices = {
 };
 
 export const autoEmail = {
-  tab: 'Email reports',
+  tab: 'Emailed reports',
   setup: 'Set up auto email',
   kind: 'Emailed report',
   new: 'New emailed report',

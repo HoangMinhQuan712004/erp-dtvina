@@ -2,44 +2,25 @@
 
 export const errors = {
   ACCOUNTING_ITEM_ASSET_STOCK: 'A fixed asset item cannot be kept in stock.',
-  ACCOUNTING_ITEM_ASSET_CATEGORY_REQUIRED:
-    'A fixed asset item needs an asset category.',
-  ACCOUNTING_ITEM_ASSET_EXISTS:
-    '"Is Fixed Asset" cannot be unchecked, as an asset record exists against the item.',
-  ACCOUNTING_ASSET_CATEGORY_NON_DEPRECIABLE:
-    'The category cannot be marked non-depreciable, since it has assets being depreciated.',
-  ACCOUNTING_ASSET_CATEGORY_BOOK_COUNT:
-    'Total number of depreciations of the book row must be at least 1.',
-  ACCOUNTING_ASSET_CATEGORY_BOOK_FREQUENCY:
-    'Months between two depreciations of the book row must be at least 1.',
-  ACCOUNTING_ASSET_CATEGORY_BOOK_SALVAGE:
-    'The salvage value percentage must be between 0 and 100.',
-  ACCOUNTING_ASSET_CATEGORY_BOOK_RATE:
-    'The rate of depreciation cannot be negative.',
-  ACCOUNTING_ASSET_CATEGORY_ACCOUNTS_REQUIRED:
-    'The asset category needs an accounts row.',
-  ACCOUNTING_ASSET_CATEGORY_ACCOUNT_DUPLICATE:
-    'The asset category has one accounts row only.',
-  ACCOUNTING_ASSET_CATEGORY_ACCOUNT_INVALID:
-    'The account must be an active ledger account.',
-  ACCOUNTING_ASSET_CATEGORY_ACCOUNT_TYPE:
-    'The type of this account does not fit the field. Change the account type or pick another account.',
-  ACCOUNTING_ASSET_CATEGORY_ACCOUNT_CURRENCY:
-    "The account's currency must be the company's currency.",
-  ACCOUNTING_ASSET_CATEGORY_CWIP_ACCOUNT:
-    'To account for construction in progress, pick the account in the accounts row or on Default accounts.',
-  ACCOUNTING_ASSET_CATEGORY_DEPRECIATION_ACCOUNTS:
-    'The category has active depreciable assets, so the accumulated depreciation and depreciation expense accounts are required (in the row or on Default accounts).',
-  ACCOUNTING_ASSET_CATEGORY_ACCOUNT_IN_USE:
-    'The accounts of the category cannot be changed while it has active assets.',
-  ACCOUNTING_ASSET_CATEGORY_FIXED_ACCOUNT_MISSING:
-    'Set the fixed asset account in the asset category.',
-  ACCOUNTING_ASSET_DEPRECIATION_ACCOUNTS_MISSING:
-    'Pick the accumulated depreciation and depreciation expense accounts in the asset category or on Default accounts.',
-  ACCOUNTING_ASSET_SHIFT_FACTOR_VALUE:
-    'The shift factor must be greater than zero.',
-  ACCOUNTING_ASSET_SHIFT_FACTOR_DEFAULT:
-    'Another shift factor is the default. Remove its default mark first.',
+  ACCOUNTING_ITEM_ASSET_CATEGORY_REQUIRED: 'A fixed asset item needs an asset category.',
+  ACCOUNTING_ITEM_ASSET_EXISTS: '"Is Fixed Asset" cannot be unchecked, as an asset record exists against the item.',
+  ACCOUNTING_ASSET_CATEGORY_NON_DEPRECIABLE: 'The category cannot be marked non-depreciable, since it has assets being depreciated.',
+  ACCOUNTING_ASSET_CATEGORY_BOOK_COUNT: 'Total number of depreciations of the book row must be at least 1.',
+  ACCOUNTING_ASSET_CATEGORY_BOOK_FREQUENCY: 'Months between two depreciations of the book row must be at least 1.',
+  ACCOUNTING_ASSET_CATEGORY_BOOK_SALVAGE: 'The salvage value percentage must be between 0 and 100.',
+  ACCOUNTING_ASSET_CATEGORY_BOOK_RATE: 'The rate of depreciation cannot be negative.',
+  ACCOUNTING_ASSET_CATEGORY_ACCOUNTS_REQUIRED: 'The asset category needs an accounts row.',
+  ACCOUNTING_ASSET_CATEGORY_ACCOUNT_DUPLICATE: 'The asset category has one accounts row only.',
+  ACCOUNTING_ASSET_CATEGORY_ACCOUNT_INVALID: 'The account must be an active ledger account.',
+  ACCOUNTING_ASSET_CATEGORY_ACCOUNT_TYPE: 'The type of this account does not fit the field. Change the account type or pick another account.',
+  ACCOUNTING_ASSET_CATEGORY_ACCOUNT_CURRENCY: "The account's currency must be the company's currency.",
+  ACCOUNTING_ASSET_CATEGORY_CWIP_ACCOUNT: 'To enable capital work in progress accounting, pick the account in the accounts row or set the default in the company.',
+  ACCOUNTING_ASSET_CATEGORY_DEPRECIATION_ACCOUNTS: 'The category has active depreciable assets, so the accumulated depreciation and depreciation expense accounts are required (in the row or in the company).',
+  ACCOUNTING_ASSET_CATEGORY_ACCOUNT_IN_USE: 'The accounts of the category cannot be changed while it has active assets.',
+  ACCOUNTING_ASSET_CATEGORY_FIXED_ACCOUNT_MISSING: 'Set the fixed asset account in the asset category.',
+  ACCOUNTING_ASSET_DEPRECIATION_ACCOUNTS_MISSING: 'Set the accumulated depreciation and depreciation expense accounts in the asset category or in the company.',
+  ACCOUNTING_ASSET_SHIFT_FACTOR_VALUE: 'The shift factor must be greater than zero.',
+  ACCOUNTING_ASSET_SHIFT_FACTOR_DEFAULT: 'Another shift factor is the default. Remove its default mark first.',
   ACCOUNTING_ASSET_ITEM_MISSING: 'The item no longer exists.',
   ACCOUNTING_ASSET_ITEM_DISABLED: 'The item has been disabled.',
   ACCOUNTING_ASSET_ITEM_NOT_FIXED: 'The item of an asset card must be a fixed asset item.',
@@ -52,48 +33,27 @@ export const errors = {
   ACCOUNTING_ASSET_AVAILABLE_DATE_REQUIRED: 'Enter the available-for-use date.',
   ACCOUNTING_ASSET_AVAILABLE_BEFORE_PURCHASE: 'The available-for-use date cannot be before the purchase date.',
   ACCOUNTING_ASSET_FINANCE_BOOKS_REQUIRED: 'Enter the depreciation details.',
-  ACCOUNTING_ASSET_FULLY_DEPRECIATED_CALC:
-    'Depreciation cannot be calculated for a fully depreciated asset.',
-  ACCOUNTING_ASSET_OPENING_DEPRECIATION:
-    'The opening accumulated depreciation cannot exceed the net purchase amount.',
-  ACCOUNTING_ASSET_OPENING_COUNT_REQUIRED:
-    'Enter the opening number of booked depreciations.',
-  ACCOUNTING_ASSET_COST_CENTER_GROUP:
-    'The cost centre is a group and cannot be used in transactions.',
-  ACCOUNTING_ASSET_COST_CENTER_MISSING:
-    'Pick a cost center for the asset, or a depreciation cost center on Default accounts.',
-  ACCOUNTING_ASSET_FINANCE_BOOK_DUPLICATE:
-    'Each finance book has one row. Pick another one.',
-  ACCOUNTING_ASSET_FINANCE_BOOK_EMPTY:
-    'With several book rows, every row needs a finance book.',
-  ACCOUNTING_ASSET_BOOK_SALVAGE_NEGATIVE:
-    'The expected value after useful life cannot be negative.',
-  ACCOUNTING_ASSET_BOOK_SALVAGE_TOO_HIGH:
-    'The expected value after useful life must be less than the net purchase amount.',
-  ACCOUNTING_ASSET_BOOK_START_BEFORE_PURCHASE:
-    'The next depreciation date cannot be before the purchase date.',
-  ACCOUNTING_ASSET_BOOK_START_BEFORE_AVAILABLE:
-    'The depreciation start date cannot be before the available-for-use date.',
-  ACCOUNTING_ASSET_BOOK_COUNT:
-    'The total number of depreciations must be greater than zero.',
-  ACCOUNTING_ASSET_BOOK_FREQUENCY:
-    'The months between two depreciations must be greater than zero.',
-  ACCOUNTING_ASSET_BOOK_WDV_RATE:
-    'The written down value method needs a rate of depreciation or an expected value after useful life.',
-  ACCOUNTING_ASSET_BOOK_OPENING:
-    'The opening accumulated depreciation cannot exceed the depreciable amount.',
-  ACCOUNTING_ASSET_BOOK_OPENING_COUNT:
-    'The total number of depreciations must be greater than the opening number of booked depreciations.',
-  ACCOUNTING_ASSET_CAPITALIZE_FIRST:
-    'A composite asset must be capitalized before it is approved.',
-  ACCOUNTING_ASSET_CANCEL_MAINTENANCE:
-    'The asset is out of order or in maintenance. Finish the repairs and the maintenance before cancelling the card.',
-  ACCOUNTING_ASSET_CANCEL_STATUS:
-    'The asset card cannot be cancelled in its present status.',
-  ACCOUNTING_ASSET_CANCEL_LINKED:
-    'The asset card cannot be cancelled: a submitted document is linked to it. Cancel that document first.',
-  ACCOUNTING_ASSET_MOVEMENT_ASSET_STATE:
-    'The asset is not approved, is sold, scrapped or capitalized, or is picked twice, so it cannot be moved.',
+  ACCOUNTING_ASSET_FULLY_DEPRECIATED_CALC: 'Depreciation cannot be calculated for a fully depreciated asset.',
+  ACCOUNTING_ASSET_OPENING_DEPRECIATION: 'The opening accumulated depreciation cannot exceed the net purchase amount.',
+  ACCOUNTING_ASSET_OPENING_COUNT_REQUIRED: 'Enter the opening number of booked depreciations.',
+  ACCOUNTING_ASSET_COST_CENTER_GROUP: 'The cost centre is a group and cannot be used in transactions.',
+  ACCOUNTING_ASSET_COST_CENTER_MISSING: "Pick a cost centre for the asset, or set the company's depreciation cost centre.",
+  ACCOUNTING_ASSET_FINANCE_BOOK_DUPLICATE: 'Each finance book has one row. Pick another one.',
+  ACCOUNTING_ASSET_FINANCE_BOOK_EMPTY: 'With several book rows, every row needs a finance book.',
+  ACCOUNTING_ASSET_BOOK_SALVAGE_NEGATIVE: 'The expected value after useful life cannot be negative.',
+  ACCOUNTING_ASSET_BOOK_SALVAGE_TOO_HIGH: 'The expected value after useful life must be less than the net purchase amount.',
+  ACCOUNTING_ASSET_BOOK_START_BEFORE_PURCHASE: 'The next depreciation date cannot be before the purchase date.',
+  ACCOUNTING_ASSET_BOOK_START_BEFORE_AVAILABLE: 'The depreciation start date cannot be before the available-for-use date.',
+  ACCOUNTING_ASSET_BOOK_COUNT: 'The total number of depreciations must be greater than zero.',
+  ACCOUNTING_ASSET_BOOK_FREQUENCY: 'The months between two depreciations must be greater than zero.',
+  ACCOUNTING_ASSET_BOOK_WDV_RATE: 'The written down value method needs a rate of depreciation or an expected value after useful life.',
+  ACCOUNTING_ASSET_BOOK_OPENING: 'The opening accumulated depreciation cannot exceed the depreciable amount.',
+  ACCOUNTING_ASSET_BOOK_OPENING_COUNT: 'The total number of depreciations must be greater than the opening number of booked depreciations.',
+  ACCOUNTING_ASSET_CAPITALIZE_FIRST: 'A composite asset must be capitalized before it is approved.',
+  ACCOUNTING_ASSET_CANCEL_MAINTENANCE: 'The asset is out of order or in maintenance. Finish the repairs and the maintenance before cancelling the card.',
+  ACCOUNTING_ASSET_CANCEL_STATUS: 'The asset card cannot be cancelled in its present status.',
+  ACCOUNTING_ASSET_CANCEL_LINKED: 'The asset card cannot be cancelled: a submitted document is linked to it. Cancel that document first.',
+  ACCOUNTING_ASSET_MOVEMENT_ASSET_STATE: 'The asset is not approved, is sold, scrapped or capitalized, or is picked twice, so it cannot be moved.',
   ACCOUNTING_ASSET_MOVEMENT_TARGET_LOCATION: 'Pick the target location.',
   ACCOUNTING_ASSET_MOVEMENT_SOURCE_LOCATION_WRONG: 'The asset is not at the source location picked.',
   ACCOUNTING_ASSET_MOVEMENT_FROM_EMPLOYEE: 'Pick the person who holds the asset.',
@@ -102,103 +62,56 @@ export const errors = {
   ACCOUNTING_ASSET_MOVEMENT_SAME_LOCATION: 'The source and target locations cannot be the same.',
   ACCOUNTING_ASSET_MOVEMENT_DATE_BEFORE: 'The movement date cannot be earlier than the previous movement.',
   ACCOUNTING_ASSET_MOVEMENT_LINES_REQUIRED: 'Add the assets to move.',
-  ACCOUNTING_ASSET_SCHEDULE_START_TOO_EARLY:
-    'The asset already has opening booked depreciations; the depreciation start date must be at least that many periods after the available for use date. Correct the dates.',
-  ACCOUNTING_ASSET_SCHEDULE_LOW_VALUE:
-    'The net purchase amount is too small to depreciate over the number of cycles: the first period comes out as zero or less.',
-  ACCOUNTING_ASSET_SCHEDULE_NO_DEFAULT_SHIFT:
-    'Set a default asset shift factor to use shift based depreciation.',
-  ACCOUNTING_ASSET_SCHEDULE_NOT_FOUND:
-    'No depreciation schedule found for this asset and finance book.',
-  ACCOUNTING_ASSET_SCHEDULE_NOT_CALCULATED:
-    'This asset is not set to calculate depreciation.',
-  ACCOUNTING_ASSET_SCHEDULE_ASSET_NOT_APPROVED:
-    'The asset is not approved; approve it first.',
-  ACCOUNTING_ASSET_SCHEDULE_NOT_DRAFT:
-    'Only the schedule of an asset that is not approved yet can be edited.',
-  ACCOUNTING_ASSET_SCHEDULE_NOT_MANUAL:
-    'Only the schedule of a Manual depreciation book can be edited by hand.',
-  ACCOUNTING_ASSET_SCHEDULE_ROW_BOOKED:
-    'This period already has a depreciation entry and cannot be changed.',
-  ACCOUNTING_ASSET_SCHEDULE_MANUAL_AMOUNT:
-    'The depreciation amount of each period must be greater than zero.',
-  ACCOUNTING_ASSET_SCHEDULE_MANUAL_DATE:
-    'The schedule date cannot be before the available for use date.',
-  ACCOUNTING_ASSET_SCHEDULE_MANUAL_TOTAL:
-    'The depreciation amounts of the periods not booked must add up to the depreciable value (value after depreciation less the salvage value).',
-  ACCOUNTING_ASSET_EXPECTED_VALUE:
-    'The expected value after useful life cannot be less than the value left after the whole schedule.',
-  ACCOUNTING_ASSET_DEPR_ENTRY_TYPE:
-    'An entry with a depreciation account must be of the type Depreciation Entry.',
-  ACCOUNTING_ASSET_DEPR_ENTRY_EXPENSE:
-    'The depreciation expense account must be an expense account.',
-  ACCOUNTING_ASSET_DEPR_ACCOUNT_ROOT:
-    'The depreciation expense account must be an income or an expense account.',
-  ACCOUNTING_ASSET_DEPR_ROW_BOOKED:
-    'This depreciation period already has an entry.',
-  ACCOUNTING_ASSET_DEPR_STATUS:
-    'The asset is not in a state that books depreciation (it must be approved or partially depreciated, and calculate depreciation).',
-  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NO_SCHEDULE:
-    'No active depreciation schedule found for this asset and finance book.',
-  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NOT_SHIFT_BASED:
-    'The depreciation schedule of this asset and finance book is not shift based.',
-  ACCOUNTING_ASSET_SHIFT_ALLOCATION_BOOKED:
-    'The shift of a period that is already depreciated cannot be changed.',
-  ACCOUNTING_ASSET_SHIFT_ALLOCATION_UNBALANCED:
-    'The increase in shifts cannot be balanced by reducing the shifts of the rows after the changed rows.',
-  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NO_MATCH:
-    'No shift matches the difference of the factors.',
-  ACCOUNTING_ASSET_SHIFT_ALLOCATION_RESTORE:
-    'Cannot cancel: the depreciation schedule has changed or depreciation has been posted after this allocation was approved.',
-  ACCOUNTING_ASSET_SHIFT_ALLOCATION_BOOK_REQUIRED:
-    'The asset has several depreciation books: choose the finance book.',
-  ACCOUNTING_ASSET_CWIP_ACCOUNT_MISSING:
-    'Pick the construction in progress account in the asset category or on Default accounts.',
-  ACCOUNTING_ASSET_AUTO_NAMING_SERIES_REQUIRED:
-    'An item that creates assets automatically needs an asset naming series.',
-  ACCOUNTING_ASSET_AUTO_LOCATION_REQUIRED:
-    'A row that creates assets automatically needs an asset location.',
-  ACCOUNTING_ASSET_PURCHASE_CANCEL_LINKED:
-    'Cannot cancel the invoice: a submitted asset is linked to it. Cancel the asset first.',
-  ACCOUNTING_ASSET_PURCHASE_RETURN_LINKED:
-    'Cannot return: a submitted asset is linked to the original invoice. Cancel the asset first.',
-  ACCOUNTING_ASSET_PURCHASE_DOCUMENT_DRAFT:
-    'The purchase invoice of the asset must be submitted.',
-  ACCOUNTING_ASSET_PURCHASE_DOCUMENT_QTY:
-    'More assets than the quantity of the purchase invoice.',
-  ACCOUNTING_ASSET_PURCHASE_EXISTING:
-    'An existing asset cannot be linked to a purchase invoice.',
-  ACCOUNTING_ASSET_SALE_ASSET_REQUIRED:
-    'A row selling an asset item must name the asset.',
-  ACCOUNTING_ASSET_SALE_RETURN_AGAINST_REQUIRED:
-    'A return of an asset sale must name the original invoice.',
+  ACCOUNTING_ASSET_SCHEDULE_START_TOO_EARLY: 'The asset already has opening booked depreciations; the depreciation start date must be at least that many periods after the available for use date. Correct the dates.',
+  ACCOUNTING_ASSET_SCHEDULE_LOW_VALUE: 'The net purchase amount is too small to depreciate over the number of cycles: the first period comes out as zero or less.',
+  ACCOUNTING_ASSET_SCHEDULE_NO_DEFAULT_SHIFT: 'Set a default asset shift factor to use shift based depreciation.',
+  ACCOUNTING_ASSET_SCHEDULE_NOT_FOUND: 'No depreciation schedule found for this asset and finance book.',
+  ACCOUNTING_ASSET_SCHEDULE_NOT_CALCULATED: 'This asset is not set to calculate depreciation.',
+  ACCOUNTING_ASSET_SCHEDULE_ASSET_NOT_APPROVED: 'The asset is not approved; approve it first.',
+  ACCOUNTING_ASSET_SCHEDULE_NOT_DRAFT: 'Only the schedule of an asset that is not approved yet can be edited.',
+  ACCOUNTING_ASSET_SCHEDULE_NOT_MANUAL: 'Only the schedule of a Manual depreciation book can be edited by hand.',
+  ACCOUNTING_ASSET_SCHEDULE_ROW_BOOKED: 'This period already has a depreciation entry and cannot be changed.',
+  ACCOUNTING_ASSET_SCHEDULE_MANUAL_AMOUNT: 'The depreciation amount of each period must be greater than zero.',
+  ACCOUNTING_ASSET_SCHEDULE_MANUAL_DATE: 'The schedule date cannot be before the available for use date.',
+  ACCOUNTING_ASSET_SCHEDULE_MANUAL_TOTAL: 'The depreciation amounts of the periods not booked must add up to the depreciable value (value after depreciation less the salvage value).',
+  ACCOUNTING_ASSET_EXPECTED_VALUE: 'The expected value after useful life cannot be less than the value left after the whole schedule.',
+  ACCOUNTING_ASSET_DEPR_ENTRY_TYPE: 'An entry with a depreciation account must be of the type Depreciation Entry.',
+  ACCOUNTING_ASSET_DEPR_ENTRY_EXPENSE: 'The depreciation expense account must be an expense account.',
+  ACCOUNTING_ASSET_DEPR_ACCOUNT_ROOT: 'The depreciation expense account must be an income or an expense account.',
+  ACCOUNTING_ASSET_DEPR_ROW_BOOKED: 'This depreciation period already has an entry.',
+  ACCOUNTING_ASSET_DEPR_STATUS: 'The asset is not in a state that books depreciation (it must be approved or partially depreciated, and calculate depreciation).',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NO_SCHEDULE: 'No active depreciation schedule found for this asset and finance book.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NOT_SHIFT_BASED: 'The depreciation schedule of this asset and finance book is not shift based.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_BOOKED: 'The shift of a period that is already depreciated cannot be changed.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_UNBALANCED: 'The increase in shifts cannot be balanced by reducing the shifts of the rows after the changed rows.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NO_MATCH: 'No shift matches the difference of the factors.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_RESTORE: 'Cannot cancel: the depreciation schedule has changed or depreciation has been posted after this allocation was approved.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_BOOK_REQUIRED: 'The asset has several depreciation books: choose the finance book.',
+  ACCOUNTING_ASSET_CWIP_ACCOUNT_MISSING: 'Set the capital work in progress account in the asset category or the company.',
+  ACCOUNTING_ASSET_AUTO_NAMING_SERIES_REQUIRED: 'An item that creates assets automatically needs an asset naming series.',
+  ACCOUNTING_ASSET_AUTO_LOCATION_REQUIRED: 'A row that creates assets automatically needs an asset location.',
+  ACCOUNTING_ASSET_PURCHASE_CANCEL_LINKED: 'Cannot cancel the invoice: a submitted asset is linked to it. Cancel the asset first.',
+  ACCOUNTING_ASSET_PURCHASE_RETURN_LINKED: 'Cannot return: a submitted asset is linked to the original invoice. Cancel the asset first.',
+  ACCOUNTING_ASSET_PURCHASE_DOCUMENT_DRAFT: 'The purchase invoice of the asset must be submitted.',
+  ACCOUNTING_ASSET_PURCHASE_DOCUMENT_QTY: 'More assets than the quantity of the purchase invoice.',
+  ACCOUNTING_ASSET_PURCHASE_EXISTING: 'An existing asset cannot be linked to a purchase invoice.',
+  ACCOUNTING_ASSET_SALE_ASSET_REQUIRED: 'A row selling an asset item must name the asset.',
+  ACCOUNTING_ASSET_SALE_RETURN_AGAINST_REQUIRED: 'A return of an asset sale must name the original invoice.',
   ACCOUNTING_ASSET_SALE_NOT_APPROVED: 'The asset sold must be submitted.',
   ACCOUNTING_ASSET_SALE_STATUS: 'The asset cannot be sold in its current status.',
   ACCOUNTING_ASSET_SALE_ALREADY_SOLD: 'This asset is already sold.',
-  ACCOUNTING_ASSET_SALE_BEFORE_DEPRECIATION:
-    'The sale date cannot be before the last depreciation entry.',
-  ACCOUNTING_ASSET_SALE_QTY:
-    'The sell quantity exceeds the quantity of the asset.',
-  ACCOUNTING_ASSET_SALE_NOT_PREPARED:
-    'The asset still has depreciation to book or a part to split before the sale: approve the invoice straight from the draft, or book the depreciation up to the sale date first.',
-  ACCOUNTING_ASSET_DISPOSAL_ACCOUNTS_MISSING:
-    'Pick the disposal income account, the disposal expense account and the depreciation cost center on Default accounts.',
-  ACCOUNTING_ASSET_DISPOSAL_DATE_BEFORE_AVAILABLE:
-    'The disposal date cannot be before the available-for-use date.',
-  ACCOUNTING_ASSET_SCRAP_STATUS:
-    'The asset must be submitted and not sold, scrapped or capitalized.',
-  ACCOUNTING_ASSET_SCRAP_FUTURE:
-    'An asset cannot be scrapped on a future date.',
-  ACCOUNTING_ASSET_SCRAP_BEFORE_PURCHASE:
-    'The scrap date cannot be before the purchase date.',
-  ACCOUNTING_ASSET_SCRAP_BEFORE_DEPRECIATION:
-    'The scrap date cannot be before the last depreciation entry.',
-  ACCOUNTING_ASSET_RESTORE_NOT_SCRAPPED:
-    'The asset is not scrapped, so it cannot be restored.',
-  ACCOUNTING_ASSET_SPLIT_STATUS:
-    'The asset cannot be split in its current status.',
-  ACCOUNTING_ASSET_SPLIT_QTY:
-    'The split quantity must be above 0 and below the quantity of the asset.',
+  ACCOUNTING_ASSET_SALE_BEFORE_DEPRECIATION: 'The sale date cannot be before the last depreciation entry.',
+  ACCOUNTING_ASSET_SALE_QTY: 'The sell quantity exceeds the quantity of the asset.',
+  ACCOUNTING_ASSET_SALE_NOT_PREPARED: 'The asset still has depreciation to book or a part to split before the sale: approve the invoice straight from the draft, or book the depreciation up to the sale date first.',
+  ACCOUNTING_ASSET_DISPOSAL_ACCOUNTS_MISSING: 'Set the gain and loss accounts on asset disposal and the depreciation cost center in the company.',
+  ACCOUNTING_ASSET_DISPOSAL_DATE_BEFORE_AVAILABLE: 'The disposal date cannot be before the available-for-use date.',
+  ACCOUNTING_ASSET_SCRAP_STATUS: 'The asset must be submitted and not sold, scrapped or capitalized.',
+  ACCOUNTING_ASSET_SCRAP_FUTURE: 'An asset cannot be scrapped on a future date.',
+  ACCOUNTING_ASSET_SCRAP_BEFORE_PURCHASE: 'The scrap date cannot be before the purchase date.',
+  ACCOUNTING_ASSET_SCRAP_BEFORE_DEPRECIATION: 'The scrap date cannot be before the last depreciation entry.',
+  ACCOUNTING_ASSET_RESTORE_NOT_SCRAPPED: 'The asset is not scrapped, so it cannot be restored.',
+  ACCOUNTING_ASSET_SPLIT_STATUS: 'The asset cannot be split in its current status.',
+  ACCOUNTING_ASSET_SPLIT_QTY: 'The split quantity must be above 0 and below the quantity of the asset.',
   ACCOUNTING_ASSET_NOT_FOUND: 'The asset does not exist.',
   ACCOUNTING_ASSET_ADJUST_NOT_APPROVED: 'The asset must be submitted before its value is adjusted.',
   ACCOUNTING_ASSET_ADJUST_DISPOSED: 'The asset is sold, scrapped or capitalized, so its value cannot be adjusted.',

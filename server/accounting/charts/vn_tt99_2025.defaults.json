@@ -20,13 +20,5 @@
   "default_inventory_account": "156",
   "accumulated_depreciation_account": "2141",
   "depreciation_expense_account": "6424",
-  "capital_work_in_progress_account": "2411",
-  "disposal_gain_account": "711",
-  "disposal_loss_account": "811",
-  "import_duty_account": "3333",
-  "import_excise_account": "3332",
-  "import_environment_tax_account": "33381",
-  "import_vat_account": "33312",
-  "import_vat_deductible_account": "1331",
-  "import_vat_asset_account": "1332"
+  "capital_work_in_progress_account": "2411"
 }

@@ -32,12 +32,6 @@ export function withTone(navigation: ToneNavigation): AppClientRouteNavigation {
 export const PLUGIN_MODULE_TONES: Readonly<Record<string, Tone>> = {
   '@nocobase/app-plugin-foundation:foundation': 'slate',
   '@nocobase/app-plugin-foundation:capabilityGuide': 'magenta',
-  // The Agents plugin's pages, the AI category of System settings.
-  '@nocobase/app-plugin-agents:agents': 'violet',
-  '@nocobase/app-plugin-agents:models': 'blue',
-  '@nocobase/app-plugin-agents:runtimes': 'teal',
-  '@nocobase/app-plugin-agents:skills': 'amber',
-  '@nocobase/app-plugin-agents:usage': 'magenta',
 };
 
 /**

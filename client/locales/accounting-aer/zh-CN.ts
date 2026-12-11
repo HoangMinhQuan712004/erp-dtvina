@@ -28,7 +28,7 @@ export const notices = {
 };
 
 export const autoEmail = {
-  tab: '邮件发送报表',
+  tab: '邮件报表',
   setup: '设置自动邮件',
   kind: '邮件报表',
   new: '新建邮件报表',

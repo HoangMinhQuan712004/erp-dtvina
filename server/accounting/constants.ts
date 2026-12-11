@@ -182,13 +182,6 @@ export const COMPANY_ACCOUNT_FIELDS: readonly string[] = [
   'assetReceivedButNotBilled',
   'disposalGainAccount',
   'disposalLossAccount',
-  // Imported goods (docs/design/nhap-khau.md, 6.1): what the taxes of the customs declaration post to.
-  'importDutyAccount',
-  'importExciseAccount',
-  'importEnvironmentTaxAccount',
-  'importVatAccount',
-  'importVatDeductibleAccount',
-  'importVatAssetAccount',
 ];
 
 /**
@@ -224,12 +217,6 @@ export const DEFAULT_ACCOUNT_BY_FILE: readonly string[] = [
   'assetReceivedButNotBilled',
   'disposalGainAccount',
   'disposalLossAccount',
-  'importDutyAccount',
-  'importExciseAccount',
-  'importEnvironmentTaxAccount',
-  'importVatAccount',
-  'importVatDeductibleAccount',
-  'importVatAssetAccount',
 ];
 
 /** snake_case ERPNext fieldname → the camelCase column (`write_off_account` → `writeOffAccount`). */

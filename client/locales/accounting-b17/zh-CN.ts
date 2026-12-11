@@ -14,7 +14,7 @@ export const errors = {
   ACCOUNTING_FX_RATE_MISSING: '缺少汇率。请为该币种对和日期建立汇率记录,或直接输入汇率。',
   ACCOUNTING_JE_EXCHANGE_RATE_REQUIRED: '请输入本行的汇率。',
   ACCOUNTING_FX_GAIN_LOSS_CALLER: '没有可用于生成汇兑损益凭证的人员。',
-  ACCOUNTING_FX_GAIN_LOSS_ACCOUNT: '请先在“默认科目”中选择汇兑收益和损失科目。',
+  ACCOUNTING_FX_GAIN_LOSS_ACCOUNT: '请先设置公司的汇兑收益和汇兑损失科目。',
   ACCOUNTING_FX_SOURCE_INVALID: '汇率来源设置不正确。',
   ACCOUNTING_FX_ACCESS_KEY: '该汇率来源需要访问密钥。',
   ACCOUNTING_FX_SOURCE_FAILED: '汇率来源没有返回汇率。',
@@ -28,10 +28,8 @@ export const errors = {
   ACCOUNTING_ERR_NO_GAIN_LOSS: '至少需要一个有汇兑损益的科目。',
   ACCOUNTING_ERR_NO_ACCOUNTS: '没有外币科目有余额可供重估。',
   ACCOUNTING_ERR_NOTHING_TO_REVERSE: '该重估没有已批准的凭证可冲回。',
-  ACCOUNTING_ERR_REVERSE_DRAFT:
-    '该重估已有一张待批准的冲回凭证草稿,请先批准或删除。',
-  ACCOUNTING_ERR_UNREALIZED_ACCOUNT:
-    '请先在“默认科目”中选择未实现汇兑损益科目。',
+  ACCOUNTING_ERR_REVERSE_DRAFT: '该重估已有一张待批准的冲回凭证草稿,请先批准或删除。',
+  ACCOUNTING_ERR_UNREALIZED_ACCOUNT: '请先设置公司的未实现汇兑损益科目。',
   ACCOUNTING_ERR_NOT_APPROVED: '请先批准重估单。',
   ACCOUNTING_BG_PARTY_REQUIRED: '请选择客户或供应商。',
   ACCOUNTING_BG_NUMBER_REQUIRED: '提交前请输入保函编号。',

@@ -6,7 +6,6 @@ import type {
 } from '../documents/registry.js';
 import type { DocumentRules } from '../documents/rules.js';
 import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
-import { advanceRateBooking } from './advance-rate.js';
 import { readCompany } from './company.js';
 import { AccountingError, type AccountingErrorReason } from './errors.js';
 import { checkInvoice, type InvoiceContext } from './invoice-rules.js';
@@ -23,7 +22,6 @@ import type {
   PostingPlan,
 } from './posting-types.js';
 import { withTransaction } from './fx-lines.js';
-import { importTaxPostingLines } from './import-purchase.js';
 import { dimensionCarrier } from './dimension-values.js';
 import { dateText, flag, text } from './records.js';
 import { deferredSideOf, rowBooksDeferred } from './deferred-invoice-rules.js';
@@ -415,52 +413,17 @@ export async function buildInvoiceLines(
   const docTotal = rounding
     ? docMoney(header.roundedTotal)
     : docMoney(header.grandTotal);
-  // Money paid in advance is booked at its own rate (TT99, TT133; `advance-rate.ts`): the line is split, one for each advance and
-  // one for the rest, and the item rows below take the difference.
-  const advanced = await advanceRateBooking(
-    context.connection,
-    spec,
-    header,
-    lines,
-  );
-  // What a return takes beyond the debt depends on what was owed the day it was posted: kept, so a repost reads the same.
-  if (
-    advanced?.returned !== undefined &&
-    header.status === 'approved' &&
-    (header.advanceRateReturned === null ||
-      header.advanceRateReturned === undefined)
-  )
-    await context.connection.query
-      .updateTable(spec.collection)
-      .set({ advanceRateReturned: advanced.returned })
-      .where('id', '=', voucherId)
-      .execute();
-  const shareOf = (row: Row): number =>
-    advanced?.shares.get(String(row.id)) ?? 0;
-  const advanceRates = new Map<PostingLine, number>();
-  const partyLine = (base: number, amount: number): PostingLine => ({
-    account: partyAccount,
-    ...owed(base),
-    ...inParty(sales, amount),
-    ...doc(sales, amount),
-    ...settle,
-    costCenter: centre,
-    ...carry(),
-    remarks,
-  });
-  if (total && advanced?.parts.length) {
-    for (const part of advanced.parts) {
-      const line = {
-        ...partyLine(part.base, part.amount),
-        voucherDetailNo: part.rowId,
-      };
-      advanceRates.set(line, part.rate);
-      out.push(line);
-    }
-    if (advanced.rest.amount)
-      out.push(partyLine(advanced.rest.base, advanced.rest.amount));
-  } else if (total)
-    out.push(partyLine(money(total + (advanced?.difference ?? 0)), docTotal));
+  if (total)
+    out.push({
+      account: partyAccount,
+      ...owed(total),
+      ...inParty(sales, docTotal),
+      ...doc(sales, docTotal),
+      ...settle,
+      costCenter: centre,
+      ...carry(),
+      remarks,
+    });
 
   // 2 (sales) / 4 (purchase). The tax rows.
   // With discount accounting the sales invoice books the discount to its own account, so income and tax keep the amounts before the
@@ -519,10 +482,7 @@ export async function buildInvoiceLines(
       itemLines.push(
         ...(await assetSaleLines({
           tx: context.connection,
-          row: {
-            ...row,
-            baseNetAmount: money(numberOf(row.baseNetAmount) + shareOf(row)),
-          },
+          row,
           isReturn,
           remarks,
           dimensions: (item) => {
@@ -533,7 +493,7 @@ export async function buildInvoiceLines(
       );
       continue;
     }
-    const atInvoiceRate = bookDiscount
+    const amount = bookDiscount
       ? distributed
         ? money(
             numberOf(row.baseNetAmount) +
@@ -544,7 +504,6 @@ export async function buildInvoiceLines(
           )
         : money(row.baseAmount)
       : money(row.baseNetAmount);
-    const amount = money(atInvoiceRate + shareOf(row));
     if (!amount) continue;
     const docAmount = bookDiscount
       ? distributed
@@ -567,47 +526,6 @@ export async function buildInvoiceLines(
   // The order of the two composers: sales taxes then income, purchase expense then taxes.
   if (sales) out.push(...taxLines, ...itemLines);
   else out.push(...itemLines);
-  // Imported goods (docs/design/nhap-khau.md, 4): the taxes of the declaration, owed to the State, not to the supplier. Apart
-  // from the loop above: a free sample has no amount but still has tax.
-  if (!sales && flag(header.isImport) && !isReturn && !flag(header.isOpening))
-    for (const [index, row] of lines.items.entries())
-      out.push(
-        ...(await importTaxPostingLines({
-          tx: context.connection,
-          company,
-          row,
-          index,
-          goodsAccount: bookingAccount(row),
-          shared: {
-            costCenter: text(row.costCenter) ?? centre,
-            voucherDetailNo: text(row.id),
-            financeBook: text(row.financeBook),
-            ...carry(row, 'rowOrHead'),
-            remarks,
-          },
-        })),
-      );
-
-  // The exchange gain or loss of a return against an invoice paid in advance (`advance-rate.ts`): a credit is a gain.
-  if (advanced?.exchange) {
-    const gain = sales === advanced.exchange > 0;
-    const account =
-      (gain ? company.exchangeGainAccount : company.exchangeLossAccount) ??
-      company.exchangeGainLossAccount;
-    if (!account)
-      throw new AccountingError(
-        'ACCOUNTING_FX_GAIN_LOSS_ACCOUNT',
-        'Set the exchange gain and loss accounts in the company.',
-      );
-    out.push({
-      account,
-      ...earned(advanced.exchange),
-      ...doc(!sales, 0),
-      costCenter: centre ?? company.costCenter,
-      ...carry(),
-      remarks,
-    });
-  }
 
   // 6 (sales) / 3 (purchase). Precision lost when the net total is multiplied by the exchange rate: nothing in one currency.
   const loss = money(
@@ -760,14 +678,7 @@ export async function buildInvoiceLines(
       remarks,
     });
   }
-  return out.map((line) =>
-    withTransaction(
-      line,
-      currency,
-      advanceRates.get(line) ?? conversion,
-      docPrecision,
-    ),
-  );
+  return out.map((line) => withTransaction(line, currency, conversion, docPrecision));
 }
 
 function roundOffAccount(

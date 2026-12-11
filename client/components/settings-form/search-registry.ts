@@ -50,23 +50,3 @@ export const keyExists =
       return false;
     }
   };
-
-/**
- * The registered settings of the pages the viewer may open, each with its page's address. A module appears in a menu
- * once, at its first tab, and the tabs behind it share its access: a setting is offered when its path is one of
- * `pagePaths` or lies in the same folder.
- */
-export function openableSettings(
-  t: Translate,
-  pagePaths: readonly string[],
-): { entry: SettingSearchEntry; path: string }[] {
-  const folders = pagePaths.map((path) => path.replace(/\/[^/]+$/, '/'));
-  const canOpen = (path: string) =>
-    folders.some((folder) => folder.length > 1 && path.startsWith(folder));
-  return settingsIndexSources().flatMap((source) =>
-    source.build(t, keyExists(t)).flatMap((entry) => {
-      const path = source.pathOf(entry);
-      return canOpen(path) ? [{ entry, path }] : [];
-    }),
-  );
-}

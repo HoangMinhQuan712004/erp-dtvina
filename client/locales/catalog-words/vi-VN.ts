@@ -10,8 +10,7 @@ export const catalogWords = {
   },
   bankAccountType: {
     title: 'Loại tài khoản ngân hàng',
-    description:
-      'Phân loại tài khoản ngân hàng theo tính chất, như thanh toán hay tiết kiệm.',
+    description: 'Phân loại tài khoản ngân hàng theo tính chất, như thanh toán hay tiết kiệm.',
     new: 'Thêm loại tài khoản ngân hàng',
     newTitle: 'Loại tài khoản ngân hàng mới',
     emptyTitle: 'Chưa có loại tài khoản ngân hàng nào',
@@ -26,9 +25,8 @@ export const catalogWords = {
     emptyText: 'Thêm phân loại để chia nhỏ loại tài khoản.',
   },
   bankAccountBalance: {
-    title: 'Số dư theo sao kê',
-    description:
-      'Số dư cuối kỳ ghi trên sao kê của từng tài khoản ngân hàng, để đối chiếu.',
+    title: 'Số dư cuối kỳ theo sao kê',
+    description: 'Số dư cuối kỳ ghi trên sao kê của từng tài khoản ngân hàng, để đối chiếu.',
     new: 'Thêm số dư cuối kỳ',
     newTitle: 'Số dư cuối kỳ mới',
     emptyTitle: 'Chưa có số dư cuối kỳ nào',
@@ -36,8 +34,7 @@ export const catalogWords = {
   },
   bankTransactionRule: {
     title: 'Luật giao dịch ngân hàng',
-    description:
-      'Luật tự khớp giao dịch ngân hàng với tài khoản, đối tác hoặc chứng từ.',
+    description: 'Luật tự khớp giao dịch ngân hàng với tài khoản, đối tác hoặc chứng từ.',
     new: 'Thêm luật giao dịch',
     newTitle: 'Luật giao dịch ngân hàng mới',
     emptyTitle: 'Chưa có luật giao dịch ngân hàng nào',

@@ -102,29 +102,12 @@ export const print = {
     b03: 'Báo cáo lưu chuyển tiền tệ (B03-DN)',
     tt133b01a: 'Báo cáo tình hình tài chính (B01a-DNN)',
     tt133b01b: 'Báo cáo tình hình tài chính (B01b-DNN)',
-    tt99b01klt: 'Báo cáo tình hình tài chính (B01-DNKLT)',
-    tt99b02klt: 'Báo cáo kết quả hoạt động kinh doanh (B02-DNKLT)',
-    tt99b03klt: 'Báo cáo lưu chuyển tiền tệ (B03-DNKLT)',
-    tt99b01a: 'B01a-DN Báo cáo tình hình tài chính giữa niên độ (đầy đủ)',
-    tt99b02a:
-      'B02a-DN Báo cáo kết quả hoạt động kinh doanh giữa niên độ (đầy đủ)',
-    tt99b03a: 'B03a-DN Báo cáo lưu chuyển tiền tệ giữa niên độ (đầy đủ)',
-    tt99b01b: 'B01b-DN Báo cáo tình hình tài chính giữa niên độ (tóm lược)',
-    tt99b02b:
-      'B02b-DN Báo cáo kết quả hoạt động kinh doanh giữa niên độ (tóm lược)',
-    tt99b03b: 'B03b-DN Báo cáo lưu chuyển tiền tệ giữa niên độ (tóm lược)',
     tt133b01klt: 'Báo cáo tình hình tài chính (B01-DNNKLT)',
     tt133b01sn: 'Báo cáo tình hình tài chính (B01-DNSN)',
     tt133b02: 'Báo cáo kết quả hoạt động kinh doanh (B02-DNN)',
     tt133b02sn: 'Báo cáo kết quả hoạt động kinh doanh (B02-DNSN)',
     tt133b03: 'Báo cáo lưu chuyển tiền tệ (B03-DNN)',
     tt133f01: 'Bảng cân đối tài khoản (F01-DNN)',
-    tt133b09dnn: 'Bản thuyết minh Báo cáo tài chính (B09-DNN)',
-    tt133b09dnnklt: 'Bản thuyết minh Báo cáo tài chính (B09-DNNKLT)',
-    tt133b09dnsn: 'Bản thuyết minh Báo cáo tài chính (B09-DNSN)',
-    tt99b09dn: 'Bản thuyết minh Báo cáo tài chính (B09-DN)',
-    tt99b09dnklt: 'Bản thuyết minh Báo cáo tài chính (B09-DNKLT)',
-    tt99b09a: 'Bản thuyết minh Báo cáo tài chính chọn lọc (B09a-DN)',
     balanceSheet: 'Bảng cân đối kế toán',
     profitAndLoss: 'Báo cáo kết quả kinh doanh',
     cashFlow: 'Báo cáo lưu chuyển tiền tệ',
@@ -173,6 +156,7 @@ export const print = {
     RUN_NOT_FOUND: 'Không tìm thấy lượt in này.',
     RUN_NOT_READY: 'Bản in chưa xong.',
     REPORT_TOO_LARGE: 'Báo cáo quá lớn để in ngay, đang chuyển sang chạy nền.',
+    INVALID_SETTING: 'Giá trị nhập quá dài.',
   },
   permissions: {
     section: 'Mẫu in',
@@ -188,13 +172,15 @@ export const print = {
       'Mẫu Word, Excel cho chứng từ và báo cáo, xem trước và đặt mặc định.',
     templatesTab: 'Mẫu in',
     tagsTab: 'Thẻ dữ liệu',
+    settingsTab: 'Tiêu đề',
     logTab: 'Nhật ký',
     templatesDescription:
       'Mỗi loại chứng từ hoặc báo cáo có thể có nhiều mẫu. Mẫu mặc định được chọn sẵn khi in.',
     tagsDescription:
       'Các thẻ viết trong tệp Word hoặc Excel, hệ thống thay bằng dữ liệu khi in.',
+    settingsDescription: 'Các dòng in dưới tên công ty ở đầu bản in.',
     logDescription:
-      'Thay đổi mẫu in và các lần in báo cáo. Lần in chứng từ nằm ở Nhật ký của chứng từ đó.',
+      'Thay đổi mẫu in, tiêu đề và các lần in báo cáo. Lần in chứng từ nằm ở Nhật ký của chứng từ đó.',
     defaultLanguage: {
       title: 'Ngôn ngữ in mặc định',
       none: 'Theo ngôn ngữ của người in',
@@ -298,6 +284,16 @@ export const print = {
         boolean: 'Có hoặc không',
         choice: 'Lựa chọn',
       },
+    },
+    settings: {
+      saved: 'Đã lưu tiêu đề',
+      company:
+        'Tên công ty và mã số thuế lấy từ Cài đặt kế toán: {{name}}, mã số thuế {{taxId}}.',
+      noCompany: 'Chưa có thông tin công ty. Hãy nhập ở Cài đặt kế toán.',
+      address: 'Địa chỉ',
+      phone: 'Điện thoại',
+      email: 'Email',
+      save: 'Lưu',
     },
     log: {
       empty: 'Chưa có thay đổi nào.',

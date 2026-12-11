@@ -299,7 +299,7 @@ function TestSendBody({
                       <>
                         {' '}
                         <Link
-                          to='/me/push-devices'
+                          to='/account/push-devices'
                           className='font-medium text-primary underline-offset-4 hover:underline'
                         >
                           {t('notificationSettings.test.myDevices')}

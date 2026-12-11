@@ -2127,7 +2127,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: false,
         calculationFormula:
-          '{"source":"fs.cashDirect","params":{"indicator":"06","indirect":true,"framework":"tt133"}}',
+          '{"source":"fs.cashDirect","params":{"indicator":"06","framework":"tt133"}}',
       },
       {
         referenceCode: 'ms_18',
@@ -2140,7 +2140,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: false,
         reverseSign: true,
         calculationFormula:
-          '{"source":"fs.cashDirect","params":{"indicator":"07","indirect":true,"framework":"tt133"}}',
+          '{"source":"fs.cashDirect","params":{"indicator":"07","framework":"tt133"}}',
       },
       {
         referenceCode: 'ms_20',

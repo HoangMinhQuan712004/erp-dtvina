@@ -2460,7 +2460,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: false,
         calculationFormula:
-          '{"source":"tt99.cashDirect","params":{"indicator":"06","indirect":true}}',
+          '{"source":"tt99.cashDirect","params":{"indicator":"06"}}',
       },
       {
         referenceCode: 'ms_17',
@@ -2473,7 +2473,7 @@ export const TT99_TEMPLATES: readonly TemplateSeed[] = [
         hideWhenEmpty: true,
         reverseSign: true,
         calculationFormula:
-          '{"source":"tt99.cashDirect","params":{"indicator":"07","indirect":true}}',
+          '{"source":"tt99.cashDirect","params":{"indicator":"07"}}',
       },
       {
         referenceCode: 'ms_20',

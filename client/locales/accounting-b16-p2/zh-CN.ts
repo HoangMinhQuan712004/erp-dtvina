@@ -75,7 +75,6 @@ export const vatReturn = {
   entry: { negative: '数字须不小于 0。', above40a: '不得超过 [40a]。', above41: '不得超过 [41]。' },
   drill: { open: '打开 {{code}} 的发票清单' },
   warning: {
-    importUnpaid: '{{count}} 张进口发票尚未缴纳增值税',
     rate8: '有税率 8% 的销售：请在系统外编制减税附录。金额记入 [32]，税额按实际计算记入 [33]。',
   },
 } as const;

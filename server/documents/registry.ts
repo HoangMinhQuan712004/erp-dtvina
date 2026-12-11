@@ -198,8 +198,6 @@ export interface DocumentFieldDefinition {
    * record happens once the types are all registered.
    */
   readonly late?: boolean;
-  /** Frappe's `no_copy`: "Nhân bản" leaves the field empty. Sửa đổi (amend) still carries it, as Frappe does. Header fields only. */
-  readonly noCopy?: boolean;
 }
 
 /** What a picker's condition on a column holds: a value it equals, or a list of which it is one. */

@@ -139,22 +139,11 @@ export interface TemplateWarning {
     readonly number: string | null;
     readonly name: string;
     readonly amount: number;
-    readonly reason?:
-      | 'cashFlowRole'
-      | 'borrowingCost'
-      | 'investmentProperty'
-      | 'exchangeDifferenceOpen';
+    readonly reason?: 'cashFlowRole' | 'borrowingCost' | 'investmentProperty';
   }[];
 }
 
 export interface TemplateResult {
-  /** Set for an interim statement of Thông tư 99: its quarter. */
-  readonly interim?: {
-    readonly form: string;
-    readonly quarter: number;
-    readonly quarterStart: string;
-    readonly quarterEnd: string;
-  };
   readonly report: 'financialStatement';
   readonly template: {
     readonly id: string;

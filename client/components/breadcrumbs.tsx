@@ -1,11 +1,9 @@
 import { usePageBreadcrumbLevels } from '@nocobase/app-client';
 import type { PageBreadcrumbLevel } from '@nocobase/app-client';
-import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ArrowLeftIcon, MoreHorizontalIcon } from 'lucide-react';
 import {
   Fragment,
-  useContext,
   useLayoutEffect,
   useRef,
   useState,
@@ -29,15 +27,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
-import {
-  ALL_REPORTS_ROUTE,
-  inSettingsRegion,
-  moduleByKey,
-  moduleOfTrail,
-} from '#lib/module-map';
-import { PAGE_TABS } from '#lib/page-tabs';
-import { settingsRowOfNames } from '#lib/settings-arrangement';
-import { ActiveSubsystemContext } from '#lib/subsystem';
 import { settingsAreaHomeRoute } from '#lib/navigation-transform';
 import { cn } from 'cn';
 
@@ -110,137 +99,36 @@ export function Breadcrumbs({
   // A page that declares its own trail still sits in its settings area: the area's level leads it, unless the page
   // already starts at the area's home.
   const area = trail.map(areaLevel).find((level) => level !== undefined);
-  // Application change (docs/design/dieu-huong-phan-he.md): a business page's first level is its subsystem
-  // (`#lib/module-map`), which the URL does not say. It links to the subsystem's home page when it has one.
-  // That is the one it was opened from (quy-hoach-erp.md, L4), else its owner.
-  const active = useContext(ActiveSubsystemContext);
-  const names = trail.map(({ route }) => route.name);
-  const subsystem = active ? moduleByKey(active) : moduleOfTrail(names);
-  const home = routes.find(
-    (route) => route.componentLoader && route.name === subsystem?.home,
-  );
-  const subsystemLevel: PageBreadcrumbLevel | undefined = subsystem && {
-    label: t(subsystem.title, { ns: trail[0]?.route.packageName }),
-    ...(home
-      ? {
-          to: { pathname: home.path, search: searches.get(home.path) ?? '' },
-        }
-      : {}),
-  };
-  // A business page listed in System settings' menu is led by System settings, not by its address's module.
-  const regionLevel: PageBreadcrumbLevel | undefined = inSettingsRegion(names)
-    ? { label: t('settings.title'), to: { pathname: '/settings' } }
-    : undefined;
-  // A settings page shown in a subsystem is led by the subsystem, not by System settings.
-  const lead = subsystemLevel ?? area;
-  // Only the two tabs of "Thiết lập kế toán" sit under it. The company, Khoá sổ and the others keep their address in
-  // that module and are pages of their own (docs/design/cai-dat-gon.md).
-  const inAccountingSettings = names.some(
-    (name) =>
-      name === 'accountingDefaultAccounts' ||
-      name === 'accountingAccountsSettings',
-  );
-  // Application change (docs/design/cai-dat-gon.md, mục 1): a screen of a row that is several pages (In ấn, Nhật ký, AI,
-  // Tình trạng hệ thống) reads "Cài đặt hệ thống › <row> › <screen>", whichever tree the screen is declared in.
-  const row =
-    !declared && !subsystemLevel ? settingsRowOfNames(names) : undefined;
-  const rowTitle = row?.title;
-  const rowPaths = row
-    ? [
-        ...(PAGE_TABS.find((strip) =>
-          strip.tabs.some((tab) => names.includes(tab.page)),
-        )?.tabs.map((tab) => tab.page) ?? []),
-        ...row.pages,
-      ]
-    : [];
-  const rowLanding = rowPaths
-    .map((name) => findByName(routes, name))
-    .find((route) => route?.componentLoader && !denied?.has(routeKey(route)));
-  const rowCandidates: PageBreadcrumbLevel[] | undefined =
-    rowTitle && rowLanding
-      ? [
-          { label: t('settings.title'), to: { pathname: '/settings' } },
-          { label: t(rowTitle), to: { pathname: rowLanding.path } },
-          ...trail.flatMap((entry): PageBreadcrumbLevel[] => {
-            const title = routeLevelTitle(entry);
-            if (
-              title === undefined ||
-              !entry.route.componentLoader ||
-              denied?.has(routeKey(entry.route))
-            )
-              return [];
-            // A tab of the row's strip is named as its tab is.
-            const tab = PAGE_TABS.flatMap((strip) => strip.tabs).find(
-              (candidate) => candidate.page === entry.route.name,
-            );
-            const label = tab
-              ? t(tab.title)
-              : t(title, {
-                  ns: entry.route.packageName,
-                  defaultValue: title,
-                });
-            return label === t(rowTitle)
-              ? []
-              : [
-                  {
-                    label,
-                    to: {
-                      pathname: entry.pathname,
-                      search:
-                        searches.get(
-                          entry.pathname.replace(/\/+$/u, '') || '/',
-                        ) ?? '',
-                    },
+  const candidates = declared
+    ? area && !startsAt(declared, area)
+      ? [area, ...declared]
+      : declared
+    : trail.flatMap((entry): PageBreadcrumbLevel[] => {
+        const title = routeLevelTitle(entry);
+        if (title === undefined || denied?.has(routeKey(entry.route)))
+          return [];
+        const level = areaLevel(entry);
+        if (level) return [level];
+        return [
+          {
+            label: t(title, {
+              ns: entry.route.packageName,
+              defaultValue: title,
+            }),
+            ...(entry.route.componentLoader
+              ? {
+                  to: {
+                    pathname: entry.pathname,
+                    search:
+                      searches.get(
+                        entry.pathname.replace(/\/+$/u, '') || '/',
+                      ) ?? '',
                   },
-                ];
-          }),
-        ]
-      : undefined;
-  const candidates = rowCandidates
-    ? rowCandidates
-    : declared
-      ? lead && !startsAt(declared, lead)
-        ? [lead, ...declared]
-        : declared
-      : trail.flatMap((entry, depth): PageBreadcrumbLevel[] => {
-          // The route group the page is declared in gives way to the subsystem; "All reports" is a page itself.
-          if (depth === 0 && regionLevel) return [regionLevel];
-          const first = depth === 0 && subsystemLevel ? [subsystemLevel] : [];
-          if (first.length && entry.route.name !== ALL_REPORTS_ROUTE)
-            return first;
-          const title =
-            entry.route.name === 'accountingSettings'
-              ? !inAccountingSettings
-                ? undefined
-                : subsystemLevel
-                  ? 'moduleMap.entries.accountingSettings'
-                  : routeLevelTitle(entry)
-              : routeLevelTitle(entry);
-          if (title === undefined || denied?.has(routeKey(entry.route)))
-            return first;
-          const level = areaLevel(entry);
-          if (level) return subsystemLevel ? first : [level];
-          return [
-            ...first,
-            {
-              label: t(title, {
-                ns: entry.route.packageName,
-                defaultValue: title,
-              }),
-              ...(entry.route.componentLoader
-                ? {
-                    to: {
-                      pathname: entry.pathname,
-                      search:
-                        searches.get(
-                          entry.pathname.replace(/\/+$/u, '') || '/',
-                        ) ?? '',
-                    },
-                  }
-                : {}),
-            },
-          ];
-        });
+                }
+              : {}),
+          },
+        ];
+      });
 
   // An untitled detail still has a parent while its record is loading or unavailable.
   const leaf = trail.at(-1);
@@ -250,9 +138,7 @@ export function Breadcrumbs({
     routeLevelTitle(leaf) === undefined;
   const trailLevels = candidates.flatMap(
     (level, index): PageBreadcrumbLevel[] => {
-      // A subsystem's home asks for no grant. Its groups share its path, so a lookup by address finds a group, not the
-      // home, and would drop the level.
-      if (!level.to || level === subsystemLevel) return [level];
+      if (!level.to) return [level];
       const to = navigationDestination(level.to, routes, access);
       // Keep the current title during permission checks, but never expose an inaccessible ancestor's name.
       return to
@@ -557,18 +443,6 @@ function routeLevelTitle(entry: RouteTrailEntry): string | undefined {
   return undefined;
 }
 
-function findByName(
-  routes: readonly AppClientRegisteredRoute[],
-  name: string,
-): AppClientRegisteredRoute | undefined {
-  for (const route of routes) {
-    if (route.name === name) return route;
-    const nested = findByName(route.children ?? [], name);
-    if (nested) return nested;
-  }
-  return undefined;
-}
-
 Breadcrumbs.displayName = 'Breadcrumbs';
 
 /** Whether a declared trail already begins at `area`'s home page. */
@@ -576,7 +450,6 @@ function startsAt(
   declared: readonly PageBreadcrumbLevel[],
   area: PageBreadcrumbLevel,
 ): boolean {
-  if (declared[0]?.label === area.label) return true;
   const first = declared[0]?.to;
   if (!first || !area.to) return false;
   const path = (to: NonNullable<PageBreadcrumbLevel['to']>) =>

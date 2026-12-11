@@ -98,16 +98,7 @@ test('the VAT return and the Day Book on a large ledger: time, statements, plans
         posting_date: `${YEAR}-07-${String((n % 28) + 1).padStart(2, '0')}`,
         is_opening: false,
         is_return: false,
-        // One purchase in ten is of imported goods, its import VAT paid the same day.
-        ...(side === 'purchase'
-          ? {
-              is_import: n % 10 === 0,
-              import_vat_paid_date:
-                n % 10 === 0
-                  ? `${YEAR}-07-${String((n % 28) + 1).padStart(2, '0')}`
-                  : null,
-            }
-          : {}),
+        ...(side === 'purchase' ? { is_import: n % 10 === 0 } : {}),
         created_at: now,
         updated_at: now,
       });
@@ -120,13 +111,6 @@ test('the VAT return and the Day Book on a large ledger: time, statements, plans
           sort: line,
           base_net_amount: taxable,
           item_tax_template: null,
-          ...(side === 'purchase' && n % 10 === 0
-            ? {
-                customs_value: taxable,
-                import_vat_rate: rate,
-                import_vat_amount: (taxable * rate) / 100,
-              }
-            : {}),
         });
         taxes.push({
           id: `${id}-x${line}`,

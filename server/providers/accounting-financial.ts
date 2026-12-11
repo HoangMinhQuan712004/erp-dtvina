@@ -11,7 +11,6 @@ import {
 import {
   createSourceRegistry,
   reportSourceRegistryToken,
-  type CustomSource,
 } from '../accounting/financial/sources.js';
 import {
   ACCOUNT_CATEGORY_DECLARED,
@@ -25,7 +24,6 @@ import {
   FS_SOURCES,
   TT99_SOURCES,
 } from '../accounting/financial/tt99-sources.js';
-import { noteMovement, noteRelatedLoan } from '../accounting/notes/note-source.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 
@@ -48,9 +46,6 @@ export default class AccountingFinancialProvider extends ServiceProvider<Applica
       for (const source of TT99_SOURCES) registry.add(source);
       // The neutral names of the same nine sources (Circular 133 and every later regime use these).
       for (const source of FS_SOURCES) registry.add(source);
-      // The movement of accounts by number, for the figures of the Thuyết minh (B09).
-      registry.add(noteMovement as unknown as CustomSource<never>);
-      registry.add(noteRelatedLoan as unknown as CustomSource<never>);
       return registry;
     });
     container.singleton(

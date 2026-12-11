@@ -1,14 +1,6 @@
 /** Từ ngữ B16 phần 1 (phía máy chủ): nhóm tài khoản và khuôn báo cáo tài chính. */
 
 export const errors = {
-  ACCOUNTING_NOTE_FORM:
-    'Mẫu thuyết minh này không phải của bộ báo cáo mà năm tài chính đã chọn lập (siêu nhỏ: B09-DNSN; không hoạt động liên tục: B09-DNNKLT; còn lại: B09-DNN), hoặc công ty chưa dùng Thông tư 133.',
-  ACCOUNTING_NOTE_LOCKED:
-    'Năm tài chính và mẫu của bản thuyết minh đã lập thì không đổi được.',
-  ACCOUNTING_NOTE_FINAL: 'Bản thuyết minh đã chốt. Hãy mở lại trước khi sửa.',
-  ACCOUNTING_NOTE_STALE:
-    'Bản thuyết minh đã được người khác sửa. Hãy tải lại rồi sửa tiếp.',
-  ACCOUNTING_NOTE_CELL: 'Ô này không nhập tay được, hoặc số nhập không hợp lệ.',
   ACCOUNTING_ACCOUNT_CATEGORY_IN_USE:
     'Nhóm này đang được tài khoản hoặc dòng khuôn dùng. Hãy đổi chúng trước.',
   ACCOUNTING_REPORT_TEMPLATE_CODE_INVALID:

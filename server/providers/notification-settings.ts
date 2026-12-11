@@ -32,7 +32,6 @@ import {
   type ScenarioSpec,
 } from '../notification-settings/service.js';
 import { mentionScenario } from '../record-page/notify.js';
-import { systemStatusScenarios } from '../system-status/notify.js';
 import { todoScenarios } from '../todo/notify.js';
 import { appText } from './audit.js';
 
@@ -107,7 +106,6 @@ export default class NotificationSettingsProvider extends ServiceProvider<Applic
       ...excelScenarios(),
       ...submissionScenarios(),
       ...accountingScenarios(),
-      ...systemStatusScenarios(),
     ])
       this.releases.push(settings.register(spec));
     if (container.has(authorizationToken)) {

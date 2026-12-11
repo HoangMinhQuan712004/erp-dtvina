@@ -27,7 +27,6 @@ const notificationSettings = {
     assignment: 'Work assignment',
     record: 'Comments',
     excel: 'Excel import and export',
-    system: 'System',
   },
   provider: {
     inApp: 'In-app inbox',

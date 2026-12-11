@@ -1,9 +1,6 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
-import { advanceRateBookingOf } from './advance-rate.js';
 import { AccountingError } from './errors.js';
-import { importCostOfRow } from './import-purchase.js';
-import { INVOICE_SPECS } from './invoice-types.js';
 import { numberOf, roundTo } from './posting-math.js';
 import { text } from './records.js';
 
@@ -39,36 +36,12 @@ export async function linkCardToPurchaseRow(input: {
   const { tx, invoiceId, itemId, cardId, quantity, netAmount, precision, chosenRow, isSplit } = input;
   const rows = await tx.query
     .selectFrom('purchaseInvoiceItems')
-    .select([
-      'id',
-      'qty',
-      'baseNetRate',
-      'importDutyAmount',
-      'exciseAmount',
-      'environmentTaxAmount',
-      'importVatAmount',
-      'importVatDeductible',
-    ])
+    .select(['id', 'qty', 'baseNetRate'])
     .where('documentId', '=', invoiceId)
     .where('itemCode', '=', itemId)
     .orderBy('sort')
     .orderBy('id')
     .execute<Row>();
-  const advanced = await advanceRateBookingOf(
-    tx,
-    INVOICE_SPECS.find((spec) => spec.kind === 'purchase')!,
-    invoiceId,
-  );
-  /**
-   * The cost of one unit of a row: its net rate, plus its share of the import taxes that are part of the cost and of what money
-   * paid in advance at another rate moved (`advance-rate.ts`).
-   */
-  const unitCost = (row: Row): number =>
-    numberOf(row.baseNetRate) +
-    (numberOf(row.qty)
-      ? (importCostOfRow(row) + (advanced?.shares.get(String(row.id)) ?? 0)) /
-        numberOf(row.qty)
-      : 0);
   const linked = await tx.query
     .selectFrom('assets')
     .select(['id', 'assetQuantity', 'purchaseInvoiceItem'])
@@ -101,14 +74,14 @@ export async function linkCardToPurchaseRow(input: {
     const named = room.find((row) => String(row.id) === chosenRow);
     if (named) return named;
     const priced = room.find((row) =>
-      same(unitCost(row) * quantity, netAmount),
+      same(numberOf(row.baseNetRate) * quantity, netAmount),
     );
     if (priced) return priced;
     return room.length === 1 ? room[0] : undefined;
   };
   const found = pick();
   if (!found) return { row: null, purchaseAmount: netAmount };
-  const byRate = unitCost(found) * quantity;
+  const byRate = numberOf(found.baseNetRate) * quantity;
   return {
     row: String(found.id),
     purchaseAmount: same(byRate, netAmount) ? netAmount : roundTo(byRate, precision),

@@ -20,7 +20,7 @@ const READ = {
  */
 const backgroundJobsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
   {
-    parent: SYSTEM_SETTINGS_CATEGORIES.other,
+    parent: SYSTEM_SETTINGS_CATEGORIES.system,
     name: 'backgroundJobs',
     path: '/background-jobs',
     auth: 'required',

@@ -15,7 +15,7 @@ import { Textarea } from '#components/ui/textarea';
 
 import { ChoiceField, TextInput } from './form.js';
 import { FormFrame } from './form-frame.js';
-import { SettingsModulePage } from '../settings-module-page.js';
+import { AccountingSettingsPage } from './frame.js';
 import { asText, useAccountingForm } from './use-form.js';
 
 /** The providers `SOURCE_PROVIDERS` of the server lists; only `Custom` lets the person write the parameters (currency_exchange_settings.js). */
@@ -45,7 +45,7 @@ const linesOf = (text: string): string[] =>
     .filter(Boolean);
 
 /**
- * Kế toán → Tỷ giá → Lấy tự động, the second tab beside the rate table (`#lib/page-tabs`) (docs/design/accounting-fields/gd3-ngoai-te.md, 2; ERPNext Currency Exchange Settings): where
+ * System settings → Kế toán → Tỷ giá (docs/design/accounting-fields/gd3-ngoai-te.md, 2; ERPNext Currency Exchange Settings): where
  * the rate of a pair comes from when no rate is saved for the day. Off by default (rates are typed by hand). ERPNext has no fetch button and no
  * list of fetches: the source is asked when a voucher needs a rate (`get_exchange_rate`), so the page has only the source.
  */
@@ -103,12 +103,7 @@ export default function AccountingFxSourcePage(): ReactElement {
   ];
 
   return (
-    <SettingsModulePage
-      layout='form'
-      ownPage
-      title={t('pageTabs.exchangeRates.title')}
-      description={t('ownPages.exchangeRates')}
-    >
+    <AccountingSettingsPage>
       <FormFrame form={form}>
         {current ? (
           <SettingsLayout
@@ -293,6 +288,6 @@ export default function AccountingFxSourcePage(): ReactElement {
           </SettingsLayout>
         ) : null}
       </FormFrame>
-    </SettingsModulePage>
+    </AccountingSettingsPage>
   );
 }

@@ -2,75 +2,73 @@
 
 export const company = {
   groups: {
-    general: {
-      title: 'General',
-      short: 'General',
-      description: 'The name, tax ID and address printed on documents.',
-    },
-    contact: {
-      title: 'Contact',
-      short: 'Contact',
-      description: 'How to reach the company, printed with its address.',
-    },
-    print: {
-      title: 'Printing',
-      short: 'Printing',
-      description: 'The logo and letter heads used when printing.',
-    },
-    credit: {
-      title: 'Receivables and payables',
-      short: 'Receivables',
-      description:
-        'The accounts for what customers owe and what is owed to suppliers.',
-    },
-    income: {
-      title: 'Income and expense',
-      short: 'Income and expense',
-      description:
-        'Used when the item and its group name no account of their own.',
-    },
-    money: {
-      title: 'Money',
-      short: 'Money',
-      description: 'The accounts filled in on receipts and payments.',
-    },
-    rounding: {
-      title: 'Rounding',
-      short: 'Rounding',
-      description: 'Where the small differences from rounding go.',
-    },
-    foreign: {
-      title: 'Foreign currency',
-      short: 'Foreign currency',
-      description: 'Where gains and losses go when exchange rates change.',
-    },
-    importTax: {
-      title: 'Taxes on imported goods',
-      short: 'Import taxes',
-      description:
-        'The accounts for the taxes on a purchase invoice of imported goods.',
-    },
     deferred: {
-      title: 'Deferred over periods',
-      short: 'Deferred',
+      title: 'Deferral over periods',
+      short: 'Deferral',
       description:
-        'Used when the item and its group name no holding account of their own.',
+        'The holding accounts used when the item and its group name none.',
     },
     assets: {
       title: 'Fixed assets',
       short: 'Fixed assets',
       description:
-        'The accounts used to buy, depreciate and dispose of assets.',
+        'The depreciation, disposal and work-in-progress accounts of the fixed assets.',
+    },
+    budget: {
+      title: 'Budget',
+      short: 'Budget',
+      description: 'The role that may approve a voucher going over a budget.',
+    },
+    foreign: {
+      title: 'Foreign currency',
+      short: 'Foreign currency',
+      description:
+        'Accounts for exchange gain and loss, automatic revaluation and the default finance book.',
+    },
+    general: {
+      title: 'General',
+      short: 'General',
+      description:
+        'Name and tax code printed on documents; the currency and the default cost centre.',
+    },
+    contact: {
+      title: 'Contact and registration',
+      short: 'Contact',
+      description:
+        'The company phone, email, website and registration details.',
+    },
+    credit: {
+      title: 'Credit',
+      short: 'Credit',
+      description:
+        'The accounts and limit used when a customer or supplier has none of its own.',
+    },
+    income: {
+      title: 'Income and expense',
+      short: 'Income, expense',
+      description:
+        'The accounts used when an item or item group does not set its own.',
+    },
+    money: {
+      title: 'Money',
+      short: 'Money',
+      description:
+        'The accounts filled in on payments and on money received or paid.',
+    },
+    rounding: {
+      title: 'Rounding',
+      short: 'Rounding',
+      description:
+        'Where the odd amount goes when total debit and total credit differ by a rounding cent.',
+    },
+    advance: {
+      title: 'Advances and matching',
+      short: 'Advances',
+      description:
+        'How money paid in advance is booked, and the date it is matched against an invoice.',
     },
   },
   labels: {
-    address: 'Address',
-    importDutyAccount: 'Import duty account',
-    importExciseAccount: 'Excise tax account',
-    importEnvironmentTaxAccount: 'Environment tax account',
-    importVatAccount: 'Import VAT payable account',
-    importVatDeductibleAccount: 'Deductible VAT account',
-    importVatAssetAccount: 'Deductible VAT account for fixed assets',
     defaultDeferredRevenueAccount: 'Deferred revenue account',
     defaultDeferredExpenseAccount: 'Deferred expense account',
     accumulatedDepreciationAccount: 'Accumulated depreciation account',
@@ -78,8 +76,8 @@ export const company = {
     depreciationCostCenter: 'Depreciation cost centre',
     capitalWorkInProgressAccount: 'Capital work in progress account',
     assetReceivedButNotBilled: 'Asset received but not billed account',
-    disposalGainAccount: 'Disposal income account',
-    disposalLossAccount: 'Disposal expense account',
+    disposalGainAccount: 'Disposal income account (711)',
+    disposalLossAccount: 'Disposal expense account (811)',
     exceptionBudgetApproverRole: 'Exception budget approver role',
     exchangeGainAccount: 'Exchange gain account',
     exchangeLossAccount: 'Exchange loss account',
@@ -99,87 +97,90 @@ export const company = {
     defaultDiscountAccount: 'Payment discount account',
     defaultCashAccount: 'Cash account',
     defaultBankAccount: 'Bank account',
+    defaultAdvanceReceivedAccount: 'Advances received from buyers account',
+    defaultAdvancePaidAccount: 'Advances paid to suppliers account',
   },
   hints: {
+    defaultDeferredRevenueAccount:
+      'Holds money taken before the service is given, until it is released to revenue.',
+    defaultDeferredExpenseAccount:
+      'Holds money paid before the service is used, until it is released to expense.',
+    accumulatedDepreciationAccount:
+      'Taken by an asset category that names none (214).',
+    depreciationExpenseAccount:
+      'Taken by an asset category that names none (6274, 6414…).',
+    depreciationCostCenter:
+      'Bears the depreciation when the asset card names none.',
+    capitalWorkInProgressAccount:
+      'Holds the cost of building or fitting an asset not yet in use (241).',
+    assetReceivedButNotBilled:
+      'Holds the value of an asset received before its bill.',
+    disposalGainAccount:
+      'Takes the proceeds of selling or disposing of an asset.',
+    disposalLossAccount:
+      'Takes the remaining value of an asset when it is sold or disposed of.',
+    exceptionBudgetApproverRole:
+      'People with this role can still approve a voucher that goes over a budget set to Stop; they only get a warning.',
+    exchangeGainAccount:
+      'Income or Expense root. Takes the gain when a payment settles at a different rate than the invoice.',
+    exchangeLossAccount:
+      'Income or Expense root. Takes the loss when a payment settles at a different rate than the invoice.',
+    unrealizedExchangeGainLossAccount:
+      'Income or Expense root. Takes the difference when balances are revalued at period end.',
+    defaultFinanceBook:
+      'Reports use this book when the viewer has chosen none.',
+    autoExchangeRateRevaluation:
+      'At the end of each period the system makes a revaluation of the foreign currency balances.',
+    autoErrFrequency: 'How often it makes one: daily, weekly or monthly.',
+    submitErrJv:
+      'When on, the journals of an automatic revaluation are approved at once.',
     companyName: 'Printed on every document.',
     taxId: 'Printed on invoices and tax reports.',
-    address: 'Printed under the company name at the top of a print.',
-    country: 'The country the company is registered in.',
-    defaultCurrency:
-      'The currency of the books. Documents in another currency are converted to it.',
-    phoneNo: 'Phone number shown on prints.',
-    email: 'Email shown on prints.',
-    website: 'Website shown on prints.',
-    companyLogo:
-      'Printed at the top of reports when the report letter head has no picture. PNG, JPEG or GIF, up to 300 KB.',
+    country: 'Choose the country of the company.',
     defaultLetterHead: 'New invoices take this letter head.',
     defaultLetterHeadReport: 'Printed reports carry this letter head.',
-    defaultReceivableAccount:
-      'A sales invoice records what the customer owes here.',
-    defaultPayableAccount:
-      'A purchase invoice records what is owed to the supplier here.',
-    defaultIncomeAccount: 'A sales invoice records income here.',
-    defaultExpenseAccount:
-      'Item lines of a purchase invoice record their expense here.',
-    defaultDiscountAccount: 'The reduction given for early payment goes here.',
-    writeOffAccount:
-      'Small amounts still missing when money is received or paid. For a bad debt, book a provision, then remove it with a journal entry.',
-    bankChargesAccount: 'Bank fees taken from a transfer go here.',
-    costCenter: 'A document with no cost center counts against this one.',
-    defaultCashAccount: 'Cash receipts and payments start with this account.',
-    defaultBankAccount: 'Bank receipts and payments start with this account.',
-    roundOffAccount: 'The few units by which debit and credit differ go here.',
-    roundOffCostCenter: 'The cost center that bears the rounding difference.',
-    roundOffForOpening: 'Rounding differences from opening balances go here.',
-    exchangeGainAccount:
-      'Gains from a change in exchange rate on receipts and payments go here.',
-    exchangeLossAccount:
-      'Losses from a change in exchange rate on receipts and payments go here.',
-    unrealizedExchangeGainLossAccount:
-      'The difference found when foreign balances are revalued at period end goes here.',
-    importDutyAccount:
-      'A purchase invoice of imported goods records import duty payable here.',
-    importExciseAccount:
-      'A purchase invoice of imported goods records excise tax payable here.',
-    importEnvironmentTaxAccount:
-      'A purchase invoice of imported goods records environmental tax payable here.',
-    importVatAccount:
-      'A purchase invoice of imported goods records import VAT payable here.',
-    importVatDeductibleAccount: 'Deductible VAT on imported goods goes here.',
-    importVatAssetAccount:
-      'Used instead of the row above when the imported goods are fixed assets.',
-    defaultDeferredRevenueAccount:
-      'Money received ahead for a service stays here and moves into income over time.',
-    defaultDeferredExpenseAccount:
-      'Money paid ahead for a service stays here and moves into expense over time.',
-    accumulatedDepreciationAccount:
-      'Depreciation adds up here when the asset category names no account.',
-    depreciationExpenseAccount:
-      'Monthly depreciation expense goes here when the asset category names no account.',
-    depreciationCostCenter:
-      'The cost center that bears depreciation when the asset names none.',
-    capitalWorkInProgressAccount:
-      'Construction and installation cost stays here until the asset is put to use.',
-    assetReceivedButNotBilled: 'Used when an asset arrived before its invoice.',
-    disposalGainAccount:
-      'What an asset is sold or disposed of for is recorded as income here.',
-    disposalLossAccount:
-      'The remaining value of an asset sold or disposed of is recorded as expense here.',
-    creditLimit:
-      'Used when the customer has no limit of their own. Empty means no limit.',
-    paymentTerms: 'The payment schedule invoices start with.',
-    exceptionBudgetApproverRole:
-      'People with this role can still approve a document that goes over a budget set to "Stop"; they only get a warning.',
-    reconciliationTakesEffectOn:
-      'The date of the entry when money is matched to an invoice.',
-    autoExchangeRateRevaluation:
-      'At the end of each period the system revalues foreign balances by itself.',
-    autoErrFrequency: 'How often it runs: daily, weekly or monthly.',
-    submitErrJv: 'The journal of an automatic revaluation is approved at once.',
-    defaultFinanceBook: 'Reports take this book when the viewer picks none.',
     defaultSellingTerms: 'New sales invoices take these terms.',
     defaultBuyingTerms: 'New purchase invoices take these terms.',
+    dateOfEstablishment: 'The day the company was founded.',
+    phoneNo: 'The company phone number.',
+    email: 'The company email address.',
+    website: 'The company website.',
+    registrationDetails:
+      'Business registration number, date and place of issue.',
+    companyDescription: 'A few lines about the company.',
+    companyLogo: 'A PNG, JPEG, WebP or GIF image of at most 300 KB.',
+    reportingCurrency: 'Always the company currency; set when you save.',
+    defaultCurrency:
+      'The currency of the books. Vouchers in another currency are converted to it.',
+    costCenter: 'Used when a document names no cost centre.',
+    defaultReceivableAccount:
+      'A ledger account of type Receivable, root Asset.',
+    defaultPayableAccount: 'A ledger account of type Payable, root Liability.',
+    creditLimit:
+      'Used when a customer has no limit of its own. Empty means no limit.',
+    paymentTerms: 'The default payment schedule of an invoice.',
+    defaultIncomeAccount: 'A ledger account under the root Income.',
+    defaultExpenseAccount: 'A ledger account under the root Expense.',
+    defaultDiscountAccount:
+      'Root Expense. The discount given when a customer pays early.',
+    writeOffAccount:
+      'Root Expense. Where a debt that will not be collected goes.',
+    bankChargesAccount: 'Root Expense. Fees the bank takes on a transfer.',
+    defaultCashAccount: 'A ledger account of type Cash.',
+    defaultBankAccount: 'A ledger account of type Bank.',
+    roundOffAccount: 'Root Income or Expense.',
+    roundOffCostCenter: 'The cost centre that carries the rounding.',
+    roundOffForOpening: 'Type Round Off for Opening, root Liability.',
+    bookAdvancePaymentsInSeparatePartyAccount:
+      'On: advances are not taken straight off receivable or payable but wait in their own account until matched.',
+    defaultAdvanceReceivedAccount: 'Type Receivable, root Liability.',
+    defaultAdvancePaidAccount: 'Type Payable, root Asset.',
+    reconcileOnAdvancePaymentDate:
+      'Match on the date of the advance, not the invoice date.',
+    reconciliationTakesEffectOn:
+      'The date the entry gets when an advance is matched to an invoice.',
   },
+  revealAdvance: 'Shown because “Book advances in their own account” is on.',
   currencyName: 'Vietnamese dong',
   logoTooBig: 'The image is too big: 300 KB at most.',
   logoSet: 'A logo is set',
@@ -225,46 +226,38 @@ export const company = {
   noTemplatesOpen: 'Open the Payment terms templates catalog',
   justFilled: 'Just filled',
   unset: 'Not set',
-};
-
-/** Kế toán, Tài khoản mặc định (docs/design/thiet-lap-cong-ty.md, 2). */
-export const defaultAccounts = {
-  tab: 'Default accounts',
-  footerIndex: '{{count}} fields. Posted documents stay as they are.',
+  footerIndex:
+    '{{count}} fields. The closing date is on the Closing tab, the chart template on the Chart tab.',
 };
 
 export const settings = {
   groupDescriptions: {
-    budget: 'Who may approve a document that goes over budget.',
-    reports:
-      'The default finance book, how the ledger is written and how reports read.',
-    currency:
-      'Old exchange rates, gains and losses, and period-end revaluation.',
-    reconcile:
-      'The date of a reconciliation and automatic reconciliation in the background.',
-    credit: 'Credit limit, payment terms and who may go over the limit.',
     paymentRequest:
       'What happens when a payment request is made from an invoice.',
     deferred:
       'How revenue and expense paid in advance are booked into their periods.',
     assets:
       'How the monthly depreciation job runs and who is told when it fails.',
+    currency: 'Stale rates and the date of exchange gain or loss.',
     subscription:
       'When a subscription counts as unpaid and how a mid-period plan change is charged.',
     bank: 'Match bank transactions with ledger vouchers: party matching, rules and transfers.',
     invoicing:
       'Checks when an invoice is made or cancelled and when it is posted.',
     taxes: 'How tax is added to documents and how it is rounded.',
+    credit:
+      'Who may go over the credit limit, and whether overdue customers are blocked.',
+    reports: 'How the ledger is written and how reports read it.',
+    reconcile: 'Match payments and invoices in the background.',
   },
   groupShort: {
-    budget: 'Budget',
-    reconcile: 'Reconciliation',
     paymentRequest: 'Payment requests',
     deferred: 'Deferral',
     assets: 'Fixed assets',
     currency: 'Foreign currency',
     subscription: 'Subscriptions',
     bank: 'Bank reconciliation',
+    reconcile: 'Auto reconcile',
     invoicing: 'Invoices, payments',
     taxes: 'Taxes',
     credit: 'Limit, overdue',
@@ -466,14 +459,15 @@ export const refusals = {
 
 export const search = {
   keywords: {
-    address: 'address, office, contact',
-    defaultSellingTerms: 'selling terms, sales conditions',
-    defaultBuyingTerms: 'buying terms, purchase conditions',
     country: 'country, nation',
     phoneNo: 'phone, contact',
     email: 'email, contact',
     website: 'website, web, contact',
+    registrationDetails: 'registration, licence',
     companyLogo: 'logo, image',
+    reportingCurrency: 'reporting currency, company currency',
+    dateOfEstablishment: 'established, founded, date',
+    companyDescription: 'description, about',
     fetchPaymentScheduleInPaymentRequest:
       'payment request, payment schedule, instalment, terms',
     createPrInDraftStatus: 'payment request, draft, save',
@@ -526,6 +520,10 @@ export const search = {
     roundOffAccount: 'rounding, odd amount',
     roundOffCostCenter: 'rounding, odd amount',
     roundOffForOpening: 'rounding, opening balance',
+    bookAdvancePaymentsInSeparatePartyAccount: 'advance, prepayment, deposit',
+    defaultAdvanceReceivedAccount: 'advance, prepayment, deposit',
+    defaultAdvancePaidAccount: 'advance, prepayment, deposit',
+    reconcileOnAdvancePaymentDate: 'reconcile, match, advance',
     reconciliationTakesEffectOn: 'reconcile, match, effective date',
     taxSource: 'tax, VAT, tax template',
     roundRowWiseTax: 'rounding, tax, VAT',
@@ -560,16 +558,12 @@ export const search = {
     chartTemplate: 'chart, chart of accounts, load, template, Circular',
   },
   tabs: {
-    accountingDefaultAccounts: 'Default accounts',
-    generalSellingSettings: 'Selling settings',
-    generalBuyingSettings: 'Buying settings',
     accountingCompany: 'Company',
-    accountingAccountsSettings: 'Posting rules',
-    accountingChartLoader: 'Load a chart of accounts',
+    accountingAccountsSettings: 'Settings',
+    accountingChartLoader: 'Chart of accounts',
     accountingClosing: 'Closing',
   },
   groups: {
-    terms: 'Terms',
     chart: 'Chart template',
     closing: 'Closed period',
   },

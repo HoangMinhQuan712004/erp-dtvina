@@ -79,6 +79,7 @@ export const messages = {
       'The approved invoices of a period, split by VAT rate (0 %, 5 %, 8 %, 10 %…), with a total line for each rate. Use it to check and file the VAT return.',
   },
   aging: {
+    link: 'Ageing of debts',
     mode: 'View',
     modeDetail: 'Detail',
     modeSummary: 'Summary',

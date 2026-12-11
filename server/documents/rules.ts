@@ -26,13 +26,6 @@ export interface DocumentRules {
    */
   readonly prepare?: (caller: DocumentCaller) => Promise<unknown>;
   /**
-   * The values a `choice` field of the head offers now, by field name, when the company's settings narrow them (the forms of its
-   * accounting circular): the type's description lists only these. The rules still check what is written.
-   */
-  readonly offeredOptions?: () => Promise<
-    Readonly<Record<string, readonly string[]>>
-  >;
-  /**
    * The lines (child tables) of a record being created or edited, after the framework has typed them and before it checks
    * required line fields: `lines` is undefined when the write sent none, else the rows by line key, which a hook may change
    * (ERPNext's `fetch_from` on a child row). `values` is what the write sent for the header (never the stored record: read

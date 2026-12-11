@@ -29,7 +29,6 @@ import TableSettingsProvider from './table-settings.js';
 import SubmissionProvider from './submission.js';
 import UserAdminProvider from './user-admin.js';
 import BackgroundJobsProvider from './background-jobs.js';
-import SystemStatusProvider from './system-status.js';
 import AgentsAccessProvider from '../agents/access-provider.js';
 import AiReportsProvider from '../agents/reports-provider.js';
 import CliActionGateProvider from './cli-action-gate.js';
@@ -79,8 +78,6 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   NotificationManagementProvider,
   NotificationSettingsProvider,
   BackgroundJobsProvider,
-  // Tình trạng hệ thống: after the notification settings, whose switches its notices read.
-  SystemStatusProvider,
   // The AI assistant (.agents/rules/agents.md): the business-action levels (all `none`) and the directory of people.
   AgentsAccessProvider,
   // The accounting reports as tools of the chat and commands of the command line (`.agents/rules/agents.md`); after the providers it reads.

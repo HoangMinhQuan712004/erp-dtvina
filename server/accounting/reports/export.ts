@@ -45,13 +45,10 @@ import {
   templateSource,
   type Labels,
 } from './output/sources-financial.js';
-import { noteFrameworkOf, noteReportKey } from '../notes/note-types.js';
-import { ReportError, type ReportContext } from './shared.js';
+import type { ReportContext } from './shared.js';
 import type { AccountingReportService, PartyLedgerFilters } from './service.js';
 import type { TaxStatementFilters } from './tax-statement.js';
-import { reportLetterHead, reportLogo } from '../../print/letter-head.js';
-import type { NoteView } from '../notes/note-service.js';
-import { noteSource } from './output/sources-note.js';
+import { reportLetterHead } from '../../print/letter-head.js';
 import type { RunFilters } from '../financial/engine.js';
 import type { RunReport, RunResult } from '../financial/runs.js';
 
@@ -75,15 +72,6 @@ export const REPORT_KEYS = [
   'tt99b01',
   'tt99b02',
   'tt99b03',
-  'tt99b01klt',
-  'tt99b02klt',
-  'tt99b03klt',
-  'tt99b01a',
-  'tt99b02a',
-  'tt99b03a',
-  'tt99b01b',
-  'tt99b02b',
-  'tt99b03b',
   'tt133b01a',
   'tt133b01b',
   'tt133b01klt',
@@ -91,12 +79,6 @@ export const REPORT_KEYS = [
   'tt133b02',
   'tt133b02sn',
   'tt133b03',
-  'tt133b09dnn',
-  'tt133b09dnnklt',
-  'tt133b09dnsn',
-  'tt99b09dn',
-  'tt99b09dnklt',
-  'tt99b09a',
   'grossNet',
   'financialStatement',
   'dayBook',
@@ -175,8 +157,6 @@ export interface ReportExporterDeps {
   readonly registry: () => DocumentRegistry;
   /** The accounting document types that write the ledger (for the invalid entries check). */
   readonly ledgerTypes: () => readonly { key: string; collection: string }[];
-  /** A saved Thuyết minh (B09) as the screen draws it (`NoteService.view`), so the file has the screen's figures. */
-  readonly note?: ((id: string) => Promise<NoteView>) | undefined;
 }
 
 export class AccountingReportExporter implements ReportExporter {
@@ -202,19 +182,13 @@ export class AccountingReportExporter implements ReportExporter {
 
   /**
    * The source of a report. A print (PDF) carries the company's letter head for reports (`default_letter_head_report`, the one
-   * `report_print.js` takes), a file does not. A print and an Excel file carry the company's logo where that letter head has no
-   * picture; a CSV file holds the figures alone.
+   * `report_print.js` takes), a file does not.
    */
   async source(request: ReportExportRequest, t: Translate): Promise<OutSource> {
     const source = await this.plainSource(request, t);
-    if (request.format === 'csv') return source;
+    if (request.format !== 'pdf') return source;
     const letterHead = await reportLetterHead(this.deps.connection());
-    const logo = await reportLogo(this.deps.connection(), letterHead);
-    return {
-      ...source,
-      ...(logo ? { logo } : {}),
-      ...(letterHead && request.format === 'pdf' ? { letterHead } : {}),
-    };
+    return letterHead ? { ...source, letterHead } : source;
   }
 
   private async plainSource(
@@ -269,23 +243,11 @@ export class AccountingReportExporter implements ReportExporter {
       }
       case 'financialStatement': {
         // A statement run on a template of the engine (`report_template`): the template is named in the filters.
-        const { template, ...rest } = filters as { template: string } & Record<
-          string,
-          unknown
-        >;
-        const result = await this.deps.compute(
-          'financialStatement',
-          template,
-          rest,
-        );
+        const { template, ...rest } = filters as { template: string } & Record<string, unknown>;
+        const result = await this.deps.compute('financialStatement', template, rest);
         if (!isTemplate(result))
           throw new Error('A template statement was expected.');
-        return templateSource(
-          result,
-          result.template.name,
-          request.labels ?? {},
-          t,
-        );
+        return templateSource(result, result.template.name, request.labels ?? {}, t);
       }
       case 'dayBook':
         return dayBookSource(
@@ -371,43 +333,9 @@ export class AccountingReportExporter implements ReportExporter {
           t,
           filters,
         );
-      case 'tt133b09dnn':
-      case 'tt133b09dnnklt':
-      case 'tt133b09dnsn':
-      case 'tt99b09dn':
-      case 'tt99b09dnklt':
-      case 'tt99b09a': {
-        const noteId = (filters as { noteId?: unknown }).noteId;
-        if (!this.deps.note || typeof noteId !== 'string')
-          throw new Error('The Thuyết minh is not available.');
-        const view = await this.deps.note(noteId);
-        // The file is the form the report names: a B09-DNSN is not written under the name of a B09-DNN.
-        if (
-          `${noteFrameworkOf(view.note.formKey)}${noteReportKey(view.note.formKey)}` !==
-          request.report
-        )
-          throw new ReportError(
-            'ACCOUNTING_REPORT_BASIS_MISMATCH',
-            'The note is not of the form this report names.',
-          );
-        return noteSource(
-          view,
-          t(`accountingReports.reports.${request.report}`),
-          t,
-        );
-      }
       case 'tt99b01':
       case 'tt99b02':
       case 'tt99b03':
-      case 'tt99b01klt':
-      case 'tt99b02klt':
-      case 'tt99b03klt':
-      case 'tt99b01a':
-      case 'tt99b02a':
-      case 'tt99b03a':
-      case 'tt99b01b':
-      case 'tt99b02b':
-      case 'tt99b03b':
       case 'tt133b01a':
       case 'tt133b01b':
       case 'tt133b01klt':
@@ -416,7 +344,15 @@ export class AccountingReportExporter implements ReportExporter {
       case 'tt133b02sn':
       case 'tt133b03': {
         const framework = request.report.startsWith('tt133') ? 'tt133' : 'tt99';
-        const which = request.report.slice(framework.length) as StatutoryReport;
+        const which = request.report.slice(framework.length) as
+          | 'b01'
+          | 'b01a'
+          | 'b01b'
+          | 'b01klt'
+          | 'b01sn'
+          | 'b02'
+          | 'b02sn'
+          | 'b03';
         const name = await this.deps.statutory(
           which,
           request.method ?? 'indirect',

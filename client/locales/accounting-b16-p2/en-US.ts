@@ -90,7 +90,6 @@ export const vatReturn = {
   },
   drill: { open: 'Open the invoice list of {{code}}' },
   warning: {
-    importUnpaid: 'Import invoices with VAT not paid: {{count}}',
     rate8: 'Some sales are at 8%: make the tax reduction appendix outside the system. The value goes to [32], the tax to [33] as actually charged.',
   },
 } as const;

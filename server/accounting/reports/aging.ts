@@ -626,18 +626,6 @@ export async function agingDetail(
   };
 }
 
-/**
- * The totals of the whole report, the figures above its table, without cutting a page or reading the parties' details: what the
- * home page shows as receivable and payable. The rows come from the same 60 second memory as the report's own.
- */
-export async function agingTotals(
-  ctx: ReportContext,
-  filters: AgingFilters,
-): Promise<AgingTotals> {
-  const plan = await settle(ctx, filters);
-  return totalsOf(plan, await detailRows(plan, false));
-}
-
 /** Whether a row holds something in an age range. */
 export function inSlice(
   row: { readonly notDue: number; readonly buckets: readonly number[] },

@@ -37,9 +37,6 @@ import {
 } from '../fixtures/permission-catalog.js';
 
 /** The Quyền tab of a role (docs/design/roles-page-ui.md, mục 6) on the 50-module fake catalog and on today's site. */
-/** The save bar's two buttons write their key beside their name (Ctrl S, Esc), which is part of what they are called. */
-const SAVE = /^Save(Ctrl S|⌘S)$/u;
-const DISCARD = /^Discard changesEsc$/u;
 const namespace = '@nocobase/permission-matrix-test';
 const namespaces = {
   [namespace]: {
@@ -399,7 +396,7 @@ describe('the Quyền tab, editing', () => {
       ).toHaveTextContent('Personal'),
     );
 
-    await user.click(within(bar).getByRole('button', { name: SAVE }));
+    await user.click(within(bar).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(spies.onSaved).toHaveBeenCalled());
     const put = calls.find(
       (call) =>
@@ -515,11 +512,11 @@ describe('the Quyền tab, editing', () => {
     await user.click(
       screen.getByRole('checkbox', { name: 'Quotation: Create' }),
     );
-    await user.click(screen.getByRole('button', { name: SAVE }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(
       await screen.findByText('Someone else just saved this role'),
     ).toBeVisible();
-    expect(screen.getByRole('button', { name: SAVE })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     expect(screen.getByText('1 module changed')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Reload' }));
     expect(spies.onReload).toHaveBeenCalled();
@@ -552,7 +549,7 @@ describe('the Quyền tab, editing', () => {
     await user.click(
       screen.getByRole('checkbox', { name: 'Quotation: Create' }),
     );
-    await user.click(screen.getByRole('button', { name: DISCARD }));
+    await user.click(screen.getByRole('button', { name: 'Discard changes' }));
     expect(screen.queryByRole('region', { name: /Editing/u })).toBeNull();
     expect(rendered.toasts().map((item) => item.title)).toContain(
       'Discarded changes in 1 module',

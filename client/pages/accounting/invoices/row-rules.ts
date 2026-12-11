@@ -22,11 +22,6 @@ const ITEM_MONEY = new Set([
   'stockUomRate',
   'assetGrossValue',
   'assetValueAfterDepreciation',
-  'customsValue',
-  'importDutyAmount',
-  'exciseAmount',
-  'environmentTaxAmount',
-  'importVatAmount',
 ]);
 
 /** The unit a line cell is typed or read in; `undefined` for text, links and choices. */
@@ -37,15 +32,7 @@ export function cellUnit(
 ): CellUnit | undefined {
   if (table === 'items') {
     if (ITEM_MONEY.has(name)) return 'money';
-    if (
-      [
-        'discountPercentage',
-        'importDutyRate',
-        'exciseRate',
-        'importVatRate',
-      ].includes(name)
-    )
-      return 'percent';
+    if (name === 'discountPercentage') return 'percent';
     if (name === 'marginRateOrAmount')
       return values.marginType === 'percentage' ? 'percent' : 'money';
     if (name === 'qty' || name === 'conversionFactor' || name === 'stockQty')

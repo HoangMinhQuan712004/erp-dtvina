@@ -1,6 +1,4 @@
 import type { AppServerResource } from './en-US.js';
-// Tình trạng hệ thống: the words of its page and of its notices are one file the client shares.
-import systemStatus from '../../client/locales/system-status/zh-CN.js';
 
 // The words of the accounting notices are one file the client shares, so the two never drift.
 import { notices as accountingAer } from '../../client/locales/accounting-aer/zh-CN.js';
@@ -224,7 +222,6 @@ const zhCN: AppServerResource = {
     channels: { inbox: '收件箱', push: '推送', email: '邮件' },
   },
   accounting: { notices: accountingNotices },
-  systemStatus,
   accountingReports: {
     columns: {
       referenceNo: '参考号',
@@ -454,15 +451,6 @@ const zhCN: AppServerResource = {
       tt99b01: 'B01-DN 财务状况表',
       tt99b02: 'B02-DN 经营成果表',
       tt99b03: 'B03-DN 现金流量表',
-      tt99b01klt: 'B01-DNKLT 财务状况表（非持续经营）',
-      tt99b02klt: 'B02-DNKLT 经营成果表（非持续经营）',
-      tt99b03klt: 'B03-DNKLT 现金流量表（非持续经营）',
-      tt99b01a: 'B01a-DN 中期财务状况表（完整）',
-      tt99b02a: 'B02a-DN 中期经营成果表（完整）',
-      tt99b03a: 'B03a-DN 中期现金流量表（完整）',
-      tt99b01b: 'B01b-DN 中期财务状况表（简要）',
-      tt99b02b: 'B02b-DN 中期经营成果表（简要）',
-      tt99b03b: 'B03b-DN 中期现金流量表（简要）',
       tt133b01a: 'B01a-DNN 财务状况表',
       tt133b01b: 'B01b-DNN 财务状况表',
       tt133b01klt: 'B01-DNNKLT 财务状况表',
@@ -470,15 +458,8 @@ const zhCN: AppServerResource = {
       tt133b02: 'B02-DNN 经营成果表',
       tt133b02sn: 'B02-DNSN 经营成果表',
       tt133b03: 'B03-DNN 现金流量表',
-      tt133b09dnn: 'B09-DNN 财务报表附注',
-      tt133b09dnnklt: 'B09-DNNKLT 财务报表附注',
-      tt133b09dnsn: 'B09-DNSN 财务报表附注',
-      tt99b09dn: 'B09-DN 财务报表附注',
-      tt99b09dnklt: 'B09-DNKLT 财务报表附注',
-      tt99b09a: 'B09a-DN 中期财务报表选择性附注',
     },
     rows: {
-      noteItem: '项目',
       reversal: '冲销',
       noDimension: '无值',
       otherVoucher: '其他凭证',

@@ -10,9 +10,7 @@ import type { Knex } from 'knex';
 import { docKey } from '../documents/registry.js';
 import type { DocumentCaller, DocumentService } from '../documents/service.js';
 import { lockEntries } from '../process/progress.js';
-import { advanceRateBookingOf } from './advance-rate.js';
 import { readCompany } from './company.js';
-import { INVOICE_SPECS } from './invoice-types.js';
 import { addDays, lastDayOfMonth } from './date-math.js';
 import {
   amountByDays,
@@ -172,14 +170,6 @@ export class DeferredBooking {
         headers.set(String(header.id), header);
     }
     const fieldnames = await activeFieldnames(tx);
-    // What each row was booked at when money paid in advance at another rate is behind it (`advance-rate.ts`): the holding
-    // account holds that, so that is what moves out of it.
-    const spec = INVOICE_SPECS.find((item) => item.type === kind.invoiceType)!;
-    const shares = new Map<string, number>();
-    for (const id of headers.keys())
-      for (const [line, share] of (await advanceRateBookingOf(tx, spec, id))
-        ?.shares ?? [])
-        shares.set(line, share);
     const found: Candidate[] = [];
     for (const row of filtered) {
       const header = headers.get(String(row.documentId));
@@ -204,8 +194,7 @@ export class DeferredBooking {
           serviceStartDate: start,
           serviceEndDate: end,
           serviceStopDate: dateText(row.serviceStopDate),
-          baseNetAmount:
-            numberOf(row.baseNetAmount) + (shares.get(String(row.id)) ?? 0),
+          baseNetAmount: numberOf(row.baseNetAmount),
           netAmount: numberOf(row.netAmount),
         },
         holding,

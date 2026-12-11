@@ -3,7 +3,6 @@ import {
   DownloadIcon,
   FileSpreadsheetIcon,
   FileUpIcon,
-  HistoryIcon,
   PencilLineIcon,
 } from 'lucide-react';
 import type { ReactElement } from 'react';
@@ -165,12 +164,6 @@ export function ExcelExportMenu({
           </DropdownMenuGroup>
         </>
       ) : null}
-      {/* The person's own history, which no other menu lists (docs/design/cai-dat-gon.md, "Menu góc phải"). */}
-      <DropdownMenuSeparator />
-      <DropdownMenuItem render={<Link to='/excel' />}>
-        <HistoryIcon />
-        {t('ownPages.excelHistory')}
-      </DropdownMenuItem>
     </>
   );
   if (asItems) return items;

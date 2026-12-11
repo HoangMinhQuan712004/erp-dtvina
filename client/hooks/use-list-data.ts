@@ -7,15 +7,9 @@ import {
   type DataChange,
   type DataScope,
 } from './use-data-changes.js';
-import { recall, remember as keep } from '#lib/remembered-answers';
 
 export interface ListDataOptions<T> {
   keepPreviousData?: boolean;
-  /**
-   * Show the last answer for this path at once when the view mounts again, while it is asked anew
-   * (`#lib/remembered-answers`). For small summaries a person comes back to, not for lists they edit.
-   */
-  remember?: boolean;
   /** A covered view keeps its data, defers reads and reads again on return. */
   active?: boolean;
   /**
@@ -133,7 +127,6 @@ export function useListData<T>(
     active = true,
     scopes,
     merge,
-    remember = false,
   } = typeof options === 'boolean' ? { keepPreviousData: options } : options;
   const api = useApiClient();
   const [revision, setRevision] = useState(0);
@@ -148,10 +141,7 @@ export function useListData<T>(
     key?: typeof key;
     data?: T;
     error?: unknown;
-  }>(() => ({
-    path,
-    data: remember ? recall<T>(api, path) : undefined,
-  }));
+  }>({ path });
   useEffect(() => {
     if (!active) return;
     const request = new AbortController();
@@ -159,7 +149,6 @@ export function useListData<T>(
     const ticket = generationRef.current;
     void startRead<T>(api, path, revision === 0, request.signal).then(
       (data) => {
-        if (remember && !request.signal.aborted) keep(api, path, data);
         if (!request.signal.aborted && ticket === generationRef.current)
           // perf-client.md C2: parts equal to what is shown keep their references (structural sharing, as React
           // Query does by default), so a re-read with unchanged rows draws no row again and an edited row draws
@@ -175,12 +164,6 @@ export function useListData<T>(
       },
       (error: unknown) => {
         if (request.signal.aborted || ticket !== generationRef.current) return;
-        if (
-          remember &&
-          error instanceof ApiClientError &&
-          [401, 403, 404].includes(error.status)
-        )
-          keep(api, path, undefined);
         setResult((old) => ({
           ...(old.path === path &&
           !(
@@ -196,7 +179,7 @@ export function useListData<T>(
       },
     );
     return () => request.abort();
-  }, [api, path, key, active, revision, remember]);
+  }, [api, path, key, active, revision]);
   const invalidate = useCallback(() => {
     // Invalidate synchronously, before React commits the next request effect.
     generationRef.current += 1;

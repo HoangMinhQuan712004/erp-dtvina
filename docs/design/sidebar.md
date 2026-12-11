@@ -3,10 +3,6 @@
 Trạng thái: **đã làm** (2026-11-20). Cách dựng ghi ở `.agents/rules/shell.md`, mục Two-tier navigation. Tài liệu này bổ sung cho `DESIGN.md`. Màu, chữ và bo góc vẫn theo
 `DESIGN.md`. Ở đây chỉ chốt cấu trúc, kích thước và hành vi của sidebar.
 
-Từ 2026-12-10, cách chia phân hệ (mười phân hệ thay cho cây route) và bảng con khi rê chuột, chạm hoặc dùng bàn phím
-theo [dieu-huong-phan-he.md](dieu-huong-phan-he.md). Khung hai tầng và thanh 56px chỉ biểu tượng ở đây giữ nguyên.
-Chỗ nào tài liệu này nói phân hệ có tooltip thì nay là bảng con; Trang chủ, Hộp thư và Tìm kiếm vẫn là tooltip.
-
 ## Mục tiêu
 
 - Đổi phân hệ bằng một thanh icon cố định. Sidebar chỉ chứa phân hệ đang mở, nên không dài thành cả cây ERP.
@@ -149,7 +145,7 @@ mỗi từ đều phải có, khớp đúng số chứng từ đứng đầu.
   5. **Tìm trong danh sách đang mở:** khi đang ở trang danh sách, có dòng "Tìm '…' trong <tên danh sách>". Dòng này
      điền `q` vào ô tìm của danh sách đó.
   6. **Xem tất cả kết quả:** dòng cuối, mở trang kết quả tìm kiếm.
-- **Thời điểm tìm:** tìm chứng từ khi đã gõ từ 2 ký tự và ngừng gõ 150ms; trang và mục "Tạo …" lọc ngay trên máy.
+- **Thời điểm tìm:** tìm chứng từ khi đã gõ từ 2 ký tự và ngừng gõ 200ms; trang và mục "Tạo …" lọc ngay trên máy.
   Đang tải thì nhóm Chứng từ hiện dòng chờ, các nhóm khác vẫn dùng được.
 - **Bàn phím:** mũi tên lên xuống để chọn, Enter để mở, Esc để đóng. Focus trở về chỗ cũ khi đóng.
 - **Thành phần:** primitive `command` của shadcn/ui, thêm bằng CLI.

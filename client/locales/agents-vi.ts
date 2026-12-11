@@ -127,7 +127,6 @@ const agentsViOverrides = {
     runner: 'Runner {{id}}',
   },
   usage: {
-    title: 'Mức sử dụng AI',
     description:
       'Agent nào đang chạy đã được sử dụng và giá của chúng ở mức giá mô hình hiện tại.',
     onlineTool: 'Trực tuyến (dịch vụ mô hình)',

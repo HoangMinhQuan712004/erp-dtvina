@@ -125,7 +125,7 @@ export const messages = {
       '还差 {{amount}}。差额为 0 才能审批：把差额冲销到扣减，或修改金额。',
     writeOff: '冲销差额',
     writeOffText: '冲销差额',
-    noWriteOffAccount: '尚未在“默认科目”中选择核销科目。',
+    noWriteOffAccount: '公司尚未选择冲销差额的账户。',
     openSettings: '打开会计设置',
   },
   deductionsTitle: '扣减',

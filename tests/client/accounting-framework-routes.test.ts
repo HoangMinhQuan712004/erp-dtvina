@@ -22,14 +22,7 @@ describe('the statement pages by accounting regime', () => {
   test('every page of a circular is in the set of that circular and the sets share nothing', () => {
     const tt99 = of('accountingTt99');
     const tt133 = of('accountingTt133');
-    // B01, B02, B03, their forms for an enterprise that is not a going concern and the six interim forms, and the two groups that
-    // hold them.
-    expect(tt99.length).toBe(14);
-    const tt99Klt = [
-      'accountingTt99B01Klt',
-      'accountingTt99B02Klt',
-      'accountingTt99B03Klt',
-    ];
+    expect(tt99.length).toBe(4);
     // B01a, B01b, B01-DNNKLT, B01-DNSN, B02, B02-DNSN, B03 and F01-DNN, and the group that holds them.
     expect(tt133.length).toBe(9);
     expect(tt133).toContain('accountingTt133F01');
@@ -43,29 +36,7 @@ describe('the statement pages by accounting regime', () => {
         'accountingTt133B02Sn',
       ].sort(),
     );
-    // The list of the notes (B09) is one page for the forms of both circulars, so neither regime hides it.
-    expect([...frameworkHiddenNames('tt99')].sort()).toEqual(
-      [...tt133, ...tt99Klt].sort(),
-    );
-    expect(
-      frameworkHiddenNames(undefined).has('accountingFinancialNotes'),
-    ).toBe(false);
-    expect(
-      [
-        ...frameworkHiddenNames('tt99', ['b01klt', 'b02klt', 'b03klt', 'b09']),
-      ].filter((name) => name.startsWith('accountingTt99')),
-    ).toEqual([
-      'accountingTt99B01',
-      'accountingTt99B02',
-      'accountingTt99B03',
-      'accountingTt99B01a',
-      'accountingTt99B02a',
-      'accountingTt99B03a',
-      'accountingTt99B01b',
-      'accountingTt99B02b',
-      'accountingTt99B03b',
-      'accountingTt99InterimReports',
-    ]);
+    expect([...frameworkHiddenNames('tt99')].sort()).toEqual([...tt133].sort());
   });
 
   test('a company under Circular 133 sees no Circular 99 page and the other way round, the shared pages stay', () => {
@@ -73,7 +44,7 @@ describe('the statement pages by accounting regime', () => {
     const hiddenFor99 = frameworkHiddenNames('tt99');
     for (const name of of('accountingTt99')) {
       expect(hiddenFor133.has(name)).toBe(true);
-      expect(hiddenFor99.has(name)).toBe(name.endsWith('Klt'));
+      expect(hiddenFor99.has(name)).toBe(false);
     }
     // The pages of the other bases (not a going concern, micro) are not in the default set, so only these stay hidden for Circular 133.
     const otherBases = new Set([

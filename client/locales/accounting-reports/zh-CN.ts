@@ -75,6 +75,7 @@ export const messages = {
       '某期间已审核的发票，按增值税税率（0 %、5 %、8 %、10 %…）分组，每组有合计行。用于核对和申报税款。',
   },
   aging: {
+    link: '账龄',
     mode: '视图',
     modeDetail: '明细',
     modeSummary: '汇总',

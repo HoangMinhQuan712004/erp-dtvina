@@ -1,16 +1,28 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronDown, ChevronRight, Folder, Search, X } from 'lucide-react';
-import { useState, type ComponentType, type ReactElement } from 'react';
-import { Link, useLocation } from 'react-router';
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Folder,
+  Inbox,
+  X,
+} from 'lucide-react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { Link } from 'react-router';
 import { capCount } from '#extensions/nocobase-inbox/use-inbox-data';
 
-import { useCommandPalette } from '#components/command-palette';
 import { IconTile } from '#components/icon-tile';
 import { Button } from '#components/ui/button';
 import { SidebarContent, useSidebar } from '#components/ui/sidebar';
-import { toneVariables, type Tone } from '#components/tone';
-import { routeTone } from '#lib/module-tone';
-import { cn } from 'cn';
+import type { Tone } from '#components/tone';
+import { routeTone, SHELL_PAGE_TONES } from '#lib/module-tone';
 
 import {
   routeKey,
@@ -26,16 +38,18 @@ import { NavigationMenu, type NavigationBadges } from './navigation-menu.js';
 type Icon = ComponentType<{ readonly className?: string }>;
 
 /**
- * Application change (phone navigation, docs/design/quy-hoach-erp.md màn 10, .agents/rules/shell.md#phone-navigation):
- * below 768px the shell has no rail. The sheet slides up from the bottom with:
+ * Application change (phone navigation, docs/design/sidebar.md "Điện thoại: hai tầng", .agents/rules/shell.md#phone-
+ * navigation): below 768px the shell has no rail, and the sheet used to list every page of every module in one column.
+ * It now has the desktop's two tiers.
  *
- * - a row of the subsystems, one tap to change which column shows, without navigating;
- * - a row with search, the inbox, the top-level pages (Home) and System settings;
- * - the column of the subsystem shown, the list the desktop's module sidebar shows, under the same headings.
- *   Choosing a page closes the sheet (`NavigationMenu` closes the phone's sheet on navigation).
+ * - Tier 1: the top-level pages (Home) and the inbox as links, then every module, System settings first, each a row
+ *   that drills in without navigating.
+ * - Tier 2: one module's pages, the list the desktop's module sidebar shows, under a back button and the module's
+ *   title. Choosing a page closes the sheet (`NavigationMenu` closes the phone's sheet on navigation).
  *
- * The sheet unmounts while closed, so every opening starts on the module holding the page on screen, or on the first.
- * Nothing here has a tooltip: a finger cannot hover.
+ * The sheet unmounts while closed, so every opening starts on the module holding the page on screen, or on tier 1
+ * outside every module. Escape closes the whole sheet. Nothing here has a tooltip: a finger cannot hover, and the brand
+ * mark's tooltip used to pop up over the sheet as it opened.
  */
 export function PhoneNavigation({
   model,
@@ -50,158 +64,240 @@ export function PhoneNavigation({
     readonly active: boolean;
     readonly unread: number;
   };
-  /** The accessible name of the two rows above the column. */
+  /** The accessible name of tier 1's list. */
   readonly label: string;
+}): ReactElement {
+  const [open, setOpen] = useState<string | undefined>(model.current);
+  // Where focus goes after a change of tier: tier 2's back button, or the tier-1 row of the module just left.
+  const [focus, setFocus] = useState<string | undefined>(undefined);
+  // A module that left the navigation while open (a permission change) shows tier 1 instead.
+  const module = model.modules.find((entry) => entry.key === open);
+  return module ? (
+    <ModuleTier
+      key={module.key}
+      module={module}
+      inbox={inbox}
+      focusBack={focus === 'back'}
+      onBack={() => {
+        setFocus(module.key);
+        setOpen(undefined);
+      }}
+    />
+  ) : (
+    <RootTier
+      model={model}
+      inbox={inbox}
+      label={label}
+      focusRow={focus}
+      onOpenModule={(key) => {
+        setFocus('back');
+        setOpen(key);
+      }}
+    />
+  );
+}
+
+/** Tier 1: the top-level pages and the inbox, then every module the viewer may open. */
+function RootTier({
+  model,
+  inbox,
+  label,
+  focusRow,
+  onOpenModule,
+}: {
+  readonly model: PhoneNavigationModel;
+  readonly inbox?: {
+    readonly path: string;
+    readonly active: boolean;
+    readonly unread: number;
+  };
+  readonly label: string;
+  readonly focusRow: string | undefined;
+  readonly onOpenModule: (key: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const { setOpenMobile } = useSidebar();
-  const search = useCommandPalette();
-  // Every module but System settings is a tile of the top row.
-  const tiles = model.modules.filter((module) => !module.settings);
-  const settings = model.modules.find((module) => module.settings);
-  const [open, setOpen] = useState<string | undefined>(model.current);
-  // A module that left the navigation while open (a permission change) shows the first instead.
-  const shown =
-    model.modules.find((module) => module.key === open) ?? tiles[0] ?? settings;
+  const listRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!focusRow) return;
+    listRef.current
+      ?.querySelector<HTMLElement>(
+        `[data-module-key="${CSS.escape(focusRow)}"]`,
+      )
+      ?.focus();
+  }, [focusRow]);
   const unread = inbox?.unread ?? 0;
   const unreadText = capCount(unread);
   const close = () => setOpenMobile(false);
-  const badges: NavigationBadges = inbox ? { [inbox.name]: inbox.unread } : {};
   return (
-    <div
-      data-slot='phone-navigation'
-      data-module-key={shown?.key}
-      className='flex h-full w-full flex-col'
-    >
-      <div className='relative flex h-11 shrink-0 items-center justify-center'>
-        <h2 className='sr-only'>
+    <div data-slot='phone-navigation' data-tier='root' className={TIER}>
+      <TierHeader>
+        <h2 className='min-w-0 flex-1 px-2 text-[17px] leading-6 font-semibold'>
           {t('navigation.phoneTitle', { defaultValue: 'Navigation' })}
         </h2>
-        <span aria-hidden className='h-1 w-10 rounded-full bg-sidebar-border' />
-        <Button
-          data-navigation-close
-          aria-label={t('navigation.close', {
-            defaultValue: 'Close navigation',
-          })}
-          className='absolute top-0 right-1 size-11 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
-          onClick={close}
-          size='icon'
-          variant='ghost'
-        >
-          <X />
-        </Button>
-      </div>
-      <nav aria-label={label} className='shrink-0'>
-        <ul className='flex gap-1 overflow-x-auto border-b border-sidebar-border px-2 pb-2'>
-          {tiles.map((module) => (
-            <ModuleTile
-              key={module.key}
-              module={module}
-              shown={module === shown}
-              onShow={() => setOpen(module.key)}
-            />
-          ))}
-        </ul>
-        <div className='flex items-center gap-1 border-b border-sidebar-border px-2'>
-          <div className='min-w-0 flex-1'>
-            {search ? (
-              <button
-                type='button'
-                className={cn(SHORTCUT, 'w-full justify-start')}
-                onClick={() => {
-                  close();
-                  search.open();
-                }}
-              >
-                <Search aria-hidden className='size-4 shrink-0' />
-                <span className='truncate'>{t('search.open')}</span>
-              </button>
-            ) : null}
-          </div>
-          {inbox ? (
-            <Link
-              to={inbox.path}
-              aria-current={inbox.active ? 'page' : undefined}
-              aria-label={
-                unread > 0
-                  ? t('navigation.inboxUnread', {
-                      total: unreadText,
-                      defaultValue: `Inbox, ${unreadText} unread`,
-                    })
-                  : undefined
-              }
-              className={SHORTCUT}
-              onClick={close}
-            >
-              {t('navigation.inbox', { defaultValue: 'Inbox' })}
-              {unread > 0 ? (
-                <span
-                  aria-hidden
-                  className='rounded-full bg-primary px-1.5 text-xs leading-5 font-semibold text-primary-foreground tabular-nums'
+      </TierHeader>
+      <SidebarContent className='px-3 pb-4'>
+        <nav ref={listRef} aria-label={label}>
+          <ul className={LIST}>
+            {model.pages.map((item) => (
+              <PageRow
+                key={routeKey(item.route)}
+                item={item}
+                selectedKey={model.selectedKey}
+                onNavigate={close}
+              />
+            ))}
+            {inbox ? (
+              <li>
+                <Link
+                  to={inbox.path}
+                  aria-current={inbox.active ? 'page' : undefined}
+                  aria-label={
+                    unread > 0
+                      ? t('navigation.inboxUnread', {
+                          total: unreadText,
+                          defaultValue: `Inbox, ${unreadText} unread`,
+                        })
+                      : undefined
+                  }
+                  data-active={inbox.active || undefined}
+                  className={ROW}
+                  onClick={close}
                 >
-                  {unreadText}
-                </span>
-              ) : null}
-            </Link>
+                  <IconTile icon={Inbox} tone={SHELL_PAGE_TONES.inbox} />
+                  <span className={ROW_LABEL}>
+                    {t('navigation.inbox', { defaultValue: 'Inbox' })}
+                  </span>
+                  {unread > 0 ? (
+                    <span
+                      aria-hidden
+                      className='shrink-0 rounded-full bg-primary px-1.5 text-xs leading-5 font-semibold text-primary-foreground tabular-nums'
+                    >
+                      {unreadText}
+                    </span>
+                  ) : null}
+                </Link>
+              </li>
+            ) : null}
+          </ul>
+          {model.modules.length > 0 ? (
+            <section aria-labelledby='phone-navigation-modules'>
+              <h3
+                id='phone-navigation-modules'
+                className='mt-3 mb-1 px-2 text-xs leading-5 font-medium text-sidebar-foreground/60'
+              >
+                {t('navigation.modules', { defaultValue: 'Modules' })}
+              </h3>
+              <ul className={LIST}>
+                {model.modules.map((module) => (
+                  <ModuleRow
+                    key={module.key}
+                    module={module}
+                    current={module.key === model.current}
+                    onOpen={() => onOpenModule(module.key)}
+                  />
+                ))}
+              </ul>
+            </section>
           ) : null}
-          {model.pages.map((item) => (
-            <PageShortcut
-              key={routeKey(item.route)}
-              item={item}
-              selectedKey={model.selectedKey}
-              onNavigate={close}
-            />
-          ))}
-          {settings ? (
-            <SettingsShortcut
-              module={settings}
-              shown={settings === shown}
-              onShow={() => setOpen(settings.key)}
-            />
-          ) : null}
-        </div>
-      </nav>
-      {shown ? <ModuleColumn module={shown} badges={badges} /> : null}
+        </nav>
+      </SidebarContent>
     </div>
   );
 }
 
-/** One subsystem of the top row: its icon over its name, in its tone while its column shows. */
-function ModuleTile({
+/** Tier 2: one module's pages under a back button and the module's title. */
+function ModuleTier({
   module,
-  shown,
-  onShow,
+  inbox,
+  focusBack,
+  onBack,
 }: {
   readonly module: PhoneModule;
-  readonly shown: boolean;
-  readonly onShow: () => void;
+  readonly inbox?: { readonly name: string; readonly unread: number };
+  /** Drilled in from tier 1, so focus follows to the back button. */
+  readonly focusBack: boolean;
+  readonly onBack: () => void;
 }): ReactElement {
+  const { t } = useTranslation();
   const title = useItemTitle(module.item);
-  const Icon = module.item.route.navigation?.icon ?? Folder;
+  const backRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (focusBack) backRef.current?.focus();
+  }, [focusBack]);
+  const badges: NavigationBadges = inbox ? { [inbox.name]: inbox.unread } : {};
   return (
-    <li className='min-w-16 flex-1'>
-      <button
-        type='button'
-        data-module-key={module.key}
-        aria-pressed={shown}
-        style={shown ? toneVariables(routeTone(module.item.route)) : undefined}
-        className={cn(
-          'flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-lg px-1 text-xs leading-4 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-          shown
-            ? 'bg-(--tone-current-surface) font-semibold text-(--tone-current-foreground)'
-            : 'text-muted-foreground',
-        )}
-        onClick={onShow}
+    <div
+      data-slot='phone-navigation'
+      data-tier='module'
+      data-module-key={module.key}
+      // Application change (owner, 2026-11-22): a module's menu appears at once, without sliding in, as on the desktop.
+      className={TIER}
+    >
+      <TierHeader>
+        <Button
+          ref={backRef}
+          variant='ghost'
+          aria-label={t('navigation.backToModules', {
+            defaultValue: 'Back to all modules',
+          })}
+          className='h-11 gap-1 pr-3 pl-1.5 text-[15px] font-medium text-sidebar-foreground hover:bg-sidebar-accent'
+          onClick={onBack}
+        >
+          <ChevronLeft aria-hidden className='size-5' />
+          {t('navigation.modules', { defaultValue: 'Modules' })}
+        </Button>
+        <span className='flex-1' />
+      </TierHeader>
+      <div className='flex shrink-0 items-center gap-3 px-4 pt-1 pb-3'>
+        <IconTile
+          icon={module.item.route.navigation?.icon ?? Folder}
+          tone={routeTone(module.item.route)}
+        />
+        <h2 className='min-w-0 flex-1 text-[17px] leading-6 font-semibold break-words'>
+          {title}
+        </h2>
+      </div>
+      <SidebarContent className='app-navigation'>
+        <NavigationMenu
+          items={module.entries}
+          label={title}
+          selectedKey={module.selectedKey}
+          sections={module.sections}
+          badges={badges}
+        />
+      </SidebarContent>
+    </div>
+  );
+}
+
+/** The sheet's top row: the tier's own controls on the left, the close button on the right. */
+function TierHeader({
+  children,
+}: {
+  readonly children: ReactNode;
+}): ReactElement {
+  const { t } = useTranslation();
+  const { setOpenMobile } = useSidebar();
+  return (
+    <div className='flex h-14 shrink-0 items-center gap-2 px-2'>
+      {children}
+      <Button
+        data-navigation-close
+        aria-label={t('navigation.close', { defaultValue: 'Close navigation' })}
+        className='size-11 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
+        onClick={() => setOpenMobile(false)}
+        size='icon'
+        variant='ghost'
       >
-        <Icon aria-hidden className='size-5' />
-        <span className='max-w-full truncate'>{title}</span>
-      </button>
-    </li>
+        <X />
+      </Button>
+    </div>
   );
 }
 
 /** A top-level page (Home): a link, marked while it is the page on screen. */
-function PageShortcut({
+function PageRow({
   item,
   selectedKey,
   onNavigate,
@@ -213,81 +309,58 @@ function PageShortcut({
   const title = useItemTitle(item);
   const target = railTarget(item);
   if (!target) return null;
+  const selected = routeKey(target) === selectedKey;
   return (
-    <Link
-      to={target.path}
-      aria-current={routeKey(target) === selectedKey ? 'page' : undefined}
-      className={SHORTCUT}
-      onClick={onNavigate}
-    >
-      {title}
-    </Link>
+    <li>
+      <Link
+        to={target.path}
+        aria-current={selected ? 'page' : undefined}
+        data-active={selected || undefined}
+        className={ROW}
+        onClick={onNavigate}
+      >
+        <IconTile
+          icon={item.route.navigation?.icon ?? Folder}
+          tone={routeTone(item.route)}
+        />
+        <span className={ROW_LABEL}>{title}</span>
+      </Link>
+    </li>
   );
 }
 
-/** System settings: shows its column in place of a subsystem's. */
-function SettingsShortcut({
+/** A module: a button that opens its tier 2, marked while the page on screen belongs to it. */
+function ModuleRow({
   module,
-  shown,
-  onShow,
+  current,
+  onOpen,
 }: {
   readonly module: PhoneModule;
-  readonly shown: boolean;
-  readonly onShow: () => void;
+  readonly current: boolean;
+  readonly onOpen: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <button
-      type='button'
-      data-module-key={module.key}
-      aria-pressed={shown}
-      className={SHORTCUT}
-      onClick={onShow}
-    >
-      {/* The full name would leave the search entry no room. */}
-      {t('moduleMap.settingsShort')}
-    </button>
-  );
-}
-
-/** The pages of the module shown. */
-function ModuleColumn({
-  module,
-  badges,
-}: {
-  readonly module: PhoneModule;
-  readonly badges: NavigationBadges;
-}): ReactElement {
-  const { pathname } = useLocation();
-  const atHome = pathname === module.item.route.path;
   const title = useItemTitle(module.item);
-  const { setOpenMobile } = useSidebar();
   return (
-    <SidebarContent key={module.key} className='app-navigation pt-1'>
-      <NavigationMenu
-        items={module.entries}
-        label={title}
-        selectedKey={module.selectedKey}
-        badges={badges}
-        lead={
-          // System settings has a page of its own, which its name leads to; a subsystem lists it as "Tổng quan".
-          module.settings ? (
-            <Link
-              to={module.item.route.path}
-              aria-current={atHome ? 'page' : undefined}
-              className='mx-2 mb-1 flex min-h-11 items-center justify-between gap-2 rounded-md px-2 text-sm font-semibold outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current=page]:bg-sidebar-primary aria-[current=page]:text-sidebar-primary-foreground'
-              onClick={() => setOpenMobile(false)}
-            >
-              <span className='truncate'>{title}</span>
-              <ChevronRight
-                aria-hidden
-                className='size-4 shrink-0 opacity-60'
-              />
-            </Link>
-          ) : null
-        }
-      />
-    </SidebarContent>
+    <li>
+      <button
+        type='button'
+        data-module-key={module.key}
+        aria-current={current ? 'true' : undefined}
+        data-active={current || undefined}
+        className={ROW}
+        onClick={onOpen}
+      >
+        <IconTile
+          icon={module.item.route.navigation?.icon ?? Folder}
+          tone={routeTone(module.item.route)}
+        />
+        <span className={ROW_LABEL}>{title}</span>
+        <ChevronRight
+          aria-hidden
+          className='size-4 shrink-0 text-muted-foreground'
+        />
+      </button>
+    </li>
   );
 }
 
@@ -346,9 +419,13 @@ export function PhoneNavigationButton({
   );
 }
 
-// The second row's entries: at least 44px whatever the pointer.
-const SHORTCUT =
-  'inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-1.5 text-sm whitespace-nowrap text-muted-foreground outline-none hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current=page]:font-semibold aria-[current=page]:text-sidebar-foreground aria-pressed:font-semibold aria-pressed:text-sidebar-foreground';
+// Tier-1 rows: at least 44px whatever the pointer, a 32px tone tile, the label wrapping rather than cut, the row on
+// screen marked as the second tier marks its entry (white cell, hairline, weight 600).
+const TIER = 'flex h-full w-full flex-col';
+const LIST = 'flex flex-col gap-0.5';
+const ROW =
+  'flex min-h-11 w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-[15px] leading-5 text-sidebar-foreground transition-colors outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring data-active:bg-sidebar-primary data-active:font-semibold data-active:text-sidebar-primary-foreground data-active:shadow-[inset_0_0_0_1px_var(--sidebar-border)]';
+const ROW_LABEL = 'min-w-0 flex-1 break-words';
 
 function useItemTitle(item: RouteNavigationItem): string {
   const { t } = useTranslation(item.route.packageName);

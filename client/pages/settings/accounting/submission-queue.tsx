@@ -25,7 +25,7 @@ import {
 } from '#components/ui/select';
 import { Skeleton } from '#components/ui/skeleton';
 
-import { SettingsModulePage } from '../settings-module-page.js';
+import { AccountingSettingsPage } from './frame.js';
 
 const PAGE = 50;
 const ALL = '__all__';
@@ -56,7 +56,7 @@ const stamp = (value: string | null): string => {
 };
 
 /**
- * Hàng đợi duyệt phiếu, a page no menu lists (opened from a notice, a waiting document or Ctrl+K) (Frappe's Submission Queue list, `core/doctype/submission_queue`): the background
+ * System settings › Kế toán › Hàng đợi duyệt phiếu (Frappe's Submission Queue list, `core/doctype/submission_queue`): the background
  * submits and cancels, newest first, filtered by document type, number (a prefix) and state. The banner of a document links here
  * with `refType` and `refId` ("All submissions"). A request opens in a drawer over the list. A person sees their own; the
  * manager of the accounting settings sees every one.
@@ -142,13 +142,11 @@ export default function SubmissionQueuePage(): ReactElement {
     return found ? t(found.title) : key;
   };
   return (
-    <SettingsModulePage
-      layout='form'
-      ownPage
-      title={t('moduleMap.entries.submissionQueue')}
-      description={t('accounting.submissionQueue.intro')}
-    >
+    <AccountingSettingsPage>
       <div className='flex flex-col gap-4' data-slot='submission-queue-page'>
+        <p className='max-w-prose text-sm text-muted-foreground'>
+          {t('accounting.submissionQueue.intro')}
+        </p>
         <div
           className='flex flex-wrap items-end gap-3'
           data-slot='submission-queue-filters'
@@ -321,6 +319,6 @@ export default function SubmissionQueuePage(): ReactElement {
         ) : null}
       </div>
       <Outlet />
-    </SettingsModulePage>
+    </AccountingSettingsPage>
   );
 }

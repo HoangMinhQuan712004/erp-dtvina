@@ -36,7 +36,6 @@ import { cn } from 'cn';
 
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { useSettingsData } from '../hooks.js';
-import { SettingsModulePage } from '../settings-module-page.js';
 import { useRoles, useTitle } from '../permissions/data.js';
 import { DateField, RoleField } from './form.js';
 import { FormFrame } from './form-frame.js';
@@ -51,6 +50,8 @@ import {
   type MonthCell,
   type MonthState,
 } from './closing-model.js';
+import { AccountingSettingsPage } from './frame.js';
+import { useClosingTabHints } from './closing-hint.js';
 import { asText, useAccountingForm } from './use-form.js';
 
 interface AuditRow {
@@ -301,15 +302,11 @@ export default function AccountingClosingPage(): ReactElement {
       : `${dayFormat.format(date)} ${t('accounting.closing.recent.at')} ${timeFormat.format(date)}`;
   };
 
+  const hints = useClosingTabHints(saved);
   const fiscalPath = links.listPath('fiscalYear');
 
   return (
-    <SettingsModulePage
-      layout='form'
-      ownPage
-      title={t('accounting.closing.tab')}
-      description={t('ownPages.closing')}
-    >
+    <AccountingSettingsPage tabHints={hints ?? {}}>
       <FormFrame
         form={form}
         confirm={confirm}
@@ -624,7 +621,7 @@ export default function AccountingClosingPage(): ReactElement {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </SettingsModulePage>
+    </AccountingSettingsPage>
   );
 }
 

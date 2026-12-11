@@ -229,24 +229,7 @@ export function vatBody(input: {
 /** Whether a warning of the server is the 8 % reminder or the other kinds the screen words one by one. */
 export const WARNING_KEYS: Readonly<Record<string, string>> = {
   ACCOUNTING_VAT_RETURN_RATE_8: 'rate8',
-  ACCOUNTING_VAT_RETURN_IMPORT_UNPAID: 'importUnpaid',
 };
-
-/**
- * The list behind the "import VAT not paid" warning: the approved import invoices up to the end of the period that have no
- * payment date.
- */
-export function unpaidImportsPath(to: string): string {
-  const filter = [
-    { field: 'status', op: 'in', value: ['approved'] },
-    { field: 'isImport', op: 'eq', value: true },
-    { field: 'isReturn', op: 'eq', value: false },
-    { field: 'items.importVatAmount', op: 'gt', value: '0' },
-    { field: 'importVatPaidDate', op: 'empty' },
-    ...(to ? [{ field: 'postingDate', op: 'lte', value: to }] : []),
-  ];
-  return `/purchasing/purchase-invoices?${new URLSearchParams({ filter: JSON.stringify(filter) })}`;
-}
 
 /** What the person typed that the form's rule refuses, to say it at the cell before the server does. */
 export function entryProblem(

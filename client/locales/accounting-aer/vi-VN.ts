@@ -31,7 +31,7 @@ export const notices = {
 };
 
 export const autoEmail = {
-  tab: 'Gửi báo cáo qua email',
+  tab: 'Email báo cáo',
   setup: 'Thiết lập email tự động',
   kind: 'Báo cáo gửi email',
   new: 'Báo cáo gửi email mới',
@@ -107,8 +107,8 @@ export const autoEmail = {
     generalLedger: 'Sổ cái chi tiết',
     partyLedger: 'Sổ chi tiết công nợ',
     trialBalance: 'Bảng cân đối số phát sinh',
-    agingDetail: 'Công nợ chi tiết',
-    agingSummary: 'Công nợ tổng hợp',
+    agingDetail: 'Công nợ theo tuổi nợ (chi tiết)',
+    agingSummary: 'Công nợ theo tuổi nợ (tổng hợp)',
     taxStatement: 'Bảng kê thuế',
     ledgerCheck: 'Kiểm tra sổ cái',
     balanceSheet: 'Bảng cân đối kế toán',

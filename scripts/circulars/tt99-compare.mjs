@@ -23,23 +23,8 @@
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import { register } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-// A template module that builds on another imports it as `./x.js` (the TypeScript convention); Node strips types but does not map
-// the extension, so this hook does.
-register(
-  `data:text/javascript,${encodeURIComponent(`export async function resolve(specifier, context, next) {
-    try {
-      return await next(specifier, context);
-    } catch (error) {
-      if (specifier.startsWith('.') && specifier.endsWith('.js'))
-        return next(specifier.slice(0, -3) + '.ts', context);
-      throw error;
-    }
-  }`)}`,
-);
 
 const ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -54,9 +39,6 @@ const PROFILES = {
     chart: 'vn_tt99_2025',
     templatesModule: 'tt99-templates.ts',
     templatesExport: 'TT99_TEMPLATES',
-    // B01-DNKLT, of an enterprise that is not a going concern; B02-DNKLT and B03-DNKLT run the templates of B02-DN and B03-DN
-    extraTemplatesModule: 'tt99-sets-templates.ts',
-    extraTemplatesExport: 'TT99_SET_TEMPLATES',
     categoriesModule: 'tt99-categories.ts',
     categoriesExport: 'TT99_CATEGORIES',
     categoryPrefix: /^TT99-/u,
@@ -70,7 +52,6 @@ const PROFILES = {
       { key: 'B02', file: 'b02-dn.json', label: 'B02-DN' },
       { key: 'B03I', file: 'b03-dn-indirect.json', label: 'B03-DN gián tiếp' },
       { key: 'B03D', file: 'b03-dn-direct.json', label: 'B03-DN trực tiếp' },
-      { key: 'B01KLT', file: 'b01-dnklt.json', label: 'B01-DNKLT' },
     ],
     print: [
       { file: 'b01-dn.docx', fx: 'b01-dn.json', label: 'mẫu in B01-DN' },
@@ -84,73 +65,6 @@ const PROFILES = {
         file: 'b03-dn-gian-tiep.docx',
         fx: 'b03-dn-indirect.json',
         label: 'mẫu in B03-DN gián tiếp',
-      },
-      {
-        file: 'b01-tt99-dnklt.docx',
-        fx: 'b01-dnklt.json',
-        label: 'mẫu in B01-DNKLT',
-      },
-      // Điều 24 khoản 3: B02-DNKLT and B03-DNKLT are the layouts of B02-DN and B03-DN under their own form numbers.
-      {
-        file: 'b02-tt99-dnklt.docx',
-        fx: 'b02-dn.json',
-        formLine: 'Mẫu số B 02 – DNKLT',
-        label: 'mẫu in B02-DNKLT',
-      },
-      {
-        file: 'b03-tt99-dnklt-truc-tiep.docx',
-        fx: 'b03-dn-direct.json',
-        formLine: 'Mẫu số B 03 – DNKLT',
-        label: 'mẫu in B03-DNKLT trực tiếp',
-      },
-      {
-        file: 'b03-tt99-dnklt-gian-tiep.docx',
-        fx: 'b03-dn-indirect.json',
-        formLine: 'Mẫu số B 03 – DNKLT',
-        label: 'mẫu in B03-DNKLT gián tiếp',
-      },
-      {
-        file: 'b01a-tt99.docx',
-        fx: 'b01a-dn.json',
-        // The circular prints "..." for the lines of a full interim form: they are those of the annual form.
-        rowsFrom: 'b01-dn.json',
-        label: 'mẫu in B01a-DN',
-      },
-      {
-        file: 'b02a-tt99.docx',
-        fx: 'b02a-dn.json',
-        // The circular prints "..." for the lines of a full interim form: they are those of the annual form.
-        rowsFrom: 'b02-dn.json',
-        label: 'mẫu in B02a-DN',
-      },
-      {
-        file: 'b03a-tt99-truc-tiep.docx',
-        fx: 'b03a-dn-direct.json',
-        // The circular prints "..." for the lines of a full interim form: they are those of the annual form.
-        rowsFrom: 'b03-dn-direct.json',
-        label: 'mẫu in B03a-DN trực tiếp',
-      },
-      {
-        file: 'b03a-tt99-gian-tiep.docx',
-        fx: 'b03a-dn-indirect.json',
-        // The circular prints "..." for the lines of a full interim form: they are those of the annual form.
-        rowsFrom: 'b03-dn-indirect.json',
-        label: 'mẫu in B03a-DN gián tiếp',
-      },
-      {
-        file: 'b01b-tt99.docx',
-        fx: 'b01b-dn.json',
-        label: 'mẫu in B01b-DN',
-      },
-      {
-        file: 'b02b-tt99.docx',
-        fx: 'b02b-dn.json',
-        label: 'mẫu in B02b-DN',
-      },
-      {
-        file: 'b03b-tt99.docx',
-        fx: 'b03b-dn.json',
-        label: 'mẫu in B03b-DN',
       },
     ],
     forms: { '01-TT': 'phieu-thu-01-tt.docx', '02-TT': 'phieu-chi-02-tt.docx' },
@@ -930,8 +844,6 @@ const PRINT = PROFILE.print;
 for (const p of PRINT) {
   const S = p.label;
   const fx = fixture(p.fx);
-  if (p.formLine) fx.formLine = p.formLine;
-  if (p.rowsFrom) fx.rows = fixture(p.rowsFrom).rows;
   // Circular 133 fixtures keep the page furniture under `layout` (and F01-DNN's signature at the top); give them the shape the checks read.
   if (fx.layout) {
     fx.dateLine ??= fx.layout.periodLine;
@@ -970,8 +882,7 @@ for (const p of PRINT) {
       lines.find((l) => /Thông tư/u.test(l)) ?? '(không có)',
     );
   if (!has(fx.title)) add(S, 'thiếu', 'tiêu đề', fx.title);
-  // A subtitle of two lines is printed as two paragraphs.
-  if (fx.subtitle && !fx.subtitle.split('\n').every(hasLoose))
+  if (fx.subtitle && !hasLoose(fx.subtitle))
     add(
       S,
       'thiếu/sai',
@@ -1008,13 +919,6 @@ for (const p of PRINT) {
       if (!lines.some((l) => l === hint))
         add(S, 'thiếu', 'dòng dưới chữ ký', hint);
   }
-  // A heading over some of the columns; the quarter's number is filled in where the form has dots.
-  for (const group of fx.columnGroups ?? [])
-    if (
-      group.label &&
-      !hasLoose(group.label.replace(/^Quý\.+$/u, 'Quý {d.period.quarterText}'))
-    )
-      add(S, 'thiếu/sai', 'tiêu đề nhóm cột', group.label);
   const dateRoot = fx.dateLine.replace(/\s*\.+.*$/u, '').trim();
   if (
     !lines.some(
@@ -1047,9 +951,7 @@ for (const p of PRINT) {
       add(S, 'thiếu/sai', 'tiêu đề cột', col);
   if (
     !heads &&
-    !lines.some((l) =>
-      /\{d\.period\.curLabel\}|Số cuối năm|Số cuối quý|Năm nay/u.test(l),
-    )
+    !lines.some((l) => /\{d\.period\.curLabel\}|Số cuối năm|Năm nay/u.test(l))
   )
     add(S, 'thiếu', 'cột kỳ này', fx.columns[3]);
   // extra header lines
@@ -1217,34 +1119,6 @@ add(
   String(TT99_CATEGORIES.length),
   'nhóm nội bộ, không phải nội dung thông tư; chỉ đối chiếu qua cách chúng cộng ra mã số (mục "lấy số")',
 );
-
-// ------------------------------------------------------------------ the notes (B09) of both circulars
-// The Thuyết minh forms are generated from the fixtures (`scripts/circulars/tt133_gen_notes.py`, `tt99_gen_notes.py`) and their figures come
-// from a registry of sources (`server/accounting/notes/b09-*-sources.ts`); `note-sources-report.ts` compares both with the fixtures (it runs
-// under `tsx`) for the circular named by `CIRCULAR_PROFILE`.
-if (!process.env.CIRCULAR_FIXTURES) {
-  const raw = execFileSync(
-    'npx',
-    [
-      '--no-install',
-      'tsx',
-      path.join(ROOT, 'scripts/circulars/note-sources-report.ts'),
-    ],
-    { cwd: ROOT, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 },
-  );
-  for (const f of JSON.parse(raw.slice(raw.indexOf('[')))) {
-    add(
-      `thuyết minh ${f.form}`,
-      `thuyết minh: ${f.kind}`,
-      f.key,
-      f.circular,
-      f.erp2,
-      f.kind === 'dòng bảng chưa có nguồn số'
-        ? 'cần một mục trong registry nguồn của mẫu (số tự lấy hoặc nhập tay kèm lý do)'
-        : undefined,
-    );
-  }
-}
 
 // ------------------------------------------------------------------ verdicts of the signals
 const UNSETTLED = new Set([

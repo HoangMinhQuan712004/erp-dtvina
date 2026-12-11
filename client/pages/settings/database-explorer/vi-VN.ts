@@ -1,5 +1,5 @@
 export default {
-  title: 'Cơ sở dữ liệu',
+  title: 'Trình duyệt cơ sở dữ liệu',
   description: 'Xem các kết nối cơ sở dữ liệu, bảng và trường của ứng dụng.',
   connection: 'Kết nối',
   chooseConnection: 'Chọn kết nối',

@@ -2,10 +2,7 @@ import type {
   AppClientRegisteredRoute,
   AppClientRouteComponentModule,
 } from '@nocobase/app-client/plugins';
-import { useEffect } from 'react';
-import { matchPath, useHref } from 'react-router';
-
-import { matchRouteTree } from './route-navigation.js';
+import { matchPath } from 'react-router';
 
 type RouteLoader = NonNullable<AppClientRegisteredRoute['componentLoader']>;
 
@@ -58,38 +55,4 @@ export function prefetchRouteModules(
   for (const route of routes)
     if (route.children?.length)
       prefetchRouteModules(route.children, pathname, [...ancestors, route]);
-}
-
-/**
- * Application change (.agents/rules/performance.md, browser item 15): resting on, touching or focusing a link starts
- * loading that page's modules, so the click does not wait for them. Matching the address here also leaves it
- * remembered for the click (`matchRouteTree`). Like `prefetchRouteModules`, it decides nothing about access.
- */
-export function useLinkPrefetch(
-  routes: readonly AppClientRegisteredRoute[],
-  enabled: boolean,
-): void {
-  const base = useHref('/').replace(/\/$/u, '');
-  useEffect(() => {
-    if (!enabled) return;
-    const asked = new Set<string>();
-    const warm = (event: Event) => {
-      const link = (event.target as Element | null)?.closest?.('a[href]');
-      if (!(link instanceof HTMLAnchorElement)) return;
-      if (link.origin !== window.location.origin) return;
-      const { pathname } = link;
-      if (base && pathname !== base && !pathname.startsWith(`${base}/`)) return;
-      const address = pathname.slice(base.length).replace(/\/+$/u, '') || '/';
-      if (asked.has(address)) return;
-      asked.add(address);
-      for (const { route } of matchRouteTree(routes, address) ?? [])
-        if (route.componentLoader) void loadRouteModule(route.componentLoader);
-    };
-    document.addEventListener('pointerover', warm, { passive: true });
-    document.addEventListener('focusin', warm);
-    return () => {
-      document.removeEventListener('pointerover', warm);
-      document.removeEventListener('focusin', warm);
-    };
-  }, [routes, enabled, base]);
 }

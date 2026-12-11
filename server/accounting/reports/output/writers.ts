@@ -83,10 +83,8 @@ export async function writeSheet(
   const columns = visibleColumns(source, options);
   const filters = filtersOf(options);
   const headerRow = filters.length ? filters.length + 2 : 1;
-  // A streaming sheet takes its views when it is added (`writeXlsx`); only a sheet built in memory sets them here, under
-  // whatever already stands above the table.
-  if (!stream)
-    sheet.views = [{ state: 'frozen', ySplit: sheet.rowCount + headerRow }];
+  // A streaming sheet takes its views when it is added (`writeXlsx`); only a sheet built in memory sets them here.
+  if (!stream) sheet.views = [{ state: 'frozen', ySplit: headerRow }];
   sheet.columns = columns.map((column) => ({
     key: column.key,
     width: widthOf(column),
@@ -162,41 +160,6 @@ export async function writeXlsx(
     views: [{ state: 'frozen', ySplit: filters.length ? filters.length + 2 : 1 }],
   });
   return writeSheet(sheet, source, options, tick);
-}
-
-/** A streaming sheet takes no picture, so a file with the company's logo is built in memory, up to this many lines. */
-export const LOGO_XLSX_ROWS_MAX = 20_000;
-
-/** The Excel file with the logo above the table; nothing when the report is too long to build in memory. */
-export async function buildLogoXlsx(
-  source: OutSource,
-  options: OutOptions,
-  tick: (rows: number) => Promise<void>,
-): Promise<{ bytes: Uint8Array; rows: number } | undefined> {
-  if (!source.logo) return undefined;
-  const workbook = new ExcelJS.Workbook();
-  const sheet = workbook.addWorksheet(sheetName(source.title));
-  addLetterImage(workbook, sheet, source.logo);
-  let seen = 0;
-  const guarded: OutSource = {
-    ...source,
-    async *rows() {
-      for await (const row of source.rows()) {
-        seen += 1;
-        if (seen > LOGO_XLSX_ROWS_MAX)
-          throw new PrintTooLarge(LOGO_XLSX_ROWS_MAX);
-        yield row;
-      }
-    },
-  };
-  try {
-    const rows = await writeSheet(sheet, guarded, options, tick, false);
-    const buffer = await workbook.xlsx.writeBuffer();
-    return { bytes: new Uint8Array(buffer), rows };
-  } catch (error) {
-    if (error instanceof PrintTooLarge) return undefined;
-    throw error;
-  }
 }
 
 // ------------------------------------------------------------------------------------------------------ CSV
@@ -309,7 +272,6 @@ export async function buildPrintWorkbook(
   for (const filter of filters) top.push(`${filter.label}: ${filter.value}`);
   // The letter head of the reports (`default_letter_head_report`) stands above the title, as ERPNext's report print draws it.
   const head = source.letterHead;
-  if (source.logo) addLetterImage(workbook, sheet, source.logo);
   if (head?.header.image) addLetterImage(workbook, sheet, head.header);
   for (const line of head?.header.text.split('\n').filter(Boolean) ?? [])
     sheet.addRow([line]).font = { bold: true };
@@ -367,15 +329,11 @@ export async function buildPrintWorkbook(
   return { bytes: new Uint8Array(buffer), rows };
 }
 
-/** The size of a PNG, GIF or JPEG data from its header; none for anything else. */
-function imageSize(
-  bytes: Uint8Array,
-): { width: number; height: number } | undefined {
+/** The size of a PNG or JPEG data from its header; none for anything else. */
+function imageSize(bytes: Uint8Array): { width: number; height: number } | undefined {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (bytes.length > 24 && view.getUint32(0) === 0x89504e47)
     return { width: view.getUint32(16), height: view.getUint32(20) };
-  if (bytes.length > 10 && view.getUint32(0) === 0x47494638)
-    return { width: view.getUint16(6, true), height: view.getUint16(8, true) };
   if (bytes[0] === 0xff && bytes[1] === 0xd8) {
     for (let at = 2; at + 9 < bytes.length; ) {
       if (bytes[at] !== 0xff) return undefined;

@@ -247,7 +247,7 @@ export function RepairFields(props: ScreenFieldsProps): ReactElement {
         <NumberLink
           type='purchaseInvoice'
           id={value}
-          to={`/purchasing/purchase-invoices/${encodeURIComponent(value)}`}
+          to={`/accounting/purchase-invoices/${encodeURIComponent(value)}`}
           fallback={t('accounting.assetRepair.fields.purchaseInvoice')}
         />
       ) : null;

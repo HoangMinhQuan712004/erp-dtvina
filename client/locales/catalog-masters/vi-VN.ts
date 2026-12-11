@@ -15,11 +15,11 @@ export const catalogTypes = {
 
 export const catalogScreens = {
   language: {
-    title: 'Ngôn ngữ in',
+    title: 'Ngôn ngữ',
     description:
-      'Ngôn ngữ in chứng từ cho từng khách hàng, nhà cung cấp. Không đổi ngôn ngữ của phần mềm.',
-    new: 'Thêm ngôn ngữ in',
-    newTitle: 'Ngôn ngữ in mới',
+      'Các ngôn ngữ dùng cho khách hàng, nhà cung cấp và chứng từ in.',
+    new: 'Thêm ngôn ngữ',
+    newTitle: 'Ngôn ngữ mới',
     emptyTitle: 'Chưa có ngôn ngữ nào',
     emptyText: 'Thêm ngôn ngữ để chọn ở khách hàng, nhà cung cấp và hoá đơn.',
   },
@@ -152,8 +152,6 @@ export const catalogGroups = {
 };
 
 export const catalogHints = {
-  financialNoteForm:
-    'Để trống để lập thuyết minh năm. Chọn B09a-DN để lập thuyết minh giữa niên độ của một quý.',
   fiscalYearBasis:
     'Doanh nghiệp siêu nhỏ lập bộ báo cáo riêng. Tiêu chí xác định: Điều 5 Nghị định 80/2021/NĐ-CP.',
   accountOriginalTerm:

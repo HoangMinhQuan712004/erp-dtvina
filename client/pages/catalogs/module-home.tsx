@@ -1,10 +1,10 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
 import { useMemo, type ReactElement } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 
-import { TONE_CLASSES, type Tone } from '#components/tone';
+import { buttonVariants } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { useListData } from '#hooks/use-list-data';
 
@@ -12,9 +12,10 @@ import { useCatalogLinks } from './links.js';
 import type { CatalogModuleKey } from './config.js';
 
 /**
- * "Cần chú ý" of the module overviews (docs/design/accounting-ui.md, "Làm lại 4", "Trang chủ phân hệ"): the counts that
- * need a person, each a link to the list already filtered. `GET /api/accounting/homeSummary` omits a figure the caller may
- * not view; a module with no figure of its own, or a viewer with none, gets no block.
+ * The shared parts of a module home (docs/design/accounting-ui.md, "Làm lại 4", "Trang chủ phân hệ"): "Cần chú ý", the
+ * counts that need a person, each a link to the list already filtered; and "Tạo nhanh", the documents of the module the
+ * viewer may create. Both leave out what the viewer may not use: `GET /api/accounting/homeSummary` omits a figure the
+ * caller may not view, and a create page the viewer may not open gives no button. A home with neither draws neither block.
  */
 
 type SummaryKey =
@@ -42,8 +43,6 @@ const ATTENTION: Readonly<
       readonly type: string;
       readonly tab: string;
       readonly modules: readonly CatalogModuleKey[];
-      /** The colour of its count: overdue, soon due or left over, or merely unfinished. */
-      readonly tone: Tone;
     }
   >
 > = {
@@ -51,42 +50,46 @@ const ATTENTION: Readonly<
     type: 'salesInvoice',
     tab: 'overdue',
     modules: ['accounting', 'sales'],
-    tone: 'rose',
   },
   draftSales: {
     type: 'salesInvoice',
     tab: 'draft',
     modules: ['accounting', 'sales'],
-    tone: 'blue',
   },
   unallocatedPayments: {
     type: 'paymentEntry',
     tab: 'unallocated',
     modules: ['accounting', 'sales', 'purchasing'],
-    tone: 'amber',
   },
   draftVouchers: {
     type: 'journalEntry',
     tab: 'draft',
     modules: ['accounting'],
-    tone: 'blue',
   },
   purchaseDueSoon: {
     type: 'purchaseInvoice',
     tab: 'unpaid',
     modules: ['accounting', 'purchasing'],
-    tone: 'amber',
   },
   draftPurchase: {
     type: 'purchaseInvoice',
     tab: 'draft',
     modules: ['accounting', 'purchasing'],
-    tone: 'blue',
   },
 };
 
-/** The frame of the two blocks beside the flows. */
-export const CARD = 'flex min-w-0 flex-col rounded-xl border bg-card p-2 pt-3';
+/** The documents each module offers to create; the pages the viewer may not open are dropped by the links. */
+const QUICK_CREATE: Readonly<Record<CatalogModuleKey, readonly string[]>> = {
+  accounting: [
+    'salesInvoice',
+    'purchaseInvoice',
+    'paymentEntry',
+    'journalEntry',
+  ],
+  sales: ['salesInvoice', 'paymentEntry'],
+  purchasing: ['purchaseInvoice', 'paymentEntry'],
+  stock: [],
+};
 
 export function ModuleAttention({
   module,
@@ -104,10 +107,7 @@ export function ModuleAttention({
     ],
     [],
   );
-  const summary = useListData<Summary>('accounting/homeSummary', {
-    scopes,
-    remember: true,
-  });
+  const summary = useListData<Summary>('accounting/homeSummary', { scopes });
   const format = (count: number, capped: boolean) =>
     `${new Intl.NumberFormat(i18n.language).format(count)}${capped ? '+' : ''}`;
   const rows = (Object.keys(ATTENTION) as SummaryKey[]).flatMap((key) => {
@@ -117,20 +117,15 @@ export function ModuleAttention({
     if (!spec.modules.includes(module) || !figure || !base) return [];
     return [{ key, figure, to: `${base}?tab=${spec.tab}` }];
   });
-  // A viewer who may see none of the figures, or who may not call the route at all, gets no block. Nor does a module
-  // that has no figure (Kho), without waiting for the answer.
-  if (
-    summary.error ||
-    !Object.values(ATTENTION).some((spec) => spec.modules.includes(module))
-  )
-    return null;
+  // A viewer who may see none of the figures, or who may not call the route at all, gets no block.
+  if (summary.error) return null;
   if (!summary.data)
     return (
       <section
         aria-label={t('catalogList.home.attention')}
         aria-busy='true'
         data-slot='module-home-attention'
-        className={cn(CARD, 'gap-2 px-4 pb-3')}
+        className='flex min-w-0 flex-col gap-2 px-2'
       >
         <Skeleton className='h-9 w-full' />
         <Skeleton className='h-9 w-full' />
@@ -142,9 +137,9 @@ export function ModuleAttention({
     <section
       aria-label={t('catalogList.home.attention')}
       data-slot='module-home-attention'
-      className={cn(CARD, 'gap-1')}
+      className='flex min-w-0 flex-col gap-1'
     >
-      <h2 className='px-2 text-sm font-semibold'>
+      <h2 className='px-2 text-xs font-medium text-muted-foreground uppercase'>
         {t('catalogList.home.attention')}
       </h2>
       {urgent.length === 0 ? (
@@ -158,17 +153,12 @@ export function ModuleAttention({
               <Link
                 to={to}
                 data-attention={key}
-                className='flex min-h-13 min-w-0 items-center gap-3 rounded-lg px-2 py-1.5 text-sm outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50'
+                className='flex min-h-11 min-w-0 items-center gap-3 rounded-lg px-2 py-1.5 text-sm outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50'
               >
-                <span
-                  className={cn(
-                    'flex h-9 min-w-10 shrink-0 items-center justify-center rounded-lg px-1.5 text-lg font-bold tabular-nums',
-                    TONE_CLASSES[ATTENTION[key].tone].soft,
-                  )}
-                >
+                <span className='min-w-6 shrink-0 text-left font-medium tabular-nums'>
                   {format(figure.count, figure.capped)}
                 </span>
-                <span className='min-w-0 flex-1'>
+                <span className='min-w-0 flex-1 truncate'>
                   {t(`catalogList.home.items.${key}`)}
                 </span>
                 <ChevronRight
@@ -181,5 +171,41 @@ export function ModuleAttention({
         </ul>
       )}
     </section>
+  );
+}
+
+export function ModuleQuickActions({
+  module,
+}: {
+  readonly module: CatalogModuleKey;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const links = useCatalogLinks(module);
+  const wanted = QUICK_CREATE[module] ?? [];
+  const actions = wanted.flatMap((type) => {
+    const entry = links.creates.find((create) => create.type === type);
+    return entry ? [entry] : [];
+  });
+  if (!actions.length) return null;
+  return (
+    <nav
+      aria-label={t('catalogList.home.quickActions')}
+      data-slot='module-home-actions'
+      className='grid min-w-0 grid-cols-1 gap-2 min-[30rem]:flex min-[30rem]:flex-wrap'
+    >
+      {actions.map((action) => (
+        <Link
+          key={action.type}
+          to={action.path}
+          className={cn(
+            buttonVariants({ variant: 'outline' }),
+            'justify-start pointer-coarse:min-h-11 min-[30rem]:justify-center',
+          )}
+        >
+          <Plus aria-hidden />
+          {t(action.title)}
+        </Link>
+      ))}
+    </nav>
   );
 }

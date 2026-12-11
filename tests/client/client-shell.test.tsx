@@ -193,9 +193,10 @@ describe('application shell', () => {
       return element;
     });
     expect(tier2).toHaveTextContent('Orders');
-    expect(
-      within(tier2).getByRole('link', { name: 'moduleMap.overview' }),
-    ).toHaveAttribute('aria-current', 'page');
+    expect(within(tier2).getByRole('link', { name: 'Home' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     expect(
       within(rail()).getByRole('link', { name: 'Orders' }),
     ).toHaveAttribute('data-active');
@@ -283,7 +284,7 @@ describe('application shell', () => {
       fireEvent.click(open);
       const drawer = await screen.findByRole('dialog', { name: 'Orders' });
       expect(
-        within(drawer).getByRole('link', { name: 'moduleMap.overview' }),
+        within(drawer).getByRole('link', { name: 'Home' }),
       ).toHaveAttribute('aria-current', 'page');
       // Choosing an entry opens it and closes the drawer.
       fireEvent.click(within(drawer).getByRole('link', { name: 'Reports' }));

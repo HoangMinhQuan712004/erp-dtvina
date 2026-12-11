@@ -8,11 +8,6 @@ const state = vi.hoisted(() => ({ mayChat: false, manages: false }));
 
 vi.mock('@nocobase/app-plugin-agents/client', () => ({
   AgentHeaderButton: () => <button data-testid='agent-header-button' />,
-  // `client/agents/ui.ts` registers the report cards and sample questions when this module loads.
-  default: {
-    toolRenderers: { add: () => () => undefined },
-    slots: { emptyState: { add: () => () => undefined } },
-  },
 }));
 vi.mock('@nocobase/app-plugin-agents/client/chat', () => ({
   useSetting: (item: string, action: string) =>

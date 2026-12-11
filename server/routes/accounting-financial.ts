@@ -19,10 +19,6 @@ import { databaseManagerToken } from '@nocobase/db';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
-import {
-  INTERIM_FORMS,
-  isInterimForm,
-} from '../accounting/financial/interim.js';
 import { withDimensionFilters } from '../accounting/reports/dimension-filter.js';
 
 import {
@@ -95,15 +91,6 @@ export const StatementFiltersBase = z
       .enum(['none', 'openingOfYear', 'priorYear', 'previousPeriod'])
       .optional(),
     showAccountDetails: z.enum(['summary', 'accountBreakdown']).optional(),
-    /** An interim statement of Thông tư 99: the form, the quarter and the fiscal year. */
-    interim: z
-      .object({
-        form: z.enum(INTERIM_FORMS),
-        quarter: z.number().int().min(1).max(4),
-        fiscalYear: id,
-      })
-      .strict()
-      .optional(),
     financeBook: id.optional(),
     includeDefaultBookEntries: z.boolean().optional(),
     presentationCurrency: z.string().trim().min(1).max(16).optional(),
@@ -407,28 +394,15 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
       authz.middleware(),
       describeRoute({
         tags,
-        summary:
-          'Run B01-DN, B02-DN or B03-DN, their DNKLT forms or their interim forms',
+        summary: 'Run B01-DN, B02-DN or B03-DN (R5, R6, R7)',
         description:
-          'The Thông tư 99/2025 statements on the engine: `b01` (financial position), `b02` (results), `b03` (cash flow; `method` indirect, the default, or direct), and the set of an enterprise that is not a going concern: `b01klt`, `b02klt`, `b03klt`. The interim statements `b01a`, `b02a`, `b03a` (full) and `b01b`, `b02b`, `b03b` (condensed) take `filters.interim` with the same `form`, the `quarter` (the six-month report ends with quarter 2) and the `fiscalYear`. The statement must belong to the basis of the fiscal year of the period (400 `ACCOUNTING_REPORT_BASIS_MISMATCH` otherwise).',
+          'The Thông tư 99/2025 statements on the engine: `b01` (financial position), `b02` (results), `b03` (cash flow; `method` indirect, the default, or direct). ',
         operationId: 'runTt99Statement',
         responses: { '200': dataResponse(anyData), ...errors },
       }),
       apiValidator(
         'param',
-        z
-          .object({
-            report: z.enum([
-              'b01',
-              'b02',
-              'b03',
-              'b01klt',
-              'b02klt',
-              'b03klt',
-              ...INTERIM_FORMS,
-            ]),
-          })
-          .strict(),
+        z.object({ report: z.enum(['b01', 'b02', 'b03']) }).strict(),
       ),
       apiValidator('json', Tt99Body),
       async (context) => {
@@ -436,29 +410,6 @@ export const accountingFinancialRoutes: AppApiRouteContribution<Application> =
         const { report } = context.req.valid('param');
         const body = context.req.valid('json');
         await requireFramework('tt99');
-        const { interim } = body.filters;
-        if (
-          isInterimForm(report) !== Boolean(interim) ||
-          (interim && interim.form !== report)
-        )
-          throw new ApiError({
-            status: 'INVALID_ARGUMENT',
-            reason: 'ACCOUNTING_REPORT_INTERIM_REQUIRED',
-            domain: DOMAIN,
-            message:
-              'An interim statement takes `filters.interim` of the same form, and only an interim statement does.',
-          });
-        await requireForm(
-          'tt99',
-          report,
-          interim
-            ? { toFiscalYear: interim.fiscalYear }
-            : {
-                toFiscalYear: body.filters.toFiscalYear,
-                periodEndDate: body.filters.periodEndDate,
-                asAt: body.filters.asAt,
-              },
-        );
         const name = statutoryTemplateName(report, body.method ?? 'indirect');
         await ensureSeeded('tt99');
         const data = await translate(() =>

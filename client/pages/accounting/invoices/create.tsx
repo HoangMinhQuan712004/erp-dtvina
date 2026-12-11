@@ -15,7 +15,7 @@ import { usePageLeave } from '../../../routing/route-leave-boundary.js';
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useDrawerHeadControls } from '#components/drawer-head';
 import { DRAWER_WIDTH } from '#components/drawer-widths';
-import { HeadTile } from '#components/head-tile';
+import { IconTile } from '#components/icon-tile';
 import { RouteDrawer } from '#components/route-drawer';
 import { Skeleton } from '#components/ui/skeleton';
 import { AmendNote } from '#components/amend-note';
@@ -69,7 +69,7 @@ function CreateHead({
   return (
     <header className='sticky top-0 z-10 flex items-center gap-3 border-b bg-popover px-4 py-3 sm:px-6'>
       {controls?.start}
-      <HeadTile icon={kind.icon} tone={tone} size={40} />
+      <IconTile icon={kind.icon} tone={tone} size={40} />
       <div className='min-w-0 flex-1'>
         <p className='text-xs text-muted-foreground'>{eyebrow}</p>
         <h2 className='font-heading text-lg font-semibold break-words'>

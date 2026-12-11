@@ -14,20 +14,17 @@ import {
   frameworkHiddenNames,
 } from '#lib/accounting-framework-routes';
 import { EMPTY_ARRAY } from '#lib/constants';
-import type { ModuleKey } from '#lib/module-map';
 import {
   isPersonalSettingsShell,
   withSettingsShell,
 } from './settings-shell.js';
 import {
-  organizeCatalog,
   organizeNavigation,
   settingsCatalog,
   settingsNavigation,
   type SettingsCategory,
   type SettingsModule,
 } from '#lib/navigation-transform';
-import { arrangeSettingsCatalog } from '#lib/settings-arrangement';
 
 import { canAccess } from './document-view-access.js';
 
@@ -37,16 +34,8 @@ export interface RouteNavigationItem {
   /** Route keys represented by a single sidebar entry whose content uses tabs. */
   readonly activeRouteKeys?: readonly string[];
   readonly section?: boolean;
-  /** A group drawn as one row that opens a panel of its pages, not listed in the column (owner, 2026-12-11). */
-  readonly panel?: boolean;
-  /** The subsystem whose column holds the entry; its links open the page from there (`#lib/subsystem`). */
-  readonly subsystem?: ModuleKey;
-  /** The route names of the pages a column's row stands for. */
-  readonly pages?: readonly string[];
-  /** A row that opens a page narrowed: the query that tells it apart. */
-  readonly match?: Readonly<Record<string, string>>;
-  /** A translation key: a caption above this row inside its group. */
-  readonly heading?: string;
+  /** A collapsible group starts closed (until it holds the page on screen) unless this is true. Set by the module menus. */
+  readonly collapsedByDefault?: boolean;
   readonly route: AppClientRegisteredRoute;
   readonly children: readonly RouteNavigationItem[];
 }
@@ -68,30 +57,13 @@ export function buildRouteNavigation(
   );
 }
 
-/** Every page once under its owner subsystem (`organizeCatalog`): what Ctrl+K and the role editor list. */
-export function buildPageNavigation(
-  registered: readonly AppClientRegisteredRoute[],
-  denied: ReadonlySet<string>,
-): RouteNavigationItem[] {
-  return organizeCatalog(
-    visibleRouteNavigation(withSettingsShell(registered), denied).filter(
-      (item) => !isPersonalSettingsShell(item.route),
-    ),
-  );
-}
-
 /** The settings home's categories and modules the viewer may open (`settingsCatalog`). */
 export function buildSettingsCatalog(
   registered: readonly AppClientRegisteredRoute[],
   denied: ReadonlySet<string>,
 ): SettingsCategory[] {
   const routes = withSettingsShell(registered);
-  // Application change: order, short names and the Công ty shortcut of the four groups (`#lib/settings-arrangement`).
-  return arrangeSettingsCatalog(
-    settingsCatalog(visibleRouteNavigation(routes, denied)),
-    routes,
-    (route) => !denied.has(routeKey(route)),
-  );
+  return settingsCatalog(visibleRouteNavigation(routes, denied));
 }
 
 /** The settings navigation (`settingsNavigation`) the viewer may open. */
@@ -316,56 +288,25 @@ export function useRouteNavigation(
   };
 }
 
-/**
- * Application change (performance.md, browser item 15): the matches of an address are remembered per route tree.
- * React Router compiles a pattern for every registered route on each call (7 to 11 ms here), and one navigation asks
- * about eight times (the layout, the breadcrumbs, the command palette, each guarded link).
- */
 export function matchRouteTree(
   routes: readonly AppClientRegisteredRoute[],
   pathname: string,
 ) {
-  let cache = MATCHED.get(routes);
-  if (!cache) {
-    cache = { objects: toRouteObjects(routes), matches: new Map() };
-    MATCHED.set(routes, cache);
-  }
-  if (cache.matches.has(pathname)) return cache.matches.get(pathname);
-  const found = matchObjects(cache.objects, pathname);
-  // Record addresses are unbounded; the ones asked about together are few.
-  if (cache.matches.size >= MATCHED_ADDRESSES)
-    cache.matches.delete(cache.matches.keys().next().value!);
-  cache.matches.set(pathname, found);
-  return found;
-}
-
-const MATCHED_ADDRESSES = 50;
-const MATCHED = new WeakMap<
-  readonly AppClientRegisteredRoute[],
-  {
-    readonly objects: RouteObject[];
-    readonly matches: Map<string, ReturnType<typeof matchObjects>>;
-  }
->();
-
-function matchObjects(objects: RouteObject[], pathname: string) {
-  return matchRoutes(objects, pathname)?.map((match) => ({
+  const toMatch = (
+    nodes: readonly AppClientRegisteredRoute[],
+    parentPath = '',
+  ): RouteObject[] =>
+    nodes.map((route) => ({
+      path: relativeRoutePath(route, parentPath),
+      handle: route,
+      children: toMatch(
+        route.children ?? EMPTY_ARRAY,
+        childRouteParentPath(route, parentPath),
+      ),
+    }));
+  return matchRoutes(toMatch(routes), pathname)?.map((match) => ({
     ...match,
     route: match.route.handle as AppClientRegisteredRoute,
-  }));
-}
-
-function toRouteObjects(
-  nodes: readonly AppClientRegisteredRoute[],
-  parentPath = '',
-): RouteObject[] {
-  return nodes.map((route) => ({
-    path: relativeRoutePath(route, parentPath),
-    handle: route,
-    children: toRouteObjects(
-      route.children ?? EMPTY_ARRAY,
-      childRouteParentPath(route, parentPath),
-    ),
   }));
 }
 

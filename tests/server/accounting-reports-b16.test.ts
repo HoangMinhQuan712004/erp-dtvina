@@ -146,8 +146,7 @@ async function invoice(
   side: 'sales' | 'purchase',
   date: string,
   lines: InvoiceLine[],
-  /** `paidOn`: an invoice of imported goods whose import VAT was paid that day (docs/design/nhap-khau.md, 5). */
-  options: { paidOn?: string; status?: string } = {},
+  options: { isImport?: boolean; status?: string } = {},
 ) {
   invoices += 1;
   const id = `INV-${side}-${invoices}`;
@@ -173,12 +172,7 @@ async function invoice(
     posting_date: date,
     is_opening: false,
     is_return: false,
-    ...(side === 'purchase'
-      ? {
-          is_import: options.paidOn !== undefined,
-          import_vat_paid_date: options.paidOn ?? null,
-        }
-      : {}),
+    ...(side === 'purchase' ? { is_import: options.isImport ?? false } : {}),
     created_at: now,
     updated_at: now,
   });
@@ -191,13 +185,6 @@ async function invoice(
       sort: index,
       base_net_amount: line.taxable,
       item_tax_template: line.kind ? w.kinds[line.kind] : null,
-      ...(options.paidOn
-        ? {
-            customs_value: line.taxable,
-            import_vat_rate: line.rate,
-            import_vat_amount: line.tax,
-          }
-        : {}),
     });
     await w.knex(t.x).insert({
       id: tax,
@@ -461,7 +448,7 @@ test('the VAT return: an imported invoice, out of scope sales and a typed figure
     d(8, 3),
     [{ taxable: 400_000, tax: 40_000, rate: 10 }],
     {
-      paidOn: d(8, 9),
+      isImport: true,
     },
   );
   await invoice(w, 'purchase', d(8, 4), [
@@ -605,7 +592,7 @@ test('the VAT return reads vatDeductible and the tax row of a real purchase invo
   const make = async (deductible: boolean) => {
     const id = await create(
       'purchaseInvoice',
-      { supplier: w.supplier, postingDate: d(5, 10) },
+      { supplier: w.supplier, postingDate: d(5, 10), isImport: !deductible },
       {
         lines: {
           items: [{ values: { itemCode: item, qty: 1, rate: 1_000_000 } }],
@@ -637,14 +624,13 @@ test('the VAT return reads vatDeductible and the tax row of a real purchase invo
   await make(true);
   await make(false);
   const result = await ok(w.viewer, 'vatReturn', { year: YEAR, period: 5 });
-  // Two invoices of 1.000.000 and 100.000 tax: [24] counts both, [25] only the deductible one. Imported goods have their own
-  // tests (accounting-import-purchase.test.ts).
+  // Two invoices of 1.000.000 and 100.000 tax: [24] counts both, [25] only the deductible one; the second is imported.
   expect(figure(result, '23')).toBe(2_000_000);
   expect(figure(result, '24')).toBe(200_000);
   expect(figure(result, '25')).toBe(100_000);
-  expect(figure(result, '23a')).toBe(0);
-  expect(figure(result, '24a')).toBe(0);
-  // [25] opens the lines whose tax may be deducted: one invoice, 100.000 tax, the one that may not be deducted is left out.
+  expect(figure(result, '23a')).toBe(1_000_000);
+  expect(figure(result, '24a')).toBe(100_000);
+  // [25] opens the lines whose tax may be deducted: one invoice, 100.000 tax, the imported one is left out.
   const from = d(5, 1);
   const to = d(5, 28);
   const read = async (extra: string) => {

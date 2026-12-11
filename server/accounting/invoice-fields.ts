@@ -304,19 +304,6 @@ export const PURCHASE_HEADER_FIELDS: Readonly<
   isReturn: flag('isReturn', { filterable: true }),
   // B16 part 2: imported goods, for [23a] and [24a] of the 01/GTGT.
   isImport: flag('isImport', { filterable: true }),
-  // Imported goods (docs/design/nhap-khau.md, 3.1): the customs declaration and the payment of the import VAT. `noCopy`: a
-  // duplicate is another shipment. The day and the slip may still be filled in after approval (after-approval.ts).
-  customsDeclarationNo: {
-    ...str('customsDeclarationNo', 32, { filterable: true, searchable: true }),
-    noCopy: true,
-  },
-  customsDeclarationDate: { ...date('customsDeclarationDate'), noCopy: true },
-  customsExchangeRate: num('customsExchangeRate'),
-  importVatPaidDate: {
-    ...date('importVatPaidDate', { filterable: true }),
-    noCopy: true,
-  },
-  importTaxReceiptNo: { ...str('importTaxReceiptNo', 64), noCopy: true },
   costCenter: cat('costCenter', 'costCenter'),
   postingDate: date('postingDate', { filterable: true }),
   postingTime: str('postingTime', 8),
@@ -449,17 +436,6 @@ export const PURCHASE_ITEM_FIELDS: Readonly<
   assetLocation: cat('assetLocation', 'location'),
   assetCategory: cat('assetCategory', 'assetCategory'),
   wipCompositeAsset: str('wipCompositeAsset', 64),
-  // Imported goods (docs/design/nhap-khau.md, 3.2), in the company's currency; `importVatRate` empty is "not subject to VAT".
-  customsValue: num('customsValue'),
-  importDutyRate: pct('importDutyRate'),
-  importDutyAmount: num('importDutyAmount'),
-  exciseRate: pct('exciseRate'),
-  exciseAmount: num('exciseAmount'),
-  environmentTaxAmount: num('environmentTaxAmount'),
-  importVatRate: pct('importVatRate'),
-  // Filterable: the warning of the 01/GTGT lists the invoices that still have import VAT to pay.
-  importVatAmount: num('importVatAmount', { filterable: true }),
-  importVatDeductible: flag('importVatDeductible', { default: true }),
 };
 
 export const PURCHASE_TAX_FIELDS: Readonly<

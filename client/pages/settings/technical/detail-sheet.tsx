@@ -1,6 +1,12 @@
 import { useTranslation } from '@nocobase/i18n/client';
+import { ChevronRight } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
 
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '#components/ui/collapsible';
 import {
   Sheet,
   SheetContent,
@@ -13,7 +19,7 @@ import {
  * The detail of one row of a technical screen, in a drawer on the right that the screen itself opens and closes
  * (docs/design/lam-lai-ky-thuat.md, mục 4, đường a: the plugins' routes are not ours, so there is no child route).
  * The row's id lives in the query string (`?key=`), so a link opens it and Back closes it. What only a technician needs
- * (setting names, where a value comes from, paths) goes under `technical`: a section of its own at the end, open like the rest (owner rule: nothing folds).
+ * (setting names, where a value comes from, paths) goes under `technical`, folded.
  */
 export function DetailSheet({
   open,
@@ -52,12 +58,18 @@ export function DetailSheet({
         <div className='flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 text-sm'>
           {children}
           {technical ? (
-            <section className='space-y-2 border-t pt-4'>
-              <h3 className='font-medium text-muted-foreground'>
+            <Collapsible className='rounded-lg border'>
+              <CollapsibleTrigger className='group flex min-h-11 w-full items-center gap-2 px-3 text-left font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring'>
+                <ChevronRight
+                  aria-hidden
+                  className='size-4 transition-transform group-data-panel-open:rotate-90'
+                />
                 {t('technical.common.technical')}
-              </h3>
-              {technical}
-            </section>
+              </CollapsibleTrigger>
+              <CollapsibleContent className='border-t p-3'>
+                {technical}
+              </CollapsibleContent>
+            </Collapsible>
           ) : null}
         </div>
       </SheetContent>

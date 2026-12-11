@@ -136,32 +136,16 @@ export interface DocumentLinks {
   }[];
 }
 
-/**
- * Application change (.agents/rules/performance.md, browser item 15): each tree is indexed by route name once. A
- * page resolves the links of some sixty types, several times over, and walking the tree for each name cost 17 ms.
- */
-const byName = new WeakMap<
-  readonly AppClientRegisteredRoute[],
-  ReadonlyMap<string, AppClientRegisteredRoute>
->();
-
 function findRoute(
   routes: readonly AppClientRegisteredRoute[],
   name: string,
 ): AppClientRegisteredRoute | undefined {
-  let found = byName.get(routes);
-  if (!found) {
-    const index = new Map<string, AppClientRegisteredRoute>();
-    const walk = (list: readonly AppClientRegisteredRoute[]) => {
-      for (const route of list) {
-        if (route.name && !index.has(route.name)) index.set(route.name, route);
-        walk(route.children ?? EMPTY_ARRAY);
-      }
-    };
-    walk(routes);
-    byName.set(routes, (found = index));
+  for (const route of routes) {
+    if (route.name === name) return route;
+    const nested = findRoute(route.children ?? EMPTY_ARRAY, name);
+    if (nested) return nested;
   }
-  return found.get(name);
+  return undefined;
 }
 
 /**

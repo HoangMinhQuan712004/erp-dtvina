@@ -3,9 +3,7 @@ import restrictionRules from '@nocobase/app-plugin-authz-restriction-rules/clien
 import {
   defineClientPlugin,
   defineClientPlugins,
-  SYSTEM_SETTINGS_CATEGORIES,
   type AppClientPlugins,
-  type AppClientRouteContribution,
 } from '@nocobase/app-client/plugins';
 import auditLocales from '@nocobase/audit/locales';
 import apiKeys from '@nocobase/app-plugin-api-keys/client';
@@ -42,43 +40,17 @@ function usersWithoutManagementPages(): ReturnType<typeof users> {
   };
 }
 
-/**
- * Application change (docs/design/quy-hoach-erp.md, L6): these plugins file their System settings pages in the built-in
- * categories `account`, `ai` and `system`, and have no option to choose another. The application keeps every technical
- * page together in one group, Kỹ thuật (the built-in `other`), so it renames only their `parent`: route ids, paths and
- * `authz` stay the plugin's. `tests/client/settings-navigation.test.ts` fails when a plugin adds a page elsewhere.
- */
-function underTechnicalSettings<
-  Registration extends { routes: readonly AppClientRouteContribution[] },
->(registration: Registration): Registration {
-  return {
-    ...registration,
-    routes: registration.routes.map((contribution) =>
-      contribution.parent !== 'systemSettings'
-        ? contribution
-        : {
-            ...contribution,
-            routes: contribution.routes.map((route) =>
-              'parent' in route && route.parent !== undefined
-                ? { ...route, parent: SYSTEM_SETTINGS_CATEGORIES.other }
-                : route,
-            ),
-          },
-    ),
-  };
-}
-
 // Array order is contribution order. A plugin is enabled by appearing in this
 // list; removing its entry and its import disables it.
 const clientPlugins: AppClientPlugins = defineClientPlugins([
-  underTechnicalSettings(authentication()),
+  authentication(),
   // Application change: the application's own Vai trò page (matrix of document types per role) replaces the plugin's
   // Roles and permissions pages, at the same path and page ids as before (`pages/settings/routes.ts`).
   authorization({ routes: false }),
   restrictionRules(),
   databaseExplorer(),
   usersWithoutManagementPages(),
-  underTechnicalSettings(apiKeys()),
+  apiKeys(),
   i18n(),
   auditLabels(),
   // Application change: the application's own Hộp thư page (`/inbox`, the 5-second approval window, bulk approve) and
@@ -87,14 +59,14 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   // Application change: the application's own Thông báo module (System settings, `pages/settings/notifications`)
   // replaces the plugin's settings page; the person's preferences page stays the plugin's.
   notification({ settingsPage: false }),
-  underTechnicalSettings(file()),
+  file(),
   scheduler(),
-  underTechnicalSettings(foundation()),
+  foundation(),
   notificationWebPush(),
   // AI assistant (.agents/rules/agents.md). Registering it files Agent, Models, Runtimes, Skills and Usage under System
-  // settings by itself (`settingsRoutes` in settings-navigation.md is not an option of beta.26). The ✦ button is
+  // settings › AI by itself (`settingsRoutes` in settings-navigation.md is not an option of beta.26). The ✦ button is
   // gated by the application's own header action override (`client/header-actions.ts`).
-  underTechnicalSettings(agents()),
+  agents(),
 ]);
 
 export default clientPlugins;

@@ -6,7 +6,6 @@ export class AiReportError extends Error {
       | 'ACCOUNTING_REPORT_FRAMEWORK_MISMATCH'
       | 'ACCOUNTING_REPORT_BASIS_MISMATCH'
       | 'AI_REPORT_UNKNOWN'
-      | 'AI_REPORT_NOTE_MISSING'
       | 'AI_REPORT_INPUT_INVALID'
       | 'AI_REPORT_RANGE_TOO_LONG',
     message: string,

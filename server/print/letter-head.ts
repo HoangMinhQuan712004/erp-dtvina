@@ -108,22 +108,3 @@ export async function reportLetterHead(
     .executeTakeFirst<{ id: string }>();
   return standard ? readLetterHead(connection, standard.id) : undefined;
 }
-
-/** The height of the company's logo above a report, in pixels; the width follows the picture's shape. */
-const LOGO_HEIGHT = 60;
-
-/** The company's logo as the top of a report, when the report's letter head brings no picture of its own. */
-export async function reportLogo(
-  connection: DatabaseConnection,
-  head: LetterHeadParts | undefined,
-): Promise<LetterHeadPart | undefined> {
-  if (head?.header.image) return undefined;
-  const company = await connection.query
-    .selectFrom('companies')
-    .select(['companyLogo'])
-    .limit(1)
-    .executeTakeFirst<{ companyLogo: string | null }>();
-  return company?.companyLogo
-    ? { text: '', image: company.companyLogo, height: LOGO_HEIGHT, width: 0 }
-    : undefined;
-}

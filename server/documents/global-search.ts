@@ -6,7 +6,6 @@ import {
 import type { Knex } from 'knex';
 
 import type { DocumentRegistry, DocumentType } from './registry.js';
-import { searchWords } from './search.js';
 import type { DocumentTone } from './tone.js';
 import {
   DocumentError,
@@ -19,9 +18,6 @@ import {
  * The search of Ctrl+K and of the search page (sidebar.md, "Tìm kiếm chung"; build-plan.md, phase 6l). It runs the
  * list read of every type the caller may view with `q`, so data scopes and hidden groups apply exactly as in the lists;
  * there is no shared search index to keep in step with permissions.
- *
- * One statement first asks which types hold the words at all (`matching`), and only those run their list read: reading
- * all 80 types took about 500 statements and a second even when nothing matched.
  *
  * Types run in parallel on PostgreSQL, each in its own read transaction with a local `statement_timeout`, so a slow
  * type is really stopped; on SQLite, which has one connection, one after another. A type past its time is reported as
@@ -66,8 +62,7 @@ export interface GlobalSearchResult {
 class Timeout extends Error {}
 
 /** The most types one process searches at once on PostgreSQL (each holds a pool connection; the pool is 10). */
-export const GLOBAL_SEARCH_PARALLEL =
-  Number(process.env.GLOBAL_SEARCH_PARALLEL) || 3;
+export const GLOBAL_SEARCH_PARALLEL = Number(process.env.GLOBAL_SEARCH_PARALLEL) || 3;
 /** The whole request's limit: types that have not started by then answer "not loaded" (perf-background.md, B4). */
 export const GLOBAL_SEARCH_DEADLINE_MS = 1200;
 
@@ -156,13 +151,7 @@ export class GlobalSearch {
     const release = await slots.acquire();
     if (Date.now() > deadlineAt) {
       release();
-      return {
-        ...base,
-        state: 'timeout',
-        items: [],
-        total: 0,
-        totalCapped: false,
-      };
+      return { ...base, state: 'timeout', items: [], total: 0, totalCapped: false };
     }
     let handed = false;
     let timer: NodeJS.Timeout | undefined;
@@ -214,81 +203,6 @@ export class GlobalSearch {
     }
   }
 
-  /** Table names by collection. Asking the database reads the table's columns, and a table is never renamed under us. */
-  private readonly tables = new Map<string, string>();
-
-  private async tableOf(
-    connection: DatabaseConnection,
-    collection: string,
-  ): Promise<string | undefined> {
-    let table = this.tables.get(collection);
-    if (!table) {
-      table = (await connection.collections.getPhysical(collection))?.tableName;
-      if (table) this.tables.set(collection, table);
-    }
-    return table;
-  }
-
-  /**
-   * The types with at least one record holding every word, asked in one statement over the same `searchText` the lists
-   * search. It reads no row and ignores scopes, which can only take matches away: each type returned here is still read
-   * through its own list, so what the caller sees is unchanged. Should the statement fail or run past the time limit,
-   * every type is read, as before.
-   */
-  private async matching(
-    types: readonly DocumentType[],
-    q: string,
-  ): Promise<readonly DocumentType[]> {
-    const words = searchWords(q);
-    if (!words.length || !types.length) return types;
-    try {
-      const connection = this.database.connection();
-      const tables = await Promise.all(
-        types.map((type) => this.tableOf(connection, type.collection)),
-      );
-      const patterns = words.map(
-        (word) => `%${word.replace(/[!%_]/gu, '!$&')}%`,
-      );
-      const holds = patterns
-        .map(() => "search_text like ? escape '!'")
-        .join(' and ');
-      const parts: string[] = [];
-      const bindings: string[] = [];
-      tables.forEach((table, index) => {
-        if (!table) return;
-        parts.push(
-          `select ${index} as i where exists (select 1 from ?? where ${holds})`,
-        );
-        bindings.push(table, ...patterns);
-      });
-      if (!parts.length) return types;
-      // PostgreSQL answers `{ rows }`, SQLite the rows themselves.
-      type Answer = { i: number | string }[];
-      const ask = async (through: DatabaseConnection) =>
-        (await through.client<Knex>()).raw<Answer | { rows: Answer }>(
-          parts.join(' union all '),
-          bindings,
-        );
-      const answer =
-        connection.dialect === 'postgres'
-          ? await connection.transaction(async (tx) => {
-              await (
-                await tx.client<Knex>()
-              ).raw(
-                `SET LOCAL statement_timeout = ${Math.max(1, Math.floor(this.timeoutMs))}`,
-              );
-              return ask(tx);
-            })
-          : await ask(connection);
-      const rows = Array.isArray(answer) ? answer : answer.rows;
-      const found = new Set(rows.map((row) => Number(row.i)));
-      // A type whose table is not known is read anyway.
-      return types.filter((_, index) => !tables[index] || found.has(index));
-    } catch {
-      return types;
-    }
-  }
-
   async search(
     caller: DocumentCaller,
     q: string,
@@ -302,16 +216,13 @@ export class GlobalSearch {
     const deadlineAt = parallel
       ? Date.now() + GLOBAL_SEARCH_DEADLINE_MS
       : Number.POSITIVE_INFINITY;
-    const matching = await this.matching(types, q);
     const groups: (GlobalSearchGroup | undefined)[] = parallel
       ? await Promise.all(
-          matching.map((type) =>
-            this.searchType(caller, type, q, limit, deadlineAt),
-          ),
+          types.map((type) => this.searchType(caller, type, q, limit, deadlineAt)),
         )
       : [];
     if (!parallel)
-      for (const type of matching)
+      for (const type of types)
         groups.push(await this.searchType(caller, type, q, limit, deadlineAt));
     // Only groups with results, or that did not answer: the palette and the tabs show nothing for an empty type.
     const found = groups.filter(

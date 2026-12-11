@@ -26,7 +26,6 @@ const notificationSettings = {
     assignment: '任务分派',
     record: '评论',
     excel: 'Excel 导入导出',
-    system: '系统',
   },
   provider: {
     inApp: '站内收件箱',

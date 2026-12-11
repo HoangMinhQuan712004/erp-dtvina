@@ -4,23 +4,18 @@ export const errors = {
   ACCOUNTING_FX_CURRENCY_CODE: 'Mã tiền tệ gồm ba chữ cái viết hoa (ISO 4217).',
   ACCOUNTING_FX_CURRENCY_INVALID: 'Tiền tệ không tồn tại.',
   ACCOUNTING_FX_CURRENCY_DISABLED: 'Tiền tệ đang tắt.',
-  ACCOUNTING_FX_CURRENCY_IN_USE:
-    'Tiền tệ đã được tài khoản, tỷ giá hoặc bút toán dùng.',
+  ACCOUNTING_FX_CURRENCY_IN_USE: 'Tiền tệ đã được tài khoản, tỷ giá hoặc bút toán dùng.',
   ACCOUNTING_FX_BASE_CURRENCY_ON: 'Không tắt được tiền tệ của công ty.',
-  ACCOUNTING_FX_LOCKED:
-    'Không sửa được sau khi đã lưu; hãy xoá bản ghi và lập bản ghi khác.',
+  ACCOUNTING_FX_LOCKED: 'Không sửa được sau khi đã lưu; hãy xoá bản ghi và lập bản ghi khác.',
   ACCOUNTING_FX_RATE_NOT_POSITIVE: 'Tỷ giá phải lớn hơn 0.',
-  ACCOUNTING_FX_SAME_CURRENCY:
-    'Tiền tệ gốc và tiền tệ đích không được trùng nhau.',
+  ACCOUNTING_FX_SAME_CURRENCY: 'Tiền tệ gốc và tiền tệ đích không được trùng nhau.',
   ACCOUNTING_FX_SIDES_REQUIRED: 'Tỷ giá phải áp dụng cho mua hoặc cho bán.',
   ACCOUNTING_FX_DATE_INVALID: 'Ngày giao dịch không phải là ngày.',
   ACCOUNTING_FX_RATE_MISSING:
     'Thiếu tỷ giá. Hãy tạo bản ghi Tỷ giá cho cặp tiền và ngày này, hoặc nhập tỷ giá.',
   ACCOUNTING_JE_EXCHANGE_RATE_REQUIRED: 'Nhập tỷ giá của dòng này.',
-  ACCOUNTING_FX_GAIN_LOSS_CALLER:
-    'Không có người để lập phiếu chênh lệch tỷ giá.',
-  ACCOUNTING_FX_GAIN_LOSS_ACCOUNT:
-    'Hãy chọn tài khoản lãi và lỗ tỷ giá ở Tài khoản mặc định trước.',
+  ACCOUNTING_FX_GAIN_LOSS_CALLER: 'Không có người để lập phiếu chênh lệch tỷ giá.',
+  ACCOUNTING_FX_GAIN_LOSS_ACCOUNT: 'Hãy đặt tài khoản lãi và lỗ tỷ giá của công ty trước.',
   ACCOUNTING_FX_SOURCE_INVALID: 'Nguồn tỷ giá chưa được cài đúng.',
   ACCOUNTING_FX_ACCESS_KEY: 'Nguồn tỷ giá này cần khoá truy cập.',
   ACCOUNTING_FX_SOURCE_FAILED: 'Nguồn tỷ giá không trả về tỷ giá.',
@@ -32,22 +27,16 @@ export const errors = {
     'Hoá đơn hoặc bút toán phải cùng tiền tệ với tài khoản đối tác của phiếu thanh toán này.',
   ACCOUNTING_ERR_ALLOWANCE: 'Mức chấp nhận lỗ làm tròn phải từ 0 đến dưới 1.',
   ACCOUNTING_ERR_ACCOUNT: 'Tài khoản này không đánh giá lại được.',
-  ACCOUNTING_ERR_NO_GAIN_LOSS:
-    'Cần ít nhất một tài khoản có lãi hoặc lỗ tỷ giá.',
-  ACCOUNTING_ERR_NO_ACCOUNTS:
-    'Không có tài khoản ngoại tệ nào có số dư để đánh giá lại.',
-  ACCOUNTING_ERR_NOTHING_TO_REVERSE:
-    'Phiếu đánh giá lại này chưa có phiếu kế toán nào đã duyệt để đảo.',
-  ACCOUNTING_ERR_REVERSE_DRAFT:
-    'Lần đánh giá lại này đã có phiếu đảo đang ở trạng thái nháp. Hãy duyệt hoặc xoá phiếu đó trước.',
-  ACCOUNTING_ERR_UNREALIZED_ACCOUNT:
-    'Hãy chọn tài khoản lãi lỗ tỷ giá chưa thực hiện ở Tài khoản mặc định trước.',
+  ACCOUNTING_ERR_NO_GAIN_LOSS: 'Cần ít nhất một tài khoản có lãi hoặc lỗ tỷ giá.',
+  ACCOUNTING_ERR_NO_ACCOUNTS: 'Không có tài khoản ngoại tệ nào có số dư để đánh giá lại.',
+  ACCOUNTING_ERR_NOTHING_TO_REVERSE: 'Phiếu đánh giá lại này chưa có phiếu kế toán nào đã duyệt để đảo.',
+  ACCOUNTING_ERR_REVERSE_DRAFT: 'Lần đánh giá lại này đã có phiếu đảo đang ở trạng thái nháp. Hãy duyệt hoặc xoá phiếu đó trước.',
+  ACCOUNTING_ERR_UNREALIZED_ACCOUNT: 'Hãy đặt tài khoản lãi lỗ tỷ giá chưa thực hiện của công ty trước.',
   ACCOUNTING_ERR_NOT_APPROVED: 'Hãy duyệt phiếu đánh giá lại trước.',
   ACCOUNTING_BG_PARTY_REQUIRED: 'Chọn khách hàng hoặc nhà cung cấp.',
   ACCOUNTING_BG_NUMBER_REQUIRED: 'Nhập số thư bảo lãnh trước khi duyệt.',
   ACCOUNTING_BG_BENEFICIARY_REQUIRED: 'Nhập tên bên thụ hưởng trước khi duyệt.',
-  ACCOUNTING_BG_BANK_REQUIRED:
-    'Nhập ngân hàng hoặc tổ chức tín dụng trước khi duyệt.',
+  ACCOUNTING_BG_BANK_REQUIRED: 'Nhập ngân hàng hoặc tổ chức tín dụng trước khi duyệt.',
   ACCOUNTING_REPORT_FINANCE_BOOK_DEFAULT:
     "Muốn dùng sổ tài chính khác, hãy bỏ chọn 'Gồm cả bút toán của sổ mặc định'.",
 };
@@ -97,7 +86,7 @@ export const financeBook = {
 };
 
 export const exchangeRateRevaluation = {
-  title: 'Đánh giá lại tỷ giá',
+  title: 'Đánh giá lại chênh lệch tỷ giá',
   fields: {
     postingDate: 'Ngày ghi sổ',
     gainLossUnbooked: 'Lãi lỗ chưa ghi sổ',
@@ -151,10 +140,7 @@ export const bankGuarantee = {
     fixedDepositNumber: 'Số tiền gửi có kỳ hạn',
   },
   options: {
-    bgType: {
-      receiving: 'Nhận (từ khách hàng)',
-      providing: 'Cấp (cho nhà cung cấp)',
-    },
+    bgType: { receiving: 'Nhận (từ khách hàng)', providing: 'Cấp (cho nhà cung cấp)' },
   },
 };
 

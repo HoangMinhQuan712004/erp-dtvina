@@ -391,11 +391,7 @@ function CatalogRecord({
         },
         {
           key: 'aging',
-          label: t(
-            partyKind === 'customer'
-              ? 'accountingReports.agingReceivable.title'
-              : 'accountingReports.agingPayable.title',
-          ),
+          label: t('accountingReports.aging.link'),
           icon: Hourglass,
           to: reportPaths.get(
             partyKind === 'customer'

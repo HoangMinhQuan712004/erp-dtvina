@@ -1,9 +1,8 @@
 import { useApiClient } from '@nocobase/app-client';
-import {
-  importVatRateOfTemplate,
-  type ItemTaxTemplateRow,
-  type PaymentTermInput,
-  type RoundingMethod,
+import type {
+  ItemTaxTemplateRow,
+  PaymentTermInput,
+  RoundingMethod,
 } from '@erp2/accounting-calc';
 import {
   useCallback,
@@ -21,7 +20,6 @@ import type { CatalogDraft, LineDraft } from '../../catalogs/form-model.js';
 import { NO_CONTEXT, recalculate, type CalcContext } from './calc.js';
 import { deferredFromItem, deferredSideOf, endFromStart } from './deferred.js';
 import { today } from './draft.js';
-import { followImport, isImportTaxed } from './import-form.js';
 import { useLatest } from '#hooks/use-latest';
 import { renderTermsText } from './terms-text.js';
 import type { InvoiceKind } from './kinds.js';
@@ -136,23 +134,6 @@ export interface InvoiceEngine {
   readonly latest: () => CatalogDraft;
 }
 
-/** The import VAT rate an item tax template gives a row, as the form holds it ('' is "not subject to VAT"). */
-function importVatRateText(template: Record_ | undefined): string {
-  const lines = (template?.lines ?? {}) as Record<
-    string,
-    Record_[] | undefined
-  >;
-  const rate = importVatRateOfTemplate(
-    template && {
-      vatKind: text(template.vatKind) || null,
-      rates: (lines.taxes ?? [])
-        .filter((row) => row.notApplicable !== true)
-        .map((row) => num(row.taxRate)),
-    },
-  );
-  return rate === null ? '' : String(rate);
-}
-
 /** The invoice's working: the context the calculation needs, and the autofill on a pick. */
 export function useInvoiceEngine({
   kind,
@@ -233,16 +214,10 @@ export function useInvoiceEngine({
     ) => {
       // A step the person typed is worked on from what they typed; a step of the form's own, from what stood.
       const before = work ? draftRef.current : next;
-      const previous = draftRef.current;
       const result = recalculate(next, context);
       setRefusal(result.refusal);
-      // Imported goods: the import taxes follow the rows' values and rates (nhap-khau.md 3.2).
-      const draft =
-        context.kind === 'purchase'
-          ? followImport(previous, result.draft)
-          : result.draft;
-      draftRef.current = draft;
-      changeRef.current?.(draft, { before });
+      draftRef.current = result.draft;
+      changeRef.current?.(result.draft, { before });
     },
     [],
   );
@@ -441,13 +416,6 @@ export function useInvoiceEngine({
         ).flat();
         listed = decimal(rows.find((row) => text(row.item) === id)?.price);
       }
-      const itemTaxTemplate = text(taxRow?.itemTaxTemplate);
-      const imported =
-        kind.key === 'purchase' && isImportTaxed(draftRef.current.values);
-      const importTemplate =
-        imported && itemTaxTemplate
-          ? await record('itemTaxTemplate', itemTaxTemplate)
-          : undefined;
       // `get_price_list_rate` (stock/get_item_details.py): the price is the one of the price list; an item with none in the list has no
       // price (the item's own "Standard Selling Rate" is not kept: it made the Item Price when the item was added).
       const rate = listed ?? '';
@@ -474,11 +442,7 @@ export function useInvoiceEngine({
           centre ||
           draftRef.current.values.costCenter ||
           '';
-        values.itemTaxTemplate = itemTaxTemplate;
-        if (imported) {
-          values.importDutyRate = values.importDutyRate || '0';
-          values.importVatRate = importVatRateText(importTemplate);
-        }
+        values.itemTaxTemplate = text(taxRow?.itemTaxTemplate);
         // B20-3: the row follows the item's fixed-asset flag (`fetch_from item_code.is_fixed_asset`) and a purchase row takes the item's
         // category; the card a sale row names stays (the picker offers only the cards of the row's item, the server refuses another).
         const isAsset = found.isFixedAsset === true;
@@ -542,37 +506,6 @@ export function useInvoiceEngine({
     [kind, record, finish],
   );
 
-  /** The switch "Hàng nhập khẩu" was turned on: each row takes the import VAT rate of its item. */
-  const fillImportRates = useCallback(async () => {
-    for (const { key, values } of rowsOf(draftRef.current, 'items')) {
-      const id = values.itemTaxTemplate;
-      if (!id) continue;
-      const rate = importVatRateText(await record('itemTaxTemplate', id));
-      const rows = rowsOf(draftRef.current, 'items');
-      const row = rows.find((item) => item.key === key);
-      if (!row || !isImportTaxed(draftRef.current.values)) continue;
-      if (row.values.importVatRate === rate) continue;
-      finish(
-        {
-          ...draftRef.current,
-          lines: {
-            ...draftRef.current.lines,
-            items: rows.map((item) =>
-              item === row
-                ? {
-                    ...item,
-                    values: { ...item.values, importVatRate: rate },
-                  }
-                : item,
-            ),
-          },
-        },
-        undefined,
-        true,
-      );
-    }
-  }, [record, finish]);
-
   /** What a tax template brings: its rows, as the invoice's own. */
   const fillTaxes = useCallback(
     async (id: string) => {
@@ -625,8 +558,6 @@ export function useInvoiceEngine({
       const values = draftRef.current.values;
       const party = values[kind.party];
       if (!party || !values.postingDate) return;
-      // The supplier of imported goods charges no Vietnamese tax: no template is brought in (nhap-khau.md 3.4).
-      if (kind.key === 'purchase' && values.isImport === 'true') return;
       const query: Record<string, string> = {
         partyType: kind.key === 'sales' ? 'customer' : 'supplier',
         party,
@@ -653,7 +584,6 @@ export function useInvoiceEngine({
       // The person moved on while the answer was on its way.
       if (now[kind.party] !== party || now.postingDate !== values.postingDate)
         return;
-      if (kind.key === 'purchase' && now.isImport === 'true') return;
       if (!answer?.taxesAndCharges) return;
       if (answer.taxesAndCharges === now.taxesAndCharges) return;
       finish(
@@ -755,13 +685,6 @@ export function useInvoiceEngine({
         values.postingDate !== today()
       )
         values = { ...values, postingDate: today(), postingTime: '' };
-      const importTurnedOn =
-        kind.key === 'purchase' &&
-        values.isImport === 'true' &&
-        before.values.isImport !== 'true';
-      // A tax template taken from the supplier goes with the switch; rows typed with no template stay.
-      if (importTurnedOn && values.taxesAndCharges)
-        values = { ...values, taxesAndCharges: '' };
       const templateChanged =
         values.paymentTermsTemplate !== before.values.paymentTermsTemplate;
       if (templateChanged) {
@@ -797,13 +720,6 @@ export function useInvoiceEngine({
         setRateMissing(false);
       if (values.taxesAndCharges !== before.values.taxesAndCharges)
         void fillTaxes(values.taxesAndCharges ?? '');
-      if (importTurnedOn) void fillImportRates();
-      else if (
-        kind.key === 'purchase' &&
-        values.isImport !== 'true' &&
-        before.values.isImport === 'true'
-      )
-        void askTaxTemplate(false);
       const had = new Map(
         rowsOf(before, 'items').map((row) => [row.key, row.values]),
       );
@@ -829,7 +745,6 @@ export function useInvoiceEngine({
       fillDeferred,
       askTaxTemplate,
       fillRate,
-      fillImportRates,
     ],
   );
 

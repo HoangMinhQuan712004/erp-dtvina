@@ -283,9 +283,8 @@ B03I = {
     '14': ('customSource', src('accountMovement', categories=cat('121'), side='debit_minus_credit', framework='tt133'), dict(reverse=True)),
     '15': cash('04'),
     '16': cash('05'),
-    # Only the money no earlier line of the indirect method already counts (the profit, the working capital, the provisions).
-    '17': ('customSource', src('cashDirect', indicator='06', indirect=True, framework='tt133'), {}),
-    '18': ('customSource', src('cashDirect', indicator='07', indirect=True, framework='tt133'), dict(reverse=True)),
+    '17': cash('06'),
+    '18': cash('07'),
 }
 for c in ['21', '22', '23', '24', '25', '31', '32', '33', '34', '35']:
     B03I[c] = cash(c)

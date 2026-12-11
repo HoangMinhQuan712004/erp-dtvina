@@ -11,6 +11,7 @@ export const messages = {
   home: {
     attention: '需要关注',
     attentionNone: '没有需要关注的事项。',
+    quickActions: '快速新建',
     capped: '{{count}}+',
     items: {
       overdueSales: '逾期销售发票',
@@ -21,5 +22,5 @@ export const messages = {
       draftPurchase: '草稿采购发票',
     },
   },
-  groups: { catalogs: '主数据' },
+  groups: { catalogs: '主数据', count_one: '{{count}} 项', count_other: '{{count}} 项' },
 };

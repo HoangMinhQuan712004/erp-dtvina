@@ -1,11 +1,5 @@
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
-import {
-  ALL_REPORTS_ROUTE,
-  arrangeCatalog,
-  arrangeModules,
-  MODULE_MAP,
-} from './module-map.js';
-import { REPORT_CATEGORIES } from '../pages/subsystem-home/report-categories.js';
+import { CATALOG_MODULES } from '../pages/catalogs/modules.js';
 import type { RouteNavigationItem } from '../routing/route-navigation.js';
 
 /**
@@ -25,81 +19,44 @@ export const SETTINGS_FALLBACK_CATEGORY = 'systemSettings.other';
 export function organizeNavigation(
   items: RouteNavigationItem[],
 ): RouteNavigationItem[] {
-  // Application change: business pages are shown by subsystem (`#lib/module-map`).
-  return collapseSettingsNavigation(
-    withSubsystems(items, (index, base) => arrangeModules(index, base)),
-  );
+  // Application change: the business modules' groups (docs/design/catalogs.md); see withCatalogModules.
+  return collapseSettingsNavigation(withCatalogModules(items));
 }
 
 /**
- * Every page once under its owner subsystem, for what lists pages rather than draws the menu: Ctrl+K and the role
- * editor.
+ * The business modules with a home page of their own (docs/design/catalogs.md, "Menu phân hệ"). Their home asks for no
+ * grant, so permission filtering keeps it with nothing below; drop it then, or the rail would show a lone page. Their
+ * groups are headed sections of the module's menu, always open, rather than collapsible sub-menus. The list is read from
+ * `CATALOG_MODULES`, so a module added there joins it with nothing else to remember (it was a hand-written list that left
+ * Kế toán and Mua hàng with collapsible groups).
  */
-export function organizeCatalog(
+export const BUSINESS_MODULES: readonly string[] = CATALOG_MODULES.map(
+  (module) => module.key,
+);
+
+function withCatalogModules(
   items: RouteNavigationItem[],
 ): RouteNavigationItem[] {
-  const settings = new Set(
-    items
-      .filter((item) => item.route.name === SETTINGS_GROUP)
-      .flatMap((item) => [...routeIndex(item.children).keys()]),
-  );
-  return collapseSettingsNavigation(
-    withSubsystems(items, (index, base) =>
-      arrangeCatalog(index, base, settings),
-    ),
-  );
-}
-
-/**
- * The top-level routes of the business pages: the route groups they are declared in, the homes of the subsystems that
- * have none (`#pages/subsystem-home`) and "Tất cả báo cáo". The menu does not show them as they are: their pages are
- * rearranged into the subsystems of `#lib/module-map`. A subsystem with nothing the viewer may open is left out, so a
- * lone home page that asks for no grant never shows.
- */
-export const BUSINESS_MODULES: readonly string[] = [
-  ...MODULE_MAP.map((module) => module.home),
-  ALL_REPORTS_ROUTE,
-];
-
-/** Every page of a navigation tree, by route name. */
-function routeIndex(
-  items: readonly RouteNavigationItem[],
-  index = new Map<string, AppClientRegisteredRoute>(),
-): Map<string, AppClientRegisteredRoute> {
-  for (const item of items) {
-    if (item.route.componentLoader) index.set(item.route.name, item.route);
-    routeIndex(item.children, index);
-  }
-  return index;
-}
-
-function withSubsystems(
-  items: RouteNavigationItem[],
-  arrange: (
-    index: ReadonlyMap<string, AppClientRegisteredRoute>,
-    base: AppClientRegisteredRoute,
-  ) => RouteNavigationItem[],
-): RouteNavigationItem[] {
-  const business = (item: RouteNavigationItem) =>
-    BUSINESS_MODULES.includes(item.route.name);
-  const at = items.findIndex(business);
-  if (at < 0) return items;
-  const rest = items.filter((item) => !business(item));
-  // A subsystem's column also holds its settings pages, which are declared under System settings.
-  const index = routeIndex([
-    ...items.filter((item) => item.route.name === SETTINGS_GROUP),
-    ...items.filter(business),
-  ]);
-  // "Tất cả báo cáo" asks for no grant of its own: with no report to open, it is a way into an empty page (L8).
-  if (
-    !REPORT_CATEGORIES.some(([, names]) => names.some((name) => index.has(name)))
-  )
-    index.delete(ALL_REPORTS_ROUTE);
-  return [
-    ...rest.slice(0, at),
-    ...arrange(index, items[at].route),
-    ...rest.slice(at),
-  ];
+  return items.flatMap((item) => {
+    if (!BUSINESS_MODULES.includes(item.route.name)) return [item];
+    if (!item.children.length) return [];
+    return [
+      {
+        ...item,
+        children: item.children.map((child) => {
+          if (child.route.componentLoader) return child;
+          // "Chứng từ" is a headed section, always open; the other groups ("Báo cáo", "Danh mục") collapse
+          // (docs/design/accounting-ui.md, "Làm lại 4", "Thanh bên"). Kế toán's two start closed.
+          if (child.route.name.endsWith('Documents'))
+            return { ...child, section: true };
+          return {
+            ...child,
+            collapsedByDefault: item.route.name === 'accounting',
+          };
+        }),
+      },
+    ];
+  });
 }
 
 /** The settings home page of a settings group route, when the application registers one. */

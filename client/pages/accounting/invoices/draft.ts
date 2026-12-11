@@ -61,12 +61,6 @@ export function draftFromOriginal(
     holdComment: '',
     allocateAdvancesAutomatically: 'false',
     paymentStatus: '',
-    // A return of imported goods carries no import tax and no declaration of its own.
-    customsDeclarationNo: '',
-    customsDeclarationDate: '',
-    customsExchangeRate: '',
-    importVatPaidDate: '',
-    importTaxReceiptNo: '',
   };
   // Only what this invoice type has: a sales invoice has no `isPaid` or `onHold`, and the server refuses a field it does not know.
   const known = new Set(description.fields.map((field) => field.name));

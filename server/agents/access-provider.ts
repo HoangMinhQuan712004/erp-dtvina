@@ -5,13 +5,10 @@ import {
 } from '@nocobase/app-plugin-agents/server/tokens';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
-import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
 
-import { permissionAdminServiceToken } from '../permissions/service.js';
 import { appText } from '../providers/audit.js';
 import { ASSISTANT_ACCESS } from './chat-access.js';
-import { AiSetupService, aiSetupServiceToken } from './setup-status.js';
 
 /**
  * Tells the agents plugin how far each caller's business actions reach (`agents.agents/edit`, which edits skills).
@@ -32,17 +29,6 @@ export default class AgentsAccessProvider extends ServiceProvider<Application> {
 
   public override register(): void {
     this.app.container.singleton(agentsAccessToken, () => noBusinessAccess);
-    // The three answers of the "Bắt đầu" band (`GET /api/aiAssistant/setup`).
-    this.app.container.singleton(
-      aiSetupServiceToken,
-      () =>
-        new AiSetupService({
-          connection: () =>
-            this.app.container.resolve(databaseManagerToken).connection(),
-          permissions: () =>
-            this.app.container.resolve(permissionAdminServiceToken),
-        }),
-    );
   }
 
   /** The one permission that lets a role chat ("Dùng trợ lý AI"), listed in the role matrix under Quản trị. */

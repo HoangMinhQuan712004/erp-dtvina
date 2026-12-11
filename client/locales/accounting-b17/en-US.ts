@@ -14,16 +14,11 @@ export const errors = {
   ACCOUNTING_FX_RATE_MISSING:
     'The exchange rate is missing. Create a Currency Exchange record for this pair and date, or enter the rate.',
   ACCOUNTING_JE_EXCHANGE_RATE_REQUIRED: 'Enter the exchange rate of this line.',
-  ACCOUNTING_FX_GAIN_LOSS_CALLER:
-    'There is no person to make the exchange gain or loss journal for.',
-  ACCOUNTING_FX_GAIN_LOSS_ACCOUNT:
-    'Pick the exchange gain and loss accounts on Default accounts first.',
-  ACCOUNTING_FX_SOURCE_INVALID:
-    'The source of exchange rates is not set up correctly.',
-  ACCOUNTING_FX_ACCESS_KEY:
-    'This source of exchange rates needs an access key.',
-  ACCOUNTING_FX_SOURCE_FAILED:
-    'The source of exchange rates did not answer a rate.',
+  ACCOUNTING_FX_GAIN_LOSS_CALLER: 'There is no person to make the exchange gain or loss journal for.',
+  ACCOUNTING_FX_GAIN_LOSS_ACCOUNT: 'Set the exchange gain and loss accounts of the company first.',
+  ACCOUNTING_FX_SOURCE_INVALID: 'The source of exchange rates is not set up correctly.',
+  ACCOUNTING_FX_ACCESS_KEY: 'This source of exchange rates needs an access key.',
+  ACCOUNTING_FX_SOURCE_FAILED: 'The source of exchange rates did not answer a rate.',
   ACCOUNTING_FX_FINANCE_BOOK_INVALID: 'The finance book does not exist.',
   ACCOUNTING_FX_FREQUENCY_INVALID: 'Choose daily, weekly or monthly.',
   ACCOUNTING_FX_STALE_DAYS: 'Stale Days should start from 1.',
@@ -32,16 +27,11 @@ export const errors = {
     'The invoice or entry must be in the currency of the party account of this payment.',
   ACCOUNTING_ERR_ALLOWANCE: 'Rounding Loss Allowance should be between 0 and 1.',
   ACCOUNTING_ERR_ACCOUNT: 'The account cannot be revalued.',
-  ACCOUNTING_ERR_NO_GAIN_LOSS:
-    'At least one account with an exchange gain or loss is required.',
-  ACCOUNTING_ERR_NO_ACCOUNTS:
-    'No account in a foreign currency has a balance to revalue.',
-  ACCOUNTING_ERR_NOTHING_TO_REVERSE:
-    'There is no approved journal entry of this revaluation to reverse.',
-  ACCOUNTING_ERR_REVERSE_DRAFT:
-    'A reversing journal entry for this revaluation is already waiting as a draft. Approve or delete it first.',
-  ACCOUNTING_ERR_UNREALIZED_ACCOUNT:
-    'Pick the unrealized exchange gain or loss account on Default accounts first.',
+  ACCOUNTING_ERR_NO_GAIN_LOSS: 'At least one account with an exchange gain or loss is required.',
+  ACCOUNTING_ERR_NO_ACCOUNTS: 'No account in a foreign currency has a balance to revalue.',
+  ACCOUNTING_ERR_NOTHING_TO_REVERSE: 'There is no approved journal entry of this revaluation to reverse.',
+  ACCOUNTING_ERR_REVERSE_DRAFT: 'A reversing journal entry for this revaluation is already waiting as a draft. Approve or delete it first.',
+  ACCOUNTING_ERR_UNREALIZED_ACCOUNT: 'Set the unrealized exchange gain or loss account of the company first.',
   ACCOUNTING_ERR_NOT_APPROVED: 'Approve the revaluation first.',
   ACCOUNTING_BG_PARTY_REQUIRED: 'Select the customer or the supplier.',
   ACCOUNTING_BG_NUMBER_REQUIRED: 'Enter the Bank Guarantee Number before submitting.',

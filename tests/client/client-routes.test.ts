@@ -23,16 +23,13 @@ const byName = (a: { name: string }, b: { name: string }): number =>
 const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   { name: 'home', authorizedAs: null },
   { name: 'inbox', authorizedAs: null },
-  { name: 'taxHome', authorizedAs: null },
   { name: 'todos', authorizedAs: null },
   { name: 'pushDevices', authorizedAs: null },
   // Template 2.0.0-beta.11 personal settings (/me), open to every signed-in person.
   { name: 'personalSettingsHome', authorizedAs: null },
   { name: 'personalAppearance', authorizedAs: null },
-  { name: 'personalPushDevices', authorizedAs: null },
   { name: 'search', authorizedAs: null },
   { name: 'recordForward', authorizedAs: null },
-  { name: 'reportsHome', authorizedAs: null },
   { name: 'sales', authorizedAs: null },
   { name: 'salesInvoices', authorizedAs: 'composite:doc.salesInvoice' },
   { name: 'salesInvoicesNew', authorizedAs: 'composite:doc.salesInvoice' },
@@ -562,24 +559,6 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   { name: 'accountingTt99B01', authorizedAs: 'settings:accounting.reports' },
   { name: 'accountingTt99B02', authorizedAs: 'settings:accounting.reports' },
   { name: 'accountingTt99B03', authorizedAs: 'settings:accounting.reports' },
-  { name: 'accountingTt99B01a', authorizedAs: 'settings:accounting.reports' },
-  { name: 'accountingTt99B01b', authorizedAs: 'settings:accounting.reports' },
-  { name: 'accountingTt99B02a', authorizedAs: 'settings:accounting.reports' },
-  { name: 'accountingTt99B02b', authorizedAs: 'settings:accounting.reports' },
-  { name: 'accountingTt99B03a', authorizedAs: 'settings:accounting.reports' },
-  { name: 'accountingTt99B03b', authorizedAs: 'settings:accounting.reports' },
-  {
-    name: 'accountingTt99B01Klt',
-    authorizedAs: 'settings:accounting.reports',
-  },
-  {
-    name: 'accountingTt99B02Klt',
-    authorizedAs: 'settings:accounting.reports',
-  },
-  {
-    name: 'accountingTt99B03Klt',
-    authorizedAs: 'settings:accounting.reports',
-  },
   { name: 'accountingReportRuns', authorizedAs: 'settings:accounting.reports' },
   {
     name: 'accountingReportRunsRecord',
@@ -693,18 +672,6 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   {
     name: 'accountingFinanceBooksRecord',
     authorizedAs: 'composite:doc.financeBook',
-  },
-  {
-    name: 'accountingFinancialNotes',
-    authorizedAs: 'composite:doc.financialNote',
-  },
-  {
-    name: 'accountingFinancialNotesNew',
-    authorizedAs: 'composite:doc.financialNote',
-  },
-  {
-    name: 'accountingFinancialNotesRecord',
-    authorizedAs: 'composite:doc.financialNote',
   },
   {
     name: 'accountingAccountingDimensions',
@@ -1071,10 +1038,6 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   { name: 'settingsOrganizationUser', authorizedAs: 'user:*' },
   { name: 'accountingCompany', authorizedAs: 'settings:accounting.settings' },
   {
-    name: 'accountingDefaultAccounts',
-    authorizedAs: 'settings:accounting.settings',
-  },
-  {
     name: 'accountingAccountsSettings',
     authorizedAs: 'settings:accounting.settings',
   },
@@ -1104,8 +1067,6 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
     name: 'generalSellingSettings',
     authorizedAs: 'settings:accounting.settings',
   },
-  { name: 'fixedAssetsHome', authorizedAs: null },
-  { name: 'fundsHome', authorizedAs: null },
   {
     name: 'generalBuyingSettings',
     authorizedAs: 'settings:accounting.settings',
@@ -1161,12 +1122,10 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   { name: 'printTemplates', authorizedAs: 'settings:erp.print' },
   { name: 'printTemplate', authorizedAs: 'settings:erp.print' },
   { name: 'printTags', authorizedAs: 'settings:erp.print' },
+  { name: 'printSettings', authorizedAs: 'settings:erp.print' },
   { name: 'printLog', authorizedAs: 'settings:audit.events' },
   { name: 'backgroundJobs', authorizedAs: 'settings:jobs.backend' },
   { name: 'backgroundJobsFailed', authorizedAs: 'settings:jobs.backend' },
-  { name: 'systemStatus', authorizedAs: 'settings:jobs.backend' },
-  { name: 'budgetingHome', authorizedAs: null },
-  { name: 'catalogsHome', authorizedAs: null },
   { name: 'databaseExplorer', authorizedAs: 'database-explorer' },
 ];
 
@@ -1283,7 +1242,6 @@ describe('app client routes', () => {
         '/settings/organization/units/:unitId/edit',
         '/settings/organization/users/:userId',
         '/settings/accounting/company',
-        '/settings/accounting/default-accounts',
         '/settings/accounting/settings',
         '/settings/accounting/exchange-rates',
         '/settings/accounting/chart',
@@ -1314,7 +1272,6 @@ describe('app client routes', () => {
         '/settings/process/delegations',
         '/settings/process/runs',
         '/settings/process/runs/:type/:recordId',
-      '/settings/system-status',
         '/settings/notifications/types',
         '/settings/notifications/types/:scenarioId',
         '/settings/notifications/channels',
@@ -1328,6 +1285,7 @@ describe('app client routes', () => {
         '/settings/print/templates',
         '/settings/print/templates/:templateId',
         '/settings/print/tags',
+        '/settings/print/settings',
         '/settings/print/log',
         '/settings/background-jobs',
         '/settings/background-jobs/failed',

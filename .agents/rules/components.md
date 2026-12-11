@@ -805,9 +805,9 @@ columns, `orgUnits.tone` (migration 202611212000) and `erpRoleProfiles.tone` (20
   module's tone equal to its `SETTINGS_MODULE_TONES` entry; `tests/client/module-tones.test.ts` checks both.
 - `toneVariables(tone)` in `#components/tone`: the `--tone-current*` CSS variables, for a rule in `styles.css` that
   tints by data attribute (the rail's active cell) instead of a class per tone.
-- The System settings page (`settings-home.tsx`) is a search box over every setting and four blocks of short rows
-  (owner, 2026-12-11: no big cards, no counts, no chevron per row); see
-  [shell.md](shell.md#system-settings-the-column-and-the-page-owner-2026-12-11).
+- System settings cards (`settings-home.tsx`): an `IconTile` of 40px in the module's tone, the description, and a live
+  figure from `settings-home-figures.tsx`, which reads only endpoints the module's own page already reads. Add a figure
+  there by route name or route id; a module without one shows none.
 - Home (`client/pages/home/dashboard.tsx`): linked `StatTile`s (unread, to do, and users and units for a viewer who
   may read them) and recent pages and documents, read from `useCommandPalette().pages` and `.recent`.
 - The inbox (`client/extensions/nocobase-inbox/`, [inbox.md](inbox.md)) takes `icon` and `tone` for its header and empty states. A row's
@@ -1211,7 +1211,7 @@ Every accounting report stands in `ReportPage` (`#components/accounting-report/r
 - Tax statement: the total line of a rate group is drawn only when every row of the group is in; the grand total only when every row is in. An invoice with two rates stands under both groups; a return shows negative numbers and the mark "Trả hàng".
 - **Trial balance nets by default** (`showNetValues` on, as ERPNext's "Show net values in opening and closing columns"); the URL carries `showNetValues=false` only when it is turned off, on client and server alike.
 - The Kế toán home (`client/pages/accounting/home/`) is a separate component from the catalog homes: a card, a StatStrip tile or a whole area shows only if `useRoutePaths` finds the target route registered and not denied (`useRouteAccess`). No `accounting.reports` means no StatStrip and no Reports area; an empty book means no StatStrip. A tile opens its report already filtered.
-- The customer and supplier drawers carry "Sổ chi tiết công nợ" and "Công nợ phải thu" or "Công nợ phải trả" in their "…" menu, filtered to that party, only when the viewer may open those reports.
+- The customer and supplier drawers carry "Sổ chi tiết công nợ" and "Tuổi nợ" in their "…" menu, filtered to that party, only when the viewer may open those reports.
 - **Owner rule (2026-11-28, from the review of U9):** a report table, and any read-only table in a document view, is a business table and must be a `DataTable` (sort by heading, resize, reorder, "Cấu hình cột", sticky columns, measured headings), not a hand-written `Table`. The only exception is the line editor (`LinesEditor` while editing). The six reports are on `DataTable` since 2026-11-28 ("Report tables on DataTable" below).
 
 ## Report tables on `DataTable` (2026-11-28, `docs/design/table.md` "Bảng báo cáo")
@@ -1726,38 +1726,3 @@ The owner opened a draft sales invoice (HDB-2026-01030, 1780px, drawer expanded)
 - **A button, an icon or a value is never half drawn.** A control wider than its cell, or hidden by the cell's `overflow`, is a defect found by the audit (`control clipped`, `control spills out of its cell`), not by eye.
 
 **States to open for line tables while editing** (every table of `DocLines` and `LinesEditor`, new record, one line added, every picker filled with the longest real name, `[smoke]` and `[e2e]` data): 1780 (drawer expanded), 1440, 1280, 1024, 768 and 390 by touch, and dark at 1440 and 390; close-up of the table at each width, then the in-page audit (text cut, control clipped, inputs of one row not one height or centre line, a sub-line in an editing table, touch targets under 44px, header, actions column and add row on the columns, sideways scroll). Run `node` over `storage/ui-workflow/line-edit-sweep/` the way its README line says.
-
-## Owner's review of 2026-12-11: an overview is not a second menu
-
-**Tổng quan không liệt kê lại trang của phân hệ.** The owner found the overviews "nhồi mọi thứ": below the diagram,
-reports, figures and attention list came the documents, tools and every catalog with descriptions, then "Mọi lối vào"
-with every page of the column again, about 4,000 px at 1440. Then the owner had the figure tiles (Phải thu, Phải trả,
-Tiền và ngân hàng; catalog counts) taken off, and then the three quick-create buttons and the reports column, asking for
-the page to be redesigned. An overview holds the process diagram, "Cần chú ý" and "Mới cập nhật". Do not add a block
-that lists a module's pages, reports, catalogs or settings, a strip of figure tiles, or a row of create buttons.
-
-**Sơ đồ phải thẳng hàng.** The first diagram was rejected as messy: boxes of different widths and heights, names on two
-and three lines at 1440, a step drawn twice. The approved form (direction B, after MISA's "Quy trình" screen): one card
-per flow, a large icon with the name under it, equal grid cells, icons of a row on one line, right-angle arrows, every
-name on one line from 1024 up and at most two on a phone.
-
-**States to open**: all five overviews at 1440, 1024, 768 and 390, light and dark; a step hovered and focused with the
-keyboard; "Cần chú ý" and "Mới cập nhật" loading, failed and empty.
-
-## Owner's review of 2026-12-11: a menu column shows group rows, and a group shows a panel
-
-**Cột cấp 2 chỉ hiện dòng nhóm; rê chuột vào nhóm thì hiện bảng như bảng con trên thanh.** The owner rejected two
-columns: rows like "Ngân hàng 13 mục ›" that had to be clicked open, and then every page of every group listed (66 rows).
-
-- No folding group with a count, and no column that lists every page of every group.
-- A long group is one row (icon, name, ›). Under a mouse, resting on it opens the flyout's panel for that group: reuse
-  `ModuleFlyout`, never a new panel style. A click or Enter opens it too.
-- Where nothing hovers (tablet drawer, phone sheet) a tap slides to the group's list with "‹ <module>" on top; nothing
-  unfolds in place.
-- The row holding the page on screen is marked, and so is the page inside the panel or list.
-
-Rules and files: [shell.md, "A group is one row with a panel"](shell.md#a-group-is-one-row-with-a-panel-owner-2026-12-11).
-
-**States to open**: Kế toán's column at 1440 with the pointer on every group; a page deep in a group (Sổ tài chính) loaded
-directly, at 1440, 1024, 768 and 390 (the group's list), light and dark; System settings' "Kỹ thuật" near the bottom of
-the window.

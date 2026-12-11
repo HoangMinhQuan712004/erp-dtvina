@@ -26,11 +26,6 @@ import { MASTER_ERRORS } from './master-errors.js';
  * a value that is wrong in itself (a 400 naming the field), `FAILED_PRECONDITION` for a state that forbids the change.
  */
 export const ACCOUNTING_ERRORS = {
-  // The first setup (setup.ts).
-  ACCOUNTING_SETUP_COMPANY_NAME: 'INVALID_ARGUMENT',
-  ACCOUNTING_SETUP_CHART: 'INVALID_ARGUMENT',
-  ACCOUNTING_SETUP_START: 'INVALID_ARGUMENT',
-  ACCOUNTING_SETUP_TT99_START: 'INVALID_ARGUMENT',
   // Accounts (account.py).
   ACCOUNTING_ACCOUNT_PARENT_REQUIRED: 'INVALID_ARGUMENT',
   ACCOUNTING_ACCOUNT_ROOT_NOT_EDITABLE: 'FAILED_PRECONDITION',

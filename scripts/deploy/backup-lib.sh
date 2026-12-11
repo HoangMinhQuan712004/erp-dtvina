@@ -44,20 +44,3 @@ bucket_run() {
 
 # free_kb PATH: free space of the filesystem holding PATH, in KiB.
 free_kb() { df -Pk "$1" | awk 'NR==2 {print $4}'; }
-
-# record_backup OK BYTES OFFSITE (true|false, a number or null, true|false): the result of this run, for System settings ›
-# Tình trạng hệ thống (table of migration 202612121000_system_status). Needs ENV_NAME and ENV_FILE. It never fails the
-# backup: without a running database, or with an application that has no such table yet, it records nothing.
-record_backup() {
-  _db=$(container_of "$ENV_NAME" db 2>/dev/null) || return 0
-  [ -n "$_db" ] || return 0
-  _user=$(value POSTGRES_USER "$ENV_FILE"); _name=$(value POSTGRES_DB "$ENV_FILE")
-  _psql="PGPASSWORD=\"\$POSTGRES_PASSWORD\" psql -qAt -X -U '${_user:-erp}' -d '${_name:-erp}' -v ON_ERROR_STOP=1"
-  _has=$(echo "select to_regclass('public.system_backup_runs') is not null;" | timeout 20 docker exec -i "$_db" sh -c "$_psql" 2>/dev/null) || return 0
-  [ "$_has" = t ] || return 0
-  timeout 20 docker exec -i "$_db" sh -c "$_psql" >/dev/null 2>&1 <<SQL || echo "backup: the result was not recorded in the application (the backup itself is not affected)" >&2
-insert into system_backup_runs (id, finished_at, ok, size_bytes, offsite) values ('latest', now(), $1, $2, $3)
-on conflict (id) do update set finished_at = excluded.finished_at, ok = excluded.ok, size_bytes = excluded.size_bytes, offsite = excluded.offsite;
-SQL
-  return 0
-}

@@ -94,13 +94,7 @@ export function FinancialToolbar({
   method,
   onMethod,
   bookError,
-  interim,
 }: {
-  /** An interim statement: a fiscal year and a quarter instead of free dates. */
-  readonly interim?: {
-    readonly quarter: number;
-    readonly onQuarter: (quarter: number) => void;
-  };
   readonly bookError?: string;
   readonly kind: FinancialScreenKind;
   readonly reportKey: string;
@@ -155,11 +149,7 @@ export function FinancialToolbar({
   const defaultTo = current?.end ?? '';
 
   let main: ReactElement;
-  if (interim) {
-    main = yearSelect(t('financial.filters.fiscalYear'), fromYear, (id) =>
-      update({ fromFiscalYear: id }),
-    );
-  } else if (kind === 'b01') {
+  if (kind === 'b01') {
     main = (
       <DatePicker
         label={t('financial.filters.asAt')}
@@ -219,7 +209,7 @@ export function FinancialToolbar({
   });
 
   const secondary: ReportFilter[] = [];
-  if (kind !== 'b01' && !interim) {
+  if (kind !== 'b01') {
     secondary.push({
       key: 'basedOn',
       label: t('financial.filters.basedOn'),
@@ -588,34 +578,18 @@ export function FinancialToolbar({
   );
   // B03: the method (gián tiếp | trực tiếp) is the first thing a reader chooses, so it is a row of its own, always on screen and full
   // width when narrow. It used to be an option of the filter panel, which at 390 is behind "Lọc" and was not seen (owner, 2026-12-09).
-  const methodRow =
-    kind === 'b03' && onMethod ? (
-      <Segmented
-        label={t('financial.filters.method')}
-        value={method ?? 'indirect'}
-        options={[
-          { value: 'indirect', label: t('financial.method.indirect') },
-          { value: 'direct', label: t('financial.method.direct') },
-        ]}
-        onChange={(value) => onMethod(value as 'indirect' | 'direct')}
-      />
-    ) : null;
-  const quarterRow = interim ? (
-    <Segmented
-      label={t('financial.interim.quarter')}
-      value={String(interim.quarter)}
-      options={[1, 2, 3, 4].map((one) => ({
-        value: String(one),
-        label: t(`financial.interim.quarters.q${one}`),
-      }))}
-      onChange={(value) => interim.onQuarter(Number(value))}
-    />
-  ) : null;
-  if (methodRow || quarterRow)
+  if (kind === 'b03' && onMethod)
     return (
       <div className='flex min-w-0 flex-col gap-2'>
-        {quarterRow}
-        {methodRow}
+        <Segmented
+          label={t('financial.filters.method')}
+          value={method ?? 'indirect'}
+          options={[
+            { value: 'indirect', label: t('financial.method.indirect') },
+            { value: 'direct', label: t('financial.method.direct') },
+          ]}
+          onChange={(value) => onMethod(value as 'indirect' | 'direct')}
+        />
         {toolbar}
       </div>
     );

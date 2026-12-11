@@ -1,16 +1,14 @@
 /** Lời Việt của màn Công nợ đầu kỳ (U8) và của hai lời nhắc trên chứng từ: ngày khoá sổ, hạn mức công nợ. */
 
 export const messages = {
-  title: 'Số dư ban đầu',
+  title: 'Công nợ đầu kỳ',
   description:
     'Nhập các khoản khách còn nợ mình, hoặc mình còn nợ nhà cung cấp, tính đến ngày bắt đầu dùng phần mềm. Mỗi dòng thành một hoá đơn đã duyệt.',
   createFailed: 'Chưa tạo được hoá đơn. Kiểm tra lại rồi thử lần nữa.',
   temporaryBalance: {
     title: 'Tài khoản tạm đầu kỳ còn số treo',
-    debit:
-      '{{account}} còn dư Nợ {{amount}} chưa được bù. Khi đã nhập xong số dư đầu kỳ, số này phải về 0.',
-    credit:
-      '{{account}} còn dư Có {{amount}} chưa được bù. Khi đã nhập xong số dư đầu kỳ, số này phải về 0.',
+    debit: '{{account}} còn dư Nợ {{amount}} chưa được bù. Khi đã nhập xong số dư đầu kỳ, số này phải về 0.',
+    credit: '{{account}} còn dư Có {{amount}} chưa được bù. Khi đã nhập xong số dư đầu kỳ, số này phải về 0.',
   },
   noAccount: {
     title: 'Công ty chưa có tài khoản tạm đầu kỳ',

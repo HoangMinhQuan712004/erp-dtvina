@@ -7,7 +7,7 @@ import {
   useState,
   type ReactElement,
 } from 'react';
-import { Link, Outlet, useResolvedPath } from 'react-router';
+import { Outlet, useResolvedPath } from 'react-router';
 
 import { useReportFormat } from '#components/accounting-report/format';
 import {
@@ -36,7 +36,6 @@ import {
   type Period,
   type VatIndicator,
   type VatReturnResult,
-  unpaidImportsPath,
 } from './model.js';
 import { useVatScreen } from './use-vat-return.js';
 
@@ -247,22 +246,7 @@ function VatReturnScreen(): ReactElement {
                   >
                     <AlertTriangleIcon aria-hidden />
                     <AlertDescription>
-                      {w.code === 'ACCOUNTING_VAT_RETURN_IMPORT_UNPAID' ? (
-                        <Link
-                          to={unpaidImportsPath(
-                            typeof w.metadata?.to === 'string'
-                              ? w.metadata.to
-                              : '',
-                          )}
-                          className='inline-flex min-h-6 items-center underline underline-offset-4 pointer-coarse:min-h-11'
-                        >
-                          {t('vatReturn.warning.importUnpaid', {
-                            count: Number(w.metadata?.count ?? 0),
-                          })}
-                        </Link>
-                      ) : (
-                        t(`vatReturn.warning.${WARNING_KEYS[w.code]}`)
-                      )}
+                      {t(`vatReturn.warning.${WARNING_KEYS[w.code]}`)}
                     </AlertDescription>
                   </Alert>
                 ))}

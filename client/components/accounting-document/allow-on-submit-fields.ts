@@ -59,9 +59,6 @@ export const ALLOW_ON_SUBMIT_FIELDS: Readonly<
       { key: 'cashBankAccount', kind: 'account' },
       { key: 'writeOffAccount', kind: 'account' },
       { key: 'isOpening', kind: 'switch' },
-      // Imported goods: when the VAT was paid and by which slip, known after approval (drawn only on an import invoice).
-      { key: 'importVatPaidDate', kind: 'date' },
-      { key: 'importTaxReceiptNo', kind: 'text' },
       ...EXTRA_CELLS,
     ],
     lines: {

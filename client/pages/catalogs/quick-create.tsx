@@ -49,8 +49,6 @@ export interface QuickCreateDialogProps {
   /** What the person had typed in the picker. */
   readonly name: string;
   readonly description: DocumentTypeDescription;
-  /** Values the form starts with besides the catalog's own, such as the ones the settings name. */
-  readonly defaults?: Readonly<Record<string, string>>;
   readonly onClose: () => void;
   /** The record is saved: the picker chooses it. */
   readonly onCreated: (option: CatalogOption) => void;
@@ -65,7 +63,6 @@ export default function QuickCreateDialog({
   target,
   name,
   description,
-  defaults,
   onClose,
   onCreated,
 }: QuickCreateDialogProps): ReactElement {
@@ -79,11 +76,7 @@ export default function QuickCreateDialog({
   const module = CATALOG_SUBSYSTEM[target];
   const tone = catalogModule(module).tone;
   const [initial] = useState(() =>
-    draftOf(description, undefined, {
-      ...config.defaults,
-      ...defaults,
-      name,
-    }),
+    draftOf(description, undefined, { ...config.defaults, name }),
   );
   const [draft, setDraft] = useState<CatalogDraft>(initial);
   const [problems, setProblems] = useState<Record<string, ReactNode>>({});

@@ -6,7 +6,7 @@ import {
 } from 'react';
 import { cn } from 'cn';
 
-import { HeadTile } from '#components/head-tile';
+import { IconTile } from '#components/icon-tile';
 import type { Tone } from '#components/tone';
 import { Button } from '#components/ui/button';
 
@@ -97,7 +97,7 @@ export function PageHeader({
       )}
     >
       {icon ? (
-        <HeadTile
+        <IconTile
           icon={icon}
           tone={tone}
           size={compact ? 32 : 40}
@@ -128,20 +128,20 @@ export function PageHeader({
           {compact ? help : null}
         </div>
       </div>
-      {description && !compact
-        ? // Text is a paragraph; a node that holds blocks of its own (a report's "Cách đọc báo cáo này" under the
-          // description) cannot sit inside one, so it gets a div with the same look.
-          createElement(
-            typeof description === 'string' ? 'p' : 'div',
-            {
-              className: cn(
-                'col-span-full row-start-2 max-w-2xl text-sm leading-6 text-pretty text-muted-foreground',
-                icon && 'sm:col-[2/-1]',
-              ),
-            },
-            description,
-          )
-        : null}
+      {description && !compact ? (
+        // Text is a paragraph; a node that holds blocks of its own (a report's "Cách đọc báo cáo này" under the
+        // description) cannot sit inside one, so it gets a div with the same look.
+        createElement(
+          typeof description === 'string' ? 'p' : 'div',
+          {
+            className: cn(
+              'col-span-full row-start-2 max-w-2xl text-sm leading-6 text-pretty text-muted-foreground',
+              icon && 'sm:col-[2/-1]',
+            ),
+          },
+          description,
+        )
+      ) : null}
       {hasActions ? (
         <div
           data-slot='page-header-actions'
@@ -151,8 +151,7 @@ export function PageHeader({
             // A phone shows only the compact primary action, in the title row: an empty row would only add a gap.
             !actions && 'max-sm:hidden',
             // A compact head stays one row on a phone: its actions (one icon button) sit in the title row.
-            inlineActions &&
-              'max-sm:col-[-2/-1] max-sm:row-start-1 max-sm:justify-end max-sm:pt-0',
+            inlineActions && 'max-sm:col-[-2/-1] max-sm:row-start-1 max-sm:justify-end max-sm:pt-0',
           )}
         >
           {actions}

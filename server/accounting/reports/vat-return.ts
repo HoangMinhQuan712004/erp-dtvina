@@ -79,12 +79,7 @@ const TABLES = {
 /**
  * The groups of the approved invoices of the period in one statement. Same filters and same rules as `taxStatement`: the group is the
  * `vatKind` of the item tax template, else the rate of the line from the item-wise tax details; a return is a negative amount. The
- * purchase side also reads the deductible tax (`vat_deductible` of the tax row).
- *
- * Imported goods (docs/design/nhap-khau.md, 5) are not counted from their invoice lines: an approved invoice belongs to the period
- * its import VAT was PAID in (`import_vat_paid_date`; none, no period), its value is the VAT base of the customs declaration and
- * its tax the import VAT of each row, grouped by the row's own rate (none: not subject). A return of imported goods changes
- * nothing here. The two halves are one statement (`UNION ALL`).
+ * purchase side also reads the deductible tax (`vat_deductible` of the tax row) and the imported part (`is_import`).
  */
 export async function taxGroups(
   ctx: ReportContext,
@@ -107,22 +102,19 @@ export async function taxGroups(
     .where('h.is_opening', false)
     .where('h.posting_date', '>=', filters.from)
     .where('h.posting_date', '<=', filters.to);
-  if (purchase) scope.where('h.is_import', false);
   if (costIds) scope.whereIn('h.cost_center', costIds);
   const scopeSql = scope.toSQL();
   // The same conditions on the header written out, so the main statement reads the headers once, not through `IN`.
-  const costSql = costIds
-    ? ` AND h.cost_center IN (${costIds.map(() => '?').join(', ')})`
-    : '';
   const filterSql = `h.status = ? AND h.is_opening = ? AND h.posting_date >= ? AND h.posting_date <= ?${
-    purchase ? ' AND h.is_import = ?' : ''
-  }${costSql}`;
+    costIds
+      ? ` AND h.cost_center IN (${costIds.map(() => '?').join(', ')})`
+      : ''
+  }`;
   const filterBindings = [
     'approved',
     false,
     filters.from,
     filters.to,
-    ...(purchase ? [false] : []),
     ...(costIds ?? []),
   ];
   const unwrap = (r: unknown): unknown =>
@@ -132,35 +124,14 @@ export async function taxGroups(
   const kind = (rate: string): string =>
     `CASE WHEN v.vat_kind = 'exempt' THEN 'exempt' WHEN v.vat_kind = 'notDeclared' THEN 'notDeclared' WHEN v.vat_kind = 'outOfScope' THEN 'outOfScope' WHEN ROUND(COALESCE(${rate}, 0), 4) = 0 THEN 'rate0' WHEN ROUND(${rate}, 4) = 5 THEN 'rate5' WHEN ROUND(${rate}, 4) = 8 THEN 'rate8' WHEN ROUND(${rate}, 4) = 10 THEN 'rate10' ELSE 'other' END`;
   const imp = purchase
-    ? ', 0 AS imp_taxable, 0 AS imp_tax, 0 AS imp_blocked'
+    ? ', COALESCE(SUM(CASE WHEN h.is_import = ? THEN i.base_net_amount ELSE 0 END), 0) AS imp_taxable, COALESCE(SUM(CASE WHEN h.is_import = ? THEN COALESCE(k.amount, 0) ELSE 0 END), 0) AS imp_tax'
     : '';
-  const importRate = 'i.import_vat_rate';
-  const importKind = `CASE WHEN ${importRate} IS NULL THEN 'exempt' WHEN ROUND(${importRate}, 4) = 0 THEN 'rate0' WHEN ROUND(${importRate}, 4) = 5 THEN 'rate5' WHEN ROUND(${importRate}, 4) = 8 THEN 'rate8' WHEN ROUND(${importRate}, 4) = 10 THEN 'rate10' ELSE 'other' END`;
-  const importBase =
-    'COALESCE(SUM(COALESCE(i.customs_value, 0) + COALESCE(i.import_duty_amount, 0) + COALESCE(i.excise_amount, 0) + COALESCE(i.environment_tax_amount, 0)), 0)';
-  const importTax = 'COALESCE(SUM(i.import_vat_amount), 0)';
-  // `lines` is 0 so the guard below counts the domestic lines only.
-  const imported = purchase
-    ? ` UNION ALL SELECT ${importKind} AS grp, 0 AS lines, COUNT(DISTINCT h.id) AS invoices, ${importBase} AS taxable, ${importTax} AS tax, ${importBase} AS imp_taxable, ${importTax} AS imp_tax, COALESCE(SUM(CASE WHEN i.import_vat_deductible = ? THEN i.import_vat_amount ELSE 0 END), 0) AS imp_blocked FROM ${t.header} h JOIN ${t.items} i ON i.document_id = h.id WHERE h.status = ? AND h.is_opening = ? AND h.is_import = ? AND h.is_return = ? AND h.import_vat_paid_date >= ? AND h.import_vat_paid_date <= ?${costSql} GROUP BY ${importKind}`
-    : '';
-  const importedBindings = purchase
-    ? [
-        false,
-        'approved',
-        false,
-        true,
-        false,
-        filters.from,
-        filters.to,
-        ...(costIds ?? []),
-      ]
-    : [];
   // The fast statement joins each line to its detail row (an invoice line has one: the VAT row) and groups by invoice and group, then by
   // group. A line with two detail rows (two tax rows) would be counted twice, so the guard below looks for one first and, if there is,
   // the exact statement adds the rates of the rows of a line before it takes the group (as `taxStatement` does), at the price of one more
   // pass over the detail lines.
-  const fast = `SELECT ${kind('k.rate')} AS grp, COUNT(*) AS lines, COUNT(DISTINCT h.id) AS invoices, COALESCE(SUM(i.base_net_amount), 0) AS taxable, COALESCE(SUM(k.amount), 0) AS tax${imp} FROM ${t.header} h JOIN ${t.items} i ON i.document_id = h.id LEFT JOIN item_tax_templates v ON v.id = i.item_tax_template LEFT JOIN ${t.details} k ON k.document_id = i.document_id AND k.item_row = CAST(i.sort + 1 AS VARCHAR(64)) WHERE ${filterSql} GROUP BY ${kind('k.rate')}${imported}`;
-  const fastBindings = [...filterBindings, ...importedBindings];
+  const fast = `SELECT ${kind('k.rate')} AS grp, COUNT(*) AS lines, COUNT(DISTINCT h.id) AS invoices, COALESCE(SUM(i.base_net_amount), 0) AS taxable, COALESCE(SUM(k.amount), 0) AS tax${imp} FROM ${t.header} h JOIN ${t.items} i ON i.document_id = h.id LEFT JOIN item_tax_templates v ON v.id = i.item_tax_template LEFT JOIN ${t.details} k ON k.document_id = i.document_id AND k.item_row = CAST(i.sort + 1 AS VARCHAR(64)) WHERE ${filterSql} GROUP BY ${kind('k.rate')}`;
+  const fastBindings = [...(purchase ? [true, true] : []), ...filterBindings];
   // The number of lines the invoices have: the fast statement counts a line twice when it has two detail rows, so a different count
   // sends the statement to the exact way (one cheap pass, instead of grouping the detail rows to look for a repeat).
   const guard = `SELECT COUNT(*) AS n FROM ${t.items} i JOIN ${t.header} h ON h.id = i.document_id WHERE ${filterSql}`;
@@ -181,11 +152,11 @@ export async function taxGroups(
   const joined = fastRows.reduce((sum, row) => sum + Number(row.lines), 0);
   if (joined !== Number(guarded[0]?.n ?? 0)) {
     const detailSql = `SELECT k.document_id AS document_id, CAST(k.item_row AS INTEGER) AS item_no, SUM(k.rate) AS rate, SUM(k.amount) AS amount FROM ${t.details} k WHERE k.document_id IN (${scopeSql.sql}) GROUP BY k.document_id, CAST(k.item_row AS INTEGER)`;
-    const exact = `SELECT ${kind('d.rate')} AS grp, COUNT(*) AS lines, COUNT(DISTINCT h.id) AS invoices, COALESCE(SUM(i.base_net_amount), 0) AS taxable, COALESCE(SUM(d.amount), 0) AS tax${imp.replaceAll('k.amount', 'd.amount')} FROM ${t.header} h JOIN ${t.items} i ON i.document_id = h.id LEFT JOIN item_tax_templates v ON v.id = i.item_tax_template LEFT JOIN (${detailSql}) d ON d.document_id = i.document_id AND d.item_no = i.sort + 1 WHERE ${filterSql} GROUP BY ${kind('d.rate')}${imported}`;
+    const exact = `SELECT ${kind('d.rate')} AS grp, COUNT(*) AS lines, COUNT(DISTINCT h.id) AS invoices, COALESCE(SUM(i.base_net_amount), 0) AS taxable, COALESCE(SUM(d.amount), 0) AS tax${imp.replaceAll('k.amount', 'd.amount')} FROM ${t.header} h JOIN ${t.items} i ON i.document_id = h.id LEFT JOIN item_tax_templates v ON v.id = i.item_tax_template LEFT JOIN (${detailSql}) d ON d.document_id = i.document_id AND d.item_no = i.sort + 1 WHERE ${filterSql} GROUP BY ${kind('d.rate')}`;
     rows = await run(exact, [
+      ...(purchase ? [true, true] : []),
       ...scopeSql.bindings,
       ...filterBindings,
-      ...importedBindings,
     ]);
   }
   const groups = Object.fromEntries(
@@ -193,28 +164,20 @@ export async function taxGroups(
   ) as Record<RateGroup, GroupFigure>;
   let impTaxable = 0;
   let impTax = 0;
-  let impBlocked = 0;
   let invoices = 0;
   for (const row of rows) {
     const name = str(row.grp) as RateGroup;
-    const so = groups[name];
     groups[name] = {
-      invoices: so.invoices + Number(row.invoices),
-      taxable: so.taxable + sumOf(row.taxable),
-      tax: so.tax + sumOf(row.tax),
+      invoices: Number(row.invoices),
+      taxable: sumOf(row.taxable),
+      tax: sumOf(row.tax),
     };
-    // [23a] is the imported part of [23], so what is not subject to VAT is in neither.
-    if (name !== 'exempt') {
-      impTaxable += sumOf(row.imp_taxable);
-      impTax += sumOf(row.imp_tax);
-    }
-    impBlocked += sumOf(row.imp_blocked);
+    impTaxable += sumOf(row.imp_taxable);
+    impTax += sumOf(row.imp_tax);
     invoices += Number(row.invoices);
   }
   const totalTax = Object.values(groups).reduce((sum, g) => sum + g.tax, 0);
-  const deductibleTax = purchase
-    ? totalTax - sumOf(notDeductedRows[0]?.n) - impBlocked
-    : 0;
+  const deductibleTax = purchase ? totalTax - sumOf(notDeductedRows[0]?.n) : 0;
   return {
     groups,
     deductibleTax: money(deductibleTax),
@@ -248,38 +211,6 @@ export interface VatReturnResult {
   readonly sales: GroupFigures;
   readonly purchase: GroupFigures;
   readonly warnings: readonly VatWarning[];
-}
-
-/**
- * The approved invoices of imported goods up to the end of the period whose import VAT is not paid yet: they are in no period,
- * so the return says how many there are. An invoice with no import VAT has nothing to pay.
- */
-async function unpaidImports(
-  ctx: ReportContext,
-  to: string,
-  costCenters: readonly string[] | undefined,
-): Promise<number> {
-  const { knex } = ctx;
-  const costIds = costCenters?.length
-    ? await costCentersWithChildren(ctx, costCenters)
-    : null;
-  const query = knex('purchase_invoices as h')
-    .count({ n: '*' })
-    .where('h.is_import', true)
-    .where('h.status', 'approved')
-    .where('h.is_opening', false)
-    .where('h.is_return', false)
-    .whereNull('h.import_vat_paid_date')
-    .where('h.posting_date', '<=', to)
-    .whereExists(
-      knex('purchase_invoice_items as i')
-        .select(knex.raw('1'))
-        .whereRaw('i.document_id = h.id')
-        .where('i.import_vat_amount', '>', 0),
-    );
-  if (costIds) query.whereIn('h.cost_center', costIds);
-  const rows = await rowsOf(query);
-  return Number(rows[0]?.n ?? 0);
 }
 
 const pad = (value: number): string => String(value).padStart(2, '0');
@@ -408,14 +339,13 @@ export async function computeVatReturn(
   const { from, to } = periodRange(input);
   const range = { from, to, costCenters: input.costCenters };
   const entries = input.manual?.entries ?? {};
-  // Everything the return reads is asked at once: the two invoice sides, the carried balance and the unpaid imports.
-  const [sales, purchase, carried, unpaid] = await Promise.all([
+  // Everything the return reads is asked at once: the two invoice sides and the carried balance.
+  const [sales, purchase, carried] = await Promise.all([
     taxGroups(ctx, { kind: 'sales', ...range }),
     taxGroups(ctx, { kind: 'purchase', ...range }),
     entries['22'] === undefined
       ? carriedForward(ctx, input, input.costCenters)
       : Promise.resolve(0),
-    unpaidImports(ctx, to, input.costCenters),
   ]);
 
   const taxed: RateGroup[] = ['rate0', 'rate5', 'rate8', 'rate10', 'other'];
@@ -504,11 +434,6 @@ export async function computeVatReturn(
   const warnings: VatWarning[] = [];
   if (sales.groups.rate8.invoices)
     warnings.push({ code: 'ACCOUNTING_VAT_RETURN_RATE_8' });
-  if (unpaid)
-    warnings.push({
-      code: 'ACCOUNTING_VAT_RETURN_IMPORT_UNPAID',
-      metadata: { count: unpaid, to },
-    });
   return {
     kind: 'vatReturn',
     periodKind: input.periodKind,

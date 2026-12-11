@@ -1,15 +1,6 @@
 /** B16 part 1 words (server part): account categories and the financial report templates; see `vi-VN.ts`. */
 
 export const errors = {
-  ACCOUNTING_NOTE_FORM:
-    'This note form does not belong to the set of statements the chosen fiscal year is reported in (micro enterprise: B09-DNSN; not a going concern: B09-DNNKLT; otherwise B09-DNN), or the company does not keep its books under Circular 133.',
-  ACCOUNTING_NOTE_LOCKED:
-    'The fiscal year and the form of a note that has been made cannot be changed.',
-  ACCOUNTING_NOTE_FINAL: 'The note is final. Reopen it before changing it.',
-  ACCOUNTING_NOTE_STALE:
-    'Someone else has changed the note. Reload it and change it again.',
-  ACCOUNTING_NOTE_CELL:
-    'This cell cannot be typed, or the figure is not valid.',
   ACCOUNTING_ACCOUNT_CATEGORY_IN_USE:
     'This category is used by an account or a template row. Change them first.',
   ACCOUNTING_REPORT_TEMPLATE_CODE_INVALID:

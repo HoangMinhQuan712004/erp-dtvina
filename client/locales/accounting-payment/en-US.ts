@@ -154,7 +154,7 @@ export const messages = {
       '{{amount}} off. The difference must be 0 to approve: write it off as a deduction, or change the amount.',
     writeOff: 'Write off the difference',
     writeOffText: 'Write-off of the difference',
-    noWriteOffAccount: 'No write-off account is picked on Default accounts.',
+    noWriteOffAccount: 'The company has no write-off account yet.',
     openSettings: 'Open accounting settings',
   },
   deductionsTitle: 'Deductions',

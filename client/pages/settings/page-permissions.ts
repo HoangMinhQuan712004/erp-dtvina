@@ -7,7 +7,7 @@ import type {
   PermissionEditorGroup,
 } from '#components/permission-editor';
 import {
-  buildPageNavigation,
+  buildRouteNavigation,
   buildSettingsCatalog,
   type RouteNavigationItem,
 } from '../../routing/route-navigation.js';
@@ -161,7 +161,7 @@ export function pagePermissionNavigation(
       ];
     });
   // Author the catalog from the complete menu, not the signed-in editor's filtered navigation.
-  const navigation = visit(buildPageNavigation(routes, new Set()));
+  const navigation = visit(buildRouteNavigation(routes, new Set()));
   const outside = pages
     .filter((page) => !seen.has(page.id))
     .map((page) => ({

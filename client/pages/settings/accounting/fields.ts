@@ -9,12 +9,11 @@ import {
   GitCompareArrows,
   HandCoins,
   Landmark,
+  Hourglass,
   LineChart,
   Percent,
   Phone,
   PiggyBank,
-  Printer,
-  Ship,
   Repeat,
   ShieldAlert,
   Wallet,
@@ -24,9 +23,9 @@ import {
 import type { Tone } from '#components/tone';
 
 /**
- * The groups and rows of the three form tabs of System settings › Kế toán: Công ty, Tài khoản mặc định and Thiết lập
- * (docs/design/thiet-lap-cong-ty.md). One list feeds the page, the index of groups, the settings search and the tests, so a
- * row that is on the page is in the search and the other way round. The id of a row is the field's name; the tax choice, which stands
+ * The groups and rows of the two form tabs of System settings › Kế toán (docs/design/accounting-ui.md, "Tab Công ty",
+ * "Tab Thiết lập"). One list feeds the page, the index of groups, the settings search and the tests, so a row that is on
+ * the page is in the search and the other way round. The id of a row is the field's name; the tax choice, which stands
  * for two flags, has the id `taxSource`.
  */
 export interface FieldGroup {
@@ -41,29 +40,39 @@ export const COMPANY_GROUPS: readonly FieldGroup[] = [
     id: 'general',
     tone: 'blue',
     icon: Building2,
-    rows: ['companyName', 'taxId', 'address', 'country', 'defaultCurrency'],
+    rows: [
+      'companyName',
+      'taxId',
+      'country',
+      'defaultCurrency',
+      'reportingCurrency',
+      'dateOfEstablishment',
+      'costCenter',
+      'companyDescription',
+      'companyLogo',
+      'defaultLetterHead',
+      'defaultLetterHeadReport',
+    ],
   },
+  // company.json "Company Info" and "Registration Info".
   {
     id: 'contact',
     tone: 'cyan',
     icon: Phone,
-    rows: ['phoneNo', 'email', 'website'],
+    rows: ['phoneNo', 'email', 'website', 'registrationDetails'],
   },
-  {
-    id: 'print',
-    tone: 'rose',
-    icon: Printer,
-    rows: ['companyLogo', 'defaultLetterHead', 'defaultLetterHeadReport'],
-  },
-];
-
-/** The default accounts and cost centres of the company (Kế toán › Thiết lập › Tài khoản mặc định). */
-export const DEFAULT_ACCOUNT_GROUPS: readonly FieldGroup[] = [
   {
     id: 'credit',
     tone: 'orange',
     icon: CreditCard,
-    rows: ['defaultReceivableAccount', 'defaultPayableAccount'],
+    rows: [
+      'defaultReceivableAccount',
+      'defaultPayableAccount',
+      'creditLimit',
+      'paymentTerms',
+      'defaultSellingTerms',
+      'defaultBuyingTerms',
+    ],
   },
   {
     id: 'income',
@@ -75,7 +84,6 @@ export const DEFAULT_ACCOUNT_GROUPS: readonly FieldGroup[] = [
       'defaultDiscountAccount',
       'writeOffAccount',
       'bankChargesAccount',
-      'costCenter',
     ],
   },
   {
@@ -90,7 +98,19 @@ export const DEFAULT_ACCOUNT_GROUPS: readonly FieldGroup[] = [
     icon: Calculator,
     rows: ['roundOffAccount', 'roundOffCostCenter', 'roundOffForOpening'],
   },
-  // B17 (company.json "Exchange Gain / Loss"; gd3-ngoai-te.md, 4).
+  {
+    id: 'advance',
+    tone: 'violet',
+    icon: Hourglass,
+    rows: [
+      'bookAdvancePaymentsInSeparatePartyAccount',
+      'defaultAdvanceReceivedAccount',
+      'defaultAdvancePaidAccount',
+      'reconcileOnAdvancePaymentDate',
+      'reconciliationTakesEffectOn',
+    ],
+  },
+  // B17 (company.json "Exchange Gain / Loss" and "Exchange Rate Revaluation Settings"; gd3-ngoai-te.md, 4).
   {
     id: 'foreign',
     tone: 'teal',
@@ -99,21 +119,18 @@ export const DEFAULT_ACCOUNT_GROUPS: readonly FieldGroup[] = [
       'exchangeGainAccount',
       'exchangeLossAccount',
       'unrealizedExchangeGainLossAccount',
+      'defaultFinanceBook',
+      'autoExchangeRateRevaluation',
+      'autoErrFrequency',
+      'submitErrJv',
     ],
   },
-  // Imported goods (nhap-khau.md): where the taxes of the customs stage post.
+  // B18 (company.json "Budget Detail"): who may go over a budget set to Stop.
   {
-    id: 'importTax',
-    tone: 'orange',
-    icon: Ship,
-    rows: [
-      'importDutyAccount',
-      'importExciseAccount',
-      'importEnvironmentTaxAccount',
-      'importVatAccount',
-      'importVatDeductibleAccount',
-      'importVatAssetAccount',
-    ],
+    id: 'budget',
+    tone: 'amber',
+    icon: PiggyBank,
+    rows: ['exceptionBudgetApproverRole'],
   },
   // B19 (company.json "Deferred Accounting"): the holding accounts a deferred row takes when its item and group name none.
   {
@@ -137,20 +154,6 @@ export const DEFAULT_ACCOUNT_GROUPS: readonly FieldGroup[] = [
       'disposalLossAccount',
     ],
   },
-];
-
-/**
- * The fields of the company record that stand on the Thiết lập tab: it reads and saves them at `accounting/company`,
- * the rest of its rows at `accounting/settings`.
- */
-export const COMPANY_ROWS_IN_SETTINGS: readonly string[] = [
-  'creditLimit',
-  'paymentTerms',
-  'exceptionBudgetApproverRole',
-  'autoExchangeRateRevaluation',
-  'autoErrFrequency',
-  'submitErrJv',
-  'defaultFinanceBook',
 ];
 
 export const SETTINGS_GROUPS: readonly FieldGroup[] = [
@@ -178,19 +181,10 @@ export const SETTINGS_GROUPS: readonly FieldGroup[] = [
     tone: 'amber',
     icon: ShieldAlert,
     rows: [
-      'creditLimit',
-      'paymentTerms',
       'creditController',
       'enableOverdueBillingThreshold',
       'roleAllowedToBypassOverdueBilling',
     ],
-  },
-  // B18 (company.json "Budget Detail"): who may go over a budget set to Stop.
-  {
-    id: 'budget',
-    tone: 'orange',
-    icon: PiggyBank,
-    rows: ['exceptionBudgetApproverRole'],
   },
   // add-e3 (accounts_settings.json "Payment Options" and "Payment Request"): what "Payment request" on an invoice does.
   {
@@ -204,7 +198,6 @@ export const SETTINGS_GROUPS: readonly FieldGroup[] = [
     tone: 'violet',
     icon: Coins,
     rows: [
-      'defaultFinanceBook',
       'showBalanceInCoa',
       'mergeSimilarAccountHeads',
       'ignoreIsOpeningCheckForReporting',
@@ -262,9 +255,6 @@ export const SETTINGS_GROUPS: readonly FieldGroup[] = [
       'staleDays',
       'exchangeGainLossPostingDate',
       'allowMultiCurrencyInvoicesAgainstSinglePartyAccount',
-      'autoExchangeRateRevaluation',
-      'autoErrFrequency',
-      'submitErrJv',
     ],
   },
   // B19 (accounts_settings.json "Deferred Accounting Settings"): `submitJournalEntries` shows under its parent switch only.
@@ -310,17 +300,13 @@ export const LINK_KINDS: Readonly<
   defaultBankAccount: 'account',
   roundOffAccount: 'account',
   roundOffForOpening: 'account',
+  defaultAdvanceReceivedAccount: 'account',
+  defaultAdvancePaidAccount: 'account',
   exchangeGainAccount: 'account',
   exchangeLossAccount: 'account',
   unrealizedExchangeGainLossAccount: 'account',
   defaultDeferredRevenueAccount: 'account',
   defaultDeferredExpenseAccount: 'account',
-  importDutyAccount: 'account',
-  importExciseAccount: 'account',
-  importEnvironmentTaxAccount: 'account',
-  importVatAccount: 'account',
-  importVatDeductibleAccount: 'account',
-  importVatAssetAccount: 'account',
   accumulatedDepreciationAccount: 'account',
   depreciationExpenseAccount: 'account',
   capitalWorkInProgressAccount: 'account',

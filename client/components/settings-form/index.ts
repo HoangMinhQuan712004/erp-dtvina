@@ -17,7 +17,6 @@ export {
   keyExists,
   registerSettingsIndex,
   settingsIndexSources,
-  openableSettings,
   type SettingsIndexSource,
   type Translate,
 } from './search-registry.js';

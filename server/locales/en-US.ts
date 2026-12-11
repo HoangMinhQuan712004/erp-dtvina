@@ -1,6 +1,4 @@
 import type { LocaleResource } from '@nocobase/i18n';
-// Tình trạng hệ thống: the words of its page and of its notices are one file the client shares.
-import systemStatus from '../../client/locales/system-status/en-US.js';
 
 // The words of the accounting notices (letters, auto repeat) are one file the client shares, so the two never drift.
 import { notices as accountingAer } from '../../client/locales/accounting-aer/en-US.js';
@@ -110,8 +108,7 @@ const enUS = {
         body: '{{author}} assigned a new task {{type}} {{number}} to you. {{note}}',
       },
       removed: {
-        title:
-          'Your assignment on {{type}} {{number}} was removed by {{author}}',
+        title: 'Your assignment on {{type}} {{number}} was removed by {{author}}',
         body: 'Your assignment on {{type}} {{number}} has been removed by {{author}}.',
       },
     },
@@ -232,7 +229,6 @@ const enUS = {
     channels: { inbox: 'Inbox', push: 'Push', email: 'Email' },
   },
   accounting: { notices: accountingNotices },
-  systemStatus,
   accountingReports: {
     columns: {
       referenceNo: 'Reference no.',
@@ -463,16 +459,6 @@ const enUS = {
       tt99b01: 'B01-DN Statement of financial position',
       tt99b02: 'B02-DN Statement of profit or loss',
       tt99b03: 'B03-DN Statement of cash flows',
-      tt99b01klt:
-        'B01-DNKLT Statement of financial position (not a going concern)',
-      tt99b02klt: 'B02-DNKLT Statement of profit or loss (not a going concern)',
-      tt99b03klt: 'B03-DNKLT Statement of cash flows (not a going concern)',
-      tt99b01a: 'B01a-DN Interim statement of financial position (full)',
-      tt99b02a: 'B02a-DN Interim statement of profit or loss (full)',
-      tt99b03a: 'B03a-DN Interim statement of cash flows (full)',
-      tt99b01b: 'B01b-DN Interim statement of financial position (condensed)',
-      tt99b02b: 'B02b-DN Interim statement of profit or loss (condensed)',
-      tt99b03b: 'B03b-DN Interim statement of cash flows (condensed)',
       tt133b01a: 'B01a-DNN Statement of financial position',
       tt133b01b: 'B01b-DNN Statement of financial position',
       tt133b01klt: 'B01-DNNKLT Statement of financial position',
@@ -480,15 +466,8 @@ const enUS = {
       tt133b02: 'B02-DNN Statement of profit or loss',
       tt133b02sn: 'B02-DNSN Statement of profit or loss',
       tt133b03: 'B03-DNN Statement of cash flows',
-      tt133b09dnn: 'B09-DNN Notes to the financial statements',
-      tt133b09dnnklt: 'B09-DNNKLT Notes to the financial statements',
-      tt133b09dnsn: 'B09-DNSN Notes to the financial statements',
-      tt99b09dn: 'B09-DN Notes to the financial statements',
-      tt99b09dnklt: 'B09-DNKLT Notes to the financial statements',
-      tt99b09a: 'B09a-DN Selected notes to the interim financial statements',
     },
     rows: {
-      noteItem: 'Item',
       reversal: 'Reversal',
       noDimension: 'No value',
       otherVoucher: 'Other voucher',

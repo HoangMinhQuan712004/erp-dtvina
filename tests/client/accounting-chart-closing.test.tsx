@@ -77,8 +77,8 @@ async function render(
           element={<AccountingClosingPage />}
         />
         <Route
-          path='/settings/accounting/default-accounts'
-          element={<p>Default accounts tab</p>}
+          path='/settings/accounting/company'
+          element={<p>Company tab</p>}
         />
       </Routes>
       <LocationProbe />
@@ -391,7 +391,7 @@ describe('Khoá sổ: the draft, its preview and the save', () => {
       expect(statesOf().filter((state) => state === 'locked')).toHaveLength(11),
     );
     expect(
-      await screen.findByText(/Saved 1 fields? on Closing/u),
+      await screen.findByText(/Saved 1 fields? of the Closing tab/u),
     ).toBeTruthy();
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(puts(calls)).toHaveLength(2));
@@ -777,7 +777,7 @@ describe('Sơ đồ tài khoản: the books have no entries', () => {
     ).toBeTruthy();
   });
 
-  it('asks before loading with "Cancel" focused and "This cannot be undone"; loading gives the result line and the Default accounts link', async () => {
+  it('asks before loading with "Cancel" focused and "This cannot be undone"; loading gives the result line and the Company tab link', async () => {
     const world = chartWorld(false, [cleanPreview]);
     const { user, calls } = await render('chart', world.answer);
     await screen.findByText('Reload the chart of accounts', {}, LOAD);
@@ -817,16 +817,16 @@ describe('Sơ đồ tài khoản: the books have no entries', () => {
     );
     await screen.findByText('Loaded 3 accounts and 3 cost centres.', {}, LOAD);
     expect(
-      screen.getByText('Filled 2 default accounts on Default accounts.'),
+      screen.getByText('Filled 2 default accounts on the Company tab.'),
     ).toBeTruthy();
     // The three steps are folded into the one line.
     expect(document.querySelector('[data-slot="chart-step"]')).toBeNull();
     await user.click(
-      screen.getByRole('button', { name: 'See Default accounts' }),
+      screen.getByRole('button', { name: 'See the Company tab' }),
     );
     const here = screen.getByTestId('location');
-    expect(here.textContent).toBe('/settings/accounting/default-accounts');
-    // The Default accounts tab learns which rows were just filled from the route's state, nowhere else.
+    expect(here.textContent).toBe('/settings/accounting/company');
+    // The Company tab learns which rows were just filled from the route's state, nowhere else.
     expect(JSON.parse(here.dataset.state ?? 'null')).toEqual({
       justFilled: ['defaultReceivableAccount', 'defaultPayableAccount'],
     });

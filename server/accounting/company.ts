@@ -62,14 +62,6 @@ export interface CompanyView {
   assetReceivedButNotBilled: string | null;
   disposalGainAccount: string | null;
   disposalLossAccount: string | null;
-  /** Imported goods (docs/design/nhap-khau.md): import duty 3333, excise 3332, environment tax 33381, import VAT 33312, and the
-   * deductible input VAT of goods (1331) and of fixed assets (1332). */
-  importDutyAccount: string | null;
-  importExciseAccount: string | null;
-  importEnvironmentTaxAccount: string | null;
-  importVatAccount: string | null;
-  importVatDeductibleAccount: string | null;
-  importVatAssetAccount: string | null;
   /** B20-1: the cost centre depreciation books to when the card names none (`depreciation_cost_center`). */
   depreciationCostCenter: string | null;
   /** B20-1: kept from company.json `series_for_depreciation_entry`; erp2 numbers a journal by its numbering settings (no effect yet). */
@@ -101,8 +93,6 @@ export interface CompanyView {
   defaultSellingTerms: string | null;
   defaultBuyingTerms: string | null;
   dateOfEstablishment: string | null;
-  /** The address the prints put under the company's name. */
-  address: string | null;
   phoneNo: string | null;
   email: string | null;
   website: string | null;
@@ -161,7 +151,6 @@ export const COMPANY_FIELDS = [
   'defaultSellingTerms',
   'defaultBuyingTerms',
   'dateOfEstablishment',
-  'address',
   'phoneNo',
   'email',
   'website',
@@ -213,7 +202,6 @@ export function companyView(row: Record<string, unknown>): CompanyView {
     defaultSellingTerms: text(row.defaultSellingTerms),
     defaultBuyingTerms: text(row.defaultBuyingTerms),
     dateOfEstablishment: dateText(row.dateOfEstablishment),
-    address: text(row.address),
     phoneNo: text(row.phoneNo),
     email: text(row.email),
     website: text(row.website),

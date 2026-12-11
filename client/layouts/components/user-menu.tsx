@@ -15,13 +15,16 @@ import {
   unsubscribeDevice,
 } from '@nocobase/app-plugin-notification-web-push/client';
 import {
+  BellRing,
   ChevronLeft,
+  FileSpreadsheet,
+  ListChecks,
   LogOut,
   UserCog,
   UserRound,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import { useHref } from 'react-router';
+import { Link, useHref } from 'react-router';
 
 import {
   DropdownMenu,
@@ -191,9 +194,7 @@ export function UserMenu(): ReactElement {
         ) : (
           <>
             {/* Personal settings come first (template 2.0.0-beta.11); Language and Theme stay below as shortcuts to the
-            same preferences. Nothing else (docs/design/cai-dat-gon.md, "Menu góc phải"): browser notifications are a
-            page of Personal settings, "Việc của tôi" is a tab of the inbox, and the person's Excel history is the last
-            row of a list's Excel button. */}
+            same preferences. */}
             {hasPersonalSettings && (
               <DropdownMenuItem
                 className='gap-2'
@@ -215,6 +216,26 @@ export function UserMenu(): ReactElement {
             <ThemeSettings
               onOpen={isMobile ? () => setPanel('theme') : undefined}
             />
+            {/* Application change (Web Push): the template's account menu has no slot for personal pages, so the entry
+            to the device page is added here. See .agents/rules/shell.md#web-push-in-the-account-menu. */}
+            <DropdownMenuItem
+              render={<Link to='/account/push-devices' />}
+              className='gap-2'
+            >
+              <BellRing className='size-4' />
+              {t('pushDevices.menu')}
+            </DropdownMenuItem>
+            {/* Application change (phase 12): the person's own Excel exports and imports, a personal page like the
+            device page. See .agents/rules/import-export.md. */}
+            {/* Application change (Assign To): the person's own ToDo list. See docs/design/assign-to.md. */}
+            <DropdownMenuItem render={<Link to='/todos' />} className='gap-2'>
+              <ListChecks className='size-4' />
+              {t('todo.page.menu')}
+            </DropdownMenuItem>
+            <DropdownMenuItem render={<Link to='/excel' />} className='gap-2'>
+              <FileSpreadsheet className='size-4' />
+              {t('excel.page.menu')}
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
               disabled={isLoggingOut}

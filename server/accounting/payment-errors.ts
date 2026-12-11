@@ -56,7 +56,6 @@ const NAMES = {
   TAX_INCLUDED_ACTUAL: 'INVALID_ARGUMENT',
   // A payment an invoice cannot let go of, and an advance an invoice cannot take (`ACCOUNTING_SI_*`/`PI_*` name the advance rows).
   INVOICE_HAS_PAYMENTS: 'FAILED_PRECONDITION',
-  ADVANCE_RATE_BOOKED: 'FAILED_PRECONDITION',
   ADVANCE_EXCEEDS_UNALLOCATED: 'FAILED_PRECONDITION',
 } as const satisfies Record<string, Category>;
 

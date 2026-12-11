@@ -8,7 +8,6 @@ import {
   type OutSource,
 } from '../accounting/reports/output/model.js';
 import {
-  buildLogoXlsx,
   buildPrintWorkbook,
   PrintTooLarge,
   writeCsv,
@@ -1609,14 +1608,7 @@ export class ExcelService {
           appliedFilters: await exporter.filterLines(request, t),
         };
       const tick = this.progress(id, () => null, report);
-      const withLogo =
-        request.format === 'xlsx'
-          ? await buildLogoXlsx(source, choices, (n) => tick(n))
-          : undefined;
-      if (withLogo) {
-        rows = withLogo.rows;
-        await this.deps.disk().put(key, withLogo.bytes);
-      } else if (request.format === 'xlsx') {
+      if (request.format === 'xlsx') {
         const stream = new PassThrough();
         const upload = this.deps.disk().putStream(key, stream);
         // A write that fails while the workbook is still being produced would be an unhandled rejection (it is awaited

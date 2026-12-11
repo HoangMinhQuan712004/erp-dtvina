@@ -1,12 +1,9 @@
 import permissionAdmin from './permission-admin/en-US.js';
 import permissionMatrix from './permission-matrix/en-US.js';
 import orgChart from './org-chart/en-US.js';
-import homeSetupWords from './home-setup/en-US.js';
-import homeDashboardWords from './home-daily/en-US.js';
 import * as accountingSettings from './accounting-settings/en-US.js';
 import * as accountingControls from './accounting-controls/en-US.js';
 import * as accountingDimension from './accounting-dimension/en-US.js';
-import * as accountingNotes from './accounting-notes/en-US.js';
 import * as accountingB12 from './accounting-b12/en-US.js';
 import * as accountingAddE1 from './accounting-add-e1/en-US.js';
 import * as accountingAddE3 from './accounting-add-e3/en-US.js';
@@ -17,7 +14,6 @@ import * as accountingB13Ui from './accounting-b13-ui/en-US.js';
 import { todo as todoWords } from './todo/en-US.js';
 import { inboxPage as inboxPageWords } from './inbox-page/en-US.js';
 import * as accountingAer from './accounting-aer/en-US.js';
-import technicalScreens from './technical/en-US.js';
 import * as submissionQueue from './submission-queue/en-US.js';
 import * as accountingB14 from './accounting-b14/en-US.js';
 import * as accountingB14Ui from './accounting-b14-ui/en-US.js';
@@ -44,7 +40,6 @@ import * as accountingPeriod from './accounting-period/en-US.js';
 import { generalSettings } from './general-settings/en-US.js';
 import * as accountingDoc from './accounting-doc/en-US.js';
 import * as accountingInvoice from './accounting-invoice/en-US.js';
-import * as accountingImport from './accounting-invoice/import-en-US.js';
 import * as accountingOpening from './accounting-opening/en-US.js';
 import * as accountingPayment from './accounting-payment/en-US.js';
 import * as catalogForm from './catalog-form/en-US.js';
@@ -55,10 +50,7 @@ import * as catalogList from './catalog-list/en-US.js';
 import { catalogWords } from './catalog-words/en-US.js';
 import * as accountingReports from './accounting-reports/en-US.js';
 import * as printWords from './print/en-US.js';
-import { moduleMap } from './module-map/en-US.js';
-import { ownPages, pageTabs } from './cai-dat-gon/en-US.js';
 import notificationSettings from './notification-settings/en-US.js';
-import systemStatus from './system-status/en-US.js';
 import inboxEnUS from '../extensions/nocobase-inbox/locales/en-US.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
@@ -93,9 +85,14 @@ const enUS = {
       revokeSessions: 'Revoked active sessions for "{{name}}"',
     },
     passwordPolicy: 'Password does not meet the current password policy.',
+    home: {
+      ...systemEnUS.settings.home,
+      description:
+        'Accounts, permissions, business configuration and system capabilities are all here.',
+    },
     categories: {
       account: 'Accounts and permissions',
-      business: 'Module settings',
+      business: 'Business configuration',
       automation: 'Workflows & automation',
       messages: 'Communications',
       ai: 'AI',
@@ -130,6 +127,7 @@ const enUS = {
     ...systemEnUS.navigation,
     // Application change: the two-tier shell (docs/design/sidebar.md).
     moduleHome: 'Home',
+    settingsOverview: 'Overview',
     modules: 'Modules',
     homeLink: 'Go to the home page',
     inbox: 'Inbox',
@@ -522,10 +520,6 @@ const enUS = {
         bankUnreconcile: 'Undo a bank reconciliation',
         reportOutput: 'Export a report',
         aiReportRead: 'AI assistant read a report',
-        noteText: 'Edited a text part of the notes',
-        noteCell: 'Edited a figure of the notes',
-        noteFinalize: 'Finalized the notes',
-        noteReopen: 'Reopened the notes',
         companyUpdate: 'Change the company',
         settingsUpdate: 'Change Accounts Settings',
         chartLoad: 'Load a chart of accounts',
@@ -807,7 +801,6 @@ const enUS = {
   doc: accountingDoc.messages,
   accountingInvoice: {
     ...accountingInvoice.messages,
-    import: accountingImport.form,
     ...catalogMasters.invoiceMessages,
   },
   accountingOpening: accountingOpening.messages,
@@ -949,9 +942,6 @@ const enUS = {
     },
   },
   generalSettings,
-  moduleMap,
-  ownPages,
-  pageTabs,
   catalogs: {
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
@@ -979,7 +969,6 @@ const enUS = {
     },
     ...accountingDimension.catalogScreens,
     ...accountingB12.catalogScreens,
-    ...accountingNotes.catalogScreens,
     ...accountingB14Ui.catalogScreens,
     ...catalogMasters.catalogScreens,
     hints: catalogMasters.catalogHints,
@@ -1030,8 +1019,7 @@ const enUS = {
       new: 'Add warehouse',
       newTitle: 'New warehouse',
       emptyTitle: 'No warehouses yet',
-      emptyText:
-        'Add a warehouse, then set it as the default warehouse of an item.',
+      emptyText: 'Add a warehouse to receive and issue goods by place later.',
     },
     customerGroup: {
       title: 'Customer groups',
@@ -1077,8 +1065,7 @@ const enUS = {
       new: 'Add customer',
       newTitle: 'New customer',
       emptyTitle: 'No customers yet',
-      emptyText:
-        'Add customers to make sales invoices and follow what they owe.',
+      emptyText: 'Add customers to use in quotations and orders later.',
       searchPlaceholder: 'Search code, name, phone, address',
     },
     account: {
@@ -1089,7 +1076,7 @@ const enUS = {
       newTitle: 'New account',
       emptyTitle: 'No accounts yet',
       emptyText:
-        'Load one in Accounting › Chart of accounts, with Load a chart of accounts.',
+        'Load a chart in System settings, Accounting, Chart of accounts.',
       searchPlaceholder: 'Search number or name',
     },
     costCenter: {
@@ -1154,8 +1141,7 @@ const enUS = {
       new: 'Add supplier',
       newTitle: 'New supplier',
       emptyTitle: 'No suppliers yet',
-      emptyText:
-        'Add suppliers to enter purchase invoices and follow what you owe.',
+      emptyText: 'Add suppliers to use on purchase invoices later.',
     },
     bank: {
       title: 'Banks',
@@ -1553,7 +1539,6 @@ const enUS = {
       accountingPeriod: accountingPeriod.catalogType,
       ...accountingDimension.catalogTypes,
       ...accountingB12.catalogTypes,
-      ...accountingNotes.catalogTypes,
       ...accountingB13.catalogTypes,
       ...accountingB14.catalogTypes,
       ...accountingB15.catalogTypes,
@@ -1590,7 +1575,6 @@ const enUS = {
       ...accountingB15.catalogFields,
       ...accountingB20.catalogFields,
       ...accountingB12.catalogFields,
-      ...accountingNotes.catalogFields,
       ...accountingAddE1.catalogFields,
       ...accountingAddE4.catalogFields,
       ...catalogMasters.catalogFields,
@@ -1655,7 +1639,6 @@ const enUS = {
       paymentTerms: 'Payment terms template',
       releaseDate: 'Held until',
       isFrozen: 'Frozen',
-      relatedParty: 'Related party',
       account: 'Receivable or payable account',
       advanceAccount: 'Advance account',
       overdueBillingThreshold: 'Overdue limit',
@@ -1751,7 +1734,6 @@ const enUS = {
       ...accountingDimension.catalogOptions,
       ...accountingB15.catalogOptions,
       ...accountingB12.catalogOptions,
-      ...accountingNotes.catalogOptions,
       ...accountingAddE1.catalogOptions,
       ...catalogMasters.catalogOptions,
       statementBasis: {
@@ -1973,7 +1955,7 @@ const enUS = {
       ACCOUNTING_ACCOUNT_TYPE_BLOCKS_GROUP:
         'An account of this type cannot become a group.',
       ACCOUNTING_ACCOUNT_IS_DEFAULT:
-        'This account is a default account. Change it on Default accounts first.',
+        'The company uses this account as a default; change it in Company first.',
       ACCOUNTING_ACCOUNT_FREEZE_NOT_ALLOWED:
         'You do not hold the role that may freeze or unfreeze accounts.',
       ACCOUNTING_ACCOUNT_BALANCE_MUST_BE:
@@ -1991,14 +1973,9 @@ const enUS = {
         'The cost center has entries, so this cannot change.',
       ACCOUNTING_COST_CENTER_NUMBER_LOCKED: 'A saved number cannot change.',
       ACCOUNTING_COST_CENTER_IS_DEFAULT:
-        'This cost center is a default one. Change it on Default accounts first.',
+        'The company uses this cost center as a default; change it in Company first.',
       ACCOUNTING_FISCAL_YEAR_DATES:
         'The end date cannot be before the start date.',
-      ACCOUNTING_SETUP_COMPANY_NAME: 'Enter the company name.',
-      ACCOUNTING_SETUP_CHART: 'Choose the accounting regime.',
-      ACCOUNTING_SETUP_START: 'Choose the first day of the fiscal year.',
-      ACCOUNTING_SETUP_TT99_START:
-        'Circular 99 applies only to fiscal years starting on or after 01/01/2026. Choose such a day, or choose Circular 133.',
       ACCOUNTING_FISCAL_YEAR_NOT_ONE_YEAR:
         'A fiscal year is one year less a day; tick "Short year" for another length.',
       ACCOUNTING_FISCAL_YEAR_OVERLAP:
@@ -2050,7 +2027,7 @@ const enUS = {
       ACCOUNTING_GL_PARTY_DISABLED: 'This party is disabled.',
       ACCOUNTING_GL_PARTY_FROZEN: 'This party is frozen.',
       ACCOUNTING_GL_ROUND_OFF_ACCOUNT:
-        'Pick the round-off account and round-off cost center on Default accounts.',
+        "The company's round-off account or round-off cost center is not set.",
       ACCOUNTING_GL_SINGLE_ENTRY:
         'The document makes one entry; at least two are needed.',
       ACCOUNTING_GL_UNBALANCED: 'Total debit and total credit are not equal.',
@@ -2091,7 +2068,7 @@ const enUS = {
       ACCOUNTING_PE_ACCOUNT_SAME:
         'Paid from and paid to must be different accounts.',
       ACCOUNTING_PE_ADVANCE_ACCOUNT_REQUIRED:
-        'This party has no advance account.',
+        "Set the default advance account of the company (Accounting settings › Company), or the party's advance account.",
       ACCOUNTING_PE_ACCOUNT_PARTY_TYPE:
         'The party account must be a receivable account for a customer and a payable account for a supplier.',
       ACCOUNTING_PE_CURRENCY:
@@ -2108,7 +2085,7 @@ const enUS = {
       ACCOUNTING_PE_DIFFERENCE_NOT_ZERO:
         'The difference must be zero before the payment is approved.',
       ACCOUNTING_PE_EXCHANGE_ACCOUNT_REQUIRED:
-        'Pick the bank charges account and a cost center on Default accounts to book the difference.',
+        'Set the bank charges account and the cost center in the company to account for the difference.',
       ACCOUNTING_PE_REFERENCE_TYPE_INVALID:
         'This party cannot be paid against this type of document.',
       ACCOUNTING_PE_REFERENCE_REQUIRED:
@@ -2152,8 +2129,6 @@ const enUS = {
         'A tax of type actual cannot be included in the paid amount.',
       ACCOUNTING_PE_INVOICE_HAS_PAYMENTS:
         'This invoice is paid by an approved payment: cancel the payment first.',
-      ACCOUNTING_PE_ADVANCE_RATE_BOOKED:
-        'An invoice is booked at the rate of this advance: cancel the invoice first.',
       ACCOUNTING_RECON_PARTY_REQUIRED: 'Choose the party to reconcile.',
       ACCOUNTING_RECON_ACCOUNT_REQUIRED:
         'Choose the receivable or payable account.',
@@ -2422,7 +2397,6 @@ const enUS = {
       ACCOUNTING_PI_PAID_AMOUNT_EXCEEDS:
         'The amount paid cannot exceed the total of the invoice.',
       ACCOUNTING_PI_WRITE_OFF_ACCOUNT_REQUIRED: 'Choose the write-off account.',
-      ...accountingImport.errors,
       ACCOUNTING_PI_HOLD_RELEASE_DATE: 'The release date must be after today.',
       ACCOUNTING_PI_HOLD_RETURN: 'A return cannot be put on hold.',
       ACCOUNTING_PI_HOLD_NOT_APPROVED:
@@ -2514,7 +2488,7 @@ const enUS = {
         'When allocating by terms, every row must name its term.',
       ACCOUNTING_TEMPLATE_DUPLICATE_TERM: 'Two rows may be the same term.',
       ACCOUNTING_TEMPLATE_IS_COMPANY_DEFAULT:
-        'This template is the default one. Change it on Accounting settings first.',
+        'The company uses this template as its default; change that on the company first.',
       ACCOUNTING_BANK_NAME_TAKEN: 'A bank with this name already exists.',
       ACCOUNTING_BANK_ACCOUNT_NAME_TAKEN:
         'This bank already has an account with this name.',
@@ -2630,8 +2604,6 @@ const enUS = {
   orgChart,
   // System settings › Thông báo (docs/design/notification-settings.md).
   notificationSettings,
-  // Cài đặt hệ thống › Tình trạng hệ thống (docs/design/cai-dat-gon.md, mục 5).
-  systemStatus,
   org: {
     title: 'Organization',
     description: "The unit tree with each unit's head, deputies and members",
@@ -3288,7 +3260,7 @@ const enUS = {
     },
     refusals: accountingSettings.refusals,
     search: accountingSettings.search,
-    title: 'Accounting settings',
+    title: 'Accounting',
     description: 'The company, accounting settings and the chart of accounts.',
     saved: 'Saved',
     save: 'Save',
@@ -3296,14 +3268,15 @@ const enUS = {
     discard: 'Discard changes',
     module: {
       description:
-        'Default accounts and how documents are posted.',
+        'Company, how entries are posted, the chart of accounts and closing the books.',
+      openChart: 'Chart of accounts',
     },
     form: {
       changed: '{{count}} fields edited',
       fix: '{{count}} fields to fix before saving',
       saving: 'Saving…',
       network: 'Could not send. Check the network and press Save again.',
-      saved: 'Saved {{count}} fields on {{tab}}',
+      saved: 'Saved {{count}} fields of the {{tab}} tab',
       consequence:
         'Documents made from now on use the new values. Posted documents stay as they are.',
       openLog: 'See the log',
@@ -3431,7 +3404,6 @@ const enUS = {
         isPaid: 'Paid now',
         isReturn: 'Return',
         isImport: 'Imported goods',
-        ...accountingImport.fields,
         itemCode: 'Item',
         itemGroup: 'Item group',
         itemName: 'Item name',
@@ -3696,7 +3668,6 @@ const enUS = {
     repostAccountingLedger: accountingB12.repostAccountingLedger,
     repostPaymentLedger: accountingB12.repostPaymentLedger,
     repostScreen: accountingB12.repostScreen,
-    financialNotes: accountingNotes.screen,
     ledgerMergeScreen: accountingB12.ledgerMergeScreen,
     dunningType: accountingB13.dunningType,
     dunning: accountingB13.dunning,
@@ -3918,7 +3889,6 @@ const enUS = {
         unreconcile: 'Unreconcile',
       },
     },
-    defaultAccounts: accountingSettings.defaultAccounts,
     company: {
       ...accountingSettings.company,
       tab: 'Company',
@@ -3936,7 +3906,6 @@ const enUS = {
         defaultSellingTerms: 'Default selling terms',
         defaultBuyingTerms: 'Default buying terms',
         dateOfEstablishment: 'Date of establishment',
-        address: 'Address',
         phoneNo: 'Phone',
         email: 'Email',
         website: 'Website',
@@ -3973,15 +3942,14 @@ const enUS = {
     },
     settings: {
       ...accountingSettings.settings,
-      tab: 'Posting rules',
+      tab: 'Settings',
       groups: {
         currency: 'Foreign currency',
         invoicing: 'Invoices and payments',
         taxes: 'Taxes',
         credit: 'Credit limits and overdue',
         reports: 'Ledgers and reports',
-        reconcile: 'Reconciliation',
-        budget: 'Budget',
+        reconcile: 'Automatic reconciliation',
         bank: 'Bank reconciliation',
         subscription: 'Subscriptions',
         ...accountingAddE3.settingsGroups,
@@ -4039,7 +4007,7 @@ const enUS = {
       },
     },
     chart: {
-      tab: 'Load a chart of accounts',
+      tab: 'Chart of accounts',
       now: {
         title: 'Chart of accounts in use',
         description:
@@ -4151,7 +4119,7 @@ const enUS = {
         missingTypes: 'Missing accounts of the types: {{list}}.',
       },
       load: {
-        sub: 'Deletes {{removed}} accounts, creates {{created}} accounts with the root cost centres and "Main", then fills {{defaults}} default accounts on Default accounts.',
+        sub: 'Deletes {{removed}} accounts, creates {{created}} accounts with the root cost centres and "Main", then fills {{defaults}} default accounts on the Company tab.',
         subNoDefaults:
           'Deletes {{removed}} accounts, creates {{created}} accounts with the root cost centres and "Main".',
         waiting:
@@ -4184,16 +4152,16 @@ const enUS = {
       loaded: 'Chart of accounts loaded',
       result: {
         main: 'Loaded {{accounts}} accounts and {{costCenters}} cost centres.',
-        defaultsSet_one:
-          'Filled {{count}} default account on Default accounts.',
+        defaultsSet_one: 'Filled {{count}} default account on the Company tab.',
         defaultsSet_other:
-          'Filled {{count}} default accounts on Default accounts.',
+          'Filled {{count}} default accounts on the Company tab.',
         defaultsMissing: 'Default accounts that could not be set: {{list}}.',
-        viewDefaults: 'See Default accounts',
+        viewCompany: 'See the Company tab',
       },
     },
     closing: {
       tab: 'Closing',
+      tabHint: 'to {{day}}',
       status: {
         locked: 'The books are closed through',
         unlocked: 'The books are not closed',
@@ -5594,69 +5562,55 @@ const enUS = {
     signOutFailed:
       'Unable to remove this browser from push notifications. Please try again.',
   },
-  // The System settings page and its five groups (`settings-home.tsx`, `settingsGroups`).
+  // Visual redo A1: the live figures on the System settings cards (`settings-home-figures.tsx`).
   settingsHome: {
-    company: 'Company',
-    companyDescription: 'Name, tax ID, address, contact, printing',
-    groups: {
-      people: 'Company and people',
-      work: 'How work runs',
-      system: 'System',
-    },
-    rows: {
-      print: 'Printing',
-      audit: 'Audit log',
-      ai: 'AI',
-      status: 'System status',
-    },
-    statusOpen: 'View',
-    technical: {
-      security: 'Security',
-      infrastructure: 'Infrastructure',
-    },
-    search: {
-      label: 'Find a setting',
-      clear: 'Clear the search',
-      results: 'Search results',
-      none: 'No setting matches “{{query}}”.',
-    },
-    descriptions: {
-      systemStatus: 'Whether everything is running',
-      accountingCompany: 'Name, tax ID, address, contact, printing',
-      settingsOrganization: 'Unit tree, heads and members',
-      settingsUsers: 'Sign-in accounts and invitations',
-      settingsPermissions: 'Access by job, and who holds it',
-      processManagement: 'Approval flows, delegation',
-      numberingSettings: 'Number patterns and counters',
-      printAdmin: 'Templates, letter heads, terms, print headings, data tags',
-      accountingLetterHeads: 'The header of printed pages',
-      accountingPrintHeadings: 'Document names as printed',
-      accountingTermsAndConditions: 'Ready-made terms to pick',
-      generalSystemSettings: 'Rounding and decimal places',
-      notificationManagement: 'Types, channels and history',
-      schedules: 'Scheduled work, on or off',
-      excelAdmin: 'Import and export limits',
-      auditManagement: 'Activity, Excel imports and exports, retention',
-      accountingLanguages: 'Per customer or supplier',
-      accountingCountries: 'The countries to choose from',
-      agents: 'Agents, models, runners, skills, usage',
-      models: 'AI connections with an API key',
-      runtimes: 'Machines running Claude Code, Codex',
-      skills: 'Instructions for agents',
-      usage: 'AI runs and their cost',
-      authenticationSettings: 'Ways to sign in, passwords',
-      apiKeysSystem: 'Let other software connect',
-      backgroundJobs: 'Waiting, running and failed work',
-      fileStorage: 'Where uploaded files are kept',
-      databaseExplorer: 'Browse the data tables',
-      plugins: 'Installed extensions',
-    },
     emptyDescription:
       'Modules appear here once an administrator gives you access to them.',
+    figures: {
+      users_one: '{{total}} user',
+      users_other: '{{total}} users',
+      usersLocked: '{{total}} disabled',
+      roles_one: '{{total}} role',
+      roles_other: '{{total}} roles',
+      rolesUnassigned: '{{total}} held by nobody',
+      units_one: '{{total}} unit',
+      units_other: '{{total}} units',
+      unitsWithoutHead: '{{total}} without a head',
+      audit_one: '{{total}} event in 24 hours',
+      audit_other: '{{total}} events in 24 hours',
+      auditCapped: 'Over {{total}} events in 24 hours',
+      capabilities_one: '{{total}} capability',
+      capabilities_other: '{{total}} capabilities',
+    },
   },
   // Visual redo A1: the home page's figures and recent pages and documents (`client/pages/home/dashboard.tsx`).
-  homeSetup: homeSetupWords,
-  homeDashboard: homeDashboardWords,
+  homeDashboard: {
+    stats: {
+      label: 'At a glance',
+      unread: 'Unread',
+      unreadHint: 'Waiting in your inbox',
+      unreadNone: 'All caught up',
+      todo: 'To do',
+      todoHint: 'Requests waiting on you',
+      todoNone: 'Nothing waiting on you',
+      users: 'Users',
+      usersLocked_one: '{{total}} disabled account',
+      usersLocked_other: '{{total}} disabled accounts',
+      usersNoneLocked: 'No disabled accounts',
+      units: 'Units',
+      unitsWithoutHead_one: '{{total}} without a head',
+      unitsWithoutHead_other: '{{total}} without a head',
+      unitsAllHeaded: 'Every unit has a head',
+    },
+    recent: {
+      title: 'Recent',
+      pages: 'Pages',
+      documents: 'Documents',
+      emptyTitle: 'Nothing opened yet',
+      emptyDescription:
+        'Pages and documents you open appear here, so you can return to them in one click.',
+    },
+  },
   // Phase 6l (docs/design/sidebar.md, "Tìm kiếm chung"): the command palette and the search page.
   // Visual redo A2: the explanations of the Database explorer's empty states.
   databaseExplorer: {
@@ -6938,8 +6892,6 @@ const enUS = {
   },
   // System settings › Background jobs (docs/design/redis-plugins.md): the Redis jobs backend's queues, workers,
   // schedules and failed jobs. Jargon stays in English in every language (queue, worker, backend, Redis).
-  // Technical System settings screens (docs/design/lam-lai-ky-thuat.md).
-  technical: technicalScreens,
   backgroundJobs: {
     title: 'Background jobs',
     description:
@@ -7061,16 +7013,6 @@ const enUS = {
   },
   overrides: {
     ...rebrandEnUS,
-    // The built-in settings categories as three of the four groups of System settings (`pages/settings/shell-routes.ts`).
-    '@nocobase/app-client': {
-      settings: {
-        categories: {
-          account: 'Company & users',
-          automation: 'Shared',
-          other: 'Technical',
-        },
-      },
-    },
     // UX review 2026-11-21, F17: one term per concept ("Vai trò" for a permission set) and no mistranslations.
     '@nocobase/app-plugin-authorization': {
       sections: {
