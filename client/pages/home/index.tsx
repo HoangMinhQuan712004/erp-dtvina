@@ -1,12 +1,10 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { HomeIcon } from 'lucide-react';
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
 
 import { useCommandPalette } from '#components/command-palette';
 import { Loading } from '#components/loading';
 import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
 import { openState } from '#lib/subsystem';
 
 import { railTarget } from '../../layouts/module-navigation.js';
@@ -14,13 +12,12 @@ import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
 import { buildRouteNavigation } from '../../routing/route-navigation.js';
 import { HomeDashboard } from './dashboard.js';
 import { SetupForm } from './setup-form.js';
-import { SetupGuide } from './setup-guide.js';
-import { useSetup, type SetupGuideItems } from './use-setup.js';
+import { SetupGuide, SetupStrip } from './setup-guide.js';
+import { useSetup } from './use-setup.js';
 
 /**
- * The landing page. Application change (docs/design/visual-language.md, bước 3; storage/ui-workflow/visual-redo-a1/
- * design.md): a page header in the Home tone with today's date, then, inside the signed-in shell, a strip of figures
- * (unread, to do, and the people and units an administrator may see) and the pages and documents opened recently.
+ * The landing page: "Trang chủ" and today's date on one line, then, inside the signed-in shell, the everyday part
+ * (`dashboard.tsx`).
  *
  * Application change (2026-11-22, owner request): the template's introduction to building with a coding agent ("Bạn
  * mô tả, Agent xây dựng") and the featured capabilities from the Foundation guide ("Những gì ứng dụng đã có sẵn") are
@@ -31,7 +28,8 @@ import { useSetup, type SetupGuideItems } from './use-setup.js';
  * overview, after signing in as much as on any later visit to `/`.
  *
  * Application change (2026-12-11, .agents/rules/accounting.md, "Thiết lập ban đầu"): for whoever may change the accounting
- * settings, a new installation shows the declaration form here, then the "Bắt đầu sử dụng" list in place of the figures.
+ * settings, a new installation shows the declaration form here, then the "Thiết lập ban đầu" block: open, it takes the
+ * place of the everyday part; put off, it is one strip above it; finished, it is gone.
  */
 export default function HomeRoute(): ReactElement {
   const routes = useRouteTree();
@@ -71,9 +69,12 @@ function ShellHome({
         <SetupForm status={status} onDone={setup.take} />
       </PageContainer>
     );
-  const items =
-    status?.guide && !status.guide.hidden && !allDone(status.guide.items)
-      ? status.guide.items
+  const guide = status?.guide;
+  const steps = guide && guide.state !== 'finished' ? guide.steps : null;
+  const open = Boolean(steps) && guide?.state === 'open';
+  const setupProps =
+    status && guide && steps
+      ? { status, guide, steps, onChange: setup.take }
       : null;
   return (
     <HomeFrame>
@@ -84,18 +85,20 @@ function ShellHome({
           pages={palette.pages}
           recent={palette.recent}
           lead={
-            status && items ? (
-              <SetupGuide status={status} items={items} onChange={setup.take} />
+            setupProps ? (
+              open ? (
+                <SetupGuide {...setupProps} onAdded={setup.reload} />
+              ) : (
+                <SetupStrip {...setupProps} />
+              )
             ) : undefined
           }
+          leadOnly={open}
         />
       )}
     </HomeFrame>
   );
 }
-
-const allDone = (items: SetupGuideItems | null): boolean =>
-  !items || Object.values(items).every(Boolean);
 
 function HomeFrame({
   children,
@@ -110,13 +113,13 @@ function HomeFrame({
   }).format(now);
 
   return (
-    <PageContainer className='mx-auto max-w-6xl space-y-10'>
-      <PageHeader
-        icon={HomeIcon}
-        tone='green'
-        title={t('navigation.home')}
-        description={today}
-      />
+    <PageContainer className='mx-auto max-w-6xl space-y-5'>
+      <header className='flex flex-wrap items-baseline gap-x-3 gap-y-0.5'>
+        <h1 className='font-heading text-xl font-semibold tracking-tight'>
+          {t('navigation.home')}
+        </h1>
+        <p className='text-sm text-muted-foreground'>{today}</p>
+      </header>
       {children}
     </PageContainer>
   );

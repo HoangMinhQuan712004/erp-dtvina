@@ -18,7 +18,8 @@ import { createStandaloneServer } from '../../server/standalone.js';
 
 /**
  * The first setup on the home page (server/accounting/setup.ts): who may read and declare it, a declaration under each
- * circular with the shipped charts, a retry after it broke half way, what is refused, and the list of things to do.
+ * circular with the shipped charts, a retry after it broke half way, what is refused, and the steps after it: counted,
+ * skipped, put off, finished for good.
  */
 const test = createAppTest({
   createServer: createStandaloneServer,
@@ -45,8 +46,22 @@ interface Status {
   company: { name: string; taxId: string | null };
   chart: { loaded: boolean; key: string | null };
   fiscalYear: { start: string } | null;
-  guide: { hidden: boolean; items: Record<string, boolean> | null } | null;
+  guide: {
+    state: string;
+    steps:
+      | {
+          key: string;
+          done: boolean;
+          skipped: boolean;
+          count: number;
+          capped: boolean;
+        }[]
+      | null;
+  } | null;
 }
+const STEPS = ['bank', 'customers', 'suppliers', 'stock', 'opening', 'users'];
+const step = (status: Status | undefined, key: string) =>
+  status?.guide?.steps?.find((item) => item.key === key);
 async function call(
   session: Session,
   path: string,
@@ -92,7 +107,7 @@ async function blank(app: App) {
     .execute();
 }
 
-test('the first setup, from a blank installation to the list of things to do', async ({
+test('the first setup, from a blank installation to its last step', async ({
   app,
   testApp,
   request,
@@ -183,19 +198,17 @@ test('the first setup, from a blank installation to the list of things to do', a
   expect(repeat.headers.get('idempotency-replayed')).toBe('true');
   expect(await rows(app, 'fiscalYears')).toHaveLength(1);
 
-  // What the migrations and the chart made by themselves counts for nothing.
-  expect(done.data?.guide).toEqual({
-    hidden: false,
-    items: {
-      bankAccount: false,
-      customers: false,
-      suppliers: false,
-      warehouses: false,
-      items: false,
-      openingBalances: false,
-      users: false,
-    },
-  });
+  // What the migrations and the chart made by themselves counts for nothing; the one person is not enough either.
+  expect(done.data?.guide?.state).toBe('open');
+  expect(done.data?.guide?.steps).toEqual(
+    STEPS.map((key) => ({
+      key,
+      done: false,
+      skipped: false,
+      count: key === 'users' ? 1 : 0,
+      capped: false,
+    })),
+  );
   for (const [type, name] of [
     ['customer', 'Khách một'],
     ['supplier', 'Nhà cung cấp một'],
@@ -248,24 +261,79 @@ test('the first setup, from a blank installation to the list of things to do', a
   expect((await call(reader, '/erp/setup', send(declaration))).status).toBe(
     403,
   );
-  expect((await call(reader, '/erp/setup/hideGuide', send({}))).status).toBe(
-    403,
-  );
+  for (const [path, body] of [
+    ['/erp/setup/guideState', { state: 'later' }],
+    ['/erp/setup/skippedSteps', { step: 'bank' }],
+  ] as const) {
+    expect((await request(path, send(body))).status).toBe(401);
+    expect((await call(stranger, path, send(body))).status).toBe(403);
+    expect((await call(reader, path, send(body))).status).toBe(403);
+  }
+  expect(
+    (await call(admin, '/erp/setup/guideState', send({ state: 'finished' })))
+      .status,
+  ).toBe(400);
+  expect(
+    (await call(admin, '/erp/setup/skippedSteps', send({ step: 'company' })))
+      .status,
+  ).toBe(400);
 
-  expect((await call(admin, '/erp/setup')).data?.guide?.items).toMatchObject({
-    customers: true,
-    suppliers: true,
-    warehouses: false,
-    users: true,
-  });
+  const counted = (await call(admin, '/erp/setup')).data;
+  expect(step(counted, 'customers')).toMatchObject({ done: true, count: 1 });
+  expect(step(counted, 'suppliers')).toMatchObject({ done: true, count: 1 });
+  expect(step(counted, 'stock')).toMatchObject({ done: false, count: 0 });
+  expect(step(counted, 'users')).toMatchObject({ done: true, count: 3 });
 
-  expect((await call(admin, '/erp/setup/hideGuide', send({}))).status).toBe(
-    200,
+  // Put off, and continued: the same for everyone.
+  const later = await call(
+    admin,
+    '/erp/setup/guideState',
+    send({ state: 'later' }),
   );
-  expect((await call(reader, '/erp/setup')).data?.guide).toEqual({
-    hidden: true,
-    items: null,
+  expect(later.data?.guide?.state).toBe('later');
+  expect((await call(reader, '/erp/setup')).data?.guide?.state).toBe('later');
+  expect(
+    (await call(admin, '/erp/setup/guideState', send({ state: 'open' }))).data
+      ?.guide?.state,
+  ).toBe('open');
+
+  // Skipped steps stay skipped, two at once as well.
+  await Promise.all(
+    ['bank', 'stock'].map((key) =>
+      admin.fetch('/erp/setup/skippedSteps', send({ step: key })),
+    ),
+  );
+  const skipped = await call(
+    admin,
+    '/erp/setup/skippedSteps',
+    send({ step: 'bank' }),
+  );
+  expect(skipped.data?.guide?.state).toBe('open');
+  expect(step(skipped.data, 'bank')).toMatchObject({
+    done: false,
+    skipped: true,
   });
+  expect(step(skipped.data, 'stock')?.skipped).toBe(true);
+  expect(step(skipped.data, 'opening')?.skipped).toBe(false);
+
+  // The last one skipped: finished, nothing counted any more, and it stays so after the data goes.
+  const finished = await call(
+    admin,
+    '/erp/setup/skippedSteps',
+    send({ step: 'opening' }),
+  );
+  expect(finished.data?.guide).toEqual({ state: 'finished', steps: null });
+  await connectionOf(app)
+    .query.deleteFrom('customers')
+    .allowAllRows()
+    .execute();
+  expect(
+    (await call(admin, '/erp/setup/guideState', send({ state: 'open' }))).data
+      ?.guide,
+  ).toEqual({ state: 'finished', steps: null });
+  expect((await call(reader, '/erp/setup')).data?.guide?.state).toBe(
+    'finished',
+  );
 
   // Circular 133, with a year that starts before 2026 and in the middle of a calendar year.
   await blank(app);

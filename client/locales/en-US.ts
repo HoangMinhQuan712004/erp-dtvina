@@ -1,7 +1,8 @@
-import homeDashboardWords from './home-daily/en-US.js';
 import permissionAdmin from './permission-admin/en-US.js';
 import permissionMatrix from './permission-matrix/en-US.js';
 import orgChart from './org-chart/en-US.js';
+import homeSetupWords from './home-setup/en-US.js';
+import homeDashboardWords from './home-daily/en-US.js';
 import * as accountingSettings from './accounting-settings/en-US.js';
 import * as accountingControls from './accounting-controls/en-US.js';
 import * as accountingDimension from './accounting-dimension/en-US.js';
@@ -5616,66 +5617,7 @@ const enUS = {
     },
   },
   // Visual redo A1: the home page's figures and recent pages and documents (`client/pages/home/dashboard.tsx`).
-  homeSetup: {
-    form: {
-      title: 'Set up your company',
-      intro: 'Enter your company details to get started.',
-      companyName: 'Company name',
-      taxId: 'Tax code',
-      chart: 'Accounting regime',
-      tt99: 'Circular 99/2025/TT-BTC, enterprises',
-      tt133: 'Circular 133/2016/TT-BTC, small and medium enterprises',
-      chartLocked: 'The chart of accounts is loaded, so it cannot change here.',
-      chartFromFile: 'Chart of accounts loaded from a file',
-      start: 'First day of the fiscal year',
-      startHint: 'The fiscal year lasts 12 months from this day.',
-      startLocked: 'The fiscal year already exists.',
-      submit: 'Start using',
-      working: 'Setting up…',
-      failed:
-        'The setup did not finish. Check the connection and press again; what is done is kept.',
-    },
-    guide: {
-      title: 'Get started',
-      progress: '{{done}} of {{total}} done',
-      hide: 'Hide',
-      hideFailed: 'It could not be hidden. Try again.',
-      done: 'Done',
-      notDone: 'Not done',
-    },
-    steps: {
-      bank: {
-        title: 'Bank accounts',
-        text: 'To receive, pay and reconcile money in the bank.',
-      },
-      parties: {
-        title: 'Customers and suppliers',
-        text: 'To make invoices and follow what is owed.',
-      },
-      stock: {
-        title: 'Warehouses and items',
-        text: 'To pick goods on an invoice.',
-      },
-      opening: {
-        title: 'Opening balances',
-        text: 'Enter the debts and account balances you start with.',
-      },
-      users: {
-        title: 'Invite people',
-        text: 'Add the colleagues who work with you.',
-      },
-    },
-    links: {
-      bank: 'Open the list',
-      customers: 'Customers',
-      suppliers: 'Suppliers',
-      warehouses: 'Warehouses',
-      items: 'Items',
-      openingInvoices: 'Receivables and payables',
-      openingJournal: 'Account balances',
-      users: 'Add a user',
-    },
-  },
+  homeSetup: homeSetupWords,
   homeDashboard: homeDashboardWords,
   // Phase 6l (docs/design/sidebar.md, "Tìm kiếm chung"): the command palette and the search page.
   // Visual redo A2: the explanations of the Database explorer's empty states.

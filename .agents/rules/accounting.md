@@ -1332,20 +1332,33 @@ Chi tiết từng chỉ tiêu: `docs/design/accounting-fields/cach-lay-so.md` (m
 - **Ngày dự kiến giao hoặc nhận hàng** của khoản ứng trước: `paymentEntries.expectedDeliveryDate` trên phiếu thu và chi, thành ngày đến hạn trong sổ thanh toán.
 - **Phán quyết tín hiệu**: `tests/fixtures/circulars/{tt99,tt133}/howto-verdicts.json`; thêm quy tắc dòng tiền hay đổi nhóm làm xuất hiện tín hiệu mới thì phải thêm phán quyết (id in bằng `tt99-compare.mjs --verdict-ids`), nếu không `--strict` đỏ. Phán quyết chỉ có giá trị `khớp`, lý do dẫn câu của thông tư; để lệch chữ hướng dẫn "có chủ đích" là không được, phải sửa mã (script đỏ với giá trị khác). 171 theo `cashFlowRole` trên tài khoản chi tiết; 635 và 217 chưa gán nhóm thì báo cáo cảnh báo `ACCOUNTING_REPORT_MISSING_CLASSIFICATION`.
 
-## Thiết lập ban đầu (màn "Thiết lập công ty" và "Bắt đầu sử dụng", 2026-12-11)
+## Thiết lập ban đầu (màn "Thiết lập công ty" và khối bảy bước, 2026-12-11)
 
-Chủ duyệt: một tài khoản quản trị thiết lập, một màn bốn ô rồi một danh sách năm việc, đều ở Trang chủ. Không thêm bước, không
-chia tầng, không đặt khối này ở phân hệ. Chỉ người có `accounting.settings` sửa thấy; người khác thấy Trang chủ như thường.
+Chủ duyệt: một tài khoản quản trị thiết lập, một màn bốn ô ("Thiết lập công ty") rồi khối "Thiết lập ban đầu" ở Trang chủ.
+Chỉ người có `accounting.settings` sửa thấy; người khác thấy Trang chủ như thường. Chủ chê bản danh sách năm dòng (không
+biết bắt đầu từ đâu, bấm nút là bị đưa đi không về, "Ẩn" là mất luôn); hình duyệt:
+`storage/ui-workflow/trang-chu-moi/1-dang-thiet-lap.png`.
 
-- Server: `server/accounting/setup.ts`, `/api/erp/setup` (GET trạng thái, POST khai báo, POST `hideGuide`). "Đã khai báo" = có
-  tài khoản **và** có năm tài chính, đọc từ bảng, không nhớ cờ nào. Khai báo đi qua `updateCompany`, `loadTemplate` và
-  `documents.create('fiscalYear')`, mỗi bước một giao dịch và bỏ qua phần đã có, nên gửi lại sau khi hỏng giữa chừng thì
-  chạy tiếp; sơ đồ đã có không bao giờ nạp lại.
-- Năm việc tự đánh dấu theo dữ liệu. Bản ghi không có `createdById` (kho gốc do migration tạo) không tính. Thêm hay đổi một
-  việc: `SetupService.guide()` và `setupSteps` (`client/pages/home/setup-guide.tsx`). GET chỉ gồm các câu đọc một dòng; đã ẩn
-  thì không đọc gì thêm.
-- "Ẩn" là `systemSettings.setupGuideHidden`, chung cho cả ứng dụng; migration `202612111000` đặt sẵn ẩn nơi đã có bút toán.
-- Test: `tests/server/erp-setup.test.ts`, `tests/database/setup-guide-hidden-migration.test.ts`,
+- Khối hai cột: trái bảy bước và tiến độ, phải đúng **một** bước; điện thoại thì chi tiết mở ngay dưới bước đang chọn.
+  Mở trang tự chọn bước đầu tiên chưa xong; bước đang chọn nằm trên địa chỉ (`/?step=…`) nên đi đâu về cũng đúng bước.
+  Bước: Công ty (luôn xong), Tài khoản ngân hàng, Khách hàng, Nhà cung cấp, Hàng hoá và kho (cần 1 mặt hàng **và** 1 kho),
+  Số dư đầu kỳ, Người dùng (2 người hoặc có lời mời).
+- **Không rời mạch.** Thêm danh mục mở hộp thêm của chính danh mục đó ngay trên Trang chủ (`home/setup-add.tsx` dùng
+  `catalogs/quick-create.tsx`; không chép form). Việc phải sang trang khác (nhập Excel, số dư đầu kỳ, người dùng, sửa công
+  ty, xem danh sách) thì link mang `originState` (`#lib/return-origin`): đóng ngăn, breadcrumb hay Back đều về Trang chủ;
+  màn nhập Excel xong có nút "Về Trang chủ", thêm người dùng lưu hoặc huỷ là về luôn. Thêm một lối mới thì phải về được
+  như vậy. Excel chỉ hiện khi `GET /api/excel/types` cho `import`; nút thêm chỉ hiện khi có quyền `create`.
+- "Bỏ qua bước này" tính là xong, bước vẫn làm tiếp được. "Làm sau" thu khối thành một dải trên đầu Trang chủ, có "Tiếp
+  tục thiết lập". Đủ bảy bước (xong hoặc bỏ qua) thì **kết thúc hẳn**, xoá dữ liệu cũng không hiện lại. Không có nút "Ẩn".
+- Server: `server/accounting/setup.ts`, `/api/erp/setup` (GET trạng thái, POST khai báo, POST `guideState`
+  `open|later`, POST `skippedSteps`). "Đã khai báo" = có tài khoản **và** có năm tài chính, đọc từ bảng. Khai báo đi qua
+  `updateCompany`, `loadTemplate` và `documents.create('fiscalYear')`, mỗi bước một giao dịch và bỏ qua phần đã có.
+  Trạng thái và các bước bỏ qua ở `systemSettings.setupState`, `setupSkippedSteps`, chung cả ứng dụng (migration
+  `202612111100`: nơi đã có bút toán thì kết thúc sẵn). GET lúc thấy đủ bảy bước thì ghi `finished`.
+- Bước tự đánh dấu theo dữ liệu; số đếm dừng ở `TOTAL_CAP`. Bản ghi không có `createdById` (kho gốc do migration tạo)
+  không tính. Đã kết thúc thì GET không đếm gì. Thêm hay đổi một bước: `SETUP_STEPS` và `SetupService.guide()`, rồi
+  `WAYS`, `LISTS` (`client/pages/home/setup-detail.tsx`). Chữ ở `client/locales/home-setup/`.
+- Test: `tests/server/erp-setup.test.ts`, `tests/database/setup-guide-state-migration.test.ts`,
   `tests/client/home-setup.test.tsx`.
 - Chữ trên màn: tên màn là "Thiết lập công ty"; chủ không nhận "Khai báo ban đầu" (2026-12-11). Dùng từ quen của phần mềm
   nghiệp vụ ("Thiết lập", "Hoàn thành", "Vui lòng thử lại"), không dùng văn nói ("Đã xong 2 trên 5", "Chưa ẩn được").

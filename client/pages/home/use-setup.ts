@@ -5,26 +5,32 @@ import { useCallback } from 'react';
 import { useListData } from '#hooks/use-list-data';
 import { remember } from '#lib/remembered-answers';
 
-/** `GET /api/erp/setup` (server/accounting/setup.ts). */
+/** The steps after the declaration, in the order the server sends them (server/accounting/setup.ts). */
+export type SetupStepKey =
+  'bank' | 'customers' | 'suppliers' | 'stock' | 'opening' | 'users';
+
+export interface SetupStep {
+  readonly key: SetupStepKey;
+  readonly done: boolean;
+  readonly skipped: boolean;
+  /** Stops at the cap of a list's total; `capped` says there are more. */
+  readonly count: number;
+  readonly capped: boolean;
+}
+
+export interface SetupGuideData {
+  readonly state: 'open' | 'later' | 'finished';
+  /** Null once finished. */
+  readonly steps: readonly SetupStep[] | null;
+}
+
+/** `GET /api/erp/setup`. */
 export interface SetupStatus {
   readonly declared: boolean;
   readonly company: { readonly name: string; readonly taxId: string | null };
   readonly chart: { readonly loaded: boolean; readonly key: string | null };
   readonly fiscalYear: { readonly start: string } | null;
-  readonly guide: {
-    readonly hidden: boolean;
-    readonly items: SetupGuideItems | null;
-  } | null;
-}
-
-export interface SetupGuideItems {
-  readonly bankAccount: boolean;
-  readonly customers: boolean;
-  readonly suppliers: boolean;
-  readonly warehouses: boolean;
-  readonly items: boolean;
-  readonly openingBalances: boolean;
-  readonly users: boolean;
+  readonly guide: SetupGuideData | null;
 }
 
 export const SETUP_PATH = 'erp/setup';
@@ -43,6 +49,8 @@ export function useSetup(): {
   readonly status: SetupStatus | undefined;
   /** Takes a newer status the server answered with, now and for the next visit. */
   readonly take: (status: SetupStatus) => void;
+  /** Reads it again, after something was added. */
+  readonly reload: () => void;
 } {
   const api = useApiClient();
   const may = useCan(SETUP_UPDATE);
@@ -50,7 +58,7 @@ export function useSetup(): {
     active: may.can,
     remember: true,
   });
-  const { replaceData } = read;
+  const { replaceData, reload } = read;
   const take = useCallback(
     (status: SetupStatus) => {
       remember(api, SETUP_PATH, { data: status });
@@ -63,5 +71,6 @@ export function useSetup(): {
     waiting: may.isPending || (may.can && !status && !read.error),
     status,
     take,
+    reload,
   };
 }

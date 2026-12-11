@@ -1,7 +1,8 @@
-import homeDashboardWords from './home-daily/vi-VN.js';
 import permissionAdmin from './permission-admin/vi-VN.js';
 import permissionMatrix from './permission-matrix/vi-VN.js';
 import orgChart from './org-chart/vi-VN.js';
+import homeSetupWords from './home-setup/vi-VN.js';
+import homeDashboardWords from './home-daily/vi-VN.js';
 import * as accountingSettings from './accounting-settings/vi-VN.js';
 import * as accountingControls from './accounting-controls/vi-VN.js';
 import * as accountingDimension from './accounting-dimension/vi-VN.js';
@@ -5511,66 +5512,7 @@ const viVN: AppResource = {
     },
   },
   // Làm lại giao diện A1: ô số và trang, chứng từ vừa mở trên Trang chủ (`client/pages/home/dashboard.tsx`).
-  homeSetup: {
-    form: {
-      title: 'Thiết lập công ty',
-      intro: 'Nhập thông tin công ty để bắt đầu sử dụng.',
-      companyName: 'Tên công ty',
-      taxId: 'Mã số thuế',
-      chart: 'Chế độ kế toán',
-      tt99: 'Thông tư 99/2025/TT-BTC, doanh nghiệp',
-      tt133: 'Thông tư 133/2016/TT-BTC, doanh nghiệp nhỏ và vừa',
-      chartLocked: 'Không thể thay đổi vì đã có sơ đồ tài khoản.',
-      chartFromFile: 'Sơ đồ tài khoản nạp từ tệp',
-      start: 'Ngày bắt đầu năm tài chính',
-      startHint: 'Năm tài chính dài 12 tháng tính từ ngày này.',
-      startLocked: 'Năm tài chính đã được tạo.',
-      submit: 'Bắt đầu sử dụng',
-      working: 'Đang thiết lập…',
-      failed:
-        'Thiết lập chưa hoàn tất. Vui lòng kiểm tra kết nối mạng và thử lại.',
-    },
-    guide: {
-      title: 'Bắt đầu sử dụng',
-      progress: 'Đã hoàn thành {{done}}/{{total}}',
-      hide: 'Ẩn',
-      hideFailed: 'Không ẩn được. Vui lòng thử lại.',
-      done: 'Đã hoàn thành',
-      notDone: 'Chưa hoàn thành',
-    },
-    steps: {
-      bank: {
-        title: 'Tài khoản ngân hàng',
-        text: 'Dùng để thu, chi và đối chiếu tiền gửi.',
-      },
-      parties: {
-        title: 'Khách hàng và nhà cung cấp',
-        text: 'Dùng để lập hoá đơn và theo dõi công nợ.',
-      },
-      stock: {
-        title: 'Kho và mặt hàng',
-        text: 'Dùng để chọn hàng hoá khi lập hoá đơn.',
-      },
-      opening: {
-        title: 'Số dư ban đầu',
-        text: 'Nhập công nợ và số dư tài khoản đầu kỳ.',
-      },
-      users: {
-        title: 'Người dùng',
-        text: 'Thêm đồng nghiệp vào phần mềm.',
-      },
-    },
-    links: {
-      bank: 'Tài khoản ngân hàng',
-      customers: 'Khách hàng',
-      suppliers: 'Nhà cung cấp',
-      warehouses: 'Kho',
-      items: 'Mặt hàng',
-      openingInvoices: 'Công nợ',
-      openingJournal: 'Số dư tài khoản',
-      users: 'Thêm người dùng',
-    },
-  },
+  homeSetup: homeSetupWords,
   homeDashboard: homeDashboardWords,
   // Phase 6l (docs/design/sidebar.md, "Tìm kiếm chung"): bảng lệnh và trang kết quả tìm kiếm.
   // Visual redo A2: the explanations of the Database explorer's empty states.

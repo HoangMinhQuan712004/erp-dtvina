@@ -16,10 +16,15 @@ import { describe, expect, it, vi } from 'vitest';
 import packageMetadata from '../../package.json' with { type: 'json' };
 import enUS from '../../client/locales/en-US.js';
 import HomeRoute from '../../client/pages/home/index.js';
-import type { SetupStatus } from '../../client/pages/home/use-setup.js';
+import type {
+  SetupStatus,
+  SetupStep,
+  SetupStepKey,
+} from '../../client/pages/home/use-setup.js';
 
 // The first setup on the home page (.agents/rules/accounting.md, "Thiết lập ban đầu"): the declaration form of a new
-// installation, the list of things to do after it, and the ordinary page for everyone else.
+// installation, the seven steps after it (the first one still to do is shown, skip, later and continue, adding without
+// leaving), and the ordinary page for everyone else.
 
 const ROUTES = vi.hoisted(() => {
   const route = (name: string, path: string) => ({
@@ -33,6 +38,7 @@ const ROUTES = vi.hoisted(() => {
   return [
     route('accountingBankAccounts', '/accounting/bank-accounts'),
     route('salesCustomers', '/sales/customers'),
+    route('accountingCompany', '/settings/accounting/company'),
     route('purchasingSuppliers', '/purchasing/suppliers'),
     route('stockWarehouses', '/stock/warehouses'),
     route('stockItems', '/stock/items'),
@@ -66,6 +72,15 @@ vi.mock('#components/command-palette', async (original) => ({
   useCommandPalette: () => PALETTE,
 }));
 
+// The add dialog is the catalogs' own and has its tests; here only what happens after it saves matters.
+vi.mock('../../client/pages/home/setup-add.js', () => ({
+  default: ({ target, onSaved }: { target: string; onSaved: () => void }) => (
+    <button type='button' onClick={onSaved}>
+      save {target}
+    </button>
+  ),
+}));
+
 const copy = enUS.homeSetup;
 const admin: AuthorizationSnapshot = { unrestricted: true, permissions: [] };
 const nobody: AuthorizationSnapshot = { unrestricted: false, permissions: [] };
@@ -77,41 +92,83 @@ const blank: SetupStatus = {
   fiscalYear: null,
   guide: null,
 };
+const step = (
+  key: SetupStepKey,
+  count = 0,
+  more: Partial<SetupStep> = {},
+): SetupStep => ({
+  key,
+  done: count > 0,
+  skipped: false,
+  count,
+  capped: false,
+  ...more,
+});
+/** The company and the bank accounts are done: two of seven. */
 const twoDone: SetupStatus = {
   declared: true,
-  company: { name: 'A', taxId: null },
-  chart: { loaded: true, key: 'vn_tt99_2025' },
+  company: { name: 'Acme', taxId: null },
+  chart: { loaded: true, key: 'vn_tt133_2016' },
   fiscalYear: { start: '2026-01-01' },
   guide: {
-    hidden: false,
-    items: {
-      bankAccount: true,
-      customers: true,
-      suppliers: true,
-      warehouses: true,
-      items: false,
-      openingBalances: false,
-      users: false,
-    },
+    state: 'open',
+    steps: [
+      step('bank', 2),
+      step('customers'),
+      step('suppliers'),
+      step('stock'),
+      step('opening'),
+      step('users', 1, { done: false }),
+    ],
   },
 };
+const withStep = (status: SetupStatus, next: SetupStep): SetupStatus => ({
+  ...status,
+  guide: {
+    ...status.guide!,
+    steps: status.guide!.steps!.map((item) =>
+      item.key === next.key ? next : item,
+    ),
+  },
+});
 
 function renderHome(
   status: SetupStatus,
   permissions: AuthorizationSnapshot = admin,
   post: (body: unknown) => unknown = () => ({ data: twoDone }),
 ) {
+  const server = { status };
   const calls: { method: string; path: string; body?: unknown }[] = [];
   const api = ({ method, path, json: body }: ApiCall) => {
     calls.push({ method, path, body });
     if (path === 'authorization/permissions') return { data: permissions };
     if (path === 'erp/setup')
-      return method === 'POST' ? post(body) : { data: status };
-    if (path === 'erp/setup/hideGuide') return { data: { hidden: true } };
+      return method === 'POST' ? post(body) : { data: server.status };
+    if (path === 'erp/setup/guideState') {
+      const { state } = body as { state: 'open' | 'later' };
+      server.status = {
+        ...server.status,
+        guide: { ...server.status.guide!, state },
+      };
+      return { data: server.status };
+    }
+    if (path === 'erp/setup/skippedSteps') {
+      const key = (body as { step: SetupStepKey }).step;
+      server.status = withStep(server.status, step(key, 0, { skipped: true }));
+      return { data: server.status };
+    }
+    if (path === 'excel/types')
+      return {
+        data: [
+          { key: 'customer', import: true },
+          { key: 'supplier', import: false },
+        ],
+      };
     return new Response(null, { status: 404 });
   };
   return {
     calls,
+    server,
     rendered: renderWithApp(<HomeRoute />, {
       namespace: packageMetadata.name,
       namespaces: { [packageMetadata.name]: enUS },
@@ -133,6 +190,13 @@ function renderHome(
 
 const figures = () =>
   screen.queryByRole('group', { name: enUS.homeDashboard.stats.label });
+const block = () => screen.queryByRole('region', { name: copy.guide.title });
+/** The step shown on the right, by its heading. */
+const shown = () => screen.getByRole('heading', { level: 3 }).textContent;
+const line = (name: SetupStepKey | 'company') =>
+  within(
+    document.querySelector<HTMLElement>(`li[data-step="${name}"]`)!,
+  ).getAllByRole('button')[0]!;
 
 describe('the first setup on the home page', () => {
   it('asks the four things of a new installation, refuses an early year for Circular 99 and sends them', async () => {
@@ -194,46 +258,120 @@ describe('the first setup on the home page', () => {
     expect(await screen.findByText(copy.form.chartLocked)).toBeVisible();
   });
 
-  it('shows the list in place of the figures, ticks what is done, links each page and hides for good', async () => {
+  it('opens on the first step still to do, in place of the figures, and shows whichever step is clicked', async () => {
     const user = userEvent.setup();
     const { calls, rendered } = renderHome(twoDone);
     await rendered;
-    const list = within(
-      await screen.findByRole('region', { name: copy.guide.title }),
-    );
-    expect(list.getByText('2 of 5 done')).toBeVisible();
-    expect(list.getAllByRole('img', { name: copy.guide.done })).toHaveLength(2);
+    expect(await screen.findByText('2 of 7 done')).toBeVisible();
     expect(figures()).not.toBeInTheDocument();
+    expect(shown()).toBe(copy.steps.customers.title);
+    expect(line('bank')).toHaveTextContent('2 accounts');
+    expect(line('company')).toHaveTextContent('TT133, year 2026');
+    // Excel first where the person may import it; the template is beside it.
     expect(
-      screen.queryByText(enUS.homeDashboard.recent.emptyTitle),
+      await screen.findByRole('button', { name: copy.excel.upload }),
+    ).toHaveAttribute('href', '/excel/import/customer');
+    expect(
+      screen.getByRole('button', { name: copy.excel.template }),
+    ).toBeVisible();
+
+    const reads = calls.filter((call) => call.path === 'erp/setup').length;
+    await user.click(line('suppliers'));
+    expect(shown()).toBe(copy.steps.suppliers.title);
+    expect(
+      screen.queryByRole('button', { name: copy.excel.upload }),
     ).not.toBeInTheDocument();
+    await user.click(line('bank'));
     expect(
-      list.getByRole('button', { name: copy.links.customers }),
-    ).toHaveAttribute('href', '/sales/customers');
+      screen.getByRole('link', { name: copy.guide.viewList }),
+    ).toHaveAttribute('href', '/accounting/bank-accounts');
     expect(
-      list.getByRole('button', { name: copy.links.openingJournal }),
+      screen.queryByRole('button', { name: copy.guide.skip }),
+    ).not.toBeInTheDocument();
+    await user.click(line('company'));
+    expect(screen.getByText('Acme')).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: copy.company.edit }),
+    ).toHaveAttribute('href', '/settings/accounting/company');
+    await user.click(line('opening'));
+    expect(
+      screen.getByRole('button', { name: copy.ways.openingJournal.action }),
     ).toHaveAttribute(
       'href',
       '/accounting/journal-entries/new?voucherType=openingEntry',
     );
-
-    await user.click(list.getByRole('button', { name: copy.guide.hide }));
-    await waitFor(() => expect(figures()).toBeInTheDocument());
-    expect(calls).toContainEqual(
-      expect.objectContaining({ path: 'erp/setup/hideGuide', method: 'POST' }),
+    expect(calls.filter((call) => call.path === 'erp/setup')).toHaveLength(
+      reads,
     );
   });
 
-  it('is the ordinary page once the list is hidden', async () => {
+  it('skips a step, goes to the next one, and lets the skipped one be done after all', async () => {
+    const user = userEvent.setup();
+    const { calls, rendered } = renderHome(twoDone);
+    await rendered;
+    await user.click(
+      await screen.findByRole('button', { name: copy.guide.skip }),
+    );
+    expect(shown()).toBe(copy.steps.suppliers.title);
+    expect(line('customers')).toHaveTextContent(copy.guide.skipped);
+    expect(screen.getByText('3 of 7 done')).toBeVisible();
+    expect(calls).toContainEqual({
+      method: 'POST',
+      path: 'erp/setup/skippedSteps',
+      body: { step: 'customers' },
+    });
+    await user.click(line('customers'));
+    expect(
+      await screen.findByRole('button', { name: copy.ways.customer.action }),
+    ).toBeVisible();
+  });
+
+  it('folds into one strip above the everyday page, and opens again', async () => {
+    const user = userEvent.setup();
+    const { calls, rendered } = renderHome(twoDone);
+    await rendered;
+    await user.click(
+      await screen.findByRole('button', { name: copy.guide.later }),
+    );
+    await waitFor(() => expect(figures()).toBeInTheDocument());
+    expect(screen.getByText('Initial setup, 2 of 7 done')).toBeVisible();
+    expect(screen.queryByRole('heading', { level: 3 })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: copy.guide.resume }));
+    expect(shown()).toBe(copy.steps.customers.title);
+    expect(figures()).not.toBeInTheDocument();
+    expect(
+      calls
+        .filter((call) => call.path === 'erp/setup/guideState')
+        .map((call) => call.body),
+    ).toEqual([{ state: 'later' }, { state: 'open' }]);
+  });
+
+  it('adds without leaving, stays on the step and counts what was added', async () => {
+    const user = userEvent.setup();
+    const { server, rendered } = renderHome(twoDone);
+    await rendered;
+    await user.click(
+      await screen.findByRole('button', { name: copy.ways.customer.action }),
+    );
+    server.status = withStep(twoDone, step('customers', 1));
+    await user.click(
+      await screen.findByRole('button', { name: 'save customer' }),
+    );
+    await waitFor(() =>
+      expect(line('customers')).toHaveTextContent('1 customer'),
+    );
+    expect(shown()).toBe(copy.steps.customers.title);
+    expect(screen.getByText('3 of 7 done')).toBeVisible();
+  });
+
+  it('is the ordinary page once the setup is over', async () => {
     const { rendered } = renderHome({
       ...twoDone,
-      guide: { hidden: true, items: null },
+      guide: { state: 'finished', steps: null },
     });
     await rendered;
     await waitFor(() => expect(figures()).toBeInTheDocument());
-    expect(
-      screen.queryByRole('region', { name: copy.guide.title }),
-    ).not.toBeInTheDocument();
+    expect(block()).not.toBeInTheDocument();
   });
 
   it('is the ordinary page for a person who may not set up, and asks the server nothing about it', async () => {

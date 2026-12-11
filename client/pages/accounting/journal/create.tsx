@@ -8,7 +8,7 @@ import {
   type KeyboardEvent,
   type ReactElement,
 } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import type { DocumentTypeDescription } from '#components/document-list';
 import { useDrawerHeadControls } from '#components/drawer-head';
@@ -83,6 +83,7 @@ function CreateForm({
   const api = useApiClient();
   const toaster = useToaster();
   const navigate = useNavigate();
+  const location = useLocation();
   const [params] = useSearchParams();
   const [search] = useState(() => {
     const kept = new URLSearchParams(params);
@@ -262,8 +263,10 @@ function CreateForm({
         number: created.number ?? '',
       }),
     });
+    // The state says where the form was opened from (`#lib/return-origin`): closing the saved entry goes back there too.
     await navigate(landingOf(listPath, created.id, search), {
       replace: true,
+      state: location.state as unknown,
     });
   }
 

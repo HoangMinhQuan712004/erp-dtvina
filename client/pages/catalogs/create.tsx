@@ -29,7 +29,6 @@ import { Alert, AlertTitle } from '#components/ui/alert';
 import { Skeleton } from '#components/ui/skeleton';
 import { TouchSwitch } from '#components/touch-switch';
 import { announceDataChange } from '#hooks/use-data-changes';
-import { readErpSettings, type SettingGroup } from '#hooks/use-erp-settings';
 import { useListData } from '#hooks/use-list-data';
 import {
   isPendingSubmission,
@@ -52,6 +51,7 @@ import {
 } from './form-model.js';
 import { useCatalogLinks } from './links.js';
 import { catalogModule, type CatalogPlace } from './modules.js';
+import { readSettingDefaults, SETTING_DEFAULTS } from './setting-defaults.js';
 
 const MORE_KEY = 'catalogs.createMore';
 
@@ -126,21 +126,16 @@ function CreateForm({
   const [typed, setTyped] = useState<CatalogDraft>();
   const [start, setStart] = useState<Record<string, string>>(defaults);
   const [problems, setProblems] = useState<Record<string, ReactNode>>({});
-  // A new customer, supplier or item starts with the group, territory and unit its settings name: ERPNext puts them in the new form
-  // from `sysdefaults` (`startup/boot.py:19-20`) and the Stock Settings defaults.
+  // A new customer, supplier or item starts with the values its settings name (`setting-defaults.ts`).
   useEffect(() => {
-    const wanted = SETTING_DEFAULTS[config.key];
-    if (!wanted) return;
+    if (!SETTING_DEFAULTS[config.key]) return;
     let live = true;
-    void readErpSettings(api, wanted.group).then((values) => {
+    void readSettingDefaults(api, config.key).then((values) => {
       if (!live) return;
       setStart((held) => {
         const next = { ...held };
-        for (const [field, setting] of Object.entries(wanted.fields)) {
-          const value = values[setting];
-          if (!next[field] && typeof value === 'string' && value)
-            next[field] = value;
-        }
+        for (const [field, value] of Object.entries(values))
+          if (!next[field]) next[field] = value;
         return next;
       });
     });
@@ -536,21 +531,6 @@ function CatalogCreate({
 }
 
 /** The add form of one catalog under one module: a dialog, or a drawer for the long ones. */
-/** The settings a new record's blank fields start from, by catalog: field of the form, then the setting that fills it. */
-const SETTING_DEFAULTS: Readonly<
-  Record<
-    string,
-    { group: SettingGroup; fields: Readonly<Record<string, string>> }
-  >
-> = {
-  customer: {
-    group: 'selling',
-    fields: { customerGroup: 'customerGroup', territory: 'territory' },
-  },
-  supplier: { group: 'buying', fields: { supplierGroup: 'supplierGroup' } },
-  item: { group: 'stock', fields: { itemGroup: 'itemGroup', uom: 'stockUom' } },
-};
-
 export function CatalogCreatePage({
   place,
 }: {

@@ -19,7 +19,7 @@ import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 
 import { accountingServiceToken } from '../accounting/service.js';
-import { SetupService } from '../accounting/setup.js';
+import { SETUP_STEPS, SetupService } from '../accounting/setup.js';
 import { documentServiceToken } from '../documents/service.js';
 import { ACCOUNTING_SETTINGS } from '../providers/accounting.js';
 import {
@@ -54,15 +54,29 @@ const Status = z.object({
   fiscalYear: z.object({ start: z.string() }).nullable(),
   guide: z
     .object({
-      hidden: z.boolean(),
-      items: z.record(z.string(), z.boolean()).nullable(),
+      state: z.enum(['open', 'later', 'finished']),
+      steps: z
+        .array(
+          z.object({
+            key: z.enum(SETUP_STEPS),
+            done: z.boolean(),
+            skipped: z.boolean(),
+            count: z.number(),
+            capped: z.boolean(),
+          }),
+        )
+        .nullable(),
     })
     .nullable(),
 });
 
+const GuideState = z.object({ state: z.enum(['open', 'later']) }).strict();
+const SkippedStep = z.object({ step: z.enum(SETUP_STEPS) }).strict();
+
 /**
  * `/api/erp/setup`: the first setup of an installation, shown on the home page (server/accounting/setup.ts). Reading it
- * needs `accounting.settings` read, declaring and hiding the list need update. Mounting authenticates nothing: every route
+ * needs `accounting.settings` read, declaring, putting the setup off
+ * and skipping a step need update. Mounting authenticates nothing: every route
  * installs `auth.required()` and its own check.
  */
 export const erpSetupRoutes: AppApiRouteContribution<Application> =
@@ -102,7 +116,7 @@ export const erpSetupRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Where the first setup stands',
         description:
-          'Whether a chart of accounts and a fiscal year exist (`declared`), what the declaration form starts with, and, once declared, which of the things to do are done (`guide.items`, null once the list is hidden). Needs `accounting.settings` read.',
+          'Whether a chart of accounts and a fiscal year exist (`declared`), what the declaration form starts with, and, once declared, whether the setup is open, put off or finished (`guide.state`) and how far each step is (`guide.steps`, null once finished; `count` stops at 1000). A setup whose steps are all done or skipped is finished from this read on. Needs `accounting.settings` read.',
         operationId: 'getErpSetup',
         responses: { '200': dataResponse(Status), ...errors },
       }),
@@ -136,22 +150,46 @@ export const erpSetupRoutes: AppApiRouteContribution<Application> =
     );
 
     router.post(
-      `${BASE}/hideGuide`,
+      `${BASE}/guideState`,
       allowed('update'),
       describeRoute({
         tags,
-        summary: 'Hide the list of things to do after the first setup',
+        summary: 'Put the first setup off, or continue it',
         description:
-          'For everyone and for good; calling it again changes nothing. Needs `accounting.settings` update.',
-        operationId: 'hideErpSetupGuide',
-        responses: {
-          '200': dataResponse(z.object({ hidden: z.literal(true) })),
-          ...errors,
-        },
+          '`later` folds the setup on the home page into one strip, `open` shows it again; for everyone. A finished setup stays finished. Answers the status. Needs `accounting.settings` update.',
+        operationId: 'setErpSetupGuideState',
+        responses: { '200': dataResponse(Status), ...errors },
       }),
+      apiValidator('json', GuideState),
       async (context) => {
-        await setup().hideGuide(callerOf(context).userId);
-        return context.json({ data: { hidden: true } });
+        const service = setup();
+        await service.setState(
+          callerOf(context).userId,
+          context.req.valid('json').state,
+        );
+        return context.json({ data: await service.status() });
+      },
+    );
+
+    router.post(
+      `${BASE}/skippedSteps`,
+      allowed('update'),
+      describeRoute({
+        tags,
+        summary: 'Skip one step of the first setup',
+        description:
+          'The step counts as done, for everyone; skipping it again changes nothing, and adding its data later marks it done. Answers the status. Needs `accounting.settings` update.',
+        operationId: 'skipErpSetupStep',
+        responses: { '200': dataResponse(Status), ...errors },
+      }),
+      apiValidator('json', SkippedStep),
+      async (context) => {
+        const service = setup();
+        await service.skip(
+          callerOf(context).userId,
+          context.req.valid('json').step,
+        );
+        return context.json({ data: await service.status() });
       },
     );
 

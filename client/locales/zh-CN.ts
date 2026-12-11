@@ -1,7 +1,8 @@
-import homeDashboardWords from './home-daily/zh-CN.js';
 import permissionAdmin from './permission-admin/zh-CN.js';
 import permissionMatrix from './permission-matrix/zh-CN.js';
 import orgChart from './org-chart/zh-CN.js';
+import homeSetupWords from './home-setup/zh-CN.js';
+import homeDashboardWords from './home-daily/zh-CN.js';
 import * as accountingSettings from './accounting-settings/zh-CN.js';
 import * as accountingControls from './accounting-controls/zh-CN.js';
 import * as accountingDimension from './accounting-dimension/zh-CN.js';
@@ -5229,50 +5230,7 @@ const zhCN: AppResource = {
     },
   },
   // Visual redo A1: the home page's figures and recent pages and documents (`client/pages/home/dashboard.tsx`).
-  homeSetup: {
-    form: {
-      title: '公司设置',
-      intro: '填写公司信息即可开始使用。',
-      companyName: '公司名称',
-      taxId: '税号',
-      chart: '会计制度',
-      tt99: '第99/2025/TT-BTC号通知，企业',
-      tt133: '第133/2016/TT-BTC号通知，中小企业',
-      chartLocked: '科目表已导入，不能在此更改。',
-      chartFromFile: '从文件导入的科目表',
-      start: '会计年度开始日期',
-      startHint: '会计年度自该日起为期12个月。',
-      startLocked: '会计年度已存在。',
-      submit: '开始使用',
-      working: '正在设置…',
-      failed: '设置未完成。请检查网络后重试，已完成的部分会保留。',
-    },
-    guide: {
-      title: '开始使用',
-      progress: '已完成 {{done}}/{{total}}',
-      hide: '隐藏',
-      hideFailed: '未能隐藏，请重试。',
-      done: '已完成',
-      notDone: '未完成',
-    },
-    steps: {
-      bank: { title: '银行账户', text: '用于收款、付款和银行对账。' },
-      parties: { title: '客户和供应商', text: '用于开具发票和跟踪往来款。' },
-      stock: { title: '仓库和物料', text: '开发票时用于选择货物。' },
-      opening: { title: '期初余额', text: '录入现有的往来款和科目余额。' },
-      users: { title: '邀请用户', text: '添加一起工作的同事。' },
-    },
-    links: {
-      bank: '打开列表',
-      customers: '客户',
-      suppliers: '供应商',
-      warehouses: '仓库',
-      items: '物料',
-      openingInvoices: '往来款',
-      openingJournal: '科目余额',
-      users: '添加用户',
-    },
-  },
+  homeSetup: homeSetupWords,
   homeDashboard: homeDashboardWords,
   // Phase 6l (docs/design/sidebar.md, "Tìm kiếm chung"): the command palette and the search page.
   // Visual redo A2: the explanations of the Database explorer's empty states.
