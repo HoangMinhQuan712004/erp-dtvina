@@ -217,6 +217,41 @@ on hot paths", [perf-client.md](../../docs/design/perf-client.md) sections 9 to 
     safely under it** (85 to 113 at x1). A first visit's side blocks wait for five reads that the server answers one after
     another, about 280 ms together (`homeSummary` alone 105 ms). Guard: `tests/client/overview-speed.test.tsx`.
 
+16. **The command palette (Ctrl K), 2026-12-11** (owner: "tìm kiếm khá lag và chậm"). What was slow, found with a CPU
+    profile on the build and the SQL count of one search, and what to do from the start:
+    - **Never write a `\p{…}` regular expression inside a hot function.** The build turns the literal into
+      `new RegExp(…)`, so it is compiled on every call: folding accents character by character was 200 of the 234 ms of
+      one key. Keep it at module level, and remember folded characters and texts (`client/lib/search-text.ts`).
+    - **A search box draws its text first and its rows after**: `useDeferredValue` and a `memo` list
+      (`PaletteResults`). With cmdk the selection then has to be put back on the first row in an effect (it runs before
+      the new rows exist), and Enter does nothing while the rows are behind the text. What does not depend on the text
+      (the settings catalogue, the "New …" labels) is built once, not on every key.
+    - **Keep the last answer while the next is on its way**, only the rows that still match the new text, so nothing
+      blanks and Enter cannot open a row of the old text.
+    - **A dialog opened all day has no fade, zoom or backdrop blur** (Esc to gone 217 to 116 ms; the blur is redone by
+      the graphics card on every frame over it).
+    - **A search over many tables first asks, in one statement, which of them hold the words** (`exists … union all`,
+      `GlobalSearch.matching`), then reads only those through their permission-checked lists: 81 types, about 500
+      statements and 0.8 to 1.3 s even for no match, to 6 statements and 45 ms. `getPhysical` reads the table's columns: remember the name.
+
+    Production build, PostgreSQL, CPU x4, 150 ms round trip, medians in ms, two runs after (`scripts/perf/measure-palette.mjs`):
+
+    |                                           | before      | after            |
+    | ----------------------------------------- | ----------- | ---------------- |
+    | Ctrl K until the field takes text (first) | 140 (268)   | 107 to 115 (139) |
+    | the rail's button until it takes text     | 121         | 87 to 109        |
+    | a key typed until painted                 | 811         | 36 to 37         |
+    | first key until page results              | 480         | 199 to 217       |
+    | last key until server results             | 2161        | 433 to 522       |
+    | arrow key, hover                          | 23, 24      | 24, 23           |
+    | Esc until gone                            | 259         | 110 to 118       |
+    | a page result clicked until drawn         | 1341        | 313 to 347       |
+    | `GET /api/search` on the server           | 780 to 1260 | 45 to 150        |
+
+    Left: two letters that match 27 types still take about 400 ms on the server, and the first letter's rows (dozens of
+    "New …" entries) about 200 ms at CPU x4. Guards: the "Speed guards" tests of `tests/client/command-palette.test.tsx`
+    and the read count in `tests/server/global-search.test.ts`.
+
 ## Checklist for a new module
 
 - [ ] Server items 1 to 5 hold for every new endpoint, with a query-count test and an `EXPLAIN` on PostgreSQL for each

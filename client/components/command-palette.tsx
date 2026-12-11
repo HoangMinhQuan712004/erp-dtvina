@@ -1,3 +1,4 @@
+import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { useApiClient } from '@nocobase/app-client';
 import type {
   AppClientRegisteredRoute,
@@ -19,8 +20,10 @@ import {
 } from 'lucide-react';
 import {
   createContext,
+  memo,
   useCallback,
   useContext,
+  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -54,8 +57,9 @@ import {
 } from '#components/ui/command';
 import {
   Dialog,
-  DialogContent,
   DialogDescription,
+  DialogOverlay,
+  DialogPortal,
   DialogTitle,
 } from '#components/ui/dialog';
 import { Kbd } from '#components/ui/kbd';
@@ -96,7 +100,7 @@ import {
  *
  * Before typing it lists recent documents and pages. While typing, its groups come in a fixed order and an empty group
  * is left out: "Mở chứng từ" (a document numbered exactly as typed), "Trang" (menu pages matched on the device),
- * "Tạo mới", "Chứng từ và danh mục" (`GET /api/search`, from 2 characters and 200 ms after typing stops), "Tìm '…'
+ * "Tạo mới", "Chứng từ và danh mục" (`GET /api/search`, from 2 characters and 150 ms after typing stops), "Tìm '…'
  * trong <danh sách>" (when a list page registered itself with `useRegisterListSearch`), "Xem tất cả kết quả".
  */
 
@@ -123,7 +127,7 @@ const PaletteContext = createContext<PaletteContextValue | null>(null);
 /** Starts searching after this many characters (sidebar.md, "Thời điểm tìm"). */
 export const SEARCH_MIN_LENGTH = 2;
 /** And this long after typing stops. */
-export const SEARCH_DEBOUNCE_MS = 200;
+export const SEARCH_DEBOUNCE_MS = 150;
 /** Each "recent" group shows this many. */
 const RECENT_SHOWN = 5;
 
@@ -281,40 +285,49 @@ export function CommandPaletteProvider({
     <PaletteContext.Provider value={value}>
       {children}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent
-          showCloseButton={false}
-          initialFocus={inputRef}
-          // Dismissed (Esc, outside, "Đóng", or a list search), focus goes back to what had it before the palette
-          // opened: the rail button, the header button, or the field the person was in when they pressed Ctrl+K. After
-          // opening another page it stays with that page, so the old button's tooltip does not sit over it.
-          finalFocus={() =>
-            navigatedRef.current
-              ? false
-              : openerRef.current?.isConnected
-                ? openerRef.current
-                : true
-          }
-          className='flex flex-col gap-0 overflow-hidden p-0 sm:top-[12vh] sm:max-w-2xl sm:translate-y-0 max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:ring-0'
-        >
-          <DialogTitle className='sr-only'>
-            {t('search.palette.title')}
-          </DialogTitle>
-          <DialogDescription className='sr-only'>
-            {t('search.palette.description')}
-          </DialogDescription>
-          <PaletteBody
-            pages={pages}
-            links={links}
-            list={lists.at(-1)}
-            listTone={onScreen?.tone ?? 'slate'}
-            recent={recent}
-            inputRef={inputRef}
-            close={(navigated = false) => {
-              navigatedRef.current = navigated;
-              setOpen(false);
-            }}
+        {/* Application change (.agents/rules/performance.md, browser item 16): `DialogContent`'s parts put together
+            here without its fade and zoom (Esc took 100 ms longer to clear the screen) and without the backdrop's
+            blur, which the graphics card redoes on every frame drawn over it. */}
+        <DialogPortal>
+          <DialogOverlay
+            forceRender
+            className='duration-0 supports-backdrop-filter:backdrop-blur-none data-closed:animate-none data-open:animate-none'
           />
-        </DialogContent>
+          <DialogPrimitive.Popup
+            data-slot='dialog-content'
+            initialFocus={inputRef}
+            // Dismissed (Esc, outside, "Đóng", or a list search), focus goes back to what had it before the palette
+            // opened: the rail button, the header button, or the field the person was in when they pressed Ctrl+K. After
+            // opening another page it stays with that page, so the old button's tooltip does not sit over it.
+            finalFocus={() =>
+              navigatedRef.current
+                ? false
+                : openerRef.current?.isConnected
+                  ? openerRef.current
+                  : true
+            }
+            className='fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 outline-none sm:top-[12vh] sm:max-w-2xl sm:translate-y-0 max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-none max-sm:ring-0'
+          >
+            <DialogTitle className='sr-only'>
+              {t('search.palette.title')}
+            </DialogTitle>
+            <DialogDescription className='sr-only'>
+              {t('search.palette.description')}
+            </DialogDescription>
+            <PaletteBody
+              pages={pages}
+              links={links}
+              list={lists.at(-1)}
+              listTone={onScreen?.tone ?? 'slate'}
+              recent={recent}
+              inputRef={inputRef}
+              close={(navigated = false) => {
+                navigatedRef.current = navigated;
+                setOpen(false);
+              }}
+            />
+          </DialogPrimitive.Popup>
+        </DialogPortal>
       </Dialog>
     </PaletteContext.Provider>
   );
@@ -333,13 +346,16 @@ type RemoteState =
   | { readonly q: string; readonly status: 'done'; readonly data: SearchResult }
   | { readonly q: string; readonly status: 'error' };
 
-/** `GET /api/search` for `q`, 200 ms after it last changed; nothing under two characters. */
+/** `GET /api/search` for `q`, 150 ms after it last changed; nothing under two characters. */
 function useGlobalSearch(q: string): {
   readonly state: RemoteState | undefined;
+  /** The last answer received, for other text: what the documents group keeps showing while the next is on its way. */
+  readonly previous: SearchResult | undefined;
   readonly retry: () => void;
 } {
   const api = useApiClient();
   const [state, setState] = useState<RemoteState>();
+  const [previous, setPrevious] = useState<SearchResult>();
   const [attempt, setAttempt] = useState(0);
   const active = q.length >= SEARCH_MIN_LENGTH;
   useEffect(() => {
@@ -355,8 +371,9 @@ function useGlobalSearch(q: string): {
         })
         .then(
           ({ data }) => {
-            if (!controller.signal.aborted)
-              setState({ q, status: 'done', data });
+            if (controller.signal.aborted) return;
+            setState({ q, status: 'done', data });
+            setPrevious(data);
           },
           () => {
             if (!controller.signal.aborted) setState({ q, status: 'error' });
@@ -368,28 +385,24 @@ function useGlobalSearch(q: string): {
       controller.abort();
     };
   }, [api, q, active, attempt]);
-  // A result belongs to the text it was asked for; while the next one is on its way the group shows its waiting row.
+  // A result belongs to the text it was asked for.
   const current: RemoteState | undefined = !active
     ? undefined
     : state?.q === q
       ? state
       : { q, status: 'loading' };
-  return { state: current, retry: () => setAttempt((value) => value + 1) };
+  return {
+    state: current,
+    previous: current?.status === 'loading' ? previous : undefined,
+    retry: () => setAttempt((value) => value + 1),
+  };
 }
 
 function isDocumentStatus(value: unknown): value is DocumentStatus {
   return DOCUMENT_STATUSES.includes(value as DocumentStatus);
 }
 
-function PaletteBody({
-  pages,
-  links,
-  list,
-  listTone,
-  recent,
-  inputRef,
-  close,
-}: {
+interface PaletteProps {
   readonly inputRef: RefObject<HTMLInputElement | null>;
   readonly pages: readonly PalettePage[];
   readonly links: DocumentLinks;
@@ -399,21 +412,126 @@ function PaletteBody({
   readonly recent: ReturnType<typeof useRecentItems>;
   /** `navigated`: the palette closes because it opened another page. */
   readonly close: (navigated?: boolean) => void;
-}): ReactElement {
+}
+
+/**
+ * The field and the frame around the results. What is typed is drawn first and the list right after it
+ * (`useDeferredValue` with a memoised list), so a key never waits for the rows; opening draws the field before the
+ * list for the same reason.
+ */
+function PaletteBody(props: PaletteProps): ReactElement {
+  const { inputRef, close } = props;
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const here = useLocation();
   const [text, setText] = useState('');
   const [composing, setComposing] = useState(false);
   // An IME's unfinished syllable is not searched: the query waits for the composed text.
   const [settled, setSettled] = useState('');
   if (!composing && settled !== text) setSettled(text);
-  const q = settled.trim();
+  const typed = settled.trim();
+  const q = useDeferredValue(typed);
+  const listed = useDeferredValue(true, false);
+
+  return (
+    <Command
+      shouldFilter={false}
+      loop
+      // cmdk names its input with this label (its own `aria-labelledby`).
+      label={t('search.palette.inputLabel')}
+      className='min-h-0 flex-1 rounded-none! bg-popover p-0'
+    >
+      <div className='flex h-14 shrink-0 items-center gap-3 border-b border-border px-4'>
+        <SearchIcon aria-hidden className='size-5 shrink-0 text-primary' />
+        <CommandPrimitive.Input
+          ref={inputRef}
+          // Focused as it mounts, not a frame later when the dialog moves focus, so keys typed straight after Ctrl+K
+          // land in the field (measured: the first key was lost about one time in three without it).
+          autoFocus
+          value={text}
+          onValueChange={setText}
+          onCompositionStart={() => setComposing(true)}
+          onCompositionEnd={(event) => {
+            setComposing(false);
+            setText(event.currentTarget.value);
+          }}
+          // Enter before the list has caught up with the text would open a row of the text before: it does nothing.
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && typed !== q) event.preventDefault();
+          }}
+          placeholder={t('search.palette.placeholder')}
+          className='h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground'
+        />
+        <Kbd className='hidden sm:inline-flex'>Esc</Kbd>
+        <Button
+          variant='ghost'
+          size='sm'
+          className='-mr-2 sm:hidden'
+          onClick={() => close()}
+        >
+          {t('search.palette.close')}
+        </Button>
+      </div>
+      <CommandList
+        label={t('listToolbar.add.suggestions')}
+        className='max-h-none min-h-0 flex-1 p-2 sm:max-h-[min(30rem,60dvh)]'
+      >
+        {listed ? <PaletteResults {...props} q={q} /> : null}
+      </CommandList>
+      <div
+        aria-hidden
+        className='hidden h-10 shrink-0 items-center gap-5 border-t border-border px-4 text-xs text-muted-foreground sm:flex'
+      >
+        <span className='flex items-center gap-1.5'>
+          <Kbd>↑</Kbd>
+          <Kbd>↓</Kbd>
+          {t('search.palette.keyMove')}
+        </span>
+        <span className='flex items-center gap-1.5'>
+          <Kbd>Enter</Kbd>
+          {t('search.palette.keyOpen')}
+        </span>
+        <span className='flex items-center gap-1.5'>
+          <Kbd>Esc</Kbd>
+          {t('search.palette.keyClose')}
+        </span>
+      </div>
+    </Command>
+  );
+}
+
+const PaletteResults = memo(function PaletteResults({
+  q,
+  pages,
+  links,
+  list,
+  listTone,
+  recent,
+  inputRef,
+  close,
+}: PaletteProps & { readonly q: string }): ReactElement {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  const here = useLocation();
   const remote = useGlobalSearch(q);
+  // New text puts the selection on the first row. cmdk does that as the text changes, which is now before these rows
+  // are drawn, so it is asked again once they are (Home is its key for the first row).
+  const shownFor = useRef(q);
+  useEffect(() => {
+    if (shownFor.current === q) return;
+    shownFor.current = q;
+    inputRef.current?.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Home',
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  }, [q, inputRef]);
   // "Cài đặt": the settings of the modules that registered a catalogue, for the pages the viewer may open. Built from the
-  // language at hand, searched in the browser like the pages.
-  const settingsHits = useMemo(() => {
-    if (q.length < 2) return [];
+  // language at hand once, when a search first needs it (not again on every key), and searched in the browser like the
+  // pages.
+  const searching = q.length >= 2;
+  const settingsEntries = useMemo(() => {
+    if (!searching) return [];
     // A module appears in the menu once, at its first tab, and the tabs behind it share its access: a setting is offered
     // when its path is that page or lies in the same folder.
     const folders = pages.map((page) => page.path.replace(/\/[^/]+$/, '/'));
@@ -425,15 +543,28 @@ function PaletteBody({
         const path = source.pathOf(entry);
         if (canOpen(path)) entries.push({ entry, path });
       }
+    return entries;
+  }, [searching, pages, t]);
+  const settingsHits = useMemo(() => {
+    if (!settingsEntries.length) return [];
     const found = new Set(
       searchSettings(
-        entries.map((item) => item.entry),
+        settingsEntries.map((item) => item.entry),
         {},
         q,
       ),
     );
-    return entries.filter((item) => found.has(item.entry)).slice(0, 6);
-  }, [q, pages, t]);
+    return settingsEntries.filter((item) => found.has(item.entry)).slice(0, 6);
+  }, [q, settingsEntries]);
+  // "Tạo …", named once for all the keys typed.
+  const createEntries = useMemo(
+    () =>
+      links.creates.map((entry) => ({
+        ...entry,
+        label: t('search.palette.createType', { title: t(entry.title) }),
+      })),
+    [links, t],
+  );
 
   const go = (path: string, fromHere = false) => {
     close(true);
@@ -611,12 +742,9 @@ function PaletteBody({
         </CommandGroup>,
       );
     // 3. Tạo mới
-    const creates = links.creates
-      .map((entry) => ({
-        ...entry,
-        label: t('search.palette.createType', { title: t(entry.title) }),
-      }))
-      .filter((entry) => matchesSearch(entry.label, q));
+    const creates = createEntries.filter((entry) =>
+      matchesSearch(entry.label, q),
+    );
     if (creates.length)
       groups.push(
         <CommandGroup key='create' heading={t('search.palette.create')}>
@@ -640,12 +768,20 @@ function PaletteBody({
       const exact = new Set(
         (data?.exact ?? []).map((item) => `${item.type}:${item.id}`),
       );
-      const rows = data
+      // While the next answer is on its way, the rows of the last one that still match stay on screen, so the list
+      // neither blanks nor jumps between keys.
+      const shown = data ?? remote.previous;
+      const rows = shown
         ? bestDocuments(
-            data.groups.map((group) => ({
+            shown.groups.map((group) => ({
               ...group,
-              items: group.items.filter(
-                (item) => !exact.has(`${group.type}:${item.id}`),
+              items: group.items.filter((item) =>
+                data
+                  ? !exact.has(`${group.type}:${item.id}`)
+                  : matchesSearch(
+                      `${item.number ?? ''} ${item.label ?? ''}`,
+                      q,
+                    ),
               ),
             })),
           )
@@ -661,7 +797,12 @@ function PaletteBody({
       )
         groups.push(
           <CommandGroup key='documents' heading={t('search.palette.documents')}>
-            {state?.status === 'loading' ? (
+            {state?.status === 'loading' && rows.length ? (
+              <span role='status' className='sr-only'>
+                {t('search.palette.searching')}
+              </span>
+            ) : null}
+            {state?.status === 'loading' && !rows.length ? (
               <div
                 role='status'
                 className='flex items-center gap-3 px-2 py-2 text-sm text-muted-foreground'
@@ -783,73 +924,19 @@ function PaletteBody({
       ? t('search.palette.noResults', { q })
       : undefined;
 
+  const message = nothingYet ?? tooShort ?? searchedNothing;
+
   return (
-    <Command
-      shouldFilter={false}
-      loop
-      // cmdk names its input with this label (its own `aria-labelledby`).
-      label={t('search.palette.inputLabel')}
-      className='min-h-0 flex-1 rounded-none! bg-popover p-0'
-    >
-      <div className='flex h-14 shrink-0 items-center gap-3 border-b border-border px-4'>
-        <SearchIcon aria-hidden className='size-5 shrink-0 text-primary' />
-        <CommandPrimitive.Input
-          ref={inputRef}
-          // Focused as it mounts, not a frame later when the dialog moves focus, so keys typed straight after Ctrl+K
-          // land in the field (measured: the first key was lost about one time in three without it).
-          autoFocus
-          value={text}
-          onValueChange={setText}
-          onCompositionStart={() => setComposing(true)}
-          onCompositionEnd={(event) => {
-            setComposing(false);
-            setText(event.currentTarget.value);
-          }}
-          placeholder={t('search.palette.placeholder')}
-          className='h-full min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground'
-        />
-        <Kbd className='hidden sm:inline-flex'>Esc</Kbd>
-        <Button
-          variant='ghost'
-          size='sm'
-          className='-mr-2 sm:hidden'
-          onClick={() => close()}
-        >
-          {t('search.palette.close')}
-        </Button>
-      </div>
-      <CommandList
-        label={t('listToolbar.add.suggestions')}
-        className='max-h-none min-h-0 flex-1 p-2 sm:max-h-[min(30rem,60dvh)]'
-      >
-        {groups}
-        {(nothingYet ?? tooShort ?? searchedNothing) ? (
-          <p className='px-3 py-8 text-center text-sm text-muted-foreground'>
-            {nothingYet ?? tooShort ?? searchedNothing}
-          </p>
-        ) : null}
-      </CommandList>
-      <div
-        aria-hidden
-        className='hidden h-10 shrink-0 items-center gap-5 border-t border-border px-4 text-xs text-muted-foreground sm:flex'
-      >
-        <span className='flex items-center gap-1.5'>
-          <Kbd>↑</Kbd>
-          <Kbd>↓</Kbd>
-          {t('search.palette.keyMove')}
-        </span>
-        <span className='flex items-center gap-1.5'>
-          <Kbd>Enter</Kbd>
-          {t('search.palette.keyOpen')}
-        </span>
-        <span className='flex items-center gap-1.5'>
-          <Kbd>Esc</Kbd>
-          {t('search.palette.keyClose')}
-        </span>
-      </div>
-    </Command>
+    <>
+      {groups}
+      {message ? (
+        <p className='px-3 py-8 text-center text-sm text-muted-foreground'>
+          {message}
+        </p>
+      ) : null}
+    </>
   );
-}
+});
 
 /**
  * A row's icon tile takes the identity tone of what the row leads to (visual-language.md, bước 3: "trang theo tông

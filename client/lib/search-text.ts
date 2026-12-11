@@ -4,18 +4,43 @@
  * word of the query must appear somewhere in the text, in any order.
  */
 
+/**
+ * Built once, outside the functions below: the production build turns a `\p{…}` literal into `new RegExp(…)`, and one
+ * inside `foldCharacter` was compiled again for every character, 200 ms of a single keystroke in the command palette
+ * (.agents/rules/performance.md, browser item 16).
+ */
+const MARKS = /\p{Mn}/gu;
+const D_STROKE = /đ/gu;
+/** Folded characters, and folded texts: the same titles are compared on every key. */
+const characters = new Map<string, string>();
+const texts = new Map<string, string>();
+const TEXTS_KEPT = 5000;
+
 /** One character without its accents, lower-cased; "đ" becomes "d". May return more than one character ("ß"). */
 function foldCharacter(character: string): string {
-  return character
-    .normalize('NFD')
-    .replace(/\p{Mn}/gu, '')
-    .toLocaleLowerCase('en-US')
-    .replace(/đ/gu, 'd');
+  if (character < '\u0080') return character.toLowerCase();
+  let folded = characters.get(character);
+  if (folded === undefined) {
+    folded = character
+      .normalize('NFD')
+      .replace(MARKS, '')
+      .toLocaleLowerCase('en-US')
+      .replace(D_STROKE, 'd');
+    characters.set(character, folded);
+  }
+  return folded;
 }
 
 /** The text as the matcher compares it. */
 export function foldSearchText(text: string): string {
-  return Array.from(text, foldCharacter).join('');
+  let folded = texts.get(text);
+  if (folded === undefined) {
+    folded = '';
+    for (const character of text) folded += foldCharacter(character);
+    if (texts.size >= TEXTS_KEPT) texts.clear();
+    texts.set(text, folded);
+  }
+  return folded;
 }
 
 /** The query's words, folded; empty when it holds only spaces. */

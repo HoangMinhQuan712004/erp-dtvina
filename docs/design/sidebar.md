@@ -149,7 +149,7 @@ mỗi từ đều phải có, khớp đúng số chứng từ đứng đầu.
   5. **Tìm trong danh sách đang mở:** khi đang ở trang danh sách, có dòng "Tìm '…' trong <tên danh sách>". Dòng này
      điền `q` vào ô tìm của danh sách đó.
   6. **Xem tất cả kết quả:** dòng cuối, mở trang kết quả tìm kiếm.
-- **Thời điểm tìm:** tìm chứng từ khi đã gõ từ 2 ký tự và ngừng gõ 200ms; trang và mục "Tạo …" lọc ngay trên máy.
+- **Thời điểm tìm:** tìm chứng từ khi đã gõ từ 2 ký tự và ngừng gõ 150ms; trang và mục "Tạo …" lọc ngay trên máy.
   Đang tải thì nhóm Chứng từ hiện dòng chờ, các nhóm khác vẫn dùng được.
 - **Bàn phím:** mũi tên lên xuống để chọn, Enter để mở, Esc để đóng. Focus trở về chỗ cũ khi đóng.
 - **Thành phần:** primitive `command` của shadcn/ui, thêm bằng CLI.
