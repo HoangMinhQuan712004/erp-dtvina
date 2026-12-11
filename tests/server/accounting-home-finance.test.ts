@@ -69,7 +69,11 @@ const create = async (
     )
   ).id;
 const approve = (session: Session, type: string, id: string) =>
-  data(session, `/documents/${type}/records/${id}/transitions/submit`, send({}));
+  data(
+    session,
+    `/documents/${type}/records/${id}/transitions/submit`,
+    send({}),
+  );
 
 const CHARTS = [
   {
@@ -104,7 +108,11 @@ for (const spec of CHARTS) {
       await connection.query.deleteFrom(table).allowAllRows().execute();
     await connection.query
       .updateTable('companies')
-      .set({ chartOfAccounts: null, costCenter: null, roundOffCostCenter: null })
+      .set({
+        chartOfAccounts: null,
+        costCenter: null,
+        roundOffCostCenter: null,
+      })
       .where('id', '=', 'main')
       .execute();
     await data(
@@ -175,7 +183,9 @@ for (const spec of CHARTS) {
       await approve(admin, 'journalEntry', id);
     };
     const customer = await create(admin, 'customer', { name: 'Khách A' });
-    const supplier = await create(admin, 'supplier', { name: 'Nhà cung cấp B' });
+    const supplier = await create(admin, 'supplier', {
+      name: 'Nhà cung cấp B',
+    });
     const uom = await create(admin, 'uom', { name: 'Cái thử' });
     const itemGroup = await create(admin, 'itemGroup', { name: 'Nhóm thử' });
     const item = await create(admin, 'item', {
@@ -262,7 +272,10 @@ for (const spec of CHARTS) {
     expect(plain.overdueSales).toEqual({ count: 2, capped: false });
     expect(plain).not.toHaveProperty('overduePurchase');
     // A person with no role gets no document rows, only their own (empty) approvals.
-    const none = await data<Row>(stranger, '/accounting/homeSummary?detail=true');
+    const none = await data<Row>(
+      stranger,
+      '/accounting/homeSummary?detail=true',
+    );
     expect(Object.keys(none).sort()).toEqual(['approvals', 'currency']);
 
     /** Every figure of the home page beside what the reports answer. */
@@ -283,8 +296,10 @@ for (const spec of CHARTS) {
         trial.rows
           .filter((row: { account: string }) => ids.includes(row.account))
           .reduce(
-            (sum: number, row: { closingDebit: number; closingCredit: number }) =>
-              sum + row.closingDebit - row.closingCredit,
+            (
+              sum: number,
+              row: { closingDebit: number; closingCredit: number },
+            ) => sum + row.closingDebit - row.closingCredit,
             0,
           );
       expect(home.cash.accounts).toContain(acc(spec.cash));
@@ -322,8 +337,9 @@ for (const spec of CHARTS) {
         }),
       );
       const series = (name: string) =>
-        profit.chart.datasets.find((item: { name: string }) => item.name === name)
-          .values;
+        profit.chart.datasets.find(
+          (item: { name: string }) => item.name === name,
+        ).values;
       expect(home.months).toHaveLength(12);
       expect(home.months.map((m: { revenue: number }) => m.revenue)).toEqual(
         series('Income').map((value: number | null) => value ?? 0),

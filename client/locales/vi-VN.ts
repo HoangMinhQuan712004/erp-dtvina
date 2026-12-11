@@ -1,3 +1,4 @@
+import homeDashboardWords from './home-daily/vi-VN.js';
 import permissionAdmin from './permission-admin/vi-VN.js';
 import permissionMatrix from './permission-matrix/vi-VN.js';
 import orgChart from './org-chart/vi-VN.js';
@@ -5570,33 +5571,7 @@ const viVN: AppResource = {
       users: 'Thêm người dùng',
     },
   },
-  homeDashboard: {
-    stats: {
-      label: 'Tổng quan',
-      unread: 'Chưa đọc',
-      unreadHint: 'Đang chờ trong hộp thư',
-      unreadNone: 'Đã đọc hết',
-      todo: 'Cần làm',
-      todoHint: 'Yêu cầu đang chờ bạn',
-      todoNone: 'Không có việc chờ bạn',
-      users: 'Người dùng',
-      usersLocked_one: '{{total}} tài khoản đã tắt',
-      usersLocked_other: '{{total}} tài khoản đã tắt',
-      usersNoneLocked: 'Không có tài khoản nào đã tắt',
-      units: 'Đơn vị',
-      unitsWithoutHead_one: '{{total}} đơn vị chưa có trưởng',
-      unitsWithoutHead_other: '{{total}} đơn vị chưa có trưởng',
-      unitsAllHeaded: 'Đơn vị nào cũng có trưởng',
-    },
-    recent: {
-      title: 'Gần đây',
-      pages: 'Trang',
-      documents: 'Chứng từ',
-      emptyTitle: 'Chưa mở gì',
-      emptyDescription:
-        'Trang và chứng từ bạn mở sẽ hiện ở đây để quay lại bằng một lần bấm.',
-    },
-  },
+  homeDashboard: homeDashboardWords,
   // Phase 6l (docs/design/sidebar.md, "Tìm kiếm chung"): bảng lệnh và trang kết quả tìm kiếm.
   // Visual redo A2: the explanations of the Database explorer's empty states.
   databaseExplorer: {

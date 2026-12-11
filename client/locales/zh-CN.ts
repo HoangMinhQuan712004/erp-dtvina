@@ -1,3 +1,4 @@
+import homeDashboardWords from './home-daily/zh-CN.js';
 import permissionAdmin from './permission-admin/zh-CN.js';
 import permissionMatrix from './permission-matrix/zh-CN.js';
 import orgChart from './org-chart/zh-CN.js';
@@ -5272,32 +5273,7 @@ const zhCN: AppResource = {
       users: '添加用户',
     },
   },
-  homeDashboard: {
-    stats: {
-      label: '概览',
-      unread: '未读',
-      unreadHint: '收件箱中等待查看',
-      unreadNone: '已全部读完',
-      todo: '待办',
-      todoHint: '等待你处理的请求',
-      todoNone: '没有等待你处理的事项',
-      users: '用户',
-      usersLocked_one: '{{total}} 个账号已停用',
-      usersLocked_other: '{{total}} 个账号已停用',
-      usersNoneLocked: '没有已停用的账号',
-      units: '单位',
-      unitsWithoutHead_one: '{{total}} 个单位没有负责人',
-      unitsWithoutHead_other: '{{total}} 个单位没有负责人',
-      unitsAllHeaded: '每个单位都有负责人',
-    },
-    recent: {
-      title: '最近',
-      pages: '页面',
-      documents: '单据',
-      emptyTitle: '还没有打开过任何内容',
-      emptyDescription: '你打开过的页面和单据会显示在这里，一键即可返回。',
-    },
-  },
+  homeDashboard: homeDashboardWords,
   // Phase 6l (docs/design/sidebar.md, "Tìm kiếm chung"): the command palette and the search page.
   // Visual redo A2: the explanations of the Database explorer's empty states.
   databaseExplorer: {

@@ -1,3 +1,4 @@
+import homeDashboardWords from './home-daily/en-US.js';
 import permissionAdmin from './permission-admin/en-US.js';
 import permissionMatrix from './permission-matrix/en-US.js';
 import orgChart from './org-chart/en-US.js';
@@ -5675,33 +5676,7 @@ const enUS = {
       users: 'Add a user',
     },
   },
-  homeDashboard: {
-    stats: {
-      label: 'At a glance',
-      unread: 'Unread',
-      unreadHint: 'Waiting in your inbox',
-      unreadNone: 'All caught up',
-      todo: 'To do',
-      todoHint: 'Requests waiting on you',
-      todoNone: 'Nothing waiting on you',
-      users: 'Users',
-      usersLocked_one: '{{total}} disabled account',
-      usersLocked_other: '{{total}} disabled accounts',
-      usersNoneLocked: 'No disabled accounts',
-      units: 'Units',
-      unitsWithoutHead_one: '{{total}} without a head',
-      unitsWithoutHead_other: '{{total}} without a head',
-      unitsAllHeaded: 'Every unit has a head',
-    },
-    recent: {
-      title: 'Recent',
-      pages: 'Pages',
-      documents: 'Documents',
-      emptyTitle: 'Nothing opened yet',
-      emptyDescription:
-        'Pages and documents you open appear here, so you can return to them in one click.',
-    },
-  },
+  homeDashboard: homeDashboardWords,
   // Phase 6l (docs/design/sidebar.md, "Tìm kiếm chung"): the command palette and the search page.
   // Visual redo A2: the explanations of the Database explorer's empty states.
   databaseExplorer: {

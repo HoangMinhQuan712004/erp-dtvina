@@ -154,8 +154,11 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
           value: string[],
         ): DocumentFilterCondition => ({ field, op: 'in', value });
         const currency = detail
-          ? (await app.container.resolve(accountingReportServiceToken).defaults())
-              .currency
+          ? (
+              await app.container
+                .resolve(accountingReportServiceToken)
+                .defaults()
+            ).currency
           : '';
         /** What a row says under its name, in the home page's answer. */
         type Extra = { amount: HomeAmountType; field: string } | 'oldest';
@@ -208,7 +211,10 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
             };
           } catch (error) {
             // No right to view the type: its figure is not in the answer. Anything else is a failure.
-            if (error instanceof DocumentError && error.reason === 'ACTION_DENIED')
+            if (
+              error instanceof DocumentError &&
+              error.reason === 'ACTION_DENIED'
+            )
               return undefined;
             throw error;
           }
