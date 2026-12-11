@@ -241,6 +241,7 @@ describe('System settings navigation', () => {
         [
           ['backgroundJobs', '/settings/background-jobs'],
           ['databaseExplorer', '/settings/database-explorer'],
+          ['systemStatus', '/settings/system-status'],
         ],
       ],
     ]);
@@ -282,11 +283,15 @@ it('places database browsing among the technical pages and hides its card when a
     [
       ['backgroundJobs', '/settings/background-jobs'],
       ['databaseExplorer', '/settings/database-explorer'],
+      ['systemStatus', '/settings/system-status'],
     ],
   ]);
   expect(technical(new Set([routeKey(page)]))).toEqual([
     'systemSettings.other',
-    [['backgroundJobs', '/settings/background-jobs']],
+    [
+      ['backgroundJobs', '/settings/background-jobs'],
+      ['systemStatus', '/settings/system-status'],
+    ],
   ]);
 });
 
@@ -345,6 +350,7 @@ describe('the four groups of System settings', () => {
           'fileStorage',
           'databaseExplorer',
           'plugins',
+          'systemStatus',
         ],
       ],
     ]);

@@ -57,6 +57,7 @@ import * as printWords from './print/vi-VN.js';
 import { moduleMap } from './module-map/vi-VN.js';
 import { ownPages, pageTabs } from './cai-dat-gon/vi-VN.js';
 import notificationSettings from './notification-settings/vi-VN.js';
+import systemStatus from './system-status/vi-VN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/vi-VN.js';
 import inboxViVN from '../extensions/nocobase-inbox/locales/vi-VN.js';
 import type { AppResource } from './en-US.js';
@@ -2548,6 +2549,8 @@ const viVN: AppResource = {
   orgChart,
   // System settings › Thông báo (docs/design/notification-settings.md).
   notificationSettings,
+  // Cài đặt hệ thống › Tình trạng hệ thống (docs/design/cai-dat-gon.md, mục 5).
+  systemStatus,
   org: {
     title: 'Tổ chức',
     description: 'Cây đơn vị, trưởng, phó và thành viên của từng đơn vị',

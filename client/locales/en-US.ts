@@ -57,6 +57,7 @@ import * as printWords from './print/en-US.js';
 import { moduleMap } from './module-map/en-US.js';
 import { ownPages, pageTabs } from './cai-dat-gon/en-US.js';
 import notificationSettings from './notification-settings/en-US.js';
+import systemStatus from './system-status/en-US.js';
 import inboxEnUS from '../extensions/nocobase-inbox/locales/en-US.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
@@ -2628,6 +2629,8 @@ const enUS = {
   orgChart,
   // System settings › Thông báo (docs/design/notification-settings.md).
   notificationSettings,
+  // Cài đặt hệ thống › Tình trạng hệ thống (docs/design/cai-dat-gon.md, mục 5).
+  systemStatus,
   org: {
     title: 'Organization',
     description: "The unit tree with each unit's head, deputies and members",

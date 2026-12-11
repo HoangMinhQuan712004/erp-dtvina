@@ -27,6 +27,7 @@ const notificationSettings = {
     assignment: 'Phân việc',
     record: 'Bình luận',
     excel: 'Nhập và xuất Excel',
+    system: 'Hệ thống',
   },
   provider: {
     inApp: 'Hộp thư trong ứng dụng',

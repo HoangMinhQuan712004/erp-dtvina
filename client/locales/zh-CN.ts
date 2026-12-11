@@ -57,6 +57,7 @@ import * as printWords from './print/zh-CN.js';
 import { moduleMap } from './module-map/zh-CN.js';
 import { ownPages, pageTabs } from './cai-dat-gon/zh-CN.js';
 import notificationSettings from './notification-settings/zh-CN.js';
+import systemStatus from './system-status/zh-CN.js';
 import inboxZhCN from '../extensions/nocobase-inbox/locales/zh-CN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-CN.js';
 import type { AppResource } from './en-US.js';
@@ -2362,6 +2363,8 @@ const zhCN: AppResource = {
   orgChart,
   // System settings › Thông báo (docs/design/notification-settings.md).
   notificationSettings,
+  // Cài đặt hệ thống › Tình trạng hệ thống (docs/design/cai-dat-gon.md, mục 5).
+  systemStatus,
   org: {
     title: '组织',
     description: '部门树，以及各部门的负责人、副职和成员',

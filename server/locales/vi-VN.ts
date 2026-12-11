@@ -1,4 +1,6 @@
 import type { AppServerResource } from './en-US.js';
+// Tình trạng hệ thống: the words of its page and of its notices are one file the client shares.
+import systemStatus from '../../client/locales/system-status/vi-VN.js';
 import agentsViOverrides from '../../client/locales/agents-vi.js';
 
 // The words of the accounting notices are one file the client shares, so the two never drift.
@@ -225,6 +227,7 @@ const viVN: AppServerResource = {
     channels: { inbox: 'Hộp thư', push: 'Thông báo đẩy', email: 'Email' },
   },
   accounting: { notices: accountingNotices },
+  systemStatus,
   accountingReports: {
     columns: {
       referenceNo: 'Số tham chiếu',

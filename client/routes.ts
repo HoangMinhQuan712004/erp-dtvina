@@ -10,6 +10,7 @@ import generalSettingsRoutes from './pages/settings/general/routes.js';
 import excelRoutes, { excelSettingsRoutes } from './pages/excel/routes.js';
 import printRoutes from './pages/print/routes.js';
 import backgroundJobsRoutes from './pages/settings/background-jobs/routes.js';
+import systemStatusRoutes from './pages/settings/system-status/routes.js';
 import { readAppClientRuntimeConfig } from '@nocobase/app-client/runtime';
 import notificationRoutes from './pages/settings/notifications/routes.js';
 import { Home } from 'lucide-react';
@@ -163,6 +164,8 @@ export function createApplicationRoutes(
     printRoutes,
     // Application change: System settings → Việc nền, the Redis jobs backend (docs/design/redis-plugins.md).
     backgroundJobsRoutes,
+    // Application change: System settings → Tình trạng hệ thống (docs/design/cai-dat-gon.md, mục 5).
+    systemStatusRoutes,
     // Application change: System settings → Kế toán, the company, Accounts Settings and the chart loader
     // (.agents/rules/accounting.md).
     accountingSettingsRoutes,

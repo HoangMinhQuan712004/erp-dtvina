@@ -60,6 +60,7 @@ import { tableSettingsRoutes } from './table-settings.js';
 import { userAdminRoutes } from './user-admin.js';
 import { usersListRoutes } from './users-list.js';
 import { backgroundJobsRoutes } from './background-jobs.js';
+import { systemStatusRoutes } from './system-status.js';
 
 const routes: readonly AppRouteContribution<Application>[] = [
   dimensionSyncRoutes,
@@ -85,6 +86,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   userAdminRoutes,
   codeRoutes,
   backgroundJobsRoutes,
+  systemStatusRoutes,
   notificationSettingsRoutes,
   accountingRoutes,
   erpSettingsRoutes,

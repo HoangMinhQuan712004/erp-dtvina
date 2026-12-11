@@ -1,4 +1,6 @@
 import type { LocaleResource } from '@nocobase/i18n';
+// Tình trạng hệ thống: the words of its page and of its notices are one file the client shares.
+import systemStatus from '../../client/locales/system-status/en-US.js';
 
 // The words of the accounting notices (letters, auto repeat) are one file the client shares, so the two never drift.
 import { notices as accountingAer } from '../../client/locales/accounting-aer/en-US.js';
@@ -230,6 +232,7 @@ const enUS = {
     channels: { inbox: 'Inbox', push: 'Push', email: 'Email' },
   },
   accounting: { notices: accountingNotices },
+  systemStatus,
   accountingReports: {
     columns: {
       referenceNo: 'Reference no.',

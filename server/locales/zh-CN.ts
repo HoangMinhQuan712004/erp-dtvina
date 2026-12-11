@@ -1,4 +1,6 @@
 import type { AppServerResource } from './en-US.js';
+// Tình trạng hệ thống: the words of its page and of its notices are one file the client shares.
+import systemStatus from '../../client/locales/system-status/zh-CN.js';
 
 // The words of the accounting notices are one file the client shares, so the two never drift.
 import { notices as accountingAer } from '../../client/locales/accounting-aer/zh-CN.js';
@@ -222,6 +224,7 @@ const zhCN: AppServerResource = {
     channels: { inbox: '收件箱', push: '推送', email: '邮件' },
   },
   accounting: { notices: accountingNotices },
+  systemStatus,
   accountingReports: {
     columns: {
       referenceNo: '参考号',
