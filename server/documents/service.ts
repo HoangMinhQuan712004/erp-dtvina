@@ -4711,6 +4711,8 @@ export class DocumentService {
     );
     if (prior) return prior.data;
     const { values, lines } = await this.copyOf(caller, type, id);
+    for (const [name, field] of Object.entries(type.fields))
+      if (field.noCopy) delete values[name];
     return this.create(
       caller,
       typeKey,

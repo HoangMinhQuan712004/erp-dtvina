@@ -29,6 +29,19 @@ export {
   type PrecisionSettings,
 } from './number-format.ts';
 export { moneyInWords, wholeNumberInWords } from './money-words.ts';
+export {
+  calculateImportTaxes,
+  DEFAULT_IMPORT_VAT_RATE,
+  IMPORT_VAT_RATES,
+  importAmountsToRecompute,
+  importVatRateOfTemplate,
+  type ImportTaxAmount,
+  type ImportTaxChange,
+  type ImportTaxLine,
+  type ImportTaxLineInput,
+  type ImportTaxResult,
+  type ImportTaxTotals,
+} from './import-taxes.ts';
 export { calculateInvoice, getItemTaxMap, VND_PRECISION } from './totals.ts';
 export {
   AccountingCalcError,

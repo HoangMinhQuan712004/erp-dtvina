@@ -20,8 +20,12 @@ import {
  * part (accounting.md, section 12): a line whose item tax template is "không chịu thuế" or "không kê khai, tính nộp" is told from
  * a 0 % line by the template's `vatKind`.
  *
- * Reads: one statement for the invoices of the period, then for each 500 of them one for the lines and one for the tax
- * detail of the lines, so the cost grows with the invoices, not with the ledger.
+ * Imported goods (docs/design/nhap-khau.md, 5) are listed in the period their import VAT was paid: the document number and
+ * date are the payment slip's, the note is the customs declaration, the value is the VAT base of the declaration and the group
+ * the rate of each row. A return of imported goods is not listed.
+ *
+ * Reads: one statement for the invoices of the period (two for purchases: bought at home, imported), then for each 500 of
+ * them one for the lines and one for the tax detail of the lines, so the cost grows with the invoices, not with the ledger.
  */
 export type StatementKind = 'sales' | 'purchase';
 export type RateGroup =
@@ -161,33 +165,53 @@ export async function taxStatement(
   const costIds = filters.costCenters?.length
     ? await costCentersWithChildren(ctx, filters.costCenters)
     : null;
-  const headers = knex(tables.header)
-    .select(
-      'id',
-      'number',
-      tables.party,
-      tables.name,
-      'tax_id',
-      'is_return',
-      'status',
-      'remarks',
-      knex.raw(`${dateOf(ctx, 'posting_date')} as posting_date`),
-      ...(filters.kind === 'purchase'
-        ? ['bill_no', knex.raw(`${dateOf(ctx, 'bill_date')} as bill_date`)]
-        : []),
-    )
-    .where('status', 'approved')
-    .where('is_opening', false)
-    .where('posting_date', '>=', filters.from)
-    .where('posting_date', '<=', filters.to)
-    .orderBy('posting_date')
-    .orderBy('number')
-    .orderBy('id');
-  if (filters.parties?.length)
-    headers.whereIn(tables.party, [...filters.parties]);
-  if (costIds) headers.whereIn('cost_center', costIds);
-  applyDimensionFilters(headers, filters);
-  const invoices = await rowsOf(headers);
+  const purchase = filters.kind === 'purchase';
+  const headersOf = (imports: boolean) => {
+    const dated = imports ? 'import_vat_paid_date' : 'posting_date';
+    const query = knex(tables.header)
+      .select(
+        'id',
+        'number',
+        tables.party,
+        tables.name,
+        'tax_id',
+        'is_return',
+        'status',
+        'remarks',
+        knex.raw(`${dateOf(ctx, dated)} as posting_date`),
+        ...(purchase
+          ? ['bill_no', knex.raw(`${dateOf(ctx, 'bill_date')} as bill_date`)]
+          : []),
+        ...(imports
+          ? ['is_import', 'import_tax_receipt_no', 'customs_declaration_no']
+          : []),
+      )
+      .where('status', 'approved')
+      .where('is_opening', false)
+      .where(dated, '>=', filters.from)
+      .where(dated, '<=', filters.to)
+      .orderBy(dated)
+      .orderBy('number')
+      .orderBy('id');
+    if (purchase) query.where('is_import', imports);
+    if (imports) query.where('is_return', false);
+    if (filters.parties?.length)
+      query.whereIn(tables.party, [...filters.parties]);
+    if (costIds) query.whereIn('cost_center', costIds);
+    applyDimensionFilters(query, filters);
+    return query;
+  };
+  const [domestic, imported] = await Promise.all([
+    rowsOf(headersOf(false)),
+    purchase ? rowsOf(headersOf(true)) : Promise.resolve([]),
+  ]);
+  const invoices = imported.length
+    ? [...domestic, ...imported].sort(
+        (a, b) =>
+          str(a.posting_date).localeCompare(str(b.posting_date)) ||
+          str(a.number).localeCompare(str(b.number)),
+      )
+    : domestic;
   const kinds = new Map<string, string>(
     (await rowsOf(knex('item_tax_templates').select('id', 'vat_kind'))).map(
       (row) => [str(row.id), str(row.vat_kind ?? 'byRate')],
@@ -207,6 +231,17 @@ export async function taxStatement(
           'sort',
           'base_net_amount',
           'item_tax_template',
+          ...(purchase
+            ? [
+                'customs_value',
+                'import_duty_amount',
+                'excise_amount',
+                'environment_tax_amount',
+                'import_vat_rate',
+                'import_vat_amount',
+                'import_vat_deductible',
+              ]
+            : []),
         )
         .whereIn('document_id', ids),
     );
@@ -258,7 +293,28 @@ export async function taxStatement(
         RateGroup,
         { taxable: number; tax: number; rate: number | null }
       >();
+      const isImport = Boolean(invoice.is_import) && invoice.is_import !== '0';
       for (const item of linesOf.get(str(invoice.id)) ?? []) {
+        if (isImport) {
+          const deductible =
+            Boolean(item.import_vat_deductible) &&
+            item.import_vat_deductible !== '0';
+          const vat = sumOf(item.import_vat_amount);
+          if (filters.deductibleOnly && (!deductible || !vat)) continue;
+          const { group, rate } =
+            item.import_vat_rate === null || item.import_vat_rate === undefined
+              ? { group: 'exempt' as RateGroup, rate: null }
+              : groupOf(numberOf(item.import_vat_rate));
+          const part = split.get(group) ?? { taxable: 0, tax: 0, rate };
+          part.taxable +=
+            sumOf(item.customs_value) +
+            sumOf(item.import_duty_amount) +
+            sumOf(item.excise_amount) +
+            sumOf(item.environment_tax_amount);
+          part.tax += vat;
+          split.set(group, part);
+          continue;
+        }
         // The detail names the item by its number in the invoice: `item_row` "1" is the line with `sort` 0 (found in B16 part 2: the
         // list read it as the line's id, so a taxed line showed as 0 %).
         const detail = detailOf.get(
@@ -296,13 +352,19 @@ export async function taxStatement(
           party: text(invoice[tables.party]),
           partyName: text(invoice[tables.name]),
           taxId: text(invoice.tax_id),
-          billNo: text(invoice.bill_no),
-          billDate: text(invoice.bill_date),
+          billNo: isImport
+            ? text(invoice.import_tax_receipt_no)
+            : text(invoice.bill_no),
+          billDate: isImport
+            ? str(invoice.posting_date)
+            : text(invoice.bill_date),
           isReturn: Boolean(invoice.is_return) && invoice.is_return !== '0',
           rate: part.rate,
           taxable: money(part.taxable),
           tax: money(part.tax),
-          note: text(invoice.remarks)?.slice(0, 200) ?? null,
+          note: isImport
+            ? text(invoice.customs_declaration_no)
+            : (text(invoice.remarks)?.slice(0, 200) ?? null),
         });
       }
     }

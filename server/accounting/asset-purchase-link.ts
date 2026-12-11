@@ -1,6 +1,7 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { AccountingError } from './errors.js';
+import { importCostOfRow } from './import-purchase.js';
 import { numberOf, roundTo } from './posting-math.js';
 import { text } from './records.js';
 
@@ -36,12 +37,25 @@ export async function linkCardToPurchaseRow(input: {
   const { tx, invoiceId, itemId, cardId, quantity, netAmount, precision, chosenRow, isSplit } = input;
   const rows = await tx.query
     .selectFrom('purchaseInvoiceItems')
-    .select(['id', 'qty', 'baseNetRate'])
+    .select([
+      'id',
+      'qty',
+      'baseNetRate',
+      'importDutyAmount',
+      'exciseAmount',
+      'environmentTaxAmount',
+      'importVatAmount',
+      'importVatDeductible',
+    ])
     .where('documentId', '=', invoiceId)
     .where('itemCode', '=', itemId)
     .orderBy('sort')
     .orderBy('id')
     .execute<Row>();
+  /** The cost of one unit of a row: its net rate, plus its share of the import taxes that are part of the cost. */
+  const unitCost = (row: Row): number =>
+    numberOf(row.baseNetRate) +
+    (numberOf(row.qty) ? importCostOfRow(row) / numberOf(row.qty) : 0);
   const linked = await tx.query
     .selectFrom('assets')
     .select(['id', 'assetQuantity', 'purchaseInvoiceItem'])
@@ -74,14 +88,14 @@ export async function linkCardToPurchaseRow(input: {
     const named = room.find((row) => String(row.id) === chosenRow);
     if (named) return named;
     const priced = room.find((row) =>
-      same(numberOf(row.baseNetRate) * quantity, netAmount),
+      same(unitCost(row) * quantity, netAmount),
     );
     if (priced) return priced;
     return room.length === 1 ? room[0] : undefined;
   };
   const found = pick();
   if (!found) return { row: null, purchaseAmount: netAmount };
-  const byRate = numberOf(found.baseNetRate) * quantity;
+  const byRate = unitCost(found) * quantity;
   return {
     row: String(found.id),
     purchaseAmount: same(byRate, netAmount) ? netAmount : roundTo(byRate, precision),

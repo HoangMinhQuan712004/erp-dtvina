@@ -62,6 +62,14 @@ export interface CompanyView {
   assetReceivedButNotBilled: string | null;
   disposalGainAccount: string | null;
   disposalLossAccount: string | null;
+  /** Imported goods (docs/design/nhap-khau.md): import duty 3333, excise 3332, environment tax 33381, import VAT 33312, and the
+   * deductible input VAT of goods (1331) and of fixed assets (1332). */
+  importDutyAccount: string | null;
+  importExciseAccount: string | null;
+  importEnvironmentTaxAccount: string | null;
+  importVatAccount: string | null;
+  importVatDeductibleAccount: string | null;
+  importVatAssetAccount: string | null;
   /** B20-1: the cost centre depreciation books to when the card names none (`depreciation_cost_center`). */
   depreciationCostCenter: string | null;
   /** B20-1: kept from company.json `series_for_depreciation_entry`; erp2 numbers a journal by its numbering settings (no effect yet). */

@@ -22,6 +22,7 @@ import type {
   PostingPlan,
 } from './posting-types.js';
 import { withTransaction } from './fx-lines.js';
+import { importTaxPostingLines } from './import-purchase.js';
 import { dimensionCarrier } from './dimension-values.js';
 import { dateText, flag, text } from './records.js';
 import { deferredSideOf, rowBooksDeferred } from './deferred-invoice-rules.js';
@@ -526,6 +527,26 @@ export async function buildInvoiceLines(
   // The order of the two composers: sales taxes then income, purchase expense then taxes.
   if (sales) out.push(...taxLines, ...itemLines);
   else out.push(...itemLines);
+  // Imported goods (docs/design/nhap-khau.md, 4): the taxes of the declaration, owed to the State, not to the supplier. Apart
+  // from the loop above: a free sample has no amount but still has tax.
+  if (!sales && flag(header.isImport) && !isReturn && !flag(header.isOpening))
+    for (const [index, row] of lines.items.entries())
+      out.push(
+        ...(await importTaxPostingLines({
+          tx: context.connection,
+          company,
+          row,
+          index,
+          goodsAccount: bookingAccount(row),
+          shared: {
+            costCenter: text(row.costCenter) ?? centre,
+            voucherDetailNo: text(row.id),
+            financeBook: text(row.financeBook),
+            ...carry(row, 'rowOrHead'),
+            remarks,
+          },
+        })),
+      );
 
   // 6 (sales) / 3 (purchase). Precision lost when the net total is multiplied by the exchange rate: nothing in one currency.
   const loss = money(

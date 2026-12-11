@@ -6,6 +6,7 @@ import { readCategory } from './asset-rules.js';
 import { ASSET } from './asset-types.js';
 import { readCompany } from './company.js';
 import { AccountingError } from './errors.js';
+import { importCostOfRow } from './import-purchase.js';
 import type { InvoicePostingHooks } from './invoice-build.js';
 import { numberOf, precisionOf, roundTo } from './posting-math.js';
 import { flag, text } from './records.js';
@@ -190,9 +191,12 @@ export async function planAssets(
       .where('status', '!=', 'cancelled')
       .execute<Row>();
     const per = grouped ? qty : 1;
-    // valuation_rate x conversion_factor x asset_quantity: the row's net amount over its quantity, for each unit.
+    // valuation_rate x conversion_factor x asset_quantity: the row's net amount over its quantity, for each unit. Imported
+    // goods add the taxes that are part of their cost (docs/design/nhap-khau.md, 6.2).
     const amount = roundTo(
-      qty ? (numberOf(row.baseNetAmount) / qty) * per : 0,
+      qty
+        ? ((numberOf(row.baseNetAmount) + importCostOfRow(row)) / qty) * per
+        : 0,
       precision,
     );
     for (let unit = made.length; unit < wanted; unit += 1) {
