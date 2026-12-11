@@ -27,7 +27,7 @@ Trang Công ty hiện nhồi 12 nhóm, phần lớn là tài khoản kế toán.
 
 Các ô của công ty chuyển sang đây lưu qua `accounting/company`; ô cũ lưu qua API cũ. Một nút Lưu: chỉ gọi API nào có ô đổi; ô nào lưu xong hết dấu đã sửa; API thứ hai bị từ chối thì báo ở đúng ô, ô đã lưu không mất. Hoàn tác trả lại cả hai.
 
-Ô chuyển sang: `creditLimit`, `paymentTerms`, `exceptionBudgetApproverRole`, `reconciliationTakesEffectOn`, `reconcileOnAdvancePaymentDate` (xem mục 5), `autoExchangeRateRevaluation`, `autoErrFrequency`, `submitErrJv`, `defaultFinanceBook`.
+Ô chuyển sang: `creditLimit`, `paymentTerms`, `exceptionBudgetApproverRole`, `autoExchangeRateRevaluation`, `autoErrFrequency`, `submitErrJv`, `defaultFinanceBook`.
 
 ## 4. Bán hàng, mua hàng
 

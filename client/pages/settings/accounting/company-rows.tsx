@@ -37,12 +37,6 @@ import { useHasChoices, useOptionLookup } from './use-has-choices.js';
 type Form = ReturnType<typeof useAccountingForm>;
 type Lookup = ReadonlyMap<string, CatalogOption>;
 
-const RECONCILIATION = [
-  'advancePaymentDate',
-  'oldestOfInvoiceOrAdvance',
-  'reconciliationDate',
-] as const;
-
 const FREQUENCIES = ['daily', 'weekly', 'monthly'] as const;
 
 /** The logo is read as a data URL; the server keeps at most 300 KB of image. */
@@ -639,17 +633,11 @@ export function useCompanyRows(
           onChange={(next) => form.set(name, next)}
         />
       );
-    if (name === 'reconciliationTakesEffectOn' || name === 'autoErrFrequency') {
-      const options =
-        name === 'autoErrFrequency'
-          ? FREQUENCIES.map((option) => ({
-              value: option,
-              label: t(`accounting.company.frequency.${option}`),
-            }))
-          : RECONCILIATION.map((option) => ({
-              value: option,
-              label: t(`accounting.company.reconciliation.${option}`),
-            }));
+    if (name === 'autoErrFrequency') {
+      const options = FREQUENCIES.map((option) => ({
+        value: option,
+        label: t(`accounting.company.frequency.${option}`),
+      }));
       const was = options.find(
         (option) => option.value === savedText(name),
       )?.label;

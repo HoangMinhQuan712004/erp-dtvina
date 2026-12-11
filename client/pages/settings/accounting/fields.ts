@@ -147,7 +147,6 @@ export const COMPANY_ROWS_IN_SETTINGS: readonly string[] = [
   'creditLimit',
   'paymentTerms',
   'exceptionBudgetApproverRole',
-  'reconciliationTakesEffectOn',
   'autoExchangeRateRevaluation',
   'autoErrFrequency',
   'submitErrJv',
@@ -227,7 +226,6 @@ export const SETTINGS_GROUPS: readonly FieldGroup[] = [
     tone: 'cyan',
     icon: GitCompareArrows,
     rows: [
-      'reconciliationTakesEffectOn',
       'autoReconcilePayments',
       'autoReconciliationJobTrigger',
       'reconciliationQueueSize',

@@ -150,7 +150,7 @@ Một bản ghi `companies`, chia theo người dùng nó. Ô mới của công 
 - Ô không nơi nào đọc (ngày thành lập, số đăng ký, mô tả, tiền tệ báo cáo) và cả nhóm "trả trước vào tài khoản riêng"
   (công tắc, hai tài khoản, ngày đối trừ theo khoản trả trước) không có trên màn; cột và API giữ nguyên. Hai thông tư để
   tiền trả trước ngay trên 131, 331 nên không tài khoản nào hợp với công tắc đó; migration `202612111400` đã tắt nó.
-  `reconciliationTakesEffectOn` vẫn trên màn theo bản thiết kế, nhưng server chỉ đọc nó cho khoản trả ở tài khoản riêng.
+  `reconciliationTakesEffectOn` cũng không lên màn: server chỉ đọc nó cho khoản trả ở tài khoản riêng.
 - Hai sơ đồ điền sẵn 711, 811 và trung tâm chi phí khấu hao (= trung tâm chi phí mặc định) khi nạp; bán và huỷ bỏ tài
   sản cũng lấy trung tâm chi phí mặc định khi ô khấu hao trống. Tài khoản chênh lệch tỷ giá chưa thực hiện nhận cả vốn
   chủ sở hữu (413).
