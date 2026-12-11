@@ -187,9 +187,35 @@ on hot paths", [perf-client.md](../../docs/design/perf-client.md) sections 9 to 
     Opening the Kế toán overview from "Phiếu kế toán" by its menu row, production build, 1440 wide, ms from the press to
     the second frame, medians of 7. New page: diagram drawn 168 at CPU x1 and 698 at x4 (first visit 213 and 915); with
     "Cần chú ý" and "Mới cập nhật" filled 529 and 1125. The page it replaced (staging image 42f66fd8, same script, other
-    data, so only the diagram figure compares): 182 and 788. **Both are over the 100 ms budget**; where the time goes in
-    this route change has not been profiled. Measure: `storage/ui-workflow/tong-quan-moi/dung/do-toc-do.mjs`
-    (`BASE=<app address>`, login from `/root/.config/erp2-e2e.env`).
+    data, so only the diagram figure compares): 182 and 788. Profiled and cut the same day: item 15. Measure:
+    `storage/ui-workflow/tong-quan-moi/dung/do-toc-do.mjs` (`BASE=<app address>`, login from `/root/.config/erp2-e2e.env`).
+
+15. **A route change must not redo work that depends only on the route tree** (2026-12-11, the Kế toán overview). A CPU
+    profile of one click (`Profiler.start` over CDP on the build) showed one long task of 115 to 150 ms, most of it:
+    - React Router's `matchRoutes` compiles a pattern for every registered route on each call, 7 to 11 ms, and one
+      navigation asked about eight times. `matchRouteTree` now remembers the matches per tree and address. Ask through it,
+      never call `matchRoutes` on the app's tree. (React Router's own `<Routes>` still matches twice per navigation.)
+    - `resolveDocumentLinks` walked the tree for each of some sixty types, several times a page (17 ms): the tree is
+      indexed by route name once (`client/lib/document-links.ts`).
+
+    And what the person waits for around it:
+    - **Show the last answer while asking again**: `useListData(path, { remember: true })`, or `recall`/`remember` of
+      `#lib/remembered-answers` for a hand-written read. In memory, per tab, dropped on a 401/403/404 and when another
+      person signs in; for small summaries somebody comes back to, never for a list or form being edited.
+    - **Load a page's module when its link is hovered, touched or focused** (`useLinkPrefetch`, `route-modules.ts`).
+
+    Same script and machine, ms to the second frame, before to after, medians of 7:
+
+    |                                 | CPU x1     | CPU x4      |
+    | ------------------------------- | ---------- | ----------- |
+    | diagram, coming back            | 189 to 102 | 690 to 405  |
+    | side blocks filled, coming back | 528 to 102 | 1047 to 405 |
+    | diagram, first visit            | 235 to 133 | 900 to 549  |
+    | side blocks filled, first visit | 788 to 602 | 1283 to 979 |
+
+    A second run gave 104 and 481 (coming back), 138 and 460 for the first visit at x1: **at the 100 ms budget, not
+    safely under it** (85 to 113 at x1). A first visit's side blocks wait for five reads that the server answers one after
+    another, about 280 ms together (`homeSummary` alone 105 ms). Guard: `tests/client/overview-speed.test.tsx`.
 
 ## Checklist for a new module
 

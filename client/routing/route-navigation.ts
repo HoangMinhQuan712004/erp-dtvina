@@ -316,25 +316,56 @@ export function useRouteNavigation(
   };
 }
 
+/**
+ * Application change (performance.md, browser item 15): the matches of an address are remembered per route tree.
+ * React Router compiles a pattern for every registered route on each call (7 to 11 ms here), and one navigation asks
+ * about eight times (the layout, the breadcrumbs, the command palette, each guarded link).
+ */
 export function matchRouteTree(
   routes: readonly AppClientRegisteredRoute[],
   pathname: string,
 ) {
-  const toMatch = (
-    nodes: readonly AppClientRegisteredRoute[],
-    parentPath = '',
-  ): RouteObject[] =>
-    nodes.map((route) => ({
-      path: relativeRoutePath(route, parentPath),
-      handle: route,
-      children: toMatch(
-        route.children ?? EMPTY_ARRAY,
-        childRouteParentPath(route, parentPath),
-      ),
-    }));
-  return matchRoutes(toMatch(routes), pathname)?.map((match) => ({
+  let cache = MATCHED.get(routes);
+  if (!cache) {
+    cache = { objects: toRouteObjects(routes), matches: new Map() };
+    MATCHED.set(routes, cache);
+  }
+  if (cache.matches.has(pathname)) return cache.matches.get(pathname);
+  const found = matchObjects(cache.objects, pathname);
+  // Record addresses are unbounded; the ones asked about together are few.
+  if (cache.matches.size >= MATCHED_ADDRESSES)
+    cache.matches.delete(cache.matches.keys().next().value!);
+  cache.matches.set(pathname, found);
+  return found;
+}
+
+const MATCHED_ADDRESSES = 50;
+const MATCHED = new WeakMap<
+  readonly AppClientRegisteredRoute[],
+  {
+    readonly objects: RouteObject[];
+    readonly matches: Map<string, ReturnType<typeof matchObjects>>;
+  }
+>();
+
+function matchObjects(objects: RouteObject[], pathname: string) {
+  return matchRoutes(objects, pathname)?.map((match) => ({
     ...match,
     route: match.route.handle as AppClientRegisteredRoute,
+  }));
+}
+
+function toRouteObjects(
+  nodes: readonly AppClientRegisteredRoute[],
+  parentPath = '',
+): RouteObject[] {
+  return nodes.map((route) => ({
+    path: relativeRoutePath(route, parentPath),
+    handle: route,
+    children: toRouteObjects(
+      route.children ?? EMPTY_ARRAY,
+      childRouteParentPath(route, parentPath),
+    ),
   }));
 }
 

@@ -16,6 +16,7 @@ import type { Tone } from '#components/tone';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { useDataChange } from '#hooks/use-data-changes';
+import { recall, remember } from '#lib/remembered-answers';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
 
 import { textOf } from '../catalogs/form-model.js';
@@ -40,6 +41,7 @@ function useRecentVouchers(types: readonly string[]) {
     readonly wanted: string;
     readonly items?: readonly Change[];
   }>();
+  const kept = recall<readonly Change[]>(api, `recent:${wanted}`);
   const scopes = useMemo(
     () => (wanted ? wanted.split(',').map((type) => `documents/${type}`) : []),
     [wanted],
@@ -67,27 +69,27 @@ function useRecentVouchers(types: readonly string[]) {
           answer.status === 'rejected' &&
           (answer.reason as { status?: number } | undefined)?.status !== 403,
       );
-      setResult({
-        wanted,
-        items: broken
-          ? undefined
-          : answers
-              .flatMap((answer) =>
-                answer.status === 'fulfilled' ? answer.value : [],
-              )
-              .sort((a, b) =>
-                textOf(b.record.updatedAt).localeCompare(
-                  textOf(a.record.updatedAt),
-                ),
-              )
-              .slice(0, RECENT),
-      });
+      const items = broken
+        ? undefined
+        : answers
+            .flatMap((answer) =>
+              answer.status === 'fulfilled' ? answer.value : [],
+            )
+            .sort((a, b) =>
+              textOf(b.record.updatedAt).localeCompare(
+                textOf(a.record.updatedAt),
+              ),
+            )
+            .slice(0, RECENT);
+      remember(api, `recent:${wanted}`, items);
+      setResult({ wanted, items });
     });
     return () => controller.abort();
   }, [api, wanted, attempt]);
   const current = result?.wanted === wanted ? result : undefined;
   return {
-    items: current?.items,
+    // Until this visit's answer arrives, the one of the last visit.
+    items: current ? current.items : kept,
     failed: current !== undefined && current.items === undefined,
     retry: () => {
       setResult(undefined);

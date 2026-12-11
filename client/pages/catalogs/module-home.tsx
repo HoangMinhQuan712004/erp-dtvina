@@ -104,7 +104,10 @@ export function ModuleAttention({
     ],
     [],
   );
-  const summary = useListData<Summary>('accounting/homeSummary', { scopes });
+  const summary = useListData<Summary>('accounting/homeSummary', {
+    scopes,
+    remember: true,
+  });
   const format = (count: number, capped: boolean) =>
     `${new Intl.NumberFormat(i18n.language).format(count)}${capped ? '+' : ''}`;
   const rows = (Object.keys(ATTENTION) as SummaryKey[]).flatMap((key) => {

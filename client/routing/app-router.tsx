@@ -11,12 +11,13 @@ import { AppLayout } from '../layouts/app-layout.js';
 import { RouteTreeProvider } from './route-context.js';
 import { withSettingsShell } from './settings-shell.js';
 import { filterRouteTree, matchRouteTree } from './route-navigation.js';
-import { prefetchRouteModules } from './route-modules.js';
+import { prefetchRouteModules, useLinkPrefetch } from './route-modules.js';
 import { renderRouteTree } from './route-tree.js';
 import { StandalonePageLayout } from './standalone-page-layout.js';
 import { SessionPreparation } from './session-preparation.js';
 import { SettingsRedirect } from './settings-redirect.js';
 import { SETTINGS_REDIRECTS } from '#lib/settings-redirects';
+import { forgetAnswers } from '#lib/remembered-answers';
 
 export interface AppRouterProps {
   readonly clientRoutes: readonly AppClientRegisteredRoute[];
@@ -76,6 +77,10 @@ export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
   useEffect(() => {
     if (signedIn) prefetchRouteModules(routeGroups.required, pathname);
   }, [signedIn, pathname, routeGroups]);
+  useLinkPrefetch(routeGroups.required, signedIn);
+  // What pages remembered belongs to the person who was signed in.
+  const userId = session?.user.id;
+  useEffect(() => forgetAnswers, [userId]);
 
   return (
     <Routes>

@@ -26,8 +26,13 @@ export const moduleMap = {
       subscriptionToCash: 'From subscription to cash',
       invoiceToPayment: 'From invoice to payment',
       itemToDocuments: 'Where items are used',
-      assetLife: 'Life of an asset',
+      assetChanges: 'Acquisition and changes',
+      assetUpkeep: 'Monthly work and maintenance',
     },
+  },
+  reportsOnly: {
+    title: 'You can view accounting reports',
+    description: 'The reports are in the “Reports” group of the menu column.',
   },
   descriptions: {
     fixedAssets: 'Asset cards, depreciation, repairs and maintenance.',

@@ -11,8 +11,8 @@ import type { ModuleKey } from './module-map.js';
  * - an invoice creates its payment, payment request and (sales) dunning, and a request its payment
  *   (`invoices/record-drawer.tsx`, `payment-request/fields.tsx`);
  * - a statement import creates bank transactions, which the reconciliation matches with payment entries;
- * - a capitalisation books into an asset card; the card opens its movement, repair, value adjustment, shift allocation
- *   and maintenance, and the maintenance its log;
+ * - a capitalisation books into an asset card; the card opens its movement, repair and value adjustment, and a
+ *   maintenance its log;
  * - an item takes its defaults from its group (`server/accounting/items.ts`, `ITEM_DEFAULT_FIELDS`), carries its unit
  *   and its default warehouse (`server/catalogs/types.ts`, `defaultWarehouse`), fills an invoice line
  *   (`server/accounting/invoice-rules.ts`, `row.uom = item.uom`) and is what an asset card is made of
@@ -113,30 +113,35 @@ export const MODULE_PROCESSES: Partial<
       ],
     },
   ],
+  // Two cards, so the card of an asset fans out three ways and not six (owner 2026-12-11: too tall). The upkeep card
+  // draws only the arrow inside it; the shift allocation and the register stand dashed there.
   fixedAssets: [
     {
-      title: lane('assetLife'),
+      title: lane('assetChanges'),
       nodes: {
-        capitalization: at(0, 2, 'accountingAssetCapitalizations'),
-        asset: at(1, 2, 'accountingAssets'),
+        capitalization: at(0, 1, 'accountingAssetCapitalizations'),
+        asset: at(1, 1, 'accountingAssets'),
         movement: at(2, 0, 'accountingAssetMovements'),
         adjustment: at(2, 1, 'accountingAssetValueAdjustments'),
-        shift: at(2, 2, 'accountingAssetShifts'),
-        repair: at(2, 3, 'accountingAssetRepairs'),
-        register: at(2, 4, 'accountingAssetRegister'),
-        maintenance: at(2, 5, 'accountingAssetMaintenances'),
-        log: at(3, 5, 'accountingMaintenanceLogs'),
+        repair: at(2, 2, 'accountingAssetRepairs'),
       },
       edges: [
         ['capitalization', 'asset'],
         ['asset', 'movement'],
         ['asset', 'adjustment'],
-        ['asset', 'shift'],
         ['asset', 'repair'],
-        ['asset', 'register'],
-        ['asset', 'maintenance'],
-        ['maintenance', 'log'],
       ],
+    },
+    {
+      title: lane('assetUpkeep'),
+      tone: 'blue',
+      nodes: {
+        maintenance: at(0, 0, 'accountingAssetMaintenances'),
+        log: at(1, 0, 'accountingMaintenanceLogs'),
+        shift: at(2, 0, 'accountingAssetShifts'),
+        register: at(3, 0, 'accountingAssetRegister'),
+      },
+      edges: [['maintenance', 'log']],
     },
   ],
   accounting: [

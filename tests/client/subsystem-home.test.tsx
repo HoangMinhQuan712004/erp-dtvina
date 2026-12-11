@@ -21,8 +21,11 @@ import {
   processRoutes,
 } from '../../client/lib/module-process.js';
 import { moduleByKey, ownedPages } from '../../client/lib/module-map.js';
+import { AccountingHome } from '../../client/pages/accounting/home/index.js';
+import { catalogModule } from '../../client/pages/catalogs/modules.js';
 import { AllReportsPage } from '../../client/pages/subsystem-home/all-reports.js';
 import { SubsystemHomePage } from '../../client/pages/subsystem-home/home.js';
+import { REPORT_CATEGORIES } from '../../client/pages/subsystem-home/report-categories.js';
 import { createApplicationRoutes } from '../../client/routes.js';
 import appRuntime from '../../client/runtime.js';
 import { RouteTreeProvider } from '../../client/routing/route-context.js';
@@ -193,6 +196,52 @@ describe('a subsystem overview', () => {
 
   it('says so when the viewer may open nothing in it', () => {
     renderPage(<SubsystemHomePage />, deny(assetPages));
+    expect(screen.getByText('catalogs.home.noAccessText')).toBeInTheDocument();
+  });
+});
+
+describe('the accounting overview of someone who only reads reports', () => {
+  const reports = new Set(REPORT_CATEGORIES.flatMap(([, names]) => names));
+  const allBut = (open: (name: string) => boolean) =>
+    deny(
+      routes
+        .filter((route) => route.componentLoader && !open(route.name))
+        .map((route) => route.name)
+        .filter((name) => name !== 'accounting'),
+    );
+  const page = () => <AccountingHome module={catalogModule('accounting')} />;
+
+  it('says where the reports are, with one button to all of them and no list', () => {
+    renderPage(
+      page(),
+      allBut((name) => reports.has(name) || name === 'reportsHome'),
+    );
+    expect(
+      screen.getByText('moduleMap.reportsOnly.description'),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    expect(screen.getByRole('link')).toHaveAttribute('href', '/reports');
+    expect(screen.getByRole('link')).toHaveTextContent(
+      'moduleMap.entries.allReports',
+    );
+  });
+
+  it('offers no button to a page they may not open', () => {
+    renderPage(
+      page(),
+      allBut((name) => reports.has(name)),
+    );
+    expect(
+      screen.getByText('moduleMap.reportsOnly.description'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link')).toBeNull();
+  });
+
+  it('says there is no access to someone with nothing at all', () => {
+    renderPage(
+      page(),
+      allBut(() => false),
+    );
     expect(screen.getByText('catalogs.home.noAccessText')).toBeInTheDocument();
   });
 });

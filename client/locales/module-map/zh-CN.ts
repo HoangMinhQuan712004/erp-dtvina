@@ -26,8 +26,13 @@ export const moduleMap = {
       subscriptionToCash: '从订阅到收款',
       invoiceToPayment: '从发票到付款',
       itemToDocuments: '物料的去向',
-      assetLife: '资产生命周期',
+      assetChanges: '资产增加与变动',
+      assetUpkeep: '月度工作与保养',
     },
+  },
+  reportsOnly: {
+    title: '你可以查看会计报表',
+    description: '报表位于菜单栏的“报表”分组中。',
   },
   descriptions: {
     fixedAssets: '资产卡片、折旧、维修和保养。',

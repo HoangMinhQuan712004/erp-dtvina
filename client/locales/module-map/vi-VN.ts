@@ -26,8 +26,13 @@ export const moduleMap = {
       subscriptionToCash: 'Từ thuê bao đến thu tiền',
       invoiceToPayment: 'Từ hoá đơn đến trả tiền',
       itemToDocuments: 'Mặt hàng đi vào chứng từ',
-      assetLife: 'Vòng đời tài sản',
+      assetChanges: 'Ghi tăng và biến động',
+      assetUpkeep: 'Hằng tháng và bảo trì',
     },
+  },
+  reportsOnly: {
+    title: 'Bạn xem được báo cáo kế toán',
+    description: 'Các báo cáo nằm ở nhóm “Báo cáo” trong cột menu.',
   },
   descriptions: {
     fixedAssets: 'Thẻ tài sản, khấu hao, sửa chữa và bảo trì.',

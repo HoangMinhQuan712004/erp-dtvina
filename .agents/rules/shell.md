@@ -189,6 +189,11 @@ off, the column and its group panels being the way to a page. All five draw thei
 `pages/subsystem-home/overview.tsx`: the flows on the left and the other two blocks in a 340px column from 920px of
 content; below that the flows, then the two side by side from 600px; on a phone attention, flows, changes. Kho and Tài
 sản have no "Cần chú ý" figure, so no block. "Mới cập nhật" of Kế toán and Tài sản is `recent-documents.tsx`.
+Someone who may open reports but no step of the flow and no document of "Mới cập nhật" gets, on the Kế toán overview, an
+empty state that says the reports are in the column's "Báo cáo" group, with one button to `/reports`; never a list.
+Tài sản's flow is two cards (changes of an asset; monthly work and maintenance), because six arrows out of one step made
+the page twice as high as the column beside it. The arrows from the asset card to the shift allocation and the register
+are not drawn: those two stand dashed in the second card.
 `/reports` is "Tất cả báo cáo" (`all-reports.tsx`): `?category=` shows one kind, `?module=` says which subsystem it was
 opened from and narrows the party reports to its side. `/funds`, `/tax`, `/budgeting` and `/catalogs` redirect to
 `/accounting`.
