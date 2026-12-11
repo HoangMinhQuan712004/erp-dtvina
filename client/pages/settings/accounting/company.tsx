@@ -88,6 +88,13 @@ export const FILTERS: Readonly<Record<string, AccountFilter>> = {
   // company.js 305 to 306: no filter but a ledger account (the holding account is a balance sheet one by use, not by rule).
   defaultDeferredRevenueAccount: {},
   defaultDeferredExpenseAccount: {},
+  // The taxes of imported goods are owed to the State (333x); the deductible VAT is an asset (133x).
+  importDutyAccount: { rootType: ['liability'] },
+  importExciseAccount: { rootType: ['liability'] },
+  importEnvironmentTaxAccount: { rootType: ['liability'] },
+  importVatAccount: { rootType: ['liability'] },
+  importVatDeductibleAccount: { rootType: ['asset'] },
+  importVatAssetAccount: { rootType: ['asset'] },
   // company.js (asset accounts): the account's use is its kind; the disposal gain is income and the loss an expense (TT99: 711, 811).
   accumulatedDepreciationAccount: { accountType: ['accumulatedDepreciation'] },
   depreciationExpenseAccount: { accountType: ['depreciation'] },

@@ -43,6 +43,7 @@ import * as accountingPeriod from './accounting-period/zh-CN.js';
 import { generalSettings } from './general-settings/zh-CN.js';
 import * as accountingDoc from './accounting-doc/zh-CN.js';
 import * as accountingInvoice from './accounting-invoice/zh-CN.js';
+import * as accountingImport from './accounting-invoice/import-zh-CN.js';
 import * as accountingOpening from './accounting-opening/zh-CN.js';
 import * as accountingPayment from './accounting-payment/zh-CN.js';
 import * as catalogForm from './catalog-form/zh-CN.js';
@@ -786,6 +787,7 @@ const zhCN: AppResource = {
   doc: accountingDoc.messages,
   accountingInvoice: {
     ...accountingInvoice.messages,
+    import: accountingImport.form,
     ...catalogMasters.invoiceMessages,
   },
   accountingOpening: accountingOpening.messages,
@@ -2207,6 +2209,7 @@ const zhCN: AppResource = {
         '请选择立即付款所用的现金或银行科目。',
       ACCOUNTING_PI_PAID_AMOUNT_EXCEEDS: '已付金额不能超过发票合计。',
       ACCOUNTING_PI_WRITE_OFF_ACCOUNT_REQUIRED: '请选择核销科目。',
+      ...accountingImport.errors,
       ACCOUNTING_PI_HOLD_RELEASE_DATE: '解除日期必须晚于今天。',
       ACCOUNTING_PI_HOLD_RETURN: '退货不能被暂挂。',
       ACCOUNTING_PI_HOLD_NOT_APPROVED: '发票批准后才能暂挂。',
@@ -3127,6 +3130,7 @@ const zhCN: AppResource = {
         isPaid: '立即付款',
         isReturn: '退货',
         isImport: '进口货物',
+        ...accountingImport.fields,
         itemCode: '物料',
         itemGroup: '物料组',
         itemName: '物料名称',

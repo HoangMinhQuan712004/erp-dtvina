@@ -2,6 +2,12 @@
 
 export const company = {
   groups: {
+    importTax: {
+      title: 'Taxes on imported goods',
+      short: 'Import taxes',
+      description:
+        'Accounts the customs-stage taxes of an import purchase invoice post to.',
+    },
     deferred: {
       title: 'Deferral over periods',
       short: 'Deferral',
@@ -69,6 +75,12 @@ export const company = {
     },
   },
   labels: {
+    importDutyAccount: 'Import duty account',
+    importExciseAccount: 'Excise tax account',
+    importEnvironmentTaxAccount: 'Environment tax account',
+    importVatAccount: 'Import VAT payable account',
+    importVatDeductibleAccount: 'Deductible VAT account',
+    importVatAssetAccount: 'Deductible VAT account for fixed assets',
     defaultDeferredRevenueAccount: 'Deferred revenue account',
     defaultDeferredExpenseAccount: 'Deferred expense account',
     accumulatedDepreciationAccount: 'Accumulated depreciation account',
@@ -101,6 +113,12 @@ export const company = {
     defaultAdvancePaidAccount: 'Advances paid to suppliers account',
   },
   hints: {
+    importDutyAccount: 'Usually 3333.',
+    importExciseAccount: 'Usually 3332.',
+    importEnvironmentTaxAccount: 'Usually 33381.',
+    importVatAccount: 'Usually 33312.',
+    importVatDeductibleAccount: 'Usually 1331.',
+    importVatAssetAccount: 'Usually 1332.',
     defaultDeferredRevenueAccount:
       'Holds money taken before the service is given, until it is released to revenue.',
     defaultDeferredExpenseAccount:

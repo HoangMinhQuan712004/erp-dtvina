@@ -43,6 +43,7 @@ import * as accountingPeriod from './accounting-period/en-US.js';
 import { generalSettings } from './general-settings/en-US.js';
 import * as accountingDoc from './accounting-doc/en-US.js';
 import * as accountingInvoice from './accounting-invoice/en-US.js';
+import * as accountingImport from './accounting-invoice/import-en-US.js';
 import * as accountingOpening from './accounting-opening/en-US.js';
 import * as accountingPayment from './accounting-payment/en-US.js';
 import * as catalogForm from './catalog-form/en-US.js';
@@ -803,6 +804,7 @@ const enUS = {
   doc: accountingDoc.messages,
   accountingInvoice: {
     ...accountingInvoice.messages,
+    import: accountingImport.form,
     ...catalogMasters.invoiceMessages,
   },
   accountingOpening: accountingOpening.messages,
@@ -2413,6 +2415,7 @@ const enUS = {
       ACCOUNTING_PI_PAID_AMOUNT_EXCEEDS:
         'The amount paid cannot exceed the total of the invoice.',
       ACCOUNTING_PI_WRITE_OFF_ACCOUNT_REQUIRED: 'Choose the write-off account.',
+      ...accountingImport.errors,
       ACCOUNTING_PI_HOLD_RELEASE_DATE: 'The release date must be after today.',
       ACCOUNTING_PI_HOLD_RETURN: 'A return cannot be put on hold.',
       ACCOUNTING_PI_HOLD_NOT_APPROVED:
@@ -3420,6 +3423,7 @@ const enUS = {
         isPaid: 'Paid now',
         isReturn: 'Return',
         isImport: 'Imported goods',
+        ...accountingImport.fields,
         itemCode: 'Item',
         itemGroup: 'Item group',
         itemName: 'Item name',

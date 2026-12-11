@@ -43,6 +43,7 @@ import * as accountingPeriod from './accounting-period/vi-VN.js';
 import { generalSettings } from './general-settings/vi-VN.js';
 import * as accountingDoc from './accounting-doc/vi-VN.js';
 import * as accountingInvoice from './accounting-invoice/vi-VN.js';
+import * as accountingImport from './accounting-invoice/import-vi-VN.js';
 import * as accountingOpening from './accounting-opening/vi-VN.js';
 import * as accountingPayment from './accounting-payment/vi-VN.js';
 import * as catalogForm from './catalog-form/vi-VN.js';
@@ -749,6 +750,7 @@ const viVN: AppResource = {
   doc: accountingDoc.messages,
   accountingInvoice: {
     ...accountingInvoice.messages,
+    import: accountingImport.form,
     ...catalogMasters.invoiceMessages,
   },
   accountingOpening: accountingOpening.messages,
@@ -2347,6 +2349,7 @@ const viVN: AppResource = {
       ACCOUNTING_PI_PAID_AMOUNT_EXCEEDS:
         'Số tiền trả ngay không được vượt tổng hoá đơn.',
       ACCOUNTING_PI_WRITE_OFF_ACCOUNT_REQUIRED: 'Hãy chọn tài khoản xoá nợ.',
+      ...accountingImport.errors,
       ACCOUNTING_PI_HOLD_RELEASE_DATE: 'Ngày hết giữ phải sau hôm nay.',
       ACCOUNTING_PI_HOLD_RETURN: 'Hoá đơn trả hàng không thể bị giữ lại.',
       ACCOUNTING_PI_HOLD_NOT_APPROVED:
@@ -3344,6 +3347,7 @@ const viVN: AppResource = {
         isPaid: 'Trả ngay',
         isReturn: 'Trả hàng',
         isImport: 'Hàng nhập khẩu',
+        ...accountingImport.fields,
         itemCode: 'Mặt hàng',
         itemGroup: 'Nhóm mặt hàng',
         itemName: 'Tên mặt hàng',

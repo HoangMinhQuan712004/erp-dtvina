@@ -98,6 +98,7 @@ export const vatReturn = {
   },
   drill: { open: 'Mở bảng kê hoá đơn của {{code}}' },
   warning: {
+    importUnpaid: '{{count}} hoá đơn nhập khẩu chưa nộp thuế GTGT',
     rate8:
       'Có hàng thuế suất 8%: hãy lập phụ lục giảm thuế ngoài hệ thống. Giá trị vào [32], thuế vào [33] theo thuế thực tính.',
   },

@@ -2,6 +2,11 @@
 
 export const company = {
   groups: {
+    importTax: {
+      title: '进口货物税费',
+      short: '进口税',
+      description: '进口采购发票的进口环节税记入的科目。',
+    },
     deferred: {
       title: '跨期摊销',
       short: '跨期摊销',
@@ -59,6 +64,12 @@ export const company = {
     },
   },
   labels: {
+    importDutyAccount: '关税科目',
+    importExciseAccount: '消费税科目',
+    importEnvironmentTaxAccount: '环境保护税科目',
+    importVatAccount: '应交进口增值税科目',
+    importVatDeductibleAccount: '可抵扣增值税科目',
+    importVatAssetAccount: '固定资产可抵扣增值税科目',
     defaultDeferredRevenueAccount: '递延收入科目',
     defaultDeferredExpenseAccount: '递延费用科目',
     accumulatedDepreciationAccount: '累计折旧科目',
@@ -90,6 +101,12 @@ export const company = {
     defaultAdvancePaidAccount: '预付账款科目',
   },
   hints: {
+    importDutyAccount: '常用科目 3333。',
+    importExciseAccount: '常用科目 3332。',
+    importEnvironmentTaxAccount: '常用科目 33381。',
+    importVatAccount: '常用科目 33312。',
+    importVatDeductibleAccount: '常用科目 1331。',
+    importVatAssetAccount: '常用科目 1332。',
     defaultDeferredRevenueAccount:
       '服务提供前已收的款项，在摊销转入收入前存放于此。',
     defaultDeferredExpenseAccount:

@@ -92,7 +92,15 @@ describe('the fields ERPNext marks allow_on_submit', () => {
         },
       },
       purchaseInvoice: {
-        head: ['costCenter', 'cashBankAccount', 'writeOffAccount', 'isOpening', ...CELLS],
+        head: [
+          'costCenter',
+          'cashBankAccount',
+          'writeOffAccount',
+          'isOpening',
+          'importVatPaidDate',
+          'importTaxReceiptNo',
+          ...CELLS,
+        ],
         lines: {
           items: ['expenseAccount', 'costCenter', 'serviceStopDate', ...CELLS],
           taxes: ['accountHead', 'costCenter', ...CELLS],

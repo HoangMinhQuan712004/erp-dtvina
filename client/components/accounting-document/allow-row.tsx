@@ -40,7 +40,9 @@ export function AllowRow({
         '[data-slot=allow-empty],[data-slot=allow-value]',
       );
       const inner = box?.firstElementChild as HTMLElement | null | undefined;
-      if (!label || !box || !inner) return setStacked(false);
+      if (!label) return setStacked(false);
+      // The input is open: the row keeps the shape it had, so a long label is not cut while typing.
+      if (!box || !inner) return;
       const LABEL_TRACK = 128;
       const GAP = 8;
       const BOX_PADDING = 24;

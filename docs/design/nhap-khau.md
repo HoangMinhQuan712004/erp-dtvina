@@ -1,6 +1,6 @@
 # Mua hàng nhập khẩu
 
-Trạng thái: đặc tả chờ duyệt, chưa sửa mã (2026-12-11). Hình phác: [nhập liệu](mockups/nhap-khau/lap.html), [sau khi duyệt](mockups/nhap-khau/da-duyet.html). Ảnh 1440 và 390: `storage/ui-workflow/nhap-khau/`.
+Trạng thái: đã duyệt, đã dựng mục 2 đến 6 (2026-12-11); mục 9.1 (tỷ giá phần trả trước) chưa làm. Hình phác: [nhập liệu](mockups/nhap-khau/lap.html), [sau khi duyệt](mockups/nhap-khau/da-duyet.html). Ảnh 1440 và 390: `storage/ui-workflow/nhap-khau/`.
 
 ## 1. Kết luận
 

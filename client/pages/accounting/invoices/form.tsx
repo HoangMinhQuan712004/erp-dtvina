@@ -65,6 +65,13 @@ import {
 } from './kinds.js';
 import { invoiceTotals, shownValue } from './totals.js';
 import { useLinkTitles } from '../line-title.js';
+import { goodsCost, isImportTaxed } from './import-form.js';
+import {
+  CustomsSection,
+  ImportSwitch,
+  ImportTaxSection,
+  StateTaxGroup,
+} from './import-sections.js';
 
 /**
  * The invoice's form on the shared document frame (docs/design/accounting-ui.md "Làm lại 2", "Hoá đơn bán", "Hoá đơn mua"): the
@@ -332,6 +339,8 @@ export function InvoiceForm({
   const [advanceBusy, setAdvanceBusy] = useState(false);
   const [advanceNote, setAdvanceNote] = useState<string>();
   const purchase = kind.key === 'purchase';
+  // Imported goods: the customs declaration and the import taxes (nhap-khau.md 3).
+  const imported = purchase && isImportTaxed(draft.values);
   const itemRows = useMemo(() => draft.lines.items ?? [], [draft.lines.items]);
   const taxRows = draft.lines.taxes ?? [];
   // The tax row's panel is headed by its tax account, also one just picked on a draft (not in the form's refs yet).
@@ -783,6 +792,15 @@ export function InvoiceForm({
         </div>
         <div>{kit.head(purchase ? 'billNo' : 'poNo')}</div>
         <div>{kit.head(purchase ? 'billDate' : 'poDate')}</div>
+        {purchase ? (
+          <div>
+            <ImportSwitch
+              kit={kit}
+              draft={engine.latest}
+              onChange={engine.change}
+            />
+          </div>
+        ) : null}
       </div>
     </div>
   );
@@ -932,8 +950,16 @@ export function InvoiceForm({
         {kit.head('taxesAndCharges')}
         {foreignCode && baseTotal ? (
           <FigureRow
-            label={t('accounting.invoiceFx.baseTotal')}
-            value={`${money(baseTotal)} ${COMPANY_CURRENCY}`}
+            label={t(
+              imported
+                ? 'accountingInvoice.import.baseAmount'
+                : 'accounting.invoiceFx.baseTotal',
+            )}
+            value={
+              imported
+                ? money(baseTotal)
+                : `${money(baseTotal)} ${COMPANY_CURRENCY}`
+            }
           />
         ) : null}
         {totals.lines.map((line) => (
@@ -978,7 +1004,11 @@ export function InvoiceForm({
         <FigureRow
           big
           name='total'
-          label={t(`accountingInvoice.doc.totalHead.${totals.head}`)}
+          label={t(
+            imported
+              ? 'accountingInvoice.import.payable'
+              : `accountingInvoice.doc.totalHead.${totals.head}`,
+          )}
           value={inCurrency(money(totals.total))}
         />
         {totals.outstanding === undefined ? null : (
@@ -998,6 +1028,7 @@ export function InvoiceForm({
           </p>
         ) : null}
       </PropertyGroup>
+      {imported ? <StateTaxGroup draft={draft} /> : null}
     </div>
   );
 
@@ -1485,6 +1516,13 @@ export function InvoiceForm({
         kit.head(item.fieldname, { label: item.label }),
       )}
       {dimensionNames.includes('project') ? kit.head('project') : null}
+      {imported ? (
+        <FigureRow
+          name='goodsCost'
+          label={t('accountingInvoice.import.cost')}
+          value={money(goodsCost(draft))}
+        />
+      ) : null}
       {kit.headSwitch('useCompanyRoundoffCostCenter')}
       {kit.headSwitch('isOpening')}
       {purchase ? (
@@ -1540,7 +1578,6 @@ export function InvoiceForm({
       {against && form === 'return'
         ? kit.headSwitch('updateOutstandingForSelf')
         : null}
-      {purchase ? kit.headSwitch('isImport') : null}
       {/* ERPNext's "Hold Invoice" section (purchase only): the switch, and its date and comment once it is on (`depends_on`). */}
       {purchase ? kit.headSwitch('onHold') : null}
       {purchase && values.onHold === 'true' ? (
@@ -1618,6 +1655,18 @@ export function InvoiceForm({
         lines={
           <>
             {linesSection}
+            {imported ? (
+              <>
+                <CustomsSection kit={kit} />
+                <ImportTaxSection
+                  draft={draft}
+                  kit={kit}
+                  layout={layoutFor(740)}
+                  problems={problems}
+                  cellDeps={[t, language, kind, engine.change, layoutFor(740)]}
+                />
+              </>
+            ) : null}
             {taxFold}
             {paymentsNode ? null : termsFold}
             {paymentsNode ? createPortal(termsFold, paymentsNode) : null}

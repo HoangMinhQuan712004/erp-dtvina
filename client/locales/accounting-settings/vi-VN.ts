@@ -6,6 +6,12 @@
 
 export const company = {
   groups: {
+    importTax: {
+      title: 'Thuế hàng nhập khẩu',
+      short: 'Thuế nhập khẩu',
+      description:
+        'Tài khoản ghi thuế khâu nhập khẩu trên hoá đơn mua hàng nhập khẩu.',
+    },
     deferred: {
       title: 'Phân bổ nhiều kỳ',
       short: 'Phân bổ nhiều kỳ',
@@ -74,6 +80,13 @@ export const company = {
   },
   /** The label of a row: the field's name without the word "mặc định" every row would repeat. */
   labels: {
+    importDutyAccount: 'Tài khoản thuế nhập khẩu',
+    importExciseAccount: 'Tài khoản thuế tiêu thụ đặc biệt',
+    importEnvironmentTaxAccount: 'Tài khoản thuế bảo vệ môi trường',
+    importVatAccount: 'Tài khoản thuế GTGT hàng nhập khẩu phải nộp',
+    importVatDeductibleAccount: 'Tài khoản thuế GTGT được khấu trừ',
+    importVatAssetAccount:
+      'Tài khoản thuế GTGT được khấu trừ của tài sản cố định',
     defaultDeferredRevenueAccount: 'Tài khoản doanh thu chờ phân bổ',
     defaultDeferredExpenseAccount: 'Tài khoản chi phí chờ phân bổ',
     accumulatedDepreciationAccount: 'Tài khoản hao mòn luỹ kế',
@@ -105,6 +118,12 @@ export const company = {
     defaultAdvancePaidAccount: 'Tài khoản trả trước cho người bán',
   },
   hints: {
+    importDutyAccount: 'Số hiệu thường dùng: 3333.',
+    importExciseAccount: 'Số hiệu thường dùng: 3332.',
+    importEnvironmentTaxAccount: 'Số hiệu thường dùng: 33381.',
+    importVatAccount: 'Số hiệu thường dùng: 33312.',
+    importVatDeductibleAccount: 'Số hiệu thường dùng: 1331.',
+    importVatAssetAccount: 'Số hiệu thường dùng: 1332.',
     defaultDeferredRevenueAccount:
       'Giữ tiền đã thu trước cho dịch vụ chưa cung cấp, tới khi được phân bổ vào doanh thu.',
     defaultDeferredExpenseAccount:
