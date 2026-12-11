@@ -3276,7 +3276,7 @@ const enUS = {
     },
     refusals: accountingSettings.refusals,
     search: accountingSettings.search,
-    title: 'Accounting',
+    title: 'Accounting settings',
     description: 'The company, accounting settings and the chart of accounts.',
     saved: 'Saved',
     save: 'Save',

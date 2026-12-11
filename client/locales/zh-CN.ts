@@ -2988,7 +2988,7 @@ const zhCN: AppResource = {
     },
     refusals: accountingSettings.refusals,
     search: accountingSettings.search,
-    title: '会计',
+    title: '会计设置',
     description: '公司、会计设置和科目表。',
     saved: '已保存',
     save: '保存',

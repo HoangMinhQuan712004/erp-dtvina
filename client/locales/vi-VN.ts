@@ -3200,7 +3200,7 @@ const viVN: AppResource = {
     },
     refusals: accountingSettings.refusals,
     search: accountingSettings.search,
-    title: 'Kế toán',
+    title: 'Thiết lập kế toán',
     description: 'Công ty, thiết lập kế toán và sơ đồ tài khoản.',
     saved: 'Đã lưu',
     save: 'Lưu',
