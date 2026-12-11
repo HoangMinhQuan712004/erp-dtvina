@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><title>Khung cụm kỹ thuật</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--line:#e3e6ee;--tx:#18203a;--mut:#667089;--pri:#1d4ed8;--ok:#0f9d58;--okb:#e3f6ec;--warn:#d97706;--warnb:#fff1dc;--bad:#dc2626;--badb:#fde4e4;--off:#6b7280;--offb:#eceef3}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,sans-serif;padding:24px}
+h1{font-size:13px;color:var(--mut);margin:36px 0 8px;font-weight:600}
+.frame{width:1100px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:24px;position:relative;overflow:hidden;min-height:300px}
+h2{margin:0 0 2px;font-size:22px}.sub{color:var(--mut);margin:0 0 16px}
+.banner{display:flex;gap:12px;padding:14px 16px;border-radius:10px;margin:12px 0 16px;align-items:flex-start}
+.banner.warn{background:var(--warnb)}.banner.ok{background:var(--okb)}.banner.bad{background:var(--badb)}
+.banner b{display:block;font-size:15px}
+.btn{display:inline-block;border:1px solid var(--pri);color:var(--pri);border-radius:6px;padding:5px 12px;font-size:13px;background:#fff}
+.btn.fill{background:var(--pri);color:#fff}
+.st{display:inline-block;border-radius:6px;padding:1px 8px;font-size:12px;font-weight:600}
+.st.ok{background:var(--okb);color:var(--ok)}.st.warn{background:var(--warnb);color:var(--warn)}.st.bad{background:var(--badb);color:var(--bad)}.st.off{background:var(--offb);color:var(--off)}
+table{width:100%;border-collapse:collapse;border:1px solid var(--line);border-radius:8px}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);border-right:1px solid var(--line);vertical-align:top}
+th{background:#f3f5fa;font-size:12px;color:var(--mut)}th:last-child,td:last-child{border-right:0}
+td small{display:block;color:var(--mut);font-size:12px}
+.sheet{position:absolute;right:0;top:0;bottom:0;width:420px;background:#fff;border-left:1px solid var(--line);box-shadow:-8px 0 24px #0001;padding:20px}
+.sheet h3{margin:0 0 4px;font-size:17px}.kv{display:grid;grid-template-columns:130px 1fr;gap:8px 12px;margin:14px 0}.kv dt{color:var(--mut)}.kv dd{margin:0}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);margin:12px 0}.tabs span{padding:6px 0}.tabs .on{border-bottom:2px solid var(--pri);font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px 14px}.card b{font-size:20px;display:block}
+.steps li{margin:4px 0}
+.phone{width:390px;border:1px solid var(--line);border-radius:14px;padding:14px;background:#fff;display:inline-block;vertical-align:top;margin-right:16px}
+</style></head><body>
+
+<h1>1. Xác thực (thay trang của plugin bằng trang của ứng dụng, cùng endpoint)</h1>
+<div class="frame">
+ <h2>Đăng nhập và mật khẩu</h2><p class="sub">Ai vào được phần mềm và bằng cách nào. Trang này chỉ để xem; muốn đổi, nhờ người cài đặt.</p>
+ <div class="banner warn"><div><b>Người dùng chưa tự lấy lại mật khẩu được</b>
+ Nút "Quên mật khẩu" đang ẩn vì thiếu 1 trong 3 điều kiện. Trong lúc chờ, bạn đặt lại mật khẩu cho từng người ở <u>Người dùng</u>.
+ <ol class="steps"><li><span class="st bad">Thiếu</span> Cho phép khôi phục mật khẩu (chưa bật)</li><li><span class="st ok">Có</span> Bộ gửi thư</li><li><span class="st ok">Có</span> Địa chỉ công khai của phần mềm</li></ol>
+ <span class="btn">Sao chép lời nhắn gửi người cài đặt</span> <span class="btn">Mở Người dùng</span></div></div>
+ <table><tr><th>Cách đăng nhập</th><th>Trạng thái</th><th>Ý nghĩa</th><th></th></tr>
+ <tr><td><b>Mật khẩu</b></td><td><span class="st ok">Đang bật</span></td><td>Email hoặc tên đăng nhập và mật khẩu</td><td><span class="btn">Chi tiết</span></td></tr>
+ <tr><td><b>Dòng lệnh</b></td><td><span class="st ok">Đang bật</span></td><td>Công cụ dòng lệnh xin đăng nhập, bạn duyệt trên trình duyệt</td><td><span class="btn">Chi tiết</span></td></tr>
+ <tr><td><b>API key</b></td><td><span class="st ok">Đang bật</span></td><td>Phần mềm khác gọi vào ERP không qua trang đăng nhập. <u>Quản lý API key</u></td><td><span class="btn">Chi tiết</span></td></tr>
+ <tr><td><b>Đăng nhập một lần (OIDC)</b></td><td><span class="st off">Chưa dùng</span></td><td>Dùng tài khoản Feishu, Okta, Microsoft…</td><td><span class="btn">Cách bật</span></td></tr></table>
+ <p class="sub" style="margin-top:12px">Dưới bảng: "Mật khẩu và phiên" (độ dài tối thiểu, giữ đăng nhập 7 ngày, đăng ký tự do: tắt) là các dòng đọc, mỗi dòng một câu thường ngày; tên cấu hình và nguồn nằm trong Chi tiết.</p>
+</div>
+
+<h1>2. API key (danh sách và chi tiết thay bằng trang của ứng dụng; trang Tạo giữ của plugin)</h1>
+<div class="frame" style="min-height:420px">
+ <h2>API key <span class="btn fill" style="float:right;font-size:13px">Tạo API key</span></h2><p class="sub">Chìa khoá để phần mềm khác (kế toán ngoài, website, máy chấm công…) đọc hoặc ghi dữ liệu ERP.</p>
+ <div class="banner ok"><div><b>Có 3 khoá đang dùng, không khoá nào sắp hết hạn</b>Khoá "Đồng bộ kho" chưa dùng 40 ngày: nếu không còn cần, hãy thu hồi.</div></div>
+ <table><tr><th>Tên</th><th>Làm được gì</th><th>Trạng thái</th><th>Dùng lần cuối</th><th>Hết hạn</th></tr>
+ <tr><td><b>Đồng bộ kho</b><small>Người phụ trách: Nguyễn Văn A</small></td><td>12 quyền trên 3 đối tượng</td><td><span class="st ok">Đang bật</span></td><td>2 giờ trước</td><td>Còn 120 ngày</td></tr>
+ <tr><td><b>Website bán lẻ</b><small>Người phụ trách: Trần Thị B</small></td><td>Chỉ xem</td><td><span class="st warn">Sắp hết hạn</span></td><td>hôm qua</td><td>Còn 5 ngày</td></tr>
+ <tr><td><b>Máy chấm công</b><small>Người phụ trách: Lê Văn C</small></td><td>2 quyền</td><td><span class="st off">Đã tắt</span></td><td>3 tháng trước</td><td>Còn 200 ngày</td></tr></table>
+ <div class="sheet"><h3>Đồng bộ kho <span class="st ok">Đang bật</span></h3><div class="sub">Ngăn kéo bên phải; đóng bằng Esc hoặc bấm ra ngoài</div>
+  <span class="btn">Đổi giá trị (cấp lại khoá)</span> <span class="btn">Tắt</span> <span class="btn" style="color:var(--bad);border-color:var(--bad)">Thu hồi</span>
+  <dl class="kv"><dt>Khoá</dt><dd>UpeF… (chỉ hiện 4 ký tự đầu)</dd><dt>Người phụ trách</dt><dd>Nguyễn Văn A</dd><dt>Hết hạn</dt><dd>Còn 120 ngày</dd><dt>Dùng lần cuối</dt><dd>2 giờ trước</dd></dl>
+  <div class="tabs"><span class="on">Quyền</span><span>Nhật ký</span></div><small style="color:var(--mut)">Thu hồi: xoá khoá, mọi phần mềm đang dùng nó ngừng chạy, không hoàn tác.</small></div>
+</div>
+
+<h1>3. Tác vụ định kỳ (thay trang plugin bằng trang của ứng dụng; chi tiết mở ngăn kéo)</h1>
+<div class="frame" style="min-height:380px">
+ <h2>Tác vụ định kỳ</h2><p class="sub">Những việc phần mềm tự làm theo giờ. Bạn xem lần chạy cuối ra sao và tạm dừng khi cần.</p>
+ <div class="banner ok"><div><b>Mọi tác vụ chạy tốt</b>Lần chạy cuối của cả 1 tác vụ đều thành công.</div></div>
+ <table><tr><th>Tác vụ</th><th>Chạy khi nào</th><th>Lần chạy gần nhất</th><th>Lần tới</th><th>Bật</th></tr>
+ <tr><td><b>Tắt khoá API không dùng</b></td><td>Hằng ngày lúc 10:00 (giờ Việt Nam)</td><td><span class="st ok">Thành công</span> 10:03 hôm qua</td><td>10:00 hôm nay</td><td>[bật]</td></tr></table>
+</div>
+
+<h1>4. Lưu trữ tệp (thay trang plugin; chỗ trống lấy từ phép kiểm ổ đĩa của Tình trạng hệ thống)</h1>
+<div class="frame" style="min-height:300px">
+ <h2>Lưu trữ tệp</h2><p class="sub">Tệp tải lên (chứng từ, ảnh, Excel) đang được cất ở đâu.</p>
+ <div class="cards"><div class="card"><b>Trên máy chủ</b>Nơi cất tệp hiện tại</div><div class="card"><b>12% còn trống</b>9,7 GB còn lại</div><div class="card"><b>0 tệp</b>Đang lưu</div></div>
+ <table><tr><th>Nơi lưu</th><th>Trạng thái</th><th>Dùng cho</th></tr>
+ <tr><td><b>Ổ trên máy chủ</b> <span class="st ok">Đang dùng</span></td><td><span class="st ok">Kiểm tra lúc 02:30: ghi, đọc, xoá được</span></td><td>1 tính năng</td></tr>
+ <tr><td><b>Kho tương thích S3</b></td><td><span class="st off">Chưa cài đặt</span></td><td>Chưa dùng</td></tr></table>
+</div>
+
+<h1>Điện thoại 390: Tác vụ định kỳ và API key (thẻ thay bảng)</h1>
+<div class="phone"><b style="font-size:18px">API key</b><p class="sub">Chìa khoá cho phần mềm khác</p>
+ <div class="card"><b style="font-size:15px">Đồng bộ kho</b><span class="st ok">Đang bật</span><br><small style="color:var(--mut)">12 quyền, dùng 2 giờ trước, còn 120 ngày</small></div><br>
+ <div class="card"><b style="font-size:15px">Website bán lẻ</b><span class="st warn">Sắp hết hạn</span><br><small style="color:var(--mut)">Chỉ xem, còn 5 ngày</small></div></div>
+<div class="phone"><b style="font-size:18px">Tác vụ định kỳ</b><p class="sub">Việc phần mềm tự làm theo giờ</p>
+ <div class="card"><b style="font-size:15px">Tắt khoá API không dùng</b> [bật]<br><span class="st ok">Thành công</span> 10:03 hôm qua<br><small style="color:var(--mut)">Hằng ngày 10:00, lần tới 10:00 hôm nay</small></div></div>
+</body></html>

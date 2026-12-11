@@ -1,0 +1,469 @@
+Kế toán
+Mua hàng
+Bán hàng
+Kho
+Tài sản
+Cài đặt hệ thống
+Công ty
+Tổ chức
+Người dùng
+Vai trò
+Quy trình duyệt
+Đánh số chứng từ
+In ấn
+Thông báo
+Nhật ký
+AI
+Tình trạng hệ thống
+Cài đặt hệ thống
+Tình trạng hệ thống
+Việc nền
+2
+SA
+Việc nền
+
+Queue, worker và lịch của những việc ứng dụng chạy nền.
+
+Thông tin backend
+Đã nối Redis
+Máy chủ
+127.0.0.1:6479/0
+Không gian tên
+erp2-dev
+Số việc chạy đồng thời
+1
+Số lần thử
+1
+redis
+Cập nhật lúc 02:30:55
+Làm mới
+Queue
+32
+Lọc
+Queue
+	
+Đang chờ
+	
+Đang chạy
+	
+Hẹn giờ
+	
+Hỏng
+	
+Xong
+	
+Worker
+		
+Thao tác
+
+
+@nocobase/app-plugin-agents
+Lịch
+	0	0	4	0	942	1		
+
+@nocobase/app-plugin-scheduler
+Lịch
+	0	0	1	0	3	1		
+
+app.mutation-receipts
+Lịch
+	0	0	1	0	315	1		
+
+erp2.accounting-deferred
+Lịch
+	0	0	1	0	117	1		
+
+erp2.accounting-depreciation
+Lịch
+	0	0	2	0	5	1		
+
+erp2.accounting-financial-runs
+Lịch
+	0	0	2	0	1.000	1		
+
+erp2.accounting-fiscal-year
+Lịch
+	0	0	1	0	11	1		
+
+erp2.accounting-fx-fetch
+Lịch
+	0	0	1	0	1	0		
+
+erp2.accounting-fx-revalue
+Lịch
+	0	0	1	0	119	1		
+
+erp2.accounting-invoice-status
+Lịch
+	0	0	1	0	6	1		
+
+erp2.accounting-pcv
+Lịch
+	0	0	1	0	1.000	1		
+
+erp2.accounting-repost
+Lịch
+	0	0	5	0	1.000	1		
+
+erp2.approval
+Lịch
+	0	0	1	0	1.000	1		
+
+erp2.assignment
+Lịch
+	0	0	1	0	1.000	1		
+
+erp2.audit-outbox
+Lịch
+	0	0	1	0	1.000	1		
+
+erp2.audit-retention
+Lịch
+	0	0	1	0	17	1		
+
+erp2.bank-rules
+Lịch
+	0	0	1	0	151	1		
+
+erp2.excel
+Lịch
+	0	0	1	0	315	1		
+
+erp2.notices
+Lịch
+	0	0	1	0	1.000	1		
+
+erp2.print
+Lịch
+	0	0	1	0	144	1		
+
+erp2.process
+Lịch
+	0	0	1	0	1.000	1		
+
+erp2.submission-queue-clear
+Lịch
+	0	0	1	0	3	1		
+
+erp2.system-status
+Lịch
+	0	0	1	0	7	1		
+
+@nocobase/app-plugin-foundation
+Việc
+	0	0	0	0	0	0		
+
+@nocobase/app-plugin-mail
+Việc
+	0	0	0	0	0	0		
+
+@nocobase/app-plugin-notification
+Việc
+	0	0	0	0	108	1		
+
+erp2.notices
+Việc
+	0	0	0	0	14	1		
+
+erp2.opening-invoices
+Việc
+	0	0	0	0	0	1		
+
+erp2.excel
+Việc
+	0	0	0	0	291	1		
+
+erp2.print
+Việc
+	0	0	0	0	14	1		
+
+erp2.process
+Việc
+	0	0	0	0	116	1		
+
+erp2.submission-queue
+Việc
+	0	0	0	0	62	1		
+Lịch
+32
+Quy tắc
+	
+Lặp lại
+	
+Lần chạy cuối
+	
+Lần chạy tới
+	
+Số lần chạy
+	
+
+
+RunnersSweep
+@nocobase/app-plugin-agents
+	Mỗi 30 giây	
+Xong
+bây giờ
+	bây giờ	891	
+
+SkillBlobsCollect
+@nocobase/app-plugin-agents
+	Mỗi 1 giờ	
+Xong
+42 phút trước
+	sau 16 phút nữa	25	
+
+RunDataPurge
+@nocobase/app-plugin-agents
+	Mỗi 1 giờ	
+Xong
+42 phút trước
+	sau 16 phút nữa	25	
+
+ArchivedConversationPurge
+@nocobase/app-plugin-agents
+	Mỗi 1 ngày	
+Xong
+5 giờ trước
+	sau 13 giờ nữa	5	
+
+e92676239a882bd30eefad721a03b750c17cfe63e8bff45e8d24b0c0ff151483
+@nocobase/app-plugin-scheduler
+	
+0 3 * * *
+UTC
+	
+Xong
+16 giờ trước
+	sau 7 giờ nữa	4	
+
+prune
+app.mutation-receipts
+	Mỗi 1 giờ	
+Xong
+33 phút trước
+	sau 26 phút nữa	316	
+
+book
+erp2.accounting-deferred
+	
+35 * * * *
+Asia/Ho_Chi_Minh
+	
+Xong
+56 phút trước
+	sau 4 phút nữa	118	
+
+maintenance
+erp2.accounting-depreciation
+	
+10 1 * * *
+Asia/Ho_Chi_Minh
+	
+Xong
+8 ngày trước
+	sau 23 giờ nữa	3	
+
+book
+erp2.accounting-depreciation
+	
+20 1 * * *
+Asia/Ho_Chi_Minh
+	
+Xong
+8 ngày trước
+	sau 23 giờ nữa	4	
+
+sweep
+erp2.accounting-financial-runs
+	Mỗi 1 phút	
+Xong
+bây giờ
+	bây giờ	7.606	
+
+purge
+erp2.accounting-financial-runs
+	Mỗi 1 ngày	
+Xong
+5 giờ trước
+	sau 14 giờ nữa	11	
+
+autoCreate
+erp2.accounting-fiscal-year
+	Mỗi 1 ngày	
+Xong
+5 giờ trước
+	sau 19 giờ nữa	12	
+
+fetch
+erp2.accounting-fx-fetch
+	
+5 0 * * *
+Asia/Ho_Chi_Minh
+	
+Xong
+12 ngày trước
+	11 ngày trước	2	
+
+revalue
+erp2.accounting-fx-revalue
+	
+20 * * * *
+Asia/Ho_Chi_Minh
+	
+Xong
+4 giờ trước
+	sau 49 phút nữa	120	
+
+overdue
+erp2.accounting-invoice-status
+	
+15 0 * * *
+Asia/Ho_Chi_Minh
+	
+Xong
+8 ngày trước
+	sau 22 giờ nữa	7	
+
+sweep
+erp2.accounting-pcv
+	Mỗi 1 phút	
+Xong
+bây giờ
+	bây giờ	7.997	
+
+autoReconcile
+erp2.accounting-repost
+	Mỗi 1 phút	
+Xong
+bây giờ
+	bây giờ	7.701	
+
+sweep
+erp2.accounting-repost
+	Mỗi 1 phút	
+Xong
+bây giờ
+	bây giờ	7.772	
+
+autoRepeat
+erp2.accounting-repost
+	Mỗi 1 giờ	
+Xong
+33 phút trước
+	sau 25 phút nữa	152	
+
+autoEmailReport
+erp2.accounting-repost
+	
+0 6 * * *
+Asia/Ho_Chi_Minh
+	
+Xong
+8 ngày trước
+	sau 3 giờ nữa	5	
+
+subscription
+erp2.accounting-repost
+	
+0 0 * * *
+Asia/Ho_Chi_Minh
+	
+Xong
+3 giờ trước
+	sau 21 giờ nữa	32	
+
+approval-sweep
+erp2.approval
+	Mỗi 1 phút	
+Xong
+bây giờ
+	bây giờ	17.283	
+
+assignment-sweep
+erp2.assignment
+	Mỗi 1 phút	
+Xong
+bây giờ
+	bây giờ	17.283	
+
+sweep
+erp2.audit-outbox
+	Mỗi 1 phút	
+Xong
+bây giờ
+	bây giờ	17.324	
+
+purge
+erp2.audit-retention
+	Mỗi 1 ngày	
+Xong
+3 giờ trước
+	sau 20 giờ nữa	18	
+
+evaluate
+erp2.bank-rules
+	Mỗi 1 giờ	
+Xong
+33 phút trước
+	sau 25 phút nữa	152	
+
+sweep
+erp2.excel
+	Mỗi 1 giờ	
+Xong
+33 phút trước
+	sau 26 phút nữa	316	
+
+notice-outbox-sweep
+erp2.notices
+	Mỗi 1 phút	
+Xong
+bây giờ
+	bây giờ	16.054	
+
+sweep
+erp2.print
+	Mỗi 1 giờ	
+Xong
+2 phút trước
+	sau 57 phút nữa	145	
+
+lifecycle-sweep
+erp2.process
+	Mỗi 1 phút	
+Xong
+bây giờ
+	bây giờ	17.284	
+
+clear
+erp2.submission-queue-clear
+	
+30 3 * * *
+Asia/Ho_Chi_Minh
+	
+Xong
+8 ngày trước
+	sau 59 phút nữa	4	
+
+system-status-check
+erp2.system-status
+	Mỗi 10 phút	
+Xong
+2 phút trước
+	sau 6 phút nữa	8	
+Worker
+1
+Tiến trình
+	
+Queue
+	
+Đã nối
+	
+Rảnh
+	
+
+interdata.1795014027:1334990	
+@nocobase/app-plugin-agents
+@nocobase/app-plugin-scheduler
++23
+	1 phút	1 giây	

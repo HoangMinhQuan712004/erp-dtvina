@@ -1,0 +1,59 @@
+Kế toán
+Mua hàng
+Bán hàng
+Kho
+Tài sản
+Cài đặt hệ thống
+Công ty
+Tổ chức
+Người dùng
+Vai trò
+Quy trình duyệt
+Đánh số chứng từ
+In ấn
+Thông báo
+Nhật ký
+AI
+Tình trạng hệ thống
+Cài đặt hệ thống
+Tình trạng hệ thống
+Tác vụ định kỳ
+2
+SA
+Tác vụ định kỳ
+
+Các tác vụ do plugin và ứng dụng định nghĩa trong mã và chạy theo lịch. Xem khi nào chúng chạy và mỗi lần chạy kết thúc ra sao, đồng thời tạm dừng hoặc tiếp tục chúng. Quy tắc nằm trong mã; trang này không thể tạo hoặc thay đổi chúng.
+
+Tác vụ
+1
+Lần chạy
+Cấu hình
+1
+Tác vụ định kỳ
+1
+Đang hoạt động
+0
+Cần chú ý
+10:00
+Lần chạy tiếp theo · Disable idle API keys
+Tất cả 1
+Đang hoạt động 1
+Tác vụ	Quy tắc	Lần chạy tiếp theo	Lần chạy gần nhất	Tổng cộng	Trạng thái	Bật
+
+Disable idle API keys
+api-keys.idle
+	
+Hằng ngày lúc 03:00
+0 3 * * * · UTC
+	10:00	10:03 11 thg 12
+Thành công
+	Đã chạy 2 · thành công 2	
+Đang hoạt động	
+·
+“Đang hoạt động” chỉ có nghĩa là tác vụ đã được bật và đích của nó tồn tại; kết quả của mỗi lần chạy cho biết công việc có thành công hay không. Tổng cộng tính mọi lần kích hoạt, kể cả thất bại và bỏ qua.
+·
+Tạm dừng chỉ ảnh hưởng đến các lần chạy sau. Cập nhật mã và triển khai lại vẫn giữ nguyên công tắc.
+·
+“Đã gỡ khỏi mã”: sau scheduler sync --finalize, các lịch không còn trong mã được đánh dấu như vậy; lịch sử của chúng được giữ và không chạy lại được.
+·
+Các tác vụ nền nội bộ, như gửi lại thông báo, đồng bộ thư, lập chỉ mục tri thức và dọn dẹp lần chạy của agent, không được liệt kê ở đây; plugin của chúng quản lý chúng.

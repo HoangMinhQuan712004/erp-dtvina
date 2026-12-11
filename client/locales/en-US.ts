@@ -17,6 +17,7 @@ import * as accountingB13Ui from './accounting-b13-ui/en-US.js';
 import { todo as todoWords } from './todo/en-US.js';
 import { inboxPage as inboxPageWords } from './inbox-page/en-US.js';
 import * as accountingAer from './accounting-aer/en-US.js';
+import technicalScreens from './technical/en-US.js';
 import * as submissionQueue from './submission-queue/en-US.js';
 import * as accountingB14 from './accounting-b14/en-US.js';
 import * as accountingB14Ui from './accounting-b14-ui/en-US.js';
@@ -6937,6 +6938,8 @@ const enUS = {
   },
   // System settings › Background jobs (docs/design/redis-plugins.md): the Redis jobs backend's queues, workers,
   // schedules and failed jobs. Jargon stays in English in every language (queue, worker, backend, Redis).
+  // Technical System settings screens (docs/design/lam-lai-ky-thuat.md).
+  technical: technicalScreens,
   backgroundJobs: {
     title: 'Background jobs',
     description:

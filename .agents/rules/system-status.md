@@ -43,3 +43,7 @@ Trang chưa được xếp vào `settings-arrangement` (phiên khác phụ trác
 ## Kiểm thử
 
 `tests/server/system-status.test.ts` (mức từng phép, 401/403, cảnh báo sau 2 lần và chỉ một lần, báo lại khi hồi phục, hai tiến trình không báo đôi), `tests/database/system-status-migration.test.ts`, `tests/client/system-status-page.test.tsx`.
+
+## Năm màn kỹ thuật
+
+Các màn Xác thực, API key, Tác vụ định kỳ, Việc nền, Lưu trữ tệp đã làm lại (`technical-screens.md`). Sau mỗi lần nâng plugin chạy danh sách kiểm ở đó (test hợp đồng `tests/server/technical-contracts.test.ts`). Hai màn đọc lại `GET /api/systemStatus`: Xác thực (kiểm email) và Lưu trữ tệp (kiểm kho, ổ đĩa); đổi mã hay thang của hai phép này thì sửa `auth-model.ts` và `storage-model.ts`.

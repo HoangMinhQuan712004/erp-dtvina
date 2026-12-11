@@ -1,0 +1,55 @@
+Kế toán
+Mua hàng
+Bán hàng
+Kho
+Tài sản
+Cài đặt hệ thống
+Công ty
+Tổ chức
+Người dùng
+Vai trò
+Quy trình duyệt
+Đánh số chứng từ
+In ấn
+Thông báo
+Nhật ký
+AI
+Tình trạng hệ thống
+Cài đặt hệ thống
+Tình trạng hệ thống
+Lưu trữ tệp
+2
+SA
+Lưu trữ tệp
+
+Xem cấu hình lưu trữ và các tính năng sử dụng từng ổ đĩa.
+
+1 thông báo
+
+Đĩa s3 chưa được cấu hình đầy đủ (bucket đang trống): không ảnh hưởng gì khi chưa được dùng, và sẽ lỗi khi được chọn.
+Lưu trữ
+Tính năng1
+Tên
+Loại · vị trí
+Phạm vi truy cập
+Kích thước tệp tối đa
+Tính năng
+Trạng thái
+local
+Mặc định
+Đĩa cục bộ
+fs · Ngoài thư mục ứng dụng
+Riêng tư
+20 MB
+1 tính năng
+Chưa kiểm tra
+s3
+Lưu trữ tương thích S3
+s3 · chưa đặt bucket · us-east-1
+Riêng tư
+20 MB
+0 tính năng
+Cấu hình chưa đầy đủ
+bucket đang trống
+
+Việc đổi ổ đĩa mặc định chỉ ảnh hưởng đến các tệp tải lên sau đó.

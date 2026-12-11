@@ -41,7 +41,14 @@ import {
   AlertDescription,
   AlertTitle,
 } from '#components/ui/alert';
-import { Button } from '#components/ui/button';
+import { Button, buttonVariants } from '#components/ui/button';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '#components/ui/collapsible';
+import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
+import { cn } from 'cn';
 import {
   Select,
   SelectContent,
@@ -56,6 +63,8 @@ import { useTableFilterUrlState } from '#hooks/use-table-url-state';
 
 import { SettingsModulePage } from '../settings-module-page.js';
 import { SettingsError } from '../shared.js';
+import { slug } from '../technical/schedules-model.js';
+import { Verdict } from '../technical/verdict.js';
 import {
   backendPath,
   durationText,
@@ -80,6 +89,13 @@ export interface BackgroundJobsOutlet {
   readonly refresh: () => void;
   /** The scope a queue serves, for the drawer's description; undefined until the backend is read. */
   readonly scopeOf: (queue: string) => string | undefined;
+}
+
+/** A queue in a person's words (`technical.jobs.queueNames.<slug of its scope>`); the raw id when nothing is written for it. */
+function useQueueTitle(): (scope: string) => string {
+  const { t } = useTranslation();
+  return (scope) =>
+    t(`technical.jobs.queueNames.${slug(scope)}`, { defaultValue: scope });
 }
 
 const KIND_TONES: Readonly<Record<JobsQueue['kind'], Tone>> = {
@@ -320,45 +336,10 @@ function BackendView({
   return (
     <div className='flex flex-col gap-8'>
       <div className='flex flex-col gap-4'>
+        {current ? (
+          <JobsVerdict backend={backend.name} queues={queues} />
+        ) : null}
         <div className='flex flex-col gap-3'>
-          <FactsRow
-            items={[
-              {
-                key: 'status',
-                value: unreachable ? (
-                  <StatusBadge tone='danger'>
-                    {t('backgroundJobs.facts.unreachable')}
-                  </StatusBadge>
-                ) : current ? (
-                  <StatusBadge tone='success'>
-                    {t('backgroundJobs.facts.connected')}
-                  </StatusBadge>
-                ) : (
-                  <StatusBadge tone='neutral'>Redis</StatusBadge>
-                ),
-              },
-              {
-                key: 'server',
-                label: t('backgroundJobs.facts.server'),
-                value: backend.target,
-              },
-              {
-                key: 'namespace',
-                label: t('backgroundJobs.facts.namespace'),
-                value: backend.namespace,
-              },
-              {
-                key: 'concurrency',
-                label: t('backgroundJobs.facts.concurrency'),
-                value: backend.concurrency,
-              },
-              {
-                key: 'attempts',
-                label: t('backgroundJobs.facts.attempts'),
-                value: backend.attempts,
-              },
-            ]}
-          />
           <div className='flex flex-wrap items-center gap-3'>
             {overview.backends.length > 1 ? (
               <Select
@@ -398,6 +379,51 @@ function BackendView({
               {t('backgroundJobs.refresh')}
             </Button>
           </div>
+          <Collapsible className='rounded-lg border'>
+            <CollapsibleTrigger className='flex min-h-11 w-full items-center px-3 text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring'>
+              {t('technical.common.technical')}
+            </CollapsibleTrigger>
+            <CollapsibleContent className='border-t p-3'>
+              <FactsRow
+                items={[
+                  {
+                    key: 'status',
+                    value: unreachable ? (
+                      <StatusBadge tone='danger'>
+                        {t('backgroundJobs.facts.unreachable')}
+                      </StatusBadge>
+                    ) : current ? (
+                      <StatusBadge tone='success'>
+                        {t('backgroundJobs.facts.connected')}
+                      </StatusBadge>
+                    ) : (
+                      <StatusBadge tone='neutral'>Redis</StatusBadge>
+                    ),
+                  },
+                  {
+                    key: 'server',
+                    label: t('backgroundJobs.facts.server'),
+                    value: backend.target,
+                  },
+                  {
+                    key: 'namespace',
+                    label: t('backgroundJobs.facts.namespace'),
+                    value: backend.namespace,
+                  },
+                  {
+                    key: 'concurrency',
+                    label: t('backgroundJobs.facts.concurrency'),
+                    value: backend.concurrency,
+                  },
+                  {
+                    key: 'attempts',
+                    label: t('backgroundJobs.facts.attempts'),
+                    value: backend.attempts,
+                  },
+                ]}
+              />
+            </CollapsibleContent>
+          </Collapsible>
         </div>
         {overview.defaultAdapter === 'memory' ? (
           <Alert>
@@ -429,18 +455,169 @@ function BackendView({
       {!current && !status.error ? <Loading /> : null}
       {current ? (
         <>
-          <QueuesSection
-            backend={backend.name}
-            queues={queues}
-            fields={queueFields}
-            conditions={queueFilter.conditions}
-            onConditions={queueFilter.setConditions}
-            onClearFilter={queueFilter.clear}
+          <FailedBlock backend={backend.name} queues={queues} />
+          <ViewTabs
+            queues={
+              <QueuesSection
+                backend={backend.name}
+                queues={queues}
+                fields={queueFields}
+                conditions={queueFilter.conditions}
+                onConditions={queueFilter.setConditions}
+                onClearFilter={queueFilter.clear}
+              />
+            }
+            schedules={<SchedulesSection queues={queues} />}
+            workers={<WorkersSection queues={queues} />}
           />
-          <SchedulesSection queues={queues} />
-          <WorkersSection queues={queues} />
         </>
       ) : null}
+    </div>
+  );
+}
+
+/** How many worker processes are connected across the queues (the same count the Workers tab lists). */
+function workerCount(queues: readonly JobsQueue[]): number {
+  return processesOf(queues).length;
+}
+
+/**
+ * The first line of the page (docs/design/lam-lai-ky-thuat.md, mục 8): the same three levels as the `jobs` check of
+ * Tình trạng hệ thống, worked out from the queues this page has already read. Down when nobody is taking jobs, "look"
+ * when something failed, otherwise good.
+ */
+function JobsVerdict({
+  backend,
+  queues,
+}: {
+  readonly backend: string;
+  readonly queues: readonly JobsQueue[];
+}): ReactElement {
+  const { t } = useTranslation();
+  const failed = queues.reduce((sum, queue) => sum + queue.counts.failed, 0);
+  const workers = workerCount(queues);
+  const first = queues.find((queue) => queue.counts.failed > 0);
+  if (!workers)
+    return (
+      <Verdict level='down' title={t('technical.jobs.verdict.noWorker')}>
+        {t('technical.jobs.verdict.noWorkerHint')}
+      </Verdict>
+    );
+  if (failed > 0 && first)
+    return (
+      <Verdict
+        level='warn'
+        title={t('technical.jobs.verdict.failed', { count: failed })}
+        actions={
+          <Link
+            to={failedLink(backend, first)}
+            className={cn(buttonVariants({ variant: 'outline' }))}
+          >
+            {t('technical.jobs.viewAndRetry')}
+          </Link>
+        }
+      >
+        {t('technical.jobs.verdict.failedHint')}
+      </Verdict>
+    );
+  return (
+    <Verdict level='ok' title={t('technical.jobs.verdict.ok')}>
+      {t('technical.jobs.verdict.okHint', {
+        queues: queues.length,
+        workers,
+      })}
+    </Verdict>
+  );
+}
+
+/** The queues with failed jobs, first on the page; nothing at all when there are none. */
+function FailedBlock({
+  backend,
+  queues,
+}: {
+  readonly backend: string;
+  readonly queues: readonly JobsQueue[];
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const title = useQueueTitle();
+  const failing = queues.filter((queue) => queue.counts.failed > 0);
+  if (!failing.length) return null;
+  return (
+    <section className='flex flex-col gap-3' aria-labelledby='jobs-failed'>
+      <h2 id='jobs-failed' className='text-16 font-semibold'>
+        {t('technical.jobs.failedTitle')}
+      </h2>
+      <ul className='divide-y rounded-lg border bg-card'>
+        {failing.map((queue) => (
+          <li
+            key={queue.name}
+            className='flex flex-wrap items-center justify-between gap-3 p-3'
+          >
+            <span className='flex min-w-0 flex-col'>
+              <span className='font-medium'>{title(queue.scope)}</span>
+              <span className='text-sm text-muted-foreground'>
+                {t('technical.jobs.failedCount', {
+                  count: queue.counts.failed,
+                })}
+              </span>
+            </span>
+            <Link
+              to={failedLink(backend, queue)}
+              className={cn(buttonVariants({ variant: 'outline' }))}
+            >
+              {t('technical.jobs.viewAndRetry')}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Queues, schedules and workers as three tabs (`?view=`), queues first. */
+function ViewTabs({
+  queues,
+  schedules,
+  workers,
+}: {
+  readonly queues: ReactNode;
+  readonly schedules: ReactNode;
+  readonly workers: ReactNode;
+}): ReactElement {
+  const { t } = useTranslation();
+  const [search, setSearch] = usePageSearchParams();
+  const view = ['schedules', 'workers'].includes(search.get('view') ?? '')
+    ? (search.get('view') as 'schedules' | 'workers')
+    : 'queues';
+  return (
+    <div className='flex flex-col gap-4'>
+      <Tabs
+        value={view}
+        onValueChange={(next) =>
+          setSearch(
+            (current) => {
+              const params = new URLSearchParams(current);
+              if (next === 'queues') params.delete('view');
+              else params.set('view', String(next));
+              return params;
+            },
+            { replace: true },
+          )
+        }
+      >
+        <TabsList variant='line'>
+          <TabsTrigger value='queues'>
+            {t('technical.jobs.tabQueues')}
+          </TabsTrigger>
+          <TabsTrigger value='schedules'>
+            {t('technical.jobs.tabSchedules')}
+          </TabsTrigger>
+          <TabsTrigger value='workers'>
+            {t('technical.jobs.tabWorkers')}
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+      {view === 'queues' ? queues : view === 'schedules' ? schedules : workers}
     </div>
   );
 }
@@ -546,6 +723,7 @@ function QueuesSection({
   readonly onClearFilter: () => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const title = useQueueTitle();
   const shown = useMemo(
     () =>
       queues.filter((queue) =>
@@ -557,7 +735,7 @@ function QueuesSection({
   );
   const kindChip = (queue: JobsQueue) => (
     <ToneChip tone={KIND_TONES[queue.kind]}>
-      {t(`backgroundJobs.kinds.${queue.kind}`)}
+      {t(`technical.jobs.kinds.${queue.kind}`)}
     </ToneChip>
   );
   const actions = (queue: JobsQueue) => (
@@ -589,12 +767,18 @@ function QueuesSection({
     {
       id: 'name',
       header: t('backgroundJobs.queues.name'),
-      accessorFn: (queue) => queue.scope,
+      accessorFn: (queue) => title(queue.scope),
       cell: ({ row }) => (
         <span className='flex min-w-0 items-center gap-2'>
-          <span className='min-w-0 break-all whitespace-normal'>
-            {row.original.scope}
-          </span>
+          <CellStack
+            wrap
+            primary={title(row.original.scope)}
+            secondary={
+              title(row.original.scope) === row.original.scope
+                ? undefined
+                : row.original.scope
+            }
+          />
           {kindChip(row.original)}
         </span>
       ),
@@ -670,7 +854,9 @@ function QueuesSection({
             <div className='flex items-start gap-3 rounded-lg border bg-card p-3 text-sm'>
               <div className='flex min-w-0 flex-1 flex-col gap-2'>
                 <span className='flex flex-wrap items-center gap-2'>
-                  <span className='font-semibold break-all'>{queue.scope}</span>
+                  <span className='font-semibold break-all'>
+                    {title(queue.scope)}
+                  </span>
                   {kindChip(queue)}
                 </span>
                 <dl className='grid grid-cols-3 gap-x-3 gap-y-1'>

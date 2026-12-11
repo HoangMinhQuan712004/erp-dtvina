@@ -1,0 +1,83 @@
+Kế toán
+Mua hàng
+Bán hàng
+Kho
+Tài sản
+Cài đặt hệ thống
+Công ty
+Tổ chức
+Người dùng
+Vai trò
+Quy trình duyệt
+Đánh số chứng từ
+In ấn
+Thông báo
+Nhật ký
+AI
+Tình trạng hệ thống
+Cài đặt hệ thống
+Tình trạng hệ thống
+Xác thực
+2
+SA
+Xác thực
+
+Ai đăng nhập được và bằng cách nào, có cho tự đăng ký không, lấy lại mật khẩu ra sao và phiên đăng nhập kéo dài bao lâu. Các thiết lập này nằm trong cấu hình ứng dụng và có hiệu lực khi triển khai; trang này hiện giá trị đang áp dụng, nguồn của từng giá trị và những gì cần chú ý. Mỗi phần giải thích cách đổi.
+
+1 mục cần chú ý
+Khôi phục mật khẩu đang tắt: ai quên mật khẩu phải nhờ quản trị viên đặt lại.
+Xem
+Cách đăng nhập
+Đăng ký
+Mật khẩu và khôi phục
+Phiên và bảo mật
+Cách đăng nhập
+Cấu hình
+Trạng thái
+Nguồn
+Mật khẩu
+Email hoặc tên đăng nhập và mật khẩu
+emailAndPassword · username()
+Bật
+config.yml
+Đăng nhập bằng dòng lệnh
+Duyệt đăng nhập của công cụ dòng lệnh ngay trên trình duyệt (/device)
+deviceAuthorization() · bearer()
+Bật
+Mã nguồn
+API key
+Chương trình gọi API mà không qua trang đăng nhập
+apiKey()
+Bật
+Mã nguồn
+Đăng nhập một lần (OIDC)
+Feishu, DingTalk, WeCom, Okta, Microsoft Entra ID và nhiều nơi khác
+genericOAuth()
+Chưa cấu hình
+—
+Cách bật
+Tài khoản mạng xã hội
+Google, GitHub, Microsoft và nhiều nơi khác
+socialProviders
+Chưa cấu hình
+—
+Cách bật
+Xác thực hai yếu tố
+Nhập mã dùng một lần sau khi nhập mật khẩu
+twoFactor() · database migration
+Chưa cấu hình
+—
+Cách bật
+Khoá truy cập
+Đăng nhập bằng vân tay, khuôn mặt hoặc khoá bảo mật
+passkey() · database migration
+Chưa cấu hình
+—
+Cách bật
+Trang đăng nhập hiện gì
+Email hoặc tên đăng nhập và mật khẩu
+Chưa có tài khoản? Đăng ký (không hiện)
+Quên mật khẩu (không hiện)
+Nút đăng nhập bên thứ ba (không hiện)
+Bật một cách đăng nhập nghĩa là đổi mã hoặc cấu hình rồi triển khai lại; cách cần bảng mới (xác thực hai yếu tố, khoá truy cập) còn cần một migration cơ sở dữ liệu. Trang này không lưu gì.
+Tắt người dùng, đặt lại mật khẩu hoặc đăng xuất họ khỏi mọi nơi từ trang chi tiết ở mục Người dùng.

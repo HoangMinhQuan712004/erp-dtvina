@@ -1,0 +1,30 @@
+Kế toán
+Mua hàng
+Bán hàng
+Kho
+Tài sản
+Cài đặt hệ thống
+Công ty
+Tổ chức
+Người dùng
+Vai trò
+Quy trình duyệt
+Đánh số chứng từ
+In ấn
+Thông báo
+Nhật ký
+AI
+Tình trạng hệ thống
+Cài đặt hệ thống
+Tình trạng hệ thống
+API key
+2
+SA
+API key
+
+Quản lý khoá hệ thống cho các tích hợp bên ngoài.
+
+Khoá hệ thống mới
+Khoá của tôi
+
+Chưa có khoá hệ thống nào.

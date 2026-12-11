@@ -1,0 +1,33 @@
+Kế toán
+Mua hàng
+Bán hàng
+Kho
+Tài sản
+Cài đặt cá nhân
+SA
+
+Super Admin
+
+Cài đặt cá nhân
+
+Tài khoản
+Tài khoản và bảo mật
+Tuỳ chọn
+Thông báo trình duyệt
+Agent
+Thông báo
+Tích hợp
+API key
+Cài đặt cá nhân
+API key
+2
+SA
+API key
+
+Khoá cá nhân gọi API với tư cách bạn và không bao giờ làm được nhiều hơn những gì bạn làm được hiện nay. Khi bạn nghỉ hoặc bị tắt tài khoản, khoá của bạn ngừng hoạt động. Với tích hợp cần sống lâu hơn bất kỳ thành viên nào, hãy nhờ quản trị viên cấp khoá hệ thống.
+
+Khoá mới
+Khoá của tôi
+0 khoá
+
+Bạn chưa có API key nào.

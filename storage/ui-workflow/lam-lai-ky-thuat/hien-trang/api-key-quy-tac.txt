@@ -1,0 +1,59 @@
+Kế toán
+Mua hàng
+Bán hàng
+Kho
+Tài sản
+Cài đặt hệ thống
+Công ty
+Tổ chức
+Người dùng
+Vai trò
+Quy trình duyệt
+Đánh số chứng từ
+In ấn
+Thông báo
+Nhật ký
+AI
+Tình trạng hệ thống
+Cài đặt hệ thống
+Tình trạng hệ thống
+API key
+Quy tắc khoá
+2
+SA
+API key
+
+Quản lý khoá hệ thống cho các tích hợp bên ngoài.
+
+Khoá hệ thống mới
+Khoá của tôi
+
+Chưa có khoá hệ thống nào.
+
+Quy tắc khoá
+Các quy tắc này áp dụng cho khoá tạo hoặc đổi giá trị từ nay; khoá hiện có giữ hạn cũ. Ai được mở trang này, quản lý khoá hệ thống hay tạo khoá cá nhân được đặt ở vai trò. Vai trò và quyền
+Quyền của khoá cá nhân
+Ai có khoá như vậy có thể đăng nhập như chủ khoá. Khi tắt tuỳ chọn này, thành viên phải chọn quyền cho từng khoá cá nhân mới.
+Cho phép thành viên tạo khoá có mọi quyền của mình
+Thời hạn dài nhất của khoá cá nhân
+Khoá cá nhân có quyền được chọn không được sống lâu hơn.
+30 ngày
+90 ngày
+180 ngày
+365 ngày
+Không giới hạn
+Thời hạn mặc định của khoá cá nhân mới
+Hạn ban đầu khi thành viên tạo khoá.
+7 ngày
+30 ngày
+90 ngày
+180 ngày
+365 ngày
+Tắt khoá không dùng sau
+Áp dụng cho khoá cá nhân và khoá hệ thống tạo hoặc đổi giá trị từ nay; khoá tạo trước giữ quy tắc cũ. Chủ khoá được báo trước một tuần.
+Tắt
+30 ngày
+60 ngày
+90 ngày
+180 ngày
+Lưu

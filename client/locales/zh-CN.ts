@@ -17,6 +17,7 @@ import * as accountingB13Ui from './accounting-b13-ui/zh-CN.js';
 import { todo as todoWords } from './todo/zh-CN.js';
 import { inboxPage as inboxPageWords } from './inbox-page/zh-CN.js';
 import * as accountingAer from './accounting-aer/zh-CN.js';
+import technicalScreens from './technical/zh-CN.js';
 import * as submissionQueue from './submission-queue/zh-CN.js';
 import * as accountingB14 from './accounting-b14/zh-CN.js';
 import * as accountingB14Ui from './accounting-b14-ui/zh-CN.js';
@@ -6471,6 +6472,8 @@ const zhCN: AppResource = {
     },
   },
   // 系统设置 › 后台任务 (docs/design/redis-plugins.md)。
+  // Technical System settings screens (docs/design/lam-lai-ky-thuat.md).
+  technical: technicalScreens,
   backgroundJobs: {
     title: '后台任务',
     description: '应用在后台运行的工作：queue、worker 与计划。',

@@ -17,6 +17,7 @@ import * as accountingB13Ui from './accounting-b13-ui/vi-VN.js';
 import { todo as todoWords } from './todo/vi-VN.js';
 import { inboxPage as inboxPageWords } from './inbox-page/vi-VN.js';
 import * as accountingAer from './accounting-aer/vi-VN.js';
+import technicalScreens from './technical/vi-VN.js';
 import * as submissionQueue from './submission-queue/vi-VN.js';
 import * as accountingB14 from './accounting-b14/vi-VN.js';
 import * as accountingB14Ui from './accounting-b14-ui/vi-VN.js';
@@ -6880,6 +6881,8 @@ const viVN: AppResource = {
     },
   },
   // Cài đặt hệ thống › Việc nền (docs/design/redis-plugins.md). Thuật ngữ giữ tiếng Anh: queue, worker, backend.
+  // Technical System settings screens (docs/design/lam-lai-ky-thuat.md).
+  technical: technicalScreens,
   backgroundJobs: {
     title: 'Việc nền',
     description: 'Queue, worker và lịch của những việc ứng dụng chạy nền.',

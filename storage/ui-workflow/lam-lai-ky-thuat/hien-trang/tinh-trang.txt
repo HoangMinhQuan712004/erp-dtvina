@@ -1,0 +1,79 @@
+Kế toán
+Mua hàng
+Bán hàng
+Kho
+Tài sản
+Cài đặt hệ thống
+Công ty
+Tổ chức
+Người dùng
+Vai trò
+Quy trình duyệt
+Đánh số chứng từ
+In ấn
+Thông báo
+Nhật ký
+AI
+Tình trạng hệ thống
+Cài đặt hệ thống
+Tình trạng hệ thống
+2
+SA
+Tình trạng hệ thống
+
+Mọi thứ có đang chạy không.
+
+Kiểm lại
+3 chỗ cần xem
+
+Kiểm lúc 02:30 12/12
+
+Sao lưu
+Cần xem
+
+Chưa theo dõi sao lưu.
+
+AI
+Cần xem
+
+Chưa có máy chạy AI nào kết nối.
+
+Mở Runner
+Dung lượng đĩa
+Cần xem
+
+Chỉ còn trống 12% (9.7 GB).
+
+Gửi email
+Tốt
+
+Thư gửi đi bình thường.
+
+Xem kênh gửi
+Việc chạy nền
+Tốt
+
+Việc nền đang được xử lý.
+
+Mở Việc nền
+Lưu tệp
+Tốt
+
+Lưu và đọc tệp được.
+
+Mở Lưu trữ tệp
+Dành cho người kỹ thuật
+Xác thực
+Cách đăng nhập, mật khẩu
+API key
+Cho phần mềm khác kết nối
+Tác vụ định kỳ
+Việc chạy theo lịch
+Việc nền
+Việc đang chờ, đang chạy, bị lỗi
+Lưu trữ tệp
+Nơi lưu tệp tải lên
+Cơ sở dữ liệu
+Xem các bảng dữ liệu
+Plugin
+Các phần mở rộng đang cài

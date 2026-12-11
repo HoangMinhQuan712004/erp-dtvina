@@ -1,0 +1,354 @@
+Kế toán
+Mua hàng
+Bán hàng
+Kho
+Tài sản
+Cài đặt hệ thống
+Công ty
+Tổ chức
+Người dùng
+Vai trò
+Quy trình duyệt
+Đánh số chứng từ
+In ấn
+Thông báo
+Nhật ký
+AI
+Tình trạng hệ thống
+Cài đặt hệ thống
+Tình trạng hệ thống
+API key
+Khoá hệ thống mới
+2
+SA
+API key
+
+Quản lý khoá hệ thống cho các tích hợp bên ngoài.
+
+Khoá hệ thống mới
+Khoá của tôi
+
+Chưa có khoá hệ thống nào.
+
+Khoá hệ thống mới
+Tên
+Mô tả
+Người phụ trách
+Người phụ trách
+c7eb6eb9-38b4-402f-82f8-30463ddee197
+Đổi
+
+Nhận nhắc hạn và thông báo về khoá. Khoá không hành động thay họ và vẫn chạy nếu họ nghỉ.
+
+Hết hạn sau
+30 ngày
+90 ngày
+180 ngày
+365 ngày
+Không bao giờ
+
+Hãy đổi giá trị trước khi hết hạn; đổi giá trị vẫn giữ danh tính và quyền của khoá.
+
+Cài đặt hệ thống
+
+Khoá không mở trang nào trong Cài đặt hệ thống.
+
+Chỉ hiện mục đang bật
+Trang cài đặt
+Mở trang
+Quản lý
+Công ty và người dùng
+Mở 0 trên 3 trang
+Người dùng
+0/7
+Tắt
+Xem người dùng
+Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.
+Chỉ dành cho người
+Tạo người dùng
+Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.
+Chỉ dành cho người
+Sửa người dùng
+Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.
+Chỉ dành cho người
+Tắt
+Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.
+Chỉ dành cho người
+Nhạy cảm
+Bật
+Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.
+Chỉ dành cho người
+Thu hồi phiên đăng nhập
+Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.
+Chỉ dành cho người
+Nhạy cảm
+Gán vai trò
+Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.
+Chỉ dành cho người
+Rủi ro cao
+Vai trò
+0/14
+Tắt
+Xem
+Vai trò
+Tạo
+Rủi ro cao
+Sửa
+Rủi ro cao
+Xoá
+Rủi ro cao
+Gán vai trò
+Rủi ro cao
+Người dùng và tài khoản
+Xem người dùng
+Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.
+Chỉ dành cho người
+Tạo người dùng
+Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.
+Chỉ dành cho người
+Sửa người dùng
+Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.
+Chỉ dành cho người
+Tắt
+Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.
+Chỉ dành cho người
+Nhạy cảm
+Bật
+Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.
+Chỉ dành cho người
+Thu hồi phiên đăng nhập
+Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.
+Chỉ dành cho người
+Nhạy cảm
+Gán vai trò
+Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.
+Chỉ dành cho người
+Rủi ro cao
+Nhật ký
+Xem
+Xuất
+Tổ chức
+0/11
+Tắt
+Xem
+Tổ chức
+Sửa
+Nhật ký
+Xem
+Xuất
+Người dùng và tài khoản
+Xem người dùng
+Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.
+Chỉ dành cho người
+Tạo người dùng
+Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.
+Chỉ dành cho người
+Sửa người dùng
+Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.
+Chỉ dành cho người
+Tắt
+Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.
+Chỉ dành cho người
+Nhạy cảm
+Bật
+Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.
+Chỉ dành cho người
+Thu hồi phiên đăng nhập
+Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.
+Chỉ dành cho người
+Nhạy cảm
+Gán vai trò
+Chỉ con người mới quản lý tài khoản: không khóa API nào được làm việc này.
+Chỉ dành cho người
+Rủi ro cao
+Dùng chung
+Mở 0 trên 8 trang
+Nhật ký
+0/4
+Tắt
+Xem
+Nhật ký
+Xuất
+Thời hạn lưu nhật ký
+Xem
+Đặt thời hạn lưu
+Đánh số chứng từ
+0/2
+Tắt
+Xem
+Sửa
+Quy trình duyệt
+0/5
+Tắt
+Xem
+Chỉnh tham số và chạy lại
+Quản lý luồng duyệt
+Quản lý uỷ quyền
+Quản lý phân việc
+Thông báo
+0/4
+Tắt
+Mở trang
+Cài đặt thông báo
+Xem
+Bật tắt và sửa nội dung
+Gửi thử
+Nhập và xuất Excel
+0/3
+Tắt
+Xem lịch sử của mọi người
+Hoàn tác lần nhập của bất kỳ ai
+Đổi cài đặt
+Mẫu in
+0/4
+Tắt
+Quản lý mẫu in
+Mẫu in
+In chứng từ và báo cáo
+Nhật ký
+Xem
+Xuất
+Định dạng số
+0/2
+Tắt
+Xem
+Sửa
+Tác vụ định kỳ
+0/2
+Tắt
+Xem
+Quản lý
+Thiết lập theo phân hệ
+Mở 0 trên 4 trang
+Thiết lập kế toán
+0/3
+Tắt
+Xem
+Thiết lập kế toán
+Sửa
+Báo cáo kế toán
+Xem
+Thiết lập bán hàng
+0/2
+Tắt
+Xem
+Sửa
+Thiết lập mua hàng
+0/2
+Tắt
+Xem
+Sửa
+Thiết lập kho
+0/2
+Tắt
+Xem
+Sửa
+Kỹ thuật
+Mở 0 trên 18 trang
+Việc nền
+0/2
+Tắt
+Xem queue, worker, lịch và việc hỏng
+Chạy lại việc hỏng
+Tình trạng hệ thống
+0/2
+Tắt
+Xem queue, worker, lịch và việc hỏng
+Chạy lại việc hỏng
+Bật đăng nhập một lần hoặc đăng nhập mạng xã hội
+0/1
+Tắt
+Xem
+—
+Bật xác thực hai yếu tố
+0/1
+Tắt
+Xem
+—
+Bật khoá truy cập
+0/1
+Tắt
+Xem
+—
+Lưu trữ tệp
+0/1
+Tắt
+Mở trang
+—
+legacyFoundation
+0/1
+Tắt
+Xem
+—
+legacyCapabilities
+0/1
+Tắt
+Xem
+—
+legacyCapabilityDetail
+0/1
+Tắt
+Xem
+—
+Agent
+0/2
+Tắt
+Xem
+Quản lý
+Dịch vụ mô hình
+0/2
+Tắt
+Xem
+Quản lý
+Quản lý dịch vụ mô hình sẽ ghi khóa của nhà cung cấp; chỉ người mới được làm.
+Chỉ dành cho người
+Runner
+0/2
+Tắt
+Xem
+Quản lý
+Skill
+0/2
+Tắt
+Xem
+Quản lý
+Mức sử dụng AI
+0/2
+Tắt
+Xem
+Quản lý
+Cơ sở dữ liệu
+0/1
+Tắt
+Mở trang
+—
+Plugin
+0/1
+Tắt
+Xem
+—
+Xác thực
+0/1
+Tắt
+Xem
+—
+API key
+0/3
+Tắt
+Mở trang (xem khoá hệ thống và khoá cá nhân của thành viên)
+Khoá không được quản lý khoá: chỉ người mới làm được.
+Chỉ dành cho người
+API key
+Quản lý khoá hệ thống
+Khoá không được quản lý khoá: chỉ người mới làm được.
+Chỉ dành cho người
+Rủi ro cao
+API key cá nhân
+Tạo API key cá nhân
+Khoá không được quản lý khoá: chỉ người mới làm được.
+Chỉ dành cho người
+
+Bản ghi là tất cả hoặc một số được chọn: khoá hệ thống không phải thành viên, nên “của tôi” và các bản ghi tính theo một người không áp dụng. Quy tắc hạn chế vẫn áp dụng.
+
+Huỷ
+Tạo khoá
