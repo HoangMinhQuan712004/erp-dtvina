@@ -14,7 +14,7 @@ export const catalogTypes = {
 
 export const catalogScreens = {
   language: {
-    title: '语言',
+    title: '打印语言',
     description: '客户、供应商和打印单据可用的语言。',
     new: '添加语言',
     newTitle: '新建语言',

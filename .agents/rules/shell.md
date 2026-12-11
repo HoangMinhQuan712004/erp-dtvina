@@ -120,12 +120,12 @@ The owner rejected a column of more than 25 rows and a home that repeated it as 
 groups, built by `settingsGroups` in `client/lib/settings-arrangement.ts`, a view over the permission-filtered
 `buildSettingsCatalog`. Ctrl+K and the role editor still read the catalog itself.
 
-| Group                 | In the column | Pages                                                                                          |
-| --------------------- | ------------- | ---------------------------------------------------------------------------------------------- |
-| Công ty và người dùng | flat rows     | Công ty, Tổ chức, Người dùng, Vai trò                                                          |
-| Chứng từ              | panel row     | Quy trình duyệt, Đánh số chứng từ, Mẫu in, Đầu thư, Tiêu đề in, Điều khoản và điều kiện        |
-| Hệ thống              | panel row     | Thiết lập hệ thống, Thông báo, Tác vụ định kỳ, Nhập và xuất Excel, Nhật ký, Ngôn ngữ, Quốc gia |
-| Kỹ thuật              | panel row     | every other settings page, captioned AI, Bảo mật, Hạ tầng                                      |
+| Group                 | In the column | Pages                                                                                                |
+| --------------------- | ------------- | ---------------------------------------------------------------------------------------------------- |
+| Công ty và người dùng | flat rows     | Công ty, Tổ chức, Người dùng, Vai trò                                                                |
+| Chứng từ              | panel row     | Quy trình duyệt, Đánh số chứng từ, Mẫu in, Đầu thư, Tiêu đề in, Ngôn ngữ in, Điều khoản và điều kiện |
+| Hệ thống              | panel row     | Thiết lập hệ thống, Thông báo, Tác vụ định kỳ, Nhập và xuất Excel, Nhật ký, Quốc gia                 |
+| Kỹ thuật              | panel row     | every other settings page, captioned AI, Bảo mật, Hạ tầng                                            |
 
 - A new settings page falls into Kỹ thuật by itself. To put it elsewhere, add its route name to `LISTED` and its
   one-line description to `settingsHome.descriptions.<routeName>` in the three locales.

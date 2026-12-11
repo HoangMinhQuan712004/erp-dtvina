@@ -5616,7 +5616,7 @@ const enUS = {
       schedules: 'What the system runs on a schedule',
       excelAdmin: 'Limits and history of file imports and exports',
       auditManagement: 'History of actions and how long it is kept',
-      accountingLanguages: 'Languages used on documents and printouts',
+      accountingLanguages: 'Languages for printing documents per customer',
       accountingCountries: 'Countries, date formats and time zones',
     },
     emptyDescription:

@@ -15,11 +15,11 @@ export const catalogTypes = {
 
 export const catalogScreens = {
   language: {
-    title: 'Ngôn ngữ',
+    title: 'Ngôn ngữ in',
     description:
-      'Các ngôn ngữ dùng cho khách hàng, nhà cung cấp và chứng từ in.',
-    new: 'Thêm ngôn ngữ',
-    newTitle: 'Ngôn ngữ mới',
+      'Ngôn ngữ in chứng từ cho từng khách hàng, nhà cung cấp. Không đổi ngôn ngữ của phần mềm.',
+    new: 'Thêm ngôn ngữ in',
+    newTitle: 'Ngôn ngữ in mới',
     emptyTitle: 'Chưa có ngôn ngữ nào',
     emptyText: 'Thêm ngôn ngữ để chọn ở khách hàng, nhà cung cấp và hoá đơn.',
   },

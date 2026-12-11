@@ -204,6 +204,7 @@ const LISTED: Readonly<
     'printAdmin',
     'accountingLetterHeads',
     'accountingPrintHeadings',
+    'accountingLanguages',
     'accountingTermsAndConditions',
   ],
   system: [
@@ -212,7 +213,6 @@ const LISTED: Readonly<
     'schedules',
     'excelAdmin',
     'auditManagement',
-    'accountingLanguages',
     'accountingCountries',
   ],
 };

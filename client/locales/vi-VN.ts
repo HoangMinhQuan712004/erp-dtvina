@@ -5516,7 +5516,7 @@ const viVN: AppResource = {
       schedules: 'Lịch chạy tự động của hệ thống',
       excelAdmin: 'Giới hạn và lịch sử nhập, xuất tệp',
       auditManagement: 'Lịch sử thao tác và thời hạn lưu',
-      accountingLanguages: 'Ngôn ngữ dùng trên chứng từ, bản in',
+      accountingLanguages: 'Ngôn ngữ in chứng từ cho từng khách hàng',
       accountingCountries: 'Quốc gia, định dạng ngày và múi giờ',
     },
     emptyDescription:

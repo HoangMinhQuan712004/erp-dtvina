@@ -15,7 +15,7 @@ export const catalogTypes = {
 
 export const catalogScreens = {
   language: {
-    title: 'Languages',
+    title: 'Print languages',
     description:
       'The languages a customer, a supplier or a printed document can use.',
     new: 'Add language',

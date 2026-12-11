@@ -112,7 +112,7 @@ Mặt hàng và Nhóm hàng đang có hai đường dẫn (`/sales/items` và `/
 ### Danh mục dùng chung
 
 - K: Tiền tệ, Tỷ giá, Sổ tài chính, Điều khoản thanh toán, Mẫu điều khoản thanh toán, Điều khoản và điều kiện, Đầu thư, Tiêu
-  đề in, Ngôn ngữ, Quốc gia
+  đề in, Ngôn ngữ in, Quốc gia
 
 ### Cài đặt
 
@@ -320,8 +320,8 @@ vẫn ra Sổ cái của Kế toán như hiện nay; chỉ chỗ trong menu đ�
 
 - Đầu cột "Cài đặt hệ thống" bấm được, mở trang Cài đặt hệ thống; không có dòng Tổng quan
 - Công ty; Tổ chức; Người dùng; Vai trò
-- ▸ Chứng từ: Quy trình duyệt, Đánh số chứng từ, Mẫu in, Đầu thư, Tiêu đề in, Điều khoản và điều kiện
-- ▸ Hệ thống: Thiết lập hệ thống, Thông báo, Tác vụ định kỳ, Nhập và xuất Excel, Nhật ký, Ngôn ngữ, Quốc gia
+- ▸ Chứng từ: Quy trình duyệt, Đánh số chứng từ, Mẫu in, Đầu thư, Tiêu đề in, Ngôn ngữ in, Điều khoản và điều kiện
+- ▸ Hệ thống: Thiết lập hệ thống, Thông báo, Tác vụ định kỳ, Nhập và xuất Excel, Nhật ký, Quốc gia
 - ▸ Kỹ thuật: vạch AI (Agent, Dịch vụ mô hình, Runner, Skill, Mức sử dụng); vạch Bảo mật (Xác thực, API key); vạch Hạ
   tầng (Việc nền, Lưu trữ tệp, Cơ sở dữ liệu, Plugin)
 

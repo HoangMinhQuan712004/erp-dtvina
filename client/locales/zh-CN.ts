@@ -5231,7 +5231,7 @@ const zhCN: AppResource = {
       schedules: '系统按计划自动运行的任务',
       excelAdmin: '文件导入导出的限制和记录',
       auditManagement: '操作记录和保存期限',
-      accountingLanguages: '单据和打印件使用的语言',
+      accountingLanguages: '按客户打印单据的语言',
       accountingCountries: '国家、日期格式和时区',
     },
     emptyDescription: '管理员为你开通权限后，模块会显示在这里。',

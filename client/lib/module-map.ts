@@ -110,9 +110,10 @@ export const SETTINGS_REGION: Readonly<Record<string, readonly string[]>> = {
   printAdmin: [
     'accountingLetterHeads',
     'accountingPrintHeadings',
+    'accountingLanguages',
     'accountingTermsAndConditions',
   ],
-  generalSystemSettings: ['accountingLanguages', 'accountingCountries'],
+  generalSystemSettings: ['accountingCountries'],
 };
 
 const words = (names: string): string[] => names.trim().split(/\s+/);
