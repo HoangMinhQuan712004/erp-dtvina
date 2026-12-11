@@ -29,10 +29,53 @@ export const pageTabs = {
   ai: {
     title: 'AI',
     agents: '智能体',
-    models: '模型',
+    models: '模型服务',
     runtimes: 'Runner',
     skills: '技能',
     usage: '用量',
+    chat: {
+      questionsHint: '询问公司的数据。选择一个问题放入输入框，再发送。',
+      questions: {
+        payable: '应付账款逾期情况如何？',
+        profit: '今年的收入和费用如何？',
+        position: '目前的财务状况如何？',
+        margin: '本期毛利和净利是多少？',
+      },
+      reading: '正在读取报表…',
+      read: '已读取：{{source}}',
+      truncated: '结果较长，只取了前一部分。请缩短期间或增加筛选后再问。',
+      failed: '无法读取报表。',
+    },
+    setup: {
+      title: '开始使用 AI 助手',
+      done: '已完成',
+      pending: '未完成',
+      error: '无法读取设置状态。',
+      retry: '重试',
+      connect: {
+        title: '连接 runner 或模型服务',
+        description:
+          'runner 是装有 Claude Code 或 Codex 的机器。也可以在“模型服务”标签添加模型服务。',
+        action: '添加 runner',
+      },
+      agent: {
+        title: '启用智能体并设置团队默认智能体',
+        description: '员工不必每次都选择智能体。',
+        action: '打开智能体标签',
+      },
+      grant: {
+        title: '授予人员“使用 AI 助手”权限',
+        description: '在“角色”的“权限”中找到“AI 助手”，再把角色分配给人员。',
+        action: '打开角色',
+      },
+      try: {
+        title: '问一个问题',
+        description: '点击页面顶部的 ✦。',
+        action: '打开助手',
+      },
+    },
+    usageNote:
+      '登录 Claude 或 ChatGPT 订阅的 runner 不按 token 计费，所以费用列显示“—”。只有在“价格”标签填写了价格的模型服务才有费用。',
   },
 };
 

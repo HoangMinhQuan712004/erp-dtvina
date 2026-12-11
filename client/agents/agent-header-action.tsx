@@ -3,6 +3,9 @@ import { useSetting } from '@nocobase/app-plugin-agents/client/chat';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import type { ComponentProps, ReactElement } from 'react';
 
+// Registers the report cards and the sample questions of the chat (docs/design/lam-lai-ai.md, mục 8).
+import './ui.js';
+
 /**
  * The header's ✦ button, shown only to someone who can use it (`headerActionOverrides` on `agent`).
  *

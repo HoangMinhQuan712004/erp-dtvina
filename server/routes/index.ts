@@ -20,6 +20,7 @@ import { assignmentRoutes } from './assignment.js';
 import { auditRoutes } from './audit.js';
 import { journalEntryRoutes } from './journal-entry.js';
 import { accountingReportRoutes } from './accounting-reports.js';
+import { aiAssistantRoutes } from './ai-assistant.js';
 import { aiReportRoutes } from './ai-reports.js';
 import { accountingCustomReportRoutes } from './accounting-custom-reports.js';
 import { accountingFinancialRoutes } from './accounting-financial.js';
@@ -105,6 +106,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   ledgerRoutes,
   accountingReportRoutes,
   aiReportRoutes,
+  aiAssistantRoutes,
   accountingFinancialRoutes,
   accountingCustomReportRoutes,
   accountingReportsB16Routes,

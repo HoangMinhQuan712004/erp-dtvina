@@ -113,7 +113,7 @@ describe('the common tab strips', () => {
           'auditRetention',
           'excelAdminSettings',
         ],
-        ['agents', 'models', 'runtimes', 'skills', 'usage'],
+        ['agents', 'runtimes', 'models', 'skills', 'usage'],
       ],
     );
     const word = (tree: Record<string, unknown>, key: string): unknown =>
@@ -175,5 +175,12 @@ describe('the common tab strips', () => {
       expect(screen.getByText('Home page')).toBeInTheDocument(),
     );
     expect(screen.queryByRole('tablist')).toBeNull();
+  });
+
+  it('opens the AI usage tab grouped by person (docs/design/lam-lai-ai.md, mục 2.1)', () => {
+    const ai = PAGE_TABS.find((strip) => strip.key === 'ai');
+    expect(ai?.tabs.find((tab) => tab.page === 'usage')?.search).toBe(
+      'groupBy=person',
+    );
   });
 });

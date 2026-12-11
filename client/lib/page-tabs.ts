@@ -8,6 +8,8 @@ export interface PageTab {
   readonly page: string;
   /** Translation key of the tab. */
   readonly title: string;
+  /** Query string the tab opens with (no leading `?`), such as the usage page grouped by person. */
+  readonly search?: string;
 }
 
 export interface PageTabsDefinition {
@@ -70,11 +72,14 @@ export const PAGE_TABS: readonly PageTabsDefinition[] = [
     key: 'ai',
     title: 'pageTabs.ai.title',
     tabs: [
+      // Runner before Model services: the owner's main way is a runner signed in to a Claude or ChatGPT plan; the other is
+      // an API key paid per token (docs/design/lam-lai-ai.md, mục 2.1). Usage opens grouped by person, the question
+      // being "who used how much".
       { page: 'agents', title: 'pageTabs.ai.agents' },
-      { page: 'models', title: 'pageTabs.ai.models' },
       { page: 'runtimes', title: 'pageTabs.ai.runtimes' },
+      { page: 'models', title: 'pageTabs.ai.models' },
       { page: 'skills', title: 'pageTabs.ai.skills' },
-      { page: 'usage', title: 'pageTabs.ai.usage' },
+      { page: 'usage', title: 'pageTabs.ai.usage', search: 'groupBy=person' },
     ],
   },
 ];

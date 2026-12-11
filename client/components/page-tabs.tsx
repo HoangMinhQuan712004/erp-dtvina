@@ -71,7 +71,12 @@ export function PageTabs(): ReactElement | null {
           const tab = tabs.find((candidate) => candidate.page === next);
           if (tab && tab.page !== current.page)
             // The page shows in its owner subsystem, as a link from a menu would.
-            void navigate(tab.route.path, { state: openState(null) });
+            void navigate(
+              tab.search
+                ? { pathname: tab.route.path, search: tab.search }
+                : tab.route.path,
+              { state: openState(null) },
+            );
         }}
       >
         <ScrollTabs
