@@ -25,7 +25,7 @@ function answerOf(output: unknown): Answer | undefined {
   // Some providers wrap a tool result in `{ value }` or `{ output }`.
   const inner =
     object.source === undefined ? (object.value ?? object.output) : object;
-  return inner && typeof inner === 'object' ? (inner as Answer) : undefined;
+  return inner && typeof inner === 'object' ? inner : undefined;
 }
 
 /**

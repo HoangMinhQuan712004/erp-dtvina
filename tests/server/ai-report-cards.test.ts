@@ -16,6 +16,9 @@ describe('the chat cards of the AI reports', () => {
   it('every sample question names a report the AI reads', () => {
     const keys = new Set(AI_REPORTS.map((report) => report.key));
     for (const question of REPORT_QUESTIONS)
-      expect(keys.has(question.report), question.id).toBe(true);
+      expect([question.id, keys.has(question.report)]).toEqual([
+        question.id,
+        true,
+      ]);
   });
 });
