@@ -42,11 +42,6 @@ import {
   AlertTitle,
 } from '#components/ui/alert';
 import { Button, buttonVariants } from '#components/ui/button';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '#components/ui/collapsible';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { cn } from 'cn';
 import {
@@ -379,51 +374,49 @@ function BackendView({
               {t('backgroundJobs.refresh')}
             </Button>
           </div>
-          <Collapsible className='rounded-lg border'>
-            <CollapsibleTrigger className='flex min-h-11 w-full items-center px-3 text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring'>
+          <section className='space-y-2 rounded-lg border p-3 text-sm'>
+            <h3 className='font-medium text-muted-foreground'>
               {t('technical.common.technical')}
-            </CollapsibleTrigger>
-            <CollapsibleContent className='border-t p-3'>
-              <FactsRow
-                items={[
-                  {
-                    key: 'status',
-                    value: unreachable ? (
-                      <StatusBadge tone='danger'>
-                        {t('backgroundJobs.facts.unreachable')}
-                      </StatusBadge>
-                    ) : current ? (
-                      <StatusBadge tone='success'>
-                        {t('backgroundJobs.facts.connected')}
-                      </StatusBadge>
-                    ) : (
-                      <StatusBadge tone='neutral'>Redis</StatusBadge>
-                    ),
-                  },
-                  {
-                    key: 'server',
-                    label: t('backgroundJobs.facts.server'),
-                    value: backend.target,
-                  },
-                  {
-                    key: 'namespace',
-                    label: t('backgroundJobs.facts.namespace'),
-                    value: backend.namespace,
-                  },
-                  {
-                    key: 'concurrency',
-                    label: t('backgroundJobs.facts.concurrency'),
-                    value: backend.concurrency,
-                  },
-                  {
-                    key: 'attempts',
-                    label: t('backgroundJobs.facts.attempts'),
-                    value: backend.attempts,
-                  },
-                ]}
-              />
-            </CollapsibleContent>
-          </Collapsible>
+            </h3>
+            <FactsRow
+              items={[
+                {
+                  key: 'status',
+                  value: unreachable ? (
+                    <StatusBadge tone='danger'>
+                      {t('backgroundJobs.facts.unreachable')}
+                    </StatusBadge>
+                  ) : current ? (
+                    <StatusBadge tone='success'>
+                      {t('backgroundJobs.facts.connected')}
+                    </StatusBadge>
+                  ) : (
+                    <StatusBadge tone='neutral'>Redis</StatusBadge>
+                  ),
+                },
+                {
+                  key: 'server',
+                  label: t('backgroundJobs.facts.server'),
+                  value: backend.target,
+                },
+                {
+                  key: 'namespace',
+                  label: t('backgroundJobs.facts.namespace'),
+                  value: backend.namespace,
+                },
+                {
+                  key: 'concurrency',
+                  label: t('backgroundJobs.facts.concurrency'),
+                  value: backend.concurrency,
+                },
+                {
+                  key: 'attempts',
+                  label: t('backgroundJobs.facts.attempts'),
+                  value: backend.attempts,
+                },
+              ]}
+            />
+          </section>
         </div>
         {overview.defaultAdapter === 'memory' ? (
           <Alert>
