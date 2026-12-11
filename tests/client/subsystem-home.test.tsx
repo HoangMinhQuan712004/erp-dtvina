@@ -106,29 +106,15 @@ const region = (name: string) => screen.queryByRole('region', { name });
 const assetPages = ownedPages(moduleByKey('fixedAssets'));
 
 describe('a subsystem overview', () => {
-  it('draws the process with its reports beside it, then every page of the column', () => {
+  it('draws the process with its reports beside it, and no copy of the menu', () => {
     renderPage(<SubsystemHomePage />);
     expect(hrefs(diagram()!)).toContain('/accounting/asset-capitalizations');
     expect(
       screen.getAllByRole('region', { name: 'moduleMap.groups.reports' })[0],
     ).toHaveAttribute('data-slot', 'module-home-reports');
-    const entries = region('moduleMap.entriesBlock.title')!;
-    for (const title of [
-      'moduleMap.daily',
-      'moduleMap.groups.maintenance',
-      'moduleMap.groups.setup',
-    ])
-      expect(
-        within(entries).getByRole('region', { name: title }),
-      ).toBeInTheDocument();
-  });
-
-  it('finds one page by name among them', async () => {
-    renderPage(<SubsystemHomePage />);
-    const entries = region('moduleMap.entriesBlock.title')!;
-    await userEvent.type(within(entries).getByRole('searchbox'), 'zzzz');
-    expect(within(entries).queryAllByRole('link')).toHaveLength(0);
-    expect(within(entries).getByRole('status')).toBeInTheDocument();
+    // Owner 2026-12-11: the overview does not list every page again; the column and its group panels do.
+    expect(document.querySelector('[data-slot="module-entries"]')).toBeNull();
+    expect(screen.queryByRole('searchbox')).toBeNull();
   });
 
   it('shows no link to a page the viewer may not open', () => {

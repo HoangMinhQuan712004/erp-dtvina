@@ -44,7 +44,8 @@ Tệp chính: `client/lib/module-map.ts`, `client/lib/navigation-transform.ts`, 
 8. **Bảng con khi rê** chỉ bật cho phân hệ khác phân hệ đang đứng, khớp từng mục với cột. Cài đặt vẫn có bảng con khi
    đang ở phân hệ.
 9. **Tổng quan phân hệ**: Kế toán, Mua hàng, Bán hàng, Kho, Tài sản đều có trang chủ với sơ đồ quy trình đã có thật và
-   khối "Mọi lối vào" liệt kê đủ nhóm và trang của phân hệ (như màn 6 của mockup).
+   khối "Mọi lối vào" liệt kê đủ nhóm và trang của phân hệ (như màn 6 của mockup). Đã bỏ 2026-12-11: chủ chê Tổng quan
+   nhồi mọi thứ, xem L2 trong quy-hoach-erp.md.
 10. **Tất cả báo cáo**: một trang, ô tìm, nhóm theo loại; vào từ "Tất cả báo cáo" của phân hệ nào thì lọc sẵn loại báo cáo
     của phân hệ đó. Báo cáo không có dòng trong cột phải có ở trang này. Công ty theo Thông tư 99 không thấy mẫu Thông tư
     133 và ngược lại, như hiện nay. Đánh dấu yêu thích không làm ở đợt này.

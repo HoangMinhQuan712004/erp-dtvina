@@ -52,11 +52,6 @@ export const moduleMap = {
     customerSummary: '应收汇总',
     allReports: '全部报表',
   },
-  entriesBlock: {
-    title: '全部入口',
-    search: '在{{module}}中搜索',
-    none: '没有与“{{search}}”匹配的页面。',
-  },
   reportCategories: {
     label: '报表类别',
     all: '全部',

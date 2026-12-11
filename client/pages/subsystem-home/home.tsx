@@ -7,13 +7,12 @@ import { PageHeader } from '#components/page-header';
 
 import { useRouteAccess } from '../../routing/route-context.js';
 import { QuickCreate } from '../catalogs/module-home.js';
-import { ModuleEntries } from './entries.js';
 import { moduleOf, useSubsystemMenu } from './menu.js';
 import { ModuleProcess } from './parts.js';
 
 /**
  * Application change (docs/design/quy-hoach-erp.md): the overview of Tài sản, the one subsystem without a route group
- * of its own: the create button, the process diagram and reports, then every page of the column. The other four
+ * of its own: the create button, the process diagram and its reports; the pages themselves are in the column. The other four
  * overviews are their module's home page.
  */
 export function SubsystemHomePage(): ReactElement {
@@ -40,7 +39,6 @@ export function SubsystemHomePage(): ReactElement {
         <div className='@container flex min-w-0 flex-col gap-6'>
           <QuickCreate types={['asset']} />
           <ModuleProcess module='fixedAssets' />
-          <ModuleEntries module='fixedAssets' />
         </div>
       )}
     </PageContainer>

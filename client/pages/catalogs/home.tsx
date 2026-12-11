@@ -1,6 +1,6 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { BookOpenText, ChevronRight } from 'lucide-react';
+import { BookOpenText } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Link, useMatch, useOutlet } from 'react-router';
 import { cn } from 'cn';
@@ -36,7 +36,6 @@ import {
   PAYMENT_ROUTE_NAME,
   PAYMENT_TYPE,
 } from '../accounting/payments/kinds.js';
-import { ModuleEntries } from '../subsystem-home/entries.js';
 import { ModuleProcess } from '../subsystem-home/parts.js';
 import { useCatalogLinks } from './links.js';
 import { ModuleAttention, ModuleQuickActions } from './module-home.js';
@@ -346,76 +345,6 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
         <div className='grid min-w-0 gap-6 @[680px]:grid-cols-[minmax(0,1fr)_360px]'>
           <div className='flex min-w-0 flex-col gap-6'>
             <ModuleAttention module={module.key} />
-            <section
-              aria-label={t('catalogs.home.catalogs')}
-              data-slot='catalog-home-catalogs'
-              className='flex min-w-0 flex-col gap-4'
-            >
-              {documents.map((entry) => (
-                <div key={entry.type} className='flex min-w-0 flex-col gap-1'>
-                  <Heading>{t(entry.heading)}</Heading>
-                  <ul className='flex flex-col'>
-                    <li>
-                      <Link to={entry.path} className={ROW}>
-                        <IconTile
-                          icon={entry.icon}
-                          tone={module.tone}
-                          size={24}
-                        />
-                        <span className='flex min-w-0 flex-1 flex-col'>
-                          <span className='truncate font-medium'>
-                            {t(`${entry.key}.title`)}
-                          </span>
-                          <span
-                            className='text-xs text-muted-foreground sm:truncate'
-                            title={t(`${entry.key}.description`)}
-                          >
-                            {t(`${entry.key}.description`)}
-                          </span>
-                        </span>
-                        <ChevronRight
-                          aria-hidden
-                          className='size-4 shrink-0 text-muted-foreground'
-                        />
-                      </Link>
-                    </li>
-                  </ul>
-                </div>
-              ))}
-              {groups.map(({ group, rows }) => (
-                <div key={group.name} className='flex min-w-0 flex-col gap-1'>
-                  <Heading>{t(group.title)}</Heading>
-                  <ul className='flex flex-col'>
-                    {rows.map(({ place, path }) => (
-                      <li key={place.name}>
-                        <Link to={path} className={ROW}>
-                          <IconTile
-                            icon={CATALOG_CONFIGS[place.key]!.icon}
-                            tone={module.tone}
-                            size={24}
-                          />
-                          <span className='flex min-w-0 flex-1 flex-col'>
-                            <span className='truncate font-medium'>
-                              {t(`catalogs.${place.key}.title`)}
-                            </span>
-                            <span
-                              className='text-xs text-muted-foreground sm:truncate'
-                              title={t(`catalogs.${place.key}.description`)}
-                            >
-                              {t(`catalogs.${place.key}.description`)}
-                            </span>
-                          </span>
-                          <ChevronRight
-                            aria-hidden
-                            className='size-4 shrink-0 text-muted-foreground'
-                          />
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </section>
           </div>
           <section
             aria-label={t('catalogs.home.recent')}
@@ -495,7 +424,6 @@ function Home({ module }: { readonly module: CatalogModule }): ReactElement {
             )}
           </section>
         </div>
-        <ModuleEntries module={module.key} />
       </div>
     </PageContainer>
   );

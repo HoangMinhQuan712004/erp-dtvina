@@ -3,7 +3,6 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   BookOpenText,
   Banknote,
-  ChevronRight,
   FilePlus2,
   Scale,
   type LucideIcon,
@@ -36,15 +35,14 @@ import {
 } from '../../catalogs/module-home.js';
 import type { CatalogModule } from '../../catalogs/modules.js';
 import { INVOICE_KINDS } from '../invoices/kinds.js';
-import { ModuleEntries } from '../../subsystem-home/entries.js';
 import { ModuleProcess } from '../../subsystem-home/parts.js';
 import { AccountingStats } from './stats.js';
 import { useRoutePaths } from './use-route-paths.js';
 
 /**
  * The home of the Tổng hợp subsystem (docs/design/accounting-ui.md 9, dieu-huong-phan-he.md): the process diagram, the
- * figures of the books, then the documents, the tools and the catalogs, and, beside them, what changed last. The reports
- * are on the Báo cáo subsystem's home.
+ * figures of the books, what needs attention and, beside it, what changed last. The pages themselves are in the column and
+ * its group panels; the owner (2026-12-11) found the page lists here a third copy of the menu and had them taken out.
  * Every card shows only when the viewer may open the page it leads to, and a screen that is not in `client/routes.ts` yet
  * (payments, reconciliation, opening balances) has no card: the cards are found by route name, not imported.
  */
@@ -119,41 +117,6 @@ function Heading({ children }: { readonly children: string }): ReactElement {
     <h2 className='px-2 text-xs font-medium text-muted-foreground uppercase'>
       {children}
     </h2>
-  );
-}
-
-function CardRow({
-  to,
-  icon,
-  title,
-  description,
-  module,
-}: {
-  readonly to: string;
-  readonly icon: LucideIcon;
-  readonly title: string;
-  readonly description: string;
-  readonly module: CatalogModule;
-}): ReactElement {
-  return (
-    <li>
-      <Link to={to} className={ROW}>
-        <IconTile icon={icon} tone={module.tone} size={24} />
-        <span className='flex min-w-0 flex-1 flex-col'>
-          <span className='truncate font-medium'>{title}</span>
-          <span
-            className='text-xs text-muted-foreground sm:truncate'
-            title={description}
-          >
-            {description}
-          </span>
-        </span>
-        <ChevronRight
-          aria-hidden
-          className='size-4 shrink-0 text-muted-foreground'
-        />
-      </Link>
-    </li>
   );
 }
 
@@ -401,75 +364,11 @@ export function AccountingHome({
         <div className='grid min-w-0 gap-6 @[680px]:grid-cols-[minmax(0,1fr)_320px] @[1100px]:grid-cols-[minmax(0,1fr)_360px]'>
           <div className='flex min-w-0 flex-col gap-6'>
             <ModuleAttention module={module.key} />
-            <section
-              aria-label={t('accountingReports.home.main')}
-              data-slot='catalog-home-catalogs'
-              className='flex min-w-0 flex-col gap-5'
-            >
-              {documents.length ? (
-                <div
-                  data-slot='home-documents'
-                  className='flex min-w-0 flex-col gap-1'
-                >
-                  <Heading>{t('catalogs.groups.accountingDocuments')}</Heading>
-                  <ul className='grid grid-cols-1 gap-x-4 @[560px]:grid-cols-2'>
-                    {documents.map((card) => (
-                      <CardRow
-                        key={card.route}
-                        to={card.to}
-                        icon={card.icon}
-                        title={t(card.title)}
-                        description={t(card.description)}
-                        module={module}
-                      />
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-              {tools.length ? (
-                <div
-                  data-slot='home-tools'
-                  className='flex min-w-0 flex-col gap-1'
-                >
-                  <Heading>{t('accountingReports.home.tools')}</Heading>
-                  <ul className='grid grid-cols-1 gap-x-4 @[560px]:grid-cols-2'>
-                    {tools.map((card) => (
-                      <CardRow
-                        key={card.route}
-                        to={card.to}
-                        icon={card.icon}
-                        title={t(card.title)}
-                        description={t(card.description)}
-                        module={module}
-                      />
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-              {groups.map(({ group, rows }) => (
-                <div key={group.name} className='flex min-w-0 flex-col gap-1'>
-                  <Heading>{t(group.title)}</Heading>
-                  <ul className='grid grid-cols-1 gap-x-4 @[560px]:grid-cols-2'>
-                    {rows.map(({ place, path }) => (
-                      <CardRow
-                        key={place.name}
-                        to={path}
-                        icon={CATALOG_CONFIGS[place.key]!.icon}
-                        title={t(`catalogs.${place.key}.title`)}
-                        description={t(`catalogs.${place.key}.description`)}
-                        module={module}
-                      />
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </section>
           </div>
           {recentTypes.length ? (
             <Recent types={recentTypes} module={module} />
           ) : null}
         </div>
-        <ModuleEntries module='accounting' />
       </div>
     </PageContainer>
   );

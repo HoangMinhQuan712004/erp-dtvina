@@ -183,8 +183,10 @@ Tests: `tests/client/group-panel.test.tsx`. Browser check and timing: `storage/u
 ### Subsystem overviews, process diagrams and "Tất cả báo cáo"
 
 Each of the five has an overview, the column's first row. Four are their route group's page; Tài sản's is
-`pages/subsystem-home/home.tsx`. Every overview ends with `ModuleEntries` ("Mọi lối vào"): every page of the column in
-the same groups, read from the menu itself so it never offers what the menu hides. `/reports` is "Tất cả báo cáo"
+`pages/subsystem-home/home.tsx`. An overview holds only the quick-create buttons, the process diagram beside the
+module's reports, its figures, what needs attention and what changed last. It never lists the module's pages again: the
+owner (2026-12-11) found the "Mọi lối vào" block and the document, tool and catalog lists a third copy of the menu, and
+they were removed; the column and its group panels are the way to a page. `/reports` is "Tất cả báo cáo"
 (`all-reports.tsx`): `?category=` shows one kind, `?module=` says which subsystem it was opened from and narrows the
 party reports to its side. `/funds`, `/tax`, `/budgeting` and `/catalogs` redirect to `/accounting`.
 

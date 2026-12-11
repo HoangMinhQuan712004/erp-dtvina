@@ -52,11 +52,6 @@ export const moduleMap = {
     customerSummary: 'Tổng hợp công nợ phải thu',
     allReports: 'Tất cả báo cáo',
   },
-  entriesBlock: {
-    title: 'Mọi lối vào',
-    search: 'Tìm trong {{module}}',
-    none: 'Không có trang nào khớp “{{search}}”.',
-  },
   reportCategories: {
     label: 'Loại báo cáo',
     all: 'Tất cả',

@@ -1727,6 +1727,14 @@ The owner opened a draft sales invoice (HDB-2026-01030, 1780px, drawer expanded)
 
 **States to open for line tables while editing** (every table of `DocLines` and `LinesEditor`, new record, one line added, every picker filled with the longest real name, `[smoke]` and `[e2e]` data): 1780 (drawer expanded), 1440, 1280, 1024, 768 and 390 by touch, and dark at 1440 and 390; close-up of the table at each width, then the in-page audit (text cut, control clipped, inputs of one row not one height or centre line, a sub-line in an editing table, touch targets under 44px, header, actions column and add row on the columns, sideways scroll). Run `node` over `storage/ui-workflow/line-edit-sweep/` the way its README line says.
 
+## Owner's review of 2026-12-11: an overview is not a second menu
+
+**Tổng quan không liệt kê lại trang của phân hệ.** The owner found the overviews "nhồi mọi thứ": below the diagram,
+reports, figures and attention list came the documents, tools and every catalog with descriptions, then "Mọi lối vào"
+with every page of the column again, about 4,000 px at 1440. An overview keeps quick-create buttons, the process diagram
+beside the reports, figures, "Cần chú ý" and "Mới cập nhật"; finding a page is the column's and its group panels' job.
+Do not add a block that lists a module's pages, catalogs or settings to an overview.
+
 ## Owner's review of 2026-12-11: a menu column shows group rows, and a group shows a panel
 
 **Cột cấp 2 chỉ hiện dòng nhóm; rê chuột vào nhóm thì hiện bảng như bảng con trên thanh.** The owner rejected two

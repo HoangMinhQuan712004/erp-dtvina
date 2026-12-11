@@ -52,11 +52,6 @@ export const moduleMap = {
     customerSummary: 'Receivables summary',
     allReports: 'All reports',
   },
-  entriesBlock: {
-    title: 'All pages',
-    search: 'Search in {{module}}',
-    none: 'No page matches “{{search}}”.',
-  },
   reportCategories: {
     label: 'Report kinds',
     all: 'All',
