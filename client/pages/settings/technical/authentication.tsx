@@ -14,11 +14,6 @@ import { CellStack, DataTable } from '#components/data-table';
 import { Loading } from '#components/loading';
 import { StatusBadge } from '#components/status-badge';
 import { Button, buttonVariants } from '#components/ui/button';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '#components/ui/collapsible';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearchParams } from '#hooks/use-page-search';
 import {
@@ -494,18 +489,16 @@ function TechnicalList({
     [t('technical.auth.tech.sender'), settings.passwordReset.sender.origin],
   ];
   return (
-    <Collapsible className='rounded-lg border'>
-      <CollapsibleTrigger className='flex min-h-11 w-full items-center px-3 text-left text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring'>
+    <section className='space-y-2 rounded-lg border p-3 text-sm'>
+      <h3 className='font-medium text-muted-foreground'>
         {t('technical.common.technical')}
-      </CollapsibleTrigger>
-      <CollapsibleContent className='border-t p-3 text-sm'>
-        <Facts
-          items={rows.map(([label, origin]) => [
-            label,
-            `${origin.path}, ${t(`technical.auth.sources.${origin.source}`, { defaultValue: origin.source })}`,
-          ])}
-        />
-      </CollapsibleContent>
-    </Collapsible>
+      </h3>
+      <Facts
+        items={rows.map(([label, origin]) => [
+          label,
+          `${origin.path}, ${t(`technical.auth.sources.${origin.source}`, { defaultValue: origin.source })}`,
+        ])}
+      />
+    </section>
   );
 }
