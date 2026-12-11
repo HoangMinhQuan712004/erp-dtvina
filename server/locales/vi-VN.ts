@@ -1,4 +1,6 @@
 import type { AppServerResource } from './en-US.js';
+// Tình trạng hệ thống: the words of its page and of its notices are one file the client shares.
+import systemStatus from '../../client/locales/system-status/vi-VN.js';
 import agentsViOverrides from '../../client/locales/agents-vi.js';
 
 // The words of the accounting notices are one file the client shares, so the two never drift.
@@ -225,6 +227,7 @@ const viVN: AppServerResource = {
     channels: { inbox: 'Hộp thư', push: 'Thông báo đẩy', email: 'Email' },
   },
   accounting: { notices: accountingNotices },
+  systemStatus,
   accountingReports: {
     columns: {
       referenceNo: 'Số tham chiếu',
@@ -444,8 +447,8 @@ const viVN: AppServerResource = {
       generalLedger: 'Sổ cái chi tiết',
       partyLedger: 'Sổ chi tiết công nợ',
       trialBalance: 'Bảng cân đối số phát sinh',
-      agingDetail: 'Tuổi nợ chi tiết',
-      agingSummary: 'Tuổi nợ tổng hợp',
+      agingDetail: 'Công nợ chi tiết',
+      agingSummary: 'Công nợ tổng hợp',
       taxStatement: 'Bảng kê hoá đơn theo thuế suất',
       ledgerCheck: 'Đối chiếu sổ cái và sổ công nợ',
       balanceSheet: 'Bảng cân đối kế toán',
@@ -454,6 +457,17 @@ const viVN: AppServerResource = {
       tt99b01: 'B01-DN Báo cáo tình hình tài chính',
       tt99b02: 'B02-DN Báo cáo kết quả hoạt động kinh doanh',
       tt99b03: 'B03-DN Báo cáo lưu chuyển tiền tệ',
+      tt99b01klt: 'B01-DNKLT Báo cáo tình hình tài chính',
+      tt99b02klt: 'B02-DNKLT Báo cáo kết quả hoạt động kinh doanh',
+      tt99b03klt: 'B03-DNKLT Báo cáo lưu chuyển tiền tệ',
+      tt99b01a: 'B01a-DN Báo cáo tình hình tài chính giữa niên độ (đầy đủ)',
+      tt99b02a:
+        'B02a-DN Báo cáo kết quả hoạt động kinh doanh giữa niên độ (đầy đủ)',
+      tt99b03a: 'B03a-DN Báo cáo lưu chuyển tiền tệ giữa niên độ (đầy đủ)',
+      tt99b01b: 'B01b-DN Báo cáo tình hình tài chính giữa niên độ (tóm lược)',
+      tt99b02b:
+        'B02b-DN Báo cáo kết quả hoạt động kinh doanh giữa niên độ (tóm lược)',
+      tt99b03b: 'B03b-DN Báo cáo lưu chuyển tiền tệ giữa niên độ (tóm lược)',
       tt133b01a: 'B01a-DNN Báo cáo tình hình tài chính',
       tt133b01b: 'B01b-DNN Báo cáo tình hình tài chính',
       tt133b01klt: 'B01-DNNKLT Báo cáo tình hình tài chính',
@@ -461,8 +475,15 @@ const viVN: AppServerResource = {
       tt133b02: 'B02-DNN Báo cáo kết quả hoạt động kinh doanh',
       tt133b02sn: 'B02-DNSN Báo cáo kết quả hoạt động kinh doanh',
       tt133b03: 'B03-DNN Báo cáo lưu chuyển tiền tệ',
+      tt133b09dnn: 'B09-DNN Bản thuyết minh Báo cáo tài chính',
+      tt133b09dnnklt: 'B09-DNNKLT Bản thuyết minh Báo cáo tài chính',
+      tt133b09dnsn: 'B09-DNSN Bản thuyết minh Báo cáo tài chính',
+      tt99b09dn: 'B09-DN Bản thuyết minh Báo cáo tài chính',
+      tt99b09dnklt: 'B09-DNKLT Bản thuyết minh Báo cáo tài chính',
+      tt99b09a: 'B09a-DN Bản thuyết minh Báo cáo tài chính chọn lọc',
     },
     rows: {
+      noteItem: 'Chỉ tiêu',
       reversal: 'Bút toán đảo',
       noDimension: 'Không có giá trị',
       otherVoucher: 'Chứng từ khác',

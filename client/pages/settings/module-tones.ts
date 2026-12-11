@@ -22,8 +22,13 @@ export const SETTINGS_MODULE_TONES: Readonly<Record<string, Tone>> = {
   backgroundJobs: 'violet',
   // System settings → Kế toán (.agents/rules/accounting.md).
   accountingSettings: 'green',
-  // System settings → Cài đặt chung (System, Selling, Buying and Stock Settings).
-  generalSettings: 'blue',
+  // Định dạng số, and the settings of Bán hàng, Mua hàng and Kho.
+  generalSystemSettings: 'blue',
+  generalSellingSettings: 'orange',
+  generalBuyingSettings: 'blue',
+  generalStockSettings: 'teal',
+  // The Công ty card of System settings, a shortcut to a tab of Kế toán.
+  accountingCompany: 'green',
   // System settings → Mẫu in (.agents/rules/print.md).
   printAdmin: 'rose',
 };

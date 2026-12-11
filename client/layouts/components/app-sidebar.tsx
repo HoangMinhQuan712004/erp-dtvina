@@ -13,7 +13,8 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
+import { cn } from 'cn';
 
 import { Button } from '#components/ui/button';
 import {
@@ -98,13 +99,25 @@ interface ModuleDrawerState {
   readonly docked: boolean;
   readonly open: boolean;
   readonly setOpen: (open: boolean) => void;
+  /** The rail cell whose column the drawer shows, when it is not the module on screen. */
+  readonly peek: string | undefined;
+  /** Opens the drawer on a rail cell's column (quy-hoach-erp.md, L10: on a tablet a tap opens the column). */
+  readonly openFor: (key: string) => void;
 }
 
 const ModuleDrawerContext = createContext<ModuleDrawerState>({
   docked: true,
   open: false,
   setOpen: () => {},
+  peek: undefined,
+  openFor: () => {},
 });
+
+/** The module drawer, for the rail: whether the sidebar is docked, and how to open a cell's column when it is not. */
+// eslint-disable-next-line react-refresh/only-export-components -- the provider and its hook belong together
+export function useModuleDrawer(): ModuleDrawerState {
+  return useContext(ModuleDrawerContext);
+}
 
 /**
  * The shell's sidebar state: shadcn's provider, with the desktop icon mode kept in the shared sidebar preference
@@ -125,24 +138,43 @@ export function AppSidebarProvider({
 }): ReactElement {
   const [collapsed, setCollapsed] = useSidebarPreference();
   const docked = useModuleSidebarDocked();
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerShown, setDrawerShown] = useState(false);
+  const [peek, setPeek] = useState<string>();
+  // Opening from the header button, or closing, goes back to the module on screen.
+  const setDrawerOpen = useCallback((open: boolean) => {
+    setDrawerShown(open);
+    setPeek(undefined);
+  }, []);
+  const openFor = useCallback((key: string) => {
+    setDrawerShown(true);
+    setPeek(key);
+  }, []);
   useSuppressSidebarShortcut();
   // A drawer left open must not come back once the window is wide enough to dock the sidebar (state adjusted while
   // rendering, as React recommends over an effect).
   const [wasDocked, setWasDocked] = useState(docked);
   if (wasDocked !== docked) {
     setWasDocked(docked);
-    if (docked) setDrawerOpen(false);
+    if (docked) {
+      setDrawerShown(false);
+      setPeek(undefined);
+    }
   }
   // Application change (docs/design/drawer.md, "Hết khựng"): stable values, so the shell's re-render on a location
   // change (a drawer opening) does not hand every `useSidebar` reader — each menu button and its tooltip — a new one.
   const drawerState = useMemo(
-    () => ({ docked, open: drawerOpen, setOpen: setDrawerOpen }),
-    [docked, drawerOpen],
+    () => ({
+      docked,
+      open: drawerShown,
+      setOpen: setDrawerOpen,
+      peek,
+      openFor,
+    }),
+    [docked, drawerShown, setDrawerOpen, peek, openFor],
   );
   const onOpenChange = useCallback(
     (open: boolean) => (docked ? setCollapsed(!open) : setDrawerOpen(open)),
-    [docked, setCollapsed],
+    [docked, setCollapsed, setDrawerOpen],
   );
   return (
     <ModuleDrawerContext.Provider value={drawerState}>
@@ -196,10 +228,20 @@ function useSuppressSidebarShortcut(): void {
  * primitive's own mobile sheet carries an untranslated title; the App layout fills it with the two-tier
  * `PhoneNavigation` (`phone`, .agents/rules/shell.md#phone-navigation).
  */
+export interface ModuleColumnContent {
+  readonly title: string;
+  readonly menu: ReactNode;
+  /** The page the title leads to, when it has one of its own. */
+  readonly href?: string;
+  /** That page is the one on screen. */
+  readonly current?: boolean;
+}
+
 export function AppSidebar({
   label,
   mobile,
   module,
+  moduleFor,
   phone,
   rail,
 }: {
@@ -208,7 +250,9 @@ export function AppSidebar({
   /** Tier 1: the module rail. */
   readonly rail: ReactNode;
   /** Tier 2: the open module's title and menu, when the current page belongs to one. */
-  readonly module?: { readonly title: string; readonly menu: ReactNode };
+  readonly module?: ModuleColumnContent;
+  /** The column of a rail cell, by its key, for the tablet's drawer opened from the rail. */
+  readonly moduleFor?: (key: string) => ModuleColumnContent | undefined;
   /** The phone's labelled list of every entry, under a close button. */
   readonly mobile?: ReactNode;
   /**
@@ -234,6 +278,8 @@ export function AppSidebar({
   const railLabel = t('navigation.toggle', {
     defaultValue: 'Expand or collapse navigation',
   });
+  const drawerModule =
+    (drawer.peek ? moduleFor?.(drawer.peek) : undefined) ?? module;
   const closeRef = useRef<HTMLButtonElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
 
@@ -245,11 +291,19 @@ export function AppSidebar({
           data-sidebar='sidebar'
           data-slot='sidebar'
           data-mobile='true'
-          className='w-(--sidebar-width) gap-0 bg-sidebar p-0 text-sidebar-foreground'
+          // Application change (quy-hoach-erp.md, màn 10): the phone's navigation slides up from the bottom, the
+          // subsystems across its top within reach of a thumb.
+          className={
+            phone
+              ? 'gap-0 rounded-t-xl bg-sidebar p-0 text-sidebar-foreground data-[side=bottom]:h-[85dvh]'
+              : 'w-(--sidebar-width) gap-0 bg-sidebar p-0 text-sidebar-foreground'
+          }
           showCloseButton={false}
-          side='left'
+          side={phone ? 'bottom' : 'left'}
           style={
-            { '--sidebar-width': phone ? '20rem' : '18rem' } as CSSProperties
+            phone
+              ? undefined
+              : ({ '--sidebar-width': '18rem' } as CSSProperties)
           }
           ref={sheetRef}
           // Focus lands on the close button (a finger's opening moves it to the panel, client/lib/touch-dialog-focus.ts).
@@ -316,13 +370,16 @@ export function AppSidebar({
       >
         {rail}
       </div>
-      {module && !drawer.docked ? (
+      {drawerModule && !drawer.docked ? (
         <ModuleDrawer
-          title={module.title}
+          title={drawerModule.title}
+          href={drawerModule.href}
+          current={drawerModule.current}
           open={drawer.open}
           onOpenChange={drawer.setOpen}
         >
-          {module.menu}
+          {/* Another column is another menu: it starts at its own top, or at its selected row. */}
+          <div key={drawer.peek ?? ''}>{drawerModule.menu}</div>
         </ModuleDrawer>
       ) : null}
       {module && drawer.docked ? (
@@ -331,7 +388,17 @@ export function AppSidebar({
           className='flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden'
         >
           <div className='app-module-header'>
-            <span className='truncate'>{module.title}</span>
+            {module.href ? (
+              <Link
+                to={module.href}
+                aria-current={module.current ? 'page' : undefined}
+                className={cn(TITLE_LINK, 'min-h-8')}
+              >
+                <span className='truncate'>{module.title}</span>
+              </Link>
+            ) : (
+              <span className='truncate'>{module.title}</span>
+            )}
           </div>
           <SidebarContent className='app-navigation'>
             {module.menu}
@@ -347,6 +414,10 @@ export function AppSidebar({
   );
 }
 
+/** A column title that leads to a page (System settings'). */
+const TITLE_LINK =
+  '-mx-2 flex min-w-0 flex-1 items-center rounded-md px-2 outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current=page]:bg-sidebar-primary aria-[current=page]:text-sidebar-primary-foreground';
+
 /**
  * Application change (tablet layout): the open module's list where its sidebar does not fit, as a sheet from the left
  * over the page, with the module's title, a close button, and the same rows as the docked sidebar at touch height.
@@ -354,11 +425,15 @@ export function AppSidebar({
  */
 function ModuleDrawer({
   title,
+  href,
+  current,
   open,
   onOpenChange,
   children,
 }: {
   readonly title: string;
+  readonly href?: string;
+  readonly current?: boolean;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly children: ReactNode;
@@ -393,9 +468,19 @@ function ModuleDrawer({
           }}
         >
           <SidebarHeader className='h-14 shrink-0 flex-row items-center justify-between gap-2 px-3'>
-            <span className='min-w-0 truncate text-base font-semibold'>
-              {title}
-            </span>
+            {href ? (
+              <Link
+                to={href}
+                aria-current={current ? 'page' : undefined}
+                className={cn(TITLE_LINK, 'min-h-11 text-base font-semibold')}
+              >
+                <span className='truncate'>{title}</span>
+              </Link>
+            ) : (
+              <span className='min-w-0 truncate text-base font-semibold'>
+                {title}
+              </span>
+            )}
             <Button
               aria-label={t('navigation.close', {
                 defaultValue: 'Close navigation',

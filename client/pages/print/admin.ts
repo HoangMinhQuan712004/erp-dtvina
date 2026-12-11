@@ -136,23 +136,6 @@ export function useTags(kind: 'document' | 'report' | undefined, key: string | u
   });
 }
 
-export interface PrintSettings {
-  readonly address: string;
-  readonly phone: string;
-  readonly email: string;
-  readonly company: { readonly name: string; readonly taxId: string };
-}
-
-export function useSettings() {
-  const api = useApiClient();
-  return useQuery({
-    queryKey: [...KEY, 'settings'],
-    queryFn: async ({ signal }) =>
-      (await api.request<{ data: PrintSettings }>({ path: 'print/settings', signal }))
-        .data,
-  });
-}
-
 /** Reads everything of the module again after a write. */
 export function useRefresh(): () => Promise<void> {
   const queries = useQueryClient();

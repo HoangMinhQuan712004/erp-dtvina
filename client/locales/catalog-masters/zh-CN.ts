@@ -14,7 +14,7 @@ export const catalogTypes = {
 
 export const catalogScreens = {
   language: {
-    title: '语言',
+    title: '打印语言',
     description: '客户、供应商和打印单据可用的语言。',
     new: '添加语言',
     newTitle: '新建语言',
@@ -149,6 +149,8 @@ export const catalogGroups = {
 };
 
 export const catalogHints = {
+  financialNoteForm:
+    '留空则编制年度附注。编制某一季度的中期附注时，请选择 B09a-DN。',
   fiscalYearBasis:
     '微型企业编制专用报表。认定标准：第80/2021/ND-CP号议定第5条。',
   accountOriginalTerm:

@@ -13,6 +13,7 @@ import {
   describeRoute,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
+import { databaseManagerToken } from '@nocobase/db';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
@@ -26,6 +27,8 @@ import {
   type AutoEmailCaller,
 } from '../accounting/auto-email-report.js';
 import { AccountingError } from '../accounting/errors.js';
+import { companyFramework } from '../accounting/financial/statutory.js';
+import { ofOtherFramework } from '../accounting/framework.js';
 import { REPORT_KEYS } from '../accounting/reports/export.js';
 import { REPORT_ACCESS } from '../accounting/reports/shared.js';
 
@@ -115,6 +118,12 @@ export const accountingAutoEmailRoutes: AppApiRouteContribution<Application> =
         }),
       };
     };
+    const offeredReports = async () => {
+      const framework = await companyFramework(
+        app.container.resolve(databaseManagerToken).connection(),
+      );
+      return REPORT_KEYS.filter((key) => !ofOtherFramework(key, framework));
+    };
     const translate = async <T>(work: () => Promise<T>): Promise<T> => {
       try {
         return await work();
@@ -168,7 +177,8 @@ export const accountingAutoEmailRoutes: AppApiRouteContribution<Application> =
             query.report ? { report: query.report } : {},
           ),
           dateFields: REPORT_DATE_FIELDS,
-          reportKeys: REPORT_KEYS,
+          // The reports the dialog offers: not those of the circular the company does not keep its books under.
+          reportKeys: await offeredReports(),
         });
       },
     );

@@ -151,9 +151,6 @@ function FlowEditor(): ReactElement {
   );
   const [users, setUsers] = useState<Record<string, string>>({});
   const [units, setUnits] = useState<Record<string, string>>({});
-  const [open, setOpen] = useState<ReadonlySet<number>>(
-    () => new Set(creating ? [] : [0]),
-  );
   const [tried, setTried] = useState(false);
   // Saving is one operation per click: a retry of the same draft reuses its key, so a lost answer neither creates a
   // second flow nor answers a false "changed meanwhile" (approval.md, "Submission keys").
@@ -269,19 +266,9 @@ function FlowEditor(): ReactElement {
         ),
       ),
     );
-    // Indexes after the new level move down by one; the new one opens.
-    setOpen(
-      (old) =>
-        new Set([
-          ...[...old].map((index) => (index >= at ? index + 1 : index)),
-          at,
-        ]),
-    );
   }
   function focusPath(path: string): void {
     const level = pathOf(path)?.level;
-    if (level !== null && level !== undefined)
-      setOpen((old) => new Set([...old, level]));
     requestAnimationFrame(() => {
       const target =
         editorRef.current?.querySelector<HTMLElement>(
@@ -569,15 +556,6 @@ function FlowEditor(): ReactElement {
                       level={level}
                       index={index}
                       count={draft.definition.levels.length}
-                      open={open.has(index)}
-                      onToggle={() =>
-                        setOpen((old) => {
-                          const next = new Set(old);
-                          if (next.has(index)) next.delete(index);
-                          else next.add(index);
-                          return next;
-                        })
-                      }
                       onChange={(next) =>
                         setLevels(
                           replaceAt(draft.definition.levels, index, next),
@@ -585,31 +563,9 @@ function FlowEditor(): ReactElement {
                       }
                       onMove={(by) => {
                         setLevels(move(draft.definition.levels, index, by));
-                        setOpen(
-                          (old) =>
-                            new Set(
-                              [...old].map((item) =>
-                                item === index
-                                  ? index + by
-                                  : item === index + by
-                                    ? index
-                                    : item,
-                              ),
-                            ),
-                        );
                       }}
                       onRemove={() => {
                         setLevels(removeAt(draft.definition.levels, index));
-                        setOpen(
-                          (old) =>
-                            new Set(
-                              [...old]
-                                .filter((item) => item !== index)
-                                .map((item) =>
-                                  item > index ? item - 1 : item,
-                                ),
-                            ),
-                        );
                       }}
                       context={context}
                       summary={level.groups

@@ -21,12 +21,18 @@ export const financial = {
       'Chưa có tài khoản chi tiết nào thuộc nhóm Chi phí đi vay; mở tài khoản chi tiết của 635 cho chi phí đi vay và gán nhóm.',
     investmentProperty:
       'Chưa có tài khoản doanh thu hoặc giá vốn nào thuộc nhóm bất động sản đầu tư; mở tài khoản chi tiết và gán nhóm.',
+    exchangeDifferenceOpen:
+      'Còn số dư trên TK 413 chưa kết chuyển vào doanh thu hoặc chi phí tài chính (Thông tư 133 Điều 52: TK 413 không có số dư); mã 430 chỉ lấy TK 418 trừ TK 419 nên hai bên cân đối lệch đúng số này.',
   },
   termWarning: {
     title: 'Một số khoản chưa chia được ngắn hạn và dài hạn',
     body: 'Các tài khoản này có số dư nhưng chưa khai lịch đến hạn hoặc kỳ hạn gốc, nên mỗi khoản đang nằm ở dòng của nhóm mình. Mở tài khoản trong Kế toán > Danh mục > Tài khoản kế toán và khai kỳ hạn.',
   },
-  groups: { statements: 'Báo cáo tài chính', tt99: 'Thông tư 99' },
+  groups: {
+    statements: 'Báo cáo tài chính',
+    tt99: 'Thông tư 99',
+    tt99Interim: 'Giữa niên độ (Thông tư 99)',
+  },
   filters: {
     basedOn: 'Tính theo',
     byYear: 'Năm tài chính',
@@ -154,7 +160,48 @@ export const financial = {
     text: 'Đặt bộ lọc rồi tạo một báo cáo mới.',
     generate: 'Tạo báo cáo mới',
   },
+  interim: {
+    quarter: 'Quý',
+    quarters: {
+      q1: 'Quý I',
+      q2: 'Quý II (bán niên)',
+      q3: 'Quý III',
+      q4: 'Quý IV',
+    },
+    closing: 'Số cuối quý',
+    opening: 'Số đầu năm',
+    quarterThis: 'Quý {{quarter}} năm nay',
+    quarterLast: 'Quý {{quarter}} năm trước',
+    cumulativeThis: 'Luỹ kế năm nay',
+    cumulativeLast: 'Luỹ kế năm trước',
+  },
   tt99: {
+    b01a: {
+      menu: 'B01a Tình hình tài chính (đầy đủ)',
+      title: 'B01a-DN Báo cáo tình hình tài chính giữa niên độ (đầy đủ)',
+    },
+    b02a: {
+      menu: 'B02a Kết quả kinh doanh (đầy đủ)',
+      title:
+        'B02a-DN Báo cáo kết quả hoạt động kinh doanh giữa niên độ (đầy đủ)',
+    },
+    b03a: {
+      menu: 'B03a Lưu chuyển tiền tệ (đầy đủ)',
+      title: 'B03a-DN Báo cáo lưu chuyển tiền tệ giữa niên độ (đầy đủ)',
+    },
+    b01b: {
+      menu: 'B01b Tình hình tài chính (tóm lược)',
+      title: 'B01b-DN Báo cáo tình hình tài chính giữa niên độ (tóm lược)',
+    },
+    b02b: {
+      menu: 'B02b Kết quả kinh doanh (tóm lược)',
+      title:
+        'B02b-DN Báo cáo kết quả hoạt động kinh doanh giữa niên độ (tóm lược)',
+    },
+    b03b: {
+      menu: 'B03b Lưu chuyển tiền tệ (tóm lược)',
+      title: 'B03b-DN Báo cáo lưu chuyển tiền tệ giữa niên độ (tóm lược)',
+    },
     b01: {
       menu: 'B01 Tình hình tài chính',
       title: 'B01-DN Báo cáo tình hình tài chính',
@@ -166,6 +213,18 @@ export const financial = {
     b03: {
       menu: 'B03 Lưu chuyển tiền tệ',
       title: 'B03-DN Báo cáo lưu chuyển tiền tệ',
+    },
+    b01klt: {
+      menu: 'B01 Tình hình tài chính (không hoạt động liên tục)',
+      title: 'B01-DNKLT Báo cáo tình hình tài chính',
+    },
+    b02klt: {
+      menu: 'B02 Kết quả kinh doanh (không hoạt động liên tục)',
+      title: 'B02-DNKLT Báo cáo kết quả hoạt động kinh doanh',
+    },
+    b03klt: {
+      menu: 'B03 Lưu chuyển tiền tệ (không hoạt động liên tục)',
+      title: 'B03-DNKLT Báo cáo lưu chuyển tiền tệ',
     },
     item: 'Chỉ tiêu',
     code: 'Mã số',
@@ -188,6 +247,19 @@ export const financial = {
         ms_60: 'Lợi nhuận sau thuế',
       },
       b03: {
+        ms_20: 'Tiền từ kinh doanh',
+        ms_30: 'Tiền từ đầu tư',
+        ms_40: 'Tiền từ tài chính',
+        ms_70: 'Tiền cuối kỳ',
+      },
+      b01klt: { ms_100: 'Tổng tài sản', ms_440: 'Tổng nguồn vốn' },
+      b02klt: {
+        ms_10: 'Doanh thu thuần',
+        ms_20: 'Lợi nhuận gộp',
+        ms_50: 'Lợi nhuận trước thuế',
+        ms_60: 'Lợi nhuận sau thuế',
+      },
+      b03klt: {
         ms_20: 'Tiền từ kinh doanh',
         ms_30: 'Tiền từ đầu tư',
         ms_40: 'Tiền từ tài chính',

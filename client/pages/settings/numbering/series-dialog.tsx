@@ -84,7 +84,14 @@ interface Draft {
 const MAX_CONDITIONS = 10;
 const COUNTERS = [4, 5, 6] as const;
 
-function draftOf(series: NumberingSeries | undefined): Draft {
+function draftOf(
+  series: NumberingSeries | undefined,
+  replacing?: NumberingSeries,
+): Draft {
+  // "Đổi mẫu số": a new pattern that takes the place of a used one, with its conditions and reset to start from
+  // (docs/design/lam-lai-chung-tu.md, mục 3.2). The old one is turned off when this one is saved.
+  if (!series && replacing)
+    return { ...draftOf(replacing), pattern: '', active: true };
   if (!series)
     return {
       pattern: '',
@@ -121,6 +128,12 @@ type Preview =
  * nothing to work on: it goes back to the page, where the type is chosen or the error explained (owner check,
  * 2026-11-21: it used to spin forever).
  */
+/** `2026-12-12` as `12/12/2026`: no machine date on a screen (docs/design/lam-lai-chung-tu.md, mục 3.1). */
+const displayDate = (iso: string): string => {
+  const [year, month, day] = iso.split('-');
+  return year && month && day ? `${day}/${month}/${year}` : iso;
+};
+
 export default function SeriesDialog(): ReactElement {
   const outlet = useOutletContext<NumberingOutlet | undefined>();
   const [params] = useSearchParams();
@@ -159,12 +172,17 @@ function SeriesForm(): ReactElement {
   const editing = Boolean(seriesId);
   const missing = editing && state !== undefined && !series;
 
-  const saved = draftOf(series);
+  const replacing = !seriesId
+    ? state?.series.find((item) => item.id === params.get(PARAM.replace))
+    : undefined;
+  const saved = draftOf(series, replacing);
   const [edited, setEdited] = useState<{ source: unknown; draft: Draft }>();
   const draft =
-    edited && edited.source === (series ?? 'new') ? edited.draft : saved;
+    edited && edited.source === (series ?? replacing ?? 'new')
+      ? edited.draft
+      : saved;
   const setDraft = (next: Draft) =>
-    setEdited({ source: series ?? 'new', draft: next });
+    setEdited({ source: series ?? replacing ?? 'new', draft: next });
 
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -292,6 +310,10 @@ function SeriesForm(): ReactElement {
           reset: draft.reset,
           conditions,
         };
+        // The server's prefix rule counts turned-off patterns too (their numbers stay in the registry), so the new pattern
+        // must start with other fixed text whatever happens to the old one; the old one is turned off only after the new
+        // one was kept, so a refused pattern changes nothing.
+        const retire = replacing?.active ? replacing : undefined;
         const added = await submission.run({ path, json }, (key, signal) =>
           api
             .request({
@@ -304,6 +326,12 @@ function SeriesForm(): ReactElement {
             .then(() => true),
         );
         if (!added) return;
+        if (retire)
+          await api.request({
+            path: seriesPath(retire.id),
+            method: 'PATCH',
+            json: { active: false },
+          });
         toaster.show({
           type: 'success',
           title: t('numbering.admin.editor.created'),
@@ -325,7 +353,9 @@ function SeriesForm(): ReactElement {
   const dialogTitle = t(
     editing
       ? 'numbering.admin.editor.editTitle'
-      : 'numbering.admin.editor.createTitle',
+      : replacing
+        ? 'chungTu.numbering.replaceTitle'
+        : 'numbering.admin.editor.createTitle',
   );
   const dialogDescription = t(
     editing
@@ -392,6 +422,19 @@ function SeriesForm(): ReactElement {
             return save();
           }}
         >
+          {replacing ? (
+            <Alert>
+              <ListOrdered aria-hidden />
+              <AlertTitle>
+                {t('chungTu.numbering.replaceNoteTitle', {
+                  pattern: replacing.pattern,
+                })}
+              </AlertTitle>
+              <AlertDescription className='text-pretty'>
+                {t('chungTu.numbering.replaceNote')}
+              </AlertDescription>
+            </Alert>
+          ) : null}
           {locked ? (
             <Alert>
               <LockIcon aria-hidden />
@@ -543,7 +586,7 @@ function SeriesForm(): ReactElement {
                 {preview.status === 'needsUnit'
                   ? t('numbering.admin.editor.previewNeedsUnit')
                   : t('numbering.admin.editor.previewHint', {
-                      date: outlet?.date ?? '',
+                      date: displayDate(outlet?.date ?? ''),
                     })}
               </span>
             </div>
@@ -771,6 +814,35 @@ function ConditionsEditor({
                       {['true', 'false'].map((value) => (
                         <SelectItem key={value} value={value}>
                           {t(`numbering.admin.values.${value}`)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                );
+              if (field?.options?.length && condition.op !== 'in')
+                return (
+                  <Select
+                    items={field.options.map((option) => ({
+                      value: option.value,
+                      label: option.title,
+                    }))}
+                    value={condition.text || null}
+                    onValueChange={(value) =>
+                      update(index, { text: String(value ?? '') })
+                    }
+                  >
+                    <SelectTrigger
+                      className='col-span-2 w-full sm:col-span-1'
+                      aria-label={label}
+                    >
+                      <SelectValue
+                        placeholder={t('numbering.admin.editor.value')}
+                      />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {field.options.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.title}
                         </SelectItem>
                       ))}
                     </SelectContent>

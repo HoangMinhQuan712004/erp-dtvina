@@ -84,7 +84,11 @@ export interface ConditionField {
   readonly type?: string;
   /** The field holds a person's or a unit's id: a condition's value reads as their name. */
   readonly ref?: 'user' | 'unit';
+  /** A choice field's values with their names, so a condition picks "Thu tiền" instead of typing `receive`. */
+  readonly options?: readonly { readonly value: string; readonly title: string }[];
 }
+
+const KEY_LIKE = /^[A-Za-z][\w-]*(\.[\w-]+)+$/u;
 
 export function useConditionFields(
   type: string | null,
@@ -105,6 +109,7 @@ export function useConditionFields(
         common: boolean;
         type?: string;
         ref?: 'user' | 'unit';
+        options?: readonly { value: string; title: string }[];
       }[];
     };
   }>(type ? `documents/${encodeURIComponent(type)}` : 'documents/-', {
@@ -116,9 +121,21 @@ export function useConditionFields(
       .filter((field) => !field.common)
       .map((field) => ({
         name: field.name,
-        title: known(field.title, field.title || field.name),
+        // An untranslated key (`accounting.dimension.fields.cell.x`) is no name for a person: the field's own name then.
+        title: known(
+          field.title,
+          !field.title || KEY_LIKE.test(field.title) ? field.name : field.title,
+        ),
         type: field.type,
         ...(field.ref ? { ref: field.ref } : {}),
+        ...(field.options?.length
+          ? {
+              options: field.options.map((option) => ({
+                value: option.value,
+                title: known(option.title, option.value),
+              })),
+            }
+          : {}),
       }));
     // A document's unit and reference number are conditions too (numbering.md, "Áp dụng khi").
     return kind === 'document'
@@ -236,6 +253,8 @@ export function useValueLabels(
         (value === 'true' || value === 'false')
       )
         return t(`numbering.admin.values.${value}`);
+      const option = described?.options?.find((item) => item.value === value);
+      if (option) return option.title;
       return known?.[field]?.[value] ?? value;
     },
     [fields, known, t],

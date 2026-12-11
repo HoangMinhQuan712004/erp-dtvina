@@ -1,4 +1,5 @@
 import catalogModuleRoutes from './pages/catalogs/routes.js';
+import subsystemHomeRoutes from './pages/subsystem-home/routes.js';
 import auditRoutes from './pages/settings/audit/routes.js';
 import databaseExplorerRoutes from './pages/settings/database-explorer/routes.js';
 import numberingRoutes from './pages/settings/numbering/routes.js';
@@ -9,6 +10,7 @@ import generalSettingsRoutes from './pages/settings/general/routes.js';
 import excelRoutes, { excelSettingsRoutes } from './pages/excel/routes.js';
 import printRoutes from './pages/print/routes.js';
 import backgroundJobsRoutes from './pages/settings/background-jobs/routes.js';
+import systemStatusRoutes from './pages/settings/system-status/routes.js';
 import { readAppClientRuntimeConfig } from '@nocobase/app-client/runtime';
 import notificationRoutes from './pages/settings/notifications/routes.js';
 import { Home } from 'lucide-react';
@@ -49,7 +51,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/inbox',
   },
   {
-    // Assign To (docs/design/assign-to.md): the person's own ToDo list, reached from the account menu. `GET /api/todos` answers only
+    // Assign To (docs/design/assign-to.md): the person's own ToDo list, the inbox's second tab (`#lib/page-tabs`). `GET /api/todos` answers only
     // the caller's own ToDo, so the page needs no grant of its own.
     authz: 'skip',
     auth: 'required',
@@ -59,7 +61,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/todos',
   },
   {
-    // A personal page reached from the account menu; the Web Push API answers only the caller's own devices.
+    // The old address of the browser notifications: it forwards to `/me/push-devices`.
     authz: 'skip',
     auth: 'required',
     breadcrumb: { title: 'pushDevices.title' },
@@ -136,6 +138,8 @@ export function createApplicationRoutes(
     appRoutes,
     // Application change: the Sales and Stock modules and their catalogs (docs/design/catalogs.md).
     catalogModuleRoutes,
+    // Application change: the homes of the subsystems with no route group (docs/design/dieu-huong-phan-he.md).
+    subsystemHomeRoutes,
     settingsShellRoutes,
     // Personal settings (/me): the template's frame for the pages of the signed-in person's own account.
     personalSettingsRoutes,
@@ -160,6 +164,8 @@ export function createApplicationRoutes(
     printRoutes,
     // Application change: System settings → Việc nền, the Redis jobs backend (docs/design/redis-plugins.md).
     backgroundJobsRoutes,
+    // Application change: System settings → Tình trạng hệ thống (docs/design/cai-dat-gon.md, mục 5).
+    systemStatusRoutes,
     // Application change: System settings → Kế toán, the company, Accounts Settings and the chart loader
     // (.agents/rules/accounting.md).
     accountingSettingsRoutes,

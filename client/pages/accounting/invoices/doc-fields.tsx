@@ -574,7 +574,9 @@ export function useFieldKit(options: FieldKitOptions): FieldKit {
       ? 'percent'
       : ['discountAmount', 'paidAmount', 'writeOffAmount'].includes(name)
         ? 'money'
-        : undefined;
+        : name === 'customsExchangeRate'
+          ? 'number'
+          : undefined;
     return control(field, {
       id,
       value: values[name] ?? '',

@@ -1,3 +1,4 @@
+import { History } from 'lucide-react';
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -46,7 +47,8 @@ export default function PrintLogPage(): ReactElement {
   const rows = events.data?.pages.flatMap((page) => page.data) ?? [];
   return (
     <SettingsModulePage
-      title={t('print.admin.title')}
+      title={t('chungTu.printTitles.log')}
+      icon={History}
       description={t('print.admin.logDescription')}
     >
       <SettingsError error={events.error} retry={() => void events.refetch()} />

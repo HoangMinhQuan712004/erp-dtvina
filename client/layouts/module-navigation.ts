@@ -2,9 +2,10 @@ import type {
   AppClientRegisteredRoute,
   AppClientRouteIcon,
 } from '@nocobase/app-client/plugins';
-
 import { matchPath } from 'react-router';
 
+import type { Tone } from '#components/tone';
+import { settingsGroups } from '#lib/settings-arrangement';
 import {
   SETTINGS_HOME,
   type SettingsCategory,
@@ -80,6 +81,7 @@ export function moduleEntries(
         navigation: { title: homeTitle, icon: homeIcon },
       },
       children: [],
+      subsystem: module.subsystem,
     },
     ...module.children,
   ];
@@ -112,51 +114,66 @@ export function findRoute(
 
 /**
  * Application change, at the owner's request (2026-11-21, docs/design/sidebar.md#cài-đặt-hệ-thống): System settings
- * gets a second tier like a module. The template keeps settings to a card home without a resident sidebar
- * (settings-navigation.md); here the card home stays, as the first entry ("Overview"), and the sidebar lists the same
- * catalog the home shows: one section per category, one entry per module. A module's tabs stay inside its page.
+ * gets a second tier like a module. Since 2026-12-12 (owner, docs/design/cai-dat-gon.md) it is eleven flat rows in three
+ * blocks with a line between them, no panel and no group name. There is no "Overview" row: the column's title leads to
+ * `/settings`.
+ *
+ * `items` is the column (also the tablet's drawer and the phone's sheet); `groups` is the same rows, for the panel of the
+ * rail's cell.
  *
  * The rail's settings entry stays selected on every settings page (`collapseSettingsNavigation`), so the entry to mark
- * here is worked out separately: the module whose routes the current URL matches; failing that, the module whose path
- * the URL lies under (a plugin's detail page registered beside its module, such as the capability guide's entries);
- * the home on the home itself.
+ * here is worked out separately: the entry whose routes the current URL matches; failing that, the one whose path the
+ * URL lies under (a plugin's detail page registered beside its module); the home on the home itself, which marks the
+ * column's title.
  */
 export function settingsSidebar(
   home: AppClientRegisteredRoute,
   catalog: readonly SettingsCategory[],
   matched: readonly AppClientRegisteredRoute[],
   pathname: string,
-  overview: { readonly title: string; readonly icon: AppClientRouteIcon },
-): { items: RouteNavigationItem[]; selectedKey: string | undefined } {
-  const items: RouteNavigationItem[] = [
-    { route: { ...home, navigation: overview }, children: [] },
-    ...catalog.map((category) => ({
-      route: category.route,
-      children: category.modules.map((module) => ({
-        route: { ...module.target, navigation: module.route.navigation },
-        children: [],
-      })),
+  /** A business page the viewer may open, by name: the pages shown in System settings (`SETTINGS_REGION`). */
+  pageOf: (name: string) => AppClientRegisteredRoute | undefined = () =>
+    undefined,
+): {
+  items: RouteNavigationItem[];
+  groups: RouteNavigationItem[];
+  selectedKey: string | undefined;
+  /** The tone of the group the page on screen is in, for its title tile. */
+  tone: Tone | undefined;
+} {
+  const sections = settingsGroups(catalog, pageOf);
+  // Eleven flat rows in three blocks, a line between the blocks (docs/design/cai-dat-gon.md, mục 1). The rail's gear
+  // lists the same rows, with no group name.
+  const items = sections.flatMap((section, index): RouteNavigationItem[] =>
+    section.entries.map((entry, at) => ({
+      route: entry.route,
+      children: [],
+      ...(index > 0 && at === 0 ? { startGroup: true } : {}),
     })),
-  ];
+  );
+  const groups = items;
+
+  const entries = sections.flatMap((section) => section.entries);
   const keys = new Set(matched.map(routeKey));
-  const modules = catalog.flatMap((category) => category.modules);
   const current =
-    modules.find((module) =>
-      subtree(module.route).some((route) => keys.has(routeKey(route))),
+    entries.find((entry) =>
+      [entry.module, ...entry.also]
+        .flatMap(subtree)
+        .some((route) => keys.has(routeKey(route))),
     ) ??
-    modules
+    entries
       .filter(
-        (module) =>
-          module.route.path !== home.path &&
-          matchPath({ path: module.route.path, end: false }, pathname),
+        (entry) =>
+          entry.module.path !== home.path &&
+          matchPath({ path: entry.module.path, end: false }, pathname),
       )
-      .sort((a, b) => b.route.path.length - a.route.path.length)[0];
+      .sort((a, b) => b.module.path.length - a.module.path.length)[0];
   const selectedKey = current
-    ? routeKey(current.target)
+    ? routeKey(current.route)
     : keys.has(routeKey(home))
       ? routeKey(home)
       : undefined;
-  return { items, selectedKey };
+  return { items, groups, selectedKey, tone: current?.tone };
 }
 
 function subtree(route: AppClientRegisteredRoute): AppClientRegisteredRoute[] {
@@ -173,8 +190,8 @@ export interface PhoneModule {
   readonly entries: readonly RouteNavigationItem[];
   /** The tier-2 entry to mark as the page on screen. */
   readonly selectedKey: string | undefined;
-  /** Whether tier 2 draws its top-level groups as headed sections (System settings) or as collapsible groups. */
-  readonly sections: boolean;
+  /** System settings, which the phone's sheet opens from the second row rather than from a subsystem tile. */
+  readonly settings: boolean;
 }
 
 export interface PhoneNavigationModel {
@@ -224,7 +241,7 @@ export function phoneNavigation({
       item: settingsEntry,
       entries: settings.items,
       selectedKey: settings.selectedKey,
-      sections: true,
+      settings: true,
     });
   for (const item of rail)
     if (isModule(item))
@@ -233,7 +250,7 @@ export function phoneNavigation({
         item,
         entries: moduleEntries(item, moduleHome.title, moduleHome.icon),
         selectedKey,
-        sections: false,
+        settings: false,
       });
   const current =
     rail.find(

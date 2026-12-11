@@ -1,9 +1,12 @@
 import permissionAdmin from './permission-admin/zh-CN.js';
 import permissionMatrix from './permission-matrix/zh-CN.js';
 import orgChart from './org-chart/zh-CN.js';
+import homeSetupWords from './home-setup/zh-CN.js';
+import homeDashboardWords from './home-daily/zh-CN.js';
 import * as accountingSettings from './accounting-settings/zh-CN.js';
 import * as accountingControls from './accounting-controls/zh-CN.js';
 import * as accountingDimension from './accounting-dimension/zh-CN.js';
+import * as accountingNotes from './accounting-notes/zh-CN.js';
 import * as accountingB12 from './accounting-b12/zh-CN.js';
 import * as accountingAddE1 from './accounting-add-e1/zh-CN.js';
 import * as accountingAddE3 from './accounting-add-e3/zh-CN.js';
@@ -14,6 +17,7 @@ import * as accountingB13Ui from './accounting-b13-ui/zh-CN.js';
 import { todo as todoWords } from './todo/zh-CN.js';
 import { inboxPage as inboxPageWords } from './inbox-page/zh-CN.js';
 import * as accountingAer from './accounting-aer/zh-CN.js';
+import technicalScreens from './technical/zh-CN.js';
 import * as submissionQueue from './submission-queue/zh-CN.js';
 import * as accountingB14 from './accounting-b14/zh-CN.js';
 import * as accountingB14Ui from './accounting-b14-ui/zh-CN.js';
@@ -40,6 +44,7 @@ import * as accountingPeriod from './accounting-period/zh-CN.js';
 import { generalSettings } from './general-settings/zh-CN.js';
 import * as accountingDoc from './accounting-doc/zh-CN.js';
 import * as accountingInvoice from './accounting-invoice/zh-CN.js';
+import * as accountingImport from './accounting-invoice/import-zh-CN.js';
 import * as accountingOpening from './accounting-opening/zh-CN.js';
 import * as accountingPayment from './accounting-payment/zh-CN.js';
 import * as catalogForm from './catalog-form/zh-CN.js';
@@ -50,7 +55,11 @@ import * as catalogList from './catalog-list/zh-CN.js';
 import { catalogWords } from './catalog-words/zh-CN.js';
 import * as accountingReports from './accounting-reports/zh-CN.js';
 import * as printWords from './print/zh-CN.js';
+import { moduleMap } from './module-map/zh-CN.js';
+import { ownPages, pageTabs } from './cai-dat-gon/zh-CN.js';
+import { chungTu } from './lam-lai-chung-tu/zh-CN.js';
 import notificationSettings from './notification-settings/zh-CN.js';
+import systemStatus from './system-status/zh-CN.js';
 import inboxZhCN from '../extensions/nocobase-inbox/locales/zh-CN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-CN.js';
 import type { AppResource } from './en-US.js';
@@ -81,13 +90,9 @@ const zhCN: AppResource = {
       revokeSessions: '已撤销“{{name}}”的登录会话',
     },
     passwordPolicy: '密码不符合当前密码策略。',
-    home: {
-      ...systemZhCN.settings.home,
-      description: '账号、权限、业务配置和系统能力都在这里。',
-    },
     categories: {
       account: '账号与权限',
-      business: '业务配置',
+      business: '模块设置',
       automation: '流程与自动化',
       messages: '通信',
       ai: 'AI',
@@ -116,7 +121,6 @@ const zhCN: AppResource = {
   navigation: {
     ...systemZhCN.navigation,
     moduleHome: '首页',
-    settingsOverview: '概览',
     modules: '模块',
     homeLink: '前往首页',
     inbox: '收件箱',
@@ -506,6 +510,10 @@ const zhCN: AppResource = {
         settingsUpdate: '修改会计设置',
         chartLoad: '加载科目表',
         aiReportRead: 'AI 助手读取报表',
+        noteText: '修改附注文字',
+        noteCell: '修改附注数字',
+        noteFinalize: '定稿附注',
+        noteReopen: '重新打开附注',
         accountMerge: '合并科目',
         reconcile: '将付款与发票核销',
         unreconcile: '取消付款核销',
@@ -783,6 +791,7 @@ const zhCN: AppResource = {
   doc: accountingDoc.messages,
   accountingInvoice: {
     ...accountingInvoice.messages,
+    import: accountingImport.form,
     ...catalogMasters.invoiceMessages,
   },
   accountingOpening: accountingOpening.messages,
@@ -919,6 +928,10 @@ const zhCN: AppResource = {
     },
   },
   generalSettings,
+  moduleMap,
+  ownPages,
+  pageTabs,
+  chungTu,
   catalogs: {
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
@@ -946,6 +959,7 @@ const zhCN: AppResource = {
     },
     ...accountingDimension.catalogScreens,
     ...accountingB12.catalogScreens,
+    ...accountingNotes.catalogScreens,
     ...accountingB14Ui.catalogScreens,
     ...catalogMasters.catalogScreens,
     hints: catalogMasters.catalogHints,
@@ -994,7 +1008,7 @@ const zhCN: AppResource = {
       new: '添加仓库',
       newTitle: '新仓库',
       emptyTitle: '还没有仓库',
-      emptyText: '添加仓库，以便之后按地点办理出入库。',
+      emptyText: '添加仓库后，可将其设为物料的默认仓库。',
     },
     customerGroup: {
       title: '客户组',
@@ -1037,7 +1051,7 @@ const zhCN: AppResource = {
       new: '添加客户',
       newTitle: '新客户',
       emptyTitle: '还没有客户',
-      emptyText: '添加客户，以便之后用于报价和订单。',
+      emptyText: '添加客户，用于开销售发票和跟踪应收款。',
       searchPlaceholder: '搜索编码、名称、电话、地址',
     },
     account: {
@@ -1046,7 +1060,7 @@ const zhCN: AppResource = {
       new: '添加科目',
       newTitle: '新科目',
       emptyTitle: '还没有科目',
-      emptyText: '请在系统设置的会计 › 科目表中加载科目表。',
+      emptyText: '请在“会计 › 科目表”中点击“载入科目表”。',
       searchPlaceholder: '搜索编号或名称',
     },
     costCenter: {
@@ -1104,7 +1118,7 @@ const zhCN: AppResource = {
       new: '添加供应商',
       newTitle: '新供应商',
       emptyTitle: '还没有供应商',
-      emptyText: '添加供应商，以后开采购发票时使用。',
+      emptyText: '添加供应商，用于录入采购发票和跟踪应付款。',
     },
     bank: {
       title: '银行',
@@ -1480,6 +1494,7 @@ const zhCN: AppResource = {
       accountingPeriod: accountingPeriod.catalogType,
       ...accountingDimension.catalogTypes,
       ...accountingB12.catalogTypes,
+      ...accountingNotes.catalogTypes,
       ...accountingB13.catalogTypes,
       ...accountingB14.catalogTypes,
       ...accountingB15.catalogTypes,
@@ -1516,6 +1531,7 @@ const zhCN: AppResource = {
       ...accountingB15.catalogFields,
       ...accountingB20.catalogFields,
       ...accountingB12.catalogFields,
+      ...accountingNotes.catalogFields,
       ...accountingAddE1.catalogFields,
       ...accountingAddE4.catalogFields,
       ...catalogMasters.catalogFields,
@@ -1580,6 +1596,7 @@ const zhCN: AppResource = {
       paymentTerms: '付款条款模板',
       releaseDate: '暂停至',
       isFrozen: '冻结',
+      relatedParty: '关联方',
       account: '应收或应付科目',
       advanceAccount: '预付科目',
       overdueBillingThreshold: '逾期额度',
@@ -1675,6 +1692,7 @@ const zhCN: AppResource = {
       ...accountingDimension.catalogOptions,
       ...accountingB15.catalogOptions,
       ...accountingB12.catalogOptions,
+      ...accountingNotes.catalogOptions,
       ...accountingAddE1.catalogOptions,
       ...catalogMasters.catalogOptions,
       statementBasis: {
@@ -1885,7 +1903,7 @@ const zhCN: AppResource = {
         '该分支已有分录，不能更改报表类型。',
       ACCOUNTING_ACCOUNT_TYPE_BLOCKS_GROUP: '此类型的科目不能变为分组。',
       ACCOUNTING_ACCOUNT_IS_DEFAULT:
-        '公司将此科目用作默认科目，请先在公司设置中更改。',
+        '该科目是默认科目，请先在“默认科目”中更换。',
       ACCOUNTING_ACCOUNT_FREEZE_NOT_ALLOWED: '您没有冻结或解冻科目所需的角色。',
       ACCOUNTING_ACCOUNT_BALANCE_MUST_BE: '当前余额与"余额方向"不符。',
       ACCOUNTING_ACCOUNT_CURRENCY: '科目币种无效。',
@@ -1898,8 +1916,13 @@ const zhCN: AppResource = {
       ACCOUNTING_COST_CENTER_HAS_ENTRIES: '该成本中心已有分录，不能更改。',
       ACCOUNTING_COST_CENTER_NUMBER_LOCKED: '已保存的编号不能更改。',
       ACCOUNTING_COST_CENTER_IS_DEFAULT:
-        '公司将此成本中心用作默认值，请先在公司设置中更改。',
+        '该成本中心是默认值，请先在“默认科目”中更换。',
       ACCOUNTING_FISCAL_YEAR_DATES: '结束日期不能早于开始日期。',
+      ACCOUNTING_SETUP_COMPANY_NAME: '请输入公司名称。',
+      ACCOUNTING_SETUP_CHART: '请选择会计制度。',
+      ACCOUNTING_SETUP_START: '请选择会计年度开始日期。',
+      ACCOUNTING_SETUP_TT99_START:
+        '第99号通知仅适用于2026年1月1日起开始的会计年度。请选择该日期之后的日期，或选择第133号通知。',
       ACCOUNTING_FISCAL_YEAR_NOT_ONE_YEAR:
         '会计年度为一年减一天；其他长度请勾选"短年度"。',
       ACCOUNTING_FISCAL_YEAR_OVERLAP: '该年度日期与另一会计年度重叠。',
@@ -1937,7 +1960,8 @@ const zhCN: AppResource = {
       ACCOUNTING_GL_PARTY_NOT_FOUND: '分录的往来单位已不存在。',
       ACCOUNTING_GL_PARTY_DISABLED: '该往来单位已停用。',
       ACCOUNTING_GL_PARTY_FROZEN: '该往来单位已冻结。',
-      ACCOUNTING_GL_ROUND_OFF_ACCOUNT: '公司未设置尾差科目或尾差成本中心。',
+      ACCOUNTING_GL_ROUND_OFF_ACCOUNT:
+        '请在“默认科目”中选择舍入科目和舍入成本中心。',
       ACCOUNTING_GL_SINGLE_ENTRY: '单据只生成一条分录，至少需要两条。',
       ACCOUNTING_GL_UNBALANCED: '借方合计与贷方合计不相等。',
       ACCOUNTING_GL_ZERO_AMOUNT: '每条分录都需要借方或贷方金额。',
@@ -1964,8 +1988,7 @@ const zhCN: AppResource = {
       ACCOUNTING_PE_ACCOUNT_REQUIRED: '请选择科目。',
       ACCOUNTING_PE_ACCOUNT_INVALID: '科目必须是启用的明细科目。',
       ACCOUNTING_PE_ACCOUNT_SAME: '付款账户与收款账户必须不同。',
-      ACCOUNTING_PE_ADVANCE_ACCOUNT_REQUIRED:
-        '请设置公司默认的预收预付科目，或往来方的预收预付科目。',
+      ACCOUNTING_PE_ADVANCE_ACCOUNT_REQUIRED: '该往来单位没有预收预付科目。',
       ACCOUNTING_PE_ACCOUNT_PARTY_TYPE: '往来科目：客户用应收，供应商用应付。',
       ACCOUNTING_PE_CURRENCY: '科目币种与公司币种不同。',
       ACCOUNTING_PE_AMOUNT_REQUIRED: '请输入金额。',
@@ -1977,7 +2000,7 @@ const zhCN: AppResource = {
         '不能对负的未结金额向客户收款。',
       ACCOUNTING_PE_DIFFERENCE_NOT_ZERO: '差额为零才能审批。',
       ACCOUNTING_PE_EXCHANGE_ACCOUNT_REQUIRED:
-        '请在公司设置中指定银行手续费科目和成本中心，以核算差额。',
+        '请在“默认科目”中选择银行手续费科目和成本中心，以记录差额。',
       ACCOUNTING_PE_REFERENCE_TYPE_INVALID: '该往来方不能对此类单据付款。',
       ACCOUNTING_PE_REFERENCE_REQUIRED: '请填写引用单据的类型和编号。',
       ACCOUNTING_PE_REFERENCE_NOT_FOUND: '该单据不存在。',
@@ -2004,6 +2027,8 @@ const zhCN: AppResource = {
       ACCOUNTING_PE_TAX_INCLUDED_ACTUAL: '实际金额类税费不能含在付款金额内。',
       ACCOUNTING_PE_INVOICE_HAS_PAYMENTS:
         '该发票已有审批的付款单，请先取消付款单。',
+      ACCOUNTING_PE_ADVANCE_RATE_BOOKED:
+        '有发票按此预付款的汇率入账，请先取消该发票。',
       ACCOUNTING_RECON_PARTY_REQUIRED: '请选择要核销的往来单位。',
       ACCOUNTING_RECON_ACCOUNT_REQUIRED: '请选择应收或应付科目。',
       ACCOUNTING_RECON_ACCOUNT_INVALID: '该科目不是应收或应付科目。',
@@ -2193,6 +2218,7 @@ const zhCN: AppResource = {
         '请选择立即付款所用的现金或银行科目。',
       ACCOUNTING_PI_PAID_AMOUNT_EXCEEDS: '已付金额不能超过发票合计。',
       ACCOUNTING_PI_WRITE_OFF_ACCOUNT_REQUIRED: '请选择核销科目。',
+      ...accountingImport.errors,
       ACCOUNTING_PI_HOLD_RELEASE_DATE: '解除日期必须晚于今天。',
       ACCOUNTING_PI_HOLD_RETURN: '退货不能被暂挂。',
       ACCOUNTING_PI_HOLD_NOT_APPROVED: '发票批准后才能暂挂。',
@@ -2256,7 +2282,7 @@ const zhCN: AppResource = {
       ACCOUNTING_TEMPLATE_TERM_REQUIRED: '按条款分配时，每行都要选择条款。',
       ACCOUNTING_TEMPLATE_DUPLICATE_TERM: '两行可能是同一条款。',
       ACCOUNTING_TEMPLATE_IS_COMPANY_DEFAULT:
-        '公司正用该模板作默认，请先在公司处更换。',
+        '该模板是默认模板，请先在会计设置中更换。',
       ACCOUNTING_BANK_NAME_TAKEN: '已有同名银行。',
       ACCOUNTING_BANK_ACCOUNT_NAME_TAKEN: '该银行已有同名账户。',
       ACCOUNTING_BANK_ACCOUNT_LEDGER_REQUIRED: '公司账户必须选择总账科目。',
@@ -2340,6 +2366,8 @@ const zhCN: AppResource = {
   orgChart,
   // System settings › Thông báo (docs/design/notification-settings.md).
   notificationSettings,
+  // Cài đặt hệ thống › Tình trạng hệ thống (docs/design/cai-dat-gon.md, mục 5).
+  systemStatus,
   org: {
     title: '组织',
     description: '部门树，以及各部门的负责人、副职和成员',
@@ -2974,22 +3002,21 @@ const zhCN: AppResource = {
     },
     refusals: accountingSettings.refusals,
     search: accountingSettings.search,
-    title: '会计',
+    title: '会计设置',
     description: '公司、会计设置和科目表。',
     saved: '已保存',
     save: '保存',
     cancel: '取消',
     discard: '放弃修改',
     module: {
-      description: '公司、记账方式、科目表和结账。',
-      openChart: '科目表',
+      description: '默认科目和单据记账方式。',
     },
     form: {
       changed: '已修改 {{count}} 项',
       fix: '保存前需修正 {{count}} 项',
       saving: '正在保存…',
       network: '无法发送。请检查网络后再点保存。',
-      saved: '已保存{{tab}}标签页的 {{count}} 项',
+      saved: '已保存{{tab}}的 {{count}} 项',
       consequence: '此后开具的单据使用新值；已记账的单据保持不变。',
       openLog: '查看日志',
       undo: '撤销',
@@ -3113,6 +3140,7 @@ const zhCN: AppResource = {
         isPaid: '立即付款',
         isReturn: '退货',
         isImport: '进口货物',
+        ...accountingImport.fields,
         itemCode: '物料',
         itemGroup: '物料组',
         itemName: '物料名称',
@@ -3375,6 +3403,7 @@ const zhCN: AppResource = {
     repostAccountingLedger: accountingB12.repostAccountingLedger,
     repostPaymentLedger: accountingB12.repostPaymentLedger,
     repostScreen: accountingB12.repostScreen,
+    financialNotes: accountingNotes.screen,
     ledgerMergeScreen: accountingB12.ledgerMergeScreen,
     dunningType: accountingB13.dunningType,
     dunning: accountingB13.dunning,
@@ -3596,6 +3625,7 @@ const zhCN: AppResource = {
         unreconcile: '取消核销',
       },
     },
+    defaultAccounts: accountingSettings.defaultAccounts,
     company: {
       ...accountingSettings.company,
       tab: '公司',
@@ -3613,6 +3643,7 @@ const zhCN: AppResource = {
         defaultSellingTerms: '默认销售条款',
         defaultBuyingTerms: '默认采购条款',
         dateOfEstablishment: '成立日期',
+        address: '地址',
         phoneNo: '电话',
         email: '电子邮件',
         website: '网站',
@@ -3647,14 +3678,15 @@ const zhCN: AppResource = {
     },
     settings: {
       ...accountingSettings.settings,
-      tab: '设置',
+      tab: '记账方式',
       groups: {
         currency: '外币',
         invoicing: '发票和付款',
         taxes: '税',
         credit: '额度和逾期',
         reports: '账簿和报表',
-        reconcile: '自动核销',
+        reconcile: '核销',
+        budget: '预算',
         bank: '银行对账',
         subscription: '订阅',
         ...accountingAddE3.settingsGroups,
@@ -3699,7 +3731,7 @@ const zhCN: AppResource = {
       },
     },
     chart: {
-      tab: '科目表',
+      tab: '载入科目表',
       now: {
         title: '正在使用的科目表',
         description: '单个科目在“科目体系”中修改;本页只用于整体重新载入。',
@@ -3807,7 +3839,7 @@ const zhCN: AppResource = {
         missingTypes: '缺少这些类型的科目:{{list}}。',
       },
       load: {
-        sub: '将删除 {{removed}} 个科目,创建 {{created}} 个科目及根成本中心和“Main”,然后在“公司”页填入 {{defaults}} 个默认科目。',
+        sub: '将删除 {{removed}} 个科目,创建 {{created}} 个科目及根成本中心和“Main”,然后在“默认科目”填入 {{defaults}} 个默认科目。',
         subNoDefaults:
           '将删除 {{removed}} 个科目,创建 {{created}} 个科目及根成本中心和“Main”。',
         waiting: '有了无错误的预览,数字会显示在这里。',
@@ -3833,15 +3865,14 @@ const zhCN: AppResource = {
       loaded: '已载入科目表',
       result: {
         main: '已载入 {{accounts}} 个科目和 {{costCenters}} 个成本中心。',
-        defaultsSet_one: '已在“公司”页填入 {{count}} 个默认科目。',
-        defaultsSet_other: '已在“公司”页填入 {{count}} 个默认科目。',
+        defaultsSet_one: '已在“默认科目”填入 {{count}} 个默认科目。',
+        defaultsSet_other: '已在“默认科目”填入 {{count}} 个默认科目。',
         defaultsMissing: '无法设置的默认科目:{{list}}。',
-        viewCompany: '查看“公司”页',
+        viewDefaults: '查看默认科目',
       },
     },
     closing: {
       tab: '关账',
-      tabHint: '至 {{day}}',
       status: {
         locked: '账簿已关闭至',
         unlocked: '账簿未关闭',
@@ -5179,53 +5210,68 @@ const zhCN: AppResource = {
     menu: '浏览器通知',
     signOutFailed: '无法将此浏览器从推送通知中移除，请重试。',
   },
-  // Visual redo A1: the live figures on the System settings cards (`settings-home-figures.tsx`).
+  // The System settings page and its five groups (`settings-home.tsx`, `settingsGroups`).
   settingsHome: {
-    emptyDescription: '管理员为你开通权限后，模块会显示在这里。',
-    figures: {
-      users_one: '{{total}} 名用户',
-      users_other: '{{total}} 名用户',
-      usersLocked: '{{total}} 名已停用',
-      roles_one: '{{total}} 个角色',
-      roles_other: '{{total}} 个角色',
-      rolesUnassigned: '{{total}} 个未分配',
-      units_one: '{{total}} 个单位',
-      units_other: '{{total}} 个单位',
-      unitsWithoutHead: '{{total}} 个没有负责人',
-      audit_one: '24 小时内 {{total}} 条事件',
-      audit_other: '24 小时内 {{total}} 条事件',
-      auditCapped: '24 小时内超过 {{total}} 条事件',
-      capabilities_one: '{{total}} 项能力',
-      capabilities_other: '{{total}} 项能力',
+    company: '公司',
+    companyDescription: '名称、税号、地址、联系方式、打印',
+    groups: {
+      people: '公司与人员',
+      work: '工作方式',
+      system: '系统',
     },
+    rows: {
+      print: '打印',
+      audit: '日志',
+      ai: 'AI',
+      status: '系统状态',
+    },
+    statusOpen: '查看',
+    technical: {
+      security: '安全',
+      infrastructure: '基础设施',
+    },
+    search: {
+      label: '查找设置',
+      clear: '清除搜索内容',
+      results: '搜索结果',
+      none: '没有与“{{query}}”匹配的设置。',
+    },
+    descriptions: {
+      systemStatus: '一切是否正常运行',
+      accountingCompany: '名称、税号、地址、联系方式、打印',
+      settingsOrganization: '部门树、负责人、副职和成员',
+      settingsUsers: '登录账号和邀请',
+      settingsPermissions: '按工作分配的权限及人员',
+      processManagement: '审批流程、委托和运行记录',
+      numberingSettings: '单据和资料的编号规则与计数器',
+      printAdmin: '模板、信头、条款、打印标题、数据标签',
+      accountingLetterHeads: '打印件的页眉内容',
+      accountingPrintHeadings: '打印件上的单据名称',
+      accountingTermsAndConditions: '订单、发票使用的预设条款',
+      generalSystemSettings: '舍入和小数位数',
+      notificationManagement: '通知类型、发送渠道和发送记录',
+      schedules: '按计划运行的任务，可开关',
+      excelAdmin: '文件导入导出的限制和记录',
+      auditManagement: '操作记录、Excel 导入导出、保留期限',
+      accountingLanguages: '按客户打印单据的语言',
+      accountingCountries: '可供选择的国家',
+      agents: '智能体、模型、Runner、技能、用量',
+      models: '通过 API key 连接 AI',
+      runtimes: '运行 Claude Code、Codex 的机器',
+      skills: '给智能体的工作说明',
+      usage: 'AI 使用量和费用',
+      authenticationSettings: '登录方式和密码',
+      apiKeysSystem: '供其他软件连接',
+      backgroundJobs: '等待、运行和失败的任务',
+      fileStorage: '上传文件的存放位置',
+      databaseExplorer: '查看数据表',
+      plugins: '已安装的扩展',
+    },
+    emptyDescription: '管理员为你开通权限后，模块会显示在这里。',
   },
   // Visual redo A1: the home page's figures and recent pages and documents (`client/pages/home/dashboard.tsx`).
-  homeDashboard: {
-    stats: {
-      label: '概览',
-      unread: '未读',
-      unreadHint: '收件箱中等待查看',
-      unreadNone: '已全部读完',
-      todo: '待办',
-      todoHint: '等待你处理的请求',
-      todoNone: '没有等待你处理的事项',
-      users: '用户',
-      usersLocked_one: '{{total}} 个账号已停用',
-      usersLocked_other: '{{total}} 个账号已停用',
-      usersNoneLocked: '没有已停用的账号',
-      units: '单位',
-      unitsWithoutHead_one: '{{total}} 个单位没有负责人',
-      unitsWithoutHead_other: '{{total}} 个单位没有负责人',
-      unitsAllHeaded: '每个单位都有负责人',
-    },
-    recent: {
-      title: '最近',
-      pages: '页面',
-      documents: '单据',
-      emptyTitle: '还没有打开过任何内容',
-      emptyDescription: '你打开过的页面和单据会显示在这里，一键即可返回。',
-    },
-  },
+  homeSetup: homeSetupWords,
+  homeDashboard: homeDashboardWords,
   // Phase 6l (docs/design/sidebar.md, "Tìm kiếm chung"): the command palette and the search page.
   // Visual redo A2: the explanations of the Database explorer's empty states.
   databaseExplorer: {
@@ -6428,6 +6474,8 @@ const zhCN: AppResource = {
     },
   },
   // 系统设置 › 后台任务 (docs/design/redis-plugins.md)。
+  // Technical System settings screens (docs/design/lam-lai-ky-thuat.md).
+  technical: technicalScreens,
   backgroundJobs: {
     title: '后台任务',
     description: '应用在后台运行的工作：queue、worker 与计划。',
@@ -6545,6 +6593,16 @@ const zhCN: AppResource = {
   },
   overrides: {
     ...rebrandZhCN,
+    // The built-in settings categories as three of the four groups of System settings (`pages/settings/shell-routes.ts`).
+    '@nocobase/app-client': {
+      settings: {
+        categories: {
+          account: '公司与用户',
+          automation: '通用',
+          other: '技术',
+        },
+      },
+    },
     // UX review 2026-11-21, F17: one term per concept ("Vai trò" for a permission set) and no mistranslations.
     '@nocobase/app-plugin-authorization': {
       sections: {

@@ -9,16 +9,26 @@ export const errors = {
   ACCOUNTING_ASSET_CATEGORY_BOOK_FREQUENCY: 'Số tháng giữa hai lần khấu hao của dòng sổ phải từ 1 trở lên.',
   ACCOUNTING_ASSET_CATEGORY_BOOK_SALVAGE: 'Tỷ lệ giá trị thu hồi phải từ 0 đến 100.',
   ACCOUNTING_ASSET_CATEGORY_BOOK_RATE: 'Tỷ lệ khấu hao không được âm.',
-  ACCOUNTING_ASSET_CATEGORY_ACCOUNTS_REQUIRED: 'Nhóm tài sản cần một dòng tài khoản.',
-  ACCOUNTING_ASSET_CATEGORY_ACCOUNT_DUPLICATE: 'Nhóm tài sản chỉ có một dòng tài khoản.',
-  ACCOUNTING_ASSET_CATEGORY_ACCOUNT_INVALID: 'Tài khoản phải là tài khoản chi tiết, đang dùng.',
-  ACCOUNTING_ASSET_CATEGORY_ACCOUNT_TYPE: 'Loại của tài khoản này không đúng với ô đã chọn. Đổi loại tài khoản hoặc chọn tài khoản khác.',
-  ACCOUNTING_ASSET_CATEGORY_ACCOUNT_CURRENCY: 'Tiền tệ của tài khoản phải là tiền tệ của công ty.',
-  ACCOUNTING_ASSET_CATEGORY_CWIP_ACCOUNT: 'Bật hạch toán xây dựng cơ bản dở dang thì phải chọn tài khoản dở dang ở dòng tài khoản hoặc ở công ty.',
-  ACCOUNTING_ASSET_CATEGORY_DEPRECIATION_ACCOUNTS: 'Nhóm còn tài sản đang khấu hao, nên phải có tài khoản hao mòn lũy kế và chi phí khấu hao (ở dòng tài khoản hoặc ở công ty).',
-  ACCOUNTING_ASSET_CATEGORY_ACCOUNT_IN_USE: 'Không đổi được tài khoản của nhóm, vì nhóm còn tài sản đang dùng.',
-  ACCOUNTING_ASSET_CATEGORY_FIXED_ACCOUNT_MISSING: 'Hãy chọn tài khoản tài sản cố định trong nhóm tài sản.',
-  ACCOUNTING_ASSET_DEPRECIATION_ACCOUNTS_MISSING: 'Hãy chọn tài khoản hao mòn lũy kế và chi phí khấu hao trong nhóm tài sản hoặc ở công ty.',
+  ACCOUNTING_ASSET_CATEGORY_ACCOUNTS_REQUIRED:
+    'Nhóm tài sản cần một dòng tài khoản.',
+  ACCOUNTING_ASSET_CATEGORY_ACCOUNT_DUPLICATE:
+    'Nhóm tài sản chỉ có một dòng tài khoản.',
+  ACCOUNTING_ASSET_CATEGORY_ACCOUNT_INVALID:
+    'Tài khoản phải là tài khoản chi tiết, đang dùng.',
+  ACCOUNTING_ASSET_CATEGORY_ACCOUNT_TYPE:
+    'Loại của tài khoản này không đúng với ô đã chọn. Đổi loại tài khoản hoặc chọn tài khoản khác.',
+  ACCOUNTING_ASSET_CATEGORY_ACCOUNT_CURRENCY:
+    'Tiền tệ của tài khoản phải là tiền tệ của công ty.',
+  ACCOUNTING_ASSET_CATEGORY_CWIP_ACCOUNT:
+    'Bật hạch toán xây dựng cơ bản dở dang thì phải chọn tài khoản dở dang ở dòng tài khoản hoặc ở Tài khoản mặc định.',
+  ACCOUNTING_ASSET_CATEGORY_DEPRECIATION_ACCOUNTS:
+    'Nhóm còn tài sản đang khấu hao, nên phải có tài khoản hao mòn lũy kế và chi phí khấu hao (ở dòng tài khoản hoặc ở Tài khoản mặc định).',
+  ACCOUNTING_ASSET_CATEGORY_ACCOUNT_IN_USE:
+    'Không đổi được tài khoản của nhóm, vì nhóm còn tài sản đang dùng.',
+  ACCOUNTING_ASSET_CATEGORY_FIXED_ACCOUNT_MISSING:
+    'Hãy chọn tài khoản tài sản cố định trong nhóm tài sản.',
+  ACCOUNTING_ASSET_DEPRECIATION_ACCOUNTS_MISSING:
+    'Hãy chọn tài khoản hao mòn lũy kế và chi phí khấu hao trong nhóm tài sản hoặc ở Tài khoản mặc định.',
   ACCOUNTING_ASSET_SHIFT_FACTOR_VALUE: 'Hệ số ca phải lớn hơn 0.',
   ACCOUNTING_ASSET_SHIFT_FACTOR_DEFAULT: 'Đã có hệ số ca mặc định khác. Hãy bỏ dấu mặc định ở đó trước.',
   ACCOUNTING_ASSET_ITEM_MISSING: 'Mặt hàng không còn tồn tại.',
@@ -31,19 +41,32 @@ export const errors = {
   ACCOUNTING_ASSET_NET_AMOUNT_PURCHASE: 'Giá mua ròng phải bằng giá mua của một tài sản.',
   ACCOUNTING_ASSET_PURCHASE_DOCUMENT_REQUIRED: 'Nhóm này hạch toán xây dựng cơ bản dở dang, nên thẻ tài sản phải tạo từ phiếu nhập hoặc hóa đơn mua.',
   ACCOUNTING_ASSET_AVAILABLE_DATE_REQUIRED: 'Nhập ngày sẵn sàng sử dụng.',
-  ACCOUNTING_ASSET_AVAILABLE_BEFORE_PURCHASE: 'Ngày sẵn sàng sử dụng không được trước ngày mua.',
-  ACCOUNTING_ASSET_FINANCE_BOOKS_REQUIRED: 'Nhập thông tin khấu hao của tài sản.',
-  ACCOUNTING_ASSET_FULLY_DEPRECIATED_CALC: 'Tài sản đã khấu hao hết thì không tính khấu hao nữa.',
-  ACCOUNTING_ASSET_OPENING_DEPRECIATION: 'Khấu hao lũy kế đầu kỳ không được lớn hơn giá mua ròng.',
-  ACCOUNTING_ASSET_OPENING_COUNT_REQUIRED: 'Nhập số lần khấu hao đã ghi đầu kỳ.',
-  ACCOUNTING_ASSET_COST_CENTER_GROUP: 'Trung tâm chi phí là nhóm, không dùng để ghi chứng từ.',
-  ACCOUNTING_ASSET_COST_CENTER_MISSING: 'Chọn trung tâm chi phí cho tài sản, hoặc đặt trung tâm chi phí khấu hao ở công ty.',
-  ACCOUNTING_ASSET_FINANCE_BOOK_DUPLICATE: 'Mỗi sổ tài chính chỉ có một dòng. Hãy chọn sổ khác.',
-  ACCOUNTING_ASSET_FINANCE_BOOK_EMPTY: 'Khi có nhiều dòng sổ, mỗi dòng phải chọn sổ tài chính.',
-  ACCOUNTING_ASSET_BOOK_SALVAGE_NEGATIVE: 'Giá trị thu hồi sau thời gian sử dụng không được âm.',
-  ACCOUNTING_ASSET_BOOK_SALVAGE_TOO_HIGH: 'Giá trị thu hồi sau thời gian sử dụng phải nhỏ hơn giá mua ròng.',
-  ACCOUNTING_ASSET_BOOK_START_BEFORE_PURCHASE: 'Ngày khấu hao tiếp theo không được trước ngày mua.',
-  ACCOUNTING_ASSET_BOOK_START_BEFORE_AVAILABLE: 'Ngày bắt đầu khấu hao không được trước ngày sẵn sàng sử dụng.',
+  ACCOUNTING_ASSET_AVAILABLE_BEFORE_PURCHASE:
+    'Ngày sẵn sàng sử dụng không được trước ngày mua.',
+  ACCOUNTING_ASSET_FINANCE_BOOKS_REQUIRED:
+    'Nhập thông tin khấu hao của tài sản.',
+  ACCOUNTING_ASSET_FULLY_DEPRECIATED_CALC:
+    'Tài sản đã khấu hao hết thì không tính khấu hao nữa.',
+  ACCOUNTING_ASSET_OPENING_DEPRECIATION:
+    'Khấu hao lũy kế đầu kỳ không được lớn hơn giá mua ròng.',
+  ACCOUNTING_ASSET_OPENING_COUNT_REQUIRED:
+    'Nhập số lần khấu hao đã ghi đầu kỳ.',
+  ACCOUNTING_ASSET_COST_CENTER_GROUP:
+    'Trung tâm chi phí là nhóm, không dùng để ghi chứng từ.',
+  ACCOUNTING_ASSET_COST_CENTER_MISSING:
+    'Chọn trung tâm chi phí cho tài sản, hoặc chọn trung tâm chi phí khấu hao ở Tài khoản mặc định.',
+  ACCOUNTING_ASSET_FINANCE_BOOK_DUPLICATE:
+    'Mỗi sổ tài chính chỉ có một dòng. Hãy chọn sổ khác.',
+  ACCOUNTING_ASSET_FINANCE_BOOK_EMPTY:
+    'Khi có nhiều dòng sổ, mỗi dòng phải chọn sổ tài chính.',
+  ACCOUNTING_ASSET_BOOK_SALVAGE_NEGATIVE:
+    'Giá trị thu hồi sau thời gian sử dụng không được âm.',
+  ACCOUNTING_ASSET_BOOK_SALVAGE_TOO_HIGH:
+    'Giá trị thu hồi sau thời gian sử dụng phải nhỏ hơn giá mua ròng.',
+  ACCOUNTING_ASSET_BOOK_START_BEFORE_PURCHASE:
+    'Ngày khấu hao tiếp theo không được trước ngày mua.',
+  ACCOUNTING_ASSET_BOOK_START_BEFORE_AVAILABLE:
+    'Ngày bắt đầu khấu hao không được trước ngày sẵn sàng sử dụng.',
   ACCOUNTING_ASSET_BOOK_COUNT: 'Tổng số lần khấu hao phải lớn hơn 0.',
   ACCOUNTING_ASSET_BOOK_FREQUENCY: 'Số tháng giữa hai lần khấu hao phải lớn hơn 0.',
   ACCOUNTING_ASSET_BOOK_WDV_RATE: 'Phương pháp số dư giảm dần cần tỷ lệ khấu hao hoặc giá trị thu hồi.',
@@ -79,39 +102,67 @@ export const errors = {
   ACCOUNTING_ASSET_DEPR_ENTRY_EXPENSE: 'Tài khoản chi phí khấu hao phải là tài khoản chi phí.',
   ACCOUNTING_ASSET_DEPR_ACCOUNT_ROOT: 'Tài khoản chi phí khấu hao phải là tài khoản thu nhập hoặc chi phí.',
   ACCOUNTING_ASSET_DEPR_ROW_BOOKED: 'Kỳ khấu hao này đã có phiếu.',
-  ACCOUNTING_ASSET_DEPR_STATUS: 'Thẻ tài sản không ở trạng thái ghi được khấu hao (cần Đã duyệt hoặc Đã khấu hao một phần, có tính khấu hao).',
-  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NO_SCHEDULE: 'Không tìm thấy lịch khấu hao đang dùng của tài sản và sổ này.',
-  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NOT_SHIFT_BASED: 'Lịch khấu hao của tài sản và sổ này không khấu hao theo ca.',
-  ACCOUNTING_ASSET_SHIFT_ALLOCATION_BOOKED: 'Kỳ đã ghi khấu hao thì không đổi ca được.',
-  ACCOUNTING_ASSET_SHIFT_ALLOCATION_UNBALANCED: 'Số ca tăng thêm không cân được bằng cách giảm ca của các kỳ sau kỳ đã đổi.',
-  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NO_MATCH: 'Không tìm được ca phù hợp để bù phần chênh lệch hệ số.',
-  ACCOUNTING_ASSET_SHIFT_ALLOCATION_RESTORE: 'Không huỷ được: lịch khấu hao đã đổi hoặc đã ghi khấu hao sau khi phiếu phân ca được duyệt.',
-  ACCOUNTING_ASSET_SHIFT_ALLOCATION_BOOK_REQUIRED: 'Thẻ có nhiều sổ khấu hao: chọn sổ tài chính.',
-  ACCOUNTING_ASSET_CWIP_ACCOUNT_MISSING: 'Chưa đặt tài khoản xây dựng cơ bản dở dang cho nhóm tài sản hoặc công ty.',
-  ACCOUNTING_ASSET_AUTO_NAMING_SERIES_REQUIRED: 'Mặt hàng tự tạo tài sản phải có mẫu số thẻ.',
-  ACCOUNTING_ASSET_AUTO_LOCATION_REQUIRED: 'Dòng hoá đơn tự tạo tài sản phải có vị trí tài sản.',
-  ACCOUNTING_ASSET_PURCHASE_CANCEL_LINKED: 'Không huỷ được hoá đơn: thẻ tài sản đã duyệt gắn với nó. Huỷ thẻ trước.',
-  ACCOUNTING_ASSET_PURCHASE_RETURN_LINKED: 'Không trả hàng được: thẻ tài sản đã duyệt gắn với hoá đơn gốc. Huỷ thẻ trước.',
-  ACCOUNTING_ASSET_PURCHASE_DOCUMENT_DRAFT: 'Hoá đơn mua của thẻ phải đã được duyệt.',
-  ACCOUNTING_ASSET_PURCHASE_DOCUMENT_QTY: 'Số thẻ tài sản vượt số lượng trên hoá đơn mua.',
-  ACCOUNTING_ASSET_PURCHASE_EXISTING: 'Tài sản có sẵn không gắn với hoá đơn mua.',
-  ACCOUNTING_ASSET_SALE_ASSET_REQUIRED: 'Dòng bán mặt hàng tài sản phải chọn thẻ tài sản.',
-  ACCOUNTING_ASSET_SALE_RETURN_AGAINST_REQUIRED: 'Hoá đơn trả hàng tài sản phải ghi hoá đơn gốc.',
+  ACCOUNTING_ASSET_DEPR_STATUS:
+    'Thẻ tài sản không ở trạng thái ghi được khấu hao (cần Đã duyệt hoặc Đã khấu hao một phần, có tính khấu hao).',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NO_SCHEDULE:
+    'Không tìm thấy lịch khấu hao đang dùng của tài sản và sổ này.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NOT_SHIFT_BASED:
+    'Lịch khấu hao của tài sản và sổ này không khấu hao theo ca.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_BOOKED:
+    'Kỳ đã ghi khấu hao thì không đổi ca được.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_UNBALANCED:
+    'Số ca tăng thêm không cân được bằng cách giảm ca của các kỳ sau kỳ đã đổi.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_NO_MATCH:
+    'Không tìm được ca phù hợp để bù phần chênh lệch hệ số.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_RESTORE:
+    'Không huỷ được: lịch khấu hao đã đổi hoặc đã ghi khấu hao sau khi phiếu phân ca được duyệt.',
+  ACCOUNTING_ASSET_SHIFT_ALLOCATION_BOOK_REQUIRED:
+    'Thẻ có nhiều sổ khấu hao: chọn sổ tài chính.',
+  ACCOUNTING_ASSET_CWIP_ACCOUNT_MISSING:
+    'Chưa chọn tài khoản xây dựng cơ bản dở dang ở nhóm tài sản hoặc ở Tài khoản mặc định.',
+  ACCOUNTING_ASSET_AUTO_NAMING_SERIES_REQUIRED:
+    'Mặt hàng tự tạo tài sản phải có mẫu số thẻ.',
+  ACCOUNTING_ASSET_AUTO_LOCATION_REQUIRED:
+    'Dòng hoá đơn tự tạo tài sản phải có vị trí tài sản.',
+  ACCOUNTING_ASSET_PURCHASE_CANCEL_LINKED:
+    'Không huỷ được hoá đơn: thẻ tài sản đã duyệt gắn với nó. Huỷ thẻ trước.',
+  ACCOUNTING_ASSET_PURCHASE_RETURN_LINKED:
+    'Không trả hàng được: thẻ tài sản đã duyệt gắn với hoá đơn gốc. Huỷ thẻ trước.',
+  ACCOUNTING_ASSET_PURCHASE_DOCUMENT_DRAFT:
+    'Hoá đơn mua của thẻ phải đã được duyệt.',
+  ACCOUNTING_ASSET_PURCHASE_DOCUMENT_QTY:
+    'Số thẻ tài sản vượt số lượng trên hoá đơn mua.',
+  ACCOUNTING_ASSET_PURCHASE_EXISTING:
+    'Tài sản có sẵn không gắn với hoá đơn mua.',
+  ACCOUNTING_ASSET_SALE_ASSET_REQUIRED:
+    'Dòng bán mặt hàng tài sản phải chọn thẻ tài sản.',
+  ACCOUNTING_ASSET_SALE_RETURN_AGAINST_REQUIRED:
+    'Hoá đơn trả hàng tài sản phải ghi hoá đơn gốc.',
   ACCOUNTING_ASSET_SALE_NOT_APPROVED: 'Thẻ tài sản bán phải đã được duyệt.',
   ACCOUNTING_ASSET_SALE_STATUS: 'Thẻ tài sản không bán được ở trạng thái hiện tại.',
   ACCOUNTING_ASSET_SALE_ALREADY_SOLD: 'Thẻ tài sản này đã bán.',
   ACCOUNTING_ASSET_SALE_BEFORE_DEPRECIATION: 'Ngày bán không được trước kỳ khấu hao đã ghi gần nhất.',
   ACCOUNTING_ASSET_SALE_QTY: 'Số lượng bán vượt số lượng của thẻ tài sản.',
-  ACCOUNTING_ASSET_SALE_NOT_PREPARED: 'Thẻ còn khấu hao chưa ghi hoặc phần chưa tách trước khi bán: duyệt hoá đơn trực tiếp từ bản nháp, hoặc ghi khấu hao đến ngày bán trước.',
-  ACCOUNTING_ASSET_DISPOSAL_ACCOUNTS_MISSING: 'Chưa đặt tài khoản lãi, lỗ thanh lý tài sản và bộ phận chi phí khấu hao ở công ty.',
-  ACCOUNTING_ASSET_DISPOSAL_DATE_BEFORE_AVAILABLE: 'Ngày thanh lý không được trước ngày sẵn sàng sử dụng.',
-  ACCOUNTING_ASSET_SCRAP_STATUS: 'Thẻ tài sản phải đã duyệt và chưa bán, huỷ bỏ hay vốn hoá.',
-  ACCOUNTING_ASSET_SCRAP_FUTURE: 'Không huỷ bỏ tài sản vào ngày trong tương lai.',
-  ACCOUNTING_ASSET_SCRAP_BEFORE_PURCHASE: 'Ngày huỷ bỏ không được trước ngày mua.',
-  ACCOUNTING_ASSET_SCRAP_BEFORE_DEPRECIATION: 'Ngày huỷ bỏ không được trước kỳ khấu hao đã ghi gần nhất.',
-  ACCOUNTING_ASSET_RESTORE_NOT_SCRAPPED: 'Tài sản chưa bị huỷ bỏ nên không khôi phục được.',
-  ACCOUNTING_ASSET_SPLIT_STATUS: 'Thẻ tài sản không tách được ở trạng thái hiện tại.',
-  ACCOUNTING_ASSET_SPLIT_QTY: 'Số lượng tách phải lớn hơn 0 và nhỏ hơn số lượng của thẻ.',
+  ACCOUNTING_ASSET_SALE_NOT_PREPARED:
+    'Thẻ còn khấu hao chưa ghi hoặc phần chưa tách trước khi bán: duyệt hoá đơn trực tiếp từ bản nháp, hoặc ghi khấu hao đến ngày bán trước.',
+  ACCOUNTING_ASSET_DISPOSAL_ACCOUNTS_MISSING:
+    'Chưa chọn tài khoản thu nhập thanh lý, chi phí thanh lý và trung tâm chi phí khấu hao ở Tài khoản mặc định.',
+  ACCOUNTING_ASSET_DISPOSAL_DATE_BEFORE_AVAILABLE:
+    'Ngày thanh lý không được trước ngày sẵn sàng sử dụng.',
+  ACCOUNTING_ASSET_SCRAP_STATUS:
+    'Thẻ tài sản phải đã duyệt và chưa bán, huỷ bỏ hay vốn hoá.',
+  ACCOUNTING_ASSET_SCRAP_FUTURE:
+    'Không huỷ bỏ tài sản vào ngày trong tương lai.',
+  ACCOUNTING_ASSET_SCRAP_BEFORE_PURCHASE:
+    'Ngày huỷ bỏ không được trước ngày mua.',
+  ACCOUNTING_ASSET_SCRAP_BEFORE_DEPRECIATION:
+    'Ngày huỷ bỏ không được trước kỳ khấu hao đã ghi gần nhất.',
+  ACCOUNTING_ASSET_RESTORE_NOT_SCRAPPED:
+    'Tài sản chưa bị huỷ bỏ nên không khôi phục được.',
+  ACCOUNTING_ASSET_SPLIT_STATUS:
+    'Thẻ tài sản không tách được ở trạng thái hiện tại.',
+  ACCOUNTING_ASSET_SPLIT_QTY:
+    'Số lượng tách phải lớn hơn 0 và nhỏ hơn số lượng của thẻ.',
   ACCOUNTING_ASSET_NOT_FOUND: 'Không tìm thấy thẻ tài sản.',
   ACCOUNTING_ASSET_ADJUST_NOT_APPROVED: 'Thẻ phải được duyệt trước khi đánh giá lại giá trị.',
   ACCOUNTING_ASSET_ADJUST_DISPOSED: 'Thẻ đã bán, huỷ bỏ hoặc vốn hoá, không đánh giá lại được.',

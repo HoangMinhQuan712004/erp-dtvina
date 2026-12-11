@@ -309,10 +309,7 @@ function ConditionRow({
             value: '',
           });
         }}
-        options={fields.map((item) => ({
-          value: item.name,
-          label: t(item.title, { defaultValue: item.name }),
-        }))}
+        options={fieldChoices(fields, t)}
       />
       <ChoiceSelect
         ariaLabel={t('process.admin.flow.condition.op')}
@@ -356,6 +353,44 @@ function ConditionRow({
       )}
     </div>
   );
+}
+
+/** The fields most approvals depend on, offered first under their own heading (docs/design/lam-lai-chung-tu.md, mục 2.2). */
+const COMMON_FIELDS = [
+  'grandTotal',
+  'total',
+  'netTotal',
+  'supplier',
+  'customer',
+  'unitId',
+  'createdById',
+  'ownerId',
+  'currency',
+] as const;
+
+function fieldChoices(
+  fields: readonly FlowField[],
+  t: (key: string, options?: Record<string, unknown>) => string,
+): readonly { value: string; label: string; group?: string }[] {
+  const label = (item: FlowField) => t(item.title, { defaultValue: item.name });
+  const common = COMMON_FIELDS.flatMap((name) =>
+    fields.filter((item) => item.name === name),
+  );
+  if (!common.length || fields.length < 12)
+    return fields.map((item) => ({ value: item.name, label: label(item) }));
+  const rest = fields.filter((item) => !common.includes(item));
+  return [
+    ...common.map((item) => ({
+      value: item.name,
+      label: label(item),
+      group: t('chungTu.process.step.commonFields'),
+    })),
+    ...rest.map((item) => ({
+      value: item.name,
+      label: label(item),
+      group: t('chungTu.process.step.allFields'),
+    })),
+  ];
 }
 
 /** One source of approvers: its kind, what the kind needs, and "đồng thời giữ vai trò". */

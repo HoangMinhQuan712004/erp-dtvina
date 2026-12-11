@@ -1,5 +1,8 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
-import { RATE_GROUPS, type RateGroup } from '../accounting/reports/tax-statement.js';
+import {
+  RATE_GROUPS,
+  type RateGroup,
+} from '../accounting/reports/tax-statement.js';
 import {
   authorizationToken,
   type AuthorizationContext,
@@ -25,7 +28,10 @@ import {
   type ReportExportRequest,
   type ReportKey,
 } from '../accounting/reports/export.js';
-import { StatementFilters, StatementFiltersBase } from './accounting-financial.js';
+import {
+  StatementFilters,
+  StatementFiltersBase,
+} from './accounting-financial.js';
 import {
   BalanceBody as VoucherBalanceBody,
   DayBookBody,
@@ -123,127 +129,131 @@ const sortOf = (input: {
 
 const LedgerQuery = withDimensionFilters(
   z
-  .object({
-    financeBook: id.optional(),
-    includeDefaultBookEntries: flag.optional(),
-    from: day,
-    to: day,
-    accounts: list.optional(),
-    partyType: z.enum(['customer', 'supplier']).optional(),
-    parties: list.optional(),
-    voucher: id.optional(),
-    againstVoucher: id.optional(),
-    costCenters: list.optional(),
-    projects: list.optional(),
-    groupBy: GroupBy.optional(),
-    showCancelled: flag.optional(),
-    showOpeningEntries: flag.optional(),
-    showReversals: flag.optional(),
-    excludeClosing: flag.optional(),
-    includeDimensions: flag.optional(),
-    cursor: cursor.optional(),
-    page: pageNumber.optional(),
-    limit: limit.optional(),
-    ...sortFields,
-  })
-  .strict(),
+    .object({
+      financeBook: id.optional(),
+      includeDefaultBookEntries: flag.optional(),
+      from: day,
+      to: day,
+      accounts: list.optional(),
+      partyType: z.enum(['customer', 'supplier']).optional(),
+      parties: list.optional(),
+      voucher: id.optional(),
+      againstVoucher: id.optional(),
+      costCenters: list.optional(),
+      projects: list.optional(),
+      groupBy: GroupBy.optional(),
+      showCancelled: flag.optional(),
+      showOpeningEntries: flag.optional(),
+      showReversals: flag.optional(),
+      excludeClosing: flag.optional(),
+      includeDimensions: flag.optional(),
+      cursor: cursor.optional(),
+      page: pageNumber.optional(),
+      limit: limit.optional(),
+      ...sortFields,
+    })
+    .strict(),
 );
 
 const PartyLedgerQuery = withDimensionFilters(
   z
-  .object({
-    financeBook: id.optional(),
-    includeDefaultBookEntries: flag.optional(),
-    partyType: z.enum(['customer', 'supplier']),
-    from: day,
-    to: day,
-    parties: list.optional(),
-    accounts: list.optional(),
-    costCenters: list.optional(),
-    projects: list.optional(),
-    voucher: id.optional(),
-    showCancelled: flag.optional(),
-    showOpeningEntries: flag.optional(),
-    cursor: cursor.optional(),
-    page: pageNumber.optional(),
-    limit: limit.optional(),
-    ...sortFields,
-  })
-  .strict(),
+    .object({
+      financeBook: id.optional(),
+      includeDefaultBookEntries: flag.optional(),
+      partyType: z.enum(['customer', 'supplier']),
+      from: day,
+      to: day,
+      parties: list.optional(),
+      accounts: list.optional(),
+      costCenters: list.optional(),
+      projects: list.optional(),
+      voucher: id.optional(),
+      showCancelled: flag.optional(),
+      showOpeningEntries: flag.optional(),
+      cursor: cursor.optional(),
+      page: pageNumber.optional(),
+      limit: limit.optional(),
+      ...sortFields,
+    })
+    .strict(),
 );
 
 const TrialBalanceQuery = withDimensionFilters(
   z
-  .object({
-    financeBook: id.optional(),
-    includeDefaultBookEntries: flag.optional(),
-    fiscalYear: id.optional(),
-    from: day.optional(),
-    to: day.optional(),
-    costCenters: list.optional(),
-    projects: list.optional(),
-    showZeroValues: flag.optional(),
-    showNetValues: flag.optional(),
-    showGroupAccounts: flag.optional(),
-    showOpeningEntries: flag.optional(),
-    showUnclosedProfitLoss: flag.optional(),
-    withPeriodClosingEntryForOpening: flag.optional(),
-    withPeriodClosingEntryForCurrentPeriod: flag.optional(),
-  })
-  .strict(),
+    .object({
+      financeBook: id.optional(),
+      includeDefaultBookEntries: flag.optional(),
+      fiscalYear: id.optional(),
+      from: day.optional(),
+      to: day.optional(),
+      costCenters: list.optional(),
+      projects: list.optional(),
+      showZeroValues: flag.optional(),
+      showNetValues: flag.optional(),
+      showGroupAccounts: flag.optional(),
+      showOpeningEntries: flag.optional(),
+      showUnclosedProfitLoss: flag.optional(),
+      withPeriodClosingEntryForOpening: flag.optional(),
+      withPeriodClosingEntryForCurrentPeriod: flag.optional(),
+    })
+    .strict(),
 );
 
 const AgingQuery = withDimensionFilters(
   z
-  .object({
-    financeBook: id.optional(),
-    includeDefaultBookEntries: flag.optional(),
-    accountType: z.enum(['receivable', 'payable']),
-    mode: z.enum(['detail', 'summary']).optional(),
-    reportDate: day,
-    ageingBasedOn: AgeBasis.optional(),
-    ageAsOn: z.enum(['reportDate', 'today']).optional(),
-    ranges: numbers.optional(),
-    parties: list.optional(),
-    partyAccount: id.optional(),
-    costCenters: list.optional(),
-    projects: list.optional(),
-    customerGroup: id.optional(),
-    territory: id.optional(),
-    supplierGroup: id.optional(),
-    paymentTermsTemplate: id.optional(),
-    page: pageNumber.optional(),
-    slice: AgeSlice.optional(),
-    groupBy: z.enum(['party']).optional(),
-    limit: limit.optional(),
-    ignoreAccounts: flag.optional(),
-    showFuturePayments: flag.optional(),
-    forRevaluationJournals: flag.optional(),
-    inPartyCurrency: flag.optional(),
-  })
-  .strict(),
+    .object({
+      financeBook: id.optional(),
+      includeDefaultBookEntries: flag.optional(),
+      accountType: z.enum(['receivable', 'payable']),
+      mode: z.enum(['detail', 'summary']).optional(),
+      reportDate: day,
+      ageingBasedOn: AgeBasis.optional(),
+      ageAsOn: z.enum(['reportDate', 'today']).optional(),
+      ranges: numbers.optional(),
+      parties: list.optional(),
+      partyAccount: id.optional(),
+      costCenters: list.optional(),
+      projects: list.optional(),
+      customerGroup: id.optional(),
+      territory: id.optional(),
+      supplierGroup: id.optional(),
+      paymentTermsTemplate: id.optional(),
+      page: pageNumber.optional(),
+      slice: AgeSlice.optional(),
+      groupBy: z.enum(['party']).optional(),
+      limit: limit.optional(),
+      ignoreAccounts: flag.optional(),
+      showFuturePayments: flag.optional(),
+      forRevaluationJournals: flag.optional(),
+      inPartyCurrency: flag.optional(),
+    })
+    .strict(),
 );
 
 const TaxQuery = withDimensionFilters(
   z
-  .object({
-    kind: z.enum(['sales', 'purchase']),
-    from: day,
-    to: day,
-    parties: list.optional(),
-    costCenters: list.optional(),
-    projects: list.optional(),
-    // The rate groups to list (the 01/GTGT drills into the ones of an indicator); empty or absent lists every group.
-    groups: list
-      .refine((items) => items.every((item) => (RATE_GROUPS as readonly string[]).includes(item)))
-      .transform((items) => items as RateGroup[])
-      .optional(),
-    // Purchase only: the lines whose tax may be deducted (the 01/GTGT opens [25] with it).
-    deductibleOnly: flag.optional(),
-    page: pageNumber.optional(),
-    limit: limit.optional(),
-  })
-  .strict(),
+    .object({
+      kind: z.enum(['sales', 'purchase']),
+      from: day,
+      to: day,
+      parties: list.optional(),
+      costCenters: list.optional(),
+      projects: list.optional(),
+      // The rate groups to list (the 01/GTGT drills into the ones of an indicator); empty or absent lists every group.
+      groups: list
+        .refine((items) =>
+          items.every((item) =>
+            (RATE_GROUPS as readonly string[]).includes(item),
+          ),
+        )
+        .transform((items) => items as RateGroup[])
+        .optional(),
+      // Purchase only: the lines whose tax may be deducted (the 01/GTGT opens [25] with it).
+      deductibleOnly: flag.optional(),
+      page: pageNumber.optional(),
+      limit: limit.optional(),
+    })
+    .strict(),
 );
 
 const CheckQuery = z
@@ -263,97 +273,97 @@ const CheckQuery = z
 const arr = z.array(z.string().max(64)).max(200);
 const LedgerBody = withDimensionFilters(
   z
-  .object({
-    from: day,
-    to: day,
-    accounts: arr.optional(),
-    partyType: z.string().max(32).optional(),
-    parties: arr.optional(),
-    voucher: id.optional(),
-    againstVoucher: id.optional(),
-    costCenters: arr.optional(),
-    projects: arr.optional(),
-    groupBy: GroupBy.optional(),
-    showCancelled: z.boolean().optional(),
-    showOpeningEntries: z.boolean().optional(),
-    showReversals: z.boolean().optional(),
-    excludeClosing: z.boolean().optional(),
-    includeDimensions: z.boolean().optional(),
-  })
-  .strict(),
+    .object({
+      from: day,
+      to: day,
+      accounts: arr.optional(),
+      partyType: z.string().max(32).optional(),
+      parties: arr.optional(),
+      voucher: id.optional(),
+      againstVoucher: id.optional(),
+      costCenters: arr.optional(),
+      projects: arr.optional(),
+      groupBy: GroupBy.optional(),
+      showCancelled: z.boolean().optional(),
+      showOpeningEntries: z.boolean().optional(),
+      showReversals: z.boolean().optional(),
+      excludeClosing: z.boolean().optional(),
+      includeDimensions: z.boolean().optional(),
+    })
+    .strict(),
 );
 const AgingBody = withDimensionFilters(
   z
-  .object({
-    accountType: z.enum(['receivable', 'payable']),
-    reportDate: day,
-    ageingBasedOn: AgeBasis.optional(),
-    ageAsOn: z.enum(['reportDate', 'today']).optional(),
-    ranges: z.array(z.number().int().min(0).max(100_000)).max(10).optional(),
-    parties: arr.optional(),
-    partyAccount: id.optional(),
-    costCenters: arr.optional(),
-    projects: arr.optional(),
-    customerGroup: id.optional(),
-    territory: id.optional(),
-    supplierGroup: id.optional(),
-    paymentTermsTemplate: id.optional(),
-    slice: AgeSlice.optional(),
-    financeBook: id.optional(),
-    includeDefaultBookEntries: flag.optional(),
-    ignoreAccounts: flag.optional(),
-    showFuturePayments: flag.optional(),
-    forRevaluationJournals: flag.optional(),
-    inPartyCurrency: flag.optional(),
-  })
-  .strict(),
+    .object({
+      accountType: z.enum(['receivable', 'payable']),
+      reportDate: day,
+      ageingBasedOn: AgeBasis.optional(),
+      ageAsOn: z.enum(['reportDate', 'today']).optional(),
+      ranges: z.array(z.number().int().min(0).max(100_000)).max(10).optional(),
+      parties: arr.optional(),
+      partyAccount: id.optional(),
+      costCenters: arr.optional(),
+      projects: arr.optional(),
+      customerGroup: id.optional(),
+      territory: id.optional(),
+      supplierGroup: id.optional(),
+      paymentTermsTemplate: id.optional(),
+      slice: AgeSlice.optional(),
+      financeBook: id.optional(),
+      includeDefaultBookEntries: flag.optional(),
+      ignoreAccounts: flag.optional(),
+      showFuturePayments: flag.optional(),
+      forRevaluationJournals: flag.optional(),
+      inPartyCurrency: flag.optional(),
+    })
+    .strict(),
 );
 const PartyBody = withDimensionFilters(
   z
-  .object({
-    partyType: z.enum(['customer', 'supplier']),
-    from: day,
-    to: day,
-    parties: arr.optional(),
-    accounts: arr.optional(),
-    costCenters: arr.optional(),
-    projects: arr.optional(),
-    voucher: id.optional(),
-    showCancelled: z.boolean().optional(),
-    showOpeningEntries: z.boolean().optional(),
-  })
-  .strict(),
+    .object({
+      partyType: z.enum(['customer', 'supplier']),
+      from: day,
+      to: day,
+      parties: arr.optional(),
+      accounts: arr.optional(),
+      costCenters: arr.optional(),
+      projects: arr.optional(),
+      voucher: id.optional(),
+      showCancelled: z.boolean().optional(),
+      showOpeningEntries: z.boolean().optional(),
+    })
+    .strict(),
 );
 const TrialBody = withDimensionFilters(
   z
-  .object({
-    fiscalYear: id.optional(),
-    from: day.optional(),
-    to: day.optional(),
-    costCenters: arr.optional(),
-    projects: arr.optional(),
-    showZeroValues: z.boolean().optional(),
-    showNetValues: z.boolean().optional(),
-    showGroupAccounts: z.boolean().optional(),
-    showOpeningEntries: z.boolean().optional(),
-    showUnclosedProfitLoss: z.boolean().optional(),
-    withPeriodClosingEntryForOpening: z.boolean().optional(),
-    withPeriodClosingEntryForCurrentPeriod: z.boolean().optional(),
-  })
-  .strict(),
+    .object({
+      fiscalYear: id.optional(),
+      from: day.optional(),
+      to: day.optional(),
+      costCenters: arr.optional(),
+      projects: arr.optional(),
+      showZeroValues: z.boolean().optional(),
+      showNetValues: z.boolean().optional(),
+      showGroupAccounts: z.boolean().optional(),
+      showOpeningEntries: z.boolean().optional(),
+      showUnclosedProfitLoss: z.boolean().optional(),
+      withPeriodClosingEntryForOpening: z.boolean().optional(),
+      withPeriodClosingEntryForCurrentPeriod: z.boolean().optional(),
+    })
+    .strict(),
 );
 const TaxBody = withDimensionFilters(
   z
-  .object({
-    kind: z.enum(['sales', 'purchase']),
-    from: day,
-    to: day,
-    parties: arr.optional(),
-    costCenters: arr.optional(),
-    projects: arr.optional(),
-    showCancelled: z.boolean().optional(),
-  })
-  .strict(),
+    .object({
+      kind: z.enum(['sales', 'purchase']),
+      from: day,
+      to: day,
+      parties: arr.optional(),
+      costCenters: arr.optional(),
+      projects: arr.optional(),
+      showCancelled: z.boolean().optional(),
+    })
+    .strict(),
 );
 const CheckBody = z
   .object({
@@ -378,12 +388,17 @@ const BudgetBody = z
   .strict();
 const BankBody = z.object({ account: id, reportDate: day }).strict();
 
+/** A Thuyết minh (B09) is one saved note: the export names it. */
+const NoteFilters = z.object({ noteId: z.string().min(1).max(64) }).strict();
+
 /**
  * Each report's filters, as its own screen sends them (the schemas of the read routes). The statements on the account
  * tree and on the templates share `StatementFilters`, and the page sends what its toolbar holds; a filter the report does
  * not know is a 400 here, before anything is queued.
  */
-const FILTER_SCHEMAS: Readonly<Record<ReportKey, z.ZodType<Record<string, unknown>>>> = {
+const FILTER_SCHEMAS: Readonly<
+  Record<ReportKey, z.ZodType<Record<string, unknown>>>
+> = {
   generalLedger: LedgerBody,
   partyLedger: PartyBody,
   trialBalance: TrialBody,
@@ -397,6 +412,15 @@ const FILTER_SCHEMAS: Readonly<Record<ReportKey, z.ZodType<Record<string, unknow
   tt99b01: StatementFilters,
   tt99b02: StatementFilters,
   tt99b03: StatementFilters,
+  tt99b01klt: StatementFilters,
+  tt99b02klt: StatementFilters,
+  tt99b03klt: StatementFilters,
+  tt99b01a: StatementFilters,
+  tt99b02a: StatementFilters,
+  tt99b03a: StatementFilters,
+  tt99b01b: StatementFilters,
+  tt99b02b: StatementFilters,
+  tt99b03b: StatementFilters,
   tt133b01a: StatementFilters,
   tt133b01b: StatementFilters,
   tt133b01klt: StatementFilters,
@@ -404,6 +428,12 @@ const FILTER_SCHEMAS: Readonly<Record<ReportKey, z.ZodType<Record<string, unknow
   tt133b02: StatementFilters,
   tt133b02sn: StatementFilters,
   tt133b03: StatementFilters,
+  tt133b09dnn: NoteFilters,
+  tt133b09dnnklt: NoteFilters,
+  tt133b09dnsn: NoteFilters,
+  tt99b09dn: NoteFilters,
+  tt99b09dnklt: NoteFilters,
+  tt99b09a: NoteFilters,
   grossNet: StatementFilters,
   // ERPNext's `report_template` on a statement: any template of the engine, by id or name, with the statement's filters.
   financialStatement: withDimensionFilters(
@@ -440,7 +470,12 @@ const exportShape = z
     csv: z
       .object({
         delimiter: z.string().length(1),
-        quoting: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+        quoting: z.union([
+          z.literal(0),
+          z.literal(1),
+          z.literal(2),
+          z.literal(3),
+        ]),
         decimalSep: z.string().min(1).max(1),
       })
       .strict()
@@ -754,7 +789,7 @@ export const accountingReportRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Export a report to Excel, CSV or PDF',
         description:
-          'Queues the file of a report with the same filters as its screen (`report` and `filters`; every row, not a page) and answers 202 with the Excel task; poll `GET /api/excel/tasks/:id`, then download its file. `format` is `xlsx`, `csv` (`csv`: `delimiter`, `quoting` 0 minimal, 1 all, 2 non-numeric, 3 none, `decimalSep`) or `pdf` (`orientation`, `pick` the columns); `includeFilters` writes `appliedFilters` above the table, `includeIndentation` indents a tree report, `labels` carries the screen\'s words for a statement\'s rows. Written in the background as the rows are read. Needs `accounting.reports` view. Every file is written to the audit trail (`accounting.reportOutput`).' +
+          "Queues the file of a report with the same filters as its screen (`report` and `filters`; every row, not a page) and answers 202 with the Excel task; poll `GET /api/excel/tasks/:id`, then download its file. `format` is `xlsx`, `csv` (`csv`: `delimiter`, `quoting` 0 minimal, 1 all, 2 non-numeric, 3 none, `decimalSep`) or `pdf` (`orientation`, `pick` the columns); `includeFilters` writes `appliedFilters` above the table, `includeIndentation` indents a tree report, `labels` carries the screen's words for a statement's rows. Written in the background as the rows are read. Needs `accounting.reports` view. Every file is written to the audit trail (`accounting.reportOutput`)." +
           RECEIPT_NOTE,
         operationId: 'startAccountingReportExport',
         responses: { '202': dataResponse(anyData), ...errors },
@@ -792,10 +827,12 @@ export const accountingReportRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const input = context.req.valid('json');
         const data = await translate(() =>
-          app.container.resolve(excelServiceToken).reportColumns(
-            actorOf(context),
-            { ...clean(input), format: 'pdf' } as unknown as ReportExportRequest,
-          ),
+          app.container
+            .resolve(excelServiceToken)
+            .reportColumns(actorOf(context), {
+              ...clean(input),
+              format: 'pdf',
+            } as unknown as ReportExportRequest),
         );
         return context.json({ data });
       },

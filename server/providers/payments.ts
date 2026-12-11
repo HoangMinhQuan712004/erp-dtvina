@@ -130,15 +130,23 @@ export default class PaymentsProvider extends ServiceProvider<Application> {
         paymentEntryRules({ database, references }),
       ),
       useInvoicePostingHooks({
-        afterPost: async (tx, invoice, spec) => {
+        afterPost: async (tx, invoice, spec, step) => {
           const company = await readCompany(tx);
-          await takeAdvances(
+          const differing = await takeAdvances(
             tx,
             posting(),
             spec,
             invoice,
             precisionOf(company.defaultCurrency),
           );
+          // Money dated after the invoice is booked at the invoice's rate, so what its own rate differs by is an exchange gain
+          // or loss, made in the approval's transaction as a reconciliation makes it.
+          for (const paymentId of differing)
+            await documents.join(tx, () =>
+              container
+                .resolve(exchangeGainLossServiceToken)
+                .bookForPayment(paymentId, step?.actorId),
+            );
         },
         afterCancel: async (tx, invoice, spec) => {
           const company = await readCompany(tx);

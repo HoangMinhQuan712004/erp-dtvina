@@ -46,7 +46,7 @@ interface Page {
 const PATHS: Record<string, string> = {
   paymentEntry: '/accounting/payment-entries',
   journalEntry: '/accounting/journal-entries',
-  purchaseInvoice: '/accounting/purchase-invoices',
+  purchaseInvoice: '/purchasing/purchase-invoices',
 };
 
 /**

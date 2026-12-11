@@ -79,7 +79,6 @@ const STATUS: Record<PrintErrorReason, Status> = {
   RUN_NOT_FOUND: 'NOT_FOUND',
   RUN_NOT_READY: 'FAILED_PRECONDITION',
   REPORT_TOO_LARGE: 'INVALID_ARGUMENT',
-  INVALID_SETTING: 'INVALID_ARGUMENT',
 };
 
 /** A file or a run too large for one answer is 413, so the client can ask again as a background run. */
@@ -197,6 +196,15 @@ const ReportParams = z
       'tt99.b01',
       'tt99.b02',
       'tt99.b03',
+      'tt99.b01klt',
+      'tt99.b02klt',
+      'tt99.b03klt',
+      'tt99.b01a',
+      'tt99.b02a',
+      'tt99.b03a',
+      'tt99.b01b',
+      'tt99.b02b',
+      'tt99.b03b',
       'tt133.b01a',
       'tt133.b01b',
       'tt133.b01klt',
@@ -205,6 +213,12 @@ const ReportParams = z
       'tt133.b02sn',
       'tt133.b03',
       'tt133.f01',
+      'tt133.b09dnn',
+      'tt133.b09dnnklt',
+      'tt133.b09dnsn',
+      'tt99.b09dn',
+      'tt99.b09dnklt',
+      'tt99.b09a',
       'balanceSheet',
       'profitAndLoss',
       'cashFlow',
@@ -226,14 +240,6 @@ const Patch = z
     defaultPrintLanguage: z.enum(PRINT_LANGUAGES).nullable().optional(),
   })
   .strict();
-const Settings = z
-  .object({
-    address: z.string().max(500).optional(),
-    phone: z.string().max(64).optional(),
-    email: z.string().max(255).optional(),
-  })
-  .strict();
-
 const MIME: Record<string, string> = {
   pdf: 'application/pdf',
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -241,7 +247,7 @@ const MIME: Record<string, string> = {
 };
 
 /**
- * `/api/print/*` (`.agents/rules/print.md`): the print templates and their revisions, the print settings, and printing a
+ * `/api/print/*` (`.agents/rules/print.md`): the print templates and their revisions, and printing a
  * record, several records or a report from a template. Mounting authenticates nothing: the paths this route owns install
  * `auth.required()`; each action then needs `erp.print` `manage` (templates, settings, preview) or `print`, and a print of a
  * record also needs the caller's own view of that record.
@@ -332,7 +338,7 @@ export const printRoutes: AppApiRouteContribution<Application> =
             domain: 'print',
             message: 'Needs erp.print manage.',
           });
-        return context.json({ data: print().targets() });
+        return context.json({ data: await print().targets() });
       },
     );
 
@@ -366,7 +372,10 @@ export const printRoutes: AppApiRouteContribution<Application> =
             conditions:
               query.kind === 'document'
                 ? print().conditionFields(query.key)
-                : query.key === 'tt99.b03' || query.key === 'tt133.b03'
+                : query.key === 'tt99.b03' ||
+                    query.key === 'tt99.b03klt' ||
+                    query.key === 'tt99.b03a' ||
+                    query.key === 'tt133.b03'
                   ? [{ field: 'method', values: ['indirect', 'direct'] }]
                   : [],
           },
@@ -756,43 +765,6 @@ export const printRoutes: AppApiRouteContribution<Application> =
           print().download(actor(context), templateId, query.revisionId),
         );
         return sendDrive(context, file, MIME[file.format]);
-      },
-    );
-
-    router.get(
-      '/print/settings',
-      describeRoute({
-        tags,
-        summary:
-          'The print settings (company address, phone and email on the letterhead)',
-        description: 'Needs `erp.print` `manage`.',
-        operationId: 'getPrintSettings',
-        responses: { '200': dataResponse(anyData), ...errors },
-      }),
-      async (context) =>
-        context.json({
-          data: await printTranslate(() => print().settings(actor(context))),
-        }),
-    );
-
-    router.put(
-      '/print/settings',
-      describeRoute({
-        tags,
-        summary: 'Change the print settings',
-        description: 'Needs `erp.print` `manage`.' + RECEIPT_NOTE,
-        operationId: 'updatePrintSettings',
-        responses: { '200': dataResponse(anyData), ...errors },
-      }),
-      apiValidator('json', Settings),
-      async (context) => {
-        const who = actor(context);
-        const receipt = operationReceipt(context, app.appName, who.userId);
-        const data = await printTranslate(() =>
-          print().updateSettings(who, context.req.valid('json'), receipt),
-        );
-        markReplayed(context, receipt);
-        return context.json({ data });
       },
     );
 

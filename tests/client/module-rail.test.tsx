@@ -4,7 +4,7 @@ import {
   TestI18nProvider,
 } from '@nocobase/i18n/testing';
 import { render, screen, within } from '@testing-library/react';
-import { LayoutGrid, Settings } from 'lucide-react';
+import { Settings } from 'lucide-react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
@@ -45,6 +45,7 @@ const reports = page('Reports');
 const orders: RouteNavigationItem = {
   route: page('Orders'),
   children: [{ route: reports, children: [] }],
+  subsystem: 'sales',
 };
 const settings: RouteNavigationItem = {
   route: page('settingsHome', {
@@ -78,13 +79,19 @@ const modules = (): HTMLElement =>
   screen.getByRole('navigation', { name: 'Modules' });
 
 describe('module rail', () => {
-  it('puts System settings first under the hairline, as Frappe keeps Setup, then the modules in order', () => {
+  it("writes a subsystem's name under its icon, and nowhere else", () => {
+    renderRail(routeKey(home.route));
+    const labelled = [...document.querySelectorAll('.app-rail-label')];
+    expect(labelled.map((label) => label.textContent)).toEqual(['Orders']);
+  });
+
+  it('puts the top-level pages first, then the subsystems, and System settings at the bottom', () => {
     renderRail(routeKey(home.route));
     expect(
       within(modules())
         .getAllByRole('link')
         .map((link) => link.getAttribute('aria-label')),
-    ).toEqual(['System settings', 'Home', 'Orders']);
+    ).toEqual(['Home', 'Orders', 'System settings']);
     expect(
       within(modules()).getByRole('link', { name: 'System settings' }),
     ).toHaveAttribute('href', '/settingsHome');
@@ -128,62 +135,85 @@ describe('module rail', () => {
     expect(inbox.querySelector('.app-rail-dot')).toBeNull();
   });
 
-  // Owner's change (2026-11-21, docs/design/sidebar.md#cài-đặt-hệ-thống): System settings has a second tier.
+  // Owner's change (2026-11-21, docs/design/sidebar.md#cài-đặt-hệ-thống): System settings has a second tier; since
+  // 2026-12-11 it reads like a subsystem's column.
   describe('settings sidebar', () => {
     const settingsHome = page('settingsHome', { path: '/settings' });
-    const account = page('settingsAccount', {
+    const category = page('systemSettings.account', {
       path: '/settings',
-      navigation: { title: 'Account' },
       componentLoader: undefined,
     });
     const userEdit = page('userEdit', { path: '/settings/users/:id/edit' });
-    const users = page('users', {
+    const users = page('settingsUsers', {
       path: '/settings/users',
       children: [userEdit],
     });
-    const audit = page('audit', {
+    const roles = page('settingsPermissions', {
+      path: '/settings/permissions',
+    });
+    const audit = page('auditManagement', {
       path: '/settings/audit',
       componentLoader: undefined,
       children: [page('auditEvents', { path: '/settings/audit/events' })],
     });
-    const auditEvents = audit.children![0];
-    const guide = page('guide', { path: '/settings/guide' });
+    const auditEvents = audit.children![0]!;
+    const numbering = page('numberingSettings', {
+      path: '/settings/numbering',
+    });
+    const printing = page('printAdmin', { path: '/settings/print' });
+    const jobs = page('backgroundJobs', { path: '/settings/jobs' });
+    const unknown = page('aNewPlugin', { path: '/settings/new' });
+    const module = (route: AppClientRegisteredRoute, target = route) => ({
+      route,
+      target,
+    });
     const catalog = [
       {
-        route: account,
+        route: category,
         modules: [
-          { route: users, target: users },
-          { route: audit, target: auditEvents },
-          { route: guide, target: guide },
+          module(users),
+          module(roles),
+          module(audit, auditEvents),
+          module(numbering),
+          module(printing),
+          module(jobs),
+          module(unknown),
         ],
       },
     ];
     const sidebar = (matched: AppClientRegisteredRoute[], pathname: string) =>
-      settingsSidebar(settingsHome, catalog, matched, pathname, {
-        title: 'Overview',
-        icon: LayoutGrid,
-      });
+      settingsSidebar(settingsHome, catalog, matched, pathname);
+    const titles = (items: readonly RouteNavigationItem[]) =>
+      items.map((item) => item.route.navigation?.title);
 
-    it('lists the overview first, then one section per category with one entry per module', () => {
-      const { items } = sidebar([settingsHome], '/settings');
-      expect(items.map((item) => item.route.navigation?.title)).toEqual([
-        'Overview',
-        'Account',
+    it('lists the rows as they come, flat and in three blocks; a page no row lists is not listed', () => {
+      const { items, groups } = sidebar([settingsHome], '/settings');
+      expect(titles(items)).toEqual([
+        'settingsUsers',
+        'settingsPermissions',
+        'numberingSettings',
+        'settingsHome.rows.print',
+        'settingsHome.rows.audit',
+        // A technical screen is on the row of the system status.
+        'settingsHome.rows.status',
       ]);
-      expect(items[0].route.componentLoader).toBeDefined();
+      expect(items.map((item) => Boolean(item.panel))).toEqual([
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+      ]);
+      // A line before the second block and before the third.
       expect(
-        items[1].children.map((child) => [
-          child.route.path,
-          child.route.navigation?.title,
-        ]),
-      ).toEqual([
-        ['/settings/users', 'users'],
-        ['/settings/audit/events', 'audit'],
-        ['/settings/guide', 'guide'],
-      ]);
+        items.flatMap((item, at) => (item.startGroup ? [at] : [])),
+      ).toEqual([2, 5]);
+      // The rail's gear lists the same rows, with no group name.
+      expect(titles(groups)).toEqual(titles(items));
     });
 
-    it('marks the overview on the home and the module holding a deeper page', () => {
+    it('marks the home on the home and the entry holding a deeper page', () => {
       expect(sidebar([settingsHome], '/settings').selectedKey).toBe(
         routeKey(settingsHome),
       );
@@ -196,9 +226,11 @@ describe('module rail', () => {
     });
 
     it('marks a module whose detail page is registered beside it by its path', () => {
-      const entry = page('guideEntry', { path: '/settings/guide/:id' });
-      expect(sidebar([entry], '/settings/guide/agents').selectedKey).toBe(
-        routeKey(guide),
+      const entry = page('userEntry', {
+        path: '/settings/permissions/:id',
+      });
+      expect(sidebar([entry], '/settings/permissions/agents').selectedKey).toBe(
+        routeKey(roles),
       );
     });
   });

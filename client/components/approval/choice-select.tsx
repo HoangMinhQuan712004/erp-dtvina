@@ -3,6 +3,8 @@ import type { ReactElement } from 'react';
 import {
   Select,
   SelectContent,
+  SelectGroup,
+  SelectLabel,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -12,6 +14,8 @@ import { cn } from '#lib/utils';
 export interface Choice {
   readonly value: string;
   readonly label: string;
+  /** Options with the same group sit under one heading, in the order they come (a list of one hundred fields). */
+  readonly group?: string;
 }
 
 /**
@@ -64,11 +68,26 @@ export function ChoiceSelect({
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
+        {options.some((option) => option.group)
+          ? [...new Set(options.map((option) => option.group ?? ''))].map(
+              (group) => (
+                <SelectGroup key={group}>
+                  {group ? <SelectLabel>{group}</SelectLabel> : null}
+                  {options
+                    .filter((option) => (option.group ?? '') === group)
+                    .map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                </SelectGroup>
+              ),
+            )
+          : options.map((option) => (
+              <SelectItem key={option.value} value={option.value}>
+                {option.label}
+              </SelectItem>
+            ))}
       </SelectContent>
     </Select>
   );

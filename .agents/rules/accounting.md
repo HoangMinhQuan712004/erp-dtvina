@@ -13,7 +13,7 @@ Phần này giữ những thứ **không đọc ra được từ code**. Cột, 
   Một công ty: không có cột `company` trên bảng nào, và `company_name` / `tax_id` nằm ở bảng công ty.
 - Quyền: mục settings `accounting.settings` (đọc, sửa) cho công ty, thiết lập và bộ nạp sơ đồ. Ba danh mục dùng quyền
   `doc.<type>` như mọi danh mục. Không cấp quyền nào cho ai.
-- Trang: System settings › Kế toán (`client/pages/settings/accounting`, ba tab: Công ty, Thiết lập, Sơ đồ tài khoản), API
+- Trang: System settings › Kế toán (`client/pages/settings/accounting`; từ 2026-12-12 Thiết lập kế toán chỉ còn hai tab, Tài khoản mặc định và Cách hạch toán. Công ty, Khoá sổ, Nguồn tỷ giá, Gửi báo cáo qua email, Hàng đợi duyệt và Nạp bộ tài khoản là trang riêng, xem shell.md), API
   `/api/accounting/*` (`server/routes/accounting.ts`). Ba danh mục hiện trong menu phân hệ Kế toán.
 
 ## Luật theo từng loại (`DocumentRules`)
@@ -130,7 +130,33 @@ Lỗi của luật mang mã lý do và ô bị lỗi (`.agents/rules/documents.m
   `get_mandatory_account_types`); erp2 đòi cho mọi sơ đồ, kể cả mẫu có sẵn. Hai kiểm tra đó là `assertChartComplete`.
 - Tệp CSV/Excel: tám cột của `chart_of_accounts_importer`, tối đa 2 MB; lỗi dòng gộp lại thành một thông báo.
 - **Xem trước (U4)**: `chart-preview.ts` liệt kê mọi lỗi của tệp theo dòng (số dòng là dòng của tệp, tiêu đề là dòng 1) rồi chạy lại `chartFromRows` và `assertChartComplete`, nên xem trước không bao giờ nói được khi nạp từ chối. Route: `GET charts/status`, `GET charts/sample`, `POST charts/preview` (mẫu có sẵn), `POST charts/preview-upload` (tệp); đều `auth.required()` và quyền `accounting.settings`. Cha của dòng tệp được tìm theo cột Parent Account (tên), không theo số.
-- Màn Cài đặt kế toán có bốn tab (Công ty, Thiết lập, Sơ đồ tài khoản, Khoá sổ), mỗi tab là một route; Công ty và Khoá sổ cùng lưu qua `accounting/company`. Hook `useAccountingForm` giữ bản nháp, thanh lưu nổi và hỏi khi rời tab chưa lưu.
+- Mỗi tab của Thiết lập kế toán là một route; Công ty, Tài khoản mặc định và Khoá sổ cùng lưu qua `accounting/company` (Công ty lưu thêm `settings/system`, nhóm Cách hiện số). Nguồn tỷ giá là tab thứ hai cạnh Bảng tỷ giá (dải tab chung `exchangeRates`). Hook `useAccountingForm` giữ bản nháp, thanh lưu nổi và hỏi khi rời tab chưa lưu.
+
+### Công ty, Tài khoản mặc định, Thiết lập kế toán (`docs/design/thiet-lap-cong-ty.md`, 2026-12-11)
+
+Một bản ghi `companies`, chia theo người dùng nó. Ô mới của công ty đặt vào đúng một chỗ:
+
+| Trang | Chứa | Khai ở |
+| --- | --- | --- |
+| Công ty (`/settings/accounting/company`, Cài đặt hệ thống) | tên, mã số thuế, địa chỉ, liên hệ, logo, đầu thư | `COMPANY_GROUPS` |
+| Tài khoản mặc định (`/settings/accounting/default-accounts`, Kế toán › Thiết lập) | mọi tài khoản và trung tâm chi phí mặc định | `DEFAULT_ACCOUNT_GROUPS` |
+| Thiết lập kế toán | các ô còn lại là lựa chọn nghiệp vụ (hạn mức công nợ, đánh giá lại tỷ giá, sổ tài chính mặc định…) | `COMPANY_ROWS_IN_SETTINGS` trong `SETTINGS_GROUPS` |
+| Thiết lập bán hàng, mua hàng | điều khoản mặc định | `companyRow` trong `general/groups.ts` |
+
+- Hàng của ô công ty vẽ bằng `useCompanyRows` (`company-rows.tsx`) ở mọi trang; đừng chép.
+- Trang lưu hai bản ghi dùng `useAccountingForm(..., { also })`: một nút Lưu chỉ gọi API có ô đổi, bên nào lưu được thì
+  giữ, bên bị từ chối báo lỗi ngay tại ô, Hoàn tác trả lại những gì đã lưu. Trang bán hàng, mua hàng chỉ đọc công ty khi
+  người xem có quyền đọc Thiết lập kế toán.
+- Ô không nơi nào đọc (ngày thành lập, số đăng ký, mô tả, tiền tệ báo cáo) và cả nhóm "trả trước vào tài khoản riêng"
+  (công tắc, hai tài khoản, ngày đối trừ theo khoản trả trước) không có trên màn; cột và API giữ nguyên. Hai thông tư để
+  tiền trả trước ngay trên 131, 331 nên không tài khoản nào hợp với công tắc đó; migration `202612111400` đã tắt nó.
+  `reconciliationTakesEffectOn` cũng không lên màn: server chỉ đọc nó cho khoản trả ở tài khoản riêng.
+- Hai sơ đồ điền sẵn 711, 811 và trung tâm chi phí khấu hao (= trung tâm chi phí mặc định) khi nạp; bán và huỷ bỏ tài
+  sản cũng lấy trung tâm chi phí mặc định khi ô khấu hao trống. Tài khoản chênh lệch tỷ giá chưa thực hiện nhận cả vốn
+  chủ sở hữu (413).
+- Địa chỉ, điện thoại, email của bản in đọc từ công ty (`companies.address`). Logo đứng đầu báo cáo Excel và PDF khi đầu
+  thư báo cáo không có ảnh (`reportLogo`); Excel quá 20.000 dòng ghi dạng dòng chảy nên không có ảnh; ảnh webp không vẽ
+  được vào Excel, ô chọn logo chỉ nhận PNG, JPG, GIF.
 
 ## Tiền tệ công ty và tiền tệ tài khoản (đã đổi ở B17)
 
@@ -307,6 +333,25 @@ chưa có logic cấn), B8 kiểm hạn mức tín dụng và hạn mức quá h
 7. Mọi bảng dòng không nhận trường lạ (`replaceLines` từ chối ngoài khai báo); thời gian ghi sổ là chuỗi `HH:MM:SS`.
 8. `conversion_factor` mặc định 1 (không có bảng quy đổi đơn vị theo mặt hàng ở giai đoạn 1). `server/accounting/payment-terms.ts`
    (B3a) giữ bản tính ngày riêng, cùng hành vi với gói (đã có test); chưa gộp.
+
+**Hàng nhập khẩu (hoá đơn mua, 2026-12-11).** Người bán chỉ được nợ tiền hàng: thuế khâu nhập khẩu không vào "Thuế và phí", không vào tổng, công nợ hay lịch thanh toán. Mỗi dòng hàng ghi thêm, từng cặp tự cân: Nợ tài khoản của dòng / Có 3333, 3332, 33381 (thuế nhập khẩu, tiêu thụ đặc biệt, bảo vệ môi trường); thuế GTGT Nợ 1331 (1332 khi là tài sản cố định) / Có 33312, hoặc Nợ tài khoản của dòng khi không được khấu trừ. Cặp thuế mang trung tâm chi phí, dự án và chiều của dòng đó. **Khác ERPNext:** ERPNext đưa thuế nhập khẩu vào bảng thuế của hoá đơn hoặc vào chứng từ chi phí mua hàng (Landed Cost Voucher) cần kho, và không có thuế GTGT hàng nhập khẩu theo luật Việt Nam (căn cứ tính, kỳ khấu trừ theo ngày nộp); ghi vào bảng thuế của người bán thì công nợ và thanh toán sai.
+
+## Mua hàng nhập khẩu (đặc tả `docs/design/nhap-khau.md`, 2026-12-11)
+
+- **Chỉ hoá đơn mua bật `isImport`, không phải trả hàng, không phải số dư đầu kỳ** mới có thuế khâu nhập khẩu (`applyImport` ở `server/accounting/import-purchase.ts`, `isImportTaxed` ở `invoices/import-form.ts`). Mọi hoá đơn khác bị xoá trắng các trường này khi lưu.
+- **Trường.** Đầu phiếu: `customsDeclarationNo`, `customsDeclarationDate`, `customsExchangeRate` (bắt buộc lúc duyệt; tiền công ty thì bằng 1 và ẩn ô), `importVatPaidDate`, `importTaxReceiptNo` (có ngày thì bắt buộc số). Dòng: `customsValue`, `importDutyRate/Amount`, `exciseRate/Amount`, `environmentTaxAmount`, `importVatRate` (rỗng là "Không chịu thuế", khác 0%), `importVatAmount`, `importVatDeductible`.
+- **Công thức nằm một chỗ**: `calculateImportTaxes` của `@erp2/accounting-calc`, form và máy chủ cùng gọi. Form tính lại số nào có đầu vào vừa đổi và giữ số người dùng đã gõ (`followImport`). Máy chủ coi dòng chưa có `importDutyRate` là dòng mới và lấy thuế suất GTGT theo mẫu thuế của mặt hàng; có rồi thì `importVatRate` rỗng nghĩa là không chịu thuế, nên form luôn gửi `importDutyRate` (mặc định 0).
+- **Từ chối:** dòng "Thuế và phí" trên tài khoản 133x, 333x (`ACCOUNTING_PI_IMPORT_VAT_ROW`); thiếu tài khoản công ty khi cần. Mẫu thuế của người bán không tự áp khi bật công tắc.
+- **Tài khoản công ty** (Thiết lập công ty, nhóm "Hàng nhập khẩu"): `importDutyAccount` 3333, `importExciseAccount` 3332, `importEnvironmentTaxAccount` 33381, `importVatAccount` 33312, `importVatDeductibleAccount` 1331, `importVatAssetAccount` 1332.
+- **Sửa sau duyệt:** chỉ `importVatPaidDate` và `importTaxReceiptNo`, theo quyền, nhật ký và chống ghi đè như các trường `allow_on_submit` khác; không ghi lại sổ.
+- **Nhân bản** không mang số, ngày tờ khai, ngày nộp, số giấy nộp tiền (`noCopy`); sửa bổ sung (amend) giữ vì cùng một lô hàng.
+- **Trả hàng** chỉ đảo tiền hàng (Nợ 331 / Có tài khoản hàng), không có bảng thuế; thuế được hải quan hoàn ghi bằng phiếu kế toán.
+- **Nộp thuế** bằng phiếu kế toán đang có (Nợ 3333, 33312 / Có tiền).
+- Giá gốc tài sản cố định cộng phần thuế vào giá (`importCostOfRow`).
+
+## Tỷ giá của tiền trả trước trên hoá đơn ngoại tệ (TT99, TT133; 2026-12-11)
+
+Phần đã trả (nhận) trước ghi sổ theo tỷ giá của khoản đó, không sinh chênh lệch tỷ giá (**khác ERPNext**; đặc tả `docs/design/nhap-khau.md` 9.1). Một chỗ tính: `server/accounting/advance-rate.ts`. Chỉ sổ cái và sổ công nợ đổi; `base_*` của hoá đơn, thuế và tờ khai giữ tỷ giá hoá đơn. Vì vậy **chỗ nào lấy `baseNetAmount` của dòng hàng để ghi sổ tiếp phải cộng phần `shares` của dòng** (đang có: phân bổ nhiều kỳ, tạo thẻ tài sản và kiểm nguyên giá thẻ, bán thanh lý, trả hàng). Khoản có ngày sau ngày hoá đơn không phải trả trước. Phiếu trả hàng: phần vượt nợ còn lại ghi theo tỷ giá trả trước, lưu ở `advanceRateReturned` để ghi lại sổ ra y cũ, lệch vào 515/635. Gỡ cấn trừ hoặc huỷ phiếu của khoản đã ghi theo tỷ giá riêng bị từ chối (`ACCOUNTING_PE_ADVANCE_RATE_BOOKED`): huỷ hoá đơn trước. Test: `tests/server/accounting-advance-rate.test.ts`.
 
 ## Chứng từ thanh toán và tiền trả trước (B7a, server)
 
@@ -777,6 +822,8 @@ Mã ở `client/pages/accounting/financial/` (routes, model, toolbar, `statement
 Làm xong 2026-11-29 (migration `202611292330_accounting_financial_indexes`, `202611292340_accounting_vat_return`). Chưa có trang, menu nào; giao diện là U11-B16.
 
 1. **Tờ khai R8** (`server/accounting/reports/vat-return.ts`, `POST /accounting/reports/vatReturn`). Không lưu gì: không còn chốt, khoá, băm, điều chỉnh từng chỉ tiêu hay tờ bổ sung (gỡ 2026-11-30, F119 và F120: ERPNext không có tờ khai nên không lưu báo cáo đã nộp; migration `202611302610` xoá các run `vatReturn` và quyền `finalizeTaxReturn`). Mỗi chỉ tiêu có `value`, `source` (`calculated`, `manual`, `previous`, `derived`). 32b, 37, 38, 39a, 40b, 42 chỉ nhập tay; [22] là [43] của kỳ trước **tính lại từ sổ** (`carriedForward`: chuỗi `max(0, mang sang - (thuế ra - thuế được trừ))` qua các kỳ trước) và gõ vào thì thay số mang sang. Không còn khối đối chiếu sổ cái, cảnh báo lệch sổ cái hay dòng "cần kế toán trưởng soát" (gỡ 2026-11-30, remove-7 F121). Hoá đơn có thuế suất ngoài 0, 5, 8, 10 % tính vào nhóm "khác", không chặn gì.
+**Hàng nhập khẩu trên tờ khai và bảng kê mua vào (2026-12-11).** [23a] là giá tính thuế GTGT trên tờ khai hải quan (trị giá tính thuế + NK + TTĐB + BVMT) của dòng chịu thuế, [24a] là `importVatAmount`; cả hai nằm trong [23], [24], và [25] chỉ lấy dòng được khấu trừ. Kỳ theo `importVatPaidDate` (Nghị định 181/2025 Điều 25), không theo ngày hạch toán; chưa có ngày thì không vào kỳ nào, tờ khai cảnh báo số hoá đơn còn thuế GTGT phải nộp và liên kết sang danh sách lọc đúng số đó (`unpaidImportsPath`, lọc theo `items.importVatAmount`, chỉ mục ở migration `202612111300`). Bảng kê mua vào: số chứng từ là số giấy nộp tiền, ngày là ngày nộp, ghi chú là số tờ khai.
+
 2. **Công thức [27]**: theo mẫu hiện hành `[27] = [29]+[30]+[32]+[32a]−[32b]`. Chỉ tìm được MỘT nguồn có [32b]; nguồn thuvienphapluat.vn về TT80/2021 cho `[27] = [29]+[30]+[32]+[32a]` (không có [32b]). Với [32b] = 0 hai công thức cho cùng số. **Chưa có nguồn thứ hai: kế toán trưởng đối chiếu mẫu chính thức trước khi nộp.**
 3. **Chỗ lệch ERPNext/đặc tả.** (a) ERPNext không có tờ khai VAT Việt Nam; theo đặc tả mục 7. (b) Cả hai phía (bán, mua) lọc theo `posting_date` chứ không `bill_date`. (c) Mặt hàng "không chịu thuế" tách ba loại `exempt`, `notDeclared`, `outOfScope` (`vatKind`). (d) [25] = tổng thuế trừ các dòng thuế mua có `vatDeductible = false`; cờ này và `isImport` (cho [23a], [24a]) là cột mới trên hoá đơn mua. Mẫu thuế mua cũng có `vatDeductible`; **việc chép nó từ mẫu sang dòng thuế hoá đơn mua đã nối (U11-H)** ở `invoice-rules.ts` (mẫu không nói gì thì mặc định được khấu trừ), có test ở `accounting-invoices-a2.test.ts`. (e) Kỳ tháng và kỳ quý đều chạy (`periodKind`); [22] của quý tính từ quý trước, của tháng từ tháng trước; hai loại không lẫn nhau.
 4. **Lỗi cũ của `taxStatement` đã sửa**: chi tiết thuế theo dòng (`item_row`, `tax_row`) lưu **số thứ tự dòng bắt đầu từ 1**, không phải id; bản cũ đọc như id nên hoá đơn có thuế thật hiện 0 %. Sửa ở `tax-statement.ts` và `vat-return.ts` (khớp `item_row = sort + 1`).
@@ -797,7 +844,7 @@ Trang nằm ở `client/pages/accounting/{vat-return,audit,analysis}/`, đườn
 2. **Sổ nhật ký R9** (`audit/day-book-page.tsx`, bảng ở `audit/day-book-table.tsx`; **bộ lọc đúng `day_book.js` (12-01, F109): công ty, từ ngày, đến ngày, loại chứng từ, Chi tiết, Hiện ghi chú; đã gỡ Tài khoản, Đối tượng, Trung tâm chi phí, Số chứng từ cùng phần xuất, in, test và khoá locale của chúng**): `DataTable` gom theo chứng từ (dòng đầu nhóm: ngày, tên chứng từ là liên kết, Nợ và Có của chứng từ), phân trang BẰNG SỐ như các sổ cái (`usePagedReport` qua `useDayBook(body, page, pageSize)`; trang và cỡ trang nằm trên URL; máy chủ nhận `page` cạnh `cursor`, `DAY_SKIP_MAX = 20 000` chứng từ rồi trả `ACCOUNTING_REPORT_PAGE_TOO_DEEP`, và `total.vouchers` đếm chứng từ của cả bộ lọc cho bộ chọn trang). Không có "Tải thêm", không `IntersectionObserver`. Cột Đối tượng và Diễn giải không vẽ khi cả trang trống. Dải trên có bốn thẻ (Tổng Nợ, Tổng Có, Số chứng từ, Số dòng); công tắc "Hiện dòng đảo" chỉ khi sổ bất biến.
 3. **Kiểm sổ R10** (`audit/audit-page.tsx`): hai tab "Chứng từ lệch Nợ Có" và "Dòng sổ không hợp lệ"; rỗng thì "Sổ khớp".
 4. **R13 đến R16, R20** (`analysis/`, và `GrossNetPage` trong `financial/statement-page.tsx` cho R16 (xem mục 7b)): R13 không trần số giá trị chiều và không có bộ lọc giá trị chiều hay cấp tài khoản (ERPNext `dimension_wise_accounts_balance_report.js:7-56` chỉ có công ty, năm, từ/đến ngày, sổ tài chính, chiều; gỡ 2026-12-01); nhãn cột của chiều là tên chiều cộng giá trị; R20 phân trang máy chủ 500 đối tượng một trang, chọn Khách hàng/Nhà cung cấp.
-5. **Hoá đơn mua**: cột "Được khấu trừ" (`vatDeductible`) trên bảng thuế ở chế độ sửa, mặc định bật; chế độ xem chỉ nói khi là "Không". Công tắc "Hàng nhập khẩu" (`isImport`) ở đầu hoá đơn mua cạnh "Đã thanh toán". Các ô này nằm trong `places.ts` (test đếm ô đã nâng thành 67 và 16).
+5. **Hoá đơn mua**: cột "Được khấu trừ" (`vatDeductible`) trên bảng thuế ở chế độ sửa, mặc định bật; chế độ xem chỉ nói khi là "Không". Công tắc "Hàng nhập khẩu" (`isImport`) nằm ở dải đầu phiếu (xem "Mua hàng nhập khẩu"). Các ô này nằm trong `places.ts`, test `accounting-invoice-places.test.ts` đếm số ô.
 6. **Menu**: các nhóm báo cáo là nhóm NGANG HÀNG với "Chứng từ" và "Danh mục" (không còn thư mục "Báo cáo" chứa thư mục), xem [shell.md](shell.md) "Báo cáo: các nhóm ngang hàng". `reports/routes.ts` xuất `ACCOUNTING_REPORT_GROUPS` và `vouchers()` để các trang mới dùng chung drawer chứng từ.
 7. **Chỗ lệch ERPNext/đặc tả.** (a) Các báo cáo phẳng (Kiểm sổ, Khả năng sinh lời, Chỉ số tài chính, Tổng hợp công nợ, Số dư theo chiều) dùng `ReportTable` (`client/components/accounting-report/report-table.tsx`) dựng trên `DataTable`; `ReportGrid` đã bị gỡ. Cột rỗng ở mọi dòng không vẽ, cột chi tiết tự rút bằng `hideRank`, cột cuối là đáp án không bao giờ rút. (b) Lãi gộp và lãi ròng (R16) **không còn là mẫu của bộ máy báo cáo** (gỡ mẫu `gross_net` 2026-11-30, migration `202611302630`, F133): `grossNetProfit` trong `server/accounting/financial/statements.ts` chia cây tài khoản theo ô "Tính vào lãi gộp" (`includeInGross`), giữ nhóm cha chỉ khi còn con (`remove_parent_with_no_child`), một cột mỗi kỳ, rồi dòng Lãi gộp và Lãi ròng, theo `gross_and_net_profit_report.py:92-136,219`; không có biểu đồ (ERPNext cũng không trả), xuất Excel qua `useReportExport` như Lãi lỗ. Cột "Thuyết minh" không còn ở B01 đến B03 vì không dòng nào có số. (c) [25] mở bảng kê hoá đơn mua cả năm nhóm thuế suất, VÌ máy chủ `tax-statement.ts` chưa có cờ "được khấu trừ" để lọc (chưa làm; cần thêm cờ ở máy chủ trước); [23a], [24a] không mở được vì bảng kê chưa lọc theo `isImport`. (d) Chưa có "Xuất Excel" cho các màn này: hạ tầng `server/accounting/reports/export.ts` chưa có loại tương ứng, các màn đặt `exporting={null}`. (e) Danh sách tờ khai đã chốt không hiện người chốt (API chỉ trả id). (f) Bảng kê hoá đơn theo thuế suất nhận thêm tham số `groups` (lọc nhóm thuế suất) để [32] mở hai nhóm 8% và 10%. (g) Tờ khai 01/GTGT: mỗi dòng có MỘT nút "Chỉnh" mở hộp một lý do cho cả giá trị lẫn thuế; ô nhập tay có hậu tố "VND" nhìn thấy; thẻ dải trên ghi mã chỉ tiêu trong nhãn.
 
@@ -1331,3 +1378,34 @@ Chi tiết từng chỉ tiêu: `docs/design/accounting-fields/cach-lay-so.md` (m
 - **Chu kỳ kinh doanh thông thường**: `account_settings.normal_operating_cycle_months` (từ 12, mặc định 12) áp cho dòng có chữ "hoặc trong một chu kỳ kinh doanh thông thường".
 - **Ngày dự kiến giao hoặc nhận hàng** của khoản ứng trước: `paymentEntries.expectedDeliveryDate` trên phiếu thu và chi, thành ngày đến hạn trong sổ thanh toán.
 - **Phán quyết tín hiệu**: `tests/fixtures/circulars/{tt99,tt133}/howto-verdicts.json`; thêm quy tắc dòng tiền hay đổi nhóm làm xuất hiện tín hiệu mới thì phải thêm phán quyết (id in bằng `tt99-compare.mjs --verdict-ids`), nếu không `--strict` đỏ. Phán quyết chỉ có giá trị `khớp`, lý do dẫn câu của thông tư; để lệch chữ hướng dẫn "có chủ đích" là không được, phải sửa mã (script đỏ với giá trị khác). 171 theo `cashFlowRole` trên tài khoản chi tiết; 635 và 217 chưa gán nhóm thì báo cáo cảnh báo `ACCOUNTING_REPORT_MISSING_CLASSIFICATION`.
+
+## Thiết lập ban đầu (màn "Thiết lập công ty" và khối bảy bước, 2026-12-11)
+
+Chủ duyệt: một tài khoản quản trị thiết lập, một màn bốn ô ("Thiết lập công ty") rồi khối "Thiết lập ban đầu" ở Trang chủ.
+Chỉ người có `accounting.settings` sửa thấy; người khác thấy Trang chủ như thường. Chủ chê bản danh sách năm dòng (không
+biết bắt đầu từ đâu, bấm nút là bị đưa đi không về, "Ẩn" là mất luôn); hình duyệt:
+`storage/ui-workflow/trang-chu-moi/1-dang-thiet-lap.png`.
+
+- Khối hai cột: trái bảy bước và tiến độ, phải đúng **một** bước; điện thoại thì chi tiết mở ngay dưới bước đang chọn.
+  Mở trang tự chọn bước đầu tiên chưa xong; bước đang chọn nằm trên địa chỉ (`/?step=…`) nên đi đâu về cũng đúng bước.
+  Bước: Công ty (luôn xong), Tài khoản ngân hàng, Khách hàng, Nhà cung cấp, Hàng hoá và kho (cần 1 mặt hàng **và** 1 kho),
+  Số dư đầu kỳ, Người dùng (2 người hoặc có lời mời).
+- **Không rời mạch.** Thêm danh mục mở hộp thêm của chính danh mục đó ngay trên Trang chủ (`home/setup-add.tsx` dùng
+  `catalogs/quick-create.tsx`; không chép form). Việc phải sang trang khác (nhập Excel, số dư đầu kỳ, người dùng, sửa công
+  ty, xem danh sách) thì link mang `originState` (`#lib/return-origin`): đóng ngăn, breadcrumb hay Back đều về Trang chủ;
+  màn nhập Excel xong có nút "Về Trang chủ", thêm người dùng lưu hoặc huỷ là về luôn. Thêm một lối mới thì phải về được
+  như vậy. Excel chỉ hiện khi `GET /api/excel/types` cho `import`; nút thêm chỉ hiện khi có quyền `create`.
+- "Bỏ qua bước này" tính là xong, bước vẫn làm tiếp được. "Làm sau" thu khối thành một dải trên đầu Trang chủ, có "Tiếp
+  tục thiết lập". Đủ bảy bước (xong hoặc bỏ qua) thì **kết thúc hẳn**, xoá dữ liệu cũng không hiện lại. Không có nút "Ẩn".
+- Server: `server/accounting/setup.ts`, `/api/erp/setup` (GET trạng thái, POST khai báo, POST `guideState`
+  `open|later`, POST `skippedSteps`). "Đã khai báo" = có tài khoản **và** có năm tài chính, đọc từ bảng. Khai báo đi qua
+  `updateCompany`, `loadTemplate` và `documents.create('fiscalYear')`, mỗi bước một giao dịch và bỏ qua phần đã có.
+  Trạng thái và các bước bỏ qua ở `systemSettings.setupState`, `setupSkippedSteps`, chung cả ứng dụng (migration
+  `202612111100`: nơi đã có bút toán thì kết thúc sẵn). GET lúc thấy đủ bảy bước thì ghi `finished`.
+- Bước tự đánh dấu theo dữ liệu; số đếm dừng ở `TOTAL_CAP`. Bản ghi không có `createdById` (kho gốc do migration tạo)
+  không tính. Đã kết thúc thì GET không đếm gì. Thêm hay đổi một bước: `SETUP_STEPS` và `SetupService.guide()`, rồi
+  `WAYS`, `LISTS` (`client/pages/home/setup-detail.tsx`). Chữ ở `client/locales/home-setup/`.
+- Test: `tests/server/erp-setup.test.ts`, `tests/database/setup-guide-state-migration.test.ts`,
+  `tests/client/home-setup.test.tsx`.
+- Chữ trên màn: tên màn là "Thiết lập công ty"; chủ không nhận "Khai báo ban đầu" (2026-12-11). Dùng từ quen của phần mềm
+  nghiệp vụ ("Thiết lập", "Hoàn thành", "Vui lòng thử lại"), không dùng văn nói ("Đã xong 2 trên 5", "Chưa ẩn được").

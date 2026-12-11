@@ -124,6 +124,10 @@ Loại chứng từ và danh mục (đợt A1, bổ sung): server tính tông b�
 "Gần đây" ở Trang chủ dùng tông đó qua `documentTypeTone(type, tone)`, chỉ băm khi không có. Server đã khai tông cho
 hai phân hệ `sales` và `stock` (`server/catalogs/types.ts`); mục trên rail của chúng do phần giao diện thêm.
 
+Cài đặt hệ thống (chủ dự án, 2026-12-11): mỗi nhóm một màu. Trang Cài đặt hệ thống và ô icon ở đầu các trang của nhóm
+lấy màu nhóm (Công ty và người dùng green, Chứng từ và in ấn rose, Dùng chung blue, AI violet, Kỹ thuật slate); màu
+riêng từng module chỉ còn ở Ctrl+K.
+
 Khai báo ở đâu (đợt A1): route của ứng dụng bọc `navigation` bằng `withTone({ ..., tone })` từ `#lib/module-tone`, nên
 thiếu `tone` là lỗi kiểu. Route của plugin (không sửa được) có tông trong `PLUGIN_MODULE_TONES` theo id route; trang không
 có `navigation` (Hộp thư, Tìm kiếm, Thông báo trình duyệt) ở `SHELL_PAGE_TONES`. `tests/client/module-tones.test.ts` bắt

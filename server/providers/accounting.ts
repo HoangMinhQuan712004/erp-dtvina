@@ -22,6 +22,7 @@ import {
   ACCOUNTING_SUBSYSTEM,
   ACCOUNTING_TONE,
 } from '../accounting/types.js';
+import { companyFramework } from '../accounting/financial/statutory.js';
 import {
   AccountingLedger,
   accountingLedgerToken,
@@ -61,6 +62,11 @@ import {
   TAX_RULE_DECLARED,
   TAX_RULE_TYPE,
 } from '../accounting/tax-types.js';
+import {
+  FINANCIAL_NOTE_DECLARED,
+  FINANCIAL_NOTE_TYPE,
+  financialNoteRules,
+} from '../accounting/notes/financial-note-type.js';
 import {
   LEDGER_MERGE_DECLARED,
   LEDGER_MERGE_TYPE,
@@ -447,6 +453,8 @@ export default class AccountingProvider extends ServiceProvider<Application> {
     // B12: the tax category (named by the templates, by `late`) and the tax rule (which names the templates).
     this.releases.push(registry.add(TAX_CATEGORY_DECLARED));
     this.releases.push(registry.add(TAX_RULE_DECLARED));
+    // The Thuyết minh (B09) of a fiscal year, a catalog (after the fiscal years it names).
+    this.releases.push(registry.add(FINANCIAL_NOTE_DECLARED));
     // B12: the ledger merge, a catalog (after the accounts it names).
     this.releases.push(registry.add(LEDGER_MERGE_DECLARED));
     // B14: the journal entry template (named by the entry's `fromTemplate`) and the subscription plan (named by the payment request's
@@ -573,6 +581,14 @@ export default class AccountingProvider extends ServiceProvider<Application> {
       documents.useRules(ALLOCATION_TYPE, costCenterAllocationRules()),
       documents.useRules(TAX_CATEGORY_TYPE, taxCategoryRules()),
       documents.useRules(TAX_RULE_TYPE, taxRuleRules()),
+      documents.useRules(
+        FINANCIAL_NOTE_TYPE,
+        financialNoteRules(() =>
+          companyFramework(
+            container.resolve(databaseManagerToken).connection(),
+          ),
+        ),
+      ),
       documents.useRules(LEDGER_MERGE_TYPE, ledgerMergeRules()),
       documents.useRules(JOURNAL_TEMPLATE_TYPE, journalTemplateRules()),
       documents.useRules(SUBSCRIPTION_PLAN, subscriptionPlanRules()),

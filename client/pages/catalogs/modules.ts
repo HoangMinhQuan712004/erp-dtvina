@@ -37,20 +37,6 @@ export interface CatalogModule {
   readonly icon: LucideIcon;
   readonly tone: Tone;
   readonly groups: readonly CatalogGroup[];
-  /** The figures of the module's home, in order; each shows when its list can be opened. */
-  readonly stats: readonly CatalogStat[];
-}
-
-export interface CatalogStat {
-  readonly key: CatalogKey;
-  /** The second line: how many of the records in use also match this condition. */
-  readonly hint?: {
-    readonly label: string;
-    readonly field: string;
-    readonly op: 'eq' | 'gte';
-    /** `monthStart` is the first moment of the current month, in the viewer's time. */
-    readonly value: string;
-  };
 }
 
 const place = (
@@ -64,13 +50,6 @@ const place = (
   name: `${module}${plural}`,
   path: `/${path}`,
 });
-
-const SERVICES: CatalogStat['hint'] = {
-  label: 'catalogs.home.services',
-  field: 'itemType',
-  op: 'eq',
-  value: 'service',
-};
 
 /** The two modules and their menu column (docs/design/catalogs.md, "Menu phân hệ"). */
 export const CATALOG_MODULES: readonly CatalogModule[] = [
@@ -100,19 +79,6 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
         ],
       },
     ],
-    stats: [
-      { key: 'item', hint: SERVICES },
-      {
-        key: 'customer',
-        hint: {
-          label: 'catalogs.home.newThisMonth',
-          field: 'createdAt',
-          op: 'gte',
-          value: 'monthStart',
-        },
-      },
-      { key: 'priceList' },
-    ],
   },
   {
     key: 'stock',
@@ -137,7 +103,6 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
         ],
       },
     ],
-    stats: [{ key: 'item', hint: SERVICES }, { key: 'warehouse' }],
   },
   {
     key: 'accounting',
@@ -305,9 +270,19 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
         name: 'accountingLocale',
         title: 'catalogs.groups.accountingLocale',
         places: [
-          place('accounting', 'termsAndConditions', 'TermsAndConditions', 'terms-and-conditions'),
+          place(
+            'accounting',
+            'termsAndConditions',
+            'TermsAndConditions',
+            'terms-and-conditions',
+          ),
           place('accounting', 'letterHead', 'LetterHeads', 'letter-heads'),
-          place('accounting', 'printHeading', 'PrintHeadings', 'print-headings'),
+          place(
+            'accounting',
+            'printHeading',
+            'PrintHeadings',
+            'print-headings',
+          ),
           place('accounting', 'language', 'Languages', 'languages'),
           place('accounting', 'country', 'Countries', 'countries'),
         ],
@@ -337,7 +312,6 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
         ],
       },
     ],
-    stats: [{ key: 'account' }, { key: 'costCenter' }, { key: 'fiscalYear' }],
   },
   {
     key: 'purchasing',
@@ -358,7 +332,6 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
         ],
       },
     ],
-    stats: [{ key: 'supplier' }],
   },
 ];
 
@@ -397,6 +370,14 @@ export const SUBSCRIPTION_PLACE: CatalogPlace = place(
   'subscriptions',
 );
 
+/** The Thuyết minh of a year: its own route sits with the statements of Circular 133 (catalogs/routes.ts), not among the catalogs. */
+export const FINANCIAL_NOTE_PLACE: CatalogPlace = place(
+  'accounting',
+  'financialNote',
+  'FinancialNotes',
+  'reports/financial-notes',
+);
+
 /** The places of the catalogs switched on and usable, in menu order. */
 export const CATALOG_PLACES: readonly CatalogPlace[] = [
   ...CATALOG_MODULES.flatMap((module) =>
@@ -404,6 +385,7 @@ export const CATALOG_PLACES: readonly CatalogPlace[] = [
   ),
   AUTO_REPEAT_PLACE,
   SUBSCRIPTION_PLACE,
+  FINANCIAL_NOTE_PLACE,
   MAINTENANCE_TEAM_PLACE,
   ASSET_MAINTENANCE_PLACE,
 ].filter((item) => {

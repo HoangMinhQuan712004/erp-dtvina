@@ -17,10 +17,12 @@ import {
   companyFramework,
   ensureFrameworkSeeded,
 } from '../accounting/financial/statutory.js';
+import { reportSourceRegistryToken } from '../accounting/financial/sources.js';
 import { statutoryTemplateName } from '../accounting/financial/template.js';
 import { accountingReportServiceToken } from '../accounting/reports/service.js';
 import { SETTINGS_SUBSYSTEM } from '../audit/modules.js';
 import { auditServiceToken } from '../audit/service.js';
+import { NoteService } from '../accounting/notes/note-service.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import { CarboneRenderer, printWarmAlways } from '../print/renderer.js';
@@ -66,6 +68,16 @@ export default class PrintProvider extends ServiceProvider<Application> {
           templateName: statutoryTemplateName,
           ensureSeeded: (framework = 'tt99') =>
             ensureFrameworkSeeded(database.connection(), framework),
+          // The Thuyết minh (B09) to print: the same service as the screen's, so the figures are the screen's.
+          noteView: (id: string) =>
+            new NoteService({
+              connection: () => database.connection(),
+              registry: () => container.resolve(reportSourceRegistryToken),
+              audit: () =>
+                container.has(auditServiceToken)
+                  ? container.resolve(auditServiceToken)
+                  : undefined,
+            }).view(id),
           ...(container.has(accountingReportServiceToken)
             ? {
                 trialBalance: (filters: Record<string, unknown>) =>

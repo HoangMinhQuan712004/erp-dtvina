@@ -8,7 +8,7 @@ export const generalSettings = {
   digitsEmpty: 'Để trống (theo định dạng số)',
   system: {
     tab: 'Hệ thống',
-    title: 'Cài đặt hệ thống',
+    title: 'Định dạng số',
     description: 'Cách làm tròn tiền và số chữ số thập phân, dùng cho mọi màn hình.',
     roundingMethod: {
       label: 'Cách làm tròn',
@@ -25,7 +25,7 @@ export const generalSettings = {
       },
     },
     numberFormat: {
-      label: 'Định dạng số',
+      label: 'Cách hiện số',
       hint: 'Cách viết số và, khi chưa đặt số chữ số tiền tệ, số chữ số thập phân của tiền.',
       options: {
         commaDot2: {
@@ -75,7 +75,7 @@ export const generalSettings = {
   },
   selling: {
     tab: 'Bán hàng',
-    title: 'Cài đặt bán hàng',
+    title: 'Thiết lập bán hàng',
     description: 'Cách đặt tên khách hàng và giá trị mặc định cho khách mới và bán hàng.',
     custMasterName: {
       label: 'Đặt tên khách hàng theo',
@@ -109,7 +109,7 @@ export const generalSettings = {
   },
   buying: {
     tab: 'Mua hàng',
-    title: 'Cài đặt mua hàng',
+    title: 'Thiết lập mua hàng',
     description: 'Cách đặt tên nhà cung cấp và giá trị mặc định cho nhà cung cấp mới.',
     suppMasterName: {
       label: 'Đặt tên nhà cung cấp theo',
@@ -138,7 +138,7 @@ export const generalSettings = {
   },
   stock: {
     tab: 'Kho',
-    title: 'Cài đặt kho',
+    title: 'Thiết lập kho',
     description: 'Cách đặt tên mặt hàng và giá trị mặc định cho mặt hàng mới.',
     itemNamingBy: {
       label: 'Đặt tên mặt hàng theo',

@@ -51,9 +51,7 @@ import { REVALUATION_ROUTE } from '../accounting/revaluation/routes.js';
 import { OPENING_ROUTE } from '../accounting/opening/routes.js';
 import { RECONCILIATION_ROUTE } from '../accounting/reconciliation/routes.js';
 import { PROCESS_SUBSCRIPTION_ROUTE } from '../accounting/recurring/routes.js';
-import {
-  PROCESS_DEFERRED_ROUTE,
-} from '../accounting/deferred/process-routes.js';
+import { PROCESS_DEFERRED_ROUTE } from '../accounting/deferred/process-routes.js';
 import { ACCOUNTING_REPORT_GROUPS } from '../accounting/reports/routes.js';
 
 import { CATALOG_CONFIGS, type CatalogConfig } from './config.js';
@@ -63,6 +61,7 @@ import {
   CATALOG_MODULES,
   MAINTENANCE_TEAM_PLACE,
   SUBSCRIPTION_PLACE,
+  FINANCIAL_NOTE_PLACE,
   type CatalogModule,
   type CatalogPlace,
 } from './modules.js';
@@ -134,6 +133,26 @@ export function catalogRoutes(
           { place },
         ),
       },
+    ],
+  };
+}
+
+/**
+ * The Thuyết minh (B09) joins the financial statements in the menu, in the group both circulars see (each circular has a B09). It is a
+ * catalog (a record with a log, comments and files), so its route is built here: `accounting/reports/routes.ts` is imported by this
+ * module and cannot import it back.
+ */
+function withFinancialNotes(
+  route: AppClientRouteDefinition,
+): AppClientRouteDefinition {
+  const children = route.children?.map(withFinancialNotes);
+  if (route.name !== 'accountingFinancialReports')
+    return children ? { ...route, children } : route;
+  return {
+    ...route,
+    children: [
+      ...(children ?? []),
+      catalogRoutes(FINANCIAL_NOTE_PLACE, CATALOG_CONFIGS.financialNote!),
     ],
   };
 }
@@ -260,13 +279,19 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
                 // U-B20-2: the shift allocation.
                 SHIFT_ROUTE,
                 // F100: the team, the maintenance of a card and its log (ERPNext's Maintenance card).
-                catalogRoutes(MAINTENANCE_TEAM_PLACE, CATALOG_CONFIGS.maintenanceTeam!),
-                catalogRoutes(ASSET_MAINTENANCE_PLACE, CATALOG_CONFIGS.assetMaintenance!),
+                catalogRoutes(
+                  MAINTENANCE_TEAM_PLACE,
+                  CATALOG_CONFIGS.maintenanceTeam!,
+                ),
+                catalogRoutes(
+                  ASSET_MAINTENANCE_PLACE,
+                  CATALOG_CONFIGS.assetMaintenance!,
+                ),
                 MAINTENANCE_LOG_ROUTE,
               ],
             },
             // The reports of the module (docs/design/accounting-ui.md 8, 9): a heading of their own under the documents.
-            ...ACCOUNTING_REPORT_GROUPS,
+            ...ACCOUNTING_REPORT_GROUPS.map(withFinancialNotes),
           ]
         : []),
       // The invoices of the sales and the purchasing modules (docs/design/accounting-ui.md 5, 9).

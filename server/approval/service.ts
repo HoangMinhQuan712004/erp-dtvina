@@ -3197,6 +3197,24 @@ export class ApprovalService implements ApprovalGate {
     return Number(row?.count ?? 0);
   }
 
+  /** How many tasks wait for the person and since when the oldest one has (the home page's first row). */
+  async pendingSince(
+    userId: string,
+  ): Promise<{ count: number; oldest: string | null }> {
+    const connection = this.database.connection();
+    const count = await this.pendingCount(userId);
+    if (!count) return { count, oldest: null };
+    const first = await connection.query
+      .selectFrom(APPROVAL_TABLES.tasks)
+      .select('createdAt')
+      .where('assigneeId', '=', userId)
+      .where('status', '=', 'pending')
+      .orderBy('createdAt', 'asc')
+      .limit(1)
+      .executeTakeFirst<{ createdAt: unknown }>();
+    return { count, oldest: isoOrNull(first?.createdAt) };
+  }
+
   /**
    * "Chờ tôi duyệt" (pending), "Tôi đã xử lý" (handled) and "Tôi đã gửi" (submitted), newest first, filtered by type
    * and by overdue. `cursor` is the opaque `meta.nextCursor` of the page before.

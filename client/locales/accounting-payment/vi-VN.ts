@@ -7,7 +7,7 @@ const kindLabels = (receive: string, pay: string, transfer: string) => ({
 });
 
 export const messages = {
-  title: 'Chứng từ thanh toán',
+  title: 'Thu, chi tiền',
   description:
     'Thu tiền khách, chi tiền nhà cung cấp và chuyển tiền giữa các tài khoản. Duyệt thì ghi sổ.',
   new: 'Lập chứng từ thanh toán',
@@ -152,7 +152,7 @@ export const messages = {
       'Còn lệch {{amount}}. Chênh lệch phải về 0 mới duyệt được: xoá sổ phần lệch vào khấu trừ, hoặc sửa số tiền.',
     writeOff: 'Xoá sổ phần chênh',
     writeOffText: 'Xoá sổ phần chênh lệch',
-    noWriteOffAccount: 'Công ty chưa chọn tài khoản xoá sổ chênh lệch.',
+    noWriteOffAccount: 'Chưa chọn tài khoản xoá nợ ở Tài khoản mặc định.',
     openSettings: 'Mở cài đặt kế toán',
   },
   deductionsTitle: 'Khấu trừ',
@@ -274,7 +274,7 @@ export const messages = {
 };
 
 export const reconciliation = {
-  title: 'Đối trừ công nợ',
+  title: 'Đối trừ chứng từ',
   partyType: 'Loại đối tượng',
   partyTypes: { customer: 'Khách hàng', supplier: 'Nhà cung cấp' },
   party: 'Đối tượng',

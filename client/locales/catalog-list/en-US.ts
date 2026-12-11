@@ -11,7 +11,6 @@ export const messages = {
   home: {
     attention: 'Needs attention',
     attentionNone: 'Nothing needs attention.',
-    quickActions: 'Create',
     capped: '{{count}}+',
     items: {
       overdueSales: 'Overdue sales invoices',
@@ -22,5 +21,5 @@ export const messages = {
       draftPurchase: 'Draft purchase invoices',
     },
   },
-  groups: { catalogs: 'Catalogs', count_one: '{{count}} item', count_other: '{{count}} items' },
+  groups: { catalogs: 'Catalogs' },
 };

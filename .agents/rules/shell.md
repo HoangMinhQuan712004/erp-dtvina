@@ -14,11 +14,11 @@ The route-tree provider remembers each visited ancestor's query while its descen
 
 `client/layouts/components/layout-header.tsx` is a presentation container accepting children. The sidebar is shadcn's Sidebar: `components/app-sidebar.tsx` wraps its provider, desktop icon mode and phone sheet, and `components/navigation-menu.tsx` draws the permission-filtered route tree with `SidebarMenu*`: a top-level group with no page of its own is a section, its entries always shown under a `SidebarGroupLabel` heading, while clickable parents and nested groups are controlled `Collapsible` sub-menus, and an item `client/lib/navigation-transform.ts` marks `section` deeper in the tree is a heading over its direct links inside that menu; a count beside an entry, such as unread items, is passed by the App layout in `NavigationMenu`'s `badges`, keyed by route name. Keep `client/components/ui/sidebar.tsx` as the shadcn CLI writes it except for removing its unused origin-wide `sidebar_state` cookie write; persistence belongs to the application-scoped preference. Customize from outside: widths go through the provider's `style` in spacing units, the phone sheet is rendered in `app-sidebar.tsx` with a translated title, and the provider's Ctrl/Cmd+B shortcut is stopped at `document`. The App layout owns menus, branding, permissions and redirects. Desktop icon mode hides top-level section headings and keeps their entries' icons, shows leaf labels as zero-delay tooltips and opens groups in hover and keyboard-focus popovers, preserving filtered navigation, parent-page links, nested groups and the selected group's highlight. Keep this behavior aligned across layouts. Desktop collapse state is shared through `useSidebarPreference` at `nocobase:sidebar:collapsed:app:<basename>` across layouts and tabs of the same application. `createApp(runtime)` provides a stable store using `runtime.basename`, with only empty/root and boundary slashes normalized; paths and case remain intact. Missing new keys default to expanded without migrating the old shared preference; whether the phone sheet is open stays local to each layout.
 
-The header carries no Settings entry, and the Inbox page's entry is a rail icon (see [Two-tier navigation](#two-tier-navigation)); since 2026-11-22 the header also has the notification bell (`components/notification-bell.tsx`, left of the avatar, through `HeaderActions`' `inbox` prop: unread badge capped at 9+, a popover of the 8 latest messages loaded only while open, "mark all read", a message opens as `/inbox?item=`), and there is no separate settings layout. A page that configures something is an ordinary route in `client/routes.ts` registered into System settings: the `settings` group (`client/pages/settings/shell-routes.ts`) with its `settingsHome` page and category groups. `client/lib/navigation-transform.ts` folds that group into one navigation entry opening the home, which stays selected on every page below it; the home (`client/pages/settings/settings-home.tsx`) shows the modules a viewer may open as cards by category, and `SettingsModulePage` turns the pages of a module group into URL-backed tabs. Both read the shell's single page permission check through `RouteTreeProvider`'s `access`. See [System settings navigation](../skills/nocobase-app-development/references/settings-navigation.md). The `/inbox` page declares no navigation; the module rail gives it an icon.
+The header carries no Settings entry, and the Inbox page's entry is a rail icon (see [Two-tier navigation](#two-tier-navigation)); since 2026-11-22 the header also has the notification bell (`components/notification-bell.tsx`, left of the avatar, through `HeaderActions`' `inbox` prop: unread badge capped at 9+, a popover of the 8 latest messages loaded only while open, "mark all read", a message opens as `/inbox?item=`), and there is no separate settings layout. A page that configures something is an ordinary route in `client/routes.ts` registered into System settings: the `settings` group (`client/pages/settings/shell-routes.ts`) with its `settingsHome` page and category groups. `client/lib/navigation-transform.ts` folds that group into one navigation entry opening the home, which stays selected on every page below it; the home (`client/pages/settings/settings-home.tsx`) lists the pages a viewer may open by group, and `SettingsModulePage` turns the pages of a module group into URL-backed tabs. Both read the shell's single page permission check through `RouteTreeProvider`'s `access`. See [System settings navigation](../skills/nocobase-app-development/references/settings-navigation.md). The `/inbox` page declares no navigation; the module rail gives it an icon.
 
 `client/lib/navigation-transform.ts` is the application-owned hook for customizing the permission-filtered navigation tree. The shared sidebar supports static section labels with direct links as well as collapsible groups.
 
-Navigation groups retain their expanded or collapsed state while the navigation tree stays mounted. Selecting a new page expands its ancestor groups without collapsing other groups; users can still collapse the active group manually.
+A subsystem's column and System settings have no folding groups (see [A group is one row with a panel](#a-group-is-one-row-with-a-panel-owner-2026-12-11)). Where a nested group or a parent with a page does fold, it retains its state while the navigation tree stays mounted. Selecting a new page expands its ancestor groups without collapsing other groups; users can still collapse the active group manually.
 
 ## Toasts
 
@@ -79,14 +79,14 @@ Features and extensions belongs in System settings under the System category, al
 
 ## Web Push in the account menu
 
-`@nocobase/app-plugin-notification-web-push` is registered. The template's account menu has no slot for personal pages, so `client/layouts/components/user-menu.tsx` was changed in two places, both marked `Application change (Web Push)`:
+`@nocobase/app-plugin-notification-web-push` is registered. `client/layouts/components/user-menu.tsx` was changed, marked `Application change (Web Push)`:
 
-- a Browser notifications item linking to `/account/push-devices` (`client/pages/account/push-devices.tsx`, which mounts the plugin's `PushPreferences`);
+- Browser notifications is a page of Personal settings, `/me/push-devices` (`client/pages/me/push-devices.tsx`, which mounts the plugin's `PushPreferences`). The old `/account/push-devices` only forwards there. Since 2026-12-12 (docs/design/cai-dat-gon.md) the account menu lists only Personal settings, Language, Theme and Sign out; Browser notifications, My tasks and Excel are no longer rows of it (My tasks is a tab of the Inbox, Excel history is the last row of every Excel button, `client/components/excel/export-menu.tsx`);
 - sign-out first calls the plugin's `unsubscribeDevice` and stops with a localized toast if it fails, as the plugin requires, so a shared computer stops receiving the previous person's notifications. A 404 (device already removed elsewhere) is treated as already removed.
 
-A third item, marked `Application change (phase 12)`, links to `/excel`, the person's own Excel exports and imports ([import-export.md](import-export.md)).
+The person's own Excel exports and imports (`/excel`, [import-export.md](import-export.md)) are reached from the last row of the Excel button.
 
-Keep all three when upgrading the shell. Server side: `server/config/push.ts` is wired into `server/config/index.ts`, `push.privateKey` in `config.yml` is the persistent VAPID key (changing it makes every browser subscribe again), and `notification.channels.webPush` has `type: web-push`. Push only subscribes over HTTPS or on localhost. `@nocobase/app-plugin-notification-web-push@0.1.0-beta.9` is patched (`patches/`, `pnpm-workspace.yaml` `patchedDependencies`): its strict subscription schema rejected the `expirationTime` every browser's `PushSubscription.toJSON()` sends, so no browser could subscribe (400 "invalid fields"). The patch accepts the field and stores only endpoint and keys. Drop the patch when an upstream release accepts it; re-create it on a plugin upgrade otherwise. The same patch also adds worker options `badge`, `openLabel` and `laterLabel` (Open/Later actions), a `timestamp`, a body on the test notification, and (until beta.9) fixed the notification click: the original awaited `navigate()` on a tab the worker does not control (opened before subscribing), which rejects, so the click did nothing. Plugin 0.1.0-beta.15 fixes this itself (focus, `navigate()`, else `webPush.navigate`, which its own client follows with a page load), so that part of the patch is dropped (2026-12-08, template 2.0.0-beta.11 upgrade); one difference remains: a tab that cannot be focused is navigated, the earlier patch opened a window. The application's own `client/lib/push-open.ts` (`webPush.open` listener) was removed with it, since nothing sends that message any more (the plugin's client follows `webPush.navigate`). It also changes the server transport for sends to many devices (kept-alive connections, one VAPID signature per push service, `Retry-After` for retries; [notifications.md](notifications.md)). `server/plugins.ts` registers the plugin through `defineWebPushPlugin({...})` with the app icon and `public/assets/badge-96.png` (built by `scripts/make-app-icons.mjs`). Test: `tests/server/push-worker.test.ts`.
+Keep both when upgrading the shell. Server side: `server/config/push.ts` is wired into `server/config/index.ts`, `push.privateKey` in `config.yml` is the persistent VAPID key (changing it makes every browser subscribe again), and `notification.channels.webPush` has `type: web-push`. Push only subscribes over HTTPS or on localhost. `@nocobase/app-plugin-notification-web-push@0.1.0-beta.9` is patched (`patches/`, `pnpm-workspace.yaml` `patchedDependencies`): its strict subscription schema rejected the `expirationTime` every browser's `PushSubscription.toJSON()` sends, so no browser could subscribe (400 "invalid fields"). The patch accepts the field and stores only endpoint and keys. Drop the patch when an upstream release accepts it; re-create it on a plugin upgrade otherwise. The same patch also adds worker options `badge`, `openLabel` and `laterLabel` (Open/Later actions), a `timestamp`, a body on the test notification, and (until beta.9) fixed the notification click: the original awaited `navigate()` on a tab the worker does not control (opened before subscribing), which rejects, so the click did nothing. Plugin 0.1.0-beta.15 fixes this itself (focus, `navigate()`, else `webPush.navigate`, which its own client follows with a page load), so that part of the patch is dropped (2026-12-08, template 2.0.0-beta.11 upgrade); one difference remains: a tab that cannot be focused is navigated, the earlier patch opened a window. The application's own `client/lib/push-open.ts` (`webPush.open` listener) was removed with it, since nothing sends that message any more (the plugin's client follows `webPush.navigate`). It also changes the server transport for sends to many devices (kept-alive connections, one VAPID signature per push service, `Retry-After` for retries; [notifications.md](notifications.md)). `server/plugins.ts` registers the plugin through `defineWebPushPlugin({...})` with the app icon and `public/assets/badge-96.png` (built by `scripts/make-app-icons.mjs`). Test: `tests/server/push-worker.test.ts`.
 
 ## Logo
 
@@ -110,58 +110,148 @@ The template's dark-mode palette override for `.auth-page` in `client/pages/auth
 
 ## Two-tier navigation
 
-Application change, designed in `docs/design/sidebar.md` after Frappe's desk. `AppLayout` splits the permission-filtered navigation with `client/layouts/module-navigation.ts`: a top-level entry with children is a module, the `settingsHome` entry is System settings, and anything else is a top-level page. Tier 1 is `components/module-rail.tsx`: a 56px rail with the app's initial (home), the inbox (`useInboxUnreadCount`, dot plus "Inbox, N unread"), a hairline, then System settings first and the modules in order, each a 34px icon cell with a right-hand tooltip. Tier 2 is the open module's 224px sidebar (title plus `NavigationMenu` with `sections={false}`, the module's own page listed first as "Home"); it shows only while the current page belongs to a module or to System settings, so Home and the inbox show the rail alone. `AppSidebar` renders both tiers inside shadcn's `Sidebar` (`collapsible='icon'`, nested-sidebar `flex-row`); icon mode keeps the rail and hides tier 2, and the header toggle and edge handle exist only while a second tier is shown (below 1280px the tier opens in a drawer instead, see [Tablet layout](#tablet-layout)). The header is 48px: toggle and breadcrumb on the left, `HeaderActions` (the 32px account avatar) on the right. On a phone the sheet has the same two tiers with labels, see [Phone navigation](#phone-navigation). Row sizes live in the `.app-rail*`, `.app-module-header` and `.app-navigation` rules of `client/styles.css`; sidebar colors are the `--sidebar-*` tokens in both theme presets: since the UI redesign of 2026-11-21 the rail and tier 2 are parchment (`#f5f5f7`, dark `#1d1d1f`) beside the white working canvas, with the selected entry a white cell (dark `#2a2a2c`); they no longer take `var(--background)`. `app-brand.tsx` and `sidebar-footer.tsx` are no longer rendered but are kept for template reconciliation. Command search (Ctrl+K) is described under [Global search](#global-search).
+Application change, designed in `docs/design/sidebar.md` after Frappe's desk. `AppLayout` splits the permission-filtered navigation with `client/layouts/module-navigation.ts`: a top-level entry with children is a module, the `settingsHome` entry is System settings, and anything else is a top-level page. Tier 1 is `components/module-rail.tsx`: a 56px rail with the app's mark (home), search, the inbox (`useInboxUnreadCount`, dot plus "Inbox, N unread"), the top-level pages, a hairline, the five subsystems, and System settings at the bottom, each a 34px icon cell; a subsystem's cell is 52 by 44px or more and writes its name under the icon (`.app-rail-label`, 10px, two lines at most, 2026-12-10, mockup màn 2). The other cells stay icon only, and the rail stays 56px wide: widening it moves the 1280px at which the module sidebar docks. A cell with pages inside, other than the one on screen, opens [the module flyout](#the-module-flyout-2026-12-10); the others have a right-hand tooltip. Tier 2 is the open module's 224px sidebar (title plus `NavigationMenu`, a subsystem's own page listed first as "Tổng quan"; System settings has no such row); it shows only while the current page belongs to a module or to System settings, so Home and the inbox show the rail alone. `AppSidebar` renders both tiers inside shadcn's `Sidebar` (`collapsible='icon'`, nested-sidebar `flex-row`); icon mode keeps the rail and hides tier 2, and the header toggle and edge handle exist only while a second tier is shown (below 1280px the tier opens in a drawer instead, see [Tablet layout](#tablet-layout)). The header is 48px: toggle and breadcrumb on the left, `HeaderActions` (the 32px account avatar) on the right. On a phone the sheet has the same two tiers with labels, see [Phone navigation](#phone-navigation). Row sizes live in the `.app-rail*`, `.app-module-header` and `.app-navigation` rules of `client/styles.css`; sidebar colors are the `--sidebar-*` tokens in both theme presets: since the UI redesign of 2026-11-21 the rail and tier 2 are parchment (`#f5f5f7`, dark `#1d1d1f`) beside the white working canvas, with the selected entry a white cell (dark `#2a2a2c`); they no longer take `var(--background)`. `app-brand.tsx` and `sidebar-footer.tsx` are no longer rendered but are kept for template reconciliation. Command search (Ctrl+K) is described under [Global search](#global-search).
 
-System settings has a second tier too, a deliberate departure from [settings-navigation](../skills/nocobase-app-development/references/settings-navigation.md), which forbids a resident settings sidebar: the owner asked for it on 2026-11-21. `settingsSidebar` in `module-navigation.ts` builds it from `buildSettingsCatalog`, the same permission-filtered catalog as the card home: "Overview" (the card home, `navigation.settingsOverview`) first, then one section per category and one entry per module, drawn by `NavigationMenu` with sections. The rail's settings entry stays selected on every settings page (`collapseSettingsNavigation`), so the tier marks its own entry: the module whose route subtree the URL matches, else the module whose path the URL lies under (the capability guide's entries are siblings of its module), else the overview on the home. Everything the skill requires still holds: one rail entry, the card home, tabs inside modules, and no settings entry outside System settings. On upgrade, keep this unless the owner withdraws it; `tests/client/module-rail.test.tsx` covers it.
+System settings has a second tier too, a deliberate departure from [settings-navigation](../skills/nocobase-app-development/references/settings-navigation.md), which forbids a resident settings sidebar: the owner asked for it on 2026-11-21. What it lists, and the page it opens, are under [System settings: the column and the page](#system-settings-the-column-and-the-page-owner-2026-12-11).
+
+### System settings: the column and the page (owner, 2026-12-12; docs/design/cai-dat-gon.md, mục 1)
+
+Replaces the five groups of 2026-12-11. System settings is **eleven flat rows in three blocks, no panel row, no group name**: a line before the second and the third block. The column, the rail's gear panel (one column of the same rows, `packColumns` reads loose rows as one column, a separator at each `startGroup`), the tablet drawer, the phone sheet and `/settings` all show them. They come from `SETTINGS_ROWS` in `client/lib/settings-arrangement.ts` through `settingsGroups`, a view over the permission-filtered `buildSettingsCatalog` (Ctrl+K and the role editor still read the catalog itself).
+
+| Block | Row (key)                                  | Pages that light the row                                                                              |
+| ----- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| 1     | Công ty (`accountingCompany`)              | company, its old number-settings address `generalSystemSettings`, Quốc gia (hidden)                   |
+| 1     | Tổ chức, Người dùng, Vai trò               | one page each                                                                                         |
+| 2     | Quy trình duyệt, Đánh số chứng từ          | one page each                                                                                         |
+| 2     | In ấn (`printAdmin`)                       | strip `print`: Mẫu in, Đầu thư, Điều khoản, Tiêu đề in, Thẻ dữ liệu, Nhật ký; Ngôn ngữ in (hidden)    |
+| 2     | Thông báo                                  | one page                                                                                              |
+| 2     | Nhật ký (`auditManagement`)                | strip `audit`: Hoạt động, Nhập và xuất Excel, Thời hạn lưu (Giới hạn là hộp thoại)                     |
+| 3     | AI (`agents`)                              | strip `ai`: Agent, Mô hình, Runner, Skill, Mức sử dụng                                                |
+| 3     | Tình trạng hệ thống (`systemStatus`)       | the status page and the seven technical screens it opens (Xác thực … Plugin); no strip                |
+
+- **The law (12 rows, no more):** the column holds at most `MAX_SETTINGS_ROWS` (12) rows and there are 11. A settings page no row lists fails `tests/client/settings-rows.test.ts` ("thiết lập của phân hệ thuộc cột phân hệ"); it is not shown in the column. **To add a settings page:** if it is a setting of one subsystem, declare it in that subsystem's column (`client/lib/module-map.ts`); if it is a setting of the whole company, add its route name to `pages` (or `hidden`, when it is no menu entry) of the row it belongs to in `SETTINGS_ROWS`, add it as a tab of that row's strip in `PAGE_TABS` when the row has one, and add its description to `settingsHome.descriptions.<row key>` if the row's wording needs it. Never add a 13th row: put the page in a row, or take a row away first.
+- A row of several pages has an own `title` and `icon` (`settingsHome.rows.*`), keeps the first page's address as where it leads, and lights for any page of `pages` or `hidden` (the match walks the whole route subtree, so a drawer of a tab counts). The first listed page the viewer may open is where the row leads.
+- **Breadcrumb** of a screen of such a row: System settings › row › screen (`settingsRowOfNames` in `client/components/breadcrumbs.tsx`), for the technical screens System settings › Tình trạng hệ thống › Việc nền. A page opened from a subsystem keeps the subsystem's trail.
+- Quốc gia and Ngôn ngữ in are no menu entry (`hidden`); their paths work, Ctrl+K finds them. The language box of a customer or supplier offers three languages (migration `202612121100_languages_three`: vi, en, zh on; the rest off unless a record uses one).
+- One tone per row (`SETTINGS_ROWS[].tone`): the page's icon on `/settings` and, through `SubsystemToneContext`, the title tile of its pages. A module's own tone (`withTone`) still shows in Ctrl+K.
+- A subsystem's own settings pages (accounting, selling, buying, stock, assets) are not listed here; each is in its subsystem's column. Ctrl+K and the search box of `/settings` still find them.
+- No "Tổng quan" row: the column's title is the link to `/settings`. The selected row is the one whose route subtree the URL matches, else the one whose path the URL lies under.
+- The page (`pages/settings/settings-home.tsx`): the search box ("/" focuses it), then, only when something needs a look, one line "N chỗ cần xem" with "Xem" to the status page (`useSystemStatusSummary`, asked only when the viewer may open that page), then three blocks of cards with no heading on screen (four to a line at 1440, five for a block of five, two from 576px, one on a phone). Every card has a description (30 characters at most). The search also finds the tabs of a row of several pages by name.
+
+Tests: `tests/client/settings-home.test.tsx`, `settings-groups.test.ts`, `settings-rows.test.ts` (the law), `module-rail.test.tsx`, `tests/database/languages-three-migration.test.ts`. Browser check: `storage/ui-workflow/cai-dat-gon-2/`.
 
 ### No sidebar motion
 
 Application change of 2026-11-22 (owner: opening a module must show its menu at once). shadcn's `Sidebar` animates the gap and the panel's width over 200ms (`transition-[width]` on `sidebar-gap`, `transition-[left,right,width]` on `sidebar-container`) and slides group labels by their margin; measured on the site at 1440 the module sidebar grew from 57px to 282px across 12 frames. `AppSidebarProvider` switches these off from the outside with `**:data-[slot=sidebar-gap]:transition-none`, `**:data-[slot=sidebar-container]:transition-none` and `**:data-[sidebar=group-label]:transition-none`, so `components/ui/sidebar.tsx` stays as shadcn ships it. The tablet `ModuleDrawer` sheet opens and closes without its slide (`data-open:animate-none data-closed:animate-none`), and the phone sheet's module tier no longer slides in from the right. Hover colours and the chevrons' rotation keep their transitions. `storage/ui-workflow/shell/module-menu-probe.mjs` records the sidebar's width and the running animations frame by frame after a module click; `tests/client/client-shell.test.tsx` checks the classes.
 
-### Business modules (Sales, Stock)
+### Subsystems: the menu is not the route tree (2026-12-10, rearranged)
 
-Application change of 2026-11-25 (`docs/design/catalogs.md`). Their routes are generated from
-`client/pages/catalogs/modules.ts` and added in `client/routes.ts` after the other application routes. Each module is a
-top-level route with its own home page and `authz: 'skip'`; its menu groups are navigation-only routes.
-`client/lib/navigation-transform.ts` (`BUSINESS_MODULES`) drops a module that has no child left after permission
-filtering, so the rail never shows it as a lone page, and marks the groups `section: true`: headings that are always
-open, not collapsible sub-menus. A group has no page but its path is the module's, so it matches the module's address:
-the module page tells its home apart with `useMatch`, not with an empty outlet.
+Application change (`docs/design/quy-hoach-erp.md`, plan `quy-hoach-erp-dung.md`). Business pages are still declared
+under four route groups (`sales`, `stock`, `accounting`, `purchasing`), but the menu shows five subsystems: Kế toán,
+Mua hàng, Bán hàng, Kho, Tài sản. Paths, route names, route ids and permissions did not change.
 
-### Module menu groups: Chứng từ, Báo cáo, Danh mục (job 3 of "Làm lại 4", 2026-11-29)
+- `client/lib/module-map.ts` is the one place that says what each column lists. A column is flat daily rows, then
+  one row per group, whose pages show in its panel with captions inside ("Danh mục", "Cuối kỳ", "Công cụ sửa sổ"). A
+  group of one row stands flat. Every page has exactly one owner; another subsystem may list it as a guest (`also`), or open it narrowed
+  under its own name (`view`: Thu nợ, Trả lại hàng bán/mua, a party's ledger). Reports with no row are in
+  `reportPages` and show on "Tất cả báo cáo" only. A new business page gets a line here;
+  `tests/client/module-map.test.ts` fails when a menu page has no owner or two.
+- `organizeNavigation` builds the display menu (rail, column, drawer, flyout, phone sheet). `organizeCatalog`
+  (`buildPageNavigation`) lists each page once, for Ctrl+K and the role editor. Never feed those two from the display
+  menu: guests would list a page twice.
+- **The subsystem on screen is where the page was opened from** (`client/lib/subsystem.ts`). A menu link carries
+  `openState(subsystem)` in the history state, never in the URL; the palette sends `openState(null)`. A reload, a
+  notice or a link inside a record shows the owner; a filter or a drawer on the same page keeps the subsystem. A new
+  link inside a column, an overview or a flyout passes `openState`. The rail, the column, the selected row
+  (`selectedRow`: the narrowed row the address matches, else the plain one), the title tile and the breadcrumb all read
+  that one value (`ActiveSubsystemContext`).
+- **Exception: settings that belong to a subsystem live in it.** The accounting settings, closing the books, the
+  approval queue and the selling, buying and stock settings are under `/settings/...` but show the subsystem's rail
+  cell, column and breadcrumb, not System settings' (the owner's plan; ERPNext and MISA keep them with the module).
+  The reverse for `SETTINGS_REGION` (letter heads, print headings, terms, languages, countries): business pages listed
+  in System settings' groups Chứng từ và in ấn and Dùng chung, so only someone who may open System settings sees them in a menu.
+  Công ty is in both: it shows where it was opened from.
+- A person who may open one subsystem only goes from `/` straight to its overview (L8, `pages/home/index.tsx`); the
+  page waits for the permission check before it shows either. "Tất cả báo cáo" asks for no grant of its own, so
+  `navigation-transform.ts` leaves it out of the menu and Ctrl+K when the viewer may open no report.
+- Sales' "Mặt hàng" and "Nhóm hàng" use the same grant as Stock's, and each "Thiết lập …" page of a subsystem the
+  accounting settings' grant: a role holding one of them sees the other subsystem too.
+- A page's, record's or add form's title tile is a `HeadTile`, which takes the subsystem's tone over the one passed.
+  A new head uses `HeadTile`, not `IconTile`. Test: `tests/client/head-tile.test.tsx`.
+- A menu label, page title and page-permission name is the short Vietnamese name; the English name lives in the en-US
+  locale only, never in brackets in vi-VN.
 
-`docs/design/accounting-ui.md` "Làm lại 4", "Thanh bên". A module with documents has exactly the groups "Chứng từ" (a
-headed section, always open), "Báo cáo" (Kế toán only) and "Danh mục"; a module with only catalogs (Kho) is a flat list with
-no heading. The shell is unchanged apart from two additions:
+### A group is one row with a panel (owner, 2026-12-11)
 
-- `client/pages/catalogs/routes.ts` (`catalogMenu`) declares one `<module>Catalogs` group holding every catalog page of the
-  module in `modules.ts` order; Kho's pages sit directly under the module. The `groups` of `modules.ts` are no longer
-  menu groups: they remain the headings of the module home. A route whose name ends in `Documents` is a section; every
-  other group without a page is collapsible.
-- `RouteNavigationItem.collapsedByDefault` (set in `withCatalogModules`): `true` for Kế toán's "Báo cáo" and "Danh mục",
-  `false` elsewhere (open at first). The group holding the page on screen always opens (`useDisclosure`). A closed group shows
-  "N mục" beside its chevron (`catalogList.groups.count`). The state is kept for the session, not across reloads.
-- Never give a heading to a single entry other than "Chứng từ". Test: `tests/client/business-module-menu.test.ts`.
-- Nhóm "Tài sản cố định" (`accountingFixedAssets`, U-B20-1, 2026-11-30) nằm trong module Kế toán, giữa "Ngân sách" và các báo cáo, không thành module riêng: ERPNext có workspace Assets riêng nhưng tài sản ở đây ghi sổ qua cùng sổ cái, cùng kỳ khoá và cùng người dùng với kế toán, và một module nữa trên thanh bên trái là thêm một chỗ phải nhớ mà chỉ có hai màn (Thẻ tài sản, Điều chuyển tài sản); danh mục của nó (Nhóm tài sản, Vị trí, Hệ số ca) ở nhóm "Danh mục" như mọi danh mục. Khi B20-2 và B20-3 thêm Lịch khấu hao, Phân bổ ca, Mua tài sản, Thanh lý, thì thêm vào nhóm này (nhóm mở rộng được tới khoảng 6 mục); tới đó nếu nhóm dài hơn thì mới xét tách module. Test `business-module-menu.test.ts` giữ danh sách tên nhóm.
-- Nhóm Kế toán (U11-D, 2026-11-29): "Chứng từ" holds only what is written every day (Phiếu kế toán, Chứng từ thanh toán, Phiếu
-  nhắc nợ, Yêu cầu thanh toán, Thuê bao, 5 mục); the rest follow ERPNext's Accounting workspace: "Ngân hàng" (`accountingBankWork`: Đối chiếu
-  ngân hàng, Nhập sao kê, Ngày tiền về) and "Công cụ" (`accountingTools`: Đối trừ công nợ, Tiến trình đối trừ tự động, Ghi lại
-  sổ cái, Ghi lại sổ công nợ, Công nợ đầu kỳ, Kết chuyển cuối kỳ), "Tự động" (`accountingAutomation`, U11-B14: Lặp lại tự động, Chạy thuê bao; U-B19: Chạy phân bổ. Chạy thuê bao và Chạy phân bổ là chứng từ duyệt được có tab Nhật ký nên không để trong Cài đặt hệ thống; nhóm có 3 mục), "Ngân sách" (`accountingBudgeting`, U-B18: Ngân sách, Ngân sách và thực tế; ERPNext sets Budget and Budget Variance side by side under Budgeting, so the report sits with the document, not in a report group), then "Báo cáo", "Danh mục". Name a new group so it does
-  not end in `Documents`, or it becomes an always-open section. A section stays at 5 entries or fewer: a sixth goes in the group
-  it belongs to, or in a new collapsible one.
-- Báo cáo: các nhóm ngang hàng (U11-P2, 2026-11-30; replaces "two folds" and "six groups"): "Báo cáo" is not a folder holding folders. Each
-  report group is a sibling of "Chứng từ" and "Danh mục" in the module (`ACCOUNTING_REPORT_GROUPS` in `client/pages/accounting/reports/routes.ts`,
-  spread by `catalogs/routes.ts`), so the sidebar is at most two tiers (group, then page) and a group holds one kind of report, as ERPNext's
-  Accounting workspace cards do: "Sổ sách" (`accountingBookReports`: Sổ cái, Bảng cân đối số phát sinh, Sổ nhật ký, Kiểm sổ), "Công nợ"
-  (`accountingPartyReports`), "Báo cáo thuế" (`accountingTaxReports`: Bảng kê theo thuế suất, Tờ khai GTGT), "Báo cáo tài chính"
-  (`accountingFinancialReports`: Bảng cân đối kế toán, Lãi lỗ, Lưu chuyển tiền tệ, Chỉ số tài chính), "Thông tư 99" (`accountingTt99Reports`)
-  and "Lãi lỗ và phân tích" (`accountingAnalysisReports`: Lãi gộp và lãi ròng, Khả năng sinh lời, Số dư theo chiều) and "Báo cáo tài sản" (`accountingAssetReports`, B20-R: Sổ tài sản cố định, Sổ khấu hao tài sản, Khấu hao và số dư tài sản; its own group because "Tài sản cố định" already holds seven entries). The bank reconciliation
-  report sits in "Ngân hàng" (`accountingBankWork`) with the rest of the bank work. Reason: the old shape had a "Báo cáo" heading with some
-  entries straight under it and some inside a fold, which a person could not scan; two tiers of one kind each can. The paths stay
-  `reports/<page>` whatever the group, so a page finds its neighbours by replacing its last segment. A new report goes in the group of its
-  kind, never in a new fold inside a group. Test: `tests/client/business-module-menu.test.ts` holds the group names.
-- A menu label, page title and page-permission name is the short Vietnamese name ("Ghi lại sổ cái", "Phiếu nhắc nợ"); the
-  English name lives in the en-US locale only, never in brackets in vi-VN.
+The owner rejected folding rows with a count ("Ngân hàng 13 mục ›": "tôi không thích làm kiểu số xuống ấy"), then the
+column that listed every page (66 rows), and asked that pointing at a group's name ("Thiết lập") show the rail flyout's
+look. So a subsystem's column is "Tổng quan", the flat pages, a line, then one row per group (icon, name, a small ›; no
+count, nothing unfolds). System settings' column (since 2026-12-12) is eleven flat rows with no panel row at all. The data says which: `panel: true` on the item (`arrangeModules` for every group of a column,
+`settingsSidebar` for System settings). A new subsystem group needs an icon in `GROUP_ICONS`.
+
+- **Docked column**: `GroupRow` in `navigation-menu.tsx` is a button. The pointer resting on it, a click, a tap or Enter
+  opens `ModuleFlyout` with `single`: the group's name as the title, its captions, one to three columns of about ten rows
+  (`splitGroup`), left of nothing but the column, top level with the row and pushed up to fit. Timing, aiming, Escape
+  and the press outside are the rail flyout's (`useModuleFlyout` with `GROUP_ROW_CELLS`). A click opens and keeps it
+  open; Enter and ArrowRight move focus to its first row; ArrowUp and ArrowDown move along the column. One panel at a
+  time, the rail's included.
+- **Tablet drawer and phone sheet**: nothing hovers. A tap slides the menu over to the group's list (`DrillBack`,
+  "‹ Kế toán", stays on top; the captions as in the panel). No panel and no unfolding in place. This 150ms slide is the
+  one motion of the menu (`motion-reduce` turns it off).
+- **Where you are**: the group holding the page on screen is marked like a selected row (`aria-current="true"`), and the
+  page is marked in its panel or list.
+- The column scrolls inside itself under its title (`useSelectedInView`, `navigation-menu.tsx`).
+- Rows mount a tooltip only in the icon mode.
+
+Tests: `tests/client/group-panel.test.tsx`. Browser check and timing: `storage/ui-workflow/nhom-bang-con/check.mjs`.
+
+### Subsystem overviews, process diagrams and "Tất cả báo cáo"
+
+Each of the five has an overview, the column's first row. Four are their route group's page; Tài sản's is
+`pages/subsystem-home/home.tsx`. An overview holds the process diagram, "Cần chú ý" and "Mới cập nhật", and nothing
+else: the owner (2026-12-11) had the page lists, the figure tiles, the quick-create buttons and the reports column taken
+off, the column and its group panels being the way to a page. All five draw their body with
+`pages/subsystem-home/overview.tsx`: the flows on the left and the other two blocks in a 340px column from 920px of
+content; below that the flows, then the two side by side from 600px; on a phone attention, flows, changes. Kho and Tài
+sản have no "Cần chú ý" figure, so no block. "Mới cập nhật" of Kế toán and Tài sản is `recent-documents.tsx`.
+Someone who may open reports but no step of the flow and no document of "Mới cập nhật" gets, on the Kế toán overview, an
+empty state that says the reports are in the column's "Báo cáo" group, with one button to `/reports`; never a list.
+Tài sản's flow is two cards (changes of an asset; monthly work and maintenance), because six arrows out of one step made
+the page twice as high as the column beside it. The arrows from the asset card to the shift allocation and the register
+are not drawn: those two stand dashed in the second card.
+`/reports` is "Tất cả báo cáo" (`all-reports.tsx`): `?category=` shows one kind, `?module=` says which subsystem it was
+opened from and narrows the party reports to its side. `/funds`, `/tax`, `/budgeting` and `/catalogs` redirect to
+`/accounting`.
+
+The diagram is data in `client/lib/module-process.ts`: one card per flow, each step on a grid cell (`col`, `row`) with
+its arrows listed. Add an arrow only after finding the code that hands one record or figure to the next, and write that
+down in the file's comment. A page appears once in a subsystem's diagram; arrows go left to right; a step with no arrow
+in the definition is drawn dashed. A step the viewer may not open is dropped and its neighbours join; a lane left with
+one connected step goes, and fewer than two steps means no diagram. A step may have a shorter `label`, while
+`aria-label` and the tooltip stay the page's own name. `process-diagram.tsx` places the arrows with `calc()` from the
+grid alone (equal columns, `--row`, `--tile`): never measure the DOM for them. Guard:
+`tests/client/subsystem-home.test.tsx`.
+
+### The module flyout (2026-12-10)
+
+A rail cell of a subsystem, and of System settings, other than the one on screen, opens a panel of all its pages in up to four columns
+(`components/module-flyout.tsx` draws, `hooks/use-module-flyout.ts` decides when, `lib/module-flyout-model.ts` lays
+out). A group's row in the module sidebar opens the same panel for its own pages
+([above](#a-group-is-one-row-with-a-panel-owner-2026-12-11)). Keep these when changing it:
+
+- Mouse: opens 150ms after the pointer reaches a cell, switches at once between cells, waits 300ms while the pointer
+  heads for the panel, closes 300ms after it leaves both. It opens only on real pointer movement, never because
+  something appeared under a resting pointer. A click on the cell goes to the subsystem.
+- Touch (by the event's `pointerType`, not the screen width): where the module sidebar is docked, the first tap opens
+  and the second tap on the same cell navigates; below 1280px a tap opens that cell's column in the drawer
+  (`useModuleDrawer().openFor`), and so does a click on the cell on screen. The phone has no flyout; its sheet has a row
+  for each of the same groups.
+- Keyboard: focus opens nothing and shows the tooltip; ArrowRight opens and focuses the first row; arrows move; Escape
+  or ArrowLeft in the first column returns to the cell; Tab past the last row closes.
+- Escape, a press outside, a chosen row, a route change and the window losing focus close it at once.
+- No animation, no dimming, rows 32px (44px under a finger). It must paint within 100ms of its delay.
+- It is a plain `fixed` box portalled to `body`, not a popover, and is drawn hidden while the pointer waits
+  ([performance.md](performance.md), browser item 13). Keep both: opening went from 122ms to under 50ms at CPU x4.
 
 ### Document view access
 
@@ -185,10 +275,10 @@ Application change of 2026-11-21, after the owner rejected the shell on an iPad:
 
 - The phone layout (the two-tier sheet, [Phone navigation](#phone-navigation)) still starts below 768px (`useIsMobile`). From 768px the module sidebar is docked only while the page keeps at least `MIN_CONTENT_WIDTH` (998px) beside it, measured against the expanded width (17.5rem plus two hairlines), so from a 1280px window up. Every iPad, in either orientation, and a 1024px window get the rail and the drawer: an independent audit found that docking at 1080/1180 left pages 798/898px and pushed Permissions, Users and Organization into their narrow layouts, narrower than at 1024. `useModuleSidebarDocked` reads `window.innerWidth` through `useSyncExternalStore`.
 - Undocked, the shell shows the rail only, whatever the collapse preference says, and the header button ("Open navigation", `aria-expanded`) opens the module's list in a left sheet (`ModuleDrawer`, 20rem, the module title, a 44px close button, the same `NavigationMenu`). Choosing a link closes it, and so does any route change. The 16px edge handle is not rendered there.
-- The drawer wraps its menu in `ExpandedNavigation` (`navigation-menu.tsx`), because the provider reports `collapsed` there and `NavigationItem` would otherwise draw each group as the icon mode's hover popover, which has no fold to remember (U11-P1, 2026-11-29: Kế toán at 1024 and 768 forgot its folded groups). Inside the drawer groups are `Collapsible`s and their state is stored like on the desktop.
+- The drawer wraps its menu in `ExpandedNavigation` (`navigation-menu.tsx`), because the provider reports `collapsed` there and `NavigationItem` would otherwise draw its rows as the icon mode does, with hover tooltips, dots and popovers (U11-P1, 2026-11-29).
 - The collapse preference (`useSidebarPreference`) is read and written only while docked; opening or closing the drawer never touches it, so widening the window restores the person's choice. A drawer left open closes when the window becomes wide enough to dock.
 - Sidebar labels (docked sidebar, drawer and phone sheet) wrap to a second line rather than truncating: `.app-navigation` rows have a minimum height (28px, 40px in the phone sheet, 44px under a finger) and grow with the label, the icon top-aligned to the first line, and a label is cut only past two lines. The Inbox route declares `breadcrumb: { title: 'navigation.inbox' }` so its header is not empty.
-- The phone sheet's System settings is a tier-1 row whose tier 2 is `settingsSidebar` (the overview first, then the catalog's categories), so a settings module is two taps away; on a settings page the sheet opens on that tier with the module's row selected.
+- The phone sheet's System settings shortcut shows `settingsSidebar` under a "Cài đặt hệ thống" row that opens `/settings`; on a settings page the sheet opens on that column, with the page's row or its group's row marked.
 - On a phone the account menu drills in: Language and Theme are rows that replace the menu's rows with their choices and a back row (`onOpen` and `inline` on `LanguageSwitcher` and `ThemeSettings`), instead of a flyout over Browser notifications and Sign out. From 768px they stay submenus.
 - A control that only appears on hover also shows under a coarse pointer (`pointer-coarse:opacity-100`), as the inbox item's actions button and the attachment list's remove button do.
 - From 768px the breadcrumb shows every level while it fits and folds the middle levels into "…" only when it overflows, measured with a `ResizeObserver` (`FoldingTrail`); it no longer folds by breakpoint. Earlier levels never truncate; only the current page's title can, after the middle levels have folded. When it folds, `FoldingTrail` remembers the width the trail needs as the header's width plus the larger overflow (the list's, or the cut-off page title's), never the list's width alone: on a phone a long page title overflows while the list itself fits, and remembering the list's width unfolded it at once, looping until React stopped the page (fixed 2026-11-22, seen on Database Explorer tables like `scheduleDefinitions` at 390px). The header's left part is `flex-1`, so the trail has the header's free width to measure.
@@ -204,18 +294,25 @@ Application change, visual redo A1 (`docs/design/visual-language.md`, bước 3)
 Application change, phase 6l (`docs/design/sidebar.md` "Tìm kiếm chung"). `AppLayout` mounts `CommandPaletteProvider` (`client/components/command-palette.tsx`) inside `RouteTreeProvider` and around the sidebar, header and page outlet. It owns Ctrl+K / Cmd+K for the whole signed-in shell (a document listener, toggling), the palette dialog (shadcn `command` primitive, i.e. cmdk, inside the shared `Dialog`; full screen below `sm`), and the "recent" lists (`useRecentItems`, `client/hooks/use-recent-items.ts`: localStorage key `nocobase:search:recent:app:<basename>:<userId>`, every access in try/catch, memory fallback). Two shell files changed for it, each commented:
 
 - `components/module-rail.tsx`: a search button under the brand (`RailSearch`), rendered when `useCommandPalette()` finds the provider. The rail had no slot for a non-page action. Its tooltip shows the shortcut.
-- `app-layout.tsx`: the provider, and `CommandPaletteButton` (`md:hidden`, 44px) before `HeaderActions` in the header, because a phone has no rail. `layout-header.tsx` itself is unchanged. The phone's navigation sheet has no search row; this button is the phone's way into search.
+- `app-layout.tsx`: the provider, and `CommandPaletteButton` (`md:hidden`, 44px) before `HeaderActions` in the header, because a phone has no rail. `layout-header.tsx` itself is unchanged. The phone's navigation sheet has a search shortcut too.
 
-The palette's pages come from the shell's own permission result: `palettePages` (`command-palette-model.ts`) walks `buildRouteNavigation(routes, denied)` and `buildSettingsCatalog(routes, denied)` from `useRouteTree()`/`useRouteAccess()`, plus the navigation-less inbox. Never re-check page permissions there. Since visual redo A1 the context value also carries `pages` (each with its module tone) and `recent` (the signed-in person's recent pages and documents), which the home page reads; outside the provider `useCommandPalette()` is `null` and the home page leaves those blocks out. The provider also records the page on screen as a recent page. Focus returns to the element that had it when the palette was dismissed; after the palette opens another page, focus stays with that page.
+The palette's pages come from the shell's own permission result: `palettePages` (`command-palette-model.ts`) walks `buildPageNavigation(routes, denied)` and `buildSettingsCatalog(routes, denied)` from `useRouteTree()`/`useRouteAccess()`, plus the navigation-less inbox. Never re-check page permissions there. Since visual redo A1 the context value also carries `pages` (each with its module tone) and `recent` (the signed-in person's recent pages and documents), which the home page reads; outside the provider `useCommandPalette()` is `null` and the home page leaves those blocks out. The provider also records the page on screen as a recent page. Focus returns to the element that had it when the palette was dismissed; after the palette opens another page, focus stays with that page.
 
 Document links (record, list, create) go through `#lib/document-links` only. Its `DOCUMENT_TYPE_ROUTES` is empty until a phase registers real document routes; add one entry per type there (route names, not paths) and the palette's "Mở chứng từ", "Tạo …", results and the search page's "Mở trong danh sách" pick them up. Until then a document opens the search page's tab of its type. A list page offers "Tìm '…' trong <danh sách>" by calling `useRegisterListSearch({ title, search })`; `DocumentListPage` does. The results page is `/search` (`client/pages/search/`, `authz: 'skip'`, breadcrumb `search.page.title`, no navigation). Tests: `tests/client/command-palette.test.tsx`.
 
 ## Phone navigation
 
-Application change of 2026-11-21, owner order ("the top navbar and the phone UI are extremely annoying; with 10 subsystems of 5 modules, searching and scrolling will take forever; split it into the same two tiers as the laptop"). Designed in `docs/design/sidebar.md` "Điện thoại: hai tầng". Below 768px (`useIsMobile`) only; the tablet rail plus drawer and the desktop are unchanged.
+Application change (`docs/design/quy-hoach-erp.md`, màn 10; replaces the two-tier list of 2026-11-21). Below 768px
+(`useIsMobile`) only.
 
-- `module-navigation.ts` `phoneNavigation()` is pure: from `splitShellNavigation`'s `rail`/`foot`, the selected key and `settingsSidebar`'s result it returns the tier-1 pages (top-level pages without children), the modules (System settings first, then rail modules in order, each with its tier-2 `entries`, `selectedKey` and `sections`) and `current`, the module holding the page on screen. It reads only the shell's permission-filtered navigation and settings catalog; never re-check permissions here. `app-layout.tsx` now computes `settingsSidebar` whenever the viewer may open System settings (the desktop still shows it only on a settings page).
-- `components/phone-navigation.tsx`: `PhoneNavigation` is the whole sheet content, passed to `AppSidebar` as `phone` (the older `mobile` prop, a bare list under a title and close button, stays for tests and template reconciliation). Tier 1: top-level pages and the inbox as links, then a "Modules" heading and one 44px row per module (`IconTile` 32px in the module tone, chevron) that drills in without navigating. Tier 2: a "‹ Modules" back button with text, the module's tile and title, then the same `NavigationMenu` the desktop's tier 2 draws. The sheet unmounts while closed, so it always opens on `current` (tier 1 outside every module). Drill-in focuses the back button; back focuses the module's row. Escape closes the sheet; choosing a link closes it; `AppSidebar` also closes it on any route change (browser back) and when the window widens past 768px.
+- `module-navigation.ts` `phoneNavigation()` is pure: from `splitShellNavigation`'s `rail`/`foot`, the selected key and
+  `settingsSidebar`'s result it returns the top-level pages, the modules (System settings first, then rail modules in
+  order, each with its `entries`, `selectedKey` and `sections`) and `current`. It reads only the shell's
+  permission-filtered navigation; never re-check permissions here.
+- `components/phone-navigation.tsx`: a sheet from the bottom (85dvh). A row of the subsystems as 56px tiles, one tap
+  changes the column below without navigating; a row with search, the inbox, Home and System settings; then the same
+  `NavigationMenu` the desktop draws, where a group's row slides over to the group's list. The sheet unmounts while closed, so it always opens on `current` (the first
+  subsystem outside every module). Escape, a tap outside, the close button or choosing a link closes it.
 - `PhoneNavigationButton` replaces the panel icon in the phone header (`AppSidebarToggle`'s `phone` prop): the place on screen as an `IconTile` (module icon and tone, or a slate menu icon outside every module) plus a chevron, `aria-expanded`, a dot when the inbox has unread messages. `Breadcrumbs` takes `caption`, the module's name shown over the current title below `md` only; the parent arrow stays its own 44px column, so the header stays 48px.
 - Phone header title (2026-11-22): at 390px the row is the navigation button, the parent arrow, the title block, search, the bell and the avatar, and the title had ~110px on one line, so half the settings pages were cut ("Đánh số ch…"). Below 768px the current title (`CurrentTitle` in `components/breadcrumbs.tsx`) now wraps to two balanced lines (`max-md:line-clamp-2 max-md:text-balance`), cut with "…" only past the second; from 768px it stays one truncated line for `FoldingTrail`. The module caption gives way (`hidden`) while the title needs both lines, measured from the title's `scrollHeight` against its line height, so the header stays 48px (caption 16px + one 20px line, or two 20px lines); hiding the caption does not change the title's width, so the measurement cannot loop. The gaps below 768px are tight to give the title ~126px a line: none between the header's groups' 44px targets (`HeaderActions`, the search button, the navigation button and the parent arrow carry their own padding), `gap-1` between the two halves, and the navigation button's chevron `gap-0.5 pr-1`. From 768px the gaps are as before. `storage/ui-workflow/main-check/trail-sweep.mjs` counts a title cut on either axis and a header over 48px; `phone-header-check.mjs` next to it screenshots the header of a few pages at 1440/1024/768/390. Test: "phone title" in `tests/client/navigation-parent.test.tsx`.
 - No tooltips in the sheet or on the button. The old "Go to the home page" tooltip came from the brand mark the old sheet placed under the finger (a mouse-emulated click left the pointer hovering it); the sheet no longer contains the brand mark.
@@ -250,7 +347,23 @@ Three dev-only settings in `vite.config.ts`, none of which touch a build:
 
 The avatar opens its menu on hover (`openOnHover`, no delay). A drawer's × sits exactly over the avatar, so after the drawer closes under a still pointer the browser sends `pointerenter` (`movementX/Y` = 0) to the avatar and the menu used to open by itself (seen after closing a record opened from the Inbox; 1440 px: 2 of 3 closes with the × button). `UserMenu` now cancels a `trigger-hover` open unless a real pointer move (non-zero movement) happened in the last 250 ms with no press or key since (`useRealHover` in `client/layouts/components/user-menu.tsx`). Any new hover-opened control that can sit under a close button needs the same guard. `tests/client/user-menu.test.tsx` covers it; `storage/ui-workflow/account-menu/repro.mjs` reproduces it in the browser.
 
-
 ## Menu theo chế độ kế toán (2026-12-09)
 
 `useRouteNavigation` (`client/routing/route-navigation.ts`) gộp tên route báo cáo của chế độ kế toán KHÔNG dùng vào tập `denied` (xem `client/lib/accounting-framework-routes.ts`, `useAccountingFramework`), nên menu và bảng lệnh chỉ hiện bộ Thông tư 99 hoặc Thông tư 133 của công ty. Đây là thay đổi vỏ ứng dụng chứ không phải quyền: server vẫn kiểm riêng. Khi nâng template, giữ đoạn này.
+
+## Trang chủ (phần hằng ngày, 2026-12-11)
+
+`client/pages/home/dashboard.tsx`: "Cần xử lý" và "Tình hình tài chính" ở cột trái, "Mở gần đây" ở cột phải 340px từ 1024px; dưới đó một cột theo đúng thứ tự ấy. Đầu trang và khối thiết lập ở `index.tsx`, truyền vào qua `lead`; `leadOnly` thì chỉ vẽ khối đó và "Mở gần đây". Không thêm lại ô đếm người dùng, đơn vị, thư chưa đọc.
+
+- **Cần xử lý** (`todo.tsx`, `GET /api/accounting/homeSummary?detail=true`): chỉ dòng lớn hơn 0 và người xem có quyền; mỗi dòng mở đúng danh sách đã lọc (`?tab=`, và `?filter=` cho "đến hạn trong 7 ngày"). Không `detail` thì câu trả lời như cũ cho "Cần chú ý" ở Tổng quan phân hệ. Thêm một dòng: thêm khoá ở route, rồi vào `ROWS`.
+- **Tình hình tài chính** (`finance.tsx`, `GET /api/accounting/homeFinance`, cần `accounting.reports`): không tự tính, lấy từ bộ tính của báo cáo (`server/accounting/reports/home-finance.ts`): cân đối phát sinh, tuổi nợ, lãi lỗ theo tháng; nhớ 60 giây (`result-cache.ts`). Chưa có bút toán thì `data: null` và không vẽ khối. Test so từng số với báo cáo ở TT99 và TT133: `tests/server/accounting-home-finance.test.ts`.
+- **Mở gần đây** (`recent-rows.ts`): chứng từ và hồ sơ trước, tối đa 6 dòng, bỏ Trang chủ, Hộp thư và trang tổng quan phân hệ.
+- Biểu đồ là hộp CSS (`finance-chart.tsx`), không thư viện; giá trị hiện khi rê, chạm hoặc focus chỉ bằng CSS.
+
+
+## Common tab strips and pages outside every subsystem (2026-12-12, docs/design/cai-dat-gon.md, wave 1)
+
+- **Common tab strip** (`client/lib/page-tabs.ts`, `client/components/page-tabs.tsx`): two or more pages that are views of one thing share one strip drawn by `AppLayout` above the page, so it stays mounted while a tab is switched. `PAGE_TABS` is the only place a strip is declared (today `exchangeRates`: rate table, automatic fetch; `inbox`: Inbox, My tasks; since wave 2 `print`, `audit` and `ai`, the tabs of the System settings rows of the same names; a page of such a strip under `SettingsModulePage` is headed by the strip's name). Each tab is a route with its own address, permission and `authz`; a tab the viewer may not open is not drawn, and with one left there is no strip. A page that is a tab never draws its own strip (`SettingsModulePage` checks `pageTabsOf`). Switching navigates with `openState(null)`. To add a strip: add it to `PAGE_TABS`, add its `pageTabs.*` keys in `client/locales/cai-dat-gon/`, and give each tab page a heading of its own.
+- **Công ty is outside every subsystem.** `PlaceKey` `'settings'` and `fromSettings` are gone: the company page is a System settings row (`SETTINGS_ROWS`; it also marks the row for its old number-settings address, `also`), its breadcrumb is System settings › Công ty, and `/settings/general/system` forwards to it for anyone who may open it (the number settings are its "Cách hiện số" group, saved with the company in one bar through `useAccountingForm(..., { also })`).
+- **Pages listed under another row** (`unlisted` in `MODULE_MAP`): the chart loader (under Hệ thống tài khoản, button "Nạp bộ tài khoản") and the submission queue (under Phiếu kế toán) have no row of their own but still light the row they belong to and are found by Ctrl K.
+- **Own pages inside a settings module** use `SettingsModulePage ownPage` (its own name and icon, no tab bar); `moduleTabs` limits which pages of the module are tabs.

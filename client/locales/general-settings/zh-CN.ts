@@ -8,7 +8,7 @@ export const generalSettings = {
   digitsEmpty: '未设置（由数字格式决定）',
   system: {
     tab: '系统',
-    title: '系统设置',
+    title: '数字格式',
     description: '金额的舍入方式与小数位数，适用于所有页面。',
     roundingMethod: {
       label: '舍入方式',
@@ -25,7 +25,7 @@ export const generalSettings = {
       },
     },
     numberFormat: {
-      label: '数字格式',
+      label: '数字写法',
       hint: '数字的写法；未设置货币小数位时，也决定金额的小数位数。',
       options: {
         commaDot2: {

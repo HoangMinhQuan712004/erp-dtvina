@@ -30,7 +30,6 @@ import {
   isActive,
   refusalOf,
   rowsText,
-  saveStream,
   useExcelTask,
   valueText,
   type ExcelTask,
@@ -38,6 +37,10 @@ import {
   type PlanOutcome,
   type PreviewPage,
 } from '#components/excel/model';
+import {
+  downloadImportTemplate,
+  importFieldTitles,
+} from '#components/excel/template';
 import { Loading } from '#components/loading';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -50,6 +53,7 @@ import { Checkbox } from '#components/ui/checkbox';
 import { Label } from '#components/ui/label';
 import { Tabs, TabsContent } from '#components/ui/tabs';
 import { SHELL_PAGE_TONES } from '#lib/module-tone';
+import { useGoOrigin, useReturnOrigin } from '#lib/return-origin';
 import {
   isPendingSubmission,
   PENDING_SUBMISSION_MESSAGE,
@@ -114,16 +118,10 @@ export default function ExcelImportPage(): ReactElement {
   const [step, setStep] = useState<Step>('file');
   const description = describe.data;
   const title = description ? t(description.title) : '';
-  const titles = useMemo(() => {
-    const result: Record<string, string> = {};
-    for (const field of description?.fields ?? [])
-      result[field.name] = t(field.title);
-    for (const line of description?.lines ?? [])
-      for (const field of line.fields)
-        result[`${line.key}.${field.name}`] =
-          `${t(line.title)}: ${t(field.title)}`;
-    return result;
-  }, [description, t]);
+  const titles = useMemo(
+    () => (description ? importFieldTitles(description, t) : {}),
+    [description, t],
+  );
   const heading = title
     ? t('excel.import.title', { title })
     : t('excel.import.titlePlain');
@@ -266,14 +264,13 @@ function FileStep({
   const template = async () => {
     setFetchingTemplate(true);
     try {
-      await saveStream(
-        await api.stream({
-          path: `excel/types/${encodeURIComponent(type)}/template`,
-          method: 'POST',
-          json: { titles, typeTitle: title, locale: i18n.language },
-        }),
-        `${title || type}-${t('excel.import.templateSuffix')}.xlsx`,
-      );
+      await downloadImportTemplate(api, {
+        type,
+        title,
+        titles,
+        locale: i18n.language,
+        suffix: t('excel.import.templateSuffix'),
+      });
     } catch {
       toaster.show({ type: 'error', title: t('excel.errors.download') });
     } finally {
@@ -809,6 +806,9 @@ export function RunStep({
   const { t, i18n } = useTranslation();
   const api = useApiClient();
   const navigate = useNavigate();
+  // Opened from somewhere else (the first setup on the home page): once done, one button goes back there.
+  const origin = useReturnOrigin();
+  const goOrigin = useGoOrigin();
   const { data: task } = useExcelTask(taskId);
   const number = new Intl.NumberFormat(i18n.language);
   if (!task) return <Loading />;
@@ -853,7 +853,13 @@ export function RunStep({
         </p>
       ) : null}
       <div className='flex flex-wrap gap-2'>
+        {done && origin ? (
+          <Button onClick={() => void goOrigin(origin)}>
+            {t('recordPage.backToList', { list: origin.label })}
+          </Button>
+        ) : null}
         <Button
+          variant={done && origin ? 'outline' : 'default'}
           nativeButton={false}
           render={<Link to={`/excel/tasks/${encodeURIComponent(task.id)}`} />}
         >

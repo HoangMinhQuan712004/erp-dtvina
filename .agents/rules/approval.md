@@ -56,7 +56,17 @@ exact shapes.
   `client/pages/approval/inbox-model.ts` (`readSelection`) must change together.
 - The in-app inbox refreshes itself when a notice arrives; there is no separate realtime topic for task lists.
 
-## Flows (System settings › Quy trình, tab Luồng duyệt)
+## Flows (System settings › Quy trình, "Ai duyệt" của từng loại)
+
+Since 2026-12-12 (docs/design/lam-lai-chung-tu.md, mục 2) the module has three tabs: Theo loại chứng từ, Uỷ quyền, Lịch sử chạy.
+The first is a list of types on the left (`definitions.tsx`, searchable, grouped by subsystem; under 768 px two screens) and the
+chosen type on the right (`definition.tsx`: block "Ai duyệt" = `flows-panel.tsx`, the diagram, what is waiting, parameters,
+follow-ups). The old tab Luồng duyệt has no tab: `/process/flows` redirects to the type and keeps the editors `flows/new`,
+`flows/:flowId`. "Thêm bước duyệt" is the drawer `definitions/:type/steps/new` (`step-drawer.tsx`): three questions (who, when,
+what name), the sentence read back, then every other setting of a step under titled groups; it appends one level to the type's
+default flow (made first if absent) with `PATCH` and `expectedVersion`. Nothing in this module is folded: levels in the editor are
+always open (owner rule, no collapsed sections). `ChoiceSelect` options may carry a `group`; condition fields list the common ones
+(`COMMON_FIELDS` in `flow-parts.tsx`) first.
 
 `/approvals/flows` (read: `settings:process` `read`; write: `approvalFlows`): list by type, create, `PATCH` with
 `expectedVersion` (409 `FLOW_CONFLICT`), delete (only unused, never the default), `PUT /approvals/types/:type/flowOrder`

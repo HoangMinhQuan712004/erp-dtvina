@@ -1,0 +1,295 @@
+import type { Tone } from '#components/tone';
+
+import type { ModuleKey } from './module-map.js';
+
+/**
+ * Application change (docs/design/dieu-huong-phan-he.md, "Sơ đồ từng phân hệ"): the process diagram on a subsystem's
+ * overview. Each step stands once, on a grid (`col` left to right, `row` top to bottom). An arrow is drawn only where the
+ * application really hands one record or figure to the next; each was checked in the code before it was added:
+ *
+ * - a subscription run creates the invoices (`server/accounting/subscription-service.ts`);
+ * - an invoice creates its payment, payment request and (sales) dunning, and a request its payment
+ *   (`invoices/record-drawer.tsx`, `payment-request/fields.tsx`);
+ * - a statement import creates bank transactions, which the reconciliation matches with payment entries;
+ * - a capitalisation books into an asset card; the card opens its movement, repair and value adjustment, and a
+ *   maintenance its log;
+ * - an item takes its defaults from its group (`server/accounting/items.ts`, `ITEM_DEFAULT_FIELDS`), carries its unit
+ *   and its default warehouse (`server/catalogs/types.ts`, `defaultWarehouse`), fills an invoice line
+ *   (`server/accounting/invoice-rules.ts`, `row.uom = item.uom`) and is what an asset card is made of
+ *   (`server/accounting/asset-rules.ts`, `readAssetItem`). There is no stock ledger yet, so no receipt or issue step;
+ * - the VAT return and the statement by tax rate are both read from the approved invoices
+ *   (`server/accounting/reports/vat-return.ts`), so neither points at the other;
+ * - closing the books to a date is its own setting: it stands alone, with no arrow.
+ */
+export interface ProcessNode {
+  /** Route names; the first one the viewer may open is linked (the statements differ by accounting regime). */
+  readonly route: string | readonly string[];
+  /** A translation key, when the step is not called by the page's own name. */
+  readonly label?: string;
+  readonly col: number;
+  readonly row: number;
+}
+
+export interface ProcessLane {
+  /** The translation key of the card's title. */
+  readonly title: string;
+  /** Its own colour, when it is not the subsystem's. */
+  readonly tone?: Tone;
+  readonly nodes: Readonly<Record<string, ProcessNode>>;
+  /** From a step to the one it hands over to; always left to right. */
+  readonly edges: readonly (readonly [string, string])[];
+}
+
+const step = (name: string): string => `moduleMap.process.steps.${name}`;
+const lane = (name: string): string => `moduleMap.process.lanes.${name}`;
+const at = (
+  col: number,
+  row: number,
+  route: ProcessNode['route'],
+  label?: string,
+): ProcessNode => ({ route, col, row, ...(label ? { label } : {}) });
+
+export const MODULE_PROCESSES: Partial<
+  Record<ModuleKey, readonly ProcessLane[]>
+> = {
+  sales: [
+    {
+      title: lane('subscriptionToCash'),
+      nodes: {
+        plan: at(0, 1, 'accountingSubscriptions'),
+        run: at(
+          1,
+          1,
+          'accountingProcessSubscriptions',
+          step('runSubscriptions'),
+        ),
+        invoice: at(2, 1, 'salesInvoices'),
+        receive: at(3, 0, 'accountingPaymentEntries', step('receive')),
+        request: at(3, 1, 'accountingPaymentRequests'),
+        dunning: at(3, 2, 'accountingDunnings'),
+      },
+      edges: [
+        ['plan', 'run'],
+        ['run', 'invoice'],
+        ['invoice', 'receive'],
+        ['invoice', 'request'],
+        ['invoice', 'dunning'],
+      ],
+    },
+  ],
+  purchasing: [
+    {
+      title: lane('invoiceToPayment'),
+      nodes: {
+        invoice: at(0, 0, 'purchaseInvoices'),
+        request: at(1, 0, 'accountingPaymentRequests'),
+        pay: at(2, 0, 'accountingPaymentEntries', step('pay')),
+      },
+      edges: [
+        ['invoice', 'request'],
+        ['request', 'pay'],
+      ],
+    },
+  ],
+  stock: [
+    {
+      title: lane('itemToDocuments'),
+      nodes: {
+        group: at(0, 0, 'stockItemGroups'),
+        uom: at(0, 1, 'stockUoms'),
+        warehouse: at(0, 2, 'stockWarehouses'),
+        item: at(1, 1, 'stockItems'),
+        purchase: at(2, 0, 'purchaseInvoices'),
+        sale: at(2, 1, 'salesInvoices'),
+        asset: at(2, 2, 'accountingAssets', step('asset')),
+      },
+      edges: [
+        ['group', 'item'],
+        ['uom', 'item'],
+        ['warehouse', 'item'],
+        ['item', 'purchase'],
+        ['item', 'sale'],
+        ['item', 'asset'],
+      ],
+    },
+  ],
+  // Two cards, so the card of an asset fans out three ways and not six (owner 2026-12-11: too tall). The upkeep card
+  // draws only the arrow inside it; the shift allocation and the register stand dashed there.
+  fixedAssets: [
+    {
+      title: lane('assetChanges'),
+      nodes: {
+        capitalization: at(0, 1, 'accountingAssetCapitalizations'),
+        asset: at(1, 1, 'accountingAssets'),
+        movement: at(2, 0, 'accountingAssetMovements'),
+        adjustment: at(2, 1, 'accountingAssetValueAdjustments'),
+        repair: at(2, 2, 'accountingAssetRepairs'),
+      },
+      edges: [
+        ['capitalization', 'asset'],
+        ['asset', 'movement'],
+        ['asset', 'adjustment'],
+        ['asset', 'repair'],
+      ],
+    },
+    {
+      title: lane('assetUpkeep'),
+      tone: 'blue',
+      nodes: {
+        maintenance: at(0, 0, 'accountingAssetMaintenances'),
+        log: at(1, 0, 'accountingMaintenanceLogs'),
+        shift: at(2, 0, 'accountingAssetShifts'),
+        register: at(3, 0, 'accountingAssetRegister'),
+      },
+      edges: [['maintenance', 'log']],
+    },
+  ],
+  accounting: [
+    {
+      title: lane('periodEnd'),
+      nodes: {
+        journal: at(0, 0, 'accountingJournalEntries'),
+        deferred: at(0, 1, 'accountingProcessDeferred'),
+        revaluation: at(0, 2, 'accountingRevaluations'),
+        closing: at(1, 1, 'accountingPeriodClosings'),
+        statements: at(
+          2,
+          1,
+          [
+            'accountingTt99B01',
+            'accountingTt133B01a',
+            'accountingBalanceSheet',
+          ],
+          step('statements'),
+        ),
+        lock: at(3, 1, 'accountingClosing', step('lockBooks')),
+      },
+      edges: [
+        ['journal', 'closing'],
+        ['deferred', 'closing'],
+        ['revaluation', 'closing'],
+        ['closing', 'statements'],
+      ],
+    },
+    {
+      title: lane('bank'),
+      tone: 'blue',
+      nodes: {
+        statement: at(
+          0,
+          0,
+          'accountingBankStatements',
+          step('importStatement'),
+        ),
+        transaction: at(1, 0, 'accountingBankTransactions'),
+        reconcile: at(2, 0, 'accountingBankReconciliation', step('reconcile')),
+        report: at(
+          3,
+          0,
+          'accountingBankReconciliationStatement',
+          step('reconcileReport'),
+        ),
+        payment: at(1, 1, 'accountingPaymentEntries', step('receiveAndPay')),
+      },
+      edges: [
+        ['statement', 'transaction'],
+        ['transaction', 'reconcile'],
+        ['reconcile', 'report'],
+        ['payment', 'reconcile'],
+      ],
+    },
+  ],
+};
+
+export interface OpenStep<T> {
+  readonly id: string;
+  readonly label?: string;
+  readonly col: number;
+  readonly row: number;
+  /** The definition gives it no arrow at all: it is done on its own. */
+  readonly alone: boolean;
+  readonly page: T;
+}
+
+export interface OpenLane<T> {
+  readonly title: string;
+  readonly tone?: Tone;
+  /** Left to right, then top to bottom: the order the Tab key takes. */
+  readonly steps: readonly OpenStep<T>[];
+  readonly edges: readonly (readonly [string, string])[];
+  readonly columns: number;
+  readonly rows: number;
+}
+
+/**
+ * The lanes as one viewer sees them: a step they may not open is left out and its neighbours join up, the grid closes
+ * over the columns and rows left empty, a lane left with a single connected step goes, and a diagram with fewer than two
+ * steps is not drawn at all.
+ */
+export function openProcess<T>(
+  lanes: readonly ProcessLane[],
+  pageOf: (route: string) => T | undefined,
+): OpenLane<T>[] {
+  const open = lanes.flatMap((definition): OpenLane<T>[] => {
+    let edges = [...definition.edges];
+    const found: OpenStep<T>[] = [];
+    for (const [id, node] of Object.entries(definition.nodes)) {
+      let page: T | undefined;
+      for (const name of [node.route].flat()) {
+        page = pageOf(name);
+        if (page !== undefined) break;
+      }
+      if (page === undefined) {
+        const before = edges.filter(([, to]) => to === id);
+        const after = edges.filter(([from]) => from === id);
+        edges = edges.filter(([from, to]) => from !== id && to !== id);
+        for (const [from] of before)
+          for (const [, to] of after)
+            if (!edges.some(([a, b]) => a === from && b === to))
+              edges.push([from, to]);
+        continue;
+      }
+      found.push({
+        id,
+        label: node.label,
+        col: node.col,
+        row: node.row,
+        alone: !definition.edges.some((edge) => edge.includes(id)),
+        page,
+      });
+    }
+    if (!found.length || (found.length === 1 && !found[0].alone)) return [];
+    const used = (values: number[]) =>
+      [...new Set(values)].sort((a, b) => a - b);
+    const columns = used(found.map((item) => item.col));
+    const rows = used(found.map((item) => item.row));
+    return [
+      {
+        title: definition.title,
+        tone: definition.tone,
+        steps: found
+          .map((item) => ({
+            ...item,
+            col: columns.indexOf(item.col),
+            row: rows.indexOf(item.row),
+          }))
+          .sort((a, b) => a.col - b.col || a.row - b.row),
+        edges,
+        columns: columns.length,
+        rows: rows.length,
+      },
+    ];
+  });
+  return open.flatMap((item) => item.steps).length < 2 ? [] : open;
+}
+
+/** Every route a diagram names, to look their addresses up at once. */
+export function processRoutes(lanes: readonly ProcessLane[]): string[] {
+  return [
+    ...new Set(
+      lanes.flatMap((item) =>
+        Object.values(item.nodes).flatMap((node) => node.route),
+      ),
+    ),
+  ];
+}

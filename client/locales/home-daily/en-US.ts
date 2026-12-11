@@ -1,0 +1,42 @@
+/** The daily part of the home page (`client/pages/home/dashboard.tsx`). */
+export default {
+  stats: { label: 'Work and finances' },
+  loadError: 'The data could not be loaded.',
+  retry: 'Try again',
+  todo: {
+    title: 'To handle',
+    none: 'Nothing to handle',
+    total: 'Total {{amount}}',
+    oldest: 'Oldest from {{when}}',
+    oldestToday: 'Oldest from today',
+    items: {
+      approvals: 'Documents waiting for your approval',
+      overdueSales: 'Overdue sales invoices',
+      overduePurchase: 'Overdue purchase invoices',
+      purchaseDueSoon: 'Purchase invoices due within 7 days',
+      unallocatedPayments: 'Payments not matched to invoices',
+      draftSales: 'Draft sales invoices',
+      draftPurchase: 'Draft purchase invoices',
+      draftVouchers: 'Draft journal entries',
+    },
+  },
+  finance: {
+    title: 'Financial position',
+    note: 'As of today, in {{unit}}',
+    dong: 'VND',
+    millions: 'VND million',
+    cash: 'Cash on hand',
+    bank: 'Cash in bank',
+    receivable: 'Receivable',
+    payable: 'Payable',
+    chart: 'Revenue and expense, {{year}} ({{unit}})',
+    revenue: 'Revenue',
+    expense: 'Expense',
+    monthShort: 'M{{month}}',
+    monthName: 'Month {{month}}/{{year}}',
+    monthLabel: '{{month}}: revenue {{revenue}}, expense {{expense}}',
+  },
+  recent: {
+    title: 'Recently opened',
+  },
+};

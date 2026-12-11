@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import appRuntime from '../../client/runtime.js';
 import { permissionPageCatalog } from '../../client/pages/settings/permission-catalog.js';
 import cliPlugins from '../../cli/plugins.js';
+import { SETTINGS_CATEGORY } from '../../client/lib/settings-arrangement.js';
 import {
   buildRouteNavigation,
   buildSettingsCatalog,
@@ -20,10 +21,11 @@ function flatten(
 describe('plugins page integration', () => {
   it('lists Plugins in System settings behind «Plugins · View»', async () => {
     const runtime = await resolveAppRuntime(appRuntime);
-    const system = buildSettingsCatalog(runtime.routes, new Set()).find(
-      ({ route }) => route.name === 'systemSettings.system',
+    // Kỹ thuật, one of the four groups of System settings (docs/design/quy-hoach-erp.md, L6).
+    const technical = buildSettingsCatalog(runtime.routes, new Set()).find(
+      ({ route }) => route.name === SETTINGS_CATEGORY.technical,
     );
-    const plugins = system?.modules.find(
+    const plugins = technical?.modules.find(
       ({ route }) => route.name === 'plugins',
     );
     expect(plugins?.target.path).toBe('/settings/plugins');
@@ -40,7 +42,7 @@ describe('plugins page integration', () => {
     ).toBe(false);
   });
 
-  it('lists Plugins in the role editor’s System category, not among the menus', async () => {
+  it('lists Plugins in the role editor’s Technical category, not among the menus', async () => {
     const { routes } = await resolveAppRuntime(appRuntime);
     const catalog = permissionPageCatalog(routes);
     const owners = catalog.settings.flatMap((category) =>
@@ -48,7 +50,7 @@ describe('plugins page integration', () => {
         .filter(({ route }) => route.name === 'plugins')
         .map(() => category.route.name),
     );
-    expect(owners).toEqual(['systemSettings.system']);
+    expect(owners).toEqual([SETTINGS_CATEGORY.technical]);
     const menu = (items: typeof catalog.navigation): readonly string[] =>
       items.flatMap((item) => [item.route.name, ...menu(item.children)]);
     expect(menu(catalog.navigation)).not.toContain('plugins');

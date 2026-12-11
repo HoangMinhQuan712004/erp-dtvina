@@ -174,7 +174,8 @@ export class AiReportReader {
     return AI_REPORTS.filter(
       (entry) =>
         (!entry.framework || entry.framework === framework) &&
-        (!entry.form || forms.includes(entry.form)),
+        (!entry.form || forms.includes(entry.form)) &&
+        (!entry.basis || entry.basis === basis),
     );
   }
 

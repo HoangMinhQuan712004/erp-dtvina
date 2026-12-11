@@ -276,15 +276,27 @@ describe('System settings → Background jobs', () => {
     // The counts are on each queue's row (docs/design/table.md, "Số liệu trên trang danh sách", 2026-11-22).
     expect(document.querySelector('[data-slot="stat-strip"]')).toBeNull();
 
-    const [queues, schedules, workers] = screen.getAllByRole('table');
+    // Queues, schedules and workers are three tabs (docs/design/lam-lai-ky-thuat.md); the queues tab opens first.
+    const user = userEvent.setup();
+    const [queues] = screen.getAllByRole('table');
     const excel = within(queues!).getByRole('row', { name: /erp2\.excel/u });
-    expect(within(excel).getByText(copy.kinds.jobs)).toBeInTheDocument();
+    expect(
+      within(excel).getByText(enUS.technical.jobs.kinds.jobs),
+    ).toBeInTheDocument();
     // Waiting counts the prioritized jobs too: 3 + 1.
     expect(within(excel).getByText('4')).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('tab', { name: enUS.technical.jobs.tabSchedules }),
+    );
+    const [schedules] = await screen.findAllByRole('table');
     const sweep = within(schedules!).getByRole('row', { name: /sweep/u });
     expect(within(sweep).getByText('Every 1 minute')).toBeInTheDocument();
     expect(within(sweep).getByText(copy.schedules.failed)).toBeInTheDocument();
     expect(within(sweep).getByText('Database is locked')).toBeInTheDocument();
+    await user.click(
+      screen.getByRole('tab', { name: enUS.technical.jobs.tabWorkers }),
+    );
+    const [workers] = await screen.findAllByRole('table');
     expect(within(workers!).getAllByRole('row')).toHaveLength(3);
     expect(within(workers!).getByText('web-1:101')).toBeInTheDocument();
   });

@@ -20,6 +20,7 @@ import { ScrollTabs } from '#components/scroll-tabs';
 import { Tabs, TabsContent } from '#components/ui/tabs';
 import { cn } from 'cn';
 import { declaredTone } from '#lib/module-tone';
+import { pageTabsOf } from '#lib/page-tabs';
 import { settingsHomeRoute } from '#lib/navigation-transform';
 
 import { useRouteAccess, useRouteTrail } from '../../routing/route-context.js';
@@ -68,6 +69,10 @@ function useSettingsModuleTabs(): SettingsModuleTabsState {
  * each tab is its own URL, so refresh, bookmarks and Back keep the view, and a tab the viewer may not open is not
  * shown. A module with one view the viewer may open shows no tab bar.
  *
+ * Application change (docs/design/cai-dat-gon.md): a page may stand on its own inside a module (`ownPage`: its own name
+ * and icon, no tab bar), a module may show some of its pages only as tabs (`moduleTabs`), and a page that is a tab of a
+ * common strip (`#lib/page-tabs`) draws none of its own.
+ *
  * Application change (docs/design/visual-language.md, visual redo A2): the header shows the module's icon on a 40px
  * tile in the module's identity tone. The tone comes from `SETTINGS_MODULE_TONES` by the module's route name and the
  * icon from the module's own navigation entry, so every module page gets its tile without passing anything; a module
@@ -81,8 +86,9 @@ export function SettingsModulePage({
   icon,
   tone,
   layout = 'full',
-  tabHints,
   headerEnd,
+  ownPage = false,
+  moduleTabs,
   children,
 }: {
   /** Defaults to the module group's navigation title. */
@@ -101,16 +107,31 @@ export function SettingsModulePage({
    * measure (`@container/settings`). `full`, the default, changes nothing.
    */
   readonly layout?: 'full' | 'form';
-  /** A short muted word after a tab's name, by route name: a state worth knowing ("đến 31/10"). Form layout only. */
-  readonly tabHints?: Readonly<Record<string, string>>;
   /** Beside the header's actions, before them: the settings search. Form layout only. */
   readonly headerEnd?: ReactNode;
+  /** The page is not a view of its module: it is named and marked by its own route, and has no tab bar. */
+  readonly ownPage?: boolean;
+  /** The route names of the module's pages that are its tabs, in order; every one by default. */
+  readonly moduleTabs?: readonly string[];
   readonly children: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
-  const { module, tabs, active } = useSettingsModuleTabs();
+  const { module, tabs: pages, active } = useSettingsModuleTabs();
+  const tabs = useMemo(
+    () =>
+      ownPage
+        ? []
+        : moduleTabs
+          ? moduleTabs.flatMap(
+              (name) => pages.find((page) => page.name === name) ?? [],
+            )
+          : pages,
+    [ownPage, moduleTabs, pages],
+  );
+  const strip = active ? pageTabsOf([active.name])?.strip : undefined;
+  const inCommonStrip = Boolean(strip);
   const { loading } = useRouteAccess();
   // The strip's box: the selected tab is found inside it (ScrollTabs owns the buttons).
   const stripRef = useRef<HTMLDivElement>(null);
@@ -121,7 +142,15 @@ export function SettingsModulePage({
         defaultValue: module.navigation.title,
       })
     : undefined;
-  const heading = title ?? moduleTitle;
+  const ownTitle = active?.navigation
+    ? t(active.navigation.title, {
+        ns: active.packageName,
+        defaultValue: active.navigation.title,
+      })
+    : undefined;
+  // A page in a common strip is headed by the strip's name, whichever of its tabs it is.
+  const heading =
+    title ?? (strip ? t(strip.title) : ownPage ? ownTitle : moduleTitle);
   // The tone the module's route declares (`withTone`, `#lib/module-tone`) wins; `SETTINGS_MODULE_TONES` covers a route
   // that declares none.
   const moduleTone =
@@ -130,9 +159,12 @@ export function SettingsModulePage({
     (active ? declaredTone(active) : undefined) ??
     settingsModuleTone(module?.name, active?.name);
   const moduleIcon =
-    icon ?? module?.navigation?.icon ?? active?.navigation?.icon;
+    icon ??
+    (ownPage ? active?.navigation?.icon : module?.navigation?.icon) ??
+    active?.navigation?.icon;
   // Until the shell's permission check answers, a tab the viewer may not open could still be listed.
-  const showTabs = !loading && tabs.length > 1 && active !== undefined;
+  const showTabs =
+    !loading && !inCommonStrip && tabs.length > 1 && active !== undefined;
   // Each tab is a route, so switching remounts the page; keep keyboard focus on the selected tab.
   useEffect(() => {
     if (
@@ -192,7 +224,9 @@ export function SettingsModulePage({
       >
         {header}
         <Tabs
-          className='gap-6'
+          // With no strip of its own (a page under the common strip, or a module of one view) the content would touch the
+          // header's description.
+          className={cn('gap-6', !showTabs && !form && 'mt-4')}
           value={value}
           onValueChange={(next) => {
             const tab = tabs.find((candidate) => routeKey(candidate) === next);
@@ -209,21 +243,12 @@ export function SettingsModulePage({
                 label={heading ?? ''}
                 tabs={tabs.map((tab) => ({
                   value: routeKey(tab),
-                  label: (
-                    <>
-                      {tab.navigation
-                        ? t(tab.navigation.title, {
-                            ns: tab.packageName,
-                            defaultValue: tab.navigation.title,
-                          })
-                        : null}
-                      {form && tabHints?.[tab.name] ? (
-                        <span className='text-xs font-normal text-muted-foreground'>
-                          {tabHints[tab.name]}
-                        </span>
-                      ) : null}
-                    </>
-                  ),
+                  label: tab.navigation
+                    ? t(tab.navigation.title, {
+                        ns: tab.packageName,
+                        defaultValue: tab.navigation.title,
+                      })
+                    : null,
                 }))}
               />
             </div>

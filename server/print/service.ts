@@ -37,10 +37,15 @@ import {
   REPORT_TARGETS,
   reportTags,
   reportTarget,
+  noteData,
   treeData,
   trialData,
   tt99Data,
 } from './report-data.js';
+import {
+  noteFrameworkOf,
+  noteReportKey,
+} from '../accounting/notes/note-types.js';
 import type {
   PrintFormat,
   RenderedFile,
@@ -51,6 +56,7 @@ import {
   resolvePrintLanguage,
   type PrintLanguage,
 } from './language.js';
+import { ofOtherFramework } from '../accounting/framework.js';
 import { REGIME_SEEDS, SEED_TEMPLATES, shippedTemplate } from './seeds.js';
 import { sheetWord } from './sheet-words.js';
 import { sampleData, tagPaths, COMMON_TAGS } from './tags.js';
@@ -119,6 +125,20 @@ export interface AuthorizationFor {
   }): AuthorizationContext;
 }
 
+/**
+ * A template of the circular the company does not keep its books under: a report of it, or one of the issued documents that exist
+ * once for each circular (the Phiếu thu/chi of Circular 99 and of 133 share the document type). It is neither listed nor picked.
+ */
+function otherRegime(
+  template: TemplateView,
+  framework: 'tt99' | 'tt133',
+): boolean {
+  if (template.targetKind === 'report')
+    return ofOtherFramework(template.targetKey, framework);
+  const seed = REGIME_SEEDS[template.id.replace(/^seed-/u, '')];
+  return seed !== undefined && seed !== framework;
+}
+
 /** What a report print needs of the report engine (`ReportRunService`, `seedTt99`, the row labels of the tree). */
 export interface ReportEngine {
   compute(
@@ -135,6 +155,8 @@ export interface ReportEngine {
   ensureSeeded(framework?: 'tt99' | 'tt133'): Promise<void>;
   /** The trial balance (F01-DNN) of the screen's own engine, at level 1. */
   trialBalance?(filters: Record<string, unknown>): Promise<unknown>;
+  /** The Thuyết minh (B09) saved under this id, as the screen draws it (`NoteService.view`). */
+  noteView?(id: string): Promise<unknown>;
 }
 
 export type TemplateRow = Record<string, unknown>;
@@ -308,10 +330,11 @@ export class PrintService {
   // ----------------------------------------------------------- targets
 
   /** The document types that can have a print (every registered document, not a catalog) and the reports. */
-  targets(): {
+  async targets(): Promise<{
     documents: readonly { key: string; titleKey: string; subsystem: string }[];
     reports: readonly { key: string; titleKey: string }[];
-  } {
+  }> {
+    const framework = await this.documentFramework();
     return {
       documents: this.deps.registry
         .list()
@@ -321,7 +344,9 @@ export class PrintService {
           titleKey: type.title,
           subsystem: type.subsystem,
         })),
-      reports: REPORT_TARGETS.map(({ key, titleKey }) => ({ key, titleKey })),
+      reports: REPORT_TARGETS.filter(
+        ({ key }) => !framework || !ofOtherFramework(key, framework),
+      ).map(({ key, titleKey }) => ({ key, titleKey })),
     };
   }
 
@@ -684,7 +709,11 @@ export class PrintService {
   ): Promise<TemplateView[]> {
     const manage = await this.can(actor, 'manage');
     if (!manage) await this.require(actor, 'print');
-    return this.rows({ ...filter, activeOnly: !manage });
+    const framework = await this.documentFramework();
+    const rows = await this.rows({ ...filter, activeOnly: !manage });
+    return framework
+      ? rows.filter((template) => !otherRegime(template, framework))
+      : rows;
   }
 
   async get(actor: PrintActor, id: string): Promise<TemplateView> {
@@ -1059,7 +1088,7 @@ export class PrintService {
       );
     if (kind === 'report') {
       if (
-        (key === 'tt99.b03' || key === 'tt133.b03') &&
+        ['tt99.b03', 'tt99.b03klt', 'tt99.b03a', 'tt133.b03'].includes(key) &&
         field === 'method' &&
         ['indirect', 'direct'].includes(value)
       )
@@ -1338,104 +1367,6 @@ export class PrintService {
     };
   }
 
-  // ---------------------------------------------------------- settings
-
-  async settings(actor: PrintActor): Promise<{
-    address: string;
-    phone: string;
-    email: string;
-    company: {
-      name: string;
-      taxId: string;
-      phone: string;
-      email: string;
-      website: string;
-    };
-  }> {
-    await this.require(actor, 'manage');
-    return this.settingsNow();
-  }
-
-  private async settingsNow() {
-    const row = await this.connection()
-      .query.selectFrom('printSettings')
-      .selectAll()
-      .where('id', '=', 'main')
-      .executeTakeFirst<TemplateRow>();
-    const company: Record<string, unknown> = await readCompanyRow(
-      this.connection(),
-    ).catch(() => ({}));
-    return {
-      address: text(row?.address),
-      phone: text(row?.phone),
-      email: text(row?.email),
-      company: {
-        name: text(company.companyName),
-        taxId: text(company.taxId),
-        phone: text(company.phoneNo),
-        email: text(company.email),
-        website: text(company.website),
-      },
-    };
-  }
-
-  async updateSettings(
-    actor: PrintActor,
-    patch: { address?: string; phone?: string; email?: string },
-    receipt?: OperationReceipt,
-  ) {
-    await this.require(actor, 'manage');
-    const call = receiptCall(receipt, {
-      operation: 'print.settingsUpdate',
-      input: patch,
-    });
-    if (await replayReceipt(this.connection(), call)) return this.settingsNow();
-    const before = await this.settingsNow();
-    const next = {
-      address: (patch.address ?? before.address).trim(),
-      phone: (patch.phone ?? before.phone).trim(),
-      email: (patch.email ?? before.email).trim(),
-    };
-    if (
-      next.address.length > 500 ||
-      next.phone.length > 64 ||
-      next.email.length > 255
-    )
-      throw new PrintError('INVALID_SETTING', 'A value is too long.');
-    const fields: Record<string, { from: unknown; to: unknown }> = {};
-    for (const key of ['address', 'phone', 'email'] as const)
-      if (before[key] !== next[key])
-        fields[key] = { from: before[key], to: next[key] };
-    await this.as(actor, () =>
-      transactionUnder(this.connection(), call, async (tx) => {
-        const values = {
-          ...next,
-          updatedById: actor.userId,
-          updatedAt: new Date(),
-        };
-        const updated = await tx.query
-          .updateTable('printSettings')
-          .set(values)
-          .where('id', '=', 'main')
-          .execute();
-        if (!updated.updatedCount)
-          await tx.query
-            .insertInto('printSettings')
-            .values({ id: 'main', ...values })
-            .execute();
-        if (Object.keys(fields).length)
-          await this.deps.audit()?.record(tx, {
-            category: 'admin',
-            action: 'print.settingsUpdate',
-            objectType: 'print.settings',
-            objectId: 'main',
-            changes: { fields },
-          });
-      }),
-    );
-    return this.settingsNow();
-  }
-
   // ---------------------------------------------------------- printing
 
   /** The lines every print has: the company, the header switch, who printed and when. */
@@ -1443,20 +1374,19 @@ export class PrintService {
     actor: PrintActor,
     letterhead: boolean,
   ): Promise<Record<string, unknown>> {
-    const settings = await this.settingsNow();
     const now = new Date();
     const parts = dateParts(now);
-    const company = letterhead
-      ? {
-          name: settings.company.name,
-          taxId: settings.company.taxId,
-          address: settings.address,
-          // The print settings' own phone and email win; the company's details (company.json) are the fallback.
-          phone: settings.phone || settings.company.phone,
-          email: settings.email || settings.company.email,
-          website: settings.company.website,
-        }
-      : { name: '', taxId: '', address: '', phone: '', email: '', website: '' };
+    const record: Record<string, unknown> = letterhead
+      ? await readCompanyRow(this.connection()).catch(() => ({}))
+      : {};
+    const company = {
+      name: text(record.companyName),
+      taxId: text(record.taxId),
+      address: text(record.address),
+      phone: text(record.phoneNo),
+      email: text(record.email),
+      website: text(record.website),
+    };
     return {
       company,
       letterhead,
@@ -1476,14 +1406,7 @@ export class PrintService {
   ): TemplateView | undefined {
     const active = templates.filter(
       (template) =>
-        template.active &&
-        // An issued template of the other regime is not offered (the Phiếu thu/chi of Circular 99 and of 133 share the document type).
-        !(
-          framework &&
-          template.targetKind === 'document' &&
-          REGIME_SEEDS[template.id.replace(/^seed-/u, '')] &&
-          REGIME_SEEDS[template.id.replace(/^seed-/u, '')] !== framework
-        ),
+        template.active && !(framework && otherRegime(template, framework)),
     );
     const applies = (template: TemplateView): boolean => {
       if (!template.whenField) return true;
@@ -1798,6 +1721,21 @@ export class PrintService {
       throw new PrintError('TARGET_UNKNOWN', `No report ${request.report}.`);
     const engine = this.reportEngine();
     const title = labels.$type?.title ?? target.key;
+    if (target.kind === 'note') {
+      const id = request.filters.noteId;
+      if (typeof id !== 'string' || !engine.noteView)
+        throw new PrintError('TARGET_UNKNOWN', 'A note id is needed.');
+      const view = (await engine.noteView(id)) as Parameters<
+        typeof noteData
+      >[0];
+      // The form the note is on must be the form of the template asked for (a B09-DNN template does not print a B09-DNSN).
+      if (
+        `${noteFrameworkOf(view.note.formKey)}.${noteReportKey(view.note.formKey)}` !==
+        target.key
+      )
+        throw new PrintError('TARGET_UNKNOWN', 'The note is on another form.');
+      return { data: { ...noteData(view), typeTitle: title }, title };
+    }
     if (target.kind === 'f01') {
       if (!engine.trialBalance)
         throw new PrintError(

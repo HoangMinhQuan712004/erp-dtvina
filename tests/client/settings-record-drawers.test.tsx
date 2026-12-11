@@ -31,7 +31,6 @@ import type { OrgUnitRow } from '../../client/pages/settings/organization/model.
 import organizationRoutes from '../../client/pages/settings/organization/routes.js';
 import UnitDrawer from '../../client/pages/settings/organization/unit-drawer.js';
 import UnitEditDialog from '../../client/pages/settings/organization/unit-edit.js';
-import ProcessDefinitionPage from '../../client/pages/settings/process/definition.js';
 import processRoutes from '../../client/pages/settings/process/routes.js';
 import settingsRoutes from '../../client/pages/settings/routes.js';
 import UserDetail from '../../client/pages/settings/user-admin/profile.js';
@@ -163,13 +162,17 @@ describe('the routes of the record drawers', () => {
     expect(
       routeNamed(numberingRoutes, 'numberingSeriesDrawerEdit'),
     ).toMatchObject({ path: 'edit', presentation: { kind: 'dialog' } });
+    // A type's page is the right column of the list of types since 2026-12-12; only "Thêm bước duyệt" is a drawer over it.
     expect(routeNamed(processRoutes, 'processDefinition')).toMatchObject({
       path: ':type',
-      presentation: { kind: 'drawer' },
     });
     expect(routeNamed(processRoutes, 'processDefinition')).not.toHaveProperty(
-      'breadcrumb',
+      'presentation',
     );
+    expect(routeNamed(processRoutes, 'processStepNew')).toMatchObject({
+      path: 'steps/new',
+      presentation: { kind: 'drawer' },
+    });
     // The profile is a drawer over the page it opens from (owner, 2026-11-24, roles-page-ui.md, mục 4, "Biến thể"):
     // the Users list at the same address, Vai trò at its old person address (same id and permission) and Tổ chức.
     expect(routeNamed(settingsRoutes, 'settingsUser')).toMatchObject({
@@ -388,31 +391,6 @@ describe('a numbering pattern', () => {
     expect(
       screen.queryByRole('dialog', { name: 'HY-{YYYY}-{####}' }),
     ).toBeNull();
-  });
-});
-
-describe('a process definition', () => {
-  it('opens in a wide drawer over the list of types, its layout following the drawer', async () => {
-    await render(
-      <Routes>
-        <Route
-          path='/settings/process/definitions/:type'
-          element={<ProcessDefinitionPage />}
-        />
-      </Routes>,
-      '/settings/process/definitions/orders',
-      () => new Response(null, { status: 404 }),
-    );
-    const drawer = await screen.findByRole(
-      'dialog',
-      { name: 'Document type' },
-      LOAD,
-    );
-    expect(drawer).toHaveAttribute('data-presentation', 'drawer');
-    expect(drawer).toHaveClass('xl:max-w-6xl');
-    expect(
-      within(drawer).getByRole('button', { name: enUS.drawer.expand }),
-    ).toBeInTheDocument();
   });
 });
 

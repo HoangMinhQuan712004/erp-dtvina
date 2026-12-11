@@ -4,11 +4,13 @@ import {
   SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRegisteredRoute,
 } from '@nocobase/app-client/plugins';
+import { resolveAppRuntime } from '@nocobase/app-client/runtime';
 import { describe, expect, it } from 'vitest';
 import foundation from '@nocobase/app-plugin-foundation/client/routes';
 import settings from '../../client/pages/settings/routes.js';
 import shell from '../../client/pages/settings/shell-routes.js';
 import { createApplicationRoutes } from '../../client/routes.js';
+import appRuntime from '../../client/runtime.js';
 import {
   buildRouteNavigation,
   buildSettingsCatalog,
@@ -192,7 +194,7 @@ describe('System settings navigation', () => {
     expect(buildRouteNavigation(routes, new Set([routeKey(page)]))).toEqual([]);
   });
 
-  it('shows the Notifications module as a System card whether or not a mailer is configured', () => {
+  it('shows the Notifications module among the shared settings whether or not a mailer is configured', () => {
     const routes = resolveAppClientContributions([
       {
         packageName: app,
@@ -206,44 +208,40 @@ describe('System settings navigation', () => {
       [
         'systemSettings.account',
         [
+          // The Công ty shortcut to the company's own page.
+          ['accountingCompany', '/settings/accounting/company'],
+          ['settingsOrganization', '/settings/organization'],
           ['settingsUsers', '/settings/users'],
           ['settingsPermissions', '/settings/permissions'],
-          ['settingsOrganization', '/settings/organization'],
+        ],
+      ],
+      [
+        'systemSettings.automation',
+        [
+          ['processManagement', '/settings/process/definitions'],
+          ['numberingSettings', '/settings/numbering'],
+          ['printAdmin', '/settings/print/templates'],
+          ['notificationManagement', '/settings/notifications/types'],
+          ['excelAdmin', '/settings/excel'],
+          ['auditManagement', '/settings/audit/events'],
+          ['generalSystemSettings', '/settings/general/system'],
         ],
       ],
       [
         'systemSettings.settingsBusiness',
         [
-          ['accountingSettings', '/settings/accounting/company'],
-          // danhmuc: System, Selling, Buying and Stock Settings.
-          ['generalSettings', '/settings/general/system'],
+          ['accountingSettings', '/settings/accounting/default-accounts'],
+          ['generalBuyingSettings', '/settings/general/buying'],
+          ['generalSellingSettings', '/settings/general/selling'],
+          ['generalStockSettings', '/settings/general/stock'],
         ],
       ],
-      // Template 2.0.0-beta.11 categories: what runs by itself, messages, data and the system's own configuration.
       [
-        'systemSettings.automation',
-        // Application change: Quy trình (docs/design/process.md).
-        [['processManagement', '/settings/process/definitions']],
-      ],
-      [
-        'systemSettings.messages',
-        // Application change: Thông báo opens on its first tab (docs/design/notification-settings.md).
-        [['notificationManagement', '/settings/notifications/types']],
-      ],
-      [
-        'systemSettings.data',
-        [['databaseExplorer', '/settings/database-explorer']],
-      ],
-      [
-        'systemSettings.system',
+        'systemSettings.other',
         [
-          ['auditManagement', '/settings/audit/events'],
-          // Application change: Document numbering (docs/design/numbering.md).
-          ['numberingSettings', '/settings/numbering'],
-          // Application change: Excel (.agents/rules/import-export.md).
-          ['excelAdmin', '/settings/excel'],
-          ['printAdmin', '/settings/print/templates'],
           ['backgroundJobs', '/settings/background-jobs'],
+          ['databaseExplorer', '/settings/database-explorer'],
+          ['systemStatus', '/settings/system-status'],
         ],
       ],
     ]);
@@ -253,16 +251,17 @@ describe('System settings navigation', () => {
       // viewer may open (`organizeNavigation`).
     ).toEqual([
       'home',
-      'sales',
-      'stock',
       'accounting',
       'purchasing',
+      'sales',
+      'stock',
+      'fixedAssetsHome',
       'settingsHome',
     ]);
   });
 });
 
-it('places database browsing in System and hides its card when access is denied', () => {
+it('places database browsing among the technical pages and hides its card when access is denied', () => {
   const routes = resolveAppClientContributions([
     {
       packageName: app,
@@ -277,67 +276,118 @@ it('places database browsing in System and hides its card when access is denied'
     resource: { type: 'page', id: 'database-explorer' },
     action: 'access',
   });
-  // Users and Permission management are registered by this application (client/routes.ts).
-  const account = [
-    'systemSettings.account',
+  const technical = (denied?: Set<string>) =>
+    catalog(routes, denied).find(([name]) => name === 'systemSettings.other');
+  expect(technical()).toEqual([
+    'systemSettings.other',
     [
-      ['settingsUsers', '/settings/users'],
-      ['settingsPermissions', '/settings/permissions'],
-      // Application change: Organisation joins accounts and permissions (docs/design/organization.md).
-      ['settingsOrganization', '/settings/organization'],
+      ['backgroundJobs', '/settings/background-jobs'],
+      ['databaseExplorer', '/settings/database-explorer'],
+      ['systemStatus', '/settings/system-status'],
     ],
-  ];
-  // Application change: the Audit module sits in System too (docs/design/audit.md).
-  const audit = ['auditManagement', '/settings/audit/events'];
-  // Application change: Document numbering sits in System (docs/design/numbering.md).
-  const numbering = ['numberingSettings', '/settings/numbering'];
-  // Application change: Quy trình (docs/design/process.md) and Excel (.agents/rules/import-export.md) sit in System.
-  const processModule = ['processManagement', '/settings/process/definitions'];
-  // Application change: Thông báo (docs/design/notification-settings.md), registered without any configuration.
-  const notifications = [
-    'notificationManagement',
-    '/settings/notifications/types',
-  ];
-  const excel = ['excelAdmin', '/settings/excel'];
-  const backgroundJobs = ['backgroundJobs', '/settings/background-jobs'];
-  const accounting = [
-    'systemSettings.settingsBusiness',
-    [
-      ['accountingSettings', '/settings/accounting/company'],
-      // danhmuc: System, Selling, Buying and Stock Settings.
-      ['generalSettings', '/settings/general/system'],
-    ],
-  ];
-  // Application change: Quy trình (docs/design/process.md) sits in automation, Thông báo
-  // (docs/design/notification-settings.md, registered without any configuration) in messages.
-  const processCategory = ['systemSettings.automation', [processModule]];
-  const messages = ['systemSettings.messages', [notifications]];
-  const system = [
-    'systemSettings.system',
-    [
-      audit,
-      numbering,
-      excel,
-      ['printAdmin', '/settings/print/templates'],
-      backgroundJobs,
-    ],
-  ];
-  expect(catalog(routes)).toEqual([
-    account,
-    accounting,
-    processCategory,
-    messages,
-    [
-      'systemSettings.data',
-      [['databaseExplorer', '/settings/database-explorer']],
-    ],
-    system,
   ]);
-  expect(catalog(routes, new Set([routeKey(page)]))).toEqual([
-    account,
-    accounting,
-    processCategory,
-    messages,
-    system,
+  expect(technical(new Set([routeKey(page)]))).toEqual([
+    'systemSettings.other',
+    [
+      ['backgroundJobs', '/settings/background-jobs'],
+      ['systemStatus', '/settings/system-status'],
+    ],
   ]);
+});
+
+// docs/design/quy-hoach-erp.md, L6: the application with every registered plugin.
+describe('the four groups of System settings', () => {
+  it('files every page in one of four groups, in order, with no group of one', async () => {
+    const runtime = await resolveAppRuntime(appRuntime);
+    expect(
+      buildSettingsCatalog(runtime.routes, new Set()).map((category) => [
+        category.route.name,
+        category.modules.map((module) => module.route.name),
+      ]),
+    ).toEqual([
+      [
+        'systemSettings.account',
+        [
+          'accountingCompany',
+          'settingsOrganization',
+          'settingsUsers',
+          'settingsPermissions',
+        ],
+      ],
+      [
+        'systemSettings.automation',
+        [
+          'processManagement',
+          'schedules',
+          'numberingSettings',
+          'printAdmin',
+          'notificationManagement',
+          'excelAdmin',
+          'auditManagement',
+          'generalSystemSettings',
+        ],
+      ],
+      [
+        'systemSettings.settingsBusiness',
+        [
+          'accountingSettings',
+          'generalBuyingSettings',
+          'generalSellingSettings',
+          'generalStockSettings',
+        ],
+      ],
+      [
+        'systemSettings.other',
+        [
+          'agents',
+          'models',
+          'runtimes',
+          'skills',
+          'usage',
+          'authenticationSettings',
+          'apiKeysSystem',
+          'backgroundJobs',
+          'fileStorage',
+          'databaseExplorer',
+          'plugins',
+          'systemStatus',
+        ],
+      ],
+    ]);
+  });
+
+  it('keeps the address and the permission of every page that moved', async () => {
+    const { routes } = await resolveAppRuntime(appRuntime);
+    const settings = {
+      resource: { type: 'settings', id: 'accounting.settings' },
+      action: 'read',
+    };
+    for (const group of ['system', 'selling', 'buying', 'stock']) {
+      const name = `general${group[0]!.toUpperCase()}${group.slice(1)}Settings`;
+      const route = find(routes, name);
+      expect([route.id, route.path, route.authz]).toEqual([
+        `erp2:${name}`,
+        `/settings/general/${group}`,
+        settings,
+      ]);
+    }
+    expect(find(routes, 'authenticationSettings').id).toBe(
+      '@nocobase/app-plugin-authentication:authenticationSettings',
+    );
+    expect(find(routes, 'plugins').path).toBe('/settings/plugins');
+  });
+
+  it('still shows the company to a viewer of the accounting settings alone', async () => {
+    const { routes } = await resolveAppRuntime(appRuntime);
+    const denied = new Set(
+      ['settingsOrganization', 'settingsUsers', 'settingsPermissions'].map(
+        (name) => routeKey(find(routes, name)),
+      ),
+    );
+    const company = buildSettingsCatalog(routes, denied)[0]!;
+    expect(company.route.name).toBe('systemSettings.account');
+    expect(company.modules.map((module) => module.target.path)).toEqual([
+      '/settings/accounting/company',
+    ]);
+  });
 });

@@ -1,16 +1,23 @@
 import { badgeCount, type AppClientBadge } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import {
   createContext,
+  Fragment,
+  memo,
   useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactElement,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { Link } from 'react-router';
 
+import { ModuleFlyout } from '#components/module-flyout';
 import {
   Collapsible,
   CollapsibleContent,
@@ -36,6 +43,12 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from '#components/ui/sidebar';
+import {
+  GROUP_ROW_CELLS,
+  useModuleFlyout,
+  type FlyoutCellHandlers,
+} from '#hooks/use-module-flyout';
+import { linkState } from '#lib/subsystem';
 
 import {
   routeKey,
@@ -59,13 +72,16 @@ export type NavigationBadge =
 /** Counts keyed by the route name of the entry they stand beside. */
 export type NavigationBadges = Readonly<Record<string, NavigationBadge>>;
 
-const NavigationBadgesContext = createContext<NavigationBadges>({});
+/** One object for "no counts", so the context below it does not change on every draw of the menu. */
+const NO_BADGES: NavigationBadges = {};
+
+const NavigationBadgesContext = createContext<NavigationBadges>(NO_BADGES);
 
 /**
  * True inside a menu that is drawn open whatever the sidebar's state says: the tablet's module drawer. The sidebar provider
- * reports `collapsed` there (the rail is in icon mode while the drawer is a sheet), and from 768px `isMobile` is false, so the
- * drawer drew each group as the icon mode's hover popover: nothing to fold, so a folded group was never remembered
- * (U11-P1: Kế toán at 1024 and 768). Application change: the drawer wraps its menu in `ExpandedNavigation`.
+ * reports `collapsed` there (the rail is in icon mode while the drawer is a sheet), and from 768px `isMobile` is false, so
+ * without this the drawer drew its rows as the icon mode does, with hover tooltips, dots and popovers (U11-P1).
+ * Application change: the drawer wraps its menu in `ExpandedNavigation`.
  */
 const ExpandedNavigationContext = createContext(false);
 export function ExpandedNavigation({
@@ -79,6 +95,16 @@ export function ExpandedNavigation({
     </ExpandedNavigationContext.Provider>
   );
 }
+
+/**
+ * What a group's row (`panel`) does: under a mouse it opens a panel beside the column; in the tablet's drawer and the
+ * phone's sheet, where nothing hovers, the menu slides over to the group's list (`drill`).
+ */
+const GroupRowsContext = createContext<{
+  readonly cellProps: ((key: string) => FlyoutCellHandlers) | undefined;
+  readonly openKey: string | undefined;
+  readonly drill: (key: string) => void;
+}>({ cellProps: undefined, openKey: undefined, drill: () => {} });
 
 const noBadge = (): AppClientBadge | undefined => undefined;
 
@@ -112,9 +138,11 @@ function useNavigationBadge(item: RouteNavigationItem): {
 }
 
 /**
- * A permission-filtered route tree as the sidebar's menu, drawn with shadcn's Sidebar primitives. A top-level group
- * with no page of its own is a section: a sidebar group under a small heading, its entries always shown. Nested groups
- * and parents with a page are collapsible sub-menus. In the desktop icon mode the labels and headings hide, every entry
+ * A permission-filtered route tree as the sidebar's menu, drawn with shadcn's Sidebar primitives. A `panel` group
+ * (every group of a subsystem's column and of System settings') is one row that opens its pages beside the column,
+ * or in the drawer and the phone's sheet slides over to them (owner, 2026-12-11: no folds, and not every page listed).
+ * Any other top-level group with no page of its own is a section: a sidebar group under a small heading, its entries
+ * always shown. Nested groups and parents with a page are collapsible sub-menus. In the desktop icon mode the labels and headings hide, every entry
  * carries its label as a tooltip, and an entry with children opens them in a popover.
  */
 export function NavigationMenu({
@@ -122,10 +150,16 @@ export function NavigationMenu({
   label,
   selectedKey,
   sections = true,
-  badges = {},
+  badges = NO_BADGES,
+  title,
+  lead,
 }: {
   readonly items: readonly RouteNavigationItem[];
   readonly label: string;
+  /** Above the first row, and gone while a group's list is open. */
+  readonly lead?: ReactNode;
+  /** The module's name, on the button that leads back from a group's list; `label` by default. */
+  readonly title?: string;
   readonly selectedKey: string | undefined;
   /** `false` draws top-level groups as collapsible sub-menus too. */
   readonly sections?: boolean;
@@ -138,6 +172,7 @@ export function NavigationMenu({
   // A group already divided into `section`s by the navigation stays one collapsible entry over them.
   const isSection = (item: RouteNavigationItem): boolean =>
     sections &&
+    !item.panel &&
     item.children.length > 0 &&
     !item.route.componentLoader &&
     !item.children.some((child) => child.section);
@@ -149,42 +184,259 @@ export function NavigationMenu({
     else if (Array.isArray(last) && !item.startGroup) last.push(item);
     else runs.push([item]);
   }
+  const { isMobile } = useSidebar();
+  const drills = useContext(ExpandedNavigationContext) || isMobile;
+  const flyout = useModuleFlyout(undefined, GROUP_ROW_CELLS);
+  const [drilled, setDrilled] = useState<string>();
+  const panels = new Map(
+    items
+      .filter((item) => item.panel)
+      .map((item) => [routeKey(item.route), item] as const),
+  );
+  const inside = drills && drilled ? panels.get(drilled) : undefined;
+  const ref = useSelectedInView(selectedKey, countEntries(items), inside);
+  useDrillFocus(ref, inside ? drilled : undefined);
+  // Stable while no panel opens or closes; the rows are memoized, so opening one redraws the group rows alone
+  // (.agents/rules/performance.md, browser item 13).
+  const cellProps = drills ? undefined : flyout.cellProps;
+  const openKey = flyout.open?.key;
+  const groupRows = useMemo(
+    () => ({ cellProps, openKey, drill: setDrilled }),
+    [cellProps, openKey],
+  );
   return (
     <NavigationBadgesContext value={badges}>
-      <nav aria-label={label}>
-        {runs.map((run) =>
-          Array.isArray(run) ? (
-            <SidebarGroup key={routeKey(run[0].route)}>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {run.map((item) => (
-                    <NavigationItem
-                      key={routeKey(item.route)}
-                      item={item}
-                      selectedKey={selectedKey}
-                    />
-                  ))}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
+      <GroupRowsContext value={groupRows}>
+        <nav ref={ref} aria-label={label}>
+          {inside ? (
+            // The one motion of the menu: the group's list comes in from the side it was opened to.
+            <div
+              key={drilled}
+              data-slot='navigation-drill'
+              className='animate-in duration-150 slide-in-from-right-8 motion-reduce:animate-none'
+            >
+              <DrillBack
+                title={title ?? label}
+                onBack={() => setDrilled(undefined)}
+              />
+              <NavigationGroup item={inside} selectedKey={selectedKey} />
+            </div>
           ) : (
-            <NavigationGroup
-              key={routeKey(run.route)}
-              item={run}
-              selectedKey={selectedKey}
-            />
-          ),
-        )}
-      </nav>
+            [
+              lead ? <Fragment key='lead'>{lead}</Fragment> : null,
+              ...runs.map((run, index) =>
+                Array.isArray(run) ? (
+                  <SidebarGroup
+                    key={routeKey(run[0].route)}
+                    // A row on its own after a headed group (a group with one page the viewer may open) is set apart by
+                    // a line, so it does not read as part of that group; so are the group rows from the pages above.
+                    className={
+                      index > 0 &&
+                      (!Array.isArray(runs[index - 1]) ||
+                        run[0].panel ||
+                        run[0].startGroup)
+                        ? 'border-t border-sidebar-border pt-2!'
+                        : undefined
+                    }
+                  >
+                    <SidebarGroupContent>
+                      <SidebarMenu>
+                        {run.map((item) => (
+                          <NavigationItem
+                            key={routeKey(item.route)}
+                            item={item}
+                            selectedKey={selectedKey}
+                          />
+                        ))}
+                      </SidebarMenu>
+                    </SidebarGroupContent>
+                  </SidebarGroup>
+                ) : (
+                  <NavigationGroup
+                    key={routeKey(run.route)}
+                    item={run}
+                    selectedKey={selectedKey}
+                  />
+                ),
+              ),
+            ]
+          )}
+        </nav>
+        {/* Keyed by row, so the panel prepared hidden is the one that shows. */}
+        {drills
+          ? null
+          : [flyout.open, flyout.prepared].map((place) => {
+              const group = place ? panels.get(place.key) : undefined;
+              return place && group ? (
+                <ModuleFlyout
+                  key={place.key}
+                  flyout={flyout}
+                  anchor={place.anchor}
+                  shown={place === flyout.open}
+                  item={group}
+                  groups={group.children}
+                  selectedKey={selectedKey}
+                  single
+                />
+              ) : null;
+            })}
+      </GroupRowsContext>
     </NavigationBadgesContext>
   );
+}
+
+/** A group's row, told only what concerns it, so opening a panel redraws one row. */
+function GroupRow({
+  item,
+  selectedKey,
+}: {
+  readonly item: RouteNavigationItem;
+  readonly selectedKey: string | undefined;
+}): ReactElement {
+  const { cellProps, openKey, drill } = useContext(GroupRowsContext);
+  return (
+    <GroupRowButton
+      item={item}
+      selectedKey={selectedKey}
+      cellProps={cellProps}
+      expanded={openKey === routeKey(item.route)}
+      drill={drill}
+    />
+  );
+}
+
+/** One row for a group: its icon, its name and a chevron; marked while it holds the page on screen. */
+const GroupRowButton = memo(function GroupRowButton({
+  item,
+  selectedKey,
+  cellProps,
+  expanded,
+  drill,
+}: {
+  readonly item: RouteNavigationItem;
+  readonly selectedKey: string | undefined;
+  readonly cellProps: ((key: string) => FlyoutCellHandlers) | undefined;
+  readonly expanded: boolean;
+  readonly drill: (key: string) => void;
+}): ReactElement {
+  const label = useItemLabel(item);
+  const Icon = item.route.navigation?.icon;
+  const key = routeKey(item.route);
+  const active = containsSelection(item, selectedKey);
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        type='button'
+        isActive={active}
+        aria-current={active ? 'true' : undefined}
+        data-group-row={key}
+        {...(cellProps
+          ? { ...cellProps(key), 'aria-expanded': expanded }
+          : { onClick: () => drill(key) })}
+        className={`${SELECTED} aria-expanded:bg-sidebar-accent data-active:aria-expanded:bg-sidebar-primary`}
+      >
+        {Icon ? <Icon /> : null}
+        <span>{label}</span>
+        <ChevronRight aria-hidden className='ml-auto opacity-60' />
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+});
+
+/** The way back from a group's list to the column: "‹ Kế toán". */
+function DrillBack({
+  title,
+  onBack,
+}: {
+  readonly title: string;
+  readonly onBack: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    // Stays on top while the list scrolls under it.
+    <SidebarGroup className='sticky top-0 z-10 border-b border-sidebar-border bg-sidebar before:absolute before:inset-x-0 before:bottom-full before:h-1 before:bg-sidebar'>
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <SidebarMenuButton
+            type='button'
+            data-drill-back
+            aria-label={t('moduleMap.backTo', { module: title })}
+            onClick={onBack}
+          >
+            <ChevronLeft aria-hidden />
+            <span>{title}</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      </SidebarMenu>
+    </SidebarGroup>
+  );
+}
+
+/** Focus follows the slide: to the way back, and returning, to the row that was left. */
+function useDrillFocus(
+  ref: RefObject<HTMLElement | null>,
+  drilled: string | undefined,
+): void {
+  const before = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const left = before.current;
+    before.current = drilled;
+    if (drilled)
+      // Without scrolling: the list may already be at the page on screen (`useSelectedInView`).
+      ref.current
+        ?.querySelector<HTMLElement>('[data-drill-back]')
+        ?.focus({ preventScroll: true });
+    else if (left)
+      Array.from(
+        ref.current?.querySelectorAll<HTMLElement>('[data-group-row]') ?? [],
+      )
+        .find((row) => row.dataset.groupRow === left)
+        ?.focus();
+  }, [drilled, ref]);
+}
+
+const countEntries = (items: readonly RouteNavigationItem[]): number =>
+  items.reduce((sum, item) => sum + 1 + countEntries(item.children), 0);
+
+/**
+ * A long column scrolls inside itself, so the page on screen's row is brought into view when the menu appears and when
+ * the page changes (owner, 2026-12-11). Only the column scrolls, and only when the row is outside it: a row the person
+ * just clicked stays where it is. `entries` re-runs it when rows arrive late (permissions, the accounting regime),
+ * `list` when the menu slides to a group's list or back, which starts at its top.
+ */
+function useSelectedInView(
+  selectedKey: string | undefined,
+  entries: number,
+  list: RouteNavigationItem | undefined,
+) {
+  const ref = useRef<HTMLElement>(null);
+  const listKey = list ? routeKey(list.route) : '';
+  const shown = useRef(listKey);
+  useLayoutEffect(() => {
+    const column = ref.current?.closest('[data-slot="sidebar-content"]');
+    if (!column) return;
+    if (shown.current !== listKey) {
+      shown.current = listKey;
+      column.scrollTop = 0;
+    }
+    // The page's own row, or the row of the group that holds it.
+    const row = ref.current?.querySelector(
+      '[aria-current="page"], [aria-current="true"]',
+    );
+    if (!row) return;
+    const at = row.getBoundingClientRect();
+    const view = column.getBoundingClientRect();
+    if (at.top < view.top || at.bottom > view.bottom)
+      column.scrollTop += at.top - view.top - (view.height - at.height) / 2;
+  }, [selectedKey, entries, listKey]);
+  return ref;
 }
 
 /**
  * A top-level group with no page of its own, as a sidebar group under a heading, its entries always shown. A section
  * the navigation marks deeper in the tree (`section`) is a `NavigationSection` inside its menu instead.
  */
-function NavigationGroup({
+const NavigationGroup = memo(function NavigationGroup({
   item,
   selectedKey,
 }: {
@@ -198,17 +450,16 @@ function NavigationGroup({
       <SidebarGroupContent>
         <SidebarMenu>
           {item.children.map((child) => (
-            <NavigationItem
-              key={routeKey(child.route)}
-              item={child}
-              selectedKey={selectedKey}
-            />
+            <Fragment key={routeKey(child.route)}>
+              <SubHeading item={child} />
+              <NavigationItem item={child} selectedKey={selectedKey} />
+            </Fragment>
           ))}
         </SidebarMenu>
       </SidebarGroupContent>
     </SidebarGroup>
   );
-}
+});
 
 /** Navigation sections are labels with direct links, rather than another collapsible menu level. */
 function NavigationSection({
@@ -270,7 +521,7 @@ interface ItemProps {
 }
 
 /** One top-level entry of a menu: a link, a collapsible sub-menu, or in the icon mode a popover of its children. */
-function NavigationItem({
+const NavigationItem = memo(function NavigationItem({
   item,
   selectedKey,
   inPopover = false,
@@ -282,7 +533,6 @@ function NavigationItem({
     state === 'collapsed' && !isMobile && !inPopover && !expandedMenu;
   const closeSheet = useCloseOnNavigate();
   const navigate = onNavigate ?? closeSheet;
-  const { t } = useTranslation();
   const label = useItemLabel(item);
   const Icon = item.route.navigation?.icon;
   const isSelected = routeKey(item.route) === selectedKey;
@@ -299,9 +549,10 @@ function NavigationItem({
         <span className='tabular-nums'>{badge.text}</span>
       </span>
     ) : null;
-  const tooltip = inPopover
-    ? undefined
-    : { children: label, role: 'tooltip', sideOffset: 8 };
+  // Only the icon mode shows a tooltip; a column lists dozens of rows, so the others mount none.
+  const tooltip = iconMode
+    ? { children: label, role: 'tooltip', sideOffset: 8 }
+    : undefined;
 
   if (item.section)
     return (
@@ -312,6 +563,8 @@ function NavigationItem({
         inPopover={inPopover}
       />
     );
+
+  if (item.panel) return <GroupRow item={item} selectedKey={selectedKey} />;
 
   if (children.length > 0 && iconMode)
     return (
@@ -331,6 +584,7 @@ function NavigationItem({
   const link = item.route.componentLoader ? (
     <Link
       to={item.route.path}
+      state={linkState(item)}
       onClick={navigate}
       aria-current={isSelected ? 'page' : undefined}
     />
@@ -402,16 +656,7 @@ function NavigationItem({
         <SidebarMenuButton render={<CollapsibleTrigger />} tooltip={tooltip}>
           {Icon ? <Icon /> : null}
           <span>{label}</span>
-          {/* A closed module group says what is inside (docs/design/accounting-ui.md, "Làm lại 4", "Thanh bên"). The count
-              and the chevron are direct children of the button, as the chevron alone was, so the button keeps one row. */}
-          {!disclosure.expanded && item.collapsedByDefault !== undefined ? (
-            <span className='ml-auto shrink-0 text-sm leading-5 text-sidebar-foreground/60'>
-              {t('catalogList.groups.count', { count: children.length })}
-            </span>
-          ) : null}
-          <ChevronRight
-            className={`transition-transform group-data-panel-open/menu-button:rotate-90 ${!disclosure.expanded && item.collapsedByDefault !== undefined ? '' : 'ml-auto'}`}
-          />
+          <ChevronRight className='ml-auto transition-transform group-data-panel-open/menu-button:rotate-90' />
         </SidebarMenuButton>
       )}
       <CollapsibleContent>
@@ -427,6 +672,24 @@ function NavigationItem({
         </SidebarMenuSub>
       </CollapsibleContent>
     </Collapsible>
+  );
+});
+
+/** The caption above a row inside a group ("Danh mục", "Cuối kỳ"), drawn as the module flyout draws it. */
+function SubHeading({
+  item,
+}: {
+  readonly item: RouteNavigationItem;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  if (!item.heading) return null;
+  return (
+    <li
+      data-slot='navigation-heading'
+      className='px-2 pt-2 pb-0.5 text-xs leading-4 text-muted-foreground'
+    >
+      {t(item.heading)}
+    </li>
   );
 }
 
@@ -537,7 +800,6 @@ function NavigationSubItem({
   selectedKey,
   onNavigate,
 }: ItemProps): ReactElement | null {
-  const { t } = useTranslation();
   const label = useItemLabel(item);
   const Icon = item.route.navigation?.icon;
   const isSelected = routeKey(item.route) === selectedKey;
@@ -557,6 +819,7 @@ function NavigationSubItem({
   const link = item.route.componentLoader ? (
     <Link
       to={item.route.path}
+      state={linkState(item)}
       onClick={onNavigate}
       aria-current={isSelected ? 'page' : undefined}
     />
@@ -620,14 +883,7 @@ function NavigationSubItem({
         <SidebarMenuSubButton render={<CollapsibleTrigger />}>
           {Icon ? <Icon /> : null}
           <span>{label}</span>
-          {!disclosure.expanded && item.collapsedByDefault !== undefined ? (
-            <span className='ml-auto shrink-0 text-sm leading-5 text-sidebar-foreground/60'>
-              {t('catalogList.groups.count', { count: children.length })}
-            </span>
-          ) : null}
-          <ChevronRight
-            className={`transition-transform in-data-panel-open:rotate-90 ${!disclosure.expanded && item.collapsedByDefault !== undefined ? '' : 'ml-auto'}`}
-          />
+          <ChevronRight className='ml-auto transition-transform in-data-panel-open:rotate-90' />
         </SidebarMenuSubButton>
       )}
       <CollapsibleContent>
@@ -655,15 +911,9 @@ function useDisclosure(
   selectedKey: string | undefined,
 ): { expanded: boolean; setExpanded: (expanded: boolean) => void } {
   const selected = containsSelection(item, selectedKey);
-  // A module group that starts closed keeps what the person chose across a reload (R4-4), under the group's own route key.
-  const remembered = item.collapsedByDefault !== undefined;
-  const id = routeKey(item.route);
   const [disclosure, setDisclosure] = useState(() => ({
     key: selectedKey,
-    expanded:
-      selected ||
-      ((remembered ? readGroupState(id) : undefined) ??
-        item.collapsedByDefault === false),
+    expanded: selected,
   }));
   if (disclosure.key !== selectedKey)
     setDisclosure({
@@ -672,39 +922,8 @@ function useDisclosure(
     });
   return {
     expanded: disclosure.expanded,
-    setExpanded: (expanded) => {
-      setDisclosure({ key: selectedKey, expanded });
-      if (remembered) writeGroupState(id, expanded);
-    },
+    setExpanded: (expanded) => setDisclosure({ key: selectedKey, expanded }),
   };
-}
-
-const GROUP_STATE_KEY = 'erp2.navigation.groups';
-
-/** Which groups the person opened or closed, by route key; storage can be absent or full, so every touch is guarded. */
-function readGroupState(id: string): boolean | undefined {
-  try {
-    const stored = JSON.parse(
-      window.localStorage.getItem(GROUP_STATE_KEY) ?? '{}',
-    ) as Record<string, unknown>;
-    return typeof stored[id] === 'boolean' ? stored[id] : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-function writeGroupState(id: string, expanded: boolean): void {
-  try {
-    const stored = JSON.parse(
-      window.localStorage.getItem(GROUP_STATE_KEY) ?? '{}',
-    ) as Record<string, unknown>;
-    window.localStorage.setItem(
-      GROUP_STATE_KEY,
-      JSON.stringify({ ...stored, [id]: expanded }),
-    );
-  } catch {
-    // Nothing to remember it with: the group is closed again after a reload, as before.
-  }
 }
 
 function containsSelection(
@@ -770,6 +989,7 @@ function NavigationPopover({
               page ? (
                 <Link
                   to={item.route.path}
+                  state={linkState(item)}
                   aria-current={
                     routeKey(item.route) === selectedKey ? 'page' : undefined
                   }

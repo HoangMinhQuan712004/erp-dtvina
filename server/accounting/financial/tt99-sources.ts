@@ -178,6 +178,26 @@ async function partySplit(
   );
 }
 
+/** The customers and suppliers marked "Bên liên quan", as the `party_type\0party` keys of the payment ledger. */
+export async function relatedParties(
+  env: RunEnv,
+): Promise<ReadonlySet<string>> {
+  return env.once('relatedParties', async () => {
+    env.statements += 1;
+    const keys = new Set<string>();
+    for (const [table, type] of [
+      ['customers', 'customer'],
+      ['suppliers', 'supplier'],
+    ] as const) {
+      const rows = await rowsOf(
+        env.ctx.knex(table).select('id').where('related_party', true),
+      );
+      for (const row of rows) keys.add(`${type}\u0000${str(row.id)}`);
+    }
+    return keys;
+  });
+}
+
 /** 6.5.1 `tt99.partyBalance`. */
 const partyBalanceSchema = z.object({
   categories: categoryList,
@@ -185,6 +205,8 @@ const partyBalanceSchema = z.object({
   term: z.enum(['short', 'long', 'all']).default('all'),
   /** "hoặc trong một chu kỳ kinh doanh thông thường": the limit is the longer of a year and the company's normal operating cycle. */
   cycle: z.boolean().default(false),
+  /** Only the parties marked (true) or not marked (false) "Bên liên quan" on their customer or supplier record; absent = all. */
+  related: z.boolean().optional(),
 });
 export const partyBalance: CustomSource<z.infer<typeof partyBalanceSchema>> = {
   name: 'tt99.partyBalance',
@@ -198,9 +220,12 @@ export const partyBalance: CustomSource<z.infer<typeof partyBalanceSchema>> = {
       const asAt = column.to;
       const limit = await limitOf(env, asAt, params.cycle);
       const parties = await partySplit(env, accounts, asAt, wanted, limit);
+      const related =
+        params.related === undefined ? null : await relatedParties(env);
       let total = 0;
       const details: SourceDetail[] = [];
       for (const [key, party] of parties) {
+        if (related && related.has(key) !== params.related) continue;
         const part =
           params.term === 'all'
             ? party.balance
@@ -1272,6 +1297,8 @@ async function offsetFlows(
 const cashDirectSchema = z.object({
   indicator: z.string().regex(/^(\d{2}|unclassified)$/),
   framework: frameworkParam,
+  /** The indirect method's "other" receipts and payments: only the money no earlier line of that method already counts. */
+  indirect: z.boolean().optional(),
 });
 export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
   name: 'tt99.cashDirect',
@@ -1455,7 +1482,26 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
             // has no "Chưa phân loại" line, so nothing is left outside it and code 70 stays equal to the cash on the balance sheet.
             return direction === 'in' ? '06' : '07';
           };
-          const own: { indicator: string | null; amount: number }[] = [];
+          const own: {
+            indicator: string | null;
+            amount: number;
+            covered: boolean;
+          }[] = [];
+          const covered = (a: AccountNode): boolean =>
+            a.rootType === 'income' ||
+            a.rootType === 'expense' ||
+            (profile.indirectCovered.categories.includes(catCode(a) ?? '') &&
+              !profile.indirectCovered.except.some((n) =>
+                a.number?.startsWith(n),
+              ));
+          const add = (indicator: string, amount: number, over: boolean) => {
+            totals.set(indicator, (totals.get(indicator) ?? 0) + amount);
+            if (!over)
+              totals.set(
+                `${indicator}:beyond`,
+                (totals.get(`${indicator}:beyond`) ?? 0) + amount,
+              );
+          };
           const follow: number[] = [];
           for (const c of counter) {
             const amount = s * c.net;
@@ -1476,6 +1522,7 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
               own.push({
                 indicator: indicatorOf(c.account, c.investing),
                 amount,
+                covered: covered(c.account),
               });
           }
           let followTotal = follow.reduce((a, b) => a + b, 0);
@@ -1486,6 +1533,7 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
                 own.push({
                   indicator: indicatorOf(c.account),
                   amount: s * c.net,
+                  covered: covered(c.account),
                 });
             followTotal = 0;
           }
@@ -1503,11 +1551,7 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
                 label: id.split('\u0000')[0],
                 amount: env.round(s * o.amount),
               });
-            } else
-              totals.set(
-                o.indicator,
-                (totals.get(o.indicator) ?? 0) + o.amount,
-              );
+            } else add(o.indicator, o.amount, o.covered);
           }
           if (followTotal) {
             if (base > 0) {
@@ -1518,10 +1562,7 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
                     ? left
                     : env.round((followTotal * Math.abs(o.amount)) / base);
                 left -= part;
-                totals.set(
-                  o.indicator!,
-                  (totals.get(o.indicator!) ?? 0) + part,
-                );
+                add(o.indicator!, part, o.covered);
               });
             } else {
               perColumn[column.key].unclassifiedTotal += s * followTotal;
@@ -1556,7 +1597,11 @@ export const cashDirect: CustomSource<z.infer<typeof cashDirectSchema>> = {
         };
       else
         out[column.key] = {
-          value: env.round(one.totals.get(params.indicator) ?? 0),
+          value: env.round(
+            one.totals.get(
+              params.indirect ? `${params.indicator}:beyond` : params.indicator,
+            ) ?? 0,
+          ),
         };
     }
     return out;

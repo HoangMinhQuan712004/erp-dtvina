@@ -1,3 +1,4 @@
+import { TagsIcon } from 'lucide-react';
 import { copyText } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMemo, useState, type ReactElement } from 'react';
@@ -60,7 +61,8 @@ export default function PrintTagsPage(): ReactElement {
   };
   return (
     <SettingsModulePage
-      title={t('print.admin.title')}
+      title={t('chungTu.printTitles.tags')}
+      icon={TagsIcon}
       description={t('print.admin.tagsDescription')}
     >
       <div className='mb-3 flex flex-wrap items-center gap-3'>

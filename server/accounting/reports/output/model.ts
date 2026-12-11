@@ -6,7 +6,10 @@
  * A date is the day text `YYYY-MM-DD` in a `date` column and is written as a date (a date cell in Excel, `dd/MM/yyyy` in
  * CSV and PDF); nothing writes the ISO text. A name is the readable name, never an id.
  */
-import type { LetterHeadParts } from '../../../print/letter-head.js';
+import type {
+  LetterHeadPart,
+  LetterHeadParts,
+} from '../../../print/letter-head.js';
 
 export type ColumnType = 'text' | 'money' | 'number' | 'percent' | 'date';
 
@@ -49,6 +52,8 @@ export interface OutSource {
   readonly period?: string;
   /** The letter head a printed report carries (company `default_letter_head_report`); a print reads it, a file does not. */
   readonly letterHead?: LetterHeadParts;
+  /** The company's logo, at the top of a print or an Excel file whose letter head has no picture of its own. */
+  readonly logo?: LetterHeadPart;
 }
 
 export interface OutFilter {

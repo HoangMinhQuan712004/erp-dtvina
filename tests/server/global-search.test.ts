@@ -224,8 +224,27 @@ test('searches every viewable type with its scope, offers the exact number, and 
     groups: [],
   });
 
-  // A slow type: reported, the others still answer.
   const service = app.container.resolve(globalSearchToken);
+  // Only the types that hold the words are read at all (one statement finds them), not every type there is.
+  const reads: string[] = [];
+  service.slow = async (type) => {
+    reads.push(type);
+  };
+  try {
+    await search(as.lan!, 'giao hang');
+    // A, X and whichever of the application's seeded catalogs hold the words: a handful, not all of them.
+    expect(reads).toEqual(expect.arrayContaining(['A', 'X']));
+    expect(reads.length).toBeLessThan(6);
+    reads.length = 0;
+    expect((await search(as.lan!, 'khong co gi ca'))!.groups).toEqual([]);
+    // A wildcard is text to find, not a pattern.
+    expect((await search(as.lan!, '%%'))!.groups).toEqual([]);
+    expect(reads).toEqual([]);
+  } finally {
+    service.slow = undefined;
+  }
+
+  // A slow type: reported, the others still answer.
   service.slow = async (type) => {
     if (type === 'X') await new Promise((resolve) => setTimeout(resolve, 900));
   };

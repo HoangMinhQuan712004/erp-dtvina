@@ -24,6 +24,7 @@ import {
   useParams,
   useResolvedPath,
 } from 'react-router';
+import { useGoOrigin, useReturnOrigin } from '#lib/return-origin';
 import { RouteDialog } from '#components/route-dialog';
 import {
   FormField,
@@ -203,6 +204,9 @@ function UserEditor(): ReactElement {
   const toaster = useToaster();
   const navigate = useNavigate();
   const location = useLocation();
+  // Opened from somewhere else (the first setup on the home page): saving or cancelling goes back there.
+  const origin = useReturnOrigin();
+  const goOrigin = useGoOrigin();
   const parent = useOutletContext<{
     reload: (updated?: ManagedUser) => void;
   }>();
@@ -424,6 +428,10 @@ function UserEditor(): ReactElement {
         ...(unitFailed ? { description: t('userAdmin.form.unitFailed') } : {}),
       });
       leave.allow();
+      if (creating && origin) {
+        void goOrigin(origin);
+        return;
+      }
       // A new account opens on its profile's Quyền tab, where its roles are given (access-redesign.md).
       void navigate(
         creating
@@ -531,7 +539,8 @@ function UserEditor(): ReactElement {
     },
     errorCount,
     note: creating ? t('userAdmin.form.createNote') : undefined,
-    onCancel: () => void navigate(closeTo, { replace: true }),
+    onCancel: () =>
+      void (origin ? goOrigin(origin) : navigate(closeTo, { replace: true })),
   };
   const field = (name: (typeof FIELD_KEYS)[number]) => (
     <FormField

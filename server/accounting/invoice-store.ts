@@ -234,6 +234,7 @@ export async function readItemTaxTemplate(
 ): Promise<
   | {
       readonly active: boolean;
+      readonly vatKind: string | null;
       readonly rows: readonly {
         readonly taxType: string;
         readonly taxRate: number | null;
@@ -244,7 +245,7 @@ export async function readItemTaxTemplate(
 > {
   const head = await tx.query
     .selectFrom('itemTaxTemplates')
-    .select(['id', 'active'])
+    .select(['id', 'active', 'vatKind'])
     .where('id', '=', id)
     .executeTakeFirst<Row>();
   if (!head) return undefined;
@@ -256,6 +257,7 @@ export async function readItemTaxTemplate(
     .execute<Row>();
   return {
     active: flag(head.active),
+    vatKind: text(head.vatKind),
     rows: rows.map((row) => ({
       taxType: String(row.taxType),
       taxRate:

@@ -28,6 +28,8 @@ import { TT99_CATEGORIES, type CategorySeed } from './tt99-categories.js';
 import { TT133_CATEGORIES } from './tt133-categories.js';
 import { TT133_SET_TEMPLATES } from './tt133-sets-templates.js';
 import { TT133_TEMPLATES } from './tt133-templates.js';
+import { interimBase, isInterimForm } from './interim.js';
+import { TT99_SET_TEMPLATES } from './tt99-sets-templates.js';
 import { TT99_TEMPLATES } from './tt99-templates.js';
 import type { TemplateSeed } from './template-types.js';
 import { validateRows } from './validate.js';
@@ -57,9 +59,18 @@ export const TT133_ALL_TEMPLATES: readonly TemplateSeed[] = [
   ...TT133_SET_TEMPLATES,
 ];
 
+/**
+ * Circular 99's templates: the going-concern set (`tt99-templates.ts`) and B01-DNKLT of an enterprise that is not a going concern
+ * (`tt99-sets-templates.ts`; its B02 and B03 are on the same forms, Điều 24 khoản 3).
+ */
+export const TT99_ALL_TEMPLATES: readonly TemplateSeed[] = [
+  ...TT99_TEMPLATES,
+  ...TT99_SET_TEMPLATES,
+];
+
 /** The names of the statutory templates (statutory statements) of both regimes. */
 export const STATUTORY_TEMPLATE_NAMES: ReadonlySet<string> = new Set(
-  [...TT99_TEMPLATES, ...TT133_ALL_TEMPLATES].map(
+  [...TT99_ALL_TEMPLATES, ...TT133_ALL_TEMPLATES].map(
     (template) => template.templateName,
   ),
 );
@@ -68,7 +79,7 @@ export const STATUTORY_TEMPLATE_NAMES: ReadonlySet<string> = new Set(
 export const FRAMEWORK_TEMPLATES: Record<
   AccountingFramework,
   readonly TemplateSeed[]
-> = { tt99: TT99_TEMPLATES, tt133: TT133_ALL_TEMPLATES };
+> = { tt99: TT99_ALL_TEMPLATES, tt133: TT133_ALL_TEMPLATES };
 const FRAMEWORK_CATEGORIES: Record<
   AccountingFramework,
   readonly CategorySeed[]
@@ -80,15 +91,31 @@ const FRAMEWORK_CATEGORIES: Record<
  * circular shows first for an enterprise that has the detail (the menu offers both, `statutoryTemplateKeys`).
  */
 export type StatutoryReport =
-  'b01' | 'b01a' | 'b01b' | 'b01klt' | 'b01sn' | 'b02' | 'b02sn' | 'b03';
+  | 'b01'
+  | 'b01a'
+  | 'b01b'
+  | 'b01klt'
+  | 'b01sn'
+  | 'b02'
+  | 'b02a'
+  | 'b02b'
+  | 'b02klt'
+  | 'b02sn'
+  | 'b03'
+  | 'b03a'
+  | 'b03b'
+  | 'b03klt';
 
 export function statutoryTemplateName(
   report: StatutoryReport,
   method: 'indirect' | 'direct',
   framework: AccountingFramework = 'tt99',
 ): string {
+  // An interim statement of Thông tư 99 is read from the annual template (`interim.ts`).
+  if (framework === 'tt99' && isInterimForm(report))
+    return statutoryTemplateName(interimBase(report), method, framework);
   const key =
-    report === 'b03'
+    report === 'b03' || report === 'b03klt'
       ? method === 'direct'
         ? 'B03D'
         : 'B03I'
@@ -100,7 +127,9 @@ export function statutoryTemplateName(
           ? 'B01a'
           : report === 'b01b'
             ? 'B01b'
-            : report.toUpperCase();
+            : report === 'b02klt'
+              ? 'B02'
+              : report.toUpperCase();
   const found = FRAMEWORK_TEMPLATES[framework].find(
     (template) => template.key === key,
   );

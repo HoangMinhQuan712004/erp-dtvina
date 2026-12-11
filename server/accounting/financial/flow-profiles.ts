@@ -62,6 +62,15 @@ export interface FlowProfile {
   readonly b02Template: string;
   /** The accounts a statutory statement may leave without a category. */
   readonly unassignedExempt: (number: string | null) => boolean;
+  /**
+   * What the indirect method already counts before its lines for other operating receipts and payments: the working-capital lines and
+   * the provisions (the categories, less the accounts those lines leave out). Money against these, or against an income or expense
+   * account (in the profit of line 01), is not "other" money there, or it would be counted twice.
+   */
+  readonly indirectCovered: {
+    readonly categories: readonly string[];
+    readonly except: readonly string[];
+  };
 }
 
 const TT99_FLOW_RULES: readonly FlowRule[] = [
@@ -127,6 +136,42 @@ const TT99_FLOW_RULES: readonly FlowRule[] = [
 
 const TT99_PROFILE: FlowProfile = {
   key: 'tt99',
+  // B03-DN gián tiếp: mã 03, 09, 10, 11, 12, 13.
+  indirectCovered: {
+    categories: [
+      'TT99-121',
+      'TT99-122',
+      'TT99-124',
+      'TT99-126',
+      'TT99-131',
+      'TT99-133',
+      'TT99-135',
+      'TT99-136',
+      'TT99-137',
+      'TT99-141',
+      'TT99-142',
+      'TT99-153',
+      'TT99-161',
+      'TT99-162',
+      'TT99-163',
+      'TT99-216',
+      'TT99-238',
+      'TT99-264',
+      'TT99-266',
+      'TT99-271',
+      'TT99-311',
+      'TT99-314',
+      'TT99-315',
+      'TT99-316',
+      'TT99-317',
+      'TT99-318',
+      'TT99-319',
+      'TT99-320',
+      'TT99-322',
+      'TT99-343',
+    ],
+    except: ['1332', '3334'],
+  },
   cash: ['TT99-111', 'TT99-112'],
   rules: TT99_FLOW_RULES,
   disposalCategories: ['TT99-222', 'TT99-225', 'TT99-228', 'TT99-241'],
@@ -205,6 +250,32 @@ const TT133_FLOW_RULES: readonly FlowRule[] = [
 
 const TT133_PROFILE: FlowProfile = {
   key: 'tt133',
+  // B03-DNN gián tiếp: mã 04, 10, 11, 12, 13, 14.
+  indirectCovered: {
+    categories: [
+      'TT133-121',
+      'TT133-122',
+      'TT133-131',
+      'TT133-133',
+      'TT133-134',
+      'TT133-135',
+      'TT133-141',
+      'TT133-142',
+      'TT133-151',
+      'TT133-152',
+      'TT133-214',
+      'TT133-215',
+      'TT133-252',
+      'TT133-260',
+      'TT133-411',
+      'TT133-413',
+      'TT133-414',
+      'TT133-415',
+      'TT133-417',
+      'TT133-426',
+    ],
+    except: ['1332', '3334'],
+  },
   cash: ['TT133-110'],
   rules: TT133_FLOW_RULES,
   disposalCategories: ['TT133-221', 'TT133-231'],

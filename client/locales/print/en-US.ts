@@ -101,12 +101,27 @@ export const print = {
     b03: 'Cash flow statement (B03-DN)',
     tt133b01a: 'Statement of financial position (B01a-DNN)',
     tt133b01b: 'Statement of financial position (B01b-DNN)',
+    tt99b01klt: 'Statement of financial position (B01-DNKLT)',
+    tt99b02klt: 'Statement of business results (B02-DNKLT)',
+    tt99b03klt: 'Statement of cash flows (B03-DNKLT)',
+    tt99b01a: 'B01a-DN Interim statement of financial position (full)',
+    tt99b02a: 'B02a-DN Interim statement of profit or loss (full)',
+    tt99b03a: 'B03a-DN Interim statement of cash flows (full)',
+    tt99b01b: 'B01b-DN Interim statement of financial position (condensed)',
+    tt99b02b: 'B02b-DN Interim statement of profit or loss (condensed)',
+    tt99b03b: 'B03b-DN Interim statement of cash flows (condensed)',
     tt133b01klt: 'Statement of financial position (B01-DNNKLT)',
     tt133b01sn: 'Statement of financial position (B01-DNSN)',
     tt133b02: 'Income statement (B02-DNN)',
     tt133b02sn: 'Statement of profit or loss (B02-DNSN)',
     tt133b03: 'Cash flow statement (B03-DNN)',
     tt133f01: 'Trial balance (F01-DNN)',
+    tt133b09dnn: 'Notes to the financial statements (B09-DNN)',
+    tt133b09dnnklt: 'Notes to the financial statements (B09-DNNKLT)',
+    tt133b09dnsn: 'Notes to the financial statements (B09-DNSN)',
+    tt99b09dn: 'Notes to the financial statements (B09-DN)',
+    tt99b09dnklt: 'Notes to the financial statements (B09-DNKLT)',
+    tt99b09a: 'Selected interim notes (B09a-DN)',
     balanceSheet: 'Balance Sheet',
     profitAndLoss: 'Profit and Loss',
     cashFlow: 'Cash Flow',
@@ -161,7 +176,6 @@ export const print = {
     RUN_NOT_READY: 'The print is not ready yet.',
     REPORT_TOO_LARGE:
       'The report is too large to print at once; it now runs in the background.',
-    INVALID_SETTING: 'A value is too long.',
   },
   permissions: {
     section: 'Print templates',
@@ -177,16 +191,13 @@ export const print = {
       'Word and Excel templates for documents and reports, with preview and a default.',
     templatesTab: 'Templates',
     tagsTab: 'Data tags',
-    settingsTab: 'Header',
     logTab: 'Log',
     templatesDescription:
       'Each document type or report can have several templates. The default is chosen when printing.',
     tagsDescription:
       'The tags written in a Word or Excel file; the application replaces them with data when printing.',
-    settingsDescription:
-      'The lines printed under the company name at the top of a print.',
     logDescription:
-      "Changes to templates and the header, and every report print. A print of a document is in that document's own log.",
+      "Changes to templates, and every report print. A print of a document is in that document's own log.",
     defaultLanguage: {
       title: 'Default print language',
       none: 'The language of the person printing',
@@ -292,17 +303,6 @@ export const print = {
         boolean: 'Yes or no',
         choice: 'Choice',
       },
-    },
-    settings: {
-      saved: 'Header saved',
-      company:
-        'The name and tax code come from Accounts Settings: {{name}}, tax code {{taxId}}.',
-      noCompany:
-        'The company has no details yet. Enter them in Accounts Settings.',
-      address: 'Address',
-      phone: 'Phone',
-      email: 'Email',
-      save: 'Save',
     },
     log: {
       empty: 'Nothing has changed yet.',

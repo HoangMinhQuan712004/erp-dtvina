@@ -1,0 +1,42 @@
+/** Trang chủ, phần hằng ngày (`client/pages/home/dashboard.tsx`). */
+export default {
+  stats: { label: 'Công việc và tài chính' },
+  loadError: 'Không tải được dữ liệu.',
+  retry: 'Thử lại',
+  todo: {
+    title: 'Cần xử lý',
+    none: 'Không có việc cần xử lý',
+    total: 'Tổng {{amount}}',
+    oldest: 'Cũ nhất từ {{when}}',
+    oldestToday: 'Cũ nhất từ hôm nay',
+    items: {
+      approvals: 'Chứng từ chờ bạn duyệt',
+      overdueSales: 'Hoá đơn bán quá hạn thu',
+      overduePurchase: 'Hoá đơn mua quá hạn trả',
+      purchaseDueSoon: 'Hoá đơn mua đến hạn trong 7 ngày',
+      unallocatedPayments: 'Phiếu thu, chi chưa gắn với hoá đơn',
+      draftSales: 'Hoá đơn bán nháp',
+      draftPurchase: 'Hoá đơn mua nháp',
+      draftVouchers: 'Phiếu kế toán nháp',
+    },
+  },
+  finance: {
+    title: 'Tình hình tài chính',
+    note: 'Đến hôm nay, đơn vị: {{unit}}',
+    dong: 'đồng',
+    millions: 'triệu đồng',
+    cash: 'Tiền mặt',
+    bank: 'Tiền gửi ngân hàng',
+    receivable: 'Phải thu',
+    payable: 'Phải trả',
+    chart: 'Doanh thu và chi phí năm {{year}} ({{unit}})',
+    revenue: 'Doanh thu',
+    expense: 'Chi phí',
+    monthShort: 'T{{month}}',
+    monthName: 'Tháng {{month}}/{{year}}',
+    monthLabel: '{{month}}: doanh thu {{revenue}}, chi phí {{expense}}',
+  },
+  recent: {
+    title: 'Mở gần đây',
+  },
+};

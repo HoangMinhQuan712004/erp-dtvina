@@ -15,7 +15,7 @@ export const catalogTypes = {
 
 export const catalogScreens = {
   language: {
-    title: 'Languages',
+    title: 'Print languages',
     description:
       'The languages a customer, a supplier or a printed document can use.',
     new: 'Add language',
@@ -153,6 +153,8 @@ export const catalogGroups = {
 };
 
 export const catalogHints = {
+  financialNoteForm:
+    'Leave empty for the annual notes. Pick B09a-DN for the interim notes of a quarter.',
   fiscalYearBasis:
     'A micro enterprise files its own set. Criteria: Article 5 of Decree 80/2021/ND-CP.',
   accountOriginalTerm:

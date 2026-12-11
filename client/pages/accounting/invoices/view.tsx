@@ -58,6 +58,8 @@ import { lineDimensionDetails } from '../dimensions/line-dimension-details.js';
 import { DimensionValueName } from '../dimensions/dimension-value-name.js';
 import { useDimensions } from '../dimensions/use-dimensions.js';
 import { invoiceTotals, shownValue } from './totals.js';
+import { goodsCost, IMPORT_HEAD_FIELDS, isImportTaxed } from './import-form.js';
+import { ImportTaxSection, StateTaxGroup } from './import-sections.js';
 
 /**
  * An approved or cancelled invoice read on the document frame (docs/design/accounting-ui.md "Làm lại 2"): the meta of a paper
@@ -212,7 +214,10 @@ export function InvoiceView({
           ]
         : [];
     });
+  const imported = kind.key === 'purchase' && isImportTaxed(values);
   const taken = new Set([
+    // The customs declaration is two facts of the head; its payment stands with the State's taxes.
+    ...IMPORT_HEAD_FIELDS,
     kind.party,
     kind.partyName,
     'taxId',
@@ -278,6 +283,28 @@ export function InvoiceView({
         .filter(Boolean)
         .join(' '),
     },
+    ...(imported
+      ? ([
+          {
+            key: 'customs',
+            label: t('accountingInvoice.import.declaration'),
+            value: values.customsDeclarationNo
+              ? t('accountingInvoice.import.declarationValue', {
+                  number: values.customsDeclarationNo,
+                  date: text('customsDeclarationDate'),
+                })
+              : '',
+          },
+          {
+            key: 'customsRate',
+            label: t(field('customsExchangeRate')?.title ?? ''),
+            value:
+              foreignCode && amountOf(values.customsExchangeRate)
+                ? money(amountOf(values.customsExchangeRate))
+                : '',
+          },
+        ] satisfies DocMetaItem[])
+      : []),
     {
       key: 'dueDate',
       label: t(field('dueDate')?.title ?? ''),
@@ -314,6 +341,8 @@ export function InvoiceView({
     'conversionRate',
     'postingDate',
     'returnAgainst',
+    'customs',
+    'customsRate',
   ];
   const facts = headMeta.filter((item) => FACT_KEYS.includes(item.key));
   const restHead = headMeta.filter(
@@ -537,8 +566,16 @@ export function InvoiceView({
         <PropertyGroup title={t('accountingInvoice.groupMoney')}>
           {foreignCode && baseTotal ? (
             <FigureRow
-              label={t('accounting.invoiceFx.baseTotal')}
-              value={`${money(baseTotal)} ${COMPANY_CURRENCY}`}
+              label={t(
+                imported
+                  ? 'accountingInvoice.import.baseAmount'
+                  : 'accounting.invoiceFx.baseTotal',
+              )}
+              value={
+                imported
+                  ? money(baseTotal)
+                  : `${money(baseTotal)} ${COMPANY_CURRENCY}`
+              }
             />
           ) : null}
           {view.lines
@@ -555,7 +592,11 @@ export function InvoiceView({
           <FigureRow
             big
             name='grandTotal'
-            label={t(`accountingInvoice.doc.totalHead.${view.head}`)}
+            label={t(
+              imported
+                ? 'accountingInvoice.import.payable'
+                : `accountingInvoice.doc.totalHead.${view.head}`,
+            )}
             value={inCurrency(money(printed))}
           />
           <p
@@ -568,6 +609,23 @@ export function InvoiceView({
           </p>
         </PropertyGroup>
       </>
+      {imported ? (
+        <StateTaxGroup draft={draft}>
+          {['importVatPaidDate', 'importTaxReceiptNo'].map((name) =>
+            allow?.spec.head.some((item) => item.key === name) ? (
+              <AllowRow key={name} name={name} read={() => text(name)} />
+            ) : values[name] ? (
+              <ReadRow
+                key={name}
+                name={name}
+                label={t(field(name)?.title ?? '')}
+              >
+                {text(name)}
+              </ReadRow>
+            ) : null,
+          )}
+        </StateTaxGroup>
+      ) : null}
       <PropertyGroup
         title={t('accountingInvoice.groupPaid')}
         empty={
@@ -890,6 +948,8 @@ export function InvoiceView({
     (allow?.spec.head ?? [])
       .filter(
         (item) =>
+          // The payment of the import taxes stands in "Nộp Nhà nước", and only on an invoice that has them.
+          !(IMPORT_HEAD_FIELDS as readonly string[]).includes(item.key) &&
           (ALLOW_GROUP[item.key] ??
             (item.kind === 'extra' ? 'accounting' : 'other')) === group,
       )
@@ -972,8 +1032,20 @@ export function InvoiceView({
       </PropertyGroup>
       <PropertyGroup
         title={t('accountingInvoice.accountingTitle')}
-        empty={!accountingItems.length && !allow && !draft.values.project}
+        empty={
+          !accountingItems.length &&
+          !allow &&
+          !draft.values.project &&
+          !imported
+        }
       >
+        {imported ? (
+          <FigureRow
+            name='goodsCost'
+            label={t('accountingInvoice.import.cost')}
+            value={money(goodsCost(draft))}
+          />
+        ) : null}
         {rowsOf(accountingItems)}
         {allowRows('accounting')}
         {dimensionsReading}
@@ -1018,6 +1090,7 @@ export function InvoiceView({
       lines={
         <>
           {linesSection}
+          {imported ? <ImportTaxSection draft={draft} /> : null}
           {taxFold}
           {paymentsNode ? null : termsFold}
           {paymentsNode ? createPortal(termsFold, paymentsNode) : null}

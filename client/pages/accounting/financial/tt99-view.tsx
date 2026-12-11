@@ -11,6 +11,7 @@ import {
 import { DataTable } from '#components/data-table';
 import { dayText } from '#lib/day-text';
 
+import { interimHeading } from './interim.js';
 import {
   ledgerQuery,
   textOf,
@@ -60,6 +61,10 @@ function useHeadings(
     // The day or the days of the column go under them.
     for (const column of result.columns) {
       const main = column.role === 'main';
+      if (result.interim) {
+        out[column.key] = interimHeading(t, result.interim, column);
+        continue;
+      }
       out[column.key] =
         kind === 'b01'
           ? {
@@ -78,7 +83,7 @@ function useHeadings(
             };
     }
     return out;
-  }, [kind, result.columns, t]);
+  }, [kind, result.columns, result.interim, t]);
 }
 
 /**
@@ -229,8 +234,10 @@ export function Tt99Table({
         meta: {
           label: `${heading?.title ?? ''} ${heading?.sub ?? ''}`.trim(),
           align: 'end',
-          fitWidth: kind === 'b01' ? 200 : 210,
-          minWidth: 170,
+          // An interim form with the quarter beside the year to date has four figure columns.
+          fitWidth:
+            result.columns.length > 2 ? 160 : kind === 'b01' ? 200 : 210,
+          minWidth: result.columns.length > 2 ? 140 : 170,
         },
         cell: ({ row }) => {
           const item = row.original;

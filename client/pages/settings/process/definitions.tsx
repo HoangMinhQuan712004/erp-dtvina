@@ -1,18 +1,16 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronRight, FileText, Search, Workflow } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
-import { Link, Outlet, useLocation } from 'react-router';
+import { ChevronRight, Search, Workflow } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
+import { Link, Navigate, Outlet, useLocation } from 'react-router';
 
-import { documentTypeTone } from '#components/command-palette-model';
 import { EmptyState } from '#components/empty-state';
-import { IconTile } from '#components/icon-tile';
-import { ToneChip } from '#components/tone-chip';
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
 } from '#components/ui/input-group';
 import { Skeleton } from '#components/ui/skeleton';
+import { cn } from '#lib/utils';
 import { foldSearchText } from '#lib/search-text';
 
 import { SettingsModulePage } from '../settings-module-page.js';
@@ -23,133 +21,149 @@ import {
   type ProcessTypeSummary,
 } from './data.js';
 
+/** The type the address names: `/process/definitions/:type[/…]`. */
+function selectedType(pathname: string): string | undefined {
+  const match = /\/process\/definitions\/([^/]+)/u.exec(pathname);
+  return match?.[1] ? decodeURIComponent(match[1]) : undefined;
+}
+
 /**
- * Tab Quy trình: one row per document type with its process version, its parts and how many parameters it declares;
- * a row opens the type's page (its diagram, parameters, approval flows and parameter versions).
+ * Tab "Theo loại chứng từ" (docs/design/lam-lai-chung-tu.md, mục 2.1): the document types in a searchable list grouped
+ * by subsystem on the left and the chosen type on the right (who approves, the diagram, parameters, what is waiting). It
+ * is the old tabs Quy trình and Luồng duyệt in one place. Under 768 px the list and the type are two screens, the type's
+ * page with a way back.
  */
 export default function ProcessDefinitionsPage(): ReactElement {
   const { t } = useTranslation();
   const types = useProcessTypes();
   const location = useLocation();
   const [query, setQuery] = useState('');
-  const items = types.data?.data ?? [];
+  const [wide, setWide] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      window.matchMedia('(min-width: 768px)').matches,
+  );
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 768px)');
+    const update = () => setWide(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+  const items = types.data?.data;
+  const current = selectedType(location.pathname);
   const folded = foldSearchText(query.trim());
-  const shown = folded
-    ? items.filter((item) =>
+  const groups = useMemo(() => {
+    const shown = (items ?? []).filter(
+      (item) =>
+        !folded ||
         foldSearchText(
           `${t(item.title, { defaultValue: item.type })} ${item.type}`,
         ).includes(folded),
-      )
-    : items;
+    );
+    const bySubsystem = new Map<string, ProcessTypeSummary[]>();
+    for (const item of shown) {
+      const key = item.subsystem || '-';
+      bySubsystem.set(key, [...(bySubsystem.get(key) ?? []), item]);
+    }
+    return [...bySubsystem.entries()];
+  }, [items, folded, t]);
+
+  // On a wide screen the right column is never empty: the first type opens when none is named.
+  if (wide && !current && items?.length)
+    return <Navigate replace to={encodeURIComponent(items[0].type)} />;
+
   return (
     <SettingsModulePage
       description={t('process.admin.definitions.description')}
     >
-      <div className='grid gap-4'>
-        {items.length > 6 ? (
-          <InputGroup className='max-w-sm'>
-            <InputGroupAddon>
-              <Search aria-hidden />
-            </InputGroupAddon>
-            <InputGroupInput
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={t('process.admin.definitions.search')}
-              aria-label={t('process.admin.definitions.search')}
-            />
-          </InputGroup>
-        ) : null}
-        {types.error && !types.data ? (
-          <SettingsError error={types.error} retry={types.reload} />
-        ) : !types.data ? (
-          <div className='grid gap-2' aria-busy='true'>
-            <Skeleton className='h-16 w-full' />
-            <Skeleton className='h-16 w-full' />
-            <Skeleton className='h-16 w-full' />
-          </div>
-        ) : items.length === 0 ? (
-          <EmptyState
-            icon={Workflow}
-            tone={PROCESS_TONE}
-            title={t('process.admin.definitions.emptyTitle')}
-            description={t('process.admin.definitions.emptyDescription')}
-          />
-        ) : shown.length === 0 ? (
-          <EmptyState
-            variant='filtered'
-            icon={Workflow}
-            tone={PROCESS_TONE}
-            description={t('process.admin.definitions.noMatch', { query })}
-            onClearFilters={() => setQuery('')}
-          />
-        ) : (
-          <ul
-            className='grid gap-2'
+      {types.error && !items ? (
+        <SettingsError error={types.error} retry={types.reload} />
+      ) : !items ? (
+        <div
+          className='grid gap-3 md:grid-cols-[17.5rem_minmax(0,1fr)]'
+          aria-busy='true'
+        >
+          <Skeleton className='h-96 w-full' />
+          <Skeleton className='h-96 w-full max-md:hidden' />
+        </div>
+      ) : items.length === 0 ? (
+        <EmptyState
+          icon={Workflow}
+          tone={PROCESS_TONE}
+          title={t('process.admin.definitions.emptyTitle')}
+          description={t('process.admin.definitions.emptyDescription')}
+        />
+      ) : (
+        <div className='grid items-start gap-4 md:grid-cols-[17.5rem_minmax(0,1fr)]'>
+          <nav
             aria-label={t('process.admin.tabs.definitions')}
+            className={cn(
+              'grid min-w-0 gap-3 md:sticky md:top-2',
+              current && 'max-md:hidden',
+            )}
           >
-            {shown.map((item) => (
-              <li key={item.type}>
-                <TypeRow item={item} search={location.search} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <Outlet />
+            <InputGroup>
+              <InputGroupAddon>
+                <Search aria-hidden />
+              </InputGroupAddon>
+              <InputGroupInput
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t('chungTu.process.search')}
+                aria-label={t('chungTu.process.search')}
+              />
+            </InputGroup>
+            {groups.length === 0 ? (
+              <p className='text-sm text-muted-foreground'>
+                {t('process.admin.definitions.noMatch', { query })}
+              </p>
+            ) : (
+              <div className='grid gap-3 md:max-h-[calc(100dvh-14rem)] md:overflow-y-auto'>
+                {groups.map(([subsystem, list]) => (
+                  <section key={subsystem} className='grid gap-1'>
+                    <h2 className='px-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase'>
+                      {t(`docs.subsystems.${subsystem}`, {
+                        defaultValue: subsystem === '-' ? '' : subsystem,
+                      })}
+                    </h2>
+                    <ul className='grid gap-0.5'>
+                      {list.map((item) => (
+                        <li key={item.type}>
+                          <Link
+                            to={{
+                              pathname: encodeURIComponent(item.type),
+                              search: location.search,
+                            }}
+                            aria-current={
+                              item.type === current ? 'page' : undefined
+                            }
+                            className={cn(
+                              'flex min-h-11 min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-hover focus-visible:outline-2 focus-visible:outline-ring',
+                              item.type === current &&
+                                'bg-accent font-semibold text-accent-foreground',
+                            )}
+                          >
+                            <span className='min-w-0 flex-1 break-words'>
+                              {t(item.title, { defaultValue: item.type })}
+                            </span>
+                            <ChevronRight
+                              className='size-4 shrink-0 text-muted-foreground md:hidden'
+                              aria-hidden
+                            />
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            )}
+          </nav>
+          <div className={cn('min-w-0', !current && 'max-md:hidden')}>
+            <Outlet />
+          </div>
+        </div>
+      )}
     </SettingsModulePage>
-  );
-}
-
-function TypeRow({
-  item,
-  search,
-}: {
-  readonly item: ProcessTypeSummary;
-  readonly search: string;
-}): ReactElement {
-  const { t } = useTranslation();
-  const tone = documentTypeTone(item.type);
-  return (
-    <Link
-      to={{ pathname: encodeURIComponent(item.type), search }}
-      className='group flex min-h-16 min-w-0 items-center gap-3 rounded-lg border bg-card p-3 transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-ring'
-    >
-      <IconTile icon={FileText} tone={tone} size={40} />
-      <span className='grid min-w-0 flex-1 gap-1'>
-        <span className='text-sm font-semibold break-words'>
-          {t(item.title, { defaultValue: item.type })}
-        </span>
-        <span className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground'>
-          <span>
-            {t('process.admin.definitions.version', {
-              version: item.processVersion,
-            })}
-          </span>
-          <span>
-            {item.hasExecution
-              ? t('process.admin.definitions.parts', {
-                  count: item.parts.length,
-                })
-              : t('process.admin.definitions.approvalOnly')}
-          </span>
-          <span>
-            {t('process.admin.definitions.parameters', {
-              count: item.parameterCount,
-            })}
-          </span>
-        </span>
-      </span>
-      {item.subsystem ? (
-        <ToneChip tone={tone} className='max-sm:hidden'>
-          {t(`docs.subsystems.${item.subsystem}`, {
-            defaultValue: item.subsystem,
-          })}
-        </ToneChip>
-      ) : null}
-      <ChevronRight
-        className='size-4 shrink-0 text-muted-foreground'
-        aria-hidden
-      />
-    </Link>
   );
 }

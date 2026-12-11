@@ -1,0 +1,146 @@
+/** The words of the first setup on the home page (`client/pages/home/`); see `.agents/rules/accounting.md`. */
+const homeSetup = {
+  form: {
+    title: 'Set up your company',
+    intro: 'Enter your company details to get started.',
+    companyName: 'Company name',
+    taxId: 'Tax code',
+    chart: 'Accounting regime',
+    tt99: 'Circular 99/2025/TT-BTC, enterprises',
+    tt133: 'Circular 133/2016/TT-BTC, small and medium enterprises',
+    chartLocked: 'The chart of accounts is loaded, so it cannot change here.',
+    chartFromFile: 'Chart of accounts loaded from a file',
+    start: 'First day of the fiscal year',
+    startHint: 'The fiscal year lasts 12 months from this day.',
+    startLocked: 'The fiscal year already exists.',
+    submit: 'Start using',
+    working: 'Setting up…',
+    failed:
+      'The setup did not finish. Check the connection and press again; what is done is kept.',
+  },
+  guide: {
+    title: 'Initial setup',
+    progress: '{{done}} of {{total}} done',
+    strip: 'Initial setup, {{done}} of {{total}} done',
+    steps: 'Setup steps',
+    resume: 'Continue setup',
+    skip: 'Skip this step',
+    later: 'Do it later',
+    skipped: 'Skipped',
+    done: 'Done',
+    failed: 'Could not save. Please try again.',
+    openFailed: 'Could not open the form. Please try again.',
+    year: 'year {{year}}',
+    viewList: 'View list',
+    viewItems: 'View items',
+    viewWarehouses: 'View warehouses',
+    viewEntries: 'View journal entries',
+  },
+  steps: {
+    company: {
+      title: 'Company',
+      text: 'Company details used on documents and reports.',
+    },
+    bank: {
+      title: 'Bank accounts',
+      text: 'Used for receipts, payments and bank reconciliation.',
+    },
+    customers: {
+      title: 'Customers',
+      text: 'The customers you pick on sales invoices and follow receivables for.',
+    },
+    suppliers: {
+      title: 'Suppliers',
+      text: 'The suppliers you pick on purchase invoices and follow payables for.',
+    },
+    stock: {
+      title: 'Items and warehouses',
+      text: 'Used on invoices and stock receipts and issues. At least one item and one warehouse are needed.',
+    },
+    opening: {
+      title: 'Opening balances',
+      text: 'Receivables, payables and account balances on the day you start.',
+    },
+    users: {
+      title: 'Users',
+      text: 'Add the people who will use the application with you.',
+    },
+  },
+  count: {
+    bank_one: '{{total}} account',
+    bank_other: '{{total}} accounts',
+    customers_one: '{{total}} customer',
+    customers_other: '{{total}} customers',
+    suppliers_one: '{{total}} supplier',
+    suppliers_other: '{{total}} suppliers',
+    stock_one: '{{total}} item',
+    stock_other: '{{total}} items',
+    opening_one: '{{total}} document',
+    opening_other: '{{total}} documents',
+    users_one: '{{total}} user',
+    users_other: '{{total}} users',
+  },
+  have: 'You have {{what}}.',
+  company: {
+    name: 'Company name',
+    taxId: 'Tax code',
+    chart: 'Accounting regime',
+    year: 'Fiscal year',
+    none: 'Not entered',
+    tt99: 'Circular 99/2025/TT-BTC',
+    tt133: 'Circular 133/2016/TT-BTC',
+    fromFile: 'Chart of accounts loaded from a file',
+    edit: 'Edit in Accounting settings',
+  },
+  excel: {
+    title: 'Import from Excel',
+    itemTitle: 'Import items from Excel',
+    text: 'Best when you already have a list. Download the template, fill it in and upload it.',
+    upload: 'Upload file',
+    template: 'Download template',
+  },
+  ways: {
+    bankAccount: {
+      title: 'Add a bank account',
+      text: 'Enter the bank, the account number and its ledger account.',
+      action: 'Add bank account',
+    },
+    customer: {
+      title: 'Add customers one by one',
+      text: 'Best for a few customers. A name is enough to start.',
+      action: 'Add customer',
+    },
+    supplier: {
+      title: 'Add suppliers one by one',
+      text: 'Best for a few suppliers. A name is enough to start.',
+      action: 'Add supplier',
+    },
+    item: {
+      title: 'Add items one by one',
+      text: 'Best for a few items.',
+      action: 'Add item',
+    },
+    warehouse: {
+      title: 'Add a warehouse',
+      text: 'Where goods are kept, for receipts and issues.',
+      action: 'Add warehouse',
+    },
+    openingInvoices: {
+      title: 'Receivables and payables',
+      text: 'Enter the sales and purchase invoices still unpaid.',
+      action: 'Enter open invoices',
+    },
+    openingJournal: {
+      title: 'Account balances',
+      text: 'Make an opening entry for cash, bank and the other accounts.',
+      action: 'Enter account balances',
+    },
+    user: {
+      title: 'Sign-in accounts',
+      text: 'One account per person, with the permissions their work needs.',
+      action: 'Add user',
+    },
+  },
+};
+
+export default homeSetup;

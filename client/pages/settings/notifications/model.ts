@@ -8,6 +8,7 @@ import {
   BellRing,
   FileSpreadsheet,
   FileText,
+  HeartPulse,
   Inbox,
   ListChecks,
   Mail,
@@ -44,7 +45,7 @@ export interface ScenarioChannel {
 }
 
 export type ScenarioGroup =
-  'account' | 'approval' | 'assignment' | 'record' | 'excel';
+  'account' | 'approval' | 'assignment' | 'record' | 'excel' | 'system';
 
 export interface Scenario {
   readonly id: string;
@@ -280,6 +281,7 @@ export const GROUP_LOOK: Readonly<
   assignment: { icon: Network, tone: 'orange' },
   record: { icon: FileText, tone: 'magenta' },
   excel: { icon: FileSpreadsheet, tone: 'teal' },
+  system: { icon: HeartPulse, tone: 'rose' },
 };
 export const GROUP_ORDER: readonly ScenarioGroup[] = [
   'approval',
@@ -287,6 +289,7 @@ export const GROUP_ORDER: readonly ScenarioGroup[] = [
   'record',
   'excel',
   'account',
+  'system',
 ];
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;

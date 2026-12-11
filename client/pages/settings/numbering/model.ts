@@ -68,6 +68,8 @@ export const PARAM = {
   search: 'q',
   date: 'date',
   unit: 'unit',
+  /** The pattern a new one replaces ("Đổi mẫu số"). */
+  replace: 'replace',
 } as const;
 
 export const typePath = (type: string): string =>
@@ -199,3 +201,12 @@ export function refusalOf(error: unknown): Refusal {
     field: REASON_FIELDS[reason] ?? named,
   };
 }
+
+/**
+ * Other names a person looks a type up by. A receipt and a payment voucher are one type, "Chứng từ thanh toán", told
+ * apart by its payment type, so a search for "phiếu thu" has to find it (docs/design/lam-lai-chung-tu.md, mục 3).
+ */
+export const TYPE_ALIASES: Readonly<Record<string, readonly string[]>> = {
+  paymentEntry: ['phiếu thu', 'phiếu chi', 'thu tiền', 'chi tiền', 'chuyển nội bộ'],
+  journalEntry: ['phiếu kế toán', 'bút toán'],
+};

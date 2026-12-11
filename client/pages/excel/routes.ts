@@ -1,4 +1,4 @@
-import { FileSpreadsheetIcon, History, SlidersHorizontal } from 'lucide-react';
+import { FileSpreadsheetIcon, History } from 'lucide-react';
 import {
   defineAppRoutes,
   defineSystemSettingsRoutes,
@@ -16,7 +16,7 @@ const SETTINGS_READ = {
 /**
  * Excel import and export (build-plan.md, phase 12; `.agents/rules/import-export.md`).
  *
- * - `/excel`: the person's own history, reached from the account menu, with the task drawer `/excel/tasks/:taskId`
+ * - `/excel`: the person's own history, reached from a list's Excel button and Ctrl+K, with the task drawer `/excel/tasks/:taskId`
  *   (the address of the Inbox notices). `GET /api/excel/tasks` answers only the caller's own tasks: no page grant.
  * - `/excel/import/:type`: the import of one type, opened from a list's "Xuất Excel" menu or the history's "Nhập dữ
  *   liệu"; the server checks the type's `import` action, so the page needs no grant of its own.
@@ -51,11 +51,11 @@ const excelRoutes: AppClientRouteContribution = defineAppRoutes([
   },
 ]);
 
-/** System settings → Nhập và xuất Excel (the module group; joins the System category). */
+/** System settings → Nhập và xuất Excel (the module group; among the shared settings, category `automation`). */
 export const excelSettingsRoutes: AppClientRouteContribution =
   defineSystemSettingsRoutes([
     {
-      parent: SYSTEM_SETTINGS_CATEGORIES.system,
+      parent: SYSTEM_SETTINGS_CATEGORIES.automation,
       kind: 'module',
       name: 'excelAdmin',
       // Module tone (docs/design/visual-language.md): teal, as the personal page.
@@ -82,19 +82,19 @@ export const excelSettingsRoutes: AppClientRouteContribution =
               presentation: { kind: 'drawer', title: 'excel.task.title' },
               componentLoader: () => import('./task.js'),
             },
+            // Giới hạn nhập: no longer a tab of its own (docs/design/lam-lai-chung-tu.md, mục 5.1); a dialog over the history,
+            // still at /excel/settings so the old link opens it.
+            {
+              name: 'excelAdminSettings',
+              path: 'settings',
+              authz: SETTINGS_READ,
+              presentation: {
+                kind: 'dialog',
+                title: 'chungTu.excelLimits.title',
+              },
+              componentLoader: () => import('../settings/excel/limits-dialog.js'),
+            },
           ],
-        },
-        {
-          name: 'excelAdminSettings',
-          path: '/excel/settings',
-          auth: 'required',
-          authz: SETTINGS_READ,
-          navigation: {
-            title: 'excel.admin.settingsTab',
-            icon: SlidersHorizontal,
-          },
-          breadcrumb: { title: 'excel.admin.settingsTab' },
-          componentLoader: () => import('../settings/excel/settings.js'),
         },
       ],
     },

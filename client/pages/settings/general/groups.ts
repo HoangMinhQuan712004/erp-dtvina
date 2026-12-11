@@ -36,6 +36,11 @@ export interface SettingGroupDefinition {
   readonly icon: LucideIcon;
   readonly tone: Tone;
   readonly rows: readonly SettingRowDefinition[];
+  /**
+   * A field of the company shown after the group's rows, read and saved at `accounting/company`
+   * (docs/design/thiet-lap-cong-ty.md, 4): the terms a new invoice takes.
+   */
+  readonly companyRow?: string;
 }
 
 /** `number_format` of Frappe (`frappe/utils/number_format.py`), by the keys the books store. */
@@ -69,6 +74,7 @@ export const SETTING_GROUPS: readonly SettingGroupDefinition[] = [
     key: 'selling',
     icon: ShoppingBag,
     tone: 'orange',
+    companyRow: 'defaultSellingTerms',
     rows: [
       { name: 'custMasterName', kind: 'choice', options: ['name', 'series'] },
       { name: 'customerGroup', kind: 'link', source: 'documents/customer/options/customerGroup' },
@@ -80,6 +86,7 @@ export const SETTING_GROUPS: readonly SettingGroupDefinition[] = [
     key: 'buying',
     icon: ShoppingCart,
     tone: 'violet',
+    companyRow: 'defaultBuyingTerms',
     rows: [
       { name: 'suppMasterName', kind: 'choice', options: ['name', 'series'] },
       { name: 'supplierGroup', kind: 'link', source: 'documents/supplier/options/supplierGroup' },

@@ -1,0 +1,146 @@
+/** Lời của khối thiết lập ban đầu trên Trang chủ (`client/pages/home/`); xem `.agents/rules/accounting.md`. */
+const homeSetup = {
+  form: {
+    title: 'Thiết lập công ty',
+    intro: 'Nhập thông tin công ty để bắt đầu sử dụng.',
+    companyName: 'Tên công ty',
+    taxId: 'Mã số thuế',
+    chart: 'Chế độ kế toán',
+    tt99: 'Thông tư 99/2025/TT-BTC, doanh nghiệp',
+    tt133: 'Thông tư 133/2016/TT-BTC, doanh nghiệp nhỏ và vừa',
+    chartLocked: 'Không thể thay đổi vì đã có sơ đồ tài khoản.',
+    chartFromFile: 'Sơ đồ tài khoản nạp từ tệp',
+    start: 'Ngày bắt đầu năm tài chính',
+    startHint: 'Năm tài chính dài 12 tháng tính từ ngày này.',
+    startLocked: 'Năm tài chính đã được tạo.',
+    submit: 'Bắt đầu sử dụng',
+    working: 'Đang thiết lập…',
+    failed:
+      'Thiết lập chưa hoàn tất. Vui lòng kiểm tra kết nối mạng và thử lại.',
+  },
+  guide: {
+    title: 'Thiết lập ban đầu',
+    progress: 'Đã hoàn thành {{done}}/{{total}}',
+    strip: 'Thiết lập ban đầu, đã hoàn thành {{done}}/{{total}}',
+    steps: 'Các bước thiết lập',
+    resume: 'Tiếp tục thiết lập',
+    skip: 'Bỏ qua bước này',
+    later: 'Làm sau',
+    skipped: 'Bỏ qua',
+    done: 'Đã hoàn thành',
+    failed: 'Không lưu được. Vui lòng thử lại.',
+    openFailed: 'Không mở được biểu mẫu. Vui lòng thử lại.',
+    year: 'năm {{year}}',
+    viewList: 'Xem danh sách',
+    viewItems: 'Xem mặt hàng',
+    viewWarehouses: 'Xem kho',
+    viewEntries: 'Xem phiếu kế toán',
+  },
+  steps: {
+    company: {
+      title: 'Công ty',
+      text: 'Thông tin công ty được dùng trên chứng từ và báo cáo.',
+    },
+    bank: {
+      title: 'Tài khoản ngân hàng',
+      text: 'Dùng để thu, chi và đối chiếu tiền gửi ngân hàng.',
+    },
+    customers: {
+      title: 'Khách hàng',
+      text: 'Danh sách khách hàng dùng khi lập hoá đơn bán và theo dõi công nợ phải thu.',
+    },
+    suppliers: {
+      title: 'Nhà cung cấp',
+      text: 'Danh sách nhà cung cấp dùng khi lập hoá đơn mua và theo dõi công nợ phải trả.',
+    },
+    stock: {
+      title: 'Hàng hoá và kho',
+      text: 'Dùng khi lập hoá đơn, nhập kho và xuất kho. Cần ít nhất một mặt hàng và một kho.',
+    },
+    opening: {
+      title: 'Số dư đầu kỳ',
+      text: 'Công nợ và số dư tài khoản tại thời điểm bắt đầu sử dụng phần mềm.',
+    },
+    users: {
+      title: 'Người dùng',
+      text: 'Thêm người cùng sử dụng phần mềm.',
+    },
+  },
+  count: {
+    bank_one: '{{total}} tài khoản',
+    bank_other: '{{total}} tài khoản',
+    customers_one: '{{total}} khách hàng',
+    customers_other: '{{total}} khách hàng',
+    suppliers_one: '{{total}} nhà cung cấp',
+    suppliers_other: '{{total}} nhà cung cấp',
+    stock_one: '{{total}} mặt hàng',
+    stock_other: '{{total}} mặt hàng',
+    opening_one: '{{total}} chứng từ',
+    opening_other: '{{total}} chứng từ',
+    users_one: '{{total}} người dùng',
+    users_other: '{{total}} người dùng',
+  },
+  have: 'Đã có {{what}}.',
+  company: {
+    name: 'Tên công ty',
+    taxId: 'Mã số thuế',
+    chart: 'Chế độ kế toán',
+    year: 'Năm tài chính',
+    none: 'Chưa nhập',
+    tt99: 'Thông tư 99/2025/TT-BTC',
+    tt133: 'Thông tư 133/2016/TT-BTC',
+    fromFile: 'Sơ đồ tài khoản nạp từ tệp',
+    edit: 'Sửa trong Thiết lập kế toán',
+  },
+  excel: {
+    title: 'Nhập từ Excel',
+    itemTitle: 'Nhập mặt hàng từ Excel',
+    text: 'Phù hợp khi đã có sẵn danh sách. Tải tệp mẫu, điền rồi tải lên.',
+    upload: 'Tải tệp lên',
+    template: 'Tải tệp mẫu',
+  },
+  ways: {
+    bankAccount: {
+      title: 'Thêm tài khoản ngân hàng',
+      text: 'Nhập ngân hàng, số tài khoản và tài khoản kế toán tương ứng.',
+      action: 'Thêm tài khoản ngân hàng',
+    },
+    customer: {
+      title: 'Thêm từng khách hàng',
+      text: 'Phù hợp khi chỉ có vài khách hàng. Chỉ cần nhập tên để bắt đầu.',
+      action: 'Thêm khách hàng',
+    },
+    supplier: {
+      title: 'Thêm từng nhà cung cấp',
+      text: 'Phù hợp khi chỉ có vài nhà cung cấp. Chỉ cần nhập tên để bắt đầu.',
+      action: 'Thêm nhà cung cấp',
+    },
+    item: {
+      title: 'Thêm từng mặt hàng',
+      text: 'Phù hợp khi chỉ có vài mặt hàng.',
+      action: 'Thêm mặt hàng',
+    },
+    warehouse: {
+      title: 'Thêm kho',
+      text: 'Nơi chứa hàng, dùng khi nhập và xuất kho.',
+      action: 'Thêm kho',
+    },
+    openingInvoices: {
+      title: 'Công nợ',
+      text: 'Nhập các hoá đơn bán, hoá đơn mua chưa thanh toán.',
+      action: 'Nhập công nợ',
+    },
+    openingJournal: {
+      title: 'Số dư tài khoản',
+      text: 'Lập phiếu đầu kỳ cho tiền mặt, tiền gửi và các tài khoản khác.',
+      action: 'Nhập số dư tài khoản',
+    },
+    user: {
+      title: 'Tài khoản đăng nhập',
+      text: 'Mỗi người một tài khoản, được phân quyền theo công việc.',
+      action: 'Thêm người dùng',
+    },
+  },
+};
+
+export default homeSetup;

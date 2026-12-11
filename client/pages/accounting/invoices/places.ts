@@ -121,6 +121,11 @@ export const PURCHASE_PLACES: Readonly<
     ['dueDate', 'f'],
     ['isReturn', 'f'],
     ['isImport', 'f'],
+    ['customsDeclarationNo', 'f'],
+    ['customsDeclarationDate', 'f'],
+    ['customsExchangeRate', 'f'],
+    ['importVatPaidDate', 'f'],
+    ['importTaxReceiptNo', 'f'],
     ['postingDate', 'f'],
     ['postingTime', 'f'],
     ['setPostingTime', 'f'],
@@ -213,7 +218,7 @@ export const PURCHASE_PLACES: Readonly<
   status: [['status', 'r']],
 };
 
-export type RowGroup = 'table' | 'strip' | 'stripDiff' | 'system';
+export type RowGroup = 'table' | 'strip' | 'stripDiff' | 'system' | 'importTax';
 export type RowPlaces = Readonly<Partial<Record<RowGroup, readonly Cell[]>>>;
 
 /** The rows of every line table: the table's own columns, the strip under a row (typed, then read when different), the system's. */
@@ -319,6 +324,18 @@ export const ROW_PLACES: Readonly<{
       ['stockUomRate', 'd'],
       ['rateWithMargin', 'd'],
       ['distributedDiscountAmount', 'd'],
+    ],
+    // Imported goods: their own table under the item table, and its line popup.
+    importTax: [
+      ['customsValue', 'f'],
+      ['importDutyRate', 'f'],
+      ['importDutyAmount', 'f'],
+      ['importVatRate', 'f'],
+      ['importVatAmount', 'f'],
+      ['exciseRate', 'f'],
+      ['exciseAmount', 'f'],
+      ['environmentTaxAmount', 'f'],
+      ['importVatDeductible', 'f'],
     ],
     system: [
       ['itemTaxRate', 's'],

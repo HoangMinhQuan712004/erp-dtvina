@@ -24,6 +24,8 @@ import { sharedWarmConverter, type WarmConverter } from './warm-converter.js';
  * Nothing here reads the database or the request: the template bytes and the data arrive resolved and authorized.
  */
 
+import { placePictures, pictureSizes } from './pictures.js';
+
 export type PrintFormat = 'docx' | 'xlsx';
 
 export interface RenderRequest {
@@ -233,9 +235,11 @@ export class CarboneRenderer implements TemplateRenderer {
           },
         );
       });
+      const placed =
+        request.format === 'docx' ? await placePictures(filled, pictureSizes(request.data)) : filled;
       if (request.output === 'document')
-        return { bytes: filled, mimeType: MIME[request.format], extension: request.format };
-      const pdf = await this.convert(directory, filled, request.format);
+        return { bytes: placed, mimeType: MIME[request.format], extension: request.format };
+      const pdf = await this.convert(directory, placed, request.format);
       return { bytes: pdf, mimeType: MIME.pdf, extension: 'pdf' };
     } finally {
       await rm(directory, { recursive: true, force: true });

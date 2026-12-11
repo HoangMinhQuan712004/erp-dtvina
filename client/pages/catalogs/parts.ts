@@ -28,6 +28,10 @@ import {
   SubscriptionActions,
   useSubscriptionSummary,
 } from '../accounting/recurring/subscription-parts.js';
+import {
+  FINANCIAL_NOTE_TABS,
+  useNoteSummary,
+} from '../accounting/notes/note-tab.js';
 import { useItemSummary } from './item-summary.js';
 import type { CatalogPlace } from './modules.js';
 import {
@@ -184,6 +188,7 @@ export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
     tabs: AUTO_REPEAT_TABS,
     useSummary: useAutoRepeatSummary,
   },
+  financialNote: { tabs: FINANCIAL_NOTE_TABS, useSummary: useNoteSummary },
   subscriptionPlan: {},
   subscription: {
     Lines: linesFor('subscription', { plans: SUBSCRIPTION_PLANS_SPEC }),

@@ -322,18 +322,15 @@ for (const profile of profiles) {
       await expect(page.getByText('@report')).toHaveCount(0);
       await shot(page, 'flow3-history');
     });
-    test('flow 4: home tile, receivable ageing, an age range, a party, an invoice drawer', async ({
+    // The overview's figure tiles were removed (owner 2026-12-11), so the flow opens the report itself.
+    test('flow 4: receivable ageing, an age range, a party, an invoice drawer', async ({
       page,
     }) => {
-      await page.goto(`${applicationUrl}/accounting`);
-      const tile = page.locator('[data-stat=receivable]');
-      await expect(tile).toBeVisible();
-      await expect(tile).toContainText(/\d/u);
-      await shot(page, 'flow4-home');
-      await press(tile);
-      await expect(page).toHaveURL(/aging-receivable\?.*mode=summary/u);
+      await page.goto(
+        `${applicationUrl}/accounting/reports/aging-receivable?mode=summary`,
+      );
       await expect(
-        page.getByRole('heading', { name: 'Tuổi nợ phải thu' }),
+        page.getByRole('heading', { name: 'Công nợ phải thu' }),
       ).toBeVisible();
       await expect(page.locator('[data-slot=age-tabs]')).toBeVisible();
 

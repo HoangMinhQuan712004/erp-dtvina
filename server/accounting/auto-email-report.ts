@@ -87,6 +87,16 @@ export const REPORT_DATE_FIELDS: Readonly<
   tt99b01: ['periodStartDate', 'periodEndDate'],
   tt99b02: ['periodStartDate', 'periodEndDate'],
   tt99b03: ['periodStartDate', 'periodEndDate'],
+  tt99b01klt: ['periodStartDate', 'periodEndDate'],
+  tt99b02klt: ['periodStartDate', 'periodEndDate'],
+  tt99b03klt: ['periodStartDate', 'periodEndDate'],
+  // An interim statement is of a quarter the person chose: no date of the send replaces it.
+  tt99b01a: [],
+  tt99b02a: [],
+  tt99b03a: [],
+  tt99b01b: [],
+  tt99b02b: [],
+  tt99b03b: [],
   tt133b01a: ['periodStartDate', 'periodEndDate'],
   tt133b01b: ['periodStartDate', 'periodEndDate'],
   tt133b01klt: ['periodStartDate', 'periodEndDate'],
@@ -94,6 +104,12 @@ export const REPORT_DATE_FIELDS: Readonly<
   tt133b02: ['periodStartDate', 'periodEndDate'],
   tt133b02sn: ['periodStartDate', 'periodEndDate'],
   tt133b03: ['periodStartDate', 'periodEndDate'],
+  tt133b09dnn: [],
+  tt133b09dnnklt: [],
+  tt133b09dnsn: [],
+  tt99b09dn: [],
+  tt99b09dnklt: [],
+  tt99b09a: [],
   grossNet: ['periodStartDate', 'periodEndDate'],
   financialStatement: ['periodStartDate', 'periodEndDate'],
   dayBook: ['from', 'to'],
@@ -404,7 +420,10 @@ function fileChecked(file: ReportFile): ReportFile {
 }
 
 /** The export request of a row for today: a PDF is built with the print's own source (letter head), the others as a workbook. */
-function requestOf(row: AutoEmailReportView, today: string): ReportExportRequest {
+function requestOf(
+  row: AutoEmailReportView,
+  today: string,
+): ReportExportRequest {
   return {
     report: row.report as ReportKey,
     filters: filtersFor(row, today),
@@ -767,7 +786,9 @@ export class AutoEmailReportService {
         to: addressesOf(row.emailTo),
         subject: row.name,
         html,
-        text: [row.name, row.description ?? '', when].filter(Boolean).join('\n'),
+        text: [row.name, row.description ?? '', when]
+          .filter(Boolean)
+          .join('\n'),
         ...(stored ? { attachments: [stored.ref] } : {}),
       });
       if ('refused' in result) {
@@ -908,7 +929,11 @@ export class AutoEmailReportService {
   }
 
   private async drop(key: string | undefined): Promise<void> {
-    if (key) await this.deps.files?.().delete(key).catch(() => undefined);
+    if (key)
+      await this.deps
+        .files?.()
+        .delete(key)
+        .catch(() => undefined);
   }
 
   /**

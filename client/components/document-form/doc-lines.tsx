@@ -77,6 +77,8 @@ export interface DocLineColumn {
   readonly required?: boolean;
   /** The name column keeps the floor its page declared (a `minmax(11rem,…)` is not raised to 13rem): for a table whose other columns hold inputs that cannot be narrower (the invoice at 1166px; coordinator 2026-12-08). */
   readonly keepFloor?: boolean;
+  /** A header too long for its narrow column takes two lines instead of widening it. */
+  readonly wrapHeader?: boolean;
 }
 
 export interface DocLineRow {
@@ -220,6 +222,11 @@ export interface DocLinesProps<Row extends DocLineRow> {
    * error of its fields): the row is drawn again when it changes.
    */
   readonly rowDep?: (row: Row, index: number) => unknown;
+  /**
+   * A last row of sums under a table ("Cộng"): what stands under each column, the label under the name. A card layout draws
+   * none (the document's totals say the same there).
+   */
+  readonly footer?: (column: DocLineColumn) => ReactNode;
 }
 
 const NO_COLUMNS: readonly DocLineColumn[] = [];
@@ -283,6 +290,7 @@ export function DocLines<Row extends DocLineRow>({
   className,
   cellDeps,
   rowDep,
+  footer,
 }: DocLinesProps<Row>): ReactElement {
   const { t } = useTranslation();
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -1056,7 +1064,10 @@ export function DocLines<Row extends DocLineRow>({
                           ? 'grow basis-[9rem]'
                           : column.card === 'full'
                             ? 'basis-full'
-                            : CARD_CELL[column.role],
+                            : column.wrapHeader
+                              ? // Wide enough for its long header on one line, so its box stays level with the others.
+                                'grow basis-[7.5rem]'
+                              : CARD_CELL[column.role],
                     )}
                   >
                     <div className='mb-1 text-xs text-muted-foreground'>
@@ -1103,7 +1114,10 @@ export function DocLines<Row extends DocLineRow>({
         <HeaderCell
           key={column.key}
           colKey={column.key}
-          className={ALIGN[column.role]}
+          className={cn(
+            ALIGN[column.role],
+            column.wrapHeader && 'whitespace-normal',
+          )}
           title={column.hint}
           column
           pin={pinLeft[column.key]}
@@ -1186,7 +1200,7 @@ export function DocLines<Row extends DocLineRow>({
           <div role='presentation' aria-hidden className='contents'>
             <SizerCell />
             {columns.map((column) => (
-              <SizerCell key={column.key} column>
+              <SizerCell key={column.key} column wrap={column.wrapHeader}>
                 {column.header}
               </SizerCell>
             ))}
@@ -1295,6 +1309,32 @@ export function DocLines<Row extends DocLineRow>({
               }}
             />
           ))}
+          {footer && rows.length ? (
+            <div role='row' data-slot='doc-lines-foot' className='contents'>
+              <Cell className='bg-muted/60' pin={0} pinEdge={edgeId === ''}>
+                {null}
+              </Cell>
+              {columns.map((column) => (
+                <Cell
+                  key={column.key}
+                  className={cn(
+                    ALIGN[column.role],
+                    'bg-muted/60 leading-8 font-semibold whitespace-nowrap tabular-nums',
+                    // The label starts where the names do, past the ▸'s slot.
+                    column.role === 'name' && 'pl-[2.375rem]',
+                  )}
+                  pin={pinLeft[column.key]}
+                  pinEdge={edgeId === column.key}
+                  column
+                >
+                  {footer(column)}
+                </Cell>
+              ))}
+              <Cell className='bg-muted/60 px-1' pin='right' column>
+                {null}
+              </Cell>
+            </div>
+          ) : null}
           {addRow}
           {hostNode}
           {columnsDialog}
@@ -1308,9 +1348,11 @@ export function DocLines<Row extends DocLineRow>({
 function SizerCell({
   children,
   column,
+  wrap,
 }: {
   readonly children?: ReactNode;
   readonly column?: boolean;
+  readonly wrap?: boolean;
 }): ReactElement {
   return (
     <div
@@ -1318,6 +1360,7 @@ function SizerCell({
       className={cn(
         'pointer-events-none invisible h-0 min-w-0 overflow-hidden px-3 py-0 text-xs leading-tight font-medium whitespace-nowrap',
         column && 'border-l border-transparent',
+        wrap && 'whitespace-normal',
       )}
     >
       {children}

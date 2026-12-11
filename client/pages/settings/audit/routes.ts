@@ -13,7 +13,7 @@ import { withTone } from '#lib/module-tone';
  */
 const auditRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
   {
-    parent: SYSTEM_SETTINGS_CATEGORIES.system,
+    parent: SYSTEM_SETTINGS_CATEGORIES.automation,
     kind: 'module',
     name: 'auditManagement',
     // Module tone (docs/design/visual-language.md): amber, "tracking and keeping a trail".

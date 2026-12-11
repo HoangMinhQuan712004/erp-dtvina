@@ -78,6 +78,7 @@ The design is [docs/design/permissions.md](../../docs/design/permissions.md) sec
   `useExcelExport()` (`#components/excel/use-excel-export`) starts a task and follows it in a dialog that downloads
   the file when done.
   `client/components/document-list.tsx` wires both from `GET /api/excel/types`; a list on its own page does the same.
+- The row limit is a dialog (`settings/limits-dialog.tsx`, route `excelAdminSettings` child of the history, button in its header), not a tab (2026-12-12). The task drawer lists the records of the import; `GET excel/imports/:id/records` refuses a query key it does not know (400), so send only `limit` and `undo`.
 - Pages (`client/pages/excel/routes.ts`, registered in `client/routes.ts`): `/excel` the person's history with the task
   drawer `tasks/:taskId` (the Inbox link), `/excel/import/:type` the three-step import, and System settings ›
   Nhập và xuất Excel (everyone's history, the row limit). The account menu links to `/excel`

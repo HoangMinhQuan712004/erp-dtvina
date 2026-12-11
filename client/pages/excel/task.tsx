@@ -190,8 +190,13 @@ function TaskBody({
           </Button>
         ) : null}
       </div>
+      {task.kind === 'import' && task.status === 'completed' ? (
+        <p className='rounded-md bg-muted p-3 text-sm'>
+          {t('excel.undo.description')}
+        </p>
+      ) : null}
       {task.kind === 'import' && task.seq ? (
-        <ImportRecords task={task} />
+        <ImportRecords key={task.status} task={task} />
       ) : null}
       <ConfirmDialog
         open={confirming}
@@ -220,8 +225,6 @@ function ImportRecords({
     {
       limit: 200,
       undo: filter === 'skipped' ? 'skipped' : undefined,
-      // Read again when the undo ends.
-      v: task.status,
     },
   );
   const list = useListData<{ data: ImportRecord[]; meta: { total: number } }>(
@@ -249,6 +252,14 @@ function ImportRecords({
         ) : null}
       </div>
       {list.loading && !list.data ? <Loading /> : null}
+      {list.error && !list.data ? (
+        <SettingsError error={list.error} retry={list.reload} />
+      ) : null}
+      {list.data && rows.length === 0 ? (
+        <p className='text-sm text-muted-foreground'>
+          {t('chungTu.excelRecords.none')}
+        </p>
+      ) : null}
       <ul className='flex flex-col divide-y divide-border rounded-lg border border-border'>
         {rows.map((record) => (
           <li

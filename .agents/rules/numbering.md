@@ -56,6 +56,14 @@ pure, `service.ts` the `NumberingService` behind `numberingServiceToken`) and `s
 - The dev application registers no document type, so the browser check (`storage/ui-workflow/numbering-ui/responsive.mjs`)
   mocks `/api/numbering/*`; `tests/client/numbering-page.test.tsx` covers the page against answered API calls.
 
+## Search, kinds and replacing a pattern (2026-12-12)
+
+The page's list of types searches by Vietnamese synonyms and folded words (`TYPE_ALIASES` in `model.ts`: "phiếu thu" finds the
+payment document), splits into Chứng từ and Danh mục, and shows the next number of each pattern. A condition's value is a list of
+the field's own choices (`options` from `documents/:type`); a field without a title shows its key humanised, never `accounting.…`.
+"Đổi mẫu số" on a pattern opens the same dialog as "Thêm mẫu" with the old pattern's conditions: saving adds the new pattern and
+turns the old one off, so numbers already issued stay. Dates show as dd/mm/yyyy.
+
 ## Submission keys
 
 `POST /api/numbering/types/:type/series` requires an `Idempotency-Key` and joins the submission receipt (the replay

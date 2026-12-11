@@ -3,7 +3,7 @@ import type { PermissionPageCatalog } from '@nocobase/app-plugin-authorization/c
 
 import { SETTINGS_GROUP, SETTINGS_HOME } from '#lib/navigation-transform';
 import {
-  buildRouteNavigation,
+  buildPageNavigation,
   buildSettingsCatalog,
 } from '../../routing/route-navigation.js';
 import { withSettingsShell } from '../../routing/settings-shell.js';
@@ -18,7 +18,7 @@ export function permissionPageCatalog(
   const routes = withSettingsShell(registered);
   return {
     routes,
-    navigation: buildRouteNavigation(routes, new Set()).filter(
+    navigation: buildPageNavigation(routes, new Set()).filter(
       (item) => ![SETTINGS_GROUP, SETTINGS_HOME].includes(item.route.name),
     ),
     settings: buildSettingsCatalog(routes, new Set()),

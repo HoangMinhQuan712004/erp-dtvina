@@ -14,6 +14,7 @@ import {
   BookOpenText,
   CalendarClock,
   CalendarRange,
+  NotebookText,
   CalendarSync,
   CalendarX2,
   ClipboardList,
@@ -93,6 +94,7 @@ export type CatalogKey =
   | 'autoRepeat'
   | 'subscriptionPlan'
   | 'subscription'
+  | 'financialNote'
   | 'accountCategory'
   | 'financialReportTemplate'
   | 'currency'
@@ -531,6 +533,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
           'accountManager',
           'marketSegment',
           'industry',
+          'relatedParty',
           'website',
           'customerDetails',
         ],
@@ -608,7 +611,7 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
       {
         title: 'catalogForm.groups.moreInfo',
         fold: true,
-        rows: ['website', 'supplierDetails'],
+        rows: ['relatedParty', 'website', 'supplierDetails'],
       },
     ],
     showWhen: { holdType: 'onHold', releaseDate: 'onHold' },
@@ -1062,6 +1065,30 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     ],
     createAs: 'dialog',
     keepOnCreateMore: ['parentCostCenter'],
+    drawer: 'simple',
+  },
+  // The Thuyết minh (B09) of one year: made from the year alone (the rule names it and picks its form), written in its own tab
+  // (client/pages/accounting/notes), never edited as fields.
+  financialNote: {
+    key: 'financialNote',
+    noOwner: true,
+    hideCode: true,
+    icon: NotebookText,
+    columns: [
+      { field: 'name' },
+      { field: 'fiscalYear' },
+      { field: 'noteForm' },
+      { field: 'noteState' },
+    ],
+    hidden: ['finalizedAt', 'finalizedById', 'noteVersion'],
+    filters: ['fiscalYear', 'noteForm', 'noteState'],
+    card: ['fiscalYear', 'noteState'],
+    lockedOnEdit: ['fiscalYear', 'noteForm', 'noteState'],
+    // The form is picked by the server from the year; a person names one only to make the selected notes of a quarter (B09a-DN).
+    form: [{ rows: ['fiscalYear', 'noteForm'] }],
+    fieldHints: { noteForm: 'catalogs.hints.financialNoteForm' },
+    defaultSort: '-createdAt',
+    createAs: 'dialog',
     drawer: 'simple',
   },
   fiscalYear: {
@@ -1963,6 +1990,7 @@ export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   account: BookOpenText,
   costCenter: Landmark,
   fiscalYear: CalendarRange,
+  financialNote: NotebookText,
   accountingPeriod: CalendarX2,
   paymentTerm: CalendarClock,
   paymentTermsTemplate: ClipboardList,
@@ -2022,6 +2050,7 @@ export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
     account: 'accounting',
     costCenter: 'accounting',
     fiscalYear: 'accounting',
+    financialNote: 'accounting',
     accountingPeriod: 'accounting',
     paymentTerm: 'accounting',
     paymentTermsTemplate: 'accounting',

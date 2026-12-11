@@ -52,22 +52,22 @@ function mount(
   );
 }
 
-it('groups the modules an administrator may open into categories of cards that open by keyboard', async () => {
+it('lists the pages an administrator may open as short rows that open by keyboard', async () => {
   const user = userEvent.setup();
   await mount();
-  const account = await screen.findByRole('region', {
-    name: 'Accounts & permissions',
+  const company = await screen.findByRole('region', {
+    name: 'Company and people',
   });
-  const cards = within(account).getAllByRole('link');
-  expect(cards.map((card) => card.textContent)).toEqual([
-    'UsersManage accounts, access and active sessions.',
-    'RolesRoles by job, who holds them, and what each person can really do.',
+  const rows = within(company).getAllByRole('link');
+  expect(rows.map((row) => row.textContent)).toEqual([
+    'UsersSign-in accounts and invitations',
+    'RolesAccess by job, and who holds it',
   ]);
-  expect(cards[0]).toHaveAttribute('href', '/main/settings/users');
-  expect(cards[1]).toHaveAttribute('href', '/main/settings/permissions');
-  // Categories without a module this viewer may open are not shown.
+  expect(rows[0]).toHaveAttribute('href', '/main/settings/users');
+  expect(rows[1]).toHaveAttribute('href', '/main/settings/permissions');
+  // Groups without a page this viewer may open are not shown.
   expect(screen.getAllByRole('region')).toHaveLength(1);
-  cards[1].focus();
+  rows[1]!.focus();
   await user.keyboard('{Enter}');
   await waitFor(() =>
     expect(screen.getByRole('status', { name: 'Route' })).toHaveTextContent(
@@ -76,7 +76,40 @@ it('groups the modules an administrator may open into categories of cards that o
   );
 });
 
-it('shows a restricted viewer only what they may open, opening a tabbed module on its readable view', async () => {
+it('finds a setting as it is typed, after "/", and opens it with Enter', async () => {
+  const user = userEvent.setup();
+  await mount();
+  const box = await screen.findByRole('searchbox', { name: 'Find a setting' });
+  expect(box).not.toHaveFocus();
+  await user.keyboard('/');
+  expect(box).toHaveFocus();
+  expect(box).toHaveValue('');
+  // By what the page is for, not only by its name.
+  await user.keyboard('invitations');
+  const results = await screen.findByRole('list', { name: 'Search results' });
+  expect(
+    within(results)
+      .getAllByRole('link')
+      .map((link) => link.textContent),
+  ).toEqual(['UsersCompany and people']);
+  expect(screen.queryByRole('region')).toBeNull();
+  await user.keyboard('{Escape}');
+  expect(box).toHaveValue('');
+  expect(await screen.findByRole('region')).toBeVisible();
+  await user.keyboard('zzzz');
+  expect(await screen.findByText('No setting matches “zzzz”.')).toBeVisible();
+  await user.clear(box);
+  await user.keyboard('roles');
+  await screen.findByRole('list', { name: 'Search results' });
+  await user.keyboard('{Enter}');
+  await waitFor(() =>
+    expect(screen.getByRole('status', { name: 'Route' })).toHaveTextContent(
+      '/settings/permissions',
+    ),
+  );
+});
+
+it('shows a restricted viewer only what they may open', async () => {
   await mount({
     member: true,
     grants: [
@@ -86,14 +119,13 @@ it('shows a restricted viewer only what they may open, opening a tabbed module o
       },
     ],
   });
-  const account = await screen.findByRole('region', {
-    name: 'Accounts & permissions',
+  const company = await screen.findByRole('region', {
+    name: 'Company and people',
   });
-  // Categories without a module this viewer may open are not shown.
   expect(screen.getAllByRole('region')).toHaveLength(1);
-  const cards = within(account).getAllByRole('link');
-  expect(cards).toHaveLength(1);
-  expect(cards[0]).toHaveAttribute('href', '/main/settings/permissions');
+  const rows = within(company).getAllByRole('link');
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toHaveAttribute('href', '/main/settings/permissions');
 });
 
 it('explains when there is nothing to manage', async () => {

@@ -1,6 +1,9 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
-import { Outlet } from 'react-router';
+import { SlidersHorizontalIcon } from 'lucide-react';
+import { Link, Outlet } from 'react-router';
+
+import { Button } from '#components/ui/button';
 
 import { ExcelHistory } from '../../excel/history.js';
 import { SettingsModulePage } from '../settings-module-page.js';
@@ -16,6 +19,12 @@ export default function ExcelAdminHistory(): ReactElement {
     <SettingsModulePage
       title={t('excel.admin.title')}
       description={t('excel.admin.historyDescription')}
+      actions={
+        <Button variant='outline' render={<Link to='settings' />}>
+          <SlidersHorizontalIcon />
+          {t('chungTu.excelLimits.action')}
+        </Button>
+      }
     >
       <ExcelHistory scope='all' />
       <Outlet />

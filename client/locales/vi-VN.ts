@@ -1,9 +1,12 @@
 import permissionAdmin from './permission-admin/vi-VN.js';
 import permissionMatrix from './permission-matrix/vi-VN.js';
 import orgChart from './org-chart/vi-VN.js';
+import homeSetupWords from './home-setup/vi-VN.js';
+import homeDashboardWords from './home-daily/vi-VN.js';
 import * as accountingSettings from './accounting-settings/vi-VN.js';
 import * as accountingControls from './accounting-controls/vi-VN.js';
 import * as accountingDimension from './accounting-dimension/vi-VN.js';
+import * as accountingNotes from './accounting-notes/vi-VN.js';
 import * as accountingB12 from './accounting-b12/vi-VN.js';
 import * as accountingAddE1 from './accounting-add-e1/vi-VN.js';
 import * as accountingAddE3 from './accounting-add-e3/vi-VN.js';
@@ -14,6 +17,7 @@ import * as accountingB13Ui from './accounting-b13-ui/vi-VN.js';
 import { todo as todoWords } from './todo/vi-VN.js';
 import { inboxPage as inboxPageWords } from './inbox-page/vi-VN.js';
 import * as accountingAer from './accounting-aer/vi-VN.js';
+import technicalScreens from './technical/vi-VN.js';
 import * as submissionQueue from './submission-queue/vi-VN.js';
 import * as accountingB14 from './accounting-b14/vi-VN.js';
 import * as accountingB14Ui from './accounting-b14-ui/vi-VN.js';
@@ -40,6 +44,7 @@ import * as accountingPeriod from './accounting-period/vi-VN.js';
 import { generalSettings } from './general-settings/vi-VN.js';
 import * as accountingDoc from './accounting-doc/vi-VN.js';
 import * as accountingInvoice from './accounting-invoice/vi-VN.js';
+import * as accountingImport from './accounting-invoice/import-vi-VN.js';
 import * as accountingOpening from './accounting-opening/vi-VN.js';
 import * as accountingPayment from './accounting-payment/vi-VN.js';
 import * as catalogForm from './catalog-form/vi-VN.js';
@@ -50,12 +55,17 @@ import * as catalogList from './catalog-list/vi-VN.js';
 import { catalogWords } from './catalog-words/vi-VN.js';
 import * as accountingReports from './accounting-reports/vi-VN.js';
 import * as printWords from './print/vi-VN.js';
+import { moduleMap } from './module-map/vi-VN.js';
+import { ownPages, pageTabs } from './cai-dat-gon/vi-VN.js';
+import { chungTu } from './lam-lai-chung-tu/vi-VN.js';
 import notificationSettings from './notification-settings/vi-VN.js';
+import systemStatus from './system-status/vi-VN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/vi-VN.js';
 import inboxViVN from '../extensions/nocobase-inbox/locales/vi-VN.js';
 import type { AppResource } from './en-US.js';
 import { rebrand, rebrandViVN } from './rebrand.js';
 import systemViVN from './system/vi-VN.js';
+import agentsViDesign from './agents-vi-design.js';
 import agentsViOverrides from './agents-vi.js';
 import agentsViPlugin from './agents-vi-plugin.js';
 import * as pluginsVi from './plugins-vi.js';
@@ -69,7 +79,6 @@ const viVN: AppResource = {
   navigation: {
     ...systemViVN.navigation,
     moduleHome: 'Trang chủ',
-    settingsOverview: 'Tổng quan',
     modules: 'Phân hệ',
     homeLink: 'Về trang chủ',
     inbox: 'Hộp thư',
@@ -463,6 +472,10 @@ const viVN: AppResource = {
         settingsUpdate: 'Sửa cài đặt kế toán',
         chartLoad: 'Nạp sơ đồ tài khoản',
         aiReportRead: 'Trợ lý AI đọc báo cáo',
+        noteText: 'Sửa phần chữ của thuyết minh',
+        noteCell: 'Sửa số của thuyết minh',
+        noteFinalize: 'Chốt thuyết minh',
+        noteReopen: 'Mở lại thuyết minh',
         accountMerge: 'Gộp tài khoản',
         reconcile: 'Đối trừ thanh toán với hoá đơn',
         unreconcile: 'Gỡ đối trừ thanh toán',
@@ -581,7 +594,7 @@ const viVN: AppResource = {
         settings: 'Cài đặt kế toán',
       },
       processDeferredAccounting: 'Xử lý hạch toán trả chậm',
-      settings: { selling: 'Cài đặt bán hàng' },
+      settings: { selling: 'Thiết lập bán hàng' },
       work: { step: 'Bước phân việc' },
       approval: {
         flow: 'Luồng duyệt',
@@ -742,6 +755,7 @@ const viVN: AppResource = {
   doc: accountingDoc.messages,
   accountingInvoice: {
     ...accountingInvoice.messages,
+    import: accountingImport.form,
     ...catalogMasters.invoiceMessages,
   },
   accountingOpening: accountingOpening.messages,
@@ -882,6 +896,10 @@ const viVN: AppResource = {
     },
   },
   generalSettings,
+  moduleMap,
+  ownPages,
+  pageTabs,
+  chungTu,
   catalogs: {
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
@@ -909,6 +927,7 @@ const viVN: AppResource = {
     },
     ...accountingDimension.catalogScreens,
     ...accountingB12.catalogScreens,
+    ...accountingNotes.catalogScreens,
     ...accountingB14Ui.catalogScreens,
     ...catalogMasters.catalogScreens,
     hints: catalogMasters.catalogHints,
@@ -959,7 +978,7 @@ const viVN: AppResource = {
       new: 'Thêm kho',
       newTitle: 'Kho mới',
       emptyTitle: 'Chưa có kho nào',
-      emptyText: 'Thêm kho để sau này nhập xuất hàng theo từng nơi.',
+      emptyText: 'Thêm kho rồi chọn làm kho mặc định cho mặt hàng.',
     },
     customerGroup: {
       title: 'Nhóm khách hàng',
@@ -1005,18 +1024,18 @@ const viVN: AppResource = {
       new: 'Thêm khách hàng',
       newTitle: 'Khách hàng mới',
       emptyTitle: 'Chưa có khách hàng nào',
-      emptyText: 'Thêm khách hàng để dùng khi lập báo giá và đơn hàng sau này.',
+      emptyText: 'Thêm khách hàng để lập hoá đơn bán và theo dõi công nợ.',
       searchPlaceholder: 'Tìm mã, tên, điện thoại, địa chỉ',
     },
     account: {
-      title: 'Tài khoản kế toán',
+      title: 'Hệ thống tài khoản',
       description:
         'Hệ thống tài khoản của công ty, theo cây: nhóm và tài khoản chi tiết.',
       new: 'Thêm tài khoản',
       newTitle: 'Tài khoản mới',
       emptyTitle: 'Chưa có tài khoản',
       emptyText:
-        'Nạp sơ đồ tài khoản ở Cài đặt hệ thống, Kế toán, Sơ đồ tài khoản.',
+        'Nạp bộ tài khoản ở Kế toán › Hệ thống tài khoản, nút Nạp bộ tài khoản.',
       searchPlaceholder: 'Tìm số hiệu hoặc tên',
     },
     costCenter: {
@@ -1079,7 +1098,7 @@ const viVN: AppResource = {
       new: 'Thêm nhà cung cấp',
       newTitle: 'Nhà cung cấp mới',
       emptyTitle: 'Chưa có nhà cung cấp nào',
-      emptyText: 'Thêm nhà cung cấp để dùng khi lập hoá đơn mua sau này.',
+      emptyText: 'Thêm nhà cung cấp để lập hoá đơn mua và theo dõi công nợ.',
     },
     bank: {
       title: 'Ngân hàng',
@@ -1469,6 +1488,7 @@ const viVN: AppResource = {
       accountingPeriod: accountingPeriod.catalogType,
       ...accountingDimension.catalogTypes,
       ...accountingB12.catalogTypes,
+      ...accountingNotes.catalogTypes,
       ...accountingB13.catalogTypes,
       ...accountingB14.catalogTypes,
       ...accountingB15.catalogTypes,
@@ -1505,6 +1525,7 @@ const viVN: AppResource = {
       ...accountingB15.catalogFields,
       ...accountingB20.catalogFields,
       ...accountingB12.catalogFields,
+      ...accountingNotes.catalogFields,
       ...accountingAddE1.catalogFields,
       ...accountingAddE4.catalogFields,
       ...catalogMasters.catalogFields,
@@ -1569,6 +1590,7 @@ const viVN: AppResource = {
       paymentTerms: 'Mẫu điều khoản thanh toán',
       releaseDate: 'Tạm giữ đến ngày',
       isFrozen: 'Đóng băng',
+      relatedParty: 'Bên liên quan',
       account: 'Tài khoản phải thu, phải trả',
       advanceAccount: 'Tài khoản trả trước',
       overdueBillingThreshold: 'Hạn mức nợ quá hạn',
@@ -1665,6 +1687,7 @@ const viVN: AppResource = {
       ...accountingDimension.catalogOptions,
       ...accountingB15.catalogOptions,
       ...accountingB12.catalogOptions,
+      ...accountingNotes.catalogOptions,
       ...accountingAddE1.catalogOptions,
       ...catalogMasters.catalogOptions,
       statementBasis: {
@@ -1883,7 +1906,7 @@ const viVN: AppResource = {
       ACCOUNTING_ACCOUNT_TYPE_BLOCKS_GROUP:
         'Tài khoản có loại tài khoản này không thể thành nhóm.',
       ACCOUNTING_ACCOUNT_IS_DEFAULT:
-        'Công ty đang dùng tài khoản này làm tài khoản mặc định, hãy đổi ở Công ty trước.',
+        'Tài khoản này đang là tài khoản mặc định, hãy đổi ở Tài khoản mặc định trước.',
       ACCOUNTING_ACCOUNT_FREEZE_NOT_ALLOWED:
         'Bạn không có vai trò được phép đóng băng hay mở băng tài khoản.',
       ACCOUNTING_ACCOUNT_BALANCE_MUST_BE:
@@ -1901,9 +1924,14 @@ const viVN: AppResource = {
         'Trung tâm chi phí đã có bút toán nên không đổi được.',
       ACCOUNTING_COST_CENTER_NUMBER_LOCKED: 'Số hiệu đã lưu thì không đổi nữa.',
       ACCOUNTING_COST_CENTER_IS_DEFAULT:
-        'Công ty đang dùng trung tâm chi phí này làm mặc định, hãy đổi ở Công ty trước.',
+        'Trung tâm chi phí này đang là mặc định, hãy đổi ở Tài khoản mặc định trước.',
       ACCOUNTING_FISCAL_YEAR_DATES:
         'Ngày kết thúc không thể trước ngày bắt đầu.',
+      ACCOUNTING_SETUP_COMPANY_NAME: 'Nhập tên công ty.',
+      ACCOUNTING_SETUP_CHART: 'Chọn chế độ kế toán.',
+      ACCOUNTING_SETUP_START: 'Chọn ngày bắt đầu năm tài chính.',
+      ACCOUNTING_SETUP_TT99_START:
+        'Thông tư 99 chỉ áp dụng cho năm tài chính bắt đầu từ 01/01/2026. Chọn ngày từ 01/01/2026 trở đi, hoặc chọn Thông tư 133.',
       ACCOUNTING_FISCAL_YEAR_NOT_ONE_YEAR:
         'Năm tài chính dài đúng một năm trừ một ngày; muốn khác thì đánh dấu "Năm ngắn".',
       ACCOUNTING_FISCAL_YEAR_OVERLAP:
@@ -1958,7 +1986,7 @@ const viVN: AppResource = {
       ACCOUNTING_GL_PARTY_DISABLED: 'Đối tượng này đã bị tắt.',
       ACCOUNTING_GL_PARTY_FROZEN: 'Đối tượng này đang bị đóng băng.',
       ACCOUNTING_GL_ROUND_OFF_ACCOUNT:
-        'Công ty chưa khai tài khoản làm tròn hoặc trung tâm chi phí làm tròn.',
+        'Chưa chọn tài khoản làm tròn hoặc trung tâm chi phí làm tròn ở Tài khoản mặc định.',
       ACCOUNTING_GL_SINGLE_ENTRY:
         'Chứng từ chỉ tạo ra một bút toán; cần ít nhất hai.',
       ACCOUNTING_GL_UNBALANCED: 'Tổng Nợ và tổng Có không bằng nhau.',
@@ -1999,7 +2027,7 @@ const viVN: AppResource = {
       ACCOUNTING_PE_ACCOUNT_SAME:
         'Tài khoản chi ra và nhận vào phải khác nhau.',
       ACCOUNTING_PE_ADVANCE_ACCOUNT_REQUIRED:
-        'Chưa đặt tài khoản trả trước mặc định của công ty (Thiết lập kế toán › Công ty), hoặc tài khoản trả trước của đối tượng.',
+        'Đối tượng này chưa có tài khoản trả trước.',
       ACCOUNTING_PE_ACCOUNT_PARTY_TYPE:
         'Tài khoản của đối tượng phải là phải thu (khách hàng) hoặc phải trả (nhà cung cấp).',
       ACCOUNTING_PE_CURRENCY:
@@ -2017,7 +2045,7 @@ const viVN: AppResource = {
       ACCOUNTING_PE_DIFFERENCE_NOT_ZERO:
         'Chênh lệch phải bằng 0 mới duyệt được chứng từ.',
       ACCOUNTING_PE_EXCHANGE_ACCOUNT_REQUIRED:
-        'Cần đặt tài khoản phí ngân hàng và trung tâm chi phí trong công ty để hạch toán phần chênh.',
+        'Chọn tài khoản phí ngân hàng và trung tâm chi phí ở Tài khoản mặc định để hạch toán phần chênh.',
       ACCOUNTING_PE_REFERENCE_TYPE_INVALID:
         'Đối tượng này không phân bổ được vào loại chứng từ này.',
       ACCOUNTING_PE_REFERENCE_REQUIRED:
@@ -2061,6 +2089,8 @@ const viVN: AppResource = {
         'Thuế loại số tiền cố định không thể gồm trong số tiền chi ra.',
       ACCOUNTING_PE_INVOICE_HAS_PAYMENTS:
         'Hoá đơn đã có chứng từ thanh toán được duyệt: huỷ chứng từ thanh toán trước.',
+      ACCOUNTING_PE_ADVANCE_RATE_BOOKED:
+        'Hoá đơn đã ghi sổ theo tỷ giá của khoản trả trước này: huỷ hoá đơn trước.',
       ACCOUNTING_RECON_PARTY_REQUIRED: 'Chọn đối tượng cần đối chiếu.',
       ACCOUNTING_RECON_ACCOUNT_REQUIRED: 'Chọn tài khoản công nợ.',
       ACCOUNTING_RECON_ACCOUNT_INVALID:
@@ -2329,6 +2359,7 @@ const viVN: AppResource = {
       ACCOUNTING_PI_PAID_AMOUNT_EXCEEDS:
         'Số tiền trả ngay không được vượt tổng hoá đơn.',
       ACCOUNTING_PI_WRITE_OFF_ACCOUNT_REQUIRED: 'Hãy chọn tài khoản xoá nợ.',
+      ...accountingImport.errors,
       ACCOUNTING_PI_HOLD_RELEASE_DATE: 'Ngày hết giữ phải sau hôm nay.',
       ACCOUNTING_PI_HOLD_RETURN: 'Hoá đơn trả hàng không thể bị giữ lại.',
       ACCOUNTING_PI_HOLD_NOT_APPROVED:
@@ -2417,7 +2448,7 @@ const viVN: AppResource = {
         'Phân bổ theo điều khoản thì mỗi dòng phải chọn điều khoản.',
       ACCOUNTING_TEMPLATE_DUPLICATE_TERM: 'Hai dòng có thể trùng điều khoản.',
       ACCOUNTING_TEMPLATE_IS_COMPANY_DEFAULT:
-        'Công ty đang dùng mẫu này làm mặc định, hãy đổi ở Công ty trước.',
+        'Mẫu này đang là mặc định, hãy đổi ở Thiết lập kế toán trước.',
       ACCOUNTING_BANK_NAME_TAKEN: 'Đã có ngân hàng tên này.',
       ACCOUNTING_BANK_ACCOUNT_NAME_TAKEN:
         'Ngân hàng này đã có tài khoản tên này.',
@@ -2522,6 +2553,8 @@ const viVN: AppResource = {
   orgChart,
   // System settings › Thông báo (docs/design/notification-settings.md).
   notificationSettings,
+  // Cài đặt hệ thống › Tình trạng hệ thống (docs/design/cai-dat-gon.md, mục 5).
+  systemStatus,
   org: {
     title: 'Tổ chức',
     description: 'Cây đơn vị, trưởng, phó và thành viên của từng đơn vị',
@@ -3182,22 +3215,23 @@ const viVN: AppResource = {
     },
     refusals: accountingSettings.refusals,
     search: accountingSettings.search,
-    title: 'Kế toán',
-    description: 'Công ty, thiết lập kế toán và sơ đồ tài khoản.',
+    title: 'Thiết lập kế toán',
+    description:
+      'Công ty, tài khoản mặc định, thiết lập kế toán và sơ đồ tài khoản.',
     saved: 'Đã lưu',
     save: 'Lưu',
     cancel: 'Huỷ',
     discard: 'Huỷ thay đổi',
     module: {
-      description: 'Công ty, cách hạch toán, hệ thống tài khoản và khoá sổ.',
-      openChart: 'Hệ thống tài khoản',
+      description:
+        'Tài khoản mặc định và cách hạch toán chứng từ.',
     },
     form: {
       changed: 'Đã sửa {{count}} ô',
       fix: '{{count}} ô cần sửa trước khi lưu',
       saving: 'Đang lưu…',
       network: 'Không gửi được. Kiểm tra mạng rồi bấm Lưu lại.',
-      saved: 'Đã lưu {{count}} ô của tab {{tab}}',
+      saved: 'Đã lưu {{count}} ô ở {{tab}}',
       consequence:
         'Chứng từ lập từ giờ dùng giá trị mới; chứng từ đã ghi sổ giữ nguyên.',
       openLog: 'Xem Nhật ký',
@@ -3326,6 +3360,7 @@ const viVN: AppResource = {
         isPaid: 'Trả ngay',
         isReturn: 'Trả hàng',
         isImport: 'Hàng nhập khẩu',
+        ...accountingImport.fields,
         itemCode: 'Mặt hàng',
         itemGroup: 'Nhóm mặt hàng',
         itemName: 'Tên mặt hàng',
@@ -3434,7 +3469,7 @@ const viVN: AppResource = {
     salesInvoice: { title: 'Hoá đơn bán' },
     purchaseInvoice: { title: 'Hoá đơn mua' },
     unreconcilePayment: {
-      title: 'Gỡ đối trừ',
+      title: 'Bỏ đối trừ',
       lines: { allocations: 'Dòng đã đối trừ' },
       fields: {
         voucherType: 'Loại chứng từ',
@@ -3589,6 +3624,7 @@ const viVN: AppResource = {
     repostAccountingLedger: accountingB12.repostAccountingLedger,
     repostPaymentLedger: accountingB12.repostPaymentLedger,
     repostScreen: accountingB12.repostScreen,
+    financialNotes: accountingNotes.screen,
     ledgerMergeScreen: accountingB12.ledgerMergeScreen,
     dunningType: accountingB13.dunningType,
     dunning: accountingB13.dunning,
@@ -3810,6 +3846,7 @@ const viVN: AppResource = {
         unreconcile: 'Gỡ đối trừ',
       },
     },
+    defaultAccounts: accountingSettings.defaultAccounts,
     company: {
       ...accountingSettings.company,
       tab: 'Công ty',
@@ -3828,6 +3865,7 @@ const viVN: AppResource = {
         defaultSellingTerms: 'Điều khoản bán hàng mặc định',
         defaultBuyingTerms: 'Điều khoản mua hàng mặc định',
         dateOfEstablishment: 'Ngày thành lập',
+        address: 'Địa chỉ',
         phoneNo: 'Điện thoại',
         email: 'Email',
         website: 'Trang web',
@@ -3865,14 +3903,15 @@ const viVN: AppResource = {
     },
     settings: {
       ...accountingSettings.settings,
-      tab: 'Thiết lập',
+      tab: 'Cách hạch toán',
       groups: {
         currency: 'Ngoại tệ',
         invoicing: 'Hoá đơn và thanh toán',
         taxes: 'Thuế',
         credit: 'Hạn mức và quá hạn',
         reports: 'Sổ và báo cáo',
-        reconcile: 'Đối trừ tự động',
+        reconcile: 'Đối trừ',
+        budget: 'Ngân sách',
         bank: 'Đối chiếu ngân hàng',
         subscription: 'Thuê bao',
         ...accountingAddE3.settingsGroups,
@@ -3927,7 +3966,7 @@ const viVN: AppResource = {
       },
     },
     chart: {
-      tab: 'Sơ đồ tài khoản',
+      tab: 'Nạp bộ tài khoản',
       now: {
         title: 'Hệ thống tài khoản đang dùng',
         description:
@@ -4039,7 +4078,7 @@ const viVN: AppResource = {
         missingTypes: 'Thiếu tài khoản thuộc các loại: {{list}}.',
       },
       load: {
-        sub: 'Sẽ xoá {{removed}} tài khoản, tạo {{created}} tài khoản cùng các trung tâm chi phí gốc và "Chính", rồi điền {{defaults}} tài khoản mặc định ở tab Công ty.',
+        sub: 'Sẽ xoá {{removed}} tài khoản, tạo {{created}} tài khoản cùng các trung tâm chi phí gốc và "Chính", rồi điền {{defaults}} tài khoản ở Tài khoản mặc định.',
         subNoDefaults:
           'Sẽ xoá {{removed}} tài khoản, tạo {{created}} tài khoản cùng các trung tâm chi phí gốc và "Chính".',
         waiting: 'Có bản xem trước không lỗi thì số liệu hiện ở đây.',
@@ -4066,16 +4105,14 @@ const viVN: AppResource = {
       loaded: 'Đã nạp sơ đồ tài khoản',
       result: {
         main: 'Đã nạp {{accounts}} tài khoản và {{costCenters}} trung tâm chi phí.',
-        defaultsSet_one: 'Đã điền {{count}} tài khoản mặc định ở tab Công ty.',
-        defaultsSet_other:
-          'Đã điền {{count}} tài khoản mặc định ở tab Công ty.',
+        defaultsSet_one: 'Đã điền {{count}} ô ở Tài khoản mặc định.',
+        defaultsSet_other: 'Đã điền {{count}} ô ở Tài khoản mặc định.',
         defaultsMissing: 'Chưa đặt được tài khoản mặc định: {{list}}.',
-        viewCompany: 'Xem tab Công ty',
+        viewDefaults: 'Xem Tài khoản mặc định',
       },
     },
     closing: {
       tab: 'Khoá sổ',
-      tabHint: 'đến {{day}}',
       status: {
         locked: 'Sổ đã khoá đến hết ngày',
         unlocked: 'Sổ chưa khoá',
@@ -4387,7 +4424,7 @@ const viVN: AppResource = {
   process: {
     // System settings › Quy trình (client/pages/settings/process, approval.md "Giao diện: chi tiết").
     admin: {
-      title: 'Quy trình',
+      title: 'Quy trình duyệt',
       description: 'Quy trình chứng từ, luồng duyệt, uỷ quyền và lịch sử chạy.',
       tabs: {
         definitions: 'Quy trình',
@@ -5460,55 +5497,69 @@ const viVN: AppResource = {
     signOutFailed:
       'Không gỡ được trình duyệt này khỏi thông báo đẩy. Vui lòng thử lại.',
   },
-  // Làm lại giao diện A1: số liệu sống trên thẻ Cài đặt hệ thống (`settings-home-figures.tsx`).
+  // Trang Cài đặt hệ thống và năm nhóm của nó (`settings-home.tsx`, `settingsGroups`).
   settingsHome: {
+    company: 'Công ty',
+    companyDescription: 'Tên, mã số thuế, địa chỉ, liên hệ, bản in',
+    groups: {
+      people: 'Công ty và người',
+      work: 'Cách làm việc',
+      system: 'Hệ thống',
+    },
+    rows: {
+      print: 'In ấn',
+      audit: 'Nhật ký',
+      ai: 'AI',
+      status: 'Tình trạng hệ thống',
+    },
+    statusOpen: 'Xem',
+    technical: {
+      security: 'Bảo mật',
+      infrastructure: 'Hạ tầng',
+    },
+    search: {
+      label: 'Tìm thiết lập',
+      clear: 'Xoá nội dung tìm',
+      results: 'Kết quả tìm',
+      none: 'Không tìm thấy thiết lập nào khớp “{{query}}”.',
+    },
+    descriptions: {
+      systemStatus: 'Mọi thứ có đang chạy không',
+      accountingCompany: 'Tên, mã số thuế, địa chỉ, liên hệ, bản in',
+      settingsOrganization: 'Cây đơn vị, trưởng đơn vị',
+      settingsUsers: 'Tài khoản đăng nhập và lời mời',
+      settingsPermissions: 'Quyền và người được gán',
+      processManagement: 'Luồng duyệt và uỷ quyền',
+      numberingSettings: 'Mẫu số và bộ đếm',
+      printAdmin: 'Mẫu in, đầu thư, điều khoản, tiêu đề in, thẻ dữ liệu',
+      accountingLetterHeads: 'Phần đầu trang của bản in',
+      accountingPrintHeadings: 'Tên chứng từ ghi trên bản in',
+      accountingTermsAndConditions: 'Soạn sẵn cho đơn, hoá đơn',
+      generalSystemSettings: 'Làm tròn, số chữ số thập phân',
+      notificationManagement: 'Loại thông báo, kênh gửi, lịch sử gửi',
+      schedules: 'Việc chạy theo lịch, bật hoặc tắt',
+      excelAdmin: 'Giới hạn và lịch sử nhập, xuất tệp',
+      auditManagement: 'Hoạt động, nhập xuất Excel, thời hạn lưu',
+      accountingLanguages: 'Theo từng khách hàng',
+      accountingCountries: 'Danh sách quốc gia để chọn',
+      agents: 'Agent, mô hình, runner, skill, mức sử dụng',
+      models: 'Kết nối AI bằng API key',
+      runtimes: 'Máy chạy Claude Code, Codex',
+      skills: 'Hướng dẫn làm việc cho agent',
+      usage: 'Lượt dùng và chi phí AI',
+      authenticationSettings: 'Cách đăng nhập, mật khẩu',
+      apiKeysSystem: 'Cho phần mềm khác kết nối',
+      backgroundJobs: 'Việc đang chờ, đang chạy, bị lỗi',
+      fileStorage: 'Nơi lưu tệp tải lên',
+      databaseExplorer: 'Xem các bảng dữ liệu',
+      plugins: 'Các phần mở rộng đang cài',
+    },
     emptyDescription:
       'Mô-đun sẽ hiện ở đây khi quản trị viên cấp quyền cho bạn.',
-    figures: {
-      users_one: '{{total}} người dùng',
-      users_other: '{{total}} người dùng',
-      usersLocked: '{{total}} đã tắt',
-      roles_one: '{{total}} vai trò',
-      roles_other: '{{total}} vai trò',
-      rolesUnassigned: '{{total}} chưa gán cho ai',
-      units_one: '{{total}} đơn vị',
-      units_other: '{{total}} đơn vị',
-      unitsWithoutHead: '{{total}} chưa có trưởng',
-      audit_one: '{{total}} sự kiện trong 24 giờ',
-      audit_other: '{{total}} sự kiện trong 24 giờ',
-      auditCapped: 'Hơn {{total}} sự kiện trong 24 giờ',
-      capabilities_one: '{{total}} tính năng',
-      capabilities_other: '{{total}} tính năng',
-    },
   },
   // Làm lại giao diện A1: ô số và trang, chứng từ vừa mở trên Trang chủ (`client/pages/home/dashboard.tsx`).
-  homeDashboard: {
-    stats: {
-      label: 'Tổng quan',
-      unread: 'Chưa đọc',
-      unreadHint: 'Đang chờ trong hộp thư',
-      unreadNone: 'Đã đọc hết',
-      todo: 'Cần làm',
-      todoHint: 'Yêu cầu đang chờ bạn',
-      todoNone: 'Không có việc chờ bạn',
-      users: 'Người dùng',
-      usersLocked_one: '{{total}} tài khoản đã tắt',
-      usersLocked_other: '{{total}} tài khoản đã tắt',
-      usersNoneLocked: 'Không có tài khoản nào đã tắt',
-      units: 'Đơn vị',
-      unitsWithoutHead_one: '{{total}} đơn vị chưa có trưởng',
-      unitsWithoutHead_other: '{{total}} đơn vị chưa có trưởng',
-      unitsAllHeaded: 'Đơn vị nào cũng có trưởng',
-    },
-    recent: {
-      title: 'Gần đây',
-      pages: 'Trang',
-      documents: 'Chứng từ',
-      emptyTitle: 'Chưa mở gì',
-      emptyDescription:
-        'Trang và chứng từ bạn mở sẽ hiện ở đây để quay lại bằng một lần bấm.',
-    },
-  },
+  homeSetup: homeSetupWords,
+  homeDashboard: homeDashboardWords,
   // Phase 6l (docs/design/sidebar.md, "Tìm kiếm chung"): bảng lệnh và trang kết quả tìm kiếm.
   // Visual redo A2: the explanations of the Database explorer's empty states.
   databaseExplorer: {
@@ -6157,6 +6208,8 @@ const viVN: AppResource = {
   // One word for one action on the Users page: "Tắt"/"Bật", as everywhere else in the application.
   settings: {
     ...systemViVN.settings,
+    // The system's description line is left out: the settings page has none (2026-12-11).
+    home: { empty: systemViVN.settings.home.empty },
     // Application change (template 2.0.0-beta.11): keys the template's settings copy no longer carries but the
     // application's Users and Permission pages still read. See .agents/rules/users-permissions.md.
     notificationManagementDescription:
@@ -6170,14 +6223,9 @@ const viVN: AppResource = {
     allRoles: 'Tất cả vai trò',
     assignedRoles: 'Vai trò đã gán',
     passwordPolicy: 'Mật khẩu không đáp ứng chính sách mật khẩu hiện tại.',
-    home: {
-      ...systemViVN.settings.home,
-      description:
-        'Tài khoản, quyền, cấu hình nghiệp vụ và các khả năng hệ thống đều ở đây.',
-    },
     categories: {
       account: 'Tài khoản và quyền',
-      business: 'Cấu hình nghiệp vụ',
+      business: 'Thiết lập theo phân hệ',
       automation: 'Quy trình và tự động hoá',
       messages: 'Thông tin liên lạc',
       ai: 'AI',
@@ -6835,6 +6883,8 @@ const viVN: AppResource = {
     },
   },
   // Cài đặt hệ thống › Việc nền (docs/design/redis-plugins.md). Thuật ngữ giữ tiếng Anh: queue, worker, backend.
+  // Technical System settings screens (docs/design/lam-lai-ky-thuat.md).
+  technical: technicalScreens,
   backgroundJobs: {
     title: 'Việc nền',
     description: 'Queue, worker và lịch của những việc ứng dụng chạy nền.',
@@ -6959,11 +7009,14 @@ const viVN: AppResource = {
       rebrandViVN['@nocobase/app-plugin-knowledge'],
     // The AI assistant plugin's Vietnamese in the owner's kept words (agent, runner, Skill): .agents/rules/agents.md.
     '@nocobase/app-plugin-agents': pluginsVi.merge(
-      pluginsVi.merge(agentsViPlugin, pluginsVi.agentsExtra),
-      agentsViOverrides,
+      pluginsVi.merge(
+        pluginsVi.merge(agentsViPlugin, pluginsVi.agentsExtra),
+        agentsViOverrides,
+      ),
+      agentsViDesign,
     ) as never, // en-US now carries the rebranded keys (rebrand.ts); this loose tree holds them in Vietnamese
     // Strings the plugins ship in English: client/locales/plugins-vi.ts.
-    '@nocobase/app-client': pluginsVi.appClient,
+    '@nocobase/app-client': pluginsVi.appClient as never, // nested from flat keys, typed loosely like authentication's
     '@nocobase/app-plugin-api-keys': pluginsVi.apiKeys,
     '@nocobase/app-plugin-authentication': pluginsVi.authentication as never,
     '@nocobase/app-plugin-notification': pluginsVi.merge(

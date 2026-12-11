@@ -765,6 +765,30 @@ label[data-focus-visible],
   width: 1.125rem;
   height: 1.125rem;
 }
+/* A subsystem's cell: its short name under the icon. As wide as the 3.5rem rail allows, so the docked sidebar's width
+   (and the 1280px it needs) stays the same; a name too long for one line wraps to a second. */
+.app-rail-item[data-captioned] {
+  display: flex;
+  width: 3.25rem;
+  height: auto;
+  min-height: 2.75rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  padding-block: 0.3125rem;
+}
+.app-rail-label {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 0.625rem;
+  font-weight: 500;
+  line-height: 0.75rem;
+  text-align: center;
+}
 /* A rail entry declared without an icon shows its first letter. */
 .app-rail-initial {
   font-size: 0.8125rem;
@@ -814,11 +838,13 @@ label[data-focus-visible],
 .app-navigation > nav > [data-slot='sidebar-group'] {
   padding: 0 0.5rem 0.5rem;
 }
-/* A section's heading reads as a heading over its entries, not as one of them. */
+/* A section's heading reads as a heading over its entries, not as one of them: the module flyout's group heading
+   (module-flyout.tsx), which the owner chose on 2026-12-11. */
 .app-navigation [data-sidebar='group-label'] {
   height: 1.75rem;
   padding-inline: 0.5rem;
-  color: color-mix(in oklch, var(--sidebar-foreground) 50%, var(--sidebar));
+  color: var(--muted-foreground);
+  font-weight: 600;
 }
 .app-navigation
   :is(
@@ -1913,11 +1939,13 @@ html[data-phone-picker] [data-doc-detail-sheet] {
   background: var(--muted);
   color: var(--muted-foreground);
 }
-[data-slot='dropdown-menu-item'][data-agent] [data-slot='badge'][data-tone='blue'] {
+[data-slot='dropdown-menu-item'][data-agent]
+  [data-slot='badge'][data-tone='blue'] {
   background: color-mix(in srgb, var(--primary) 10%, var(--card));
   color: var(--primary);
 }
-[data-slot='dropdown-menu-item'][data-agent] [data-slot='badge'][data-tone='amber'] {
+[data-slot='dropdown-menu-item'][data-agent]
+  [data-slot='badge'][data-tone='amber'] {
   background: var(--status-warning-background);
   color: var(--status-warning);
 }
@@ -1935,4 +1963,15 @@ html[data-phone-picker] [data-doc-detail-sheet] {
   [data-slot='dropdown-menu-item'][data-agent] {
     min-height: 2.75rem;
   }
+}
+
+/* Application change (docs/design/lam-lai-ai.md, mục 2.3): the agents plugin's tables (Agent, Runner, Usage) carry the thin
+   vertical column lines every table of this application has. `PageStripExtras` marks the AI strip with data-page-strip, and
+   the page follows it as a sibling. After a plugin upgrade open the five tabs: the rule relies on data-slot='table'. */
+[data-slot='page-strip-extras'][data-page-strip='ai']
+  ~ *
+  [data-slot='table']
+  :is(th, td)
+  + :is(th, td) {
+  border-inline-start: 1px solid var(--color-table-column-line);
 }

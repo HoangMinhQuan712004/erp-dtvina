@@ -255,3 +255,35 @@ describe('ancestor return query', () => {
     expect(screen.getByRole('status')).toHaveTextContent('?page=3');
   });
 });
+
+// docs/design/dieu-huong-phan-he.md: a business page's trail starts at its subsystem. A module's groups share its path,
+// so a lookup by address finds a group instead of the home; the level must stay a link all the same.
+describe('the subsystem level', () => {
+  const invoices = {
+    ...page('salesInvoices', '/sales/sales-invoices'),
+    breadcrumb: { title: 'Invoices' },
+  };
+  const group = {
+    ...page('salesDocuments', '/sales', [invoices]),
+    componentLoader: undefined,
+  };
+  const tree = [page('sales', '/sales', [group])];
+  it('leads the trail and links to the subsystem home', () => {
+    render(
+      <TestI18nProvider runtime={runtime}>
+        <MemoryRouter initialEntries={['/sales/sales-invoices']}>
+          <RouteTreeProvider routes={tree} access={allowed}>
+            <PageBreadcrumbProvider>
+              <Breadcrumbs />
+            </PageBreadcrumbProvider>
+          </RouteTreeProvider>
+        </MemoryRouter>
+      </TestI18nProvider>,
+    );
+    expect(
+      screen
+        .getAllByRole('link', { name: /Sales/u })
+        .map((link) => link.getAttribute('href')),
+    ).toContain('/sales');
+  });
+});

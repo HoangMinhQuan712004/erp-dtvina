@@ -6,6 +6,8 @@ import {
   type AccountNode,
   type ReportContext,
 } from '../reports/shared.js';
+import { TT99_B01KLT } from './tt99-sets-templates.js';
+import { runInterim, type InterimChoice } from './interim.js';
 import { evaluateFormula, FormulaError, referencesOf } from './formula.js';
 import {
   addDaysText,
@@ -136,6 +138,8 @@ export interface RunFilters extends PeriodFilters, StatementFilters {
    * answer of the assistant cannot show it.
    */
   readonly includeHidden?: boolean | undefined;
+  /** An interim statement of Thông tư 99 (`interim.ts`): the template is the annual one it is read from. */
+  readonly interim?: InterimChoice | undefined;
 }
 
 function monthsBetween(from: string, to: string): number {
@@ -243,6 +247,12 @@ export interface ResultRow {
 
 export interface TemplateResult {
   readonly report: 'financialStatement';
+  /** Set when this is an interim statement: the choice and the days of its quarter. */
+  readonly interim?: InterimChoice & {
+    readonly quarterStart: string;
+    readonly quarterEnd: string;
+    readonly yearName: string;
+  };
   readonly template: {
     readonly id: string;
     readonly name: string;
@@ -270,7 +280,11 @@ export interface TemplateResult {
       name: string;
       amount: number;
       /** `ACCOUNTING_REPORT_MISSING_CLASSIFICATION` only: what the company has to set. */
-      reason?: 'cashFlowRole' | 'borrowingCost' | 'investmentProperty';
+      reason?:
+        | 'cashFlowRole'
+        | 'borrowingCost'
+        | 'investmentProperty'
+        | 'exchangeDifferenceOpen';
     }[];
   }[];
   readonly drillFilters: Record<string, unknown>;
@@ -576,7 +590,11 @@ async function classificationWarnings(run: CoreRun): Promise<
     number: string | null;
     name: string;
     amount: number;
-    reason: 'cashFlowRole' | 'borrowingCost' | 'investmentProperty';
+    reason:
+      | 'cashFlowRole'
+      | 'borrowingCost'
+      | 'investmentProperty'
+      | 'exchangeDifferenceOpen';
   }[]
 > {
   const { env, columns, template } = run;
@@ -585,7 +603,11 @@ async function classificationWarnings(run: CoreRun): Promise<
     number: string | null;
     name: string;
     amount: number;
-    reason: 'cashFlowRole' | 'borrowingCost' | 'investmentProperty';
+    reason:
+      | 'cashFlowRole'
+      | 'borrowingCost'
+      | 'investmentProperty'
+      | 'exchangeDifferenceOpen';
   }[] = [];
   for (const [id, item] of env.classWarnings) {
     const account = env.accounts.find((a) => a.id === id);
@@ -596,6 +618,26 @@ async function classificationWarnings(run: CoreRun): Promise<
       amount: roundTo(item.amount, env.precision),
       reason: item.reason,
     });
+  }
+  // B01-DNSN code 430 is account 418 less 419 as its guide says, so a balance left on 413 (which Circular 133 Điều 52 says has none at the
+  // end of the period: the net revaluation difference goes to 515 or 635) is not on the statement and the two sides differ by it.
+  if (template.name.startsWith('TT133 B01-DNSN')) {
+    const closing = await env.balances('closing', 'dropExceptHeads', [
+      columns[0],
+    ]);
+    for (const account of env.accounts.filter(
+      (a) => !a.isGroup && !!a.number && a.number.startsWith('413'),
+    )) {
+      const amount = closing.sums.get(account.id)?.[columns[0].key] ?? 0;
+      if (Math.abs(amount) >= 0.5 / 10 ** env.precision)
+        out.push({
+          id: account.id,
+          number: account.number,
+          name: account.name,
+          amount: roundTo(amount, env.precision),
+          reason: 'exchangeDifferenceOpen',
+        });
+    }
   }
   const key = template.name.startsWith('TT133') ? 'tt133' : 'tt99';
   const groups = CLASSIFIED_GROUPS[key];
@@ -655,6 +697,12 @@ export async function runTemplate(
       400,
       'template',
     );
+  if (filters.interim) {
+    const { years } = await statementContext(ctx, filters);
+    return runInterim(template, filters.interim, filters, years, (one) =>
+      runTemplate(ctx, registry, template, one),
+    );
+  }
   const run = await core(ctx, registry, template, filters, 0);
   const { columns, byCode, env } = run;
   const showZero = filters.showZeroValues === true;
@@ -811,7 +859,8 @@ export async function runTemplate(
       });
   }
   // The accounts a short or long line could not split for lack of term data (cach-lay-so.md 5.4): they stayed on the line of their category.
-  if (run.env.termWarnings.size) {
+  // B01-DNKLT adds the short and the long term of each line together (Thông tư 99, mục 2.1a), so a missing split changes nothing.
+  if (run.env.termWarnings.size && template.name !== TT99_B01KLT.templateName) {
     const byId = new Map(run.env.accounts.map((a) => [a.id, a]));
     warnings.push({
       code: 'ACCOUNTING_REPORT_MISSING_TERM_DATA',

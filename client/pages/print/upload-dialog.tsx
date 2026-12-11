@@ -1,7 +1,10 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { UploadIcon } from 'lucide-react';
+import { DownloadIcon, UploadIcon } from 'lucide-react';
 import { useId, useRef, useState, type ReactElement } from 'react';
+import { Link } from 'react-router';
+
+import { saveStream } from '#components/excel/model';
 
 import {
   FormDialog,
@@ -24,6 +27,7 @@ import { Textarea } from '#components/ui/textarea';
 import {
   sizeText,
   useRefresh,
+  useAdminTemplates,
   useRefusalText,
   useTags,
   useTargets,
@@ -67,9 +71,14 @@ export function UploadDialog({
   const [file, setFile] = useState<File>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState<PrintTemplate>();
+  const all = useAdminTemplates();
   const [kind, key] = template
     ? [template.targetKind, template.targetKey]
-    : (target.split(':') as ['document' | 'report' | undefined, string | undefined]);
+    : (target.split(':') as [
+        'document' | 'report' | undefined,
+        string | undefined,
+      ]);
   const tags = useTags(template ? undefined : kind, key);
   const conditions = tags.data?.conditions ?? [];
 
@@ -88,6 +97,24 @@ export function UploadDialog({
       })),
     ),
   ];
+  const original = template
+    ? undefined
+    : (all.data ?? []).find(
+        (item) =>
+          item.builtin && item.targetKind === kind && item.targetKey === key,
+      );
+  const targetTitle = items.find((item) => item.value === target)?.label ?? '';
+  const downloadOriginal = async () => {
+    if (!original) return;
+    try {
+      const stream = await api.stream({
+        path: `print/templates/${encodeURIComponent(original.id)}/file`,
+      });
+      await saveStream(stream, `${original.name}.${original.format}`);
+    } catch (caught) {
+      setError(refusal(caught));
+    }
+  };
   const valid = !!file && (template ? true : !!target && !!name.trim());
 
   const submit = async () => {
@@ -98,9 +125,9 @@ export function UploadDialog({
       const body = new FormData();
       body.append('file', file);
       if (note.trim()) body.append('note', note.trim());
-      let saved: PrintTemplate;
+      let result: PrintTemplate;
       if (template) {
-        saved = await write<PrintTemplate>(api, {
+        result = await write<PrintTemplate>(api, {
           path: `print/templates/${encodeURIComponent(template.id)}/revisions`,
           method: 'POST',
           body,
@@ -115,7 +142,7 @@ export function UploadDialog({
           body.append('whenField', field ?? '');
           body.append('whenValue', value ?? '');
         }
-        saved = await write<PrintTemplate>(api, {
+        result = await write<PrintTemplate>(api, {
           path: 'print/templates',
           method: 'POST',
           body,
@@ -125,12 +152,18 @@ export function UploadDialog({
       toaster.show({
         type: 'success',
         title: t(
-          template ? 'print.admin.upload.revisionDone' : 'print.admin.upload.done',
-          { name: saved.name },
+          template
+            ? 'print.admin.upload.revisionDone'
+            : 'print.admin.upload.done',
+          { name: result.name },
         ),
       });
-      onDone?.(saved);
-      onClose();
+      if (template) {
+        onDone?.(result);
+        onClose();
+      } else {
+        setSaved(result);
+      }
     } catch (caught) {
       setError(refusal(caught));
     } finally {
@@ -149,96 +182,91 @@ export function UploadDialog({
         <OverlayHeader
           lead={<TileLead icon={UploadIcon} tone='rose' />}
           title={t(
-            template ? 'print.admin.upload.revisionTitle' : 'print.admin.upload.title',
+            template
+              ? 'print.admin.upload.revisionTitle'
+              : 'print.admin.upload.title',
           )}
           description={
             template
-              ? t('print.admin.upload.revisionDescription', { name: template.name })
+              ? t('print.admin.upload.revisionDescription', {
+                  name: template.name,
+                })
               : t('print.admin.upload.description')
           }
         />
       }
       footer={
-        <OverlayFooter
-          primary={{
-            label: t(
-              template ? 'print.admin.upload.revisionSubmit' : 'print.admin.upload.submit',
-            ),
-            form: formId,
-            disabled: !valid,
-            busy,
-          }}
-        />
+        saved ? undefined : (
+          <OverlayFooter
+            primary={{
+              label: t(
+                template
+                  ? 'print.admin.upload.revisionSubmit'
+                  : 'print.admin.upload.submit',
+              ),
+              form: formId,
+              disabled: !valid,
+              busy,
+            }}
+          />
+        )
       }
     >
-      <form
-        id={formId}
-        className='flex flex-col gap-4'
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
-      >
-        {template ? null : (
-          <>
-            <FormField id={`${formId}-target`} label={t('print.admin.upload.target')}>
-              <Select
-                items={items}
-                value={target}
-                onValueChange={(value) => {
-                  setTarget(String(value ?? ''));
-                  setCondition(NONE);
-                }}
-              >
-                <SelectTrigger id={`${formId}-target`} className='w-full'>
-                  <SelectValue placeholder={t('print.admin.upload.targetPlaceholder')} />
-                </SelectTrigger>
-                <SelectContent>
-                  {items.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FormField>
-            <FormField id={`${formId}-name`} label={t('print.admin.upload.name')}>
-              <Input
-                id={`${formId}-name`}
-                value={name}
-                maxLength={200}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </FormField>
-            <FormField
-              id={`${formId}-description`}
-              label={t('print.admin.upload.descriptionField')}
-              optional
+      {saved ? (
+        <div className='flex flex-col gap-4'>
+          <p className='text-sm'>
+            {t('chungTu.print.upload.done', { name: saved.name })}
+          </p>
+          <div className='flex flex-wrap gap-2'>
+            <button
+              type='button'
+              className='bg-primary text-primary-foreground inline-flex min-h-9 items-center rounded-md px-3 text-sm pointer-coarse:min-h-11'
+              onClick={() => {
+                onDone?.(saved);
+                onClose();
+              }}
             >
-              <Textarea
-                id={`${formId}-description`}
-                value={description}
-                maxLength={1000}
-                rows={2}
-                onChange={(event) => setDescription(event.target.value)}
-              />
-            </FormField>
-            {conditions.length ? (
+              {t('chungTu.print.upload.tryNow')}
+            </button>
+            <button
+              type='button'
+              className='border-input hover:bg-muted inline-flex min-h-9 items-center rounded-md border px-3 text-sm pointer-coarse:min-h-11'
+              onClick={onClose}
+            >
+              {t('chungTu.print.upload.later')}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <form
+          id={formId}
+          className='flex flex-col gap-4'
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submit();
+          }}
+        >
+          {template ? null : (
+            <>
               <FormField
-                id={`${formId}-condition`}
-                label={t('print.admin.upload.condition')}
-                hint={t('print.admin.upload.conditionHint')}
+                id={`${formId}-target`}
+                label={t('print.admin.upload.target')}
               >
                 <Select
-                  items={conditionItems}
-                  value={condition}
-                  onValueChange={(value) => setCondition(String(value ?? NONE))}
+                  items={items}
+                  value={target}
+                  onValueChange={(value) => {
+                    setTarget(String(value ?? ''));
+                    setCondition(NONE);
+                  }}
                 >
-                  <SelectTrigger id={`${formId}-condition`} className='w-full'>
-                    <SelectValue />
+                  <SelectTrigger id={`${formId}-target`} className='w-full'>
+                    <SelectValue
+                      placeholder={t('print.admin.upload.targetPlaceholder')}
+                    />
                   </SelectTrigger>
                   <SelectContent>
-                    {conditionItems.map((item) => (
+                    {items.map((item) => (
                       <SelectItem key={item.value} value={item.value}>
                         {item.label}
                       </SelectItem>
@@ -246,55 +274,142 @@ export function UploadDialog({
                   </SelectContent>
                 </Select>
               </FormField>
-            ) : null}
-          </>
-        )}
-        <FormField
-          id={`${formId}-file`}
-          label={t('print.admin.upload.file')}
-          hint={t('print.admin.upload.fileHint')}
-          error={error}
-        >
-          <div className='flex flex-wrap items-center gap-3'>
-            <input
-              ref={pickerRef}
-              id={`${formId}-file`}
-              type='file'
-              accept={ACCEPT}
-              className='sr-only'
-              onChange={(event) => {
-                setFile(event.target.files?.[0]);
-                setError(undefined);
-              }}
-            />
-            <button
-              type='button'
-              className='border-input hover:bg-muted inline-flex min-h-9 items-center gap-2 rounded-md border px-3 text-sm pointer-coarse:min-h-11'
-              onClick={() => pickerRef.current?.click()}
-            >
-              <UploadIcon className='size-4' aria-hidden />
-              {t('print.admin.upload.choose')}
-            </button>
-            {file ? (
-              <span className='text-muted-foreground min-w-0 truncate text-sm'>
-                {file.name} ({sizeText(file.size, i18n.language)})
-              </span>
-            ) : null}
-          </div>
-        </FormField>
-        <FormField
-          id={`${formId}-note`}
-          label={t('print.admin.upload.note')}
-          optional
-        >
-          <Input
+              <FormField
+                id={`${formId}-name`}
+                label={t('print.admin.upload.name')}
+              >
+                <Input
+                  id={`${formId}-name`}
+                  value={name}
+                  maxLength={200}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </FormField>
+              <FormField
+                id={`${formId}-description`}
+                label={t('print.admin.upload.descriptionField')}
+                optional
+              >
+                <Textarea
+                  id={`${formId}-description`}
+                  value={description}
+                  maxLength={1000}
+                  rows={2}
+                  onChange={(event) => setDescription(event.target.value)}
+                />
+              </FormField>
+              {conditions.length ? (
+                <FormField
+                  id={`${formId}-condition`}
+                  label={t('print.admin.upload.condition')}
+                  hint={t('print.admin.upload.conditionHint')}
+                >
+                  <Select
+                    items={conditionItems}
+                    value={condition}
+                    onValueChange={(value) =>
+                      setCondition(String(value ?? NONE))
+                    }
+                  >
+                    <SelectTrigger
+                      id={`${formId}-condition`}
+                      className='w-full'
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {conditionItems.map((item) => (
+                        <SelectItem key={item.value} value={item.value}>
+                          {item.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
+              ) : null}
+            </>
+          )}
+          <FormField
+            id={`${formId}-file`}
+            label={t('print.admin.upload.file')}
+            hint={t('print.admin.upload.fileHint')}
+            error={error}
+          >
+            <div className='flex flex-wrap items-center gap-3'>
+              <input
+                ref={pickerRef}
+                id={`${formId}-file`}
+                type='file'
+                accept={ACCEPT}
+                className='sr-only'
+                onChange={(event) => {
+                  setFile(event.target.files?.[0]);
+                  setError(undefined);
+                }}
+              />
+              <button
+                type='button'
+                className='border-input hover:bg-muted inline-flex min-h-9 items-center gap-2 rounded-md border px-3 text-sm pointer-coarse:min-h-11'
+                onClick={() => pickerRef.current?.click()}
+              >
+                <UploadIcon className='size-4' aria-hidden />
+                {t('print.admin.upload.choose')}
+              </button>
+              {file ? (
+                <span className='text-muted-foreground min-w-0 truncate text-sm'>
+                  {file.name} ({sizeText(file.size, i18n.language)})
+                </span>
+              ) : null}
+            </div>
+          </FormField>
+          <FormField
             id={`${formId}-note`}
-            value={note}
-            maxLength={300}
-            onChange={(event) => setNote(event.target.value)}
-          />
-        </FormField>
-      </form>
+            label={t('print.admin.upload.note')}
+            optional
+          >
+            <Input
+              id={`${formId}-note`}
+              value={note}
+              maxLength={300}
+              onChange={(event) => setNote(event.target.value)}
+            />
+          </FormField>
+          {template ? null : (
+            <div className='bg-muted/40 flex flex-col gap-2 rounded-md p-3 text-sm'>
+              {target ? (
+                original ? (
+                  <div className='flex flex-wrap items-center gap-2'>
+                    <span className='min-w-0 flex-1'>
+                      {t('chungTu.print.upload.originalTitle', {
+                        target: targetTitle,
+                      })}
+                    </span>
+                    <button
+                      type='button'
+                      className='border-input hover:bg-muted inline-flex min-h-9 items-center gap-2 rounded-md border px-3 pointer-coarse:min-h-11'
+                      onClick={() => void downloadOriginal()}
+                    >
+                      <DownloadIcon className='size-4' aria-hidden />
+                      {t('chungTu.print.upload.original')}
+                    </button>
+                  </div>
+                ) : (
+                  <span>{t('chungTu.print.upload.originalNone')}</span>
+                )
+              ) : null}
+              <Link
+                to='/settings/print/tags'
+                className='text-primary underline'
+              >
+                {t('chungTu.print.upload.tags')}
+              </Link>
+              <span className='text-muted-foreground'>
+                {t('chungTu.print.upload.logo')}
+              </span>
+            </div>
+          )}
+        </form>
+      )}
     </FormDialog>
   );
 }

@@ -554,8 +554,7 @@ Hiện có: `DataTable` có sẵn ô tìm, nhưng API danh sách chứng từ ch
 ## Số liệu trên trang danh sách
 
 Trạng thái: đã chốt cách làm (chủ dự án, 2026-11-22); đã áp cho mọi trang thao tác (2026-11-22, bảng "Đã áp" bên
-dưới). Hàng thẻ số chỉ còn ở hai trang tổng hợp: Trang chủ (`home/dashboard.tsx`) và trang đầu Cài đặt hệ thống
-(`settings-home-figures.tsx`). Bản xem thử áp lên trang Thông báo › Loại thông báo: `docs/design/mockups/thong-bao-bo-the-so.html`.
+dưới). Hàng thẻ số chỉ còn ở Trang chủ (`home/dashboard.tsx`); trang đầu Cài đặt hệ thống bỏ từ 2026-12-11. Bản xem thử áp lên trang Thông báo › Loại thông báo: `docs/design/mockups/thong-bao-bo-the-so.html`.
 
 Bối cảnh: module nào cũng có một hàng thẻ số liệu trên bảng, chủ dự án không thích. Thay bằng một cách quyết định chứ
 không phải một kiểu bày số khác: mỗi con số phải giúp một việc người dùng đến trang để làm, và nằm đúng chỗ việc đó diễn

@@ -7,7 +7,7 @@ The PDF is the default; the filled Word or Excel file is the second choice. Noth
 
 | Part                  | Files                                                                                                                       |
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Migration             | `database/main/migrations/202611300200_print_templates.ts`: `printTemplates`, `printTemplateRevisions`, `printSettings`, `printRuns` |
+| Migration             | `database/main/migrations/202611300200_print_templates.ts`: `printTemplates`, `printTemplateRevisions`, `printSettings` (no longer read or written since `202612111400`), `printRuns` |
 | Engine and converter  | `server/print/renderer.ts` (`CarboneRenderer`): carbone 3.2.3 fills, LibreOffice converts, `pdfunite` joins                  |
 | Upload check          | `server/print/template-check.ts`: real format, 5 MB, zip safety, no macros, tag syntax, tags the target offers             |
 | Data                  | `server/print/dto.ts` (documents), `server/print/report-data.ts` (B01 to B03 and the statements), `server/print/tags.ts`      |
@@ -25,12 +25,15 @@ The PDF is the default; the filled Word or Excel file is the second choice. Noth
   until another one is. A shipped template (`builtin`) cannot be deleted. Shipped templates are added when no template
   has their `seedKey`; a later release may replace the file of one nobody edited ("Mẫu chuẩn và mẫu riêng" below).
 - Two permissions on the `erp.print` settings item, granted to nobody by default and never to "Thành viên":
-  `manage` (templates, settings, preview) and `print`. Printing also needs the person's own view of the record (the data
+  `manage` (templates, preview) and `print`. Printing also needs the person's own view of the record (the data
   comes from the document service as them) and, for reports, `accounting.reports` view. Manage does not allow printing
   as a person; preview on a real record is the manager's way to try a template.
 - One record prints at once; more than one (at most 100) and large reports run as a background job (`printRuns`,
   `GET /api/print/runs/:id`, file kept 7 days). Several records become one PDF in the order given.
-- The letterhead comes from the company settings; the dialog has a switch for "no header".
+- The letterhead (`company.name`, `taxId`, `address`, `phone`, `email`, `website`) is read from the company record,
+  edited at System settings › Công ty; there are no print settings of their own. The dialog has a switch for "no header".
+- Carbone's community edition cannot place a picture from data, so the company logo is not on Word or Excel templates;
+  a template that wants it carries the picture itself. Accounting reports do draw it (accounting.md).
 - The preview is `pdfjs-dist` (a `devDependency`, pinned `5.6.205`, the "legacy" build for older phones) drawing every page on a
   canvas, not the browser's PDF viewer in a frame: Chrome on Android does not draw a frame's PDF, Safari on iOS shows only
   its first page and headless Chromium has none. "In" opens the PDF in a new tab for the browser to print (a frame's
@@ -83,7 +86,7 @@ page wide in Excel, the print does not rescale it.
 
 Every write route installs `auth.required()` and the `erp.print` check for its action, takes an `Idempotency-Key`
 (derived ids come from the key), validates input with `apiValidator()` and describes itself with `describeRoute()`.
-Upload, new revision, default, on/off, delete, settings change and every print (preview counted apart) write an audit
+Upload, new revision, default, on/off, delete and every print (preview counted apart) write an audit
 row (module `print`, actions `print.*`); the admin screen's own "Nhật ký" tab lists them. Add a new tag by changing the
 DTO or report data and its test, never by editing a shipped template alone.
 
@@ -94,6 +97,17 @@ cleanup), `tests/server/print-routes.test.ts` (401, 403 for each right, refused 
 rules, shipped templates' tags), `tests/database/print-templates-migration.test.ts`, `tests/server/print-report-dates.test.ts` (no ISO date on a statement's print),
 `tests/client/print-pdf-pages.test.tsx` (pages drawn, read error, draw error, retry) and `tests/playwright/print-flows.test.ts`. A change to a shipped template needs
 a PDF opened and looked at (`pdftoppm -r 50`), at least one record with several lines.
+
+## Ảnh đầu thư trên bản in Word (2026-12-12)
+
+Carbone 3.2.3 (community) cannot place a picture from data: it fills only the `descr` of the placeholder picture. `server/print/pictures.ts`
+(`placePictures`, called by `renderer.ts` for `docx`) runs on the filled file and puts the real picture (PNG, JPEG or GIF from a data URL)
+in place of every picture whose alt text became a `data:image/…` URL, sized by `letterHeadImageWidth/Height` and
+`letterHeadFooterImageWidth/Height` of the data (ids 101 header, 102 footer, as `scripts/print/office.ts imagePara` builds them); an
+unreadable value removes the picture. Only the invoice print supplies these (`server/print/invoice-print.ts`). A template author marks a
+picture with alt text `{d.letterHeadImage}`; the upload dialog says so. Test: `tests/server/print-pictures.test.ts`. The upload dialog
+(`upload-dialog.tsx`) offers the original template of the chosen type, the tag list and, after saving, "Thử in ngay". The strip In ấn
+keeps Đầu thư, Điều khoản and Tiêu đề in as three separate tabs, each with its own title.
 
 ## Bản in của báo cáo kế toán (PDF, 2026-11-30)
 

@@ -3,6 +3,7 @@ import type { AppRouteContribution } from '@nocobase/app-server/router';
 
 import { accountingRoutes } from './accounting.js';
 import { erpSettingsRoutes } from './erp-settings.js';
+import { erpSetupRoutes } from './erp-setup.js';
 import { accountingFxRoutes } from './accounting-fx.js';
 import { accountingBudgetRoutes } from './accounting-budget.js';
 import { accountingDeferredRoutes } from './accounting-deferred.js';
@@ -19,6 +20,7 @@ import { assignmentRoutes } from './assignment.js';
 import { auditRoutes } from './audit.js';
 import { journalEntryRoutes } from './journal-entry.js';
 import { accountingReportRoutes } from './accounting-reports.js';
+import { aiAssistantRoutes } from './ai-assistant.js';
 import { aiReportRoutes } from './ai-reports.js';
 import { accountingCustomReportRoutes } from './accounting-custom-reports.js';
 import { accountingFinancialRoutes } from './accounting-financial.js';
@@ -28,6 +30,7 @@ import { accountingAutoReconcileRoutes } from './accounting-auto-reconcile.js';
 import { accountingBankRoutes } from './accounting-bank.js';
 import { accountingRepostRoutes } from './accounting-repost.js';
 import { accountingLetterRoutes } from './accounting-letters.js';
+import { accountingNoteRoutes } from './accounting-notes.js';
 import { accountingAutoEmailRoutes } from './accounting-auto-email.js';
 import { submissionQueueRoutes } from './submission-queue.js';
 import { accountingRecurringRoutes } from './accounting-recurring.js';
@@ -58,6 +61,7 @@ import { tableSettingsRoutes } from './table-settings.js';
 import { userAdminRoutes } from './user-admin.js';
 import { usersListRoutes } from './users-list.js';
 import { backgroundJobsRoutes } from './background-jobs.js';
+import { systemStatusRoutes } from './system-status.js';
 
 const routes: readonly AppRouteContribution<Application>[] = [
   dimensionSyncRoutes,
@@ -83,9 +87,11 @@ const routes: readonly AppRouteContribution<Application>[] = [
   userAdminRoutes,
   codeRoutes,
   backgroundJobsRoutes,
+  systemStatusRoutes,
   notificationSettingsRoutes,
   accountingRoutes,
   erpSettingsRoutes,
+  erpSetupRoutes,
   accountingHintRoutes,
   accountingHomeRoutes,
   accountingPeriodRoutes,
@@ -100,6 +106,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   ledgerRoutes,
   accountingReportRoutes,
   aiReportRoutes,
+  aiAssistantRoutes,
   accountingFinancialRoutes,
   accountingCustomReportRoutes,
   accountingReportsB16Routes,
@@ -107,6 +114,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   accountingRepostRoutes,
   accountingRequestRoutes,
   accountingLetterRoutes,
+  accountingNoteRoutes,
   accountingAutoEmailRoutes,
   submissionQueueRoutes,
   accountingRecurringRoutes,

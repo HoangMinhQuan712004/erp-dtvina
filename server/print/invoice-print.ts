@@ -66,6 +66,11 @@ export interface InvoiceExtras {
   readonly letterHeadFooter: string;
   readonly letterHeadImage: string;
   readonly letterHeadFooterImage: string;
+  /** Pixels the letter head asks for its pictures (0 when it names none). */
+  readonly letterHeadImageWidth: number;
+  readonly letterHeadImageHeight: number;
+  readonly letterHeadFooterImageWidth: number;
+  readonly letterHeadFooterImageHeight: number;
 }
 
 /** The title of the page is the print heading the invoice names (`select_print_heading`), else `fallbackTitle`, the type's own. */
@@ -101,5 +106,9 @@ export async function invoiceExtras(
     letterHeadFooter: bottom.text,
     letterHeadImage: top.image,
     letterHeadFooterImage: bottom.image,
+    letterHeadImageWidth: top.width,
+    letterHeadImageHeight: top.height,
+    letterHeadFooterImageWidth: bottom.width,
+    letterHeadFooterImageHeight: bottom.height,
   };
 }

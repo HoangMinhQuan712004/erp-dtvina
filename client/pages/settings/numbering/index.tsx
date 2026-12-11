@@ -78,6 +78,9 @@ import {
   PopoverTrigger,
 } from '#components/ui/popover';
 
+import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
+import { matchesSearch } from '#lib/search-text';
+
 import { useMediaQuery } from '../database-explorer/read.js';
 import { ConfirmAction, SettingsError } from '../shared.js';
 import {
@@ -99,6 +102,7 @@ import {
   refusalOf,
   seriesPath,
   today,
+  TYPE_ALIASES,
   typePath,
   type NumberingSeries,
   type NumberingTypeState,
@@ -308,12 +312,24 @@ function TypesPanel({
   const { t } = useTranslation();
   const titleOf = useTypeTitle();
   const known = useKnownText();
-  const needle = query.trim().toLocaleLowerCase();
+  // Documents first: the person looks for "Phiếu thu", not for the 12 catalogs that open the list
+  // (docs/design/lam-lai-chung-tu.md, mục 3.1). A search looks in both kinds; a chosen catalog opens its own.
+  const selectedKind = types.find((item) => item.type === selected)?.kind;
+  const [kind, setKind] = useState<'document' | 'catalog'>(
+    selectedKind ?? 'document',
+  );
+  const needle = query.trim();
+  const searching = Boolean(needle);
   const matched = types.filter(
     (item) =>
-      !needle ||
-      titleOf(item).toLocaleLowerCase().includes(needle) ||
-      item.type.toLocaleLowerCase().includes(needle),
+      (searching || item.kind === kind) &&
+      (!needle ||
+        matchesSearch(
+          [titleOf(item), item.type, ...(TYPE_ALIASES[item.type] ?? [])].join(
+            ' ',
+          ),
+          needle,
+        )),
   );
   // Grouped by subsystem, in the order the registry lists them.
   const groups = new Map<string, NumberingTypeSummary[]>();
@@ -353,6 +369,24 @@ function TypesPanel({
             </InputGroupAddon>
           ) : null}
         </InputGroup>
+        <ToggleGroup
+          value={[kind]}
+          variant='outline'
+          size='sm'
+          className='w-full'
+          aria-label={t('chungTu.numbering.kindFilter')}
+          onValueChange={(value) => {
+            const next = value[0];
+            if (next === 'document' || next === 'catalog') setKind(next);
+          }}
+        >
+          <ToggleGroupItem value='document' className='flex-1' disabled={searching}>
+            {t('numbering.admin.kind.document')}
+          </ToggleGroupItem>
+          <ToggleGroupItem value='catalog' className='flex-1' disabled={searching}>
+            {t('numbering.admin.kind.catalog')}
+          </ToggleGroupItem>
+        </ToggleGroup>
         <p className='text-xs text-muted-foreground' role='status'>
           {t('numbering.admin.typeCount', { count: matched.length })}
         </p>
@@ -393,7 +427,6 @@ function TypesPanel({
                       <span className='min-w-0 flex-1 break-words'>
                         {titleOf(item)}
                       </span>
-                      <KindBadge kind={item.kind} />
                     </Link>
                   </li>
                 ))}
@@ -500,8 +533,8 @@ function TypeDetail({
             </h2>
             <KindBadge kind={kind} />
           </div>
-          <p className='font-mono text-xs break-all text-muted-foreground'>
-            {summary?.type}
+          <p className='text-xs text-muted-foreground'>
+            {t('chungTu.numbering.seriesCount', { count: state?.series.length ?? 0 })}
           </p>
         </div>
         {canUpdate && state ? (
@@ -616,6 +649,13 @@ function TypeDetail({
     </section>
   );
 }
+
+/** The page's search string with `replace=<pattern>`: "Đổi mẫu số" opens the new-pattern dialog from that pattern. */
+const replaceSearch = (search: string, id: string): string => {
+  const next = new URLSearchParams(search);
+  next.set(PARAM.replace, id);
+  return `?${next}`;
+};
 
 const ROW_GRID =
   // The grip and menu columns are 44px on touch screens, so their buttons are not squeezed (owner, 2026-11-21).
@@ -929,6 +969,25 @@ function SeriesItem({
         <span className='text-xs text-muted-foreground'>
           {periodLabel(series.reset, series.periodKey)}
         </span>
+        {canUpdate && series.used && !series.isDefault ? (
+          <Button
+            variant='outline'
+            size='sm'
+            className='mt-1 self-start'
+            nativeButton={false}
+            onClick={(event) => event.stopPropagation()}
+            render={
+              <Link
+                to={{
+                  pathname: 'new',
+                  search: replaceSearch(search, series.id),
+                }}
+              />
+            }
+          >
+            {t('chungTu.numbering.replace')}
+          </Button>
+        ) : null}
       </div>
       <div className='flex items-start @lg/series:col-span-3 @3xl/series:col-span-1'>
         <SeriesStatus active={series.active} />

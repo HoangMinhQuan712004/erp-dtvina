@@ -149,7 +149,7 @@ for (const scheme of ['light', 'dark'] as const) {
       }) => {
         await page.goto(`${applicationUrl}/accounting/reports/aging-receivable?mode=detail`);
         await expect(
-          page.getByRole('heading', { name: 'Tuổi nợ phải thu' }),
+          page.getByRole('heading', { name: 'Công nợ phải thu' }),
         ).toBeVisible();
         await expect(page.locator('[data-slot=report-filter-bar]')).toBeVisible();
         await expect(page.locator('[data-slot=age-tabs]')).toBeVisible();

@@ -26,7 +26,7 @@ const SETTINGS_READ = {
  */
 const notificationRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
   {
-    parent: SYSTEM_SETTINGS_CATEGORIES.messages,
+    parent: SYSTEM_SETTINGS_CATEGORIES.automation,
     kind: 'module',
     name: 'notificationManagement',
     // Module tone (docs/design/visual-language.md): green, the tone `SETTINGS_MODULE_TONES` gives Notifications.

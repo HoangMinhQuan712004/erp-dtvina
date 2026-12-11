@@ -22,12 +22,18 @@ export const financial = {
       'No detail account is placed in the borrowing cost group; open a detail account of 635 for borrowing costs and assign the group.',
     investmentProperty:
       'No income or cost account is placed in the investment property group; open a detail account and assign the group.',
+    exchangeDifferenceOpen:
+      'Account 413 still has a balance not carried to financial income or cost (Circular 133 Article 52: account 413 has no balance); code 430 takes only account 418 less 419, so the two sides differ by this amount.',
   },
   termWarning: {
     title: 'Some items could not be split into short term and long term',
     body: 'These accounts have a balance but no due schedule or original term, so each stays on the line of its own group. Open the account in Accounting > Catalogs > Accounts and fill its term data.',
   },
-  groups: { statements: 'Financial statements', tt99: 'Circular 99' },
+  groups: {
+    statements: 'Financial statements',
+    tt99: 'Circular 99',
+    tt99Interim: 'Interim (Circular 99)',
+  },
   filters: {
     basedOn: 'Based on',
     byYear: 'Fiscal year',
@@ -153,7 +159,46 @@ export const financial = {
     text: 'Set the filters and generate a new one.',
     generate: 'Generate new report',
   },
+  interim: {
+    quarter: 'Quarter',
+    quarters: {
+      q1: 'Quarter 1',
+      q2: 'Quarter 2 (half year)',
+      q3: 'Quarter 3',
+      q4: 'Quarter 4',
+    },
+    closing: 'End of quarter',
+    opening: 'Start of year',
+    quarterThis: 'Quarter {{quarter}}, this year',
+    quarterLast: 'Quarter {{quarter}}, last year',
+    cumulativeThis: 'To date, this year',
+    cumulativeLast: 'To date, last year',
+  },
   tt99: {
+    b01a: {
+      menu: 'B01a Financial position (full)',
+      title: 'B01a-DN Interim statement of financial position (full)',
+    },
+    b02a: {
+      menu: 'B02a Results (full)',
+      title: 'B02a-DN Interim statement of profit or loss (full)',
+    },
+    b03a: {
+      menu: 'B03a Cash flows (full)',
+      title: 'B03a-DN Interim statement of cash flows (full)',
+    },
+    b01b: {
+      menu: 'B01b Financial position (condensed)',
+      title: 'B01b-DN Interim statement of financial position (condensed)',
+    },
+    b02b: {
+      menu: 'B02b Results (condensed)',
+      title: 'B02b-DN Interim statement of profit or loss (condensed)',
+    },
+    b03b: {
+      menu: 'B03b Cash flows (condensed)',
+      title: 'B03b-DN Interim statement of cash flows (condensed)',
+    },
     b01: {
       menu: 'B01 Financial position',
       title: 'B01-DN Statement of financial position',
@@ -165,6 +210,18 @@ export const financial = {
     b03: {
       menu: 'B03 Cash flows',
       title: 'B03-DN Statement of cash flows',
+    },
+    b01klt: {
+      menu: 'B01 Financial position (not a going concern)',
+      title: 'B01-DNKLT Statement of financial position',
+    },
+    b02klt: {
+      menu: 'B02 Business results (not a going concern)',
+      title: 'B02-DNKLT Statement of business results',
+    },
+    b03klt: {
+      menu: 'B03 Cash flows (not a going concern)',
+      title: 'B03-DNKLT Statement of cash flows',
     },
     item: 'Item',
     code: 'Code',
@@ -187,6 +244,19 @@ export const financial = {
         ms_60: 'Profit after tax',
       },
       b03: {
+        ms_20: 'Cash from operations',
+        ms_30: 'Cash from investing',
+        ms_40: 'Cash from financing',
+        ms_70: 'Closing cash',
+      },
+      b01klt: { ms_100: 'Total assets', ms_440: 'Total capital' },
+      b02klt: {
+        ms_10: 'Net revenue',
+        ms_20: 'Gross profit',
+        ms_50: 'Profit before tax',
+        ms_60: 'Profit after tax',
+      },
+      b03klt: {
         ms_20: 'Cash from operations',
         ms_30: 'Cash from investing',
         ms_40: 'Cash from financing',

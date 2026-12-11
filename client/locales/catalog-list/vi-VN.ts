@@ -11,7 +11,6 @@ export const messages = {
   home: {
     attention: 'Cần chú ý',
     attentionNone: 'Không có gì cần chú ý.',
-    quickActions: 'Tạo nhanh',
     capped: '{{count}}+',
     items: {
       overdueSales: 'Hoá đơn bán quá hạn',
@@ -22,5 +21,5 @@ export const messages = {
       draftPurchase: 'Hoá đơn mua nháp',
     },
   },
-  groups: { catalogs: 'Danh mục', count_one: '{{count}} mục', count_other: '{{count}} mục' },
+  groups: { catalogs: 'Danh mục' },
 };

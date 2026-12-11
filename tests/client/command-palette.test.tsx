@@ -15,7 +15,13 @@ import {
   renderWithApp,
   type ApiCall,
 } from '@nocobase/app-testing/client';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
@@ -31,6 +37,7 @@ import {
 
 import {
   CommandPaletteProvider,
+  SEARCH_DEBOUNCE_MS,
   useRegisterListSearch,
 } from '#components/command-palette';
 import {
@@ -40,9 +47,10 @@ import {
   type SearchGroup,
   type SearchResult,
 } from '#components/command-palette-model';
+import { registerSettingsIndex } from '#components/settings-form';
 import { useTableFilterUrlState } from '#hooks/use-table-url-state';
 import { toneOf } from '#components/tone';
-import { searchMatchRanges } from '#lib/search-text';
+import { foldSearchText, searchMatchRanges } from '#lib/search-text';
 
 import packageMetadata from '../../package.json' with { type: 'json' };
 import enUS from '../../client/locales/en-US.js';
@@ -95,7 +103,8 @@ const routes: AppClientRegisteredRoute[] = [
   route('home', '/', { navigation: { title: 'test.home' } }),
   route('inbox', '/inbox'),
   {
-    ...route('sales', '/sales', { componentLoader: undefined }),
+    // Not named `sales`: the application's business roots are rearranged into subsystems (`#lib/module-map`).
+    ...route('selling', '/sales', { componentLoader: undefined }),
     navigation: { title: 'test.sales' },
     children: [
       route('orders', '/sales/orders', {
@@ -403,6 +412,101 @@ describe('command palette', () => {
     expect(api.mock.calls.some(([call]) => call.path === 'search')).toBe(false);
   });
 
+  // Speed guards (.agents/rules/performance.md, browser item 16).
+  const searches = () =>
+    api.mock.calls
+      .map(([call]) => call)
+      .filter((call) => call.path === 'search')
+      .map((call) => (call.query as { q: string }).q);
+
+  it('sends one search for text typed without a pause', async () => {
+    const user = userEvent.setup({ delay: null });
+    await renderShell('/');
+    const input = await openPalette(user);
+    await user.type(input, 'first order');
+    // Pages are matched on the device, with no wait for the server.
+    expect(headings()).toContain('All results');
+    expect(searches()).toEqual([]);
+    await screen.findByRole('option', { name: /First order/u });
+    expect(searches()).toEqual(['first order']);
+  });
+
+  it('builds the settings catalogue once, not on every key', async () => {
+    const build = vi.fn(() => []);
+    const remove = registerSettingsIndex({
+      id: 'speed-test',
+      build,
+      pathOf: () => '/sales/orders',
+    });
+    try {
+      const user = userEvent.setup({ delay: null });
+      await renderShell('/');
+      const input = await openPalette(user);
+      await user.type(input, 'sales orders');
+      await screen.findByRole('option', { name: /Sales orders/u });
+      expect(build).toHaveBeenCalledTimes(1);
+    } finally {
+      remove();
+    }
+  });
+
+  it('keeps the rows that still match on screen while the next answer is on its way', async () => {
+    const user = userEvent.setup();
+    await renderShell('/');
+    const input = await openPalette(user);
+    await user.type(input, 'first');
+    await screen.findByRole('option', { name: /First order/u });
+    await user.type(input, ' o');
+    // Before the next answer: the matching row is still there, with no waiting row in its place.
+    expect(searches()).toEqual(['first']);
+    expect(
+      screen.getByRole('option', { name: /First order/u }),
+    ).toBeInTheDocument();
+    // A row the new text no longer matches leaves at once, so Enter can never open it.
+    await user.type(input, 'zz');
+    expect(screen.queryByRole('option', { name: /First order/u })).toBeNull();
+  });
+
+  it('does not search an unfinished syllable of an input method, and keeps the text', async () => {
+    const user = userEvent.setup();
+    await renderShell('/');
+    const input = await openPalette(user);
+    fireEvent.compositionStart(input);
+    fireEvent.change(input, { target: { value: 'hoa' } });
+    fireEvent.change(input, { target: { value: 'hoá' } });
+    await new Promise((resolve) => setTimeout(resolve, SEARCH_DEBOUNCE_MS * 2));
+    expect(searches()).toEqual([]);
+    expect(input).toHaveValue('hoá');
+    fireEvent.compositionEnd(input);
+    await waitFor(() => expect(searches()).toEqual(['hoá']));
+    expect(input).toHaveValue('hoá');
+  });
+
+  it('selects the first row once an input method hands over the text', async () => {
+    const user = userEvent.setup();
+    // Two recent pages: with two rows leaving at once, cmdk by itself selects nothing.
+    localStorage.setItem(
+      'nocobase:search:recent:app:/:u1',
+      JSON.stringify({
+        pages: [
+          { key: routeKey(routes[0]) },
+          { key: routeKey(customers) },
+          { key: routeKey(routes[2].children![1]) },
+        ],
+        documents: [],
+      }),
+    );
+    await renderShell('/');
+    const input = await openPalette(user);
+    // Recent pages are on screen, one of them selected, while the word is being composed.
+    const recent = await screen.findByRole('group', { name: 'Recent pages' });
+    expect(within(recent).getAllByRole('option')).toHaveLength(2);
+    fireEvent.compositionStart(input);
+    fireEvent.change(input, { target: { value: 'sales' } });
+    fireEvent.compositionEnd(input);
+    await waitFor(() => expect(selectedItem()).toBe('Sales ordersSales'));
+  });
+
   it('moves with the arrow keys, opens with Enter and returns focus on Escape', async () => {
     const user = userEvent.setup();
     await renderShell('/');
@@ -565,7 +669,12 @@ describe('search page', () => {
         method: 'GET',
         path: 'documents/salesOrder/records',
         // A search lists cancelled documents too (the shared list toolbar's `includeCancelled`).
-        query: { includeCancelled: 'true', limit: '20', offset: '0', q: 'order' },
+        query: {
+          includeCancelled: 'true',
+          limit: '20',
+          offset: '0',
+          q: 'order',
+        },
       }),
     );
     const name = await screen.findAllByText('Order', { selector: 'strong' });
@@ -676,6 +785,24 @@ describe('search page', () => {
 });
 
 describe('palette model', () => {
+  it('folds each letter once, however often it is compared', () => {
+    const normalize = vi.spyOn(String.prototype, 'normalize');
+    try {
+      expect(foldSearchText('Ưu đãi ƯU ĐÃI ưu đãi 1')).toBe(
+        'uu dai uu dai uu dai 1',
+      );
+      // Six accented letters (Ư ư đ Đ ã Ã); plain ones need no work at all.
+      expect(normalize.mock.calls.length).toBeLessThanOrEqual(6);
+      normalize.mockClear();
+      foldSearchText('ưu đãi ưu đãi, lần nữa');
+      foldSearchText('ưu đãi ưu đãi, lần nữa');
+      // Only the letters not met above (ầ, ữ).
+      expect(normalize.mock.calls.length).toBeLessThanOrEqual(2);
+    } finally {
+      normalize.mockRestore();
+    }
+  });
+
   it('prefers the tone the server resolved for a type and hashes the key only without one', () => {
     expect(documentTypeTone('salesOrder', 'violet')).toBe('violet');
     expect(documentTypeTone('salesOrder', undefined)).toBe(

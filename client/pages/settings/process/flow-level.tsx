@@ -2,7 +2,6 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowDown,
   ArrowUp,
-  ChevronDown,
   EllipsisVertical,
   Plus,
   Trash2,
@@ -54,8 +53,6 @@ export function LevelCard({
   level,
   index,
   count,
-  open,
-  onToggle,
   onChange,
   onMove,
   onRemove,
@@ -65,8 +62,6 @@ export function LevelCard({
   readonly level: FlowLevel;
   readonly index: number;
   readonly count: number;
-  readonly open: boolean;
-  readonly onToggle: () => void;
   readonly onChange: (level: FlowLevel) => void;
   readonly onMove: (by: -1 | 1) => void;
   readonly onRemove: () => void;
@@ -88,7 +83,6 @@ export function LevelCard({
       data-flow-level={index}
       className={cn(
         'rounded-lg border bg-card',
-        open && 'border-ring',
         hasProblem && 'border-destructive',
       )}
     >
@@ -99,35 +93,18 @@ export function LevelCard({
         >
           {index + 1}
         </span>
-        <button
-          type='button'
-          className='grid min-h-11 min-w-0 flex-1 cursor-pointer gap-0.5 text-left focus-visible:outline-2 focus-visible:outline-ring'
-          aria-expanded={open}
-          aria-controls={`${id}-body`}
-          onClick={onToggle}
-        >
+        <div className='grid min-h-11 min-w-0 flex-1 gap-0.5'>
           <span
             id={`${id}-title`}
-            className='flex min-w-0 items-center gap-2 text-sm font-semibold'
+            className='min-w-0 text-sm font-semibold break-words'
           >
-            <span className='min-w-0 break-words'>
-              {level.title ||
-                t('process.admin.flow.level.untitled', { index: index + 1 })}
-            </span>
-            <ChevronDown
-              aria-hidden
-              className={cn(
-                'size-4 shrink-0 text-muted-foreground transition-transform',
-                open && 'rotate-180',
-              )}
-            />
+            {level.title ||
+              t('process.admin.flow.level.untitled', { index: index + 1 })}
           </span>
-          {open ? null : (
-            <span className='text-sm break-words text-muted-foreground'>
-              {summary}
-            </span>
-          )}
-        </button>
+          <span className='text-sm break-words text-muted-foreground'>
+            {summary}
+          </span>
+        </div>
         {readOnly ? null : (
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -169,7 +146,7 @@ export function LevelCard({
           </DropdownMenu>
         )}
       </div>
-      {open ? (
+      {
         <div id={`${id}-body`} className='grid gap-5 border-t p-3 sm:p-4'>
           <FieldRow
             label={t('process.admin.flow.level.title')}
@@ -236,150 +213,183 @@ export function LevelCard({
             </div>
           </Part>
 
-          <Part title={t('process.admin.flow.level.onReject')}>
-            <div className='grid gap-3 sm:grid-cols-2'>
-              <FieldRow
-                label={t('process.admin.flow.level.returnTo')}
-                htmlFor={`${id}-return`}
-              >
-                <ChoiceSelect
-                  id={`${id}-return`}
-                  value={level.returnTo}
-                  disabled={readOnly}
-                  path={`${path}.returnTo`}
-                  onChange={(value) =>
-                    set('returnTo', value as FlowLevel['returnTo'])
-                  }
-                  options={RETURN_TARGETS.map((value) => ({
-                    value,
-                    label: t(`process.admin.flow.level.returnTargets.${value}`),
-                  }))}
-                />
-              </FieldRow>
-              <FieldRow
-                label={t('process.admin.flow.level.resubmit')}
-                htmlFor={`${id}-resubmit`}
-              >
-                <ChoiceSelect
-                  id={`${id}-resubmit`}
-                  value={level.resubmit}
-                  disabled={readOnly}
-                  path={`${path}.resubmit`}
-                  onChange={(value) =>
-                    set('resubmit', value as FlowLevel['resubmit'])
-                  }
-                  options={RESUBMIT.map((value) => ({
-                    value,
-                    label: t(`process.admin.flow.level.resubmitModes.${value}`),
-                  }))}
-                />
-              </FieldRow>
-            </div>
-          </Part>
-
-          <Part title={t('process.admin.flow.level.people')}>
-            <div className='grid gap-1'>
-              <SwitchRow
-                label={t('process.admin.flow.level.allowAdd')}
-                checked={level.allowAdd}
-                disabled={readOnly}
-                onChange={(value) => set('allowAdd', value)}
-              />
-              <SwitchRow
-                label={t('process.admin.flow.level.allowTransfer')}
-                checked={level.allowTransfer}
-                disabled={readOnly}
-                onChange={(value) => set('allowTransfer', value)}
-              />
-            </div>
-          </Part>
-
-          <Part title={t('process.admin.flow.level.timing')}>
-            <div className='grid gap-3 sm:grid-cols-3'>
-              <FieldRow
-                label={t('process.admin.flow.level.remindAfter')}
-                htmlFor={`${id}-remind`}
-                hint={t('process.admin.flow.level.hoursHint')}
-                error={problem(`${path}.remindAfterHours`)}
-              >
-                <OptionalNumber
-                  id={`${id}-remind`}
-                  value={level.remindAfterHours}
-                  disabled={readOnly}
-                  path={`${path}.remindAfterHours`}
-                  invalid={Boolean(problem(`${path}.remindAfterHours`))}
-                  placeholder={t('process.admin.flow.level.never')}
-                  onChange={(value) => set('remindAfterHours', value)}
-                />
-              </FieldRow>
-              <FieldRow
-                label={t('process.admin.flow.level.dueAfter')}
-                htmlFor={`${id}-due`}
-                hint={t('process.admin.flow.level.hoursHint')}
-                error={problem(`${path}.dueAfterHours`)}
-              >
-                <OptionalNumber
-                  id={`${id}-due`}
-                  value={level.dueAfterHours}
-                  disabled={readOnly}
-                  path={`${path}.dueAfterHours`}
-                  invalid={Boolean(problem(`${path}.dueAfterHours`))}
-                  placeholder={t('process.admin.flow.level.never')}
-                  onChange={(value) =>
-                    onChange({
-                      ...level,
-                      dueAfterHours: value,
-                      ...(value === null ? { onOverdue: 'none' as const } : {}),
-                    })
-                  }
-                />
-              </FieldRow>
-              <FieldRow
-                label={t('process.admin.flow.level.onOverdue')}
-                htmlFor={`${id}-overdue`}
-              >
-                <ChoiceSelect
-                  id={`${id}-overdue`}
-                  value={level.onOverdue}
-                  disabled={readOnly || level.dueAfterHours === null}
-                  path={`${path}.onOverdue`}
-                  onChange={(value) =>
-                    set('onOverdue', value as FlowLevel['onOverdue'])
-                  }
-                  options={OVERDUE.map((value) => ({
-                    value,
-                    label: t(`process.admin.flow.level.overdue.${value}`),
-                  }))}
-                />
-              </FieldRow>
-            </div>
-          </Part>
-
-          <Part title={t('process.admin.flow.level.whenEmpty')}>
-            <ChoiceSelect
-              ariaLabel={t('process.admin.flow.level.whenEmpty')}
-              value={level.whenEmpty}
-              disabled={readOnly}
-              path={`${path}.whenEmpty`}
-              className='sm:max-w-md'
-              onChange={(value) =>
-                set('whenEmpty', value as FlowLevel['whenEmpty'])
-              }
-              options={[
-                {
-                  value: 'error',
-                  label: t('process.admin.flow.level.empty.error'),
-                },
-                {
-                  value: 'skip',
-                  label: t('process.admin.flow.level.empty.skip'),
-                },
-              ]}
-            />
-          </Part>
+          <LevelAdvanced
+            level={level}
+            path={path}
+            context={context}
+            onChange={onChange}
+          />
         </div>
-      ) : null}
+      }
     </section>
+  );
+}
+
+/**
+ * The settings of a level beyond who approves and when: what happens on a rejection, who may add or hand over, the
+ * reminders and the deadline, and what to do when nobody is found. Shown open, never folded (docs/design/lam-lai-chung-tu.md,
+ * 2026-12-12, the owner's rule: no collapsed sections); the add-step drawer uses it as it is.
+ */
+export function LevelAdvanced({
+  level,
+  path,
+  context,
+  onChange,
+}: {
+  readonly level: FlowLevel;
+  readonly path: string;
+  readonly context: EditorContext;
+  readonly onChange: (level: FlowLevel) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const id = useId();
+  const { readOnly, problem } = context;
+  const set = <K extends keyof FlowLevel>(key: K, value: FlowLevel[K]) =>
+    onChange({ ...level, [key]: value });
+  return (
+    <>
+      <Part title={t('process.admin.flow.level.onReject')}>
+        <div className='grid gap-3 sm:grid-cols-2'>
+          <FieldRow
+            label={t('process.admin.flow.level.returnTo')}
+            htmlFor={`${id}-return`}
+          >
+            <ChoiceSelect
+              id={`${id}-return`}
+              value={level.returnTo}
+              disabled={readOnly}
+              path={`${path}.returnTo`}
+              onChange={(value) =>
+                set('returnTo', value as FlowLevel['returnTo'])
+              }
+              options={RETURN_TARGETS.map((value) => ({
+                value,
+                label: t(`process.admin.flow.level.returnTargets.${value}`),
+              }))}
+            />
+          </FieldRow>
+          <FieldRow
+            label={t('process.admin.flow.level.resubmit')}
+            htmlFor={`${id}-resubmit`}
+          >
+            <ChoiceSelect
+              id={`${id}-resubmit`}
+              value={level.resubmit}
+              disabled={readOnly}
+              path={`${path}.resubmit`}
+              onChange={(value) =>
+                set('resubmit', value as FlowLevel['resubmit'])
+              }
+              options={RESUBMIT.map((value) => ({
+                value,
+                label: t(`process.admin.flow.level.resubmitModes.${value}`),
+              }))}
+            />
+          </FieldRow>
+        </div>
+      </Part>
+
+      <Part title={t('process.admin.flow.level.people')}>
+        <div className='grid gap-1'>
+          <SwitchRow
+            label={t('process.admin.flow.level.allowAdd')}
+            checked={level.allowAdd}
+            disabled={readOnly}
+            onChange={(value) => set('allowAdd', value)}
+          />
+          <SwitchRow
+            label={t('process.admin.flow.level.allowTransfer')}
+            checked={level.allowTransfer}
+            disabled={readOnly}
+            onChange={(value) => set('allowTransfer', value)}
+          />
+        </div>
+      </Part>
+
+      <Part title={t('process.admin.flow.level.timing')}>
+        <div className='grid gap-3 sm:grid-cols-3'>
+          <FieldRow
+            label={t('process.admin.flow.level.remindAfter')}
+            htmlFor={`${id}-remind`}
+            hint={t('process.admin.flow.level.hoursHint')}
+            error={problem(`${path}.remindAfterHours`)}
+          >
+            <OptionalNumber
+              id={`${id}-remind`}
+              value={level.remindAfterHours}
+              disabled={readOnly}
+              path={`${path}.remindAfterHours`}
+              invalid={Boolean(problem(`${path}.remindAfterHours`))}
+              placeholder={t('process.admin.flow.level.never')}
+              onChange={(value) => set('remindAfterHours', value)}
+            />
+          </FieldRow>
+          <FieldRow
+            label={t('process.admin.flow.level.dueAfter')}
+            htmlFor={`${id}-due`}
+            hint={t('process.admin.flow.level.hoursHint')}
+            error={problem(`${path}.dueAfterHours`)}
+          >
+            <OptionalNumber
+              id={`${id}-due`}
+              value={level.dueAfterHours}
+              disabled={readOnly}
+              path={`${path}.dueAfterHours`}
+              invalid={Boolean(problem(`${path}.dueAfterHours`))}
+              placeholder={t('process.admin.flow.level.never')}
+              onChange={(value) =>
+                onChange({
+                  ...level,
+                  dueAfterHours: value,
+                  ...(value === null ? { onOverdue: 'none' as const } : {}),
+                })
+              }
+            />
+          </FieldRow>
+          <FieldRow
+            label={t('process.admin.flow.level.onOverdue')}
+            htmlFor={`${id}-overdue`}
+          >
+            <ChoiceSelect
+              id={`${id}-overdue`}
+              value={level.onOverdue}
+              disabled={readOnly || level.dueAfterHours === null}
+              path={`${path}.onOverdue`}
+              onChange={(value) =>
+                set('onOverdue', value as FlowLevel['onOverdue'])
+              }
+              options={OVERDUE.map((value) => ({
+                value,
+                label: t(`process.admin.flow.level.overdue.${value}`),
+              }))}
+            />
+          </FieldRow>
+        </div>
+      </Part>
+
+      <Part title={t('process.admin.flow.level.whenEmpty')}>
+        <ChoiceSelect
+          ariaLabel={t('process.admin.flow.level.whenEmpty')}
+          value={level.whenEmpty}
+          disabled={readOnly}
+          path={`${path}.whenEmpty`}
+          className='sm:max-w-md'
+          onChange={(value) =>
+            set('whenEmpty', value as FlowLevel['whenEmpty'])
+          }
+          options={[
+            {
+              value: 'error',
+              label: t('process.admin.flow.level.empty.error'),
+            },
+            {
+              value: 'skip',
+              label: t('process.admin.flow.level.empty.skip'),
+            },
+          ]}
+        />
+      </Part>
+    </>
   );
 }
 
@@ -429,7 +439,7 @@ function SwitchRow({
   );
 }
 
-function GroupEditor({
+export function GroupEditor({
   group,
   index,
   path,
