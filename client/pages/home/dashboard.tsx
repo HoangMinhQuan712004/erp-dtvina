@@ -59,19 +59,23 @@ export function HomeDashboard({
   pages,
   recent,
   lead,
+  leadOnly = false,
 }: {
   readonly pages: readonly PalettePage[];
   readonly recent: RecentItems;
-  /**
-   * A block that takes the place of the figures (the "Bắt đầu sử dụng" list of a new installation). The recent lists
-   * then show only once there is something in them.
-   */
+  /** A block drawn first (the first setup of a new installation), open or folded into a strip. */
   readonly lead?: ReactNode;
+  /**
+   * The block above is open and is the work of the moment: only it and the recently opened list are drawn, the list only
+   * once there is something in it. Otherwise the daily part follows the block.
+   */
+  readonly leadOnly?: boolean;
 }): ReactElement {
   return (
     <>
-      {lead ?? <HomeFigures />}
-      <HomeRecent pages={pages} recent={recent} hideWhenEmpty={Boolean(lead)} />
+      {lead}
+      {leadOnly ? null : <HomeFigures />}
+      <HomeRecent pages={pages} recent={recent} hideWhenEmpty={leadOnly} />
     </>
   );
 }
