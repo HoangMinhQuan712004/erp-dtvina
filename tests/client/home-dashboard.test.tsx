@@ -214,12 +214,12 @@ describe('home dashboard', () => {
       '/accounting/reports/general-ledger?accounts=c1&from=2026-01-01&to=2026-12-11',
     );
     expect(figure('bank').getAttribute('href')).toContain('accounts=b1%2Cb2');
-    expect(figure('receivable')).toHaveTextContent('Overdue 86,500,000');
+    // The overdue money is said once, in the to-do rows: the ageing report nets returns and advances, so a second figure here differs.
+    expect(figure('receivable')).not.toHaveTextContent(/overdue/iu);
     expect(figure('receivable')).toHaveAttribute(
       'href',
       '/accounting/reports/aging-receivable',
     );
-    expect(figure('payable')).toHaveTextContent(copy.finance.notOverdue);
     // Twelve months, each saying its figures; the tallest pair is March.
     const months = money.getAllByRole('img');
     expect(months).toHaveLength(12);

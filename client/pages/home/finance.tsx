@@ -1,6 +1,6 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useMemo, type ReactElement, type ReactNode } from 'react';
+import { useMemo, type ReactElement } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 
@@ -30,7 +30,6 @@ interface Balance {
 }
 interface Debt {
   readonly outstanding: number;
-  readonly overdue: number;
 }
 export interface Finance {
   readonly currency: string;
@@ -143,19 +142,6 @@ function FinanceBlock(): ReactElement | null {
           to: data.date,
         }).toString()}`
       : undefined;
-  const overdue = (debt: Debt) =>
-    debt.overdue > 0 ? (
-      <span className='text-destructive'>
-        {t('homeDashboard.finance.overdue', {
-          amount: format.format(debt.overdue),
-        })}
-      </span>
-    ) : (
-      <span className='text-muted-foreground'>
-        {t('homeDashboard.finance.notOverdue')}
-      </span>
-    );
-
   return (
     <HomeBlock
       title={title}
@@ -180,14 +166,12 @@ function FinanceBlock(): ReactElement | null {
           name='receivable'
           label={t('homeDashboard.finance.receivable')}
           value={format.format(data.receivable.outstanding)}
-          hint={overdue(data.receivable)}
           to={links.listPath('receivable')}
         />
         <Amount
           name='payable'
           label={t('homeDashboard.finance.payable')}
           value={format.format(data.payable.outstanding)}
-          hint={overdue(data.payable)}
           to={links.listPath('payable')}
         />
       </div>
@@ -204,13 +188,11 @@ function Amount({
   name,
   label,
   value,
-  hint,
   to,
 }: {
   readonly name: string;
   readonly label: string;
   readonly value: string;
-  readonly hint?: ReactNode;
   readonly to: string | undefined;
 }): ReactElement {
   const body = (
@@ -219,7 +201,6 @@ function Amount({
       <span className='block font-heading text-lg font-semibold break-all tabular-nums'>
         {value}
       </span>
-      {hint ? <span className='block text-xs'>{hint}</span> : null}
     </>
   );
   return to ? (

@@ -29,8 +29,6 @@ export default {
     bank: '银行存款',
     receivable: '应收',
     payable: '应付',
-    overdue: '逾期 {{amount}}',
-    notOverdue: '无逾期',
     chart: '{{year}} 年收入与费用（{{unit}}）',
     revenue: '收入',
     expense: '费用',

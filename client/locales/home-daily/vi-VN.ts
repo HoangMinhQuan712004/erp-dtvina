@@ -29,8 +29,6 @@ export default {
     bank: 'Tiền gửi ngân hàng',
     receivable: 'Phải thu',
     payable: 'Phải trả',
-    overdue: 'Quá hạn {{amount}}',
-    notOverdue: 'Không quá hạn',
     chart: 'Doanh thu và chi phí năm {{year}} ({{unit}})',
     revenue: 'Doanh thu',
     expense: 'Chi phí',

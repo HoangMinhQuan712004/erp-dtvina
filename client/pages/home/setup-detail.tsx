@@ -289,7 +289,7 @@ function ExcelWay({ type }: { readonly type: CatalogKey }): ReactElement {
         {t('homeSetup.excel.upload')}
       </Button>
       <PendingButton
-        variant='ghost'
+        variant='outline'
         className={TOUCH}
         busy={busy}
         // The same words while it works: a longer label would widen the button and push it onto a second line.

@@ -29,8 +29,6 @@ export default {
     bank: 'Cash in bank',
     receivable: 'Receivable',
     payable: 'Payable',
-    overdue: 'Overdue {{amount}}',
-    notOverdue: 'Nothing overdue',
     chart: 'Revenue and expense, {{year}} ({{unit}})',
     revenue: 'Revenue',
     expense: 'Expense',

@@ -32,7 +32,7 @@ export const moduleMap = {
   },
   reportsOnly: {
     title: 'Bạn xem được báo cáo kế toán',
-    description: 'Các báo cáo nằm ở nhóm “Báo cáo” trong cột menu.',
+    description: 'Các báo cáo nằm ở nhóm “Báo cáo” ở cột bên trái.',
   },
   descriptions: {
     fixedAssets: 'Thẻ tài sản, khấu hao, sửa chữa và bảo trì.',
