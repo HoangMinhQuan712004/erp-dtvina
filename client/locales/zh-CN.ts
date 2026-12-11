@@ -5230,8 +5230,8 @@ const zhCN: AppResource = {
   // Visual redo A1: the home page's figures and recent pages and documents (`client/pages/home/dashboard.tsx`).
   homeSetup: {
     form: {
-      title: '初始设置',
-      intro: '填写以下四项即可开始记账。',
+      title: '公司设置',
+      intro: '填写公司信息即可开始使用。',
       companyName: '公司名称',
       taxId: '税号',
       chart: '会计制度',

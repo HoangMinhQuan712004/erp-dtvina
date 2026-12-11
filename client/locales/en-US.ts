@@ -5617,8 +5617,8 @@ const enUS = {
   // Visual redo A1: the home page's figures and recent pages and documents (`client/pages/home/dashboard.tsx`).
   homeSetup: {
     form: {
-      title: 'First setup',
-      intro: 'Fill in these four things to start keeping the books.',
+      title: 'Set up your company',
+      intro: 'Enter your company details to get started.',
       companyName: 'Company name',
       taxId: 'Tax code',
       chart: 'Accounting regime',

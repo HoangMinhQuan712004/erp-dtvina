@@ -1332,7 +1332,7 @@ Chi tiết từng chỉ tiêu: `docs/design/accounting-fields/cach-lay-so.md` (m
 - **Ngày dự kiến giao hoặc nhận hàng** của khoản ứng trước: `paymentEntries.expectedDeliveryDate` trên phiếu thu và chi, thành ngày đến hạn trong sổ thanh toán.
 - **Phán quyết tín hiệu**: `tests/fixtures/circulars/{tt99,tt133}/howto-verdicts.json`; thêm quy tắc dòng tiền hay đổi nhóm làm xuất hiện tín hiệu mới thì phải thêm phán quyết (id in bằng `tt99-compare.mjs --verdict-ids`), nếu không `--strict` đỏ. Phán quyết chỉ có giá trị `khớp`, lý do dẫn câu của thông tư; để lệch chữ hướng dẫn "có chủ đích" là không được, phải sửa mã (script đỏ với giá trị khác). 171 theo `cashFlowRole` trên tài khoản chi tiết; 635 và 217 chưa gán nhóm thì báo cáo cảnh báo `ACCOUNTING_REPORT_MISSING_CLASSIFICATION`.
 
-## Thiết lập ban đầu (màn khai báo và "Bắt đầu sử dụng", 2026-12-11)
+## Thiết lập ban đầu (màn "Thiết lập công ty" và "Bắt đầu sử dụng", 2026-12-11)
 
 Chủ duyệt: một tài khoản quản trị thiết lập, một màn bốn ô rồi một danh sách năm việc, đều ở Trang chủ. Không thêm bước, không
 chia tầng, không đặt khối này ở phân hệ. Chỉ người có `accounting.settings` sửa thấy; người khác thấy Trang chủ như thường.
@@ -1347,3 +1347,5 @@ chia tầng, không đặt khối này ở phân hệ. Chỉ người có `accou
 - "Ẩn" là `systemSettings.setupGuideHidden`, chung cho cả ứng dụng; migration `202612111000` đặt sẵn ẩn nơi đã có bút toán.
 - Test: `tests/server/erp-setup.test.ts`, `tests/database/setup-guide-hidden-migration.test.ts`,
   `tests/client/home-setup.test.tsx`.
+- Chữ trên màn: tên màn là "Thiết lập công ty"; chủ không nhận "Khai báo ban đầu" (2026-12-11). Dùng từ quen của phần mềm
+  nghiệp vụ ("Thiết lập", "Hoàn thành", "Vui lòng thử lại"), không dùng văn nói ("Đã xong 2 trên 5", "Chưa ẩn được").
