@@ -41,8 +41,6 @@ export interface RouteNavigationItem {
   readonly panel?: boolean;
   /** The subsystem whose column holds the entry; its links open the page from there (`#lib/subsystem`). */
   readonly subsystem?: ModuleKey;
-  /** A row of System settings' menu; its link opens the page from there (`#lib/subsystem`). */
-  readonly settings?: boolean;
   /** The route names of the pages a column's row stands for. */
   readonly pages?: readonly string[];
   /** A row that opens a page narrowed: the query that tells it apart. */

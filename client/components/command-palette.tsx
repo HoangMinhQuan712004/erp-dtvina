@@ -8,10 +8,13 @@ import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Command as CommandPrimitive } from 'cmdk';
 import {
+  BellRing,
   Clock,
   FileSearch,
+  FileSpreadsheet,
   FileText,
   Inbox,
+  ListChecks,
   ListFilter,
   Plus,
   RotateCw,
@@ -119,6 +122,38 @@ interface PaletteContextValue {
 
 const PaletteContext = createContext<PaletteContextValue | null>(null);
 
+/** The person's own pages, by route name; `path` where the page moved and the route only forwards. */
+const OWN_PAGES = [
+  {
+    name: 'inbox',
+    title: 'navigation.inbox',
+    icon: Inbox,
+    tone: SHELL_PAGE_TONES.inbox,
+    path: undefined,
+  },
+  {
+    name: 'todos',
+    title: 'todo.page.menu',
+    icon: ListChecks,
+    tone: SHELL_PAGE_TONES.todo,
+    path: undefined,
+  },
+  {
+    name: 'excel',
+    title: 'excel.page.menu',
+    icon: FileSpreadsheet,
+    tone: SHELL_PAGE_TONES.excel,
+    path: undefined,
+  },
+  {
+    name: 'pushDevices',
+    title: 'pushDevices.menu',
+    icon: BellRing,
+    tone: SHELL_PAGE_TONES.pushDevices,
+    path: '/me/push-devices',
+  },
+] as const;
+
 /** Starts searching after this many characters (sidebar.md, "Thời điểm tìm"). */
 export const SEARCH_MIN_LENGTH = 2;
 /** And this long after typing stops. */
@@ -223,25 +258,31 @@ export function CommandPaletteProvider({
   );
   const pages = useMemo(() => {
     if (loading) return [];
-    // The inbox declares no navigation (routes.ts); the rail gives it an icon, and the palette a page.
-    const inbox = findInbox(routes);
+    // The person's own pages declare no navigation (routes.ts), so no menu lists them: the rail gives the inbox an
+    // icon, and the palette gives each of them a page (docs/design/cai-dat-gon.md, "Menu góc phải").
     return palettePages(
       routes,
       denied,
       routeTitle,
-      inbox && !denied.has(routeKey(inbox))
-        ? [
-            {
-              key: routeKey(inbox),
-              matchKeys: [routeKey(inbox)],
-              path: inbox.path,
-              title: t('navigation.inbox', { defaultValue: 'Inbox' }),
-              context: [],
-              icon: Inbox,
-              tone: SHELL_PAGE_TONES.inbox,
-            },
-          ]
-        : [],
+      OWN_PAGES.flatMap((own) => {
+        const route = routes.find(
+          (candidate) =>
+            candidate.name === own.name && candidate.componentLoader,
+        );
+        return route && !denied.has(routeKey(route))
+          ? [
+              {
+                key: routeKey(route),
+                matchKeys: [routeKey(route)],
+                path: own.path ?? route.path,
+                title: t(own.title),
+                context: [],
+                icon: own.icon,
+                tone: own.tone,
+              },
+            ]
+          : [];
+      }),
     );
   }, [routes, denied, loading, routeTitle, t]);
   const links = useMemo(
@@ -325,14 +366,6 @@ export function CommandPaletteProvider({
         </DialogPortal>
       </Dialog>
     </PaletteContext.Provider>
-  );
-}
-
-function findInbox(
-  routes: readonly AppClientRegisteredRoute[],
-): AppClientRegisteredRoute | undefined {
-  return routes.find(
-    (route) => route.name === 'inbox' && route.componentLoader,
   );
 }
 

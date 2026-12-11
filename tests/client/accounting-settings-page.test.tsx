@@ -156,6 +156,15 @@ const SETTINGS = {
   submitJournalEntries: false,
 };
 
+/** The number settings, the company page's "Cách hiện số" group (`settings/system`). */
+const NUMBERS = {
+  roundingMethod: 'bankers',
+  numberFormat: 'dotComma2',
+  useNumberFormatFromCurrency: false,
+  currencyPrecision: 0,
+  floatPrecision: 3,
+};
+
 type Answer = (call: ApiCall) => unknown;
 const permitted = (actions: readonly string[]) => ({
   data: {
@@ -187,6 +196,7 @@ async function render(
       return { data: options.company ?? COMPANY };
     if (call.path === 'accounting/settings')
       return { data: { ...SETTINGS, ...options.settings } };
+    if (call.path === 'settings/system') return { data: NUMBERS };
     if (call.path.startsWith('accounting/options/')) {
       const query = (call.query ?? {}) as Record<string, string>;
       const kind = call.path.split('/').at(-1);
@@ -295,7 +305,7 @@ describe('the rows and the search catalogue', () => {
   const tabRows = (tab: string) =>
     index.filter((entry) => entry.tab === tab).map((entry) => entry.id);
 
-  it('Công ty draws its eleven rows in three groups with no index, and each is in the catalogue', async () => {
+  it('Công ty draws its eleven rows and the five number rows in four groups with no index, and each company row is in the catalogue', async () => {
     await render('company');
     await loaded();
     const declared = COMPANY_GROUPS.flatMap((group) => group.rows);
@@ -312,9 +322,16 @@ describe('the rows and the search catalogue', () => {
       'defaultLetterHead',
       'defaultLetterHeadReport',
     ]);
-    expect(rowIds()).toEqual(declared);
+    const numbers = [
+      'roundingMethod',
+      'numberFormat',
+      'useNumberFormatFromCurrency',
+      'currencyPrecision',
+      'floatPrecision',
+    ];
+    expect(rowIds()).toEqual([...declared, ...numbers]);
     expect(new Set(tabRows('accountingCompany'))).toEqual(new Set(declared));
-    expect(document.querySelectorAll('[data-settings-group]')).toHaveLength(3);
+    expect(document.querySelectorAll('[data-settings-group]')).toHaveLength(4);
     expect(document.querySelector('[data-slot="group-index"]')).toBeNull();
   });
 
@@ -693,6 +710,60 @@ describe('Thiết lập saves two records with one button', () => {
       row('submitErrJv').querySelector('[data-slot="changed-chip"]'),
     ).toBeTruthy();
     expect(await screen.findByRole('button', { name: 'Undo' })).toBeTruthy();
+  });
+});
+
+describe('Công ty saves its number settings with the company (docs/design/cai-dat-gon.md)', () => {
+  const edit = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.type(within(row('companyName')).getByRole('textbox'), ' B');
+    await user.click(
+      within(row('useNumberFormatFromCurrency')).getByRole('switch'),
+    );
+  };
+
+  it('marks both rows as edited, sends each address only its own fields, and Undo puts both back', async () => {
+    const { user, calls } = await render('company');
+    await loaded();
+    await edit(user);
+    expect(
+      row('useNumberFormatFromCurrency').querySelector(
+        '[data-slot="changed-chip"]',
+      ),
+    ).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: /^Save/ }));
+    await waitFor(() => expect(puts(calls)).toHaveLength(2));
+    expect(puts(calls).map((call) => [call.path, call.json])).toEqual([
+      ['accounting/company', { companyName: 'Công ty Minh An B' }],
+      ['settings/system', { useNumberFormatFromCurrency: true }],
+    ]);
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(puts(calls)).toHaveLength(4));
+    expect(
+      puts(calls)
+        .slice(2)
+        .map((call) => [call.path, call.json]),
+    ).toEqual([
+      ['accounting/company', { companyName: 'Công ty Minh An' }],
+      ['settings/system', { useNumberFormatFromCurrency: false }],
+    ]);
+  });
+
+  it('keeps the number settings when only the company is refused', async () => {
+    const { user, calls } = await render('company', {
+      put: (call) =>
+        call.path === 'accounting/company' ? REFUSED_TERMS() : { data: {} },
+    });
+    await loaded();
+    await edit(user);
+    await user.click(screen.getByRole('button', { name: /^Save/ }));
+    await waitFor(() => expect(puts(calls)).toHaveLength(2));
+    await waitFor(() =>
+      expect(
+        row('useNumberFormatFromCurrency').querySelector(
+          '[data-slot="changed-chip"]',
+        ),
+      ).toBeNull(),
+    );
   });
 });
 

@@ -208,7 +208,7 @@ describe('System settings navigation', () => {
       [
         'systemSettings.account',
         [
-          // The Công ty shortcut to the company tab of Kế toán.
+          // The Công ty shortcut to the company's own page.
           ['accountingCompany', '/settings/accounting/company'],
           ['settingsOrganization', '/settings/organization'],
           ['settingsUsers', '/settings/users'],
@@ -230,7 +230,7 @@ describe('System settings navigation', () => {
       [
         'systemSettings.settingsBusiness',
         [
-          ['accountingSettings', '/settings/accounting/settings'],
+          ['accountingSettings', '/settings/accounting/default-accounts'],
           ['generalBuyingSettings', '/settings/general/buying'],
           ['generalSellingSettings', '/settings/general/selling'],
           ['generalStockSettings', '/settings/general/stock'],

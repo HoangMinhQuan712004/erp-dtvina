@@ -55,6 +55,7 @@ import { catalogWords } from './catalog-words/zh-CN.js';
 import * as accountingReports from './accounting-reports/zh-CN.js';
 import * as printWords from './print/zh-CN.js';
 import { moduleMap } from './module-map/zh-CN.js';
+import { ownPages, pageTabs } from './cai-dat-gon/zh-CN.js';
 import notificationSettings from './notification-settings/zh-CN.js';
 import inboxZhCN from '../extensions/nocobase-inbox/locales/zh-CN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-CN.js';
@@ -926,6 +927,8 @@ const zhCN: AppResource = {
   generalSettings,
   moduleMap,
   catalogs: {
+  ownPages,
+  pageTabs,
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
     ...accountingB17Ui.catalogWords,
@@ -1053,7 +1056,7 @@ const zhCN: AppResource = {
       new: '添加科目',
       newTitle: '新科目',
       emptyTitle: '还没有科目',
-      emptyText: '请在“会计 › 设置 › 会计设置”的“科目表”页签中加载科目表。',
+      emptyText: '请在“会计 › 科目表”中点击“载入科目表”。',
       searchPlaceholder: '搜索编号或名称',
     },
     costCenter: {
@@ -3000,15 +3003,14 @@ const zhCN: AppResource = {
     cancel: '取消',
     discard: '放弃修改',
     module: {
-      description: '公司、记账方式、科目表和结账。',
-      openChart: '科目表',
+      description: '默认科目和单据记账方式。',
     },
     form: {
       changed: '已修改 {{count}} 项',
       fix: '保存前需修正 {{count}} 项',
       saving: '正在保存…',
       network: '无法发送。请检查网络后再点保存。',
-      saved: '已保存{{tab}}标签页的 {{count}} 项',
+      saved: '已保存{{tab}}的 {{count}} 项',
       consequence: '此后开具的单据使用新值；已记账的单据保持不变。',
       openLog: '查看日志',
       undo: '撤销',
@@ -3670,7 +3672,7 @@ const zhCN: AppResource = {
     },
     settings: {
       ...accountingSettings.settings,
-      tab: '设置',
+      tab: '记账方式',
       groups: {
         currency: '外币',
         invoicing: '发票和付款',
@@ -3723,7 +3725,7 @@ const zhCN: AppResource = {
       },
     },
     chart: {
-      tab: '科目表',
+      tab: '载入科目表',
       now: {
         title: '正在使用的科目表',
         description: '单个科目在“科目体系”中修改;本页只用于整体重新载入。',
@@ -3865,7 +3867,6 @@ const zhCN: AppResource = {
     },
     closing: {
       tab: '关账',
-      tabHint: '至 {{day}}',
       status: {
         locked: '账簿已关闭至',
         unlocked: '账簿未关闭',

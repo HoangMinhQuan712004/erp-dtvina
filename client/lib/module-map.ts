@@ -97,6 +97,17 @@ export interface ModuleDefinition {
   readonly column: readonly ColumnEntry[];
   /** Reports it owns that have no row in the column: "Tất cả báo cáo" lists them. */
   readonly reportPages?: readonly string[];
+  /** Pages it owns that no menu lists (docs/design/cai-dat-gon.md, "Kế toán"). */
+  readonly unlisted?: readonly UnlistedPage[];
+}
+
+/** A page opened from another page or from a notice: Ctrl+K still finds it, and the column marks the row it sits under. */
+export interface UnlistedPage {
+  readonly page: string;
+  /** Translation key of its name in Ctrl+K. */
+  readonly title: string;
+  /** The page whose row is marked while it is open. */
+  readonly under: string;
 }
 
 /** The page "Tất cả báo cáo", every subsystem's way to its reports. */
@@ -241,7 +252,7 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
           ),
         ),
         heading('periodEnd'),
-        // In the order the month is closed; closing the books is a settings page.
+        // In the order the month is closed; closing the books is a page of System settings' address.
         ...pages(acc('ProcessDeferred Revaluations PeriodClosings Closing')),
       ]),
       group(
@@ -255,6 +266,7 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
             'Tt99B01 Tt99B02 Tt99B03 Tt99B01Klt Tt99B02Klt Tt99B03Klt Tt133B01a Tt133B01b Tt133B01Klt Tt133B01Sn Tt133B02 Tt133B02Sn Tt133B03 FinancialNotes DayBook GeneralLedger TrialBalance',
           ),
         ),
+        page('accountingAutoEmail', 'moduleMap.entries.autoEmail'),
         allReports('accounting'),
       ]),
       group('setup', [
@@ -262,24 +274,40 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
           kind: 'tabs',
           key: 'accountingSettings',
           title: 'moduleMap.entries.accountingSettings',
-          tabs: acc(
-            'Company DefaultAccounts AccountsSettings ExchangeRates ChartLoader AutoEmail',
-          ),
+          tabs: acc('DefaultAccounts AccountsSettings'),
         },
         page('accountingOpeningInvoices'),
         heading('catalogs'),
         ...pages(
           acc(
-            'FiscalYears AccountingPeriods CostCenters Projects AccountingDimensions AccountingDimensionFilters AccountCategories FinanceBooks JournalEntryTemplates ModeOfPayments PaymentTerms PaymentTermsTemplates Currencies CurrencyExchanges FinancialReportTemplates',
+            'FiscalYears AccountingPeriods CostCenters Projects AccountingDimensions AccountingDimensionFilters AccountCategories FinanceBooks JournalEntryTemplates ModeOfPayments PaymentTerms PaymentTermsTemplates Currencies',
           ),
         ),
+        // The rates and where they are fetched from are the two tabs of one place (`#lib/page-tabs`).
+        {
+          kind: 'tabs',
+          key: 'exchangeRates',
+          title: 'moduleMap.entries.exchangeRates',
+          tabs: acc('CurrencyExchanges ExchangeRates'),
+        },
+        page('accountingFinancialReportTemplates'),
         heading('repair'),
         ...pages(
-          acc(
-            'RepostAccountingLedgers RepostPaymentLedgers LedgerMerges SubmissionQueue',
-          ),
+          acc('RepostAccountingLedgers RepostPaymentLedgers LedgerMerges'),
         ),
       ]),
+    ],
+    unlisted: [
+      {
+        page: 'accountingChartLoader',
+        title: 'moduleMap.entries.loadChart',
+        under: 'accountingAccounts',
+      },
+      {
+        page: 'accountingSubmissionQueue',
+        title: 'moduleMap.entries.submissionQueue',
+        under: 'accountingJournalEntries',
+      },
     ],
     reportPages: acc(
       'BalanceSheet ProfitAndLoss CashFlow Ratios ReportRuns Tt99B01a Tt99B02a Tt99B03a Tt99B01b Tt99B02b Tt99B03b Tt133F01 AuditBooks AgingReceivable AgingPayable PartyLedger PartySummary GrossNet Profitability DimensionBalance',
@@ -427,8 +455,16 @@ export function ownedPages(module: ModuleDefinition): string[] {
       row.kind === 'tabs' ? row.tabs : row.guest ? [] : [row.page],
     ),
     ...(module.reportPages ?? []),
+    ...(module.unlisted ?? []).map((entry) => entry.page),
   ];
 }
+
+/** The row a page with none of its own is under, by route name. */
+export const ROW_OF_UNLISTED: ReadonlyMap<string, string> = new Map(
+  MODULE_MAP.flatMap((module) =>
+    (module.unlisted ?? []).map((entry) => [entry.page, entry.under] as const),
+  ),
+);
 
 /** The owner of a page, by route name; a subsystem's home belongs to it, "Tất cả báo cáo" to Accounting. */
 export const MODULE_OF_ROUTE: ReadonlyMap<string, ModuleDefinition> = new Map(

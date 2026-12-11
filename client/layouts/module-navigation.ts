@@ -156,7 +156,6 @@ export function settingsSidebar(
     children: section.entries.map((entry) => ({
       route: entry.route,
       children: [],
-      settings: true,
       ...(entry.heading ? { heading: entry.heading } : {}),
     })),
   }));
@@ -175,12 +174,11 @@ export function settingsSidebar(
   const keys = new Set(matched.map(routeKey));
   const current =
     entries.find((entry) =>
-      subtree(entry.module).some((route) => keys.has(routeKey(route))),
+      [
+        ...subtree(entry.module),
+        ...(entry.also ? [entry.also] : []),
+      ].some((route) => keys.has(routeKey(route))),
     ) ??
-    // The company is a tab of the accounting settings: its other tabs, reached from it, stay under it.
-    (matched.some((route) => route.name === 'accountingSettings')
-      ? entries.find((entry) => entry.route.name === 'accountingCompany')
-      : undefined) ??
     entries
       .filter(
         (entry) =>

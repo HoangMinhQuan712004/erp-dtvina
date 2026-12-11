@@ -50,7 +50,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/inbox',
   },
   {
-    // Assign To (docs/design/assign-to.md): the person's own ToDo list, reached from the account menu. `GET /api/todos` answers only
+    // Assign To (docs/design/assign-to.md): the person's own ToDo list, the inbox's second tab (`#lib/page-tabs`). `GET /api/todos` answers only
     // the caller's own ToDo, so the page needs no grant of its own.
     authz: 'skip',
     auth: 'required',
@@ -60,7 +60,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/todos',
   },
   {
-    // A personal page reached from the account menu; the Web Push API answers only the caller's own devices.
+    // The old address of the browser notifications: it forwards to `/me/push-devices`.
     authz: 'skip',
     auth: 'required',
     breadcrumb: { title: 'pushDevices.title' },

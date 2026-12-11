@@ -476,8 +476,8 @@ export const search = {
     generalSellingSettings: '销售设置',
     generalBuyingSettings: '采购设置',
     accountingCompany: '公司',
-    accountingAccountsSettings: '设置',
-    accountingChartLoader: '科目表',
+    accountingAccountsSettings: '记账方式',
+    accountingChartLoader: '载入科目表',
     accountingClosing: '锁账',
   },
   groups: {

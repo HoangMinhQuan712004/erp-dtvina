@@ -248,7 +248,7 @@ function EntryRow({ entry }: { readonly entry: SettingsEntry }): ReactElement {
   return (
     <Link
       to={entry.route.path}
-      state={openState('settings')}
+      state={openState(null)}
       data-slot='settings-link'
       className={description ? TWO_LINES : NAME_ONLY}
     >

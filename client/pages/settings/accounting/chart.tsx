@@ -1,4 +1,8 @@
-import { useApiClient, useToaster } from '@nocobase/app-client';
+import {
+  useApiClient,
+  usePageBreadcrumb,
+  useToaster,
+} from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -47,6 +51,7 @@ import { cn } from 'cn';
 
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { useSettingsData, useSettingsLeave } from '../hooks.js';
+import { SettingsModulePage } from '../settings-module-page.js';
 import { SettingsError } from '../shared.js';
 import { ChartPreviewTree, type PreviewAccount } from './chart-preview-tree.js';
 import {
@@ -54,7 +59,6 @@ import {
   errorCount,
   type ErrorComparison,
 } from './chart-model.js';
-import { AccountingSettingsPage } from './frame.js';
 import { ChoiceField } from './form.js';
 import { tabPath } from './search-index.js';
 import { useErrorWords } from './words.js';
@@ -137,6 +141,14 @@ export default function AccountingChartPage(): ReactElement {
   const submissions = useSubmissions();
   const links = useCatalogLinks('accounting');
   const accountsPath = links.listPath('account');
+  // Reached from the chart of accounts, so the trail goes through it (docs/design/cai-dat-gon.md, "Kế toán").
+  usePageBreadcrumb([
+    {
+      label: t('catalogs.account.title'),
+      ...(accountsPath ? { to: accountsPath } : {}),
+    },
+    { label: t('moduleMap.entries.loadChart') },
+  ]);
   const canUpdate = useCan({
     resource: { type: 'settings', id: 'accounting.settings' },
     action: 'update',
@@ -370,7 +382,12 @@ export default function AccountingChartPage(): ReactElement {
   };
 
   return (
-    <AccountingSettingsPage>
+    <SettingsModulePage
+      layout='form'
+      ownPage
+      title={t('moduleMap.entries.loadChart')}
+      description={t('ownPages.loadChart')}
+    >
       <SettingsError
         error={templatesRequest.error ?? statusRequest.error}
         retry={() => {
@@ -845,7 +862,7 @@ export default function AccountingChartPage(): ReactElement {
         </AlertDialogContent>
       </AlertDialog>
       {leave.dialog}
-    </AccountingSettingsPage>
+    </SettingsModulePage>
   );
 }
 

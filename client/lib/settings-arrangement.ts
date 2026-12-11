@@ -85,8 +85,9 @@ function find(
 }
 
 /**
- * The Công ty entry: the company is a tab of the Kế toán settings, which people look for among the company and its
- * people. A shortcut to that page, with its own name and icon; the route, its address and its permission are the tab's.
+ * The Công ty entry: the company's route sits in the Kế toán settings module, but it is a page of System settings
+ * alone (docs/design/cai-dat-gon.md, "Công ty"). A shortcut to that page, with its own name and icon; the route, its
+ * address and its permission stay.
  */
 function companyShortcut(
   routes: readonly AppClientRegisteredRoute[],
@@ -108,9 +109,14 @@ function companyShortcut(
   };
 }
 
+/** The two tabs of Thiết lập kế toán, in order. */
+const ACCOUNTING_SETTINGS_TABS = [
+  'accountingDefaultAccounts',
+  'accountingAccountsSettings',
+];
+
 function arranged(
   module: SettingsModule,
-  company: boolean,
   mayOpen: (route: AppClientRegisteredRoute) => boolean,
 ): SettingsModule {
   const title = MODULE_NAMES[module.route.name];
@@ -122,12 +128,13 @@ function arranged(
         navigation: { ...module.route.navigation, title },
       },
     };
-  // With Công ty listed on its own, Kế toán opens its next tab, so the two entries are never marked as one.
-  if (company && module.route.name === 'accountingSettings') {
-    const settings = module.route.children?.find(
-      (child) => child.name === 'accountingAccountsSettings',
-    );
-    if (settings && mayOpen(settings)) return { ...module, target: settings };
+  // The company is a page of its own, so Kế toán opens its first tab.
+  if (module.route.name === 'accountingSettings') {
+    const tab = ACCOUNTING_SETTINGS_TABS.flatMap(
+      (name) =>
+        module.route.children?.find((child) => child.name === name) ?? [],
+    ).find(mayOpen);
+    if (tab) return { ...module, target: tab };
   }
   return module;
 }
@@ -156,7 +163,7 @@ export function arrangeSettingsCatalog(
   return categories.map((category) => ({
     ...category,
     modules: category.modules
-      .map((module) => arranged(module, Boolean(company), mayOpen))
+      .map((module) => arranged(module, mayOpen))
       .sort((a, b) => rank(a) - rank(b)),
   }));
 }
@@ -174,6 +181,8 @@ export interface SettingsEntry {
   readonly route: AppClientRegisteredRoute;
   /** The registered module or page whose routes all count as being on this entry. */
   readonly module: AppClientRegisteredRoute;
+  /** A second page that counts as being on this entry. */
+  readonly also?: AppClientRegisteredRoute;
   readonly tone: Tone;
   /** Translation key of the one line under the name on the settings page; none for a page nobody listed yet. */
   readonly description?: string;
@@ -268,13 +277,10 @@ const GROUPS: readonly Omit<SettingsGroup, 'entries'>[] = [
 
 /**
  * Whether a settings module is a subsystem's own settings: its subsystem's column lists it, so System settings does not
- * list it a second time. The company is the one page both list.
+ * list it a second time.
  */
 export function inSubsystem(module: SettingsModule): boolean {
-  return (
-    module.route.name !== 'accountingCompany' &&
-    MODULE_OF_ROUTE.has(module.target.name)
-  );
+  return MODULE_OF_ROUTE.has(module.target.name);
 }
 
 /**
@@ -285,7 +291,10 @@ export function settingsGroups(
   catalog: readonly SettingsCategory[],
   pageOf: (name: string) => AppClientRegisteredRoute | undefined,
 ): SettingsGroup[] {
-  const found = new Map<string, Pick<SettingsEntry, 'route' | 'module'>>();
+  const found = new Map<
+    string,
+    Pick<SettingsEntry, 'route' | 'module' | 'also'>
+  >();
   for (const category of catalog)
     for (const module of category.modules) {
       if (inSubsystem(module)) continue;
@@ -297,6 +306,18 @@ export function settingsGroups(
   for (const name of Object.values(SETTINGS_REGION).flat()) {
     const route = pageOf(name);
     if (route) found.set(name, { route, module: route });
+  }
+  // The number settings are a group of the company's page (docs/design/cai-dat-gon.md, "Công ty"); their own page is
+  // listed only for someone who may not open the company.
+  const numbers = found.get('generalSystemSettings');
+  const company = found.get('accountingCompany');
+  if (numbers && company) {
+    found.delete('generalSystemSettings');
+    // Its old address still marks the company's row while it forwards there.
+    found.set('accountingCompany', {
+      ...company,
+      also: numbers.module,
+    });
   }
   const listed = new Set(Object.values(LISTED).flat());
   const unlisted = [...found.keys()].filter((name) => !listed.has(name));

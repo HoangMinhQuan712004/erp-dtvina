@@ -55,6 +55,7 @@ import { catalogWords } from './catalog-words/vi-VN.js';
 import * as accountingReports from './accounting-reports/vi-VN.js';
 import * as printWords from './print/vi-VN.js';
 import { moduleMap } from './module-map/vi-VN.js';
+import { ownPages, pageTabs } from './cai-dat-gon/vi-VN.js';
 import notificationSettings from './notification-settings/vi-VN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/vi-VN.js';
 import inboxViVN from '../extensions/nocobase-inbox/locales/vi-VN.js';
@@ -893,6 +894,8 @@ const viVN: AppResource = {
   generalSettings,
   moduleMap,
   catalogs: {
+  ownPages,
+  pageTabs,
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
     ...accountingB17Ui.catalogWords,
@@ -1027,7 +1030,7 @@ const viVN: AppResource = {
       newTitle: 'Tài khoản mới',
       emptyTitle: 'Chưa có tài khoản',
       emptyText:
-        'Nạp sơ đồ tài khoản ở Kế toán › Thiết lập › Thiết lập kế toán, thẻ Sơ đồ tài khoản.',
+        'Nạp bộ tài khoản ở Kế toán › Hệ thống tài khoản, nút Nạp bộ tài khoản.',
       searchPlaceholder: 'Tìm số hiệu hoặc tên',
     },
     costCenter: {
@@ -3214,15 +3217,14 @@ const viVN: AppResource = {
     discard: 'Huỷ thay đổi',
     module: {
       description:
-        'Tài khoản mặc định, cách hạch toán, hệ thống tài khoản và khoá sổ.',
-      openChart: 'Hệ thống tài khoản',
+        'Tài khoản mặc định và cách hạch toán chứng từ.',
     },
     form: {
       changed: 'Đã sửa {{count}} ô',
       fix: '{{count}} ô cần sửa trước khi lưu',
       saving: 'Đang lưu…',
       network: 'Không gửi được. Kiểm tra mạng rồi bấm Lưu lại.',
-      saved: 'Đã lưu {{count}} ô của tab {{tab}}',
+      saved: 'Đã lưu {{count}} ô ở {{tab}}',
       consequence:
         'Chứng từ lập từ giờ dùng giá trị mới; chứng từ đã ghi sổ giữ nguyên.',
       openLog: 'Xem Nhật ký',
@@ -3894,7 +3896,7 @@ const viVN: AppResource = {
     },
     settings: {
       ...accountingSettings.settings,
-      tab: 'Thiết lập',
+      tab: 'Cách hạch toán',
       groups: {
         currency: 'Ngoại tệ',
         invoicing: 'Hoá đơn và thanh toán',
@@ -3957,7 +3959,7 @@ const viVN: AppResource = {
       },
     },
     chart: {
-      tab: 'Sơ đồ tài khoản',
+      tab: 'Nạp bộ tài khoản',
       now: {
         title: 'Hệ thống tài khoản đang dùng',
         description:
@@ -4104,7 +4106,6 @@ const viVN: AppResource = {
     },
     closing: {
       tab: 'Khoá sổ',
-      tabHint: 'đến {{day}}',
       status: {
         locked: 'Sổ đã khoá đến hết ngày',
         unlocked: 'Sổ chưa khoá',

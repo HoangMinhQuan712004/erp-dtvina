@@ -31,7 +31,7 @@ export const notices = {
 };
 
 export const autoEmail = {
-  tab: 'Email báo cáo',
+  tab: 'Gửi báo cáo qua email',
   setup: 'Thiết lập email tự động',
   kind: 'Báo cáo gửi email',
   new: 'Báo cáo gửi email mới',

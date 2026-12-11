@@ -13,7 +13,7 @@ Phần này giữ những thứ **không đọc ra được từ code**. Cột, 
   Một công ty: không có cột `company` trên bảng nào, và `company_name` / `tax_id` nằm ở bảng công ty.
 - Quyền: mục settings `accounting.settings` (đọc, sửa) cho công ty, thiết lập và bộ nạp sơ đồ. Ba danh mục dùng quyền
   `doc.<type>` như mọi danh mục. Không cấp quyền nào cho ai.
-- Trang: System settings › Kế toán (`client/pages/settings/accounting`, ba tab: Công ty, Thiết lập, Sơ đồ tài khoản), API
+- Trang: System settings › Kế toán (`client/pages/settings/accounting`; từ 2026-12-12 Thiết lập kế toán chỉ còn hai tab, Tài khoản mặc định và Cách hạch toán. Công ty, Khoá sổ, Nguồn tỷ giá, Gửi báo cáo qua email, Hàng đợi duyệt và Nạp bộ tài khoản là trang riêng, xem shell.md), API
   `/api/accounting/*` (`server/routes/accounting.ts`). Ba danh mục hiện trong menu phân hệ Kế toán.
 
 ## Luật theo từng loại (`DocumentRules`)
@@ -130,7 +130,7 @@ Lỗi của luật mang mã lý do và ô bị lỗi (`.agents/rules/documents.m
   `get_mandatory_account_types`); erp2 đòi cho mọi sơ đồ, kể cả mẫu có sẵn. Hai kiểm tra đó là `assertChartComplete`.
 - Tệp CSV/Excel: tám cột của `chart_of_accounts_importer`, tối đa 2 MB; lỗi dòng gộp lại thành một thông báo.
 - **Xem trước (U4)**: `chart-preview.ts` liệt kê mọi lỗi của tệp theo dòng (số dòng là dòng của tệp, tiêu đề là dòng 1) rồi chạy lại `chartFromRows` và `assertChartComplete`, nên xem trước không bao giờ nói được khi nạp từ chối. Route: `GET charts/status`, `GET charts/sample`, `POST charts/preview` (mẫu có sẵn), `POST charts/preview-upload` (tệp); đều `auth.required()` và quyền `accounting.settings`. Cha của dòng tệp được tìm theo cột Parent Account (tên), không theo số.
-- Mỗi tab của Cài đặt kế toán là một route; Công ty, Tài khoản mặc định và Khoá sổ cùng lưu qua `accounting/company`. Hook `useAccountingForm` giữ bản nháp, thanh lưu nổi và hỏi khi rời tab chưa lưu.
+- Mỗi tab của Thiết lập kế toán là một route; Công ty, Tài khoản mặc định và Khoá sổ cùng lưu qua `accounting/company` (Công ty lưu thêm `settings/system`, nhóm Cách hiện số). Nguồn tỷ giá là tab thứ hai cạnh Bảng tỷ giá (dải tab chung `exchangeRates`). Hook `useAccountingForm` giữ bản nháp, thanh lưu nổi và hỏi khi rời tab chưa lưu.
 
 ### Công ty, Tài khoản mặc định, Thiết lập kế toán (`docs/design/thiet-lap-cong-ty.md`, 2026-12-11)
 

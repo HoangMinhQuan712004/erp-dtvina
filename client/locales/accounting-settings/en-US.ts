@@ -564,8 +564,8 @@ export const search = {
     generalSellingSettings: 'Selling settings',
     generalBuyingSettings: 'Buying settings',
     accountingCompany: 'Company',
-    accountingAccountsSettings: 'Settings',
-    accountingChartLoader: 'Chart of accounts',
+    accountingAccountsSettings: 'Posting rules',
+    accountingChartLoader: 'Load a chart of accounts',
     accountingClosing: 'Closing',
   },
   groups: {

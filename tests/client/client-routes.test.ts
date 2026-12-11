@@ -29,6 +29,7 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   // Template 2.0.0-beta.11 personal settings (/me), open to every signed-in person.
   { name: 'personalSettingsHome', authorizedAs: null },
   { name: 'personalAppearance', authorizedAs: null },
+  { name: 'personalPushDevices', authorizedAs: null },
   { name: 'search', authorizedAs: null },
   { name: 'recordForward', authorizedAs: null },
   { name: 'reportsHome', authorizedAs: null },

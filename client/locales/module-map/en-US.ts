@@ -58,6 +58,11 @@ export const moduleMap = {
     repair: 'Ledger repair tools',
   },
   entries: {
+    autoEmail: 'Email reports',
+    exchangeRates: 'Exchange rates',
+    fxSource: 'Automatic exchange rates',
+    loadChart: 'Load a chart of accounts',
+    submissionQueue: 'Submission queue',
     accountingSettings: 'Accounting settings',
     purchaseReturns: 'Purchase returns',
     salesReturns: 'Sales returns',

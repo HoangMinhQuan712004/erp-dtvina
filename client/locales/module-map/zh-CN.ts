@@ -58,6 +58,11 @@ export const moduleMap = {
     repair: '账簿修复工具',
   },
   entries: {
+    autoEmail: '邮件发送报表',
+    exchangeRates: '汇率',
+    fxSource: '自动获取汇率',
+    loadChart: '载入科目表',
+    submissionQueue: '提交队列',
     accountingSettings: '会计设置',
     purchaseReturns: '采购退货',
     salesReturns: '销售退货',

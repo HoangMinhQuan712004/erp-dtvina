@@ -391,7 +391,7 @@ describe('Khoá sổ: the draft, its preview and the save', () => {
       expect(statesOf().filter((state) => state === 'locked')).toHaveLength(11),
     );
     expect(
-      await screen.findByText(/Saved 1 fields? of the Closing tab/u),
+      await screen.findByText(/Saved 1 fields? on Closing/u),
     ).toBeTruthy();
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(puts(calls)).toHaveLength(2));

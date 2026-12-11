@@ -555,8 +555,8 @@ export const search = {
     generalSellingSettings: 'Thiết lập bán hàng',
     generalBuyingSettings: 'Thiết lập mua hàng',
     accountingCompany: 'Công ty',
-    accountingAccountsSettings: 'Thiết lập',
-    accountingChartLoader: 'Sơ đồ tài khoản',
+    accountingAccountsSettings: 'Cách hạch toán',
+    accountingChartLoader: 'Nạp bộ tài khoản',
     accountingClosing: 'Khoá sổ',
   },
   groups: {

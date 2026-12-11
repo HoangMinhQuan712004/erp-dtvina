@@ -28,8 +28,9 @@ describe('links to the chart of accounts', () => {
     expect(readFileSync(path.join(ROOT, 'pages/catalogs/modules.ts'), 'utf8')).toMatch(
       /place\('accounting', 'account', 'Accounts', 'accounts'\)/u,
     );
+    // The loader is a page of its own, opened from the chart of accounts (docs/design/cai-dat-gon.md).
     const frame = readFileSync(path.join(ROOT, 'pages/settings/accounting/frame.tsx'), 'utf8');
-    expect(frame).toContain("<Link to='/accounting/accounts' />");
+    expect(frame).not.toContain('/accounting/accounts');
     expect(readFileSync(path.join(ROOT, 'pages/catalogs/tree/catalog-tree.tsx'), 'utf8')).toContain(
       "<Link to='/settings/accounting/chart' />",
     );

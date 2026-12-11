@@ -64,7 +64,7 @@ export function settingsSearchIndex(
         : routeText(t, entry.module, 'description'),
       where: t(group.title),
       path: entry.route.path,
-      state: openState('settings'),
+      state: openState(null),
       icon: entry.route.navigation?.icon ?? Settings,
       tone: entry.tone,
     })),
@@ -122,20 +122,16 @@ export function settingsSearchIndex(
         return {
           key: `${path}#${entry.id}`,
           title: entry.label,
-          // A tab such as "Thiết lập" says little alone: its subsystem leads, except for the company.
+          // A tab such as "Cách hạch toán" says little alone: its subsystem leads. The company belongs to none.
           where: [
-            entry.tab === 'accountingCompany'
-              ? undefined
-              : subsystemOf(entry.tab),
+            subsystemOf(entry.tab),
             entry.tabLabel,
             entry.groupTitle,
           ]
             .filter(Boolean)
             .join(' › '),
           path: `${path}#${entry.id}`,
-          state: openState(
-            entry.tab === 'accountingCompany' ? 'settings' : null,
-          ),
+          state: openState(null),
           icon: entry.icon,
           tone: entry.tone,
         };

@@ -55,6 +55,7 @@ import { catalogWords } from './catalog-words/en-US.js';
 import * as accountingReports from './accounting-reports/en-US.js';
 import * as printWords from './print/en-US.js';
 import { moduleMap } from './module-map/en-US.js';
+import { ownPages, pageTabs } from './cai-dat-gon/en-US.js';
 import notificationSettings from './notification-settings/en-US.js';
 import inboxEnUS from '../extensions/nocobase-inbox/locales/en-US.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/en-US.js';
@@ -948,6 +949,8 @@ const enUS = {
   generalSettings,
   moduleMap,
   catalogs: {
+  ownPages,
+  pageTabs,
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
     ...accountingB17Ui.catalogWords,
@@ -1084,7 +1087,7 @@ const enUS = {
       newTitle: 'New account',
       emptyTitle: 'No accounts yet',
       emptyText:
-        'Load a chart in Accounting › Setup › Accounting settings, Chart of accounts tab.',
+        'Load one in Accounting › Chart of accounts, with Load a chart of accounts.',
       searchPlaceholder: 'Search number or name',
     },
     costCenter: {
@@ -3289,15 +3292,14 @@ const enUS = {
     discard: 'Discard changes',
     module: {
       description:
-        'Company, how entries are posted, the chart of accounts and closing the books.',
-      openChart: 'Chart of accounts',
+        'Default accounts and how documents are posted.',
     },
     form: {
       changed: '{{count}} fields edited',
       fix: '{{count}} fields to fix before saving',
       saving: 'Saving…',
       network: 'Could not send. Check the network and press Save again.',
-      saved: 'Saved {{count}} fields of the {{tab}} tab',
+      saved: 'Saved {{count}} fields on {{tab}}',
       consequence:
         'Documents made from now on use the new values. Posted documents stay as they are.',
       openLog: 'See the log',
@@ -3967,7 +3969,7 @@ const enUS = {
     },
     settings: {
       ...accountingSettings.settings,
-      tab: 'Settings',
+      tab: 'Posting rules',
       groups: {
         currency: 'Foreign currency',
         invoicing: 'Invoices and payments',
@@ -4033,7 +4035,7 @@ const enUS = {
       },
     },
     chart: {
-      tab: 'Chart of accounts',
+      tab: 'Load a chart of accounts',
       now: {
         title: 'Chart of accounts in use',
         description:
@@ -4188,7 +4190,6 @@ const enUS = {
     },
     closing: {
       tab: 'Closing',
-      tabHint: 'to {{day}}',
       status: {
         locked: 'The books are closed through',
         unlocked: 'The books are not closed',

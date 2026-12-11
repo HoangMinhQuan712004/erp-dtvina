@@ -5,6 +5,7 @@ import { resolveAppRuntime } from '@nocobase/app-client/runtime';
 import { describe, expect, it } from 'vitest';
 
 import { settingsSidebar } from '../../client/layouts/module-navigation.js';
+import { MODULE_MAP } from '../../client/lib/module-map.js';
 import {
   settingsGroups,
   settingsRegionPages,
@@ -64,7 +65,8 @@ describe('System settings', () => {
     ).toEqual([
       ['settings-company', 4],
       ['settings-documents', 7],
-      ['settings-shared', 5],
+      // The number settings are a group of the company's page (docs/design/cai-dat-gon.md).
+      ['settings-shared', 4],
       ['settings-ai', 5],
       ['settings-technical', 7],
     ]);
@@ -78,18 +80,24 @@ describe('System settings', () => {
   it('loses no registered settings page: each is here or in a subsystem’s column', () => {
     const { items } = settings();
     const here = new Set(items.flatMap(leaves).map((item) => item.route.path));
-    const columns = new Set(
-      buildRouteNavigation(routes, new Set())
+    const columns = new Set([
+      ...buildRouteNavigation(routes, new Set())
         .filter((item) => item.subsystem)
         .flatMap(leaves)
         .flatMap((item) => item.pages ?? []),
-    );
+      // Pages no menu lists, which Ctrl+K and a notice open.
+      ...MODULE_MAP.flatMap((module) =>
+        (module.unlisted ?? []).map((entry) => entry.page),
+      ),
+    ]);
     const modules = buildSettingsCatalog(routes, new Set()).flatMap(
       (category) => category.modules,
     );
     expect(modules.length).toBeGreaterThan(20);
     const lost = modules.filter((module) => {
       if (here.has(module.target.path)) return false;
+      // Its address forwards to the company's page, whose "Cách hiện số" group it is.
+      if (module.route.name === 'generalSystemSettings') return false;
       const tabs = module.route.componentLoader
         ? [module.route]
         : (module.route.children ?? []).filter(

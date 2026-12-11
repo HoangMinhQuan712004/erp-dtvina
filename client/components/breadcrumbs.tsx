@@ -112,13 +112,7 @@ export function Breadcrumbs({
   // That is the one it was opened from (quy-hoach-erp.md, L4), else its owner.
   const active = useContext(ActiveSubsystemContext);
   const names = trail.map(({ route }) => route.name);
-  // The company opened from System settings is led by System settings, like every page there.
-  const fromSettings = active === 'settings';
-  const subsystem = fromSettings
-    ? undefined
-    : active
-      ? moduleByKey(active)
-      : moduleOfTrail(names);
+  const subsystem = active ? moduleByKey(active) : moduleOfTrail(names);
   const home = routes.find(
     (route) => route.componentLoader && route.name === subsystem?.home,
   );
@@ -136,11 +130,12 @@ export function Breadcrumbs({
     : undefined;
   // A settings page shown in a subsystem is led by the subsystem, not by System settings.
   const lead = subsystemLevel ?? area;
-  // "Khoá sổ" and "Hàng đợi duyệt phiếu" are entries of their own, though their address is a tab of the accounting
-  // settings.
-  const ownEntry = names.some(
+  // Only the two tabs of "Thiết lập kế toán" sit under it. The company, Khoá sổ and the others keep their address in
+  // that module and are pages of their own (docs/design/cai-dat-gon.md).
+  const inAccountingSettings = names.some(
     (name) =>
-      name === 'accountingClosing' || name === 'accountingSubmissionQueue',
+      name === 'accountingDefaultAccounts' ||
+      name === 'accountingAccountsSettings',
   );
   const candidates = declared
     ? lead && !startsAt(declared, lead)
@@ -149,17 +144,16 @@ export function Breadcrumbs({
     : trail.flatMap((entry, depth): PageBreadcrumbLevel[] => {
         // The route group the page is declared in gives way to the subsystem; "All reports" is a page itself.
         if (depth === 0 && regionLevel) return [regionLevel];
-        // In System settings the company is a page of its own, not a tab of "Kế toán".
-        if (fromSettings && entry.route.name === 'accountingSettings')
-          return [];
         const first = depth === 0 && subsystemLevel ? [subsystemLevel] : [];
         if (first.length && entry.route.name !== ALL_REPORTS_ROUTE)
           return first;
         const title =
-          subsystemLevel && entry.route.name === 'accountingSettings'
-            ? ownEntry
+          entry.route.name === 'accountingSettings'
+            ? !inAccountingSettings
               ? undefined
-              : 'moduleMap.entries.accountingSettings'
+              : subsystemLevel
+                ? 'moduleMap.entries.accountingSettings'
+                : routeLevelTitle(entry)
             : routeLevelTitle(entry);
         if (title === undefined || denied?.has(routeKey(entry.route)))
           return first;

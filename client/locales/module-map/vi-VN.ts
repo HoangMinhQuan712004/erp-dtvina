@@ -58,6 +58,11 @@ export const moduleMap = {
     repair: 'Công cụ sửa sổ',
   },
   entries: {
+    autoEmail: 'Gửi báo cáo qua email',
+    exchangeRates: 'Tỷ giá',
+    fxSource: 'Lấy tỷ giá tự động',
+    loadChart: 'Nạp bộ tài khoản',
+    submissionQueue: 'Hàng đợi duyệt phiếu',
     accountingSettings: 'Thiết lập kế toán',
     purchaseReturns: 'Trả lại hàng mua',
     salesReturns: 'Trả lại hàng bán',

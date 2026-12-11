@@ -4,9 +4,12 @@ import type {
 } from '@nocobase/app-client/plugins';
 
 import { TONES, toneOf, type Tone } from '#components/tone';
+import { MODULE_MAP, ownedPages } from '#lib/module-map';
 import { declaredTone } from '#lib/module-tone';
 import { SETTINGS_HOME } from '#lib/navigation-transform';
 import { foldSearchText, matchesSearch, searchWords } from '#lib/search-text';
+
+import { PAGE_TABS } from '#lib/page-tabs';
 
 import {
   buildPageNavigation,
@@ -39,6 +42,11 @@ export interface PalettePage {
    */
   readonly tone: Tone;
 }
+
+/** The name Ctrl+K gives a tab whose own word ("Lấy tự động") says too little alone. */
+const UNLISTED_TITLES: Readonly<Record<string, string>> = {
+  accountingExchangeRates: 'moduleMap.entries.fxSource',
+};
 
 /** Translates a route's title in the route's own package namespace. */
 export type RouteTitle = (title: string, packageName: string) => string;
@@ -121,6 +129,36 @@ export function palettePages(
         context: moduleName ? [moduleName] : [],
         icon: item.route.navigation?.icon,
         tone: declaredTone(subsystem.route) ?? 'slate',
+      });
+    }
+  }
+
+  // Pages of System settings' address that no menu row names (docs/design/cai-dat-gon.md): those no menu lists at all,
+  // and those that are only a tab of a common strip ("Lấy tỷ giá tự động").
+  for (const module of MODULE_MAP) {
+    const listed = [
+      ...(module.unlisted ?? []),
+      ...PAGE_TABS.flatMap((strip) => strip.tabs),
+    ];
+    for (const entry of listed) {
+      const route = findRouteByName(routes, entry.page);
+      if (
+        !route?.path.startsWith('/settings/') ||
+        denied.has(routeKey(route)) ||
+        !ownedPages(module).includes(entry.page)
+      )
+        continue;
+      add({
+        key: routeKey(route),
+        matchKeys: [routeKey(route)],
+        path: route.path,
+        title: title(
+          UNLISTED_TITLES[entry.page] ?? entry.title,
+          route.packageName,
+        ),
+        context: [title(module.title, route.packageName)],
+        icon: route.navigation?.icon,
+        tone: module.tone,
       });
     }
   }

@@ -105,11 +105,15 @@ describe('the subsystem map', () => {
   });
 
   it('shows every page in a column, on "All reports" or in System settings', () => {
-    const inColumns = new Set(
-      subsystems.flatMap((item) =>
+    // The pages no menu lists are found with Ctrl+K and sit under a row (`unlisted`).
+    const inColumns = new Set([
+      ...subsystems.flatMap((item) =>
         leaves(item).flatMap((leaf) => leaf.pages ?? []),
       ),
-    );
+      ...MODULE_MAP.flatMap((module) =>
+        (module.unlisted ?? []).map((entry) => entry.page),
+      ),
+    ]);
     const onReports = new Set(
       REPORT_CATEGORIES.flatMap(([, names]) => [...names]),
     );
@@ -265,47 +269,36 @@ describe('the subsystem on screen', () => {
       'sales',
     );
     expect(
-      moduleOfTrail(['settings', 'accountingSettings', 'accountingCompany'])
+      moduleOfTrail(['settings', 'accountingSettings', 'accountingClosing'])
         ?.key,
     ).toBe('accounting');
+    // The company belongs to System settings alone.
+    expect(
+      moduleOfTrail(['settings', 'accountingSettings', 'accountingCompany']),
+    ).toBeUndefined();
     expect(
       moduleOfTrail(['accounting', 'accountingCountries']),
     ).toBeUndefined();
     expect(moduleOfTrail(['settings', 'users'])).toBeUndefined();
   });
 
-  it('keeps the company in System settings when it was opened from there', () => {
+  it('shows the company in no subsystem, however it was opened', () => {
     const trail = ['settings', 'accountingSettings', 'accountingCompany'];
-    const from = resolveSubsystem(
-      at(trail, openState('settings'), 'a'),
-      undefined,
-      new Map(),
-    );
-    expect(from.subsystem).toBe('settings');
-    // Its other tabs, reached from it, stay there; Kế toán and any other way in show Kế toán.
-    expect(
-      resolveSubsystem(
-        at(
-          ['settings', 'accountingSettings', 'accountingClosing'],
-          undefined,
-          'b',
-        ),
-        from,
-        new Map(),
-      ).subsystem,
-    ).toBe('settings');
     for (const state of [openState('accounting'), openState(null), undefined])
       expect(
-        resolveSubsystem(at(trail, state, 'c'), undefined, new Map()).subsystem,
-      ).toBe('accounting');
-    // Only the company's module may be shown there.
+        resolveSubsystem(at(trail, state, 'c'), undefined, new Map())
+          .subsystem,
+      ).toBeUndefined();
+  });
+
+  it('marks the row a page with none of its own is under', () => {
+    const accounting = column('accounting');
+    expect(selectedRow(accounting, 'accountingChartLoader', '')?.route.name).toBe(
+      'accountingAccounts',
+    );
     expect(
-      resolveSubsystem(
-        at(['accounting', 'accountingAccounts'], openState('settings'), 'd'),
-        undefined,
-        new Map(),
-      ).subsystem,
-    ).toBe('accounting');
+      selectedRow(accounting, 'accountingExchangeRates', '')?.pages,
+    ).toContain('accountingCurrencyExchanges');
   });
 
   it('lists the pages beside a settings module in the settings column', () => {

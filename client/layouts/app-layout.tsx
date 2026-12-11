@@ -10,6 +10,7 @@ import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { matchPath, Outlet, useLocation } from 'react-router';
 
 import { Breadcrumbs } from '#components/breadcrumbs';
+import { PageTabs } from '#components/page-tabs';
 import { SubmissionQueueNotices } from '#components/submission-queue/notices';
 import {
   CommandPaletteButton,
@@ -95,24 +96,24 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
 
   // The inbox route declares no navigation (routes.ts): the shell gives it a rail icon with the unread count.
   const inboxRoute = findRoute(routes, 'inbox');
-  const inboxActive = Boolean(
-    inboxRoute && matchPath({ path: inboxRoute.path, end: false }, pathname),
+  // "Việc của tôi" is the inbox's second tab (docs/design/cai-dat-gon.md, "Menu góc phải").
+  const todosRoute = findRoute(routes, 'todos');
+  const inboxActive = [inboxRoute, todosRoute].some(
+    (route) => route && matchPath({ path: route.path, end: false }, pathname),
   );
   const unreadQuery = useInboxUnreadCount();
   useInboxRefresh();
   const unread = typeof unreadQuery.data === 'number' ? unreadQuery.data : 0;
   // Application change (quy-hoach-erp.md, L4): the subsystem on screen is where the page was opened from, and the
   // rail, the column and the breadcrumb all show that one. A settings page that belongs to a subsystem shows in it; the
-  // few listed beside a settings module (`SETTINGS_REGION`) show in System settings, and so does the company when it was
-  // opened from there.
+  // few listed beside a settings module (`SETTINGS_REGION`) show in System settings.
   const matched = (matchRouteTree(routes, pathname) ?? []).map(
     (match) => match.route,
   );
   const names = matched.map((route) => route.name);
   const page = pageOfTrail(names);
   const opened = useActiveSubsystem(names, location);
-  const fromSettings = opened === 'settings';
-  const inSettings = fromSettings || inSettingsRegion(names);
+  const inSettings = inSettingsRegion(names);
   const column =
     page === undefined || inSettings
       ? undefined
@@ -122,8 +123,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
         ));
   const subsystem = column?.subsystem;
   // Before the permissions arrive there is no column yet; the address already says which subsystem.
-  const activeSubsystem =
-    subsystem ?? (opened === 'settings' || inSettings ? undefined : opened);
+  const activeSubsystem = subsystem ?? (inSettings ? undefined : opened);
   const row =
     column && page !== undefined
       ? (selectedRow(column, page, search) ??
@@ -430,9 +430,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
     // The plugins' layout providers (such as the Agent panel's) wrap all of it (template 2.0.0-beta.11).
     <AppLayoutProviders>
       <RouteTreeProvider routes={routes} access={access}>
-        <ActiveSubsystemContext
-          value={fromSettings ? 'settings' : activeSubsystem}
-        >
+        <ActiveSubsystemContext value={activeSubsystem}>
           <SubsystemToneContext value={subsystemTone}>
             {/* Frappe's `notify` of a background submit or cancel: a request that ended within a minute shows here at once. */}
             <SubmissionQueueNotices />
@@ -484,10 +482,16 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
                   page background at the owner's request. See .agents/rules/shell.md#brand-watermark. */}
                         {/* main only positions; the page scrolls in here, so a child page layer laid over main is neither
             moved by the page's scrolling nor stretched by its height. */}
-                        <div className='h-full overflow-y-auto'>
-                          <RouteLeaveBoundary hidden={loading}>
-                            <Outlet />
-                          </RouteLeaveBoundary>
+                        {/* The common tab strip (docs/design/cai-dat-gon.md) stands over the scrolling page, so a page of full
+            height such as the inbox keeps to the screen under it. Both places stay in the tree with or without a
+            strip, so the page is never remounted. */}
+                        <div className='flex h-full flex-col'>
+                          <PageTabs />
+                          <div className='min-h-0 flex-1 overflow-y-auto'>
+                            <RouteLeaveBoundary hidden={loading}>
+                              <Outlet />
+                            </RouteLeaveBoundary>
+                          </div>
                         </div>
                       </main>
                       <AppAsideOutlet />
