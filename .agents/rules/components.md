@@ -1761,3 +1761,32 @@ Rules and files: [shell.md, "A group is one row with a panel"](shell.md#a-group-
 **States to open**: Kế toán's column at 1440 with the pointer on every group; a page deep in a group (Sổ tài chính) loaded
 directly, at 1440, 1024, 768 and 390 (the group's list), light and dark; System settings' "Kỹ thuật" near the bottom of
 the window.
+
+## Owner's review of 2026-12-12: settings modules and their drawers looked sloppy ("nham nhở")
+
+The owner circled Quy trình duyệt, Đánh số chứng từ, In ấn, AI and Tình trạng hệ thống, and showed the "Thêm bước
+duyệt" drawer as the example. Each session had built its own drawer frame, choice cards and error boxes, and review only
+checked folds, overflow and errors. Full defect list: [docs/design/soat-nham-nho.md](../../docs/design/soat-nham-nho.md).
+
+- **One drawer frame.** Head row: title (one line, ellipsis), then expand and close buttons on the same row, aligned with
+  the body's edge. Foot: "Huỷ" plus the primary button, on the same side at every width; the body keeps room so the foot
+  never hides its last line. A create or edit started from a module page opens in this drawer, never a separate page
+  that loses the module's tabs and breadcrumb.
+- **Choice cards are radios**: a visible radio mark, equal heights across a row, a clear selected border and fill.
+- **Errors sit under their field** and appear after the field is left or on save, never as a separate red box the moment
+  an option is picked.
+- **A read-back sentence** is a muted summary block just above the foot, not a bordered box styled like an input.
+- **Small numbers use a narrow number input** with steppers, never a full-width text box.
+- **Nothing repeats on every row**: the same icon, sub-line, badge or pair of badges on all rows of a list is removed;
+  show a badge only when the row differs (Ngừng dùng, Mẫu riêng).
+- **At most two border layers**: page card, then dividers inside it; no card in card in card.
+- **Header first, then tabs, then content**, the same order on every module; a filter on a list is a control in the
+  list's toolbar, never a second tab strip under the page tabs. Content keeps standard space below a tab strip.
+- **Users read examples, not codes**: a pattern like `{YYYY}-{#####}` shows as `PT-2026-00001` with how it is read.
+  Words a user does not use (phiên bản 1, Cách quyết, Bỏ qua nhóm, Việc kéo theo lỗi) are rewritten in plain words.
+  Read-back sentences must be grammatical for every choice ("Dùng khi luôn luôn" was not).
+- **Status words only when true**: "Đã lưu hết" does not show on a new form with nothing saved.
+- **Phone top bar title is one line** with an ellipsis.
+
+**States to open**: every drawer and dialog of these modules empty, filled, with an error and saving, at 1440, 1024, 768
+and 390, light and dark; every list with many rows and with none. Look at each screenshot yourself before reporting.
