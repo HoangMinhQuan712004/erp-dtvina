@@ -871,6 +871,9 @@ export function FlowDiagram({
           {controls && (
             <>
               <Controls
+                // React Flow draws its button stack square; the stack takes the control corner like every control
+                // (components.md, Control shape; owner defect 2026-12-12 "nhọn hoắt"), the buttons inside stay joined.
+                className='overflow-clip rounded-[var(--radius-control)] border border-border shadow-sm!'
                 fitViewOptions={{
                   padding: 0.08,
                   minZoom: initialMinZoom,
