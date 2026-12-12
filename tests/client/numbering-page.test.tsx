@@ -119,20 +119,29 @@ async function renderNumbering(
         if (answered !== undefined) return answered;
         if (call.path === 'authorization/permissions')
           return { data: { unrestricted: true, permissions: [] } };
-        if (call.path === 'numbering/types')
+        // One call answers every type: the page is a single table.
+        if (call.path === 'numbering/overview')
           return {
             data: [
-              {
-                type: 'invoice',
-                kind: 'document',
-                title: 'Invoice',
-                subsystem: 'sales',
-              },
+              invoice(),
               {
                 type: 'customer',
                 kind: 'catalog',
                 title: 'Customer',
                 subsystem: 'sales',
+                manualNumber: true,
+                manualSetting: null,
+                series: [
+                  series('customer:default', {
+                    type: 'customer',
+                    pattern: 'KH-{#####}',
+                    conditions: [],
+                    isDefault: true,
+                    reset: 'never',
+                    next: 'KH-00012',
+                    nextValue: 12,
+                  }),
+                ],
               },
             ],
           };
@@ -150,7 +159,6 @@ async function renderNumbering(
   return calls;
 }
 
-const location = () => screen.getByTestId('location').textContent ?? '';
 const writes = (calls: readonly ApiCall[]) =>
   calls.filter(
     (call) =>
@@ -183,12 +191,10 @@ describe('document numbering', () => {
     );
   });
 
-  it('lists the types and shows a type’s patterns in the order they are tried', async () => {
+  it('shows every type in one table, its patterns in the order they are tried', async () => {
     const user = userEvent.setup();
     const calls = await renderNumbering('/settings/numbering');
-    await user.click(await screen.findByRole('link', { name: /Invoice/u }));
-    expect(location()).toBe('/settings/numbering?type=invoice');
-
+    // No type to pick first: the invoice and its three patterns are on the page at once.
     const list = await screen.findByRole('list', {
       name: 'Patterns of Invoice',
     });
@@ -198,13 +204,16 @@ describe('document numbering', () => {
       'hy',
       'invoice:default',
     ]);
-    // Conditions read as words; the default pattern applies to everything else.
+    // Conditions read as words; the default pattern applies to every other case.
     expect(rows[1]).toHaveTextContent('kind is one of Y, Z');
-    expect(rows[2]).toHaveTextContent('Every document');
+    expect(rows[2]).toHaveTextContent('Every other case');
+    // The next number is the big text of each row.
+    expect(rows[1]).toHaveTextContent('HY-2026-0042');
+    expect(calls.filter((call) => call.path === 'numbering/overview')).toHaveLength(1);
 
-    // Typing a number by hand is one switch.
+    // Typing a number by hand is one switch in the type's row.
     await user.click(
-      await screen.findByRole('switch', { name: 'Allow typed numbers' }),
+      await screen.findByRole('switch', { name: /Allow typed numbers: Invoice/u }),
     );
     await waitFor(() =>
       expect(writes(calls)).toContainEqual(
@@ -217,9 +226,25 @@ describe('document numbering', () => {
     );
   });
 
+  it('keeps catalogs under their own filter and finds a type by search', async () => {
+    const user = userEvent.setup();
+    await renderNumbering('/settings/numbering');
+    await screen.findByRole('list', { name: 'Patterns of Invoice' });
+    expect(screen.queryByText('KH-00012')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: /Catalog/u }));
+    expect(await screen.findByText('KH-00012')).toBeInTheDocument();
+    // A type with one pattern shows its number and how it restarts in its own row.
+    expect(document.querySelector('[data-type="customer"]')).toHaveTextContent(
+      'No restart',
+    );
+    await user.type(screen.getByRole('searchbox'), 'invoice');
+    expect(await screen.findByText('HY-2026-0042')).toBeInTheDocument();
+    expect(screen.queryByText('KH-00012')).not.toBeInTheDocument();
+  });
+
   it('reorders, stops and deletes patterns from their menus', async () => {
     const user = userEvent.setup();
-    const calls = await renderNumbering('/settings/numbering?type=invoice');
+    const calls = await renderNumbering('/settings/numbering');
     const menu = async (pattern: string) => {
       await user.click(
         await screen.findByRole('button', { name: `Actions for ${pattern}` }),
@@ -329,7 +354,7 @@ describe('document numbering', () => {
 
   it('explains a list with no types', async () => {
     await renderNumbering('/settings/numbering', (call) =>
-      call.path === 'numbering/types' ? { data: [] } : undefined,
+      call.path === 'numbering/overview' ? { data: [] } : undefined,
     );
     expect(
       await screen.findByText('No document types or catalogs yet'),

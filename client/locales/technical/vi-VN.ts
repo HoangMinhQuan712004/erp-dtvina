@@ -13,18 +13,12 @@ const technical = {
   },
   auth: {
     title: 'Đăng nhập và mật khẩu',
-    description:
-      'Ai vào được phần mềm và bằng cách nào. Trang này chỉ để xem; muốn đổi, nhờ người cài đặt vì đây là cấu hình khi triển khai.',
     verdict: {
       ok: 'Đăng nhập đang chạy tốt',
-      okHint: 'Không có gì cần chỉnh.',
       look: 'Có mục cần xem',
-      lookHint:
-        'Xem phần cấu hình bên dưới và nhờ người cài đặt chỉnh nếu cần.',
     },
     recovery: {
       title: 'Người dùng chưa tự lấy lại mật khẩu được',
-      body: 'Nút "Quên mật khẩu" đang ẩn vì thiếu điều kiện dưới đây. Trong lúc chờ, bạn đặt lại mật khẩu cho từng người ở mục Người dùng.',
       enabled: 'Cho phép khôi phục mật khẩu',
       sender: 'Bộ gửi thư',
       origin: 'Địa chỉ công khai của phần mềm',
@@ -51,9 +45,7 @@ const technical = {
     method: 'Cách đăng nhập',
     status: 'Trạng thái',
     statuses: { enabled: 'Đang bật', notConfigured: 'Chưa dùng' },
-    onHint: 'Cách đăng nhập này đang hoạt động.',
-    offHint:
-      'Cách đăng nhập này chưa dùng. Bật nó là việc của người cài đặt: đổi cấu hình rồi triển khai lại.',
+    offHint: 'Chưa dùng. Cần người cài đặt bật.',
     howToTurnOn: 'Cách bật',
     passwords: 'Mật khẩu và đăng ký',
     sessions: 'Phiên đăng nhập',
@@ -81,20 +73,6 @@ const technical = {
     },
     days_one: '{{count}} ngày',
     days_other: '{{count}} ngày',
-    readOnly:
-      'Trang này chỉ để xem. Đổi cấu hình đăng nhập là việc của người cài đặt, sau đó triển khai lại. Quản trị viên tắt người dùng, đặt lại mật khẩu hoặc đăng xuất họ khỏi mọi nơi ở mục Người dùng.',
-    sources: {
-      env: 'biến môi trường',
-      file: 'tệp cấu hình',
-      code: 'mã nguồn',
-      default: 'giá trị mặc định',
-    },
-    tech: {
-      config: 'Tên cấu hình',
-      setting: 'Mục cấu hình',
-      source: 'Đặt ở',
-      sender: 'Bộ gửi thư khôi phục',
-    },
   },
   keys: {
     title: 'API key',
@@ -301,53 +279,32 @@ const technical = {
   },
   storage: {
     title: 'Lưu trữ tệp',
-    description:
-      'Tệp tải lên (chứng từ, ảnh, Excel) đang được cất ở đâu và còn chỗ không.',
     kinds: {
       server: 'Ổ trên máy chủ',
       private: 'Kho lưu tệp riêng',
       other: 'Nơi lưu khác',
     },
-    kindHint: {
-      server: 'Tệp nằm ngay trên ổ đĩa của máy chủ chạy phần mềm.',
-      private:
-        'Kho lưu tệp riêng của công ty, tách khỏi máy chủ chạy phần mềm.',
-      other: 'Một nơi lưu tệp do cấu hình khai báo.',
-    },
     verdict: {
       ok: 'Tệp đang được cất ở {{where}}, ghi và đọc được',
-      okHint: 'Hệ thống tự thử ghi, đọc và xoá một tệp nhỏ mỗi 10 phút.',
-      unfinished: 'Nơi lưu tệp chính chưa cài đặt đủ',
-      unfinishedHint:
-        'Tải tệp lên sẽ lỗi cho đến khi người cài đặt khai báo đầy đủ nơi này.',
+      unfinished: 'Nơi lưu tệp chính chưa cài đặt đủ, tải tệp lên sẽ lỗi',
       checkFailed: 'Lần kiểm tra gần nhất ở {{where}} bị lỗi',
-      checkFailedHint: 'Mở nơi lưu bên dưới để xem bước nào hỏng.',
       probeDown: 'Hệ thống không ghi hoặc đọc được tệp thử',
-      probeDownHint:
-        'Xem mục Lưu tệp ở Tình trạng hệ thống và mở nơi lưu bên dưới.',
-      low: 'Ổ đĩa máy chủ chỉ còn trống {{percent}}%',
-      lowHint:
-        'Còn khoảng {{gigabytes}} GB. Cần dọn bớt hoặc mở rộng ổ trước khi đầy.',
-      notChecked: 'Chưa kiểm tra lần nào',
-      notCheckedHint: 'Mở nơi lưu bên dưới và bấm Kiểm tra.',
+      low: 'Ổ đĩa máy chủ chỉ còn trống {{percent}}% (khoảng {{gigabytes}} GB)',
+      notChecked: 'Chưa kiểm tra lần nào, mở nơi lưu bên dưới và bấm Kiểm tra',
     },
-    cards: {
-      where: 'Nơi cất tệp',
-      free: 'Chỗ trống',
-      freeValue: 'Còn {{percent}}%',
-      freeHint: 'Khoảng {{gigabytes}} GB trên ổ máy chủ',
-      size: 'Dung lượng đã lưu',
-      files: 'Tệp đang lưu',
-    },
+    free: 'Còn trống {{percent}}% ({{gigabytes}} GB)',
     place: 'Nơi lưu',
-    isDefault: 'Nơi lưu mặc định cho tệp mới',
+    defaultBadge: 'Mặc định',
     state: 'Trạng thái',
     states: {
       inUse: 'Đang dùng',
-      broken: 'Đang dùng nhưng chưa đủ cấu hình',
-      ready: 'Đã cài, chưa dùng',
+      broken: 'Thiếu cấu hình',
+      ready: 'Chưa dùng',
       unset: 'Chưa cài đặt',
     },
+    stored: 'Đang lưu',
+    storedFiles_one: '{{count}} tệp',
+    storedFiles_other: '{{count}} tệp',
     lastCheck: 'Kiểm tra lần cuối',
     notChecked: 'Chưa kiểm tra',
     checkOk: 'Tốt',
@@ -356,16 +313,9 @@ const technical = {
     features_one: '{{count}} tính năng',
     features_other: '{{count}} tính năng',
     emptyTitle: 'Chưa khai báo nơi lưu nào',
-    emptyDescription: 'Nơi lưu tệp được khai báo trong cấu hình ứng dụng.',
-    brokenHint:
-      'Nơi này đang được dùng nhưng cấu hình chưa đủ. Nhờ người cài đặt bổ sung.',
-    checkTitle: 'Thử ghi, đọc và xoá một tệp',
     checkedAt: 'Kiểm tra lúc {{time}} ({{ago}})',
-    neverChecked: 'Chưa kiểm tra lần nào trên máy chủ này kể từ khi khởi động.',
-    check: 'Kiểm tra',
+    check: 'Kiểm tra ngay',
     checkFailed: 'Không kiểm tra được, thử lại sau',
-    checkNote:
-      'Chỉ một tệp tạm được ghi rồi xoá; tệp nghiệp vụ không bị đụng tới. Khi chạy nhiều tiến trình, chỉ tiến trình đang trả lời được kiểm tra.',
     steps: {
       write: 'Ghi tệp thử',
       read: 'Đọc lại tệp thử',
@@ -381,22 +331,28 @@ const technical = {
       DELETE_FAILED: 'không xoá được',
       DISK_UNAVAILABLE: 'nơi lưu không dùng được',
     },
-    usedTitle: 'Các tính năng đang lưu tệp ở đây',
-    noUsages: 'Chưa có tính năng nào lưu tệp ở đây.',
+    usedTitle: 'Đang lưu ở đây',
+    noUsages: 'Chưa có tính năng nào lưu tệp ở đây',
     usageStats_one: '{{count}} tệp, {{size}}',
     usageStats_other: '{{count}} tệp, {{size}}',
+    infoTitle: 'Thông tin',
     tech: {
-      name: 'Tên nội bộ',
-      driver: 'Loại',
+      type: 'Loại',
       where: 'Vị trí',
       outside: 'Ngoài thư mục ứng dụng',
       bucket: 'Bucket',
       region: 'Vùng',
       endpoint: 'Địa chỉ dịch vụ',
-      visibility: 'Phạm vi truy cập',
-      urls: 'Liên kết tải xuống',
-      max: 'Kích thước tệp tối đa',
+      access: 'Truy cập',
+      links: 'Liên kết tải',
+      max: 'Mỗi tệp tối đa',
       problems: 'Còn thiếu',
+    },
+    access: { private: 'Riêng tư', public: 'Công khai' },
+    links: {
+      application: 'Qua ứng dụng, có kiểm quyền',
+      signed: 'Liên kết có hạn',
+      public: 'Liên kết công khai',
     },
   },
   jobs: {

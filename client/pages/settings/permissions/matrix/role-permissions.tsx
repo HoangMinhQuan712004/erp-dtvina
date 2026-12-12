@@ -70,6 +70,7 @@ import {
 } from './modules.js';
 import { Overview } from './overview.js';
 import { KeepWhileHidden, LegendButton } from './parts.js';
+import { RoleCan } from './role-can.js';
 import { MatrixSaveBar } from './save-bar.js';
 import type { PermissionLayout, RolePermissionsProps } from './types.js';
 import { useHistory, useUndoKeys } from './use-history.js';
@@ -556,20 +557,31 @@ export function RolePermissions({
         data-matrix-scroll='overview'
       >
         <div className='flex flex-col gap-3'>
-          {sections.length ? (
-            <Overview
-              sections={sections}
-              draft={draft}
-              changed={changed}
-              editing={editing}
-              selected={openModule?.key}
-              riskMode={risk}
-              onOpen={handlers.onOpen}
-              onSectionPreset={handlers.onSectionPreset}
-              onSectionDialog={handlers.onSectionDialog}
-            />
+          {/* Reading: one block, in words, a module's name opens its drawer. The per-module cards (dots, 3/32, scope) are for
+              editing, for a search and for "Rủi ro", where the cells matter (docs/design/soat-phien-truoc-lam.md). */}
+          {editing || query || risk ? (
+            sections.length ? (
+              <Overview
+                sections={sections}
+                draft={draft}
+                changed={changed}
+                editing={editing}
+                selected={openModule?.key}
+                riskMode={risk}
+                onOpen={handlers.onOpen}
+                onSectionPreset={handlers.onSectionPreset}
+                onSectionDialog={handlers.onSectionDialog}
+              />
+            ) : (
+              noMatch
+            )
           ) : (
-            noMatch
+            <RoleCan
+              sections={model.sections}
+              draft={draft}
+              onOpen={handlers.onOpen}
+              selected={openModule?.key}
+            />
           )}
         </div>
       </div>
@@ -628,11 +640,16 @@ export function RolePermissions({
           <>
             {/* True of every role while the catalog has no types, so it is a line in the legend, never a band of
                 its own above the SaveBar (owner's review rule 10). */}
-            <LegendButton
-              note={
-                model.noTypes ? t('permissionMatrix.empty.noTypes') : undefined
-              }
-            />
+            {/* The overview reads in words (RoleSummary); only the grid's marks need a legend. */}
+            {shown === 'grid' || editing ? (
+              <LegendButton
+                note={
+                  model.noTypes
+                    ? t('permissionMatrix.empty.noTypes')
+                    : undefined
+                }
+              />
+            ) : null}
             {editing ? null : editButton}
             {layout.canSwitch ? (
               <SegmentedFilter<PermissionLayout>

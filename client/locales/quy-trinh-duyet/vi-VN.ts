@@ -61,7 +61,7 @@ export const quyTrinh5 = {
     removed: 'Đã xoá bước duyệt.',
     when: 'Duyệt khi',
     always: 'Luôn',
-    whenCondition: 'Khi…',
+    whenCondition: 'Khi',
     needs: 'Cần',
     onePerson: 'Một người',
     everyone: 'Tất cả',
@@ -91,10 +91,10 @@ export const quyTrinh5 = {
     up1: 'Trưởng đơn vị trên một cấp',
     up2: 'Trưởng đơn vị trên hai cấp',
     deputy: 'Phó đơn vị của người lập',
-    role: 'Người giữ vai trò…',
-    user: 'Một người cụ thể…',
-    field: 'Người ghi ở một trường của chứng từ…',
-    other: 'Khác…',
+    role: 'Người giữ vai trò',
+    user: 'Một người cụ thể',
+    field: 'Người ghi ở một trường của chứng từ',
+    other: 'Khác',
   },
   case: {
     editTitle: 'Sửa trường hợp',
@@ -108,7 +108,7 @@ export const quyTrinh5 = {
     pickCondition: 'Chọn điều kiện',
     created: 'Đã thêm trường hợp.',
   },
-  runs: { failed: 'Có bước xử lý tự động bị lỗi' },
+  runs: { failed: 'Có lỗi tự động' },
 };
 
 /** The sentence-style condition editor (`#components/condition-sentences`) and its words. */
@@ -170,4 +170,13 @@ export const conditionEditor = {
   typeValue: 'Gõ rồi bấm Enter',
   amountPlaceholder: 'Vd 500tr',
   pickPeople: 'Chọn người',
+};
+
+/** Chữ của Quy trình duyệt vòng 2 (docs/design/vong-2-danh-so-quy-trinh.md). */
+export const quyTrinh6 = {
+  diagramButton: 'Sơ đồ',
+  offPosted: 'Ghi sổ ngay khi lưu',
+  offApproved: 'Duyệt ngay khi gửi',
+  filter: { all: 'Tất cả', active: 'Đang cần duyệt', label: 'Lọc loại chứng từ' },
+  turnOnFailed: 'Chưa bật được duyệt. Thử lại.',
 };

@@ -16,6 +16,7 @@ import {
   TileLead,
 } from '#components/overlay';
 import { PersonAvatar } from '#components/person-avatar';
+import { SegmentedButtons } from '#components/segmented-buttons';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Checkbox } from '#components/ui/checkbox';
@@ -284,6 +285,10 @@ export function DelegationDialog({
   const [endsAt, setEndsAt] = useState('');
   const [chosenTypes, setChosenTypes] = useState<string[]>([]);
   const [moveExisting, setMoveExisting] = useState(false);
+  // The drawer asks for a length of time first and the exact times only on "Khác"; the types only on "Chọn loại"
+  // (docs/design/vong-2-danh-so-quy-trinh.md).
+  const [span, setSpan] = useState<'3' | '7' | '14' | '30' | 'custom'>('7');
+  const [someTypes, setSomeTypes] = useState(false);
   const [tried, setTried] = useState(false);
   // One delegation per click, under an operation key that a retry of the same input reuses.
   const submission = useSubmission();
@@ -302,6 +307,8 @@ export function DelegationDialog({
     setEndsAt(localInput(later));
     setChosenTypes([]);
     setMoveExisting(false);
+    setSpan('7');
+    setSomeTypes(false);
     setTried(false);
     setError(null);
   }
@@ -320,6 +327,18 @@ export function DelegationDialog({
     setWasOpen(open);
     if (open) reset();
   }
+
+  const pickSpan = (next: '3' | '7' | '14' | '30' | 'custom'): void => {
+    setSpan(next);
+    if (next === 'custom') return;
+    const first = new Date();
+    first.setSeconds(0, 0);
+    first.setMinutes(first.getMinutes() + 5);
+    const last = new Date(first);
+    last.setDate(last.getDate() + Number(next));
+    setStartsAt(localInput(first));
+    setEndsAt(localInput(last));
+  };
 
   const form = (
     <form
@@ -416,38 +435,83 @@ export function DelegationDialog({
           />
         </FormField>
       </FormSection>
-      <FormSection
-        title={drawer ? undefined : t('approval.delegation.sectionPeriod')}
-        columns={2}
-      >
-        <FormField id={startId} label={t('approval.delegation.startsAt')}>
-          <Input
-            id={startId}
-            type='datetime-local'
-            value={startsAt}
-            onChange={(event) => setStartsAt(event.target.value)}
-            className='pointer-coarse:min-h-11'
+      {drawer ? (
+        <div className='grid gap-2'>
+          <span className='text-sm font-medium'>
+            {t('approval.delegation.span')}
+          </span>
+          <SegmentedButtons
+            value={span}
+            ariaLabel={t('approval.delegation.span')}
+            options={[
+              {
+                value: '3',
+                label: '3',
+              },
+              {
+                value: '7',
+                label: '7',
+              },
+              {
+                value: '14',
+                label: '14',
+              },
+              {
+                value: '30',
+                label: '30',
+              },
+              {
+                value: 'custom',
+                label: (
+                  <span className='whitespace-nowrap'>
+                    {t('approval.delegation.otherSpan')}
+                  </span>
+                ),
+              },
+            ]}
+            onChange={pickSpan}
           />
-        </FormField>
-        <FormField
-          id={endId}
-          label={t('approval.delegation.endsAt')}
-          error={
-            tried && problems.period ? (
-              <>{t('approval.delegation.periodInvalid')}</>
-            ) : undefined
-          }
+          {tried && problems.period && span !== 'custom' ? (
+            <p role='alert' className='text-sm text-destructive'>
+              {t('approval.delegation.periodInvalid')}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {drawer && span !== 'custom' ? null : (
+        <FormSection
+          title={drawer ? undefined : t('approval.delegation.sectionPeriod')}
+          columns={2}
         >
-          <Input
+          <FormField id={startId} label={t('approval.delegation.startsAt')}>
+            <Input
+              id={startId}
+              type='datetime-local'
+              value={startsAt}
+              onChange={(event) => setStartsAt(event.target.value)}
+              className='pointer-coarse:min-h-11'
+            />
+          </FormField>
+          <FormField
             id={endId}
-            type='datetime-local'
-            value={endsAt}
-            onChange={(event) => setEndsAt(event.target.value)}
-            aria-invalid={tried && problems.period}
-            className='pointer-coarse:min-h-11'
-          />
-        </FormField>
-      </FormSection>
+            label={t('approval.delegation.endsAt')}
+            error={
+              tried && problems.period ? (
+                <>{t('approval.delegation.periodInvalid')}</>
+              ) : undefined
+            }
+          >
+            <Input
+              id={endId}
+              type='datetime-local'
+              value={endsAt}
+              onChange={(event) => setEndsAt(event.target.value)}
+              aria-invalid={tried && problems.period}
+              className='pointer-coarse:min-h-11'
+            />
+          </FormField>
+        </FormSection>
+      )}
       <FormSection
         title={drawer ? undefined : t('approval.delegation.sectionScope')}
       >
@@ -456,12 +520,33 @@ export function DelegationDialog({
             <legend className='mb-1 text-sm font-medium'>
               {t('approval.delegation.types')}
             </legend>
+            {drawer ? (
+              <SegmentedButtons
+                value={someTypes ? 'some' : 'all'}
+                ariaLabel={t('approval.delegation.types')}
+                options={[
+                  {
+                    value: 'all',
+                    label: t('approval.delegation.allTypesChoice'),
+                  },
+                  { value: 'some', label: t('approval.delegation.someTypes') },
+                ]}
+                onChange={(next) => {
+                  setSomeTypes(next === 'some');
+                  if (next === 'all') setChosenTypes([]);
+                }}
+              />
+            ) : null}
             {drawer ? null : (
               <p className='text-sm text-muted-foreground'>
                 {t('approval.delegation.typesHint')}
               </p>
             )}
-            <div className='grid gap-1 sm:grid-cols-2'>
+            <div
+              className={
+                drawer && !someTypes ? 'hidden' : 'grid gap-1 sm:grid-cols-2'
+              }
+            >
               {types.map((type) => {
                 const id = `${formId}-type-${type.key}`;
                 return (

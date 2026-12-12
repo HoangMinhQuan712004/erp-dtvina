@@ -48,7 +48,11 @@ import {
   useCatalogActions,
   useCatalogPermissions,
 } from './actions.js';
-import { CATALOG_CONFIGS, canDisableCatalog, type CatalogConfig } from './config.js';
+import {
+  CATALOG_CONFIGS,
+  canDisableCatalog,
+  type CatalogConfig,
+} from './config.js';
 import { useCatalogNoun } from './noun.js';
 import { formatAmount, textOf } from './form-model.js';
 import { useCatalogLinks } from './links.js';
@@ -300,15 +304,16 @@ function CatalogList({
                 label: t('docs.actions.duplicate'),
                 onClick: () => void duplicate(subject),
               },
-            update && canDisableCatalog(config.key) && {
-              key: 'active',
-              label: t(
-                subject.active
-                  ? 'catalogs.common.deactivate'
-                  : 'catalogs.common.reactivate',
-              ),
-              onClick: () => void setActive(subject, !subject.active),
-            },
+            update &&
+              canDisableCatalog(config.key) && {
+                key: 'active',
+                label: t(
+                  subject.active
+                    ? 'catalogs.common.deactivate'
+                    : 'catalogs.common.reactivate',
+                ),
+                onClick: () => void setActive(subject, !subject.active),
+              },
             remove && {
               key: 'delete',
               label: t('docs.actions.delete'),
@@ -501,35 +506,38 @@ function CatalogList({
               } satisfies ColumnDef<DocumentRecord>,
             ]),
         ...config.columns.map((item, index) =>
-          column(item.field, false, {
-            // The type's own columns after the name: the kept one stays, the others leave last-first.
-            ...(item.field === 'name'
-              ? { fitWidth: 180, minWidth: 160, wrap: true }
-              : {
-                  // The kept column leaves last of the optional ones: five columns that do not fit never overflow.
-                  autoHide: item.keep ? -1 : index,
-                  ...fitOf(item.field),
-                }),
-          },
-          // Without a code column the name opens the record and carries the comment count the code column carried.
-          hideCode && item.field === 'name'
-            ? {
-                cell: ({ row }) => (
-                  <span className='flex min-w-0 items-center gap-2 whitespace-normal'>
-                    <RecordLink
-                      to={{
-                        pathname: recordHref(row.original),
-                        search: context.search,
-                      }}
-                      className='line-clamp-2 min-w-0 break-words'
-                    >
-                      {textOf(row.original.name)}
-                    </RecordLink>
-                    <CommentCount count={counts?.[row.original.id]} />
-                  </span>
-                ),
-              }
-            : {},
+          column(
+            item.field,
+            false,
+            {
+              // The type's own columns after the name: the kept one stays, the others leave last-first.
+              ...(item.field === 'name'
+                ? { fitWidth: 180, minWidth: 160, wrap: true }
+                : {
+                    // The kept column leaves last of the optional ones: five columns that do not fit never overflow.
+                    autoHide: item.keep ? -1 : index,
+                    ...fitOf(item.field),
+                  }),
+            },
+            // Without a code column the name opens the record and carries the comment count the code column carried.
+            hideCode && item.field === 'name'
+              ? {
+                  cell: ({ row }) => (
+                    <span className='flex min-w-0 items-center gap-2 whitespace-normal'>
+                      <RecordLink
+                        to={{
+                          pathname: recordHref(row.original),
+                          search: context.search,
+                        }}
+                        className='line-clamp-2 min-w-0 break-words'
+                      >
+                        {textOf(row.original.name)}
+                      </RecordLink>
+                      <CommentCount count={counts?.[row.original.id]} />
+                    </span>
+                  ),
+                }
+              : {},
           ),
         ),
         // No status column while records out of use are hidden: every row would say "Đang dùng". The "Ngừng dùng" chip
@@ -655,6 +663,15 @@ function CatalogList({
                 {dayText(value)}
               </span>,
             ];
+          // A yes/no says its name when it is yes ("Là mẫu mặc định") and nothing when it is no; never a bare "true".
+          if (field.type === 'boolean')
+            return value === 'true'
+              ? [
+                  <span key={name} className='max-w-full truncate'>
+                    {t(field.title ?? `documents.columns.${name}`)}
+                  </span>,
+                ]
+              : [];
           const option = field.options?.find((item) => item.value === value);
           const sourceMode = config.sourceFields?.[name];
           return [

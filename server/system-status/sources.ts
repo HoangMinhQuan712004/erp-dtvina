@@ -22,19 +22,13 @@ import {
   ramFinding,
   RAM_WINDOW_MS,
   storageFinding,
-  uptimeFinding,
-  UPTIME_SLOW_WINDOW_MS,
   type CheckKey,
   type Finding,
   type JobsFacts,
 } from './checks.js';
 import type { ErrorCounter } from './error-counter.js';
-import {
-  kumaConfigured,
-  type DatabaseFacts,
-  type KumaConfig,
-} from './metrics.js';
-import { SLOT_MS, slotOf, type SeriesKey } from './series.js';
+import type { DatabaseFacts } from './metrics.js';
+import { slotOf, type SeriesKey } from './series.js';
 
 /** Reads the facts of each check from the running application. Everything here only reads, except the storage probe. */
 
@@ -63,8 +57,6 @@ export interface MetricDependencies {
   readonly cpu: () => Promise<number | undefined>;
   readonly database: () => Promise<DatabaseFacts>;
   readonly errors: ErrorCounter;
-  /** The `uptimeKuma` configuration section. */
-  readonly kuma: () => KumaConfig | undefined;
 }
 
 export interface SourceDependencies {
@@ -314,25 +306,6 @@ export function createChecks(
         recent: last,
         // The slot just ended may not be written yet: what was counted in the last ten minutes is part of the day.
         day: Math.max(merged.reduce((sum, v) => sum + v, 0) + partial, last),
-      });
-    },
-
-    async uptime() {
-      const { kuma, recent } = metrics();
-      const configured = kumaConfigured(kuma());
-      if (!configured) return uptimeFinding({ configured, recentMs: [] });
-      const at = now().getTime();
-      const since = at - UPTIME_SLOW_WINDOW_MS;
-      const [up, ms] = await Promise.all([
-        // The latest reading must be recent: two missed slots mean Kuma itself could not be read.
-        recent('uptime', at - 3 * SLOT_MS, at),
-        recent('uptimeMs', since, at),
-      ]);
-      const last = up.at(-1);
-      return uptimeFinding({
-        configured,
-        ...(last !== undefined ? { up: last > 0 } : {}),
-        recentMs: ms,
       });
     },
   };

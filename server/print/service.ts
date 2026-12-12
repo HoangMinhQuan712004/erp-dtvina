@@ -59,6 +59,7 @@ import {
 import { ofOtherFramework } from '../accounting/framework.js';
 import { REGIME_SEEDS, SEED_TEMPLATES, shippedTemplate } from './seeds.js';
 import { sheetWord } from './sheet-words.js';
+import { firstPagePng, inThumbnailLine } from './thumbnail.js';
 import { sampleData, tagPaths, COMMON_TAGS } from './tags.js';
 import { checkTemplate } from './template-check.js';
 
@@ -1365,6 +1366,34 @@ export class PrintService {
       version: text(row.sha256),
       format: template.format,
     };
+  }
+
+  /**
+   * The first page of the template's current file as a PNG, for the gallery of "Mẫu in": the file filled with sample data,
+   * so it looks like a print and not like a page of tags. Made once per revision and kept on the disk beside the
+   * templates (a new revision is a new picture). Needs `manage`, like the preview.
+   */
+  async thumbnail(actor: PrintActor, id: string): Promise<Uint8Array> {
+    await this.require(actor, 'manage');
+    const [template] = await this.rows({ id });
+    if (!template?.revisionId)
+      throw new PrintError('TEMPLATE_NOT_FOUND', `No template ${id}.`);
+    const key = `print-thumbnails/v1/${template.revisionId}.png`;
+    if (await this.deps.disk().exists(key))
+      return this.deps.disk().getBytes(key);
+    return inThumbnailLine(async () => {
+      // Another request may have made it while this one waited its turn.
+      if (await this.deps.disk().exists(key))
+        return this.deps.disk().getBytes(key);
+      const pdf = await this.render(
+        template,
+        sampleData(this.tags(template.targetKind, template.targetKey)),
+        'pdf',
+      );
+      const png = await firstPagePng(pdf.bytes);
+      await this.deps.disk().put(key, png);
+      return png;
+    });
   }
 
   // ---------------------------------------------------------- printing

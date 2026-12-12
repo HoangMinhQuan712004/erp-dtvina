@@ -175,7 +175,7 @@ export const processRoutes: AppApiRouteContribution<Application> =
         tags: ['Process'],
         summary: 'Document types and their processes',
         description:
-          "Every registered document type: its process version, whether it has an execution part, its parts and how many parameters it declares, how many active approval flows it has (`flowCount`), how many approval steps those flows hold in all (`stepCount`) and how many of its documents are in a running approval (`waitingCount`, counted over all documents, not by the caller's view scope). Titles are translation keys.",
+          "Every registered document type: its process version, whether it has an execution part, its parts and how many parameters it declares, how many active approval flows it has (`flowCount`), how many approval steps those flows hold in all (`stepCount`), the titles of the default flow's steps (`approvers`) and how many of its documents are in a running approval (`waitingCount`, counted over all documents, not by the caller's view scope). Titles are translation keys.",
         operationId: 'listProcessTypes',
         responses: { '200': dataResponse(z.array(Anything)), ...errors },
       }),
@@ -208,8 +208,16 @@ export const processRoutes: AppApiRouteContribution<Application> =
         // type that has some. Only types with an active flow are read, each through the approval service.
         const approvals = app.container.resolve(approvalServiceToken);
         const steps = new Map<string, number>();
+        // Who approves, in the words of the default flow's steps: the list shows it so a type needs no click to be read.
+        const approvers = new Map<string, string[]>();
         for (const key of flows.keys()) {
           const list = await approvals.listFlows(key);
+          const main = list.find((flow) => flow.active && flow.isDefault);
+          if (main?.definition.levels.length)
+            approvers.set(
+              key,
+              main.definition.levels.map((level) => level.title),
+            );
           steps.set(
             key,
             list
@@ -236,6 +244,7 @@ export const processRoutes: AppApiRouteContribution<Application> =
               parameterCount: Object.keys(type.processModel.parameters).length,
               flowCount: flows.get(type.key) ?? 0,
               stepCount: steps.get(type.key) ?? 0,
+              approvers: approvers.get(type.key) ?? [],
               waitingCount: waiting.get(type.key) ?? 0,
             })),
         });

@@ -195,11 +195,10 @@ describe('UnitOverview', () => {
     const figures = screen.getByRole('group', {
       name: 'Figures of the branch',
     });
-    // Numbers in a strip, no tiles.
+    // Numbers in a strip, no tiles; the members have their own tab, so no figure for them (soat-phien-truoc-lam.md).
     expect(figures.querySelector('[data-slot=stat-tile]')).toBeNull();
     expect([...figures.children].map((figure) => figure.textContent)).toEqual([
       '120People in the branch',
-      '8Direct members (2 also elsewhere)',
       '14Units below (3 levels deep, 1 archived)',
       '2Steps sending work here',
     ]);
@@ -257,8 +256,6 @@ describe('UnitOverview', () => {
     );
     const figures = screen.getByLabelText('Figures of the branch');
     expect([...figures.children].map((figure) => figure.textContent)).toEqual([
-      '4Members',
-      '0Also elsewhere',
       '2Steps sending work here',
     ]);
     await user.click(within(issueLines()[0]!).getAllByRole('button')[0]!);

@@ -11,7 +11,7 @@ import { Loading } from '#components/loading';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Switch } from '#components/ui/switch';
-import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
+import { SegmentedButtons } from '#components/segmented-buttons';
 import { buildListPath, useListData } from '#hooks/use-list-data';
 import { usePageSearchParams } from '#hooks/use-page-search';
 
@@ -34,7 +34,8 @@ import {
   type ScheduleDetail,
   type ScheduleList,
 } from './schedules-model.js';
-import { Verdict, type VerdictLevel } from './verdict.js';
+import { StatusLine } from './status-line.js';
+import type { VerdictLevel } from './verdict.js';
 
 const SCHEDULES = { type: 'settings', id: 'scheduler.schedules' } as const;
 const RESULTS = [
@@ -122,9 +123,7 @@ export default function SchedulesPage(): ReactElement {
   return (
     <SettingsModulePage
       title={t('technical.schedules.title')}
-      description={t('technical.schedules.description')}
       icon={CalendarClockIcon}
-      layout='form'
       ownPage
     >
       <SettingsError error={list.error} retry={list.reload} />
@@ -132,21 +131,18 @@ export default function SchedulesPage(): ReactElement {
       {list.data ? (
         <div className='flex flex-col gap-4'>
           <SchedulesVerdict list={list.data} />
-          <Tabs
+          <SegmentedButtons
             value={tab}
-            onValueChange={(value) =>
+            ariaLabel={t('technical.schedules.title')}
+            className='self-start'
+            onChange={(value) =>
               setParam('tab', value === 'runs' ? 'runs' : null)
             }
-          >
-            <TabsList variant='line'>
-              <TabsTrigger value='tasks'>
-                {t('technical.schedules.tabTasks')}
-              </TabsTrigger>
-              <TabsTrigger value='runs'>
-                {t('technical.schedules.tabRuns')}
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
+            options={[
+              { value: 'tasks', label: t('technical.schedules.tabTasks') },
+              { value: 'runs', label: t('technical.schedules.tabRuns') },
+            ]}
+          />
           {tab === 'tasks' ? (
             <TasksTable
               list={list.data}
@@ -157,7 +153,6 @@ export default function SchedulesPage(): ReactElement {
           ) : (
             <RunsTable list={list.data} />
           )}
-          <JobsDetails list={list.data} />
         </div>
       ) : null}
     </SettingsModulePage>
@@ -174,7 +169,7 @@ function SchedulesVerdict({
   const first = found[0];
   if (!list.data.length)
     return (
-      <Verdict level='idle' title={t('technical.schedules.verdict.none')} />
+      <StatusLine level='idle'>{t('technical.schedules.verdict.none')}</StatusLine>
     );
   const level: VerdictLevel = !first
     ? 'ok'
@@ -194,17 +189,22 @@ function SchedulesVerdict({
           ? t('technical.schedules.verdict.removed', { count: found.length })
           : t('technical.schedules.verdict.target', { count: found.length });
   return (
-    <Verdict level={level} title={title}>
-      {first?.schedule
-        ? t(`technical.schedules.problem.${first.problem}`, {
-            name: name(first.schedule),
-          })
-        : first
-          ? t('technical.schedules.problem.removed', { name: first.key })
-          : t('technical.schedules.verdict.okHint', {
-              count: list.data.length,
-            })}
-    </Verdict>
+    <StatusLine
+      level={level}
+      detail={
+        first ? (
+          <p className='text-sm font-normal text-muted-foreground'>
+            {first.schedule
+              ? t(`technical.schedules.problem.${first.problem}`, {
+                  name: name(first.schedule),
+                })
+              : t('technical.schedules.problem.removed', { name: first.key })}
+          </p>
+        ) : null
+      }
+    >
+      {title}
+    </StatusLine>
   );
 }
 
@@ -368,7 +368,6 @@ function TasksTable({
             icon={CalendarClockIcon}
             tone='blue'
             title={t('technical.schedules.emptyTitle')}
-            description={t('technical.schedules.emptyDescription')}
           />
         }
         renderCard={(row) => {
@@ -464,29 +463,10 @@ function TaskSheet({
       onClose={onClose}
       title={schedule ? name(schedule) : ''}
       badge={schedule?.lastRun ? <ResultBadge run={schedule.lastRun} /> : null}
-      description={schedule ? about(schedule) : undefined}
-      technical={
-        schedule ? (
-          <Facts
-            items={[
-              [t('technical.schedules.key'), schedule.key],
-              [t('technical.schedules.cron'), schedule.cron],
-              [t('technical.schedules.zone'), schedule.timezone],
-              [t('technical.schedules.target'), schedule.targetType],
-              [
-                t('technical.schedules.totals'),
-                t('technical.schedules.totalsValue', {
-                  runs: schedule.runCount,
-                  ok: schedule.completedCount,
-                }),
-              ],
-            ]}
-          />
-        ) : null
-      }
     >
       {schedule ? (
         <>
+          <p>{about(schedule)}</p>
           <Facts
             items={[
               [t('technical.schedules.when'), rhythm(schedule)],
@@ -498,6 +478,13 @@ function TaskSheet({
                       .map((at) => clockText(at, i18n.language))
                       .join(', ') ||
                     clockText(schedule.nextRunAt, i18n.language),
+              ],
+              [
+                t('technical.schedules.totals'),
+                t('technical.schedules.totalsValue', {
+                  runs: schedule.runCount,
+                  ok: schedule.completedCount,
+                }),
               ],
               [
                 t('technical.schedules.on'),
@@ -756,32 +743,4 @@ function summaryText(run: Occurrence): string {
   return entries.length
     ? entries.map(([key, value]) => `${key}: ${String(value)}`).join(', ')
     : (run.reason ?? '');
-}
-
-function JobsDetails({
-  list,
-}: {
-  readonly list: ScheduleList;
-}): ReactElement | null {
-  const { t } = useTranslation();
-  const jobs = list.meta.jobs;
-  if (!jobs) return null;
-  const items: (readonly [string, string])[] = [
-    [t('technical.schedules.jobsConfig'), `${jobs.configuration ?? ''}`],
-    [t('technical.schedules.jobsAdapter'), `${jobs.adapter ?? ''}`],
-    [
-      t('technical.schedules.jobsMulti'),
-      jobs.multiInstance ? t('technical.common.yes') : t('technical.common.no'),
-    ],
-    [t('technical.schedules.jobsNamespace'), `${jobs.namespace ?? ''}`],
-    [t('technical.schedules.jobsConcurrency'), `${jobs.concurrency ?? ''}`],
-  ];
-  return (
-    <section className='space-y-2 rounded-lg border p-3 text-sm'>
-      <h3 className='font-medium text-muted-foreground'>
-        {t('technical.common.technical')}
-      </h3>
-      <Facts items={items.filter(([, value]) => value)} />
-    </section>
-  );
 }

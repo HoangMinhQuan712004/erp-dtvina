@@ -97,3 +97,11 @@ The table grows to millions of rows. A migration that adds columns and fills the
 (adding a column locks the table until commit), fills rows 1 000 at a time by primary key, and is safe to run again:
 see `database/main/migrations/202611211500_audit_v2.ts`. On PostgreSQL name `gin_trgm_ops` with the schema of the
 `pg_trgm` extension, which need not be on the connection's search path.
+
+## The list opens on "Thay đổi" (2026-12-12, docs/design/soat-phien-truoc-lam.md)
+
+`GET /api/audit/events?hideRoutine=true` leaves out successful `auth.signIn`, `auth.signOut` and `print.render`; a failed one stays. The list sends it by default and drops it with "Tất cả" (`view=all`), with any search, filter or link. The Kết quả and IP columns are hidden by default (a failure shows as a coloured label beside the action; the IP is in the row's detail); both stay in the column settings.
+
+The first column of the list is a sentence ("Super Admin xoá mẫu in **Mẫu thử vòng 2**", kind and place under it, time at the right end); the person, unit, module, action and object columns are hidden by default and stay in the column settings. Every object label goes through `readableObjectLabel` in `audit/labels.ts` (type keys, numbering patterns, export file names and "notification id › channel" become names); a module never has to translate its own label, and a new writer that stores a code is shown readably without touching the row.
+
+A row's sentence comes from `describeEvent` (`audit/sentence.ts`), which reads the before/after the row stores in `changes`; add a case there (and a `soatLam.audit.s.*` key in the three languages) when a new action's generic verb leaves the reader asking "what exactly changed". Identical rows next to each other (same person, sentence and object within 5 minutes) fold into one line on the loaded page only (`audit/grouping.ts`); cursors, counts and the Excel export are unchanged.

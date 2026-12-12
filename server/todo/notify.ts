@@ -116,6 +116,7 @@ export class TodoNotifier {
           this.deps.settings?.(),
           todoScenarioId(notice.kind),
           TODO_CHANNELS,
+          notice.userId,
         );
         if (inbox && open.inbox)
           messages[inbox] = {
@@ -191,7 +192,7 @@ const text = (key: string, defaultValue: string) => ({
 
 const NAME: Record<TodoNoticeKind, [string, string]> = {
   assigned: [
-    'Assigned a task',
+    'Record assigned to you',
     'Someone assigns a record to a person (Assign To)',
   ],
   removed: [

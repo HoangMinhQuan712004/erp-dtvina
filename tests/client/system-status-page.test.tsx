@@ -69,7 +69,6 @@ const good: SystemStatus = {
     { key: 'cpu', level: 'ok', code: 'ok', params: { percent: 20, mean: 18 } },
     { key: 'database', level: 'ok', code: 'ok', params: { megabytes: 412 } },
     { key: 'errors', level: 'ok', code: 'ok' },
-    { key: 'uptime', level: 'ok', code: 'notConnected' },
   ],
 };
 const troubled: SystemStatus = {
@@ -92,7 +91,6 @@ const troubled: SystemStatus = {
     { key: 'cpu', level: 'ok', code: 'ok', params: { percent: 20, mean: 18 } },
     { key: 'database', level: 'ok', code: 'ok', params: { megabytes: 412 } },
     { key: 'errors', level: 'ok', code: 'ok' },
-    { key: 'uptime', level: 'ok', code: 'notConnected' },
   ],
 };
 
@@ -108,10 +106,8 @@ const series: SystemSeries = {
   from: new Date(END - 7 * 24 * STEP).toISOString(),
   to: new Date(END).toISOString(),
   stepMs: STEP,
-  firstAt: new Date(END - 7 * 24 * STEP).toISOString(),
+  firstAt: new Date(END - 6 * 24 * STEP).toISOString(),
   series: {
-    uptime: points((i) => (i === 100 ? 0 : 1)),
-    uptimeMs: points(() => 180),
     disk: points((i) => 40 + i / 20),
     ram: points(() => 60),
     cpu: points((i) => 10 + (i % 7)),
@@ -123,8 +119,6 @@ const series: SystemSeries = {
     backup: [[END - 24 * STEP, 1.6]],
   },
   episodes: {
-    uptime: [{ from: END - 68 * STEP, to: END - 67 * STEP, level: 'down' }],
-    uptimeMs: [],
     disk: [],
     ram: [],
     cpu: [],
@@ -202,9 +196,7 @@ describe('the page', () => {
     await render(troubled);
     const conclusion = await screen.findByRole('status');
     expect(conclusion).toHaveAttribute('data-level', 'down');
-    expect(conclusion).toHaveTextContent(
-      '2 things need a look: background work, email sending',
-    );
+    expect(conclusion).toHaveTextContent('2 things need a look');
     expect(screen.queryByText(copy.description)).toBeNull();
     // Never the middle dot the owner rejected.
     expect(document.body.textContent).not.toContain('·');
@@ -235,7 +227,7 @@ describe('the page', () => {
     expect(document.querySelectorAll('li[data-check]')).toHaveLength(0);
   });
 
-  it('draws nine rows in three groups, each with its number and its status', async () => {
+  it('draws eight rows in two groups, each with its number and its status', async () => {
     await render(good);
     await screen.findByRole('status');
     await waitFor(() =>
@@ -245,7 +237,6 @@ describe('the page', () => {
       document.querySelectorAll<HTMLElement>('[data-row]'),
     ).map((row) => row.dataset.row);
     expect(keys).toEqual([
-      'uptime',
       'disk',
       'ram',
       'cpu',
@@ -259,21 +250,12 @@ describe('the page', () => {
       screen
         .getAllByRole('heading', { level: 3 })
         .map((heading) => heading.textContent),
-    ).toEqual([copy.groups.outside, copy.groups.server, copy.groups.app]);
+    ).toEqual([copy.groups.server, copy.groups.app]);
     expect(within(rowOf('ram')).getByText('60%')).toBeInTheDocument();
     expect(within(rowOf('database')).getByText('412 MB')).toBeInTheDocument();
-    // Good is a word in green, not a badge; Uptime Kuma not being connected is its own quiet word.
+    // Good is a word in green, not a badge.
     expect(within(rowOf('ram')).getByText(copy.levels.ok)).toBeInTheDocument();
-    expect(
-      within(rowOf('uptime')).getByText(copy.notConnected),
-    ).toBeInTheDocument();
     expect(within(rowOf('errors')).getByText('12 errors')).toBeInTheDocument();
-  });
-
-  it('does not count "not connected" among the things that need a look', async () => {
-    await render(good);
-    expect(await screen.findByRole('status')).toHaveTextContent(copy.allGood);
-    expect(problemOf('uptime')).toBeNull();
   });
 
   it('draws one vertical line through every row and says each number at that moment', async () => {
@@ -355,18 +337,22 @@ describe('the page', () => {
     expect(within(drawer).getByText(copy.levels.down)).toBeInTheDocument();
   });
 
-  it('shows the range as four square choices, a week first, and remembers the choice for this viewer', async () => {
+  it('shows the range as four square choices, the smallest that holds the data first, and remembers the choice for this viewer', async () => {
     const user = userEvent.setup();
     const first = await render(good);
     await screen.findByRole('status');
     const group = screen.getByRole('radiogroup', { name: copy.range.label });
     expect(within(group).getAllByRole('radio')).toHaveLength(4);
-    expect(
-      within(group).getByRole('radio', { name: copy.range['7d'] }),
-    ).toBeChecked();
+    // Until the viewer chooses, the smallest range holding the data: the first number is six days old here.
+    await waitFor(() =>
+      expect(
+        within(group).getByRole('radio', { name: copy.range['7d'] }),
+      ).toBeChecked(),
+    );
     const asked = () =>
       first.calls.filter((call) => call.path === 'systemStatus/series');
-    expect(asked()[0]!.query).toEqual({ range: '7d' });
+    expect(asked()[0]!.query).toEqual({ range: '24h' });
+    expect(asked().at(-1)!.query).toEqual({ range: '7d' });
     await user.click(
       within(group).getByRole('radio', { name: copy.range['24h'] }),
     );

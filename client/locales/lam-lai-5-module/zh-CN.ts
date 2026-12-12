@@ -74,6 +74,10 @@ export const printRedo = {
   tryPrint: '试打印',
   noRecord: '还没有可用来试打的单据。',
   own: '自有',
+  layout: { label: '视图', grid: '网格', list: '列表' },
+  noResults: '没有匹配的模板',
+  templateCount_one: '{{count}} 个模板',
+  templateCount_other: '{{count}} 个模板',
   columns: {
     type: '类型',
     current: '当前模板',
@@ -86,4 +90,15 @@ export const printRedo = {
     custom: '自有（{{count}}）',
     builtin: '标准（{{count}}）',
   },
+};
+
+/** 单据编号表格第二轮的文字 (docs/design/vong-2-danh-so-quy-trinh.md)。 */
+export const numberingV2 = {
+  columns: { type: '类型', manual: '允许手输' },
+  manualShort: '允许手输',
+  patterns_one: '{{count}} 个规则',
+  patterns_other: '{{count}} 个规则',
+  otherCases: '其他情况',
+  pickType: '选择类型',
+  reset: { never: '不重置', year: '每年', month: '每月', day: '每天' },
 };

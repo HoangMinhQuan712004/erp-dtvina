@@ -3,7 +3,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { Building2 } from 'lucide-react';
 import { useEffect, type ReactElement } from 'react';
 
-import { SettingsGroup, SettingsLayout } from '#components/settings-form';
+import { SettingsGroup } from '#components/settings-form';
 import { forgetCurrencies } from '#hooks/use-currencies';
 import { forgetErpSettings } from '#hooks/use-erp-settings';
 
@@ -11,7 +11,8 @@ import { SETTING_GROUPS } from '../general/groups.js';
 import { useGeneralRows } from '../general/rows.js';
 import { SettingsModulePage } from '../settings-module-page.js';
 import { companyBody } from './company-body.js';
-import { useCompanyRows } from './company-rows.js';
+import { CompanyPreview } from './company-preview.js';
+import { CompanyHintsContext, useCompanyRows } from './company-rows.js';
 import { COMPANY_GROUPS } from './fields.js';
 import { FormFrame } from './form-frame.js';
 import { useAccountingForm } from './use-form.js';
@@ -84,7 +85,7 @@ export default function AccountingCompanyPage(): ReactElement {
       active: readsNumbers,
     },
   });
-  const rowFor = useCompanyRows(form, { fields: FIELDS });
+  const rowFor = useCompanyRows(form, { fields: FIELDS, hints: false });
   const numberRow = useGeneralRows(form, 'system');
   // What other screens read of the number settings is read again after the page is left.
   useEffect(
@@ -102,44 +103,50 @@ export default function AccountingCompanyPage(): ReactElement {
       title={title}
       icon={Building2}
       tone='green'
-      description={t('ownPages.company.description')}
     >
       <FormFrame form={form}>
         {form.current ? (
-          <SettingsLayout>
-            {COMPANY_GROUPS.map((group) => (
-              <SettingsGroup
-                key={group.id}
-                id={`company-group-${group.id}`}
-                tone={group.tone}
-                icon={group.icon}
-                title={t(`accounting.company.groups.${group.id}.title`)}
-                description={t(
-                  `accounting.company.groups.${group.id}.description`,
-                )}
-              >
-                {group.rows.map(rowFor)}
-              </SettingsGroup>
-            ))}
-            {readsNumbers ? (
-              <SettingsGroup
-                id='company-group-numbers'
-                tone={NUMBERS.tone}
-                icon={NUMBERS.icon}
-                title={t('ownPages.company.numbers.title')}
-                description={t('ownPages.company.numbers.description')}
-              >
-                {NUMBERS.rows.map((row) => numberRow(row))}
-                <p className='text-sm text-muted-foreground' aria-live='polite'>
-                  {t('chungTu.company.sample', {
-                    sample: sampleNumber(
-                      String(form.value('numberFormat') ?? 'commaDot2'),
-                    ),
-                  })}
-                </p>
-              </SettingsGroup>
-            ) : null}
-          </SettingsLayout>
+          <CompanyHintsContext.Provider value={false}>
+            {/* The form on the left; on the right the printed header it fills in, which stays in view while the form scrolls. */}
+            <div className='grid items-start gap-5 @[960px]/settings:grid-cols-[minmax(0,1fr)_21rem]'>
+              <div className='order-2 flex min-w-0 flex-col gap-5 @[960px]/settings:order-1 [&_[data-slot=setting-row]]:items-center'>
+                {COMPANY_GROUPS.map((group) => (
+                  <SettingsGroup
+                    key={group.id}
+                    id={`company-group-${group.id}`}
+                    tone={group.tone}
+                    icon={group.icon}
+                    title={t(`accounting.company.groups.${group.id}.title`)}
+                  >
+                    {group.rows.map(rowFor)}
+                  </SettingsGroup>
+                ))}
+                {readsNumbers ? (
+                  <SettingsGroup
+                    id='company-group-numbers'
+                    tone={NUMBERS.tone}
+                    icon={NUMBERS.icon}
+                    title={t('ownPages.company.numbers.title')}
+                  >
+                    {NUMBERS.rows.map((row) => numberRow(row))}
+                    <p
+                      className='px-4 py-3 text-sm text-muted-foreground'
+                      aria-live='polite'
+                    >
+                      {t('chungTu.company.sample', {
+                        sample: sampleNumber(
+                          String(form.value('numberFormat') ?? 'commaDot2'),
+                        ),
+                      })}
+                    </p>
+                  </SettingsGroup>
+                ) : null}
+              </div>
+              <div className='order-1 @[960px]/settings:sticky @[960px]/settings:top-4 @[960px]/settings:order-2'>
+                <CompanyPreview form={form} />
+              </div>
+            </div>
+          </CompanyHintsContext.Provider>
         ) : null}
       </FormFrame>
     </SettingsModulePage>

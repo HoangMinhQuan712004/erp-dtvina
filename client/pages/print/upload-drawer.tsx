@@ -1,9 +1,16 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { FileSpreadsheetIcon, FileTextIcon, UploadIcon } from 'lucide-react';
-import { useId, useRef, useState, type DragEvent, type ReactElement } from 'react';
+import {
+  useId,
+  useRef,
+  useState,
+  type DragEvent,
+  type ReactElement,
+} from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
+import { FeedbackForm } from '#components/feedback-form';
 import { Loading } from '#components/loading';
 import { DrawerActions, FormField } from '#components/overlay';
 import type { PrintTemplate } from '#components/print/model';
@@ -215,22 +222,18 @@ function UploadForm({
         />
       }
     >
-      <form
+      <FeedbackForm
         id={formId}
         noValidate
+        submitting={busy}
         className='flex flex-col gap-4'
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
+        onSubmit={submit}
       >
         {template ? null : (
           <FormField
             id={`${formId}-target`}
             label={t('print.admin.upload.target')}
-            error={
-              submitted && !target ? t('printRedo.pickType') : undefined
-            }
+            error={submitted && !target ? t('printRedo.pickType') : undefined}
           >
             <Select
               items={items}
@@ -323,7 +326,9 @@ function UploadForm({
               id={`${formId}-name`}
               label={t('print.admin.upload.name')}
               error={
-                submitted && !name.trim() ? t('printRedo.nameRequired') : undefined
+                submitted && !name.trim()
+                  ? t('printRedo.nameRequired')
+                  : undefined
               }
             >
               <Input
@@ -344,14 +349,9 @@ function UploadForm({
                 <Select
                   items={conditionItems}
                   value={condition}
-                  onValueChange={(value) =>
-                    setCondition(String(value ?? NONE))
-                  }
+                  onValueChange={(value) => setCondition(String(value ?? NONE))}
                 >
-                  <SelectTrigger
-                    id={`${formId}-condition`}
-                    className='w-full'
-                  >
+                  <SelectTrigger id={`${formId}-condition`} className='w-full'>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -375,13 +375,16 @@ function UploadForm({
                   {t('chungTu.print.upload.original')}
                 </Button>
               ) : null}
-              <Link to='/settings/print/tags' className='text-primary underline'>
+              <Link
+                to='/settings/print/tags'
+                className='text-primary underline'
+              >
                 {t('chungTu.print.upload.tags')}
               </Link>
             </div>
           </>
         )}
-      </form>
+      </FeedbackForm>
     </RouteDrawer>
   );
 }

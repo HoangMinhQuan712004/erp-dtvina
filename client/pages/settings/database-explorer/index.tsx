@@ -201,8 +201,7 @@ function Explorer({
           <EmptyState
             icon={TableProperties}
             tone={EXPLORER_TONE}
-            title={t('databaseExplorer.guide.selectTableTitle')}
-            description={t('databaseExplorer.selectTable')}
+            title={t('databaseExplorer.selectTable')}
           />
         </section>
       )}

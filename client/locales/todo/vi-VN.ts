@@ -69,8 +69,9 @@ export const todo = {
       note: 'Ghi chú khi giao',
     },
     assigned: {
-      name: 'Được giao việc',
-      trigger: 'Có người giao một bản ghi cho một người',
+      name: 'Được giao việc trên một bản ghi',
+      trigger:
+        'Có người giao một bản ghi cho bạn xử lý; việc hiện ở Việc của tôi',
     },
     removed: {
       name: 'Việc được giao bị bỏ hay đã xong',

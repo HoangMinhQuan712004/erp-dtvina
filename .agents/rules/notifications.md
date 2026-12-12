@@ -143,3 +143,14 @@ The only sender today is the Auto Email Report (`server/accounting/auto-email-re
 ## The Inbox reads these messages
 
 The Inbox page ([inbox.md](inbox.md)) lists the plugin's in-app messages with the other work of a person, shows one unread number everywhere (`useInboxCounts`, capped "99+", also on the bell) and searches them through `GET /api/inbox/search`, which reads only the viewer's rows. A notice that wants to open an Inbox row links `/inbox?approvalTask=`, `?workItem=` or `?item=`.
+
+## A person's own switches (Personal settings › Thông báo)
+
+The notification plugin's `/api/notifications/preferences` lists only kinds registered with channel policies in its
+registry; the application's kinds (`erp2.*`) go through `NotificationSettingsService`, so that list is empty for them.
+The personal page therefore uses `GET /api/notificationSettings/mine` and `PUT /api/notificationSettings/mine/:scenarioId/channels/:channel`
+(signed-in people only, no settings grant, only for themselves). A person's "off" is a row in `notificationUserChoices`
+(migration `202612121400`); no row means on. Kinds that go to an invitee or an address (`users.*`, `erp2.accounting.*`)
+are not personal and are left out. A channel the administrator closed or the kind requires is not offered or refused.
+Every notifier that has a recipient passes the person to `gate(kind, userId)` / `gateOf(..., userId)`; a new notifier
+must do the same, or its notices ignore the person's choice.

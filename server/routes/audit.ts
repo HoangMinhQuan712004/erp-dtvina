@@ -122,6 +122,8 @@ const EventQuery = z
     order: z.enum(['asc', 'desc']).optional(),
     direction: z.enum(['next', 'prev', 'last']).optional(),
     preset: z.enum(['failedSignIn', 'denied']).optional(),
+    /** `true` leaves out successful sign-ins and sign-outs (the list's "Thay đổi" view). */
+    hideRoutine: z.enum(['true', 'false']).optional(),
     actorId: z.string().max(64).optional(),
     action: z.string().max(64).optional(),
     objectType: z.string().max(64).optional(),
@@ -253,6 +255,7 @@ export const auditRoutes: AppApiRouteContribution<Application> =
             : {};
       const {
         unitDescendants,
+        hideRoutine,
         pageSize: _pageSize,
         count: _count,
         ...rest
@@ -289,6 +292,7 @@ export const auditRoutes: AppApiRouteContribution<Application> =
       return {
         ...rest,
         ...preset,
+        ...(hideRoutine === 'true' ? { hideRoutine: true } : {}),
         categories: rest.categories?.filter((item): item is AuditCategory =>
           (AUDIT_CATEGORIES as readonly string[]).includes(item),
         ),

@@ -18,6 +18,7 @@ import { todo as todoWords } from './todo/en-US.js';
 import { inboxPage as inboxPageWords } from './inbox-page/en-US.js';
 import * as accountingAer from './accounting-aer/en-US.js';
 import technicalScreens from './technical/en-US.js';
+import personalWords from './personal/en-US.js';
 import aiDesk from './ai-desk/en-US.js';
 import * as submissionQueue from './submission-queue/en-US.js';
 import * as accountingB14 from './accounting-b14/en-US.js';
@@ -58,9 +59,18 @@ import * as accountingReports from './accounting-reports/en-US.js';
 import * as printWords from './print/en-US.js';
 import { moduleMap } from './module-map/en-US.js';
 import { ownPages, pageTabs } from './cai-dat-gon/en-US.js';
+import { soatLam } from './soat-lam/en-US.js';
 import { chungTu } from './lam-lai-chung-tu/en-US.js';
-import { conditionEditor, quyTrinh5 } from './quy-trinh-duyet/en-US.js';
-import { numberingRedo, printRedo } from './lam-lai-5-module/en-US.js';
+import {
+  conditionEditor,
+  quyTrinh5,
+  quyTrinh6,
+} from './quy-trinh-duyet/en-US.js';
+import {
+  numberingRedo,
+  numberingV2,
+  printRedo,
+} from './lam-lai-5-module/en-US.js';
 import notificationSettings from './notification-settings/en-US.js';
 import systemStatus from './system-status/en-US.js';
 import inboxEnUS from '../extensions/nocobase-inbox/locales/en-US.js';
@@ -955,11 +965,14 @@ const enUS = {
   generalSettings,
   moduleMap,
   ownPages,
+  soatLam,
   pageTabs,
   chungTu,
   conditionEditor,
   quyTrinh5,
+  quyTrinh6,
   numberingRedo,
+  numberingV2,
   printRedo,
   catalogs: {
     ...catalogWords,
@@ -5169,6 +5182,12 @@ const enUS = {
       startsAt: 'From',
       endsAt: 'Until',
       periodInvalid: 'It ends after it starts.',
+      span: 'Delegate for (days)',
+      days_one: '{{count}} day',
+      days_other: '{{count}} days',
+      otherSpan: 'Other',
+      allTypesChoice: 'Every type',
+      someTypes: 'Pick types',
       types: 'Document types',
       typesHint: 'None chosen means every type.',
       moveExisting: 'Also move the tasks already waiting',
@@ -5552,8 +5571,9 @@ const enUS = {
         recipients: "The unit's dispatchers, or every member of a shared queue",
       },
       assigned: {
-        name: 'Work assigned',
-        trigger: 'Work is given to a person',
+        name: 'Queue work assigned',
+        trigger:
+          'A dispatcher, an automatic rule or you take document work from a unit queue',
         recipients: 'The person assigned',
       },
       returned: {
@@ -6949,6 +6969,7 @@ const enUS = {
   // schedules and failed jobs. Jargon stays in English in every language (queue, worker, backend, Redis).
   // Technical System settings screens (docs/design/lam-lai-ky-thuat.md).
   technical: technicalScreens,
+  personal: personalWords,
   aiDesk,
   backgroundJobs: {
     title: 'Background jobs',
@@ -7083,6 +7104,11 @@ const enUS = {
     },
     // UX review 2026-11-21, F17: one term per concept ("Vai trò" for a permission set) and no mistranslations.
     '@nocobase/app-plugin-authorization': {
+      settings: {
+        keyPermissions: {
+          settingsVisible: 'The key can also open some System settings pages.',
+        },
+      },
       sections: {
         administration: 'System and tools',
         business: 'Business operations',

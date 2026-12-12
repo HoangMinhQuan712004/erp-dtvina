@@ -1,81 +1,93 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement, ReactNode } from 'react';
 
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '#components/ui/sheet';
+import { FormDrawer } from '#components/overlay';
+import { Button } from '#components/ui/button';
 
 /**
- * The detail of one row of a technical screen, in a drawer on the right that the screen itself opens and closes
- * (docs/design/lam-lai-ky-thuat.md, mục 4, đường a: the plugins' routes are not ours, so there is no child route).
- * The row's id lives in the query string (`?key=`), so a link opens it and Back closes it. What only a technician needs
- * (setting names, where a value comes from, paths) goes under `technical`: a section of its own at the end, open like the rest (owner rule: nothing folds).
+ * The detail of one row of a technical screen, in the common drawer frame (`FormDrawer`, docs/design/vong-2-tinh-trang-ky-thuat.md):
+ * the title on one line with its status chip, a body that alone scrolls, and a foot with "Đóng" and the actions of the
+ * row. The screen itself opens and closes it by a query string (`?key=`), because the plugins' routes are not ours and
+ * have no child route; Esc and the close button still work. No explanation paragraph and no list of setting names: what
+ * a person does with the row is in the body, nothing else.
  */
 export function DetailSheet({
   open,
   onClose,
   title,
   badge,
-  description,
   children,
-  technical,
+  actions,
 }: {
   readonly open: boolean;
   readonly onClose: () => void;
   readonly title: ReactNode;
   readonly badge?: ReactNode;
-  readonly description?: ReactNode;
   readonly children: ReactNode;
-  readonly technical?: ReactNode;
+  /** Buttons at the right of the foot, after "Đóng". */
+  readonly actions?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   return (
-    <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
-      <SheetContent
-        side='right'
-        className='w-full gap-0 sm:max-w-lg'
-        data-testid='technical-detail'
-      >
-        <SheetHeader className='border-b'>
-          <SheetTitle className='flex flex-wrap items-center gap-2 pr-8 text-lg'>
-            {title}
-            {badge}
-          </SheetTitle>
-          {description ? (
-            <SheetDescription>{description}</SheetDescription>
-          ) : null}
-        </SheetHeader>
-        <div className='flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4 text-sm'>
-          {children}
-          {technical ? (
-            <section className='space-y-2 border-t pt-4'>
-              <h3 className='font-medium text-muted-foreground'>
-                {t('technical.common.technical')}
-              </h3>
-              {technical}
-            </section>
-          ) : null}
+    <FormDrawer
+      open={open}
+      onClose={onClose}
+      title={
+        <span className='flex min-w-0 items-center gap-2'>
+          <span className='min-w-0 truncate'>{title}</span>
+          {badge}
+        </span>
+      }
+      footer={
+        <div className='flex flex-wrap items-center justify-end gap-2'>
+          <Button
+            variant='ghost'
+            className='pointer-coarse:min-h-11'
+            onClick={onClose}
+          >
+            {t('actions.close')}
+          </Button>
+          {actions}
         </div>
-      </SheetContent>
-    </Sheet>
+      }
+    >
+      <div
+        data-testid='technical-detail'
+        className='flex flex-col gap-5 pt-1 text-sm'
+      >
+        {children}
+      </div>
+    </FormDrawer>
   );
 }
 
-/** A label and its value, one pair per row, for the drawers. */
+/** One titled part of a drawer's body. */
+export function Section({
+  title,
+  children,
+}: {
+  readonly title: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <section className='flex flex-col gap-2'>
+      <h3 className='font-semibold'>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+/** A label and its value, one pair per row. The label never breaks; a long value wraps in its own column. */
 export function Facts({
   items,
 }: {
   readonly items: readonly (readonly [string, ReactNode])[];
 }): ReactElement {
   return (
-    <dl className='grid grid-cols-[8.5rem_1fr] gap-x-3 gap-y-2'>
+    <dl className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2'>
       {items.map(([label, value]) => (
         <div key={label} className='contents'>
-          <dt className='text-muted-foreground'>{label}</dt>
+          <dt className='whitespace-nowrap text-muted-foreground'>{label}</dt>
           <dd className='min-w-0 break-words'>{value}</dd>
         </div>
       ))}

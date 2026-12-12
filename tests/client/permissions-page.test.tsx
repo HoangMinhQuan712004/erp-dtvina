@@ -200,7 +200,9 @@ it('opens the first role, marks a change in words and saves it with the loaded r
   expect(screen.getByText('No changes yet')).toBeVisible();
   await user.click(edit);
   expect(screen.getByText('1 module changed')).toBeVisible();
-  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await user.click(
+    screen.getByRole('button', { name: /^Save(?:Ctrl S|⌘S)?$/u }),
+  );
   await waitFor(() =>
     expect(
       calls.find(
@@ -233,7 +235,9 @@ it('explains a role someone else saved meanwhile and offers a reload', async () 
   await startEditing(user);
   const drawer = await openModule(user);
   await user.click(within(drawer).getByRole('button', { name: /^Delete/u }));
-  await user.click(screen.getByRole('button', { name: 'Save' }));
+  await user.click(
+    screen.getByRole('button', { name: /^Save(?:Ctrl S|⌘S)?$/u }),
+  );
   const alert = await screen.findByText('Someone else just saved this role');
   expect(alert).toBeVisible();
   expect(
@@ -261,7 +265,7 @@ it('shows a viewer without the update permission everything read-only', async ()
     screen.queryByRole('button', { name: 'New role' }),
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByRole('button', { name: 'Save' }),
+    screen.queryByRole('button', { name: /^Save(?:Ctrl S|⌘S)?$/u }),
   ).not.toBeInTheDocument();
 });
 
@@ -476,7 +480,9 @@ it('lists every recipient once with how they receive the role, changes units at 
     within(dialog).getByRole('button', { name: 'Remove Unit 1' }),
   );
   expect(within(dialog).getByText('Every unit')).toBeInTheDocument();
-  await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await user.click(
+    within(dialog).getByRole('button', { name: /^Save(?:Ctrl S|⌘S)?$/u }),
+  );
   await waitFor(() =>
     expect(
       calls.find(

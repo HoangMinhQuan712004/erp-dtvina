@@ -206,6 +206,11 @@ export interface AuditQuery {
   readonly actions?: readonly string[];
   /** Actions starting with this, such as `permission.` for the permission trail. */
   readonly actionPrefix?: string;
+  /**
+   * Leaves out the routine rows: a successful sign-in, sign-out or print (`print.render`). A failed one stays (a person reading the trail for
+   * something odd must still see it). docs/design/soat-phien-truoc-lam.md, Nhật ký: "Thay đổi" is the list's default view.
+   */
+  readonly hideRoutine?: boolean;
   readonly objectType?: string;
   readonly objectId?: string;
   /**
@@ -913,6 +918,15 @@ export class AuditService {
     // A prefix of fixed codes (`permission.`): letters and dots only, so no LIKE wildcard needs escaping.
     if (query.actionPrefix && /^[a-z][A-Za-z.]*$/u.test(query.actionPrefix))
       select = select.where('action', 'like', `${query.actionPrefix}%`);
+    if (query.hideRoutine)
+      select = select.where((eb) =>
+        eb.not(
+          eb.and([
+            eb('action', 'in', ['auth.signIn', 'auth.signOut', 'print.render']),
+            eb('result', '=', 'success'),
+          ]),
+        ),
+      );
     // Words are normalized without `%`, `_` or `|`, so the pattern needs no escape on any database.
     for (const word of [
       ...new Set(

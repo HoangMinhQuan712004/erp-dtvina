@@ -4,7 +4,7 @@ import type { RunnerListItem } from '@nocobase/app-plugin-agents/shared/runners'
 import type { ModelServiceView } from '@nocobase/app-plugin-agents/shared/models';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { PlusIcon } from 'lucide-react';
+import { CloudIcon, PlusIcon, ServerIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { Outlet, useNavigate } from 'react-router';
 
@@ -145,8 +145,12 @@ export default function PlacesPage(): ReactElement {
       id: 'models',
       header: t('aiDesk.services.columns.models'),
       accessorFn: (item) => item.models.length,
-      meta: { autoHide: 2, fitWidth: 110 },
-      cell: ({ row }) => row.original.models.length,
+      // The names fill the room the other columns leave; a count would leave a blank stretch at the row's end.
+      meta: { autoHide: 2, fitWidth: 260, wrap: true, minWidth: 160 },
+      cell: ({ row }) =>
+        row.original.models.length
+          ? row.original.models.map((model) => model.label).join(', ')
+          : '-',
     },
     {
       id: 'key',
@@ -210,13 +214,19 @@ export default function PlacesPage(): ReactElement {
 
         <Section
           title={t('aiDesk.runners.title')}
+          icon={ServerIcon}
+          tone='teal'
           testId='ai-runners'
           actions={addButton}
         >
           {!runners.data && !runners.error ? <TableSkeleton /> : null}
           {runners.data ? (
             runnerList.length === 0 ? (
-              <PlainEmpty title={t('aiDesk.runners.emptyTitle')} />
+              <PlainEmpty
+                title={t('aiDesk.runners.emptyTitle')}
+                icon={ServerIcon}
+                tone='teal'
+              />
             ) : (
               <DataTable<RunnerListItem>
                 tableId={null}
@@ -267,6 +277,8 @@ export default function PlacesPage(): ReactElement {
         {readsServices ? (
           <Section
             title={t('aiDesk.services.title')}
+            icon={CloudIcon}
+            tone='violet'
             testId='ai-services'
             actions={
               manageServices ? (
@@ -286,7 +298,11 @@ export default function PlacesPage(): ReactElement {
             ) : null}
             {services.data ? (
               serviceList.length === 0 ? (
-                <PlainEmpty title={t('aiDesk.services.emptyTitle')} />
+                <PlainEmpty
+                  title={t('aiDesk.services.emptyTitle')}
+                  icon={CloudIcon}
+                  tone='violet'
+                />
               ) : (
                 <DataTable<ModelServiceView>
                   tableId={null}

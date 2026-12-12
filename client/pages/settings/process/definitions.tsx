@@ -9,6 +9,8 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from '#components/ui/input-group';
+import { SegmentedButtons } from '#components/segmented-buttons';
+import { StatusBadge } from '#components/status-badge';
 import { Skeleton } from '#components/ui/skeleton';
 import { cn } from '#lib/utils';
 import { foldSearchText } from '#lib/search-text';
@@ -20,6 +22,11 @@ import {
   useProcessTypes,
   type ProcessTypeSummary,
 } from './data.js';
+
+/** What a type's page reads from the list around it: how to refresh the "n bước" labels after a change. */
+export interface TypesOutlet {
+  readonly reloadTypes: () => void;
+}
 
 /** The type the address names: `/process/definitions/:type[/…]`. */
 function selectedType(pathname: string): string | undefined {
@@ -38,6 +45,7 @@ export default function ProcessDefinitionsPage(): ReactElement {
   const types = useProcessTypes();
   const location = useLocation();
   const [query, setQuery] = useState('');
+  const [only, setOnly] = useState<'all' | 'active'>('all');
   const [wide, setWide] = useState(
     () =>
       typeof window !== 'undefined' &&
@@ -55,10 +63,11 @@ export default function ProcessDefinitionsPage(): ReactElement {
   const groups = useMemo(() => {
     const shown = (items ?? []).filter(
       (item) =>
-        !folded ||
+        (only === 'all' || Boolean(item.stepCount)) &&
+        (!folded ||
         foldSearchText(
           `${t(item.title, { defaultValue: item.type })} ${item.type}`,
-        ).includes(folded),
+        ).includes(folded)),
     );
     const bySubsystem = new Map<string, ProcessTypeSummary[]>();
     for (const item of shown) {
@@ -66,7 +75,8 @@ export default function ProcessDefinitionsPage(): ReactElement {
       bySubsystem.set(key, [...(bySubsystem.get(key) ?? []), item]);
     }
     return [...bySubsystem.entries()];
-  }, [items, folded, t]);
+  }, [items, folded, only, t]);
+  const activeCount = (items ?? []).filter((item) => item.stepCount).length;
 
   // On a wide screen the right column is never empty: the first type opens when none is named.
   if (wide && !current && items?.length)
@@ -111,6 +121,25 @@ export default function ProcessDefinitionsPage(): ReactElement {
                 aria-label={t('chungTu.process.search')}
               />
             </InputGroup>
+            <SegmentedButtons
+              value={only}
+              ariaLabel={t('quyTrinh6.filter.label')}
+              options={[
+                { value: 'all', label: t('quyTrinh6.filter.all') },
+                {
+                  value: 'active',
+                  label: (
+                    <span className='inline-flex items-baseline gap-1.5'>
+                      {t('quyTrinh6.filter.active')}
+                      <span className='tabular-nums opacity-70'>
+                        {activeCount}
+                      </span>
+                    </span>
+                  ),
+                },
+              ]}
+              onChange={setOnly}
+            />
             {groups.length === 0 ? (
               <p className='text-sm text-muted-foreground'>
                 {t('process.admin.definitions.noMatch', { query })}
@@ -141,15 +170,30 @@ export default function ProcessDefinitionsPage(): ReactElement {
                                 'bg-accent font-semibold text-accent-foreground',
                             )}
                           >
-                            <span className='min-w-0 flex-1 break-words'>
-                              {t(item.title, { defaultValue: item.type })}
+                            <span className='grid min-w-0 flex-1'>
+                              <span className='break-words'>
+                                {t(item.title, { defaultValue: item.type })}
+                              </span>
+                              {item.approvers?.length ? (
+                                <span
+                                  className='truncate text-xs font-normal text-muted-foreground'
+                                  title={item.approvers.join(' > ')}
+                                >
+                                  {item.approvers.join(' > ')}
+                                </span>
+                              ) : null}
                             </span>
                             {item.stepCount ? (
-                              <span className='shrink-0 text-xs font-normal text-muted-foreground'>
+                              <StatusBadge
+                                tone='success'
+                                size='sm'
+                                dot={false}
+                                className='shrink-0'
+                              >
                                 {t('quyTrinh5.steps', {
                                   count: item.stepCount,
                                 })}
-                              </span>
+                              </StatusBadge>
                             ) : null}
                             <ChevronRight
                               className='size-4 shrink-0 text-muted-foreground md:hidden'
@@ -165,7 +209,7 @@ export default function ProcessDefinitionsPage(): ReactElement {
             )}
           </nav>
           <div className={cn('min-w-0', !current && 'max-md:hidden')}>
-            <Outlet />
+            <Outlet context={{ reloadTypes: types.reload } satisfies TypesOutlet} />
           </div>
         </div>
       )}

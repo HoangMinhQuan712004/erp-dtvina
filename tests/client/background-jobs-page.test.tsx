@@ -271,8 +271,9 @@ describe('System settings → Background jobs', () => {
 
   it('shows the backend, its queues, schedules and worker processes, without figure tiles', async () => {
     await renderJobs('/settings/background-jobs', redisAnswers());
-    expect(await screen.findByText(copy.facts.connected)).toBeInTheDocument();
-    expect(screen.getByText('127.0.0.1:6379/0')).toBeInTheDocument();
+    // The page opens with the queues; the address of Redis is a setting of the deployment, never printed for a user.
+    await screen.findAllByRole('table');
+    expect(screen.queryByText('127.0.0.1:6379/0')).toBeNull();
     // The counts are on each queue's row (docs/design/table.md, "Số liệu trên trang danh sách", 2026-11-22).
     expect(document.querySelector('[data-slot="stat-strip"]')).toBeNull();
 
@@ -286,7 +287,7 @@ describe('System settings → Background jobs', () => {
     // Waiting counts the prioritized jobs too: 3 + 1.
     expect(within(excel).getByText('4')).toBeInTheDocument();
     await user.click(
-      screen.getByRole('tab', { name: enUS.technical.jobs.tabSchedules }),
+      screen.getByRole('radio', { name: enUS.technical.jobs.tabSchedules }),
     );
     const [schedules] = await screen.findAllByRole('table');
     const sweep = within(schedules!).getByRole('row', { name: /sweep/u });
@@ -294,7 +295,7 @@ describe('System settings → Background jobs', () => {
     expect(within(sweep).getByText(copy.schedules.failed)).toBeInTheDocument();
     expect(within(sweep).getByText('Database is locked')).toBeInTheDocument();
     await user.click(
-      screen.getByRole('tab', { name: enUS.technical.jobs.tabWorkers }),
+      screen.getByRole('radio', { name: enUS.technical.jobs.tabWorkers }),
     );
     const [workers] = await screen.findAllByRole('table');
     expect(within(workers!).getAllByRole('row')).toHaveLength(3);
@@ -463,7 +464,6 @@ describe('System settings → Background jobs', () => {
       ),
     );
     expect(await screen.findByText(copy.unavailable.title)).toBeInTheDocument();
-    expect(screen.getByText(copy.facts.unreachable)).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 });

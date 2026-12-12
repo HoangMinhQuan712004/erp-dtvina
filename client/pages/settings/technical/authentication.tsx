@@ -4,13 +4,22 @@ import type { ColumnDef } from '@tanstack/react-table';
 import {
   CheckIcon,
   CircleHelpIcon,
+  ClockIcon,
+  FingerprintIcon,
+  KeyRoundIcon,
+  LandmarkIcon,
   ShieldCheckIcon,
+  SquareTerminalIcon,
+  UsersRoundIcon,
   XIcon,
+  type LucideIcon,
 } from 'lucide-react';
 import { useMemo, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import { CellStack, DataTable } from '#components/data-table';
+import { IconTile } from '#components/icon-tile';
+import type { Tone } from '#components/tone';
 import { Loading } from '#components/loading';
 import { StatusBadge } from '#components/status-badge';
 import { Button, buttonVariants } from '#components/ui/button';
@@ -27,17 +36,15 @@ import { SettingsError } from '../shared.js';
 import {
   AUTH_SETTINGS_PATH,
   conditionsOf,
-  configPieces,
   daysOf,
   GUIDE_PATHS,
   recoveryBroken,
   type AuthSettings,
   type Condition,
   type Method,
-  type Origin,
 } from './auth-model.js';
 import { DetailSheet, Facts } from './detail-sheet.js';
-import { Verdict } from './verdict.js';
+import { StatusLine } from './status-line.js';
 
 /**
  * System settings → Xác thực (docs/design/lam-lai-ky-thuat.md, mục 5). Replaces the plugin's page through
@@ -60,9 +67,7 @@ export default function AuthenticationSettingsPage(): ReactElement {
   return (
     <SettingsModulePage
       title={t('technical.auth.title')}
-      description={t('technical.auth.description')}
       icon={ShieldCheckIcon}
-      layout='form'
       ownPage
     >
       <SettingsError error={read.error} retry={read.reload} />
@@ -76,19 +81,30 @@ export default function AuthenticationSettingsPage(): ReactElement {
           />
           <MethodsTable settings={settings} />
           <Rows settings={settings} />
-          <TechnicalList settings={settings} />
         </div>
       ) : null}
     </SettingsModulePage>
   );
 }
 
-function ConditionLine({
+/** One icon and one hue per way of signing in, so the seven rows are told apart at a glance. */
+const METHOD_LOOK: Readonly<Record<string, { icon: LucideIcon; tone: Tone }>> =
+  {
+    password: { icon: KeyRoundIcon, tone: 'blue' },
+    device: { icon: SquareTerminalIcon, tone: 'teal' },
+    'api-key': { icon: KeyRoundIcon, tone: 'orange' },
+    sso: { icon: LandmarkIcon, tone: 'violet' },
+    social: { icon: UsersRoundIcon, tone: 'magenta' },
+    twoFactor: { icon: ShieldCheckIcon, tone: 'green' },
+    passkey: { icon: FingerprintIcon, tone: 'cyan' },
+  };
+const FALLBACK_LOOK = { icon: KeyRoundIcon, tone: 'slate' } as const;
+
+/** One of the three conditions of getting a password back, as a small chip: a tick, a cross or a question mark. */
+function ConditionChip({
   condition,
-  statusKnown,
 }: {
   readonly condition: Condition;
-  readonly statusKnown: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const Icon =
@@ -97,18 +113,12 @@ function ConditionLine({
       : condition.state === 'missing'
         ? XIcon
         : CircleHelpIcon;
-  const note =
-    condition.state === 'doubt'
-      ? t(`technical.auth.recovery.doubt.${condition.why}`)
-      : condition.key === 'sender' && condition.state === 'yes' && !statusKnown
-        ? t('technical.auth.recovery.unverified')
-        : undefined;
   return (
-    <li className='flex items-start gap-2'>
+    <li className='inline-flex items-center gap-1.5 rounded-md border bg-background/70 px-2 py-1 text-xs'>
       <Icon
         aria-hidden
         className={cn(
-          'mt-0.5 size-4 shrink-0',
+          'size-3.5 shrink-0',
           condition.state === 'yes'
             ? 'text-(--status-success)'
             : condition.state === 'missing'
@@ -116,16 +126,11 @@ function ConditionLine({
               : 'text-(--status-warning)',
         )}
       />
-      <span>
-        <span className='font-medium'>
-          {t(`technical.auth.recovery.${condition.key}`)}
-        </span>{' '}
-        <span className='text-muted-foreground'>
-          {t(`technical.auth.recovery.state.${condition.state}`)}
-        </span>
-        {note ? (
-          <span className='block text-muted-foreground'>{note}</span>
-        ) : null}
+      <span className='font-medium'>
+        {t(`technical.auth.recovery.${condition.key}`)}
+      </span>
+      <span className='text-muted-foreground'>
+        {t(`technical.auth.recovery.state.${condition.state}`)}
       </span>
     </li>
   );
@@ -148,30 +153,43 @@ function AuthVerdict({
   );
   if (!recoveryBroken(settings))
     return (
-      <Verdict
-        level={settings.issues.length ? 'warn' : 'ok'}
-        title={t(
+      <StatusLine level={settings.issues.length ? 'warn' : 'ok'}>
+        {t(
           settings.issues.length
             ? 'technical.auth.verdict.look'
             : 'technical.auth.verdict.ok',
         )}
-      >
-        {t(
-          settings.issues.length
-            ? 'technical.auth.verdict.lookHint'
-            : 'technical.auth.verdict.okHint',
-        )}
-      </Verdict>
+      </StatusLine>
     );
   const missing = conditions
     .filter((c) => c.state !== 'yes')
     .map((c) => t(`technical.auth.recovery.${c.key}`))
     .join(', ');
   const message = t('technical.auth.recovery.message', { missing });
+  // What is only doubtful is said once, under the chips, in the words of the first doubt.
+  const doubt = conditions.find((c) => c.state === 'doubt');
+  const unverified = conditions.some(
+    (c) => c.key === 'sender' && c.state === 'yes' && !statusKnown,
+  );
   return (
-    <Verdict
+    <StatusLine
       level='warn'
-      title={t('technical.auth.recovery.title')}
+      detail={
+        <>
+          <ul className='flex flex-wrap gap-1.5'>
+            {conditions.map((condition) => (
+              <ConditionChip key={condition.key} condition={condition} />
+            ))}
+          </ul>
+          {doubt || unverified ? (
+            <p className='mt-1.5 text-xs text-muted-foreground'>
+              {doubt
+                ? t(`technical.auth.recovery.doubt.${doubt.why}`)
+                : t('technical.auth.recovery.unverified')}
+            </p>
+          ) : null}
+        </>
+      }
       actions={
         <>
           <Button
@@ -198,17 +216,26 @@ function AuthVerdict({
         </>
       }
     >
-      <p>{t('technical.auth.recovery.body')}</p>
-      <ul className='mt-2 flex flex-col gap-1'>
-        {conditions.map((condition) => (
-          <ConditionLine
-            key={condition.key}
-            condition={condition}
-            statusKnown={statusKnown}
-          />
-        ))}
-      </ul>
-    </Verdict>
+      {t('technical.auth.recovery.title')}
+    </StatusLine>
+  );
+}
+
+function MethodCell({
+  method,
+  title,
+  description,
+}: {
+  readonly method: Method;
+  readonly title: string;
+  readonly description: string;
+}): ReactElement {
+  const look = METHOD_LOOK[method.id] ?? FALLBACK_LOOK;
+  return (
+    <span className='flex min-w-0 items-center gap-3'>
+      <IconTile icon={look.icon} tone={look.tone} size={32} />
+      <CellStack wrap primary={title} secondary={description} />
+    </span>
   );
 }
 
@@ -229,16 +256,25 @@ function MethodsTable({
       else next.delete('method');
       return next;
     });
+  const badge = (method: Method) => (
+    <StatusBadge
+      dot={false}
+      tone={method.status === 'enabled' ? 'success' : 'neutral'}
+      size='sm'
+    >
+      {t(`technical.auth.statuses.${method.status}`)}
+    </StatusBadge>
+  );
   const columns: ColumnDef<Method>[] = [
     {
       id: 'name',
       header: t('technical.auth.method'),
       accessorFn: (m) => words(m.title),
       cell: ({ row }) => (
-        <CellStack
-          wrap
-          primary={words(row.original.title)}
-          secondary={words(row.original.description)}
+        <MethodCell
+          method={row.original}
+          title={words(row.original.title)}
+          description={words(row.original.description)}
         />
       ),
     },
@@ -246,20 +282,11 @@ function MethodsTable({
       id: 'status',
       header: t('technical.auth.status'),
       accessorFn: (m) => m.status,
-      cell: ({ row }) => (
-        <StatusBadge
-          dot={false}
-          tone={row.original.status === 'enabled' ? 'success' : 'neutral'}
-          size='sm'
-        >
-          {t(`technical.auth.statuses.${row.original.status}`)}
-        </StatusBadge>
-      ),
+      cell: ({ row }) => badge(row.original),
     },
   ];
   return (
-    <section className='flex flex-col gap-2'>
-      <h2 className='text-sm font-semibold'>{t('technical.auth.methods')}</h2>
+    <>
       <DataTable<Method>
         tableId='settings.authentication.methods'
         columns={columns}
@@ -271,21 +298,14 @@ function MethodsTable({
           <button
             type='button'
             onClick={() => select(row.original.id)}
-            className='flex w-full flex-col gap-1 rounded-lg border bg-card p-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11'
+            className='flex w-full items-center justify-between gap-3 rounded-lg border bg-card p-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11'
           >
-            <span className='flex items-center justify-between gap-2'>
-              <span className='font-semibold'>{words(row.original.title)}</span>
-              <StatusBadge
-                dot={false}
-                tone={row.original.status === 'enabled' ? 'success' : 'neutral'}
-                size='sm'
-              >
-                {t(`technical.auth.statuses.${row.original.status}`)}
-              </StatusBadge>
-            </span>
-            <span className='text-muted-foreground'>
-              {words(row.original.description)}
-            </span>
+            <MethodCell
+              method={row.original}
+              title={words(row.original.title)}
+              description={words(row.original.description)}
+            />
+            {badge(row.original)}
           </button>
         )}
       />
@@ -293,8 +313,9 @@ function MethodsTable({
         method={selected}
         onClose={() => select(null)}
         words={words}
+        badge={selected ? badge(selected) : null}
       />
-    </section>
+    </>
   );
 }
 
@@ -302,10 +323,12 @@ function MethodSheet({
   method,
   onClose,
   words,
+  badge,
 }: {
   readonly method: Method | undefined;
   readonly onClose: () => void;
   readonly words: (text: Method['title']) => string;
+  readonly badge: ReactElement | null;
 }): ReactElement {
   const { t } = useTranslation();
   const guide = method?.guide ? GUIDE_PATHS[method.guide] : undefined;
@@ -314,58 +337,22 @@ function MethodSheet({
       open={Boolean(method)}
       onClose={onClose}
       title={method ? words(method.title) : ''}
-      badge={
-        method ? (
-          <StatusBadge
-            dot={false}
-            tone={method.status === 'enabled' ? 'success' : 'neutral'}
-            size='sm'
-          >
-            {t(`technical.auth.statuses.${method.status}`)}
-          </StatusBadge>
-        ) : null
-      }
-      description={method ? words(method.description) : undefined}
-      technical={
-        method ? (
-          <Facts
-            items={[
-              [t('technical.auth.tech.config'), configPieces(method.config)],
-              ...(method.origin
-                ? ([
-                    [t('technical.auth.tech.setting'), method.origin.path],
-                    [
-                      t('technical.auth.tech.source'),
-                      t(`technical.auth.sources.${method.origin.source}`, {
-                        defaultValue: method.origin.source,
-                      }),
-                    ],
-                  ] as const)
-                : []),
-            ]}
-          />
+      badge={badge}
+      actions={
+        method && method.status !== 'enabled' && guide ? (
+          <Link to={guide} className={cn(buttonVariants())}>
+            {t('technical.auth.howToTurnOn')}
+          </Link>
         ) : null
       }
     >
       {method ? (
         <>
-          <p>
-            {t(
-              method.status === 'enabled'
-                ? 'technical.auth.onHint'
-                : 'technical.auth.offHint',
-            )}
-          </p>
-          {method.status !== 'enabled' && guide ? (
-            <Link
-              to={guide}
-              className={cn(
-                buttonVariants({ variant: 'outline' }),
-                'self-start',
-              )}
-            >
-              {t('technical.auth.howToTurnOn')}
-            </Link>
+          <p>{words(method.description)}</p>
+          {method.status !== 'enabled' ? (
+            <p className='text-muted-foreground'>
+              {t('technical.auth.offHint')}
+            </p>
           ) : null}
         </>
       ) : null}
@@ -379,129 +366,98 @@ function Rows({ settings }: { readonly settings: AuthSettings }): ReactElement {
     t(value ? 'technical.common.yes' : 'technical.common.no');
   const days = (seconds: number) =>
     t('technical.auth.days', { count: daysOf(seconds) });
-  return (
-    <section className='grid gap-5 lg:grid-cols-2'>
-      <div className='flex flex-col gap-2'>
-        <h2 className='text-sm font-semibold'>
-          {t('technical.auth.passwords')}
-        </h2>
-        <div className='rounded-lg border bg-card p-4'>
-          <Facts
-            items={[
-              [
-                t('technical.auth.rows.passwordLength'),
-                t('technical.auth.rows.range', {
-                  min: settings.password.minLength.value,
-                  max: settings.password.maxLength.value,
-                }),
-              ],
-              [
-                t('technical.auth.rows.username'),
-                t('technical.auth.rows.range', {
-                  min: settings.password.username.minLength,
-                  max: settings.password.username.maxLength,
-                }),
-              ],
-              [
-                t('technical.auth.rows.selfSignUp'),
-                t(
-                  settings.registration.selfSignUp.value
-                    ? 'technical.auth.rows.selfSignUpOn'
-                    : 'technical.auth.rows.selfSignUpOff',
-                ),
-              ],
-              [
-                t('technical.auth.rows.verifyEmail'),
-                yes(settings.registration.requireEmailVerification.value),
-              ],
-              [
-                t('technical.auth.rows.forgot'),
-                t(
-                  settings.passwordReset.available
-                    ? 'technical.auth.rows.forgotOn'
-                    : 'technical.auth.rows.forgotOff',
-                ),
-              ],
-            ]}
-          />
-        </div>
-      </div>
-      <div className='flex flex-col gap-2'>
-        <h2 className='text-sm font-semibold'>
-          {t('technical.auth.sessions')}
-        </h2>
-        <div className='rounded-lg border bg-card p-4'>
-          <Facts
-            items={[
-              [
-                t('technical.auth.rows.keepSignedIn'),
-                days(settings.session.expiresIn.value),
-              ],
-              [
-                t('technical.auth.rows.renew'),
-                t('technical.auth.rows.renewValue', {
-                  count: daysOf(settings.session.updateAge.value),
-                }),
-              ],
-              [
-                t('technical.auth.rows.otherDevices'),
-                t('technical.auth.rows.otherDevicesValue'),
-              ],
-              [
-                t('technical.auth.rows.httpsOnly'),
-                yes(settings.session.cookie.secure),
-              ],
-              [
-                t('technical.auth.rows.rateLimit'),
-                t(
-                  settings.security.rateLimit.enabled
-                    ? 'technical.auth.rows.rateLimitOn'
-                    : 'technical.auth.rows.rateLimitOff',
-                ),
-              ],
-            ]}
-          />
-        </div>
-      </div>
-      <p className='text-sm text-muted-foreground lg:col-span-2'>
-        {t('technical.auth.readOnly')}
-      </p>
-    </section>
-  );
-}
-
-/** Where each value is set: the technician's list, folded. */
-function TechnicalList({
-  settings,
-}: {
-  readonly settings: AuthSettings;
-}): ReactElement {
-  const { t } = useTranslation();
-  const rows: readonly (readonly [string, Origin])[] = [
-    [
-      t('technical.auth.rows.passwordLength'),
-      settings.password.minLength.origin,
-    ],
-    [
-      t('technical.auth.rows.selfSignUp'),
-      settings.registration.selfSignUp.origin,
-    ],
-    [t('technical.auth.rows.forgot'), settings.passwordReset.enabled.origin],
-    [t('technical.auth.rows.keepSignedIn'), settings.session.expiresIn.origin],
-    [t('technical.auth.rows.renew'), settings.session.updateAge.origin],
-    [t('technical.auth.tech.sender'), settings.passwordReset.sender.origin],
+  const groups: readonly {
+    readonly title: string;
+    readonly icon: LucideIcon;
+    readonly tone: Tone;
+    readonly items: readonly (readonly [string, string])[];
+  }[] = [
+    {
+      title: t('technical.auth.passwords'),
+      icon: KeyRoundIcon,
+      tone: 'blue',
+      items: [
+        [
+          t('technical.auth.rows.passwordLength'),
+          t('technical.auth.rows.range', {
+            min: settings.password.minLength.value,
+            max: settings.password.maxLength.value,
+          }),
+        ],
+        [
+          t('technical.auth.rows.username'),
+          t('technical.auth.rows.range', {
+            min: settings.password.username.minLength,
+            max: settings.password.username.maxLength,
+          }),
+        ],
+        [
+          t('technical.auth.rows.selfSignUp'),
+          t(
+            settings.registration.selfSignUp.value
+              ? 'technical.auth.rows.selfSignUpOn'
+              : 'technical.auth.rows.selfSignUpOff',
+          ),
+        ],
+        [
+          t('technical.auth.rows.verifyEmail'),
+          yes(settings.registration.requireEmailVerification.value),
+        ],
+        [
+          t('technical.auth.rows.forgot'),
+          t(
+            settings.passwordReset.available
+              ? 'technical.auth.rows.forgotOn'
+              : 'technical.auth.rows.forgotOff',
+          ),
+        ],
+      ],
+    },
+    {
+      title: t('technical.auth.sessions'),
+      icon: ClockIcon,
+      tone: 'teal',
+      items: [
+        [
+          t('technical.auth.rows.keepSignedIn'),
+          days(settings.session.expiresIn.value),
+        ],
+        [
+          t('technical.auth.rows.renew'),
+          t('technical.auth.rows.renewValue', {
+            count: daysOf(settings.session.updateAge.value),
+          }),
+        ],
+        [
+          t('technical.auth.rows.otherDevices'),
+          t('technical.auth.rows.otherDevicesValue'),
+        ],
+        [
+          t('technical.auth.rows.httpsOnly'),
+          yes(settings.session.cookie.secure),
+        ],
+        [
+          t('technical.auth.rows.rateLimit'),
+          t(
+            settings.security.rateLimit.enabled
+              ? 'technical.auth.rows.rateLimitOn'
+              : 'technical.auth.rows.rateLimitOff',
+          ),
+        ],
+      ],
+    },
   ];
   return (
-    <section className='space-y-2 rounded-lg border p-3 text-sm'>
-      <h3 className='font-medium text-muted-foreground'>
-        {t('technical.common.technical')}
-      </h3>
-      <Facts
-        items={rows.map(([label, origin]) => [
-          label,
-          `${origin.path}, ${t(`technical.auth.sources.${origin.source}`, { defaultValue: origin.source })}`,
-        ])}
-      />
+    <section className='grid gap-x-10 gap-y-6 rounded-lg border bg-card p-4 lg:grid-cols-2'>
+      {groups.map((group) => (
+        <div key={group.title} className='flex min-w-0 flex-col gap-3'>
+          <h2 className='flex items-center gap-2 text-sm font-semibold'>
+            <IconTile icon={group.icon} tone={group.tone} size={24} />
+            {group.title}
+          </h2>
+          <Facts items={group.items} />
+        </div>
+      ))}
     </section>
   );
 }

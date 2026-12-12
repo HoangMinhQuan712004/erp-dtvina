@@ -41,6 +41,38 @@ function keptAnswers(
 }
 
 /** The readable names of the codes an audit row stores; an unknown code reads as itself. */
+/**
+ * The name of an object as a person reads it. Some writers leave a code in the label: a document type key
+ * (`processPaymentReconciliation`, `salesInvoice: Luồng mặc định`, `purchaseInvoice-20261211-2135.xlsx`) and a numbering
+ * pattern (`DTTD-{YYYY}-{#####}`). The type key takes the type's own name (`nameOf` answers null for a code it does not
+ * know) and the pattern shows a sample number, here, where every row's label is built, so no module has to remember to
+ * do it (docs/design/soat-phien-truoc-lam.md).
+ */
+export function readableObjectLabel(
+  raw: string,
+  nameOf: (code: string) => string | null,
+  now: Date = new Date(),
+): string {
+  // A notification type id with its channel ("erp2.approval.assigned › inbox"): the dotted id is a code, the channel has a name.
+  const scenario = /^[a-z][\w-]*(?:\.[\w-]+)+ › (\w+)$/u.exec(raw);
+  if (scenario) return nameOf(`channel:${scenario[1]}`) ?? scenario[1];
+  let text = raw;
+  const head = /^([A-Za-z][A-Za-z0-9]*)(\s?:\s)(.+)$/u.exec(raw);
+  const file = /^([A-Za-z][A-Za-z0-9]*)(-\d{8}-\d{4}\.\w+)$/u.exec(raw);
+  if (head && nameOf(head[1])) text = `${nameOf(head[1])}: ${head[3]}`;
+  else if (file && nameOf(file[1])) text = `${nameOf(file[1])}${file[2]}`;
+  else if (/^[A-Za-z][A-Za-z0-9]*$/u.test(raw) && nameOf(raw))
+    text = nameOf(raw)!;
+  return text
+    .replace(/\{(#+)\}/gu, (_, hashes: string) =>
+      '1'.padStart(hashes.length, '0'),
+    )
+    .replace(/\{YYYY\}/gu, String(now.getFullYear()))
+    .replace(/\{YY\}/gu, String(now.getFullYear()).slice(-2))
+    .replace(/\{MM\}/gu, String(now.getMonth() + 1).padStart(2, '0'))
+    .replace(/\{DD\}/gu, String(now.getDate()).padStart(2, '0'));
+}
+
 export function useAuditLabels() {
   const { t, i18n } = useTranslation();
   // `exists` looks in the namespace the page is rendered in, the one `t` resolves against.
@@ -100,6 +132,27 @@ export function useAuditLabels() {
         ),
       ),
     [known],
+  );
+  /**
+   * The name of the object as a person reads it. Some writers leave a code in the label: a document type key
+   * (`processPaymentReconciliation`, `salesInvoice: Luồng mặc định`, `purchaseInvoice-20261211-2135.xlsx`) and a numbering
+   * pattern (`DTTD-{YYYY}-{#####}`). The type key takes the type's own name and the pattern shows a sample number, here,
+   * where every row's label is built, so no module has to remember to do it (docs/design/soat-phien-truoc-lam.md).
+   */
+  const objectLabel = useCallback(
+    (event: AuditEvent): string | null =>
+      event.objectLabel
+        ? readableObjectLabel(event.objectLabel, (code) => {
+            if (code.startsWith('channel:'))
+              return (
+                known(`notificationSettings.channel.${code.slice(8)}`, '') ||
+                null
+              );
+            const name = objectType(code);
+            return name === code ? null : name;
+          })
+        : null,
+    [objectType],
   );
   // An API key call reads as the key, with its owner under it (audit.md, "Ai làm, thuộc đơn vị nào").
   const actor = useCallback(
@@ -181,6 +234,7 @@ export function useAuditLabels() {
       known,
       action,
       objectType,
+      objectLabel,
       actor,
       actorDetail,
       subsystem,
@@ -194,6 +248,7 @@ export function useAuditLabels() {
       known,
       action,
       objectType,
+      objectLabel,
       actor,
       actorDetail,
       subsystem,
@@ -262,3 +317,5 @@ export const CATEGORY_TONE: Record<AuditEvent['category'], Tone> = {
   security: 'violet',
   admin: 'lime',
 };
+
+export type AuditLabels = ReturnType<typeof useAuditLabels>;

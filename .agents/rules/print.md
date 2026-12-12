@@ -170,3 +170,17 @@ Báo cáo Thông tư 133 có khoá in riêng `tt133.b01a|b01b|b02|b03|f01` (mẫ
 ## Mẫu in làm lại (2026-12-12, docs/design/lam-lai-5-module.md)
 
 `templates.tsx` is a plain DataTable (Tên mẫu, In cho, Tệp with a Word/Excel icon, Mặc định ✓, Cập nhật); the filter Tất cả/Mẫu riêng/Mẫu chuẩn is a select in the toolbar and only own templates carry a badge. The template drawer (`template-drawer.tsx`) leads with the PDF preview (`preview.tsx`: the template tried on the newest record of its type via `GET documents/:type/records?limit=1`, a report on its default period; the print counts as a preview, `erp.print` manage), then In thử / Tải về / Thay tệp, the switch "Mặc định cho [loại]", the default language and the revisions. A type with no record yet shows `printRedo.noRecord` instead of a preview (the old record picker is gone: no server endpoint previews without a record). `upload-drawer.tsx` names the template from the file name; the note of a version is asked only when replacing a file. Data tags (`tags.tsx`): the meaning column is the plain name of the field (`printRedo.tags.<tag with . as _>`); clicking a tag copies it. Đầu thư, Điều khoản and Tiêu đề in are shared catalog pages (`client/pages/catalogs/list-page.tsx`): their head block is the shared component's, not changed here.
+
+## Round 2 of the owner's review (2026-12-12, docs/design/vong-2-in-an-ai.md)
+
+- A group of tags, a kind of action in the Nhật ký, a file type (Word blue, Excel green) each keep their own tinted icon through `IconTile` and `tone-*` tokens; an icon that would be the same on every row of a list (every document type) is not drawn.
+- Nhật ký filters by one select, not a row of six buttons (more than four choices is a select).
+- The Thẻ dữ liệu table is three columns only from 768px; below that it is a list of tags, each a button that copies (a three-column table cut at 390 was a defect). Never let a table of settings scroll sideways on a phone when each row can be a card.
+- A catalog card (Đầu thư, Điều khoản, Tiêu đề in) shows a yes/no field by its name when it is yes and not at all when it is no; the card never prints a raw `true`.
+- Screens and flows to open after a change: `storage/ui-workflow/vong-2-in-an-ai/chup-print.mjs` and `chup-print-flow.mjs` (list, search, drawer with preview, upload drawer, tags, log, the three catalogs).
+
+### Mẫu in là lưới ảnh trang đầu (2026-12-12, docs/design/vong-2-in-an-ai.md)
+
+- Trang Mẫu in mặc định là lưới thẻ (`templates-gallery.tsx`); "Danh sách" (bảng cũ) vẫn có, lựa chọn nhớ trong trình duyệt. Thẻ nào cũng phải cho thấy bản in, không chỉ tên.
+- Ảnh trang đầu do máy chủ dựng: `GET /api/print/templates/:id/thumbnail` (cần `manage`), dựng từ tệp của bản hiện hành với dữ liệu mẫu, lưu ở `print-thumbnails/v1/<revisionId>.png`; bản mới là ảnh mới (địa chỉ ảnh mang `?v=<revisionId>`). Dựng từng ảnh một (`inThumbnailLine`), không bao giờ nhiều LibreOffice cùng lúc; ảnh chỉ tải khi thẻ gần màn hình. Đổi cách dựng thì tăng `v1`.
+- Form tải mẫu dùng `FeedbackForm`, không dùng `<form>` thường: form thường luôn hỏi "Bỏ các thay đổi?" sau khi lưu. Sau khi xoá mẫu, làm mới mọi truy vấn trừ truy vấn của mẫu vừa xoá (nếu không ngăn còn mở sẽ gọi lại và nhận 404).

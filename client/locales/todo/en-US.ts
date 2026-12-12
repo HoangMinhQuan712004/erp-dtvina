@@ -69,7 +69,7 @@ export const todo = {
       note: 'The assignment note',
     },
     assigned: {
-      name: 'Assigned a task',
+      name: 'Record assigned to you',
       trigger: 'Someone assigns a record to a person (Assign To)',
     },
     removed: {

@@ -48,10 +48,9 @@ import { RowDetail } from './detail.js';
 import { useFormatters, type Formatters } from './format.js';
 import { actionOf } from './model.js';
 import {
-  collectingSince,
   GROUPS,
-  isUnconnected,
   pointAt,
+  rangeCovering,
   readingAt,
   spanOf,
   withCurrent,
@@ -67,26 +66,16 @@ const LEVEL_ICON: Readonly<Record<SystemLevel, LucideIcon>> = {
 };
 
 const RANGE_KEY = 'erp2.systemStatus.range';
-const DEFAULT_RANGE: SystemRange = '7d';
 const HOLD_MS = 350;
 
-/** The range the viewer chose last, kept in this browser only; any failure of storage leaves the default. */
-function readRange(): SystemRange {
+/** The range the viewer chose last, kept in this browser only; none (or a failure of storage) leaves the choice to the page. */
+function readRange(): SystemRange | undefined {
   try {
     const stored = window.localStorage.getItem(RANGE_KEY);
-    return SYSTEM_RANGES.find((range) => range === stored) ?? DEFAULT_RANGE;
+    return SYSTEM_RANGES.find((range) => range === stored);
   } catch {
-    return DEFAULT_RANGE;
+    return undefined;
   }
-}
-
-/** The names of the checks that are not good, in the sentence of the conclusion: "dung lượng đĩa, sao lưu". */
-function listNames(names: readonly string[], language: string): string {
-  return names
-    .map((name) =>
-      name === name.toUpperCase() ? name : name.toLocaleLowerCase(language),
-    )
-    .join(', ');
 }
 
 /**
@@ -95,9 +84,13 @@ function listNames(names: readonly string[], language: string): string {
  * technical screens the viewer may open. A row opens its detail in the common drawer.
  */
 export default function SystemStatusPage(): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const format = useFormatters();
-  const [range, setRange] = useState<SystemRange>(readRange);
+  // The viewer's own choice, if any; until then the smallest range that holds all the numbers taken so far.
+  const [chosen, setChosen] = useState<SystemRange | undefined>(readRange);
+  // The first number is the same whatever the range, so the answer to the first request settles the default.
+  const [firstSeen, setFirstSeen] = useState<string | null | undefined>();
+  const range = chosen ?? rangeCovering(firstSeen);
   // "Kiểm lại" asks the server for a new run instead of the one it remembers.
   const [fresh, setFresh] = useState(false);
   const read = useListData<{ data: SystemStatus }>(
@@ -110,12 +103,14 @@ export default function SystemStatusPage(): ReactElement {
   );
   const status = read.data?.data;
   const data = series.data?.data;
+  const firstAt = data?.firstAt;
+  if (firstAt !== undefined && firstAt !== firstSeen) setFirstSeen(firstAt);
   const [selected, setSelected] = useState<RowSpec | undefined>();
   const routes = useRouteTree();
   const { denied, loading: accessLoading } = useRouteAccess();
 
   const chooseRange = useCallback((next: SystemRange) => {
-    setRange(next);
+    setChosen(next);
     try {
       window.localStorage.setItem(RANGE_KEY, next);
     } catch {
@@ -132,15 +127,9 @@ export default function SystemStatusPage(): ReactElement {
     () => new Map((status?.checks ?? []).map((check) => [check.key, check])),
     [status],
   );
-  // What the data on screen is about, not what was just chosen: the old chart stays until the new one is there.
-  const shownRange = data?.range ?? range;
   const span = useMemo<ChartSpan>(
-    () => spanOf(data, shownRange),
-    [data, shownRange],
-  );
-  const outages = useMemo(
-    () => (data?.episodes.uptime ?? []).filter((e) => e.level === 'down'),
-    [data],
+    () => spanOf(data, range),
+    [data, range],
   );
   const problems = (status?.checks ?? []).filter((c) => c.level !== 'ok');
   const level: SystemLevel = status?.level ?? 'ok';
@@ -158,7 +147,6 @@ export default function SystemStatusPage(): ReactElement {
     <SettingsModulePage
       title={t('systemStatus.title')}
       icon={undefined}
-      layout='form'
       bare
     >
       <div className='flex flex-wrap items-center gap-x-4 gap-y-3'>
@@ -175,13 +163,7 @@ export default function SystemStatusPage(): ReactElement {
               />
               <span className='min-w-0'>
                 {problems.length
-                  ? t('systemStatus.named', {
-                      count: problems.length,
-                      names: listNames(
-                        problems.map((c) => t(`systemStatus.names.${c.key}`)),
-                        i18n.language,
-                      ),
-                    })
+                  ? t('systemStatus.problems', { count: problems.length })
                   : t('systemStatus.allGood')}
               </span>
             </p>
@@ -222,9 +204,7 @@ export default function SystemStatusPage(): ReactElement {
           <Frame
             checks={checks}
             data={data}
-            range={shownRange}
             span={span}
-            outages={outages}
             onOpen={setSelected}
             format={format}
           />
@@ -235,8 +215,6 @@ export default function SystemStatusPage(): ReactElement {
         check={selected ? checks.get(selected.check) : undefined}
         data={data}
         span={span}
-        range={shownRange}
-        outages={outages}
         action={detailAction}
         onClose={() => setSelected(undefined)}
       />
@@ -320,17 +298,13 @@ const DAY_MS = 24 * 3_600_000;
 function Frame({
   checks,
   data,
-  range,
   span,
-  outages,
   onOpen,
   format,
 }: {
   readonly checks: ReadonlyMap<SystemCheckKey, SystemCheck>;
   readonly data: SystemSeries | undefined;
-  readonly range: SystemRange;
   readonly span: ChartSpan;
-  readonly outages: SystemSeries['episodes']['uptime'];
   readonly onOpen: (row: RowSpec) => void;
   readonly format: Formatters;
 }): ReactElement {
@@ -345,7 +319,6 @@ function Frame({
     null,
   );
   const step = data?.stepMs ?? 3_600_000;
-  const collecting = useMemo(() => collectingSince(data), [data]);
 
   const leave = useCallback(() => {
     if (lineRef.current) lineRef.current.style.display = 'none';
@@ -454,16 +427,9 @@ function Frame({
       <div className='grid sm:grid-cols-[13rem_1fr]'>
         <div className='hidden border-r sm:block' />
         <div className='border-b'>
-          <TimeAxis range={range} span={span} format={format.tick} />
+          <TimeAxis span={span} format={format.tick} />
         </div>
       </div>
-      {collecting !== undefined ? (
-        <p className='border-b px-3 py-1 text-xs text-muted-foreground'>
-          {t('systemStatus.collecting', {
-            time: format.dateTime(collecting),
-          })}
-        </p>
-      ) : null}
       {GROUPS.map((group) => (
         <section
           key={group.key}
@@ -479,9 +445,7 @@ function Frame({
               row={row}
               check={checks.get(row.check)}
               data={data}
-              range={range}
               span={span}
-              outages={outages}
               hover={hover}
               step={step}
               format={format}
@@ -503,9 +467,7 @@ function Row({
   row,
   check,
   data,
-  range,
   span,
-  outages,
   hover,
   step,
   format,
@@ -514,9 +476,7 @@ function Row({
   readonly row: RowSpec;
   readonly check: SystemCheck | undefined;
   readonly data: SystemSeries | undefined;
-  readonly range: SystemRange;
   readonly span: ChartSpan;
-  readonly outages: SystemSeries['episodes']['uptime'];
   readonly hover: { at: number; fraction: number } | null;
   readonly step: number;
   readonly format: Formatters;
@@ -525,7 +485,6 @@ function Row({
   const { t } = useTranslation();
   const name = t(`systemStatus.rows.${row.key}`);
   const summary = summaryOf(row, check, data);
-  const unconnected = isUnconnected(check);
   const points = useMemo(
     () =>
       withCurrent(
@@ -538,14 +497,14 @@ function Row({
     [row, data, summary?.main.value, step, span.to],
   );
   const point =
-    hover && !unconnected
+    hover
       ? row.kind === 'nightly'
         ? // A night is one column about its own moment: the hover reaches it from half a day either side.
           pointAt(points, DAY_MS, hover.at + DAY_MS / 2)
         : pointAt(points, step, hover.at)
       : undefined;
   const tip =
-    hover && !unconnected
+    hover
       ? t('systemStatus.tip', {
           time: format.dateTime(hover.at),
           value: point
@@ -582,21 +541,11 @@ function Row({
           <span className='text-base font-semibold tabular-nums'>
             {summary ? format.reading(summary.main) : '–'}
           </span>
-          {summary?.sub ? (
-            <span className='text-xs text-muted-foreground tabular-nums'>
-              {format.reading(summary.sub)}
-            </span>
-          ) : null}
           {check ? (
             <span
-              className={cn(
-                'text-xs font-semibold',
-                unconnected ? 'text-muted-foreground' : LEVEL_TEXT[check.level],
-              )}
+              className={cn('text-xs font-semibold', LEVEL_TEXT[check.level])}
             >
-              {unconnected
-                ? t('systemStatus.notConnected')
-                : t(`systemStatus.levels.${check.level}`)}
+              {t(`systemStatus.levels.${check.level}`)}
             </span>
           ) : null}
         </span>
@@ -607,10 +556,7 @@ function Row({
           points={points}
           stepMs={step}
           span={span}
-          range={range}
-          outages={outages}
           height={CHART_HEIGHT}
-          empty={unconnected || !data}
           label={t('systemStatus.chartLabel', { name })}
         />
         {tip && hover ? (
@@ -632,4 +578,4 @@ function Row({
   );
 }
 
-const NONE: SystemSeries['series']['uptime'] = [];
+const NONE: SystemSeries['series']['disk'] = [];

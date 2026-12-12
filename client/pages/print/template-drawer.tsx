@@ -99,11 +99,15 @@ function Body({
     minute: '2-digit',
   });
 
-  const act = async (work: () => Promise<unknown>, done?: string) => {
+  const act = async (
+    work: () => Promise<unknown>,
+    done?: string,
+    refreshAfter = true,
+  ) => {
     setBusy(true);
     try {
       await work();
-      await refresh();
+      if (refreshAfter) await refresh();
       if (done) toaster.show({ type: 'success', title: done });
     } catch (error) {
       toaster.show({ type: 'error', title: refusal(error) });
@@ -202,7 +206,9 @@ function Body({
               next
                 ? void patch(
                     { isDefault: true },
-                    t('print.admin.actions.defaultDone', { name: template.name }),
+                    t('print.admin.actions.defaultDone', {
+                      name: template.name,
+                    }),
                   )
                 : undefined
             }
@@ -220,7 +226,10 @@ function Body({
         )}
         <Select
           items={[
-            { value: NO_LANGUAGE, label: t('print.admin.defaultLanguage.none') },
+            {
+              value: NO_LANGUAGE,
+              label: t('print.admin.defaultLanguage.none'),
+            },
             ...PRINT_LANGUAGES.map((item) => ({
               value: item,
               label: t(`print.languages.${item}`),
@@ -342,7 +351,9 @@ function Body({
             >
               <span className='flex min-w-0 flex-1 basis-60 flex-col'>
                 <span className='font-medium'>
-                  {t('print.admin.revisionNumber', { number: revision.revision })}
+                  {t('print.admin.revisionNumber', {
+                    number: revision.revision,
+                  })}
                   {revision.current ? (
                     <Badge
                       variant='outline'
@@ -421,14 +432,20 @@ function Body({
         confirmLabel={t('print.admin.actions.delete')}
         busy={busy}
         onConfirm={() =>
-          void act(async () => {
-            await write(api, {
-              path: `print/templates/${encodeURIComponent(template.id)}`,
-              method: 'DELETE',
-            });
-            setDeleting(false);
-            void navigate('..', { relative: 'path' });
-          })
+          void act(
+            async () => {
+              await write(api, {
+                path: `print/templates/${encodeURIComponent(template.id)}`,
+                method: 'DELETE',
+              });
+              setDeleting(false);
+              void navigate('..', { relative: 'path' });
+              // The drawer is still closing: refresh everything but the template that is gone.
+              await refresh(template.id);
+            },
+            undefined,
+            false,
+          )
         }
       />
     </div>

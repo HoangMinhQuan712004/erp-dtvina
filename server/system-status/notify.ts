@@ -98,6 +98,7 @@ export class SystemNotifier {
           this.deps.settings?.(),
           systemScenarioId(notice.event),
           SYSTEM_CHANNELS,
+          notice.userId,
         );
         if (!open.inbox) {
           delivered.push(notice.key);

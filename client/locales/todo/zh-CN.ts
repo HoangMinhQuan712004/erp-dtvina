@@ -65,7 +65,7 @@ export const todo = {
       note: '分配备注',
     },
     assigned: {
-      name: '被分配任务',
+      name: '被分配了记录任务',
       trigger: '有人把记录分配给某人(Assign To)',
     },
     removed: {

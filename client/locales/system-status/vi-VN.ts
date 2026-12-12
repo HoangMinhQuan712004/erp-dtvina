@@ -28,7 +28,6 @@ const systemStatus = {
     cpu: 'CPU',
     database: 'Dung lượng CSDL',
     errors: 'Lỗi máy chủ',
-    uptime: 'App mở được',
   },
   details: {
     backup: {
@@ -101,14 +100,6 @@ const systemStatus = {
       many_other: '{{count}} lỗi máy chủ trong 10 phút qua.',
       checkFailed: 'Không đọc được số lỗi máy chủ.',
     },
-    uptime: {
-      ok: 'App mở được bình thường.',
-      notConnected: 'Chưa nối với Uptime Kuma.',
-      noData: 'Chưa đọc được số đo từ Uptime Kuma.',
-      unreachable: 'App không mở được.',
-      slow: 'App phản hồi chậm: trung bình {{ms}} ms trong 15 phút qua.',
-      checkFailed: 'Không đọc được số đo từ Uptime Kuma.',
-    },
   },
   actions: {
     emailSettings: 'Xem kênh gửi',
@@ -125,9 +116,8 @@ const systemStatus = {
     '30d': '30 ngày',
     '90d': '90 ngày',
   },
-  groups: { outside: 'Từ bên ngoài', server: 'Máy chủ', app: 'Ứng dụng' },
+  groups: { server: 'Máy chủ', app: 'Ứng dụng' },
   rows: {
-    uptime: 'App mở được',
     disk: 'Dung lượng đĩa',
     ram: 'RAM',
     cpu: 'CPU',
@@ -137,9 +127,8 @@ const systemStatus = {
     backup: 'Sao lưu',
     email: 'Email lỗi',
   },
-  notConnected: 'Chưa nối',
   since: 'Từ {{time}}',
-  collecting: 'Đang thu số liệu từ {{time}}',
+
   nameColon: '{{name}}:',
   chartLabel: 'Biểu đồ {{name}}',
   noNumber: 'Chưa có số đo',
@@ -147,16 +136,12 @@ const systemStatus = {
     percent: '{{value}}%',
     megabytes: '{{value}} MB',
     gigabytes: '{{value}} GB',
-    milliseconds: '{{value}} ms',
     errors_one: '{{count}} lỗi',
     errors_other: '{{count}} lỗi',
     jobs_one: '{{count}} việc',
     jobs_other: '{{count}} việc',
     mails_one: '{{count}} thư',
     mails_other: '{{count}} thư',
-    up: 'Mở được',
-    partial: 'Có lúc không mở được',
-    down: 'Không mở được',
     failedNight: 'Đêm lỗi',
   },
   tip: '{{time}}: {{value}}',
@@ -173,7 +158,6 @@ const systemStatus = {
     max: 'Cao nhất',
   },
   thresholds: {
-    uptime: 'Cần xem: phản hồi trên 2 giây. Hỏng: không mở được.',
     disk: 'Cần xem: trống dưới 15%. Hỏng: trống dưới 5%.',
     ram: 'Cần xem: trên 85% suốt 15 phút. Hỏng: trên 95%.',
     cpu: 'Cần xem: trung bình giờ trên 80%. Hỏng: trên 95%.',
@@ -184,8 +168,6 @@ const systemStatus = {
     email: 'Cần xem: có thư lỗi trong 24 giờ. Hỏng: 3 thư đều lỗi.',
   },
   advice: {
-    uptime:
-      'Xem máy chủ ERP và Caddy. Chưa nối: điền UPTIME_KUMA_URL và UPTIME_KUMA_API_KEY.',
     disk: 'Xoá bản sao lưu cũ hoặc tăng đĩa.',
     ram: 'Tìm tiến trình ngốn bộ nhớ, khởi động lại hoặc tăng RAM.',
     cpu: 'Xem việc nền nặng. Kéo dài thì thêm nhân CPU.',
@@ -213,7 +195,6 @@ const systemStatus = {
     cpu: 'CPU trung bình 1 giờ qua trên 95%.',
     database: 'Không kết nối được cơ sở dữ liệu.',
     errors: 'Từ 10 lỗi máy chủ trong 10 phút.',
-    uptime: 'Uptime Kuma báo app không mở được.',
   },
   templates: {
     category: 'Hệ thống',

@@ -74,6 +74,10 @@ export const printRedo = {
   tryPrint: 'In thử',
   noRecord: 'Chưa có chứng từ nào để in thử mẫu này.',
   own: 'Mẫu riêng',
+  layout: { label: 'Dạng xem', grid: 'Lưới', list: 'Danh sách' },
+  noResults: 'Không có mẫu nào khớp',
+  templateCount_one: '{{count}} mẫu',
+  templateCount_other: '{{count}} mẫu',
   columns: {
     type: 'Loại',
     current: 'Mẫu đang dùng',
@@ -85,5 +89,21 @@ export const printRedo = {
     all: 'Tất cả ({{count}})',
     custom: 'Mẫu riêng ({{count}})',
     builtin: 'Mẫu chuẩn ({{count}})',
+  },
+};
+
+/** Chữ của bảng Đánh số vòng 2 (docs/design/vong-2-danh-so-quy-trinh.md). */
+export const numberingV2 = {
+  columns: { type: 'Loại', manual: 'Cho nhập tay' },
+  manualShort: 'Nhập tay',
+  patterns_one: '{{count}} mẫu',
+  patterns_other: '{{count}} mẫu',
+  otherCases: 'Mọi trường hợp khác',
+  pickType: 'Chọn loại',
+  reset: {
+    never: 'Không đặt lại',
+    year: 'Hằng năm',
+    month: 'Hằng tháng',
+    day: 'Hằng ngày',
   },
 };

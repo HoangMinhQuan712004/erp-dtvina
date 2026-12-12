@@ -14,7 +14,7 @@ import {
   Trash2Icon,
   UserRoundIcon,
 } from 'lucide-react';
-import type { ComponentType, ReactElement } from 'react';
+import { Fragment, type ComponentType, type ReactElement } from 'react';
 
 import { CellStack } from '#components/data-table';
 import { IconTile } from '#components/icon-tile';
@@ -23,10 +23,18 @@ import { StatusBadge } from '#components/status-badge';
 import { ToneChip } from '#components/tone-chip';
 import type { Tone } from '#components/tone';
 
-import { CATEGORY_TONE, RESULT_TONE, useAuditLabels } from './labels.js';
+import {
+  CATEGORY_TONE,
+  RESULT_TONE,
+  useAuditLabels,
+  type AuditLabels,
+} from './labels.js';
+import {
+  changedFields,
+  describeEvent,
+  type SentenceExtras,
+} from './sentence.js';
 import type { AuditEvent } from './model.js';
-
-type AuditLabels = ReturnType<typeof useAuditLabels>;
 
 /** The two words of a cell on separate lines, never joined by a separator (owner rule 2026-11-20). */
 export const Stacked = CellStack;
@@ -119,7 +127,7 @@ export function ObjectNameWith({
     <Stacked
       wrap='full'
       primary={
-        event.objectLabel ?? (
+        labels.objectLabel(event) ?? (
           // The Vietnamese words ("Không ghi tên lúc đó") are longer than the column: they may take a second line.
           <span className='whitespace-normal text-muted-foreground'>
             {labels.t('audit.objectUnnamed')}
@@ -128,6 +136,89 @@ export function ObjectNameWith({
       }
       secondary={kind}
     />
+  );
+}
+
+const lowerFirst = (text: string): string =>
+  /^\p{Lu}\p{Ll}/u.test(text) ? text[0].toLowerCase() + text.slice(1) : text;
+
+/**
+ * One row as a sentence (docs/design/soat-phien-truoc-lam.md, Nhật ký): "Super Admin xoá mẫu in Mẫu thử vòng 2". The person
+ * and the object's name are heavier than the verb; under it, in small muted words, the kind of object and where it
+ * happened, side by side with a gap (no separator glyph). A refusal or an error ends the line as a coloured label.
+ */
+export function SentenceWith({
+  labels,
+  event,
+  place,
+  extras,
+  count,
+}: {
+  readonly labels: AuditLabels;
+  readonly event: AuditEvent;
+  readonly place: string;
+  readonly extras?: SentenceExtras;
+  /** How many identical rows this one stands for (more than one: "(8 lần)" after the sentence). */
+  readonly count?: number;
+}): ReactElement {
+  const pieces = describeEvent(labels, event, extras);
+  const fieldsNote = pieces ? null : changedFields(labels, event);
+  const object = labels.objectLabel(event);
+  const kind =
+    event.objectType && event.objectType !== 'route'
+      ? labels.objectType(event.objectType)
+      : '';
+  const verb = lowerFirst(labels.action(event.action));
+  return (
+    <span className='flex min-w-0 flex-col gap-0.5 py-1 whitespace-normal'>
+      <span className='break-words'>
+        <span className='font-medium'>{labels.actor(event)}</span>{' '}
+        {pieces ? (
+          pieces.map((piece, index) =>
+            typeof piece === 'string' ? (
+              <Fragment key={index}>{piece}</Fragment>
+            ) : (
+              <span key={index} className='font-medium'>
+                {piece.b}
+              </span>
+            ),
+          )
+        ) : (
+          <>
+            {verb === event.action ? (
+              <ActionNameWith labels={labels} code={event.action} />
+            ) : (
+              <span>{verb}</span>
+            )}
+            {object ? (
+              <>
+                {' '}
+                <span className='font-medium'>{object}</span>
+              </>
+            ) : null}
+            {fieldsNote
+              ? ` ${labels.t('soatLam.audit.s.changedFields', { fields: fieldsNote })}`
+              : null}
+          </>
+        )}
+        {count && count > 1 ? (
+          <span className='text-muted-foreground'>
+            {' '}
+            {labels.t('soatLam.audit.s.times', { count })}
+          </span>
+        ) : null}
+        {event.result !== 'success' ? (
+          <>
+            {' '}
+            <ResultLabel result={event.result} size='sm' />
+          </>
+        ) : null}
+      </span>
+      <span className='flex flex-wrap gap-x-3 text-xs text-muted-foreground'>
+        {object && kind ? <span>{kind}</span> : null}
+        {place ? <span>{place}</span> : null}
+      </span>
+    </span>
   );
 }
 

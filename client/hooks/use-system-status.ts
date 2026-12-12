@@ -12,8 +12,7 @@ export type SystemCheckKey =
   | 'ram'
   | 'cpu'
   | 'database'
-  | 'errors'
-  | 'uptime';
+  | 'errors';
 
 export interface SystemCheck {
   readonly key: SystemCheckKey;
@@ -42,8 +41,6 @@ export const SYSTEM_RANGES: readonly SystemRange[] = [
   '90d',
 ];
 export type SystemSeriesKey =
-  | 'uptime'
-  | 'uptimeMs'
   | 'disk'
   | 'ram'
   | 'cpu'

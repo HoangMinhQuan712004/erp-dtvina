@@ -979,7 +979,10 @@ function ModulePicker({
             value={query}
             onValueChange={setQuery}
           />
-          <CommandList label={t('listToolbar.add.suggestions')} className='max-h-[min(24rem,60vh)]'>
+          <CommandList
+            label={t('listToolbar.add.suggestions')}
+            className='max-h-[min(24rem,60vh)]'
+          >
             <CommandEmpty>{t('permissionMatrix.filter.noMatch')}</CommandEmpty>
             {model.sections.map((section) => {
               const items = section.modules.filter((item) =>

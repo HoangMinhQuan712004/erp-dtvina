@@ -697,6 +697,11 @@ test('a sequential group gives the task to one person at a time', async ({
       (item) => item.type === 'A',
     ),
   ).toMatchObject({ stepCount: expected });
+  // The list also says who approves: the titles of the default flow's steps, readable without opening the type.
+  const approvers = (
+    listed.body.data as { type: string; approvers: string[] }[]
+  ).find((item) => item.type === 'A')?.approvers;
+  expect(Array.isArray(approvers)).toBe(true);
   const a = await submitted(as.dat, 'SSEQ');
   expect(await holders(connection, w, a)).toEqual({ p1: 'pending' });
   await approves(as.p1, a);

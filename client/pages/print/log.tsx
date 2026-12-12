@@ -1,11 +1,30 @@
-import { History, Search } from 'lucide-react';
+import {
+  History,
+  PencilIcon,
+  PrinterIcon,
+  Search,
+  StarIcon,
+  Trash2Icon,
+  UploadIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useState, type ReactElement } from 'react';
 
+import { EmptyState } from '#components/empty-state';
+import { IconTile } from '#components/icon-tile';
 import { Loading } from '#components/loading';
+import type { Tone } from '#components/tone';
 import { Button } from '#components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
 import {
   InputGroup,
   InputGroupAddon,
@@ -43,6 +62,16 @@ const ACTION_CHIPS = [
 ] as const;
 
 const PAGE_SIZE = 20;
+
+/** The icon and colour of what was done, so a column of actions reads at a glance. */
+const ACTION_LOOK: Record<string, { icon: LucideIcon; tone: Tone }> = {
+  'print.templateUpload': { icon: UploadIcon, tone: 'blue' },
+  'print.templateUpdate': { icon: PencilIcon, tone: 'amber' },
+  'print.templateRevision': { icon: PencilIcon, tone: 'amber' },
+  'print.templateDelete': { icon: Trash2Icon, tone: 'rose' },
+  'print.templateDefault': { icon: StarIcon, tone: 'violet' },
+  'print.render': { icon: PrinterIcon, tone: 'green' },
+};
 
 export default function PrintLogPage(): ReactElement {
   const { t } = useTranslation();
@@ -84,10 +113,7 @@ export default function PrintLogPage(): ReactElement {
   const rows = events.data?.data ?? [];
   const next = events.data?.meta?.nextCursor ?? undefined;
   return (
-    <SettingsModulePage
-      title={t('chungTu.printTitles.log')}
-      icon={History}
-    >
+    <SettingsModulePage title={t('chungTu.printTitles.log')} icon={History}>
       <div className='mb-3 flex flex-wrap items-center gap-2'>
         <InputGroup className='w-full sm:w-72'>
           <InputGroupAddon>
@@ -100,29 +126,40 @@ export default function PrintLogPage(): ReactElement {
             aria-label={t('print.admin.log.search')}
           />
         </InputGroup>
-        {['', ...ACTION_CHIPS.map((item) => item.key)].map((key) => (
-          <Button
-            key={key || 'all'}
-            type='button'
-            size='sm'
-            variant={chip === key ? 'default' : 'outline'}
-            aria-pressed={chip === key}
-            className='pointer-coarse:min-h-11'
-            onClick={() => {
-              setChip(key);
-              setCursors(['']);
-            }}
+        <Select
+          items={['', ...ACTION_CHIPS.map((item) => item.key)].map((key) => ({
+            value: key || 'all',
+            label: t(`print.admin.log.chips.${key || 'all'}`),
+          }))}
+          value={chip || 'all'}
+          onValueChange={(next) => {
+            setChip(next === 'all' ? '' : String(next));
+            setCursors(['']);
+          }}
+        >
+          <SelectTrigger
+            className='w-48'
+            aria-label={t('print.admin.log.action')}
           >
-            {t(`print.admin.log.chips.${key || 'all'}`)}
-          </Button>
-        ))}
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {['', ...ACTION_CHIPS.map((item) => item.key)].map((key) => (
+              <SelectItem key={key || 'all'} value={key || 'all'}>
+                {t(`print.admin.log.chips.${key || 'all'}`)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
       <SettingsError error={events.error} retry={() => void events.refetch()} />
       {events.isPending ? <Loading /> : null}
       {events.data && rows.length === 0 ? (
-        <p className='text-muted-foreground text-sm'>
-          {t('print.admin.log.empty')}
-        </p>
+        <EmptyState
+          icon={History}
+          tone='slate'
+          title={t('print.admin.log.empty')}
+        />
       ) : null}
       {rows.length ? (
         <div className='border-border overflow-x-auto rounded-lg border'>
@@ -142,7 +179,18 @@ export default function PrintLogPage(): ReactElement {
                     {labels.time(event.occurredAt)}
                   </TableCell>
                   <TableCell>{labels.actor(event)}</TableCell>
-                  <TableCell>{labels.action(event.action)}</TableCell>
+                  <TableCell>
+                    <span className='flex items-center gap-2'>
+                      {ACTION_LOOK[event.action] ? (
+                        <IconTile
+                          icon={ACTION_LOOK[event.action].icon}
+                          tone={ACTION_LOOK[event.action].tone}
+                          size={24}
+                        />
+                      ) : null}
+                      {labels.action(event.action)}
+                    </span>
+                  </TableCell>
                   <TableCell>{event.objectLabel ?? ''}</TableCell>
                 </TableRow>
               ))}

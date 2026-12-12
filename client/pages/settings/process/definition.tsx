@@ -1,18 +1,18 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import type { LifecycleDescription } from '@nocobase/lifecycle';
-import { SlidersHorizontal } from 'lucide-react';
-import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
+import { BookCheck, Network, SlidersHorizontal } from 'lucide-react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import {
   Link,
   Outlet,
   useNavigate,
+  useOutletContext,
   useParams,
   useResolvedPath,
 } from 'react-router';
-import { usePageBreadcrumb, useToaster } from '@nocobase/app-client';
+import { useApiClient, usePageBreadcrumb, useToaster } from '@nocobase/app-client';
 
 import { refusalOf } from '#components/approval/model';
-import { LifecycleDiagram } from '#components/lifecycle-diagram';
+import { IconTile } from '#components/icon-tile';
 import { Button } from '#components/ui/button';
 import { Label } from '#components/ui/label';
 import { Skeleton } from '#components/ui/skeleton';
@@ -21,15 +21,21 @@ import { useListData } from '#hooks/use-list-data';
 
 import { ConfirmAction, SettingsError } from '../shared.js';
 import {
-  STATE_KIND,
   typePath,
   useProcessCan,
   useProcessType,
   type ProcessTypeDetail,
 } from './data.js';
+import type { TypesOutlet } from './definitions.js';
 import { FlowsPanel } from './flows-panel.js';
 import { useFlowPatch } from './flow-patch.js';
-import type { FlowField, FlowListItem } from './flow-model.js';
+import {
+  newGroup,
+  newLevel,
+  toDefinition,
+  type FlowField,
+  type FlowListItem,
+} from './flow-model.js';
 import { WorkSteps } from './work-steps.js';
 
 /** What the drawers over a type's page read from it. */
@@ -43,8 +49,9 @@ export interface DefinitionOutlet {
 
 /**
  * The page of one document type in System settings › Quy trình duyệt, the right column of the list of types
- * (docs/design/lam-lai-5-module.md, "Quy trình duyệt"): the type's name with its "Cần duyệt" switch and its Tham số
- * button, the flows as rows of steps, the state diagram, what is waiting and the follow-up actions. No block icons, no
+ * (docs/design/lam-lai-5-module.md; docs/design/vong-2-danh-so-quy-trinh.md): the type's name with its "Cần duyệt"
+ * switch, "Sơ đồ" (a drawer, shown only while approval is on) and "Tham số". With approval off the page is one line
+ * ("Ghi sổ ngay khi lưu"); with it on, the flows as rows of steps, what is waiting and the follow-up actions. No block icons, no
  * "Quy trình phiên bản 1" (the version is in the flow's history), no sentence under a heading. Under 768 px it is its own
  * screen with a way back to the list.
  */
@@ -53,6 +60,7 @@ export default function ProcessDefinitionPage(): ReactElement {
   const { type = '' } = useParams();
   const navigate = useNavigate();
   const toaster = useToaster();
+  const api = useApiClient();
   const self = useResolvedPath('.').pathname;
   const detail = useProcessType(type);
   const flowsData = useListData<{ data: readonly FlowListItem[] }>(
@@ -77,9 +85,11 @@ export default function ProcessDefinitionPage(): ReactElement {
   const [turningOff, setTurningOff] = useState(false);
   const [offError, setOffError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const around = useOutletContext<TypesOutlet | undefined>();
   const reload = () => {
     detail.reload();
     flowsData.reload();
+    around?.reloadTypes();
   };
   const title = data
     ? t(data.title, { defaultValue: data.type })
@@ -121,6 +131,50 @@ export default function ProcessDefinitionPage(): ReactElement {
     }
   }
 
+  /**
+   * Turning approval on for the first time: the machine writes the first step ("Trưởng đơn vị của người lập", the
+   * drawer's own default) and opens it, so the person only has to change who approves
+   * (docs/design/vong-2-danh-so-quy-trinh.md). A type that already has steps just turns them back on from the drawer.
+   */
+  async function turnOn(): Promise<void> {
+    setBusy(true);
+    try {
+      let flow: FlowListItem | undefined = flows.find((item) => item.isDefault);
+      if (!flow) {
+        const created = await api.request<{ data: { id: string } }>({
+          path: `approvals/types/${encodeURIComponent(type)}/defaultFlow`,
+          method: 'POST',
+        });
+        flow = (
+          await api.request<{ data: FlowListItem }>({
+            path: `approvals/flows/${encodeURIComponent(created.data.id)}`,
+          })
+        ).data;
+      }
+      if (!flow) return;
+      if (flow.definition.levels.length === 0) {
+        const level = newLevel(0, t('quyTrinh5.approver.head1'));
+        await patch(flow, {
+          title: flow.title,
+          definition: toDefinition({
+            conditions: flow.definition.conditions,
+            levels: [{ ...level, groups: [newGroup()] }],
+          }),
+        });
+      }
+      reload();
+      void navigate(`steps/${encodeURIComponent(flow.id)}/0`);
+    } catch (error) {
+      toaster.show({
+        type: 'error',
+        title: t(refusalOf(error).key ?? 'quyTrinh6.turnOnFailed'),
+      });
+      reload();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   let body: ReactNode;
   if (detail.error && !data)
     body = <SettingsError error={detail.error} retry={detail.reload} />;
@@ -134,33 +188,30 @@ export default function ProcessDefinitionPage(): ReactElement {
   else
     body = (
       <div className='grid gap-4'>
-        <Block>
-          <FlowsPanel
-            typeKey={data.type}
-            endLabel={t(
+        {needsApproval ? (
+          <Block>
+            <FlowsPanel
+              typeKey={data.type}
+              endLabel={t(
+                data.subsystem === 'accounting'
+                  ? 'quyTrinh5.chain.endPosted'
+                  : 'quyTrinh5.chain.endApproved',
+              )}
+              flows={ordered}
+              fields={fieldsData.data?.data ?? []}
+              reload={reload}
+            />
+          </Block>
+        ) : (
+          <p className='flex min-h-11 items-center gap-2 rounded-lg border bg-card px-4 text-sm'>
+            <IconTile icon={BookCheck} tone='green' size={24} />
+            {t(
               data.subsystem === 'accounting'
-                ? 'quyTrinh5.chain.endPosted'
-                : 'quyTrinh5.chain.endApproved',
+                ? 'quyTrinh6.offPosted'
+                : 'quyTrinh6.offApproved',
             )}
-            flows={ordered}
-            fields={fieldsData.data?.data ?? []}
-            reload={reload}
-          />
-        </Block>
-        <Block title={t('quyTrinh5.blocks.diagram')}>
-          <Diagram
-            description={data.diagram.description}
-            canConfigure={canEditParameters}
-            onConfigure={(fields) =>
-              void navigate({
-                pathname: 'parameters',
-                search: fields.length
-                  ? `?focus=${encodeURIComponent(fields.join(','))}`
-                  : '',
-              })
-            }
-          />
-        </Block>
+          </p>
+        )}
         <PendingBlock type={data.type} />
         {data.followUps.length ? (
           <Block title={t('process.admin.definition.followUps')}>
@@ -201,38 +252,50 @@ export default function ProcessDefinitionPage(): ReactElement {
   return (
     <div className='grid min-w-0 gap-4'>
       <header className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2'>
-        <h2 className='min-w-0 flex-1 text-lg font-semibold break-words'>
+        <h2 className='min-w-0 flex-1 basis-48 text-lg font-semibold break-words'>
           {title}
         </h2>
-        {data && data.parameters.length > 0 && canEditParameters ? (
-          <Button
-            variant='outline'
-            className='pointer-coarse:min-h-11'
-            nativeButton={false}
-            render={<Link to='parameters' />}
-          >
-            <SlidersHorizontal aria-hidden />
-            {t('quyTrinh5.parameters')}
-          </Button>
-        ) : null}
-        {data && flowsData.data && canFlows ? (
-          <div className='flex min-h-9 items-center gap-2 pointer-coarse:min-h-11'>
-            <Switch
-              id='process-needs-approval'
-              checked={needsApproval}
-              onCheckedChange={(checked) => {
-                if (checked) void navigate('steps/new?flow=default&at=0');
-                else {
-                  setOffError(null);
-                  setTurningOff(true);
-                }
-              }}
-            />
-            <Label htmlFor='process-needs-approval'>
-              {t('quyTrinh5.needsApproval')}
-            </Label>
-          </div>
-        ) : null}
+        <div className='flex min-w-0 flex-wrap items-center justify-end gap-2'>
+          {data && needsApproval ? (
+            <Button
+              variant='outline'
+              nativeButton={false}
+              render={<Link to='diagram' />}
+            >
+              <Network aria-hidden />
+              {t('quyTrinh6.diagramButton')}
+            </Button>
+          ) : null}
+          {data && data.parameters.length > 0 && canEditParameters ? (
+            <Button
+              variant='outline'
+              nativeButton={false}
+              render={<Link to='parameters' />}
+            >
+              <SlidersHorizontal aria-hidden />
+              {t('quyTrinh5.parameters')}
+            </Button>
+          ) : null}
+          {data && flowsData.data && canFlows ? (
+            <div className='flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap pointer-coarse:min-h-11'>
+              <Switch
+                id='process-needs-approval'
+                checked={needsApproval}
+                disabled={busy}
+                onCheckedChange={(checked) => {
+                  if (checked) void turnOn();
+                  else {
+                    setOffError(null);
+                    setTurningOff(true);
+                  }
+                }}
+              />
+              <Label htmlFor='process-needs-approval'>
+                {t('quyTrinh5.needsApproval')}
+              </Label>
+            </div>
+          ) : null}
+        </div>
       </header>
       {body}
       {data ? (
@@ -276,70 +339,6 @@ function Block({
       ) : null}
       {children}
     </section>
-  );
-}
-
-function Diagram({
-  description,
-  canConfigure,
-  onConfigure,
-}: {
-  readonly description: LifecycleDescription;
-  readonly canConfigure: boolean;
-  readonly onConfigure: (fields: readonly string[]) => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const configuration = useMemo(
-    () =>
-      canConfigure && description.parameterConfiguration?.groups.length
-        ? {
-            label: (target: { readonly kind: string; readonly name: string }) =>
-              t('process.admin.definition.configure', {
-                name:
-                  target.kind === 'state'
-                    ? t(
-                        description.stateInfo.find(
-                          (state) => state.name === target.name,
-                        )?.title ?? target.name,
-                      )
-                    : t(
-                        description.transitions.find(
-                          (item) => item.name === target.name,
-                        )?.title ?? target.name,
-                      ),
-              }),
-            canConfigure: () => true,
-            onConfigure: (selection: {
-              readonly groups: readonly {
-                readonly fields: Readonly<Record<string, unknown>>;
-              }[];
-            }) =>
-              onConfigure(
-                selection.groups.flatMap((group) => Object.keys(group.fields)),
-              ),
-          }
-        : undefined,
-    [canConfigure, description, onConfigure, t],
-  );
-  return (
-    // The diagram sizes itself to show every step at the available width (autoHeight); a fixed box cut its bottom off.
-    // Left to right was tried: five states and their return wires shrink to a third of their size, unreadable. A
-    // column centred in the card keeps the text at full size.
-    <div className='mx-auto w-full max-w-lg min-w-0'>
-      <LifecycleDiagram
-        // Text never shrinks below its normal size: on a narrow screen the drawing is wider than its frame and is panned.
-        initialMinZoom={1}
-        description={description}
-        presentation='process'
-        ariaLabel={t('process.admin.definition.diagram')}
-        stateKind={(state) => STATE_KIND[state.name] ?? 'work'}
-        stateLabel={(state) => t(state.title, { defaultValue: state.name })}
-        transitionLabel={(transition) =>
-          t(transition.title, { defaultValue: transition.name })
-        }
-        configuration={configuration}
-      />
-    </div>
   );
 }
 

@@ -1,9 +1,10 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ReactElement, ReactNode } from 'react';
+import type { ComponentType, ReactElement, ReactNode } from 'react';
 
 import { CellStack } from '#components/data-table';
 import { IconTile } from '#components/icon-tile';
 import { StatusBadge } from '#components/status-badge';
+import type { Tone } from '#components/tone';
 import { Skeleton } from '#components/ui/skeleton';
 import { cn } from 'cn';
 
@@ -19,7 +20,11 @@ export function Section({
   actions,
   children,
   testId,
+  icon,
+  tone = 'slate',
 }: {
+  readonly icon?: ComponentType<{ readonly className?: string }>;
+  readonly tone?: Tone;
   readonly title?: ReactNode;
   readonly hint?: ReactNode;
   readonly actions?: ReactNode;
@@ -29,13 +34,16 @@ export function Section({
   return (
     <section className='flex flex-col gap-3' data-testid={testId}>
       {title || actions ? (
-        <div className='flex flex-wrap items-end justify-end gap-x-4 gap-y-2'>
+        <div className='flex flex-wrap items-center justify-end gap-x-4 gap-y-2'>
           {title ? (
-            <div className='min-w-0 flex-1'>
-              <h2 className='text-base font-semibold'>{title}</h2>
-              {hint ? (
-                <p className='text-sm text-muted-foreground'>{hint}</p>
-              ) : null}
+            <div className='flex min-w-0 flex-1 items-center gap-2.5'>
+              {icon ? <IconTile icon={icon} tone={tone} size={32} /> : null}
+              <div className='min-w-0'>
+                <h2 className='text-base font-semibold'>{title}</h2>
+                {hint ? (
+                  <p className='text-sm text-muted-foreground'>{hint}</p>
+                ) : null}
+              </div>
             </div>
           ) : null}
           {actions ? (
@@ -107,22 +115,38 @@ export function TableSkeleton({
   );
 }
 
-/** One quiet sentence where a table would be, when there is nothing to list yet. */
+/** What stands where a table would be, when there is nothing to list yet: an icon tile, one line, the action. */
 export function PlainEmpty({
   title,
   children,
   className,
+  icon,
+  tone = 'slate',
+  action,
 }: {
   readonly title: ReactNode;
   readonly children?: ReactNode;
   readonly className?: string;
+  readonly icon?: ComponentType<{ readonly className?: string }>;
+  readonly tone?: Tone;
+  readonly action?: ReactNode;
 }): ReactElement {
   return (
-    <div className={cn('rounded-lg border px-4 py-5 text-sm', className)}>
-      <p className='font-medium'>{title}</p>
-      {children ? (
-        <div className='mt-1 text-muted-foreground'>{children}</div>
-      ) : null}
+    <div
+      data-slot='ai-empty'
+      className={cn(
+        'flex flex-wrap items-center gap-3 rounded-lg border px-4 py-4 text-sm',
+        className,
+      )}
+    >
+      {icon ? <IconTile icon={icon} tone={tone} size={40} /> : null}
+      <div className='min-w-0 flex-1'>
+        <p className='font-medium'>{title}</p>
+        {children ? (
+          <div className='mt-1 text-muted-foreground'>{children}</div>
+        ) : null}
+      </div>
+      {action ? <div className='shrink-0'>{action}</div> : null}
     </div>
   );
 }

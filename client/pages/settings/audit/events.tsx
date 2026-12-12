@@ -11,8 +11,19 @@ import {
   useApiClient,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { HistoryIcon, XIcon } from 'lucide-react';
-import { useCallback, useEffect, useMemo, type ReactElement } from 'react';
+import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+  HistoryIcon,
+  XIcon,
+} from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactElement,
+} from 'react';
 import { Link, Outlet } from 'react-router';
 
 import {
@@ -26,11 +37,13 @@ import {
   type FilterOptionSource,
 } from '#components/data-table';
 import { EmptyState } from '#components/empty-state';
+import { SegmentedFilter } from '#components/list-detail';
 import { RecordLink } from '#components/record-link';
 import { ToneChipList } from '#components/tone-chip';
 import type { Tone } from '#components/tone';
 import { Button } from '#components/ui/button';
 import { useKeptCount, useShownCount } from '#hooks/use-kept-count';
+import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
 import { usePageNavigate } from '#hooks/use-page-navigate';
 import { usePageSearch } from '#hooks/use-page-search';
@@ -42,14 +55,21 @@ import { cn } from 'cn';
 
 import { useSettingsData } from '../hooks.js';
 import { SettingsModulePage } from '../settings-module-page.js';
+import {
+  paths as notificationPaths,
+  textOf,
+  type Scenario,
+} from '../notifications/model.js';
 import { SettingsError } from '../shared.js';
+import { groupRows, type GroupInfo } from './grouping.js';
 import { useActorHref, useAuditLabels, useUnitTone } from './labels.js';
+import { describeEvent, pieceText, type SentenceExtras } from './sentence.js';
 import {
   ActionMark,
-  ActionName,
   ActorMark,
   ActionNameWith,
   ObjectNameWith,
+  SentenceWith,
   ResultLabel,
   Stacked,
 } from './parts.js';
@@ -350,7 +370,20 @@ export default function AuditEventsPage(): ReactElement {
   const conditionQuery = auditConditionQuery(
     toServerConditions(filter.conditions, fields),
   );
-  const eventsParams = eventsQuery(state, conditionQuery, filter.q);
+  // "Thay đổi" (the default) leaves out successful sign-ins and sign-outs; any search, filter or link, or "Tất cả", shows
+  // every row, so a person who looks for a sign-in finds it (docs/design/soat-phien-truoc-lam.md, Nhật ký).
+  const showAll = params.get('view') === 'all';
+  const narrowed =
+    Boolean(filter.q) ||
+    filter.conditions.length > 0 ||
+    Object.keys(state.links).length > 0;
+  const hideRoutine = !showAll && !narrowed;
+  const eventsParams = eventsQuery(
+    state,
+    conditionQuery,
+    filter.q,
+    hideRoutine,
+  );
   // The server counts on a request without a cursor (the first page); a later page asks only when no total is kept for
   // this filter and sort (perf-database.md 6), such as a link opened on page 3.
   const countKey = new URLSearchParams(eventsParams);
@@ -544,6 +577,49 @@ export default function AuditEventsPage(): ReactElement {
     [labels, modules],
   );
   const scopedToModule = Boolean(state.scope.module);
+  // The names of notification types are read only when a row on the page switched one; a viewer who may not read them
+  // gets the id in the sentence instead (an unauthorised answer is just no data).
+  const needScenarios = rows.some(
+    (row) => row.action === 'notification.scenarioSwitch',
+  );
+  const scenarioList = useListData<{ data: readonly Scenario[] }>(
+    notificationPaths.scenarios,
+    { active: needScenarios, keepPreviousData: true },
+  );
+  const extras = useMemo<SentenceExtras>(() => {
+    const names = new Map(
+      (scenarioList.data?.data ?? []).map((scenario) => [
+        scenario.id,
+        textOf(t, scenario.name),
+      ]),
+    );
+    return { scenarioName: (id) => names.get(id) ?? null };
+  }, [scenarioList.data, t]);
+  // Identical rows in a row are one line; the open ones show every row (grouping.ts).
+  const [openRuns, setOpenRuns] = useState<ReadonlySet<string>>(new Set());
+  const toggleRun = useCallback(
+    (id: string) =>
+      setOpenRuns((current) => {
+        const next = new Set(current);
+        if (!next.delete(id)) next.add(id);
+        return next;
+      }),
+    [],
+  );
+  const groupable = !state.sort || state.sort.id === 'time';
+  const grouped = useMemo(
+    () =>
+      groupable
+        ? groupRows(
+            rows,
+            (event) =>
+              pieceText(describeEvent(labels, event, extras) ?? []) ||
+              `${labels.action(event.action)} ${labels.objectLabel(event) ?? ''}`,
+            openRuns,
+          )
+        : { shown: rows, info: new Map<string, GroupInfo>() },
+    [groupable, rows, labels, extras, openRuns],
+  );
   // The unit column only where a row on this page has a unit: an empty column took ~100px that the person's name
   // needed on tablets (owner review 2026-11-21).
   const hasUnits = rows.some(
@@ -552,25 +628,68 @@ export default function AuditEventsPage(): ReactElement {
   const columns = useMemo<ColumnDef<AuditEvent>[]>(() => {
     const list: ColumnDef<AuditEvent>[] = [
       {
-        id: 'time',
-        accessorFn: (row) => row.occurredAt,
-        header: t('audit.columns.time'),
+        // The row as a sentence ("Super Admin xoá mẫu in Mẫu thử vòng 2"): the task is to read what happened, so the person,
+        // the verb and the object are one line and the old per-field columns are on demand in the column settings (still
+        // sortable and filterable). Sorting is by time (the last column) and by those columns.
+        id: 'sentence',
+        header: t('soatLam.audit.what'),
         enableHiding: false,
-        // A log row has no name: the time stays in the ordinary weight (audit.md, "Bảng").
-        meta: { plain: true, label: t('audit.columns.time') },
-        // The time of day first, the date under it: rows of one day read down the clock (audit.md, "Bảng").
+        enableSorting: false,
+        meta: {
+          plain: true,
+          label: t('soatLam.audit.what'),
+          minWidth: 360,
+          fitWidth: 520,
+        },
         cell: ({ row }) => {
-          const parts = labels.timeParts(row.original.occurredAt);
+          const run = grouped.info.get(row.original.id);
           return (
-            <time
-              dateTime={row.original.occurredAt}
-              className='flex flex-col whitespace-nowrap tabular-nums'
+            <span
+              className={cn(
+                'flex min-w-0 items-start gap-2',
+                run && !run.head && 'pl-8',
+              )}
             >
-              <span className='font-medium'>{parts.clock}</span>
-              <span className='text-xs text-muted-foreground'>
-                {parts.date}
-              </span>
-            </time>
+              <ActionMark event={row.original} />
+              <SentenceWith
+                labels={labels}
+                event={row.original}
+                extras={extras}
+                count={
+                  grouped.info.get(row.original.id)?.head
+                    ? grouped.info.get(row.original.id)?.count
+                    : undefined
+                }
+                place={[
+                  placeOf(row.original).module,
+                  placeOf(row.original).subsystem,
+                ]
+                  .filter(Boolean)
+                  .join(' › ')}
+              />
+              {run?.head ? (
+                <button
+                  type='button'
+                  aria-expanded={openRuns.has(run.headId)}
+                  className='mt-0.5 ml-auto inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground'
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    toggleRun(run.headId);
+                  }}
+                >
+                  {openRuns.has(run.headId) ? (
+                    <ChevronDownIcon className='size-4' />
+                  ) : (
+                    <ChevronRightIcon className='size-4' />
+                  )}
+                  {t(
+                    openRuns.has(run.headId)
+                      ? 'soatLam.audit.s.collapse'
+                      : 'soatLam.audit.s.expand',
+                  )}
+                </button>
+              ) : null}
+            </span>
           );
         },
       },
@@ -578,7 +697,7 @@ export default function AuditEventsPage(): ReactElement {
         id: 'actor',
         accessorFn: (row) => row.actorName,
         header: t('audit.columns.actor'),
-        meta: { label: t('audit.columns.actor') },
+        meta: { label: t('audit.columns.actor'), defaultHidden: true },
         cell: ({ row }) => {
           const href = actorHref(row.original);
           const name = labels.actor(row.original);
@@ -623,7 +742,7 @@ export default function AuditEventsPage(): ReactElement {
         id: 'unit',
         accessorFn: (row) => row.actorUnitName,
         header: t('audit.columns.unit'),
-        meta: { label: t('audit.columns.unit') },
+        meta: { label: t('audit.columns.unit'), defaultHidden: true },
         cell: ({ row }) => (
           <ActorUnits event={row.original} unitTone={unitTone} />
         ),
@@ -633,7 +752,7 @@ export default function AuditEventsPage(): ReactElement {
         id: 'module',
         accessorFn: (row) => row.module,
         header: t('audit.columns.module'),
-        meta: { label: t('audit.columns.module') },
+        meta: { label: t('audit.columns.module'), defaultHidden: true },
         cell: ({ row }) => {
           const place = placeOf(row.original);
           if (!place.module && !place.subsystem) return null;
@@ -657,7 +776,7 @@ export default function AuditEventsPage(): ReactElement {
         id: 'action',
         accessorFn: (row) => row.action,
         header: t('audit.columns.action'),
-        meta: { label: t('audit.columns.action') },
+        meta: { label: t('audit.columns.action'), defaultHidden: true },
         cell: ({ row }) => (
           <span className='flex min-w-0 items-start gap-2'>
             <ActionMark event={row.original} />
@@ -665,6 +784,9 @@ export default function AuditEventsPage(): ReactElement {
             <span className='min-w-32 font-medium whitespace-normal'>
               <ActionNameWith labels={labels} code={row.original.action} />
             </span>
+            {row.original.result !== 'success' ? (
+              <ResultLabel result={row.original.result} />
+            ) : null}
           </span>
         ),
       },
@@ -672,7 +794,7 @@ export default function AuditEventsPage(): ReactElement {
         id: 'object',
         accessorFn: (row) => row.objectLabel,
         header: t('audit.columns.object'),
-        meta: { label: t('audit.columns.object') },
+        meta: { label: t('audit.columns.object'), defaultHidden: true },
         cell: ({ row }) => (
           <ObjectNameWith labels={labels} event={row.original} />
         ),
@@ -681,7 +803,9 @@ export default function AuditEventsPage(): ReactElement {
         id: 'result',
         accessorFn: (row) => row.result,
         header: t('audit.columns.result'),
-        meta: { label: t('audit.columns.result') },
+        // Hidden by default: nearly every row is a success, so the column said the same word down the page. A failure shows
+        // as a red badge beside the action instead; the column stays in the column settings and the filter.
+        meta: { label: t('audit.columns.result'), defaultHidden: true },
         cell: ({ row }) => <ResultLabel result={row.original.result} />,
       },
       {
@@ -689,7 +813,13 @@ export default function AuditEventsPage(): ReactElement {
         accessorFn: (row) => row.ip,
         header: t('audit.columns.ip'),
         // The address keeps its whole width (min-w-24 plus the cell's padding): never squeezed under it.
-        meta: { label: t('audit.columns.ip'), minWidth: 120, fitWidth: 130 },
+        // The address is in the row's detail; the column was cut to "127.0" beside the others. Shown on demand.
+        meta: {
+          label: t('audit.columns.ip'),
+          minWidth: 140,
+          fitWidth: 150,
+          defaultHidden: true,
+        },
         cell: ({ row }) => (
           // An IPv4 address keeps its whole width when the browser first lays the columns out.
           <span className='block min-w-24 font-mono text-xs whitespace-nowrap'>
@@ -725,14 +855,47 @@ export default function AuditEventsPage(): ReactElement {
         cell: ({ row }) => t(`audit.categories.${row.original.category}`),
       },
     );
+    list.push({
+      id: 'time',
+      accessorFn: (row) => row.occurredAt,
+      header: t('audit.columns.time'),
+      enableHiding: false,
+      // A log row has no name: the time stays in the ordinary weight (audit.md, "Bảng").
+      meta: { plain: true, align: 'end', label: t('audit.columns.time') },
+      // The time of day first, the date under it: rows of one day read down the clock (audit.md, "Bảng").
+      cell: ({ row }) => {
+        const parts = labels.timeParts(row.original.occurredAt);
+        return (
+          <time
+            dateTime={row.original.occurredAt}
+            className='flex flex-col items-end whitespace-nowrap tabular-nums'
+          >
+            <span className='font-medium'>{parts.clock}</span>
+            <span className='text-xs text-muted-foreground'>{parts.date}</span>
+          </time>
+        );
+      },
+    });
     return list;
-  }, [t, labels, actorHref, placeOf, scopedToModule, unitTone, hasUnits]);
+  }, [
+    t,
+    labels,
+    actorHref,
+    placeOf,
+    scopedToModule,
+    unitTone,
+    hasUnits,
+    extras,
+    grouped,
+    openRuns,
+    toggleRun,
+  ]);
   // Phone cards are memoised by this function's reference (perf-client.md C1), so it lists what a card reads.
   const renderCard = useCallback(
     (row: Row<AuditEvent>) => {
       const event = row.original;
       const place = placeOf(event);
-      const detail = labels.actorDetail(event);
+      const run = grouped.info.get(event.id);
       return (
         <Link
           to={{
@@ -741,42 +904,60 @@ export default function AuditEventsPage(): ReactElement {
           }}
           className='flex flex-col gap-1 rounded-lg border border-border bg-card p-3 text-sm'
         >
-          <span className='flex items-start justify-between gap-2'>
-            <span className='flex min-w-0 items-center gap-2 font-medium'>
-              <ActionMark event={event} />
-              <ActionName code={event.action} />
-            </span>
-            {event.result === 'success' ? null : (
-              <ResultLabel result={event.result} size='sm' />
-            )}
+          <span className='flex min-w-0 items-start gap-2'>
+            <ActionMark event={event} />
+            <SentenceWith
+              labels={labels}
+              event={event}
+              extras={extras}
+              count={run?.head ? run.count : undefined}
+              place={
+                scopedToModule
+                  ? ''
+                  : [place.module, place.subsystem].filter(Boolean).join(' › ')
+              }
+            />
           </span>
-          {/* Who, as on the desktop row: the avatar (or the tile of the system or a key), the name and account, then
-                the unit chips. */}
-          <span className='flex min-w-0 items-center gap-2'>
-            <ActorMark event={event} name={labels.actor(event)} size={24} />
-            <Stacked primary={labels.actor(event)} secondary={detail} />
-          </span>
-          <ActorUnits event={event} unitTone={unitTone} />
-          {event.objectType ? (
-            <span className='truncate'>
-              {event.objectLabel ??
-                (event.objectType === 'route'
-                  ? event.objectId
-                  : labels.objectType(event.objectType))}
-            </span>
-          ) : null}
-          {!scopedToModule && place.module ? (
-            <span className='truncate text-xs text-muted-foreground'>
-              {[place.subsystem, place.module].filter(Boolean).join(' › ')}
-            </span>
-          ) : null}
-          <span className='text-xs text-muted-foreground tabular-nums'>
+          <span className='flex items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums'>
             {labels.time(event.occurredAt)}
+            {run?.head ? (
+              <button
+                type='button'
+                aria-expanded={openRuns.has(run.headId)}
+                className='inline-flex min-h-9 items-center gap-1 rounded-md px-2 font-medium hover:bg-muted'
+                onClick={(click) => {
+                  click.preventDefault();
+                  click.stopPropagation();
+                  toggleRun(run.headId);
+                }}
+              >
+                {openRuns.has(run.headId) ? (
+                  <ChevronDownIcon className='size-4' />
+                ) : (
+                  <ChevronRightIcon className='size-4' />
+                )}
+                {t(
+                  openRuns.has(run.headId)
+                    ? 'soatLam.audit.s.collapse'
+                    : 'soatLam.audit.s.expand',
+                )}
+              </button>
+            ) : null}
           </span>
         </Link>
       );
     },
-    [placeOf, labels, unitTone, scopedToModule, pageSearch],
+    [
+      placeOf,
+      labels,
+      scopedToModule,
+      pageSearch,
+      extras,
+      grouped,
+      openRuns,
+      toggleRun,
+      t,
+    ],
   );
 
   const linkChips = AUDIT_LINK_FILTERS.flatMap((key) => {
@@ -794,7 +975,7 @@ export default function AuditEventsPage(): ReactElement {
               name:
                 (first?.objectType === value &&
                   first.objectId === state.links.objectId &&
-                  first.objectLabel) ||
+                  labels.objectLabel(first)) ||
                 labels.objectType(value),
             });
     return [
@@ -827,17 +1008,14 @@ export default function AuditEventsPage(): ReactElement {
     });
 
   return (
-    <SettingsModulePage
-      title={t('audit.title')}
-      description={t('audit.eventsDescription')}
-    >
+    <SettingsModulePage title={t('audit.title')}>
       {cursorMismatch ? null : (
         <SettingsError error={request.error} retry={request.reload} />
       )}
       <DataTable<AuditEvent>
         tableId='settings.audit.events'
         columns={columns}
-        data={rows}
+        data={grouped.shown}
         getRowId={(row) => row.id}
         manualPagination
         manualSorting
@@ -899,7 +1077,27 @@ export default function AuditEventsPage(): ReactElement {
           onChange: setTableConditions,
           mainGroup: t('audit.filters.group'),
         }}
-        toolbar={() => <>{linkChips}</>}
+        toolbar={() => (
+          <>
+            {narrowed ? null : (
+              <SegmentedFilter<'changes' | 'all'>
+                label={t('soatLam.audit.view')}
+                value={showAll ? 'all' : 'changes'}
+                options={[
+                  { value: 'changes', label: t('soatLam.audit.changes') },
+                  { value: 'all', label: t('soatLam.audit.all') },
+                ]}
+                onChange={(value) =>
+                  update((next) => {
+                    if (value === 'all') next.set('view', 'all');
+                    else next.delete('view');
+                  })
+                }
+              />
+            )}
+            {linkChips}
+          </>
+        )}
         // A phone shows each row as a card that opens the same drawer (mobile.md M3.1).
         renderCard={renderCard}
         onRowClick={(row) => openRow(row.original.id)}

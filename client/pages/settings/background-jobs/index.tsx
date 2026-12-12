@@ -42,7 +42,7 @@ import {
   AlertTitle,
 } from '#components/ui/alert';
 import { Button, buttonVariants } from '#components/ui/button';
-import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
+import { SegmentedButtons } from '#components/segmented-buttons';
 import { cn } from 'cn';
 import {
   Select,
@@ -59,7 +59,7 @@ import { useTableFilterUrlState } from '#hooks/use-table-url-state';
 import { SettingsModulePage } from '../settings-module-page.js';
 import { SettingsError } from '../shared.js';
 import { slug } from '../technical/schedules-model.js';
-import { Verdict } from '../technical/verdict.js';
+import { StatusLine } from '../technical/status-line.js';
 import {
   backendPath,
   durationText,
@@ -130,7 +130,6 @@ export default function BackgroundJobsPage(): ReactElement {
   return (
     <SettingsModulePage
       title={t('backgroundJobs.title')}
-      description={t('backgroundJobs.description')}
       icon={ServerCogIcon}
     >
       <SettingsError error={overview.error} retry={overview.reload} />
@@ -332,7 +331,7 @@ function BackendView({
     <div className='flex flex-col gap-8'>
       <div className='flex flex-col gap-4'>
         {current ? (
-          <JobsVerdict backend={backend.name} queues={queues} />
+          <JobsVerdict queues={queues} />
         ) : null}
         <div className='flex flex-col gap-3'>
           <div className='flex flex-wrap items-center gap-3'>
@@ -374,51 +373,6 @@ function BackendView({
               {t('backgroundJobs.refresh')}
             </Button>
           </div>
-          <section className='space-y-2 rounded-lg border p-3 text-sm'>
-            <h3 className='font-medium text-muted-foreground'>
-              {t('technical.common.technical')}
-            </h3>
-            <FactsRow
-              items={[
-                {
-                  key: 'status',
-                  value: unreachable ? (
-                    <StatusBadge dot={false} tone='danger'>
-                      {t('backgroundJobs.facts.unreachable')}
-                    </StatusBadge>
-                  ) : current ? (
-                    <StatusBadge dot={false} tone='success'>
-                      {t('backgroundJobs.facts.connected')}
-                    </StatusBadge>
-                  ) : (
-                    <StatusBadge dot={false} tone='neutral'>
-                      Redis
-                    </StatusBadge>
-                  ),
-                },
-                {
-                  key: 'server',
-                  label: t('backgroundJobs.facts.server'),
-                  value: backend.target,
-                },
-                {
-                  key: 'namespace',
-                  label: t('backgroundJobs.facts.namespace'),
-                  value: backend.namespace,
-                },
-                {
-                  key: 'concurrency',
-                  label: t('backgroundJobs.facts.concurrency'),
-                  value: backend.concurrency,
-                },
-                {
-                  key: 'attempts',
-                  label: t('backgroundJobs.facts.attempts'),
-                  value: backend.attempts,
-                },
-              ]}
-            />
-          </section>
         </div>
         {overview.defaultAdapter === 'memory' ? (
           <Alert>
@@ -482,10 +436,8 @@ function workerCount(queues: readonly JobsQueue[]): number {
  * when something failed, otherwise good.
  */
 function JobsVerdict({
-  backend,
   queues,
 }: {
-  readonly backend: string;
   readonly queues: readonly JobsQueue[];
 }): ReactElement {
   const { t } = useTranslation();
@@ -494,34 +446,26 @@ function JobsVerdict({
   const first = queues.find((queue) => queue.counts.failed > 0);
   if (!workers)
     return (
-      <Verdict level='down' title={t('technical.jobs.verdict.noWorker')}>
-        {t('technical.jobs.verdict.noWorkerHint')}
-      </Verdict>
+      <StatusLine level='down'>{t('technical.jobs.verdict.noWorker')}</StatusLine>
     );
+  // The queues that failed are listed right under this line, with the way to retry them.
   if (failed > 0 && first)
     return (
-      <Verdict
-        level='warn'
-        title={t('technical.jobs.verdict.failed', { count: failed })}
-        actions={
-          <Link
-            to={failedLink(backend, first)}
-            className={cn(buttonVariants({ variant: 'outline' }))}
-          >
-            {t('technical.jobs.viewAndRetry')}
-          </Link>
-        }
-      >
-        {t('technical.jobs.verdict.failedHint')}
-      </Verdict>
+      <StatusLine level='warn'>
+        {t('technical.jobs.verdict.failed', { count: failed })}
+      </StatusLine>
     );
   return (
-    <Verdict level='ok' title={t('technical.jobs.verdict.ok')}>
-      {t('technical.jobs.verdict.okHint', {
-        queues: queues.length,
-        workers,
-      })}
-    </Verdict>
+    <StatusLine level='ok'>
+      {t('technical.jobs.verdict.ok')}
+      <span className='font-normal text-muted-foreground'>
+        {' '}
+        {t('technical.jobs.verdict.okHint', {
+          queues: queues.length,
+          workers,
+        })}
+      </span>
+    </StatusLine>
   );
 }
 
@@ -586,32 +530,27 @@ function ViewTabs({
     : 'queues';
   return (
     <div className='flex flex-col gap-4'>
-      <Tabs
+      <SegmentedButtons
         value={view}
-        onValueChange={(next) =>
+        ariaLabel={t('backgroundJobs.title')}
+        className='self-start'
+        onChange={(next) =>
           setSearch(
             (current) => {
               const params = new URLSearchParams(current);
               if (next === 'queues') params.delete('view');
-              else params.set('view', String(next));
+              else params.set('view', next);
               return params;
             },
             { replace: true },
           )
         }
-      >
-        <TabsList variant='line'>
-          <TabsTrigger value='queues'>
-            {t('technical.jobs.tabQueues')}
-          </TabsTrigger>
-          <TabsTrigger value='schedules'>
-            {t('technical.jobs.tabSchedules')}
-          </TabsTrigger>
-          <TabsTrigger value='workers'>
-            {t('technical.jobs.tabWorkers')}
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
+        options={[
+          { value: 'queues', label: t('technical.jobs.tabQueues') },
+          { value: 'schedules', label: t('technical.jobs.tabSchedules') },
+          { value: 'workers', label: t('technical.jobs.tabWorkers') },
+        ]}
+      />
       {view === 'queues' ? queues : view === 'schedules' ? schedules : workers}
     </div>
   );
@@ -728,11 +667,14 @@ function QueuesSection({
       ),
     [queues, conditions, fields],
   );
-  const kindChip = (queue: JobsQueue) => (
-    <ToneChip tone={KIND_TONES[queue.kind]}>
-      {t(`technical.jobs.kinds.${queue.kind}`)}
-    </ToneChip>
-  );
+  // The same chip on every row is noise: the kind is said only while the queues are not all of one kind.
+  const mixedKinds = new Set(queues.map((queue) => queue.kind)).size > 1;
+  const kindChip = (queue: JobsQueue) =>
+    mixedKinds ? (
+      <ToneChip tone={KIND_TONES[queue.kind]}>
+        {t(`technical.jobs.kinds.${queue.kind}`)}
+      </ToneChip>
+    ) : null;
   const actions = (queue: JobsQueue) => (
     <RowActions
       label={t('backgroundJobs.queues.actions', { name: queue.scope })}

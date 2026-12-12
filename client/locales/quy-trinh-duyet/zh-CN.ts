@@ -61,7 +61,7 @@ export const quyTrinh5 = {
     removed: '已删除审批步骤。',
     when: '审批条件',
     always: '始终',
-    whenCondition: '当…',
+    whenCondition: '当',
     needs: '需要',
     onePerson: '一人',
     everyone: '全部',
@@ -91,10 +91,10 @@ export const quyTrinh5 = {
     up1: '上一级单位的负责人',
     up2: '上两级单位的负责人',
     deputy: '制单人所在单位的副职',
-    role: '担任某角色的人…',
-    user: '指定的人…',
-    field: '单据某个字段中的人…',
-    other: '其他…',
+    role: '担任某角色的人',
+    user: '指定的人',
+    field: '单据某个字段中的人',
+    other: '其他',
   },
   case: {
     editTitle: '编辑情形',
@@ -170,4 +170,13 @@ export const conditionEditor = {
   typeValue: '输入后按回车',
   amountPlaceholder: '如 500m',
   pickPeople: '选择人员',
+};
+
+/** 审批流程第二轮的文字 (docs/design/vong-2-danh-so-quy-trinh.md)。 */
+export const quyTrinh6 = {
+  diagramButton: '流程图',
+  offPosted: '保存后立即过账',
+  offApproved: '提交后立即批准',
+  filter: { all: '全部', active: '需要审批', label: '筛选单据类型' },
+  turnOnFailed: '无法开启审批，请重试。',
 };

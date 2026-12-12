@@ -40,6 +40,8 @@ export interface ProcessTypeSummary {
   readonly flowCount?: number;
   /** Approval steps the type's active flows hold in all; 0 means documents are approved at once. */
   readonly stepCount?: number;
+  /** The titles of the default flow's steps, in order: who approves, readable in the list. */
+  readonly approvers?: readonly string[];
   readonly waitingCount?: number;
 }
 

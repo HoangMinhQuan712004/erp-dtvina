@@ -143,6 +143,7 @@ export class MentionNotifier {
           this.deps.settings?.(),
           MENTION_SCENARIO,
           MENTION_CHANNELS,
+          notice.userId,
         );
         if (inbox && open.inbox)
           messages[inbox] = {

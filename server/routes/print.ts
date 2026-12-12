@@ -768,6 +768,35 @@ export const printRoutes: AppApiRouteContribution<Application> =
       },
     );
 
+    router.get(
+      '/print/templates/:id/thumbnail',
+      describeRoute({
+        tags,
+        summary: 'First page of the template as a picture',
+        description:
+          'A PNG of the first page, the file filled with sample data, made once per revision and kept. Needs `erp.print` `manage`.',
+        operationId: 'getPrintTemplateThumbnail',
+        responses: {
+          '200': { description: 'The picture (image/png).' },
+          ...errors,
+        },
+      }),
+      apiValidator('param', Id),
+      async (context) => {
+        const { id: templateId } = context.req.valid('param');
+        const png = await printTranslate(() =>
+          print().thumbnail(actor(context), templateId),
+        );
+        return new Response(png as Uint8Array<ArrayBuffer>, {
+          headers: {
+            'content-type': 'image/png',
+            // A revision never changes its picture; the address carries the revision (`?v=`), so it can be kept.
+            'cache-control': 'private, max-age=86400',
+          },
+        });
+      },
+    );
+
     router.post(
       '/print/documents/:type',
       describeRoute({

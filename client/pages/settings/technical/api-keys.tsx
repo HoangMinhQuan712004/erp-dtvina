@@ -2,7 +2,14 @@ import { copyText, useApiClient, useToaster } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { CopyIcon, KeyRoundIcon, PlusIcon } from 'lucide-react';
+import {
+  CopyIcon,
+  KeyRoundIcon,
+  PlusIcon,
+  ShieldCheckIcon,
+  UserRoundIcon,
+  UsersRoundIcon,
+} from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -29,7 +36,8 @@ import {
   type KeyStatus,
   type SystemKey,
 } from './api-keys-model.js';
-import { Verdict, type VerdictLevel } from './verdict.js';
+import { StatusLine } from './status-line.js';
+import type { VerdictLevel } from './verdict.js';
 
 const TONES: Readonly<
   Record<KeyStatus, 'success' | 'warning' | 'danger' | 'neutral'>
@@ -63,11 +71,21 @@ export default function ApiKeysListPage(): ReactElement {
   const keys = useMemo(() => read.data?.data ?? [], [read.data]);
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return needle
+    const found = needle
       ? keys.filter((key) =>
           `${key.name} ${key.owner?.name ?? ''}`.toLowerCase().includes(needle),
         )
       : keys;
+    // What an administrator opens this for: the keys that need a look come first (expired, about to expire, able to do
+    // nothing, not used for a month), the rest keep the server's order.
+    const rank = new Map(
+      findings(found).map(({ key }, index) => [key.identityId, index]),
+    );
+    return [...found].sort(
+      (a, b) =>
+        (rank.get(a.identityId) ?? 1e9) -
+        (rank.get(b.identityId) ?? 1e9),
+    );
   }, [keys, query]);
   const selected = keys.find((key) => key.identityId === params.get('key'));
   const close = () =>
@@ -138,9 +156,7 @@ export default function ApiKeysListPage(): ReactElement {
   return (
     <SettingsModulePage
       title={t('technical.keys.title')}
-      description={t('technical.keys.description')}
       icon={KeyRoundIcon}
-      layout='form'
       ownPage
       primaryAction={
         manage
@@ -157,18 +173,21 @@ export default function ApiKeysListPage(): ReactElement {
             to='members'
             className={cn(buttonVariants({ variant: 'outline' }))}
           >
+            <UsersRoundIcon aria-hidden />
             {t('technical.keys.members')}
           </Link>
           <Link
             to='rules'
             className={cn(buttonVariants({ variant: 'outline' }))}
           >
+            <ShieldCheckIcon aria-hidden />
             {t('technical.keys.rules')}
           </Link>
           <Link
             to='/me/api-keys'
             className={cn(buttonVariants({ variant: 'outline' }))}
           >
+            <UserRoundIcon aria-hidden />
             {t('technical.keys.mine')}
           </Link>
         </span>
@@ -201,7 +220,6 @@ export default function ApiKeysListPage(): ReactElement {
                 icon={KeyRoundIcon}
                 tone='amber'
                 title={t('technical.keys.emptyTitle')}
-                description={t('technical.keys.emptyDescription')}
               />
             }
             renderCard={(row) => (
@@ -239,12 +257,16 @@ function KeysVerdict({
       ? 'down'
       : 'warn';
   return (
-    <Verdict
+    <StatusLine
       level={level}
-      title={
-        first
-          ? t('technical.keys.verdict.look', { count: problems.length })
-          : t('technical.keys.verdict.ok', { count: active })
+      detail={
+        first ? (
+          <p className='text-sm font-normal text-muted-foreground'>
+            {t(`technical.keys.problem.${first.problem}`, {
+              name: first.key.name,
+            })}
+          </p>
+        ) : null
       }
       actions={
         first ? (
@@ -259,11 +281,9 @@ function KeysVerdict({
       }
     >
       {first
-        ? t(`technical.keys.problem.${first.problem}`, {
-            name: first.key.name,
-          })
-        : t('technical.keys.verdict.okHint')}
-    </Verdict>
+        ? t('technical.keys.verdict.look', { count: problems.length })
+        : t('technical.keys.verdict.ok', { count: active })}
+    </StatusLine>
   );
 }
 
@@ -390,19 +410,61 @@ function KeySheet({
         onClose={close}
         title={keyRow?.name ?? ''}
         badge={keyRow ? <KeyBadge keyRow={keyRow} /> : null}
-        description={t('technical.keys.sheetHint')}
-        technical={
-          keyRow ? (
-            <Facts
-              items={[
-                [t('technical.keys.start'), `${keyRow.start ?? ''}...`],
-                [t('technical.keys.serviceAccount'), keyRow.identityId],
-                [
-                  t('technical.keys.created'),
-                  clockText(keyRow.createdAt, i18n.language),
-                ],
-              ]}
-            />
+        actions={
+          keyRow && manage && !keyRow.managedBy ? (
+            <>
+              <PendingButton
+                variant='outline'
+                busy={busy === 'rotate'}
+                onClick={() =>
+                  void run(
+                    'rotate',
+                    async () => {
+                      const response = await api.request<{
+                        data: { secret?: string };
+                      }>({
+                        path: `${SYSTEM_KEYS_PATH}/${id}/rotate`,
+                        method: 'POST',
+                        json: {},
+                      });
+                      setSecret(response.data?.secret ?? null);
+                    },
+                    'technical.keys.rotated',
+                  )
+                }
+              >
+                {t('technical.keys.rotate')}
+              </PendingButton>
+              <PendingButton
+                variant='outline'
+                busy={busy === 'toggle'}
+                onClick={() =>
+                  void run(
+                    'toggle',
+                    () =>
+                      api.request({
+                        path: `${SYSTEM_KEYS_PATH}/${id}/${status === 'off' ? 'enable' : 'disable'}`,
+                        method: 'POST',
+                        json: {},
+                      }),
+                    status === 'off'
+                      ? 'technical.keys.enabledDone'
+                      : 'technical.keys.disabledDone',
+                  )
+                }
+              >
+                {status === 'off'
+                  ? t('technical.keys.enable')
+                  : t('technical.keys.disable')}
+              </PendingButton>
+              <PendingButton
+                variant='destructive'
+                busy={busy === 'revoke'}
+                onClick={() => setAsking(true)}
+              >
+                {t('technical.keys.revoke')}
+              </PendingButton>
+            </>
           ) : null
         }
       >
@@ -462,6 +524,10 @@ function KeySheet({
                     : t('technical.keys.neverUsed'),
                 ],
                 [
+                  t('technical.keys.created'),
+                  clockText(keyRow.createdAt, i18n.language),
+                ],
+                [
                   t('technical.keys.keyLabel'),
                   <code
                     key='k'
@@ -479,66 +545,6 @@ function KeySheet({
             >
               {t('technical.keys.openPermissions')}
             </Link>
-            {manage && !keyRow.managedBy ? (
-              <div className='flex flex-col gap-2 border-t pt-4'>
-                <div className='flex flex-wrap gap-2'>
-                  <PendingButton
-                    variant='outline'
-                    busy={busy === 'rotate'}
-                    onClick={() =>
-                      void run(
-                        'rotate',
-                        async () => {
-                          const response = await api.request<{
-                            data: { secret?: string };
-                          }>({
-                            path: `${SYSTEM_KEYS_PATH}/${id}/rotate`,
-                            method: 'POST',
-                            json: {},
-                          });
-                          setSecret(response.data?.secret ?? null);
-                        },
-                        'technical.keys.rotated',
-                      )
-                    }
-                  >
-                    {t('technical.keys.rotate')}
-                  </PendingButton>
-                  <PendingButton
-                    variant='outline'
-                    busy={busy === 'toggle'}
-                    onClick={() =>
-                      void run(
-                        'toggle',
-                        () =>
-                          api.request({
-                            path: `${SYSTEM_KEYS_PATH}/${id}/${status === 'off' ? 'enable' : 'disable'}`,
-                            method: 'POST',
-                            json: {},
-                          }),
-                        status === 'off'
-                          ? 'technical.keys.enabledDone'
-                          : 'technical.keys.disabledDone',
-                      )
-                    }
-                  >
-                    {status === 'off'
-                      ? t('technical.keys.enable')
-                      : t('technical.keys.disable')}
-                  </PendingButton>
-                  <PendingButton
-                    variant='destructive'
-                    busy={busy === 'revoke'}
-                    onClick={() => setAsking(true)}
-                  >
-                    {t('technical.keys.revoke')}
-                  </PendingButton>
-                </div>
-                <p className='text-xs text-muted-foreground'>
-                  {t('technical.keys.actionsHint')}
-                </p>
-              </div>
-            ) : null}
           </>
         ) : null}
       </DetailSheet>

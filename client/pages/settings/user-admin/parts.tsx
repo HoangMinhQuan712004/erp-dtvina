@@ -36,6 +36,7 @@ export function UserCell({
   email,
   children,
   nameSlot,
+  stacked = false,
 }: {
   readonly id: string;
   readonly name: string;
@@ -45,8 +46,35 @@ export function UserCell({
   readonly children?: ReactNode;
   /** The name as a link; plain text when omitted. */
   readonly nameSlot?: ReactNode;
+  /**
+   * The email always sits under the name (soat-phien-truoc-lam.md, Người dùng): every row of a list has the same shape,
+   * so the rows do not alternate between one and two lines depending on how long an address is.
+   */
+  readonly stacked?: boolean;
 }): ReactElement {
   const second = email ?? username;
+  if (stacked)
+    return (
+      <span
+        className='flex min-w-0 items-center gap-2'
+        title={[name, username, email].filter(Boolean).join('\n')}
+      >
+        <PersonAvatar id={id} name={name} size={24} decorative />
+        <span className='flex min-w-0 flex-1 flex-col'>
+          <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5'>
+            <span className='min-w-0 font-semibold break-words'>
+              {nameSlot ?? name}
+            </span>
+            {children}
+          </span>
+          {second ? (
+            <span className='min-w-0 text-12 text-muted-foreground'>
+              {breakable(second)}
+            </span>
+          ) : null}
+        </span>
+      </span>
+    );
   return (
     <span
       className='flex min-w-0 items-start gap-2'

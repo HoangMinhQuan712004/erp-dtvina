@@ -2,11 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { memo, useMemo, type ReactElement } from 'react';
 import { cn } from 'cn';
 
-import type {
-  SystemEpisode,
-  SystemPoint,
-  SystemRange,
-} from '#hooks/use-system-status';
+import type { SystemPoint } from '#hooks/use-system-status';
 
 import {
   CHART_W,
@@ -22,24 +18,21 @@ import { axisTicks, type RowSpec } from './rows.js';
 const DAY = 24 * 3_600_000;
 /** Room kept at the right edge of the drawing so the newest dot or column lies whole inside it. */
 const EDGE = 16;
+/** The widest a column of a count may be, in drawing units (1000 across): about 14 pixels at the width of the page. */
+const MAX_BAR = 12;
 
 interface ChartProps {
   readonly row: RowSpec;
   readonly points: readonly SystemPoint[];
   readonly stepMs: number;
   readonly span: ChartSpan;
-  readonly range: SystemRange;
-  /** Stretches the application could not be opened: a pale red band down every row. */
-  readonly outages: readonly SystemEpisode[];
   readonly height: number;
-  /** Nothing is read for this row (not connected): a dotted line says so. */
-  readonly empty?: boolean;
   readonly label: string;
   readonly className?: string;
 }
 
 /**
- * One row of the chart (docs/design/tinh-trang-2.md, mục 2): cells for "app mở được", a line for a level, red columns
+ * One row of the chart (docs/design/tinh-trang-2.md, mục 2): a line for a level, red columns
  * for faults and one column a night for backups. Every colour is a token. Memoised: moving the pointer across the frame
  * must not draw nine charts again.
  */
@@ -48,16 +41,13 @@ function RowChartView({
   points,
   stepMs,
   span,
-  range,
-  outages,
   height,
-  empty,
   label,
   className,
 }: ChartProps): ReactElement {
   const ticks = useMemo(
-    () => axisTicks(range, span.from, span.to),
-    [range, span.from, span.to],
+    () => axisTicks(span.from, span.to),
+    [span.from, span.to],
   );
   const scale = useMemo(() => scaleOf(row, points), [row, points]);
   const paths = useMemo(
@@ -93,54 +83,7 @@ function RowChartView({
           vectorEffect='non-scaling-stroke'
         />
       ))}
-      {outages.map((outage) => (
-        <rect
-          key={outage.from}
-          x={xOf(Math.max(outage.from, span.from), span)}
-          width={Math.max(
-            xOf(Math.min(outage.to, span.to), span) -
-              xOf(Math.max(outage.from, span.from), span),
-            3,
-          )}
-          y={0}
-          height={height}
-          className='fill-tone-rose opacity-20'
-        />
-      ))}
-      {empty ? (
-        <line
-          x1={0}
-          x2={CHART_W}
-          y1={height / 2}
-          y2={height / 2}
-          strokeDasharray='2 5'
-          className='stroke-muted-foreground opacity-50'
-          vectorEffect='non-scaling-stroke'
-        />
-      ) : null}
-      {!empty && row.kind === 'strip'
-        ? points.map(([at, value]) => (
-            <rect
-              key={at}
-              x={xOf(at, span)}
-              width={Math.max(
-                (stepMs / (span.to - span.from)) * CHART_W - 1,
-                1,
-              )}
-              y={height / 2 - 11}
-              height={22}
-              rx={1}
-              className={
-                value >= 1
-                  ? 'fill-tone-green'
-                  : value > 0
-                    ? 'fill-tone-amber'
-                    : 'fill-tone-rose'
-              }
-            />
-          ))
-        : null}
-      {!empty && row.kind === 'line' && paths ? (
+      {row.kind === 'line' && paths ? (
         <>
           {row.threshold !== undefined ? (
             <line
@@ -192,37 +135,36 @@ function RowChartView({
           ) : null}
         </>
       ) : null}
-      {!empty && row.kind === 'bars'
-        ? points.map(([at, value]) =>
-            value > 0 ? (
+      {row.kind === 'bars'
+        ? points.map(([at, value]) => {
+            if (value <= 0) return null;
+            // A column is never wider than a narrow bar: a long stretch is one thin column in it, not a block.
+            const slot = Math.max(
+              (stepMs / (span.to - span.from)) * CHART_W - 1.5,
+              3,
+            );
+            const width = Math.min(slot, MAX_BAR);
+            return (
               <rect
                 key={at}
                 x={Math.min(
-                  xOf(at, span),
-                  CHART_W -
-                    EDGE -
-                    Math.max(
-                      (stepMs / (span.to - span.from)) * CHART_W - 1.5,
-                      3,
-                    ),
+                  xOf(at, span) + (slot - width) / 2,
+                  CHART_W - EDGE - width,
                 )}
-                width={Math.max(
-                  (stepMs / (span.to - span.from)) * CHART_W - 1.5,
-                  3,
-                )}
+                width={width}
                 y={height - PAD - barY(value)}
                 height={barY(value)}
                 rx={1}
                 className='fill-tone-rose'
               />
-            ) : null,
-          )
+            );
+          })
         : null}
-      {!empty && row.kind === 'nightly'
+      {row.kind === 'nightly'
         ? points.map(([at, value]) => {
-            const width = Math.max(
-              (DAY / (span.to - span.from)) * CHART_W * 0.5,
-              6,
+            const width = Math.min(
+              Math.max((DAY / (span.to - span.from)) * CHART_W * 0.5, 6),
+              2 * MAX_BAR,
             );
             const failed = value < 0;
             const h = failed ? 8 : Math.max(barY(value), 4);
@@ -247,18 +189,16 @@ export const RowChart = memo(RowChartView);
 
 /** The time axis above the nine rows: a label at each tick, on a phone only the first and the last day. */
 export function TimeAxis({
-  range,
   span,
   format,
 }: {
-  readonly range: SystemRange;
   readonly span: ChartSpan;
   readonly format: (at: number, kind: 'hour' | 'day') => string;
 }): ReactElement {
   const { t } = useTranslation();
   const ticks = useMemo(
-    () => axisTicks(range, span.from, span.to),
-    [range, span.from, span.to],
+    () => axisTicks(span.from, span.to),
+    [span.from, span.to],
   );
   return (
     <div

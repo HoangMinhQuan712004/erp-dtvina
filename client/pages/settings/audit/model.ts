@@ -504,8 +504,10 @@ export function eventsQuery(
   state: AuditListState,
   conditions: AuditConditionQuery,
   q: string,
+  hideRoutine = false,
 ): URLSearchParams {
   const query = new URLSearchParams({ pageSize: String(state.pageSize) });
+  if (hideRoutine) query.set('hideRoutine', 'true');
   if (state.scope.module) query.set('module', state.scope.module);
   else if (state.scope.subsystem) query.set('subsystem', state.scope.subsystem);
   for (const [key, value] of Object.entries(state.links))

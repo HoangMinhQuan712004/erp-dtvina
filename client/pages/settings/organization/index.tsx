@@ -376,6 +376,8 @@ export default function OrganizationPage(): ReactElement {
           listHidden={chart && !chartList}
           resizableList={{
             storageKey: 'org.tree',
+            // Wide enough for a unit name such as "Phòng Kinh doanh Đà Nẵng" on one line (docs/design/soat-phien-truoc-lam.md).
+            initial: 336,
             label: t('org.tree.resize'),
           }}
         >

@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
-import { BellRing, Search, X } from 'lucide-react';
+import { BellRing, Search, Users, X } from 'lucide-react';
 import {
   Fragment,
   useEffect,
@@ -20,6 +20,7 @@ import { EmptyState } from '#components/empty-state';
 import { IconTile } from '#components/icon-tile';
 import { RecordLink } from '#components/record-link';
 import { StatusBadge } from '#components/status-badge';
+import { ToneChip } from '#components/tone-chip';
 import {
   InputGroup,
   InputGroupAddon,
@@ -252,9 +253,7 @@ export default function NotificationTypesPage(): ReactElement {
   });
 
   return (
-    <SettingsModulePage
-      description={t('notificationSettings.types.description')}
-    >
+    <SettingsModulePage>
       {scenarios.error && !items ? (
         <SettingsError error={scenarios.error} retry={scenarios.reload} />
       ) : !items ? (
@@ -475,13 +474,14 @@ function ScenarioTitle({
           </StatusBadge>
         ) : null}
       </span>
-      <span className='flex min-w-0 flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground'>
-        <span className='break-words'>{textOf(t, scenario.trigger)}</span>
-        <span className='break-words'>
-          {t('notificationSettings.types.sendsTo', {
-            recipients: textOf(t, scenario.recipients),
-          })}
-        </span>
+      {/* Who gets it is a chip; when it fires is the tooltip of the chip, not a second line (docs/design/soat-phien-truoc-lam.md). */}
+      <span
+        className='flex min-w-0'
+        title={`${textOf(t, scenario.trigger)}\n${textOf(t, scenario.recipients)}`}
+      >
+        <ToneChip tone='slate' icon={Users}>
+          {textOf(t, scenario.recipients)}
+        </ToneChip>
       </span>
     </span>
   );

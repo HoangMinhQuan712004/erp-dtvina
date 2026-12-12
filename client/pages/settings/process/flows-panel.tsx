@@ -1,7 +1,7 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { BookCheck, EllipsisVertical, Plus } from 'lucide-react';
-import { Fragment, useEffect, useState, type ReactElement } from 'react';
+import { BookCheck, ChevronRight, EllipsisVertical, Plus } from 'lucide-react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { refusalOf } from '#components/approval/model';
@@ -222,7 +222,13 @@ export function FlowsPanel({
       {endLabel}
     </span>
   );
-  const line = <span aria-hidden className='h-px w-3 shrink-0 bg-border' />;
+  // A chevron, not a line: when a long chain wraps, a line would be left hanging at the edge of the row, a chevron still reads as "then".
+  const line = (
+    <ChevronRight
+      aria-hidden
+      className='mx-0.5 size-4 shrink-0 text-muted-foreground'
+    />
+  );
 
   /** The chip of one step: its icon and a few words; the whole sentence and its condition are its tooltip. */
   const stepChip = (
@@ -477,39 +483,38 @@ export function FlowsPanel({
               </div>
               {mobile ? null : (
                 <ol
-                  className='flex min-w-0 flex-wrap items-center gap-y-2'
+                  className='flex min-w-0 flex-wrap items-center gap-y-2.5'
                   aria-label={label}
                 >
+                  {/* Each unit carries the connector that LEADS to it, so a step that wraps to a new row starts with "›"
+                      (it continues the row above) and no connector is ever left hanging at the end of a row. */}
                   {levels.map((level, index) => (
-                    <Fragment key={level.key}>
+                    <li key={level.key} className='flex min-w-0 items-center'>
                       {index > 0 ? (
-                        // The gap between two steps: a line that shows a "+" under the pointer or the keyboard.
-                        <li className='group/gap relative flex w-6 items-center justify-center self-stretch'>
-                          <span aria-hidden className='h-px w-full bg-border' />
+                        // The gap between two steps: a chevron that shows a "+" under the pointer or the keyboard.
+                        <span className='group/gap relative flex w-6 shrink-0 items-center justify-center self-stretch'>
+                          <ChevronRight
+                            aria-hidden
+                            className='size-4 shrink-0 text-muted-foreground'
+                          />
                           {canEdit ? (
                             <span className='absolute inset-0 flex items-center justify-center opacity-0 group-focus-within/gap:opacity-100 group-hover/gap:opacity-100 pointer-coarse:opacity-0'>
                               {addLink(index, undefined, true)}
                             </span>
                           ) : null}
-                        </li>
+                        </span>
                       ) : null}
-                      <li className='flex min-w-0 items-center'>
-                        {stepChip(flow, level, index, false)}
-                      </li>
-                    </Fragment>
-                  ))}
-                  {levels.length ? (
-                    <li aria-hidden className='flex items-center'>
-                      {line}
+                      {stepChip(flow, level, index, false)}
                     </li>
-                  ) : null}
+                  ))}
                   <li className='flex items-center'>
+                    {levels.length ? line : null}
                     {addLink(levels.length)}
                   </li>
-                  <li aria-hidden className='flex items-center'>
+                  <li className='flex items-center'>
                     {line}
+                    {endCell}
                   </li>
-                  <li className='flex items-center'>{endCell}</li>
                 </ol>
               )}
               {mobile ? (

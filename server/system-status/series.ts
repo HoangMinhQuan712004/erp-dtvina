@@ -18,10 +18,6 @@ export const MAX_POINTS = 200;
 export type Merge = 'mean' | 'sum' | 'keep';
 
 export const SERIES = {
-  /** Share of the slot the application could be opened, 0 to 1. */
-  uptime: 'mean',
-  /** Mean answer time of the application, in milliseconds. */
-  uptimeMs: 'mean',
   /** Share of the disk in use, in percent. */
   disk: 'mean',
   ram: 'mean',
@@ -99,10 +95,6 @@ export function bucketize(
  */
 export function pointLevel(series: SeriesKey, value: number): Level {
   switch (series) {
-    case 'uptime':
-      return value >= 1 ? 'ok' : value > 0 ? 'warn' : 'down';
-    case 'uptimeMs':
-      return value > 2000 ? 'warn' : 'ok';
     case 'disk':
       return value > 95 ? 'down' : value > 85 ? 'warn' : 'ok';
     case 'ram':

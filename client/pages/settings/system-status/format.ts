@@ -48,10 +48,6 @@ export function useFormatters(): Formatters {
           return t('systemStatus.values.percent', { value: two.format(value) });
         case 'size':
           return size(value);
-        case 'milliseconds':
-          return t('systemStatus.values.milliseconds', {
-            value: whole.format(value),
-          });
         case 'errors':
           return t('systemStatus.values.errors', {
             count: Math.round(value),
@@ -67,9 +63,7 @@ export function useFormatters(): Formatters {
       point: (point) =>
         point.kind === 'number'
           ? reading(point.reading)
-          : point.kind === 'state'
-            ? t(`systemStatus.values.${point.state}`)
-            : t('systemStatus.values.failedNight'),
+          : t('systemStatus.values.failedNight'),
       dateTime: (at) => {
         const p = split(at);
         return `${p.hour}:${p.minute} ${p.day}/${p.month}`;

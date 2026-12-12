@@ -18,6 +18,7 @@ import { todo as todoWords } from './todo/zh-CN.js';
 import { inboxPage as inboxPageWords } from './inbox-page/zh-CN.js';
 import * as accountingAer from './accounting-aer/zh-CN.js';
 import technicalScreens from './technical/zh-CN.js';
+import personalWords from './personal/zh-CN.js';
 import aiDesk from './ai-desk/zh-CN.js';
 import * as submissionQueue from './submission-queue/zh-CN.js';
 import * as accountingB14 from './accounting-b14/zh-CN.js';
@@ -58,9 +59,18 @@ import * as accountingReports from './accounting-reports/zh-CN.js';
 import * as printWords from './print/zh-CN.js';
 import { moduleMap } from './module-map/zh-CN.js';
 import { ownPages, pageTabs } from './cai-dat-gon/zh-CN.js';
+import { soatLam } from './soat-lam/zh-CN.js';
 import { chungTu } from './lam-lai-chung-tu/zh-CN.js';
-import { conditionEditor, quyTrinh5 } from './quy-trinh-duyet/zh-CN.js';
-import { numberingRedo, printRedo } from './lam-lai-5-module/zh-CN.js';
+import {
+  conditionEditor,
+  quyTrinh5,
+  quyTrinh6,
+} from './quy-trinh-duyet/zh-CN.js';
+import {
+  numberingRedo,
+  numberingV2,
+  printRedo,
+} from './lam-lai-5-module/zh-CN.js';
 import notificationSettings from './notification-settings/zh-CN.js';
 import systemStatus from './system-status/zh-CN.js';
 import inboxZhCN from '../extensions/nocobase-inbox/locales/zh-CN.js';
@@ -933,11 +943,14 @@ const zhCN: AppResource = {
   generalSettings,
   moduleMap,
   ownPages,
+  soatLam,
   pageTabs,
   chungTu,
   conditionEditor,
   quyTrinh5,
+  quyTrinh6,
   numberingRedo,
+  numberingV2,
   printRedo,
   catalogs: {
     ...catalogWords,
@@ -4801,6 +4814,12 @@ const zhCN: AppResource = {
       startsAt: '开始',
       endsAt: '结束',
       periodInvalid: '结束时间须晚于开始时间。',
+      span: '委托时长（天）',
+      days_one: '{{count}} 天',
+      days_other: '{{count}} 天',
+      otherSpan: '其他',
+      allTypesChoice: '所有类型',
+      someTypes: '选择类型',
       types: '单据类型',
       typesHint: '不选表示全部类型。',
       moveExisting: '同时转交已在等待的事项',
@@ -5171,8 +5190,8 @@ const zhCN: AppResource = {
         recipients: '部门的分派人，或共享队列的所有成员',
       },
       assigned: {
-        name: '分派了工作',
-        trigger: '工作分给某人',
+        name: '分派了队列工作',
+        trigger: '调度员、自动规则或你本人从单位队列领取单据工作',
         recipients: '被分派人',
       },
       returned: {
@@ -6484,6 +6503,7 @@ const zhCN: AppResource = {
   // 系统设置 › 后台任务 (docs/design/redis-plugins.md)。
   // Technical System settings screens (docs/design/lam-lai-ky-thuat.md).
   technical: technicalScreens,
+  personal: personalWords,
   aiDesk,
   backgroundJobs: {
     title: '后台任务',
@@ -6614,6 +6634,9 @@ const zhCN: AppResource = {
     },
     // UX review 2026-11-21, F17: one term per concept ("Vai trò" for a permission set) and no mistranslations.
     '@nocobase/app-plugin-authorization': {
+      settings: {
+        keyPermissions: { settingsVisible: '该密钥还可打开部分系统设置页面。' },
+      },
       sections: {
         administration: '系统与工具',
         business: '业务操作',

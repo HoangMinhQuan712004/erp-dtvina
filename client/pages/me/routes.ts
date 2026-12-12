@@ -39,7 +39,8 @@ const personalSettingsRoutes: AppClientRouteContribution =
       navigation: {
         title: 'pushDevices.menu',
         icon: BellRing,
-        order: 300,
+        // Right after Thông báo (410), so the two notification screens sit together (docs/design/vong-2-ca-nhan.md).
+        order: 420,
       },
       breadcrumb: { title: 'pushDevices.title' },
       componentLoader: () => import('./push-devices.js'),

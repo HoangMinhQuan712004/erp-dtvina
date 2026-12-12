@@ -1,11 +1,21 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { CheckIcon, FilesIcon, HardDriveIcon, XIcon } from 'lucide-react';
+import {
+  CheckIcon,
+  CloudIcon,
+  DatabaseIcon,
+  FilesIcon,
+  HardDriveIcon,
+  XIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
 import { CellStack, DataTable } from '#components/data-table';
 import { EmptyState } from '#components/empty-state';
+import { IconTile } from '#components/icon-tile';
+import type { Tone } from '#components/tone';
 import { Loading } from '#components/loading';
 import { PendingButton } from '#components/pending-button';
 import { StatusBadge } from '#components/status-badge';
@@ -18,14 +28,13 @@ import {
 
 import { SettingsModulePage } from '../settings-module-page.js';
 import { SettingsError } from '../shared.js';
-import { DetailSheet, Facts } from './detail-sheet.js';
+import { DetailSheet, Facts, Section } from './detail-sheet.js';
 import { agoText, bytesText, clockText } from './format.js';
 import {
   checkPath,
   kindOf,
   STORAGE_PATH,
   stateOf,
-  totals,
   usagesOf,
   verdictOf,
   type CheckResult,
@@ -34,7 +43,7 @@ import {
   type FileStorage,
   type Usage,
 } from './storage-model.js';
-import { Verdict } from './verdict.js';
+import { StatusLine } from './status-line.js';
 
 const TONES: Readonly<
   Record<DiskState, 'success' | 'danger' | 'neutral' | 'info'>
@@ -45,12 +54,22 @@ const TONES: Readonly<
   unset: 'neutral',
 };
 
+/** One icon and one hue per kind of storage, so the rows are told apart at a glance. */
+const KIND_LOOK: Readonly<
+  Record<ReturnType<typeof kindOf>, { icon: LucideIcon; tone: Tone }>
+> = {
+  server: { icon: HardDriveIcon, tone: 'blue' },
+  private: { icon: CloudIcon, tone: 'violet' },
+  other: { icon: DatabaseIcon, tone: 'teal' },
+};
+
 /**
- * System settings → Lưu trữ tệp (docs/design/lam-lai-ky-thuat.md, mục 9). Replaces the plugin's page through
+ * System settings → Lưu trữ tệp (docs/design/vong-2-tinh-trang-ky-thuat.md). Replaces the plugin's page through
  * `routeComponentOverrides` (`@nocobase/app-plugin-file:fileStorage`) and reads the plugin's `GET /api/file/storage`;
- * the check is the plugin's `POST /api/file/disks/{disk}/check`. What the page calls a disk, and whether it is in use,
- * follows the real configuration: a private store (S3 or similar) that is the default shows as the one in use, and a
- * disk that is configured but unused is only "not set up", never a warning.
+ * the check is the plugin's `POST /api/file/disks/{disk}/check`. One line of status, then the table of places: that is
+ * the whole page (the three number cards said the same as the line and the table). What the page calls a place, and
+ * whether it is in use, follows the real configuration: a private store (S3 or similar) that is the default shows as the
+ * one in use, and one that is configured but unused is only "not set up", never a warning.
  */
 export default function FileStoragePage(): ReactElement {
   const { t } = useTranslation();
@@ -75,9 +94,7 @@ export default function FileStoragePage(): ReactElement {
   return (
     <SettingsModulePage
       title={t('technical.storage.title')}
-      description={t('technical.storage.description')}
       icon={HardDriveIcon}
-      layout='form'
       ownPage
     >
       <SettingsError error={read.error} retry={read.reload} />
@@ -85,9 +102,9 @@ export default function FileStoragePage(): ReactElement {
       {storage ? (
         <div className='flex flex-col gap-4'>
           <StorageVerdict storage={storage} status={status.data?.data} />
-          <Cards storage={storage} status={status.data?.data} />
           <DisksTable
             storage={storage}
+            status={status.data?.data}
             onSelect={(disk) => select(disk.name)}
           />
           <DiskSheet
@@ -120,81 +137,12 @@ function StorageVerdict({
   const main = storage.disks.find((d) => d.name === storage.defaultDisk);
   const verdict = verdictOf(storage, status?.checks);
   return (
-    <Verdict
-      level={verdict.level}
-      title={t(`technical.storage.verdict.${verdict.code}`, {
+    <StatusLine level={verdict.level}>
+      {t(`technical.storage.verdict.${verdict.code}`, {
         ...verdict.params,
-        where: main ? diskName(t, main) : '',
+        where: main ? diskName(t, main).toLocaleLowerCase() : '',
       })}
-    >
-      {t(`technical.storage.verdict.${verdict.code}Hint`, {
-        ...verdict.params,
-        where: main ? diskName(t, main) : '',
-      })}
-    </Verdict>
-  );
-}
-
-function Cards({
-  storage,
-  status,
-}: {
-  readonly storage: FileStorage;
-  readonly status: SystemStatus | undefined;
-}): ReactElement {
-  const { t, i18n } = useTranslation();
-  const main = storage.disks.find((d) => d.name === storage.defaultDisk);
-  const sum = totals(storage.usages);
-  const disk = status?.checks.find((c) => c.key === 'disk');
-  const showFree = main?.driver === 'fs' && disk?.params;
-  return (
-    <div className='grid gap-3 sm:grid-cols-3'>
-      <Card
-        label={t('technical.storage.cards.where')}
-        value={main ? diskName(t, main) : t('technical.common.unknown')}
-      />
-      {showFree ? (
-        <Card
-          label={t('technical.storage.cards.free')}
-          value={t('technical.storage.cards.freeValue', {
-            percent: disk.params?.percent,
-          })}
-          hint={t('technical.storage.cards.freeHint', {
-            gigabytes: disk.params?.gigabytes,
-          })}
-        />
-      ) : (
-        <Card
-          label={t('technical.storage.cards.size')}
-          value={bytesText(sum.bytes, i18n.language)}
-        />
-      )}
-      <Card
-        label={t('technical.storage.cards.files')}
-        value={new Intl.NumberFormat(i18n.language).format(sum.files)}
-        hint={showFree ? bytesText(sum.bytes, i18n.language) : undefined}
-      />
-    </div>
-  );
-}
-
-function Card({
-  label,
-  value,
-  hint,
-}: {
-  readonly label: string;
-  readonly value: string;
-  readonly hint?: string;
-}): ReactElement {
-  return (
-    <div className='rounded-lg border bg-card p-3'>
-      <div className='text-sm text-muted-foreground'>{label}</div>
-      <div className='text-xl font-semibold'>{value}</div>
-      {hint ? (
-        <div className='text-sm text-muted-foreground'>{hint}</div>
-      ) : null}
-    </div>
+    </StatusLine>
   );
 }
 
@@ -226,20 +174,65 @@ function LastCheck({ disk }: { readonly disk: Disk }): ReactElement {
   );
 }
 
+/** The name of a place with its icon, and the free room of the server disk right under it (the only place it is true of). */
+function PlaceCell({
+  disk,
+  status,
+}: {
+  readonly disk: Disk;
+  readonly status: SystemStatus | undefined;
+}): ReactElement {
+  const { t } = useTranslation();
+  const look = KIND_LOOK[kindOf(disk)];
+  const free = status?.checks.find((c) => c.key === 'disk');
+  return (
+    <span className='flex min-w-0 items-center gap-3'>
+      <IconTile icon={look.icon} tone={look.tone} size={32} />
+      <span className='min-w-0'>
+        <span className='flex flex-wrap items-center gap-2 font-medium'>
+          {diskName(t, disk)}
+          {disk.isDefault ? (
+            <StatusBadge dot={false} tone='info' size='sm'>
+              {t('technical.storage.defaultBadge')}
+            </StatusBadge>
+          ) : null}
+        </span>
+        {disk.driver === 'fs' && free?.params ? (
+          <span className='block text-xs text-muted-foreground'>
+            {t('technical.storage.free', {
+              percent: free.params.percent,
+              gigabytes: free.params.gigabytes,
+            })}
+          </span>
+        ) : null}
+      </span>
+    </span>
+  );
+}
+
 function DisksTable({
   storage,
+  status,
   onSelect,
 }: {
   readonly storage: FileStorage;
+  readonly status: SystemStatus | undefined;
   readonly onSelect: (disk: Disk) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const sumOf = (disk: Disk) => {
+    const own = usagesOf(disk, storage.usages);
+    return {
+      files: own.reduce((sum, u) => sum + (u.stats?.files ?? 0), 0),
+      bytes: own.reduce((sum, u) => sum + (u.stats?.bytes ?? 0), 0),
+    };
+  };
   const columns: ColumnDef<Disk>[] = [
     {
       id: 'name',
       header: t('technical.storage.place'),
       accessorFn: (d) => diskName(t, d),
-      cell: ({ row }) => <CellStack primary={diskName(t, row.original)} />,
+      cell: ({ row }) => <PlaceCell disk={row.original} status={status} />,
     },
     {
       id: 'state',
@@ -251,6 +244,20 @@ function DisksTable({
           <StatusBadge dot={false} tone={TONES[state]} size='sm'>
             {t(`technical.storage.states.${state}`)}
           </StatusBadge>
+        );
+      },
+    },
+    {
+      id: 'stored',
+      header: t('technical.storage.stored'),
+      accessorFn: (d) => sumOf(d).bytes,
+      cell: ({ row }) => {
+        const sum = sumOf(row.original);
+        return (
+          <CellStack
+            primary={t('technical.storage.storedFiles', { count: sum.files })}
+            secondary={bytesText(sum.bytes, i18n.language)}
+          />
         );
       },
     },
@@ -283,7 +290,6 @@ function DisksTable({
           icon={FilesIcon}
           tone='blue'
           title={t('technical.storage.emptyTitle')}
-          description={t('technical.storage.emptyDescription')}
         />
       }
       renderCard={(row) => {
@@ -295,8 +301,8 @@ function DisksTable({
             onClick={() => onSelect(d)}
             className='flex w-full flex-col gap-2 rounded-lg border bg-card p-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11'
           >
-            <span className='flex items-center justify-between gap-2'>
-              <span className='font-semibold'>{diskName(t, d)}</span>
+            <span className='flex items-start justify-between gap-2'>
+              <PlaceCell disk={d} status={status} />
               <StatusBadge dot={false} tone={TONES[state]} size='sm'>
                 {t(`technical.storage.states.${state}`)}
               </StatusBadge>
@@ -358,6 +364,15 @@ function DiskSheet({
       : (disk?.lastCheck ?? null);
   const usages = disk ? usagesOf(disk, storage.usages) : [];
   const state = disk ? stateOf(disk, storage.usages) : 'unset';
+  const place =
+    disk?.location.path ??
+    (disk?.location.bucket
+      ? [disk.location.bucket, disk.location.endpointHost]
+          .filter(Boolean)
+          .join(' @ ')
+      : disk?.location.outsideApp
+        ? t('technical.storage.tech.outside')
+        : '');
   return (
     <DetailSheet
       open={Boolean(disk)}
@@ -370,67 +385,23 @@ function DiskSheet({
           </StatusBadge>
         ) : null
       }
-      description={
-        disk ? t(`technical.storage.kindHint.${kindOf(disk)}`) : undefined
-      }
-      technical={
-        disk ? (
-          <Facts
-            items={
-              [
-                [t('technical.storage.tech.name'), disk.name],
-                [t('technical.storage.tech.driver'), disk.driver],
-                [
-                  t('technical.storage.tech.where'),
-                  disk.location.path ??
-                    (disk.location.outsideApp
-                      ? t('technical.storage.tech.outside')
-                      : '') ??
-                    '',
-                ],
-                [
-                  t('technical.storage.tech.bucket'),
-                  disk.location.bucket ?? '',
-                ],
-                [
-                  t('technical.storage.tech.region'),
-                  disk.location.region ?? '',
-                ],
-                [
-                  t('technical.storage.tech.endpoint'),
-                  disk.location.endpointHost ?? '',
-                ],
-                [t('technical.storage.tech.visibility'), disk.visibility],
-                [t('technical.storage.tech.urls'), disk.urls],
-                [t('technical.storage.tech.max'), `${disk.maxFileSizeMb} MB`],
-                [
-                  t('technical.storage.tech.problems'),
-                  disk.problems.join(', '),
-                ],
-              ].filter(([, value]) => value) as [string, string][]
-            }
-          />
+      actions={
+        disk && storage.canCheck ? (
+          <PendingButton busy={busy} onClick={() => void check()}>
+            {t('technical.storage.check')}
+          </PendingButton>
         ) : null
       }
     >
       {disk ? (
         <>
-          {state === 'broken' ? (
-            <p className='rounded-lg bg-destructive/10 p-3 text-destructive'>
-              {t('technical.storage.brokenHint')}
-            </p>
-          ) : null}
-          <section className='flex flex-col gap-2'>
-            <h3 className='font-medium'>{t('technical.storage.checkTitle')}</h3>
-            <p className='text-muted-foreground'>
-              {shown
-                ? t('technical.storage.checkedAt', {
-                    time: clockText(shown.checkedAt, i18n.language),
-                    ago: agoText(shown.checkedAt, i18n.language),
-                  })
-                : t('technical.storage.neverChecked')}
-            </p>
-            {shown ? (
+          {shown ? (
+            <Section
+              title={t('technical.storage.checkedAt', {
+                time: clockText(shown.checkedAt, i18n.language),
+                ago: agoText(shown.checkedAt, i18n.language),
+              })}
+            >
               <ul className='flex flex-col gap-1'>
                 {shown.steps.map((step) => (
                   <li key={step.step} className='flex items-center gap-2'>
@@ -451,23 +422,9 @@ function DiskSheet({
                   </li>
                 ))}
               </ul>
-            ) : null}
-            {storage.canCheck ? (
-              <PendingButton
-                variant='outline'
-                busy={busy}
-                className='self-start'
-                onClick={() => void check()}
-              >
-                {t('technical.storage.check')}
-              </PendingButton>
-            ) : null}
-            <p className='text-xs text-muted-foreground'>
-              {t('technical.storage.checkNote')}
-            </p>
-          </section>
-          <section className='flex flex-col gap-2'>
-            <h3 className='font-medium'>{t('technical.storage.usedTitle')}</h3>
+            </Section>
+          ) : null}
+          <Section title={t('technical.storage.usedTitle')}>
             {usages.length ? (
               <ul className='divide-y rounded-lg border'>
                 {usages.map((usage) => (
@@ -479,7 +436,47 @@ function DiskSheet({
                 {t('technical.storage.noUsages')}
               </p>
             )}
-          </section>
+          </Section>
+          <Section title={t('technical.storage.infoTitle')}>
+            <Facts
+              items={
+                [
+                  [
+                    t('technical.storage.tech.type'),
+                    t(`technical.storage.kinds.${kindOf(disk)}`),
+                  ],
+                  [t('technical.storage.tech.where'), place],
+                  [
+                    t('technical.storage.tech.region'),
+                    disk.location.region ?? '',
+                  ],
+                  [
+                    t('technical.storage.tech.access'),
+                    t(`technical.storage.access.${disk.visibility}`, {
+                      defaultValue: '',
+                    }),
+                  ],
+                  [
+                    t('technical.storage.tech.links'),
+                    t(`technical.storage.links.${disk.urls}`, {
+                      defaultValue: '',
+                    }),
+                  ],
+                  [t('technical.storage.tech.max'), `${disk.maxFileSizeMb} MB`],
+                  [
+                    t('technical.storage.tech.problems'),
+                    disk.problems
+                      .map((problem) =>
+                        t(`technical.storage.tech.${problem}`, {
+                          defaultValue: problem,
+                        }),
+                      )
+                      .join(', '),
+                  ],
+                ].filter(([, value]) => value) as [string, string][]
+              }
+            />
+          </Section>
         </>
       ) : null}
     </DetailSheet>
@@ -489,14 +486,14 @@ function DiskSheet({
 function UsageRow({ usage }: { readonly usage: Usage }): ReactElement {
   const { t, i18n } = useTranslation();
   return (
-    <li className='flex flex-wrap items-center justify-between gap-2 px-3 py-2'>
-      <span>
+    <li className='flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-2'>
+      <span className='min-w-0'>
         {t(usage.title.key, {
           ns: usage.title.ns,
           defaultValue: usage.title.defaultValue ?? usage.id,
         })}
       </span>
-      <span className='text-muted-foreground'>
+      <span className='whitespace-nowrap text-muted-foreground'>
         {usage.stats
           ? t('technical.storage.usageStats', {
               count: usage.stats.files,

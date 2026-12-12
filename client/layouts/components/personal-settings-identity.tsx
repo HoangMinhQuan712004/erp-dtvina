@@ -33,8 +33,12 @@ export function PersonalSettingsIdentity(): ReactElement | null {
         )}
         <div className='min-w-0'>
           <p className='truncate text-sm font-medium'>{name}</p>
+          {/* The second line says which account this is (2026-12-12, docs/design/vong-2-ca-nhan.md): the sidebar's own
+              title above already reads "Cài đặt cá nhân", so repeating it told nobody anything. */}
           <p className='truncate text-xs text-muted-foreground'>
-            {t('settings.personal.title')}
+            {user?.email ||
+              (user as { username?: string } | undefined)?.username ||
+              t('settings.personal.title')}
           </p>
         </div>
       </div>

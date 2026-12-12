@@ -321,6 +321,22 @@ const TestResultSchema = z.object({
     }),
   ),
 });
+const PersonalChannelSchema = z.object({
+  required: z.boolean(),
+  enabled: z.boolean(),
+});
+const PersonalKindSchema = z.object({
+  id: z.string(),
+  group: z.enum(SCENARIO_GROUPS),
+  category: TextSchema,
+  name: TextSchema,
+  trigger: TextSchema,
+  channels: z.object({
+    inbox: PersonalChannelSchema.optional(),
+    push: PersonalChannelSchema.optional(),
+    email: PersonalChannelSchema.optional(),
+  }),
+});
 const errors = {
   '400': apiErrorResponse(400),
   '401': apiErrorResponse(401),
@@ -648,6 +664,56 @@ export const notificationSettingsRoutes: AppApiRouteContribution<Application> =
           settings().retryDelivery(deliveryId, reason),
         );
         return context.json({ data });
+      },
+    );
+
+    // The signed-in person's own choices (Personal settings › Thông báo). No settings grant: everyone decides for
+    // themselves which of the kinds the administrator lets through reach them, and only for themselves.
+    router.get(
+      `${BASE}/mine`,
+      describeRoute({
+        tags,
+        summary:
+          'The kinds of notification that can reach me, with my switches',
+        description:
+          'Only the channels the administrator lets through, per kind: `required` (cannot be turned off) and `enabled` (mine). Signed-in people only; no settings grant needed.',
+        operationId: 'listMyNotificationKinds',
+        responses: {
+          '200': dataResponse(z.array(PersonalKindSchema)),
+          ...errors,
+        },
+      }),
+      async (context) =>
+        context.json({
+          data: await settings().personalKinds(callerOf(context).userId),
+        }),
+    );
+
+    router.put(
+      `${BASE}/mine/:scenarioId/channels/:channel`,
+      describeRoute({
+        tags,
+        summary: 'Turn a channel of one kind on or off for me',
+        description:
+          'Only for myself. 400 `CHANNEL_NOT_SUPPORTED` for a channel the kind never uses for a person, 409 `CHANNEL_REQUIRED` for one that cannot be turned off.',
+        operationId: 'setMyNotificationChannel',
+        responses: { '200': dataResponse(PersonalKindSchema), ...errors },
+      }),
+      apiValidator('param', ScenarioChannelParams),
+      apiValidator('json', Switch),
+      async (context) => {
+        const { scenarioId: id, channel: key } = context.req.valid('param');
+        const { enabled } = context.req.valid('json');
+        return context.json({
+          data: await translate(() =>
+            settings().setPersonalChoice(
+              callerOf(context).userId,
+              id,
+              key,
+              enabled,
+            ),
+          ),
+        });
       },
     );
 

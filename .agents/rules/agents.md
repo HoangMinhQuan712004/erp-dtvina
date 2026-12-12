@@ -105,3 +105,12 @@ The four AI tabs are application pages that replace the plugin's through `routeC
 ## Deferred
 
 Business actions and the application's own agents (`ensureSystem`; they are not offered in chat, only runner agents and `online` are), usage prices for the native models.
+
+## Round 2 of the owner's review (2026-12-12, docs/design/vong-2-in-an-ai.md)
+
+- **Mức sử dụng** is one filter row (range, agent, person, "Xem theo", Bảng giá), four totals each with its own icon and tone, the day chart, the table, nothing else. "Xem theo" belongs in the filter row, never alone above the table.
+- **The day chart draws every day of the range** (`usage-chart.tsx`): days without data are a short grey stub, a bar is at most 28px wide and sits in the middle of its day, so one day of data in a 30-day range is one narrow bar, never a column as wide as the page. Labels are at least 56px apart, the first and last day always show.
+- **The usage table is plain markup, not DataTable** (a handful of rows): headings never break inside a word (`whitespace-nowrap`), numbers take their own width, the last column (the share bar) takes the rest, so no wide empty column ends the row. Under 768px each row is a card.
+- "Chi phí / Token" is `SegmentedButtons`, never a toggle styled as pills.
+- `Section` and `PlainEmpty` (`bits.tsx`) take an `icon` and `tone`; a section title and an empty state wear a tinted icon tile. The model-service table lists model names (not a count) so the row has no blank stretch at its end.
+- Dev has no runner or agent, so open AI screens with `storage/ui-workflow/vong-2-in-an-ai/mock-ai.mjs` (`MOCK=1`, `MOCK_DAYS=1` for a single day of data) through `chup.mjs`, `chup-ai-flow.mjs` and `chup-thu-gon.mjs`; the mock also answers the PATCH calls of switching an agent and choosing the default, so nothing real is written.

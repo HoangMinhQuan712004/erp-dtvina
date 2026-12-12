@@ -74,6 +74,10 @@ export const printRedo = {
   tryPrint: 'Try print',
   noRecord: 'No document yet to try this template on.',
   own: 'Own',
+  layout: { label: 'View', grid: 'Grid', list: 'List' },
+  noResults: 'No template matches',
+  templateCount_one: '{{count}} template',
+  templateCount_other: '{{count}} templates',
   columns: {
     type: 'Type',
     current: 'Template in use',
@@ -85,5 +89,21 @@ export const printRedo = {
     all: 'All ({{count}})',
     custom: 'Own ({{count}})',
     builtin: 'Standard ({{count}})',
+  },
+};
+
+/** The words of the Document numbering table, round 2 (docs/design/vong-2-danh-so-quy-trinh.md). */
+export const numberingV2 = {
+  columns: { type: 'Type', manual: 'Allow typing' },
+  manualShort: 'Allow typing',
+  patterns_one: '{{count}} pattern',
+  patterns_other: '{{count}} patterns',
+  otherCases: 'Every other case',
+  pickType: 'Pick a type',
+  reset: {
+    never: 'No restart',
+    year: 'Every year',
+    month: 'Every month',
+    day: 'Every day',
   },
 };

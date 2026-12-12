@@ -128,7 +128,11 @@ export class ExcelNotifier {
     const kind = noticeKindOf(notice.task);
     // The Inbox is the only channel; turned off, the task page still shows the result.
     const settings = this.deps.settings?.();
-    if (settings && !(await settings.gate(excelScenarioId(kind))).inbox) return;
+    if (
+      settings &&
+      !(await settings.gate(excelScenarioId(kind), notice.task.userId)).inbox
+    )
+      return;
     const translate = await this.translator();
     const content = renderExcelNotice(
       kind,

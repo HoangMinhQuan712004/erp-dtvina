@@ -361,6 +361,8 @@ export default function OverviewPage(): ReactElement {
         {ready && overview.kind === 'todo' && list.length === 0 ? null : (
           <Section
             title={t('aiDesk.agents.title')}
+            icon={BotIcon}
+            tone='orange'
             testId='ai-agents'
             actions={
               <>
@@ -408,7 +410,11 @@ export default function OverviewPage(): ReactElement {
             {!agents.data && !agents.error ? <TableSkeleton /> : null}
             {agents.data ? (
               list.length === 0 ? (
-                <PlainEmpty title={t('aiDesk.agents.emptyTitle')}>
+                <PlainEmpty
+                  title={t('aiDesk.agents.emptyTitle')}
+                  icon={BotIcon}
+                  tone='orange'
+                >
                   {t('aiDesk.agents.emptyHint')}
                 </PlainEmpty>
               ) : (

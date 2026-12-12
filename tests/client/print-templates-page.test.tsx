@@ -37,7 +37,10 @@ const template = (id: string, targetKey: string, extra = {}) => ({
 async function render(answer: (path: string) => unknown) {
   await renderWithApp(
     <Routes>
-      <Route path='/settings/print/templates' element={<PrintTemplatesPage />} />
+      <Route
+        path='/settings/print/templates'
+        element={<PrintTemplatesPage />}
+      />
     </Routes>,
     {
       route: '/settings/print/templates',
@@ -79,5 +82,31 @@ describe('the print templates page', () => {
       name: enUS.chungTu.print.viewLabel,
     });
     await waitFor(() => expect(filter).toHaveTextContent('All (2)'));
+  });
+
+  it('shows each type as a card with the first page of its template, and the list on request', async () => {
+    await render((path) => {
+      if (path === 'print/templates')
+        return { data: [template('a', 'invoice'), template('b', 'receipt')] };
+      if (path === 'print/targets')
+        return {
+          data: {
+            documents: [
+              { key: 'invoice', titleKey: 'print.admin.title' },
+              { key: 'receipt', titleKey: 'print.admin.templatesTab' },
+            ],
+            reports: [],
+          },
+        };
+      return undefined;
+    });
+    const gallery = await screen.findByTestId('print-gallery');
+    const pictures = gallery.querySelectorAll('img');
+    expect(pictures).toHaveLength(2);
+    // The address carries the revision, so a new file shows a new picture.
+    expect(pictures[0]?.getAttribute('src')).toMatch(
+      /print\/templates\/a\/thumbnail\?v=a-r1$/,
+    );
+    expect(gallery.querySelectorAll('button')).toHaveLength(2);
   });
 });

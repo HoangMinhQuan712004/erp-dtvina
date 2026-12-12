@@ -192,6 +192,61 @@ export const numberingRoutes: AppApiRouteContribution<Application> =
     );
 
     router.get(
+      '/numbering/overview',
+      allowed('read'),
+      describeRoute({
+        tags: ['Numbering'],
+        summary: 'Every numbered type with its patterns and next numbers',
+        description:
+          'What `GET /numbering/types/:type` answers for each type, in one call, for the page that lists every type in one table. `date` is the day the next numbers are read for (today by default); a pattern with {DV} has no next number here.',
+        operationId: 'getNumberingOverview',
+        responses: {
+          '200': dataResponse(
+            z.array(
+              z.object({
+                type: z.string(),
+                kind: z.enum(['document', 'catalog']),
+                title: z.string(),
+                subsystem: z.string(),
+                manualNumber: z.boolean(),
+                manualSetting: z.boolean().nullable(),
+                series: z.array(
+                  SeriesSchema.extend({
+                    next: z.string().nullable(),
+                    nextValue: z.number(),
+                    periodKey: z.string(),
+                  }),
+                ),
+              }),
+            ),
+          ),
+          ...errors,
+        },
+      }),
+      apiValidator('query', z.object({ date: day }).strict()),
+      async (context) => {
+        const { date } = context.req.valid('query');
+        const keys = app.container
+          .resolve(documentRegistryToken)
+          .list()
+          .map((type) => type.key);
+        // A few types at a time: each one reads its counters, and the page asks for all of them at once.
+        const data = [];
+        for (let from = 0; from < keys.length; from += 8)
+          data.push(
+            ...(await Promise.all(
+              keys
+                .slice(from, from + 8)
+                .map((key) =>
+                  translate(() => numbering().state(key, { at: noonOf(date) })),
+                ),
+            )),
+          );
+        return context.json({ data });
+      },
+    );
+
+    router.get(
       '/numbering/types/:type',
       allowed('read'),
       describeRoute({

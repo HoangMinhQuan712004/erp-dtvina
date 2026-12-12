@@ -17,7 +17,6 @@ export const CHECK_KEYS = [
   'cpu',
   'database',
   'errors',
-  'uptime',
 ] as const;
 export type CheckKey = (typeof CHECK_KEYS)[number];
 
@@ -165,8 +164,6 @@ export const DB_CONNECTIONS_WARN_PERCENT = 80;
 export const ERRORS_DOWN_COUNT = 10;
 export const ERRORS_DOWN_WINDOW_MS = 10 * 60_000;
 export const ERRORS_WINDOW_MS = 24 * HOUR_MS;
-export const UPTIME_SLOW_MS = 2000;
-export const UPTIME_SLOW_WINDOW_MS = 15 * 60_000;
 
 const whole = (value: number): number => Math.round(value);
 
@@ -235,31 +232,6 @@ export function errorsFinding({ recent, day }: ErrorFacts): Finding {
     return { level: 'down', code: 'many', params: { count: recent } };
   if (day > 0) return { level: 'warn', code: 'some', params: { count: day } };
   return { level: 'ok', code: 'ok' };
-}
-
-export interface UptimeFacts {
-  readonly configured: boolean;
-  /** The latest reading of the application: undefined before the first one. */
-  readonly up?: boolean;
-  /** Answer times of the last 15 minutes, in milliseconds. */
-  readonly recentMs: readonly number[];
-}
-
-/** Not connected is not a fault: it is "ok" with its own sentence, and the page shows it as "Chưa nối". */
-export function uptimeFinding(facts: UptimeFacts): Finding {
-  if (!facts.configured) return { level: 'ok', code: 'notConnected' };
-  if (facts.up === undefined) return { level: 'warn', code: 'noData' };
-  if (!facts.up) return { level: 'down', code: 'unreachable' };
-  const ms = facts.recentMs.length
-    ? facts.recentMs.reduce((sum, v) => sum + v, 0) / facts.recentMs.length
-    : undefined;
-  if (ms !== undefined && ms > UPTIME_SLOW_MS)
-    return { level: 'warn', code: 'slow', params: { ms: whole(ms) } };
-  return {
-    level: 'ok',
-    code: 'ok',
-    ...(ms !== undefined ? { params: { ms: whole(ms) } } : {}),
-  };
 }
 
 const RANK: Readonly<Record<Level, number>> = { ok: 0, warn: 1, down: 2 };

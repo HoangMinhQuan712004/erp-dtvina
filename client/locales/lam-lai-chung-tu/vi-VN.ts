@@ -61,7 +61,7 @@ export const chungTu = {
       headLevelHint: '1 là đơn vị của chứng từ, 2 là đơn vị trên nó.',
       q2: 'Khi nào cần duyệt?',
       always: 'Mọi {{type}}',
-      onlyWhen: 'Chỉ khi…',
+      onlyWhen: 'Chỉ khi',
       q3: 'Bước này tên gì?',
       defaultTitle: 'Duyệt bước {{index}}',
       after: 'Đứng sau bước nào?',

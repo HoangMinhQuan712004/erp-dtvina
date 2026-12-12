@@ -25,7 +25,6 @@ const systemStatus = {
     cpu: 'CPU',
     database: '数据库大小',
     errors: '服务器错误',
-    uptime: '应用可访问',
   },
   details: {
     backup: {
@@ -98,14 +97,6 @@ const systemStatus = {
       many_other: '过去 10 分钟有 {{count}} 个服务器错误。',
       checkFailed: '无法统计服务器错误。',
     },
-    uptime: {
-      ok: '应用可正常访问。',
-      notConnected: '尚未连接 Uptime Kuma。',
-      noData: '尚未从 Uptime Kuma 读到数据。',
-      unreachable: '应用无法访问。',
-      slow: '应用响应慢：过去 15 分钟平均 {{ms}} ms。',
-      checkFailed: '无法读取 Uptime Kuma。',
-    },
   },
   actions: {
     emailSettings: '查看发送渠道',
@@ -122,9 +113,8 @@ const systemStatus = {
     '30d': '30 天',
     '90d': '90 天',
   },
-  groups: { outside: '来自外部', server: '服务器', app: '应用' },
+  groups: { server: '服务器', app: '应用' },
   rows: {
-    uptime: '应用可访问',
     disk: '磁盘空间',
     ram: '内存',
     cpu: 'CPU',
@@ -134,9 +124,8 @@ const systemStatus = {
     backup: '备份',
     email: '邮件失败',
   },
-  notConnected: '未连接',
   since: '自 {{time}}',
-  collecting: '自 {{time}} 起开始收集数据',
+
   nameColon: '{{name}}：',
   chartLabel: '{{name}}图表',
   noNumber: '暂无数据',
@@ -144,16 +133,12 @@ const systemStatus = {
     percent: '{{value}}%',
     megabytes: '{{value}} MB',
     gigabytes: '{{value}} GB',
-    milliseconds: '{{value}} ms',
     errors_one: '{{count}} 个错误',
     errors_other: '{{count}} 个错误',
     jobs_one: '{{count}} 个任务',
     jobs_other: '{{count}} 个任务',
     mails_one: '{{count}} 封邮件',
     mails_other: '{{count}} 封邮件',
-    up: '可访问',
-    partial: '曾有无法访问',
-    down: '无法访问',
     failedNight: '失败的夜晚',
   },
   tip: '{{time}}：{{value}}',
@@ -170,8 +155,6 @@ const systemStatus = {
     max: '最高',
   },
   thresholds: {
-    uptime:
-      '15 分钟内平均响应超过 2 秒为需查看；Uptime Kuma 报告无法访问为故障。',
     disk: '剩余 5% 到 15% 为需查看；低于 5% 为故障。',
     ram: '内存使用超过 85% 达 15 分钟为需查看；超过 95% 为故障。',
     cpu: '1 小时平均超过 80% 为需查看；超过 95% 为故障。',
@@ -182,8 +165,6 @@ const systemStatus = {
     email: '24 小时内有邮件失败为需查看；3 封以上全部失败为故障。',
   },
   advice: {
-    uptime:
-      '检查 ERP 服务器和 Caddy 是否在运行。若未连接，请在部署配置中填写 UPTIME_KUMA_URL 和 UPTIME_KUMA_API_KEY。',
     disk: '删除旧备份或增加磁盘空间。',
     ram: '查看哪个进程占用内存，重启应用或增加内存。',
     cpu: '查看正在运行的繁重后台任务；持续如此则增加 CPU 核数。',
@@ -208,7 +189,6 @@ const systemStatus = {
     cpu: '过去 1 小时 CPU 平均超过 95%。',
     database: '无法连接数据库。',
     errors: '10 分钟内出现 10 个以上服务器错误。',
-    uptime: 'Uptime Kuma 报告应用无法访问。',
   },
   templates: {
     category: '系统',

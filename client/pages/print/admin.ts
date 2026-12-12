@@ -84,8 +84,12 @@ export function useAdminTemplates() {
   return useQuery({
     queryKey: [...KEY, 'templates'],
     queryFn: async ({ signal }) =>
-      (await api.request<{ data: PrintTemplate[] }>({ path: 'print/templates', signal }))
-        .data,
+      (
+        await api.request<{ data: PrintTemplate[] }>({
+          path: 'print/templates',
+          signal,
+        })
+      ).data,
   });
 }
 
@@ -117,7 +121,10 @@ export function useRevisions(id: string) {
   });
 }
 
-export function useTags(kind: 'document' | 'report' | undefined, key: string | undefined) {
+export function useTags(
+  kind: 'document' | 'report' | undefined,
+  key: string | undefined,
+) {
   const api = useApiClient();
   return useQuery({
     queryKey: [...KEY, 'tags', kind, key],
@@ -137,10 +144,15 @@ export function useTags(kind: 'document' | 'report' | undefined, key: string | u
 }
 
 /** Reads everything of the module again after a write. */
-export function useRefresh(): () => Promise<void> {
+export function useRefresh(): (goneId?: string) => Promise<void> {
   const queries = useQueryClient();
-  return async () => {
-    await queries.invalidateQueries({ queryKey: KEY });
+  // `goneId`: a template just deleted. Its own queries stay as they are, because the drawer that shows it is still on
+  // screen while it closes, and asking the server for it again answers 404.
+  return async (goneId) => {
+    await queries.invalidateQueries({
+      queryKey: KEY,
+      predicate: (query) => !goneId || !query.queryKey.includes(goneId),
+    });
     await queries.invalidateQueries({ queryKey: ['print-templates'] });
   };
 }

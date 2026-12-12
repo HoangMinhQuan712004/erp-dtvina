@@ -787,8 +787,10 @@ test('the numbering routes need a session and the numbering settings grant', asy
   const { reader, stranger } = await world(app, testApp, database);
   expect((await testApp.request('/numbering/types')).status).toBe(401);
   expect((await testApp.request('/numbering/types/S')).status).toBe(401);
+  expect((await testApp.request('/numbering/overview')).status).toBe(401);
   // Signed in without the grant.
   expect((await api(stranger, '/numbering/types')).status).toBe(403);
+  expect((await api(stranger, '/numbering/overview')).status).toBe(403);
   expect((await api(stranger, '/numbering/types/S')).status).toBe(403);
   // Reading only.
   const types = await api(reader, '/numbering/types');
@@ -797,6 +799,17 @@ test('the numbering routes need a session and the numbering settings grant', asy
     expect.arrayContaining([
       expect.objectContaining({ type: 'S', kind: 'document' }),
       expect.objectContaining({ type: 'X', kind: 'catalog' }),
+    ]),
+  );
+  // One call answers every type, each with its patterns and next number.
+  const overview = await api(reader, '/numbering/overview');
+  expect(overview.status).toBe(200);
+  expect(overview.body.data).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        type: 'S',
+        series: expect.arrayContaining([expect.objectContaining({ id: 'S:default' })]),
+      }),
     ]),
   );
   expect((await api(reader, '/numbering/types/S')).status).toBe(200);

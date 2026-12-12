@@ -55,9 +55,11 @@ export async function gateOf(
   settings: NotificationSettingsService | undefined,
   scenarioId: string,
   built: readonly ChannelKey[],
+  /** The person the notice is for: their own "off" for a channel is honoured (Personal settings › Thông báo). */
+  userId?: string,
 ): Promise<Record<ChannelKey, boolean>> {
   const open = settings
-    ? await settings.gate(scenarioId)
+    ? await settings.gate(scenarioId, userId)
     : { inbox: true, push: true, email: true };
   return {
     inbox: built.includes('inbox') && open.inbox,
@@ -295,6 +297,7 @@ export class ApprovalNotifier {
           this.settings,
           approvalScenarioId(notice.kind),
           APPROVAL_CHANNELS[notice.kind],
+          notice.userId,
         );
         if (inbox && open.inbox)
           messages[inbox] = {

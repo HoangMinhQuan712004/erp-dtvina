@@ -18,6 +18,7 @@ import { todo as todoWords } from './todo/vi-VN.js';
 import { inboxPage as inboxPageWords } from './inbox-page/vi-VN.js';
 import * as accountingAer from './accounting-aer/vi-VN.js';
 import technicalScreens from './technical/vi-VN.js';
+import personalWords from './personal/vi-VN.js';
 import aiDesk from './ai-desk/vi-VN.js';
 import * as submissionQueue from './submission-queue/vi-VN.js';
 import * as accountingB14 from './accounting-b14/vi-VN.js';
@@ -58,9 +59,18 @@ import * as accountingReports from './accounting-reports/vi-VN.js';
 import * as printWords from './print/vi-VN.js';
 import { moduleMap } from './module-map/vi-VN.js';
 import { ownPages, pageTabs } from './cai-dat-gon/vi-VN.js';
+import { soatLam } from './soat-lam/vi-VN.js';
 import { chungTu } from './lam-lai-chung-tu/vi-VN.js';
-import { conditionEditor, quyTrinh5 } from './quy-trinh-duyet/vi-VN.js';
-import { numberingRedo, printRedo } from './lam-lai-5-module/vi-VN.js';
+import {
+  conditionEditor,
+  quyTrinh5,
+  quyTrinh6,
+} from './quy-trinh-duyet/vi-VN.js';
+import {
+  numberingRedo,
+  numberingV2,
+  printRedo,
+} from './lam-lai-5-module/vi-VN.js';
 import notificationSettings from './notification-settings/vi-VN.js';
 import systemStatus from './system-status/vi-VN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/vi-VN.js';
@@ -901,11 +911,14 @@ const viVN: AppResource = {
   generalSettings,
   moduleMap,
   ownPages,
+  soatLam,
   pageTabs,
   chungTu,
   conditionEditor,
   quyTrinh5,
+  quyTrinh6,
   numberingRedo,
+  numberingV2,
   printRedo,
   catalogs: {
     ...catalogWords,
@@ -4276,7 +4289,7 @@ const viVN: AppResource = {
       openPattern: 'Mở mẫu {{pattern}}',
       defaultApplies: 'Mọi bản ghi còn lại',
       reset: {
-        never: 'Không bao giờ',
+        never: 'Không đặt lại',
         year: 'Theo năm',
         month: 'Theo tháng',
         day: 'Theo ngày',
@@ -4293,8 +4306,7 @@ const viVN: AppResource = {
         inactive: 'Ngừng dùng',
       },
       used: 'Đã cấp số',
-      usedHint:
-        'Mẫu này đã cấp số nên giữ nguyên chữ mẫu và cách đặt lại, không xoá được.',
+      usedHint: 'Đã cấp số: không đổi chữ mẫu, cách đặt lại và không xoá.',
       menu: {
         label: 'Thao tác với {{pattern}}',
         edit: 'Sửa',
@@ -5073,6 +5085,12 @@ const viVN: AppResource = {
       startsAt: 'Từ',
       endsAt: 'Đến',
       periodInvalid: 'Thời điểm kết thúc phải sau thời điểm bắt đầu.',
+      span: 'Uỷ quyền trong (ngày)',
+      days_one: '{{count}} ngày',
+      days_other: '{{count}} ngày',
+      otherSpan: 'Khác',
+      allTypesChoice: 'Mọi loại',
+      someTypes: 'Chọn loại',
       types: 'Loại chứng từ',
       typesHint: 'Không chọn nghĩa là mọi loại.',
       moveExisting: 'Chuyển cả việc đang chờ',
@@ -5454,8 +5472,9 @@ const viVN: AppResource = {
           'Người điều phối của đơn vị, hoặc mọi thành viên ở Hàng chờ chung',
       },
       assigned: {
-        name: 'Được giao việc',
-        trigger: 'Việc được giao cho một người',
+        name: 'Được giao việc trong hàng chờ',
+        trigger:
+          'Người điều phối, quy tắc tự động hoặc chính bạn nhận việc lập chứng từ từ hàng chờ của đơn vị',
         recipients: 'Người được giao',
       },
       returned: {
@@ -6892,6 +6911,7 @@ const viVN: AppResource = {
   // Cài đặt hệ thống › Việc nền (docs/design/redis-plugins.md). Thuật ngữ giữ tiếng Anh: queue, worker, backend.
   // Technical System settings screens (docs/design/lam-lai-ky-thuat.md).
   technical: technicalScreens,
+  personal: personalWords,
   aiDesk,
   backgroundJobs: {
     title: 'Việc nền',
@@ -7039,6 +7059,8 @@ const viVN: AppResource = {
     // UX review 2026-11-21, F17: one term per concept ("Vai trò" for a permission set) and no mistranslations.
     '@nocobase/app-plugin-authorization': {
       ...pluginsVi.authorization,
+      // Typed loosely like the rest of the plugin's words; its key-editor sentence is in plugins-vi.ts.
+      settings: pluginsVi.authorization.settings as never,
       sections: {
         administration: 'Hệ thống và công cụ',
         business: 'Nghiệp vụ',

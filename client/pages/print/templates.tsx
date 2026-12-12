@@ -1,8 +1,11 @@
 import { resolveListState } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  ChartColumnIcon,
   FileSpreadsheetIcon,
   FileTextIcon,
+  LayoutGridIcon,
+  ListIcon,
   PrinterIcon,
   UploadIcon,
 } from 'lucide-react';
@@ -16,7 +19,10 @@ import {
   DataTableSearch,
 } from '#components/data-table';
 import { EmptyState } from '#components/empty-state';
+import { IconTile } from '#components/icon-tile';
 import { PageContainer } from '#components/page-container';
+import { SegmentedButtons } from '#components/segmented-buttons';
+import { Skeleton } from '#components/ui/skeleton';
 import type { PrintTemplate } from '#components/print/model';
 import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
@@ -30,8 +36,19 @@ import {
 import { matchesSearch } from '#lib/search-text';
 
 import { useAdminTemplates, useTargets } from './admin.js';
+import { TemplatesGallery, type GalleryItem } from './templates-gallery.js';
+import { SettingsError } from '../settings/shared.js';
 
 type View = 'all' | 'custom' | 'builtin';
+type Layout = 'grid' | 'list';
+const LAYOUT_KEY = 'erp2.print.templates.layout';
+const savedLayout = (): Layout => {
+  try {
+    return localStorage.getItem(LAYOUT_KEY) === 'list' ? 'list' : 'grid';
+  } catch {
+    return 'grid';
+  }
+};
 
 /** A shipped template's name without the "(mẫu in chuẩn)" the whole column would repeat. */
 const plainName = (template: PrintTemplate): string =>
@@ -65,6 +82,7 @@ export default function PrintTemplatesPage(): ReactElement {
   const targets = useTargets();
   const [query, setQuery] = useState('');
   const [view, setView] = useState<View>('all');
+  const [layout, setLayout] = useState<Layout>(savedLayout);
   const groups = useMemo<Group[]>(() => {
     const titles = new Map(
       (targets ?? []).map((item) => [`${item.kind}:${item.key}`, item.title]),
@@ -126,7 +144,6 @@ export default function PrintTemplatesPage(): ReactElement {
 
   // A column nothing fills is not drawn: it comes back as soon as a type uses a template of its own or has several.
   const showCurrent = groups.some((row) => !row.current.builtin);
-  const showCount = groups.some((row) => row.count > 1);
   const columns = useMemo<ColumnDef<Group>[]>(
     () =>
       (
@@ -147,8 +164,17 @@ export default function PrintTemplatesPage(): ReactElement {
             },
             enableHiding: false,
             cell: ({ row }) => (
-              <span className='block font-medium whitespace-normal wrap-anywhere'>
-                {row.original.title}
+              <span className='flex flex-wrap items-center gap-x-2 whitespace-normal'>
+                <span className='font-medium wrap-anywhere'>
+                  {row.original.title}
+                </span>
+                {row.original.count > 1 ? (
+                  <span className='text-xs text-muted-foreground'>
+                    {t('printRedo.templateCount', {
+                      count: row.original.count,
+                    })}
+                  </span>
+                ) : null}
               </span>
             ),
           },
@@ -175,34 +201,18 @@ export default function PrintTemplatesPage(): ReactElement {
               ),
           },
           {
-            id: 'count',
-            accessorFn: (row) => row.count,
-            header: t('printRedo.columns.count'),
-            meta: {
-              label: t('printRedo.columns.count'),
-              fitWidth: 110,
-              align: 'end',
-            },
-            cell: ({ row }) =>
-              row.original.count > 1 ? row.original.count : null,
-          },
-          {
             id: 'format',
             accessorFn: (row) => row.current.format,
             header: t('printRedo.columns.file'),
             meta: { label: t('printRedo.columns.file'), fitWidth: 100 },
             cell: ({ row }) => {
               const excel = row.original.current.format === 'xlsx';
-              const Icon = excel ? FileSpreadsheetIcon : FileTextIcon;
               return (
-                <span className='inline-flex items-center gap-1.5'>
-                  <Icon
-                    className={
-                      excel
-                        ? 'size-4 text-(--status-success)'
-                        : 'size-4 text-primary'
-                    }
-                    aria-hidden
+                <span className='flex items-center gap-2'>
+                  <IconTile
+                    icon={excel ? FileSpreadsheetIcon : FileTextIcon}
+                    tone={excel ? 'green' : 'blue'}
+                    size={24}
                   />
                   {t(
                     excel
@@ -231,12 +241,8 @@ export default function PrintTemplatesPage(): ReactElement {
               }).format(new Date(row.original.updatedAt)),
           },
         ] as ColumnDef<Group>[]
-      ).filter(
-        (column) =>
-          (column.id !== 'current' || showCurrent) &&
-          (column.id !== 'count' || showCount),
-      ),
-    [t, i18n.language, showCurrent, showCount],
+      ).filter((column) => column.id !== 'current' || showCurrent),
+    [t, i18n.language, showCurrent],
   );
 
   const open = (id: string) => void navigate(encodeURIComponent(id));
@@ -258,6 +264,140 @@ export default function PrintTemplatesPage(): ReactElement {
     Boolean(query) || view !== 'all',
   );
 
+  const upload = (
+    <Button
+      nativeButton={false}
+      render={<Link to='upload' />}
+      className='ml-auto'
+      aria-label={t('print.admin.upload.open')}
+    >
+      <UploadIcon aria-hidden />
+      <span className='max-sm:sr-only'>{t('print.admin.upload.open')}</span>
+    </Button>
+  );
+  const viewSelect = (
+    <Select
+      items={viewItems}
+      value={view}
+      onValueChange={(value) => setView(String(value) as View)}
+    >
+      <SelectTrigger
+        aria-label={t('chungTu.print.viewLabel')}
+        className='w-32 sm:w-44'
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {viewItems.map((item) => (
+          <SelectItem key={item.value} value={item.value}>
+            {item.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+  const layoutSwitch = (
+    <SegmentedButtons
+      value={layout}
+      ariaLabel={t('printRedo.layout.label')}
+      onChange={(value) => {
+        setLayout(value);
+        try {
+          localStorage.setItem(LAYOUT_KEY, value);
+        } catch {
+          /* a browser that keeps nothing keeps the choice only until the page closes */
+        }
+      }}
+      options={[
+        {
+          value: 'grid',
+          label: (
+            <span className='flex items-center gap-1.5'>
+              <LayoutGridIcon className='size-4' aria-hidden />
+              <span className='max-sm:sr-only'>
+                {t('printRedo.layout.grid')}
+              </span>
+            </span>
+          ),
+        },
+        {
+          value: 'list',
+          label: (
+            <span className='flex items-center gap-1.5'>
+              <ListIcon className='size-4' aria-hidden />
+              <span className='max-sm:sr-only'>
+                {t('printRedo.layout.list')}
+              </span>
+            </span>
+          ),
+        },
+      ]}
+    />
+  );
+  const items = useMemo<GalleryItem[]>(
+    () =>
+      shown.map((row) => ({
+        id: row.id,
+        templateId: row.current.id,
+        revisionId: row.current.revisionId,
+        kind: row.current.targetKind,
+        title: row.title,
+        count: row.count,
+        format: row.current.format,
+        ownName: currentText(row),
+      })),
+    [shown],
+  );
+
+  if (layout === 'grid')
+    return (
+      <PageContainer>
+        <div className='flex flex-col gap-4'>
+          <div className='flex flex-wrap items-center gap-2'>
+            <div className='min-w-0 flex-1 basis-56 sm:max-w-sm'>
+              <DataTableSearch
+                value={query}
+                onSearch={setQuery}
+                label={t('chungTu.print.search')}
+                placeholder={t('printRedo.search')}
+              />
+            </div>
+            {viewSelect}
+            {layoutSwitch}
+            {upload}
+          </div>
+          {listState === 'loading' ? (
+            <div className='grid grid-cols-[repeat(auto-fill,minmax(min(11rem,45%),1fr))] gap-3'>
+              {Array.from({ length: 12 }, (_, index) => (
+                <Skeleton key={index} className='aspect-[4/5] w-full' />
+              ))}
+            </div>
+          ) : listState === 'failed' ||
+            listState === 'forbidden' ||
+            listState === 'unauthenticated' ||
+            templates.error ? (
+            <SettingsError
+              error={templates.error}
+              retry={() => void templates.refetch()}
+            />
+          ) : items.length === 0 ? (
+            <EmptyState
+              icon={PrinterIcon}
+              tone='rose'
+              title={t(
+                query || view !== 'all'
+                  ? 'printRedo.noResults'
+                  : 'print.admin.empty.title',
+              )}
+            />
+          ) : (
+            <TemplatesGallery items={items} onOpen={open} />
+          )}
+        </div>
+        <Outlet />
+      </PageContainer>
+    );
+
   return (
     <PageContainer>
       <DataTable
@@ -274,36 +414,9 @@ export default function PrintTemplatesPage(): ReactElement {
         }
         toolbar={() => (
           <>
-            <Select
-              items={viewItems}
-              value={view}
-              onValueChange={(value) => setView(String(value) as View)}
-            >
-              <SelectTrigger
-                aria-label={t('chungTu.print.viewLabel')}
-                className='w-32 sm:w-44'
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {viewItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Button
-              nativeButton={false}
-              render={<Link to='upload' />}
-              className='ml-auto'
-              aria-label={t('print.admin.upload.open')}
-            >
-              <UploadIcon aria-hidden />
-              <span className='max-sm:sr-only'>
-                {t('print.admin.upload.open')}
-              </span>
-            </Button>
+            {viewSelect}
+            {layoutSwitch}
+            {upload}
           </>
         )}
         renderCard={(row) => (
@@ -316,7 +429,18 @@ export default function PrintTemplatesPage(): ReactElement {
               if (event.key === 'Enter') open(row.original.current.id);
             }}
           >
-            <span className='font-medium'>{row.original.title}</span>
+            <span className='flex items-center justify-between gap-2 font-medium'>
+              {row.original.title}
+              <IconTile
+                icon={
+                  row.original.current.format === 'xlsx'
+                    ? FileSpreadsheetIcon
+                    : FileTextIcon
+                }
+                tone={row.original.current.format === 'xlsx' ? 'green' : 'blue'}
+                size={24}
+              />
+            </span>
             {row.original.current.builtin ? null : (
               <span className='flex flex-wrap items-center gap-2 text-muted-foreground'>
                 {currentText(row.original)}
@@ -334,9 +458,23 @@ export default function PrintTemplatesPage(): ReactElement {
             {
               key: `group-${key}`,
               tone: 'group',
-              label: t(`printRedo.groups.${key}`),
+              label: (
+                <span className='flex items-center gap-2'>
+                  <IconTile
+                    icon={key === 'report' ? ChartColumnIcon : FileTextIcon}
+                    tone={key === 'report' ? 'violet' : 'blue'}
+                    size={24}
+                  />
+                  {t(`printRedo.groups.${key}`)}
+                </span>
+              ),
               card: (
-                <span className='px-1 pt-2 text-sm font-semibold'>
+                <span className='flex items-center gap-2 px-1 pt-2 text-sm font-semibold'>
+                  <IconTile
+                    icon={key === 'report' ? ChartColumnIcon : FileTextIcon}
+                    tone={key === 'report' ? 'violet' : 'blue'}
+                    size={24}
+                  />
                   {t(`printRedo.groups.${key}`)}
                 </span>
               ),

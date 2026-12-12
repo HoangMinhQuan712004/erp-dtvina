@@ -1004,8 +1004,9 @@ export const authorization = nest({
   'settings.members.more':
     'Đang hiện {{shown}} trên {{total}}. Hãy tìm kiếm để thu hẹp danh sách.',
   'settings.keyPermissions.missing': 'Bạn không có: {{actions}}',
+  // The plugin lists every settings page by name; a person making a key does not need the list.
   'settings.keyPermissions.settingsVisible':
-    'Khoá mở được trong Cài đặt hệ thống: {{pages}}.',
+    'Khoá còn mở được một số trang trong Cài đặt hệ thống.',
   'settings.keyPermissions.settingsNoneVisible':
     'Khoá không mở trang nào trong Cài đặt hệ thống.',
   'settings.keyPermissions.selectedRecords': 'Bản ghi được chọn',

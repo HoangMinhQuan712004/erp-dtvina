@@ -157,6 +157,7 @@ export class WorkNotifier {
           this.approval.settings,
           workScenarioId(notice.kind),
           WORK_CHANNELS[notice.kind],
+          notice.userId,
         );
         const messages: Record<string, object> = {};
         if (inbox && rule.inbox)
@@ -263,7 +264,7 @@ const SCENARIO_NAMES: Record<WorkNoticeKind, [string, string, string]> = {
     "The unit's dispatchers, or every member of a shared queue",
   ],
   assigned: [
-    'Work assigned',
+    'Queue work assigned',
     'A dispatcher, a direct assignment, auto assignment or a claim gives the work to someone',
     'The person who receives the work',
   ],

@@ -3,15 +3,30 @@ import { useSetting } from '@nocobase/app-plugin-agents/client/chat';
 import type {
   ModelUsageReport,
   UsageGroupBy,
-  UsagePoint,
   UsageReport,
   UsageRow,
 } from '@nocobase/app-plugin-agents/shared/reports';
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ColumnDef } from '@tanstack/react-table';
-import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import {
+  BarChart3Icon,
+  BotIcon,
+  CalendarDaysIcon,
+  ClockIcon,
+  CoinsIcon,
+  CpuIcon,
+  LayersIcon,
+  PlayIcon,
+  ShapesIcon,
+  TagIcon,
+  UserIcon,
+  WalletIcon,
+  type LucideIcon,
+} from 'lucide-react';
+import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 
-import { CellStack, DataTable } from '#components/data-table';
+import { IconTile } from '#components/icon-tile';
+import { SegmentedButtons } from '#components/segmented-buttons';
+import { toneOf, type Tone } from '#components/tone';
 import { Button } from '#components/ui/button';
 import {
   Select,
@@ -20,45 +35,59 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#components/ui/select';
-import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
 import { usePageSearchParams } from '#hooks/use-page-search';
 
-import {
-  LoadError,
-  LookCell,
-  PlainEmpty,
-  Section,
-  TableSkeleton,
-} from './bits.js';
+import { LoadError, PlainEmpty, Section, TableSkeleton } from './bits.js';
 import { toolLook } from './looks.js';
 import { AiDeskFrame } from './frame.js';
 import {
   BASE_GROUPS,
   TOTAL_TOKENS,
-  chartValue,
   costGap,
   costOf,
   costText,
-  dayText,
   durationText,
   fullDayText,
-  niceTicks,
   presetRange,
-  tickDigits,
   tokenText,
   toolTitle,
   type ChartMetric,
   type RangePreset,
 } from './model.js';
 import { PricesSheet } from './prices-sheet.js';
+import { DayChart } from './usage-chart.js';
 import { forgetAi, useLoad } from './use-load.js';
 
 const PRESETS: readonly RangePreset[] = ['today', '7d', '30d', 'month', '90d'];
 const ALL = '__all__';
 
+/** The icon and tone a row of the table wears, by what the table is grouped by. */
+function groupLook(
+  groupBy: UsageGroupBy,
+  key: string,
+): { icon: LucideIcon; tone: Tone } {
+  switch (groupBy) {
+    case 'tool':
+      return toolLook(key);
+    case 'agent':
+      return { icon: BotIcon, tone: toneOf(key) };
+    case 'day':
+      return { icon: CalendarDaysIcon, tone: 'cyan' };
+    case 'model':
+      return { icon: CpuIcon, tone: 'violet' };
+    case 'type':
+      return { icon: TagIcon, tone: 'amber' };
+    case 'person':
+      return { icon: UserIcon, tone: toneOf(key) };
+    default:
+      return { icon: ShapesIcon, tone: toneOf(key) };
+  }
+}
+
 /**
- * System settings → AI → Mức sử dụng (docs/design/lam-lai-ai-2.md, mục 7.2): one page, the toolbar filters, a chart of
- * the days, the totals table, and the price book in a drawer. It replaces the plugin's Usage page.
+ * System settings → AI → Mức sử dụng (docs/design/vong-2-in-an-ai.md): one filter row (range, agent, person, "Xem theo",
+ * Bảng giá), four totals each with its own icon and colour, the chart of the whole range, then the table with a share
+ * bar that takes the room the numbers leave. The price book opens in a drawer. It replaces the plugin's Usage page.
  */
 export default function UsagePage(): ReactElement {
   const { t, i18n } = useTranslation();
@@ -96,84 +125,69 @@ export default function UsagePage(): ReactElement {
     () => api.modelUsage(range),
   );
   const prices = useLoad('ai:prices', () => api.prices());
-  const subscriptionTools = new Set(prices.data?.subscriptions ?? []);
+  const onPlan = (prices.data?.subscriptions ?? []).length > 0;
 
   const data = report.data;
   const locale = i18n.language;
-  const groups: readonly UsageGroupBy[] = BASE_GROUPS;
+  const number = (value: number) => new Intl.NumberFormat(locale).format(value);
+  const costOrGap = (
+    row: Pick<UsageRow, 'cost' | 'runs' | 'pricedRuns'>,
+  ): string => {
+    const text = costText(row.cost, locale);
+    if (text) return text;
+    const gap = costGap(row, onPlan);
+    return gap ? t(`aiDesk.usage.gap.${gap}`) : '-';
+  };
 
-  const columns: ColumnDef<UsageRow>[] = [
-    {
-      id: 'name',
-      header: t(`aiDesk.usage.groups.${groupBy}`),
-      accessorFn: (row) => row.name ?? row.key,
-      meta: { wrap: true, minWidth: 180 },
-      cell: ({ row }) =>
-        groupBy === 'tool' ? (
-          <LookCell
-            look={toolLook(row.original.key)}
-            primary={toolTitle(row.original.name ?? row.original.key)}
-          />
-        ) : (
-          <CellStack
-            wrap
-            primary={
-              groupBy === 'day'
-                ? fullDayText(row.original.key)
-                : (row.original.name ?? row.original.key)
-            }
-          />
-        ),
-    },
-    {
-      id: 'runs',
-      header: t('aiDesk.usage.columns.runs'),
-      accessorFn: (row) => row.runs,
-      meta: { fitWidth: 90, align: 'end' },
-      cell: ({ row }) =>
-        new Intl.NumberFormat(locale).format(row.original.runs),
-    },
-    {
-      id: 'tokens',
-      header: t('aiDesk.usage.columns.tokens'),
-      accessorFn: (row) => TOTAL_TOKENS(row),
-      meta: { autoHide: 2, fitWidth: 120, align: 'end' },
-      cell: ({ row }) => tokenText(TOTAL_TOKENS(row.original), locale),
-    },
-    {
-      id: 'time',
-      header: t('aiDesk.usage.columns.time'),
-      accessorFn: (row) => row.durationMs,
-      meta: { autoHide: 3, fitWidth: 120, align: 'end' },
-      cell: ({ row }) => durationText(row.original.durationMs, locale),
-    },
-    {
-      id: 'cost',
-      header: t('aiDesk.usage.columns.cost'),
-      accessorFn: (row) => costOf(row.cost)?.amount ?? 0,
-      meta: { fitWidth: 140, align: 'end' },
-      cell: ({ row }) => {
-        const text = costText(row.original.cost, locale);
-        if (text) return text;
-        const gap = costGap(row.original, subscriptionTools.size > 0);
-        return gap ? (
-          <span className='text-muted-foreground'>
-            {t(`aiDesk.usage.gap.${gap}`)}
+  // The share bar counts money when any row has a price, tokens otherwise.
+  const byMoney = (data?.rows ?? []).some((row) => costOf(row.cost));
+  const valueOf = (row: UsageRow): number =>
+    byMoney ? (costOf(row.cost)?.amount ?? 0) : TOTAL_TOKENS(row);
+  const grand = (data?.rows ?? []).reduce((sum, row) => sum + valueOf(row), 0);
+  const empty = Boolean(
+    data && data.totals.runs === 0 && data.rows.length === 0,
+  );
+
+  const filter = (
+    icon: ReactNode,
+    key: 'agent' | 'user',
+    current: string | undefined,
+    allLabel: string,
+    aria: string,
+    items: readonly { id: string; name: string }[],
+    width: string,
+  ) =>
+    items.length > 0 ? (
+      <Select
+        items={[
+          { value: ALL, label: allLabel },
+          ...items.map((item) => ({ value: item.id, label: item.name })),
+        ]}
+        value={current ?? ALL}
+        onValueChange={(next) => next && set(key, String(next))}
+      >
+        <SelectTrigger className={width} aria-label={aria}>
+          <span className='flex min-w-0 items-center gap-2'>
+            <span className='text-muted-foreground'>{icon}</span>
+            <SelectValue />
           </span>
-        ) : (
-          '-'
-        );
-      },
-    },
-  ];
-
-  const totalCost = data ? costText(data.totals.cost, locale) : null;
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={ALL}>{allLabel}</SelectItem>
+          {items.map((item) => (
+            <SelectItem key={item.id} value={item.id}>
+              {item.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    ) : null;
 
   return (
     <AiDeskFrame>
       <>
         <div
-          className='flex flex-wrap items-center gap-2'
+          className='grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap'
           data-testid='ai-usage-toolbar'
         >
           <Select
@@ -185,10 +199,13 @@ export default function UsagePage(): ReactElement {
             onValueChange={(next) => next && set('range', String(next))}
           >
             <SelectTrigger
-              className='w-40'
+              className='w-full sm:w-44'
               aria-label={t('aiDesk.usage.rangeLabel')}
             >
-              <SelectValue />
+              <span className='flex min-w-0 items-center gap-2'>
+                <CalendarDaysIcon className='size-4 text-muted-foreground' />
+                <SelectValue />
+              </span>
             </SelectTrigger>
             <SelectContent>
               {PRESETS.map((value) => (
@@ -198,174 +215,160 @@ export default function UsagePage(): ReactElement {
               ))}
             </SelectContent>
           </Select>
-          {(agents.data?.length ?? 0) > 0 ? (
-            <Select
-              items={[
-                { value: ALL, label: t('aiDesk.usage.allAgents') },
-                ...(agents.data ?? []).map((agent) => ({
-                  value: agent.id,
-                  label: agent.name,
-                })),
-              ]}
-              value={agentId ?? ALL}
-              onValueChange={(next) => next && set('agent', String(next))}
+          {filter(
+            <BotIcon className='size-4' />,
+            'agent',
+            agentId,
+            t('aiDesk.usage.allAgents'),
+            t('aiDesk.usage.agent'),
+            agents.data ?? [],
+            'w-full sm:w-48',
+          )}
+          {filter(
+            <UserIcon className='size-4' />,
+            'user',
+            userId,
+            t('aiDesk.usage.allPeople'),
+            t('aiDesk.usage.person'),
+            people.data ?? [],
+            'w-full sm:w-48',
+          )}
+          <Select
+            items={BASE_GROUPS.map((group) => ({
+              value: group,
+              label: t(`aiDesk.usage.groups.${group}`),
+            }))}
+            value={groupBy}
+            onValueChange={(next) => next && set('groupBy', String(next))}
+          >
+            <SelectTrigger
+              className='w-full sm:w-52'
+              aria-label={t('aiDesk.usage.viewBy')}
+              data-testid='ai-usage-group'
             >
-              <SelectTrigger
-                className='w-44'
-                aria-label={t('aiDesk.usage.agent')}
-              >
+              <span className='flex min-w-0 items-center gap-2'>
+                <LayersIcon className='size-4 text-muted-foreground' />
+                <span className='shrink-0 text-muted-foreground'>
+                  {t('aiDesk.usage.viewBy')}
+                </span>
                 <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>
-                  {t('aiDesk.usage.allAgents')}
+              </span>
+            </SelectTrigger>
+            <SelectContent>
+              {BASE_GROUPS.map((group) => (
+                <SelectItem key={group} value={group}>
+                  {t(`aiDesk.usage.groups.${group}`)}
                 </SelectItem>
-                {(agents.data ?? []).map((agent) => (
-                  <SelectItem key={agent.id} value={agent.id}>
-                    {agent.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : null}
-          {(people.data?.length ?? 0) > 0 ? (
-            <Select
-              items={[
-                { value: ALL, label: t('aiDesk.usage.allPeople') },
-                ...(people.data ?? []).map((person) => ({
-                  value: person.id,
-                  label: person.name,
-                })),
-              ]}
-              value={userId ?? ALL}
-              onValueChange={(next) => next && set('user', String(next))}
-            >
-              <SelectTrigger
-                className='w-44'
-                aria-label={t('aiDesk.usage.person')}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>
-                  {t('aiDesk.usage.allPeople')}
-                </SelectItem>
-                {(people.data ?? []).map((person) => (
-                  <SelectItem key={person.id} value={person.id}>
-                    {person.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : null}
-          <span className='flex-1' />
-          <Button variant='outline' onClick={() => setPricing(true)}>
+              ))}
+            </SelectContent>
+          </Select>
+          <span className='hidden flex-1 sm:block' />
+          <Button
+            variant='outline'
+            className='col-span-2 sm:col-span-1'
+            onClick={() => setPricing(true)}
+          >
+            <TagIcon aria-hidden />
             {t('aiDesk.prices.open')}
           </Button>
         </div>
 
         <LoadError error={report.error} retry={report.reload} />
-        {!data && !report.error ? <TableSkeleton rows={3} /> : null}
-        {data && data.totals.runs === 0 && data.rows.length === 0 ? (
-          // Nothing used in the range: one empty state, not an empty chart, a zero total and an empty table.
-          <PlainEmpty title={t('aiDesk.usage.emptyTitle')} />
+        {!data && !report.error ? <TableSkeleton rows={4} /> : null}
+        {empty ? (
+          <PlainEmpty
+            title={t('aiDesk.usage.emptyTitle')}
+            icon={BarChart3Icon}
+            tone='blue'
+          />
         ) : data ? (
           <>
+            <div
+              className='grid grid-cols-2 gap-3 lg:grid-cols-4'
+              data-testid='ai-usage-totals'
+            >
+              <Total
+                icon={WalletIcon}
+                tone='green'
+                label={t('aiDesk.usage.kpi.cost')}
+                value={costOrGap(data.totals)}
+              />
+              <Total
+                icon={PlayIcon}
+                tone='blue'
+                label={t('aiDesk.usage.kpi.runs')}
+                value={number(data.totals.runs)}
+              />
+              <Total
+                icon={CoinsIcon}
+                tone='violet'
+                label={t('aiDesk.usage.kpi.tokens')}
+                value={tokenText(TOTAL_TOKENS(data.totals), locale)}
+              />
+              <Total
+                icon={ClockIcon}
+                tone='amber'
+                label={t('aiDesk.usage.kpi.time')}
+                value={durationText(data.totals.durationMs, locale)}
+              />
+            </div>
+
             <section
-              className='flex flex-col gap-3'
+              className='flex flex-col gap-3 rounded-lg border p-4'
               data-testid='ai-usage-chart'
             >
-              <div className='flex flex-wrap items-center gap-3'>
-                <div className='min-w-0 flex-1'>
-                  <p className='text-2xl font-semibold'>
-                    {totalCost ?? tokenText(TOTAL_TOKENS(data.totals), locale)}
-                  </p>
-                  <p className='text-sm text-muted-foreground'>
-                    {t('aiDesk.usage.summary', {
-                      runs: new Intl.NumberFormat(locale).format(
-                        data.totals.runs,
-                      ),
-                      tokens: tokenText(TOTAL_TOKENS(data.totals), locale),
-                    })}
-                  </p>
-                </div>
-                <ToggleGroup
-                  value={[metric]}
-                  onValueChange={(next) =>
-                    next[0] && setMetric(next[0] as ChartMetric)
-                  }
-                  variant='outline'
-                  className='w-fit rounded-lg'
-                >
-                  <ToggleGroupItem value='cost' className='rounded-md'>
-                    {t('aiDesk.usage.metric.cost')}
-                  </ToggleGroupItem>
-                  <ToggleGroupItem value='tokens' className='rounded-md'>
-                    {t('aiDesk.usage.metric.tokens')}
-                  </ToggleGroupItem>
-                </ToggleGroup>
+              <div className='flex flex-wrap items-center justify-between gap-3'>
+                <h2 className='flex items-center gap-2 text-base font-semibold'>
+                  <IconTile icon={BarChart3Icon} tone='cyan' size={24} />
+                  {t('aiDesk.usage.byDay')}
+                </h2>
+                <SegmentedButtons
+                  value={metric}
+                  ariaLabel={t('aiDesk.usage.byDay')}
+                  onChange={setMetric}
+                  options={[
+                    { value: 'cost', label: t('aiDesk.usage.metric.cost') },
+                    { value: 'tokens', label: t('aiDesk.usage.metric.tokens') },
+                  ]}
+                />
               </div>
-              <DayChart points={data.daily} metric={metric} locale={locale} />
+              <DayChart
+                points={data.daily}
+                range={range}
+                metric={metric}
+                locale={locale}
+              />
             </section>
 
-            <Section
-              title={t('aiDesk.usage.tableTitle')}
-              testId='ai-usage-table'
-              actions={
-                <Select
-                  items={groups.map((group) => ({
-                    value: group,
-                    label: t(`aiDesk.usage.groups.${group}`),
-                  }))}
-                  value={groupBy}
-                  onValueChange={(next) => next && set('groupBy', String(next))}
-                >
-                  <SelectTrigger
-                    className='w-36'
-                    aria-label={t('aiDesk.usage.tableTitle')}
-                  >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {groups.map((group) => (
-                      <SelectItem key={group} value={group}>
-                        {t(`aiDesk.usage.groups.${group}`)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              }
+            <section
+              className='flex flex-col gap-2'
+              data-testid='ai-usage-table'
             >
               {data.rows.length === 0 ? (
-                <PlainEmpty title={t('aiDesk.usage.emptyTitle')} />
+                <PlainEmpty
+                  title={t('aiDesk.usage.emptyTitle')}
+                  icon={BarChart3Icon}
+                  tone='blue'
+                />
               ) : (
-                <DataTable<UsageRow>
-                  tableId={null}
-                  columns={columns}
-                  data={[...data.rows]}
-                  getRowId={(row) => row.key}
-                  pagination={false}
-                  renderCard={(row) => (
-                    <div className='flex items-start justify-between gap-3 rounded-lg border p-3 text-sm'>
-                      <span className='min-w-0 font-medium'>
-                        {row.original.name ?? row.original.key}
-                      </span>
-                      <span className='text-right'>
-                        {costText(row.original.cost, locale) ??
-                          tokenText(TOTAL_TOKENS(row.original), locale)}
-                      </span>
-                    </div>
-                  )}
+                <UsageTable
+                  rows={data.rows}
+                  groupBy={groupBy}
+                  locale={locale}
+                  grand={grand}
+                  valueOf={valueOf}
+                  costOrGap={costOrGap}
                 />
               )}
               {data.unpricedModels.length > 0 ? (
-                <p className='text-sm text-muted-foreground'>
+                <p className='flex items-center gap-2 text-sm text-muted-foreground'>
+                  <TagIcon className='size-4 text-tone-amber' aria-hidden />
                   {t('aiDesk.usage.unpriced', {
                     models: data.unpricedModels.join(', '),
                   })}
                 </p>
               ) : null}
-            </Section>
+            </section>
           </>
         ) : null}
 
@@ -373,6 +376,8 @@ export default function UsagePage(): ReactElement {
           <Section
             title={t('aiDesk.usage.outsideTitle')}
             testId='ai-usage-outside'
+            icon={CpuIcon}
+            tone='violet'
           >
             <ul className='flex flex-col divide-y rounded-lg border text-sm'>
               {outside.data.rows.map((row) => (
@@ -410,134 +415,138 @@ export default function UsagePage(): ReactElement {
   );
 }
 
-/** One bar per day on an SVG that scales to its box, so it reads at 390 as well as at 1440. */
-function DayChart({
-  points,
-  metric,
-  locale,
+/** One total: its own icon tile and colour, the label, the number. */
+function Total({
+  icon,
+  tone,
+  label,
+  value,
 }: {
-  readonly points: readonly UsagePoint[];
-  readonly metric: ChartMetric;
+  readonly icon: LucideIcon;
+  readonly tone: Tone;
+  readonly label: string;
+  readonly value: string;
+}): ReactElement {
+  return (
+    <div className='flex min-w-0 items-center gap-3 rounded-lg border p-3'>
+      <IconTile icon={icon} tone={tone} size={40} />
+      <div className='min-w-0'>
+        <p className='text-sm text-muted-foreground'>{label}</p>
+        <p className='text-lg font-semibold whitespace-nowrap tabular-nums sm:text-xl'>
+          {value}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The usage table. A table of a handful of rows, so a plain one: the heading never breaks inside a word, the numbers
+ * take what they need and the last column (the share) takes the rest, so no column stands empty and wide. Thin vertical
+ * lines between columns; under 768px each row is a card.
+ */
+function UsageTable({
+  rows,
+  groupBy,
+  locale,
+  grand,
+  valueOf,
+  costOrGap,
+}: {
+  readonly rows: readonly UsageRow[];
+  readonly groupBy: UsageGroupBy;
   readonly locale: string;
+  readonly grand: number;
+  readonly valueOf: (row: UsageRow) => number;
+  readonly costOrGap: (row: UsageRow) => string;
 }): ReactElement {
   const { t } = useTranslation();
-  const [hover, setHover] = useState<number | null>(null);
-  const boxRef = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(640);
-  // The chart is drawn at the width of its box, so its text keeps one size from 390 to 1440.
-  useEffect(() => {
-    const node = boxRef.current;
-    if (!node) return;
-    const watch = new ResizeObserver(([entry]) => {
-      if (entry) setWidth(Math.max(280, Math.round(entry.contentRect.width)));
-    });
-    watch.observe(node);
-    return () => watch.disconnect();
-  }, []);
-  const values = points.map((point) => chartValue(point, metric));
-  const max = Math.max(0, ...values);
-  if (points.length === 0 || max === 0)
-    return <PlainEmpty title={t('aiDesk.usage.chartEmpty')} />;
-  const ticks = niceTicks(max);
-  const top = ticks[ticks.length - 1] ?? 1;
-  const digits = tickDigits(ticks);
-  const unit = costOf(
-    points.find((point) => costOf(point.cost))?.cost,
-  )?.currency;
-  const label = (value: number) =>
-    metric === 'tokens'
-      ? tokenText(value, locale)
-      : new Intl.NumberFormat(locale, {
-          style: 'currency',
-          currency: unit ?? 'USD',
-          minimumFractionDigits: digits,
-          maximumFractionDigits: digits,
-        }).format(value);
-  const W = width;
-  const H = 220;
-  const left = metric === 'tokens' ? 56 : 72;
-  const bottom = 24;
-  const innerW = W - left - 8;
-  const innerH = H - bottom - 8;
-  const slot = innerW / points.length;
-  const every = Math.max(
-    1,
-    Math.ceil(points.length / Math.max(2, Math.floor(innerW / 64))),
-  );
+  const number = (value: number) => new Intl.NumberFormat(locale).format(value);
+  const percent = (row: UsageRow) =>
+    grand > 0 ? Math.round((valueOf(row) / grand) * 100) : 0;
+  const nameOf = (row: UsageRow): string =>
+    groupBy === 'day'
+      ? fullDayText(row.key)
+      : groupBy === 'tool'
+        ? toolTitle(row.name ?? row.key)
+        : (row.name ?? row.key);
+  const head =
+    'border-l border-table-column-line px-2.5 py-1.5 text-right text-xs font-medium whitespace-nowrap text-muted-foreground first:border-l-0';
+  const cell =
+    'border-l border-table-column-line px-2.5 py-1.5 text-right text-[13px] tabular-nums whitespace-nowrap';
   return (
-    <div
-      ref={boxRef}
-      className='relative'
-      role='img'
-      aria-label={t('aiDesk.usage.chartLabel')}
-    >
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className='block'>
-        {ticks.map((tick) => {
-          const y = 8 + innerH - (tick / top) * innerH;
+    <div className='overflow-hidden rounded-lg border'>
+      <table className='hidden w-full md:table'>
+        <thead className='bg-muted/40'>
+          <tr className='border-b'>
+            <th className={`${head} !text-left`}>
+              {t(`aiDesk.usage.groups.${groupBy}`)}
+            </th>
+            <th className={head}>{t('aiDesk.usage.columns.runs')}</th>
+            <th className={head}>{t('aiDesk.usage.columns.tokens')}</th>
+            <th className={head}>{t('aiDesk.usage.columns.time')}</th>
+            <th className={head}>{t('aiDesk.usage.columns.cost')}</th>
+            <th className={`${head} !text-left`}>
+              {t('aiDesk.usage.columns.share')}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const look = groupLook(groupBy, row.key);
+            const share = percent(row);
+            return (
+              <tr key={row.key} className='border-b last:border-b-0'>
+                <td className='min-w-48 px-2.5 py-1.5 text-[13px]'>
+                  <span className='flex items-center gap-2.5'>
+                    <IconTile icon={look.icon} tone={look.tone} size={24} />
+                    <span className='font-medium'>{nameOf(row)}</span>
+                  </span>
+                </td>
+                <td className={cell}>{number(row.runs)}</td>
+                <td className={cell}>{tokenText(TOTAL_TOKENS(row), locale)}</td>
+                <td className={cell}>{durationText(row.durationMs, locale)}</td>
+                <td className={cell}>{costOrGap(row)}</td>
+                <td className='w-[26%] min-w-40 border-l border-table-column-line px-2.5 py-1.5'>
+                  <span className='flex items-center gap-2'>
+                    <span className='h-2 min-w-0 flex-1 overflow-hidden rounded-sm bg-muted'>
+                      <span
+                        className='block h-full rounded-sm bg-chart-1'
+                        style={{ width: `${share}%` }}
+                      />
+                    </span>
+                    <span className='w-10 text-right text-xs tabular-nums text-muted-foreground'>
+                      {share}%
+                    </span>
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <ul className='divide-y md:hidden'>
+        {rows.map((row) => {
+          const look = groupLook(groupBy, row.key);
           return (
-            <g key={tick}>
-              <line
-                x1={left}
-                x2={W - 8}
-                y1={y}
-                y2={y}
-                className='stroke-border'
-              />
-              <text
-                x={left - 6}
-                y={y + 4}
-                textAnchor='end'
-                className='fill-muted-foreground text-[11px]'
-              >
-                {label(tick)}
-              </text>
-            </g>
+            <li key={row.key} className='flex items-center gap-3 px-3 py-2.5'>
+              <IconTile icon={look.icon} tone={look.tone} size={32} />
+              <span className='min-w-0 flex-1'>
+                <span className='block truncate text-sm font-medium'>
+                  {nameOf(row)}
+                </span>
+                <span className='block truncate text-xs text-muted-foreground'>
+                  {number(row.runs)} {t('aiDesk.usage.columns.runs')},{' '}
+                  {tokenText(TOTAL_TOKENS(row), locale)}
+                </span>
+              </span>
+              <span className='shrink-0 text-sm font-medium tabular-nums'>
+                {costOrGap(row)}
+              </span>
+            </li>
           );
         })}
-        {points.map((point, index) => {
-          const value = values[index] ?? 0;
-          const height = (value / top) * innerH;
-          const x = left + index * slot + slot * 0.15;
-          return (
-            <g
-              key={point.day}
-              onMouseEnter={() => setHover(index)}
-              onMouseLeave={() => setHover(null)}
-            >
-              <rect
-                x={left + index * slot}
-                y={8}
-                width={slot}
-                height={innerH}
-                fill='transparent'
-              />
-              <rect
-                x={x}
-                y={8 + innerH - height}
-                width={slot * 0.7}
-                height={height}
-                rx={2}
-                className={hover === index ? 'fill-primary' : 'fill-primary/70'}
-              />
-              {index % every === 0 ? (
-                <text
-                  x={left + index * slot + slot / 2}
-                  y={H - 6}
-                  textAnchor='middle'
-                  className='fill-muted-foreground text-[11px]'
-                >
-                  {dayText(point.day)}
-                </text>
-              ) : null}
-            </g>
-          );
-        })}
-      </svg>
-      {hover !== null && points[hover] ? (
-        <div className='pointer-events-none absolute top-0 right-0 rounded-md border bg-popover px-2 py-1 text-sm shadow-sm'>
-          {fullDayText(points[hover].day)}: {label(values[hover] ?? 0)}
-        </div>
-      ) : null}
+      </ul>
     </div>
   );
 }

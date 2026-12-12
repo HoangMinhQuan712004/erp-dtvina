@@ -25,7 +25,6 @@ const systemStatus = {
     cpu: 'CPU',
     database: 'Database size',
     errors: 'Server errors',
-    uptime: 'App reachable',
   },
   details: {
     backup: {
@@ -98,14 +97,6 @@ const systemStatus = {
       many_other: '{{count}} server errors in the last 10 minutes.',
       checkFailed: 'Server errors could not be counted.',
     },
-    uptime: {
-      ok: 'The app opens normally.',
-      notConnected: 'Not connected to Uptime Kuma.',
-      noData: 'No reading from Uptime Kuma yet.',
-      unreachable: 'The app cannot be opened.',
-      slow: 'The app is slow: {{ms}} ms on average over the last 15 minutes.',
-      checkFailed: 'Uptime Kuma could not be read.',
-    },
   },
   actions: {
     emailSettings: 'View channels',
@@ -122,9 +113,8 @@ const systemStatus = {
     '30d': '30 days',
     '90d': '90 days',
   },
-  groups: { outside: 'From outside', server: 'Server', app: 'Application' },
+  groups: { server: 'Server', app: 'Application' },
   rows: {
-    uptime: 'App reachable',
     disk: 'Disk space',
     ram: 'RAM',
     cpu: 'CPU',
@@ -134,9 +124,8 @@ const systemStatus = {
     backup: 'Backup',
     email: 'Failed email',
   },
-  notConnected: 'Not connected',
   since: 'Since {{time}}',
-  collecting: 'Collecting data since {{time}}',
+
   nameColon: '{{name}}:',
   chartLabel: '{{name}} chart',
   noNumber: 'No reading yet',
@@ -144,16 +133,12 @@ const systemStatus = {
     percent: '{{value}}%',
     megabytes: '{{value}} MB',
     gigabytes: '{{value}} GB',
-    milliseconds: '{{value}} ms',
     errors_one: '{{count}} error',
     errors_other: '{{count}} errors',
     jobs_one: '{{count}} job',
     jobs_other: '{{count}} jobs',
     mails_one: '{{count}} email',
     mails_other: '{{count}} emails',
-    up: 'Reachable',
-    partial: 'Down for a while',
-    down: 'Not reachable',
     failedNight: 'Failed night',
   },
   tip: '{{time}}: {{value}}',
@@ -170,7 +155,6 @@ const systemStatus = {
     max: 'Highest',
   },
   thresholds: {
-    uptime: 'Look: answers over 2 seconds. Broken: cannot be opened.',
     disk: 'Look: under 15% free. Broken: under 5% free.',
     ram: 'Look: over 85% for 15 minutes. Broken: over 95%.',
     cpu: 'Look: hourly average over 80%. Broken: over 95%.',
@@ -181,8 +165,6 @@ const systemStatus = {
     email: 'Look: a failed email in 24 hours. Broken: 3 all failed.',
   },
   advice: {
-    uptime:
-      'Check the ERP server and Caddy. Not connected: set UPTIME_KUMA_URL and UPTIME_KUMA_API_KEY.',
     disk: 'Delete old backups or add disk space.',
     ram: 'Find the process using memory, restart or add RAM.',
     cpu: 'See which background work is heavy. If it lasts, add cores.',
@@ -210,7 +192,6 @@ const systemStatus = {
     cpu: 'CPU averaged over 95% for the last hour.',
     database: 'The database cannot be reached.',
     errors: '10 or more server errors in 10 minutes.',
-    uptime: 'Uptime Kuma reports the app cannot be opened.',
   },
   templates: {
     category: 'System',

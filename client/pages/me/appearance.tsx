@@ -1,19 +1,21 @@
 import { useAppLocale } from '@nocobase/app-plugin-i18n/client';
 import { useTranslation } from '@nocobase/i18n/client';
+import {
+  Languages,
+  LayoutList,
+  Moon,
+  Palette,
+  Sun,
+  SunMoon,
+} from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useId, type ReactElement, type ReactNode } from 'react';
 
+import { IconTile } from '#components/icon-tile';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { Card, CardContent } from '#components/ui/card';
-import {
-  Field,
-  FieldGroup,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from '#components/ui/field';
-import { RadioGroup, RadioGroupItem } from '#components/ui/radio-group';
+import type { Tone } from '#components/tone';
+import { cn } from 'cn';
 
 import { useLocaleChange } from '../../layouts/components/use-locale-change.js';
 import { useThemePreset } from '../../theme/theme-context.js';
@@ -22,8 +24,9 @@ import { themePresets } from '../../theme/theme-presets.js';
 const COLOR_MODES = ['light', 'dark', 'system'] as const;
 
 /**
- * Language and appearance: the same preferences as the account menu's Language and Theme shortcuts, so a change in one
- * shows in the other. They belong to this browser and person; no permission applies.
+ * Preferences (docs/design/vong-2-ca-nhan.md): the same language, color mode and density as the account menu's shortcuts,
+ * so a change in one shows in the other. Each choice is a tile that shows what it looks like (Dribbble "Appearance
+ * settings" by Untitled UI: pictures to pick from, not a list of words). They belong to this browser and person.
  */
 export default function AppearancePage(): ReactElement {
   const { t } = useTranslation();
@@ -33,96 +36,180 @@ export default function AppearancePage(): ReactElement {
   const { preset, setPreset } = useThemePreset();
 
   return (
-    <PageContainer>
-      <PageHeader
-        title={t('settings.personal.appearance.title')}
-        description={t('settings.personal.appearance.description')}
-      />
-      <Card>
-        <CardContent>
-          <FieldGroup>
-            {locales.length > 1 ? (
-              <Choices
-                legend={t('actions.language', { defaultValue: 'Language' })}
-                value={locale}
-                disabled={switching}
-                onChange={handleLocaleChange}
-                options={locales.map((definition) => ({
-                  value: definition.locale,
-                  label: definition.label,
-                }))}
-              />
-            ) : null}
-            <Choices
-              legend={t('appearance.mode', { defaultValue: 'Color mode' })}
-              value={theme ?? 'system'}
-              onChange={(value) => setTheme(String(value))}
-              options={COLOR_MODES.map((mode) => ({
-                value: mode,
-                label: t('appearance.' + mode, {
-                  defaultValue: mode[0].toUpperCase() + mode.slice(1),
-                }),
-              }))}
-            />
-            <Choices
-              legend={t('appearance.preset', { defaultValue: 'Theme' })}
-              value={preset}
-              onChange={(value) => {
-                const selected = themePresets.find((item) => item.id === value);
-                if (selected) setPreset(selected.id);
-              }}
-              options={themePresets.map((item) => ({
-                value: item.id,
-                label: t(item.labelKey, {
-                  defaultValue:
-                    item.id.charAt(0).toUpperCase() + item.id.slice(1),
-                }),
-              }))}
-            />
-          </FieldGroup>
-        </CardContent>
-      </Card>
+    <PageContainer className='max-w-4xl'>
+      <PageHeader title={t('settings.personal.appearance.title')} />
+      <div className='flex flex-col gap-5'>
+        <Choices
+          icon={SunMoon}
+          tone='violet'
+          legend={t('appearance.mode', { defaultValue: 'Color mode' })}
+          value={theme ?? 'system'}
+          onChange={setTheme}
+          options={COLOR_MODES.map((mode) => ({
+            value: mode,
+            label: t('appearance.' + mode, {
+              defaultValue: mode[0].toUpperCase() + mode.slice(1),
+            }),
+            preview: <ModePreview mode={mode} />,
+          }))}
+        />
+        <Choices
+          icon={LayoutList}
+          tone='teal'
+          legend={t('appearance.preset', { defaultValue: 'Theme' })}
+          value={preset}
+          onChange={(value) => {
+            const selected = themePresets.find((item) => item.id === value);
+            if (selected) setPreset(selected.id);
+          }}
+          options={themePresets.map((item) => ({
+            value: item.id,
+            label: t(item.labelKey, {
+              defaultValue: item.id.charAt(0).toUpperCase() + item.id.slice(1),
+            }),
+            preview: <DensityPreview dense={item.id === 'compact'} />,
+          }))}
+        />
+        {locales.length > 1 ? (
+          <Choices
+            icon={Languages}
+            tone='blue'
+            legend={t('actions.language', { defaultValue: 'Language' })}
+            value={locale}
+            disabled={switching}
+            onChange={handleLocaleChange}
+            options={locales.map((definition) => ({
+              value: definition.locale,
+              label: definition.label,
+              preview: (
+                <span className='grid h-14 place-items-center text-2xl font-semibold text-tone-blue-foreground'>
+                  {codeOf(definition.locale)}
+                </span>
+              ),
+            }))}
+          />
+        ) : null}
+      </div>
     </PageContainer>
   );
 }
 
+const codeOf = (locale: string): string =>
+  locale.startsWith('zh') ? '中' : locale.slice(0, 2).toUpperCase();
+
+/**
+ * The mode as a picture: sun on a warm field, moon on a dusk field, both halves for "system". The page's own tokens
+ * cannot be shown in the other mode (the theme switches on the document, not on a block), so the tiles say it with
+ * the tone colours that stay the same in both modes.
+ */
+function ModePreview({ mode }: { readonly mode: 'light' | 'dark' | 'system' }) {
+  const sun = (
+    <span className='grid h-14 flex-1 place-items-center bg-tone-amber-surface text-tone-amber-foreground'>
+      <Sun aria-hidden className='size-6' />
+    </span>
+  );
+  const moon = (
+    <span className='grid h-14 flex-1 place-items-center bg-tone-violet-surface text-tone-violet-foreground'>
+      <Moon aria-hidden className='size-6' />
+    </span>
+  );
+  return (
+    <div className='flex'>
+      {mode !== 'dark' ? sun : null}
+      {mode !== 'light' ? moon : null}
+    </div>
+  );
+}
+
+/** Rows of a list, tight or loose, so the density can be seen before it is chosen. */
+function DensityPreview({ dense }: { readonly dense: boolean }) {
+  return (
+    <div
+      className={cn('flex h-14 flex-col p-1.5', dense ? 'gap-0.5' : 'gap-1.5')}
+    >
+      {Array.from({ length: dense ? 6 : 4 }, (_, index) => (
+        <span key={index} className='h-1.5 rounded-sm bg-muted-foreground/30' />
+      ))}
+    </div>
+  );
+}
+
+interface Option {
+  readonly value: string;
+  readonly label: ReactNode;
+  readonly preview: ReactNode;
+  readonly icon?: typeof Sun;
+}
+
 interface ChoicesProps {
+  readonly icon: typeof Palette;
+  readonly tone: Tone;
   readonly legend: ReactNode;
   readonly value: string;
   readonly disabled?: boolean;
-  readonly onChange: (value: unknown) => void;
-  readonly options: readonly { value: string; label: ReactNode }[];
+  readonly onChange: (value: string) => void;
+  readonly options: readonly Option[];
 }
 
+/** One group of picture tiles: a native radio inside each tile, so the keyboard and the screen reader get it free. */
 function Choices({
+  icon,
+  tone,
   legend,
   value,
   disabled,
   onChange,
   options,
 }: ChoicesProps): ReactElement {
-  const id = useId();
+  const groupId = useId();
   return (
-    <FieldSet>
-      <FieldLegend variant='label'>{legend}</FieldLegend>
-      <RadioGroup
-        value={value}
-        onValueChange={onChange}
-        disabled={disabled}
-        className='flex flex-wrap gap-x-6 gap-y-2'
-      >
-        {options.map((option) => (
-          <Field key={option.value} orientation='horizontal' className='w-auto'>
-            <RadioGroupItem value={option.value} id={`${id}-${option.value}`} />
-            <FieldLabel
-              htmlFor={`${id}-${option.value}`}
-              className='font-normal'
+    <fieldset
+      disabled={disabled}
+      className='rounded-lg border bg-card p-4 disabled:opacity-60'
+    >
+      <legend className='sr-only'>{legend}</legend>
+      <div className='mb-3 flex items-center gap-2.5 text-sm font-semibold'>
+        <IconTile icon={icon} tone={tone} size={32} />
+        {legend}
+      </div>
+      <div className='grid grid-cols-3 gap-3 max-sm:gap-2'>
+        {options.map((option) => {
+          const Icon = option.icon;
+          const selected = option.value === value;
+          return (
+            <label
+              key={option.value}
+              className={cn(
+                'relative flex min-h-11 cursor-pointer flex-col overflow-hidden rounded-md border bg-background transition-colors hover:bg-hover/60',
+                'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
+                selected && 'border-primary ring-1 ring-primary',
+              )}
             >
-              {option.label}
-            </FieldLabel>
-          </Field>
-        ))}
-      </RadioGroup>
-    </FieldSet>
+              <input
+                type='radio'
+                name={groupId}
+                value={option.value}
+                checked={selected}
+                onChange={() => onChange(option.value)}
+                className='sr-only'
+              />
+              <div className='border-b bg-muted/40'>{option.preview}</div>
+              <span className='flex items-center gap-1.5 px-2.5 py-2 text-sm font-medium'>
+                {Icon ? (
+                  <Icon
+                    aria-hidden
+                    className={cn(
+                      'size-4',
+                      selected ? 'text-primary' : 'text-muted-foreground',
+                    )}
+                  />
+                ) : null}
+                {option.label}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
   );
 }

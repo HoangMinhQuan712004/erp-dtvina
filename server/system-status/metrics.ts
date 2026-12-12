@@ -4,7 +4,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
 /**
- * Where the numbers of RAM, CPU, the database and Uptime Kuma come from (docs/design/tinh-trang-2.md, mục 2 và 4). The
+ * Where the numbers of RAM, CPU and the database come from (docs/design/tinh-trang-2.md, mục 2). The
  * parsing is pure and tested on text; reading a file or asking the database is the thin part around it.
  */
 
@@ -140,66 +140,4 @@ export async function readDatabaseFacts(
   }
   await knex.raw('SELECT 1');
   return { sizeMb: 0 };
-}
-
-export interface KumaConfig {
-  readonly url?: string;
-  readonly apiKey?: string;
-}
-
-export const kumaConfigured = (config: KumaConfig | undefined): boolean =>
-  Boolean(config?.url?.trim() && config.apiKey?.trim());
-
-export interface KumaReading {
-  /** False when any monitor is down. */
-  readonly up: boolean;
-  /** Mean answer time of the monitors that answered, in milliseconds. */
-  readonly ms?: number;
-}
-
-/**
- * Uptime Kuma's `/metrics` is the Prometheus text format. `monitor_status` is 1 up, 0 down, 2 pending (a retry is under
- * way, not yet a fault) and 3 maintenance; `monitor_response_time` is in milliseconds and -1 when the check failed.
- */
-export function parseKumaMetrics(text: string): KumaReading | undefined {
-  const status: number[] = [];
-  const times: number[] = [];
-  for (const line of text.split('\n')) {
-    const match =
-      /^(monitor_status|monitor_response_time)\{[^}]*\}\s+(-?[\d.]+)/u.exec(
-        line,
-      );
-    if (!match) continue;
-    const value = Number(match[2]);
-    if (!Number.isFinite(value)) continue;
-    if (match[1] === 'monitor_status') status.push(value);
-    else if (value > 0) times.push(value);
-  }
-  if (!status.length) return undefined;
-  return {
-    up: !status.includes(0),
-    ...(times.length
-      ? { ms: times.reduce((sum, n) => sum + n, 0) / times.length }
-      : {}),
-  };
-}
-
-/** Asks Kuma for its metrics; the API key is the password of a basic login with no user name. Never throws the key. */
-export async function readKuma(
-  config: KumaConfig,
-  options: {
-    readonly fetch?: typeof fetch;
-    readonly timeoutMs?: number;
-  } = {},
-): Promise<KumaReading | undefined> {
-  if (!kumaConfigured(config)) return undefined;
-  const base = config.url!.trim().replace(/\/+$/u, '');
-  const response = await (options.fetch ?? fetch)(`${base}/metrics`, {
-    headers: {
-      authorization: `Basic ${Buffer.from(`:${config.apiKey!.trim()}`).toString('base64')}`,
-    },
-    signal: AbortSignal.timeout(options.timeoutMs ?? 5000),
-  });
-  if (!response.ok) throw new Error(`metrics answered ${response.status}`);
-  return parseKumaMetrics(await response.text());
 }

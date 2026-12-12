@@ -96,6 +96,17 @@ const processRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
                 componentLoader: () => import('./case-edit-drawer.js'),
               },
               {
+                // "Sơ đồ": the state diagram, a drawer since 2026-12-12 (docs/design/vong-2-danh-so-quy-trinh.md).
+                name: 'processDiagram',
+                path: 'diagram',
+                authz: allowed('read'),
+                presentation: {
+                  kind: 'drawer',
+                  title: 'quyTrinh5.blocks.diagram',
+                },
+                componentLoader: () => import('./diagram-drawer.js'),
+              },
+              {
                 name: 'processParameters',
                 path: 'parameters',
                 authz: allowed('parameters'),

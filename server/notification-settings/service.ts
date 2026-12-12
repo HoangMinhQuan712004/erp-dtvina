@@ -58,6 +58,25 @@ export const SCENARIO_GROUPS = [
 export type ScenarioGroup = (typeof SCENARIO_GROUPS)[number];
 
 export const CHANNEL_SETTINGS_TABLE = 'notificationChannelSettings';
+export const USER_CHOICES_TABLE = 'notificationUserChoices';
+
+/** Kinds that do not go to a signed-in person's own notices (an invitee, an address typed into a request). */
+const NOT_PERSONAL = ['users.', 'erp2.accounting.'] as const;
+
+/** One kind as one person sees it: only the channels the administrator lets through, each with that person's choice. */
+export interface PersonalKindView {
+  readonly id: string;
+  readonly group: ScenarioGroup;
+  readonly category: Text;
+  readonly name: Text;
+  readonly trigger: Text;
+  readonly channels: Partial<
+    Record<
+      ChannelKey,
+      { readonly required: boolean; readonly enabled: boolean }
+    >
+  >;
+}
 export const CONTENT_OVERRIDES_TABLE = 'notificationContentOverrides';
 
 /** The settings item of the module (notification-settings.md, "Quyền"). */
@@ -408,14 +427,125 @@ export class NotificationSettingsService {
    * Which channels a notice of this kind goes through now: built for it, its switch on and the application's switch
    * on. A required channel ignores both switches. A kind nobody registered goes everywhere, as before this module.
    */
-  async gate(scenarioId: string): Promise<Record<ChannelKey, boolean>> {
+  async gate(
+    scenarioId: string,
+    userId?: string,
+  ): Promise<Record<ChannelKey, boolean>> {
     const spec = this.specs.get(scenarioId);
     const snapshot = await this.snapshot();
     const result = { inbox: true, push: true, email: true };
     if (!spec) return result;
     for (const channel of CHANNEL_KEYS)
       result[channel] = this.channelState(spec, snapshot, channel).effective;
+    // The person's own "off" for a channel the kind does not require. A failed read keeps the notice going.
+    if (userId) {
+      const off = await this.turnedOff(userId, scenarioId).catch(
+        () => new Set<ChannelKey>(),
+      );
+      for (const channel of off)
+        if (!spec.required?.includes(channel)) result[channel] = false;
+    }
     return result;
+  }
+
+  private async turnedOff(
+    userId: string,
+    scenarioId: string,
+  ): Promise<Set<ChannelKey>> {
+    const rows = await this.deps.database
+      .connection()
+      .query.selectFrom(USER_CHOICES_TABLE)
+      .selectAll()
+      .where('userId', '=', userId)
+      .where('scenarioId', '=', scenarioId)
+      .execute<Record<string, unknown>>();
+    return new Set(rows.map((row) => String(row.channel) as ChannelKey));
+  }
+
+  /** Every kind that can reach this person, with their switches; a channel the administrator closed is left out. */
+  async personalKinds(userId: string): Promise<PersonalKindView[]> {
+    const snapshot = await this.snapshot();
+    const rows = await this.deps.database
+      .connection()
+      .query.selectFrom(USER_CHOICES_TABLE)
+      .selectAll()
+      .where('userId', '=', userId)
+      .execute<Record<string, unknown>>();
+    const off = new Set(
+      rows.map((row) => `${String(row.scenarioId)}|${String(row.channel)}`),
+    );
+    const result: PersonalKindView[] = [];
+    for (const spec of this.scenarios()) {
+      if (NOT_PERSONAL.some((prefix) => spec.id.startsWith(prefix))) continue;
+      const channels: PersonalKindView['channels'] = {};
+      for (const channel of CHANNEL_KEYS) {
+        const state = this.channelState(spec, snapshot, channel);
+        if (!state.supported || !state.effective) continue;
+        channels[channel] = {
+          required: state.required,
+          enabled: state.required || !off.has(`${spec.id}|${channel}`),
+        };
+      }
+      if (!Object.keys(channels).length) continue;
+      result.push({
+        id: spec.id,
+        group: spec.group,
+        category: spec.category,
+        name: spec.name,
+        trigger: spec.trigger,
+        channels,
+      });
+    }
+    return result;
+  }
+
+  /** Turn one channel of one kind on or off for this person. */
+  async setPersonalChoice(
+    userId: string,
+    scenarioId: string,
+    channel: ChannelKey,
+    enabled: boolean,
+  ): Promise<PersonalKindView> {
+    const spec = this.spec(scenarioId);
+    if (
+      NOT_PERSONAL.some((prefix) => spec.id.startsWith(prefix)) ||
+      !spec.channels.includes(channel)
+    )
+      throw new NotificationSettingsError(
+        'CHANNEL_NOT_SUPPORTED',
+        `${scenarioId} does not use ${channel} for a person.`,
+      );
+    if (spec.required?.includes(channel))
+      throw new NotificationSettingsError(
+        'CHANNEL_REQUIRED',
+        `${scenarioId} cannot go without ${channel}.`,
+      );
+    const connection = this.deps.database.connection();
+    await connection.query
+      .deleteFrom(USER_CHOICES_TABLE)
+      .where('userId', '=', userId)
+      .where('scenarioId', '=', scenarioId)
+      .where('channel', '=', channel)
+      .execute();
+    if (!enabled)
+      await connection.query
+        .insertInto(USER_CHOICES_TABLE)
+        .values({
+          userId,
+          scenarioId,
+          channel,
+          updatedAt: new Date(this.now()),
+        })
+        .execute();
+    const kind = (await this.personalKinds(userId)).find(
+      (item) => item.id === scenarioId,
+    );
+    if (!kind)
+      throw new NotificationSettingsError(
+        'CHANNEL_NOT_SUPPORTED',
+        `${scenarioId} is closed for ${channel}.`,
+      );
+    return kind;
   }
 
   private channelState(

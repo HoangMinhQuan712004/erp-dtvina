@@ -8,7 +8,6 @@ import { Button, buttonVariants } from '#components/ui/button';
 import { FormDrawer } from '#components/overlay';
 import type {
   SystemCheck,
-  SystemRange,
   SystemSeries,
 } from '#hooks/use-system-status';
 
@@ -16,9 +15,7 @@ import { RowChart, TimeAxis } from './chart.js';
 import type { ChartSpan } from './geometry.js';
 import { useFormatters } from './format.js';
 import {
-  collectingSince,
   episodesFor,
-  isUnconnected,
   summaryOf,
   withCurrent,
   type RowSpec,
@@ -38,8 +35,6 @@ export function RowDetail({
   check,
   data,
   span,
-  range,
-  outages,
   action,
   onClose,
 }: {
@@ -47,8 +42,6 @@ export function RowDetail({
   readonly check: SystemCheck | undefined;
   readonly data: SystemSeries | undefined;
   readonly span: ChartSpan;
-  readonly range: SystemRange;
-  readonly outages: SystemSeries['episodes']['uptime'];
   readonly action: { path: string; label: string } | undefined;
   readonly onClose: () => void;
 }): ReactElement {
@@ -69,7 +62,6 @@ export function RowDetail({
         span.to,
       )
     : rawPoints;
-  const collecting = collectingSince(data);
   const highest = points.length
     ? Math.max(...points.map(([, value]) => value))
     : undefined;
@@ -114,22 +106,13 @@ export function RowDetail({
                   <span
                     className={cn(
                       'text-sm font-semibold',
-                      isUnconnected(check)
-                        ? 'text-muted-foreground'
-                        : LEVEL_TEXT[check.level],
+                      LEVEL_TEXT[check.level],
                     )}
                   >
-                    {isUnconnected(check)
-                      ? t('systemStatus.notConnected')
-                      : t(`systemStatus.levels.${check.level}`)}
+                    {t(`systemStatus.levels.${check.level}`)}
                   </span>
                 ) : null}
               </div>
-              {summary?.sub ? (
-                <span className='text-sm text-muted-foreground tabular-nums'>
-                  {format.reading(summary.sub)}
-                </span>
-              ) : null}
               {check?.since && check.level !== 'ok' ? (
                 <span className='block text-sm text-muted-foreground'>
                   {t('systemStatus.since', {
@@ -141,28 +124,18 @@ export function RowDetail({
           </div>
           <div className='border bg-card'>
             <div className='border-b'>
-              <TimeAxis range={range} span={span} format={format.tick} />
+              <TimeAxis span={span} format={format.tick} />
             </div>
-            {collecting !== undefined ? (
-              <p className='border-b px-3 py-1 text-xs text-muted-foreground'>
-                {t('systemStatus.collecting', {
-                  time: format.dateTime(collecting),
-                })}
-              </p>
-            ) : null}
             <RowChart
               row={row}
               points={points}
               stepMs={data?.stepMs ?? 3_600_000}
               span={span}
-              range={range}
-              outages={outages}
               height={140}
-              empty={isUnconnected(check)}
               label={t('systemStatus.chartLabel', { name })}
             />
           </div>
-          {highest !== undefined && row.kind !== 'strip' ? (
+          {highest !== undefined ? (
             <p className='text-sm text-muted-foreground tabular-nums'>
               {t('systemStatus.detail.max')}:{' '}
               {format.reading({

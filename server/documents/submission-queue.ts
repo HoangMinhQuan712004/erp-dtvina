@@ -224,7 +224,12 @@ export class SubmissionNotifier {
     const kind: SubmissionNoticeKind =
       notice.row.status === 'failed' ? 'failed' : 'finished';
     const settings = this.deps.settings?.();
-    if (settings && !(await settings.gate(submissionScenarioId(kind))).inbox)
+    if (
+      settings &&
+      !(
+        await settings.gate(submissionScenarioId(kind), notice.row.enqueuedById)
+      ).inbox
+    )
       return;
     const t = await this.translator();
     const content = renderSubmissionNotice(

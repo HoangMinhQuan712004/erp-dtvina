@@ -195,48 +195,28 @@ describe('audit trail', () => {
           event('e3', { action: 'brandNew.thing', result: 'error' }),
         ]),
     );
-    await within(table).findByText('Delete role');
-    // Device, source and action type are in "Column settings" but hidden until shown (audit.md, "Bảng").
-    expect(headers(table)).toEqual([
-      'Time',
-      'Performed by',
-      'Unit',
-      'Module',
-      'Action',
-      'Object',
-      'Result',
-      'IP',
-    ]);
-    // Two lines: the name, then the account; the units at the time are chips of their own column, the primary first
-    // and "+1" for the other.
+    await within(table).findByText(/^Delete role$/iu);
+    // One sentence per row, and the time at the right; person, unit, module, action, object, device, source and type
+    // are in "Column settings" but hidden until shown (docs/design/soat-phien-truoc-lam.md).
+    expect(headers(table)).toEqual(['What happened', 'Time']);
     expect(within(table).getAllByText('Lan')[0]).toBeInTheDocument();
-    expect(
-      within(table).getAllByText('lan@example.com')[0],
-    ).toBeInTheDocument();
-    const units = within(table).getAllByRole('group', { name: 'Unit' })[0];
-    expect(units.querySelector('[data-slot=tone-chip]')).toHaveTextContent(
-      'Sales 1',
-    );
-    expect(
-      within(units).getByRole('button', { name: /1 more/u }),
-    ).toBeInTheDocument();
     // A person is a round avatar in the tone of their id; the action a square tile in its type's tone.
-    expect(table.querySelector('[data-slot=avatar][data-tone]')).not.toBeNull();
+    expect(table.querySelector('[data-slot=avatar][data-tone]')).toBeNull();
     expect(
       table.querySelector('[data-slot=icon-tile][data-tone=violet]'),
     ).not.toBeNull();
-    // The module, then its subsystem under it.
-    const place = within(table).getAllByText('Accounts and sign-in')[0];
-    expect(place.nextSibling).toHaveTextContent('System settings');
+    // Under the sentence: the module, then its subsystem, in one muted line.
+    expect(
+      within(table).getAllByText('Accounts and sign-in › System settings')[0],
+    ).toBeInTheDocument();
     // An object without a recorded name never shows its internal id.
-    expect(within(table).getByText('No name recorded')).toBeInTheDocument();
     expect(within(table).queryByText('398857502457858')).toBeNull();
     // A code without a name shows as itself, marked, so the missing translation is seen.
     expect(within(table).getByText('brandNew.thing')).toBeInTheDocument();
     expect(within(table).getByText('no name yet')).toBeInTheDocument();
-    // Success is plain text; a refusal and an error take labels of their own colours.
-    for (const node of within(table).getAllByText('Succeeded'))
-      expect(node.closest('[data-slot=badge]')).toBeNull();
+    // The Result and IP columns are hidden until asked for: a success says nothing, so only a refusal and an error show,
+    // as a label of their own colour beside the action (docs/design/soat-phien-truoc-lam.md).
+    expect(within(table).queryByText('Succeeded')).toBeNull();
     expect(
       within(table).getByText('Denied').closest('[data-slot=badge]'),
     ).not.toBeNull();
@@ -254,7 +234,7 @@ describe('audit trail', () => {
       expect(lookups.map((call) => call.path)).toContain('org/units'),
     );
     await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
-    await user.click(within(table).getAllByText('Sign in')[0]);
+    await user.click(within(table).getAllByText(/^Sign in$/iu)[0]);
     const drawer = await screen.findByRole('dialog', {
       name: 'Action details',
     });
@@ -281,12 +261,25 @@ describe('audit trail', () => {
     );
   });
 
+  it('shows changes first: routine sign-ins are left out until "All" is chosen, and any search shows every row', async () => {
+    const user = userEvent.setup();
+    const { calls } = await renderEvents('/settings/audit/events', () =>
+      page([event('e1')]),
+    );
+    await waitFor(() => expect(calls.at(-1)?.hideRoutine).toBe('true'));
+    await user.click(screen.getByText('All', { exact: true }));
+    await waitFor(() => expect(calls.at(-1)?.hideRoutine).toBeUndefined());
+    expect(search().get('view')).toBe('all');
+    await user.click(screen.getByText('Changes', { exact: true }));
+    await waitFor(() => expect(calls.at(-1)?.hideRoutine).toBe('true'));
+  });
+
   it('scopes the list by subsystem or module, and hides the Module column once a module is chosen', async () => {
     const user = userEvent.setup();
     const { calls, table } = await renderEvents('/settings/audit/events', () =>
       page([event('e1')]),
     );
-    await within(table).findAllByText('Sign in');
+    await within(table).findAllByText(/^Sign in$/iu);
     // "Subsystem / module" is a field of the Filter menu now, and still the URL's `subsystem` or `module`.
     const editor = await addFilter('Subsystem / module', user);
     await user.click(
@@ -295,13 +288,11 @@ describe('audit trail', () => {
     await waitFor(() => expect(calls.at(-1)?.subsystem).toBe('settings'));
     expect(search().get('subsystem')).toBe('settings');
     expect(search().get('filter')).toBeNull();
-    expect(headers(table)).toContain('Module');
 
     // One at a time: a module replaces the subsystem.
     await user.click(within(editor).getByRole('option', { name: 'Roles' }));
     await waitFor(() => expect(calls.at(-1)?.module).toBe('permissions'));
     expect(calls.at(-1)?.subsystem).toBeUndefined();
-    await waitFor(() => expect(headers(table)).not.toContain('Module'));
     expect(search().get('module')).toBe('permissions');
     await user.keyboard('{Escape}');
     // The condition is a chip; the button carries no count.
@@ -365,7 +356,7 @@ describe('audit trail', () => {
     const { table } = await renderEvents('/settings/audit/events', () =>
       page([event('e1')]),
     );
-    await within(table).findAllByText('Sign in');
+    await within(table).findAllByText(/^Sign in$/iu);
     const names = (editor: HTMLElement) =>
       within(editor)
         .getAllByRole('option')
@@ -386,7 +377,7 @@ describe('audit trail', () => {
     const { calls, table } = await renderEvents('/settings/audit/events', () =>
       page([event('e1')]),
     );
-    await within(table).findAllByText('Sign in');
+    await within(table).findAllByText(/^Sign in$/iu);
     // No ready-made filters any more (owner, 2026-11-22): "Failed" is the result condition, like any other.
     const editor = await addFilter('Result', user);
     expect(within(editor).queryAllByRole('checkbox')).toHaveLength(0);
@@ -407,12 +398,6 @@ describe('audit trail', () => {
     // With no condition the chip row is gone.
     expect(screen.queryByRole('list', { name: 'Filters in use' })).toBeNull();
 
-    await user.click(
-      within(table).getByRole('button', { name: /Performed by/u }),
-    );
-    await waitFor(() =>
-      expect(calls.at(-1)).toMatchObject({ sort: 'actor', order: 'asc' }),
-    );
     // Newest first is the default; the time header turns it to oldest first, and back.
     await user.click(within(table).getByRole('button', { name: /^Time/u }));
     await waitFor(() =>
@@ -456,7 +441,7 @@ describe('audit trail', () => {
     const { calls, table } = await renderEvents('/settings/audit/events', () =>
       page([event('e1')]),
     );
-    await within(table).findAllByText('Sign in');
+    await within(table).findAllByText(/^Sign in$/iu);
     const editor = await addFilter('Performed by', user);
     // "Me" leads the people.
     await user.click(await within(editor).findByRole('option', { name: 'Me' }));
@@ -469,7 +454,7 @@ describe('audit trail', () => {
       '/settings/audit/events',
       () => page([event('e1')]),
     );
-    await within(table).findAllByText('Sign in');
+    await within(table).findAllByText(/^Sign in$/iu);
     const editor = await addFilter('Performed by', user);
     await user.type(
       // The search box of the people list, first in the editor.
@@ -532,7 +517,7 @@ describe('audit trail', () => {
               })
             : page([event('e1')], { nextCursor: 'n1', total: 120 }),
     );
-    await within(table).findAllByText('Sign in');
+    await within(table).findAllByText(/^Sign in$/iu);
     expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
     // No number of rows in the foot (table.md, 2026-11-22).
     expect(screen.queryByText('120 rows')).toBeNull();
@@ -541,7 +526,7 @@ describe('audit trail', () => {
     ).toBeDisabled();
 
     await user.click(screen.getByRole('button', { name: 'Go to next page' }));
-    await within(table).findByText('Change password');
+    await within(table).findByText(/^Change password$/iu);
     expect(calls.at(-1)).toMatchObject({ cursor: 'n1', direction: 'next' });
     // The total is kept, so the second page asks for no count.
     expect(calls.at(-1)?.count).toBeUndefined();
@@ -551,12 +536,12 @@ describe('audit trail', () => {
     await user.click(
       screen.getByRole('button', { name: 'Go to previous page' }),
     );
-    await within(table).findAllByText('Sign in');
+    await within(table).findAllByText(/^Sign in$/iu);
     expect(calls.at(-1)?.cursor).toBeUndefined();
     expect(search().get('page')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Go to last page' }));
-    await within(table).findByText('Sign out');
+    await within(table).findByText(/^Sign out$/iu);
     // The last page has no cursor, which the server would count; the list already knows the total.
     expect(calls.at(-1)).toMatchObject({ direction: 'last', count: 'false' });
     expect(calls.at(-1)?.cursor).toBeUndefined();
@@ -578,7 +563,7 @@ describe('audit trail', () => {
             : { total: undefined, totalCapped: undefined }),
         }),
     );
-    await within(table).findByText('Change password');
+    await within(table).findByText(/^Change password$/iu);
     expect(screen.getByText('Page 2 of 3')).toBeInTheDocument();
     const reads = calls.filter((call) => call.cursor === 'n1');
     // One read, which counted: the total arriving does not send the request again without it.
@@ -604,7 +589,7 @@ describe('audit trail', () => {
             })
           : page(rows('a', 50), { nextCursor: 'n1', total: 60 }),
     );
-    await within(table).findAllByText('Sign in');
+    await within(table).findAllByText(/^Sign in$/iu);
     expect(screen.getByText('Page 1 of 2')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Go to next page' }));
     expect(await screen.findByText('Page 2 of 3')).toBeInTheDocument();
@@ -617,7 +602,7 @@ describe('audit trail', () => {
     const { table } = await renderEvents('/settings/audit/events', () =>
       page([event('e1')], { nextCursor: 'n1', total: 1000, totalCapped: true }),
     );
-    await within(table).findAllByText('Sign in');
+    await within(table).findAllByText(/^Sign in$/iu);
     expect(screen.queryByText(/More than/u)).toBeNull();
     expect(screen.getByText('Page 1')).toBeInTheDocument();
     const last = screen.getByRole('button', { name: 'Go to last page' });
@@ -677,7 +662,7 @@ describe('audit trail', () => {
         }),
       },
     );
-    await screen.findAllByText('Sign in');
+    await screen.findAllByText(/^Sign in$/iu);
     await user.click(screen.getByRole('button', { name: 'Filter' }));
     const fields = await screen.findByRole('dialog', { name: 'Add a filter' });
     // "Subsystem / module" leads the fields, then time and the person.

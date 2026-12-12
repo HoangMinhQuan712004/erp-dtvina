@@ -58,7 +58,7 @@ export const chungTu = {
       headLevelHint: '1 为单据所在部门，2 为其上一级。',
       q2: '何时需要审批？',
       always: '所有{{type}}',
-      onlyWhen: '仅当…',
+      onlyWhen: '仅当',
       q3: '此步骤叫什么？',
       defaultTitle: '审批第 {{index}} 步',
       after: '排在哪一步之后？',

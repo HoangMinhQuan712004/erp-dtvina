@@ -156,7 +156,11 @@ export default function SkillsPage(): ReactElement {
           {!skills.data && !skills.error ? <TableSkeleton /> : null}
           {skills.data ? (
             list.length === 0 ? (
-              <PlainEmpty title={t('aiDesk.skills.emptyTitle')} />
+              <PlainEmpty
+                title={t('aiDesk.skills.emptyTitle')}
+                icon={BookOpenIcon}
+                tone='amber'
+              />
             ) : (
               <DataTable<Skill>
                 tableId={null}

@@ -25,6 +25,7 @@ import {
 } from './form.js';
 import { LinkValue, optionText } from './link-value.js';
 import { companyHint, companyLabel, keyExists } from './row-text.js';
+import { createContext, useContext } from 'react';
 import { asText, type useAccountingForm } from './use-form.js';
 import { useHasChoices, useOptionLookup } from './use-has-choices.js';
 
@@ -33,6 +34,18 @@ import { useHasChoices, useOptionLookup } from './use-has-choices.js';
  * khoản mặc định, Thiết lập kế toán, and the terms rows of Thiết lập bán hàng and mua hàng. A page gives its form (whose
  * fields of the company are saved at `accounting/company`) and asks for a row by the field's name.
  */
+
+/**
+ * Whether a row prints its one-line hint under the label. The Công ty page turns them off (docs/design/soat-phien-truoc-lam.md:
+ * the label and the box say what to type, the preview says what it does); the accounting settings keep them.
+ */
+export const CompanyHintsContext = createContext(true);
+
+function useHint(): (name: string) => string | undefined {
+  const { t } = useTranslation();
+  const on = useContext(CompanyHintsContext);
+  return (name) => (on ? companyHint(t, name) : undefined);
+}
 
 type Form = ReturnType<typeof useAccountingForm>;
 type Lookup = ReadonlyMap<string, CatalogOption>;
@@ -210,6 +223,7 @@ function LinkRow({
   readonly onPicked?: (name: string, option: CatalogOption | undefined) => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const hint = useHint();
   const kind = LINK_KINDS[name];
   const filter = FILTERS[name];
   const label = companyLabel(t, keyExists(t), name);
@@ -253,7 +267,7 @@ function LinkRow({
       id={name}
       controlId={controlId}
       label={label}
-      hint={companyHint(t, name)}
+      hint={hint(name)}
       {...(filled ? { badge: t('accounting.company.justFilled') } : {})}
       changed={form.changed(name)}
       previous={
@@ -303,6 +317,7 @@ function MasterRow({
   readonly form: Form;
 }): ReactElement {
   const { t } = useTranslation();
+  const hint = useHint();
   const pick = MASTER_PICKS[name];
   const label = companyLabel(t, keyExists(t), name);
   const saved = asText(form.current?.[name]);
@@ -312,7 +327,7 @@ function MasterRow({
       id={name}
       controlId={`company-${name}`}
       label={label}
-      hint={companyHint(t, name)}
+      hint={hint(name)}
       changed={form.changed(name)}
       previous={savedName || (saved ? '' : t('accounting.company.unset'))}
       error={form.error(name)}
@@ -347,6 +362,7 @@ function MasterRow({
 
 function LogoRow({ form }: { readonly form: Form }): ReactElement {
   const { t } = useTranslation();
+  const hint = useHint();
   const [tooBig, setTooBig] = useState(false);
   const label = companyLabel(t, keyExists(t), 'companyLogo');
   const picked = asText(form.value('companyLogo'));
@@ -371,7 +387,7 @@ function LogoRow({ form }: { readonly form: Form }): ReactElement {
       id='companyLogo'
       controlId='company-companyLogo'
       label={label}
-      hint={companyHint(t, 'companyLogo')}
+      hint={hint('companyLogo')}
       changed={form.changed('companyLogo')}
       previous={
         asText(form.current?.companyLogo)
@@ -443,6 +459,7 @@ function LogoRow({ form }: { readonly form: Form }): ReactElement {
 /** "Budget Detail": the role that may go over a budget set to Stop (a Link to Role in company.json). */
 function BudgetRoleRow({ form }: { readonly form: Form }): ReactElement {
   const { t } = useTranslation();
+  const hint = useHint();
   const name = 'exceptionBudgetApproverRole';
   const label = companyLabel(t, keyExists(t), name);
   const roles = useRoles().data?.data;
@@ -455,7 +472,7 @@ function BudgetRoleRow({ form }: { readonly form: Form }): ReactElement {
       id={name}
       controlId={`company-${name}`}
       label={label}
-      hint={companyHint(t, name)}
+      hint={hint(name)}
       changed={form.changed(name)}
       previous={savedName || t('accounting.company.unset')}
       error={form.error(name)}
@@ -487,7 +504,10 @@ export function useCompanyRows(
     fields,
     filled = [],
     onPicked,
+    hints = true,
   }: {
+    /** `false` leaves the one-line hint out of every row (the Công ty page). */
+    readonly hints?: boolean;
     readonly fields: readonly string[];
     readonly filled?: readonly string[];
     readonly onPicked?: (
@@ -497,6 +517,8 @@ export function useCompanyRows(
   },
 ): (name: string) => ReactElement {
   const { t, i18n } = useTranslation();
+  const ctxHint = useHint();
+  const hint = hints ? ctxHint : () => undefined;
   const exists = keyExists(t);
   const { current, canUpdate } = form;
 
@@ -539,7 +561,7 @@ export function useCompanyRows(
           id={name}
           controlId={`company-${name}`}
           label={label(name)}
-          hint={companyHint(t, name)}
+          hint={hint(name)}
           changed={form.changed(name)}
           previous={savedText(name) || unset()}
           error={form.error(name)}
@@ -565,7 +587,7 @@ export function useCompanyRows(
           key={name}
           id={name}
           label={label(name)}
-          hint={companyHint(t, name)}
+          hint={hint(name)}
           control={
             <span
               data-slot='currency-value'
@@ -593,7 +615,7 @@ export function useCompanyRows(
           id={name}
           controlId={`company-${name}`}
           label={label(name)}
-          hint={companyHint(t, name)}
+          hint={hint(name)}
           changed={form.changed(name)}
           previous={shown ?? unset()}
           error={form.error(name)}
@@ -620,7 +642,7 @@ export function useCompanyRows(
           id={name}
           controlId={`company-${name}`}
           label={label(name)}
-          hint={companyHint(t, name)}
+          hint={hint(name)}
           checked={form.value(name) === true}
           readOnly={!canUpdate}
           changed={form.changed(name)}
@@ -647,7 +669,7 @@ export function useCompanyRows(
           id={name}
           controlId={`company-${name}`}
           label={label(name)}
-          hint={companyHint(t, name)}
+          hint={hint(name)}
           changed={form.changed(name)}
           previous={was ?? unset()}
           error={form.error(name)}

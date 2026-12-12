@@ -39,11 +39,8 @@ import {
 import {
   CpuMeter,
   readDatabaseFacts,
-  readKuma,
   readMemoryPercent,
   type DatabaseFacts,
-  type KumaConfig,
-  type KumaReading,
 } from '../system-status/metrics.js';
 import { SampleRecorder, type Collectors } from '../system-status/recorder.js';
 import { SampleStore } from '../system-status/samples.js';
@@ -175,7 +172,6 @@ export default class SystemStatusProvider extends ServiceProvider<Application> {
         cpu: () => cpu.read(),
         database: () => readDatabaseFacts(database.connection()),
         errors: this.errorCounter(),
-        kuma: () => config.get<KumaConfig>('uptimeKuma'),
       };
       this.recorder = new SampleRecorder({
         store,
@@ -199,29 +195,16 @@ export default class SystemStatusProvider extends ServiceProvider<Application> {
       cpu: () => Promise<number | undefined>;
       database: () => Promise<DatabaseFacts>;
       errors: ErrorCounter;
-      kuma: () => KumaConfig | undefined;
     },
   ): Collectors {
     const readers = createReaders(sources);
-    // One database read and one Kuma read serve the two rows each of them feeds.
+    // One database read serves the two rows it feeds.
     let databaseOf: { slot: number; facts: Promise<DatabaseFacts> } | undefined;
     const databaseFacts = (slot: number) => {
       if (databaseOf?.slot !== slot)
         databaseOf = { slot, facts: metrics.database() };
       return databaseOf.facts;
     };
-    let kumaOf:
-      { slot: number; reading: Promise<KumaReading | undefined> } | undefined;
-    const kuma = (slot: number) => {
-      if (kumaOf?.slot !== slot)
-        kumaOf = {
-          slot,
-          reading: readKuma(metrics.kuma() ?? {}),
-        };
-      return kumaOf.reading;
-    };
-    const connected = () =>
-      Boolean(metrics.kuma()?.url?.trim() && metrics.kuma()?.apiKey?.trim());
     return {
       disk: async () => {
         const stats = await statfs(sources.storagePath());
@@ -242,15 +225,6 @@ export default class SystemStatusProvider extends ServiceProvider<Application> {
       },
       emailFailed: async () =>
         (await readers.countDeliveries('failed', SLOT_MS)),
-      uptime: async (slot) => {
-        if (!connected()) return undefined;
-        const reading = await kuma(slot);
-        return reading ? (reading.up ? 1 : 0) : undefined;
-      },
-      uptimeMs: async (slot) => {
-        if (!connected()) return undefined;
-        return (await kuma(slot))?.ms;
-      },
       backup: async () => {
         const row = await sources
           .connection()

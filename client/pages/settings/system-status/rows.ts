@@ -2,7 +2,6 @@ import {
   Cpu,
   Database,
   DatabaseBackup,
-  Globe,
   HardDrive,
   ListChecks,
   Mail,
@@ -30,7 +29,6 @@ import type {
  */
 
 export type RowKey =
-  | 'uptime'
   | 'disk'
   | 'ram'
   | 'cpu'
@@ -39,8 +37,8 @@ export type RowKey =
   | 'jobs'
   | 'backup'
   | 'email';
-export type GroupKey = 'outside' | 'server' | 'app';
-export type RowKind = 'strip' | 'line' | 'bars' | 'nightly';
+export type GroupKey = 'server' | 'app';
+export type RowKind = 'line' | 'bars' | 'nightly';
 
 export interface RowSpec {
   readonly key: RowKey;
@@ -64,21 +62,6 @@ export interface GroupSpec {
 }
 
 export const GROUPS: readonly GroupSpec[] = [
-  {
-    key: 'outside',
-    icon: Globe,
-    tone: 'cyan',
-    rows: [
-      {
-        key: 'uptime',
-        icon: Globe,
-        tone: 'cyan',
-        check: 'uptime',
-        series: 'uptime',
-        kind: 'strip',
-      },
-    ],
-  },
   {
     key: 'server',
     icon: HardDrive,
@@ -168,7 +151,7 @@ export const GROUPS: readonly GroupSpec[] = [
 export const ROWS: readonly RowSpec[] = GROUPS.flatMap((group) => group.rows);
 
 export type Unit =
-  'percent' | 'size' | 'milliseconds' | 'errors' | 'jobs' | 'mails';
+  'percent' | 'size' | 'errors' | 'jobs' | 'mails';
 
 /** A number and what it counts, formatted by `formatReading`. */
 export interface Reading {
@@ -178,11 +161,9 @@ export interface Reading {
 /** What a point of a row says: a number, or one of the states of the strip and the nights. */
 export type PointReading =
   | { readonly kind: 'number'; readonly reading: Reading }
-  | { readonly kind: 'state'; readonly state: 'up' | 'partial' | 'down' }
   | { readonly kind: 'failedNight' };
 
 const UNIT_OF: Readonly<Record<RowKey, Unit>> = {
-  uptime: 'percent',
   disk: 'percent',
   ram: 'percent',
   cpu: 'percent',
@@ -195,8 +176,6 @@ const UNIT_OF: Readonly<Record<RowKey, Unit>> = {
 
 const total = (points: readonly SystemPoint[]): number =>
   points.reduce((sum, [, value]) => sum + value, 0);
-const mean = (points: readonly SystemPoint[]): number | undefined =>
-  points.length ? total(points) / points.length : undefined;
 
 /** The point whose stretch holds `at`: the nearest one when the stretches are apart. */
 export function pointAt(
@@ -227,7 +206,7 @@ export function summaryOf(
   row: RowSpec,
   check: SystemCheck | undefined,
   data: SystemSeries | undefined,
-): { main: Reading; sub?: Reading } | undefined {
+): { main: Reading } | undefined {
   const unit = UNIT_OF[row.key];
   const points = data?.series[row.series] ?? [];
   const param = (name: string): number | undefined => {
@@ -235,18 +214,6 @@ export function summaryOf(
     return typeof value === 'number' ? value : undefined;
   };
   switch (row.key) {
-    case 'uptime': {
-      if (check?.code === 'notConnected') return undefined;
-      const share = mean(points);
-      if (share === undefined) return undefined;
-      const ms = mean(data?.series.uptimeMs ?? []);
-      return {
-        main: { unit, value: Math.round(share * 10000) / 100 },
-        ...(ms !== undefined
-          ? { sub: { unit: 'milliseconds' as const, value: Math.round(ms) } }
-          : {}),
-      };
-    }
     case 'disk': {
       const value = param('used') ?? points.at(-1)?.[1];
       return value === undefined ? undefined : { main: { unit, value } };
@@ -282,24 +249,52 @@ export function summaryOf(
 export function readingAt(row: RowSpec, point: SystemPoint): PointReading {
   const value = point[1];
   const unit = UNIT_OF[row.key];
-  if (row.key === 'uptime')
-    return {
-      kind: 'state',
-      state: value >= 1 ? 'up' : value > 0 ? 'partial' : 'down',
-    };
   if (row.key === 'backup' && value < 0) return { kind: 'failedNight' };
   return { kind: 'number', reading: { unit, value } };
 }
 
-/** The first and last moments of a range, in epoch milliseconds. */
+/** The shortest stretch the axis shows, so a little data is never drawn as a dot at the edge of an empty frame. */
+const MIN_SPAN = 3 * 3_600_000;
+
+/**
+ * The first and last moments the axis shows. A range longer than the numbers taken so far begins at the first number
+ * (not at days nobody measured), but never shows less than {@link MIN_SPAN} (three hours).
+ */
 export function spanOf(
-  data: Pick<SystemSeries, 'from' | 'to'> | undefined,
+  data: Pick<SystemSeries, 'from' | 'to' | 'firstAt'> | undefined,
   range: SystemRange,
   now = Date.now(),
 ): { from: number; to: number } {
-  if (data) return { from: Date.parse(data.from), to: Date.parse(data.to) };
+  if (data) {
+    const to = Date.parse(data.to);
+    const from = Date.parse(data.from);
+    const first = data.firstAt ? Date.parse(data.firstAt) : Number.NaN;
+    return {
+      from: Number.isFinite(first)
+        ? Math.max(from, Math.min(first, to - MIN_SPAN))
+        : from,
+      to,
+    };
+  }
   const days = { '24h': 1, '7d': 7, '30d': 30, '90d': 90 }[range];
   return { from: now - days * 86_400_000, to: now };
+}
+
+/**
+ * The smallest range that holds every number taken so far: 24 hours on a new installation, then 7, 30 and 90 days.
+ * What the page shows until the viewer chooses a range of their own.
+ */
+export function rangeCovering(
+  firstAt: string | null | undefined,
+  now = Date.now(),
+): SystemRange {
+  const first = firstAt ? Date.parse(firstAt) : Number.NaN;
+  if (!Number.isFinite(first)) return '24h';
+  const age = now - first;
+  if (age <= 86_400_000) return '24h';
+  if (age <= 7 * 86_400_000) return '7d';
+  if (age <= 30 * 86_400_000) return '30d';
+  return '90d';
 }
 
 export interface Tick {
@@ -308,31 +303,33 @@ export interface Tick {
   readonly kind: 'hour' | 'day';
 }
 
-/** Where the vertical lines and the labels of the time axis fall: local hours for a day, local midnights above. */
-export function axisTicks(
-  range: SystemRange,
-  from: number,
-  to: number,
-): Tick[] {
+/**
+ * Where the vertical lines and the labels of the time axis fall, by how much time the axis holds: local hours up to a
+ * day and a half, local midnights above.
+ */
+export function axisTicks(from: number, to: number): Tick[] {
   const ticks: Tick[] = [];
-  if (range === '24h') {
+  const span = to - from;
+  if (span <= 36 * 3_600_000) {
+    const every = span <= 4 * 3_600_000 ? 1 : span <= 12 * 3_600_000 ? 2 : 4;
     const first = new Date(from);
     first.setMinutes(0, 0, 0);
-    first.setHours(Math.ceil((first.getHours() + 1) / 4) * 4);
-    for (let at = first.getTime(); at < to;) {
+    first.setHours(Math.ceil((first.getHours() + 1) / every) * every);
+    for (let at = first.getTime(); at < to; ) {
       ticks.push({ at, kind: 'hour' });
       const next = new Date(at);
-      next.setHours(next.getHours() + 4);
+      next.setHours(next.getHours() + every);
       at = next.getTime();
     }
     return ticks;
   }
-  const every = { '7d': 1, '30d': 5, '90d': 15 }[range];
+  const days = span / 86_400_000;
+  const every = days <= 10 ? 1 : days <= 40 ? 5 : 15;
   const day = new Date(from);
   day.setHours(24, 0, 0, 0);
   for (let index = 0; day.getTime() < to; index++) {
     // A label closer than 4% to the right edge would be cut off by it.
-    if (index % every === 0 && (to - day.getTime()) / (to - from) > 0.04)
+    if (index % every === 0 && (to - day.getTime()) / span > 0.04)
       ticks.push({ at: day.getTime(), kind: 'day' });
     day.setDate(day.getDate() + 1);
   }
@@ -341,10 +338,6 @@ export function axisTicks(
 
 export const levelOfCheck = (check: SystemCheck | undefined): SystemLevel =>
   check?.level ?? 'ok';
-
-/** "Chưa nối": the one finding that is good and still says there is nothing to see. */
-export const isUnconnected = (check: SystemCheck | undefined): boolean =>
-  check?.key === 'uptime' && check.code === 'notConnected';
 
 export function episodesFor(
   row: RowSpec,
@@ -371,17 +364,4 @@ export function withCurrent(
   if (last && last[0] >= at)
     return [...points.slice(0, -1), [last[0], current]];
   return [...points, [at, current]];
-}
-
-/**
- * When the numbers began, if they do not yet cover the whole range shown (the first sample came after its start, one
- * point's length being allowed): for the note "Đang thu số liệu từ …". The same at every range. Otherwise undefined.
- */
-export function collectingSince(
-  data: SystemSeries | undefined,
-): number | undefined {
-  if (!data) return undefined;
-  const from = Date.parse(data.from);
-  const first = data.firstAt ? Date.parse(data.firstAt) : Date.parse(data.to);
-  return first > from + data.stepMs ? first : undefined;
 }

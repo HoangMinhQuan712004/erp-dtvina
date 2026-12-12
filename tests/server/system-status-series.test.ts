@@ -23,7 +23,6 @@ import {
   databaseFinding,
   errorsFinding,
   ramFinding,
-  uptimeFinding,
 } from '../../server/system-status/checks.js';
 import {
   createErrorCounter,
@@ -37,11 +36,8 @@ import {
 import {
   CpuMeter,
   cpuPercent,
-  kumaConfigured,
   parseCpuStat,
-  parseKumaMetrics,
   parseMeminfo,
-  readKuma,
 } from '../../server/system-status/metrics.js';
 import { SampleRecorder } from '../../server/system-status/recorder.js';
 import { SampleStore } from '../../server/system-status/samples.js';
@@ -145,26 +141,6 @@ describe('the level of each new row, by its threshold', () => {
     });
   });
 
-  it('app reachable: not connected is good and says so, slow over 2 seconds, down when Kuma says so', () => {
-    expect(uptimeFinding({ configured: false, recentMs: [] })).toEqual({
-      level: 'ok',
-      code: 'notConnected',
-    });
-    expect(uptimeFinding({ configured: true, recentMs: [] })).toMatchObject({
-      level: 'warn',
-      code: 'noData',
-    });
-    expect(
-      uptimeFinding({ configured: true, up: false, recentMs: [100] }),
-    ).toMatchObject({ level: 'down', code: 'unreachable' });
-    expect(
-      uptimeFinding({ configured: true, up: true, recentMs: [2500, 2600] }),
-    ).toMatchObject({ level: 'warn', code: 'slow' });
-    expect(
-      uptimeFinding({ configured: true, up: true, recentMs: [180, 200] }),
-    ).toMatchObject({ level: 'ok' });
-  });
-
   it('reads each new check from its numbers, and a check without them cannot answer', async () => {
     const recent = vi.fn(async (series: string) =>
       series === 'ram' ? [90, 91, 92] : [],
@@ -192,7 +168,6 @@ describe('the level of each new row, by its threshold', () => {
           throw new Error('postgres://u:secret@db');
         },
         errors,
-        kuma: () => undefined,
       },
     } satisfies SourceDependencies;
     const checks = createChecks(deps);
@@ -206,17 +181,12 @@ describe('the level of each new row, by its threshold', () => {
       level: 'warn',
       params: { count: 1 },
     });
-    // Not configured: no question is asked of anyone.
-    expect(await checks.uptime()).toEqual({
-      level: 'ok',
-      code: 'notConnected',
-    });
     const bare = createChecks({ ...deps, metrics: undefined });
     await expect(bare.ram()).rejects.toThrow();
   });
 });
 
-describe('reading the machine and Uptime Kuma', () => {
+describe('reading the machine', () => {
   it('RAM is what a program cannot get: MemAvailable, not MemFree', () => {
     const text =
       'MemTotal:       8000000 kB\nMemFree:         100000 kB\nMemAvailable:   2000000 kB\n';
@@ -264,63 +234,6 @@ describe('reading the machine and Uptime Kuma', () => {
     await writeFile(file, lines[2]!);
     // 200 busy of 300 more.
     expect(await meter.read()).toBeCloseTo(66.667, 2);
-  });
-
-  it('reads the monitors of /metrics: down when any one is, the mean answer time of the rest', () => {
-    const text = [
-      '# HELP monitor_status Monitor Status (1 = UP, 0= DOWN, 2= PENDING, 3= MAINTENANCE)',
-      'monitor_status{monitor_name="healthz",monitor_type="http"} 1',
-      'monitor_status{monitor_name="ping",monitor_type="ping"} 1',
-      'monitor_response_time{monitor_name="healthz",monitor_type="http"} 120',
-      'monitor_response_time{monitor_name="ping",monitor_type="ping"} 30',
-    ].join('\n');
-    expect(parseKumaMetrics(text)).toEqual({ up: true, ms: 75 });
-    expect(
-      parseKumaMetrics(
-        `${text}\nmonitor_status{monitor_name="web",monitor_type="http"} 0\nmonitor_response_time{monitor_name="web",monitor_type="http"} -1`,
-      ),
-    ).toEqual({ up: false, ms: 75 });
-    expect(parseKumaMetrics('nothing here')).toBeUndefined();
-  });
-
-  it('asks Kuma only when it is configured, with the key as a basic login, and never repeats the key', async () => {
-    expect(kumaConfigured(undefined)).toBe(false);
-    expect(kumaConfigured({ url: 'https://k.test', apiKey: '' })).toBe(false);
-    const never = vi.fn();
-    expect(await readKuma({ url: '', apiKey: '' }, { fetch: never })).toBe(
-      undefined,
-    );
-    expect(never).not.toHaveBeenCalled();
-    const fetcher = vi.fn(
-      async () =>
-        new Response('monitor_status{monitor_name="a"} 1', { status: 200 }),
-    );
-    const reading = await readKuma(
-      { url: 'https://k.test/', apiKey: 'uk1_secret' },
-      { fetch: fetcher as unknown as typeof fetch },
-    );
-    expect(reading).toEqual({ up: true });
-    const [url, init] = fetcher.mock.calls[0] as unknown as [
-      string,
-      { headers: { authorization: string } },
-    ];
-    expect(url).toBe('https://k.test/metrics');
-    expect(init.headers.authorization).toBe(
-      `Basic ${Buffer.from(':uk1_secret').toString('base64')}`,
-    );
-    const refused = vi.fn(async () => new Response('no', { status: 401 }));
-    await expect(
-      readKuma(
-        { url: 'https://k.test', apiKey: 'uk1_secret' },
-        { fetch: refused as unknown as typeof fetch },
-      ),
-    ).rejects.toThrow(/401/u);
-    await expect(
-      readKuma(
-        { url: 'https://k.test', apiKey: 'uk1_secret' },
-        { fetch: refused as unknown as typeof fetch },
-      ),
-    ).rejects.not.toThrow(/uk1_secret/u);
   });
 });
 
@@ -391,7 +304,6 @@ describe('the points of a chart', () => {
       { from: HOUR_MS, to: 3 * HOUR_MS, level: 'down' },
       { from: 6 * HOUR_MS, to: 7 * HOUR_MS, level: 'warn' },
     ]);
-    expect(pointLevel('uptime', 0.5)).toBe('warn');
     expect(pointLevel('backup', -1)).toBe('down');
     expect(slotOf(NOW + 1000)).toBe(NOW);
   });
@@ -551,7 +463,6 @@ describe('the five minute job', () => {
         ram: async () => {
           throw new Error('postgres://u:secret@h');
         },
-        uptime: async () => undefined,
         backup: async () => ({ at: NOW - 3600_000, value: 1.6 }),
       },
     });
@@ -753,7 +664,7 @@ test('401 without a session, 403 without the permission, 200 with at most 200 po
     expect(data.series.cpu!.length).toBeGreaterThan(
       range === '24h' ? 100 : 100,
     );
-    expect(data.series.uptime).toEqual([]);
+    expect(data.series).not.toHaveProperty('uptime');
   }
   // The default is a week; an unknown range is refused.
   const week = (await (await member.fetch('/systemStatus/series')).json()) as {
@@ -775,7 +686,7 @@ test('401 without a session, 403 without the permission, 200 with at most 200 po
     data: { checks: { key: string; level: string; code: string }[] };
   };
   const byKey = Object.fromEntries(status.data.checks.map((c) => [c.key, c]));
-  expect(byKey.uptime).toMatchObject({ level: 'ok', code: 'notConnected' });
+  expect(byKey.uptime).toBeUndefined();
   expect(['ok', 'warn']).toContain(byKey.ram!.level);
   expect(byKey.database!.level).toBe('ok');
   expect(byKey.errors!.level).toBe('ok');

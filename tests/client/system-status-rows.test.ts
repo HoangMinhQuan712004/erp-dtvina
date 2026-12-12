@@ -22,8 +22,6 @@ import {
 const H = 3_600_000;
 const row = (key: string) => ROWS.find((r) => r.key === key)!;
 const empty = {
-  uptime: [],
-  uptimeMs: [],
   disk: [],
   ram: [],
   cpu: [],
@@ -44,10 +42,10 @@ const data = (series: Partial<SystemSeries['series']>): SystemSeries => ({
 });
 
 describe('the rows', () => {
-  it('are nine in three groups, each with its own icon', () => {
-    expect(GROUPS.map((g) => g.rows.length)).toEqual([1, 4, 4]);
-    expect(ROWS).toHaveLength(9);
-    expect(new Set(ROWS.map((r) => r.icon)).size).toBe(9);
+  it('are eight in two groups, each with its own icon', () => {
+    expect(GROUPS.map((g) => g.rows.length)).toEqual([4, 4]);
+    expect(ROWS).toHaveLength(8);
+    expect(new Set(ROWS.map((r) => r.icon)).size).toBe(8);
   });
 
   it('say the number of now for a level and the total of the range for a count', () => {
@@ -69,33 +67,6 @@ describe('the rows', () => {
     expect(
       summaryOf(row('errors'), undefined, data({ errors: points }))?.main,
     ).toEqual({ unit: 'errors', value: 5 });
-    // Share of the range it could be opened, and the mean answer time beside it.
-    const up = summaryOf(
-      row('uptime'),
-      { key: 'uptime', level: 'ok', code: 'ok' },
-      data({
-        uptime: [
-          [0, 1],
-          [H, 1],
-          [2 * H, 0],
-          [3 * H, 1],
-        ],
-        uptimeMs: [
-          [0, 100],
-          [H, 200],
-        ],
-      }),
-    );
-    expect(up?.main).toEqual({ unit: 'percent', value: 75 });
-    expect(up?.sub).toEqual({ unit: 'milliseconds', value: 150 });
-    // Not connected has no number to show.
-    expect(
-      summaryOf(
-        row('uptime'),
-        { key: 'uptime', level: 'ok', code: 'notConnected' },
-        data({ uptime: [[0, 1]] }),
-      ),
-    ).toBeUndefined();
   });
 
   it('find the point under the pointer, and none inside a gap in the data', () => {
@@ -108,21 +79,16 @@ describe('the rows', () => {
     expect(pointAt(points, H, 1.9 * H)?.[1]).toBe(2);
     expect(pointAt(points, H, 3 * H)).toBeUndefined();
     expect(pointAt(points, H, 5.2 * H)?.[1]).toBe(9);
-    expect(readingAt(row('uptime'), [0, 0.5])).toEqual({
-      kind: 'state',
-      state: 'partial',
-    });
     expect(readingAt(row('backup'), [0, -1])).toEqual({ kind: 'failedNight' });
   });
 
   it('put the axis on local days, hours for one day', () => {
     const from = new Date(2026, 11, 5, 8, 0).getTime();
     const to = new Date(2026, 11, 12, 8, 0).getTime();
-    const days = axisTicks('7d', from, to);
+    const days = axisTicks(from, to);
     expect(days).toHaveLength(7);
     expect(days.every((tick) => new Date(tick.at).getHours() === 0)).toBe(true);
     const hours = axisTicks(
-      '24h',
       new Date(2026, 11, 11, 8, 30).getTime(),
       new Date(2026, 11, 12, 8, 30).getTime(),
     );
@@ -163,28 +129,29 @@ describe('the drawing', () => {
   });
 });
 
-describe('the note "Đang thu số liệu từ …"', () => {
-  const data = (firstAt: string | null) =>
-    ({
-      range: '7d',
-      from: '2026-12-05T00:00:00.000Z',
-      to: '2026-12-12T00:00:00.000Z',
-      stepMs: 3_600_000,
-      firstAt,
-      series: {},
-      episodes: {},
-    }) as never;
-
-  it('shows when the numbers began after the range did, the same at every range', async () => {
-    const { collectingSince } =
+describe('the span of the axis', () => {
+  it('begins the axis at the first number, never shows less than three hours, and names the smallest range that holds the numbers', async () => {
+    const { spanOf, rangeCovering } =
       await import('../../client/pages/settings/system-status/rows.js');
-    expect(collectingSince(data('2026-12-11T10:00:00.000Z'))).toBe(
+    const to = '2026-12-12T00:00:00.000Z';
+    const at = (firstAt: string | null) =>
+      spanOf({ from: '2026-12-05T00:00:00.000Z', to, firstAt }, '7d');
+    expect(at('2026-12-11T10:00:00.000Z').from).toBe(
       Date.parse('2026-12-11T10:00:00.000Z'),
     );
-    expect(collectingSince(data('2026-12-04T00:00:00.000Z'))).toBeUndefined();
-    // Nothing taken yet: the note names the present.
-    expect(collectingSince(data(null))).toBe(
-      Date.parse('2026-12-12T00:00:00.000Z'),
+    // Only twenty minutes of numbers: three hours of axis, not a dot at the edge of seven days.
+    expect(at('2026-12-11T23:40:00.000Z').from).toBe(
+      Date.parse('2026-12-11T21:00:00.000Z'),
     );
+    expect(at('2026-12-01T00:00:00.000Z').from).toBe(
+      Date.parse('2026-12-05T00:00:00.000Z'),
+    );
+    expect(at(null).from).toBe(Date.parse('2026-12-05T00:00:00.000Z'));
+    const now = Date.parse(to);
+    expect(rangeCovering(null, now)).toBe('24h');
+    expect(rangeCovering('2026-12-11T10:00:00.000Z', now)).toBe('24h');
+    expect(rangeCovering('2026-12-09T00:00:00.000Z', now)).toBe('7d');
+    expect(rangeCovering('2026-11-20T00:00:00.000Z', now)).toBe('30d');
+    expect(rangeCovering('2026-08-01T00:00:00.000Z', now)).toBe('90d');
   });
 });

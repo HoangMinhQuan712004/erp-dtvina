@@ -61,7 +61,7 @@ export const quyTrinh5 = {
     removed: 'Approval step deleted.',
     when: 'Approve when',
     always: 'Always',
-    whenCondition: 'When…',
+    whenCondition: 'When',
     needs: 'Needs',
     onePerson: 'One person',
     everyone: 'Everyone',
@@ -91,10 +91,10 @@ export const quyTrinh5 = {
     up1: 'Head of the unit one level up',
     up2: 'Head of the unit two levels up',
     deputy: 'Deputy of the unit of the creator',
-    role: 'Someone with a role…',
-    user: 'A specific person…',
-    field: 'The person named in a field of the document…',
-    other: 'Other…',
+    role: 'Someone with a role',
+    user: 'A specific person',
+    field: 'The person named in a field of the document',
+    other: 'Other',
   },
   case: {
     editTitle: 'Edit case',
@@ -170,4 +170,13 @@ export const conditionEditor = {
   typeValue: 'Type, then Enter',
   amountPlaceholder: 'e.g. 500m',
   pickPeople: 'Pick people',
+};
+
+/** The words of Approval flows, round 2 (docs/design/vong-2-danh-so-quy-trinh.md). */
+export const quyTrinh6 = {
+  diagramButton: 'Diagram',
+  offPosted: 'Posted as soon as it is saved',
+  offApproved: 'Approved as soon as it is sent',
+  filter: { all: 'All', active: 'Needs approval', label: 'Filter document types' },
+  turnOnFailed: 'Could not turn approval on. Try again.',
 };

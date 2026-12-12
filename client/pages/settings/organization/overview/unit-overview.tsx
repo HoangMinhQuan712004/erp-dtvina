@@ -313,49 +313,48 @@ function Figures({
   const { t } = useTranslation();
   const { counts } = data;
   const depth = t('orgChart.overview.stat.depth', { count: counts.depth });
-  const figures: { label: string; value: number; hint?: string }[] =
-    hasUnitsBelow
-      ? [
-          { label: t('orgChart.overview.stat.people'), value: counts.people },
-          {
-            label: t('orgChart.overview.stat.direct'),
-            value: counts.direct,
-            hint: counts.secondary
-              ? t('orgChart.overview.stat.secondary', {
-                  count: counts.secondary,
-                })
-              : undefined,
-          },
-          {
-            label: t('orgChart.overview.stat.units'),
-            value: counts.units,
-            hint: counts.archived
-              ? t('orgChart.overview.stat.pair', {
-                  a: depth,
-                  b: t('orgChart.overview.stat.archived', {
-                    count: counts.archived,
-                  }),
-                })
-              : depth,
-          },
-          { label: t('orgChart.overview.stat.steps'), value: data.lead.steps },
-        ]
-      : [
-          { label: t('orgChart.overview.stat.members'), value: counts.direct },
-          {
-            label: t('orgChart.overview.stat.secondaryLabel'),
-            value: counts.secondary,
-          },
-          { label: t('orgChart.overview.stat.steps'), value: data.lead.steps },
-        ];
-  const four = figures.length === 4;
+  // docs/design/soat-phien-truoc-lam.md (Tổ chức): the unit's own member count is already on its Thành viên tab, so it is not
+  // printed again, and a figure that is 0 has nothing to say. A strip with no figure left is not drawn.
+  const all: { label: string; value: number; hint?: string }[] = hasUnitsBelow
+    ? [
+        { label: t('orgChart.overview.stat.people'), value: counts.people },
+        {
+          label: t('orgChart.overview.stat.units'),
+          value: counts.units,
+          hint: counts.archived
+            ? t('orgChart.overview.stat.pair', {
+                a: depth,
+                b: t('orgChart.overview.stat.archived', {
+                  count: counts.archived,
+                }),
+              })
+            : depth,
+        },
+        { label: t('orgChart.overview.stat.steps'), value: data.lead.steps },
+      ]
+    : [
+        {
+          label: t('orgChart.overview.stat.secondaryLabel'),
+          value: counts.secondary,
+        },
+        { label: t('orgChart.overview.stat.steps'), value: data.lead.steps },
+      ];
+  const figures = hasUnitsBelow
+    ? all.filter((f, i) => i < 2 || f.value > 0)
+    : all.filter((f) => f.value > 0);
+  if (!figures.length) return <></>;
+  const four = false;
   return (
     <div
       role='group'
       aria-label={t('orgChart.overview.figures')}
       className={cn(
         'grid gap-y-3 border-b pb-4',
-        four ? 'grid-cols-2 @min-[680px]:grid-cols-4' : 'grid-cols-3',
+        four
+          ? 'grid-cols-2 @min-[680px]:grid-cols-4'
+          : figures.length === 3
+            ? 'grid-cols-3'
+            : 'grid-cols-2',
       )}
     >
       {figures.map((figure, index) => (

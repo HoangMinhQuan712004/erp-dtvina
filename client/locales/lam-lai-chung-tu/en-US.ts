@@ -61,7 +61,7 @@ export const chungTu = {
       headLevelHint: '1 is the document’s unit, 2 is the unit above it.',
       q2: 'When is approval needed?',
       always: 'Every {{type}}',
-      onlyWhen: 'Only when…',
+      onlyWhen: 'Only when',
       q3: 'What is this step called?',
       defaultTitle: 'Approval step {{index}}',
       after: 'Which step does it follow?',

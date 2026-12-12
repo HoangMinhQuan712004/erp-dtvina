@@ -102,6 +102,7 @@ import {
 import { ResetPasswordDialog } from './user-admin/password.js';
 import { InviteDialog } from './user-admin/invite-dialog.js';
 import type { InvitationRow } from './user-admin/invitations-model.js';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 
 /**
@@ -720,8 +721,8 @@ export default function UsersPage(): ReactElement {
         // scrolls sideways, it does not squeeze or cut the name): 26rem holds the longest email seen (35 characters), a name and the avatar.
         meta: {
           label: t('userAdmin.columns.person'),
-          minWidth: 420,
-          fitWidth: 440,
+          minWidth: 300,
+          fitWidth: 340,
         },
         enableHiding: false,
         cell: ({ row }) => (
@@ -731,11 +732,16 @@ export default function UsersPage(): ReactElement {
             username={row.original.username}
             email={row.original.email}
             nameSlot={<ProfileName user={row.original} />}
+            stacked
           >
             {row.original.id === selfId ? (
               <span className='text-xs font-normal text-muted-foreground'>
                 {t('userAdmin.you')}
               </span>
+            ) : null}
+            {/* Only a person with something to act on carries a chip: a normal account carries none. */}
+            {row.original.disabledAt ? (
+              <UserStateBadge user={row.original} size='sm' />
             ) : null}
           </UserCell>
         ),
@@ -769,9 +775,9 @@ export default function UsersPage(): ReactElement {
           const user = row.original;
           if (!user.primaryUnit)
             return (
-              <span className='text-muted-foreground'>
+              <StatusBadge tone='warning' size='sm'>
                 {t('userAdmin.noUnit')}
-              </span>
+              </StatusBadge>
             );
           const more = (user.unitCount ?? 1) - 1;
           return (
@@ -811,11 +817,13 @@ export default function UsersPage(): ReactElement {
         header: t('userAdmin.columns.roles'),
         meta: {
           label: t('userAdmin.columns.roles'),
-          minWidth: 170,
-          fitWidth: 180,
+          minWidth: 260,
+          fitWidth: 290,
         },
         cell: ({ row }) => (
           // One chip and "+N" keep the seven columns inside a 1440px screen; the popover lists the rest.
+          // A role name longer than the column is cut with "…" and its whole name is in the chip's title; widening the
+          // column by a wrapper only made the chip run under the next column (tried 2026-12-12).
           <RoleChips
             keys={rolesIn(row.original)}
             title={roles.title}
@@ -828,7 +836,14 @@ export default function UsersPage(): ReactElement {
         id: 'status',
         accessorFn: (user) => (user.disabledAt ? 1 : 0),
         header: t('settings.status'),
-        meta: { label: t('settings.status'), minWidth: 176, fitWidth: 180 },
+        // Hidden by default: a disabled account shows its chip beside the name, and the others have nothing to say here.
+        // The column (and the status filter) stay for whoever wants them.
+        meta: {
+          label: t('settings.status'),
+          minWidth: 176,
+          fitWidth: 180,
+          defaultHidden: true,
+        },
         cell: ({ row }) => <UserStateBadge user={row.original} />,
       },
       {
@@ -960,7 +975,6 @@ export default function UsersPage(): ReactElement {
           icon={Users}
           tone='blue'
           title={t('settings.users')}
-          description={t('settings.usersDescription')}
           primaryAction={create}
           actions={
             canInvite ? (
@@ -1090,7 +1104,9 @@ export default function UsersPage(): ReactElement {
                 {parts.actions}
               </div>
               <div className='flex flex-wrap items-center gap-1.5'>
-                <UserStateBadge user={row.original} size='sm' />
+                {row.original.disabledAt ? (
+                  <UserStateBadge user={row.original} size='sm' />
+                ) : null}
                 {row.original.primaryUnit ? (
                   <UnitChip
                     id={row.original.primaryUnit.id}

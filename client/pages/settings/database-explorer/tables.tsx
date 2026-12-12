@@ -352,11 +352,14 @@ export function TablesPanel({
                           'bg-accent text-accent-foreground hover:bg-accent',
                       )}
                     >
-                      <IconTile
-                        icon={KIND_TILES[item.kind]?.icon ?? Table2}
-                        tone={KIND_TILES[item.kind]?.tone ?? EXPLORER_TONE}
-                        size={24}
-                      />
+                      {/* The same icon on every plain table is noise: only a view or a materialised view gets one. */}
+                      {item.kind !== 'table' ? (
+                        <IconTile
+                          icon={KIND_TILES[item.kind]?.icon ?? Table2}
+                          tone={KIND_TILES[item.kind]?.tone ?? EXPLORER_TONE}
+                          size={24}
+                        />
+                      ) : null}
                       <span className='flex min-w-0 flex-1 items-center gap-2'>
                         <span
                           className={cn(
