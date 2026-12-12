@@ -71,6 +71,8 @@ Dựng đúng [tinh-trang-2.md](tinh-trang-2.md) (chủ chốt ngày 12/12, chí
 
 Phạm vi (chủ: "không chỉ riêng mấy ảnh tôi gửi"): mọi màn, ngăn kéo, hộp thoại của sáu module (Quy trình duyệt, Đánh số chứng từ, In ấn, AI, Tình trạng hệ thống và các tab kỹ thuật của nó). Thêm cả nhóm Cài đặt cá nhân (/me: Tài khoản và bảo mật, Tuỳ chọn, Thông báo trình duyệt, Agent, Thông báo, API key). Các mục dưới đây là ví dụ chủ chỉ ra, không phải toàn bộ.
 
+**Không bám vào cái đang có (chủ, 2026-12-12: "tôi rất quan tâm đến ui/ux nên bạn đừng bị bias vào thông tin hiện tại mà mấy module nó có").** Cột, khối, số liệu, cách chia màn hiện tại không phải điểm xuất phát. Mỗi màn bắt đầu từ việc người dùng đến đây để làm: ghi 2 đến 4 việc, việc nào hay làm nhất, cần thấy gì để làm xong ít bước nhất. Rồi mới xét từng thứ đang có: giữ, chuyển chỗ khác (ngăn, menu ⋯, màn chi tiết) hay bỏ, có lý do. Một bảng liệt kê mọi bản ghi với mọi cột sẵn có, chỉ đổi kiểu chữ và màu, là chưa làm lại. Thiết kế mới có thể cần dữ liệu app chưa có (ví dụ ảnh xem trước của mẫu in, số chứng từ đã dùng mỗi dãy): ghi ra rồi làm luôn phần server. Mọi tính năng đang có vẫn phải còn chỗ dùng.
+
 Gốc chung: màn vẫn dựng theo cấu trúc dữ liệu (chọn loại bên trái rồi xem bên phải, thẻ số, khối chữ giải thích), không theo việc người dùng làm: nhìn toàn cảnh, sửa nhanh. Điều phối duyệt bằng ảnh ít dữ liệu, chưa tự dùng như người dùng, và đã tự thu hẹp bảy màn kỹ thuật thành "sửa nhẹ".
 
 **Đánh số chứng từ.** Hai cột "chọn loại rồi xem mẫu" bắt bấm từng loại mới biết số của nó, khung phải trống gần hết. Làm lại thành một bảng mọi loại:
