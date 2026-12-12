@@ -43,6 +43,23 @@ Hai phép cũ không có dòng biểu đồ: **Lưu tệp** và **AI (runner)**.
 
 App lấy số liệu của Kuma qua `/metrics` (có khoá API của Kuma) 5 phút một lần, ghi vào cùng bảng. Để máy ERP gọi được, máy chủ thứ hai cần mở đường vào `/metrics`, chỉ cho địa chỉ IP của máy ERP: dùng tên miền con có HTTPS nếu chủ tạo (ví dụ `uptime.superbai.io`), không thì một cổng riêng chỉ mở cho IP đó. Khoá API lưu ở cấu hình triển khai, không nằm trong mã.
 
+### 4b. Cách nối mở, bán cho khách được (chủ 2026-12-12, thay cách trên)
+
+Chủ: "tôi cần giải pháp mở để sau này nếu bán còn đi setup cho khách hàng được". Đường hầm SSH riêng giữa hai máy của mình và `/metrics` không dùng: đường hầm không đem đi được, còn khoá `/metrics` mở toàn bộ monitor của một Kuma, nên một Kuma chung theo dõi nhiều khách thì khách này thấy cả khách kia.
+
+**Cách mới: đọc trang trạng thái của Kuma.** Đây là tính năng sẵn có của Kuma (bản 2.5.12 đang chạy có `GET /api/status-page/heartbeat/<slug>`, trả từng nhịp kiểm của mỗi monitor: lên/xuống, giờ, thời gian phản hồi, cùng tỉ lệ chạy 24 giờ). Mỗi khách một trang trạng thái riêng, chỉ chứa monitor của khách đó. App chỉ cần hai giá trị: địa chỉ Kuma và tên trang (slug); không khoá, không mở cổng riêng, không danh sách IP. App đọc 5 phút một lần, ghi vào cùng bảng số liệu như các dòng khác.
+
+**Ba kiểu triển khai, cùng một mã:**
+- Kuma chung của mình (máy thứ hai, qua tên miền con có HTTPS): bán kèm dịch vụ giám sát.
+- Kuma của khách, đặt trên máy khác máy chạy app.
+- Không có Kuma: dòng "App mở được" ghi "Chưa nối", kèm liên kết tới hướng dẫn.
+
+**Cài cho một khách (năm bước, làm trong giao diện Kuma, không cần vào máy):** tạo ba monitor (`/main/api/healthz`, trang web, ping máy chủ); tạo trang trạng thái với slug là mã khách cộng một đoạn ngẫu nhiên; thêm ba monitor vào trang; trong app, quản trị mở Tình trạng hệ thống, ô "Nối giám sát bên ngoài", dán địa chỉ và slug, bấm "Kiểm tra" để thấy các monitor tìm được rồi lưu. Biến môi trường `UPTIME_KUMA_URL` và `UPTIME_KUMA_STATUS_PAGE` vẫn đặt được khi triển khai; có biến thì ô trong app chỉ hiện, không sửa.
+
+**Đánh đổi:** trang trạng thái của Kuma không có mật khẩu; ai biết slug thì xem được tên monitor và tỉ lệ chạy (không có dữ liệu nghiệp vụ). Slug có đoạn ngẫu nhiên để không đoán được.
+
+**Cần chủ:** một tên miền con trỏ về máy thứ hai (ví dụ `giamsat.superbai.io`) và đồng ý thêm một site nginx có HTTPS trên máy đó, chỉ chuyển tới Kuma.
+
 **Giới hạn chủ đã chấp nhận:** khi cả app hoặc cả máy ERP sập thì không có thư nào báo; chỉ thấy dải đỏ khi mở lại trang. Cảnh báo Hộp thư chỉ chạy khi app còn sống.
 
 ## 5. Cảnh báo
