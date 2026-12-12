@@ -76,7 +76,7 @@ for (const path of LISTS)
           range.getBoundingClientRect().left -
           bodyCell.getBoundingClientRect().right;
       }
-      // Rule 30: a one-line row is 32px (44 under a finger); the tick and the first line share one centre even when a cell wraps.
+      // Rule 30 (owner 2026-12-12): every cell is centred on the row; a one-line row is 32px (44 under a finger) and the tick and a one-line chip share one centre.
       const rows = [...table.querySelectorAll<HTMLElement>('tbody tr')];
       const lowest = Math.min(
         ...rows.map((r) => r.getBoundingClientRect().height),

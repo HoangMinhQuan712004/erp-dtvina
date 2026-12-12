@@ -170,28 +170,28 @@ export function PhysicalPanel({
             <TableBody>
               {columns.map((column) => (
                 <TableRow key={column.columnName}>
-                  <TableCell className='pl-4 align-top whitespace-normal'>
+                  <TableCell className='pl-4 whitespace-normal'>
                     <ColumnName
                       column={column}
                       primary={primary.has(column.columnName)}
                     />
                   </TableCell>
-                  <TableCell className='align-top whitespace-normal'>
+                  <TableCell className='whitespace-normal'>
                     <code className='font-mono text-xs wrap-anywhere'>
                       {nativeType(column)}
                     </code>
                   </TableCell>
-                  <TableCell className='align-top whitespace-normal'>
+                  <TableCell className='whitespace-normal'>
                     {t(`databaseExplorer.${column.nullable ? 'yes' : 'no'}`)}
                   </TableCell>
-                  <TableCell className='align-top whitespace-normal'>
+                  <TableCell className='whitespace-normal'>
                     {column.default ? (
                       <code className='font-mono text-xs text-muted-foreground wrap-anywhere'>
                         {column.default.expression}
                       </code>
                     ) : null}
                   </TableCell>
-                  <TableCell className='pr-4 align-top whitespace-normal'>
+                  <TableCell className='pr-4 whitespace-normal'>
                     <Reference target={references.get(column.columnName)} />
                   </TableCell>
                 </TableRow>

@@ -645,16 +645,16 @@ function FieldTable({
       <TableBody>
         {sorted.map((row) => (
           <TableRow key={row.name}>
-            <TableCell className='max-w-80 pl-4 align-top whitespace-normal'>
+            <TableCell className='max-w-80 pl-4 whitespace-normal'>
               <FieldName row={row} {...cell} />
             </TableCell>
-            <TableCell className='align-top whitespace-normal'>
+            <TableCell className='whitespace-normal'>
               <FieldType row={row} {...cell} />
             </TableCell>
-            <TableCell className='align-top whitespace-normal'>
+            <TableCell className='whitespace-normal'>
               <FieldNullable row={row} {...cell} />
             </TableCell>
-            <TableCell className='pr-4 align-top whitespace-normal'>
+            <TableCell className='pr-4 whitespace-normal'>
               <FieldReferences row={row} {...cell} />
             </TableCell>
           </TableRow>

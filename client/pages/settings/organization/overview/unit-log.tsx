@@ -483,18 +483,18 @@ export function UnitLog({
               const props = lineProps(line);
               return (
                 <TableRow key={line.id} {...props}>
-                  <TableCell className='align-top whitespace-nowrap text-muted-foreground tabular-nums'>
+                  <TableCell className='whitespace-nowrap text-muted-foreground tabular-nums'>
                     {timeOf(line)}
                   </TableCell>
-                  <TableCell className='align-top'>{actorOf(line)}</TableCell>
-                  <TableCell className='align-top whitespace-nowrap'>
+                  <TableCell>{actorOf(line)}</TableCell>
+                  <TableCell className='whitespace-nowrap'>
                     {kindChip(line)}
                   </TableCell>
-                  <TableCell className='align-top whitespace-normal'>
+                  <TableCell className='whitespace-normal'>
                     {changeOf(line)}
                   </TableCell>
                   {subtree ? (
-                    <TableCell className='align-top whitespace-nowrap'>
+                    <TableCell className='whitespace-nowrap'>
                       {unitOf(line)}
                     </TableCell>
                   ) : null}

@@ -1167,9 +1167,9 @@ label[data-focus-visible],
 [data-slot='table-head'] {
   height: 30px;
   padding-inline: calc(var(--spacing) * 2);
-  /* Rule 30: a heading starts on the head's first line whether its neighbour wraps to two lines or not (16px line + 7px each side = 30px). */
+  /* Rule 30 (owner 2026-12-12): headings are centred on the head's height like the body cells (16px line + 7px each side = 30px). */
   padding-block: 7px;
-  vertical-align: top;
+  vertical-align: middle;
   background: var(--muted);
   color: var(--muted-foreground);
   font-size: var(--text-sm);
@@ -1866,12 +1866,12 @@ html[data-phone-picker] [data-doc-detail-sheet] {
   padding-block: 3.5px;
   font-size: var(--text-13);
 }
-/* Rule 30 (one alignment for every cell of a row; owner 2026-12-06): a cell whose text wraps made the number, the chip and the
-   date (centred) sit 9px off its first line. Every body cell is aligned to the top and its FIRST line is a 24px line box, so
-   the text, a 24px chip, a 24px avatar and the 16px tick (margin 4px) share one centre on the first line; a one-line row is
-   32px (4 + 24 + 4), 44px under a finger (10 + 24 + 10) and a wrapped cell only makes its own row taller. */
+/* Rule 30 (owner 2026-12-12, "để nó tự căn giữa chiều cao", replacing the top alignment of 2026-12-06): every body cell is
+   centred on the row's height, so a one-line cell sits in the middle beside a neighbour that takes two lines (a name over its
+   subline). Each line is a 24px line box, so the text, a 24px chip, a 24px avatar and the 16px tick (margin 4px) share one
+   centre; a one-line row is 32px (4 + 24 + 4), 44px under a finger (10 + 24 + 10) and a wrapped cell only makes its own row taller. */
 [data-slot='data-table'] [data-slot='table-body'] [data-slot='table-cell'] {
-  vertical-align: top;
+  vertical-align: middle;
   line-height: 24px;
 }
 [data-slot='data-table']
@@ -1889,9 +1889,9 @@ html[data-phone-picker] [data-doc-detail-sheet] {
     margin-block: -10px;
   }
 }
-/* Rule 30 for a two-tier head: a heading that spans both tiers sits on the first line, level with the group names beside it. */
+/* Rule 30 for a two-tier head: a heading that spans both tiers is centred on both (owner 2026-12-12). */
 [data-slot='data-table'] thead th[rowspan] {
-  vertical-align: top;
+  vertical-align: middle;
 }
 @media (pointer: coarse) {
   [data-slot='data-table'] [data-slot='table-body'] [data-slot='table-cell'] {
