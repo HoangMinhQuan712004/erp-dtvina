@@ -8,6 +8,7 @@ export const numberingRedo = {
   prefix: '前缀',
   prefixRequired: '请输入前缀。',
   counter: '流水号',
+  digits_one: '{{count}} 位',
   digits_other: '{{count}} 位',
   add: '加入编号',
   pieces: {

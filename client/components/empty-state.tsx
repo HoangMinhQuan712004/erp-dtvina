@@ -25,8 +25,11 @@ export interface EmptyStateEmptyProps extends EmptyStateBaseProps {
   readonly variant?: 'empty';
   /** "No units yet". */
   readonly title: ReactNode;
-  /** One sentence: what goes here and why to add the first one. */
-  readonly description: ReactNode;
+  /**
+   * One sentence: what goes here and why to add the first one. Optional (owner 2026-12-12, "ít chữ"): leave it out
+   * when the title already says it all.
+   */
+  readonly description?: ReactNode;
   /**
    * The action that creates the first item. When the page header already shows the same create action, leave this
    * out: one primary action per view (ui-guidelines L7).
@@ -77,9 +80,11 @@ export function EmptyState(props: EmptyStateProps): ReactElement {
           size={48}
         />
         <EmptyTitle className='text-16 font-semibold'>{title}</EmptyTitle>
-        <EmptyDescription className='max-w-sm'>
-          {props.description}
-        </EmptyDescription>
+        {props.description ? (
+          <EmptyDescription className='max-w-sm'>
+            {props.description}
+          </EmptyDescription>
+        ) : null}
       </EmptyHeader>
       {filtered && props.actions ? (
         <EmptyContent className='flex-row flex-wrap justify-center'>
