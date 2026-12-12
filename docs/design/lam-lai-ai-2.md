@@ -235,7 +235,7 @@ Không gập, không tab lồng tab (ngăn kéo của một bản ghi dùng tab 
 
 Làm theo mục 1 đến 12 với các điều chỉnh sau, theo lời chủ về năm module cài đặt (docs/design/lam-lai-5-module.md):
 
-- Không còn khối đầu trang lớn, không câu mô tả dưới tiêu đề, không dòng phụ dưới ô, không dòng chú dưới bảng. Dải tab chung và breadcrumb gọi tên trang; nút chính nằm bên phải thanh công cụ của nội dung.
+- (Phần "không câu mô tả, không dòng phụ dưới ô" đã bị chủ bỏ 2026-12-12, xem nguyên tắc 15 trong [vong-3-day-dan.md](vong-3-day-dan.md).) Không còn khối đầu trang lớn. Dải tab chung và breadcrumb gọi tên trang; nút chính nằm bên phải thanh công cụ của nội dung.
 - Chọn mô hình trò chuyện mặc định: không làm. Plugin có `PUT agents/defaultModels/chat` nhưng thiết kế không cần; trang chỉ có "Mặc định" là agent của nhóm.
 - Biểu đồ ngày là SVG tự vẽ theo bề rộng khung (không dùng echarts).
 - Thu hồi và xoá runner nằm trong ngăn kéo runner (không có menu ba chấm).

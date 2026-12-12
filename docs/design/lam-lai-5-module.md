@@ -9,7 +9,7 @@ Tài liệu này thay hướng của [soat-nham-nho.md](soat-nham-nho.md) (danh 
 ## Nguyên tắc
 
 1. Mỗi module làm tốt một việc chính người dùng vào để làm; việc đó phải thấy ngay, làm ngay.
-2. Ít chữ: không câu mô tả dưới tiêu đề trang, không đoạn giải thích, không dòng chữ phụ dưới ô. Ô cần giải thích thì đổi chính ô (lựa chọn viết sẵn bằng lời, điền sẵn, ví dụ ngay trong ô).
+2. ~~Ít chữ~~ **BỎ** (chủ, 2026-12-12: "bạn loại bỏ nguyên tắc ít chữ đi, chứ càng điều chỉnh nó càng khó dùng quá"). Mô tả ngắn dưới tiêu đề, dòng gợi ý dưới ô, nhãn đầy đủ được dùng khi giúp hiểu; xem nguyên tắc 15 trong [vong-3-day-dan.md](vong-3-day-dan.md).
 3. Máy làm thay người: điền sẵn giá trị hay dùng, tự đặt tên, chọn thay vì gõ, xem trước kết quả thay vì mô tả; cái hiếm dùng chỉ hiện khi cần.
 4. Không lặp: nhãn, biểu tượng, dòng phụ giống nhau trên mọi dòng thì bỏ; nhãn chỉ khi khác thường.
 5. Không hiện thứ rỗng: nút mở ra hộp trống (Tham số của loại không có tham số) thì ẩn nút.
