@@ -385,3 +385,10 @@ export function machineText(os: string, arch: string): string {
   };
   return `${system[os] ?? os}, ${arch}`;
 }
+
+/**
+ * The runner's model catalog names an agent "Claude · Opus 5.5"; the owner bans "·" as a separator (2026-12-12), so
+ * the AI pages show "Claude Opus 5.5". The stored name is untouched until someone saves the agent.
+ */
+export const plainAgentName = (name: string): string =>
+  name.replace(/\s*·\s*/g, ' ').trim();

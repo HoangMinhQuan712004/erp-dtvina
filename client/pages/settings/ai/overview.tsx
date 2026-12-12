@@ -49,6 +49,7 @@ import {
   SETUP_PATH,
   costText,
   overviewOf,
+  plainAgentName,
   presetRange,
   toolTitle,
   topPeople,
@@ -81,7 +82,12 @@ export default function OverviewPage(): ReactElement {
     });
     return answer.data;
   });
-  const agents = useLoad<AgentView[]>('ai:agents', () => api.agents());
+  const agents = useLoad<AgentView[]>('ai:agents', async () =>
+    (await api.agents()).map((agent) => ({
+      ...agent,
+      name: plainAgentName(agent.name),
+    })),
+  );
   const runners = useLoad('ai:runners', () => api.runners());
   const roles = useLoad('ai:chat-roles', () => api.chatRoles());
   const defaults = useLoad<string | null>('ai:chat-settings', async () => {
@@ -287,9 +293,15 @@ export default function OverviewPage(): ReactElement {
     },
   ];
 
+  // With agents on and no default the missing step is choosing one, not turning one on (staging 2026-12-12).
+  const todoKey = (todo: TodoKind): string =>
+    todo === 'agent' && eligible.length > 0 ? 'agentDefault' : todo;
   const go = (todo: TodoKind) => {
     if (todo === 'place') void navigate('/settings/runtimes');
     else if (todo === 'access') void navigate('/settings/permissions');
+    else if (eligible.length > 0)
+      // Agents are on but none is the default: the machine picks the first one; the "Mặc định" select still changes it.
+      void setDefault(eligible[0].id);
     else {
       const first = list.find((agent) => agent.status !== 'enabled');
       if (first) open(first);
@@ -323,11 +335,11 @@ export default function OverviewPage(): ReactElement {
                     />
                     <span className='min-w-0 flex-1'>
                       <span className='block font-medium'>
-                        {t(`aiDesk.todo.${todo}.title`)}
+                        {t(`aiDesk.todo.${todoKey(todo)}.title`)}
                       </span>
                     </span>
                     <Button variant='outline' onClick={() => go(todo)}>
-                      {t(`aiDesk.todo.${todo}.button`)}
+                      {t(`aiDesk.todo.${todoKey(todo)}.button`)}
                     </Button>
                   </li>
                 ))}

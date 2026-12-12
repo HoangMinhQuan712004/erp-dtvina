@@ -33,6 +33,7 @@ const aiDesk = {
   todo: {
     place: { title: 'Connect a place to run', button: 'Connect' },
     agent: { title: 'Turn on an agent', button: 'Turn on' },
+    agentDefault: { title: 'Choose the default agent', button: 'Choose' },
     access: { title: 'Let users use the assistant', button: 'Open access' },
   },
   stats: {

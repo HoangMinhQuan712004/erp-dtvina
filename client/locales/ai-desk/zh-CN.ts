@@ -33,6 +33,7 @@ const aiDesk = {
   todo: {
     place: { title: '连接运行位置', button: '连接' },
     agent: { title: '开启一个智能体', button: '开启' },
+    agentDefault: { title: '选择默认智能体', button: '选择' },
     access: { title: '允许用户使用助手', button: '开放权限' },
   },
   stats: {

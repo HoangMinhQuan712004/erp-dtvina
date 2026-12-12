@@ -36,6 +36,7 @@ const aiDesk = {
   todo: {
     place: { title: 'Nối nơi chạy', button: 'Nối' },
     agent: { title: 'Bật một agent', button: 'Bật agent' },
+    agentDefault: { title: 'Chọn agent mặc định', button: 'Chọn' },
     access: { title: 'Cho người dùng quyền dùng trợ lý', button: 'Mở quyền' },
   },
   stats: {
