@@ -1776,6 +1776,11 @@ checked folds, overflow and errors. Full defect list: [docs/design/soat-nham-nho
   replaces words where a picture carries the meaning (approver kind, Word/Excel file, status, number pieces, status
   rows), and each group or kind keeps its own tinted icon tile. Icons differ by meaning; one identical icon on every row
   is still noise. Colours only through semantic and chart tokens, readable in dark mode.
+- **A condition reads as a sentence, not a query builder** (owner, same day, on "Thêm trường hợp" at 390: "không được
+  thông minh và ui/ux nó kì vãi"): "Tổng thanh toán [trên] [500 triệu ₫]", operators in words by field kind, values
+  picked from real lists, the main money field and "trên" preselected with one-tap amount suggestions and "500tr"
+  shorthand. One compact row per condition with its delete at the row's end, no box around it, "+ và điều kiện khác" as a
+  small link; on a phone the sentence wraps, never three full-width selects stacked.
 - **One drawer frame.** Head row: title (one line, ellipsis), then expand and close buttons on the same row, aligned with
   the body's edge. Foot: "Huỷ" plus the primary button, on the same side at every width; the body keeps room so the foot
   never hides its last line. A create or edit started from a module page opens in this drawer, never a separate page
@@ -1801,3 +1806,9 @@ checked folds, overflow and errors. Full defect list: [docs/design/soat-nham-nho
 
 **States to open**: every drawer and dialog of these modules empty, filled, with an error and saving, at 1440, 1024, 768
 and 390, light and dark; every list with many rows and with none. Look at each screenshot yourself before reporting.
+
+### Drawer frame and square segments (docs/design/lam-lai-5-module.md, "Phần chung", 2026-12-12)
+
+- **The head is one row**: expand button, title (one line, ellipsis) and close button on one centre line, the title's left edge on the body's (`route-overlay.tsx`; only the identity dialog and a bare drawer without a record head keep corner buttons). A drawer title is a short noun ("Bước duyệt"), never a sentence or a name the person typed; a name the person may change is a field inside the form.
+- **The foot is `DrawerActions`** (`#components/overlay`): "Huỷ" then the primary button on the same side at every width, a muted summary sentence above it, an error alert above that. Errors under fields show after the person leaves the field or presses save, never while its list is open (`ChoiceSelect` holds `aria-invalid` back while open). Toasts stand above the foot (`AppToaster`), never over it. `FormDrawer` is the state-driven version for a form that is not a route.
+- **`SegmentedButtons`** is for two to four short choices: sized by its words, square corners, the chosen one a tinted fill with a primary border, never a solid block or a pill. The boundary nodes of the flow diagram are rounded rectangles too.
