@@ -35,6 +35,13 @@ Nguyên tắc 1, 3, 6, 7, 8 cũ vẫn giữ. 4 và 5 chỉ áp khi thứ bị b�
     - **Thứ tự cân nhắc:** đầu tiên bỏ thứ trùng, sau đó rút chữ, cuối cùng mới thêm. Một màn tốt đọc lướt trong 5 giây là biết tình hình.
     - **Không làm người dùng ngợp** (chủ: "kiểu quá nhiều thông tin làm người dùng bị ngợp á"). Màn chính chỉ bày cái cần thấy ngay: trạng thái, việc cần làm, vài con số chính. Chi tiết (lịch sử, phân tích, giải thích) để trong ngăn hay tab mở khi bấm. Mỗi thẻ dòng có tối đa 3 mẩu thông tin ngoài tên.
 
+17. **Gọn để nhìn tổng quát** (chủ, 2026-12-12, về bản phác vòng 3: "tôi cần mấy cái mockup tối ưu hơn, chứ không gian thừa nhiều quá, nó không đáp ứng được nhu cầu nhìn tổng quát").
+    - **Thấy hết trên một màn.** Ở 1440×900, màn chính cho thấy toàn bộ (hoặc gần hết) danh sách và trạng thái của module mà không phải cuộn nhiều. Bố cục mặc định là tổng quát trước: mọi mục trong một bảng hoặc lưới dày. Sửa một mục thì mở ngăn kéo; không dùng khung chính–phụ chỉ xem được một mục một lần.
+    - **Mật độ:** dòng bảng 36–40px (44px khi chạm), lề trong thẻ 12px, khoảng cách giữa các khối 12–16px, chữ bảng 13px.
+    - **Không thẻ rời cách xa.** Danh sách là một khung, các dòng nối nhau bằng đường kẻ mảnh. Không khung nét đứt lớn, không thẻ lồng thẻ.
+    - **Thông tin chính nằm ngay trên dòng.** Ví dụ chuỗi bước duyệt viết gọn trong một ô ("Trưởng ĐV › KTT › GĐTC"), không phải một khối cao cho mỗi bước.
+    - **Khổ rộng thì dùng hết bề ngang.** Trang dạng form không để nửa màn trắng; dùng hai cột hoặc bảng.
+
 ## Việc người dùng làm ở đây (giữ từ vòng 2)
 
 Mỗi màn bắt đầu từ việc người dùng làm, không từ dữ liệu hôm nay. Dữ liệu mà thiết kế cần nhưng server chưa trả (người duyệt thật hôm nay, số chờ duyệt, thời gian duyệt trung bình, lần dùng gần nhất của khoá…) thì dựng thêm ở server, kèm test.
