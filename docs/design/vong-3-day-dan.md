@@ -33,6 +33,7 @@ Nguyên tắc 1, 3, 6, 7, 8 cũ vẫn giữ. 4 và 5 chỉ áp khi thứ bị b�
     - **Dòng gợi ý dưới ô nhập:** chỉ ở ô dễ hiểu sai, một dòng.
     - **Cột bên** chỉ khi nó trả lời một câu hỏi khác với phần chính.
     - **Thứ tự cân nhắc:** đầu tiên bỏ thứ trùng, sau đó rút chữ, cuối cùng mới thêm. Một màn tốt đọc lướt trong 5 giây là biết tình hình.
+    - **Không làm người dùng ngợp** (chủ: "kiểu quá nhiều thông tin làm người dùng bị ngợp á"). Màn chính chỉ bày cái cần thấy ngay: trạng thái, việc cần làm, vài con số chính. Chi tiết (lịch sử, phân tích, giải thích) để trong ngăn hay tab mở khi bấm. Mỗi thẻ dòng có tối đa 3 mẩu thông tin ngoài tên.
 
 ## Việc người dùng làm ở đây (giữ từ vòng 2)
 
