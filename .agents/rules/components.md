@@ -1768,6 +1768,10 @@ The owner circled Quy trình duyệt, Đánh số chứng từ, In ấn, AI and 
 duyệt" drawer as the example. Each session had built its own drawer frame, choice cards and error boxes, and review only
 checked folds, overflow and errors. Full defect list: [docs/design/soat-nham-nho.md](../../docs/design/soat-nham-nho.md).
 
+- **Smart and short, not more words** (owner, same day: "thông minh hơn, tiện dụng hơn, dễ hiểu và dễ dùng, chứ không
+  phải nhồi nhét một đống chữ"). No explanation paragraphs and no help line under fields: when a field needs explaining,
+  change the field (clearer label, ready-made choices, an example inside it). Fill the usual value, put rare options
+  behind a switch, pick instead of type, preview the result instead of describing it.
 - **One drawer frame.** Head row: title (one line, ellipsis), then expand and close buttons on the same row, aligned with
   the body's edge. Foot: "Huỷ" plus the primary button, on the same side at every width; the body keeps room so the foot
   never hides its last line. A create or edit started from a module page opens in this drawer, never a separate page
