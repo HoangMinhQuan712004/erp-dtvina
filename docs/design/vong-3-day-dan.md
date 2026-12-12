@@ -39,8 +39,13 @@ Nguyên tắc 1, 3, 6, 7, 8 cũ vẫn giữ. 4 và 5 chỉ áp khi thứ bị b�
     - **Thấy hết trên một màn.** Ở 1440×900, màn chính cho thấy toàn bộ (hoặc gần hết) danh sách và trạng thái của module mà không phải cuộn nhiều. Bố cục mặc định là tổng quát trước: mọi mục trong một bảng hoặc lưới dày. Sửa một mục thì mở ngăn kéo; không dùng khung chính–phụ chỉ xem được một mục một lần.
     - **Mật độ:** dòng bảng 36–40px (44px khi chạm), lề trong thẻ 12px, khoảng cách giữa các khối 12–16px, chữ bảng 13px.
     - **Không thẻ rời cách xa.** Danh sách là một khung, các dòng nối nhau bằng đường kẻ mảnh. Không khung nét đứt lớn, không thẻ lồng thẻ.
-    - **Thông tin chính nằm ngay trên dòng.** Ví dụ chuỗi bước duyệt viết gọn trong một ô ("Trưởng ĐV › KTT › GĐTC"), không phải một khối cao cho mỗi bước.
+    - **Thông tin chính nằm ngay trên dòng.** Ví dụ chuỗi bước duyệt viết gọn trong một ô ("Trưởng đơn vị › Kế toán trưởng › Giám đốc tài chính", viết đủ tên vai trò, không viết tắt), không phải một khối cao cho mỗi bước.
     - **Khổ rộng thì dùng hết bề ngang.** Trang dạng form không để nửa màn trắng; dùng hai cột hoặc bảng.
+
+18. **Thứ dùng chung thì dựng cho mọi loại, không theo một loại ví dụ** (chủ, 2026-12-12, về thang "Theo số tiền" trong ngăn luồng duyệt: "có phải chứng từ nào cũng liên quan đến tiền đâu, hoá đơn mua chỉ là 1 trong nhiều chứng từ khác mà. tôi cần cái gì đó tổng quát hơn").
+    - Màn cấu hình áp cho nhiều loại chứng từ (luồng duyệt, đánh số, mẫu in, quy trình…) dựng từ khai báo của loại đang sửa: trường, kiểu trường, trạng thái của chính loại đó. Không viết cứng một trường như "Tổng thanh toán", hay một vai trò như "Kế toán trưởng", vào bộ chia, mẫu có sẵn hay khung thử.
+    - Bộ chia luồng đổi theo kiểu trường được chọn: số và ngày dùng thang mốc; lựa chọn chia mỗi giá trị một ô, gộp được; có/không ra hai làn; đơn vị chọn theo nhánh tổ chức; người thì chọn người. Luôn có lựa chọn không chia.
+    - Ảnh phác và kiểm tra dùng ít nhất ba loại chứng từ thật khác nhau. Trong đó phải có một loại không có trường tiền và một loại không chia gì.
 
 ## Việc người dùng làm ở đây (giữ từ vòng 2)
 
