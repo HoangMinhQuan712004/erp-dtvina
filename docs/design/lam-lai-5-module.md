@@ -4,6 +4,8 @@ Chủ khoanh Quy trình duyệt, Đánh số chứng từ, In ấn, AI, Tình tr
 
 Tài liệu này thay hướng của [soat-nham-nho.md](soat-nham-nho.md) (danh sách lỗi vẫn dùng để đối chiếu). Ảnh hiện trạng: `storage/ui-workflow/soat-nham-nho/`.
 
+> Chủ, 2026-12-12: "bản phác thảo chỉ là tham khảo thôi". Bố cục cụ thể trong tài liệu này (hàng luồng có ô +, dựng số bằng mảnh, ngăn mẫu lấy xem trước làm chính…) là gợi ý, không bắt chép. Thứ bắt buộc là Nguyên tắc và việc chính của từng module; người dựng chọn cách tốt nhất, và phải tự so với vài sản phẩm làm tốt việc tương tự trước khi chốt.
+
 ## Nguyên tắc
 
 1. Mỗi module làm tốt một việc chính người dùng vào để làm; việc đó phải thấy ngay, làm ngay.
