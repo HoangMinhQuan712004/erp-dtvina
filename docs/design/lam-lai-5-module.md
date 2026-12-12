@@ -15,6 +15,7 @@ Tài liệu này thay hướng của [soat-nham-nho.md](soat-nham-nho.md) (danh 
 5. Không hiện thứ rỗng: nút mở ra hộp trống (Tham số của loại không có tham số) thì ẩn nút.
 6. Một khuôn cho cả năm module (mục "Phần chung").
 7. Giữ đủ chức năng đang có; chỉ đổi cách làm.
+8. Sinh động bằng biểu tượng và màu (chủ, 2026-12-12: "có thể thêm icon để kết hợp hoặc phối màu sắc cho sinh động"). Biểu tượng thay chữ ở chỗ hình nói được ý (loại người duyệt, loại tệp Word/Excel, trạng thái, mảnh của số chứng từ, từng dòng tình trạng hệ thống); màu mang nghĩa và nhất quán (mỗi nhóm hoặc loại một màu riêng trong ô biểu tượng nền nhạt, trạng thái màu tươi). Biểu tượng phải khác nhau theo nghĩa; một biểu tượng giống hệt trên mọi dòng vẫn là nhiễu (nguyên tắc 4). Màu chỉ qua token ngữ nghĩa và bảng màu biểu đồ trong client/theme, không mã màu cứng; đủ tương phản ở chế độ tối.
 
 ## Phần chung
 

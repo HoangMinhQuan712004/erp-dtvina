@@ -1772,6 +1772,10 @@ checked folds, overflow and errors. Full defect list: [docs/design/soat-nham-nho
   phải nhồi nhét một đống chữ"). No explanation paragraphs and no help line under fields: when a field needs explaining,
   change the field (clearer label, ready-made choices, an example inside it). Fill the usual value, put rare options
   behind a switch, pick instead of type, preview the result instead of describing it.
+- **Lively with meaningful icons and colour** (owner, same day: "thêm icon… phối màu sắc cho sinh động"): an icon
+  replaces words where a picture carries the meaning (approver kind, Word/Excel file, status, number pieces, status
+  rows), and each group or kind keeps its own tinted icon tile. Icons differ by meaning; one identical icon on every row
+  is still noise. Colours only through semantic and chart tokens, readable in dark mode.
 - **One drawer frame.** Head row: title (one line, ellipsis), then expand and close buttons on the same row, aligned with
   the body's edge. Foot: "Huỷ" plus the primary button, on the same side at every width; the body keeps room so the foot
   never hides its last line. A create or edit started from a module page opens in this drawer, never a separate page
