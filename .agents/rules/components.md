@@ -1784,8 +1784,11 @@ checked folds, overflow and errors. Full defect list: [docs/design/soat-nham-nho
 - **Nothing repeats on every row**: the same icon, sub-line, badge or pair of badges on all rows of a list is removed;
   show a badge only when the row differs (Ngừng dùng, Mẫu riêng).
 - **At most two border layers**: page card, then dividers inside it; no card in card in card.
-- **Header first, then tabs, then content**, the same order on every module; a filter on a list is a control in the
-  list's toolbar, never a second tab strip under the page tabs. Content keeps standard space below a tab strip.
+- **The shared page tab strip on top, no page header block under it** in the five settings modules (Quy trình duyệt,
+  Đánh số, In ấn, AI, Tình trạng hệ thống; superseded the same day by docs/design/lam-lai-5-module.md): the breadcrumb and
+  tab already name the page, so no icon tile, title and description sentence; the primary action sits at the right of
+  the content's toolbar. A filter on a list is a control in the list's toolbar, never a second tab strip. Content keeps
+  standard space below a tab strip.
 - **Users read examples, not codes**: a pattern like `{YYYY}-{#####}` shows as `PT-2026-00001` with how it is read.
   Words a user does not use (phiên bản 1, Cách quyết, Bỏ qua nhóm, Việc kéo theo lỗi) are rewritten in plain words.
   Read-back sentences must be grammatical for every choice ("Dùng khi luôn luôn" was not).

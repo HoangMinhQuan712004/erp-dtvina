@@ -1,0 +1,67 @@
+# Làm lại năm module cài đặt (chủ, 2026-12-12)
+
+Chủ khoanh Quy trình duyệt, Đánh số chứng từ, In ấn, AI, Tình trạng hệ thống: "làm rất nham nhở", "cái tôi cần là ui/ux thông minh hơn, tiện dụng hơn, dễ hiểu và dễ dùng, chứ không phải nhồi nhét 1 đống chữ vào". Ngăn "Thêm bước duyệt" chỉ là một ví dụ nhỏ trong rất nhiều chỗ.
+
+Tài liệu này thay hướng của [soat-nham-nho.md](soat-nham-nho.md) (danh sách lỗi vẫn dùng để đối chiếu). Ảnh hiện trạng: `storage/ui-workflow/soat-nham-nho/`.
+
+## Nguyên tắc
+
+1. Mỗi module làm tốt một việc chính người dùng vào để làm; việc đó phải thấy ngay, làm ngay.
+2. Ít chữ: không câu mô tả dưới tiêu đề trang, không đoạn giải thích, không dòng chữ phụ dưới ô. Ô cần giải thích thì đổi chính ô (lựa chọn viết sẵn bằng lời, điền sẵn, ví dụ ngay trong ô).
+3. Máy làm thay người: điền sẵn giá trị hay dùng, tự đặt tên, chọn thay vì gõ, xem trước kết quả thay vì mô tả; cái hiếm dùng chỉ hiện khi cần.
+4. Không lặp: nhãn, biểu tượng, dòng phụ giống nhau trên mọi dòng thì bỏ; nhãn chỉ khi khác thường.
+5. Không hiện thứ rỗng: nút mở ra hộp trống (Tham số của loại không có tham số) thì ẩn nút.
+6. Một khuôn cho cả năm module (mục "Phần chung").
+7. Giữ đủ chức năng đang có; chỉ đổi cách làm.
+
+## Phần chung
+
+- **Đầu trang**: dải tab trang chung (như In ấn, AI đang dùng) ở trên cùng cho cả năm module; Quy trình duyệt và Đánh số chuyển sang dải này. Bỏ khối đầu trang lớn (biểu tượng, tiêu đề, câu mô tả) dưới dải tab, vì breadcrumb và tab đã gọi tên trang. Nút chính nằm bên phải hàng công cụ của nội dung.
+- **Ngăn kéo**: đầu một hàng (tiêu đề một dòng, phóng to, đóng); chân "Huỷ" và nút chính, cùng phía ở mọi bề rộng, không che nội dung; lỗi ngay dưới ô, chỉ sau khi rời ô hoặc bấm lưu. Thêm và sửa mở ngăn kéo, không sang trang riêng, không hộp thoại giữa màn.
+- **Chọn một trong vài**: nút phân đoạn vuông góc (không viên thuốc) cho 2 đến 4 lựa chọn ngắn; ô chọn cho nhiều hơn.
+- **Điện thoại**: tên trang trên thanh trên cùng một dòng, cắt có dấu ba chấm.
+
+## Quy trình duyệt
+
+Việc chính: chứng từ nào cần ai duyệt, khi nào.
+
+- Cột trái: tên loại; chỉ loại có bước duyệt mới có "n bước" nhỏ bên phải. Bỏ "Duyệt ngay" trên mọi dòng.
+- Bên phải: tên loại và công tắc "Cần duyệt". Bỏ "Quy trình phiên bản 1" (phiên bản xem ở lịch sử).
+- Luồng là các hàng: hàng "Mọi chứng từ" (luồng mặc định) và mỗi luồng theo điều kiện một hàng ("Trên 500 triệu"). Mỗi hàng là chuỗi ô: Người lập gửi → các bước → Ghi sổ, có ô + giữa các bước. Bấm ô bước: sửa hoặc xoá; bấm +: thêm bước tại đó. Nút "Thêm trường hợp" dưới cùng: chọn điều kiện, tạo hàng mới. Hàng này thay khối "Ai duyệt" cùng hai nút thêm khó phân biệt và thay trang riêng "Luồng duyệt mới".
+- Sơ đồ trạng thái (Nháp, Chờ duyệt, Trả lại…) giữ, nhưng gọn vừa nội dung, đường vuông góc, không khung trống lớn.
+- Ngăn bước duyệt: hai ô. "Người duyệt" là một ô chọn có danh sách viết sẵn (Trưởng đơn vị của người lập, trên một cấp, trên hai cấp, Phó đơn vị, Người giữ vai trò…, Một người cụ thể…, Người ghi ở một trường của chứng từ…); chọn mục có "…" thì hiện ô chọn tiếp ngay dưới. "Duyệt khi" chỉ có khi thêm bước trong hàng "Mọi chứng từ" và muốn bước riêng có điều kiện: nút phân đoạn "Luôn / Khi…". Ô giá trị tiền có nhóm số và chữ gợi ý. Tên bước máy tự đặt theo người duyệt, sửa được bằng cách bấm vào tên trên đầu ngăn. Phần "nhiều người cùng duyệt" chỉ hiện khi người duyệt là nhóm (vai trò), lời thường: "Cần [một người / tất cả] đồng ý", "Không có ai thì [bỏ qua bước / báo lỗi]". Câu tóm tắt một dòng, nền nhạt, ngay trên chân.
+- Nút "Tham số": ẩn khi loại không có tham số; có thì mở ngăn kéo theo khuôn chung.
+- Uỷ quyền: giữ; ngăn "Đặt uỷ quyền hộ" theo khuôn chung.
+- Lịch sử chạy: các ô lọc một hàng, cùng chiều cao, không nhãn trên ô; "Việc kéo theo lỗi" đổi lời thường theo đúng nghĩa của nó.
+
+## Đánh số chứng từ
+
+Việc chính: số của mỗi loại chứng từ trông thế nào, sửa cho nhanh.
+
+- Cột trái: tên loại, không biểu tượng; nút phân đoạn "Chứng từ / Danh mục" có số trong nút.
+- Bên phải: các mẫu là các dòng của một bảng: số ví dụ thật lớn (PT-2026-00001) | Áp dụng khi (lời: "Mọi chứng từ", "Khi loại thanh toán là Thu tiền") | Đặt lại (Theo năm) | Số tiếp theo | nút Sửa hiện sẵn; thao tác hiếm (ngừng dùng, xoá, đổi thứ tự) trong "⋯". Nhãn chỉ khi "Ngừng dùng". Một lớp viền.
+- "Nhập số tay" thành công tắc "Cho nhập số tay". Bỏ ô "Số tiếp theo vào ngày" (số tiếp theo đã có trong bảng, tính theo hôm nay).
+- Ngăn thêm hoặc sửa mẫu: dựng số bằng các mảnh thay vì gõ mã. Ô "Tiền tố" (PT), rồi nút bật tắt cho các mảnh Năm, Tháng, Ngày, Mã đơn vị, rồi "Số chạy [5 chữ số]", ký tự nối [-]. Xem trước số thật cỡ lớn ở đầu ngăn, đổi ngay khi bấm. Ai cần gõ mẫu tự do thì bật "Gõ mẫu" (giữ chức năng cũ). "Áp dụng khi" theo khuôn "Luôn / Khi…" như Quy trình duyệt. "Số đầu tiên" có chữ gợi ý 1.
+- "Lịch sử đánh số": không nhảy sang Nhật ký với chip thô "mod:numbering". Mở ngăn kéo liệt kê thay đổi của loại đang xem (dùng API nhật ký có sẵn); nếu phải dẫn sang Nhật ký thì chip ghi "Đánh số chứng từ".
+
+## In ấn
+
+Việc chính: mỗi loại chứng từ in bằng mẫu nào, xem trước, đổi mẫu.
+
+- Bảng Mẫu in: Tên mẫu | In cho | Tệp (Word, Excel) | Mặc định (dấu ✓ trong cột hẹp, trống nếu không) | Cập nhật. Bỏ hai nhãn có chấm "Mặc định", "Mẫu chuẩn" lặp trên 42 dòng; chỉ mẫu riêng có nhãn "Mẫu riêng". Lọc Tất cả / Mẫu riêng / Mẫu chuẩn thành ô chọn trong hàng công cụ. Chữ xuống dòng, không cắt.
+- Ngăn mẫu: phần lớn là xem trước bản in (PDF) của mẫu. Hàng thao tác: In thử, Tải về, Thay tệp; công tắc "Mặc định cho [loại]". Bỏ chữ giải thích nhỏ và nút mờ.
+- Tải mẫu mới: ngăn kéo; In cho; Tệp (kéo thả); Tên mẫu tự điền từ tên tệp. Mô tả chuyển sang ngăn mẫu; "Ghi chú bản này" chỉ hỏi khi thay tệp. Bỏ khối giải thích, giữ link "Xem thẻ dữ liệu".
+- Thẻ dữ liệu: cột "Ý nghĩa" đang ghi kiểu ("Chữ", "Ngày") chứ không phải ý nghĩa: đổi thành tên thường của trường (Tên công ty, Mã số thuế…), kiểu bỏ hoặc gộp vào ví dụ. Bấm một thẻ là chép.
+- Đầu thư, Điều khoản, Tiêu đề in, Nhật ký: theo phần chung (bỏ khối đầu trang và câu mô tả).
+
+## AI
+
+Theo [lam-lai-ai-2.md](lam-lai-ai-2.md) (đã duyệt, mục 12 lấy mặc định) cộng các nguyên tắc trên. Thêm: bỏ đoạn "Agent là người trợ lý…", câu dài dưới "Agent mặc định của nhóm", câu dài dưới bảng; cột "Chỉnh sửa" bỏ (bấm dòng mở ngăn); "Claude · Opus 5.5" không dùng dấu "·".
+
+## Tình trạng hệ thống
+
+Dựng đúng [tinh-trang-2.md](tinh-trang-2.md) (chủ chốt ngày 12/12, chín dòng). Bỏ khối đầu trang và câu "Mọi thứ có đang chạy không."; câu kết luận là đầu trang.
+
+## Kiểm
+
+Mỗi màn, ngăn kéo, hộp thoại của năm module ở 1440, 1024, 768, 390, sáng và tối, rỗng, có dữ liệu, có lỗi. Đếm chữ trước và sau trên mỗi màn: phải ít đi. Điều phối tự xem từng ảnh và tự bấm các luồng chính trước khi báo chủ.

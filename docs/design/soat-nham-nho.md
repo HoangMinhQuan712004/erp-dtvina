@@ -1,5 +1,7 @@
 # Soát lỗi "nham nhở" ở các module cài đặt (chủ phàn nàn 2026-12-12)
 
+> Hướng sửa nay là [lam-lai-5-module.md](lam-lai-5-module.md); chỗ nào khác nhau thì theo tài liệu đó. Danh sách dưới đây chỉ để đối chiếu.
+
 Chủ khoanh Quy trình duyệt, Đánh số chứng từ, In ấn, AI, Tình trạng hệ thống và nói các màn, nhất là màn chi tiết, làm "nham nhở, thiếu trách nhiệm". Ví dụ chủ đưa: ngăn kéo "Thêm bước duyệt".
 
 Nguyên nhân gốc: mỗi phiên tự dựng khung ngăn kéo, thẻ lựa chọn, báo lỗi theo kiểu riêng; tôi duyệt bằng máy (gập, tràn, lỗi 5xx) mà không tự nhìn từng màn. Ảnh soát: `storage/ui-workflow/soat-nham-nho/` (staging, 1440 và 390).
