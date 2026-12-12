@@ -37,7 +37,7 @@ Nguyên tắc 1, 3, 6, 7, 8 cũ vẫn giữ. 4 và 5 chỉ áp khi thứ bị b�
 
 17. **Gọn để nhìn tổng quát** (chủ, 2026-12-12, về bản phác vòng 3: "tôi cần mấy cái mockup tối ưu hơn, chứ không gian thừa nhiều quá, nó không đáp ứng được nhu cầu nhìn tổng quát").
     - **Thấy hết trên một màn.** Ở 1440×900, màn chính cho thấy toàn bộ (hoặc gần hết) danh sách và trạng thái của module mà không phải cuộn nhiều. Bố cục mặc định là tổng quát trước: mọi mục trong một bảng hoặc lưới dày. Sửa một mục thì mở ngăn kéo; không dùng khung chính–phụ chỉ xem được một mục một lần.
-    - **Mật độ:** dòng bảng 36–40px (44px khi chạm), lề trong thẻ 12px, khoảng cách giữa các khối 12–16px, chữ bảng 13px.
+    - **Mật độ:** bảng theo luật bảng của app (record-layout.md rule 22: dòng 32px, 44px khi chạm, đầu bảng 30px, lề ô 10px, chữ 13px), lề trong thẻ 12px, khoảng cách giữa các khối 12–16px.
     - **Không thẻ rời cách xa.** Danh sách là một khung, các dòng nối nhau bằng đường kẻ mảnh. Không khung nét đứt lớn, không thẻ lồng thẻ.
     - **Thông tin chính nằm ngay trên dòng.** Ví dụ chuỗi bước duyệt viết gọn trong một ô ("Trưởng đơn vị › Kế toán trưởng › Giám đốc tài chính", viết đủ tên vai trò, không viết tắt), không phải một khối cao cho mỗi bước.
     - **Khổ rộng thì dùng hết bề ngang.** Trang dạng form không để nửa màn trắng; dùng hai cột hoặc bảng.
@@ -52,6 +52,12 @@ Nguyên tắc 1, 3, 6, 7, 8 cũ vẫn giữ. 4 và 5 chỉ áp khi thứ bị b�
     - **Một dòng tối đa ba mẩu ngoài tên** (nhắc lại nguyên tắc 16). Không xếp cùng lúc mô tả, trạng thái, con số "Đang có", việc cần làm và nút trên mọi dòng. Dòng ổn thì chỉ có tên và lối vào. Dòng có việc mới hiện việc đó và nút làm.
     - **Phần thông minh nằm ở việc máy chọn ra MỘT điều quan trọng nhất** và cho làm ngay. Nó không phải thêm khối gợi ý, biểu đồ hay số liệu. Mỗi trang có nhiều nhất một khối gợi ý ở đầu; gợi ý thứ hai trở đi xếp vào sau một cú bấm.
     - **Soát trước khi đưa:** với mỗi khối, hỏi "bỏ nó đi người dùng có mất gì để làm việc của trang này không". Không mất thì bỏ.
+
+20. **Luật giao diện của app áp nguyên cho mọi bản dựng, kể cả bản đã dựng trước đó** (chủ, 2026-12-12: "lúc triển khai bạn đừng có quên quy tắc về bảng ở trên phần mềm đấy", "cả mấy cái lúc build giao diện trước đó nữa, không được quên các quy tắc về mặt giao diện đâu đấy").
+    - **Vòng 3 chỉ đổi bố cục và nội dung**, không đổi luật giao diện. Mọi màn dựng ra phải theo `.agents/rules/record-layout.md` (nó thắng các luật cũ hơn), `components.md`, `line-details.md` và `i18n-vi.md`.
+    - **Bảng nào cũng là bảng của app:** `DataTable` với mọi hành vi của nó (cài đặt cột, kéo rộng cột, sắp xếp, lọc, chọn, phân trang, Excel, đầu bảng dính, thẻ trên điện thoại), kích thước theo rule 22, vạch cột mảnh, tên không bị cắt bằng "…", hộp chọn không chạm vạch cột (rule 22a), thao tác dòng bằng `RowActions`. Một bảng trước đây là `DataTable` thì không được thay bằng bảng tự vẽ.
+    - **Đo trước khi báo xong:** chạy `scripts/ui-audit/run.mjs --screens <id> --base <app dev>` cho mọi màn đã sửa. Màn chỉ xong khi máy đo báo 0 lỗi, hoặc mỗi lỗi còn lại có lý do được điều phối chấp nhận.
+    - **Bản phác cũng vậy:** ảnh phác vẽ theo các kích thước trên để bản dựng khỏi phải chọn giữa ảnh phác và luật.
 
 ## Việc người dùng làm ở đây (giữ từ vòng 2)
 
