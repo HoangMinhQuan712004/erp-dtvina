@@ -21,7 +21,7 @@ Tài liệu này thay hướng của [soat-nham-nho.md](soat-nham-nho.md) (danh 
 
 - **Đầu trang**: dải tab trang chung (như In ấn, AI đang dùng) ở trên cùng cho cả năm module; Quy trình duyệt và Đánh số chuyển sang dải này. Bỏ khối đầu trang lớn (biểu tượng, tiêu đề, câu mô tả) dưới dải tab, vì breadcrumb và tab đã gọi tên trang. Nút chính nằm bên phải hàng công cụ của nội dung.
 - **Ngăn kéo**: đầu một hàng (tiêu đề một dòng, phóng to, đóng); chân "Huỷ" và nút chính, cùng phía ở mọi bề rộng, không che nội dung; lỗi ngay dưới ô, chỉ sau khi rời ô hoặc bấm lưu. Thêm và sửa mở ngăn kéo, không sang trang riêng, không hộp thoại giữa màn.
-- **Chọn một trong vài**: nút phân đoạn vuông góc (không viên thuốc) cho 2 đến 4 lựa chọn ngắn; ô chọn cho nhiều hơn.
+- **Chọn một trong vài**: nút phân đoạn liền nhau, hai đầu ngoài bo `--radius-control` 8px như mọi nút, chỗ nối thẳng (không viên thuốc, cũng không vuông nhọn: chủ sửa 12-12) cho 2 đến 4 lựa chọn ngắn; ô chọn cho nhiều hơn.
 - **Điện thoại**: tên trang trên thanh trên cùng một dòng, cắt có dấu ba chấm.
 
 ## Quy trình duyệt
@@ -93,7 +93,7 @@ Gốc chung: màn vẫn dựng theo cấu trúc dữ liệu (chọn loại bên 
 **AI, Mức sử dụng.**
 
 - Một ngày dữ liệu thành một cột khổng lồ chiếm cả bề ngang. Trục phải đủ các ngày của khoảng, cột hẹp cố định.
-- "Chi phí / Token" là nút viên thuốc: đổi thành phân đoạn vuông.
+- "Chi phí / Token" là nút viên thuốc: đổi thành nút phân đoạn (hai đầu bo 8px).
 - Tiêu đề cột gãy giữa chữ ("Toke n") trong khi cột cuối trống rộng. Cột số vừa nội dung, không bao giờ gãy giữa chữ.
 - Ô nhóm theo "Người" đứng lẻ: đưa vào hàng lọc trên cùng.
 

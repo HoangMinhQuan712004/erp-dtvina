@@ -7,9 +7,12 @@ export interface SegmentedOption<V extends string> {
 }
 
 /**
- * Two to four short choices as square-cornered buttons side by side, one selected (docs/design/lam-lai-5-module.md,
- * "Phần chung": never a pill; more than four, or long words, is a select). A radio group underneath, so arrows move
- * between the buttons; each is at least 44px tall on a touch screen. Sized by its words, the chosen one a tinted fill with a primary border, never a solid block.
+ * Two to four short choices as joined buttons side by side, one selected (docs/design/lam-lai-5-module.md, "Phần
+ * chung": never a pill; more than four, or long words, is a select). The group's outer corners take `--radius-control`
+ * like every control (owner order 2026-11-21; owner defect 2026-12-12: the square-cornered first version looked
+ * sharp), the joins between buttons stay straight. A radio group underneath, so arrows move between the buttons; each
+ * is at least 44px tall on a touch screen. Sized by its words, the chosen one a tinted fill with a primary border,
+ * never a solid block.
  */
 export function SegmentedButtons<V extends string>({
   value,
@@ -40,7 +43,7 @@ export function SegmentedButtons<V extends string>({
           <label
             key={option.value}
             className={cn(
-              'relative flex min-h-9 min-w-0 cursor-pointer items-center justify-center rounded-none border bg-background px-3 py-1.5 text-center text-sm font-medium break-words transition-colors pointer-coarse:min-h-11',
+              'relative flex min-h-9 min-w-0 cursor-pointer items-center justify-center rounded-none border bg-background first:rounded-l-[var(--radius-control)] last:rounded-r-[var(--radius-control)] px-3 py-1.5 text-center text-sm font-medium break-words transition-colors pointer-coarse:min-h-11',
               index > 0 && '-ml-px',
               selected
                 ? 'z-10 border-primary bg-primary/10 text-primary'
