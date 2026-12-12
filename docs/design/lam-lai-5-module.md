@@ -65,6 +65,53 @@ Theo [lam-lai-ai-2.md](lam-lai-ai-2.md) (đã duyệt, mục 12 lấy mặc đ�
 
 Dựng đúng [tinh-trang-2.md](tinh-trang-2.md) (chủ chốt ngày 12/12, chín dòng). Bỏ khối đầu trang và câu "Mọi thứ có đang chạy không."; câu kết luận là đầu trang.
 
+## Vòng 2 (chủ, 2026-12-12 tối: "ui/ux tệ mà khó dùng quá", 6 ảnh)
+
+Gốc chung: màn vẫn dựng theo cấu trúc dữ liệu (chọn loại bên trái rồi xem bên phải, thẻ số, khối chữ giải thích), không theo việc người dùng làm: nhìn toàn cảnh, sửa nhanh. Điều phối duyệt bằng ảnh ít dữ liệu, chưa tự dùng như người dùng, và đã tự thu hẹp bảy màn kỹ thuật thành "sửa nhẹ".
+
+**Đánh số chứng từ.** Hai cột "chọn loại rồi xem mẫu" bắt bấm từng loại mới biết số của nó, khung phải trống gần hết. Làm lại thành một bảng mọi loại:
+
+- Cột: Loại | Số tiếp theo (chữ lớn) | Đặt lại | Cho nhập tay (công tắc ngay trong dòng).
+- Loại có nhiều mẫu thì các mẫu là dòng con thụt vào, mỗi dòng ghi "Khi …".
+- Hàng công cụ: ô tìm, lọc Chứng từ / Danh mục.
+- Bấm dòng mở ngăn sửa. Lịch sử nằm trong menu ⋯ của dòng.
+- Chữ trong ô không gãy dòng vô lý ("Không bao giờ").
+
+**Quy trình duyệt.**
+
+- Tắt "Cần duyệt" mà vẫn hiện luồng "+ Ghi sổ", nút "Thêm trường hợp" và cả sơ đồ duyệt: mâu thuẫn. Khi tắt chỉ còn công tắc và một dòng "Ghi sổ ngay khi lưu". Bật lần đầu thì máy tự tạo bước "Trưởng đơn vị của người lập" rồi mở ngăn bước.
+- Danh sách trái phải cho biết loại nào đang cần duyệt (nhãn màu "n bước"), và có lọc "Đang cần duyệt".
+- Sơ đồ trạng thái không chiếm nửa trang: thành nút "Sơ đồ" mở ngăn kéo.
+- Đầu trang bị cắt mép phải ("Cần duy…") ở bề rộng của chủ. Kiểm từ 1280 đến 1536, sidebar mở và đóng.
+
+**AI, Mức sử dụng.**
+
+- Một ngày dữ liệu thành một cột khổng lồ chiếm cả bề ngang. Trục phải đủ các ngày của khoảng, cột hẹp cố định.
+- "Chi phí / Token" là nút viên thuốc: đổi thành phân đoạn vuông.
+- Tiêu đề cột gãy giữa chữ ("Toke n") trong khi cột cuối trống rộng. Cột số vừa nội dung, không bao giờ gãy giữa chữ.
+- Ô nhóm theo "Người" đứng lẻ: đưa vào hàng lọc trên cùng.
+
+**Tình trạng hệ thống.**
+
+- Dữ liệu mới có từ hôm nay mà mặc định 7 ngày: chín biểu đồ trống với một chấm ở mép, trông như hỏng. Mặc định là khoảng nhỏ nhất đủ chứa dữ liệu. Trục không vẽ những ngày chưa có dữ liệu.
+- Câu đầu trang và các dòng bên dưới nói lại cùng một điều: đầu trang chỉ ghi "2 chỗ cần xem", các dòng nói chi tiết.
+- Nội dung thụt vào so với dải tab: phải thẳng lề như AI, In ấn.
+- "App mở được, Chưa nối" là một đường chấm suốt hàng: chưa nối thì hàng gọn một dòng, không vẽ trục.
+
+**Bảy màn kỹ thuật** theo đủ nguyên tắc 1–8, không phải sửa nhẹ.
+
+- Lưu trữ tệp:
+  - Băng xanh, ba thẻ số và bảng cùng nói "nơi cất tệp". Bảng là chính, còn lại một dòng tình trạng.
+  - Ngăn chi tiết theo khung ngăn chung: chữ không tràn, bỏ đoạn giải thích. Giá trị thô (local, fs, private, application) đổi thành lời thường.
+- Xác thực:
+  - Bỏ đoạn "Trang này chỉ để xem…".
+  - Bỏ khối "Chi tiết kỹ thuật" in khoá cấu hình (auth.emailAndPassword…).
+  - Đầu bảng dính đè lên dòng khi cuộn (lỗi).
+  - Nhãn cột trái gãy dòng.
+- Năm màn còn lại xét cùng tiêu chuẩn.
+
+**Kiểm vòng 2:** điều phối tự dùng từng màn như người dùng, ở bề rộng của chủ (khoảng 1500px, sidebar mở và đóng) và ở 390, với dữ liệu ít và dữ liệu nhiều. Đếm số lần bấm cho việc chính và tìm chữ thừa, chữ gãy, chữ tràn.
+
 ## Kiểm
 
 Mỗi màn, ngăn kéo, hộp thoại của năm module ở 1440, 1024, 768, 390, sáng và tối, rỗng, có dữ liệu, có lỗi. Đếm chữ trước và sau trên mỗi màn: phải ít đi. Điều phối tự xem từng ảnh và tự bấm các luồng chính trước khi báo chủ.
