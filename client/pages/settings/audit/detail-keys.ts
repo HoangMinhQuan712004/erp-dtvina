@@ -23,7 +23,13 @@ export function prettyKey(key: string): string {
 /** Words for a key when the app has them, else the fallback (`useAuditLabels().known`). */
 type Known = (key: string, fallback: string) => string;
 
-/** A key's label: its own words when the app has them, else the key made readable. */
+/**
+ * A key's label: its own words when the app has them, then the company form's label (the company and accounting
+ * settings rows store those field names), else the key made readable.
+ */
 export function labelOf(known: Known, key: string): string {
-  return known(`audit.detail.keys.${key}`, prettyKey(key));
+  return known(
+    `audit.detail.keys.${key}`,
+    known(`accounting.company.fields.${key}`, prettyKey(key)),
+  );
 }

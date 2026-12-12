@@ -3656,6 +3656,8 @@ const zhCN: AppResource = {
       },
       fields: {
         companyName: '公司名称',
+        createChartOfAccountsBasedOn: '科目表来源',
+        chartOfAccounts: '科目表',
         taxId: '税号',
         country: '国家',
         defaultLetterHead: '默认信头',

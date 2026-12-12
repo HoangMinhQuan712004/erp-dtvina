@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { soatLam } from '../../client/locales/soat-lam/en-US.js';
+import { labelOf } from '../../client/pages/settings/audit/detail-keys.js';
 import { groupRows } from '../../client/pages/settings/audit/grouping.js';
 import type { AuditLabels } from '../../client/pages/settings/audit/labels.js';
 import type { AuditEvent } from '../../client/pages/settings/audit/model.js';
@@ -127,6 +128,22 @@ describe('audit sentences name the exact change', () => {
       }),
     ).toBe('cleared Address of Minh An (was Old street)');
     expect(describeEvent(labels, event({ action: 'record.view' }))).toBeNull();
+  });
+});
+
+describe('a field key is named in words', () => {
+  it('falls back to the company form label before the key made readable', () => {
+    const catalogue: Record<string, string> = {
+      'accounting.company.fields.createChartOfAccountsBasedOn':
+        'Build the chart of accounts from',
+      'audit.detail.keys.email': 'Email',
+    };
+    const known = (key: string, fallback: string) => catalogue[key] ?? fallback;
+    expect(labelOf(known, 'createChartOfAccountsBasedOn')).toBe(
+      'Build the chart of accounts from',
+    );
+    expect(labelOf(known, 'email')).toBe('Email');
+    expect(labelOf(known, 'removedAssignments')).toBe('Removed assignments');
   });
 });
 

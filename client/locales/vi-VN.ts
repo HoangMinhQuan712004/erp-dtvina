@@ -3877,6 +3877,8 @@ const viVN: AppResource = {
       },
       fields: {
         companyName: 'Tên công ty',
+        createChartOfAccountsBasedOn: 'Lập hệ thống tài khoản theo',
+        chartOfAccounts: 'Hệ thống tài khoản',
         taxId: 'Mã số thuế',
         country: 'Quốc gia',
         defaultLetterHead: 'Đầu thư mặc định',

@@ -3950,6 +3950,8 @@ const enUS = {
       },
       fields: {
         companyName: 'Company name',
+        createChartOfAccountsBasedOn: 'Build the chart of accounts from',
+        chartOfAccounts: 'Chart of accounts',
         taxId: 'Tax ID',
         country: 'Country',
         defaultLetterHead: 'Default letter head',
