@@ -47,6 +47,12 @@ Nguyên tắc 1, 3, 6, 7, 8 cũ vẫn giữ. 4 và 5 chỉ áp khi thứ bị b�
     - Bộ chia luồng đổi theo kiểu trường được chọn: số và ngày dùng thang mốc; lựa chọn chia mỗi giá trị một ô, gộp được; có/không ra hai làn; đơn vị chọn theo nhánh tổ chức; người thì chọn người. Luôn có lựa chọn không chia.
     - Ảnh phác và kiểm tra dùng ít nhất ba loại chứng từ thật khác nhau. Trong đó phải có một loại không có trường tiền và một loại không chia gì.
 
+19. **Thông minh là máy chọn bớt, không phải bày thêm** (chủ, 2026-12-12, khoanh khối "Thay đổi gần đây" trên trang đầu Cài đặt hệ thống: "bản phác thảo kiểu cái gì cũng nhét vào nên khá khó chịu"; cùng ngày chê /me v3 "ui/ux hơi tệ và cũng không thông minh").
+    - **Mỗi trang một việc.** Trang chỉ chứa thứ phục vụ việc đó. Dòng thời gian, nhật ký, thống kê của module khác không đặt làm cột bên hay khối phụ. Trang đầu Cài đặt hệ thống chỉ để đi tới module và thấy chỗ cần xử lý; "Thay đổi gần đây" là việc của Nhật ký, cùng lắm là một lối "Mở Nhật ký".
+    - **Một dòng tối đa ba mẩu ngoài tên** (nhắc lại nguyên tắc 16). Không xếp cùng lúc mô tả, trạng thái, con số "Đang có", việc cần làm và nút trên mọi dòng. Dòng ổn thì chỉ có tên và lối vào. Dòng có việc mới hiện việc đó và nút làm.
+    - **Phần thông minh nằm ở việc máy chọn ra MỘT điều quan trọng nhất** và cho làm ngay. Nó không phải thêm khối gợi ý, biểu đồ hay số liệu. Mỗi trang có nhiều nhất một khối gợi ý ở đầu; gợi ý thứ hai trở đi xếp vào sau một cú bấm.
+    - **Soát trước khi đưa:** với mỗi khối, hỏi "bỏ nó đi người dùng có mất gì để làm việc của trang này không". Không mất thì bỏ.
+
 ## Việc người dùng làm ở đây (giữ từ vòng 2)
 
 Mỗi màn bắt đầu từ việc người dùng làm, không từ dữ liệu hôm nay. Dữ liệu mà thiết kế cần nhưng server chưa trả (người duyệt thật hôm nay, số chờ duyệt, thời gian duyệt trung bình, lần dùng gần nhất của khoá…) thì dựng thêm ở server, kèm test.
