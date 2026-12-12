@@ -26,6 +26,14 @@ Nguyên tắc 1, 3, 6, 7, 8 cũ vẫn giữ. 4 và 5 chỉ áp khi thứ bị b�
 
 15. **Nguyên tắc 2 cũ ("Ít chữ") BỊ BỎ HẲN** (chủ, 2026-12-12: "bạn loại bỏ nguyên tắc ít chữ đi, chứ càng điều chỉnh nó càng khó dùng quá"). Chữ được dùng bất cứ khi nào nó giúp người dùng hiểu và làm đúng: một câu mô tả ngắn dưới tiêu đề trang hay tab nói trang này để làm gì; dòng gợi ý dưới ô nói điền gì, ví dụ ra sao, hậu quả của lựa chọn; nhãn đầy đủ nghĩa, không viết tắt; nút có chữ, không chỉ biểu tượng; màn trống giải thích bước tiếp theo. Chỉ tránh đổ đoạn văn dài lặp lại điều ai cũng thấy. Phương án vòng 2 nào đã cắt chữ mà làm khó hiểu thì đưa chữ trở lại.
 
+16. **Vừa đủ, không nhồi** (chủ, 2026-12-12, về bản phác Tình trạng: "sao bạn nhét quá nhiều thứ vào vậy bỏ bớt đi", khoanh đoạn mô tả 3 dòng dưới tab). Nguyên tắc 9 và 15 không có nghĩa là thêm cho đầy:
+    - **Mô tả dưới tab:** tối đa MỘT dòng ngắn (khoảng 12 từ), chỉ khi tên tab chưa nói đủ. Không viết đoạn văn, không kể máy đo bao lâu một lần hay lưu bao lâu.
+    - **Mỗi thông tin chỉ hiện MỘT lần trên một màn.** Ô số trên cùng không lặp lại dòng bên dưới; sự kiện không lặp cảnh báo. Cái gì đã có trong "Cần xử lý" hay trong bảng thì không làm thêm ô số.
+    - **Ô số:** tối đa 4, chỉ những số người dùng nhìn để quyết định. Dưới số nhiều nhất một dòng phụ ngắn, không liệt kê.
+    - **Dòng gợi ý dưới ô nhập:** chỉ ở ô dễ hiểu sai, một dòng.
+    - **Cột bên** chỉ khi nó trả lời một câu hỏi khác với phần chính.
+    - **Thứ tự cân nhắc:** đầu tiên bỏ thứ trùng, sau đó rút chữ, cuối cùng mới thêm. Một màn tốt đọc lướt trong 5 giây là biết tình hình.
+
 ## Việc người dùng làm ở đây (giữ từ vòng 2)
 
 Mỗi màn bắt đầu từ việc người dùng làm, không từ dữ liệu hôm nay. Dữ liệu mà thiết kế cần nhưng server chưa trả (người duyệt thật hôm nay, số chờ duyệt, thời gian duyệt trung bình, lần dùng gần nhất của khoá…) thì dựng thêm ở server, kèm test.
