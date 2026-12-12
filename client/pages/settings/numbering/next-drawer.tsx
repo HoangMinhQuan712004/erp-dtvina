@@ -14,24 +14,21 @@ import { DatePicker } from '#components/date-picker';
 import { FeedbackForm } from '#components/feedback-form';
 import { Loading } from '#components/loading';
 import { OrgUnitPicker } from '#components/org-unit-picker';
-import { OverlayHeader, TileLead } from '#components/overlay';
-import { ListOrdered } from 'lucide-react';
-import { RouteDialog } from '#components/route-dialog';
+import { DrawerActions, FieldError } from '#components/overlay';
+import { RouteDrawer } from '#components/route-drawer';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 
-import { useNumberingType, usePeriodLabel } from './data.js';
+import { useNumberingType } from './data.js';
 import type { NumberingOutlet } from './index.js';
 import { countsPerUnit, PARAM, refusalOf, seriesPath } from './model.js';
-import { PatternChips } from './parts.js';
 
 /**
- * Opened without a type (a link to `new` alone, an old bookmark) or on a type that could not be read, the dialog has
- * nothing to work on: it goes back to the page, where the type is chosen or the error explained (owner check,
- * 2026-11-21: it used to spin forever).
+ * Opened without a type (a link to `next/:id` alone, an old bookmark) or on a type that could not be read, the drawer
+ * has nothing to work on: it goes back to the page, where the type is chosen or the error explained.
  */
-export default function NextNumberDialog(): ReactElement {
+export default function NextNumberDrawer(): ReactElement {
   const outlet = useOutletContext<NumberingOutlet | undefined>();
   const [params] = useSearchParams();
   const parent = useResolvedPath('..').pathname;
@@ -46,16 +43,15 @@ export default function NextNumberDialog(): ReactElement {
 }
 
 /**
- * Đặt số tiếp theo (`:seriesId/next`): the next number of one period of a pattern, and of one unit when it counts per
+ * Đặt số tiếp theo (`next/:seriesId`): the next number of one period of a pattern, and of one unit when it counts per
  * unit. The period's current next number is read again whenever the day or unit changes, and the new one must not be
- * below it (the server refuses with `NUMBERING_NEXT_TOO_LOW` too).
+ * below it (the server refuses with `NUMBERING_NEXT_TOO_LOW` too); that lowest number is the hint in the box.
  */
 function NextNumberForm(): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
   const navigate = useNavigate();
-  const periodLabel = usePeriodLabel();
   const outlet = useOutletContext<NumberingOutlet | undefined>();
   const { seriesId } = useParams();
   const [params] = useSearchParams();
@@ -67,6 +63,7 @@ function NextNumberForm(): ReactElement {
   const [unitId, setUnitId] = useState<string | null>(outlet?.unitId ?? null);
   const [value, setValue] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [left, setLeft] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
 
@@ -84,13 +81,14 @@ function NextNumberForm(): ReactElement {
   const number = Number(value);
   const whole = /^\d+$/u.test(value.trim()) && number >= 1;
   const refusal = refusalOf(error);
-  const valueMessage = submitted
-    ? !whole
-      ? t('numbering.admin.next.invalid')
-      : number < min
-        ? t('numbering.admin.next.tooLow', { min })
-        : undefined
-    : undefined;
+  const valueMessage =
+    submitted || (left && value)
+      ? !whole
+        ? t('numbering.admin.next.invalid')
+        : number < min
+          ? t('numbering.admin.next.tooLow', { min })
+          : undefined
+      : undefined;
   const nextMessage =
     valueMessage ??
     (refusal.field === 'next' && refusal.key ? t(refusal.key) : undefined);
@@ -122,46 +120,24 @@ function NextNumberForm(): ReactElement {
     }
   };
 
-  const dialogTitle = t('numbering.admin.next.title');
   return (
-    <RouteDialog
-      title={dialogTitle}
-      size='md'
-      description={
-        series
-          ? t('numbering.admin.next.description', { pattern: series.pattern })
-          : undefined
-      }
-      header={
-        <OverlayHeader
-          lead={<TileLead icon={ListOrdered} tone='teal' />}
-          title={dialogTitle}
-          description={
-            series
-              ? t('numbering.admin.next.description', {
-                  pattern: series.pattern,
-                })
+    <RouteDrawer
+      title={t('numbering.admin.next.title')}
+      closeTo={closeTo}
+      resizeKey='numbering.next'
+      footer={
+        <DrawerActions
+          primary={t('numbering.admin.next.save')}
+          form={formId}
+          busy={busy}
+          disabled={!series}
+          error={
+            error && !refusal.field
+              ? t(refusal.key ?? 'numbering.admin.failed')
               : undefined
           }
         />
       }
-      status={{
-        primary: {
-          label: t('numbering.admin.next.save'),
-          form: formId,
-          busy,
-          disabled: !series,
-          pendingLabel: t('settings.saving'),
-        },
-        changed: value ? [t('numbering.admin.next.value')] : [],
-        onUndo: () => setValue(''),
-        errorCount: nextMessage ? 1 : 0,
-        note: series
-          ? t('numbering.admin.next.description', { pattern: series.pattern })
-          : undefined,
-        onCancel: () => void navigate(closeTo, { replace: true }),
-      }}
-      closeTo={closeTo}
     >
       {!outlet?.state ? (
         <Loading />
@@ -178,19 +154,25 @@ function NextNumberForm(): ReactElement {
           submitting={busy}
           values={() => ({ value })}
           savedValues={{ value: '' }}
-          error={error && !refusal.field ? error : undefined}
-          errorContent={
-            error && !refusal.field
-              ? t(refusal.key ?? 'numbering.admin.failed')
-              : undefined
-          }
           className='flex flex-col gap-4'
           onSubmit={(event) => {
             event.preventDefault();
             return save();
           }}
         >
-          <PatternChips pattern={series.pattern} />
+          <div className='flex items-baseline justify-between gap-3 rounded-md bg-muted/60 px-4 py-3'>
+            <span className='text-sm text-muted-foreground'>
+              {t('numbering.admin.next.current')}
+            </span>
+            <span
+              className='font-mono text-lg font-semibold break-all'
+              aria-live='polite'
+            >
+              {current.loading && !current.data
+                ? '…'
+                : (series.next ?? '–')}
+            </span>
+          </div>
           {series.reset !== 'never' ? (
             <div className='flex flex-col gap-1.5'>
               <Label htmlFor={`${id}-date`}>
@@ -202,11 +184,6 @@ function NextNumberForm(): ReactElement {
                 value={date}
                 onChange={setDate}
               />
-              <span className='text-xs text-muted-foreground'>
-                {t('numbering.admin.next.period', {
-                  period: periodLabel(series.reset, series.periodKey),
-                })}
-              </span>
             </div>
           ) : null}
           {perUnit ? (
@@ -221,21 +198,9 @@ function NextNumberForm(): ReactElement {
                   if (refusal.field === 'unitId') setError(undefined);
                 }}
               />
-              {unitMessage ? (
-                <p className='text-xs text-destructive'>{unitMessage}</p>
-              ) : null}
+              {unitMessage ? <FieldError>{unitMessage}</FieldError> : null}
             </div>
           ) : null}
-          <div className='flex items-baseline justify-between gap-3 rounded-md border p-3 text-sm'>
-            <span className='text-muted-foreground'>
-              {t('numbering.admin.next.current')}
-            </span>
-            <span className='font-mono break-all' aria-live='polite'>
-              {current.loading && !current.data
-                ? '…'
-                : (series.next ?? t('numbering.admin.nextPerUnit'))}
-            </span>
-          </div>
           <div className='flex flex-col gap-1.5'>
             <Label htmlFor={`${id}-value`}>
               {t('numbering.admin.next.value')}
@@ -245,26 +210,22 @@ function NextNumberForm(): ReactElement {
               name='next'
               inputMode='numeric'
               value={value}
+              placeholder={String(min)}
+              className='w-40 tabular-nums'
               aria-invalid={Boolean(nextMessage) || undefined}
-              aria-describedby={`${id}-value-hint`}
+              aria-describedby={nextMessage ? `${id}-value-error` : undefined}
+              onBlur={() => setLeft(true)}
               onChange={(event) => {
                 setValue(event.target.value);
                 if (refusal.field === 'next') setError(undefined);
               }}
             />
-            <p
-              id={`${id}-value-hint`}
-              className={
-                nextMessage
-                  ? 'text-xs text-destructive'
-                  : 'text-xs text-muted-foreground'
-              }
-            >
-              {nextMessage ?? t('numbering.admin.next.valueHint', { min })}
-            </p>
+            {nextMessage ? (
+              <FieldError id={`${id}-value-error`}>{nextMessage}</FieldError>
+            ) : null}
           </div>
         </FeedbackForm>
       )}
-    </RouteDialog>
+    </RouteDrawer>
   );
 }

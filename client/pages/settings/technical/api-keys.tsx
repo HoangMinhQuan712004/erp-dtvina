@@ -226,16 +226,12 @@ function KeysVerdict({
 }: {
   readonly keys: readonly SystemKey[];
   readonly onOpen: (key: SystemKey) => void;
-}): ReactElement {
+}): ReactElement | null {
   const { t } = useTranslation();
   const problems = useMemo(() => findings(keys), [keys]);
   const active = keys.filter((key) => key.enabled).length;
-  if (!keys.length)
-    return (
-      <Verdict level='idle' title={t('technical.keys.verdict.none')}>
-        {t('technical.keys.verdict.noneHint')}
-      </Verdict>
-    );
+  // With no key the empty table below says the same; a second banner would repeat it.
+  if (!keys.length) return null;
   const first = problems[0];
   const level: VerdictLevel = !first
     ? 'ok'
@@ -292,7 +288,7 @@ function KeyBadge({ keyRow }: { readonly keyRow: SystemKey }): ReactElement {
   const { t } = useTranslation();
   const status = statusOf(keyRow);
   return (
-    <StatusBadge tone={TONES[status]} size='sm'>
+    <StatusBadge dot={false} tone={TONES[status]} size='sm'>
       {t(`technical.keys.statuses.${status}`)}
     </StatusBadge>
   );

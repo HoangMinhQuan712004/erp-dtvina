@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ReactElement } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 
 import { Button } from '#components/ui/button';
 import {
@@ -32,7 +32,19 @@ export interface Choice {
   readonly label: string;
   /** Options with the same group sit under one heading, in the order they come (a list of one hundred fields). */
   readonly group?: string;
+  /** A small icon before the label in the list and in the trigger (docs/design/lam-lai-5-module.md, principle 8). */
+  readonly icon?: ReactNode;
 }
+
+const labelOf = (option: Choice): ReactNode =>
+  option.icon ? (
+    <span className='flex min-w-0 items-center gap-2'>
+      {option.icon}
+      <span className='min-w-0 truncate'>{option.label}</span>
+    </span>
+  ) : (
+    option.label
+  );
 
 /**
  * A select over a short list of labelled choices: the trigger reads the chosen label (the list is passed as `items`),
@@ -51,6 +63,7 @@ export function ChoiceSelect({
   path,
   searchable,
   searchLabel,
+  onOpenChange,
 }: {
   readonly value: string | null;
   readonly onChange: (value: string) => void;
@@ -67,7 +80,11 @@ export function ChoiceSelect({
   readonly searchable?: boolean;
   /** What the search box says when the list is not of fields. */
   readonly searchLabel?: string;
+  /** Told when the list opens or closes, so a caller can hold its error back while the person is choosing. */
+  readonly onOpenChange?: (open: boolean) => void;
 }): ReactElement {
+  // An error never shows while the list is open: it comes after the person leaves the field or presses Save.
+  const [open, setOpen] = useState(false);
   if (searchable)
     return (
       <SearchableChoice
@@ -88,10 +105,14 @@ export function ChoiceSelect({
     <Select
       items={options.map((option) => ({
         value: option.value,
-        label: option.label,
+        label: labelOf(option),
       }))}
       value={value}
       disabled={disabled}
+      onOpenChange={(next) => {
+        setOpen(next);
+        onOpenChange?.(next);
+      }}
       onValueChange={(next) => {
         if (next !== null && next !== undefined) onChange(String(next));
       }}
@@ -99,7 +120,7 @@ export function ChoiceSelect({
       <SelectTrigger
         id={id}
         aria-label={ariaLabel}
-        aria-invalid={invalid || undefined}
+        aria-invalid={(invalid && !open) || undefined}
         data-flow-path={path}
         className={cn('w-full min-w-0 pointer-coarse:min-h-11', className)}
       >
@@ -115,7 +136,7 @@ export function ChoiceSelect({
                     .filter((option) => (option.group ?? '') === group)
                     .map((option) => (
                       <SelectItem key={option.value} value={option.value}>
-                        {option.label}
+                        {labelOf(option)}
                       </SelectItem>
                     ))}
                 </SelectGroup>
@@ -123,7 +144,7 @@ export function ChoiceSelect({
             )
           : options.map((option) => (
               <SelectItem key={option.value} value={option.value}>
-                {option.label}
+                {labelOf(option)}
               </SelectItem>
             ))}
       </SelectContent>

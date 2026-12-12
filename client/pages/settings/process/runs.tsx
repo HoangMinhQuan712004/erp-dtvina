@@ -1,18 +1,10 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  AlertTriangle,
-  ChevronRight,
-  FileText,
-  History,
-  Search,
-} from 'lucide-react';
+import { AlertTriangle, ChevronRight, History, Search } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 import { Link, Outlet } from 'react-router';
 
 import { ChoiceSelect } from '#components/approval/choice-select';
-import { documentTypeTone } from '#components/command-palette-model';
 import { EmptyState } from '#components/empty-state';
-import { IconTile } from '#components/icon-tile';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import {
@@ -20,7 +12,6 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from '#components/ui/input-group';
-import { Label } from '#components/ui/label';
 import { Skeleton } from '#components/ui/skeleton';
 import { Switch } from '#components/ui/switch';
 import { relativeTime } from '#extensions/nocobase-inbox/model';
@@ -103,7 +94,61 @@ export default function ProcessRunsPage(): ReactElement {
   const items = runs.data?.data.items ?? [];
   const filtered = pending || failed || Boolean(q);
   return (
-    <SettingsModulePage description={t('process.admin.runs.description')}>
+    <SettingsModulePage
+      toolbar={
+        type ? (
+          <>
+            <div className='w-full sm:w-64'>
+              <ChoiceSelect
+                id='process-runs-type'
+                value={type.type}
+                ariaLabel={t('process.admin.flows.type')}
+                onChange={(value) => {
+                  const next = new URLSearchParams();
+                  next.set('type', value);
+                  setLimit(PAGE);
+                  setParams(next, { replace: true });
+                }}
+                options={(types.data?.data ?? []).map((item) => ({
+                  value: item.type,
+                  label: t(item.title, { defaultValue: item.type }),
+                }))}
+              />
+            </div>
+            <InputGroup className='w-full sm:w-64'>
+              <InputGroupAddon>
+                <Search aria-hidden />
+              </InputGroupAddon>
+              <InputGroupInput
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t('process.admin.runs.search')}
+                aria-label={t('process.admin.runs.search')}
+                className='pointer-coarse:min-h-11'
+              />
+            </InputGroup>
+            <label className='flex min-h-9 items-center gap-2 text-sm pointer-coarse:min-h-11'>
+              <Switch
+                checked={pending}
+                onCheckedChange={(checked) =>
+                  set('pendingApproval', checked ? 'true' : null)
+                }
+              />
+              {t('process.admin.runs.pendingApproval')}
+            </label>
+            <label className='flex min-h-9 items-center gap-2 text-sm pointer-coarse:min-h-11'>
+              <Switch
+                checked={failed}
+                onCheckedChange={(checked) =>
+                  set('failed', checked ? 'true' : null)
+                }
+              />
+              {t('quyTrinh5.runs.failed')}
+            </label>
+          </>
+        ) : undefined
+      }
+    >
       <div className='grid gap-4'>
         {types.error && !types.data ? (
           <SettingsError error={types.error} retry={types.reload} />
@@ -118,59 +163,6 @@ export default function ProcessRunsPage(): ReactElement {
           />
         ) : (
           <>
-            <div className='grid gap-3 md:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] md:items-end'>
-              <div className='grid gap-2'>
-                <Label htmlFor='process-runs-type'>
-                  {t('process.admin.flows.type')}
-                </Label>
-                <ChoiceSelect
-                  id='process-runs-type'
-                  value={type.type}
-                  onChange={(value) => {
-                    const next = new URLSearchParams();
-                    next.set('type', value);
-                    setLimit(PAGE);
-                    setParams(next, { replace: true });
-                  }}
-                  options={types.data.data.map((item) => ({
-                    value: item.type,
-                    label: t(item.title, { defaultValue: item.type }),
-                  }))}
-                />
-              </div>
-              <InputGroup className='md:max-w-sm'>
-                <InputGroupAddon>
-                  <Search aria-hidden />
-                </InputGroupAddon>
-                <InputGroupInput
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder={t('process.admin.runs.search')}
-                  aria-label={t('process.admin.runs.search')}
-                  className='pointer-coarse:min-h-11'
-                />
-              </InputGroup>
-            </div>
-            <div className='flex flex-wrap gap-x-6 gap-y-1'>
-              <label className='flex min-h-11 items-center gap-2 text-sm md:pointer-fine:min-h-9'>
-                <Switch
-                  checked={pending}
-                  onCheckedChange={(checked) =>
-                    set('pendingApproval', checked ? 'true' : null)
-                  }
-                />
-                {t('process.admin.runs.pendingApproval')}
-              </label>
-              <label className='flex min-h-11 items-center gap-2 text-sm md:pointer-fine:min-h-9'>
-                <Switch
-                  checked={failed}
-                  onCheckedChange={(checked) =>
-                    set('failed', checked ? 'true' : null)
-                  }
-                />
-                {t('process.admin.runs.failed')}
-              </label>
-            </div>
             {runs.error && !runs.data ? (
               <SettingsError error={runs.error} retry={runs.reload} />
             ) : !runs.data ? (
@@ -226,11 +218,6 @@ export default function ProcessRunsPage(): ReactElement {
                         }}
                         className='flex min-h-16 min-w-0 items-center gap-3 rounded-lg border bg-card p-3 transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-ring'
                       >
-                        <IconTile
-                          icon={FileText}
-                          tone={documentTypeTone(type.type)}
-                          size={32}
-                        />
                         <span className='grid min-w-0 flex-1 gap-1'>
                           <span className='flex min-w-0 flex-wrap items-center gap-2'>
                             <span className='min-w-0 text-sm font-semibold break-words'>

@@ -38,6 +38,8 @@ export interface ProcessTypeSummary {
   readonly parameterCount: number;
   /** Active approval flows of the type, and its documents in a running approval. */
   readonly flowCount?: number;
+  /** Approval steps the type's active flows hold in all; 0 means documents are approved at once. */
+  readonly stepCount?: number;
   readonly waitingCount?: number;
 }
 

@@ -383,8 +383,18 @@ export function LifecycleDiagram({
           return {
             ...node,
             bare: true,
-            width: card ? 240 : hasActions ? 208 : 176,
-            height: card ? 80 : nodeDescription?.(node) ? 64 : 44,
+            // Sized to the words (icon, label and the action button), not to one width for every state: a state called
+            // "Nháp" is not a 176px box. About 8.5px a letter at the diagram's text size.
+            width: Math.min(
+              240,
+              Math.max(
+                card ? 128 : 104,
+                Math.round(node.label.length * 9.5) +
+                  (card ? 72 : 52) +
+                  (hasActions ? 32 : 0),
+              ),
+            ),
+            height: nodeDescription?.(node) ? 64 : card ? 48 : 40,
             minimapShape: card ? ('card' as const) : ('pill' as const),
           };
         }),

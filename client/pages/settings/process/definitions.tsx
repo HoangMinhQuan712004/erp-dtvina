@@ -28,10 +28,10 @@ function selectedType(pathname: string): string | undefined {
 }
 
 /**
- * Tab "Theo loại chứng từ" (docs/design/lam-lai-chung-tu.md, mục 2.1): the document types in a searchable list grouped
- * by subsystem on the left and the chosen type on the right (who approves, the diagram, parameters, what is waiting). It
- * is the old tabs Quy trình and Luồng duyệt in one place. Under 768 px the list and the type are two screens, the type's
- * page with a way back.
+ * Tab "Theo loại chứng từ" (docs/design/lam-lai-chung-tu.md, mục 2.1; lam-lai-5-module.md): the document types in a
+ * searchable list grouped by subsystem on the left, "n bước" on the right of a type that has approval steps and nothing
+ * on the others, and the chosen type on the right. Under 768 px the list and the type are two screens, the type's page
+ * with a way back.
  */
 export default function ProcessDefinitionsPage(): ReactElement {
   const { t } = useTranslation();
@@ -73,9 +73,7 @@ export default function ProcessDefinitionsPage(): ReactElement {
     return <Navigate replace to={encodeURIComponent(items[0].type)} />;
 
   return (
-    <SettingsModulePage
-      description={t('process.admin.definitions.description')}
-    >
+    <SettingsModulePage>
       {types.error && !items ? (
         <SettingsError error={types.error} retry={types.reload} />
       ) : !items ? (
@@ -143,21 +141,16 @@ export default function ProcessDefinitionsPage(): ReactElement {
                                 'bg-accent font-semibold text-accent-foreground',
                             )}
                           >
-                            <span className='grid min-w-0 flex-1'>
-                              <span className='break-words'>
-                                {t(item.title, { defaultValue: item.type })}
-                              </span>
-                              {item.flowCount === undefined ? null : (
-                                <span className='text-xs font-normal break-words text-muted-foreground'>
-                                  {item.flowCount === 0
-                                    ? t('chungTu.process.listImmediate')
-                                    : t('chungTu.process.listLine', {
-                                        flows: item.flowCount,
-                                        waiting: item.waitingCount ?? 0,
-                                      })}
-                                </span>
-                              )}
+                            <span className='min-w-0 flex-1 break-words'>
+                              {t(item.title, { defaultValue: item.type })}
                             </span>
+                            {item.stepCount ? (
+                              <span className='shrink-0 text-xs font-normal text-muted-foreground'>
+                                {t('quyTrinh5.steps', {
+                                  count: item.stepCount,
+                                })}
+                              </span>
+                            ) : null}
                             <ChevronRight
                               className='size-4 shrink-0 text-muted-foreground md:hidden'
                               aria-hidden

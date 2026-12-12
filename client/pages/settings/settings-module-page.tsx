@@ -12,7 +12,9 @@ import { useLocation, useNavigate } from 'react-router';
 
 import { PageContainer } from '#components/page-container';
 import {
+  CompactPrimaryAction,
   PageHeader,
+  PrimaryAction,
   type PageHeaderPrimaryAction,
 } from '#components/page-header';
 import type { Tone } from '#components/tone';
@@ -89,6 +91,8 @@ export function SettingsModulePage({
   headerEnd,
   ownPage = false,
   moduleTabs,
+  toolbar,
+  bare = false,
   children,
 }: {
   /** Defaults to the module group's navigation title. */
@@ -113,6 +117,14 @@ export function SettingsModulePage({
   readonly ownPage?: boolean;
   /** The route names of the module's pages that are its tabs, in order; every one by default. */
   readonly moduleTabs?: readonly string[];
+  /**
+   * Application change (docs/design/lam-lai-5-module.md, "Phần chung"): the content's toolbar (search, filters), shown only
+   * when the page has no head block. `actions` and `primaryAction` sit at its right end, so the page's one primary
+   * action is on the same row as the controls it goes with. Ignored while the head block shows.
+   */
+  readonly toolbar?: ReactNode;
+  /** Draws no head block although the page is not in a headless strip (a module of one view such as Đánh số chứng từ). */
+  readonly bare?: boolean;
   readonly children: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
@@ -132,6 +144,7 @@ export function SettingsModulePage({
   );
   const strip = active ? pageTabsOf([active.name])?.strip : undefined;
   const inCommonStrip = Boolean(strip);
+  const headless = bare || Boolean(strip?.headless);
   const { loading } = useRouteAccess();
   // The strip's box: the selected tab is found inside it (ScrollTabs owns the buttons).
   const stripRef = useRef<HTMLDivElement>(null);
@@ -211,6 +224,31 @@ export function SettingsModulePage({
       tone={moduleTone}
     />
   );
+  const toolbarRow =
+    headless && (toolbar || actions || primaryAction) ? (
+      <div
+        data-slot='settings-toolbar'
+        className='flex min-w-0 flex-wrap items-center gap-2'
+      >
+        {toolbar ? (
+          <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
+            {toolbar}
+          </div>
+        ) : (
+          <div className='flex-1' />
+        )}
+        {actions}
+        {primaryAction ? (
+          <>
+            <PrimaryAction action={primaryAction} />
+            <CompactPrimaryAction
+              action={primaryAction}
+              className='sm:hidden'
+            />
+          </>
+        ) : null}
+      </div>
+    ) : null;
   // Keep the content under the same frame while permissions reload or the tab count changes.
   const value = active ? routeKey(active) : 'settings-content';
   return (
@@ -222,11 +260,11 @@ export function SettingsModulePage({
             '@container/settings mx-auto w-full max-w-[70rem] space-y-4 sm:space-y-6',
         )}
       >
-        {header}
+        {headless ? null : header}
         <Tabs
           // With no strip of its own (a page under the common strip, or a module of one view) the content would touch the
           // header's description.
-          className={cn('gap-6', !showTabs && !form && 'mt-4')}
+          className={cn('gap-6', !showTabs && !form && !headless && 'mt-4')}
           value={value}
           onValueChange={(next) => {
             const tab = tabs.find((candidate) => routeKey(candidate) === next);
@@ -254,6 +292,7 @@ export function SettingsModulePage({
             </div>
           ) : null}
           <TabsContent value={value} className='space-y-6'>
+            {toolbarRow}
             {children}
           </TabsContent>
         </Tabs>

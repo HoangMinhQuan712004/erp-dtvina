@@ -5,6 +5,12 @@ export const pageTabs = {
     table: '汇率表',
     source: '自动获取',
   },
+  process: {
+    title: '审批流程',
+    types: '按单据类型',
+    delegations: '委托',
+    runs: '运行记录',
+  },
   inbox: {
     title: '收件箱和我的待办',
     inbox: '收件箱',
@@ -26,11 +32,22 @@ export const pageTabs = {
     retention: '保留期限',
     excelSettings: 'Excel 限制',
   },
+  system: {
+    title: '系统状态',
+    status: '状态',
+    jobs: '后台任务',
+    schedules: '定时任务',
+    storage: '文件存储',
+    authentication: '身份验证',
+    apiKeys: 'API 密钥',
+    database: '数据库',
+    plugins: '插件',
+  },
   ai: {
     title: 'AI',
-    agents: '智能体',
+    agents: '总览',
     models: '模型服务',
-    runtimes: 'Runner',
+    runtimes: '运行位置',
     skills: '技能',
     usage: '用量',
     chat: {

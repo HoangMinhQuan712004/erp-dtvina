@@ -6,7 +6,9 @@ import { useId, useState, type ReactElement } from 'react';
 import { refusalOf } from '#components/approval/model';
 import { EmptyState } from '#components/empty-state';
 import {
+  DrawerActions,
   FormDialog,
+  FormDrawer,
   FormField,
   FormSection,
   OverlayFooter,
@@ -251,9 +253,15 @@ export function DelegationDialog({
   admin = false,
   types,
   onSaved,
+  drawer = false,
 }: {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  /**
+   * Opens as a drawer in the common frame (`FormDrawer`, docs/design/lam-lai-5-module.md) instead of a dialog, with no
+   * section titles and no help lines. Quy trình duyệt › Uỷ quyền uses it; the Inbox keeps the dialog.
+   */
+  readonly drawer?: boolean;
   /** Where it posts: the person's own or the administrator's. */
   readonly path: string;
   readonly admin?: boolean;
@@ -313,6 +321,230 @@ export function DelegationDialog({
     if (open) reset();
   }
 
+  const form = (
+    <form
+      id={formId}
+      className='flex flex-col gap-5'
+      onSubmit={(event) =>
+        void (async () => {
+          event.preventDefault();
+          setTried(true);
+          if (invalid || !start || !end) return;
+          setError(null);
+          try {
+            const json = {
+              ...(admin ? { fromUserId: from[0].id } : {}),
+              toUserId: to[0].id,
+              startsAt: start.toISOString(),
+              endsAt: end.toISOString(),
+              types: chosenTypes.length ? chosenTypes : null,
+              moveExisting,
+            };
+            const saved = await submission.run(
+              { path, json },
+              (key, signal, input) =>
+                api
+                  .request({
+                    path: input.path,
+                    method: 'POST',
+                    json: input.json,
+                    headers: { 'Idempotency-Key': key },
+                    signal,
+                  })
+                  .then(() => true),
+            );
+            if (!saved) return;
+            toaster.show({
+              type: 'success',
+              title: t('approval.delegation.saved'),
+            });
+            onSaved();
+            onOpenChange(false);
+          } catch (failure) {
+            settleSubmission(submission, failure);
+            setError(
+              t(
+                isPendingSubmission(failure)
+                  ? PENDING_SUBMISSION_MESSAGE
+                  : (refusalOf(failure).key ?? 'approval.delegation.failed'),
+              ),
+            );
+          }
+        })()
+      }
+    >
+      <FormSection
+        title={drawer ? undefined : t('approval.delegation.sectionWho')}
+      >
+        {admin ? (
+          <FormField
+            id={fromId}
+            label={t('approval.delegation.from')}
+            error={
+              tried && problems.from ? (
+                <>{t('approval.decide.pickSomeone')}</>
+              ) : undefined
+            }
+          >
+            <UserPicker
+              id={fromId}
+              label={t('approval.delegation.from')}
+              value={from}
+              onChange={(next) => setFrom(next.slice(-1))}
+              source='approvals/userOptions'
+              invalid={tried && problems.from}
+            />
+          </FormField>
+        ) : null}
+        <FormField
+          id={toId}
+          label={t('approval.delegation.toPerson')}
+          error={
+            tried && problems.to ? (
+              <>{t('approval.decide.pickSomeone')}</>
+            ) : undefined
+          }
+        >
+          <UserPicker
+            id={toId}
+            label={t('approval.delegation.toPerson')}
+            value={to}
+            onChange={(next) => setTo(next.slice(-1))}
+            source='approvals/userOptions'
+            exclude={from.map((person) => person.id)}
+            invalid={tried && problems.to}
+          />
+        </FormField>
+      </FormSection>
+      <FormSection
+        title={drawer ? undefined : t('approval.delegation.sectionPeriod')}
+        columns={2}
+      >
+        <FormField id={startId} label={t('approval.delegation.startsAt')}>
+          <Input
+            id={startId}
+            type='datetime-local'
+            value={startsAt}
+            onChange={(event) => setStartsAt(event.target.value)}
+            className='pointer-coarse:min-h-11'
+          />
+        </FormField>
+        <FormField
+          id={endId}
+          label={t('approval.delegation.endsAt')}
+          error={
+            tried && problems.period ? (
+              <>{t('approval.delegation.periodInvalid')}</>
+            ) : undefined
+          }
+        >
+          <Input
+            id={endId}
+            type='datetime-local'
+            value={endsAt}
+            onChange={(event) => setEndsAt(event.target.value)}
+            aria-invalid={tried && problems.period}
+            className='pointer-coarse:min-h-11'
+          />
+        </FormField>
+      </FormSection>
+      <FormSection
+        title={drawer ? undefined : t('approval.delegation.sectionScope')}
+      >
+        {types?.length ? (
+          <fieldset className='grid gap-2'>
+            <legend className='mb-1 text-sm font-medium'>
+              {t('approval.delegation.types')}
+            </legend>
+            {drawer ? null : (
+              <p className='text-sm text-muted-foreground'>
+                {t('approval.delegation.typesHint')}
+              </p>
+            )}
+            <div className='grid gap-1 sm:grid-cols-2'>
+              {types.map((type) => {
+                const id = `${formId}-type-${type.key}`;
+                return (
+                  <label
+                    key={type.key}
+                    htmlFor={id}
+                    className='flex min-h-11 items-center gap-2 text-sm'
+                  >
+                    <Checkbox
+                      id={id}
+                      checked={chosenTypes.includes(type.key)}
+                      onCheckedChange={(checked) =>
+                        setChosenTypes((old) =>
+                          checked
+                            ? [...old, type.key]
+                            : old.filter((key) => key !== type.key),
+                        )
+                      }
+                    />
+                    <span className='min-w-0 break-words'>{type.title}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+        ) : null}
+        <label
+          htmlFor={moveId}
+          className='flex min-h-11 items-start gap-2 text-sm'
+        >
+          <Checkbox
+            id={moveId}
+            checked={moveExisting}
+            onCheckedChange={(checked) => setMoveExisting(checked === true)}
+            className='mt-0.5'
+          />
+          <span className='grid gap-0.5'>
+            <span>{t('approval.delegation.moveExisting')}</span>
+            {drawer ? null : (
+              <span className='text-muted-foreground'>
+                {t('approval.delegation.moveExistingHint')}
+              </span>
+            )}
+          </span>
+        </label>
+        {error && !drawer ? (
+          <p role='alert' className='text-sm text-destructive'>
+            {error}
+          </p>
+        ) : null}
+      </FormSection>
+    </form>
+  );
+
+  if (drawer)
+    return (
+      <FormDrawer
+        open={open}
+        onClose={() => onOpenChange(false)}
+        busy={busy}
+        title={t(
+          admin
+            ? 'approval.delegation.newForTitle'
+            : 'approval.delegation.newTitle',
+        )}
+        dirty={
+          from.length > 0 ||
+          to.length > 0 ||
+          chosenTypes.length > 0 ||
+          moveExisting
+        }
+        footer={
+          <DrawerActions
+            primary={t('approval.delegation.create')}
+            form={formId}
+            busy={busy}
+            error={error}
+          />
+        }
+      >
+        {form}
+      </FormDrawer>
+    );
   return (
     <FormDialog
       open={open}
@@ -347,187 +579,7 @@ export function DelegationDialog({
         />
       }
     >
-      <form
-        id={formId}
-        className='flex flex-col gap-5'
-        onSubmit={(event) =>
-          void (async () => {
-            event.preventDefault();
-            setTried(true);
-            if (invalid || !start || !end) return;
-            setError(null);
-            try {
-              const json = {
-                ...(admin ? { fromUserId: from[0].id } : {}),
-                toUserId: to[0].id,
-                startsAt: start.toISOString(),
-                endsAt: end.toISOString(),
-                types: chosenTypes.length ? chosenTypes : null,
-                moveExisting,
-              };
-              const saved = await submission.run(
-                { path, json },
-                (key, signal, input) =>
-                  api
-                    .request({
-                      path: input.path,
-                      method: 'POST',
-                      json: input.json,
-                      headers: { 'Idempotency-Key': key },
-                      signal,
-                    })
-                    .then(() => true),
-              );
-              if (!saved) return;
-              toaster.show({
-                type: 'success',
-                title: t('approval.delegation.saved'),
-              });
-              onSaved();
-              onOpenChange(false);
-            } catch (failure) {
-              settleSubmission(submission, failure);
-              setError(
-                t(
-                  isPendingSubmission(failure)
-                    ? PENDING_SUBMISSION_MESSAGE
-                    : (refusalOf(failure).key ?? 'approval.delegation.failed'),
-                ),
-              );
-            }
-          })()
-        }
-      >
-        <FormSection title={t('approval.delegation.sectionWho')}>
-          {admin ? (
-            <FormField
-              id={fromId}
-              label={t('approval.delegation.from')}
-              error={
-                tried && problems.from ? (
-                  <>{t('approval.decide.pickSomeone')}</>
-                ) : undefined
-              }
-            >
-              <UserPicker
-                id={fromId}
-                label={t('approval.delegation.from')}
-                value={from}
-                onChange={(next) => setFrom(next.slice(-1))}
-                source='approvals/userOptions'
-                invalid={tried && problems.from}
-              />
-            </FormField>
-          ) : null}
-          <FormField
-            id={toId}
-            label={t('approval.delegation.toPerson')}
-            error={
-              tried && problems.to ? (
-                <>{t('approval.decide.pickSomeone')}</>
-              ) : undefined
-            }
-          >
-            <UserPicker
-              id={toId}
-              label={t('approval.delegation.toPerson')}
-              value={to}
-              onChange={(next) => setTo(next.slice(-1))}
-              source='approvals/userOptions'
-              exclude={from.map((person) => person.id)}
-              invalid={tried && problems.to}
-            />
-          </FormField>
-        </FormSection>
-        <FormSection title={t('approval.delegation.sectionPeriod')} columns={2}>
-          <FormField id={startId} label={t('approval.delegation.startsAt')}>
-            <Input
-              id={startId}
-              type='datetime-local'
-              value={startsAt}
-              onChange={(event) => setStartsAt(event.target.value)}
-              className='pointer-coarse:min-h-11'
-            />
-          </FormField>
-          <FormField
-            id={endId}
-            label={t('approval.delegation.endsAt')}
-            error={
-              tried && problems.period ? (
-                <>{t('approval.delegation.periodInvalid')}</>
-              ) : undefined
-            }
-          >
-            <Input
-              id={endId}
-              type='datetime-local'
-              value={endsAt}
-              onChange={(event) => setEndsAt(event.target.value)}
-              aria-invalid={tried && problems.period}
-              className='pointer-coarse:min-h-11'
-            />
-          </FormField>
-        </FormSection>
-        <FormSection title={t('approval.delegation.sectionScope')}>
-          {types?.length ? (
-            <fieldset className='grid gap-2'>
-              <legend className='mb-1 text-sm font-medium'>
-                {t('approval.delegation.types')}
-              </legend>
-              <p className='text-sm text-muted-foreground'>
-                {t('approval.delegation.typesHint')}
-              </p>
-              <div className='grid gap-1 sm:grid-cols-2'>
-                {types.map((type) => {
-                  const id = `${formId}-type-${type.key}`;
-                  return (
-                    <label
-                      key={type.key}
-                      htmlFor={id}
-                      className='flex min-h-11 items-center gap-2 text-sm'
-                    >
-                      <Checkbox
-                        id={id}
-                        checked={chosenTypes.includes(type.key)}
-                        onCheckedChange={(checked) =>
-                          setChosenTypes((old) =>
-                            checked
-                              ? [...old, type.key]
-                              : old.filter((key) => key !== type.key),
-                          )
-                        }
-                      />
-                      <span className='min-w-0 break-words'>{type.title}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-          ) : null}
-          <label
-            htmlFor={moveId}
-            className='flex min-h-11 items-start gap-2 text-sm'
-          >
-            <Checkbox
-              id={moveId}
-              checked={moveExisting}
-              onCheckedChange={(checked) => setMoveExisting(checked === true)}
-              className='mt-0.5'
-            />
-            <span className='grid gap-0.5'>
-              <span>{t('approval.delegation.moveExisting')}</span>
-              <span className='text-muted-foreground'>
-                {t('approval.delegation.moveExistingHint')}
-              </span>
-            </span>
-          </label>
-          {error ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {error}
-            </p>
-          ) : null}
-        </FormSection>
-      </form>
+      {form}
     </FormDialog>
   );
 }

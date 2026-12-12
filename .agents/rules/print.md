@@ -105,8 +105,8 @@ Carbone 3.2.3 (community) cannot place a picture from data: it fills only the `d
 in place of every picture whose alt text became a `data:image/…` URL, sized by `letterHeadImageWidth/Height` and
 `letterHeadFooterImageWidth/Height` of the data (ids 101 header, 102 footer, as `scripts/print/office.ts imagePara` builds them); an
 unreadable value removes the picture. Only the invoice print supplies these (`server/print/invoice-print.ts`). A template author marks a
-picture with alt text `{d.letterHeadImage}`; the upload dialog says so. Test: `tests/server/print-pictures.test.ts`. The upload dialog
-(`upload-dialog.tsx`) offers the original template of the chosen type, the tag list and, after saving, "Thử in ngay". The strip In ấn
+picture with alt text `{d.letterHeadImage}`; the upload drawer says so. Test: `tests/server/print-pictures.test.ts`. The upload drawer
+(`upload-drawer.tsx`, routes `upload` and `:templateId/replace`) offers the original template of the chosen type, the tag list and, after saving, "Thử in ngay". The strip In ấn
 keeps Đầu thư, Điều khoản and Tiêu đề in as three separate tabs, each with its own title.
 
 ## Bản in của báo cáo kế toán (PDF, 2026-11-30)
@@ -166,3 +166,7 @@ mẫu luật luôn tiếng Việt, mẫu chưa sửa được cập nhật và m
 ## Hai chế độ kế toán trong in (2026-12-09)
 
 Báo cáo Thông tư 133 có khoá in riêng `tt133.b01a|b01b|b02|b03|f01` (mẫu `tt133.*` trong `seeds.ts`, tệp `b01a-dnn.docx`…), khoá `tt99.*` giữ nguyên. Phiếu thu/chi dùng chung loại chứng từ `paymentEntry` nên hai chế độ có mẫu riêng (`paymentEntry.receipt|payment` cho 99, hậu tố `.tt133` cho 133); `REGIME_SEEDS` ghi mẫu nào thuộc chế độ nào và `PrintService.pick()` bỏ mẫu cấp sẵn của chế độ kia theo `deps.framework`. Dữ liệu F01: `trialData` trong `report-data.ts` (tài khoản cấp 1, tổng = tổng các dòng in). Thẻ chung của năm: `period.yearText`. Dựng lại mẫu: `pnpm exec tsx scripts/print/build-templates.ts` (zip không cố định thời gian nên mọi tệp `.docx` đổi byte dù nội dung như cũ).
+
+## Mẫu in làm lại (2026-12-12, docs/design/lam-lai-5-module.md)
+
+`templates.tsx` is a plain DataTable (Tên mẫu, In cho, Tệp with a Word/Excel icon, Mặc định ✓, Cập nhật); the filter Tất cả/Mẫu riêng/Mẫu chuẩn is a select in the toolbar and only own templates carry a badge. The template drawer (`template-drawer.tsx`) leads with the PDF preview (`preview.tsx`: the template tried on the newest record of its type via `GET documents/:type/records?limit=1`, a report on its default period; the print counts as a preview, `erp.print` manage), then In thử / Tải về / Thay tệp, the switch "Mặc định cho [loại]", the default language and the revisions. A type with no record yet shows `printRedo.noRecord` instead of a preview (the old record picker is gone: no server endpoint previews without a record). `upload-drawer.tsx` names the template from the file name; the note of a version is asked only when replacing a file. Data tags (`tags.tsx`): the meaning column is the plain name of the field (`printRedo.tags.<tag with . as _>`); clicking a tag copies it. Đầu thư, Điều khoản and Tiêu đề in are shared catalog pages (`client/pages/catalogs/list-page.tsx`): their head block is the shared component's, not changed here.

@@ -576,22 +576,34 @@ function RouteOverlayFrame({
                   <>
                     <header
                       data-slot='route-overlay-header'
-                      // The expand button sits in the top left corner, before the title. A bare drawer has no visible head:
-                      // its body's record head holds the title and the two buttons.
+                      // A bare drawer has no visible head: its body's record head holds the title and the two buttons.
+                      // Application change (docs/design/lam-lai-5-module.md, "Phần chung"): every other head is ONE row, the
+                      // expand button, the title (one line, ellipsis) and the close button on the same centre line, the
+                      // title's left edge on the body's (px-6).
                       className={cn(
                         'shrink-0',
-                        bare ? 'sr-only' : 'px-6 pt-6',
-                        !bare &&
-                          size.expandable &&
-                          'pl-14 pointer-coarse:pl-[4.75rem]',
+                        bare
+                          ? 'sr-only'
+                          : 'flex items-center gap-2 pt-4 pr-4 pl-4',
                       )}
                     >
-                      <DialogHeader>
-                        <DialogTitle className='text-16!'>{title}</DialogTitle>
+                      {!bare && drawer && size.expandable ? (
+                        <DrawerExpandButton size={size} inline />
+                      ) : null}
+                      <DialogHeader
+                        className={cn(
+                          'min-w-0 flex-1',
+                          !bare && !(drawer && size.expandable) && 'pl-2',
+                        )}
+                      >
+                        <DialogTitle className='truncate py-0.5 text-16! leading-6'>
+                          {title}
+                        </DialogTitle>
                         {description != null && (
                           <DialogDescription>{description}</DialogDescription>
                         )}
                       </DialogHeader>
+                      {bare ? null : closeButton(true)}
                     </header>
                     <div
                       data-slot='route-overlay-body'
@@ -615,19 +627,27 @@ function RouteOverlayFrame({
                       >
                         {/* `DialogFooter` pulls itself out of `DialogContent`'s padding with negative margins; here it
                         already sits at the panel's edges, and the panel clips the corners. */}
-                        <DialogFooter className='mx-0 mb-0 rounded-none'>
+                        {/* Application change (docs/design/lam-lai-5-module.md): a drawer's foot is one row, "Huỷ" then the primary
+                        button, on the right at every width (the dialog footer stacks them on a phone). */}
+                        <DialogFooter
+                          className={cn(
+                            'mx-0 mb-0 rounded-none',
+                            drawer && 'flex-row items-center justify-end',
+                          )}
+                        >
                           {footer}
                         </DialogFooter>
                       </footer>
                     )}
                   </>
                 )}
-                {headControls ? null : (
+                {/* Only the identity dialog keeps its corner buttons; every other head carries them inline. */}
+                {(identity || bare) && !headControls ? (
                   <>
                     {drawer ? <DrawerExpandButton size={size} /> : null}
                     {closeButton(false)}
                   </>
-                )}
+                ) : null}
               </DialogPrimitive.Popup>
             </DialogPortal>
           </Dialog>

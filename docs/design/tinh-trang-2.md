@@ -2,7 +2,7 @@
 
 Chủ muốn nhìn tình trạng hệ thống dưới dạng biểu đồ. Bản lưới 13 ô biểu đồ bị chê xấu. Bản được chọn: một khung, mỗi thứ một dòng, mọi dòng chung một trục thời gian. Thay cho phần "Trang" của [.agents/rules/system-status.md](../../.agents/rules/system-status.md); sáu phép kiểm, việc 10 phút và cảnh báo Hộp thư giữ nguyên trừ chỗ ghi dưới đây.
 
-Trạng thái: **chờ chủ nói "làm đi"**.
+Trạng thái: **đã dựng 2026-12-12** (xem `.agents/rules/system-status.md`, mục "Bản 2"). Phần đọc `/metrics` của Uptime Kuma đã làm xong nhưng chưa nối: máy ERP chưa có đường vào và chưa có khoá API, nên dòng "App mở được" đang hiện "Chưa nối" cho tới khi điền `UPTIME_KUMA_URL` và `UPTIME_KUMA_API_KEY`.
 
 ## 1. Bố cục
 
@@ -12,7 +12,7 @@ Trạng thái: **chờ chủ nói "làm đi"**.
 - Rê chuột (máy tính) hoặc chạm giữ (máy tính bảng, điện thoại) lên một biểu đồ: một đường dọc chạy qua mọi dòng, mỗi dòng hiện số ở đúng thời điểm đó.
 - Lúc app không mở được (theo Uptime Kuma) là một dải đỏ nhạt dọc qua mọi dòng.
 - Bấm một dòng: khung chi tiết bên phải, biểu đồ lớn hơn, ngưỡng, các lần Cần xem hoặc Hỏng trong khoảng đang chọn, và việc nên làm.
-- Dưới cùng giữ khối "Dành cho người kỹ thuật" như hiện nay.
+- Khối "Dành cho người kỹ thuật" đã bỏ (chủ chê, 2026-12-12). Thay bằng dải tab trang chung ở trên cùng (`client/lib/page-tabs.ts`, dải `system`): Tình trạng | Việc nền | Tác vụ định kỳ | Lưu trữ tệp | Xác thực | API key | Cơ sở dữ liệu | Plugin. Dải hiện trên cả tám màn, mỗi người chỉ thấy tab mình được mở; Cài đặt không thêm dòng nào.
 - Ở 390: mỗi dòng thành hai tầng, tên, số và trạng thái ở trên, biểu đồ hết bề ngang ở dưới. Trục thời gian chỉ ghi ngày đầu và ngày cuối.
 
 ## 2. Chín dòng

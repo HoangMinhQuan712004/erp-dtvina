@@ -210,3 +210,96 @@ export const TYPE_ALIASES: Readonly<Record<string, readonly string[]>> = {
   paymentEntry: ['phiếu thu', 'phiếu chi', 'thu tiền', 'chi tiền', 'chuyển nội bộ'],
   journalEntry: ['phiếu kế toán', 'bút toán'],
 };
+
+/**
+ * The pieces a pattern is built from in the add and edit drawer (docs/design/lam-lai-5-module.md, "Đánh số chứng từ"):
+ * a prefix, the date parts, the unit code and the running number, joined by one separator character.
+ */
+export interface Pieces {
+  readonly prefix: string;
+  readonly year: 'none' | 'YYYY' | 'YY';
+  readonly month: boolean;
+  readonly day: boolean;
+  readonly unit: boolean;
+  readonly digits: number;
+  readonly sep: string;
+}
+
+export const SEPARATORS = ['-', '/', '.', ''] as const;
+export const COUNTER_DIGITS = [3, 4, 5, 6, 7, 8] as const;
+
+export const DEFAULT_PIECES: Pieces = {
+  prefix: '',
+  year: 'YYYY',
+  month: false,
+  day: false,
+  unit: false,
+  digits: 5,
+  sep: '-',
+};
+
+/** The pattern text the pieces make: `PT-{YYYY}-{#####}`. */
+export function buildPattern(pieces: Pieces): string {
+  const parts = [
+    pieces.prefix,
+    pieces.year === 'none' ? '' : `{${pieces.year}}`,
+    pieces.month ? '{MM}' : '',
+    pieces.day ? '{DD}' : '',
+    pieces.unit ? '{DV}' : '',
+  ].filter(Boolean);
+  const counter = `{${'#'.repeat(pieces.digits)}}`;
+  return parts.length ? `${parts.join(pieces.sep)}${pieces.sep}${counter}` : counter;
+}
+
+const escapeRegExp = (text: string): string =>
+  text.replace(/[.*+?^${}()|[\]\\/]/gu, '\\$&');
+
+/**
+ * The pieces of a pattern the builder can make again, or `undefined` for one it cannot (`HX-{YY}{MM}-{###}`): the drawer
+ * then opens in "Gõ mẫu" so nothing typed is lost.
+ */
+export function parsePieces(pattern: string): Pieces | undefined {
+  for (const sep of SEPARATORS) {
+    const s = escapeRegExp(sep);
+    const match = new RegExp(
+      `^(.*?)(?:${s}\\{(YYYY|YY)\\})?(?:${s}\\{MM\\})?(?:${s}\\{DD\\})?(?:${s}\\{DV\\})?${s}\\{(#{3,8})\\}$`,
+      'u',
+    ).exec(pattern);
+    if (!match) continue;
+    const pieces: Pieces = {
+      prefix: match[1] ?? '',
+      year: (match[2] as 'YYYY' | 'YY' | undefined) ?? 'none',
+      month: pattern.includes(`${sep}{MM}`),
+      day: pattern.includes(`${sep}{DD}`),
+      unit: pattern.includes(`${sep}{DV}`),
+      digits: (match[3] ?? '').length,
+      sep,
+    };
+    if (buildPattern(pieces) === pattern) return pieces;
+  }
+  return undefined;
+}
+
+/** When the counter starts again, as the date parts of the pattern say. */
+export function resetOfPieces(pieces: Pieces): NumberingReset {
+  if (pieces.day) return 'day';
+  if (pieces.month) return 'month';
+  return pieces.year === 'none' ? 'never' : 'year';
+}
+
+/**
+ * A pattern written out for `date` (`YYYY-MM-DD`) at counter 1: the number a person will see first. The unit code is not
+ * known here and reads `DV`; the server's preview names it once a unit is chosen.
+ */
+export function samplePattern(pattern: string, date: string, counter = 1): string {
+  const [year = '', month = '', day = ''] = date.split('-');
+  return pattern
+    .replace(/\{YYYY\}/gu, year)
+    .replace(/\{YY\}/gu, year.slice(-2))
+    .replace(/\{MM\}/gu, month)
+    .replace(/\{DD\}/gu, day)
+    .replace(/\{DV\}/gu, 'DV')
+    .replace(/\{(#+)\}/gu, (_all, hashes: string) =>
+      String(counter).padStart(hashes.length, '0'),
+    );
+}

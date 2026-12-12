@@ -408,11 +408,9 @@ export function Breadcrumbs({
 }
 
 /**
- * The current page's title. Application change (2026-11-22, phone header, .agents/rules/shell.md#phone-navigation):
- * below 768px it wraps to two lines instead of being cut on one, which left ~110px at 390px and cut even short names
- * ("Đánh số ch…"). The module caption over it gives way while the title needs both lines, so the header stays 48px
- * (caption 16px + one 20px line, or two 20px lines). Hiding the caption does not change the title's width, so the
- * measurement cannot loop. From 768px the title is one truncated line, which `FoldingTrail` measures.
+ * The current page's title: one line with an ellipsis at every width (owner, 2026-12-12, docs/design/lam-lai-5-module.md,
+ * "Phần chung": "tên trang trên thanh trên cùng một dòng"). It wrapped to two lines on a phone since 2026-11-22; the
+ * title now keeps its one line and the module caption stays over it, so the header is 48px (caption 16px + 20px line).
  */
 function CurrentTitle({
   label,
@@ -422,28 +420,12 @@ function CurrentTitle({
   readonly caption?: string;
 }): ReactElement {
   const ref = useRef<HTMLSpanElement>(null);
-  const [wrapped, setWrapped] = useState(false);
-
-  useLayoutEffect(() => {
-    const page = ref.current;
-    if (!page || !caption) return;
-    const measure = () => {
-      const line = Number.parseFloat(getComputedStyle(page).lineHeight);
-      // scrollHeight is the whole text's height even while line-clamp cuts it.
-      setWrapped(line > 0 && page.scrollHeight > line * 1.5);
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(page);
-    return () => observer.disconnect();
-  }, [caption, label]);
 
   const title = (
     <BreadcrumbPage
       ref={ref}
       title={label}
-      className='leading-5 font-medium max-md:line-clamp-2 max-md:text-balance md:truncate'
+      className='truncate leading-5 font-medium'
     >
       {label}
     </BreadcrumbPage>
@@ -453,10 +435,7 @@ function CurrentTitle({
     <span className='flex min-w-0 flex-col md:contents'>
       <span
         data-slot='breadcrumb-caption'
-        className={cn(
-          'truncate text-xs leading-4 text-muted-foreground md:hidden',
-          wrapped && 'hidden',
-        )}
+        className='truncate text-xs leading-4 text-muted-foreground md:hidden'
       >
         {caption}
       </span>

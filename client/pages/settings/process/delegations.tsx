@@ -40,24 +40,24 @@ export default function ProcessDelegationsPage(): ReactElement {
   });
   return (
     <SettingsModulePage
-      description={t('process.admin.delegations.description')}
       primaryAction={{
         label: t('approval.delegation.newFor'),
         icon: Plus,
         onClick: () => setCreating(true),
       }}
-    >
-      <div className='grid gap-4'>
-        <div className='grid gap-3 md:grid-cols-[minmax(0,20rem)_auto] md:items-end'>
-          <UserPicker
-            label={t('process.admin.delegations.person')}
-            value={person}
-            onChange={(next) => setPerson(next.slice(-1))}
-            source='approvals/userOptions'
-            clearLabel={t('process.admin.delegations.everyone')}
-            placeholder={t('process.admin.delegations.everyone')}
-          />
-          <div className='flex min-h-11 items-center gap-2'>
+      toolbar={
+        <>
+          <div className='w-full sm:w-72'>
+            <UserPicker
+              label={t('process.admin.delegations.person')}
+              value={person}
+              onChange={(next) => setPerson(next.slice(-1))}
+              source='approvals/userOptions'
+              clearLabel={t('process.admin.delegations.everyone')}
+              placeholder={t('process.admin.delegations.everyone')}
+            />
+          </div>
+          <div className='flex min-h-9 items-center gap-2 pointer-coarse:min-h-11'>
             <Switch
               id='delegations-ended'
               checked={includeEnded}
@@ -72,7 +72,10 @@ export default function ProcessDelegationsPage(): ReactElement {
               {t('process.admin.delegations.includeEnded')}
             </Label>
           </div>
-        </div>
+        </>
+      }
+    >
+      <div className='grid gap-4'>
         <DelegationList
           key={`${revision}:${query.toString()}`}
           path={`approvals/admin/delegations${query.size ? `?${query.toString()}` : ''}`}
@@ -88,6 +91,7 @@ export default function ProcessDelegationsPage(): ReactElement {
         onOpenChange={setCreating}
         path='approvals/admin/delegations'
         admin
+        drawer
         types={(types.data?.data ?? []).map((item) => ({
           key: item.type,
           title: titles.get(item.type) ?? item.type,

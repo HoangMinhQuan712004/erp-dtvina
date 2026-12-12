@@ -33,3 +33,7 @@ Chạy lần lượt (máy 8 GB):
 5. Plugin thêm phương thức đăng nhập mới: thêm đường hướng dẫn vào `GUIDE_PATHS` (`auth-model.ts`) nếu có trang.
 
 Trang Việc nền: việc hỏng thử chỉ tạo trong không gian tên test hoặc dev rồi dọn; không thử trên dữ liệu thật.
+
+## Dải tab Tình trạng hệ thống và các quy tắc chủ (2026-12-12)
+
+Bảy màn kỹ thuật là tab của dải `system` (`client/lib/page-tabs.ts`, `headless`): không có khối tiêu đề, câu mô tả hay đoạn giải thích riêng. Nhãn trạng thái ở các màn này dùng `StatusBadge dot={false}` (không chấm). Dòng phụ dưới tên chỉ giữ khi mang thông tin riêng của dòng. Màn Plugin là trang của plugin Foundation, bọc trong `client/pages/settings/technical/plugins.tsx` (không chép): ẩn đầu trang, nút lọc vuông, vạch cột bằng biến thể Tailwind; sau khi nâng phiên bản plugin phải mở lại màn này xem các biến thể còn khớp.

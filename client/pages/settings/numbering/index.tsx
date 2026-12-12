@@ -1,22 +1,4 @@
 import {
-  closestCenter,
-  DndContext,
-  KeyboardSensor,
-  PointerSensor,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from '@dnd-kit/core';
-import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
-import {
-  arrayMove,
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import {
   useApiClient,
   usePageBreadcrumb,
   useToaster,
@@ -25,10 +7,8 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import {
-  GripVerticalIcon,
   History,
   ListOrdered,
-  LockIcon,
   MoreHorizontalIcon,
   PlusIcon,
   SearchIcon,
@@ -44,12 +24,13 @@ import {
   useSearchParams,
 } from 'react-router';
 
-import { DatePicker } from '#components/date-picker';
 import { EmptyState } from '#components/empty-state';
 import { Loading } from '#components/loading';
 import { OrgUnitPicker } from '#components/org-unit-picker';
 import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
+import { SegmentedButtons } from '#components/segmented-buttons';
+import { TouchSwitch } from '#components/touch-switch';
+import { Badge } from '#components/ui/badge';
 import { Button } from '#components/ui/button';
 import {
   DropdownMenu,
@@ -64,21 +45,6 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from '#components/ui/input-group';
-import { Label } from '#components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '#components/ui/popover';
-
-import { ToggleGroup, ToggleGroupItem } from '#components/ui/toggle-group';
 import { matchesSearch } from '#lib/search-text';
 
 import { useMediaQuery } from '../database-explorer/read.js';
@@ -89,7 +55,6 @@ import {
   useNumberingAccess,
   useNumberingType,
   useNumberingTypes,
-  usePeriodLabel,
   useKnownText,
   useTypeTitle,
   useValueLabels,
@@ -100,6 +65,7 @@ import {
   countsPerUnit,
   PARAM,
   refusalOf,
+  samplePattern,
   seriesPath,
   today,
   TYPE_ALIASES,
@@ -108,17 +74,11 @@ import {
   type NumberingTypeState,
   type NumberingTypeSummary,
 } from './model.js';
-import {
-  ConditionSummary,
-  KindBadge,
-  KindTile,
-  PatternChips,
-  SeriesStatus,
-} from './parts.js';
+import { ConditionSummary } from './parts.js';
 
 const DESKTOP_QUERY = '(min-width: 64rem)';
 
-/** What the dialogs over the page read: the type on screen, and how to refresh it after a change. */
+/** What the drawers over the page read: the type on screen, and how to refresh it after a change. */
 export interface NumberingOutlet {
   readonly state: NumberingTypeState | undefined;
   readonly title: string;
@@ -126,14 +86,15 @@ export interface NumberingOutlet {
   readonly unitId: string | null;
   readonly fields: readonly ConditionField[] | undefined;
   readonly reload: () => void;
-  /** Why the type could not be read; a dialog opened on it goes back to the page, which explains it. */
+  /** Why the type could not be read; a drawer opened on it goes back to the page, which explains it. */
   readonly error: unknown;
 }
 
 /**
- * System settings → Document numbering (docs/design/numbering.md; storage/ui-workflow/numbering-ui/design.md): the
- * numbered types on the left, the chosen type's patterns on the right, in the order they are tried. The type, the
- * search, the date and unit the next numbers are read for live in the URL.
+ * System settings → Document numbering (docs/design/lam-lai-5-module.md, "Đánh số chứng từ"): the numbered types on the
+ * left, the chosen type's patterns as the rows of one table on the right, in the order they are tried. There is no page
+ * header: the breadcrumb already names the page, and the buttons sit in the toolbar of the content. The type, the
+ * search and the unit the next numbers are read for live in the URL.
  */
 export default function NumberingPage(): ReactElement {
   const { t } = useTranslation();
@@ -202,30 +163,10 @@ export default function NumberingPage(): ReactElement {
   return (
     <PageContainer
       className={cn(
-        'flex flex-col gap-4 space-y-0 [&>header]:shrink-0',
+        'flex flex-col gap-4 space-y-0',
         listed.length > 0 && 'lg:h-full lg:min-h-[36rem]',
       )}
     >
-      <PageHeader
-        icon={ListOrdered}
-        tone={NUMBERING_TONE}
-        title={t('numbering.admin.title')}
-        description={
-          !desktop && type ? undefined : t('numbering.admin.description')
-        }
-        actions={
-          canReadAudit ? (
-            <Button
-              variant='outline'
-              nativeButton={false}
-              render={<Link to='/settings/audit/events?module=numbering' />}
-            >
-              <History aria-hidden />
-              {t('numbering.admin.history')}
-            </Button>
-          ) : undefined
-        }
-      />
       <SettingsError error={types.error} retry={types.reload} />
       {!types.data && !types.error ? (
         <Loading />
@@ -235,7 +176,6 @@ export default function NumberingPage(): ReactElement {
             icon={ListOrdered}
             tone={NUMBERING_TONE}
             title={t('numbering.admin.empty.title')}
-            description={t('numbering.admin.empty.description')}
           />
         </section>
       ) : types.data ? (
@@ -255,26 +195,20 @@ export default function NumberingPage(): ReactElement {
           {type ? (
             <TypeDetail
               key={type}
-              summary={summary}
               title={title}
               state={state.data?.data}
               error={state.error}
               loading={!state.data && !state.error}
               reload={state.reload}
               fields={fields}
-              date={date}
               unitId={unitId}
               search={search}
-              onDate={(value) =>
-                setParams(link({ [PARAM.date]: value || null }), {
-                  replace: true,
-                })
-              }
+              canReadAudit={canReadAudit}
               onUnit={(value) =>
                 setParams(link({ [PARAM.unit]: value }), { replace: true })
               }
             />
-          ) : (
+          ) : desktop ? (
             <section
               aria-label={t('numbering.admin.selectTitle')}
               className='hidden min-h-48 items-center justify-center p-6 lg:flex'
@@ -283,10 +217,9 @@ export default function NumberingPage(): ReactElement {
                 icon={ListOrdered}
                 tone={NUMBERING_TONE}
                 title={t('numbering.admin.selectTitle')}
-                description={t('numbering.admin.selectDescription')}
               />
             </section>
-          )}
+          ) : null}
         </div>
       ) : null}
       <Outlet context={outlet} />
@@ -320,6 +253,10 @@ function TypesPanel({
   );
   const needle = query.trim();
   const searching = Boolean(needle);
+  const counts = {
+    document: types.filter((item) => item.kind === 'document').length,
+    catalog: types.filter((item) => item.kind === 'catalog').length,
+  };
   const matched = types.filter(
     (item) =>
       (searching || item.kind === kind) &&
@@ -369,27 +306,21 @@ function TypesPanel({
             </InputGroupAddon>
           ) : null}
         </InputGroup>
-        <ToggleGroup
-          value={[kind]}
-          variant='outline'
-          size='sm'
-          className='w-full'
-          aria-label={t('chungTu.numbering.kindFilter')}
-          onValueChange={(value) => {
-            const next = value[0];
-            if (next === 'document' || next === 'catalog') setKind(next);
-          }}
-        >
-          <ToggleGroupItem value='document' className='flex-1' disabled={searching}>
-            {t('numbering.admin.kind.document')}
-          </ToggleGroupItem>
-          <ToggleGroupItem value='catalog' className='flex-1' disabled={searching}>
-            {t('numbering.admin.kind.catalog')}
-          </ToggleGroupItem>
-        </ToggleGroup>
-        <p className='text-xs text-muted-foreground' role='status'>
-          {t('numbering.admin.typeCount', { count: matched.length })}
-        </p>
+        <SegmentedButtons
+          value={kind}
+          ariaLabel={t('chungTu.numbering.kindFilter')}
+          disabled={searching}
+          options={(['document', 'catalog'] as const).map((item) => ({
+            value: item,
+            label: (
+              <span className='inline-flex items-baseline gap-1.5'>
+                {t(`numbering.admin.kind.${item}`)}
+                <span className='tabular-nums opacity-70'>{counts[item]}</span>
+              </span>
+            ),
+          }))}
+          onChange={setKind}
+        />
       </div>
       {!matched.length ? (
         <div className='p-6'>
@@ -397,7 +328,6 @@ function TypesPanel({
             icon={SearchX}
             tone={NUMBERING_TONE}
             title={t('numbering.admin.noResults')}
-            description={t('numbering.admin.noMatch', { query: query.trim() })}
             action={
               <Button variant='outline' onClick={() => onQuery('')}>
                 {t('numbering.admin.clearSearch')}
@@ -412,18 +342,15 @@ function TypesPanel({
               <p className='px-2 pt-1 pb-1 text-xs font-medium text-muted-foreground'>
                 {known(`docs.subsystems.${subsystem}`, subsystem)}
               </p>
-              <ul
-                aria-label={known(`docs.subsystems.${subsystem}`, subsystem)}
-              >
+              <ul aria-label={known(`docs.subsystems.${subsystem}`, subsystem)}>
                 {items.map((item) => (
                   <li key={item.type}>
                     <Link
                       to={typeLink(item.type)}
                       data-type={item.type}
                       aria-current={item.type === selected ? 'true' : undefined}
-                      className='flex min-h-11 min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-sm outline-none lg:pointer-fine:min-h-9 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=true]:bg-primary/8 aria-[current=true]:text-primary'
+                      className='flex min-h-11 min-w-0 items-center rounded-md px-2 py-1.5 text-sm outline-none lg:pointer-fine:min-h-9 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-[current=true]:bg-primary/8 aria-[current=true]:text-primary'
                     >
-                      <KindTile kind={item.kind} />
                       <span className='min-w-0 flex-1 break-words'>
                         {titleOf(item)}
                       </span>
@@ -469,48 +396,41 @@ function useChange(reload: () => void) {
 }
 
 function TypeDetail({
-  summary,
   title,
   state,
   error,
   loading,
   reload,
   fields,
-  date,
   unitId,
   search,
-  onDate,
+  canReadAudit,
   onUnit,
 }: {
-  readonly summary: NumberingTypeSummary | undefined;
   readonly title: string;
   readonly state: NumberingTypeState | undefined;
   readonly error: unknown;
   readonly loading: boolean;
   readonly reload: () => void;
   readonly fields: readonly ConditionField[] | undefined;
-  readonly date: string;
   readonly unitId: string | null;
   readonly search: string;
-  readonly onDate: (value: string) => void;
+  readonly canReadAudit: boolean;
   readonly onUnit: (value: string | null) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
   const { canUpdate } = useNumberingAccess();
   const change = useChange(reload);
-  const kind = state?.kind ?? summary?.kind ?? 'document';
   const perUnit = state?.series.some((series) => countsPerUnit(series.pattern));
 
-  const setManual = (value: string) =>
+  const setManual = (on: boolean) =>
     void change.run(
       () =>
         api.request({
           path: `${typePath(state!.type)}/settings`,
           method: 'PUT',
-          json: {
-            manualNumber: value === 'default' ? null : value === 'on',
-          },
+          json: { manualNumber: on },
         }),
       t('numbering.admin.saved'),
     );
@@ -520,146 +440,84 @@ function TypeDetail({
       aria-labelledby='numbering-type-heading'
       className='flex min-h-0 min-w-0 flex-col lg:overflow-y-auto'
     >
-      <div className='flex flex-wrap items-start gap-3 border-b p-4'>
-        <KindTile kind={kind} size={40} />
-        <div className='flex min-w-0 flex-1 flex-col gap-1'>
-          <div className='flex min-w-0 flex-wrap items-center gap-2'>
-            <h2
-              id='numbering-type-heading'
-              tabIndex={-1}
-              className='font-heading text-16 font-semibold break-words outline-none'
-            >
-              {title}
-            </h2>
-            <KindBadge kind={kind} />
+      <div className='flex flex-wrap items-center gap-x-3 gap-y-2 border-b p-4 sm:gap-x-4'>
+        <h2
+          id='numbering-type-heading'
+          tabIndex={-1}
+          className='font-heading text-16 min-w-0 basis-full font-semibold break-words outline-none sm:flex-1 sm:basis-48'
+        >
+          {title}
+        </h2>
+        {state ? (
+          <TouchSwitch
+            id='numbering-manual'
+            checked={state.manualNumber}
+            disabled={!canUpdate || change.busy}
+            onCheckedChange={setManual}
+            label={t('numbering.admin.manual.label')}
+          />
+        ) : null}
+        {perUnit ? (
+          <div className='w-full sm:w-56'>
+            <OrgUnitPicker
+              label={t('numbering.admin.at.unit')}
+              placeholder={t('numbering.admin.at.unit')}
+              value={unitId}
+              clearable
+              onChange={(id) => onUnit(id)}
+            />
           </div>
-          <p className='text-xs text-muted-foreground'>
-            {t('chungTu.numbering.seriesCount', { count: state?.series.length ?? 0 })}
-          </p>
-        </div>
+        ) : null}
+        {canReadAudit && state ? (
+          <Button
+            variant='outline'
+            nativeButton={false}
+            render={<Link to={{ pathname: 'history', search }} />}
+          >
+            <History aria-hidden />
+            {t('numbering.admin.history')}
+          </Button>
+        ) : null}
         {canUpdate && state ? (
           <Button
             nativeButton={false}
             render={<Link to={{ pathname: 'new', search }} />}
           >
             <PlusIcon aria-hidden />
-            {t('numbering.admin.addSeries')}
+            <span className='max-sm:sr-only'>
+              {t('numbering.admin.addSeries')}
+            </span>
           </Button>
         ) : null}
       </div>
-      <div className='flex flex-col gap-4 p-4'>
+      <div className='flex flex-col'>
         <SettingsError error={error} retry={reload} />
         {loading ? <Loading /> : null}
         {state ? (
-          <>
-            <div className='grid gap-4 md:grid-cols-2'>
-              <div className='flex flex-col gap-1.5'>
-                <Label htmlFor='numbering-manual'>
-                  {t('numbering.admin.manual.label')}
-                </Label>
-                <Select
-                  items={[
-                    {
-                      value: 'default',
-                      label: t('numbering.admin.manual.default', {
-                        state: t(
-                          kind === 'catalog'
-                            ? 'numbering.admin.manual.on'
-                            : 'numbering.admin.manual.off',
-                        ),
-                      }),
-                    },
-                    { value: 'on', label: t('numbering.admin.manual.on') },
-                    { value: 'off', label: t('numbering.admin.manual.off') },
-                  ]}
-                  value={
-                    state.manualSetting === null
-                      ? 'default'
-                      : state.manualSetting
-                        ? 'on'
-                        : 'off'
-                  }
-                  disabled={!canUpdate || change.busy}
-                  onValueChange={(value) => setManual(String(value))}
-                >
-                  <SelectTrigger id='numbering-manual' className='w-full'>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value='default'>
-                      {t('numbering.admin.manual.default', {
-                        state: t(
-                          kind === 'catalog'
-                            ? 'numbering.admin.manual.on'
-                            : 'numbering.admin.manual.off',
-                        ),
-                      })}
-                    </SelectItem>
-                    <SelectItem value='on'>
-                      {t('numbering.admin.manual.on')}
-                    </SelectItem>
-                    <SelectItem value='off'>
-                      {t('numbering.admin.manual.off')}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-                <p className='text-xs text-muted-foreground'>
-                  {t(
-                    state.manualNumber
-                      ? 'numbering.admin.manual.hintOn'
-                      : 'numbering.admin.manual.hintOff',
-                  )}
-                </p>
-              </div>
-              <div className='flex flex-col gap-1.5'>
-                <Label htmlFor='numbering-date'>
-                  {t('numbering.admin.at.date')}
-                </Label>
-                <DatePicker
-                  id='numbering-date'
-                  label={t('numbering.admin.at.date')}
-                  value={date}
-                  onChange={onDate}
-                />
-                {perUnit ? (
-                  <OrgUnitPicker
-                    label={t('numbering.admin.at.unit')}
-                    placeholder={t('numbering.admin.at.unit')}
-                    value={unitId}
-                    clearable
-                    onChange={(id) => onUnit(id)}
-                  />
-                ) : null}
-              </div>
-            </div>
-            <p className='text-sm text-muted-foreground'>
-              {t('numbering.admin.orderNote')}
-            </p>
-            <SeriesList
-              state={state}
-              title={title}
-              fields={fields}
-              search={search}
-              canUpdate={canUpdate}
-              reload={reload}
-            />
-          </>
+          <SeriesList
+            state={state}
+            title={title}
+            fields={fields}
+            search={search}
+            canUpdate={canUpdate}
+            reload={reload}
+          />
         ) : null}
       </div>
     </section>
   );
 }
 
-/** The page's search string with `replace=<pattern>`: "Đổi mẫu số" opens the new-pattern dialog from that pattern. */
+/** The page's search string with `replace=<pattern>`: "Đổi mẫu số" opens the new-pattern drawer from that pattern. */
 const replaceSearch = (search: string, id: string): string => {
   const next = new URLSearchParams(search);
   next.set(PARAM.replace, id);
   return `?${next}`;
 };
 
+/** The table's columns from the list's own width (the types pane beside it makes a tablet's list narrow). */
 const ROW_GRID =
-  // The grip and menu columns are 44px on touch screens, so their buttons are not squeezed (owner, 2026-11-21).
-  '[--grip:2rem] [--menu:2.5rem] pointer-coarse:[--grip:2.75rem] pointer-coarse:[--menu:2.75rem] @3xl/series:grid @3xl/series:grid-cols-[var(--grip)_minmax(0,1.3fr)_minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,1.1fr)_7rem_var(--menu)] @3xl/series:items-start @3xl/series:gap-3';
+  '@3xl/series:grid @3xl/series:grid-cols-[minmax(0,1.4fr)_minmax(0,2fr)_6.5rem_7.5rem]';
 
 function SeriesList({
   state,
@@ -679,34 +537,30 @@ function SeriesList({
   const { t } = useTranslation();
   const api = useApiClient();
   const change = useChange(reload);
-  // The order just asked for, shown until the type is read again, so a dropped row does not jump back meanwhile.
-  const [pending, setPending] = useState<{
-    source: NumberingTypeState;
-    ids: readonly string[];
-  }>();
   const [removing, setRemoving] = useState<NumberingSeries>();
   const conditions = useMemo(
     () => state.series.flatMap((series) => series.conditions),
     [state.series],
   );
   const valueLabel = useValueLabels(state.type, fields, conditions);
-  const ordered = useMemo(() => {
-    const movable = state.series.filter((series) => !series.isDefault);
-    const ids =
-      pending?.source === state
-        ? pending.ids
-        : movable.map((series) => series.id);
-    return [
-      ...ids.flatMap((id) => movable.filter((series) => series.id === id)),
+  // Tried in this order; the default pattern is always last.
+  const ordered = useMemo(
+    () => [
+      ...state.series.filter((series) => !series.isDefault),
       ...state.series.filter((series) => series.isDefault),
-    ];
-  }, [pending, state]);
+    ],
+    [state.series],
+  );
   const movableIds = ordered
     .filter((series) => !series.isDefault)
     .map((series) => series.id);
 
-  const reorder = (ids: readonly string[]) => {
-    setPending({ source: state, ids });
+  const move = (id: string, by: -1 | 1) => {
+    const from = movableIds.indexOf(id);
+    const to = from + by;
+    if (from < 0 || to < 0 || to >= movableIds.length) return;
+    const ids = [...movableIds];
+    [ids[from], ids[to]] = [ids[to], ids[from]];
     void change.run(
       () =>
         api.request({
@@ -716,12 +570,6 @@ function SeriesList({
         }),
       t('numbering.admin.orderSaved'),
     );
-  };
-  const move = (id: string, by: -1 | 1) => {
-    const from = movableIds.indexOf(id);
-    const to = from + by;
-    if (from < 0 || to < 0 || to >= movableIds.length) return;
-    reorder(arrayMove(movableIds, from, to));
   };
   const setActive = (series: NumberingSeries, active: boolean) =>
     void change.run(
@@ -734,72 +582,40 @@ function SeriesList({
       t('numbering.admin.saved'),
     );
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
-  );
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
-    if (!over || active.id === over.id) return;
-    const from = movableIds.indexOf(String(active.id));
-    const to = movableIds.indexOf(String(over.id));
-    if (from < 0 || to < 0) return;
-    reorder(arrayMove(movableIds, from, to));
-  };
-
-  // Columns from 48rem of the list's own width, not the screen's: beside the types pane on a 1080px tablet the list is
-  // narrower than that and its cells wrapped a word per line (owner check, 2026-11-21).
   return (
     <div className='@container/series flex flex-col'>
       <div
         aria-hidden
         className={cn(
-          'hidden rounded-md bg-muted px-2 py-2 text-xs font-medium text-muted-foreground',
+          'hidden border-b bg-muted/60 text-xs font-medium text-muted-foreground',
           ROW_GRID,
+          '@3xl/series:[&>span]:px-3 @3xl/series:[&>span]:py-2 @3xl/series:[&>span:not(:last-child)]:border-r',
         )}
       >
-        <span />
-        <span>{t('numbering.admin.columns.pattern')}</span>
-        <span>{t('numbering.admin.columns.appliesWhen')}</span>
-        <span>{t('numbering.admin.columns.reset')}</span>
         <span>{t('numbering.admin.columns.next')}</span>
-        <span>{t('numbering.admin.columns.status')}</span>
+        <span>{t('numbering.admin.columns.appliesWhen')}</span>
+        <span>{t('numberingRedo.columns.reset')}</span>
         <span />
       </div>
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        modifiers={[restrictToVerticalAxis]}
-        onDragEnd={onDragEnd}
-      >
-        <SortableContext
-          items={movableIds}
-          strategy={verticalListSortingStrategy}
-        >
-          <ol
-            aria-label={t('numbering.admin.patterns', { type: title })}
-            className='flex flex-col gap-2 @3xl/series:gap-0'
-          >
-            {ordered.map((series, index) => (
-              <SeriesItem
-                key={series.id}
-                series={series}
-                fields={fields}
-                valueLabel={valueLabel}
-                search={search}
-                canUpdate={canUpdate}
-                busy={change.busy}
-                first={index === 0}
-                last={index === movableIds.length - 1}
-                onMove={(by) => move(series.id, by)}
-                onActive={(active) => setActive(series, active)}
-                onRemove={() => setRemoving(series)}
-              />
-            ))}
-          </ol>
-        </SortableContext>
-      </DndContext>
+      <ol aria-label={t('numbering.admin.patterns', { type: title })}>
+        {ordered.map((series, index) => (
+          <SeriesRow
+            key={series.id}
+            series={series}
+            kind={state.kind}
+            fields={fields}
+            valueLabel={valueLabel}
+            search={search}
+            canUpdate={canUpdate}
+            busy={change.busy}
+            first={index === 0}
+            last={index === movableIds.length - 1}
+            onMove={(by) => move(series.id, by)}
+            onActive={(active) => setActive(series, active)}
+            onRemove={() => setRemoving(series)}
+          />
+        ))}
+      </ol>
       <ConfirmAction
         open={removing !== undefined}
         title={t('numbering.admin.deleteTitle', {
@@ -825,8 +641,9 @@ function SeriesList({
   );
 }
 
-function SeriesItem({
+function SeriesRow({
   series,
+  kind,
   fields,
   valueLabel,
   search,
@@ -839,6 +656,7 @@ function SeriesItem({
   onRemove,
 }: {
   readonly series: NumberingSeries;
+  readonly kind: 'document' | 'catalog';
   readonly fields: readonly ConditionField[] | undefined;
   readonly valueLabel: ValueLabel;
   readonly search: string;
@@ -851,208 +669,161 @@ function SeriesItem({
   readonly onRemove: () => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const periodLabel = usePeriodLabel();
-  const movable = canUpdate && !series.isDefault;
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: series.id, disabled: !movable || busy });
   const navigate = useNavigate();
-  const label = (key: string) => (
-    <span className='text-xs text-muted-foreground @3xl/series:hidden'>
-      {t(key)}
-    </span>
-  );
+  // The next number is the real example of the pattern (owner 2026-12-12: no repeats); a pattern never used has none
+  // yet, so it shows what today's first number would look like.
+  const example = series.next ?? samplePattern(series.pattern, today());
+  const cell =
+    'flex min-w-0 flex-col justify-center @3xl/series:px-3 @3xl/series:py-3';
   return (
     <li
-      ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
-      data-dragging={isDragging || undefined}
       data-series={series.id}
-      // Application change (docs/design/drawer.md, 2026-11-22): clicking the row opens the pattern in the right-hand
-      // drawer; its pattern is also a link, for the keyboard and for opening it in a new tab.
+      // Clicking the row opens the pattern's drawer, like its Sửa button; the buttons and links keep their own action.
       onClick={(event) => {
         const target = event.target as HTMLElement;
         if (
+          !canUpdate ||
           target.closest('a, button, [role="menuitem"], [role="menu"]') ||
-          isDragging ||
           window.getSelection()?.toString()
         )
           return;
-        void navigate({ pathname: series.id, search });
+        void navigate({ pathname: `edit/${series.id}`, search });
       }}
       className={cn(
-        'cursor-pointer hover:bg-muted/40',
-        'relative grid gap-x-4 gap-y-2 rounded-lg border bg-card p-3 @lg/series:grid-cols-3 @3xl/series:rounded-none @3xl/series:border-0 @3xl/series:border-b @3xl/series:px-2 @3xl/series:py-3',
-        'data-dragging:z-10 data-dragging:border-ring',
+        'flex flex-wrap items-center gap-x-2 gap-y-1 border-b px-4 py-3 last:border-b-0 hover:bg-muted/40 @3xl/series:gap-0 @3xl/series:p-0',
+        canUpdate && 'cursor-pointer',
         ROW_GRID,
+        '@3xl/series:[&>div:not(:last-child)]:border-r',
       )}
     >
-      <div className='hidden @3xl/series:flex @3xl/series:pt-0.5'>
-        {/* Plain element, outside the shared `@media (pointer: coarse)` slots in styles.css: it keeps its own 44px touch size. */}
-        {movable ? (
-          <button
-            type='button'
-            className='flex size-7 shrink-0 cursor-grab touch-none items-center justify-center pointer-coarse:size-11 rounded-md text-muted-foreground outline-none hover:bg-(--hover) focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing'
-            aria-label={t('numbering.admin.move', { pattern: series.pattern })}
-            {...attributes}
-            {...listeners}
-          >
-            <GripVerticalIcon className='size-4' aria-hidden />
-          </button>
-        ) : null}
-      </div>
-      <div className='flex min-w-0 flex-col gap-1 pr-11 @lg/series:col-span-3 @3xl/series:col-span-1 @3xl/series:pr-0'>
+      <div className={cn(cell, 'order-1 flex-1 @3xl/series:order-none')}>
         <div className='flex min-w-0 flex-wrap items-center gap-2'>
-          <Link
-            to={{ pathname: series.id, search }}
-            className='rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:py-2'
-            aria-label={t('numbering.admin.openPattern', {
-              pattern: series.pattern,
-            })}
+          <span
+            className={cn(
+              'font-mono text-lg font-semibold break-all',
+              !series.active && 'text-muted-foreground',
+            )}
           >
-            <PatternChips pattern={series.pattern} />
-          </Link>
-          {series.isDefault ? (
-            <span className='rounded-md border px-1.5 text-xs leading-5 text-muted-foreground'>
-              {t('numbering.admin.defaultLabel')}
-            </span>
-          ) : null}
-          {series.used ? (
-            // Plain element, outside the shared `@media (pointer: coarse)` slots in styles.css: it keeps its own 44px touch size.
-            // A click (or tap, or Enter) opens the explanation: nothing here depends on hovering.
-            <Popover>
-              <PopoverTrigger
+            {example}
+          </span>
+          {series.active ? null : (
+            <Badge variant='outline' className='rounded-md font-normal'>
+              {t('numbering.admin.status.inactive')}
+            </Badge>
+          )}
+        </div>
+      </div>
+      <div
+        className={cn(
+          cell,
+          'order-3 basis-full text-sm @3xl/series:order-none @3xl/series:basis-auto',
+        )}
+      >
+        <span className='min-w-0 break-words'>
+          <ConditionSummary
+            conditions={series.conditions}
+            isDefault={series.isDefault}
+            kind={kind}
+            fields={fields}
+            valueLabel={valueLabel}
+          />
+          <span className='@3xl/series:hidden'>
+            {', '}
+            {t(`numbering.admin.reset.${series.reset}`).toLocaleLowerCase()}
+          </span>
+        </span>
+      </div>
+      <div className={cn(cell, 'hidden text-sm @3xl/series:flex')}>
+        {t(`numbering.admin.reset.${series.reset}`)}
+      </div>
+      <div
+        className={cn(cell, 'order-2 flex-row items-center justify-end gap-1')}
+      >
+        {canUpdate ? (
+          <>
+            <Button
+              variant='outline'
+              size='sm'
+              nativeButton={false}
+              className='pointer-coarse:min-h-11'
+              render={<Link to={{ pathname: `edit/${series.id}`, search }} />}
+            >
+              {t('numbering.admin.menu.edit')}
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
                 render={
-                  <button
-                    type='button'
-                    className='relative inline-flex items-center gap-1 rounded-md text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:after:absolute pointer-coarse:after:-inset-3.5'
+                  <Button
+                    variant='ghost'
+                    size='icon-sm'
+                    aria-label={t('numbering.admin.menu.label', {
+                      pattern: series.pattern,
+                    })}
+                    title={t('numbering.admin.menu.label', {
+                      pattern: series.pattern,
+                    })}
+                    disabled={busy}
                   />
                 }
               >
-                <LockIcon className='size-3.5' aria-hidden />
-                {t('numbering.admin.used')}
-              </PopoverTrigger>
-              <PopoverContent className='w-72 text-sm'>
-                {t('numbering.admin.usedHint')}
-              </PopoverContent>
-            </Popover>
-          ) : null}
-        </div>
-      </div>
-      <div className='flex min-w-0 flex-col gap-0.5 text-sm'>
-        {label('numbering.admin.columns.appliesWhen')}
-        <ConditionSummary
-          conditions={series.conditions}
-          isDefault={series.isDefault}
-          fields={fields}
-          valueLabel={valueLabel}
-        />
-      </div>
-      <div className='flex min-w-0 flex-col gap-0.5 text-sm'>
-        {label('numbering.admin.columns.reset')}
-        <span>{t(`numbering.admin.reset.${series.reset}`)}</span>
-      </div>
-      <div className='flex min-w-0 flex-col gap-0.5 text-sm'>
-        {label('numbering.admin.columns.next')}
-        {series.next ? (
-          <span className='font-mono break-all'>{series.next}</span>
-        ) : (
-          <span className='text-muted-foreground'>
-            {t('numbering.admin.nextPerUnit')}
-          </span>
-        )}
-        <span className='text-xs text-muted-foreground'>
-          {periodLabel(series.reset, series.periodKey)}
-        </span>
-        {canUpdate && series.used && !series.isDefault ? (
-          <Button
-            variant='outline'
-            size='sm'
-            className='mt-1 self-start'
-            nativeButton={false}
-            onClick={(event) => event.stopPropagation()}
-            render={
-              <Link
-                to={{
-                  pathname: 'new',
-                  search: replaceSearch(search, series.id),
-                }}
-              />
-            }
-          >
-            {t('chungTu.numbering.replace')}
-          </Button>
-        ) : null}
-      </div>
-      <div className='flex items-start @lg/series:col-span-3 @3xl/series:col-span-1'>
-        <SeriesStatus active={series.active} />
-      </div>
-      <div className='absolute top-2 right-2 @3xl/series:static'>
-        {canUpdate ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant='ghost'
-                  size='icon-sm'
-                  aria-label={t('numbering.admin.menu.label', {
-                    pattern: series.pattern,
-                  })}
-                  title={t('numbering.admin.menu.label', {
-                    pattern: series.pattern,
-                  })}
-                  disabled={busy}
-                />
-              }
-            >
-              <MoreHorizontalIcon aria-hidden />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align='end' className='w-auto min-w-44'>
-              <DropdownMenuItem
-                render={<Link to={{ pathname: `edit/${series.id}`, search }} />}
-              >
-                {t('numbering.admin.menu.edit')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                render={<Link to={{ pathname: `next/${series.id}`, search }} />}
-              >
-                {t('numbering.admin.menu.next')}
-              </DropdownMenuItem>
-              {!series.isDefault ? (
-                <>
-                  <DropdownMenuItem disabled={first} onClick={() => onMove(-1)}>
-                    {t('numbering.admin.menu.up')}
+                <MoreHorizontalIcon aria-hidden />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align='end' className='w-auto min-w-44'>
+                <DropdownMenuItem
+                  render={
+                    <Link to={{ pathname: `next/${series.id}`, search }} />
+                  }
+                >
+                  {t('numbering.admin.menu.next')}
+                </DropdownMenuItem>
+                {series.used && !series.isDefault ? (
+                  <DropdownMenuItem
+                    render={
+                      <Link
+                        to={{
+                          pathname: 'new',
+                          search: replaceSearch(search, series.id),
+                        }}
+                      />
+                    }
+                  >
+                    {t('chungTu.numbering.replace')}
                   </DropdownMenuItem>
-                  <DropdownMenuItem disabled={last} onClick={() => onMove(1)}>
-                    {t('numbering.admin.menu.down')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => onActive(!series.active)}>
-                    {t(
-                      series.active
-                        ? 'numbering.admin.menu.stop'
-                        : 'numbering.admin.menu.resume',
-                    )}
-                  </DropdownMenuItem>
-                  {!series.used ? (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        variant='destructive'
-                        onClick={onRemove}
-                      >
-                        {t('numbering.admin.menu.delete')}
-                      </DropdownMenuItem>
-                    </>
-                  ) : null}
-                </>
-              ) : null}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                ) : null}
+                {!series.isDefault ? (
+                  <>
+                    <DropdownMenuItem
+                      disabled={first}
+                      onClick={() => onMove(-1)}
+                    >
+                      {t('numbering.admin.menu.up')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem disabled={last} onClick={() => onMove(1)}>
+                      {t('numbering.admin.menu.down')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => onActive(!series.active)}>
+                      {t(
+                        series.active
+                          ? 'numbering.admin.menu.stop'
+                          : 'numbering.admin.menu.resume',
+                      )}
+                    </DropdownMenuItem>
+                    {!series.used ? (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          variant='destructive'
+                          onClick={onRemove}
+                        >
+                          {t('numbering.admin.menu.delete')}
+                        </DropdownMenuItem>
+                      </>
+                    ) : null}
+                  </>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
         ) : null}
       </div>
     </li>

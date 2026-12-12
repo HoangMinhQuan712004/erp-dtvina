@@ -5,17 +5,16 @@ import {
 } from '@nocobase/app-plugin-database-explorer/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
-import { Database, TableProperties } from 'lucide-react';
+import { TableProperties } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useLocation, useSearchParams } from 'react-router';
 import { PageContainer } from '#components/page-container';
 import { EmptyState } from '#components/empty-state';
-import { PageHeader } from '#components/page-header';
 import { EmptyNotice, LoadingLine, Recovery, StatusLine } from './feedback.js';
 import { EXPLORER_TONE } from './tone.js';
 import { FieldsPanel } from './fields.js';
 import { PARAM, readTables, type TableListing } from './model.js';
-import { describeFailure, useMediaQuery, useRead } from './read.js';
+import { describeFailure, useRead } from './read.js';
 import { TablesPanel } from './tables.js';
 
 /** Below this width the page shows one level at a time: tables, then a table's fields. */
@@ -28,7 +27,6 @@ function isDesktop(): boolean {
 }
 
 export default function DatabaseExplorerPage(): ReactElement {
-  const { t } = useTranslation();
   const api = useApiClient();
   const client = useMemo(() => new DatabaseExplorerClient(api), [api]);
   const connections = useRead('connections', () => client.connections());
@@ -36,10 +34,6 @@ export default function DatabaseExplorerPage(): ReactElement {
     connections.status === 'error'
       ? describeFailure(connections.error)
       : undefined;
-  const [params] = useSearchParams();
-  const desktop = useMediaQuery(DESKTOP_QUERY);
-  // A narrow screen showing one table's fields gives the room to them rather than to the page's introduction.
-  const brief = !desktop && params.has(PARAM.table);
   const explorer =
     connections.status === 'ready' && connections.data.items.length > 0;
   return (
@@ -51,17 +45,12 @@ export default function DatabaseExplorerPage(): ReactElement {
         explorer && 'lg:h-full lg:min-h-[36rem]',
       )}
     >
-      <PageHeader
-        icon={Database}
-        tone={EXPLORER_TONE}
-        title={t('databaseExplorer.title')}
-        description={brief ? undefined : t('databaseExplorer.description')}
-        actions={
-          failure ? (
-            <Recovery failure={failure} onRetry={connections.reload} />
-          ) : undefined
-        }
-      />
+      {/* The tab strip names this screen; only a failure's recovery action is left of the head. */}
+      {failure ? (
+        <div className='flex justify-end'>
+          <Recovery failure={failure} onRetry={connections.reload} />
+        </div>
+      ) : null}
       {explorer && connections.status === 'ready' ? (
         <Explorer client={client} connections={connections.data} />
       ) : (

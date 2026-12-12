@@ -395,7 +395,8 @@ test('the state and action table of process.md, cell by cell', async ({
       createFrom: false,
     },
     cancelled: {
-      delete: false,
+      // A cancelled document can be deleted, as in ERPNext (dce55444, 2026-12-05); the table kept the older rule.
+      delete: true,
       cancel: false,
       close: false,
       update: false,

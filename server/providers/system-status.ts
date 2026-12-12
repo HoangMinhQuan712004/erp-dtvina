@@ -1,3 +1,5 @@
+import { statfs } from 'node:fs/promises';
+
 import { jobsRedisInspectorToken } from '@erp2/app-plugin-jobs-redis/server';
 import {
   describeNotificationTemplateChannel,
@@ -29,7 +31,24 @@ import {
   systemStatusServiceToken,
   type Alert,
 } from '../system-status/service.js';
-import { createChecks } from '../system-status/sources.js';
+import {
+  createErrorCounter,
+  errorCounterToken,
+  type ErrorCounter,
+} from '../system-status/error-counter.js';
+import {
+  CpuMeter,
+  readDatabaseFacts,
+  readKuma,
+  readMemoryPercent,
+  type DatabaseFacts,
+  type KumaConfig,
+  type KumaReading,
+} from '../system-status/metrics.js';
+import { SampleRecorder, type Collectors } from '../system-status/recorder.js';
+import { SampleStore } from '../system-status/samples.js';
+import { SLOT_MS } from '../system-status/series.js';
+import { createChecks, createReaders } from '../system-status/sources.js';
 import { userAdminServiceToken } from '../users/admin.js';
 
 /**
@@ -42,6 +61,8 @@ export default class SystemStatusProvider extends ServiceProvider<Application> {
   private readonly releases: (() => void)[] = [];
   private schedule?: ScheduleExecutor;
   private notifier?: SystemNotifier;
+  private counter?: ErrorCounter;
+  private recorder?: SampleRecorder;
 
   private optional<T>(token: ServiceToken<T>): T | undefined {
     const container = this.app.container;
@@ -104,36 +125,147 @@ export default class SystemStatusProvider extends ServiceProvider<Application> {
       });
   }
 
+  /** One counter for the process: it is what the 5xx middleware adds to and the checks and the job read. */
+  private errorCounter(): ErrorCounter {
+    const logger = this.logger();
+    this.counter ??= createErrorCounter(
+      this.app.config.get('jobs'),
+      process.env,
+      (error) =>
+        logger?.warn({ error: error.message }, 'system status error counter'),
+    );
+    return this.counter;
+  }
+
   override register(): void {
     const container = this.app.container;
     const config = this.app.config;
+    // The middleware (`serverErrorCountMiddleware`) asks for it on the first 5xx, the checks and the job when they run.
+    container.singleton(errorCounterToken, () => this.errorCounter());
     container.singleton(systemStatusServiceToken, () => {
       const database = container.resolve(databaseManagerToken);
       const logger = this.logger();
+      const store = new SampleStore(database);
+      const cpu = new CpuMeter();
       const drive = () =>
         config.get<{
           default?: string;
           disks?: { local?: { location?: string } };
         }>('drive');
+      const sources = {
+        connection: () => database.connection(),
+        notification: () => config.get('notification'),
+        mailers: () => config.get('mailers'),
+        jobs: () => config.get('jobs'),
+        inspector: () => this.optional(jobsRedisInspectorToken),
+        disk: () =>
+          container
+            .resolve(driveManagerToken)
+            .use(drive()?.default || ATTACHMENT_DISK),
+        // The file system disk's directory is the application's storage directory.
+        storagePath: () => drive()?.disks?.local?.location ?? process.cwd(),
+      };
+      const metrics = {
+        recent: (
+          series: Parameters<SampleStore['recent']>[0],
+          since: number,
+          now: number,
+        ) => store.recent(series, since, now),
+        memory: () => readMemoryPercent(),
+        cpu: () => cpu.read(),
+        database: () => readDatabaseFacts(database.connection()),
+        errors: this.errorCounter(),
+        kuma: () => config.get<KumaConfig>('uptimeKuma'),
+      };
+      this.recorder = new SampleRecorder({
+        store,
+        collectors: this.collectors(sources, metrics),
+        ...(logger ? { logger } : {}),
+      });
       return new SystemStatusService({
         database,
-        checks: createChecks({
-          connection: () => database.connection(),
-          notification: () => config.get('notification'),
-          mailers: () => config.get('mailers'),
-          jobs: () => config.get('jobs'),
-          inspector: () => this.optional(jobsRedisInspectorToken),
-          disk: () =>
-            container
-              .resolve(driveManagerToken)
-              .use(drive()?.default || ATTACHMENT_DISK),
-          // The file system disk's directory is the application's storage directory.
-          storagePath: () => drive()?.disks?.local?.location ?? process.cwd(),
-        }),
+        checks: createChecks({ ...sources, metrics }),
         announce: (tx, alert) => this.announce(tx, alert),
+        samples: store,
         ...(logger ? { logger } : {}),
       });
     });
+  }
+
+  /** What the five minute job reads for each row of the chart (docs/design/tinh-trang-2.md, mục 2). */
+  private collectors(
+    sources: Parameters<typeof createReaders>[0],
+    metrics: {
+      cpu: () => Promise<number | undefined>;
+      database: () => Promise<DatabaseFacts>;
+      errors: ErrorCounter;
+      kuma: () => KumaConfig | undefined;
+    },
+  ): Collectors {
+    const readers = createReaders(sources);
+    // One database read and one Kuma read serve the two rows each of them feeds.
+    let databaseOf: { slot: number; facts: Promise<DatabaseFacts> } | undefined;
+    const databaseFacts = (slot: number) => {
+      if (databaseOf?.slot !== slot)
+        databaseOf = { slot, facts: metrics.database() };
+      return databaseOf.facts;
+    };
+    let kumaOf:
+      { slot: number; reading: Promise<KumaReading | undefined> } | undefined;
+    const kuma = (slot: number) => {
+      if (kumaOf?.slot !== slot)
+        kumaOf = {
+          slot,
+          reading: readKuma(metrics.kuma() ?? {}),
+        };
+      return kumaOf.reading;
+    };
+    const connected = () =>
+      Boolean(metrics.kuma()?.url?.trim() && metrics.kuma()?.apiKey?.trim());
+    return {
+      disk: async () => {
+        const stats = await statfs(sources.storagePath());
+        return stats.blocks > 0
+          ? (1 - stats.bavail / stats.blocks) * 100
+          : undefined;
+      },
+      ram: () => readMemoryPercent(),
+      cpu: () => metrics.cpu(),
+      dbSize: async (slot) => (await databaseFacts(slot)).sizeMb,
+      dbConnections: async (slot) =>
+        (await databaseFacts(slot)).connectionsPercent,
+      // The five minutes that ended at the slot.
+      errors: (slot) => metrics.errors.count(slot - SLOT_MS, slot),
+      jobsFailed: async () => {
+        const facts = await readers.jobsFacts(SLOT_MS);
+        return facts.mode === 'redis' ? facts.failed : undefined;
+      },
+      emailFailed: async () =>
+        (await readers.countDeliveries('failed', SLOT_MS)),
+      uptime: async (slot) => {
+        if (!connected()) return undefined;
+        const reading = await kuma(slot);
+        return reading ? (reading.up ? 1 : 0) : undefined;
+      },
+      uptimeMs: async (slot) => {
+        if (!connected()) return undefined;
+        return (await kuma(slot))?.ms;
+      },
+      backup: async () => {
+        const row = await sources
+          .connection()
+          .query.selectFrom('systemBackupRuns')
+          .select(['finishedAt', 'ok', 'sizeBytes'])
+          .where('id', '=', 'latest')
+          .executeTakeFirst<Record<string, unknown>>();
+        if (!row?.finishedAt) return undefined;
+        const ok = row.ok === true || row.ok === 1 || row.ok === '1';
+        return {
+          at: new Date(row.finishedAt as string | number).getTime(),
+          value: ok ? Number(row.sizeBytes ?? 0) / 1024 ** 2 : -1,
+        };
+      },
+    };
   }
 
   override boot(): Promise<void> {
@@ -152,9 +284,7 @@ export default class SystemStatusProvider extends ServiceProvider<Application> {
         this.app.config.get<NotificationConfigInput>('notification');
       const inbox = channelsOf(notification).inbox;
       const channels = () =>
-        inbox
-          ? [describeNotificationTemplateChannel(notification, inbox)]
-          : [];
+        inbox ? [describeNotificationTemplateChannel(notification, inbox)] : [];
       for (const definition of systemTemplateDefinitions(
         this.systemNotifier(),
         channels,
@@ -177,6 +307,16 @@ export default class SystemStatusProvider extends ServiceProvider<Application> {
         await service.tick();
       },
     });
+    // The numbers of the chart, one slot at a time. The schedule runs it in one process only; a second run of the same
+    // slot writes nothing new (the primary key of the table).
+    await schedule.addJob({
+      name: 'system-status-samples',
+      options: { every: SLOT_MS },
+      payload: {},
+      execute: async () => {
+        await this.recorder?.run(Date.now());
+      },
+    });
     await schedule.setup();
     this.schedule = schedule;
   }
@@ -185,5 +325,7 @@ export default class SystemStatusProvider extends ServiceProvider<Application> {
     for (const release of this.releases.splice(0)) release();
     await this.schedule?.shutdown();
     this.schedule = undefined;
+    await this.counter?.close();
+    this.counter = undefined;
   }
 }

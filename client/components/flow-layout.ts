@@ -137,7 +137,7 @@ export async function layoutFlowDiagram(
       'elk.direction': direction,
       'elk.edgeRouting': 'ORTHOGONAL',
       'elk.spacing.nodeNode': compact ? '20' : '40',
-      'elk.layered.spacing.nodeNodeBetweenLayers': compact ? '28' : '72',
+      'elk.layered.spacing.nodeNodeBetweenLayers': compact ? '14' : '72',
       'elk.layered.nodePlacement.strategy': 'NETWORK_SIMPLEX',
       // Declared state order keeps retry edges from moving later states before the start.
       'elk.layered.cycleBreaking.strategy': 'MODEL_ORDER',

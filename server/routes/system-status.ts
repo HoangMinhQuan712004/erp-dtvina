@@ -17,6 +17,7 @@ import { z } from 'zod';
 
 import { JOBS_SETTINGS } from '../providers/background-jobs.js';
 import { CHECK_KEYS, LEVELS } from '../system-status/checks.js';
+import { RANGE_KEYS, SERIES_KEYS } from '../system-status/series.js';
 import { systemStatusServiceToken } from '../system-status/service.js';
 
 const authzOf = (context: Context) =>
@@ -42,13 +43,57 @@ const StatusSchema = z
             .record(z.string(), z.union([z.string(), z.number()]))
             .optional()
             .meta({ description: 'Counts and ISO times of the sentence.' }),
+          since: z.string().optional().meta({
+            description:
+              'When the check last changed to this level; only for a check that is not `ok`, and only once the ten minute job has seen it.',
+          }),
         }),
       )
       .meta({ description: 'Broken first.' }),
   })
   .meta({ ref: 'SystemStatus' });
 
-const Query = z.object({ refresh: z.enum(['true', 'false']).optional() }).strict();
+const Point = z.tuple([z.number(), z.number()]).meta({
+  description: '[start of the stretch in epoch milliseconds, the number].',
+});
+const Episode = z.object({
+  from: z.number(),
+  to: z.number(),
+  level: z.enum(LEVELS),
+});
+const byseries = <T extends z.ZodType>(item: T) =>
+  z.object(
+    Object.fromEntries(SERIES_KEYS.map((key) => [key, item])) as Record<
+      (typeof SERIES_KEYS)[number],
+      T
+    >,
+  );
+
+const SeriesSchema = z
+  .object({
+    range: z.enum(RANGE_KEYS),
+    from: z.string(),
+    to: z.string(),
+    stepMs: z.number().int().meta({ description: 'Length of one point.' }),
+    firstAt: z.string().nullable().meta({
+      description: 'When the first number was taken; null before any.',
+    }),
+    series: byseries(z.array(Point).max(200)).meta({
+      description:
+        'The numbers of each row of the chart, at most 200 points each; a stretch with no number has no point.',
+    }),
+    episodes: byseries(z.array(Episode)).meta({
+      description:
+        'The stretches of each row that were worth a look or broken.',
+    }),
+  })
+  .meta({ ref: 'SystemStatusSeries' });
+
+const SeriesQuery = z.object({ range: z.enum(RANGE_KEYS).optional() }).strict();
+
+const Query = z
+  .object({ refresh: z.enum(['true', 'false']).optional() })
+  .strict();
 
 /**
  * `/api/systemStatus`: System settings › Tình trạng hệ thống (docs/design/cai-dat-gon.md, mục 5). Read with the
@@ -60,6 +105,7 @@ export const systemStatusRoutes: AppApiRouteContribution<Application> =
     const auth = app.container.resolve(authenticationToken);
     const authz = app.container.resolve(authorizationToken);
     router.use('/systemStatus', auth.required(), authz.middleware());
+    router.use('/systemStatus/series', auth.required(), authz.middleware());
 
     router.get(
       '/systemStatus',
@@ -89,6 +135,38 @@ export const systemStatusRoutes: AppApiRouteContribution<Application> =
         const data = await app.container
           .resolve(systemStatusServiceToken)
           .read({ refresh: refresh === 'true' });
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/systemStatus/series',
+      async (context, next) => {
+        await authzOf(context).require({
+          resource: { type: 'settings', id: JOBS_SETTINGS.id },
+          action: 'read',
+        });
+        await next();
+      },
+      describeRoute({
+        tags: ['SystemStatus'],
+        summary: 'The numbers behind the chart of System status',
+        description:
+          'Every row of the chart over `range` (24h, 7d, 30d or 90d; default 7d), merged into at most 200 points each, with the stretches that were not good. Read with the permission of the system status page.',
+        operationId: 'systemStatusSeries',
+        responses: {
+          '200': dataResponse(SeriesSchema),
+          '401': apiErrorResponse(401),
+          '403': apiErrorResponse(403),
+          '500': apiErrorResponse(500),
+        },
+      }),
+      apiValidator('query', SeriesQuery),
+      async (context) => {
+        const { range } = context.req.valid('query');
+        const data = await app.container
+          .resolve(systemStatusServiceToken)
+          .series(range ?? '7d');
         return context.json({ data });
       },
     );

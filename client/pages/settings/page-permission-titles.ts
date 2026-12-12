@@ -8,6 +8,8 @@ import type { PagePermissionTitles } from './page-permissions.js';
 export const pagePermissionTitles: PagePermissionTitles = {
   // A template's drawer shares the templates tab's grant (`erp.print` manage).
   printTemplate: 'print.admin.templatesTab',
+  printTemplateUpload: 'print.admin.templatesTab',
+  printTemplateReplace: 'print.admin.templatesTab',
   // A notification's drawer shares the delivery history's grant (`page:notification.logs`).
   notificationLog: 'notificationSettings.history.tab',
   // A journal entry's add form and drawer share their list's grant.

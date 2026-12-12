@@ -22,9 +22,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import enUS from '../../client/locales/en-US.js';
 import NumberingPage from '../../client/pages/settings/numbering/index.js';
-import NextNumberDialog from '../../client/pages/settings/numbering/next-dialog.js';
+import NextNumberDrawer from '../../client/pages/settings/numbering/next-drawer.js';
 import numberingRoutes from '../../client/pages/settings/numbering/routes.js';
-import SeriesDialog from '../../client/pages/settings/numbering/series-dialog.js';
 import SeriesDrawer from '../../client/pages/settings/numbering/series-drawer.js';
 import OrganizationPage from '../../client/pages/settings/organization/index.js';
 import type { OrgUnitRow } from '../../client/pages/settings/organization/model.js';
@@ -155,13 +154,11 @@ describe('the routes of the record drawers', () => {
     expect(
       routeNamed(organizationRoutes, 'settingsOrganizationUnitEdit'),
     ).toMatchObject({ path: 'units/edit/:unitId' });
-    expect(routeNamed(numberingRoutes, 'numberingSeries')).toMatchObject({
-      path: ':seriesId',
+    // Every child of the numbering page is a drawer since 2026-12-12.
+    expect(routeNamed(numberingRoutes, 'numberingSeriesEdit')).toMatchObject({
+      path: 'edit/:seriesId',
       presentation: { kind: 'drawer' },
     });
-    expect(
-      routeNamed(numberingRoutes, 'numberingSeriesDrawerEdit'),
-    ).toMatchObject({ path: 'edit', presentation: { kind: 'dialog' } });
     // A type's page is the right column of the list of types since 2026-12-12; only "Thêm bước duyệt" is a drawer over it.
     expect(routeNamed(processRoutes, 'processDefinition')).toMatchObject({
       path: ':type',
@@ -324,18 +321,14 @@ const answerNumbering = (call: ApiCall) => {
 const numbering = (
   <Routes>
     <Route path='/settings/numbering' element={<NumberingPage />}>
-      <Route path='edit/:seriesId' element={<SeriesDialog />} />
-      <Route path='next/:seriesId' element={<NextNumberDialog />} />
-      <Route path=':seriesId' element={<SeriesDrawer />}>
-        <Route path='edit' element={<SeriesDialog />} />
-        <Route path='next' element={<NextNumberDialog />} />
-      </Route>
+      <Route path='edit/:seriesId' element={<SeriesDrawer />} />
+      <Route path='next/:seriesId' element={<NextNumberDrawer />} />
     </Route>
   </Routes>
 );
 
 describe('a numbering pattern', () => {
-  it('opens from a click on its row in a drawer, with Edit stacked on it and back', async () => {
+  it('opens from a click on its row in a drawer and closes back to the list', async () => {
     const user = userEvent.setup();
     await render(
       numbering,
@@ -348,49 +341,14 @@ describe('a numbering pattern', () => {
       LOAD,
     );
     const row = within(list).getAllByRole('listitem')[0];
-    // The pattern links to its drawer, for the keyboard and a new tab.
-    expect(
-      within(row).getByRole('link', { name: 'Open pattern HY-{YYYY}-{####}' }),
-    ).toHaveAttribute('href', '/settings/numbering/hy?type=invoice');
-    await user.click(within(row).getByText('Applies when', { exact: false }));
-    expect(location()).toBe('/settings/numbering/hy?type=invoice');
-    const drawer = await screen.findByRole('dialog', {
-      name: 'HY-{YYYY}-{####}',
-    });
-    expect(drawer).toHaveAttribute('data-presentation', 'drawer');
-    expect(within(drawer).getByText('HY-2026-0001')).toBeInTheDocument();
-    await user.click(within(drawer).getByRole('button', { name: 'Edit' }));
-    expect(location()).toBe('/settings/numbering/hy/edit?type=invoice');
-    const edit = await screen.findByRole('dialog', { name: 'Edit pattern' });
-    expect(drawer).toBeInTheDocument();
-    await user.click(within(edit).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() =>
-      expect(location()).toBe('/settings/numbering/hy?type=invoice'),
-    );
-  });
-
-  it("opens Edit from a row's menu as the dialog alone", async () => {
-    const user = userEvent.setup();
-    await render(
-      numbering,
-      '/settings/numbering?type=invoice',
-      answerNumbering,
-    );
-    await user.click(
-      await screen.findByRole(
-        'button',
-        { name: 'Actions for HY-{YYYY}-{####}' },
-        LOAD,
-      ),
-    );
-    await user.click(await screen.findByRole('menuitem', { name: 'Edit' }));
+    await user.click(row);
     expect(location()).toBe('/settings/numbering/edit/hy?type=invoice');
-    expect(
-      await screen.findByRole('dialog', { name: 'Edit pattern' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('dialog', { name: 'HY-{YYYY}-{####}' }),
-    ).toBeNull();
+    const drawer = await screen.findByRole('dialog', { name: 'Edit pattern' });
+    expect(drawer).toHaveAttribute('data-presentation', 'drawer');
+    await user.click(within(drawer).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(location()).toBe('/settings/numbering?type=invoice'),
+    );
   });
 });
 

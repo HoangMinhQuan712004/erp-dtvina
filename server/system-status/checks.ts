@@ -12,6 +12,12 @@ export const CHECK_KEYS = [
   'storage',
   'ai',
   'disk',
+  // Bản 2 (docs/design/tinh-trang-2.md): the rows the chart added.
+  'ram',
+  'cpu',
+  'database',
+  'errors',
+  'uptime',
 ] as const;
 export type CheckKey = (typeof CHECK_KEYS)[number];
 
@@ -48,8 +54,7 @@ export function backupFinding(run: BackupRun | undefined, now: Date): Finding {
   if (!run.ok) return { level: 'down', code: 'failed', params: { at } };
   if (now.getTime() - run.finishedAt.getTime() > BACKUP_MAX_AGE_MS)
     return { level: 'down', code: 'stale', params: { at } };
-  if (!run.offsite)
-    return { level: 'warn', code: 'noOffsite', params: { at } };
+  if (!run.offsite) return { level: 'warn', code: 'noOffsite', params: { at } };
   return { level: 'ok', code: 'ok', params: { at } };
 }
 
@@ -134,11 +139,127 @@ export function diskFinding({ freeBytes, totalBytes }: DiskFacts): Finding {
   const params = {
     // Rounded down, so "5%" is never shown for a disk that is already under 5%.
     percent: Math.floor(share),
+    used: 100 - Math.floor(share),
     gigabytes: Math.round((freeBytes / 1024 ** 3) * 10) / 10,
   };
   if (share < DISK_DOWN_PERCENT) return { level: 'down', code: 'full', params };
   if (share <= DISK_WARN_PERCENT) return { level: 'warn', code: 'low', params };
   return { level: 'ok', code: 'ok', params };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Bản 2: the five rows the chart added (docs/design/tinh-trang-2.md, mục 2). The numbers come from `metrics.ts`, and how
+// long a number stayed high from the rows of the five minute job (`samples.ts`).
+// ---------------------------------------------------------------------------------------------------------------------
+
+export const RAM_WARN_PERCENT = 85;
+export const RAM_DOWN_PERCENT = 95;
+/** RAM must stay above its limit this long, the processor for an hour: a spike is not a fault. */
+export const RAM_WINDOW_MS = 15 * 60_000;
+export const CPU_WARN_PERCENT = 80;
+export const CPU_DOWN_PERCENT = 95;
+export const CPU_WINDOW_MS = HOUR_MS;
+/** Fewer readings than this say nothing yet about "for how long". */
+export const MIN_READINGS = 3;
+export const DB_CONNECTIONS_WARN_PERCENT = 80;
+export const ERRORS_DOWN_COUNT = 10;
+export const ERRORS_DOWN_WINDOW_MS = 10 * 60_000;
+export const ERRORS_WINDOW_MS = 24 * HOUR_MS;
+export const UPTIME_SLOW_MS = 2000;
+export const UPTIME_SLOW_WINDOW_MS = 15 * 60_000;
+
+const whole = (value: number): number => Math.round(value);
+
+/** RAM in use now and in the readings of the last 15 minutes. */
+export function ramFinding(
+  percent: number,
+  recent: readonly number[],
+): Finding {
+  const readings = [...recent, percent];
+  const params = { percent: whole(percent) };
+  if (readings.length >= MIN_READINGS) {
+    if (readings.every((value) => value > RAM_DOWN_PERCENT))
+      return { level: 'down', code: 'full', params };
+    if (readings.every((value) => value > RAM_WARN_PERCENT))
+      return { level: 'warn', code: 'high', params };
+  }
+  return { level: 'ok', code: 'ok', params };
+}
+
+/** The mean of the processor in use over the last hour, the reading of now included. */
+export function cpuFinding(
+  percent: number,
+  recent: readonly number[],
+): Finding {
+  const readings = [...recent, percent];
+  const mean = readings.reduce((sum, v) => sum + v, 0) / readings.length;
+  const params = { percent: whole(percent), mean: whole(mean) };
+  if (readings.length >= MIN_READINGS) {
+    if (mean > CPU_DOWN_PERCENT) return { level: 'down', code: 'full', params };
+    if (mean > CPU_WARN_PERCENT) return { level: 'warn', code: 'high', params };
+  }
+  return { level: 'ok', code: 'ok', params };
+}
+
+export interface DatabaseState {
+  /** False when the database did not answer. */
+  readonly reachable: boolean;
+  readonly sizeMb?: number;
+  readonly connectionsPercent?: number;
+}
+
+export function databaseFinding(state: DatabaseState): Finding {
+  if (!state.reachable) return { level: 'down', code: 'unreachable' };
+  const params = {
+    megabytes: whole(state.sizeMb ?? 0),
+    ...(state.connectionsPercent !== undefined
+      ? { connections: whole(state.connectionsPercent) }
+      : {}),
+  };
+  if (
+    state.connectionsPercent !== undefined &&
+    state.connectionsPercent > DB_CONNECTIONS_WARN_PERCENT
+  )
+    return { level: 'warn', code: 'busy', params };
+  return { level: 'ok', code: 'ok', params };
+}
+
+export interface ErrorFacts {
+  /** Requests answered with a 5xx code in the last 10 minutes and in the last 24 hours. */
+  readonly recent: number;
+  readonly day: number;
+}
+
+export function errorsFinding({ recent, day }: ErrorFacts): Finding {
+  if (recent >= ERRORS_DOWN_COUNT)
+    return { level: 'down', code: 'many', params: { count: recent } };
+  if (day > 0) return { level: 'warn', code: 'some', params: { count: day } };
+  return { level: 'ok', code: 'ok' };
+}
+
+export interface UptimeFacts {
+  readonly configured: boolean;
+  /** The latest reading of the application: undefined before the first one. */
+  readonly up?: boolean;
+  /** Answer times of the last 15 minutes, in milliseconds. */
+  readonly recentMs: readonly number[];
+}
+
+/** Not connected is not a fault: it is "ok" with its own sentence, and the page shows it as "Chưa nối". */
+export function uptimeFinding(facts: UptimeFacts): Finding {
+  if (!facts.configured) return { level: 'ok', code: 'notConnected' };
+  if (facts.up === undefined) return { level: 'warn', code: 'noData' };
+  if (!facts.up) return { level: 'down', code: 'unreachable' };
+  const ms = facts.recentMs.length
+    ? facts.recentMs.reduce((sum, v) => sum + v, 0) / facts.recentMs.length
+    : undefined;
+  if (ms !== undefined && ms > UPTIME_SLOW_MS)
+    return { level: 'warn', code: 'slow', params: { ms: whole(ms) } };
+  return {
+    level: 'ok',
+    code: 'ok',
+    ...(ms !== undefined ? { params: { ms: whole(ms) } } : {}),
+  };
 }
 
 const RANK: Readonly<Record<Level, number>> = { ok: 0, warn: 1, down: 2 };

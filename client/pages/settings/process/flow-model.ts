@@ -4,6 +4,10 @@
  * stable while they move; `toDefinition` drops those keys before saving.
  */
 
+import { amountWords } from '#lib/grouped-number';
+
+export { amountWords };
+
 export const CONDITION_OPS = [
   'eq',
   'ne',
@@ -145,6 +149,8 @@ export interface FlowNames {
   readonly user: (id: string) => string | undefined;
   readonly unit: (id: string) => string | undefined;
   readonly role: (key: string) => string;
+  /** The name of a catalog record a condition names (a supplier), when it is known. */
+  readonly catalog?: (id: string) => string | undefined;
 }
 
 type T = (key: string, options?: Record<string, unknown>) => string;
@@ -273,11 +279,13 @@ function valueWords(
       return names.unit(String(value)) ?? String(value);
     if (field?.ref === 'user')
       return names.user(String(value)) ?? String(value);
+    if (field?.kind === 'catalog')
+      return names.catalog?.(String(value)) ?? String(value);
     if (
       typeof value === 'number' ||
       (isNumberField(field) && !Number.isNaN(Number(value)))
     )
-      return Number(value).toLocaleString(locale);
+      return amountWords(Number(value), locale, t);
     return String(value);
   };
   const value = condition.value;
@@ -287,7 +295,7 @@ function valueWords(
     : one(value as string | number | boolean);
 }
 
-/** "Số tiền lớn hơn 50.000.000": one condition in words. */
+/** "Số tiền trên 50 triệu": one condition in words. */
 export function conditionSentence(
   condition: FlowCondition,
   fields: readonly FlowField[],
@@ -315,9 +323,34 @@ export function conditionsSentence(
   none: string,
 ): string {
   if (!conditions.length) return none;
-  return conditions
-    .map((item) => conditionSentence(item, fields, t, names, locale))
-    .join(t('process.admin.flow.condition.and'));
+  const parts: string[] = [];
+  for (let index = 0; index < conditions.length; index += 1) {
+    const item = conditions[index];
+    const next = conditions[index + 1];
+    // "từ A" followed by "đến B" on one field reads as one range, as the editor shows it.
+    if (
+      item.op === 'gte' &&
+      next?.op === 'lte' &&
+      next.field === item.field &&
+      item.value !== undefined &&
+      next.value !== undefined
+    ) {
+      const field = fields.find((entry) => entry.name === item.field);
+      parts.push(
+        t('process.admin.flow.condition.sentence.between', {
+          field: field
+            ? t(field.title, { defaultValue: field.name })
+            : item.field,
+          value: valueWords(item, field, t, names, locale),
+          to: valueWords(next, field, t, names, locale),
+        }),
+      );
+      index += 1;
+      continue;
+    }
+    parts.push(conditionSentence(item, fields, t, names, locale));
+  }
+  return parts.join(t('process.admin.flow.condition.and'));
 }
 
 /** "Trưởng đơn vị cấp 1": one source in words. */

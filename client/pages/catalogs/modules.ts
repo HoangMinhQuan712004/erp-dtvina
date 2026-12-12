@@ -23,6 +23,11 @@ export interface CatalogPlace {
   readonly name: string;
   /** The path under the module's. */
   readonly path: string;
+  /**
+   * The page sits under a common tab strip (`client/lib/page-tabs.ts`, `headless`): the list draws no head block or
+   * description of its own and puts its "Thêm…" button at the right end of the toolbar row.
+   */
+  readonly headless?: boolean;
 }
 
 export interface CatalogGroup {
@@ -44,11 +49,13 @@ const place = (
   key: CatalogKey,
   plural: string,
   path: string,
+  headless?: boolean,
 ): CatalogPlace => ({
   module,
   key,
   name: `${module}${plural}`,
   path: `/${path}`,
+  ...(headless ? { headless } : {}),
 });
 
 /** The two modules and their menu column (docs/design/catalogs.md, "Menu phân hệ"). */
@@ -275,13 +282,15 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
             'termsAndConditions',
             'TermsAndConditions',
             'terms-and-conditions',
+            true,
           ),
-          place('accounting', 'letterHead', 'LetterHeads', 'letter-heads'),
+          place('accounting', 'letterHead', 'LetterHeads', 'letter-heads', true),
           place(
             'accounting',
             'printHeading',
             'PrintHeadings',
             'print-headings',
+            true,
           ),
           place('accounting', 'language', 'Languages', 'languages'),
           place('accounting', 'country', 'Countries', 'countries'),

@@ -17,9 +17,11 @@ const UPDATE = {
 } as const;
 
 /**
- * System settings → Document numbering (docs/design/numbering.md; storage/ui-workflow/numbering-ui/design.md). The
- * type being looked at is `?type=` on the page; the pattern editor and "set next number" are dialogs over it, as child
- * routes, so a link opens them and Back closes them. Every change needs `settings:numbering.series` update.
+ * System settings → Document numbering (docs/design/numbering.md; docs/design/lam-lai-5-module.md). The type being
+ * looked at is `?type=` on the page; adding or editing a pattern, setting its next number and the type's history are
+ * drawers over it, as child routes, so a link opens them and Back closes them. Every change needs
+ * `settings:numbering.series` update; the history is read from the audit trail (its own read right is asked on the
+ * button).
  */
 const numberingRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
   {
@@ -43,62 +45,33 @@ const numberingRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         path: 'new',
         authz: UPDATE,
         presentation: {
-          kind: 'dialog',
+          kind: 'drawer',
           title: 'numbering.admin.editor.createTitle',
         },
-        componentLoader: () => import('./series-dialog.js'),
+        componentLoader: () => import('./series-drawer.js'),
       },
-      // From a row's menu: the dialog alone over the type (overlay.md, 2.1: edit is declared under the list and under
-      // the drawer).
       {
         name: 'numberingSeriesEdit',
         path: 'edit/:seriesId',
         authz: UPDATE,
         presentation: {
-          kind: 'dialog',
+          kind: 'drawer',
           title: 'numbering.admin.editor.editTitle',
         },
-        componentLoader: () => import('./series-dialog.js'),
+        componentLoader: () => import('./series-drawer.js'),
       },
       {
         name: 'numberingSeriesNext',
         path: 'next/:seriesId',
         authz: UPDATE,
-        presentation: { kind: 'dialog', title: 'numbering.admin.next.title' },
-        componentLoader: () => import('./next-dialog.js'),
+        presentation: { kind: 'drawer', title: 'numbering.admin.next.title' },
+        componentLoader: () => import('./next-drawer.js'),
       },
-      // A pattern opened by clicking its row (docs/design/drawer.md, 2026-11-22): the right-hand drawer, with its two
-      // dialogs stacked on it at the addresses they had before (`:seriesId/edit`, `:seriesId/next`).
       {
-        name: 'numberingSeries',
-        path: ':seriesId',
-        presentation: {
-          kind: 'drawer',
-          title: 'numbering.admin.columns.pattern',
-        },
-        componentLoader: () => import('./series-drawer.js'),
-        children: [
-          {
-            name: 'numberingSeriesDrawerEdit',
-            path: 'edit',
-            authz: UPDATE,
-            presentation: {
-              kind: 'dialog',
-              title: 'numbering.admin.editor.editTitle',
-            },
-            componentLoader: () => import('./series-dialog.js'),
-          },
-          {
-            name: 'numberingSeriesDrawerNext',
-            path: 'next',
-            authz: UPDATE,
-            presentation: {
-              kind: 'dialog',
-              title: 'numbering.admin.next.title',
-            },
-            componentLoader: () => import('./next-dialog.js'),
-          },
-        ],
+        name: 'numberingHistory',
+        path: 'history',
+        presentation: { kind: 'drawer', title: 'numbering.admin.history' },
+        componentLoader: () => import('./history-drawer.js'),
       },
     ],
   },

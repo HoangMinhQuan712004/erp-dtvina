@@ -1,5 +1,7 @@
 # Tình trạng hệ thống (`/settings/system-status`)
 
+Bản 2 (biểu đồ chín dòng, thiết kế `docs/design/tinh-trang-2.md`) thay phần "Trang" bên dưới; xem mục "Bản 2" ở cuối. Sáu phép kiểm, việc 10 phút và cảnh báo giữ nguyên, thêm năm phép.
+
 Một trang cho người không rành kỹ thuật biết hệ thống có đang chạy không (thiết kế: `docs/design/cai-dat-gon.md`, mục 5).
 
 ## Sáu phép kiểm
@@ -36,7 +38,7 @@ Một phép "Hỏng" 2 lần liên tiếp (`DOWN_RUNS_TO_ALERT`) thì báo một
 
 ## Trang
 
-Dòng hỏng xếp trước. Nút "Kiểm lại" gọi `?refresh=true`. Mỗi dòng có nút tới màn xử lý (email: lịch sử nếu có thư lỗi, không thì kênh; jobs: Việc nền; storage: Lưu trữ tệp; ai: Runner); sao lưu và ổ đĩa không có màn nên không có nút. Khối "Dành cho người kỹ thuật" liệt kê bảy màn cũ, chỉ hiện màn người xem được mở. Không dùng dấu "·".
+Dòng hỏng xếp trước. Nút "Kiểm lại" gọi `?refresh=true`. Mỗi dòng có nút tới màn xử lý (email: lịch sử nếu có thư lỗi, không thì kênh; jobs: Việc nền; storage: Lưu trữ tệp; ai: Runner); sao lưu và ổ đĩa không có màn nên không có nút. Bảy màn kỹ thuật (Việc nền, Tác vụ định kỳ, Lưu trữ tệp, Xác thực, API key, Cơ sở dữ liệu, Plugin) là các tab của dải trang chung `system` (`client/lib/page-tabs.ts`) cùng với Tình trạng; không còn khối "Dành cho người kỹ thuật". Dải hiện trên cả tám màn, người xem chỉ thấy tab mình được mở. Nút ở "chỗ cần xem" trỏ tới tab xử lý (Việc nền, Lưu trữ tệp) khi người xem được mở nó. Không dùng dấu "·".
 
 Trang chưa được xếp vào `settings-arrangement` (phiên khác phụ trách); xếp xong thì thêm vào đó.
 
@@ -47,3 +49,15 @@ Trang chưa được xếp vào `settings-arrangement` (phiên khác phụ trác
 ## Năm màn kỹ thuật
 
 Các màn Xác thực, API key, Tác vụ định kỳ, Việc nền, Lưu trữ tệp đã làm lại (`technical-screens.md`). Sau mỗi lần nâng plugin chạy danh sách kiểm ở đó (test hợp đồng `tests/server/technical-contracts.test.ts`). Hai màn đọc lại `GET /api/systemStatus`: Xác thực (kiểm email) và Lưu trữ tệp (kiểm kho, ổ đĩa); đổi mã hay thang của hai phép này thì sửa `auth-model.ts` và `storage-model.ts`.
+
+## Bản 2: biểu đồ (docs/design/tinh-trang-2.md, dựng 2026-12-12)
+
+- **Mười một phép kiểm** (`CHECK_KEYS`): sáu phép cũ cộng `ram`, `cpu`, `database`, `errors`, `uptime`. Ngưỡng nằm trong `server/system-status/checks.ts` (hàm thuần, có hằng số), đúng bảng mục 2 của tài liệu: RAM trên 85% / 95% suốt 15 phút, CPU trung bình 1 giờ trên 80% / 95%, kết nối CSDL trên 80% (không kết nối được là Hỏng), lỗi 5xx có trong 24 giờ / từ 10 trong 10 phút, phản hồi trung bình trên 2 giây trong 15 phút. "Suốt bao lâu" đọc từ các dòng của việc 5 phút; dưới 3 số đo thì chưa kết luận (Tốt).
+- **Chín dòng của trang** (`client/pages/settings/system-status/rows.ts`) ghép với phép kiểm: uptime, disk, ram, cpu, database, errors, jobs, backup, email. `storage` và `ai` không có dòng nhưng vẫn tính vào câu kết luận và hiện ở danh sách "cần xem".
+- **Bảng `systemStatusSamples`** (migration `202612121300`): khoá `(series, sampledAt)`, `value`. Việc `system-status-samples` (5 phút, lịch `erp2.system-status`, chạy một nơi) ghi một số đo mỗi dòng (`SampleRecorder`, `recorder.ts`); số đo của một lát 5 phút đóng ở cuối lát (`sampledAt` = cuối lát). Số không đọc được thì bỏ trống (khoảng trống trên biểu đồ), không ghi 0. Khoá chính làm hai tiến trình ghi cùng một lát là không đổi gì. Mỗi giờ (lát đầu giờ) `SampleStore.compact` gộp dòng cũ hơn 7 ngày thành mỗi giờ một dòng (trung bình với số đo mức, cộng với số đếm) và xoá dòng cũ hơn 90 ngày; chạy lại không đổi gì. Dòng `backup` không bao giờ gộp (mỗi đêm một dòng, -1 là lần lỗi). Đổi tên series thì sửa `series.ts` và `rows.ts` cùng lúc.
+- **Đếm lỗi 5xx**: middleware `serverErrorCountMiddleware` (đăng ký đầu tiên trong `server/app.ts`) tăng bộ đếm theo phút trong Redis của backend `jobs` mặc định (`<namespace>:system-status:errors:<phút>`, giữ 2 giờ), cộng dồn từ mọi tiến trình; không có Redis thì mỗi tiến trình đếm riêng. Redis lỗi thì mất số đếm chứ không làm chậm hay hỏng phản hồi. Gói `ioredis` được khai ở `dependencies` của app vì mã server của app dùng thẳng.
+- **API** `GET /api/systemStatus/series?range=24h|7d|30d|90d` (mặc định 7d; cùng quyền `settings:jobs.backend` đọc): `{ range, from, to, stepMs, series, episodes }`, mỗi dòng tối đa 200 điểm `[đầu khoảng (ms), số]` (bước 10 phút / 1 giờ / 4 giờ / 12 giờ), khoảng trống không có điểm; `episodes` là các lần Cần xem hoặc Hỏng tính từng điểm (`pointLevel`). Kết quả nhớ 20 giây trong tiến trình. `GET /api/systemStatus` thêm `since` (từ lúc mức hiện tại, đọc từ bảng `systemStatusChecks`, chỉ khi việc 10 phút đã thấy).
+- **Uptime Kuma** (dòng "App mở được"): `server/config/uptime-kuma.ts`, hai biến `UPTIME_KUMA_URL`, `UPTIME_KUMA_API_KEY` (mặc định trống, không có giá trị thật trong mã hay `config.yml`). Việc 5 phút đọc `<url>/metrics` (đăng nhập basic, tên trống, mật khẩu là khoá API), `monitor_status` có 0 thì app không mở được, thời gian phản hồi là trung bình `monitor_response_time`. Chưa cấu hình: phép `uptime` trả Tốt với mã `notConnected`, trang ghi "Chưa nối", không ai gọi ra ngoài, không tính vào câu kết luận. Khoá không bao giờ vào log hay lỗi.
+- **Trang**: khung chung `SettingsModulePage` ở chế độ `bare` (không khối đầu trang); câu kết luận ở đầu hàng công cụ, bộ chọn khoảng (nhớ theo người xem trong `localStorage`) và nút Kiểm lại bên phải; danh sách chỗ cần xem (lý do, từ lúc nào, nút tới màn xử lý); khung chín dòng chung trục thời gian. Đường dọc theo con trỏ ghi thẳng vào `style` của phần tử, các dòng chỉ vẽ lại số khi con trỏ sang lát khác; biểu đồ `memo`. Chạm giữ 350 ms thì rê bằng ngón tay (và chặn cuộn), nhấc tay không mở dòng. Bấm dòng mở `FormDrawer` (`detail.tsx`). Ở 390 mỗi dòng hai tầng, trục thời gian ghi mọi mốc nhưng chỉ vừa chỗ cho đủ dùng. Màu chỉ qua token (`tone-green/amber/rose`, `chart-1`).
+- **Cảnh báo Hộp thư**: mười một phép; RAM, CPU, Dung lượng CSDL (không kết nối được), Lỗi máy chủ và App mở được dùng chung cách cũ (Hỏng hai lần liền thì báo). Lời báo ở `systemStatus.alerts.*`.
+- **Kiểm thử**: `tests/server/system-status-series.test.ts` (ngưỡng từng dòng, đọc `/proc`, Kuma, gộp 5 phút thành 1 giờ, 401/403/200 và số điểm, đếm lỗi hai tiến trình kể cả Redis thật khi có), `tests/database/system-status-samples-migration.test.ts`, `tests/client/system-status-page.test.tsx`, `tests/client/system-status-rows.test.ts`.

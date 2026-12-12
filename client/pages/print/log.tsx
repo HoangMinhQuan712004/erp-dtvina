@@ -87,7 +87,6 @@ export default function PrintLogPage(): ReactElement {
     <SettingsModulePage
       title={t('chungTu.printTitles.log')}
       icon={History}
-      description={t('print.admin.logDescription')}
     >
       <div className='mb-3 flex flex-wrap items-center gap-2'>
         <InputGroup className='w-full sm:w-72'>

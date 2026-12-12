@@ -208,7 +208,11 @@ function LastCheck({ disk }: { readonly disk: Disk }): ReactElement {
     );
   return (
     <span className='flex flex-wrap items-center gap-2'>
-      <StatusBadge tone={disk.lastCheck.ok ? 'success' : 'danger'} size='sm'>
+      <StatusBadge
+        dot={false}
+        tone={disk.lastCheck.ok ? 'success' : 'danger'}
+        size='sm'
+      >
         {t(
           disk.lastCheck.ok
             ? 'technical.storage.checkOk'
@@ -235,16 +239,7 @@ function DisksTable({
       id: 'name',
       header: t('technical.storage.place'),
       accessorFn: (d) => diskName(t, d),
-      cell: ({ row }) => (
-        <CellStack
-          primary={diskName(t, row.original)}
-          secondary={
-            row.original.isDefault
-              ? t('technical.storage.isDefault')
-              : undefined
-          }
-        />
-      ),
+      cell: ({ row }) => <CellStack primary={diskName(t, row.original)} />,
     },
     {
       id: 'state',
@@ -253,7 +248,7 @@ function DisksTable({
       cell: ({ row }) => {
         const state = stateOf(row.original, storage.usages);
         return (
-          <StatusBadge tone={TONES[state]} size='sm'>
+          <StatusBadge dot={false} tone={TONES[state]} size='sm'>
             {t(`technical.storage.states.${state}`)}
           </StatusBadge>
         );
@@ -302,7 +297,7 @@ function DisksTable({
           >
             <span className='flex items-center justify-between gap-2'>
               <span className='font-semibold'>{diskName(t, d)}</span>
-              <StatusBadge tone={TONES[state]} size='sm'>
+              <StatusBadge dot={false} tone={TONES[state]} size='sm'>
                 {t(`technical.storage.states.${state}`)}
               </StatusBadge>
             </span>
@@ -370,7 +365,7 @@ function DiskSheet({
       title={disk ? diskName(t, disk) : ''}
       badge={
         disk ? (
-          <StatusBadge tone={TONES[state]} size='sm'>
+          <StatusBadge dot={false} tone={TONES[state]} size='sm'>
             {t(`technical.storage.states.${state}`)}
           </StatusBadge>
         ) : null

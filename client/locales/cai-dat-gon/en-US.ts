@@ -5,6 +5,12 @@ export const pageTabs = {
     table: 'Rate table',
     source: 'Automatic',
   },
+  process: {
+    title: 'Approvals',
+    types: 'By document type',
+    delegations: 'Delegations',
+    runs: 'Run history',
+  },
   inbox: {
     title: 'Inbox and my tasks',
     inbox: 'Inbox',
@@ -26,11 +32,22 @@ export const pageTabs = {
     retention: 'Retention',
     excelSettings: 'Excel limits',
   },
+  system: {
+    title: 'System status',
+    status: 'Status',
+    jobs: 'Background jobs',
+    schedules: 'Schedules',
+    storage: 'File storage',
+    authentication: 'Authentication',
+    apiKeys: 'API keys',
+    database: 'Database',
+    plugins: 'Plugins',
+  },
   ai: {
     title: 'AI',
-    agents: 'Agents',
+    agents: 'Overview',
     models: 'Model services',
-    runtimes: 'Runners',
+    runtimes: 'Where it runs',
     skills: 'Skills',
     usage: 'Usage',
     chat: {

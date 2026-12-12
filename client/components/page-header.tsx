@@ -173,7 +173,7 @@ export function PageHeader({
  * The same action at two widths, each a plain button with its own size: `hidden` removes the other one from the
  * accessibility tree as well as from view. From 640px a labelled button in the actions row.
  */
-function PrimaryAction({
+export function PrimaryAction({
   action,
 }: {
   readonly action: PageHeaderPrimaryAction;
@@ -195,7 +195,7 @@ function PrimaryAction({
 }
 
 /** On a phone: a 44px icon button in the title row, named by the action's label. */
-function CompactPrimaryAction({
+export function CompactPrimaryAction({
   action,
   className,
 }: {

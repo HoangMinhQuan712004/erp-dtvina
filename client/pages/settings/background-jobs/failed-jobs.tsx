@@ -191,7 +191,7 @@ function FailedJobCard({
         <div className='flex min-w-0 flex-col gap-1'>
           <span className='flex flex-wrap items-center gap-2'>
             <span className='font-semibold break-all'>{job.jobName}</span>
-            <StatusBadge tone='danger' size='sm'>
+            <StatusBadge dot={false} tone='danger' size='sm'>
               {t('backgroundJobs.schedules.failed')}
             </StatusBadge>
           </span>

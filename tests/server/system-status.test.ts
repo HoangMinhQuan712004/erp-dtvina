@@ -263,10 +263,15 @@ describe('reading the facts', () => {
         },
         ai: good,
         disk: good,
+        ram: good,
+        cpu: good,
+        database: good,
+        errors: good,
+        uptime: good,
       },
     });
     const status = await service.read();
-    expect(status.checks).toHaveLength(6);
+    expect(status.checks).toHaveLength(CHECK_KEYS.length);
     expect(status).toMatchObject({ level: 'down', problems: 3 });
     // Broken first.
     expect(status.checks.map((c) => [c.key, c.level]).slice(0, 3)).toEqual([
@@ -292,12 +297,12 @@ describe('reading the facts', () => {
     await service.read();
     now += 29_000;
     await service.read();
-    expect(run).toHaveBeenCalledTimes(6);
+    expect(run).toHaveBeenCalledTimes(CHECK_KEYS.length);
     await service.read({ refresh: true });
-    expect(run).toHaveBeenCalledTimes(12);
+    expect(run).toHaveBeenCalledTimes(2 * CHECK_KEYS.length);
     now += 31_000;
     await service.read();
-    expect(run).toHaveBeenCalledTimes(18);
+    expect(run).toHaveBeenCalledTimes(3 * CHECK_KEYS.length);
   });
 });
 

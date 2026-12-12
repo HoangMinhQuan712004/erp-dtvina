@@ -41,10 +41,27 @@ const printRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         componentLoader: () => import('./templates.js'),
         children: [
           {
+            name: 'printTemplateUpload',
+            path: 'upload',
+            presentation: { kind: 'drawer', title: 'print.admin.upload.open' },
+            componentLoader: () => import('./upload-drawer.js'),
+          },
+          {
             name: 'printTemplate',
             path: ':templateId',
             presentation: { kind: 'drawer', title: 'print.admin.drawer.title' },
             componentLoader: () => import('./template-drawer.js'),
+            children: [
+              {
+                name: 'printTemplateReplace',
+                path: 'replace',
+                presentation: {
+                  kind: 'drawer',
+                  title: 'print.admin.actions.revise',
+                },
+                componentLoader: () => import('./upload-drawer.js'),
+              },
+            ],
           },
         ],
       },

@@ -5,6 +5,12 @@ export const pageTabs = {
     table: 'Bảng tỷ giá',
     source: 'Lấy tự động',
   },
+  process: {
+    title: 'Quy trình duyệt',
+    types: 'Theo loại chứng từ',
+    delegations: 'Uỷ quyền',
+    runs: 'Lịch sử chạy',
+  },
   inbox: {
     title: 'Hộp thư và việc của tôi',
     inbox: 'Hộp thư',
@@ -26,11 +32,22 @@ export const pageTabs = {
     retention: 'Thời hạn lưu',
     excelSettings: 'Giới hạn Excel',
   },
+  system: {
+    title: 'Tình trạng hệ thống',
+    status: 'Tình trạng',
+    jobs: 'Việc nền',
+    schedules: 'Tác vụ định kỳ',
+    storage: 'Lưu trữ tệp',
+    authentication: 'Xác thực',
+    apiKeys: 'API key',
+    database: 'Cơ sở dữ liệu',
+    plugins: 'Plugin',
+  },
   ai: {
     title: 'AI',
-    agents: 'Agent',
+    agents: 'Tổng quan',
     models: 'Dịch vụ mô hình',
-    runtimes: 'Runner',
+    runtimes: 'Nơi chạy',
     skills: 'Skill',
     usage: 'Mức sử dụng',
     chat: {

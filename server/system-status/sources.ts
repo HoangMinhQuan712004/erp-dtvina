@@ -8,16 +8,33 @@ import { channelsOf } from '../approval/notify.js';
 import {
   aiFinding,
   backupFinding,
+  cpuFinding,
+  CPU_WINDOW_MS,
+  databaseFinding,
   diskFinding,
   emailFinding,
   EMAIL_WINDOW_MS,
+  ERRORS_DOWN_WINDOW_MS,
+  ERRORS_WINDOW_MS,
+  errorsFinding,
   jobsFinding,
   JOB_FAILURE_WINDOW_MS,
+  ramFinding,
+  RAM_WINDOW_MS,
   storageFinding,
+  uptimeFinding,
+  UPTIME_SLOW_WINDOW_MS,
   type CheckKey,
   type Finding,
   type JobsFacts,
 } from './checks.js';
+import type { ErrorCounter } from './error-counter.js';
+import {
+  kumaConfigured,
+  type DatabaseFacts,
+  type KumaConfig,
+} from './metrics.js';
+import { SLOT_MS, slotOf, type SeriesKey } from './series.js';
 
 /** Reads the facts of each check from the running application. Everything here only reads, except the storage probe. */
 
@@ -34,6 +51,22 @@ export interface ProbeDisk {
   delete(key: string): Promise<unknown>;
 }
 
+/** What the rows of bản 2 read: the numbers of the machine, the rows the five minute job wrote, and the error counter. */
+export interface MetricDependencies {
+  /** The numbers of one series in [since, now], oldest first. */
+  readonly recent: (
+    series: SeriesKey,
+    since: number,
+    now: number,
+  ) => Promise<number[]>;
+  readonly memory: () => Promise<number | undefined>;
+  readonly cpu: () => Promise<number | undefined>;
+  readonly database: () => Promise<DatabaseFacts>;
+  readonly errors: ErrorCounter;
+  /** The `uptimeKuma` configuration section. */
+  readonly kuma: () => KumaConfig | undefined;
+}
+
 export interface SourceDependencies {
   readonly connection: () => DatabaseConnection;
   /** The `notification` and `mailers` configuration sections. */
@@ -46,6 +79,8 @@ export interface SourceDependencies {
   readonly disk: () => ProbeDisk;
   /** The application's storage directory. */
   readonly storagePath: () => string;
+  /** Absent in the tests of the older checks; the rows of bản 2 then cannot answer. */
+  readonly metrics?: MetricDependencies;
   readonly now?: () => Date;
 }
 
@@ -62,6 +97,8 @@ const truthy = (value: unknown): boolean =>
   value === true || value === 1 || value === '1' || value === 't';
 
 type Section = Readonly<Record<string, unknown>> | undefined;
+const fieldOf = (value: unknown, key: string): unknown =>
+  (value as Section)?.[key];
 
 /** Whether an email channel exists and the mail service it names is filled in. */
 export function emailConfigured(
@@ -71,35 +108,39 @@ export function emailConfigured(
   const config = notification as Parameters<typeof channelsOf>[0];
   const name = channelsOf(config).email;
   if (!name) return false;
-  const channel = config?.channels?.[name] as Section;
+  const channel = config?.channels?.[name];
   const type = channel?.type ?? channel?.provider;
   // The old inline channels carry their own server settings.
   if (type !== 'email') return true;
   const services = mailers as Section;
-  const mailer = channel?.mailer ?? services?.default;
+  const mailer = fieldOf(channel, 'mailer') ?? services?.default;
   if (typeof mailer !== 'string') return false;
   const service = services?.[mailer] as Section;
   return Boolean(service?.provider ?? service?.host ?? service?.apiKey);
 }
 
-export function createChecks(
-  deps: SourceDependencies,
-): Record<CheckKey, Check> {
+/** Counts that look back a stretch of time: shared by the checks (24 hours) and the five minute job (one slot). */
+export function createReaders(deps: SourceDependencies) {
   const now = () => deps.now?.() ?? new Date();
 
-  async function countDeliveries(status: string): Promise<number> {
+  async function countDeliveries(
+    status: string,
+    windowMs = EMAIL_WINDOW_MS,
+  ): Promise<number> {
     const row = await deps
       .connection()
       .query.selectFrom(DELIVERIES)
       .select((eb) => [eb.fn.countAll().as('count')])
       .where('channelType', 'in', EMAIL_TYPES)
       .where('status', '=', status)
-      .where('createdAt', '>=', new Date(now().getTime() - EMAIL_WINDOW_MS))
+      .where('createdAt', '>=', new Date(now().getTime() - windowMs))
       .executeTakeFirst<{ count: unknown }>();
     return Number(row?.count ?? 0);
   }
 
-  async function jobsFacts(): Promise<JobsFacts> {
+  async function jobsFacts(
+    windowMs = JOB_FAILURE_WINDOW_MS,
+  ): Promise<JobsFacts> {
     const jobs = deps.jobs() as
       | {
           default?: string;
@@ -116,7 +157,7 @@ export function createChecks(
         ? { mode: 'unknown' }
         : { mode: 'inProcess' };
     }
-    const since = now().getTime() - JOB_FAILURE_WINDOW_MS;
+    const since = now().getTime() - windowMs;
     const processes = new Set<string>();
     let idle = false;
     let failed = 0;
@@ -145,6 +186,19 @@ export function createChecks(
       if (status.queues.length && !workers) idle = true;
     }
     return { mode: 'redis', idle, processes: processes.size, failed };
+  }
+
+  return { now, countDeliveries, jobsFacts };
+}
+
+export function createChecks(
+  deps: SourceDependencies,
+): Record<CheckKey, Check> {
+  const { now, countDeliveries, jobsFacts } = createReaders(deps);
+
+  function metrics() {
+    if (!deps.metrics) throw new Error('metrics are not wired');
+    return deps.metrics;
   }
 
   return {
@@ -213,6 +267,72 @@ export function createChecks(
       return diskFinding({
         freeBytes: stats.bavail * stats.bsize,
         totalBytes: stats.blocks * stats.bsize,
+      });
+    },
+
+    async ram() {
+      const { memory, recent } = metrics();
+      const percent = await memory();
+      if (percent === undefined) throw new Error('no memory reading');
+      const at = now().getTime();
+      return ramFinding(percent, await recent('ram', at - RAM_WINDOW_MS, at));
+    },
+
+    async cpu() {
+      const { cpu, recent } = metrics();
+      const percent = await cpu();
+      if (percent === undefined) throw new Error('no processor reading');
+      const at = now().getTime();
+      return cpuFinding(percent, await recent('cpu', at - CPU_WINDOW_MS, at));
+    },
+
+    async database() {
+      const { database } = metrics();
+      try {
+        const facts = await database();
+        return databaseFinding({
+          reachable: true,
+          sizeMb: facts.sizeMb,
+          ...(facts.connectionsPercent !== undefined
+            ? { connectionsPercent: facts.connectionsPercent }
+            : {}),
+        });
+      } catch {
+        return databaseFinding({ reachable: false });
+      }
+    },
+
+    async errors() {
+      const { errors, recent } = metrics();
+      const at = now().getTime();
+      const [last, merged, partial] = await Promise.all([
+        errors.count(at - ERRORS_DOWN_WINDOW_MS, at + 1),
+        recent('errors', at - ERRORS_WINDOW_MS, at),
+        errors.count(slotOf(at), at + 1),
+      ]);
+      return errorsFinding({
+        recent: last,
+        // The slot just ended may not be written yet: what was counted in the last ten minutes is part of the day.
+        day: Math.max(merged.reduce((sum, v) => sum + v, 0) + partial, last),
+      });
+    },
+
+    async uptime() {
+      const { kuma, recent } = metrics();
+      const configured = kumaConfigured(kuma());
+      if (!configured) return uptimeFinding({ configured, recentMs: [] });
+      const at = now().getTime();
+      const since = at - UPTIME_SLOW_WINDOW_MS;
+      const [up, ms] = await Promise.all([
+        // The latest reading must be recent: two missed slots mean Kuma itself could not be read.
+        recent('uptime', at - 3 * SLOT_MS, at),
+        recent('uptimeMs', since, at),
+      ]);
+      const last = up.at(-1);
+      return uptimeFinding({
+        configured,
+        ...(last !== undefined ? { up: last > 0 } : {}),
+        recentMs: ms,
       });
     },
   };

@@ -16,6 +16,18 @@ import {
   type Finding,
   type Level,
 } from './checks.js';
+import type { SampleStore } from './samples.js';
+import {
+  MAX_POINTS,
+  RANGES,
+  SERIES_KEYS,
+  SLOT_MS,
+  episodesOf,
+  type Episode,
+  type Point,
+  type RangeKey,
+  type SeriesKey,
+} from './series.js';
 import type { Check } from './sources.js';
 
 /**
@@ -39,6 +51,8 @@ export const DOWN_RUNS_TO_ALERT = 2;
 
 export interface CheckResult extends Finding {
   readonly key: CheckKey;
+  /** When the check last changed to this level, as far as the ten minute job has seen: only for a check not good. */
+  readonly since?: string;
 }
 
 export interface SystemStatus {
@@ -49,6 +63,23 @@ export interface SystemStatus {
   /** Broken first. */
   readonly checks: readonly CheckResult[];
 }
+
+export interface SeriesResult {
+  readonly range: RangeKey;
+  readonly from: string;
+  readonly to: string;
+  /** The length of one point, in milliseconds. */
+  readonly stepMs: number;
+  /** When the first number was taken, ISO, or null when none is yet: before it the chart has no data to show. */
+  readonly firstAt: string | null;
+  /** Per series, `[start of the stretch in epoch milliseconds, number]`, at most 200 each, gaps left out. */
+  readonly series: Record<SeriesKey, Point[]>;
+  /** Per series, the stretches that were not good. */
+  readonly episodes: Record<SeriesKey, Episode[]>;
+}
+
+/** The numbers of a range are the same for everyone for this long, so a page that is reopened or a second viewer is free. */
+export const SERIES_CACHE_MS = 20_000;
 
 export type AlertEvent = 'down' | 'recovered';
 
@@ -98,6 +129,8 @@ export interface SystemStatusDependencies {
    * exactly when the change is kept.
    */
   readonly announce: (tx: DatabaseConnection, alert: Alert) => Promise<void>;
+  /** The rows of the chart; without it `series` answers empty rows. */
+  readonly samples?: SampleStore;
   readonly logger?: { warn(bindings: object, message: string): void };
   readonly now?: () => Date;
   readonly timeoutMs?: number;
@@ -124,6 +157,10 @@ function failedFinding(key: CheckKey): Finding {
 export class SystemStatusService {
   private cached?: { at: number; value: SystemStatus };
   private running?: Promise<SystemStatus>;
+  private readonly seriesCached = new Map<
+    RangeKey,
+    { at: number; value: Promise<SeriesResult> }
+  >();
 
   constructor(private readonly deps: SystemStatusDependencies) {}
 
@@ -156,9 +193,34 @@ export class SystemStatusService {
     }
   }
 
+  /** When each check that is not good last changed level, from the rows the ten minute job keeps. */
+  private async sinceOf(
+    checks: readonly CheckResult[],
+  ): Promise<Map<CheckKey, string>> {
+    const since = new Map<CheckKey, string>();
+    if (checks.every((check) => check.level === 'ok')) return since;
+    try {
+      const rows = await this.deps.database
+        .connection()
+        .query.selectFrom(STATE_TABLE)
+        .select(['checkKey', 'level', 'levelChangedAt'])
+        .execute<{ checkKey: string; level: Level; levelChangedAt: unknown }>();
+      for (const check of checks) {
+        const row = rows.find((r) => r.checkKey === check.key);
+        if (check.level !== 'ok' && row?.level === check.level)
+          since.set(check.key, asDate(row.levelChangedAt).toISOString());
+      }
+    } catch {
+      // The line then says it is not good without saying since when.
+    }
+    return since;
+  }
+
   private async runAll(): Promise<SystemStatus> {
-    const results = await Promise.all(
-      CHECK_KEYS.map((key) => this.runOne(key)),
+    const found = await Promise.all(CHECK_KEYS.map((key) => this.runOne(key)));
+    const since = await this.sinceOf(found);
+    const results = found.map((check) =>
+      since.has(check.key) ? { ...check, since: since.get(check.key)! } : check,
     );
     const value: SystemStatus = {
       ...summarize(results),
@@ -178,6 +240,42 @@ export class SystemStatusService {
       this.running = undefined;
     });
     return this.running;
+  }
+
+  /** The rows of the chart for a range, merged into at most {@link MAX_POINTS} points each. */
+  series(range: RangeKey): Promise<SeriesResult> {
+    const now = this.now().getTime();
+    const cached = this.seriesCached.get(range);
+    if (cached && now - cached.at < SERIES_CACHE_MS) return cached.value;
+    const { ms, stepMs } = RANGES[range];
+    const value = (async (): Promise<SeriesResult> => {
+      const points = this.deps.samples
+        ? await this.deps.samples.points(now - ms, now, stepMs)
+        : (Object.fromEntries(
+            SERIES_KEYS.map((key) => [key, [] as Point[]]),
+          ) as Record<SeriesKey, Point[]>);
+      const first = await this.deps.samples?.firstAt();
+      const series = {} as Record<SeriesKey, Point[]>;
+      const episodes = {} as Record<SeriesKey, Episode[]>;
+      for (const key of SERIES_KEYS) {
+        series[key] = points[key].slice(-MAX_POINTS);
+        episodes[key] = episodesOf(key, series[key], stepMs);
+      }
+      return {
+        range,
+        from: new Date(now - ms).toISOString(),
+        to: new Date(now).toISOString(),
+        stepMs,
+        firstAt:
+          first === undefined ? null : new Date(first - SLOT_MS).toISOString(),
+        series,
+        episodes,
+      };
+    })();
+    this.seriesCached.set(range, { at: now, value });
+    // A failed read is not remembered.
+    value.catch(() => this.seriesCached.delete(range));
+    return value;
   }
 
   /** One run of the ten minute job. Answers what it announced. */

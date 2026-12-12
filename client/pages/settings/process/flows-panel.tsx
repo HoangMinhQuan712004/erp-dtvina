@@ -1,14 +1,7 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  ArrowDown,
-  ArrowUp,
-  EllipsisVertical,
-  GitBranch,
-  Pencil,
-  Trash2,
-} from 'lucide-react';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { BookCheck, EllipsisVertical, Plus } from 'lucide-react';
+import { Fragment, useEffect, useState, type ReactElement } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { refusalOf } from '#components/approval/model';
@@ -22,126 +15,197 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '#components/ui/dropdown-menu';
-import { Skeleton } from '#components/ui/skeleton';
-import { Switch } from '#components/ui/switch';
-import { useListData } from '#hooks/use-list-data';
 import { cn } from '#lib/utils';
 import {
   isPendingSubmission,
   PENDING_SUBMISSION_MESSAGE,
-  useSubmissions,
 } from '#hooks/use-submissions';
 
-import { ConfirmAction, SettingsError } from '../shared.js';
+import { ConfirmAction } from '../shared.js';
 import { useProcessCan } from './data.js';
+import { useIsMobile } from '#hooks/use-mobile';
+import { useRoleCatalog } from '../user-admin/hooks.js';
+import {
+  APPROVER_VISUAL,
+  approverShort,
+  approverWho,
+  pickOf,
+} from './approver-model.js';
+import { useFlowPatch } from './flow-patch.js';
 import {
   conditionsSentence,
-  groupSentence,
   move,
+  removeAt,
+  sourceSentence,
+  toDefinition,
   type FlowField,
   type FlowListItem,
   type FlowNames,
 } from './flow-model.js';
 
-const NAMES: FlowNames = {
-  user: () => undefined,
-  unit: () => undefined,
-  role: (key) => key,
-};
+/** The icon and tone of a step: the kind of its first approver. */
+function stepVisual(level: FlowListItem['definition']['levels'][number]) {
+  const source = level.groups[0]?.sources[0];
+  return APPROVER_VISUAL[source ? pickOf(source) : 'other'];
+}
 
 /**
- * "Ai duyệt" of one document type (docs/design/lam-lai-chung-tu.md, mục 2): its flows in the order they are tried, the
- * default flow always last, each with its steps in words. Order changes with Lên and Xuống in the row's menu, so a touch
- * screen needs no drag. It was the tab Luồng duyệt until 2026-12-12.
+ * The flows of one document type as rows (docs/design/lam-lai-5-module.md, "Quy trình duyệt"): "Mọi chứng từ" (the default
+ * flow, always last) and one row per conditional flow, each a chain "Người lập gửi → bước → … → Ghi sổ" with a + between
+ * the cells. A step opens its Sửa / Xoá menu, a + adds a step right there, and "Thêm trường hợp" makes a new row. Order
+ * changes (Lên, Xuống), turning a case off, the full editor and deleting a case sit in the row's menu, so a touch screen
+ * needs no drag. A type with no flow yet shows the default row with only its +.
  */
 export function FlowsPanel({
   typeKey,
-  onChanged,
-  actions,
+  endLabel,
+  flows,
+  fields,
+  reload,
 }: {
   readonly typeKey: string;
-  /** Called after a flow was turned on or off, reordered, created or deleted. */
-  readonly onChanged?: () => void;
-  /** Buttons for the block's header, so the page's own "Thêm bước duyệt" sits with the list. */
-  readonly actions?: (state: {
-    readonly flows: readonly FlowListItem[];
-  }) => ReactNode;
+  /** What the chain ends in: "Ghi sổ" for accounting documents, "Đã duyệt" for the others. */
+  readonly endLabel: string;
+  readonly flows: readonly FlowListItem[];
+  readonly fields: readonly FlowField[];
+  readonly reload: () => void;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
   const navigate = useNavigate();
   const canEdit = useProcessCan('approvalFlows');
-  const type = { type: typeKey };
-  const flows = useListData<{ data: readonly FlowListItem[] }>(
-    `approvals/flows?type=${encodeURIComponent(typeKey)}`,
-    { keepPreviousData: true },
+  const patch = useFlowPatch();
+  const mobile = useIsMobile();
+  const roleCatalog = useRoleCatalog();
+  // Names of the catalog records the conditions name (a supplier), read once by id.
+  const [catalogNames, setCatalogNames] = useState<Record<string, string>>({});
+  const wanted = new Map<string, Set<string>>();
+  for (const flow of flows)
+    for (const condition of [
+      ...flow.definition.conditions,
+      ...flow.definition.levels.flatMap((level) => level.conditions),
+    ]) {
+      const kind = fields.find((item) => item.name === condition.field)?.kind;
+      if (kind !== 'catalog') continue;
+      for (const id of Array.isArray(condition.value)
+        ? condition.value
+        : [condition.value])
+        if (typeof id === 'string' && id && !catalogNames[id])
+          wanted.set(
+            condition.field,
+            (wanted.get(condition.field) ?? new Set()).add(id),
+          );
+    }
+  const wantedKey = JSON.stringify(
+    [...wanted].map(([field, ids]) => [field, [...ids]]),
   );
-  const fields = useListData<{ data: readonly FlowField[] }>(
-    `approvals/types/${encodeURIComponent(typeKey)}/fields`,
-  );
+  useEffect(() => {
+    const groups = JSON.parse(wantedKey) as [string, string[]][];
+    for (const [field, ids] of groups)
+      void api
+        .request<{ data: { id: string; name: string }[] }>({
+          path: `documents/${encodeURIComponent(typeKey)}/options/${encodeURIComponent(field)}?ids=${encodeURIComponent(ids.join(','))}`,
+        })
+        .then((reply) =>
+          setCatalogNames((old) => ({
+            ...old,
+            ...Object.fromEntries(reply.data.map((row) => [row.id, row.name])),
+          })),
+        )
+        .catch(() => undefined);
+  }, [api, typeKey, wantedKey]);
+  const names: FlowNames = {
+    user: () => undefined,
+    unit: () => undefined,
+    role: (key) => roleCatalog.title(key),
+    catalog: (id) => catalogNames[id],
+  };
+  /** A few words for a step chip: the machine's short name for its approver, or the name the person gave the step. */
+  const chipLabel = (
+    level: FlowListItem['definition']['levels'][number],
+  ): string => {
+    const source = level.groups[0]?.sources[0];
+    if (!source) return level.title;
+    const pick = pickOf(source);
+    if (pick === 'user' || pick === 'other') return level.title;
+    const short = approverShort(source, fields, t, names);
+    const sentence = (text: string) =>
+      text.charAt(0).toLocaleUpperCase() + text.slice(1);
+    const automatic = new Set([
+      short,
+      sentence(approverWho(source, fields, t, names)),
+      sentence(sourceSentence(source, fields, t, names)),
+      pick in APPROVER_VISUAL ? t(`quyTrinh5.approver.${pick}`) : '',
+    ]);
+    return automatic.has(level.title) ||
+      /^(Bước|Step|步骤) \d+$/.test(level.title)
+      ? short
+      : level.title;
+  };
   const [busy, setBusy] = useState<string | null>(null);
-  // Turning a flow on or off writes a new flow version: one operation key per click, reused by its retries (submission.md).
-  // One controller per flow and version: once the flow has a new version, the earlier switch's outcome is known.
-  const submissions = useSubmissions();
   const [deleting, setDeleting] = useState<FlowListItem | null>(null);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const items = flows.data?.data ?? [];
-  const ordered = [
-    ...items.filter((flow) => !flow.isDefault),
-    ...items.filter((flow) => flow.isDefault),
+  const [removing, setRemoving] = useState<{
+    readonly flow: FlowListItem;
+    readonly index: number;
+  } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const others = flows.filter((flow) => !flow.isDefault);
+  // "Mọi chứng từ" first, the cases under it in the order they are tried.
+  const rows: readonly (FlowListItem | null)[] = [
+    flows.find((flow) => flow.isDefault) ?? null,
+    ...others,
   ];
-  const others = ordered.filter((flow) => !flow.isDefault);
-  const hasDefault = items.some((flow) => flow.isDefault);
-  const typeQuery = `?type=${encodeURIComponent(typeKey)}`;
 
   async function run(
     key: string,
     request: () => Promise<unknown>,
     done: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     setBusy(key);
+    setError(null);
     try {
       await request();
       toaster.show({ type: 'success', title: t(done) });
-      flows.reload();
-      onChanged?.();
-    } catch (error) {
-      toaster.show({
-        type: 'error',
-        title: t(
-          isPendingSubmission(error)
-            ? PENDING_SUBMISSION_MESSAGE
-            : (refusalOf(error).key ?? 'process.admin.flows.failed'),
-        ),
-      });
-      flows.reload();
+      reload();
+      return true;
+    } catch (failure) {
+      const message = t(
+        isPendingSubmission(failure)
+          ? PENDING_SUBMISSION_MESSAGE
+          : (refusalOf(failure).key ?? 'process.admin.flows.failed'),
+      );
+      setError(message);
+      toaster.show({ type: 'error', title: message });
+      reload();
+      return false;
     } finally {
       setBusy(null);
     }
   }
 
-  function toggle(flow: FlowListItem, active: boolean): Promise<unknown> {
-    const json = { active, expectedVersion: flow.version };
-    return submissions.run(flow.id, String(flow.version), json, (key, signal) =>
-      api.request({
-        path: `approvals/flows/${encodeURIComponent(flow.id)}`,
-        method: 'PATCH',
-        json,
-        headers: { 'Idempotency-Key': key },
-        signal,
-      }),
+  function moveStep(flow: FlowListItem, index: number, by: -1 | 1): void {
+    void run(
+      `step:${flow.id}:${index}`,
+      () =>
+        patch(flow, {
+          title: flow.title,
+          definition: {
+            ...flow.definition,
+            levels: move(flow.definition.levels, index, by),
+          },
+        }),
+      'quyTrinh5.step.updated',
     );
   }
 
   function reorder(index: number, by: -1 | 1): void {
-    if (!type) return;
     const ids = move(others, index, by).map((flow) => flow.id);
     void run(
       `order:${index}`,
       () =>
         api.request({
-          path: `approvals/types/${encodeURIComponent(type.type)}/flowOrder`,
+          path: `approvals/types/${encodeURIComponent(typeKey)}/flowOrder`,
           method: 'PUT',
           json: { ids },
         }),
@@ -149,252 +213,382 @@ export function FlowsPanel({
     );
   }
 
+  const stepButtonClass =
+    'flex min-h-9 min-w-0 items-center gap-2 rounded-md border bg-card px-2.5 py-1 text-left text-sm font-medium pointer-coarse:min-h-11';
+  /** The faint last cell of every chain: what the document becomes once the last step has approved. */
+  const endCell = (
+    <span className='flex min-h-9 items-center gap-2 rounded-md border border-dashed px-2.5 py-1 text-sm text-muted-foreground pointer-coarse:min-h-11'>
+      <IconTile icon={BookCheck} tone='green' size={24} />
+      {endLabel}
+    </span>
+  );
+  const line = <span aria-hidden className='h-px w-3 shrink-0 bg-border' />;
+
+  /** The chip of one step: its icon and a few words; the whole sentence and its condition are its tooltip. */
+  const stepChip = (
+    flow: FlowListItem | null,
+    level: FlowListItem['definition']['levels'][number],
+    index: number,
+    wide: boolean,
+  ): ReactElement => {
+    const visual = stepVisual(level);
+    const full = [
+      level.title,
+      level.conditions.length
+        ? t('chungTu.process.onlyWhen', {
+            when: conditionsSentence(
+              level.conditions,
+              fields,
+              t,
+              names,
+              i18n.language,
+              '',
+            ),
+          })
+        : '',
+    ]
+      .filter(Boolean)
+      .join(': ');
+    const body = (
+      <>
+        <IconTile icon={visual.icon} tone={visual.tone} size={24} />
+        <span className='min-w-0 break-words'>{chipLabel(level)}</span>
+      </>
+    );
+    if (!(canEdit && flow))
+      return (
+        <span
+          title={full}
+          className={cn(stepButtonClass, wide ? 'w-full' : 'max-w-80')}
+        >
+          {body}
+        </span>
+      );
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <button
+              type='button'
+              title={full}
+              className={cn(
+                stepButtonClass,
+                wide ? 'w-full' : 'max-w-80',
+                'cursor-pointer hover:bg-hover focus-visible:outline-2 focus-visible:outline-ring',
+              )}
+            />
+          }
+        >
+          {body}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align='start'>
+          <DropdownMenuItem
+            onClick={() =>
+              void navigate({
+                pathname: `steps/${encodeURIComponent(flow.id)}/${index}`,
+              })
+            }
+          >
+            {t('quyTrinh5.chain.edit')}
+          </DropdownMenuItem>
+          {index > 0 ? (
+            <DropdownMenuItem onClick={() => void moveStep(flow, index, -1)}>
+              {t('quyTrinh5.chain.moveUp')}
+            </DropdownMenuItem>
+          ) : null}
+          {index < flow.definition.levels.length - 1 ? (
+            <DropdownMenuItem onClick={() => void moveStep(flow, index, 1)}>
+              {t('quyTrinh5.chain.moveDown')}
+            </DropdownMenuItem>
+          ) : null}
+          {[
+            ['insertBefore', index],
+            ['insertAfter', index + 1],
+          ].map(([key, at]) => (
+            <DropdownMenuItem
+              key={key}
+              onClick={() =>
+                void navigate({
+                  pathname: 'steps/new',
+                  search: `?flow=${encodeURIComponent(flow.id)}&at=${at}`,
+                })
+              }
+            >
+              {t(`quyTrinh5.chain.${key}`)}
+            </DropdownMenuItem>
+          ))}
+          <DropdownMenuItem
+            variant='destructive'
+            onClick={() => {
+              setError(null);
+              setRemoving({ flow, index });
+            }}
+          >
+            {t('quyTrinh5.chain.remove')}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  };
+
+  const rowMenu = (flow: FlowListItem, label: string, position: number) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant='ghost'
+            size='icon'
+            className='pointer-coarse:size-11'
+            aria-label={t('process.admin.flows.menu', { title: label })}
+          />
+        }
+      >
+        <EllipsisVertical aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end'>
+        <DropdownMenuItem
+          onClick={() =>
+            void navigate({ pathname: `cases/${encodeURIComponent(flow.id)}` })
+          }
+        >
+          {t(canEdit ? 'quyTrinh5.chain.editCase' : 'process.admin.flows.view')}
+        </DropdownMenuItem>
+        {canEdit && !flow.isDefault ? (
+          <>
+            <DropdownMenuItem
+              disabled={position <= 0 || busy !== null}
+              onClick={() => reorder(position, -1)}
+            >
+              {t('process.admin.flows.up')}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={position >= others.length - 1 || busy !== null}
+              onClick={() => reorder(position, 1)}
+            >
+              {t('process.admin.flows.down')}
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={busy !== null}
+              onClick={() =>
+                void run(
+                  `active:${flow.id}`,
+                  () => patch(flow, { active: !flow.active }),
+                  flow.active
+                    ? 'process.admin.flows.deactivated'
+                    : 'process.admin.flows.activated',
+                )
+              }
+            >
+              {t(
+                flow.active
+                  ? 'quyTrinh5.chain.pause'
+                  : 'quyTrinh5.chain.resume',
+              )}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant='destructive'
+              onClick={() => {
+                setError(null);
+                setDeleting(flow);
+              }}
+            >
+              {t('process.admin.flows.delete')}
+            </DropdownMenuItem>
+          </>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
   return (
     <div className='grid gap-3'>
-      {actions ? actions({ flows: ordered }) : null}
-      {flows.error && !flows.data ? (
-        <SettingsError error={flows.error} retry={flows.reload} />
-      ) : !flows.data ? (
-        <div className='grid gap-2' aria-busy='true'>
-          <Skeleton className='h-20 w-full' />
-          <Skeleton className='h-20 w-full' />
-        </div>
-      ) : ordered.length === 0 ? null : (
-        <ol
-          className='grid gap-2'
-          aria-label={t('process.admin.flows.listLabel')}
-        >
-          {ordered.map((flow, index) => {
-            const position = others.indexOf(flow);
-            return (
-              <li
-                key={flow.id}
+      <ol className='grid'>
+        {rows.map((flow, rowIndex) => {
+          const levels = flow?.definition.levels ?? [];
+          const flowParam = flow?.id ?? 'default';
+          const position = flow ? others.indexOf(flow) : -1;
+          const label = flow
+            ? flow.isDefault
+              ? t('quyTrinh5.chain.everyDocument')
+              : conditionsSentence(
+                  flow.definition.conditions,
+                  fields,
+                  t,
+                  names,
+                  i18n.language,
+                  t('process.admin.flow.condition.always'),
+                )
+            : t('quyTrinh5.chain.everyDocument');
+          const addLink = (
+            at: number,
+            text?: string,
+            small?: boolean,
+            quiet?: boolean,
+          ) =>
+            canEdit ? (
+              <Button
+                variant={quiet ? 'ghost' : 'outline'}
+                size={text ? 'sm' : 'icon-sm'}
+                nativeButton={false}
                 className={cn(
-                  'grid gap-3 rounded-lg border bg-card p-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center',
-                  !flow.active && 'opacity-75',
+                  'shrink-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+                  small && 'size-6 rounded-full bg-background',
                 )}
-              >
-                <span className='flex items-center gap-3 sm:contents'>
-                  <IconTile
-                    icon={GitBranch}
-                    tone={flow.isDefault ? 'slate' : 'violet'}
-                    size={32}
+                aria-label={t('quyTrinh5.chain.addHere')}
+                title={t('quyTrinh5.chain.addHere')}
+                render={
+                  <Link
+                    to={{
+                      pathname: 'steps/new',
+                      search: `?flow=${encodeURIComponent(flowParam)}&at=${at}`,
+                    }}
                   />
-                  <span className='sr-only'>
-                    {t('process.admin.flows.position', {
-                      index: index + 1,
-                    })}
+                }
+              >
+                <Plus aria-hidden />
+                {text}
+              </Button>
+            ) : null;
+          return (
+            <li
+              // The default flow may not exist yet; its row then has no id.
+              key={flow?.id ?? 'default'}
+              className={cn(
+                'grid gap-x-4 gap-y-2 pb-3',
+                rowIndex > 0 ? 'border-t pt-3' : 'pt-0',
+                flow && !flow.active && 'opacity-70',
+              )}
+            >
+              <div className='flex min-w-0 items-center gap-2'>
+                <div className='flex min-w-0 flex-1 flex-wrap items-center gap-2'>
+                  <span className='min-w-0 text-sm font-semibold break-words'>
+                    {label}
                   </span>
-                </span>
-                <div className='grid min-w-0 gap-1'>
-                  <div className='flex min-w-0 flex-wrap items-center gap-2'>
-                    <Link
-                      to={{
-                        pathname: `../../flows/${encodeURIComponent(flow.id)}`,
-                        search: typeQuery,
-                      }}
-                      relative='path'
-                      className='min-w-0 text-sm font-semibold break-words hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center'
-                    >
-                      {flow.title}
-                    </Link>
-                    {flow.isDefault ? (
-                      <StatusBadge tone='info' size='sm'>
-                        {t('process.admin.flows.default')}
-                      </StatusBadge>
-                    ) : null}
-                    <StatusBadge
-                      tone={flow.active ? 'success' : 'neutral'}
-                      size='sm'
-                    >
-                      {t(
-                        flow.active
-                          ? 'process.admin.flows.active'
-                          : 'process.admin.flows.inactive',
-                      )}
+                  {flow && !flow.active ? (
+                    <StatusBadge tone='neutral' size='sm'>
+                      {t('quyTrinh5.chain.off')}
                     </StatusBadge>
-                  </div>
-                  <p className='text-sm break-words text-muted-foreground'>
-                    {flow.isDefault
-                      ? t('process.admin.flows.defaultWhen')
-                      : conditionsSentence(
-                          flow.definition.conditions,
-                          fields.data?.data ?? [],
-                          t,
-                          NAMES,
-                          i18n.language,
-                          t('process.admin.flow.condition.always'),
-                        )}
-                  </p>
-                  {flow.definition.levels.length ? (
-                    <ol className='grid gap-1 text-sm'>
-                      {flow.definition.levels.map((level, levelIndex) => (
-                        <li key={level.key} className='break-words'>
-                          <span className='font-medium'>
-                            {t('chungTu.process.stepN', {
-                              index: levelIndex + 1,
-                              title: level.title,
-                            })}
-                          </span>
-                          {': '}
-                          {level.groups
-                            .map((group) =>
-                              groupSentence(
-                                group,
-                                fields.data?.data ?? [],
-                                t,
-                                NAMES,
-                              ),
-                            )
-                            .join(' ')}
-                          {level.conditions.length
-                            ? ` (${t('chungTu.process.onlyWhen', {
-                                when: conditionsSentence(
-                                  level.conditions,
-                                  fields.data?.data ?? [],
-                                  t,
-                                  NAMES,
-                                  i18n.language,
-                                  '',
-                                ),
-                              })})`
-                            : ''}
+                  ) : null}
+                </div>
+                <div className='flex justify-end md:justify-self-end'>
+                  {flow ? rowMenu(flow, label, position) : null}
+                </div>
+              </div>
+              {mobile ? null : (
+                <ol
+                  className='flex min-w-0 flex-wrap items-center gap-y-2'
+                  aria-label={label}
+                >
+                  {levels.map((level, index) => (
+                    <Fragment key={level.key}>
+                      {index > 0 ? (
+                        // The gap between two steps: a line that shows a "+" under the pointer or the keyboard.
+                        <li className='group/gap relative flex w-6 items-center justify-center self-stretch'>
+                          <span aria-hidden className='h-px w-full bg-border' />
+                          {canEdit ? (
+                            <span className='absolute inset-0 flex items-center justify-center opacity-0 group-focus-within/gap:opacity-100 group-hover/gap:opacity-100 pointer-coarse:opacity-0'>
+                              {addLink(index, undefined, true)}
+                            </span>
+                          ) : null}
                         </li>
-                      ))}
-                    </ol>
-                  ) : null}
-                  <p className='flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground'>
-                    <span>
-                      {flow.levelCount
-                        ? t('process.admin.flows.levels', {
-                            count: flow.levelCount,
-                          })
-                        : t('process.admin.flows.noLevels')}
-                    </span>
-                    <span>
-                      {t('process.admin.flows.version', {
-                        version: flow.version,
-                      })}
-                    </span>
-                  </p>
-                </div>
-                <div className='flex items-center justify-end gap-2'>
-                  {canEdit && !flow.isDefault ? (
-                    <label className='flex min-h-11 items-center gap-2 text-sm md:pointer-fine:min-h-9'>
-                      <Switch
-                        checked={flow.active}
-                        disabled={busy !== null}
-                        aria-label={t('process.admin.flows.activeToggle', {
-                          title: flow.title,
-                        })}
-                        onCheckedChange={(checked) =>
-                          void run(
-                            `active:${flow.id}`,
-                            () => toggle(flow, checked),
-                            checked
-                              ? 'process.admin.flows.activated'
-                              : 'process.admin.flows.deactivated',
-                          )
-                        }
-                      />
-                      <span className='max-sm:sr-only'>
-                        {t('process.admin.flows.inUse')}
-                      </span>
-                    </label>
-                  ) : null}
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      render={
-                        <Button
-                          variant='ghost'
-                          size='icon'
-                          className='pointer-coarse:size-11'
-                          aria-label={t('process.admin.flows.menu', {
-                            title: flow.title,
-                          })}
-                        />
-                      }
-                    >
-                      <EllipsisVertical aria-hidden />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align='end'>
-                      <DropdownMenuItem
-                        onClick={() =>
-                          void navigate(
-                            {
-                              pathname: `../../flows/${encodeURIComponent(flow.id)}`,
-                              search: typeQuery,
-                            },
-                            { relative: 'path' },
-                          )
-                        }
-                      >
-                        <Pencil aria-hidden />
-                        {t(
-                          canEdit
-                            ? 'process.admin.flows.edit'
-                            : 'process.admin.flows.view',
-                        )}
-                      </DropdownMenuItem>
-                      {canEdit && !flow.isDefault ? (
-                        <>
-                          <DropdownMenuItem
-                            disabled={position <= 0 || busy !== null}
-                            onClick={() => reorder(position, -1)}
-                          >
-                            <ArrowUp aria-hidden />
-                            {t('process.admin.flows.up')}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            disabled={
-                              position >= others.length - 1 || busy !== null
-                            }
-                            onClick={() => reorder(position, 1)}
-                          >
-                            <ArrowDown aria-hidden />
-                            {t('process.admin.flows.down')}
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            variant='destructive'
-                            onClick={() => {
-                              setDeleteError(null);
-                              setDeleting(flow);
-                            }}
-                          >
-                            <Trash2 aria-hidden />
-                            {t('process.admin.flows.delete')}
-                          </DropdownMenuItem>
-                        </>
                       ) : null}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-      {canEdit && flows.data && ordered.length > 0 && !hasDefault ? (
+                      <li className='flex min-w-0 items-center'>
+                        {stepChip(flow, level, index, false)}
+                      </li>
+                    </Fragment>
+                  ))}
+                  {levels.length ? (
+                    <li aria-hidden className='flex items-center'>
+                      {line}
+                    </li>
+                  ) : null}
+                  <li className='flex items-center'>
+                    {addLink(levels.length)}
+                  </li>
+                  <li aria-hidden className='flex items-center'>
+                    {line}
+                  </li>
+                  <li className='flex items-center'>{endCell}</li>
+                </ol>
+              )}
+              {mobile ? (
+                <ol className='grid gap-2' aria-label={label}>
+                  {levels.map((level, index) => (
+                    <li
+                      key={level.key}
+                      className='grid grid-cols-[1.5rem_minmax(0,1fr)] items-center gap-2'
+                    >
+                      <span className='text-right text-sm text-muted-foreground tabular-nums'>
+                        {index + 1}
+                      </span>
+                      {stepChip(flow, level, index, true)}
+                    </li>
+                  ))}
+                  {canEdit ? (
+                    <li className='pl-8'>
+                      {addLink(
+                        levels.length,
+                        t('quyTrinh5.step.add'),
+                        false,
+                        true,
+                      )}
+                    </li>
+                  ) : null}
+                  <li className='pl-8'>{endCell}</li>
+                </ol>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+      {canEdit ? (
         <Button
           variant='outline'
           className='justify-self-start pointer-coarse:min-h-11'
-          disabled={busy !== null}
-          onClick={() =>
-            void run(
-              'default',
-              () =>
-                api.request({
-                  path: `approvals/types/${encodeURIComponent(type.type)}/defaultFlow`,
-                  method: 'POST',
-                }),
-              'process.admin.flows.defaultCreated',
-            )
-          }
+          nativeButton={false}
+          render={<Link to='cases/new' />}
         >
-          {t('process.admin.flows.createDefault')}
+          <Plus aria-hidden />
+          {t('quyTrinh5.chain.addCase')}
         </Button>
       ) : null}
+      {error && !deleting && !removing ? (
+        <p role='alert' className='text-sm text-destructive'>
+          {error}
+        </p>
+      ) : null}
+      <ConfirmAction
+        open={removing !== null}
+        title={t('quyTrinh5.chain.removeTitle', {
+          title: removing?.flow.definition.levels[removing.index]?.title ?? '',
+        })}
+        description={t('quyTrinh5.chain.removeHint')}
+        confirmLabel={t('quyTrinh5.chain.remove')}
+        destructive
+        busy={busy === 'remove'}
+        error={error}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() =>
+          void (async () => {
+            if (!removing) return;
+            const { flow, index } = removing;
+            const ok = await run(
+              'remove',
+              () =>
+                patch(flow, {
+                  title: flow.title,
+                  definition: toDefinition({
+                    conditions: flow.definition.conditions,
+                    levels: removeAt(flow.definition.levels, index),
+                  }),
+                }),
+              'quyTrinh5.step.removed',
+            );
+            if (ok) setRemoving(null);
+          })()
+        }
+      />
       <ConfirmAction
         open={deleting !== null}
         title={t('process.admin.flows.deleteTitle', {
@@ -404,30 +598,21 @@ export function FlowsPanel({
         confirmLabel={t('process.admin.flows.delete')}
         destructive
         busy={busy === 'delete'}
-        error={deleteError}
+        error={error}
         onCancel={() => setDeleting(null)}
         onConfirm={() =>
           void (async () => {
             if (!deleting) return;
-            setBusy('delete');
-            try {
-              await api.request({
-                path: `approvals/flows/${encodeURIComponent(deleting.id)}`,
-                method: 'DELETE',
-              });
-              toaster.show({
-                type: 'success',
-                title: t('process.admin.flows.deleted'),
-              });
-              setDeleting(null);
-              flows.reload();
-            } catch (error) {
-              setDeleteError(
-                t(refusalOf(error).key ?? 'process.admin.flows.failed'),
-              );
-            } finally {
-              setBusy(null);
-            }
+            const ok = await run(
+              'delete',
+              () =>
+                api.request({
+                  path: `approvals/flows/${encodeURIComponent(deleting.id)}`,
+                  method: 'DELETE',
+                }),
+              'process.admin.flows.deleted',
+            );
+            if (ok) setDeleting(null);
           })()
         }
       />

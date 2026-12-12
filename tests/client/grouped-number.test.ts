@@ -5,7 +5,7 @@ import {
   marksFor,
   parseTyped,
   showNumber,
-} from '../../client/pages/settings/process/grouped-number';
+} from '../../client/lib/grouped-number';
 import { recordSubtitle } from '../../client/pages/print/record-subtitle';
 
 const vi = marksFor('vi-VN');

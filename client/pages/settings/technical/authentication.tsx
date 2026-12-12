@@ -248,6 +248,7 @@ function MethodsTable({
       accessorFn: (m) => m.status,
       cell: ({ row }) => (
         <StatusBadge
+          dot={false}
           tone={row.original.status === 'enabled' ? 'success' : 'neutral'}
           size='sm'
         >
@@ -275,6 +276,7 @@ function MethodsTable({
             <span className='flex items-center justify-between gap-2'>
               <span className='font-semibold'>{words(row.original.title)}</span>
               <StatusBadge
+                dot={false}
                 tone={row.original.status === 'enabled' ? 'success' : 'neutral'}
                 size='sm'
               >
@@ -315,6 +317,7 @@ function MethodSheet({
       badge={
         method ? (
           <StatusBadge
+            dot={false}
             tone={method.status === 'enabled' ? 'success' : 'neutral'}
             size='sm'
           >

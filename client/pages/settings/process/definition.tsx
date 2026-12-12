@@ -1,16 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { LifecycleDescription } from '@nocobase/lifecycle';
-import {
-  ArrowLeft,
-  FileText,
-  GitBranch,
-  History,
-  ListChecks,
-  Plus,
-  SlidersHorizontal,
-  UserRoundCheck,
-  Zap,
-} from 'lucide-react';
+import { SlidersHorizontal } from 'lucide-react';
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import {
   Link,
@@ -19,139 +9,148 @@ import {
   useParams,
   useResolvedPath,
 } from 'react-router';
+import { usePageBreadcrumb, useToaster } from '@nocobase/app-client';
 
-import { documentTypeTone } from '#components/command-palette-model';
-import { IconTile } from '#components/icon-tile';
+import { refusalOf } from '#components/approval/model';
 import { LifecycleDiagram } from '#components/lifecycle-diagram';
 import { Button } from '#components/ui/button';
+import { Label } from '#components/ui/label';
 import { Skeleton } from '#components/ui/skeleton';
+import { Switch } from '#components/ui/switch';
 import { useListData } from '#hooks/use-list-data';
 
-import { SettingsError } from '../shared.js';
+import { ConfirmAction, SettingsError } from '../shared.js';
 import {
-  parameterValue,
   STATE_KIND,
   typePath,
   useProcessCan,
   useProcessType,
-  type ParameterVersion,
   type ProcessTypeDetail,
 } from './data.js';
 import { FlowsPanel } from './flows-panel.js';
+import { useFlowPatch } from './flow-patch.js';
+import type { FlowField, FlowListItem } from './flow-model.js';
 import { WorkSteps } from './work-steps.js';
 
-/** What the parameters dialog reads from the page under it. */
+/** What the drawers over a type's page read from it. */
 export interface DefinitionOutlet {
   readonly detail: ProcessTypeDetail;
+  /** The type's flows, in the order they are tried, the default last. */
+  readonly flows: readonly FlowListItem[];
   readonly reload: () => void;
   readonly closeTo: { readonly pathname: string; readonly search: string };
 }
 
 /**
- * The page of one document type in System settings › Quy trình, shown in the right column of the list of types
- * (docs/design/lam-lai-chung-tu.md, mục 2.1): who approves (the flows and their steps, "Thêm bước duyệt"), the diagram,
- * the parameters and their versions, what is waiting and the follow-up actions.
- *
- * Application change (2026-12-12): this was a drawer over the list of types and the tab Luồng duyệt held the flows; the
- * two are one screen now. Nothing is folded away. Under 768 px it is its own screen with a way back to the list.
+ * The page of one document type in System settings › Quy trình duyệt, the right column of the list of types
+ * (docs/design/lam-lai-5-module.md, "Quy trình duyệt"): the type's name with its "Cần duyệt" switch and its Tham số
+ * button, the flows as rows of steps, the state diagram, what is waiting and the follow-up actions. No block icons, no
+ * "Quy trình phiên bản 1" (the version is in the flow's history), no sentence under a heading. Under 768 px it is its own
+ * screen with a way back to the list.
  */
 export default function ProcessDefinitionPage(): ReactElement {
   const { t } = useTranslation();
   const { type = '' } = useParams();
   const navigate = useNavigate();
+  const toaster = useToaster();
   const self = useResolvedPath('.').pathname;
   const detail = useProcessType(type);
-  // A step saved in the drawer changes the flows block: a new key reads it again.
-  const [stamp, setStamp] = useState(0);
-  const reload = () => {
-    detail.reload();
-    setStamp((old) => old + 1);
-  };
-  const canParameters = useProcessCan('parameters');
+  const flowsData = useListData<{ data: readonly FlowListItem[] }>(
+    `approvals/flows?type=${encodeURIComponent(type)}`,
+    { keepPreviousData: true },
+  );
+  const fieldsData = useListData<{ data: readonly FlowField[] }>(
+    `approvals/types/${encodeURIComponent(type)}/fields`,
+  );
+  const patch = useFlowPatch();
+  const canEditParameters = useProcessCan('parameters');
   const canFlows = useProcessCan('approvalFlows');
   const data = detail.data?.data;
+  const flows = flowsData.data?.data ?? [];
+  const ordered = [
+    ...flows.filter((flow) => !flow.isDefault),
+    ...flows.filter((flow) => flow.isDefault),
+  ];
+  const needsApproval = flows.some(
+    (flow) => flow.active && flow.levelCount > 0,
+  );
+  const [turningOff, setTurningOff] = useState(false);
+  const [offError, setOffError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const reload = () => {
+    detail.reload();
+    flowsData.reload();
+  };
   const title = data
     ? t(data.title, { defaultValue: data.type })
     : t('process.admin.definition.title');
-  const tone = documentTypeTone(type);
+
+  // The trail names the type, so the header's way back (a phone's back arrow) returns to the list of types.
+  const list = self.replace(/\/[^/]+\/?$/u, '') || '/';
+  usePageBreadcrumb([
+    {
+      label: t('settings.title', { defaultValue: 'System settings' }),
+      to: list.replace(/\/process\/definitions$/u, '') || '/',
+    },
+    { label: t('process.admin.title'), to: list },
+    { label: title },
+  ]);
+
+  async function turnOff(): Promise<void> {
+    setBusy(true);
+    setOffError(null);
+    try {
+      // Without approval every document is confirmed at once: the default flow loses its steps and the cases are paused.
+      for (const flow of flows) {
+        if (flow.isDefault && flow.levelCount > 0)
+          await patch(flow, {
+            title: flow.title,
+            definition: { ...flow.definition, levels: [] },
+          });
+        else if (!flow.isDefault && flow.active)
+          await patch(flow, { active: false });
+      }
+      toaster.show({ type: 'success', title: t('quyTrinh5.off.done') });
+      setTurningOff(false);
+      reload();
+    } catch (error) {
+      setOffError(t(refusalOf(error).key ?? 'process.admin.flows.failed'));
+      reload();
+    } finally {
+      setBusy(false);
+    }
+  }
 
   let body: ReactNode;
   if (detail.error && !data)
     body = <SettingsError error={detail.error} retry={detail.reload} />;
-  else if (!data)
+  else if (!data || !flowsData.data)
     body = (
       <div className='grid gap-3' aria-busy='true'>
-        <Skeleton className='h-40 w-full' />
+        <Skeleton className='h-32 w-full' />
         <Skeleton className='h-72 w-full' />
       </div>
     );
   else
     body = (
       <div className='grid gap-4'>
-        <Block
-          icon={UserRoundCheck}
-          tone='violet'
-          title={t('chungTu.process.whoApproves')}
-        >
+        <Block>
           <FlowsPanel
-            key={stamp}
             typeKey={data.type}
-            onChanged={detail.reload}
-            actions={({ flows }) => (
-              <div className='flex flex-wrap items-center gap-2'>
-                <p className='min-w-0 flex-1 text-sm text-muted-foreground'>
-                  {flows.length === 0
-                    ? t('chungTu.process.noneYet')
-                    : t('chungTu.process.tryOrder')}
-                </p>
-                {canFlows ? (
-                  <Button
-                    nativeButton={false}
-                    className='max-md:hidden pointer-coarse:min-h-11'
-                    render={<Link to='steps/new' />}
-                  >
-                    <Plus aria-hidden />
-                    {t('chungTu.process.addStep')}
-                  </Button>
-                ) : null}
-              </div>
+            endLabel={t(
+              data.subsystem === 'accounting'
+                ? 'quyTrinh5.chain.endPosted'
+                : 'quyTrinh5.chain.endApproved',
             )}
+            flows={ordered}
+            fields={fieldsData.data?.data ?? []}
+            reload={reload}
           />
-          {canFlows ? (
-            <div className='grid gap-2 border-t pt-3'>
-              <p className='text-sm text-muted-foreground'>
-                {t('chungTu.process.conditionalHint')}
-              </p>
-              <Button
-                variant='outline'
-                className='justify-self-start pointer-coarse:min-h-11'
-                nativeButton={false}
-                render={
-                  <Link
-                    to={`../../flows/new?type=${encodeURIComponent(data.type)}`}
-                    relative='path'
-                  />
-                }
-              >
-                <GitBranch aria-hidden />
-                {t('chungTu.process.addConditional')}
-              </Button>
-            </div>
-          ) : null}
         </Block>
-        <Block
-          icon={ListChecks}
-          tone={tone}
-          title={t('process.admin.definition.diagram')}
-        >
-          <p className='text-sm text-muted-foreground'>
-            {canParameters && data.parameters.length
-              ? t('process.admin.definition.diagramHintEdit')
-              : t('process.admin.definition.diagramHint')}
-          </p>
+        <Block title={t('quyTrinh5.blocks.diagram')}>
           <Diagram
             description={data.diagram.description}
-            canConfigure={canParameters}
+            canConfigure={canEditParameters}
             onConfigure={(fields) =>
               void navigate({
                 pathname: 'parameters',
@@ -163,18 +162,8 @@ export default function ProcessDefinitionPage(): ReactElement {
           />
         </Block>
         <PendingBlock type={data.type} />
-        {data.parameters.length ? (
-          <>
-            <ParametersBlock data={data} canEdit={canParameters} />
-            <VersionsBlock data={data} />
-          </>
-        ) : null}
         {data.followUps.length ? (
-          <Block
-            icon={Zap}
-            tone='amber'
-            title={t('process.admin.definition.followUps')}
-          >
+          <Block title={t('process.admin.definition.followUps')}>
             <ul className='grid gap-2'>
               {data.followUps.map((item) => (
                 <li
@@ -187,20 +176,17 @@ export default function ProcessDefinitionPage(): ReactElement {
                   <span className='text-muted-foreground'>
                     {t('process.admin.definition.followUpOn', {
                       steps: (Array.isArray(item.on) ? item.on : [item.on])
-                        .map((step) =>
+                        .map((step: string) =>
                           // A follow-up waits for a transition or for a status (approved, cancelled).
                           t(`process.transitions.${step}`, {
-                            defaultValue: t(`docs.statuses.${step}`, {
-                              defaultValue: step,
-                            }),
+                            defaultValue: String(
+                              t(`docs.statuses.${step}`, {
+                                defaultValue: step,
+                              }),
+                            ),
                           }),
                         )
                         .join(', '),
-                    })}
-                  </span>
-                  <span className='text-muted-foreground'>
-                    {t('process.admin.definition.attempts', {
-                      count: item.attempts,
                     })}
                   </span>
                 </li>
@@ -209,53 +195,44 @@ export default function ProcessDefinitionPage(): ReactElement {
           </Block>
         ) : null}
         <WorkSteps type={data.type} />
-        {canFlows ? (
-          // Under 768 px the main action stays in reach while the page scrolls (docs/design/lam-lai-chung-tu.md, 2.1);
-          // the inline button above is hidden there so the page has one "Thêm bước duyệt".
-          <div className='sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 md:hidden'>
-            <Button
-              nativeButton={false}
-              className='w-full shadow-md pointer-coarse:min-h-11'
-              render={<Link to='steps/new' />}
-            >
-              <Plus aria-hidden />
-              {t('chungTu.process.addStep')}
-            </Button>
-          </div>
-        ) : null}
       </div>
     );
 
   return (
     <div className='grid min-w-0 gap-4'>
-      <header className='flex min-w-0 items-center gap-3'>
-        <Button
-          variant='ghost'
-          size='icon'
-          className='pointer-coarse:size-11 md:hidden'
-          nativeButton={false}
-          aria-label={t('chungTu.process.backToList')}
-          render={<Link to='..' relative='path' />}
-        >
-          <ArrowLeft aria-hidden />
-        </Button>
-        <IconTile icon={FileText} tone={tone} size={32} />
-        <div className='grid min-w-0 flex-1'>
-          <h2 className='text-lg font-semibold break-words'>{title}</h2>
-          {data ? (
-            <p className='text-sm text-muted-foreground'>
-              {t(
-                data.versions.some((version) => version !== data.processVersion)
-                  ? 'process.admin.definition.subtitle'
-                  : 'process.admin.definition.subtitleOne',
-                {
-                  version: data.processVersion,
-                  versions: data.versions.join(', '),
-                },
-              )}
-            </p>
-          ) : null}
-        </div>
+      <header className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2'>
+        <h2 className='min-w-0 flex-1 text-lg font-semibold break-words'>
+          {title}
+        </h2>
+        {data && data.parameters.length > 0 && canEditParameters ? (
+          <Button
+            variant='outline'
+            className='pointer-coarse:min-h-11'
+            nativeButton={false}
+            render={<Link to='parameters' />}
+          >
+            <SlidersHorizontal aria-hidden />
+            {t('quyTrinh5.parameters')}
+          </Button>
+        ) : null}
+        {data && flowsData.data && canFlows ? (
+          <div className='flex min-h-9 items-center gap-2 pointer-coarse:min-h-11'>
+            <Switch
+              id='process-needs-approval'
+              checked={needsApproval}
+              onCheckedChange={(checked) => {
+                if (checked) void navigate('steps/new?flow=default&at=0');
+                else {
+                  setOffError(null);
+                  setTurningOff(true);
+                }
+              }}
+            />
+            <Label htmlFor='process-needs-approval'>
+              {t('quyTrinh5.needsApproval')}
+            </Label>
+          </div>
+        ) : null}
       </header>
       {body}
       {data ? (
@@ -263,38 +240,40 @@ export default function ProcessDefinitionPage(): ReactElement {
           context={
             {
               detail: data,
+              flows: ordered,
               reload,
               closeTo: { pathname: self, search: '' },
             } satisfies DefinitionOutlet
           }
         />
       ) : null}
+      <ConfirmAction
+        open={turningOff}
+        title={t('quyTrinh5.off.title', { type: title })}
+        description={t('quyTrinh5.off.hint')}
+        confirmLabel={t('quyTrinh5.off.action')}
+        destructive
+        busy={busy}
+        error={offError}
+        onCancel={() => setTurningOff(false)}
+        onConfirm={() => void turnOff()}
+      />
     </div>
   );
 }
 
 function Block({
-  icon,
-  tone,
   title,
-  action,
   children,
 }: {
-  readonly icon: typeof FileText;
-  readonly tone: Parameters<typeof IconTile>[0]['tone'];
-  readonly title: string;
-  readonly action?: ReactNode;
+  readonly title?: string;
   readonly children: ReactNode;
 }): ReactElement {
   return (
-    <section className='grid min-w-0 gap-3 rounded-lg border bg-card p-4'>
-      <div className='flex min-w-0 flex-wrap items-center gap-2'>
-        <IconTile icon={icon} tone={tone} size={24} />
-        <h2 className='min-w-0 flex-1 text-sm font-semibold break-words'>
-          {title}
-        </h2>
-        {action}
-      </div>
+    <section className='grid min-w-0 gap-2 rounded-lg border bg-card px-4 pt-3 pb-4'>
+      {title ? (
+        <h3 className='text-sm font-semibold break-words'>{title}</h3>
+      ) : null}
       {children}
     </section>
   );
@@ -344,8 +323,12 @@ function Diagram({
   );
   return (
     // The diagram sizes itself to show every step at the available width (autoHeight); a fixed box cut its bottom off.
-    <div className='min-w-0'>
+    // Left to right was tried: five states and their return wires shrink to a third of their size, unreadable. A
+    // column centred in the card keeps the text at full size.
+    <div className='mx-auto w-full max-w-lg min-w-0'>
       <LifecycleDiagram
+        // Text never shrinks below its normal size: on a narrow screen the drawing is wider than its frame and is panned.
+        initialMinZoom={1}
         description={description}
         presentation='process'
         ariaLabel={t('process.admin.definition.diagram')}
@@ -354,98 +337,18 @@ function Diagram({
         transitionLabel={(transition) =>
           t(transition.title, { defaultValue: transition.name })
         }
-        endLabel={t('process.admin.definition.end')}
         configuration={configuration}
       />
     </div>
   );
 }
 
-/** The current values. Editing is the page header's "Chỉnh tham số" and the diagram's gear, not a third button here. */
-function ParametersBlock({
-  data,
-  canEdit,
-}: {
-  readonly data: ProcessTypeDetail;
-  readonly canEdit: boolean;
-}): ReactElement {
-  const { t, i18n } = useTranslation();
-  return (
-    <Block
-      icon={SlidersHorizontal}
-      tone='lime'
-      title={t('process.admin.parameters.title')}
-      action={
-        canEdit && data.parameters.length ? (
-          <Button
-            variant='outline'
-            size='sm'
-            className='pointer-coarse:min-h-11'
-            nativeButton={false}
-            render={<Link to='parameters' />}
-          >
-            <SlidersHorizontal aria-hidden />
-            {t('process.admin.parameters.edit')}
-          </Button>
-        ) : undefined
-      }
-    >
-      {data.parameters.length === 0 ? (
-        <p className='text-sm text-muted-foreground'>
-          {t('process.admin.parameters.none')}
-        </p>
-      ) : (
-        <dl className='grid gap-3'>
-          {data.parameters.map((parameter) => (
-            <div key={parameter.name} className='grid gap-0.5'>
-              <dt className='text-sm text-muted-foreground break-words'>
-                {t(parameter.title, { defaultValue: parameter.name })}
-              </dt>
-              <dd className='flex flex-wrap items-baseline gap-2'>
-                <span className='text-sm font-semibold'>
-                  {parameterValue(parameter, parameter.value, t, i18n.language)}
-                </span>
-                {parameter.value !== parameter.default ? (
-                  <span className='text-xs text-muted-foreground'>
-                    {t('process.admin.parameters.default', {
-                      value: parameterValue(
-                        parameter,
-                        parameter.default,
-                        t,
-                        i18n.language,
-                      ),
-                    })}
-                  </span>
-                ) : null}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {data.parameterVersion ? (
-        <p className='text-xs text-muted-foreground'>
-          {t('process.admin.parameters.versionSaved', {
-            version: data.parameterVersion.version,
-            when: new Date(data.parameterVersion.savedAt).toLocaleString(
-              i18n.language,
-              {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-              },
-            ),
-          })}
-        </p>
-      ) : data.parameters.length ? (
-        <p className='text-xs text-muted-foreground'>
-          {t('process.admin.parameters.defaults')}
-        </p>
-      ) : null}
-    </Block>
-  );
-}
-
 /** What is waiting on this type: the latest documents in Đang duyệt, and the way to the whole history. */
-function PendingBlock({ type }: { readonly type: string }): ReactElement {
+function PendingBlock({
+  type,
+}: {
+  readonly type: string;
+}): ReactElement | null {
   const { t, i18n } = useTranslation();
   const runs = useListData<{
     data: {
@@ -460,14 +363,14 @@ function PendingBlock({ type }: { readonly type: string }): ReactElement {
     keepPreviousData: true,
   });
   const items = runs.data?.data.items ?? [];
+  // Nothing waiting is not worth a block of its own (docs/design/lam-lai-5-module.md, principle 5: no empty things).
+  if (runs.data && items.length === 0) return null;
   return (
-    <Block
-      icon={History}
-      tone='amber'
-      title={t('chungTu.process.waiting', {
-        count: runs.data?.data.total ?? 0,
-      })}
-      action={
+    <section className='grid min-w-0 gap-2 rounded-lg border bg-card px-4 pt-3 pb-4'>
+      <div className='flex min-w-0 flex-wrap items-center gap-2'>
+        <h3 className='min-w-0 flex-1 text-sm font-semibold break-words'>
+          {t('chungTu.process.waiting', { count: runs.data?.data.total ?? 0 })}
+        </h3>
         <Button
           variant='outline'
           size='sm'
@@ -482,16 +385,11 @@ function PendingBlock({ type }: { readonly type: string }): ReactElement {
         >
           {t('chungTu.process.seeAll')}
         </Button>
-      }
-    >
+      </div>
       {runs.error && !runs.data ? (
         <SettingsError error={runs.error} retry={runs.reload} inline />
       ) : !runs.data ? (
         <Skeleton className='h-12 w-full' />
-      ) : items.length === 0 ? (
-        <p className='text-sm text-muted-foreground'>
-          {t('chungTu.process.waitingNone')}
-        </p>
       ) : (
         <ul className='grid gap-1'>
           {items.map((item) => (
@@ -515,76 +413,6 @@ function PendingBlock({ type }: { readonly type: string }): ReactElement {
           ))}
         </ul>
       )}
-    </Block>
-  );
-}
-
-function VersionsBlock({
-  data,
-}: {
-  readonly data: ProcessTypeDetail;
-}): ReactElement | null {
-  const { t, i18n } = useTranslation();
-  const versions = useListData<{ data: readonly ParameterVersion[] }>(
-    `${typePath(data.type)}/parameters`,
-    {
-      active: data.parameters.length > 0,
-    },
-  );
-  if (!data.parameters.length) return null;
-  const items = versions.data?.data ?? [];
-  return (
-    <Block
-      icon={History}
-      tone='slate'
-      title={t('process.admin.parameters.versions')}
-    >
-      {versions.error && !versions.data ? (
-        <SettingsError error={versions.error} retry={versions.reload} inline />
-      ) : !versions.data ? (
-        <Skeleton className='h-16 w-full' />
-      ) : items.length === 0 ? (
-        <p className='text-sm text-muted-foreground'>
-          {t('process.admin.parameters.noVersions')}
-        </p>
-      ) : (
-        <ol className='grid gap-2'>
-          {items.map((version) => (
-            <li
-              key={version.id}
-              className='grid gap-1 rounded-md border p-2 text-sm'
-            >
-              <span className='flex flex-wrap items-baseline gap-2'>
-                <span className='font-semibold'>
-                  {t('process.admin.parameters.versionN', {
-                    version: version.version,
-                  })}
-                </span>
-                <time
-                  className='text-xs text-muted-foreground'
-                  dateTime={version.savedAt}
-                >
-                  {new Date(version.savedAt).toLocaleString(i18n.language, {
-                    dateStyle: 'medium',
-                    timeStyle: 'short',
-                  })}
-                </time>
-              </span>
-              <span className='text-xs break-words text-muted-foreground'>
-                {data.parameters
-                  .filter(
-                    (parameter) => version.values[parameter.name] !== undefined,
-                  )
-                  .map(
-                    (parameter) =>
-                      `${t(parameter.title, { defaultValue: parameter.name })}: ${parameterValue(parameter, version.values[parameter.name], t, i18n.language)}`,
-                  )
-                  .join('; ')}
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
-    </Block>
+    </section>
   );
 }

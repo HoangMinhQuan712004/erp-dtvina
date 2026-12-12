@@ -175,7 +175,7 @@ function NoRedisBackend({
           {
             key: 'status',
             value: (
-              <StatusBadge tone='neutral'>
+              <StatusBadge dot={false} tone='neutral'>
                 {memory
                   ? t('backgroundJobs.facts.memory')
                   : overview.defaultAdapter}
@@ -383,15 +383,17 @@ function BackendView({
                 {
                   key: 'status',
                   value: unreachable ? (
-                    <StatusBadge tone='danger'>
+                    <StatusBadge dot={false} tone='danger'>
                       {t('backgroundJobs.facts.unreachable')}
                     </StatusBadge>
                   ) : current ? (
-                    <StatusBadge tone='success'>
+                    <StatusBadge dot={false} tone='success'>
                       {t('backgroundJobs.facts.connected')}
                     </StatusBadge>
                   ) : (
-                    <StatusBadge tone='neutral'>Redis</StatusBadge>
+                    <StatusBadge dot={false} tone='neutral'>
+                      Redis
+                    </StatusBadge>
                   ),
                 },
                 {
@@ -663,7 +665,7 @@ function Count({
   const text = new Intl.NumberFormat(i18n.language).format(value);
   if (danger && value > 0)
     return (
-      <StatusBadge tone='danger' size='sm'>
+      <StatusBadge dot={false} tone='danger' size='sm'>
         {text}
       </StatusBadge>
     );
@@ -929,6 +931,7 @@ function LastRun({
     <span className='flex min-w-0 flex-col gap-1'>
       <span className='flex flex-wrap items-center gap-2'>
         <StatusBadge
+          dot={false}
           tone={last.outcome === 'completed' ? 'success' : 'danger'}
           size='sm'
         >

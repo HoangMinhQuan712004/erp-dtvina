@@ -720,7 +720,7 @@ export function FlowDiagram({
         )
       : 1;
   const height = layout
-    ? Math.max(compact ? 240 : 320, layout.height * zoom + (compact ? 48 : 144))
+    ? Math.max(compact ? 240 : 320, layout.height * zoom + (compact ? 32 : 144))
     : 320;
   const canvas = (
     <div
@@ -802,7 +802,11 @@ export function FlowDiagram({
           defaultViewport={
             autoHeight && !expanded
               ? {
-                  x: (width - layout.width * zoom) / 2,
+                  // Wider than the frame (a phone at full size): start at the left edge and pan, not cut on both sides.
+                  x:
+                    layout.width * zoom + 24 > width
+                      ? 12
+                      : (width - layout.width * zoom) / 2,
                   y: (height - layout.height * zoom) / 2,
                   zoom,
                 }
@@ -1107,7 +1111,7 @@ export function FlowDiagramStep({
         'relative flex h-full border bg-card text-card-foreground transition-[border-color,box-shadow,opacity]',
         card
           ? 'items-center gap-3 rounded-lg px-3 shadow-xs'
-          : 'items-center justify-center rounded-full px-4',
+          : 'items-center justify-center rounded-lg px-4',
         kind === 'success' &&
           'border-(--status-success)/30 bg-(--status-success-background) text-(--status-success)',
         kind === 'negative' &&

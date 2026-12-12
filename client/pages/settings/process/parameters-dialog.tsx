@@ -4,16 +4,22 @@ import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import { useNavigate, useOutletContext, useSearchParams } from 'react-router';
 
 import { refusalOf } from '#components/approval/model';
-import { OverlayHeader, TileLead } from '#components/overlay';
+import { DrawerActions } from '#components/overlay';
 import { cn } from 'cn';
-import { Workflow } from 'lucide-react';
-import { RouteDialog } from '#components/route-dialog';
+import { RouteDrawer } from '#components/route-drawer';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 import { Switch } from '#components/ui/switch';
 
-import { typePath, type ProcessParameter } from './data.js';
+import { useListData } from '#hooks/use-list-data';
+
+import {
+  parameterValue,
+  typePath,
+  type ParameterVersion,
+  type ProcessParameter,
+} from './data.js';
 import type { DefinitionOutlet } from './definition.js';
 
 type Draft = Record<string, string | boolean>;
@@ -135,35 +141,39 @@ export default function ProcessParametersDialog(): ReactElement {
     }
   }
 
-  const hint = t('process.admin.parameters.hint', {
-    type: t(detail.title, { defaultValue: detail.type }),
-  });
   return (
-    <RouteDialog
+    <RouteDrawer
       title={t('process.admin.parameters.title')}
-      size='lg'
-      description={hint}
-      header={
-        <OverlayHeader
-          lead={<TileLead icon={Workflow} tone='lime' />}
-          eyebrow={t('process.admin.parameters.title')}
-          title={t(detail.title, { defaultValue: detail.type })}
-          description={hint}
-        />
-      }
-      status={{
-        primary: {
-          label: t('process.admin.parameters.save'),
-          form: formId,
-          busy,
-          pendingLabel: t('settings.saving'),
-        },
-        changed: dirty ? [t('process.admin.parameters.title')] : [],
-        note: hint,
-        onCancel: () => void navigate(closeTo),
-      }}
       closeTo={closeTo}
       dirty={dirty && !busy}
+      footer={
+        <DrawerActions
+          primary={t('process.admin.parameters.save')}
+          form={formId}
+          busy={busy}
+          error={
+            error ? (
+              <span className='flex flex-wrap items-center gap-2'>
+                <span className='min-w-0 flex-1'>{t(error.key)}</span>
+                {error.conflict ? (
+                  <Button
+                    type='button'
+                    variant='outline'
+                    size='sm'
+                    className='pointer-coarse:min-h-11'
+                    onClick={() => {
+                      reload();
+                      void navigate(closeTo, { replace: true });
+                    }}
+                  >
+                    {t('process.admin.parameters.reload')}
+                  </Button>
+                ) : null}
+              </span>
+            ) : undefined
+          }
+        />
+      }
     >
       <form
         id={formId}
@@ -208,7 +218,15 @@ export default function ProcessParametersDialog(): ReactElement {
                 </div>
               ) : (
                 <>
-                  <Label htmlFor={id} className='break-words'>
+                  <Label
+                    htmlFor={id}
+                    title={
+                      parameter.description
+                        ? t(parameter.description)
+                        : undefined
+                    }
+                    className='break-words'
+                  >
                     {t(parameter.title, { defaultValue: parameter.name })}
                   </Label>
                   <Input
@@ -222,7 +240,7 @@ export default function ProcessParametersDialog(): ReactElement {
                     }
                     value={value ?? ''}
                     aria-invalid={Boolean(problem)}
-                    aria-describedby={`${id}-hint`}
+                    aria-describedby={problem ? `${id}-hint` : undefined}
                     onChange={(event) =>
                       setDraft((old) => ({
                         ...old,
@@ -233,58 +251,75 @@ export default function ProcessParametersDialog(): ReactElement {
                   />
                 </>
               )}
-              <p
-                id={`${id}-hint`}
-                className={cn(
-                  'text-sm',
-                  problem ? 'text-destructive' : 'text-muted-foreground',
-                )}
-              >
-                {problem
-                  ? t(
-                      problem.key,
-                      (problem.values ?? {}) as Record<string, unknown>,
-                    )
-                  : [
-                      parameter.description ? t(parameter.description) : null,
-                      parameter.min !== undefined && parameter.max !== undefined
-                        ? t('process.admin.parameters.rangeHint', {
-                            min: parameter.min,
-                            max: parameter.max,
-                          })
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-              </p>
+              {problem ? (
+                <p id={`${id}-hint`} className='text-sm text-destructive'>
+                  {t(
+                    problem.key,
+                    (problem.values ?? {}) as Record<string, unknown>,
+                  )}
+                </p>
+              ) : null}
             </div>
           );
         })}
-        <p className='text-sm text-muted-foreground'>
-          {t('process.admin.parameters.onlyNew')}
-        </p>
-        {error ? (
-          <div
-            role='alert'
-            className='flex flex-wrap items-center gap-2 text-sm text-destructive'
-          >
-            <span className='min-w-0 flex-1'>{t(error.key)}</span>
-            {error.conflict ? (
-              <Button
-                variant='outline'
-                size='sm'
-                className='pointer-coarse:min-h-11'
-                onClick={() => {
-                  reload();
-                  void navigate(closeTo, { replace: true });
-                }}
-              >
-                {t('process.admin.parameters.reload')}
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
       </form>
-    </RouteDialog>
+      <ParameterVersions type={detail.type} parameters={detail.parameters} />
+    </RouteDrawer>
+  );
+}
+
+/** The earlier saves of the type's values, newest first, shown only when there are some (it was a block of the page). */
+function ParameterVersions({
+  type,
+  parameters,
+}: {
+  readonly type: string;
+  readonly parameters: readonly ProcessParameter[];
+}): ReactElement | null {
+  const { t, i18n } = useTranslation();
+  const versions = useListData<{ data: readonly ParameterVersion[] }>(
+    `${typePath(type)}/parameters`,
+  );
+  const items = versions.data?.data ?? [];
+  if (items.length === 0) return null;
+  return (
+    <section className='mt-6 grid gap-2 border-t pt-4'>
+      <h3 className='text-sm font-semibold'>
+        {t('process.admin.parameters.versions')}
+      </h3>
+      <ol className='grid gap-2'>
+        {items.map((version) => (
+          <li key={version.id} className='grid gap-0.5 text-sm'>
+            <span className='flex flex-wrap items-baseline gap-2'>
+              <span className='font-medium'>
+                {t('process.admin.parameters.versionN', {
+                  version: version.version,
+                })}
+              </span>
+              <time
+                className='text-xs text-muted-foreground'
+                dateTime={version.savedAt}
+              >
+                {new Date(version.savedAt).toLocaleString(i18n.language, {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                })}
+              </time>
+            </span>
+            <span className='text-xs break-words text-muted-foreground'>
+              {parameters
+                .filter(
+                  (parameter) => version.values[parameter.name] !== undefined,
+                )
+                .map(
+                  (parameter) =>
+                    `${t(parameter.title, { defaultValue: parameter.name })}: ${parameterValue(parameter, version.values[parameter.name], t, i18n.language)}`,
+                )
+                .join('; ')}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

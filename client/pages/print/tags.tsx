@@ -1,4 +1,4 @@
-import { TagsIcon } from 'lucide-react';
+import { CheckIcon, CopyIcon, TagsIcon } from 'lucide-react';
 import { copyText } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMemo, useState, type ReactElement } from 'react';
@@ -24,6 +24,12 @@ import { useTags, useTargets, type TagRow } from './admin.js';
  * System settings > Mau in > The du lieu: the tags a template of one document type or report may use, each with an
  * example, so a person writing a Word or Excel template knows what to put in braces. The target is in the address.
  */
+/** `{d.company.taxCode}` as "company tax code": the plain name of a field whose tag has no title of its own. */
+const plainName = (tag: string): string =>
+  (tag.replace(/[{}]/gu, '').split('.').at(-1) ?? tag)
+    .replace(/([a-z])([A-Z])/gu, '$1 $2')
+    .toLowerCase();
+
 export default function PrintTagsPage(): ReactElement {
   const { t } = useTranslation();
   const [params, setParams] = usePageSearchParams();
@@ -78,7 +84,6 @@ export default function PrintTagsPage(): ReactElement {
     <SettingsModulePage
       title={t('chungTu.printTitles.tags')}
       icon={TagsIcon}
-      description={t('print.admin.tagsDescription')}
     >
       <div className='mb-3 flex flex-wrap items-center gap-3'>
         <ChoiceSelect
@@ -133,18 +138,12 @@ export default function PrintTagsPage(): ReactElement {
                       >
                         {row.tag}
                       </Button>
-                      {copied === row.tag ? (
-                        <span className='text-muted-foreground ml-2 text-xs'>
-                          {t('print.admin.tags.copied')}
-                        </span>
-                      ) : null}
+                      {copied === row.tag ? <CheckIcon className='ml-1 inline size-4 text-(--status-success)' aria-label={t('print.admin.tags.copied')} /> : <CopyIcon className='text-muted-foreground ml-1 inline size-3.5' aria-hidden />}
                     </TableCell>
                     <TableCell>
                       {row.titleKey
-                        ? t(row.titleKey, { defaultValue: row.tag })
-                        : t(`print.admin.tags.kinds.${row.kind}`, {
-                            defaultValue: row.kind,
-                          })}
+                        ? t(row.titleKey, { defaultValue: plainName(row.tag) })
+                        : t(`printRedo.tags.${row.tag.replace(/[{}]/gu, '').replace(/\./gu, '_')}`, { defaultValue: plainName(row.tag) })}
                       {row.line ? (
                         <span className='text-muted-foreground block text-xs'>
                           {t('print.admin.tags.repeats')}

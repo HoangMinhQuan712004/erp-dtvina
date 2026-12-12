@@ -12,6 +12,8 @@ export {
   FormField,
   type FieldSpan,
 } from './field.js';
+export { DrawerActions } from './drawer-actions.js';
+export { FormDrawer, type FormDrawerProps } from './form-drawer.js';
 export { FormDialog, type FormDialogProps } from './form-dialog.js';
 export { FormSection, type FormSectionProps } from './form-section.js';
 export { identityDialogSizeOf } from './identity-routes.js';

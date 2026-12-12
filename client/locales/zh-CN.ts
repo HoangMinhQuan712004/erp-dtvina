@@ -18,6 +18,7 @@ import { todo as todoWords } from './todo/zh-CN.js';
 import { inboxPage as inboxPageWords } from './inbox-page/zh-CN.js';
 import * as accountingAer from './accounting-aer/zh-CN.js';
 import technicalScreens from './technical/zh-CN.js';
+import aiDesk from './ai-desk/zh-CN.js';
 import * as submissionQueue from './submission-queue/zh-CN.js';
 import * as accountingB14 from './accounting-b14/zh-CN.js';
 import * as accountingB14Ui from './accounting-b14-ui/zh-CN.js';
@@ -58,6 +59,8 @@ import * as printWords from './print/zh-CN.js';
 import { moduleMap } from './module-map/zh-CN.js';
 import { ownPages, pageTabs } from './cai-dat-gon/zh-CN.js';
 import { chungTu } from './lam-lai-chung-tu/zh-CN.js';
+import { conditionEditor, quyTrinh5 } from './quy-trinh-duyet/zh-CN.js';
+import { numberingRedo, printRedo } from './lam-lai-5-module/zh-CN.js';
 import notificationSettings from './notification-settings/zh-CN.js';
 import systemStatus from './system-status/zh-CN.js';
 import inboxZhCN from '../extensions/nocobase-inbox/locales/zh-CN.js';
@@ -932,6 +935,10 @@ const zhCN: AppResource = {
   ownPages,
   pageTabs,
   chungTu,
+  conditionEditor,
+  quyTrinh5,
+  numberingRedo,
+  printRedo,
   catalogs: {
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
@@ -3973,7 +3980,7 @@ const zhCN: AppResource = {
     admin: {
       title: '单据编号',
       description: '每种单据和目录如何编号：编号格式、条件和计数器。',
-      history: '编号历史',
+      history: '历史',
       types: '类型',
       searchTypes: '按类型名称搜索',
       typeCount_one: '{{count}} 个类型',
@@ -3993,7 +4000,7 @@ const zhCN: AppResource = {
       selectDescription: '选择一个单据类型或目录以查看和修改其编号方式。',
       addSeries: '添加格式',
       manual: {
-        label: '手动输入编号',
+        label: '允许手输编号',
         default: '默认（{{state}}）',
         on: '允许',
         off: '不允许',
@@ -4329,6 +4336,7 @@ const zhCN: AppResource = {
             ne: '{{field}} 不等于 {{value}}',
             in: '{{field}} 属于 {{value}}',
             gt: '{{field}} 大于 {{value}}',
+            between: '{{field}} 在 {{value}} 到 {{to}} 之间',
             gte: '{{field}} 大于等于 {{value}}',
             lt: '{{field}} 小于 {{value}}',
             lte: '{{field}} 小于等于 {{value}}',
@@ -6476,6 +6484,7 @@ const zhCN: AppResource = {
   // 系统设置 › 后台任务 (docs/design/redis-plugins.md)。
   // Technical System settings screens (docs/design/lam-lai-ky-thuat.md).
   technical: technicalScreens,
+  aiDesk,
   backgroundJobs: {
     title: '后台任务',
     description: '应用在后台运行的工作：queue、worker 与计划。',

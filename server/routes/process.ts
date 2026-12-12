@@ -20,6 +20,7 @@ import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 
+import { approvalServiceToken } from '../approval/service.js';
 import { auditServiceToken } from '../audit/service.js';
 import {
   documentRegistryToken,
@@ -174,7 +175,7 @@ export const processRoutes: AppApiRouteContribution<Application> =
         tags: ['Process'],
         summary: 'Document types and their processes',
         description:
-          "Every registered document type: its process version, whether it has an execution part, its parts and how many parameters it declares, how many active approval flows it has (`flowCount`) and how many of its documents are in a running approval (`waitingCount`, counted over all documents, not by the caller's view scope). Titles are translation keys.",
+          "Every registered document type: its process version, whether it has an execution part, its parts and how many parameters it declares, how many active approval flows it has (`flowCount`), how many approval steps those flows hold in all (`stepCount`) and how many of its documents are in a running approval (`waitingCount`, counted over all documents, not by the caller's view scope). Titles are translation keys.",
         operationId: 'listProcessTypes',
         responses: { '200': dataResponse(z.array(Anything)), ...errors },
       }),
@@ -203,6 +204,19 @@ export const processRoutes: AppApiRouteContribution<Application> =
             .groupBy('type')
             .execute<{ type: string; count: number | string }>(),
         );
+        // Steps in use per type (docs/design/lam-lai-5-module.md, "Quy trình duyệt"): the list shows "n bước" only for a
+        // type that has some. Only types with an active flow are read, each through the approval service.
+        const approvals = app.container.resolve(approvalServiceToken);
+        const steps = new Map<string, number>();
+        for (const key of flows.keys()) {
+          const list = await approvals.listFlows(key);
+          steps.set(
+            key,
+            list
+              .filter((flow) => flow.active)
+              .reduce((sum, flow) => sum + flow.levelCount, 0),
+          );
+        }
         return context.json({
           data: app.container
             .resolve(documentRegistryToken)
@@ -221,6 +235,7 @@ export const processRoutes: AppApiRouteContribution<Application> =
               })),
               parameterCount: Object.keys(type.processModel.parameters).length,
               flowCount: flows.get(type.key) ?? 0,
+              stepCount: steps.get(type.key) ?? 0,
               waitingCount: waiting.get(type.key) ?? 0,
             })),
         });

@@ -1,225 +1,265 @@
+import { resolveListState } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { PrinterIcon, UploadIcon } from 'lucide-react';
+import {
+  FileSpreadsheetIcon,
+  FileTextIcon,
+  PrinterIcon,
+  UploadIcon,
+} from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
-import { Outlet, useNavigate } from 'react-router';
+import { Link, Outlet, useNavigate } from 'react-router';
 import type { ColumnDef } from '@tanstack/react-table';
 
 import {
-  CellStack,
   DataTable,
   DataTableColumnHeader,
   DataTableSearch,
 } from '#components/data-table';
 import { EmptyState } from '#components/empty-state';
+import { PageContainer } from '#components/page-container';
 import type { PrintTemplate } from '#components/print/model';
-import { StatusBadge } from '#components/status-badge';
+import { Badge } from '#components/ui/badge';
+import { Button } from '#components/ui/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
 import { matchesSearch } from '#lib/search-text';
 
-import { SettingsModulePage } from '../settings/settings-module-page.js';
-import { SettingsError } from '../settings/shared.js';
-import { sizeText, useAdminTemplates, useTargets } from './admin.js';
-import { UploadDialog } from './upload-dialog.js';
+import { useAdminTemplates, useTargets } from './admin.js';
+
+type View = 'all' | 'custom' | 'builtin';
+
+/** A shipped template's name without the "(mẫu in chuẩn)" the whole column would repeat. */
+const plainName = (template: PrintTemplate): string =>
+  template.builtin
+    ? template.name.replace(
+        /\s*\((mẫu in chuẩn|standard print format)\)$/iu,
+        '',
+      )
+    : template.name;
+
+/** What one row stands for: a document type or a report, the template it prints with and the others it could. */
+interface Group {
+  readonly id: string;
+  readonly title: string;
+  readonly current: PrintTemplate;
+  readonly count: number;
+  readonly hasOwn: boolean;
+  readonly updatedAt: string;
+}
 
 /**
- * System settings → Mẫu in → Mẫu in: every template, by what it prints. A row opens the template's drawer (its revisions,
- * default, on or off, preview, download). "Tải mẫu mới" adds one.
+ * System settings → In ấn → Mẫu in: one row per thing that prints (a document type or a report), with the template it
+ * prints with now (docs/design/lam-lai-5-module.md, "In ấn"). The default template is "Mẫu chuẩn" when the application
+ * shipped it, else its name; the count shows only when the type has more than one. A row opens that template's drawer,
+ * where the type's other templates are listed. The filter is a box in the toolbar, not a second strip of tabs.
  */
 export default function PrintTemplatesPage(): ReactElement {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const templates = useAdminTemplates();
   const targets = useTargets();
-  const [uploading, setUploading] = useState(false);
-  // docs/design/lam-lai-chung-tu.md, mục 4.2: 40 shipped templates sat on five pages with the person's own among them.
   const [query, setQuery] = useState('');
-  const [view, setView] = useState<'all' | 'custom' | 'builtin'>('all');
-  const titleOf = useMemo(() => {
-    const map = new Map(
+  const [view, setView] = useState<View>('all');
+  const groups = useMemo<Group[]>(() => {
+    const titles = new Map(
       (targets ?? []).map((item) => [`${item.kind}:${item.key}`, item.title]),
     );
-    return (template: PrintTemplate) =>
-      map.get(`${template.targetKind}:${template.targetKey}`) ??
-      template.targetKey;
-  }, [targets]);
-
-  const all = templates.data;
+    const byType = new Map<string, PrintTemplate[]>();
+    for (const row of templates.data ?? []) {
+      const id = `${row.targetKind}:${row.targetKey}`;
+      byType.set(id, [...(byType.get(id) ?? []), row]);
+    }
+    return (
+      [...byType.entries()]
+        .map(([id, rows]) => {
+          const current =
+            rows.find((row) => row.isDefault && row.active) ??
+            rows.find((row) => row.active) ??
+            rows[0];
+          return {
+            id,
+            title: titles.get(id) ?? current.targetKey,
+            current,
+            count: rows.length,
+            hasOwn: rows.some((row) => !row.builtin),
+            updatedAt: rows.reduce(
+              (latest, row) =>
+                row.updatedAt > latest ? row.updatedAt : latest,
+              rows[0].updatedAt,
+            ),
+          };
+        })
+        // Documents first, then reports, each by name.
+        .sort(
+          (a, b) =>
+            Number(a.current.targetKind === 'report') -
+              Number(b.current.targetKind === 'report') ||
+            a.title.localeCompare(b.title, i18n.language),
+        )
+    );
+  }, [templates.data, targets, i18n.language]);
   const counts = useMemo(
     () => ({
-      all: all?.length ?? 0,
-      builtin: all?.filter((row) => row.builtin).length ?? 0,
-      custom: all?.filter((row) => !row.builtin).length ?? 0,
+      all: groups.length,
+      builtin: groups.filter((row) => !row.hasOwn).length,
+      custom: groups.filter((row) => row.hasOwn).length,
     }),
-    [all],
+    [groups],
   );
   const shown = useMemo(
     () =>
-      (all ?? [])
-        .filter(
-          (row) =>
-            (view === 'all' || (view === 'builtin') === row.builtin) &&
-            (!query ||
-              matchesSearch(`${row.name} ${titleOf(row)}`, query)),
-        )
-        // The person's own templates first, then by what they print.
-        .sort(
-          (a, b) =>
-            Number(a.builtin) - Number(b.builtin) ||
-            titleOf(a).localeCompare(titleOf(b), i18n.language),
-        ),
-    [all, view, query, titleOf, i18n.language],
+      groups.filter(
+        (row) =>
+          (view === 'all' || (view === 'builtin') === !row.hasOwn) &&
+          (!query || matchesSearch(`${row.title} ${row.current.name}`, query)),
+      ),
+    [groups, view, query],
+  );
+  // A shipped template says nothing (it is the same on every row); only a template of the company's own shows its name.
+  const currentText = (row: Group): string =>
+    row.current.builtin ? '' : plainName(row.current);
+
+  // A column nothing fills is not drawn: it comes back as soon as a type uses a template of its own or has several.
+  const showCurrent = groups.some((row) => !row.current.builtin);
+  const showCount = groups.some((row) => row.count > 1);
+  const columns = useMemo<ColumnDef<Group>[]>(
+    () =>
+      (
+        [
+          {
+            id: 'title',
+            accessorFn: (row) => row.title,
+            header: ({ column }) => (
+              <DataTableColumnHeader
+                column={column}
+                title={t('printRedo.columns.type')}
+              />
+            ),
+            meta: {
+              label: t('printRedo.columns.type'),
+              wrap: true,
+              minWidth: 220,
+            },
+            enableHiding: false,
+            cell: ({ row }) => (
+              <span className='block font-medium whitespace-normal wrap-anywhere'>
+                {row.original.title}
+              </span>
+            ),
+          },
+          {
+            id: 'current',
+            accessorFn: (row) => currentText(row),
+            header: t('printRedo.columns.current'),
+            meta: {
+              label: t('printRedo.columns.current'),
+              wrap: true,
+              minWidth: 160,
+              fitWidth: 220,
+            },
+            cell: ({ row }) =>
+              row.original.current.builtin ? null : (
+                <span className='flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-normal'>
+                  <span className='min-w-0 wrap-anywhere'>
+                    {currentText(row.original)}
+                  </span>
+                  <Badge variant='outline' className='rounded-md font-normal'>
+                    {t('printRedo.own')}
+                  </Badge>
+                </span>
+              ),
+          },
+          {
+            id: 'count',
+            accessorFn: (row) => row.count,
+            header: t('printRedo.columns.count'),
+            meta: {
+              label: t('printRedo.columns.count'),
+              fitWidth: 110,
+              align: 'end',
+            },
+            cell: ({ row }) =>
+              row.original.count > 1 ? row.original.count : null,
+          },
+          {
+            id: 'format',
+            accessorFn: (row) => row.current.format,
+            header: t('printRedo.columns.file'),
+            meta: { label: t('printRedo.columns.file'), fitWidth: 100 },
+            cell: ({ row }) => {
+              const excel = row.original.current.format === 'xlsx';
+              const Icon = excel ? FileSpreadsheetIcon : FileTextIcon;
+              return (
+                <span className='inline-flex items-center gap-1.5'>
+                  <Icon
+                    className={
+                      excel
+                        ? 'size-4 text-(--status-success)'
+                        : 'size-4 text-primary'
+                    }
+                    aria-hidden
+                  />
+                  {t(
+                    excel
+                      ? 'print.admin.formatExcel'
+                      : 'print.admin.formatWord',
+                  )}
+                </span>
+              );
+            },
+          },
+          {
+            id: 'updatedAt',
+            accessorFn: (row) => row.updatedAt,
+            header: ({ column }) => (
+              <DataTableColumnHeader
+                column={column}
+                title={t('print.admin.columns.updatedAt')}
+              />
+            ),
+            meta: { label: t('print.admin.columns.updatedAt'), fitWidth: 120 },
+            cell: ({ row }) =>
+              new Intl.DateTimeFormat(i18n.language, {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+              }).format(new Date(row.original.updatedAt)),
+          },
+        ] as ColumnDef<Group>[]
+      ).filter(
+        (column) =>
+          (column.id !== 'current' || showCurrent) &&
+          (column.id !== 'count' || showCount),
+      ),
+    [t, i18n.language, showCurrent, showCount],
   );
 
-  const columns = useMemo<ColumnDef<PrintTemplate>[]>(
-    () => [
-      {
-        id: 'name',
-        accessorFn: (row) => row.name,
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={t('print.admin.columns.name')}
-          />
-        ),
-        meta: {
-          label: t('print.admin.columns.name'),
-          wrap: true,
-          minWidth: 220,
-          fitWidth: 320,
-        },
-        enableHiding: false,
-        cell: ({ row }) => (
-          <CellStack
-            wrap='full'
-            primary={
-              // "(mẫu in chuẩn)" says what the badge says: left out of a shipped template's name.
-              row.original.builtin
-                ? row.original.name.replace(/\s*\((mẫu in chuẩn|standard print format)\)$/iu, '')
-                : row.original.name
-            }
-            // The sentence every shipped template carries is the same; only a template with its own words shows them.
-            secondary={
-              row.original.builtin
-                ? undefined
-                : (row.original.description ?? undefined)
-            }
-          />
-        ),
-      },
-      {
-        id: 'target',
-        accessorFn: (row) => titleOf(row),
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={t('print.admin.columns.target')}
-          />
-        ),
-        meta: {
-          label: t('print.admin.columns.target'),
-          wrap: true,
-          minWidth: 150,
-          fitWidth: 200,
-        },
-        cell: ({ row }) => (
-          <span className='block whitespace-normal wrap-anywhere'>
-            {titleOf(row.original)}
-          </span>
-        ),
-      },
-      {
-        id: 'format',
-        accessorFn: (row) => row.format,
-        header: t('print.admin.columns.format'),
-        meta: { label: t('print.admin.columns.format'), fitWidth: 90 },
-        cell: ({ row }) =>
-          t(
-            row.original.format === 'xlsx'
-              ? 'print.admin.formatExcel'
-              : 'print.admin.formatWord',
-          ),
-      },
-      {
-        id: 'state',
-        accessorFn: (row) => (row.isDefault ? 0 : row.active ? 1 : 2),
-        header: t('print.admin.columns.state'),
-        meta: { label: t('print.admin.columns.state'), fitWidth: 150 },
-        cell: ({ row }) => (
-          <span className='flex flex-wrap gap-1'>
-            {row.original.isDefault ? (
-              <StatusBadge tone='success'>
-                {t('print.admin.state.default')}
-              </StatusBadge>
-            ) : null}
-            {row.original.active ? null : (
-              <StatusBadge tone='neutral'>
-                {t('print.admin.state.off')}
-              </StatusBadge>
-            )}
-            <StatusBadge tone={row.original.builtin ? 'info' : 'warning'}>
-              {t(
-                row.original.builtin
-                  ? 'chungTu.print.state.builtin'
-                  : 'chungTu.print.state.custom',
-              )}
-            </StatusBadge>
-          </span>
-        ),
-      },
-      {
-        id: 'revision',
-        accessorFn: (row) => row.revision,
-        header: t('print.admin.columns.revision'),
-        meta: {
-          label: t('print.admin.columns.revision'),
-          fitWidth: 110,
-          align: 'end',
-        },
-        cell: ({ row }) => (
-          <span className='tabular-nums'>
-            {t('print.admin.revisionNumber', { number: row.original.revision })}
-            {row.original.size ? (
-              <span className='text-muted-foreground block text-xs'>
-                {sizeText(row.original.size, i18n.language)}
-              </span>
-            ) : null}
-          </span>
-        ),
-      },
-      {
-        id: 'updatedAt',
-        accessorFn: (row) => row.updatedAt,
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={t('print.admin.columns.updatedAt')}
-          />
-        ),
-        meta: { label: t('print.admin.columns.updatedAt'), fitWidth: 130 },
-        cell: ({ row }) =>
-          new Intl.DateTimeFormat(i18n.language, {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-          }).format(new Date(row.original.updatedAt)),
-      },
-    ],
-    [t, i18n.language, titleOf],
+  const open = (id: string) => void navigate(encodeURIComponent(id));
+  // No number in the box until there is something to count.
+  const loaded = templates.data !== undefined && targets !== undefined;
+  const viewItems = (['all', 'custom', 'builtin'] as const).map((value) => ({
+    value,
+    label: loaded
+      ? t(`printRedo.views.${value}`, { count: counts[value] })
+      : t(`printRedo.viewNames.${value}`),
+  }));
+  const listState = resolveListState(
+    {
+      data: templates.data,
+      error: templates.error,
+      isPending: templates.isPending || targets === undefined,
+    },
+    shown.length,
+    Boolean(query) || view !== 'all',
   );
 
   return (
-    <SettingsModulePage
-      title={t('print.admin.title')}
-      description={t('print.admin.templatesDescription')}
-      primaryAction={{
-        label: t('print.admin.upload.open'),
-        icon: UploadIcon,
-        onClick: () => setUploading(true),
-      }}
-    >
-      <SettingsError
-        error={templates.error}
-        retry={() => void templates.refetch()}
-      />
+    <PageContainer>
       <DataTable
         tableId='print.templates'
         columns={columns}
@@ -229,93 +269,94 @@ export default function PrintTemplatesPage(): ReactElement {
             value={query}
             onSearch={setQuery}
             label={t('chungTu.print.search')}
-            placeholder={t('chungTu.print.search')}
+            placeholder={t('printRedo.search')}
           />
         }
-        quickTabs={{
-          label: t('chungTu.print.viewLabel'),
-          value: view,
-          onChange: (value) => setView(value as typeof view),
-          tabs: [
-            {
-              value: 'all',
-              label: t('chungTu.print.views.all', { count: counts.all }),
-              title: t('chungTu.print.views.all', { count: counts.all }),
-            },
-            {
-              value: 'custom',
-              label: t('chungTu.print.views.custom', { count: counts.custom }),
-              title: t('chungTu.print.views.customHint'),
-            },
-            {
-              value: 'builtin',
-              label: t('chungTu.print.views.builtin', { count: counts.builtin }),
-              title: t('chungTu.print.views.builtinHint'),
-            },
-          ],
-        }}
-        renderCard={(row, parts) => (
+        toolbar={() => (
+          <>
+            <Select
+              items={viewItems}
+              value={view}
+              onValueChange={(value) => setView(String(value) as View)}
+            >
+              <SelectTrigger
+                aria-label={t('chungTu.print.viewLabel')}
+                className='w-32 sm:w-44'
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {viewItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button
+              nativeButton={false}
+              render={<Link to='upload' />}
+              className='ml-auto'
+              aria-label={t('print.admin.upload.open')}
+            >
+              <UploadIcon aria-hidden />
+              <span className='max-sm:sr-only'>
+                {t('print.admin.upload.open')}
+              </span>
+            </Button>
+          </>
+        )}
+        renderCard={(row) => (
           <div
             role='button'
             tabIndex={0}
-            className='flex flex-col gap-1.5 rounded-lg border bg-card p-3 text-sm'
-            onClick={() => void navigate(encodeURIComponent(row.original.id))}
+            className='flex flex-col gap-1 rounded-lg border bg-card p-3 text-sm'
+            onClick={() => open(row.original.current.id)}
             onKeyDown={(event) => {
-              if (event.key === 'Enter')
-                void navigate(encodeURIComponent(row.original.id));
+              if (event.key === 'Enter') open(row.original.current.id);
             }}
           >
-            <span className='font-medium'>
-              {row.original.builtin
-                ? row.original.name.replace(/\s*\((mẫu in chuẩn|standard print format)\)$/iu, '')
-                : row.original.name}
-            </span>
-            <span className='text-muted-foreground'>
-              {titleOf(row.original)}
-            </span>
-            <span className='flex flex-wrap items-center gap-1.5'>
-              {row.original.isDefault ? (
-                <StatusBadge tone='success' size='sm'>
-                  {t('print.admin.state.default')}
-                </StatusBadge>
-              ) : null}
-              <StatusBadge
-                tone={row.original.builtin ? 'info' : 'warning'}
-                size='sm'
-              >
-                {t(
-                  row.original.builtin
-                    ? 'chungTu.print.state.builtin'
-                    : 'chungTu.print.state.custom',
-                )}
-              </StatusBadge>
-              {row.original.active ? null : (
-                <StatusBadge tone='neutral' size='sm'>
-                  {t('print.admin.state.off')}
-                </StatusBadge>
-              )}
-              {parts.actions}
-            </span>
+            <span className='font-medium'>{row.original.title}</span>
+            {row.original.current.builtin ? null : (
+              <span className='flex flex-wrap items-center gap-2 text-muted-foreground'>
+                {currentText(row.original)}
+                <Badge variant='outline' className='rounded-md font-normal'>
+                  {t('printRedo.own')}
+                </Badge>
+              </span>
+            )}
           </div>
         )}
-        loading={templates.isPending}
+        pagination={false}
+        groups={{
+          by: (row) => row.current.targetKind,
+          head: (key) => [
+            {
+              key: `group-${key}`,
+              tone: 'group',
+              label: t(`printRedo.groups.${key}`),
+              card: (
+                <span className='px-1 pt-2 text-sm font-semibold'>
+                  {t(`printRedo.groups.${key}`)}
+                </span>
+              ),
+            },
+          ],
+        }}
+        loading={templates.isPending || targets === undefined}
+        listState={listState}
+        onRetry={() => void templates.refetch()}
         getRowId={(row) => row.id}
-        onRowClick={(row) => void navigate(encodeURIComponent(row.original.id))}
+        onRowClick={(row) => open(row.original.current.id)}
         emptyState={
           <EmptyState
             icon={PrinterIcon}
             tone='rose'
             title={t('print.admin.empty.title')}
-            description={t('print.admin.empty.description')}
           />
         }
       />
-      <UploadDialog
-        open={uploading}
-        onClose={() => setUploading(false)}
-        onDone={(saved) => void navigate(encodeURIComponent(saved.id))}
-      />
       <Outlet />
-    </SettingsModulePage>
+    </PageContainer>
   );
 }

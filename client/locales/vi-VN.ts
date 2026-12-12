@@ -18,6 +18,7 @@ import { todo as todoWords } from './todo/vi-VN.js';
 import { inboxPage as inboxPageWords } from './inbox-page/vi-VN.js';
 import * as accountingAer from './accounting-aer/vi-VN.js';
 import technicalScreens from './technical/vi-VN.js';
+import aiDesk from './ai-desk/vi-VN.js';
 import * as submissionQueue from './submission-queue/vi-VN.js';
 import * as accountingB14 from './accounting-b14/vi-VN.js';
 import * as accountingB14Ui from './accounting-b14-ui/vi-VN.js';
@@ -58,6 +59,8 @@ import * as printWords from './print/vi-VN.js';
 import { moduleMap } from './module-map/vi-VN.js';
 import { ownPages, pageTabs } from './cai-dat-gon/vi-VN.js';
 import { chungTu } from './lam-lai-chung-tu/vi-VN.js';
+import { conditionEditor, quyTrinh5 } from './quy-trinh-duyet/vi-VN.js';
+import { numberingRedo, printRedo } from './lam-lai-5-module/vi-VN.js';
 import notificationSettings from './notification-settings/vi-VN.js';
 import systemStatus from './system-status/vi-VN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/vi-VN.js';
@@ -900,6 +903,10 @@ const viVN: AppResource = {
   ownPages,
   pageTabs,
   chungTu,
+  conditionEditor,
+  quyTrinh5,
+  numberingRedo,
+  printRedo,
   catalogs: {
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
@@ -3223,8 +3230,7 @@ const viVN: AppResource = {
     cancel: 'Huỷ',
     discard: 'Huỷ thay đổi',
     module: {
-      description:
-        'Tài khoản mặc định và cách hạch toán chứng từ.',
+      description: 'Tài khoản mặc định và cách hạch toán chứng từ.',
     },
     form: {
       changed: 'Đã sửa {{count}} ô',
@@ -4218,7 +4224,7 @@ const viVN: AppResource = {
       title: 'Đánh số chứng từ',
       description:
         'Cách mỗi loại chứng từ và danh mục đánh số: mẫu số, điều kiện và bộ đếm.',
-      history: 'Lịch sử đánh số',
+      history: 'Lịch sử',
       types: 'Loại chứng từ',
       searchTypes: 'Tìm theo tên loại',
       typeCount_one: '{{count}} loại',
@@ -4240,7 +4246,7 @@ const viVN: AppResource = {
         'Chọn một loại chứng từ hoặc danh mục để xem và đổi cách đánh số.',
       addSeries: 'Thêm mẫu',
       manual: {
-        label: 'Nhập số tay',
+        label: 'Cho nhập số tay',
         default: 'Mặc định ({{state}})',
         on: 'Cho phép',
         off: 'Không cho phép',
@@ -4594,9 +4600,10 @@ const viVN: AppResource = {
             eq: '{{field}} bằng {{value}}',
             ne: '{{field}} khác {{value}}',
             in: '{{field}} là một trong {{value}}',
-            gt: '{{field}} lớn hơn {{value}}',
+            gt: '{{field}} trên {{value}}',
             gte: '{{field}} từ {{value}} trở lên',
-            lt: '{{field}} nhỏ hơn {{value}}',
+            lt: '{{field}} dưới {{value}}',
+            between: '{{field}} từ {{value}} đến {{to}}',
             lte: '{{field}} từ {{value}} trở xuống',
             within: '{{field}} thuộc {{value}}',
             empty: '{{field}} để trống',
@@ -6885,6 +6892,7 @@ const viVN: AppResource = {
   // Cài đặt hệ thống › Việc nền (docs/design/redis-plugins.md). Thuật ngữ giữ tiếng Anh: queue, worker, backend.
   // Technical System settings screens (docs/design/lam-lai-ky-thuat.md).
   technical: technicalScreens,
+  aiDesk,
   backgroundJobs: {
     title: 'Việc nền',
     description: 'Queue, worker và lịch của những việc ứng dụng chạy nền.',

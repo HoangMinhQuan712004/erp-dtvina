@@ -92,7 +92,9 @@ describe('the common tab strips', () => {
       'exchangeRates',
       'inbox',
       'print',
+      'process',
       'audit',
+      'system',
       'ai',
     ]);
     expect(PAGE_TABS.map((strip) => strip.tabs.map((tab) => tab.page))).toEqual(
@@ -107,8 +109,19 @@ describe('the common tab strips', () => {
           'printTags',
           'printLog',
         ],
+        ['processDefinitions', 'processDelegations', 'processRuns'],
         ['auditEvents', 'excelAdminHistory', 'auditRetention'],
-        ['agents', 'runtimes', 'models', 'skills', 'usage'],
+        [
+          'systemStatus',
+          'backgroundJobs',
+          'schedules',
+          'fileStorage',
+          'authenticationSettings',
+          'apiKeysSystem',
+          'databaseExplorer',
+          'plugins',
+        ],
+        ['agents', 'runtimes', 'skills', 'usage'],
       ],
     );
     const word = (tree: Record<string, unknown>, key: string): unknown =>

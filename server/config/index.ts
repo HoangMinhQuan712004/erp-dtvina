@@ -29,6 +29,7 @@ import users from './users.js';
 import knowledge from './knowledge.js';
 import push from './push.js';
 import agents from './agents.js';
+import uptimeKuma from './uptime-kuma.js';
 
 const audit = defineAuditConfig();
 
@@ -60,6 +61,7 @@ const defaultConfigs: AppConfigFactory<{
   knowledge: ReturnType<typeof knowledge>;
   push: ReturnType<typeof push>;
   agents: ReturnType<typeof agents>;
+  uptimeKuma: ReturnType<typeof uptimeKuma>;
 }> = defaultAppConfigs({
   mailers,
   auth,
@@ -90,6 +92,7 @@ const defaultConfigs: AppConfigFactory<{
   // Registered 2026-12-08: until then server/config/agents.ts was never read, so runners saw the application id as the
   // command line's name and no tarballs (.agents/rules/agents.md, "Runner").
   agents,
+  uptimeKuma,
 });
 
 export default defaultConfigs;

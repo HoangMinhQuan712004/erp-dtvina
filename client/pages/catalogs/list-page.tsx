@@ -31,6 +31,7 @@ import {
 import { EmptyState } from '#components/empty-state';
 import { SegmentedFilter } from '#components/list-detail/tab-parts';
 import { PageHeader } from '#components/page-header';
+import { Button } from '#components/ui/button';
 import { PersonAvatar } from '#components/person-avatar';
 import { RecordLink } from '#components/record-link';
 import { dayText } from '#lib/day-text';
@@ -812,7 +813,8 @@ function CatalogList({
 
   const view: DocumentListView = {
     tableId: `catalogs.${config.key}`,
-    header,
+    // Under a common tab strip the page has no head block; "Thêm…" moves to the right end of the toolbar row.
+    header: place.headless ? null : header,
     searchPlaceholder: t(
       config.searchHint ?? 'catalogs.common.searchPlaceholder',
     ),
@@ -821,7 +823,28 @@ function CatalogList({
       ? [{ id: config.defaultSort, desc: false }]
       : undefined,
     // A tree catalog's "Cây | Bảng" stays on the toolbar's row on every width.
-    viewSwitch: switcher,
+    // Under a common tab strip "Thêm…" stands at the right end of the toolbar row. `viewSwitch` is the slot that stays on
+    // the row on every width (a phone's "⋯" menu replaces `toolbar`), so the button is never lost on a phone.
+    viewSwitch:
+      place.headless && create ? (
+        <>
+          {switcher}
+          <Button
+            nativeButton={false}
+            className='ml-auto'
+            title={t(`catalogs.${config.key}.new`)}
+            aria-label={t(`catalogs.${config.key}.new`)}
+            render={<Link to={{ pathname: `${listPath}/new`, search }} />}
+          >
+            <Plus aria-hidden />
+            <span className='max-lg:sr-only'>
+              {t(`catalogs.${config.key}.new`)}
+            </span>
+          </Button>
+        </>
+      ) : (
+        switcher
+      ),
     selectOnDemand: true,
     quickTabs: quickTabsOf(config.key, (path) => t(path)),
     hideByDefault: 'inactive',

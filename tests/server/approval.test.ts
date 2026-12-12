@@ -683,6 +683,20 @@ test('a sequential group gives the task to one person at a time', async ({
       ],
     },
   ]);
+  // The type list counts the steps of the active flows: the list of Quy trình duyệt reads "n bước" from it.
+  const flowsOfA = await api(admin, '/approvals/flows?type=A');
+  const expected = (
+    flowsOfA.body.data as { active: boolean; levelCount: number }[]
+  )
+    .filter((item) => item.active)
+    .reduce((sum, item) => sum + item.levelCount, 0);
+  expect(expected).toBeGreaterThanOrEqual(1);
+  const listed = await api(admin, '/process/types');
+  expect(
+    (listed.body.data as { type: string; stepCount: number }[]).find(
+      (item) => item.type === 'A',
+    ),
+  ).toMatchObject({ stepCount: expected });
   const a = await submitted(as.dat, 'SSEQ');
   expect(await holders(connection, w, a)).toEqual({ p1: 'pending' });
   await approves(as.p1, a);

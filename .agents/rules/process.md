@@ -73,3 +73,11 @@ sends is still kept in the log), and the dialog carries no per-type notes. A dra
 refuses docstatus 0 to 2 (`document.py:1809`), so `cancel` is not a step from Nháp (`CANCELLABLE_STATUSES`, the `from` of the step
 in `lifecycle.ts`) and a call on a draft answers `NOT_CANCELLABLE`. Code that must undo a draft it made deletes it (`remove`). The
 reasons kept in old logs stay as they are.
+
+## Quy trình duyệt screens (2026-12-12, docs/design/lam-lai-5-module.md)
+
+`client/pages/settings/process/`: the type page lists the flows as rows ("Mọi chứng từ" first, then the cases in the order they are tried); a row is `+ step + step +` on a desktop and a numbered list with one "Thêm bước" on a phone. A chip shows a few words (`approverShort`) and keeps the sentence as its tooltip; "Duyệt xong thì: Ghi sổ / Đã duyệt" is said once under the rows. The step drawer (`steps/new?flow=&at=`, `steps/:flowId/:index`) and the case drawer (`cases/new`) share `ApproverField`; the summary under them says the approver exactly as the select does (`approverWho`). "Cần duyệt" is derived from the flows (the server has no flag of its own); `GET /process/types` returns `stepCount` for the list's "n bước". The old page `flows/new` redirects to `cases/new`.
+
+### Step options and case editing (2026-12-12)
+
+The rare settings of a step (reminder, deadline and what happens when overdue, "no adding", "no handing over", where a rejection returns to, what a resubmission does, an empty step) live in the step drawer as `LevelExtras` (`level-extras.tsx`): an open row with × for each one the step has, the others as small "+ …" text buttons. No switch, no fold. The whole-flow settings (name, condition, saved versions with a read-only view) are in the "Sửa trường hợp" drawer (`cases/:flowId`, `case-edit-drawer.tsx`); active/paused, order and delete are in the row's ⋮ menu; moving a step up or down is in the step's menu. `/process/flows/:flowId` redirects to the type's page; only `?version=` still opens the read-only editor view. Adding a setting to `FlowLevel` means adding it to `EXTRAS` in `level-extras.tsx`.

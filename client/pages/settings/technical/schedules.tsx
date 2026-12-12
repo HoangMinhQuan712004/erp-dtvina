@@ -215,7 +215,7 @@ function ResultBadge({
 }): ReactElement {
   const { t } = useTranslation();
   return (
-    <StatusBadge tone={runTone(run.status)} size='sm'>
+    <StatusBadge dot={false} tone={runTone(run.status)} size='sm'>
       {t(`technical.schedules.results.${run.status}`)}
     </StatusBadge>
   );
@@ -329,7 +329,7 @@ function TasksTable({
       accessorFn: (s) => s.nextRunAt ?? '',
       cell: ({ row }) =>
         isPaused(row.original) ? (
-          <StatusBadge tone='neutral' size='sm'>
+          <StatusBadge dot={false} tone='neutral' size='sm'>
             {t('technical.schedules.paused')}
           </StatusBadge>
         ) : (

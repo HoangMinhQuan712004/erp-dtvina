@@ -18,6 +18,7 @@ import { todo as todoWords } from './todo/en-US.js';
 import { inboxPage as inboxPageWords } from './inbox-page/en-US.js';
 import * as accountingAer from './accounting-aer/en-US.js';
 import technicalScreens from './technical/en-US.js';
+import aiDesk from './ai-desk/en-US.js';
 import * as submissionQueue from './submission-queue/en-US.js';
 import * as accountingB14 from './accounting-b14/en-US.js';
 import * as accountingB14Ui from './accounting-b14-ui/en-US.js';
@@ -58,6 +59,8 @@ import * as printWords from './print/en-US.js';
 import { moduleMap } from './module-map/en-US.js';
 import { ownPages, pageTabs } from './cai-dat-gon/en-US.js';
 import { chungTu } from './lam-lai-chung-tu/en-US.js';
+import { conditionEditor, quyTrinh5 } from './quy-trinh-duyet/en-US.js';
+import { numberingRedo, printRedo } from './lam-lai-5-module/en-US.js';
 import notificationSettings from './notification-settings/en-US.js';
 import systemStatus from './system-status/en-US.js';
 import inboxEnUS from '../extensions/nocobase-inbox/locales/en-US.js';
@@ -954,6 +957,10 @@ const enUS = {
   ownPages,
   pageTabs,
   chungTu,
+  conditionEditor,
+  quyTrinh5,
+  numberingRedo,
+  printRedo,
   catalogs: {
     ...catalogWords,
     ...accountingB16Ui.catalogWords,
@@ -3297,8 +3304,7 @@ const enUS = {
     cancel: 'Cancel',
     discard: 'Discard changes',
     module: {
-      description:
-        'Default accounts and how documents are posted.',
+      description: 'Default accounts and how documents are posted.',
     },
     form: {
       changed: '{{count}} fields edited',
@@ -4301,7 +4307,7 @@ const enUS = {
       title: 'Document numbering',
       description:
         'How each document type and catalog numbers its records: patterns, conditions and counters.',
-      history: 'Numbering history',
+      history: 'History',
       types: 'Types',
       searchTypes: 'Search by type name',
       typeCount_one: '{{count}} type',
@@ -4323,7 +4329,7 @@ const enUS = {
         'Choose a document type or catalog to see and change how it is numbered.',
       addSeries: 'Add pattern',
       manual: {
-        label: 'Typing a number by hand',
+        label: 'Allow typed numbers',
         default: 'Default ({{state}})',
         on: 'Allowed',
         off: 'Not allowed',
@@ -4685,9 +4691,10 @@ const enUS = {
             eq: '{{field}} is {{value}}',
             ne: '{{field}} is not {{value}}',
             in: '{{field}} is one of {{value}}',
-            gt: '{{field}} is more than {{value}}',
+            gt: '{{field}} is above {{value}}',
             gte: '{{field}} is at least {{value}}',
-            lt: '{{field}} is less than {{value}}',
+            lt: '{{field}} is below {{value}}',
+            between: '{{field}} is from {{value}} to {{to}}',
             lte: '{{field}} is at most {{value}}',
             within: '{{field}} is within {{value}}',
             empty: '{{field}} is empty',
@@ -6942,6 +6949,7 @@ const enUS = {
   // schedules and failed jobs. Jargon stays in English in every language (queue, worker, backend, Redis).
   // Technical System settings screens (docs/design/lam-lai-ky-thuat.md).
   technical: technicalScreens,
+  aiDesk,
   backgroundJobs: {
     title: 'Background jobs',
     description:

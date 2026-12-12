@@ -27,7 +27,11 @@ import {
   toast,
 } from '#components/ui/toast';
 
-function ToastIcon({ type }: { type: string | undefined }): ReactElement | null {
+function ToastIcon({
+  type,
+}: {
+  type: string | undefined;
+}): ReactElement | null {
   let icon: ReactNode = null;
   if (type === 'success') icon = <CircleCheckIcon aria-hidden='true' />;
   if (type === 'info') icon = <InfoIcon aria-hidden='true' />;
@@ -51,7 +55,9 @@ function ToastList(): ReactElement[] {
   const { toasts } = ToastPrimitive.useToastManager();
   return toasts.map((toastItem) => (
     <Toast key={toastItem.id} toast={toastItem}>
-      <ToastContent data-has-description={toastItem.description ? '' : undefined}>
+      <ToastContent
+        data-has-description={toastItem.description ? '' : undefined}
+      >
         <ToastIcon type={toastItem.type} />
         <div className='flex min-w-0 flex-1 flex-col gap-1'>
           <ToastTitle />
@@ -75,7 +81,8 @@ export function AppToaster({
       {children}
       <ToastPortal>
         {/* Base UI labels the viewport "Notifications" in English; the label follows the interface language. */}
-        <ToastViewport aria-label={t('toast.region')}>
+        {/* Application change (docs/design/lam-lai-5-module.md): raised above a drawer's foot, so a notice never hides Huỷ / Lưu. */}
+        <ToastViewport aria-label={t('toast.region')} className='bottom-44'>
           <ToastList />
         </ToastViewport>
       </ToastPortal>

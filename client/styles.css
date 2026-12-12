@@ -1964,14 +1964,3 @@ html[data-phone-picker] [data-doc-detail-sheet] {
     min-height: 2.75rem;
   }
 }
-
-/* Application change (docs/design/lam-lai-ai.md, mục 2.3): the agents plugin's tables (Agent, Runner, Usage) carry the thin
-   vertical column lines every table of this application has. `PageStripExtras` marks the AI strip with data-page-strip, and
-   the page follows it as a sibling. After a plugin upgrade open the five tabs: the rule relies on data-slot='table'. */
-[data-slot='page-strip-extras'][data-page-strip='ai']
-  ~ *
-  [data-slot='table']
-  :is(th, td)
-  + :is(th, td) {
-  border-inline-start: 1px solid var(--color-table-column-line);
-}

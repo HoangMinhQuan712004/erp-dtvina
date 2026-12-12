@@ -14,6 +14,12 @@ export interface PageTab {
 
 export interface PageTabsDefinition {
   readonly key: string;
+  /**
+   * Application change (docs/design/lam-lai-5-module.md, "Phần chung"): a page in this strip draws no head block of its own
+   * (icon tile, title, description): the breadcrumb and the tab already name it. Its primary action moves to the right
+   * of the content's toolbar (`SettingsModulePage`). Set for the settings modules the owner circled on 2026-12-12.
+   */
+  readonly headless?: boolean;
   /** Translation key naming the strip. */
   readonly title: string;
   /** In order. */
@@ -45,6 +51,7 @@ export const PAGE_TABS: readonly PageTabsDefinition[] = [
   },
   {
     key: 'print',
+    headless: true,
     title: 'pageTabs.print.title',
     tabs: [
       { page: 'printTemplates', title: 'pageTabs.print.templates' },
@@ -59,6 +66,17 @@ export const PAGE_TABS: readonly PageTabsDefinition[] = [
     ],
   },
   {
+    // Quy trình duyệt (lam-lai-5-module.md): its three tabs were drawn by the module page under a big head; now the common strip.
+    key: 'process',
+    headless: true,
+    title: 'pageTabs.process.title',
+    tabs: [
+      { page: 'processDefinitions', title: 'pageTabs.process.types' },
+      { page: 'processDelegations', title: 'pageTabs.process.delegations' },
+      { page: 'processRuns', title: 'pageTabs.process.runs' },
+    ],
+  },
+  {
     key: 'audit',
     title: 'pageTabs.audit.title',
     tabs: [
@@ -68,15 +86,34 @@ export const PAGE_TABS: readonly PageTabsDefinition[] = [
     ],
   },
   {
+    // Tình trạng hệ thống (tinh-trang-2.md, mục 1): the status page and the seven technical screens that used to sit in a
+    // block under it. A viewer sees the tabs he may open.
+    key: 'system',
+    headless: true,
+    title: 'pageTabs.system.title',
+    tabs: [
+      { page: 'systemStatus', title: 'pageTabs.system.status' },
+      { page: 'backgroundJobs', title: 'pageTabs.system.jobs' },
+      { page: 'schedules', title: 'pageTabs.system.schedules' },
+      { page: 'fileStorage', title: 'pageTabs.system.storage' },
+      {
+        page: 'authenticationSettings',
+        title: 'pageTabs.system.authentication',
+      },
+      { page: 'apiKeysSystem', title: 'pageTabs.system.apiKeys' },
+      { page: 'databaseExplorer', title: 'pageTabs.system.database' },
+      { page: 'plugins', title: 'pageTabs.system.plugins' },
+    ],
+  },
+  {
     key: 'ai',
+    headless: true,
     title: 'pageTabs.ai.title',
     tabs: [
-      // Runner before Model services: the owner's main way is a runner signed in to a Claude or ChatGPT plan; the other is
-      // an API key paid per token (docs/design/lam-lai-ai.md, mục 2.1). Usage opens grouped by person, the question
-      // being "who used how much".
+      // Four tabs (docs/design/lam-lai-ai-2.md): Model services moved into "Nơi chạy"; `/settings/models` redirects there.
+      // Usage opens grouped by person, the question being "who used how much".
       { page: 'agents', title: 'pageTabs.ai.agents' },
       { page: 'runtimes', title: 'pageTabs.ai.runtimes' },
-      { page: 'models', title: 'pageTabs.ai.models' },
       { page: 'skills', title: 'pageTabs.ai.skills' },
       { page: 'usage', title: 'pageTabs.ai.usage', search: 'groupBy=person' },
     ],

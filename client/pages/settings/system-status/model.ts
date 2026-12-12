@@ -4,18 +4,7 @@ import type { SystemCheck } from '#hooks/use-system-status';
 
 import { routeKey } from '../../../routing/route-navigation.js';
 
-/** The screens of "Dành cho người kỹ thuật", by route name, in the design's order. */
-export const TECHNICAL_PAGES = [
-  'authenticationSettings',
-  'apiKeysSystem',
-  'schedules',
-  'backgroundJobs',
-  'fileStorage',
-  'databaseExplorer',
-  'plugins',
-] as const;
-
-/** Where each row is dealt with. Backups and the disk are handled on the server, so they have no screen. */
+/** Where each row is dealt with. Backups, the disk, memory and the processor are handled on the server, so they have no screen. */
 function destinationOf(
   check: SystemCheck,
 ): { route: string; label: string } | undefined {
@@ -36,6 +25,11 @@ function destinationOf(
       return { route: 'fileStorage', label: 'systemStatus.actions.storage' };
     case 'ai':
       return { route: 'runtimes', label: 'systemStatus.actions.ai' };
+    case 'database':
+      return {
+        route: 'databaseExplorer',
+        label: 'systemStatus.actions.database',
+      };
     default:
       return undefined;
   }

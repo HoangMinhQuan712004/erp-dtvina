@@ -50,3 +50,49 @@ export function showNumber(
   if (value === undefined || value === '') return '';
   return groupTyped(String(value).replace('.', marks.decimal), marks);
 }
+
+const SHORTHAND =
+  /^\s*(-?[\d.,]+)\s*(k|nghìn|nghin|ngàn|ngan|tr|triệu|trieu|m|tỷ|ty|tỉ|ti|b)\s*$/iu;
+
+/**
+ * "500tr", "1,5ty", "20k": a number with a unit word, the way people say money aloud (tr, triệu and m are millions;
+ * tỷ, ty and b are billions; k and nghìn are thousands). Null when the text is not of that shape.
+ */
+export function parseShorthand(
+  text: string,
+  marks: NumberMarks,
+): number | null {
+  const found = SHORTHAND.exec(text);
+  if (!found) return null;
+  const base = parseTyped(found[1], marks);
+  if (typeof base !== 'number') return null;
+  const unit = found[2].toLowerCase();
+  const factor =
+    unit === 'k' || unit.startsWith('ngh') || unit.startsWith('ng')
+      ? 1e3
+      : unit === 'tr' || unit === 'm' || unit.startsWith('tri')
+        ? 1e6
+        : 1e9;
+  return Math.round(base * factor * 100) / 100;
+}
+
+/** True while the text carries a unit word, so it is kept as typed until the field is left. */
+export const isShorthand = (text: string): boolean => /[^\d.,\s-]/u.test(text);
+
+/** "500 triệu", "1,5 tỷ": a round amount the way it is said aloud; any other number grouped in full. */
+export function amountWords(value: number, locale: string, t: (key: string, options?: Record<string, unknown>) => string): string {
+  const short = (n: number): string | null =>
+    Math.abs(Math.round(n * 100) - n * 100) < 1e-6
+      ? n.toLocaleString(locale, { maximumFractionDigits: 2 })
+      : null;
+  if (Math.abs(value) >= 1e9) {
+    const n = short(value / 1e9);
+    if (n) return t('conditionEditor.billion', { n });
+  }
+  if (Math.abs(value) >= 1e6) {
+    const n = short(value / 1e6);
+    if (n) return t('conditionEditor.million', { n });
+  }
+  return value.toLocaleString(locale);
+}
+

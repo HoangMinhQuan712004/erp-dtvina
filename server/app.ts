@@ -28,6 +28,7 @@ import { spaRootRoutes } from '@nocobase/app-server/spa';
 import { auditHttpMiddleware } from './audit/http-middleware.js';
 import { apiKeyGuardMiddleware } from './security/api-key-guard.js';
 import { publicAssetCacheMiddleware } from './spa/public-asset-cache.js';
+import { serverErrorCountMiddleware } from './system-status/error-counter.js';
 import { requestTelemetryMiddleware } from './telemetry/middleware.js';
 import { accountGuardMiddleware } from './users/account-guard.js';
 import { assistantAccessMiddleware } from './agents/chat-access.js';
@@ -56,6 +57,9 @@ export function createApp(runtime: AppRuntimeContext): Application {
   app.addServiceProvider(MessageBrokerServiceProvider);
   // Compiles front-end code plugins hold as data, such as approval node pages, against this application's build.
   app.addServiceProvider(RuntimeModulesProvider);
+  // Application change (docs/design/tinh-trang-2.md, mục 3): counts every answer with a 5xx code into Redis, by the
+  // minute, for the "Lỗi máy chủ" row of Tình trạng hệ thống. First, so it sees what every other middleware answered.
+  app.addHttpMiddleware(serverErrorCountMiddleware);
   // Application change (docs/design/logging.md): the trace id becomes the request id before the request logger reads
   // it, so log, trace and audit share one id. The template has no hook for this ahead of its own request logger.
   app.addHttpMiddleware(requestTelemetryMiddleware);

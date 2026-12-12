@@ -230,3 +230,14 @@ Kiểm: test hợp đồng `tests/client/agents-contracts.test.ts` (và server n
 ## 13. Luật giao diện đã đối chiếu
 
 Không gập, không tab lồng tab (ngăn kéo của một bản ghi dùng tab bản ghi, ở câu hỏi 1); bảng có vạch dọc mảnh; không "·" (dùng dấu phẩy, xuống dòng, cột riêng); thẻ không viền một bên; nút và nhãn hình chữ nhật bo, không viên thuốc; mỗi trạng thái một màu tươi riêng bằng token `--status-*` đã có (không màu mới); mọi chữ qua khoá dịch vi, en, zh; lệnh bật, tắt, đổi agent mặc định, đổi tab dưới 100 ms (lạc quan, bộ nhớ đệm); điện thoại và máy tính bảng ở 1440, 1024, 768, 390 như từng màn đã mô tả.
+
+## 13. Ghi chú sau khi dựng (2026-12-12)
+
+Làm theo mục 1 đến 12 với các điều chỉnh sau, theo lời chủ về năm module cài đặt (docs/design/lam-lai-5-module.md):
+
+- Không còn khối đầu trang lớn, không câu mô tả dưới tiêu đề, không dòng phụ dưới ô, không dòng chú dưới bảng. Dải tab chung và breadcrumb gọi tên trang; nút chính nằm bên phải thanh công cụ của nội dung.
+- Chọn mô hình trò chuyện mặc định: không làm. Plugin có `PUT agents/defaultModels/chat` nhưng thiết kế không cần; trang chỉ có "Mặc định" là agent của nhóm.
+- Biểu đồ ngày là SVG tự vẽ theo bề rộng khung (không dùng echarts).
+- Thu hồi và xoá runner nằm trong ngăn kéo runner (không có menu ba chấm).
+- Biểu tượng và màu (nguyên tắc 8): `client/pages/settings/ai/looks.ts`, mỗi công cụ, loại máy, loại dịch vụ một biểu tượng và một tông riêng; trạng thái là chip sáng hình chữ nhật.
+- Bảng không có cài đặt cột riêng (`tableId` null) nhưng vẫn có đường kẻ dọc mảnh của DataTable.
