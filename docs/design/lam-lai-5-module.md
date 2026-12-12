@@ -69,6 +69,8 @@ Dựng đúng [tinh-trang-2.md](tinh-trang-2.md) (chủ chốt ngày 12/12, chí
 
 > Như mọi phần khác của tài liệu này (chủ: "bản phác thảo chỉ là tham khảo"): bắt buộc là các vấn đề phải hết và Nguyên tắc 1–8; mọi bố cục, cột, cách làm ghi dưới đây chỉ là gợi ý. Người dựng tự so với vài sản phẩm làm tốt việc tương tự rồi chọn cách tốt nhất, và ghi lại đã tham khảo gì, chọn gì, vì sao.
 
+Phạm vi (chủ: "không chỉ riêng mấy ảnh tôi gửi"): mọi màn, ngăn kéo, hộp thoại của sáu module (Quy trình duyệt, Đánh số chứng từ, In ấn, AI, Tình trạng hệ thống và các tab kỹ thuật của nó). Các mục dưới đây là ví dụ chủ chỉ ra, không phải toàn bộ.
+
 Gốc chung: màn vẫn dựng theo cấu trúc dữ liệu (chọn loại bên trái rồi xem bên phải, thẻ số, khối chữ giải thích), không theo việc người dùng làm: nhìn toàn cảnh, sửa nhanh. Điều phối duyệt bằng ảnh ít dữ liệu, chưa tự dùng như người dùng, và đã tự thu hẹp bảy màn kỹ thuật thành "sửa nhẹ".
 
 **Đánh số chứng từ.** Hai cột "chọn loại rồi xem mẫu" bắt bấm từng loại mới biết số của nó, khung phải trống gần hết. Làm lại thành một bảng mọi loại:
