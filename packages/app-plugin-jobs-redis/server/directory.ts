@@ -32,7 +32,7 @@ export interface StoredRunRecord {
 }
 
 /** How long an hour's done-count lives: a day of hours and a margin. */
-export const DONE_COUNT_TTL_SECONDS = 25 * 3600;
+export const DONE_COUNT_TTL_SECONDS: number = 25 * 3600;
 const HOUR_MS = 3_600_000;
 
 /** Start of the hour (ms since the epoch) that holds `at`. */
