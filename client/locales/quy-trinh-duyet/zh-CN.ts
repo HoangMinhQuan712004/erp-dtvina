@@ -1,6 +1,6 @@
 /** Lời của docs/design/lam-lai-5-module.md: Quy trình duyệt làm lại (cột trái, hàng luồng, ngăn bước, trường hợp). */
 export const quyTrinh5 = {
-  tabShort: '按类型',
+  tabShort: '流程',
   steps_one: '{{count}} 步',
   steps_other: '{{count}} 步',
   needsApproval: '需要审批',

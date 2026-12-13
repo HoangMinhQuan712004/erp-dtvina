@@ -90,7 +90,7 @@ it('lists the pages an administrator may open as short rows that open by keyboar
 it('finds a setting as it is typed, after "/", and opens it with Enter', async () => {
   const user = userEvent.setup();
   await mount();
-  const box = await screen.findByRole('searchbox', { name: 'Find a setting' });
+  const box = await screen.findByRole('searchbox', { name: /^Find a setting/ });
   expect(box).not.toHaveFocus();
   await user.keyboard('/');
   expect(box).toHaveFocus();
@@ -172,7 +172,7 @@ function usersEntry(): SettingsEntry {
   };
 }
 
-it('shows the block at the top with its consequence, a button that goes there and a way to put it off', async () => {
+it('shows the block at the top with its consequence, a button that goes there and, for a fault but not for a first step, a way to put it off', async () => {
   const user = userEvent.setup();
   const items = attentionItems({
     to: {
@@ -212,8 +212,12 @@ it('shows the block at the top with its consequence, a button that goes there an
     'href',
     '/main/settings/accounting/company',
   );
-  await user.click(within(block).getByRole('button', { name: 'Later' }));
-  expect(later).toHaveBeenCalledOnce();
+  // The first step of a new installation is information, not a fault: it has no way to put it off.
+  expect(
+    within(block).queryByRole('button', { name: 'Later' }),
+  ).not.toBeInTheDocument();
+  expect(block).toHaveAttribute('data-kind', 'todo');
+  expect(later).not.toHaveBeenCalled();
 });
 
 it('says the page does not know when a count could not be read, and asks again on Try again', async () => {

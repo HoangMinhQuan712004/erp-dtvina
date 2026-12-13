@@ -172,8 +172,9 @@ describe('DocLines', () => {
       .getByRole('table')
       .querySelector<HTMLElement>('[data-slot="doc-lines-grid"]')!.style
       .gridTemplateColumns;
-    // The name track is the one `1fr` and starts at 13rem or more, not the 9rem a narrow pane used to leave it.
-    const name = /minmax\((\d+(?:\.\d+)?)rem,1fr\)/u.exec(template);
+    // The name track is the one flexible track and starts at 13rem or more, not the 9rem a narrow pane used to leave it.
+    // Stale before: it was `1fr`; it now takes 3 shares (`3fr`, doc-lines-track.ts, coordinator 2026-12-08).
+    const name = /minmax\((\d+(?:\.\d+)?)rem,\d+fr\)/u.exec(template);
     expect(name).not.toBeNull();
     expect(Number(name![1])).toBeGreaterThanOrEqual(13);
   });

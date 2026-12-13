@@ -30,13 +30,13 @@ const technical = {
         originDoubt: 'địa chỉ công khai chưa được xác nhận',
       },
       title: 'Người dùng chưa tự lấy lại mật khẩu được',
-      enabled: 'Cho phép khôi phục mật khẩu',
-      sender: 'Bộ gửi thư',
-      origin: 'Địa chỉ công khai của phần mềm',
+      enabled: 'Quên mật khẩu',
+      sender: 'Bộ gửi email',
+      origin: 'Địa chỉ công khai',
       state: {
-        yes: 'Có',
-        missing: 'Thiếu',
-        doubt: 'Chưa chắc',
+        yes: 'có',
+        missing: 'chưa cài',
+        doubt: 'chưa chắc',
       },
       doubt: {
         notConfigured:
@@ -55,7 +55,7 @@ const technical = {
     methods: 'Cách đăng nhập',
     method: 'Cách đăng nhập',
     status: 'Trạng thái',
-    statuses: { enabled: 'Đang bật', notConfigured: 'Chưa dùng' },
+    statuses: { enabled: 'Đang bật', notConfigured: 'Chưa bật' },
     offHint: 'Chưa dùng. Cần người cài đặt bật.',
     howToTurnOn: 'Cách bật',
     passwords: 'Mật khẩu và đăng ký',

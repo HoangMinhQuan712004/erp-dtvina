@@ -10,6 +10,8 @@ import {
 import { useState, type ReactElement, type ReactNode } from 'react';
 
 import { IconTile } from '#components/icon-tile';
+import { NearViewport } from '#components/near-viewport';
+import { chunksOf } from '#lib/chunks-of';
 import {
   ListNoMatch,
   ListPane,
@@ -35,6 +37,10 @@ export interface ModuleListProps {
   readonly selected: string | undefined;
   readonly onPick: (key: string) => void;
 }
+
+/** Rows of the module list built per step, and the height of one (`ListRow` is `min-h-10`). */
+const CHUNK = 14;
+const ROW_PX = 40;
 
 const KIND_ICON = {
   document: FileText,
@@ -167,7 +173,7 @@ export function RoleListPane({
       below={
         <SegmentedButtons<'roles' | 'byModule'>
           ariaLabel={t('permissionAdmin.page.viewLabel')}
-          className='w-full [&>label]:flex-1'
+          className='w-full [&>label]:flex-auto [&>label]:whitespace-nowrap'
           value={view === 'byModule' ? 'byModule' : 'roles'}
           onChange={(next) => (next === 'byModule' ? onByModule() : onRoles())}
           options={[
@@ -267,34 +273,53 @@ function ModuleRows({
     .filter((group) => group.items.length);
   if (!groups.length)
     return <ListNoMatch>{t('permissionMatrix.filter.noMatch')}</ListNoMatch>;
+  // Rows are built in chunks as they come near the scroll window (the list holds over a hundred modules): the
+  // first chunk is built at once, the rest when scrolled near, and a built chunk stays built.
+  const before = groups.reduce<number[]>(
+    (acc, group) => [...acc, (acc.at(-1) ?? 0) + group.items.length],
+    [0],
+  );
   return (
     <>
-      {groups.map(({ section, items }) => (
+      {groups.map(({ section, items }, groupIndex) => (
         <li key={section.key} aria-label={section.title}>
           <h3 className='px-2 pt-2 pb-0.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase'>
             {section.title}
           </h3>
           <ul>
-            {items.map((module) => {
-              const held = modules.holders?.[module.key]?.roles.length;
+            {chunksOf(items, CHUNK).map((part, index) => {
+              const eager = (before[groupIndex] ?? 0) + index * CHUNK < CHUNK;
               return (
-                <ListRow
-                  key={module.key}
-                  tile={
-                    <IconTile
-                      icon={KIND_ICON[module.kind]}
-                      tone='slate'
-                      size={24}
-                    />
-                  }
-                  label={module.title}
-                  count={modules.holders ? (held ?? 0) : undefined}
-                  countLabel={t('permissionMatrix.byModule.roleCount', {
-                    count: held ?? 0,
+                <NearViewport
+                  rowHeight={ROW_PX}
+                  // The query is part of the key: a new search starts from the first chunk again.
+                  key={`${query}:${part[0]?.key ?? index}`}
+                  rows={part.length}
+                  eager={eager}
+                >
+                  {part.map((module) => {
+                    const held = modules.holders?.[module.key]?.roles.length;
+                    return (
+                      <ListRow
+                        key={module.key}
+                        tile={
+                          <IconTile
+                            icon={KIND_ICON[module.kind]}
+                            tone='slate'
+                            size={24}
+                          />
+                        }
+                        label={module.title}
+                        count={modules.holders ? (held ?? 0) : undefined}
+                        countLabel={t('permissionMatrix.byModule.roleCount', {
+                          count: held ?? 0,
+                        })}
+                        active={modules.selected === module.key}
+                        onSelect={() => modules.onPick(module.key)}
+                      />
+                    );
                   })}
-                  active={modules.selected === module.key}
-                  onSelect={() => modules.onPick(module.key)}
-                />
+                </NearViewport>
               );
             })}
           </ul>

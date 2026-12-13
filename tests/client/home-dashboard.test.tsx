@@ -435,7 +435,7 @@ describe('home dashboard, state 4: an accountant with work in every group', () =
     expect(
       card('overdue').querySelector('[data-total="overdue"]'),
     ).toHaveTextContent('1,552.0');
-    expect(card('overdue')).toHaveTextContent('Total overdue (million)');
+    expect(card('overdue')).toHaveTextContent('Total overdue');
     // Whatever colour the total wears, the three totals are the same 28px size (`cn` used to drop `text-28` for a colour).
     const totals = [
       ...document.querySelectorAll<HTMLElement>(
@@ -494,11 +494,8 @@ describe('home dashboard, state 4: an accountant with work in every group', () =
     expect(figure('payableOverdue')).toHaveTextContent('312.0');
     // The daily line: the first day, the day it fell most with its remarks, and today.
     const trend = figure('trend');
-    const dayMonth = (iso: string) =>
-      new Intl.DateTimeFormat('en-US', {
-        day: '2-digit',
-        month: '2-digit',
-      }).format(new Date(`${iso}T00:00:00`));
+    // The axis writes day/month in every language, as the approved mock does.
+    const dayMonth = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
     expect(trend).toHaveTextContent(dayMonth(addDays(TODAY, -29)));
     expect(trend).toHaveTextContent(
       `Trả lương ${dayMonth(addDays(TODAY, 17 - 29))}`,

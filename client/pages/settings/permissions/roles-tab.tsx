@@ -1,13 +1,6 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Pencil } from 'lucide-react';
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactElement,
-} from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 
 import {
   DetailHeader,
@@ -80,18 +73,24 @@ export function RoleView({
   // Only a system administrator assigns a role that skips every check (access-redesign.md, "Tab Người nhận").
   const viewerUnrestricted = useCan('unrestricted').can;
   const sub = subOf(selected, params.get('sub'));
-  const detail = useSettingsData<{ data: RoleDetail }>(rolePath(selected.key));
+  const detail = useSettingsData<{ data: RoleDetail }>(
+    rolePath(selected.key),
+    // A role seen before (or read ahead by the page) shows at once while it is read anew: switching roles does not wait
+    // for the server. The matrix is keyed by the revision, so a changed answer redraws it.
+    { remember: true },
+  );
   const role =
     detail.data?.data.key === selected.key ? detail.data.data : undefined;
-  const [deleting, setDeleting] = useState(false);
-  const [editing, setEditing] = useState(false);
-  // Whether the Quyền tab is in edit mode: the head's "Sửa quyền" shows only while it is not.
-  const [editingPermissions, setEditingPermissions] = useState(false);
-  // The Quyền tab hands over its "start editing" here, so the head's button needs no address key.
-  const startEditRef = useRef<(() => void) | undefined>(undefined);
-  const registerEditStart = useCallback((start: (() => void) | undefined) => {
-    startEditRef.current = start;
-  }, []);
+  // The page no longer keys RoleView by the role (switching a role must not unmount the whole detail: performance.md,
+  // 18), so what is open belongs to the role it was opened for and is closed by switching to another.
+  const [deletingKey, setDeletingKey] = useState<string>();
+  const [editingKey, setEditingKey] = useState<string>();
+  const deleting = deletingKey === selected.key;
+  const editing = editingKey === selected.key;
+  const setDeleting = (open: boolean) =>
+    setDeletingKey(open ? selected.key : undefined);
+  const setEditing = (open: boolean) =>
+    setEditingKey(open ? selected.key : undefined);
 
   const goSub: Go = (next) => go({ ...clearSubParams(), ...next });
   // An old link (`sub=history`) shows the Nhật ký tab and its address becomes `sub=log`, filters kept.
@@ -132,26 +131,6 @@ export function RoleView({
             : (selected.description ?? t('permissionAdmin.role.noDescription'))
         }
         switchLabel={t('permissionAdmin.page.switchRole')}
-        actions={
-          sub === 'permissions' &&
-          role &&
-          !selected.unrestricted &&
-          !editingPermissions ? (
-            <Button
-              className='pointer-coarse:h-10'
-              disabled={!(canUpdate && selected.editable)}
-              title={
-                canUpdate && selected.editable
-                  ? undefined
-                  : t('permissionMatrix.edit.notAllowed')
-              }
-              onClick={() => startEditRef.current?.()}
-            >
-              <Pencil aria-hidden />
-              {t('permissionMatrix.edit.start')}
-            </Button>
-          ) : undefined
-        }
         menu={
           <RowActions
             label={t('settings.actionsFor', { name })}
@@ -226,9 +205,6 @@ export function RoleView({
               onDirty={onDirty}
               registerDiscard={registerDiscard}
               onReload={detail.reload}
-              onEditingChange={setEditingPermissions}
-              editFromHead
-              registerEditStart={registerEditStart}
               onCreateRole={onCreate}
               roleCount={roleCount}
               onSaved={(saved) => {
@@ -239,19 +215,23 @@ export function RoleView({
           </div>
         )
       ) : sub === 'assignees' ? (
-        <AssigneesPanel
-          roleKey={selected.key}
-          roleName={name}
-          canAssign={canAssign}
-          locked={
-            selected.unrestricted && !viewerUnrestricted
-              ? t('permissionAdmin.role.privilegedAssign')
-              : undefined
-          }
-          params={params}
-          safeGo={safeGo}
-          onSaved={onRolesChanged}
-        />
+        // No `key` on these two panels or on a wrapper: a keyed element here left its old DOM behind when the tab changed
+        // (found 2026-12-13 by picking Nhật ký and Quyền three times). They read by `roleKey` and restart their own state.
+        <>
+          <AssigneesPanel
+            roleKey={selected.key}
+            roleName={name}
+            canAssign={canAssign}
+            locked={
+              selected.unrestricted && !viewerUnrestricted
+                ? t('permissionAdmin.role.privilegedAssign')
+                : undefined
+            }
+            params={params}
+            safeGo={safeGo}
+            onSaved={onRolesChanged}
+          />
+        </>
       ) : (
         <RoleHistory roleKey={selected.key} params={params} safeGo={safeGo} />
       )}
@@ -269,8 +249,8 @@ export function RoleView({
           }}
         />
       ) : null}
-      {/* RoleView is keyed by the role on the page, so nothing inside needs the role as its key. */}
       <RoleDeleteDialog
+        key={selected.key}
         roleKey={selected.key}
         name={name}
         open={deleting}

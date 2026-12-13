@@ -106,8 +106,8 @@ describe('the remembered person', () => {
   it('asks only for the password and offers "Not you?"', () => {
     window.localStorage.setItem(KEY, 'thong.le');
     page();
-    expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
-    expect(screen.getByText('thong.le')).toBeVisible();
+    expect(screen.getByText('Welcome back')).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'thong.le' })).toBeVisible();
     expect(screen.queryByLabelText('Username or email')).toBeNull();
     fireEvent.click(
       screen.getByRole('button', { name: 'Use another account' }),
@@ -126,7 +126,7 @@ describe('the remembered person', () => {
     fireEvent.click(screen.getByRole('button', { name: /Get to work/ }));
     await waitFor(() =>
       expect(auth.username).toHaveBeenCalledWith(
-        { username: 'thong.le', password: 'secret-1' },
+        { username: 'thong.le', password: 'secret-1', rememberMe: true },
         expect.anything(),
       ),
     );
@@ -141,6 +141,30 @@ describe('the remembered person', () => {
     expect(initialsOf('thong.le')).toBe('TL');
     expect(initialsOf('an')).toBe('AN');
     expect(initialsOf('thong.le@congty.vn')).toBe('TL');
+  });
+});
+
+describe('keep me signed in', () => {
+  it('is ticked at first and sends rememberMe false when it is cleared', async () => {
+    page();
+    const box = screen.getByRole('checkbox', {
+      name: 'Keep me signed in for 30 days',
+    });
+    expect(box).toBeChecked();
+    fireEvent.click(box);
+    fireEvent.change(screen.getByLabelText('Username or email'), {
+      target: { value: 'thong.le' },
+    });
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'secret-1' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Sign in/ }));
+    await waitFor(() =>
+      expect(auth.username).toHaveBeenCalledWith(
+        { username: 'thong.le', password: 'secret-1', rememberMe: false },
+        expect.anything(),
+      ),
+    );
   });
 });
 

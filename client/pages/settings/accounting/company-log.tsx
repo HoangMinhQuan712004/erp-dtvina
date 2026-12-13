@@ -151,7 +151,7 @@ export function CompanyLog(): ReactElement {
           />
         }
         renderCard={(row) => (
-          <div className='flex min-h-11 flex-col gap-1 rounded-lg border bg-card px-3 py-2 text-[13px]'>
+          <div className='flex min-h-8 pointer-coarse:min-h-11 flex-col gap-1 rounded-lg border bg-card px-3 py-2 text-[13px]'>
             <span className='flex items-center justify-between gap-2 text-muted-foreground'>
               <span className='wrap-anywhere'>
                 {row.original.actorName ?? t('companyPage.log.system')}

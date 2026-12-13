@@ -41,6 +41,8 @@ export type DocumentErrorReason =
   | 'QUANTITY_EXCEEDED'
   // The approval flows (phase 9): a level found nobody; Rút lại after someone decided, or by someone else.
   | 'APPROVERS_NOT_FOUND'
+  // A branch of the flow set to "Không cho gửi" (docs/design/luong-duyet-dag.md, 3.1).
+  | 'APPROVAL_REFUSED'
   | 'APPROVAL_DECIDED'
   | 'NOT_SUBMITTER'
   // Catalogs (docs/design/catalogs.md): a catalog field naming a record that is not there or is turned off, two lines

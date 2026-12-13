@@ -164,7 +164,6 @@ function ModuleRoles({
   const saved = base.draft;
   const history = useHistory<Draft>(() => saved);
   const draft = history.value;
-  const [editRequested, setEditRequested] = useState(false);
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState<readonly string[]>();
   const [error, setError] = useState<unknown>();
@@ -192,7 +191,8 @@ function ModuleRoles({
   }, [rows, saved, draft]);
   const dirty = changed.size > 0;
   // Editing is offered on a phone too (owner order, kc4): each role card then lists its actions as labelled switches.
-  const editing = editRequested;
+  // Owner's decision 2026-12-13: no separate edit mode; whoever may update the roles edits in place.
+  const editing = canEdit;
 
   const adopt = (next: readonly RoleRow[]) => {
     const fresh = draftOfRows(next);
@@ -208,7 +208,6 @@ function ModuleRoles({
   useEffect(() => {
     registerDiscard(() => {
       history.reset(saved);
-      setEditRequested(false);
     });
   }, [registerDiscard, history, saved]);
   useEffect(() => () => registerDiscard(undefined), [registerDiscard]);
@@ -295,7 +294,6 @@ function ModuleRoles({
       });
       result.replaceData({ data: response.data });
       adopt(response.data.roles);
-      setEditRequested(false);
       setReview(false);
       toaster.show({
         type: 'success',
@@ -326,13 +324,11 @@ function ModuleRoles({
   const reload = () => {
     history.reset(saved);
     setConflict(undefined);
-    setEditRequested(false);
     result.reload();
   };
 
   const discard = () => {
     history.reset(saved);
-    setEditRequested(false);
     setConflict(undefined);
     setError(undefined);
   };
@@ -419,22 +415,6 @@ function ModuleRoles({
           onSearch: setQuery,
           label: t('permissionMatrix.byModule.search'),
         }}
-        end={
-          editing ? null : (
-            <Button
-              size='sm'
-              className='pointer-coarse:h-10'
-              disabled={!canEdit || !rows.some((row) => row.editable)}
-              title={
-                canEdit ? undefined : t('permissionMatrix.edit.notAllowed')
-              }
-              onClick={() => setEditRequested(true)}
-            >
-              <Pencil aria-hidden />
-              {t('permissionMatrix.byModule.edit')}
-            </Button>
-          )
-        }
       >
         <SegmentedFilter<'granted' | 'all'>
           label={t('permissionMatrix.filter.show')}
@@ -639,7 +619,7 @@ function ModuleRoles({
         ) : null}
       </div>
 
-      {editing ? (
+      {editing && dirty ? (
         <MatrixSaveBar
           label={t('permissionMatrix.byModule.editing', {
             module: module.title,

@@ -148,7 +148,7 @@ export function HomeTodo({
     ) : (
       <section data-slot='home-todo' aria-busy aria-label={title}>
         <div className='mb-3 flex flex-wrap items-center gap-x-3 gap-y-1'>
-          <h2 className='font-heading text-20 font-semibold'>
+          <h2 className='font-heading text-[1rem] font-semibold'>
             <Line className='w-28' />
           </h2>
         </div>
@@ -196,7 +196,7 @@ function Heading({ arranged }: { readonly arranged: Arranged }): ReactElement {
   const shares = barShares(arranged.byGroup);
   return (
     <div className='mb-3 flex flex-wrap items-center gap-x-3 gap-y-1'>
-      <h2 className='font-heading text-20 font-semibold'>
+      <h2 className='font-heading text-[1rem] font-semibold'>
         {t('homeDashboard.todo.title')}
       </h2>
       <p className='text-sm text-muted-foreground'>
@@ -357,7 +357,7 @@ function GroupCard({
       data-group={group}
       aria-label={t(`homeDashboard.todo.groups.${group}`)}
       className={cn(
-        'min-w-0 rounded-xl border bg-card p-4',
+        'min-w-0 rounded-xl border bg-card p-5',
         red &&
           'border-[color-mix(in_srgb,var(--status-cancelled)_35%,var(--border))] bg-[color-mix(in_srgb,var(--status-cancelled)_5%,var(--card))]',
         wide && 'min-[760px]:max-[1279px]:col-span-2',
@@ -372,7 +372,7 @@ function GroupCard({
               : undefined
           }
         />
-        <h3 className='flex-1 font-heading text-sm font-semibold'>
+        <h3 className='flex-1 font-heading text-[0.9375rem] font-semibold'>
           {t(`homeDashboard.todo.groups.${group}`)}
         </h3>
         {/* `text-28` stays in a plain string: `cn` takes the custom size for a colour and drops it when a colour class follows,
@@ -427,7 +427,7 @@ function GroupCard({
             </>
           );
           const className =
-            'flex min-h-12 min-w-0 items-center gap-3 rounded-md px-1 py-1.5 outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50';
+            'flex min-h-13 min-w-0 items-center gap-3 rounded-md px-1 py-1.5 outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50';
           return (
             <li key={key} data-row={key}>
               {to ? (
@@ -453,13 +453,13 @@ function GroupCard({
       {red && overdueMoney > 0 ? (
         <div className='mt-2 flex items-baseline justify-between gap-3 border-t border-[color-mix(in_srgb,var(--status-cancelled)_20%,var(--border))] pt-3'>
           <span className='text-sm text-muted-foreground'>
-            {t('homeDashboard.todo.overdueTotal', { unit: money.unit })}
+            {t('homeDashboard.todo.overdueTotal')}
           </span>
           <span
             data-total='overdue'
             className='font-heading text-xl font-semibold text-(--status-cancelled-foreground) tabular-nums'
           >
-            {money.figure(overdueMoney)}
+            {money.withUnit(overdueMoney)}
           </span>
         </div>
       ) : null}

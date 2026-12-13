@@ -9,8 +9,10 @@ import { useAppLocale } from '@nocobase/app-plugin-i18n/client';
 import {
   ArrowBigUp,
   ArrowRight,
-  Languages,
+  ChevronDown,
+  Globe,
   Lock,
+  Mail,
   TriangleAlert,
   User,
 } from 'lucide-react';
@@ -26,14 +28,16 @@ import {
 import { Link } from 'react-router';
 
 import { PasswordInput } from '#extensions/nocobase-auth-forms/password-input';
-import { Button } from '#components/ui/button';
+import { Button, buttonVariants } from '#components/ui/button';
 import { Input } from '#components/ui/input';
+import { Checkbox } from '#components/ui/checkbox';
 import { Label } from '#components/ui/label';
 import { Spinner } from '#components/ui/spinner';
 import { useLocaleChange } from '../../layouts/components/use-locale-change.js';
 
 import { BrandLogo } from '#components/brand-logo';
 import { LoginArt } from './login-art.js';
+import { LoginBackdrop } from './login-backdrop.js';
 import { SIGN_IN_PROVIDERS } from './login-providers.js';
 import {
   forgetIdentifier,
@@ -122,6 +126,7 @@ export default function LoginPage({
 
   return (
     <div className='login-page' data-scene={scene}>
+      <LoginBackdrop />
       <main className='login-card'>
         <div className='login-form-col' onKeyDown={onKey}>
           <div className='login-brand'>
@@ -131,7 +136,13 @@ export default function LoginPage({
             {scene === 'entering' ? (
               <Entering name={flow.userName} />
             ) : scene === 'blocked' ? (
-              <Blocked failure={flow.failure!} onRetry={flow.reset} />
+              <Blocked
+                failure={flow.failure!}
+                onRetry={flow.reset}
+                resetLink={
+                  resetCapability.data?.passwordResetAvailable !== false
+                }
+              />
             ) : (
               <SignInForm
                 busy={flow.phase === 'pending'}
@@ -178,6 +189,7 @@ interface SignInFormProps {
   readonly onSubmit: (values: {
     readonly identifier: string;
     readonly password: string;
+    readonly remember: boolean;
   }) => Promise<void>;
   readonly onOtherAccount: () => void;
   readonly onPasswordFilled: (filled: boolean) => void;
@@ -204,6 +216,7 @@ function SignInForm({
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [caps, setCaps] = useState(false);
+  const [keep, setKeep] = useState(true);
   const passwordRef = useRef<HTMLInputElement>(null);
   const returning = remembered !== undefined;
 
@@ -232,6 +245,7 @@ function SignInForm({
     void onSubmit({
       identifier: (returning ? remembered : identifier).trim(),
       password,
+      remember: keep,
     });
   };
 
@@ -243,8 +257,8 @@ function SignInForm({
             {initialsOf(remembered)}
           </span>
           <div>
-            <h1>{t('loginPage.returningHello')}</h1>
-            <p>{remembered}</p>
+            <p className='login-hi'>{t('loginPage.returningHello')}</p>
+            <h1>{remembered}</h1>
           </div>
         </div>
       ) : (
@@ -300,7 +314,6 @@ function SignInForm({
             ref={passwordRef}
             required
             showLabel={t('auth.showPassword')}
-            placeholder={t('loginPage.passwordHint')}
             value={password}
           />
         </div>
@@ -320,6 +333,15 @@ function SignInForm({
             <span>{t('loginPage.capsLock')}</span>
           </p>
         ) : null}
+      </div>
+
+      <div className='login-keep'>
+        <Checkbox
+          checked={keep}
+          id={`${id}-keep`}
+          onCheckedChange={(value) => setKeep(value === true)}
+        />
+        <Label htmlFor={`${id}-keep`}>{t('loginPage.remember')}</Label>
       </div>
 
       <Button className='login-submit' disabled={busy} size='lg' type='submit'>
@@ -371,9 +393,11 @@ function SignInForm({
 function Blocked({
   failure,
   onRetry,
+  resetLink,
 }: {
   readonly failure: LoginFailure;
   readonly onRetry: () => void;
+  readonly resetLink: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const left = useSecondsLeft(failure.retryAt);
@@ -402,6 +426,16 @@ function Blocked({
           {t('loginPage.retry')}
         </Button>
       )}
+      {resetLink ? (
+        <Link
+          className={buttonVariants({ size: 'lg', variant: 'outline' })}
+          to='/forgot-password'
+        >
+          <Mail aria-hidden='true' />
+          {t('loginPage.blockedReset')}
+        </Link>
+      ) : null}
+      <p className='login-alt'>{t('loginPage.blockedAsk')}</p>
     </section>
   );
 }
@@ -414,7 +448,7 @@ function LanguagePicker(): ReactElement | null {
   if (locales.length < 2) return null;
   return (
     <label className='login-lang'>
-      <Languages aria-hidden='true' />
+      <Globe aria-hidden='true' />
       <span className='sr-only'>{t('loginPage.language')}</span>
       <select
         disabled={switching}
@@ -427,6 +461,7 @@ function LanguagePicker(): ReactElement | null {
           </option>
         ))}
       </select>
+      <ChevronDown aria-hidden='true' />
     </label>
   );
 }

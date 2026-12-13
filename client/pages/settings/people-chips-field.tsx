@@ -241,7 +241,7 @@ export function PeopleChipsField({
                       <li key={row.id}>
                         <button
                           type='button'
-                          className='flex min-h-11 w-full items-center gap-2 rounded px-1.5 text-left text-sm hover:bg-muted'
+                          className='flex min-h-8 pointer-coarse:min-h-11 w-full items-center gap-2 rounded px-1.5 text-left text-sm hover:bg-muted'
                           onClick={() => {
                             add([{ id: row.id, name: row.name }]);
                             setQuery('');

@@ -261,7 +261,7 @@ function MatrixSheet({
               aria-selected={item.key === group?.key}
               onClick={() => setTab(item.key)}
               className={cn(
-                'text-14 -mb-px flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 border-transparent font-medium whitespace-nowrap',
+                'text-14 -mb-px flex min-h-8 pointer-coarse:min-h-11 shrink-0 items-center gap-1.5 border-b-2 border-transparent font-medium whitespace-nowrap',
                 item.key === group?.key
                   ? 'border-primary text-foreground'
                   : 'text-muted-foreground hover:text-foreground',

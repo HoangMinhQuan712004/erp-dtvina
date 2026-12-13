@@ -165,7 +165,7 @@ function NextNumberForm(): ReactElement {
               {t('numbering.admin.next.current')}
             </span>
             <span
-              className='font-mono text-lg font-semibold break-all'
+              className='font-mono text-16 font-semibold break-all'
               aria-live='polite'
             >
               {current.loading && !current.data ? '…' : (series.next ?? '–')}

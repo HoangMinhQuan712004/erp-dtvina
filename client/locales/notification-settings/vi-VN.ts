@@ -30,10 +30,10 @@ const notificationSettings = {
     system: 'Hệ thống',
   },
   provider: {
-    inApp: 'Hộp thư trong ứng dụng',
+    inApp: 'Trong ứng dụng',
     webPush: 'Web Push',
     email: 'Email',
-    smtp: 'SMTP',
+    smtp: 'Gửi qua SMTP',
     resend: 'Resend',
   },
   switch: {

@@ -1,5 +1,10 @@
 import { Plus } from 'lucide-react';
-import type { KeyboardEvent, ReactElement, ReactNode } from 'react';
+import {
+  useState,
+  type KeyboardEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { cn } from 'cn';
 
 import { CutText } from '#components/cut-text';
@@ -180,7 +185,9 @@ export function ListRow({
         closeList();
       }}
       className={cn(
-        'flex min-h-10 w-full items-center gap-2.5 rounded-md px-2 py-1 text-left text-sm outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11',
+        'flex w-full items-center gap-2.5 rounded-md px-2 py-1 text-left text-sm outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11',
+        // A foot entry is a plain control (32px with a mouse, the density rule); a list row keeps 40px.
+        asItem ? 'min-h-10' : 'min-h-8',
         active &&
           'bg-accent font-medium text-accent-foreground hover:bg-accent',
       )}
@@ -188,11 +195,7 @@ export function ListRow({
       {tile}
       {/* A long name wraps to a second line before anything is cut, and a cut one is whole in a tooltip (a press held,
           under a finger): a `title` alone never shows by touch (kc4, rule 22). */}
-      <TooltipProvider>
-        <CutText text={label} className='flex-1'>
-          {label}
-        </CutText>
-      </TooltipProvider>
+      <RowLabel label={label} />
       {mark}
       {count !== undefined ? (
         <CountFigure count={count} label={countLabel} />
@@ -202,6 +205,41 @@ export function ListRow({
   return asItem ? <li>{button}</li> : button;
 }
 
+/**
+ * Under a mouse a row's tooltips are built when the pointer first reaches the row, not with it: a list of 113 rows built
+ * 226 tooltip roots and providers, most of the 100 to 190 ms of a render of the Theo mô-đun list (owner 2026-12-13,
+ * performance). Until then the text carries its `title`. A finger has no hover to wait for, so on touch the tooltip is
+ * there from the start (a press held shows a cut name, rule 22).
+ */
+const touchFirst = (): boolean =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(pointer: coarse)').matches;
+
+function RowLabel({ label }: { readonly label: string }): ReactElement {
+  const [armed, setArmed] = useState(touchFirst);
+  if (armed)
+    return (
+      <TooltipProvider>
+        <CutText text={label} className='flex-1'>
+          {label}
+        </CutText>
+      </TooltipProvider>
+    );
+  return (
+    <span
+      data-slot='cut-text'
+      data-cut-text={label}
+      title={label}
+      className='line-clamp-2 min-w-0 flex-1 break-words whitespace-normal [-webkit-touch-callout:none]'
+      onPointerEnter={() => setArmed(true)}
+      onFocus={() => setArmed(true)}
+    >
+      {label}
+    </span>
+  );
+}
+
 function CountFigure({
   count,
   label,
@@ -209,20 +247,24 @@ function CountFigure({
   readonly count: number;
   readonly label?: string;
 }): ReactElement {
-  if (!label)
+  const [armed, setArmed] = useState(touchFirst);
+  const classes = 'shrink-0 text-xs text-muted-foreground tabular-nums';
+  if (!label) return <span className={classes}>{count}</span>;
+  if (!armed)
     return (
-      <span className='shrink-0 text-xs text-muted-foreground tabular-nums'>
-        {count}
+      <span
+        className={classes}
+        title={label}
+        onPointerEnter={() => setArmed(true)}
+      >
+        <span aria-hidden='true'>{count}</span>
+        <span className='sr-only'>{label}</span>
       </span>
     );
   return (
     <TooltipProvider>
       <Tooltip>
-        <TooltipTrigger
-          render={
-            <span className='shrink-0 text-xs text-muted-foreground tabular-nums' />
-          }
-        >
+        <TooltipTrigger render={<span className={classes} />}>
           <span aria-hidden='true'>{count}</span>
           <span className='sr-only'>{label}</span>
         </TooltipTrigger>

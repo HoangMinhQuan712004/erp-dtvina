@@ -118,7 +118,7 @@ export default function SettingsHomePage(): ReactElement {
   const results = useRef<HTMLUListElement>(null);
   return (
     <PageContainer className='space-y-4 sm:space-y-4 md:p-6'>
-      <PageHeader icon={Settings} tone='slate' title={t('settings.title')} />
+      <PageHeader title={t('settings.title')} />
       {loading ? (
         <Loading />
       ) : groups.length === 0 ? (
@@ -209,7 +209,7 @@ function SearchBox({
     }
   };
   return (
-    <InputGroup className='h-10 max-w-2xl bg-card pointer-coarse:h-11'>
+    <InputGroup className='h-10 max-w-220 bg-card pointer-coarse:h-11'>
       <InputGroupAddon>
         <Search aria-hidden />
       </InputGroupAddon>
@@ -259,7 +259,7 @@ function Results({
   const { t } = useTranslation();
   if (hits.length === 0)
     return (
-      <p role='status' className='max-w-2xl px-1 text-sm text-muted-foreground'>
+      <p role='status' className='max-w-220 px-1 text-sm text-muted-foreground'>
         {t('settingsHome.search.none', { query })}
       </p>
     );
@@ -275,7 +275,7 @@ function Results({
     <ul
       ref={listRef}
       aria-label={t('settingsHome.search.results')}
-      className={`${BLOCK} max-w-2xl`}
+      className={`${BLOCK} max-w-220`}
       onKeyDown={onKeyDown}
     >
       {hits.map((hit) => (

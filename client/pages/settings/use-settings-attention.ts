@@ -54,6 +54,13 @@ export function useSettingsAttention(
   >('erp/settingsFigures/pushCoverage', {
     active: has('notificationManagement'),
   });
+  const units = useListData<Answer<readonly unknown[]>>('org/units', {
+    active: has('settingsOrganization'),
+  });
+  const roles = useListData<Answer<readonly { editable?: boolean }[]>>(
+    'erp/permissions/roles',
+    { active: has('settingsPermissions') },
+  );
   const company = useListData<
     Answer<{ companyName?: unknown; taxId?: unknown; address?: unknown }>
   >('accounting/company', { active: has('accountingCompany') });
@@ -63,6 +70,8 @@ export function useSettingsAttention(
     [has('settingsUsers'), people],
     [has('settingsUsers'), invitations],
     [has('notificationManagement'), push],
+    [has('settingsOrganization'), units],
+    [has('settingsPermissions'), roles],
     [has('accountingCompany'), company],
   ] as const;
   const loading = reads.some(
@@ -73,6 +82,7 @@ export function useSettingsAttention(
     () => ({
       organization: entries.get('settingsOrganization')?.route.path,
       users: entries.get('settingsUsers')?.route.path,
+      permissions: entries.get('settingsPermissions')?.route.path,
       company: entries.get('accountingCompany')?.route.path,
       channels:
         findRoute(routes, 'notificationChannels')?.path ??
@@ -91,10 +101,21 @@ export function useSettingsAttention(
             (row) => row.status === 'expired',
           ).length,
           company: company.data?.data,
+          units: units.data?.data.length,
+          roles: roles.data?.data.filter((role) => role.editable).length,
           to,
         }),
       ),
-    [stuck.data, people.data, invitations.data, push.data, company.data, to],
+    [
+      stuck.data,
+      people.data,
+      invitations.data,
+      push.data,
+      company.data,
+      units.data,
+      roles.data,
+      to,
+    ],
   );
   const reload = (): void => {
     for (const [on, read] of reads) if (on && failed(read.error)) read.reload();

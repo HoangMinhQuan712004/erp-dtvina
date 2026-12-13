@@ -91,7 +91,7 @@ function Progress({
       className={cn('h-1.5 overflow-hidden rounded-sm bg-muted', className)}
     >
       <div
-        className='h-full rounded-sm bg-(--status-success)'
+        className='h-full rounded-sm bg-primary'
         style={{ width: `${(done / total) * 100}%` }}
       />
     </div>
@@ -153,25 +153,6 @@ export function SetupGuide(
     .filter(Boolean)
     .join(', ');
 
-  function skip(key: SetupStepKey): void {
-    const at = steps.findIndex((step) => step.key === key);
-    // The next step still to do, going round to the ones before it.
-    const next = [...steps.slice(at + 1), ...steps.slice(0, at)].find(
-      (step) => !settled(step),
-    );
-    if (next) select(next.key);
-    write(
-      'skippedSteps',
-      { step: key },
-      {
-        ...guide,
-        steps: steps.map((step) =>
-          step.key === key ? { ...step, skipped: true } : step,
-        ),
-      },
-    );
-  }
-
   const detail = (
     <SetupDetail
       key={selected}
@@ -179,7 +160,6 @@ export function SetupGuide(
       name={selected}
       step={steps.find((step) => step.key === selected)}
       onAdd={setAdding}
-      onSkip={skip}
       onLater={() =>
         write('guideState', { state: 'later' }, { ...guide, state: 'later' })
       }
@@ -300,15 +280,25 @@ export function SetupStrip(props: GuideProps): ReactElement {
   const write = useGuideWrite(props);
   const done = doneCount(steps);
   const total = steps.length + 1;
+  const left = steps
+    .filter((step) => !step.done && !step.skipped)
+    .map((step) => t(`homeSetup.steps.${step.key}.title`));
   return (
     <section
       data-slot='home-setup-strip'
       aria-label={t('homeSetup.guide.title')}
-      className='flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-4 py-2.5'
+      className='flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-4 py-3'
     >
-      <Progress done={done} total={total} className='w-24 shrink-0' />
-      <p className='min-w-48 flex-1 text-sm font-medium'>
-        {t('homeSetup.guide.strip', { done, total })}
+      <Progress done={done} total={total} className='w-30 shrink-0' />
+      <p className='min-w-48 flex-1 text-sm'>
+        <b className='font-semibold'>
+          {t('homeSetup.guide.strip', { done, total })}
+        </b>
+        {left.length ? (
+          <span className='ml-3 text-muted-foreground'>
+            {t('homeSetup.guide.stripLeft', { steps: left.join(', ') })}
+          </span>
+        ) : null}
       </p>
       <Button
         variant='outline'

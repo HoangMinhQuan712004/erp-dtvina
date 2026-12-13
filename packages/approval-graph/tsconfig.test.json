@@ -1,0 +1,5 @@
+{
+  "extends": "@nocobase/dev-config/tsconfig/node-tooling.json",
+  "compilerOptions": { "noEmit": true, "resolveJsonModule": true },
+  "include": ["src", "tests", "vitest.config.ts"]
+}

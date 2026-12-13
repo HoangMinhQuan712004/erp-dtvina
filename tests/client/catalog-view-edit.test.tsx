@@ -103,9 +103,10 @@ describe('a catalog record read', () => {
     expect(
       within(fields as HTMLElement).queryAllByRole('textbox'),
     ).toHaveLength(0);
+    // Stale before: the name is the head's title, so the body does not print it again (record-layout rule 17, f90527f4).
+    expect(screen.queryByText(copy.fields.name)).toBeNull();
+    expect(screen.queryByText('An Phát')).toBeNull();
     // What the record has.
-    expect(screen.getByText(copy.fields.name)).toBeInTheDocument();
-    expect(screen.getByText('An Phát')).toBeInTheDocument();
     expect(screen.getByText(copy.fields.phone)).toBeInTheDocument();
     // What it has not: no label, no "Not set", no empty row.
     expect(screen.queryByText(copy.fields.email)).toBeNull();
@@ -142,16 +143,20 @@ describe('the form of every catalog', () => {
     priceList: 2,
     // B12 added the tax category to the customer and supplier forms.
     // The catalog masters (2026-12-01) added the industry, the language and the market segment.
-    customer: 25,
+    // The 'Bên liên quan' flag (relatedParty) was added to the customer in 06527327 (TT133 B09): 25 -> 26.
+    customer: 26,
     supplierGroup: 5,
     // The country and the language (supplier.json) came with the catalog masters (2026-12-01).
-    supplier: 18,
+    // relatedParty was added to the supplier too in 06527327: 18 -> 19.
+    supplier: 19,
     paymentTerm: 12,
     paymentTermsTemplate: 3,
     // B17 added the account's currency.
-    account: 12,
+    // The account's terms group added originalTermMonths, provisionFor, cashFlowRole, restrictedUse, liabilityClass (TT99/TT133 work): 12 -> 17.
+    account: 17,
     costCenter: 4,
-    fiscalYear: 5,
+    // The statement basis and the share figures of the EPS note (TT99 B09) joined the fiscal year: 5 -> 11.
+    fiscalYear: 11,
     bank: 4,
     modeOfPayment: 3,
     // B15 added the account type and subtype.

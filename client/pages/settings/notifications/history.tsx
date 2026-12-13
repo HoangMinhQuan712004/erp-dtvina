@@ -469,7 +469,7 @@ export default function NotificationHistoryPage(): ReactElement {
                 <span className='flex items-start justify-between gap-2'>
                   <RecordLink
                     to={openPath(item)}
-                    className='flex min-h-11 min-w-0 items-center'
+                    className='flex min-h-8 pointer-coarse:min-h-11 min-w-0 items-center'
                   >
                     <SourceName label={item.source} />
                   </RecordLink>

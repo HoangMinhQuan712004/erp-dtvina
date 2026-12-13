@@ -18,8 +18,11 @@ import { databaseManagerToken } from '@nocobase/db';
 import { lifecycleDescriptionView } from '@nocobase/lifecycle';
 import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
+import { isGraph, type FlowGraph } from '@erp2/approval-graph';
 import { z } from 'zod';
 
+import { normalizeDiagram } from '../approval/graph.js';
+import { moneyFieldOf } from '../approval/money.js';
 import {
   FlowDefinitionError,
   normalizeFlow,
@@ -144,6 +147,8 @@ const ResolveInput = z
     definition: z.unknown().optional(),
     /** The lanes as being designed (see `impact`): the document takes the first whose conditions hold. */
     flows: DraftFlows.optional(),
+    /** For a diagram: the id of a step; the answer says where a rejection there goes (`rejected`). */
+    rejectAt: z.string().min(1).max(64).optional(),
   })
   .strict();
 const SamplesQuery = z
@@ -160,11 +165,6 @@ const ParametersInput = z
   })
   .strict();
 
-const ValueCountsQuery = z
-  .object({ field: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,63}$/u) })
-  .strict();
-const StepStatsParams = TypeParams;
-const ImpactInput = z.object({ flows: DraftFlows }).strict();
 const RoleSuggestionsQuery = z
   .object({
     type: typeKey,
@@ -219,14 +219,6 @@ async function design<T>(work: () => Promise<T>): Promise<T> {
     throw error;
   }
 }
-
-/** The cases in the order they are tried, the default flow last. */
-const orderedLanes = <T extends { readonly isDefault: boolean }>(
-  list: readonly T[],
-): T[] => [
-  ...list.filter((lane) => !lane.isDefault),
-  ...list.filter((lane) => lane.isDefault),
-];
 
 const errors = {
   '400': apiErrorResponse(400),
@@ -372,72 +364,23 @@ export const processRoutes: AppApiRouteContribution<Application> =
         tags: ['Process'],
         summary: 'Document types and their processes',
         description:
-          "Every registered document type: its process version, whether it has an execution part, its parts and how many parameters it declares, how many active approval flows it has (`flowCount`), how many approval steps those flows hold in all (`stepCount`), the titles of the default flow's steps (`approvers`), every active flow as a lane in the order tried, the default last, with its title and the titles of its steps (`flows`), and how many of its documents are in a running approval (`waitingCount`, counted over all documents, not by the caller's view scope). Titles are translation keys.",
+          "Every registered document type: its process version, whether it has an execution part, its parts and how many parameters it declares, and its approval flow in one line (`flow`): `active` (Cần duyệt), `version`, `steps`, `summary` (`kind` none, chain or branched, the step `titles` before the first fork, the `field` and `branches` of that fork) and `issues` (`errors`, `warnings` the checker finds). No figure about documents: the page that configures a flow carries none. Titles are translation keys.",
         operationId: 'listProcessTypes',
         responses: { '200': dataResponse(z.array(Anything)), ...errors },
       }),
       async (context) => {
-        // How many approval flows each type has and how many of its documents wait for approval: two grouped queries
-        // over all types (never one call per type), for the list's second line (docs/design/lam-lai-chung-tu.md, 2.1).
-        const query = app.container
-          .resolve(databaseManagerToken)
-          .connection().query;
-        const toMap = (
-          rows: readonly { type: string; count: number | string }[],
-        ) => new Map(rows.map((row) => [row.type, Number(row.count)]));
-        const flows = toMap(
-          await query
-            .selectFrom('approvalFlows')
-            .select((eb) => ['type', eb.fn.countAll().as('count')])
-            .where('active', '=', true)
-            .groupBy('type')
-            .execute<{ type: string; count: number | string }>(),
-        );
-        const waiting = toMap(
-          await query
-            .selectFrom('approvalRuns')
-            .select((eb) => ['type', eb.fn.countAll().as('count')])
-            .where('status', '=', 'running')
-            .groupBy('type')
-            .execute<{ type: string; count: number | string }>(),
-        );
-        // Steps and lanes in use per type (docs/design/vong-3-quy-trinh-danh-so.md): the flows of every type that has an
-        // active one, read in two statements however many types there are.
-        const steps = new Map<string, number>();
-        // Who approves, in the words of each flow's steps: the list shows the default flow and every case under it.
-        const approvers = new Map<string, string[]>();
-        const lanes = new Map<
-          string,
-          {
-            id: string;
-            title: string;
-            isDefault: boolean;
-            approvers: string[];
-          }[]
-        >();
-        const definitions = await app.container
+        const types = app.container
+          .resolve(documentRegistryToken)
+          .list()
+          .filter((type) => type.kind === 'document');
+        // One read of every type's flow (three statements however many types there are).
+        const flows = await app.container
           .resolve(approvalServiceToken)
-          .activeDefinitions([...flows.keys()]);
-        for (const item of definitions) {
-          const titles = item.definition.levels.map((level) => level.title);
-          steps.set(item.type, (steps.get(item.type) ?? 0) + titles.length);
-          if (item.isDefault && titles.length) approvers.set(item.type, titles);
-          lanes.set(item.type, [
-            ...(lanes.get(item.type) ?? []),
-            {
-              id: item.flowId,
-              title: item.title,
-              isDefault: item.isDefault,
-              approvers: titles,
-            },
-          ]);
-        }
+          .flowSummaries(types.map((type) => type.key));
         return context.json({
-          data: app.container
-            .resolve(documentRegistryToken)
-            .list()
-            .filter((type) => type.kind === 'document')
-            .map((type) => ({
+          data: types.map((type) => {
+            const flow = flows.get(type.key);
+            return {
               type: type.key,
               title: type.title,
               subsystem: type.subsystem,
@@ -449,12 +392,9 @@ export const processRoutes: AppApiRouteContribution<Application> =
                 title: part.title,
               })),
               parameterCount: Object.keys(type.processModel.parameters).length,
-              flowCount: flows.get(type.key) ?? 0,
-              stepCount: steps.get(type.key) ?? 0,
-              approvers: approvers.get(type.key) ?? [],
-              flows: orderedLanes(lanes.get(type.key) ?? []),
-              waitingCount: waiting.get(type.key) ?? 0,
-            })),
+              flow: flow ?? null,
+            };
+          }),
         });
       },
     );
@@ -838,6 +778,28 @@ export const processRoutes: AppApiRouteContribution<Application> =
       },
     );
 
+    router.get(
+      '/process/types/:type/roleHolders',
+      allowed('read'),
+      describeRoute({
+        tags: ['Process'],
+        summary: 'How many people hold each role the type’s flow names',
+        description:
+          'Read-only: for every role a step of the saved diagram names, `total`, the people who hold it now. A role nobody holds makes its step unable to run (the checker’s `roleNobody`).',
+        operationId: 'getProcessRoleHolders',
+        responses: { '200': dataResponse(Anything), ...errors },
+      }),
+      apiValidator('param', TypeParams),
+      async (context) => {
+        const { type } = context.req.valid('param');
+        return context.json({
+          data: await translate(() =>
+            app.container.resolve(approvalServiceToken).roleHoldersOf(type),
+          ),
+        });
+      },
+    );
+
     router.post(
       '/process/types/:type/resolve',
       allowed('read'),
@@ -879,6 +841,54 @@ export const processRoutes: AppApiRouteContribution<Application> =
           record = row;
         }
         record = { ...record, ...(input.values ?? {}) };
+        const submitter =
+          (input.submitterId ?? text(record.createdById)) ||
+          callerOf(context).userId;
+        // A diagram (sent in `definition`, or the type's saved flow when nothing pins another): the new model.
+        const approvals = app.container.resolve(approvalServiceToken);
+        if (
+          !input.flowId &&
+          !input.flows &&
+          (isGraph(input.definition) ||
+            (input.definition === undefined &&
+              !(await translate(() => approvals.getTypeFlow(type.key))).legacy))
+        ) {
+          let graph: FlowGraph | undefined;
+          if (input.definition !== undefined)
+            try {
+              graph = normalizeDiagram(input.definition, type);
+            } catch (error) {
+              if (error instanceof FlowDefinitionError)
+                throw new ApiError({
+                  status: 'INVALID_ARGUMENT',
+                  reason: 'FLOW_INVALID',
+                  domain: 'process',
+                  message: error.message,
+                });
+              throw error;
+            }
+          const resolved = await translate(() =>
+            approvals.resolve({
+              type: type.key,
+              record,
+              submitterId: submitter,
+              ...(graph ? { graph } : {}),
+              ...(input.rejectAt ? { rejectAt: input.rejectAt } : {}),
+            }),
+          );
+          return context.json({
+            data: {
+              ...resolved,
+              sample: input.documentId
+                ? {
+                    id: input.documentId,
+                    number:
+                      (record.number as string | null | undefined) ?? null,
+                  }
+                : null,
+            },
+          });
+        }
         let definition: FlowDefinition | undefined;
         if (input.definition !== undefined) {
           try {
@@ -935,70 +945,6 @@ export const processRoutes: AppApiRouteContribution<Application> =
                 }
               : null,
           },
-        });
-      },
-    );
-
-    router.get(
-      '/process/types/:type/valueCounts',
-      allowed('read'),
-      describeRoute({
-        tags: ['Process'],
-        summary: 'How the last 30 days of a type are spread over one field',
-        description:
-          "Documents created in the last 30 days counted by the value of `field` (one of the fields a flow may split on, `GET /approvals/types/:type/fields`). A number or date field answers `buckets` (20 equal cells between `min` and `max`) for the distribution chart; any other answers `values`, most frequent first. `topShare` is the most frequent value's share and `lowEffect` is true from 90% (or a single value): splitting on it changes nothing. Bounded: at most 20 000 rows or 200 values are read.",
-        operationId: 'getProcessValueCounts',
-        responses: { '200': dataResponse(Anything), ...errors },
-      }),
-      apiValidator('param', TypeParams),
-      apiValidator('query', ValueCountsQuery),
-      async (context) => {
-        const { type } = context.req.valid('param');
-        const { field } = context.req.valid('query');
-        return context.json({
-          data: await design(() => designs().valueCounts(type, field)),
-        });
-      },
-    );
-
-    router.get(
-      '/process/types/:type/stepStats',
-      allowed('read'),
-      describeRoute({
-        tags: ['Process'],
-        summary: 'How long each approval step and each approver really take',
-        description:
-          'From the approval tasks of the type created in the last 30 days (5 000 newest at most): per flow, level and person the number of tasks and the average seconds to decide (`steps`), and per person across the type (`people`).',
-        operationId: 'getProcessStepStats',
-        responses: { '200': dataResponse(Anything), ...errors },
-      }),
-      apiValidator('param', StepStatsParams),
-      async (context) => {
-        const { type } = context.req.valid('param');
-        return context.json({
-          data: await design(() => designs().stepStats(type)),
-        });
-      },
-    );
-
-    router.post(
-      '/process/types/:type/impact',
-      allowed('approvalFlows'),
-      describeRoute({
-        tags: ['Process'],
-        summary: 'What saving a drafted flow would change',
-        description:
-          "Read-only. Runs the type's documents of the last 30 days (500 newest) through the saved flows and through `flows` (the draft, in the order tried; each lane names the saved flow `id` it comes from). Answers how many documents each draft lane takes (`lanes`), and, when flows are saved, how many change lane, gain or lose a step or keep their steps with other approvers (`changes`) with the first 20 affected (`examples`). With no saved flow only `lanes` is filled. Needs the `approvalFlows` action: examples name documents.",
-        operationId: 'previewProcessImpact',
-        responses: { '200': dataResponse(Anything), ...errors },
-      }),
-      apiValidator('param', TypeParams),
-      apiValidator('json', ImpactInput),
-      async (context) => {
-        const { type } = context.req.valid('param');
-        const { flows } = context.req.valid('json');
-        return context.json({
-          data: await design(() => designs().impact(type, flows)),
         });
       },
     );
@@ -1093,17 +1039,35 @@ export const processRoutes: AppApiRouteContribution<Application> =
       allowed('read'),
       describeRoute({
         tags: ['Process'],
-        summary: 'Flows to start a type from, with the reasons',
+        summary: 'The four ways to start the flow of an empty type',
         description:
-          'Templates for "Bắt đầu từ một mẫu": the flows other types of the subsystem share (`chain`), a split on one of the type\'s own yes/no or choice fields (`split`) and the head of the submitter\'s unit (`head`), best first. Each carries `flows` (the lanes with their levels, ready to edit), `usage` (N of M types of the subsystem) and `reasons` (codes with figures from the last 30 days). `lowEffect` marks a split where one value holds 90% or more. `fields` lists the distribution summary of every field a split could use.',
+          'Fixed, with no figure about documents: `one` (one person approves), `two` (two steps), `ranges` (a split by ranges of the type’s money field: `field` names it and is null when the type has none, so the client offers it dimmed; `bound` is the first bound) and `copy` (`types`: the other types whose flow has at least one step, to copy from). The client builds the first three as diagrams (`templateGraph` of `@erp2/approval-graph`) and puts them on the diagram unsaved.',
         operationId: 'listProcessSuggestions',
         responses: { '200': dataResponse(Anything), ...errors },
       }),
       apiValidator('query', SuggestionsQuery),
       async (context) => {
-        const { type } = context.req.valid('query');
+        const { type: key } = context.req.valid('query');
+        const type = documentType(key);
+        const types = app.container
+          .resolve(documentRegistryToken)
+          .list()
+          .filter((item) => item.kind === 'document' && item.key !== type.key);
+        const flows = await app.container
+          .resolve(approvalServiceToken)
+          .flowSummaries(types.map((item) => item.key));
         return context.json({
-          data: await design(() => designs().suggestions(type)),
+          data: [
+            { id: 'one' },
+            { id: 'two' },
+            { id: 'ranges', field: moneyFieldOf(type), bound: 20_000_000 },
+            {
+              id: 'copy',
+              types: types
+                .filter((item) => (flows.get(item.key)?.steps ?? 0) > 0)
+                .map((item) => ({ type: item.key, title: item.title })),
+            },
+          ],
         });
       },
     );

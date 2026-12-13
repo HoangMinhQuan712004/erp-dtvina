@@ -595,7 +595,7 @@ function IntakeDialog({
               <Label
                 key={value}
                 htmlFor={`${id}-${value}`}
-                className='flex min-h-11 min-w-0 cursor-pointer items-start gap-2.5 rounded-lg border bg-card p-2.5 leading-snug font-normal has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-data-checked:border-primary has-data-checked:bg-accent'
+                className='flex min-h-8 pointer-coarse:min-h-11 min-w-0 cursor-pointer items-start gap-2.5 rounded-lg border bg-card p-2.5 leading-snug font-normal has-focus-visible:ring-3 has-focus-visible:ring-ring/50 has-data-checked:border-primary has-data-checked:bg-accent'
               >
                 {/* The radio renders a hidden input beside it; wrapped, neither takes a place in the card's row. */}
                 <span className='sr-only'>
@@ -685,7 +685,7 @@ function IntakeDialog({
                       return (
                         <li
                           key={user}
-                          className='flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 md:min-h-9'
+                          className='flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 md:min-h-8'
                         >
                           <PersonAvatar
                             id={user}
@@ -726,7 +726,7 @@ function IntakeDialog({
                         key={user}
                         className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2'
                       >
-                        <label className='flex min-h-11 min-w-0 flex-1 items-center gap-3 md:min-h-9'>
+                        <label className='flex min-h-11 min-w-0 flex-1 items-center gap-3 md:min-h-8'>
                           <Checkbox
                             checked={picked}
                             onCheckedChange={(next) =>

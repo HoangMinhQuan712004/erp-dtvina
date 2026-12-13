@@ -8,6 +8,8 @@ export const soatLam = {
     previewPhone: 'Điện thoại',
     previewEmail: 'Email',
     previewWebsite: 'Trang web',
+    previewNone: 'chưa có',
+    previewEmpty: 'Chưa điền địa chỉ, điện thoại, email hay trang web.',
     previewLogo: 'Biểu trưng',
   },
   roles: {

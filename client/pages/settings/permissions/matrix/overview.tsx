@@ -1,8 +1,10 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import { Ellipsis, TriangleAlert } from 'lucide-react';
-import { memo, type ReactElement } from 'react';
+import { memo, useDeferredValue, type ReactElement } from 'react';
 
+import { NearViewport } from '#components/near-viewport';
+import { chunksOf } from '#lib/chunks-of';
 import { Button } from '#components/ui/button';
 import {
   DropdownMenuContent,
@@ -54,13 +56,16 @@ export const Overview = memo(function Overview({
   onSectionPreset,
   onSectionDialog,
 }: OverviewProps): ReactElement {
+  // A filter that brings in many more lines (Đã cấp to Tất cả: 21 to 113) draws the chip first and the lines in the
+  // background; the page stays interruptible instead of spending 70 to 110 ms on one frame (performance.md, 16).
+  const shown = useDeferredValue(sections);
   return (
     <div className='columns-[19rem] gap-4'>
-      {sections.map((section) => (
+      {shown.map((section) => (
         <SectionCard
           key={section.key}
           section={section}
-          alone={sections.length === 1}
+          alone={shown.length === 1}
           draft={draft}
           changed={changed}
           editing={editing}
@@ -74,6 +79,10 @@ export const Overview = memo(function Overview({
     </div>
   );
 });
+
+/** Lines built per step, and the height of one (`min-h-8`). */
+const LINE_CHUNK = 12;
+const LINE_PX = 32;
 
 function SectionCard({
   section,
@@ -115,13 +124,25 @@ function SectionCard({
       onOpen={onOpen}
     />
   );
+  // Over a hundred lines are built in chunks as they near the scroll window; the first chunk of a card at once.
+  const lines = (modules: readonly MatrixModule[]) =>
+    chunksOf(modules, LINE_CHUNK).map((part, index) => (
+      <NearViewport
+        key={part.at(0)?.key}
+        rows={part.length}
+        rowHeight={LINE_PX}
+        eager={index === 0}
+      >
+        {part.map(line)}
+      </NearViewport>
+    ));
   const sub = (title: string, modules: readonly MatrixModule[]) =>
     modules.length ? (
       <li key={title} className='break-inside-avoid'>
         <h3 className='px-3 pt-2 pb-0.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase'>
           {title}
         </h3>
-        <ul>{modules.map(line)}</ul>
+        <ul>{lines(modules)}</ul>
       </li>
     ) : null;
   return (
@@ -169,7 +190,7 @@ function SectionCard({
             {sub(t('permissionMatrix.overview.catalogs'), catalogs)}
           </>
         ) : (
-          [...documents, ...catalogs].map(line)
+          lines([...documents, ...catalogs])
         )}
         {headings.size > 1
           ? [...headings].map((heading) =>
@@ -178,7 +199,7 @@ function SectionCard({
                 admin.filter((module) => module.heading === heading),
               ),
             )
-          : admin.map(line)}
+          : lines(admin)}
       </ul>
     </section>
   );

@@ -5,13 +5,11 @@ import {
   ChevronDown,
   Copy,
   ListChecks,
-  Pencil,
   ShieldCheck,
   TriangleAlert,
   Zap,
 } from 'lucide-react';
 import {
-  Activity,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -78,11 +76,10 @@ import {
   type Preset,
 } from './modules.js';
 import { Overview } from './overview.js';
-import { KeepWhileHidden, LegendButton } from './parts.js';
+import { LegendButton } from './parts.js';
 import { RiskHint } from './risk-hint.js';
 import { StarterHint } from './starter-hint.js';
 import { unusedRiskGrants, type RoleUsageData } from './risk-suggestion.js';
-import { RoleTable } from './role-table.js';
 import { MatrixSaveBar } from './save-bar.js';
 import type { PermissionLayout, RolePermissionsProps } from './types.js';
 import { useHistory, useUndoKeys } from './use-history.js';
@@ -117,11 +114,8 @@ export function RolePermissions({
   registerDiscard,
   onSaved,
   onReload,
-  onEditingChange,
-  editFromHead = false,
   onCreateRole,
   roleCount,
-  registerEditStart,
 }: RolePermissionsProps): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -151,20 +145,14 @@ export function RolePermissions({
     carried ? { ...saved, ...carried } : saved,
   );
   const draft = history.value;
-  const [editing, setEditing] = useState(
-    () => canEdit && (params.get('edit') === '1' || carried !== undefined),
-  );
+  // Owner's decision 2026-12-13: there is no separate edit mode. Whoever may update the role has every cell clickable at
+  // once; the SaveBar appears after the first change. `editing` is kept as the name the children take.
+  const editing = canEdit;
   const [saving, setSaving] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [error, setError] = useState<unknown>();
   const [dialog, setDialog] = useState<'review' | 'copy' | 'bulk'>();
   const [sectionDialog, setSectionDialog] = useState<string>();
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
-
-  // `edit=1` (a new role opens here in edit mode) is read once and dropped from the address.
-  const editParam = params.get('edit');
 
   const changed = useMemo(
     () => changedModules(model, saved, draft),
@@ -186,7 +174,6 @@ export function RolePermissions({
   useEffect(() => {
     registerDiscard(() => {
       history.reset(saved);
-      setEditing(false);
     });
   }, [registerDiscard, history, saved]);
   useEffect(() => () => registerDiscard(undefined), [registerDiscard]);
@@ -201,11 +188,6 @@ export function RolePermissions({
   // Layout: Tổng quan the first time, then the last choice on this device; a phone shows Tổng quan only.
   const layout = usePermissionLayout();
   const shown: PermissionLayout = layout.shown;
-  // The layouts shown at least once on this tab (see the content below).
-  const [seen, setSeen] = useState<ReadonlySet<PermissionLayout>>(
-    () => new Set([shown]),
-  );
-  if (!seen.has(shown)) setSeen(new Set([...seen, shown]));
   useEffect(() => onLayoutChange(shown), [shown, onLayoutChange]);
 
   // Filters live in the address (q, granted, risk); typing updates the list at once and the address shortly after.
@@ -224,9 +206,16 @@ export function RolePermissions({
   const savedCounts = useMemo(() => counts(model, saved), [model, saved]);
   // M5: what the role's holders did in the last 30 days, to point at a risk permission nobody uses. Only a viewer who may
   // edit the role sees it; a refusal or an error just means no hint.
+  // Asked a moment after the role is on screen, never with it: a grouped read of the audit trail (130 to 160 ms) must
+  // not share the first paint or the role switch with the page (owner 2026-12-13, performance); the hint comes later.
+  const [usageFor, setUsageFor] = useState<string>();
+  useEffect(() => {
+    const timer = window.setTimeout(() => setUsageFor(role.key), 700);
+    return () => window.clearTimeout(timer);
+  }, [role.key]);
   const usage = useSettingsData<{ data: RoleUsageData }>(
     `erp/settingsFigures/roleUsage?role=${encodeURIComponent(role.key)}`,
-    { active: canEdit },
+    { active: canEdit && usageFor === role.key },
   );
   const unusedRisks = useMemo(
     () => unusedRiskGrants(model, saved, usage.data?.data),
@@ -235,18 +224,34 @@ export function RolePermissions({
   const grantedParam = params.get('granted');
   // Opens on "Đã cấp" when the role holds anything, otherwise on "Tất cả", so a new role shows its modules at "Chưa có"
   // instead of an empty page (components.md, owner's review rule 4). `granted=1` or `0` in the address overrides it.
+  // A chip applies at once and its address follows shortly after, like the search (owner 2026-12-13, performance):
+  // writing the address renders the whole application shell again (routes, layout, role list), which a chip must not
+  // wait for. `pending` holds what was chosen until the address is written.
+  const [pending, setPending] = useState<{ granted?: boolean; risk?: boolean }>(
+    {},
+  );
   const granted =
-    grantedParam === null ? savedCounts.any : grantedParam !== '0';
-  const risk = params.get('risk') === '1';
-  // `edit=1` is also how the head's "Sửa quyền" (04-vai-tro) reaches this tab once it is open: it starts editing here, and
-  // the key is dropped from the address either way.
-  // `edit=1` only drops from the address (a new role opens in edit mode through the initial state above). The page head's
-  // "Sửa quyền" does not write it any more: it calls `startEditing` through `registerEditStart`, from a click.
+    pending.granted ??
+    (grantedParam === null ? savedCounts.any : grantedParam !== '0');
+  const risk = pending.risk ?? params.get('risk') === '1';
   useEffect(() => {
-    if (editParam) safeGo({ edit: undefined }, true);
-  }, [editParam, safeGo]);
-  useEffect(() => onEditingChange?.(editing), [editing, onEditingChange]);
-  useEffect(() => () => onEditingChange?.(false), [onEditingChange]);
+    if (pending.granted === undefined && pending.risk === undefined) return;
+    const timer = window.setTimeout(() => {
+      safeGo(
+        {
+          ...(pending.granted === undefined
+            ? {}
+            : { granted: pending.granted ? '1' : '0' }),
+          ...(pending.risk === undefined
+            ? {}
+            : { risk: pending.risk ? '1' : undefined }),
+        },
+        true,
+      );
+      setPending({});
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [pending, safeGo]);
   const filter = useMemo(
     () => ({ query, granted, risk }),
     [query, granted, risk],
@@ -359,19 +364,6 @@ export function RolePermissions({
       },
       onSectionPreset: setSectionPreset,
       onSectionDialog: (key) => setSectionDialog(key),
-      onCollapse: (key) =>
-        setCollapsed((old) => {
-          const next = new Set(old);
-          if (next.has(key)) next.delete(key);
-          else next.add(key);
-          return next;
-        }),
-      onCollapseAll: () =>
-        setCollapsed((old) =>
-          old.size
-            ? new Set()
-            : new Set(model.sections.map((section) => section.key)),
-        ),
     };
   }, [apply, change, model, notify, open, sectionOf, t, setSectionDialog]);
 
@@ -392,7 +384,6 @@ export function RolePermissions({
         title: t('permissionMatrix.edit.saved', { role: roleName }),
       });
       setDialog(undefined);
-      setEditing(false);
       const next = draftOf(model, response.data.matrix);
       setBase({
         draft: next,
@@ -424,7 +415,6 @@ export function RolePermissions({
     const kept = draft;
     const count = changed.size;
     history.reset(saved);
-    setEditing(false);
     setConflict(false);
     setError(undefined);
     if (!count) return;
@@ -436,7 +426,6 @@ export function RolePermissions({
       action: {
         label: t('permissionMatrix.edit.undoDiscard'),
         onClick: () => {
-          setEditing(true);
           history.apply(() => kept);
           toaster.close(id);
         },
@@ -545,38 +534,8 @@ export function RolePermissions({
     ),
     [safeGo, t],
   );
-  const startEditing = () => {
-    setEditing(true);
-    setConflict(false);
-    // Nothing granted yet: show every module, since there is nothing under "Đã cấp" to edit.
-    if (!savedCounts.any && granted) safeGo({ granted: '0' }, true);
-  };
-  // The page head starts editing through this (a click there is the event); the latest `startEditing` is read from a ref.
-  const startRef = useRef(startEditing);
-  useLayoutEffect(() => {
-    startRef.current = startEditing;
-  });
-  useEffect(() => {
-    registerEditStart?.(canEdit ? () => startRef.current() : undefined);
-    return () => registerEditStart?.(undefined);
-  }, [registerEditStart, canEdit]);
-  const editButton = (
-    <Button
-      size='sm'
-      className='pointer-coarse:h-10'
-      disabled={!canEdit}
-      title={canEdit ? undefined : t('permissionMatrix.edit.notAllowed')}
-      onClick={startEditing}
-    >
-      <Pencil aria-hidden />
-      {t('permissionMatrix.edit.start')}
-    </Button>
-  );
-
   // Only "Đã cấp" chosen on purpose can be empty (a role with nothing opens on "Tất cả"): one block with the way out.
-  // "Sửa quyền" stays in the toolbar only.
-  const nothingYet =
-    !editing && !savedCounts.any && granted && !requestedModule;
+  const nothingYet = !dirty && !savedCounts.any && granted && !requestedModule;
 
   let content: ReactElement;
   if (nothingYet) {
@@ -612,7 +571,6 @@ export function RolePermissions({
             draft={draft}
             changed={changed}
             editing={editing}
-            collapsed={collapsed}
             selected={openModule?.key}
             total={model.modules.length}
             handlers={handlers}
@@ -627,70 +585,35 @@ export function RolePermissions({
         data-matrix-scroll='overview'
       >
         <div className='flex flex-col gap-3'>
-          {/* Editing keeps the per-module cards (cells matter there); reading is the table "Module / Mức / Được làm /
-              Phạm vi", one row per subsystem (04-vai-tro). */}
-          {editing ? (
-            sections.length ? (
-              <Overview
-                sections={sections}
-                draft={draft}
-                changed={changed}
-                editing={editing}
-                selected={openModule?.key}
-                riskMode={risk}
-                onOpen={handlers.onOpen}
-                onSectionPreset={handlers.onSectionPreset}
-                onSectionDialog={handlers.onSectionDialog}
-              />
-            ) : (
-              noMatch
-            )
-          ) : (
-            <RoleTable
+          {/* One style for every subsystem: a card with a line per module, the same for whoever edits and whoever only
+              reads. The page is the only thing that scrolls (components.md, one vertical scroll). */}
+          {sections.length ? (
+            <Overview
               sections={sections}
               draft={draft}
               changed={changed}
+              editing={editing}
               selected={openModule?.key}
+              riskMode={risk}
               onOpen={handlers.onOpen}
-              empty={noMatch}
+              onSectionPreset={editing ? handlers.onSectionPreset : undefined}
+              onSectionDialog={editing ? handlers.onSectionDialog : undefined}
             />
+          ) : (
+            noMatch
           )}
         </div>
       </div>
     );
-    // Both layouts stay mounted where the switch exists, so switching shows a ready tree instead of building ~500
-    // cells. One never shown yet is built in the background (a hidden Activity: no layout, its rendering waits until
-    // the shown one is done). Once shown, the hidden one is put aside with `content-visibility: hidden` in the same
-    // box: the browser keeps its style and layout, and showing it again only paints (display: none, which Activity
-    // uses, made each switch recompute the style and layout of every cell). While hidden it skips every update
-    // (KeepWhileHidden) and catches up once when shown. A phone shows Tổng quan only and never builds the grid.
-    const pane = (name: PermissionLayout, body: ReactElement) => {
-      const hidden = shown !== name;
-      return (
-        <Activity mode={seen.has(name) ? 'visible' : 'hidden'}>
-          <div
-            className={cn(
-              'absolute inset-0 flex flex-col',
-              hidden && 'pointer-events-none [content-visibility:hidden]',
-            )}
-            inert={hidden}
-            aria-hidden={hidden || undefined}
-          >
-            <KeepWhileHidden hidden={hidden}>{body}</KeepWhileHidden>
-          </div>
-        </Activity>
-      );
-    };
+    // Only the layout on screen is built (owner 2026-12-13, performance): a hidden twin made the browser lay out and
+    // style a second tree of ~500 cells on every tab open and every role switch. The other one is built when chosen.
     content = (
       <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
-        {layout.canSwitch ? (
-          <div className='relative min-h-0 min-w-0 flex-1'>
-            {pane('grid', grid)}
-            {pane('overview', overview)}
+        <div className='relative min-h-0 min-w-0 flex-1'>
+          <div className='absolute inset-0 flex flex-col'>
+            {shown === 'grid' && layout.canSwitch ? grid : overview}
           </div>
-        ) : (
-          overview
-        )}
+        </div>
       </div>
     );
   }
@@ -700,7 +623,7 @@ export function RolePermissions({
       className='@container flex min-h-0 min-w-0 flex-1 flex-col'
       data-permission-layout={shown}
     >
-      {!editing && canEdit ? (
+      {canEdit && !dirty ? (
         <RiskHint
           roleKey={role.key}
           roleName={roleName}
@@ -708,14 +631,13 @@ export function RolePermissions({
           holders={usage.data?.data.holders ?? 0}
           days={usage.data?.data.days ?? 30}
           onRemove={(risk) => {
-            startEditing();
             change(risk.moduleKey, (module, access) =>
               setAction(module, access, risk.action, false),
             );
           }}
         />
       ) : null}
-      {!editing &&
+      {!dirty &&
       !savedCounts.any &&
       onCreateRole &&
       (roleCount ?? 99) <= STARTER_ROLES ? (
@@ -739,7 +661,37 @@ export function RolePermissions({
                 model.noTypes ? t('permissionMatrix.empty.noTypes') : undefined
               }
             />
-            {editing || editFromHead ? null : editButton}
+            {canEdit ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      variant='outline'
+                      size='sm'
+                      className='pointer-coarse:h-10 max-md:hidden'
+                      aria-label={t('permissionMatrix.edit.quick')}
+                      disabled={saving}
+                    />
+                  }
+                >
+                  <Zap aria-hidden />
+                  <span className='@max-[54rem]:hidden'>
+                    {t('permissionMatrix.edit.quick')}
+                  </span>
+                  <ChevronDown aria-hidden />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align='end'>
+                  <DropdownMenuItem onClick={() => setDialog('copy')}>
+                    <Copy aria-hidden />
+                    {t('permissionMatrix.edit.copy')}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setDialog('bulk')}>
+                    <ListChecks aria-hidden />
+                    {t('permissionMatrix.edit.bulk')}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : null}
             {layout.canSwitch ? (
               <SegmentedFilter<PermissionLayout>
                 label={t('permissionMatrix.layout.label')}
@@ -773,7 +725,7 @@ export function RolePermissions({
             },
           ]}
           onChange={(value) =>
-            safeGo({ granted: value === 'granted' ? '1' : '0' }, true)
+            setPending((old) => ({ ...old, granted: value === 'granted' }))
           }
         />
         <Button
@@ -786,7 +738,7 @@ export function RolePermissions({
             risk &&
               'border-tone-orange-border bg-tone-orange-surface text-tone-orange-foreground hover:bg-tone-orange-surface',
           )}
-          onClick={() => safeGo({ risk: risk ? undefined : '1' }, true)}
+          onClick={() => setPending((old) => ({ ...old, risk: !risk }))}
         >
           <TriangleAlert aria-hidden className='text-(--status-warning)' />
           {t('permissionMatrix.filter.risk')}
@@ -850,7 +802,6 @@ export function RolePermissions({
               }
               usage={usage.data?.data}
               onRemoveUnused={(action) => {
-                startEditing();
                 change(openModule.key, (module, access) =>
                   setAction(module, access, action, false),
                 );
@@ -875,7 +826,7 @@ export function RolePermissions({
         </DetailDrawer>
       </div>
 
-      {editing ? (
+      {canEdit && dirty ? (
         <MatrixSaveBar
           // The role is named in the header above; the bar says what is going on, so it fits one line at 1440.
           label={t('permissionMatrix.edit.editing')}
@@ -888,46 +839,6 @@ export function RolePermissions({
           canRedo={history.canRedo}
           onUndo={history.undo}
           onRedo={history.redo}
-          extra={
-            <>
-              {/* Ghost tools beside Hoàn tác and Làm lại, after a rule (owner's review rule 10). Below 54rem of tab
-                  width (the role list beside it at 1024 and 1280) they show their icon only, named by aria-label and
-                  title, so the bar keeps one line. The tab root is the @container. */}
-              <span
-                aria-hidden
-                className='mx-1 h-5 w-px bg-border max-md:hidden'
-              />
-              {/* The two bulk tools are one menu (04-sua-nhanh): "Sao chép từ vai trò khác" and "Bật hoặc tắt cả một cột". */}
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant='ghost'
-                      size='sm'
-                      className='pointer-coarse:h-10 max-md:hidden'
-                      disabled={saving}
-                    />
-                  }
-                >
-                  <Zap aria-hidden />
-                  <span className='@max-[54rem]:hidden'>
-                    {t('permissionMatrix.edit.quick')}
-                  </span>
-                  <ChevronDown aria-hidden />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align='start' side='top'>
-                  <DropdownMenuItem onClick={() => setDialog('copy')}>
-                    <Copy aria-hidden />
-                    {t('permissionMatrix.edit.copy')}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setDialog('bulk')}>
-                    <ListChecks aria-hidden />
-                    {t('permissionMatrix.edit.bulk')}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </>
-          }
           onReview={() => setDialog('review')}
           onDiscard={discard}
           onSave={() => void save()}

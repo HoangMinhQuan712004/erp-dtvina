@@ -15,6 +15,7 @@ import {
   UserRoundIcon,
 } from 'lucide-react';
 import { Fragment, type ComponentType, type ReactElement } from 'react';
+import { cn } from 'cn';
 
 import { CellStack } from '#components/data-table';
 import { IconTile } from '#components/icon-tile';
@@ -153,10 +154,13 @@ export function SentenceWith({
   place,
   extras,
   count,
+  lean = false,
 }: {
   readonly labels: AuditLabels;
   readonly event: AuditEvent;
   readonly place: string;
+  /** A table row: the sentence alone on one line (density rule); the kind and place move to the row's tooltip and the hidden columns. */
+  readonly lean?: boolean;
   readonly extras?: SentenceExtras;
   /** How many identical rows this one stands for (more than one: "(8 lần)" after the sentence). */
   readonly count?: number;
@@ -169,8 +173,15 @@ export function SentenceWith({
       ? labels.objectType(event.objectType)
       : '';
   const verb = lowerFirst(labels.action(event.action));
+  const where = [object && kind ? kind : '', place].filter(Boolean).join(', ');
   return (
-    <span className='flex min-w-0 flex-col gap-0.5 py-1 whitespace-normal'>
+    <span
+      className={cn(
+        'flex min-w-0 flex-col gap-0.5 whitespace-normal',
+        !lean && 'py-1',
+      )}
+      title={lean && where ? where : undefined}
+    >
       <span className='break-words'>
         <span className='font-medium'>{labels.actor(event)}</span>{' '}
         {pieces ? (
@@ -214,10 +225,12 @@ export function SentenceWith({
           </>
         ) : null}
       </span>
-      <span className='flex flex-wrap gap-x-3 text-xs text-muted-foreground'>
-        {object && kind ? <span>{kind}</span> : null}
-        {place ? <span>{place}</span> : null}
-      </span>
+      {lean ? null : (
+        <span className='flex flex-wrap gap-x-3 text-xs text-muted-foreground'>
+          {object && kind ? <span>{kind}</span> : null}
+          {place ? <span>{place}</span> : null}
+        </span>
+      )}
     </span>
   );
 }

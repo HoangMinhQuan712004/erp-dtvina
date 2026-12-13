@@ -1,5 +1,16 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronRightIcon } from 'lucide-react';
+import {
+  BoxesIcon,
+  ChevronRightIcon,
+  FileTextIcon,
+  LandmarkIcon,
+  PackageIcon,
+  ReceiptTextIcon,
+  UsersIcon,
+  WarehouseIcon,
+  WalletIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
@@ -11,6 +22,24 @@ import { useFailedAt } from './hooks.js';
 import { useFormats } from './format.js';
 import { useHomeLinks } from './links.js';
 import type { Welcome } from './model.js';
+
+/** An icon for each page `WELCOME_PAGES` (server/accounting/home-people.ts) can list; anything else is a sheet. */
+const PAGE_ICON: Readonly<Record<string, LucideIcon>> = {
+  customer: UsersIcon,
+  supplier: UsersIcon,
+  customerGroup: UsersIcon,
+  supplierGroup: UsersIcon,
+  salesInvoice: ReceiptTextIcon,
+  purchaseInvoice: ReceiptTextIcon,
+  paymentEntry: WalletIcon,
+  journalEntry: FileTextIcon,
+  account: LandmarkIcon,
+  bankAccount: LandmarkIcon,
+  item: PackageIcon,
+  itemGroup: BoxesIcon,
+  warehouse: WarehouseIcon,
+  asset: BoxesIcon,
+};
 
 /** The read of `accounting/homeWelcome`. */
 export interface WelcomeRead {
@@ -90,14 +119,25 @@ export function HomeWelcome({
               <ul>
                 {pages.map((page) => {
                   const to = links.listPath(page.type);
+                  const PageIcon = PAGE_ICON[page.type] ?? FileTextIcon;
+                  const noun = t(`homeDashboard.welcome.unit.${page.type}`, {
+                    defaultValue: '',
+                  });
                   const row = (
                     <>
+                      <PageIcon
+                        aria-hidden
+                        className='size-4 shrink-0 text-muted-foreground'
+                      />
                       <span className='min-w-0 flex-1 truncate'>
                         {t(page.title)}
                       </span>
                       <span className='text-xs text-muted-foreground tabular-nums'>
-                        {formats.number.format(page.count)}
-                        {page.capped ? '+' : ''}
+                        <span>
+                          {formats.number.format(page.count)}
+                          {page.capped ? '+' : ''}
+                        </span>
+                        {noun ? <span>{` ${noun}`}</span> : null}
                       </span>
                       {to ? (
                         <ChevronRightIcon
@@ -112,12 +152,12 @@ export function HomeWelcome({
                       {to ? (
                         <Link
                           to={to}
-                          className='flex min-h-11 items-center gap-3 rounded-md px-1 text-sm outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50'
+                          className='flex min-h-8 pointer-coarse:min-h-11 items-center gap-3 rounded-md px-1 text-sm outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50'
                         >
                           {row}
                         </Link>
                       ) : (
-                        <div className='flex min-h-11 items-center gap-3 px-1 text-sm'>
+                        <div className='flex min-h-8 pointer-coarse:min-h-11 items-center gap-3 px-1 text-sm'>
                           {row}
                         </div>
                       )}

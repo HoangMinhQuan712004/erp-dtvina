@@ -7,7 +7,7 @@ export const pageTabs = {
   },
   process: {
     title: 'Approvals',
-    types: 'By document type',
+    types: 'Approval flows',
     delegations: 'Delegations',
     runs: 'Run history',
   },

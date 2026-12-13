@@ -1,5 +1,6 @@
 import permissionAdmin from './permission-admin/en-US.js';
 import permissionMatrix from './permission-matrix/en-US.js';
+import luongDuyet from './luong-duyet/en-US.js';
 import orgChart from './org-chart/en-US.js';
 import homeSetupWords from './home-setup/en-US.js';
 import homeDashboardWords from './home-daily/en-US.js';
@@ -155,6 +156,7 @@ const enUS = {
     submit: 'Sign in',
     submitReturning: 'Get to work',
     submitting: 'Signing in',
+    remember: 'Keep me signed in for 30 days',
     or: 'or',
     google: 'Sign in with Google',
     forgotUsername: 'Forgot your username? Ask your company administrator.',
@@ -168,6 +170,8 @@ const enUS = {
       'There were too many sign-in attempts from your network. Wait a few minutes and try again.',
     blockedLeft: 'left',
     retry: 'Try again',
+    blockedReset: 'Reset your password by email',
+    blockedAsk: 'Need in now? Ask your company administrator for help.',
     enteringTitle: 'Hello {{name}}',
     enteringTitleAnonymous: 'Signed in',
     enteringSub: 'Opening your workspace',
@@ -627,6 +631,7 @@ const enUS = {
         resetPassword: 'Reset password',
         unlock: 'Unlock a locked account',
         sendResetLink: 'Send a password reset link',
+        profileUpdate: 'Edited own profile',
         revokeSessions: 'Revoke sessions',
       },
       asset: { restore: 'Restore an asset', scrap: 'Scrap an asset' },
@@ -2669,6 +2674,8 @@ const enUS = {
       // Phase 9: the approval gate.
       APPROVERS_NOT_FOUND:
         'Nobody can approve a level of this document. Ask an administrator to check the approval flow.',
+      APPROVAL_REFUSED:
+        'The approval flow does not let this document be sent. Read the administrator’s note, correct the document and send it again.',
       APPROVAL_DECIDED:
         'Someone has already decided, so it can no longer be withdrawn.',
       NOT_SUBMITTER: 'Only the person who submitted it can withdraw it.',
@@ -2710,6 +2717,7 @@ const enUS = {
   },
   permissionAdmin,
   permissionMatrix,
+  luongDuyet,
   orgChart,
   // System settings › Thông báo (docs/design/notification-settings.md).
   notificationSettings,
@@ -5775,7 +5783,8 @@ const enUS = {
       infrastructure: 'Infrastructure',
     },
     search: {
-      label: 'Find a setting',
+      label:
+        'Find a setting, for example “tax code”, “letterhead”, “lock account”',
       clear: 'Clear the search',
       results: 'Search results',
       none: 'No setting matches “{{query}}”.',
@@ -5968,6 +5977,17 @@ const enUS = {
   },
   recordKind: { user: 'User', role: 'Role', unit: 'Unit' },
   userAdmin: {
+    addPerson: {
+      title: 'Add people',
+      invite: {
+        title: 'Send an invitation by email',
+        hint: 'They choose their own password. The invitation expires after 7 days.',
+      },
+      create: {
+        title: 'Create the account now',
+        hint: 'You set the password and give it to them.',
+      },
+    },
     // Invitations on the Users page (2026-11-21).
     invite: {
       eyebrow: 'Invitation',

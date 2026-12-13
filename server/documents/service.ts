@@ -2,11 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication/server';
-import {
-  isUniqueConstraintViolation,
-  type DatabaseConnection,
-  type DatabaseManager,
-} from '@nocobase/db';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import type {
   FilterAst,
   FilterBuilder,
@@ -52,6 +48,7 @@ import {
 } from '../process/declaration.js';
 import { SYSTEM_TRANSITIONS } from '../process/lifecycle.js';
 import { normalizeSearch, searchTextOf, searchWords } from './search.js';
+import { uniqueTargetOf } from './unique-target.js';
 import {
   addNode,
   ancestorsOf,
@@ -3247,7 +3244,10 @@ export class DocumentService {
       // The unique (type, number) of the registry, or `code` of a catalog's table: a typed number taken meanwhile, or
       // a generated one taken by a typed one that another process saved within the numbering cache time. Forgetting
       // the cache makes the next save check generated numbers against typed ones.
-      if (isUniqueConstraintViolation(error)) {
+      // Only a key of the number or the name is "taken" (`unique-target.ts`); any other unique key is a fault of the server and
+      // goes on as one, with its log, instead of being told to the user as a number already used.
+      const target = uniqueTargetOf(error);
+      if (target === 'number' || target === 'name') {
         numbering?.invalidate(type.key);
         if (keyed !== null)
           throw new DocumentError(

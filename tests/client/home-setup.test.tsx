@@ -253,15 +253,19 @@ describe('the first setup on the home page', () => {
     ).toBeVisible();
     expect(figures()).not.toBeInTheDocument();
     const submit = screen.getByRole('button', { name: copy.form.submit });
-    for (const radio of screen.getAllByRole('radio'))
-      expect(radio).not.toBeChecked();
+    // The sketch opens with Circular 99 chosen.
+    expect(
+      screen.getByRole('radio', { name: new RegExp(copy.form.tt99Title, 'u') }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole('radio', {
+        name: new RegExp(copy.form.tt133Title, 'u'),
+      }),
+    ).not.toBeChecked();
 
     await user.click(submit);
     expect(
       screen.getByText(enUS.docs.errors.ACCOUNTING_SETUP_COMPANY_NAME),
-    ).toBeVisible();
-    expect(
-      screen.getByText(enUS.docs.errors.ACCOUNTING_SETUP_CHART),
     ).toBeVisible();
     expect(calls.some((call) => call.method === 'POST')).toBe(false);
 
@@ -269,7 +273,9 @@ describe('the first setup on the home page', () => {
       screen.getByRole('textbox', { name: /Company name/u }),
       'Acme',
     );
-    await user.click(screen.getByRole('radio', { name: copy.form.tt99 }));
+    await user.click(
+      screen.getByRole('radio', { name: new RegExp(copy.form.tt99Title, 'u') }),
+    );
     await user.click(submit);
     await waitFor(() =>
       expect(calls.find((call) => call.method === 'POST')?.body).toEqual({
@@ -296,7 +302,11 @@ describe('the first setup on the home page', () => {
     await rendered;
     const name = await screen.findByRole('textbox', { name: /Company name/u });
     await user.type(name, 'Acme');
-    await user.click(screen.getByRole('radio', { name: copy.form.tt133 }));
+    await user.click(
+      screen.getByRole('radio', {
+        name: new RegExp(copy.form.tt133Title, 'u'),
+      }),
+    );
     await user.click(screen.getByRole('button', { name: copy.form.submit }));
     expect(await screen.findByText(copy.form.failed)).toBeVisible();
     expect(name).toHaveValue('Acme');
@@ -393,25 +403,15 @@ describe('the first setup on the home page', () => {
     expect(within(card).getByText('1121 Cash in bank')).toBeVisible();
   });
 
-  it('skips a step, goes to the next one, and lets the skipped one be done after all', async () => {
-    const user = userEvent.setup();
-    const { calls, rendered } = renderHome(twoDone);
+  it('has no "skip this step" button: the sketch offers only "later" (owner, 2026-12-13)', async () => {
+    const { rendered } = renderHome(twoDone);
     await rendered;
-    await user.click(
-      await screen.findByRole('button', { name: copy.guide.skip }),
-    );
-    expect(shown()).toBe(copy.steps.suppliers.title);
-    expect(line('customers')).toHaveTextContent(copy.guide.skipped);
-    expect(screen.getByText('3 of 7 done')).toBeVisible();
-    expect(calls).toContainEqual({
-      method: 'POST',
-      path: 'erp/setup/skippedSteps',
-      body: { step: 'customers' },
-    });
-    await user.click(line('customers'));
     expect(
-      await screen.findByRole('button', { name: copy.ways.customer.action }),
+      await screen.findByRole('button', { name: copy.guide.later }),
     ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: copy.guide.skip }),
+    ).not.toBeInTheDocument();
   });
 
   it('folds into one strip above the everyday page, and opens again', async () => {

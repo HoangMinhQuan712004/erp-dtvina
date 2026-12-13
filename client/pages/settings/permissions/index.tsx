@@ -1,8 +1,10 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ShieldCheck } from 'lucide-react';
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -32,7 +34,9 @@ import {
   TabBody,
 } from '#components/list-detail';
 import { Button } from '#components/ui/button';
+import { prefetchRemembered } from '#hooks/use-list-data';
 import { useTableFilterUrlState } from '#hooks/use-table-url-state';
+import { recall } from '#lib/remembered-answers';
 
 import {
   useRolePermission,
@@ -42,6 +46,7 @@ import {
 import {
   clearSubParams,
   HISTORY_PARAMS,
+  rolePath,
   subOf,
   useAdminItems,
   useCatalog,
@@ -88,6 +93,15 @@ const LEGACY_PRESETS: Readonly<Record<string, readonly FilterCondition[]>> = {
 
 type View = 'roles' | 'byModule' | 'log';
 
+/** An address change the page shows before it writes it. */
+interface SoftChange {
+  /** The router's search it was made from: once that changes, the change is stale. */
+  readonly base: URLSearchParams;
+  readonly next: Record<string, string | undefined>;
+  readonly replace: boolean;
+}
+const SOFT_DELAY_MS = 250;
+
 /**
  * System settings → Vai trò (docs/design/roles-page-ui.md, mục 4 and 5): the first page on the shared list-and-detail
  * pattern. The role list on the left (one line per role, then "Theo module" and "Lịch sử chung"), the role on the
@@ -102,7 +116,18 @@ export default function PermissionsPage(): ReactElement {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const title = useTitle();
-  const [params, setParams] = useSearchParams();
+  const [routerParams, setParams] = useSearchParams();
+  // A change of role, tab or view shows at once and the address follows 250 ms later (see `goSoft` below): the
+  // router draws the whole shell again on every address change, and that cost stays off the click's frame.
+  const [soft, setSoft] = useState<SoftChange>();
+  const params = useMemo(() => {
+    if (!soft || soft.base !== routerParams) return routerParams;
+    const result = new URLSearchParams(routerParams);
+    for (const [key, value] of Object.entries(soft.next))
+      if (value === undefined) result.delete(key);
+      else result.set(key, value);
+    return result;
+  }, [routerParams, soft]);
   const canLog = useCan({ resource: PERMISSION_LOG, action: 'read' }).can;
   const canCreate = useRolePermission('create');
   const canUpdate = useRolePermission('update');
@@ -152,6 +177,14 @@ export default function PermissionsPage(): ReactElement {
   // A safe change (a filter, the open module) keeps the draft: the leave guard lets it through. Changes sent before
   // the page has read the previous one back are merged, since react-router builds each from the last rendered search.
   // Two in a row used to ask "Bỏ các thay đổi?"; the patched navigation guard (.agents/rules/shell.md) fixed that.
+  const softRef = useRef<SoftChange | undefined>(undefined);
+  const routerParamsRef = useRef(routerParams);
+  const dirtyRef = useRef(false);
+  useLayoutEffect(() => {
+    routerParamsRef.current = routerParams;
+    dirtyRef.current = state.dirty || state.busy;
+  });
+  const softTimerRef = useRef<number | undefined>(undefined);
   const { allow } = leave;
   const location = useLocation();
   const unreadRef = useRef<Record<string, string | undefined>>({});
@@ -160,29 +193,63 @@ export default function PermissionsPage(): ReactElement {
   }, [location.key]);
   const safeGo = useCallback<Go>(
     (next, replace = true) => {
-      unreadRef.current = { ...unreadRef.current, ...next };
+      // An unwritten role or tab change goes out with it, or the write would make it stale.
+      const waiting =
+        softRef.current?.base === routerParamsRef.current
+          ? softRef.current.next
+          : undefined;
+      window.clearTimeout(softTimerRef.current);
+      unreadRef.current = { ...unreadRef.current, ...waiting, ...next };
       allow();
       go(unreadRef.current, replace);
     },
     [allow, go],
   );
+  // Every change that may leave a draft goes through the leave guard at once while changes are pending (it asks "Bỏ
+  // các thay đổi?" before anything moves). With nothing pending the page state changes first and the address is
+  // written once, 250 ms after the last change (quick clicks through several roles make one write). Back and Forward
+  // are the router's own: an address change from outside drops the unwritten change.
+  const goSoft = useCallback<Go>(
+    (next, replace = false) => {
+      if (dirtyRef.current) {
+        go(next, replace);
+        return;
+      }
+      const old = softRef.current;
+      const kept = old?.base === routerParamsRef.current ? old : undefined;
+      softRef.current = {
+        base: routerParamsRef.current,
+        next: { ...kept?.next, ...next },
+        replace: (kept?.replace ?? true) && replace,
+      };
+      setSoft(softRef.current);
+      window.clearTimeout(softTimerRef.current);
+      softTimerRef.current = window.setTimeout(() => {
+        const pending = softRef.current;
+        if (pending?.base !== routerParamsRef.current) return;
+        go(pending.next, pending.replace);
+      }, SOFT_DELAY_MS);
+    },
+    [go],
+  );
+  useEffect(() => () => window.clearTimeout(softTimerRef.current), []);
   const controls: PageControls = useMemo(
-    () => ({ params, go, safeGo, onDirty, registerDiscard }),
-    [params, go, safeGo, onDirty, registerDiscard],
+    () => ({ params, go: goSoft, safeGo, onDirty, registerDiscard }),
+    [params, goSoft, safeGo, onDirty, registerDiscard],
   );
 
   const roles = useRoles();
   const catalog = useCatalog();
   const admin = useAdminItems();
   const reloadRoles = roles.reload;
-  // "Theo module": the left list of modules with how many roles hold each (read only while that view is open).
+  // "Theo module": the left list of modules with how many roles hold each (read with the page, so opening Theo mô-đun finds it ready).
   const moduleModel = useMatrixModel(
     catalog.data?.data ?? NO_CATALOG,
     admin.items,
   );
   const holders = useSettingsData<{
     data: Record<string, { roles: string[]; people: number }>;
-  }>('erp/permissions/moduleAccess/holders', { active: view === 'byModule' });
+  }>('erp/permissions/moduleAccess/holders');
   const outlet = useMemo<PermissionsOutlet>(
     () => ({ onRoleCreated: () => reloadRoles() }),
     [reloadRoles],
@@ -209,6 +276,26 @@ export default function PermissionsPage(): ReactElement {
     matchesConditions(filter.conditions, fields, () => item.recipientCount);
   const list = roles.data?.data;
   const shown = list?.filter(matches);
+  // Each role's detail is read ahead, one at a time once the page is quiet, so switching roles finds it remembered
+  // (`useListData` with `remember`) instead of waiting for the server (performance.md, 18).
+  const api = useApiClient();
+  useEffect(() => {
+    if (!list || view !== 'roles') return;
+    const stop = new AbortController();
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        for (const role of list.slice(0, 24)) {
+          if (stop.signal.aborted) return;
+          if (recall(api, rolePath(role.key)) === undefined)
+            await prefetchRemembered(api, rolePath(role.key), stop.signal);
+        }
+      })();
+    }, 1500);
+    return () => {
+      window.clearTimeout(timer);
+      stop.abort();
+    };
+  }, [api, list, view]);
   const requestedRole = params.get('role');
   const selected =
     list?.find((role) => role.key === requestedRole) ??
@@ -260,11 +347,16 @@ export default function PermissionsPage(): ReactElement {
       filtered={filter.conditions.length > 0}
       onClearFilter={() => filter.setConditions([])}
       onSelect={(key) =>
-        go({ tab: undefined, role: key, sub: undefined, ...clearSubParams() })
+        goSoft({
+          tab: undefined,
+          role: key,
+          sub: undefined,
+          ...clearSubParams(),
+        })
       }
       onCreate={canCreate ? () => openCreate() : undefined}
       onRoles={() =>
-        go({
+        goSoft({
           ...clearSubParams(),
           tab: undefined,
           sub: undefined,
@@ -273,7 +365,7 @@ export default function PermissionsPage(): ReactElement {
         })
       }
       onByModule={() =>
-        go({
+        goSoft({
           ...clearSubParams(),
           ...leaveView,
           tab: 'byModule',
@@ -287,14 +379,14 @@ export default function PermissionsPage(): ReactElement {
               holders: holders.data?.data,
               selected: params.get('module') ?? moduleModel.modules[0]?.key,
               // Not `safeGo`: with changes pending the leave guard still asks.
-              onPick: (key) => go({ module: key }, true),
+              onPick: (key) => goSoft({ module: key }, true),
             }
           : undefined
       }
       onLog={
         canLog
           ? () =>
-              go({
+              goSoft({
                 ...clearSubParams(),
                 tab: 'log',
                 sub: undefined,
@@ -321,7 +413,7 @@ export default function PermissionsPage(): ReactElement {
           onDirty={onDirty}
           registerDiscard={registerDiscard}
           onOpenRole={(roleKey, moduleKey) =>
-            go({
+            goSoft({
               ...clearSubParams(),
               tab: undefined,
               module: undefined,
@@ -363,7 +455,6 @@ export default function PermissionsPage(): ReactElement {
   else if (selected)
     detail = (
       <RoleView
-        key={selected.key}
         role={selected}
         name={title(selected.title, selected.key)}
         catalog={catalog.data.data}
@@ -375,7 +466,10 @@ export default function PermissionsPage(): ReactElement {
         onCreate={canCreate ? () => openCreate() : undefined}
         roleCount={roles.data?.data.length}
         onDeleted={() => {
-          go({ role: undefined, sub: undefined, ...clearSubParams() }, true);
+          goSoft(
+            { role: undefined, sub: undefined, ...clearSubParams() },
+            true,
+          );
           reloadRoles();
         }}
       />

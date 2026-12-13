@@ -26,7 +26,7 @@ revision. The matrix only shows and edits it.
   list follows at once), `granted=1` for Đã cấp and `granted=0` for Tất cả, `risk=1` for Rủi ro. Without `granted` the
   tab opens on Đã cấp when the saved role holds anything and on Tất cả when it holds nothing, so a new role shows its
   modules at Chưa có instead of an empty page.
-  `edit=1` opens edit mode once and is dropped from the address. The page's `clearSubParams()` clears them all when the
+  There is no `edit=1`: the matrix has no edit mode (see "No edit mode" below). The page's `clearSubParams()` clears them all when the
   role or view changes.
 - Lưới or Tổng quan is per device: `localStorage['erp2.roles.permissionLayout']` (use-layout.ts). It reads as Tổng quan
   the first time, below 768px always, and when storage is blocked. The tab root carries `data-permission-layout`, and
@@ -58,7 +58,7 @@ revision. The matrix only shows and edits it.
 - Five levels, each a theme token: `--permission-none`, `view`, `entry`, `risk`, `full`
   (`client/theme/themes/*.css`). `levelOf` in modules.ts decides the level. There are 11 standard columns in three
   groups (Đọc, Nhập liệu, Rủi ro); everything else is "Thao tác riêng". A column that no module has is not shown.
-- In edit mode, cells are 40px on touch (`pointer-coarse:`). The name column (224px, 208px on touch) and the header
+- Cells are 40px on touch (`pointer-coarse:`). The name column (224px, 208px on touch) and the header
   stay sticky. A phone shows Tổng quan only, and editing there uses the DetailDrawer.
 - Column headers are never truncated: each standard column is as wide as its short label, and the ⚠ of the risk
   columns is on the RỦI RO group header once. The column menu's title gives the full action name.
@@ -142,7 +142,29 @@ On the development build at x1 a tick takes about 70 ms; the test asserts it bel
   (`cutHeaders`). The Playwright file is `.test.ts` because of the config's
   `testMatch`. The performance test swaps the catalog and the role in the browser only and aborts every write.
 
-## Đợt 5 (cai-dat-5-man-v2, 04 Vai trò)
+## No edit mode (owner's decision, 2026-12-13)
+
+Owner, on seeing a role's Quyền tab: "đừng có nhấn vào sửa quyền thì mới sửa quyền được chứ". This replaces every earlier
+paragraph below that speaks of "Sửa quyền", `edit=1`, `editFromHead`, `registerEditStart` or an edit mode.
+
+- Whoever may update the role (`canEdit`) has every cell clickable at once: the grid, Tổng quan (the lines open the drawer,
+  the section menu sets a level), the drawer's chips and Phạm vi, and Theo module with its switches on a phone.
+  Whoever may only read sees the same screens with nothing to press and no hint to edit. There is no head button,
+  no `edit=1`, no "Bấm Sửa quyền để đổi".
+- The SaveBar (`MatrixSaveBar`) shows only while there is a change: "N thay đổi", Hoàn tác, Làm lại, Bỏ thay đổi, Lưu. Undone
+  to nothing it hides. Save sends the revision the role was loaded at. Leaving with changes asks as before.
+- Risk actions stay one click; the SaveBar marks them. No confirmation per cell.
+- "Bỏ quyền này" (the risk hint and the drawer's "Ai dùng gần đây") sets the change off at once; the bar appears.
+- "Sửa nhanh" (copy from a role, turn a column on or off) is a toolbar menu on Quyền, since the bar is not there before a
+  change.
+- Tổng quan is one card per subsystem with a line per module, for everyone: the table "Module / Mức / Được làm / Phạm vi"
+  and its row-opens-a-card-below were removed (a table above and blocks below was two styles in one page, with a short
+  scroll box of its own). `role-table.tsx` and `role-table-rows.ts` are gone.
+- The starter hint ("Máy gợi ý") is one line and a button.
+
+## Historical notes (older, partly replaced above)
+
+### Đợt 5 (cai-dat-5-man-v2, 04 Vai trò)
 
 - **"Sửa quyền" is in the page head** (`RoleView`, `actions`), not the toolbar: it writes `edit=1`, and `RolePermissions`
   (`editFromHead`) turns edit mode on from that key at any time, then drops it. `onEditingChange` tells the head to hide
@@ -159,7 +181,7 @@ On the development build at x1 a tick takes about 70 ms; the test asserts it bel
 - **The role list** has the "Theo vai trò / Theo module" switch on top (`below`) and one foot link "Mọi thay đổi quyền ở
   Nhật ký" (the general history view); the old foot rows are gone.
 
-## Đợt 6 (cai-dat-5-man-v2, 04 Vai trò: Tổng quan, Theo module, hộp thoại)
+### Đợt 6 (cai-dat-5-man-v2, 04 Vai trò: Tổng quan, Theo module, hộp thoại)
 
 - **Tổng quan, reading, is a table** (`role-table.tsx`, `role-table-rows.ts`): `DataTable` "Module / Mức / Được làm / Phạm vi", one
   row per subsystem (`rowsOf`: level = the strongest module's, plain chips in the columns' order, risk chips apart in the

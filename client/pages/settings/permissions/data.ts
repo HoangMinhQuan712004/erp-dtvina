@@ -140,7 +140,7 @@ export function useAdminItems(): {
 } {
   const catalog = useCatalog();
   const options = useSettingsData<{ data: AuthorizationOptionsResponse }>(
-    'authorization/permissionSets/options',
+    'erp/permissions/adminItems',
   );
   const items = useMemo(() => {
     const accounts = userAccountsItem(catalog.data?.data);

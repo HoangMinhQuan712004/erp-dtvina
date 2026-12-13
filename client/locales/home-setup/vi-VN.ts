@@ -8,6 +8,11 @@ const homeSetup = {
     chart: 'Chế độ kế toán',
     tt99: 'Thông tư 99/2025/TT-BTC, doanh nghiệp',
     tt133: 'Thông tư 133/2016/TT-BTC, doanh nghiệp nhỏ và vừa',
+    tt99Title: 'Thông tư 99/2025/TT-BTC',
+    tt99Sub: 'Doanh nghiệp',
+    tt133Title: 'Thông tư 133/2016/TT-BTC',
+    tt133Sub: 'Doanh nghiệp nhỏ và vừa',
+    taxIdHint: '10 hoặc 13 chữ số',
     chartLocked: 'Không thể thay đổi vì đã có sơ đồ tài khoản.',
     chartFromFile: 'Sơ đồ tài khoản nạp từ tệp',
     start: 'Ngày bắt đầu năm tài chính',
@@ -24,6 +29,7 @@ const homeSetup = {
     title: 'Thiết lập ban đầu',
     progress: 'Đã hoàn thành {{done}}/{{total}}',
     strip: 'Thiết lập ban đầu, đã hoàn thành {{done}}/{{total}}',
+    stripLeft: 'Còn {{steps}}',
     steps: 'Các bước thiết lập',
     resume: 'Tiếp tục thiết lập',
     skip: 'Bỏ qua bước này',
@@ -65,7 +71,7 @@ const homeSetup = {
     },
     bank: {
       title: 'Tài khoản ngân hàng',
-      text: 'Dùng để thu, chi và đối chiếu tiền gửi ngân hàng.',
+      text: 'Dùng để thu, chi và đối chiếu tiền gửi ngân hàng. Mỗi tài khoản cần ngân hàng, số tài khoản và tài khoản kế toán tương ứng.',
     },
     customers: {
       title: 'Khách hàng',

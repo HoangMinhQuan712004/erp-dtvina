@@ -42,15 +42,33 @@ export function useTexts(): Texts {
   );
 }
 
+// The last model built, kept across mounts: opening the Quyền tab again, or going to another role, mounts the tab anew
+// and used to build the 113-module model (translating every title and action) each time. The catalog and the admin
+// items are the same objects until they are loaded again, and the language is part of the key.
+const lastModels = new WeakMap<
+  Catalog,
+  {
+    readonly adminItems: readonly AdminItem[];
+    readonly language: string;
+    readonly model: MatrixModel;
+  }
+>();
+
 export function useMatrixModel(
   catalog: Catalog,
   adminItems: readonly AdminItem[],
 ): MatrixModel {
   const texts = useTexts();
-  return useMemo(
-    () => buildModel(catalog, adminItems, texts),
-    [catalog, adminItems, texts],
-  );
+  const { i18n } = useTranslation();
+  const language = i18n.language;
+  return useMemo(() => {
+    const last = lastModels.get(catalog);
+    if (last?.adminItems === adminItems && last.language === language)
+      return last.model;
+    const model = buildModel(catalog, adminItems, texts);
+    lastModels.set(catalog, { adminItems, language, model });
+    return model;
+  }, [catalog, adminItems, texts, language]);
 }
 
 /** The words under the module's name in its DetailDrawer: "Chứng từ của Bán hàng". */

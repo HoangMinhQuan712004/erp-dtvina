@@ -65,14 +65,28 @@ function problemOf(
  * named (`?focus=`) first and focused. Saving makes a new version that only new documents take; a newer version saved
  * meanwhile answers 409 and the dialog offers to read it again.
  */
-export default function ProcessParametersDialog(): ReactElement {
+export default function ProcessParametersDialog({
+  inline,
+  focus: focused,
+}: {
+  /** On the page's own tab (Trạng thái) instead of a drawer: the type, how to read it again, and which values to put first. */
+  readonly inline?: {
+    readonly detail: DefinitionOutlet['detail'];
+    readonly reload: () => void;
+  };
+  readonly focus?: readonly string[];
+} = {}): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
   const navigate = useNavigate();
-  const { detail, reload, closeTo } = useOutletContext<DefinitionOutlet>();
+  const outlet = useOutletContext<DefinitionOutlet | undefined>();
+  const detail = inline?.detail ?? outlet!.detail;
+  const reload = inline?.reload ?? outlet!.reload;
+  const closeTo = outlet?.closeTo ?? { pathname: '.', search: '' };
   const [search] = useSearchParams();
-  const focus = (search.get('focus') ?? '').split(',').filter(Boolean);
+  const focus =
+    focused ?? (search.get('focus') ?? '').split(',').filter(Boolean);
   const formId = useId();
   const [draft, setDraft] = useState<Draft>(() => draftOf(detail.parameters));
   const [tried, setTried] = useState(false);
@@ -126,7 +140,7 @@ export default function ProcessParametersDialog(): ReactElement {
         title: t('process.admin.parameters.saved'),
       });
       reload();
-      void navigate(closeTo, { replace: true });
+      if (!inline) void navigate(closeTo, { replace: true });
     } catch (failure) {
       const refusal = refusalOf(failure);
       setError({
@@ -141,40 +155,36 @@ export default function ProcessParametersDialog(): ReactElement {
     }
   }
 
-  return (
-    <RouteDrawer
-      title={t('process.admin.parameters.title')}
-      closeTo={closeTo}
-      dirty={dirty && !busy}
-      footer={
-        <DrawerActions
-          primary={t('process.admin.parameters.save')}
-          form={formId}
-          busy={busy}
-          error={
-            error ? (
-              <span className='flex flex-wrap items-center gap-2'>
-                <span className='min-w-0 flex-1'>{t(error.key)}</span>
-                {error.conflict ? (
-                  <Button
-                    type='button'
-                    variant='outline'
-                    size='sm'
-                    className='pointer-coarse:min-h-11'
-                    onClick={() => {
-                      reload();
-                      void navigate(closeTo, { replace: true });
-                    }}
-                  >
-                    {t('process.admin.parameters.reload')}
-                  </Button>
-                ) : null}
-              </span>
-            ) : undefined
-          }
-        />
+  const footerNode = (
+    <DrawerActions
+      primary={t('process.admin.parameters.save')}
+      form={formId}
+      busy={busy}
+      error={
+        error ? (
+          <span className='flex flex-wrap items-center gap-2'>
+            <span className='min-w-0 flex-1'>{t(error.key)}</span>
+            {error.conflict ? (
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                className='pointer-coarse:min-h-11'
+                onClick={() => {
+                  reload();
+                  if (!inline) void navigate(closeTo, { replace: true });
+                }}
+              >
+                {t('process.admin.parameters.reload')}
+              </Button>
+            ) : null}
+          </span>
+        ) : undefined
       }
-    >
+    />
+  );
+  const bodyNode = (
+    <>
       <form
         id={formId}
         className='grid gap-4'
@@ -264,6 +274,21 @@ export default function ProcessParametersDialog(): ReactElement {
         })}
       </form>
       <ParameterVersions type={detail.type} parameters={detail.parameters} />
+    </>
+  );
+  return inline ? (
+    <div className='grid max-w-xl gap-4' data-flow-parameters=''>
+      {bodyNode}
+      <div>{footerNode}</div>
+    </div>
+  ) : (
+    <RouteDrawer
+      title={t('process.admin.parameters.title')}
+      closeTo={closeTo}
+      dirty={dirty && !busy}
+      footer={footerNode}
+    >
+      {bodyNode}
     </RouteDrawer>
   );
 }

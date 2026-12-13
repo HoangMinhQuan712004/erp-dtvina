@@ -52,7 +52,7 @@ async function render(matrix: object) {
     services,
     fetch: answerApi((call) => {
       if (call.path === 'erp/permissions/catalog') return { data: CATALOG };
-      if (call.path === 'authorization/permissionSets/options')
+      if (call.path === 'erp/permissions/adminItems')
         return {
           data: {
             sections: [],

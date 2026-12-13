@@ -9,11 +9,10 @@ type Form = ReturnType<typeof useAccountingForm>;
 /** A value that is being edited. */
 const MARKED = 'rounded-sm bg-(--status-warning-background) px-0.5';
 
-/** One line of the header: the typed text, or a dashed box that says what is still missing. */
+/** One line of the header; a field with no value has no line (an empty box would look like something to type in). */
 function Line({
   icon: Icon,
   value,
-  placeholder,
   label,
   changed = false,
 }: {
@@ -21,23 +20,17 @@ function Line({
   /** The field is being edited: its text is marked, so the person sees which line answers the box they are typing in. */
   readonly changed?: boolean;
   readonly value: string;
-  readonly placeholder: string;
   readonly label: string;
-}): ReactElement {
+}): ReactElement | null {
+  if (!value) return null;
   return (
     <li className='flex min-w-0 items-start gap-2' aria-label={label}>
       <Icon className='mt-0.5 size-3.5 shrink-0 text-muted-foreground' />
-      {value ? (
-        <span
-          className={`min-w-0 break-words text-foreground ${changed ? MARKED : ''}`}
-        >
-          {value}
-        </span>
-      ) : (
-        <span className='min-w-0 rounded border border-dashed px-1.5 text-muted-foreground'>
-          {placeholder}
-        </span>
-      )}
+      <span
+        className={`min-w-0 break-words text-foreground ${changed ? MARKED : ''}`}
+      >
+        {value}
+      </span>
     </li>
   );
 }
@@ -60,6 +53,9 @@ export function CompanyPreview({
   const logo = text('companyLogo');
   const name = text('companyName');
   const taxId = text('taxId');
+  const hasContact = ['address', 'phoneNo', 'email', 'website'].some(
+    (field) => text(field) !== '',
+  );
   return (
     <aside
       data-slot='company-preview'
@@ -80,7 +76,7 @@ export function CompanyPreview({
           ) : (
             <span
               aria-label={t('soatLam.company.previewLogo')}
-              className='grid size-14 shrink-0 place-items-center rounded-md border border-dashed text-muted-foreground'
+              className='grid size-14 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground'
             >
               <Building2 aria-hidden className='size-6' />
             </span>
@@ -93,7 +89,7 @@ export function CompanyPreview({
                 {name}
               </p>
             ) : (
-              <p className='w-fit rounded border border-dashed px-1.5 text-14 text-muted-foreground'>
+              <p className='w-fit text-14 text-muted-foreground'>
                 {t('soatLam.company.previewName')}
               </p>
             )}
@@ -106,43 +102,43 @@ export function CompanyPreview({
                   {taxId}
                 </span>
               ) : (
-                <span className='rounded border border-dashed px-1'>
-                  {t('soatLam.company.previewTaxId')}
-                </span>
+                <span>{t('soatLam.company.previewNone')}</span>
               )}
             </p>
           </div>
         </div>
-        <ul className='flex flex-col gap-1.5 border-t pt-3 text-12'>
-          <Line
-            icon={MapPin}
-            label={t('soatLam.company.previewAddress')}
-            value={text('address')}
-            changed={form.changed('address')}
-            placeholder={t('soatLam.company.previewAddress')}
-          />
-          <Line
-            icon={Phone}
-            label={t('soatLam.company.previewPhone')}
-            value={text('phoneNo')}
-            changed={form.changed('phoneNo')}
-            placeholder={t('soatLam.company.previewPhone')}
-          />
-          <Line
-            icon={Mail}
-            label={t('soatLam.company.previewEmail')}
-            value={text('email')}
-            changed={form.changed('email')}
-            placeholder={t('soatLam.company.previewEmail')}
-          />
-          <Line
-            icon={Globe}
-            label={t('soatLam.company.previewWebsite')}
-            value={text('website')}
-            changed={form.changed('website')}
-            placeholder={t('soatLam.company.previewWebsite')}
-          />
-        </ul>
+        {hasContact ? (
+          <ul className='flex flex-col gap-1.5 border-t pt-3 text-12'>
+            <Line
+              icon={MapPin}
+              label={t('soatLam.company.previewAddress')}
+              value={text('address')}
+              changed={form.changed('address')}
+            />
+            <Line
+              icon={Phone}
+              label={t('soatLam.company.previewPhone')}
+              value={text('phoneNo')}
+              changed={form.changed('phoneNo')}
+            />
+            <Line
+              icon={Mail}
+              label={t('soatLam.company.previewEmail')}
+              value={text('email')}
+              changed={form.changed('email')}
+            />
+            <Line
+              icon={Globe}
+              label={t('soatLam.company.previewWebsite')}
+              value={text('website')}
+              changed={form.changed('website')}
+            />
+          </ul>
+        ) : (
+          <p className='border-t pt-3 text-12 text-muted-foreground'>
+            {t('soatLam.company.previewEmpty')}
+          </p>
+        )}
       </div>
       {footer}
     </aside>

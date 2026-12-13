@@ -44,6 +44,8 @@ export const usersRedo = {
     noUnitTitle: '{{count}} people are in no unit',
     noUnitBody:
       'Documents they make cannot pass the "Unit head" step, and they get no unit work. {{names}}.',
+    noUnitShort: '{{count}} people have no unit',
+    noUnitActionShort: 'Place in unit',
     noUnitAction: 'Put {{count}} people in a unit',
     later: 'Later',
     noUnitActionFirst: 'Put the first {{count}} people in a unit',

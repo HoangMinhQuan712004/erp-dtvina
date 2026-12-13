@@ -388,20 +388,3 @@ export function LazyMenu({
     </DropdownMenu>
   );
 }
-
-/**
- * Renders its children only while shown: while `hidden` it keeps what it last rendered and skips updates. The layout
- * not shown (Lưới or Tổng quan, kept mounted inside a hidden Activity) then costs nothing on a search, a filter or a
- * tick, and catches up once when it is shown again.
- */
-export const KeepWhileHidden = memo(
-  function KeepWhileHidden({
-    children,
-  }: {
-    readonly hidden: boolean;
-    readonly children: ReactNode;
-  }): ReactNode {
-    return children;
-  },
-  (_previous, next) => next.hidden,
-);

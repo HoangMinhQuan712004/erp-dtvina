@@ -453,7 +453,7 @@ const permissionAdmin = {
     log: 'Shared log',
     viewLabel: 'Role view',
     byRole: 'By role',
-    logLink: 'All permission changes in the Log',
+    logLink: 'Permission change log',
     logDescription: 'Every permission change of every role',
     switchRole: 'Pick another role',
     loadFailed: 'The roles could not be loaded.',

@@ -123,6 +123,23 @@ function removedError(path: string): ApiClientError {
   });
 }
 
+/**
+ * Asks the server for `path` ahead of the view that will show it and keeps the answer for `remember: true` views
+ * (`#lib/remembered-answers`). A failure is dropped silently: the view will ask for itself.
+ */
+export function prefetchRemembered(
+  api: ReturnType<typeof useApiClient>,
+  path: string,
+  signal: AbortSignal,
+): Promise<void> {
+  return api.request<unknown>({ path, signal }).then(
+    (data) => {
+      if (!signal.aborted) keep(api, path, data);
+    },
+    () => undefined,
+  );
+}
+
 /** A successful result belongs to one query and refresh generation only. */
 export function useListData<T>(
   path: string,
@@ -209,9 +226,10 @@ export function useListData<T>(
   const replaceData = useCallback(
     (data: T) => {
       invalidate();
+      if (remember) keep(api, path, data);
       setResult({ path, key, data });
     },
-    [path, key, invalidate],
+    [api, path, key, invalidate, remember],
   );
   useDataChange(scopes, (change) => {
     const exact =
@@ -241,7 +259,14 @@ export function useListData<T>(
   });
   return {
     path: result.path,
-    data: result.path === path || keepPreviousData ? result.data : undefined,
+    // A view that stays mounted while its path changes (a role to another role) shows the remembered answer of
+    // the new path at once, as a view that mounts does, while the new read is on its way.
+    data:
+      result.path === path || keepPreviousData
+        ? result.data
+        : remember
+          ? recall<T>(api, path)
+          : undefined,
     loading: !active || result.path !== path || result.key !== key,
     error: result.path === path ? result.error : undefined,
     revision,

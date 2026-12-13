@@ -124,6 +124,27 @@ describe('the things System settings says need a look', () => {
     );
   });
 
+  it('says a new installation has no units and no roles, each with its own button', () => {
+    const items = attentionItems(
+      input({
+        company: COMPANY,
+        users: { total: 1, withoutUnit: 1 },
+        units: 0,
+        roles: 0,
+        to: { ...TO, permissions: '/settings/permissions' },
+      }),
+    );
+    expect(items.map((item) => [item.row, item.kind, item.to])).toEqual([
+      ['settingsOrganization', 'todo', '/settings/organization/units/new'],
+      ['settingsPermissions', 'todo', '/settings/permissions/roles/new'],
+      ['settingsUsers', 'todo', '/settings/users/create'],
+    ]);
+    // An installation that has units and roles says nothing about them.
+    expect(
+      attentionItems(input({ units: 3, roles: 2 })).map((item) => item.row),
+    ).toEqual([]);
+  });
+
   it('is silent about what it was not told, so a module the viewer cannot open adds nothing', () => {
     expect(
       attentionItems({ to: {}, company: undefined, users: undefined }),

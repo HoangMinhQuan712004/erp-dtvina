@@ -69,6 +69,8 @@ const settingsAttention = {
     button: '发送提醒',
     view: '查看渠道',
   },
+  noUnits: { say: '还没有任何部门', button: '添加部门' },
+  noRoles: { say: '还没有任何岗位角色', button: '创建角色' },
   onlyYou: { say: '目前只有你', button: '添加人员' },
 };
 

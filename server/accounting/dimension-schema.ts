@@ -196,6 +196,8 @@ interface Applied {
   signature: string;
   checkedAt: number;
   generation: number;
+  /** The `dimensions` stamp this registry was last brought in line with; absent where the database has no stamp. */
+  stamp?: number;
 }
 /**
  * Raised by the rules of the dimension catalog when they change the columns: the next {@link syncDimensionFields} in this process
@@ -207,6 +209,26 @@ export const dimensionsChanged = (): void => {
   generation += 1;
 };
 const applied = new WeakMap<DocumentRegistry, Applied>();
+
+/**
+ * The `dimensions` row of `erp_cache_stamps` (migration `202612141100_dimension_stamp`): its number rises, in the transaction that
+ * writes a dimension, whenever a dimension is added, removed or changes its name or switch. One read by primary key; requests that
+ * arrive together share one read. `undefined` where the database has no such row (a dialect without the triggers).
+ */
+let stampRead: Promise<number | undefined> | undefined;
+function readStamp(connection: DatabaseConnection): Promise<number | undefined> {
+  stampRead ??= connection.query
+    .selectFrom('erpCacheStamps')
+    .select('version')
+    .where('key', '=', 'dimensions')
+    .executeTakeFirst<{ version: unknown }>()
+    .then((row) => (row ? Number(row.version) : undefined))
+    .catch(() => undefined)
+    .finally(() => {
+      stampRead = undefined;
+    });
+  return stampRead;
+}
 /** How long a process trusts what it last read (milliseconds): at most one read of the dimension table per second. */
 export const SYNC_TTL_MS = 1000;
 
@@ -223,31 +245,53 @@ export async function syncDimensionFields(
 ): Promise<void> {
   const before = applied.get(registry);
   const now = Date.now();
-  if (
-    !options.force &&
-    before &&
-    before.generation === generation &&
-    now - before.checkedAt < SYNC_TTL_MS
-  )
-    return;
+  // With a stamp the number is the whole answer: a process that changed a dimension itself sees it rise at its next request, so
+  // the local `generation` is not consulted. Without one (another dialect) the old rule stands: at most one read a second.
+  let stamp: number | undefined;
+  if (!options.force && before) {
+    if (before.stamp !== undefined) {
+      stamp = await readStamp(connection);
+      if (stamp === before.stamp) return;
+    } else if (
+      before.generation === generation &&
+      now - before.checkedAt < SYNC_TTL_MS
+    )
+      return;
+  }
+  // Read before the rows: a dimension written in between raises the number again, and the next request syncs once more.
+  stamp ??= await readStamp(connection);
   const dimensions = await readFieldnames(connection);
   known = new Set(dimensions.map((dimension) => dimension.fieldname));
+  // The fields of each table are read once per sync, not once per dimension: every read copies the table's whole resolution
+  // (`CollectionRegistry.getResolution` is a `structuredClone`), so reading them inside the dimension loop cost
+  // dimensions × tables copies (about 300 ms of blocked event loop a second with 18 dimensions, measured 2026-12-13).
+  const present = new Map<string, ReadonlySet<string> | undefined>();
+  // In a transaction: the root registry keeps a table's fields as it first read them, while a transaction checks the metadata
+  // version first, so only a transaction sees the column another process just added (database.md, "Raw DDL from another
+  // process"). Read at the root, a second process never saw a new dimension (measured on two processes over PostgreSQL).
+  if (dimensions.length)
+    await connection.transaction(async (tx) => {
+      for (const table of DIMENSION_TABLES)
+        present.set(table, await fieldsOf(tx, table));
+    });
   const ready: typeof dimensions = [];
   for (const dimension of dimensions) {
     let everywhere = true;
-    for (const table of DIMENSION_TABLES) {
-      const fields = await fieldsOf(connection, table);
+    for (const fields of present.values())
       if (fields && !fields.has(dimension.fieldname)) everywhere = false;
-    }
     if (everywhere) ready.push(dimension);
   }
   const signature = ready
     .map((dimension) => `${dimension.fieldname}:${dimension.label}`)
     .sort()
     .join('|');
+  // A dimension whose column is not everywhere yet keeps the stamp unrecorded, so the next request looks again.
+  const settled = ready.length === dimensions.length ? stamp : undefined;
   if (before && before.signature === signature) {
     before.checkedAt = now;
     before.generation = generation;
+    if (settled !== undefined) before.stamp = settled;
+    else delete before.stamp;
     return;
   }
   const extras = new Map<
@@ -277,5 +321,10 @@ export async function syncDimensionFields(
         : {}),
     });
   registry.applyExtras(extras);
-  applied.set(registry, { signature, checkedAt: now, generation });
+  applied.set(registry, {
+    signature,
+    checkedAt: now,
+    generation,
+    ...(settled !== undefined ? { stamp: settled } : {}),
+  });
 }

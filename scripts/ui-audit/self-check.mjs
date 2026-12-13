@@ -81,6 +81,8 @@ const EXPECT = [
   ['icons', '⚙', 'ký tự ⚙ thay biểu tượng'],
   ['icons', 'không phải lucide', 'svg không phải lucide'],
   ['fontSizes', '17px', 'cỡ chữ ngoài thang'],
+  ['controlHeights', 'cao 40px', 'nút cao 40px (phải 44 khi chạm)'],
+  ['drawerPadding', 'Lề trong', 'ngăn có lề trong 20px'],
   ['colours', 'không có trong token', 'màu ngoài token'],
   ['rightAlignedParagraph', 'căn phải', 'đoạn nhiều dòng căn phải'],
   ['touchTargets', 'Vùng chạm', 'vùng chạm dưới 44px'],

@@ -81,6 +81,8 @@ const settingsAttention = {
     button: 'Send reminder',
     view: 'See channels',
   },
+  noUnits: { say: 'No units yet', button: 'Add unit' },
+  noRoles: { say: 'No role for any job yet', button: 'Create role' },
   onlyYou: { say: 'Only you so far', button: 'Add people' },
 };
 

@@ -708,7 +708,7 @@ export function NumberingTable({
                 event.key === 'Enter' ? openSeries(original) : undefined
               }
               className={cn(
-                'bg-card flex min-h-11 flex-col gap-1 rounded-lg border px-3 py-2 text-[13px]',
+                'bg-card flex min-h-8 pointer-coarse:min-h-11 flex-col gap-1 rounded-lg border px-3 py-2 text-[13px]',
                 original.kind === 'series' && 'ml-4',
               )}
             >

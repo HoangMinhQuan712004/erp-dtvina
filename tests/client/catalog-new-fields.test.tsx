@@ -159,10 +159,7 @@ describe('the customer form', () => {
     expect(
       screen.getByRole('combobox', { name: copy.fields.defaultPriceList }),
     ).toBeInTheDocument();
-    // The hold sits in a fold, closed until asked: "Hold on transactions", with what it holds beside the title.
-    await user.click(
-      screen.getByRole('button', { name: /Hold on transactions/u }),
-    );
+    // Stale before: a titled group is always open now (record-layout rule 24), so the hold needs no click to open.
     const hold = screen.getByRole('switch', { name: copy.fields.onHold });
     expect(hold).not.toBeChecked();
     expect(screen.queryByLabelText(reason)).toBeNull();

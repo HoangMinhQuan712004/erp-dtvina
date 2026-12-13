@@ -451,6 +451,7 @@ export function CreateForm({
             ) : mode === 'custom' ? (
               <Suspense fallback={<Skeleton className='h-64 w-full' />}>
                 <Editor
+                  catalogPath='erp/permissions/grantableOptions'
                   value={grants}
                   onChange={(next) => {
                     setGrants(next);

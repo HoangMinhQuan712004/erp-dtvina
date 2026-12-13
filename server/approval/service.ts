@@ -2,6 +2,19 @@ import { randomUUID } from 'node:crypto';
 
 import type { UserAdministrationService } from '@nocobase/app-plugin-authentication/server';
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization/server';
+import {
+  ancestors,
+  canSave,
+  descendants,
+  isGraph,
+  isReady,
+  nearestDone,
+  routeOf,
+  type CheckFacts,
+  type FlowGraph,
+  type FlowIssue,
+  type RoutePlan,
+} from '@erp2/approval-graph';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import { SYSTEM_ACTOR } from '@nocobase/lifecycle';
 import {
@@ -23,6 +36,7 @@ import { DocumentError } from '../documents/service.js';
 import type { OrganizationService } from '../organization/service.js';
 import {
   headAtLevel,
+  isWithin,
   primaryUnitOf,
   type OrgSnapshot,
 } from '../organization/tree.js';
@@ -37,9 +51,18 @@ import {
   conditionsHold,
   FlowDefinitionError,
   normalizeFlow,
-  parseFlow,
   type FlowDefinition,
 } from './flow.js';
+import {
+  diagramIssues,
+  EMPTY_GRAPH,
+  graphOfLevels,
+  normalizeDiagram,
+  parseStored,
+  summaryOf,
+  type ApproverLoad,
+  type FlowSummary,
+} from './graph.js';
 import {
   formatTime,
   type ApprovalNotifier,
@@ -61,6 +84,7 @@ import {
   decisionOf,
   groupOutcome,
   levelOf,
+  levelOfStep,
   MEMBER_KINDS,
   OPEN_TASK,
   parseState,
@@ -82,6 +106,9 @@ const RUNS_TABLE = 'approval_runs';
 /** The default flow sorts after every other: "Mỗi loại chứng từ phải có đúng một luồng mặc định ... nằm cuối." */
 const DEFAULT_SORT = 1_000_000;
 const SWEEP_BATCH = 500;
+/** How many steps a diagram has (for the audit trail). */
+const stepCount = (graph: FlowGraph): number =>
+  graph.nodes.filter((node) => node.kind === 'step').length;
 const HOUR_MS = 60 * 60 * 1000;
 /** A notice still unsent this long after its task was created is sent again by the sweep. */
 const RESEND_AFTER_MS = 60_000;
@@ -112,6 +139,8 @@ export class ApprovalError extends Error {
     readonly reason: ApprovalErrorReason,
     message: string,
     readonly field?: string,
+    /** Further facts the API answers with: the node and code of a flow's first error. */
+    readonly metadata?: Readonly<Record<string, unknown>>,
   ) {
     super(message);
     this.name = 'ApprovalError';
@@ -155,7 +184,10 @@ interface VersionRow {
   readonly flowId: string;
   readonly version: number;
   readonly title: string;
+  /** The levels of the version; for a diagram, its steps in reading order (what code that knows levels reads). */
   readonly definition: FlowDefinition;
+  /** The diagram, when the version is one (schema 2). */
+  readonly graph?: FlowGraph;
   readonly savedById: string | null;
   readonly savedAt: string;
 }
@@ -170,7 +202,10 @@ interface RunRow {
   readonly flowVersionId: string | null;
   readonly flowTitle: string | null;
   state: RunState;
+  /** The lowest step waiting now, so a filter or a sort by "where it is" still reads one number. */
   level: number | null;
+  /** Every step waiting now (a parallel node opens several at once); null once the run ended. */
+  active: number[] | null;
   status: string;
   readonly submitterId: string;
   readonly submittedAt: string;
@@ -219,6 +254,7 @@ export interface ApprovalPlan extends SubmitPlan {
     readonly number: string | null;
     readonly flow: RunState['flow'];
     readonly levels: RunLevel[];
+    readonly route?: RunState['route'];
   } | null;
 }
 
@@ -288,7 +324,7 @@ function versionOf(row: Record<string, unknown>): VersionRow {
     flowId: String(row.flowId),
     version: Number(row.version),
     title: String(row.title),
-    definition: parseFlow(row.definition),
+    ...parseStored(row.definition),
     savedById: typeof row.savedById === 'string' ? row.savedById : null,
     savedAt: iso(row.savedAt),
   };
@@ -308,6 +344,7 @@ function runOf(row: Record<string, unknown>): RunRow {
     state: parseState(row.state),
     level:
       row.level === null || row.level === undefined ? null : Number(row.level),
+    active: activeOf(row.active),
     status: String(row.status),
     submitterId: String(row.submitterId),
     submittedAt: iso(row.submittedAt),
@@ -318,6 +355,12 @@ function runOf(row: Record<string, unknown>): RunRow {
         : Number(row.returnedLevel),
     notifiedAt: isoOrNull(row.notifiedAt),
   };
+}
+
+function activeOf(value: unknown): number[] | null {
+  if (value === null || value === undefined) return null;
+  const parsed = json(value);
+  return Array.isArray(parsed) ? parsed.map(Number) : null;
 }
 
 function taskOf(row: Record<string, unknown>): TaskRow {
@@ -388,6 +431,7 @@ export class ApprovalService implements ApprovalGate {
       .selectFrom(APPROVAL_TABLES.flows)
       .selectAll()
       .where('type', '=', typeKey)
+      .where('archivedAt', 'is', null)
       .orderBy('sort')
       .orderBy('id')
       .execute<Record<string, unknown>>();
@@ -463,6 +507,7 @@ export class ApprovalService implements ApprovalGate {
       .selectAll()
       .where('type', 'in', [...typeKeys])
       .where('active', '=', true)
+      .where('archivedAt', 'is', null)
       .orderBy('sort')
       .orderBy('id')
       .limit(2000)
@@ -632,6 +677,11 @@ export class ApprovalService implements ApprovalGate {
     isDefault: boolean,
   ): FlowDefinition {
     try {
+      if (isGraph(definition))
+        throw new FlowDefinitionError(
+          'A diagram is saved with PUT /approvals/types/:type/flow.',
+          'schema',
+        );
       return normalizeFlow(definition, type, { isDefault });
     } catch (error) {
       if (error instanceof FlowDefinitionError)
@@ -649,7 +699,7 @@ export class ApprovalService implements ApprovalGate {
     flowId: string,
     version: number,
     title: string,
-    definition: FlowDefinition,
+    definition: FlowDefinition | FlowGraph,
     userId: string,
   ): Promise<string> {
     const id = randomUUID();
@@ -675,7 +725,7 @@ export class ApprovalService implements ApprovalGate {
       readonly title: string;
       readonly sort: number;
       readonly isDefault: boolean;
-      readonly definition: FlowDefinition;
+      readonly definition: FlowDefinition | FlowGraph;
       readonly userId: string;
     },
   ): Promise<string> {
@@ -827,6 +877,689 @@ export class ApprovalService implements ApprovalGate {
       );
       return id;
     });
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // The flow of a type as a diagram (docs/design/luong-duyet-dag.md, 8): one flow per type, saved as a whole.
+  // ---------------------------------------------------------------------------------------------------------------
+
+  /** Who holds each role the diagram names, for `checkFlow` (the codes roleNobody and roleEmpty). */
+  private roleFacts(graph: FlowGraph): Promise<CheckFacts> {
+    return this.roleFactsOf([graph]);
+  }
+
+  /** The people who hold each role any of the diagrams names, every role read once. */
+  private async roleFactsOf(graphs: readonly FlowGraph[]): Promise<CheckFacts> {
+    const roles = new Set<string>();
+    for (const graph of graphs)
+      for (const node of graph.nodes)
+        if (node.kind === 'step')
+          for (const source of node.who)
+            if (source.kind === 'role' && source.role) roles.add(source.role);
+    if (!roles.size) return {};
+    const snapshot = await this.deps.organization().snapshot();
+    const facts: Record<string, { total: number }> = {};
+    for (const role of roles)
+      facts[role] = {
+        total: (await roleHolders(this.deps.authz(), snapshot, role)).size,
+      };
+    return { roleHolders: facts };
+  }
+
+  /** `GET /process/roleHolders`: how many people hold each role of a type's saved diagram. */
+  /** For every role the saved diagram names: how many people hold it now and the first three (the step card's second line). */
+  async roleHoldersOf(typeKey: string): Promise<
+    Record<
+      string,
+      {
+        readonly total: number;
+        readonly people: readonly { readonly id: string; readonly name: string }[];
+      }
+    >
+  > {
+    const { graph } = await this.getTypeFlow(typeKey);
+    const roles = new Set<string>();
+    for (const node of graph.nodes)
+      if (node.kind === 'step')
+        for (const source of node.who)
+          if (source.kind === 'role' && source.role) roles.add(source.role);
+    if (!roles.size) return {};
+    const snapshot = await this.deps.organization().snapshot();
+    const held = new Map<string, string[]>();
+    for (const role of roles)
+      held.set(
+        role,
+        [...(await roleHolders(this.deps.authz(), snapshot, role))],
+      );
+    const names = await this.names(
+      [...held.values()].flatMap((ids) => ids.slice(0, 3)),
+    );
+    return Object.fromEntries(
+      [...held].map(([role, ids]) => [
+        role,
+        {
+          total: ids.length,
+          people: ids.slice(0, 3).map((id) => ({ id, name: names.get(id) ?? id })),
+        },
+      ]),
+    );
+  }
+
+  private async currentFlowRow(
+    connection: DatabaseConnection,
+    typeKey: string,
+  ): Promise<FlowRow | undefined> {
+    const rows = await this.flowRows(connection, typeKey);
+    return rows.find((flow) => flow.isDefault) ?? rows[0];
+  }
+
+  /**
+   * The flow of a type: the diagram, its version, whether it is in use and what `checkFlow` finds in it. A type with
+   * no flow yet reads as the empty diagram (a document is approved at once). `legacy` is true while the flow is
+   * still of the first shape (levels) and has not been converted.
+   */
+  async getTypeFlow(typeKey: string): Promise<{
+    readonly flowId: string | null;
+    readonly version: number;
+    readonly active: boolean;
+    readonly legacy: boolean;
+    readonly graph: FlowGraph;
+    readonly issues: readonly FlowIssue[];
+    readonly refs: FlowRefs;
+  }> {
+    const type = this.documentType(typeKey);
+    const connection = this.database.connection();
+    const row = await this.currentFlowRow(connection, type.key);
+    if (!row)
+      return {
+        flowId: null,
+        version: 0,
+        active: true,
+        legacy: false,
+        graph: EMPTY_GRAPH,
+        issues: [],
+        refs: { users: {}, units: {} },
+      };
+    const version = (await this.versionsById(connection, [row.versionId])).get(
+      row.versionId,
+    );
+    const graph = version?.graph ?? EMPTY_GRAPH;
+    return {
+      flowId: row.id,
+      version: row.version,
+      active: row.active,
+      legacy: !version?.graph,
+      graph,
+      issues: diagramIssues(graph, type, await this.roleFacts(graph)),
+      refs: await this.graphRefs(graph, type.key),
+    };
+  }
+
+  /**
+   * What the Luồng duyệt table shows of every type, in three statements however many types there are: whether the
+   * type needs approval, how many steps its flow has, who approves in a line (a chain of step titles, or the field
+   * its first Điều kiện splits on and its branches) and how many errors and notes the checker finds (the people who
+   * hold each role read once). No figure about documents (docs/design/luong-duyet-dag.md, 8).
+   */
+  async flowSummaries(
+    typeKeys: readonly string[],
+  ): Promise<Map<string, FlowSummary>> {
+    const result = new Map<string, FlowSummary>();
+    if (!typeKeys.length) return result;
+    const connection = this.database.connection();
+    const rows = (
+      await connection.query
+        .selectFrom(APPROVAL_TABLES.flows)
+        .selectAll()
+        .where('type', 'in', [...typeKeys])
+        .where('archivedAt', 'is', null)
+        .orderBy('sort')
+        .orderBy('id')
+        .limit(2000)
+        .execute<Record<string, unknown>>()
+    ).map(flowOf);
+    const current = new Map<string, FlowRow>();
+    for (const row of rows) {
+      const known = current.get(row.type);
+      if (!known || (row.isDefault && !known.isDefault))
+        current.set(row.type, row);
+    }
+    const versions = await this.versionsById(
+      connection,
+      [...current.values()].map((flow) => flow.versionId),
+    );
+    const graphs = new Map<string, FlowGraph>();
+    for (const [type, flow] of current) {
+      const version = versions.get(flow.versionId);
+      graphs.set(type, version?.graph ?? graphOfLevels(version?.definition));
+    }
+    const facts = await this.roleFactsOf([...graphs.values()]);
+    for (const [type, flow] of current) {
+      const graph = graphs.get(type)!;
+      const documentType = this.deps.registry.get(type);
+      const issues = documentType
+        ? diagramIssues(graph, documentType, facts)
+        : [];
+      result.set(type, {
+        active: flow.active,
+        version: flow.version,
+        steps: graph.nodes.filter((node) => node.kind === 'step').length,
+        summary: summaryOf(graph),
+        issues: {
+          errors: issues.filter((issue) => issue.level === 'error').length,
+          warnings: issues.filter((issue) => issue.level === 'warning')
+            .length,
+        },
+        savedAt: flow.updatedAt,
+      });
+    }
+    for (const type of typeKeys)
+      if (!result.has(type))
+        result.set(type, {
+          active: false,
+          version: 0,
+          steps: 0,
+          summary: { kind: 'none', titles: [], field: null, branches: 0 },
+          issues: { errors: 0, warnings: 0 },
+          savedAt: null,
+        });
+    return result;
+  }
+
+  /** The saved versions of a type's flow, newest first, with who saved each and when (the Nhật ký tab). */
+  async typeFlowVersions(typeKey: string): Promise<
+    readonly {
+      readonly version: number;
+      readonly savedAt: string;
+      readonly savedById: string | null;
+      readonly savedByName: string | null;
+      readonly steps: number;
+      readonly schema: 1 | 2;
+    }[]
+  > {
+    const type = this.documentType(typeKey);
+    const connection = this.database.connection();
+    const flow = await this.currentFlowRow(connection, type.key);
+    if (!flow) return [];
+    const rows = await connection.query
+      .selectFrom(APPROVAL_TABLES.versions)
+      .selectAll()
+      .where('flowId', '=', flow.id)
+      .orderBy('version', 'desc')
+      .limit(200)
+      .execute<Record<string, unknown>>();
+    const versions = rows.map(versionOf);
+    const names = await this.names(
+      versions.flatMap((version) =>
+        version.savedById ? [version.savedById] : [],
+      ),
+    );
+    return versions.map((version) => ({
+      version: version.version,
+      savedAt: version.savedAt,
+      savedById: version.savedById,
+      savedByName: version.savedById
+        ? (names.get(version.savedById) ?? null)
+        : null,
+      steps: version.graph
+        ? version.graph.nodes.filter((node) => node.kind === 'step').length
+        : version.definition.levels.length,
+      schema: version.graph ? 2 : 1,
+    }));
+  }
+
+  /**
+   * Who is still counted on: the people a "người cụ thể" source names in the current flows and the people with a
+   * pending task, by id. The tab Uỷ quyền looks for locked accounts among them (`GET /approvals/admin/lockedApprovers`).
+   */
+  async approverLoads(): Promise<
+    ReadonlyMap<string, ApproverLoad>
+  > {
+    const connection = this.database.connection();
+    const loads = new Map<string, ApproverLoad>();
+    const load = (id: string): ApproverLoad => {
+      const known = loads.get(id);
+      if (known) return known;
+      const fresh: ApproverLoad = { tasks: 0, steps: [] };
+      loads.set(id, fresh);
+      return fresh;
+    };
+    const pending = await connection.query
+      .selectFrom(APPROVAL_TABLES.tasks)
+      .select((eb) => ['assigneeId', eb.fn.countAll().as('n')])
+      .where('status', '=', 'pending')
+      .where('kind', 'in', [...MEMBER_KINDS])
+      .groupBy('assigneeId')
+      .limit(5000)
+      .execute<{ assigneeId: string; n: number | string }>();
+    for (const row of pending) load(row.assigneeId).tasks = Number(row.n);
+    const flows = (
+      await connection.query
+        .selectFrom(APPROVAL_TABLES.flows)
+        .selectAll()
+        .where('archivedAt', 'is', null)
+        .where('active', '=', true)
+        .limit(2000)
+        .execute<Record<string, unknown>>()
+    ).map(flowOf);
+    const versions = await this.versionsById(
+      connection,
+      flows.map((flow) => flow.versionId),
+    );
+    for (const flow of flows) {
+      const graph = versions.get(flow.versionId)?.graph;
+      if (!graph) continue;
+      for (const node of graph.nodes)
+        if (node.kind === 'step')
+          for (const source of node.who)
+            if (source.kind === 'user')
+              for (const id of source.userIds)
+                load(id).steps.push({
+                  type: flow.type,
+                  node: node.id,
+                  title: node.title,
+                });
+    }
+    return loads;
+  }
+
+  /** Names for the people and units a diagram mentions (in its sources and its conditions). */
+  private async graphRefs(
+    graph: FlowGraph,
+    typeKey: string,
+  ): Promise<FlowRefs> {
+    const type = this.deps.registry.get(typeKey);
+    const fields = type ? conditionFields(type) : {};
+    const userIds = new Set<string>();
+    const unitIds = new Set<string>();
+    const conditions = graph.nodes.flatMap((node) =>
+      node.kind === 'condition'
+        ? node.branches.flatMap((branch) => branch.when ?? [])
+        : [],
+    );
+    for (const condition of conditions) {
+      const values = Array.isArray(condition.value)
+        ? condition.value
+        : condition.value === undefined
+          ? []
+          : [condition.value];
+      for (const value of values)
+        if (typeof value === 'string') {
+          const ref = fields[condition.field]?.ref;
+          if (ref === 'unit') unitIds.add(value);
+          if (ref === 'user') userIds.add(value);
+        }
+    }
+    for (const node of graph.nodes)
+      if (node.kind === 'step')
+        for (const source of node.who) {
+          if (source.kind === 'user')
+            for (const id of source.userIds) userIds.add(id);
+          if (source.kind === 'unitHead' || source.kind === 'unitDeputies')
+            unitIds.add(source.unitId);
+          if (source.kind === 'headChain' && source.stopAt)
+            unitIds.add(source.stopAt);
+        }
+    const names = await this.names([...userIds]);
+    const units = unitIds.size
+      ? (await this.deps.organization().snapshot()).units
+      : new Map<string, { readonly title: string }>();
+    return {
+      users: Object.fromEntries(names),
+      units: Object.fromEntries(
+        [...unitIds].flatMap((id) => {
+          const unit = units.get(id);
+          return unit ? [[id, unit.title]] : [];
+        }),
+      ),
+    };
+  }
+
+  /** What a save of a diagram refuses: its shape (`normalizeGraph`), then everything `checkFlow` calls an error. */
+  private async checkedGraph(
+    type: DocumentType,
+    input: unknown,
+  ): Promise<FlowGraph> {
+    let graph: FlowGraph;
+    try {
+      graph = normalizeDiagram(input, type);
+    } catch (error) {
+      if (error instanceof FlowDefinitionError)
+        throw new ApprovalError(
+          'FLOW_INVALID',
+          error.message,
+          error.field ? `definition.${error.field}` : 'definition',
+          { code: 'schema' },
+        );
+      throw error;
+    }
+    const issues = diagramIssues(graph, type, await this.roleFacts(graph));
+    if (!canSave(issues)) {
+      const first = issues.find((issue) => issue.level === 'error')!;
+      throw new ApprovalError('FLOW_INVALID', first.message, 'definition', {
+        ...(first.node ? { node: first.node } : {}),
+        ...(first.branch ? { branch: first.branch } : {}),
+        code: first.code,
+        issues: issues.filter((issue) => issue.level === 'error'),
+      });
+    }
+    return graph;
+  }
+
+  /**
+   * `PUT /approvals/types/:type/flow`: saves the whole diagram as the next version (docs/design/luong-duyet-dag.md,
+   * 8). A type with no flow yet gets one (version 1). `expectedVersion` is the version the editor loaded, 0 for none.
+   */
+  async putTypeFlow(
+    userId: string,
+    typeKey: string,
+    input: {
+      readonly definition?: unknown;
+      readonly active?: boolean;
+      readonly expectedVersion: number;
+    },
+    receipt?: OperationReceipt,
+  ): Promise<{ readonly version: number; readonly flowId: string }> {
+    const call = receiptCall(receipt, {
+      operation: `approval.typeFlowPut:${typeKey}`,
+      input,
+    });
+    const prior = await replayReceipt<{ version: number; flowId: string }>(
+      this.database.connection(),
+      call,
+    );
+    if (prior) return prior.data;
+    const type = this.documentType(typeKey);
+    const graph =
+      input.definition === undefined
+        ? undefined
+        : await this.checkedGraph(type, input.definition);
+    const defaultTitle = await this.defaultTitle();
+    return transactionUnder(this.database.connection(), call, async (tx) => {
+      const flow = await this.currentFlowRow(tx, type.key);
+      if ((flow?.version ?? 0) !== input.expectedVersion)
+        throw new ApprovalError(
+          'FLOW_CONFLICT',
+          'The flow was changed meanwhile. Reload it.',
+        );
+      if (!flow) {
+        const id = await this.insertFlow(tx, {
+          type: type.key,
+          title: defaultTitle,
+          sort: DEFAULT_SORT,
+          isDefault: true,
+          definition: graph ?? EMPTY_GRAPH,
+          userId,
+        });
+        if (input.active === false)
+          await tx.query
+            .updateTable(APPROVAL_TABLES.flows)
+            .set({ active: false })
+            .where('id', '=', id)
+            .execute();
+        await this.flowAudit(
+          tx,
+          'approval.flowCreate',
+          { id, title: defaultTitle, type: type.key },
+          userId,
+          {
+            details: {
+              isDefault: true,
+              steps: stepCount(graph ?? EMPTY_GRAPH),
+            },
+          },
+        );
+        return { version: 1, flowId: id };
+      }
+      let version = flow.version;
+      let versionId = flow.versionId;
+      if (graph) {
+        version += 1;
+        versionId = await this.insertVersion(
+          tx,
+          flow.id,
+          version,
+          flow.title,
+          graph,
+          userId,
+        );
+      }
+      const active = input.active ?? flow.active;
+      const updated = await tx.query
+        .updateTable(APPROVAL_TABLES.flows)
+        .set({ active, version, versionId, updatedAt: new Date() })
+        .where('id', '=', flow.id)
+        .where('version', '=', flow.version)
+        .execute();
+      if ((updated.updatedCount ?? 1) === 0)
+        throw new ApprovalError(
+          'FLOW_CONFLICT',
+          'The flow was changed meanwhile. Reload it.',
+        );
+      await this.flowAudit(
+        tx,
+        'approval.flowUpdate',
+        { id: flow.id, title: flow.title, type: flow.type },
+        userId,
+        {
+          ...(active !== flow.active
+            ? { fields: { active: { from: flow.active, to: active } } }
+            : {}),
+          details: {
+            version,
+            previous: flow.version,
+            ...(graph ? { steps: stepCount(graph) } : {}),
+          },
+        },
+      );
+      return { version, flowId: flow.id };
+    });
+  }
+
+  /**
+   * `POST /process/resolve` for a diagram: the path a document takes, who approves each step and, for `rejectAt`
+   * (id of a step), where a rejection there goes and which steps start again. The diagram is the one in the editor
+   * (`graph`) or, without it, the type's saved flow. Used by the editor's "Thử với một phiếu" and by the AI tools.
+   */
+  async resolve(input: {
+    readonly type: string;
+    readonly record: Readonly<Record<string, unknown>>;
+    readonly submitterId: string;
+    readonly graph?: FlowGraph;
+    readonly rejectAt?: string;
+  }): Promise<{
+    readonly submitter: { readonly id: string; readonly name: string | null };
+    readonly route: RoutePlan['route'];
+    readonly refused: {
+      readonly node: string;
+      readonly message: string;
+    } | null;
+    readonly steps: readonly {
+      readonly index: number;
+      readonly node: string;
+      readonly title: string;
+      readonly after: readonly number[];
+      readonly status: 'waiting' | 'skipped' | 'error';
+      readonly reason?: 'empty';
+      readonly members: readonly {
+        readonly id: string;
+        readonly name: string | null;
+        readonly delegate?: {
+          readonly id: string;
+          readonly name: string | null;
+        };
+      }[];
+    }[];
+    readonly rejected: {
+      /** `submitter`, `end`, `choose` (the rejecter picks, see `candidates`) or the id of a step. */
+      readonly target: string;
+      readonly resubmit: 'restart' | 'resume';
+      readonly reset: readonly string[];
+      readonly candidates?: readonly string[];
+    } | null;
+  }> {
+    const type = this.documentType(input.type);
+    const connection = this.database.connection();
+    const graph = input.graph ?? (await this.getTypeFlow(type.key)).graph;
+    const snapshot = await this.deps.organization().snapshot();
+    const context = this.sourceContext(
+      snapshot,
+      input.record,
+      input.submitterId,
+    );
+    const plan = routeOf(graph, input.record, (unit, root) =>
+      isWithin(snapshot, unit, root),
+    );
+    const eligible = await this.eligibility(
+      (
+        await Promise.all(
+          plan.steps.map((step) =>
+            candidatesOf({ sources: step.node.who } as never, context),
+          ),
+        )
+      ).flat(),
+    );
+    const steps: {
+      index: number;
+      node: string;
+      title: string;
+      after: readonly number[];
+      status: 'waiting' | 'skipped' | 'error';
+      reason?: 'empty';
+      members: string[];
+    }[] = [];
+    for (const [index, step] of plan.steps.entries()) {
+      const node = step.node;
+      const members = await groupMembers(
+        {
+          sources: node.who,
+          mode: node.decide,
+          ...(node.quorum !== undefined ? { quorum: node.quorum } : {}),
+          whenEmpty: node.whenEmpty,
+        },
+        context,
+        eligible,
+      );
+      steps.push({
+        index,
+        node: node.id,
+        title: node.title,
+        after: step.after,
+        status: members.length
+          ? 'waiting'
+          : node.whenEmpty === 'error'
+            ? 'error'
+            : 'skipped',
+        ...(members.length ? {} : { reason: 'empty' as const }),
+        members,
+      });
+    }
+    const people = [...new Set(steps.flatMap((step) => step.members))];
+    const delegates = new Map<string, string>();
+    if (people.length) {
+      const now = new Date();
+      const rows = await connection.query
+        .selectFrom(APPROVAL_TABLES.delegations)
+        .select(['fromUserId', 'toUserId', 'types'])
+        .where('fromUserId', 'in', people)
+        .where('cancelledAt', 'is', null)
+        .where('startsAt', '<=', now)
+        .where('endsAt', '>', now)
+        .orderBy('createdAt')
+        .execute<Record<string, unknown>>();
+      for (const row of rows) {
+        const types = json(row.types);
+        if (Array.isArray(types) && !types.includes(type.key)) continue;
+        if (String(row.toUserId) === input.submitterId) continue;
+        delegates.set(String(row.fromUserId), String(row.toUserId));
+      }
+    }
+    const names = await this.names([
+      ...people,
+      ...delegates.values(),
+      input.submitterId,
+    ]);
+    const person = (id: string) => ({ id, name: names.get(id) ?? null });
+    let rejected: Awaited<ReturnType<ApprovalService['resolve']>>['rejected'] =
+      null;
+    const at = input.rejectAt
+      ? steps.findIndex((step) => step.node === input.rejectAt)
+      : -1;
+    if (at >= 0) {
+      const planned = plan.steps[at];
+      const node = planned.node;
+      const levels = steps.map((step) => ({
+        index: step.index,
+        status: step.status === 'skipped' ? 'skipped' : 'passed',
+        after: step.after,
+      }));
+      const near = (index: number) => nearestDone(levels, index);
+      let target: string;
+      let from: number[] = [];
+      if (node.returnTo === 'end') target = 'end';
+      else if (node.returnTo === 'choose') {
+        target = 'choose';
+        from = [];
+      } else {
+        from =
+          node.returnTo === 'step' && planned.returnIndex !== undefined
+            ? levels[planned.returnIndex]?.status === 'passed'
+              ? [planned.returnIndex]
+              : near(planned.returnIndex)
+            : node.returnTo === 'previous'
+              ? near(at)
+              : [];
+        target = from.length ? steps[from[0]].node : 'submitter';
+      }
+      const reset = !from.length
+        ? target === 'submitter' && node.resubmit === 'restart'
+          ? steps
+              .filter((step) => step.status !== 'skipped')
+              .map((step) => step.node)
+          : target === 'submitter'
+            ? [...descendants(levels, [at])]
+                .sort((a, b) => a - b)
+                .filter((index) => steps[index].status !== 'skipped')
+                .map((index) => steps[index].node)
+            : []
+        : [...descendants(levels, from)]
+            .sort((a, b) => a - b)
+            .filter((index) => steps[index].status !== 'skipped')
+            .map((index) => steps[index].node);
+      rejected = {
+        target,
+        resubmit: node.resubmit,
+        reset,
+        ...(target === 'choose'
+          ? {
+              candidates: [...ancestors(levels, at)]
+                .sort((a, b) => a - b)
+                .filter((index) => steps[index].status !== 'skipped')
+                .map((index) => steps[index].node),
+            }
+          : {}),
+      };
+    }
+    return {
+      submitter: person(input.submitterId),
+      route: plan.route,
+      refused: plan.refused
+        ? {
+            node: plan.refused.node,
+            message: plan.refused.message ?? 'This document cannot be sent.',
+          }
+        : null,
+      steps: steps.map((step) => ({
+        ...step,
+        members: step.members.map((id) => ({
+          ...person(id),
+          ...(delegates.has(id)
+            ? { delegate: person(delegates.get(id)!) }
+            : {}),
+        })),
+      })),
+      rejected,
+    };
   }
 
   private async defaultTitle(): Promise<string> {
@@ -1069,6 +1802,186 @@ export class ApprovalService implements ApprovalGate {
     return row ? runOf(row) : undefined;
   }
 
+  private sourceContext(
+    snapshot: OrgSnapshot,
+    record: Readonly<Record<string, unknown>>,
+    submitterId: string,
+  ) {
+    const holders = new Map<string, Promise<ReadonlySet<string>>>();
+    return {
+      snapshot,
+      record,
+      submitterId,
+      holders: (role: string) => {
+        let found = holders.get(role);
+        if (!found) {
+          found = roleHolders(this.deps.authz(), snapshot, role);
+          holders.set(role, found);
+        }
+        return found;
+      },
+    };
+  }
+
+  /**
+   * The plan of a flow that is a diagram (docs/design/luong-duyet-dag.md, 6.1 and 6.4): `routeOf` walks it with the
+   * document as submitted, then each step on the path gets its approvers. The run keeps the steps with the ones
+   * right before them (`after`), the path and the values read, and needs the diagram no more. A resubmission set to
+   * "gửi lại thì duyệt tiếp" keeps the steps before the one that rejected, and the passed ones beside it.
+   */
+  private async planGraph(input: {
+    readonly type: DocumentType;
+    readonly record: Readonly<Record<string, unknown>>;
+    readonly userId: string;
+    readonly recordId: string;
+    readonly snapshot: OrgSnapshot;
+    readonly context: ReturnType<ApprovalService['sourceContext']>;
+    readonly flow: RunState['flow'];
+    readonly graph: FlowGraph;
+    readonly previous: RunRow | undefined;
+    readonly resumeAt: number | undefined;
+  }): Promise<ApprovalPlan> {
+    const { snapshot, context, previous } = input;
+    const plan = routeOf(input.graph, input.record, (unit, root) =>
+      isWithin(snapshot, unit, root),
+    );
+    if (plan.refused)
+      throw new DocumentError(
+        'APPROVAL_REFUSED',
+        plan.refused.message ??
+          'The approval flow does not let this document be sent.',
+        undefined,
+        undefined,
+        { node: plan.refused.node, branch: plan.refused.branch },
+      );
+    // Resume: what stays as it was, by the place of each step in the new plan.
+    const kept = new Map<number, RunLevel>();
+    let restartReason: 'pathChanged' | undefined;
+    if (input.resumeAt !== undefined && previous) {
+      const rejected = previous.state.levels[input.resumeAt]?.node;
+      const at = plan.steps.findIndex((step) => step.node.id === rejected);
+      if (rejected === undefined || at < 0) restartReason = 'pathChanged';
+      else {
+        const later = descendants(
+          plan.steps.map((step, index) => ({
+            index,
+            status: '',
+            after: step.after,
+          })),
+          [at],
+        );
+        for (const [index, step] of plan.steps.entries()) {
+          if (later.has(index)) continue;
+          const before = previous.state.levels.find(
+            (level) => level.node === step.node.id,
+          );
+          if (
+            before &&
+            (before.status === 'passed' ||
+              before.status === 'carried' ||
+              before.status === 'skipped')
+          )
+            kept.set(index, before);
+        }
+      }
+    }
+    const candidates: string[] = [];
+    for (const [index, step] of plan.steps.entries())
+      if (!kept.has(index))
+        candidates.push(
+          ...(await candidatesOf({ sources: step.node.who } as never, context)),
+        );
+    const eligible = await this.eligibility(candidates);
+    const levels: RunLevel[] = [];
+    for (const [index, step] of plan.steps.entries()) {
+      const before = kept.get(index);
+      const returnStep =
+        step.returnIndex === undefined ? {} : { returnStep: step.returnIndex };
+      if (before) {
+        levels.push({
+          ...before,
+          index,
+          after: [...step.after],
+          ...returnStep,
+          status: before.status === 'skipped' ? 'skipped' : 'carried',
+        });
+        continue;
+      }
+      const node = step.node;
+      const members = await groupMembers(
+        {
+          sources: node.who,
+          mode: node.decide,
+          ...(node.quorum !== undefined ? { quorum: node.quorum } : {}),
+          whenEmpty: node.whenEmpty,
+        },
+        context,
+        eligible,
+      );
+      if (!members.length && node.whenEmpty === 'error')
+        throw new DocumentError(
+          'APPROVERS_NOT_FOUND',
+          `Step “${node.title}”: nobody can approve it.`,
+          undefined,
+          undefined,
+          { node: node.id },
+        );
+      const groups: RunGroup[] = [
+        {
+          index: 0,
+          mode: node.decide,
+          ...(node.quorum !== undefined ? { quorum: node.quorum } : {}),
+          members,
+          status: members.length ? 'open' : 'skipped',
+        },
+      ];
+      const made = levelOfStep(
+        node,
+        index,
+        step.after,
+        groups,
+        members.length ? 'waiting' : 'skipped',
+        members.length ? undefined : 'empty',
+      );
+      levels.push({ ...made, ...returnStep });
+    }
+    for (const parallel of plan.parallels) {
+      const inside = levels.slice(parallel.from, parallel.to);
+      if (
+        inside.length &&
+        parallel.whenAllEmpty === 'error' &&
+        inside.every((level) => level.skipReason === 'empty')
+      )
+        throw new DocumentError(
+          'APPROVERS_NOT_FOUND',
+          `Parallel node ${parallel.node}: nobody can approve any branch.`,
+          undefined,
+          undefined,
+          { node: parallel.node },
+        );
+    }
+    return {
+      target: levels.some((level) => level.status === 'waiting')
+        ? 'review'
+        : 'approved',
+      approval: {
+        type: input.type.key,
+        recordId: input.recordId,
+        submitterId: input.userId,
+        updatedAt: isoOrNull(input.record.updatedAt),
+        number:
+          typeof input.record.number === 'string' ? input.record.number : null,
+        round: (previous?.round ?? 0) + 1,
+        flow: input.flow,
+        levels,
+        route: {
+          ...plan.route,
+          ...(restartReason ? { restartReason } : {}),
+        },
+      },
+    };
+  }
+
   /**
    * Which flow applies, which of its levels, and who approves at each (approval.md, "Chọn luồng", "Điều kiện xét lúc
    * nào", "Chụp luồng"). A resubmission after a level set to "tới thẳng cấp này" returned it keeps the flow version
@@ -1092,7 +2005,12 @@ export class ApprovalService implements ApprovalGate {
     const previous = await this.latestRun(connection, type.key, recordId);
     let resumeAt: number | undefined;
     let chosen:
-      { flow: RunState['flow']; definition: FlowDefinition } | undefined;
+      | {
+          flow: RunState['flow'];
+          definition: FlowDefinition;
+          graph?: FlowGraph;
+        }
+      | undefined;
     if (
       previous &&
       previous.status === 'returned' &&
@@ -1105,7 +2023,11 @@ export class ApprovalService implements ApprovalGate {
       ).get(previous.flowVersionId);
       if (version) {
         resumeAt = previous.returnedLevel;
-        chosen = { flow: previous.state.flow, definition: version.definition };
+        chosen = {
+          flow: previous.state.flow,
+          definition: version.definition,
+          ...(version.graph ? { graph: version.graph } : {}),
+        };
       }
     }
     if (!chosen) {
@@ -1116,7 +2038,9 @@ export class ApprovalService implements ApprovalGate {
       for (const flow of flows) {
         const version = versions.get(flow.versionId);
         if (!version) continue;
+        // A diagram carries its own choices; a flow of the first shape is chosen by its conditions.
         if (
+          version.graph ||
           flow.isDefault ||
           conditionsHold(version.definition.conditions, input.record, snapshot)
         ) {
@@ -1128,26 +2052,27 @@ export class ApprovalService implements ApprovalGate {
               versionId: flow.versionId,
             },
             definition: version.definition,
+            ...(version.graph ? { graph: version.graph } : {}),
           };
           break;
         }
       }
     }
     if (!chosen) return { target: 'approved', approval: null };
-    const holders = new Map<string, Promise<ReadonlySet<string>>>();
-    const context = {
-      snapshot,
-      record: input.record,
-      submitterId: input.userId,
-      holders: (role: string) => {
-        let found = holders.get(role);
-        if (!found) {
-          found = roleHolders(this.deps.authz(), snapshot, role);
-          holders.set(role, found);
-        }
-        return found;
-      },
-    };
+    const context = this.sourceContext(snapshot, input.record, input.userId);
+    if (chosen.graph)
+      return this.planGraph({
+        type,
+        record: input.record,
+        userId: input.userId,
+        recordId,
+        snapshot,
+        context,
+        flow: chosen.flow,
+        graph: chosen.graph,
+        previous,
+        resumeAt,
+      });
     const definitions = chosen.definition.levels;
     // One directory read for everybody any running level could name.
     const candidates: string[] = [];
@@ -1443,8 +2368,13 @@ export class ApprovalService implements ApprovalGate {
       flowId: approval.flow.id,
       flowVersionId: approval.flow.versionId,
       flowTitle: approval.flow.title,
-      state: { flow: approval.flow, levels: approval.levels },
+      state: {
+        flow: approval.flow,
+        levels: approval.levels,
+        ...(approval.route ? { route: approval.route } : {}),
+      },
       level: null,
+      active: null,
       status: running ? 'running' : 'approved',
       submitterId: step.userId,
       submittedAt: now.toISOString(),
@@ -1457,6 +2387,7 @@ export class ApprovalService implements ApprovalGate {
       .values({
         ...run,
         state: JSON.stringify(run.state),
+        active: null,
         submittedAt: now,
         // Approved at once: nobody to tell.
         notifiedAt: running ? null : now,
@@ -1465,8 +2396,7 @@ export class ApprovalService implements ApprovalGate {
     if (!running) return;
     const work = this.work(tx, type, run, now);
     work.document = document;
-    const first = run.state.levels.find((level) => level.status === 'waiting');
-    this.activate(work, first!);
+    // `progress` opens every step with nothing before it.
     await this.progress(work);
     await this.finish(work);
   }
@@ -1523,13 +2453,14 @@ export class ApprovalService implements ApprovalGate {
     await this.lockRun(tx, run.id);
     const withdrawn = step.transition === 'withdraw';
     await this.closeOpen(tx, run.id, withdrawn ? 'notNeeded' : 'cancelled');
-    const level = run.level === null ? undefined : run.state.levels[run.level];
-    if (level && level.status === 'active') level.status = 'waiting';
+    for (const level of run.state.levels)
+      if (level.status === 'active') level.status = 'waiting';
     await tx.query
       .updateTable(APPROVAL_TABLES.runs)
       .set({
         status: withdrawn ? 'withdrawn' : 'cancelled',
         level: null,
+        active: null,
         endedAt: new Date(),
         state: JSON.stringify(run.state),
       })
@@ -1641,7 +2572,6 @@ export class ApprovalService implements ApprovalGate {
     level.approved = [];
     for (const group of level.groups)
       if (group.members.length) group.status = 'open';
-    work.run.level = level.index;
     work.fresh.add(`${level.index}:${level.pass}`);
   }
 
@@ -1682,10 +2612,12 @@ export class ApprovalService implements ApprovalGate {
   }
 
   private approvedBefore(work: Work, level: RunLevel): Set<string> {
+    // Only a step before this one on its own way counts: two parallel branches are two separate opinions.
     const result = new Set<string>();
+    const before = ancestors(work.run.state.levels, level.index);
     for (const other of work.run.state.levels)
       if (
-        other.index < level.index &&
+        before.has(other.index) &&
         (other.status === 'passed' || other.status === 'carried')
       )
         for (const id of other.approved) result.add(id);
@@ -1868,54 +2800,81 @@ export class ApprovalService implements ApprovalGate {
   }
 
   /**
-   * Moves the run on from where its tasks are (approval.md, "Luật của nhóm"): a group passes or fails by its mode, a
-   * level passes when every group passed and fails as soon as one cannot pass any more; a passed level hands over to
-   * the next level that applies, the last one approves the document; a failed one returns it as the level says.
+   * Moves the run on from where its tasks are (approval.md, "Luật của nhóm"; docs/design/luong-duyet-dag.md, 6.2): a
+   * group passes or fails by its mode, a step passes when its group passed and fails as soon as it cannot pass any
+   * more. Several steps can wait at once (a parallel node); a step that passed opens every step whose predecessors
+   * are all done, and when nothing waits and nothing is left the document is approved. A failed step returns the
+   * document as the step says. `decided` names the step a person just rejected and the place they chose.
    */
-  private async progress(work: Work, returnTo?: number | 'submitter') {
-    for (let guard = 0; guard < 200; guard += 1) {
-      if (work.run.status !== 'running' || work.run.level === null) return;
-      const level = work.run.state.levels[work.run.level];
-      const outcome = await this.evaluate(work, level);
-      if (outcome === 'open') return;
-      if (outcome === 'passed') {
-        const tasks = await this.levelTasks(work, level);
-        level.status = 'passed';
-        level.approved = [
-          ...new Set(
-            tasks
-              .filter(
-                (task) => task.status === 'approved' && task.kind !== 'consult',
-              )
-              .map((task) => task.assigneeId),
-          ),
-        ];
-        await this.closeOpen(work.tx, work.run.id, 'notNeeded', level);
-        const next = work.run.state.levels.find(
-          (other) => other.index > level.index && other.status === 'waiting',
-        );
-        if (next) {
-          this.activate(work, next);
+  private async progress(
+    work: Work,
+    decided?: {
+      readonly level: number;
+      readonly returnTo?: number | 'submitter';
+    },
+  ): Promise<void> {
+    const levels = work.run.state.levels;
+    for (let guard = 0; guard < 500; guard += 1) {
+      if (work.run.status !== 'running') return;
+      let changed = false;
+      for (const level of levels.filter((item) => item.status === 'active')) {
+        // An earlier rejection of this pass may have set it back.
+        if (level.status !== 'active') continue;
+        const outcome = await this.evaluate(work, level);
+        if (outcome === 'open') continue;
+        changed = true;
+        if (outcome === 'passed') {
+          const tasks = await this.levelTasks(work, level);
+          level.status = 'passed';
+          level.approved = [
+            ...new Set(
+              tasks
+                .filter(
+                  (task) =>
+                    task.status === 'approved' && task.kind !== 'consult',
+                )
+                .map((task) => task.assigneeId),
+            ),
+          ];
+          await this.closeOpen(work.tx, work.run.id, 'notNeeded', level);
           continue;
         }
-        work.run.status = 'approved';
-        work.run.level = null;
-        work.run.endedAt = work.now;
-        work.transition = 'approve';
-        work.notices.push({
-          key: `approval:run:${work.run.id}:approved`,
-          kind: 'approved',
-          userId: work.run.submitterId,
-          type: work.type.key,
-          number: work.run.number,
-          submitterId: work.run.submitterId,
-          path: runPath(work.run, 'approved'),
-          runId: work.run.id,
-        });
-        return;
+        await this.rejectLevel(
+          work,
+          level,
+          decided?.level === level.index ? decided.returnTo : undefined,
+        );
+        if (work.run.status !== 'running') return;
+        // The steps waiting changed: look again from the start.
+        break;
       }
-      if (!(await this.rejectLevel(work, level, returnTo))) return;
-      returnTo = undefined;
+      for (const level of levels)
+        if (level.status === 'waiting' && isReady(levels, level.index)) {
+          this.activate(work, level);
+          changed = true;
+        }
+      if (!changed) break;
+    }
+    if (
+      work.run.status === 'running' &&
+      levels.every(
+        (item) => item.status !== 'active' && item.status !== 'waiting',
+      )
+    ) {
+      work.run.status = 'approved';
+      work.run.level = null;
+      work.run.endedAt = work.now;
+      work.transition = 'approve';
+      work.notices.push({
+        key: `approval:run:${work.run.id}:approved`,
+        kind: 'approved',
+        userId: work.run.submitterId,
+        type: work.type.key,
+        number: work.run.number,
+        submitterId: work.run.submitterId,
+        path: runPath(work.run, 'approved'),
+        runId: work.run.id,
+      });
     }
   }
 
@@ -1971,37 +2930,59 @@ export class ApprovalService implements ApprovalGate {
     return 'open';
   }
 
-  /** "Khi từ chối thì trả về"; true when the run goes on at an earlier level. */
+  /**
+   * "Khi từ chối thì trả về" (docs/design/luong-duyet-dag.md, 6.3). `end` ends the run; `submitter` returns it to the
+   * person who sent it; `previous`, `step` and `choose` go back to steps already passed, which and everything after
+   * them start again (a parallel branch beside them too, when they come before the node that opened it).
+   */
   private async rejectLevel(
     work: Work,
     level: RunLevel,
     returnTo?: number | 'submitter',
-  ): Promise<boolean> {
+  ): Promise<void> {
+    const levels = work.run.state.levels;
     level.status = 'rejected';
+    const settle = () => {
+      // Whatever else was waiting beside it goes back to waiting: the run is no longer at any step.
+      for (const other of levels)
+        if (other.status === 'active') other.status = 'waiting';
+      work.run.level = null;
+      work.run.endedAt = work.now;
+    };
     if (level.returnTo === 'end') {
       await this.closeOpen(work.tx, work.run.id, 'cancelled');
+      settle();
       work.run.status = 'rejected';
-      work.run.level = null;
-      work.run.endedAt = work.now;
       work.transition = 'reject';
-      return false;
+      return;
     }
-    await this.closeOpen(work.tx, work.run.id, 'notNeeded', level);
-    const passed = (other: RunLevel) =>
-      other.index < level.index &&
-      (other.status === 'passed' || other.status === 'carried');
-    let target: RunLevel | undefined;
+    const done = (other: RunLevel) =>
+      other.status === 'passed' || other.status === 'carried';
+    let targets: number[] = [];
     if (level.returnTo === 'previous')
-      target = work.run.state.levels.filter(passed).at(-1);
-    else if (level.returnTo === 'choose' && typeof returnTo === 'number')
-      target = work.run.state.levels.find(
-        (other) => other.index === returnTo && passed(other),
-      );
-    if (!target) {
+      targets = nearestDone(levels, level.index);
+    else if (level.returnTo === 'step' && level.returnStep !== undefined) {
+      const wanted = levels[level.returnStep];
+      // A target that was skipped (nobody to ask) gives way to the nearest passed step before it.
+      targets = !wanted
+        ? []
+        : done(wanted)
+          ? [wanted.index]
+          : nearestDone(levels, wanted.index);
+    } else if (level.returnTo === 'choose' && typeof returnTo === 'number') {
+      const chosen = levels[returnTo];
+      if (
+        chosen &&
+        done(chosen) &&
+        ancestors(levels, level.index).has(returnTo)
+      )
+        targets = [returnTo];
+    }
+    if (!targets.length) {
+      await this.closeOpen(work.tx, work.run.id, 'notNeeded');
+      settle();
       work.run.status = 'returned';
       work.run.returnedLevel = level.index;
-      work.run.level = null;
-      work.run.endedAt = work.now;
       work.transition = 'return';
       work.notices.push({
         key: `approval:run:${work.run.id}:returned`,
@@ -2014,28 +2995,35 @@ export class ApprovalService implements ApprovalGate {
         path: runPath(work.run, 'returned'),
         runId: work.run.id,
       });
-      return false;
+      return;
     }
-    for (const other of work.run.state.levels)
-      if (
-        other.index >= target.index &&
-        other.index <= level.index &&
-        other.status !== 'skipped'
-      ) {
-        other.status = 'waiting';
-        other.approved = [];
-      }
-    this.activate(work, target);
-    return true;
+    for (const index of descendants(levels, targets)) {
+      const other = levels[index];
+      if (other.status === 'skipped') continue;
+      if (other.status === 'active' || other.index === level.index)
+        await this.closeOpen(work.tx, work.run.id, 'notNeeded', other);
+      other.status = 'waiting';
+      other.approved = [];
+    }
   }
 
   /** Writes the run back, adds the new approvers to the document's view list, moves the document, schedules notices. */
   private async finish(work: Work): Promise<void> {
+    // The steps waiting now: `level` is the lowest, `active` all of them; neither once the run ended.
+    const waiting =
+      work.run.status === 'running'
+        ? work.run.state.levels
+            .filter((item) => item.status === 'active')
+            .map((item) => item.index)
+        : [];
+    work.run.level = waiting.length ? waiting[0] : null;
+    work.run.active = waiting.length ? waiting : null;
     await work.tx.query
       .updateTable(APPROVAL_TABLES.runs)
       .set({
         state: JSON.stringify(work.run.state),
         level: work.run.level,
+        active: work.run.active ? JSON.stringify(work.run.active) : null,
         status: work.run.status,
         endedAt: work.run.endedAt,
         returnedLevel: work.run.returnedLevel,
@@ -2143,16 +3131,13 @@ export class ApprovalService implements ApprovalGate {
       .where('id', '=', taskId)
       .executeTakeFirst<Record<string, unknown>>();
     const task = row ? taskOf(row) : undefined;
-    const level =
-      work.run.level === null
-        ? undefined
-        : work.run.state.levels[work.run.level];
+    const level = task ? work.run.state.levels[task.level] : undefined;
     if (
       !task ||
       !level ||
       work.run.status !== 'running' ||
       !statuses.includes(task.status) ||
-      task.level !== level.index ||
+      level.status !== 'active' ||
       task.pass !== level.pass
     )
       throw new ApprovalError(
@@ -2285,7 +3270,7 @@ export class ApprovalService implements ApprovalGate {
         if (
           level.returnTo !== 'choose' ||
           !target ||
-          target.index >= level.index ||
+          !ancestors(work.run.state.levels, level.index).has(target.index) ||
           (target.status !== 'passed' && target.status !== 'carried')
         )
           throw new ApprovalError(
@@ -2350,7 +3335,7 @@ export class ApprovalService implements ApprovalGate {
       },
       status === 'rejected' ? comment : null,
     );
-    await this.progress(work, returnTo);
+    await this.progress(work, { level: task.level, returnTo });
   }
 
   private async eligibleTargets(
@@ -3717,6 +4702,13 @@ export class ApprovalService implements ApprovalGate {
                   index: run.level,
                   title: run.state.levels[run.level]?.title ?? null,
                 },
+          // Every step waiting now: a parallel node waits for several at once.
+          active: (run.active ?? (run.level === null ? [] : [run.level])).map(
+            (index) => ({
+              index,
+              title: run.state.levels[index]?.title ?? null,
+            }),
+          ),
           submittedAt: run.submittedAt,
           endedAt: isoOrNull(run.endedAt),
           waiting: pending.includes(run),
@@ -3853,8 +4845,8 @@ export class ApprovalService implements ApprovalGate {
     const level = run.state.levels[task.level];
     const live =
       run.status === 'running' &&
-      run.level === task.level &&
-      level?.pass === task.pass;
+      level?.status === 'active' &&
+      level.pass === task.pass;
     const pending = live && task.status === 'pending';
     const member = (MEMBER_KINDS as readonly string[]).includes(task.kind);
     const names = await this.names(
@@ -3905,7 +4897,7 @@ export class ApprovalService implements ApprovalGate {
           ? run.state.levels
               .filter(
                 (other) =>
-                  other.index < level.index &&
+                  ancestors(run.state.levels, level.index).has(other.index) &&
                   (other.status === 'passed' || other.status === 'carried'),
               )
               .map((other) => ({ index: other.index, title: other.title }))
@@ -4021,6 +5013,8 @@ export class ApprovalService implements ApprovalGate {
       submittedAt: run.submittedAt,
       endedAt: isoOrNull(run.endedAt),
       currentLevel: run.level,
+      active: run.active ?? (run.level === null ? [] : [run.level]),
+      route: run.state.route ?? null,
       levels: run.state.levels.map((level) => {
         const own = tasks.filter(
           (task) => task.runId === run.id && task.level === level.index,
@@ -4028,6 +5022,8 @@ export class ApprovalService implements ApprovalGate {
         return {
           index: level.index,
           key: level.key,
+          node: level.node ?? null,
+          after: level.after ?? (level.index === 0 ? [] : [level.index - 1]),
           title: level.title,
           status: level.status,
           skipReason: level.skipReason ?? null,

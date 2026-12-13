@@ -1,0 +1,46 @@
+{
+  "name": "@erp2/approval-graph",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./src/index.ts"
+    }
+  },
+  "publishConfig": {
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "prettier": "@nocobase/dev-config/prettier",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev:types": "tsc -p tsconfig.json --emitDeclarationOnly --watch --preserveWatchOutput",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix --max-warnings 0",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
+    "test": "vitest run",
+    "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
+    "fix": "pnpm lint:fix && pnpm format"
+  },
+  "devDependencies": {
+    "@nocobase/dev-config": "0.1.0-beta.30",
+    "@types/node": "24.19.2",
+    "typescript": "7.0.2",
+    "eslint": "10.15.0",
+    "prettier": "3.10.1",
+    "vitest": "4.1.12"
+  },
+  "description": "The approval flow as a branching diagram: its types, the rules that make it valid, the route a document takes and the layout of the diagram. Pure TypeScript: the same code runs in the browser and on the server.",
+  "sideEffects": false
+}

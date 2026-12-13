@@ -449,7 +449,7 @@ const permissionAdmin = {
     log: 'Nhật ký chung',
     viewLabel: 'Chế độ xem vai trò',
     byRole: 'Theo vai trò',
-    logLink: 'Mọi thay đổi quyền ở Nhật ký',
+    logLink: 'Nhật ký đổi quyền',
     logDescription: 'Mọi thay đổi quyền của mọi vai trò',
     switchRole: 'Chọn vai trò khác',
     loadFailed: 'Không tải được vai trò.',

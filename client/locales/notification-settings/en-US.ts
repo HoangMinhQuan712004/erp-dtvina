@@ -30,10 +30,10 @@ const notificationSettings = {
     system: 'System',
   },
   provider: {
-    inApp: 'In-app inbox',
+    inApp: 'In the app',
     webPush: 'Web Push',
     email: 'Email',
-    smtp: 'SMTP',
+    smtp: 'Sent over SMTP',
     resend: 'Resend',
   },
   switch: {

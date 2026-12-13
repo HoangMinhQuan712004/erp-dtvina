@@ -75,6 +75,57 @@ type's default flow, or returns the existing one's id; a default flow without le
 new version; open runs keep theirs. The definition is checked by `normalizeFlow` (400 `FLOW_INVALID` with the field
 path under `definition.`); see `server/approval/flow.ts` for its shape and limits.
 
+## Flow as a branching diagram (docs/design/luong-duyet-dag.md, since 2026-12-14)
+
+A type has ONE flow, and its current version is a diagram (`schema: 2`) in `approvalFlowVersions.definition`: nodes `start`,
+`step`, `condition` (Điều kiện: by ranges of one field, or by rules, first match wins, the last branch "Còn lại" has no
+condition), `parallel` (Song song), `join` and `end`. Every fork has exactly one join; there is no cycle. The first shape
+(`{conditions, levels}`, schema 1) still reads and still runs: a version stays as it was saved and a run keeps its version.
+Migration `202612141000_approval_flow_graph` turned every type's flows into one diagram with the same results (case → branch of
+one Điều kiện node in the old `sort` order, default → "Còn lại", a level with a skip condition → a Điều kiện node around its
+step, a level of several groups → Song song with a step per group); the old rows are archived (`approvalFlows.archivedAt`), and
+`approvalFlowsBeforeGraph` lets `down` put them back.
+
+- The pure part is the package `packages/approval-graph` (`@erp2/approval-graph`): `types.ts`, `normalizeGraph` (shape and
+  defaults), `routeOf` (the path of one document: steps in order with `after`, the values read, `refused`/`early`),
+  `checkFlow` (errors R1…R15 and warnings, as codes with `node`/`branch`/`params`; the client writes the sentence), `layoutFlow`,
+  and `steps.ts` (`isReady`, `ancestors`, `descendants`, `nearestDone`). The engine and the AI tools both call these; never copy
+  their rules. Server side: `server/approval/graph.ts` (`parseStored`, `normalizeDiagram`, `diagramIssues`, `levelsOfGraph`).
+- At Gửi duyệt `planGraph` walks the diagram with the document's values and the run keeps only a flat list of levels: each has
+  its `node` id, `after` (the levels that must be done before it) and `returnStep`. `state.route` records the path taken (choices,
+  values read, `restartReason: 'pathChanged'`); the run never reads the diagram again. A step on the path with nobody to ask is
+  `skipped` (`whenEmpty: skip`) or refuses Gửi duyệt (`APPROVERS_NOT_FOUND`).
+- Several steps wait at once: `approvalRuns.active` (JSON, the indexes) and `level` (the lowest). A level opens when everything in
+  its `after` is passed, carried or skipped (`isReady`); the last one to pass lets the run end (`progress` runs under the run's
+  lock, so two people deciding together open the next step once). A person approved earlier is not asked again only along their
+  own ancestors (`approvedBefore`).
+- Rejecting (`returnTo` of the step): `end` ends the run; `submitter` returns it (every open task becomes `notNeeded`);
+  `previous` is the nearest passed ancestor; `step` is `returnStep` (R15: it lies on every path to the rejecting step); `choose`
+  is a passed ancestor the rejecter picks. A target skipped at run time gives way to the nearest passed ancestor before it, and
+  to the submitter when there is none. The target and every step after it start again (`waiting`), even a parallel branch beside
+  them when the target lies before the fork; their open tasks are closed. There is no flow-wide default: each step carries
+  its own `returnTo` and `resubmit`.
+- Resubmission with `resume` (6.4): the route is made again on the version the run took; steps that are not the rejected step
+  or after it and were passed, carried or skipped stay `carried`; if the rejected step is no longer on the path, everything
+  starts from the top and `route.restartReason` says `pathChanged`.
+- API: `GET /approvals/types/:type/flow` (`read`) answers `{flowId, version, active, legacy, graph, issues, refs}`;
+  `PUT /approvals/types/:type/flow` (`approvalFlows`, `Idempotency-Key`) saves the whole diagram as the next version with
+  `expectedVersion` (0 when there is no flow): 409 `FLOW_CONFLICT`, 400 `FLOW_INVALID` with `metadata.node`, `metadata.branch`,
+  `metadata.code` and `metadata.issues`. `POST /process/types/:type/resolve` takes a diagram in `definition` (or reads the saved
+  one) and answers `route`, `steps` (approvers and delegates), `refused` and, for `rejectAt` (a step id), `rejected
+{target, resubmit, reset}`; it is the function the AI tools reuse (`ApprovalService.resolve`, `getTypeFlow`, and
+  `checkFlow` from the package). `GET /process/types/:type/roleHolders` counts who holds each role the diagram names.
+  `progress` levels carry `node` and `after` and the run `active`; `tasks?view=submitted` rows carry `active: [{index, title}]`
+  beside `level`. `valueCounts` and `impact` are gone from the configuration area.
+- Not done yet (đợt 2): `GET /process/types` flow summary, `/process/runs`, the four-template `suggestions`, `draft` for
+  diagrams, `lockedApprovers`, `replaceApprover`, and the screens (the old editor cannot read a diagram). The old routes
+  (`POST/PATCH/DELETE /approvals/flows`, `flowOrder`, `defaultFlow`, the first-shape planner) stay until the new screen
+  replaces them; they work on first-shape versions only and refuse a diagram (`FLOW_INVALID`). There is no database
+  constraint of one live flow per type (old tests insert several): `putTypeFlow` and the migration keep it.
+- Tests: `packages/approval-graph/tests` (pure), `tests/database/approval-flow-graph-migration.test.ts` (up/down and the same
+  steps as the old planner for 90 days of documents), `tests/server/approval-graph.test.ts` (flow API, parallel, returns,
+  resume, resolve), and the unchanged `tests/server/approval.test.ts` for first-shape runs.
+
 ## Notices and the sweep
 
 - One notice per recipient and event, its key the notification's idempotency key: `approval:task:<id>`,
@@ -158,3 +209,15 @@ These routes require an `Idempotency-Key` and join the submission receipt inside
 - Client: the decision bar, the delegation list and dialog (also used by System settings › Quy trình), the flow
   editor and the flow list's on/off switch send the key from `useSubmission`.
 - Tests: the last test of `tests/server/approval.test.ts`.
+
+## Flow screen: the branch diagram (đợt 2, 2026-12-13; docs/design/luong-duyet-dag.md)
+
+This replaces the old Luồng duyệt screens (`design-*.tsx`, `flow-editor.tsx`, `flows.tsx` and the redirects are deleted; git history has them). Mock: `storage/ui-workflow/vong-3/luong-duyet-ux/mock-v2/`; mock-vs-build table: `doi-chieu.md` beside it.
+
+- **Routes.** `/settings/process/definitions` is the table (`definitions.tsx`, DataTable `settings.process.flows`); `/settings/process/definitions/:type` (route `processDefinition`) is a full page, `client/pages/settings/process/flow/page.tsx`. `processFlows`, `processFlowNew`, `processFlow` are gone. The page is a **workspace page** (see `shell.md`, "Workspace pages"). `processDiagram` and `processParameters` stay as child drawer routes for old links and the grants that name them, but nothing on the page opens them.
+- **Page shape (mock 06).** Header: type tile, name, "Cần duyệt" switch, "Bản N, dùng từ dd/mm"; on the right plain-text status ("Không có lỗi", "N lỗi" red, "N lưu ý") and "Thử với chứng từ"; no undo/redo, "Sơ đồ trạng thái" or "Tham số" there. Tabs `?tab=` (none = flow, `states`, `log`): **Luồng duyệt** (diagram or the start page), **Trạng thái** (`tabs.tsx` `StateTab`: the state diagram and, beside it, the parameters form = `parameters-dialog.tsx` with its `inline` prop), **Nhật ký** (`LogTab`: `flowVersions`). The save bar (`data-flow-savebar`) shows **only after the first change** (or while a redo is possible), full width at the bottom, with undo and redo; no framed floating bar.
+- **Files** in `flow/`: `model.ts` (history of 50 steps, issues), `data.ts` (hooks + `PUT /approvals/types/:type/flow` with an Idempotency-Key), `canvas.tsx` (plain DOM cards + one SVG sized by `layoutFlow`; zoom is a CSS scale, not `@xyflow/react`; the reason is in the design doc, section 11), `sizes.ts` (card sizes and `stepHeight`: a card grows with its lines of text, nothing is cut with "…"; measured with a canvas 2D context), `panel.tsx` (tabs "Ai duyệt" / "Từ chối và hạn", underline tabs; "Hôm nay: …" from `roleHolders`; "Chuyển vào nhánh…" in the ⋯ menu), `add-menu.tsx` ("+"), `reject-menu.tsx` (menu of the "Từ chối →" line on a card, mock 26/27), `start-page.tsx` (a type with no flow: three templates, "Chép từ loại khác", "Vẽ từ đầu"), `try-panel.tsx` + `try-model.ts`, `phone.tsx` (vertical list below 640px), `cx.ts`. **`cx` instead of `cn` in these files:** `cn` treats `text-12` / `text-14` as colours and drops one of two, so a class list with a size and a colour must be joined with `cx`.
+- **Diagram rules.** Plain text for the ends ("Đã duyệt → Ghi sổ" and "Bị từ chối / Chứng từ huỷ" side by side) and for branch names (on the line, cut with the page colour). A card with a finding that blocks saving has a red border and the finding in place of the "who" line (warnings only in the list and the panel). A changed card has a primary border. The rejection path is dashed from the card's left edge along a lane no card is within 12px of (`rejectPath`) and ends with an arrow at the target (the start, a step, or from below into "Bị từ chối"). On a touch screen the "Từ chối →" line is plain text (too small to press; the menu is in the panel).
+- **API removed:** `POST /approvals/flows`, `PATCH`/`DELETE /approvals/flows/:id`, `POST /approvals/types/:type/defaultFlow`, `PUT /approvals/types/:type/flowOrder`, `GET /process/types/:type/stepStats`. Legacy (schema-1) flows still run for old runs and are created only through `approval.createFlow` (tests do that). **New:** `GET /approvals/types/:type/flowVersions`, `GET /approvals/admin/lockedApprovers`; `GET /process/types` returns `flow` = `FlowSummary | null` per type; `GET /process/suggestions` returns four templates (`one`, `two`, `ranges` with `field`+`bound`, `copy` with `types`). Package: `layoutFlow(heightFor)`, `moveStepInto`.
+- **Not built yet:** the AI door (đợt 2b; every entrance is hidden) and, in "Hôm nay", the delegation half of the sentence (no API gives it). `POST /process/types/:type/draft` still answers schema-1 lanes.
+- **Checks.** `tests/client/process-flow-page.test.tsx`; `scripts/ui-audit/flow-shots.mjs` (screenshots at 4 widths, `TIMING=1` times 40 interactions inside the page, `EMPTY_TYPE=` also shoots the start page); ui-audit screen `list:settings-process-definitions-purchaseinvoice` must stay at 0 errors (card heights: the card's own `leading-4` keeps it out of the single-line control rule).

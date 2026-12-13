@@ -182,7 +182,7 @@ export default function PluginsScreen(): ReactElement {
           tabIndex={0}
           onClick={() => open(row.original)}
           onKeyDown={(event) => event.key === 'Enter' && open(row.original)}
-          className='flex min-h-11 items-start justify-between gap-3 rounded-lg border p-3 text-sm'
+          className='flex min-h-8 pointer-coarse:min-h-11 items-start justify-between gap-3 rounded-lg border p-3 text-sm'
         >
           <CellStack
             wrap

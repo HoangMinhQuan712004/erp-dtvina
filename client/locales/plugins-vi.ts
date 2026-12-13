@@ -385,23 +385,23 @@ export const authentication = nest({
   'settings.methods.password.title': 'Mật khẩu',
   'settings.methods.password.descriptionEmail': 'Email và mật khẩu',
   'settings.methods.password.description':
-    'Email hoặc tên đăng nhập và mật khẩu',
-  'settings.methods.device.title': 'Đăng nhập bằng dòng lệnh',
+    'Email hoặc tên đăng nhập, kèm mật khẩu',
+  'settings.methods.device.title': 'Đăng nhập dòng lệnh',
   'settings.methods.device.description':
-    'Duyệt đăng nhập của công cụ dòng lệnh ngay trên trình duyệt (/device)',
+    'Duyệt đăng nhập của công cụ dòng lệnh trên trình duyệt',
   'settings.methods.apiKey.title': 'API key',
   'settings.methods.apiKey.description':
-    'Chương trình gọi API mà không qua trang đăng nhập',
+    'Chương trình gọi API, không qua trang đăng nhập',
   'settings.methods.sso.title': 'Đăng nhập một lần (OIDC)',
   'settings.methods.sso.description':
-    'Feishu, DingTalk, WeCom, Okta, Microsoft Entra ID và nhiều nơi khác',
-  'settings.methods.social.title': 'Tài khoản mạng xã hội',
+    'Microsoft Entra ID, Okta, Feishu và hệ thống khác',
+  'settings.methods.social.title': 'Google, Microsoft và tài khoản khác',
   'settings.methods.social.description':
-    'Google, GitHub, Microsoft và nhiều nơi khác',
-  'settings.methods.twoFactor.title': 'Xác thực hai yếu tố',
+    'Đăng nhập bằng tài khoản công ty đang có',
+  'settings.methods.twoFactor.title': 'Xác thực hai bước',
   'settings.methods.twoFactor.description':
     'Nhập mã dùng một lần sau khi nhập mật khẩu',
-  'settings.methods.passkey.title': 'Khoá truy cập',
+  'settings.methods.passkey.title': 'Passkey',
   'settings.methods.passkey.description':
     'Đăng nhập bằng vân tay, khuôn mặt hoặc khoá bảo mật',
   'settings.signInPage.title': 'Trang đăng nhập hiện gì',

@@ -139,7 +139,7 @@ export function ChannelNotes({
       {off.map((item) => (
         <li
           key={item.channel}
-          className='flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-card px-3 py-2 text-sm'
+          className='flex min-h-8 pointer-coarse:min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border bg-card px-3 py-2 text-sm'
         >
           <ChannelName channel={item.channel} />
           <ChannelStateBadge channel={item} />

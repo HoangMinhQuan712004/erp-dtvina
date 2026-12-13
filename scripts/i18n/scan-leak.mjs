@@ -50,7 +50,7 @@ const seeds = [
   '/settings/numbering', '/settings/audit/events', '/settings/background-jobs', '/settings/database-explorer',
   '/settings/notifications/channels', '/settings/notifications/templates', '/settings/notifications/types',
   '/settings/notifications/history', '/settings/print/templates', '/settings/print/tags', '/settings/print/settings',
-  '/settings/print/log', '/settings/process/definitions', '/settings/process/flows', '/settings/process/runs',
+  '/settings/print/log', '/settings/process/definitions', '/settings/process/runs',
   '/settings/process/delegations', '/settings/general/system', '/settings/general/selling',
   '/settings/general/buying', '/settings/general/stock', '/settings/accounting/company',
   '/settings/accounting/chart', '/settings/accounting/closing', '/settings/accounting/settings',

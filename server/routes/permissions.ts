@@ -1,6 +1,8 @@
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import {
+  authorizationOptions,
   authorizationToken,
+  grantableAuthorizationOptions,
   type AuthorizationContext,
 } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
@@ -275,6 +277,72 @@ const errors = {
   '500': apiErrorResponse(500),
 };
 
+type OptionsHost = Parameters<typeof authorizationOptions>[0];
+
+/**
+ * The plugin's catalogue (`authorizationOptions`) without the cost it carries. CPU profile on PostgreSQL (owner
+ * 2026-12-13): of its 3.4 to 4.4 s, 3.4 s is `structuredClone`. `compositeResources.list()` copies every composite
+ * resource deeply on each call, and the plugin calls it once for each of the ~190 items and again for each of their
+ * actions, so the one list is copied hundreds of times; `database.describe()` of the 81 collections is the small
+ * remainder. The host handed to it here answers `compositeResources.list()` from one copy, made per build, and, for the
+ * administration items, an empty collection list, so nothing is described and 245 KB is sent instead of 495 KB. The
+ * answer is the same as the plugin's route. What it reads is registered at start-up and changes only with a
+ * deployment, so every process builds each once and keeps it (architecture.md: a pure function of the code, the same
+ * in each process).
+ */
+function quickHost(
+  host: OptionsHost,
+  describeCollections: boolean,
+): OptionsHost {
+  const composites = host.compositeResources;
+  const copy = composites.list();
+  const compositeResources = new Proxy({} as typeof composites, {
+    get(_target, property) {
+      if (property === 'list') return () => copy;
+      const value: unknown = Reflect.get(composites, property);
+      return typeof value === 'function'
+        ? (value as (...args: unknown[]) => unknown).bind(composites)
+        : value;
+    },
+  });
+  // An empty target: the host's own properties are frozen, and a proxy may not answer differently for those.
+  return new Proxy({} as OptionsHost, {
+    get(_target, property) {
+      if (property === 'compositeResources') return compositeResources;
+      if (property === 'database' && !describeCollections)
+        return { collections: { list: () => [] } };
+      const value: unknown = Reflect.get(host, property);
+      return typeof value === 'function'
+        ? (value as (...args: unknown[]) => unknown).bind(host)
+        : value;
+    },
+  });
+}
+
+let adminItemsRead: Promise<unknown> | undefined;
+/** The catalogue without collections, for the Vai trò page. */
+function adminItemsOptions(host: OptionsHost): Promise<unknown> {
+  adminItemsRead ??= authorizationOptions(quickHost(host, false)).catch(
+    (error: unknown) => {
+      adminItemsRead = undefined;
+      throw error;
+    },
+  );
+  return adminItemsRead;
+}
+
+let fullRead: Promise<unknown> | undefined;
+/** The whole catalogue, collections included, for what a person may give a key. */
+function fullOptions(host: OptionsHost): Promise<unknown> {
+  fullRead ??= authorizationOptions(quickHost(host, true)).catch(
+    (error: unknown) => {
+      fullRead = undefined;
+      throw error;
+    },
+  );
+  return fullRead;
+}
+
 /**
  * `/api/erp/permissions/*`: the Phân quyền page (permissions.md, mục 4; build-plan.md, phase 6c). Role writes and
  * assignments go through here so each one leaves its permission trail row in the same transaction; the plugin's own
@@ -300,6 +368,44 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
         responses: { '200': dataResponse(Any), ...errors },
       }),
       (context) => context.json({ data: service().catalog() }),
+    );
+
+    router.get(
+      '/erp/permissions/adminItems',
+      requires({ resource: ROLES, action: 'read' }),
+      describeRoute({
+        tags: ['Permissions'],
+        summary:
+          'The administration items a role can hold, without describing any collection',
+        operationId: 'getPermissionAdminItems',
+        responses: { '200': dataResponse(Any), ...errors },
+      }),
+      async (context) => context.json({ data: await adminItemsOptions(authz) }),
+    );
+
+    // What the caller may give an API key: the plugin's route describes every collection on each call (3.4 s on
+    // PostgreSQL); here the full catalogue is built once per process and only the caller's share is cut from it.
+    router.get(
+      '/erp/permissions/grantableOptions',
+      describeRoute({
+        tags: ['Permissions'],
+        summary:
+          'What I may give a credential, from a catalogue kept per process',
+        operationId: 'getPermissionGrantableOptions',
+        responses: { '200': dataResponse(Any), ...errors },
+      }),
+      async (context) => {
+        const [options, snapshot] = await Promise.all([
+          fullOptions(authz),
+          authzOf(context).snapshot(),
+        ]);
+        return context.json({
+          data: grantableAuthorizationOptions(
+            options as Parameters<typeof grantableAuthorizationOptions>[0],
+            snapshot,
+          ),
+        });
+      },
     );
 
     router.get(

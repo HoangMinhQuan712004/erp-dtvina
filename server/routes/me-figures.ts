@@ -391,7 +391,12 @@ export const meFiguresRoutes: AppApiRouteContribution<Application> =
         const registry = app.container.resolve(documentRegistryToken);
         const bySubsystem = new Map<
           string,
-          { type: string; title: string; actions: string[] }[]
+          {
+            type: string;
+            title: string;
+            actions: string[];
+            custom: { name: string; title: string }[];
+          }[]
         >();
         for (const entry of effective.documents) {
           const type = registry.get(entry.type);
@@ -401,6 +406,11 @@ export const meFiguresRoutes: AppApiRouteContribution<Application> =
             type: entry.type,
             title: type.title,
             actions: entry.actions.map((action) => action.name),
+            // The type's own actions (Duyệt, Ghi sổ…) with the translation key of their name, for the profile's chips.
+            custom: (type.actions ?? []).map((action) => ({
+              name: action.name,
+              title: action.title,
+            })),
           });
           bySubsystem.set(type.subsystem, list);
         }

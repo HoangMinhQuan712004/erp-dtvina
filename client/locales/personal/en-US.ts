@@ -103,7 +103,7 @@ const personal = {
     emptyText: 'Give a tool or script access to the API without your password.',
     first: 'Create your first key',
     idle: 'Unused for a while',
-    new: 'New key',
+    new: 'Create key',
     newTitle: 'New key',
     createdTitle: 'Key created',
     empty: 'No keys yet',

@@ -7,7 +7,7 @@ export const pageTabs = {
   },
   process: {
     title: 'Quy trình duyệt',
-    types: 'Theo loại chứng từ',
+    types: 'Luồng duyệt',
     delegations: 'Uỷ quyền',
     runs: 'Lịch sử chạy',
   },

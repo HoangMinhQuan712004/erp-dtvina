@@ -92,7 +92,6 @@ export function SetupDetail({
   name,
   step,
   onAdd,
-  onSkip,
   onLater,
 }: {
   readonly status: SetupStatus;
@@ -100,7 +99,6 @@ export function SetupDetail({
   /** Undefined for the company. */
   readonly step: SetupStep | undefined;
   readonly onAdd: (type: CatalogKey) => void;
-  readonly onSkip: (key: SetupStepKey) => void;
   readonly onLater: () => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -132,7 +130,7 @@ export function SetupDetail({
       data-slot='home-setup-detail'
       className='@container flex min-w-0 flex-col px-4 py-4 md:px-7 md:py-6'
     >
-      <h3 className='font-heading text-lg font-semibold'>
+      <h3 className='font-heading text-14 font-semibold'>
         {t(`homeSetup.steps.${name}.title`)}
       </h3>
       <p className='mt-0.5 max-w-prose text-sm text-muted-foreground'>
@@ -190,15 +188,6 @@ export function SetupDetail({
         <Company status={status} to={links.listPath('company')} />
       )}
       <div className='mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-3'>
-        {step && !step.done && !step.skipped ? (
-          <Button
-            variant='ghost'
-            className={cn('-ml-3', TOUCH)}
-            onClick={() => onSkip(step.key)}
-          >
-            {t('homeSetup.guide.skip')}
-          </Button>
-        ) : null}
         <Button
           variant='ghost'
           className={cn('ml-auto', TOUCH)}

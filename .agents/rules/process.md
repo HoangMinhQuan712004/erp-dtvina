@@ -59,6 +59,8 @@ nullable, with an index, since the list filters and sorts by it). A line table t
   does; a migration renaming those must update `server/process/progress.ts`. Keep `settle` at a constant number of
   statements; the test measures it.
 
+> The type page, step and case drawers, the design drawer and `stepStats` described below are replaced by the branch diagram: see `approval.md`, "Flow screen: the branch diagram". Read what follows as history.
+
 ## Approval flows (phase 9)
 
 The approval engine is the registered `ApprovalGate` (`server/process/approval.ts`); see

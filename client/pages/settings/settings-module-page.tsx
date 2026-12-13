@@ -66,6 +66,15 @@ function useSettingsModuleTabs(): SettingsModuleTabsState {
   }, [trail, denied]);
 }
 
+/** Modules whose page head is a plain title (cai-dat-5-man-v2: Công ty, Tổ chức, Người dùng, Vai trò, Thông báo). */
+const PLAIN_HEAD: ReadonlySet<string> = new Set([
+  'accountingCompany',
+  'settingsOrganization',
+  'settingsUsers',
+  'settingsPermissions',
+  'notificationManagement',
+]);
+
 /**
  * The frame of a settings module page. When the module has several views it is a route group whose pages are its tabs:
  * each tab is its own URL, so refresh, bookmarks and Back keep the view, and a tab the viewer may not open is not
@@ -175,6 +184,10 @@ export function SettingsModulePage({
     icon ??
     (ownPage ? active?.navigation?.icon : module?.navigation?.icon) ??
     active?.navigation?.icon;
+  // The five modules of cai-dat-5-man-v2 are drawn with a plain title and no tile (every drawing of them); the other
+  // modules keep the tile of visual-language.md.
+  const plainHead =
+    PLAIN_HEAD.has(module?.name ?? '') || PLAIN_HEAD.has(active?.name ?? '');
   // Until the shell's permission check answers, a tab the viewer may not open could still be listed.
   const showTabs =
     !loading && !inCommonStrip && tabs.length > 1 && active !== undefined;
@@ -220,7 +233,7 @@ export function SettingsModulePage({
         )
       }
       primaryAction={primaryAction}
-      icon={moduleTone ? moduleIcon : undefined}
+      icon={moduleTone && !plainHead ? moduleIcon : undefined}
       tone={moduleTone}
     />
   );

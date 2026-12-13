@@ -888,7 +888,7 @@ function ResultColumn({
           <span className='text-muted-foreground text-xs'>
             {t('numberingRedo.usedLabel')}
           </span>
-          <span className='text-lg font-semibold tabular-nums'>
+          <span className='text-16 font-semibold tabular-nums'>
             {t('numberingRedo.usedCount', { count: series.usedInPeriod })}
           </span>
           {series.lastIssued ? (

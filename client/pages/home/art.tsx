@@ -43,7 +43,8 @@ export function HeroArt({
       data-slot='home-art'
       // The box has its own size, so the picture arriving moves nothing.
       className={cn(
-        'pointer-events-none absolute inset-y-3 right-4 w-56 text-primary lg:w-72 [&_svg]:size-full',
+        // The soft white ellipse behind the picture is in the sketch (`p2/4-hang-ngay-1440.png`).
+        'pointer-events-none absolute inset-y-3 right-4 w-56 text-primary before:absolute before:inset-x-0 before:inset-y-2 before:rounded-[50%] before:bg-card lg:w-72 [&_svg]:relative [&_svg]:size-full',
         className,
       )}
       dangerouslySetInnerHTML={markup ? { __html: markup } : undefined}

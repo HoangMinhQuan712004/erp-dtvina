@@ -43,6 +43,8 @@ export const usersRedo = {
     noUnitTitle: '{{count}} người chưa được xếp vào đơn vị nào',
     noUnitBody:
       'Chứng từ họ lập không qua được bước "Trưởng đơn vị", và họ không nhận việc của đơn vị. {{names}}.',
+    noUnitShort: '{{count}} người chưa có đơn vị',
+    noUnitActionShort: 'Xếp vào đơn vị',
     noUnitAction: 'Xếp {{count}} người vào đơn vị',
     later: 'Để sau',
     noUnitActionFirst: 'Xếp {{count}} người đầu vào đơn vị',

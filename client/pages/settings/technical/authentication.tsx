@@ -120,6 +120,16 @@ const METHOD_LOOK: Readonly<Record<string, { icon: LucideIcon; tone: Tone }>> =
     twoFactor: { icon: ShieldCheckIcon, tone: 'green' },
     passkey: { icon: FingerprintIcon, tone: 'cyan' },
   };
+/** The order of the approved sketch (`xac-thuc/xt1-binh-thuong-1440.png`): the ways in use first, then the others. */
+const METHOD_ORDER = [
+  'password',
+  'device',
+  'api-key',
+  'social',
+  'sso',
+  'twoFactor',
+  'passkey',
+];
 const FALLBACK_LOOK = { icon: KeyRoundIcon, tone: 'slate' } as const;
 
 function MethodCell({
@@ -211,6 +221,15 @@ function MethodsTable({
       return next;
     });
   const on = settings.methods.filter((m) => m.status === 'enabled').length;
+  const methodsInOrder = useMemo(
+    () =>
+      [...settings.methods].sort(
+        (a, b) =>
+          (METHOD_ORDER.indexOf(a.id) + 1 || 99) -
+          (METHOD_ORDER.indexOf(b.id) + 1 || 99),
+      ),
+    [settings.methods],
+  );
   const badge = (method: Method) => (
     <StatusBadge
       dot={false}
@@ -277,7 +296,7 @@ function MethodsTable({
       <DataTable<Method>
         tableId='settings.authentication.methods'
         columns={columns}
-        data={settings.methods}
+        data={methodsInOrder}
         getRowId={(m) => m.id}
         pagination={false}
         renderCard={(row) => (

@@ -22,6 +22,14 @@ const Title = z.union([
 ]);
 
 const Profile = z.object({
+  /** The person's own name, picture and the version `PATCH /me/profile` needs (the record's `updatedAt`). */
+  self: z.object({
+    name: z.string(),
+    image: z.string().nullable(),
+    version: z.string(),
+  }),
+  /** Whether an approval delegation of the person is running now (set in Hộp thư › Uỷ quyền), and until when. */
+  absence: z.object({ active: z.boolean(), until: z.string().nullable() }),
   /** The unit the person belongs to first, or null when they belong to none. */
   unit: z.object({ id: z.string(), title: z.string() }).nullable(),
   /** The job title written on that membership, if any. */
@@ -139,8 +147,43 @@ export const meProfileRoutes: AppApiRouteContribution<Application> =
           .where('r.submitterId', '<>', me)
           .groupBy('r.submitterId')
           .execute<{ submitterId: string }>();
+        const self = await database
+          .connection()
+          .query.selectFrom('user')
+          .select(['name', 'image', 'updatedAt'])
+          .where('id', '=', me)
+          .executeTakeFirst<{
+            name: string;
+            image: string | null;
+            updatedAt: unknown;
+          }>();
+        const now = new Date();
+        const delegation = await database
+          .connection()
+          .query.selectFrom('approvalDelegations')
+          .select(['endsAt'])
+          .where('fromUserId', '=', me)
+          .where('cancelledAt', 'is', null)
+          .where('startsAt', '<=', now)
+          .where('endsAt', '>', now)
+          .orderBy('endsAt', 'desc')
+          .executeTakeFirst<{ endsAt: unknown }>();
+        const iso = (value: unknown): string =>
+          (value instanceof Date
+            ? value
+            : new Date(value as string)
+          ).toISOString();
         return context.json({
           data: {
+            self: {
+              name: self?.name ?? '',
+              image: self?.image ?? null,
+              version: self ? iso(self.updatedAt) : '',
+            },
+            absence: {
+              active: !!delegation,
+              until: delegation ? iso(delegation.endsAt) : null,
+            },
             reportsTo: boss ? { id: boss.id, name: boss.name } : null,
             alsoIn,
             approvalSenders30d: tasks.length,

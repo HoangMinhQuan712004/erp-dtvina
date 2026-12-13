@@ -24,7 +24,7 @@ describe('company print header preview', () => {
       changed: () => false,
     }) as never;
 
-  it('draws what was typed and shows a dashed box for every field still empty', async () => {
+  it('draws what was typed and, with no contact typed, says so in one sentence instead of empty boxes', async () => {
     await renderWithApp(
       <CompanyPreview
         form={form({ companyName: 'Minh An', taxId: '0312345673' })}
@@ -34,9 +34,12 @@ describe('company print header preview', () => {
     const preview = await screen.findByLabelText('Print header');
     expect(within(preview).getByText('Minh An')).toBeInTheDocument();
     expect(within(preview).getByText('0312345673')).toBeInTheDocument();
-    // Address, phone, email and website are not typed: each stands as its own named box.
+    // Address, phone, email and website are not typed: one sentence, no box that looks like something to type in.
+    expect(
+      within(preview).getByText(/No address, phone, email or website yet/u),
+    ).toBeInTheDocument();
     for (const label of ['Address', 'Phone', 'Email', 'Website'])
-      expect(within(preview).getByText(label)).toBeInTheDocument();
+      expect(within(preview).queryByText(label)).toBeNull();
   });
 
   it('shows a typed address in place of its box', async () => {

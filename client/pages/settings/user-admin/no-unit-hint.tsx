@@ -1,8 +1,9 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, X } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
+import { usePhone } from '#components/list-toolbar/use-phone';
 import { Button } from '#components/ui/button';
 import { buildListPath } from '#hooks/use-list-data';
 
@@ -39,6 +40,7 @@ export function NoUnitHint({
   readonly onChanged: () => void;
 }): ReactElement | null {
   const { t } = useTranslation();
+  const phone = usePhone();
   const canPlace = useCan({ resource: ORG_SETTINGS, action: 'update' }).can;
   const [later, setLater] = useState(postponed);
   const [placing, setPlacing] = useState(false);
@@ -68,49 +70,52 @@ export function NoUnitHint({
       <section
         aria-label={t('usersRedo.hint.eyebrow')}
         data-slot='users-no-unit-hint'
-        className='flex gap-3 rounded-xl border border-(--status-warning)/30 bg-(--status-warning-background) p-4'
+        // Density rule (components.md "Mật độ"): one line of text and the buttons, about 56px high.
+        className='flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-(--status-warning)/30 bg-(--status-warning-background) px-3 py-2'
       >
         <AlertTriangle
           aria-hidden
-          className='mt-0.5 size-5 shrink-0 text-(--status-warning)'
+          className='size-4 shrink-0 text-(--status-warning)'
         />
-        <div className='flex min-w-0 flex-1 flex-col gap-1'>
-          <p className='text-xs font-medium text-(--status-warning)'>
-            {t('usersRedo.hint.eyebrow')}
-          </p>
-          <h2 className='text-16 font-semibold'>
-            {t('usersRedo.hint.noUnitTitle', { count })}
+        {/* On a phone one short sentence and one button; the long sentence is for tablets and up (owner, 2026-12-13). */}
+        <div className='flex min-w-0 flex-1 basis-40 flex-col sm:basis-60'>
+          <h2 className='text-14 font-semibold'>
+            {phone
+              ? t('usersRedo.hint.noUnitShort', { count })
+              : t('usersRedo.hint.noUnitTitle', { count })}
           </h2>
-          <p className='text-sm text-muted-foreground'>
-            {t('usersRedo.hint.noUnitBody', { names })}
-          </p>
-          <div className='mt-2 flex flex-wrap items-center gap-2'>
-            <Button
-              className='pointer-coarse:h-11'
-              onClick={() => setPlacing(true)}
-            >
-              {t(
-                capped
-                  ? 'usersRedo.hint.noUnitActionFirst'
-                  : 'usersRedo.hint.noUnitAction',
-                { count: rows.length },
-              )}
-            </Button>
-            <Button
-              variant='outline'
-              className='pointer-coarse:h-11'
-              onClick={() => {
-                try {
-                  window.sessionStorage.setItem(LATER_KEY, '1');
-                } catch {
-                  // Private window: it only lasts until the page reloads.
-                }
-                setLater(true);
-              }}
-            >
-              {t('usersRedo.hint.later')}
-            </Button>
-          </div>
+          {phone ? null : (
+            <p className='text-12 text-muted-foreground'>
+              {t('usersRedo.hint.noUnitBody', { names })}
+            </p>
+          )}
+        </div>
+        <div className='flex shrink-0 items-center gap-2'>
+          <Button onClick={() => setPlacing(true)}>
+            {phone
+              ? t('usersRedo.hint.noUnitActionShort')
+              : t(
+                  capped
+                    ? 'usersRedo.hint.noUnitActionFirst'
+                    : 'usersRedo.hint.noUnitAction',
+                  { count: rows.length },
+                )}
+          </Button>
+          <Button
+            variant='outline'
+            className={phone ? 'size-9 px-0 pointer-coarse:size-11' : undefined}
+            aria-label={t('usersRedo.hint.later')}
+            onClick={() => {
+              try {
+                window.sessionStorage.setItem(LATER_KEY, '1');
+              } catch {
+                // Private window: it only lasts until the page reloads.
+              }
+              setLater(true);
+            }}
+          >
+            {phone ? <X aria-hidden /> : t('usersRedo.hint.later')}
+          </Button>
         </div>
       </section>
       <BulkUnitDialog

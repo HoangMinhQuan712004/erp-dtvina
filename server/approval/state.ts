@@ -1,3 +1,5 @@
+import type { RunRoute, StepNode } from '@erp2/approval-graph';
+
 import type {
   DecisionMode,
   FlowLevel,
@@ -27,6 +29,13 @@ export interface RunGroup {
 export interface RunLevel {
   readonly index: number;
   readonly key: string;
+  /** The step of the diagram this level runs (schema 2); absent in a run of the old shape. */
+  readonly node?: string;
+  /**
+   * The levels right before this one, by index (docs/design/luong-duyet-dag.md, 6.1). Absent in a run of the old
+   * shape, which reads as a line: `after = [index - 1]` (`afterOf` in `@erp2/approval-graph`).
+   */
+  readonly after?: number[];
   readonly title: string;
   status: LevelStatus;
   /** Why it was skipped: its condition did not hold, or no group found anybody. */
@@ -36,6 +45,8 @@ export interface RunLevel {
   /** The people whose approval counted when it passed (approval.md, "Người duyệt trùng"). */
   approved: string[];
   readonly returnTo: ReturnTarget;
+  /** For `returnTo: 'step'`: the run index of the step to go back to (set when the run opens). */
+  readonly returnStep?: number;
   readonly resubmit: ResubmitMode;
   readonly allowAdd: boolean;
   readonly allowTransfer: boolean;
@@ -53,6 +64,11 @@ export interface RunState {
     readonly versionId: string;
   };
   levels: RunLevel[];
+  /** The path the document took through the diagram and the values it read (schema 2 only). */
+  route?: RunRoute & {
+    /** Why a resume started from the top: the step that rejected is no longer on the path. */
+    readonly restartReason?: 'pathChanged';
+  };
 }
 
 export function levelOf(
@@ -77,6 +93,38 @@ export function levelOf(
     remindAfterHours: definition.remindAfterHours,
     dueAfterHours: definition.dueAfterHours,
     onOverdue: definition.onOverdue,
+    groups,
+  };
+}
+
+/** A level of the run from a step of the diagram: one group, the step's own settings, and where it sits. */
+export function levelOfStep(
+  step: StepNode,
+  index: number,
+  after: readonly number[],
+  groups: RunGroup[],
+  status: LevelStatus,
+  skipReason?: 'condition' | 'empty',
+  returnStep?: number,
+): RunLevel {
+  return {
+    index,
+    key: step.id,
+    node: step.id,
+    after: [...after],
+    title: step.title,
+    status,
+    ...(skipReason ? { skipReason } : {}),
+    pass: 0,
+    approved: [],
+    returnTo: step.returnTo,
+    ...(returnStep !== undefined ? { returnStep } : {}),
+    resubmit: step.resubmit,
+    allowAdd: step.allowAdd,
+    allowTransfer: step.allowTransfer,
+    remindAfterHours: step.remindAfterHours,
+    dueAfterHours: step.dueAfterHours,
+    onOverdue: step.onOverdue,
     groups,
   };
 }

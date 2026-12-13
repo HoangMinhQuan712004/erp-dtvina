@@ -168,7 +168,7 @@ export function PersonSuggest({
                     event.preventDefault();
                     choose(person);
                   }}
-                  className={`flex min-h-11 cursor-pointer flex-col justify-center px-3 py-1.5 text-sm ${
+                  className={`flex min-h-8 pointer-coarse:min-h-11 cursor-pointer flex-col justify-center px-3 py-1.5 text-sm ${
                     index === active ? 'bg-accent' : 'hover:bg-accent/60'
                   }`}
                 >

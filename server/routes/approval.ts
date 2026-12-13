@@ -74,6 +74,7 @@ async function translate<T>(work: () => Promise<T>): Promise<T> {
         reason: error.reason,
         domain: 'approval',
         message: error.message,
+        ...(error.metadata ? { metadata: error.metadata } : {}),
         ...(error.field
           ? {
               fieldViolations: [
@@ -136,24 +137,15 @@ const CommentInput = z
   .object({ comment: z.string().min(1).max(2000) })
   .strict();
 const FlowsQuery = z.object({ type: typeKey }).strict();
-const FlowCreateInput = z
+const TypeFlowInput = z
   .object({
-    type: typeKey,
-    title: z.string().trim().min(1).max(200),
-    /** Conditions and levels; checked against the type (400 `FLOW_INVALID` with the field). */
-    definition: z.unknown(),
-  })
-  .strict();
-const FlowUpdateInput = z
-  .object({
-    title: z.string().trim().min(1).max(200).optional(),
-    active: z.boolean().optional(),
+    /** The whole diagram (schema 2); 400 `FLOW_INVALID` with `metadata.node` and `metadata.code`. */
     definition: z.unknown().optional(),
-    /** The version the page showed; a newer one answers 409 `FLOW_CONFLICT`. */
-    expectedVersion: z.number().int().min(1),
+    active: z.boolean().optional(),
+    /** The version the editor loaded; 0 when the type had no flow. */
+    expectedVersion: z.number().int().min(0),
   })
   .strict();
-const OrderInput = z.object({ ids: z.array(id).max(200) }).strict();
 const DelegationInput = z
   .object({
     toUserId: id,
@@ -728,6 +720,111 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
     );
 
     router.get(
+      '/approvals/types/:type/flow',
+      allowed('read'),
+      describeRoute({
+        tags: ['Approvals'],
+        summary: 'The approval flow of a document type, as a diagram',
+        description:
+          'The diagram (`graph`, schema 2), its `version`, whether it is `active`, `legacy` (still of the first shape: levels, read as steps) and what the checker finds in it (`issues`, each with `code`, `level`, `node`).',
+        operationId: 'getApprovalTypeFlow',
+        responses: { '200': dataResponse(Anything), ...errors },
+      }),
+      apiValidator('param', TypeParams),
+      async (context) => {
+        const { type } = context.req.valid('param');
+        return context.json({
+          data: await translate(() => service().getTypeFlow(type)),
+        });
+      },
+    );
+
+    router.put(
+      '/approvals/types/:type/flow',
+      allowed('approvalFlows'),
+      describeRoute({
+        tags: ['Approvals'],
+        summary: 'Save the approval flow of a document type',
+        description:
+          'Saves the whole diagram as the next version; open runs keep theirs. `expectedVersion` is the version the editor loaded (0 for none): 409 `FLOW_CONFLICT` when newer. 400 `FLOW_INVALID` names the node (`metadata.node`, `metadata.code`) of the first error.' +
+          RECEIPT_NOTE,
+        operationId: 'saveApprovalTypeFlow',
+        responses: {
+          '200': dataResponse(
+            z.object({ version: z.number(), flowId: z.string() }),
+          ),
+          ...conflict,
+          ...errors,
+        },
+      }),
+      apiValidator('param', TypeParams),
+      apiValidator('json', TypeFlowInput),
+      async (context) => {
+        const { type } = context.req.valid('param');
+        const input = context.req.valid('json');
+        const { userId, receipt } = keyed(context);
+        const saved = await translate(() =>
+          service().putTypeFlow(userId, type, input, receipt),
+        );
+        markReplayed(context, receipt);
+        return context.json({ data: saved });
+      },
+    );
+
+    router.get(
+      '/approvals/types/:type/flowVersions',
+      allowed('read'),
+      describeRoute({
+        tags: ['Approvals'],
+        summary: 'The saved versions of the flow of a document type',
+        description:
+          'The Nhật ký tab of a type’s flow page: newest first, each with the version, when it was saved, who saved it (`savedByName`), how many steps it has and its `schema` (1 the old levels, 2 a diagram). A version is read with `GET /approvals/flows/:flowId/versions/:version`.',
+        operationId: 'listApprovalTypeFlowVersions',
+        responses: { '200': dataResponse(z.array(Anything)), ...errors },
+      }),
+      apiValidator('param', TypeParams),
+      async (context) => {
+        const { type } = context.req.valid('param');
+        return context.json({
+          data: await translate(() => service().typeFlowVersions(type)),
+        });
+      },
+    );
+
+    router.get(
+      '/approvals/admin/lockedApprovers',
+      allowed('delegations'),
+      describeRoute({
+        tags: ['Approvals'],
+        summary: 'Locked accounts that are still counted on to approve',
+        description:
+          'Read-only, for the suggestion of the tab Uỷ quyền: the people whose account is locked and who are still named by a "người cụ thể" step of a current flow (`steps`: type, step id and title) or still have pending approval tasks (`tasks`). Most tasks first. Needs `delegations`; nothing is written. The way to replace them is `POST /approvals/admin/replaceApprover` (a later build) or a delegation.',
+        operationId: 'listLockedApprovers',
+        responses: { '200': dataResponse(z.array(Anything)), ...errors },
+      }),
+      async (context) => {
+        const loads = await translate(() => service().approverLoads());
+        const people = await app.container.resolve(userDirectoryToken).people();
+        return context.json({
+          data: people
+            .filter((person) => person.disabled && loads.has(person.id))
+            .map((person) => {
+              const load = loads.get(person.id)!;
+              return {
+                userId: person.id,
+                name: person.name,
+                tasks: load.tasks,
+                steps: load.steps,
+              };
+            })
+            .filter((item) => item.tasks > 0 || item.steps.length > 0)
+            .sort((a, b) => b.tasks - a.tasks || a.name.localeCompare(b.name))
+            .slice(0, 100),
+        });
+      },
+    );
+
+    router.get(
       '/approvals/types/:type/fields',
       allowed('read'),
       describeRoute({
@@ -750,19 +847,18 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
             message: 'This document type does not exist.',
           });
         return context.json({
-          data: Object.entries(conditionFields(type)).map(([name, field]) => ({
-            name,
-            kind: field.kind,
-            ...(field.ref ? { ref: field.ref } : {}),
-            title: type.fields[name]?.title ?? `documents.columns.${name}`,
-            // The choices of a choice field (titles are translation keys): the splitter offers one chip per value.
-            ...(type.fields[name]?.options
-              ? { options: type.fields[name]!.options }
-              : {}),
-            ...(type.fields[name]?.catalog
-              ? { catalog: type.fields[name]!.catalog }
-              : {}),
-          })),
+          data: Object.entries(conditionFields(type)).map(([name, field]) => {
+            const own = type.fields[name];
+            return {
+              name,
+              kind: field.kind,
+              ...(field.ref ? { ref: field.ref } : {}),
+              title: own?.title ?? `documents.columns.${name}`,
+              // The choices of a choice field (titles are translation keys): the splitter offers one chip per value.
+              ...(own?.options ? { options: own.options } : {}),
+              ...(own?.catalog ? { catalog: own.catalog } : {}),
+            };
+          }),
         });
       },
     );
@@ -803,80 +899,6 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
           })),
           meta: { total: result.total, page, pageSize: 20 },
         });
-      },
-    );
-
-    router.post(
-      '/approvals/flows',
-      allowed('approvalFlows'),
-      describeRoute({
-        tags: ['Approvals'],
-        summary: 'Create an approval flow',
-        description:
-          'Tried before the default, after the other flows. The first flow of a type also creates its default flow (no conditions, no levels). The definition is checked against the type (400 `FLOW_INVALID`, with the field path).' +
-          RECEIPT_NOTE,
-        operationId: 'createApprovalFlow',
-        responses: {
-          '200': dataResponse(z.object({ id: z.string() })),
-          ...errors,
-        },
-      }),
-      apiValidator('json', FlowCreateInput),
-      async (context) => {
-        const input = context.req.valid('json');
-        const { userId, receipt } = keyed(context);
-        const created = await translate(() =>
-          service().createFlow(userId, input, receipt),
-        );
-        markReplayed(context, receipt);
-        return context.json({ data: { id: created } });
-      },
-    );
-
-    router.post(
-      '/approvals/types/:type/defaultFlow',
-      allowed('approvalFlows'),
-      describeRoute({
-        tags: ['Approvals'],
-        summary: 'Create the default flow of a type',
-        description:
-          'Returns the existing one when there is one. A default flow without levels approves documents at once.',
-        operationId: 'ensureDefaultApprovalFlow',
-        responses: {
-          '200': dataResponse(z.object({ id: z.string() })),
-          ...errors,
-        },
-      }),
-      apiValidator('param', TypeParams),
-      async (context) => {
-        const { type } = context.req.valid('param');
-        const { userId } = callerOf(context);
-        const created = await translate(() =>
-          service().ensureDefaultFlow(userId, type),
-        );
-        return context.json({ data: { id: created } });
-      },
-    );
-
-    router.put(
-      '/approvals/types/:type/flowOrder',
-      allowed('approvalFlows'),
-      describeRoute({
-        tags: ['Approvals'],
-        summary: 'Order the flows of a type',
-        description:
-          'Every flow of the type except the default, each once (400 `FLOW_ORDER_INVALID`).',
-        operationId: 'orderApprovalFlows',
-        responses: { '200': Done, ...errors },
-      }),
-      apiValidator('param', TypeParams),
-      apiValidator('json', OrderInput),
-      async (context) => {
-        const { type } = context.req.valid('param');
-        const { ids } = context.req.valid('json');
-        const { userId } = callerOf(context);
-        await translate(() => service().orderFlows(userId, type, ids));
-        return ok(context);
       },
     );
 
@@ -921,55 +943,6 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
       },
     );
 
-    router.patch(
-      '/approvals/flows/:flowId',
-      allowed('approvalFlows'),
-      describeRoute({
-        tags: ['Approvals'],
-        summary: 'Save an approval flow',
-        description:
-          'A new title or definition is a new version; open runs keep theirs. `expectedVersion` is the version the page showed (409 `FLOW_CONFLICT` when newer). The default flow cannot be turned off or given conditions.' +
-          RECEIPT_NOTE,
-        operationId: 'updateApprovalFlow',
-        responses: {
-          '200': dataResponse(z.object({ version: z.number() })),
-          ...conflict,
-          ...errors,
-        },
-      }),
-      apiValidator('param', FlowParams),
-      apiValidator('json', FlowUpdateInput),
-      async (context) => {
-        const { flowId } = context.req.valid('param');
-        const input = context.req.valid('json');
-        const { userId, receipt } = keyed(context);
-        const saved = await translate(() =>
-          service().updateFlow(userId, flowId, input, receipt),
-        );
-        markReplayed(context, receipt);
-        return context.json({ data: saved });
-      },
-    );
-
-    router.delete(
-      '/approvals/flows/:flowId',
-      allowed('approvalFlows'),
-      describeRoute({
-        tags: ['Approvals'],
-        summary: 'Delete an approval flow',
-        description:
-          'Only one no document went through (400 `FLOW_USED`: turn it off instead); never the default (400 `FLOW_DEFAULT`).',
-        operationId: 'deleteApprovalFlow',
-        responses: { '200': Done, ...errors },
-      }),
-      apiValidator('param', FlowParams),
-      async (context) => {
-        const { flowId } = context.req.valid('param');
-        const { userId } = callerOf(context);
-        await translate(() => service().deleteFlow(userId, flowId));
-        return ok(context);
-      },
-    );
 
     return router;
   });

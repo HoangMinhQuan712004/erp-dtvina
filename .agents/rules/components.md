@@ -49,7 +49,7 @@ A list page behind a drawer reads its own address with `usePageSearchParams`, `u
 
 Style with the semantic Tailwind tokens — `bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-primary` — so pages follow the light and dark themes. Do not hard-code colors like `bg-white` or `text-gray-900`; they break the moment someone switches theme.
 
-The neutral scale is true grey (`--muted`/`--sidebar` `#f5f5f5`, `--muted-foreground` `#666666`, `--border` `#e5e5e5`, `--input` `#d4d4d4`, text `--foreground` `#0f172a`; dark `#0b1120` page, `#0f172a` card), with `--table-head`, `--table-column-line` and `--bar-ok/partial/late` as tokens and `text-12` to `text-20` (plus `text-28`, overview focus figures only) as the record type scale: the values are in [record-layout.md](record-layout.md) rule 21. The one accent is `--primary`, taken from the company's brand colour (`#1d4ed8` is only the default before one is set); the focus ring `--ring` is `var(--primary)`; no screen hard-codes an accent. Change a value in `client/theme/themes/*.css`, never on one screen.
+The neutral scale is slate, a grey with a light blue cast (`--muted`/`--sidebar` `#f1f5f9`, `--muted-foreground` `#5b6b82`, `--border` `#e2e8f0`, `--input` `#cbd5e1`; owner 2026-12-13 rejected the pure grey `#f5f5f5` set as "xám sịt" and asked for the old colours back), text `--foreground` `#0f172a`; dark `#0b1120` page, `#0f172a` card), with `--table-head`, `--table-column-line` and `--bar-ok/partial/late` as tokens and `text-12` to `text-20` (plus `text-28`, overview focus figures only) as the record type scale: the values are in [record-layout.md](record-layout.md) rule 21. The one accent is `--primary`, taken from the company's brand colour (`#1d4ed8` is only the default before one is set); the focus ring `--ring` is `var(--primary)`; no screen hard-codes an accent. Change a value in `client/theme/themes/*.css`, never on one screen.
 
 **Visual consistency is a whole-application property.** Match the surrounding code's spacing, typography, and component choices. If a change genuinely calls for a different look, change the application's design tokens in `client/theme/themes/*.css` so every page moves together. Never restyle only the part you are working on — a page that looks different from the rest is a defect, not a customization.
 
@@ -310,6 +310,17 @@ circles only avatars and dots.
   areas to record links on a page.
 - `tests/playwright/control-shape.test.ts` (fixture `tests/fixtures/control-shape.tsx`) checks every variant and size
   in both presets and modes, the 44px squares under touch, and that badges and avatars stay round.
+
+## Mật độ: cỡ chữ, chiều cao, khoảng cách (owner order 2026-12-13, "sao mọi thứ nó cứ to đùng thế")
+
+One density for the whole application, not only for record screens and tables. [record-layout.md](record-layout.md) rules 20 (type scale), 22 (row 32px) and 23 (field 32px) stay the source for documents and tables; this section covers everything they do not name: Settings, /me, Sign-in, Home, Inbox, drawers, dialogs, popovers.
+
+- **The page's own text is 14px.** `--text-base` is 0.875rem in `default.css` (13px, 0.8125rem, in `compact.css`) and `body` keeps `text-base`, so any text that names no size is 14px. It used to be 17px, which is why every screen that did not set a size (the flow editor, Settings blocks) looked oversized. `html` stays 16px (rem is unchanged) and `--spacing` stays 0.25rem. Never put a size on a screen to get back to 17 or 18: **there is no 17px or 18px text anywhere** (`text-lg` is 18px: do not use it in the application's own screens).
+- **Size by role.** Running text 14. A field label, a hint, secondary text, a chip 12. A block title 14 bold 600. A page or drawer title 20 (`text-20`). A headline figure of an overview `text-28`. Table cells and record property rows keep 13 (rule 20), the purpose line 15, total rows 16. These are the utilities `text-12/13/14/15/16/20/28`; `text-xs/sm/base` mean 12/14/14.
+- **Height by control, with a mouse.** Button, input, select, segmented control 32px (`h-8`, the primitives' default). A small button inside a line 28px (`h-7`). An extra small control or chip 20 to 24px (`h-5` to `h-6`). **No control is 36 or 40px**: `h-9`, `h-10`, `h-11` are not used on a button, input or select unless paired with the touch size below. By touch (`pointer-coarse`) every control is 44px; that comes from the touch block of `client/styles.css` ([Control shape and touch size](#control-shape-and-touch-size-owner-order-2026-11-21)), so a page never adds its own `pointer-coarse:` height.
+- **Spacing only 4, 8, 12, 16, 24px** (`1`, `2`, `3`, `4`, `6`). Between fields in a block 8 to 12; between blocks 16; the inner margin of a block or card 12 to 16; **a drawer's inner margin is 16px, 24px only when the drawer is 64rem wide or more**. No `p-6` or `gap-6` inside a small block, no `p-5`, `gap-5`, `space-y-5`, `mt-7`.
+- **A line of information (label and value on one line) is 32px high**, never 40 to 48px. A suggestion block ("Còn thiếu", the yellow "Chưa có …" strip) is at most about 64px: one line of text and one button.
+- **Checked by the machine** (`scripts/ui-audit/checks/density.ts`, errors not suspicions): `controlHeights` (32/28/24 with a mouse, 44 by touch), `drawerPadding` (16, or 24 from 64rem), `bodyFont` (14, 13 in the compact theme), and `fontSizes` (rule 20's scale, now also inside the flow editor, which it used to skip). `tests/client/theme-density.test.ts` holds the tokens. Run `scripts/ui-audit/mat-do-do.mjs <dir>` for the table of text sizes and control heights of the round-3 screens.
 
 ## Responsive check (required for every UI change)
 
@@ -1826,3 +1837,19 @@ The "ít chữ" principle of the settings redo (no description under a title, no
 Every "when" in the application (approval flows, numbering series' "Áp dụng khi") uses `client/components/condition-sentences.tsx`: a row reads "Tổng thanh toán [trên] [500 triệu]", tests are worded by the field's kind, delete sits at the end of the same row, a second one comes from "+ và điều kiện khác". A page describes its fields (`SentenceField`: family, ref, options, optionsSource, money), narrows the tests with `opsFor`, and passes its own person picker through `renderPeople` (components never import pages). Never build a Trường/là/Giá trị row by hand. Process adapter: `client/pages/settings/process/condition-rows.tsx`; numbering adapter: `ConditionsEditor` in `client/pages/settings/numbering/series-drawer.tsx` (no "Luôn": a non-default series needs a condition).
 
 A catalog page under a common tab strip (`CatalogPlace.headless`, set in `client/pages/catalogs/modules.ts`) draws no head block; its "Thêm…" button stands at the right end of the toolbar row (icon only below 1024px).
+
+## One vertical scroll per screen; nothing sticky covers content (owner, 2026-12-13)
+
+Owner, on the Quyền tab of a role: "cách sắp xếp các layout nó cứ chồng chéo tệ lắm luôn ấy". A table sat in a short scroll
+box of its own (horizontal bar, a sticky head over a half-cut row) with a second list under it, so two things scrolled
+inside one page.
+
+- A screen has one vertical flow of scroll: the page (or the one pane that is the page). No short box holding the main
+  table or list inside it. A table grows with its rows; only a table wider than the screen scrolls sideways.
+- A sticky head sticks only while the page scrolls and never covers text: it has an opaque background and the row under it
+  starts below it.
+- Blocks of one kind use one presentation: all subsystems are cards, or all are rows, never a table for some and a card
+  for another.
+- A side panel that opens beside content makes the content reflow (columns drop, cards re-wrap) or overlays it; it never
+  squeezes a table until the head overlaps text or a scrollbar appears.
+- A hint strip is one line and a button; it does not take a band as tall as the content it comments on.

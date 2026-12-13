@@ -61,7 +61,7 @@ export function HomeRecent({
             <Link
               to={row.to}
               title={row.note || undefined}
-              className='flex min-h-11 min-w-0 items-center gap-3 rounded-md px-1 text-sm outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50'
+              className='flex min-h-8 pointer-coarse:min-h-11 min-w-0 items-center gap-3 rounded-md px-1 text-sm outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50'
             >
               <Tile icon={row.icon} />
               <span className='min-w-0 flex-1 truncate'>{row.name}</span>

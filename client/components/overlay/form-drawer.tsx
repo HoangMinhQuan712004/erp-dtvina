@@ -83,18 +83,18 @@ export function FormDrawer({
             data-presentation='drawer'
             className='fixed inset-y-0 right-0 z-50 flex h-full w-full max-w-full flex-col bg-popover text-sm text-popover-foreground shadow-lg outline-none sm:max-w-xl'
           >
-            <header className='shrink-0 py-4 pr-14 pl-6'>
+            <header className='shrink-0 py-4 pr-14 pl-4'>
               <DialogTitle className='truncate text-16!'>{title}</DialogTitle>
             </header>
             <div
               data-slot='form-drawer-body'
-              className='min-h-0 flex-1 overflow-y-auto px-6 pb-5'
+              className='min-h-0 flex-1 overflow-y-auto px-4 pb-4'
             >
               {children}
             </div>
             <footer
               data-slot='form-drawer-footer'
-              className='shrink-0 border-t bg-muted/30 px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]'
+              className='shrink-0 border-t bg-muted/30 px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]'
             >
               {footer}
             </footer>

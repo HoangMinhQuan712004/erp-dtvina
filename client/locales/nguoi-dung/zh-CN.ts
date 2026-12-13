@@ -39,6 +39,8 @@ export const usersRedo = {
     noUnitTitle: '{{count}} 人尚未分配到任何部门',
     noUnitBody:
       '他们提交的单据通不过“部门负责人”步骤，也收不到部门的工作。{{names}}。',
+    noUnitShort: '{{count}} 人没有部门',
+    noUnitActionShort: '分配部门',
     noUnitAction: '将 {{count}} 人分配到部门',
     later: '稍后',
     noUnitActionFirst: '将前 {{count}} 人分配到部门',

@@ -208,16 +208,16 @@ test('a user: create, role in, role out, disable', async () => {
     .first()
     .click();
   await page
-    .getByRole('menuitem', { name: /Tắt|Vô hiệu/u })
+    .getByRole('menuitem', { name: /Tắt|Vô hiệu|Khoá/u })
     .first()
     .click();
   await page
     .locator('[role=alertdialog],[role=dialog]')
     .last()
-    .getByRole('button', { name: 'Tắt tài khoản' })
+    .getByRole('button', { name: /^(Khoá|Tắt) tài khoản/u })
     .click();
   await expect(
-    page.locator('[data-slot=detail-header]').getByText('Đã tắt'),
+    page.locator('[data-slot=detail-header]').getByText(/Đã (tắt|khoá)/u),
   ).toBeVisible({ timeout: 30_000 });
 });
 
@@ -249,17 +249,16 @@ test('a role: create, change one permission, read the history', async () => {
   await expect(page.locator('[data-slot=detail-facts]')).toContainText(
     'Người nhận',
   );
-  // Edit: the bar has Bỏ thay đổi Esc and Lưu Ctrl S, one cell changes, Ctrl S saves.
-  await page.getByRole('button', { name: 'Sửa quyền' }).click();
-  const bar = page.locator('[data-slot=save-bar]');
-  await expect(bar).toContainText('Esc');
-  await expect(bar).toContainText('Ctrl S');
+  // No edit mode: the cells press at once, the bar appears after the first change and has Bỏ thay đổi Esc and Lưu Ctrl S.
   await page.getByRole('button', { name: 'Lưới', exact: true }).click();
+  const bar = page.locator('[data-slot=save-bar]');
+  await expect(bar).toHaveCount(0);
   const cell = page
     .locator('[role=checkbox]:not([aria-disabled=true]):not([disabled])')
     .first();
   await cell.click();
-  await expect(bar).not.toContainText('Chưa đổi gì');
+  await expect(bar).toContainText('Esc');
+  await expect(bar).toContainText('Ctrl S');
   await page.keyboard.press('Control+s');
   // Saved: the bar leaves (editing is over) or reads that nothing is left to save.
   await expect(bar.getByText('Đang lưu')).toHaveCount(0, { timeout: 60_000 });

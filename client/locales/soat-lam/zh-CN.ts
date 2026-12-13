@@ -8,6 +8,8 @@ export const soatLam = {
     previewPhone: '电话',
     previewEmail: '邮箱',
     previewWebsite: '网站',
+    previewNone: '暂无',
+    previewEmpty: '尚未填写地址、电话、邮箱或网站。',
     previewLogo: '标志',
   },
   roles: {

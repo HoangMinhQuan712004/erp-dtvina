@@ -1,6 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
+import { cn } from 'cn';
 
 import { useCommandPalette } from '#components/command-palette';
 import { Loading } from '#components/loading';
@@ -136,7 +137,7 @@ function FirstSetup({
         'users',
       ] as const);
   return (
-    <div className='grid overflow-hidden rounded-xl border bg-card md:grid-cols-2'>
+    <div className='grid overflow-hidden rounded-xl border bg-card md:grid-cols-[1.08fr_1fr]'>
       <SetupForm status={status} onDone={onDone} framed={false} />
       {wide ? (
         <aside
@@ -156,13 +157,24 @@ function FirstSetup({
             {t('homeSetup.first.any')}
           </p>
           <ol className='grid grid-cols-2 gap-x-6 gap-y-2 text-sm'>
-            {names.map((name, index) => (
-              <li key={name} className='flex items-center gap-2'>
+            {(['company', ...names] as const).map((name, index) => (
+              <li
+                key={name}
+                aria-current={index === 0 ? 'step' : undefined}
+                className={cn(
+                  'flex items-center gap-2',
+                  index === 0 && 'font-semibold',
+                )}
+              >
                 <span
                   aria-hidden
-                  className='flex size-5 items-center justify-center rounded-full border text-[0.6875rem] font-semibold tabular-nums'
+                  className={cn(
+                    'flex size-5 items-center justify-center rounded-full border text-[0.6875rem] font-semibold tabular-nums',
+                    index === 0 &&
+                      'border-primary bg-primary text-primary-foreground',
+                  )}
                 >
-                  {index + 2}
+                  {index + 1}
                 </span>
                 {t(`homeSetup.steps.${name}.title`)}
               </li>

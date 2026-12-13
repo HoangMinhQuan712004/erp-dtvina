@@ -128,9 +128,12 @@ describe('the kind picker', () => {
     // The kind is a field of the required row: no segmented strip (no radiogroup) and no "Khác" second select.
     expect(select.closest('[data-slot="required-row"]')).not.toBeNull();
     expect(screen.queryByRole('radiogroup')).toBeNull();
-    // From 64rem of pane the row is three parts wide (kind, date, purpose): one row above the tabs.
-    expect(
-      document.querySelector('[data-slot="required-row"]')!.className,
-    ).toMatch(/@min-\[64rem\]\/record:grid-cols-\[14rem_11rem_minmax\(16rem,1fr\)\]/u);
+    // Stale before: a fixed grid-cols track list at 64rem. The band is now one wrapping flex row inside `@container/band`
+    // (band-grid.ts, rules 37 and 38): kind, date and purpose stand in that one row as far as the band's own width lets.
+    const row = document.querySelector('[data-slot="required-row"]')!;
+    expect(row.className).toContain('@container/band');
+    const flex = row.firstElementChild as HTMLElement;
+    expect(flex.className).toContain('flex-wrap');
+    expect(flex.children).toHaveLength(3);
   });
 });

@@ -78,7 +78,8 @@ export function UserCell({
     );
   return (
     <span
-      className='flex min-w-0 items-start gap-2'
+      // The avatar and the name share one row, centred on it (a card on a phone, 2026-12-13).
+      className='flex min-w-0 items-center gap-2'
       title={[name, username, email].filter(Boolean).join('\n')}
     >
       <PersonAvatar id={id} name={name} size={24} decorative />

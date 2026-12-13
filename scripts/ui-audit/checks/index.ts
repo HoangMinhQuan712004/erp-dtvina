@@ -28,6 +28,7 @@ import {
   rowAlign,
   verticalCut,
 } from './space.ts';
+import { bodyFont, controlHeights, drawerPadding } from './density.ts';
 import { clip, colours, fontSizes, rightAlignedParagraph } from './text.ts';
 
 export type Check = {
@@ -79,4 +80,7 @@ export const CHECKS: Check[] = [
   { id: 'blankTabBody', rules: ['31'], run: blankTabBody },
   { id: 'chipInBody', rules: ['1', '17'], run: chipInBody },
   { id: 'leftMargin', rules: ['16'], run: leftMargin },
+  { id: 'controlHeights', rules: ['density'], run: controlHeights },
+  { id: 'drawerPadding', rules: ['density'], run: drawerPadding },
+  { id: 'bodyFont', rules: ['density'], run: bodyFont },
 ];

@@ -95,7 +95,7 @@ A company may upload its own logo (System settings › Kế toán › Công ty);
 - **Always on a neutral tile:** `bg-logo-surface` (`--logo-surface`, white in both schemes, set in the theme files), a thin `border-border`, `p-1`, `overflow-hidden`; the image is `object-contain` and keeps its proportion. Never put a logo on a coloured ground, so dark, light and many-coloured logos all read, in dark mode too.
 - **Fixed height per place:** rail 32px (square cell, mark only), task pages 48px (mark only), sign-in 48px (with the name), `AppBrand` 32px. A wide wordmark (width at least 2.2 times its height, measured once on load and remembered in the brand cache so the layout does not jump) takes the tile's place of the name: the tile widens to a fixed maximum and the company name is not repeated beside it. A squarer logo keeps the name.
 - **No logo:** the Superb mark (`BrandMark`, SVG on `--primary`) as before, with the application name.
-- **Accent:** the mark and every accent follow the company's brand colour, see [components.md](components.md#brand-colour-where-the-accent-comes-from-owner-2026-12-13). `index.html` stays neutral grey until the cached colour is applied. The loading screen shows the logo too, see "Loading screen logo" below.
+- **Accent:** the mark and every accent follow the company's brand colour, see [components.md](components.md#brand-colour-where-the-accent-comes-from-owner-2026-12-13). In `index.html` the Superb mark keeps its own purple gradient (`#8a35db` to `#5b45db`, never a grey tile: owner 2026-12-13), the orbit and the bar use `var(--primary, #1d4ed8)` so a cached company colour shows at once, and the ground is the slate `--muted` `#f1f5f9`. The loading screen shows the logo too, see "Loading screen logo" below.
 - **Check** a change here with the six sample logos (red, orange, green, purple, black and white, many-coloured), each square and wide: sign-in, Trang chủ and rail at 1440, 1024, 768 and 390.
 
 ### Loading screen logo (owner, 2026-12-13)
@@ -408,3 +408,7 @@ Bản chuẩn: `storage/ui-workflow/vong-3/trang-chu/p2/*.png` và `ghi-chu.md`.
 - Thẻ người dùng đầu menu (`client/layouts/components/personal-settings-identity.tsx`): dòng phụ là email (rồi tên đăng nhập), không còn "Cài đặt cá nhân" vì tiêu đề sidebar ngay trên đã nói vậy. Đổi để người dùng thấy mình đang ở tài khoản nào.
 - Thứ tự mục trong nhóm Tài khoản theo `navigation.order`: bảo mật 100/150, Tuỳ chọn 200, Agent 400, Thông báo 410, Thông báo trình duyệt 420 (app đặt, `client/pages/me/routes.ts`). Hai màn thông báo đứng liền nhau; trước đây Thông báo trình duyệt (300) bị Agent chen giữa.
 - `/me` vẫn chỉ chuyển sang trang đầu (`personal-settings-home.tsx`): không có gì để vẽ ở đó.
+
+### Workspace pages: no second column (đợt 2 of the approval flow, 2026-12-13)
+
+`WORKSPACE_PAGES` in `client/layouts/app-layout.tsx` lists route names (now only `processDefinition`, the flow diagram) whose page needs the full width: the System settings column is not shown and the module element is not mounted, so the canvas and its side panel get the whole content area. The built-in mechanism (a settings page with the column) cannot give a 1440px canvas plus a 360px panel. The breadcrumb still starts at "Cài đặt hệ thống", so the way back is one click. On a template upgrade, keep this set when reconciling `app-layout.tsx`.

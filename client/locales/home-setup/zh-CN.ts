@@ -8,6 +8,11 @@ const homeSetup = {
     chart: '会计制度',
     tt99: '第99/2025/TT-BTC号通知，企业',
     tt133: '第133/2016/TT-BTC号通知，中小企业',
+    tt99Title: '第99/2025/TT-BTC号通知',
+    tt99Sub: '企业',
+    tt133Title: '第133/2016/TT-BTC号通知',
+    tt133Sub: '中小企业',
+    taxIdHint: '10 位或 13 位数字',
     chartLocked: '科目表已导入，不能在此更改。',
     chartFromFile: '从文件导入的科目表',
     start: '会计年度开始日期',
@@ -22,6 +27,7 @@ const homeSetup = {
     title: '初始设置',
     progress: '已完成 {{done}}/{{total}}',
     strip: '初始设置，已完成 {{done}}/{{total}}',
+    stripLeft: '还剩：{{steps}}',
     steps: '设置步骤',
     resume: '继续设置',
     skip: '跳过此步骤',
@@ -59,7 +65,7 @@ const homeSetup = {
     },
     bank: {
       title: '银行账户',
-      text: '用于收款、付款和银行对账。',
+      text: '用于收款、付款和银行对账。每个账户需要银行、账号和对应的会计科目。',
     },
     customers: {
       title: '客户',

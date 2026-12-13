@@ -59,6 +59,7 @@ import { inboxRoutes } from './inbox.js';
 import { searchRoutes } from './search.js';
 import { tableSettingsRoutes } from './table-settings.js';
 import { meSessionsRoutes } from './me-sessions.js';
+import { meProfileEditRoutes } from './me-profile-edit.js';
 import { meProfileRoutes } from './me-profile.js';
 import { apiKeyUsageRoutes } from './api-key-usage.js';
 import { meFiguresRoutes } from './me-figures.js';
@@ -80,6 +81,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   tableSettingsRoutes,
   meSessionsRoutes,
   meProfileRoutes,
+  meProfileEditRoutes,
   apiKeyUsageRoutes,
   meFiguresRoutes,
   organizationRoutes,

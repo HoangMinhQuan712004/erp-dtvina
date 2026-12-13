@@ -23,13 +23,7 @@ export interface RolePermissionsProps {
   readonly registerDiscard: (discard: (() => void) | undefined) => void;
   readonly onSaved: (role: RoleDetail) => void;
   readonly onReload: () => void;
-  /** Whether the tab is in edit mode, so the page head can hide its "Sửa quyền" while it is. */
-  readonly onEditingChange?: (editing: boolean) => void;
-  /** The page head owns "Sửa quyền" (it opens this tab's edit mode with `edit=1`), so the toolbar does not show one. */
-  readonly editFromHead?: boolean;
   /** "Tạo vai trò" of the hint a role with nothing shows while only a few roles exist; without it, no hint. */
-  /** The head's "Sửa quyền" starts edit mode through this function, which the tab hands over (and withdraws). */
-  readonly registerEditStart?: (start: (() => void) | undefined) => void;
   readonly onCreateRole?: () => void;
   /** How many roles exist, for that hint. */
   readonly roleCount?: number;

@@ -652,6 +652,7 @@ export default function AuditEventsPage(): ReactElement {
             >
               <ActionMark event={row.original} />
               <SentenceWith
+                lean
                 labels={labels}
                 event={row.original}
                 extras={extras}
@@ -868,10 +869,10 @@ export default function AuditEventsPage(): ReactElement {
         return (
           <time
             dateTime={row.original.occurredAt}
-            className='flex flex-col items-end whitespace-nowrap tabular-nums'
+            className='flex items-baseline justify-end gap-2 whitespace-nowrap tabular-nums'
           >
             <span className='font-medium'>{parts.clock}</span>
-            <span className='text-xs text-muted-foreground'>{parts.date}</span>
+            <span className='text-12 text-muted-foreground'>{parts.date}</span>
           </time>
         );
       },
@@ -924,7 +925,7 @@ export default function AuditEventsPage(): ReactElement {
               <button
                 type='button'
                 aria-expanded={openRuns.has(run.headId)}
-                className='inline-flex min-h-9 items-center gap-1 rounded-md px-2 font-medium hover:bg-muted'
+                className='inline-flex min-h-8 items-center gap-1 rounded-md px-2 font-medium hover:bg-muted pointer-coarse:min-h-11'
                 onClick={(click) => {
                   click.preventDefault();
                   click.stopPropagation();

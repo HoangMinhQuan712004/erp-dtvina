@@ -68,7 +68,7 @@ export default function NotificationChannelsPage(): ReactElement {
           description={t('notificationSettings.channels.emptyDescription')}
         />
       ) : (
-        <div className='grid max-w-5xl gap-4'>
+        <div className='grid gap-4'>
           {can.update ? <ReminderSuggestion /> : null}
           <ul
             data-slot='notification-channels'
@@ -308,7 +308,8 @@ function ChannelRow({
               className='flex flex-wrap items-center gap-2 text-sm font-semibold break-words'
             >
               {name}
-              {status}
+              {/* The switch beside says "Đang gửi"; the badge speaks only when the channel is off or not set up. */}
+              {channel.configured && channel.enabled ? null : status}
             </h2>
             {channel.provider ? (
               <span className='text-sm text-muted-foreground'>

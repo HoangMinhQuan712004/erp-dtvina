@@ -102,6 +102,9 @@ test('a second server process that was not restarted writes and reads the column
     configPath: testApp.config.path,
     env: {
       APP_STORAGE_DIR: path.join(testApp.config.directory, 'storage-peer'),
+      // Two processes need two snowflake workers (architecture.md, "Snowflake ids"): with the same one, the audit rows of both
+      // get the same id within a millisecond and the second insert fails on the unique key (answered as 409 NUMBER_TAKEN).
+      SNOWFLAKE_WORKER_ID: '1',
     },
   });
   try {
@@ -130,6 +133,14 @@ test('a second server process that was not restarted writes and reads the column
       values: { name: '[e2e] peer value' },
     });
     expect(value.status).toBe(201);
+
+    // The dimension raised the stamp every process compares (migration 202612141100_dimension_stamp); B syncs because the number moved.
+    const stamp = await connectionOf(app)
+      .query.selectFrom('erpCacheStamps')
+      .select('version')
+      .where('key', '=', 'dimensions')
+      .executeTakeFirstOrThrow<{ version: unknown }>();
+    expect(Number(stamp.version)).toBeGreaterThan(0);
 
     // Process B, not restarted, saves a voucher with the new cell and the ledger it posts carries it.
     const entry = await onB('/documents/journalEntry/records', {

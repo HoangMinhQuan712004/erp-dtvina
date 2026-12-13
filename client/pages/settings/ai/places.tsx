@@ -525,7 +525,7 @@ export default function PlacesPage(): ReactElement {
                       onKeyDown={(event) =>
                         event.key === 'Enter' && setRunnerParam(row.original.id)
                       }
-                      className='flex min-h-11 flex-col gap-2 rounded-lg border p-3 text-sm'
+                      className='flex min-h-8 pointer-coarse:min-h-11 flex-col gap-2 rounded-lg border p-3 text-sm'
                     >
                       <div className='flex items-start justify-between gap-3'>
                         <CellStack
@@ -599,7 +599,7 @@ export default function PlacesPage(): ReactElement {
                       onKeyDown={(event) =>
                         event.key === 'Enter' && setService(row.original)
                       }
-                      className='flex min-h-11 items-start justify-between gap-3 rounded-lg border p-3 text-sm'
+                      className='flex min-h-8 pointer-coarse:min-h-11 items-start justify-between gap-3 rounded-lg border p-3 text-sm'
                     >
                       <CellStack
                         wrap

@@ -98,7 +98,7 @@ function ConditionChip({
         )}
       />
       <span className='font-medium'>
-        {t(`technical.auth.recovery.${condition.key}`)}
+        {t(`technical.auth.recovery.${condition.key}`)}:
       </span>
       <span className='text-muted-foreground'>
         {t(`technical.auth.recovery.state.${condition.state}`)}

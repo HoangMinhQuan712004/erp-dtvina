@@ -111,7 +111,7 @@ const personal = {
       'Cho công cụ hay tập lệnh quyền gọi API mà không cần mật khẩu của bạn.',
     first: 'Tạo khoá đầu tiên',
     idle: 'Lâu chưa dùng',
-    new: 'Khoá mới',
+    new: 'Tạo khoá',
     newTitle: 'Khoá mới',
     createdTitle: 'Đã tạo khoá',
     empty: 'Chưa có khoá nào',

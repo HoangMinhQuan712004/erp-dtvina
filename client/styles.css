@@ -1970,3 +1970,15 @@ html[data-phone-picker] [data-doc-detail-sheet] {
     min-height: 2.75rem;
   }
 }
+
+/* Density rule (.agents/rules/components.md, "Mật độ"): a drawer's inner margin is 16px and 24px only when the drawer is 64rem
+   wide or more; a dialog keeps `--overlay-pad` (24px). The drawer panel is a container so its own width decides. */
+[data-slot='route-overlay-content'][data-presentation='drawer'] {
+  --overlay-pad: 16px;
+  container: drawer-panel / inline-size;
+}
+@container drawer-panel (min-width: 64rem) {
+  [data-slot^='route-overlay-'] {
+    --overlay-pad: 24px;
+  }
+}

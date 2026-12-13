@@ -91,8 +91,10 @@ const QUOTATION_ROLES = [
 
 function Host({
   onOpenRole,
+  canEdit,
 }: {
   readonly onOpenRole: Mock<(role: string, module: string) => void>;
+  readonly canEdit: boolean;
 }): ReactElement {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
@@ -116,7 +118,7 @@ function Host({
       <ModuleAccess
         catalog={BIG_CATALOG}
         adminItems={BIG_ADMIN_ITEMS}
-        canEdit
+        canEdit={canEdit}
         params={params}
         safeGo={safeGo}
         onOpenRole={onOpenRole}
@@ -127,12 +129,19 @@ function Host({
   );
 }
 
-async function renderView(route: string, answer: (call: ApiCall) => unknown) {
+async function renderView(
+  route: string,
+  answer: (call: ApiCall) => unknown,
+  canEdit = true,
+) {
   const calls: ApiCall[] = [];
   const onOpenRole = vi.fn<(role: string, module: string) => void>();
   const rendered = await renderWithApp(
     <Routes>
-      <Route path='/roles' element={<Host onOpenRole={onOpenRole} />} />
+      <Route
+        path='/roles'
+        element={<Host onOpenRole={onOpenRole} canEdit={canEdit} />}
+      />
     </Routes>,
     {
       route,
@@ -174,10 +183,14 @@ describe('Theo module', () => {
         call.path === 'erp/permissions/moduleAccess'
           ? { data: { module: { type: 'sales1' }, roles: QUOTATION_ROLES } }
           : new Response(null, { status: 404 }),
+      false,
     );
     expect(
       await screen.findByRole('heading', { name: 'Quotation' }),
     ).toBeVisible();
+    // Someone who may only read has no button to edit and no cell to press.
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
     expect(
       screen.getByText(
         'By module: Sales, Document, 12 actions, 3 scopes, 2 information groups',
@@ -242,7 +255,11 @@ describe('Theo module', () => {
         },
       };
     });
-    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    // The cells are there to press at once; the bar waits for the first change.
+    expect(
+      await screen.findByRole('checkbox', { name: 'Clerk: Print' }),
+    ).toBeEnabled();
+    expect(screen.queryByRole('region', { name: /Editing/u })).toBeNull();
     await user.click(screen.getByRole('checkbox', { name: 'Clerk: Print' }));
     await user.click(screen.getByRole('checkbox', { name: 'Sales: Create' }));
     const bar = screen.getByRole('region', {
@@ -295,8 +312,8 @@ describe('Theo module', () => {
       expect(screen.queryByRole('region', { name: /Editing/u })).toBeNull(),
     );
     expect(
-      screen.getByRole('img', { name: 'Clerk: Print: granted' }),
-    ).toBeVisible();
+      screen.getByRole('checkbox', { name: 'Clerk: Print' }),
+    ).toBeChecked();
   });
 
   it('names the role someone else saved meanwhile and reloads', async () => {
@@ -322,8 +339,9 @@ describe('Theo module', () => {
         { status: 409, headers: { 'content-type': 'application/json' } },
       );
     });
-    await user.click(await screen.findByRole('button', { name: 'Edit' }));
-    await user.click(screen.getByRole('checkbox', { name: 'Clerk: Print' }));
+    await user.click(
+      await screen.findByRole('checkbox', { name: 'Clerk: Print' }),
+    );
     await user.click(screen.getByRole('button', { name: SAVE }));
     expect(
       await screen.findByText('Just saved by someone else: Clerk'),
@@ -357,8 +375,9 @@ describe('Theo module', () => {
     expect(
       calls.find((call) => call.path === 'erp/permissions/moduleAccess')?.query,
     ).toEqual({ resourceType: 'settings', resourceId: 'erp.audit' });
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
-    await user.click(screen.getByRole('checkbox', { name: 'Auditor: Export' }));
+    await user.click(
+      await screen.findByRole('checkbox', { name: 'Auditor: Export' }),
+    );
     await user.click(screen.getByRole('button', { name: SAVE }));
     await waitFor(() =>
       expect(calls.find((call) => call.method === 'PUT')?.json).toEqual({
@@ -406,7 +425,7 @@ describe('Theo module', () => {
 });
 
 describe('Theo module on a phone', () => {
-  it('shows a card per role, and Edit turns a card into labelled switches that change the draft', async () => {
+  it('shows a card per role with labelled switches that change the draft at once', async () => {
     const user = userEvent.setup();
     vi.stubGlobal('matchMedia', (query: string) => ({
       // A phone: the narrow query holds, the two-pane one does not.
@@ -423,8 +442,8 @@ describe('Theo module on a phone', () => {
       );
       expect(await screen.findByText('Full system access')).toBeVisible();
       expect(screen.queryByRole('table')).toBeNull();
-      // Edit is offered on a phone too.
-      await user.click(await screen.findByRole('button', { name: 'Edit' }));
+      // The switches are there at once on a phone too.
+      expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
       const switches = await screen.findAllByRole('switch', {
         name: /^Clerk: /u,
       });

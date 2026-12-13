@@ -60,6 +60,7 @@ const RULE_TITLE: Record<string, string> = {
   '17': 'Luật 17: mỗi thông tin một lần',
   '18': 'Luật 18: trường vô nghĩa không vẽ',
   '20': 'Luật 20: cỡ chữ trong thang',
+  density: 'Mật độ: chiều cao điều khiển, lề ngăn, chữ mặc định',
   '21': 'Luật 21: màu theo token',
   '22': 'Luật 22: không cắt chữ, kích thước hàng',
   '23': 'Luật 23: ô nhập một chiều cao',

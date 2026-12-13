@@ -224,7 +224,7 @@ export function SwitchSettingRow({
             ariaLabel={label}
             disabled={disabled === true}
             onCheckedChange={onChange}
-            className='justify-end @[640px]/settings:justify-end'
+            className='justify-start'
             label={
               <span className='min-w-11 text-left text-sm text-muted-foreground'>
                 {checked ? t('settingsForm.yes') : t('settingsForm.no')}

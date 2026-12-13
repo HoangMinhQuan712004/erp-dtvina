@@ -610,6 +610,8 @@ function InboxContent({
     : -1;
   const [confirming, setConfirming] = useState(false);
   const [delegations, setDelegations] = useState(false);
+  // `/inbox?delegations=1` (Hồ sơ › Vắng mặt › "Đặt ở Hộp thư") opens the delegations sheet; closing it clears the address.
+  const delegationsFromAddress = params.get('delegations') === '1';
   const [delegating, setDelegating] = useState(false);
   const [delegationRevision, setDelegationRevision] = useState(0);
   const [shortcuts, setShortcuts] = useState(false);
@@ -1658,8 +1660,15 @@ function InboxContent({
         ) : null}
       </ConfirmDialog>
       <DelegationsSheet
-        open={delegations}
-        onOpenChange={setDelegations}
+        open={delegations || delegationsFromAddress}
+        onOpenChange={(open) => {
+          setDelegations(open);
+          if (!open && delegationsFromAddress) {
+            const next = new URLSearchParams(params);
+            next.delete('delegations');
+            setParams(next, { replace: true });
+          }
+        }}
         revision={delegationRevision}
         onNew={() => setDelegating(true)}
       />
@@ -1685,7 +1694,7 @@ function Chip({
   compact = false,
   children,
 }: {
-  /** The laptop's small chip (26 px, a colour dot and a plain count) that wraps onto the next line. */
+  /** The laptop's small chip (28 px, a colour dot and a plain count) that wraps onto the next line. */
   readonly compact?: boolean;
   readonly kind: InboxKind | 'overdue';
   readonly count: number;
@@ -1705,7 +1714,7 @@ function Chip({
         data-chip={kind}
         onClick={onClick}
         className={cn(
-          'inline-flex h-[1.625rem] shrink-0 cursor-pointer items-center gap-1.5 rounded-[7px] border px-2.5 text-12 whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-9',
+          'inline-flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-[7px] border px-2.5 text-12 whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-11',
           pressed
             ? 'border-primary bg-accent text-primary'
             : 'border-border bg-background hover:bg-hover',

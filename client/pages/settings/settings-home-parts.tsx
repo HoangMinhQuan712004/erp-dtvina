@@ -1,6 +1,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   AlertTriangle,
+  Building2,
   ChevronRight,
   CircleCheck,
   RefreshCw,
@@ -27,6 +28,8 @@ export const BLOCK =
   'rounded-xl border border-border bg-card p-2 text-card-foreground';
 const ROW =
   'flex items-center rounded-lg px-2 py-1 outline-none transition-colors hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50';
+/** A row of a group block runs from edge to edge of the block, a line between rows (the drawing's list). */
+const GROUP_ROW = 'rounded-none px-3';
 /** A result row with its line under the name, and a row of the list, both a finger's size under a finger. */
 export const TWO_LINES = `${ROW} min-h-[48px] gap-3`;
 
@@ -62,7 +65,7 @@ export function Attention({
       <p
         role='status'
         data-slot='settings-unknown'
-        className='flex max-w-3xl flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground'
+        className='flex max-w-220 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground'
       >
         <AlertTriangle aria-hidden className='size-4 shrink-0' />
         <span>{t('settingsAttention.unknown')}</span>
@@ -77,19 +80,37 @@ export function Attention({
         </Button>
       </p>
     );
-  if (lead?.lead)
+  if (lead?.lead) {
+    // "todo" is the first step of a new installation, not a fault: a neutral information block with the module's tile
+    // and no warning triangle (cai-dat-5-man-v2, 00-trang-dau-moi). "warn" is something stuck or missing.
+    const todo = lead.kind === 'todo';
     return (
       <section
         aria-label={t(lead.lead.label)}
         data-slot='settings-lead'
-        className='flex max-w-3xl gap-3 rounded-xl border border-(--status-warning)/30 bg-(--status-warning-background) p-4'
+        data-kind={lead.kind}
+        className={cn(
+          'flex max-w-220 gap-3 rounded-xl border p-4',
+          todo
+            ? 'border-[color-mix(in_oklch,var(--primary)_18%,var(--border))] bg-[color-mix(in_oklch,var(--primary)_6%,var(--card))]'
+            : 'border-(--status-warning)/30 bg-(--status-warning-background)',
+        )}
       >
-        <AlertTriangle
-          aria-hidden
-          className='mt-0.5 size-5 shrink-0 text-(--status-warning)'
-        />
+        {todo ? (
+          <IconTile icon={Building2} tone='violet' size={40} />
+        ) : (
+          <AlertTriangle
+            aria-hidden
+            className='mt-0.5 size-5 shrink-0 text-(--status-warning)'
+          />
+        )}
         <div className='flex min-w-0 flex-1 flex-col gap-1'>
-          <p className='text-xs font-medium text-(--status-warning)'>
+          <p
+            className={cn(
+              'text-xs font-medium',
+              todo ? 'text-primary' : 'text-(--status-warning)',
+            )}
+          >
             {t(lead.lead.label)}
           </p>
           <h2 className='text-16 font-semibold'>
@@ -99,7 +120,7 @@ export function Attention({
             {sentence(t, lead.lead.effect)}
             {lead.lead.extra ? ` ${sentence(t, lead.lead.extra)}` : ''}
           </p>
-          <div className='mt-2 flex flex-wrap items-center gap-2'>
+          <div className='mt-2 flex flex-wrap items-center gap-2 max-sm:*:flex-1'>
             {/* A link that looks like a button: Button with nativeButton={false} would give the link role="button". */}
             <Link
               to={lead.to}
@@ -108,13 +129,15 @@ export function Attention({
             >
               {t(lead.button)}
             </Link>
-            <Button
-              variant='outline'
-              className='pointer-coarse:h-11'
-              onClick={onPostpone}
-            >
-              {t('settingsAttention.later')}
-            </Button>
+            {todo ? null : (
+              <Button
+                variant='outline'
+                className='pointer-coarse:h-11'
+                onClick={onPostpone}
+              >
+                {t('settingsAttention.later')}
+              </Button>
+            )}
             {extra > 0 ? (
               <span className='text-sm text-muted-foreground'>
                 {t('settingsAttention.more', { count: extra })}
@@ -124,12 +147,13 @@ export function Attention({
         </div>
       </section>
     );
+  }
   if (calm)
     return (
       <p
         role='status'
         data-slot='settings-calm'
-        className='flex max-w-3xl items-center gap-2 text-sm'
+        className='flex max-w-220 items-center gap-2 text-sm'
       >
         <CircleCheck
           aria-hidden
@@ -154,9 +178,9 @@ export function GroupBlock({
     <section
       aria-label={t(group.title)}
       data-group={group.key}
-      className={`${BLOCK} max-w-3xl`}
+      className='max-w-220 overflow-hidden rounded-xl border border-border bg-card text-card-foreground'
     >
-      <ul className='flex flex-col'>
+      <ul className='flex flex-col divide-y divide-border'>
         {group.entries.map((entry) => (
           <li key={routeKey(entry.route)} className='min-w-0'>
             <EntryRow entry={entry} item={rows.get(entry.key)} />
@@ -194,7 +218,7 @@ function EntryRow({
         to={entry.route.path}
         state={openState(null)}
         data-slot='settings-link'
-        className={`${ROW} min-h-11 gap-3`}
+        className={`${ROW} ${GROUP_ROW} min-h-[44px] gap-3`}
       >
         {name}
         <ChevronRight
@@ -207,13 +231,13 @@ function EntryRow({
     <div
       data-slot='settings-issue'
       data-kind={item.kind}
-      className={`${ROW} flex-wrap gap-x-3 gap-y-1 py-2 hover:bg-transparent ${item.kind === 'warn' ? 'bg-(--status-warning-background)' : 'bg-muted/50'}`}
+      className={`${ROW} ${GROUP_ROW} flex-wrap gap-x-3 gap-y-1 py-2 hover:bg-transparent ${item.kind === 'warn' ? 'bg-(--status-warning-background)' : ''}`}
     >
       <Link
         to={entry.route.path}
         state={openState(null)}
         data-slot='settings-link'
-        className='flex min-h-11 min-w-0 items-center gap-3 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:flex-1'
+        className='flex min-h-[44px] min-w-0 items-center gap-3 rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50 max-sm:flex-1'
       >
         {name}
       </Link>
@@ -231,6 +255,7 @@ function EntryRow({
           className={cn(
             buttonVariants({ variant: 'outline', size: 'sm' }),
             'pointer-coarse:h-11 max-sm:order-4 max-sm:ml-10',
+            item.kind === 'todo' && 'border-primary text-primary',
           )}
         >
           {t(item.button)}

@@ -53,7 +53,9 @@ export function BrandLogo({
             'shrink-0',
           )}
         />
-        {showName && name ? <b className='truncate'>{name}</b> : null}
+        {showName && name ? (
+          <Name name={name} product={size === 'login' ? fallbackName : ''} />
+        ) : null}
       </span>
     );
   }
@@ -85,7 +87,31 @@ export function BrandLogo({
           }
         />
       </span>
-      {showName && !wide && name ? <b className='truncate'>{name}</b> : null}
+      {showName && !wide && name ? (
+        <Name name={name} product={size === 'login' ? fallbackName : ''} />
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * The company's name; on the sign-in page the product's name stands under it in small type (the approved sketch). Left
+ * out when the company has set no name, because then the product's name is the name already.
+ */
+function Name({
+  name,
+  product,
+}: {
+  readonly name: string;
+  readonly product: string;
+}): ReactElement {
+  if (!product || product === name) return <b className='truncate'>{name}</b>;
+  return (
+    <span className='grid min-w-0 leading-tight'>
+      <b className='truncate'>{name}</b>
+      <small className='truncate text-xs font-normal text-muted-foreground'>
+        {product}
+      </small>
     </span>
   );
 }

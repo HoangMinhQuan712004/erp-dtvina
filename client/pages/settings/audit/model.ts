@@ -168,6 +168,8 @@ export const AUDIT_ACTIONS = {
     // Xác thực (xac-thuc/brief-dung.md): unlock a locked account; send the reset link in the person's place.
     'user.unlock',
     'user.sendResetLink',
+    // A person edits their own name and picture (`PATCH /api/me/profile`).
+    'user.profileUpdate',
   ],
   permissions: [
     'permission.roleCreate',

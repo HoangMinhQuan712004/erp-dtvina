@@ -6,11 +6,11 @@ import {
   CircleCheck,
   ExternalLink,
 } from 'lucide-react';
-import { useEffect, type ReactElement } from 'react';
+import { useEffect, type ReactElement, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
 import { ScrollTabs } from '#components/scroll-tabs';
-import { SettingsGroup, focusSetting } from '#components/settings-form';
+import { focusSetting } from '#components/settings-form';
 import { Button } from '#components/ui/button';
 import { Tabs, TabsContent } from '#components/ui/tabs';
 import { forgetCurrencies } from '#hooks/use-currencies';
@@ -66,6 +66,72 @@ function sampleNumber(format: string): string {
     default:
       return `${grouped(whole, ',')}.${two}`;
   }
+}
+
+/**
+ * The form of the company is one card of sections (cai-dat-5-man-v2/01-cong-ty-*.png), each a six-column grid with the
+ * label over its box. The shared setting row is label-left and control-right; here it is stacked instead (one left edge for
+ * every label and every box, the hint under the box), so the rule lives in one place: this class on the card.
+ */
+const STACKED_ROWS =
+  '[&_[data-slot=setting-row]]:grid-cols-1 [&_[data-slot=setting-row]]:gap-y-1.5 [&_[data-slot=setting-row]]:border-0 [&_[data-slot=setting-row]]:bg-transparent [&_[data-slot=setting-row]]:p-0 ' +
+  '[&_[data-slot=setting-row]>div:first-child]:contents [&_[data-slot=setting-row]>div:first-child>p]:order-1 [&_[data-slot=setting-row]>div:first-child>button]:order-1';
+/** The order the drawing reads in: the name, then the tax code beside the country, then the address. */
+const ORDER = ['companyName', 'taxId', 'country', 'address', 'defaultCurrency'];
+function inOrder(rows: readonly string[]): readonly string[] {
+  return rows.includes('taxId')
+    ? ORDER.filter((field) => rows.includes(field))
+    : rows;
+}
+const SPAN_HALF = 'col-span-6 @[600px]/settings:col-span-3';
+const SPAN_THIRD = 'col-span-6 @[600px]/settings:col-span-2';
+const SPAN_FULL = 'col-span-6';
+/** How wide each field is in the six columns: the long ones the whole width, a code or a number a third. */
+const SPAN: Readonly<Record<string, string>> = {
+  companyName: SPAN_FULL,
+  address: SPAN_FULL,
+  taxId: SPAN_HALF,
+  country: SPAN_HALF,
+  defaultCurrency: SPAN_HALF,
+  companyLogo: SPAN_HALF,
+  defaultLetterHead: SPAN_HALF,
+  defaultLetterHeadReport: SPAN_HALF,
+  brandColor: SPAN_HALF,
+  roundingMethod: SPAN_HALF,
+  useNumberFormatFromCurrency: SPAN_HALF,
+  currencyPrecision: SPAN_HALF,
+  floatPrecision: SPAN_HALF,
+};
+
+/** One section of the company card: a small title, then its fields in the grid. */
+function CompanySection({
+  id,
+  title,
+  children,
+}: {
+  readonly id: string;
+  readonly title: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <div
+      id={id}
+      data-settings-group={id}
+      role='group'
+      aria-labelledby={`${id}-title`}
+      className='flex scroll-mt-4 flex-col gap-3 p-4'
+    >
+      <h2
+        id={`${id}-title`}
+        className='text-13 font-semibold text-muted-foreground'
+      >
+        {title}
+      </h2>
+      <div className='grid grid-cols-6 items-start gap-x-4 gap-y-4'>
+        {children}
+      </div>
+    </div>
+  );
 }
 
 /**
@@ -143,35 +209,33 @@ export default function AccountingCompanyPage(): ReactElement {
               <section
                 aria-label={t('settingsAttention.company.label')}
                 data-slot='company-missing'
-                className='flex gap-3 rounded-xl border border-(--status-warning)/30 bg-(--status-warning-background) p-4'
+                // Density rule (components.md "Mật độ"): a suggestion is one line of text and one button, about 56px high.
+                className='flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-(--status-warning)/30 bg-(--status-warning-background) px-3 py-2'
               >
                 <AlertTriangle
                   aria-hidden
-                  className='mt-0.5 size-5 shrink-0 text-(--status-warning)'
+                  className='size-4 shrink-0 text-(--status-warning)'
                 />
-                <div className='flex min-w-0 flex-1 flex-col gap-1'>
-                  <p className='text-xs font-medium text-(--status-warning)'>
-                    {t('settingsAttention.company.label')}
-                  </p>
-                  <h2 className='text-16 font-semibold'>
+                <div className='flex min-w-0 flex-1 basis-60 flex-col'>
+                  <h2 className='text-14 font-semibold'>
                     {missing.length === 2
                       ? t('settingsAttention.company.titleBoth')
                       : t(`settingsAttention.company.title.${missing[0]}`)}
                   </h2>
-                  <p className='text-sm text-muted-foreground'>
+                  <p className='text-12 text-muted-foreground'>
                     {t('settingsAttention.company.effect')}
                   </p>
-                  <Button
-                    className='mt-2 w-fit pointer-coarse:h-11'
-                    onClick={() => {
-                      setParams({}, { replace: true });
-                      // From the log tab the form is drawn first.
-                      window.setTimeout(() => focusSetting(missing[0]), 60);
-                    }}
-                  >
-                    {t(`companyPage.fill.${missing[0]}`)}
-                  </Button>
                 </div>
+                <Button
+                  className='shrink-0'
+                  onClick={() => {
+                    setParams({}, { replace: true });
+                    // From the log tab the form is drawn first.
+                    window.setTimeout(() => focusSetting(missing[0]), 60);
+                  }}
+                >
+                  {t(`companyPage.fill.${missing[0]}`)}
+                </Button>
               </section>
             ) : null}
             <Tabs
@@ -197,28 +261,42 @@ export default function AccountingCompanyPage(): ReactElement {
               <TabsContent value='info'>
                 {/* The form on the left; on the right the printed header it fills in, which stays in view while the form scrolls. */}
                 <div className='grid items-start gap-5 @[960px]/settings:grid-cols-[minmax(0,1fr)_21rem]'>
-                  <div className='order-2 flex min-w-0 flex-col gap-5 @[960px]/settings:order-1 [&_[data-slot=setting-row]]:items-center'>
+                  <section
+                    aria-label={title}
+                    data-slot='company-form'
+                    className={`order-2 flex min-w-0 flex-col divide-y overflow-hidden rounded-xl border bg-card @[960px]/settings:order-1 ${STACKED_ROWS}`}
+                  >
                     {COMPANY_GROUPS.map((group) => (
-                      <SettingsGroup
+                      <CompanySection
                         key={group.id}
                         id={`company-group-${group.id}`}
-                        tone={group.tone}
-                        icon={group.icon}
                         title={t(`accounting.company.groups.${group.id}.title`)}
                       >
-                        {group.rows.map(rowFor)}
-                      </SettingsGroup>
+                        {inOrder(group.rows).map((field) => (
+                          <div
+                            key={field}
+                            className={SPAN[field] ?? SPAN_THIRD}
+                          >
+                            {rowFor(field)}
+                          </div>
+                        ))}
+                      </CompanySection>
                     ))}
                     {readsNumbers ? (
-                      <SettingsGroup
+                      <CompanySection
                         id='company-group-numbers'
-                        tone={NUMBERS.tone}
-                        icon={NUMBERS.icon}
                         title={t('ownPages.company.numbers.title')}
                       >
-                        {NUMBERS.rows.map((row) => numberRow(row))}
+                        {NUMBERS.rows.map((row) => (
+                          <div
+                            key={row.name}
+                            className={SPAN[row.name] ?? SPAN_THIRD}
+                          >
+                            {numberRow(row)}
+                          </div>
+                        ))}
                         <p
-                          className='px-4 py-3 text-sm text-muted-foreground'
+                          className='col-span-full text-sm text-muted-foreground'
                           aria-live='polite'
                         >
                           {t('chungTu.company.sample', {
@@ -227,9 +305,9 @@ export default function AccountingCompanyPage(): ReactElement {
                             ),
                           })}
                         </p>
-                      </SettingsGroup>
+                      </CompanySection>
                     ) : null}
-                  </div>
+                  </section>
                   <div className='order-1 @[960px]/settings:sticky @[960px]/settings:top-4 @[960px]/settings:order-2'>
                     <CompanyPreview
                       form={form}

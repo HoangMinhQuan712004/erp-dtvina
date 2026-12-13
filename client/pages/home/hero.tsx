@@ -92,7 +92,7 @@ export function Hero({
           // A grid, not a wrapping row: from 1280px the card takes what "Tạo nhanh" leaves, below it they stack. Whether the
           // buttons wrapped under the card used to depend on their width, which the placeholder only guessed, and the strip
           // changed height when they arrived (CLS).
-          <div className='mt-3 grid gap-x-5 gap-y-3 min-[1280px]:grid-cols-[minmax(0,1fr)_auto] min-[1280px]:items-end'>
+          <div className='mt-3 grid gap-x-5 gap-y-3 min-[1280px]:grid-cols-[minmax(0,40rem)_auto] min-[1280px]:items-end'>
             {children ? <div className='min-w-0'>{children}</div> : null}
             {quick ? <QuickCreate /> : null}
           </div>

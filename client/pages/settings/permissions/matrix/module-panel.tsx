@@ -34,11 +34,11 @@ export interface ModulePanelProps {
   readonly sources?: readonly string[];
   /** M5, the role's use of the traced risk actions (`roleUsage`): the block "Ai dùng gần đây". */
   readonly usage?: RoleUsageData;
-  /** "Bỏ quyền này" on an action nobody used; left out while editing, where the toggle does it. */
+  /** "Bỏ quyền này" on an action nobody used; one click sets the change; the SaveBar then appears. */
   readonly onRemoveUnused?: (action: string) => void;
 }
 
-/** The body of a module's DetailDrawer, the same in Lưới and Tổng quan, read-only until "Sửa quyền". */
+/** The body of a module's DetailDrawer, the same in Lưới and Tổng quan, editable in place for whoever may update the role (owner's decision 2026-12-13: no edit mode). */
 export function ModulePanel({
   module,
   access,
@@ -86,11 +86,6 @@ export function ModulePanel({
         <LevelSwatch level={level} />
         {t(`permissionMatrix.levels.${level}`)}
       </p>
-      {!editing && onToggle ? (
-        <p className='text-xs text-muted-foreground'>
-          {t('permissionMatrix.panel.readOnly')}
-        </p>
-      ) : null}
       {sources?.length ? (
         <p className='text-xs text-muted-foreground'>
           {t('permissionMatrix.panel.sources', { roles: sources.join(', ') })}
@@ -229,7 +224,7 @@ export function ModulePanel({
                         })}
                   </span>
                 </span>
-                {!item.count && !editing && onRemoveUnused ? (
+                {!item.count && onRemoveUnused ? (
                   <Button
                     variant='outline'
                     size='sm'

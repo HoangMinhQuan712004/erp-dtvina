@@ -1,6 +1,12 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { PlusIcon } from 'lucide-react';
+import {
+  HandCoinsIcon,
+  LandmarkIcon,
+  PlusIcon,
+  WalletIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { useCallback, useMemo, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
@@ -44,6 +50,13 @@ const CHOOSE_AT = [
   { type: 'paymentEntryPay', label: 'payment' },
   { type: 'bankStatement', label: 'statement' },
 ] as const;
+
+/** The sketch gives each place its own icon (`trang-chu/p2/2-thiet-lap-buoc-2-1440.png`). */
+const PLACE_ICON: Readonly<Record<string, LucideIcon>> = {
+  receipt: HandCoinsIcon,
+  payment: WalletIcon,
+  statement: LandmarkIcon,
+};
 
 const STEP_PAGES = [
   { type: 'paymentEntry', title: '', list: 'accountingPaymentEntries' },
@@ -168,11 +181,23 @@ export function BankStep({
           loading={!page && !read.error}
           renderCard={renderCard}
           emptyState={
-            <div className='flex flex-wrap items-center justify-between gap-3 px-3 py-4'>
-              <p className='text-sm text-muted-foreground'>
-                {t('homeSetup.bank.none')}
-              </p>
-              {add}
+            <div>
+              {/* The sketch keeps the column heads over the empty row (the table itself draws none with no rows). */}
+              <div
+                aria-hidden
+                className='hidden grid-cols-4 gap-3 border-b bg-muted/50 px-3 py-2 text-xs font-semibold text-muted-foreground sm:grid'
+              >
+                <span>{t('homeSetup.bank.name')}</span>
+                <span>{t('homeSetup.bank.bank')}</span>
+                <span>{t('homeSetup.bank.number')}</span>
+                <span>{t('homeSetup.bank.ledger')}</span>
+              </div>
+              <div className='flex flex-wrap items-center justify-between gap-3 px-3 py-4'>
+                <p className='text-sm text-muted-foreground'>
+                  {t('homeSetup.bank.none')}
+                </p>
+                {add}
+              </div>
             </div>
           }
         />
@@ -187,7 +212,7 @@ export function BankStep({
               to={place.to}
               className='inline-flex min-h-8 items-center gap-1.5 rounded-md border bg-card px-2 text-foreground outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
             >
-              <Tile icon={PlusIcon} size='sm' />
+              <Tile icon={PLACE_ICON[place.label] ?? PlusIcon} size='sm' />
               {t(`homeSetup.bank.at.${place.label}`)}
             </Link>
           ))}

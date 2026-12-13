@@ -47,21 +47,24 @@ export function ApproverField({
       />
     ),
   }));
+  const roleProblem = listOpen ? undefined : problem(`${path}.role`);
+  const fieldProblem = listOpen ? undefined : problem(`${path}.field`);
   return (
-    <div className='grid gap-3'>
-      <FieldRow label={t('quyTrinh5.approver.label')}>
+    <div className='grid gap-2'>
+      <div
+        className={
+          pick === 'role' || pick === 'field'
+            ? 'grid gap-2 sm:grid-cols-2'
+            : 'grid gap-2'
+        }
+      >
         <ChoiceSelect
           value={pick}
           options={options}
           ariaLabel={t('quyTrinh5.approver.label')}
           onChange={(next) => onChange(sourceFor(next as ApproverPick, source))}
         />
-      </FieldRow>
-      {source.kind === 'role' && pick === 'role' ? (
-        <FieldRow
-          label={t('process.admin.flow.source.role')}
-          error={listOpen ? undefined : problem(`${path}.role`)}
-        >
+        {source.kind === 'role' && pick === 'role' ? (
           <ChoiceSelect
             value={source.role || null}
             options={roles}
@@ -72,7 +75,27 @@ export function ApproverField({
             path={`${path}.role`}
             onChange={(role) => onChange({ ...source, role })}
           />
-        </FieldRow>
+        ) : null}
+        {source.kind === 'field' && pick === 'field' ? (
+          <ChoiceSelect
+            value={source.field || null}
+            options={people.map((field) => ({
+              value: field.name,
+              label: t(field.title, { defaultValue: field.name }),
+            }))}
+            placeholder={t('process.admin.flow.source.pickField')}
+            ariaLabel={t('process.admin.flow.source.field')}
+            invalid={Boolean(problem(`${path}.field`))}
+            onOpenChange={setListOpen}
+            path={`${path}.field`}
+            onChange={(field) => onChange({ ...source, field })}
+          />
+        ) : null}
+      </div>
+      {roleProblem || fieldProblem ? (
+        <p className='text-13 text-destructive'>
+          {roleProblem ?? fieldProblem}
+        </p>
       ) : null}
       {source.kind === 'user' && pick === 'user' ? (
         <FieldRow
@@ -97,26 +120,6 @@ export function ApproverField({
                   .map((person) => person.id),
               });
             }}
-          />
-        </FieldRow>
-      ) : null}
-      {source.kind === 'field' && pick === 'field' ? (
-        <FieldRow
-          label={t('process.admin.flow.source.field')}
-          error={listOpen ? undefined : problem(`${path}.field`)}
-        >
-          <ChoiceSelect
-            value={source.field || null}
-            options={people.map((field) => ({
-              value: field.name,
-              label: t(field.title, { defaultValue: field.name }),
-            }))}
-            placeholder={t('process.admin.flow.source.pickField')}
-            ariaLabel={t('process.admin.flow.source.field')}
-            invalid={Boolean(problem(`${path}.field`))}
-            onOpenChange={setListOpen}
-            path={`${path}.field`}
-            onChange={(field) => onChange({ ...source, field })}
           />
         </FieldRow>
       ) : null}

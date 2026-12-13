@@ -269,10 +269,10 @@ export const CHANNEL_LOOK: Readonly<
     }
   >
 > = {
-  // Rose like the inbox page and its unread dot (visual-language.md).
-  inbox: { icon: Inbox, tone: 'rose' },
+  // Blue, violet and teal as the drawing of Kênh gửi (cai-dat-5-man-v2, 05).
+  inbox: { icon: Inbox, tone: 'blue' },
   push: { icon: BellRing, tone: 'violet' },
-  email: { icon: Mail, tone: 'cyan' },
+  email: { icon: Mail, tone: 'teal' },
 };
 
 /**

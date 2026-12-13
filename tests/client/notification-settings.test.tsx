@@ -1036,9 +1036,10 @@ describe('System settings › Notifications › Channels', () => {
       ),
     );
     const email = await screen.findByRole('article', { name: /Email/u }, LOAD);
+    // A channel that works carries no badge (ca-nhan/cai-dat-5-man-v2 drawing): only a problem or Off is written.
     expect(
-      within(email).getByText(copy.channelState.running),
-    ).toBeInTheDocument();
+      within(email).queryByText(copy.channelState.running),
+    ).not.toBeInTheDocument();
     // The figures are the company's, not the viewer's: "64 of 142 people", never "mine of total devices".
     const push = screen.getByRole('article', { name: /Push/u });
     expect(within(push).getByText('64')).toBeInTheDocument();

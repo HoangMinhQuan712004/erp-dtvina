@@ -219,7 +219,7 @@ export default function SkillsPage(): ReactElement {
                       <button
                         type='button'
                         onClick={() => open(row.original)}
-                        className='flex min-h-11 w-full items-start gap-2.5 rounded-lg border p-3 text-left text-sm'
+                        className='flex min-h-8 pointer-coarse:min-h-11 w-full items-start gap-2.5 rounded-lg border p-3 text-left text-sm'
                       >
                         <IconTile icon={BookOpenIcon} tone='violet' size={32} />
                         <span className='flex min-w-0 flex-1 flex-col gap-0.5'>

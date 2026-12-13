@@ -1,17 +1,20 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
-import { ChevronDown, ChevronRight, Pencil, TriangleAlert } from 'lucide-react';
+import { ChevronDown, Pencil, TriangleAlert } from 'lucide-react';
 import {
   memo,
   useCallback,
+  useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type KeyboardEvent,
   type ReactElement,
   type ReactNode,
 } from 'react';
+import { flushSync } from 'react-dom';
 
-import { Button } from '#components/ui/button';
 import {
   DropdownMenuContent,
   DropdownMenuGroup,
@@ -77,8 +80,6 @@ export interface GridHandlers {
     modules: readonly MatrixModule[],
   ) => void;
   readonly onSectionDialog: (section: string) => void;
-  readonly onCollapse: (section: string) => void;
-  readonly onCollapseAll: () => void;
 }
 
 export interface GridProps {
@@ -87,7 +88,6 @@ export interface GridProps {
   readonly draft: Draft;
   readonly changed: ReadonlySet<string>;
   readonly editing: boolean;
-  readonly collapsed: ReadonlySet<string>;
   readonly selected: string | undefined;
   readonly total: number;
   readonly handlers: GridHandlers;
@@ -105,6 +105,24 @@ const STICKY_NAME =
   'sticky left-0 z-10 w-56 min-w-56 max-w-56 border-r bg-card pointer-coarse:w-52 pointer-coarse:min-w-52 pointer-coarse:max-w-52';
 
 /**
+ * Windowing (owner 2026-12-13, performance): only the rows near the viewport are built. Opening the grid with 113
+ * modules built about 130 rows of 16 cells each (94 to 154 ms); now it builds what is on screen plus `OVERSCAN` rows
+ * each side, and two spacer rows keep the scroll height. Every row is `ROW_HEIGHT` tall (`h-10`, `h-11` on touch); the
+ * real height is measured from the first row built and replaces the guess.
+ */
+const OVERSCAN = 8;
+/** Rows built before the first measure, and where there is no layout to measure (tests): the screen's worth. */
+const FIRST_ROWS = 36;
+const ROW_HEIGHT = 41;
+
+interface RowEntry {
+  /** The number in `data-cell`: its place in the whole list, shown or not; it never changes with a filter. */
+  readonly row: number;
+  readonly key: string;
+  readonly element: ReactElement;
+}
+
+/**
  * Lưới (mục 6): rows are modules grouped by subsystem with a row per subsystem and, when it has both, one for every
  * document and one for every catalog; columns are the shared actions, then own actions, scope and information groups.
  * The module column sticks left and the two header rows stick on top; the grid scrolls on its own.
@@ -115,7 +133,6 @@ export const Grid = memo(function Grid({
   draft,
   changed,
   editing,
-  collapsed,
   selected,
   total,
   handlers,
@@ -141,7 +158,58 @@ export const Grid = memo(function Grid({
       ),
     [groups, columns],
   );
-  const anyCollapsed = sections.some((section) => collapsed.has(section.key));
+
+  const tableRef = useRef<HTMLTableElement>(null);
+  // The rows on screen: where the first one is and how many fit. Not set until it is measured.
+  const [view, setView] = useState({ first: 0, visible: FIRST_ROWS });
+  const [rowHeight, setRowHeight] = useState(ROW_HEIGHT);
+  // What the arrow keys need to reach a row that is not built yet: the shown rows' places, kept from the last render.
+  const placesRef = useRef<ReadonlyMap<number, number>>(new Map());
+
+  const measure = useCallback(() => {
+    const table = tableRef.current;
+    const box = table?.closest<HTMLElement>('[data-matrix-scroll]');
+    if (!table || !box || !box.clientHeight) return;
+    const firstRow = table.querySelector<HTMLElement>('tbody tr[data-row]');
+    const height = firstRow?.getBoundingClientRect().height;
+    const size = height && height > 20 ? height : rowHeight;
+    if (size !== rowHeight) setRowHeight(size);
+    const head =
+      table.querySelector('thead')?.getBoundingClientRect().height ?? 0;
+    const first = Math.max(0, Math.floor((box.scrollTop - 0) / size));
+    const visible = Math.ceil((box.clientHeight - head) / size) + 1;
+    setView((old) =>
+      old.first === first && old.visible === visible ? old : { first, visible },
+    );
+  }, [rowHeight]);
+
+  useLayoutEffect(() => {
+    measure();
+  });
+  useEffect(() => {
+    const table = tableRef.current;
+    const box = table?.closest<HTMLElement>('[data-matrix-scroll]');
+    if (!box) return;
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        measure();
+      });
+    };
+    box.addEventListener('scroll', onScroll, { passive: true });
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? undefined
+        : new ResizeObserver(onScroll);
+    observer?.observe(box);
+    return () => {
+      box.removeEventListener('scroll', onScroll);
+      observer?.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [measure]);
 
   const onKeyDown = useCallback((event: KeyboardEvent<HTMLTableElement>) => {
     const cell = (event.target as HTMLElement).closest<HTMLElement>(
@@ -162,14 +230,32 @@ export const Grid = memo(function Grid({
     if (!move) return;
     event.preventDefault();
     const table = event.currentTarget;
+    const places = placesRef.current;
     let [r, c] = [row + move[0], col + move[1]];
     for (let tries = 0; tries < 400 && r >= 0 && c >= 0; tries++) {
-      const next = table.querySelector<HTMLElement>(
-        `[data-cell="${r}:${c}"]:not([disabled])`,
-      );
-      if (next && !next.closest('tr[hidden]')) {
-        next.focus();
-        return;
+      // A row the filter takes out has no place: skip it. A row that is shown but not built is built now, around where
+      // it is, so its cell can take the focus; the browser then scrolls to it.
+      const place = places.get(r);
+      if (place !== undefined) {
+        let next = table.querySelector<HTMLElement>(
+          `[data-cell="${r}:${c}"]:not([disabled])`,
+        );
+        if (!next && !table.querySelector(`tr[data-row="${r}"]`)) {
+          // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- the cell must exist before the focus moves to it.
+          flushSync(() =>
+            setView((old) => ({
+              first: Math.max(0, place - 4),
+              visible: old.visible,
+            })),
+          );
+          next = table.querySelector<HTMLElement>(
+            `[data-cell="${r}:${c}"]:not([disabled])`,
+          );
+        }
+        if (next) {
+          next.focus();
+          return;
+        }
       }
       r += move[0];
       c += move[1];
@@ -178,40 +264,41 @@ export const Grid = memo(function Grid({
     }
   }, []);
 
-  // Every module of the catalog keeps its row; the filter, the search and a collapsed subsystem only hide rows
-  // (`hidden`), so a search or a filter shows and hides memoized rows instead of mounting them again. Row numbers
-  // (the cells' `data-cell`) follow the full list and stay put; the arrow keys skip hidden rows.
+  // The rows to show, in order. Row numbers (the cells' `data-cell`) follow the whole list, shown or not, and stay put
+  // when a filter or a search takes rows out; a row that is out has no entry and no place.
   let row = 0;
-  let shownRows = 0;
-  const body: ReactElement[] = [];
+  const entries: RowEntry[] = [];
   for (const section of sections) {
-    const isCollapsed = collapsed.has(section.key);
     const sectionShown = section.visible.length > 0;
-    body.push(
-      <GroupRow
-        key={`s:${section.key}`}
-        kind='section'
-        label={section.title}
-        sectionKey={section.key}
-        modules={section.visible}
-        allModules={section.modules}
-        draft={draft}
-        signature={groupSignature(
-          draft,
-          section.visible,
-          section.modules,
-          columns,
-        )}
-        columns={columns}
-        firstOfGroup={firstOfGroup}
-        editing={editing}
-        row={row++}
-        collapsed={isCollapsed}
-        hidden={!sectionShown}
-        handlers={handlers}
-      />,
-    );
-    if (sectionShown) shownRows += 1;
+    const sectionRow = row++;
+    if (sectionShown)
+      entries.push({
+        row: sectionRow,
+        key: `s:${section.key}`,
+        element: (
+          <GroupRow
+            key={`s:${section.key}`}
+            kind='section'
+            label={section.title}
+            sectionKey={section.key}
+            modules={section.visible}
+            allModules={section.modules}
+            draft={draft}
+            signature={groupSignature(
+              draft,
+              section.visible,
+              section.modules,
+              columns,
+            )}
+            columns={columns}
+            firstOfGroup={firstOfGroup}
+            editing={editing}
+            row={sectionRow}
+            hidden={false}
+            handlers={handlers}
+          />
+        ),
+      });
     const visible = new Set(section.visible);
     const byKind = (kind: MatrixModule['kind']) => ({
       all: section.modules.filter((module) => module.kind === kind),
@@ -229,58 +316,95 @@ export const Grid = memo(function Grid({
     ] as const) {
       if (!list.all.length) continue;
       if (hasBoth && kind !== 'admin') {
-        const subShown = both && !isCollapsed;
-        body.push(
-          <GroupRow
-            key={`${kind}:${section.key}`}
-            kind='sub'
-            label={t(
-              kind === 'documents'
-                ? 'permissionMatrix.grid.allDocuments'
-                : 'permissionMatrix.grid.allCatalogs',
-            )}
-            sectionKey={section.key}
-            modules={list.shown}
-            allModules={list.shown}
-            draft={draft}
-            signature={groupSignature(draft, list.shown, list.shown, columns)}
-            columns={columns}
-            firstOfGroup={firstOfGroup}
-            editing={editing}
-            row={row++}
-            collapsed={false}
-            hidden={!subShown}
-            handlers={handlers}
-          />,
-        );
-        if (subShown) shownRows += 1;
+        const subRow = row++;
+        if (both)
+          entries.push({
+            row: subRow,
+            key: `${kind}:${section.key}`,
+            element: (
+              <GroupRow
+                key={`${kind}:${section.key}`}
+                kind='sub'
+                label={t(
+                  kind === 'documents'
+                    ? 'permissionMatrix.grid.allDocuments'
+                    : 'permissionMatrix.grid.allCatalogs',
+                )}
+                sectionKey={section.key}
+                modules={list.shown}
+                allModules={list.shown}
+                draft={draft}
+                signature={groupSignature(
+                  draft,
+                  list.shown,
+                  list.shown,
+                  columns,
+                )}
+                columns={columns}
+                firstOfGroup={firstOfGroup}
+                editing={editing}
+                row={subRow}
+                hidden={false}
+                handlers={handlers}
+              />
+            ),
+          });
       }
       for (const module of list.all) {
-        const moduleShown = !isCollapsed && visible.has(module);
-        body.push(
-          <ModuleRow
-            key={module.key}
-            module={module}
-            access={draft[module.key] ?? EMPTY_ACCESS}
-            changed={changed.has(module.key)}
-            selected={selected === module.key}
-            editing={editing}
-            columns={columns}
-            firstOfGroup={firstOfGroup}
-            row={row++}
-            hidden={!moduleShown}
-            handlers={handlers}
-          />,
-        );
-        if (moduleShown) shownRows += 1;
+        const moduleRow = row++;
+        if (visible.has(module))
+          entries.push({
+            row: moduleRow,
+            key: module.key,
+            element: (
+              <ModuleRow
+                key={module.key}
+                module={module}
+                access={draft[module.key] ?? EMPTY_ACCESS}
+                changed={changed.has(module.key)}
+                selected={selected === module.key}
+                editing={editing}
+                columns={columns}
+                firstOfGroup={firstOfGroup}
+                row={moduleRow}
+                hidden={false}
+                handlers={handlers}
+              />
+            ),
+          });
       }
     }
   }
+  const shownRows = entries.length;
+  const places = new Map<number, number>();
+  entries.forEach((entry, index) => places.set(entry.row, index));
+  useLayoutEffect(() => {
+    placesRef.current = places;
+  });
+  // The window: from `OVERSCAN` rows above the first one on screen to `OVERSCAN` below the last. Rows are built
+  // between them and the two spacers stand for the rest; where nothing can be measured every row is built.
+  const from = Math.max(0, Math.min(view.first, shownRows) - OVERSCAN);
+  const to = Math.min(shownRows, view.first + view.visible + OVERSCAN);
+  const body: ReactElement[] = entries
+    .slice(from, to)
+    .map((entry) => entry.element);
+  const spacer = (key: string, rows: number) =>
+    rows > 0 ? (
+      <tr
+        key={key}
+        aria-hidden
+        data-spacer
+        style={{ height: rows * rowHeight }}
+      >
+        <td colSpan={columns.length + 4} className='p-0' />
+      </tr>
+    ) : null;
 
   const headerCell =
     'sticky z-20 border-b bg-muted px-1 text-xs font-medium text-muted-foreground';
   return (
     <table
+      ref={tableRef}
       className='w-max min-w-full border-separate border-spacing-0 text-sm'
       aria-readonly={!editing || undefined}
       onKeyDown={editing ? onKeyDown : undefined}
@@ -321,18 +445,6 @@ export const Grid = memo(function Grid({
               <span className='truncate'>
                 {t('permissionMatrix.columns.module', { count: total })}
               </span>
-              <Button
-                variant='ghost'
-                size='xs'
-                className='ml-auto font-normal pointer-coarse:h-8'
-                onClick={handlers.onCollapseAll}
-              >
-                {t(
-                  anyCollapsed
-                    ? 'permissionMatrix.grid.expandAll'
-                    : 'permissionMatrix.grid.collapseAll',
-                )}
-              </Button>
             </span>
           </th>
           {columns.map((column) => (
@@ -374,7 +486,9 @@ export const Grid = memo(function Grid({
         </tr>
       </thead>
       <tbody>
+        {spacer('top', from)}
         {body}
+        {spacer('bottom', shownRows - to)}
         {shownRows ? null : (
           <tr>
             <td
@@ -510,7 +624,6 @@ const GroupRow = memo(
     prev.firstOfGroup === next.firstOfGroup &&
     prev.editing === next.editing &&
     prev.row === next.row &&
-    prev.collapsed === next.collapsed &&
     prev.hidden === next.hidden &&
     prev.handlers === next.handlers,
 );
@@ -526,7 +639,6 @@ function GroupRowView({
   firstOfGroup,
   editing,
   row,
-  collapsed,
   hidden,
   handlers,
 }: {
@@ -540,7 +652,6 @@ function GroupRowView({
   readonly firstOfGroup: ReadonlySet<ColumnKey>;
   readonly editing: boolean;
   readonly row: number;
-  readonly collapsed: boolean;
   readonly hidden: boolean;
   readonly handlers: GridHandlers;
 }): ReactElement {
@@ -563,7 +674,11 @@ function GroupRowView({
   const scope = scopeState(draft, scoped);
   const bg = section ? 'bg-muted/60' : 'bg-card';
   return (
-    <tr hidden={hidden} className={cn('h-10 pointer-coarse:h-11', bg)}>
+    <tr
+      hidden={hidden}
+      data-row={row}
+      className={cn('h-10 pointer-coarse:h-11', bg)}
+    >
       <th
         scope='row'
         className={cn(
@@ -576,23 +691,6 @@ function GroupRowView({
         <span
           className={cn('flex items-center gap-1', section ? 'pl-1' : 'pl-7')}
         >
-          {section ? (
-            <Button
-              variant='ghost'
-              size='icon-xs'
-              className='pointer-coarse:size-9'
-              aria-expanded={!collapsed}
-              aria-label={t(
-                collapsed
-                  ? 'permissionMatrix.grid.expand'
-                  : 'permissionMatrix.grid.collapse',
-                { section: label },
-              )}
-              onClick={() => handlers.onCollapse(sectionKey)}
-            >
-              {collapsed ? <ChevronRight /> : <ChevronDown />}
-            </Button>
-          ) : null}
           <span className={cn('flex-1', NAME_TEXT)}>{label}</span>
           {section ? (
             <span
@@ -791,6 +889,7 @@ const ModuleRow = memo(function ModuleRow({
   return (
     <tr
       hidden={hidden}
+      data-row={props.row}
       className={cn('h-10 pointer-coarse:h-11', rowBackground(props))}
     >
       <ModuleCells {...props} />

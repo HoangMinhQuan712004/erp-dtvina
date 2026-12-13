@@ -4,24 +4,23 @@ import { useAgentsApi } from '@nocobase/app-plugin-agents/client/kit';
 import { DefaultAgentPreference } from '@nocobase/app-plugin-agents/client/profile';
 import { PREFERRED_EFFORTS } from '@nocobase/app-plugin-agents/shared/agents';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Bot, Server } from 'lucide-react';
-import { useEffect, useId, useState, type ReactElement } from 'react';
+import { Laptop } from 'lucide-react';
+import { useEffect, useState, type ReactElement } from 'react';
 
 import { IconTile } from '#components/icon-tile';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { Label } from '#components/ui/label';
-import { CalmLine, ScopeChip, Suggestion, TitleWithScope } from './parts.js';
-import { useFigure } from './use-figure.js';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
+import { SegmentedButtons } from '#components/segmented-buttons';
+import { StatusBadge } from '#components/status-badge';
 import { Skeleton } from '#components/ui/skeleton';
-import { cn } from 'cn';
+import {
+  CalmLine,
+  ScopeChip,
+  SectionTitle,
+  Suggestion,
+  TitleWithScope,
+} from './parts.js';
+import { useFigure } from './use-figure.js';
 
 /**
  * Personal settings › Agent (docs/design/vong-2-ca-nhan.md). It replaces the agents plugin's page at the same route
@@ -30,8 +29,6 @@ import { cn } from 'cn';
  * runs used in 30 days. The agent picker is the plugin's own `DefaultAgentPreference`; the effort uses the same
  * `/api/agents/chatPreferences`.
  */
-
-const DEFAULT = '__default__';
 
 interface Preferences {
   readonly defaultAgentId: string | null;
@@ -42,6 +39,12 @@ export default function AgentPreferencesPage(): ReactElement {
   const { t } = useTranslation();
   const { session } = useAuthentication();
   const userId = session?.user.id ?? null;
+  // One read feeds both the suggestion (`to=medium` adds the estimate) and the right column's 30 days.
+  const usage = useFigure<AgentUsageFigure>('me/agentUsage', {
+    query: { to: 'medium' },
+  });
+  // Without any run there is nothing to show on the right (ca-nhan-v4, 07-agent): the column is not drawn, no zeros.
+  const showUsage = !!usage.data && usage.data.totalRuns > 0;
   return (
     <PageContainer>
       <PageHeader
@@ -51,25 +54,50 @@ export default function AgentPreferencesPage(): ReactElement {
             scope={<ScopeChip rule={t('personal.me.agent.scopeRule')} />}
           />
         }
+        description={t('personal.me.agent.lead')}
       />
-      <AgentHint />
-      <section className='flex flex-col gap-3 rounded-lg border bg-card p-3'>
-        <div className='flex items-center gap-3'>
-          <IconTile icon={Bot} tone='violet' size={32} />
-          <h2 className='text-sm font-semibold'>{t('personal.agent.chat')}</h2>
-        </div>
-        <div className='grid gap-3 md:grid-cols-2'>
-          <DefaultAgentPreference />
-          <EffortField />
-        </div>
-      </section>
-      {userId ? <MyMachines userId={userId} /> : null}
-      {userId ? <MyUsage userId={userId} /> : null}
+      <AgentHint usage={usage.data} />
+      {/* The drawing (ca-nhan-v4, 07-agent): the settings on the left, "30 ngày của bạn" on the right; one column under 768px. */}
+      <div
+        className={
+          showUsage
+            ? 'grid items-start gap-x-6 gap-y-5 md:grid-cols-2'
+            : 'grid items-start gap-y-5'
+        }
+      >
+        <section className='flex min-w-0 flex-col gap-2'>
+          <SectionTitle>{t('personal.me.agent.settings')}</SectionTitle>
+          <div className='bg-card divide-y overflow-hidden rounded-xl border'>
+            <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3'>
+              <div className='min-w-0 flex-1 basis-56'>
+                <h3 className='text-14 font-semibold'>
+                  {t('personal.me.agent.chatTitle')}
+                </h3>
+                <p className='text-13 text-muted-foreground'>
+                  {t('personal.me.agent.chatHint')}
+                </p>
+              </div>
+              {/* The plugin draws its own label above the select; our row already has the title, so it stays for screen readers only. */}
+              <div className='min-w-0 basis-64 max-md:basis-full [&_label]:sr-only [&_[data-slot=dropdown-menu-trigger]]:pointer-coarse:min-h-11'>
+                <DefaultAgentPreference />
+              </div>
+            </div>
+            <EffortField />
+            {userId ? <MyMachines userId={userId} /> : null}
+          </div>
+        </section>
+        {showUsage && usage.data ? <MyUsage usage={usage.data} /> : null}
+      </div>
     </PageContainer>
   );
 }
 
 interface AgentUsageFigure {
+  readonly days: readonly {
+    readonly day: string;
+    readonly runs: number;
+    readonly cost: number;
+  }[];
   readonly totalRuns: number;
   readonly currency: string | null;
   readonly estimate: {
@@ -89,18 +117,19 @@ interface AgentUsageFigure {
  * over 30 days; a person who never ran an agent gets three sample questions instead. Both stay out when the figure
  * cannot be read.
  */
-function AgentHint(): ReactElement | null {
+function AgentHint({
+  usage,
+}: {
+  readonly usage: AgentUsageFigure | null | undefined;
+}): ReactElement | null {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
-  const usage = useFigure<AgentUsageFigure>('me/agentUsage', {
-    query: { to: 'medium' },
-  });
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
-  if (!usage.data) return null;
-  const { estimate } = usage.data;
-  if (usage.data.totalRuns === 0)
+  if (!usage) return null;
+  const { estimate } = usage;
+  if (usage.totalRuns === 0)
     return (
       <Suggestion
         id='agent.new'
@@ -126,7 +155,7 @@ function AgentHint(): ReactElement | null {
     return null;
   const money = new Intl.NumberFormat(i18n.language, {
     style: 'currency',
-    currency: estimate.currency ?? usage.data.currency ?? 'USD',
+    currency: estimate.currency ?? usage.currency ?? 'USD',
     maximumFractionDigits: 2,
   }).format(-estimate.delta);
   const change = (): void => {
@@ -163,11 +192,14 @@ function AgentHint(): ReactElement | null {
   );
 }
 
+/** The levels the segmented control offers, as the drawing: the agent's own (null), then four named ones. */
+const EFFORT_CHOICES = ['low', 'medium', 'high', 'xhigh'] as const;
+const OWN = 'default';
+
 function EffortField(): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
-  const id = useId();
   const [value, setValue] = useState<string | null>();
   const [saving, setSaving] = useState(false);
   useEffect(() => {
@@ -184,13 +216,6 @@ function EffortField(): ReactElement {
       active = false;
     };
   }, [api]);
-  const items = [
-    { value: DEFAULT, label: t('personal.agent.effort.default') },
-    ...PREFERRED_EFFORTS.map((effort) => ({
-      value: effort,
-      label: t(`personal.agent.effort.${effort}`, { defaultValue: effort }),
-    })),
-  ];
   const save = (next: string | null): void => {
     setSaving(true);
     api
@@ -209,34 +234,44 @@ function EffortField(): ReactElement {
       )
       .finally(() => setSaving(false));
   };
+  const name = (effort: string): string =>
+    t(`personal.agent.effort.${effort}`, { defaultValue: effort });
+  // A level saved earlier that is not among the four (Tắt, Tối thiểu, Tối đa…) stays visible and selectable.
+  const extra =
+    value && !(EFFORT_CHOICES as readonly string[]).includes(value)
+      ? [value]
+      : [];
+  const options = [
+    { value: OWN, label: t('personal.agent.effort.default') },
+    ...PREFERRED_EFFORTS.filter(
+      (effort) =>
+        (EFFORT_CHOICES as readonly string[]).includes(effort) ||
+        extra.includes(effort),
+    ).map((effort) => ({ value: effort, label: name(effort) })),
+  ];
   return (
-    <div className='flex flex-col gap-1.5'>
-      <Label htmlFor={id} className='text-[13px] leading-5'>
-        {t('personal.agent.effortLabel')}
-      </Label>
+    <div className='flex flex-col gap-2 px-4 py-3'>
+      <div>
+        <h3 className='text-14 font-semibold'>
+          {t('personal.agent.effortLabel')}
+        </h3>
+        <p className='text-13 text-muted-foreground'>
+          {t('personal.me.agent.effortHint')}
+        </p>
+      </div>
       {value === undefined ? (
-        <Skeleton className='h-9 w-full' />
+        <Skeleton className='h-9 w-full max-w-md' />
       ) : (
-        <Select
-          items={items}
-          value={value ?? DEFAULT}
+        <SegmentedButtons
+          ariaLabel={t('personal.agent.effortLabel')}
+          value={value ?? OWN}
           disabled={saving}
-          onValueChange={(next) => {
-            const effort = !next || next === DEFAULT ? null : next;
+          options={options}
+          onChange={(next) => {
+            const effort = next === OWN ? null : next;
             if (effort !== value) save(effort);
           }}
-        >
-          <SelectTrigger id={id} className='w-full'>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {items.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        />
       )}
     </div>
   );
@@ -247,17 +282,18 @@ interface Runner {
   readonly name: string;
   readonly status: string;
   readonly version?: string | null;
+  readonly lastSeenAt?: string | null;
   readonly ownerUserId: string | null;
   readonly trust: string;
 }
 
-/** The machines the person connected themselves; nothing at all when they connected none. */
+/** The machines the person connected themselves, as rows of the settings card; nothing at all when they connected none. */
 function MyMachines({
   userId,
 }: {
   readonly userId: string;
 }): ReactElement | null {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const api = useAgentsApi();
   const [mine, setMine] = useState<readonly Runner[]>([]);
   useEffect(() => {
@@ -280,107 +316,121 @@ function MyMachines({
   }, [api, userId]);
   if (!mine.length) return null;
   return (
-    <section className='overflow-hidden rounded-lg border bg-card'>
-      <header className='flex min-h-12 items-center gap-3 border-b px-3 py-2'>
-        <IconTile icon={Server} tone='teal' size={32} />
-        <h2 className='text-sm font-semibold'>
-          {t('personal.agent.machines')}
-        </h2>
-      </header>
-      <ul>
-        {mine.map((runner) => (
-          <li
-            key={runner.id}
-            data-testid='me-runtime'
-            className='flex min-h-[38px] items-center gap-3 border-b px-3 text-[13px] last:border-b-0 pointer-coarse:min-h-11'
-          >
-            <span className='min-w-0 flex-1 truncate text-sm font-medium'>
-              {runner.name}
-            </span>
-            {runner.version ? (
-              <span className='text-xs text-muted-foreground tabular-nums'>
-                {runner.version}
+    <>
+      {mine.map((runner) => (
+        <div
+          key={runner.id}
+          data-testid='me-runtime'
+          className='flex min-h-14 items-center gap-3 px-4 py-3'
+        >
+          <IconTile icon={Laptop} tone='green' size={32} />
+          <div className='min-w-0 flex-1'>
+            <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
+              <span className='text-14 min-w-0 font-semibold break-words'>
+                {runner.name}
               </span>
-            ) : null}
-            <span
-              className={cn(
-                'text-xs font-semibold',
-                runner.status === 'online'
-                  ? 'text-tone-green-foreground'
-                  : 'text-muted-foreground',
-              )}
-            >
-              {t(`personal.agent.status.${runner.status}`, {
-                defaultValue: runner.status,
-              })}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
+              <StatusBadge
+                tone={runner.status === 'online' ? 'success' : 'neutral'}
+                size='sm'
+              >
+                {t(`personal.agent.status.${runner.status}`, {
+                  defaultValue: runner.status,
+                })}
+              </StatusBadge>
+            </div>
+            <p className='text-13 text-muted-foreground'>
+              {runner.lastSeenAt
+                ? t('personal.me.agent.machineSeen', {
+                    time: new Date(runner.lastSeenAt).toLocaleTimeString(
+                      i18n.language,
+                      { hour: '2-digit', minute: '2-digit' },
+                    ),
+                  })
+                : t('personal.me.agent.machine')}
+            </p>
+          </div>
+        </div>
+      ))}
+    </>
   );
 }
 
-/** What the person's own runs used in the last 30 days; nothing at all when they ran nothing. */
-function MyUsage({ userId }: { readonly userId: string }): ReactElement | null {
+/** "30 ngày của bạn": runs, cost and a bar a day (M13); drawn only when the person ran an agent at least once. */
+function MyUsage({
+  usage,
+}: {
+  readonly usage: AgentUsageFigure;
+}): ReactElement {
   const { t, i18n } = useTranslation();
-  const api = useAgentsApi();
-  const [totals, setTotals] = useState<{
-    readonly runs: number;
-    readonly tokens: number;
-    readonly cost: Readonly<Record<string, number>> | null;
-  }>();
-  useEffect(() => {
-    let active = true;
-    api.usage({ groupBy: 'agent', userId }).then(
-      (report) => {
-        if (active)
-          setTotals({
-            runs: report.totals.runs,
-            tokens: report.totals.inputTokens + report.totals.outputTokens,
-            cost: report.totals.cost,
-          });
-      },
-      () => undefined,
-    );
-    return () => {
-      active = false;
-    };
-  }, [api, userId]);
-  if (!totals || totals.runs === 0) return null;
-  const number = (value: number): string =>
-    new Intl.NumberFormat(i18n.language, { notation: 'compact' }).format(value);
-  const figures: [string, string][] = [
-    [
-      t('personal.agent.runs'),
-      new Intl.NumberFormat(i18n.language).format(totals.runs),
-    ],
-    [t('personal.agent.tokens'), number(totals.tokens)],
-  ];
-  const costs = Object.entries(totals.cost ?? {});
-  if (costs.length)
-    figures.push([
-      t('personal.agent.cost'),
-      costs
-        .map(([currency, amount]) =>
-          new Intl.NumberFormat(i18n.language, {
-            style: 'currency',
-            currency,
-          }).format(amount),
-        )
-        .join(' + '),
-    ]);
+  const cost = usage.days.reduce((sum, day) => sum + day.cost, 0);
+  const peak = Math.max(1, ...usage.days.map((day) => day.runs));
+  const money = new Intl.NumberFormat(i18n.language, {
+    style: 'currency',
+    currency: usage.currency ?? 'USD',
+    maximumFractionDigits: usage.currency === 'VND' ? 0 : 2,
+  }).format(cost);
+  const first = usage.days[0]?.day;
+  const shortDay = (day: string): string =>
+    new Date(`${day}T00:00:00Z`).toLocaleDateString(i18n.language, {
+      day: '2-digit',
+      month: '2-digit',
+      timeZone: 'UTC',
+    });
   return (
-    <section className='flex flex-col gap-2 rounded-lg border bg-card p-3'>
-      <h2 className='text-sm font-semibold'>{t('personal.agent.usage')}</h2>
-      <dl className='grid grid-cols-3 gap-3'>
-        {figures.map(([label, value]) => (
-          <div key={label} className='flex min-w-0 flex-col'>
-            <dt className='text-xs text-muted-foreground'>{label}</dt>
-            <dd className='text-lg font-semibold tabular-nums'>{value}</dd>
+    <section className='flex min-w-0 flex-col gap-2'>
+      <SectionTitle>{t('personal.me.agent.last30')}</SectionTitle>
+      <div className='bg-card flex flex-wrap items-end gap-x-6 gap-y-4 rounded-xl border px-4 py-4'>
+        <dl className='flex gap-6'>
+          <div className='flex flex-col'>
+            <dd className='text-20 font-semibold tabular-nums'>
+              {new Intl.NumberFormat(i18n.language).format(usage.totalRuns)}
+            </dd>
+            <dt className='text-13 text-muted-foreground'>
+              {t('personal.me.agent.runsUnit')}
+            </dt>
           </div>
-        ))}
-      </dl>
+          {/* A cost is shown only when some run had a price: unpriced runs add nothing, so zero would be a made-up figure. */}
+          {cost > 0 ? (
+            <div className='flex flex-col'>
+              <dd className='text-20 font-semibold tabular-nums'>{money}</dd>
+              <dt className='text-13 text-muted-foreground'>
+                {t('personal.me.agent.costUnit')}
+              </dt>
+            </div>
+          ) : null}
+        </dl>
+        <div className='min-w-48 flex-1'>
+          <div
+            role='img'
+            aria-label={t('personal.me.agent.chartLabel', {
+              runs: usage.totalRuns,
+            })}
+            className='flex h-12 items-end gap-0.5'
+          >
+            {usage.days.map((day) => (
+              <span
+                key={day.day}
+                title={`${shortDay(day.day)}: ${day.runs}`}
+                className={
+                  day.runs > 0
+                    ? 'bg-primary min-w-0 flex-1 rounded-t-sm'
+                    : 'bg-border min-w-0 flex-1'
+                }
+                style={{
+                  height:
+                    day.runs > 0
+                      ? `${Math.max(8, (day.runs / peak) * 100)}%`
+                      : 2,
+                }}
+              />
+            ))}
+          </div>
+          <div className='text-12 text-muted-foreground mt-1 flex justify-between'>
+            <span>{first ? shortDay(first) : ''}</span>
+            <span>{t('personal.me.agent.today')}</span>
+          </div>
+        </div>
+      </div>
     </section>
   );
 }

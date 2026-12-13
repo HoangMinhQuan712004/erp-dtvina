@@ -593,7 +593,9 @@ function RouteOverlayFrame({
                       <DialogHeader
                         className={cn(
                           'min-w-0 flex-1',
-                          !bare && !(drawer && size.expandable) && 'pl-2',
+                          !bare &&
+                            !(drawer && size.expandable) &&
+                            'pl-[calc(var(--overlay-pad)-1rem)]',
                         )}
                       >
                         <DialogTitle className='truncate py-0.5 text-16! leading-6'>
@@ -609,8 +611,9 @@ function RouteOverlayFrame({
                       data-slot='route-overlay-body'
                       className={cn(
                         'min-h-0 flex-1 overflow-y-auto',
-                        !bare && 'px-6 pt-5',
-                        !bare && (footer != null ? 'pb-5' : 'pb-6'),
+                        // Density rule (components.md "Mật độ"): a drawer's inner margin is 16px, 24px from 64rem wide
+                        // (`--overlay-pad`, styles.css); a dialog keeps 24px.
+                        !bare && 'px-(--overlay-pad) pt-4 pb-4',
                         // The drawer's content lays itself out by the drawer's width, not the screen's (drawer.md item 7):
                         // `@3xl/drawer:` and the like inside.
                         drawer && '@container/drawer',

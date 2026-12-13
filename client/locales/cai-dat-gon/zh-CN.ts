@@ -7,7 +7,7 @@ export const pageTabs = {
   },
   process: {
     title: '审批流程',
-    types: '按单据类型',
+    types: '审批流程',
     delegations: '委托',
     runs: '运行记录',
   },

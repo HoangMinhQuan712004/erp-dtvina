@@ -32,7 +32,7 @@ describe('API keys', () => {
     await waitFor(() => expect(screen.getByText('No keys yet')).toBeVisible());
     // The header action opens the create page, a child route of this list.
     expect(
-      screen.getAllByRole('button', { name: 'New key' })[0],
+      screen.getAllByRole('button', { name: 'Create key' })[0],
     ).toHaveAttribute('href', expect.stringContaining('create'));
     expect(screen.queryByTestId('api-key-row')).toBeNull();
   });

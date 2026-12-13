@@ -107,7 +107,7 @@ it('writes the open module to the address without re-rendering the grid rows', a
         if (call.path === 'erp/permissions/roles') return { data: [SUMMARY] };
         if (call.path === 'erp/permissions/catalog')
           return { data: BIG_CATALOG };
-        if (call.path === 'authorization/permissionSets/options')
+        if (call.path === 'erp/permissions/adminItems')
           return {
             data: {
               sections: [],
@@ -129,20 +129,13 @@ it('writes the open module to the address without re-rendering the grid rows', a
       document.querySelectorAll('[data-matrix-scroll] tbody tr').length,
     ).toBeGreaterThan(rows),
   );
-  // Tổng quan is built hidden beside the grid, after it; let that finish before counting. Reading it is the table of
-  // subsystems (one row each), not a line per module.
-  await waitFor(() =>
-    expect(
-      document.querySelectorAll('[data-matrix-scroll="overview"] tbody tr')
-        .length,
-    ).toBeGreaterThan(1),
-  );
+  // Tổng quan is not built beside the grid (owner 2026-12-13, performance): the grid alone is on screen.
+  expect(document.querySelector('[data-matrix-scroll="overview"]')).toBeNull();
   const settled = swatches.count;
   await new Promise((resolve) => setTimeout(resolve, 100));
   expect(swatches.count).toBe(settled);
 
-  // The open module: only its row (now selected) and the drawer's own swatch draw again, in the grid and in the hidden
-  // Tổng quan.
+  // The open module: only its row (now selected) and the drawer's own swatch draw again, in the grid.
   swatches.count = 0;
   await user.click(screen.getByTitle('Open Payslip'));
   await screen.findByRole('complementary');

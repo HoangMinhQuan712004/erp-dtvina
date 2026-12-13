@@ -334,7 +334,11 @@ describe('the rows and the search catalogue', () => {
       'currencyPrecision',
       'floatPrecision',
     ];
-    expect(rowIds()).toEqual([...declared, ...numbers]);
+    // The page reads in the drawing's order (cai-dat-5-man-v2/01-cong-ty): the country beside the tax code, then the address.
+    const drawn = declared.map((id) =>
+      id === 'address' ? 'country' : id === 'country' ? 'address' : id,
+    );
+    expect(rowIds()).toEqual([...drawn, ...numbers]);
     expect(new Set(tabRows('accountingCompany'))).toEqual(new Set(declared));
     expect(document.querySelectorAll('[data-settings-group]')).toHaveLength(4);
     expect(document.querySelector('[data-slot="group-index"]')).toBeNull();

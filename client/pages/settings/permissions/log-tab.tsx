@@ -2,7 +2,7 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { History } from 'lucide-react';
 import { useCallback, type ReactElement } from 'react';
-import { useLocation, type To } from 'react-router';
+import { type To } from 'react-router';
 
 import { usePeriodPresets } from '#components/data-table';
 import { DateRangeField } from '#components/date-range-panel';
@@ -193,8 +193,11 @@ export function HistoryToolbar({
  * (`settingsPermissionAuditEvent`), over the role and tab in view, its address kept. A reader without the audit's
  * read right gets no link: the lines stay plain text.
  */
-function useEventTo(): ((eventId: string) => To) | undefined {
-  const location = useLocation();
+function useEventTo(
+  params: URLSearchParams,
+): ((eventId: string) => To) | undefined {
+  // The page's own params, not the router's: a role or tab change shows before the address is written (index.tsx).
+  const search = `?${params.toString()}`;
   const canAudit = useCan({
     resource: { type: 'settings', id: 'audit.events' },
     action: 'read',
@@ -202,9 +205,9 @@ function useEventTo(): ((eventId: string) => To) | undefined {
   const to = useCallback(
     (eventId: string): To => ({
       pathname: `log/${encodeURIComponent(eventId)}`,
-      search: location.search,
+      search,
     }),
-    [location.search],
+    [search],
   );
   return canAudit ? to : undefined;
 }
@@ -234,7 +237,7 @@ export function RoleHistory({
   readonly safeGo: Go;
 }): ReactElement {
   const { t } = useTranslation();
-  const eventTo = useEventTo();
+  const eventTo = useEventTo(params);
   return (
     <>
       <HistoryToolbar params={params} safeGo={safeGo} withRole={false} />
@@ -263,7 +266,7 @@ export function GeneralHistory({
   readonly safeGo: Go;
 }): ReactElement {
   const { t } = useTranslation();
-  const eventTo = useEventTo();
+  const eventTo = useEventTo(params);
   return (
     <DetailPane label={t('permissionAdmin.page.log')}>
       <DetailHeader

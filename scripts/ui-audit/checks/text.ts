@@ -117,7 +117,8 @@ export function fontSizes(h: H, _ctx: CheckContext): Finding[] {
   for (const el of h.all2('*')) {
     if (!h.inPage(el) || el instanceof SVGElement) continue;
     if (!h.ownText(el)) continue;
-    if (el.closest('input, textarea, [data-slot=chart], .react-flow')) continue;
+    // The flow editor (`.react-flow`) used to be skipped here, which let its 17px text through (owner 2026-12-13, "to đùng"): it is measured now.
+    if (el.closest('input, textarea, [data-slot=chart]')) continue;
     const size = parseFloat(h.style(el).fontSize);
     if (scale.has(Math.round(size * 10) / 10)) continue;
     // Rule 20 exception: the unread count on the bell is 10px inside its 16px bubble (coordinator 2026-12-06); 10px anywhere else is still reported.

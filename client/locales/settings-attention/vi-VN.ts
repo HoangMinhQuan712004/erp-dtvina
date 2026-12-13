@@ -80,6 +80,8 @@ const settingsAttention = {
     button: 'Gửi lời nhắc',
     view: 'Xem kênh gửi',
   },
+  noUnits: { say: 'Chưa có đơn vị nào', button: 'Thêm đơn vị' },
+  noRoles: { say: 'Chưa có vai trò cho công việc nào', button: 'Tạo vai trò' },
   onlyYou: { say: 'Mới có bạn', button: 'Thêm người' },
 };
 

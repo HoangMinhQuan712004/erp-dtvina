@@ -1,22 +1,20 @@
 import { useAppLocale } from '@nocobase/app-plugin-i18n/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  Languages,
-  LayoutList,
-  Moon,
-  Palette,
-  Sun,
-  SunMoon,
-} from 'lucide-react';
+import { Moon, Sun } from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useId, useState, type ReactElement, type ReactNode } from 'react';
 
-import { IconTile } from '#components/icon-tile';
+import { SegmentedButtons } from '#components/segmented-buttons';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
-import type { Tone } from '#components/tone';
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from '#components/ui/sheet';
 import { cn } from 'cn';
 
 import { useLocaleChange } from '../../layouts/components/use-locale-change.js';
@@ -39,8 +37,16 @@ export default function AppearancePage(): ReactElement {
   const { theme, setTheme } = useTheme();
   const { preset, setPreset } = useThemePreset();
 
+  const { resolvedTheme } = useTheme();
+  const mode = theme ?? 'system';
+  const dark = (mode === 'system' ? resolvedTheme : mode) === 'dark';
+  const modeLabel = t('appearance.' + mode, { defaultValue: mode });
+  const presetLabel = t(
+    themePresets.find((item) => item.id === preset)?.labelKey ?? '',
+    { defaultValue: preset },
+  );
   return (
-    <PageContainer className='max-w-4xl'>
+    <PageContainer>
       <PageHeader
         title={
           <TitleWithScope
@@ -50,59 +56,71 @@ export default function AppearancePage(): ReactElement {
         }
         description={t('personal.me.appearance.lead')}
       />
-      <div className='flex flex-col gap-5'>
-        <LivePreview dense={preset === 'compact'} />
-        <Choices
-          icon={SunMoon}
-          tone='violet'
-          legend={t('appearance.mode', { defaultValue: 'Color mode' })}
-          value={theme ?? 'system'}
-          onChange={setTheme}
-          options={COLOR_MODES.map((mode) => ({
-            value: mode,
-            label: t('appearance.' + mode, {
-              defaultValue: mode[0].toUpperCase() + mode.slice(1),
-            }),
-            preview: <ModePreview mode={mode} />,
-          }))}
-        />
-        <Choices
-          icon={LayoutList}
-          tone='teal'
-          legend={t('appearance.preset', { defaultValue: 'Theme' })}
-          value={preset}
-          onChange={(value) => {
-            const selected = themePresets.find((item) => item.id === value);
-            if (selected) setPreset(selected.id);
-          }}
-          options={themePresets.map((item) => ({
-            value: item.id,
-            label: t(item.labelKey, {
-              defaultValue: item.id.charAt(0).toUpperCase() + item.id.slice(1),
-            }),
-            preview: <DensityPreview dense={item.id === 'compact'} />,
-          }))}
-        />
-        {locales.length > 1 ? (
+      {/* The drawing (ca-nhan-v4, 06-giao-dien): the choices in one list on the left, what they do on the right. */}
+      <div className='grid items-start gap-4 lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)]'>
+        <div className='flex flex-col divide-y rounded-xl border bg-card'>
           <Choices
-            icon={Languages}
-            tone='blue'
-            legend={t('actions.language', { defaultValue: 'Language' })}
-            value={locale}
-            disabled={switching}
-            onChange={handleLocaleChange}
-            options={locales.map((definition) => ({
-              value: definition.locale,
-              label: definition.label,
-              preview: (
-                <span className='grid h-14 place-items-center text-2xl font-semibold text-tone-blue-foreground'>
-                  {codeOf(definition.locale)}
-                </span>
-              ),
+            legend={t('appearance.mode', { defaultValue: 'Color mode' })}
+            value={mode}
+            onChange={setTheme}
+            options={COLOR_MODES.map((item) => ({
+              value: item,
+              label:
+                item === 'system'
+                  ? t('personal.me.appearance.systemShort')
+                  : t('appearance.' + item, {
+                      defaultValue: item[0].toUpperCase() + item.slice(1),
+                    }),
+              preview: <ModePreview mode={item} />,
             }))}
           />
-        ) : null}
-        <SavedTables />
+          <Setting
+            title={t('personal.me.appearance.densityTitle')}
+            hint={t('personal.me.appearance.density', {
+              width: window.innerWidth,
+              compact: rowsFor(window.innerHeight, 32),
+              comfortable: rowsFor(window.innerHeight, 44),
+            })}
+          >
+            <SegmentedButtons
+              ariaLabel={t('personal.me.appearance.densityTitle')}
+              value={preset}
+              onChange={(value) => {
+                const selected = themePresets.find((item) => item.id === value);
+                if (selected) setPreset(selected.id);
+              }}
+              options={themePresets.map((item) => ({
+                value: item.id,
+                label: t(item.labelKey, {
+                  defaultValue:
+                    item.id.charAt(0).toUpperCase() + item.id.slice(1),
+                }),
+              }))}
+            />
+          </Setting>
+          {locales.length > 1 ? (
+            <Setting
+              title={t('actions.language', { defaultValue: 'Language' })}
+            >
+              <SegmentedButtons
+                ariaLabel={t('actions.language', { defaultValue: 'Language' })}
+                value={locale}
+                disabled={switching}
+                onChange={handleLocaleChange}
+                options={locales.map((definition) => ({
+                  value: definition.locale,
+                  label: definition.label,
+                }))}
+              />
+            </Setting>
+          ) : null}
+          <SavedTables />
+        </div>
+        <LivePreview
+          dark={dark}
+          dense={preset === 'compact'}
+          label={`${modeLabel}, ${presetLabel}`}
+        />
       </div>
     </PageContainer>
   );
@@ -113,61 +131,119 @@ function rowsFor(height: number, rowHeight: number): number {
   return Math.max(1, Math.floor((height - 260) / rowHeight));
 }
 
+const SAMPLE = [
+  ['PC-0412', 'Trả tiền điện tháng 11', '12/12/2026', '4.320.000'],
+  ['PC-0411', 'Tạm ứng công tác Đà Nẵng', '12/12/2026', '8.000.000'],
+  ['PC-0410', 'Mua văn phòng phẩm', '11/12/2026', '1.245.000'],
+  ['PC-0409', 'Phí chuyển khoản', '11/12/2026', '22.000'],
+  ['PC-0408', 'Trả lương thời vụ', '10/12/2026', '15.600.000'],
+  ['PC-0407', 'Thuê kho tháng 12', '10/12/2026', '28.000.000'],
+  ['PC-0406', 'Sửa máy in tầng 2', '09/12/2026', '650.000'],
+] as const;
+
 /**
- * A small payment-voucher table in the density that is chosen now, with one sentence about this window: how many rows
- * each density shows. The choice above changes the table at once, so the person sees the result before leaving.
+ * A payment-voucher list drawn in the colour mode and density chosen now: the block takes the `dark` class when the
+ * mode is dark, so the page's own tokens show the other mode inside it (the drawing shows exactly this).
  */
-function LivePreview({ dense }: { readonly dense: boolean }): ReactElement {
+function LivePreview({
+  dark,
+  dense,
+  label,
+}: {
+  readonly dark: boolean;
+  readonly dense: boolean;
+  readonly label: string;
+}): ReactElement {
   const { t } = useTranslation();
-  const [size] = useState(() => ({
-    width: window.innerWidth,
-    height: window.innerHeight,
-  }));
-  const rows = [
-    ['PC-0412', 'Công ty Hoàng Long', '12.400.000'],
-    ['PC-0411', 'Cửa hàng Minh Anh', '3.250.000'],
-    ['PC-0410', 'Điện lực Hà Nội', '8.900.000'],
-    ['PC-0409', 'Vận tải Bắc Nam', '5.600.000'],
-  ];
+  const head = ['no', 'text', 'date', 'amount'] as const;
   return (
-    <section
-      aria-label={t('personal.me.appearance.preview')}
-      className='bg-card flex flex-col gap-3 rounded-lg border p-4'
-    >
-      <SectionTitle>{t('personal.me.appearance.preview')}</SectionTitle>
-      <table
-        data-testid='appearance-preview'
-        className='text-14 w-full border-collapse'
+    <section aria-label={t('personal.me.appearance.previewTitle')}>
+      <div className='mb-2 flex items-baseline justify-between gap-3'>
+        <SectionTitle>{t('personal.me.appearance.previewTitle')}</SectionTitle>
+        <span className='text-12 text-muted-foreground'>
+          {t('personal.me.appearance.previewHint')}
+        </span>
+      </div>
+      <div
+        className={cn(
+          'overflow-hidden rounded-xl border bg-card text-card-foreground',
+          dark && 'dark',
+        )}
       >
-        <tbody>
-          {rows.map((row) => (
-            <tr
-              key={row[0]}
-              className={cn('border-b last:border-b-0', dense ? 'h-8' : 'h-11')}
-            >
-              {row.map((cell, index) => (
-                <td
-                  key={cell}
+        <div className='text-14 flex items-center justify-between gap-3 border-b px-3 py-2.5 font-semibold'>
+          {t('personal.me.appearance.voucher')}
+          <span className='text-12 font-normal text-muted-foreground'>
+            {label}
+          </span>
+        </div>
+        <table
+          data-testid='appearance-preview'
+          className='text-14 w-full border-collapse'
+        >
+          <thead>
+            <tr className='h-8 border-b bg-muted/40 text-left text-muted-foreground'>
+              {head.map((key, index) => (
+                <th
+                  key={key}
+                  scope='col'
                   className={cn(
-                    'border-r px-2 last:border-r-0',
-                    index === 2 && 'text-right tabular-nums',
+                    'border-r px-2.5 font-normal last:border-r-0',
+                    index === 3 && 'text-right',
                   )}
                 >
-                  {cell}
-                </td>
+                  {t(`personal.me.appearance.cols.${key}`)}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className='text-12 text-muted-foreground'>
-        {t('personal.me.appearance.density', {
-          width: size.width,
-          compact: rowsFor(size.height, 32),
-          comfortable: rowsFor(size.height, 44),
-        })}
-      </p>
+          </thead>
+          <tbody>
+            {SAMPLE.map((row) => (
+              <tr
+                key={row[0]}
+                className={cn(
+                  'border-b last:border-b-0',
+                  dense ? 'h-8' : 'h-9',
+                )}
+              >
+                {row.map((cell, index) => (
+                  <td
+                    key={cell}
+                    className={cn(
+                      'border-r px-2.5 last:border-r-0',
+                      index === 0 && 'font-medium text-primary',
+                      index === 3 && 'text-right tabular-nums',
+                    )}
+                  >
+                    {cell}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
+  );
+}
+
+/** One setting of the list: its name (and what it means for this screen) on the left, the control on the right. */
+function Setting({
+  title,
+  hint,
+  children,
+}: {
+  readonly title: string;
+  readonly hint?: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3'>
+      <div className='min-w-0 flex-1 basis-40'>
+        <p className='text-sm font-semibold'>{title}</p>
+        {hint ? <p className='text-12 text-muted-foreground'>{hint}</p> : null}
+      </div>
+      {children}
+    </div>
   );
 }
 
@@ -183,6 +259,7 @@ function SavedTables(): ReactElement | null {
   const toaster = useToaster();
   const saved = useFigure<SavedTable[]>('me/tableSettings');
   const [busy, setBusy] = useState<string>();
+  const [open, setOpen] = useState(false);
   if (!saved.data || saved.data.length === 0) return null;
   const reset = async (tableId: string): Promise<void> => {
     setBusy(tableId);
@@ -203,35 +280,50 @@ function SavedTables(): ReactElement | null {
     }
   };
   return (
-    <section className='bg-card flex flex-col gap-2 rounded-lg border p-4'>
-      <SectionTitle>
+    <section className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3'>
+      <p className='min-w-0 flex-1 basis-40 text-sm font-semibold'>
         {t('personal.me.appearance.tables', { count: saved.data.length })}
-      </SectionTitle>
-      <ul className='divide-y'>
-        {saved.data.map((item) => (
-          <li
-            key={item.tableId}
-            className='flex min-h-11 items-center justify-between gap-3'
-          >
-            <span className='text-14 min-w-0 break-words'>{item.tableId}</span>
-            <Button
-              variant='outline'
-              size='sm'
-              className='pointer-coarse:min-h-11'
-              disabled={busy === item.tableId}
-              onClick={() => void reset(item.tableId)}
-            >
-              {t('personal.me.appearance.reset')}
-            </Button>
-          </li>
-        ))}
-      </ul>
+      </p>
+      <Button
+        variant='outline'
+        className='pointer-coarse:min-h-11'
+        onClick={() => setOpen(true)}
+      >
+        {t('personal.me.appearance.review')}
+      </Button>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent className='gap-0 p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-md'>
+          <SheetHeader className='px-4 pt-4 pb-2'>
+            <SheetTitle>
+              {t('personal.me.appearance.tables', { count: saved.data.length })}
+            </SheetTitle>
+          </SheetHeader>
+          <ul className='min-h-0 flex-1 divide-y overflow-y-auto px-4 pb-4'>
+            {saved.data.map((item) => (
+              <li
+                key={item.tableId}
+                className='flex min-h-8 pointer-coarse:min-h-11 items-center justify-between gap-3'
+              >
+                <span className='text-14 min-w-0 break-words'>
+                  {item.tableId}
+                </span>
+                <Button
+                  variant='outline'
+                  size='sm'
+                  className='pointer-coarse:min-h-11'
+                  disabled={busy === item.tableId}
+                  onClick={() => void reset(item.tableId)}
+                >
+                  {t('personal.me.appearance.reset')}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </SheetContent>
+      </Sheet>
     </section>
   );
 }
-
-const codeOf = (locale: string): string =>
-  locale.startsWith('zh') ? '中' : locale.slice(0, 2).toUpperCase();
 
 /**
  * The mode as a picture: sun on a warm field, moon on a dusk field, both halves for "system". The page's own tokens
@@ -240,12 +332,12 @@ const codeOf = (locale: string): string =>
  */
 function ModePreview({ mode }: { readonly mode: 'light' | 'dark' | 'system' }) {
   const sun = (
-    <span className='grid h-14 flex-1 place-items-center bg-tone-amber-surface text-tone-amber-foreground'>
+    <span className='grid h-10 flex-1 place-items-center bg-tone-amber-surface text-tone-amber-foreground'>
       <Sun aria-hidden className='size-6' />
     </span>
   );
   const moon = (
-    <span className='grid h-14 flex-1 place-items-center bg-tone-violet-surface text-tone-violet-foreground'>
+    <span className='grid h-10 flex-1 place-items-center bg-tone-violet-surface text-tone-violet-foreground'>
       <Moon aria-hidden className='size-6' />
     </span>
   );
@@ -257,29 +349,13 @@ function ModePreview({ mode }: { readonly mode: 'light' | 'dark' | 'system' }) {
   );
 }
 
-/** Rows of a list, tight or loose, so the density can be seen before it is chosen. */
-function DensityPreview({ dense }: { readonly dense: boolean }) {
-  return (
-    <div
-      className={cn('flex h-14 flex-col p-1.5', dense ? 'gap-0.5' : 'gap-1.5')}
-    >
-      {Array.from({ length: dense ? 6 : 4 }, (_, index) => (
-        <span key={index} className='h-1.5 rounded-sm bg-muted-foreground/30' />
-      ))}
-    </div>
-  );
-}
-
 interface Option {
   readonly value: string;
   readonly label: ReactNode;
   readonly preview: ReactNode;
-  readonly icon?: typeof Sun;
 }
 
 interface ChoicesProps {
-  readonly icon: typeof Palette;
-  readonly tone: Tone;
   readonly legend: ReactNode;
   readonly value: string;
   readonly disabled?: boolean;
@@ -287,10 +363,8 @@ interface ChoicesProps {
   readonly options: readonly Option[];
 }
 
-/** One group of picture tiles: a native radio inside each tile, so the keyboard and the screen reader get it free. */
+/** One row of picture tiles: a native radio inside each tile, so the keyboard and the screen reader get it free. */
 function Choices({
-  icon,
-  tone,
   legend,
   value,
   disabled,
@@ -299,24 +373,17 @@ function Choices({
 }: ChoicesProps): ReactElement {
   const groupId = useId();
   return (
-    <fieldset
-      disabled={disabled}
-      className='rounded-lg border bg-card p-4 disabled:opacity-60'
-    >
+    <fieldset disabled={disabled} className='px-4 py-3 disabled:opacity-60'>
       <legend className='sr-only'>{legend}</legend>
-      <div className='mb-3 flex items-center gap-2.5 text-sm font-semibold'>
-        <IconTile icon={icon} tone={tone} size={32} />
-        {legend}
-      </div>
-      <div className='grid grid-cols-3 gap-3 max-sm:gap-2'>
+      <p className='mb-2 text-sm font-semibold'>{legend}</p>
+      <div className='grid grid-cols-3 gap-2'>
         {options.map((option) => {
-          const Icon = option.icon;
           const selected = option.value === value;
           return (
             <label
               key={option.value}
               className={cn(
-                'relative flex min-h-11 cursor-pointer flex-col overflow-hidden rounded-md border bg-background transition-colors hover:bg-hover/60',
+                'relative flex min-h-8 pointer-coarse:min-h-11 cursor-pointer flex-col overflow-hidden rounded-md border bg-background transition-colors hover:bg-hover/60',
                 'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
                 selected && 'border-primary ring-1 ring-primary',
               )}
@@ -330,16 +397,7 @@ function Choices({
                 className='sr-only'
               />
               <div className='border-b bg-muted/40'>{option.preview}</div>
-              <span className='flex items-center gap-1.5 px-2.5 py-2 text-sm font-medium'>
-                {Icon ? (
-                  <Icon
-                    aria-hidden
-                    className={cn(
-                      'size-4',
-                      selected ? 'text-primary' : 'text-muted-foreground',
-                    )}
-                  />
-                ) : null}
+              <span className='px-2.5 py-1.5 text-sm font-medium'>
                 {option.label}
               </span>
             </label>

@@ -8,10 +8,11 @@ import {
   AuthorizationClient,
   authorizationClientToken,
 } from '@nocobase/app-plugin-authorization/client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { useEffect } from 'react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { addFilter, chipTexts } from './filter-chips.js';
-import { Route, Routes } from 'react-router';
+import { Route, Routes, useLocation, useNavigate } from 'react-router';
 import { afterEach, expect, it } from 'vitest';
 
 import PermissionsPage from '../../client/pages/settings/permissions/index.js';
@@ -116,6 +117,17 @@ afterEach(() => {
   served.detail = DETAIL;
 });
 
+/** Shows the router's search and lends its `navigate`, so a test sees what the address holds and presses Back. */
+const probe: { navigate?: ReturnType<typeof useNavigate> } = {};
+function AddressProbe() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    probe.navigate = navigate;
+  }, [navigate]);
+  return <output data-testid='address'>{location.search}</output>;
+}
+
 async function renderPage(
   answer: (call: ApiCall) => unknown = () => ({ data: [] }),
   actions: readonly string[] = ['read', 'update', 'create', 'delete', 'assign'],
@@ -125,9 +137,12 @@ async function renderPage(
 ) {
   const calls: ApiCall[] = [];
   await renderWithApp(
-    <Routes>
-      <Route path='/settings/permissions' element={<PermissionsPage />} />
-    </Routes>,
+    <>
+      <Routes>
+        <Route path='/settings/permissions' element={<PermissionsPage />} />
+      </Routes>
+      <AddressProbe />
+    </>,
     {
       route,
       namespace,
@@ -141,7 +156,7 @@ async function renderPage(
         if (call.path === 'erp/permissions/roles' && call.method === 'GET')
           return { data: roles };
         if (call.path === 'erp/permissions/catalog') return { data: CATALOG };
-        if (call.path === 'authorization/permissionSets/options')
+        if (call.path === 'erp/permissions/adminItems')
           return {
             data: {
               sections: [],
@@ -164,22 +179,11 @@ async function renderPage(
 
 /** The open module's DetailDrawer: a pane beside the tab, or a sheet on a narrow screen. */
 async function openModule(user: ReturnType<typeof userEvent.setup>) {
-  // Reading shows the table of subsystems, whose row opens its modules; editing lists the modules at once.
-  const first = await screen.findByRole('button', {
-    name: /^General$|Order A/u,
-  });
-  if (!/Order A/u.test(first.textContent)) await user.click(first);
+  // Tổng quan is one card per subsystem with a line per module (owner 2026-12-13): the module's line opens its drawer.
   await user.click(await screen.findByRole('button', { name: /Order A/u }));
   return (await screen.findByText('Document of General')).closest(
     '[data-slot="detail-drawer"]',
   ) as HTMLElement;
-}
-
-async function startEditing(user: ReturnType<typeof userEvent.setup>) {
-  const edit = await screen.findByRole('button', { name: 'Edit permissions' });
-  // Editable once the viewer's permissions are known.
-  await waitFor(() => expect(edit).toBeEnabled());
-  await user.click(edit);
 }
 
 it('opens the first role, marks a change in words and saves it with the loaded revision', async () => {
@@ -206,11 +210,15 @@ it('opens the first role, marks a change in words and saves it with the loaded r
   );
   // The description shows in the role list and in the role's header.
   expect((await screen.findAllByText('Creates orders'))[0]).toBeVisible();
-  await startEditing(user);
   const drawer = await openModule(user);
   const edit = within(drawer).getByRole('button', { name: /^Edit/u });
+  // The chips of the drawer press at once, and the bar is not there before the first change.
+  await waitFor(() => expect(edit).toBeEnabled());
   expect(edit).toHaveAttribute('aria-pressed', 'false');
-  expect(screen.getByText('No changes yet')).toBeVisible();
+  expect(screen.queryByText('No changes yet')).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: /^Save(?:Ctrl S|⌘S)?$/u }),
+  ).not.toBeInTheDocument();
   await user.click(edit);
   expect(screen.getByText('1 module changed')).toBeVisible();
   await user.click(
@@ -245,9 +253,10 @@ it('explains a role someone else saved meanwhile and offers a reload', async () 
   await renderPage((call) =>
     call.method === 'PUT' ? conflict() : { data: [] },
   );
-  await startEditing(user);
   const drawer = await openModule(user);
-  await user.click(within(drawer).getByRole('button', { name: /^Delete/u }));
+  const del = within(drawer).getByRole('button', { name: /^Delete/u });
+  await waitFor(() => expect(del).toBeEnabled());
+  await user.click(del);
   await user.click(
     screen.getByRole('button', { name: /^Save(?:Ctrl S|⌘S)?$/u }),
   );
@@ -266,14 +275,13 @@ it('explains a role someone else saved meanwhile and offers a reload', async () 
 it('shows a viewer without the update permission everything read-only', async () => {
   const user = userEvent.setup();
   await renderPage(undefined, ['read']);
-  const edit = await screen.findByRole('button', { name: 'Edit permissions' });
-  expect(edit).toBeDisabled();
-  expect(edit).toHaveAttribute(
-    'title',
-    "You can't edit this role's permissions",
-  );
   const drawer = await openModule(user);
+  // Nothing to press and nothing telling the viewer to edit: the chips are there, off for them.
+  expect(
+    screen.queryByRole('button', { name: 'Edit permissions' }),
+  ).not.toBeInTheDocument();
   expect(within(drawer).getByRole('button', { name: /^View/u })).toBeDisabled();
+  expect(within(drawer).getByRole('button', { name: /^Edit/u })).toBeDisabled();
   expect(
     screen.queryByRole('button', { name: 'New role' }),
   ).not.toBeInTheDocument();
@@ -1216,15 +1224,15 @@ it('marks a role that holds risky actions in the list, and not one that does not
   ).toBeNull();
 });
 
-it('shows a role with nothing granted the hint to make one role per kind of work, and no second "Edit permissions"', async () => {
+it('shows a role with nothing granted the hint to make one role per kind of work, in one line', async () => {
   const user = userEvent.setup();
   served.detail = { ...DETAIL, matrix: { documents: {}, admin: [] } };
   await renderPage();
   const hint = await screen.findByRole('region', { name: 'Suggestion' });
   expect(within(hint).getByText('Only 1 role so far')).toBeVisible();
   expect(
-    screen.getAllByRole('button', { name: 'Edit permissions' }),
-  ).toHaveLength(1);
+    screen.queryByRole('button', { name: 'Edit permissions' }),
+  ).not.toBeInTheDocument();
   await user.click(within(hint).getByRole('button', { name: 'Create role' }));
   await waitFor(() =>
     expect(
@@ -1304,4 +1312,129 @@ it('tells before a delete who loses the role and who is left with only Member', 
   // Only the person with nothing else is named; Binh keeps another role.
   expect(within(box).getByText('An')).toBeVisible();
   expect(within(box).queryByText('Binh')).toBeNull();
+});
+
+it('opens without the plugin options: it reads the administration items from its own route (owner 2026-12-13, performance)', async () => {
+  const calls = await renderPage();
+  await screen.findByRole('button', { name: /Order A/u });
+  const paths = calls.map((call) => call.path);
+  // The plugin's `permissionSets/options` described every collection and took 3.4 s on PostgreSQL.
+  expect(paths).toContain('erp/permissions/adminItems');
+  expect(
+    paths.filter((path) => path.startsWith('authorization/permissionSets/')),
+  ).toEqual([]);
+});
+
+it('switches the role at once, writes the address 250 ms later, keeps the detail mounted, and Back and Forward follow the router (owner 2026-12-13, performance)', async () => {
+  const user = userEvent.setup();
+  await renderPage(
+    (call) =>
+      call.path === 'erp/permissions/roles/idle'
+        ? { data: { ...DETAIL, key: 'idle', title: 'Idle' } }
+        : { data: [] },
+    undefined,
+    [SUMMARY, { ...SUMMARY, key: 'idle', title: 'Idle' }],
+    [],
+    '/settings/permissions?role=sales',
+  );
+  const nav = () =>
+    within(
+      screen.getByRole('navigation', {
+        name: enUS.permissionAdmin.role.listLabel,
+      }),
+    );
+  const address = () => screen.getByTestId('address').textContent;
+  const head = await screen.findByRole('heading', { name: 'Sales' });
+  const pane = head.closest('[data-detail-pane]');
+  expect(pane).not.toBeNull();
+
+  await user.click(await nav().findByRole('button', { name: /Idle/u }));
+  // The page shows the new role in the same frame; the address still holds the old one.
+  expect(nav().getByRole('button', { name: /Idle/u })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  expect(address()).toBe('?role=sales');
+  await waitFor(() => expect(address()).toBe('?role=idle'));
+  // The detail pane is the same element: the role did not unmount the whole detail.
+  expect(
+    (await screen.findByRole('heading', { name: 'Idle' })).closest(
+      '[data-detail-pane]',
+    ),
+  ).toBe(pane);
+
+  // Back and Forward are the router's own, and an unwritten change does not come back after them.
+  await act(async () => void probe.navigate?.(-1));
+  await waitFor(() => expect(address()).toBe('?role=sales'));
+  expect(nav().getByRole('button', { name: /Sales/u })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await act(async () => void probe.navigate?.(1));
+  await waitFor(() => expect(address()).toBe('?role=idle'));
+
+  // Two quick picks make one write: the last one.
+  await user.click(nav().getByRole('button', { name: /Sales/u }));
+  await user.click(nav().getByRole('button', { name: /Idle/u }));
+  await waitFor(() => expect(address()).toBe('?role=idle'));
+  await new Promise((resolve) => setTimeout(resolve, 400));
+  expect(address()).toBe('?role=idle');
+});
+
+it('asks before leaving a role with unsaved changes and keeps the draft when the person stays (owner 2026-12-13, performance)', async () => {
+  const user = userEvent.setup();
+  await renderPage(
+    (call) =>
+      call.path === 'erp/permissions/roles/idle'
+        ? { data: { ...DETAIL, key: 'idle', title: 'Idle' } }
+        : { data: [] },
+    undefined,
+    [SUMMARY, { ...SUMMARY, key: 'idle', title: 'Idle' }],
+    [],
+    '/settings/permissions?role=sales',
+  );
+  const drawer = await openModule(user);
+  const edit = within(drawer).getByRole('button', { name: /^Edit/u });
+  await waitFor(() => expect(edit).toBeEnabled());
+  await user.click(edit);
+  expect(screen.getByText('1 module changed')).toBeVisible();
+  const nav = within(
+    screen.getByRole('navigation', {
+      name: enUS.permissionAdmin.role.listLabel,
+    }),
+  );
+  await user.click(nav.getByRole('button', { name: /Idle/u }));
+  // The guard asks at once, and nothing moved: the address, the role and the draft stay.
+  const dialog = await screen.findByRole('alertdialog');
+  expect(screen.getByTestId('address').textContent).toContain('role=sales');
+  expect(
+    nav.getByRole('button', { name: /Sales/u, hidden: true }),
+  ).toHaveAttribute('aria-current', 'page');
+  await user.click(
+    within(dialog).getByRole('button', { name: /^(Keep|Stay|Cancel)/u }),
+  );
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(screen.getByText('1 module changed')).toBeVisible();
+  expect(screen.getByTestId('address').textContent).toContain('role=sales');
+});
+
+it('leaves the history when the Permissions tab is picked again: one tab body at a time', async () => {
+  const user = userEvent.setup();
+  await renderPage(
+    (call) =>
+      call.path === 'erp/permissions/log'
+        ? { data: [], meta: { nextCursor: null } }
+        : { data: [] },
+    undefined,
+    undefined,
+    [],
+    '/settings/permissions?role=sales&sub=log',
+  );
+  const history = () => screen.queryByText(/Time range/u);
+  await user.click(await screen.findByRole('tab', { name: /^Permissions/u }));
+  await waitFor(() =>
+    expect(screen.getByTestId('address').textContent).not.toContain('sub=log'),
+  );
+  await screen.findByRole('button', { name: /^Grid$/u });
+  expect(history()).toBeNull();
 });

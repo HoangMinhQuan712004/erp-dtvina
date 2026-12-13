@@ -28,6 +28,8 @@ export type Screen = {
   full: boolean;
   /** Also run in the dark theme at 1440 and 390. */
   dark: boolean;
+  /** Opened with no session (the sign-in page, which sends a signed-in person away). */
+  signedOut?: boolean;
   created?: string;
 };
 
@@ -239,6 +241,13 @@ export async function buildScreens(
     { path: '/settings/notifications/history', title: 'Lịch sử thông báo' },
     { path: '/settings/process/delegations', title: 'Uỷ quyền duyệt' },
     { path: '/settings/process/runs', title: 'Lịch sử chạy duyệt' },
+    // Density rule (mat-do): the flow editor frame has its own text and controls; flow-shots.mjs opens it the same way.
+    {
+      path: '/settings/process/definitions/purchaseInvoice',
+      title: 'Khung sửa luồng duyệt',
+    },
+    { path: '/me/profile', title: 'Cá nhân, Hồ sơ' },
+    { path: '/me/agent', title: 'Cá nhân, Agent' },
     { path: '/settings/print/tags', title: 'Thẻ dữ liệu in' },
     { path: '/settings/print/log', title: 'Nhật ký in' },
     // Added by hand (2026-12-12): `discover.mjs` run against the dev server did not reach these (its walk follows the menu
@@ -252,6 +261,9 @@ export async function buildScreens(
     { path: '/settings/runtimes', title: 'AI, Nơi chạy' },
     { path: '/settings/skills', title: 'AI, Skill' },
     { path: '/settings/usage', title: 'AI, Mức sử dụng' },
+    // Round 3 (vong-3): Trang chủ is the first page of every signed-in person; the sign-in page is measured with no session.
+    { path: '/', title: 'Trang chủ' },
+    { path: '/login', title: 'Đăng nhập', signedOut: true },
   ]) {
     if (
       !screens.some(
@@ -259,13 +271,14 @@ export async function buildScreens(
       )
     ) {
       screens.push({
-        id: `list:${slug(extra.path)}`,
+        id: `list:${slug(extra.path) || 'home'}`,
         title: extra.title,
         group: 'other',
         kind: 'list',
         path: extra.path,
         full: true,
         dark: false,
+        ...('signedOut' in extra && extra.signedOut ? { signedOut: true } : {}),
       });
     }
   }

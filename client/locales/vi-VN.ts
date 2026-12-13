@@ -1,5 +1,6 @@
 import permissionAdmin from './permission-admin/vi-VN.js';
 import permissionMatrix from './permission-matrix/vi-VN.js';
+import luongDuyet from './luong-duyet/vi-VN.js';
 import orgChart from './org-chart/vi-VN.js';
 import homeSetupWords from './home-setup/vi-VN.js';
 import homeDashboardWords from './home-daily/vi-VN.js';
@@ -100,14 +101,15 @@ const viVN: AppResource = {
     returningHello: 'Mừng bạn quay lại',
     notYou: 'Không phải bạn?',
     otherAccount: 'Tài khoản khác',
-    capsLock: 'Khoá chữ hoa đang bật',
+    capsLock: 'Caps Lock đang bật',
     submit: 'Đăng nhập',
     submitReturning: 'Vào làm việc',
     submitting: 'Đang vào',
+    remember: 'Giữ đăng nhập 30 ngày',
     or: 'hoặc',
     google: 'Đăng nhập bằng Google',
     forgotUsername: 'Quên tên đăng nhập? Hỏi quản trị công ty bạn.',
-    identifierHint: 'ví dụ thong.le hoặc thong@congty.vn',
+    identifierHint: 'vd. thong.le hoặc thong@congty.vn',
     passwordHint: 'Mật khẩu của bạn',
     language: 'Ngôn ngữ',
     blockedTitle: 'Thử quá nhiều lần',
@@ -117,6 +119,8 @@ const viVN: AppResource = {
       'Mạng của bạn đã thử đăng nhập quá nhiều lần. Hãy chờ vài phút rồi thử lại.',
     blockedLeft: 'còn lại',
     retry: 'Thử lại',
+    blockedReset: 'Đặt lại mật khẩu qua email',
+    blockedAsk: 'Cần vào ngay? Hỏi quản trị công ty bạn giúp.',
     enteringTitle: 'Chào {{name}}',
     enteringTitleAnonymous: 'Đã đăng nhập',
     enteringSub: 'Đang mở bàn làm việc của bạn',
@@ -573,6 +577,7 @@ const viVN: AppResource = {
         resetPassword: 'Đặt lại mật khẩu',
         unlock: 'Mở khoá tài khoản bị chặn',
         sendResetLink: 'Gửi liên kết đặt mật khẩu',
+        profileUpdate: 'Tự sửa hồ sơ',
         revokeSessions: 'Thu hồi phiên đăng nhập',
       },
       asset: { restore: 'Khôi phục tài sản', scrap: 'Loại bỏ tài sản' },
@@ -2595,6 +2600,8 @@ const viVN: AppResource = {
       // Phase 9: the approval gate.
       APPROVERS_NOT_FOUND:
         'Không tìm được người duyệt cho một cấp của chứng từ. Nhờ quản trị kiểm tra luồng duyệt.',
+      APPROVAL_REFUSED:
+        'Luồng duyệt không cho gửi chứng từ này. Xem lời nhắn của quản trị, sửa chứng từ rồi gửi lại.',
       APPROVAL_DECIDED: 'Đã có người quyết định nên không rút lại được nữa.',
       NOT_SUBMITTER: 'Chỉ người gửi duyệt mới rút lại được.',
       DOC_TYPE_NOT_FOUND: 'Không có loại chứng từ này.',
@@ -2631,6 +2638,7 @@ const viVN: AppResource = {
   },
   permissionAdmin,
   permissionMatrix,
+  luongDuyet,
   orgChart,
   // System settings › Thông báo (docs/design/notification-settings.md).
   notificationSettings,
@@ -5674,7 +5682,7 @@ const viVN: AppResource = {
       infrastructure: 'Hạ tầng',
     },
     search: {
-      label: 'Tìm thiết lập',
+      label: 'Tìm thiết lập, ví dụ “mã số thuế”, “đầu thư”, “khoá tài khoản”',
       clear: 'Xoá nội dung tìm',
       results: 'Kết quả tìm',
       none: 'Không tìm thấy thiết lập nào khớp “{{query}}”.',
@@ -5868,6 +5876,17 @@ const viVN: AppResource = {
   },
   recordKind: { user: 'Người dùng', role: 'Vai trò', unit: 'Đơn vị' },
   userAdmin: {
+    addPerson: {
+      title: 'Thêm người',
+      invite: {
+        title: 'Gửi lời mời qua email',
+        hint: 'Họ tự đặt mật khẩu. Lời mời hết hạn sau 7 ngày.',
+      },
+      create: {
+        title: 'Tạo tài khoản ngay',
+        hint: 'Bạn đặt mật khẩu và đưa cho họ.',
+      },
+    },
     // Invitations on the Users page (2026-11-21).
     invite: {
       eyebrow: 'Lời mời',

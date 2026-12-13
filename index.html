@@ -27,11 +27,12 @@
         align-items: center;
         justify-content: center;
         /* Neutral grey, a literal copy of the default theme's --muted (client/theme/themes/default.css), which is the
-           sign-in page's ground; this renders before the tokens load. It carries no brand colour on purpose: the
-           colour is the customer's and is not known yet (owner, 2026-12-13). Light in every colour scheme, so it
+           sign-in page's ground (round 3: the main colour at 4 % over white, as client/pages/auth/login-page.css); this renders before the tokens load. The Superb mark keeps its own purple (owner,
+           2026-12-13: "logo cũ của tôi đâu phải như thế"); a customer's logo replaces it once cached. Light in every colour scheme, so it
            never flashes against the sign-in page (.agents/rules/shell.md#sign-in-brand-panel). */
-        background: #f1f5f9;
-        color: #64748b;
+        background: color-mix(in srgb, var(--primary, #1d4ed8) 4%, #ffffff);
+        /* The orbit and the bar take the company colour once the brand cache has set --primary, the default blue before. */
+        color: var(--primary, #1d4ed8);
         flex-direction: column;
         gap: 0.75rem;
         font:
@@ -40,8 +41,29 @@
       }
 
       .app-bootstrap-loading [data-slot='loading-indicator'] {
-        width: 3rem;
-        height: 3rem;
+        width: 4.5rem;
+        height: 4.5rem;
+      }
+      /* Round 3 (the approved sketch of the loading screen): the company name and the product name under the mark, from the
+         brand cache; hidden until the cache has a name. Sizes on the app's scale: 16 and 13. */
+      .app-bootstrap-name {
+        display: none;
+        margin: 0;
+        text-align: center;
+        line-height: 1.4;
+      }
+      .app-bootstrap-name strong {
+        display: block;
+        font-size: 1rem;
+        font-weight: 650;
+        color: #18181b;
+      }
+      .app-bootstrap-name span {
+        font-size: 0.8125rem;
+        color: #52525b;
+      }
+      .app-bootstrap-loading.has-name .app-bootstrap-name {
+        display: block;
       }
       .app-bootstrap-loading .nocobase-loading-orbit {
         transform-origin: 32px 32px;
@@ -69,7 +91,7 @@
         inset: 0;
         width: 40%;
         border-radius: 999px;
-        background: #64748b;
+        background: var(--primary, #1d4ed8);
         animation: app-bootstrap-slide 1.3s ease-in-out infinite;
       }
       /* Application change (owner, 2026-12-13; .agents/rules/shell.md, "Customer logo"): the customer's logo on the loading
@@ -81,8 +103,8 @@
       .app-bootstrap-logo {
         display: none;
         box-sizing: border-box;
-        width: 3rem;
-        height: 3rem;
+        width: 4.5rem;
+        height: 4.5rem;
         align-items: center;
         justify-content: center;
         overflow: hidden;
@@ -208,8 +230,8 @@
           <!-- The Superb mark, the same drawing as client/components/brand-bolt-geometry.ts (36 units in a 64 box). -->
           <defs>
             <linearGradient id="app-bootstrap-mark" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="#64748b" />
-              <stop offset="1" stop-color="#475569" />
+              <stop offset="0" stop-color="#8a35db" />
+              <stop offset="1" stop-color="#5b45db" />
             </linearGradient>
           </defs>
           <g transform="translate(14 14) scale(.04472)">
@@ -225,6 +247,9 @@
             />
           </g>
         </svg>
+        <p class="app-bootstrap-name" aria-hidden="true">
+          <strong data-slot="bootstrap-company"></strong><span>Superb ERP</span>
+        </p>
         <div class="app-bootstrap-bar" aria-hidden="true"></div>
       </div>
       <script>
@@ -233,6 +258,17 @@
             var cached = JSON.parse(
               localStorage.getItem('erp2.brand.v1') || 'null',
             );
+            var screen = document.querySelector('.app-bootstrap-loading');
+            if (
+              cached &&
+              typeof cached.companyName === 'string' &&
+              cached.companyName
+            ) {
+              screen.querySelector(
+                '[data-slot="bootstrap-company"]',
+              ).textContent = cached.companyName;
+              screen.className += ' has-name';
+            }
             var logo = cached && cached.hasLogo && cached.logo;
             if (
               typeof logo !== 'string' ||
@@ -240,7 +276,6 @@
               logo.charAt(1) === '/'
             )
               return;
-            var screen = document.querySelector('.app-bootstrap-loading');
             var tile = screen.querySelector('[data-slot="bootstrap-logo"]');
             var image = tile.querySelector('img');
             if (cached.wide) tile.setAttribute('data-wide', '');

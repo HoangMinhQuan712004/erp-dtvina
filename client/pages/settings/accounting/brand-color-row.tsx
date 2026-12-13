@@ -211,7 +211,7 @@ export function BrandColorRow({
               <span className='text-12 text-muted-foreground'>
                 {t('accounting.company.brandPreview')}
               </span>
-              <span className='inline-flex h-9 items-center rounded-md bg-primary px-4 text-13 font-medium text-primary-foreground hover:bg-primary-hover'>
+              <span className='inline-flex h-8 items-center rounded-md bg-primary px-4 text-13 font-medium text-primary-foreground hover:bg-primary-hover'>
                 {t('accounting.company.brandButton')}
               </span>
               <span className='inline-flex h-6 items-center rounded-full bg-primary-soft px-2.5 text-12 font-medium text-primary'>

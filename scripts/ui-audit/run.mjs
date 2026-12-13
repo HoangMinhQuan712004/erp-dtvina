@@ -294,6 +294,20 @@ async function main() {
           ignoreHTTPSErrors: true,
         });
         await context.addCookies(api.cookies());
+        // A screen with `signedOut` (the sign-in page) is opened in a context with no session, made when the first such screen comes.
+        let anonContext = null;
+        const contextFor = async (screen) => {
+          if (!screen.signedOut) return context;
+          anonContext ??= await browser.newContext({
+            viewport: { width: passWidths[0], height: heightOf(passWidths[0]) },
+            hasTouch: pass.touch,
+            isMobile: false,
+            colorScheme: pass.theme,
+            deviceScaleFactor: 1,
+            ignoreHTTPSErrors: true,
+          });
+          return anonContext;
+        };
         // A drag of the drawer's edge can land on a column's resize handle, and the table then keeps that width for this account
         // (`PUT /api/me/tableSettings/:id`), which spoils every later measure. Every id saved in this pass is cleared at its end.
         const savedTables = new Set();
@@ -313,6 +327,16 @@ async function main() {
             void error;
           }
         }, pass.theme);
+        // AUDIT_EXTRA_CSS: CSS added to every page before measuring. The density "before" figures were taken this way
+        // (`:root:root { --text-base: 1.0625rem }` puts back the old 17px body text) on the already changed app.
+        if (process.env.AUDIT_EXTRA_CSS)
+          await context.addInitScript((css) => {
+            document.addEventListener('DOMContentLoaded', () => {
+              const el = document.createElement('style');
+              el.textContent = css;
+              document.head.appendChild(el);
+            });
+          }, process.env.AUDIT_EXTRA_CSS);
         let timedOut = false;
         for (const screen of screens) {
           if (Date.now() - startedAt > budgetMs) {
@@ -344,7 +368,7 @@ async function main() {
             continue;
           }
           // A screen that does not share the common frame runs at every width; the shared frames only at the two that matter.
-          if (pass.mainTabOnly && !screen.dark) continue;
+          if (pass.mainTabOnly && !screen.dark && process.env.AUDIT_ALL_DARK !== '1') continue;
           const widths = screen.full
             ? passWidths
             : passWidths.filter((w) => pass.wide.includes(w));
@@ -381,7 +405,7 @@ async function main() {
               attemptNo += 1;
               await waitHealthy();
               const t0 = Date.now();
-              const page = await context.newPage();
+              const page = await (await contextFor(screen)).newPage();
               page.on('dialog', (d) => d.accept().catch(() => undefined));
               const consoleErrors = [];
               const badResponses = [];
@@ -428,7 +452,7 @@ async function main() {
                   .waitForLoadState('networkidle', { timeout: 9000 })
                   .catch(() => undefined);
                 await settle(page);
-                if (/\/login/.test(page.url()))
+                if (!screen.signedOut && /\/login/.test(page.url()))
                   throw new Error('bị đưa về trang đăng nhập');
                 const opened = await openScreen(page, screen, mode);
                 if (!opened.ok) {
@@ -749,6 +773,7 @@ async function main() {
         }
         for (const id of savedTables)
           await api.json(`/me/tableSettings/${id}`, { method: 'DELETE' });
+        await anonContext?.close();
         await context.close();
         if (timedOut) {
           console.log(

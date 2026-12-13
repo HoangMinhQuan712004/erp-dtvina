@@ -1,6 +1,6 @@
 import { useApiClient, useSubmission } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { Building2Icon, CircleAlert } from 'lucide-react';
+import { ArrowRight, Building2Icon, CircleAlert } from 'lucide-react';
 import { useRef, useState, type FormEvent, type ReactElement } from 'react';
 
 import { DatePicker } from '#components/date-picker';
@@ -15,8 +15,16 @@ import { cn } from 'cn';
 import { SETUP_PATH, type SetupStatus } from './use-setup.js';
 
 const CHARTS = [
-  { value: 'vn_tt99_2025', label: 'homeSetup.form.tt99' },
-  { value: 'vn_tt133_2016', label: 'homeSetup.form.tt133' },
+  {
+    value: 'vn_tt99_2025',
+    title: 'homeSetup.form.tt99Title',
+    sub: 'homeSetup.form.tt99Sub',
+  },
+  {
+    value: 'vn_tt133_2016',
+    title: 'homeSetup.form.tt133Title',
+    sub: 'homeSetup.form.tt133Sub',
+  },
 ] as const;
 /** Circular 99/2025 applies to fiscal years starting on or after this day (the server checks the same). */
 const TT99_FIRST_DAY = '2026-01-01';
@@ -50,7 +58,8 @@ export function SetupForm({
   const formRef = useRef<HTMLFormElement>(null);
   const [companyName, setCompanyName] = useState(status.company.name);
   const [taxId, setTaxId] = useState(status.company.taxId ?? '');
-  const [pickedChart, setPickedChart] = useState('');
+  // The sketch opens with Circular 99 chosen (the current regime; the server checks the start day against it).
+  const [pickedChart, setPickedChart] = useState('vn_tt99_2025');
   const [pickedStart, setPickedStart] = useState(
     () => `${new Date().getFullYear()}-01-01`,
   );
@@ -158,7 +167,7 @@ export function SetupForm({
       )}
       <h1
         id='home-setup-title'
-        className='font-heading text-xl font-semibold tracking-tight'
+        className='font-heading text-[1.75rem] font-bold tracking-tight'
       >
         {t('homeSetup.form.title')}
       </h1>
@@ -184,7 +193,6 @@ export function SetupForm({
             disabled={busy}
             autoComplete='organization'
             aria-invalid={Boolean(problems.companyName)}
-            className='pointer-coarse:h-11'
             onChange={(event) => {
               setCompanyName(event.target.value);
               setProblems((held) => ({ ...held, companyName: undefined }));
@@ -198,7 +206,7 @@ export function SetupForm({
             maxLength={32}
             disabled={busy}
             inputMode='numeric'
-            className='pointer-coarse:h-11'
+            placeholder={t('homeSetup.form.taxIdHint')}
             onChange={(event) => setTaxId(event.target.value)}
           />
         </FormField>
@@ -222,6 +230,7 @@ export function SetupForm({
             <RadioGroup
               id='setup-chart'
               aria-label={t('homeSetup.form.chart')}
+              className='grid gap-3 sm:grid-cols-2'
               value={chart}
               disabled={busy || status.chart.loaded}
               onValueChange={(value) => {
@@ -237,7 +246,7 @@ export function SetupForm({
                 <label
                   key={option.value}
                   className={cn(
-                    'flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border px-3 py-2 text-sm transition-colors hover:bg-hover has-data-checked:border-primary has-data-checked:bg-primary/5',
+                    'flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-border px-3 py-2.5 text-[0.8125rem] transition-colors hover:bg-hover has-data-checked:border-primary has-data-checked:bg-primary/5',
                     (busy || status.chart.loaded) &&
                       'cursor-default hover:bg-transparent',
                   )}
@@ -246,7 +255,14 @@ export function SetupForm({
                     value={option.value}
                     aria-invalid={Boolean(problems.chart)}
                   />
-                  <span className='min-w-0'>{t(option.label)}</span>
+                  <span className='grid min-w-0'>
+                    <b className='font-semibold whitespace-nowrap'>
+                      {t(option.title)}
+                    </b>
+                    <span className='text-muted-foreground'>
+                      {t(option.sub)}
+                    </span>
+                  </span>
                 </label>
               ))}
             </RadioGroup>
@@ -269,7 +285,7 @@ export function SetupForm({
             value={start}
             clearable={false}
             disabled={busy || Boolean(status.fiscalYear)}
-            className='w-full sm:w-52'
+            className='w-full'
             onChange={(value) => {
               setPickedStart(value);
               setProblems((held) => ({ ...held, fiscalYearStart: undefined }));
@@ -287,9 +303,10 @@ export function SetupForm({
             type='submit'
             busy={busy}
             pendingLabel={t('homeSetup.form.working')}
-            className='w-full sm:w-auto pointer-coarse:h-11'
+            className='w-full'
           >
             {t('homeSetup.form.submit')}
+            <ArrowRight aria-hidden />
           </PendingButton>
         </div>
       </form>

@@ -143,7 +143,7 @@ export function BlockError({
         <CloudOffIcon />
       </span>
       <div className='min-w-0 flex-1 basis-60'>
-        <p className='font-semibold'>{title}</p>
+        <p className='text-[0.9375rem] font-semibold'>{title}</p>
         <p className='text-sm text-muted-foreground'>
           {time
             ? t('homeDashboard.error.at', { time })
@@ -153,7 +153,7 @@ export function BlockError({
       </div>
       <Button
         variant='outline'
-        className='pointer-coarse:min-h-11 max-sm:w-full'
+        className='border-border text-foreground pointer-coarse:min-h-11 max-sm:w-full'
         onClick={onRetry}
       >
         <RotateCwIcon aria-hidden />

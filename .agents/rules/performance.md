@@ -52,6 +52,32 @@ Rules and history: [architecture.md](architecture.md) sections 7, 8, 12 and 14,
     `scripts/perf/measure-api.mjs` (about 55 endpoints), `measure-writes.mjs` (create, save, submit, cancel, delete),
     `log-stats.mjs`, `cpu-profile-top.mjs`; network rounds of a page at added RTT: `measure-waterfall.mjs`; first print:
     `measure-first-print.mjs`.
+12. **An API that is slow only when calls are a second apart is a cost paid before the route runs.** Calls back to back take
+    10 to 40 ms and calls 0.7 s apart 250 to 400 ms: a once-a-second job in a middleware (here `syncDimensionFields`,
+    `server/routes/dimension-sync.ts`, mounted on every `/api` request, trusted for `SYNC_TTL_MS` = 1 s) pays on every second
+    request, on every route, and blocks the event loop for everyone. Measuring one route in a loop hides it; space the calls.
+    Fixed 2026-12-13: a request now reads one row, `dimensions` of `erp_cache_stamps` (1 ms), and syncs only when it moved.
+    A job that must notice another process's change follows the same shape (a stamp the writer raises at COMMIT, one read per
+    request), never a timer on the request path.
+13. **`connection.collections.get()` copies the whole Collection resolution (`structuredClone`, about 1 ms a table).** Never
+    call it inside a loop that multiplies (dimensions × tables was 300 reads a second, 300 ms); read once per table and reuse.
+14. **Find a server-side stall by measurement, in this order** (2026-12-13, how item 12 was found):
+    1. A temporary PostgreSQL with the staging dump on its own port, started with `-c log_statement=all` and
+       `-c log_line_prefix='%m '`, and the BUILD (`pnpm build`, then `node server/standalone.js`) with `APP_SERVER_PORT`,
+       `DB_DIALECT=postgres`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME` and `DB_PASSWORD`. Copy `config.yml` into
+       `dist/` with `app.publicOrigin` set to the test origin, and copy the password hash of a known account into the
+       admin's `account` row.
+    2. One call every 1.5 s (`scripts/perf/measure-flow-open.mjs` for a page, `scripts/perf/measure-spaced.mjs` for APIs).
+       The PostgreSQL log shows what the request ran; a gap with no statement before the first one is Node time, not SQL.
+    3. Start the server with `node --cpu-prof --cpu-prof-dir=<dir> server/standalone.js`, stop it with SIGINT and read the
+       last seconds of the profile: self time by function, then inclusive time. `structuredClone` under `getResolution`
+       named the cause.
+    4. Name the caller with a preload (`node --import hook.mjs`) that wraps the suspect method and prints calls and time
+       per argument and per synchronous stack (async stacks are cut at the first `await`).
+    5. Two processes: start two builds on one database with distinct `SNOWFLAKE_WORKER_ID` and run
+       `scripts/perf/measure-dimension-propagation.mjs`.
+
+    Stop the servers and remove the container afterwards.
 
 ## Browser
 
@@ -262,3 +288,57 @@ on hot paths", [perf-client.md](../../docs/design/perf-client.md) sections 9 to 
 - [ ] Measured on the build at CPU x1 and x4: every main interaction under 100 ms, numbers written in the module's
       perf doc section.
 - [ ] Heavy runs under `flock /tmp/erp2-heavy.lock`, one at a time.
+
+16. **Quyền tab of a role (2026-12-13, owner: "hiệu năng cực tệ, mục tiêu ≤100 ms")**: measured on a production client build
+    (`vite build --config tests/fixtures/permission-matrix.vite.mts`, `vite preview` on 5193, backend on 13100), CPU x1, 1440, median of 5
+    (`storage/ui-workflow/vong-3/vai-tro-sua-thang/hieu-nang.mjs`, table in `hieu-nang.md`). Cells, chips, undo and search are 18 to 50 ms.
+    Over the budget: opening the tab (about 110 to first paint), the chip "Tất cả" (83 to 116), opening the drawer (66 to 76, near the line).
+    A CPU profile of the chip "Tất cả" shows script at about 88 ms and the rest native style, layout and paint of 113 module lines.
+    **Done:** the Overview's list of lines goes through `useDeferredValue` (a chip that brings in 113 lines draws first, first paint
+    110 to 76 ms); the matrix model is built once and shared by the page and the tab (`use-model.ts`, it was built twice on each open).
+    Guard: `tests/client/permission-matrix.test.tsx` ("keeps a Tổng quan line small": at most 13 elements in a line). Round 2 table in
+    `storage/ui-workflow/vong-3/vai-tro-sua-thang/hieu-nang.md`. `roleUsage` costs 130 to 160 ms on the dev database; it only feeds the hint.
+    **Tried and taken back:** `content-visibility: auto` with `contain-intrinsic-size` on the Tổng quan cards: no change in the figures.
+    **Open:** virtualize or window the lines of the cards. Measure with `hieu-nang.mjs` (its probe counts DOM mutations, so a click that
+    touches nothing reports "KHÔNG ĐỔI GÌ" instead of a fast time; an earlier version of it reported 8 to 13 ms for clicks that did nothing).
+    A build that stops the machine: `vite build` needs `NODE_OPTIONS=--max-old-space-size=3072` and ends with an out-of-memory abort after
+    "✓ built", which leaves a complete `dist`.
+
+17. **Opening the Vai trò page on PostgreSQL (2026-12-13, owner: the page waited about 2 s on staging)**: measured on staging with GET only,
+    6.4 s on a cold cache and 1.9 to 4.7 s after; one call, `GET /api/authorization/permissionSets/options`, took 3.4 to 3.8 s and
+    sent 495 KB, and the other calls of the page 15 to 180 ms. **The development database (SQLite) never showed it, so a page is
+    measured on PostgreSQL too** (item 3 of the Database section above; a disposable `postgres:17-alpine` on a free port, removed
+    afterwards; the harness builds the schema, which is what this cost follows, so staging data is not needed for it).
+    **Cause, from a CPU profile of the call (a `node:inspector` Profiler around it):** 3.4 s of 4.4 s is `structuredClone`. The plugin's
+    `authorizationOptions()` calls `compositeResources.list()`, which copies every composite resource deeply, once per item and again
+    per action, hundreds of times; the `database.describe()` of the 81 collections was the small remainder, not the cause. The call is
+    CPU on the event loop, so every other request of the page waited behind it. **Fix:** `server/routes/permissions.ts` hands the
+    plugin a host that answers `compositeResources.list()` from one copy (`quickHost`) and, for the Vai trò page, an empty collection
+    list; the answer is built once per process (it changes only with a deployment). The page reads `GET /api/erp/permissions/adminItems`
+    (`useAdminItems`), the API key page reads `GET /api/erp/permissions/grantableOptions` (`catalogPath` of the plugin's
+    `KeyPermissionEditor`). On PostgreSQL: plugin route 4.2 s, `adminItems` 109 ms first and 19 ms after, `grantableOptions` 132 ms first
+    and 26 ms after; every other call of the page 10 to 17 ms.
+    **Rules:** the Vai trò page and the API key page never call `permissionSets/options` or `permissionSets/grantableOptions`
+    (`apiKeys/:id/catalog` of the API key detail is the plugin's own route and was not measured). Profile a slow server call before
+    blaming the database: `structuredClone` or JSON work on the event loop looks like a slow query from the browser.
+    Guards: `tests/server/permission-options-performance.test.ts` (on PostgreSQL: `NOCOBASE_TEST_DB_DIALECT=postgres POSTGRES_HOST=127.0.0.1
+POSTGRES_PORT=<port> POSTGRES_USER=nocobase POSTGRES_PASSWORD=nocobase POSTGRES_DATABASE=nocobase_collection_builder PERF_OUT=<file>`;
+    every call of the page under 100 ms, no collection in `adminItems`), `tests/server/permissions.test.ts` (the two routes and their
+    sessions), `tests/client/permissions-page.test.tsx` (the page asks for `adminItems`).
+18. **Long lists and tables build only what is near the scroll window (2026-12-13, Vai trò page)**: a list of over a hundred rows
+    (the module list of "Theo module", the lines of Tổng quan) is cut with `#components/near-viewport` (`NearViewport` plus `chunksOf`): the
+    first chunk builds at once, the others when they come within 600px of the scroller (the root is the nearest scrolling ancestor, not the page), and
+    a built chunk stays built. The grid of Lưới windows its rows by index in the model (`data-row`, spacer rows above and below), and its arrow keys
+    move by row and column index: a target row that is not built is scrolled to (`flushSync`) and then focused, never found through `data-cell` in the DOM.
+    A chip or a toggle that only filters keeps its own `pending` state and writes the URL 250 ms later, so the click does not re-render the shell.
+    A tooltip on every row of a long list is a plain `title` until the first pointer or focus on it (`ListRow`). Guard: `tests/client/near-viewport.test.tsx`,
+    the DOM budget in `tests/client/permission-matrix.test.tsx`. Measured: Lưới 94 to 154 ms down to 49 to 88, chips 102 to 122 down to 72 to 88.
+    Switching the role or the tab (2026-12-13, round 5): the page does not key `RoleView` by the role (that unmounted the whole detail and
+    cost 45 dev ms in effects); what is open in it (the edit and delete dialogs) belongs to the role it was opened for. A role's detail is read
+    with `remember: true` and read ahead by the page one role at a time when it is quiet (`prefetchRemembered`), and `useListData` shows the
+    remembered answer of a new path at once, so a switch does not wait for the server. A change of role, tab or view shows at once and the
+    address follows 250 ms later in one write (`goSoft` in `permissions/index.tsx`): with changes pending it goes through the leave guard
+    at once, an address change from outside (Back, Forward) drops the unwritten one, and `safeGo` sends a waiting change with its own. Links
+    built from the address (the history's lines) read the page's params, not `useLocation`. Do not put a `key` on a panel that returns a fragment
+    in the tab switch of `roles-tab.tsx`: its old DOM stayed beside the new tab (`tests/playwright/permission-matrix.test.ts`, "one tab body").
+    Measured on the build: open tab 89 / 68, switch role 90 / 94, Theo mô-đun 96 / 111 (was 147, 149, 185).

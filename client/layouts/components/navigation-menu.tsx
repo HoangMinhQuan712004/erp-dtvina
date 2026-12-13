@@ -1,6 +1,6 @@
 import { badgeCount, type AppClientBadge } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronLeft, ChevronRight, CircleAlert } from 'lucide-react';
+import { ChevronLeft, ChevronRight, TriangleAlert } from 'lucide-react';
 import {
   createContext,
   Fragment,
@@ -768,7 +768,7 @@ function EntryFlag({ hint }: { readonly hint: string }): ReactElement {
       data-hint={hint}
       className='pointer-events-none absolute top-1.5 right-2 flex h-5 w-5 items-center justify-center text-tone-amber-foreground peer-data-active/menu-button:text-sidebar-primary-foreground group-data-[collapsible=icon]:hidden'
     >
-      <CircleAlert className='size-3.5' />
+      <TriangleAlert className='size-3.5' />
     </span>
   );
 }

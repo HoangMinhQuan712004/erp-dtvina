@@ -205,10 +205,14 @@ describe('audit trail', () => {
     expect(
       table.querySelector('[data-slot=icon-tile][data-tone=violet]'),
     ).not.toBeNull();
-    // Under the sentence: the module, then its subsystem, in one muted line.
+    // Density rule (owner 2026-12-13): a row is one line. The module and its subsystem moved from a muted line under the
+    // sentence to the row's tooltip (and the hidden Module column), so the row is no longer two lines tall.
     expect(
-      within(table).getAllByText('Accounts and sign-in › System settings')[0],
-    ).toBeInTheDocument();
+      within(table).queryByText('Accounts and sign-in › System settings'),
+    ).toBeNull();
+    expect(
+      table.querySelector('[title*="Accounts and sign-in › System settings"]'),
+    ).not.toBeNull();
     // An object without a recorded name never shows its internal id.
     expect(within(table).queryByText('398857502457858')).toBeNull();
     // A code without a name shows as itself, marked, so the missing translation is seen.

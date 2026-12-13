@@ -28,6 +28,9 @@ export interface AttentionInput {
   };
   readonly users?: { readonly total: number; readonly withoutUnit: number };
   readonly expiredInvitations?: number;
+  /** How many units exist and how many roles a person made (not the built-in ones); `undefined` while unknown. */
+  readonly units?: number;
+  readonly roles?: number;
   /** The company record; `undefined` while unknown or not readable. */
   readonly company?: {
     readonly companyName?: unknown;
@@ -38,6 +41,7 @@ export interface AttentionInput {
   readonly to: {
     readonly organization?: string;
     readonly users?: string;
+    readonly permissions?: string;
     readonly channels?: string;
     readonly company?: string;
   };
@@ -159,6 +163,24 @@ export function attentionItems(input: AttentionInput): AttentionItem[] {
           },
     });
   }
+  // A new installation: nothing to arrange yet. The row says so and its one button makes the first one.
+  if (input.units === 0 && org)
+    items.push({
+      row: 'settingsOrganization',
+      kind: 'todo',
+      say: { key: 'settingsAttention.noUnits.say' },
+      button: 'settingsAttention.noUnits.button',
+      to: `${org}/units/new`,
+    });
+  const roleList = input.to.permissions;
+  if (input.roles === 0 && roleList)
+    items.push({
+      row: 'settingsPermissions',
+      kind: 'todo',
+      say: { key: 'settingsAttention.noRoles.say' },
+      button: 'settingsAttention.noRoles.button',
+      to: `${roleList}/roles/new`,
+    });
   const people = input.users;
   if (people && people.withoutUnit > 0 && people.total > 1 && org)
     items.push({

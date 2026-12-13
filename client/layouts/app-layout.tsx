@@ -82,6 +82,9 @@ export interface AppLayoutProps {
  * template's single sidebar and 64px header became a module rail, the open module's sidebar beside it, and a 48px
  * header: the sidebar button and the breadcrumb on the left, the account avatar on the right.
  */
+/** The route names of pages that fill the width and hide the second column (see `workspace` below). */
+const WORKSPACE_PAGES: ReadonlySet<string> = new Set(['processDefinition']);
+
 export function AppLayout({ routes }: AppLayoutProps): ReactElement {
   // The browser decides what it renders; this tells the server the same language so its messages match.
   useSyncServerLocale();
@@ -251,7 +254,13 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
     [personalItems, routes, pathname, denied],
   );
   const settingsTitle = settingsEntry?.route.navigation?.title ?? '';
-  const secondary = Boolean(activeModule ?? settingsTier ?? personalTier);
+  // Application change (.agents/rules/shell.md, "Workspace pages"): a working screen such as the flow editor takes the
+  // whole width, so the second column (the module's or Settings' menu) is left out and only the rail stays. The built-in
+  // mechanism (a settings page under its module's menu) cannot express "this page needs the width", so the shell checks
+  // the page names in `WORKSPACE_PAGES`.
+  const workspace = names.some((name) => WORKSPACE_PAGES.has(name));
+  const secondary =
+    !workspace && Boolean(activeModule ?? settingsTier ?? personalTier);
 
   // Application change (phone navigation, .agents/rules/shell.md#phone-navigation): below 768px the sheet has the
   // desktop's two tiers, a list of modules that drills into one module's pages, instead of every page in one list.
@@ -447,7 +456,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
                   <AppSidebar
                     label={navigationLabel}
                     rail={railElement}
-                    module={moduleElement}
+                    module={workspace ? undefined : moduleElement}
                     moduleFor={moduleFor}
                     phone={phoneElement}
                   />

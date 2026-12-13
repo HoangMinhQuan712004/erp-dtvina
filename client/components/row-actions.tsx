@@ -38,6 +38,11 @@ export interface RowActionsProps {
    * to show outside the menu; every other action stays in it. Never chosen by how often an action is used.
    */
   readonly exposed?: readonly string[];
+  /**
+   * How an exposed action looks. `ghost` (default) is a plain word; `outline` draws the button's border, as the
+   * personal pages' drawings do for the one action at the end of a row ("Đăng xuất", "Cấp lại khoá").
+   */
+  readonly exposedVariant?: 'ghost' | 'outline';
 }
 
 // Menu items render in a portal, but React events still bubble to the row: a click on the trigger or an item must
@@ -55,6 +60,7 @@ export function RowActions({
   label,
   actions,
   exposed = [],
+  exposedVariant = 'ghost',
 }: RowActionsProps): ReactElement | null {
   const available = actions.filter((action): action is RowAction =>
     Boolean(action),
@@ -73,7 +79,7 @@ export function RowActions({
       {outside.map((action) => (
         <Button
           key={action.key}
-          variant={action.destructive ? 'destructive' : 'ghost'}
+          variant={action.destructive ? 'destructive' : exposedVariant}
           size='sm'
           disabled={action.disabled}
           onClick={action.onClick}

@@ -101,7 +101,7 @@ const personal = {
     emptyText: '让工具或脚本无需你的密码即可调用 API。',
     first: '创建第一个密钥',
     idle: '长期未使用',
-    new: '新建密钥',
+    new: '创建密钥',
     newTitle: '新建密钥',
     createdTitle: '密钥已创建',
     empty: '还没有密钥',

@@ -248,7 +248,7 @@ function KeyList({ revision }: { readonly revision: number }): ReactElement {
     () => [
       {
         id: 'name',
-        accessorFn: (row) => row.name ?? '',
+        size: 260,
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
@@ -408,6 +408,7 @@ function KeyList({ revision }: { readonly revision: number }): ReactElement {
             <RowActions
               label={t('personal.me.apiKeys.rowActions', { name: item.name })}
               exposed={exposed ? [exposed] : []}
+              exposedVariant='outline'
               actions={[
                 {
                   key: 'open',

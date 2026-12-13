@@ -44,7 +44,7 @@ export function TabToolbar({
     <div
       data-slot='tab-toolbar'
       className={cn(
-        'flex shrink-0 flex-wrap items-center gap-2 border-b px-3 py-2.5 md:min-h-13 md:px-5',
+        'flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2.5 md:min-h-13',
         className,
       )}
     >
@@ -72,7 +72,7 @@ export function TabToolbar({
   );
 }
 
-/** The tab's content: the one part of the detail that scrolls, 20px inside (12px on a phone). */
+/** The tab's content: the one part of the detail that scrolls, 16px inside. */
 export function TabBody({
   children,
   className,
@@ -81,10 +81,7 @@ export function TabBody({
   readonly className?: string;
 }): ReactElement {
   return (
-    <div
-      data-slot='tab-body'
-      className={cn('min-h-0 flex-1 p-3 md:p-5', className)}
-    >
+    <div data-slot='tab-body' className={cn('min-h-0 flex-1 p-4', className)}>
       {children}
     </div>
   );
@@ -286,7 +283,7 @@ export function DetailSkeleton({
       className='flex min-h-0 flex-1 flex-col'
     >
       {header ? (
-        <div className='flex flex-col gap-3 border-b px-5 pt-4 pb-3'>
+        <div className='flex flex-col gap-3 border-b px-4 pt-4 pb-3'>
           <div className='flex items-center gap-3'>
             <Skeleton className='size-8' />
             <Skeleton className='h-4 w-48' />
@@ -295,7 +292,7 @@ export function DetailSkeleton({
           <Skeleton className='h-3 w-56' />
         </div>
       ) : null}
-      <div className='flex flex-col gap-3 p-3 md:p-5'>
+      <div className='flex flex-col gap-3 p-4'>
         {Array.from({ length: rows }, (_, index) => (
           <div key={index} className='flex items-center gap-3'>
             <Skeleton className='size-6 rounded-full' />

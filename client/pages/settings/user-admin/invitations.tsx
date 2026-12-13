@@ -10,14 +10,7 @@ import {
 } from '@nocobase/app-plugin-users/client/user-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import {
-  CircleAlert,
-  CircleCheck,
-  Link2,
-  MailPlus,
-  MailX,
-  Users,
-} from 'lucide-react';
+import { CircleAlert, CircleCheck, Link2, MailPlus, MailX } from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { Link, useResolvedPath, useSearchParams } from 'react-router';
 
@@ -581,8 +574,6 @@ export default function InvitationsPage(): ReactElement {
     <RouteChildPage>
       <PageContainer>
         <PageHeader
-          icon={Users}
-          tone='blue'
           title={t('settings.users')}
           primaryAction={
             canInvite

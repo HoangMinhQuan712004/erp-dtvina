@@ -193,6 +193,9 @@ async function rowMenu(page: Page, item: string) {
 }
 
 async function select(page: Page, count: number) {
+  // Cards carry no checkbox until "Chọn nhiều" is pressed.
+  const many = page.getByRole('button', { name: 'Chọn nhiều', exact: true });
+  if (await many.isVisible().catch(() => false)) await many.click();
   const boxes = page.getByRole('checkbox');
   for (let index = 1; index <= count; index += 1)
     await boxes.nth(index).click();
@@ -226,16 +229,22 @@ const roleMenu = async (page: Page, item: RegExp) => {
 
 const editMatrix = async (page: Page) => {
   await page.goto(`${applicationUrl}/settings/permissions`);
-  await page.getByRole('button', { name: 'Sửa quyền' }).click();
-  await expect(page.getByRole('button', { name: 'Thoát' })).toBeVisible();
+  // No edit mode: the page is ready once the role's matrix is on screen (a section menu in Tổng quan, at any width).
+  await expect(
+    page
+      .getByRole('button', { name: /^Thao tác cho (?!Kế toán trưởng)/ })
+      .first(),
+  ).toBeVisible({ timeout: 30000 });
 };
 
 const list = (page: Page) => page.goto(`${applicationUrl}/settings/users`);
 const rows = async (page: Page) => {
   await list(page);
-  await expect(page.getByRole('checkbox').nth(3)).toBeVisible({
-    timeout: 30000,
-  });
+  // A table (from 1280px) shows its checkboxes at once; the cards below it show them only after "Chọn nhiều"
+  // (`selectOnDemand`), so the rows are recognised by their own menu button.
+  await expect(
+    page.getByRole('button', { name: /^Thao tác cho / }).nth(3),
+  ).toBeVisible({ timeout: 30000 });
 };
 
 const scenarios: Scenario[] = [
@@ -250,6 +259,17 @@ const scenarios: Scenario[] = [
         'the list is cards at this width',
       );
       await columns.click();
+    },
+  },
+  {
+    name: 'add-person-create',
+    open: async (page) => {
+      await list(page);
+      await page
+        .getByRole('button', { name: 'Thêm người', exact: true })
+        .click();
+      // The same dialog, switched to the create form by its second card.
+      await page.getByRole('radio', { name: /Tạo tài khoản ngay/ }).click();
     },
   },
   {
@@ -282,7 +302,10 @@ const scenarios: Scenario[] = [
     name: 'invite',
     open: async (page) => {
       await list(page);
-      await page.getByRole('button', { name: 'Mời', exact: true }).click();
+      // One "Thêm người" opens the one dialog; "Gửi lời mời qua email" is the first and already chosen.
+      await page
+        .getByRole('button', { name: 'Thêm người', exact: true })
+        .click();
     },
   },
   {
@@ -433,22 +456,32 @@ const scenarios: Scenario[] = [
   },
   {
     name: 'matrix-copy',
-    // "Sao chép từ" and "Bật/tắt theo cột" are `max-md:hidden` in the save bar (role-permissions.tsx, since e65d3073): a phone
+    // "Sửa nhanh" is `max-md:hidden` in the toolbar (role-permissions.tsx): a phone
     // shows Tổng quan only and edits through the DetailDrawer (permission-matrix.md, Look), so there is no button to press at 390.
     minWidth: 768,
     open: async (page) => {
       await editMatrix(page);
-      await page.getByRole('button', { name: 'Sao chép từ' }).click();
+      await expect(
+        page.getByRole('button', { name: 'Sửa nhanh' }),
+      ).toBeVisible();
+      await page.getByRole('button', { name: 'Sửa nhanh' }).click();
+      await page.getByRole('menuitem', { name: 'Sao chép từ' }).click();
     },
   },
   {
     name: 'matrix-bulk',
-    // "Sao chép từ" and "Bật/tắt theo cột" are `max-md:hidden` in the save bar (role-permissions.tsx, since e65d3073): a phone
+    // "Sửa nhanh" is `max-md:hidden` in the toolbar (role-permissions.tsx): a phone
     // shows Tổng quan only and edits through the DetailDrawer (permission-matrix.md, Look), so there is no button to press at 390.
     minWidth: 768,
     open: async (page) => {
       await editMatrix(page);
-      await page.getByRole('button', { name: 'Bật/tắt theo cột' }).click();
+      await expect(
+        page.getByRole('button', { name: 'Sửa nhanh' }),
+      ).toBeVisible();
+      await page.getByRole('button', { name: 'Sửa nhanh' }).click();
+      await page
+        .getByRole('menuitem', { name: 'Bật hoặc tắt cả một cột' })
+        .click();
     },
   },
   {

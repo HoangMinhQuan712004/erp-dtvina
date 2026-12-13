@@ -76,47 +76,37 @@ export function ExpiredInvitationsHint({
     <section
       aria-label={t('usersRedo.hint.eyebrow')}
       data-slot='invitations-expired-hint'
-      className='flex gap-3 rounded-xl border border-(--status-warning)/30 bg-(--status-warning-background) p-4'
+      // Density rule (components.md "Mật độ"): one line of text and the buttons, about 56px high.
+      className='flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-(--status-warning)/30 bg-(--status-warning-background) px-3 py-2'
     >
-      <Mail
-        aria-hidden
-        className='mt-0.5 size-5 shrink-0 text-(--status-warning)'
-      />
-      <div className='flex min-w-0 flex-1 flex-col gap-1'>
-        <p className='text-xs font-medium text-(--status-warning)'>
-          {t('usersRedo.hint.eyebrow')}
-        </p>
-        <h2 className='text-16 font-semibold'>
+      <Mail aria-hidden className='size-4 shrink-0 text-(--status-warning)' />
+      <div className='flex min-w-0 flex-1 basis-60 flex-col'>
+        <h2 className='text-14 font-semibold'>
           {t('usersRedo.expired.title', { count: rows.length })}
         </h2>
-        <p className='text-sm text-muted-foreground'>
+        <p className='text-12 text-muted-foreground'>
           {t('usersRedo.expired.body', { emails })}
         </p>
-        <div className='mt-2 flex flex-wrap items-center gap-2'>
-          <Button
-            className='pointer-coarse:h-11'
-            disabled={busy}
-            onClick={() => void run()}
-          >
-            <Send aria-hidden />
-            {t('usersRedo.expired.action', { count: rows.length })}
-          </Button>
-          <Button
-            variant='outline'
-            className='pointer-coarse:h-11'
-            disabled={busy}
-            onClick={() => {
-              try {
-                window.sessionStorage.setItem(LATER_KEY, '1');
-              } catch {
-                // Private window: it only lasts until the page reloads.
-              }
-              setLater(true);
-            }}
-          >
-            {t('usersRedo.hint.later')}
-          </Button>
-        </div>
+      </div>
+      <div className='flex shrink-0 flex-wrap items-center gap-2'>
+        <Button disabled={busy} onClick={() => void run()}>
+          <Send aria-hidden />
+          {t('usersRedo.expired.action', { count: rows.length })}
+        </Button>
+        <Button
+          variant='outline'
+          disabled={busy}
+          onClick={() => {
+            try {
+              window.sessionStorage.setItem(LATER_KEY, '1');
+            } catch {
+              // Private window: it only lasts until the page reloads.
+            }
+            setLater(true);
+          }}
+        >
+          {t('usersRedo.hint.later')}
+        </Button>
       </div>
     </section>
   );

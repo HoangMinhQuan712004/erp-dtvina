@@ -516,6 +516,7 @@ test('every route needs a session and its permission', async ({
   expect(anonymous.status).toBe(401);
   for (const [path, method] of [
     ['/erp/permissions/catalog', 'GET'],
+    ['/erp/permissions/adminItems', 'GET'],
     ['/erp/permissions/roles', 'GET'],
     ['/erp/permissions/roles/sales', 'GET'],
     ['/erp/permissions/roles/sales', 'PUT'],
@@ -533,6 +534,32 @@ test('every route needs a session and its permission', async ({
       status: 403,
     });
   }
+});
+
+test('the administration items come without describing any collection, and the grantable options need only a session', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { as } = await world(app, testApp, database);
+  // The Vai trò page reads this instead of the plugin's `permissionSets/options`, which describes every collection
+  // (3.4 s on PostgreSQL, owner 2026-12-13): the answer holds the sections and no collection at all.
+  const response = await as.quan!.fetch('/erp/permissions/adminItems');
+  expect(response.status).toBe(200);
+  const body = await json<{
+    data: { sections: { subsections: unknown[] }[]; collections: unknown[] };
+  }>(response);
+  expect(body.data.collections).toEqual([]);
+  expect(
+    body.data.sections.flatMap((section) => section.subsections).length,
+  ).toBeGreaterThan(0);
+  // Any signed-in person reads what they may give a key, as with the plugin's own route.
+  expect(
+    (await as.binh!.fetch('/erp/permissions/grantableOptions')).status,
+  ).toBe(200);
+  expect(
+    (await testApp.request('/erp/permissions/grantableOptions')).status,
+  ).toBe(401);
 });
 
 test('a role still held cannot be deleted; once released it can, and copying keeps its matrix', async ({

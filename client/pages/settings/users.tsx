@@ -43,11 +43,16 @@ import {
   useEffect,
   type ReactElement,
 } from 'react';
-import { Link, Outlet, useLocation, useResolvedPath } from 'react-router';
+import {
+  Link,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useResolvedPath,
+} from 'react-router';
 import {
   Building2,
   LogOut,
-  MailPlus,
   ShieldMinus,
   ShieldPlus,
   Trash2,
@@ -103,11 +108,13 @@ import {
 import { LockAccountDialog } from './user-admin/lock-dialog.js';
 import { NoUnitHint } from './user-admin/no-unit-hint.js';
 import { ResetPasswordDialog } from './user-admin/password.js';
-import { InviteDialog } from './user-admin/invite-dialog.js';
+import {
+  AddPersonDialog,
+  type AddPersonWay,
+} from './user-admin/add-person-dialog.js';
 import type { InvitationRow } from './user-admin/invitations-model.js';
 import { UsersTabs } from './user-admin/users-tabs.js';
 import { StatusBadge } from '#components/status-badge';
-import { Button } from '#components/ui/button';
 
 /**
  * The Filter menu's fields that `GET /api/erp/users` takes as parameters of its own (docs/design/table.md, "Lọc nâng
@@ -468,7 +475,6 @@ export default function UsersPage(): ReactElement {
       ),
     [invitations.data],
   );
-  const [inviting, setInviting] = useState(false);
   const canDisable = useUserPermission('disable');
   const canEnable = useUserPermission('enable');
   const canRevoke = useUserPermission('revoke-sessions');
@@ -739,20 +745,23 @@ export default function UsersPage(): ReactElement {
             title={t('userAdmin.columns.person')}
           />
         ),
-        // The person cell holds the avatar, the name and the email on ONE line (row 32px, rule 22: a table that has no room
-        // scrolls sideways, it does not squeeze or cut the name): 26rem holds the longest email seen (35 characters), a name and the avatar.
+        // The person cell holds the avatar, the name and the "(bạn)" or state label; the email has its own column
+        // beside it (cai-dat-5-man-v2, 03-nguoi-dung), so a row is one line (rule 22: a table that has no room scrolls
+        // sideways, it does not squeeze or cut the name). A phone card still shows the email under the name.
         meta: {
           label: t('userAdmin.columns.person'),
-          minWidth: 300,
-          fitWidth: 340,
+          // The name column: it is the one that takes the room left over on a wide screen (DataTable, "Bề rộng dư").
+          wrap: true,
+          minWidth: 240,
+          fitWidth: 260,
         },
         enableHiding: false,
         cell: ({ row }) => (
           <UserCell
             id={row.original.id}
             name={row.original.name}
-            username={row.original.username}
-            email={row.original.email}
+            username={null}
+            email={null}
             nameSlot={<ProfileName user={row.original} />}
             stacked
           >
@@ -779,7 +788,8 @@ export default function UsersPage(): ReactElement {
         id: 'email',
         accessorFn: (user) => user.email,
         header: t('settings.email'),
-        meta: { label: t('settings.email'), defaultHidden: true },
+        // Its own column, shown by default (cai-dat-5-man-v2, 03-nguoi-dung): 35 characters is the longest address seen.
+        meta: { label: t('settings.email'), minWidth: 220, fitWidth: 260 },
         cell: ({ row }) => row.original.email,
       },
       {
@@ -919,11 +929,19 @@ export default function UsersPage(): ReactElement {
     [t, i18n.language, reload, roles.title, unitTone, roleTone, selfId],
   );
 
-  const create = canCreate
+  // One "Thêm người" (cai-dat-5-man-v2, 03-them-nguoi): one dialog holding both ways of adding someone, switched by two
+  // cards inside it. With only one of the two allowed the dialog still opens, straight on that way.
+  const navigate = useNavigate();
+  const [adding, setAdding] = useState(false);
+  const ways: readonly AddPersonWay[] = [
+    ...(canInvite ? (['invite'] as const) : []),
+    ...(canCreate ? (['create'] as const) : []),
+  ];
+  const create = ways.length
     ? {
-        label: t('settings.newUser'),
+        label: t('userAdmin.addPerson.title'),
         icon: UserPlus,
-        render: <Link to={{ pathname: 'create', search: location.search }} />,
+        onClick: () => setAdding(true),
       }
     : undefined;
   const filterNames = [
@@ -996,22 +1014,7 @@ export default function UsersPage(): ReactElement {
         {returnTo && (
           <BackButton to={returnTo}>{t('settings.backToSource')}</BackButton>
         )}
-        <PageHeader
-          icon={Users}
-          tone='blue'
-          title={t('settings.users')}
-          primaryAction={create}
-          actions={
-            canInvite ? (
-              <>
-                <Button variant='outline' onClick={() => setInviting(true)}>
-                  <MailPlus aria-hidden />
-                  {t('userAdmin.invite.action')}
-                </Button>
-              </>
-            ) : undefined
-          }
-        />
+        <PageHeader title={t('settings.users')} primaryAction={create} />
         <UsersTabs
           active='users'
           canInvite={canInvite}
@@ -1040,9 +1043,11 @@ export default function UsersPage(): ReactElement {
         <DataTable<ErpUser>
           // A new id for the redesigned columns (2026-11-21): widths saved for the old name/email columns would squeeze
           // the person column, which now carries two lines.
-          tableId='settings.users.people'
+          tableId='settings.users.people.v2'
           // Seven columns do not fit a tablet beside the sidebar: cards up to `xl`.
           cardsBelow='xl'
+          // A card carries a checkbox only after "Chọn nhiều" (as the list of people in no unit does); the table keeps its column.
+          selectOnDemand
           columns={columns}
           data={rows}
           getRowId={(row) => row.id}
@@ -1112,10 +1117,12 @@ export default function UsersPage(): ReactElement {
                   <UserCell
                     id={row.original.id}
                     name={row.original.name}
-                    username={row.original.username}
-                    email={row.original.email}
                     nameSlot={<ProfileName user={row.original} />}
                   />
+                  {/* The email is its own line under the avatar-and-name row, never beside the name. */}
+                  <p className='text-13 text-muted-foreground mt-0.5 min-w-0 break-words'>
+                    {row.original.email}
+                  </p>
                 </div>
                 {parts.actions}
               </div>
@@ -1174,16 +1181,36 @@ export default function UsersPage(): ReactElement {
           onClose={() => setResetFor(undefined)}
         />
       ) : null}
-      <InviteDialog
-        open={inviting}
-        pendingEmails={pendingEmails}
-        profileHref={(userId) => `${listPath}/${userId}`}
-        listHref={`${listPath}/invitations${location.search}`}
-        onClose={(changed) => {
-          setInviting(false);
-          if (changed) invitations.reload();
-        }}
-      />
+      {adding ? (
+        <AddPersonDialog
+          ways={ways}
+          pendingEmails={pendingEmails}
+          profileHref={(userId) => `${listPath}/${userId}`}
+          listHref={`${listPath}/invitations${location.search}`}
+          onClose={(changed) => {
+            setAdding(false);
+            if (changed) invitations.reload();
+          }}
+          onCreated={(created, unitFailed) => {
+            setAdding(false);
+            reload();
+            toaster.show({
+              type: unitFailed ? 'warning' : 'success',
+              title: t('settings.created', { name: created.name }),
+              ...(unitFailed
+                ? { description: t('userAdmin.form.unitFailed') }
+                : {}),
+            });
+            // A new account opens on its profile's Quyền tab, where its roles are given.
+            const next = new URLSearchParams(location.search);
+            next.set('userTab', 'access');
+            void navigate({
+              pathname: `${listPath}/${encodeURIComponent(created.id)}`,
+              search: `?${next.toString()}`,
+            });
+          }}
+        />
+      ) : null}
       <Outlet context={{ reload }} />
     </>
   );

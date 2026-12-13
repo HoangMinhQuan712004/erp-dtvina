@@ -1,5 +1,6 @@
 import permissionAdmin from './permission-admin/zh-CN.js';
 import permissionMatrix from './permission-matrix/zh-CN.js';
+import luongDuyet from './luong-duyet/zh-CN.js';
 import orgChart from './org-chart/zh-CN.js';
 import homeSetupWords from './home-setup/zh-CN.js';
 import homeDashboardWords from './home-daily/zh-CN.js';
@@ -146,6 +147,7 @@ const zhCN: AppResource = {
     submit: '登录',
     submitReturning: '开始工作',
     submitting: '正在进入',
+    remember: '30 天内保持登录',
     or: '或',
     google: '使用 Google 登录',
     forgotUsername: '忘记用户名？请联系公司管理员。',
@@ -156,6 +158,8 @@ const zhCN: AppResource = {
     blockedWait: '你所在的网络登录尝试次数过多，请在 {{time}} 后重试。',
     blockedNoTime: '你所在的网络登录尝试次数过多，请等待几分钟后重试。',
     blockedLeft: '剩余',
+    blockedReset: '通过电子邮件重置密码',
+    blockedAsk: '需要马上进入？请联系公司管理员协助。',
     retry: '重试',
     enteringTitle: '你好，{{name}}',
     enteringTitleAnonymous: '已登录',
@@ -609,6 +613,7 @@ const zhCN: AppResource = {
         resetPassword: '重置密码',
         unlock: '解锁被锁定的账户',
         sendResetLink: '发送重置密码链接',
+        profileUpdate: '修改自己的资料',
         revokeSessions: '撤销登录会话',
       },
       asset: { restore: '恢复资产', scrap: '报废资产' },
@@ -2411,6 +2416,8 @@ const zhCN: AppResource = {
       // Phase 9: the approval gate.
       APPROVERS_NOT_FOUND:
         '单据的某个审批级别找不到审批人，请联系管理员检查审批流程。',
+      APPROVAL_REFUSED:
+        '审批流程不允许提交此单据。请查看管理员的留言，修改单据后重新提交。',
       APPROVAL_DECIDED: '已有人作出审批决定，无法再撤回。',
       NOT_SUBMITTER: '只有提交人可以撤回。',
       DOC_TYPE_NOT_FOUND: '没有这种单据类型。',
@@ -2442,6 +2449,7 @@ const zhCN: AppResource = {
   },
   permissionAdmin,
   permissionMatrix,
+  luongDuyet,
   orgChart,
   // System settings › Thông báo (docs/design/notification-settings.md).
   notificationSettings,
@@ -5379,7 +5387,7 @@ const zhCN: AppResource = {
       infrastructure: '基础设施',
     },
     search: {
-      label: '查找设置',
+      label: '查找设置，例如“税号”“信头”“锁定账户”',
       clear: '清除搜索内容',
       results: '搜索结果',
       none: '没有与“{{query}}”匹配的设置。',
@@ -5566,6 +5574,17 @@ const zhCN: AppResource = {
   },
   recordKind: { user: '用户', role: '角色', unit: '单位' },
   userAdmin: {
+    addPerson: {
+      title: '添加人员',
+      invite: {
+        title: '通过邮件发送邀请',
+        hint: '对方自行设置密码。邀请 7 天后失效。',
+      },
+      create: {
+        title: '立即创建账号',
+        hint: '由您设置密码并交给对方。',
+      },
+    },
     // Invitations on the Users page (2026-11-21).
     invite: {
       eyebrow: '邀请',

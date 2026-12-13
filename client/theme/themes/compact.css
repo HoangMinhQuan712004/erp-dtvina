@@ -24,8 +24,8 @@
   --text-xs--line-height: calc(1 / 0.75);
   --text-sm: 0.875rem;
   --text-sm--line-height: calc(1.2 / 0.875);
-  --text-base: 1rem;
-  --text-base--line-height: calc(1.4 / 1);
+  --text-base: 0.8125rem;
+  --text-base--line-height: 1.4;
   --text-lg: 1.125rem;
   --text-lg--line-height: calc(1.6 / 1.125);
   --text-xl: 1.25rem;
@@ -269,16 +269,16 @@
   --logo-surface: #ffffff;
   --secondary: #f1f5f9;
   --secondary-foreground: #334155;
-  --muted: #f5f5f5;
-  --muted-foreground: #666666;
+  --muted: #f1f5f9;
+  --muted-foreground: #5b6b82;
   --accent: #eff6ff;
   --accent-foreground: #1d4ed8;
   --hover: color-mix(in srgb, var(--muted) 70%, var(--card));
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-solid: oklch(0.577 0.245 27.325);
   --destructive-solid-foreground: #fff;
-  --border: #e5e5e5;
-  --input: #d4d4d4;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
   --ring: var(--primary);
   /* Chart series follow the identity tones (visual-language.md): blue, amber, teal, rose, violet. */
   --chart-1: var(--tone-blue);
@@ -289,7 +289,7 @@
   /* Two-tier shell (docs/design/sidebar.md): the rail and the module sidebar sit on parchment, a step off the white
      working canvas (DESIGN.md: white is the dominant canvas, parchment the alternating region); the selected entry is
      a white cell and the hover a faint ink tint, so blue stays for focus and actions. */
-  --sidebar: #f5f5f5;
+  --sidebar: #f1f5f9;
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--card);
   --sidebar-primary-foreground: var(--foreground);

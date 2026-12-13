@@ -387,3 +387,9 @@ address; Còn mở (pending + expired) is the default and leaves no key. A state
 `GET /api/erp/permissions/roles/:key/deleteImpact` and `GET /api/erp/permissions/moduleAccess/holders` need the Roles
 `read` right and change nothing. A role's detail carries `lastEdit`, the list `riskyActions`. See
 [permission-matrix.md](permission-matrix.md#đợt-6-cai-dat-5-man-v2-04-vai-trò-tổng-quan-theo-module-hộp-thoại).
+
+## "Thêm người" (2026-12-13, cai-dat-5-man-v2 03-them-nguoi)
+
+The Users page has one header button "Thêm người" (`client/pages/settings/users.tsx`, `AddPersonDialog` in `user-admin/add-person-dialog.tsx`), replacing "Mời" and "Người dùng mới". It opens ONE dialog: two cards at the top ("Gửi lời mời qua email", "Tạo tài khoản ngay") switch the form below in place, no second dialog. The invitation form is `useInvitePane` (`invite-pane.tsx`, shared with `InviteDialog` of the invitation list) and the create form is `useCreatePane` (`create-pane.tsx`: name, sign-in name, email, password, primary unit; `POST erp/users`, then the unit as a second request; it opens the new profile on the Quyền tab). Both hooks stay mounted, so what was typed in one way survives a switch. The routed `create` page (`user-form.tsx`) stays for the first-setup entry from the home page. A way the viewer may not use (`invite`, `create` permissions) is not offered, and with one left the button goes straight to it. The table has its own Email column (shown by default; table id `settings.users.people.v2` so widths saved for the old layout do not squeeze it) and the person cell is avatar and name only. On a phone the cards show the checkbox only after "Chọn nhiều" (`selectOnDemand`), the avatar and name share one row, the email is its own line, and the no-unit hint is one short sentence and one button (the long sentence from 640px).
+
+A person edits their own name and picture at `PATCH /api/me/profile`, not through the Users plugin: see personal-settings.md.

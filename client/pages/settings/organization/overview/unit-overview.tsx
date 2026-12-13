@@ -285,7 +285,7 @@ function Line({
     <button
       type='button'
       aria-label={label}
-      className='group -mx-2 flex min-h-11 w-[calc(100%+1rem)] min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+      className='group -mx-2 flex min-h-8 pointer-coarse:min-h-11 w-[calc(100%+1rem)] min-w-0 items-center gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
       onClick={onClick}
     >
       {lead}

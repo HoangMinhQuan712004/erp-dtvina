@@ -231,14 +231,14 @@ export const SETTINGS_ROWS: readonly RowDefinition[] = [
   {
     key: 'accountingCompany',
     block: 'people',
-    tone: 'green',
+    tone: 'blue',
     pages: ['accountingCompany', 'generalSystemSettings'],
     hidden: ['accountingCountries'],
   },
   {
     key: 'settingsOrganization',
     block: 'people',
-    tone: 'green',
+    tone: 'teal',
     pages: ['settingsOrganization'],
   },
   {
@@ -250,25 +250,25 @@ export const SETTINGS_ROWS: readonly RowDefinition[] = [
   {
     key: 'settingsPermissions',
     block: 'people',
-    tone: 'green',
+    tone: 'violet',
     pages: ['settingsPermissions'],
   },
   {
     key: 'processManagement',
     block: 'work',
-    tone: 'rose',
+    tone: 'orange',
     pages: ['processManagement'],
   },
   {
     key: 'numberingSettings',
     block: 'work',
-    tone: 'rose',
+    tone: 'cyan',
     pages: ['numberingSettings'],
   },
   {
     key: 'printAdmin',
     block: 'work',
-    tone: 'rose',
+    tone: 'slate',
     // The tabs of the print strip, in order (`#lib/page-tabs`); the module group itself is listed to carry its tabs.
     pages: [
       'printAdmin',
@@ -283,13 +283,13 @@ export const SETTINGS_ROWS: readonly RowDefinition[] = [
   {
     key: 'notificationManagement',
     block: 'work',
-    tone: 'blue',
+    tone: 'amber',
     pages: ['notificationManagement'],
   },
   {
     key: 'auditManagement',
     block: 'work',
-    tone: 'blue',
+    tone: 'rose',
     pages: ['auditManagement', 'excelAdmin'],
     title: 'settingsHome.rows.audit',
     icon: History,
@@ -297,7 +297,7 @@ export const SETTINGS_ROWS: readonly RowDefinition[] = [
   {
     key: 'agents',
     block: 'system',
-    tone: 'violet',
+    tone: 'magenta',
     pages: ['agents', 'models', 'runtimes', 'skills', 'usage'],
     title: 'settingsHome.rows.ai',
     icon: Sparkles,
@@ -305,7 +305,7 @@ export const SETTINGS_ROWS: readonly RowDefinition[] = [
   {
     key: 'systemStatus',
     block: 'system',
-    tone: 'slate',
+    tone: 'lime',
     // The seven technical screens open from the status page (docs/design/cai-dat-gon.md, mục 5) and light this row.
     pages: [
       'systemStatus',

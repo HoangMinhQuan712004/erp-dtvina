@@ -1679,7 +1679,13 @@ export function DataTable<TData, TValue = unknown>({
           ],
           place - total,
           // Two or three columns cannot fill a wide screen at their caps: they take the rest too, so the filler stays small.
-          flexible.length <= 3 ? eligible : [],
+          // Owner 2026-12-13 ("cột cuối để trống rộng", Người dùng at 1858px): with more columns, the room left past every cap
+          // goes to the name column (the one that wraps), never to an empty band at the end of the table.
+          flexible.length <= 3
+            ? eligible
+            : nameId !== undefined
+              ? [nameId]
+              : [],
         ),
       );
     }

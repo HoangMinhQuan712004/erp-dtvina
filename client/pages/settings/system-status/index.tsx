@@ -196,14 +196,14 @@ export default function SystemStatusPage(): ReactElement {
                   COLUMNS,
                 )}
               >
-                <span className='px-3 py-2'>{t('systemStatus.v3.part')}</span>
-                <span className='border-l px-3 py-2'>
+                <span className='px-3 py-1.5'>{t('systemStatus.v3.part')}</span>
+                <span className='border-l px-3 py-1.5'>
                   {t('systemStatus.v3.now')}
                 </span>
-                <span className='flex justify-between gap-2 border-l px-3 py-2'>
+                <span className='flex justify-between gap-2 border-l px-3 py-1.5'>
                   <span>{t('systemStatus.v3.stripLabel')}</span>
                 </span>
-                <span className='border-l px-3 py-2'>
+                <span className='border-l px-3 py-1.5'>
                   {t('systemStatus.v3.state')}
                 </span>
               </div>
@@ -413,21 +413,21 @@ function Row({
         onClick={onOpen}
         aria-label={t('systemStatus.v3.openRow', { name })}
         className={cn(
-          'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center text-left hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.03]',
+          'grid w-full cursor-pointer pointer-coarse:min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center text-left hover:bg-foreground/[0.03] focus-visible:bg-foreground/[0.03]',
           COLUMNS,
         )}
       >
-        <span className='flex min-w-0 items-center gap-2 px-3 py-2'>
+        <span className='flex min-w-0 items-center gap-2 px-3 py-1'>
           <IconTile icon={row.icon} tone={row.tone} size={24} />
           <span className='truncate font-semibold'>{name}</span>
         </span>
-        <span className='flex min-w-0 flex-wrap items-baseline gap-x-2 px-3 text-[13px] max-md:order-3 max-md:col-span-2 max-md:pb-1 md:border-l md:py-2'>
+        <span className='flex min-w-0 flex-wrap items-baseline gap-x-2 px-3 text-[13px] max-md:order-3 max-md:col-span-2 max-md:pb-1 md:border-l md:py-1.5'>
           <span className='min-w-0 text-pretty'>{current.main}</span>
           {current.sub ? (
             <span className='text-xs text-muted-foreground'>{current.sub}</span>
           ) : null}
         </span>
-        <span className='block px-3 max-md:order-4 max-md:col-span-2 max-md:pb-2 md:border-l md:py-2'>
+        <span className='block px-3 max-md:order-4 max-md:col-span-2 max-md:pb-2 md:border-l md:py-1.5'>
           {row.kind === 'nightly' ? (
             <span className='block text-xs text-pretty text-muted-foreground'>
               {t('systemStatus.v3.nightlyNote')}
@@ -441,7 +441,7 @@ function Row({
             />
           )}
         </span>
-        <span className='block px-3 py-2 max-md:order-2 md:border-l'>
+        <span className='block px-3 py-1.5 max-md:order-2 md:border-l'>
           <span
             className={cn(
               'inline-flex min-h-6 items-center rounded-md px-2 text-xs font-semibold',

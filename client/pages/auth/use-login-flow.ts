@@ -17,6 +17,8 @@ export interface LoginFailure {
 export interface LoginValues {
   readonly identifier: string;
   readonly password: string;
+  /** The "keep me signed in" box. Off: Better Auth issues a browser-session cookie that ends with the browser. */
+  readonly remember?: boolean;
 }
 
 /**
@@ -60,7 +62,11 @@ export function useLoginFlow(): {
   const reset = useCallback(() => setFailure(undefined), []);
 
   const submit = useCallback(
-    async ({ identifier, password }: LoginValues): Promise<void> => {
+    async ({
+      identifier,
+      password,
+      remember = true,
+    }: LoginValues): Promise<void> => {
       setPhase('pending');
       setFailure(undefined);
       let status: number | undefined;
@@ -78,9 +84,12 @@ export function useLoginFlow(): {
       };
       try {
         const result = identifier.includes('@')
-          ? await client.signIn.email({ email: identifier, password }, options)
+          ? await client.signIn.email(
+              { email: identifier, password, rememberMe: remember },
+              options,
+            )
           : await client.signIn.username(
-              { username: identifier, password },
+              { username: identifier, password, rememberMe: remember },
               options,
             );
         const name = (result as { user?: { name?: unknown } } | undefined)?.user

@@ -168,7 +168,7 @@ function FinanceEmpty({
         {openingPath ? (
           <Link
             to={openingPath}
-            className='inline-flex min-h-11 items-center gap-1 rounded-md px-1 text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50'
+            className='inline-flex min-h-8 pointer-coarse:min-h-11 items-center gap-1 rounded-md px-1 text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50'
           >
             {t('homeDashboard.finance.empty.action')}
             <ChevronRightIcon aria-hidden className='size-4' />
@@ -249,16 +249,13 @@ function FinanceStrip({
   readonly links: ReturnType<typeof resolveDocumentLinks>;
   readonly title: string;
 }): ReactElement {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const money = useMoney(data.currency);
   const { figure, unit } = money;
   const onHand = moneyOnHand(data);
   const left = afterPaying(data);
-  const day = (iso: string) =>
-    new Intl.DateTimeFormat(i18n.language, {
-      day: '2-digit',
-      month: '2-digit',
-    }).format(new Date(`${iso}T00:00:00`));
+  // "14/11": the sketch's axis writes day and month with a slash in every language (`Intl` wrote "14-11" for some).
+  const day = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
   // What the sketch does not draw, kept for the pointer: how much is cash and how much is in the bank with the change since
   // the month began, and the figures behind "đủ trả hết".
   const cashAndBank = (['cash', 'bank'] as const)
@@ -348,7 +345,7 @@ function FinanceStrip({
         {links.listPath('reports') ? (
           <Link
             to={links.listPath('reports')!}
-            className='inline-flex min-h-11 items-center gap-0.5 self-center text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 min-[1024px]:justify-self-end'
+            className='inline-flex min-h-8 pointer-coarse:min-h-11 items-center gap-0.5 self-center text-sm font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 min-[1024px]:justify-self-end'
           >
             {t('homeDashboard.finance.reports')}
             <ChevronRightIcon aria-hidden className='size-4' />
@@ -381,7 +378,15 @@ function Overdue({
     : '';
   const label = (
     <span className='flex items-center gap-2 text-sm'>
-      <Tile icon={icon} size='sm' />
+      <Tile
+        icon={icon}
+        size='sm'
+        className={
+          debt.overdue > 0
+            ? 'bg-[color-mix(in_srgb,var(--status-cancelled)_12%,var(--card))] text-(--status-cancelled-foreground)'
+            : undefined
+        }
+      />
       {t(`homeDashboard.finance.${name}Overdue`)}
       {to ? (
         <ChevronRightIcon

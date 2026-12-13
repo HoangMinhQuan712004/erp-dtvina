@@ -40,69 +40,42 @@ const processRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         path: '/process/definitions',
         auth: 'required',
         authz: allowed('read'),
-        navigation: { title: 'chungTu.process.tab', icon: Workflow },
+        navigation: { title: 'luongDuyet.tab.flows', icon: Workflow },
         // A shorter name for the top bar: on a phone the full tab name is cut to "Theo loại …".
         breadcrumb: { title: 'quyTrinh5.tabShort' },
         componentLoader: () => import('./definitions.js'),
-        children: [
-          {
-            name: 'processDefinition',
-            path: ':type',
-            // A drawer over the table of types (storage/ui-workflow/vong-3/quy-trinh-danh-so, v6): the flow of the type
-            // as a tree of lanes, tried on a sample and saved with its effect. It was the right column of the list.
-            presentation: {
-              kind: 'drawer',
-              title: 'process.admin.definition.title',
-            },
-            componentLoader: () => import('./design-drawer.js'),
-            children: [
-              {
-                // "Sơ đồ": the state diagram, a drawer since 2026-12-12 (docs/design/vong-2-danh-so-quy-trinh.md).
-                name: 'processDiagram',
-                path: 'diagram',
-                authz: allowed('read'),
-                presentation: {
-                  kind: 'drawer',
-                  title: 'quyTrinh5.blocks.diagram',
-                },
-                componentLoader: () => import('./diagram-drawer.js'),
-              },
-              {
-                name: 'processParameters',
-                path: 'parameters',
-                authz: allowed('parameters'),
-                presentation: {
-                  kind: 'drawer',
-                  title: 'process.admin.parameters.title',
-                },
-                componentLoader: () => import('./parameters-dialog.js'),
-              },
-            ],
-          },
-        ],
       },
       {
-        name: 'processFlows',
-        path: '/process/flows',
+        // The flow of one type is a page of its own (docs/design/luong-duyet-dag.md, 5.2), not a drawer over the
+        // table: the diagram needs the width, so the shell leaves out its second column (`WORKSPACE_PAGES`, shell.md).
+        // The route keeps the id `processDefinition`, which page grants refer to.
+        name: 'processDefinition',
+        path: '/process/definitions/:type',
         auth: 'required',
         authz: allowed('read'),
-        // No tab since 2026-12-12: the flows are the "Ai duyệt" block of a type's page; this address keeps the editors.
-        breadcrumb: { title: 'process.admin.tabs.flows' },
-        componentLoader: () => import('./flows.js'),
+        breadcrumb: { title: 'luongDuyet.crumb' },
+        componentLoader: () => import('./flow/page.js'),
         children: [
           {
-            name: 'processFlowNew',
-            path: 'new',
-            authz: allowed('approvalFlows'),
-            breadcrumb: { title: 'process.admin.flow.newTitle' },
-            // A new case is a lane of the type's design drawer now.
-            componentLoader: () => import('./flow-new-redirect.js'),
+            // "Sơ đồ": the state diagram, a drawer since 2026-12-12 (docs/design/vong-2-danh-so-quy-trinh.md).
+            name: 'processDiagram',
+            path: 'diagram',
+            authz: allowed('read'),
+            presentation: {
+              kind: 'drawer',
+              title: 'quyTrinh5.blocks.diagram',
+            },
+            componentLoader: () => import('./diagram-drawer.js'),
           },
           {
-            name: 'processFlow',
-            path: ':flowId',
-            breadcrumb: { title: 'process.admin.flow.title' },
-            componentLoader: () => import('./flow-redirect.js'),
+            name: 'processParameters',
+            path: 'parameters',
+            authz: allowed('parameters'),
+            presentation: {
+              kind: 'drawer',
+              title: 'process.admin.parameters.title',
+            },
+            componentLoader: () => import('./parameters-dialog.js'),
           },
         ],
       },

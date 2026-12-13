@@ -237,6 +237,7 @@ export default function DevicesPage(): ReactElement {
                 name: name(row.original),
               })}
               exposed={['signOut']}
+              exposedVariant='outline'
               actions={[
                 {
                   key: 'signOut',

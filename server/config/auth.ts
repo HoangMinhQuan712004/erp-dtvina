@@ -52,7 +52,9 @@ const auth: AppConfigFactory<AuthConfig> = defineAuthConfig({
     ],
     // Application change (docs/design/platform.md, "Bảo mật"): no self-registration; administrators create accounts.
     emailAndPassword: { enabled: true, autoSignIn: true, disableSignUp: true },
-    session: { storeSessionInDatabase: true },
+    // Application change (owner, 2026-12-13): the sign-in page's box says "Giữ đăng nhập 30 ngày", so a remembered
+    // session lasts 30 days (Better Auth's default is 7). An unticked box gives a browser-session cookie instead.
+    session: { storeSessionInDatabase: true, expiresIn: 60 * 60 * 24 * 30 },
     account: { encryptOAuthTokens: true },
   },
 });

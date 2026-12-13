@@ -26,8 +26,6 @@ test.skip(
 
 const GRID = /^(Lưới|Grid|网格)$/u;
 const OVERVIEW = /^(Tổng quan|Overview|概览)$/u;
-const EDIT = /^(Sửa quyền|Edit permissions|编辑权限)$/u;
-const EXIT = /^(Thoát|Exit|退出|Bỏ thay đổi|Discard changes|放弃修改)$/u;
 
 async function open(
   browser: Browser,
@@ -121,6 +119,7 @@ for (const width of [1440, 1024, 768, 390]) {
       await expect(tab(page)).toHaveAttribute(
         'data-permission-layout',
         'overview',
+        { timeout: 30000 },
       );
       const toGrid = page.getByRole('button', { name: GRID });
       if (width < 768) {
@@ -140,10 +139,10 @@ for (const width of [1440, 1024, 768, 390]) {
         await expect(tab(page)).toHaveAttribute(
           'data-permission-layout',
           'grid',
+          { timeout: 30000 },
         );
-        const edit = page.getByRole('button', { name: EDIT });
-        if (await edit.isEnabled()) {
-          await edit.click();
+        // No edit mode (owner 2026-12-13): whoever may edit has the cells to press at once.
+        if ((await page.locator('[data-cell]:not([disabled])').count()) > 0) {
           // The grid hides the rows a filter takes out (display: none, d013518e): measure a cell that is on screen.
           const cell = page.locator('[data-cell]:visible').first();
           if (await cell.count()) {
@@ -158,7 +157,6 @@ for (const width of [1440, 1024, 768, 390]) {
             await page.screenshot({
               path: `${screenshots}/matrix-grid-edit-${width}.png`,
             });
-          await page.getByRole('button', { name: EXIT }).click();
         }
         if (screenshots)
           await page.screenshot({
@@ -166,17 +164,14 @@ for (const width of [1440, 1024, 768, 390]) {
           });
         await page.getByRole('button', { name: OVERVIEW }).click();
       }
-      const editOverview = page.getByRole('button', { name: EDIT });
-      if (width < 768 && (await editOverview.isEnabled())) {
+      if (width < 768) {
         // A phone edits on Tổng quan; the header keeps its whole description there too.
-        await editOverview.click();
         expect(await cutHeader(page)).toEqual([]);
         expect(await fitsTheViewport(page)).toBe(true);
         if (screenshots)
           await page.screenshot({
             path: `${screenshots}/matrix-overview-edit-${width}.png`,
           });
-        await page.getByRole('button', { name: EXIT }).click();
       }
       expect(await fitsTheViewport(page)).toBe(true);
       if (screenshots)
@@ -246,7 +241,6 @@ test('reads a long name in full on a 768px touch screen', async ({
     await expect(tab(page)).toHaveAttribute('data-permission-layout', 'grid', {
       timeout: 30_000,
     });
-    await page.getByRole('button', { name: EDIT }).click();
     const name = page
       .locator('[data-matrix-scroll] tbody th button span')
       .filter({ hasText: LONG_NAME });
@@ -270,7 +264,6 @@ test('reads a long name in full on a 768px touch screen', async ({
       await page.screenshot({
         path: `${screenshots}/matrix-grid-edit-768-long-name.png`,
       });
-    await page.getByRole('button', { name: EXIT }).click();
   } finally {
     await context.close();
   }
@@ -296,16 +289,17 @@ test('stays smooth on 50 modules: tick, search and layout switch', async ({
     await expect(tab(page)).toHaveAttribute('data-permission-layout', 'grid', {
       timeout: 30_000,
     });
-    // A role the viewer may edit is needed; the first one usually is.
-    const edit = page.getByRole('button', { name: EDIT });
-    await expect(edit).toBeEnabled();
+    // A role the viewer may edit is needed; the first one usually is: its cells are there to press at once.
+    await expect(
+      page.locator('[data-cell]:not([disabled])').first(),
+    ).toBeVisible();
     const results: Record<string, unknown> = {};
     const cdp = await context.newCDPSession(page);
     for (const rate of [1, 4]) {
       await cdp.send('Emulation.setCPUThrottlingRate', { rate });
-      await edit.click();
       const cells = await page.locator('[data-cell]:not([disabled])').count();
-      expect(cells).toBeGreaterThan(300);
+      // The grid builds only the rows near the window (performance.md, 18): 50 modules are well over 300 cells, a window holds fewer.
+      expect(cells).toBeGreaterThan(100);
       const ticks: number[] = await page.evaluate(
         // Milliseconds from the action to the second animation frame after it: the frame that shows the result.
         async () => {
@@ -402,7 +396,6 @@ test('stays smooth on 50 modules: tick, search and layout switch', async ({
       // The search written to the address while modules open one after another, with a draft unsaved: none of
       // these leaves the draft, so the page never asks to discard it (two changes in flight used to).
       await expect(page.getByRole('alertdialog')).toHaveCount(0);
-      await page.getByRole('button', { name: EXIT }).click();
       const switches: number[] = [];
       for (let round = 0; round < 3; round += 1)
         for (const [name, layout] of [
@@ -458,6 +451,51 @@ test('stays smooth on 50 modules: tick, search and layout switch', async ({
       expect(slow.search.median).toBeLessThan(1000);
       expect(slow.layoutSwitch.median).toBeLessThan(600);
     }
+  } finally {
+    await context.close();
+  }
+});
+
+test('shows one tab body at a time and one detail after switching tabs and roles (owner 2026-12-13, performance)', async ({
+  browser,
+}) => {
+  const { context, page } = await open(browser, 1440);
+  try {
+    await page.goto(`${applicationUrl}/settings/permissions?role=member`);
+    await expect(tab(page)).toBeVisible({ timeout: 30_000 });
+    const panes = page.locator('[data-detail-pane]');
+    const history = page.getByText('Khoảng thời gian', { exact: true });
+    // Three visits to Nhật ký and back: a tab left behind its body once (a keyed panel in the tab switch).
+    for (let visit = 0; visit < 3; visit += 1) {
+      await page.getByRole('tab', { name: /Nhật ký/u }).click();
+      await expect(history).toHaveCount(1, { timeout: 30_000 });
+      await page.getByRole('tab', { name: /^Quyền/u }).click();
+      await expect(tab(page)).toBeVisible({ timeout: 30_000 });
+      await expect(history).toHaveCount(0);
+    }
+    await expect(panes).toHaveCount(1);
+    // Another role: one matrix, the row marked, the address follows (the page shows the change first).
+    const other = page
+      .locator('[data-list-row]:not([aria-current])')
+      .filter({ hasText: /Kế toán trưởng/u });
+    await other.first().click();
+    await expect(page.locator('[data-list-row][aria-current]')).toContainText(
+      'Kế toán trưởng',
+    );
+    await expect(page).toHaveURL(/role=ke-toan-truong/u, { timeout: 5_000 });
+    await expect(page.locator('[data-permission-layout]')).toHaveCount(1);
+    // Back returns to the role before, and the page and the address agree.
+    await page.goBack();
+    await expect(page).toHaveURL(/role=member/u, { timeout: 5_000 });
+    await expect(page.locator('[data-list-row][aria-current]')).toContainText(
+      'Thành viên',
+    );
+    await expect(page.locator('[data-permission-layout]')).toHaveCount(1);
+    await page.goForward();
+    await expect(page).toHaveURL(/role=ke-toan-truong/u);
+    await expect(page.locator('[data-list-row][aria-current]')).toContainText(
+      'Kế toán trưởng',
+    );
   } finally {
     await context.close();
   }

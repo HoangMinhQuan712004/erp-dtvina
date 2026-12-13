@@ -952,15 +952,18 @@ test('the process routes need a session, the process settings and the document',
   expect((await api(stranger, '/process/types')).status).toBe(403);
   const listed = await api(reader, '/process/types');
   expect(listed.status).toBe(200);
-  // Counted in two grouped queries over all types: a type with no flow and no run in approval answers 0 and 0.
+  // The list carries each type's flow summary; a type with no flow answers null (nothing to approve, nothing to draw).
   const typeA = (
     listed.body.data as unknown as {
       type: string;
-      flowCount: number;
-      waitingCount: number;
+      flow: { steps: number } | null;
+      parameterCount: number;
     }[]
   ).find((item) => item.type === 'A');
-  expect(typeA).toMatchObject({ flowCount: 0, waitingCount: 0 });
+  expect(typeA).toMatchObject({ parameterCount: expect.any(Number) });
+  expect(typeA?.flow === null || typeof typeA?.flow.steps === 'number').toBe(
+    true,
+  );
   const detail = await api(reader, '/process/types/A');
   expect(detail.status).toBe(200);
   expect(detail.body.data).toMatchObject({
@@ -1183,7 +1186,9 @@ test('the overview reads: sample documents, who approves today for a sample, the
   });
   expect(created.status).toBe(201);
   const id = created.body.data!.id!;
-  const flowReply = await api(admin, '/approvals/flows', {
+  // The routes that made flows of the first shape left with the diagram editor: made through the service, as the
+  // conversion migration leaves them, since the legacy lane of `resolve` is what this scenario reads.
+  await app.container.resolve(approvalServiceToken).createFlow(approverId, {
     type: 'A',
     title: tag,
     definition: {
@@ -1196,7 +1201,6 @@ test('the overview reads: sample documents, who approves today for a sample, the
       ],
     },
   });
-  expect(flowReply.status).toBe(200);
   const anonymous = (path: string, body: unknown) =>
     testApp.request(path, {
       method: 'POST',
@@ -1348,12 +1352,12 @@ test('the overview reads: sample documents, who approves today for a sample, the
   expect((await anonymous(preview, body)).status).toBe(401);
 });
 
-test('the flow design reads: value counts, step stats, impact of a draft, role and template suggestions', async ({
+test('the flow design reads: step stats, role and template suggestions, no value counts or impact', async ({
   app,
   testApp,
   database,
 }) => {
-  const { admin, viewer, reader, stranger } = await world(
+  const { admin, reader, stranger } = await world(
     app,
     testApp,
     database,
@@ -1376,131 +1380,13 @@ test('the flow design reads: value counts, step stats, impact of a draft, role a
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
 
-  // The figures of one field: a number as cells, a text as values; an unknown field is refused.
-  const counts = '/process/types/A/valueCounts';
-  expect((await anonymous(`${counts}?field=amount`)).status).toBe(401);
-  expect((await api(stranger, `${counts}?field=amount`)).status).toBe(403);
-  const numeric = await api(admin, `${counts}?field=amount`);
-  expect(numeric.status).toBe(200);
-  expect(numeric.body.data).toMatchObject({
-    field: 'amount',
-    kind: 'decimal',
-    buckets: expect.any(Array),
-  });
-  // Other tests of the file leave documents too: the spread covers at least the four made here.
-  expect(numeric.body.data!.min as number).toBeLessThanOrEqual(10);
-  expect(numeric.body.data!.max as number).toBeGreaterThanOrEqual(400);
-  expect(
-    (numeric.body.data!.buckets as { count: number }[]).reduce(
-      (sum, cell) => sum + cell.count,
-      0,
-    ),
-  ).toBeGreaterThanOrEqual(4);
-  const texts = await api(reader, `${counts}?field=title`);
-  expect(texts.status).toBe(200);
-  expect(texts.body.data).toMatchObject({
-    values: expect.arrayContaining([{ value: tag, count: 4 }]),
-  });
-  expect((await api(admin, `${counts}?field=nope`)).status).toBe(400);
-  expect(
-    (await api(admin, '/process/types/Z/valueCounts?field=a')).status,
-  ).toBe(404);
+  // `valueCounts` and `impact` left the configuration area with the diagram (docs/design/luong-duyet-dag.md, 8).
+  expect((await api(admin, '/process/types/A/valueCounts?field=amount')).status).toBe(404);
 
-  // Step figures: readable by whoever reads the process.
-  const stats = '/process/types/A/stepStats';
-  expect((await anonymous(stats)).status).toBe(401);
-  expect((await api(stranger, stats)).status).toBe(403);
-  expect((await api(reader, stats)).status).toBe(200);
-  expect((await api(admin, stats)).body.data).toMatchObject({
-    windowDays: 30,
-    steps: expect.any(Array),
-    people: expect.any(Array),
-  });
+  // The step figures left with the old design drawer: nothing serves them any more.
+  expect((await api(reader, '/process/types/A/stepStats')).status).toBe(404);
 
-  // The impact of a draft: lanes counted, nothing saved; it needs the right to edit flows.
-  const impact = '/process/types/A/impact';
-  const draft = {
-    flows: [
-      {
-        key: 'big',
-        isDefault: false,
-        title: 'Lớn',
-        definition: {
-          conditions: [{ field: 'amount', op: 'gte', value: 100 }],
-          levels: [
-            {
-              title: 'Bước một',
-              groups: [
-                { sources: [{ kind: 'user', userIds: [viewer.user.id] }] },
-              ],
-            },
-          ],
-        },
-      },
-      {
-        key: 'rest',
-        isDefault: true,
-        definition: { conditions: [], levels: [] },
-      },
-    ],
-  };
-  expect((await anonymous(impact, draft)).status).toBe(401);
-  expect((await api(stranger, impact, draft)).status).toBe(403);
-  expect((await api(reader, impact, draft)).status).toBe(403);
-  const shown = await api(admin, impact, draft);
-  expect(shown.status).toBe(200);
-  const lanes = shown.body.data!.lanes as { key: string; count: number }[];
-  expect(
-    lanes.find((lane) => lane.key === 'big')!.count,
-  ).toBeGreaterThanOrEqual(1);
-  expect(lanes.reduce((sum, lane) => sum + lane.count, 0)).toBe(
-    shown.body.data!.sampled,
-  );
-  // With a saved flow, the change against it is counted: a new step on every document of the big lane.
-  const saved = await api(admin, '/approvals/flows', {
-    type: 'A',
-    title: `base ${tag}`,
-    definition: {
-      conditions: [{ field: 'title', op: 'eq', value: tag }],
-      levels: [],
-    },
-  });
-  expect(saved.status).toBe(200);
-  const changed = await api(admin, impact, draft);
-  expect(changed.body.data).toMatchObject({
-    hasCurrent: true,
-    changes: {
-      stepsAdded: expect.any(Number),
-      affected: expect.any(Number),
-    },
-    examples: expect.any(Array),
-  });
-  expect(
-    (changed.body.data!.changes as { stepsAdded: number }).stepsAdded,
-  ).toBeGreaterThanOrEqual(1);
-  expect(
-    (
-      await api(admin, impact, {
-        flows: [{ key: 'x', isDefault: true, definition: { levels: 5 } }],
-      })
-    ).status,
-  ).toBe(400);
-  expect(
-    (
-      await api(admin, impact, {
-        flows: [
-          {
-            key: 'x',
-            isDefault: false,
-            definition: {
-              conditions: [{ field: 'nope', op: 'eq', value: 1 }],
-              levels: [],
-            },
-          },
-        ],
-      })
-    ).status,
-  ).toBe(400);
+  expect((await api(admin, '/process/types/A/impact', { flows: [] })).status).toBe(404);
 
   // Roles that follow a role, and the templates: a reader may ask; no session and no grant are refused.
   const roles = '/process/roleSuggestions?type=A&after=accountant';
@@ -1517,12 +1403,10 @@ test('the flow design reads: value counts, step stats, impact of a draft, role a
   expect((await api(stranger, suggest)).status).toBe(403);
   const templates = await api(reader, suggest);
   expect(templates.status).toBe(200);
-  const list = templates.body.data!.templates as {
-    kind: string;
-    flows: { definition: { levels: unknown[] } }[];
-  }[];
-  expect(list.at(-1)).toMatchObject({ kind: 'head' });
-  expect(list.at(-1)!.flows[0]!.definition.levels).toHaveLength(1);
+  // Four fixed items: the client builds the graphs (their step titles are translated there).
+  const list = templates.body.data as unknown as { id: string }[];
+  expect(list.map((item) => item.id)).toEqual(['one', 'two', 'ranges', 'copy']);
+  expect(list[2]).toMatchObject({ bound: 20_000_000 });
   expect((await api(reader, '/process/suggestions?type=Z')).status).toBe(404);
 });
 

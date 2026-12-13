@@ -8,6 +8,11 @@ const homeSetup = {
     chart: 'Accounting regime',
     tt99: 'Circular 99/2025/TT-BTC, enterprises',
     tt133: 'Circular 133/2016/TT-BTC, small and medium enterprises',
+    tt99Title: 'Circular 99/2025/TT-BTC',
+    tt99Sub: 'Enterprises',
+    tt133Title: 'Circular 133/2016/TT-BTC',
+    tt133Sub: 'Small and medium enterprises',
+    taxIdHint: '10 or 13 digits',
     chartLocked: 'The chart of accounts is loaded, so it cannot change here.',
     chartFromFile: 'Chart of accounts loaded from a file',
     start: 'First day of the fiscal year',
@@ -24,6 +29,7 @@ const homeSetup = {
     title: 'Initial setup',
     progress: '{{done}} of {{total}} done',
     strip: 'Initial setup, {{done}} of {{total}} done',
+    stripLeft: 'Still to do: {{steps}}',
     steps: 'Setup steps',
     resume: 'Continue setup',
     skip: 'Skip this step',
@@ -65,7 +71,7 @@ const homeSetup = {
     },
     bank: {
       title: 'Bank accounts',
-      text: 'Used for receipts, payments and bank reconciliation.',
+      text: 'Used for receipts, payments and bank reconciliation. Each account needs a bank, an account number and a matching ledger account.',
     },
     customers: {
       title: 'Customers',

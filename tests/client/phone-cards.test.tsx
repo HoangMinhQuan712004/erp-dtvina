@@ -9,11 +9,12 @@ import type {
   MatrixModule,
   VisibleSection,
 } from '../../client/pages/settings/permissions/matrix/modules.js';
-import { RoleTable } from '../../client/pages/settings/permissions/matrix/role-table.js';
+import { Overview } from '../../client/pages/settings/permissions/matrix/overview.js';
 
 /**
- * Under 768px every list is cards (components.md, "Phone lists give renderCard"): the Roles list and the role's
- * "Tổng quan" table (kc4). Each is checked as the DataTable draws a phone: a card per row and no `<table>`.
+ * Under 768px every list is cards (components.md, "Phone lists give renderCard"): the Roles list is checked as the
+ * DataTable draws a phone: a card per row and no `<table>`. The role's "Tổng quan" is one card per subsystem on every
+ * width (owner 2026-12-13: no table beside blocks), with lines at least 44px tall under a finger.
  */
 const namespace = 'phone-cards-test';
 const namespaces = {
@@ -116,26 +117,24 @@ const draft: Draft = {
 };
 
 describe('Role overview on a phone', () => {
-  it('shows each subsystem as a card: name, level, the granted actions as words and the scope, and no table', async () => {
+  it('shows each subsystem as a card with a line per module that is big enough to press, and no table', async () => {
     phone();
     await renderWithApp(
-      <RoleTable
+      <Overview
         sections={[section]}
         draft={draft}
         changed={new Set()}
+        editing
         selected={undefined}
+        riskMode={false}
         onOpen={() => {}}
-        empty={<p>Nothing</p>}
       />,
       { namespace, namespaces },
     );
     expect(screen.queryByRole('table')).toBeNull();
-    const [card] = cards();
-    expect(card).toBeDefined();
-    expect(within(card).getByText('Accounting')).toBeVisible();
-    // The press that opens the modules is in the card, at least 44px under a finger (a class check: jsdom has no layout).
-    const open = within(card).getByRole('button', { expanded: false });
-    expect(open.className).toContain('pointer-coarse:size-11');
-    expect(within(card).getByText('All')).toBeVisible();
+    const card = screen.getByRole('region', { name: 'Accounting' });
+    const line = within(card).getByRole('button', { name: /Receipt/u });
+    // A class check: jsdom has no layout.
+    expect(line.className).toContain('pointer-coarse:min-h-11');
   });
 });

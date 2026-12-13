@@ -83,7 +83,7 @@ export function DetailHeader({
       <div
         ref={rowRef}
         data-slot='detail-head-row'
-        className='sticky top-0 z-20 flex min-w-0 shrink-0 items-start gap-2 bg-background px-3 pt-3 pb-2 md:gap-3 md:px-5 md:pt-4'
+        className='sticky top-0 z-20 flex min-w-0 shrink-0 items-start gap-2 bg-background px-4 pt-3 pb-2 md:gap-3 md:pt-4'
       >
         {drawer?.start}
         {back ? (
@@ -149,7 +149,7 @@ export function DetailHeader({
       {description || (facts && facts.length > 0) ? (
         <div
           data-slot='detail-meta'
-          className='flex min-w-0 flex-col gap-1 bg-background px-3 pb-1 md:px-5'
+          className='flex min-w-0 flex-col gap-1 bg-background px-4 pb-1'
         >
           {description ? (
             // A div, not a p: a description may hold block content (a unit's path is a <nav>), which a p cannot contain.
@@ -178,7 +178,7 @@ export function DetailHeader({
       {tabs ? (
         <div
           data-slot='detail-tabs'
-          className='sticky top-(--detail-head-height,0px) z-20 border-b bg-background px-3 md:px-5'
+          className='sticky top-(--detail-head-height,0px) z-20 border-b bg-background px-4'
         >
           {tabs}
         </div>

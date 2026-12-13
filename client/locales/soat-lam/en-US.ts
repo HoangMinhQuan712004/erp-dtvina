@@ -8,6 +8,8 @@ export const soatLam = {
     previewPhone: 'Phone',
     previewEmail: 'Email',
     previewWebsite: 'Website',
+    previewNone: 'none yet',
+    previewEmpty: 'No address, phone, email or website yet.',
     previewLogo: 'Logo',
   },
   roles: {
