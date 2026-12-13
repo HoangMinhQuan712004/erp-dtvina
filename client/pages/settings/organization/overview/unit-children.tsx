@@ -33,11 +33,11 @@ import { Button } from '#components/ui/button';
 import { Toggle } from '#components/ui/toggle';
 import { useListData } from '#hooks/use-list-data';
 
-import { lacksHead } from '../chart/model.js';
 import { buildTree, unitTone, type OrgUnitRow } from '../model.js';
 import {
   LOCAL_FILTERS,
   SERVER_FILTERS,
+  attentionOf,
   branchRows,
   filterCounts,
   isChildFilter,
@@ -135,7 +135,7 @@ export function UnitChildren({
         filter,
         flags,
         search,
-      }),
+      }).map((row) => ({ ...row, attention: attentionOf(row.unit, flags) })),
     [base, filter, flags, search, unit.effective],
   );
   const withIntake = units.some(
@@ -178,10 +178,6 @@ export function UnitChildren({
     (row: OrgUnitRow): ReactNode =>
       row.head ? (
         <PersonCell id={row.head.id} name={row.head.name} size={24} />
-      ) : lacksHead(row) ? (
-        <StatusBadge tone='warning' size='sm'>
-          {t('orgChart.children.noHead')}
-        </StatusBadge>
       ) : (
         <span className='text-muted-foreground'>
           {t('orgChart.children.none')}
@@ -313,6 +309,29 @@ export function UnitChildren({
             } satisfies ColumnDef<ChildRow>,
           ]
         : []),
+      {
+        id: 'attention',
+        accessorFn: (row: ChildRow) => row.attention?.length ?? 0,
+        header: t('orgChart.children.columns.attention'),
+        meta: { label: t('orgChart.children.columns.attention') },
+        cell: ({ row }: { row: { original: ChildRow } }) => {
+          const [first, ...rest] = row.original.attention ?? [];
+          return first ? (
+            <span className='flex min-w-0 flex-wrap items-center gap-1'>
+              <StatusBadge tone='warning' size='sm'>
+                {t(`orgChart.children.attention.${first}`)}
+              </StatusBadge>
+              {rest.length ? (
+                <span className='text-xs text-muted-foreground'>
+                  {t('orgChart.children.attention.more', {
+                    count: rest.length,
+                  })}
+                </span>
+              ) : null}
+            </span>
+          ) : null;
+        },
+      } satisfies ColumnDef<ChildRow>,
       ...(canEdit
         ? [
             {

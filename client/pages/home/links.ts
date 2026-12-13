@@ -16,8 +16,11 @@ const ROUTES = [
     type: 'paymentEntry',
     title: 'accountingPayment.title',
     list: 'accountingPaymentEntries',
+    create: 'accountingPaymentEntriesNew',
     record: 'accountingPaymentEntriesRecord',
   },
+  // "Báo cáo" of the money block opens the trial balance.
+  { type: 'reports', title: '', list: 'accountingTrialBalance' },
 ];
 
 export function useHomeLinks(): DocumentLinks {

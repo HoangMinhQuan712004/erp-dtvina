@@ -20,7 +20,16 @@ import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 
+import {
+  FlowDefinitionError,
+  normalizeFlow,
+  type FlowDefinition,
+} from '../approval/flow.js';
+import { MEMBER_KINDS } from '../approval/state.js';
 import { approvalServiceToken } from '../approval/service.js';
+import { DesignError, processDesignServiceToken } from '../approval/design.js';
+import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
+import { ASSISTANT_ACCESS } from '../agents/chat-access.js';
 import { auditServiceToken } from '../audit/service.js';
 import {
   documentRegistryToken,
@@ -103,6 +112,43 @@ const RunsQuery = z
     offset: z.coerce.number().int().min(0).max(1_000_000).optional(),
   })
   .strict();
+/** A stored value as text: strings as they are, anything else as nothing (never "[object Object]"). */
+const text = (value: unknown): string =>
+  typeof value === 'string' ? value : '';
+const DraftFlows = z
+  /** The type's flows as designed, in the order they are tried: lanes, each with the saved flow it comes from. */
+  .array(
+    z
+      .object({
+        key: z.string().min(1).max(64),
+        id: z.string().min(1).max(64).optional(),
+        title: z.string().max(200).optional(),
+        isDefault: z.boolean(),
+        definition: z.unknown(),
+      })
+      .strict(),
+  )
+  .min(1)
+  .max(30);
+const ResolveInput = z
+  .object({
+    /** An existing document the approvers are worked out for; without it, `values` stand for the document. */
+    documentId: z.string().min(1).max(64).optional(),
+    /** Field values typed in "Thử luồng"; they override those of `documentId` when both are given. */
+    values: z.record(z.string().min(1).max(64), z.unknown()).optional(),
+    /** Who submits (the person the flow's "submitter's unit" steps start from); the caller by default. */
+    submitterId: z.string().min(1).max(64).optional(),
+    /** Pin the flow instead of letting the document's values choose it. */
+    flowId: z.string().min(1).max(64).optional(),
+    /** The flow's levels as being edited (an unsaved step), in place of the saved ones. */
+    definition: z.unknown().optional(),
+    /** The lanes as being designed (see `impact`): the document takes the first whose conditions hold. */
+    flows: DraftFlows.optional(),
+  })
+  .strict();
+const SamplesQuery = z
+  .object({ limit: z.coerce.number().int().min(1).max(20).optional() })
+  .strict();
 const ParametersInput = z
   .object({
     values: z.record(
@@ -113,6 +159,74 @@ const ParametersInput = z
     expectedVersion: z.number().int().min(0),
   })
   .strict();
+
+const ValueCountsQuery = z
+  .object({ field: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,63}$/u) })
+  .strict();
+const StepStatsParams = TypeParams;
+const ImpactInput = z.object({ flows: DraftFlows }).strict();
+const RoleSuggestionsQuery = z
+  .object({
+    type: typeKey,
+    after: z.string().min(1).max(64),
+  })
+  .strict();
+const SuggestionsQuery = z.object({ type: typeKey }).strict();
+const DraftInput = z
+  .object({
+    /** The flow in the person's own words. */
+    text: z.string().trim().min(3).max(1000),
+    /** The roles the draft may name (key and display name); the model is told no others. */
+    roles: z
+      .array(
+        z
+          .object({
+            key: z.string().min(1).max(64),
+            title: z.string().min(1).max(200),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(300),
+  })
+  .strict();
+
+const DESIGN_STATUS = {
+  DOC_TYPE_NOT_FOUND: 'NOT_FOUND',
+  FIELD_NOT_FOUND: 'INVALID_ARGUMENT',
+  FLOW_INVALID: 'INVALID_ARGUMENT',
+  DRAFT_INVALID: 'INVALID_ARGUMENT',
+} as const;
+/** The design service's refusals as the standard error body. */
+async function design<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    if (error instanceof DesignError)
+      throw new ApiError({
+        status: DESIGN_STATUS[error.reason],
+        reason: error.reason,
+        domain: 'process',
+        message: error.message,
+        ...(error.field
+          ? {
+              fieldViolations: [
+                { field: error.field, description: error.message },
+              ],
+            }
+          : {}),
+      });
+    throw error;
+  }
+}
+
+/** The cases in the order they are tried, the default flow last. */
+const orderedLanes = <T extends { readonly isDefault: boolean }>(
+  list: readonly T[],
+): T[] => [
+  ...list.filter((lane) => !lane.isDefault),
+  ...list.filter((lane) => lane.isDefault),
+];
 
 const errors = {
   '400': apiErrorResponse(400),
@@ -166,6 +280,89 @@ export const processRoutes: AppApiRouteContribution<Application> =
       return type;
     };
 
+    const DAY = 86_400_000;
+    /**
+     * The figures of one type (docs/design/vong-3-quy-trinh-danh-so.md): documents waiting and the oldest wait, and in
+     * the last 30 days how many were approved or returned and how long approving took on average. Counts are grouped
+     * in SQL; the average reads at most the 2000 newest approvals, so it is bounded however many runs exist.
+     */
+    const runStats = async (key: string) => {
+      const query = app.container
+        .resolve(databaseManagerToken)
+        .connection().query;
+      const since = new Date(Date.now() - 30 * DAY);
+      const waiting = await query
+        .selectFrom('approvalRuns')
+        .select((eb) => [
+          eb.fn.countAll().as('count'),
+          eb.fn.min('submittedAt').as('oldest'),
+        ])
+        .where('type', '=', key)
+        .where('status', '=', 'running')
+        .executeTakeFirst<{
+          count: number | string;
+          oldest: Date | string | null;
+        }>();
+      const ended = await query
+        .selectFrom('approvalRuns')
+        .select((eb) => ['status', eb.fn.countAll().as('count')])
+        .where('type', '=', key)
+        .where('status', 'in', ['approved', 'returned'])
+        .where('endedAt', '>=', since)
+        .groupBy('status')
+        .execute<{ status: string; count: number | string }>();
+      const durations = await query
+        .selectFrom('approvalRuns')
+        .select(['submittedAt', 'endedAt'])
+        .where('type', '=', key)
+        .where('status', '=', 'approved')
+        .where('endedAt', '>=', since)
+        .orderBy('endedAt', 'desc')
+        .limit(2000)
+        .execute<{
+          submittedAt: Date | string;
+          endedAt: Date | string | null;
+        }>();
+      const spans = durations
+        .filter((row) => row.endedAt)
+        .map(
+          (row) =>
+            new Date(row.endedAt!).getTime() -
+            new Date(row.submittedAt).getTime(),
+        )
+        .filter((span) => span >= 0);
+      const count = (status: string) =>
+        Number(ended.find((row) => row.status === status)?.count ?? 0);
+      return {
+        waitingCount: Number(waiting?.count ?? 0),
+        oldestWaitingAt: waiting?.oldest
+          ? new Date(waiting.oldest).toISOString()
+          : null,
+        approvedCount30d: count('approved'),
+        returnedCount30d: count('returned'),
+        averageApprovalSeconds30d: spans.length
+          ? Math.round(
+              spans.reduce((sum, span) => sum + span, 0) / spans.length / 1000,
+            )
+          : null,
+      };
+    };
+    /** Documents of the type by status (all of them, not by the caller's view scope): the numbers of the diagram. */
+    const statusCounts = async (type: DocumentType) => {
+      const rows = await app.container
+        .resolve(databaseManagerToken)
+        .connection()
+        .query.selectFrom(type.collection)
+        .select((eb) => ['status', eb.fn.countAll().as('count')])
+        .groupBy('status')
+        .execute<{ status: string; count: number | string }>();
+      return Object.fromEntries(
+        rows.map((row) => [row.status, Number(row.count)]),
+      );
+    };
+
+    const designs = () => app.container.resolve(processDesignServiceToken);
+
     router.use('/process/*', auth.required(), authz.middleware());
 
     router.get(
@@ -175,7 +372,7 @@ export const processRoutes: AppApiRouteContribution<Application> =
         tags: ['Process'],
         summary: 'Document types and their processes',
         description:
-          "Every registered document type: its process version, whether it has an execution part, its parts and how many parameters it declares, how many active approval flows it has (`flowCount`), how many approval steps those flows hold in all (`stepCount`), the titles of the default flow's steps (`approvers`) and how many of its documents are in a running approval (`waitingCount`, counted over all documents, not by the caller's view scope). Titles are translation keys.",
+          "Every registered document type: its process version, whether it has an execution part, its parts and how many parameters it declares, how many active approval flows it has (`flowCount`), how many approval steps those flows hold in all (`stepCount`), the titles of the default flow's steps (`approvers`), every active flow as a lane in the order tried, the default last, with its title and the titles of its steps (`flows`), and how many of its documents are in a running approval (`waitingCount`, counted over all documents, not by the caller's view scope). Titles are translation keys.",
         operationId: 'listProcessTypes',
         responses: { '200': dataResponse(z.array(Anything)), ...errors },
       }),
@@ -204,26 +401,36 @@ export const processRoutes: AppApiRouteContribution<Application> =
             .groupBy('type')
             .execute<{ type: string; count: number | string }>(),
         );
-        // Steps in use per type (docs/design/lam-lai-5-module.md, "Quy trình duyệt"): the list shows "n bước" only for a
-        // type that has some. Only types with an active flow are read, each through the approval service.
-        const approvals = app.container.resolve(approvalServiceToken);
+        // Steps and lanes in use per type (docs/design/vong-3-quy-trinh-danh-so.md): the flows of every type that has an
+        // active one, read in two statements however many types there are.
         const steps = new Map<string, number>();
-        // Who approves, in the words of the default flow's steps: the list shows it so a type needs no click to be read.
+        // Who approves, in the words of each flow's steps: the list shows the default flow and every case under it.
         const approvers = new Map<string, string[]>();
-        for (const key of flows.keys()) {
-          const list = await approvals.listFlows(key);
-          const main = list.find((flow) => flow.active && flow.isDefault);
-          if (main?.definition.levels.length)
-            approvers.set(
-              key,
-              main.definition.levels.map((level) => level.title),
-            );
-          steps.set(
-            key,
-            list
-              .filter((flow) => flow.active)
-              .reduce((sum, flow) => sum + flow.levelCount, 0),
-          );
+        const lanes = new Map<
+          string,
+          {
+            id: string;
+            title: string;
+            isDefault: boolean;
+            approvers: string[];
+          }[]
+        >();
+        const definitions = await app.container
+          .resolve(approvalServiceToken)
+          .activeDefinitions([...flows.keys()]);
+        for (const item of definitions) {
+          const titles = item.definition.levels.map((level) => level.title);
+          steps.set(item.type, (steps.get(item.type) ?? 0) + titles.length);
+          if (item.isDefault && titles.length) approvers.set(item.type, titles);
+          lanes.set(item.type, [
+            ...(lanes.get(item.type) ?? []),
+            {
+              id: item.flowId,
+              title: item.title,
+              isDefault: item.isDefault,
+              approvers: titles,
+            },
+          ]);
         }
         return context.json({
           data: app.container
@@ -245,6 +452,7 @@ export const processRoutes: AppApiRouteContribution<Application> =
               flowCount: flows.get(type.key) ?? 0,
               stepCount: steps.get(type.key) ?? 0,
               approvers: approvers.get(type.key) ?? [],
+              flows: orderedLanes(lanes.get(type.key) ?? []),
               waitingCount: waiting.get(type.key) ?? 0,
             })),
         });
@@ -258,7 +466,7 @@ export const processRoutes: AppApiRouteContribution<Application> =
         tags: ['Process'],
         summary: 'The process of one document type',
         description:
-          "The diagram of its current version (`diagram.description` for the lifecycle diagram component, `diagram.mermaid` as text), the versions documents still run, the parts of its execution, each parameter with its bounds, default and current value, the parameter version new documents take, the follow-up actions with the step they run on, how it is created from each source, and the approval seam: Gửi duyệt's label and the flows (none before phase 9).",
+          "The diagram of its current version (`diagram.description` for the lifecycle diagram component, `diagram.mermaid` as text), the versions documents still run, the parts of its execution, each parameter with its bounds, default and current value, the parameter version new documents take, the follow-up actions with the step they run on, how it is created from each source, and the approval seam: Gửi duyệt's label and the flows (none before phase 9), `stats` (waiting now, the oldest wait, approved and returned in 30 days, the average approval time) and `statusCounts` (documents by status, all of them, not by the caller's view scope).",
         operationId: 'getProcessType',
         responses: { '200': dataResponse(Anything), ...errors },
       }),
@@ -345,6 +553,8 @@ export const processRoutes: AppApiRouteContribution<Application> =
               submitLabel: await gate.submitLabel(type.key),
               flows: await gate.flowsOf(type.key),
             },
+            stats: await runStats(type.key),
+            statusCounts: await statusCounts(type),
           },
         });
       },
@@ -468,13 +678,82 @@ export const processRoutes: AppApiRouteContribution<Application> =
           type,
           page.items.map((item) => String(item.id)),
         );
+        // Who the documents in Đang duyệt wait for: one query over the page's documents, never one per row.
+        const connection = app.container
+          .resolve(databaseManagerToken)
+          .connection();
+        const reviewing = page.items
+          .filter((item) => item.status === 'review')
+          .map((item) => String(item.id));
+        const tasks = reviewing.length
+          ? await connection.query
+              .selectFrom('approvalTasks')
+              .select([
+                'recordId',
+                'assigneeId',
+                'delegatedFromId',
+                'createdAt',
+              ])
+              .where('type', '=', type.key)
+              .where('recordId', 'in', reviewing)
+              .where('status', '=', 'pending')
+              .where('kind', 'in', [...MEMBER_KINDS])
+              .orderBy('createdAt')
+              .execute<{
+                recordId: string;
+                assigneeId: string;
+                delegatedFromId: string | null;
+                createdAt: Date | string;
+              }>()
+          : [];
+        const waitingOn = new Map<string, typeof tasks>();
+        for (const task of tasks)
+          waitingOn.set(task.recordId, [
+            ...(waitingOn.get(task.recordId) ?? []),
+            task,
+          ]);
+        const names = await namesOf([
+          ...tasks.flatMap((task) => [
+            task.assigneeId,
+            ...(task.delegatedFromId ? [task.delegatedFromId] : []),
+          ]),
+        ]);
+        const person = (id: string) => ({ id, name: names[id] ?? null });
+        // The numbers of the filter buttons: how many wait, how many have a follow-up that failed (bounded: ids only).
+        const waitingTotal = await connection.query
+          .selectFrom('approvalRuns')
+          .select((eb) => [eb.fn.countAll().as('count')])
+          .where('type', '=', type.key)
+          .where('status', '=', 'running')
+          .executeTakeFirst<{ count: number | string }>();
+        const stuck = await runs.stuckRecordIds(type);
         return context.json({
           data: {
             ...page,
-            items: page.items.map((item) => ({
-              ...item,
-              failedFollowUps: failed.get(String(item.id)) ?? 0,
-            })),
+            counts: {
+              waiting: Number(waitingTotal?.count ?? 0),
+              failed: stuck.length,
+            },
+            items: page.items.map((item) => {
+              const open = waitingOn.get(String(item.id)) ?? [];
+              const first = open[0];
+              return {
+                ...item,
+                failedFollowUps: failed.get(String(item.id)) ?? 0,
+                currentApprover: first
+                  ? {
+                      ...person(first.assigneeId),
+                      ...(first.delegatedFromId
+                        ? { delegatedFrom: person(first.delegatedFromId) }
+                        : {}),
+                    }
+                  : null,
+                approverCount: open.length,
+                waitingSince: first
+                  ? new Date(first.createdAt).toISOString()
+                  : null,
+              };
+            }),
           },
         });
       },
@@ -504,6 +783,327 @@ export const processRoutes: AppApiRouteContribution<Application> =
             ...view,
             actors: await namesOf(view.history.map((entry) => entry.actorId)),
           },
+        });
+      },
+    );
+
+    router.get(
+      '/process/types/:type/sampleDocuments',
+      allowed('read'),
+      describeRoute({
+        tags: ['Process'],
+        summary: 'Sample documents to work the approvers out for',
+        description:
+          'The newest documents of the type the caller may view (the same scopes as the type’s list), a few at most, each with its number, who made it, when, and its plain field values (`values`): the choices of "Người duyệt tính theo".',
+        operationId: 'listProcessSampleDocuments',
+        responses: { '200': dataResponse(z.array(Anything)), ...errors },
+      }),
+      apiValidator('param', TypeParams),
+      apiValidator('query', SamplesQuery),
+      async (context) => {
+        const { type: key } = context.req.valid('param');
+        const { limit } = context.req.valid('query');
+        const type = documentType(key);
+        const page = await translate(() =>
+          documents().list(callerOf(context), type.key, {
+            filter: [],
+            sort: ['-createdAt'],
+            limit: limit ?? 10,
+            offset: 0,
+          }),
+        );
+        const names = await namesOf(
+          page.items.map((item) => text(item.createdById)),
+        );
+        return context.json({
+          data: page.items.map((item) => ({
+            id: String(item.id),
+            number: (item.number as string | null | undefined) ?? null,
+            status: text(item.status),
+            createdAt: (item.createdAt as string | null | undefined) ?? null,
+            createdById:
+              (item.createdById as string | null | undefined) ?? null,
+            createdByName: names[text(item.createdById)] ?? null,
+            // What the document holds in each plain field: the sample "Thử luồng" starts from.
+            values: Object.fromEntries(
+              Object.entries(item).filter(
+                ([, value]) =>
+                  typeof value === 'string' ||
+                  typeof value === 'number' ||
+                  typeof value === 'boolean',
+              ),
+            ),
+          })),
+        });
+      },
+    );
+
+    router.post(
+      '/process/types/:type/resolve',
+      allowed('read'),
+      describeRoute({
+        tags: ['Process'],
+        summary: 'Who would approve a sample document, step by step',
+        description:
+          'Read-only: the flow the document would take (or `flowId`), and at each level the people who approve it today, with a delegate shown when one is in force, a level skipped by its conditions, and a level nobody can take (`status: error`). `definition` replaces the flow’s saved levels, so a step being edited answers before it is saved. Give `documentId` (one the caller may view, 404 otherwise), or only `values` (what "Thử luồng" typed: field values, with `submitterId` for who submits); `values` override the document’s. Nothing is written or sent.',
+        operationId: 'resolveProcessApprovers',
+        responses: { '200': dataResponse(Anything), ...errors },
+      }),
+      apiValidator('param', TypeParams),
+      apiValidator('json', ResolveInput),
+      async (context) => {
+        const { type: key } = context.req.valid('param');
+        const input = context.req.valid('json');
+        const type = documentType(key);
+        if (!input.documentId && !input.values)
+          throw new ApiError({
+            status: 'INVALID_ARGUMENT',
+            reason: 'RESOLVE_INPUT_MISSING',
+            domain: 'process',
+            message: 'Give a documentId or the values of the document.',
+          });
+        let record: Record<string, unknown> = {};
+        if (input.documentId) {
+          // The view scope first: a document the caller cannot see answers 404.
+          await translate(() =>
+            documents().get(callerOf(context), type.key, input.documentId!),
+          );
+          const row = await app.container
+            .resolve(databaseManagerToken)
+            .connection()
+            .query.selectFrom(type.collection)
+            .selectAll()
+            .where('id', '=', input.documentId)
+            .executeTakeFirst<Record<string, unknown>>();
+          if (!row) throw notFound(`There is no document ${input.documentId}.`);
+          record = row;
+        }
+        record = { ...record, ...(input.values ?? {}) };
+        let definition: FlowDefinition | undefined;
+        if (input.definition !== undefined) {
+          try {
+            // Checked and filled in as saving would, so a level without `conditions` reads as "always".
+            definition = normalizeFlow(input.definition, type, {
+              isDefault: false,
+            });
+          } catch (error) {
+            if (error instanceof FlowDefinitionError)
+              throw new ApiError({
+                status: 'INVALID_ARGUMENT',
+                reason: 'FLOW_INVALID',
+                domain: 'process',
+                message: error.message,
+              });
+            throw error;
+          }
+        }
+        const lanes = input.flows
+          ? await design(async () =>
+              designs().normalizeDraft(key, input.flows!),
+            )
+          : undefined;
+        const submitterId =
+          (input.submitterId ?? text(record.createdById)) ||
+          callerOf(context).userId;
+        const preview = await translate(() =>
+          app.container.resolve(approvalServiceToken).previewApprovers({
+            type: type.key,
+            record,
+            submitterId,
+            ...(input.flowId ? { flowId: input.flowId } : {}),
+            ...(definition ? { definition } : {}),
+            ...(lanes
+              ? {
+                  draft: lanes.map((lane) => ({
+                    key: lane.key,
+                    id: lane.id,
+                    title: lane.title,
+                    isDefault: lane.isDefault,
+                    definition: lane.definition,
+                  })),
+                }
+              : {}),
+          }),
+        );
+        return context.json({
+          data: {
+            ...preview,
+            sample: input.documentId
+              ? {
+                  id: input.documentId,
+                  number: (record.number as string | null | undefined) ?? null,
+                }
+              : null,
+          },
+        });
+      },
+    );
+
+    router.get(
+      '/process/types/:type/valueCounts',
+      allowed('read'),
+      describeRoute({
+        tags: ['Process'],
+        summary: 'How the last 30 days of a type are spread over one field',
+        description:
+          "Documents created in the last 30 days counted by the value of `field` (one of the fields a flow may split on, `GET /approvals/types/:type/fields`). A number or date field answers `buckets` (20 equal cells between `min` and `max`) for the distribution chart; any other answers `values`, most frequent first. `topShare` is the most frequent value's share and `lowEffect` is true from 90% (or a single value): splitting on it changes nothing. Bounded: at most 20 000 rows or 200 values are read.",
+        operationId: 'getProcessValueCounts',
+        responses: { '200': dataResponse(Anything), ...errors },
+      }),
+      apiValidator('param', TypeParams),
+      apiValidator('query', ValueCountsQuery),
+      async (context) => {
+        const { type } = context.req.valid('param');
+        const { field } = context.req.valid('query');
+        return context.json({
+          data: await design(() => designs().valueCounts(type, field)),
+        });
+      },
+    );
+
+    router.get(
+      '/process/types/:type/stepStats',
+      allowed('read'),
+      describeRoute({
+        tags: ['Process'],
+        summary: 'How long each approval step and each approver really take',
+        description:
+          'From the approval tasks of the type created in the last 30 days (5 000 newest at most): per flow, level and person the number of tasks and the average seconds to decide (`steps`), and per person across the type (`people`).',
+        operationId: 'getProcessStepStats',
+        responses: { '200': dataResponse(Anything), ...errors },
+      }),
+      apiValidator('param', StepStatsParams),
+      async (context) => {
+        const { type } = context.req.valid('param');
+        return context.json({
+          data: await design(() => designs().stepStats(type)),
+        });
+      },
+    );
+
+    router.post(
+      '/process/types/:type/impact',
+      allowed('approvalFlows'),
+      describeRoute({
+        tags: ['Process'],
+        summary: 'What saving a drafted flow would change',
+        description:
+          "Read-only. Runs the type's documents of the last 30 days (500 newest) through the saved flows and through `flows` (the draft, in the order tried; each lane names the saved flow `id` it comes from). Answers how many documents each draft lane takes (`lanes`), and, when flows are saved, how many change lane, gain or lose a step or keep their steps with other approvers (`changes`) with the first 20 affected (`examples`). With no saved flow only `lanes` is filled. Needs the `approvalFlows` action: examples name documents.",
+        operationId: 'previewProcessImpact',
+        responses: { '200': dataResponse(Anything), ...errors },
+      }),
+      apiValidator('param', TypeParams),
+      apiValidator('json', ImpactInput),
+      async (context) => {
+        const { type } = context.req.valid('param');
+        const { flows } = context.req.valid('json');
+        return context.json({
+          data: await design(() => designs().impact(type, flows)),
+        });
+      },
+    );
+
+    router.post(
+      '/process/types/:type/draft',
+      allowed('approvalFlows'),
+      describeRoute({
+        tags: ['Process'],
+        summary: 'Draft a flow from a sentence',
+        description:
+          "Read-only: nothing is saved. The sentence (`text`) and the roles the draft may name go to the AI area's model as a background job with a fixed JSON Schema; the answer is built into lanes and checked by the same normalisation as any draft, so a field the type lacks or a role not in `roles` never comes back. Answers `{ flows }` in the shape `impact` and `resolve` take. Needs `approvalFlows` and the permission to use the assistant (`erp.assistant`); 412 `AI_NOT_CONFIGURED` when no chat model is set, 502 `AI_FAILED` when the model fails or answers something unusable.",
+        operationId: 'draftProcessFlow',
+        responses: { '200': dataResponse(Anything), ...errors },
+      }),
+      apiValidator('param', TypeParams),
+      apiValidator('json', DraftInput),
+      async (context) => {
+        const { type } = context.req.valid('param');
+        const { text, roles } = context.req.valid('json');
+        const access = (
+          context.var as unknown as { authz: AuthorizationContext }
+        ).authz;
+        await access.require({
+          resource: { type: 'settings', id: ASSISTANT_ACCESS.id },
+          action: 'use',
+        });
+        const credentials = (
+          context.var as unknown as { auth?: { user: { id: string } } }
+        ).auth;
+        if (!app.container.has(agentsToken) || !credentials)
+          throw new ApiError({
+            status: 'FAILED_PRECONDITION',
+            reason: 'AI_NOT_CONFIGURED',
+            domain: 'process',
+            message: 'The AI area is not set up.',
+          });
+        const online = app.container.resolve(agentsToken).onlineAgent;
+        const ask = async (
+          prompt: string,
+          schema: object,
+        ): Promise<unknown> => {
+          try {
+            const job = await online.background({
+              user: { id: credentials.user.id },
+              authorization: access,
+              credentials,
+            });
+            await job.run([{ role: 'user', content: prompt }], schema);
+            return await job.get();
+          } catch (error) {
+            throw new ApiError({
+              status: 'UNAVAILABLE',
+              reason: 'AI_FAILED',
+              domain: 'process',
+              message:
+                error instanceof Error
+                  ? error.message.slice(0, 300)
+                  : 'The model did not answer.',
+            });
+          }
+        };
+        const flows = await design(() =>
+          designs().draftFromWords(type, text, roles, ask),
+        );
+        return context.json({ data: { flows } });
+      },
+    );
+
+    router.get(
+      '/process/roleSuggestions',
+      allowed('read'),
+      describeRoute({
+        tags: ['Process'],
+        summary: 'Which roles follow a role in the flows of the same subsystem',
+        description:
+          'For the "+" between steps: among the active flows of the other types of the type\'s subsystem, the roles that come right after `after` (a role key), by how many types do it (`types`, of `ofTypes` that use `after` at all).',
+        operationId: 'listProcessRoleSuggestions',
+        responses: { '200': dataResponse(Anything), ...errors },
+      }),
+      apiValidator('query', RoleSuggestionsQuery),
+      async (context) => {
+        const { type, after } = context.req.valid('query');
+        return context.json({
+          data: await design(() => designs().roleSuggestions(type, after)),
+        });
+      },
+    );
+
+    router.get(
+      '/process/suggestions',
+      allowed('read'),
+      describeRoute({
+        tags: ['Process'],
+        summary: 'Flows to start a type from, with the reasons',
+        description:
+          'Templates for "Bắt đầu từ một mẫu": the flows other types of the subsystem share (`chain`), a split on one of the type\'s own yes/no or choice fields (`split`) and the head of the submitter\'s unit (`head`), best first. Each carries `flows` (the lanes with their levels, ready to edit), `usage` (N of M types of the subsystem) and `reasons` (codes with figures from the last 30 days). `lowEffect` marks a split where one value holds 90% or more. `fields` lists the distribution summary of every field a split could use.',
+        operationId: 'listProcessSuggestions',
+        responses: { '200': dataResponse(Anything), ...errors },
+      }),
+      apiValidator('query', SuggestionsQuery),
+      async (context) => {
+        const { type } = context.req.valid('query');
+        return context.json({
+          data: await design(() => designs().suggestions(type)),
         });
       },
     );

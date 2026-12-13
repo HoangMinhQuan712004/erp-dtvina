@@ -279,6 +279,7 @@ export const print = {
       example: '示例',
       copy: '复制标签 {{tag}}',
       searchType: '搜索单据或报表类型',
+      search: '搜索标签、含义或示例',
       copied: '已复制',
       groups: {
         company: '公司',

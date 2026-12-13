@@ -664,18 +664,18 @@ test('example C: a return of imported goods takes back the goods and no tax', as
   expect(await vatReturn(w, 1)).toEqual(january);
 });
 
-test133('Circular 133 posts example A to the same account numbers', async ({
-  app,
-  testApp,
-}) => {
-  const w = await world(app, testApp, 'vn_tt133_2016');
-  const id = await approved(w);
-  // eslint-disable-next-line vitest/no-standalone-expect -- `test133` is `test` with the Circular 133 world.
-  expect(await ledger(app, w, id)).toEqual({
-    '156': [289_150_000, 0],
-    '331U': [0, 263_000_000],
-    '3333': [0, 26_150_000],
-    '1331': [28_765_000, 0],
-    '33312': [0, 28_765_000],
-  });
-});
+test133(
+  'Circular 133 posts example A to the same account numbers',
+  async ({ app, testApp }) => {
+    const w = await world(app, testApp, 'vn_tt133_2016');
+    const id = await approved(w);
+    // eslint-disable-next-line vitest/no-standalone-expect -- `test133` is `test` with the Circular 133 world.
+    expect(await ledger(app, w, id)).toEqual({
+      '156': [289_150_000, 0],
+      '331U': [0, 263_000_000],
+      '3333': [0, 26_150_000],
+      '1331': [28_765_000, 0],
+      '33312': [0, 28_765_000],
+    });
+  },
+);

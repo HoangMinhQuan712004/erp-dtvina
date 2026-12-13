@@ -62,6 +62,7 @@ const COUNTERS = {
   period: 'period_key',
   unit: 'unit_key',
   value: 'last_value',
+  at: 'updated_at',
 } as const;
 const SERIES = 'numbering_series';
 const REGISTRY = 'doc_registry';
@@ -162,6 +163,14 @@ export interface NumberingSeriesState extends NumberingSeries {
   readonly next: string | null;
   readonly nextValue: number;
   readonly periodKey: string;
+  /** Numbers issued in the current period (for a pattern with {DV}: for the unit asked for). */
+  readonly usedInPeriod: number;
+  /** The most the counter can reach: 10^digits - 1; null when the pattern has no counter. */
+  readonly capacity: number | null;
+  /** At least 90% of the capacity is used; the page warns before the counter runs out. */
+  readonly nearlyFull: boolean;
+  /** The number issued last in this period and when; null while nothing was issued. */
+  readonly lastIssued: { readonly number: string; readonly at: string } | null;
 }
 
 export interface NumberingTypeState {
@@ -388,10 +397,11 @@ export class NumberingService {
   ): Promise<number> {
     const knex = await tx.client<Knex>();
     if (tx.dialect === 'postgres' || tx.dialect === 'sqlite') {
-      const { table, series, period: p, unit, value } = COUNTERS;
+      const { table, series, period: p, unit, value, at } = COUNTERS;
+      const now = new Date();
       const result: unknown = await knex.raw(
-        `INSERT INTO ?? (??, ??, ??, ??) VALUES (?, ?, ?, 1)
-         ON CONFLICT (??, ??, ??) DO UPDATE SET ?? = ??.?? + 1
+        `INSERT INTO ?? (??, ??, ??, ??, ??) VALUES (?, ?, ?, 1, ?)
+         ON CONFLICT (??, ??, ??) DO UPDATE SET ?? = ??.?? + 1, ?? = ?
          RETURNING ??`,
         [
           table,
@@ -399,15 +409,19 @@ export class NumberingService {
           p,
           unit,
           value,
+          at,
           seriesId,
           period,
           unitKey,
+          now,
           series,
           p,
           unit,
           value,
           table,
           value,
+          at,
+          now,
           value,
         ],
       );
@@ -424,9 +438,14 @@ export class NumberingService {
     };
     const raised = await knex(COUNTERS.table)
       .where(where)
-      .increment(COUNTERS.value, 1);
+      .increment(COUNTERS.value, 1)
+      .update({ [COUNTERS.at]: new Date() });
     if (!raised)
-      await knex(COUNTERS.table).insert({ ...where, [COUNTERS.value]: 1 });
+      await knex(COUNTERS.table).insert({
+        ...where,
+        [COUNTERS.value]: 1,
+        [COUNTERS.at]: new Date(),
+      });
     const rows: Record<string, unknown>[] = await knex(COUNTERS.table)
       .where(where)
       .select(COUNTERS.value);
@@ -584,20 +603,59 @@ export class NumberingService {
 
   // ---------------------------------------------------------------------------------------------- Administration
 
-  private async counterValue(
+  private async counterRow(
     seriesId: string,
     period: string,
     unitKey: string,
-  ): Promise<number> {
+  ): Promise<{ value: number; updatedAt: Date | null }> {
     const row = await this.database
       .connection()
       .query.selectFrom(NUMBERING_TABLES.counters)
-      .select(['lastValue'])
+      .select(['lastValue', 'updatedAt'])
       .where('seriesId', '=', seriesId)
       .where('periodKey', '=', period)
       .where('unitKey', '=', unitKey)
-      .executeTakeFirst<{ lastValue: unknown }>();
-    return Number(row?.lastValue ?? 0);
+      .executeTakeFirst<{ lastValue: unknown; updatedAt: unknown }>();
+    const at = row?.updatedAt ? new Date(row.updatedAt as string) : null;
+    return {
+      value: Number(row?.lastValue ?? 0),
+      updatedAt: at && !Number.isNaN(at.getTime()) ? at : null,
+    };
+  }
+
+  /**
+   * The next `count` numbers a pattern would issue today, read only: the counter is read, never raised, so
+   * showing them reserves nothing. A pattern with {DV} needs `unitId`.
+   */
+  async nextNumbers(
+    seriesId: string,
+    options: {
+      readonly count: number;
+      readonly unitId?: string;
+      readonly at?: Date;
+    },
+  ): Promise<readonly string[]> {
+    const series = await this.findSeries(seriesId);
+    const parsed = parsePattern(series.pattern);
+    if (parsed.perUnit && !options.unitId) return [];
+    const context = {
+      ...dateParts(options.at ?? new Date(), this.timeZone),
+      unitId: options.unitId ?? null,
+    };
+    const period = periodKey(series.reset, context);
+    const { value } = await this.counterRow(
+      series.id,
+      period,
+      parsed.perUnit ? (options.unitId ?? '') : '',
+    );
+    const out: string[] = [];
+    for (let i = 1; i <= options.count; i++)
+      try {
+        out.push(renderNumber(parsed, context, value + i));
+      } catch {
+        break;
+      }
+    return out;
   }
 
   /** Every pattern of a type with the number it issues next today (with {DV}: for `unitId`). */
@@ -617,8 +675,24 @@ export class NumberingService {
         };
         const period = periodKey(item.reset, context);
         const unitKey = parsed.perUnit ? (options.unitId ?? '') : '';
-        const nextValue =
-          (await this.counterValue(item.id, period, unitKey)) + 1;
+        const counter = await this.counterRow(item.id, period, unitKey);
+        const nextValue = counter.value + 1;
+        const capacity =
+          parsed.digits > 0 ? 10 ** Math.min(parsed.digits, 9) - 1 : null;
+        let lastIssued: NumberingSeriesState['lastIssued'] = null;
+        if (
+          counter.value > 0 &&
+          counter.updatedAt &&
+          (!parsed.perUnit || options.unitId)
+        )
+          try {
+            lastIssued = {
+              number: renderNumber(parsed, context, counter.value),
+              at: counter.updatedAt.toISOString(),
+            };
+          } catch {
+            lastIssued = null;
+          }
         let next: string | null = null;
         if (!parsed.perUnit || options.unitId)
           try {
@@ -626,7 +700,16 @@ export class NumberingService {
           } catch {
             next = null;
           }
-        return { ...item, next, nextValue, periodKey: period };
+        return {
+          ...item,
+          next,
+          nextValue,
+          periodKey: period,
+          usedInPeriod: counter.value,
+          capacity,
+          nearlyFull: capacity !== null && counter.value >= capacity * 0.9,
+          lastIssued,
+        };
       }),
     );
     return {

@@ -14,6 +14,7 @@ import {
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
 import { Hono } from 'hono';
+import type { Knex } from 'knex';
 import { z } from 'zod';
 
 import { documentServiceToken, TOTAL_CAP } from '../documents/service.js';
@@ -23,13 +24,31 @@ import { companyToday } from '../accounting/company-today.js';
 import { addDays } from '../accounting/date-math.js';
 import {
   companyAmount,
+  earliestDue,
   type HomeAmountType,
 } from '../accounting/home-amounts.js';
+import {
+  initialsOf,
+  approvalFigure,
+  assignedFigure,
+  byUrgency,
+  latestReturn,
+  returnedFigure,
+  WORK_KINDS,
+  type HomeGroup,
+  type HomeUrgency,
+  type QueueDeps,
+  type Spread,
+  type WorkKey,
+} from '../accounting/home-queue.js';
+import { quickCreate, welcome } from '../accounting/home-people.js';
 import { homeFinance } from '../accounting/reports/home-finance.js';
 import { accountingReportServiceToken } from '../accounting/reports/service.js';
 import { REPORT_ACCESS } from '../accounting/reports/shared.js';
-import { approvalServiceToken } from '../approval/service.js';
 import { databaseManagerToken } from '@nocobase/db';
+import { documentRegistryToken } from '../documents/registry.js';
+import { organizationServiceToken } from '../organization/service.js';
+import { userDirectoryToken } from '../users/directory.js';
 import { callerOf } from './documents.js';
 
 const tags = ['Accounting'];
@@ -41,11 +60,39 @@ const errors = {
  * How many records, counted up to the cap every list counts to; `capped` says the real number is higher. With `detail` the
  * home page's rows also carry `amount` (the total in the company's currency) or `oldest` (since when the oldest one waits).
  */
+const ModuleSchema = z.enum([
+  'accounting',
+  'purchasing',
+  'sales',
+  'stock',
+  'fixedAssets',
+]);
+const PersonSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  initials: z.string(),
+});
 const CountSchema = z.object({
   count: z.number(),
   capped: z.boolean(),
   amount: z.number().optional(),
   oldest: z.string().nullable().optional(),
+  /** `detail` only, on the rows counted by what is owed: the earliest due day (`YYYY-MM-DD`) among their invoices. */
+  oldestDue: z.string().nullable().optional(),
+  /** `detail` only: the module the work belongs to (for work spanning modules, the one holding most of it). */
+  module: ModuleSchema.optional(),
+  /** `detail` only: `overdue`, `waiting` (waits for the caller) or `open` (left unfinished). */
+  group: z.enum(['overdue', 'waiting', 'open']).optional(),
+  /** `detail` only: how soon it needs the caller. */
+  urgency: z.enum(['high', 'medium', 'low']).optional(),
+  /** `detail` only, for work spanning modules: how many of it each module holds. */
+  byModule: z.record(z.string(), z.number()).optional(),
+  /** `assigned` (detail): how many are due today, and how many were due before. */
+  dueToday: z.number().optional(),
+  overdue: z.number().optional(),
+  /** `approvals` (detail): up to three people who sent the tasks, the one waiting longest first, and how many in all. */
+  submitters: z.array(PersonSchema).optional(),
+  submitterCount: z.number().optional(),
 });
 type Count = z.infer<typeof CountSchema>;
 
@@ -71,6 +118,38 @@ export const HomeSummarySchema = z.object({
   overduePurchase: CountSchema.optional(),
   /** `detail` only: the approval tasks that wait for the caller. */
   approvals: CountSchema.optional(),
+  /** `detail` only: the caller's own documents that an approver sent back. */
+  returned: CountSchema.optional(),
+  /** `detail` only: the ToDo and work items given to the caller. */
+  assigned: CountSchema.optional(),
+  /** `detail` only: the keys above that have work, the most urgent first. */
+  order: z.array(z.string()).optional(),
+  /** `detail` only: the keys of each group, `focus` left out. */
+  groups: z
+    .object({
+      overdue: z.array(z.string()),
+      waiting: z.array(z.string()),
+      open: z.array(z.string()),
+    })
+    .optional(),
+  /** `detail` only: the card "làm trước", the most urgent kind of work, with who sent a document back when it is that. */
+  focus: z
+    .object({
+      key: z.string(),
+      returnedBy: z
+        .object({
+          type: z.string(),
+          typeTitle: z.string(),
+          recordId: z.string(),
+          number: z.string().nullable(),
+          by: PersonSchema.nullable(),
+          at: z.string().nullable(),
+          reason: z.string().nullable(),
+        })
+        .optional(),
+    })
+    .nullable()
+    .optional(),
   /** `detail` only: the company's currency, the one of every `amount`. */
   currency: z.string().optional(),
 });
@@ -83,10 +162,20 @@ const SummaryQuery = z
 const FinanceBalance = z.object({
   amount: z.number(),
   accounts: z.array(z.string()),
+  monthStart: z.number(),
 });
 const FinanceDebt = z.object({
   outstanding: z.number(),
   overdue: z.number(),
+  notDue: z.number(),
+  topOverdue: z
+    .object({
+      partyType: z.string(),
+      party: z.string(),
+      name: z.string(),
+      amount: z.number(),
+    })
+    .nullable(),
 });
 export const HomeFinanceSchema = z
   .object({
@@ -102,12 +191,22 @@ export const HomeFinanceSchema = z
     bank: FinanceBalance,
     receivable: FinanceDebt,
     payable: FinanceDebt,
+    daily: z.array(z.object({ date: z.string(), balance: z.number() })),
+    dropDay: z
+      .object({
+        date: z.string(),
+        amount: z.number(),
+        note: z.string().nullable(),
+      })
+      .nullable(),
     months: z.array(
       z.object({
         from: z.string(),
         to: z.string(),
         revenue: z.number(),
         expense: z.number(),
+        current: z.boolean(),
+        through: z.string().optional(),
       }),
     ),
   })
@@ -144,6 +243,31 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
         const documents = app.container.resolve(documentServiceToken);
         const today = companyToday();
         const soon = addDays(today, 7);
+        const knex = detail
+          ? await app.container
+              .resolve(databaseManagerToken)
+              .connection()
+              .client<Knex>()
+          : (undefined as unknown as Knex);
+        /** Names and initials of people by id, from the user directory (one memory read per request). */
+        const peopleOf = async (ids: readonly string[]) => {
+          const found = new Map<
+            string,
+            { id: string; name: string; initials: string }
+          >();
+          if (!ids.length) return found;
+          const wanted = new Set(ids);
+          for (const person of await app.container
+            .resolve(userDirectoryToken)
+            .people())
+            if (wanted.has(person.id))
+              found.set(person.id, {
+                id: person.id,
+                name: person.name,
+                initials: initialsOf(person.name),
+              });
+          return found;
+        };
         const eq = (field: string, value: string): DocumentFilterCondition => ({
           field,
           op: 'eq',
@@ -160,6 +284,112 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
                 .defaults()
             ).currency
           : '';
+        const registry = app.container.resolve(documentRegistryToken);
+        const deps = (): QueueDeps => ({
+          knex,
+          documents,
+          caller,
+          currency,
+          today,
+          typeOf: (key) => {
+            const type = registry.get(key);
+            return type
+              ? {
+                  key: type.key,
+                  subsystem: type.subsystem,
+                  kind: type.kind,
+                  title: type.title,
+                }
+              : undefined;
+          },
+        });
+        /**
+         * The home page's answer: each kind of work with its module, group and urgency (a kind with nothing in it is left
+         * out), then the order, the groups and the card "làm trước" (the most urgent kind, which the groups do not repeat).
+         */
+        const arrange = async (
+          into: HomeSummary,
+          spread: {
+            approvals?: Awaited<ReturnType<typeof approvalFigure>>;
+            returned?: Awaited<ReturnType<typeof returnedFigure>>;
+            assigned?: Awaited<ReturnType<typeof assignedFigure>>;
+          },
+        ): Promise<void> => {
+          const out = into as Record<string, unknown>;
+          const present: { key: WorkKey; urgency: HomeUrgency }[] = [];
+          for (const key of Object.keys(WORK_KINDS) as WorkKey[]) {
+            const figure = (out[key] ?? undefined) as Count | undefined;
+            if (!figure || figure.count === 0) {
+              delete out[key];
+              continue;
+            }
+            const base = WORK_KINDS[key];
+            out[key] = {
+              ...figure,
+              module: base.module,
+              group: base.group,
+              urgency: base.urgency,
+            };
+            present.push({ key, urgency: base.urgency });
+          }
+          const people = spread.approvals
+            ? await peopleOf(spread.approvals.submitters.map((row) => row.id))
+            : new Map<string, { id: string; name: string; initials: string }>();
+          const place = (key: WorkKey, found: Spread, urgency: HomeUrgency) => {
+            const { byModule, module, ...rest } = found;
+            out[key] = {
+              ...rest,
+              byModule,
+              module,
+              group: WORK_KINDS[key].group,
+              urgency,
+            };
+            present.push({ key, urgency });
+          };
+          if (spread.approvals) {
+            place('approvals', spread.approvals, 'high');
+            const figure = out.approvals as Record<string, unknown>;
+            figure.submitters = spread.approvals.submitters.flatMap((row) => {
+              const person = people.get(row.id);
+              return person ? [person] : [];
+            });
+            figure.submitterCount = spread.approvals.submitterCount;
+          }
+          if (spread.returned) place('returned', spread.returned, 'high');
+          if (spread.assigned) {
+            const late = spread.assigned.dueToday + spread.assigned.overdue > 0;
+            place('assigned', spread.assigned, late ? 'high' : 'medium');
+            const figure = out.assigned as Record<string, unknown>;
+            figure.dueToday = spread.assigned.dueToday;
+            figure.overdue = spread.assigned.overdue;
+          }
+          const order = byUrgency(present);
+          const first = order[0];
+          const groups: Record<HomeGroup, string[]> = {
+            overdue: [],
+            waiting: [],
+            open: [],
+          };
+          for (const key of order.slice(1))
+            groups[WORK_KINDS[key].group].push(key);
+          into.order = order;
+          into.groups = groups;
+          if (!first) {
+            into.focus = null;
+            return;
+          }
+          let returnedBy;
+          if (first === 'returned' && spread.returned) {
+            const latest = await latestReturn(deps(), spread.returned);
+            if (latest) {
+              const by = latest.by
+                ? (await peopleOf([latest.by])).get(latest.by)
+                : undefined;
+              returnedBy = { ...latest, by: by ?? null };
+            }
+          }
+          into.focus = { key: first, ...(returnedBy ? { returnedBy } : {}) };
+        };
         /** What a row says under its name, in the home page's answer. */
         type Extra = { amount: HomeAmountType; field: string } | 'oldest';
         const count = async (
@@ -179,9 +409,18 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
                 { idsOnly: true },
               );
               const ids = found.items.map((item) => String(item.id));
+              const oldestDue =
+                extra.amount === 'paymentEntry'
+                  ? undefined
+                  : await earliestDue(
+                      app.container.resolve(databaseManagerToken).connection(),
+                      extra.amount,
+                      ids,
+                    );
               return {
                 count: Math.min(ids.length, TOTAL_CAP),
                 capped: ids.length > TOTAL_CAP,
+                ...(oldestDue === undefined ? {} : { oldestDue }),
                 amount: await companyAmount(
                   app.container.resolve(databaseManagerToken).connection(),
                   extra.amount,
@@ -233,6 +472,8 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
           draftPurchase,
           overduePurchase,
           approvals,
+          returned,
+          assigned,
         ] = await Promise.all([
           count(
             'salesInvoice',
@@ -266,11 +507,9 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
                 owed('purchaseInvoice'),
               )
             : undefined,
-          detail
-            ? app.container
-                .resolve(approvalServiceToken)
-                .pendingSince(caller.userId)
-            : undefined,
+          detail ? approvalFigure(deps()) : undefined,
+          detail ? returnedFigure(deps()) : undefined,
+          detail ? assignedFigure(deps()) : undefined,
         ]);
         const data: HomeSummary = {
           ...(overdueSales ? { overdueSales } : {}),
@@ -280,9 +519,9 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
           ...(purchaseDueSoon ? { purchaseDueSoon } : {}),
           ...(draftPurchase ? { draftPurchase } : {}),
           ...(overduePurchase ? { overduePurchase } : {}),
-          ...(approvals ? { approvals: { ...approvals, capped: false } } : {}),
           ...(detail ? { currency } : {}),
         };
+        if (detail) await arrange(data, { approvals, returned, assigned });
         return context.json({ data });
       },
     );
@@ -295,7 +534,7 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The money figures of the home page',
         description:
-          'Cash and bank balances (the trial balance to today), receivable and payable with what is overdue (the ageing report at today) and revenue and expense by month of the current fiscal year (the profit and loss statement), in the company’s currency. `data` is null while the books hold no entry. May be up to 60 seconds old. Needs `accounting.reports` view.',
+          'Cash and bank balances (the trial balance to today, `daily` their balance at the end of each of the last 30 days and `dropDay` the day of that series with the largest fall, with the remarks of its largest outgoing voucher, with `monthStart`, the balance at the end of the day before the month began), receivable and payable (the ageing report at today) split into `overdue` and `notDue` with `topOverdue`, the customer or supplier with the most past due, and revenue and expense by month of the current fiscal year (the profit and loss statement), in the company’s currency. The month that holds today has `current` and `through` (today); a company that began mid-year has no month before its first entry. `data` is null while the books hold no entry. May be up to 60 seconds old. Needs `accounting.reports` view.',
         operationId: 'getAccountingHomeFinance',
         responses: {
           '200': dataResponse(HomeFinanceSchema),
@@ -322,6 +561,114 @@ export const accountingHomeRoutes: AppApiRouteContribution<Application> =
         const reports = app.container.resolve(accountingReportServiceToken);
         return context.json({
           data: await homeFinance(await reports.context()),
+        });
+      },
+    );
+
+    const registryOf = () => app.container.resolve(documentRegistryToken);
+    const typeOf = (key: string) => {
+      const type = registryOf().get(key);
+      return type
+        ? {
+            key: type.key,
+            subsystem: type.subsystem,
+            kind: type.kind,
+            title: type.title,
+          }
+        : undefined;
+    };
+
+    router.get(
+      '/accounting/homeQuickCreate',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'The kinds of document to offer under "Tạo nhanh"',
+        description:
+          'Up to three kinds of document the caller wrote most in the last 30 days (`recent` is how many) among those they may create; someone who wrote none is offered the first three they may create (`recent` 0). `title` is a translation key. No right to create anything gives an empty list. 401 without a session.',
+        operationId: 'getAccountingHomeQuickCreate',
+        responses: {
+          '200': dataResponse(
+            z.array(
+              z.object({
+                type: z.string(),
+                title: z.string(),
+                module: ModuleSchema,
+                recent: z.number(),
+              }),
+            ),
+          ),
+          ...errors,
+        },
+      }),
+      async (context) => {
+        const caller = callerOf(context);
+        const documents = app.container.resolve(documentServiceToken);
+        const knex = await app.container
+          .resolve(databaseManagerToken)
+          .connection()
+          .client<Knex>();
+        return context.json({
+          data: await quickCreate({
+            knex,
+            caller,
+            viewable: await documents.viewableTypes(caller),
+            typeOf,
+          }),
+        });
+      },
+    );
+
+    router.get(
+      '/accounting/homeWelcome',
+      auth.required(),
+      authz.middleware(),
+      describeRoute({
+        tags,
+        summary: 'The welcome of a person with no work yet',
+        description:
+          'The caller’s unit and its head (`head` is null when the caller is the head, `isHead`), and for each module the caller may open up to four pages with how many records they can see on each (counted up to 1 000, `capped` beyond), following the caller’s roles and record scope. Read once per request. 401 without a session.',
+        operationId: 'getAccountingHomeWelcome',
+        responses: {
+          '200': dataResponse(
+            z.object({
+              unit: z
+                .object({
+                  id: z.string(),
+                  title: z.string(),
+                  isHead: z.boolean(),
+                  head: PersonSchema.nullable(),
+                })
+                .nullable(),
+              modules: z.array(
+                z.object({
+                  module: ModuleSchema,
+                  pages: z.array(
+                    z.object({
+                      type: z.string(),
+                      title: z.string(),
+                      count: z.number(),
+                      capped: z.boolean(),
+                    }),
+                  ),
+                }),
+              ),
+            }),
+          ),
+          ...errors,
+        },
+      }),
+      async (context) => {
+        const organization = app.container.resolve(organizationServiceToken);
+        return context.json({
+          data: await welcome({
+            caller: callerOf(context),
+            documents: app.container.resolve(documentServiceToken),
+            snapshot: () => organization.snapshot(),
+            people: () => app.container.resolve(userDirectoryToken).people(),
+            typeOf,
+          }),
         });
       },
     );

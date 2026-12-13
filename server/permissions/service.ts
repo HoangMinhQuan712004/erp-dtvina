@@ -80,6 +80,11 @@ export const ROLE_PROFILES = 'erpRoleProfiles';
  * (migration 202611231600). One row per role.
  */
 export const ROLE_REBINDS = 'erpRoleRebinds';
+/**
+ * The role the Users plugin gives every account (`roleScopes.app` defaults to it): "Thành viên". It never counts as
+ * "another role" when telling who is left with nothing but the baseline.
+ */
+export const MEMBER_ROLE = 'member';
 /** The permission trail is every audit row whose action starts with this (permissions.md, mục 7). */
 export const PERMISSION_ACTION_PREFIX = 'permission.';
 
@@ -189,6 +194,11 @@ export interface RoleSummary {
   readonly recipientCount: number;
   /** Whether the role uses "Cùng đơn vị" anywhere: only then does "tại đơn vị" change anything. */
   readonly unitScoped: boolean;
+  /**
+   * How many high-risk actions the role holds (the role list's ⚠): a document type's own flags, and an administration
+   * item's `delete` or `export`-like actions by name. The matrix draws the exact figure; this one only says "any".
+   */
+  readonly riskyActions: number;
   /** Holding it skips authorization: shown, never edited here. */
   readonly unrestricted: boolean;
   readonly editable: boolean;
@@ -213,8 +223,31 @@ interface RoleProfile {
   readonly tone: string | null;
 }
 
+/** The last time the role was created or changed, from the permission trail (the head's "Sửa ngày … bởi …"). */
+export interface RoleLastEdit {
+  readonly at: string;
+  readonly byId: string | null;
+  readonly byName: string | null;
+}
+
 export interface RoleDetail extends RoleSummary {
+  /** Null when the trail holds no row for the role (older than the trail, or no audit service). */
+  readonly lastEdit: RoleLastEdit | null;
   readonly matrix: RoleMatrix;
+}
+
+/** What deleting a role does to its holders (`GET …/roles/:key/deleteImpact`). */
+export interface RoleDeleteImpact {
+  /** Enabled people who receive the role by any way, so lose what it grants. */
+  readonly recipientCount: number;
+  /** Of them, the people left with no other role (only what every signed-in person has). */
+  readonly onlyMemberCount: number;
+  /** By name, capped at 200; `onlyMember` marks the people left with no other role. */
+  readonly people: readonly {
+    userId: string;
+    name: string;
+    onlyMember: boolean;
+  }[];
 }
 
 export interface CatalogType {
@@ -614,10 +647,39 @@ export class PermissionAdminService {
       assignments,
       recipientCount,
       unitScoped: usesUnitScope((set.grants ?? []) as readonly StoredGrant[]),
+      riskyActions: this.riskyActionsOf(
+        (set.grants ?? []) as readonly StoredGrant[],
+      ),
       unrestricted: Boolean(protection?.unrestricted),
       editable: !protection || Boolean(allow?.includes('update')),
       deletable: !protection || Boolean(allow?.includes('delete')),
     };
+  }
+
+  private riskyActionsOf(grants: readonly StoredGrant[]): number {
+    if (!grants.length) return 0;
+    const matrix = matrixFromGrants(this.registry.list(), grants);
+    let risky = 0;
+    for (const type of this.registry.list()) {
+      const held = matrix.documents[type.key]?.actions ?? [];
+      const flagged = new Map(
+        plainActionsOf(type).map((name) => {
+          const custom = type.actions.find((action) => action.name === name);
+          return [
+            name,
+            custom
+              ? Boolean(custom.highRisk)
+              : HIGH_RISK_ACTIONS.includes(name),
+          ] as const;
+        }),
+      );
+      risky += held.filter((name) => flagged.get(name)).length;
+    }
+    for (const item of matrix.admin)
+      risky += item.actions.filter((name) =>
+        HIGH_RISK_ACTIONS.includes(name),
+      ).length;
+    return risky;
   }
 
   /** Enabled people by id with their names, from the directory; undefined without one (a service built alone). */
@@ -755,8 +817,28 @@ export class PermissionAdminService {
         assignments.length,
         recipients.size,
       ),
+      lastEdit: await this.lastEdit(key),
       matrix: matrixFromGrants(this.registry.list(), set.grants),
     };
+  }
+
+  /** The newest "role created" or "role changed" row of the permission trail for this role. */
+  private async lastEdit(key: string): Promise<RoleLastEdit | null> {
+    const audit = this.audit();
+    if (!audit) return null;
+    const page = await audit.list(
+      {
+        actions: ['permission.roleUpdate', 'permission.roleCreate'],
+        objectType: 'role',
+        objectId: key,
+        limit: 1,
+      },
+      async () => true,
+    );
+    const row = page.data[0];
+    return row
+      ? { at: row.occurredAt, byId: row.actorId, byName: row.actorName }
+      : null;
   }
 
   /** Writes the given profile fields of a role; a field left undefined keeps its stored value. */
@@ -1202,6 +1284,52 @@ export class PermissionAdminService {
       unitScoped: usesUnitScope(set.grants),
       unrestricted: Boolean(this.sets.protection(key)?.unrestricted),
       revision: assignmentsRevision(rows),
+    };
+  }
+
+  /**
+   * Before a role is deleted (04-xoa): who receives it and so loses what it grants, and which of them is left with no
+   * other role ("chỉ còn Thành viên"), since a role given to every signed-in person is the baseline everyone has.
+   * Enabled accounts only; the lists are capped at `RECIPIENT_CAP`, the counts are not.
+   */
+  async deleteImpact(key: string): Promise<RoleDeleteImpact> {
+    await this.setOf(key);
+    const sets = (await this.sets.list()).filter(
+      (set) => !this.sets.protection(set.key)?.hidden,
+    );
+    const rows = await this.sets.listAssignments();
+    const snapshot = await this.organization().snapshot();
+    const people = await this.enabledPeople();
+    const byRole = new Map<string, (typeof rows)[number][]>();
+    for (const row of rows)
+      byRole.set(row.permissionSet, [
+        ...(byRole.get(row.permissionSet) ?? []),
+        row,
+      ]);
+    const mine = this.receivers(byRole.get(key) ?? [], snapshot, people);
+    // People who keep another role (not Thành viên, which everyone has) by a way other than "everyone".
+    const keepers = new Set<string>();
+    for (const set of sets) {
+      if (set.key === key || set.key === MEMBER_ROLE) continue;
+      for (const [userId, via] of this.receivers(
+        byRole.get(set.key) ?? [],
+        snapshot,
+        people,
+      ))
+        if (via.some((item) => item.kind !== 'everyone')) keepers.add(userId);
+    }
+    const names = people ?? (await this.names([...mine.keys()]));
+    const list = this.byName(
+      [...mine.keys()].map((userId) => ({
+        userId,
+        name: names.get(userId) ?? userId,
+        onlyMember: !keepers.has(userId),
+      })),
+    );
+    return {
+      recipientCount: list.length,
+      onlyMemberCount: list.filter((person) => person.onlyMember).length,
+      people: list.slice(0, RECIPIENT_CAP),
     };
   }
 
@@ -2695,6 +2823,58 @@ export class PermissionAdminService {
         ),
       );
     return { module: this.moduleOf(module), roles };
+  }
+
+  /**
+   * For the module list of "Theo module" (04-theo-module): which roles hold any action on each module, and how many
+   * enabled people receive any of them. Keys are the matrix's: `doc:<type key>` and `admin:<resource type>:<id>`.
+   * Roles that skip every check are left out, as the module table does. Modules nobody holds are absent.
+   */
+  async moduleHolders(): Promise<
+    Record<string, { roles: string[]; people: number }>
+  > {
+    const sets = (await this.sets.list()).filter(
+      (set) =>
+        !this.sets.protection(set.key)?.hidden &&
+        !this.sets.protection(set.key)?.unrestricted,
+    );
+    const assignments = await this.sets.listAssignments();
+    const byRole = new Map<string, (typeof assignments)[number][]>();
+    for (const row of assignments)
+      byRole.set(row.permissionSet, [
+        ...(byRole.get(row.permissionSet) ?? []),
+        row,
+      ]);
+    const snapshot = await this.organization().snapshot();
+    const people = await this.enabledPeople();
+    const types = this.registry.list();
+    const holders = new Map<string, { roles: string[]; people: Set<string> }>();
+    for (const set of sets) {
+      const receivers = new Set(
+        this.receivers(byRole.get(set.key) ?? [], snapshot, people).keys(),
+      );
+      const matrix = matrixFromGrants(types, set.grants ?? []);
+      const held = [
+        ...types
+          .filter((type) => matrix.documents[type.key]?.actions.length)
+          .map((type) => `doc:${type.key}`),
+        ...matrix.admin
+          .filter((item) => item.actions.length)
+          .map((item) => `admin:${item.resource.type}:${item.resource.id}`),
+      ];
+      for (const key of held) {
+        const entry = holders.get(key) ?? { roles: [], people: new Set() };
+        entry.roles.push(set.key);
+        for (const userId of receivers) entry.people.add(userId);
+        holders.set(key, entry);
+      }
+    }
+    return Object.fromEntries(
+      [...holders].map(([key, entry]) => [
+        key,
+        { roles: entry.roles, people: entry.people.size },
+      ]),
+    );
   }
 
   /**

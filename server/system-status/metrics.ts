@@ -99,6 +99,9 @@ export interface DatabaseFacts {
   readonly sizeMb: number;
   /** Connections in use as a share of the most the server allows; undefined where the database has no such limit. */
   readonly connectionsPercent?: number;
+  /** The connections in use now and the most the server allows (PostgreSQL only). */
+  readonly connectionsUsed?: number;
+  readonly connectionsMax?: number;
 }
 
 /**
@@ -121,7 +124,11 @@ export async function readDatabaseFacts(
     return {
       sizeMb: Number(size) / 1024 ** 2,
       ...(Number(max) > 0
-        ? { connectionsPercent: (Number(used) / Number(max)) * 100 }
+        ? {
+            connectionsPercent: (Number(used) / Number(max)) * 100,
+            connectionsUsed: Number(used),
+            connectionsMax: Number(max),
+          }
         : {}),
     };
   }

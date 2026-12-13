@@ -7,6 +7,7 @@ import {
 import { resolveAppRuntime } from '@nocobase/app-client/runtime';
 import { createRoot } from 'react-dom/client';
 
+import { startBrand } from './lib/brand-theme';
 import { revealScrollbarsWhileScrolling } from './lib/scrollbar';
 import { installDomMarkers } from './lib/dom-markers';
 import { focusPanelsOpenedByTouch } from './lib/touch-dialog-focus';
@@ -27,6 +28,8 @@ revealScrollbarsWhileScrolling();
 // A dialog or sheet opened by a finger focuses its panel, not its first control (client/lib/touch-dialog-focus.ts).
 focusPanelsOpenedByTouch();
 installDomMarkers();
+// The customer's accent colour and logo, before the first render (client/lib/brand-theme.ts).
+startBrand();
 
 const root = createRoot(container);
 let app: ClientApplication | undefined;

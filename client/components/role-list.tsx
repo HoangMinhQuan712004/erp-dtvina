@@ -1,10 +1,11 @@
-import { useMemo, type ReactElement } from 'react';
+import { useCallback, useMemo, type ReactElement } from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { To } from 'react-router';
 import { RecordLink } from '#components/record-link';
 import {
   DataTable,
   DataTableColumnHeader,
+  type DataTableCardParts,
   type DataTableProps,
 } from '#components/data-table';
 import { Badge } from '#components/ui/badge';
@@ -94,6 +95,33 @@ export function RoleList({
     ],
     [labels],
   );
+  // A phone shows each role as a card (components.md, "Phone lists give renderCard"): the name leads, the key and the
+  // type under it, the selection tick (none here) in the title row.
+  const renderCard = useCallback(
+    (row: { readonly original: RoleListRole }, card: DataTableCardParts) => (
+      <div className='flex flex-col gap-2 rounded-lg border bg-card p-3 text-sm'>
+        <div className='flex items-start gap-2'>
+          {card.select}
+          <RecordLink
+            to={row.original.to}
+            className='min-w-0 flex-1 text-16 font-semibold break-words'
+          >
+            {row.original.title}
+          </RecordLink>
+          {card.actions}
+        </div>
+        <div className='flex flex-wrap items-center gap-x-3 gap-y-1.5'>
+          <Badge variant='secondary'>
+            {row.original.protected ? labels.protected : labels.custom}
+          </Badge>
+          <span className='min-w-0 text-xs break-all text-muted-foreground'>
+            {row.original.key}
+          </span>
+        </div>
+      </div>
+    ),
+    [labels],
+  );
   return (
     <div role='region' aria-label={ariaLabel}>
       <DataTable
@@ -104,6 +132,7 @@ export function RoleList({
         getRowId={(role) => role.key}
         showSelectedCount={false}
         loading={loading}
+        renderCard={renderCard}
       />
     </div>
   );

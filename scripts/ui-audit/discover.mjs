@@ -5,7 +5,7 @@
 //              is what a person can reach; `client/routes.ts`, `client/pages/settings/routes.ts` and the routes beside them declare the same paths);
 //   typeRoutes: for each document type or catalog that has a record, the list path its record drawer opens over (found by following the
 //              application's own `/records/:type/:id` forward), so a record screen is `<list path>/<id>`.
-// Read only. Run again when a module is added: `flock /tmp/erp2-heavy.lock node scripts/ui-audit/discover.mjs`.
+// Read only; it MERGES into the existing file (see the end of this file). Run again when a module is added: `flock /tmp/erp2-heavy.lock node scripts/ui-audit/discover.mjs`.
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
@@ -111,18 +111,44 @@ for (const type of types) {
     typeRoutes[type.key].fields = reply.data?.fields?.length ?? 0;
 }
 const file = path.resolve(import.meta.dirname, 'screens.generated.json');
+// Merge, never replace (2026-12-12): on the dev server the menus load slowly and the database is nearly empty, so a walk there
+// finds fewer lists and no record for most types, and writing only what it found threw away the staging walk's 216 entries.
+// What the old file holds stays; a list found now is added or takes the shorter title; a type with no record now keeps its old
+// route. `--replace` writes exactly what this walk found.
+const old =
+  !process.argv.includes('--replace') && fs.existsSync(file)
+    ? JSON.parse(fs.readFileSync(file, 'utf8'))
+    : { base: undefined, lists: [], typeRoutes: {} };
+const mergedLists = new Map(old.lists.map((item) => [item.path, item]));
+for (const item of lists.values()) {
+  const had = mergedLists.get(item.path);
+  mergedLists.set(item.path, {
+    path: item.path,
+    title:
+      had?.title && (!item.title || had.title.length <= item.title.length)
+        ? had.title
+        : item.title,
+  });
+}
+const mergedTypes = { ...old.typeRoutes };
+for (const [key, now] of Object.entries(typeRoutes)) {
+  if (now.path || !mergedTypes[key]) mergedTypes[key] = now;
+}
 fs.writeFileSync(
   file,
   JSON.stringify(
     {
-      base,
-      lists: [...lists.values()].sort((a, b) => a.path.localeCompare(b.path)),
-      typeRoutes,
+      // The base of the first walk stays: the file describes the routes, which are the same on every server.
+      base: old.base ?? base,
+      lists: [...mergedLists.values()].sort((a, b) =>
+        a.path.localeCompare(b.path),
+      ),
+      typeRoutes: mergedTypes,
     },
     null,
     1,
   ),
 );
 console.log(
-  `${lists.size} trang danh sách, ${Object.keys(typeRoutes).length} loại, ghi ${file}`,
+  `${mergedLists.size} trang danh sách (${lists.size} tìm thấy lần này), ${Object.keys(mergedTypes).length} loại, ghi ${file}`,
 );

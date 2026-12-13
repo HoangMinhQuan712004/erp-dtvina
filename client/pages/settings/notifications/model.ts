@@ -74,8 +74,20 @@ export interface Channel {
   };
   readonly devices?: { readonly mine: number; readonly total: number };
   readonly myAddress?: boolean;
+  /** The whole company: enabled people the channel reaches, of all enabled people. */
+  readonly recipients?: { readonly reached: number; readonly total: number };
   readonly updatedAt: string | null;
   readonly updatedBy: Editor | null;
+}
+
+/** `GET /notificationSettings/channels/push/reminder`: the reminder to turn on push, and whether it may go now. */
+export interface PushReminderStatus {
+  readonly configured: boolean;
+  readonly withoutDevice: number;
+  readonly lastSentAt: string | null;
+  readonly lastCount: number | null;
+  /** When the next reminder may go; null when one may go now. */
+  readonly nextAt: string | null;
 }
 
 export interface ContentVariable {
@@ -239,6 +251,7 @@ export const paths = {
   channel: (channel: ChannelKey) => `${BASE}/channels/${channel}`,
   content: (id: string) => `${BASE}/scenarios/${part(id)}/content`,
   scenarioTest: (id: string) => `${BASE}/scenarios/${part(id)}/test`,
+  pushReminder: `${BASE}/channels/push/reminder`,
   channelTest: (channel: ChannelKey) => `${BASE}/channels/${channel}/test`,
   retry: (deliveryId: string) => `${BASE}/deliveries/${part(deliveryId)}/retry`,
   history: `${BASE}/history`,

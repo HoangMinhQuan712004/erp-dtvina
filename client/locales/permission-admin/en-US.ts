@@ -17,6 +17,11 @@ const permissionAdmin = {
     privileged: 'Full access',
   },
   deleteRole: {
+    impact: '{{count}} people will lose what this role grants.',
+    onlyMember: '{{count}} people are left with only the Member role:',
+    noneOnlyMember:
+      'Nobody is left with only Member: everyone keeps at least one other role.',
+    andMore: 'and {{count}} more',
     held_one:
       'Still assigned, reaching {{count}} person. Remove the assignments below to delete it.',
     held_other:
@@ -32,7 +37,25 @@ const permissionAdmin = {
     needAssign: 'Removing assignments needs the right to assign roles.',
     removeAll: 'Remove all and delete',
   },
+  starterHint: {
+    eyebrow: 'Suggestion',
+    title_one: 'Only {{count}} role so far',
+    title_other: 'Only {{count}} roles so far',
+    body: 'Create one role per kind of work, such as Accountant or Storekeeper, then give it to people under Users.',
+    create: 'Create role',
+  },
+  riskHint: {
+    eyebrow: 'Do this first',
+    title: '{{role}} can {{action}} in {{module}}',
+    body: 'This is a risk permission. In the last {{days}} days none of the {{count}} people holding this role used it.',
+    more: '{{count}} more risk permissions are unused too.',
+    remove: 'Remove this permission',
+    keep: 'Keep it',
+  },
   role: {
+    risky: 'Holds risky permissions',
+    lastEdit: 'Edited',
+    lastEditBy: 'on {{date}} by {{name}}',
     privileged: 'Full system access',
     privilegedHint:
       'Skips every permission check. Only a system administrator assigns it.',
@@ -78,6 +101,15 @@ const permissionAdmin = {
       history: 'Permission history',
     },
     dialog: {
+      startGroup: 'Start from',
+      startFrom: 'Start from',
+      startBlank: 'Blank role',
+      startBlankHint:
+        'The new role has no permissions; grant them on the Permissions tab after creating it.',
+      startCopies_one: 'Copies {{count}} permission from {{name}}',
+      startCopies_other: 'Copies {{count}} permissions from {{name}}',
+      startRisky: '{{count}} of them risky',
+      startFailed: 'Could not read this role’s permissions.',
       tone: 'Colour',
       toneAuto: 'Automatic',
       toneHint:
@@ -415,8 +447,13 @@ const permissionAdmin = {
   },
   /** The page on the list-and-detail pattern (docs/design/roles-page-ui.md, mục 4 and 5). */
   page: {
+    moduleListLabel: 'Module list',
+    moduleSearch: 'Search modules',
     byModule: 'By module',
     log: 'Shared log',
+    viewLabel: 'Role view',
+    byRole: 'By role',
+    logLink: 'All permission changes in the Log',
     logDescription: 'Every permission change of every role',
     switchRole: 'Pick another role',
     loadFailed: 'The roles could not be loaded.',

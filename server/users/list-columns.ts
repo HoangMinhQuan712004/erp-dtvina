@@ -26,6 +26,8 @@ export interface ListColumns {
   readonly jobTitle: string | null;
   readonly position: 'head' | 'deputy' | 'staff' | null;
   readonly lastSignInAt: string | null;
+  /** When the password last changed; null when no change was recorded (accounts older than the record). */
+  readonly passwordChangedAt: string | null;
 }
 
 const CHUNK = 500;
@@ -88,6 +90,7 @@ export function columnsOf(
   snapshot: OrgSnapshot,
   userId: string,
   signIns: ReadonlyMap<string, Date>,
+  passwordChanges: ReadonlyMap<string, Date> = new Map(),
 ): ListColumns {
   const primary = primaryUnitOf(snapshot, userId);
   const memberships = (snapshot.membershipsOf.get(userId) ?? []).filter((row) =>
@@ -102,6 +105,7 @@ export function columnsOf(
     jobTitle: primaryRow?.title ?? null,
     position: positionOf(snapshot, userId) ?? null,
     lastSignInAt: signIns.get(userId)?.toISOString() ?? null,
+    passwordChangedAt: passwordChanges.get(userId)?.toISOString() ?? null,
   };
 }
 

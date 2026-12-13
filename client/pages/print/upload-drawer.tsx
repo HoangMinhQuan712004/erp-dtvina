@@ -226,7 +226,7 @@ function UploadForm({
         id={formId}
         noValidate
         submitting={busy}
-        className='flex flex-col gap-4'
+        className='flex flex-col gap-3'
         onSubmit={submit}
       >
         {template ? null : (
@@ -277,7 +277,7 @@ function UploadForm({
             type='button'
             data-slot='print-dropzone'
             className={cn(
-              'flex min-h-28 w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-4 text-center text-sm outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50',
+              'flex min-h-20 w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-3 text-center text-sm outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50',
               dragging && 'border-primary bg-primary/5',
             )}
             onClick={() => pickerRef.current?.click()}

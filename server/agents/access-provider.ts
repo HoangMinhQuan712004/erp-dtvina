@@ -41,6 +41,8 @@ export default class AgentsAccessProvider extends ServiceProvider<Application> {
             this.app.container.resolve(databaseManagerToken).connection(),
           permissions: () =>
             this.app.container.resolve(permissionAdminServiceToken),
+          reporting: () =>
+            this.app.container.resolve(agentsToken).reporting as never,
         }),
     );
   }

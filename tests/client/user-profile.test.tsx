@@ -556,3 +556,18 @@ it('shows the save bar only while the account differs, cancels it, and saves wit
     ).toMatchObject({ name: 'Person p99 Y' }),
   );
 });
+
+it('shows the Lock button at once in the Account tab of the profile a name opens', async () => {
+  // Owner flow of the UI audit 2026-12-13: Users > click a name > profile > tab "Account" > button "Lock account".
+  await render('/settings/users/p99?userTab=account');
+  const profile = await screen.findByRole(
+    'region',
+    { name: 'Person p99' },
+    LOAD,
+  );
+  expect(
+    await within(profile).findByRole('button', {
+      name: enUS.usersRedo.account.lock,
+    }),
+  ).toBeVisible();
+});

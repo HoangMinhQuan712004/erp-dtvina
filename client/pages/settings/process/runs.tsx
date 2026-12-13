@@ -1,9 +1,11 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { AlertTriangle, ChevronRight, History, Search } from 'lucide-react';
-import { useEffect, useState, type ReactElement } from 'react';
-import { Link, Outlet } from 'react-router';
+import { AlertTriangle, History, Search } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
+import { Outlet, useNavigate } from 'react-router';
+import type { ColumnDef } from '@tanstack/react-table';
 
 import { ChoiceSelect } from '#components/approval/choice-select';
+import { DataTable, DataTableColumnHeader } from '#components/data-table';
 import { EmptyState } from '#components/empty-state';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
@@ -56,6 +58,7 @@ export default function ProcessRunsPage(): ReactElement {
   // Page-scoped, not `useSearchParams`/`useLocation`: those re-render this list whenever its drawer opens (drawer.md).
   const [params, setParams] = usePageSearchParams();
   const pageSearch = usePageSearch();
+  const navigate = useNavigate();
   const types = useProcessTypes();
   const type = pickType(types.data?.data, params.get('type'));
   const pending = params.get('pendingApproval') === 'true';
@@ -92,6 +95,83 @@ export default function ProcessRunsPage(): ReactElement {
   }
 
   const items = runs.data?.data.items ?? [];
+  const columns = useMemo<ColumnDef<RunItem>[]>(
+    () => [
+      {
+        id: 'number',
+        accessorFn: (item) => item.number ?? '',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('process.admin.runs.column.number')}
+          />
+        ),
+        meta: {
+          label: t('process.admin.runs.column.number'),
+          wrap: true,
+          minWidth: 160,
+        },
+        enableHiding: false,
+        cell: ({ row }) => (
+          <span className='font-medium wrap-anywhere'>
+            {row.original.number ?? t('process.admin.runs.noNumber')}
+          </span>
+        ),
+      },
+      {
+        id: 'status',
+        accessorFn: (item) => item.status,
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('process.admin.runs.column.status')}
+          />
+        ),
+        meta: { label: t('process.admin.runs.column.status'), fitWidth: 130 },
+        cell: ({ row }) => (
+          <span className='flex flex-wrap items-center gap-1.5'>
+            {isDocumentStatus(row.original.status) ? (
+              <StatusBadge status={row.original.status} size='sm'>
+                {t(`docs.statuses.${row.original.status}`)}
+              </StatusBadge>
+            ) : (
+              <StatusBadge tone='neutral' size='sm'>
+                {row.original.status}
+              </StatusBadge>
+            )}
+            {row.original.failedFollowUps ? (
+              <StatusBadge tone='danger' size='sm'>
+                <AlertTriangle aria-hidden />
+                {t('process.admin.runs.failedCount', {
+                  count: row.original.failedFollowUps,
+                })}
+              </StatusBadge>
+            ) : null}
+          </span>
+        ),
+      },
+      {
+        id: 'since',
+        accessorFn: (item) => item.statusChangedAt ?? '',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('process.admin.runs.column.since')}
+          />
+        ),
+        meta: { label: t('process.admin.runs.column.since'), fitWidth: 150 },
+        cell: ({ row }) =>
+          row.original.statusChangedAt ? (
+            <span className='text-muted-foreground'>
+              {t('process.admin.runs.since', {
+                when: relativeTime(row.original.statusChangedAt, i18n.language),
+              })}
+            </span>
+          ) : null,
+      },
+    ],
+    [t, i18n.language],
+  );
   const filtered = pending || failed || Boolean(q);
   return (
     <SettingsModulePage
@@ -205,61 +285,54 @@ export default function ProcessRunsPage(): ReactElement {
                     },
                   )}
                 </p>
-                <ul
-                  className='grid gap-2'
-                  aria-label={t('process.admin.tabs.runs')}
-                >
-                  {items.map((item) => (
-                    <li key={item.id}>
-                      <Link
-                        to={{
-                          pathname: `${encodeURIComponent(type.type)}/${encodeURIComponent(item.id)}`,
+                <DataTable<RunItem>
+                  tableId='settings.process.runs'
+                  columns={columns}
+                  data={items}
+                  getRowId={(item) => item.id}
+                  pagination={false}
+                  onRowClick={(row) =>
+                    void navigate({
+                      pathname: `${encodeURIComponent(type.type)}/${encodeURIComponent(row.original.id)}`,
+                      search: pageSearch,
+                    })
+                  }
+                  renderCard={(row) => (
+                    <div
+                      role='button'
+                      tabIndex={0}
+                      onClick={() =>
+                        void navigate({
+                          pathname: `${encodeURIComponent(type.type)}/${encodeURIComponent(row.original.id)}`,
                           search: pageSearch,
-                        }}
-                        className='flex min-h-16 min-w-0 items-center gap-3 rounded-lg border bg-card p-3 transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-ring'
-                      >
-                        <span className='grid min-w-0 flex-1 gap-1'>
-                          <span className='flex min-w-0 flex-wrap items-center gap-2'>
-                            <span className='min-w-0 text-sm font-semibold break-words'>
-                              {item.number ?? t('process.admin.runs.noNumber')}
-                            </span>
-                            {isDocumentStatus(item.status) ? (
-                              <StatusBadge status={item.status} size='sm'>
-                                {t(`docs.statuses.${item.status}`)}
-                              </StatusBadge>
-                            ) : (
-                              <StatusBadge tone='neutral' size='sm'>
-                                {item.status}
-                              </StatusBadge>
-                            )}
-                            {item.failedFollowUps ? (
-                              <StatusBadge tone='danger' size='sm'>
-                                <AlertTriangle aria-hidden />
-                                {t('process.admin.runs.failedCount', {
-                                  count: item.failedFollowUps,
-                                })}
-                              </StatusBadge>
-                            ) : null}
-                          </span>
-                          {item.statusChangedAt ? (
-                            <span className='text-xs text-muted-foreground'>
-                              {t('process.admin.runs.since', {
-                                when: relativeTime(
-                                  item.statusChangedAt,
-                                  i18n.language,
-                                ),
-                              })}
-                            </span>
-                          ) : null}
+                        })
+                      }
+                      className='bg-card flex min-h-11 flex-col gap-1 rounded-lg border px-3 py-2 text-[13px]'
+                    >
+                      <span className='flex flex-wrap items-center gap-2'>
+                        <span className='font-medium wrap-anywhere'>
+                          {row.original.number ??
+                            t('process.admin.runs.noNumber')}
                         </span>
-                        <ChevronRight
-                          className='size-4 shrink-0 text-muted-foreground'
-                          aria-hidden
-                        />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                        <StatusBadge tone='neutral' size='sm'>
+                          {isDocumentStatus(row.original.status)
+                            ? t(`docs.statuses.${row.original.status}`)
+                            : row.original.status}
+                        </StatusBadge>
+                      </span>
+                      {row.original.statusChangedAt ? (
+                        <span className='text-muted-foreground'>
+                          {t('process.admin.runs.since', {
+                            when: relativeTime(
+                              row.original.statusChangedAt,
+                              i18n.language,
+                            ),
+                          })}
+                        </span>
+                      ) : null}
+                    </div>
+                  )}
+                />
                 {items.length < runs.data.data.total && limit < 200 ? (
                   <Button
                     variant='outline'

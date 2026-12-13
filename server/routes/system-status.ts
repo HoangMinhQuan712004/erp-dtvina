@@ -89,6 +89,48 @@ const SeriesSchema = z
   })
   .meta({ ref: 'SystemStatusSeries' });
 
+const OverviewSchema = z
+  .object({
+    figures: z.object({
+      emailSent: z.number().int().optional(),
+      emailFailed: z.number().int().optional(),
+      dbSizeMb: z.number().optional(),
+      dbConnectionsUsed: z.number().int().optional(),
+      dbConnectionsMax: z.number().int().optional(),
+      jobsDone: z.number().int().optional(),
+      jobsFailed: z.number().int().optional(),
+      ramUsedBytes: z.number().optional(),
+      ramTotalBytes: z.number().optional(),
+      diskFreeBytes: z.number().optional(),
+      diskTotalBytes: z.number().optional(),
+    }),
+    alerts: z.object({
+      recipients: z.array(z.object({ id: z.string(), name: z.string() })),
+      lastAlertAt: z.string().nullable(),
+      afterRuns: z.number().int(),
+    }),
+    server: z.object({
+      version: z.string(),
+      uptimeSeconds: z.number().int(),
+      processes: z.number().int().optional(),
+      checkEveryMinutes: z.number().int(),
+    }),
+  })
+  .meta({ ref: 'SystemStatusOverview' });
+
+const ErrorRoutesSchema = z
+  .array(
+    z.object({
+      method: z.string(),
+      route: z.string(),
+      count: z.number().int(),
+      lastAt: z.number().meta({ description: 'Epoch milliseconds.' }),
+      status: z.number().int(),
+      sample: z.string().optional(),
+    }),
+  )
+  .meta({ ref: 'SystemStatusErrorRoutes' });
+
 const SeriesQuery = z.object({ range: z.enum(RANGE_KEYS).optional() }).strict();
 
 const Query = z
@@ -106,6 +148,15 @@ export const systemStatusRoutes: AppApiRouteContribution<Application> =
     const authz = app.container.resolve(authorizationToken);
     router.use('/systemStatus', auth.required(), authz.middleware());
     router.use('/systemStatus/series', auth.required(), authz.middleware());
+    router.use('/systemStatus/overview', auth.required(), authz.middleware());
+    router.use('/systemStatus/errors', auth.required(), authz.middleware());
+    const mayRead = async (context: Context, next: () => Promise<void>) => {
+      await authzOf(context).require({
+        resource: { type: 'settings', id: JOBS_SETTINGS.id },
+        action: 'read',
+      });
+      await next();
+    };
 
     router.get(
       '/systemStatus',
@@ -167,6 +218,54 @@ export const systemStatusRoutes: AppApiRouteContribution<Application> =
         const data = await app.container
           .resolve(systemStatusServiceToken)
           .series(range ?? '7d');
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/systemStatus/overview',
+      mayRead,
+      describeRoute({
+        tags: ['SystemStatus'],
+        summary: 'The numbers beside the rows of System status',
+        description:
+          'Mails sent, database connections and jobs done in 24 hours, who is told when a check breaks and when they were last told, the version, the time the process has run and the processes working on jobs. A number nobody can read is left out.',
+        operationId: 'systemStatusOverview',
+        responses: {
+          '200': dataResponse(OverviewSchema),
+          '401': apiErrorResponse(401),
+          '403': apiErrorResponse(403),
+          '500': apiErrorResponse(500),
+        },
+      }),
+      async (context) => {
+        const data = await app.container
+          .resolve(systemStatusServiceToken)
+          .overview();
+        return context.json({ data });
+      },
+    );
+
+    router.get(
+      '/systemStatus/errors',
+      mayRead,
+      describeRoute({
+        tags: ['SystemStatus'],
+        summary: 'The routes that answered a server error in the last 24 hours',
+        description:
+          'One row per method and route pattern (never the path with ids), most failures first, with the time of the last one and a short sample of what went wrong. Kept in Redis for 25 hours, shared by every process.',
+        operationId: 'systemStatusErrors',
+        responses: {
+          '200': dataResponse(ErrorRoutesSchema),
+          '401': apiErrorResponse(401),
+          '403': apiErrorResponse(403),
+          '500': apiErrorResponse(500),
+        },
+      }),
+      async (context) => {
+        const data = await app.container
+          .resolve(systemStatusServiceToken)
+          .errorRoutes();
         return context.json({ data });
       },
     );

@@ -8,6 +8,15 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import { auditServiceToken } from '../audit/service.js';
 import { organizationServiceToken } from '../organization/service.js';
 import { UserAdminService, userAdminServiceToken } from '../users/admin.js';
+import {
+  LOGIN_LOCK_DEFAULTS,
+  type LoginLockConfig,
+} from '../config/login-lock.js';
+import {
+  LoginLockService,
+  loginLockRuntime,
+  loginLockServiceToken,
+} from '../users/login-lock.js';
 import { UserDirectory, userDirectoryToken } from '../users/directory.js';
 
 /**
@@ -38,6 +47,22 @@ export default class UserAdminProvider extends ServiceProvider<Application> {
               ? container.resolve(auditServiceToken)
               : undefined,
         ),
+    );
+    // The sign-in lock (xac-thuc/brief-dung.md, đợt 1). The Better Auth hooks of `server/config/auth.ts` reach it through
+    // `loginLockRuntime`, since that file is read before any service exists.
+    container.singleton(loginLockServiceToken, () => {
+      const configured =
+        this.app.config.get<Partial<LoginLockConfig>>('loginLock');
+      return new LoginLockService(container.resolve(databaseManagerToken), {
+        ...LOGIN_LOCK_DEFAULTS,
+        ...configured,
+      });
+    });
+  }
+
+  override async boot(): Promise<void> {
+    loginLockRuntime.service = this.app.container.resolve(
+      loginLockServiceToken,
     );
   }
 }

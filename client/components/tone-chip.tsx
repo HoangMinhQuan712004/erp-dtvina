@@ -16,6 +16,8 @@ export interface ToneChipProps {
   readonly bordered?: boolean;
   /** A 6px dot of the tone before the text, for a chip that is a state; an identity chip has none. */
   readonly dot?: boolean;
+  /** A long text wraps inside the chip instead of being cut (a name in a table's name column is never cut, rule 22). */
+  readonly wrap?: boolean;
   readonly className?: string;
 }
 
@@ -31,6 +33,7 @@ export function ToneChip({
   icon: Icon,
   bordered = false,
   dot = false,
+  wrap = false,
   className,
 }: ToneChipProps): ReactElement {
   return (
@@ -38,7 +41,8 @@ export function ToneChip({
       data-slot='tone-chip'
       data-tone={tone}
       className={cn(
-        'inline-flex h-6 max-w-full min-w-0 shrink-0 items-center gap-1 border border-transparent px-2 text-xs font-medium whitespace-nowrap',
+        'inline-flex max-w-full min-w-0 shrink-0 items-center gap-1 border border-transparent px-2 text-xs font-medium',
+        wrap ? 'min-h-6 py-0.5 whitespace-normal' : 'h-6 whitespace-nowrap',
         CHIP_CORNER,
         TONE_CLASSES[tone].soft,
         bordered && TONE_CLASSES[tone].border,
@@ -53,7 +57,9 @@ export function ToneChip({
         />
       ) : null}
       {Icon ? <Icon className='size-3.5 shrink-0' /> : null}
-      <span className='truncate'>{children}</span>
+      <span className={wrap ? 'min-w-0 break-words' : 'truncate'}>
+        {children}
+      </span>
     </span>
   );
 }
@@ -72,6 +78,8 @@ export interface ToneChipListProps {
   readonly label: string;
   /** How many chips show before "+N"; a table cell shows one. */
   readonly max?: number;
+  /** A long name wraps inside its chip instead of being cut (a chip in a table cell, where "…" is not allowed, rule 22). */
+  readonly wrap?: boolean;
   readonly className?: string;
 }
 
@@ -83,6 +91,7 @@ export function ToneChipList({
   items,
   label,
   max = 1,
+  wrap = false,
   className,
 }: ToneChipListProps): ReactElement | null {
   if (items.length === 0) return null;
@@ -95,7 +104,7 @@ export function ToneChipList({
       className={cn('flex min-w-0 flex-wrap items-center gap-1', className)}
     >
       {shown.map((item) => (
-        <ToneChip key={item.key} tone={item.tone} icon={item.icon}>
+        <ToneChip key={item.key} tone={item.tone} icon={item.icon} wrap={wrap}>
           {item.label}
         </ToneChip>
       ))}

@@ -68,17 +68,70 @@ function underTechnicalSettings<
   };
 }
 
+/**
+ * Application change (personal settings v4, storage/ui-workflow/vong-3/ca-nhan-v4/ghi-chu.md): the menu of /me is Tài khoản
+ * (Hồ sơ, Giao diện và ngôn ngữ, Thông báo, Agent) and Bảo mật (Kiểm tra bảo mật, Thiết bị đăng nhập, API key). The
+ * plugins file their personal pages in the groups and orders they chose, so the application moves them here and drops
+ * the ones it replaces with a page of its own (a plugin's page that stays reachable by its route id keeps its page grant
+ * and component override). Route ids, paths and components stay the plugin's. `tests/client/personal-settings-navigation.test.ts`
+ * checks the resulting menu.
+ */
+function placePersonalPages<
+  Registration extends { routes: readonly AppClientRouteContribution[] },
+>(
+  registration: Registration,
+  placements: Readonly<
+    Record<string, { readonly parent?: string; readonly order?: number }>
+  >,
+  dropped: readonly string[] = [],
+): Registration {
+  return {
+    ...registration,
+    routes: registration.routes.map((contribution) =>
+      contribution.parent !== 'personalSettings'
+        ? contribution
+        : {
+            ...contribution,
+            routes: contribution.routes
+              .filter((route) => !dropped.includes(route.name))
+              .map((route) => {
+                const place = placements[route.name];
+                if (!place || !('navigation' in route) || !route.navigation)
+                  return route;
+                return {
+                  ...route,
+                  ...(place.parent === undefined
+                    ? {}
+                    : { parent: place.parent }),
+                  navigation: {
+                    ...route.navigation,
+                    ...(place.order === undefined
+                      ? {}
+                      : { order: place.order }),
+                  },
+                };
+              }),
+          },
+    ),
+  };
+}
+
 // Array order is contribution order. A plugin is enabled by appearing in this
 // list; removing its entry and its import disables it.
 const clientPlugins: AppClientPlugins = defineClientPlugins([
-  underTechnicalSettings(authentication()),
+  // The plugin's personal "Account and security" page is replaced by Kiểm tra bảo mật at the same address (`/me/security`).
+  placePersonalPages(underTechnicalSettings(authentication()), {}, [
+    'accountSecurity',
+  ]),
   // Application change: the application's own Vai trò page (matrix of document types per role) replaces the plugin's
   // Roles and permissions pages, at the same path and page ids as before (`pages/settings/routes.ts`).
   authorization({ routes: false }),
   restrictionRules(),
   databaseExplorer(),
   usersWithoutManagementPages(),
-  underTechnicalSettings(apiKeys()),
+  placePersonalPages(underTechnicalSettings(apiKeys()), {
+    apiKeysPersonal: { parent: 'integrations', order: 300 },
+  }),
   i18n(),
   auditLabels(),
   // Application change: the application's own Hộp thư page (`/inbox`, the 5-second approval window, bulk approve) and
@@ -86,7 +139,9 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   notificationInApp({ inboxRoute: false, headerButton: false }),
   // Application change: the application's own Thông báo module (System settings, `pages/settings/notifications`)
   // replaces the plugin's settings page; the person's preferences page stays the plugin's.
-  notification({ settingsPage: false }),
+  placePersonalPages(notification({ settingsPage: false }), {
+    notificationPreferences: { order: 300 },
+  }),
   underTechnicalSettings(file()),
   scheduler(),
   underTechnicalSettings(foundation()),
@@ -94,7 +149,9 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   // AI assistant (.agents/rules/agents.md). Registering it files Agent, Models, Runtimes, Skills and Usage under System
   // settings by itself (`settingsRoutes` in settings-navigation.md is not an option of beta.26). The ✦ button is
   // gated by the application's own header action override (`client/header-actions.ts`).
-  underTechnicalSettings(agents()),
+  placePersonalPages(underTechnicalSettings(agents()), {
+    agentPreferences: { order: 400 },
+  }),
 ]);
 
 export default clientPlugins;

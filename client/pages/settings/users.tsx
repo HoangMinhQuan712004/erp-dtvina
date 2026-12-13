@@ -47,7 +47,6 @@ import { Link, Outlet, useLocation, useResolvedPath } from 'react-router';
 import {
   Building2,
   LogOut,
-  Mail,
   MailPlus,
   ShieldMinus,
   ShieldPlus,
@@ -82,7 +81,9 @@ import {
   formatDate,
   refusalKey,
   rolesIn,
+  withoutDefaultRole,
   type ErpUser,
+  type UsersSummary,
 } from './user-admin/model.js';
 import {
   LastActive,
@@ -99,9 +100,12 @@ import {
   USER_SORT_COLUMNS,
   userListParams,
 } from './user-admin/list-query.js';
+import { LockAccountDialog } from './user-admin/lock-dialog.js';
+import { NoUnitHint } from './user-admin/no-unit-hint.js';
 import { ResetPasswordDialog } from './user-admin/password.js';
 import { InviteDialog } from './user-admin/invite-dialog.js';
 import type { InvitationRow } from './user-admin/invitations-model.js';
+import { UsersTabs } from './user-admin/users-tabs.js';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 
@@ -224,8 +228,18 @@ function UserActions({
             },
         ]}
       />
+      {action === 'disable' ? (
+        <LockAccountDialog
+          user={user}
+          onClose={() => setAction(undefined)}
+          onDone={() => {
+            setAction(undefined);
+            onDone();
+          }}
+        />
+      ) : null}
       <DangerDialog
-        open={Boolean(action)}
+        open={Boolean(action) && action !== 'disable'}
         tone={action === 'enable' ? 'neutral' : 'danger'}
         lead={
           action === 'enable' ? (
@@ -324,6 +338,11 @@ export default function UsersPage(): ReactElement {
   const unitTone = useUnitTone();
   const roleTone = useRoleTone();
   const options = useSettingsData<{ data: UsersOptions }>('users/options');
+  // The hint over the list counts the people in no unit.
+  const summary = useSettingsData<{ data: UsersSummary }>(
+    'erp/users/summary',
+    true,
+  );
   const roleScopes = useMemo(
     () => options.data?.data.roleScopes ?? [],
     [options.data],
@@ -435,9 +454,11 @@ export default function UsersPage(): ReactElement {
     'erp/users/invitations',
     { active: canInvite },
   );
-  const openInvitations = (invitations.data?.data ?? []).filter(
+  // The tab's number is the one of the chip "Còn mở" inside it: links still to be used, waiting and expired (kc4, so
+  // the tab and the chip never disagree).
+  const waitingInvitations = (invitations.data?.data ?? []).filter(
     (row) => row.status === 'pending' || row.status === 'expired',
-  );
+  ).length;
   const pendingEmails = useMemo(
     () =>
       new Set(
@@ -627,11 +648,12 @@ export default function UsersPage(): ReactElement {
                 ),
               destructive: {
                 title: t('userAdmin.bulk.disableTitle', { count }),
-                description: t(
+                // The lock moves the approvals waiting for each of them (the same rule as the one-account dialog).
+                description: `${t(
                   selfIn(list)
                     ? 'userAdmin.bulk.disableSelfHint'
                     : 'userAdmin.bulk.disableHint',
-                ),
+                )} ${t('usersRedo.lock.bulkNote')}`,
                 confirmLabel: t('userAdmin.bulk.disable'),
               },
             },
@@ -813,22 +835,25 @@ export default function UsersPage(): ReactElement {
       },
       {
         id: 'roles',
-        accessorFn: (user) => rolesIn(user).length,
+        accessorFn: (user) => withoutDefaultRole(rolesIn(user)).length,
         header: t('userAdmin.columns.roles'),
         meta: {
           label: t('userAdmin.columns.roles'),
-          minWidth: 260,
+          // `wrap` makes this a squeezing column with a floor of 230px (room for the longest role chip seen, 168px, plus
+          // "+N"); without it the column was measured at 112px and cut the chip (UI audit 2026-12-13, rule 22).
+          wrap: true,
+          minWidth: 230,
           fitWidth: 290,
         },
         cell: ({ row }) => (
-          // One chip and "+N" keep the seven columns inside a 1440px screen; the popover lists the rest.
-          // A role name longer than the column is cut with "…" and its whole name is in the chip's title; widening the
-          // column by a wrapper only made the chip run under the next column (tried 2026-12-12).
+          // One chip and "+N" keep the seven columns inside a 1440px screen; the popover lists the rest. A role name
+          // longer than the column wraps inside its chip: a table cell is never cut with "…" (rule 22).
           <RoleChips
             keys={rolesIn(row.original)}
             title={roles.title}
             tone={roleTone}
             max={1}
+            wrap
           />
         ),
       },
@@ -979,33 +1004,6 @@ export default function UsersPage(): ReactElement {
           actions={
             canInvite ? (
               <>
-                <Button
-                  variant='outline'
-                  nativeButton={false}
-                  render={
-                    <Link
-                      to={{ pathname: 'invitations', search: location.search }}
-                    />
-                  }
-                  aria-label={
-                    openInvitations.length
-                      ? t('userAdmin.invitations.openWithCount', {
-                          count: openInvitations.length,
-                        })
-                      : undefined
-                  }
-                >
-                  <Mail aria-hidden />
-                  {t('userAdmin.invitations.title')}
-                  {openInvitations.length ? (
-                    <span
-                      aria-hidden
-                      className='rounded-sm bg-muted px-1.5 text-xs font-semibold tabular-nums text-foreground'
-                    >
-                      {openInvitations.length}
-                    </span>
-                  ) : null}
-                </Button>
                 <Button variant='outline' onClick={() => setInviting(true)}>
                   <MailPlus aria-hidden />
                   {t('userAdmin.invite.action')}
@@ -1014,7 +1012,25 @@ export default function UsersPage(): ReactElement {
             ) : undefined
           }
         />
+        <UsersTabs
+          active='users'
+          canInvite={canInvite}
+          usersPath={{ pathname: listPath, search: location.search }}
+          invitationsPath={{
+            pathname: `${listPath}/invitations`,
+            search: location.search,
+          }}
+          usersCount={summary.data?.data.total}
+          invitationsCount={waitingInvitations}
+        />
         <SettingsError error={options.error} retry={options.reload} />
+        <NoUnitHint
+          summary={summary.data?.data}
+          onChanged={() => {
+            summary.reload();
+            reload();
+          }}
+        />
         {Boolean(role) !== Boolean(roleScope) ? (
           // A link with only half of the role filter: say so rather than quietly dropping it.
           <p role='alert' className='text-sm text-destructive'>

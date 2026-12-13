@@ -11,12 +11,14 @@ import {
   UsersRoundIcon,
 } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, Outlet, useNavigate, useOutlet } from 'react-router';
 
 import { CellStack, DataTable, DataTableSearch } from '#components/data-table';
 import { EmptyState } from '#components/empty-state';
+import { IconTile } from '#components/icon-tile';
 import { Loading } from '#components/loading';
 import { PendingButton } from '#components/pending-button';
+import { RowActions } from '#components/row-actions';
 import { StatusBadge } from '#components/status-badge';
 import { buttonVariants } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
@@ -25,11 +27,15 @@ import { cn } from 'cn';
 
 import { SettingsModulePage } from '../settings-module-page.js';
 import { ConfirmAction, SettingsError } from '../shared.js';
+import { DayBars } from './day-bars.js';
 import { DetailSheet, Facts } from './detail-sheet.js';
 import { agoText, clockText, daysUntil } from './format.js';
 import {
   findings,
   grantCount,
+  MEMBER_KEYS_PATH,
+  memberKeyRow,
+  type MemberKey,
   objectCount,
   statusOf,
   SYSTEM_KEYS_PATH,
@@ -50,6 +56,54 @@ const TONES: Readonly<
 
 const KEYS = { type: 'settings', id: 'apiKeys' } as const;
 const PAGE_SIZE = 100;
+const USAGE_PATH = '/technicalFigures/apiKeys';
+
+/** What `GET /api/technicalFigures/apiKeys` answers: the calls each system key made, today first. */
+interface KeyUsage {
+  readonly days: number;
+  readonly keys: Readonly<
+    Record<string, { readonly days: readonly number[]; readonly total: number }>
+  >;
+}
+
+/** "18:12 hôm nay", or "28/10, 45 ngày trước" for another day. */
+function useLastUsed(): (iso: string) => string {
+  const { t, i18n } = useTranslation();
+  return (iso) => {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    if (date.toDateString() === new Date().toDateString())
+      return t('technical.keys.v3.todayAt', {
+        time: new Intl.DateTimeFormat(i18n.language, {
+          hour: '2-digit',
+          minute: '2-digit',
+          hourCycle: 'h23',
+        }).format(date),
+      });
+    return t('technical.keys.v3.dayAgo', {
+      date: new Intl.DateTimeFormat(i18n.language, {
+        day: '2-digit',
+        month: '2-digit',
+      }).format(date),
+      ago: agoText(iso, i18n.language),
+    });
+  };
+}
+
+/**
+ * The page of `/settings/api-keys` and of its children. The plugin's create, detail, members and rules pages are CHILD
+ * routes of this one, so they draw inside this component's `<Outlet>`: an override that returned only the list left
+ * "Tạo API key" opening `/settings/api-keys/create` with nothing on it (UI audit 2026-12-13). Like the plugin's own
+ * page, it hands the children a `reload`; the list remounts and reads again when the child goes back, so it has
+ * nothing to reload.
+ */
+export default function ApiKeysPage(): ReactElement {
+  const outlet = useOutlet();
+  if (outlet) return <Outlet context={noReload} />;
+  return <ApiKeysList />;
+}
+
+const noReload = { reload: () => undefined } as const;
 
 /**
  * System settings → API key, the list (docs/design/lam-lai-ky-thuat.md, mục 6). It replaces the plugin's list page through
@@ -58,7 +112,7 @@ const PAGE_SIZE = 100;
  * plugin's detail page, where the permissions are edited, stays and is one button away. The create page, key rules and
  * the members' keys stay the plugin's.
  */
-export default function ApiKeysListPage(): ReactElement {
+function ApiKeysList(): ReactElement {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [params, setParams] = usePageSearchParams();
@@ -68,7 +122,24 @@ export default function ApiKeysListPage(): ReactElement {
     `${SYSTEM_KEYS_PATH}?pageSize=${PAGE_SIZE}`,
     { keepPreviousData: true },
   );
-  const keys = useMemo(() => read.data?.data ?? [], [read.data]);
+  // The members' keys too: this page lists every key of the system with its owner, and a key made on /me/api-keys is a
+  // member's key, which `GET /api/systemApiKeys` never returns (it was always empty for them, UI audit 2026-12-13). A
+  // refusal or a failure of this second read leaves the system keys on screen.
+  const members = useListData<{ data: MemberKey[]; meta: { total: number } }>(
+    `${MEMBER_KEYS_PATH}?pageSize=${PAGE_SIZE}`,
+    { keepPreviousData: true },
+  );
+  const systemKeys = useMemo(() => read.data?.data ?? [], [read.data]);
+  const keys = useMemo(
+    () => [...systemKeys, ...(members.data?.data ?? []).map(memberKeyRow)],
+    [systemKeys, members.data],
+  );
+  // The week's calls of each key; the table is drawn without them until they arrive, and stays whole if they never do.
+  const usage = useListData<{ data: KeyUsage }>(
+    `${USAGE_PATH}?ids=${systemKeys.map((key) => key.id).join(',')}`,
+    { keepPreviousData: true, active: systemKeys.length > 0 },
+  );
+  const lastUsedText = useLastUsed();
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const found = needle
@@ -83,8 +154,7 @@ export default function ApiKeysListPage(): ReactElement {
     );
     return [...found].sort(
       (a, b) =>
-        (rank.get(a.identityId) ?? 1e9) -
-        (rank.get(b.identityId) ?? 1e9),
+        (rank.get(a.identityId) ?? 1e9) - (rank.get(b.identityId) ?? 1e9),
     );
   }, [keys, query]);
   const selected = keys.find((key) => key.identityId === params.get('key'));
@@ -97,65 +167,172 @@ export default function ApiKeysListPage(): ReactElement {
       },
       { replace: false },
     );
-  const open = (key: SystemKey) =>
+  const open = (key: SystemKey) => {
+    // A member's key has no drawer here: the plugin's members page shows it and revokes it.
+    if (key.personal) {
+      void navigate(`members?keyId=${encodeURIComponent(key.id)}`);
+      return;
+    }
     setParams((current) => {
       const next = new URLSearchParams(current);
       next.set('key', key.identityId);
       return next;
     });
+  };
 
+  const dayName = (back: number): string =>
+    back === 0
+      ? t('technical.keys.v3.today')
+      : new Intl.DateTimeFormat(i18n.language, {
+          day: '2-digit',
+          month: '2-digit',
+        }).format(Date.now() - back * 86_400_000);
+  const problemOf = useMemo(
+    () => new Map(findings(keys).map(({ key, problem }) => [key.id, problem])),
+    [keys],
+  );
   const columns: ColumnDef<SystemKey>[] = [
     {
       id: 'name',
-      header: t('technical.keys.name'),
+      header: t('technical.keys.v3.colKey'),
+      // The name column is the one that gives way (wraps) and never below 16rem: the key's tile, its name, who it is for
+      // and what to do about it (UI audit 2026-12-13: the owner line was cut at 1024 and 768).
+      meta: { wrap: true, minWidth: 256 },
       accessorFn: (key) => key.name,
-      cell: ({ row }) => (
-        <CellStack
-          primary={row.original.name}
-          secondary={
-            row.original.managedBy
-              ? t('technical.keys.managed', {
-                  title: row.original.managedBy.title,
-                })
-              : row.original.owner
-                ? t('technical.keys.owner', { name: row.original.owner.name })
-                : t('technical.keys.noOwner')
-          }
-        />
-      ),
+      cell: ({ row }) => {
+        const key = row.original;
+        const problem = problemOf.get(key.id);
+        return (
+          <span className='flex min-w-0 items-start gap-3'>
+            <IconTile
+              icon={KeyRoundIcon}
+              tone={
+                problem === 'expired'
+                  ? 'rose'
+                  : problem
+                    ? 'amber'
+                    : key.enabled
+                      ? 'blue'
+                      : 'slate'
+              }
+              size={32}
+            />
+            <span className='flex min-w-0 flex-col gap-1'>
+              <CellStack
+                wrap
+                primary={key.name}
+                secondary={
+                  key.description
+                    ? t('technical.keys.v3.usedFor', { text: key.description })
+                    : key.managedBy
+                      ? t('technical.keys.managed', {
+                          title: key.managedBy.title,
+                        })
+                      : key.owner
+                        ? t('technical.keys.owner', { name: key.owner.name })
+                        : t('technical.keys.noOwner')
+                }
+              />
+              {problem ? (
+                <span
+                  className={cn(
+                    'text-xs break-words whitespace-normal',
+                    problem === 'expired'
+                      ? 'text-destructive'
+                      : 'text-(--status-warning)',
+                  )}
+                >
+                  {t(`technical.keys.v3.consequence.${problem}`)}
+                </span>
+              ) : null}
+            </span>
+          </span>
+        );
+      },
     },
     {
       id: 'can',
-      header: t('technical.keys.can'),
+      header: t('technical.keys.v3.colCan'),
+      // A column with a `fitWidth` is never squeezed under what its text needs: at 768 the table scrolls sideways
+      // instead (before this, "Chưa có quyền nào" was cut to 96px and its row grew to 132px).
+      meta: { fitWidth: 190 },
       accessorFn: (key) => grantCount(key),
       cell: ({ row }) => <Can keyRow={row.original} />,
     },
     {
+      id: 'lastUsed',
+      header: t('technical.keys.v3.colLast'),
+      meta: { fitWidth: 150 },
+      accessorFn: (key) => key.lastUsedAt ?? '',
+      cell: ({ row }) =>
+        row.original.lastUsedAt
+          ? lastUsedText(row.original.lastUsedAt)
+          : t('technical.keys.neverUsed'),
+    },
+    {
+      id: 'week',
+      header: t('technical.keys.v3.colWeek'),
+      enableSorting: false,
+      // 7 bars of 6px with 2px gaps = 54px; kept although the bars carry no text.
+      meta: { fitWidth: 60, minWidth: 60 },
+      cell: ({ row }) => {
+        const week = usage.data?.data.keys[row.original.id];
+        return week ? (
+          <DayBars
+            days={week.days}
+            label={t('technical.keys.v3.weekLabel', { total: week.total })}
+            titleOf={(back, count) =>
+              t('technical.keys.v3.barTitle', { when: dayName(back), count })
+            }
+          />
+        ) : (
+          <span className='text-muted-foreground'>
+            {t('technical.keys.v3.noWeek')}
+          </span>
+        );
+      },
+    },
+    {
+      id: 'expires',
+      header: t('technical.keys.v3.colExpires'),
+      meta: { fitWidth: 140 },
+      accessorFn: (key) => key.expiresAt ?? '',
+      cell: ({ row }) => <Expiry keyRow={row.original} />,
+    },
+    {
       id: 'status',
-      header: t('technical.keys.status'),
+      header: t('technical.keys.v3.colStatus'),
+      meta: { fitWidth: 130 },
       accessorFn: (key) => statusOf(key),
       cell: ({ row }) => <KeyBadge keyRow={row.original} />,
     },
     {
-      id: 'lastUsed',
-      header: t('technical.keys.lastUsed'),
-      accessorFn: (key) => key.lastUsedAt ?? '',
+      id: 'actions',
+      header: () => <span className='sr-only'>{t('settings.actions')}</span>,
+      enableSorting: false,
+      // The "Xem và xử lý" button is 109px wide; the column was 54px at 768 and the button lay over its neighbour.
+      meta: { fitWidth: 140 },
       cell: ({ row }) =>
-        row.original.lastUsedAt
-          ? agoText(row.original.lastUsedAt, i18n.language)
-          : t('technical.keys.neverUsed'),
-    },
-    {
-      id: 'expires',
-      header: t('technical.keys.expires'),
-      accessorFn: (key) => key.expiresAt ?? '',
-      cell: ({ row }) => <Expiry keyRow={row.original} />,
+        problemOf.has(row.original.id) ? (
+          <RowActions
+            label={`${t('technical.keys.v3.act')}: ${row.original.name}`}
+            exposed={['open']}
+            actions={[
+              {
+                key: 'open',
+                label: t('technical.keys.v3.act'),
+                onClick: () => open(row.original),
+              },
+            ]}
+          />
+        ) : null,
     },
   ];
 
   return (
     <SettingsModulePage
       title={t('technical.keys.title')}
+      description={t('technical.keys.v3.description')}
       icon={KeyRoundIcon}
       ownPage
       primaryAction={
@@ -197,13 +374,14 @@ export default function ApiKeysListPage(): ReactElement {
       {!read.data && !read.error ? <Loading /> : null}
       {read.data ? (
         <div className='flex flex-col gap-4'>
-          <KeysVerdict keys={keys} onOpen={open} />
+          <KeysVerdict keys={keys} />
           <DataTable<SystemKey>
             tableId='settings.apiKeys.system'
             columns={columns}
             data={shown}
             getRowId={(key) => key.identityId}
             pagination={false}
+            actionsColumnId={null}
             onRowClick={(row) => open(row.original)}
             search={
               <div className='w-full sm:w-80'>
@@ -240,48 +418,27 @@ export default function ApiKeysListPage(): ReactElement {
 
 function KeysVerdict({
   keys,
-  onOpen,
 }: {
   readonly keys: readonly SystemKey[];
-  readonly onOpen: (key: SystemKey) => void;
 }): ReactElement | null {
   const { t } = useTranslation();
   const problems = useMemo(() => findings(keys), [keys]);
   const active = keys.filter((key) => key.enabled).length;
   // With no key the empty table below says the same; a second banner would repeat it.
   if (!keys.length) return null;
-  const first = problems[0];
-  const level: VerdictLevel = !first
+  const level: VerdictLevel = !problems.length
     ? 'ok'
-    : first.problem === 'expired'
+    : problems[0].problem === 'expired'
       ? 'down'
       : 'warn';
+  // The rows say which key and what to do; this line only counts.
   return (
-    <StatusLine
-      level={level}
-      detail={
-        first ? (
-          <p className='text-sm font-normal text-muted-foreground'>
-            {t(`technical.keys.problem.${first.problem}`, {
-              name: first.key.name,
-            })}
-          </p>
-        ) : null
-      }
-      actions={
-        first ? (
-          <button
-            type='button'
-            className={buttonVariants({ variant: 'outline' })}
-            onClick={() => onOpen(first.key)}
-          >
-            {t('technical.keys.verdict.open', { name: first.key.name })}
-          </button>
-        ) : undefined
-      }
-    >
-      {first
-        ? t('technical.keys.verdict.look', { count: problems.length })
+    <StatusLine level={level}>
+      {problems.length
+        ? t('technical.keys.v3.verdictMixed', {
+            look: problems.length,
+            ok: Math.max(0, active - problems.length),
+          })
         : t('technical.keys.verdict.ok', { count: active })}
     </StatusLine>
   );
@@ -290,6 +447,8 @@ function KeysVerdict({
 function Can({ keyRow }: { readonly keyRow: SystemKey }): ReactElement {
   const { t } = useTranslation();
   const grants = grantCount(keyRow);
+  if (keyRow.sameAsMember)
+    return <span>{t('technical.keys.sameAsMember')}</span>;
   return grants ? (
     <span>
       {t('technical.keys.grants', {
@@ -348,9 +507,11 @@ function KeyCard({
         <KeyBadge keyRow={keyRow} />
       </span>
       <span className='text-muted-foreground'>
-        {grants
-          ? t('technical.keys.grantsShort', { count: grants })
-          : t('technical.keys.noGrants')}
+        {keyRow.sameAsMember
+          ? t('technical.keys.sameAsMember')
+          : grants
+            ? t('technical.keys.grantsShort', { count: grants })
+            : t('technical.keys.noGrants')}
         {', '}
         {keyRow.lastUsedAt
           ? agoText(keyRow.lastUsedAt, i18n.language)

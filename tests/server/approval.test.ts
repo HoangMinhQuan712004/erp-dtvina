@@ -94,7 +94,7 @@ const PEOPLE = [
   'ktt',
   'hung',
   // Approvers of the smaller scenarios, each used by one test.
-  ...Array.from({ length: 33 }, (_, index) => `p${index + 1}`),
+  ...Array.from({ length: 37 }, (_, index) => `p${index + 1}`),
 ] as const;
 type Person = (typeof PEOPLE)[number];
 
@@ -2105,4 +2105,139 @@ test('the end of a round: the notices of "bị trả lại" and "đã duyệt" a
   } finally {
     sent.mockRestore();
   }
+});
+
+test('locking an account moves its pending approvals to the delegate or the head, one trail row each, and keeps what nobody takes', async ({
+  app,
+  testApp,
+  database,
+  connection,
+}) => {
+  const w = await world(app, testApp, database);
+  const { admin, as, ids } = w;
+  const now = Date.now();
+  // p34 and p36 sit in Phòng 4 (head: chi); p35 has a delegate in force (p36); p37 is in no unit and has none.
+  expect(
+    (
+      await admin.fetch(
+        '/org/units/g4/members',
+        send({ userIds: [ids.p34, ids.p36], primary: true }),
+      )
+    ).status,
+  ).toBe(200);
+  for (const [tag, who] of [
+    ['SLK1', ids.p34],
+    ['SLK2', ids.p35],
+    ['SLK3', ids.p37],
+  ] as const)
+    await flow(admin, tag, [
+      { title: tag, groups: [{ sources: [users(who)] }] },
+    ]);
+  const a = await submitted(as.dat, 'SLK1');
+  const b = await submitted(as.dat, 'SLK2');
+  const c = await submitted(as.dat, 'SLK3');
+  const delegated = await api(as.p35, '/approvals/delegations', {
+    toUserId: ids.p36,
+    startsAt: new Date(now - HOUR).toISOString(),
+    endsAt: new Date(now + 24 * HOUR).toISOString(),
+  });
+  expect(delegated.status).toBe(200);
+  const lock = (session: Session, userId: string) =>
+    api(session, `/erp/users/${userId}/lock`, {});
+
+  // 401 without a session, 403 for a person who may not disable accounts, 404 for nobody.
+  expect(
+    (await testApp.request(`/erp/users/${ids.p34}/lock`, send({}))).status,
+  ).toBe(401);
+  expect((await lock(as.p11, ids.p34)).status).toBe(403);
+  expect((await lock(admin, 'no-such-account')).status).toBe(404);
+  expect(await holders(connection, w, a)).toEqual({ p34: 'pending' });
+
+  // The dialog's preview and the lock use one rule: the same people with the same counts.
+  const preview = await api(
+    admin,
+    `/erp/settingsFigures/lockPreview?userId=${ids.p35}`,
+  );
+  expect(preview.status).toBe(200);
+  const previewed = (
+    preview.body.data as {
+      approvals: {
+        destinations: { kind: string; user: { id: string }; count: number }[];
+      };
+    }
+  ).approvals.destinations;
+  expect(previewed).toEqual([
+    expect.objectContaining({
+      kind: 'delegate',
+      user: expect.objectContaining({ id: ids.p36 }),
+      count: 1,
+    }),
+  ]);
+
+  const head = await lock(admin, ids.p34);
+  expect(head.status).toBe(200);
+  expect(head.body.data).toMatchObject({
+    moved: {
+      total: 1,
+      destinations: [{ kind: 'head', user: { id: ids.chi }, count: 1 }],
+    },
+    kept: 0,
+  });
+  expect(await holders(connection, w, a)).toEqual({
+    p34: 'transferred',
+    chi: 'pending',
+  });
+  // Locking it again finds nothing left to move.
+  expect((await lock(admin, ids.p34)).body.data).toMatchObject({
+    moved: { total: 0 },
+    kept: 0,
+  });
+
+  const toDelegate = await lock(admin, ids.p35);
+  expect(toDelegate.body.data).toMatchObject({
+    moved: {
+      total: 1,
+      destinations: previewed.map((row) => ({
+        kind: row.kind,
+        user: { id: row.user.id },
+        count: row.count,
+      })),
+    },
+  });
+  expect(await holders(connection, w, b)).toEqual({
+    p35: 'transferred',
+    p36: 'pending',
+  });
+  expect((await inbox(as.p36, b))[0]!.delegatedFrom?.id).toBe(ids.p35);
+
+  // Nobody takes it: the task stays, and the answer says so before and after.
+  const stays = await lock(admin, ids.p37);
+  expect(stays.body.data).toMatchObject({ moved: { total: 0 }, kept: 1 });
+  expect(await holders(connection, w, c)).toEqual({ p37: 'pending' });
+
+  // One trail row on each document that moved, by the one who locked, and none on the one that stayed.
+  const moved = await connection.query
+    .selectFrom('auditEvents')
+    .select(['objectId', 'action', 'actorType'])
+    .where('action', '=', 'approval.lockTransfer')
+    .where('objectId', 'in', [a, b, c])
+    .execute<{ objectId: string; action: string; actorType: string }>();
+  expect(moved.map((row) => row.objectId).sort()).toEqual([a, b].sort());
+  expect(moved.every((row) => row.actorType === 'user')).toBe(true);
+  // The accounts are locked.
+  const locked = await connection.query
+    .selectFrom('user')
+    .select(['id', 'disabledAt'])
+    .where('id', 'in', [ids.p34, ids.p35, ids.p37])
+    .execute<{ id: string; disabledAt: unknown }>();
+  expect(locked.every((row) => row.disabledAt)).toBe(true);
+  // The plugin's own disable route moves the tasks too: p36 sits in Phòng 4, so what p35 delegated goes up to its head.
+  expect(
+    (await admin.fetch(`/users/${ids.p36}/disable`, send(undefined))).status,
+  ).toBe(200);
+  expect(await holders(connection, w, b)).toEqual({
+    p35: 'transferred',
+    p36: 'transferred',
+    chi: 'pending',
+  });
 });

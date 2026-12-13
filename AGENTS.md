@@ -156,6 +156,7 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/process.md](.agents/rules/process.md)                     | Declaring a type's process, execution parts, parameters, follow-up actions, steps or progress, and the approval seam   |
 | [.agents/rules/approval.md](.agents/rules/approval.md)                   | Approval flows, runs, tasks, delegation, approval APIs, notices, the sweep, approval screens and their components      |
 | [.agents/rules/users-permissions.md](.agents/rules/users-permissions.md) | Deleting, disabling, searching or inviting accounts, account guards, role keys, bulk role changes, the trail           |
+| [.agents/rules/personal-settings.md](.agents/rules/personal-settings.md) | Any /me page: Hồ sơ, Giao diện, Thông báo, Agent, Kiểm tra bảo mật, Thiết bị, API key; the /me home redirect               |
 | [.agents/rules/permission-matrix.md](.agents/rules/permission-matrix.md) | A role's Quyền tab, Lưới/Tổng quan, "Theo module", the moduleAccess API, matrix editing, history and performance       |
 | [.agents/rules/record-page.md](.agents/rules/record-page.md)             | Building a record's page, its tabs, side blocks, comments, activity, attachments, or the page bundle endpoint          |
 | [.agents/rules/import-export.md](.agents/rules/import-export.md)         | Excel export of a list or the audit trail, the import template, imports, previews, undo, Excel history, settings       |
@@ -173,6 +174,7 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/agents.md](.agents/rules/agents.md)                       | AI assistant: chat permission, ✦                                                                                       |
 | [.agents/rules/system-status.md](.agents/rules/system-status.md)         | System status page: the six checks and thresholds, the 10-minute job, alerts, the backup script's row                  |
 | [.agents/rules/technical-screens.md](.agents/rules/technical-screens.md) | Auth, API keys, schedules, file storage, jobs screens; checklist after a plugin upgrade                                |
+| [.agents/rules/settings-figures.md](.agents/rules/settings-figures.md)   | The server numbers of System settings (stuck documents, push coverage, company log, lock preview, role usage)          |
 | [.agents/rules/performance.md](.agents/rules/performance.md)             | Before building any page, list, form, report or endpoint: the optimisation methods, tools, guard tests, budget         |
 
 ## Visible and manageable role assignments

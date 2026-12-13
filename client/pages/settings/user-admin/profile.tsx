@@ -45,6 +45,7 @@ import { HISTORY_PARAMS } from '../permissions/data.js';
 import { AccessPanel, SignIns } from '../permissions/person-access.js';
 import { ConfirmAction } from '../shared.js';
 import { AccountTab } from './account-tab.js';
+import { LockAccountDialog } from './lock-dialog.js';
 import { DeleteUsersDialog } from './bulk.js';
 import { useSelfId, useUnitTone } from './hooks.js';
 import { refusalKey, USER_LIST_KEYS, type ErpUser } from './model.js';
@@ -363,8 +364,22 @@ function Profile({
         key={user.updatedAt}
         user={user}
         lastSignInAt={enriched ? enriched.lastSignInAt : undefined}
+        passwordChangedAt={
+          enriched ? (enriched.passwordChangedAt ?? null) : undefined
+        }
         onSaved={reload}
         onDirtyChange={setAccountDirty}
+        actions={{
+          resetPassword: canReset ? () => setResetting(true) : undefined,
+          lock:
+            canDisable && !self && !user.disabledAt
+              ? () => setAction('disable')
+              : undefined,
+          unlock:
+            canEnable && user.disabledAt
+              ? () => setAction('enable')
+              : undefined,
+        }}
       />
     );
   else if (tab === 'units')
@@ -544,8 +559,18 @@ function Profile({
       </DetailPane>
       {user ? (
         <>
+          {action === 'disable' ? (
+            <LockAccountDialog
+              user={user}
+              onClose={() => setAction(undefined)}
+              onDone={() => {
+                setAction(undefined);
+                reload();
+              }}
+            />
+          ) : null}
           <ConfirmAction
-            open={Boolean(action)}
+            open={Boolean(action) && action !== 'disable'}
             destructive={action !== 'enable'}
             title={t(
               action === 'disable'

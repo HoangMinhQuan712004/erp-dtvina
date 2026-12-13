@@ -48,53 +48,14 @@ const processRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
           {
             name: 'processDefinition',
             path: ':type',
-            // The right column of the list of types since 2026-12-12 (docs/design/lam-lai-chung-tu.md, mục 2.1); it was a
-            // drawer over the list before, and the tab Luồng duyệt held the flows.
-            componentLoader: () => import('./definition.js'),
+            // A drawer over the table of types (storage/ui-workflow/vong-3/quy-trinh-danh-so, v6): the flow of the type
+            // as a tree of lanes, tried on a sample and saved with its effect. It was the right column of the list.
+            presentation: {
+              kind: 'drawer',
+              title: 'process.admin.definition.title',
+            },
+            componentLoader: () => import('./design-drawer.js'),
             children: [
-              {
-                name: 'processStepNew',
-                path: 'steps/new',
-                authz: allowed('approvalFlows'),
-                presentation: {
-                  kind: 'drawer',
-                  title: 'chungTu.process.step.routeTitle',
-                },
-                componentLoader: () => import('./step-drawer.js'),
-              },
-              {
-                // Application change (docs/design/lam-lai-5-module.md): the step to edit opens in the same drawer as a new one.
-                name: 'processStepEdit',
-                path: 'steps/:flowId/:index',
-                authz: allowed('approvalFlows'),
-                presentation: {
-                  kind: 'drawer',
-                  title: 'chungTu.process.step.routeTitle',
-                },
-                componentLoader: () => import('./step-drawer.js'),
-              },
-              {
-                // "Thêm trường hợp": a drawer here, no longer the page `processFlowNew` (that address redirects to it).
-                name: 'processCaseNew',
-                path: 'cases/new',
-                authz: allowed('approvalFlows'),
-                presentation: {
-                  kind: 'drawer',
-                  title: 'quyTrinh5.case.title',
-                },
-                componentLoader: () => import('./case-drawer.js'),
-              },
-              {
-                // "Sửa trường hợp": name, condition and versions of one flow, in the frame of "Thêm trường hợp".
-                name: 'processCaseEdit',
-                path: 'cases/:flowId',
-                authz: allowed('approvalFlows'),
-                presentation: {
-                  kind: 'drawer',
-                  title: 'quyTrinh5.case.editTitle',
-                },
-                componentLoader: () => import('./case-edit-drawer.js'),
-              },
               {
                 // "Sơ đồ": the state diagram, a drawer since 2026-12-12 (docs/design/vong-2-danh-so-quy-trinh.md).
                 name: 'processDiagram',
@@ -134,8 +95,8 @@ const processRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
             path: 'new',
             authz: allowed('approvalFlows'),
             breadcrumb: { title: 'process.admin.flow.newTitle' },
-            // Application change (docs/design/lam-lai-5-module.md): "Thêm trường hợp" is a drawer over the type's page now.
-            componentLoader: () => import('./case-redirect.js'),
+            // A new case is a lane of the type's design drawer now.
+            componentLoader: () => import('./flow-new-redirect.js'),
           },
           {
             name: 'processFlow',

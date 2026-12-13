@@ -81,7 +81,10 @@ const STEPS = {
     path: `/settings/process/definitions/${TYPE}`,
     act: async (page) => {
       await page.locator('ol[aria-label] button[title]').first().click();
-      await page.getByRole('menuitem', { name: /Sửa|Chỉnh/ }).first().click();
+      await page
+        .getByRole('menuitem', { name: /Sửa|Chỉnh/ })
+        .first()
+        .click();
       await page.waitForTimeout(1500);
       await page.getByTitle('Tên bước').click();
       await page.waitForTimeout(400);
@@ -138,11 +141,15 @@ for (const width of widths) {
     const page = await ctx.newPage();
     // Anything the browser complains about while a screen is shown is printed: a screen with a console error is not done.
     page.on('console', (m) => {
-      if (m.type() === 'error') console.log(`CONSOLE ERROR [${step} ${width}]`, m.text());
+      if (m.type() === 'error')
+        console.log(`CONSOLE ERROR [${step} ${width}]`, m.text());
     });
-    page.on('pageerror', (e) => console.log(`PAGE ERROR [${step} ${width}]`, e.message));
+    page.on('pageerror', (e) =>
+      console.log(`PAGE ERROR [${step} ${width}]`, e.message),
+    );
     page.on('response', (r) => {
-      if (r.status() >= 400) console.log(`HTTP ${r.status()} [${step} ${width}]`, r.url());
+      if (r.status() >= 400)
+        console.log(`HTTP ${r.status()} [${step} ${width}]`, r.url());
     });
     await page
       .goto(BASE + spec.path, { waitUntil: 'networkidle' })

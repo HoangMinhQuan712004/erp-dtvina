@@ -44,7 +44,7 @@ const permissionMatrix = {
       'There are no document types or catalogs yet. When there are, they show here by subsystem.',
     noPermissions: 'This role has no permissions yet',
     noPermissionsHint:
-      'Choose Edit permissions to turn on access module by module, or copy it from an existing role.',
+      'Everyone can still use the Inbox, their own work and their profile page.',
     showAll: 'Show all modules',
   },
   columns: {
@@ -114,6 +114,23 @@ const permissionMatrix = {
       none: 'not granted',
     },
   },
+  table: {
+    label: 'The role’s permissions by subsystem',
+    toggle: 'Show the modules',
+    module: 'Module',
+    level: 'Level',
+    can: 'Can do',
+    scope: 'Scope',
+    objects_one: '{{count}} item',
+    objects_other: '{{count}} items',
+    levels: {
+      none: 'None yet',
+      view: 'View only',
+      entry: 'Create and edit',
+      risk: 'Has risky actions',
+      full: 'Full access',
+    },
+  },
   overview: {
     documents: 'Documents',
     catalogs: 'Catalogs',
@@ -155,6 +172,9 @@ const permissionMatrix = {
     turnedOff_other: '{{action}} turned off in {{count}} modules',
   },
   panel: {
+    recentUse: 'Recent use by this role’s holders',
+    usedTimes: '{{count}} times in {{days}} days',
+    neverUsed: 'not used once in {{days}} days',
     kind: '{{kind}} of {{section}}',
     kinds: {
       document: 'Document',
@@ -188,14 +208,17 @@ const permissionMatrix = {
     exit: 'Exit',
     save: 'Save',
     saving: 'Saving…',
-    copy: 'Copy from',
-    bulk: 'Set a column',
+    quick: 'Quick edit',
+    copy: 'Copy from another role',
+    bulk: 'Turn a whole column on or off',
     saved: 'Permissions of {{role}} saved',
     failed: "Couldn't save. Try again later.",
     discarded_one: 'Discarded changes in {{count}} module',
     discarded_other: 'Discarded changes in {{count}} modules',
     undoDiscard: 'Undo',
     conflict: 'Someone else just saved this role',
+    conflictKept: 'The {{count}} module(s) you changed are kept here.',
+    reapply: 'Load the new version and reapply {{count}} module(s)',
     conflictDescription:
       'Reload to see the new version. Your changes have not been saved.',
     reload: 'Reload',
@@ -227,6 +250,7 @@ const permissionMatrix = {
     failed: "Couldn't read that role's permissions.",
   },
   byModule: {
+    roleCount: '{{count}} roles',
     back: 'Roles',
     noModules: 'There are no modules to show yet.',
     subtitle: 'By module: {{section}}, {{kind}}, {{actions}}{{details}}',
@@ -241,6 +265,7 @@ const permissionMatrix = {
     pickSearch: 'Search modules',
     pickLocked: 'Save or discard your changes before choosing another module',
     search: 'Search roles',
+    scrollMore: 'Scroll right to see more columns',
     withAccess: 'With access',
     allRoles: 'All roles',
     edit: 'Edit',

@@ -78,13 +78,16 @@ describe('Personal settings navigation', () => {
   it('lists personal settings by category, hides empty categories and opens the first page from /me', () => {
     const routes = resolve();
     const menu = buildPersonalSettingsNavigation(routes, new Set());
+    // ca-nhan-v4: Tài khoản (Hồ sơ, Giao diện và ngôn ngữ) then Bảo mật (Kiểm tra bảo mật, Thiết bị đăng nhập); the old
+    // push-devices address stays as a redirect with no menu entry.
     expect(outline(menu)).toEqual([
-      ['personalSettings.account', ['/me/preferences', '/me/push-devices']],
+      ['personalSettings.account', ['/me/profile', '/me/preferences']],
+      ['personalSettings.integrations', ['/me/security', '/me/devices']],
     ]);
-    expect(firstNavigationPage(menu)?.path).toBe('/me/preferences');
+    expect(firstNavigationPage(menu)?.path).toBe('/me/profile');
     expect(
       selectedNavigationId(routes, '/me/preferences', new Set(), menu),
-    ).toBe(routeKey(menu[0]!.children[0]!.route));
+    ).toBe(routeKey(menu[0]!.children[1]!.route));
   });
 
   it('adds a plugin page to its category', () => {
@@ -101,10 +104,14 @@ describe('Personal settings navigation', () => {
     );
     const menu = buildPersonalSettingsNavigation(routes, new Set());
     expect(outline(menu)).toEqual([
-      ['personalSettings.account', ['/me/preferences', '/me/push-devices']],
-      ['personalSettings.integrations', ['/me/api-keys']],
+      ['personalSettings.account', ['/me/profile', '/me/preferences']],
+      [
+        'personalSettings.integrations',
+        // A plugin page with no `order` comes first; client/plugins.ts gives the real ones their place.
+        ['/me/api-keys', '/me/security', '/me/devices'],
+      ],
     ]);
-    expect(firstNavigationPage(menu)?.path).toBe('/me/preferences');
+    expect(firstNavigationPage(menu)?.path).toBe('/me/profile');
   });
 
   it('tells system and personal settings locations apart', () => {

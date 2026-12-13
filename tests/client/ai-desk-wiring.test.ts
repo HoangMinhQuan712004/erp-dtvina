@@ -56,14 +56,24 @@ describe('khu AI: quy tắc giao diện của chủ', () => {
       );
   });
 
-  it('bảng không mở cài đặt cột riêng (tableId null) và có cột đường kẻ dọc do DataTable', () => {
-    for (const name of [
-      'overview.tsx',
-      'places.tsx',
-      'skills.tsx',
-      'usage.tsx',
-    ])
-      expect(source(name)).not.toMatch(/tableId='settings/);
+  // Nguyên tắc 20 của vòng 3 (chủ, 2026-12-12): bảng agent của Tổng quan là DataTable đủ hành vi (cài đặt cột, kéo rộng cột,
+  // sắp xếp), nên nó có tableId riêng; các bảng còn lại của khu AI chưa đổi.
+  it('bảng agent, bảng Skill và bảng Mức sử dụng là DataTable có tableId riêng; Nơi chạy chưa đổi', () => {
+    expect(source('overview.tsx')).toContain("tableId='settings.ai.agents'");
+    expect(source('skills.tsx')).toContain("tableId='settings.ai.skills'");
+    expect(source('usage-table.tsx')).toContain("tableId='settings.ai.usage'");
+    expect(source('places.tsx')).not.toMatch(/tableId='settings/);
+  });
+
+  it('Skill và Mức sử dụng không tự vẽ bảng bằng thẻ table, không viền một cạnh, không dấu chấm giữa', () => {
+    for (const name of ['skills.tsx', 'usage.tsx', 'usage-table.tsx']) {
+      const text = source(name);
+      expect(text).not.toContain('<table');
+      expect(text).not.toMatch(
+        /\b(border-l|border-r|border-t|border-b)-[2-9]\b/,
+      );
+      expect(text).not.toContain('·');
+    }
   });
 
   it('chip trạng thái hình chữ nhật, không chấm', () => {

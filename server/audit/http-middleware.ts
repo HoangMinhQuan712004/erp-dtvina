@@ -477,6 +477,8 @@ export const auditHttpMiddleware = defineHttpMiddleware<Application>({
             reason: reason ?? 'PERMISSION_DENIED',
             objectType: 'route',
             objectId: `${method} ${routeTemplate(context)}`.slice(0, 64),
+            // The real path, so a denial made with an API key can name the permission it lacked (/me/apiKeyDenials).
+            changes: { details: { path: context.req.path.slice(0, 200) } },
           });
           return;
         }

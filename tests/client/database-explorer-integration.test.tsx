@@ -9,7 +9,7 @@ const renderAuthenticated = createAuthenticatedClientRenderer();
 
 it('browses real database tables and fields as an administrator', async () => {
   await renderAuthenticated(<DatabaseExplorerPage />, {
-    route: '/settings/database-explorer',
+    route: '/settings/database-explorer?browse=1',
   });
   const user = userEvent.setup();
   const tables = await screen.findByRole('list', { name: 'Tables in main' });
@@ -24,7 +24,7 @@ it('browses real database tables and fields as an administrator', async () => {
 
 it('lets a member holding only the page grant browse', async () => {
   await renderAuthenticated(<DatabaseExplorerPage />, {
-    route: '/settings/database-explorer',
+    route: '/settings/database-explorer?browse=1',
     member: true,
     grants: [
       {
@@ -40,7 +40,7 @@ it('lets a member holding only the page grant browse', async () => {
 
 it('keeps database information inaccessible to an ordinary member', async () => {
   await renderAuthenticated(<DatabaseExplorerPage />, {
-    route: '/settings/database-explorer',
+    route: '/settings/database-explorer?browse=1',
     member: true,
   });
   expect(await screen.findByRole('alert')).toHaveTextContent(

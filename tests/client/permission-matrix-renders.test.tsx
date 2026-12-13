@@ -129,11 +129,13 @@ it('writes the open module to the address without re-rendering the grid rows', a
       document.querySelectorAll('[data-matrix-scroll] tbody tr').length,
     ).toBeGreaterThan(rows),
   );
-  // Tổng quan is built hidden beside the grid, after it; let that finish before counting.
+  // Tổng quan is built hidden beside the grid, after it; let that finish before counting. Reading it is the table of
+  // subsystems (one row each), not a line per module.
   await waitFor(() =>
     expect(
-      document.querySelectorAll('[data-matrix-scroll="overview"] li').length,
-    ).toBeGreaterThan(rows),
+      document.querySelectorAll('[data-matrix-scroll="overview"] tbody tr')
+        .length,
+    ).toBeGreaterThan(1),
   );
   const settled = swatches.count;
   await new Promise((resolve) => setTimeout(resolve, 100));

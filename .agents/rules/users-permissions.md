@@ -252,8 +252,16 @@ and a change is on the role's trail as `tone: {from, to}`. In the browser read i
   account does not exist yet), `user-admin/invitations.tsx` (the child page `settings/users/invitations`, route
   `settingsUserInvitations`, `tableId` `settings.users.invitations`, URL keys `invitationStatus` and `invitationQ` so the
   Users list keys stay untouched) and `user-admin/invitations-model.ts` (status colours: pending `review`, expired
-  `returned`, accepted `completed`, revoked `cancelled`). The Users header shows "Lời mời" with the open count and
-  "Mời" to holders of `invite`.
+  `returned`, accepted `completed`, revoked `cancelled`). Since 2026-12-13 the two screens are the tabs "Người dùng |
+  Lời mời" (`user-admin/users-tabs.tsx` `UsersTabs`, drawn by both pages; the number on Lời mời counts only `pending`,
+  the expired ones are in "Còn mở" of the tab). The route `settings/users/invitations` is unchanged, so an old link opens
+  the Lời mời tab; the list stays mounted under it, so tests pick the last strip. The tab shows only with `invite`.
+  `user-admin/expired-invitations-hint.tsx` is the tab's one hint: "Gửi lại cả N" calls the plugin's resend for each
+  expired row the viewer may resend, one after another, and says how many went out; "Để sau" lasts the session.
+  "Mời" stays in the header of both. The hint "N người chưa có đơn vị" opens at most 50 people (`HINT_PEOPLE`); beyond
+  that its button says "Xếp N người đầu" and `BulkUnitDialog` `leftOut` tells how many are left. The profile's Tài khoản
+  tab carries "Mật khẩu và đăng nhập" (`AccountTab actions`: Đặt lại mật khẩu, Khoá tài khoản, Mở khoá), the same
+  dialogs as the ⋯ menu, which keeps them.
 - `page-permissions.ts` and `permissions-model.ts` stay although access-redesign.md lists them as old code: the page
   permission titles (`page-permission-titles.ts`) and their required test import them.
 
@@ -314,3 +322,68 @@ another.
 - The module settings pages keep their addresses under `/settings` and their grants. `generalSettings`, the four-tab
   module "Cài đặt chung", is gone: `generalSystemSettings`, `generalSellingSettings`, `generalBuyingSettings` and
   `generalStockSettings` are pages of their own.
+
+## Khoá đăng nhập, mở khoá, gửi link đặt mật khẩu, cờ mật khẩu ban đầu (2026-12-13, đợt 1 máy chủ của màn Xác thực)
+
+Nguồn: `storage/ui-workflow/vong-3/xac-thuc/brief-dung.md`. Chưa có giao diện (đợt 2).
+
+- Cấu hình `loginLock` trong config.yml (`server/config/login-lock.ts`, biến môi trường `LOGIN_LOCK_ATTEMPTS`, `LOGIN_LOCK_SECONDS`): `allowConsecutiveLoginAttempts` (mặc định 5) lần sai liên tiếp thì khoá `allowLoginAfterFail` (mặc định 300) giây, theo ERPNext. Người cài đặt sửa, màn chỉ hiện (`limits` trong route tóm tắt).
+- Bảng `userLoginStates` (migration `202612131000_user_login_states`): mỗi tài khoản có sự cố hoặc có mật khẩu quản trị đặt một dòng (`failedCount`, `lastFailedAt`, `blockedUntil`, `initialPasswordSetAt`, `initialPasswordSetBy`). Đếm nằm trong DB, mỗi thay đổi một câu lệnh nguyên tử, nên chạy 2 tiến trình vẫn đúng. Tên đăng nhập không tồn tại không tạo dòng. Bộ đếm cũ hơn 24 giờ tính lại từ 1.
+- Ghi và chặn qua plugin Better Auth `loginLockPlugin()` (`server/users/login-lock.ts`, đăng ký trong `server/config/auth.ts`), không sửa plugin xác thực. Bị chặn: 429, mã `TOO_MANY_FAILED_ATTEMPTS`, một thông điệp cố định không nêu tên hay giờ, đúng mật khẩu cũng bị từ chối. Đăng nhập đúng hoặc mở khoá xoá bộ đếm. Chỉ lỗi 401 mới được đếm. Bộ giữ dịch vụ cho hook là `loginLockRuntime` (đặt trên `globalThis` vì cấu hình có thể nạp file này lần thứ hai), do `server/providers/user-admin.ts` điền lúc `boot`.
+- Route (`server/routes/auth-support.ts`): `GET /api/erp/authentication/summary` (quyền `user` read; tối đa 20 dòng mỗi danh sách kèm tổng: `blocked`, `manyFailures` từ 3 lần sai trong 24 giờ và chưa bị khoá, `initialPassword`; kèm `invitations`, `neverSignedIn`, `disabled`, `limits`), `POST /api/erp/users/:userId/unlock` (`update`, nhật ký `user.unlock`), `POST /api/erp/users/:userId/sendResetLink` (`reset-password`, nhật ký `user.sendResetLink`; gọi luồng quên mật khẩu của plugin; chưa chạy được thì 400 `PASSWORD_RESET_UNAVAILABLE` với `metadata.conditions` là `enabled`, `sender`, `origin`). Hai route ghi tuân theo luật bảo vệ tài khoản của trang Người dùng.
+- Cờ mật khẩu ban đầu: đặt sau `POST /api/users` và `POST /api/users/:id/resetPassword` của plugin (`server/users/initial-password.ts`) và sau `POST /api/erp/users`; xoá khi chính người đó đổi (`/change-password`, `/reset-password`, `/set-password`). Gửi link đặt mật khẩu không đặt cờ.
+- Nhật ký: mã `user.unlock`, `user.sendResetLink` ở `AUDIT_ACTIONS` (nhóm users) và `audit.actions.user` ba ngôn ngữ.
+- Test: `tests/server/auth-lock.test.ts`, `tests/server/auth-reset-link.test.ts`. Ngày giờ ghi bằng knex phải là chuỗi ISO (SQLite lưu số khác chuỗi thì so sánh sai).
+
+## Khoá tài khoản chuyển task duyệt, ô Người dạng chip, cột vai trò (2026-12-13, đợt 4 màn Người dùng)
+
+Nguồn: `storage/ui-workflow/vong-3/cai-dat-5-man-v2/brief-dung.md`, mục "Đã chốt sau đợt 1".
+
+- **Một hàm cho preview và hành động.** `lockPlan()` (`server/settings-figures/figures.ts`) quyết định task duyệt đang chờ
+  của người bị khoá chuyển đi đâu: người được uỷ quyền đang có hiệu lực trước, không có thì trưởng đơn vị chính, không có
+  nữa thì không ai (task giữ nguyên). Chỉ tính task `MEMBER_KINDS` (original, with, transfer, escalate); task xin ý kiến
+  ở nguyên chỗ. `lockPreview()` (`GET /api/erp/settingsFigures/lockPreview`) gom theo nơi đến; `transferApprovalsOnLock()`
+  (`server/users/lock.ts`) gọi cùng `lockPlan()` rồi `ApprovalService.transferForLock()` mới chuyển. Đổi luật chỉ đổi ở
+  `lockPlan()`, đừng viết luật thứ hai.
+- **Mọi đường khoá đều chuyển task**: route mới `POST /api/erp/users/:userId/lock` (quyền `user` disable; guard như bulk;
+  trả `{ moved: { total, destinations }, kept }`), bulk `POST /api/erp/users/disable` (mỗi người một lần) và cả
+  `POST /api/users/:userId/disable` của plugin (chạy trong `account-guard.ts` sau khi plugin trả 2xx). Khoá lại tài khoản
+  đã khoá chỉ chạy nốt phần chuyển, nên khoá dở thì bấm lại.
+- Mỗi task chuyển là một dòng nhật ký `approval.lockTransfer` trên chứng từ (người khoá là actor; `details`: `from`, `to`,
+  `rule` = `delegate` | `head`) và một dòng `user.disable` trên tài khoản kèm số đã chuyển. Task chuyển cho người uỷ quyền
+  mang `delegatedFromId` như uỷ quyền thường; chuyển cho trưởng là `escalate`. Task mà người nhận là người lập chứng từ
+  thì ở nguyên (đếm vào `kept`, preview chưa biết điều này vì không đọc từng chứng từ).
+- Hộp thoại (`user-admin/lock-dialog.tsx`, dùng ở hàng người dùng và ở hồ sơ): đọc preview khi mở, nói số máy bị đăng
+  xuất, từng nơi nhận kèm số chứng từ, chứng từ không ai nhận, việc quay về hàng chờ; nút khoá bị chặn trong lúc đang đọc.
+  Khoá hàng loạt chỉ có một câu chung (`usersRedo.lock.bulkNote`), vì mỗi người một nơi nhận.
+- **Cột vai trò bỏ `member`** (`DEFAULT_ROLE`, `withoutDefaultRole()` ở `user-admin/model.ts`; `RoleChips` tự lọc): dòng nào
+  chỉ có `member` thì hiện "Không có vai trò". Chỉ tab Quyền của hồ sơ ghi `member` vì ở đó phải ghi đủ nguồn quyền
+  (`RoleChips` có `keepDefault`).
+- **Ô Người dạng chip** (`client/pages/settings/people-chips-field.tsx`): chip có ×, nút nét đứt mở hộp tìm theo tên/email
+  (`GET /org/people`, 8 dòng) hoặc dán nhiều email (`POST /org/members/resolve` không `unitId`, tối đa 200 dòng; người bị
+  khoá và dòng không khớp được đếm và nói ra). Dùng ở "Xếp vào đơn vị" của Tổ chức (`unit-members.tsx`: thành viên đơn vị
+  đi theo "Rời", người thêm từ nơi khác chỉ vào đơn vị mới), của "Người chưa có đơn vị" (`no-unit-view.tsx`) và của nút
+  "Xếp đơn vị" hàng loạt ở Người dùng (`BulkUnitDialog`). `MoveDialog` nhận `subjectsField` thay danh sách người.
+- Gợi ý đầu trang Người dùng (`user-admin/no-unit-hint.tsx`): đếm từ `/erp/users/summary`, tên từ `/org/people?noUnit=true`,
+  chỉ hiện với người có quyền sửa đơn vị; "Để sau" nhớ trong phiên trình duyệt (`sessionStorage`).
+- Test: `tests/server/approval.test.ts` ("locking an account moves…": 401, 403, 404, 200, chuyển cho trưởng và người uỷ
+  quyền, task không ai nhận ở nguyên, nhật ký, đường `/users/:id/disable` của plugin), `tests/server/settings-figures.test.ts`
+  (preview), `tests/client/users-redo.test.tsx`.
+
+## Mật khẩu: ngày đổi (đợt 5)
+
+`userLoginStates.passwordChangedAt` (migration `202612131200`) is written by `LoginLockService`: `markInitialPassword`
+(an administrator creates the account or sets the password) and `clearInitialPassword` (the owner changes, resets or sets
+their own, through the Authentication endpoints). A row that holds the date is never deleted when counters clear.
+`GET /api/erp/users` returns `passwordChangedAt` per person (one query per page); an account older than the record has
+no row and answers `null`, which the profile shows as "Chưa ghi nhận lần đổi", never a guessed date.
+
+The Lời mời tab's state buttons (Còn mở / Đã nhận / Đã thu hồi / Tất cả, each with its count) are `invitationView` in the
+address; Còn mở (pending + expired) is the default and leaves no key. A state chosen in the Filter menu or an old link
+(`invitationFilter`) wins, and then no button is selected.
+
+## Đợt 6 (Vai trò): figures the role pages read
+
+`GET /api/erp/permissions/roles/:key/deleteImpact` and `GET /api/erp/permissions/moduleAccess/holders` need the Roles
+`read` right and change nothing. A role's detail carries `lastEdit`, the list `riskyActions`. See
+[permission-matrix.md](permission-matrix.md#đợt-6-cai-dat-5-man-v2-04-vai-trò-tổng-quan-theo-module-hộp-thoại).

@@ -11,6 +11,8 @@ import { IconTile } from '#components/icon-tile';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Label } from '#components/ui/label';
+import { CalmLine, ScopeChip, Suggestion, TitleWithScope } from './parts.js';
+import { useFigure } from './use-figure.js';
 import {
   Select,
   SelectContent,
@@ -41,14 +43,22 @@ export default function AgentPreferencesPage(): ReactElement {
   const { session } = useAuthentication();
   const userId = session?.user.id ?? null;
   return (
-    <PageContainer className='max-w-4xl'>
-      <PageHeader title={t('personal.agent.title')} />
-      <section className='flex flex-col gap-4 rounded-lg border bg-card p-4 sm:p-6'>
+    <PageContainer>
+      <PageHeader
+        title={
+          <TitleWithScope
+            title={t('personal.agent.title')}
+            scope={<ScopeChip rule={t('personal.me.agent.scopeRule')} />}
+          />
+        }
+      />
+      <AgentHint />
+      <section className='flex flex-col gap-3 rounded-lg border bg-card p-3'>
         <div className='flex items-center gap-3'>
-          <IconTile icon={Bot} tone='violet' size={40} />
+          <IconTile icon={Bot} tone='violet' size={32} />
           <h2 className='text-sm font-semibold'>{t('personal.agent.chat')}</h2>
         </div>
-        <div className='grid gap-4 md:grid-cols-2'>
+        <div className='grid gap-3 md:grid-cols-2'>
           <DefaultAgentPreference />
           <EffortField />
         </div>
@@ -56,6 +66,100 @@ export default function AgentPreferencesPage(): ReactElement {
       {userId ? <MyMachines userId={userId} /> : null}
       {userId ? <MyUsage userId={userId} /> : null}
     </PageContainer>
+  );
+}
+
+interface AgentUsageFigure {
+  readonly totalRuns: number;
+  readonly currency: string | null;
+  readonly estimate: {
+    readonly from: string;
+    readonly to: string;
+    readonly runs: number;
+    readonly nowCost: number;
+    readonly thenCost: number;
+    readonly delta: number;
+    readonly currency: string | null;
+  } | null;
+}
+
+/**
+ * The page's one suggestion (ca-nhan-v4): when most runs use a higher reasoning level than "Vừa" and "Vừa" would have
+ * cost less (`GET me/agentUsage?to=medium`, M13/M14), "Đổi về Vừa" sets the preference and says what it would have saved
+ * over 30 days; a person who never ran an agent gets three sample questions instead. Both stay out when the figure
+ * cannot be read.
+ */
+function AgentHint(): ReactElement | null {
+  const { t, i18n } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const usage = useFigure<AgentUsageFigure>('me/agentUsage', {
+    query: { to: 'medium' },
+  });
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  if (!usage.data) return null;
+  const { estimate } = usage.data;
+  if (usage.data.totalRuns === 0)
+    return (
+      <Suggestion
+        id='agent.new'
+        headline={t('personal.me.agent.newHeadline')}
+        effect={
+          // Suggestion renders `effect` inside a <p>, so the samples are spans, never <ul>/<li> (hydration error).
+          <span className='block'>
+            {[1, 2, 3].map((index) => (
+              <span key={index} className='block'>
+                {t(`personal.me.agent.sample${index}`)}
+              </span>
+            ))}
+          </span>
+        }
+        primary={{
+          label: t('personal.me.agent.gotIt'),
+          onClick: () => undefined,
+        }}
+      />
+    );
+  if (done) return <CalmLine>{t('personal.me.agent.changed')}</CalmLine>;
+  if (!estimate || estimate.delta >= 0 || estimate.from === 'medium')
+    return null;
+  const money = new Intl.NumberFormat(i18n.language, {
+    style: 'currency',
+    currency: estimate.currency ?? usage.data.currency ?? 'USD',
+    maximumFractionDigits: 2,
+  }).format(-estimate.delta);
+  const change = (): void => {
+    setBusy(true);
+    api
+      .request({
+        path: 'agents/chatPreferences',
+        method: 'PATCH',
+        json: { effort: 'medium' },
+      })
+      .then(
+        () => setDone(true),
+        () =>
+          toaster.show({ type: 'error', title: t('personal.agent.failed') }),
+      )
+      .finally(() => setBusy(false));
+  };
+  return (
+    <Suggestion
+      id={`agent.cost.${estimate.from}`}
+      headline={t('personal.me.agent.costHeadline', {
+        level: t(`personal.agent.effort.${estimate.from}`, {
+          defaultValue: estimate.from,
+        }),
+        runs: estimate.runs,
+      })}
+      effect={t('personal.me.agent.costEffect', { saved: money })}
+      primary={{
+        label: t('personal.me.agent.switch'),
+        busy,
+        onClick: change,
+      }}
+    />
   );
 }
 
@@ -177,8 +281,8 @@ function MyMachines({
   if (!mine.length) return null;
   return (
     <section className='overflow-hidden rounded-lg border bg-card'>
-      <header className='flex items-center gap-3 border-b p-4'>
-        <IconTile icon={Server} tone='teal' size={40} />
+      <header className='flex min-h-12 items-center gap-3 border-b px-3 py-2'>
+        <IconTile icon={Server} tone='teal' size={32} />
         <h2 className='text-sm font-semibold'>
           {t('personal.agent.machines')}
         </h2>
@@ -188,7 +292,7 @@ function MyMachines({
           <li
             key={runner.id}
             data-testid='me-runtime'
-            className='flex items-center gap-3 border-b px-4 py-3 last:border-b-0'
+            className='flex min-h-[38px] items-center gap-3 border-b px-3 text-[13px] last:border-b-0 pointer-coarse:min-h-11'
           >
             <span className='min-w-0 flex-1 truncate text-sm font-medium'>
               {runner.name}
@@ -267,7 +371,7 @@ function MyUsage({ userId }: { readonly userId: string }): ReactElement | null {
         .join(' + '),
     ]);
   return (
-    <section className='flex flex-col gap-3 rounded-lg border bg-card p-4'>
+    <section className='flex flex-col gap-2 rounded-lg border bg-card p-3'>
       <h2 className='text-sm font-semibold'>{t('personal.agent.usage')}</h2>
       <dl className='grid grid-cols-3 gap-3'>
         {figures.map(([label, value]) => (

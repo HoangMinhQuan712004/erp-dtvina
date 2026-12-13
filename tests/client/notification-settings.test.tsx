@@ -127,6 +127,7 @@ const channels = (pushEnabled = false): Channel[] => [
     enabled: true,
     provider: 'in-app',
     scenarios: { supported: 2, effective: 2 },
+    recipients: { reached: 142, total: 142 },
     updatedAt: null,
     updatedBy: null,
   },
@@ -137,6 +138,7 @@ const channels = (pushEnabled = false): Channel[] => [
     provider: 'web-push',
     scenarios: { supported: 2, effective: pushEnabled ? 2 : 0 },
     devices: { mine: 1, total: 3 },
+    recipients: { reached: 64, total: 142 },
     updatedAt: null,
     updatedBy: null,
   },
@@ -147,6 +149,7 @@ const channels = (pushEnabled = false): Channel[] => [
     provider: 'email',
     scenarios: { supported: 2, effective: 2 },
     myAddress: true,
+    recipients: { reached: 139, total: 142 },
     updatedAt: null,
     updatedBy: null,
   },
@@ -681,6 +684,10 @@ describe('System settings › Notifications › Notice types on a phone', () => 
     await render('/settings/notifications/types');
     expect(await switchFor('Inbox', 'New approval task')).toBeChecked();
     expect(screen.queryByRole('table')).toBeNull();
+    // The cards are the DataTable's own (renderCard), not a second hand-made list.
+    expect(
+      document.querySelector('[data-slot="data-table-card"]'),
+    ).not.toBeNull();
     const card = screen
       .getByText('New approval task')
       .closest('article, li, div.rounded-xl');
@@ -997,28 +1004,53 @@ describe('System settings › Notifications › a notice type', () => {
   });
 });
 
+const REMINDER = 'notificationSettings/channels/push/reminder';
+const reminderStatus = (
+  overrides: Partial<{
+    configured: boolean;
+    withoutDevice: number;
+    nextAt: string | null;
+  }> = {},
+) => ({
+  data: {
+    configured: true,
+    withoutDevice: 78,
+    lastSentAt: null,
+    lastCount: null,
+    nextAt: null,
+    ...overrides,
+  },
+});
+
 describe('System settings › Notifications › Channels', () => {
-  it('shows each channel without any configuration secret and asks before turning one off', async () => {
+  it('shows each channel with how many people it reaches in the whole company, and asks before turning one off', async () => {
     const { calls, user } = await render(
       '/settings/notifications/channels',
       baseAnswers((call) =>
         call.method === 'PUT' &&
         call.path === 'notificationSettings/channels/email'
           ? { data: { ...channels()[2]!, enabled: false } }
-          : undefined,
+          : call.path === REMINDER
+            ? reminderStatus()
+            : undefined,
       ),
     );
-    const email = await screen.findByRole('article', { name: 'Email' }, LOAD);
+    const email = await screen.findByRole('article', { name: /Email/u }, LOAD);
     expect(
       within(email).getByText(copy.channelState.running),
     ).toBeInTheDocument();
-    expect(
-      within(screen.getByRole('article', { name: 'Push' })).getByText(
-        '1 of 3 in total',
-      ),
-    ).toBeInTheDocument();
+    // The figures are the company's, not the viewer's: "64 of 142 people", never "mine of total devices".
+    const push = screen.getByRole('article', { name: /Push/u });
+    expect(within(push).getByText('64')).toBeInTheDocument();
+    expect(push.textContent).toContain('of 142 people');
+    expect(email.textContent).toContain('139');
+    expect(email.textContent).toContain('3 without one');
     expect(screen.getByText(copy.channels.configNote)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/smtp\.|password|@example/iu);
+    // The old "my devices" and "my email" rows are gone from this administration screen.
+    expect(document.body.textContent).not.toMatch(
+      /My push devices|My email address/iu,
+    );
     await user.click(within(email).getByRole('switch'));
     const confirm = await screen.findByRole('alertdialog');
     expect(writes(calls, 'PUT')).toHaveLength(0);
@@ -1030,6 +1062,103 @@ describe('System settings › Notifications › Channels', () => {
     expect(
       await within(email).findByText(copy.channelState.off),
     ).toBeInTheDocument();
+  });
+
+  it('counts the people without push and sends the reminder once, with a key, then waits a day', async () => {
+    let sent = false;
+    const { calls, user } = await render(
+      '/settings/notifications/channels',
+      baseAnswers((call) => {
+        if (call.path !== REMINDER) return undefined;
+        if (call.method === 'POST') {
+          sent = true;
+          return { data: { count: 78, sentAt: '2026-12-13T08:00:00.000Z' } };
+        }
+        return reminderStatus(
+          sent
+            ? { nextAt: new Date(Date.now() + 86_400_000).toISOString() }
+            : {},
+        );
+      }),
+    );
+    const block = await screen.findByRole(
+      'region',
+      { name: 'Do this first' },
+      LOAD,
+    );
+    expect(
+      within(block).getByText(
+        '78 people have not turned on push on any device',
+      ),
+    ).toBeInTheDocument();
+    const button = within(block).getByRole('button', {
+      name: copy.pushReminder.send,
+    });
+    await user.click(button);
+    await waitFor(() => expect(writes(calls, 'POST')).toHaveLength(1));
+    const post = writes(calls, 'POST')[0]!;
+    expect(post.path).toBe(REMINDER);
+    expect(keysOf('POST')[0]).toBeTruthy();
+    // Sent: the button turns into "Reminded today" and cannot be pressed again before the day is over.
+    expect(
+      await within(block).findByRole('button', {
+        name: copy.pushReminder.done,
+      }),
+    ).toBeDisabled();
+    expect(writes(calls, 'POST')).toHaveLength(1);
+  });
+
+  it('shows the limit as a message when the server says a reminder already went today', async () => {
+    const { calls, user } = await render(
+      '/settings/notifications/channels',
+      baseAnswers((call) => {
+        if (call.path !== REMINDER) return undefined;
+        if (call.method === 'POST')
+          return new Response(
+            JSON.stringify({
+              error: {
+                code: 'RESOURCE_EXHAUSTED',
+                reason: 'REMINDER_RATE_LIMITED',
+                message: 'Too many',
+                metadata: { retryAfterSeconds: 3 * 3600 },
+              },
+            }),
+            { status: 429, headers: { 'content-type': 'application/json' } },
+          );
+        return reminderStatus();
+      }),
+    );
+    const block = await screen.findByRole(
+      'region',
+      { name: 'Do this first' },
+      LOAD,
+    );
+    await user.click(
+      within(block).getByRole('button', { name: copy.pushReminder.send }),
+    );
+    await waitFor(() => expect(writes(calls, 'POST')).toHaveLength(1));
+    expect(
+      await screen.findByText(/A reminder already went out today/u),
+    ).toBeInTheDocument();
+  });
+
+  it('has no reminder block without the update grant, when push is not set up, or when nobody lacks a device', async () => {
+    for (const [actions, answer] of [
+      [['read'], reminderStatus()],
+      [['read', 'update', 'test'], reminderStatus({ configured: false })],
+      [['read', 'update', 'test'], reminderStatus({ withoutDevice: 0 })],
+    ] as const) {
+      const { view } = await render(
+        '/settings/notifications/channels',
+        baseAnswers((call) => (call.path === REMINDER ? answer : undefined)),
+        actions,
+      );
+      await screen.findByRole('article', { name: /Email/u }, LOAD);
+      expect(
+        screen.queryByRole('button', { name: copy.pushReminder.send }),
+      ).not.toBeInTheDocument();
+      view.unmount();
+    }
   });
 });
 

@@ -2,8 +2,8 @@ import type { ReactElement } from 'react';
 import { Navigate, useLocation } from 'react-router';
 
 /**
- * Route `/account/push-devices`, the old address of the person's browser notifications: the page is now in Personal
- * settings (docs/design/cai-dat-gon.md, "Menu góc phải").
+ * Route `/account/push-devices`, the old address of the person's browser notifications: the browsers are now the "Nơi nhận" block
+ * of Thông báo in Personal settings (docs/design/cai-dat-gon.md, "Menu góc phải"; ca-nhan-v4).
  */
 export default function PushDevicesForward(): ReactElement {
   const {
@@ -15,7 +15,7 @@ export default function PushDevicesForward(): ReactElement {
   return (
     <Navigate
       replace
-      to={{ pathname: '/me/push-devices', search, hash }}
+      to={{ pathname: '/me/notifications', search, hash }}
       state={state}
     />
   );

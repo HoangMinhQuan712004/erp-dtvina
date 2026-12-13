@@ -10,13 +10,10 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   BarChart3Icon,
   BotIcon,
-  CalendarDaysIcon,
   ClockIcon,
   CoinsIcon,
   CpuIcon,
-  LayersIcon,
-  PlayIcon,
-  ShapesIcon,
+  MessageSquareIcon,
   TagIcon,
   UserIcon,
   WalletIcon,
@@ -26,7 +23,7 @@ import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 
 import { IconTile } from '#components/icon-tile';
 import { SegmentedButtons } from '#components/segmented-buttons';
-import { toneOf, type Tone } from '#components/tone';
+import type { Tone } from '#components/tone';
 import { Button } from '#components/ui/button';
 import {
   Select,
@@ -38,56 +35,42 @@ import {
 import { usePageSearchParams } from '#hooks/use-page-search';
 
 import { LoadError, PlainEmpty, Section, TableSkeleton } from './bits.js';
-import { toolLook } from './looks.js';
 import { AiDeskFrame } from './frame.js';
 import {
-  BASE_GROUPS,
   TOTAL_TOKENS,
+  USAGE_RANGES,
+  USAGE_VIEWS,
+  averageDurationMs,
+  chartValue,
   costGap,
   costOf,
   costText,
   durationText,
-  fullDayText,
+  isoDay,
   presetRange,
+  previousRange,
+  stackKeys,
   tokenText,
-  toolTitle,
+  unpricedRuns,
   type ChartMetric,
   type RangePreset,
 } from './model.js';
 import { PricesSheet } from './prices-sheet.js';
 import { DayChart } from './usage-chart.js';
+import { UsageTable } from './usage-table.js';
 import { forgetAi, useLoad } from './use-load.js';
 
-const PRESETS: readonly RangePreset[] = ['today', '7d', '30d', 'month', '90d'];
 const ALL = '__all__';
-
-/** The icon and tone a row of the table wears, by what the table is grouped by. */
-function groupLook(
-  groupBy: UsageGroupBy,
-  key: string,
-): { icon: LucideIcon; tone: Tone } {
-  switch (groupBy) {
-    case 'tool':
-      return toolLook(key);
-    case 'agent':
-      return { icon: BotIcon, tone: toneOf(key) };
-    case 'day':
-      return { icon: CalendarDaysIcon, tone: 'cyan' };
-    case 'model':
-      return { icon: CpuIcon, tone: 'violet' };
-    case 'type':
-      return { icon: TagIcon, tone: 'amber' };
-    case 'person':
-      return { icon: UserIcon, tone: toneOf(key) };
-    default:
-      return { icon: ShapesIcon, tone: toneOf(key) };
-  }
-}
+const SLOT_SWATCH = ['bg-chart-1', 'bg-chart-2', 'bg-chart-3'] as const;
 
 /**
- * System settings → AI → Mức sử dụng (docs/design/vong-2-in-an-ai.md): one filter row (range, agent, person, "Xem theo",
- * Bảng giá), four totals each with its own icon and colour, the chart of the whole range, then the table with a share
- * bar that takes the room the numbers leave. The price book opens in a drawer. It replaces the plugin's Usage page.
+ * System settings → AI → Mức sử dụng (vong-3/tinh-trang-ai v3): one filter row (range, agent, person, "Xem theo", Bảng
+ * giá), four totals with a line of context each, the chart of the whole range split by agent, then the table with a
+ * share bar. The price book opens in a drawer. It replaces the plugin's Usage page.
+ *
+ * Only what the reporting service answers is shown: the chart is cost or tokens per day (the service has no runs per
+ * day), a total's "before" line reads the report of the span right before, and a person's row has no department line
+ * (the people directory holds names only). A figure the service does not give is left out, never filled in.
  */
 export default function UsagePage(): ReactElement {
   const { t, i18n } = useTranslation();
@@ -97,15 +80,22 @@ export default function UsagePage(): ReactElement {
   const [metric, setMetric] = useState<ChartMetric>('cost');
   const [pricing, setPricing] = useState(false);
 
-  const preset = (PRESETS as readonly string[]).includes(
-    params.get('range') ?? '',
+  const asked = params.get('range') ?? '';
+  const preset: RangePreset = (USAGE_RANGES as readonly string[]).includes(
+    asked,
   )
-    ? (params.get('range') as RangePreset)
-    : '30d';
-  const groupBy = (params.get('groupBy') as UsageGroupBy | null) ?? 'person';
+    ? (asked as RangePreset)
+    : 'month';
+  const askedView = params.get('groupBy') ?? '';
+  const groupBy: UsageGroupBy = (USAGE_VIEWS as readonly string[]).includes(
+    askedView,
+  )
+    ? (askedView as UsageGroupBy)
+    : 'person';
   const agentId = params.get('agent') ?? undefined;
   const userId = params.get('user') ?? undefined;
   const range = useMemo(() => presetRange(preset), [preset]);
+  const before = useMemo(() => previousRange(preset, range), [preset, range]);
   const set = (key: string, value: string | null) =>
     setParams((current) => {
       const next = new URLSearchParams(current);
@@ -116,9 +106,27 @@ export default function UsagePage(): ReactElement {
 
   const agents = useLoad('ai:agent-names', () => api.agentNames());
   const people = useLoad('ai:people', () => api.users());
+  const filterKey = `${agentId ?? ''}:${userId ?? ''}`;
   const report = useLoad<UsageReport>(
-    `ai:usage:${range.from}:${range.to}:${groupBy}:${agentId ?? ''}:${userId ?? ''}`,
+    `ai:usage:${range.from}:${range.to}:${groupBy}:${filterKey}`,
     () => api.usage({ ...range, groupBy, agentId, userId }),
+  );
+  // The chart is always split by agent, whatever the table is viewed by; the same filters apply.
+  const chart = useLoad<UsageReport>(
+    `ai:usage-chart:${range.from}:${range.to}:${filterKey}`,
+    () =>
+      api.usage({ ...range, groupBy: 'agent', series: true, agentId, userId }),
+  );
+  const previous = useLoad<UsageReport>(
+    `ai:usage-before:${before.from}:${before.to}:${filterKey}`,
+    () =>
+      api.usage({
+        from: before.from,
+        to: before.to,
+        groupBy: 'agent',
+        agentId,
+        userId,
+      }),
   );
   const outside = useLoad<ModelUsageReport>(
     `ai:usage-models:${range.from}:${range.to}`,
@@ -147,6 +155,34 @@ export default function UsagePage(): ReactElement {
   const empty = Boolean(
     data && data.totals.runs === 0 && data.rows.length === 0,
   );
+
+  const stack = useMemo(
+    () => (chart.data ? stackKeys(chart.data.rows) : undefined),
+    [chart.data],
+  );
+  const hasSeries = (chart.data?.daily ?? []).some((point) => point.series);
+  const [today] = useState(() => isoDay(new Date()));
+  const todayPoint = chart.data?.daily.find((point) => point.day === today);
+  const chartLabel = (value: number): string =>
+    metric === 'tokens'
+      ? tokenText(value, locale)
+      : (costText(
+          { [costOf(chart.data?.totals.cost)?.currency ?? 'USD']: value },
+          locale,
+        ) ?? '-');
+
+  // The line under a total: what the reporting service gives, nothing else.
+  const comparison = (
+    value: (report: UsageReport) => string,
+  ): string | undefined => {
+    if (!previous.data) return undefined;
+    const text = value(previous.data);
+    return before.month !== undefined
+      ? t('aiDesk.usage.hint.prevMonth', { month: before.month, value: text })
+      : t('aiDesk.usage.hint.prev', { value: text });
+  };
+  const unpriced = data ? unpricedRuns(data.totals) : 0;
+  const average = data ? averageDurationMs(data.totals) : null;
 
   const filter = (
     icon: ReactNode,
@@ -187,34 +223,18 @@ export default function UsagePage(): ReactElement {
     <AiDeskFrame>
       <>
         <div
-          className='grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap'
+          className='flex flex-wrap items-center gap-2'
           data-testid='ai-usage-toolbar'
         >
-          <Select
-            items={PRESETS.map((value) => ({
-              value,
-              label: t(`aiDesk.usage.range.${value}`),
-            }))}
+          <SegmentedButtons
             value={preset}
-            onValueChange={(next) => next && set('range', String(next))}
-          >
-            <SelectTrigger
-              className='w-full sm:w-44'
-              aria-label={t('aiDesk.usage.rangeLabel')}
-            >
-              <span className='flex min-w-0 items-center gap-2'>
-                <CalendarDaysIcon className='size-4 text-muted-foreground' />
-                <SelectValue />
-              </span>
-            </SelectTrigger>
-            <SelectContent>
-              {PRESETS.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {t(`aiDesk.usage.range.${value}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            ariaLabel={t('aiDesk.usage.rangeLabel')}
+            onChange={(next) => set('range', next)}
+            options={USAGE_RANGES.map((value) => ({
+              value,
+              label: t(`aiDesk.usage.tab.${value}`),
+            }))}
+          />
           {filter(
             <BotIcon className='size-4' />,
             'agent',
@@ -222,7 +242,7 @@ export default function UsagePage(): ReactElement {
             t('aiDesk.usage.allAgents'),
             t('aiDesk.usage.agent'),
             agents.data ?? [],
-            'w-full sm:w-48',
+            'w-44',
           )}
           {filter(
             <UserIcon className='size-4' />,
@@ -231,43 +251,27 @@ export default function UsagePage(): ReactElement {
             t('aiDesk.usage.allPeople'),
             t('aiDesk.usage.person'),
             people.data ?? [],
-            'w-full sm:w-48',
+            'w-44',
           )}
-          <Select
-            items={BASE_GROUPS.map((group) => ({
-              value: group,
-              label: t(`aiDesk.usage.groups.${group}`),
-            }))}
-            value={groupBy}
-            onValueChange={(next) => next && set('groupBy', String(next))}
+          <span
+            className='flex items-center gap-2'
+            data-testid='ai-usage-group'
           >
-            <SelectTrigger
-              className='w-full sm:w-52'
-              aria-label={t('aiDesk.usage.viewBy')}
-              data-testid='ai-usage-group'
-            >
-              <span className='flex min-w-0 items-center gap-2'>
-                <LayersIcon className='size-4 text-muted-foreground' />
-                <span className='shrink-0 text-muted-foreground'>
-                  {t('aiDesk.usage.viewBy')}
-                </span>
-                <SelectValue />
-              </span>
-            </SelectTrigger>
-            <SelectContent>
-              {BASE_GROUPS.map((group) => (
-                <SelectItem key={group} value={group}>
-                  {t(`aiDesk.usage.groups.${group}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <span className='hidden flex-1 sm:block' />
-          <Button
-            variant='outline'
-            className='col-span-2 sm:col-span-1'
-            onClick={() => setPricing(true)}
-          >
+            <span className='text-sm text-muted-foreground'>
+              {t('aiDesk.usage.viewBy')}
+            </span>
+            <SegmentedButtons
+              value={groupBy}
+              ariaLabel={t('aiDesk.usage.viewBy')}
+              onChange={(next) => set('groupBy', next)}
+              options={USAGE_VIEWS.map((value) => ({
+                value,
+                label: t(`aiDesk.usage.view.${value}`),
+              }))}
+            />
+          </span>
+          <span className='hidden flex-1 lg:block' />
+          <Button variant='outline' onClick={() => setPricing(true)}>
             <TagIcon aria-hidden />
             {t('aiDesk.prices.open')}
           </Button>
@@ -288,28 +292,46 @@ export default function UsagePage(): ReactElement {
               data-testid='ai-usage-totals'
             >
               <Total
-                icon={WalletIcon}
-                tone='green'
-                label={t('aiDesk.usage.kpi.cost')}
-                value={costOrGap(data.totals)}
-              />
-              <Total
-                icon={PlayIcon}
+                icon={MessageSquareIcon}
                 tone='blue'
                 label={t('aiDesk.usage.kpi.runs')}
                 value={number(data.totals.runs)}
+                hint={comparison((r) => number(r.totals.runs))}
+              />
+              <Total
+                icon={WalletIcon}
+                tone='amber'
+                label={t('aiDesk.usage.kpi.cost')}
+                value={costOrGap(data.totals)}
+                hint={
+                  unpriced > 0
+                    ? t(
+                        onPlan
+                          ? 'aiDesk.usage.hint.plan'
+                          : 'aiDesk.usage.hint.unpriced',
+                        { count: unpriced },
+                      )
+                    : undefined
+                }
               />
               <Total
                 icon={CoinsIcon}
                 tone='violet'
                 label={t('aiDesk.usage.kpi.tokens')}
                 value={tokenText(TOTAL_TOKENS(data.totals), locale)}
+                hint={t('aiDesk.usage.hint.tokens', {
+                  input: tokenText(data.totals.inputTokens, locale),
+                  output: tokenText(data.totals.outputTokens, locale),
+                })}
               />
               <Total
                 icon={ClockIcon}
-                tone='amber'
+                tone='green'
                 label={t('aiDesk.usage.kpi.time')}
-                value={durationText(data.totals.durationMs, locale)}
+                value={average === null ? '-' : durationText(average, locale)}
+                hint={t('aiDesk.usage.hint.time', {
+                  total: durationText(data.totals.durationMs, locale),
+                })}
               />
             </div>
 
@@ -317,27 +339,66 @@ export default function UsagePage(): ReactElement {
               className='flex flex-col gap-3 rounded-lg border p-4'
               data-testid='ai-usage-chart'
             >
-              <div className='flex flex-wrap items-center justify-between gap-3'>
-                <h2 className='flex items-center gap-2 text-base font-semibold'>
-                  <IconTile icon={BarChart3Icon} tone='cyan' size={24} />
-                  {t('aiDesk.usage.byDay')}
+              <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2'>
+                <h2 className='text-[16px] font-semibold'>
+                  {t(`aiDesk.usage.chartTitle.${metric}`)}
                 </h2>
-                <SegmentedButtons
-                  value={metric}
-                  ariaLabel={t('aiDesk.usage.byDay')}
-                  onChange={setMetric}
-                  options={[
-                    { value: 'cost', label: t('aiDesk.usage.metric.cost') },
-                    { value: 'tokens', label: t('aiDesk.usage.metric.tokens') },
-                  ]}
-                />
+                {hasSeries && stack ? (
+                  <ul className='flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground'>
+                    {stack.named.map((item, index) => (
+                      <li key={item.key} className='flex items-center gap-1.5'>
+                        <span
+                          aria-hidden
+                          className={`size-2.5 rounded-sm ${SLOT_SWATCH[index]}`}
+                        />
+                        {item.name}
+                      </li>
+                    ))}
+                    {stack.hasOther || stack.named.length === 0 ? (
+                      <li className='flex items-center gap-1.5'>
+                        <span
+                          aria-hidden
+                          className={`size-2.5 rounded-sm ${SLOT_SWATCH[2]}`}
+                        />
+                        {t('aiDesk.usage.otherAgents')}
+                      </li>
+                    ) : null}
+                  </ul>
+                ) : null}
+                <span className='ml-auto flex flex-wrap items-center gap-x-4 gap-y-2'>
+                  {todayPoint ? (
+                    <span className='text-xs text-muted-foreground tabular-nums'>
+                      {t('aiDesk.usage.today', {
+                        day: `${today.slice(8, 10)}/${today.slice(5, 7)}`,
+                        value: chartLabel(chartValue(todayPoint, metric)),
+                      })}
+                    </span>
+                  ) : null}
+                  <SegmentedButtons
+                    value={metric}
+                    ariaLabel={t('aiDesk.usage.byDay')}
+                    onChange={setMetric}
+                    options={[
+                      { value: 'cost', label: t('aiDesk.usage.metric.cost') },
+                      {
+                        value: 'tokens',
+                        label: t('aiDesk.usage.metric.tokens'),
+                      },
+                    ]}
+                  />
+                </span>
               </div>
-              <DayChart
-                points={data.daily}
-                range={range}
-                metric={metric}
-                locale={locale}
-              />
+              {chart.data ? (
+                <DayChart
+                  points={chart.data.daily}
+                  range={range}
+                  metric={metric}
+                  locale={locale}
+                  stack={hasSeries ? stack : undefined}
+                />
+              ) : (
+                <TableSkeleton rows={2} />
+              )}
             </section>
 
             <section
@@ -356,6 +417,7 @@ export default function UsagePage(): ReactElement {
                   groupBy={groupBy}
                   locale={locale}
                   grand={grand}
+                  byMoney={byMoney}
                   valueOf={valueOf}
                   costOrGap={costOrGap}
                 />
@@ -408,6 +470,8 @@ export default function UsagePage(): ReactElement {
         onSaved={() => {
           forgetAi('ai:');
           report.reload();
+          chart.reload();
+          previous.reload();
           prices.reload();
         }}
       />
@@ -415,138 +479,32 @@ export default function UsagePage(): ReactElement {
   );
 }
 
-/** One total: its own icon tile and colour, the label, the number. */
+/** One total: its own icon tile and colour, the label, the number, and one line of context when there is one. */
 function Total({
   icon,
   tone,
   label,
   value,
+  hint,
 }: {
   readonly icon: LucideIcon;
   readonly tone: Tone;
   readonly label: string;
   readonly value: string;
+  readonly hint?: string;
 }): ReactElement {
   return (
-    <div className='flex min-w-0 items-center gap-3 rounded-lg border p-3'>
-      <IconTile icon={icon} tone={tone} size={40} />
+    <div className='flex min-w-0 items-start gap-3 rounded-lg border p-3'>
+      <IconTile icon={icon} tone={tone} size={32} />
       <div className='min-w-0'>
         <p className='text-sm text-muted-foreground'>{label}</p>
-        <p className='text-lg font-semibold whitespace-nowrap tabular-nums sm:text-xl'>
+        <p className='text-[16px] font-semibold whitespace-nowrap tabular-nums sm:text-xl'>
           {value}
         </p>
+        {hint ? (
+          <p className='text-xs text-muted-foreground tabular-nums'>{hint}</p>
+        ) : null}
       </div>
-    </div>
-  );
-}
-
-/**
- * The usage table. A table of a handful of rows, so a plain one: the heading never breaks inside a word, the numbers
- * take what they need and the last column (the share) takes the rest, so no column stands empty and wide. Thin vertical
- * lines between columns; under 768px each row is a card.
- */
-function UsageTable({
-  rows,
-  groupBy,
-  locale,
-  grand,
-  valueOf,
-  costOrGap,
-}: {
-  readonly rows: readonly UsageRow[];
-  readonly groupBy: UsageGroupBy;
-  readonly locale: string;
-  readonly grand: number;
-  readonly valueOf: (row: UsageRow) => number;
-  readonly costOrGap: (row: UsageRow) => string;
-}): ReactElement {
-  const { t } = useTranslation();
-  const number = (value: number) => new Intl.NumberFormat(locale).format(value);
-  const percent = (row: UsageRow) =>
-    grand > 0 ? Math.round((valueOf(row) / grand) * 100) : 0;
-  const nameOf = (row: UsageRow): string =>
-    groupBy === 'day'
-      ? fullDayText(row.key)
-      : groupBy === 'tool'
-        ? toolTitle(row.name ?? row.key)
-        : (row.name ?? row.key);
-  const head =
-    'border-l border-table-column-line px-2.5 py-1.5 text-right text-xs font-medium whitespace-nowrap text-muted-foreground first:border-l-0';
-  const cell =
-    'border-l border-table-column-line px-2.5 py-1.5 text-right text-[13px] tabular-nums whitespace-nowrap';
-  return (
-    <div className='overflow-hidden rounded-lg border'>
-      <table className='hidden w-full md:table'>
-        <thead className='bg-muted/40'>
-          <tr className='border-b'>
-            <th className={`${head} !text-left`}>
-              {t(`aiDesk.usage.groups.${groupBy}`)}
-            </th>
-            <th className={head}>{t('aiDesk.usage.columns.runs')}</th>
-            <th className={head}>{t('aiDesk.usage.columns.tokens')}</th>
-            <th className={head}>{t('aiDesk.usage.columns.time')}</th>
-            <th className={head}>{t('aiDesk.usage.columns.cost')}</th>
-            <th className={`${head} !text-left`}>
-              {t('aiDesk.usage.columns.share')}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => {
-            const look = groupLook(groupBy, row.key);
-            const share = percent(row);
-            return (
-              <tr key={row.key} className='border-b last:border-b-0'>
-                <td className='min-w-48 px-2.5 py-1.5 text-[13px]'>
-                  <span className='flex items-center gap-2.5'>
-                    <IconTile icon={look.icon} tone={look.tone} size={24} />
-                    <span className='font-medium'>{nameOf(row)}</span>
-                  </span>
-                </td>
-                <td className={cell}>{number(row.runs)}</td>
-                <td className={cell}>{tokenText(TOTAL_TOKENS(row), locale)}</td>
-                <td className={cell}>{durationText(row.durationMs, locale)}</td>
-                <td className={cell}>{costOrGap(row)}</td>
-                <td className='w-[26%] min-w-40 border-l border-table-column-line px-2.5 py-1.5'>
-                  <span className='flex items-center gap-2'>
-                    <span className='h-2 min-w-0 flex-1 overflow-hidden rounded-sm bg-muted'>
-                      <span
-                        className='block h-full rounded-sm bg-chart-1'
-                        style={{ width: `${share}%` }}
-                      />
-                    </span>
-                    <span className='w-10 text-right text-xs tabular-nums text-muted-foreground'>
-                      {share}%
-                    </span>
-                  </span>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-      <ul className='divide-y md:hidden'>
-        {rows.map((row) => {
-          const look = groupLook(groupBy, row.key);
-          return (
-            <li key={row.key} className='flex items-center gap-3 px-3 py-2.5'>
-              <IconTile icon={look.icon} tone={look.tone} size={32} />
-              <span className='min-w-0 flex-1'>
-                <span className='block truncate text-sm font-medium'>
-                  {nameOf(row)}
-                </span>
-                <span className='block truncate text-xs text-muted-foreground'>
-                  {number(row.runs)} {t('aiDesk.usage.columns.runs')},{' '}
-                  {tokenText(TOTAL_TOKENS(row), locale)}
-                </span>
-              </span>
-              <span className='shrink-0 text-sm font-medium tabular-nums'>
-                {costOrGap(row)}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
     </div>
   );
 }

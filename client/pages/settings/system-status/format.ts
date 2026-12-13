@@ -8,6 +8,8 @@ export interface Formatters {
   readonly reading: (reading: Reading) => string;
   /** What one point of a row says. */
   readonly point: (point: PointReading) => string;
+  /** Bytes as a number of gigabytes with one decimal (`4,8`), no unit: the sentence around it carries "GB". */
+  readonly gigabytes: (bytes: number) => string;
   /** "01:42 12/12": the hour first, then the day, whatever the language's own pattern would put first. */
   readonly dateTime: (at: number | string | Date) => string;
   /** The label of an axis tick: the day "12/12" or the hour "04:00". */
@@ -60,6 +62,7 @@ export function useFormatters(): Formatters {
     };
     return {
       reading,
+      gigabytes: (bytes) => one.format(bytes / 1024 ** 3),
       point: (point) =>
         point.kind === 'number'
           ? reading(point.reading)

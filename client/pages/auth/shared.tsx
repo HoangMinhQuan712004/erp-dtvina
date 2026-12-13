@@ -1,9 +1,10 @@
 import type { ComponentType, ReactElement, ReactNode } from 'react';
-import { resolveAssetUrl } from '@nocobase/app-client';
 
 import { IconTile } from '#components/icon-tile';
 import type { Tone } from '#components/tone';
 import { AuthSplitLayout } from '#extensions/nocobase-auth-split-layout/auth-split-layout';
+
+import { BrandLogo } from '#components/brand-logo';
 
 import './auth-page.css';
 
@@ -26,15 +27,7 @@ export interface AuthPageProps {
  * image is the logo's own purple tile, so it takes no background of its own.
  */
 function AppMark(): ReactElement {
-  return (
-    <img
-      alt=''
-      aria-hidden
-      data-slot='auth-app-mark'
-      className='size-12 rounded-lg object-contain'
-      src={resolveAssetUrl('/assets/logo-mark.png')}
-    />
-  );
+  return <BrandLogo size='tile' />;
 }
 
 /**

@@ -6,7 +6,10 @@ import { expect, test, type Page } from '@playwright/test';
 const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
 const username = process.env.E2E_EMAIL;
 const password = process.env.E2E_PASSWORD;
-test.skip(!applicationUrl || !username || !password, 'Set APP_URL, E2E_EMAIL and E2E_PASSWORD.');
+test.skip(
+  !applicationUrl || !username || !password,
+  'Set APP_URL, E2E_EMAIL and E2E_PASSWORD.',
+);
 
 const shots = 'storage/ui-workflow/cai-dat-gon-1';
 const widths = [
@@ -34,10 +37,13 @@ const pages = [
 
 async function signIn(page: Page) {
   const origin = new URL(applicationUrl!).origin;
-  const response = await page.request.post(`${applicationUrl}/api/auth/sign-in/username`, {
-    data: { username, password },
-    headers: { origin },
-  });
+  const response = await page.request.post(
+    `${applicationUrl}/api/auth/sign-in/username`,
+    {
+      data: { username, password },
+      headers: { origin },
+    },
+  );
   expect(response.status()).toBe(200);
 }
 
@@ -62,10 +68,14 @@ for (const size of widths)
       await page.waitForTimeout(600);
       await page.screenshot({ path: `${shots}/${size.w}-${name}.png` });
       const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
       );
       expect(overflow, `${name} overflows sideways`).toBeLessThanOrEqual(0);
     }
-    expect(errors.filter((text) => !/favicon|Failed to load resource/u.test(text))).toEqual([]);
+    expect(
+      errors.filter((text) => !/favicon|Failed to load resource/u.test(text)),
+    ).toEqual([]);
     await context.close();
   });

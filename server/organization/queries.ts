@@ -34,6 +34,8 @@ export interface OrgPerson {
   readonly username: string | null;
   readonly email: string;
   readonly disabled: boolean;
+  /** When the account was made (ISO). */
+  readonly createdAt?: string | null;
 }
 
 export type PeopleIndex = ReadonlyMap<string, OrgPerson>;
@@ -271,6 +273,13 @@ export interface PersonResult {
   readonly username: string | null;
   readonly email: string | null;
   readonly disabled: boolean;
+  /** When the account was made (ISO); sent with `noUnit=true`, the list "Người chưa có đơn vị". */
+  readonly createdAt?: string | null;
+  /** The roles given to them directly, by name; sent with `noUnit=true`. `title` is a name or a translation key. */
+  readonly roles?: readonly {
+    readonly key: string;
+    readonly title?: string | { readonly key: string; readonly ns?: string };
+  }[];
   readonly primaryUnit: UnitRef | null;
   readonly units: readonly {
     readonly id: string;
@@ -311,6 +320,7 @@ function personResult(
     username: person.username,
     email: showEmail ? person.email : null,
     disabled: person.disabled,
+    ...(person.createdAt !== undefined ? { createdAt: person.createdAt } : {}),
     primaryUnit: primaryOf(snapshot, person.id),
     units: (snapshot.membershipsOf.get(person.id) ?? []).map((row) => ({
       id: row.unitId,
@@ -491,6 +501,9 @@ function holdersOf(
   return holders;
 }
 
+/** Steps "Lưu trữ…" names; the rest are counted. */
+export const ARCHIVE_STEPS_NAMED = 5;
+
 export interface ArchiveImpact {
   readonly unitId: string;
   /** The unit is already turned off: archiving changes nothing. */
@@ -499,6 +512,8 @@ export interface ArchiveImpact {
   readonly units: number;
   /** People in the unit and the units below it now in effect, each once. */
   readonly people: number;
+  /** Of `people`, those left in no unit in effect at all once the branch is off: they fall into "Người chưa có đơn vị". */
+  readonly noUnit: number;
   /** People who stop holding at least one role, and per role how many. */
   readonly roleLosses: {
     readonly people: number;
@@ -507,8 +522,20 @@ export interface ArchiveImpact {
       readonly people: number;
     }[];
   };
-  /** Steps switched on that send work to the unit or a unit below it now in effect, and how many units they reach. */
-  readonly steps: { readonly count: number; readonly units: number };
+  /**
+   * Steps switched on that send work to the unit or a unit below it now in effect, how many units they reach, the
+   * first five by name (translation keys: the step and its document type) and how many more there are.
+   */
+  readonly steps: {
+    readonly count: number;
+    readonly units: number;
+    readonly items: readonly {
+      readonly id: string;
+      readonly title: string;
+      readonly typeTitle: string;
+    }[];
+    readonly more: number;
+  };
   /**
    * Roles held "tại đơn vị" naming the unit or one below it (role-units.ts): they stay given, but their "Cùng đơn vị"
    * scope stops covering these units.
@@ -529,7 +556,12 @@ export function archiveImpact(
   input: {
     readonly unitId: string;
     readonly assignments: readonly RoleAssignmentRow[];
-    readonly stepsByUnit: ReadonlyMap<string, number>;
+    readonly steps: readonly {
+      readonly unitId: string;
+      readonly id: string;
+      readonly title: string;
+      readonly typeTitle: string;
+    }[];
     readonly limits: readonly {
       readonly role: string;
       readonly userId: string;
@@ -545,6 +577,16 @@ export function archiveImpact(
   for (const id of live)
     for (const row of snapshot.members.get(id) ?? []) people.add(row.userId);
   const after = live.length ? withArchived(snapshot, unitId) : snapshot;
+  // People left in no unit at all once the branch is off: nothing of their memberships is still in effect.
+  let noUnit = 0;
+  if (live.length)
+    for (const id of people)
+      if (
+        !(after.membershipsOf.get(id) ?? []).some((row) =>
+          after.effective.has(row.unitId),
+        )
+      )
+        noUnit += 1;
   const byRole = new Map<string, RoleAssignmentRow[]>();
   for (const row of input.assignments)
     byRole.set(row.permissionSet, [
@@ -564,26 +606,33 @@ export function archiveImpact(
       for (const id of gone) lost.add(id);
       roles.push({ key, people: gone.length });
     }
-  let steps = 0;
-  let stepUnits = 0;
-  for (const id of live) {
-    const count = input.stepsByUnit.get(id) ?? 0;
-    steps += count;
-    if (count) stepUnits += 1;
-  }
+  const liveSet = new Set(live);
+  const stepRows = input.steps.filter((step) => liveSet.has(step.unitId));
+  const stepUnits = new Set(stepRows.map((step) => step.unitId)).size;
+  const stepItems = stepRows.slice(0, ARCHIVE_STEPS_NAMED).map((step) => ({
+    id: step.id,
+    title: step.title,
+    typeTitle: step.typeTitle,
+  }));
   const limits = input.limits.filter((row) => inSubtree.has(row.unitId));
   return {
     unitId,
     archived: !snapshot.units.get(unitId)?.active,
     units: live.filter((id) => id !== unitId).length,
     people: people.size,
+    noUnit,
     roleLosses: {
       people: lost.size,
       roles: roles.sort(
         (a, b) => b.people - a.people || a.key.localeCompare(b.key),
       ),
     },
-    steps: { count: steps, units: stepUnits },
+    steps: {
+      count: stepRows.length,
+      units: stepUnits,
+      items: stepItems,
+      more: stepRows.length - stepItems.length,
+    },
     roleUnitLimits: {
       assignments: new Set(
         limits.map((row) => `${row.role}\u0000${row.userId}`),

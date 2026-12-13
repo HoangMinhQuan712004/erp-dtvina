@@ -46,3 +46,52 @@ export async function companyAmount(
   }
   return money(total);
 }
+
+/**
+ * The earliest due day (`YYYY-MM-DD`) of invoices, for "quá hạn N ngày" and "gần nhất dd/mm" under the rows of "Cần xử lý";
+ * null when none of them has one. One grouped statement per chunk of ids.
+ */
+export async function earliestDue(
+  connection: DatabaseConnection,
+  type: Exclude<HomeAmountType, 'paymentEntry'>,
+  ids: readonly string[],
+): Promise<string | null> {
+  const knex = await connection.client<Knex>();
+  let earliest: string | null = null;
+  for (let at = 0; at < ids.length; at += CHUNK) {
+    const [row] = (await knex(TABLES[type])
+      .min({ due: 'due_date' })
+      .whereIn('id', ids.slice(at, at + CHUNK))) as { due?: unknown }[];
+    const value = row?.due;
+    const text =
+      value instanceof Date
+        ? `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`
+        : typeof value === 'string'
+          ? value.slice(0, 10)
+          : null;
+    if (text && (!earliest || text < earliest)) earliest = text;
+  }
+  return earliest;
+}
+
+/**
+ * What documents are worth in the company's currency, whatever their state: an invoice's grand total and a payment's paid
+ * amount, each in the base (company) currency the document keeps. For "chờ bạn duyệt", the documents sent back and the work
+ * given to a person, which are not about what is still owed.
+ */
+export async function companyTotal(
+  knex: Knex,
+  type: HomeAmountType,
+  ids: readonly string[],
+): Promise<number> {
+  const column =
+    type === 'paymentEntry' ? 'base_paid_amount' : 'base_grand_total';
+  let total = 0;
+  for (let at = 0; at < ids.length; at += CHUNK) {
+    const [row] = (await knex(TABLES[type])
+      .sum({ total: column })
+      .whereIn('id', ids.slice(at, at + CHUNK))) as { total?: unknown }[];
+    total += Number(row?.total ?? 0);
+  }
+  return money(total);
+}

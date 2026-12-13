@@ -178,6 +178,32 @@ export const permissionModuleRoutes: AppApiRouteContribution<Application> =
 
     router.use(PATH, auth.required(), authz.middleware());
 
+    router.use(`${PATH}/holders`, auth.required(), authz.middleware());
+    router.get(
+      `${PATH}/holders`,
+      requires('read'),
+      describeRoute({
+        tags: ['Permissions'],
+        summary: 'Which roles hold each module, and how many people receive it',
+        description:
+          'The module list of "Theo module". `data` maps a module key (`doc:<type>` or `admin:<resource type>:<id>`) to the keys of the roles that hold any action on it and the number of enabled people who receive at least one of them. Roles that skip every check are left out; a module nobody holds is absent.',
+        operationId: 'getPermissionModuleHolders',
+        responses: {
+          '200': dataResponse(
+            z.record(
+              z.string(),
+              z.object({ roles: z.array(z.string()), people: z.number() }),
+            ),
+          ),
+          ...errors,
+        },
+      }),
+      async (context) =>
+        context.json({
+          data: await translate(() => service().moduleHolders()),
+        }),
+    );
+
     router.get(
       PATH,
       requires('read'),

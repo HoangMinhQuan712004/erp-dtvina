@@ -87,11 +87,21 @@ const orgChart = {
     create: 'Đơn vị con',
     readOnly: 'Bạn chỉ có quyền xem Tổ chức',
     readOnlyLabel: 'Vì sao không sửa được',
+    attention: {
+      noHead: 'Chưa có trưởng',
+      noRecv: 'Chưa ai nhận việc',
+      noDisp: 'Không ai điều phối',
+      archSteps: 'Còn việc gửi về nơi đã lưu trữ',
+      empty: 'Không có người',
+      more_one: '+{{count}} việc khác',
+      more_other: '+{{count}} việc khác',
+    },
     columns: {
       unit: 'Đơn vị',
       head: 'Trưởng',
       people: 'Người',
       intake: 'Cách nhận việc',
+      attention: 'Cần xem',
       actions: 'Thao tác',
     },
     under: 'Thuộc {{parent}}',
@@ -134,6 +144,33 @@ const orgChart = {
     flow: '{{source}} → {{target}}, khi {{status}}',
   },
   overview: {
+    stuck: {
+      label: 'Việc nên làm trước',
+      title: {
+        noHead: '{{unit}} chưa có trưởng đơn vị',
+        noReceiver: 'Việc gửi tới {{unit}} chưa có ai nhận',
+        approverDisabled: 'Người duyệt của {{unit}} đã bị tắt tài khoản',
+      },
+      effect: {
+        noHead_one:
+          '{{count}} chứng từ của đơn vị đang chờ ở bước “Trưởng đơn vị”. Đặt trưởng xong, chứng từ tới người đó ngay.',
+        noHead_other:
+          '{{count}} chứng từ của đơn vị đang chờ ở bước “Trưởng đơn vị”. Đặt trưởng xong, chứng từ tới người đó ngay.',
+        noReceiver_one:
+          '{{count}} chứng từ đang chờ vì không ai trong đơn vị nhận được việc. Thêm người nhận hoặc đổi nơi gửi.',
+        noReceiver_other:
+          '{{count}} chứng từ đang chờ vì không ai trong đơn vị nhận được việc. Thêm người nhận hoặc đổi nơi gửi.',
+        approverDisabled_one:
+          '{{count}} chứng từ nằm yên vì người duyệt không còn đăng nhập được. Đổi người duyệt hoặc uỷ quyền.',
+        approverDisabled_other:
+          '{{count}} chứng từ nằm yên vì người duyệt không còn đăng nhập được. Đổi người duyệt hoặc uỷ quyền.',
+      },
+      setHead: 'Đặt trưởng đơn vị',
+      open: 'Mở đơn vị',
+      later: 'Để sau',
+      others_one: '{{count}} việc khác',
+      others_other: '{{count}} việc khác',
+    },
     retry: 'Thử lại',
     failed: 'Không tải được Tổng quan của đơn vị.',
     stat: {

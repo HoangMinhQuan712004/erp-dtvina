@@ -86,11 +86,21 @@ const orgChart = {
     create: '下级单位',
     readOnly: '你只能查看组织',
     readOnlyLabel: '为什么无法编辑',
+    attention: {
+      noHead: '没有负责人',
+      noRecv: '无人接收工作',
+      noDisp: '没有调度人',
+      archSteps: '仍有工作发往已归档部门',
+      empty: '没有人员',
+      more_one: '另有 {{count}} 项',
+      more_other: '另有 {{count}} 项',
+    },
     columns: {
       unit: '单位',
       head: '负责人',
       people: '人员',
       intake: '接收方式',
+      attention: '需关注',
       actions: '操作',
     },
     under: '隶属 {{parent}}',
@@ -133,6 +143,33 @@ const orgChart = {
     flow: '{{source}} → {{target}}，在{{status}}时',
   },
   overview: {
+    stuck: {
+      label: '建议先处理',
+      title: {
+        noHead: '{{unit}}还没有负责人',
+        noReceiver: '发往{{unit}}的工作无人接收',
+        approverDisabled: '{{unit}}的审批人账号已被停用',
+      },
+      effect: {
+        noHead_one:
+          '该部门有 {{count}} 份单据停在“部门负责人”步骤。设置负责人后，单据会立即送到此人。',
+        noHead_other:
+          '该部门有 {{count}} 份单据停在“部门负责人”步骤。设置负责人后，单据会立即送到此人。',
+        noReceiver_one:
+          '有 {{count}} 份单据在等待，因为部门内没有人能接收工作。添加接收人或更改发送位置。',
+        noReceiver_other:
+          '有 {{count}} 份单据在等待，因为部门内没有人能接收工作。添加接收人或更改发送位置。',
+        approverDisabled_one:
+          '有 {{count}} 份单据停滞，因为审批人已无法登录。更换审批人或委托他人。',
+        approverDisabled_other:
+          '有 {{count}} 份单据停滞，因为审批人已无法登录。更换审批人或委托他人。',
+      },
+      setHead: '设置部门负责人',
+      open: '打开部门',
+      later: '稍后',
+      others_one: '另有 {{count}} 项',
+      others_other: '另有 {{count}} 项',
+    },
     retry: '重试',
     failed: '无法加载该单位的概览。',
     stat: {

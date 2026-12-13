@@ -16,8 +16,8 @@ import { buildRouteNavigation } from '../../routing/route-navigation.js';
 import { CATALOG_CONFIGS } from '../catalogs/config.js';
 import { useHomeLinks } from './links.js';
 
-/** Rows of "Mở gần đây". */
-const SHOWN = 6;
+/** Rows of "Mở gần đây" unless the page asks for another number. */
+export const SHOWN = 6;
 
 const PEOPLE = new Set(['customer', 'supplier']);
 
@@ -37,6 +37,7 @@ export interface RecentRow {
 export function useRecentRows(
   pages: readonly PalettePage[],
   recent: RecentItems,
+  limit: number = SHOWN,
 ): readonly RecentRow[] {
   const { t } = useTranslation();
   const routes = useRouteTree();
@@ -95,5 +96,5 @@ export function useRecentRows(
         ]
       : [];
   });
-  return [...documents, ...visited].slice(0, SHOWN);
+  return [...documents, ...visited].slice(0, limit);
 }

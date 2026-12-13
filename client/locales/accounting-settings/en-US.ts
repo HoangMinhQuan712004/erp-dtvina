@@ -112,6 +112,8 @@ export const company = {
     website: 'Website shown on prints.',
     companyLogo:
       'Printed at the top of reports when the report letter head has no picture. PNG, JPEG or GIF, up to 300 KB.',
+    brandColor:
+      'The accent colour of the application (buttons, selection outlines, tags) for this company. Shades and contrast are worked out for you.',
     defaultLetterHead: 'New invoices take this letter head.',
     defaultLetterHeadReport: 'Printed reports carry this letter head.',
     defaultReceivableAccount:
@@ -186,6 +188,18 @@ export const company = {
   logoChange: 'Change image',
   logoPick: 'Choose image',
   logoRemove: 'Remove logo',
+  brandSuggest: 'Suggested from the logo',
+  brandNone:
+    'The logo has no standout colour. Type a colour code, or leave it empty for the default.',
+  brandCode: 'Colour code',
+  brandInvalid: 'A colour code is # and 6 characters, like #6d28d9.',
+  brandAdjusted:
+    'This colour was too light, so it was darkened to {{to}} to keep white text on buttons readable (contrast {{ratio}} to 1; the minimum is 4.5).',
+  brandButton: 'Primary button',
+  brandChip: 'Tag',
+  brandReset: 'Use the default colour',
+  brandUnset: 'Not set: the Superb default colour is used.',
+  brandPreview: 'Preview',
   frequency: { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' },
   financeBookNoun: 'finance book',
   unit: 'VND',
@@ -474,6 +488,7 @@ export const search = {
     email: 'email, contact',
     website: 'website, web, contact',
     companyLogo: 'logo, image',
+    brandColor: 'brand colour, accent, theme',
     fetchPaymentScheduleInPaymentRequest:
       'payment request, payment schedule, instalment, terms',
     createPrInDraftStatus: 'payment request, draft, save',

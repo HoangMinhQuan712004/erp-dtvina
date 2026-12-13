@@ -52,6 +52,14 @@ export interface NumberingSeries {
   readonly nextValue: number;
   /** `''`, `2026`, `2026-11` or `2026-11-21`. */
   readonly periodKey: string;
+  /** Numbers issued in the current period (with {DV}: for the unit asked for, else 0). */
+  readonly usedInPeriod: number;
+  /** The most the counter can reach (10^digits - 1); null when the pattern has no counter. */
+  readonly capacity: number | null;
+  /** At least 90% of the capacity is used: the page warns before the counter runs out. */
+  readonly nearlyFull: boolean;
+  /** The number issued last in this period and when; null while nothing was issued. */
+  readonly lastIssued: { readonly number: string; readonly at: string } | null;
 }
 
 export interface NumberingTypeState extends NumberingTypeSummary {
@@ -207,7 +215,13 @@ export function refusalOf(error: unknown): Refusal {
  * apart by its payment type, so a search for "phiếu thu" has to find it (docs/design/lam-lai-chung-tu.md, mục 3).
  */
 export const TYPE_ALIASES: Readonly<Record<string, readonly string[]>> = {
-  paymentEntry: ['phiếu thu', 'phiếu chi', 'thu tiền', 'chi tiền', 'chuyển nội bộ'],
+  paymentEntry: [
+    'phiếu thu',
+    'phiếu chi',
+    'thu tiền',
+    'chi tiền',
+    'chuyển nội bộ',
+  ],
   journalEntry: ['phiếu kế toán', 'bút toán'],
 };
 
@@ -248,7 +262,9 @@ export function buildPattern(pieces: Pieces): string {
     pieces.unit ? '{DV}' : '',
   ].filter(Boolean);
   const counter = `{${'#'.repeat(pieces.digits)}}`;
-  return parts.length ? `${parts.join(pieces.sep)}${pieces.sep}${counter}` : counter;
+  return parts.length
+    ? `${parts.join(pieces.sep)}${pieces.sep}${counter}`
+    : counter;
 }
 
 const escapeRegExp = (text: string): string =>
@@ -291,7 +307,11 @@ export function resetOfPieces(pieces: Pieces): NumberingReset {
  * A pattern written out for `date` (`YYYY-MM-DD`) at counter 1: the number a person will see first. The unit code is not
  * known here and reads `DV`; the server's preview names it once a unit is chosen.
  */
-export function samplePattern(pattern: string, date: string, counter = 1): string {
+export function samplePattern(
+  pattern: string,
+  date: string,
+  counter = 1,
+): string {
   const [year = '', month = '', day = ''] = date.split('-');
   return pattern
     .replace(/\{YYYY\}/gu, year)

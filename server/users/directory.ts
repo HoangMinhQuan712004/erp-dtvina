@@ -35,6 +35,8 @@ export interface DirectoryPerson {
   readonly username: string | null;
   readonly email: string;
   readonly disabled: boolean;
+  /** When the account was made (ISO), read with the rest of the index; null when the column holds nothing. */
+  readonly createdAt: string | null;
   /** `name username email` without accents, lower case. */
   readonly text: string;
 }
@@ -52,6 +54,17 @@ export interface DirectoryMatch {
   readonly within?: readonly string[];
   /** Match the name alone, for a caller who may not see usernames and addresses (they would answer "is X's email …"). */
   readonly nameOnly?: boolean;
+}
+
+/** A datetime column as the driver returns it (a Date, an ISO string or epoch milliseconds), as ISO text. */
+function isoOf(value: unknown): string | null {
+  const date =
+    value instanceof Date
+      ? value
+      : typeof value === 'string' || typeof value === 'number'
+        ? new Date(value)
+        : null;
+  return date && !Number.isNaN(date.getTime()) ? date.toISOString() : null;
 }
 
 const USER = 'user';
@@ -118,7 +131,7 @@ export class UserDirectory {
     const rows = await this.database
       .connection()
       .query.selectFrom(USER)
-      .select(['id', 'name', 'username', 'email', 'disabledAt'])
+      .select(['id', 'name', 'username', 'email', 'disabledAt', 'createdAt'])
       .where(`${USER}.deletedAt`, 'is', null)
       .where(`${USER}.kind`, '=', 'person')
       .execute<{
@@ -127,6 +140,7 @@ export class UserDirectory {
         username: string | null;
         email: string;
         disabledAt: unknown;
+        createdAt: unknown;
       }>();
     return {
       stamp,
@@ -136,6 +150,7 @@ export class UserDirectory {
         username: row.username ?? null,
         email: row.email,
         disabled: row.disabledAt !== null && row.disabledAt !== undefined,
+        createdAt: isoOf(row.createdAt),
         text: normalizeSearch(`${row.name} ${row.username ?? ''} ${row.email}`),
       })),
     };

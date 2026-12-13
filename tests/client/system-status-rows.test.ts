@@ -12,6 +12,7 @@ import {
 import {
   axisTicks,
   GROUPS,
+  PAGE_ORDER,
   pointAt,
   readingAt,
   ROWS,
@@ -42,10 +43,11 @@ const data = (series: Partial<SystemSeries['series']>): SystemSeries => ({
 });
 
 describe('the rows', () => {
-  it('are eight in two groups, each with its own icon', () => {
-    expect(GROUPS.map((g) => g.rows.length)).toEqual([4, 4]);
-    expect(ROWS).toHaveLength(8);
-    expect(new Set(ROWS.map((r) => r.icon)).size).toBe(8);
+  it('are ten in two groups, each with its own icon, and the page orders every one', () => {
+    expect(GROUPS.map((g) => g.rows.length)).toEqual([4, 6]);
+    expect(ROWS).toHaveLength(10);
+    expect(new Set(ROWS.map((r) => r.icon)).size).toBe(10);
+    expect([...PAGE_ORDER].sort()).toEqual(ROWS.map((r) => r.key).sort());
   });
 
   it('say the number of now for a level and the total of the range for a count', () => {

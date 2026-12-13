@@ -41,7 +41,9 @@ export function ConditionSummary({
     <span className='min-w-0 break-words'>
       {t('numberingRedo.when')}{' '}
       {conditions.map((condition, index) => (
-        <span key={`${condition.field}:${condition.op}:${String(condition.value)}`}>
+        <span
+          key={`${condition.field}:${condition.op}:${String(condition.value)}`}
+        >
           {index > 0 ? ` ${t('numbering.admin.conditionAnd')} ` : null}
           {titleOf(condition.field).toLocaleLowerCase()}{' '}
           {t(`numberingRedo.ops.${condition.op}`)}{' '}

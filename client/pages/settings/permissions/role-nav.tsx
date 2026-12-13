@@ -1,5 +1,12 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { History, LayoutGrid, ShieldAlert, ShieldCheck } from 'lucide-react';
+import {
+  BookOpen,
+  FileText,
+  History,
+  Settings2,
+  ShieldAlert,
+  ShieldCheck,
+} from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 
 import { IconTile } from '#components/icon-tile';
@@ -10,11 +17,30 @@ import {
   ListSkeleton,
 } from '#components/list-detail';
 import { Button } from '#components/ui/button';
+import { SegmentedButtons } from '#components/segmented-buttons';
 import { matchesSearch } from '#lib/search-text';
 import { cn } from 'cn';
 
 import { roleTone } from './data.js';
+import type { MatrixSection } from './matrix/modules.js';
 import type { RoleSummary } from './model.js';
+
+/** The left list of "Theo module": every module by subsystem with how many roles hold it (04-theo-module). */
+export interface ModuleListProps {
+  readonly sections: readonly MatrixSection[];
+  /** `GET …/moduleAccess/holders`; undefined while it loads. */
+  readonly holders:
+    | Readonly<Record<string, { roles: readonly string[]; people: number }>>
+    | undefined;
+  readonly selected: string | undefined;
+  readonly onPick: (key: string) => void;
+}
+
+const KIND_ICON = {
+  document: FileText,
+  catalog: BookOpen,
+  admin: Settings2,
+} as const;
 
 /**
  * The tile of a role that skips every check (mục 5): a shield on the warning ground, named "Toàn quyền hệ thống" in
@@ -83,8 +109,10 @@ export function RoleListPane({
   onClearFilter,
   onSelect,
   onCreate,
+  onRoles,
   onByModule,
   onLog,
+  modules,
 }: {
   /** The roles the filter keeps; undefined while loading. */
   readonly roles: readonly RoleSummary[] | undefined;
@@ -97,9 +125,13 @@ export function RoleListPane({
   readonly onClearFilter: () => void;
   readonly onSelect: (key: string) => void;
   readonly onCreate?: () => void;
+  /** Back to the role list from "Theo module" or the general history. */
+  readonly onRoles: () => void;
   readonly onByModule: () => void;
   /** Left out without "Lịch sử quyền: xem", so the entry does not show. */
   readonly onLog?: () => void;
+  /** With it, "Theo module" lists modules in place of roles. */
+  readonly modules?: ModuleListProps;
 }): ReactElement {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
@@ -109,42 +141,56 @@ export function RoleListPane({
       query,
     ),
   );
+  const moduleMode = view === 'byModule' && modules !== undefined;
   return (
     <ListPane
-      label={t('permissionAdmin.role.listLabel')}
+      label={t(
+        moduleMode
+          ? 'permissionAdmin.page.moduleListLabel'
+          : 'permissionAdmin.role.listLabel',
+      )}
       search={{
         value: query,
         onSearch: setQuery,
-        label: t('permissionAdmin.role.search'),
+        label: t(
+          moduleMode
+            ? 'permissionAdmin.page.moduleSearch'
+            : 'permissionAdmin.role.search',
+        ),
       }}
-      filter={filter}
+      filter={moduleMode ? undefined : filter}
       create={
-        onCreate
+        onCreate && !moduleMode
           ? { label: t('permissionAdmin.role.create'), onClick: onCreate }
           : undefined
       }
+      below={
+        <SegmentedButtons<'roles' | 'byModule'>
+          ariaLabel={t('permissionAdmin.page.viewLabel')}
+          className='w-full [&>label]:flex-1'
+          value={view === 'byModule' ? 'byModule' : 'roles'}
+          onChange={(next) => (next === 'byModule' ? onByModule() : onRoles())}
+          options={[
+            { value: 'roles', label: t('permissionAdmin.page.byRole') },
+            { value: 'byModule', label: t('permissionAdmin.page.byModule') },
+          ]}
+        />
+      }
       footer={
-        <>
+        onLog ? (
           <ListRow
             asItem={false}
-            tile={<IconTile icon={LayoutGrid} tone='slate' size={24} />}
-            label={t('permissionAdmin.page.byModule')}
-            active={view === 'byModule'}
-            onSelect={onByModule}
+            tile={<IconTile icon={History} tone='slate' size={24} />}
+            label={t('permissionAdmin.page.logLink')}
+            active={view === 'log'}
+            onSelect={onLog}
           />
-          {onLog ? (
-            <ListRow
-              asItem={false}
-              tile={<IconTile icon={History} tone='slate' size={24} />}
-              label={t('permissionAdmin.page.log')}
-              active={view === 'log'}
-              onSelect={onLog}
-            />
-          ) : null}
-        </>
+        ) : undefined
       }
     >
-      {!roles ? (
+      {moduleMode ? (
+        <ModuleRows modules={modules} query={query} />
+      ) : !roles ? (
         <li>
           <ListSkeleton />
         </li>
@@ -158,6 +204,18 @@ export function RoleListPane({
             countLabel={t('permissionAdmin.role.peopleCount', {
               count: role.recipientCount,
             })}
+            mark={
+              role.riskyActions && !role.unrestricted ? (
+                <span
+                  role='img'
+                  aria-label={t('permissionAdmin.role.risky')}
+                  title={t('permissionAdmin.role.risky')}
+                  className='inline-flex shrink-0 text-(--status-warning)'
+                >
+                  <ShieldAlert aria-hidden className='size-3.5' />
+                </span>
+              ) : undefined
+            }
             active={view === 'roles' && role.key === selected}
             onSelect={() => onSelect(role.key)}
           />
@@ -188,5 +246,60 @@ export function RoleListPane({
         </ListNoMatch>
       )}
     </ListPane>
+  );
+}
+
+function ModuleRows({
+  modules,
+  query,
+}: {
+  readonly modules: ModuleListProps;
+  readonly query: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const groups = modules.sections
+    .map((section) => ({
+      section,
+      items: section.modules.filter((module) =>
+        matchesSearch(module.haystack, query),
+      ),
+    }))
+    .filter((group) => group.items.length);
+  if (!groups.length)
+    return <ListNoMatch>{t('permissionMatrix.filter.noMatch')}</ListNoMatch>;
+  return (
+    <>
+      {groups.map(({ section, items }) => (
+        <li key={section.key} aria-label={section.title}>
+          <h3 className='px-2 pt-2 pb-0.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase'>
+            {section.title}
+          </h3>
+          <ul>
+            {items.map((module) => {
+              const held = modules.holders?.[module.key]?.roles.length;
+              return (
+                <ListRow
+                  key={module.key}
+                  tile={
+                    <IconTile
+                      icon={KIND_ICON[module.kind]}
+                      tone='slate'
+                      size={24}
+                    />
+                  }
+                  label={module.title}
+                  count={modules.holders ? (held ?? 0) : undefined}
+                  countLabel={t('permissionMatrix.byModule.roleCount', {
+                    count: held ?? 0,
+                  })}
+                  active={modules.selected === module.key}
+                  onSelect={() => modules.onPick(module.key)}
+                />
+              );
+            })}
+          </ul>
+        </li>
+      ))}
+    </>
   );
 }

@@ -58,8 +58,7 @@ export interface AgingFilters extends FinanceBookFilters {
   readonly projects?: readonly string[] | undefined;
   /** The dimension filters, by `fieldname` of the dimension. */
   readonly dimensions?:
-    | Readonly<Record<string, readonly string[] | undefined>>
-    | undefined;
+    Readonly<Record<string, readonly string[] | undefined>> | undefined;
   readonly customerGroup?: string | undefined;
   readonly territory?: string | undefined;
   readonly supplierGroup?: string | undefined;
@@ -385,8 +384,18 @@ async function openVouchers(plan: Settled): Promise<Voucher[]> {
   // The vouchers with something outstanding: the net of the lines against each is not zero. With `for_revaluation_journals` off the
   // amount in the account's currency must be open as well, unless the voucher is a revaluation journal (`accounts_receivable.py:364`).
   const open = apply(knex(PLE))
-    .select(...accountKeys, 'against_voucher_type', 'against_voucher_no', 'party')
-    .groupBy(...accountKeys, 'against_voucher_type', 'against_voucher_no', 'party');
+    .select(
+      ...accountKeys,
+      'against_voucher_type',
+      'against_voucher_no',
+      'party',
+    )
+    .groupBy(
+      ...accountKeys,
+      'against_voucher_type',
+      'against_voucher_no',
+      'party',
+    );
   // In the account's currency the outstanding and the outstanding in the account's currency are one number (:353-371).
   if (plan.inAccountCurrency)
     open.havingRaw('ABS(SUM(amount_in_account_currency)) >= ?', [plan.cutoff]);
@@ -636,6 +645,44 @@ export async function agingTotals(
 ): Promise<AgingTotals> {
   const plan = await settle(ctx, filters);
   return totalsOf(plan, await detailRows(plan, false));
+}
+
+/** The party that is most overdue at the day the ageing is at, for the home page's "quá hạn nhiều nhất". */
+export interface AgingTopOverdue {
+  readonly partyType: string;
+  readonly party: string;
+  readonly name: string;
+  /** What is past due (outstanding less what is not yet due), in the report's currency. */
+  readonly amount: number;
+}
+
+/**
+ * The totals of the report and the party with the most past due, from the same rows (and so the same 60 second memory) as
+ * `agingTotals`: the home page asks for both and the rows are built once.
+ */
+export async function agingTotalsWithTop(
+  ctx: ReportContext,
+  filters: AgingFilters,
+): Promise<{ totals: AgingTotals; top: AgingTopOverdue | null }> {
+  const plan = await settle(ctx, filters);
+  const rows = await detailRows(plan, false);
+  const byParty = new Map<string, AgingTopOverdue>();
+  for (const row of rows) {
+    const overdue = money(row.outstanding - row.notDue);
+    if (overdue <= 0) continue;
+    const key = `${row.partyType}:${row.party}`;
+    const found = byParty.get(key);
+    byParty.set(key, {
+      partyType: row.partyType,
+      party: row.party,
+      name: found?.name ?? row.partyName ?? row.party,
+      amount: money((found?.amount ?? 0) + overdue),
+    });
+  }
+  let top: AgingTopOverdue | null = null;
+  for (const item of byParty.values())
+    if (!top || item.amount > top.amount) top = item;
+  return { totals: totalsOf(plan, rows), top };
 }
 
 /** Whether a row holds something in an age range. */
@@ -912,9 +959,10 @@ async function buildDetailRows(
         str(b.voucherNumber ?? b.voucherNo),
       ),
   );
-  return plan.filters.showFuturePayments ? withFuturePayments(plan, sorted) : sorted;
+  return plan.filters.showFuturePayments
+    ? withFuturePayments(plan, sorted)
+    : sorted;
 }
-
 
 interface Future {
   readonly ref: string;
@@ -978,9 +1026,7 @@ async function futurePayments(plan: Settled): Promise<Map<string, Future[]>> {
   const suffix = plan.inAccountCurrency ? '_in_account_currency' : '';
   const side = `${payable ? 'debit' : 'credit'}${suffix}`;
   const other = `${payable ? 'credit' : 'debit'}${suffix}`;
-  const sum = net
-    ? `SUM(a.${side} - a.${other})`
-    : `SUM(a.${side})`;
+  const sum = net ? `SUM(a.${side} - a.${other})` : `SUM(a.${side})`;
   const journals = await rowsOf(
     knex('journal_entry_accounts as a')
       .join('journal_entries as j', 'j.id', 'a.document_id')
@@ -1077,7 +1123,9 @@ export async function agingSummary(
         buckets: plan.ranges.map(() => 0).concat(0),
         glBalance: 0,
         difference: 0,
-        ...(filters.showFuturePayments ? { futureAmount: 0, remainingBalance: 0 } : {}),
+        ...(filters.showFuturePayments
+          ? { futureAmount: 0, remainingBalance: 0 }
+          : {}),
       };
       parties.set(row.party, party);
     }
@@ -1088,7 +1136,9 @@ export async function agingSummary(
     target.outstanding = money(target.outstanding + row.outstanding);
     target.notDue = money(target.notDue + row.notDue);
     if (filters.showFuturePayments)
-      target.futureAmount = money((target.futureAmount ?? 0) + (row.futureAmount ?? 0));
+      target.futureAmount = money(
+        (target.futureAmount ?? 0) + (row.futureAmount ?? 0),
+      );
     row.buckets.forEach(
       (value, index) =>
         (party.buckets[index] = money(party.buckets[index] + value)),
@@ -1215,7 +1265,11 @@ export async function agingSummary(
         glBalance,
         difference: money(party.outstanding - glBalance),
         ...(filters.showFuturePayments
-          ? { remainingBalance: money(party.outstanding - (party.futureAmount ?? 0)) }
+          ? {
+              remainingBalance: money(
+                party.outstanding - (party.futureAmount ?? 0),
+              ),
+            }
           : {}),
       };
     })

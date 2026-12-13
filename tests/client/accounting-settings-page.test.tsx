@@ -181,6 +181,8 @@ async function render(
     actions?: readonly string[];
     put?: (call: ApiCall) => unknown;
     company?: Record<string, unknown>;
+    /** What `erp/settingsFigures/companyLog` answers. */
+    log?: unknown;
     settings?: Record<string, unknown>;
     /** The route state the page is reached with, as the Sơ đồ tab sends it after a load. */
     state?: unknown;
@@ -197,6 +199,8 @@ async function render(
     if (call.path === 'accounting/settings')
       return { data: { ...SETTINGS, ...options.settings } };
     if (call.path === 'settings/system') return { data: NUMBERS };
+    if (call.path === 'erp/settingsFigures/companyLog')
+      return options.log ?? { data: [], meta: { nextCursor: null } };
     if (call.path.startsWith('accounting/options/')) {
       const query = (call.query ?? {}) as Record<string, string>;
       const kind = call.path.split('/').at(-1);
@@ -305,7 +309,7 @@ describe('the rows and the search catalogue', () => {
   const tabRows = (tab: string) =>
     index.filter((entry) => entry.tab === tab).map((entry) => entry.id);
 
-  it('Công ty draws its eleven rows and the five number rows in four groups with no index, and each company row is in the catalogue', async () => {
+  it('Công ty draws its twelve rows and the five number rows in four groups with no index, and each company row is in the catalogue', async () => {
     await render('company');
     await loaded();
     const declared = COMPANY_GROUPS.flatMap((group) => group.rows);
@@ -319,6 +323,7 @@ describe('the rows and the search catalogue', () => {
       'email',
       'website',
       'companyLogo',
+      'brandColor',
       'defaultLetterHead',
       'defaultLetterHeadReport',
     ]);
@@ -333,6 +338,81 @@ describe('the rows and the search catalogue', () => {
     expect(new Set(tabRows('accountingCompany'))).toEqual(new Set(declared));
     expect(document.querySelectorAll('[data-settings-group]')).toHaveLength(4);
     expect(document.querySelector('[data-slot="group-index"]')).toBeNull();
+  });
+
+  it('Công ty says in one line that what prints is complete, and asks for the missing tax ID and address when it is not', async () => {
+    await render('company');
+    await loaded();
+    expect(
+      screen.getByText(
+        'Enough information to print on documents and file the tax return.',
+      ),
+    ).toBeVisible();
+    expect(document.querySelector('[data-slot="company-missing"]')).toBeNull();
+  });
+
+  it('Công ty names what is missing and what that stops, and its button goes to the box', async () => {
+    const { user } = await render('company', {
+      company: { ...COMPANY, taxId: null, address: '' },
+    });
+    await loaded();
+    const block = document.querySelector<HTMLElement>(
+      '[data-slot="company-missing"]',
+    )!;
+    expect(within(block).getByText('No tax ID and no address')).toBeVisible();
+    expect(
+      within(block).getByText(
+        'Without it sales invoices cannot be issued and the VAT return cannot be made.',
+      ),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(
+        'Enough information to print on documents and file the tax return.',
+      ),
+    ).toBeNull();
+    await user.click(
+      within(block).getByRole('button', { name: 'Enter the tax ID' }),
+    );
+    await waitFor(() =>
+      expect(document.getElementById('company-taxId')).toHaveFocus(),
+    );
+  });
+
+  it('Công ty has its own Log tab with who changed what, before and after, and never prints an image', async () => {
+    const { user, calls } = await render('company', {
+      log: {
+        data: [
+          {
+            id: 'e1',
+            occurredAt: '2026-12-09T14:05:00.000Z',
+            actorId: 'u1',
+            actorName: 'Trần Minh Tâm',
+            action: 'accounting.companyUpdate',
+            result: 'success',
+            fields: {
+              phoneNo: { before: '024 3888 6600', after: '024 3888 6688' },
+              companyLogo: {
+                before: null,
+                after: 'data:image/png;base64,AAAA',
+              },
+            },
+          },
+        ],
+        meta: { nextCursor: null },
+      },
+    });
+    await loaded();
+    expect(
+      calls.some((call) => call.path === 'erp/settingsFigures/companyLog'),
+    ).toBe(false);
+    await user.click(screen.getByRole('tab', { name: 'Log' }));
+    expect(await screen.findByText('Trần Minh Tâm')).toBeVisible();
+    const row = screen.getByText('Trần Minh Tâm').closest('tr')!;
+    expect(row).toHaveTextContent(
+      'Changed Phone: 024 3888 6600 → 024 3888 6688',
+    );
+    expect(row).toHaveTextContent('Filled in Company logo');
+    expect(row).not.toHaveTextContent('data:image');
   });
 
   it('Tài khoản mặc định draws every default account and cost centre in eight groups, and each is in the catalogue', async () => {
@@ -771,9 +851,7 @@ describe('the rows of the period closing (B10)', () => {
   it('asks before the immutable ledger is turned on, and sends nothing when it is kept off', async () => {
     const { user, calls } = await render('settings');
     await loaded();
-    await user.click(
-      within(row('enableImmutableLedger')).getByRole('switch'),
-    );
+    await user.click(within(row('enableImmutableLedger')).getByRole('switch'));
     await user.click(screen.getByRole('button', { name: /^Save/ }));
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent(enWords.settings.immutable.title);
@@ -795,11 +873,11 @@ describe('the rows of the period closing (B10)', () => {
   });
 
   it('turning the immutable ledger off asks nothing', async () => {
-    const { user, calls } = await render('settings', { settings: { enableImmutableLedger: true } });
+    const { user, calls } = await render('settings', {
+      settings: { enableImmutableLedger: true },
+    });
     await loaded();
-    await user.click(
-      within(row('enableImmutableLedger')).getByRole('switch'),
-    );
+    await user.click(within(row('enableImmutableLedger')).getByRole('switch'));
     await user.click(screen.getByRole('button', { name: /^Save/ }));
     await waitFor(() => expect(puts(calls)).toHaveLength(1));
     expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -830,7 +908,9 @@ describe('the rows of the period closing (B10)', () => {
   it('saves the two payment request switches as flags, both on as ERPNext has them', async () => {
     const { user, calls } = await render('settings');
     await loaded();
-    const ask = within(row('fetchPaymentScheduleInPaymentRequest')).getByRole('switch');
+    const ask = within(row('fetchPaymentScheduleInPaymentRequest')).getByRole(
+      'switch',
+    );
     const draft = within(row('createPrInDraftStatus')).getByRole('switch');
     expect(ask).toBeChecked();
     expect(draft).toBeChecked();

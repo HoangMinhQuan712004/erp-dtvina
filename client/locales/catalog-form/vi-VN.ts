@@ -19,7 +19,7 @@ export const messages = {
     header: 'Phần đầu',
     footer: 'Phần chân',
     letterHeadNote:
-      'Trang A4 thu nhỏ: phần đầu ở trên, phần chân ở dưới. Ảnh hiện theo chiều rộng và chiều cao (px) đã nhập; để trống thì theo ảnh.',
+      'Trang A4 thu nhỏ: phần đầu ở trên, phần chân ở dưới. Ảnh hiện theo chiều rộng và chiều cao (điểm ảnh) đã nhập; để trống thì theo ảnh.',
     terms: 'Xem trước điều khoản',
     termsNote:
       'Ví dụ trên một hoá đơn mẫu: mỗi tên ô viết trong dấu ngoặc nhọn kép được thay bằng giá trị của hoá đơn.',

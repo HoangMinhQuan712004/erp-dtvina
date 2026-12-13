@@ -1,6 +1,8 @@
 import type { AppServerResource } from './en-US.js';
 // Tình trạng hệ thống: the words of its page and of its notices are one file the client shares.
 import systemStatus from '../../client/locales/system-status/vi-VN.js';
+// Personal notices (API key about to expire, "Báo quản trị"): one file the client shares.
+import meNotices from '../../client/locales/me-notices/vi-VN.js';
 import agentsViOverrides from '../../client/locales/agents-vi.js';
 
 // The words of the accounting notices are one file the client shares, so the two never drift.
@@ -225,9 +227,14 @@ const viVN: AppServerResource = {
       channelBody: 'Bạn đọc được tin này nghĩa là kênh {{channel}} đang chạy.',
     },
     channels: { inbox: 'Hộp thư', push: 'Thông báo đẩy', email: 'Email' },
+    pushReminder: {
+      title: 'Bật thông báo đẩy trên máy bạn đang dùng',
+      body: 'Việc cần bạn duyệt sẽ tới ngay cả khi bạn không mở ứng dụng. Mở trang này để bật thông báo đẩy trên máy đang dùng.',
+    },
   },
   accounting: { notices: accountingNotices },
   systemStatus,
+  meNotices,
   accountingReports: {
     columns: {
       referenceNo: 'Số tham chiếu',

@@ -12,6 +12,8 @@ export const PARAM = {
   table: 'table',
   tableSearch: 'q',
   fieldSearch: 'fieldQ',
+  /** Opens the explorer's own list of every table instead of the overview. */
+  browse: 'browse',
 } as const;
 
 /** Server-side maximum page size; every listing is read page by page to the end. */
@@ -60,7 +62,15 @@ export async function readTables(
   return { items, truncated: true };
 }
 
-/** Case-insensitive match of every whitespace-separated term against any of the values. */
+/** Letters and digits only, lower case: "audit_events", "audit events" and "auditEvents" all read "auditevents". */
+const squash = (text: string): string =>
+  text.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+
+/**
+ * Case-insensitive match of every whitespace-separated term against any of the values. A term also matches the values
+ * with their separators dropped, so a person typing the physical name (`audit_events`) finds the collection
+ * (`auditEvents`) and the other way round.
+ */
 export function matches(
   query: string,
   values: readonly (string | undefined)[],
@@ -68,9 +78,15 @@ export function matches(
   const terms = query.trim().toLocaleLowerCase().split(/\s+/u).filter(Boolean);
   if (!terms.length) return true;
   const text = values.filter(Boolean).join('\n').toLocaleLowerCase();
-  return terms.every((term) => text.includes(term));
+  const squashed = squash(text);
+  return terms.every((term) => {
+    if (text.includes(term)) return true;
+    const bare = squash(term);
+    return bare !== '' && squashed.includes(bare);
+  });
 }
 
+/** A table matches by collection name, physical table name or title, however the case and separators are typed. */
 export function tableMatches(query: string, table: CollectionEntry): boolean {
   return matches(query, [table.name, table.tableName, table.title]);
 }

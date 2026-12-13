@@ -42,11 +42,13 @@ import {
 import { ToneChip } from '#components/tone-chip';
 import { Building2 } from 'lucide-react';
 import { Input } from '#components/ui/input';
+import { Checkbox } from '#components/ui/checkbox';
 import { Label } from '#components/ui/label';
 import { Switch } from '#components/ui/switch';
 import { buildListPath, useListData } from '#hooks/use-list-data';
 
 import { useUndoableChange } from '../permissions/undo-change.js';
+import { PeopleChipsField, type ChipPerson } from '../people-chips-field.js';
 import { useUnitTone } from '../user-admin/hooks.js';
 import { ConfirmAction, SettingsError } from '../shared.js';
 import { AddPeopleDialog, updateDispatchers } from './add-people-dialog.js';
@@ -64,6 +66,14 @@ import {
   type OrgPosition,
   type OrgUnitRow,
 } from './model.js';
+
+type MoveSeat = 'member' | 'head' | 'deputy' | 'dispatcher';
+const MOVE_SEATS: readonly MoveSeat[] = [
+  'member',
+  'head',
+  'deputy',
+  'dispatcher',
+];
 
 const PAGE_SIZE = 50;
 const FIRST_PAGE: PaginationState = { pageIndex: 0, pageSize: PAGE_SIZE };
@@ -187,6 +197,19 @@ export function UnitMembers({
     readonly above?: string;
   } | null>(null);
   const [titleDraft, setTitleDraft] = useState('');
+  // "Người" of the move dialog: the chips as edited there, kept with the rows they were edited from.
+  const [chipEdit, setChipEdit] = useState<{
+    /** The question it was edited under: a new question starts from its own rows. */
+    readonly key: unknown;
+    readonly list: readonly ChipPerson[];
+  }>();
+  // "Rời <đơn vị cũ>" of the move dialog (02-xep-don-vi): on moves them; off adds the target and keeps them here too.
+  const [leave, setLeave] = useState(true);
+  // The rest of "Xếp vào đơn vị": the seat in the new unit, the job title there ('' keeps theirs) and whether it becomes
+  // their primary unit (ticked, as in the reference; fixed on when the unit they leave is already their primary one).
+  const [seat, setSeat] = useState<MoveSeat>('member');
+  const [moveTitle, setMoveTitle] = useState('');
+  const [makePrimary, setMakePrimary] = useState(true);
 
   const rows = request.data?.data ?? [];
   const deputyIds = unit.deputies.map((person) => person.id);
@@ -208,8 +231,10 @@ export function UnitMembers({
         onUndoError: setError,
       });
       setAsk(undefined);
+      return true;
     } catch (failure) {
       setError(failure);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -235,6 +260,19 @@ export function UnitMembers({
       json,
     });
 
+  /** "A", "A và B", "A, B và 3 người khác": the people a sentence is about. */
+  const summaryNames = (people: readonly { name: string }[]): string => {
+    const [first, second] = people;
+    if (!first) return '';
+    if (!second) return first.name;
+    if (people.length === 2)
+      return t('org.transfer.namesTwo', { a: first.name, b: second.name });
+    return t('org.transfer.namesMore', {
+      a: first.name,
+      b: second.name,
+      count: people.length - 2,
+    });
+  };
   const makeHead = (row: MemberRow) =>
     run(
       leaders(
@@ -364,6 +402,10 @@ export function UnitMembers({
         onClick: () => {
           setTarget(null);
           setError(undefined);
+          setLeave(true);
+          setSeat('member');
+          setMoveTitle('');
+          setMakePrimary(true);
           setAsk({ kind: 'transfer', rows: [row] });
         },
       },
@@ -376,24 +418,55 @@ export function UnitMembers({
     people: readonly MemberRow[],
     targetId: string,
     targetTitle: string,
+    leaving: boolean,
+    extra: {
+      readonly position: MoveSeat;
+      /** The job title in the target; undefined keeps theirs. */
+      readonly title: string | undefined;
+      readonly primary: boolean;
+    },
   ) => {
     let moved: string[] = [];
+    const ids = people.map((row) => row.id);
     return run(
       async () => {
-        const answer = await post(unit.id, '/transfer', {
-          userIds: people.map((row) => row.id),
-          targetId,
-        });
-        moved = answer.data?.moved ?? people.map((row) => row.id);
+        if (leaving) {
+          const answer = await post(unit.id, '/transfer', {
+            userIds: ids,
+            targetId,
+            ...(extra.position !== 'member'
+              ? { position: extra.position }
+              : {}),
+            ...(extra.title !== undefined ? { title: extra.title } : {}),
+            ...(extra.primary ? { primary: true } : {}),
+          });
+          moved = answer.data?.moved ?? ids;
+        } else {
+          // Kiêm nhiệm: they join the target and stay here; Hoàn tác takes them out of the target again.
+          await post(targetId, '', {
+            userIds: ids,
+            ...(extra.title !== undefined ? { title: extra.title } : {}),
+            ...(extra.primary ? { primary: true } : {}),
+          });
+          moved = ids;
+        }
       },
       async () => {
         // The server puts back exactly what the move changed (join date, title, primary unit), not a move back.
-        if (moved.length)
+        if (!moved.length) return;
+        if (leaving)
           await post(unit.id, '/transfer/undo', { userIds: moved, targetId });
+        else await post(targetId, '/remove', { userIds: moved });
       },
       people.length === 1 && people[0]
-        ? t('org.transfer.doneOne', { name: people[0].name })
-        : t('org.transfer.done', { count: people.length, unit: targetTitle }),
+        ? t(leaving ? 'org.transfer.doneOne' : 'org.transfer.alsoOne', {
+            name: people[0].name,
+            unit: targetTitle,
+          })
+        : t(leaving ? 'org.transfer.done' : 'org.transfer.also', {
+            count: people.length,
+            unit: targetTitle,
+          }),
     );
   };
   const saveTitles = (people: readonly MemberRow[]) => {
@@ -737,7 +810,38 @@ export function UnitMembers({
     )
   ) : null;
 
-  const transferRows = ask?.kind === 'transfer' ? ask.rows : [];
+  const askedRows = ask?.kind === 'transfer' ? ask.rows : [];
+  // "Người": the people asked for as chips, which may lose some and gain others from elsewhere. The members of this
+  // unit among them move as before ("Rời" decides whether they leave); the others only join the target.
+  const chipList: readonly ChipPerson[] =
+    chipEdit && chipEdit.key === ask
+      ? chipEdit.list
+      : askedRows.map((row) => ({ id: row.id, name: row.name }));
+  const askedById = new Map(askedRows.map((row) => [row.id, row]));
+  const transferRows = chipList.flatMap(
+    (person) => askedById.get(person.id) ?? [],
+  );
+  const joiners = chipList.filter((person) => !askedById.has(person.id));
+  // Everyone leaving a primary unit takes the new one as primary anyway (the server's rule), so the box stays ticked.
+  const primaryForced =
+    leave &&
+    !joiners.length &&
+    transferRows.length > 0 &&
+    transferRows.every((row) => row.isPrimary);
+  const primaryChecked = primaryForced || makePrimary;
+  const moveTitleValue = moveTitle.trim() === '' ? undefined : moveTitle.trim();
+  // What the summary says besides who goes where: the job title, the seat, the primary unit.
+  const moveDetail = [
+    moveTitleValue === undefined
+      ? t('org.transfer.detailKeep')
+      : t('org.transfer.detailTitle', { title: moveTitleValue }),
+    leave && seat !== 'member'
+      ? t('org.transfer.detailSeat', {
+          position: t(`org.positions.names.${seat}`).toLowerCase(),
+        })
+      : '',
+    primaryChecked ? t('org.transfer.detailPrimary') : '',
+  ].join('');
   const titleRows = ask?.kind === 'titles' ? ask.rows : [];
 
   return (
@@ -862,6 +966,10 @@ export function UnitMembers({
                     icon: ArrowRightLeftIcon,
                     onSelect: (selected) => {
                       setTarget(null);
+                      setLeave(true);
+                      setSeat('member');
+                      setMoveTitle('');
+                      setMakePrimary(true);
                       setAsk({
                         kind: 'transfer',
                         rows: selected
@@ -984,16 +1092,19 @@ export function UnitMembers({
           onClose={() => setAsk(undefined)}
           busy={busy}
           eyebrow={t('org.dialog.transfer')}
-          title={
-            transferRows.length === 1 && transferRows[0]
-              ? t('org.transfer.titleOne', { name: transferRows[0].name })
-              : t('org.transfer.title', { count: transferRows.length })
-          }
+          title={t('org.transfer.dialogTitle')}
           meta={<UnitToneChip id={unit.id} title={unit.title} />}
-          subjects={transferRows.map((row) => ({
-            id: row.id,
-            name: row.name,
-          }))}
+          subjects={chipList}
+          subjectsField={
+            <PeopleChipsField
+              label={t('usersRedo.peopleField.label', {
+                count: chipList.length,
+              })}
+              people={chipList}
+              disabled={busy}
+              onChange={(list) => setChipEdit({ key: ask, list })}
+            />
+          }
           subjectsDescription={t('org.transfer.description', {
             unit: unit.title,
           })}
@@ -1036,25 +1147,121 @@ export function UnitMembers({
               ? {
                   from: <UnitToneChip id={unit.id} title={unit.title} />,
                   to: <UnitToneChip id={target.id} title={target.title} />,
-                  note: t('org.transfer.preview', {
-                    from: unit.title,
-                    to: target.title,
-                  }),
+                  // The sentence names who goes where before the button is pressed (rule 13 of the settings redo).
+                  note: t(
+                    leave ? 'org.transfer.summary' : 'org.transfer.summaryAlso',
+                    {
+                      names: summaryNames(chipList),
+                      from: unit.title,
+                      to: target.title,
+                      detail: moveDetail,
+                    },
+                  ),
                 }
               : undefined
           }
           footer={{
             primary: {
-              label: t('org.transfer.confirm'),
+              label: t(
+                leave ? 'org.transfer.confirm' : 'org.transfer.confirmAlso',
+              ),
               busy,
-              disabled: !target || target.id === unit.id,
+              disabled:
+                !target || target.id === unit.id || chipList.length === 0,
               onClick: () => {
-                if (target)
-                  void transfer(transferRows, target.id, target.title);
+                if (!target) return;
+                void (async () => {
+                  // The members of this unit move (or are also added), then the others join the target.
+                  const moved = transferRows.length
+                    ? await transfer(
+                        transferRows,
+                        target.id,
+                        target.title,
+                        leave,
+                        {
+                          position: leave ? seat : 'member',
+                          title: moveTitleValue,
+                          primary: primaryChecked,
+                        },
+                      )
+                    : true;
+                  if (!moved || !joiners.length) return;
+                  await editor.add(
+                    { id: target.id, title: target.title },
+                    joiners,
+                    { primary: primaryChecked, title: moveTitle },
+                  );
+                  setAsk(undefined);
+                })();
               },
             },
           }}
-        />
+        >
+          <div className='flex flex-col gap-2'>
+            <span className='text-sm font-medium'>
+              {t('org.positions.column')}
+            </span>
+            {leave ? (
+              <SegmentedFilter
+                label={t('org.positions.column')}
+                value={seat}
+                onChange={setSeat}
+                options={MOVE_SEATS.map((value) => ({
+                  value,
+                  label: t(`org.positions.names.${value}`),
+                }))}
+              />
+            ) : (
+              <span className='text-sm text-muted-foreground'>
+                {t('org.transfer.seatNeedsLeave', { unit: unit.title })}
+              </span>
+            )}
+            {leave && seat === 'head' && transferRows.length > 1 ? (
+              <p className='text-sm text-(--status-warning)'>
+                {t('org.add.oneHead')}
+              </p>
+            ) : null}
+          </div>
+          <FormField
+            id='org-transfer-title'
+            label={t('org.transfer.titleLabel')}
+          >
+            <Input
+              id='org-transfer-title'
+              value={moveTitle}
+              maxLength={100}
+              placeholder={t('org.transfer.titlePlaceholder')}
+              onChange={(event) => setMoveTitle(event.target.value)}
+            />
+          </FormField>
+          <div className='flex items-start gap-2'>
+            <Checkbox
+              id='org-transfer-leave'
+              className='mt-0.5'
+              checked={leave}
+              onCheckedChange={(checked) => setLeave(checked === true)}
+            />
+            <div className='flex flex-col gap-0.5'>
+              <Label htmlFor='org-transfer-leave' className='font-normal'>
+                {t('org.transfer.leave', { unit: unit.title })}
+              </Label>
+              <span className='text-sm text-muted-foreground'>
+                {t('org.transfer.leaveHint')}
+              </span>
+            </div>
+          </div>
+          <div className='flex items-center gap-2'>
+            <Checkbox
+              id='org-transfer-primary'
+              checked={primaryChecked}
+              disabled={primaryForced}
+              onCheckedChange={(checked) => setMakePrimary(checked === true)}
+            />
+            <Label htmlFor='org-transfer-primary' className='font-normal'>
+              {t('org.transfer.primary')}
+            </Label>
+          </div>
+        </MoveDialog>
       ) : null}
       {ask?.kind === 'titles' ? (
         <FormDialog

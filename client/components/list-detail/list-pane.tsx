@@ -2,6 +2,7 @@ import { Plus } from 'lucide-react';
 import type { KeyboardEvent, ReactElement, ReactNode } from 'react';
 import { cn } from 'cn';
 
+import { CutText } from '#components/cut-text';
 import { DataTableSearch } from '#components/data-table';
 import { Button } from '#components/ui/button';
 import {
@@ -143,7 +144,7 @@ export function ListPane({
 }
 
 /**
- * One row of the list (mục 4): a 24px identity tile, the name on one line cut with "…", one figure on the right whose
+ * One row of the list (mục 4): a 24px identity tile, the name on up to two lines, one figure on the right whose
  * meaning is in its tooltip. The selected row has the `--accent` background. A pick closes the list's sheet.
  */
 export function ListRow({
@@ -151,6 +152,7 @@ export function ListRow({
   label,
   count,
   countLabel,
+  mark,
   active,
   onSelect,
   asItem = true,
@@ -160,6 +162,8 @@ export function ListRow({
   readonly count?: number;
   /** What the figure is, such as "13 người nhận": its tooltip and accessible text. */
   readonly countLabel?: string;
+  /** A small sign before the figure, such as a ⚠ on a role that holds risky actions; it names itself for assistive tech. */
+  readonly mark?: ReactNode;
   readonly active: boolean;
   readonly onSelect: () => void;
   /** False for an entry of the foot, which is not in the list's `ul`. */
@@ -176,15 +180,20 @@ export function ListRow({
         closeList();
       }}
       className={cn(
-        'flex h-10 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-11',
+        'flex min-h-10 w-full items-center gap-2.5 rounded-md px-2 py-1 text-left text-sm outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11',
         active &&
           'bg-accent font-medium text-accent-foreground hover:bg-accent',
       )}
     >
       {tile}
-      <span className='min-w-0 flex-1 truncate' title={label}>
-        {label}
-      </span>
+      {/* A long name wraps to a second line before anything is cut, and a cut one is whole in a tooltip (a press held,
+          under a finger): a `title` alone never shows by touch (kc4, rule 22). */}
+      <TooltipProvider>
+        <CutText text={label} className='flex-1'>
+          {label}
+        </CutText>
+      </TooltipProvider>
+      {mark}
       {count !== undefined ? (
         <CountFigure count={count} label={countLabel} />
       ) : null}

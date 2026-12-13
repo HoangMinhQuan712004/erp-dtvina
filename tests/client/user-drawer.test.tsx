@@ -498,11 +498,9 @@ it('has no figure tiles and narrows the users list by conditions, one chip each'
   const user = userEvent.setup();
   const view = await renderUsers('/settings/users');
   await screen.findByRole('link', { name: 'Alice', exact: true });
-  // A working list: no figures and no summary request (docs/design/table.md, "Số liệu trên trang danh sách").
+  // A working list: no figure tiles (docs/design/table.md, "Số liệu trên trang danh sách"). The summary is read for
+  // the "chưa có đơn vị" hint and the tab's count, never drawn as figures.
   expect(document.querySelector('[data-slot="stat-tile"]')).toBeNull();
-  const paths = () =>
-    view.calls.mock.calls.map(([call]) => call.path as string);
-  expect(paths()).not.toContain('erp/users/summary');
   const lastList = () =>
     view.calls.mock.calls
       .map(([call]) => call as { path: string; query?: Record<string, string> })

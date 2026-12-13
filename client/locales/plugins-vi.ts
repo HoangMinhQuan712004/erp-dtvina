@@ -47,7 +47,8 @@ export const appClient = nest({
   'settings.categories.system': 'Hệ thống',
   'settings.categories.other': 'Kỹ thuật',
   'settings.personal.categories.account': 'Tài khoản',
-  'settings.personal.categories.integrations': 'Tích hợp',
+  // Cài đặt cá nhân v4: nhóm thứ hai là Bảo mật (Kiểm tra bảo mật, Thiết bị đăng nhập, API key).
+  'settings.personal.categories.integrations': 'Bảo mật',
 });
 
 export const apiKeys = nest({
@@ -484,19 +485,18 @@ export const authentication = nest({
   'settings.security.keys_authSecret':
     'Một auth.secret duy nhất, không có phiên bản',
   'settings.security.keys_authSecrets_one':
-    'Đặt trong auth.secrets · hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
+    'Đặt trong auth.secrets, hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
   'settings.security.keys_authSecrets_other':
-    'Đặt trong auth.secrets · hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
+    'Đặt trong auth.secrets, hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
   'settings.security.keys_secretsKeys_one':
-    'Suy ra từ secrets.keys · hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
+    'Suy ra từ secrets.keys, hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
   'settings.security.keys_secretsKeys_other':
-    'Suy ra từ secrets.keys · hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
+    'Suy ra từ secrets.keys, hiện tại v{{version}}, giữ {{count}} phiên bản cũ',
   'settings.security.oauthTokens': 'Token của bên thứ ba',
   'settings.security.encrypted': 'Lưu đã mã hoá',
   'settings.security.notEncrypted': 'Lưu không mã hoá',
   'settings.security.rateLimit': 'Giới hạn tốc độ đăng nhập',
-  'settings.security.rateLimitOn':
-    'Bật · tối đa {{max}} yêu cầu mỗi {{window}}',
+  'settings.security.rateLimitOn': 'Bật, tối đa {{max}} yêu cầu mỗi {{window}}',
   'settings.security.rateLimitOff': 'Tắt',
   'settings.security.keysNote':
     'Khoá ký được quản lý trong phần bí mật của ứng dụng và không bao giờ hiện ở đây. Hãy triển khai lại hoặc khởi động lại sau khi đổi.',

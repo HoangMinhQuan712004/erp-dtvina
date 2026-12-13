@@ -19,6 +19,7 @@ import {
 import { Alert, AlertDescription } from '#components/ui/alert';
 
 import { SettingsError } from '../shared.js';
+import { ArchiveImpactRows } from './archive-impact.js';
 import {
   branchDeletable,
   neighbourOf,
@@ -120,6 +121,7 @@ export function useUnitActions(host: UnitActionsHost) {
               ...total,
               units: total.units + one.units,
               people: total.people + one.people,
+              noUnit: total.noUnit + one.noUnit,
               roleLosses: {
                 people: total.roleLosses.people + one.roleLosses.people,
                 roles: [...total.roleLosses.roles, ...one.roleLosses.roles],
@@ -127,6 +129,14 @@ export function useUnitActions(host: UnitActionsHost) {
               steps: {
                 count: total.steps.count + one.steps.count,
                 units: total.steps.units + one.steps.units,
+                items: [...total.steps.items, ...one.steps.items].slice(0, 5),
+                more:
+                  total.steps.count +
+                  one.steps.count -
+                  Math.min(
+                    5,
+                    total.steps.items.length + one.steps.items.length,
+                  ),
               },
             }),
             {
@@ -134,8 +144,9 @@ export function useUnitActions(host: UnitActionsHost) {
               archived: false,
               units: 0,
               people: 0,
+              noUnit: 0,
               roleLosses: { people: 0, roles: [] },
-              steps: { count: 0, units: 0 },
+              steps: { count: 0, units: 0, items: [], more: 0 },
               roleUnitLimits: { assignments: 0, people: 0, roles: 0 },
             },
           );
@@ -539,15 +550,12 @@ export function useUnitActions(host: UnitActionsHost) {
         description={
           <span className='flex flex-col gap-2'>
             {impact?.value && impact.ids === archiving ? (
-              <span data-slot='archive-impact'>
-                {t('org.archive.impact', {
-                  units: impact.value.units,
-                  people: impact.value.roleLosses.people,
-                })}
-                {impact.value.steps.count
-                  ? ` ${t('org.archive.impactSteps', { count: impact.value.steps.count })}`
-                  : ''}
-              </span>
+              <ArchiveImpactRows
+                impact={impact.value}
+                unitTitle={
+                  pending.units.length === 1 ? first?.title : undefined
+                }
+              />
             ) : impact?.failed && impact.ids === archiving ? null : (
               <span className='text-muted-foreground'>
                 {t('org.archive.counting')}

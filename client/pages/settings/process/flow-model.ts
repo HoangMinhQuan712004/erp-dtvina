@@ -58,6 +58,13 @@ export interface FlowField {
   readonly kind: string;
   readonly ref?: 'user' | 'unit';
   readonly title: string;
+  /** The values of a choice field, as the server lists them (`approvals/types/:type/fields`). */
+  readonly options?: readonly {
+    readonly value: string;
+    readonly title: string;
+  }[];
+  /** The catalog a field points at, when it does. */
+  readonly catalog?: string;
 }
 
 export interface FlowCondition {

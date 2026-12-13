@@ -198,17 +198,19 @@ const notificationSettings = {
   },
   channels: {
     tab: 'Channels',
-    description:
-      'Each channel for every notice at once, and a short test message to yourself.',
     emptyTitle: 'No channels',
     emptyDescription: 'The server reports no notification channel.',
-    scenarios: 'Notice types sending',
-    scenariosValue: '{{effective}} of {{supported}}',
-    devices: 'My push devices',
-    devicesValue: '{{mine}} of {{total}} in total',
-    myAddress: 'My email address',
-    hasAddress: 'Set',
-    noAddress: 'Not set',
+    reach: {
+      inbox: 'of {{total}} people',
+      push: 'of {{total}} people have turned it on on at least one device',
+      email: 'of {{total}} people have an email',
+    },
+    kinds: 'of {{supported}} notice types sending',
+    noEmail_one: '{{count}} without one',
+    noEmail_other: '{{count}} without one',
+    sending: 'Sending',
+    stopped: 'Stopped',
+    testToMe: 'Send a test to me',
     notConfiguredHint: {
       inbox: 'The in-app inbox is not set up on the server.',
       push: 'Web Push keys are not set on the server.',
@@ -222,10 +224,31 @@ const notificationSettings = {
     turnedOn: '{{channel}} turned on',
     turnedOff: '{{channel}} turned off',
     failed: 'Could not change {{channel}}. Try again.',
-    test: 'Test channel',
     testOff: 'Turn the channel on to test it.',
     configNote:
       "Mail servers, push keys and senders are set in the server's configuration file, not on this page.",
+  },
+  pushReminder: {
+    send: 'Send reminder',
+    done: 'Reminded today',
+    next: 'Can be sent again {{when}}',
+    sent_one: 'Reminder sent to the Inbox of {{count}} people',
+    sent_other: 'Reminder sent to the Inbox of {{count}} people',
+    limited:
+      'A reminder already went out today. It can be sent again {{when}}.',
+    nothing: 'Nobody needs a reminder, or push is not set up.',
+    failed: 'Could not send the reminder. Try again.',
+    effect_one:
+      'Notices that need their approval reach them only when they open the app. Send a reminder to the Inbox of {{count}} people, with a button to turn push on for the device they use.',
+    effect_other:
+      'Notices that need their approval reach them only when they open the app. Send a reminder to the Inbox of {{count}} people, with a button to turn push on for the device they use.',
+    category: 'System',
+    name: 'Reminder to turn on push',
+    trigger:
+      'An administrator presses "Send reminder" in Notifications › Channels (at most once a day)',
+    recipients: 'People who have not turned on push on any device',
+    businessRule: 'At most one reminder a day for the whole company.',
+    languagePolicy: "Written in the application's default language.",
   },
   history: {
     tab: 'Delivery history',

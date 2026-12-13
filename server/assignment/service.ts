@@ -2287,6 +2287,46 @@ export class AssignmentService implements WorkGate {
         counts.set(step.targetUnitId, (counts.get(step.targetUnitId) ?? 0) + 1);
     return counts;
   }
+
+  /**
+   * The steps switched on that send work to these units as their fixed receiver, one entry each, in the order of
+   * `unitIds` and then of the declaration: the names "Lưu trữ…" tells before it switches the receivers off. `title` and
+   * `typeTitle` are translation keys, as everywhere a step is shown. One read of the steps whatever the number of units.
+   */
+  async stepListTo(unitIds: readonly string[]): Promise<
+    readonly {
+      readonly unitId: string;
+      readonly id: string;
+      readonly sourceType: string;
+      readonly title: string;
+      readonly typeTitle: string;
+    }[]
+  > {
+    const order = new Map(unitIds.map((id, index) => [id, index]));
+    if (!order.size) return [];
+    return (await this.steps())
+      .filter(
+        (step) =>
+          step.enabled &&
+          step.targetRule === 'fixed' &&
+          step.targetUnitId !== null &&
+          order.has(step.targetUnitId),
+      )
+      .map((step, index) => ({ step, index }))
+      .sort(
+        (a, b) =>
+          order.get(a.step.targetUnitId!)! - order.get(b.step.targetUnitId!)! ||
+          a.index - b.index,
+      )
+      .map(({ step }) => ({
+        unitId: step.targetUnitId!,
+        id: step.id,
+        sourceType: step.sourceType,
+        title: step.title,
+        typeTitle:
+          this.deps.registry.get(step.sourceType)?.title ?? step.sourceType,
+      }));
+  }
 }
 
 function settingsOf(row: Record<string, unknown>): StepSettings {

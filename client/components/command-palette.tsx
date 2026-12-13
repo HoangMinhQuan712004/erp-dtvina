@@ -150,7 +150,7 @@ const OWN_PAGES = [
     title: 'pushDevices.menu',
     icon: BellRing,
     tone: SHELL_PAGE_TONES.pushDevices,
-    path: '/me/push-devices',
+    path: '/me/notifications',
   },
 ] as const;
 

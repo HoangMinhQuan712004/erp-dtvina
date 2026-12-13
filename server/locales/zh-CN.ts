@@ -1,6 +1,8 @@
 import type { AppServerResource } from './en-US.js';
 // Tình trạng hệ thống: the words of its page and of its notices are one file the client shares.
 import systemStatus from '../../client/locales/system-status/zh-CN.js';
+// Personal notices (API key about to expire, "Báo quản trị"): one file the client shares.
+import meNotices from '../../client/locales/me-notices/zh-CN.js';
 
 // The words of the accounting notices are one file the client shares, so the two never drift.
 import { notices as accountingAer } from '../../client/locales/accounting-aer/zh-CN.js';
@@ -222,9 +224,14 @@ const zhCN: AppServerResource = {
       channelBody: '能看到这条消息，说明 {{channel}} 渠道正常。',
     },
     channels: { inbox: '收件箱', push: '推送', email: '邮件' },
+    pushReminder: {
+      title: '在你使用的设备上开启推送通知',
+      body: '需要你审批的事项，即使没有打开应用也能收到。打开此页面，在当前设备上开启推送通知。',
+    },
   },
   accounting: { notices: accountingNotices },
   systemStatus,
+  meNotices,
   accountingReports: {
     columns: {
       referenceNo: '参考号',

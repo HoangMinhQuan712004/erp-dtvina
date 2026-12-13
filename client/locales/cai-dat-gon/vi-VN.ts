@@ -95,7 +95,7 @@ export const pageTabs = {
       },
     },
     usageNote:
-      'Runner đăng nhập gói thuê bao Claude hoặc ChatGPT không tính tiền theo token nên cột chi phí để "—". Chi phí chỉ hiện cho dịch vụ mô hình có nhập giá ở tab Giá.',
+      'Runner đăng nhập gói thuê bao Claude hoặc gói thuê bao của nhà cung cấp khác không tính tiền theo token nên cột chi phí để "—". Chi phí chỉ hiện cho dịch vụ mô hình có nhập giá ở tab Giá.',
   },
 };
 

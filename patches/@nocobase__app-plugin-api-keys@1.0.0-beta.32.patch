@@ -1,0 +1,33 @@
+diff --git a/dist/client/pages/system-key-create.js b/dist/client/pages/system-key-create.js
+index 8e34c0fc05bba8527e0ac16a6a2adfa0b6c81474..4fac6366d3e8ed4ad34db4809b8472fffb225a14 100644
+--- a/dist/client/pages/system-key-create.js
++++ b/dist/client/pages/system-key-create.js
+@@ -91,6 +91,19 @@ function CreateForm({ grantable, onCreated, onCancel, }) {
+             ...(user.email ? { description: user.email } : {}),
+         }));
+     }, [client]);
++    // erp2 patch (patches/@nocobase__app-plugin-api-keys*.patch): the owner chosen may not be among the first 10 people
++    // searchUsers lists, so read that person by id to show their name instead of the UUID.
++    const resolveUser = useCallback(async (id) => {
++        const answer = await client.request({
++            path: `users/${encodeURIComponent(id)}`,
++        });
++        const user = answer.data;
++        return {
++            id: user.id,
++            title: user.name,
++            ...(user.email ? { description: user.email } : {}),
++        };
++    }, [client]);
+     const submit = async () => {
+         setError(undefined);
+         if (!name.trim()) {
+@@ -124,7 +137,7 @@ function CreateForm({ grantable, onCreated, onCancel, }) {
+     return (_jsxs("form", { noValidate: true, className: 'relative grid min-w-0 gap-6 rounded-xl border bg-card p-4 text-card-foreground sm:p-6', onSubmit: (event) => {
+             event.preventDefault();
+             void submit();
+-        }, children: [_jsx(Row, { label: t('create.name'), htmlFor: 'system-key-name', children: _jsx(Input, { id: 'system-key-name', value: name, maxLength: 100, placeholder: t('system.create.namePlaceholder'), className: 'max-w-md', onChange: (event) => setName(event.target.value) }) }), _jsx(Row, { label: t('create.description'), htmlFor: 'system-key-description', children: _jsx(Textarea, { id: 'system-key-description', value: description, maxLength: 500, rows: 2, placeholder: t('system.create.descriptionPlaceholder'), className: 'max-w-md', onChange: (event) => setDescription(event.target.value) }) }), _jsx(Row, { label: t('system.create.owner'), children: _jsxs("div", { className: 'grid gap-1.5', children: [_jsx(KeyOptionPicker, { value: ownerId ?? '', onChange: setOwnerId, search: searchUsers, label: t('system.create.owner') }), _jsx("p", { className: 'text-xs text-muted-foreground', children: t('system.create.ownerHint') })] }) }), _jsx(Row, { label: t('create.expiry'), children: _jsxs("div", { className: 'grid gap-1.5', children: [_jsx("div", { role: 'radiogroup', "aria-label": t('create.expiry'), className: 'inline-flex w-fit flex-wrap overflow-hidden rounded-lg border', children: [...EXPIRY_DAYS, NEVER].map((choice) => {
++        }, children: [_jsx(Row, { label: t('create.name'), htmlFor: 'system-key-name', children: _jsx(Input, { id: 'system-key-name', value: name, maxLength: 100, placeholder: t('system.create.namePlaceholder'), className: 'max-w-md', onChange: (event) => setName(event.target.value) }) }), _jsx(Row, { label: t('create.description'), htmlFor: 'system-key-description', children: _jsx(Textarea, { id: 'system-key-description', value: description, maxLength: 500, rows: 2, placeholder: t('system.create.descriptionPlaceholder'), className: 'max-w-md', onChange: (event) => setDescription(event.target.value) }) }), _jsx(Row, { label: t('system.create.owner'), children: _jsxs("div", { className: 'grid gap-1.5', children: [_jsx(KeyOptionPicker, { value: ownerId ?? '', onChange: setOwnerId, search: searchUsers, resolve: resolveUser, label: t('system.create.owner') }), _jsx("p", { className: 'text-xs text-muted-foreground', children: t('system.create.ownerHint') })] }) }), _jsx(Row, { label: t('create.expiry'), children: _jsxs("div", { className: 'grid gap-1.5', children: [_jsx("div", { role: 'radiogroup', "aria-label": t('create.expiry'), className: 'inline-flex w-fit flex-wrap overflow-hidden rounded-lg border', children: [...EXPIRY_DAYS, NEVER].map((choice) => {
+                                 const checked = expiry === choice;
+                                 return (_jsx("button", { type: 'button', role: 'radio', "aria-checked": checked, onClick: () => setExpiry(choice), className: `border-l px-3 py-1.5 text-sm first:border-l-0 ${checked ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}`, children: choice === NEVER
+                                         ? t('create.never')

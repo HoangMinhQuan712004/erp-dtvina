@@ -224,6 +224,8 @@ export function TimeAxis({
             index > 0 && index < ticks.length - 1 && 'max-sm:hidden',
             // The last day sits at the right edge: its name is written to the left of its line.
             index === ticks.length - 1 && 'max-sm:-translate-x-full',
+            // A name closer to the right edge than its own width would be cut off: left out from the tablet up.
+            (tick.at - span.from) / (span.to - span.from) > 0.93 && 'sm:hidden',
           )}
           style={{
             left: `${((tick.at - span.from) / (span.to - span.from)) * 100}%`,

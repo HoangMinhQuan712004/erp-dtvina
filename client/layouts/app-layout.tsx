@@ -51,6 +51,7 @@ import {
 import { HeaderActions } from './components/header-actions.js';
 import { ModuleRail } from './components/module-rail.js';
 import { NavigationMenu } from './components/navigation-menu.js';
+import { PersonalSettingsMenu } from './components/personal-settings-menu.js';
 import { PersonalSettingsIdentity } from './components/personal-settings-identity.js';
 import {
   PhoneNavigation,
@@ -355,7 +356,7 @@ export function AppLayout({ routes }: AppLayoutProps): ReactElement {
                 menu: (
                   <>
                     <PersonalSettingsIdentity />
-                    <NavigationMenu
+                    <PersonalSettingsMenu
                       items={personalTier.items}
                       label={t('settings.personal.navigation')}
                       selectedKey={personalTier.selectedKey}

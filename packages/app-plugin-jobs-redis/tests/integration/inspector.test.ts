@@ -113,6 +113,7 @@ describe('jobs inspector against a real Redis', { timeout: 60_000 }, () => {
           every: 300,
           nextRunAt: expect.any(String),
           lastRun: expect.objectContaining({ outcome: 'completed' }),
+          history: [expect.objectContaining({ outcome: 'completed' })],
         }),
       ]);
     });
@@ -161,6 +162,44 @@ describe('jobs inspector against a real Redis', { timeout: 60_000 }, () => {
     await expect(inspector.getBackend('memory')).rejects.toMatchObject({
       reason: 'backend-not-found',
     });
+  });
+
+  it('discards a failed job for good and counts finished jobs per queue', async () => {
+    const namespace = newNamespace('discard');
+    namespaces.add(namespace);
+    class Boom extends Job<{ label: string }> {
+      static readonly jobName: string = 'boom';
+      async execute(): Promise<void> {
+        if (this.payload.label === 'bad') throw new Error('planned failure');
+      }
+    }
+    const service = redisService(namespace, {}, services);
+    const executor = service.getJobExecutor('erp2.discard');
+    executor.registerJob(Boom);
+    await executor.setup();
+    await executor.addJob(new Boom({ label: 'good' }));
+    const bad = await executor.addJob(new Boom({ label: 'bad' }));
+    const inspector = inspectorFor({
+      default: 'redis',
+      backends: { redis: { adapter: 'redis', connection, namespace } },
+    });
+    const queue = jobQueueName({ scope: 'erp2.discard' });
+    await until(async () => {
+      const status = await inspector.getBackend('redis');
+      expect(status.doneByQueue[queue]).toBe(1);
+      expect(status.queues.find((q) => q.name === queue)?.counts.failed).toBe(1);
+    });
+    await expect(
+      inspector.discardFailedJob('redis', queue, 'no-such-job'),
+    ).rejects.toMatchObject({ reason: 'job-not-found' });
+    await inspector.discardFailedJob('redis', queue, bad.jobId);
+    expect(
+      (await inspector.listFailedJobs('redis', queue, { offset: 0, limit: 20 }))
+        .total,
+    ).toBe(0);
+    await expect(
+      inspector.discardFailedJob('redis', queue, bad.jobId),
+    ).rejects.toMatchObject({ reason: 'job-not-found' });
   });
 
   it('reports an unreachable Redis instead of hanging', async () => {

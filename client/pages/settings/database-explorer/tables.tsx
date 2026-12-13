@@ -1,7 +1,7 @@
 import type { ConnectionSummary } from '@nocobase/app-plugin-database-explorer/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
-import { Eye, Layers, Search, Table2, X } from 'lucide-react';
+import { ArrowLeft, Eye, Layers, Search, Table2, X } from 'lucide-react';
 import {
   useEffect,
   useRef,
@@ -50,6 +50,8 @@ export interface TablesPanelProps {
   readonly onQuery: (value: string) => void;
   readonly onConnection: (name: string) => void;
   readonly tableLink: (name: string) => string;
+  /** The way back to the overview of the database, for the default connection. */
+  readonly overviewLink?: string;
 }
 
 /**
@@ -94,6 +96,7 @@ export function TablesPanel({
   onQuery,
   onConnection,
   tableLink,
+  overviewLink,
 }: TablesPanelProps): ReactElement {
   const { t } = useTranslation();
   const listRef = useRef<HTMLUListElement>(null);
@@ -133,6 +136,15 @@ export function TablesPanel({
       )}
     >
       <div className='flex shrink-0 flex-col gap-2 border-b p-4'>
+        {overviewLink ? (
+          <Link
+            to={overviewLink}
+            className='flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11 pointer-coarse:items-center'
+          >
+            <ArrowLeft aria-hidden className='size-4' />
+            {t('technical.database.backToOverview')}
+          </Link>
+        ) : null}
         <label htmlFor='database-connection' className='text-sm font-medium'>
           {t('databaseExplorer.connection')}
         </label>

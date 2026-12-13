@@ -61,7 +61,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     path: '/todos',
   },
   {
-    // The old address of the browser notifications: it forwards to `/me/push-devices`.
+    // The old address of the browser notifications: it forwards to `/me/notifications`.
     authz: 'skip',
     auth: 'required',
     breadcrumb: { title: 'pushDevices.title' },

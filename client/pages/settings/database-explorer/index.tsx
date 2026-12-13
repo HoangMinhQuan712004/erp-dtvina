@@ -15,6 +15,7 @@ import { EXPLORER_TONE } from './tone.js';
 import { FieldsPanel } from './fields.js';
 import { PARAM, readTables, type TableListing } from './model.js';
 import { describeFailure, useRead } from './read.js';
+import { DatabaseOverview } from './overview.js';
 import { TablesPanel } from './tables.js';
 
 /** Below this width the page shows one level at a time: tables, then a table's fields. */
@@ -150,6 +151,28 @@ function Explorer({
     )?.focus();
   }, [table]);
 
+  // The overview (sizes and the biggest tables) is the first view of the default connection; a table, a search or "all
+  // tables" opens the explorer, and its tables panel has the way back.
+  const query = params.get(PARAM.tableSearch) ?? '';
+  const overview =
+    summary?.isDefault === true &&
+    !table &&
+    !query.trim() &&
+    !params.has(PARAM.browse);
+  if (overview)
+    return (
+      <DatabaseOverview
+        tables={tables.status === 'ready' ? tables.data : undefined}
+        tableLink={(name) =>
+          link({ [PARAM.table]: name, [PARAM.fieldSearch]: null })
+        }
+        onSearch={(value) =>
+          setParams(link({ [PARAM.tableSearch]: value }), { replace: false })
+        }
+        browseLink={link({ [PARAM.browse]: '1' })}
+      />
+    );
+
   return (
     <div className='grid min-w-0 rounded-lg border bg-card lg:overflow-hidden lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)] lg:grid-cols-[minmax(15rem,19rem)_minmax(0,1fr)]'>
       <TablesPanel
@@ -160,9 +183,19 @@ function Explorer({
         tables={tables}
         progress={progress?.key === connection ? progress.count : 0}
         selected={table}
-        query={params.get(PARAM.tableSearch) ?? ''}
+        query={query}
         onQuery={(value) =>
           setParams(link({ [PARAM.tableSearch]: value }), { replace: true })
+        }
+        overviewLink={
+          summary?.isDefault
+            ? link({
+                [PARAM.browse]: null,
+                [PARAM.table]: null,
+                [PARAM.tableSearch]: null,
+                [PARAM.fieldSearch]: null,
+              })
+            : undefined
         }
         onConnection={(name) =>
           setParams(new URLSearchParams({ [PARAM.connection]: name }))

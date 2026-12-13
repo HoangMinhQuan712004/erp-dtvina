@@ -65,7 +65,9 @@ import {
   conditionEditor,
   quyTrinh5,
   quyTrinh6,
+  quyTrinh7,
 } from './quy-trinh-duyet/vi-VN.js';
+import { usersRedo } from './nguoi-dung/vi-VN.js';
 import {
   numberingRedo,
   numberingV2,
@@ -73,6 +75,7 @@ import {
 } from './lam-lai-5-module/vi-VN.js';
 import notificationSettings from './notification-settings/vi-VN.js';
 import systemStatus from './system-status/vi-VN.js';
+import settingsAttention, { companyPage } from './settings-attention/vi-VN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/vi-VN.js';
 import inboxViVN from '../extensions/nocobase-inbox/locales/vi-VN.js';
 import type { AppResource } from './en-US.js';
@@ -89,6 +92,57 @@ const viVN: AppResource = {
   ...fileUi,
   // The inbox UI's own copy: the template no longer spreads it from its system copy.
   ...inboxViVN,
+  // Trang đăng nhập (chủ duyệt 12-12, brief: storage/ui-workflow/vong-3/dang-nhap/brief-dung-v3.md).
+  loginPage: {
+    brand: 'Superb ERP',
+    firstTitle: 'Đăng nhập',
+    firstDescription: 'Dùng tên đăng nhập hoặc email công ty.',
+    returningHello: 'Mừng bạn quay lại',
+    notYou: 'Không phải bạn?',
+    otherAccount: 'Tài khoản khác',
+    capsLock: 'Khoá chữ hoa đang bật',
+    submit: 'Đăng nhập',
+    submitReturning: 'Vào làm việc',
+    submitting: 'Đang vào',
+    or: 'hoặc',
+    google: 'Đăng nhập bằng Google',
+    forgotUsername: 'Quên tên đăng nhập? Hỏi quản trị công ty bạn.',
+    identifierHint: 'ví dụ thong.le hoặc thong@congty.vn',
+    passwordHint: 'Mật khẩu của bạn',
+    language: 'Ngôn ngữ',
+    blockedTitle: 'Thử quá nhiều lần',
+    blockedWait:
+      'Mạng của bạn đã thử đăng nhập quá nhiều lần. Hãy thử lại sau {{time}}.',
+    blockedNoTime:
+      'Mạng của bạn đã thử đăng nhập quá nhiều lần. Hãy chờ vài phút rồi thử lại.',
+    blockedLeft: 'còn lại',
+    retry: 'Thử lại',
+    enteringTitle: 'Chào {{name}}',
+    enteringTitleAnonymous: 'Đã đăng nhập',
+    enteringSub: 'Đang mở bàn làm việc của bạn',
+    enteringLabel: 'Đăng nhập thành công',
+    artLabel: 'Ứng dụng làm được gì',
+    dotsLabel: 'Chọn hình',
+    dotLabel: 'Xem: {{tag}}',
+    slideOf: '{{n}} trên {{total}}',
+    slides: {
+      approve: {
+        tag: 'Duyệt chứng từ',
+        title: 'Mọi thứ chờ bạn duyệt nằm ở Hộp thư',
+        body: 'Đề nghị thanh toán, phiếu chi, hoá đơn: mở ra xem, duyệt một lần cho nhiều phiếu.',
+      },
+      finance: {
+        tag: 'Kế toán',
+        title: 'Sổ sách theo đúng chế độ kế toán',
+        body: 'Hệ thống tài khoản, sổ và báo cáo theo Thông tư 99 hoặc 133, tuỳ công ty bạn chọn.',
+      },
+      logistics: {
+        tag: 'Kho và bán hàng',
+        title: 'Kho và bán hàng dùng chung danh mục',
+        body: 'Hàng hoá, khách hàng, kho bãi khai một lần, đơn bán và phiếu kho cùng dùng.',
+      },
+    },
+  },
   navigation: {
     ...systemViVN.navigation,
     moduleHome: 'Trang chủ',
@@ -457,6 +511,7 @@ const viVN: AppResource = {
         sessionRevoke: 'Thu hồi một phiên',
         sessionsRevoke: 'Thu hồi các phiên',
         otherSessionsRevoke: 'Thu hồi các phiên khác',
+        deviceNotMine: 'Báo máy lạ không phải mình',
       },
       access: {
         denied: 'Bị từ chối quyền',
@@ -516,6 +571,8 @@ const viVN: AppResource = {
         lookup: 'Tìm người dùng',
         resend: 'Gửi lại lời mời',
         resetPassword: 'Đặt lại mật khẩu',
+        unlock: 'Mở khoá tài khoản bị chặn',
+        sendResetLink: 'Gửi liên kết đặt mật khẩu',
         revokeSessions: 'Thu hồi phiên đăng nhập',
       },
       asset: { restore: 'Khôi phục tài sản', scrap: 'Loại bỏ tài sản' },
@@ -524,6 +581,7 @@ const viVN: AppResource = {
         create: 'Tạo API key',
         update: 'Sửa API key',
         delete: 'Thu hồi API key',
+        permissionAdd: 'Thêm quyền cho API key',
       },
       authorization: {
         '*': 'Thao tác phân quyền khác',
@@ -562,6 +620,7 @@ const viVN: AppResource = {
         escalate: 'Chuyển cấp trên khi quá hạn',
         overdue: 'Quá hạn duyệt',
         delegate: 'Chuyển việc cho người được uỷ quyền',
+        lockTransfer: 'Chuyển việc duyệt khi khoá tài khoản',
       },
       work: {
         create: 'Sinh việc',
@@ -917,6 +976,8 @@ const viVN: AppResource = {
   conditionEditor,
   quyTrinh5,
   quyTrinh6,
+  quyTrinh7,
+  usersRedo,
   numberingRedo,
   numberingV2,
   printRedo,
@@ -2575,6 +2636,8 @@ const viVN: AppResource = {
   notificationSettings,
   // Cài đặt hệ thống › Tình trạng hệ thống (docs/design/cai-dat-gon.md, mục 5).
   systemStatus,
+  settingsAttention,
+  companyPage,
   org: {
     title: 'Tổ chức',
     description: 'Cây đơn vị, trưởng, phó và thành viên của từng đơn vị',
@@ -2780,6 +2843,34 @@ const viVN: AppResource = {
       pickTitle: 'Chuyển {{name}} tới',
     },
     archive: {
+      rows: {
+        theseUnits: 'các đơn vị này',
+        none: 'Không ai và không bước nào bị ảnh hưởng.',
+        units_one: '{{count}} đơn vị bên dưới cũng hết hiệu lực.',
+        units_other: '{{count}} đơn vị bên dưới cũng hết hiệu lực.',
+        people_one: '{{count}} người không còn thuộc {{unit}}.',
+        people_other: '{{count}} người không còn thuộc {{unit}}.',
+        noUnit_one:
+          '{{count}} người không có đơn vị khác sẽ vào “Người chưa có đơn vị”.',
+        noUnit_other:
+          '{{count}} người không có đơn vị khác sẽ vào “Người chưa có đơn vị”.',
+        role_one:
+          '{{role}}: {{count}} người mất vai trò vì chỉ nhận qua đơn vị này.',
+        role_other:
+          '{{role}}: {{count}} người mất vai trò vì chỉ nhận qua đơn vị này.',
+        rolesMore_one: 'Và {{count}} vai trò khác cũng có người mất.',
+        rolesMore_other: 'Và {{count}} vai trò khác cũng có người mất.',
+        steps_one: '{{count}} bước gửi việc tới đây sẽ không còn ai nhận.',
+        steps_other: '{{count}} bước gửi việc tới đây sẽ không còn ai nhận.',
+        stepsNamed_one:
+          '{{count}} bước gửi việc tới đây sẽ không còn ai nhận: {{names}}.',
+        stepsNamed_other:
+          '{{count}} bước gửi việc tới đây sẽ không còn ai nhận: {{names}}.',
+        stepsNamedMore_one:
+          '{{count}} bước gửi việc tới đây sẽ không còn ai nhận: {{names}} và {{more}} bước khác.',
+        stepsNamedMore_other:
+          '{{count}} bước gửi việc tới đây sẽ không còn ai nhận: {{names}} và {{more}} bước khác.',
+      },
       impact:
         '{{units}} đơn vị bên dưới sẽ hết hiệu lực, {{people}} người mất vai trò nhận qua nhánh này.',
       impactSteps_one:
@@ -2942,6 +3033,8 @@ const viVN: AppResource = {
         'Đơn vị này đã được dùng nên chỉ lưu trữ được, không xoá được.',
       TRANSFER_TARGET_INVALID:
         'Không chuyển được tới đơn vị đã chọn: đơn vị không còn, đã lưu trữ hoặc chính là đơn vị này.',
+      TRANSFER_SEAT_INVALID:
+        'Một đơn vị chỉ có một trưởng: chọn một người để làm trưởng.',
     },
     permissions: {
       section: 'Tổ chức',
@@ -3065,10 +3158,32 @@ const viVN: AppResource = {
       primariesSet_other: '{{unit}} là đơn vị chính của {{count}} người',
     },
     transfer: {
+      leave: 'Rời {{unit}}',
+      leaveHint: 'Bỏ chọn thì họ ở cả hai đơn vị (kiêm nhiệm).',
+      titleLabel: 'Chức danh ở đơn vị mới',
+      titlePlaceholder: 'Giữ chức danh đang có',
+      primary: 'Đặt làm đơn vị chính',
+      seatNeedsLeave: 'Chỉ chọn được vị trí khi họ rời {{unit}}.',
+      detailKeep: ', giữ chức danh',
+      detailTitle: ', chức danh “{{title}}”',
+      detailSeat: ', làm {{position}}',
+      detailPrimary: ', đặt làm đơn vị chính',
+      summary:
+        '{{names}} chuyển từ {{from}} sang {{to}}{{detail}}. Bấm Hoàn tác trên thông báo để đưa về.',
+      summaryAlso:
+        '{{names}} vào thêm {{to}} và vẫn ở {{from}} (kiêm nhiệm). Bấm Hoàn tác trên thông báo để bỏ.',
+      namesTwo: '{{a}} và {{b}}',
+      namesMore_one: '{{a}}, {{b}} và {{count}} người khác',
+      namesMore_other: '{{a}}, {{b}} và {{count}} người khác',
+      confirmAlso: 'Thêm vào đơn vị',
+      also_one: 'Đã thêm {{count}} người vào {{unit}}',
+      also_other: 'Đã thêm {{count}} người vào {{unit}}',
+      alsoOne: 'Đã thêm {{name}} vào {{unit}}',
       action: 'Chuyển sang đơn vị khác',
       title_one: 'Chuyển {{count}} người sang đơn vị khác',
       title_other: 'Chuyển {{count}} người sang đơn vị khác',
       titleOne: 'Chuyển {{name}} sang đơn vị khác',
+      dialogTitle: 'Xếp vào đơn vị',
       description:
         'Họ rời {{unit}} và vào đơn vị bạn chọn, giữ nguyên chức danh. Ai lấy {{unit}} làm đơn vị chính thì đơn vị mới thành đơn vị chính. Vị trí trưởng, phó và điều phối không đi theo.',
       target: 'Đơn vị mới',
@@ -3138,9 +3253,13 @@ const viVN: AppResource = {
       description: 'Tài khoản đang hoạt động chưa thuộc đơn vị nào.',
       search: 'Tìm theo tên hoặc tên đăng nhập',
       username: 'Tên đăng nhập',
+      roles: 'Vai trò',
+      createdAt: 'Tạo lúc',
+      noRole: 'Chưa có vai trò',
       empty: 'Ai cũng đã có đơn vị.',
       noMatch: 'Không có ai khớp.',
       addTo: 'Thêm vào đơn vị',
+      addOne: 'Thêm {{name}} vào đơn vị',
       addTitle_one: 'Thêm {{count}} người vào đơn vị',
       addTitle_other: 'Thêm {{count}} người vào đơn vị',
       addDescription:
@@ -3893,6 +4012,7 @@ const viVN: AppResource = {
         registrationDetails: 'Thông tin đăng ký',
         companyDescription: 'Mô tả công ty',
         companyLogo: 'Biểu trưng công ty',
+        brandColor: 'Màu thương hiệu',
         reportingCurrency: 'Tiền tệ báo cáo',
         defaultCurrency: 'Tiền tệ hạch toán',
         costCenter: 'Trung tâm chi phí mặc định',
@@ -4788,6 +4908,12 @@ const viVN: AppResource = {
         failedCount_one: '{{count}} lỗi',
         failedCount_other: '{{count}} lỗi',
         noNumber: 'Chưa có số',
+        column: {
+          number: 'Số chứng từ',
+          status: 'Trạng thái',
+          failed: 'Việc kéo theo',
+          since: 'Từ lúc',
+        },
         since: 'Từ {{when}}',
         more: 'Xem thêm',
       },
@@ -5101,6 +5227,8 @@ const viVN: AppResource = {
       create: 'Uỷ quyền',
       saved: 'Đã đặt uỷ quyền.',
       cancel: 'Huỷ uỷ quyền',
+      stateColumn: 'Trạng thái',
+      rowActions: 'Thao tác với uỷ quyền cho {{name}}',
       cancelled: 'Đã huỷ uỷ quyền.',
       failed: 'Không tải hoặc lưu được uỷ quyền.',
       emptyTitle: 'Chưa có uỷ quyền',
@@ -5802,6 +5930,13 @@ const viVN: AppResource = {
       openWithCount_other: 'Lời mời, {{count}} chưa đóng',
       description:
         'Lời mời có hạn 7 ngày. Lời mời đã nhận hoặc đã thu hồi được giữ ở đây 90 ngày.',
+      views: {
+        label: 'Trạng thái lời mời',
+        open: 'Còn mở',
+        accepted: 'Đã nhận',
+        revoked: 'Đã thu hồi',
+        all: 'Tất cả',
+      },
       status: {
         pending: 'Đang chờ',
         expired: 'Hết hạn',
@@ -6952,8 +7087,8 @@ const viVN: AppResource = {
     // Presets of the queue table (docs/design/table.md, "Lọc sẵn"), once the "Failed" figure tile.
     kinds: { jobs: 'Việc', schedule: 'Lịch' },
     queues: {
-      title: 'Queue',
-      name: 'Queue',
+      title: 'Hàng đợi',
+      name: 'Hàng đợi',
       waiting: 'Đang chờ',
       active: 'Đang chạy',
       delayed: 'Hẹn giờ',

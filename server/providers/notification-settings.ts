@@ -35,6 +35,15 @@ import { mentionScenario } from '../record-page/notify.js';
 import { systemStatusScenarios } from '../system-status/notify.js';
 import { todoScenarios } from '../todo/notify.js';
 import { appText } from './audit.js';
+import { noticeOutboxToken } from '../approval/outbox.js';
+import {
+  PushReminderService,
+  pushReminderKind,
+  pushReminderScenario,
+  pushReminderToken,
+  type PushReminderNotice,
+} from '../notification-settings/push-reminder.js';
+import { userDirectoryToken } from '../users/directory.js';
 
 const INVITATION = 'users.invitation';
 
@@ -49,6 +58,7 @@ export default class NotificationSettingsProvider extends ServiceProvider<Applic
   private readonly releases: (() => void)[] = [];
 
   override register(): void {
+    this.registerPushReminder();
     const container = this.app.container;
     const config = this.app.config;
     const optional = <T>(token: ServiceToken<T>): T | undefined =>
@@ -82,8 +92,49 @@ export default class NotificationSettingsProvider extends ServiceProvider<Applic
         notifications: () => optional(notificationServiceToken),
         webPush: () => optional(webPushServiceToken),
         users: () => optional(userAdministrationServiceToken),
+        directory: async () =>
+          (await optional(userDirectoryToken)?.people())?.map((person) => ({
+            id: person.id,
+            email: person.email,
+            disabled: person.disabled,
+          })) ?? [],
         audit: () => optional(auditServiceToken),
         templates: () => optional(notificationTemplateRegistryToken),
+        ...(logger
+          ? {
+              logger: {
+                warn: (bindings: object, message: string) =>
+                  logger.warn(bindings, message),
+              },
+            }
+          : {}),
+      });
+    });
+  }
+
+  /** The reminder to turn on push (`notification-settings/push-reminder.ts`): sent with `notify()` by the outbox. */
+  private registerPushReminder(): void {
+    const container = this.app.container;
+    const optional = <T>(token: ServiceToken<T>): T | undefined =>
+      container.has(token) ? container.resolve(token) : undefined;
+    container.singleton(pushReminderToken, () => {
+      const logger = optional(loggingToken)?.getLogger('notification-settings');
+      return new PushReminderService({
+        database: container.resolve(databaseManagerToken),
+        people: async () =>
+          (await optional(userDirectoryToken)?.people())?.map((person) => ({
+            id: person.id,
+            disabled: person.disabled,
+          })) ?? [],
+        webPush: () => optional(webPushServiceToken),
+        notifications: () => optional(notificationServiceToken),
+        outbox: () => optional(noticeOutboxToken),
+        audit: () => optional(auditServiceToken),
+        i18n: () => optional(i18nToken),
+        locale:
+          this.app.config.get<{ defaultLocale?: string }>('i18n')
+            ?.defaultLocale ?? 'en-US',
+        appName: this.app.appName,
         ...(logger
           ? {
               logger: {
@@ -99,6 +150,20 @@ export default class NotificationSettingsProvider extends ServiceProvider<Applic
   override async boot(): Promise<void> {
     const container = this.app.container;
     const settings = container.resolve(notificationSettingsToken);
+    const optional = <T>(token: ServiceToken<T>): T | undefined =>
+      container.has(token) ? container.resolve(token) : undefined;
+    const reminder = container.resolve(pushReminderToken);
+    this.releases.push(settings.register(pushReminderScenario()));
+    const outbox = optional(noticeOutboxToken);
+    if (outbox)
+      this.releases.push(
+        outbox.register('pushReminder', (notices) =>
+          reminder.deliver(notices as unknown as readonly PushReminderNotice[]),
+        ),
+      );
+    const registry = optional(notificationTemplateRegistryToken);
+    if (registry)
+      this.releases.push(registry.register(pushReminderKind(reminder)));
     for (const spec of [
       ...approvalScenarios(),
       ...workScenarios(),

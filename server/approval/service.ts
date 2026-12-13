@@ -180,6 +180,34 @@ interface RunRow {
 }
 
 /** What Gửi duyệt was planned to open, carried from `prepareSubmit` to `openRun`. */
+/** The read-only answer of `previewApprovers`: who would approve at each level, delegations in force shown. */
+export interface ApproverPreview {
+  readonly flow: {
+    readonly id: string;
+    readonly title: string;
+    /** The key of the lane taken, when the lanes came from a draft. */
+    readonly key?: string;
+  } | null;
+  readonly submitter?: { readonly id: string; readonly name: string | null };
+  readonly levels: readonly {
+    readonly index: number;
+    readonly title: string;
+    readonly status: 'waiting' | 'skipped' | 'error';
+    readonly reason?: 'condition' | 'empty';
+    readonly groups: readonly {
+      readonly mode: string;
+      readonly members: readonly {
+        readonly id: string;
+        readonly name: string | null;
+        readonly delegate?: {
+          readonly id: string;
+          readonly name: string | null;
+        };
+      }[];
+    }[];
+  }[];
+}
+
 export interface ApprovalPlan extends SubmitPlan {
   readonly approval: {
     readonly type: string;
@@ -412,6 +440,51 @@ export class ApprovalService implements ApprovalGate {
         levels: [],
       };
       return { ...flow, definition, levelCount: definition.levels.length };
+    });
+  }
+
+  /**
+   * The active flows of several types with their current definitions, in two statements however many types there
+   * are (the suggestions and role hints of Quy trình duyệt read the flows of a whole subsystem).
+   */
+  async activeDefinitions(typeKeys: readonly string[]): Promise<
+    readonly {
+      readonly type: string;
+      readonly flowId: string;
+      readonly title: string;
+      readonly isDefault: boolean;
+      readonly definition: FlowDefinition;
+    }[]
+  > {
+    if (!typeKeys.length) return [];
+    const connection = this.database.connection();
+    const rows = await connection.query
+      .selectFrom(APPROVAL_TABLES.flows)
+      .selectAll()
+      .where('type', 'in', [...typeKeys])
+      .where('active', '=', true)
+      .orderBy('sort')
+      .orderBy('id')
+      .limit(2000)
+      .execute<Record<string, unknown>>();
+    const flows = rows.map(flowOf);
+    const versions = await this.versionsById(
+      connection,
+      flows.map((flow) => flow.versionId),
+    );
+    return flows.flatMap((flow) => {
+      const version = versions.get(flow.versionId);
+      return version
+        ? [
+            {
+              type: flow.type,
+              flowId: flow.id,
+              title: flow.title,
+              isDefault: flow.isDefault,
+              definition: version.definition,
+            },
+          ]
+        : [];
     });
   }
 
@@ -1147,6 +1220,190 @@ export class ApprovalService implements ApprovalGate {
         flow: chosen.flow,
         levels,
       },
+    };
+  }
+
+  /**
+   * "Với chứng từ mẫu này, ai sẽ duyệt?" (docs/design/vong-3-quy-trinh-danh-so.md): the plan `prepareSubmit` would
+   * make for `record` sent by `submitterId`, read-only: nothing is written, nobody is told, a level nobody can take
+   * is reported (`status: 'error'`) rather than thrown. `flowId` pins the flow instead of letting the conditions
+   * choose; `definition` stands in for that flow's saved levels (the step being edited in a drawer). Delegations in
+   * force now are shown as `delegate`, the person the task would go to.
+   */
+  async previewApprovers(input: {
+    readonly type: string;
+    readonly record: Readonly<Record<string, unknown>>;
+    readonly submitterId: string;
+    readonly flowId?: string;
+    readonly definition?: FlowDefinition;
+    /** The lanes being designed, in the order they are tried, in place of the saved flows (the default last). */
+    readonly draft?: readonly {
+      readonly key: string;
+      readonly id: string | null;
+      readonly title: string;
+      readonly isDefault: boolean;
+      readonly definition: FlowDefinition;
+    }[];
+  }): Promise<ApproverPreview> {
+    const type = this.documentType(input.type);
+    const connection = this.database.connection();
+    const flows = input.draft
+      ? []
+      : (await this.flowRows(connection, type.key)).filter(
+          (flow) => flow.active,
+        );
+    const snapshot = await this.deps.organization().snapshot();
+    const versions = await this.versionsById(
+      connection,
+      flows.map((flow) => flow.versionId),
+    );
+    let chosen:
+      | {
+          flow: {
+            readonly id: string;
+            readonly title: string;
+            readonly key?: string;
+          };
+          definition: FlowDefinition;
+        }
+      | undefined;
+    for (const lane of input.draft ?? []) {
+      if (
+        lane.isDefault ||
+        conditionsHold(lane.definition.conditions, input.record, snapshot)
+      ) {
+        chosen = {
+          flow: { id: lane.id ?? lane.key, title: lane.title, key: lane.key },
+          definition: lane.definition,
+        };
+        break;
+      }
+    }
+    for (const flow of flows) {
+      if (input.flowId ? flow.id !== input.flowId : false) continue;
+      const version = versions.get(flow.versionId);
+      if (!version) continue;
+      if (
+        input.flowId ||
+        flow.isDefault ||
+        conditionsHold(version.definition.conditions, input.record, snapshot)
+      ) {
+        chosen = {
+          flow,
+          definition: input.definition ?? version.definition,
+        };
+        break;
+      }
+    }
+    if (!chosen) return { flow: null, levels: [] };
+    const holders = new Map<string, Promise<ReadonlySet<string>>>();
+    const context = {
+      snapshot,
+      record: input.record,
+      submitterId: input.submitterId,
+      holders: (role: string) => {
+        let found = holders.get(role);
+        if (!found) {
+          found = roleHolders(this.deps.authz(), snapshot, role);
+          holders.set(role, found);
+        }
+        return found;
+      },
+    };
+    const definitions = chosen.definition.levels;
+    const candidates: string[] = [];
+    for (const level of definitions)
+      if (conditionsHold(level.conditions, input.record, snapshot))
+        for (const group of level.groups)
+          candidates.push(...(await candidatesOf(group, context)));
+    const eligible = await this.eligibility(candidates);
+    const resolved: {
+      index: number;
+      title: string;
+      status: 'waiting' | 'skipped' | 'error';
+      reason?: 'condition' | 'empty';
+      groups: { mode: string; members: string[] }[];
+    }[] = [];
+    for (const [index, definition] of definitions.entries()) {
+      if (!conditionsHold(definition.conditions, input.record, snapshot)) {
+        resolved.push({
+          index,
+          title: definition.title,
+          status: 'skipped',
+          reason: 'condition',
+          groups: [],
+        });
+        continue;
+      }
+      const groups: { mode: string; members: string[] }[] = [];
+      let broken = false;
+      for (const group of definition.groups) {
+        const members = await groupMembers(group, context, eligible);
+        if (!members.length && group.whenEmpty === 'error') broken = true;
+        groups.push({ mode: group.mode, members });
+      }
+      const empty = groups.every((group) => group.members.length === 0);
+      resolved.push({
+        index,
+        title: definition.title,
+        status:
+          broken || (empty && definition.whenEmpty === 'error')
+            ? 'error'
+            : empty
+              ? 'skipped'
+              : 'waiting',
+        ...(empty && !broken ? { reason: 'empty' as const } : {}),
+        groups,
+      });
+    }
+    // Delegations in force now, one query for every named person (never one per person).
+    const people = [
+      ...new Set(resolved.flatMap((l) => l.groups.flatMap((g) => g.members))),
+    ];
+    const delegates = new Map<string, string>();
+    if (people.length) {
+      const now = new Date();
+      const rows = await connection.query
+        .selectFrom(APPROVAL_TABLES.delegations)
+        .select(['fromUserId', 'toUserId', 'types'])
+        .where('fromUserId', 'in', people)
+        .where('cancelledAt', 'is', null)
+        .where('startsAt', '<=', now)
+        .where('endsAt', '>', now)
+        .orderBy('createdAt')
+        .execute<Record<string, unknown>>();
+      for (const row of rows) {
+        const types = json(row.types);
+        if (Array.isArray(types) && !types.includes(type.key)) continue;
+        if (String(row.toUserId) === input.submitterId) continue;
+        delegates.set(String(row.fromUserId), String(row.toUserId));
+      }
+    }
+    const names = await this.names([
+      ...people,
+      ...delegates.values(),
+      input.submitterId,
+    ]);
+    const person = (id: string) => ({ id, name: names.get(id) ?? null });
+    return {
+      flow: {
+        id: chosen.flow.id,
+        title: chosen.flow.title,
+        ...(chosen.flow.key ? { key: chosen.flow.key } : {}),
+      },
+      submitter: person(input.submitterId),
+      levels: resolved.map((level) => ({
+        ...level,
+        groups: level.groups.map((group) => ({
+          mode: group.mode,
+          members: group.members.map((id) => ({
+            ...person(id),
+            ...(delegates.has(id)
+              ? { delegate: person(delegates.get(id)!) }
+              : {}),
+          })),
+        })),
+      })),
     };
   }
 
@@ -2693,6 +2950,99 @@ export class ApprovalService implements ApprovalGate {
     return created;
   }
 
+  /**
+   * What a delegation would do, read-only ("Kết quả" of the drawer): the tasks pending for the person that would move
+   * when `moveExisting` is on (the first five and how many in all), and whether it overlaps another delegation of the
+   * same person. Nothing is written.
+   */
+  async previewDelegation(input: {
+    readonly fromUserId: string;
+    readonly toUserId: string;
+    readonly startsAt: Date;
+    readonly endsAt: Date;
+    readonly types?: readonly string[] | null;
+  }): Promise<{
+    readonly overlap: boolean;
+    readonly moving: {
+      readonly total: number;
+      readonly items: readonly {
+        readonly type: string;
+        readonly recordId: string;
+        readonly number: string | null;
+      }[];
+    };
+  }> {
+    if (input.fromUserId === input.toUserId)
+      throw new ApprovalError(
+        'DELEGATION_INVALID',
+        'Delegate to someone else.',
+        'toUserId',
+      );
+    if (
+      Number.isNaN(input.startsAt.getTime()) ||
+      Number.isNaN(input.endsAt.getTime()) ||
+      input.endsAt <= input.startsAt
+    )
+      throw new ApprovalError(
+        'DELEGATION_INVALID',
+        'It ends after it starts.',
+        'endsAt',
+      );
+    for (const key of input.types ?? []) this.documentType(key);
+    const connection = this.database.connection();
+    const overlap = await connection.query
+      .selectFrom(APPROVAL_TABLES.delegations)
+      .select(['id'])
+      .where('fromUserId', '=', input.fromUserId)
+      .where('cancelledAt', 'is', null)
+      .where('startsAt', '<', input.endsAt)
+      .where('endsAt', '>', input.startsAt)
+      .limit(1)
+      .executeTakeFirst();
+    const pending = () => {
+      let query = connection.query
+        .selectFrom(APPROVAL_TABLES.tasks)
+        .where('assigneeId', '=', input.fromUserId)
+        .where('status', '=', 'pending')
+        .where('kind', 'in', [...MEMBER_KINDS]);
+      if (input.types?.length)
+        query = query.where('type', 'in', [...input.types]);
+      return query;
+    };
+    const counted = await pending()
+      .select((eb) => [eb.fn.countAll().as('count')])
+      .executeTakeFirst<{ count: number | string }>();
+    const rows = await pending()
+      .select(['runId', 'type', 'recordId'])
+      .orderBy('createdAt')
+      .limit(5)
+      .execute<{ runId: string; type: string; recordId: string }>();
+    const numbers = new Map<string, string | null>();
+    if (rows.length) {
+      const runs = await connection.query
+        .selectFrom(APPROVAL_TABLES.runs)
+        .select(['id', 'number'])
+        .where(
+          'id',
+          'in',
+          rows.map((row) => row.runId),
+        )
+        .execute<{ id: string; number: string | null }>();
+      for (const run of runs) numbers.set(run.id, run.number);
+    }
+    return {
+      overlap: Boolean(overlap),
+      moving: {
+        total: Number(counted?.count ?? 0),
+        items: rows.map((row) => ({
+          type: row.type,
+          recordId: row.recordId,
+          number: numbers.get(row.runId) ?? null,
+        })),
+      },
+    };
+  }
+
   async delegation(id: string): Promise<Record<string, unknown> | undefined> {
     return await this.database
       .connection()
@@ -2818,6 +3168,101 @@ export class ApprovalService implements ApprovalGate {
       }
     }
     if (!outbox) await this.deliver([notice]);
+  }
+
+  /**
+   * Locking an account (build brief, "Đã chốt sau đợt 1"): the pending tasks of `userId` move at once, each to the place
+   * `destinationOf` names for its document type (the delegate first, else the head of their unit; the rule is
+   * `lockPlan` in `settings-figures/figures.ts`, which the dialog's preview reads too). A task nobody takes stays where
+   * it is, and so does one whose new holder sent the document. Each move is one trail row on the document,
+   * `approval.lockTransfer`, with the account, who it went to and by which rule. One document's refusal does not stop
+   * the others. Read in pages by id, so a task that stays is not read again.
+   */
+  async transferForLock(input: {
+    readonly userId: string;
+    readonly actorId?: string;
+    readonly destinationOf: (type: string) => {
+      readonly kind: 'delegate' | 'head' | 'none';
+      readonly userId: string | null;
+    };
+  }): Promise<{
+    readonly moved: number;
+    readonly kept: number;
+    readonly byDestination: readonly {
+      readonly userId: string;
+      readonly kind: 'delegate' | 'head';
+      readonly count: number;
+    }[];
+  }> {
+    const connection = this.database.connection();
+    const tally = new Map<
+      string,
+      { userId: string; kind: 'delegate' | 'head'; count: number }
+    >();
+    let moved = 0;
+    let kept = 0;
+    let after = '';
+    for (;;) {
+      const page = (
+        await connection.query
+          .selectFrom(APPROVAL_TABLES.tasks)
+          .selectAll()
+          .where('assigneeId', '=', input.userId)
+          .where('status', '=', 'pending')
+          .where('kind', 'in', [...MEMBER_KINDS])
+          .where('id', '>', after)
+          .orderBy('id')
+          .limit(SWEEP_BATCH)
+          .execute<Record<string, unknown>>()
+      ).map(taskOf);
+      if (!page.length) break;
+      after = page[page.length - 1].id;
+      for (const head of page) {
+        const destination = input.destinationOf(head.type);
+        const target = destination.userId;
+        if (destination.kind === 'none' || !target) {
+          kept += 1;
+          continue;
+        }
+        const kind = destination.kind;
+        const done = await this.withRun(head, async (work) => {
+          if (work.run.submitterId === target) return false;
+          const { task, level } = await this.liveTask(work, head.id).catch(
+            () => ({ task: undefined, level: undefined }),
+          );
+          if (!task || !level || task.assigneeId !== input.userId) return false;
+          await this.moveTask(
+            work,
+            level,
+            task,
+            target,
+            kind === 'delegate' ? 'transfer' : 'escalate',
+            null,
+            input.actorId ? { userId: input.actorId } : {},
+            kind === 'delegate' ? input.userId : undefined,
+          );
+          await this.recordAction(
+            work,
+            'approval.lockTransfer',
+            task,
+            input.actorId ? { userId: input.actorId } : {},
+            { from: input.userId, to: target, rule: kind },
+          );
+          await this.progress(work);
+          return true;
+        }).catch(() => false);
+        if (!done) {
+          kept += 1;
+          continue;
+        }
+        moved += 1;
+        const key = `${kind}:${target}`;
+        const found = tally.get(key) ?? { userId: target, kind, count: 0 };
+        found.count += 1;
+        tally.set(key, found);
+      }
+    }
+    return { moved, kept, byDestination: [...tally.values()] };
   }
 
   // ---------------------------------------------------------------------------------------------------------------

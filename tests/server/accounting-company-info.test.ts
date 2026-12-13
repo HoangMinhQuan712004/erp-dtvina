@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { databaseManagerToken } from '@nocobase/db';
 import { expect } from 'vitest';
 
 import { call, send, test, world } from './accounting-b13-world.js';
@@ -67,7 +68,11 @@ test('the company keeps its country, contact, registration, description and logo
     { country: 'Viet' },
     { companyLogo: 'http://example.test/x.png' },
   ]) {
-    const refused = await call(w.admin, '/accounting/company', send(bad, 'PUT'));
+    const refused = await call(
+      w.admin,
+      '/accounting/company',
+      send(bad, 'PUT'),
+    );
     expect(refused.status).toBe(400);
   }
   // Clearing sends null and the fields go back to empty.
@@ -80,4 +85,45 @@ test('the company keeps its country, contact, registration, description and logo
   const after = await call(w.admin, '/accounting/company');
   expect(after.body.data.phoneNo).toBeNull();
   expect(after.body.data.companyLogo).toBeNull();
+});
+
+// The brand colour is stored as lower case #rrggbb, a bad code is refused, empty clears it, and the save is audited.
+test('the company keeps a brand colour, refuses a bad code and audits the change', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const saved = await call(
+    w.admin,
+    '/accounting/company',
+    send({ brandColor: '#6D28D9' }, 'PUT'),
+  );
+  expect(saved.status).toBe(200);
+  const read = await call(w.admin, '/accounting/company');
+  expect(read.body.data.brandColor).toBe('#6d28d9');
+  for (const bad of ['purple', '#fff', '#12345g', '6d28d9 ']) {
+    const refused = await call(
+      w.admin,
+      '/accounting/company',
+      send({ brandColor: bad }, 'PUT'),
+    );
+    expect(refused.status).toBe(400);
+  }
+  const rows = await app.container
+    .resolve(databaseManagerToken)
+    .connection()
+    .query.selectFrom('auditEvents')
+    .selectAll()
+    .where('action', '=', 'accounting.companyUpdate')
+    .execute<Record<string, unknown>>();
+  expect(JSON.stringify(rows)).toContain('brandColor');
+  const cleared = await call(
+    w.admin,
+    '/accounting/company',
+    send({ brandColor: '' }, 'PUT'),
+  );
+  expect(cleared.status).toBe(200);
+  expect(
+    (await call(w.admin, '/accounting/company')).body.data.brandColor,
+  ).toBeNull();
 });

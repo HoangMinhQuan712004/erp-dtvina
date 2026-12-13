@@ -194,17 +194,19 @@ const notificationSettings = {
   },
   channels: {
     tab: 'Kênh gửi',
-    description:
-      'Bật, tắt từng kênh cho mọi loại thông báo cùng lúc, và gửi một tin ngắn để thử kênh.',
     emptyTitle: 'Không có kênh nào',
     emptyDescription: 'Máy chủ không báo kênh thông báo nào.',
-    scenarios: 'Loại thông báo đang gửi',
-    scenariosValue: '{{effective}} trên {{supported}}',
-    devices: 'Thiết bị nhận thông báo đẩy của tôi',
-    devicesValue: '{{mine}} trên tổng {{total}}',
-    myAddress: 'Email của tôi',
-    hasAddress: 'Đã có',
-    noAddress: 'Chưa có',
+    reach: {
+      inbox: 'trên {{total}} người nhận',
+      push: 'trên {{total}} người đã bật trên ít nhất một máy',
+      email: 'trên {{total}} người có email',
+    },
+    kinds: 'trên {{supported}} loại đang gửi',
+    noEmail_one: '{{count}} người chưa có',
+    noEmail_other: '{{count}} người chưa có',
+    sending: 'Đang gửi',
+    stopped: 'Đã dừng',
+    testToMe: 'Gửi thử tới tôi',
     notConfiguredHint: {
       inbox: 'Máy chủ chưa bật Hộp thư trong ứng dụng.',
       push: 'Máy chủ chưa có khoá Web Push.',
@@ -218,10 +220,30 @@ const notificationSettings = {
     turnedOn: 'Đã bật {{channel}}',
     turnedOff: 'Đã tắt {{channel}}',
     failed: 'Chưa đổi được {{channel}}. Thử lại.',
-    test: 'Gửi thử kênh',
     testOff: 'Bật kênh lên rồi mới gửi thử được.',
     configNote:
       'Máy chủ gửi thư, khoá push và người gửi nằm trong tệp cấu hình của máy chủ, không chỉnh ở trang này.',
+  },
+  pushReminder: {
+    send: 'Gửi lời nhắc',
+    done: 'Đã nhắc hôm nay',
+    next: 'Gửi lại được {{when}}',
+    sent_one: 'Đã gửi lời nhắc vào Hộp thư của {{count}} người',
+    sent_other: 'Đã gửi lời nhắc vào Hộp thư của {{count}} người',
+    limited: 'Hôm nay đã gửi lời nhắc rồi. Gửi lại được {{when}}.',
+    nothing: 'Không có ai cần nhắc, hoặc thông báo đẩy chưa được cấu hình.',
+    failed: 'Chưa gửi được lời nhắc. Thử lại.',
+    effect_one:
+      'Việc cần duyệt chỉ tới họ khi họ mở app. Gửi lời nhắc vào Hộp thư của {{count}} người, kèm nút bật trên máy đang dùng.',
+    effect_other:
+      'Việc cần duyệt chỉ tới họ khi họ mở app. Gửi lời nhắc vào Hộp thư của {{count}} người, kèm nút bật trên máy đang dùng.',
+    category: 'Hệ thống',
+    name: 'Nhắc bật thông báo đẩy',
+    trigger:
+      'Quản trị viên bấm "Gửi lời nhắc" ở Thông báo › Kênh gửi (tối đa một lần mỗi ngày)',
+    recipients: 'Người chưa bật thông báo đẩy trên máy nào',
+    businessRule: 'Tối đa một lời nhắc mỗi ngày cho cả công ty.',
+    languagePolicy: 'Viết bằng ngôn ngữ mặc định của ứng dụng.',
   },
   history: {
     tab: 'Lịch sử gửi',

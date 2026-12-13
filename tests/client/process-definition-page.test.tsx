@@ -16,7 +16,7 @@ import type { ReactElement } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import ProcessDefinitionPage from '../../client/pages/settings/process/definition.js';
+import ProcessDefinitionPage from '../../client/pages/settings/process/design-drawer.js';
 import enUS from '../../client/locales/en-US.js';
 
 const namespace = '@nocobase/process-definition-test';
@@ -84,9 +84,7 @@ async function renderPage(options: {
         <Route
           path='/settings/process/definitions/:type'
           element={<ProcessDefinitionPage />}
-        >
-          <Route path='steps/:flowId/:index' element={<p>step drawer</p>} />
-        </Route>
+        />
       </Routes>
       <Probe />
     </>,
@@ -117,6 +115,16 @@ async function renderPage(options: {
           return { data: { items: [], total: 0 } };
         if (call.path === 'approvals/types/salesInvoice/fields')
           return { data: [] };
+        if (call.path === 'process/suggestions')
+          return { data: { subsystemTypes: 0, fields: [], templates: [] } };
+        if (call.path === 'process/types') return { data: [] };
+        if (call.path === 'agents/models') return { data: [] };
+        if (call.path.endsWith('/sampleDocuments')) return { data: [] };
+        if (
+          call.path.endsWith('/valueCounts') ||
+          call.path.endsWith('/stepStats')
+        )
+          return { data: { steps: [], people: [], values: [] } };
         if (call.path.startsWith('work/steps')) return { data: [] };
         return new Response(null, { status: 204 });
       }),
@@ -141,53 +149,65 @@ describe('the page of one approval type', () => {
   });
 
   it('is one line when approval is off: no diagram, no cases', async () => {
-    await renderPage({ subsystem: 'accounting', flows: [] });
+    await renderPage({ subsystem: 'accounting', flows: [flow([])] });
     expect(
       await screen.findByText('Posted as soon as it is saved'),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('switch', { name: 'Needs approval' }),
+      await screen.findByRole('switch', { name: 'Needs approval' }),
     ).not.toBeChecked();
-    expect(screen.queryByText('Diagram')).not.toBeInTheDocument();
+    expect(screen.queryByText('State diagram')).not.toBeInTheDocument();
     expect(screen.queryByText('Add a case')).not.toBeInTheDocument();
   });
 
   it('says "approved as soon as it is sent" for a type outside accounting', async () => {
-    await renderPage({ subsystem: 'sales', flows: [] });
+    await renderPage({ subsystem: 'sales', flows: [flow([])] });
     expect(
       await screen.findByText('Approved as soon as it is sent'),
     ).toBeInTheDocument();
   });
 
-  it('writes the first step on the first turn-on and opens it', async () => {
+  it('offers templates to a type with no flow at all', async () => {
+    await renderPage({ subsystem: 'sales', flows: [] });
+    // The tabs of the template screen; "Describe in words" shows, dimmed, with the reason, while no chat model is on.
+    expect(
+      await screen.findByText('Copy from another type'),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Describe in words')).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Needs a chat model switched on/u),
+    ).toBeInTheDocument();
+  });
+
+  it('writes the first step on the first turn-on', async () => {
     const user = userEvent.setup();
     const calls = await renderPage({ subsystem: 'accounting', flows: [] });
     await user.click(
       await screen.findByRole('switch', { name: 'Needs approval' }),
     );
     await waitFor(() =>
-      expect(screen.getByTestId('location')).toHaveTextContent(
-        '/settings/process/definitions/salesInvoice/steps/f1/0',
-      ),
+      expect(
+        calls.find(
+          (call) =>
+            call.method === 'PATCH' && call.path === 'approvals/flows/f1',
+        ),
+      ).toBeDefined(),
     );
     const patch = calls.find(
       (call) => call.method === 'PATCH' && call.path === 'approvals/flows/f1',
     );
-    expect(patch).toBeDefined();
     expect(JSON.stringify(patch?.json)).toContain(
       'Head of the unit of the creator',
     );
-    expect(await screen.findByText('step drawer')).toBeInTheDocument();
   });
 
-  it('shows "Diagram" only while approval is on', async () => {
+  it('shows "State diagram" only while approval is on', async () => {
     await renderPage({ subsystem: 'accounting', flows: [flow([level])] });
-    expect((await screen.findByText('Diagram')).closest('a')).toHaveAttribute(
-      'href',
-      expect.stringContaining('/diagram'),
-    );
     expect(
-      screen.getByRole('switch', { name: 'Needs approval' }),
+      (await screen.findByText('State diagram')).closest('a'),
+    ).toHaveAttribute('href', expect.stringContaining('/diagram'));
+    expect(
+      await screen.findByRole('switch', { name: 'Needs approval' }),
     ).toBeChecked();
   });
 });

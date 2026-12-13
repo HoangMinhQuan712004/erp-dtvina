@@ -83,6 +83,7 @@ const TYPES: readonly DocumentTypeDefinition[] = [
   doc('R', { pattern: 'R-{####}', reset: 'never' }),
   doc('Q', { pattern: 'Q-{####}', reset: 'never' }),
   doc('T', { pattern: 'T-{####}', reset: 'never' }),
+  doc('V', { pattern: 'V-{###}', reset: 'never' }),
   // The registry's default pattern: `S-{YYYY}-{#####}`, yearly.
   doc('S'),
   {
@@ -808,7 +809,9 @@ test('the numbering routes need a session and the numbering settings grant', asy
     expect.arrayContaining([
       expect.objectContaining({
         type: 'S',
-        series: expect.arrayContaining([expect.objectContaining({ id: 'S:default' })]),
+        series: expect.arrayContaining([
+          expect.objectContaining({ id: 'S:default' }),
+        ]),
       }),
     ]),
   );
@@ -840,4 +843,79 @@ test('the numbering routes need a session and the numbering settings grant', asy
     expect(await api(reader, path, body, method)).toMatchObject({
       status: 403,
     });
+});
+
+test('the overview shows how much of a pattern is used, and the next numbers are read without raising the counter', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { admin, reader, stranger } = await world(app, testApp, database);
+  const series = async () =>
+    (
+      (await api(admin, '/numbering/types/V')).body.data!.series as {
+        usedInPeriod: number;
+        capacity: number | null;
+        nearlyFull: boolean;
+        lastIssued: { number: string; at: string } | null;
+        nextValue: number;
+      }[]
+    )[0]!;
+  // Nothing issued yet: nothing used, nothing last issued, 3 digits hold 999.
+  expect(await series()).toMatchObject({
+    usedInPeriod: 0,
+    capacity: 999,
+    nearlyFull: false,
+    lastIssued: null,
+    nextValue: 1,
+  });
+  expect(await numberOf(admin, 'V')).toBe('V-001');
+  expect(await series()).toMatchObject({
+    usedInPeriod: 1,
+    lastIssued: { number: 'V-001' },
+    nextValue: 2,
+  });
+  // The next numbers: read only, so asking twice or ten times changes nothing.
+  for (let i = 0; i < 3; i++)
+    expect(
+      await api(admin, '/numbering/series/V:default/nextNumbers'),
+    ).toMatchObject({
+      status: 200,
+      body: { data: { numbers: ['V-002', 'V-003', 'V-004'] } },
+    });
+  expect((await series()).nextValue).toBe(2);
+  expect(
+    (await api(admin, '/numbering/series/V:default/nextNumbers?count=1')).body
+      .data,
+  ).toEqual({ numbers: ['V-002'] });
+  expect(await numberOf(admin, 'V')).toBe('V-002');
+  // Past 90% of the capacity the page warns before the counter runs out.
+  expect(
+    (await api(admin, '/numbering/series/V:default/next', { next: 900 }, 'PUT'))
+      .status,
+  ).toBe(200);
+  expect(await numberOf(admin, 'V')).toBe('V-900');
+  expect(await series()).toMatchObject({ nearlyFull: true, usedInPeriod: 900 });
+  // The overview carries the same fields in one call.
+  const overview = await api(admin, '/numbering/overview');
+  const v = (
+    overview.body.data as unknown as {
+      type: string;
+      series: { usedInPeriod: number; nearlyFull: boolean }[];
+    }[]
+  ).find((item) => item.type === 'V')!;
+  expect(v.series[0]).toMatchObject({ usedInPeriod: 900, nearlyFull: true });
+  // The reader may look; no session is 401; no grant is 403; an unknown series is 404.
+  expect(
+    (await api(reader, '/numbering/series/V:default/nextNumbers')).status,
+  ).toBe(200);
+  expect(
+    (await testApp.request('/numbering/series/V:default/nextNumbers')).status,
+  ).toBe(401);
+  expect(
+    (await api(stranger, '/numbering/series/V:default/nextNumbers')).status,
+  ).toBe(403);
+  expect((await api(admin, '/numbering/series/nope/nextNumbers')).status).toBe(
+    404,
+  );
 });

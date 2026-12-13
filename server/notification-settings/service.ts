@@ -175,6 +175,11 @@ export interface ChannelView {
   };
   readonly devices?: { readonly mine: number; readonly total: number };
   readonly myAddress?: boolean;
+  /**
+   * The whole company, never only the caller: how many enabled people this channel reaches out of all enabled people
+   * (Inbox: everyone; push: with at least one enabled device; email: with an address).
+   */
+  readonly recipients?: { readonly reached: number; readonly total: number };
   readonly updatedAt: string | null;
   readonly updatedBy: Person | null;
 }
@@ -215,7 +220,10 @@ export type NotificationSettingsErrorReason =
   | 'INVALID_CONTENT'
   | 'TEST_RATE_LIMITED'
   | 'DELIVERY_NOT_FOUND'
-  | 'DELIVERY_NOT_RETRYABLE';
+  | 'DELIVERY_NOT_RETRYABLE'
+  | 'PUSH_NOT_CONFIGURED'
+  | 'NOTHING_TO_REMIND'
+  | 'REMINDER_RATE_LIMITED';
 
 export class NotificationSettingsError extends Error {
   constructor(
@@ -280,6 +288,10 @@ export interface NotificationSettingsDependencies {
   readonly notifications: () => NotificationService | undefined;
   readonly webPush: () => WebPushService | undefined;
   readonly users: () => UserAdministrationService | undefined;
+  /** Every account of the directory, for the per-channel counts of the whole company. */
+  readonly directory?: () => Promise<
+    readonly { id: string; email: string; disabled: boolean }[]
+  >;
   readonly audit: () => AuditService | undefined;
   readonly templates: () => NotificationTemplateRegistry | undefined;
   readonly logger?: { warn(bindings: object, message: string): void };
@@ -763,10 +775,34 @@ export class NotificationSettingsService {
         mine: mine.filter((device) => device.enabled).length,
         total: all.length,
       };
+      const owners = new Set(all.map((device) => device.userId));
+      const active = await this.activePeople();
+      if (active)
+        view.recipients = {
+          reached: active.filter((person) => owners.has(person.id)).length,
+          total: active.length,
+        };
     }
-    if (channel === 'email')
+    if (channel === 'email') {
       view.myAddress = !!(await this.addressOf(caller.userId));
+      const active = await this.activePeople();
+      if (active)
+        view.recipients = {
+          reached: active.filter((person) => person.email.trim()).length,
+          total: active.length,
+        };
+    }
+    if (channel === 'inbox') {
+      const active = await this.activePeople();
+      if (active)
+        view.recipients = { reached: active.length, total: active.length };
+    }
     return view;
+  }
+
+  private async activePeople() {
+    const people = await this.deps.directory?.();
+    return people?.filter((person) => !person.disabled);
   }
 
   private async addressOf(userId: string): Promise<string | undefined> {

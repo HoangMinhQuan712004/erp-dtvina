@@ -7,10 +7,7 @@ import {
   conditionsSentence,
   type FlowField,
 } from '../../client/pages/settings/process/flow-model.js';
-import {
-  marksFor,
-  parseShorthand,
-} from '../../client/lib/grouped-number.js';
+import { marksFor, parseShorthand } from '../../client/lib/grouped-number.js';
 
 const vi = marksFor('vi-VN');
 const en = marksFor('en-US');

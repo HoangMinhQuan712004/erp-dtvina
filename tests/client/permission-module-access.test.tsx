@@ -187,10 +187,11 @@ describe('Theo module', () => {
       calls.find((call) => call.path === 'erp/permissions/moduleAccess')?.query,
     ).toEqual({ type: 'sales1' });
     expect(await screen.findByText('Full system access')).toBeVisible();
-    // "With access" by default: Stock keeper has nothing.
+    // "With access" by default: Stock keeper has nothing. The number counts the granted roles, as the number beside the
+    // module in the list does, so the full-access role (shown as a label) is not in it (kc4).
     expect(
       screen.getByRole('button', { name: /With access/u }),
-    ).toHaveTextContent('3');
+    ).toHaveTextContent('2');
     expect(screen.queryByText('Stock keeper')).toBeNull();
     expect(screen.getByText('Full system access')).toBeVisible();
     expect(
@@ -401,5 +402,46 @@ describe('Theo module', () => {
     await waitFor(() => expect(search()).toContain('module=doc%3Apeople3'));
     await user.click(screen.getByRole('button', { name: 'Roles' }));
     expect(search()).not.toContain('tab=');
+  });
+});
+
+describe('Theo module on a phone', () => {
+  it('shows a card per role, and Edit turns a card into labelled switches that change the draft', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      // A phone: the narrow query holds, the two-pane one does not.
+      matches: /max-width/u.test(query),
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      await renderView('/roles?tab=byModule&module=doc%3Asales1', (call) =>
+        call.path === 'erp/permissions/moduleAccess'
+          ? { data: { module: { type: 'sales1' }, roles: QUOTATION_ROLES } }
+          : new Response(null, { status: 404 }),
+      );
+      expect(await screen.findByText('Full system access')).toBeVisible();
+      expect(screen.queryByRole('table')).toBeNull();
+      // Edit is offered on a phone too.
+      await user.click(await screen.findByRole('button', { name: 'Edit' }));
+      const switches = await screen.findAllByRole('switch', {
+        name: /^Clerk: /u,
+      });
+      // Every action is a switch of its own, labelled, inside a row of its own; one more is turned on.
+      expect(switches.length).toBeGreaterThan(1);
+      expect(switches[0].closest('label')).not.toBeNull();
+      const off = switches.find(
+        (item) =>
+          item.getAttribute('aria-checked') === 'false' &&
+          !item.hasAttribute('data-disabled'),
+      );
+      expect(off).toBeDefined();
+      await user.click(off!);
+      await waitFor(() => expect(off).toHaveAttribute('aria-checked', 'true'));
+      expect(await screen.findByText('1 role changed')).toBeVisible();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

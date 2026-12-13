@@ -31,6 +31,11 @@ export interface MoveDialogProps extends Pick<
   /** What the list of subjects is called ("Người được chuyển"). */
   readonly subjectsTitle?: ReactNode;
   readonly subjectsDescription?: ReactNode;
+  /**
+   * Replaces the list of subjects with a field of the page's own (the "Người" chips of Xếp vào đơn vị, which also add
+   * people). The header still stacks `subjects`.
+   */
+  readonly subjectsField?: ReactNode;
   /** The picker of the target, with its label (a `FormField`). Placed in its own group, with no title, under the people. */
   readonly target?: ReactNode;
   /** From → to chips on one row; the sentence under them goes on its own row. */
@@ -61,6 +66,7 @@ export function MoveDialog({
   subjects,
   subjectsTitle,
   subjectsDescription,
+  subjectsField,
   target,
   preview,
   footer,
@@ -84,41 +90,46 @@ export function MoveDialog({
       }
       footer={<OverlayFooter {...footer} />}
     >
-      <FormSection
-        title={
-          subjectsTitle ?? t('overlay.moveSubjects', { count: subjects.length })
-        }
-        description={subjectsDescription}
-      >
-        <ul
-          data-slot='move-subjects'
-          className='-my-1 flex max-h-44 flex-col overflow-y-auto'
+      {subjectsField ? (
+        <FormSection>{subjectsField}</FormSection>
+      ) : (
+        <FormSection
+          title={
+            subjectsTitle ??
+            t('overlay.moveSubjects', { count: subjects.length })
+          }
+          description={subjectsDescription}
         >
-          {subjects.map((subject) => (
-            <li
-              key={subject.id}
-              className='flex min-h-11 items-center gap-2.5 py-1'
-            >
-              <PersonAvatar
-                id={subject.id}
-                name={subject.name}
-                size={32}
-                decorative
-              />
-              <span className='flex min-w-0 flex-col'>
-                <span className='text-sm font-medium break-words'>
-                  {subject.name}
-                </span>
-                {subject.note ? (
-                  <span className='text-xs text-muted-foreground'>
-                    {subject.note}
+          <ul
+            data-slot='move-subjects'
+            className='-my-1 flex max-h-44 flex-col overflow-y-auto'
+          >
+            {subjects.map((subject) => (
+              <li
+                key={subject.id}
+                className='flex min-h-11 items-center gap-2.5 py-1'
+              >
+                <PersonAvatar
+                  id={subject.id}
+                  name={subject.name}
+                  size={32}
+                  decorative
+                />
+                <span className='flex min-w-0 flex-col'>
+                  <span className='text-sm font-medium break-words'>
+                    {subject.name}
                   </span>
-                ) : null}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </FormSection>
+                  {subject.note ? (
+                    <span className='text-xs text-muted-foreground'>
+                      {subject.note}
+                    </span>
+                  ) : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </FormSection>
+      )}
       {/* One field in a group: no group title, the field's own label names it (docs/design/dialogs.md, "Thẳng hàng"). */}
       {target ? <FormSection>{target}</FormSection> : null}
       {children}

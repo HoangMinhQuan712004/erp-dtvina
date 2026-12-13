@@ -16,6 +16,11 @@ const permissionAdmin = {
     privileged: 'Toàn quyền hệ thống',
   },
   deleteRole: {
+    impact: '{{count}} người sẽ mất các quyền của vai trò này.',
+    onlyMember: '{{count}} người chỉ còn vai trò Thành viên:',
+    noneOnlyMember:
+      'Không ai chỉ còn Thành viên: ai cũng còn ít nhất một vai trò khác.',
+    andMore: 'và {{count}} người khác',
     held_one:
       'Vai trò đang được gán, tới {{count}} người. Phải gỡ các lượt gán dưới đây mới xoá được.',
     held_other:
@@ -31,7 +36,25 @@ const permissionAdmin = {
     needAssign: 'Gỡ lượt gán cần quyền gán vai trò.',
     removeAll: 'Gỡ hết và xoá',
   },
+  starterHint: {
+    eyebrow: 'Máy gợi ý',
+    title_one: 'Mới có {{count}} vai trò có sẵn',
+    title_other: 'Mới có {{count}} vai trò có sẵn',
+    body: 'Nên tạo mỗi công việc một vai trò, ví dụ Kế toán viên hay Thủ kho, rồi gán cho người ở Người dùng.',
+    create: 'Tạo vai trò',
+  },
+  riskHint: {
+    eyebrow: 'Việc nên làm trước',
+    title: '{{role}} được {{action}} ở {{module}}',
+    body: 'Đây là quyền rủi ro. {{days}} ngày qua {{count}} người có vai trò này chưa ai dùng tới.',
+    more: 'Còn {{count}} quyền rủi ro nữa cũng chưa ai dùng.',
+    remove: 'Bỏ quyền này',
+    keep: 'Giữ lại',
+  },
   role: {
+    risky: 'Có quyền rủi ro',
+    lastEdit: 'Sửa',
+    lastEditBy: 'ngày {{date}} bởi {{name}}',
     privileged: 'Toàn quyền hệ thống',
     privilegedHint:
       'Bỏ qua mọi kiểm tra quyền. Chỉ quản trị hệ thống gán được.',
@@ -76,6 +99,15 @@ const permissionAdmin = {
       history: 'Lịch sử quyền',
     },
     dialog: {
+      startGroup: 'Bắt đầu từ',
+      startFrom: 'Bắt đầu từ',
+      startBlank: 'Vai trò trống',
+      startBlankHint:
+        'Vai trò mới chưa có quyền nào; cấp ở tab Quyền sau khi tạo.',
+      startCopies_one: 'Chép {{count}} quyền từ {{name}}',
+      startCopies_other: 'Chép {{count}} quyền từ {{name}}',
+      startRisky: 'trong đó {{count}} quyền rủi ro',
+      startFailed: 'Không đọc được quyền của vai trò này.',
       tone: 'Màu',
       toneAuto: 'Tự động',
       toneHint:
@@ -411,8 +443,13 @@ const permissionAdmin = {
   },
   /** The page on the list-and-detail pattern (docs/design/roles-page-ui.md, mục 4 and 5). */
   page: {
+    moduleListLabel: 'Danh sách module',
+    moduleSearch: 'Tìm module',
     byModule: 'Theo mô-đun',
     log: 'Nhật ký chung',
+    viewLabel: 'Chế độ xem vai trò',
+    byRole: 'Theo vai trò',
+    logLink: 'Mọi thay đổi quyền ở Nhật ký',
     logDescription: 'Mọi thay đổi quyền của mọi vai trò',
     switchRole: 'Chọn vai trò khác',
     loadFailed: 'Không tải được vai trò.',

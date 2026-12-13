@@ -26,6 +26,7 @@ import { useDocumentCan } from '../../routing/document-view-access.js';
 import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
 import { routeKey } from '../../routing/route-navigation.js';
 import type { CatalogKey } from '../catalogs/config.js';
+import { BankStep } from './setup-bank.js';
 import { useCountText } from './setup-count.js';
 import type { StepName } from './setup-guide.js';
 import type { SetupStatus, SetupStep, SetupStepKey } from './use-setup.js';
@@ -157,7 +158,9 @@ export function SetupDetail({
           })}
         </div>
       ) : null}
-      {step ? (
+      {step?.key === 'bank' ? (
+        <BankStep onAdd={() => onAdd('bankAccount')} />
+      ) : step ? (
         <div
           className={cn(
             'my-4 grid gap-3 @min-[28rem]:grid-cols-2',

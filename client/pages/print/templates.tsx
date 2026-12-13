@@ -35,20 +35,24 @@ import {
 } from '#components/ui/select';
 import { matchesSearch } from '#lib/search-text';
 
-import { useAdminTemplates, useTargets } from './admin.js';
+import { useAdminTemplates, usePrintStats, useTargets } from './admin.js';
 import { TemplatesGallery, type GalleryItem } from './templates-gallery.js';
 import { SettingsError } from '../settings/shared.js';
 
 type View = 'all' | 'custom' | 'builtin';
 type Layout = 'grid' | 'list';
 const LAYOUT_KEY = 'erp2.print.templates.layout';
-const savedLayout = (): Layout => {
+/** The person's own choice, or null when they never made one. */
+const savedLayout = (): Layout | null => {
   try {
-    return localStorage.getItem(LAYOUT_KEY) === 'list' ? 'list' : 'grid';
+    const value = localStorage.getItem(LAYOUT_KEY);
+    return value === 'list' || value === 'grid' ? value : null;
   } catch {
-    return 'grid';
+    return null;
   }
 };
+/** More than this many types and the dense table is the default: a grid that long is scrolled, not scanned. */
+const LIST_BY_DEFAULT_OVER = 20;
 
 /** A shipped template's name without the "(mẫu in chuẩn)" the whole column would repeat. */
 const plainName = (template: PrintTemplate): string =>
@@ -80,9 +84,10 @@ export default function PrintTemplatesPage(): ReactElement {
   const navigate = useNavigate();
   const templates = useAdminTemplates();
   const targets = useTargets();
+  const stats = usePrintStats();
   const [query, setQuery] = useState('');
   const [view, setView] = useState<View>('all');
-  const [layout, setLayout] = useState<Layout>(savedLayout);
+  const [chosen, setChosen] = useState<Layout | null>(savedLayout);
   const groups = useMemo<Group[]>(() => {
     const titles = new Map(
       (targets ?? []).map((item) => [`${item.kind}:${item.key}`, item.title]),
@@ -121,6 +126,8 @@ export default function PrintTemplatesPage(): ReactElement {
         )
     );
   }, [templates.data, targets, i18n.language]);
+  const layout: Layout =
+    chosen ?? (groups.length > LIST_BY_DEFAULT_OVER ? 'list' : 'grid');
   const counts = useMemo(
     () => ({
       all: groups.length,
@@ -142,107 +149,135 @@ export default function PrintTemplatesPage(): ReactElement {
   const currentText = (row: Group): string =>
     row.current.builtin ? '' : plainName(row.current);
 
-  // A column nothing fills is not drawn: it comes back as soon as a type uses a template of its own or has several.
-  const showCurrent = groups.some((row) => !row.current.builtin);
   const columns = useMemo<ColumnDef<Group>[]>(
     () =>
-      (
-        [
-          {
-            id: 'title',
-            accessorFn: (row) => row.title,
-            header: ({ column }) => (
-              <DataTableColumnHeader
-                column={column}
-                title={t('printRedo.columns.type')}
-              />
-            ),
-            meta: {
-              label: t('printRedo.columns.type'),
-              wrap: true,
-              minWidth: 220,
-            },
-            enableHiding: false,
-            cell: ({ row }) => (
-              <span className='flex flex-wrap items-center gap-x-2 whitespace-normal'>
-                <span className='font-medium wrap-anywhere'>
-                  {row.original.title}
+      [
+        {
+          id: 'title',
+          accessorFn: (row) => row.title,
+          header: ({ column }) => (
+            <DataTableColumnHeader
+              column={column}
+              title={t('printRedo.columns.type')}
+            />
+          ),
+          meta: {
+            label: t('printRedo.columns.type'),
+            wrap: true,
+            minWidth: 220,
+          },
+          enableHiding: false,
+          cell: ({ row }) => (
+            <span className='flex flex-wrap items-center gap-x-2 whitespace-normal'>
+              <span className='font-medium wrap-anywhere'>
+                {row.original.title}
+              </span>
+              {row.original.count > 1 ? (
+                <span className='text-xs text-muted-foreground'>
+                  {t('printRedo.templateCount', {
+                    count: row.original.count,
+                  })}
                 </span>
-                {row.original.count > 1 ? (
-                  <span className='text-xs text-muted-foreground'>
-                    {t('printRedo.templateCount', {
-                      count: row.original.count,
-                    })}
-                  </span>
-                ) : null}
+              ) : null}
+            </span>
+          ),
+        },
+        {
+          id: 'current',
+          accessorFn: (row) => currentText(row),
+          header: t('printRedo.columns.current'),
+          meta: {
+            label: t('printRedo.columns.current'),
+            wrap: true,
+            minWidth: 160,
+            fitWidth: 220,
+          },
+          cell: ({ row }) =>
+            row.original.current.builtin ? (
+              <span className='text-muted-foreground'>
+                {t('printRedo.standard')}
+              </span>
+            ) : (
+              <span className='flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-normal'>
+                <Badge variant='outline' className='rounded-md font-normal'>
+                  {t('printRedo.own')}
+                </Badge>
+                <span className='text-muted-foreground min-w-0 wrap-anywhere'>
+                  {currentText(row.original)}
+                </span>
               </span>
             ),
+        },
+        {
+          id: 'format',
+          accessorFn: (row) => row.current.format,
+          header: t('printRedo.columns.file'),
+          meta: { label: t('printRedo.columns.file'), fitWidth: 100 },
+          cell: ({ row }) => {
+            const excel = row.original.current.format === 'xlsx';
+            return (
+              <span className='flex items-center gap-2'>
+                <IconTile
+                  icon={excel ? FileSpreadsheetIcon : FileTextIcon}
+                  tone={excel ? 'green' : 'blue'}
+                  size={24}
+                />
+                {t(
+                  excel ? 'print.admin.formatExcel' : 'print.admin.formatWord',
+                )}
+              </span>
+            );
           },
-          {
-            id: 'current',
-            accessorFn: (row) => currentText(row),
-            header: t('printRedo.columns.current'),
-            meta: {
-              label: t('printRedo.columns.current'),
-              wrap: true,
-              minWidth: 160,
-              fitWidth: 220,
-            },
-            cell: ({ row }) =>
-              row.original.current.builtin ? null : (
-                <span className='flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-normal'>
-                  <span className='min-w-0 wrap-anywhere'>
-                    {currentText(row.original)}
-                  </span>
-                  <Badge variant='outline' className='rounded-md font-normal'>
-                    {t('printRedo.own')}
-                  </Badge>
-                </span>
-              ),
+        },
+        {
+          id: 'runs',
+          accessorFn: (row) => stats?.targets[row.id]?.runs ?? 0,
+          header: ({ column }) => (
+            <DataTableColumnHeader
+              column={column}
+              title={t('printRedo.columns.runs')}
+            />
+          ),
+          meta: {
+            label: t('printRedo.columns.runs'),
+            fitWidth: 130,
+            minWidth: 120,
+            wrap: true,
+            align: 'end',
           },
-          {
-            id: 'format',
-            accessorFn: (row) => row.current.format,
-            header: t('printRedo.columns.file'),
-            meta: { label: t('printRedo.columns.file'), fitWidth: 100 },
-            cell: ({ row }) => {
-              const excel = row.original.current.format === 'xlsx';
-              return (
-                <span className='flex items-center gap-2'>
-                  <IconTile
-                    icon={excel ? FileSpreadsheetIcon : FileTextIcon}
-                    tone={excel ? 'green' : 'blue'}
-                    size={24}
-                  />
-                  {t(
-                    excel
-                      ? 'print.admin.formatExcel'
-                      : 'print.admin.formatWord',
-                  )}
-                </span>
-              );
-            },
+          cell: ({ row }) => {
+            const runs = stats
+              ? (stats.targets[row.original.id]?.runs ?? 0)
+              : undefined;
+            return runs === undefined ? null : (
+              <span
+                data-testid='print-runs'
+                className={runs === 0 ? 'text-muted-foreground' : undefined}
+              >
+                {runs.toLocaleString(i18n.language)}
+              </span>
+            );
           },
-          {
-            id: 'updatedAt',
-            accessorFn: (row) => row.updatedAt,
-            header: ({ column }) => (
-              <DataTableColumnHeader
-                column={column}
-                title={t('print.admin.columns.updatedAt')}
-              />
-            ),
-            meta: { label: t('print.admin.columns.updatedAt'), fitWidth: 120 },
-            cell: ({ row }) =>
-              new Intl.DateTimeFormat(i18n.language, {
-                day: '2-digit',
-                month: '2-digit',
-                year: 'numeric',
-              }).format(new Date(row.original.updatedAt)),
-          },
-        ] as ColumnDef<Group>[]
-      ).filter((column) => column.id !== 'current' || showCurrent),
-    [t, i18n.language, showCurrent],
+        },
+        {
+          id: 'updatedAt',
+          accessorFn: (row) => row.updatedAt,
+          header: ({ column }) => (
+            <DataTableColumnHeader
+              column={column}
+              title={t('print.admin.columns.updatedAt')}
+            />
+          ),
+          meta: { label: t('print.admin.columns.updatedAt'), fitWidth: 120 },
+          cell: ({ row }) =>
+            new Intl.DateTimeFormat(i18n.language, {
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+            }).format(new Date(row.original.updatedAt)),
+        },
+      ] as ColumnDef<Group>[],
+    [t, i18n.language, stats],
   );
 
   const open = (id: string) => void navigate(encodeURIComponent(id));
@@ -301,7 +336,7 @@ export default function PrintTemplatesPage(): ReactElement {
       value={layout}
       ariaLabel={t('printRedo.layout.label')}
       onChange={(value) => {
-        setLayout(value);
+        setChosen(value);
         try {
           localStorage.setItem(LAYOUT_KEY, value);
         } catch {
@@ -345,8 +380,9 @@ export default function PrintTemplatesPage(): ReactElement {
         count: row.count,
         format: row.current.format,
         ownName: currentText(row),
+        runs: stats ? (stats.targets[row.id]?.runs ?? 0) : undefined,
       })),
-    [shown],
+    [shown, stats],
   );
 
   if (layout === 'grid')
@@ -419,38 +455,44 @@ export default function PrintTemplatesPage(): ReactElement {
             {upload}
           </>
         )}
-        renderCard={(row) => (
-          <div
-            role='button'
-            tabIndex={0}
-            className='flex flex-col gap-1 rounded-lg border bg-card p-3 text-sm'
-            onClick={() => open(row.original.current.id)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') open(row.original.current.id);
-            }}
-          >
-            <span className='flex items-center justify-between gap-2 font-medium'>
-              {row.original.title}
-              <IconTile
-                icon={
-                  row.original.current.format === 'xlsx'
-                    ? FileSpreadsheetIcon
-                    : FileTextIcon
-                }
-                tone={row.original.current.format === 'xlsx' ? 'green' : 'blue'}
-                size={24}
-              />
-            </span>
-            {row.original.current.builtin ? null : (
-              <span className='flex flex-wrap items-center gap-2 text-muted-foreground'>
-                {currentText(row.original)}
-                <Badge variant='outline' className='rounded-md font-normal'>
-                  {t('printRedo.own')}
-                </Badge>
+        renderCard={(row) => {
+          const runs = stats
+            ? (stats.targets[row.original.id]?.runs ?? 0)
+            : undefined;
+          return (
+            <div
+              role='button'
+              tabIndex={0}
+              data-testid='print-row'
+              className='bg-card grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 rounded-lg border px-3 py-2 text-[13px]'
+              onClick={() => open(row.original.current.id)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') open(row.original.current.id);
+              }}
+            >
+              <span className='font-medium wrap-anywhere'>
+                {row.original.title}
               </span>
-            )}
-          </div>
-        )}
+              <span className='text-muted-foreground text-right tabular-nums'>
+                {runs === undefined
+                  ? ''
+                  : t('printRedo.runsShort', { count: runs })}
+              </span>
+              <span className='text-muted-foreground col-span-2 flex min-w-0 items-center gap-2'>
+                <span className='min-w-0 wrap-anywhere'>
+                  {row.original.current.builtin
+                    ? t('printRedo.standard')
+                    : currentText(row.original)}
+                </span>
+                {row.original.current.builtin ? null : (
+                  <Badge variant='outline' className='rounded-md font-normal'>
+                    {t('printRedo.own')}
+                  </Badge>
+                )}
+              </span>
+            </div>
+          );
+        }}
         pagination={false}
         groups={{
           by: (row) => row.current.targetKind,

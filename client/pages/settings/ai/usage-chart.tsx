@@ -1,5 +1,6 @@
 import type { UsagePoint } from '@nocobase/app-plugin-agents/shared/reports';
 import { useTranslation } from '@nocobase/i18n/client';
+import { cn } from 'cn';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 
 import {
@@ -8,9 +9,11 @@ import {
   dayText,
   fullDayText,
   niceTicks,
+  stackDay,
   tickDigits,
   tokenText,
   type ChartMetric,
+  type StackKeys,
 } from './model.js';
 
 /** Every calendar day from `from` to `to` (inclusive, "2026-12-12"), so the axis shows the whole range asked for. */
@@ -30,6 +33,9 @@ function daysBetween(from: string, to: string): string[] {
   return out;
 }
 
+/** The fill of each stacked slot: the first two groups, then everything else (chart tokens, never a colour code). */
+const SLOT_FILL = ['fill-chart-1', 'fill-chart-2', 'fill-chart-3'] as const;
+
 /** The widest a bar gets. A one-day range is one slot as wide as the chart; its bar must not follow it. */
 const BAR_MAX = 28;
 
@@ -43,11 +49,14 @@ export function DayChart({
   range,
   metric,
   locale,
+  stack,
 }: {
   readonly points: readonly UsagePoint[];
   readonly range: { readonly from: string; readonly to: string };
   readonly metric: ChartMetric;
   readonly locale: string;
+  /** Splits each bar by group (the agents), in the chart's first colours; the last slot is "other". */
+  readonly stack?: StackKeys;
 }): ReactElement {
   const { t } = useTranslation();
   const [hover, setHover] = useState<number | null>(null);
@@ -97,6 +106,37 @@ export function DayChart({
   // A label every `every` days, never closer than 56px, always on the first day.
   const every = Math.max(1, Math.ceil(56 / slot));
   const centre = (index: number) => left + index * slot + slot / 2;
+  /** The pieces of one day's bar, bottom to top; one piece in the chart's first colour when nothing is split. */
+  const segments = (index: number) => {
+    const total = values[index] ?? 0;
+    const full = Math.max(3, (total / top) * innerH);
+    const point = byDay.get(days[index] ?? '');
+    const split =
+      stack && point?.series
+        ? stackDay(point, stack, metric)
+        : { parts: [], other: total };
+    const slots = [
+      ...(stack?.named.map((_, at) => split.parts[at] ?? 0) ?? []),
+      split.other,
+    ];
+    const sum = slots.reduce((a, b) => a + b, 0) || 1;
+    let y = 10 + innerH;
+    const out: { slot: number; y: number; height: number; last: boolean }[] =
+      [];
+    slots.forEach((part, slot) => {
+      if (part <= 0) return;
+      const height = (part / sum) * full;
+      y -= height;
+      out.push({
+        slot: !stack ? 0 : slot === slots.length - 1 ? 2 : slot,
+        y,
+        height,
+        last: false,
+      });
+    });
+    if (out.length > 0) out[out.length - 1].last = true;
+    return out;
+  };
   const tipLeft =
     hover === null ? 0 : Math.min(Math.max(centre(hover), 70), W - 70);
 
@@ -152,20 +192,31 @@ export function DayChart({
                 height={innerH}
                 fill='transparent'
               />
-              <rect
-                x={centre(index) - barW / 2}
-                y={10 + innerH - height}
-                width={barW}
-                height={height}
-                rx={Math.min(3, barW / 2)}
-                className={
-                  value <= 0
-                    ? 'fill-muted'
-                    : active
-                      ? 'fill-chart-1'
-                      : 'fill-chart-1/75'
-                }
-              />
+              {value <= 0 ? (
+                <rect
+                  x={centre(index) - barW / 2}
+                  y={10 + innerH - height}
+                  width={barW}
+                  height={height}
+                  rx={Math.min(3, barW / 2)}
+                  className='fill-muted'
+                />
+              ) : (
+                segments(index).map((part) => (
+                  <rect
+                    key={part.slot}
+                    x={centre(index) - barW / 2}
+                    y={part.y}
+                    width={barW}
+                    height={part.height}
+                    rx={part.last ? Math.min(3, barW / 2) : 0}
+                    className={cn(
+                      SLOT_FILL[part.slot],
+                      !active && 'opacity-80',
+                    )}
+                  />
+                ))
+              )}
               {(index % every === 0 && days.length - 1 - index >= every) ||
               index === days.length - 1 ? (
                 <text

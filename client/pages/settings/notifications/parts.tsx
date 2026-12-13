@@ -81,14 +81,19 @@ export function ChannelName({
   className,
 }: {
   readonly channel: ChannelKey;
-  readonly size?: 24 | 32;
+  /** 16 is a bare icon, for a table heading (rule 22: a heading row is 30px). */
+  readonly size?: 16 | 24 | 32;
   readonly className?: string;
 }): ReactElement {
   const { t } = useTranslation();
   const look = CHANNEL_LOOK[channel];
   return (
     <span className={cn('inline-flex min-w-0 items-center gap-2', className)}>
-      <IconTile icon={look.icon} tone={look.tone} size={size} />
+      {size === 16 ? (
+        <look.icon aria-hidden className='size-4 shrink-0' />
+      ) : (
+        <IconTile icon={look.icon} tone={look.tone} size={size} />
+      )}
       <span className='min-w-0 break-words'>
         {t(`notificationSettings.channel.${channel}`)}
       </span>

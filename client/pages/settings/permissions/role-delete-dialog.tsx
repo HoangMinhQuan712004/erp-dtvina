@@ -10,7 +10,13 @@ import { ShieldCheck } from 'lucide-react';
 import { useRolePermission, useSettingsData } from '../hooks.js';
 import { SettingsError, SettingsLoading } from '../shared.js';
 import { rolePath } from './data.js';
-import { errorKey, type RoleAssignments } from './model.js';
+import {
+  errorKey,
+  type RoleAssignments,
+  type RoleDeleteImpact,
+} from './model.js';
+
+const ONLY_MEMBER_SHOWN = 20;
 
 /**
  * Xoá vai trò (UX review F21): a role nobody holds is deleted after one confirmation. A role that is still assigned
@@ -39,6 +45,12 @@ export function RoleDeleteDialog({
     `${rolePath(roleKey)}/assignments`,
     { active: open },
   );
+  // Who loses what, and who is left with only "Thành viên" (04-xoa): read while the dialog is open.
+  const impactRead = useSettingsData<{ data: RoleDeleteImpact }>(
+    `${rolePath(roleKey)}/deleteImpact`,
+    { active: open },
+  );
+  const impact = impactRead.data?.data;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
   const data = assignments.data?.data;
@@ -65,6 +77,7 @@ export function RoleDeleteDialog({
     } catch (next) {
       setError(next);
       assignments.reload();
+      impactRead.reload();
     } finally {
       setBusy(false);
     }
@@ -168,6 +181,51 @@ export function RoleDeleteDialog({
         <SettingsLoading />
       ) : held ? (
         <div className='flex flex-col gap-3 text-sm'>
+          {impact ? (
+            <section
+              data-slot='delete-impact'
+              className='flex flex-col gap-1.5 rounded-lg border bg-muted/40 p-3'
+            >
+              <p>
+                {t('permissionAdmin.deleteRole.impact', {
+                  count: impact.recipientCount,
+                })}
+              </p>
+              {impact.onlyMemberCount ? (
+                <>
+                  <p className='font-medium'>
+                    {t('permissionAdmin.deleteRole.onlyMember', {
+                      count: impact.onlyMemberCount,
+                    })}
+                  </p>
+                  <ul className='flex flex-wrap gap-1.5'>
+                    {impact.people
+                      .filter((person) => person.onlyMember)
+                      .slice(0, ONLY_MEMBER_SHOWN)
+                      .map((person) => (
+                        <li
+                          key={person.userId}
+                          className='rounded-[calc(var(--radius)*0.45)] border bg-background px-2.5 py-0.5'
+                        >
+                          {person.name}
+                        </li>
+                      ))}
+                    {impact.onlyMemberCount > ONLY_MEMBER_SHOWN ? (
+                      <li className='py-0.5 text-muted-foreground'>
+                        {t('permissionAdmin.deleteRole.andMore', {
+                          count: impact.onlyMemberCount - ONLY_MEMBER_SHOWN,
+                        })}
+                      </li>
+                    ) : null}
+                  </ul>
+                </>
+              ) : (
+                <p className='text-muted-foreground'>
+                  {t('permissionAdmin.deleteRole.noneOnlyMember')}
+                </p>
+              )}
+            </section>
+          ) : null}
           {groups.map((group) => (
             <section key={group.key} className='flex flex-col gap-1'>
               <h3 className='font-semibold'>{group.label}</h3>

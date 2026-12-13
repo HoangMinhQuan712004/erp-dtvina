@@ -58,3 +58,46 @@ describeMigration('202612121000_system_status', {
     await expectCollection('systemBackupRuns').not.toExist();
   },
 });
+
+// The last time an alert went out: only ever set, so it outlives the outage (`alertedAt` is cleared when it ends).
+describeMigration('202612121700_system_status_last_alert', {
+  sources,
+  up: async ({ connection, expectCollection }) => {
+    await expectCollection('systemStatusChecks').toExist();
+    const now = new Date();
+    // The migration is applied again after the roll back, so the row of the first round may still be there.
+    await connection.query
+      .deleteFrom('systemStatusChecks')
+      .where('checkKey', '=', 'disk')
+      .execute();
+    await connection.query
+      .insertInto('systemStatusChecks')
+      .values({
+        checkKey: 'disk',
+        level: 'ok',
+        detail: '{"code":"ok","params":{}}',
+        downStreak: 0,
+        checkedAt: now,
+        levelChangedAt: now,
+        alertedAt: null,
+        lastAlertedAt: now,
+        version: 1,
+      })
+      .execute();
+    const rows = await connection.query
+      .selectFrom('systemStatusChecks')
+      .select(['checkKey', 'lastAlertedAt'])
+      .where('checkKey', '=', 'disk')
+      .execute<{ checkKey: string; lastAlertedAt: unknown }>();
+    expect(rows[0]?.lastAlertedAt).not.toBeNull();
+  },
+  down: async ({ connection }) => {
+    // The column is gone again; the rows of the earlier migration stay.
+    await expect(
+      connection.query
+        .selectFrom('systemStatusChecks')
+        .select(['lastAlertedAt'] as never)
+        .execute(),
+    ).rejects.toThrow();
+  },
+});

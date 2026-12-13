@@ -2,15 +2,17 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import { BellRing, Search, Users, X } from 'lucide-react';
 import {
-  Fragment,
+  useCallback,
   useEffect,
   useMemo,
   useState,
   type ReactElement,
 } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
 import { Outlet } from 'react-router';
 
 import {
+  DataTable,
   DataTableConditionFilter,
   matchesConditions,
   type DataTableFilterField,
@@ -27,15 +29,6 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from '#components/ui/input-group';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '#components/ui/table';
-import { useIsMobile } from '#hooks/use-mobile';
 import { usePageSearch, usePageSearchParams } from '#hooks/use-page-search';
 import { useTableFilterUrlState } from '#hooks/use-table-url-state';
 import { matchesSearch } from '#lib/search-text';
@@ -102,7 +95,6 @@ export default function NotificationTypesPage(): ReactElement {
   const scenarios = useScenarios();
   const channels = useChannels();
   const can = useNotificationCan();
-  const mobile = useIsMobile();
   const q = params.get('q') ?? '';
   const [query, setQuery] = useState(q);
   // Back and forward change `?q=`; typing keeps its own spaces until they matter (state derived from the URL).
@@ -146,6 +138,79 @@ export default function NotificationTypesPage(): ReactElement {
       const first = (items ?? []).find((item) => item.group === key);
       return first ? [[key, textOf(t, first.category)]] : [];
     }),
+  );
+  const columns = useMemo<ColumnDef<Scenario>[]>(
+    () => [
+      {
+        id: 'type',
+        header: t('notificationSettings.types.type'),
+        meta: {
+          label: t('notificationSettings.types.type'),
+          wrap: true,
+          minWidth: 260,
+        },
+        enableHiding: false,
+        cell: ({ row }) => (
+          <span className='whitespace-normal'>
+            <ScenarioTitle scenario={row.original} to={linkTo(row.original)} />
+          </span>
+        ),
+      },
+      ...CHANNEL_KEYS.map((channel): ColumnDef<Scenario> => ({
+        id: channel,
+        header: () => {
+          const global = channelOf(channel);
+          const off = global && (!global.enabled || !global.configured);
+          return (
+            <span
+              className={cn(
+                'flex flex-nowrap items-center justify-center gap-x-1.5',
+                off && 'text-muted-foreground',
+              )}
+            >
+              <ChannelName channel={channel} size={16} />
+              <ChannelStateBadge channel={global} />
+            </span>
+          );
+        },
+        meta: { label: channel, align: 'end', fitWidth: 150 },
+        cell: ({ row }) => (
+          <span className='flex justify-center'>
+            <ChannelCell
+              scenario={row.original}
+              channel={channel}
+              global={channelOf(channel)}
+              canUpdate={can.update}
+              switches={switches}
+            />
+          </span>
+        ),
+      })),
+    ],
+    // eslint-disable-next-line @eslint-react/exhaustive-deps, react-hooks/exhaustive-deps -- `linkTo` and `channelOf` read the page's search and channel list, which are among the dependencies.
+    [t, channels.items, can.update, switches, pageSearch],
+  );
+  const renderCard = useCallback(
+    (row: { readonly original: Scenario }) => (
+      <div className='grid gap-2 rounded-xl border bg-card p-3'>
+        <ScenarioTitle scenario={row.original} to={linkTo(row.original)} />
+        <div className='grid divide-y'>
+          {CHANNEL_KEYS.map((channel) => (
+            <ChannelCell
+              key={channel}
+              scenario={row.original}
+              channel={channel}
+              global={channelOf(channel)}
+              canUpdate={can.update}
+              switches={switches}
+              showLabel
+            />
+          ))}
+        </div>
+      </div>
+    ),
+    // eslint-disable-next-line @eslint-react/exhaustive-deps, react-hooks/exhaustive-deps -- `linkTo` and `channelOf` read the page's search and channel list, which are among the dependencies.
+    [channels.items, can.update, switches, pageSearch],
   );
   const fields = useMemo<DataTableFilterField[]>(
     () => [
@@ -302,128 +367,39 @@ export default function NotificationTypesPage(): ReactElement {
               description={t('notificationSettings.types.noneFiltered')}
               onClearFilters={clearFilters}
             />
-          ) : mobile ? (
-            <div className='grid gap-5'>
-              {groups.map((entry) => (
-                <section
-                  key={entry.key}
-                  aria-labelledby={`notification-group-${entry.key}`}
-                  className='grid gap-2'
-                >
-                  <GroupHeading
-                    id={`notification-group-${entry.key}`}
-                    group={entry.key}
-                    title={textOf(t, entry.items[0].category)}
-                  />
-                  <ul className='grid gap-2'>
-                    {entry.items.map((scenario) => (
-                      <li
-                        key={scenario.id}
-                        className='grid gap-2 rounded-xl border bg-card p-3'
-                      >
-                        <ScenarioTitle
-                          scenario={scenario}
-                          to={linkTo(scenario)}
-                        />
-                        <div className='grid divide-y'>
-                          {CHANNEL_KEYS.map((channel) => (
-                            <ChannelCell
-                              key={channel}
-                              scenario={scenario}
-                              channel={channel}
-                              global={channelOf(channel)}
-                              canUpdate={can.update}
-                              switches={switches}
-                              showLabel
-                            />
-                          ))}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
-            </div>
           ) : (
-            <Table
-              aria-label={t('notificationSettings.types.matrix')}
-              className='table-fixed'
-            >
-              <colgroup>
-                <col />
-                <col className='w-32 lg:w-40' />
-                <col className='w-32 lg:w-40' />
-                <col className='w-32 lg:w-40' />
-              </colgroup>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('notificationSettings.types.type')}</TableHead>
-                  {CHANNEL_KEYS.map((channel) => {
-                    const global = channelOf(channel);
-                    const off =
-                      global && (!global.enabled || !global.configured);
-                    return (
-                      <TableHead
-                        key={channel}
-                        className='h-auto py-1 text-center whitespace-normal'
-                      >
-                        <span
-                          className={cn(
-                            'flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5',
-                            off && 'text-muted-foreground',
-                          )}
-                        >
-                          <ChannelName channel={channel} />
-                          <ChannelStateBadge channel={global} />
-                        </span>
-                      </TableHead>
-                    );
-                  })}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {groups.map((entry) => (
-                  <Fragment key={entry.key}>
-                    <TableRow
-                      className='hover:bg-transparent'
-                      // The theme's 40px row is for a row of data; a group's title line is 32px (inline: it beats the theme rule).
-                      style={{ height: 32 }}
-                    >
-                      <TableCell
-                        colSpan={4}
-                        className='py-1 pointer-coarse:h-11'
-                      >
+            <DataTable<Scenario>
+              tableId='settings.notifications.types'
+              tableLabel={t('notificationSettings.types.matrix')}
+              columns={columns}
+              data={shown}
+              getRowId={(scenario) => scenario.id}
+              pagination={false}
+              sortableColumns={[]}
+              // Under 768px each scenario is a card with three labelled switch rows (DataTable's own card mode, so the
+              // group headings, the sticky toolbar and the sizes are the table's, not a second hand-made list).
+              renderCard={renderCard}
+              groups={{
+                by: (scenario) => scenario.group,
+                head: (key) => {
+                  const entry = groups.find((item) => item.key === key);
+                  return [
+                    {
+                      key: `group-${key}`,
+                      tone: 'group',
+                      label: (
                         <GroupHeading
-                          group={entry.key}
-                          title={textOf(t, entry.items[0].category)}
+                          group={key as ScenarioGroup}
+                          title={
+                            entry ? textOf(t, entry.items[0].category) : ''
+                          }
                         />
-                      </TableCell>
-                    </TableRow>
-                    {entry.items.map((scenario) => (
-                      <TableRow key={scenario.id}>
-                        <TableCell className='whitespace-normal'>
-                          <ScenarioTitle
-                            scenario={scenario}
-                            to={linkTo(scenario)}
-                          />
-                        </TableCell>
-                        {CHANNEL_KEYS.map((channel) => (
-                          <TableCell key={channel} className='text-center'>
-                            <ChannelCell
-                              scenario={scenario}
-                              channel={channel}
-                              global={channelOf(channel)}
-                              canUpdate={can.update}
-                              switches={switches}
-                            />
-                          </TableCell>
-                        ))}
-                      </TableRow>
-                    ))}
-                  </Fragment>
-                ))}
-              </TableBody>
-            </Table>
+                      ),
+                    },
+                  ];
+                },
+              }}
+            />
           )}
         </div>
       )}
@@ -479,7 +455,7 @@ function ScenarioTitle({
         className='flex min-w-0'
         title={`${textOf(t, scenario.trigger)}\n${textOf(t, scenario.recipients)}`}
       >
-        <ToneChip tone='slate' icon={Users}>
+        <ToneChip tone='slate' icon={Users} wrap>
           {textOf(t, scenario.recipients)}
         </ToneChip>
       </span>

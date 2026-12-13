@@ -3,12 +3,6 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { CompanyPreview } from '../../client/pages/settings/accounting/company-preview.js';
-import { RoleCan } from '../../client/pages/settings/permissions/matrix/role-can.js';
-import type {
-  Draft,
-  MatrixModule,
-  MatrixSection,
-} from '../../client/pages/settings/permissions/matrix/modules.js';
 import { UserCell } from '../../client/pages/settings/user-admin/parts.js';
 import { readableObjectLabel } from '../../client/pages/settings/audit/labels.js';
 import enUS from '../../client/locales/en-US.js';
@@ -24,7 +18,11 @@ const namespaces = {
 
 describe('company print header preview', () => {
   const form = (values: Record<string, string>) =>
-    ({ value: (name: string) => values[name] ?? '' }) as never;
+    // The preview also marks the fields being edited; nothing is edited in these tests.
+    ({
+      value: (name: string) => values[name] ?? '',
+      changed: () => false,
+    }) as never;
 
   it('draws what was typed and shows a dashed box for every field still empty', async () => {
     await renderWithApp(
@@ -51,78 +49,6 @@ describe('company print header preview', () => {
     const preview = await screen.findByLabelText('Print header');
     expect(within(preview).getByText('12 Nguyễn Huệ')).toBeInTheDocument();
     expect(within(preview).queryByText('Address')).toBeNull();
-  });
-});
-
-describe('role sentences', () => {
-  const action = (name: string, column: string) => ({ name, column });
-  const module = (key: string, title: string): MatrixModule =>
-    ({
-      key,
-      kind: 'admin',
-      title,
-      section: 'admin',
-      actions: [action('read', 'view'), action('update', 'edit')],
-      scopes: [],
-      groups: [],
-      haystack: title,
-    }) as unknown as MatrixModule;
-  const sections: MatrixSection[] = [
-    {
-      key: 'admin',
-      title: 'Administration',
-      admin: true,
-      modules: [
-        module('a', 'Audit'),
-        module('b', 'Numbering'),
-        module('c', 'Excel'),
-      ],
-    },
-  ];
-
-  it('names the modules at each level and leaves a module with nothing out', async () => {
-    const draft = {
-      a: { actions: ['read', 'update'], scope: 'erp.all' },
-      b: { actions: ['read'], scope: 'erp.all' },
-      c: { actions: [], scope: 'erp.all' },
-    } as unknown as Draft;
-    await renderWithApp(<RoleCan sections={sections} draft={draft} />, {
-      namespace,
-      namespaces,
-    });
-    const box = await screen.findByLabelText('People with this role can');
-    expect(within(box).getByText('Full access').nextSibling).toHaveTextContent(
-      'Audit',
-    );
-    expect(within(box).getByText('View only').nextSibling).toHaveTextContent(
-      'Numbering',
-    );
-    expect(within(box).queryByText('Excel')).toBeNull();
-  });
-
-  it('says so for a role that holds nothing', async () => {
-    await renderWithApp(<RoleCan sections={sections} draft={{}} />, {
-      namespace,
-      namespaces,
-    });
-    expect(await screen.findByText(/no permissions yet/u)).toBeInTheDocument();
-  });
-
-  it('opens a module from its name', async () => {
-    const opened: string[] = [];
-    const draft = {
-      a: { actions: ['read', 'update'], scope: 'erp.all' },
-    } as unknown as Draft;
-    await renderWithApp(
-      <RoleCan
-        sections={sections}
-        draft={draft}
-        onOpen={(k) => opened.push(k)}
-      />,
-      { namespace, namespaces },
-    );
-    (await screen.findByRole('button', { name: 'Audit' })).click();
-    expect(opened).toEqual(['a']);
   });
 });
 

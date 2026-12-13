@@ -61,6 +61,16 @@ function pageOf(
   return undefined;
 }
 
+/** The path of the page a route name opens for this viewer, or undefined when it has none or the viewer may not open it. */
+export function pathOfRoute(
+  name: string,
+  routes: readonly AppClientRegisteredRoute[],
+  denied: ReadonlySet<string>,
+): string | undefined {
+  const route = findRoute(routes, name);
+  return route ? pageOf(route, denied)?.path : undefined;
+}
+
 /** The button of a row: none when the viewer may not open that screen. */
 export function actionOf(
   check: SystemCheck,

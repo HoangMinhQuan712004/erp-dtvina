@@ -22,6 +22,7 @@ import {
   listResponse,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
+import { databaseManagerToken } from '@nocobase/db';
 import type { JobsConfig } from '@nocobase/jobs';
 import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
@@ -100,6 +101,10 @@ const StatusSchema = BackendSchema.extend({
       scope: z.string(),
       openedAt: z.string(),
       counts: Counts,
+      oldestWaitingAt: z.string().optional().meta({
+        description:
+          'When the oldest waiting job was queued; absent when none waits.',
+      }),
       workers: z.array(
         z.object({
           process: z.string(),
@@ -127,11 +132,27 @@ const StatusSchema = BackendSchema.extend({
                 error: z.string().optional(),
               })
               .optional(),
+            history: z
+              .array(
+                z.object({
+                  outcome: z.enum(['completed', 'failed']),
+                  scheduledAt: z.string(),
+                  finishedAt: z.string(),
+                }),
+              )
+              .optional()
+              .meta({ description: 'The last 14 firings, newest first.' }),
           }),
         )
         .optional(),
     }),
   ),
+  doneByQueue: z.record(z.string(), z.number()).meta({
+    description: 'Jobs finished in the last 24 hours by queue name.',
+  }),
+  doneByHour: z.array(z.object({ at: z.number(), count: z.number() })).meta({
+    description: 'Jobs finished in each of the last 24 hours, oldest first.',
+  }),
 }) satisfies z.ZodType<BackendStatus>;
 
 const FailedJobSchema = z.object({
@@ -143,7 +164,17 @@ const FailedJobSchema = z.object({
   enqueuedAt: z.string(),
   processedAt: z.string().optional(),
   finishedAt: z.string().optional(),
+  requestedBy: z.string().optional().meta({
+    description:
+      'The id of the person whose request queued the job; absent for work nobody asked for.',
+  }),
 }) satisfies z.ZodType<FailedJobView>;
+const FailedJobWithName = FailedJobSchema.extend({
+  requestedByName: z.string().nullable().meta({
+    description:
+      'The name of that person; null when nobody asked or the account is gone.',
+  }),
+});
 
 const BackendParams = z.object({ backend: z.string().min(1).max(64) }).strict();
 const JobParams = BackendParams.extend({
@@ -276,7 +307,7 @@ export const backgroundJobsRoutes: AppApiRouteContribution<Application> =
         description:
           'Newest first, with the failure message, the first lines of the stack trace and the attempts made. Payloads are not returned.',
         operationId: 'backgroundJobsListFailedJobs',
-        responses: { '200': listResponse(FailedJobSchema), ...errors },
+        responses: { '200': listResponse(FailedJobWithName), ...errors },
       }),
       apiValidator('param', BackendParams),
       apiValidator('query', FailedQuery),
@@ -286,10 +317,64 @@ export const backgroundJobsRoutes: AppApiRouteContribution<Application> =
         const page = await translate(() =>
           required().listFailedJobs(backend, queue, { offset, limit }),
         );
+        const ids = [
+          ...new Set(page.items.flatMap((job) => job.requestedBy ?? [])),
+        ];
+        const names = new Map<string, string>();
+        if (ids.length)
+          for (const row of await app.container
+            .resolve(databaseManagerToken)
+            .connection()
+            .query.selectFrom('user')
+            .select(['id', 'name'])
+            .where('id', 'in', ids)
+            .execute<{ id: string; name: string }>())
+            names.set(String(row.id), row.name);
         return context.json({
-          data: page.items,
+          data: page.items.map((job) => ({
+            ...job,
+            requestedByName: job.requestedBy
+              ? (names.get(job.requestedBy) ?? null)
+              : null,
+          })),
           meta: { total: page.total, offset, limit },
         });
+      },
+    );
+
+    router.post(
+      '/backgroundJobs/backends/:backend/failedJobs/:jobId/discard',
+      allowed('retry'),
+      describeRoute({
+        tags: ['BackgroundJobs'],
+        summary: 'Skip a failed job for good',
+        description:
+          'Removes the failed job so it never runs again ("Bỏ qua"). Needs the same permission as retrying. 400 FAILED_PRECONDITION when the job is not failed any more. Written to the audit trail.',
+        operationId: 'backgroundJobsDiscardFailedJob',
+        responses: {
+          '204': emptyResponse('Removed.'),
+          '400': apiErrorResponse(400),
+          ...errors,
+        },
+      }),
+      apiValidator('param', JobParams),
+      apiValidator('json', RetryInput),
+      async (context) => {
+        const { backend, jobId } = context.req.valid('param');
+        const { queue } = context.req.valid('json');
+        await translate(() =>
+          required().discardFailedJob(backend, queue, jobId),
+        );
+        if (app.container.has(auditServiceToken))
+          await app.container.resolve(auditServiceToken).recordStandalone({
+            category: 'admin',
+            action: 'jobs.discard',
+            objectType: 'jobs.backend',
+            objectId: jobId.slice(0, 64),
+            objectLabel: queueScope(queue),
+            changes: { details: { backend, queue, jobId } },
+          });
+        return context.body(null, 204);
       },
     );
 

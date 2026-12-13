@@ -114,3 +114,17 @@ Business actions and the application's own agents (`ensureSystem`; they are not 
 - "Chi phí / Token" is `SegmentedButtons`, never a toggle styled as pills.
 - `Section` and `PlainEmpty` (`bits.tsx`) take an `icon` and `tone`; a section title and an empty state wear a tinted icon tile. The model-service table lists model names (not a count) so the row has no blank stretch at its end.
 - Dev has no runner or agent, so open AI screens with `storage/ui-workflow/vong-2-in-an-ai/mock-ai.mjs` (`MOCK=1`, `MOCK_DAYS=1` for a single day of data) through `chup.mjs`, `chup-ai-flow.mjs` and `chup-thu-gon.mjs`; the mock also answers the PATCH calls of switching an agent and choosing the default, so nothing real is written.
+
+## Tổng quan, bản phác v3 (vòng 3, 2026-12-12)
+
+- **Route** `GET /api/aiAssistant/figures` (quyền `agents.agents` đọc, `server/agents/setup-status.ts`): tháng lịch này và tháng trước (lượt, lỗi theo lý do, chi phí, số người hỏi, biểu đồ theo ngày), số người có quyền hỏi, lượt đang chờ và lượt tháng này của từng agent, và `askers`: tối đa 5 người hỏi nhiều nhất tháng này (đếm dòng `agRuns` theo `actorUserId`, nên đúng cả khi chưa có báo cáo dùng token) kèm đơn vị chính (`orgMemberships.isPrimary`, sau đó đơn vị đang hoạt động đầu tiên; người không có đơn vị thì không có dòng phụ), cộng số người và số lượt còn lại. Cột phải "Ai hỏi nhiều nhất" hiện cả khi chỉ có một người.
+- **Lý do lỗi** (`aiDesk.v3.reason.*`) có đủ mọi mã của `FAILURE_REASONS` và `JOB_ONLY_FAILURE_REASONS` của `@nocobase/agent-protocol`, dịch sang tiếng Việt; mã lạ thì rơi về "chưa rõ lý do", không bao giờ in mã thô. Thêm mã mới ở plugin thì thêm vào ba file locale `client/locales/ai-desk/`.
+- **Cột Chi phí**: có giá thì ghi số tiền; có lượt chạy mà chưa có giá thì ghi "Chưa có giá" (hoặc "Gói thuê bao" khi có gói), mờ; chưa có lượt thì "0 US$" mờ. Không bao giờ ghi 0 khi có lượt chưa tính giá.
+- **Cột Chạy ở đâu**: agent hệ thống ghi "Máy chủ"; agent có runner đang nối ghi "Máy riêng của <người>" (runner cá nhân) hoặc "Máy chung", dòng phụ "runner <tên>"; agent mất kết nối (chip "Mất kết nối") vẫn ghi máy được gắn lần cuối (`lastRunner`), còn dòng thứ hai của hàng nói máy im từ lúc nào và có bao nhiêu lượt đang chờ; chưa từng có máy thì "Chưa máy nào cài <công cụ>".
+- **Nền dòng cần xem** là 7% của màu tone trộn với `--card` (không phải 14% của chip, vì dòng rộng sẽ hồng đậm).
+- **Agent mặc định**: ô chọn luôn có agent mặc định trong danh sách tên dù nó bị giới hạn vai trò; hệ thống chưa đặt mặc định (`defaultAgentId` null) thì ô ghi "Chọn agent", và không có chip "Mặc định" ở dòng nào.
+- Kiểm thử: `tests/client/ai-desk.test.ts`, `ai-desk-wiring.test.ts`, `tests/server/ai-setup.test.ts`.
+
+## Tổng quan: bảng agent là DataTable (nguyên tắc 20, 2026-12-12)
+
+Bảng agent của Tổng quan là `DataTable` (`tableId='settings.ai.agents'`: cài đặt cột, kéo rộng, sắp xếp; thẻ trên điện thoại), không phải lưới tự vẽ. Câu "cần làm gì" của agent là dòng đỏ ngắn dưới tên (line-details.md), nút của nó ("Xem runner"...) là cột hành động của dòng. Dòng phụ "Ai hỏi được" và ô "Chưa máy nào cài..." xuống dòng, không cắt. Test của route `figures.askers` ở `tests/server/ai-setup.test.ts`.

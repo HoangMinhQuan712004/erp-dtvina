@@ -290,6 +290,7 @@ export const print = {
       example: 'Ví dụ',
       copy: 'Sao chép thẻ {{tag}}',
       searchType: 'Tìm loại chứng từ hoặc báo cáo',
+      search: 'Tìm thẻ, nghĩa hoặc ví dụ',
       copied: 'Đã chép',
       groups: {
         company: 'Công ty',

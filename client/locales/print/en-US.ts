@@ -295,6 +295,7 @@ export const print = {
       example: 'Example',
       copy: 'Copy the tag {{tag}}',
       searchType: 'Search document types or reports',
+      search: 'Search tags, meanings or examples',
       copied: 'Copied',
       groups: {
         company: 'Company',

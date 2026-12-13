@@ -193,12 +193,29 @@ beforeEach(() => {
 
 describe('the Quyền tab, viewing', () => {
   it('opens on Tổng quan with the granted modules only, read-only, and reports the layout', async () => {
+    const user = userEvent.setup();
     const { spies } = await renderTab();
+    // Reading is the table "Module / Mức / Được làm / Phạm vi", one row per subsystem; a row opens its modules below.
+    const table = await screen.findByRole('table');
+    expect(
+      within(table).getByRole('columnheader', { name: 'Level' }),
+    ).toBeVisible();
+    expect(
+      within(table).getByRole('columnheader', { name: 'Can do' }),
+    ).toBeVisible();
+    expect(
+      within(table).getByRole('columnheader', { name: 'Scope' }),
+    ).toBeVisible();
+    await user.click(within(table).getByRole('button', { name: 'Sales' }));
     const sales = await screen.findByRole('region', { name: 'Sales' });
     expect(within(sales).getByText('Quotation')).toBeVisible();
-    expect(screen.getByRole('region', { name: 'Purchasing' })).toBeVisible();
+    expect(
+      within(table).getByRole('button', { name: 'Purchasing' }),
+    ).toBeVisible();
     // "Granted" is the default for a role that has something: Inventory has nothing granted.
-    expect(screen.queryByRole('region', { name: 'Inventory' })).toBeNull();
+    expect(
+      within(table).queryByRole('button', { name: 'Inventory' }),
+    ).toBeNull();
     expect(screen.getByRole('button', { name: /Granted/u })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -238,20 +255,33 @@ describe('the Quyền tab, viewing', () => {
     const user = userEvent.setup();
     await renderTab();
     await user.click(await screen.findByRole('button', { name: /^All/u }));
-    expect(screen.getByRole('region', { name: 'Inventory' })).toBeVisible();
+    const table = screen.getByRole('table');
+    expect(
+      within(table).getByRole('button', { name: 'Inventory' }),
+    ).toBeVisible();
     await user.type(
       screen.getByRole('searchbox', { name: 'Search modules' }),
       'payslip',
     );
     await waitFor(() =>
-      expect(screen.queryByRole('region', { name: 'Sales' })).toBeNull(),
+      expect(within(table).queryByRole('button', { name: 'Sales' })).toBeNull(),
     );
-    expect(screen.getByRole('button', { name: /Payslip/u })).toBeVisible();
+    // The one row left is the subsystem holding Payslip; opened, it lists the module.
+    await user.click(within(table).getByRole('button', { name: 'People' }));
+    expect(
+      await screen.findByRole('button', { name: /Payslip/u }),
+    ).toBeVisible();
     await waitFor(() => expect(search()).toContain('q=payslip'));
     expect(search()).toContain('granted=0');
     await user.clear(screen.getByRole('searchbox', { name: 'Search modules' }));
     await user.click(screen.getByRole('button', { name: /Risky/u }));
-    // Only Sales order holds a risky action (Delete).
+    // Only Sales order holds a risky action (Delete): the Sales row alone is left, and says so with a risk chip.
+    await waitFor(() =>
+      expect(
+        within(table).queryByRole('button', { name: 'Purchasing' }),
+      ).toBeNull(),
+    );
+    await user.click(within(table).getByRole('button', { name: 'Sales' }));
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: /Quotation/u })).toBeNull(),
     );
@@ -262,6 +292,7 @@ describe('the Quyền tab, viewing', () => {
   it("opens a module's DetailDrawer, read-only, with the way to every role on it", async () => {
     const user = userEvent.setup();
     await renderTab();
+    await user.click(await screen.findByRole('button', { name: 'Sales' }));
     await user.click(await screen.findByRole('button', { name: /Quotation/u }));
     const drawer = await screen.findByRole('complementary', {
       name: 'Quotation',
@@ -295,7 +326,7 @@ describe('the Quyền tab, viewing', () => {
       },
     });
     expect(
-      await screen.findByRole('region', { name: 'Administration' }),
+      await screen.findByRole('button', { name: 'Administration' }),
     ).toBeVisible();
     // No band of its own at the foot of the matrix (owner's review rule 10): the line is in the legend.
     expect(
@@ -317,7 +348,7 @@ describe('the Quyền tab, viewing', () => {
     await renderTab({ matrix: { documents: {}, admin: [] } });
     // Nothing granted: "All" is the default, every module shows at "None" instead of an empty page.
     expect(
-      await screen.findByRole('region', { name: 'Inventory' }),
+      await screen.findByRole('button', { name: 'Inventory' }),
     ).toBeVisible();
     expect(screen.getByRole('button', { name: /^All\s*\d/u })).toHaveAttribute(
       'aria-pressed',
@@ -334,7 +365,7 @@ describe('the Quyền tab, viewing', () => {
     ).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Show all modules' }));
     expect(
-      await screen.findByRole('region', { name: 'Inventory' }),
+      await screen.findByRole('button', { name: 'Inventory' }),
     ).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Edit permissions' }));
     expect(
@@ -481,12 +512,15 @@ describe('the Quyền tab, editing', () => {
     const bar = screen.getByRole('region', {
       name: 'Editing permissions',
     });
+    // The two bulk tools are one "Quick edit" menu in the save bar.
+    await user.click(within(bar).getByRole('button', { name: 'Quick edit' }));
     expect(
-      within(bar).getByRole('button', { name: 'Set a column' }),
+      await screen.findByRole('menuitem', { name: 'Copy from another role' }),
     ).toBeVisible();
     expect(
-      within(bar).getByRole('button', { name: 'Copy from' }),
+      screen.getByRole('menuitem', { name: 'Turn a whole column on or off' }),
     ).toBeVisible();
+    await user.keyboard('{Escape}');
     expect(screen.getByText('7 modules changed')).toBeVisible();
   });
 

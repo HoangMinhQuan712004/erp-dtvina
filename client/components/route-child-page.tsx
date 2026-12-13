@@ -160,7 +160,9 @@ function RouteChildPageLayer({
   return (
     <div
       className={cn(
-        'absolute inset-0 z-10 overflow-hidden bg-background',
+        // z-30: the sticky toolbar of a DataTable on the page beneath is z-20 and sits in no stacking context of its own, so a
+        // z-10 layer let that toolbar draw over this page's own toolbar (two "Lọc" buttons, kc4).
+        'absolute inset-0 z-30 overflow-hidden bg-background',
         className,
       )}
       data-slot='route-child-page'

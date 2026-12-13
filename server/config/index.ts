@@ -5,6 +5,7 @@ import {
   type AppConfigFactory,
 } from '@nocobase/app-server/config';
 import auth from './auth.js';
+import loginLock from './login-lock.js';
 import authorization from './authorization.js';
 import notification from './notification.js';
 import secrets from './secrets.js';
@@ -35,6 +36,7 @@ const audit = defineAuditConfig();
 const defaultConfigs: AppConfigFactory<{
   mailers: ReturnType<typeof mailers>;
   auth: ReturnType<typeof auth>;
+  loginLock: ReturnType<typeof loginLock>;
   authorization: ReturnType<typeof authorization>;
   notification: ReturnType<typeof notification>;
   secrets: ReturnType<typeof secrets>;
@@ -63,6 +65,8 @@ const defaultConfigs: AppConfigFactory<{
 }> = defaultAppConfigs({
   mailers,
   auth,
+  // Application change (xac-thuc/brief-dung.md): sign-in lock of one account, see server/users/login-lock.ts.
+  loginLock,
   authorization,
   notification,
   secrets,

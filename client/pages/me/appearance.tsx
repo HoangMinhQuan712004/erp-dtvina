@@ -9,17 +9,21 @@ import {
   SunMoon,
 } from 'lucide-react';
 import { useTheme } from 'next-themes';
-import { useId, type ReactElement, type ReactNode } from 'react';
+import { useApiClient, useToaster } from '@nocobase/app-client';
+import { useId, useState, type ReactElement, type ReactNode } from 'react';
 
 import { IconTile } from '#components/icon-tile';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { Button } from '#components/ui/button';
 import type { Tone } from '#components/tone';
 import { cn } from 'cn';
 
 import { useLocaleChange } from '../../layouts/components/use-locale-change.js';
 import { useThemePreset } from '../../theme/theme-context.js';
 import { themePresets } from '../../theme/theme-presets.js';
+import { ScopeChip, SectionTitle, TitleWithScope } from './parts.js';
+import { useFigure } from './use-figure.js';
 
 const COLOR_MODES = ['light', 'dark', 'system'] as const;
 
@@ -37,8 +41,17 @@ export default function AppearancePage(): ReactElement {
 
   return (
     <PageContainer className='max-w-4xl'>
-      <PageHeader title={t('settings.personal.appearance.title')} />
+      <PageHeader
+        title={
+          <TitleWithScope
+            title={t('personal.me.appearance.title')}
+            scope={<ScopeChip rule={t('personal.me.appearance.scopeRule')} />}
+          />
+        }
+        description={t('personal.me.appearance.lead')}
+      />
       <div className='flex flex-col gap-5'>
+        <LivePreview dense={preset === 'compact'} />
         <Choices
           icon={SunMoon}
           tone='violet'
@@ -89,8 +102,131 @@ export default function AppearancePage(): ReactElement {
             }))}
           />
         ) : null}
+        <SavedTables />
       </div>
     </PageContainer>
+  );
+}
+
+/** How many rows of a list a screen shows in each density, from this window's size (the preview's one sentence). */
+function rowsFor(height: number, rowHeight: number): number {
+  return Math.max(1, Math.floor((height - 260) / rowHeight));
+}
+
+/**
+ * A small payment-voucher table in the density that is chosen now, with one sentence about this window: how many rows
+ * each density shows. The choice above changes the table at once, so the person sees the result before leaving.
+ */
+function LivePreview({ dense }: { readonly dense: boolean }): ReactElement {
+  const { t } = useTranslation();
+  const [size] = useState(() => ({
+    width: window.innerWidth,
+    height: window.innerHeight,
+  }));
+  const rows = [
+    ['PC-0412', 'Công ty Hoàng Long', '12.400.000'],
+    ['PC-0411', 'Cửa hàng Minh Anh', '3.250.000'],
+    ['PC-0410', 'Điện lực Hà Nội', '8.900.000'],
+    ['PC-0409', 'Vận tải Bắc Nam', '5.600.000'],
+  ];
+  return (
+    <section
+      aria-label={t('personal.me.appearance.preview')}
+      className='bg-card flex flex-col gap-3 rounded-lg border p-4'
+    >
+      <SectionTitle>{t('personal.me.appearance.preview')}</SectionTitle>
+      <table
+        data-testid='appearance-preview'
+        className='text-14 w-full border-collapse'
+      >
+        <tbody>
+          {rows.map((row) => (
+            <tr
+              key={row[0]}
+              className={cn('border-b last:border-b-0', dense ? 'h-8' : 'h-11')}
+            >
+              {row.map((cell, index) => (
+                <td
+                  key={cell}
+                  className={cn(
+                    'border-r px-2 last:border-r-0',
+                    index === 2 && 'text-right tabular-nums',
+                  )}
+                >
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className='text-12 text-muted-foreground'>
+        {t('personal.me.appearance.density', {
+          width: size.width,
+          compact: rowsFor(size.height, 32),
+          comfortable: rowsFor(size.height, 44),
+        })}
+      </p>
+    </section>
+  );
+}
+
+interface SavedTable {
+  readonly tableId: string;
+  readonly updatedAt: string;
+}
+
+/** The tables whose columns this person changed (M12), each with a reset. Hidden when there is none. */
+function SavedTables(): ReactElement | null {
+  const { t } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const saved = useFigure<SavedTable[]>('me/tableSettings');
+  const [busy, setBusy] = useState<string>();
+  if (!saved.data || saved.data.length === 0) return null;
+  const reset = async (tableId: string): Promise<void> => {
+    setBusy(tableId);
+    try {
+      await api.request({
+        path: `me/tableSettings/${encodeURIComponent(tableId)}`,
+        method: 'DELETE',
+      });
+      toaster.show({
+        type: 'success',
+        title: t('personal.me.appearance.resetDone'),
+      });
+      saved.reload();
+    } catch {
+      toaster.show({ type: 'error', title: t('personal.security.failed') });
+    } finally {
+      setBusy(undefined);
+    }
+  };
+  return (
+    <section className='bg-card flex flex-col gap-2 rounded-lg border p-4'>
+      <SectionTitle>
+        {t('personal.me.appearance.tables', { count: saved.data.length })}
+      </SectionTitle>
+      <ul className='divide-y'>
+        {saved.data.map((item) => (
+          <li
+            key={item.tableId}
+            className='flex min-h-11 items-center justify-between gap-3'
+          >
+            <span className='text-14 min-w-0 break-words'>{item.tableId}</span>
+            <Button
+              variant='outline'
+              size='sm'
+              className='pointer-coarse:min-h-11'
+              disabled={busy === item.tableId}
+              onClick={() => void reset(item.tableId)}
+            >
+              {t('personal.me.appearance.reset')}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

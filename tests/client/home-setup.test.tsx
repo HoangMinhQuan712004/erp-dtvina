@@ -1,5 +1,9 @@
 import { apiClientToken, realtimeClientToken } from '@nocobase/app-client';
 import {
+  AuthenticationProvider,
+  authenticationClientToken,
+} from '@nocobase/app-plugin-authentication/client';
+import {
   AuthorizationClient,
   authorizationClientToken,
   type AuthorizationSnapshot,
@@ -11,7 +15,7 @@ import {
 } from '@nocobase/app-testing/client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import packageMetadata from '../../package.json' with { type: 'json' };
 import enUS from '../../client/locales/en-US.js';
@@ -157,6 +161,29 @@ function renderHome(
       server.status = withStep(server.status, step(key, 0, { skipped: true }));
       return { data: server.status };
     }
+    if (path === 'documents/bankAccount/records')
+      return {
+        data: {
+          items: [
+            {
+              id: 'a1',
+              name: 'Payment account Vietcombank',
+              bank: 'k1',
+              bankAccountNo: '0071 0001 2345',
+              companyAccount: 'l1',
+            },
+          ],
+          hasMore: false,
+          refs: {
+            users: {},
+            units: {},
+            catalogs: {
+              bank: { k1: { name: 'Vietcombank' } },
+              account: { l1: { name: '1121 Cash in bank' } },
+            },
+          },
+        },
+      };
     if (path === 'excel/types')
       return {
         data: [
@@ -169,22 +196,40 @@ function renderHome(
   return {
     calls,
     server,
-    rendered: renderWithApp(<HomeRoute />, {
-      namespace: packageMetadata.name,
-      namespaces: { [packageMetadata.name]: enUS },
-      fetch: answerApi(api),
-      services: (app) => {
-        app.container.singleton(
-          authorizationClientToken,
-          (resolver) =>
-            new AuthorizationClient(resolver.resolve(apiClientToken)),
-        );
-        const realtime = app.container.resolve(realtimeClientToken);
-        vi.spyOn(realtime, 'watch').mockReturnValue({ close: vi.fn() });
-        vi.spyOn(realtime, 'subscribe').mockReturnValue(vi.fn());
-        vi.spyOn(realtime, 'onOpen').mockReturnValue(vi.fn());
+    rendered: renderWithApp(
+      <AuthenticationProvider>
+        <HomeRoute />
+      </AuthenticationProvider>,
+      {
+        namespace: packageMetadata.name,
+        namespaces: { [packageMetadata.name]: enUS },
+        fetch: answerApi(api),
+        services: (app) => {
+          app.container.instance(authenticationClientToken, {
+            getSession: async () => ({
+              data: {
+                user: {
+                  id: 'u1',
+                  name: 'Nguyễn Thị Lan',
+                  email: 'l@e.x',
+                  image: null,
+                },
+                session: { id: 's1' },
+              },
+            }),
+          });
+          app.container.singleton(
+            authorizationClientToken,
+            (resolver) =>
+              new AuthorizationClient(resolver.resolve(apiClientToken)),
+          );
+          const realtime = app.container.resolve(realtimeClientToken);
+          vi.spyOn(realtime, 'watch').mockReturnValue({ close: vi.fn() });
+          vi.spyOn(realtime, 'subscribe').mockReturnValue(vi.fn());
+          vi.spyOn(realtime, 'onOpen').mockReturnValue(vi.fn());
+        },
       },
-    }),
+    ),
   };
 }
 
@@ -303,6 +348,49 @@ describe('the first setup on the home page', () => {
     expect(calls.filter((call) => call.path === 'erp/setup')).toHaveLength(
       reads,
     );
+  });
+
+  it('lists the bank accounts of the company in a table on the bank step and offers to add one', async () => {
+    const user = userEvent.setup();
+    const { rendered } = renderHome(twoDone);
+    await rendered;
+    await screen.findByText('2 of 7 done');
+    await user.click(line('bank'));
+    const table = await screen.findByRole('table');
+    expect(
+      await within(table).findByText('Payment account Vietcombank'),
+    ).toBeVisible();
+    expect(within(table).getByText('Vietcombank')).toBeVisible();
+    expect(within(table).getByText('0071 0001 2345')).toBeVisible();
+    expect(within(table).getByText('1121 Cash in bank')).toBeVisible();
+    expect(screen.getByRole('button', { name: copy.bank.add })).toBeVisible();
+  });
+
+  it('shows the bank accounts as cards at 390, each with its bank, number and ledger account, and no table', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    onTestFinished(() => vi.unstubAllGlobals());
+    const user = userEvent.setup();
+    const { rendered } = renderHome(twoDone);
+    await rendered;
+    await screen.findByText('2 of 7 done');
+    await user.click(line('bank'));
+    const card = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>(
+        '[data-slot="data-table-card"]',
+      );
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(within(card).getByText('Payment account Vietcombank')).toBeVisible();
+    expect(within(card).getByText('Vietcombank')).toBeVisible();
+    expect(within(card).getByText('0071 0001 2345')).toBeVisible();
+    expect(within(card).getByText('1121 Cash in bank')).toBeVisible();
   });
 
   it('skips a step, goes to the next one, and lets the skipped one be done after all', async () => {

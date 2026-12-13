@@ -4,6 +4,8 @@ import { cn } from 'cn';
 export interface SegmentedOption<V extends string> {
   readonly value: V;
   readonly label: ReactNode;
+  /** This choice alone cannot be taken (the others can). */
+  readonly disabled?: boolean;
 }
 
 /**
@@ -48,7 +50,7 @@ export function SegmentedButtons<V extends string>({
               selected
                 ? 'z-10 border-primary bg-primary/10 text-primary'
                 : 'text-foreground hover:bg-hover',
-              disabled && 'cursor-not-allowed opacity-60',
+              (disabled || option.disabled) && 'cursor-not-allowed opacity-60',
               'has-[:focus-visible]:z-20 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring',
             )}
           >
@@ -57,7 +59,7 @@ export function SegmentedButtons<V extends string>({
               name={name}
               value={option.value}
               checked={selected}
-              disabled={disabled}
+              disabled={disabled || option.disabled}
               onChange={() => onChange(option.value)}
               className='sr-only'
             />

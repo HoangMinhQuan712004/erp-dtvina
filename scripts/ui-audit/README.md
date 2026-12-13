@@ -56,3 +56,27 @@ The images stay on disk under `storage/ui-workflow/ui-audit/<date>/shots/`. `rep
 - Body row: 32px (44px by touch). A taller lowest row passes only when text in it really wraps (a name, a description).
   A cell whose text is shorter than **24 characters** and still wraps counts as a squeezed column and is an error: the table
   scrolls sideways instead. The 24-character limit was chosen by the audit's author and accepted by the coordinator.
+
+## Running on the dev app (http://127.0.0.1:13100/main)
+
+```sh
+set -a; . /root/.config/erp2-e2e.env; set +a        # the test account; the password is never printed
+flock /tmp/erp2-heavy.lock node scripts/ui-audit/self-check.mjs
+flock /tmp/erp2-heavy.lock node scripts/ui-audit/run.mjs --screens list:settings-numbering,list:settings-print-tags \
+  --widths 1440,1024,768,390 --base http://127.0.0.1:13100/main --date 2026-12-12-sau --budget 25
+node scripts/ui-audit/run.mjs --list-screens --rebuild-screens --base http://127.0.0.1:13100/main   # ids; after a screen was added
+```
+
+- The dev server answers over plain http, and its session cookie is named `__Secure-…`. `api.mjs` therefore hands Playwright that cookie
+  with `secure: true` and a `domain` (Chrome sends it to `127.0.0.1`, a trustworthy origin); without it `addCookies` fails with "Invalid cookie fields".
+- A run keeps a screen list in `<out>/screens.json`, built once. After adding a screen to `screens.ts` run with `--rebuild-screens`
+  (it only rebuilds the list; saved units stay). Use one `--date` for "before" and another for "after" and compare them with
+  `node storage/ui-workflow/vong-3/soat-luat/summ.mjs storage/ui-workflow/ui-audit/<date> [screen,screen] [q]` (errors per screen, widths merged).
+- The dev database has few records, so the record screens of types without a record are skipped there; lists and settings screens are fine.
+- `screens.ts` adds by hand the settings screens that the navigation walk does not reach (technical screens, print tags and log, the
+  process tabs, Tình trạng hệ thống, the four AI pages). Add a new one to the `extra` list there and rebuild the screen list.
+- `discover.mjs` MERGES into `screens.generated.json` (2026-12-12). It used to write only what its walk found; on the dev server (menus draw late,
+  nearly empty database, so most types have no record to follow) that left a fraction of the 216 entries and lost the record routes. It now
+  keeps every old list, takes the shorter title, and keeps the old route of a type that has no record now. `--replace` writes exactly what the walk found.
+- Rule 30 is "centred on the row's height" (owner 2026-12-12): `rowAlign` flags a cell whose text block is more than 4px off the middle of its cell.
+  It no longer asks for the first line to match.

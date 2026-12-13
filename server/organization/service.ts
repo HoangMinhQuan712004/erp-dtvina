@@ -55,6 +55,7 @@ export type OrgErrorReason =
   | 'PRIMARY_NOT_UNIQUE'
   | 'INTAKE_INVALID'
   | 'TRANSFER_TARGET_INVALID'
+  | 'TRANSFER_SEAT_INVALID'
   | 'TRANSFER_UNDO_STALE';
 
 /** A refusal the routes turn into an `ApiError` with this reason, which the page translates. */
@@ -1857,11 +1858,19 @@ export class OrganizationService {
    * (`org.memberTransfer` on the person, linked to both units), plus the per-person access rows. The row keeps in
    * `details.before` the two memberships as they were (the source's join date included) and in `details.after` the
    * target's as left, which {@link undoTransfer} puts back.
+   *
+   * `options` (the "Xếp vào đơn vị" box): `title` replaces the job title in the target (null clears it; left out keeps the
+   * title they have), `primary: true` makes the target their primary unit whatever the source was (the primary unit it
+   * took the flag from is kept in `details.before.primaryCleared`), and `position` also seats them in the target:
+   * `head` (one person only, replacing the head, who stays a member; a deputy there stops being one), `deputy` or
+   * `dispatcher`. Refusals: `TRANSFER_SEAT_INVALID` (field `position`) for several heads, `HEAD_IS_DEPUTY` for naming
+   * the head of the target deputy. What the seat changed is kept in `details.before.seat` for the undo.
    */
   async transferMembers(
     sourceId: string,
     userIds: readonly string[],
     targetId: string,
+    options: TransferOptions = {},
   ): Promise<OrgWriteResult & { readonly moved: readonly string[] }> {
     return this.database.connection().transaction(async (transaction) => {
       const snapshot = await this.snapshotIn(transaction);
@@ -1895,6 +1904,25 @@ export class OrganizationService {
       const moving = wanted.filter((id) => inSource.has(id));
       if (!moving.length)
         return { changedUsers: [], replacedPrimary: [], moved: [] };
+      const position = options.position ?? 'member';
+      const newTitle =
+        options.title === undefined ? undefined : options.title || null;
+      const targetDeputies = snapshot.deputies.get(targetId) ?? [];
+      const targetDispatchers = snapshot.dispatchers.get(targetId) ?? [];
+      if (position === 'head' && moving.length > 1)
+        throw new OrgError(
+          'TRANSFER_SEAT_INVALID',
+          'A unit has one head: move one person to take it.',
+          'position',
+        );
+      if (position === 'deputy' && moving.includes(target.headId ?? ''))
+        throw new OrgError(
+          'HEAD_IS_DEPUTY',
+          'The head of a unit cannot also be one of its deputies.',
+          'position',
+        );
+      const seatAccess: { userId: string; change: string }[] = [];
+      const seatPeople = new Set<string>();
       const joining = moving.filter((id) => !inTarget.has(id));
       await this.assertUsers(transaction, joining);
       const names = await this.namesIn(transaction, moving);
@@ -1918,42 +1946,93 @@ export class OrganizationService {
       for (const userId of moving) {
         const from = inSource.get(userId)!;
         const already = inTarget.get(userId);
+        const takePrimary = options.primary === true;
         const after = already
           ? {
-              isPrimary: already.isPrimary || from.isPrimary,
+              isPrimary: already.isPrimary || from.isPrimary || takePrimary,
               title:
-                (already.title ?? null) === null && from.title
-                  ? from.title
-                  : (already.title ?? null),
+                newTitle !== undefined
+                  ? newTitle
+                  : (already.title ?? null) === null && from.title
+                    ? from.title
+                    : (already.title ?? null),
             }
-          : { isPrimary: from.isPrimary, title: from.title ?? null };
+          : {
+              isPrimary: from.isPrimary || takePrimary,
+              title: newTitle !== undefined ? newTitle : (from.title ?? null),
+            };
+        // The primary unit the target took the flag from, put back by the undo (the source's own flag goes with it).
+        const primaryCleared =
+          takePrimary && !from.isPrimary && !already?.isPrimary
+            ? ((snapshot.membershipsOf.get(userId) ?? []).find(
+                (row) => row.isPrimary && row.unitId !== targetId,
+              )?.unitId ?? null)
+            : null;
         await transaction.query
           .deleteFrom(ORG_TABLES.memberships)
           .where('unitId', '=', sourceId)
           .where('userId', '=', userId)
           .execute();
         if (already) {
-          if ((already.title ?? null) === null && from.title)
+          if ((already.title ?? null) !== after.title)
             await transaction.query
               .updateTable(ORG_TABLES.memberships)
-              .set({ title: from.title })
+              .set({ title: after.title })
               .where('unitId', '=', targetId)
               .where('userId', '=', userId)
               .execute();
-          if (from.isPrimary && !already.isPrimary)
+          if (after.isPrimary && !already.isPrimary)
             await this.markPrimary(transaction, targetId, userId);
-        } else
+        } else {
           await transaction.query
             .insertInto(ORG_TABLES.memberships)
             .values({
               unitId: targetId,
               userId,
               isPrimary: from.isPrimary,
-              title: from.title ?? null,
+              title: after.title,
               createdAt: now,
             })
             .execute();
-        const jobTitle = already?.title ?? from.title ?? null;
+          if (after.isPrimary && !from.isPrimary)
+            await this.markPrimary(transaction, targetId, userId);
+        }
+        const seat: TransferSeat = {};
+        if (position === 'head' && target.headId !== userId) {
+          const wasDeputy = targetDeputies.includes(userId);
+          await transaction.query
+            .updateTable(ORG_TABLES.units)
+            .set({ headId: userId, updatedAt: now })
+            .where('id', '=', targetId)
+            .execute();
+          if (wasDeputy)
+            await this.writeDeputies(transaction, targetId, [], [userId]);
+          seat.head = { previous: target.headId ?? null, wasDeputy };
+          if (target.headId)
+            seatAccess.push({ userId: target.headId, change: 'headRemoved' });
+          seatAccess.push({ userId, change: 'headAdded' });
+          if (wasDeputy) seatAccess.push({ userId, change: 'deputyRemoved' });
+          if (target.headId) seatPeople.add(target.headId);
+        }
+        if (position === 'deputy' && !targetDeputies.includes(userId)) {
+          await this.writeDeputies(transaction, targetId, [userId], []);
+          seat.deputyAdded = true;
+          seatAccess.push({ userId, change: 'deputyAdded' });
+        }
+        if (
+          position === 'dispatcher' &&
+          !targetDispatchers.includes(userId) &&
+          !targetDeputies.includes(userId) &&
+          target.headId !== userId
+        ) {
+          await transaction.query
+            .insertInto(ORG_TABLES.dispatchers)
+            .values({ unitId: targetId, userId, createdAt: now })
+            .execute();
+          seat.dispatcherAdded = true;
+          seatPeople.add(userId);
+        }
+        const jobTitle = after.title;
         await this.record(transaction, {
           category: 'admin',
           action: 'org.memberTransfer',
@@ -1967,7 +2046,10 @@ export class OrganizationService {
               toTitle: target.title,
               jobTitle,
               primary: from.isPrimary,
+              position,
               before: {
+                ...(Object.keys(seat).length ? { seat } : {}),
+                ...(primaryCleared ? { primaryCleared } : {}),
                 source: {
                   isPrimary: from.isPrimary,
                   title: from.title ?? null,
@@ -1998,13 +2080,12 @@ export class OrganizationService {
         source,
         moving.map((userId) => ({ userId, change: 'memberRemoved' })),
       );
-      await this.recordAccessChange(
-        transaction,
-        target,
-        joining.map((userId) => ({ userId, change: 'memberAdded' })),
-      );
+      await this.recordAccessChange(transaction, target, [
+        ...joining.map((userId) => ({ userId, change: 'memberAdded' })),
+        ...seatAccess,
+      ]);
       return {
-        ...(await this.finish(transaction, moving)),
+        ...(await this.finish(transaction, [...moving, ...seatPeople])),
         // The target takes the place of the source as primary: name it as replaced for each such person (F22).
         replacedPrimary: moving
           .filter((id) => inSource.get(id)!.isPrimary)
@@ -2098,6 +2179,23 @@ export class OrganizationService {
           (now.title ?? null) !== details.after.title
         )
           throw stale(userId, 'their units changed after the move');
+        const seat = details.before.seat ?? {};
+        if (
+          (seat.head && target.headId !== userId) ||
+          (seat.deputyAdded &&
+            !(snapshot.deputies.get(targetId) ?? []).includes(userId)) ||
+          (seat.dispatcherAdded &&
+            !(snapshot.dispatchers.get(targetId) ?? []).includes(userId))
+        )
+          throw stale(userId, 'their seat changed after the move');
+        const cleared = details.before.primaryCleared;
+        if (
+          cleared &&
+          !(snapshot.membershipsOf.get(userId) ?? []).some(
+            (item) => item.unitId === cleared,
+          )
+        )
+          throw stale(userId, 'their units changed after the move');
         plan.push({ userId, eventId: row.id, before: details.before });
       }
       if (!plan.length)
@@ -2106,7 +2204,42 @@ export class OrganizationService {
         transaction,
         plan.map((item) => item.userId),
       );
+      const seatAccess: { userId: string; change: string }[] = [];
+      const seatPeople = new Set<string>();
       for (const { userId, eventId, before } of plan) {
+        // The seat the move gave in the target goes first, exactly as it was.
+        const seat = before.seat ?? {};
+        if (seat.head) {
+          await transaction.query
+            .updateTable(ORG_TABLES.units)
+            .set({ headId: seat.head.previous, updatedAt: new Date() })
+            .where('id', '=', targetId)
+            .execute();
+          if (seat.head.wasDeputy)
+            await this.writeDeputies(transaction, targetId, [userId], []);
+          seatAccess.push({ userId, change: 'headRemoved' });
+          if (seat.head.previous) {
+            seatAccess.push({
+              userId: seat.head.previous,
+              change: 'headAdded',
+            });
+            seatPeople.add(seat.head.previous);
+          }
+          if (seat.head.wasDeputy)
+            seatAccess.push({ userId, change: 'deputyAdded' });
+        }
+        if (seat.deputyAdded) {
+          await this.writeDeputies(transaction, targetId, [], [userId]);
+          seatAccess.push({ userId, change: 'deputyRemoved' });
+        }
+        if (seat.dispatcherAdded) {
+          await transaction.query
+            .deleteFrom(ORG_TABLES.dispatchers)
+            .where('unitId', '=', targetId)
+            .where('userId', '=', userId)
+            .execute();
+          seatPeople.add(userId);
+        }
         if (before.target)
           await transaction.query
             .updateTable(ORG_TABLES.memberships)
@@ -2133,6 +2266,9 @@ export class OrganizationService {
             createdAt: new Date(before.source.createdAt),
           })
           .execute();
+        // The target took their primary flag from another unit: it goes back there.
+        if (before.primaryCleared)
+          await this.markPrimary(transaction, before.primaryCleared, userId);
         await this.record(transaction, {
           category: 'admin',
           action: 'org.memberTransferUndo',
@@ -2174,13 +2310,12 @@ export class OrganizationService {
         plan.find((item) => item.before.sourceIntake)?.before.sourceIntake ??
           null,
       );
-      await this.recordAccessChange(
-        transaction,
-        target,
-        plan
+      await this.recordAccessChange(transaction, target, [
+        ...plan
           .filter((item) => !item.before.target)
           .map(({ userId }) => ({ userId, change: 'memberRemoved' })),
-      );
+        ...seatAccess,
+      ]);
       await this.recordAccessChange(
         transaction,
         source,
@@ -2188,7 +2323,7 @@ export class OrganizationService {
       );
       const restored = plan.map((item) => item.userId);
       return {
-        ...(await this.finish(transaction, restored)),
+        ...(await this.finish(transaction, [...restored, ...seatPeople])),
         replacedPrimary: [],
         restored,
       };
@@ -2227,6 +2362,22 @@ interface AutoSeatDrop {
   } | null;
 }
 
+/** What "Xếp vào đơn vị" asks besides the target (see {@link OrganizationService.transferMembers}). */
+export interface TransferOptions {
+  readonly position?: 'member' | 'head' | 'deputy' | 'dispatcher';
+  /** The job title in the target; null clears it; left out keeps the title they have. */
+  readonly title?: string | null;
+  /** True makes the target their primary unit. */
+  readonly primary?: boolean;
+}
+
+/** The seat a move gave in the target, as the trail row keeps it for the undo. */
+interface TransferSeat {
+  head?: { previous: string | null; wasDeputy: boolean };
+  deputyAdded?: boolean;
+  dispatcherAdded?: boolean;
+}
+
 interface TransferChanges {
   readonly fields?: {
     readonly unitId?: { readonly from?: unknown; readonly to?: unknown };
@@ -2234,6 +2385,9 @@ interface TransferChanges {
   readonly details?: {
     readonly undoOf?: string;
     readonly before?: {
+      readonly seat?: TransferSeat;
+      /** The unit whose primary flag the target took, which the undo gives back. */
+      readonly primaryCleared?: string;
       readonly source: {
         readonly isPrimary: boolean;
         readonly title: string | null;

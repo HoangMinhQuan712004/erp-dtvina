@@ -24,7 +24,7 @@ it('changes the color mode and theme the account menu also offers', async () => 
   );
   const user = userEvent.setup();
   expect(
-    screen.getByRole('heading', { level: 1, name: 'Preferences' }),
+    screen.getByRole('heading', { level: 1, name: /^Appearance and language/ }),
   ).toBeVisible();
   const mode = screen.getByRole('group', { name: 'Color mode' });
   await user.click(within(mode).getByRole('radio', { name: 'Dark' }));

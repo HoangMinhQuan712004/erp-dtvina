@@ -184,3 +184,18 @@ Báo cáo Thông tư 133 có khoá in riêng `tt133.b01a|b01b|b02|b03|f01` (mẫ
 - Trang Mẫu in mặc định là lưới thẻ (`templates-gallery.tsx`); "Danh sách" (bảng cũ) vẫn có, lựa chọn nhớ trong trình duyệt. Thẻ nào cũng phải cho thấy bản in, không chỉ tên.
 - Ảnh trang đầu do máy chủ dựng: `GET /api/print/templates/:id/thumbnail` (cần `manage`), dựng từ tệp của bản hiện hành với dữ liệu mẫu, lưu ở `print-thumbnails/v1/<revisionId>.png`; bản mới là ảnh mới (địa chỉ ảnh mang `?v=<revisionId>`). Dựng từng ảnh một (`inThumbnailLine`), không bao giờ nhiều LibreOffice cùng lúc; ảnh chỉ tải khi thẻ gần màn hình. Đổi cách dựng thì tăng `v1`.
 - Form tải mẫu dùng `FeedbackForm`, không dùng `<form>` thường: form thường luôn hỏi "Bỏ các thay đổi?" sau khi lưu. Sau khi xoá mẫu, làm mới mọi truy vấn trừ truy vấn của mẫu vừa xoá (nếu không ngăn còn mở sẽ gọi lại và nhận 404).
+
+## Vòng 3: mật độ (2026-12-12, docs/design/vong-3-day-dan.md, bản phác storage/ui-workflow/vong-3/in-an-ca-nhan/v2/)
+
+- **Mẫu in**: lưới thẻ dày (`templates-gallery.tsx`, 6 đến 9 thẻ một hàng ở 1440, `minmax(7.25rem,1fr)`): mỗi thẻ chỉ có ảnh trang, tên, chip "Mẫu riêng" hoặc "n mẫu"; không dòng phụ, không biểu tượng Word/Excel. Danh sách (`templates.tsx`) là bảng dày: Loại, Mẫu đang dùng ("Mẫu chuẩn" mờ, hoặc chip Mẫu riêng và tên), Tệp, In 30 ngày (`GET print/stats`, số 0 khi chưa in, để trống khi chưa đọc được), Cập nhật. Mặc định là Danh sách khi có trên 20 loại (`LIST_BY_DEFAULT_OVER`); lựa chọn của người dùng (`erp2.print.templates.layout`) thắng mặc định.
+- **Bảng nhỏ của trang cá nhân** (thiết bị, API key, loại thông báo) dùng `#components/dense-table` (`DenseTable`, `DenseTableFrame`): dòng 38px (44px khi chạm), chữ 13px, đường kẻ dọc mảnh. Hàng tiêu đề là của `styles.css` (không ghi đè được bằng class tiện ích, `[data-slot='table-head']` không nằm trong layer). Dưới 640px (`useNarrow`) mỗi dòng thành một thẻ. Bảng cần sắp xếp, lọc, phân trang vẫn là `DataTable`.
+- **Còn theo bản cũ, chưa dựng lại theo v2** (không có bản phác v2): ngăn mẫu (`template-drawer.tsx`), tải mẫu mới, Nhật ký, Thẻ dữ liệu, trang Agent, Tạo khoá. Ngăn mẫu đã có "Lần in gần nhất" dạng danh sách dày chứ chưa có hàng ô số.
+- Ảnh chụp thật và kịch bản: `storage/ui-workflow/vong-3/in-an-ca-nhan/build/chup.mjs <rộng> <tên màn>...` (đăng nhập bằng API, đọc `/root/.config/erp2-e2e.env`, không in mật khẩu).
+
+## Bộ đếm lượt gọi của API key (DUY NHẤT, 2026-12-12)
+
+`server/security/api-key-usage.ts`: `ApiKeyUsage.hit(keyId)` (một `INCR` Redis mỗi lượt gọi, qua `apiKeyUsageMiddleware`), `ApiKeyUsage.counts(keyIds, days)` (mỗi ngày một số, hôm nay đứng đầu, tối đa `KEEP_DAYS` = 8 ngày), lấy bằng `apiKeyUsageOf(app)`; không có Redis thì mỗi tiến trình đếm riêng. Đọc từ trình duyệt: `GET /api/me/apiKeyUsage?ids=a,b` (`server/routes/api-key-usage.ts`, chỉ trả khoá của chính người gọi), hook `useKeyUsage(ids)` ở `client/pages/me/api-keys/shared.ts`. Trang API key trong Cài đặt hệ thống phải dùng lại bộ đếm này, không dựng bộ đếm khác; nếu cần khoá của mọi người thì thêm một route có quyền quản trị ở cạnh route `me`, vẫn gọi `counts()`.
+
+### Vòng 3 đợt hai: mật độ còn lại
+
+Bảng ngắn (Nhật ký in, Thẻ dữ liệu) dùng `DenseTable` (`#components/dense-table`): dòng 38px (44px khi chạm), chữ 13px. Ngăn mẫu in: từ `@2xl` hai cột (xem trước bên trái, nút/công tắc/số lượt in/các mẫu cùng loại bên phải), nút "In thử/Tải về/Thay tệp" xếp dọc ở cột phải; điện thoại một cột, khung xem trước cao tối đa 42dvh. Danh sách mẫu in ở 390 là dòng 44px trở lên (`data-testid='print-row'`): tên, số lượt in 30 ngày, mẫu đang dùng (hoặc "Mẫu chuẩn").

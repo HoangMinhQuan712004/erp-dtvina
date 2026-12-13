@@ -86,7 +86,8 @@ export default function ExcelLimitsDialog(): ReactElement {
                 disabled: !valid || draft === undefined,
                 pendingLabel: t('settings.saving'),
               },
-              changed: draft === undefined ? [] : [t('chungTu.excelLimits.maxRows')],
+              changed:
+                draft === undefined ? [] : [t('chungTu.excelLimits.maxRows')],
               onUndo: () => setDraft(undefined),
               errorCount: valid ? 0 : 1,
               onCancel: close,
@@ -115,22 +116,36 @@ export default function ExcelLimitsDialog(): ReactElement {
           }}
         >
           <div className='flex flex-col gap-1.5'>
-            <Label htmlFor={`${id}-rows`}>{t('chungTu.excelLimits.maxRows')}</Label>
+            <Label htmlFor={`${id}-rows`}>
+              {t('chungTu.excelLimits.maxRows')}
+            </Label>
             <Input
               id={`${id}-rows`}
               inputMode='numeric'
               value={value}
               disabled={!canUpdate}
               aria-invalid={!valid || undefined}
-              onChange={(event) => setDraft(event.target.value.replace(/\D/gu, ''))}
+              onChange={(event) =>
+                setDraft(event.target.value.replace(/\D/gu, ''))
+              }
             />
-            <p className={valid ? 'text-sm text-muted-foreground' : 'text-sm text-destructive'}>
-              {valid ? t('chungTu.excelLimits.hint') : t('chungTu.excelLimits.invalid')}
+            <p
+              className={
+                valid
+                  ? 'text-sm text-muted-foreground'
+                  : 'text-sm text-destructive'
+              }
+            >
+              {valid
+                ? t('chungTu.excelLimits.hint')
+                : t('chungTu.excelLimits.invalid')}
             </p>
           </div>
           <p className='text-sm text-muted-foreground'>
             {t('chungTu.excelLimits.files', {
-              days: new Intl.NumberFormat(i18n.language).format(current.fileDays),
+              days: new Intl.NumberFormat(i18n.language).format(
+                current.fileDays,
+              ),
             })}
           </p>
         </FeedbackForm>

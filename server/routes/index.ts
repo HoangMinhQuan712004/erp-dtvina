@@ -58,16 +58,30 @@ import { todoRoutes } from './todo.js';
 import { inboxRoutes } from './inbox.js';
 import { searchRoutes } from './search.js';
 import { tableSettingsRoutes } from './table-settings.js';
+import { meSessionsRoutes } from './me-sessions.js';
+import { meProfileRoutes } from './me-profile.js';
+import { apiKeyUsageRoutes } from './api-key-usage.js';
+import { meFiguresRoutes } from './me-figures.js';
 import { userAdminRoutes } from './user-admin.js';
+import { authSupportRoutes } from './auth-support.js';
 import { usersListRoutes } from './users-list.js';
 import { backgroundJobsRoutes } from './background-jobs.js';
 import { systemStatusRoutes } from './system-status.js';
+import { schedulerRecentRunsRoutes } from './scheduler-recent-runs.js';
+import { technicalFiguresRoutes } from './technical-figures.js';
+import { settingsFiguresRoutes } from './settings-figures.js';
+import { publicBrandRoutes } from './public-brand.js';
 
 const routes: readonly AppRouteContribution<Application>[] = [
+  publicBrandRoutes,
   dimensionSyncRoutes,
   clientErrorRoutes,
   auditRoutes,
   tableSettingsRoutes,
+  meSessionsRoutes,
+  meProfileRoutes,
+  apiKeyUsageRoutes,
+  meFiguresRoutes,
   organizationRoutes,
   documentRoutes,
   excelRoutes,
@@ -85,9 +99,13 @@ const routes: readonly AppRouteContribution<Application>[] = [
   permissionModuleRoutes,
   usersListRoutes,
   userAdminRoutes,
+  authSupportRoutes,
   codeRoutes,
   backgroundJobsRoutes,
   systemStatusRoutes,
+  schedulerRecentRunsRoutes,
+  technicalFiguresRoutes,
+  settingsFiguresRoutes,
   notificationSettingsRoutes,
   accountingRoutes,
   erpSettingsRoutes,

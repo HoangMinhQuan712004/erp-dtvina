@@ -83,6 +83,7 @@ export default function ProcessDelegationsPage(): ReactElement {
             `approvals/delegations/${encodeURIComponent(id)}/cancel`
           }
           showFrom
+          asTable
           typeTitle={(type) => titles.get(type) ?? type}
         />
       </div>

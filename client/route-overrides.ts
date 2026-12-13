@@ -1,7 +1,4 @@
-import {
-  ACCOUNT_SECURITY_ROUTE_ID,
-  AUTHENTICATION_SETTINGS_ROUTE_ID,
-} from '@nocobase/app-plugin-authentication/client';
+import { AUTHENTICATION_SETTINGS_ROUTE_ID } from '@nocobase/app-plugin-authentication/client';
 import {
   defineClientRouteComponentOverrides,
   type AppClientRouteComponentOverrideDefinition,
@@ -11,6 +8,9 @@ import {
  * The technical screens of System settings (docs/design/lam-lai-ky-thuat.md): each replaces the page a plugin registers,
  * at the same route, path and permission, and reads that plugin's own HTTP routes. After raising the version of one of
  * these plugins, run the checklist in `.agents/rules/technical-screens.md` first.
+ *
+ * Kiểm tra bảo mật (`/me/security`) is no longer an override: the plugin's own "Account and security" route is dropped in
+ * `client/plugins.ts` and the application declares that page itself (`pages/me/routes.ts`).
  *
  * Not replaced on purpose: the system API key detail and create pages, rules and members' keys, and the sign-in method
  * guides. The personal key pages are replaced below; they use the authorization plugin's exported permission table.
@@ -22,12 +22,6 @@ export const routeComponentOverrides: readonly AppClientRouteComponentOverrideDe
       componentEntry: './client/pages/settings/technical/authentication',
       componentLoader: () =>
         import('./pages/settings/technical/authentication.js'),
-    },
-    {
-      // Personal settings › Tài khoản và bảo mật (docs/design/vong-2-ca-nhan.md): same Better Auth requests, own page.
-      routeId: ACCOUNT_SECURITY_ROUTE_ID,
-      componentEntry: './client/pages/me/security',
-      componentLoader: () => import('./pages/me/security.js'),
     },
     {
       // Personal settings: API key list, create and detail (docs/design/vong-2-ca-nhan.md). The permission table is the

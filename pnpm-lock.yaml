@@ -6,6 +6,7 @@ settings:
 
 patchedDependencies:
   '@nocobase/app-client@4.0.0-beta.17': fed3f4394151444e03eac8c5d5e6fd032540dabbbb6e775bfcb10be3218bcbff
+  '@nocobase/app-plugin-api-keys@1.0.0-beta.32': f797e9e36c8a200a6e8e966b9f14fa51f34f4704690148025a2c34b18dd1ec50
   '@nocobase/app-plugin-authorization@1.0.0-beta.44': 8bdb6da06754131273b9a3c47563aafee35d1a838a90a4f2506e005c59661233
   '@nocobase/app-plugin-file@1.0.0-beta.37': e8bf919401d23901eb1c5a1e9b531d2c1fd831b2e0ed68954e4a305c4da7e373
   '@nocobase/app-plugin-notification-providers@1.0.0-beta.23': 09d3bf3f6c2a4b9d7d48fe14556765d740bcee39033156f9be6113c398576a1f
@@ -41,7 +42,7 @@ importers:
         version: 2.0.0-beta.26(4ec621bc9c81979886f456a0682637a6)
       '@nocobase/app-plugin-api-keys':
         specifier: 1.0.0-beta.32
-        version: 1.0.0-beta.32(22ebb1428be093c9a821d8ccf0a0ffce)
+        version: 1.0.0-beta.32(patch_hash=f797e9e36c8a200a6e8e966b9f14fa51f34f4704690148025a2c34b18dd1ec50)(22ebb1428be093c9a821d8ccf0a0ffce)
       '@nocobase/app-plugin-authentication':
         specifier: 2.0.0-beta.28
         version: 2.0.0-beta.28(7ed17dfc776458f007cd1e0b53d1ec90)
@@ -11065,7 +11066,7 @@ snapshots:
       - encoding
       - supports-color
 
-  '@nocobase/app-plugin-api-keys@1.0.0-beta.32(22ebb1428be093c9a821d8ccf0a0ffce)':
+  '@nocobase/app-plugin-api-keys@1.0.0-beta.32(patch_hash=f797e9e36c8a200a6e8e966b9f14fa51f34f4704690148025a2c34b18dd1ec50)(22ebb1428be093c9a821d8ccf0a0ffce)':
     dependencies:
       '@base-ui/react': 1.9.0(@date-fns/tz@1.5.0)(@types/react@19.3.0)(date-fns@4.4.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@better-auth/api-key': 1.7.21(@better-auth/core@1.7.21(@better-auth/utils@0.5.1)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.5(zod@4.6.7))(jose@6.2.18)(kysely@0.29.9)(nanostores@1.5.5))(@better-auth/utils@0.5.1)(better-auth@1.7.21(@opentelemetry/api@1.9.1)(mysql2@3.26.1(@types/node@24.19.2))(pg@8.23.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vitest@4.1.12))(better-call@1.4.5(zod@4.6.7))

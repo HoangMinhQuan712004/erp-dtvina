@@ -65,7 +65,9 @@ import {
   conditionEditor,
   quyTrinh5,
   quyTrinh6,
+  quyTrinh7,
 } from './quy-trinh-duyet/en-US.js';
+import { usersRedo } from './nguoi-dung/en-US.js';
 import {
   numberingRedo,
   numberingV2,
@@ -73,6 +75,7 @@ import {
 } from './lam-lai-5-module/en-US.js';
 import notificationSettings from './notification-settings/en-US.js';
 import systemStatus from './system-status/en-US.js';
+import settingsAttention, { companyPage } from './settings-attention/en-US.js';
 import inboxEnUS from '../extensions/nocobase-inbox/locales/en-US.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/en-US.js';
 import type { LocaleResource } from '@nocobase/i18n';
@@ -140,6 +143,57 @@ const enUS = {
   // The application's copy goes here, one group per feature. A shared group such as `navigation` is extended by
   // spreading the system one first, `navigation: { ...systemEnUS.navigation, orders: 'Orders' }`, since a group
   // written here replaces the system group of the same name rather than merging with it.
+  // The sign-in page (owner 2026-12-12, docs: storage/ui-workflow/vong-3/dang-nhap/brief-dung-v3.md).
+  loginPage: {
+    brand: 'Superb ERP',
+    firstTitle: 'Sign in',
+    firstDescription: 'Use your username or company email.',
+    returningHello: 'Welcome back',
+    notYou: 'Not you?',
+    otherAccount: 'Use another account',
+    capsLock: 'Caps Lock is on',
+    submit: 'Sign in',
+    submitReturning: 'Get to work',
+    submitting: 'Signing in',
+    or: 'or',
+    google: 'Sign in with Google',
+    forgotUsername: 'Forgot your username? Ask your company administrator.',
+    identifierHint: 'e.g. thong.le or thong@company.com',
+    passwordHint: 'Your password',
+    language: 'Language',
+    blockedTitle: 'Too many attempts',
+    blockedWait:
+      'There were too many sign-in attempts from your network. Try again in {{time}}.',
+    blockedNoTime:
+      'There were too many sign-in attempts from your network. Wait a few minutes and try again.',
+    blockedLeft: 'left',
+    retry: 'Try again',
+    enteringTitle: 'Hello {{name}}',
+    enteringTitleAnonymous: 'Signed in',
+    enteringSub: 'Opening your workspace',
+    enteringLabel: 'Signed in successfully',
+    artLabel: 'What the application does',
+    dotsLabel: 'Choose a picture',
+    dotLabel: 'Show: {{tag}}',
+    slideOf: '{{n}} of {{total}}',
+    slides: {
+      approve: {
+        tag: 'Approvals',
+        title: 'Everything waiting for you is in the Inbox',
+        body: 'Payment requests, vouchers, invoices: open them, approve many at once.',
+      },
+      finance: {
+        tag: 'Accounting',
+        title: 'Books that follow the accounting regime',
+        body: 'The chart of accounts, ledgers and reports under Circular 99 or 133, as your company chooses.',
+      },
+      logistics: {
+        tag: 'Stock and sales',
+        title: 'Stock and sales share one catalogue',
+        body: 'Set up goods, customers and warehouses once; sales orders and stock vouchers use them.',
+      },
+    },
+  },
   navigation: {
     ...systemEnUS.navigation,
     // Application change: the two-tier shell (docs/design/sidebar.md).
@@ -511,6 +565,7 @@ const enUS = {
         sessionRevoke: 'Revoke a session',
         sessionsRevoke: 'Revoke sessions',
         otherSessionsRevoke: 'Revoke other sessions',
+        deviceNotMine: 'Reported an unknown device',
       },
       access: {
         denied: 'Access denied',
@@ -570,6 +625,8 @@ const enUS = {
         lookup: 'Look up users',
         resend: 'Resend an invitation',
         resetPassword: 'Reset password',
+        unlock: 'Unlock a locked account',
+        sendResetLink: 'Send a password reset link',
         revokeSessions: 'Revoke sessions',
       },
       asset: { restore: 'Restore an asset', scrap: 'Scrap an asset' },
@@ -578,6 +635,7 @@ const enUS = {
         create: 'Create API key',
         update: 'Update API key',
         delete: 'Delete API key',
+        permissionAdd: 'Add a permission to an API key',
       },
       authorization: {
         '*': 'Other permission action',
@@ -616,6 +674,7 @@ const enUS = {
         escalate: 'Escalate overdue approval',
         overdue: 'Approval overdue',
         delegate: 'Move task to delegate',
+        lockTransfer: 'Move approval when an account is locked',
       },
       work: {
         create: 'Make work',
@@ -971,6 +1030,8 @@ const enUS = {
   conditionEditor,
   quyTrinh5,
   quyTrinh6,
+  quyTrinh7,
+  usersRedo,
   numberingRedo,
   numberingV2,
   printRedo,
@@ -2654,6 +2715,8 @@ const enUS = {
   notificationSettings,
   // Cài đặt hệ thống › Tình trạng hệ thống (docs/design/cai-dat-gon.md, mục 5).
   systemStatus,
+  settingsAttention,
+  companyPage,
   org: {
     title: 'Organization',
     description: "The unit tree with each unit's head, deputies and members",
@@ -2858,6 +2921,36 @@ const enUS = {
       pickTitle: 'Move {{name}} to',
     },
     archive: {
+      rows: {
+        theseUnits: 'these units',
+        none: 'Nobody and no step is affected.',
+        units_one: '{{count}} unit below stops being in effect too.',
+        units_other: '{{count}} units below stop being in effect too.',
+        people_one: '{{count}} person no longer belongs to {{unit}}.',
+        people_other: '{{count}} people no longer belong to {{unit}}.',
+        noUnit_one:
+          '{{count}} has no other unit and moves to "People in no unit".',
+        noUnit_other:
+          '{{count}} have no other unit and move to "People in no unit".',
+        role_one:
+          '{{role}}: {{count}} person loses the role, which came only through this unit.',
+        role_other:
+          '{{role}}: {{count}} people lose the role, which came only through this unit.',
+        rolesMore_one: 'And {{count}} more role that someone loses.',
+        rolesMore_other: 'And {{count}} more roles that someone loses.',
+        steps_one:
+          '{{count}} step that sends work here will have nobody to receive it.',
+        steps_other:
+          '{{count}} steps that send work here will have nobody to receive them.',
+        stepsNamed_one:
+          '{{count}} step that sends work here will have nobody to receive it: {{names}}.',
+        stepsNamed_other:
+          '{{count}} steps that send work here will have nobody to receive them: {{names}}.',
+        stepsNamedMore_one:
+          '{{count}} step that sends work here will have nobody to receive it: {{names}} and {{more}} more.',
+        stepsNamedMore_other:
+          '{{count}} steps that send work here will have nobody to receive them: {{names}} and {{more}} more.',
+      },
       impact:
         '{{units}} units below stop being in effect, and {{people}} people lose roles they get through this branch.',
       impactSteps_one:
@@ -3017,6 +3110,7 @@ const enUS = {
         'This unit was used, so it can only be archived, not deleted.',
       TRANSFER_TARGET_INVALID:
         'The chosen unit cannot take these people: it does not exist, is archived or is this unit.',
+      TRANSFER_SEAT_INVALID: 'A unit has one head: pick one person to take it.',
     },
     permissions: {
       section: 'Organization',
@@ -3141,10 +3235,32 @@ const enUS = {
       primariesSet_other: '{{unit}} is the primary unit of {{count}} people',
     },
     transfer: {
+      leave: 'Leave {{unit}}',
+      leaveHint: 'Untick it and they stay in both units (a second post).',
+      titleLabel: 'Job title in the new unit',
+      titlePlaceholder: 'Keep their current job title',
+      primary: 'Make it their primary unit',
+      seatNeedsLeave: 'A position can only be chosen when they leave {{unit}}.',
+      detailKeep: ', keeping their job title',
+      detailTitle: ', job title “{{title}}”',
+      detailSeat: ', as {{position}}',
+      detailPrimary: ', as their primary unit',
+      summary:
+        '{{names}} move from {{from}} to {{to}}{{detail}}. Press Undo on the notice to put them back.',
+      summaryAlso:
+        '{{names}} join {{to}} and stay in {{from}} (a second post). Press Undo on the notice to take them out.',
+      namesTwo: '{{a}} and {{b}}',
+      namesMore_one: '{{a}}, {{b}} and {{count}} other',
+      namesMore_other: '{{a}}, {{b}} and {{count}} others',
+      confirmAlso: 'Add to unit',
+      also_one: 'Added {{count}} person to {{unit}}',
+      also_other: 'Added {{count}} people to {{unit}}',
+      alsoOne: 'Added {{name}} to {{unit}}',
       action: 'Move to another unit',
       title_one: 'Move {{count}} person to another unit',
       title_other: 'Move {{count}} people to another unit',
       titleOne: 'Move {{name}} to another unit',
+      dialogTitle: 'Put in a unit',
       description:
         'They leave {{unit}} and join the unit you pick, keeping their job titles. Whoever had {{unit}} as primary gets the new unit as primary. Head, deputy and dispatcher positions stay behind.',
       target: 'New unit',
@@ -3213,9 +3329,13 @@ const enUS = {
       description: 'Enabled accounts that belong to no unit.',
       search: 'Search by name or username',
       username: 'Username',
+      roles: 'Roles',
+      createdAt: 'Created',
+      noRole: 'No role yet',
       empty: 'Everyone belongs to a unit.',
       noMatch: 'Nobody matches.',
       addTo: 'Add to a unit',
+      addOne: 'Add {{name}} to a unit',
       addTitle_one: 'Add {{count}} person to a unit',
       addTitle_other: 'Add {{count}} people to a unit',
       addDescription:
@@ -3966,6 +4086,7 @@ const enUS = {
         registrationDetails: 'Registration details',
         companyDescription: 'Company description',
         companyLogo: 'Company logo',
+        brandColor: 'Brand colour',
         reportingCurrency: 'Reporting currency',
         defaultCurrency: 'Accounting currency',
         costCenter: 'Default cost center',
@@ -4882,6 +5003,12 @@ const enUS = {
         failedCount_one: '{{count}} failed',
         failedCount_other: '{{count}} failed',
         noNumber: 'No number yet',
+        column: {
+          number: 'Document number',
+          status: 'Status',
+          failed: 'Follow-up actions',
+          since: 'Since',
+        },
         since: 'Since {{when}}',
         more: 'Show more',
       },
@@ -5198,6 +5325,8 @@ const enUS = {
       create: 'Delegate',
       saved: 'Delegation set.',
       cancel: 'Cancel delegation',
+      stateColumn: 'Status',
+      rowActions: 'Actions for the delegation to {{name}}',
       cancelled: 'Delegation cancelled.',
       failed: 'The delegations could not be loaded or saved.',
       emptyTitle: 'No delegation',
@@ -5900,6 +6029,13 @@ const enUS = {
       openWithCount_other: 'Invitations, {{count}} open',
       description:
         'Invitations last 7 days. Accepted and revoked ones stay listed for 90 days.',
+      views: {
+        label: 'State',
+        open: 'Open',
+        accepted: 'Accepted',
+        revoked: 'Revoked',
+        all: 'All',
+      },
       status: {
         pending: 'Pending',
         expired: 'Expired',
@@ -7094,6 +7230,23 @@ const enUS = {
   },
   overrides: {
     ...rebrandEnUS,
+    '@nocobase/app-plugin-authentication': {
+      ...rebrandEnUS['@nocobase/app-plugin-authentication'],
+      // The plugin's own lines joined two facts with "·"; the owner's rule is a comma or a second line, never the dot.
+      settings: {
+        security: {
+          keys_authSecrets_one:
+            'Set in auth.secrets, current v{{version}}, {{count}} older version kept',
+          keys_authSecrets_other:
+            'Set in auth.secrets, current v{{version}}, {{count}} older versions kept',
+          keys_secretsKeys_one:
+            'Derived from secrets.keys, current v{{version}}, {{count}} older version kept',
+          keys_secretsKeys_other:
+            'Derived from secrets.keys, current v{{version}}, {{count}} older versions kept',
+          rateLimitOn: 'On, at most {{max}} requests per {{window}}',
+        },
+      },
+    },
     // The built-in settings categories as three of the four groups of System settings (`pages/settings/shell-routes.ts`).
     '@nocobase/app-client': {
       settings: {
@@ -7101,6 +7254,10 @@ const enUS = {
           account: 'Company & users',
           automation: 'Shared',
           other: 'Technical',
+        },
+        // Personal settings v4: the second group is Security.
+        personal: {
+          categories: { account: 'Account', integrations: 'Security' },
         },
       },
     },

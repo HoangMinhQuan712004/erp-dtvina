@@ -49,7 +49,7 @@ A list page behind a drawer reads its own address with `usePageSearchParams`, `u
 
 Style with the semantic Tailwind tokens — `bg-background`, `text-foreground`, `text-muted-foreground`, `border-border`, `bg-primary` — so pages follow the light and dark themes. Do not hard-code colors like `bg-white` or `text-gray-900`; they break the moment someone switches theme.
 
-The neutral scale is slate since 2026-12-06 (text `#0f172a`, muted `#5b6b82`, border `#e2e8f0`, link and primary `#1d4ed8`; dark `#0b1120` page, `#0f172a` card), with `--table-head`, `--table-column-line` and `--bar-ok/partial/late` as tokens and `text-12` to `text-20` as the record type scale: the values and why muted text is not `#64748b` are in [record-layout.md](record-layout.md) rule 21. Change a value in `client/theme/themes/*.css`, never on one screen.
+The neutral scale is true grey (`--muted`/`--sidebar` `#f5f5f5`, `--muted-foreground` `#666666`, `--border` `#e5e5e5`, `--input` `#d4d4d4`, text `--foreground` `#0f172a`; dark `#0b1120` page, `#0f172a` card), with `--table-head`, `--table-column-line` and `--bar-ok/partial/late` as tokens and `text-12` to `text-20` (plus `text-28`, overview focus figures only) as the record type scale: the values are in [record-layout.md](record-layout.md) rule 21. The one accent is `--primary`, taken from the company's brand colour (`#1d4ed8` is only the default before one is set); the focus ring `--ring` is `var(--primary)`; no screen hard-codes an accent. Change a value in `client/theme/themes/*.css`, never on one screen.
 
 **Visual consistency is a whole-application property.** Match the surrounding code's spacing, typography, and component choices. If a change genuinely calls for a different look, change the application's design tokens in `client/theme/themes/*.css` so every page moves together. Never restyle only the part you are working on — a page that looks different from the rest is a defect, not a customization.
 
@@ -58,6 +58,16 @@ The default brand palette and density live in `client/theme/themes/*.css`; share
 Dialog and AlertDialog footer actions use the shared semantic-slot sizing rule in `client/styles.css`, including linked Buttons and RouteOverlay's composed DialogFooter. Keep route links and pending guards; avoid page height/padding patches. The [footer contract](../skills/nocobase-app-development/references/frontend/references/overlay.md#footer-ownership) explains precedence, wrapping and the source upgrade path for existing applications.
 
 **Follow the UI guidelines.** [The UI guidelines](../skills/nocobase-app-development/references/frontend/ui-guidelines.md) set the conventions every page follows, among them the page header and the single placement of the primary action, empty states, row actions behind one "⋮" menu, dates picked from a `Calendar` in a `Popover` rather than a native date input, and medium-width drawers; the frontend workflow says how much of it to read for a change.
+
+## Brand colour: where the accent comes from (owner, 2026-12-13)
+
+One base colour per company (`companies.brandColor`, `#rrggbb`, set in System settings › Kế toán › Công ty, "Màu thương hiệu") gives every accent. Nothing hard-codes it.
+
+- **Source and flow.** `GET /api/public/brand` (public, four fields: name, `hasLogo`, `brandColor`, `version`) → `client/lib/brand-theme.ts` → a `<style id="app-brand-theme">` on `:root` (selector `html:root[data-brand]`, one element more specific than the theme presets, so it wins on `default` and `compact`, light and dark). The last answer is kept in `localStorage` (`erp2.brand.v1`) as finished stylesheet text and `index.html` applies it before React runs, so the sign-in page and loading screen never flash the default blue. After the company is saved, `refreshBrand()` runs.
+- **What is derived** (`client/lib/brand-color.ts`, pure, tested in `tests/client/brand-color.test.ts`): `--primary`, `--primary-foreground` (white or ink by contrast), `--primary-hover`, `--primary-soft` (the pale wash) and `--ring`. Tailwind: `bg-primary`, `text-primary-foreground`, `bg-primary-hover`, `bg-primary-soft`. The theme CSS keeps a fallback for `--primary-hover` and `--primary-soft` computed with `color-mix` from `--primary`, so a page works before any colour is set.
+- **Contrast (WCAG AA).** Light scheme: the accent has at least 4.5:1 against white (so white text on it and the accent as text on white both pass); a paler colour is darkened with hue and saturation kept, and the company form says so (`accounting.company.brandAdjusted`). Dark scheme: the accent is lightened to 4.5:1 against `#0b1120`. A colour that is not `#rrggbb` is refused by the server (400, `ACCOUNTING_COMPANY_INFO_INVALID`).
+- **Suggestions from the logo.** 3 to 5 main colours are read from a 64px canvas; transparent, near white, near black and grey pixels are skipped, specks under 1% are ignored. A black, grey or white logo gives none and the default stays (grey is never the accent). A newly chosen logo fills the first suggestion while the colour is empty.
+- **Never brand-coloured:** status colours (`--status-*`, overdue red, warning amber, done green) and `--destructive`. A brand that is red or green still shows status by text and icon. Illustrations and charts take the accent from `--primary`, the rest neutral. Do not write a colour code in a component to match the brand; use the tokens above. To change a default, change `client/theme/themes/*.css`.
 
 ## Standard process management
 
@@ -180,7 +190,7 @@ Owner's changes of 2026-11-21 (docs/design/table.md items 1, 2 and 4):
 6. **A record's header gives the title 10rem on a phone** and lets the actions wrap in what is left; a title without a space (a number) is never broken at its hyphens. The three tab buttons of the reconciliation page wrap their text (`whitespace-normal`) instead of overlapping at 390. A highlighted heading (the chosen age range) is drawn with a ring, not padding, so it is not wider than the column that was measured.
 7. **A `Button` with `render={<Link />}` carries `nativeButton={false}`**, or Base UI logs "expected a native <button>".
 8. Test: `tests/playwright/accounting-table-figures.test.ts`.
-**States to open:** each invoice list with the "Chưa trả" chip at 1440 and 1024; the tax statement at 1440 with a long party name; the invoice list at 390 dark; run the in-page check "a body cell of a figure column has `scrollWidth > clientWidth`" on every accounting list and report.
+   **States to open:** each invoice list with the "Chưa trả" chip at 1440 and 1024; the tax statement at 1440 with a long party name; the invoice list at 390 dark; run the in-page check "a body cell of a figure column has `scrollWidth > clientWidth`" on every accounting list and report.
 
 ### DataTable look, record layout wave 1a (2026-12-06; replaces the 40px row, the `--muted` head bar and the unframed table of "Data table" above)
 
@@ -1442,7 +1452,7 @@ Each rule is an owner-rejected defect. **States to open** after a change to it: 
    width rule (`columnsLeftOut`, `fitColumns`, measured naturals) fits every catalog list at 1440 with the sidebar open
    (1094px), 1024 (903px) and 768 (647px): no sideways scroll, no cut heading, no cut cell, and the name column is the one that
    gives way (it wraps in two lines). Columns leave in the order of `autoHide` (last first, "Cập nhật" before all). The list
-   that "scrolled with Người… cut and Tên 357px wide" was read with a *saved* arrangement (`me/tableSettings/catalogs.item`
+   that "scrolled with Người… cut and Tên 357px wide" was read with a _saved_ arrangement (`me/tableSettings/catalogs.item`
    held `hidden` and four dragged `widths`); a saved `hidden` switches the rule off for that table by design ("Cấu hình cột" →
    "Đặt lại" puts it back). Never judge a list's fit on an account that has saved columns: read it with the settings answered
    "none" (`tests/playwright/catalog-list-fit.test.ts` does it for twenty lists at three widths). States to open: the same list
@@ -1563,10 +1573,7 @@ Mỗi luật nằm ở một component gốc; màn báo cáo mới không phải
 5. Một danh sách bản ghi trả `{ data: { items } }`, không phải mảng. Đọc `data` như mảng làm `.filter` ném lỗi, `catch` nuốt, và màn nói "chưa đọc được" dù máy chủ trả đủ (hộp "Lấy khoản quá hạn", bộ lọc sổ tài chính): mọi chỗ gọi `documents/<loại>/records` đọc `data.items` và có test chạm đúng luồng.
 6. Màn xem PDF có phóng to: nút + và −, "Vừa bề rộng", chụm hai ngón; vẽ lại canvas theo độ phóng để chữ nét, vùng chạm ≥ 44px. Ở dưới 640px màn In chiếm toàn màn hình.
 
-**Trạng thái cần mở:** hộp 413 của báo cáo tài chính (hộp tự mở hộp xác nhận "Chạy báo cáo nền?"), R13 với 13 giá trị, phiếu nhắc nợ ở 390 bằng chạm, màn In có PDF ở 390 ở 100%, 200% và 300%, báo cáo Ngân sách và thực tế ở 1440/768/390.
-5. Một khung đọc không thể là mảng khi API trả `{ data: { items } }`: mock test của danh sách chứng từ phải đúng dạng thật, nếu không test xanh mà màn thật trống (khối lãi lỗ tỷ giá và các liên kết phiếu đánh giá lại từng bị vậy).
-6. Phiếu do máy chủ lập bằng tiền công ty (lãi lỗ tỷ giá) có số ở `debit` / `credit` còn số theo tiền tệ tài khoản bằng 0: màn xem và ô tổng phải đọc số tiền công ty, không để bảng dòng trống.
-7. Tên của một bản ghi chọn từ danh mục (sổ tài chính trong ô lọc, chip) không bao giờ hiện bằng id trong lúc danh mục chưa tải xong: ô đọc rỗng cho tới khi có tên.
+**Trạng thái cần mở:** hộp 413 của báo cáo tài chính (hộp tự mở hộp xác nhận "Chạy báo cáo nền?"), R13 với 13 giá trị, phiếu nhắc nợ ở 390 bằng chạm, màn In có PDF ở 390 ở 100%, 200% và 300%, báo cáo Ngân sách và thực tế ở 1440/768/390. 5. Một khung đọc không thể là mảng khi API trả `{ data: { items } }`: mock test của danh sách chứng từ phải đúng dạng thật, nếu không test xanh mà màn thật trống (khối lãi lỗ tỷ giá và các liên kết phiếu đánh giá lại từng bị vậy). 6. Phiếu do máy chủ lập bằng tiền công ty (lãi lỗ tỷ giá) có số ở `debit` / `credit` còn số theo tiền tệ tài khoản bằng 0: màn xem và ô tổng phải đọc số tiền công ty, không để bảng dòng trống. 7. Tên của một bản ghi chọn từ danh mục (sổ tài chính trong ô lọc, chip) không bao giờ hiện bằng id trong lúc danh mục chưa tải xong: ô đọc rỗng cho tới khi có tên.
 
 ## U-B19: ba loại lỗi giao diện đã gặp (2026-11-30)
 
@@ -1605,7 +1612,6 @@ Mỗi luật nằm ở một component gốc; màn báo cáo mới không phải
 
 A report whose figures open a record in a drawer declares the drawer as a child route (`assets/:id`, `journal-entries/:id`). The page itself must render `<Outlet />` inside its frame, as the ledger, aging and tax reports do; without it the address changes and nothing opens, with no error in the console. Check by clicking a number in the browser, not only by the test that the route exists.
 
-
 ## U-B20-3: hai loại lỗi giao diện đã gặp ở các màn đánh giá lại, sửa chữa và vốn hoá (2026-11-30)
 
 1. **Ô vừa gõ tự trống khi rời ô.** `after` của ô trong khung màn chạy ngay sau khi ô ghi giá trị, lúc bản nháp "mới nhất" (`useLatest`) vẫn là của lần vẽ trước. Một `apply({ ... })` dựa trên bản đó mà không chứa chính giá trị vừa gõ sẽ ghi đè mất nó: ô "Giá trị mới" của phiếu đánh giá lại hiện 58.000.000 khi đang gõ rồi trống khi Tab. Patch của `after` luôn mang theo giá trị vừa gõ. Kiểm: gõ, Tab, giá trị phải còn và ô phụ thuộc phải tính xong.
@@ -1623,11 +1629,9 @@ At 390 the journal entry's "Các dòng bút toán" head (title, count, a 14rem t
 
 **States to open:** the new entry form, the form filled from a template and the reversal form at 1440, 1024, 768 and 390 (touch), light and dark; `tests/playwright/accounting-fix-small-flows.test.ts` checks that nothing inside the drawer is wider than the drawer.
 
-
 ## A group of three small boxes beside a wide one lines up on one row (letter head form, 2026-12-01)
 
 An image field, its alignment (segmented, 2 parts) and its width and height (1 part each) came in the order alignment, image, width, height, so the 4-part row broke after the alignment and image and left width and height alone on the next one, out of line with the alignment above them. Put the wide field first and give it the whole row (`span` 4), then the boxes that belong together fill the next row exactly (2 + 1 + 1). Add up the parts of a group's fields before ordering them.
-
 
 ## One "⋯" per page, a checkbox square that stays clear in dark, tabs that say more follow (sotcuoi, 2026-12-01)
 
@@ -1659,8 +1663,8 @@ A click, key, hover or open answers within 100 ms (next frame painted); over 200
 2. A CSS custom property set on a container restyles the whole subtree, because it is inherited. Per-frame values (scroll shift) are set on the smallest element that reads them.
 3. No `mix-blend-mode` on a repeated element: each one is painted as its own group. `styles.css` overrides the avatar ring to `normal`.
 4. No `:has()` in `ui/table.tsx`, any per-cell class, or `styles.css` (`tests/client/dom-markers.test.tsx` fails on one). The 15 rules cost about 2x on drawer, filter and page-size changes (only removing all of them helped), so each condition is a `data-*` marker set from code: `body[data-save-bar]`, `body[data-bottom-overlay]`, `label[data-focus-visible]`, `[data-slot='input-group'][data-control-focus]` (`client/lib/dom-markers.ts`); `data-has-description` and `data-tone` on toasts (`client/components/app-toaster.tsx`, which repeats `ui/toast.tsx`'s list; keep it in line after a CLI update); `data-has-record-link` on the cell (`RecordLink`); `data-next-selected` on a row (`DataTable`); `data-has-badge` on a navigation item; `data-with-action` on an `Alert` that has an `AlertAction`, `data-with-media` on an `AlertDialogHeader` that has an `AlertDialogMedia`. A new condition of this kind gets a marker too. Check a change with `scripts/perf/has-ab.mjs` (rewrites the marker rules back to a `:has()` form in the same page and compares screenshots).
-5c. A question dialog opened from a heavy page (record drawer, long form) keeps its open state and what it loads in its own component; the page holds a ref and calls `ask()` (`PostingConfirm`). State in the page draws the whole page on each step of opening (the drawer drew three times per Duyệt). `useSyncExternalStore` snapshots run on every render: never call `getComputedStyle` or read layout in one without caching (`dockedSnapshot`).
-5b. A cell of a plain table must not read the row's selection: body cells are memoised and only the selection column's cell is given `selected` (`DataTableBodyCell`); a cell that needs it would not update on select-all.
+   5c. A question dialog opened from a heavy page (record drawer, long form) keeps its open state and what it loads in its own component; the page holds a ref and calls `ask()` (`PostingConfirm`). State in the page draws the whole page on each step of opening (the drawer drew three times per Duyệt). `useSyncExternalStore` snapshots run on every render: never call `getComputedStyle` or read layout in one without caching (`dockedSnapshot`).
+   5b. A cell of a plain table must not read the row's selection: body cells are memoised and only the selection column's cell is given `selected` (`DataTableBodyCell`); a cell that needs it would not update on select-all.
 5. Readers that start together (`useListData`) share one in-flight request; a write announces `announceDataChange`, which starts a new epoch so nobody reads stale data.
 
 ## Inbox rows and chips (2026-12-03, `.agents/rules/inbox.md`)

@@ -19,6 +19,8 @@ const homeSetup = {
       'Thiết lập chưa hoàn tất. Vui lòng kiểm tra kết nối mạng và thử lại.',
   },
   guide: {
+    heroNote:
+      '{{company}} đã khai xong. Còn {{count}} bước, làm bước nào trước cũng được.',
     title: 'Thiết lập ban đầu',
     progress: 'Đã hoàn thành {{done}}/{{total}}',
     strip: 'Thiết lập ban đầu, đã hoàn thành {{done}}/{{total}}',
@@ -35,6 +37,26 @@ const homeSetup = {
     viewItems: 'Xem mặt hàng',
     viewWarehouses: 'Xem kho',
     viewEntries: 'Xem phiếu kế toán',
+  },
+  bank: {
+    added: 'Tài khoản đã thêm',
+    name: 'Tên tài khoản',
+    bank: 'Ngân hàng',
+    number: 'Số tài khoản',
+    ledger: 'Tài khoản kế toán',
+    none: 'Chưa có tài khoản nào.',
+    add: 'Thêm tài khoản ngân hàng',
+    chooseAt: 'Chọn được ngay ở',
+    at: {
+      receipt: 'Phiếu thu',
+      payment: 'Phiếu chi',
+      statement: 'Sao kê ngân hàng',
+    },
+  },
+  first: {
+    step: 'Bước {{step}} trên {{total}}',
+    after: 'Sau bước này còn {{count}} bước',
+    any: 'Làm bước nào trước cũng được, hoặc để sau.',
   },
   steps: {
     company: {

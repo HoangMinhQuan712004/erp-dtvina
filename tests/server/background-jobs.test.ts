@@ -23,6 +23,7 @@ import {
   removeNamespaces,
 } from '../../packages/app-plugin-jobs-redis/tests/helpers/redis.js';
 import { createStandaloneServer } from '../../server/standalone.js';
+import { requestTelemetryStore } from '../../server/telemetry/request-store.js';
 
 /**
  * System settings › Việc nền (docs/design/redis-plugins.md): `/api/backgroundJobs` on a real Redis, with its own
@@ -68,6 +69,7 @@ const PATHS = [
     `/backgroundJobs/backends/redis/failedJobs?queue=${encodeURIComponent(QUEUE)}`,
   ],
   ['POST', '/backgroundJobs/backends/redis/failedJobs/1/retry'],
+  ['POST', '/backgroundJobs/backends/redis/failedJobs/1/discard'],
 ] as const;
 
 test('401 without a session, 403 without the settings item, read without retry, then retry is audited', async ({
@@ -115,7 +117,15 @@ test('401 without a session, 403 without the settings item, read without retry, 
   const executor = app.container
     .resolve(jobExecutorServiceToken)
     .getJobExecutor(SCOPE);
+  // A job that always fails, to be skipped for good ("Bỏ qua").
+  class Broken extends Job<{ label: string }> {
+    static readonly jobName: string = 'broken';
+    async execute(): Promise<void> {
+      throw new Error('always fails');
+    }
+  }
   executor.registerJob(Flaky);
+  executor.registerJob(Broken);
   await executor.setup();
   const { jobId } = await executor.addJob(new Flaky({ label: 'x' }));
 
@@ -162,8 +172,19 @@ test('401 without a session, 403 without the settings item, read without retry, 
   const status = (await (
     await member.fetch('/backgroundJobs/backends/redis')
   ).json()) as {
-    data: { queues: { name: string; counts: { failed: number } }[] };
+    data: {
+      queues: { name: string; counts: { failed: number } }[];
+      doneByHour: { at: number; count: number }[];
+    };
   };
+  // The hourly counter of finished jobs: 24 hours, oldest first, the current hour last, whole numbers.
+  expect(status.data.doneByHour).toHaveLength(24);
+  const hours = status.data.doneByHour.map((hour) => hour.at);
+  expect(hours).toEqual([...hours].sort((a, b) => a - b));
+  expect(hours[23]! - hours[22]!).toBe(3_600_000);
+  expect(
+    status.data.doneByHour.every((hour) => Number.isInteger(hour.count)),
+  ).toBe(true);
   expect(
     status.data.queues.find((queue) => queue.name === QUEUE)?.counts.failed,
   ).toBe(1);
@@ -196,6 +217,56 @@ test('401 without a session, 403 without the settings item, read without retry, 
       )
     ).status,
   ).toBe(404);
+
+  // "Bỏ qua": the failed job is removed for good. 401 and 403 are in PATHS above; here 403 for a reader, 204, 400 after.
+  const broken = (await executor.addJob(new Broken({ label: 'y' }))).jobId;
+  await until(async () => {
+    const page = (await (await admin.fetch(PATHS[2][1])).json()) as {
+      data: { id: string }[];
+    };
+    expect(page.data.map((job) => job.id)).toContain(broken);
+  });
+  const discardPath = `/backgroundJobs/backends/redis/failedJobs/${broken}/discard`;
+  expect((await member.fetch(discardPath, send({ queue: QUEUE }))).status).toBe(
+    403,
+  );
+  expect((await admin.fetch(discardPath, send({ queue: QUEUE }))).status).toBe(
+    204,
+  );
+  const page = (await (await admin.fetch(PATHS[2][1])).json()) as {
+    meta: { total: number };
+  };
+  expect(page.meta.total).toBe(0);
+  const gone = await admin.fetch(discardPath, send({ queue: QUEUE }));
+  // Removed for good: there is no such job any more.
+  expect(gone.status).toBe(404);
+  const discarded = await admin.fetch('/audit/events?actions=jobs.discard');
+  expect(await discarded.text()).toContain(broken);
+
+  // Who asked: a job queued while a request of that person runs carries the person; one queued outside a request carries nobody.
+  const asked = (
+    await requestTelemetryStore.run({ caller: () => ({ userId }) }, () =>
+      executor.addJob(new Broken({ label: 'asked' })),
+    )
+  ).jobId;
+  const unasked = (await executor.addJob(new Broken({ label: 'unasked' })))
+    .jobId;
+  await until(async () => {
+    const page = (await (await admin.fetch(PATHS[2][1])).json()) as {
+      data: {
+        id: string;
+        requestedBy?: string;
+        requestedByName: string | null;
+      }[];
+    };
+    const byId = new Map(page.data.map((job) => [job.id, job]));
+    expect(byId.get(asked)).toMatchObject({
+      requestedBy: userId,
+      requestedByName: 'Jobs',
+    });
+    expect(byId.get(unasked)).toMatchObject({ requestedByName: null });
+    expect(byId.get(unasked)).not.toHaveProperty('requestedBy');
+  });
 
   const audit = await admin.fetch('/audit/events?actions=jobs.retry');
   expect(audit.status).toBe(200);

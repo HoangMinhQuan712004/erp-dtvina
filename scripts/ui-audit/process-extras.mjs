@@ -17,10 +17,27 @@ const ctx = await browser.newContext({
   hasTouch: width < 1000,
   isMobile: width < 500,
 });
-await ctx.addCookies(api.cookies().map(({ name, value }) => ({ name, value, domain: new URL(BASE).hostname, path: '/', secure: true, httpOnly: true })));
+await ctx.addCookies(
+  api
+    .cookies()
+    .map(({ name, value }) => ({
+      name,
+      value,
+      domain: new URL(BASE).hostname,
+      path: '/',
+      secure: true,
+      httpOnly: true,
+    })),
+);
 const page = await ctx.newPage();
-page.on('console', (m) => m.type() === 'error' && console.log('CONSOLE ERROR', m.text()));
-page.on('response', (r) => r.status() >= 400 && console.log('HTTP', r.status(), r.url()));
+page.on(
+  'console',
+  (m) => m.type() === 'error' && console.log('CONSOLE ERROR', m.text()),
+);
+page.on(
+  'response',
+  (r) => r.status() >= 400 && console.log('HTTP', r.status(), r.url()),
+);
 const url = `${BASE}/settings/process/definitions/${TYPE}`;
 const shot = async (name) => {
   await page.waitForTimeout(700);
@@ -54,12 +71,20 @@ await page.getByRole('button', { name: 'Bỏ tuỳ chọn' }).first().click();
 await page.getByRole('button', { name: 'Bỏ tuỳ chọn' }).first().click();
 await save();
 await openFirstStep();
-console.log('after removal: remind line', await page.getByText('Nhắc sau').count(), 'due line', await page.getByText('Hạn duyệt sau').count());
+console.log(
+  'after removal: remind line',
+  await page.getByText('Nhắc sau').count(),
+  'due line',
+  await page.getByText('Hạn duyệt sau').count(),
+);
 await shot('3-removed');
 // 4. edit case drawer of the first conditional row (or the default row)
 await page.goto(url, { waitUntil: 'networkidle' });
 await page.waitForTimeout(1200);
-await page.getByRole('button', { name: /^Thao tác với/ }).nth(1).click();
+await page
+  .getByRole('button', { name: /^Thao tác với/ })
+  .nth(1)
+  .click();
 await page.getByRole('menuitem', { name: 'Sửa trường hợp' }).click();
 await page.waitForTimeout(1500);
 await shot('4-case-edit');

@@ -15,6 +15,8 @@ export interface ErpUser extends ManagedUser {
   readonly jobTitle?: string | null;
   readonly position?: Position | null;
   readonly lastSignInAt?: string | null;
+  /** When the password last changed; null when no change was recorded. */
+  readonly passwordChangedAt?: string | null;
 }
 
 export interface UsersSummary {
@@ -118,6 +120,18 @@ export function rolesIn(
   const value = user.roleScopes[scope];
   if (value === undefined) return [];
   return typeof value === 'string' ? (value ? [value] : []) : [...value];
+}
+
+/**
+ * The role every account has (the platform's `member`). A list of someone's roles leaves it out, because it says
+ * nothing about one person; a person with only this role reads as "no role". The Quyền tab is the one place that writes
+ * it down, since there each source of access is named (owner, 2026-12-13).
+ */
+export const DEFAULT_ROLE = 'member';
+
+/** `keys` without the role everybody has. */
+export function withoutDefaultRole<T extends string>(keys: readonly T[]): T[] {
+  return keys.filter((key) => key !== DEFAULT_ROLE);
 }
 
 // The server's refusal reasons, explained by `userAdmin.errors.*` (written with the server routes).

@@ -19,6 +19,7 @@ import { Loading } from '#components/loading';
 import { ConfirmDialog, TileLead } from '#components/overlay';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
+import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { cn } from 'cn';
@@ -32,6 +33,8 @@ import {
   useKeysApi,
   type CreatedKey,
   type PersonalKey,
+  STATUS_TONE,
+  useKeyUsage,
 } from './shared.js';
 
 /**
@@ -64,6 +67,7 @@ export default function PersonalKeyDetailPage(): ReactElement {
   const [rotated, setRotated] = useState<CreatedKey>();
   const [busy, setBusy] = useState(false);
   const reload = useCallback(() => setRevision((value) => value + 1), []);
+  const calls = useKeyUsage([keyId], revision)?.[keyId]?.total;
 
   useEffect(() => {
     let active = true;
@@ -84,7 +88,7 @@ export default function PersonalKeyDetailPage(): ReactElement {
 
   if (failed)
     return (
-      <PageContainer className='max-w-4xl'>
+      <PageContainer>
         <PageHeader title={t('personal.apiKeys.title')} />
         <EmptyState
           icon={KeyRound}
@@ -139,7 +143,7 @@ export default function PersonalKeyDetailPage(): ReactElement {
   };
 
   return (
-    <PageContainer className='max-w-4xl'>
+    <PageContainer>
       <PageHeader
         title={key.name ?? ''}
         description={key.description ?? undefined}
@@ -178,14 +182,19 @@ export default function PersonalKeyDetailPage(): ReactElement {
           </div>
         }
       />
-      <section className='flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg border bg-card p-4'>
+      <section className='flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border bg-card px-3 py-2'>
         <IconTile
           icon={KeyRound}
           tone={
             state === 'expired' ? 'rose' : state === 'ok' ? 'blue' : 'amber'
           }
-          size={40}
+          size={32}
         />
+        <Fact label={t('personal.apiKeys.columns.status')}>
+          <StatusBadge tone={STATUS_TONE[state]} dot={false}>
+            {t(`personal.apiKeys.status.${state}`)}
+          </StatusBadge>
+        </Fact>
         <Fact label={t('personal.apiKeys.keyStart')}>
           <code className='font-mono text-sm'>{key.start ?? ''}...</code>
         </Fact>
@@ -219,9 +228,16 @@ export default function PersonalKeyDetailPage(): ReactElement {
             )}
           </span>
         </Fact>
+        {calls !== undefined ? (
+          <Fact label={t('personal.apiKeys.calls7')}>
+            <span className='text-sm' data-testid='api-key-calls'>
+              {t('personal.apiKeys.calls', { count: calls })}
+            </span>
+          </Fact>
+        ) : null}
       </section>
 
-      <section className='flex flex-col gap-3 rounded-lg border bg-card p-4 sm:p-6'>
+      <section className='flex flex-col gap-2 rounded-lg border bg-card p-3'>
         <div className='flex flex-wrap items-baseline justify-between gap-x-4'>
           <h2 className='text-sm font-semibold'>
             {t('personal.apiKeys.canDo')}

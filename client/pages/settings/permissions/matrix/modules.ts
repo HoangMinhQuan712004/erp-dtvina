@@ -712,6 +712,21 @@ export function changeOf(
   };
 }
 
+/** Actions held in all, and the high-risk ones among them (the create-role dialog's "N quyền, M rủi ro"). */
+export function actionCounts(
+  model: MatrixModel,
+  draft: Draft,
+): { actions: number; risky: number } {
+  let actions = 0;
+  let risky = 0;
+  for (const module of model.modules) {
+    const held = (draft[module.key] ?? EMPTY_ACCESS).actions;
+    actions += held.length;
+    risky += held.filter((name) => isRisk(module, name)).length;
+  }
+  return { actions, risky };
+}
+
 /** Counts for the toolbar: every module, those with access, those with a high-risk action. */
 export function counts(
   model: MatrixModel,

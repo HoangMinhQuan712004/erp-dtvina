@@ -134,6 +134,7 @@ const CompanyInput = z
     registrationDetails: text(5000),
     companyDescription: text(5000),
     companyLogo: text(420_000),
+    brandColor: text(7),
   })
   .partial()
   .strict();

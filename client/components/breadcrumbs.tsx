@@ -1,3 +1,4 @@
+import { CutText } from '#components/cut-text';
 import { usePageBreadcrumbLevels } from '@nocobase/app-client';
 import type { PageBreadcrumbLevel } from '@nocobase/app-client';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
@@ -422,12 +423,11 @@ function CurrentTitle({
   const ref = useRef<HTMLSpanElement>(null);
 
   const title = (
-    <BreadcrumbPage
-      ref={ref}
-      title={label}
-      className='truncate leading-5 font-medium'
-    >
-      {label}
+    <BreadcrumbPage ref={ref} className='leading-5 font-medium'>
+      {/* A title cut with "…" says the whole text on hover and on a long press (record-layout.md rule 22). */}
+      <CutText text={label} lines={1}>
+        {label}
+      </CutText>
     </BreadcrumbPage>
   );
   if (!caption) return title;
@@ -435,9 +435,11 @@ function CurrentTitle({
     <span className='flex min-w-0 flex-col md:contents'>
       <span
         data-slot='breadcrumb-caption'
-        className='truncate text-xs leading-4 text-muted-foreground md:hidden'
+        className='min-w-0 text-xs leading-4 text-muted-foreground md:hidden'
       >
-        {caption}
+        <CutText text={caption} lines={1}>
+          {caption}
+        </CutText>
       </span>
       {title}
     </span>

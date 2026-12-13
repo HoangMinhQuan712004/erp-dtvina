@@ -9,7 +9,14 @@ import { accountingFramework, type AccountingFramework } from './framework.js';
 import { REVALUATION_FREQUENCIES } from './fx-types.js';
 import { AccountingError } from './errors.js';
 import type { LedgerProbe } from './ledger.js';
-import { asString, dateText, flag, forgetCompanyRow, readCompanyRow, text } from './records.js';
+import {
+  asString,
+  dateText,
+  flag,
+  forgetCompanyRow,
+  readCompanyRow,
+  text,
+} from './records.js';
 
 /**
  * The one company (accounts/doctype company/company.py, the accounting part: docs/design/accounting-fields/khai-bao.md,
@@ -109,12 +116,17 @@ export interface CompanyView {
   registrationDetails: string | null;
   companyDescription: string | null;
   companyLogo: string | null;
+  /** The brand colour as `#rrggbb` (lower case): the app's accent for this company (docs: components.md, "Brand colour"). */
+  brandColor: string | null;
   /** company.py:732 `set_reporting_currency`: always the company's currency (there is no parent company). Read only. */
   reportingCurrency: string;
 }
 
 /** The logo is a small image in the row (about 300 KB as an image, a third more as text). */
 export const COMPANY_LOGO_MAX_CHARS = 420_000;
+
+/** `#rrggbb`: the one form the brand colour is stored in. */
+export const BRAND_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
 export type CompanyInput = Partial<Omit<CompanyView, 'framework'>>;
 
@@ -168,6 +180,7 @@ export const COMPANY_FIELDS = [
   'registrationDetails',
   'companyDescription',
   'companyLogo',
+  'brandColor',
   'reportingCurrency',
 ] as readonly string[];
 
@@ -220,6 +233,7 @@ export function companyView(row: Record<string, unknown>): CompanyView {
     registrationDetails: text(row.registrationDetails),
     companyDescription: text(row.companyDescription),
     companyLogo: text(row.companyLogo),
+    brandColor: text(row.brandColor),
     reportingCurrency: asString(
       row.reportingCurrency,
       asString(row.defaultCurrency, 'VND'),
@@ -318,7 +332,11 @@ async function check(
       );
     if (field === 'defaultLetterHead' || field === 'defaultLetterHeadReport') {
       const wanted = field === 'defaultLetterHead' ? 'docType' : 'report';
-      if ((typeof row.letterHeadFor === 'string' ? row.letterHeadFor : 'docType') !== wanted)
+      if (
+        (typeof row.letterHeadFor === 'string'
+          ? row.letterHeadFor
+          : 'docType') !== wanted
+      )
         throw new AccountingError(
           'ACCOUNTING_COMPANY_INFO_INVALID',
           `This letter head is not for ${wanted === 'report' ? 'reports' : 'documents'}.`,
@@ -332,6 +350,16 @@ async function check(
       `${next.email} is not a valid email address.`,
       'email',
     );
+  if (!next.brandColor) next.brandColor = null;
+  else {
+    if (!BRAND_COLOR_PATTERN.test(next.brandColor))
+      throw new AccountingError(
+        'ACCOUNTING_COMPANY_INFO_INVALID',
+        'The brand colour is a code like #1a73e8.',
+        'brandColor',
+      );
+    next.brandColor = next.brandColor.toLowerCase();
+  }
   if (next.companyLogo) {
     if (
       !/^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(
@@ -421,7 +449,9 @@ async function check(
   }
   if (
     next.autoErrFrequency &&
-    !(REVALUATION_FREQUENCIES as readonly string[]).includes(next.autoErrFrequency)
+    !(REVALUATION_FREQUENCIES as readonly string[]).includes(
+      next.autoErrFrequency,
+    )
   )
     throw new AccountingError(
       'ACCOUNTING_FX_FREQUENCY_INVALID',
@@ -434,7 +464,11 @@ async function check(
       'The automatic revaluation needs how often it runs.',
       'autoErrFrequency',
     );
-  for (const field of ['roundOffCostCenter', 'costCenter', 'depreciationCostCenter'] as const) {
+  for (const field of [
+    'roundOffCostCenter',
+    'costCenter',
+    'depreciationCostCenter',
+  ] as const) {
     const id = next[field];
     if (!id) continue;
     const row = await tx.query

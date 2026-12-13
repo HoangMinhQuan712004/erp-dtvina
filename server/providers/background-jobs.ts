@@ -2,6 +2,8 @@ import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { setJobRequester } from '@erp2/app-plugin-jobs-redis/server';
+import { requestTelemetryStore } from '../telemetry/request-store.js';
 import { auditServiceToken } from '../audit/service.js';
 import { SETTINGS_SUBSYSTEM } from '../audit/modules.js';
 import { appText } from './audit.js';
@@ -21,6 +23,9 @@ export default class BackgroundJobsProvider extends ServiceProvider<Application>
 
   override boot(): Promise<void> {
     const container = this.app.container;
+    // A job queued while a signed-in request runs remembers that person, so a failed job can say whose it was.
+    // Work queued by a schedule or a sweep has no request, so it has no requester.
+    setJobRequester(() => requestTelemetryStore.getStore()?.caller?.()?.userId);
     if (container.has(authorizationToken)) {
       const authz = container.resolve(authorizationToken);
       authz.ui.sections.add({

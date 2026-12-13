@@ -1,5 +1,8 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { resolveAssetUrl } from '@nocobase/app-client';
+import { BrandLogo } from '#components/brand-logo';
+import { useBrand } from '../../lib/brand-theme.js';
+import { BrandMark } from '../../pages/auth/brand-mark.js';
 import type { ReactElement } from 'react';
 import { Link } from 'react-router';
 
@@ -10,6 +13,7 @@ export interface AppBrandProps {
 export function AppBrand(inputProps: AppBrandProps): ReactElement {
   const { t } = useTranslation();
   const { compact = false } = inputProps;
+  const brand = useBrand();
 
   return (
     <Link
@@ -17,18 +21,11 @@ export function AppBrand(inputProps: AppBrandProps): ReactElement {
       className='flex min-w-0 items-center text-foreground'
       to='/'
     >
-      {compact ? (
+      {brand.hasLogo ? (
+        <BrandLogo size={compact ? 'rail' : 'bar'} />
+      ) : compact ? (
         <span className='size-9 shrink-0 overflow-hidden'>
-          <img
-            src={resolveAssetUrl('/assets/logo-mark.png')}
-            alt=''
-            className='size-full object-contain dark:hidden'
-          />
-          <img
-            src={resolveAssetUrl('/assets/logo-mark-dark.png')}
-            alt=''
-            className='hidden size-full object-contain dark:block'
-          />
+          <BrandMark className='size-full' />
         </span>
       ) : (
         <span className='h-8 min-w-0 overflow-hidden'>

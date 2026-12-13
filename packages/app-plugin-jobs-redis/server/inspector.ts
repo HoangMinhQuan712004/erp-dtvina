@@ -9,8 +9,12 @@ import {
   type ResolvedRedisJobsConfig,
 } from '../config/index.js';
 import {
+  doneKey,
+  doneQueueKey,
+  hourOf,
   readDirectory,
   readLastRuns,
+  readRunHistory,
   type DirectoryClient,
   type QueueKind,
 } from './directory.js';
@@ -61,6 +65,12 @@ export interface ScheduleView {
     readonly finishedAt: string;
     readonly error?: string;
   };
+  /** The last 14 firings, newest first (absent from an older server). */
+  readonly history?: readonly {
+    readonly outcome: 'completed' | 'failed';
+    readonly scheduledAt: string;
+    readonly finishedAt: string;
+  }[];
 }
 
 export interface QueueView {
@@ -72,11 +82,26 @@ export interface QueueView {
   readonly workers: readonly WorkerView[];
   /** Present for schedule queues. */
   readonly schedules?: readonly ScheduleView[];
+  /** When the oldest waiting job was queued; absent when nothing waits. */
+  readonly oldestWaitingAt?: string;
+}
+
+/** Jobs and schedule firings that finished in one hour, summed over every process and queue of the backend. */
+export interface DoneHour {
+  /** Start of the hour, ms since the epoch. */
+  readonly at: number;
+  readonly count: number;
 }
 
 export interface BackendStatus extends RedisBackendView {
   readonly queues: readonly QueueView[];
+  /** The last 24 hours, oldest first, the current hour last. */
+  readonly doneByHour: readonly DoneHour[];
+  /** Jobs finished in the last 24 hours by queue name; a queue with none is absent. */
+  readonly doneByQueue: Readonly<Record<string, number>>;
 }
+
+export const DONE_HOURS = 24;
 
 /** A failed task or firing. The payload is left out: it may hold data an administrator should not read here. */
 export interface FailedJobView {
@@ -89,6 +114,8 @@ export interface FailedJobView {
   readonly enqueuedAt: string;
   readonly processedAt?: string;
   readonly finishedAt?: string;
+  /** The id of the person whose request queued the job; absent for work nobody asked for and for jobs queued before this was kept. */
+  readonly requestedBy?: string;
 }
 
 export interface FailedJobPage {
@@ -131,6 +158,12 @@ export interface JobsRedisInspector {
   ): Promise<FailedJobPage>;
   /** Moves a failed job back to waiting (BullMQ `Job#retry('failed')`). */
   retryFailedJob(name: string, queueName: string, jobId: string): Promise<void>;
+  /** Removes a failed job for good ("Bỏ qua"); it never runs again. */
+  discardFailedJob(
+    name: string,
+    queueName: string,
+    jobId: string,
+  ): Promise<void>;
   close(): Promise<void>;
 }
 
@@ -155,6 +188,22 @@ interface Connection {
   readonly identity: string;
   readonly client: Redis;
   readonly queues: Map<string, Queue>;
+}
+
+/** The time the oldest waiting job of a queue was queued, read only when something waits (one job, not the list). */
+async function oldestWaiting(
+  queue: Queue,
+  waiting: number,
+): Promise<{ oldestWaitingAt?: string }> {
+  if (!waiting) return {};
+  try {
+    const [oldest] = await queue.getJobs(['waiting'], 0, 0, true);
+    return oldest?.timestamp
+      ? { oldestWaitingAt: new Date(oldest.timestamp).toISOString() }
+      : {};
+  } catch {
+    return {};
+  }
 }
 
 export function createJobsRedisInspector(
@@ -346,9 +395,32 @@ export function createJobsRedisInspector(
             counts: { ...EMPTY_COUNTS, ...counts },
             workers: workers.map(workerOf),
             ...(schedules ? { schedules } : {}),
+            ...(await oldestWaiting(queue, counts.waiting)),
           });
         }
-        return { ...view, queues };
+        const now = hourOf(Date.now());
+        const starts = Array.from(
+          { length: DONE_HOURS },
+          (_, i) => now - (DONE_HOURS - 1 - i) * 3_600_000,
+        );
+        const raw = await connection.client.mget(
+          ...starts.map((at) => doneKey(config.namespace, at)),
+        );
+        const doneByHour = starts.map((at, i) => ({
+          at,
+          count: Number(raw[i] ?? 0) || 0,
+        }));
+        const perHour = await Promise.all(
+          starts.map((at) =>
+            connection.client.hgetall(doneQueueKey(config.namespace, at)),
+          ),
+        );
+        const doneByQueue: Record<string, number> = {};
+        for (const hash of perHour)
+          for (const [queueName, count] of Object.entries(hash))
+            doneByQueue[queueName] =
+              (doneByQueue[queueName] ?? 0) + (Number(count) || 0);
+        return { ...view, queues, doneByHour, doneByQueue };
       });
     },
 
@@ -374,6 +446,9 @@ export function createJobsRedisInspector(
                 .slice(0, STACK_LINES),
               attemptsMade: job.attemptsMade,
               enqueuedAt: new Date(job.timestamp).toISOString(),
+              ...(requestedByOf(job.data)
+                ? { requestedBy: requestedByOf(job.data) }
+                : {}),
               ...(job.processedOn
                 ? { processedAt: new Date(job.processedOn).toISOString() }
                 : {}),
@@ -405,6 +480,26 @@ export function createJobsRedisInspector(
       });
     },
 
+    discardFailedJob(name, queueName, jobId) {
+      return guarded(async () => {
+        const { config } = find(name);
+        const connection = connectionOf(config);
+        const queue = await knownQueue(connection, config, queueName);
+        const job = await Job.fromId(queue, jobId);
+        if (!job)
+          throw new JobsRedisInspectorError(
+            'job-not-found',
+            `No job "${jobId}" is in this queue.`,
+          );
+        if ((await job.getState()) !== 'failed')
+          throw new JobsRedisInspectorError(
+            'job-not-failed',
+            `Job "${jobId}" has not failed.`,
+          );
+        await job.remove();
+      });
+    },
+
     async close() {
       closed = true;
       const all = [...connections.values()];
@@ -415,6 +510,15 @@ export function createJobsRedisInspector(
 }
 
 /** Ordinary tasks store their handler name in `data.jobName`; BullMQ's own name is the same. */
+function requestedByOf(data: unknown): string | undefined {
+  return data &&
+    typeof data === 'object' &&
+    'requestedBy' in data &&
+    typeof data.requestedBy === 'string'
+    ? data.requestedBy
+    : undefined;
+}
+
 function jobNameOf(name: string, data: unknown): string {
   if (
     data &&
@@ -447,8 +551,19 @@ async function schedulesOf(
     queue.getJobSchedulers(0, -1, true),
     readLastRuns(client as unknown as DirectoryClient, namespace, scope),
   ]);
-  return schedulers.map((scheduler) => {
+  const histories = await Promise.all(
+    schedulers.map((scheduler) =>
+      readRunHistory(
+        client as unknown as DirectoryClient,
+        namespace,
+        scope,
+        scheduler.key,
+      ),
+    ),
+  );
+  return schedulers.map((scheduler, index) => {
     const last = lastRuns.get(scheduler.key);
+    const history = histories[index] ?? [];
     const next = nextOf(scheduler).nextRunAt;
     return {
       jobName: scheduler.key,
@@ -464,6 +579,15 @@ async function schedulesOf(
         ? { iterationCount: scheduler.iterationCount }
         : {}),
       ...(next ? { nextRunAt: next.toISOString() } : {}),
+      ...(history.length
+        ? {
+            history: history.map((run) => ({
+              outcome: run.outcome,
+              scheduledAt: new Date(run.scheduledAt).toISOString(),
+              finishedAt: new Date(run.finishedAt).toISOString(),
+            })),
+          }
+        : {}),
       ...(last
         ? {
             lastRun: {

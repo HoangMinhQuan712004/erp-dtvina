@@ -126,6 +126,16 @@ async function mount(actions: readonly string[], route = '/settings/users') {
           },
           { status: 201 },
         );
+      if (path.startsWith('users/invitations/i2/resend'))
+        return {
+          data: {
+            email: 'other@example.test',
+            outcome: 'invited',
+            invitationId: 'i2',
+            emailSent: true,
+            inviteUrl: 'https://erp.example.test/main/invite/secret-3',
+          },
+        };
       if (path.startsWith('users/invitations/i1/resend'))
         return {
           data: {
@@ -190,12 +200,21 @@ describe('user invitations', () => {
   it('invites from the Users page with the default role and the email language, then offers the link', async () => {
     const user = userEvent.setup();
     const view = await mount(['read', 'invite', 'assign-role']);
-    // Two open invitations (pending and expired) on the button.
-    // A link drawn as a button, as every header action is.
-    const list = await screen.findByRole('button', {
-      name: 'Invitations, 2 open',
-    });
-    expect(list).toHaveAttribute('href', '/settings/users/invitations');
+    // Lời mời is a tab of the Users screen (03-loi-moi), counting what the chip "Còn mở" counts: waiting i1 and expired i2.
+    const tab = await screen.findByRole('tab', { name: /^Invitations\s*2$/u });
+    await user.click(tab);
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        '/settings/users/invitations',
+      ),
+    );
+    // The list stays mounted under the child page, so its own strip is there too: the last strip is the page on top.
+    await user.click(screen.getAllByRole('tab', { name: /^Users/u }).at(-1)!);
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(
+        /^\/settings\/users$/u,
+      ),
+    );
     await user.click(screen.getByRole('button', { name: words.invite.action }));
     const dialog = await screen.findByRole('dialog', {
       name: new RegExp(words.invite.title, 'u'),
@@ -255,11 +274,12 @@ describe('user invitations', () => {
     const user = userEvent.setup();
     const view = await mount(
       ['read', 'invite', 'assign-role'],
-      '/settings/users/invitations',
+      '/settings/users/invitations?invitationView=all',
     );
+    // The page is the Invitations tab of Users: its tab is the selected one (the list's own strip stays underneath).
     expect(
-      await screen.findByRole('heading', { name: words.invitations.title }),
-    ).toBeVisible();
+      (await screen.findAllByRole('tab', { name: /^Invitations/u })).at(-1),
+    ).toHaveAttribute('aria-selected', 'true');
     // The Users list stays mounted underneath; the invitation table is the one with the invitations.
     const table = (await screen.findByText('joined@example.test')).closest(
       'table',
@@ -346,6 +366,34 @@ describe('user invitations', () => {
     ).toEqual([words.invitations.actions.profile]);
   });
 
+  it('offers to resend every expired invitation at once, and Later hides the hint', async () => {
+    const user = userEvent.setup();
+    window.sessionStorage.removeItem('users.expiredInvitationsHint.later');
+    const view = await mount(
+      ['read', 'invite', 'assign-role'],
+      '/settings/users/invitations',
+    );
+    // The old address opens the Invitations tab, selected.
+    expect(
+      (await screen.findAllByRole('tab', { name: /^Invitations/u })).at(-1),
+    ).toHaveAttribute('aria-selected', 'true');
+    const hint = await screen.findByText('1 invitations expired unanswered');
+    expect(hint).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Resend all 1' }));
+    await waitFor(() =>
+      expect(
+        view.calls.mock.calls.some(([call]) =>
+          call.path.startsWith('users/invitations/i2/resend'),
+        ),
+      ).toBe(true),
+    );
+    await user.click(screen.getByRole('button', { name: 'Later' }));
+    expect(
+      screen.queryByText('1 invitations expired unanswered'),
+    ).not.toBeInTheDocument();
+    window.sessionStorage.removeItem('users.expiredInvitationsHint.later');
+  });
+
   it('has no figure tiles and filters by state as a condition', async () => {
     const user = userEvent.setup();
     await mount(['read', 'invite'], '/settings/users/invitations');
@@ -373,6 +421,36 @@ describe('user invitations', () => {
     await waitFor(() =>
       expect(screen.queryByText('mine@example.test')).not.toBeInTheDocument(),
     );
+    expect(screen.getByText('joined@example.test')).toBeVisible();
+  });
+
+  it('shows Open by default and switches by the state buttons, each with its count', async () => {
+    const user = userEvent.setup();
+    await mount(['read', 'invite'], '/settings/users/invitations');
+    await screen.findByText('mine@example.test');
+    const group = screen
+      .getAllByRole('radiogroup', { name: words.invitations.views.label })
+      .at(-1)!;
+    // The default shows what is still open: waiting and expired (i1, i2), not the accepted one.
+    expect(screen.queryByText('joined@example.test')).not.toBeInTheDocument();
+    expect(
+      within(group).getByRole('radio', { checked: true }),
+    ).toHaveAccessibleName(
+      new RegExp(`^${words.invitations.views.open}\\s*2$`, 'u'),
+    );
+    await user.click(
+      within(group).getByRole('radio', {
+        name: new RegExp(`^${words.invitations.views.accepted}`, 'u'),
+      }),
+    );
+    expect(await screen.findByText('joined@example.test')).toBeVisible();
+    expect(screen.queryByText('mine@example.test')).not.toBeInTheDocument();
+    await user.click(
+      within(group).getByRole('radio', {
+        name: new RegExp(`^${words.invitations.views.all}`, 'u'),
+      }),
+    );
+    expect(await screen.findByText('mine@example.test')).toBeVisible();
     expect(screen.getByText('joined@example.test')).toBeVisible();
   });
 });

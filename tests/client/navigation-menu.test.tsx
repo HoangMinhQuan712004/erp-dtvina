@@ -626,3 +626,50 @@ it.each(['expanded', 'collapsed', 'mobile'])(
     ).toEqual(business);
   },
 );
+
+describe('entry flags', () => {
+  const entries: RouteNavigationItem[] = [
+    { route: page('security'), children: [] },
+    { route: page('profile'), children: [] },
+    { route: page('inbox'), children: [] },
+  ];
+  const badges: NavigationBadges = {
+    security: { flag: 'warn', hint: 'Something to do' },
+    inbox: 3,
+  };
+
+  it('draws a small warning icon, no number, and names the entry with its words', () => {
+    render(shell(entries, undefined, true, badges), { wrapper: I18n });
+    const link = screen.getByRole('link', {
+      name: 'security, Something to do',
+    });
+    const flag = link.parentElement?.querySelector(
+      '[data-slot="navigation-flag"]',
+    );
+    expect(flag).not.toBeNull();
+    expect(flag).toHaveAttribute('aria-hidden', 'true');
+    expect(flag).toHaveTextContent('');
+    expect(
+      link.parentElement?.querySelector('[data-slot="sidebar-menu-badge"]'),
+    ).toBeNull();
+    expect(flag?.querySelector('svg')).not.toBeNull();
+  });
+
+  it('draws nothing on an entry without work, and keeps the count of another', () => {
+    render(shell(entries, undefined, true, badges), { wrapper: I18n });
+    const profile = screen.getByRole('link', { name: 'profile' });
+    expect(
+      profile.parentElement?.querySelector('[data-slot="navigation-flag"]'),
+    ).toBeNull();
+    expect(
+      screen
+        .getByRole('link', { name: 'inbox · 3' })
+        .parentElement?.querySelector('[data-slot="sidebar-menu-badge"]'),
+    ).toHaveTextContent('3');
+  });
+
+  it('shows no icon while the answers are still coming (an empty map)', () => {
+    render(shell(entries, undefined, true, {}), { wrapper: I18n });
+    expect(document.querySelector('[data-slot="navigation-flag"]')).toBeNull();
+  });
+});

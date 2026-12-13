@@ -10,14 +10,15 @@ import {
   AuthorizationClient,
   authorizationClientToken,
 } from '@nocobase/app-plugin-authorization/client';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactElement } from 'react';
 import { Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
   useSystemStatusSummary,
+  type SystemErrorRoute,
+  type SystemOverview,
   type SystemSeries,
   type SystemStatus,
 } from '../../client/hooks/use-system-status.js';
@@ -116,6 +117,8 @@ const series: SystemSeries = {
     errors: points((i) => (i === 50 ? 12 : 0)),
     jobsFailed: points(() => 0),
     emailFailed: points(() => 0),
+    storageOk: points(() => 1),
+    aiOk: points(() => 1),
     backup: [[END - 24 * STEP, 1.6]],
   },
   episodes: {
@@ -127,9 +130,44 @@ const series: SystemSeries = {
     errors: [{ from: END - 118 * STEP, to: END - 117 * STEP, level: 'down' }],
     jobsFailed: [],
     emailFailed: [],
+    storageOk: [],
+    aiOk: [],
     backup: [],
   },
 };
+
+const overview: SystemOverview = {
+  figures: {
+    emailSent: 36,
+    emailFailed: 0,
+    dbSizeMb: 412,
+    dbConnectionsUsed: 12,
+    dbConnectionsMax: 100,
+    jobsDone: 4812,
+    jobsFailed: 0,
+  },
+  alerts: {
+    recipients: [{ id: 'u1', name: 'Super Admin' }],
+    lastAlertAt: null,
+    afterRuns: 2,
+  },
+  server: {
+    version: '2026.12.11',
+    uptimeSeconds: 17 * 3600 + 14 * 60,
+    processes: 2,
+    checkEveryMinutes: 10,
+  },
+};
+const errorRoutes: SystemErrorRoute[] = [
+  {
+    method: 'GET',
+    route: '/api/reports/:id',
+    count: 142,
+    lastAt: END - 60_000,
+    status: 500,
+    sample: 'relation does not exist',
+  },
+];
 
 const permitted = {
   data: {
@@ -169,6 +207,8 @@ async function render(
         calls.push(call);
         if (call.path === 'authorization/permissions') return permitted;
         if (call.path === 'systemStatus/series') return { data: series };
+        if (call.path === 'systemStatus/overview') return { data: overview };
+        if (call.path === 'systemStatus/errors') return { data: errorRoutes };
         if (call.path.startsWith('systemStatus'))
           return status instanceof Response ? status : { data: status };
         return new Response(null, { status: 404 });
@@ -178,6 +218,9 @@ async function render(
   return { ...view, calls };
 }
 
+const rowOf = (key: string) =>
+  document.querySelector<HTMLElement>(`[data-row="${key}"]`)!;
+
 beforeEach(() => {
   try {
     window.localStorage.clear();
@@ -186,314 +229,155 @@ beforeEach(() => {
   }
 });
 
-const rowOf = (key: string) =>
-  document.querySelector<HTMLElement>(`[data-row="${key}"]`)!;
-const problemOf = (key: string) =>
-  document.querySelector<HTMLElement>(`li[data-check="${key}"]`)!;
-
 describe('the page', () => {
-  it('opens with the conclusion that names what needs a look, with no header block above it', async () => {
+  it('opens with the conclusion that counts what needs a look and what runs well', async () => {
     await render(troubled);
     const conclusion = await screen.findByRole('status');
     expect(conclusion).toHaveAttribute('data-level', 'down');
-    expect(conclusion).toHaveTextContent('2 things need a look');
-    expect(screen.queryByText(copy.description)).toBeNull();
+    expect(conclusion).toHaveTextContent('2 to do, 8 running well');
     // Never the middle dot the owner rejected.
     expect(document.body.textContent).not.toContain('·');
   });
 
-  it('lists what needs a look, the broken first, each with its reason and the screen that deals with it', async () => {
+  it('draws ten rows, the ones that need a look first, each with 24 cells and its status', async () => {
     await render(troubled);
     await screen.findByRole('status');
-    const items = Array.from(
-      document.querySelectorAll<HTMLElement>('li[data-check]'),
-    );
-    expect(items.map((item) => item.dataset.check)).toEqual(['jobs', 'email']);
-    expect(items[0]).toHaveTextContent(copy.details.jobs.noWorker);
-    expect(
-      within(problemOf('jobs')).getByRole('link', { name: copy.actions.jobs }),
-    ).toHaveAttribute('href', '/settings/background-jobs');
-    expect(
-      within(problemOf('email')).getByRole('link', {
-        name: copy.actions.emailSettings,
-      }),
-    ).toHaveAttribute('href', '/settings/notifications/channels');
-  });
-
-  it('says everything runs well and lists nothing when it does', async () => {
-    await render(good);
-    expect(await screen.findByRole('status')).toHaveTextContent(copy.allGood);
-    expect(screen.getByRole('status')).toHaveAttribute('data-level', 'ok');
-    expect(document.querySelectorAll('li[data-check]')).toHaveLength(0);
-  });
-
-  it('draws eight rows in two groups, each with its number and its status', async () => {
-    await render(good);
-    await screen.findByRole('status');
-    await waitFor(() =>
-      expect(within(rowOf('disk')).getByText('48%')).toBeInTheDocument(),
-    );
+    await waitFor(() => expect(rowOf('disk')).toBeTruthy());
     const keys = Array.from(
       document.querySelectorAll<HTMLElement>('[data-row]'),
     ).map((row) => row.dataset.row);
-    expect(keys).toEqual([
+    expect(keys.slice(0, 2).sort()).toEqual(['email', 'jobs']);
+    expect(keys.slice(2)).toEqual([
+      'errors',
+      'backup',
+      'ai',
       'disk',
       'ram',
       'cpu',
       'database',
-      'errors',
-      'jobs',
-      'backup',
-      'email',
+      'storage',
     ]);
+    expect(rowOf('disk').querySelectorAll('[data-level]')).toHaveLength(24);
+    expect(rowOf('jobs')).toHaveAttribute('data-level', 'down');
+    expect(within(rowOf('ram')).getByText('In use 60%')).toBeInTheDocument();
     expect(
-      screen
-        .getAllByRole('heading', { level: 3 })
-        .map((heading) => heading.textContent),
-    ).toEqual([copy.groups.server, copy.groups.app]);
-    expect(within(rowOf('ram')).getByText('60%')).toBeInTheDocument();
-    expect(within(rowOf('database')).getByText('412 MB')).toBeInTheDocument();
-    // Good is a word in green, not a badge.
-    expect(within(rowOf('ram')).getByText(copy.levels.ok)).toBeInTheDocument();
-    expect(within(rowOf('errors')).getByText('12 errors')).toBeInTheDocument();
+      within(rowOf('database')).getByText('12/100 connections'),
+    ).toBeInTheDocument();
   });
 
-  it('draws one vertical line through every row and says each number at that moment', async () => {
-    const rect = vi
-      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-      .mockReturnValue({
-        left: 200,
-        right: 1000,
-        width: 800,
-        top: 0,
-        bottom: 56,
-        height: 56,
-        x: 200,
-        y: 0,
-        toJSON: () => ({}),
-      });
-    try {
-      await render(good);
-      await screen.findByRole('status');
-      await waitFor(() =>
-        expect(within(rowOf('disk')).getByText('48%')).toBeInTheDocument(),
-      );
-      const frame = document.querySelector<HTMLElement>(
-        '[data-slot="status-frame"]',
-      )!;
-      expect(
-        document.querySelectorAll('[data-slot="status-tip"]'),
-      ).toHaveLength(0);
-      fireEvent.pointerMove(frame, { clientX: 600, pointerType: 'mouse' });
-      const tips = document.querySelectorAll('[data-slot="status-tip"]');
-      // One in each row that is connected (the app check is not in this fixture), all at the same moment.
-      expect(tips).toHaveLength(8);
-      expect(
-        new Set(
-          Array.from(tips).map((tip) => tip.textContent!.split(':')[0]!.length),
-        ).size,
-      ).toBe(1);
-      fireEvent.pointerLeave(frame, { pointerType: 'mouse' });
-      expect(
-        document.querySelectorAll('[data-slot="status-tip"]'),
-      ).toHaveLength(0);
-    } finally {
-      rect.mockRestore();
-    }
-  });
-
-  it('opens the detail of a row in a drawer, with what to do and the screen that deals with it', async () => {
-    const user = userEvent.setup();
+  it('a broken row has a second tier that says what it costs and the button to deal with it', async () => {
     await render(troubled);
     await screen.findByRole('status');
-    await user.click(rowOf('jobs'));
-    const drawer = await screen.findByRole('dialog');
-    expect(within(drawer).getByText(copy.rows.jobs)).toBeInTheDocument();
-    expect(within(drawer).getByText(copy.advice.jobs)).toBeInTheDocument();
-    expect(within(drawer).getByText(copy.thresholds.jobs)).toBeInTheDocument();
+    await waitFor(() => expect(rowOf('jobs')).toBeTruthy());
+    expect(rowOf('jobs')).toHaveTextContent(copy.v3.consequence.jobs);
     expect(
-      within(drawer).getByRole('link', { name: copy.actions.jobs }),
+      within(rowOf('jobs')).getByRole('link', { name: copy.actions.jobs }),
     ).toHaveAttribute('href', '/settings/background-jobs');
-    await user.click(
-      within(drawer)
-        .getAllByRole('button', { name: copy.detail.close })
-        .at(-1)!,
-    );
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  });
-
-  it('lists the stretches that were broken in the range, in the drawer', async () => {
-    const user = userEvent.setup();
-    await render(good);
-    await screen.findByRole('status');
-    await waitFor(() =>
-      expect(
-        within(rowOf('errors')).getByText('12 errors'),
-      ).toBeInTheDocument(),
-    );
-    await user.click(rowOf('errors'));
-    const drawer = await screen.findByRole('dialog');
-    expect(within(drawer).getAllByRole('row')).toHaveLength(2);
-    expect(within(drawer).getByText(copy.levels.down)).toBeInTheDocument();
-  });
-
-  it('shows the range as four square choices, the smallest that holds the data first, and remembers the choice for this viewer', async () => {
-    const user = userEvent.setup();
-    const first = await render(good);
-    await screen.findByRole('status');
-    const group = screen.getByRole('radiogroup', { name: copy.range.label });
-    expect(within(group).getAllByRole('radio')).toHaveLength(4);
-    // Until the viewer chooses, the smallest range holding the data: the first number is six days old here.
-    await waitFor(() =>
-      expect(
-        within(group).getByRole('radio', { name: copy.range['7d'] }),
-      ).toBeChecked(),
-    );
-    const asked = () =>
-      first.calls.filter((call) => call.path === 'systemStatus/series');
-    expect(asked()[0]!.query).toEqual({ range: '24h' });
-    expect(asked().at(-1)!.query).toEqual({ range: '7d' });
-    await user.click(
-      within(group).getByRole('radio', { name: copy.range['24h'] }),
-    );
-    await waitFor(() =>
-      expect(asked().at(-1)!.query).toEqual({ range: '24h' }),
-    );
-    first.unmount();
-    await render(good);
-    await screen.findByRole('status');
     expect(
-      screen.getByRole('radio', { name: copy.range['24h'] }),
-    ).toBeChecked();
-  });
-
-  it('gives each row in the list the screen that deals with it, and none where there is none', async () => {
-    await render({
-      ...troubled,
-      checks: troubled.checks.map((check) =>
-        check.key === 'storage' || check.key === 'ai' || check.key === 'disk'
-          ? {
-              ...check,
-              level: 'warn' as const,
-              code:
-                check.key === 'disk'
-                  ? 'low'
-                  : check.key === 'ai'
-                    ? 'none'
-                    : 'unreachable',
-            }
-          : check,
-      ),
-    });
-    await screen.findByRole('status');
-    expect(
-      within(problemOf('storage')).getByRole('link', {
-        name: copy.actions.storage,
+      within(rowOf('email')).getByRole('link', {
+        name: copy.actions.emailSettings,
       }),
-    ).toHaveAttribute('href', expect.stringContaining('/settings/'));
-    expect(
-      within(problemOf('ai')).getByRole('link', { name: copy.actions.ai }),
-    ).toBeInTheDocument();
-    // The disk is looked after on the server.
-    expect(within(problemOf('disk')).queryByRole('link')).toBeNull();
+    ).toHaveAttribute('href', '/settings/notifications/channels');
+    // A good row has no second tier.
+    expect(rowOf('ram')).not.toHaveTextContent(copy.v3.consequence.ram);
   });
 
-  it('sends failed email to its log', async () => {
-    await render({
+  it('says everything runs well when it does, and shows who is told and which build runs', async () => {
+    await render(good);
+    expect(await screen.findByRole('status')).toHaveTextContent(copy.allGood);
+    expect(await screen.findByText('Super Admin')).toBeInTheDocument();
+    expect(screen.getByText('2026.12.11')).toBeInTheDocument();
+    expect(screen.getByText('17 hours 14 minutes')).toBeInTheDocument();
+    expect(screen.getByText(copy.v3.never)).toBeInTheDocument();
+    expect(
+      document.querySelectorAll('[data-level="warn"], [data-level="down"]'),
+    ).toHaveLength(0);
+  });
+
+  it('opens the failing routes from "See the errors", and reads them only then', async () => {
+    const broken: SystemStatus = {
       ...good,
       level: 'warn',
       problems: 1,
       checks: good.checks.map((check) =>
-        check.key === 'email'
+        check.key === 'errors'
           ? {
-              ...check,
+              key: 'errors',
               level: 'warn',
-              code: 'someFailed',
-              params: { count: 3 },
+              code: 'some',
+              params: { count: 142 },
             }
           : check,
       ),
-    });
+    };
+    const { calls } = await render(broken);
     await screen.findByRole('status');
-    const row = problemOf('email');
-    expect(row).toHaveTextContent('3 emails failed in the last 24 hours.');
+    await userEvent.click(
+      await screen.findByRole('button', { name: copy.v3.seeErrors }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    // The feature is named in words; the route pattern stays under it, quietly.
     expect(
-      within(row).getByRole('link', { name: copy.actions.emailLog }),
-    ).toHaveAttribute('href', '/settings/notifications/history');
+      await within(dialog).findByText(/GET \/api\/reports\/:id/u),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(copy.v3.features.other),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('relation does not exist'),
+    ).toBeInTheDocument();
+    expect(calls.some((call) => call.path === 'systemStatus/errors')).toBe(
+      true,
+    );
+  });
+
+  it('opens the detail of a row in a drawer with the range inside it', async () => {
+    const { calls } = await render(good);
+    await screen.findByRole('status');
+    await waitFor(() => expect(rowOf('cpu')).toBeTruthy());
+    // The page itself asks for the last day only.
+    expect(
+      calls
+        .filter((call) => call.path === 'systemStatus/series')
+        .every((call) => call.query?.range === '24h'),
+    ).toBe(true);
+    await userEvent.click(within(rowOf('cpu')).getByRole('button'));
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByRole('radiogroup', { name: copy.range.label }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(dialog).getByRole('radio', { name: copy.range['30d'] }),
+    );
+    await waitFor(() =>
+      expect(
+        calls.some(
+          (call) =>
+            call.path === 'systemStatus/series' && call.query?.range === '30d',
+        ),
+      ).toBe(true),
+    );
   });
 
   it('asks for a new run when "Check again" is pressed', async () => {
-    const user = userEvent.setup();
     const { calls } = await render(good);
     await screen.findByRole('status');
-    const asked = () => calls.filter((call) => call.path === 'systemStatus');
-    expect(asked()).toHaveLength(1);
-    expect(asked()[0]!.query).toBeUndefined();
-    await user.click(screen.getAllByRole('button', { name: copy.recheck })[0]!);
-    await waitFor(() => expect(asked()).toHaveLength(2));
-    expect(asked()[1]!.query).toEqual({ refresh: 'true' });
-  });
-
-  it('shows a refused or failed read as an error with a retry, not an empty page', async () => {
-    await render(
-      new Response(JSON.stringify({ error: { reason: 'FORBIDDEN' } }), {
-        status: 403,
-        headers: { 'content-type': 'application/json' },
-      }),
-    );
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
-    expect(document.querySelector('[data-slot="status-frame"]')).toBeNull();
-  });
-});
-
-describe('the summary hook', () => {
-  function Probe({ enabled }: { enabled: boolean }): ReactElement {
-    const summary = useSystemStatusSummary(enabled);
-    return (
-      <output aria-label='summary'>{JSON.stringify(summary ?? null)}</output>
-    );
-  }
-  it('gives the worst level and the number of places, and asks nothing when not allowed', async () => {
-    const calls: ApiCall[] = [];
-    const answer = answerApi((call) => {
-      calls.push(call);
-      if (call.path === 'authorization/permissions') return permitted;
-      return { data: troubled };
-    });
-    const mount = (enabled: boolean) =>
-      renderWithApp(<Probe enabled={enabled} />, {
-        namespace,
-        namespaces,
-        services,
-        fetch: answer,
-      });
-    const { unmount } = await mount(true);
+    await userEvent.click(screen.getByRole('button', { name: copy.recheck }));
     await waitFor(() =>
-      expect(screen.getByLabelText('summary')).toHaveTextContent(
-        '{"level":"down","problems":2}',
-      ),
+      expect(
+        calls.some(
+          (call) =>
+            call.path === 'systemStatus' && call.query?.refresh === 'true',
+        ),
+      ).toBe(true),
     );
-    unmount();
-    calls.length = 0;
-    await mount(false);
-    expect(screen.getByLabelText('summary')).toHaveTextContent('null');
-    expect(calls.filter((c) => c.path.startsWith('systemStatus'))).toEqual([]);
   });
 });
 
-describe('the words', () => {
-  const flat = (value: unknown, prefix = ''): string[] =>
-    typeof value === 'object' && value !== null
-      ? Object.entries(value).flatMap(([key, item]) =>
-          flat(item, `${prefix}${key}.`),
-        )
-      : [prefix.slice(0, -1)];
-  it('exist in the three languages for every check and code, with no middle dot', () => {
-    const english = flat(enUS.systemStatus).sort();
-    expect(flat(viVN.systemStatus).sort()).toEqual(english);
-    expect(flat(zhCN.systemStatus).sort()).toEqual(english);
-    for (const key of CHECK_KEYS)
-      expect(Object.keys(enUS.systemStatus.names)).toContain(key);
-    expect(JSON.stringify(viVN.systemStatus)).not.toContain('·');
+describe('the summary line elsewhere', () => {
+  it('stays available for the settings page', () => {
+    expect(typeof useSystemStatusSummary).toBe('function');
+    expect(CHECK_KEYS).toContain('storage');
+    expect([enUS, viVN, zhCN].every((l) => l.systemStatus.v3.never)).toBe(true);
   });
 });

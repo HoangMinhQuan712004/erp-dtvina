@@ -64,6 +64,7 @@ const SUMMARY = {
 };
 const DETAIL = {
   ...SUMMARY,
+  lastEdit: { at: '2026-11-28T08:00:00Z', byId: 'u1', byName: 'Bùi Đức Anh' },
   matrix: {
     documents: {
       A: { actions: ['view'], scope: 'erp.personal', groups: {} },
@@ -106,14 +107,21 @@ const conflict = () =>
     { status: 409, headers: { 'content-type': 'application/json' } },
   );
 
+/** The role the page reads at `roles/sales`; a test swaps it and `afterEach` puts it back. */
+const served = { detail: DETAIL as object };
+
 // The permission layout is remembered per device; each test starts from the default.
-afterEach(() => window.localStorage.removeItem('erp2.roles.permissionLayout'));
+afterEach(() => {
+  window.localStorage.removeItem('erp2.roles.permissionLayout');
+  served.detail = DETAIL;
+});
 
 async function renderPage(
   answer: (call: ApiCall) => unknown = () => ({ data: [] }),
   actions: readonly string[] = ['read', 'update', 'create', 'delete', 'assign'],
   roles: readonly object[] = [SUMMARY],
   extra: readonly Grant[] = [],
+  route = '/settings/permissions?view=actions',
 ) {
   const calls: ApiCall[] = [];
   await renderWithApp(
@@ -121,7 +129,7 @@ async function renderPage(
       <Route path='/settings/permissions' element={<PermissionsPage />} />
     </Routes>,
     {
-      route: '/settings/permissions?view=actions',
+      route,
       namespace,
       namespaces,
       services,
@@ -146,7 +154,7 @@ async function renderPage(
           call.path === 'erp/permissions/roles/sales' &&
           call.method === 'GET'
         )
-          return { data: DETAIL };
+          return { data: served.detail };
         return answer(call);
       }),
     },
@@ -156,6 +164,11 @@ async function renderPage(
 
 /** The open module's DetailDrawer: a pane beside the tab, or a sheet on a narrow screen. */
 async function openModule(user: ReturnType<typeof userEvent.setup>) {
+  // Reading shows the table of subsystems, whose row opens its modules; editing lists the modules at once.
+  const first = await screen.findByRole('button', {
+    name: /^General$|Order A/u,
+  });
+  if (!/Order A/u.test(first.textContent)) await user.click(first);
   await user.click(await screen.findByRole('button', { name: /Order A/u }));
   return (await screen.findByText('Document of General')).closest(
     '[data-slot="detail-drawer"]',
@@ -897,7 +910,9 @@ it('opens Lịch sử chung from the foot of the list and filters it by kind', a
       },
     ],
   );
-  await user.click(await screen.findByRole('button', { name: words.page.log }));
+  await user.click(
+    await screen.findByRole('button', { name: words.page.logLink }),
+  );
   expect(
     await screen.findByRole('heading', { name: words.page.log }),
   ).toBeInTheDocument();
@@ -978,7 +993,9 @@ it("opens a log line's details over Vai trò only for a reader of the audit", as
     log,
     { resource: { type: 'settings', id: 'audit.events' }, actions: ['read'] },
   ]);
-  await user.click(await screen.findByRole('button', { name: words.page.log }));
+  await user.click(
+    await screen.findByRole('button', { name: words.page.logLink }),
+  );
   // The change words open "Chi tiết thao tác" under this page, the address kept, so the drawer covers this view.
   // jsdom renders the phone list and the table both; either holds the same link.
   const [link] = await screen.findAllByRole('link', { name: /Sales/u });
@@ -1018,7 +1035,9 @@ it('keeps log lines plain for a reader without the audit', async () => {
       },
     ],
   );
-  await user.click(await screen.findByRole('button', { name: words.page.log }));
+  await user.click(
+    await screen.findByRole('button', { name: words.page.logLink }),
+  );
   expect((await screen.findAllByText(/Sales/u)).length).toBeGreaterThan(0);
   expect(
     screen.queryByRole('link', { name: /Sales/u }),
@@ -1157,7 +1176,9 @@ it('names the role of a bulk change in Lịch sử chung and keeps a single chan
       },
     ],
   );
-  await user.click(await screen.findByRole('button', { name: words.page.log }));
+  await user.click(
+    await screen.findByRole('button', { name: words.page.logLink }),
+  );
   expect(
     (
       await screen.findAllByRole('button', {
@@ -1166,4 +1187,121 @@ it('names the role of a bulk change in Lịch sử chung and keeps a single chan
     ).length,
   ).toBeGreaterThan(0);
   expect(screen.getAllByText('Chi: added Sales').length).toBeGreaterThan(0);
+});
+
+it('says in the head who edited the role last, from the permission trail', async () => {
+  await renderPage();
+  expect(await screen.findByText('Edited')).toBeVisible();
+  expect(screen.getByText(/by Bùi Đức Anh$/u)).toBeVisible();
+});
+
+it('marks a role that holds risky actions in the list, and not one that does not', async () => {
+  await renderPage(undefined, undefined, [
+    { ...SUMMARY, riskyActions: 2 },
+    { ...SUMMARY, key: 'calm', title: 'Calm', riskyActions: 0 },
+  ]);
+  const list = within(
+    await screen.findByRole('navigation', {
+      name: enUS.permissionAdmin.role.listLabel,
+    }),
+  );
+  await list.findByRole('button', { name: /Sales/u });
+  expect(
+    list.getAllByRole('img', { name: 'Holds risky permissions' }),
+  ).toHaveLength(1);
+  expect(
+    within(list.getByRole('button', { name: /Calm/u })).queryByRole('img', {
+      name: 'Holds risky permissions',
+    }),
+  ).toBeNull();
+});
+
+it('shows a role with nothing granted the hint to make one role per kind of work, and no second "Edit permissions"', async () => {
+  const user = userEvent.setup();
+  served.detail = { ...DETAIL, matrix: { documents: {}, admin: [] } };
+  await renderPage();
+  const hint = await screen.findByRole('region', { name: 'Suggestion' });
+  expect(within(hint).getByText('Only 1 role so far')).toBeVisible();
+  expect(
+    screen.getAllByRole('button', { name: 'Edit permissions' }),
+  ).toHaveLength(1);
+  await user.click(within(hint).getByRole('button', { name: 'Create role' }));
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('region', { name: 'Suggestion' }),
+    ).not.toBeInTheDocument(),
+  );
+});
+
+it('lists the modules on the left of "Theo module", each with how many roles hold it', async () => {
+  const user = userEvent.setup();
+  await renderPage(
+    (call) =>
+      call.path === 'erp/permissions/moduleAccess/holders'
+        ? { data: { 'doc:A': { roles: ['sales', 'other'], people: 5 } } }
+        : { data: [] },
+    undefined,
+    undefined,
+    undefined,
+    '/settings/permissions?tab=byModule',
+  );
+  const list = within(
+    await screen.findByRole('navigation', {
+      name: enUS.permissionAdmin.page.moduleListLabel,
+    }),
+  );
+  const row = await list.findByRole('button', { name: /Order A/u });
+  expect(await within(row).findByText('2')).toBeVisible();
+  await user.type(
+    screen.getAllByRole('searchbox', { name: 'Search modules' })[0],
+    'zzz',
+  );
+  expect(await list.findByText('No module matches.')).toBeVisible();
+});
+
+it('tells before a delete who loses the role and who is left with only Member', async () => {
+  const user = userEvent.setup();
+  await renderPage((call) => {
+    if (call.path === 'erp/permissions/roles/sales/assignments')
+      return {
+        data: {
+          users: [{ id: 'u1', name: 'An', disabled: false, units: [] }],
+          units: [],
+          heads: false,
+          deputies: false,
+          everyone: false,
+          recipients: [],
+          recipientCount: 2,
+          unitScoped: false,
+          unrestricted: false,
+          revision: 'a1',
+        },
+      };
+    if (call.path === 'erp/permissions/roles/sales/deleteImpact')
+      return {
+        data: {
+          recipientCount: 2,
+          onlyMemberCount: 1,
+          people: [
+            { userId: 'u1', name: 'An', onlyMember: true },
+            { userId: 'u2', name: 'Binh', onlyMember: false },
+          ],
+        },
+      };
+    return { data: [] };
+  });
+  await user.click(
+    await screen.findByRole('button', { name: /^Actions for Sales/u }),
+  );
+  await user.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+  const impact = await screen.findByText(
+    '2 people will lose what this role grants.',
+  );
+  const box = impact.closest('[data-slot="delete-impact"]') as HTMLElement;
+  expect(
+    within(box).getByText('1 people are left with only the Member role:'),
+  ).toBeVisible();
+  // Only the person with nothing else is named; Binh keeps another role.
+  expect(within(box).getByText('An')).toBeVisible();
+  expect(within(box).queryByText('Binh')).toBeNull();
 });

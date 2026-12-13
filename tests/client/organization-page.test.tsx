@@ -563,12 +563,14 @@ it('moves members to another unit in one call, naming where they go', async () =
     await screen.findByRole('menuitem', { name: 'Move to another unit' }),
   );
   const dialog = await screen.findByRole('dialog', {
-    name: /Move Đạt to another unit$/u,
+    name: /Put in a unit$/u,
   });
   await user.click(within(dialog).getByRole('combobox', { name: 'New unit' }));
   await user.click(await screen.findByRole('option', { name: /Unit p4/ }));
   expect(
-    within(dialog).getByText('From Unit p2 to Unit p4'),
+    within(dialog).getByText(
+      /Đạt move from Unit p2 to Unit p4, keeping their job title/,
+    ),
   ).toBeInTheDocument();
   await user.click(within(dialog).getByRole('button', { name: 'Move' }));
   await waitFor(() =>
@@ -577,6 +579,132 @@ it('moves members to another unit in one call, naming where they go', async () =
     ).toMatchObject({
       method: 'POST',
       json: { userIds: ['dat'], targetId: 'p4' },
+    }),
+  );
+});
+
+it('adds members to the other unit and keeps them here when "Leave" is unticked', async () => {
+  const user = userEvent.setup();
+  const calls = await renderPage(
+    '/settings/organization?u=p2&t=members',
+    (call) => {
+      if (call.path === 'org/units/p2/members' && call.method === 'GET')
+        return membersPage(P2_PEOPLE);
+      if (call.path === 'org/unitOptions')
+        return {
+          data: [
+            {
+              id: 'p4',
+              title: 'Unit p4',
+              parentId: 'p2',
+              path: 'Unit p1 / Unit p2 / Unit p4',
+              active: true,
+              effective: true,
+            },
+          ],
+        };
+      if (call.path === 'org/units/p2/members/transfer')
+        return { data: { moved: ['dat'], replacedPrimary: [] } };
+      return { data: [] };
+    },
+  );
+  const table = await screen.findByRole('table');
+  await within(table).findByText('Đạt');
+  await user.click(
+    within(table).getByRole('button', { name: 'Actions for Đạt' }),
+  );
+  await user.click(
+    await screen.findByRole('menuitem', { name: 'Move to another unit' }),
+  );
+  const dialog = await screen.findByRole('dialog', {
+    name: /Put in a unit$/u,
+  });
+  await user.click(within(dialog).getByRole('combobox', { name: 'New unit' }));
+  await user.click(await screen.findByRole('option', { name: /Unit p4/ }));
+  expect(
+    within(dialog).getByText(
+      /Đạt move from Unit p2 to Unit p4, keeping their job title/,
+    ),
+  ).toBeInTheDocument();
+  await user.click(
+    within(dialog).getByRole('checkbox', { name: 'Leave Unit p2' }),
+  );
+  expect(
+    within(dialog).getByText(/Đạt join Unit p4 and stay in Unit p2/),
+  ).toBeInTheDocument();
+  await user.click(within(dialog).getByRole('button', { name: 'Add to unit' }));
+  await waitFor(() =>
+    expect(
+      calls.find((call) => call.path === 'org/units/p4/members'),
+    ).toMatchObject({ method: 'POST', json: { userIds: ['dat'] } }),
+  );
+  expect(calls.some((call) => call.path.endsWith('/transfer'))).toBe(false);
+});
+
+it('moves members with a seat, a job title and the primary unit in the one call', async () => {
+  const user = userEvent.setup();
+  const calls = await renderPage(
+    '/settings/organization?u=p2&t=members',
+    (call) => {
+      if (call.path === 'org/units/p2/members' && call.method === 'GET')
+        return membersPage(P2_PEOPLE);
+      if (call.path === 'org/unitOptions')
+        return {
+          data: [
+            {
+              id: 'p4',
+              title: 'Unit p4',
+              parentId: 'p2',
+              path: 'Unit p1 / Unit p2 / Unit p4',
+              active: true,
+              effective: true,
+            },
+          ],
+        };
+      if (call.path === 'org/units/p2/members/transfer')
+        return { data: { moved: ['dat'], replacedPrimary: [] } };
+      return { data: [] };
+    },
+  );
+  const table = await screen.findByRole('table');
+  await within(table).findByText('Đạt');
+  await user.click(
+    within(table).getByRole('button', { name: 'Actions for Đạt' }),
+  );
+  await user.click(
+    await screen.findByRole('menuitem', { name: 'Move to another unit' }),
+  );
+  const dialog = await screen.findByRole('dialog', {
+    name: /Put in a unit$/u,
+  });
+  await user.click(within(dialog).getByRole('combobox', { name: 'New unit' }));
+  await user.click(await screen.findByRole('option', { name: /Unit p4/ }));
+  await user.click(within(dialog).getByRole('button', { name: 'Head' }));
+  await user.type(
+    within(dialog).getByRole('textbox', { name: 'Job title in the new unit' }),
+    'Trưởng nhóm',
+  );
+  // Ticked from the start, as in the reference; Đạt's primary unit is elsewhere, so the box can still be cleared.
+  const primary = within(dialog).getByRole('checkbox', {
+    name: 'Make it their primary unit',
+  });
+  expect(primary).toBeChecked();
+  expect(primary).toBeEnabled();
+  expect(
+    within(dialog).getByText(
+      /Đạt move from Unit p2 to Unit p4, job title “Trưởng nhóm”, as head, as their primary unit/i,
+    ),
+  ).toBeInTheDocument();
+  await user.click(within(dialog).getByRole('button', { name: 'Move' }));
+  await waitFor(() =>
+    expect(
+      calls.find((call) => call.path === 'org/units/p2/members/transfer')?.json,
+    ).toEqual({
+      userIds: ['dat'],
+      targetId: 'p4',
+      position: 'head',
+      title: 'Trưởng nhóm',
+      primary: true,
     }),
   );
 });
@@ -591,8 +719,22 @@ it('says what archiving stops, in figures, before archiving', async () => {
           archived: false,
           units: 1,
           people: 3,
-          roleLosses: { people: 2, roles: [] },
-          steps: { count: 1, units: 1 },
+          noUnit: 2,
+          roleLosses: { people: 2, roles: [{ key: 'seller', people: 2 }] },
+          steps: {
+            count: 1,
+            units: 1,
+            // Translation keys, as the server sends them; no document type declares a work step yet, so two keys of the
+            // page's own locale stand in for the step and its type.
+            items: [
+              {
+                id: 'sales.invoice',
+                title: 'org.positions.names.dispatcher',
+                typeTitle: 'org.positions.names.head',
+              },
+            ],
+            more: 0,
+          },
           roleUnitLimits: { assignments: 0, people: 0, roles: 0 },
         },
       };
@@ -607,12 +749,24 @@ it('says what archiving stops, in figures, before archiving', async () => {
     name: /Archive Unit p4\?$/u,
   });
   expect(
-    await within(dialog).findByText(
-      /1 units below stop being in effect, and 2 people lose roles/,
+    await within(dialog).findByText(/1 unit below stops being in effect too/),
+  ).toBeInTheDocument();
+  expect(
+    within(dialog).getByText(/3 people no longer belong to Unit p4\./),
+  ).toBeInTheDocument();
+  expect(
+    within(dialog).getByText(
+      /2 have no other unit and move to "People in no unit"/,
     ),
   ).toBeInTheDocument();
   expect(
-    within(dialog).getByText(/1 step that sends work/),
+    within(dialog).getByText(/seller: 2 people lose the role/),
+  ).toBeInTheDocument();
+  // The step is named: its document type, then the step.
+  expect(
+    within(dialog).getByText(
+      /1 step that sends work here will have nobody to receive it: Head › Dispatcher\./,
+    ),
   ).toBeInTheDocument();
   await user.click(within(dialog).getByRole('button', { name: 'Archive' }));
   await waitFor(() =>
@@ -941,6 +1095,12 @@ it('lists the people in no unit from the tree foot and puts the selected ones in
         username: 'em',
         email: 'em@example.test',
         disabled: false,
+        // The roles by their full names and the day the account was made, as the server sends them.
+        createdAt: '2026-11-28T08:30:00.000Z',
+        roles: [
+          { key: 'sales', title: 'Nhân viên kinh doanh khu vực miền Trung' },
+          { key: 'stock', title: 'Thủ kho' },
+        ],
         primaryUnit: null,
         units: [],
         positions: [],
@@ -950,6 +1110,16 @@ it('lists the people in no unit from the tree foot and puts the selected ones in
   await unitHeading('People in no unit');
   const table = await screen.findByRole('table');
   await within(table).findByText('Em');
+  expect(
+    within(table).getByRole('columnheader', { name: /Roles/ }),
+  ).toBeInTheDocument();
+  expect(
+    within(table).getByRole('columnheader', { name: /Created/ }),
+  ).toBeInTheDocument();
+  expect(
+    within(table).getByText('Nhân viên kinh doanh khu vực miền Trung, Thủ kho'),
+  ).toBeInTheDocument();
+  expect(within(table).getByText('11/28/26')).toBeInTheDocument();
   await user.click(within(table).getAllByRole('checkbox')[1]!);
   // The only bulk action is a button in the bar, not a menu item.
   await user.click(screen.getByRole('button', { name: 'Add to a unit' }));
@@ -969,6 +1139,40 @@ it('lists the people in no unit from the tree foot and puts the selected ones in
       )?.json,
     ).toEqual({ userIds: ['em'], primary: true }),
   );
+});
+
+it('has a button on each row of the people in no unit that adds that one person, besides the bulk button', async () => {
+  const user = userEvent.setup();
+  await renderPage(
+    '/settings/organization?v=nounit',
+    (call) => {
+      if (call.path === 'org/unitOptions') return { data: [] };
+      return { data: [] };
+    },
+    undefined,
+    [
+      {
+        id: 'em',
+        name: 'Em',
+        username: 'em',
+        email: 'em@example.test',
+        disabled: false,
+        createdAt: '2026-11-28T08:30:00.000Z',
+        roles: [],
+        primaryUnit: null,
+        units: [],
+        positions: [],
+      },
+    ],
+  );
+  await unitHeading('People in no unit');
+  const table = await screen.findByRole('table');
+  await within(table).findByText('Em');
+  // No row selected: only the row's own button exists, named after the person.
+  await user.click(
+    within(table).getByRole('button', { name: 'Add Em to a unit' }),
+  );
+  await screen.findByRole('dialog', { name: /Add 1 person to a unit$/u });
 });
 
 describe('model', () => {
@@ -1081,4 +1285,59 @@ describe('model', () => {
     expect(codeProblemOf('A'.repeat(65)).problem).toBe('TOO_LONG');
     expect(codeProblemOf('').problem).toBe('EMPTY');
   });
+});
+
+it('shows the people in no unit as cards at 390, with the tick, the details and the whole button, and no table', async () => {
+  screenWidth(390, true);
+  const user = userEvent.setup();
+  await renderPage(
+    '/settings/organization?v=nounit',
+    (call) => {
+      if (call.path === 'org/unitOptions') return { data: [] };
+      return { data: [] };
+    },
+    undefined,
+    [
+      {
+        id: 'em',
+        name: 'Em',
+        username: 'em',
+        email: 'em@example.test',
+        disabled: false,
+        createdAt: '2026-11-28T08:30:00.000Z',
+        roles: [{ key: 'stock', title: 'Thủ kho' }],
+        primaryUnit: null,
+        units: [],
+        positions: [],
+      },
+    ],
+  );
+  const card = await waitFor(() => {
+    const found = document.querySelector<HTMLElement>(
+      '[data-slot="data-table-card"]',
+    );
+    expect(found).not.toBeNull();
+    return found!;
+  });
+  expect(screen.queryByRole('table')).toBeNull();
+  expect(within(card).getByText('Em')).toBeVisible();
+  expect(within(card).getByText('Thủ kho')).toBeVisible();
+  // Cards carry no tick until a person asks for several ("Select several" on the table's toolbar, beside the search).
+  expect(within(card).queryByRole('checkbox')).toBeNull();
+  expect(
+    screen.getByRole('searchbox', { name: 'Search by name or username' }),
+  ).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Select several' }));
+  await waitFor(() =>
+    expect(
+      document
+        .querySelector('[data-slot="data-table-card"]')
+        ?.querySelector('[role="checkbox"], input[type="checkbox"]'),
+    ).not.toBeNull(),
+  );
+  // The button keeps its whole name and opens the same dialog as on the table.
+  const button = within(card).getByRole('button', { name: 'Add Em to a unit' });
+  expect(button).toHaveTextContent(/\S/u);
+  await user.click(button);
+  await screen.findByRole('dialog', { name: /Add 1 person to a unit$/u });
 });

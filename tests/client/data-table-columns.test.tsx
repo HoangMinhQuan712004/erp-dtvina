@@ -64,7 +64,7 @@ describe('column settings model', () => {
     });
     expect(resolved.order).toEqual(['amount', 'id', 'note']);
     // A width below 64px or above the limit is brought back within it.
-    expect(resolved.widths).toEqual({ amount: 64, note: 2000 });
+    expect(resolved.widths).toEqual({ amount: 64, note: 600 });
     expect([...resolved.hidden]).toEqual(['note']);
     expect([...resolved.pinned]).toEqual(['id']);
   });

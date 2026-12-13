@@ -81,6 +81,16 @@ export function createApi(base = DEFAULT_BASE) {
         .filter(Boolean)
         .map((pair) => {
           const [name, ...rest] = pair.split('=');
+          // A `__Secure-` cookie must be set `secure`; Chrome sends it to http://127.0.0.1 (a trustworthy origin), so the
+          // audit also runs against the dev server.
+          if (name.startsWith('__Secure-') && root.startsWith('http://'))
+            return {
+              name,
+              value: rest.join('='),
+              domain: new URL(root).hostname,
+              path: '/',
+              secure: true,
+            };
           return { name, value: rest.join('='), url: root };
         });
     },

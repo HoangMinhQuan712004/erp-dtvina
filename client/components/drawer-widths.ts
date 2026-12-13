@@ -17,6 +17,8 @@ export const DRAWER_WIDTH = {
   invoice: 'sm:max-w-[max(48rem,min(65rem,calc(100vw-8rem)))] xl:max-w-6xl',
   // The catalogs that hold only a code, a name and an address (docs/design/catalogs.md).
   catalogSimple: 'sm:max-w-2xl',
+  // A numbering pattern: the form on the left, the number it issues next on the right (the owner's sketch 10).
+  numberingSeries: 'sm:max-w-3xl',
 } as const;
 
 /** The catalogs' record drawers, and the add drawers of those too long for a dialog, by route name. */
@@ -45,6 +47,8 @@ const CATALOG_DRAWERS: Readonly<Record<string, string>> = Object.fromEntries([
 const BY_ROUTE: Readonly<Record<string, string>> = {
   ...CATALOG_DRAWERS,
   notificationType: DRAWER_WIDTH.notificationType,
+  numberingSeriesNew: DRAWER_WIDTH.numberingSeries,
+  numberingSeriesEdit: DRAWER_WIDTH.numberingSeries,
   settingsUser: DRAWER_WIDTH.userProfile,
   settingsPermissionUser: DRAWER_WIDTH.userProfile,
   settingsOrganizationUser: DRAWER_WIDTH.userProfile,

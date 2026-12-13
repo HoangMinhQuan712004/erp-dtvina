@@ -20,7 +20,7 @@ import {
   type ParameterVersion,
   type ProcessParameter,
 } from './data.js';
-import type { DefinitionOutlet } from './definition.js';
+import type { DefinitionOutlet } from './design-outlet.js';
 
 type Draft = Record<string, string | boolean>;
 

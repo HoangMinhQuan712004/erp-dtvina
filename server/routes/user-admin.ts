@@ -40,6 +40,8 @@ import { guardError } from '../users/account-guard.js';
 import { organizationServiceToken } from '../organization/service.js';
 import { inNoUnit, neverSignedIn } from '../users/list-columns.js';
 import { companyWeekStart } from '../accounting/company-today.js';
+import { loginLockServiceToken } from '../users/login-lock.js';
+import { transferApprovalsOnLock } from '../users/lock.js';
 import { countUsers } from '../users/sorted-list.js';
 import {
   CLOSED_DAYS,
@@ -612,6 +614,11 @@ export const userAdminRoutes: AppApiRouteContribution<Application> =
           },
         });
         await recordRoles(actor, user, [], rolesOf(user.roleScopes[APP_SCOPE]));
+        // The person has not chosen this password (xac-thuc/brief-dung.md, đợt 1, item 5).
+        await app.container
+          .resolve(loginLockServiceToken)
+          .markInitialPassword(user.id, actor.id)
+          .catch(() => undefined);
         return context.json({ data: user }, 201);
       },
     );
@@ -744,6 +751,50 @@ export const userAdminRoutes: AppApiRouteContribution<Application> =
       },
     );
 
+    const LockAnswer = z.object({
+      moved: z.object({
+        total: z.number().int(),
+        destinations: z.array(
+          z.object({
+            kind: z.enum(['delegate', 'head']),
+            user: z.object({ id: z.string(), name: z.string() }),
+            count: z.number().int(),
+          }),
+        ),
+      }),
+      kept: z.number().int(),
+    });
+    router.post(
+      '/erp/users/:userId/lock',
+      requires('disable'),
+      describeRoute({
+        tags: ['Users'],
+        summary: 'Lock one account and move the approvals waiting for it',
+        description:
+          "The guards (self, last administrator, administrator accounts), the Users plugin's disable, then the pending approval tasks of the account move at once: to the delegate in force, else the head of its main unit, by the same function `GET /erp/settingsFigures/lockPreview` reads. Each move is a trail row (`approval.lockTransfer`) on the document; a task nobody takes (`kept`) stays. Pressed again on a locked account it only finishes the move. Requires `user` disable.",
+        operationId: 'lockErpUser',
+        responses: {
+          '200': dataResponse(LockAnswer),
+          '404': apiErrorResponse(404),
+          ...errors,
+        },
+      }),
+      apiValidator('param', UserParams),
+      async (context) => {
+        const { userId: target } = context.req.valid('param');
+        const actor = await actorOf(context);
+        const data = await translate(() =>
+          admin().lock(
+            target,
+            actor,
+            adminActionOf('user', 'POST', '/api/users/:userId/disable'),
+            (person) => transferApprovalsOnLock(app, person, actor.id),
+          ),
+        );
+        return context.json({ data });
+      },
+    );
+
     for (const [path, action, plugin] of [
       ['disable', 'disable', '/api/users/:userId/disable'],
       ['enable', 'enable', '/api/users/:userId/enable'],
@@ -772,6 +823,14 @@ export const userAdminRoutes: AppApiRouteContribution<Application> =
               userIds,
               await actorOf(context),
               adminActionOf('user', 'POST', plugin),
+              action === 'disable'
+                ? async (person) =>
+                    transferApprovalsOnLock(
+                      app,
+                      person,
+                      authzOf(context).identity.principal.id,
+                    )
+                : undefined,
             ),
           });
         },

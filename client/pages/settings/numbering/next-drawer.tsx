@@ -168,9 +168,7 @@ function NextNumberForm(): ReactElement {
               className='font-mono text-lg font-semibold break-all'
               aria-live='polite'
             >
-              {current.loading && !current.data
-                ? '…'
-                : (series.next ?? '–')}
+              {current.loading && !current.data ? '…' : (series.next ?? '–')}
             </span>
           </div>
           {series.reset !== 'never' ? (

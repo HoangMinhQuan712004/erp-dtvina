@@ -72,8 +72,11 @@ export function useChannels() {
  * these only decide which controls show (`update`: switches, content, retry; `test`: test sends; logs: the history).
  */
 export function useNotificationCan() {
-  const update = useCan({ resource: SETTINGS_RESOURCE, action: 'update' }).can;
+  const updateCheck = useCan({ resource: SETTINGS_RESOURCE, action: 'update' });
+  const update = updateCheck.can;
+  /** True while the update permission is still being asked, so a caller can wait instead of flashing the read-only control. */
+  const updatePending = updateCheck.isPending;
   const test = useCan({ resource: SETTINGS_RESOURCE, action: 'test' }).can;
   const logs = useCan({ resource: LOGS_RESOURCE, action: 'access' }).can;
-  return { update, test, logs };
+  return { update, updatePending, test, logs };
 }

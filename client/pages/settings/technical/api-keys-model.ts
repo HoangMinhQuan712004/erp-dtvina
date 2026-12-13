@@ -17,6 +17,10 @@ export interface SystemKey {
   readonly expiresAt: string | null;
   readonly lastUsedAt: string | null;
   readonly owner: { readonly id: string; readonly name: string } | null;
+  /** A member's personal key (read from `GET /api/apiKeys/members`), listed beside the system keys with its owner. */
+  readonly personal?: boolean;
+  /** A personal key without its own permissions acts as its member in full. */
+  readonly sameAsMember?: boolean;
   readonly managedBy: {
     readonly kind: string;
     readonly id: string;
@@ -30,6 +34,46 @@ export interface SystemKey {
 }
 
 export const SYSTEM_KEYS_PATH = '/systemApiKeys';
+export const MEMBER_KEYS_PATH = '/apiKeys/members';
+
+/** What `GET /api/apiKeys/members` answers for one key (only what the list reads). */
+export interface MemberKey {
+  readonly id: string;
+  readonly name: string;
+  readonly description?: string | null;
+  readonly start?: string | null;
+  readonly enabled: boolean;
+  readonly createdAt: string;
+  readonly expiresAt: string | null;
+  readonly lastUsedAt: string | null;
+  readonly permissions: SystemKey['permissions'] | null;
+  readonly member: {
+    readonly id: string;
+    readonly name: string;
+    readonly disabled: boolean;
+  };
+}
+
+/** A member's key as a row of the one table: the administrator sees every key of the system with its owner. */
+export function memberKeyRow(key: MemberKey): SystemKey {
+  return {
+    id: key.id,
+    // Never the id of a system key, so a row of the table is told apart by this alone.
+    identityId: `member:${key.id}`,
+    name: key.name,
+    description: key.description ?? null,
+    start: key.start ?? null,
+    enabled: key.enabled,
+    createdAt: key.createdAt,
+    expiresAt: key.expiresAt,
+    lastUsedAt: key.lastUsedAt,
+    owner: { id: key.member.id, name: key.member.name },
+    managedBy: null,
+    permissions: key.permissions ?? { grants: [] },
+    personal: true,
+    sameAsMember: key.permissions === null,
+  };
+}
 export const SOON_DAYS = 14;
 export const IDLE_DAYS = 30;
 
@@ -81,7 +125,7 @@ export function findings(
     const status = statusOf(key, now);
     if (status === 'expired') found.push({ problem: 'expired', key });
     else if (status === 'soon') found.push({ problem: 'soon', key });
-    else if (grantCount(key) === 0)
+    else if (grantCount(key) === 0 && !key.sameAsMember)
       found.push({ problem: 'noPermissions', key });
     else if (idleDays(key, now) >= IDLE_DAYS)
       found.push({ problem: 'idle', key });

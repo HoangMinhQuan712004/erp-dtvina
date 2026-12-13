@@ -113,6 +113,26 @@ test('overview of a small branch: numbers, issues, lead, children, recent; and t
     return new Map([...steps].filter(([id]) => wanted.has(id)));
   });
 
+  // The steps by name, for "Lưu trữ…": one on A, two on B, one on the archived Z (which does not count).
+  const named = (unitId: string, id: string) => ({
+    unitId,
+    id,
+    sourceType: 'sales',
+    title: `step.${id}`,
+    typeTitle: `type.${id}`,
+  });
+  const stepList = vi
+    .spyOn(app.container.resolve(assignmentServiceToken), 'stepListTo')
+    .mockImplementation(async (ids) => {
+      const wanted = new Set(ids);
+      return [
+        named(a, 'a1'),
+        named(b, 'b1'),
+        named(b, 'b2'),
+        named(z, 'z1'),
+      ].filter((step) => wanted.has(step.unitId));
+    });
+
   const path = `/org/units/${s}/overview`;
   expect((await testApp.request(path)).status).toBe(401);
   const none = await holder(app, testApp, admin, `Không ${t}`, []);
@@ -269,12 +289,43 @@ test('overview of a small branch: numbers, issues, lead, children, recent; and t
     archived: false,
     units: 2,
     people: 4,
+    // m2 keeps a membership in the Khối above, which stays in effect; the other three belong only to the branch.
+    noUnit: 3,
     // m2 keeps a membership in the Khối, above the unit the role is given to, which does not carry it: m2 loses it.
     // m3 sits in Tổ B since the move; m4 is disabled but still a member, so counted.
     roleLosses: { people: 3, roles: [{ key: role, people: 3 }] },
-    steps: { count: 3, units: 2 },
+    steps: {
+      count: 3,
+      units: 2,
+      // By name, in the order of the branch (a unit, then those below it) and of the steps; the archived Z is left out.
+      items: [
+        { id: 'a1', title: 'step.a1', typeTitle: 'type.a1' },
+        { id: 'b1', title: 'step.b1', typeTitle: 'type.b1' },
+        { id: 'b2', title: 'step.b2', typeTitle: 'type.b2' },
+      ],
+      more: 0,
+    },
     roleUnitLimits: { assignments: 0, people: 0, roles: 0 },
   });
+
+  // Seven steps: five by name and the number left over.
+  stepList.mockImplementation(async () =>
+    Array.from({ length: 7 }, (_, index) => named(b, `s${index}`)),
+  );
+  const many = (
+    await json<{
+      data: { steps: { count: number; items: { id: string }[]; more: number } };
+    }>(await admin.fetch(impactPath))
+  ).data.steps;
+  expect(many.count).toBe(7);
+  expect(many.items.map((item) => item.id)).toEqual([
+    's0',
+    's1',
+    's2',
+    's3',
+    's4',
+  ]);
+  expect(many.more).toBe(2);
 });
 
 test('a generated tree of 401 units: bounded answer, queries that do not grow with the branch', async ({

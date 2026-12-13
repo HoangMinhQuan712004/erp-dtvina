@@ -537,11 +537,30 @@ index 5839d9322ac103f6efc35c3ee268c43dd34a9db9..5f22151afb9caa5633497284e47925a3
          data: { url: target(data.url) },
        });
      })(),
-@@ -126,6 +142,7 @@ self.addEventListener('push', (event) => {
+@@ -126,6 +142,26 @@ self.addEventListener('push', (event) => {
  
  self.addEventListener('notificationclick', (event) => {
    event.notification.close();
 +  if (event.action === 'later') return;
++  // ERP patch: tell the server once that this notice was opened (the personal Thông báo figures). The kind is what the
++  // tag holds before its first colon (tag = kind:key); a failed report must never stop the click from opening the page.
++  event.waitUntil(
++    (async () => {
++      const tag = String(event.notification.tag || '');
++      const kind = tag.slice(0, Math.max(0, tag.indexOf(':'))).slice(0, 200);
++      if (!kind) return;
++      try {
++        await fetch(new URL('api/me/notificationOpens', self.registration.scope).href, {
++          method: 'POST',
++          credentials: 'include',
++          headers: { 'content-type': 'application/json' },
++          body: JSON.stringify({ kind }),
++        });
++      } catch {
++        /* The count is a convenience. */
++      }
++    })(),
++  );
    event.waitUntil(
      (async () => {
        const url = target(event.notification.data?.url);

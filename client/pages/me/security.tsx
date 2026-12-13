@@ -2,641 +2,544 @@ import { useToaster } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
-  AtSign,
+  Check as CheckIcon,
+  ChevronRight,
   KeyRound,
   Laptop,
-  LogOut,
-  Mail,
-  Smartphone,
-  Terminal,
-  UserRound,
+  Link2,
+  LogIn,
+  ShieldAlert,
+  ShieldCheck,
+  type LucideIcon,
 } from 'lucide-react';
 import {
   useCallback,
   useEffect,
-  useId,
+  useMemo,
   useState,
   type ReactElement,
+  type ReactNode,
 } from 'react';
+import { Link } from 'react-router';
 
 import { IconTile } from '#components/icon-tile';
 import { Loading } from '#components/loading';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import {
-  FormDialog,
-  OverlayFooter,
-  OverlayHeader,
-  TileLead,
-} from '#components/overlay';
-import { PersonAvatar } from '#components/person-avatar';
-import { Button } from '#components/ui/button';
-import { Checkbox } from '#components/ui/checkbox';
-import { Input } from '#components/ui/input';
-import { Label } from '#components/ui/label';
 import type { Tone } from '#components/tone';
+import { Button } from '#components/ui/button';
 import { cn } from 'cn';
 
 import { useListData } from '../../hooks/use-list-data.js';
 import { agoText } from '../settings/technical/format.js';
+import { useKeysApi, type PersonalKey } from './api-keys/shared.js';
+import {
+  unwrap,
+  type AccountItem,
+  type MyDevice,
+  type Provider,
+} from './auth-util.js';
+import {
+  buildChecks,
+  checkedCount,
+  todoCount,
+  type Check,
+} from './check-model.js';
+import { deviceName } from './device-text.js';
+import { LinkedAccountsDialog } from './linked-accounts.js';
+import { ScopeChip, TitleWithScope } from './parts.js';
+import { ChangePasswordDialog } from './password-dialog.js';
+import { useFigure } from './use-figure.js';
 
 /**
- * Personal settings › Tài khoản và bảo mật (docs/design/vong-2-ca-nhan.md). It replaces the authentication plugin's page
- * at the same route (`ACCOUNT_SECURITY_ROUTE_ID`, `client/route-overrides.ts`) and calls the same Better Auth requests,
- * which act only on the signed-in session's user. Three blocks: who you are, the password, and where you are signed in.
+ * Personal settings › Kiểm tra bảo mật (storage/ui-workflow/vong-3/ca-nhan-v4/ghi-chu.md). It takes the place of "Tài khoản và
+ * bảo mật" at the same address (`/me/security`) and answers one question: is my account safe, and what do I need to do.
+ * Five things are looked at every time the page opens (password, how I sign in, devices, API keys, wrong passwords);
+ * the ones with something to do are amber and carry the button that does it, the fine ones carry a fact and a way in.
+ * Changing the password is a dialog from its row. Linking Google and the other providers is the "Quản lý" dialog of
+ * the sign-in row. What used to be here moved: who you are to Hồ sơ, the sessions to Thiết bị đăng nhập.
  */
+export default function SecurityCheckPage(): ReactElement {
+  const { t, i18n } = useTranslation();
+  const { client, session } = useAuthentication();
+  const keysApi = useKeysApi();
+  const toaster = useToaster();
+  const [checkedAt] = useState(() => new Date());
+  const passwordState = useFigure<{
+    initialPassword: { setAt: string; setByName: string | null } | null;
+  }>('me/passwordState');
+  const devices = useFigure<MyDevice[]>('me/devices');
+  const signIns = useFigure<{
+    failed: { count: number; lastAt: string | null };
+  }>('me/signIns');
+  const providers = useListData<{ data: readonly Provider[] }>(
+    'authentication/providers',
+  );
+  const [accounts, setAccounts] = useState<readonly AccountItem[] | null>();
+  const [keys, setKeys] = useState<readonly PersonalKey[] | null>();
+  const [passwordOpen, setPasswordOpen] = useState(false);
+  const [methodOpen, setMethodOpen] = useState(false);
+  const [tick, setTick] = useState(0);
+  const reloadAccounts = useCallback(() => setTick((value) => value + 1), []);
 
-interface SessionItem {
-  readonly id: string;
-  readonly token: string;
-  readonly userAgent?: string | null;
-  readonly updatedAt: string | Date;
-}
-interface AccountItem {
-  readonly id: string;
-  readonly providerId: string;
-  readonly accountId: string;
-  readonly updatedAt: string | Date;
-}
-interface Provider {
-  readonly id: string;
-  readonly name?: string;
-  readonly title?: string;
-}
-
-const isoOf = (value: string | Date): string =>
-  value instanceof Date ? value.toISOString() : value;
-
-/** The error of a Better Auth call, or its data. */
-async function unwrap<T>(
-  request: Promise<{ data: T | null; error: unknown }>,
-): Promise<T> {
-  const result = await request;
-  if (result.error) throw new Error('Authentication request failed.');
-  return result.data as T;
-}
-
-function useList<T>(load: () => Promise<T[]>) {
-  const [items, setItems] = useState<T[] | undefined>();
-  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
-    load().then(
-      (next) => {
-        if (active) setItems(next);
+    unwrap(client.listAccounts()).then(
+      (list) => {
+        if (active) setAccounts(list);
       },
       () => {
-        if (active) setItems((old) => old ?? []);
+        if (active) setAccounts(null);
       },
     );
     return () => {
       active = false;
     };
-    // `load` is stable for a client; `attempt` reloads.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attempt]);
-  const reload = useCallback(() => setAttempt((value) => value + 1), []);
-  return { items, reload };
-}
-
-interface Device {
-  readonly label: string;
-  readonly kind: 'browser' | 'commandLine' | 'unknown';
-  readonly mobile: boolean;
-}
-
-const BROWSERS: readonly [RegExp, string][] = [
-  [/\bEdg(?:e|A|iOS)?\//u, 'Edge'],
-  [/\bOPR\//u, 'Opera'],
-  [/\bFirefox\/|\bFxiOS\//u, 'Firefox'],
-  [/Chrome\/|\bCriOS\//u, 'Chrome'],
-  [/\bSafari\//u, 'Safari'],
-];
-const SYSTEMS: readonly [RegExp, string][] = [
-  [/\biPhone|\biPad|\biPod/u, 'iOS'],
-  [/\bAndroid/u, 'Android'],
-  [/\bWindows/u, 'Windows'],
-  [/\bMac OS X|\bMacintosh/u, 'macOS'],
-  [/\bCrOS/u, 'ChromeOS'],
-  [/\bLinux/u, 'Linux'],
-];
-
-/** The browser and system of a user agent; the command-line client signs in through `/device` with `<bin>/<version> node/<v>`. */
-function describe(agent: string | null | undefined): Device {
-  const text = agent?.trim() ?? '';
-  if (!text) return { label: '', kind: 'unknown', mobile: false };
-  const os = SYSTEMS.find(([pattern]) => pattern.test(text))?.[1];
-  if (/\bnode\/\d/u.test(text) && !/Mozilla\//u.test(text))
-    return {
-      label: text.split('/')[0] || 'CLI',
-      kind: 'commandLine',
-      mobile: false,
+  }, [client, tick]);
+  useEffect(() => {
+    let active = true;
+    keysApi.list().then(
+      (reply) => {
+        if (active) setKeys(reply.data);
+      },
+      () => {
+        if (active) setKeys(null);
+      },
+    );
+    return () => {
+      active = false;
     };
-  const browser = BROWSERS.find(([pattern]) => pattern.test(text))?.[1];
-  if (!browser) return { label: os ?? '', kind: 'unknown', mobile: false };
-  return {
-    label: os ? `${browser} ${os}` : browser,
-    kind: 'browser',
-    mobile: /\bMobile\b|\biPhone|\bAndroid/u.test(text),
-  };
-}
+  }, [keysApi]);
 
-export default function SecurityPage(): ReactElement {
-  const { t, i18n } = useTranslation();
-  const { client, session } = useAuthentication();
-  const toaster = useToaster();
-  const sessions = useList<SessionItem>(
+  // Read once per visit: the days left on a key do not need to tick while the page is open.
+  const [now] = useState(Date.now);
+  const checks = useMemo(
     () =>
-      unwrap(client.listSessions()) as Promise<
-        readonly SessionItem[]
-      > as Promise<SessionItem[]>,
+      buildChecks({
+        initialPassword: passwordState.data?.initialPassword ?? null,
+        accounts: accounts ?? null,
+        providers: providers.data?.data ?? null,
+        devices: devices.data ?? null,
+        keys: keys ?? null,
+        failed: signIns.data?.failed ?? null,
+      }),
+    [
+      passwordState.data,
+      accounts,
+      providers.data,
+      devices.data,
+      keys,
+      signIns.data,
+    ],
   );
-  const accounts = useList<AccountItem>(
-    () =>
-      unwrap(client.listAccounts()) as Promise<
-        readonly AccountItem[]
-      > as Promise<AccountItem[]>,
-  );
-  const [renewedToken, setRenewedToken] = useState<string | undefined>();
-  const [passwordOpen, setPasswordOpen] = useState(false);
-  const [showAll, setShowAll] = useState(false);
-  const [busy, setBusy] = useState<string | undefined>();
+
   const user = session?.user as
-    | { id: string; name?: string; email?: string; username?: string }
-    | undefined;
-  const currentToken = renewedToken ?? session?.session.token;
-  if (!user || !sessions.items) return <Loading />;
+    { name?: string; email?: string; username?: string } | undefined;
+  const waiting =
+    accounts === undefined ||
+    devices.data === undefined ||
+    keys === undefined ||
+    signIns.data === undefined;
+  if (!user || waiting) return <Loading />;
 
-  const credential = accounts.items?.find(
-    (account) => account.providerId === 'credential',
+  const todo = todoCount(checks);
+  const time = new Intl.DateTimeFormat(i18n.language, {
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(checkedAt);
+  const others = (devices.data ?? []).filter((device) => !device.current);
+  const otherSessions = others.reduce(
+    (sum, device) => sum + device.sessions,
+    0,
   );
-  const all = [...sessions.items].sort((a, b) =>
-    a.token === currentToken
-      ? -1
-      : b.token === currentToken
-        ? 1
-        : new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+  const when = (iso: string): string =>
+    new Intl.DateTimeFormat(i18n.language, {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    }).format(new Date(iso));
+  const dayAndTime = (iso: string): string =>
+    new Intl.DateTimeFormat(i18n.language, {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(new Date(iso));
+  const credential = accounts?.find((item) => item.providerId === 'credential');
+  const linked = (accounts ?? []).filter(
+    (item) => item.providerId !== 'credential',
   );
-  const others = all.filter((item) => item.token !== currentToken).length;
-  const VISIBLE = 4;
-  const shown = showAll ? all : all.slice(0, VISIBLE);
+  const providerName = (id: string): string => {
+    const found = providers.data?.data.find((item) => item.id === id);
+    return found?.title ?? found?.name ?? id;
+  };
+  // Only the first thing to do carries the page's one main button.
+  const primaryId = checks.find((check) => check.tone === 'todo')?.id;
 
-  const run = async (
-    key: string,
-    action: () => Promise<unknown>,
-    done: string,
-  ): Promise<void> => {
-    setBusy(key);
-    try {
-      await action();
-      toaster.show({ type: 'success', title: done });
-      sessions.reload();
-    } catch {
-      toaster.show({ type: 'error', title: t('personal.security.failed') });
-    } finally {
-      setBusy(undefined);
+  const rowFor = (check: Check): ReactElement | null => {
+    switch (check.id) {
+      case 'password': {
+        const initial = passwordState.data?.initialPassword;
+        return (
+          <Row
+            key='password'
+            tone={check.tone}
+            icon={KeyRound}
+            title={t('personal.me.check.password.title')}
+            sub={
+              check.tone === 'todo' && initial
+                ? t(
+                    initial.setByName
+                      ? 'personal.me.check.password.initialBy'
+                      : 'personal.me.check.password.initial',
+                    { name: initial.setByName, date: when(initial.setAt) },
+                  )
+                : credential
+                  ? t('personal.me.check.password.changed', {
+                      ago: agoText(
+                        typeof credential.updatedAt === 'string'
+                          ? credential.updatedAt
+                          : credential.updatedAt.toISOString(),
+                        i18n.language,
+                      ),
+                    })
+                  : t('personal.security.noPassword')
+            }
+            action={
+              credential ? (
+                <Button
+                  variant={
+                    check.tone === 'todo' && check.id === primaryId
+                      ? 'default'
+                      : 'outline'
+                  }
+                  size='sm'
+                  className='pointer-coarse:min-h-11'
+                  onClick={() => setPasswordOpen(true)}
+                >
+                  {t('personal.security.change')}
+                </Button>
+              ) : undefined
+            }
+          />
+        );
+      }
+      case 'method':
+        return (
+          <Row
+            key='method'
+            tone='ok'
+            icon={LogIn}
+            title={t('personal.me.check.method.title')}
+            sub={[
+              credential ? t('personal.security.emailAndPassword') : undefined,
+              ...linked.map(
+                (item) =>
+                  `${providerName(item.providerId)}${user.email ? ` (${user.email})` : ''}`,
+              ),
+            ]
+              .filter(Boolean)
+              .join(', ')}
+            action={
+              (providers.data?.data.length ?? 0) > 0 || linked.length > 0 ? (
+                <Button
+                  variant='link'
+                  size='sm'
+                  className='text-primary pointer-coarse:min-h-11'
+                  onClick={() => setMethodOpen(true)}
+                >
+                  {t('personal.me.check.manage')}
+                  <ChevronRight aria-hidden />
+                </Button>
+              ) : undefined
+            }
+          />
+        );
+      case 'devices': {
+        const fresh = check.device;
+        const known = (devices.data ?? []).filter((item) => !item.isNew);
+        return (
+          <Row
+            key='devices'
+            tone={check.tone}
+            icon={Laptop}
+            title={
+              fresh
+                ? t('personal.me.check.devices.titleNew')
+                : t('personal.me.check.devices.title')
+            }
+            sub={
+              fresh ? (
+                <>
+                  <strong className='text-foreground font-semibold'>
+                    {deviceName(fresh, t('personal.me.devices.unknown'), t)}
+                  </strong>
+                  {', '}
+                  {t('personal.me.check.devices.newAt', {
+                    place: fresh.place ?? t('personal.me.devices.unknownPlace'),
+                    time: dayAndTime(fresh.firstSeenAt),
+                  })}
+                </>
+              ) : (
+                t('personal.me.check.devices.known', { count: known.length })
+              )
+            }
+            action={
+              <GoButton
+                to='/me/devices'
+                primary={check.tone === 'todo' && check.id === primaryId}
+                todo={check.tone === 'todo'}
+                label={
+                  check.tone === 'todo'
+                    ? t('personal.me.check.devices.see')
+                    : t('personal.me.check.see')
+                }
+              />
+            }
+          />
+        );
+      }
+      case 'keys': {
+        const key = check.key;
+        const left = key?.expiresAt
+          ? Math.max(
+              0,
+              Math.ceil((new Date(key.expiresAt).getTime() - now) / 86_400_000),
+            )
+          : 0;
+        return (
+          <Row
+            key='keys'
+            tone={check.tone}
+            icon={KeyRound}
+            title={
+              key
+                ? t(`personal.me.check.keys.title.${check.keyState}`, {
+                    name: key.name ?? '',
+                    days: left,
+                  })
+                : t('personal.me.check.keys.title.ok')
+            }
+            sub={
+              key
+                ? t(`personal.me.check.keys.sub.${check.keyState}`, {
+                    date: key.expiresAt ? when(key.expiresAt) : '',
+                    app: key.name ?? '',
+                  })
+                : t('personal.me.check.keys.allFine', {
+                    count: keys?.length ?? 0,
+                  })
+            }
+            action={
+              <GoButton
+                to='/me/api-keys'
+                primary={check.tone === 'todo' && check.id === primaryId}
+                todo={check.tone === 'todo'}
+                label={
+                  check.tone === 'todo'
+                    ? t('personal.me.check.keys.reissue')
+                    : t('personal.me.check.see')
+                }
+              />
+            }
+          />
+        );
+      }
+      case 'failed': {
+        const failed = signIns.data?.failed;
+        return (
+          <Row
+            key='failed'
+            tone={check.tone}
+            icon={ShieldAlert}
+            title={t('personal.me.check.failed.title')}
+            sub={
+              failed && failed.count > 0
+                ? t('personal.me.check.failed.some', {
+                    count: failed.count,
+                    ago: failed.lastAt
+                      ? agoText(failed.lastAt, i18n.language)
+                      : '',
+                  })
+                : t('personal.me.check.failed.none')
+            }
+            action={
+              check.tone === 'todo' && credential ? (
+                <Button
+                  variant={check.id === primaryId ? 'default' : 'outline'}
+                  size='sm'
+                  className='pointer-coarse:min-h-11'
+                  onClick={() => setPasswordOpen(true)}
+                >
+                  {t('personal.security.change')}
+                </Button>
+              ) : undefined
+            }
+          />
+        );
+      }
+      case 'link':
+        return (
+          <Row
+            key='link'
+            tone='tip'
+            icon={Link2}
+            title={t('personal.me.check.link.title')}
+            sub={t('personal.me.check.link.sub')}
+            action={
+              <Button
+                variant='outline'
+                size='sm'
+                className='pointer-coarse:min-h-11'
+                onClick={() => setMethodOpen(true)}
+              >
+                {t('personal.security.link')}
+              </Button>
+            }
+          />
+        );
     }
   };
 
   return (
-    <PageContainer className='max-w-4xl'>
-      <PageHeader title={t('personal.security.title')} />
-      <div className='flex flex-col gap-5'>
-        <section
-          aria-label={t('personal.security.who')}
-          className='flex flex-wrap items-center gap-x-5 gap-y-3 rounded-lg border bg-card p-4'
-        >
-          <PersonAvatar id={user.id} name={user.name} size={48} decorative />
-          <div className='flex min-w-0 flex-col gap-1.5'>
-            <span className='truncate text-base font-semibold'>
-              {user.name || user.username}
-            </span>
-            <span className='flex flex-wrap gap-x-5 gap-y-1 text-sm text-muted-foreground'>
-              {user.username ? (
-                <span className='inline-flex items-center gap-1.5'>
-                  <AtSign aria-hidden className='size-4' />
-                  {user.username}
-                </span>
-              ) : null}
-              {user.email ? (
-                <span className='inline-flex items-center gap-1.5'>
-                  <Mail aria-hidden className='size-4' />
-                  {user.email}
-                </span>
-              ) : null}
-            </span>
-          </div>
-        </section>
-
-        <section className='flex flex-wrap items-center gap-3 rounded-lg border bg-card p-4'>
-          <IconTile icon={KeyRound} tone='amber' size={40} />
-          <div className='flex min-w-0 flex-1 flex-col'>
-            <h2 className='text-sm font-semibold'>
-              {t('personal.security.password')}
-            </h2>
-            <span className='text-sm text-muted-foreground'>
-              {credential
-                ? t('personal.security.changedAgo', {
-                    ago: agoText(isoOf(credential.updatedAt), i18n.language),
-                  })
-                : t('personal.security.noPassword')}
-            </span>
-          </div>
-          {credential ? (
-            <Button
-              variant='outline'
-              className='pointer-coarse:min-h-11'
-              onClick={() => setPasswordOpen(true)}
-            >
-              {t('personal.security.change')}
-            </Button>
-          ) : null}
-        </section>
-
-        <section className='overflow-hidden rounded-lg border bg-card'>
-          <header className='flex flex-wrap items-center gap-3 border-b p-4'>
-            <IconTile icon={Laptop} tone='blue' size={40} />
-            <div className='flex min-w-40 flex-1 flex-col'>
-              <h2 className='text-sm font-semibold'>
-                {t('personal.security.devices')}
-              </h2>
-              <span className='text-sm text-muted-foreground'>
-                {t('personal.security.deviceCount', { count: all.length })}
-              </span>
-            </div>
-            {others ? (
-              <Button
-                variant='outline'
-                className='text-destructive max-sm:w-full pointer-coarse:min-h-11'
-                disabled={busy !== undefined}
-                onClick={() =>
-                  void run(
-                    'others',
-                    () => unwrap(client.revokeOtherSessions()),
-                    t('personal.security.signedOutOthers'),
-                  )
-                }
-              >
-                <LogOut aria-hidden />
-                {t('personal.security.signOutOthers')}
-              </Button>
-            ) : null}
-          </header>
-          <ul>
-            {shown.map((item) => (
-              <DeviceRow
-                key={item.id}
-                item={item}
-                current={item.token === currentToken}
-                busy={busy !== undefined}
-                language={i18n.language}
-                onSignOut={() =>
-                  void run(
-                    item.id,
-                    () => unwrap(client.revokeSession({ token: item.token })),
-                    t('personal.security.signedOut'),
-                  )
-                }
+    <PageContainer>
+      <PageHeader
+        title={
+          <TitleWithScope
+            title={t('personal.me.check.title')}
+            scope={
+              <ScopeChip
+                rule={t('personal.me.check.scopeRule')}
+                admin={{
+                  path: '/settings/authentication',
+                  label: t('personal.me.check.scopeAdmin'),
+                }}
               />
-            ))}
-          </ul>
-          {all.length > VISIBLE ? (
-            <button
-              type='button'
-              className='w-full border-t px-4 py-3 text-sm font-medium text-primary hover:bg-hover/60 pointer-coarse:min-h-11'
-              onClick={() => setShowAll((old) => !old)}
-            >
-              {showAll
-                ? t('personal.security.fewer')
-                : t('personal.security.more', { count: all.length - VISIBLE })}
-            </button>
-          ) : null}
-        </section>
-
-        <LinkedAccounts
-          accounts={accounts.items ?? []}
-          reload={accounts.reload}
+            }
+          />
+        }
+        description={t('personal.me.check.lead')}
+      />
+      <div className='flex items-center gap-3'>
+        <IconTile
+          icon={todo > 0 ? ShieldAlert : ShieldCheck}
+          tone={todo > 0 ? 'amber' : 'green'}
+          size={48}
         />
+        <div className='flex flex-col'>
+          <p data-testid='check-headline' className='text-20 font-semibold'>
+            {todo > 0
+              ? t('personal.me.check.todoCount', { count: todo })
+              : t('personal.me.check.allFine')}
+          </p>
+          <p className='text-13 text-muted-foreground'>
+            {todo > 0
+              ? t('personal.me.check.checkedAt', { time })
+              : t('personal.me.check.checkedAllAt', {
+                  count: checkedCount(checks),
+                  time,
+                })}
+          </p>
+        </div>
       </div>
+      <ul className='bg-card overflow-hidden rounded-lg border'>
+        {checks.map((check) => rowFor(check))}
+      </ul>
       <ChangePasswordDialog
         open={passwordOpen}
-        otherDevices={others}
+        otherDevices={otherSessions}
+        otherNames={others.map((device) =>
+          deviceName(device, t('personal.me.devices.unknown'), t),
+        )}
         onClose={() => setPasswordOpen(false)}
-        onChanged={(token) => {
-          if (token) setRenewedToken(token);
-          sessions.reload();
-          accounts.reload();
+        onChanged={() => {
+          reloadAccounts();
+          passwordState.reload();
+          devices.reload();
+          toaster.show({
+            type: 'success',
+            title: t('personal.security.changed'),
+          });
         }}
+      />
+      <LinkedAccountsDialog
+        open={methodOpen}
+        onClose={() => setMethodOpen(false)}
+        providers={providers.data?.data ?? []}
+        accounts={accounts ?? []}
+        reload={reloadAccounts}
       />
     </PageContainer>
   );
 }
 
-function DeviceRow({
-  item,
-  current,
-  busy,
-  language,
-  onSignOut,
+const ROW_TONE: Record<Check['tone'], Tone> = {
+  todo: 'amber',
+  ok: 'green',
+  tip: 'blue',
+};
+
+function Row({
+  tone,
+  icon,
+  title,
+  sub,
+  action,
 }: {
-  readonly item: SessionItem;
-  readonly current: boolean;
-  readonly busy: boolean;
-  readonly language: string;
-  readonly onSignOut: () => void;
+  readonly tone: Check['tone'];
+  readonly icon: LucideIcon;
+  readonly title: string;
+  readonly sub: ReactNode;
+  readonly action?: ReactElement;
 }): ReactElement {
-  const { t } = useTranslation();
-  const device = describe(item.userAgent);
-  const Icon =
-    device.kind === 'commandLine'
-      ? Terminal
-      : device.mobile
-        ? Smartphone
-        : Laptop;
-  const name =
-    device.kind === 'commandLine'
-      ? t('personal.security.cli', { client: device.label })
-      : device.label || t('personal.security.unknownDevice');
   return (
     <li
-      data-testid='device-session'
-      className='flex items-center gap-3 border-b px-4 py-3 last:border-b-0'
+      data-testid={`check-${tone}`}
+      className={cn(
+        'flex flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3 last:border-b-0',
+        tone === 'todo' && 'bg-tone-amber-surface',
+        tone === 'tip' && 'bg-tone-blue-surface',
+      )}
     >
-      <IconTile icon={Icon} tone={current ? 'green' : 'slate'} size={32} />
-      <div className='flex min-w-0 flex-1 flex-col'>
-        <span className='flex items-center gap-2 text-sm font-medium'>
-          <span className='truncate'>{name}</span>
-          {current ? (
-            <span className='shrink-0 text-xs font-semibold text-tone-green-foreground'>
-              {t('personal.security.thisDevice')}
-            </span>
-          ) : null}
-        </span>
-        <span className='text-xs text-muted-foreground'>
-          {agoText(isoOf(item.updatedAt), language)}
+      <IconTile
+        icon={tone === 'ok' ? CheckIcon : icon}
+        tone={ROW_TONE[tone]}
+        size={32}
+      />
+      <div className='flex min-w-0 flex-1 basis-60 flex-col'>
+        <span className='text-14 font-semibold wrap-anywhere'>{title}</span>
+        <span className='text-13 text-muted-foreground wrap-anywhere'>
+          {sub}
         </span>
       </div>
-      {current ? null : (
-        <Button
-          variant='outline'
-          size='sm'
-          disabled={busy}
-          className='pointer-coarse:min-h-11'
-          onClick={onSignOut}
-        >
-          {t('personal.security.signOut')}
-        </Button>
-      )}
+      {action}
     </li>
   );
 }
 
-/** Sign-in providers the person can link, only when the administrator turned any on. */
-function LinkedAccounts({
-  accounts,
-  reload,
-}: {
-  readonly accounts: readonly AccountItem[];
-  readonly reload: () => void;
-}): ReactElement | null {
-  const { t } = useTranslation();
-  const { client } = useAuthentication();
-  const toaster = useToaster();
-  const providers = useListData<{ data: readonly Provider[] }>(
-    'authentication/providers',
-  );
-  const [busy, setBusy] = useState<string | undefined>();
-  const list = providers.data?.data ?? [];
-  if (!list.length) return null;
-  const others = accounts.filter(
-    (account) => account.providerId !== 'credential',
-  );
-  const toneOf = (index: number): Tone =>
-    (['violet', 'cyan', 'magenta', 'teal'] as const)[index % 4];
-  const act = async (id: string, action: () => Promise<unknown>) => {
-    setBusy(id);
-    try {
-      await action();
-      reload();
-    } catch {
-      toaster.show({ type: 'error', title: t('personal.security.failed') });
-    } finally {
-      setBusy(undefined);
-    }
-  };
-  return (
-    <section className='overflow-hidden rounded-lg border bg-card'>
-      <header className='flex items-center gap-3 border-b p-4'>
-        <IconTile icon={UserRound} tone='violet' size={40} />
-        <h2 className='text-sm font-semibold'>
-          {t('personal.security.linked')}
-        </h2>
-      </header>
-      <ul>
-        {list.map((provider, index) => {
-          const account = others.find(
-            (item) => item.providerId === provider.id,
-          );
-          return (
-            <li
-              key={provider.id}
-              data-testid={`linked-account-${provider.id}`}
-              className='flex items-center gap-3 border-b px-4 py-3 last:border-b-0'
-            >
-              <IconTile icon={UserRound} tone={toneOf(index)} size={32} />
-              <span className='min-w-0 flex-1 truncate text-sm font-medium'>
-                {provider.title ?? provider.name ?? provider.id}
-              </span>
-              <Button
-                variant='outline'
-                size='sm'
-                disabled={busy !== undefined}
-                className={cn(
-                  'pointer-coarse:min-h-11',
-                  account && 'text-destructive',
-                )}
-                onClick={() =>
-                  void act(provider.id, () =>
-                    account
-                      ? unwrap(client.unlinkAccount({ accountId: account.id }))
-                      : unwrap(
-                          client.linkSocial({
-                            provider: provider.id,
-                            callbackURL: window.location.href,
-                          }),
-                        ).then((result) => {
-                          const url = (result as { url?: string } | null)?.url;
-                          if (url) window.location.assign(url);
-                        }),
-                  )
-                }
-              >
-                {account
-                  ? t('personal.security.unlink')
-                  : t('personal.security.link')}
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
-function ChangePasswordDialog({
-  open,
-  otherDevices,
-  onClose,
-  onChanged,
-}: {
-  readonly open: boolean;
-  readonly otherDevices: number;
-  readonly onClose: () => void;
-  readonly onChanged: (token: string | undefined) => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const { client } = useAuthentication();
-  const toaster = useToaster();
-  const formId = useId();
-  const [current, setCurrent] = useState('');
-  const [next, setNext] = useState('');
-  const [confirm, setConfirm] = useState('');
-  const [revokeOthers, setRevokeOthers] = useState(true);
-  const [error, setError] = useState<string | undefined>();
-  const [pending, setPending] = useState(false);
-  const mismatch = confirm.length > 0 && next !== confirm;
-  const close = () => {
-    setCurrent('');
-    setNext('');
-    setConfirm('');
-    setError(undefined);
-    setRevokeOthers(true);
-    onClose();
-  };
-  const submit = async () => {
-    if (next !== confirm) {
-      setError(t('personal.security.mismatch'));
-      return;
-    }
-    setPending(true);
-    setError(undefined);
-    try {
-      const result = await unwrap(
-        client.changePassword({
-          currentPassword: current,
-          newPassword: next,
-          revokeOtherSessions: revokeOthers,
-        }),
-      );
-      toaster.show({ type: 'success', title: t('personal.security.changed') });
-      onChanged(
-        (result as { token?: string | null } | null)?.token ?? undefined,
-      );
-      close();
-    } catch {
-      setError(t('personal.security.wrongPassword'));
-    } finally {
-      setPending(false);
-    }
-  };
-  return (
-    <FormDialog
-      open={open}
-      onClose={close}
-      dirty={Boolean(current || next || confirm)}
-      busy={pending}
-      header={
-        <OverlayHeader
-          lead={<TileLead icon={KeyRound} tone='amber' />}
-          title={t('personal.security.change')}
-        />
-      }
-      footer={
-        <OverlayFooter
-          primary={{
-            label: t('personal.security.save'),
-            form: formId,
-            busy: pending,
-            pendingLabel: t('personal.security.saving'),
-            disabled: !current || !next || !confirm || mismatch,
-          }}
-          errorCount={error ? 1 : 0}
-        />
-      }
-    >
-      <form
-        id={formId}
-        className='flex flex-col gap-4 p-4 sm:p-(--overlay-pad)'
-        onSubmit={(event) => {
-          event.preventDefault();
-          void submit();
-        }}
-      >
-        <Field
-          label={t('personal.security.current')}
-          value={current}
-          autoComplete='current-password'
-          onChange={setCurrent}
-        />
-        <Field
-          label={t('personal.security.new')}
-          value={next}
-          autoComplete='new-password'
-          onChange={setNext}
-        />
-        <Field
-          label={t('personal.security.confirm')}
-          value={confirm}
-          autoComplete='new-password'
-          onChange={setConfirm}
-          error={mismatch ? t('personal.security.mismatch') : error}
-        />
-        <label className='flex items-center gap-2 text-sm'>
-          <Checkbox
-            checked={revokeOthers}
-            onCheckedChange={(value) => setRevokeOthers(value === true)}
-          />
-          {otherDevices
-            ? t('personal.security.revokeCount', { count: otherDevices })
-            : t('personal.security.revoke')}
-        </label>
-      </form>
-    </FormDialog>
-  );
-}
-
-function Field({
+function GoButton({
+  to,
   label,
-  value,
-  autoComplete,
-  onChange,
-  error,
+  primary,
+  todo,
 }: {
+  readonly to: string;
   readonly label: string;
-  readonly value: string;
-  readonly autoComplete: string;
-  readonly onChange: (value: string) => void;
-  readonly error?: string;
+  readonly primary: boolean;
+  readonly todo: boolean;
 }): ReactElement {
-  const id = useId();
   return (
-    <div className='flex flex-col gap-1.5'>
-      <Label htmlFor={id} className='text-[13px] leading-5'>
-        {label}
-      </Label>
-      <Input
-        id={id}
-        type='password'
-        value={value}
-        autoComplete={autoComplete}
-        aria-invalid={Boolean(error) || undefined}
-        onChange={(event) => onChange(event.target.value)}
-      />
-      {error ? (
-        <p role='alert' className='text-xs text-destructive'>
-          {error}
-        </p>
-      ) : null}
-    </div>
+    <Button
+      variant={primary ? 'default' : todo ? 'outline' : 'link'}
+      size='sm'
+      className={cn('pointer-coarse:min-h-11', !todo && 'text-primary')}
+      nativeButton={false}
+      render={<Link to={to} />}
+    >
+      {label}
+      {todo ? null : <ChevronRight aria-hidden />}
+    </Button>
   );
 }

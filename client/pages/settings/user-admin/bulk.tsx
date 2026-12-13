@@ -23,6 +23,7 @@ import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 
 import { useUserPermission } from '../hooks.js';
+import { PeopleChipsField } from '../people-chips-field.js';
 import { useRoles } from '../permissions/data.js';
 import { errorKey } from '../permissions/model.js';
 import { RolePicker } from '../permissions/role-assign.js';
@@ -117,10 +118,13 @@ export function BulkResultDialog({
  * title. Before saving it lists who loses which primary unit, so nobody's primary unit changes silently.
  */
 export function BulkUnitDialog({
-  people,
+  people: selected,
+  leftOut = 0,
   onClose,
 }: {
   readonly people: readonly BulkPerson[] | undefined;
+  /** People the caller could not bring in (the hint opens at most one page of them): said, never cut quietly. */
+  readonly leftOut?: number;
   readonly onClose: (changed: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -128,6 +132,15 @@ export function BulkUnitDialog({
   const toaster = useToaster();
   const unitTone = useUnitTone();
   const id = useId();
+  // "Người": the selected people as chips; the field also adds people or takes them out, for this dialog only. Kept
+  // with the selection it was edited from, so a new selection starts from its own rows.
+  const selectedKey = selected?.map((person) => person.id).join(',') ?? '';
+  const [edited, setEdited] = useState<{
+    readonly key: string;
+    readonly list: readonly BulkPerson[];
+  }>();
+  const people: readonly BulkPerson[] | undefined =
+    edited && edited.key === selectedKey ? edited.list : selected;
   const [unit, setUnit] = useState<{ id: string; title: string } | null>(null);
   const [primary, setPrimary] = useState(true);
   const [title, setTitle] = useState('');
@@ -164,6 +177,7 @@ export function BulkUnitDialog({
     };
   }, [api, ids]);
   const reset = () => {
+    setEdited(undefined);
     setUnit(null);
     setPrimary(true);
     setTitle('');
@@ -229,6 +243,24 @@ export function BulkUnitDialog({
           : undefined,
       }))}
       subjectsDescription={t('userAdmin.bulk.unitHint')}
+      subjectsField={
+        <PeopleChipsField
+          label={t('usersRedo.peopleField.label', {
+            count: people?.length ?? 0,
+          })}
+          people={people ?? []}
+          disabled={busy}
+          onChange={(list) =>
+            setEdited({
+              key: selectedKey,
+              list: list.map((person) => ({
+                id: person.id,
+                name: person.name,
+              })),
+            })
+          }
+        />
+      }
       target={
         <FormField id={`${id}-unit`} label={t('userAdmin.bulk.unitTarget')}>
           <OrgUnitPicker
@@ -265,7 +297,7 @@ export function BulkUnitDialog({
         primary: {
           label: t('userAdmin.bulk.unitSubmit', { count: people?.length ?? 0 }),
           onClick: () => void save(),
-          disabled: !unit,
+          disabled: !unit || !people?.length,
           busy,
         },
         note: unit
@@ -277,6 +309,16 @@ export function BulkUnitDialog({
         },
       }}
     >
+      {leftOut > 0 ? (
+        <Alert>
+          <AlertDescription>
+            {t('usersRedo.hint.leftOut', {
+              count: people?.length ?? 0,
+              rest: leftOut,
+            })}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       <FormSection columns={2}>
         <FormField
           id={`${id}-title`}

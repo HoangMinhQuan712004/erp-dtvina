@@ -49,6 +49,10 @@ const series = (id: string, overrides: Record<string, unknown> = {}) => ({
   next: `${id.toUpperCase()}-2026-0001`,
   nextValue: 1,
   periodKey: '2026',
+  usedInPeriod: 41,
+  capacity: 9999,
+  nearlyFull: false,
+  lastIssued: null,
   ...overrides,
 });
 
@@ -65,6 +69,10 @@ const invoice = () => ({
       reset: 'month',
       next: 'HX-2611-001',
       periodKey: '2026-11',
+      usedInPeriod: 41,
+      capacity: 9999,
+      nearlyFull: false,
+      lastIssued: null,
     }),
     series('hy', {
       conditions: [{ field: 'kind', op: 'in', value: ['Y', 'Z'] }],
@@ -82,7 +90,6 @@ const invoice = () => ({
     }),
   ],
 });
-
 
 function LocationProbe(): ReactElement {
   const location = useLocation();
@@ -181,7 +188,13 @@ describe('document numbering', () => {
   });
 
   it('builds a pattern from pieces, reads it back and shows a sample number', () => {
-    const pieces = { ...DEFAULT_PIECES, prefix: 'HD', year: 'YY' as const, month: true, digits: 3 };
+    const pieces = {
+      ...DEFAULT_PIECES,
+      prefix: 'HD',
+      year: 'YY' as const,
+      month: true,
+      digits: 3,
+    };
     const pattern = buildPattern(pieces);
     expect(parsePieces(pattern)).toEqual(pieces);
     // A pattern the pieces cannot rebuild stays in "type the pattern" mode.
@@ -195,10 +208,12 @@ describe('document numbering', () => {
     const user = userEvent.setup();
     const calls = await renderNumbering('/settings/numbering');
     // No type to pick first: the invoice and its three patterns are on the page at once.
-    const list = await screen.findByRole('list', {
-      name: 'Patterns of Invoice',
-    });
-    const rows = within(list).getAllByRole('listitem');
+    await waitFor(() =>
+      expect(document.querySelector('[data-series="hx"]')).not.toBeNull(),
+    );
+    const rows = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-series]'),
+    );
     expect(rows.map((row) => row.dataset.series)).toEqual([
       'hx',
       'hy',
@@ -209,11 +224,26 @@ describe('document numbering', () => {
     expect(rows[2]).toHaveTextContent('Every other case');
     // The next number is the big text of each row.
     expect(rows[1]).toHaveTextContent('HY-2026-0042');
-    expect(calls.filter((call) => call.path === 'numbering/overview')).toHaveLength(1);
+    // How many numbers each pattern issued this period is a column of its own; none is nearly out.
+    expect(rows[1]).toHaveTextContent('41');
+    expect(
+      screen.queryByTestId('numbering-nearly-full'),
+    ).not.toBeInTheDocument();
+    expect(
+      calls.filter((call) => call.path === 'numbering/overview'),
+    ).toHaveLength(1);
 
     // Typing a number by hand is one switch in the type's row.
+    await screen.findByRole('switch', {
+      name: /Allow typed numbers: Invoice/u,
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole('switch', { name: /Allow typed numbers: Invoice/u }),
+      ).not.toHaveAttribute('aria-disabled', 'true'),
+    );
     await user.click(
-      await screen.findByRole('switch', { name: /Allow typed numbers: Invoice/u }),
+      screen.getByRole('switch', { name: /Allow typed numbers: Invoice/u }),
     );
     await waitFor(() =>
       expect(writes(calls)).toContainEqual(
@@ -226,10 +256,39 @@ describe('document numbering', () => {
     );
   });
 
+  it('warns when a pattern is nearly out of numbers', async () => {
+    await renderNumbering('/settings/numbering', (call) => {
+      if (call.path !== 'numbering/overview') return undefined;
+      const full = invoice();
+      return {
+        data: [
+          {
+            ...full,
+            series: full.series.map((item, index) =>
+              index === 1
+                ? {
+                    ...item,
+                    usedInPeriod: 950,
+                    capacity: 999,
+                    nearlyFull: true,
+                  }
+                : item,
+            ),
+          },
+        ],
+      };
+    });
+    expect(await screen.findAllByTestId('numbering-nearly-full')).toHaveLength(
+      1,
+    );
+  });
+
   it('keeps catalogs under their own filter and finds a type by search', async () => {
     const user = userEvent.setup();
     await renderNumbering('/settings/numbering');
-    await screen.findByRole('list', { name: 'Patterns of Invoice' });
+    await waitFor(() =>
+      expect(document.querySelector('[data-series="hx"]')).not.toBeNull(),
+    );
     expect(screen.queryByText('KH-00012')).not.toBeInTheDocument();
     await user.click(screen.getByRole('radio', { name: /Catalog/u }));
     expect(await screen.findByText('KH-00012')).toBeInTheDocument();
@@ -338,7 +397,9 @@ describe('document numbering', () => {
           : undefined,
     );
     const drawer = await screen.findByRole('dialog');
-    const prefix = await within(drawer).findByRole('textbox', { name: 'Prefix' });
+    const prefix = await within(drawer).findByRole('textbox', {
+      name: 'Prefix',
+    });
     // Nothing is asked of the server while the prefix is empty (it would answer 400).
     await new Promise((resolve) => setTimeout(resolve, 600));
     expect(calls.filter((call) => call.path.endsWith('/preview'))).toEqual([]);
@@ -349,7 +410,9 @@ describe('document numbering', () => {
         calls.filter((call) => call.path.endsWith('/preview')).at(-1)?.json,
       ).toMatchObject({ pattern: expect.stringMatching(/^HD-/u) }),
     );
-    expect(within(drawer).getByRole('button', { name: /^Save/u })).toBeEnabled();
+    expect(
+      within(drawer).getByRole('button', { name: /^Save/u }),
+    ).toBeEnabled();
   });
 
   it('explains a list with no types', async () => {

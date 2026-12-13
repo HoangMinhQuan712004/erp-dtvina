@@ -12,20 +12,32 @@ export function tabStrip(h: H, _ctx: CheckContext): Finding[] {
       list.querySelectorAll<HTMLElement>('[role=tab]'),
     ).filter((t) => h.visible(t));
     if (tabs.length === 0) continue;
-    // The scrolling element: the list itself or the nearest ancestor that scrolls sideways.
+    // The scrolling element: the nearest ancestor of the tabs that scrolls sideways. A deliberate strip marks itself
+    // (`data-scroll-x`, as ScrollTabs does); otherwise the nearest `overflow-x: auto|scroll` ancestor whose content is
+    // wider than its box. The walk starts at the first tab, so a wrapper between the list and the scroller (or the
+    // chevron buttons beside it) can never be taken for the strip.
     let scroller: HTMLElement = list;
     for (
-      let p: HTMLElement | null = list;
+      let p: HTMLElement | null = tabs[0];
       p && p !== h.scope.parentElement;
       p = p.parentElement
     ) {
       const o = h.style(p).overflowX;
-      if ((o === 'auto' || o === 'scroll') && p.scrollWidth > p.clientWidth) {
+      const scrolls = o === 'auto' || o === 'scroll';
+      if (scrolls && (p.dataset.scrollX || p.scrollWidth > p.clientWidth)) {
         scroller = p;
         break;
       }
     }
-    const view = scroller.getBoundingClientRect();
+    // The strip's visible region is the scroller's CLIENT box (inside its border, without a scrollbar), not its
+    // border box, and never wider than the scroller's own visible slice of the window.
+    const box = scroller.getBoundingClientRect();
+    const clientLeft = box.left + scroller.clientLeft;
+    const view = {
+      left: clientLeft,
+      right: clientLeft + scroller.clientWidth,
+      width: scroller.clientWidth,
+    };
     const hiddenRight =
       scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1;
     const hiddenLeft = scroller.scrollLeft > 1;

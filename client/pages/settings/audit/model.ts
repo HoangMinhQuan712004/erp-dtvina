@@ -151,9 +151,11 @@ export const AUDIT_ACTIONS = {
     'auth.sessionRevoke',
     'auth.sessionsRevoke',
     'auth.otherSessionsRevoke',
+    'auth.deviceNotMine',
     'apiKey.create',
     'apiKey.update',
     'apiKey.delete',
+    'apiKey.permissionAdd',
   ],
   users: [
     'user.create',
@@ -163,6 +165,9 @@ export const AUDIT_ACTIONS = {
     'user.unban',
     'user.disable',
     'user.enable',
+    // Xác thực (xac-thuc/brief-dung.md): unlock a locked account; send the reset link in the person's place.
+    'user.unlock',
+    'user.sendResetLink',
   ],
   permissions: [
     'permission.roleCreate',
@@ -281,6 +286,7 @@ export const AUDIT_ACTIONS = {
     'approval.escalate',
     'approval.overdue',
     'approval.delegate',
+    'approval.lockTransfer',
     // Phase 10 (docs/design/assignment.md): each move of a work item, on its source document.
     'work.create',
     'work.dispatch',

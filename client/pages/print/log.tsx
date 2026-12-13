@@ -2,7 +2,6 @@ import {
   History,
   PencilIcon,
   PrinterIcon,
-  Search,
   StarIcon,
   Trash2Icon,
   UploadIcon,
@@ -11,11 +10,16 @@ import {
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useEffect, useState, type ReactElement } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
 
+import {
+  DataTable,
+  DataTableColumnHeader,
+  DataTableSearch,
+} from '#components/data-table';
 import { EmptyState } from '#components/empty-state';
 import { IconTile } from '#components/icon-tile';
-import { Loading } from '#components/loading';
 import type { Tone } from '#components/tone';
 import { Button } from '#components/ui/button';
 import {
@@ -25,19 +29,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#components/ui/select';
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from '#components/ui/input-group';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '#components/ui/table';
 
 import { useAuditLabels } from '../settings/audit/labels.js';
 import type { AuditEvent } from '../settings/audit/model.js';
@@ -110,94 +101,154 @@ export default function PrintLogPage(): ReactElement {
         signal,
       }),
   });
-  const rows = events.data?.data ?? [];
+  const rows = useMemo(() => events.data?.data ?? [], [events.data]);
   const next = events.data?.meta?.nextCursor ?? undefined;
+  const columns = useMemo<ColumnDef<AuditEvent>[]>(
+    () => [
+      {
+        id: 'time',
+        accessorFn: (event) => event.occurredAt,
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('print.admin.log.time')}
+          />
+        ),
+        meta: {
+          label: t('print.admin.log.time'),
+          plain: true,
+          fitWidth: 150,
+          minWidth: 150,
+        },
+        enableHiding: false,
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className='whitespace-nowrap tabular-nums'>
+            {labels.time(row.original.occurredAt)}
+          </span>
+        ),
+      },
+      {
+        id: 'actor',
+        accessorFn: (event) => labels.actor(event),
+        header: t('print.admin.log.actor'),
+        meta: { label: t('print.admin.log.actor'), wrap: true, minWidth: 140 },
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className='whitespace-normal wrap-anywhere'>
+            {labels.actor(row.original)}
+          </span>
+        ),
+      },
+      {
+        id: 'action',
+        accessorFn: (event) => labels.action(event.action),
+        header: t('print.admin.log.action'),
+        meta: {
+          label: t('print.admin.log.action'),
+          fitWidth: 200,
+          minWidth: 180,
+        },
+        enableSorting: false,
+        cell: ({ row }) => {
+          const look = ACTION_LOOK[row.original.action];
+          return (
+            <span className='flex items-center gap-2'>
+              {look ? (
+                <IconTile icon={look.icon} tone={look.tone} size={24} />
+              ) : null}
+              {labels.action(row.original.action)}
+            </span>
+          );
+        },
+      },
+      {
+        id: 'object',
+        accessorFn: (event) => event.objectLabel ?? '',
+        header: t('print.admin.log.object'),
+        meta: { label: t('print.admin.log.object'), wrap: true, minWidth: 180 },
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className='whitespace-normal wrap-anywhere'>
+            {row.original.objectLabel ?? ''}
+          </span>
+        ),
+      },
+    ],
+    [t, labels],
+  );
   return (
     <SettingsModulePage title={t('chungTu.printTitles.log')} icon={History}>
-      <div className='mb-3 flex flex-wrap items-center gap-2'>
-        <InputGroup className='w-full sm:w-72'>
-          <InputGroupAddon>
-            <Search aria-hidden />
-          </InputGroupAddon>
-          <InputGroupInput
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-            placeholder={t('print.admin.log.search')}
-            aria-label={t('print.admin.log.search')}
-          />
-        </InputGroup>
-        <Select
-          items={['', ...ACTION_CHIPS.map((item) => item.key)].map((key) => ({
-            value: key || 'all',
-            label: t(`print.admin.log.chips.${key || 'all'}`),
-          }))}
-          value={chip || 'all'}
-          onValueChange={(next) => {
-            setChip(next === 'all' ? '' : String(next));
-            setCursors(['']);
-          }}
-        >
-          <SelectTrigger
-            className='w-48'
-            aria-label={t('print.admin.log.action')}
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {['', ...ACTION_CHIPS.map((item) => item.key)].map((key) => (
-              <SelectItem key={key || 'all'} value={key || 'all'}>
-                {t(`print.admin.log.chips.${key || 'all'}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
       <SettingsError error={events.error} retry={() => void events.refetch()} />
-      {events.isPending ? <Loading /> : null}
-      {events.data && rows.length === 0 ? (
-        <EmptyState
-          icon={History}
-          tone='slate'
-          title={t('print.admin.log.empty')}
-        />
-      ) : null}
-      {rows.length ? (
-        <div className='border-border overflow-x-auto rounded-lg border'>
-          <Table className='[&_td]:border-border [&_th]:border-border [&_td]:border-r [&_th]:border-r [&_td:last-child]:border-r-0 [&_th:last-child]:border-r-0'>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('print.admin.log.time')}</TableHead>
-                <TableHead>{t('print.admin.log.actor')}</TableHead>
-                <TableHead>{t('print.admin.log.action')}</TableHead>
-                <TableHead>{t('print.admin.log.object')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((event) => (
-                <TableRow key={event.id}>
-                  <TableCell className='whitespace-nowrap tabular-nums'>
-                    {labels.time(event.occurredAt)}
-                  </TableCell>
-                  <TableCell>{labels.actor(event)}</TableCell>
-                  <TableCell>
-                    <span className='flex items-center gap-2'>
-                      {ACTION_LOOK[event.action] ? (
-                        <IconTile
-                          icon={ACTION_LOOK[event.action].icon}
-                          tone={ACTION_LOOK[event.action].tone}
-                          size={24}
-                        />
-                      ) : null}
-                      {labels.action(event.action)}
-                    </span>
-                  </TableCell>
-                  <TableCell>{event.objectLabel ?? ''}</TableCell>
-                </TableRow>
+      <DataTable<AuditEvent>
+        tableId='print.log'
+        columns={columns}
+        data={rows}
+        getRowId={(event) => event.id}
+        pagination={false}
+        loading={events.isPending}
+        data-testid='print-log-table'
+        search={
+          <div className='w-full sm:w-72'>
+            <DataTableSearch
+              value={typed}
+              onSearch={setTyped}
+              label={t('print.admin.log.search')}
+              placeholder={t('print.admin.log.search')}
+            />
+          </div>
+        }
+        toolbar={() => (
+          <Select
+            items={['', ...ACTION_CHIPS.map((item) => item.key)].map((key) => ({
+              value: key || 'all',
+              label: t(`print.admin.log.chips.${key || 'all'}`),
+            }))}
+            value={chip || 'all'}
+            onValueChange={(value) => {
+              setChip(value === 'all' ? '' : String(value));
+              setCursors(['']);
+            }}
+          >
+            <SelectTrigger
+              className='w-48'
+              aria-label={t('print.admin.log.action')}
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {['', ...ACTION_CHIPS.map((item) => item.key)].map((key) => (
+                <SelectItem key={key || 'all'} value={key || 'all'}>
+                  {t(`print.admin.log.chips.${key || 'all'}`)}
+                </SelectItem>
               ))}
-            </TableBody>
-          </Table>
-        </div>
-      ) : null}
+            </SelectContent>
+          </Select>
+        )}
+        emptyState={
+          <EmptyState
+            icon={History}
+            tone='slate'
+            title={t('print.admin.log.empty')}
+          />
+        }
+        renderCard={(row) => (
+          <div className='bg-card flex min-h-11 flex-col gap-1 rounded-lg border px-3 py-2 text-[13px]'>
+            <span className='flex items-center justify-between gap-2'>
+              <span className='font-medium wrap-anywhere'>
+                {labels.action(row.original.action)}
+              </span>
+              <span className='text-muted-foreground tabular-nums'>
+                {labels.time(row.original.occurredAt)}
+              </span>
+            </span>
+            <span className='text-muted-foreground wrap-anywhere'>
+              {labels.actor(row.original)}
+              {row.original.objectLabel ? `: ${row.original.objectLabel}` : ''}
+            </span>
+          </div>
+        )}
+      />
       {cursors.length > 1 || next ? (
         <div className='mt-3 flex items-center gap-2'>
           <Button

@@ -756,6 +756,13 @@ export interface PersonHit {
   readonly username: string;
   readonly email: string | null;
   readonly disabled: boolean;
+  /** When the account was made (ISO); with `noUnit=true`. */
+  readonly createdAt?: string | null;
+  /** Roles given to them directly; with `noUnit=true`. `title` is a name or a translation key. */
+  readonly roles?: readonly {
+    readonly key: string;
+    readonly title?: string | { readonly key: string; readonly ns?: string };
+  }[];
   readonly primaryUnit: { readonly id: string; readonly title: string } | null;
   readonly units: readonly {
     readonly id: string;
@@ -804,6 +811,8 @@ export interface ArchiveImpact {
   readonly archived: boolean;
   readonly units: number;
   readonly people: number;
+  /** Of `people`, those left in no unit in effect once the branch is off. */
+  readonly noUnit: number;
   readonly roleLosses: {
     readonly people: number;
     readonly roles: readonly {
@@ -811,7 +820,18 @@ export interface ArchiveImpact {
       readonly people: number;
     }[];
   };
-  readonly steps: { readonly count: number; readonly units: number };
+  readonly steps: {
+    readonly count: number;
+    readonly units: number;
+    /** The first five by name: `title` of the step and `typeTitle` of its document type, translation keys. */
+    readonly items: readonly {
+      readonly id: string;
+      readonly title: string;
+      readonly typeTitle: string;
+    }[];
+    /** Steps beyond `items`. */
+    readonly more: number;
+  };
   readonly roleUnitLimits: {
     readonly assignments: number;
     readonly people: number;

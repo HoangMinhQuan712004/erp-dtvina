@@ -23,12 +23,16 @@ import { Textarea } from '#components/ui/textarea';
 
 import { SettingsError } from '../shared.js';
 import { ROLES_PATH, useRoles, useTitle } from './data.js';
+import { RolePicker } from './role-assign.js';
 import type { PermissionsOutlet } from './index.js';
 import { RoleToneField } from './tone-field.js';
+import { RoleStartSummary } from './role-start-summary.js';
 import { errorKey, type RoleDetail } from './model.js';
 
 // The shared code rule (server/shared/codes.ts, UX review F9): letters a–z or A–Z, digits, ".", "-", "_"; it starts
 // with a letter or a digit; at most 64 characters. Unique ignoring case, which only the server can tell.
+/** The "Vai trò trống" choice of "Bắt đầu từ…" (a select cannot hold an empty value). */
+const BLANK = '__blank';
 const KEY = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u;
 
 /** Which part of the rule a code breaks, as the server names it, with the characters it does not take. */
@@ -63,6 +67,11 @@ export default function RoleDialog(): ReactElement {
     ? roles.data?.data.find((role) => role.key === copy)
     : undefined;
   const sourceName = source ? titleOf(source.title, source.key) : (copy ?? '');
+  // "Bắt đầu từ…": a blank role, or the permissions of another one (04-tao). A copy link starts on its source.
+  const [from, setFrom] = useState<string | null>(copy ?? null);
+  const fromRole = from
+    ? roles.data?.data.find((role) => role.key === from)
+    : undefined;
   const id = useId();
   const formId = `${id}-form`;
   const [key, setKey] = useState('');
@@ -147,7 +156,7 @@ export default function RoleDialog(): ReactElement {
           title: name.trim(),
           description: description.trim() || null,
           tone,
-          ...(copy ? { copyFrom: copy } : {}),
+          ...(from ? { copyFrom: from } : {}),
         },
       });
       toaster.show({
@@ -255,6 +264,44 @@ export default function RoleDialog(): ReactElement {
           return save();
         }}
       >
+        <FormSection title={t('permissionAdmin.role.dialog.startGroup')}>
+          <FormField
+            id={`${id}-from`}
+            label={t('permissionAdmin.role.dialog.startFrom')}
+          >
+            <RolePicker
+              id={`${id}-from`}
+              label={t('permissionAdmin.role.dialog.startFrom')}
+              placeholder={t('permissionAdmin.role.dialog.startBlank')}
+              className='sm:w-full'
+              value={from ?? BLANK}
+              disabled={busy}
+              choices={[
+                {
+                  value: BLANK,
+                  label: t('permissionAdmin.role.dialog.startBlank'),
+                },
+                ...(roles.data?.data
+                  .filter((role) => !role.unrestricted)
+                  .map((role) => ({
+                    value: role.key,
+                    label: titleOf(role.title, role.key),
+                  })) ?? []),
+              ]}
+              onPick={(next) => setFrom(next && next !== BLANK ? next : null)}
+            />
+          </FormField>
+          {from ? (
+            <RoleStartSummary
+              from={from}
+              name={fromRole ? titleOf(fromRole.title, fromRole.key) : from}
+            />
+          ) : (
+            <p className='text-sm text-muted-foreground'>
+              {t('permissionAdmin.role.dialog.startBlankHint')}
+            </p>
+          )}
+        </FormSection>
         <FormSection title={t('permissionAdmin.role.dialog.identityGroup')}>
           <FormField
             id={`${id}-name`}

@@ -617,6 +617,27 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
       },
     );
 
+    router.get(
+      '/erp/permissions/roles/:key/deleteImpact',
+      requires({ resource: ROLES, action: 'read' }),
+      describeRoute({
+        tags: ['Permissions'],
+        summary:
+          'Who loses a role if it is deleted, and who is left with no other role',
+        description:
+          '`recipientCount` is the enabled people who receive the role by any way and so lose what it grants. `onlyMemberCount` is how many of them hold no other role (a role given to every signed-in person does not count), so are left with only what everyone has. `people` lists them by name (at most 200), each with `onlyMember`.',
+        operationId: 'getErpRoleDeleteImpact',
+        responses: { '200': dataResponse(Any), ...errors },
+      }),
+      apiValidator('param', KeyParams),
+      async (context) => {
+        const { key } = context.req.valid('param');
+        return context.json({
+          data: await translate(() => service().deleteImpact(key)),
+        });
+      },
+    );
+
     const EveryoneSchema = z.object({
       enabled: z.boolean(),
       recipientCount: z.number(),

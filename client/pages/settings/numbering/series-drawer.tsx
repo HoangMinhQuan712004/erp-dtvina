@@ -1,6 +1,6 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { LockIcon } from 'lucide-react';
+import { HistoryIcon, LockIcon, PencilIcon } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -30,6 +30,7 @@ import {
 } from '#components/condition-sentences';
 import { OrgUnitPicker } from '#components/org-unit-picker';
 import { DrawerActions, FieldError } from '#components/overlay';
+import { DRAWER_WIDTH } from '#components/drawer-widths';
 import { RouteDrawer } from '#components/route-drawer';
 import { SegmentedButtons } from '#components/segmented-buttons';
 import { TouchSwitch } from '#components/touch-switch';
@@ -52,8 +53,14 @@ import {
 } from '#hooks/use-submissions';
 
 import { UserPicker } from '../organization/user-picker.js';
-import { useValueLabels, type ConditionField } from './data.js';
+import { buildListPath, useListData } from '#hooks/use-list-data';
+import {
+  useNumberingHistory,
+  useValueLabels,
+  type ConditionField,
+} from './data.js';
 import type { NumberingOutlet } from './index.js';
+import { ConditionSummary } from './parts.js';
 import {
   buildPattern,
   conditionValue,
@@ -102,10 +109,15 @@ interface Work {
 
 const MAX_CONDITIONS = 10;
 
-const SEP_NAMES = { '-': 'dash', '/': 'slash', '.': 'dot', '': 'none' } as const;
+const SEP_NAMES = {
+  '-': 'dash',
+  '/': 'slash',
+  '.': 'dot',
+  '': 'none',
+} as const;
 type SepName = (typeof SEP_NAMES)[keyof typeof SEP_NAMES];
 const sepOf = (name: SepName): string =>
-  (Object.entries(SEP_NAMES).find(([, value]) => value === name)?.[0] ?? '-');
+  Object.entries(SEP_NAMES).find(([, value]) => value === name)?.[0] ?? '-';
 
 function workOf(
   series: NumberingSeries | undefined,
@@ -116,7 +128,13 @@ function workOf(
   // (docs/design/lam-lai-chung-tu.md, mục 3.2). The old one is turned off when this one is saved.
   if (!series && replacing) {
     const base = workOf(replacing);
-    return { ...base, pattern: '', pieces: DEFAULT_PIECES, typed: false, active: true };
+    return {
+      ...base,
+      pattern: '',
+      pieces: DEFAULT_PIECES,
+      typed: false,
+      active: true,
+    };
   }
   if (!series)
     return {
@@ -198,6 +216,12 @@ function SeriesForm(): ReactElement {
   const formId = `${id}-form`;
   const editing = Boolean(seriesId);
   const missing = editing && state !== undefined && !series;
+  const valueLabel = useValueLabels(
+    state?.type ?? null,
+    outlet?.fields,
+    series?.conditions ?? [],
+  );
+  const history = useNumberingHistory(editing ? state?.type : undefined);
 
   const replacing = !seriesId
     ? state?.series.find((item) => item.id === params.get(PARAM.replace))
@@ -212,7 +236,10 @@ function SeriesForm(): ReactElement {
     const known = outlet?.fields;
     return (
       [...uses.entries()]
-        .filter(([field]) => !known?.length || known.some((item) => item.name === field))
+        .filter(
+          ([field]) =>
+            !known?.length || known.some((item) => item.name === field),
+        )
         .sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
     );
   }, [state, outlet?.fields]);
@@ -421,6 +448,29 @@ function SeriesForm(): ReactElement {
     }
   };
 
+  /** "Ngừng dùng mẫu" / "Dùng lại mẫu": the same switch the row's ⋯ menu has, kept at the foot of the drawer. */
+  const toggleActive = async () => {
+    if (!series) return;
+    setBusy(true);
+    try {
+      await api.request({
+        path: seriesPath(series.id),
+        method: 'PATCH',
+        json: { active: !series.active },
+      });
+      toaster.show({
+        type: 'success',
+        title: t('numbering.admin.saved'),
+      });
+      outlet?.reload();
+      void navigate(closeTo, { replace: true });
+    } catch (next) {
+      setError(next);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const title = t(
     editing
       ? 'numbering.admin.editor.editTitle'
@@ -428,6 +478,36 @@ function SeriesForm(): ReactElement {
         ? 'chungTu.numbering.replaceTitle'
         : 'numbering.admin.editor.createTitle',
   );
+  // "Sửa mẫu số: Thu tiền": the pattern is named by what it applies to, and the line under says which type and case.
+  const named = series
+    ? series.isDefault || !series.conditions.length
+      ? t('numberingRedo.defaultName')
+      : series.conditions
+          .map((condition) =>
+            (Array.isArray(condition.value)
+              ? (condition.value as readonly string[])
+              : [valueText(condition.value)]
+            )
+              .map((value) => valueLabel(condition.field, value))
+              .join(', '),
+          )
+          .join(', ')
+    : '';
+  const drawerTitle = series
+    ? t('numberingRedo.editTitleNamed', { name: named })
+    : title;
+  const subtitle = series ? (
+    <span>
+      {outlet?.title ? `${outlet.title}: ` : ''}
+      <ConditionSummary
+        conditions={series.conditions}
+        isDefault={series.isDefault}
+        kind={state?.kind ?? 'document'}
+        fields={outlet?.fields}
+        valueLabel={valueLabel}
+      />
+    </span>
+  ) : undefined;
   const generalError =
     error && !refusal.field
       ? t(
@@ -438,19 +518,26 @@ function SeriesForm(): ReactElement {
       : undefined;
   // The number a person will see first: the server's answer once it came, the pattern written out here until then.
   const shown =
-    preview.status === 'ready'
-      ? preview.number
-      : samplePattern(
-          work.typed || work.pieces.prefix
-            ? work.pattern
-            : buildPattern({ ...work.pieces, prefix: 'PT' }),
-          outlet?.date ?? today(),
-        );
+    // An existing pattern left as it is shows the number it issues next, not the first number it ever issued.
+    series?.next &&
+    work.pattern.trim() === series.pattern &&
+    work.reset === series.reset
+      ? series.next
+      : preview.status === 'ready'
+        ? preview.number
+        : samplePattern(
+            work.typed || work.pieces.prefix
+              ? work.pattern
+              : buildPattern({ ...work.pieces, prefix: 'PT' }),
+            outlet?.date ?? today(),
+          );
 
   return (
     <RouteDrawer
-      title={title}
+      title={drawerTitle}
+      description={subtitle}
       closeTo={closeTo}
+      className={DRAWER_WIDTH.numberingSeries}
       resizeKey='numbering.series'
       footer={
         <DrawerActions
@@ -459,6 +546,24 @@ function SeriesForm(): ReactElement {
           busy={busy}
           disabled={!state || missing}
           error={generalError}
+          extra={
+            series && !isDefault ? (
+              <Button
+                type='button'
+                variant='ghost'
+                disabled={busy}
+                data-testid='numbering-stop'
+                className='text-destructive hover:text-destructive pointer-coarse:min-h-11 mr-auto'
+                onClick={() => void toggleActive()}
+              >
+                {t(
+                  series.active
+                    ? 'numberingRedo.stopSeries'
+                    : 'numberingRedo.resumeSeries',
+                )}
+              </Button>
+            ) : undefined
+          }
         />
       }
     >
@@ -487,200 +592,346 @@ function SeriesForm(): ReactElement {
             conditions: initial.conditions,
             active: initial.active,
           }}
-          className='flex flex-col gap-5'
+          className='grid gap-4 md:grid-cols-[minmax(0,1fr)_15.5rem] md:gap-0'
           onSubmit={(event) => {
             event.preventDefault();
             return save();
           }}
         >
-          <div
-            aria-live='polite'
-            data-slot='numbering-preview'
-            className='flex min-h-20 flex-col items-center justify-center gap-1 rounded-md bg-muted/60 px-4 py-4 text-center'
-          >
-            <span
-              className={
-                'font-mono text-2xl font-semibold break-all ' +
-                (!work.typed && !work.pieces.prefix
-                  ? 'text-muted-foreground'
-                  : '')
-              }
-            >
-              {shown}
-            </span>
-          </div>
-          {replacing ? (
-            <p className='text-sm text-muted-foreground'>
-              {t('numberingRedo.replaceNote')}
-            </p>
-          ) : null}
-          {locked ? (
-            <p className='flex items-start gap-2 text-sm text-muted-foreground'>
-              <LockIcon className='mt-0.5 size-4 shrink-0' aria-hidden />
-              {t('numbering.admin.usedHint')}
-            </p>
-          ) : null}
-          <div className='flex flex-col gap-3'>
-            {work.typed ? (
-              <div className='flex flex-col gap-1.5'>
-                <Label htmlFor={`${id}-pattern`}>
-                  {t('numbering.admin.editor.pattern')}
-                </Label>
-                <Input
-                  id={`${id}-pattern`}
-                  ref={patternRef}
-                  name='pattern'
-                  value={work.pattern}
-                  maxLength={100}
-                  readOnly={locked}
-                  autoCapitalize='characters'
-                  spellCheck={false}
-                  className='font-mono'
-                  placeholder='HD-{YYYY}-{#####}'
-                  aria-invalid={Boolean(patternMessage) || undefined}
-                  aria-describedby={
-                    patternMessage ? `${id}-pattern-error` : undefined
-                  }
-                  onBlur={() => setTouched(true)}
-                  onChange={(event) => {
-                    setWork({ ...work, pattern: event.target.value });
-                    clearRefusal('pattern');
-                  }}
-                />
-                {patternMessage ? (
-                  <FieldError id={`${id}-pattern-error`}>
-                    {patternMessage}
-                  </FieldError>
-                ) : null}
-                {!locked ? (
-                  <div
-                    role='group'
-                    aria-label={t('numbering.admin.editor.insert')}
-                    className='grid grid-cols-4 gap-1.5 sm:flex sm:flex-wrap'
-                  >
-                    {PATTERN_CODES.map((code) => (
-                      <Button
-                        key={code}
-                        type='button'
-                        variant='outline'
-                        size='sm'
-                        className='px-1.5 font-mono text-xs sm:px-2.5 sm:text-sm'
-                        title={t(`numbering.admin.editor.codes.${code}`)}
-                        aria-label={`${t('numbering.admin.editor.insert')}: ${t(`numbering.admin.editor.codes.${code}`)}`}
-                        onClick={() => insert(`{${code}}`)}
-                      >
-                        {`{${code}}`}
-                      </Button>
-                    ))}
-                    {[4, 5, 6].map((digits) => (
-                      <Button
-                        key={digits}
-                        type='button'
-                        variant='outline'
-                        size='sm'
-                        className='px-1.5 font-mono text-xs sm:px-2.5 sm:text-sm'
-                        title={t('numbering.admin.editor.codes.counter', {
-                          digits,
-                        })}
-                        aria-label={`${t('numbering.admin.editor.insert')}: ${t('numbering.admin.editor.codes.counter', { digits })}`}
-                        onClick={() => insert(`{${'#'.repeat(digits)}}`)}
-                      >
-                        {`{${'#'.repeat(digits)}}`}
-                      </Button>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
-            ) : (
-              <PiecesEditor
-                id={id}
-                pieces={work.pieces}
-                locked={locked}
-                message={patternMessage}
-                inputRef={patternRef}
-                onBlur={() => setTouched(true)}
-                onChange={setPieces}
-              />
-            )}
-            <TouchSwitch
-              id={`${id}-typed`}
-              checked={work.typed}
-              disabled={locked || !canPieces}
-              onCheckedChange={setTyped}
-              label={t('numberingRedo.typed')}
-            />
-          </div>
-          <div className='flex flex-col gap-1.5'>
-            <Label htmlFor={`${id}-reset`}>
-              {t('numberingRedo.columns.reset')}
-            </Label>
-            <Select
-              items={NUMBERING_RESETS.map((reset) => ({
-                value: reset,
-                label: t(`numbering.admin.reset.${reset}`),
-              }))}
-              value={work.reset}
-              disabled={locked}
-              onValueChange={(value) => {
-                setWork({ ...work, reset: value as NumberingReset });
-                clearRefusal('reset');
-              }}
-            >
-              <SelectTrigger
-                id={`${id}-reset`}
-                className='w-full'
-                aria-invalid={Boolean(resetMessage) || undefined}
-                aria-describedby={resetMessage ? `${id}-reset-error` : undefined}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {NUMBERING_RESETS.map((reset) => (
-                  <SelectItem key={reset} value={reset}>
-                    {t(`numbering.admin.reset.${reset}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {resetMessage ? (
-              <FieldError id={`${id}-reset-error`}>{resetMessage}</FieldError>
+          <div className='flex min-w-0 flex-col gap-4 md:pr-5'>
+            {replacing ? (
+              <p className='text-sm text-muted-foreground'>
+                {t('numberingRedo.replaceNote')}
+              </p>
             ) : null}
-          </div>
-          {countsPerUnit(work.pattern) ? (
-            <div className='flex flex-col gap-1.5'>
-              <Label>{t('numbering.admin.editor.previewUnit')}</Label>
-              <OrgUnitPicker
-                label={t('numbering.admin.editor.previewUnit')}
-                value={previewUnit}
-                clearable
-                onChange={(unit) => setPreviewUnit(unit)}
+            {locked ? (
+              <p className='flex items-start gap-2 text-sm text-muted-foreground'>
+                <LockIcon className='mt-0.5 size-4 shrink-0' aria-hidden />
+                {t('numbering.admin.usedHint')}
+              </p>
+            ) : null}
+            <div className='flex flex-col gap-3'>
+              {work.typed ? (
+                <div className='flex flex-col gap-1.5'>
+                  <Label htmlFor={`${id}-pattern`}>
+                    {t('numbering.admin.editor.pattern')}
+                  </Label>
+                  <Input
+                    id={`${id}-pattern`}
+                    ref={patternRef}
+                    name='pattern'
+                    value={work.pattern}
+                    maxLength={100}
+                    readOnly={locked}
+                    autoCapitalize='characters'
+                    spellCheck={false}
+                    className='font-mono'
+                    placeholder='HD-{YYYY}-{#####}'
+                    aria-invalid={Boolean(patternMessage) || undefined}
+                    aria-describedby={
+                      patternMessage ? `${id}-pattern-error` : undefined
+                    }
+                    onBlur={() => setTouched(true)}
+                    onChange={(event) => {
+                      setWork({ ...work, pattern: event.target.value });
+                      clearRefusal('pattern');
+                    }}
+                  />
+                  {patternMessage ? (
+                    <FieldError id={`${id}-pattern-error`}>
+                      {patternMessage}
+                    </FieldError>
+                  ) : null}
+                  {!locked ? (
+                    <div
+                      role='group'
+                      aria-label={t('numbering.admin.editor.insert')}
+                      className='grid grid-cols-4 gap-1.5 sm:flex sm:flex-wrap'
+                    >
+                      {PATTERN_CODES.map((code) => (
+                        <Button
+                          key={code}
+                          type='button'
+                          variant='outline'
+                          size='sm'
+                          className='px-1.5 font-mono text-xs sm:px-2.5 sm:text-sm'
+                          title={t(`numbering.admin.editor.codes.${code}`)}
+                          aria-label={`${t('numbering.admin.editor.insert')}: ${t(`numbering.admin.editor.codes.${code}`)}`}
+                          onClick={() => insert(`{${code}}`)}
+                        >
+                          {`{${code}}`}
+                        </Button>
+                      ))}
+                      {[4, 5, 6].map((digits) => (
+                        <Button
+                          key={digits}
+                          type='button'
+                          variant='outline'
+                          size='sm'
+                          className='px-1.5 font-mono text-xs sm:px-2.5 sm:text-sm'
+                          title={t('numbering.admin.editor.codes.counter', {
+                            digits,
+                          })}
+                          aria-label={`${t('numbering.admin.editor.insert')}: ${t('numbering.admin.editor.codes.counter', { digits })}`}
+                          onClick={() => insert(`{${'#'.repeat(digits)}}`)}
+                        >
+                          {`{${'#'.repeat(digits)}}`}
+                        </Button>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <PiecesEditor
+                  id={id}
+                  pieces={work.pieces}
+                  locked={locked}
+                  message={patternMessage}
+                  inputRef={patternRef}
+                  onBlur={() => setTouched(true)}
+                  onChange={setPieces}
+                />
+              )}
+              <TouchSwitch
+                id={`${id}-typed`}
+                checked={work.typed}
+                disabled={locked || !canPieces}
+                onCheckedChange={setTyped}
+                label={t('numberingRedo.typed')}
               />
             </div>
-          ) : null}
-          {isDefault ? null : (
-            <ConditionsEditor
-              id={id}
-              type={state.type}
-              conditions={work.conditions}
-              fields={outlet?.fields}
-              message={conditionsMessage}
-              onChange={(conditions) => {
-                setWork({ ...work, conditions });
-                clearRefusal('conditions');
-              }}
-            />
-          )}
-          {series && !isDefault ? (
-            <TouchSwitch
-              id={`${id}-active`}
-              checked={work.active}
-              onCheckedChange={(active) => setWork({ ...work, active })}
-              label={t('numbering.admin.status.active')}
-            />
-          ) : null}
+            <div className='flex flex-col gap-1.5'>
+              <Label htmlFor={`${id}-reset`}>
+                {t('numberingRedo.columns.reset')}
+              </Label>
+              <Select
+                items={NUMBERING_RESETS.map((reset) => ({
+                  value: reset,
+                  label: t(`numbering.admin.reset.${reset}`),
+                }))}
+                value={work.reset}
+                disabled={locked}
+                onValueChange={(value) => {
+                  setWork({ ...work, reset: value as NumberingReset });
+                  clearRefusal('reset');
+                }}
+              >
+                <SelectTrigger
+                  id={`${id}-reset`}
+                  className='w-full'
+                  aria-invalid={Boolean(resetMessage) || undefined}
+                  aria-describedby={
+                    resetMessage ? `${id}-reset-error` : undefined
+                  }
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {NUMBERING_RESETS.map((reset) => (
+                    <SelectItem key={reset} value={reset}>
+                      {t(`numbering.admin.reset.${reset}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {resetMessage ? (
+                <FieldError id={`${id}-reset-error`}>{resetMessage}</FieldError>
+              ) : null}
+            </div>
+            {countsPerUnit(work.pattern) ? (
+              <div className='flex flex-col gap-1.5'>
+                <Label>{t('numbering.admin.editor.previewUnit')}</Label>
+                <OrgUnitPicker
+                  label={t('numbering.admin.editor.previewUnit')}
+                  value={previewUnit}
+                  clearable
+                  onChange={(unit) => setPreviewUnit(unit)}
+                />
+              </div>
+            ) : null}
+            {isDefault ? null : (
+              <ConditionsEditor
+                id={id}
+                type={state.type}
+                conditions={work.conditions}
+                fields={outlet?.fields}
+                message={conditionsMessage}
+                onChange={(conditions) => {
+                  setWork({ ...work, conditions });
+                  clearRefusal('conditions');
+                }}
+              />
+            )}
+          </div>
+          <ResultColumn
+            shown={shown}
+            muted={!work.typed && !work.pieces.prefix}
+            series={series}
+            date={outlet?.date ?? today()}
+            unitId={previewUnit}
+            historyCount={history.data?.length}
+            canHistory={!history.isError}
+            onNext={() =>
+              series
+                ? void navigate({
+                    pathname: `${parent}/next/${series.id}`,
+                    search: closeTo.search,
+                  })
+                : undefined
+            }
+            onHistory={() =>
+              void navigate({
+                pathname: `${parent}/history`,
+                search: closeTo.search,
+              })
+            }
+          />
         </FeedbackForm>
       )}
     </RouteDrawer>
+  );
+}
+
+/**
+ * The right column of the drawer (owner's sketch 10): the number the pattern issues next, big, with the two that
+ * follow it (`GET numbering/series/:id/nextNumbers`, read only); how many it issued in the current period and the last
+ * one; "Đặt số tiếp theo" and the change log. A new pattern has only the number it would start with. On a phone the
+ * column comes first, above the form. A pattern that counts per unit shows the facts once a unit is chosen.
+ */
+function ResultColumn({
+  shown,
+  muted,
+  series,
+  date,
+  unitId,
+  historyCount,
+  canHistory,
+  onNext,
+  onHistory,
+}: {
+  readonly shown: string;
+  readonly muted: boolean;
+  readonly series: NumberingSeries | undefined;
+  readonly date: string;
+  readonly unitId: string | null;
+  readonly historyCount: number | undefined;
+  readonly canHistory: boolean;
+  readonly onNext: () => void;
+  readonly onHistory: () => void;
+}): ReactElement {
+  const { t, i18n } = useTranslation();
+  const perUnit = series ? countsPerUnit(series.pattern) : false;
+  const next = useListData<{ data: { numbers: readonly string[] } }>(
+    buildListPath(
+      `${series ? seriesPath(series.id) : 'numbering/series/none'}/nextNumbers`,
+      {
+        count: 3,
+        date,
+        unitId: unitId ?? undefined,
+      },
+    ),
+    {
+      active: Boolean(series) && (!perUnit || Boolean(unitId)),
+      keepPreviousData: true,
+    },
+  );
+  // The first of the three is the big number; the other two are the ones that follow it.
+  const numbers = series ? (next.data?.data.numbers ?? []).slice(1) : [];
+  const left =
+    series && series.capacity !== null
+      ? series.capacity - series.usedInPeriod
+      : null;
+  const when = (iso: string): string =>
+    new Intl.DateTimeFormat(i18n.language, {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).format(new Date(iso));
+  return (
+    <aside
+      data-testid='numbering-facts'
+      className='order-first flex min-w-0 flex-col gap-3 md:order-none md:border-l md:pl-5'
+    >
+      <div
+        aria-live='polite'
+        data-slot='numbering-preview'
+        className='bg-muted/60 flex flex-col gap-2 rounded-lg border p-3'
+      >
+        <span className='text-muted-foreground text-center text-xs'>
+          {t('numberingRedo.nextLabel')}
+        </span>
+        <span
+          className={
+            'text-center font-mono text-xl font-semibold break-all ' +
+            (muted ? 'text-muted-foreground' : '')
+          }
+        >
+          {shown}
+        </span>
+        {numbers.map((number) => (
+          <div
+            key={number}
+            className='bg-card flex min-h-8 items-center justify-between gap-2 rounded-md border px-2 text-xs'
+          >
+            <code className='font-mono'>{number}</code>
+            <span className='text-muted-foreground'>
+              {t('numberingRedo.followUp')}
+            </span>
+          </div>
+        ))}
+      </div>
+      {series && !(perUnit && !unitId) ? (
+        <div className='bg-card flex flex-col gap-1 rounded-lg border p-3 text-[13px]'>
+          <span className='text-muted-foreground text-xs'>
+            {t('numberingRedo.usedLabel')}
+          </span>
+          <span className='text-lg font-semibold tabular-nums'>
+            {t('numberingRedo.usedCount', { count: series.usedInPeriod })}
+          </span>
+          {series.lastIssued ? (
+            <span className='text-muted-foreground'>
+              {t('numberingRedo.lastIssuedAt', {
+                number: series.lastIssued.number,
+                when: when(series.lastIssued.at),
+              })}
+            </span>
+          ) : null}
+          {series.nearlyFull && left !== null ? (
+            <span className='bg-tone-amber-surface text-tone-amber-foreground mt-1 rounded-md px-2 py-1'>
+              {t('numberingRedo.nearlyFullHint', { count: Math.max(left, 0) })}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+      {series ? (
+        <Button
+          type='button'
+          variant='outline'
+          className='pointer-coarse:min-h-11 justify-center'
+          data-testid='numbering-set-next'
+          onClick={onNext}
+        >
+          <PencilIcon aria-hidden />
+          {t('numbering.admin.menu.next')}
+        </Button>
+      ) : null}
+      {series && canHistory ? (
+        <button
+          type='button'
+          data-testid='numbering-history-link'
+          className='text-primary flex min-h-8 items-center gap-1.5 self-start text-sm hover:underline pointer-coarse:min-h-11'
+          onClick={onHistory}
+        >
+          <HistoryIcon className='size-4' aria-hidden />
+          {historyCount === undefined
+            ? t('numbering.admin.history')
+            : t('numberingRedo.historyCount', { count: historyCount })}
+        </button>
+      ) : null}
+    </aside>
   );
 }
 
@@ -732,9 +983,7 @@ function PiecesEditor({
     <div className='flex flex-col gap-4'>
       <div className='grid grid-cols-2 gap-3'>
         <div className='flex flex-col gap-1.5'>
-          <Label htmlFor={`${id}-prefix`}>
-            {t('numberingRedo.prefix')}
-          </Label>
+          <Label htmlFor={`${id}-prefix`}>{t('numberingRedo.prefix')}</Label>
           <Input
             id={`${id}-prefix`}
             ref={inputRef}
@@ -825,10 +1074,7 @@ function PiecesEditor({
           disabled={locked}
           options={(['dash', 'slash', 'dot', 'none'] as const).map((name) => ({
             value: name,
-            label:
-              name === 'none'
-                ? t('numberingRedo.joinNone')
-                : sepOf(name),
+            label: name === 'none' ? t('numberingRedo.joinNone') : sepOf(name),
           }))}
           onChange={(name) => onChange({ ...pieces, sep: sepOf(name) })}
         />
@@ -878,16 +1124,14 @@ function ConditionsEditor({
   const [learnedUnits, setLearnedUnits] = useState<Record<string, string>>({});
   const sentenceFields = useMemo<readonly SentenceField[]>(
     () =>
-      (fields ?? []).map(
-        (field): SentenceField => ({
-          name: field.name,
-          title: field.title,
-          // Every value is compared as text, so no field takes "trên" or "dưới" here.
-          family: field.type === 'boolean' ? 'bool' : 'text',
-          ref: field.ref,
-          options: field.options,
-        }),
-      ),
+      (fields ?? []).map((field): SentenceField => ({
+        name: field.name,
+        title: field.title,
+        // Every value is compared as text, so no field takes "trên" or "dưới" here.
+        family: field.type === 'boolean' ? 'bool' : 'text',
+        ref: field.ref,
+        options: field.options,
+      })),
     [fields],
   );
   const names = useMemo(() => {
@@ -912,13 +1156,11 @@ function ConditionsEditor({
   }, [conditions, fields, learnedUnits, learnedUsers, valueLabel]);
   const sentences = useMemo(
     () =>
-      conditions.map(
-        (condition): SentenceCondition => ({
-          field: condition.field,
-          op: condition.op,
-          value: conditionValue(condition.op, condition.text) ?? undefined,
-        }),
-      ),
+      conditions.map((condition): SentenceCondition => ({
+        field: condition.field,
+        op: condition.op,
+        value: conditionValue(condition.op, condition.text) ?? undefined,
+      })),
     [conditions],
   );
   return (

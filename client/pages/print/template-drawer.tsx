@@ -34,6 +34,7 @@ import {
   useRefresh,
   useRefusalText,
   useRevisions,
+  useTemplateStats,
   write,
 } from './admin.js';
 import { TemplatePreviewPane } from './preview.js';
@@ -51,7 +52,7 @@ export default function TemplateDrawer(): ReactElement {
   return (
     <RouteDrawer
       title={template.data?.name ?? t('print.admin.drawer.title')}
-      className='sm:max-w-2xl'
+      className='sm:max-w-3xl'
       resizeKey='print.template'
     >
       {template.error ? (
@@ -82,6 +83,7 @@ function Body({
   const refusal = useRefusalText();
   const all = useAdminTemplates();
   const revisions = useRevisions(template.id);
+  const stats = useTemplateStats(template.id);
   const siblings = (all.data ?? []).filter(
     (item) =>
       item.targetKind === template.targetKind &&
@@ -142,7 +144,7 @@ function Body({
   };
 
   return (
-    <div className='flex flex-col gap-4 p-4 @container'>
+    <div className='flex flex-col gap-3 p-3 @container'>
       {template.builtin && template.active ? null : (
         <div className='flex flex-wrap items-center gap-2'>
           {template.builtin ? null : (
@@ -158,271 +160,318 @@ function Body({
         </div>
       )}
 
-      <TemplatePreviewPane template={template} onBlob={onBlob} />
+      <div className='grid gap-3 @2xl:grid-cols-[minmax(0,1fr)_17rem] @2xl:items-start'>
+        <TemplatePreviewPane template={template} onBlob={onBlob} />
 
-      <div className='flex flex-wrap gap-2'>
-        <Button
-          variant='outline'
-          disabled={!pdf}
-          className='pointer-coarse:min-h-11'
-          onClick={tryPrint}
-        >
-          <PrinterIcon aria-hidden />
-          {t('printRedo.tryPrint')}
-        </Button>
-        <Button
-          variant='outline'
-          disabled={busy}
-          className='pointer-coarse:min-h-11'
-          onClick={() => void download()}
-        >
-          <DownloadIcon aria-hidden />
-          {t('printRedo.downloadShort')}
-        </Button>
-        <Button
-          variant='outline'
-          className='pointer-coarse:min-h-11'
-          render={<Link to='replace' />}
-          nativeButton={false}
-        >
-          <UploadIcon aria-hidden />
-          {t('printRedo.replaceShort')}
-        </Button>
-      </div>
-
-      <div className='flex flex-wrap items-center gap-x-6 gap-y-3'>
-        {/* A switch that cannot be moved is not drawn: the default says so, the on/off switch waits for another default. */}
-        {template.isDefault ? (
-          <span className='inline-flex items-center gap-1.5 text-sm'>
-            <CheckIcon className='size-4 text-(--status-success)' aria-hidden />
-            {t('printRedo.defaultFor')}
-          </span>
-        ) : (
-          <TouchSwitch
-            id='print-template-default'
-            checked={false}
-            disabled={busy || !template.active}
-            onCheckedChange={(next) =>
-              next
-                ? void patch(
-                    { isDefault: true },
-                    t('print.admin.actions.defaultDone', {
-                      name: template.name,
-                    }),
-                  )
-                : undefined
-            }
-            label={t('printRedo.defaultFor')}
-          />
-        )}
-        {template.isDefault && template.active ? null : (
-          <TouchSwitch
-            id='print-template-active'
-            checked={template.active}
-            disabled={busy}
-            onCheckedChange={(active) => void patch({ active })}
-            label={t('printRedo.activeLabel')}
-          />
-        )}
-        <Select
-          items={[
-            {
-              value: NO_LANGUAGE,
-              label: t('print.admin.defaultLanguage.none'),
-            },
-            ...PRINT_LANGUAGES.map((item) => ({
-              value: item,
-              label: t(`print.languages.${item}`),
-            })),
-          ]}
-          value={template.defaultPrintLanguage ?? NO_LANGUAGE}
-          disabled={busy}
-          onValueChange={(value) =>
-            void patch({
-              defaultPrintLanguage: value === NO_LANGUAGE ? null : value,
-            })
-          }
-        >
-          <SelectTrigger
-            aria-label={t('print.admin.defaultLanguage.title')}
-            data-slot='print-default-language'
-            className='w-full sm:w-72'
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NO_LANGUAGE}>
-              {t('print.admin.defaultLanguage.none')}
-            </SelectItem>
-            {PRINT_LANGUAGES.map((item) => (
-              <SelectItem key={item} value={item}>
-                {t(`print.languages.${item}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <section className='flex flex-col gap-2'>
-        <div className='flex flex-wrap items-center justify-between gap-2'>
-          <h3 className='text-sm font-semibold'>{t('printRedo.others')}</h3>
-          <Button
-            variant='outline'
-            size='sm'
-            className='pointer-coarse:min-h-11'
-            nativeButton={false}
-            render={
-              <Link
-                to={{
-                  pathname: '../upload',
-                  search: `?target=${template.targetKind}:${template.targetKey}`,
-                }}
-                relative='path'
-              />
-            }
-          >
-            <UploadIcon aria-hidden />
-            {t('printRedo.newForType')}
-          </Button>
-        </div>
-        <ul className='divide-border border-border flex flex-col divide-y rounded-lg border'>
-          {siblings.map((item) => (
-            <li
-              key={item.id}
-              className='flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm'
+        <div className='flex min-w-0 flex-col gap-3'>
+          <div className='grid grid-cols-3 gap-2 @2xl:grid-cols-1'>
+            <Button
+              variant='outline'
+              disabled={!pdf}
+              className='pointer-coarse:min-h-11'
+              onClick={tryPrint}
             >
-              <Link
-                to={`../${encodeURIComponent(item.id)}`}
-                relative='path'
-                replace
-                aria-current={item.id === template.id ? 'true' : undefined}
-                className={
-                  item.id === template.id
-                    ? 'min-w-0 flex-1 basis-48 font-semibold break-words'
-                    : 'min-w-0 flex-1 basis-48 break-words hover:underline'
-                }
-              >
-                {item.builtin ? t('printRedo.standard') : item.name}
-                {item.whenValue
-                  ? ` (${t(`print.admin.conditionValues.${item.whenValue}`, { defaultValue: item.whenValue })})`
-                  : ''}
-              </Link>
-              {item.isDefault ? (
+              <PrinterIcon aria-hidden />
+              {t('printRedo.tryPrint')}
+            </Button>
+            <Button
+              variant='outline'
+              disabled={busy}
+              className='pointer-coarse:min-h-11'
+              onClick={() => void download()}
+            >
+              <DownloadIcon aria-hidden />
+              {t('printRedo.downloadShort')}
+            </Button>
+            <Button
+              variant='outline'
+              className='pointer-coarse:min-h-11'
+              render={<Link to='replace' />}
+              nativeButton={false}
+            >
+              <UploadIcon aria-hidden />
+              {t('printRedo.replaceShort')}
+            </Button>
+          </div>
+
+          <div className='flex flex-col gap-2'>
+            {/* A switch that cannot be moved is not drawn: the default says so, the on/off switch waits for another default. */}
+            {template.isDefault ? (
+              <span className='inline-flex items-center gap-1.5 text-sm'>
                 <CheckIcon
                   className='size-4 text-(--status-success)'
-                  aria-label={t('print.admin.state.default')}
+                  aria-hidden
                 />
-              ) : (
-                <Button
-                  variant='ghost'
-                  size='sm'
-                  disabled={busy || !item.active}
-                  className='pointer-coarse:min-h-11'
-                  onClick={() =>
-                    void act(
-                      () =>
-                        write(api, {
-                          path: `print/templates/${encodeURIComponent(item.id)}`,
-                          method: 'PATCH',
-                          json: { isDefault: true },
-                        }),
-                      t('print.admin.actions.defaultDone', { name: item.name }),
-                    )
-                  }
-                >
-                  {t('printRedo.makeDefault')}
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className='flex flex-col gap-2'>
-        <h3 className='text-sm font-semibold'>
-          {t('print.admin.revisions.title')}
-        </h3>
-        {revisions.isPending ? <Loading /> : null}
-        <ul className='divide-border border-border flex flex-col divide-y rounded-lg border'>
-          {(revisions.data ?? []).map((revision) => (
-            <li
-              key={revision.id}
-              className='flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm'
-            >
-              <span className='flex min-w-0 flex-1 basis-60 flex-col'>
-                <span className='font-medium'>
-                  {t('print.admin.revisionNumber', {
-                    number: revision.revision,
-                  })}
-                  {revision.current ? (
-                    <Badge
-                      variant='outline'
-                      className='text-[var(--status-success)] ml-2 rounded-md'
-                    >
-                      {t('print.admin.revisions.current')}
-                    </Badge>
-                  ) : null}
-                </span>
-                <span className='text-muted-foreground text-xs break-words'>
-                  {[
-                    dateFormat.format(new Date(revision.createdAt)),
-                    sizeText(revision.size, i18n.language),
-                    revision.note,
-                  ]
-                    .filter(Boolean)
-                    .join(' - ')}
-                </span>
+                {t('printRedo.defaultFor')}
               </span>
-              <span className='flex gap-1'>
-                <Button
-                  variant='ghost'
-                  size='sm'
-                  disabled={busy}
-                  className='pointer-coarse:min-h-11'
-                  onClick={() => void download(revision.id)}
-                >
-                  {t('print.admin.actions.downloadRevision')}
-                </Button>
-                {revision.current ? null : (
-                  <Button
-                    variant='ghost'
-                    size='sm'
-                    disabled={busy}
-                    className='pointer-coarse:min-h-11'
-                    onClick={() =>
-                      void act(
-                        () =>
-                          write(api, {
-                            path: `print/templates/${encodeURIComponent(template.id)}/useRevision`,
-                            method: 'POST',
-                            json: { revisionId: revision.id },
-                          }),
-                        t('print.admin.revisions.useDone', {
-                          number: revision.revision,
+            ) : (
+              <TouchSwitch
+                id='print-template-default'
+                checked={false}
+                disabled={busy || !template.active}
+                onCheckedChange={(next) =>
+                  next
+                    ? void patch(
+                        { isDefault: true },
+                        t('print.admin.actions.defaultDone', {
+                          name: template.name,
                         }),
                       )
+                    : undefined
+                }
+                label={t('printRedo.defaultFor')}
+              />
+            )}
+            {template.isDefault && template.active ? null : (
+              <TouchSwitch
+                id='print-template-active'
+                checked={template.active}
+                disabled={busy}
+                onCheckedChange={(active) => void patch({ active })}
+                label={t('printRedo.activeLabel')}
+              />
+            )}
+            <Select
+              items={[
+                {
+                  value: NO_LANGUAGE,
+                  label: t('print.admin.defaultLanguage.none'),
+                },
+                ...PRINT_LANGUAGES.map((item) => ({
+                  value: item,
+                  label: t(`print.languages.${item}`),
+                })),
+              ]}
+              value={template.defaultPrintLanguage ?? NO_LANGUAGE}
+              disabled={busy}
+              onValueChange={(value) =>
+                void patch({
+                  defaultPrintLanguage: value === NO_LANGUAGE ? null : value,
+                })
+              }
+            >
+              <SelectTrigger
+                aria-label={t('print.admin.defaultLanguage.title')}
+                data-slot='print-default-language'
+                className='w-full'
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_LANGUAGE}>
+                  {t('print.admin.defaultLanguage.none')}
+                </SelectItem>
+                {PRINT_LANGUAGES.map((item) => (
+                  <SelectItem key={item} value={item}>
+                    {t(`print.languages.${item}`)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {stats ? (
+            <section
+              className='flex flex-col gap-2'
+              data-testid='print-template-stats'
+            >
+              <h3 className='text-sm font-semibold'>
+                {t('printRedo.stats.title', { days: stats.days })}
+              </h3>
+              {stats.runs === 0 ? (
+                <p className='text-sm text-muted-foreground'>
+                  {t('printRedo.stats.none')}
+                </p>
+              ) : (
+                <>
+                  <p className='text-sm'>
+                    {t('printRedo.stats.summary', {
+                      runs: stats.runs,
+                      people: stats.people,
+                    })}
+                  </p>
+                  <ul className='flex flex-col divide-y rounded-lg border text-sm'>
+                    {stats.recent.map((run) => (
+                      <li
+                        key={`${run.at}-${run.by ?? ''}`}
+                        className='flex flex-wrap justify-between gap-x-4 px-3 py-2'
+                      >
+                        <span>{run.by ?? t('printRedo.stats.system')}</span>
+                        <span className='text-muted-foreground'>
+                          {dateFormat.format(new Date(run.at))}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </section>
+          ) : null}
+
+          <section className='flex flex-col gap-2'>
+            <div className='flex flex-wrap items-center justify-between gap-2'>
+              <h3 className='text-sm font-semibold'>{t('printRedo.others')}</h3>
+              <Button
+                variant='outline'
+                size='sm'
+                className='pointer-coarse:min-h-11'
+                nativeButton={false}
+                render={
+                  <Link
+                    to={{
+                      pathname: '../upload',
+                      search: `?target=${template.targetKind}:${template.targetKey}`,
+                    }}
+                    relative='path'
+                  />
+                }
+              >
+                <UploadIcon aria-hidden />
+                {t('printRedo.newForType')}
+              </Button>
+            </div>
+            <ul className='divide-border border-border flex flex-col divide-y rounded-lg border'>
+              {siblings.map((item) => (
+                <li
+                  key={item.id}
+                  className='flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm'
+                >
+                  <Link
+                    to={`../${encodeURIComponent(item.id)}`}
+                    relative='path'
+                    replace
+                    aria-current={item.id === template.id ? 'true' : undefined}
+                    className={
+                      item.id === template.id
+                        ? 'min-w-0 flex-1 basis-48 font-semibold break-words'
+                        : 'min-w-0 flex-1 basis-48 break-words hover:underline'
                     }
                   >
-                    {t('print.admin.revisions.use')}
-                  </Button>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </section>
+                    {item.builtin ? t('printRedo.standard') : item.name}
+                    {item.whenValue
+                      ? ` (${t(`print.admin.conditionValues.${item.whenValue}`, { defaultValue: item.whenValue })})`
+                      : ''}
+                  </Link>
+                  {item.isDefault ? (
+                    <CheckIcon
+                      className='size-4 text-(--status-success)'
+                      aria-label={t('print.admin.state.default')}
+                    />
+                  ) : (
+                    <Button
+                      variant='ghost'
+                      size='sm'
+                      disabled={busy || !item.active}
+                      className='pointer-coarse:min-h-11'
+                      onClick={() =>
+                        void act(
+                          () =>
+                            write(api, {
+                              path: `print/templates/${encodeURIComponent(item.id)}`,
+                              method: 'PATCH',
+                              json: { isDefault: true },
+                            }),
+                          t('print.admin.actions.defaultDone', {
+                            name: item.name,
+                          }),
+                        )
+                      }
+                    >
+                      {t('printRedo.makeDefault')}
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
 
-      {template.builtin ? null : (
-        <Button
-          variant='outline'
-          disabled={busy}
-          className='text-destructive self-start pointer-coarse:min-h-11'
-          onClick={() => setDeleting(true)}
-        >
-          <Trash2Icon aria-hidden />
-          {t('print.admin.actions.delete')}
-        </Button>
-      )}
+          <section className='flex flex-col gap-2'>
+            <h3 className='text-sm font-semibold'>
+              {t('print.admin.revisions.title')}
+            </h3>
+            {revisions.isPending ? <Loading /> : null}
+            <ul className='divide-border border-border flex flex-col divide-y rounded-lg border'>
+              {(revisions.data ?? []).map((revision) => (
+                <li
+                  key={revision.id}
+                  className='flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm'
+                >
+                  <span className='flex min-w-0 flex-1 basis-60 flex-col'>
+                    <span className='font-medium'>
+                      {t('print.admin.revisionNumber', {
+                        number: revision.revision,
+                      })}
+                      {revision.current ? (
+                        <Badge
+                          variant='outline'
+                          className='text-[var(--status-success)] ml-2 rounded-md'
+                        >
+                          {t('print.admin.revisions.current')}
+                        </Badge>
+                      ) : null}
+                    </span>
+                    <span className='text-muted-foreground text-xs break-words'>
+                      {[
+                        dateFormat.format(new Date(revision.createdAt)),
+                        sizeText(revision.size, i18n.language),
+                        revision.note,
+                      ]
+                        .filter(Boolean)
+                        .join(' - ')}
+                    </span>
+                  </span>
+                  <span className='flex gap-1'>
+                    <Button
+                      variant='ghost'
+                      size='sm'
+                      disabled={busy}
+                      className='pointer-coarse:min-h-11'
+                      onClick={() => void download(revision.id)}
+                    >
+                      {t('print.admin.actions.downloadRevision')}
+                    </Button>
+                    {revision.current ? null : (
+                      <Button
+                        variant='ghost'
+                        size='sm'
+                        disabled={busy}
+                        className='pointer-coarse:min-h-11'
+                        onClick={() =>
+                          void act(
+                            () =>
+                              write(api, {
+                                path: `print/templates/${encodeURIComponent(template.id)}/useRevision`,
+                                method: 'POST',
+                                json: { revisionId: revision.id },
+                              }),
+                            t('print.admin.revisions.useDone', {
+                              number: revision.revision,
+                            }),
+                          )
+                        }
+                      >
+                        {t('print.admin.revisions.use')}
+                      </Button>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          {template.builtin ? null : (
+            <Button
+              variant='outline'
+              disabled={busy}
+              className='text-destructive self-start pointer-coarse:min-h-11'
+              onClick={() => setDeleting(true)}
+            >
+              <Trash2Icon aria-hidden />
+              {t('print.admin.actions.delete')}
+            </Button>
+          )}
+        </div>
+      </div>
 
       <ConfirmDialog
         open={deleting}

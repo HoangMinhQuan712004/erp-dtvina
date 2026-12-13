@@ -72,11 +72,18 @@ describe('the Superb logo', () => {
     expect(text('client/components/brand-loading-mark.tsx')).not.toContain(
       'BRAND_MARK_PATH',
     );
-    expect(text('client/pages/auth/shared.tsx')).toContain(
-      '/assets/logo-mark.png',
-    );
-    expect(text('client/layouts/components/module-rail.tsx')).toContain(
-      '/assets/logo-mark.png',
+    // The pages draw the vector mark in `--primary` (no 600 KB PNG, no purple tile beside a blue page).
+    for (const file of [
+      'client/pages/auth/shared.tsx',
+      'client/pages/auth/login.tsx',
+      'client/layouts/components/module-rail.tsx',
+      'client/layouts/components/app-brand.tsx',
+    ]) {
+      expect(text(file)).toContain('BrandMark');
+      expect(text(file)).not.toContain('/assets/logo-mark');
+    }
+    expect(text('client/pages/auth/brand-mark.tsx')).toContain(
+      'var(--primary)',
     );
   });
 });

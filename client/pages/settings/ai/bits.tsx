@@ -39,7 +39,7 @@ export function Section({
             <div className='flex min-w-0 flex-1 items-center gap-2.5'>
               {icon ? <IconTile icon={icon} tone={tone} size={32} /> : null}
               <div className='min-w-0'>
-                <h2 className='text-base font-semibold'>{title}</h2>
+                <h2 className='text-[16px] font-semibold'>{title}</h2>
                 {hint ? (
                   <p className='text-sm text-muted-foreground'>{hint}</p>
                 ) : null}
@@ -167,14 +167,16 @@ export function LookCell({
   look,
   primary,
   secondary,
+  size = 24,
 }: {
+  readonly size?: 24 | 32;
   readonly look: Look;
   readonly primary: ReactNode;
   readonly secondary?: ReactNode;
 }): ReactElement {
   return (
     <span className='flex items-center gap-2.5'>
-      <IconTile icon={look.icon} tone={look.tone} size={24} />
+      <IconTile icon={look.icon} tone={look.tone} size={size} />
       <CellStack wrap primary={primary} secondary={secondary} />
     </span>
   );

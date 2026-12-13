@@ -27,10 +27,12 @@ import { spaRootRoutes } from '@nocobase/app-server/spa';
 
 import { auditHttpMiddleware } from './audit/http-middleware.js';
 import { apiKeyGuardMiddleware } from './security/api-key-guard.js';
+import { apiKeyUsageMiddleware } from './security/api-key-usage.js';
 import { publicAssetCacheMiddleware } from './spa/public-asset-cache.js';
 import { serverErrorCountMiddleware } from './system-status/error-counter.js';
 import { requestTelemetryMiddleware } from './telemetry/middleware.js';
 import { accountGuardMiddleware } from './users/account-guard.js';
+import { initialPasswordMiddleware } from './users/initial-password.js';
 import { assistantAccessMiddleware } from './agents/chat-access.js';
 import { assignmentGuardMiddleware } from './permissions/assignment-guard.js';
 
@@ -67,6 +69,9 @@ export function createApp(runtime: AppRuntimeContext): Application {
   // Application change (docs/design/platform.md, "Bảo mật"): API keys are an administrator's tool, and never a way to
   // obtain a sign-in session. Better Auth's routes belong to the authentication plugin, so the guard sits in front.
   app.addHttpMiddleware(apiKeyGuardMiddleware);
+  // Application change (docs/design/vong-3-in-an-ca-nhan.md): one counter per key and day (Redis INCR), for the personal
+  // API key pages. It counts after the answer and never writes the database.
+  app.addHttpMiddleware(apiKeyUsageMiddleware);
   // Application change (docs/design/audit.md): sign-ins, refusals and the plugins' own administration writes reach
   // the audit trail. It sits inside the telemetry middleware, whose request context gives who, where and which request.
   app.addHttpMiddleware(auditHttpMiddleware);
@@ -74,6 +79,9 @@ export function createApp(runtime: AppRuntimeContext): Application {
   // the last system administrator stays, and only a system administrator changes one, also on the Users plugin's own
   // routes. The plugin's extension point (a role scope) would add an empty role field to its user form.
   app.addHttpMiddleware(accountGuardMiddleware);
+  // Application change (xac-thuc/brief-dung.md, đợt 1): remembers that an administrator set a password the person has not
+  // changed, after the plugin's create and resetPassword routes answered.
+  app.addHttpMiddleware(initialPasswordMiddleware);
   // Application change (2026-11-25): a repeated role assignment through the plugin's route is a 409, not a 500.
   app.addHttpMiddleware(assignmentGuardMiddleware);
   // Application change (2026-12-08, .agents/rules/agents.md): chatting with the AI assistant needs "Dùng trợ lý AI".

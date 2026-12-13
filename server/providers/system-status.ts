@@ -42,11 +42,13 @@ import {
   readMemoryPercent,
   type DatabaseFacts,
 } from '../system-status/metrics.js';
+import { readOverview } from '../system-status/overview.js';
 import { SampleRecorder, type Collectors } from '../system-status/recorder.js';
 import { SampleStore } from '../system-status/samples.js';
 import { SLOT_MS } from '../system-status/series.js';
 import { createChecks, createReaders } from '../system-status/sources.js';
 import { userAdminServiceToken } from '../users/admin.js';
+import { closeApiKeyUsage } from '../security/api-key-usage.js';
 
 /**
  * System settings › Tình trạng hệ thống (docs/design/cai-dat-gon.md, mục 5; `.agents/rules/system-status.md`): the six
@@ -183,6 +185,26 @@ export default class SystemStatusProvider extends ServiceProvider<Application> {
         checks: createChecks({ ...sources, metrics }),
         announce: (tx, alert) => this.announce(tx, alert),
         samples: store,
+        errors: metrics.errors,
+        overview: () => {
+          const readers = createReaders(sources);
+          return readOverview({
+            connection: () => database.connection(),
+            inspector: sources.inspector,
+            storagePath: sources.storagePath,
+            database: metrics.database,
+            countMail: (status) =>
+              readers.countDeliveries(status, 24 * 3_600_000),
+            jobsFailed: async () => {
+              const facts = await readers.jobsFacts();
+              return facts.mode === 'redis' ? facts.failed : undefined;
+            },
+            recipients: async () =>
+              (await this.optional(
+                userAdminServiceToken,
+              )?.administratorRecipients()) ?? [],
+          });
+        },
         ...(logger ? { logger } : {}),
       });
     });
@@ -223,8 +245,17 @@ export default class SystemStatusProvider extends ServiceProvider<Application> {
         const facts = await readers.jobsFacts(SLOT_MS);
         return facts.mode === 'redis' ? facts.failed : undefined;
       },
-      emailFailed: async () =>
-        (await readers.countDeliveries('failed', SLOT_MS)),
+      emailFailed: async () => await readers.countDeliveries('failed', SLOT_MS),
+      // The probes of the two checks, as 1 (passed) or 0 (did not): the hourly strips of the page.
+      storageOk: async () => {
+        try {
+          return (await createChecks(sources).storage()).level === 'ok' ? 1 : 0;
+        } catch {
+          return 0;
+        }
+      },
+      aiOk: async () =>
+        (await createChecks(sources).ai()).level === 'ok' ? 1 : 0,
       backup: async () => {
         const row = await sources
           .connection()
@@ -301,5 +332,7 @@ export default class SystemStatusProvider extends ServiceProvider<Application> {
     this.schedule = undefined;
     await this.counter?.close();
     this.counter = undefined;
+    // The per-key call counter of the API key pages shares the same Redis; closed with the other counter.
+    await closeApiKeyUsage();
   }
 }

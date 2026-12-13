@@ -77,12 +77,31 @@ export interface RoleSummary {
   readonly recipientCount: number;
   /** The role has "Cùng đơn vị" rows, so a direct assignment's units narrow it. */
   readonly unitScoped?: boolean;
+  /** High-risk actions the role holds; the list shows a ⚠ when above zero. */
+  readonly riskyActions?: number;
   readonly unrestricted: boolean;
   readonly editable: boolean;
   readonly deletable: boolean;
 }
 
+/** `GET …/roles/:key/deleteImpact`: who loses a role if it is deleted (04-xoa). */
+export interface RoleDeleteImpact {
+  readonly recipientCount: number;
+  readonly onlyMemberCount: number;
+  readonly people: readonly {
+    readonly userId: string;
+    readonly name: string;
+    readonly onlyMember: boolean;
+  }[];
+}
+
 export interface RoleDetail extends RoleSummary {
+  /** The newest "role created or changed" row of the permission trail; null when it holds none. */
+  readonly lastEdit?: {
+    readonly at: string;
+    readonly byId: string | null;
+    readonly byName: string | null;
+  } | null;
   readonly matrix: RoleMatrix;
 }
 

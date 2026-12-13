@@ -56,6 +56,12 @@ export interface JobsSchedule {
     readonly finishedAt: string;
     readonly error?: string;
   };
+  /** The last 14 firings, newest first; absent from an older server. */
+  readonly history?: readonly {
+    readonly outcome: 'completed' | 'failed';
+    readonly scheduledAt: string;
+    readonly finishedAt: string;
+  }[];
 }
 
 export interface JobsQueue {
@@ -64,12 +70,21 @@ export interface JobsQueue {
   readonly scope: string;
   readonly openedAt: string;
   readonly counts: QueueCounts;
+  /** When the oldest waiting job was queued; absent when none waits or from an older server. */
+  readonly oldestWaitingAt?: string;
   readonly workers: readonly JobsWorker[];
   readonly schedules?: readonly JobsSchedule[];
 }
 
 export interface JobsBackendStatus extends JobsBackend {
   readonly queues: readonly JobsQueue[];
+  /** Jobs finished in each of the last 24 hours, oldest first. Absent from an older server. */
+  readonly doneByHour?: readonly {
+    readonly at: number;
+    readonly count: number;
+  }[];
+  /** Jobs finished in the last 24 hours by queue name. Absent from an older server. */
+  readonly doneByQueue?: Readonly<Record<string, number>>;
 }
 
 export interface FailedJob {
@@ -81,6 +96,9 @@ export interface FailedJob {
   readonly enqueuedAt: string;
   readonly processedAt?: string;
   readonly finishedAt?: string;
+  /** The id and name of the person whose request queued the job; absent for work nobody asked for and for older jobs. */
+  readonly requestedBy?: string;
+  readonly requestedByName?: string | null;
 }
 
 export const OVERVIEW_PATH = 'backgroundJobs';
@@ -90,6 +108,9 @@ export const failedPath = (name: string): string =>
   `${backendPath(name)}/failedJobs`;
 export const retryPath = (name: string, jobId: string): string =>
   `${failedPath(name)}/${encodeURIComponent(jobId)}/retry`;
+
+export const discardPath = (name: string, jobId: string): string =>
+  `${failedPath(name)}/${encodeURIComponent(jobId)}/discard`;
 
 /** The settings item of the page (server/providers/background-jobs.ts). */
 export const JOBS_SETTINGS = { type: 'settings', id: 'jobs.backend' } as const;
@@ -238,4 +259,70 @@ export function statusOf(error: unknown): number | undefined {
   if (typeof error !== 'object' || error === null) return undefined;
   const status: unknown = Reflect.get(error, 'status');
   return typeof status === 'number' ? status : undefined;
+}
+
+/** How long the longest-waiting job of any queue has waited, in seconds; null when nothing waits. */
+export function longestWaitSeconds(
+  queues: readonly JobsQueue[],
+  now: number,
+): number | null {
+  let oldest: number | null = null;
+  for (const queue of queues) {
+    if (!queue.oldestWaitingAt) continue;
+    const at = Date.parse(queue.oldestWaitingAt);
+    if (Number.isFinite(at) && (oldest === null || at < oldest)) oldest = at;
+  }
+  return oldest === null ? null : Math.max(0, (now - oldest) / 1000);
+}
+
+/** Jobs finished in the last 24 hours across the queues. */
+export function doneTotal(status: JobsBackendStatus): number {
+  if (status.doneByQueue)
+    return Object.values(status.doneByQueue).reduce((a, b) => a + b, 0);
+  return (status.doneByHour ?? []).reduce((sum, hour) => sum + hour.count, 0);
+}
+
+export interface QueueRow {
+  readonly scope: string;
+  readonly waiting: number;
+  readonly active: number;
+  /** Jobs finished in the last 24 hours. */
+  readonly done: number;
+}
+
+/**
+ * One row per scope: a scope that has both a task queue and a schedule queue is one thing to a person, so its counts are
+ * added up. Done comes from the 24-hour count by queue name.
+ */
+export function queueRowsOf(
+  queues: readonly JobsQueue[],
+  done: Readonly<Record<string, number>>,
+): QueueRow[] {
+  const byScope = new Map<string, QueueRow>();
+  for (const queue of queues) {
+    const before = byScope.get(queue.scope);
+    byScope.set(queue.scope, {
+      scope: queue.scope,
+      waiting:
+        (before?.waiting ?? 0) +
+        queue.counts.waiting +
+        queue.counts.prioritized,
+      active: (before?.active ?? 0) + queue.counts.active,
+      done: (before?.done ?? 0) + (done[queue.name] ?? 0),
+    });
+  }
+  return [...byScope.values()];
+}
+
+/** The rows with work (waiting or running) first, then by name, so a quiet system is a stable list. */
+export function rowsByActivity(
+  rows: readonly QueueRow[],
+  titleOf: (row: QueueRow) => string,
+): QueueRow[] {
+  const busy = (row: QueueRow) => row.waiting + row.active > 0;
+  return [...rows].sort(
+    (a, b) =>
+      Number(busy(b)) - Number(busy(a)) ||
+      titleOf(a).localeCompare(titleOf(b), 'vi'),
+  );
 }

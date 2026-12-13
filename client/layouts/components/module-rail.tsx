@@ -1,6 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { Inbox, Search } from 'lucide-react';
-import { resolveAssetUrl } from '@nocobase/app-client';
+import { BrandLogo } from '#components/brand-logo';
 import { capCount } from '#extensions/nocobase-inbox/use-inbox-data';
 import {
   Fragment,
@@ -196,12 +196,7 @@ export function RailBrand(): ReactElement {
       label={t('navigation.homeLink', { defaultValue: 'Go to the home page' })}
       to='/'
     >
-      <img
-        alt=''
-        aria-hidden
-        className='size-full rounded-lg object-contain'
-        src={resolveAssetUrl('/assets/logo-mark.png')}
-      />
+      <BrandLogo size='rail' />
     </RailLink>
   );
 }

@@ -1,21 +1,27 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 
 import { IconTile } from '#components/icon-tile';
 import { Button, buttonVariants } from '#components/ui/button';
 import { FormDrawer } from '#components/overlay';
-import type {
-  SystemCheck,
-  SystemSeries,
+import { SegmentedButtons } from '#components/segmented-buttons';
+import { buildListPath, useListData } from '#hooks/use-list-data';
+import {
+  SYSTEM_RANGES,
+  SYSTEM_SERIES_PATH,
+  type SystemCheck,
+  type SystemRange,
+  type SystemSeries,
 } from '#hooks/use-system-status';
 
 import { RowChart, TimeAxis } from './chart.js';
-import type { ChartSpan } from './geometry.js';
 import { useFormatters } from './format.js';
 import {
   episodesFor,
+  rangeCovering,
+  spanOf,
   summaryOf,
   withCurrent,
   type RowSpec,
@@ -33,20 +39,27 @@ const MAX_EPISODES = 20;
 export function RowDetail({
   row,
   check,
-  data,
-  span,
   action,
   onClose,
 }: {
   readonly row: RowSpec | undefined;
   readonly check: SystemCheck | undefined;
-  readonly data: SystemSeries | undefined;
-  readonly span: ChartSpan;
   readonly action: { path: string; label: string } | undefined;
   readonly onClose: () => void;
 }): ReactElement {
   const { t } = useTranslation();
   const format = useFormatters();
+  // The range lives here (bản phác v3): the page shows the last day, the drawer lets the viewer look further back.
+  const [chosen, setChosen] = useState<SystemRange | undefined>();
+  const [firstSeen, setFirstSeen] = useState<string | null | undefined>();
+  const range = chosen ?? rangeCovering(firstSeen);
+  const read = useListData<{ data: SystemSeries }>(
+    buildListPath(SYSTEM_SERIES_PATH, { range }),
+    { active: row !== undefined, keepPreviousData: true },
+  );
+  const data = read.data?.data;
+  if (data && data.firstAt !== firstSeen) setFirstSeen(data.firstAt);
+  const span = spanOf(data, range);
   const name = row ? t(`systemStatus.rows.${row.key}`) : '';
   const summary = row ? summaryOf(row, check, data) : undefined;
   const episodes = row
@@ -122,28 +135,41 @@ export function RowDetail({
               ) : null}
             </div>
           </div>
-          <div className='border bg-card'>
-            <div className='border-b'>
-              <TimeAxis span={span} format={format.tick} />
-            </div>
-            <RowChart
-              row={row}
-              points={points}
-              stepMs={data?.stepMs ?? 3_600_000}
-              span={span}
-              height={140}
-              label={t('systemStatus.chartLabel', { name })}
-            />
-          </div>
-          {highest !== undefined ? (
-            <p className='text-sm text-muted-foreground tabular-nums'>
-              {t('systemStatus.detail.max')}:{' '}
-              {format.reading({
-                unit: summary?.main.unit ?? 'percent',
-                value: highest,
-              })}
-            </p>
-          ) : null}
+          {row.kind === 'strip' ? null : (
+            <>
+              <SegmentedButtons
+                value={range}
+                ariaLabel={t('systemStatus.range.label')}
+                onChange={setChosen}
+                options={SYSTEM_RANGES.map((value) => ({
+                  value,
+                  label: t(`systemStatus.range.${value}`),
+                }))}
+              />
+              <div className='border bg-card'>
+                <div className='border-b'>
+                  <TimeAxis span={span} format={format.tick} />
+                </div>
+                <RowChart
+                  row={row}
+                  points={points}
+                  stepMs={data?.stepMs ?? 3_600_000}
+                  span={span}
+                  height={140}
+                  label={t('systemStatus.chartLabel', { name })}
+                />
+              </div>
+              {highest !== undefined ? (
+                <p className='text-sm text-muted-foreground tabular-nums'>
+                  {t('systemStatus.detail.max')}:{' '}
+                  {format.reading({
+                    unit: summary?.main.unit ?? 'percent',
+                    value: highest,
+                  })}
+                </p>
+              ) : null}
+            </>
+          )}
           <section className='space-y-1.5'>
             <h3 className='text-sm font-semibold'>
               {t('systemStatus.detail.thresholds')}

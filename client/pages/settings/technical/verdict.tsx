@@ -67,7 +67,7 @@ export function Verdict({
     >
       <Icon aria-hidden className={cn('mt-0.5 size-5 shrink-0', look.icon_)} />
       <div className='min-w-0 flex-1'>
-        <h2 className='text-base font-semibold text-balance'>{title}</h2>
+        <h2 className='text-16 font-semibold text-balance'>{title}</h2>
         {children ? (
           <div className='mt-1 text-sm text-pretty text-foreground/80'>
             {children}

@@ -16,6 +16,8 @@ import {
   type Finding,
   type Level,
 } from './checks.js';
+import type { ErrorCounter, ErrorRoute } from './error-counter.js';
+import type { Overview } from './overview.js';
 import type { SampleStore } from './samples.js';
 import {
   MAX_POINTS,
@@ -131,6 +133,10 @@ export interface SystemStatusDependencies {
   readonly announce: (tx: DatabaseConnection, alert: Alert) => Promise<void>;
   /** The rows of the chart; without it `series` answers empty rows. */
   readonly samples?: SampleStore;
+  /** The numbers beside the rows, who is told, and the build. */
+  readonly overview?: () => Promise<Overview>;
+  /** Which routes failed, for "Xem các lỗi". */
+  readonly errors?: ErrorCounter;
   readonly logger?: { warn(bindings: object, message: string): void };
   readonly now?: () => Date;
   readonly timeoutMs?: number;
@@ -278,6 +284,27 @@ export class SystemStatusService {
     return value;
   }
 
+  /** What stands beside the rows of the page; empty parts where nothing can say it. */
+  overview(): Promise<Overview> {
+    if (!this.deps.overview)
+      return Promise.resolve({
+        figures: {},
+        alerts: {
+          recipients: [],
+          lastAlertAt: null,
+          afterRuns: DOWN_RUNS_TO_ALERT,
+        },
+        server: { version: '', uptimeSeconds: 0, checkEveryMinutes: 10 },
+      });
+    return this.deps.overview();
+  }
+
+  /** The routes that answered a 5xx in the last 24 hours, the most failures first. */
+  async errorRoutes(): Promise<ErrorRoute[]> {
+    const now = this.now().getTime();
+    return (await this.deps.errors?.routes(now - 24 * 3_600_000, now)) ?? [];
+  }
+
   /** One run of the ten minute job. Answers what it announced. */
   async tick(): Promise<Alert[]> {
     const status = await this.runAll();
@@ -332,7 +359,14 @@ export class SystemStatusService {
           now,
         );
         const version = row ? Number(row.version) + 1 : 1;
-        const values = { ...state, detail, checkedAt: now, version };
+        // Every alert out keeps its time: the page tells when the last one went, also after the outage ended.
+        const values = {
+          ...state,
+          detail,
+          checkedAt: now,
+          version,
+          ...(event === 'down' ? { lastAlertedAt: now } : {}),
+        };
         if (row) {
           const updated = await tx.query
             .updateTable(STATE_TABLE)

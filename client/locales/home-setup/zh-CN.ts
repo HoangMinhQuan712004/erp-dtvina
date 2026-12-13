@@ -18,6 +18,7 @@ const homeSetup = {
     failed: '设置未完成。请检查网络后重试，已完成的部分会保留。',
   },
   guide: {
+    heroNote: '{{company}}已完成申报。还剩 {{count}} 步，先做哪一步都可以。',
     title: '初始设置',
     progress: '已完成 {{done}}/{{total}}',
     strip: '初始设置，已完成 {{done}}/{{total}}',
@@ -34,6 +35,22 @@ const homeSetup = {
     viewItems: '查看物料',
     viewWarehouses: '查看仓库',
     viewEntries: '查看记账凭证',
+  },
+  bank: {
+    added: '已添加的账户',
+    name: '账户名称',
+    bank: '银行',
+    number: '账号',
+    ledger: '会计科目',
+    none: '还没有账户。',
+    add: '添加银行账户',
+    chooseAt: '可立即选用于',
+    at: { receipt: '收款单', payment: '付款单', statement: '银行对账单' },
+  },
+  first: {
+    step: '第 {{step}} 步，共 {{total}} 步',
+    after: '完成这一步后还剩 {{count}} 步',
+    any: '先做哪一步都可以，也可以稍后再做。',
   },
   steps: {
     company: {

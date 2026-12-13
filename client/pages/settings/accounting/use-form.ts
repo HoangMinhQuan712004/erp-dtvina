@@ -6,7 +6,14 @@ import { useNavigate } from 'react-router';
 
 import { useSettingsData, useSettingsLeave } from '../hooks.js';
 import { errorDetails } from '../user-admin/model.js';
+import { refreshBrand } from '../../../lib/brand-theme.js';
 import { keyExists } from './row-text.js';
+
+const BRAND_FIELDS: ReadonlySet<string> = new Set([
+  'brandColor',
+  'companyLogo',
+  'companyName',
+]);
 import { useErrorWords } from './words.js';
 
 export type Value = string | number | boolean | null;
@@ -39,6 +46,8 @@ export interface AccountingFormOptions {
   readonly consequence?: (fields: readonly string[]) => string | undefined;
   /** Rows of the tab that another record holds (the company's rows on Thiết lập kế toán). */
   readonly also?: SecondRecord;
+  /** Where the toast's "Xem nhật ký" goes, when the tab has its own Nhật ký (the company); the accounting trail otherwise. */
+  readonly logPath?: string;
 }
 
 /**
@@ -238,7 +247,7 @@ export function useAccountingForm(
             type: 'button',
             className:
               'w-fit text-left text-primary underline-offset-4 hover:underline',
-            onClick: () => void navigate(LOG_PATH),
+            onClick: () => void navigate(options.logPath ?? LOG_PATH),
           },
           t('accounting.form.openLog'),
         ),
@@ -295,6 +304,8 @@ export function useAccountingForm(
           ),
         );
         request.reload();
+        // The accent colour, name and logo are the sign-in page's too (client/lib/brand-theme.ts).
+        if (fields.some((name) => BRAND_FIELDS.has(name))) void refreshBrand();
         announce(saved, fields);
       }
       setProblems(refused);

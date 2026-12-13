@@ -139,6 +139,12 @@ secrets:
 # MAILERS_SYSTEM_REPLY_TO=support@example.com
 # MAILERS_SYSTEM_ENABLED=true
 
+# Sign-in lock of one account (xac-thuc, server/config/login-lock.ts): after this many wrong passwords in a row the account
+# refuses sign-in for this many seconds. LOGIN_LOCK_ATTEMPTS and LOGIN_LOCK_SECONDS set the same.
+# loginLock:
+#   allowConsecutiveLoginAttempts: 5
+#   allowLoginAfterFail: 300
+
 auth:
   # Set app.publicOrigin before explicitly enabling automatic password recovery. System settings › Sign-in and
   # authentication checks all three conditions and shows where each effective auth value comes from.

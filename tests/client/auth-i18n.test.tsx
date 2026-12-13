@@ -19,7 +19,26 @@ const resetState = vi.hoisted(() => ({
   retry: vi.fn(),
 }));
 
+vi.mock('../../client/pages/home/index.js', () => ({ default: () => null }));
+
+// The login page's language picker reads the app's locale list, which only exists inside AppClientRoot; this test
+// renders the page alone, so it gets a fixed list (as tests/client/login-page.test.tsx does).
+vi.mock('@nocobase/app-plugin-i18n/client', () => ({
+  useAppLocale: () => ({
+    locale: 'en-US',
+    switching: false,
+    locales: [
+      { locale: 'en-US', label: 'English' },
+      { locale: 'vi-VN', label: 'Tiếng Việt' },
+    ],
+  }),
+}));
+vi.mock('../../client/layouts/components/use-locale-change.js', () => ({
+  useLocaleChange: () => vi.fn(),
+}));
+
 vi.mock('@nocobase/app-plugin-authentication/client', () => ({
+  useAuthentication: () => ({ client: { signIn: {} }, refresh: vi.fn() }),
   useSignUpAvailable: () => true,
   usePasswordResetCapability: () => ({
     data: { passwordResetAvailable: resetState.available },
@@ -30,7 +49,7 @@ vi.mock('@nocobase/app-plugin-authentication/client', () => ({
 }));
 
 vi.mock('@nocobase/app-plugin-authentication/client/actions', () => ({
-  usePasswordLogin: () => ({ isPending: false, submit: vi.fn() }),
+  useAuthenticationErrorResolver: () => () => ({ message: '' }),
   usePasswordRegistration: () => ({ isPending: false, submit: vi.fn() }),
   usePasswordReset: () => ({
     isPending: false,
@@ -43,6 +62,14 @@ vi.mock('@nocobase/app-plugin-authentication/client/actions', () => ({
     submit: vi.fn(),
   }),
 }));
+// jsdom has no `matchMedia`; the sign-in page's picture panel asks it (screen width, reduced motion).
+window.matchMedia ??= ((query: string) => ({
+  matches: query === '(min-width: 600px)',
+  media: query,
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+})) as unknown as typeof window.matchMedia;
+
 async function runtime() {
   const value = new I18nRuntime({
     applicationNamespace: 'app',
@@ -105,14 +132,14 @@ describe('authentication translations', () => {
     const value = await runtime();
     renderPage(value, <LoginPage />);
     await act(() => value.changeLanguage('zh-CN'));
-    expect(screen.getByRole('heading', { name: '欢迎回来' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: '登录' })).toBeVisible();
     expect(screen.getByLabelText('用户名或邮箱')).toBeVisible();
     expect(screen.getByRole('button', { name: '显示密码' })).toBeVisible();
     expect(screen.getByRole('link', { name: '注册' })).toBeVisible();
-    // Application change: the brand panel was removed, so it has no translated copy to show.
+    // Application change: the NocoBase brand panel was removed, so it has no translated copy to show.
     expect(screen.queryByText('AI 原生应用平台')).not.toBeInTheDocument();
     await act(() => value.changeLanguage('en-US'));
-    expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   });
   it('retranslates an existing password mismatch', async () => {
     const value = await runtime();

@@ -34,7 +34,11 @@ import {
 import { Button } from '#components/ui/button';
 import { useTableFilterUrlState } from '#hooks/use-table-url-state';
 
-import { useRolePermission, useSettingsLeave } from '../hooks.js';
+import {
+  useRolePermission,
+  useSettingsData,
+  useSettingsLeave,
+} from '../hooks.js';
 import {
   clearSubParams,
   HISTORY_PARAMS,
@@ -46,7 +50,8 @@ import {
 } from './data.js';
 import { GeneralHistory } from './log-tab.js';
 import { ModuleAccess, type PermissionLayout } from './matrix/index.js';
-import type { RoleSummary } from './model.js';
+import { useMatrixModel } from './matrix/use-model.js';
+import type { Catalog, RoleSummary } from './model.js';
 import { RoleListPane } from './role-nav.js';
 import { RoleView } from './roles-tab.js';
 
@@ -68,6 +73,8 @@ export interface PageControls {
   readonly onDirty: (dirty: boolean, busy: boolean) => void;
   readonly registerDiscard: (discard: (() => void) | undefined) => void;
 }
+
+const NO_CATALOG: Catalog = { types: [], highRiskActions: [] };
 
 /** What the role dialog (a child route) tells the page. */
 export interface PermissionsOutlet {
@@ -168,6 +175,14 @@ export default function PermissionsPage(): ReactElement {
   const catalog = useCatalog();
   const admin = useAdminItems();
   const reloadRoles = roles.reload;
+  // "Theo module": the left list of modules with how many roles hold each (read only while that view is open).
+  const moduleModel = useMatrixModel(
+    catalog.data?.data ?? NO_CATALOG,
+    admin.items,
+  );
+  const holders = useSettingsData<{
+    data: Record<string, { roles: string[]; people: number }>;
+  }>('erp/permissions/moduleAccess/holders', { active: view === 'byModule' });
   const outlet = useMemo<PermissionsOutlet>(
     () => ({ onRoleCreated: () => reloadRoles() }),
     [reloadRoles],
@@ -210,8 +225,7 @@ export default function PermissionsPage(): ReactElement {
     view === 'roles' &&
     selected !== undefined &&
     subOf(selected, params.get('sub')) === 'permissions';
-  const listHidden =
-    view === 'byModule' || (onPermissions && layout === 'grid');
+  const listHidden = onPermissions && layout === 'grid';
 
   const openCreate = (copy?: string) =>
     void navigate({
@@ -249,6 +263,15 @@ export default function PermissionsPage(): ReactElement {
         go({ tab: undefined, role: key, sub: undefined, ...clearSubParams() })
       }
       onCreate={canCreate ? () => openCreate() : undefined}
+      onRoles={() =>
+        go({
+          ...clearSubParams(),
+          tab: undefined,
+          sub: undefined,
+          module: undefined,
+          role: selected?.key,
+        })
+      }
       onByModule={() =>
         go({
           ...clearSubParams(),
@@ -256,6 +279,17 @@ export default function PermissionsPage(): ReactElement {
           tab: 'byModule',
           sub: undefined,
         })
+      }
+      modules={
+        catalog.data
+          ? {
+              sections: moduleModel.sections,
+              holders: holders.data?.data,
+              selected: params.get('module') ?? moduleModel.modules[0]?.key,
+              // Not `safeGo`: with changes pending the leave guard still asks.
+              onPick: (key) => go({ module: key }, true),
+            }
+          : undefined
       }
       onLog={
         canLog
@@ -338,6 +372,8 @@ export default function PermissionsPage(): ReactElement {
         onLayoutChange={onLayoutChange}
         onRolesChanged={reloadRoles}
         onCopy={canCreate ? () => openCreate(selected.key) : undefined}
+        onCreate={canCreate ? () => openCreate() : undefined}
+        roleCount={roles.data?.data.length}
         onDeleted={() => {
           go({ role: undefined, sub: undefined, ...clearSubParams() }, true);
           reloadRoles();

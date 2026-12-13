@@ -141,3 +141,52 @@ On the development build at x1 a tick takes about 70 ms; the test asserts it bel
   1440, 1024, 768 (touch) and 390, plus the performance test. In the grid it asserts that no column header is cut
   (`cutHeaders`). The Playwright file is `.test.ts` because of the config's
   `testMatch`. The performance test swaps the catalog and the role in the browser only and aborts every write.
+
+## Đợt 5 (cai-dat-5-man-v2, 04 Vai trò)
+
+- **"Sửa quyền" is in the page head** (`RoleView`, `actions`), not the toolbar: it writes `edit=1`, and `RolePermissions`
+  (`editFromHead`) turns edit mode on from that key at any time, then drops it. `onEditingChange` tells the head to hide
+  the button while editing. A matrix mounted alone (the tests) keeps the toolbar button.
+- **"Sửa nhanh" is one menu** in the SaveBar: "Sao chép từ vai trò khác" and "Bật hoặc tắt cả một cột".
+- **A 409 keeps the draft and offers "Tải bản mới rồi áp lại N mô-đun"** (`reapply`): the changed modules wait in the
+  module-level `REAPPLY` map (a minute at most), the tab remounts on the new revision and lays them over it. "Tải lại,
+  bỏ thay đổi" drops them as before. The server does not say who saved, so the text does not name anyone.
+- **M5 hint** ("Việc nên làm trước", `risk-hint.tsx`, `risk-suggestion.ts`): `GET /api/erp/settingsFigures/roleUsage`
+  (30 days). Only `delete` and `cancel` of document types are suggested, since only `record.delete` and
+  `record.cancel` of `doc.<type key>` are traced one to one; export and import leave other traces, so a missing row
+  proves nothing. No hint when nobody holds the role or the usage was truncated. "Bỏ quyền này" opens edit mode with
+  that action off (nothing saved until Lưu); "Giữ lại" is kept in `localStorage['erp2.roles.keepRisk:…']`.
+- **The role list** has the "Theo vai trò / Theo module" switch on top (`below`) and one foot link "Mọi thay đổi quyền ở
+  Nhật ký" (the general history view); the old foot rows are gone.
+
+## Đợt 6 (cai-dat-5-man-v2, 04 Vai trò: Tổng quan, Theo module, hộp thoại)
+
+- **Tổng quan, reading, is a table** (`role-table.tsx`, `role-table-rows.ts`): `DataTable` "Module / Mức / Được làm / Phạm vi", one
+  row per subsystem (`rowsOf`: level = the strongest module's, plain chips in the columns' order, risk chips apart in the
+  rose tone, the scopes held). A row (or its name) opens that subsystem's per-module card below the table (`Overview`, one
+  section), whose lines still open the module drawer. Editing keeps the cards (cells matter there). The old `RoleCan`
+  sentences block is gone. The "Chú giải" button now shows on Tổng quan too.
+- **"Sửa quyền" in the head** no longer writes `edit=1`: `RolePermissions` hands its `startEditing` to the head through
+  `registerEditStart` (a click is an event, so no set-state in an effect). `edit=1` still opens a mounted-fresh tab in edit
+  mode (a new role) and is dropped.
+- **Head line** "N người, Sửa <date> bởi <name>": `GET roles/:key` returns `lastEdit { at, byId, byName }`, the newest
+  `permission.roleCreate` or `permission.roleUpdate` row of the trail for the role (`PermissionAdminService.lastEdit`);
+  null when the trail has none.
+- **Role list ⚠**: `RoleSummary.riskyActions` (count) is a document type's own high-risk flags plus an administration
+  item's `delete`, `cancel`, `export`, `import` actions by name. It says "any", the matrix draws the exact figure.
+- **Theo module** has the left list of modules by subsystem with "N vai trò" (`ModuleRows` in `role-nav.tsx`), from
+  `GET /api/erp/permissions/moduleAccess/holders` (`moduleHolders`: role keys and people per module key, roles that skip
+  every check left out). The per-module table on the right and its picker are unchanged (the picker is the phone's way).
+- **Create-role dialog** "Bắt đầu từ…": blank or another role; the line under it (`role-start-summary.tsx`) counts the
+  chosen role's actions and the risky ones among them (`actionCounts`). The request sends `copyFrom`.
+- **Delete-role dialog**: `GET roles/:key/deleteImpact` (`deleteImpact`) says how many people receive the role and which of
+  them hold no other role. "Thành viên" (`MEMBER_ROLE = 'member'`, given to every account) and a role given to everyone do
+  not count as another role. Names are capped at 200; the dialog names 20.
+- **Module drawer** "Ai trong vai trò này dùng gần đây" (M5): for `delete` and `cancel` the role holds on a document
+  type, the uses in 30 days from `roleUsage`; "chưa dùng lần nào" only when the usage is complete (`moduleUse`), with
+  "Bỏ quyền này". The M5 data has no per-person count, so the text never names a person.
+- **A role with nothing** shows `StarterHint` ("Máy gợi ý", Tạo vai trò) while at most 3 roles exist; the empty block's
+  text no longer repeats "Sửa quyền".
+- Tests: `permission-matrix.test.tsx` and `permissions-page.test.tsx` open a row before a module; `role-table-rows`,
+  `role-start-summary`; `tests/server/permissions.test.ts` covers `lastEdit`, `riskyActions`, `deleteImpact` and `holders`
+  (200, 401, 403; 404 for an unknown role).

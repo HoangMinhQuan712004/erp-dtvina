@@ -1,6 +1,8 @@
 import type { LocaleResource } from '@nocobase/i18n';
 // Tình trạng hệ thống: the words of its page and of its notices are one file the client shares.
 import systemStatus from '../../client/locales/system-status/en-US.js';
+// Personal notices (API key about to expire, "Báo quản trị"): one file the client shares.
+import meNotices from '../../client/locales/me-notices/en-US.js';
 
 // The words of the accounting notices (letters, auto repeat) are one file the client shares, so the two never drift.
 import { notices as accountingAer } from '../../client/locales/accounting-aer/en-US.js';
@@ -230,9 +232,14 @@ const enUS = {
       channelBody: 'If you can read this, {{channel}} works.',
     },
     channels: { inbox: 'Inbox', push: 'Push', email: 'Email' },
+    pushReminder: {
+      title: 'Turn on push notices on the device you use',
+      body: 'Items that need your approval reach you even when the app is closed. Open this page to turn push on for the device you use.',
+    },
   },
   accounting: { notices: accountingNotices },
   systemStatus,
+  meNotices,
   accountingReports: {
     columns: {
       referenceNo: 'Reference no.',

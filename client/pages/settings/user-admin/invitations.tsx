@@ -10,7 +10,14 @@ import {
 } from '@nocobase/app-plugin-users/client/user-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { CircleAlert, CircleCheck, Link2, MailPlus, MailX } from 'lucide-react';
+import {
+  CircleAlert,
+  CircleCheck,
+  Link2,
+  MailPlus,
+  MailX,
+  Users,
+} from 'lucide-react';
 import { useCallback, useMemo, useState, type ReactElement } from 'react';
 import { Link, useResolvedPath, useSearchParams } from 'react-router';
 
@@ -25,6 +32,7 @@ import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RouteChildPage } from '#components/route-child-page';
 import { RowActions } from '#components/row-actions';
+import { SegmentedButtons } from '#components/segmented-buttons';
 import { StatusBadge } from '#components/status-badge';
 import { ConfirmDialog, TileLead } from '#components/overlay';
 import { Button } from '#components/ui/button';
@@ -45,7 +53,14 @@ import {
   type InvitationRow,
   type InvitationStatus,
 } from './invitations-model.js';
-import { USER_LIST_KEYS, formatDate, relativeTime } from './model.js';
+import {
+  USER_LIST_KEYS,
+  formatDate,
+  relativeTime,
+  type UsersSummary,
+} from './model.js';
+import { ExpiredInvitationsHint } from './expired-invitations-hint.js';
+import { UsersTabs } from './users-tabs.js';
 import { RoleChips } from './parts.js';
 
 /** The list's own URL keys, apart from the Users list's (`USER_LIST_KEYS`), which stay as they were. */
@@ -53,6 +68,19 @@ const FILTER_KEY = 'invitationFilter';
 /** Where the state presets of an older link were (the owner dropped presets on 2026-11-22). */
 const LEGACY_PRESET_KEY = 'invitationPreset';
 const SEARCH_KEY = 'invitationQ';
+/** The state buttons above the table (03-loi-moi): `open` is the default and leaves no key; the others write it. */
+const VIEW_KEY = 'invitationView';
+type InvitationView = 'open' | 'accepted' | 'revoked' | 'all';
+/** "Còn mở" is both states in which a link still has to be used: waiting and expired. */
+const VIEW_STATUSES: Readonly<
+  Record<InvitationView, readonly InvitationStatus[]>
+> = {
+  open: ['pending', 'expired'],
+  accepted: ['accepted'],
+  revoked: ['revoked'],
+  all: [],
+};
+const VIEWS: readonly InvitationView[] = ['open', 'accepted', 'revoked', 'all'];
 
 type Pending =
   | { readonly kind: 'resend' | 'link' | 'revoke'; readonly row: InvitationRow }
@@ -141,10 +169,8 @@ export default function InvitationsPage(): ReactElement {
     label: t('settings.users'),
     to: { pathname: owner, search: ownerSearch },
   };
-  usePageBreadcrumb([
-    listLevel,
-    { label: t('userAdmin.invitations.title'), to: { pathname: detail } },
-  ]);
+  // Lời mời is a tab of Người dùng (03-loi-moi), so the trail names the module once, as the list does.
+  usePageBreadcrumb([{ ...listLevel, to: { pathname: detail } }]);
   const selfId = useSelfId();
   const roles = useRoleCatalog();
   const roleTone = useRoleTone();
@@ -187,11 +213,41 @@ export default function InvitationsPage(): ReactElement {
   const statusValue = filter.conditions.find(
     (item) => item.field === 'status',
   )?.value;
-  const statuses = useMemo(
-    () =>
-      Array.isArray(statusValue) ? (statusValue as readonly string[]) : [],
-    [statusValue],
-  );
+  const requestedView = params.get(VIEW_KEY);
+  const view: InvitationView = VIEWS.includes(requestedView as InvitationView)
+    ? (requestedView as InvitationView)
+    : 'open';
+  // A state chosen in the Filter menu (or by an older link) wins over the buttons, which then show none selected.
+  const explicit = Array.isArray(statusValue)
+    ? (statusValue as readonly string[])
+    : [];
+  const statuses: readonly string[] = explicit.length
+    ? explicit
+    : VIEW_STATUSES[view];
+  const chooseView = (next: InvitationView) =>
+    setParams(
+      (old) => {
+        const result = new URLSearchParams(old);
+        result.delete(FILTER_KEY);
+        if (next === 'open') result.delete(VIEW_KEY);
+        else result.set(VIEW_KEY, next);
+        return result;
+      },
+      { replace: true },
+    );
+  const viewCounts = useMemo(() => {
+    const counts: Record<InvitationView, number> = {
+      open: 0,
+      accepted: 0,
+      revoked: 0,
+      all: all.length,
+    };
+    for (const row of all)
+      for (const key of VIEWS)
+        if (key !== 'all' && VIEW_STATUSES[key].includes(row.status))
+          counts[key] += 1;
+    return counts;
+  }, [all]);
   const query = params.get(SEARCH_KEY) ?? '';
   const setParam = (key: string, value: string | undefined) =>
     setParams(
@@ -213,7 +269,7 @@ export default function InvitationsPage(): ReactElement {
           row.invitedBy.name.toLowerCase().includes(needle)),
     );
   }, [all, statuses, query]);
-  const filtered = statuses.length > 0 || Boolean(query);
+  const filtered = explicit.length > 0 || view !== 'open' || Boolean(query);
   const listState = resolveListState(
     {
       data: request.data,
@@ -223,6 +279,29 @@ export default function InvitationsPage(): ReactElement {
     rows.length,
     filtered,
   );
+  const summary = useSettingsData<{ data: UsersSummary }>(
+    'erp/users/summary',
+    canInvite,
+  );
+  // The plugin asks the original inviter for `assign-role` again when the invitation carries roles.
+  const resendable = useMemo(
+    () =>
+      canInvite
+        ? all.filter(
+            (row) =>
+              row.status === 'expired' &&
+              (row.invitedBy.id !== selfId ||
+                canAssign ||
+                Object.keys(row.roleScopes).length === 0),
+          )
+        : [],
+    [all, canInvite, canAssign, selfId],
+  );
+  /** One send of the hint's "Gửi lại cả N": whether the email went out. */
+  const resendOne = async (row: InvitationRow): Promise<boolean> => {
+    const result = await client.resendInvitation(row.id, true);
+    return result.outcome === 'invited' && result.emailSent;
+  };
   const pendingEmails = useMemo(
     () =>
       new Set(
@@ -363,7 +442,10 @@ export default function InvitationsPage(): ReactElement {
         id: 'status',
         accessorFn: (row) => INVITATION_STATUSES.indexOf(row.status),
         header: t('userAdmin.invitations.columns.status'),
-        meta: { label: t('userAdmin.invitations.columns.status'), fitWidth: 120 },
+        meta: {
+          label: t('userAdmin.invitations.columns.status'),
+          fitWidth: 120,
+        },
         cell: ({ row }) => (
           <InvitationStatusBadge status={row.original.status} />
         ),
@@ -373,7 +455,10 @@ export default function InvitationsPage(): ReactElement {
         accessorFn: (row) =>
           invitationRoles(row, roles.scope?.key).map(roles.title).join(', '),
         header: t('userAdmin.invitations.columns.roles'),
-        meta: { label: t('userAdmin.invitations.columns.roles'), fitWidth: 190 },
+        meta: {
+          label: t('userAdmin.invitations.columns.roles'),
+          fitWidth: 190,
+        },
         cell: ({ row }) => {
           const keys = invitationRoles(row.original, roles.scope?.key);
           return keys.length ? (
@@ -496,10 +581,9 @@ export default function InvitationsPage(): ReactElement {
     <RouteChildPage>
       <PageContainer>
         <PageHeader
-          icon={MailPlus}
+          icon={Users}
           tone='blue'
-          title={t('userAdmin.invitations.title')}
-          description={t('userAdmin.invitations.description')}
+          title={t('settings.users')}
           primaryAction={
             canInvite
               ? {
@@ -509,6 +593,20 @@ export default function InvitationsPage(): ReactElement {
                 }
               : undefined
           }
+        />
+        <UsersTabs
+          active='invitations'
+          canInvite={canInvite}
+          usersPath={{ pathname: owner, search: ownerSearch }}
+          invitationsPath={{ pathname: detail }}
+          usersCount={summary.data?.data.total}
+          // The tab counts what "Còn mở" counts: links still to be used, waiting and expired.
+          invitationsCount={viewCounts.open}
+        />
+        <ExpiredInvitationsHint
+          rows={resendable}
+          resend={resendOne}
+          onDone={request.reload}
         />
         <DataTable<InvitationRow>
           tableId='settings.users.invitations'
@@ -530,6 +628,7 @@ export default function InvitationsPage(): ReactElement {
               (old) => {
                 const next = new URLSearchParams(old);
                 next.delete(FILTER_KEY);
+                next.delete(VIEW_KEY);
                 next.delete(SEARCH_KEY);
                 return next;
               },
@@ -537,18 +636,38 @@ export default function InvitationsPage(): ReactElement {
             )
           }
           search={
-            <div className='w-full sm:w-80'>
-              <DataTableSearch
-                value={query}
-                shortcut={false}
-                onSearch={(value) =>
-                  setParam(SEARCH_KEY, value.trim() || undefined)
-                }
-                label={t('userAdmin.invitations.search')}
-                placeholder={t('userAdmin.invitations.search')}
-              />
-            </div>
+            <DataTableSearch
+              value={query}
+              shortcut={false}
+              onSearch={(value) =>
+                setParam(SEARCH_KEY, value.trim() || undefined)
+              }
+              label={t('userAdmin.invitations.search')}
+              placeholder={t('userAdmin.invitations.search')}
+            />
           }
+          // The state chips are the host's toolbar control: they follow the one "Lọc" on the toolbar's own wrapping row.
+          // (They once sat inside `search`, whose slot is 15rem wide: the words broke per letter and a second "Lọc" overlapped.)
+          toolbar={() => (
+            <SegmentedButtons<InvitationView | 'custom'>
+              ariaLabel={t('userAdmin.invitations.views.label')}
+              value={explicit.length ? 'custom' : view}
+              onChange={(next) => {
+                if (next !== 'custom') chooseView(next);
+              }}
+              options={VIEWS.map((key) => ({
+                value: key,
+                label: (
+                  <span className='inline-flex items-baseline gap-1.5 whitespace-nowrap'>
+                    {t(`userAdmin.invitations.views.${key}`)}
+                    <span className='font-normal text-muted-foreground tabular-nums'>
+                      {viewCounts[key]}
+                    </span>
+                  </span>
+                ),
+              }))}
+            />
+          )}
           emptyState={
             <EmptyState
               icon={MailPlus}
@@ -576,6 +695,7 @@ export default function InvitationsPage(): ReactElement {
                   (old) => {
                     const next = new URLSearchParams(old);
                     next.delete(FILTER_KEY);
+                    next.delete(VIEW_KEY);
                     next.delete(SEARCH_KEY);
                     return next;
                   },

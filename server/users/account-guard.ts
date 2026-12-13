@@ -13,6 +13,7 @@ import {
   type UserAdminAction,
   type UserGuardReason,
 } from './admin.js';
+import { transferApprovalsOnLock } from './lock.js';
 
 type Middleware = (context: Context, next: Next) => Promise<Response | void>;
 
@@ -132,7 +133,16 @@ export const accountGuardMiddleware = defineHttpMiddleware<Application>({
           guardError(reason, `Refused: ${reason}.`),
           context,
         );
-      return next();
+      await next();
+      // The plugin's own disable also moves the approvals waiting for the account (the same move as the lock dialog's),
+      // so no way of locking an account leaves its tasks stranded (brief "Đã chốt sau đợt 1"). Idempotent: a task that
+      // already moved is not pending any more.
+      if (route.action === 'disable' && context.res.status < 300)
+        await transferApprovalsOnLock(
+          app,
+          { id: userId, name: userId },
+          actor.id,
+        ).catch(() => undefined);
     });
   },
 });

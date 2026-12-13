@@ -113,6 +113,8 @@ export const company = {
     website: 'Trang web in trên bản in.',
     companyLogo:
       'In ở đầu báo cáo khi đầu thư của báo cáo không có ảnh. Ảnh PNG, JPEG hoặc GIF, tối đa 300 KB.',
+    brandColor:
+      'Màu nhấn của cả ứng dụng (nút, viền chọn, nhãn) cho công ty này. Máy tự tính các sắc độ và kiểm độ tương phản.',
     defaultLetterHead: 'Hoá đơn mới lấy đầu thư này.',
     defaultLetterHeadReport: 'Báo cáo in ra mang đầu thư này.',
     defaultReceivableAccount: 'Hoá đơn bán ghi nợ khách vào tài khoản này.',
@@ -185,6 +187,18 @@ export const company = {
   logoChange: 'Đổi ảnh',
   logoPick: 'Chọn ảnh',
   logoRemove: 'Bỏ biểu trưng',
+  brandSuggest: 'Gợi ý từ biểu trưng',
+  brandNone:
+    'Biểu trưng không có màu nổi bật. Nhập mã màu, hoặc để trống để dùng màu mặc định.',
+  brandCode: 'Mã màu',
+  brandInvalid: 'Mã màu gồm dấu # và 6 ký tự, ví dụ #6d28d9.',
+  brandAdjusted:
+    'Màu này quá nhạt nên đã được làm đậm thành {{to}} để chữ trắng trên nút vẫn đọc được (độ tương phản {{ratio}} trên 1, chuẩn tối thiểu 4,5).',
+  brandButton: 'Nút chính',
+  brandChip: 'Nhãn',
+  brandReset: 'Dùng màu mặc định',
+  brandUnset: 'Chưa đặt: dùng màu mặc định của Superb.',
+  brandPreview: 'Xem trước',
   frequency: { daily: 'Hằng ngày', weekly: 'Hằng tuần', monthly: 'Hằng tháng' },
   financeBookNoun: 'sổ tài chính',
   unit: 'VND',
@@ -467,6 +481,7 @@ export const search = {
     email: 'thư điện tử, liên hệ',
     website: 'trang web, liên hệ',
     companyLogo: 'biểu trưng, ảnh, biểu tượng',
+    brandColor: 'màu thương hiệu, màu chủ đạo, giao diện',
     fetchPaymentScheduleInPaymentRequest:
       'yêu cầu thanh toán, lịch thanh toán, đợt thanh toán, điều khoản',
     createPrInDraftStatus: 'yêu cầu thanh toán, nháp, lưu',

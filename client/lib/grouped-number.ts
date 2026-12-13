@@ -80,7 +80,11 @@ export function parseShorthand(
 export const isShorthand = (text: string): boolean => /[^\d.,\s-]/u.test(text);
 
 /** "500 triệu", "1,5 tỷ": a round amount the way it is said aloud; any other number grouped in full. */
-export function amountWords(value: number, locale: string, t: (key: string, options?: Record<string, unknown>) => string): string {
+export function amountWords(
+  value: number,
+  locale: string,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string {
   const short = (n: number): string | null =>
     Math.abs(Math.round(n * 100) - n * 100) < 1e-6
       ? n.toLocaleString(locale, { maximumFractionDigits: 2 })
@@ -95,4 +99,3 @@ export function amountWords(value: number, locale: string, t: (key: string, opti
   }
   return value.toLocaleString(locale);
 }
-

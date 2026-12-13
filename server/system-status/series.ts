@@ -30,6 +30,10 @@ export const SERIES = {
   errors: 'sum',
   jobsFailed: 'sum',
   emailFailed: 'sum',
+  /** 1 while the storage probe of the slot passed, 0 when it failed; the mean of an hour is the share of passes. */
+  storageOk: 'mean',
+  /** 1 while at least one AI runner was heard from in the last ten minutes, else 0. */
+  aiOk: 'mean',
   /** One row per night: its size in megabytes, or -1 for a run that failed. Never merged. */
   backup: 'keep',
 } as const satisfies Record<string, Merge>;
@@ -110,6 +114,10 @@ export function pointLevel(series: SeriesKey, value: number): Level {
       return value > 0 ? 'warn' : 'ok';
     case 'backup':
       return value < 0 ? 'down' : 'ok';
+    case 'storageOk':
+      return value >= 0.999 ? 'ok' : value >= 0.5 ? 'warn' : 'down';
+    case 'aiOk':
+      return value >= 0.999 ? 'ok' : 'warn';
     default:
       return 'ok';
   }

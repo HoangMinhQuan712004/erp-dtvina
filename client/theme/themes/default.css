@@ -266,19 +266,23 @@
   --permission-risk: var(--tone-orange);
   --permission-full: var(--tone-violet);
   --primary-foreground: #ffffff;
+  --primary-hover: color-mix(in oklab, var(--primary) 88%, black);
+  --primary-soft: color-mix(in oklab, var(--primary) 10%, var(--background));
+  /* The tile every customer logo sits on: white in both schemes, so a dark or many-coloured logo reads (owner, 12-13). */
+  --logo-surface: #ffffff;
   --secondary: #f1f5f9;
   --secondary-foreground: #334155;
-  --muted: #f1f5f9;
-  --muted-foreground: #5b6b82;
+  --muted: #f5f5f5;
+  --muted-foreground: #666666;
   --accent: #eff6ff;
   --accent-foreground: #1d4ed8;
   --hover: color-mix(in srgb, var(--muted) 70%, var(--card));
   --destructive: oklch(0.577 0.245 27.325);
   --destructive-solid: oklch(0.577 0.245 27.325);
   --destructive-solid-foreground: #fff;
-  --border: #e2e8f0;
-  --input: #cbd5e1;
-  --ring: #1d4ed8;
+  --border: #e5e5e5;
+  --input: #d4d4d4;
+  --ring: var(--primary);
   /* Chart series follow the identity tones (visual-language.md): blue, amber, teal, rose, violet. */
   --chart-1: var(--tone-blue);
   --chart-2: var(--tone-amber);
@@ -288,7 +292,7 @@
   /* Two-tier shell (docs/design/sidebar.md): the rail and the module sidebar sit on parchment, a step off the white
      working canvas (DESIGN.md: white is the dominant canvas, parchment the alternating region); the selected entry is
      a white cell and the hover a faint ink tint, so blue stays for focus and actions. */
-  --sidebar: #f1f5f9;
+  --sidebar: #f5f5f5;
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--card);
   --sidebar-primary-foreground: var(--foreground);
@@ -493,6 +497,10 @@
   --permission-risk: var(--tone-orange);
   --permission-full: var(--tone-violet);
   --primary-foreground: #0b1120;
+  --primary-hover: color-mix(in oklab, var(--primary) 88%, white);
+  --primary-soft: color-mix(in oklab, var(--primary) 20%, var(--background));
+  /* The tile every customer logo sits on: white in both schemes, so a dark or many-coloured logo reads (owner, 12-13). */
+  --logo-surface: #ffffff;
   --secondary: #1e293b;
   --secondary-foreground: #f1f5f9;
   --muted: #1e293b;
@@ -505,7 +513,7 @@
   --destructive-solid-foreground: #fff;
   --border: #263247;
   --input: #334155;
-  --ring: #60a5fa;
+  --ring: var(--primary);
   /* Chart series follow the identity tones (visual-language.md): blue, amber, teal, rose, violet. */
   --chart-1: var(--tone-blue);
   --chart-2: var(--tone-amber);

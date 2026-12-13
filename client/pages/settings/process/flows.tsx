@@ -3,7 +3,7 @@ import { Navigate, Outlet, useLocation, useSearchParams } from 'react-router';
 
 /**
  * The address of the flow editor (`flows/new`, `flows/:flowId`). The list that used to live here is the "Ai duyệt" block
- * of a type's page (`flows-panel.tsx`), so the bare address goes there (docs/design/lam-lai-chung-tu.md, mục 2.1); the
+ * of a type's page (the design drawer), so the bare address goes there (docs/design/lam-lai-chung-tu.md, mục 2.1); the
  * route and its editors keep their names and their permission.
  */
 export default function ProcessFlowsPage(): ReactElement {

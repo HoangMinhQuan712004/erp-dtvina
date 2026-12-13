@@ -12,6 +12,7 @@ import {
   relativeTime,
   formatDate,
   STATE_TONE,
+  withoutDefaultRole,
   type Position,
 } from './model.js';
 
@@ -151,15 +152,22 @@ export function RoleChips({
   tone: toneOfRole = toneOf,
   max = 2,
   className,
+  keepDefault = false,
+  wrap = false,
 }: {
   readonly keys: readonly string[];
+  /** Keep the role everybody has (`member`); only the Quyền tab does. */
+  readonly keepDefault?: boolean;
   readonly title: (key: string) => string;
   readonly tone?: (key: string) => IdentityTone;
   readonly max?: number;
+  /** A long role name wraps inside its chip: a chip in a table cell is never cut with "…" (rule 22). */
+  readonly wrap?: boolean;
   readonly className?: string;
 }): ReactElement {
   const { t } = useTranslation();
-  if (!keys.length)
+  const shown = keepDefault ? keys : withoutDefaultRole(keys);
+  if (!shown.length)
     return (
       <span className='text-muted-foreground'>{t('userAdmin.noRoles')}</span>
     );
@@ -167,8 +175,9 @@ export function RoleChips({
     <ToneChipList
       label={t('userAdmin.columns.roles')}
       max={max}
+      wrap={wrap}
       className={className}
-      items={keys.map((key) => ({
+      items={shown.map((key) => ({
         key,
         label: title(key),
         tone: toneOfRole(key),

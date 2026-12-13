@@ -53,7 +53,12 @@ export const COMPANY_GROUPS: readonly FieldGroup[] = [
     id: 'print',
     tone: 'rose',
     icon: Printer,
-    rows: ['companyLogo', 'defaultLetterHead', 'defaultLetterHeadReport'],
+    rows: [
+      'companyLogo',
+      'brandColor',
+      'defaultLetterHead',
+      'defaultLetterHeadReport',
+    ],
   },
 ];
 

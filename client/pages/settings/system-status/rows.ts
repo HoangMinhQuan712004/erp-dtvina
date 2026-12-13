@@ -2,11 +2,13 @@ import {
   Cpu,
   Database,
   DatabaseBackup,
+  FolderOpen,
   HardDrive,
   ListChecks,
   Mail,
   MemoryStick,
   ServerCrash,
+  Sparkles,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -36,9 +38,12 @@ export type RowKey =
   | 'errors'
   | 'jobs'
   | 'backup'
-  | 'email';
+  | 'email'
+  | 'storage'
+  | 'ai';
 export type GroupKey = 'server' | 'app';
-export type RowKind = 'line' | 'bars' | 'nightly';
+/** `strip` rows (storage, the assistant) have only the hourly strip: pass or not, no number to draw. */
+export type RowKind = 'line' | 'bars' | 'nightly' | 'strip';
 
 export interface RowSpec {
   readonly key: RowKey;
@@ -144,14 +149,29 @@ export const GROUPS: readonly GroupSpec[] = [
         series: 'emailFailed',
         kind: 'bars',
       },
+      {
+        key: 'storage',
+        icon: FolderOpen,
+        tone: 'amber',
+        check: 'storage',
+        series: 'storageOk',
+        kind: 'strip',
+      },
+      {
+        key: 'ai',
+        icon: Sparkles,
+        tone: 'violet',
+        check: 'ai',
+        series: 'aiOk',
+        kind: 'strip',
+      },
     ],
   },
 ];
 
 export const ROWS: readonly RowSpec[] = GROUPS.flatMap((group) => group.rows);
 
-export type Unit =
-  'percent' | 'size' | 'errors' | 'jobs' | 'mails';
+export type Unit = 'percent' | 'size' | 'errors' | 'jobs' | 'mails';
 
 /** A number and what it counts, formatted by `formatReading`. */
 export interface Reading {
@@ -172,7 +192,23 @@ const UNIT_OF: Readonly<Record<RowKey, Unit>> = {
   jobs: 'jobs',
   backup: 'size',
   email: 'mails',
+  storage: 'mails',
+  ai: 'mails',
 };
+
+/** The order of the rows of the page when none is broken (a broken one goes first): the problems of the app, then the machine. */
+export const PAGE_ORDER: readonly RowKey[] = [
+  'errors',
+  'backup',
+  'ai',
+  'disk',
+  'ram',
+  'cpu',
+  'database',
+  'jobs',
+  'email',
+  'storage',
+];
 
 const total = (points: readonly SystemPoint[]): number =>
   points.reduce((sum, [, value]) => sum + value, 0);
@@ -208,6 +244,7 @@ export function summaryOf(
   data: SystemSeries | undefined,
 ): { main: Reading } | undefined {
   const unit = UNIT_OF[row.key];
+  if (row.kind === 'strip') return undefined;
   const points = data?.series[row.series] ?? [];
   const param = (name: string): number | undefined => {
     const value = check?.params?.[name];
@@ -315,7 +352,7 @@ export function axisTicks(from: number, to: number): Tick[] {
     const first = new Date(from);
     first.setMinutes(0, 0, 0);
     first.setHours(Math.ceil((first.getHours() + 1) / every) * every);
-    for (let at = first.getTime(); at < to; ) {
+    for (let at = first.getTime(); at < to;) {
       ticks.push({ at, kind: 'hour' });
       const next = new Date(at);
       next.setHours(next.getHours() + every);

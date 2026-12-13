@@ -225,9 +225,9 @@ describe('reading the facts', () => {
       level: 'warn',
       params: { count: 1 },
     });
-    expect(
-      await jobs({ workers: 1, failedAt: ago(30 * HOURS) }),
-    ).toMatchObject({ level: 'ok' });
+    expect(await jobs({ workers: 1, failedAt: ago(30 * HOURS) })).toMatchObject(
+      { level: 'ok' },
+    );
     expect(await jobs({ workers: 0 })).toMatchObject({ code: 'noWorker' });
     expect(await jobs('down')).toEqual({ level: 'down', code: 'unreachable' });
   });
@@ -419,7 +419,10 @@ test('a fault is written to the administrators on the second run, once, and so i
   const service = app.container.resolve(systemStatusServiceToken);
   const outbox = app.container.resolve(noticeOutboxToken);
   const backup = async (ok: boolean) => {
-    await connection.query.deleteFrom('systemBackupRuns').allowAllRows().execute();
+    await connection.query
+      .deleteFrom('systemBackupRuns')
+      .allowAllRows()
+      .execute();
     await connection.query
       .insertInto('systemBackupRuns')
       .values({
@@ -494,7 +497,11 @@ test('two processes running the job at once tell a fault once', async ({
       announce: async (_tx, alert) => void told.push(alert),
     });
   const [first, second] = [one(), one()];
-  await database.connection().query.deleteFrom('systemStatusChecks').allowAllRows().execute();
+  await database
+    .connection()
+    .query.deleteFrom('systemStatusChecks')
+    .allowAllRows()
+    .execute();
   for (let round = 0; round < 3; round++) {
     await Promise.all([first.tick(), second.tick()]);
     now += 10 * 60_000;

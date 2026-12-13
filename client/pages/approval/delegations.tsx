@@ -1,9 +1,11 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ArrowRight, CalendarRange, UserRoundCheck } from 'lucide-react';
-import { useId, useState, type ReactElement } from 'react';
+import { useId, useMemo, useState, type ReactElement } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
 
 import { refusalOf } from '#components/approval/model';
+import { DataTable, DataTableColumnHeader } from '#components/data-table';
 import { EmptyState } from '#components/empty-state';
 import {
   DrawerActions,
@@ -16,6 +18,7 @@ import {
   TileLead,
 } from '#components/overlay';
 import { PersonAvatar } from '#components/person-avatar';
+import { RowActions } from '#components/row-actions';
 import { SegmentedButtons } from '#components/segmented-buttons';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
@@ -72,6 +75,7 @@ export function DelegationList({
   typeTitle,
   onChanged,
   emptyAction,
+  asTable = false,
 }: {
   /** The list to read, such as `approvals/delegations?includeEnded=true`. */
   readonly path: string;
@@ -82,6 +86,11 @@ export function DelegationList({
   readonly typeTitle?: (type: string) => string;
   readonly onChanged?: () => void;
   readonly emptyAction?: ReactElement;
+  /**
+   * Draw the list as the application's `DataTable` (the administrator's list in Quy trình duyệt, which can be long and
+   * is sorted and set by column) instead of cards (the person's own few, in the Inbox).
+   */
+  readonly asTable?: boolean;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
@@ -93,6 +102,203 @@ export function DelegationList({
   // Ending one is a write under an operation key: a retry of the same click ends it once. One controller per
   // delegation, so a lost answer on one never holds back ending another.
   const submissions = useSubmissions();
+  async function end(id: string): Promise<void> {
+    setBusy(id);
+    try {
+      const path = cancelPath(id);
+      const ended = await submissions.run(id, '', { path }, (key, signal) =>
+        api
+          .request({
+            path,
+            method: 'POST',
+            headers: { 'Idempotency-Key': key },
+            signal,
+          })
+          .then(() => true),
+      );
+      if (!ended) return;
+      toaster.show({
+        type: 'success',
+        title: t('approval.delegation.cancelled'),
+      });
+      list.reload();
+      onChanged?.();
+    } catch (error) {
+      toaster.show({
+        type: 'error',
+        title: t(
+          isPendingSubmission(error)
+            ? PENDING_SUBMISSION_MESSAGE
+            : (refusalOf(error).key ?? 'approval.delegation.failed'),
+        ),
+      });
+    } finally {
+      setBusy(null);
+    }
+  }
+  const items = list.data?.data ?? [];
+  const when = (value: string) =>
+    new Date(value).toLocaleString(i18n.language, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+  const columns = useMemo<ColumnDef<Delegation>[]>(
+    () => [
+      ...(showFrom
+        ? [
+            {
+              id: 'from',
+              accessorFn: (item) => item.fromName ?? '',
+              header: ({ column }) => (
+                <DataTableColumnHeader
+                  column={column}
+                  title={t('approval.delegation.from')}
+                />
+              ),
+              meta: {
+                label: t('approval.delegation.from'),
+                wrap: true,
+                minWidth: 160,
+              },
+              enableHiding: false,
+              cell: ({ row }) => (
+                <span className='flex min-w-0 items-center gap-2 whitespace-normal'>
+                  <PersonAvatar
+                    id={row.original.fromUserId}
+                    name={row.original.fromName}
+                    size={24}
+                    decorative
+                  />
+                  <span className='font-medium wrap-anywhere'>
+                    {row.original.fromName ?? t('approval.progress.someone')}
+                  </span>
+                </span>
+              ),
+            } satisfies ColumnDef<Delegation>,
+          ]
+        : []),
+      {
+        id: 'to',
+        accessorFn: (item) => item.toName ?? '',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('approval.delegation.toPerson')}
+          />
+        ),
+        meta: {
+          label: t('approval.delegation.toPerson'),
+          wrap: true,
+          minWidth: 160,
+        },
+        enableHiding: showFrom,
+        cell: ({ row }) => (
+          <span className='flex min-w-0 items-center gap-2 whitespace-normal'>
+            <PersonAvatar
+              id={row.original.toUserId}
+              name={row.original.toName}
+              size={24}
+              decorative
+            />
+            <span className='font-medium wrap-anywhere'>
+              {row.original.toName ?? t('approval.progress.someone')}
+            </span>
+          </span>
+        ),
+      },
+      {
+        id: 'period',
+        accessorFn: (item) => item.startsAt,
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('approval.delegation.sectionPeriod')}
+          />
+        ),
+        meta: {
+          label: t('approval.delegation.sectionPeriod'),
+          wrap: true,
+          minWidth: 200,
+        },
+        cell: ({ row }) => (
+          <span className='whitespace-normal'>
+            {t('approval.delegation.period', {
+              from: when(row.original.startsAt),
+              to: when(row.original.endsAt),
+            })}
+          </span>
+        ),
+      },
+      {
+        id: 'scope',
+        accessorFn: (item) => (item.types ?? []).join(', '),
+        header: t('approval.delegation.sectionScope'),
+        meta: {
+          label: t('approval.delegation.sectionScope'),
+          wrap: true,
+          minWidth: 180,
+          fitWidth: 240,
+        },
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className='text-muted-foreground whitespace-normal wrap-anywhere'>
+            {row.original.types?.length
+              ? t('approval.delegation.onlyTypes', {
+                  types: row.original.types
+                    .map((type) => typeTitle?.(type) ?? type)
+                    .join(', '),
+                })
+              : t('approval.delegation.allTypes')}
+            {row.original.moveExisting
+              ? ` ${t('approval.delegation.movesExisting')}`
+              : ''}
+          </span>
+        ),
+      },
+      {
+        id: 'state',
+        accessorFn: (item) => item.state,
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('approval.delegation.stateColumn')}
+          />
+        ),
+        meta: { label: t('approval.delegation.stateColumn'), fitWidth: 120 },
+        cell: ({ row }) => (
+          <StatusBadge tone={STATE_TONE[row.original.state]} size='sm'>
+            {t(`approval.delegation.state.${row.original.state}`)}
+          </StatusBadge>
+        ),
+      },
+      {
+        id: 'actions',
+        header: '',
+        enableHiding: false,
+        enableSorting: false,
+        meta: { label: '' },
+        cell: ({ row }) => (
+          <RowActions
+            label={t('approval.delegation.rowActions', {
+              name: row.original.toName ?? t('approval.progress.someone'),
+            })}
+            actions={[
+              (row.original.state === 'scheduled' ||
+                row.original.state === 'active') && {
+                key: 'cancel',
+                label: t('approval.delegation.cancel'),
+                destructive: true,
+                disabled: busy !== null,
+                onClick: () => void end(row.original.id),
+              },
+            ]}
+          />
+        ),
+      },
+    ],
+    // eslint-disable-next-line @eslint-react/exhaustive-deps, react-hooks/exhaustive-deps -- `end` and `when` only close over state that already re-renders the list.
+    [t, i18n.language, showFrom, typeTitle, busy],
+  );
   if (list.error && !list.data)
     return (
       <p role='alert' className='text-sm text-destructive'>
@@ -106,7 +312,6 @@ export function DelegationList({
         <Skeleton className='h-20 w-full' />
       </div>
     );
-  const items = list.data.data;
   if (!items.length)
     return (
       <EmptyState
@@ -117,11 +322,37 @@ export function DelegationList({
         action={emptyAction}
       />
     );
-  const when = (value: string) =>
-    new Date(value).toLocaleString(i18n.language, {
-      dateStyle: 'medium',
-      timeStyle: 'short',
-    });
+  if (asTable)
+    return (
+      <DataTable<Delegation>
+        tableId='settings.process.delegations'
+        columns={columns}
+        data={items}
+        getRowId={(item) => item.id}
+        pagination={false}
+        renderCard={(row) => (
+          <div className='bg-card flex min-h-11 flex-col gap-1 rounded-lg border px-3 py-2 text-[13px]'>
+            <span className='flex flex-wrap items-center justify-between gap-2'>
+              <span className='font-medium wrap-anywhere'>
+                {row.original.fromName
+                  ? `${row.original.fromName} ${t('approval.delegation.to')} `
+                  : ''}
+                {row.original.toName ?? t('approval.progress.someone')}
+              </span>
+              <StatusBadge tone={STATE_TONE[row.original.state]} size='sm'>
+                {t(`approval.delegation.state.${row.original.state}`)}
+              </StatusBadge>
+            </span>
+            <span className='text-muted-foreground'>
+              {t('approval.delegation.period', {
+                from: when(row.original.startsAt),
+                to: when(row.original.endsAt),
+              })}
+            </span>
+          </div>
+        )}
+      />
+    );
   return (
     <ul className='grid gap-2'>
       {items.map((item) => (
@@ -192,47 +423,7 @@ export function DelegationList({
               variant='outline'
               className='pointer-coarse:min-h-11'
               disabled={busy !== null}
-              onClick={() =>
-                void (async () => {
-                  setBusy(item.id);
-                  try {
-                    const path = cancelPath(item.id);
-                    const ended = await submissions.run(
-                      item.id,
-                      '',
-                      { path },
-                      (key, signal) =>
-                        api
-                          .request({
-                            path,
-                            method: 'POST',
-                            headers: { 'Idempotency-Key': key },
-                            signal,
-                          })
-                          .then(() => true),
-                    );
-                    if (!ended) return;
-                    toaster.show({
-                      type: 'success',
-                      title: t('approval.delegation.cancelled'),
-                    });
-                    list.reload();
-                    onChanged?.();
-                  } catch (error) {
-                    toaster.show({
-                      type: 'error',
-                      title: t(
-                        isPendingSubmission(error)
-                          ? PENDING_SUBMISSION_MESSAGE
-                          : (refusalOf(error).key ??
-                              'approval.delegation.failed'),
-                      ),
-                    });
-                  } finally {
-                    setBusy(null);
-                  }
-                })()
-              }
+              onClick={() => void end(item.id)}
             >
               {t('approval.delegation.cancel')}
             </Button>

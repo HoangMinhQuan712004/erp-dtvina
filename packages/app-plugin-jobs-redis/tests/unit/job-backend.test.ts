@@ -19,6 +19,7 @@ import {
   type RedisJobWorker,
   type RedisProcessingJob,
 } from '../../server/job/backend.js';
+import { setJobRequester } from '../../server/job/requester.js';
 
 const config: ResolvedRedisJobsConfig = {
   adapter: 'redis',
@@ -161,6 +162,28 @@ describe('Redis job backend', () => {
         removeOnFail: { age: 604_800 },
       },
     );
+    await backend.close();
+  });
+
+  it('stores who asked for the job when a requester is known, and nothing when nobody did or the resolver fails', async () => {
+    const { backend, queue } = harness();
+    await backend.open();
+    try {
+      setJobRequester(() => 'user-7');
+      await backend.enqueue({ jobName: 'report', payload: null });
+      setJobRequester(() => undefined);
+      await backend.enqueue({ jobName: 'report', payload: null });
+      setJobRequester(() => {
+        throw new Error('no request');
+      });
+      await backend.enqueue({ jobName: 'report', payload: null });
+    } finally {
+      setJobRequester(undefined);
+    }
+    const stored = queue.add.mock.calls.map((call) => call[1]);
+    expect(stored[0]?.requestedBy).toBe('user-7');
+    expect(stored[1]).not.toHaveProperty('requestedBy');
+    expect(stored[2]).not.toHaveProperty('requestedBy');
     await backend.close();
   });
 

@@ -142,7 +142,11 @@ const MEMBERS = [
   member('m2', 'Minh'),
 ];
 
-async function render(data: UnitOverviewData) {
+async function render(
+  data: UnitOverviewData,
+  stuck?: { answer: unknown; branch: string[] },
+) {
+  const onEdit = vi.fn();
   const onGo = vi.fn<(go: OverviewGo) => void>();
   const onSelect = vi.fn();
   const onPerson = vi.fn();
@@ -154,6 +158,8 @@ async function render(data: UnitOverviewData) {
       onGo={onGo}
       onSelect={onSelect}
       onPerson={onPerson}
+      branch={stuck ? new Set(stuck.branch) : undefined}
+      onEdit={stuck ? onEdit : undefined}
     />,
     {
       namespace,
@@ -167,6 +173,10 @@ async function render(data: UnitOverviewData) {
             data: MEMBERS,
             meta: { limit: 8, offset: 0, hasMore: false },
           };
+        if (call.path === 'erp/settingsFigures/stuck')
+          return stuck
+            ? { data: stuck.answer }
+            : new Response(null, { status: 404 });
         if (call.path === 'authorization/permissions')
           return { data: { unrestricted: false, permissions: [] } };
         return new Response(null, { status: 404 });
@@ -174,7 +184,7 @@ async function render(data: UnitOverviewData) {
     },
   );
   await screen.findByRole('region', { name: 'Needs attention' });
-  return { onGo, onSelect, onPerson, calls };
+  return { onGo, onSelect, onPerson, onEdit, calls };
 }
 
 const issueLines = () =>
@@ -182,7 +192,70 @@ const issueLines = () =>
     'listitem',
   );
 
+const stuckAnswer = {
+  documents: 5,
+  units: 2,
+  capped: false,
+  items: [
+    {
+      unitId: 'care',
+      title: 'Care team',
+      workItems: 0,
+      approvals: 3,
+      documents: 3,
+      reasons: ['noHead'],
+    },
+    {
+      unitId: 'retail',
+      title: 'Retail team',
+      workItems: 2,
+      approvals: 0,
+      documents: 2,
+      reasons: ['noReceiver'],
+    },
+    // Stuck documents of a unit outside the branch are not this branch's to fix.
+    {
+      unitId: 'elsewhere',
+      title: 'Elsewhere',
+      workItems: 0,
+      approvals: 9,
+      documents: 9,
+      reasons: ['noHead'],
+    },
+  ],
+};
+
 describe('UnitOverview', () => {
+  it('puts the unit with the most stuck documents of the branch first, with its cost and one button', async () => {
+    const user = userEvent.setup();
+    const { onEdit } = await render(overview(), {
+      answer: stuckAnswer,
+      branch: ['sales', 'care', 'retail'],
+    });
+    const hint = await screen.findByRole('region', { name: 'Do this first' });
+    expect(hint).toHaveTextContent('Care team has no head');
+    expect(hint).toHaveTextContent('3 documents of the unit are waiting');
+    expect(hint).toHaveTextContent('1 other item');
+    await user.click(
+      within(hint).getByRole('button', { name: 'Set unit head' }),
+    );
+    expect(onEdit).toHaveBeenCalledWith('care');
+    await user.click(within(hint).getByRole('button', { name: 'Later' }));
+    expect(
+      screen.queryByRole('region', { name: 'Do this first' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows no hint when nothing of the branch is stuck', async () => {
+    await render(overview(), {
+      answer: stuckAnswer,
+      branch: ['sales', 'other'],
+    });
+    expect(
+      screen.queryByRole('region', { name: 'Do this first' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('reads the branch and its first members, and shows its figures in one strip', async () => {
     const { calls } = await render(overview());
     const reads = calls.filter((call) => call.path.startsWith('org/'));

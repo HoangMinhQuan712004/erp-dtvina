@@ -5,14 +5,18 @@ import {
   CheckIcon,
   CloudIcon,
   DatabaseIcon,
+  ChartColumnIcon,
+  FileIcon,
   FilesIcon,
+  GaugeIcon,
   HardDriveIcon,
+  RefreshCwIcon,
   XIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
-import { CellStack, DataTable } from '#components/data-table';
+import { DataTable } from '#components/data-table';
 import { EmptyState } from '#components/empty-state';
 import { IconTile } from '#components/icon-tile';
 import type { Tone } from '#components/tone';
@@ -35,6 +39,7 @@ import {
   kindOf,
   STORAGE_PATH,
   stateOf,
+  totals,
   usagesOf,
   verdictOf,
   type CheckResult,
@@ -44,6 +49,8 @@ import {
   type Usage,
 } from './storage-model.js';
 import { StatusLine } from './status-line.js';
+import { Tile } from './tile.js';
+import { cn } from 'cn';
 
 const TONES: Readonly<
   Record<DiskState, 'success' | 'danger' | 'neutral' | 'info'>
@@ -82,6 +89,10 @@ export default function FileStoragePage(): ReactElement {
   const status = useListData<{ data: SystemStatus }>(SYSTEM_STATUS_PATH, {
     keepPreviousData: true,
   });
+  // What was added in the last seven days (`GET /api/technicalFigures/files`); without it the tiles keep only the totals.
+  const figures = useListData<{ data: FileFigures }>(FIGURES_PATH, {
+    keepPreviousData: true,
+  });
   const storage = read.data?.data;
   const selected = storage?.disks.find((d) => d.name === params.get('disk'));
   const select = (name: string | null) =>
@@ -101,12 +112,21 @@ export default function FileStoragePage(): ReactElement {
       {!storage && !read.error ? <Loading /> : null}
       {storage ? (
         <div className='flex flex-col gap-4'>
-          <StorageVerdict storage={storage} status={status.data?.data} />
-          <DisksTable
+          <StorageVerdict
             storage={storage}
             status={status.data?.data}
+            onChecked={read.reload}
+          />
+          <StorageTiles
+            storage={storage}
+            status={status.data?.data}
+            week={figures.data?.data}
+          />
+          <DisksTable
+            storage={storage}
             onSelect={(disk) => select(disk.name)}
           />
+          <UsagesTable storage={storage} />
           <DiskSheet
             disk={selected}
             storage={storage}
@@ -119,6 +139,27 @@ export default function FileStoragePage(): ReactElement {
   );
 }
 
+const FIGURES_PATH = '/technicalFigures/files';
+
+/** What `GET /api/technicalFigures/files` answers: the files each feature stored in the last `days` days. */
+interface FileFigures {
+  readonly days: number;
+  readonly since: string;
+  readonly usages: Readonly<
+    Record<string, { readonly files: number; readonly bytes: number } | null>
+  >;
+}
+
+function usageName(
+  t: (key: string, options?: Record<string, unknown>) => string,
+  usage: Usage,
+): string {
+  return t(usage.title.key, {
+    ns: usage.title.ns,
+    defaultValue: usage.title.defaultValue ?? usage.id,
+  });
+}
+
 function diskName(
   t: (key: string, options?: Record<string, unknown>) => string,
   disk: Disk,
@@ -129,20 +170,153 @@ function diskName(
 function StorageVerdict({
   storage,
   status,
+  onChecked,
 }: {
   readonly storage: FileStorage;
   readonly status: SystemStatus | undefined;
+  readonly onChecked: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const api = useApiClient();
+  const toaster = useToaster();
+  const [busy, setBusy] = useState(false);
   const main = storage.disks.find((d) => d.name === storage.defaultDisk);
   const verdict = verdictOf(storage, status?.checks);
+  const checkedAt = main?.lastCheck?.checkedAt;
+  // "Kiểm tra lại" runs the plugin's own check on the default place (the same call as the one in the place's sheet).
+  const check = async () => {
+    if (!main) return;
+    setBusy(true);
+    try {
+      await api.request({ path: checkPath(main.name), method: 'POST' });
+      onChecked();
+    } catch {
+      toaster.show({
+        type: 'error',
+        title: t('technical.storage.checkFailed'),
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
-    <StatusLine level={verdict.level}>
+    <StatusLine
+      level={verdict.level}
+      actions={
+        <>
+          {checkedAt ? (
+            <span className='self-center text-xs text-muted-foreground'>
+              {t('technical.storage.v3.checkedAt', {
+                time: clockText(checkedAt, i18n.language),
+              })}
+            </span>
+          ) : null}
+          {main && storage.canCheck ? (
+            <PendingButton
+              busy={busy}
+              variant='outline'
+              onClick={() => void check()}
+            >
+              <RefreshCwIcon aria-hidden />
+              {t('technical.storage.v3.checkAgain')}
+            </PendingButton>
+          ) : null}
+        </>
+      }
+    >
       {t(`technical.storage.verdict.${verdict.code}`, {
         ...verdict.params,
         where: main ? diskName(t, main).toLocaleLowerCase() : '',
       })}
     </StatusLine>
+  );
+}
+
+/** Totals over every feature that stores files, the week's growth, and (server disk only) the room left. */
+function StorageTiles({
+  storage,
+  status,
+  week,
+}: {
+  readonly storage: FileStorage;
+  readonly status: SystemStatus | undefined;
+  readonly week: FileFigures | undefined;
+}): ReactElement {
+  const { t, i18n } = useTranslation();
+  const sum = totals(storage.usages);
+  const added = week
+    ? Object.values(week.usages).reduce<{ files: number; bytes: number }>(
+        (all, one) => ({
+          files: all.files + (one?.files ?? 0),
+          bytes: all.bytes + (one?.bytes ?? 0),
+        }),
+        { files: 0, bytes: 0 },
+      )
+    : undefined;
+  const main = storage.disks.find((d) => d.name === storage.defaultDisk);
+  const free = status?.checks.find((c) => c.key === 'disk');
+  const freeGb = Number(free?.params?.gigabytes);
+  // The room left, at the pace of the last week: only said when the week added something to measure it by.
+  const months =
+    added && added.bytes > 0 && Number.isFinite(freeGb)
+      ? Math.max(
+          1,
+          Math.round((freeGb * 1024 ** 3) / ((added.bytes / week!.days) * 30)),
+        )
+      : undefined;
+  const showDisk =
+    main?.driver === 'fs' && free?.params && Number.isFinite(freeGb);
+  return (
+    <div
+      className={cn(
+        'grid grid-cols-1 gap-3 sm:grid-cols-2',
+        showDisk ? 'xl:grid-cols-3' : 'xl:grid-cols-2',
+      )}
+    >
+      <Tile
+        icon={FileIcon}
+        tone='blue'
+        label={t('technical.storage.v3.tiles.files')}
+        value={sum.files.toLocaleString(i18n.language)}
+        hint={
+          added
+            ? t('technical.storage.v3.tiles.filesWeek', {
+                count: added.files,
+                days: week!.days,
+              })
+            : undefined
+        }
+      />
+      <Tile
+        icon={HardDriveIcon}
+        tone='violet'
+        label={t('technical.storage.v3.tiles.size')}
+        value={bytesText(sum.bytes, i18n.language)}
+        hint={
+          added
+            ? t('technical.storage.v3.tiles.sizeWeek', {
+                size: bytesText(added.bytes, i18n.language),
+                days: week!.days,
+              })
+            : undefined
+        }
+      />
+      {showDisk ? (
+        <Tile
+          icon={GaugeIcon}
+          tone='green'
+          label={t('technical.storage.v3.tiles.free')}
+          value={`${freeGb.toLocaleString(i18n.language)} GB`}
+          hint={
+            months
+              ? t('technical.storage.v3.tiles.freeMonths', { count: months })
+              : t('technical.storage.v3.tiles.freePercent', {
+                  percent: free.params?.percent,
+                })
+          }
+        />
+      ) : null}
+    </div>
   );
 }
 
@@ -175,19 +349,12 @@ function LastCheck({ disk }: { readonly disk: Disk }): ReactElement {
 }
 
 /** The name of a place with its icon, and the free room of the server disk right under it (the only place it is true of). */
-function PlaceCell({
-  disk,
-  status,
-}: {
-  readonly disk: Disk;
-  readonly status: SystemStatus | undefined;
-}): ReactElement {
+function PlaceCell({ disk }: { readonly disk: Disk }): ReactElement {
   const { t } = useTranslation();
   const look = KIND_LOOK[kindOf(disk)];
-  const free = status?.checks.find((c) => c.key === 'disk');
   return (
     <span className='flex min-w-0 items-center gap-3'>
-      <IconTile icon={look.icon} tone={look.tone} size={32} />
+      <IconTile icon={look.icon} tone={look.tone} size={24} />
       <span className='min-w-0'>
         <span className='flex flex-wrap items-center gap-2 font-medium'>
           {diskName(t, disk)}
@@ -197,14 +364,6 @@ function PlaceCell({
             </StatusBadge>
           ) : null}
         </span>
-        {disk.driver === 'fs' && free?.params ? (
-          <span className='block text-xs text-muted-foreground'>
-            {t('technical.storage.free', {
-              percent: free.params.percent,
-              gigabytes: free.params.gigabytes,
-            })}
-          </span>
-        ) : null}
       </span>
     </span>
   );
@@ -212,11 +371,9 @@ function PlaceCell({
 
 function DisksTable({
   storage,
-  status,
   onSelect,
 }: {
   readonly storage: FileStorage;
-  readonly status: SystemStatus | undefined;
   readonly onSelect: (disk: Disk) => void;
 }): ReactElement {
   const { t, i18n } = useTranslation();
@@ -232,7 +389,7 @@ function DisksTable({
       id: 'name',
       header: t('technical.storage.place'),
       accessorFn: (d) => diskName(t, d),
-      cell: ({ row }) => <PlaceCell disk={row.original} status={status} />,
+      cell: ({ row }) => <PlaceCell disk={row.original} />,
     },
     {
       id: 'state',
@@ -251,14 +408,13 @@ function DisksTable({
       id: 'stored',
       header: t('technical.storage.stored'),
       accessorFn: (d) => sumOf(d).bytes,
+      meta: { align: 'end' },
       cell: ({ row }) => {
         const sum = sumOf(row.original);
-        return (
-          <CellStack
-            primary={t('technical.storage.storedFiles', { count: sum.files })}
-            secondary={bytesText(sum.bytes, i18n.language)}
-          />
-        );
+        return t('technical.storage.usageStats', {
+          count: sum.files,
+          size: bytesText(sum.bytes, i18n.language),
+        });
       },
     },
     {
@@ -271,10 +427,19 @@ function DisksTable({
       id: 'used',
       header: t('technical.storage.usedFor'),
       accessorFn: (d) => usagesOf(d, storage.usages).length,
+      meta: { wrap: true, minWidth: 200 },
       cell: ({ row }) =>
-        t('technical.storage.features', {
-          count: usagesOf(row.original, storage.usages).length,
-        }),
+        usagesOf(row.original, storage.usages).length ? (
+          <span className='break-words whitespace-normal'>
+            {usagesOf(row.original, storage.usages)
+              .map((usage) => usageName(t, usage))
+              .join(', ')}
+          </span>
+        ) : (
+          <span className='text-muted-foreground'>
+            {t('technical.storage.v3.none')}
+          </span>
+        ),
     },
   ];
   return (
@@ -302,7 +467,7 @@ function DisksTable({
             className='flex w-full flex-col gap-2 rounded-lg border bg-card p-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11'
           >
             <span className='flex items-start justify-between gap-2'>
-              <PlaceCell disk={d} status={status} />
+              <PlaceCell disk={d} />
               <StatusBadge dot={false} tone={TONES[state]} size='sm'>
                 {t(`technical.storage.states.${state}`)}
               </StatusBadge>
@@ -317,6 +482,132 @@ function DisksTable({
         );
       }}
     />
+  );
+}
+
+const BAR_FILLS = [
+  'bg-chart-1',
+  'bg-chart-2',
+  'bg-chart-3',
+  'bg-chart-4',
+  'bg-chart-5',
+] as const;
+const BAR_TONES: readonly Tone[] = ['blue', 'teal', 'green', 'violet', 'amber'];
+
+/** "Cái gì chiếm chỗ": what each feature keeps, biggest first, with its share of all the bytes as one bar. */
+function UsagesTable({
+  storage,
+}: {
+  readonly storage: FileStorage;
+}): ReactElement | null {
+  const { t, i18n } = useTranslation();
+  const rows = [...storage.usages].sort(
+    (a, b) => (b.stats?.bytes ?? 0) - (a.stats?.bytes ?? 0),
+  );
+  const all = totals(storage.usages).bytes;
+  const columns: ColumnDef<Usage>[] = [
+    {
+      id: 'owner',
+      header: t('technical.storage.v3.owner'),
+      accessorFn: (u) => usageName(t, u),
+      meta: { wrap: true, minWidth: 220 },
+      cell: ({ row }) => (
+        <span className='flex min-w-0 items-center gap-3 font-medium'>
+          <IconTile
+            icon={FileIcon}
+            tone={BAR_TONES[rows.indexOf(row.original) % BAR_TONES.length]}
+            size={24}
+          />
+          {usageName(t, row.original)}
+        </span>
+      ),
+    },
+    {
+      id: 'files',
+      header: t('technical.storage.v3.files'),
+      accessorFn: (u) => u.stats?.files ?? 0,
+      meta: { align: 'end' },
+      cell: ({ row }) =>
+        row.original.stats
+          ? row.original.stats.files.toLocaleString(i18n.language)
+          : '',
+    },
+    {
+      id: 'bytes',
+      header: t('technical.storage.v3.size'),
+      accessorFn: (u) => u.stats?.bytes ?? 0,
+      meta: { align: 'end' },
+      cell: ({ row }) =>
+        row.original.stats
+          ? bytesText(row.original.stats.bytes, i18n.language)
+          : '',
+    },
+    {
+      id: 'share',
+      header: t('technical.storage.v3.share'),
+      enableSorting: false,
+      meta: { wrap: true, minWidth: 160 },
+      cell: ({ row }) => {
+        const percent = all
+          ? Math.round(((row.original.stats?.bytes ?? 0) / all) * 100)
+          : 0;
+        return (
+          <span
+            role='img'
+            aria-label={t('technical.storage.v3.shareLabel', { percent })}
+            className='flex h-2 w-full min-w-24 overflow-hidden rounded-full bg-muted'
+          >
+            {/* The table treats a cell with no text as an empty column and shrinks it to its heading. */}
+            <span className='sr-only'>{percent}%</span>
+            <span
+              className={cn(
+                'h-full rounded-full',
+                BAR_FILLS[rows.indexOf(row.original) % BAR_FILLS.length],
+              )}
+              style={{ width: `${Math.max(percent, percent ? 1 : 0)}%` }}
+            />
+          </span>
+        );
+      },
+    },
+  ];
+  if (!rows.length) return null;
+  return (
+    <section className='flex flex-col gap-3'>
+      <h2 className='flex items-center gap-3 text-sm font-semibold'>
+        <IconTile icon={ChartColumnIcon} tone='teal' size={32} />
+        {t('technical.storage.v3.takesSpace')}
+      </h2>
+      <DataTable<Usage>
+        tableId='settings.fileStorage.usages'
+        columns={columns}
+        data={rows}
+        getRowId={(u) => u.id}
+        pagination={false}
+        actionsColumnId={null}
+        renderCard={(row) => {
+          const u = row.original;
+          return (
+            <div className='flex flex-col gap-2 rounded-lg border bg-card p-3 text-sm'>
+              <span className='flex items-center justify-between gap-2 font-medium'>
+                {usageName(t, u)}
+                <span className='text-muted-foreground tabular-nums'>
+                  {u.stats ? bytesText(u.stats.bytes, i18n.language) : ''}
+                </span>
+              </span>
+              <span className='text-muted-foreground'>
+                {u.stats
+                  ? t('technical.storage.usageStats', {
+                      count: u.stats.files,
+                      size: bytesText(u.stats.bytes, i18n.language),
+                    })
+                  : ''}
+              </span>
+            </div>
+          );
+        }}
+      />
+    </section>
   );
 }
 

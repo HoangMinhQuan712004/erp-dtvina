@@ -44,7 +44,7 @@ const permissionMatrix = {
       'Chưa có loại chứng từ hay danh mục nào. Khi có, chúng hiện ở đây theo phân hệ.',
     noPermissions: 'Vai trò chưa có quyền nào',
     noPermissionsHint:
-      'Bấm Sửa quyền để bật quyền cho từng mô-đun, hoặc sao chép từ một vai trò có sẵn.',
+      'Mọi người vẫn dùng được Hộp thư, việc của mình và trang cá nhân.',
     showAll: 'Hiện tất cả mô-đun',
   },
   columns: {
@@ -114,6 +114,23 @@ const permissionMatrix = {
       none: 'chưa cấp',
     },
   },
+  table: {
+    label: 'Quyền của vai trò theo phân hệ',
+    toggle: 'Mở các module của phân hệ',
+    module: 'Module',
+    level: 'Mức',
+    can: 'Được làm',
+    scope: 'Phạm vi',
+    objects_one: '{{count}} đối tượng',
+    objects_other: '{{count}} đối tượng',
+    levels: {
+      none: 'Chưa có',
+      view: 'Chỉ xem',
+      entry: 'Lập và sửa',
+      risk: 'Có thao tác rủi ro',
+      full: 'Toàn quyền',
+    },
+  },
   overview: {
     documents: 'Chứng từ',
     catalogs: 'Danh mục',
@@ -154,6 +171,9 @@ const permissionMatrix = {
     turnedOff_other: 'Đã tắt {{action}} ở {{count}} mô-đun',
   },
   panel: {
+    recentUse: 'Ai trong vai trò này dùng gần đây',
+    usedTimes: '{{count}} lần trong {{days}} ngày',
+    neverUsed: 'chưa dùng lần nào trong {{days}} ngày',
     kind: '{{kind}} của {{section}}',
     kinds: {
       document: 'Chứng từ',
@@ -187,14 +207,17 @@ const permissionMatrix = {
     exit: 'Thoát',
     save: 'Lưu',
     saving: 'Đang lưu…',
-    copy: 'Sao chép từ',
-    bulk: 'Bật/tắt theo cột',
+    quick: 'Sửa nhanh',
+    copy: 'Sao chép từ vai trò khác',
+    bulk: 'Bật hoặc tắt cả một cột',
     saved: 'Đã lưu quyền của {{role}}',
     failed: 'Không lưu được. Thử lại sau.',
     discarded_one: 'Đã bỏ thay đổi ở {{count}} mô-đun',
     discarded_other: 'Đã bỏ thay đổi ở {{count}} mô-đun',
     undoDiscard: 'Hoàn tác',
     conflict: 'Người khác vừa lưu vai trò này',
+    conflictKept: '{{count}} mô-đun bạn đã sửa vẫn giữ nguyên ở đây.',
+    reapply: 'Tải bản mới rồi áp lại {{count}} mô-đun',
     conflictDescription:
       'Tải lại để thấy bản mới. Thay đổi của bạn chưa được lưu.',
     reload: 'Tải lại',
@@ -226,6 +249,7 @@ const permissionMatrix = {
     failed: 'Không đọc được quyền của vai trò đó.',
   },
   byModule: {
+    roleCount: '{{count}} vai trò',
     back: 'Vai trò',
     noModules: 'Chưa có mô-đun nào để xem.',
     subtitle: 'Theo mô-đun: {{section}}, {{kind}}, {{actions}}{{details}}',
@@ -240,6 +264,7 @@ const permissionMatrix = {
     pickSearch: 'Tìm mô-đun',
     pickLocked: 'Lưu hoặc bỏ thay đổi trước khi chọn mô-đun khác',
     search: 'Tìm vai trò',
+    scrollMore: 'Cuộn sang phải để xem thêm cột',
     withAccess: 'Có quyền',
     allRoles: 'Mọi vai trò',
     edit: 'Sửa',

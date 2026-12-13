@@ -23,6 +23,8 @@ export interface GalleryItem {
   readonly format: 'docx' | 'xlsx';
   /** The name of a template the company made; empty for the one the application shipped. */
   readonly ownName: string;
+  /** Prints in the last 30 days; undefined while the numbers load or cannot be read. */
+  readonly runs?: number;
 }
 
 /**
@@ -34,7 +36,7 @@ function Thumb({ item }: { readonly item: GalleryItem }): ReactElement {
   const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const excel = item.format === 'xlsx';
   return (
-    <div className='bg-muted/40 relative aspect-[4/5] w-full overflow-hidden rounded-md border'>
+    <div className='bg-muted/40 relative aspect-[5/4] w-full overflow-hidden rounded-md border'>
       {state === 'ready' ? null : (
         <div className='absolute inset-0 flex items-center justify-center'>
           {state === 'failed' ? (
@@ -59,7 +61,7 @@ function Thumb({ item }: { readonly item: GalleryItem }): ReactElement {
         onError={() => setState('failed')}
         className={
           state === 'ready'
-            ? 'size-full bg-white object-contain object-top'
+            ? 'size-full bg-white object-cover object-top'
             : 'invisible size-full'
         }
       />
@@ -85,9 +87,9 @@ export function TemplatesGallery({
     items.some((item) => item.kind === kind),
   );
   return (
-    <div className='flex flex-col gap-5' data-testid='print-gallery'>
+    <div className='flex flex-col gap-3' data-testid='print-gallery'>
       {kinds.map((kind) => (
-        <section key={kind} className='flex flex-col gap-3'>
+        <section key={kind} className='flex flex-col gap-2'>
           <h2 className='flex items-center gap-2 text-sm font-semibold'>
             <IconTile
               icon={kind === 'report' ? ChartColumnIcon : FileTextIcon}
@@ -95,58 +97,48 @@ export function TemplatesGallery({
               size={24}
             />
             {t(`printRedo.groups.${kind}`)}
+            <span className='text-muted-foreground font-normal'>
+              {items.filter((item) => item.kind === kind).length}
+            </span>
           </h2>
-          <ul className='grid grid-cols-[repeat(auto-fill,minmax(min(11rem,45%),1fr))] gap-3'>
+          <ul className='grid grid-cols-[repeat(auto-fill,minmax(min(7.25rem,45%),1fr))] gap-2'>
             {items
               .filter((item) => item.kind === kind)
-              .map((item) => {
-                const excel = item.format === 'xlsx';
-                return (
-                  <li key={item.id} className='min-w-0'>
-                    <button
-                      type='button'
-                      onClick={() => onOpen(item.templateId)}
-                      className='bg-card hover:border-primary/60 focus-visible:ring-ring flex h-full w-full flex-col gap-2 rounded-lg border p-2 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none'
-                    >
-                      <Thumb item={item} />
-                      <span className='flex min-w-0 items-start gap-2 px-0.5 pb-0.5'>
-                        <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                          <span className='text-[13px] leading-snug font-medium wrap-anywhere'>
-                            {item.title}
-                          </span>
-                          {item.count > 1 || item.ownName ? (
-                            <span className='text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-1 text-xs'>
-                              {item.count > 1
-                                ? t('printRedo.templateCount', {
-                                    count: item.count,
-                                  })
-                                : null}
-                              {item.ownName ? (
-                                <Badge
-                                  variant='outline'
-                                  className='rounded-md font-normal'
-                                >
-                                  {t('printRedo.own')}
-                                </Badge>
-                              ) : null}
-                            </span>
-                          ) : null}
-                        </span>
-                        <IconTile
-                          icon={excel ? FileSpreadsheetIcon : FileTextIcon}
-                          tone={excel ? 'green' : 'blue'}
-                          size={24}
-                          label={t(
-                            excel
-                              ? 'print.admin.formatExcel'
-                              : 'print.admin.formatWord',
-                          )}
-                        />
+              .map((item) => (
+                <li key={item.id} className='min-w-0'>
+                  <button
+                    type='button'
+                    onClick={() => onOpen(item.templateId)}
+                    data-testid='print-card'
+                    className='bg-card hover:border-primary/60 focus-visible:ring-ring flex h-full w-full flex-col gap-1.5 rounded-lg border p-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none'
+                  >
+                    <Thumb item={item} />
+                    <span className='flex min-w-0 flex-col items-start gap-1 px-0.5 pb-0.5'>
+                      <span className='text-[13px] leading-snug font-medium wrap-anywhere'>
+                        {item.title}
                       </span>
-                    </button>
-                  </li>
-                );
-              })}
+                      {item.ownName ? (
+                        <Badge
+                          variant='outline'
+                          className='rounded-md font-normal'
+                        >
+                          {t('printRedo.own')}
+                        </Badge>
+                      ) : null}
+                      {item.count > 1 ? (
+                        <Badge
+                          variant='secondary'
+                          className='rounded-md font-normal'
+                        >
+                          {t('printRedo.templateCount', {
+                            count: item.count,
+                          })}
+                        </Badge>
+                      ) : null}
+                    </span>
+                  </button>
+                </li>
+              ))}
           </ul>
         </section>
       ))}

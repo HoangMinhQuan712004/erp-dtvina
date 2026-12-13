@@ -50,7 +50,10 @@ if (part === 'all' || part === 'numbering') {
   await page.getByText('Hoá đơn mua', { exact: true }).first().click();
   await page.waitForTimeout(1500);
   await shot('numbering-1-type');
-  await page.getByRole('button', { name: /Thêm mẫu/ }).first().click();
+  await page
+    .getByRole('button', { name: /Thêm mẫu/ })
+    .first()
+    .click();
   await page.waitForTimeout(2500);
   await shot('numbering-2-new');
   // The first row: pick a field, then a value, then a second row.
@@ -59,7 +62,11 @@ if (part === 'all' || part === 'numbering') {
   await page.waitForTimeout(500);
   await shot('numbering-3-fields');
   await page.keyboard.press('Escape');
-  await page.getByRole('option').first().click().catch(() => undefined);
+  await page
+    .getByRole('option')
+    .first()
+    .click()
+    .catch(() => undefined);
   await shot('numbering-4-picked');
   await page.getByText('và điều kiện khác').click();
   await shot('numbering-5-two');

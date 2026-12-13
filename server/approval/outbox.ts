@@ -21,7 +21,12 @@ export const NOTICE_OUTBOX_TABLE = 'noticeOutbox';
 
 /** Who wrote a row; each registers the handler that sends its notices. */
 export type NoticeSource =
-  'approval' | 'assignment' | 'comment' | 'todo' | 'systemStatus';
+  | 'approval'
+  | 'assignment'
+  | 'comment'
+  | 'todo'
+  | 'systemStatus'
+  | 'pushReminder';
 
 /** Notices per row: a job of 200 people takes a few seconds and keeps one failure small. */
 export const OUTBOX_BATCH = 200;

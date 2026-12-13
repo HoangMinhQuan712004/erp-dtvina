@@ -452,6 +452,41 @@ export const printRoutes: AppApiRouteContribution<Application> =
     );
 
     router.get(
+      '/print/stats',
+      describeRoute({
+        tags,
+        summary: 'How much every template and target was printed, 30 days',
+        description:
+          'Counts of real prints (a try on a record is not counted) taken from the audit trail rows the Nhật ký tab lists: `total`, `targets` (`document:<type>` or `report:<key>`), `templates` (by id), the people and templates that printed most. Needs `erp.print` `manage`.',
+        operationId: 'getPrintStats',
+        responses: { '200': dataResponse(anyData), ...errors },
+      }),
+      async (context) =>
+        context.json({
+          data: await printTranslate(() => print().stats(actor(context))),
+        }),
+    );
+
+    router.get(
+      '/print/templates/:id/stats',
+      describeRoute({
+        tags,
+        summary: 'How much one template was printed, and the latest prints',
+        operationId: 'getPrintTemplateStats',
+        responses: { '200': dataResponse(anyData), ...errors },
+      }),
+      async (context) =>
+        context.json({
+          data: await printTranslate(() =>
+            print().templateStats(
+              actor(context),
+              context.req.param('id') ?? '',
+            ),
+          ),
+        }),
+    );
+
+    router.get(
       '/print/templates',
       describeRoute({
         tags,

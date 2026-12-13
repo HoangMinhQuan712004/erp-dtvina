@@ -10,21 +10,18 @@ import {
 } from 'lucide-react';
 import { copyText } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import type { ColumnDef } from '@tanstack/react-table';
 import { useMemo, useState, type ReactElement } from 'react';
 
+import {
+  DataTable,
+  DataTableColumnHeader,
+  DataTableSearch,
+} from '#components/data-table';
 import { IconTile } from '#components/icon-tile';
-import { Loading } from '#components/loading';
 import type { Tone } from '#components/tone';
 import { Button } from '#components/ui/button';
 import { ChoiceSelect } from '#components/approval/choice-select';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '#components/ui/table';
 import { usePageSearchParams } from '#hooks/use-page-search';
 
 import { SettingsModulePage } from '../settings/settings-module-page.js';
@@ -99,156 +96,198 @@ export default function PrintTagsPage(): ReactElement {
       window.setTimeout(() => setCopied(undefined), 1500);
     }
   };
+  const [query, setQuery] = useState('');
+  const meaningOf = (row: TagRow): string =>
+    row.titleKey
+      ? t(row.titleKey, { defaultValue: plainName(row.tag) })
+      : t(
+          `printRedo.tags.${row.tag.replace(/[{}]/gu, '').replace(/\./gu, '_')}`,
+          { defaultValue: plainName(row.tag) },
+        );
+  // Sections in order, their rows one after the other; a search narrows the rows and keeps the section order.
+  const rows = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return sections.flatMap((section) =>
+      section.rows
+        .filter(
+          (row) =>
+            !needle ||
+            `${row.tag} ${meaningOf(row)} ${row.example}`
+              .toLowerCase()
+              .includes(needle),
+        )
+        .map((row) => ({ ...row, group: section.group })),
+    );
+    // eslint-disable-next-line @eslint-react/exhaustive-deps, react-hooks/exhaustive-deps -- `meaningOf` reads only `t`.
+  }, [sections, query, t]);
+  const columns = useMemo<ColumnDef<TagRow & { group: string }>[]>(
+    () => [
+      {
+        id: 'tag',
+        accessorFn: (row) => row.tag,
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('print.admin.tags.tag')}
+          />
+        ),
+        meta: { label: t('print.admin.tags.tag'), wrap: true, minWidth: 220 },
+        enableHiding: false,
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className='flex items-center gap-1 whitespace-normal'>
+            <Button
+              variant='ghost'
+              size='sm'
+              className='h-auto max-w-full min-w-0 px-1 text-left font-mono text-xs break-all whitespace-normal pointer-coarse:min-h-11'
+              onClick={() => void copy(row.original.tag)}
+              aria-label={t('print.admin.tags.copy', { tag: row.original.tag })}
+            >
+              {row.original.tag}
+            </Button>
+            {copied === row.original.tag ? (
+              <CheckIcon
+                className='size-4 shrink-0 text-tone-green-foreground'
+                aria-label={t('print.admin.tags.copied')}
+              />
+            ) : (
+              <CopyIcon
+                className='text-muted-foreground size-3.5 shrink-0'
+                aria-hidden
+              />
+            )}
+          </span>
+        ),
+      },
+      {
+        id: 'meaning',
+        accessorFn: (row) => row.titleKey ?? row.tag,
+        header: t('print.admin.tags.meaning'),
+        meta: {
+          label: t('print.admin.tags.meaning'),
+          wrap: true,
+          minWidth: 200,
+        },
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className='flex flex-col whitespace-normal'>
+            <span className='wrap-anywhere'>{meaningOf(row.original)}</span>
+            {row.original.line ? (
+              <span className='text-muted-foreground text-xs'>
+                {t('print.admin.tags.repeats')}
+              </span>
+            ) : null}
+          </span>
+        ),
+      },
+      {
+        id: 'example',
+        accessorFn: (row) => row.example,
+        header: t('print.admin.tags.example'),
+        meta: {
+          label: t('print.admin.tags.example'),
+          wrap: true,
+          minWidth: 160,
+        },
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className='text-muted-foreground whitespace-normal wrap-anywhere'>
+            {row.original.example}
+          </span>
+        ),
+      },
+    ],
+    // eslint-disable-next-line @eslint-react/exhaustive-deps, react-hooks/exhaustive-deps -- `copy` and `meaningOf` read only `copied` and `t`.
+    [t, copied],
+  );
   return (
     <SettingsModulePage title={t('chungTu.printTitles.tags')} icon={TagsIcon}>
-      <div className='mb-3 flex flex-wrap items-center gap-3'>
-        <ChoiceSelect
-          searchable
-          searchLabel={t('print.admin.tags.searchType')}
-          className='sm:w-80'
-          ariaLabel={t('print.admin.upload.target')}
-          value={value}
-          options={items}
-          onChange={(next) =>
-            setParams(
-              (current) => {
-                const out = new URLSearchParams(current);
-                out.set('target', next);
-                return out;
-              },
-              { replace: true },
-            )
-          }
-        />
-      </div>
       <SettingsError error={tags.error} retry={() => void tags.refetch()} />
-      {tags.isPending && value ? <Loading /> : null}
-      {tags.data ? (
-        <div className='border-border hidden overflow-x-auto rounded-lg border md:block'>
-          <Table className='[&_td]:border-border [&_th]:border-border [&_td]:border-r [&_th]:border-r [&_td:last-child]:border-r-0 [&_th:last-child]:border-r-0'>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('print.admin.tags.tag')}</TableHead>
-                <TableHead>{t('print.admin.tags.meaning')}</TableHead>
-                <TableHead>{t('print.admin.tags.example')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {sections.flatMap((section) => [
-                <TableRow key={`group-${section.group}`} className='bg-muted'>
-                  <TableHead colSpan={3} className='font-semibold'>
-                    <span className='flex items-center gap-2'>
-                      <IconTile
-                        icon={GROUP_LOOK[section.group].icon}
-                        tone={GROUP_LOOK[section.group].tone}
-                        size={24}
-                      />
-                      {t(`print.admin.tags.groups.${section.group}`)}
-                    </span>
-                  </TableHead>
-                </TableRow>,
-                ...section.rows.map((row) => (
-                  <TableRow key={row.tag}>
-                    <TableCell className='min-w-56 font-mono text-xs'>
-                      <Button
-                        variant='ghost'
-                        size='sm'
-                        className='h-auto max-w-72 px-1 text-left font-mono text-xs break-words whitespace-normal pointer-coarse:min-h-11'
-                        onClick={() => void copy(row.tag)}
-                        aria-label={t('print.admin.tags.copy', {
-                          tag: row.tag,
-                        })}
-                      >
-                        {row.tag}
-                      </Button>
-                      {copied === row.tag ? (
-                        <CheckIcon
-                          className='ml-1 inline size-4 text-tone-green-foreground'
-                          aria-label={t('print.admin.tags.copied')}
-                        />
-                      ) : (
-                        <CopyIcon
-                          className='text-muted-foreground ml-1 inline size-3.5'
-                          aria-hidden
-                        />
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {row.titleKey
-                        ? t(row.titleKey, { defaultValue: plainName(row.tag) })
-                        : t(
-                            `printRedo.tags.${row.tag.replace(/[{}]/gu, '').replace(/\./gu, '_')}`,
-                            { defaultValue: plainName(row.tag) },
-                          )}
-                      {row.line ? (
-                        <span className='text-muted-foreground block text-xs'>
-                          {t('print.admin.tags.repeats')}
-                        </span>
-                      ) : null}
-                    </TableCell>
-                    <TableCell className='text-muted-foreground'>
-                      {row.example}
-                    </TableCell>
-                  </TableRow>
-                )),
-              ])}
-            </TableBody>
-          </Table>
-        </div>
-      ) : null}
-      {tags.data ? (
-        <div
-          className='flex flex-col gap-4 md:hidden'
-          data-testid='print-tags-cards'
-        >
-          {sections.map((section) => (
-            <section key={section.group} className='flex flex-col gap-2'>
-              <h2 className='flex items-center gap-2 text-sm font-semibold'>
-                <IconTile
-                  icon={GROUP_LOOK[section.group].icon}
-                  tone={GROUP_LOOK[section.group].tone}
-                  size={24}
-                />
-                {t(`print.admin.tags.groups.${section.group}`)}
-              </h2>
-              <ul className='divide-y rounded-lg border'>
-                {section.rows.map((row) => (
-                  <li key={row.tag}>
-                    <button
-                      type='button'
-                      className='flex min-h-11 w-full flex-col items-start gap-0.5 px-3 py-2 text-left'
-                      onClick={() => void copy(row.tag)}
-                      aria-label={t('print.admin.tags.copy', { tag: row.tag })}
-                    >
-                      <span className='flex w-full items-center justify-between gap-2 font-mono text-xs break-all'>
-                        {row.tag}
-                        {copied === row.tag ? (
-                          <CheckIcon className='size-4 shrink-0 text-tone-green-foreground' />
-                        ) : (
-                          <CopyIcon className='size-3.5 shrink-0 text-muted-foreground' />
-                        )}
-                      </span>
-                      <span className='text-sm'>
-                        {row.titleKey
-                          ? t(row.titleKey, {
-                              defaultValue: plainName(row.tag),
-                            })
-                          : t(
-                              `printRedo.tags.${row.tag.replace(/[{}]/gu, '').replace(/\./gu, '_')}`,
-                              { defaultValue: plainName(row.tag) },
-                            )}
-                      </span>
-                      <span className='text-xs text-muted-foreground'>
-                        {row.example}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
-      ) : null}
+      <DataTable<TagRow & { group: string }>
+        tableId='print.tags'
+        columns={columns}
+        data={rows}
+        getRowId={(row) => row.tag}
+        pagination={false}
+        loading={tags.isPending && Boolean(value)}
+        data-testid='print-tags-table'
+        sortableColumns={[]}
+        search={
+          <div className='w-full sm:w-72'>
+            <DataTableSearch
+              value={query}
+              onSearch={setQuery}
+              label={t('print.admin.tags.search')}
+              placeholder={t('print.admin.tags.search')}
+            />
+          </div>
+        }
+        toolbar={() => (
+          <ChoiceSelect
+            searchable
+            searchLabel={t('print.admin.tags.searchType')}
+            className='sm:w-80'
+            ariaLabel={t('print.admin.upload.target')}
+            value={value}
+            options={items}
+            onChange={(next) =>
+              setParams(
+                (current) => {
+                  const out = new URLSearchParams(current);
+                  out.set('target', next);
+                  return out;
+                },
+                { replace: true },
+              )
+            }
+          />
+        )}
+        groups={{
+          by: (row) => row.group,
+          head: (key) => {
+            const look = GROUP_LOOK[key];
+            const label = (
+              <span className='flex items-center gap-2'>
+                <IconTile icon={look.icon} tone={look.tone} size={24} />
+                {t(`print.admin.tags.groups.${key}`)}
+              </span>
+            );
+            return [
+              {
+                key: `group-${key}`,
+                tone: 'group',
+                label,
+                card: (
+                  <span className='flex items-center gap-2 px-1 pt-2 text-sm font-semibold'>
+                    {label}
+                  </span>
+                ),
+              },
+            ];
+          },
+        }}
+        renderCard={(row) => (
+          <button
+            type='button'
+            className='bg-card flex min-h-11 w-full flex-col items-start gap-0.5 rounded-lg border px-3 py-2 text-left'
+            onClick={() => void copy(row.original.tag)}
+            aria-label={t('print.admin.tags.copy', { tag: row.original.tag })}
+          >
+            <span className='flex w-full items-center justify-between gap-2 font-mono text-xs break-all'>
+              {row.original.tag}
+              {copied === row.original.tag ? (
+                <CheckIcon className='size-4 shrink-0 text-tone-green-foreground' />
+              ) : (
+                <CopyIcon className='size-3.5 shrink-0 text-muted-foreground' />
+              )}
+            </span>
+            <span className='text-[13px]'>{meaningOf(row.original)}</span>
+            <span className='text-muted-foreground text-xs'>
+              {row.original.example}
+            </span>
+          </button>
+        )}
+      />
     </SettingsModulePage>
   );
 }

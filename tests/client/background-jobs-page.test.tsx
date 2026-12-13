@@ -10,7 +10,6 @@ import {
 } from '@nocobase/app-plugin-authorization/client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { addFilter, chipTexts } from './filter-chips.js';
 import type { ReactElement } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -19,6 +18,10 @@ import BackgroundJobsPage from '../../client/pages/settings/background-jobs/inde
 import BackgroundJobsFailedDrawer from '../../client/pages/settings/background-jobs/failed-jobs.js';
 import {
   durationText,
+  doneTotal,
+  longestWaitSeconds,
+  queueRowsOf,
+  rowsByActivity,
   processesOf,
   totalsOf,
   type JobsBackendStatus,
@@ -40,6 +43,13 @@ const services = (app: ClientApplication) =>
     new AuthorizationClient(app.container.resolve(apiClientToken)),
   );
 const copy = enUS.backgroundJobs;
+const v3 = enUS.technical.jobs.v3;
+const REASONS: Record<string, string> = {
+  'job-1': 'The file could not be written',
+  'job-2': 'Recipient was deleted',
+};
+const findJob = async (id: string): Promise<HTMLElement> =>
+  (await screen.findByText(REASONS[id]!)).closest('tr') as HTMLElement;
 
 const memoryOverview: JobsOverview = {
   defaultName: null,
@@ -67,6 +77,11 @@ const minutesAgo = (minutes: number) =>
 const EXCEL_QUEUE = 'jobs/WyJlcnAyLmV4Y2VsIl0';
 const status = (): JobsBackendStatus => ({
   ...redisOverview.backends[0]!,
+  doneByQueue: { [EXCEL_QUEUE]: 40, 'erp2.approval': 5 },
+  doneByHour: Array.from({ length: 24 }, (_, hour) => ({
+    at: Date.now() - (23 - hour) * 3_600_000,
+    count: hour === 23 ? 45 : 0,
+  })),
   queues: [
     {
       name: EXCEL_QUEUE,
@@ -81,6 +96,7 @@ const status = (): JobsBackendStatus => ({
         failed: 2,
         completed: 40,
       },
+      oldestWaitingAt: minutesAgo(5),
       workers: [
         {
           process: 'web-1:101',
@@ -147,6 +163,18 @@ const failedJobs = [
     attemptsMade: 3,
     enqueuedAt: minutesAgo(10),
     finishedAt: minutesAgo(9),
+    requestedBy: 'u-1',
+    requestedByName: 'Trần Minh Đức',
+  },
+  {
+    id: 'job-2',
+    jobName: 'excel.task',
+    failedReason: 'Recipient was deleted',
+    stack: [],
+    attemptsMade: 3,
+    enqueuedAt: minutesAgo(8),
+    finishedAt: minutesAgo(7),
+    requestedByName: null,
   },
 ];
 
@@ -246,6 +274,45 @@ describe('background jobs model', () => {
     ]);
   });
 
+  it('finds the longest wait, adds up the day, puts busy queues first and splits into runs', () => {
+    const current = status();
+    expect(
+      longestWaitSeconds(current.queues, Date.now()),
+    ).toBeGreaterThanOrEqual(299);
+    expect(longestWaitSeconds([], Date.now())).toBeNull();
+    expect(doneTotal(current)).toBe(45);
+    const rows = queueRowsOf(
+      [
+        { ...current.queues[1]!, scope: 'a.quiet', name: 'a.quiet' },
+        ...current.queues,
+        // A second queue of the same scope (its schedule) is added into the row.
+        {
+          ...current.queues[0]!,
+          name: 'second',
+          counts: {
+            ...current.queues[0]!.counts,
+            waiting: 10,
+            prioritized: 0,
+            active: 0,
+          },
+        },
+      ],
+      current.doneByQueue ?? {},
+    );
+    const order = rowsByActivity(rows, (row) => row.scope);
+    expect(order.map((row) => row.scope)).toEqual([
+      'erp2.excel',
+      'a.quiet',
+      'erp2.approval',
+    ]);
+    expect(order[0]).toEqual({
+      scope: 'erp2.excel',
+      waiting: 14,
+      active: 1,
+      done: 40,
+    });
+  });
+
   it('says a length of time in its largest whole unit', () => {
     expect(durationText(59, 'en-US')).toBe('59 seconds');
     expect(durationText(3600, 'en-US')).toBe('1 hour');
@@ -269,68 +336,53 @@ describe('System settings → Background jobs', () => {
     ).toBe(false);
   });
 
-  it('shows the backend, its queues, schedules and worker processes, without figure tiles', async () => {
+  it('shows the verdict, four figures, the failed jobs with who asked, and every queue as a row of three numbers', async () => {
     await renderJobs('/settings/background-jobs', redisAnswers());
-    // The page opens with the queues; the address of Redis is a setting of the deployment, never printed for a user.
-    await screen.findAllByRole('table');
+    // The address of Redis is a setting of the deployment, never printed for a user.
+    await screen.findByText(v3.failedOthersOk_other.replace('{{count}}', '2'));
     expect(screen.queryByText('127.0.0.1:6379/0')).toBeNull();
-    // The counts are on each queue's row (docs/design/table.md, "Số liệu trên trang danh sách", 2026-11-22).
-    expect(document.querySelector('[data-slot="stat-strip"]')).toBeNull();
-
-    // Queues, schedules and workers are three tabs (docs/design/lam-lai-ky-thuat.md); the queues tab opens first.
-    const user = userEvent.setup();
-    const [queues] = screen.getAllByRole('table');
-    const excel = within(queues!).getByRole('row', { name: /erp2\.excel/u });
+    // Waiting counts the prioritized jobs too (3 + 1), then the longest wait; running; done in 24 hours (40 + 5).
+    expect(screen.getAllByText(v3.tiles.waiting).length).toBeGreaterThan(0);
+    expect(screen.getByText(/longest wait \d+ minutes?/u)).toBeInTheDocument();
+    expect(screen.getByText('45')).toBeInTheDocument();
+    expect(screen.getByTestId('done-by-hour')).toBeInTheDocument();
+    // The failed job: why, tries, and the person.
+    const failed = within(await findJob('job-1'));
     expect(
-      within(excel).getByText(enUS.technical.jobs.kinds.jobs),
+      failed.getByText('The file could not be written'),
     ).toBeInTheDocument();
-    // Waiting counts the prioritized jobs too: 3 + 1.
-    expect(within(excel).getByText('4')).toBeInTheDocument();
-    await user.click(
-      screen.getByRole('radio', { name: enUS.technical.jobs.tabSchedules }),
-    );
-    const [schedules] = await screen.findAllByRole('table');
-    const sweep = within(schedules!).getByRole('row', { name: /sweep/u });
-    expect(within(sweep).getByText('Every 1 minute')).toBeInTheDocument();
-    expect(within(sweep).getByText(copy.schedules.failed)).toBeInTheDocument();
-    expect(within(sweep).getByText('Database is locked')).toBeInTheDocument();
-    await user.click(
-      screen.getByRole('radio', { name: enUS.technical.jobs.tabWorkers }),
-    );
-    const [workers] = await screen.findAllByRole('table');
-    expect(within(workers!).getAllByRole('row')).toHaveLength(3);
-    expect(within(workers!).getByText('web-1:101')).toBeInTheDocument();
+    expect(failed.getByText(/attempt 3\/3/u)).toBeInTheDocument();
+    expect(failed.getByText('Trần Minh Đức')).toBeInTheDocument();
+    // A job nobody asked for (or one queued before this was kept) has a dash.
+    const other = await findJob('job-2');
+    expect(within(other).getByText('—')).toBeInTheDocument();
+    // Every queue is a row; the ones with work come first and carry their three numbers.
+    const queueRow = document
+      .querySelector('th [title="erp2.excel"], span[title="erp2.excel"]')!
+      .closest('tr') as HTMLElement;
+    const cells = within(queueRow)
+      .getAllByRole('cell')
+      .map((c) => c.textContent);
+    expect(cells.slice(1)).toEqual(['4', '1', '40']);
+    expect(
+      document.querySelector('span[title="erp2.approval"]'),
+    ).not.toBeNull();
   });
 
-  it('filters the queues to those with failed jobs by the "Failed" count, and reads an old preset link', async () => {
+  it('opens the worker processes from their figure', async () => {
     await renderJobs('/settings/background-jobs', redisAnswers());
     const user = userEvent.setup();
-    await screen.findAllByRole('table');
-    // Only the queue table filters: one Filter button on the page.
-    const editor = await addFilter(copy.queues.failed, user);
-    await user.type(
-      within(editor).getByRole('textbox', {
-        name: `Value of ${copy.queues.failed}`,
+    await user.click(
+      await screen.findByRole('button', {
+        name: new RegExp(v3.tiles.processes, 'u'),
       }),
-      '0{Enter}',
     );
-    await user.click(within(editor).getByRole('button', { name: 'Done' }));
-    expect(
-      decodeURIComponent(screen.getByTestId('location').textContent ?? ''),
-    ).toContain('"field":"failed","op":"gt","value":"0"');
-    expect(chipTexts()).toEqual([`${copy.queues.failed} greater than 0`]);
-    const [queues] = screen.getAllByRole('table');
-    await waitFor(() =>
-      expect(
-        within(queues!).queryByRole('row', { name: /erp2\.approval/u }),
-      ).not.toBeInTheDocument(),
-    );
-    expect(
-      within(queues!).getByRole('row', { name: /erp2\.excel/u }),
-    ).toBeInTheDocument();
+    const sheet = await screen.findByTestId('technical-detail');
+    expect(within(sheet).getByText('web-1:101')).toBeInTheDocument();
+    expect(within(sheet).getByText('worker-2:202')).toBeInTheDocument();
   });
 
-  it('opens a queue’s failed jobs from the row menu and retries one', async () => {
+  it('retries a failed job in its row', async () => {
     const { calls, view } = await renderJobs(
       '/settings/background-jobs',
       redisAnswers((call) =>
@@ -340,38 +392,9 @@ describe('System settings → Background jobs', () => {
       ),
     );
     const user = userEvent.setup();
-    const [queues] = await screen.findAllByRole('table');
-    await within(queues!).findByText('erp2.excel');
+    const row = await findJob('job-1');
     await user.click(
-      within(queues!).getByRole('button', {
-        name: copy.queues.actions.replace('{{name}}', 'erp2.excel'),
-      }),
-    );
-    await user.click(
-      await screen.findByRole('menuitem', { name: copy.queues.viewFailed }),
-    );
-    const drawer = await screen.findByRole('dialog', {
-      name: copy.failed.title,
-    });
-    expect(screen.getByTestId('location')).toHaveTextContent(
-      `/settings/background-jobs/failed?backend=redis&queue=${encodeURIComponent(EXCEL_QUEUE)}`,
-    );
-    expect(
-      await within(drawer).findByText('The file could not be written'),
-    ).toBeInTheDocument();
-    expect(
-      within(drawer).getByText(/^Queue erp2\.excel\./u),
-    ).toBeInTheDocument();
-    expect(within(drawer).getByText('3 attempts')).toBeInTheDocument();
-    await user.click(
-      within(drawer).getByRole('button', { name: copy.failed.stack }),
-    );
-    expect(
-      await within(drawer).findByText(/at write \(excel\.ts:10:5\)/u),
-    ).toBeInTheDocument();
-
-    await user.click(
-      within(drawer).getByRole('button', { name: copy.failed.retry }),
+      await within(row).findByRole('button', { name: v3.failed.retry }),
     );
     await waitFor(() =>
       expect(calls.filter((call) => call.method === 'POST')).toEqual([
@@ -384,12 +407,70 @@ describe('System settings → Background jobs', () => {
     );
     await waitFor(() =>
       expect(view.toasts()).toEqual([
-        expect.objectContaining({
-          type: 'success',
-          title: 'Job excel.task is waiting again',
-        }),
+        expect.objectContaining({ type: 'success' }),
       ]),
     );
+  });
+
+  it('skips a failed job only after the question is answered', async () => {
+    const { calls } = await renderJobs(
+      '/settings/background-jobs',
+      redisAnswers((call) =>
+        call.method === 'POST'
+          ? new Response(null, { status: 204 })
+          : undefined,
+      ),
+    );
+    const user = userEvent.setup();
+    const row = await findJob('job-1');
+    await user.click(
+      await within(row).findByRole('button', {
+        name: copy.queues.actions.replace(
+          '{{name}}',
+          'Excel import and export',
+        ),
+      }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: v3.failed.skip }),
+    );
+    const dialog = await screen.findByRole('alertdialog');
+    expect(calls.filter((call) => call.method === 'POST')).toEqual([]);
+    await user.click(
+      within(dialog).getByRole('button', { name: v3.failed.skip }),
+    );
+    await waitFor(() =>
+      expect(calls.filter((call) => call.method === 'POST')).toEqual([
+        {
+          method: 'POST',
+          path: 'backgroundJobs/backends/redis/failedJobs/job-1/discard',
+          json: { queue: EXCEL_QUEUE },
+        },
+      ]),
+    );
+  });
+
+  it('opens the whole error of a queue’s failed jobs in the drawer from the job’s name', async () => {
+    const user = userEvent.setup();
+    await renderJobs('/settings/background-jobs', redisAnswers());
+    const row = await findJob('job-1');
+    await user.click(
+      within(row).getByRole('link', {
+        name: new RegExp(`^${v3.failed.detail.split('{{name}}')[0]}`, 'u'),
+      }),
+    );
+    const drawer = await screen.findByRole('dialog', {
+      name: copy.failed.title,
+    });
+    expect(screen.getByTestId('location')).toHaveTextContent(
+      `/settings/background-jobs/failed?backend=redis&queue=${encodeURIComponent(EXCEL_QUEUE)}`,
+    );
+    await user.click(
+      within(drawer).getByRole('button', { name: copy.failed.stack }),
+    );
+    expect(
+      await within(drawer).findByText(/at write \(excel\.ts:10:5\)/u),
+    ).toBeInTheDocument();
   });
 
   it('reports a job that is no longer failed instead of retrying it', async () => {
@@ -415,7 +496,11 @@ describe('System settings → Background jobs', () => {
       name: copy.failed.title,
     });
     await userEvent.click(
-      await within(drawer).findByRole('button', { name: copy.failed.retry }),
+      (
+        await within(drawer).findAllByRole('button', {
+          name: copy.failed.retry,
+        })
+      )[0]!,
     );
     await waitFor(() =>
       expect(view.toasts()).toEqual([

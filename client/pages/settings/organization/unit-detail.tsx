@@ -28,6 +28,7 @@ import {
 import { RoleChips, useUnitRoles } from './detail-parts.js';
 import {
   ancestorsOf,
+  subtreeOf,
   type DetailTab,
   type OrgPersonRef,
   type OrgTree,
@@ -223,6 +224,8 @@ export function UnitDetail({
           canEdit={canEdit}
           // The block's colour, as the header's tile: the overview alone knows only a top-level unit's stored one.
           tone={tone}
+          branch={subtreeOf(tree, unit.id)}
+          onEdit={actions.edit}
           onGo={onGo}
           onSelect={onSelect}
           onPerson={(userId) => onPerson({ id: userId })}

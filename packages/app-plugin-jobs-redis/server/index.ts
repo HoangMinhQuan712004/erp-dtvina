@@ -19,6 +19,7 @@ export {
   type WorkerView,
 } from './inspector.js';
 export type { QueueKind } from './directory.js';
+export { setJobRequester, type JobRequesterResolver } from './job/requester.js';
 export {
   defaultRedisJobFactories,
   type RedisJobBackendFactories,

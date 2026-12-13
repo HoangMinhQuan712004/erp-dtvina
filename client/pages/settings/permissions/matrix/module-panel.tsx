@@ -14,6 +14,7 @@ import {
   type Preset,
 } from './modules.js';
 import { ActionToggle, LevelSwatch, Segmented } from './parts.js';
+import { moduleUse, type RoleUsageData } from './risk-suggestion.js';
 
 const COLUMN_ORDER = new Map(
   COLUMNS.map((column, index) => [column.key, index]),
@@ -31,6 +32,10 @@ export interface ModulePanelProps {
   readonly onByModule?: () => void;
   /** "từ vai trò …" on a profile. */
   readonly sources?: readonly string[];
+  /** M5, the role's use of the traced risk actions (`roleUsage`): the block "Ai dùng gần đây". */
+  readonly usage?: RoleUsageData;
+  /** "Bỏ quyền này" on an action nobody used; left out while editing, where the toggle does it. */
+  readonly onRemoveUnused?: (action: string) => void;
 }
 
 /** The body of a module's DetailDrawer, the same in Lưới and Tổng quan, read-only until "Sửa quyền". */
@@ -44,6 +49,8 @@ export function ModulePanel({
   onPreset,
   onByModule,
   sources,
+  usage,
+  onRemoveUnused,
 }: ModulePanelProps): ReactElement {
   const { t } = useTranslation();
   const standard = module.actions
@@ -55,6 +62,7 @@ export function ModulePanel({
   const own = module.actions.filter((action) => !action.column);
   const hasView = access.actions.includes('view');
   const level = levelOf(module, access);
+  const use = moduleUse(module, access.actions, usage);
   const toggle = (name: string) => {
     const on = access.actions.includes(name);
     const lock = on ? undefined : lockOf(module, access, name);
@@ -189,6 +197,48 @@ export function ModulePanel({
                   )}
                   onChange={(level) => onGroup?.(group.key, level)}
                 />
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+      {use.length ? (
+        <section
+          data-slot='module-recent-use'
+          className='flex flex-col gap-1.5'
+        >
+          <h3 className='text-xs font-medium text-muted-foreground'>
+            {t('permissionMatrix.panel.recentUse')}
+          </h3>
+          <ul className='flex flex-col divide-y rounded-lg border text-sm'>
+            {use.map((item) => (
+              <li
+                key={item.action}
+                className='flex flex-wrap items-center justify-between gap-2 px-3 py-2'
+              >
+                <span>
+                  <strong className='font-medium'>{item.actionTitle}</strong>{' '}
+                  <span className='text-muted-foreground'>
+                    {item.count
+                      ? t('permissionMatrix.panel.usedTimes', {
+                          count: item.count,
+                          days: usage?.days ?? 30,
+                        })
+                      : t('permissionMatrix.panel.neverUsed', {
+                          days: usage?.days ?? 30,
+                        })}
+                  </span>
+                </span>
+                {!item.count && !editing && onRemoveUnused ? (
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    className='pointer-coarse:h-10'
+                    onClick={() => onRemoveUnused(item.action)}
+                  >
+                    {t('permissionAdmin.riskHint.remove')}
+                  </Button>
+                ) : null}
               </li>
             ))}
           </ul>

@@ -7,22 +7,32 @@ import { expect, test, type Page } from '@playwright/test';
 const applicationUrl = process.env.APP_URL?.replace(/\/$/, '');
 const username = process.env.E2E_EMAIL;
 const password = process.env.E2E_PASSWORD;
-test.skip(!applicationUrl || !username || !password, 'Set APP_URL, E2E_EMAIL and E2E_PASSWORD.');
+test.skip(
+  !applicationUrl || !username || !password,
+  'Set APP_URL, E2E_EMAIL and E2E_PASSWORD.',
+);
 
 const shots = 'storage/ui-workflow/cai-dat-gon-1';
 
 async function signIn(page: Page) {
   const origin = new URL(applicationUrl!).origin;
-  const response = await page.request.post(`${applicationUrl}/api/auth/sign-in/username`, {
-    data: { username, password },
-    headers: { origin },
-  });
+  const response = await page.request.post(
+    `${applicationUrl}/api/auth/sign-in/username`,
+    {
+      data: { username, password },
+      headers: { origin },
+    },
+  );
   expect(response.status()).toBe(200);
 }
 
-test('company edit, save and undo; right-corner menu; Excel row; Ctrl K', async ({ browser }) => {
+test('company edit, save and undo; right-corner menu; Excel row; Ctrl K', async ({
+  browser,
+}) => {
   test.setTimeout(240_000);
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+  });
   const page = await context.newPage();
   await signIn(page);
 
@@ -35,17 +45,28 @@ test('company edit, save and undo; right-corner menu; Excel row; Ctrl K', async 
   await expect(page.getByText('Đã sửa').first()).toBeVisible();
   await page.screenshot({ path: `${shots}/1440-company-edited.png` });
   await page.getByRole('button', { name: /^Lưu/u }).first().click();
-  await expect(page.getByRole('button', { name: /Hoàn tác/u }).first()).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: /Hoàn tác/u }).first(),
+  ).toBeVisible();
   await page.screenshot({ path: `${shots}/1440-company-saved.png` });
-  await page.getByRole('button', { name: /Hoàn tác/u }).first().click();
+  await page
+    .getByRole('button', { name: /Hoàn tác/u })
+    .first()
+    .click();
   await page.waitForTimeout(800);
   await page.reload();
   await expect(page.getByLabel('Địa chỉ').first()).toHaveValue(before);
-  await page.getByRole('heading', { name: 'Cách hiện số' }).first().scrollIntoViewIfNeeded();
+  await page
+    .getByRole('heading', { name: 'Cách hiện số' })
+    .first()
+    .scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${shots}/1440-company-numbers.png` });
 
   // Right-corner menu.
-  await page.getByRole('button', { name: /Mở trình đơn tài khoản/u }).last().click();
+  await page
+    .getByRole('button', { name: /Mở trình đơn tài khoản/u })
+    .last()
+    .click();
   await page.waitForTimeout(400);
   await page.screenshot({ path: `${shots}/1440-user-menu.png` });
   await page.keyboard.press('Escape');
@@ -66,7 +87,9 @@ test('company edit, save and undo; right-corner menu; Excel row; Ctrl K', async 
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.type(word);
     await page.waitForTimeout(700);
-    await page.screenshot({ path: `${shots}/1440-ctrlk-${word.replace(/\s/gu, '-')}.png` });
+    await page.screenshot({
+      path: `${shots}/1440-ctrlk-${word.replace(/\s/gu, '-')}.png`,
+    });
     await page.keyboard.press('Escape');
   }
   await context.close();

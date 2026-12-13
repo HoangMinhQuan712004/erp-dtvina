@@ -87,11 +87,21 @@ const orgChart = {
     create: 'Sub-unit',
     readOnly: 'You can only view Organization',
     readOnlyLabel: 'Why you cannot edit',
+    attention: {
+      noHead: 'No head',
+      noRecv: 'Nobody takes work',
+      noDisp: 'No dispatcher',
+      archSteps: 'Work still sent to an archived unit',
+      empty: 'Nobody in it',
+      more_one: '+{{count}} more',
+      more_other: '+{{count}} more',
+    },
     columns: {
       unit: 'Unit',
       head: 'Head',
       people: 'People',
       intake: 'Work intake',
+      attention: 'Needs a look',
       actions: 'Actions',
     },
     under: 'Under {{parent}}',
@@ -134,6 +144,33 @@ const orgChart = {
     flow: '{{source}} → {{target}}, when {{status}}',
   },
   overview: {
+    stuck: {
+      label: 'Do this first',
+      title: {
+        noHead: '{{unit}} has no head',
+        noReceiver: 'Work sent to {{unit}} has nobody to take it',
+        approverDisabled: 'The approver of {{unit}} has been disabled',
+      },
+      effect: {
+        noHead_one:
+          '{{count}} document of the unit is waiting at the "Unit head" step. Set a head and it reaches that person at once.',
+        noHead_other:
+          '{{count}} documents of the unit are waiting at the "Unit head" step. Set a head and they reach that person at once.',
+        noReceiver_one:
+          '{{count}} document is waiting because nobody in the unit can take the work. Add a receiver or change where it is sent.',
+        noReceiver_other:
+          '{{count}} documents are waiting because nobody in the unit can take the work. Add a receiver or change where it is sent.',
+        approverDisabled_one:
+          '{{count}} document is standing still because its approver can no longer sign in. Change the approver or delegate.',
+        approverDisabled_other:
+          '{{count}} documents are standing still because their approver can no longer sign in. Change the approver or delegate.',
+      },
+      setHead: 'Set unit head',
+      open: 'Open unit',
+      later: 'Later',
+      others_one: '{{count}} other item',
+      others_other: '{{count}} other items',
+    },
     retry: 'Try again',
     failed: "Could not load the unit's overview.",
     stat: {

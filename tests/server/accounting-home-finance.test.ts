@@ -11,7 +11,7 @@ import { databaseManagerToken } from '@nocobase/db';
 import { expect } from 'vitest';
 
 import { companyToday } from '../../server/accounting/company-today.js';
-import { addDays } from '../../server/accounting/date-math.js';
+import { addDays, dateDiff } from '../../server/accounting/date-math.js';
 import { clearResultCache } from '../../server/accounting/reports/result-cache.js';
 import { createStandaloneServer } from '../../server/standalone.js';
 import { withItemCode } from './item-code';
@@ -165,11 +165,13 @@ for (const spec of CHARTS) {
       debit: string,
       credit: string,
       amount: number,
+      remark?: string,
     ) => {
       const line = (account: string, d: number, c: number) => ({
         values: {
           account: acc(account),
           costCenter,
+          ...(remark ? { userRemark: remark } : {}),
           debitInAccountCurrency: d,
           creditInAccountCurrency: c,
         },
@@ -256,17 +258,40 @@ for (const spec of CHARTS) {
       count: 1,
       amount: 800_000,
     });
+    // The earliest due day under each row owed: past due for the overdue ones, the nearest for those falling due.
+    expect(summary.overdueSales.oldestDue).toBe(`${YEAR}-01-20`);
+    expect(summary.overduePurchase.oldestDue).toBe(`${YEAR}-02-25`);
+    expect(summary.purchaseDueSoon.oldestDue).toBe(addDays(TODAY, 3));
+    expect(summary.unallocatedPayments).not.toHaveProperty('oldestDue');
     expect(summary.unallocatedPayments).toMatchObject({
       count: 1,
       amount: 700_000,
     });
+    // "Còn dở", not "Đang chờ bạn": an unmatched payment is unfinished work, nobody waits on this person for it.
+    expect(summary.unallocatedPayments.group).toBe('open');
     expect(summary.draftSales).toMatchObject({ count: 1 });
     expect(Date.parse(summary.draftSales.oldest)).not.toBeNaN();
-    expect(summary.approvals).toEqual({
-      count: 0,
-      capped: false,
-      oldest: null,
+    // A kind of work with nothing in it is not in the detail answer.
+    expect(summary).not.toHaveProperty('approvals');
+    expect(summary.overdueSales).toMatchObject({
+      module: 'sales',
+      group: 'overdue',
+      urgency: 'high',
     });
+    expect(summary.draftSales).toMatchObject({
+      module: 'sales',
+      group: 'open',
+      urgency: 'low',
+    });
+    // Most urgent first, the card "làm trước" is the first and the groups do not repeat it.
+    expect(summary.order[0]).toBe(summary.focus.key);
+    expect(summary.order).toHaveLength(
+      Object.values(summary.groups as Record<string, string[]>).flat().length +
+        1,
+    );
+    expect(
+      Object.values(summary.groups as Record<string, string[]>).flat(),
+    ).not.toContain(summary.focus.key);
     // The module homes' answer is unchanged: counts only.
     const plain = await data<Row>(admin, '/accounting/homeSummary');
     expect(plain.overdueSales).toEqual({ count: 2, capped: false });
@@ -276,7 +301,14 @@ for (const spec of CHARTS) {
       stranger,
       '/accounting/homeSummary?detail=true',
     );
-    expect(Object.keys(none).sort()).toEqual(['approvals', 'currency']);
+    expect(Object.keys(none).sort()).toEqual([
+      'currency',
+      'focus',
+      'groups',
+      'order',
+    ]);
+    expect(none.order).toEqual([]);
+    expect(none.focus).toBeNull();
 
     /** Every figure of the home page beside what the reports answer. */
     const compare = async () => {
@@ -324,7 +356,30 @@ for (const spec of CHARTS) {
       expect(home.payable).toEqual({
         outstanding: 3_800_000,
         overdue: 3_000_000,
+        notDue: 800_000,
+        topOverdue: {
+          partyType: 'supplier',
+          party: expect.any(String),
+          name: 'Nhà cung cấp B',
+          amount: 3_000_000,
+        },
       });
+      expect(home.receivable.notDue + home.receivable.overdue).toBe(
+        home.receivable.outstanding,
+      );
+      expect(home.receivable.topOverdue).toMatchObject({
+        partyType: 'customer',
+        name: 'Khách A',
+      });
+      // The balances at the start of the month: nothing before the books begin in January, else what January left.
+      const january = TODAY.slice(5, 7) === '01';
+      expect(home.bank.monthStart).toBe(january ? 0 : 100_000_000);
+      expect(home.cash.monthStart).toBe(january ? 0 : 19_000_000);
+      const running = home.months.filter(
+        (month: { current: boolean }) => month.current,
+      );
+      expect(running).toHaveLength(1);
+      expect(running[0].through).toBe(TODAY);
       const profit = await data(
         admin,
         '/accounting/financial/profitAndLoss',
@@ -347,6 +402,41 @@ for (const spec of CHARTS) {
       expect(home.months.map((m: { expense: number }) => m.expense)).toEqual(
         series('Expense').map((value: number | null) => value ?? 0),
       );
+      // The daily balance of cash and bank: thirty days ending today, the last point the money on hand, each day the opening
+      // plus what was posted up to it.
+      expect(home.daily).toHaveLength(
+        Math.min(30, dateDiff(TODAY, `${YEAR}-01-05`) + 1),
+      );
+      expect(home.daily.at(-1)).toEqual({
+        date: TODAY,
+        balance: home.cash.amount + home.bank.amount,
+      });
+      const bankCash = [...home.cash.accounts, ...home.bank.accounts];
+      for (const point of [home.daily[0], home.daily.at(-1)]) {
+        const ledger = await data(
+          admin,
+          `/accounting/reports/trialBalance?from=${YEAR}-01-01&to=${point.date}`,
+        );
+        const closing = ledger.rows
+          .filter((row: { account: string }) => bankCash.includes(row.account))
+          .reduce(
+            (
+              sum: number,
+              row: { closingDebit: number; closingCredit: number },
+            ) => sum + row.closingDebit - row.closingCredit,
+            0,
+          );
+        expect(point.balance).toBe(closing);
+      }
+      // A day that took money out is the largest fall, with the remarks of its voucher; none when no day fell.
+      if (home.dropDay) {
+        expect(home.dropDay.amount).toBeLessThan(0);
+        expect(
+          home.daily.some(
+            (point: { date: string }) => point.date === home.dropDay.date,
+          ),
+        ).toBe(true);
+      }
       return home;
     };
 
@@ -383,5 +473,23 @@ for (const spec of CHARTS) {
     });
     expect(after.cash.amount).toBe(before.cash.amount);
     expect(after.receivable).toEqual(before.receivable);
+
+    // The books of the last days: a payroll paid from the bank is the day cash and bank fell the most, with its remarks.
+    const payday = TODAY > `${YEAR}-01-13` ? addDays(TODAY, -2) : TODAY;
+    await journal(payday, '632', spec.bank, 5_000_000, 'Trả lương');
+    clearResultCache();
+    const paid = await data(admin, '/accounting/homeFinance');
+    expect(paid.bank.amount).toBe(95_000_000);
+    expect(paid.daily.at(-1).balance).toBe(paid.cash.amount + paid.bank.amount);
+    expect(paid.dropDay).toEqual({
+      date: payday,
+      amount: payday === TODAY ? -4_300_000 : -5_000_000,
+      note: 'Trả lương',
+    });
+    expect(
+      paid.daily.find((p: { date: string }) => p.date === payday),
+    ).toBeDefined();
+    // Nobody without `accounting.reports` reads the series either.
+    expect((await stranger.fetch('/accounting/homeFinance')).status).toBe(403);
   });
 }

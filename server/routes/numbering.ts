@@ -215,6 +215,12 @@ export const numberingRoutes: AppApiRouteContribution<Application> =
                     next: z.string().nullable(),
                     nextValue: z.number(),
                     periodKey: z.string(),
+                    usedInPeriod: z.number(),
+                    capacity: z.number().nullable(),
+                    nearlyFull: z.boolean(),
+                    lastIssued: z
+                      .object({ number: z.string(), at: z.string() })
+                      .nullable(),
                   }),
                 ),
               }),
@@ -269,6 +275,12 @@ export const numberingRoutes: AppApiRouteContribution<Application> =
                   next: z.string().nullable(),
                   nextValue: z.number(),
                   periodKey: z.string(),
+                  usedInPeriod: z.number(),
+                  capacity: z.number().nullable(),
+                  nearlyFull: z.boolean(),
+                  lastIssued: z
+                    .object({ number: z.string(), at: z.string() })
+                    .nullable(),
                 }),
               ),
             }),
@@ -285,6 +297,48 @@ export const numberingRoutes: AppApiRouteContribution<Application> =
           data: await translate(() =>
             numbering().state(type, { unitId, at: noonOf(date) }),
           ),
+        });
+      },
+    );
+
+    router.get(
+      '/numbering/series/:seriesId/nextNumbers',
+      allowed('read'),
+      describeRoute({
+        tags: ['Numbering'],
+        summary: 'The next numbers a pattern would issue, read only',
+        description:
+          'The following `count` numbers (3 by default) on `date` (today by default); a pattern with {DV} needs `unitId`. Reads the counter and never raises it, so asking reserves nothing.',
+        operationId: 'getNumberingNextNumbers',
+        responses: {
+          '200': dataResponse(z.object({ numbers: z.array(z.string()) })),
+          ...errors,
+        },
+      }),
+      apiValidator('param', z.object({ seriesId: z.string().min(1).max(64) })),
+      apiValidator(
+        'query',
+        z
+          .object({
+            count: z.coerce.number().int().min(1).max(10).default(3),
+            unitId: z.string().min(1).max(64).optional(),
+            date: day,
+          })
+          .strict(),
+      ),
+      async (context) => {
+        const { seriesId } = context.req.valid('param');
+        const { count, unitId, date } = context.req.valid('query');
+        return context.json({
+          data: {
+            numbers: await translate(() =>
+              numbering().nextNumbers(seriesId, {
+                count,
+                unitId,
+                at: noonOf(date),
+              }),
+            ),
+          },
         });
       },
     );

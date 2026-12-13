@@ -1,5 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { AlertTriangle, Search, Settings, X } from 'lucide-react';
+import { Search, Settings, X } from 'lucide-react';
 import {
   useDeferredValue,
   useEffect,
@@ -25,13 +25,7 @@ import {
   InputGroupInput,
 } from '#components/ui/input-group';
 import { Kbd } from '#components/ui/kbd';
-import {
-  settingsGroups,
-  settingsRegionPages,
-  type SettingsEntry,
-  type SettingsGroup,
-} from '#lib/settings-arrangement';
-import { openState } from '#lib/subsystem';
+import { settingsGroups, settingsRegionPages } from '#lib/settings-arrangement';
 
 import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
 import {
@@ -39,10 +33,17 @@ import {
   routeKey,
 } from '../../routing/route-navigation.js';
 import {
-  routeText,
   settingsSearchIndex,
   type SettingHit,
 } from './settings-search-model.js';
+import type { AttentionItem } from './settings-attention.js';
+import {
+  Attention,
+  BLOCK,
+  GroupBlock,
+  TWO_LINES,
+} from './settings-home-parts.js';
+import { useSettingsAttention } from './use-settings-attention.js';
 
 /**
  * The System settings page: the place to find a setting (owner, 2026-12-11; .agents/rules/shell.md, "System settings:
@@ -68,15 +69,41 @@ export default function SettingsHomePage(): ReactElement {
       ),
     [catalog, routes, denied],
   );
-  // The one line about the system, shown only when something needs a look (docs/design/cai-dat-gon.md, mục 5).
+  // The one line about the system is a row like the others: its sentence says how many things need a look.
   const status = useSystemStatusSummary(
     groups.some((group) =>
       group.entries.some((entry) => entry.key === 'systemStatus'),
     ),
   );
-  const statusRow = groups
+  const attention = useSettingsAttention(groups, routes);
+  const [postponed, setPostponed] = useState(false);
+  const statusPath = groups
     .flatMap((group) => group.entries)
-    .find((entry) => entry.key === 'systemStatus');
+    .find((entry) => entry.key === 'systemStatus')?.route.path;
+  const problems = status?.problems ?? 0;
+  const statusItem = useMemo<AttentionItem | undefined>(
+    () =>
+      problems > 0 && statusPath
+        ? {
+            row: 'systemStatus',
+            kind: 'warn',
+            say: { key: 'systemStatus.problems', params: { count: problems } },
+            button: 'settingsHome.statusOpen',
+            to: statusPath,
+          }
+        : undefined,
+    [problems, statusPath],
+  );
+  const rows = useMemo(
+    () =>
+      new Map(
+        [...attention.rows, ...(statusItem ? [statusItem] : [])].map(
+          (item) => [item.row, item] as const,
+        ),
+      ),
+    [attention.rows, statusItem],
+  );
+  const needsLook = attention.lead !== undefined || rows.size > 0;
   const [query, setQuery] = useState('');
   // The box answers each key at once; the list follows.
   const asked = useDeferredValue(query.trim());
@@ -109,20 +136,23 @@ export default function SettingsHomePage(): ReactElement {
             onEnter={() => results.current?.querySelector('a')?.click()}
             onDown={() => results.current?.querySelector('a')?.focus()}
           />
-          {status && status.problems > 0 && statusRow ? (
-            <StatusLine
-              problems={status.problems}
-              down={status.level === 'down'}
-              to={statusRow.route.path}
+          {searching ? null : (
+            <Attention
+              lead={postponed ? undefined : attention.lead}
+              extra={attention.more}
+              calm={!needsLook && !attention.loading && !attention.unknown}
+              unknown={attention.unknown}
+              onRetry={attention.reload}
+              onPostpone={() => setPostponed(true)}
             />
-          ) : null}
+          )}
           {searching ? (
             <Results hits={hits} query={asked} listRef={results} />
           ) : (
             <div className='@container'>
               <div className='grid grid-cols-1 gap-3'>
                 {groups.map((group) => (
-                  <GroupBlock key={group.key} group={group} />
+                  <GroupBlock key={group.key} group={group} rows={rows} />
                 ))}
               </div>
             </div>
@@ -214,107 +244,6 @@ function SearchBox({
         )}
       </InputGroupAddon>
     </InputGroup>
-  );
-}
-
-const BLOCK =
-  'rounded-xl border border-border bg-card p-2 text-card-foreground';
-const ROW =
-  'flex items-center rounded-lg px-2 py-1 outline-none transition-colors hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50';
-/** A row with a line under its name, and one with the name alone, both a finger's size under a finger. */
-const TWO_LINES = `${ROW} min-h-[48px] gap-3`;
-const NAME_ONLY = `${ROW} min-h-[40px] gap-2 pointer-coarse:min-h-[44px]`;
-
-/** One block: a short row for each page, side by side so that a block leaves no hole beside it. It has no name on screen. */
-function GroupBlock({
-  group,
-}: {
-  readonly group: SettingsGroup;
-}): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <section
-      aria-label={t(group.title)}
-      data-group={group.key}
-      className={BLOCK}
-    >
-      <ul
-        className={`grid grid-cols-1 gap-x-2 @xl:grid-cols-2 ${group.entries.length === 5 ? '@5xl:grid-cols-5' : '@5xl:grid-cols-4'}`}
-      >
-        {group.entries.map((entry) => (
-          <li key={routeKey(entry.route)} className='min-w-0'>
-            <EntryRow entry={entry} />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** "2 chỗ cần xem" and the way to the page that says which. */
-function StatusLine({
-  problems,
-  down,
-  to,
-}: {
-  readonly problems: number;
-  readonly down: boolean;
-  readonly to: string;
-}): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <div
-      role='status'
-      data-slot='settings-status-line'
-      className='flex max-w-2xl items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-sm'
-    >
-      <AlertTriangle
-        aria-hidden
-        className={`size-4 shrink-0 ${down ? 'text-destructive' : 'text-(--status-warning)'}`}
-      />
-      <span className='min-w-0 flex-1 font-medium'>
-        {t('systemStatus.problems', { count: problems })}
-      </span>
-      <Link
-        to={to}
-        state={openState(null)}
-        className='shrink-0 rounded-md px-2 py-1 text-primary outline-none hover:bg-hover focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:py-2.5'
-      >
-        {t('settingsHome.statusOpen')}
-      </Link>
-    </div>
-  );
-}
-
-function EntryRow({ entry }: { readonly entry: SettingsEntry }): ReactElement {
-  const { t } = useTranslation();
-  const description = entry.description ? t(entry.description) : undefined;
-  return (
-    <Link
-      to={entry.route.path}
-      state={openState(null)}
-      data-slot='settings-link'
-      className={description ? TWO_LINES : NAME_ONLY}
-    >
-      <IconTile
-        icon={entry.route.navigation?.icon ?? Settings}
-        tone={entry.tone}
-        size={description ? 32 : 24}
-      />
-      <span className='min-w-0 flex-1'>
-        <span className='block text-sm leading-5 font-medium'>
-          {routeText(t, entry.route)}
-        </span>
-        {description ? (
-          <span
-            title={description}
-            className='block truncate text-xs leading-4 text-muted-foreground'
-          >
-            {description}
-          </span>
-        ) : null}
-      </span>
-    </Link>
   );
 }
 

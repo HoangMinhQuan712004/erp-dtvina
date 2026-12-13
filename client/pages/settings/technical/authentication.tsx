@@ -1,17 +1,13 @@
-import { copyText, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import {
-  CheckIcon,
-  CircleHelpIcon,
-  ClockIcon,
+  ChevronRightIcon,
   FingerprintIcon,
   KeyRoundIcon,
   LandmarkIcon,
   ShieldCheckIcon,
   SquareTerminalIcon,
   UsersRoundIcon,
-  XIcon,
   type LucideIcon,
 } from 'lucide-react';
 import { useMemo, type ReactElement } from 'react';
@@ -19,10 +15,10 @@ import { Link } from 'react-router';
 
 import { CellStack, DataTable } from '#components/data-table';
 import { IconTile } from '#components/icon-tile';
-import type { Tone } from '#components/tone';
 import { Loading } from '#components/loading';
 import { StatusBadge } from '#components/status-badge';
 import { Button, buttonVariants } from '#components/ui/button';
+import type { Tone } from '#components/tone';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearchParams } from '#hooks/use-page-search';
 import {
@@ -31,30 +27,33 @@ import {
 } from '#hooks/use-system-status';
 import { cn } from 'cn';
 
+import { useUserPermission } from '../hooks.js';
 import { SettingsModulePage } from '../settings-module-page.js';
 import { SettingsError } from '../shared.js';
+import { GoogleGuide } from './auth-guide.js';
+import { AuthHead } from './auth-help.js';
+import { AuthPolicy } from './auth-policy.js';
 import {
+  API_KEYS_PATH,
   AUTH_SETTINGS_PATH,
-  conditionsOf,
-  daysOf,
+  AUTH_SUMMARY_PATH,
   GUIDE_PATHS,
-  recoveryBroken,
+  OWN_GUIDES,
   type AuthSettings,
-  type Condition,
+  type AuthSummary,
+  type ExpiredInvitation,
   type Method,
 } from './auth-model.js';
-import { DetailSheet, Facts } from './detail-sheet.js';
-import { StatusLine } from './status-line.js';
 
 /**
- * System settings → Xác thực (docs/design/lam-lai-ky-thuat.md, mục 5). Replaces the plugin's page through
- * `authentication({ settingsComponentLoader })`, reading the plugin's own `GET /api/authentication/settings`. It saves
- * nothing, like the page it replaces: sign-in is configuration set when the application is deployed. What it adds is the
- * answer to "why can people not get their password back", with the three conditions and a message to hand to whoever
- * deploys. The guides for single sign-on, two-factor and passkeys stay the plugin's pages.
+ * System settings → Xác thực (xac-thuc/ghi-chu.md, redrawn 2026-12-12). Replaces the plugin's page through
+ * `authentication({ settingsComponentLoader })`, reading the plugin's own `GET /api/authentication/settings` and the
+ * application's `GET /api/erp/authentication/summary`. Three blocks: the head (is everyone able to sign in, who needs
+ * help and what to do for each), the seven ways to sign in and how to turn each on, and the policy strip. The
+ * configuration is set when the application is deployed, so nothing here saves a setting; the actions are the three the
+ * head offers (unlock, send a reset link, send an invitation again).
  */
 export default function AuthenticationSettingsPage(): ReactElement {
-  const { t } = useTranslation();
   const read = useListData<{ data: AuthSettings }>(AUTH_SETTINGS_PATH, {
     keepPreviousData: true,
   });
@@ -62,8 +61,25 @@ export default function AuthenticationSettingsPage(): ReactElement {
   const status = useListData<{ data: SystemStatus }>(SYSTEM_STATUS_PATH, {
     keepPreviousData: true,
   });
+  const summary = useListData<{ data: AuthSummary }>(AUTH_SUMMARY_PATH, {
+    keepPreviousData: true,
+  });
+  const canInvite = useUserPermission('invite');
+  const expiredCount = summary.data?.data.invitations?.expired ?? 0;
+  // The person behind each lapsed invitation comes from the Users list's own route; read only when there is one.
+  const invitations = useListData<{
+    data: readonly (ExpiredInvitation & { status: string })[];
+  }>('erp/users/invitations', { active: canInvite && expiredCount > 0 });
+  const expired = useMemo(
+    () =>
+      (expiredCount > 0 ? (invitations.data?.data ?? []) : [])
+        .filter((row) => row.status === 'expired')
+        .slice(0, summary.data?.data.limits.listLimit ?? 20),
+    [expiredCount, invitations.data, summary.data],
+  );
   const settings = read.data?.data;
   const email = status.data?.data.checks.find((c) => c.key === 'email');
+  const { t } = useTranslation();
   return (
     <SettingsModulePage
       title={t('technical.auth.title')}
@@ -73,14 +89,20 @@ export default function AuthenticationSettingsPage(): ReactElement {
       <SettingsError error={read.error} retry={read.reload} />
       {!settings && !read.error ? <Loading /> : null}
       {settings ? (
-        <div className='flex flex-col gap-5'>
-          <AuthVerdict
+        <div className='flex flex-col gap-4'>
+          <AuthHead
             settings={settings}
             email={email}
             statusKnown={Boolean(status.data)}
+            summary={summary.data?.data}
+            expired={expired}
+            reload={() => {
+              summary.reload();
+              invitations.reload();
+            }}
           />
           <MethodsTable settings={settings} />
-          <Rows settings={settings} />
+          <AuthPolicy settings={settings} summary={summary.data?.data} />
         </div>
       ) : null}
     </SettingsModulePage>
@@ -100,127 +122,6 @@ const METHOD_LOOK: Readonly<Record<string, { icon: LucideIcon; tone: Tone }>> =
   };
 const FALLBACK_LOOK = { icon: KeyRoundIcon, tone: 'slate' } as const;
 
-/** One of the three conditions of getting a password back, as a small chip: a tick, a cross or a question mark. */
-function ConditionChip({
-  condition,
-}: {
-  readonly condition: Condition;
-}): ReactElement {
-  const { t } = useTranslation();
-  const Icon =
-    condition.state === 'yes'
-      ? CheckIcon
-      : condition.state === 'missing'
-        ? XIcon
-        : CircleHelpIcon;
-  return (
-    <li className='inline-flex items-center gap-1.5 rounded-md border bg-background/70 px-2 py-1 text-xs'>
-      <Icon
-        aria-hidden
-        className={cn(
-          'size-3.5 shrink-0',
-          condition.state === 'yes'
-            ? 'text-(--status-success)'
-            : condition.state === 'missing'
-              ? 'text-destructive'
-              : 'text-(--status-warning)',
-        )}
-      />
-      <span className='font-medium'>
-        {t(`technical.auth.recovery.${condition.key}`)}
-      </span>
-      <span className='text-muted-foreground'>
-        {t(`technical.auth.recovery.state.${condition.state}`)}
-      </span>
-    </li>
-  );
-}
-
-function AuthVerdict({
-  settings,
-  email,
-  statusKnown,
-}: {
-  readonly settings: AuthSettings;
-  readonly email: SystemStatus['checks'][number] | undefined;
-  readonly statusKnown: boolean;
-}): ReactElement {
-  const { t } = useTranslation();
-  const toaster = useToaster();
-  const conditions = useMemo(
-    () => conditionsOf(settings, email),
-    [settings, email],
-  );
-  if (!recoveryBroken(settings))
-    return (
-      <StatusLine level={settings.issues.length ? 'warn' : 'ok'}>
-        {t(
-          settings.issues.length
-            ? 'technical.auth.verdict.look'
-            : 'technical.auth.verdict.ok',
-        )}
-      </StatusLine>
-    );
-  const missing = conditions
-    .filter((c) => c.state !== 'yes')
-    .map((c) => t(`technical.auth.recovery.${c.key}`))
-    .join(', ');
-  const message = t('technical.auth.recovery.message', { missing });
-  // What is only doubtful is said once, under the chips, in the words of the first doubt.
-  const doubt = conditions.find((c) => c.state === 'doubt');
-  const unverified = conditions.some(
-    (c) => c.key === 'sender' && c.state === 'yes' && !statusKnown,
-  );
-  return (
-    <StatusLine
-      level='warn'
-      detail={
-        <>
-          <ul className='flex flex-wrap gap-1.5'>
-            {conditions.map((condition) => (
-              <ConditionChip key={condition.key} condition={condition} />
-            ))}
-          </ul>
-          {doubt || unverified ? (
-            <p className='mt-1.5 text-xs text-muted-foreground'>
-              {doubt
-                ? t(`technical.auth.recovery.doubt.${doubt.why}`)
-                : t('technical.auth.recovery.unverified')}
-            </p>
-          ) : null}
-        </>
-      }
-      actions={
-        <>
-          <Button
-            variant='outline'
-            onClick={() => {
-              void copyText(message).then((ok) =>
-                toaster.show({
-                  type: ok ? 'success' : 'error',
-                  title: ok
-                    ? t('technical.auth.recovery.copied')
-                    : t('technical.common.copyFailed'),
-                }),
-              );
-            }}
-          >
-            {t('technical.auth.recovery.copy')}
-          </Button>
-          <Link
-            to='/settings/users'
-            className={cn(buttonVariants({ variant: 'outline' }))}
-          >
-            {t('technical.auth.recovery.openUsers')}
-          </Link>
-        </>
-      }
-    >
-      {t('technical.auth.recovery.title')}
-    </StatusLine>
-  );
-}
-
 function MethodCell({
   method,
   title,
@@ -230,13 +131,65 @@ function MethodCell({
   readonly title: string;
   readonly description: string;
 }): ReactElement {
-  const look = METHOD_LOOK[method.id] ?? FALLBACK_LOOK;
   return (
     <span className='flex min-w-0 items-center gap-3'>
-      <IconTile icon={look.icon} tone={look.tone} size={32} />
-      <CellStack wrap primary={title} secondary={description} />
+      <MethodIcon method={method} />
+      <CellStack wrap='full' primary={title} secondary={description} />
     </span>
   );
+}
+
+/** The way into a method that is not on: its own drawer, the plugin's guide, or nothing (it needs a person to deploy). */
+function HowCell({
+  method,
+  onGuide,
+}: {
+  readonly method: Method;
+  readonly onGuide: (id: string) => void;
+}): ReactElement | string {
+  const { t } = useTranslation();
+  if (method.id === 'api-key')
+    return (
+      <Link
+        to={API_KEYS_PATH}
+        className={cn(
+          buttonVariants({ variant: 'link', size: 'sm' }),
+          'h-6 px-0',
+        )}
+      >
+        {t('technical.auth.table.openKeys')}
+        <ChevronRightIcon aria-hidden className='size-4' />
+      </Link>
+    );
+  if (method.status === 'enabled') return t('technical.auth.table.done');
+  const own = method.guide && OWN_GUIDES.includes(method.guide);
+  const guide = method.guide ? GUIDE_PATHS[method.guide] : undefined;
+  if (own)
+    return (
+      <Button
+        variant='link'
+        size='sm'
+        className='h-6 px-0 pointer-coarse:min-h-11'
+        onClick={() => onGuide(method.guide!)}
+      >
+        {t('technical.auth.howToTurnOn')}
+        <ChevronRightIcon aria-hidden className='size-4' />
+      </Button>
+    );
+  if (guide)
+    return (
+      <Link
+        to={guide}
+        className={cn(
+          buttonVariants({ variant: 'link', size: 'sm' }),
+          'h-6 px-0',
+        )}
+      >
+        {t('technical.auth.howToTurnOn')}
+        <ChevronRightIcon aria-hidden className='size-4' />
+      </Link>
+    );
+  return t('technical.auth.table.byInstaller');
 }
 
 function MethodsTable({
@@ -248,14 +201,16 @@ function MethodsTable({
   const [params, setParams] = usePageSearchParams();
   const words = (text: Method['title']): string =>
     t(text.key, { ns: text.ns, defaultValue: text.defaultValue ?? text.key });
-  const selected = settings.methods.find((m) => m.id === params.get('method'));
-  const select = (id: string | null) =>
+  // The Google drawer opens by the address (`?guide=social`), so a link or a reload brings it back.
+  const guide = params.get('guide');
+  const openGuide = (id: string | null) =>
     setParams((current) => {
       const next = new URLSearchParams(current);
-      if (id) next.set('method', id);
-      else next.delete('method');
+      if (id) next.set('guide', id);
+      else next.delete('guide');
       return next;
     });
+  const on = settings.methods.filter((m) => m.status === 'enabled').length;
   const badge = (method: Method) => (
     <StatusBadge
       dot={false}
@@ -271,193 +226,86 @@ function MethodsTable({
       header: t('technical.auth.method'),
       accessorFn: (m) => words(m.title),
       cell: ({ row }) => (
-        <MethodCell
-          method={row.original}
-          title={words(row.original.title)}
-          description={words(row.original.description)}
-        />
+        <span className='flex min-w-0 items-center gap-3'>
+          {/* 24px, not 32: a 32px tile made every one-line row 35px (rule 22 wants 32px). The card keeps 32px. */}
+          <MethodIcon method={row.original} size={24} />
+          <span className='min-w-0 font-medium break-words whitespace-normal'>
+            {words(row.original.title)}
+          </span>
+        </span>
       ),
+      meta: { wrap: true, minWidth: 220 },
+    },
+    {
+      id: 'about',
+      header: t('technical.auth.table.about'),
+      accessorFn: (m) => words(m.description),
+      // A squeezed column wraps its own text: the cell is `nowrap` unless the content says otherwise (audit 2026-12-13: text touched the column line at 768 and 1024).
+      cell: ({ row }) => (
+        <span className='break-words whitespace-normal'>
+          {words(row.original.description)}
+        </span>
+      ),
+      meta: { wrap: true, minWidth: 260 },
     },
     {
       id: 'status',
       header: t('technical.auth.status'),
       accessorFn: (m) => m.status,
       cell: ({ row }) => badge(row.original),
+      meta: { fitWidth: 110 },
+    },
+    {
+      id: 'how',
+      header: t('technical.auth.table.how'),
+      enableSorting: false,
+      cell: ({ row }) => <HowCell method={row.original} onGuide={openGuide} />,
+      meta: { fitWidth: 150 },
     },
   ];
   return (
-    <>
+    <section className='flex flex-col gap-2'>
+      <h2 className='flex flex-wrap items-baseline gap-x-3 text-sm font-semibold'>
+        {t('technical.auth.methods')}
+        <span className='text-sm font-normal text-muted-foreground'>
+          {t('technical.auth.table.count', {
+            on,
+            total: settings.methods.length,
+          })}
+        </span>
+      </h2>
       <DataTable<Method>
         tableId='settings.authentication.methods'
         columns={columns}
         data={settings.methods}
         getRowId={(m) => m.id}
         pagination={false}
-        onRowClick={(row) => select(row.original.id)}
         renderCard={(row) => (
-          <button
-            type='button'
-            onClick={() => select(row.original.id)}
-            className='flex w-full items-center justify-between gap-3 rounded-lg border bg-card p-3 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11'
-          >
-            <MethodCell
-              method={row.original}
-              title={words(row.original.title)}
-              description={words(row.original.description)}
-            />
-            {badge(row.original)}
-          </button>
+          <div className='flex flex-col gap-2 rounded-lg border bg-card p-3 text-sm'>
+            <div className='flex items-start justify-between gap-2'>
+              <MethodCell
+                method={row.original}
+                title={words(row.original.title)}
+                description={words(row.original.description)}
+              />
+              {badge(row.original)}
+            </div>
+            <HowCell method={row.original} onGuide={openGuide} />
+          </div>
         )}
       />
-      <MethodSheet
-        method={selected}
-        onClose={() => select(null)}
-        words={words}
-        badge={selected ? badge(selected) : null}
-      />
-    </>
-  );
-}
-
-function MethodSheet({
-  method,
-  onClose,
-  words,
-  badge,
-}: {
-  readonly method: Method | undefined;
-  readonly onClose: () => void;
-  readonly words: (text: Method['title']) => string;
-  readonly badge: ReactElement | null;
-}): ReactElement {
-  const { t } = useTranslation();
-  const guide = method?.guide ? GUIDE_PATHS[method.guide] : undefined;
-  return (
-    <DetailSheet
-      open={Boolean(method)}
-      onClose={onClose}
-      title={method ? words(method.title) : ''}
-      badge={badge}
-      actions={
-        method && method.status !== 'enabled' && guide ? (
-          <Link to={guide} className={cn(buttonVariants())}>
-            {t('technical.auth.howToTurnOn')}
-          </Link>
-        ) : null
-      }
-    >
-      {method ? (
-        <>
-          <p>{words(method.description)}</p>
-          {method.status !== 'enabled' ? (
-            <p className='text-muted-foreground'>
-              {t('technical.auth.offHint')}
-            </p>
-          ) : null}
-        </>
-      ) : null}
-    </DetailSheet>
-  );
-}
-
-function Rows({ settings }: { readonly settings: AuthSettings }): ReactElement {
-  const { t } = useTranslation();
-  const yes = (value: boolean) =>
-    t(value ? 'technical.common.yes' : 'technical.common.no');
-  const days = (seconds: number) =>
-    t('technical.auth.days', { count: daysOf(seconds) });
-  const groups: readonly {
-    readonly title: string;
-    readonly icon: LucideIcon;
-    readonly tone: Tone;
-    readonly items: readonly (readonly [string, string])[];
-  }[] = [
-    {
-      title: t('technical.auth.passwords'),
-      icon: KeyRoundIcon,
-      tone: 'blue',
-      items: [
-        [
-          t('technical.auth.rows.passwordLength'),
-          t('technical.auth.rows.range', {
-            min: settings.password.minLength.value,
-            max: settings.password.maxLength.value,
-          }),
-        ],
-        [
-          t('technical.auth.rows.username'),
-          t('technical.auth.rows.range', {
-            min: settings.password.username.minLength,
-            max: settings.password.username.maxLength,
-          }),
-        ],
-        [
-          t('technical.auth.rows.selfSignUp'),
-          t(
-            settings.registration.selfSignUp.value
-              ? 'technical.auth.rows.selfSignUpOn'
-              : 'technical.auth.rows.selfSignUpOff',
-          ),
-        ],
-        [
-          t('technical.auth.rows.verifyEmail'),
-          yes(settings.registration.requireEmailVerification.value),
-        ],
-        [
-          t('technical.auth.rows.forgot'),
-          t(
-            settings.passwordReset.available
-              ? 'technical.auth.rows.forgotOn'
-              : 'technical.auth.rows.forgotOff',
-          ),
-        ],
-      ],
-    },
-    {
-      title: t('technical.auth.sessions'),
-      icon: ClockIcon,
-      tone: 'teal',
-      items: [
-        [
-          t('technical.auth.rows.keepSignedIn'),
-          days(settings.session.expiresIn.value),
-        ],
-        [
-          t('technical.auth.rows.renew'),
-          t('technical.auth.rows.renewValue', {
-            count: daysOf(settings.session.updateAge.value),
-          }),
-        ],
-        [
-          t('technical.auth.rows.otherDevices'),
-          t('technical.auth.rows.otherDevicesValue'),
-        ],
-        [
-          t('technical.auth.rows.httpsOnly'),
-          yes(settings.session.cookie.secure),
-        ],
-        [
-          t('technical.auth.rows.rateLimit'),
-          t(
-            settings.security.rateLimit.enabled
-              ? 'technical.auth.rows.rateLimitOn'
-              : 'technical.auth.rows.rateLimitOff',
-          ),
-        ],
-      ],
-    },
-  ];
-  return (
-    <section className='grid gap-x-10 gap-y-6 rounded-lg border bg-card p-4 lg:grid-cols-2'>
-      {groups.map((group) => (
-        <div key={group.title} className='flex min-w-0 flex-col gap-3'>
-          <h2 className='flex items-center gap-2 text-sm font-semibold'>
-            <IconTile icon={group.icon} tone={group.tone} size={24} />
-            {group.title}
-          </h2>
-          <Facts items={group.items} />
-        </div>
-      ))}
+      <GoogleGuide open={guide === 'social'} onClose={() => openGuide(null)} />
     </section>
   );
+}
+
+function MethodIcon({
+  method,
+  size = 32,
+}: {
+  readonly method: Method;
+  readonly size?: 24 | 32;
+}): ReactElement {
+  const look = METHOD_LOOK[method.id] ?? FALLBACK_LOOK;
+  return <IconTile icon={look.icon} tone={look.tone} size={size} />;
 }

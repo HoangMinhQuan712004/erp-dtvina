@@ -25,7 +25,9 @@ interface Picture {
 /** The size in pixels of a PNG, JPEG or GIF, or `undefined` when the bytes are none of them. */
 export function pictureSize(
   bytes: Buffer,
-): { extension: Picture['extension']; width: number; height: number } | undefined {
+):
+  | { extension: Picture['extension']; width: number; height: number }
+  | undefined {
   if (bytes.length > 24 && bytes.readUInt32BE(0) === 0x89504e47)
     return {
       extension: 'png',
@@ -44,7 +46,11 @@ export function pictureSize(
       if (bytes[offset] !== 0xff) return undefined;
       const marker = bytes[offset + 1] as number;
       const length = bytes.readUInt16BE(offset + 2);
-      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker))
+      if (
+        marker >= 0xc0 &&
+        marker <= 0xcf &&
+        ![0xc4, 0xc8, 0xcc].includes(marker)
+      )
         return {
           extension: 'jpg',
           height: bytes.readUInt16BE(offset + 5),
@@ -149,8 +155,14 @@ export async function placePictures(
       replacement = whole
         .replace(/r:embed="[^"]*"/u, `r:embed="${relation}"`)
         .replace(/ descr="data:image\/[^"]*"/u, ' descr=""')
-        .replace(/<wp:extent cx="\d+" cy="\d+"\/>/u, `<wp:extent cx="${cx}" cy="${cy}"/>`)
-        .replace(/<a:ext cx="\d+" cy="\d+"\/>/u, `<a:ext cx="${cx}" cy="${cy}"/>`);
+        .replace(
+          /<wp:extent cx="\d+" cy="\d+"\/>/u,
+          `<wp:extent cx="${cx}" cy="${cy}"/>`,
+        )
+        .replace(
+          /<a:ext cx="\d+" cy="\d+"\/>/u,
+          `<a:ext cx="${cx}" cy="${cy}"/>`,
+        );
     } else {
       // A value that is not a picture the converter can draw: show nothing rather than a 1 pixel dot or a long text.
       replacement = '';

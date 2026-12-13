@@ -55,7 +55,7 @@ export function clip(h: H, _ctx: CheckContext): Finding[] {
     // Rule 22 (2026-12-08): a field's label line (the party's tax id and address, `doc-field-sub`) and a record's purpose line
     // (rule 38) may be cut with CutText too.
     const inFieldSub = el.closest(
-      '[data-slot=doc-field-sub], [data-slot=record-purpose]',
+      '[data-slot=doc-field-sub], [data-slot=record-purpose], [data-slot=breadcrumb-caption], [data-slot=breadcrumb-page]',
     );
     const where = inPicker || inTab || inGroupLabel || inCard || inFieldSub;
     const report = (msg: string, suspect = false) =>
@@ -110,9 +110,9 @@ export function clip(h: H, _ctx: CheckContext): Finding[] {
   return h.collapse(out);
 }
 
-/** Rule 20: computed font size outside the scale 12, 13, 14, 15, 16, 20 (11 allowed for the small labels that have their own rule). */
+/** Rule 20: computed font size outside the scale 12, 13, 14, 15, 16, 20, 28 (28 is the overview's focus figure, `text-28`; 11 allowed for the small labels that have their own rule). */
 export function fontSizes(h: H, _ctx: CheckContext): Finding[] {
-  const scale = new Set([11, 12, 13, 14, 15, 16, 20]);
+  const scale = new Set([11, 12, 13, 14, 15, 16, 20, 28]);
   const grouped = new Map<string, Finding>();
   for (const el of h.all2('*')) {
     if (!h.inPage(el) || el instanceof SVGElement) continue;
@@ -138,7 +138,7 @@ export function fontSizes(h: H, _ctx: CheckContext): Finding[] {
       ...h.make(
         '20',
         'font',
-        `Cỡ chữ ${size}px nằm ngoài thang 12/13/14/15/16/20 (${slot}/${el.tagName.toLowerCase()})`,
+        `Cỡ chữ ${size}px nằm ngoài thang 12/13/14/15/16/20/28 (${slot}/${el.tagName.toLowerCase()})`,
         el,
       ),
       count: 1,

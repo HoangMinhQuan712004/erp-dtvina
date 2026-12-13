@@ -24,6 +24,7 @@ import { z } from 'zod';
 
 import { organizationServiceToken } from '../organization/service.js';
 import { userDirectoryToken } from '../users/directory.js';
+import { loginLockServiceToken } from '../users/login-lock.js';
 import {
   columnsOf,
   createdAtPartitions,
@@ -114,6 +115,10 @@ export const usersListRoutes: AppApiRouteContribution<Application> =
       return scope.findUserIds(role, database.connection());
     }
 
+    /** When each of these people last changed their password, from the sign-in state row (one query per page). */
+    const passwordChanges = (ids: readonly string[]) =>
+      app.container.resolve(loginLockServiceToken).passwordChangedAt(ids);
+
     async function partitionsFor(
       sort: 'email' | 'status' | 'roles',
       order: 'asc' | 'desc',
@@ -147,7 +152,7 @@ export const usersListRoutes: AppApiRouteContribution<Application> =
         tags: ['Users'],
         summary: 'People for the Users settings page, sortable by any column',
         description:
-          'Records as the Users plugin returns them, plus `primaryUnit` ({id, title} or null), `unitCount`, `jobTitle` (title in the primary unit), `position` (head, deputy, staff or null) and `lastSignInAt` (latest successful sign-in or session activity). Organisation columns count effective units only. `q` ignores accents and case. Sorts: name, email, username, status, roles, createdAt, primaryUnit, lastSignInAt; empty values last. Filters: status, roleScope+role, `unit=none`, `signIn=never`. Requires `user` read.',
+          'Records as the Users plugin returns them, plus `primaryUnit` ({id, title} or null), `unitCount`, `jobTitle` (title in the primary unit), `position` (head, deputy, staff or null), `lastSignInAt` (latest successful sign-in or session activity) and `passwordChangedAt` (when the password last changed; null when no change was recorded). Organisation columns count effective units only. `q` ignores accents and case. Sorts: name, email, username, status, roles, createdAt, primaryUnit, lastSignInAt; empty values last. Filters: status, roleScope+role, `unit=none`, `signIn=never`. Requires `user` read.',
         operationId: 'listErpUsers',
         responses: {
           '200': listResponse(
@@ -193,10 +198,11 @@ export const usersListRoutes: AppApiRouteContribution<Application> =
           const respond = async (ids: readonly string[], total: number) => {
             const records = await Promise.all(ids.map((id) => users().get(id)));
             const signIns = await lastSignIns(connection, ids);
+            const changes = await passwordChanges(ids);
             return context.json({
               data: records.map((user) => ({
                 ...user,
-                ...columnsOf(snapshot, user.id, signIns),
+                ...columnsOf(snapshot, user.id, signIns, changes),
               })),
               meta: { total, page, pageSize },
             });
@@ -217,10 +223,13 @@ export const usersListRoutes: AppApiRouteContribution<Application> =
               connection,
               result.items.map((user) => user.id),
             );
+            const changes = await passwordChanges(
+              result.items.map((user) => user.id),
+            );
             return context.json({
               data: result.items.map((user) => ({
                 ...user,
-                ...columnsOf(snapshot, user.id, signIns),
+                ...columnsOf(snapshot, user.id, signIns, changes),
               })),
               meta: {
                 total: result.total,

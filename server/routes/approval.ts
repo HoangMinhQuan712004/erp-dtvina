@@ -677,6 +677,34 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
       },
     );
 
+    router.post(
+      '/approvals/admin/delegations/preview',
+      allowed('delegations'),
+      describeRoute({
+        tags: ['Approvals'],
+        summary: 'What a delegation of someone would do, without saving it',
+        description:
+          'Read-only: `moving` is how many tasks pending for `fromUserId` the delegation would move when `moveExisting` is on (the first five listed), `overlap` whether it covers part of another delegation of the same person. Needs the `delegations` action; nothing is written.',
+        operationId: 'previewApprovalDelegation',
+        responses: { '200': dataResponse(Anything), ...errors },
+      }),
+      apiValidator('json', AdminDelegationInput),
+      async (context) => {
+        const input = context.req.valid('json');
+        return context.json({
+          data: await translate(() =>
+            service().previewDelegation({
+              fromUserId: input.fromUserId,
+              toUserId: input.toUserId,
+              startsAt: new Date(input.startsAt),
+              endsAt: new Date(input.endsAt),
+              types: input.types ?? null,
+            }),
+          ),
+        });
+      },
+    );
+
     // ---- Flows (System settings › Quy trình, tab Luồng duyệt) ---------------------------------------------------
 
     router.get(
@@ -727,6 +755,13 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
             kind: field.kind,
             ...(field.ref ? { ref: field.ref } : {}),
             title: type.fields[name]?.title ?? `documents.columns.${name}`,
+            // The choices of a choice field (titles are translation keys): the splitter offers one chip per value.
+            ...(type.fields[name]?.options
+              ? { options: type.fields[name]!.options }
+              : {}),
+            ...(type.fields[name]?.catalog
+              ? { catalog: type.fields[name]!.catalog }
+              : {}),
           })),
         });
       },

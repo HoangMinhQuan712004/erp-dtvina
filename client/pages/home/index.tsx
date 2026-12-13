@@ -4,12 +4,14 @@ import { Navigate } from 'react-router';
 
 import { useCommandPalette } from '#components/command-palette';
 import { Loading } from '#components/loading';
+import { useMediaQuery } from '#components/list-detail/layout';
 import { PageContainer } from '#components/page-container';
 import { openState } from '#lib/subsystem';
 
 import { railTarget } from '../../layouts/module-navigation.js';
 import { useRouteAccess, useRouteTree } from '../../routing/route-context.js';
 import { buildRouteNavigation } from '../../routing/route-navigation.js';
+import { HeroArt } from './art.js';
 import { HomeDashboard } from './dashboard.js';
 import { SetupForm } from './setup-form.js';
 import { SetupGuide, SetupStrip } from './setup-guide.js';
@@ -61,12 +63,13 @@ function ShellHome({
 }: {
   readonly palette: NonNullable<ReturnType<typeof useCommandPalette>>;
 }): ReactElement {
+  const { t } = useTranslation();
   const setup = useSetup();
   const { status } = setup;
   if (status && !status.declared)
     return (
       <PageContainer className='mx-auto max-w-6xl'>
-        <SetupForm status={status} onDone={setup.take} />
+        <FirstSetup status={status} onDone={setup.take} />
       </PageContainer>
     );
   const guide = status?.guide;
@@ -77,7 +80,7 @@ function ShellHome({
       ? { status, guide, steps, onChange: setup.take }
       : null;
   return (
-    <HomeFrame>
+    <HomeFrame plain>
       {setup.waiting ? (
         <Loading />
       ) : (
@@ -94,16 +97,90 @@ function ShellHome({
             ) : undefined
           }
           leadOnly={open}
+          setupNote={
+            open && status && steps
+              ? t('homeSetup.guide.heroNote', {
+                  company: status.company.name,
+                  count: steps.filter((s) => !s.done && !s.skipped).length,
+                })
+              : undefined
+          }
         />
       )}
     </HomeFrame>
   );
 }
 
+/**
+ * The declaration of the company, step 1 of 7: the form on the left, and on the right (from 768px, with the picture) what
+ * the other six steps are, which can be done in any order or later.
+ */
+function FirstSetup({
+  status,
+  onDone,
+}: {
+  readonly status: NonNullable<ReturnType<typeof useSetup>['status']>;
+  readonly onDone: (next: typeof status) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const wide = useMediaQuery('(min-width: 768px)');
+  const rest = (status.guide?.steps ?? []).map((step) => step.key);
+  const names = rest.length
+    ? rest
+    : ([
+        'bank',
+        'customers',
+        'suppliers',
+        'stock',
+        'opening',
+        'users',
+      ] as const);
+  return (
+    <div className='grid overflow-hidden rounded-xl border bg-card md:grid-cols-2'>
+      <SetupForm status={status} onDone={onDone} framed={false} />
+      {wide ? (
+        <aside
+          data-slot='home-setup-aside'
+          className='relative flex flex-col gap-3 border-l bg-muted/60 px-8 py-6'
+        >
+          <div className='relative h-60 text-primary'>
+            <HeroArt
+              name='finance'
+              className='inset-0 right-0 w-full lg:w-full'
+            />
+          </div>
+          <h2 className='font-heading text-16 font-semibold'>
+            {t('homeSetup.first.after', { count: names.length })}
+          </h2>
+          <p className='text-sm text-muted-foreground'>
+            {t('homeSetup.first.any')}
+          </p>
+          <ol className='grid grid-cols-2 gap-x-6 gap-y-2 text-sm'>
+            {names.map((name, index) => (
+              <li key={name} className='flex items-center gap-2'>
+                <span
+                  aria-hidden
+                  className='flex size-5 items-center justify-center rounded-full border text-[0.6875rem] font-semibold tabular-nums'
+                >
+                  {index + 2}
+                </span>
+                {t(`homeSetup.steps.${name}.title`)}
+              </li>
+            ))}
+          </ol>
+        </aside>
+      ) : null}
+    </div>
+  );
+}
+
 function HomeFrame({
   children,
+  plain = false,
 }: {
   readonly children?: ReactNode;
+  /** The greeting strip of the page draws the day and the title itself. */
+  readonly plain?: boolean;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   // The day the page was opened; a page left open overnight shows it until the next visit.
@@ -113,13 +190,15 @@ function HomeFrame({
   }).format(now);
 
   return (
-    <PageContainer className='mx-auto max-w-6xl space-y-5'>
-      <header className='flex flex-wrap items-baseline gap-x-3 gap-y-0.5'>
-        <h1 className='font-heading text-xl font-semibold tracking-tight'>
-          {t('navigation.home')}
-        </h1>
-        <p className='text-sm text-muted-foreground'>{today}</p>
-      </header>
+    <PageContainer className='space-y-5'>
+      {plain ? null : (
+        <header className='flex flex-wrap items-baseline gap-x-3 gap-y-0.5'>
+          <h1 className='font-heading text-xl font-semibold tracking-tight'>
+            {t('navigation.home')}
+          </h1>
+          <p className='text-sm text-muted-foreground'>{today}</p>
+        </header>
+      )}
       {children}
     </PageContainer>
   );

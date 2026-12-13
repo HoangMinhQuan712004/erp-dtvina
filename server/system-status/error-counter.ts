@@ -3,6 +3,7 @@ import { defineHttpMiddleware } from '@nocobase/app-server/router';
 import { loggingToken } from '@nocobase/app-server/logging';
 import { createServiceToken } from '@nocobase/service-provider';
 import { Redis, type RedisOptions } from 'ioredis';
+import { matchedRoutes } from 'hono/route';
 
 /**
  * Counts the requests the application answered with a 5xx code, minute by minute, for the "Lỗi máy chủ" row of Tình trạng
@@ -14,11 +15,40 @@ export const MINUTE_MS = 60_000;
 /** A minute's counter is kept this long: the job reads the last few minutes, the check at most ten. */
 const KEEP_SECONDS = 2 * 60 * 60;
 
+/** Which request failed: the route it matched (never the path with ids in it) and a short sample of what went wrong. */
+export interface ErrorDetail {
+  readonly method: string;
+  readonly route: string;
+  readonly status: number;
+  readonly message?: string;
+}
+
+/** The failures of one route over a stretch of time. */
+export interface ErrorRoute {
+  readonly method: string;
+  readonly route: string;
+  readonly count: number;
+  readonly lastAt: number;
+  readonly status: number;
+  readonly sample?: string;
+}
+
+/** Routes are kept by hour for this long, then expire by themselves (a day and a bit, so a 24 hour read is whole). */
+const ROUTE_KEEP_SECONDS = 25 * 60 * 60;
+const HOUR_MS = 60 * 60_000;
+const MAX_SAMPLE = 160;
+/** More routes than this in one hour are not kept: a flood of distinct paths must not grow the store. */
+const MAX_ROUTES_PER_HOUR = 200;
+
+const hourOf = (at: number): number => Math.floor(at / HOUR_MS);
+
 export interface ErrorCounter {
   /** Counts one failed request. Never throws and never waits: counting must not slow or break an answer. */
-  hit(at?: number): void;
+  hit(at?: number, detail?: ErrorDetail): void;
   /** Failed requests answered in [from, to). */
   count(from: number, to: number): Promise<number>;
+  /** The routes that failed in [from, to), the most failures first. */
+  routes(from: number, to: number): Promise<ErrorRoute[]>;
   close(): Promise<void>;
 }
 
@@ -36,8 +66,31 @@ function minutesIn(from: number, to: number): number[] {
 
 export class MemoryErrorCounter implements ErrorCounter {
   private readonly minutes = new Map<number, number>();
+  private readonly byRoute = new Map<
+    string,
+    { hour: number; entry: ErrorRoute }
+  >();
 
-  hit(at = Date.now()): void {
+  hit(at = Date.now(), detail?: ErrorDetail): void {
+    if (detail) {
+      const hour = hourOf(at);
+      const key = `${hour} ${detail.method} ${detail.route}`;
+      const old = this.byRoute.get(key)?.entry;
+      for (const [k, v] of this.byRoute)
+        if (v.hour < hour - ROUTE_KEEP_SECONDS / 3600) this.byRoute.delete(k);
+      if (old || this.byRoute.size < MAX_ROUTES_PER_HOUR * 25)
+        this.byRoute.set(key, {
+          hour,
+          entry: {
+            method: detail.method,
+            route: detail.route,
+            count: (old?.count ?? 0) + 1,
+            lastAt: at,
+            status: detail.status,
+            ...(detail.message ? { sample: clip(detail.message) } : {}),
+          },
+        });
+    }
     const minute = minuteOf(at);
     this.minutes.set(minute, (this.minutes.get(minute) ?? 0) + 1);
     const oldest = minute - KEEP_SECONDS / 60;
@@ -52,19 +105,54 @@ export class MemoryErrorCounter implements ErrorCounter {
     return Promise.resolve(total);
   }
 
+  routes(from: number, to: number): Promise<ErrorRoute[]> {
+    const merged = new Map<string, ErrorRoute>();
+    for (const { hour, entry } of this.byRoute.values()) {
+      if (hour < hourOf(from) || hour > hourOf(to - 1)) continue;
+      mergeRoute(merged, entry);
+    }
+    return Promise.resolve(sortRoutes(merged));
+  }
+
   close(): Promise<void> {
     return Promise.resolve();
   }
 }
+
+const clip = (text: string): string =>
+  text.length > MAX_SAMPLE ? `${text.slice(0, MAX_SAMPLE - 1)}…` : text;
+
+function mergeRoute(into: Map<string, ErrorRoute>, entry: ErrorRoute): void {
+  const key = `${entry.method} ${entry.route}`;
+  const old = into.get(key);
+  if (!old) {
+    into.set(key, entry);
+    return;
+  }
+  const newer = entry.lastAt >= old.lastAt ? entry : old;
+  into.set(key, {
+    ...newer,
+    count: old.count + entry.count,
+    ...((newer.sample ?? old.sample)
+      ? { sample: newer.sample ?? old.sample! }
+      : {}),
+  });
+}
+
+const sortRoutes = (merged: Map<string, ErrorRoute>): ErrorRoute[] =>
+  [...merged.values()].sort((a, b) => b.count - a.count || b.lastAt - a.lastAt);
 
 /** The part of ioredis the counter uses, so a test may stand in for it. */
 export interface RedisLike {
   multi(): {
     incr(key: string): unknown;
     expire(key: string, seconds: number): unknown;
+    hincrby(key: string, field: string, by: number): unknown;
+    hset(key: string, field: string, value: string): unknown;
     exec(): Promise<unknown>;
   };
   mget(...keys: string[]): Promise<(string | null)[]>;
+  hgetall(key: string): Promise<Record<string, string>>;
   quit(): Promise<unknown>;
 }
 
@@ -79,12 +167,30 @@ export class RedisErrorCounter implements ErrorCounter {
     return `${this.prefix}:${minute}`;
   }
 
-  hit(at = Date.now()): void {
+  hit(at = Date.now(), detail?: ErrorDetail): void {
     const key = this.key(minuteOf(at));
     try {
       const pipeline = this.redis.multi();
       pipeline.incr(key);
       pipeline.expire(key, KEEP_SECONDS);
+      if (detail) {
+        // One hash of counts and one of the last failure of each route, per hour; both expire by themselves.
+        const counts = `${this.prefix}:routes:${hourOf(at)}`;
+        const lasts = `${this.prefix}:routelast:${hourOf(at)}`;
+        const field = `${detail.method} ${detail.route}`;
+        pipeline.hincrby(counts, field, 1);
+        pipeline.hset(
+          lasts,
+          field,
+          JSON.stringify({
+            at,
+            status: detail.status,
+            ...(detail.message ? { message: clip(detail.message) } : {}),
+          }),
+        );
+        pipeline.expire(counts, ROUTE_KEEP_SECONDS);
+        pipeline.expire(lasts, ROUTE_KEEP_SECONDS);
+      }
       void pipeline.exec().catch((error: Error) => this.onError?.(error));
     } catch (error) {
       this.onError?.(error as Error);
@@ -96,6 +202,34 @@ export class RedisErrorCounter implements ErrorCounter {
     if (!keys.length) return 0;
     const values = await this.redis.mget(...keys);
     return values.reduce((sum, value) => sum + Number(value ?? 0), 0);
+  }
+
+  async routes(from: number, to: number): Promise<ErrorRoute[]> {
+    const merged = new Map<string, ErrorRoute>();
+    for (let hour = hourOf(from); hour <= hourOf(to - 1); hour++) {
+      const [counts, lasts] = await Promise.all([
+        this.redis.hgetall(`${this.prefix}:routes:${hour}`),
+        this.redis.hgetall(`${this.prefix}:routelast:${hour}`),
+      ]);
+      for (const [field, count] of Object.entries(counts)) {
+        const space = field.indexOf(' ');
+        let last: { at?: number; status?: number; message?: string } = {};
+        try {
+          last = JSON.parse(lasts[field] ?? '{}') as typeof last;
+        } catch {
+          // A broken value keeps the count and loses the sample.
+        }
+        mergeRoute(merged, {
+          method: field.slice(0, space),
+          route: field.slice(space + 1),
+          count: Number(count),
+          lastAt: last.at ?? hour * HOUR_MS,
+          status: last.status ?? 500,
+          ...(last.message ? { sample: last.message } : {}),
+        });
+      }
+    }
+    return sortRoutes(merged);
   }
 
   async close(): Promise<void> {
@@ -186,6 +320,18 @@ export function createErrorCounter(
   );
 }
 
+/** The route pattern that answered (`/api/reports/:id`), not the path asked: ids would make every request its own row. */
+function routeOf(context: Parameters<typeof matchedRoutes>[0]): string {
+  // A catch-all (`/*`, `/api/*`) names nothing; the last route that names a real pattern does.
+  const found = matchedRoutes(context).filter(
+    (route) => !route.path.endsWith('*'),
+  );
+  const path = found.at(-1)?.path ?? context.req.path;
+  return path
+    .replace(/\/[0-9a-f]{8}-[0-9a-f-]{27}|\/\d+/giu, '/:id')
+    .slice(0, 120);
+}
+
 let lastLogged = 0;
 /** Says which request failed (method, path without query, status), at most once a second, so a burst can be traced. */
 function logServerError(
@@ -212,16 +358,26 @@ export const serverErrorCountMiddleware = defineHttpMiddleware<Application>({
   register(router, app) {
     router.use('*', async (context, next) => {
       let failed = false;
+      let failedMessage: string | undefined;
       try {
         await next();
       } catch (error) {
         failed = true;
+        failedMessage = error instanceof Error ? error.message : undefined;
         throw error;
       } finally {
         if (failed || context.res.status >= 500) {
           const container = app.container;
           if (container.has(errorCounterToken))
-            container.resolve(errorCounterToken).hit();
+            container.resolve(errorCounterToken).hit(Date.now(), {
+              method: context.req.method,
+              route: routeOf(context),
+              status: failed ? 500 : context.res.status,
+              // Hono answers an error nobody caught itself and leaves it on the context.
+              ...((failedMessage ?? context.error?.message)
+                ? { message: failedMessage ?? context.error?.message }
+                : {}),
+            });
           logServerError(
             app,
             context.req.method,

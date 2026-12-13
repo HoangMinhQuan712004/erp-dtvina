@@ -19,6 +19,8 @@ const homeSetup = {
       'The setup did not finish. Check the connection and press again; what is done is kept.',
   },
   guide: {
+    heroNote:
+      '{{company}} is declared. {{count}} steps are left; do them in any order.',
     title: 'Initial setup',
     progress: '{{done}} of {{total}} done',
     strip: 'Initial setup, {{done}} of {{total}} done',
@@ -35,6 +37,26 @@ const homeSetup = {
     viewItems: 'View items',
     viewWarehouses: 'View warehouses',
     viewEntries: 'View journal entries',
+  },
+  bank: {
+    added: 'Accounts added',
+    name: 'Account name',
+    bank: 'Bank',
+    number: 'Account number',
+    ledger: 'Ledger account',
+    none: 'No account yet.',
+    add: 'Add a bank account',
+    chooseAt: 'Can be chosen at once in',
+    at: {
+      receipt: 'Receipts',
+      payment: 'Payments',
+      statement: 'Bank statements',
+    },
+  },
+  first: {
+    step: 'Step {{step}} of {{total}}',
+    after: '{{count}} steps left after this one',
+    any: 'Do them in any order, or later.',
   },
   steps: {
     company: {

@@ -91,7 +91,14 @@ export function TemplatePreviewPane({
     ? documentLabels.labels && JSON.stringify(documentLabels.labels)
     : '{}';
   const [attempt, setAttempt] = useState(0);
-  const key = JSON.stringify([template.id, template.revisionId, language, labelsText, record.data, attempt]);
+  const key = JSON.stringify([
+    template.id,
+    template.revisionId,
+    language,
+    labelsText,
+    record.data,
+    attempt,
+  ]);
   const [stored, setStored] = useState<{ key: string; view: View }>();
   const view: View =
     isDocument && record.isSuccess && record.data === null
@@ -149,7 +156,7 @@ export function TemplatePreviewPane({
   return (
     <div
       data-slot='print-view'
-      className='relative h-[min(60dvh,52rem)] min-h-72 sm:h-[min(70dvh,52rem)] overflow-hidden rounded-md border bg-muted/40'
+      className='relative h-[min(42dvh,52rem)] min-h-72 sm:h-[min(70dvh,52rem)] overflow-hidden rounded-md border bg-muted/40'
     >
       {view.state === 'ready' ? <PdfPages blob={view.blob} /> : null}
       {view.state === 'loading' ? (

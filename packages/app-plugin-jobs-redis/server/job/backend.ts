@@ -32,6 +32,8 @@ import type {
   JobsRetentionPolicy,
   ResolvedRedisJobsConfig,
 } from '../../config/index.js';
+import { countDone } from '../directory.js';
+import { currentJobRequester } from './requester.js';
 import { workerName } from '../worker-name.js';
 
 /** Immutable submission metadata stored by BullMQ, not execution-local state. */
@@ -39,6 +41,8 @@ export interface RedisJobData {
   readonly jobName: string;
   readonly payload: unknown;
   readonly enqueuedAt: number;
+  /** The id of the person whose request queued the job (`setJobRequester`); absent for work nobody asked for. */
+  readonly requestedBy?: string;
 }
 
 /** The public Queue surface this backend owns; narrow enough for typed doubles. */
@@ -179,12 +183,14 @@ export class RedisJobBackend implements JobBackend {
     if (!queue) throw new Error('The job queue is not open.');
     const jobId = randomUUID();
     const enqueuedAt = Date.now();
+    const requestedBy = currentJobRequester();
     await queue.add(
       submission.jobName,
       {
         jobName: submission.jobName,
         payload: submission.payload,
         enqueuedAt,
+        ...(requestedBy ? { requestedBy } : {}),
       },
       {
         jobId,
@@ -284,6 +290,7 @@ export class RedisJobBackend implements JobBackend {
         // Stored on the BullMQ job, where other processes can read it.
         reportProgress: (progress) => job.updateProgress(progress),
       });
+      await countDone(this.config, this.queue);
     } catch (error) {
       if (error instanceof JobHandlerNotRegisteredError) {
         throw new UnrecoverableError(error.message);

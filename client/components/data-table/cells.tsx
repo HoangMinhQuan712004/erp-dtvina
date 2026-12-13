@@ -64,6 +64,7 @@ export function PersonCell({
   secondary,
   size = 24,
   className,
+  wrap,
 }: {
   readonly id: string | number;
   readonly name: string;
@@ -73,11 +74,13 @@ export function PersonCell({
   readonly secondary?: ReactNode;
   readonly size?: 24 | 32;
   readonly className?: string;
+  /** As `CellStack`'s: `'full'` lets an email or account line wrap instead of being cut on a narrow screen. */
+  readonly wrap?: boolean | 'full';
 }): ReactElement {
   return (
     <span className={cn('flex min-w-0 items-start gap-2', className)}>
       <PersonAvatar id={id} name={name} src={src} size={size} decorative />
-      <CellStack primary={primary ?? name} secondary={secondary} />
+      <CellStack primary={primary ?? name} secondary={secondary} wrap={wrap} />
     </span>
   );
 }

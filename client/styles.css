@@ -48,6 +48,10 @@
   --text-20: 1.25rem;
   --text-20--line-height: 1.3;
   --text-20--letter-spacing: -0.01em;
+  /* 28: only the focus figures of an overview screen (Home: the money figure, the totals of the to-do cards, the greeting). */
+  --text-28: 1.75rem;
+  --text-28--line-height: 1.2;
+  --text-28--letter-spacing: -0.015em;
   /* Record-layout surfaces and bars (set per theme): the table head, the thin column line, and the progress bar colours. */
   --color-table-head: var(--table-head);
   --color-table-column-line: var(--table-column-line);
@@ -73,6 +77,9 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-logo-surface: var(--logo-surface);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -1237,13 +1244,12 @@ label[data-focus-visible],
 [data-slot='table-head'] [data-slot='data-table-heading'] {
   vertical-align: top;
 }
-/* By touch the sort button is a 44px target; a heading in it starts on the same line (7px down, as a plain heading) whether it takes one line
-   or two, so the heads of one row do not start their text at different heights (rule 30). */
+/* By touch the sort button is a 44px target that stands in the head's padding (margin -7px each side), so the head is 44px high.
+   The heading is centred in that 44px, like a plain heading (rule 30): top-aligned with 7px of padding it sat 8px above the
+   middle of the head (UI audit 2026-12-12, loi-dot-1 item 1). */
 @media (pointer: coarse) {
   [data-slot='table-head'] [data-slot='data-table-sort'] {
-    align-items: flex-start;
-    /* The button's own 7px plus the margin that pulls it into the head's padding: its text starts where a plain heading's does. */
-    padding-block: 7px;
+    align-items: center;
     margin-block: -7px;
   }
 }

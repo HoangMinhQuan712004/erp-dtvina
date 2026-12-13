@@ -65,7 +65,9 @@ import {
   conditionEditor,
   quyTrinh5,
   quyTrinh6,
+  quyTrinh7,
 } from './quy-trinh-duyet/zh-CN.js';
+import { usersRedo } from './nguoi-dung/zh-CN.js';
 import {
   numberingRedo,
   numberingV2,
@@ -73,6 +75,7 @@ import {
 } from './lam-lai-5-module/zh-CN.js';
 import notificationSettings from './notification-settings/zh-CN.js';
 import systemStatus from './system-status/zh-CN.js';
+import settingsAttention, { companyPage } from './settings-attention/zh-CN.js';
 import inboxZhCN from '../extensions/nocobase-inbox/locales/zh-CN.js';
 import fileUi from '../extensions/nocobase-file-component-ui/locales/zh-CN.js';
 import type { AppResource } from './en-US.js';
@@ -130,6 +133,55 @@ const zhCN: AppResource = {
     revokeRoleTitle: '撤销“{{name}}”的角色？',
     revokeRoleHint: '将移除所列角色授予的访问权限。',
     invalidEmail: '请输入有效邮箱',
+  },
+  // 登录页（负责人 2026-12-12 批准）。
+  loginPage: {
+    brand: 'Superb ERP',
+    firstTitle: '登录',
+    firstDescription: '使用用户名或公司邮箱。',
+    returningHello: '欢迎回来',
+    notYou: '不是你？',
+    otherAccount: '使用其他账号',
+    capsLock: '大写锁定已开启',
+    submit: '登录',
+    submitReturning: '开始工作',
+    submitting: '正在进入',
+    or: '或',
+    google: '使用 Google 登录',
+    forgotUsername: '忘记用户名？请联系公司管理员。',
+    identifierHint: '例如 thong.le 或 thong@company.com',
+    passwordHint: '你的密码',
+    language: '语言',
+    blockedTitle: '尝试次数过多',
+    blockedWait: '你所在的网络登录尝试次数过多，请在 {{time}} 后重试。',
+    blockedNoTime: '你所在的网络登录尝试次数过多，请等待几分钟后重试。',
+    blockedLeft: '剩余',
+    retry: '重试',
+    enteringTitle: '你好，{{name}}',
+    enteringTitleAnonymous: '已登录',
+    enteringSub: '正在打开你的工作台',
+    enteringLabel: '登录成功',
+    artLabel: '应用能做什么',
+    dotsLabel: '选择图片',
+    dotLabel: '查看：{{tag}}',
+    slideOf: '第 {{n}} 张，共 {{total}} 张',
+    slides: {
+      approve: {
+        tag: '单据审批',
+        title: '等你审批的事项都在收件箱',
+        body: '付款申请、付款单、发票：打开查看，一次批准多张。',
+      },
+      finance: {
+        tag: '会计',
+        title: '账簿遵循会计制度',
+        body: '科目表、账簿和报表按第 99 号或第 133 号通知执行，由公司选择。',
+      },
+      logistics: {
+        tag: '库存与销售',
+        title: '库存和销售共用一套目录',
+        body: '商品、客户、仓库只需设置一次，销售订单和出入库单共同使用。',
+      },
+    },
   },
   navigation: {
     ...systemZhCN.navigation,
@@ -495,6 +547,7 @@ const zhCN: AppResource = {
         sessionRevoke: '撤销会话',
         sessionsRevoke: '撤销多个会话',
         otherSessionsRevoke: '撤销其他会话',
+        deviceNotMine: '报告了不认识的设备',
       },
       access: {
         denied: '权限拒绝',
@@ -554,6 +607,8 @@ const zhCN: AppResource = {
         lookup: '查找用户',
         resend: '重新发送邀请',
         resetPassword: '重置密码',
+        unlock: '解锁被锁定的账户',
+        sendResetLink: '发送重置密码链接',
         revokeSessions: '撤销登录会话',
       },
       asset: { restore: '恢复资产', scrap: '报废资产' },
@@ -562,6 +617,7 @@ const zhCN: AppResource = {
         create: '创建 API key',
         update: '修改 API key',
         delete: '撤销 API key',
+        permissionAdd: '为 API key 添加权限',
       },
       authorization: {
         '*': '其他权限操作',
@@ -600,6 +656,7 @@ const zhCN: AppResource = {
         escalate: '超时上报',
         overdue: '审批超时',
         delegate: '转给受托人',
+        lockTransfer: '账号锁定时转交审批',
       },
       work: {
         create: '生成工作',
@@ -949,6 +1006,8 @@ const zhCN: AppResource = {
   conditionEditor,
   quyTrinh5,
   quyTrinh6,
+  quyTrinh7,
+  usersRedo,
   numberingRedo,
   numberingV2,
   printRedo,
@@ -2388,6 +2447,8 @@ const zhCN: AppResource = {
   notificationSettings,
   // Cài đặt hệ thống › Tình trạng hệ thống (docs/design/cai-dat-gon.md, mục 5).
   systemStatus,
+  settingsAttention,
+  companyPage,
   org: {
     title: '组织',
     description: '部门树，以及各部门的负责人、副职和成员',
@@ -2584,6 +2645,28 @@ const zhCN: AppResource = {
       pickTitle: '将 {{name}} 移动到',
     },
     archive: {
+      rows: {
+        theseUnits: '这些部门',
+        none: '没有人和步骤受影响。',
+        units_one: '下级 {{count}} 个部门也将不再生效。',
+        units_other: '下级 {{count}} 个部门也将不再生效。',
+        people_one: '{{count}} 人不再属于{{unit}}。',
+        people_other: '{{count}} 人不再属于{{unit}}。',
+        noUnit_one: '其中 {{count}} 人没有其他部门，将进入“无部门的人员”。',
+        noUnit_other: '其中 {{count}} 人没有其他部门，将进入“无部门的人员”。',
+        role_one: '{{role}}：{{count}} 人失去该角色，因为只通过该部门获得。',
+        role_other: '{{role}}：{{count}} 人失去该角色，因为只通过该部门获得。',
+        rolesMore_one: '另有 {{count}} 个角色也有人失去。',
+        rolesMore_other: '另有 {{count}} 个角色也有人失去。',
+        steps_one: '{{count}} 个发往此处的步骤将无人接收。',
+        steps_other: '{{count}} 个发往此处的步骤将无人接收。',
+        stepsNamed_one: '{{count}} 个发往此处的步骤将无人接收：{{names}}。',
+        stepsNamed_other: '{{count}} 个发往此处的步骤将无人接收：{{names}}。',
+        stepsNamedMore_one:
+          '{{count}} 个发往此处的步骤将无人接收：{{names}}，另有 {{more}} 个。',
+        stepsNamedMore_other:
+          '{{count}} 个发往此处的步骤将无人接收：{{names}}，另有 {{more}} 个。',
+      },
       impact:
         '下级 {{units}} 个部门将不再生效，{{people}} 人失去通过该分支获得的角色。',
       impactSteps_one: '{{count}} 个发往该分支的步骤将无人接收。',
@@ -2736,6 +2819,7 @@ const zhCN: AppResource = {
       UNIT_IN_USE: '此部门已被使用，只能归档，不能删除。',
       TRANSFER_TARGET_INVALID:
         '无法转到所选单位：该单位不存在、已归档或就是本单位。',
+      TRANSFER_SEAT_INVALID: '一个部门只有一位负责人：请选择一人。',
     },
     permissions: {
       section: '组织',
@@ -2858,10 +2942,32 @@ const zhCN: AppResource = {
       primariesSet_other: '{{unit}} 成为 {{count}} 人的主部门',
     },
     transfer: {
+      leave: '离开{{unit}}',
+      leaveHint: '取消勾选则同时留在两个部门（兼任）。',
+      titleLabel: '新部门的职位名称',
+      titlePlaceholder: '保留现有职位名称',
+      primary: '设为主部门',
+      seatNeedsLeave: '仅在离开{{unit}}时才能选择职位。',
+      detailKeep: '，保留职位名称',
+      detailTitle: '，职位名称“{{title}}”',
+      detailSeat: '，担任{{position}}',
+      detailPrimary: '，设为主部门',
+      summary:
+        '{{names}}从{{from}}调到{{to}}{{detail}}。在通知上点“撤销”即可还原。',
+      summaryAlso:
+        '{{names}}加入{{to}}，并继续留在{{from}}（兼任）。在通知上点“撤销”即可移出。',
+      namesTwo: '{{a}}和{{b}}',
+      namesMore_one: '{{a}}、{{b}}等 {{count}} 人',
+      namesMore_other: '{{a}}、{{b}}等 {{count}} 人',
+      confirmAlso: '加入部门',
+      also_one: '已将 {{count}} 人加入{{unit}}',
+      also_other: '已将 {{count}} 人加入{{unit}}',
+      alsoOne: '已将{{name}}加入{{unit}}',
       action: '调到其他部门',
       title_one: '将 {{count}} 人调到其他部门',
       title_other: '将 {{count}} 人调到其他部门',
       titleOne: '将 {{name}} 调到其他部门',
+      dialogTitle: '分配到部门',
       description:
         '他们离开 {{unit}} 并加入你选择的部门，职务保持不变。以 {{unit}} 为主部门的人，新部门成为其主部门。负责人、副职和调度人职位不会随之转移。',
       target: '新部门',
@@ -2927,9 +3033,13 @@ const zhCN: AppResource = {
       description: '不属于任何部门的已启用账号。',
       search: '按姓名或用户名搜索',
       username: '用户名',
+      roles: '角色',
+      createdAt: '创建时间',
+      noRole: '暂无角色',
       empty: '每个人都已有部门。',
       noMatch: '没有匹配的人员。',
       addTo: '添加到部门',
+      addOne: '将 {{name}} 添加到部门',
       addTitle_one: '将 {{count}} 人添加到部门',
       addTitle_other: '将 {{count}} 人添加到部门',
       addDescription: '你选择的部门将成为他们的主部门。立即保存，可撤销。',
@@ -3672,6 +3782,7 @@ const zhCN: AppResource = {
         registrationDetails: '注册信息',
         companyDescription: '公司简介',
         companyLogo: '公司标志',
+        brandColor: '品牌色',
         reportingCurrency: '报告币种',
         defaultCurrency: '记账币种',
         costCenter: '默认成本中心',
@@ -4523,6 +4634,12 @@ const zhCN: AppResource = {
         failedCount_one: '{{count}} 个失败',
         failedCount_other: '{{count}} 个失败',
         noNumber: '尚无单号',
+        column: {
+          number: '单号',
+          status: '状态',
+          failed: '后续动作',
+          since: '自',
+        },
         since: '自 {{when}}',
         more: '显示更多',
       },
@@ -4829,6 +4946,8 @@ const zhCN: AppResource = {
       create: '委托',
       saved: '已设置委托。',
       cancel: '取消委托',
+      stateColumn: '状态',
+      rowActions: '“{{name}}”委托的操作',
       cancelled: '已取消委托。',
       failed: '无法加载或保存委托。',
       emptyTitle: '暂无委托',
@@ -5503,6 +5622,13 @@ const zhCN: AppResource = {
       openWithCount_one: '邀请，{{count}} 条未关闭',
       openWithCount_other: '邀请，{{count}} 条未关闭',
       description: '邀请 7 天内有效。已接受或已撤销的邀请在此保留 90 天。',
+      views: {
+        label: '邀请状态',
+        open: '待处理',
+        accepted: '已接受',
+        revoked: '已撤销',
+        all: '全部',
+      },
       status: {
         pending: '待接受',
         expired: '已过期',
@@ -6624,6 +6750,23 @@ const zhCN: AppResource = {
   },
   overrides: {
     ...rebrandZhCN,
+    '@nocobase/app-plugin-authentication': {
+      ...rebrandZhCN['@nocobase/app-plugin-authentication'],
+      // The plugin's own lines joined two facts with "·"; the owner's rule is a comma or a second line, never the dot.
+      settings: {
+        security: {
+          keys_authSecrets_one:
+            '在 auth.secrets 中设置，当前 v{{version}}，保留 {{count}} 个旧版本',
+          keys_authSecrets_other:
+            '在 auth.secrets 中设置，当前 v{{version}}，保留 {{count}} 个旧版本',
+          keys_secretsKeys_one:
+            '由 secrets.keys 派生，当前 v{{version}}，保留 {{count}} 个旧版本',
+          keys_secretsKeys_other:
+            '由 secrets.keys 派生，当前 v{{version}}，保留 {{count}} 个旧版本',
+          rateLimitOn: '开启，每 {{window}}最多 {{max}} 次',
+        },
+      },
+    },
     // The built-in settings categories as three of the four groups of System settings (`pages/settings/shell-routes.ts`).
     '@nocobase/app-client': {
       settings: {
@@ -6632,6 +6775,8 @@ const zhCN: AppResource = {
           automation: '通用',
           other: '技术',
         },
+        // 个人设置 v4：第二组为安全。
+        personal: { categories: { account: '账号', integrations: '安全' } },
       },
     },
     // UX review 2026-11-21, F17: one term per concept ("Vai trò" for a permission set) and no mistranslations.

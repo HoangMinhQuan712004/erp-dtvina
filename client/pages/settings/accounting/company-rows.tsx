@@ -24,6 +24,7 @@ import {
   type AccountFilter,
 } from './form.js';
 import { LinkValue, optionText } from './link-value.js';
+import { BrandColorRow } from './brand-color-row.js';
 import { companyHint, companyLabel, keyExists } from './row-text.js';
 import { createContext, useContext } from 'react';
 import { asText, type useAccountingForm } from './use-form.js';
@@ -360,6 +361,12 @@ function MasterRow({
   );
 }
 
+/** The brand colour row; the hint follows the same switch as the other rows. */
+function BrandRow({ form }: { readonly form: Form }): ReactElement {
+  const hint = useHint();
+  return <BrandColorRow form={form} hint={hint('brandColor')} />;
+}
+
 function LogoRow({ form }: { readonly form: Form }): ReactElement {
   const { t } = useTranslation();
   const hint = useHint();
@@ -545,6 +552,7 @@ export function useCompanyRows(
     if (name in MASTER_PICKS)
       return <MasterRow key={name} name={name as MasterName} form={form} />;
     if (name === 'companyLogo') return <LogoRow key={name} form={form} />;
+    if (name === 'brandColor') return <BrandRow key={name} form={form} />;
     if (name === 'exceptionBudgetApproverRole')
       return <BudgetRoleRow key={name} form={form} />;
     if (

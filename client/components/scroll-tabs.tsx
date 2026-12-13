@@ -54,23 +54,106 @@ export function ScrollTabs({
   useLayoutEffect(() => {
     measure();
   }, [measure, tabs.length]);
+  // The selected tab is brought to the middle of the strip BEFORE the first paint (a layout effect, and setting
+  // `scrollLeft` never animates), so a screen opened on a tab far to the right is never drawn with that tab half hidden
+  // (UI audit 2026-12-13, rule 35 at 390). It is centred by hand on the scroller's own box, because `scrollIntoView`
+  // measured the strip before the chevron this very scroll makes appear had narrowed it. It runs again when the chevrons
+  // appear (`more`) and after the fonts have settled, and only moves when the tab is not wholly inside.
+  const settlingRef = useRef(false);
+  const bring = useCallback(() => {
+    const scroller = scrollerRef.current;
+    const tab = scroller?.querySelector<HTMLElement>(
+      '[role="tab"][aria-selected="true"], [data-active]',
+    );
+    if (!scroller || !tab) return;
+    const room = scroller.getBoundingClientRect();
+    const box = tab.getBoundingClientRect();
+    const edge = 48; // the fade at a side that still hides tabs
+    const inside =
+      box.left >= room.left + (scroller.scrollLeft > 1 ? edge : 0) &&
+      box.right <=
+        room.right -
+          (scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1
+            ? edge
+            : 0);
+    if (inside) return;
+    const target =
+      scroller.scrollLeft +
+      (box.left - room.left) -
+      (scroller.clientWidth - box.width) / 2;
+    scroller.scrollLeft = Math.max(0, target);
+  }, []);
   // The strip itself and the tabs inside it: the tabs widen after the first measure without the strip changing (a
   // count that arrives later, the web font replacing the fallback), and watching only the strip left a cut-off last
-  // tab with no chevron (user profile at 390, 2026-11-24).
+  // tab with no chevron (user profile at 390, 2026-11-24). A change of the strip's WIDTH (the window narrowed to a
+  // phone, the phone turned) brings the selected tab back into view too: the settling window above has long closed by
+  // then, and the UI audit opens a screen wide and narrows it to 390, which left the selected tab outside the strip
+  // (rule 35, 2026-12-13). Tabs that only widen are followed until the person scrolls the strip by hand.
+  const touchedRef = useRef(false);
+  const lastWidthRef = useRef(0);
   useEffect(() => {
     const node = scrollerRef.current;
     if (!node || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
+    // A resize re-opens a short settling window: the chevrons that appear narrow the strip once more, and the
+    // audit measures a moment after the window changed (rule 35 at 390 stayed open for API key, Cơ sở dữ liệu,
+    // Lưu trữ tệp and Plugin in the common strip of Tình trạng hệ thống, 2026-12-13). The selected tab is brought
+    // in on several frames, not one, until the person touches the strip.
+    let frames: number[] = [];
+    let closing: number | undefined;
+    const follow = () => {
+      for (const frame of frames) window.clearTimeout(frame);
+      frames = [];
+      settlingRef.current = true;
+      bring();
+      for (let i = 0; i < 6; i += 1) {
+        const id = window.setTimeout(bring, 40 * (i + 1));
+        frames.push(id);
+      }
+      window.clearTimeout(closing);
+      closing = window.setTimeout(() => {
+        settlingRef.current = false;
+      }, 300);
+    };
+    const observer = new ResizeObserver(() => {
+      measure();
+      const resized = node.clientWidth !== lastWidthRef.current;
+      lastWidthRef.current = node.clientWidth;
+      if (resized) follow();
+      else if (!touchedRef.current) bring();
+    });
     observer.observe(node);
     if (node.firstElementChild) observer.observe(node.firstElementChild);
+    window.addEventListener('resize', follow);
     void document.fonts?.ready.then(measure);
-    return () => observer.disconnect();
-  }, [measure]);
-  useEffect(() => {
-    const active =
-      scrollerRef.current?.querySelector<HTMLElement>('[data-active]');
-    active?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-  }, [value]);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', follow);
+      for (const frame of frames) window.clearTimeout(frame);
+      window.clearTimeout(closing);
+    };
+  }, [measure, bring]);
+  useLayoutEffect(() => {
+    // Measure first so the chevrons (which narrow the strip) are in place, then centre, in the same frame.
+    settlingRef.current = true;
+    touchedRef.current = false;
+    measure();
+    bring();
+    const frame = requestAnimationFrame(() => requestAnimationFrame(bring));
+    const later = window.setTimeout(() => {
+      bring();
+      settlingRef.current = false;
+    }, 150);
+    void document.fonts?.ready.then(bring);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(later);
+    };
+  }, [value, bring, measure]);
+  // The chevrons appearing or going narrows or widens the strip; while the page is settlingRef the tab follows, afterwards
+  // the person's own scrolling is left alone.
+  useLayoutEffect(() => {
+    if (settlingRef.current) bring();
+  }, [more.left, more.right, bring]);
   const step = (direction: 1 | -1) => {
     const node = scrollerRef.current;
     if (!node) return;
@@ -99,6 +182,13 @@ export function ScrollTabs({
       <div
         ref={scrollerRef}
         onScroll={measure}
+        // A hand on the strip ends the automatic following of the selected tab.
+        onPointerDown={() => {
+          touchedRef.current = true;
+        }}
+        onWheel={() => {
+          touchedRef.current = true;
+        }}
         // A deliberate sideways scroller: the chevrons show when more tabs sit off screen.
         data-scroll-affordance=''
         // The marker the responsive checks read for a deliberate horizontal scroller (components.md).

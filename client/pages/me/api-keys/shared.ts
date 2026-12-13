@@ -1,4 +1,5 @@
 import { useApiClient } from '@nocobase/app-client';
+import { useEffect, useState } from 'react';
 import type { KeyPermissionEditorProps } from '@nocobase/app-plugin-authorization/client/settings';
 import { useMemo } from 'react';
 
@@ -105,3 +106,48 @@ export function lastUsedText(
 ): string {
   return key.lastUsedAt ? agoText(key.lastUsedAt, language) : never;
 }
+
+/** Calls a key made in the last 7 days: `days` is today first, `total` their sum (`GET me/apiKeyUsage`). */
+export interface KeyUsage {
+  readonly days: readonly number[];
+  readonly total: number;
+}
+
+/**
+ * The 7-day calls of these keys from the daily counter. Undefined while it loads or when it cannot be read: a screen
+ * then leaves the number out and never shows a false zero.
+ */
+export function useKeyUsage(
+  ids: readonly string[],
+  revision = 0,
+): Readonly<Record<string, KeyUsage>> | undefined {
+  const api = useApiClient();
+  const [usage, setUsage] = useState<Record<string, KeyUsage>>();
+  const joined = ids.slice(0, 50).join(',');
+  useEffect(() => {
+    if (!joined) return undefined;
+    let active = true;
+    api
+      .request<{ data: Record<string, KeyUsage> }>({
+        path: `me/apiKeyUsage?ids=${encodeURIComponent(joined)}`,
+      })
+      .then(
+        (result) => {
+          if (active) setUsage(result.data);
+        },
+        () => undefined,
+      );
+    return () => {
+      active = false;
+    };
+  }, [api, joined, revision]);
+  return usage;
+}
+
+/** The status chip's tone of each state a key can be in (`StatusBadge`). */
+export const STATUS_TONE = {
+  ok: 'success',
+  expiresSoon: 'warning',
+  idle: 'warning',
+  expired: 'danger',
+} as const;

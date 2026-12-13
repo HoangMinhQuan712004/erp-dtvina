@@ -54,6 +54,8 @@ export interface ChildRow {
   readonly order: number;
   /** Sub-units of this row in effect. */
   readonly childCount: number;
+  /** What the row asks to look at (`attentionOf`); set by the tab once the server flags are known. */
+  readonly attention?: readonly Attention[];
 }
 
 /** The direct sub-units, or every unit below (`all`), in tree order; walked without recursion for deep trees. */
@@ -147,4 +149,33 @@ export function shownRows(
     const text = foldSearchText(`${unit.title} ${unit.id}`);
     return words.every((word) => text.includes(word));
   });
+}
+
+/** What a row asks to look at, most pressing first (the "Cần xem" column of Đơn vị con). */
+export const ATTENTION_ORDER = [
+  'noHead',
+  'noRecv',
+  'noDisp',
+  'archSteps',
+  'empty',
+] as const;
+export type Attention = (typeof ATTENTION_ORDER)[number];
+
+/**
+ * The things to look at on one sub-unit: the local marks (no head, nobody in it) and, once the server flags arrived,
+ * the unit's intake and steps. A unit that is archived or out of effect asks for nothing.
+ */
+export function attentionOf(
+  unit: OrgUnitRow,
+  flags: UnitFlags | undefined,
+): Attention[] {
+  if (!unit.active || !unit.effective) return [];
+  const server = flags?.get(unit.id) ?? [];
+  const found = new Set<Attention>();
+  if (lacksHead(unit)) found.add('noHead');
+  if (hasNobody(unit)) found.add('empty');
+  for (const flag of server)
+    if (flag === 'noRecv' || flag === 'noDisp' || flag === 'archSteps')
+      found.add(flag);
+  return ATTENTION_ORDER.filter((key) => found.has(key));
 }

@@ -204,3 +204,55 @@ export const sizeText = (bytes: number, language: string): string =>
   bytes >= 1024 * 1024
     ? `${new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(bytes / 1024 / 1024)} MB`
     : `${new Intl.NumberFormat(language, { maximumFractionDigits: 0 }).format(Math.max(1, bytes / 1024))} KB`;
+
+/** What `GET /api/print/stats` says about prints over the last days: per document type or report, and per template. */
+export interface PrintStats {
+  readonly days: number;
+  readonly total: number;
+  readonly targets: Readonly<Record<string, { readonly runs: number }>>;
+  readonly templates: Readonly<Record<string, { readonly runs: number }>>;
+}
+
+/** The print counts of the last 30 days. A failure leaves the numbers out; the page works without them. */
+export function usePrintStats(): PrintStats | undefined {
+  const api = useApiClient();
+  const { data } = useQuery({
+    queryKey: [...KEY, 'stats'],
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async ({ signal }) =>
+      (await api.request<{ data: PrintStats }>({ path: 'print/stats', signal }))
+        .data,
+  });
+  return data;
+}
+
+export interface TemplateStats {
+  readonly days: number;
+  readonly runs: number;
+  readonly people: number;
+  readonly lastAt: string | null;
+  readonly lastBy: string | null;
+  readonly recent: readonly {
+    readonly at: string;
+    readonly by: string | null;
+  }[];
+}
+
+/** One template's print numbers and its latest prints, for its drawer. */
+export function useTemplateStats(id: string): TemplateStats | undefined {
+  const api = useApiClient();
+  const { data } = useQuery({
+    queryKey: [...KEY, 'stats', id],
+    staleTime: 30_000,
+    retry: false,
+    queryFn: async ({ signal }) =>
+      (
+        await api.request<{ data: TemplateStats }>({
+          path: `print/templates/${encodeURIComponent(id)}/stats`,
+          signal,
+        })
+      ).data,
+  });
+  return data;
+}

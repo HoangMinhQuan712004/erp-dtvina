@@ -144,7 +144,9 @@ export class UserAdminService {
     const conn = connection ?? this.database.connection();
     const ids = [...(await this.administrators(conn))];
     const people = await this.enabledPeople(conn, ids);
-    const live = ids.filter((id) => people.has(id) && !people.get(id)!.disabled);
+    const live = ids.filter(
+      (id) => people.has(id) && !people.get(id)!.disabled,
+    );
     const found: { id: string; email: string | null }[] = [];
     for (let at = 0; at < live.length; at += 500) {
       const rows = await conn.query
@@ -505,6 +507,37 @@ export class UserAdminService {
   }
 
   /**
+   * Locks one account (the Người dùng screen's "Khoá tài khoản"): the guards, then the Users plugin's disable, then
+   * `after` (the move of the pending approval tasks, `server/users/lock.ts`), with the trail row the plugin's own route
+   * leaves plus what moved. Called again for an account already locked it skips the disable and runs `after`, so a lock
+   * cut short is finished by pressing it again. Throws `UserAdminError` for a guard or an unknown account.
+   */
+  async lock<R>(
+    userId: string,
+    actor: UserActor,
+    trailAction: string,
+    after: (person: { id: string; name: string }) => Promise<R>,
+  ): Promise<R> {
+    const connection = this.database.connection();
+    const person = (await this.enabledPeople(connection, [userId])).get(userId);
+    if (!person)
+      throw new UserAdminError('USER_NOT_FOUND', `No account ${userId}.`);
+    await this.assertAllowed('disable', userId, actor, connection);
+    if (!person.disabled) await this.management().disable(userId, actor.id);
+    const result = await after({ id: userId, name: person.name });
+    await this.audit()?.recordStandalone({
+      category: 'admin',
+      action: trailAction,
+      actor: { type: 'user', id: actor.id },
+      objectType: 'user',
+      objectId: userId,
+      objectLabel: person.name,
+      changes: { details: { lock: result as unknown as object } },
+    });
+    return result;
+  }
+
+  /**
    * Disables, enables or signs out many accounts (F2): each one through the Users plugin, after the guards, with the
    * trail row the plugin's own route would leave. One person's refusal does not stop the others.
    */
@@ -513,6 +546,8 @@ export class UserAdminService {
     ids: readonly string[],
     actor: UserActor,
     trailAction: string,
+    /** Runs after an account is disabled (the lock's move of approval tasks); its answer goes on the trail row. */
+    afterDisable?: (person: { id: string; name: string }) => Promise<unknown>,
   ): Promise<BulkOutcome[]> {
     const outcomes: BulkOutcome[] = [];
     const people = await this.enabledPeople(this.database.connection(), [
@@ -530,8 +565,11 @@ export class UserAdminService {
         continue;
       }
       try {
-        if (action === 'disable') await this.management().disable(id, actor.id);
-        else if (action === 'enable')
+        let after: unknown;
+        if (action === 'disable') {
+          await this.management().disable(id, actor.id);
+          after = await afterDisable?.({ id, name: person.name });
+        } else if (action === 'enable')
           await this.management().enable(id, actor.id);
         else await this.management().revokeSessions(id, actor.id);
         await this.audit()?.recordStandalone({
@@ -541,7 +579,9 @@ export class UserAdminService {
           objectType: 'user',
           objectId: id,
           objectLabel: person.name,
-          changes: { details: { bulk: true } },
+          changes: {
+            details: { bulk: true, ...(after ? { lock: after } : {}) },
+          },
         });
         outcomes.push({ id, ok: true });
       } catch (error) {

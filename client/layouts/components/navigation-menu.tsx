@@ -1,6 +1,6 @@
 import { badgeCount, type AppClientBadge } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CircleAlert } from 'lucide-react';
 import {
   createContext,
   Fragment,
@@ -67,7 +67,12 @@ const SELECTED =
  */
 export type NavigationBadge =
   | number
-  | { readonly count: number; readonly live: true; readonly hint: string };
+  | { readonly count: number; readonly live: true; readonly hint: string }
+  /**
+   * A small warning icon, no number (ca-nhan-v4, the personal settings menu): the page has something to do. `hint` is the
+   * words a screen reader hears. The count belongs to the page the entry opens; the menu only points to it.
+   */
+  | { readonly flag: 'warn'; readonly hint: string };
 
 /** Counts keyed by the route name of the entry they stand beside. */
 export type NavigationBadges = Readonly<Record<string, NavigationBadge>>;
@@ -117,10 +122,20 @@ function useNavigationBadge(item: RouteNavigationItem): {
   readonly live: boolean;
   readonly attention: boolean;
   readonly text: string;
+  /** Words of the warning icon, when the entry carries one. */
+  readonly flag?: string;
 } {
   const useDeclaredBadge = item.route.navigation?.badge ?? noBadge;
   const declared = useDeclaredBadge();
   const badge = useContext(NavigationBadgesContext)[item.route.name];
+  if (typeof badge === 'object' && 'flag' in badge)
+    return {
+      count: 0,
+      live: false,
+      attention: false,
+      text: badge.hint,
+      flag: badge.hint,
+    };
   if (typeof badge === 'object')
     return {
       count: badge.count,
@@ -593,12 +608,16 @@ const NavigationItem = memo(function NavigationItem({
   if (children.length === 0)
     return (
       // `data-has-badge` is what styles.css reads to leave room for the count (it was a `:has()` rule, perf-client4a).
-      <SidebarMenuItem data-has-badge={badge.count > 0 ? '' : undefined}>
+      <SidebarMenuItem
+        data-has-badge={badge.count > 0 || badge.flag ? '' : undefined}
+      >
         <SidebarMenuButton
           render={link}
           isActive={isSelected}
-          // A counted entry is named with its count, as its tooltip shows it.
-          aria-label={counted ?? undefined}
+          // A counted entry is named with its count, as its tooltip shows it; a flagged one with its warning.
+          aria-label={
+            badge.flag ? `${label}, ${badge.flag}` : (counted ?? undefined)
+          }
           tooltip={
             tooltip && countedTooltip
               ? { ...tooltip, children: countedTooltip }
@@ -610,6 +629,7 @@ const NavigationItem = memo(function NavigationItem({
           <span>{label}</span>
         </SidebarMenuButton>
         {badge.count > 0 && <EntryBadge {...badge} dot={iconMode} />}
+        {badge.flag ? <EntryFlag hint={badge.flag} /> : null}
       </SidebarMenuItem>
     );
 
@@ -732,6 +752,24 @@ function EntryBadge({
         />
       )}
     </>
+  );
+}
+
+/**
+ * The warning icon of an entry that has something to do (`{ flag: 'warn' }`): 14px, at the row's end in the slot the
+ * entry's right padding already keeps (`data-has-badge`), so the label never moves when it appears. It carries the
+ * warning token, not the brand colour, and no number. The words are on the link (`aria-label`), so it is hidden.
+ */
+function EntryFlag({ hint }: { readonly hint: string }): ReactElement {
+  return (
+    <span
+      aria-hidden
+      data-slot='navigation-flag'
+      data-hint={hint}
+      className='pointer-events-none absolute top-1.5 right-2 flex h-5 w-5 items-center justify-center text-tone-amber-foreground peer-data-active/menu-button:text-sidebar-primary-foreground group-data-[collapsible=icon]:hidden'
+    >
+      <CircleAlert className='size-3.5' />
+    </span>
   );
 }
 

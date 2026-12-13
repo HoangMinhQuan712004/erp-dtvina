@@ -1,8 +1,10 @@
 // The patched web push worker (patches/@nocobase__app-plugin-notification-web-push@0.1.0-beta.9.patch) with the
 // application's options (server/plugins.ts): what a notification shows, and what a click does in each kind of tab.
 // The worker source runs against a minimal fake service worker global.
+import { readFileSync } from 'node:fs';
+
 import { workerSource } from '@nocobase/app-plugin-notification-web-push/server';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const SCOPE = 'https://erp.example.test/main/';
 
@@ -175,4 +177,54 @@ describe('web push worker', () => {
     );
     expect(worker.openWindow).toHaveBeenCalledWith(SCOPE);
   });
+});
+
+// A tap on a push notice tells the server once, so the personal Thông báo page can say how many of a kind were opened
+// (`POST /api/me/notificationOpens`). The report is in the patch file; the worker below runs it only once `pnpm install`
+// has applied that patch to the installed package, so the behaviour is skipped, not faked, before then.
+describe('the report of a tapped notice', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const patch = readFileSync(
+    'patches/@nocobase__app-plugin-notification-web-push@0.1.0-beta.15.patch',
+    'utf8',
+  );
+  const applied = workerSource({}).includes('notificationOpens');
+
+  it('is in the patch file, to the personal route and only for a real tap', () => {
+    expect(patch).toContain(
+      "api/me/notificationOpens', self.registration.scope",
+    );
+    expect(patch).toContain("if (event.action === 'later') return;");
+  });
+
+  it.skipIf(!applied)(
+    'posts the kind in the tag once per tap, and nothing for Later or a tag without a kind',
+    async () => {
+      const fetched = vi.fn(async () => ({ ok: true }));
+      vi.stubGlobal('fetch', fetched);
+      const worker = load([]);
+      const tap = (tag: string, action = '') => ({
+        action,
+        notification: { close: vi.fn(), tag, data: { url: `${SCOPE}inbox` } },
+      });
+      await worker.dispatch(
+        'notificationclick',
+        tap('erp2.record.comment:abc123'),
+      );
+      await worker.dispatch('notificationclick', tap('web-push'));
+      await worker.dispatch(
+        'notificationclick',
+        tap('erp2.record.comment:abc123', 'later'),
+      );
+      expect(fetched).toHaveBeenCalledTimes(1);
+      expect(fetched).toHaveBeenCalledWith(
+        `${SCOPE}api/me/notificationOpens`,
+        expect.objectContaining({
+          method: 'POST',
+          credentials: 'include',
+          body: JSON.stringify({ kind: 'erp2.record.comment' }),
+        }),
+      );
+    },
+  );
 });

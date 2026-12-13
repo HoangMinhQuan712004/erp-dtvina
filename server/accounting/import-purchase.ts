@@ -82,9 +82,7 @@ export async function applyImport(input: {
 }): Promise<void> {
   const { tx, header, items, company, set } = input;
   const taxed =
-    flag(header.isImport) &&
-    !flag(header.isReturn) &&
-    !flag(header.isOpening);
+    flag(header.isImport) && !flag(header.isReturn) && !flag(header.isOpening);
   if (!taxed) {
     for (const name of HEADER_FIELDS)
       if (hasValue(header[name])) set(name, null);
@@ -218,8 +216,7 @@ export async function importTaxPostingLines(input: {
 }): Promise<PostingLine[]> {
   const { tx, company, row, index, goodsAccount, shared } = input;
   const precision = precisionOf(company.defaultCurrency);
-  const money = (value: unknown): number =>
-    roundTo(numberOf(value), precision);
+  const money = (value: unknown): number => roundTo(numberOf(value), precision);
   const need = (account: string | null, number: string): string => {
     if (account) return account;
     throw refusal(

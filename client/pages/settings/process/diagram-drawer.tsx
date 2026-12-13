@@ -6,7 +6,7 @@ import { LifecycleDiagram } from '#components/lifecycle-diagram';
 import { RouteDrawer } from '#components/route-drawer';
 
 import { STATE_KIND, useProcessCan } from './data.js';
-import type { DefinitionOutlet } from './definition.js';
+import type { DefinitionOutlet } from './design-outlet.js';
 
 /**
  * "Sơ đồ" (`diagram`): the state diagram of a type in a drawer over its page (docs/design/vong-2-danh-so-quy-trinh.md).

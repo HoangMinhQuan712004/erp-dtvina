@@ -4,6 +4,7 @@ import {
   defineAuthConfig,
   type AuthConfig,
 } from '@nocobase/app-plugin-authentication/server';
+import { loginLockPlugin } from '../users/login-lock.js';
 import { bearer, deviceAuthorization, username } from 'better-auth/plugins';
 
 /**
@@ -44,6 +45,10 @@ const auth: AppConfigFactory<AuthConfig> = defineAuthConfig({
         validateClient: (clientId) => CLI_CLIENT_IDS.includes(clientId),
       }),
       bearer(),
+      // Application change (xac-thuc/brief-dung.md, đợt 1): a wrong password is counted per account and a locked account
+      // refuses sign-in for a while; the flag "password still the one an administrator set" is cleared here. A Better
+      // Auth plugin, so the Authentication plugin stays untouched. server/users/login-lock.ts.
+      loginLockPlugin(),
     ],
     // Application change (docs/design/platform.md, "Bảo mật"): no self-registration; administrators create accounts.
     emailAndPassword: { enabled: true, autoSignIn: true, disableSignUp: true },

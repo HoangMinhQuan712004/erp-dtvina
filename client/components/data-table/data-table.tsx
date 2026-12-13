@@ -189,6 +189,8 @@ export interface DataTableProps<TData, TValue = unknown> {
    * no lasting identity such as one inside a dialog. Changing an id drops what people saved under the old one.
    */
   readonly tableId: string | null;
+  /** The table's accessible name when it has no visible title, such as "Notice types and their channels". */
+  readonly tableLabel?: string;
   readonly columns: ColumnDef<TData, TValue>[];
   readonly data: readonly TData[];
   readonly manualPagination?: boolean;
@@ -605,6 +607,7 @@ export function settlePlace(
 }
 
 export function DataTable<TData, TValue = unknown>({
+  tableLabel,
   tableId,
   columns,
   data,
@@ -1606,6 +1609,7 @@ export function DataTable<TData, TValue = unknown>({
       if (empty.has(id) && heading[id] > 0) {
         const own = Math.max(
           72,
+          fitInfo.get(id)?.minWidth ?? 0,
           headingTwo[id] ??
             Math.ceil((heading[id] - HEADING_PADDING) / 2) +
               HEADING_PADDING +
@@ -2317,7 +2321,9 @@ export function DataTable<TData, TValue = unknown>({
                 className={fixedLayout ? 'table-fixed' : undefined}
                 {...(tree
                   ? { role: 'treegrid', 'aria-label': tree.label }
-                  : {})}
+                  : tableLabel
+                    ? { 'aria-label': tableLabel }
+                    : {})}
               >
                 {colgroup}
                 <TableHeader ref={headerRef}>

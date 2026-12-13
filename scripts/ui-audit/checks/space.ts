@@ -168,13 +168,20 @@ export function verticalCut(h: H, _ctx: CheckContext): Finding[] {
   return h.collapse(out);
 }
 
-/** Rule 30: the cells of one table row start their first text line at the same height (within 4px). */
+/**
+ * Rule 30 (owner 2026-12-12, replacing the first-line alignment of 2026-12-06): every cell of a table row is centred on the
+ * row's height, so a one-line cell sits in the middle beside a neighbour that takes two lines. A cell whose text block
+ * is more than 4px off the middle of its cell is a defect (a `vertical-align: top` or `align-top` that was left).
+ */
 export function rowAlign(h: H, _ctx: CheckContext): Finding[] {
   const out: Finding[] = [];
   const rows = h
     .all2('tr, [role=row], [data-doc-row]')
     .filter((row) => h.inPage(row));
-  const firstLineTop = (cell: Element): number | null => {
+  /** The box of the cell's visible text, or null when it holds none. */
+  const textBox = (cell: Element): { top: number; bottom: number } | null => {
+    let top = Infinity;
+    let bottom = -Infinity;
     const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       if (!n.textContent || !n.textContent.trim()) continue;
@@ -182,10 +189,13 @@ export function rowAlign(h: H, _ctx: CheckContext): Finding[] {
       if (!parent || !h.visible(parent)) continue;
       const range = document.createRange();
       range.selectNodeContents(n);
-      const rects = range.getClientRects();
-      if (rects.length > 0) return rects[0].top;
+      for (const rect of Array.from(range.getClientRects())) {
+        if (rect.height < 4) continue;
+        top = Math.min(top, rect.top);
+        bottom = Math.max(bottom, rect.bottom);
+      }
     }
-    return null;
+    return top === Infinity ? null : { top, bottom };
   };
   for (const row of rows) {
     const cells = Array.from(row.children).filter((c) => {
@@ -193,22 +203,22 @@ export function rowAlign(h: H, _ctx: CheckContext): Finding[] {
       return r.width > 4 && r.height > 4;
     });
     if (cells.length < 2) continue;
-    const tops: { cell: Element; rel: number }[] = [];
+    let worst: { cell: Element; off: number } | null = null;
     for (const cell of cells) {
-      const top = firstLineTop(cell);
-      if (top === null) continue;
-      tops.push({ cell, rel: top - cell.getBoundingClientRect().top });
+      const box = textBox(cell);
+      if (!box) continue;
+      const rect = cell.getBoundingClientRect();
+      const off = (box.top + box.bottom) / 2 - (rect.top + rect.bottom) / 2;
+      if (Math.abs(off) > 4 && (!worst || Math.abs(off) > Math.abs(worst.off)))
+        worst = { cell, off };
     }
-    if (tops.length < 2) continue;
-    const lo = tops.reduce((a, b) => (b.rel < a.rel ? b : a));
-    const hi = tops.reduce((a, b) => (b.rel > a.rel ? b : a));
-    if (hi.rel - lo.rel > 4)
+    if (worst)
       out.push(
         h.make(
           '30',
           'rowAlign',
-          `Ô cùng hàng bắt đầu dòng chữ lệch nhau ${Math.round(hi.rel - lo.rel)}px (luật 30: cùng một dòng đầu)`,
-          hi.cell,
+          `Chữ của ô lệch ${Math.round(Math.abs(worst.off))}px so với giữa chiều cao hàng (luật 30: căn giữa)`,
+          worst.cell,
         ),
       );
   }

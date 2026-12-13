@@ -49,6 +49,8 @@ export type SystemSeriesKey =
   | 'errors'
   | 'jobsFailed'
   | 'emailFailed'
+  | 'storageOk'
+  | 'aiOk'
   | 'backup';
 /** `[start of the stretch in epoch milliseconds, number]`. */
 export type SystemPoint = readonly [number, number];
@@ -86,4 +88,45 @@ export function useSystemStatusSummary(
   return status
     ? { level: status.level, problems: status.problems }
     : undefined;
+}
+
+export const SYSTEM_OVERVIEW_PATH = '/systemStatus/overview';
+export const SYSTEM_ERRORS_PATH = '/systemStatus/errors';
+
+/** What `GET /api/systemStatus/overview` answers: the numbers beside the rows, who is told, and the build. */
+export interface SystemOverview {
+  readonly figures: {
+    readonly emailSent?: number;
+    readonly emailFailed?: number;
+    readonly dbSizeMb?: number;
+    readonly dbConnectionsUsed?: number;
+    readonly dbConnectionsMax?: number;
+    readonly jobsDone?: number;
+    readonly jobsFailed?: number;
+    readonly ramUsedBytes?: number;
+    readonly ramTotalBytes?: number;
+    readonly diskFreeBytes?: number;
+    readonly diskTotalBytes?: number;
+  };
+  readonly alerts: {
+    readonly recipients: readonly { id: string; name: string }[];
+    readonly lastAlertAt: string | null;
+    readonly afterRuns: number;
+  };
+  readonly server: {
+    readonly version: string;
+    readonly uptimeSeconds: number;
+    readonly processes?: number;
+    readonly checkEveryMinutes: number;
+  };
+}
+
+/** A route that answered a server error in the last 24 hours (`GET /api/systemStatus/errors`). */
+export interface SystemErrorRoute {
+  readonly method: string;
+  readonly route: string;
+  readonly count: number;
+  readonly lastAt: number;
+  readonly status: number;
+  readonly sample?: string;
 }

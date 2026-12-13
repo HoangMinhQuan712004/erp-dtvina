@@ -1,10 +1,13 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useApiClient } from '@nocobase/app-client';
 import { useNamespace, useTranslation } from '@nocobase/i18n/client';
+import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { buildListPath, useListData } from '#hooks/use-list-data';
 import type { Tone } from '#components/tone';
+
+import type { AuditEvent } from '../audit/model.js';
 
 import {
   NUMBERING_SETTINGS,
@@ -85,7 +88,10 @@ export interface ConditionField {
   /** The field holds a person's or a unit's id: a condition's value reads as their name. */
   readonly ref?: 'user' | 'unit';
   /** A choice field's values with their names, so a condition picks "Thu tiền" instead of typing `receive`. */
-  readonly options?: readonly { readonly value: string; readonly title: string }[];
+  readonly options?: readonly {
+    readonly value: string;
+    readonly title: string;
+  }[];
 }
 
 const KEY_LIKE = /^[A-Za-z][\w-]*(\.[\w-]+)+$/u;
@@ -259,4 +265,26 @@ export function useValueLabels(
     },
     [fields, known, t],
   );
+}
+
+const HISTORY_LIMIT = 60;
+
+/** The change log of one numbering type, shared by this drawer and the count on a pattern's drawer. */
+export function useNumberingHistory(type: string | undefined) {
+  const api = useApiClient();
+  return useQuery({
+    queryKey: ['numbering-history', type],
+    enabled: Boolean(type),
+    queryFn: async ({ signal }) =>
+      (
+        await api.request<{ data: AuditEvent[] }>({
+          path: 'audit/events',
+          query: { module: 'numbering', q: type, pageSize: HISTORY_LIMIT },
+          signal,
+        })
+      ).data.filter(
+        (event) =>
+          event.objectId === type || event.objectLabel?.startsWith(`${type}:`),
+      ),
+  });
 }

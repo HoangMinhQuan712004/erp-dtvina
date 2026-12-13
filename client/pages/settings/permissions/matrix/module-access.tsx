@@ -4,6 +4,7 @@ import { cn } from 'cn';
 import {
   ChevronDown,
   ChevronLeft,
+  ChevronRight,
   Pencil,
   ShieldAlert,
   ShieldCheck,
@@ -14,6 +15,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactElement,
 } from 'react';
@@ -28,6 +30,7 @@ import {
 } from '#components/list-detail';
 import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
+import { Switch } from '#components/ui/switch';
 import {
   Command,
   CommandEmpty,
@@ -168,6 +171,14 @@ function ModuleRoles({
   const [review, setReview] = useState(false);
   const [query, setQuery] = useState('');
   const [who, setWho] = useState<'granted' | 'all'>('granted');
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [moreRight, setMoreRight] = useState(false);
+  const measureScroll = useCallback(() => {
+    const el = scrollRef.current;
+    setMoreRight(
+      Boolean(el) && el!.scrollLeft + el!.clientWidth < el!.scrollWidth - 1,
+    );
+  }, []);
 
   const changed = useMemo(() => {
     const keys = new Set<string>();
@@ -180,8 +191,8 @@ function ModuleRoles({
     return keys;
   }, [rows, saved, draft]);
   const dirty = changed.size > 0;
-  // Editing is not offered on a phone (mục 7): a tap opens the role instead. Pending edits keep their bar.
-  const editing = editRequested && (!phone || dirty);
+  // Editing is offered on a phone too (owner order, kc4): each role card then lists its actions as labelled switches.
+  const editing = editRequested;
 
   const adopt = (next: readonly RoleRow[]) => {
     const fresh = draftOfRows(next);
@@ -209,12 +220,27 @@ function ModuleRoles({
   );
   const grantedOf = (row: RoleRow) =>
     row.unrestricted || (draft[row.key] ?? EMPTY_ACCESS).actions.length > 0;
-  const grantedCount = rows.filter(grantedOf).length;
+  // The chip counts the same thing as the number beside the module in the list on the left (`moduleHolders`): the
+  // roles that are granted something. A role that skips every check is still listed under "Có quyền" but not counted
+  // there, so the two numbers always agree (kc4).
+  const grantedCount = rows.filter(
+    (row) => !row.unrestricted && grantedOf(row),
+  ).length;
   const shownRows = rows.filter(
     (row) =>
       (who === 'all' || grantedOf(row) || changed.has(row.key)) &&
       matchesSearch(nameOf(row), query),
   );
+
+  // Whether more columns wait on the right: a ResizeObserver reports once when it starts and again on every size change.
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measureScroll);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    return () => observer.disconnect();
+  }, [measureScroll, phone, ready, shownRows.length]);
 
   const change = useCallback(
     (key: string, update: (access: TypeAccess) => TypeAccess) =>
@@ -394,7 +420,7 @@ function ModuleRoles({
           label: t('permissionMatrix.byModule.search'),
         }}
         end={
-          phone || editing ? null : (
+          editing ? null : (
             <Button
               size='sm'
               className='pointer-coarse:h-10'
@@ -452,142 +478,165 @@ function ModuleRoles({
         </Alert>
       ) : null}
 
-      <div
-        className='min-h-0 flex-1 overflow-auto overscroll-contain'
-        data-matrix-scroll='byModule'
-      >
-        {result.error && !result.data ? (
-          <div className='p-3 md:p-5'>
-            <EmptyLine
-              tone='error'
-              action={
-                <Button variant='outline' size='sm' onClick={result.reload}>
-                  {t('permissionMatrix.byModule.retry')}
-                </Button>
-              }
-            >
-              {t('permissionMatrix.byModule.failed')}
-            </EmptyLine>
-          </div>
-        ) : !ready ? (
-          <DetailSkeleton header={false} />
-        ) : !shownRows.length ? (
-          <div className='p-3 md:p-5'>
-            <EmptyLine
-              action={
-                query || who === 'granted' ? (
-                  <Button
-                    variant='outline'
-                    size='sm'
-                    onClick={() => {
-                      setQuery('');
-                      setWho('all');
-                    }}
-                  >
-                    {t('permissionMatrix.filter.clear')}
+      <div className='relative flex min-h-0 flex-1 flex-col'>
+        <div
+          ref={scrollRef}
+          onScroll={measureScroll}
+          className='min-h-0 flex-1 overflow-auto overscroll-contain'
+          data-matrix-scroll='byModule'
+        >
+          {result.error && !result.data ? (
+            <div className='p-3 md:p-5'>
+              <EmptyLine
+                tone='error'
+                action={
+                  <Button variant='outline' size='sm' onClick={result.reload}>
+                    {t('permissionMatrix.byModule.retry')}
                   </Button>
-                ) : undefined
-              }
-            >
-              {who === 'granted' && !query
-                ? t('permissionMatrix.byModule.noneWithAccess')
-                : t('permissionMatrix.byModule.noMatch')}
-            </EmptyLine>
-          </div>
-        ) : phone ? (
-          <ul className='flex flex-col gap-2 p-3'>
-            {shownRows.map((row) => (
-              <RoleCard
-                key={row.key}
-                row={row}
-                name={nameOf(row)}
-                module={module}
-                access={draft[row.key] ?? EMPTY_ACCESS}
-                onOpen={handlers.onOpen}
-              />
-            ))}
-          </ul>
-        ) : (
-          <table className='w-max min-w-full border-separate border-spacing-0 text-sm'>
-            <thead>
-              <tr>
-                <th
-                  scope='col'
-                  className={cn(HEAD, STICKY_HEAD_NAME, 'pl-3 text-left')}
-                >
-                  {t('permissionMatrix.byModule.role')}
-                </th>
-                <th scope='col' className={cn(HEAD, 'px-2 text-right')}>
-                  {t('permissionMatrix.byModule.people')}
-                </th>
-                {module.scopes.length ? (
-                  <th scope='col' className={cn(HEAD, 'px-2 text-left')}>
-                    {t('permissionMatrix.columns.scope')}
-                  </th>
-                ) : null}
-                {[...standard, ...own].map((action, index) => (
-                  <th
-                    key={action.name}
-                    scope='col'
-                    title={action.title}
-                    className={cn(
-                      HEAD,
-                      'min-w-12 px-1 text-center',
-                      (index === 0 || index === standard.length) && 'border-l',
-                    )}
-                  >
-                    <span className='inline-flex items-center gap-0.5'>
-                      {action.column
-                        ? t(`permissionMatrix.columns.short.${action.column}`)
-                        : action.title}
-                      {action.highRisk ? (
-                        <TriangleAlert
-                          aria-label={t('permissionMatrix.legend.risk')}
-                          className='size-3 text-(--status-warning)'
-                        />
-                      ) : null}
-                    </span>
-                  </th>
-                ))}
-                {module.groups.map((group, index) => (
-                  <th
-                    key={group.key}
-                    scope='col'
-                    className={cn(
-                      HEAD,
-                      'px-2 text-left',
-                      index === 0 && 'border-l',
-                    )}
-                  >
-                    {group.title}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
+                }
+              >
+                {t('permissionMatrix.byModule.failed')}
+              </EmptyLine>
+            </div>
+          ) : !ready ? (
+            <DetailSkeleton header={false} />
+          ) : !shownRows.length ? (
+            <div className='p-3 md:p-5'>
+              <EmptyLine
+                action={
+                  query || who === 'granted' ? (
+                    <Button
+                      variant='outline'
+                      size='sm'
+                      onClick={() => {
+                        setQuery('');
+                        setWho('all');
+                      }}
+                    >
+                      {t('permissionMatrix.filter.clear')}
+                    </Button>
+                  ) : undefined
+                }
+              >
+                {who === 'granted' && !query
+                  ? t('permissionMatrix.byModule.noneWithAccess')
+                  : t('permissionMatrix.byModule.noMatch')}
+              </EmptyLine>
+            </div>
+          ) : phone ? (
+            <ul className='flex flex-col gap-2 p-3'>
               {shownRows.map((row) => (
-                <RoleRowView
+                <RoleCard
                   key={row.key}
                   row={row}
                   name={nameOf(row)}
                   module={module}
-                  standard={standard}
-                  own={own}
                   access={draft[row.key] ?? EMPTY_ACCESS}
-                  changed={changed.has(row.key)}
                   editing={editing && row.editable}
-                  span={
-                    (module.scopes.length ? 1 : 0) +
-                    standard.length +
-                    own.length +
-                    module.groups.length
-                  }
                   handlers={handlers}
                 />
               ))}
-            </tbody>
-          </table>
-        )}
+            </ul>
+          ) : (
+            <table className='w-max min-w-full border-separate border-spacing-0 text-sm'>
+              <thead>
+                <tr>
+                  <th
+                    scope='col'
+                    className={cn(HEAD, STICKY_HEAD_NAME, 'pl-3 text-left')}
+                  >
+                    {t('permissionMatrix.byModule.role')}
+                  </th>
+                  <th scope='col' className={cn(HEAD, 'px-2 text-right')}>
+                    {t('permissionMatrix.byModule.people')}
+                  </th>
+                  {module.scopes.length ? (
+                    <th scope='col' className={cn(HEAD, 'px-2 text-left')}>
+                      {t('permissionMatrix.columns.scope')}
+                    </th>
+                  ) : null}
+                  {[...standard, ...own].map((action, index) => (
+                    <th
+                      key={action.name}
+                      scope='col'
+                      title={action.title}
+                      className={cn(
+                        HEAD,
+                        'min-w-12 px-1 text-center',
+                        (index === 0 || index === standard.length) &&
+                          'border-l',
+                      )}
+                    >
+                      <span className='inline-flex items-center gap-0.5'>
+                        {action.column
+                          ? t(`permissionMatrix.columns.short.${action.column}`)
+                          : action.title}
+                        {action.highRisk ? (
+                          <TriangleAlert
+                            aria-label={t('permissionMatrix.legend.risk')}
+                            className='size-3 text-(--status-warning)'
+                          />
+                        ) : null}
+                      </span>
+                    </th>
+                  ))}
+                  {module.groups.map((group, index) => (
+                    <th
+                      key={group.key}
+                      scope='col'
+                      className={cn(
+                        HEAD,
+                        'px-2 text-left',
+                        index === 0 && 'border-l',
+                      )}
+                    >
+                      {group.title}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {shownRows.map((row) => (
+                  <RoleRowView
+                    key={row.key}
+                    row={row}
+                    name={nameOf(row)}
+                    module={module}
+                    standard={standard}
+                    own={own}
+                    access={draft[row.key] ?? EMPTY_ACCESS}
+                    changed={changed.has(row.key)}
+                    editing={editing && row.editable}
+                    span={
+                      (module.scopes.length ? 1 : 0) +
+                      standard.length +
+                      own.length +
+                      module.groups.length
+                    }
+                    handlers={handlers}
+                  />
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+        {moreRight ? (
+          // The table is wider than its pane (a module with many columns): say so and give a press that scrolls, for
+          // a touch screen and a mouse without a wheel (kc4). It sits in the header row, so it hides no body cell.
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            className='absolute top-0 right-0 z-30 h-9 rounded-none bg-muted pointer-coarse:h-11 pointer-coarse:w-11'
+            aria-label={t('permissionMatrix.byModule.scrollMore')}
+            title={t('permissionMatrix.byModule.scrollMore')}
+            onClick={() =>
+              scrollRef.current?.scrollBy({ left: 240, behavior: 'smooth' })
+            }
+          >
+            <ChevronRight />
+          </Button>
+        ) : null}
       </div>
 
       {editing ? (
@@ -842,42 +891,137 @@ const RoleRowView = memo(function RoleRowView({
   );
 });
 
-/** A role on a phone: level, name, people, the granted actions in words, scope and groups; a tap opens the role. */
+/**
+ * A role on a phone: level, name, people, the granted actions in words, scope and groups; a tap opens the role. While
+ * editing (the "Sửa" button works on a phone too), the card stops being one button and lists every action of the module
+ * as a labelled switch, one under another, each at least 44px high, then the scope and the information groups.
+ */
 function RoleCard({
   row,
   name,
   module,
   access,
-  onOpen,
+  editing,
+  handlers,
 }: {
   readonly row: RoleRow;
   readonly name: string;
   readonly module: MatrixModule;
   readonly access: TypeAccess;
-  readonly onOpen: (key: string) => void;
+  readonly editing: boolean;
+  readonly handlers: RowHandlers;
 }): ReactElement {
   const { t } = useTranslation();
   const granted = module.actions.filter((action) =>
     access.actions.includes(action.name),
   );
+  const head = (
+    <span className='flex items-center gap-2'>
+      <LevelSwatch
+        level={row.unrestricted ? 'full' : levelOf(module, access)}
+      />
+      <span className='min-w-0 flex-1 font-medium break-words'>{name}</span>
+      <span className='text-xs text-muted-foreground tabular-nums'>
+        {t('permissionMatrix.byModule.recipients', {
+          count: row.recipientCount,
+        })}
+      </span>
+    </span>
+  );
+  if (editing)
+    return (
+      <li className='flex flex-col gap-1 rounded-xl border bg-card p-3'>
+        {head}
+        <ul className='flex flex-col divide-y'>
+          {module.actions.map((action) => {
+            const on = access.actions.includes(action.name);
+            const lock = on ? undefined : lockOf(module, access, action.name);
+            return (
+              <li key={action.name}>
+                <label className='flex min-h-11 items-center gap-3 py-1.5'>
+                  <span className='flex min-w-0 flex-1 flex-col'>
+                    <span className='flex items-center gap-1.5 text-sm'>
+                      {action.title}
+                      {action.highRisk ? (
+                        <TriangleAlert
+                          aria-label={t('permissionMatrix.legend.risk')}
+                          className='size-3.5 shrink-0 text-(--status-warning)'
+                        />
+                      ) : null}
+                    </span>
+                    {lock ? (
+                      <span className='text-xs text-muted-foreground'>
+                        {t(lock)}
+                      </span>
+                    ) : null}
+                  </span>
+                  <Switch
+                    checked={on}
+                    disabled={Boolean(lock)}
+                    aria-label={`${name}: ${action.title}`}
+                    onCheckedChange={() =>
+                      handlers.onToggle(row.key, action.name)
+                    }
+                  />
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+        {module.scopes.length && access.scope ? (
+          <div className='flex min-h-11 items-center justify-between gap-3 border-t pt-1.5'>
+            <span className='text-sm'>
+              {t('permissionMatrix.columns.scope')}
+            </span>
+            <ScopeSelect
+              label={t('permissionMatrix.grid.setScopeFor', { target: name })}
+              value={access.scope}
+              options={module.scopes}
+              onChange={(scope) => handlers.onScope(row.key, scope)}
+            />
+          </div>
+        ) : null}
+        {module.groups.map((group) => {
+          const level = access.groups[group.key] as 'view' | 'edit' | undefined;
+          const text = level
+            ? t(`docs.groupLevels.${level}`)
+            : t('permissionMatrix.byModule.hidden');
+          const hasView = access.actions.includes('view');
+          return (
+            <div
+              key={group.key}
+              className='flex min-h-11 items-center justify-between gap-3 border-t pt-1.5'
+            >
+              <span className='min-w-0 flex-1 text-sm break-words'>
+                {group.title}
+              </span>
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                className='pointer-coarse:min-h-11'
+                disabled={!hasView}
+                aria-label={t('permissionMatrix.grid.groupHint', {
+                  group: `${name}: ${group.title}`,
+                  level: text,
+                })}
+                onClick={() => handlers.onCycleGroup(row.key, group.key)}
+              >
+                {text}
+              </Button>
+            </div>
+          );
+        })}
+      </li>
+    );
   return (
     <li>
       <button
         type='button'
-        onClick={() => onOpen(row.key)}
+        onClick={() => handlers.onOpen(row.key)}
         className='flex w-full flex-col gap-1.5 rounded-xl border bg-card p-3 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
       >
-        <span className='flex items-center gap-2'>
-          <LevelSwatch
-            level={row.unrestricted ? 'full' : levelOf(module, access)}
-          />
-          <span className='min-w-0 flex-1 truncate font-medium'>{name}</span>
-          <span className='text-xs text-muted-foreground tabular-nums'>
-            {t('permissionMatrix.byModule.recipients', {
-              count: row.recipientCount,
-            })}
-          </span>
-        </span>
+        {head}
         {row.unrestricted ? (
           <span className='text-sm text-muted-foreground'>
             {t('permissionMatrix.byModule.unrestricted')}

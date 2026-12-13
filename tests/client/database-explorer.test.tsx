@@ -88,7 +88,7 @@ function TrailProbe() {
 
 function mount(
   api: (call: ApiCall) => unknown,
-  route = '/settings/database-explorer',
+  route = '/settings/database-explorer?browse=1',
 ) {
   return renderWithApp(
     <PageBreadcrumbProvider>
@@ -526,7 +526,7 @@ it('marks relations, keeps only notes about what is shown and names the open tab
       label: 'Database',
       to: {
         pathname: '/settings/database-explorer',
-        search: '?connection=main',
+        search: '?browse=1&connection=main',
       },
     },
     { label: 'orders' },
@@ -855,4 +855,37 @@ it('explains a database that refuses to let the connection read its schema', asy
   expect(
     screen.queryByRole('button', { name: 'Retry' }),
   ).not.toBeInTheDocument();
+});
+
+it('opens on the overview of the default connection and reaches the list of every table through "Browse all tables"', async () => {
+  const user = userEvent.setup();
+  await mount(({ path }) => {
+    if (path.endsWith('/connections')) return { data: [main] };
+    if (path.endsWith('/collections')) return { data: [table('orders')] };
+    if (path.endsWith('technicalFigures/database'))
+      return {
+        data: {
+          dialect: 'postgres',
+          version: '16.2',
+          sizeBytes: 1048576,
+          tableCount: 1,
+          bigTables: 0,
+          connections: null,
+          growth: null,
+          tables: [{ name: 'orders', rows: 12, bytes: 8192 }],
+        },
+      };
+    if (path.endsWith('systemStatus'))
+      return new Response(null, { status: 403 });
+    throw new Error(`Unexpected request: ${path}`);
+  }, '/settings/database-explorer');
+  const browse = await screen.findByRole('link', { name: 'Browse all tables' });
+  expect(
+    screen.queryByRole('list', { name: /^Tables in / }),
+  ).not.toBeInTheDocument();
+  await user.click(browse);
+  expect(
+    await screen.findByRole('list', { name: 'Tables in main' }),
+  ).toBeInTheDocument();
+  expect(search().get('browse')).toBe('1');
 });

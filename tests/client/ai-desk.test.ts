@@ -11,10 +11,16 @@ import {
   costGap,
   costText,
   niceTicks,
+  averageDurationMs,
   placesOf,
   presetRange,
+  previousRange,
+  skillPreview,
+  stackDay,
+  stackKeys,
   tickDigits,
   topPeople,
+  unpricedRuns,
 } from '../../client/pages/settings/ai/model';
 import {
   machineLook,
@@ -131,6 +137,85 @@ describe('khu AI: logic thuần', () => {
       { key: 'c', runs: 9 },
     ] as never;
     expect(topPeople(rows, 2).map((row) => row.key)).toEqual(['c', 'b']);
+  });
+
+  it('so sánh: tháng này so với tháng trước nguyên tháng, khoảng khác so với khoảng liền trước cùng độ dài', () => {
+    expect(
+      previousRange('month', { from: '2026-12-01', to: '2026-12-13' }),
+    ).toEqual({ from: '2026-11-01', to: '2026-11-30', month: 11 });
+    expect(
+      previousRange('month', { from: '2026-01-01', to: '2026-01-05' }),
+    ).toEqual({ from: '2025-12-01', to: '2025-12-31', month: 12 });
+    expect(
+      previousRange('7d', { from: '2026-12-07', to: '2026-12-13' }),
+    ).toEqual({ from: '2026-11-30', to: '2026-12-06' });
+  });
+
+  it('lượt chưa tính tiền và thời gian trung bình: không bịa số khi chưa có lượt nào', () => {
+    expect(unpricedRuns({ runs: 10, pricedRuns: 7 })).toBe(3);
+    expect(unpricedRuns({ runs: 2, pricedRuns: 5 })).toBe(0);
+    expect(averageDurationMs({ runs: 4, durationMs: 8000 })).toBe(2000);
+    expect(averageDurationMs({ runs: 0, durationMs: 0 })).toBeNull();
+  });
+
+  it('biểu đồ chồng: hai agent nhiều lượt nhất có màu riêng, phần còn lại gộp vào "khác"', () => {
+    const rows = [
+      { key: 'a', name: 'A', runs: 5 },
+      { key: 'b', name: 'B', runs: 50 },
+      { key: 'c', name: 'C', runs: 20 },
+      { key: '', name: null, runs: 9 },
+    ];
+    const keys = stackKeys(rows);
+    expect(keys.named.map((item) => item.key)).toEqual(['b', 'c']);
+    expect(keys.hasOther).toBe(true);
+    expect(stackKeys(rows.slice(0, 2)).hasOther).toBe(false);
+    const point = {
+      day: '2026-12-01',
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+      cost: null,
+      series: [
+        {
+          key: 'b',
+          inputTokens: 10,
+          outputTokens: 5,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          cost: null,
+        },
+        {
+          key: 'a',
+          inputTokens: 1,
+          outputTokens: 1,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          cost: null,
+        },
+        {
+          key: 'x',
+          inputTokens: 2,
+          outputTokens: 0,
+          cacheReadTokens: 0,
+          cacheWriteTokens: 0,
+          cost: null,
+        },
+      ],
+    };
+    expect(stackDay(point as never, keys, 'tokens')).toEqual({
+      parts: [15, 0],
+      other: 4,
+    });
+  });
+
+  it('xem trước Skill: bỏ phần đầu tệp, cắt ở 7 dòng và đếm số dòng còn lại', () => {
+    const text = `---\nname: doc-bao-cao\ndescription: x\n---\n\n${Array.from({ length: 10 }, (_, i) => `dòng ${i + 1}`).join('\n')}\n`;
+    const preview = skillPreview(text);
+    expect(preview.lines).toHaveLength(7);
+    expect(preview.lines[0]).toBe('dòng 1');
+    expect(preview.more).toBe(3);
+    expect(skillPreview('---\nname: a\n---\n')).toEqual({ lines: [], more: 0 });
   });
 
   it('biểu tượng: công cụ khác nhau có biểu tượng khác nhau, máy khác loại khác biểu tượng', () => {

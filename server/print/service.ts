@@ -1,4 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
+import {
+  STATS_DAYS,
+  loadRuns,
+  recentOf,
+  summarise,
+  type Counted,
+  type PrintStats,
+  type RecentRun,
+} from './stats.js';
 import path from 'node:path';
 
 import type { AuthorizationContext } from '@nocobase/app-plugin-authorization/server';
@@ -1373,6 +1382,36 @@ export class PrintService {
    * so it looks like a print and not like a page of tags. Made once per revision and kept on the disk beside the
    * templates (a new revision is a new picture). Needs `manage`, like the preview.
    */
+  /** How much every template and target was printed in the last 30 days (`server/print/stats.ts`). Needs `manage`. */
+  async stats(actor: PrintActor): Promise<PrintStats> {
+    await this.require(actor, 'manage');
+    const { rows, truncated } = await loadRuns(this.connection());
+    return summarise(rows, STATS_DAYS, truncated);
+  }
+
+  /** The count and the latest prints of one template. Needs `manage`. */
+  async templateStats(
+    actor: PrintActor,
+    id: string,
+  ): Promise<Counted & { days: number; recent: RecentRun[] }> {
+    await this.require(actor, 'manage');
+    const [template] = await this.rows({ id });
+    if (!template)
+      throw new PrintError('TEMPLATE_NOT_FOUND', `No template ${id}.`);
+    const { rows, truncated } = await loadRuns(this.connection());
+    const counted = summarise(rows, STATS_DAYS, truncated).templates[id] ?? {
+      runs: 0,
+      people: 0,
+      lastAt: null,
+      lastBy: null,
+    };
+    return {
+      ...counted,
+      days: STATS_DAYS,
+      recent: recentOf(rows, (_row, details) => details.templateId === id),
+    };
+  }
+
   async thumbnail(actor: PrintActor, id: string): Promise<Uint8Array> {
     await this.require(actor, 'manage');
     const [template] = await this.rows({ id });

@@ -26,7 +26,7 @@ const ctx = {
 // [check id, a piece of the message that names the defect, what it is]
 const EXPECT = [
   ['verticalCut', 'cắt chữ theo chiều dọc', 'địa chỉ bị cắt dưới tên khách'],
-  ['rowAlign', 'lệch nhau', 'ô cùng hàng lệch dòng đầu'],
+  ['rowAlign', 'so với giữa chiều cao', 'ô nằm sát đỉnh hàng cao'],
   ['emptyTable', 'số 0', 'bảng trống chỉ có tiêu đề 0'],
   ['inputSurface', 'nền khác', 'một ô nhập nền xám cạnh ô trắng'],
   ['inputSurface', 'ổ khoá', 'ô khoá không có ổ khoá'],

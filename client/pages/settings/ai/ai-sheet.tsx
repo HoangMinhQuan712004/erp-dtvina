@@ -74,7 +74,7 @@ export function AiSheetFrame({
   return (
     <>
       <div className='flex shrink-0 items-center gap-1 border-b px-4 py-2.5'>
-        <SheetTitle className='min-w-0 flex-1 truncate text-base'>
+        <SheetTitle className='min-w-0 flex-1 truncate text-[16px]'>
           {title}
         </SheetTitle>
         <Button

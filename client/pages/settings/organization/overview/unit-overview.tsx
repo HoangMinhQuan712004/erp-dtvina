@@ -29,6 +29,7 @@ import { useAuditLabels } from '../../audit/labels.js';
 import type { MemberPage, MemberRow } from '../model.js';
 import { CHANGE_ICONS, SLOT, fillSlots } from './change-slots.js';
 import { ChangeWords } from './change-words.js';
+import { StuckHint } from './stuck-hint.js';
 import {
   issueTarget,
   openIssues,
@@ -50,6 +51,10 @@ export interface UnitOverviewProps {
   readonly onSelect: (unitId: string) => void;
   /** Opens a person's profile sheet (T-C1). */
   readonly onPerson: (userId: string) => void;
+  /** The unit and every unit below it (`subtreeOf`), to pick the stuck documents (M1) that are this branch's. */
+  readonly branch?: ReadonlySet<string>;
+  /** Opens a unit's edit form: "Đặt trưởng đơn vị" of the stuck-documents hint. */
+  readonly onEdit?: (unitId: string) => void;
   /**
    * The unit's colour, which its sub-units share (`unitTone(tree, unitId)`): the overview names the stored colour of a
    * top-level unit only. Without it the tiles take the colour hashed from the unit's code.
@@ -101,6 +106,8 @@ export function UnitOverview({
   onGo,
   onSelect,
   onPerson,
+  branch,
+  onEdit,
   tone,
 }: UnitOverviewProps): ReactElement {
   const { t } = useTranslation();
@@ -137,6 +144,15 @@ export function UnitOverview({
   const memberRows = members.data?.data.filter((row) => row.unitId === unitId);
   return (
     <div className='@container flex flex-col'>
+      {branch && onEdit ? (
+        <StuckHint
+          unitId={unitId}
+          branch={branch}
+          canEdit={canEdit}
+          onEdit={onEdit}
+          onSelect={onSelect}
+        />
+      ) : null}
       <Figures data={data} hasUnitsBelow={hasUnitsBelow} />
       <div
         className={cn(

@@ -1,6 +1,4 @@
-import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useQuery } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { useOutletContext } from 'react-router';
 
@@ -8,11 +6,9 @@ import { Loading } from '#components/loading';
 import { RouteDrawer } from '#components/route-drawer';
 
 import { useAuditLabels } from '../audit/labels.js';
-import type { AuditEvent } from '../audit/model.js';
 import { SettingsError } from '../shared.js';
+import { useNumberingHistory } from './data.js';
 import type { NumberingOutlet } from './index.js';
-
-const LIMIT = 60;
 
 /**
  * "Lịch sử" (`history`): what was changed in the numbering of the type on the page, newest first, read from the audit
@@ -21,25 +17,10 @@ const LIMIT = 60;
  */
 export default function NumberingHistoryDrawer(): ReactElement {
   const { t } = useTranslation();
-  const api = useApiClient();
   const labels = useAuditLabels();
   const outlet = useOutletContext<NumberingOutlet | undefined>();
   const type = outlet?.state?.type;
-  const events = useQuery({
-    queryKey: ['numbering-history', type],
-    enabled: Boolean(type),
-    queryFn: async ({ signal }) =>
-      (
-        await api.request<{ data: AuditEvent[] }>({
-          path: 'audit/events',
-          query: { module: 'numbering', q: type, pageSize: LIMIT },
-          signal,
-        })
-      ).data.filter(
-        (event) =>
-          event.objectId === type || event.objectLabel?.startsWith(`${type}:`),
-      ),
-  });
+  const events = useNumberingHistory(type);
   const rows = events.data ?? [];
   return (
     <RouteDrawer
@@ -57,7 +38,10 @@ export default function NumberingHistoryDrawer(): ReactElement {
       {rows.length ? (
         <ol className='flex flex-col divide-y'>
           {rows.map((event) => (
-            <li key={event.id} className='flex flex-col gap-0.5 py-3 first:pt-0'>
+            <li
+              key={event.id}
+              className='flex flex-col gap-0.5 py-3 first:pt-0'
+            >
               <span className='text-sm font-medium'>
                 {labels.action(event.action)}
               </span>

@@ -34,6 +34,7 @@ import {
   unitOverview,
   type OrgPerson,
   type PeopleIndex,
+  type PersonResult,
   type TextMatch,
   UNIT_FLAGS,
   unitFlags,
@@ -130,6 +131,16 @@ const TransferInput = z
   .object({
     userIds: z.array(userId).min(1).max(200),
     targetId: unitCode,
+  })
+  .strict();
+/** The move of "Xếp vào đơn vị": the same, with the seat, the job title in the target and the primary flag. */
+const TransferMoveInput = z
+  .object({
+    userIds: z.array(userId).min(1).max(200),
+    targetId: unitCode,
+    position: z.enum(['member', 'head', 'deputy', 'dispatcher']).optional(),
+    title: memberTitle.optional(),
+    primary: z.boolean().optional(),
   })
   .strict();
 const ResolveInput = z
@@ -300,6 +311,20 @@ const PersonSchema = z.object({
   username: z.string().nullable(),
   email: z.string().nullable(),
   disabled: z.boolean(),
+  createdAt: z.string().nullable().optional(),
+  roles: z
+    .array(
+      z.object({
+        key: z.string(),
+        title: z
+          .union([
+            z.string(),
+            z.object({ key: z.string(), ns: z.string().optional() }),
+          ])
+          .optional(),
+      }),
+    )
+    .optional(),
   primaryUnit: unitRefSchema.nullable(),
   units: z.array(
     z.object({
@@ -338,11 +363,19 @@ const ArchiveImpactSchema = z.object({
   archived: z.boolean(),
   units: z.number(),
   people: z.number(),
+  noUnit: z.number(),
   roleLosses: z.object({
     people: z.number(),
     roles: z.array(z.object({ key: z.string(), people: z.number() })),
   }),
-  steps: z.object({ count: z.number(), units: z.number() }),
+  steps: z.object({
+    count: z.number(),
+    units: z.number(),
+    items: z.array(
+      z.object({ id: z.string(), title: z.string(), typeTitle: z.string() }),
+    ),
+    more: z.number(),
+  }),
   roleUnitLimits: z.object({
     assignments: z.number(),
     people: z.number(),
@@ -479,6 +512,7 @@ const STATUS: Record<
   MOVE_TARGET_INVALID: 'INVALID_ARGUMENT',
   PRIMARY_NOT_UNIQUE: 'INVALID_ARGUMENT',
   TRANSFER_TARGET_INVALID: 'INVALID_ARGUMENT',
+  TRANSFER_SEAT_INVALID: 'INVALID_ARGUMENT',
   TRANSFER_UNDO_STALE: 'FAILED_PRECONDITION',
 };
 
@@ -593,6 +627,13 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
       return app.container.has(assignmentServiceToken)
         ? app.container.resolve(assignmentServiceToken).stepCountsTo(unitIds)
         : new Map();
+    }
+
+    /** The steps sent to these units as fixed receiver, by name, for "Lưu trữ…". */
+    async function stepList(unitIds: readonly string[]) {
+      return app.container.has(assignmentServiceToken)
+        ? app.container.resolve(assignmentServiceToken).stepListTo(unitIds)
+        : [];
     }
 
     /**
@@ -1357,7 +1398,7 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
         tags: ['Organization'],
         summary: 'Move members to another unit',
         description:
-          'In one transaction each person leaves this unit for `targetId`, keeping their job title (one already set in the target stays); when this was their primary unit the target becomes it, and `replacedPrimary` names this unit for them. Someone already moved (not here, already in the target) is skipped, so a retry changes nothing; someone in neither unit: 404 `MEMBER_NOT_FOUND`, and nothing moves. The target must exist, be in effect and be another unit: 400 `TRANSFER_TARGET_INVALID` (field `targetId`). Head, deputy and dispatcher seats are not moved. One `org.memberTransfer` row per person on the trail, linked to both units. `moved` lists who moved. Requires `settings:org.units` update.',
+          'In one transaction each person leaves this unit for `targetId`, keeping their job title (one already set in the target stays); when this was their primary unit the target becomes it, and `replacedPrimary` names this unit for them. Someone already moved (not here, already in the target) is skipped, so a retry changes nothing; someone in neither unit: 404 `MEMBER_NOT_FOUND`, and nothing moves. The target must exist, be in effect and be another unit: 400 `TRANSFER_TARGET_INVALID` (field `targetId`). Seats in this unit are not moved. Optional `position` (`member` default, `head` for one person, `deputy`, `dispatcher`) also seats them in the target (400 `TRANSFER_SEAT_INVALID`, field `position`, for several heads; 400 `HEAD_IS_DEPUTY` for naming the head of the target deputy); `title` sets the job title there (null clears it, left out keeps theirs); `primary: true` makes the target their primary unit. The undo gives back all three. One `org.memberTransfer` row per person on the trail, linked to both units. `moved` lists who moved. Requires `settings:org.units` update.',
         operationId: 'transferOrgUnitMembers',
         responses: {
           '200': dataResponse(
@@ -1368,14 +1409,20 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
         },
       }),
       apiValidator('param', UnitParams),
-      apiValidator('json', TransferInput),
+      apiValidator('json', TransferMoveInput),
       async (context) => {
-        const { userIds, targetId } = context.req.valid('json');
+        const { userIds, targetId, position, title, primary } =
+          context.req.valid('json');
         const result = await translate(() =>
           organization().transferMembers(
             context.req.valid('param').unitId,
             userIds,
             targetId,
+            {
+              ...(position !== undefined ? { position } : {}),
+              ...(title !== undefined ? { title } : {}),
+              ...(primary !== undefined ? { primary } : {}),
+            },
           ),
         );
         return context.json({
@@ -1481,8 +1528,45 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
           offset,
           showEmail: await mayEdit(context),
         });
+        // "Người chưa có đơn vị" also shows each person's roles and when they were made: two reads for the whole page
+        // (the assignments and the role list), whatever its size; the creation time came with the directory.
+        let rows: readonly PersonResult[] = result.rows;
+        if (query.noUnit && rows.length) {
+          const ids = new Set(rows.map((row) => row.id));
+          const titles = new Map(
+            (await authz.permissionSets.list())
+              .filter(
+                (set) => !authz.permissionSets.protection(set.key)?.hidden,
+              )
+              .map((set) => [set.key, set.title] as const),
+          );
+          const byUser = new Map<
+            string,
+            { key: string; title?: string | { key: string; ns?: string } }[]
+          >();
+          for (const row of await authz.permissionSets.listAssignments())
+            if (
+              row.subject.type === 'user' &&
+              ids.has(row.subject.id) &&
+              titles.has(row.permissionSet)
+            ) {
+              const list = byUser.get(row.subject.id) ?? [];
+              if (!list.some((item) => item.key === row.permissionSet))
+                list.push({
+                  key: row.permissionSet,
+                  ...(titles.get(row.permissionSet) !== undefined
+                    ? { title: titles.get(row.permissionSet) }
+                    : {}),
+                });
+              byUser.set(row.subject.id, list);
+            }
+          rows = rows.map((row) => ({
+            ...row,
+            roles: byUser.get(row.id) ?? [],
+          }));
+        }
         return context.json({
-          data: result.rows,
+          data: rows,
           meta: { limit, offset, hasMore: result.hasMore },
         });
       },
@@ -1495,7 +1579,7 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
         tags: ['Organization'],
         summary: 'What archiving a unit would do',
         description:
-          'Told before "Lưu trữ…", never a refusal: `units` below it now in effect that would stop with it, `people` in the branch, `roleLosses` (people who would stop holding at least one role, compared role by role so someone keeping it another way is not counted, and per role how many), `steps` switched on that send work to the branch (`count`, and how many `units` they reach), and `roleUnitLimits` (roles held "tại đơn vị" naming the branch: they stay given but stop covering these units). `archived` is true when the unit is already off. Requires `settings:org.units` update.',
+          'Told before "Lưu trữ…", never a refusal: `units` below it now in effect that would stop with it, `people` in the branch, `noUnit` (of them, people left in no unit in effect at all), `roleLosses` (people who would stop holding at least one role, compared role by role so someone keeping it another way is not counted, and per role how many), `steps` switched on that send work to the branch (`count`, how many `units` they reach, the first five by name in `items` — `title` of the step and `typeTitle` of its document type, both translation keys — and `more` still unnamed), and `roleUnitLimits` (roles held "tại đơn vị" naming the branch: they stay given but stop covering these units). `archived` is true when the unit is already off. Requires `settings:org.units` update.',
         operationId: 'getOrgUnitArchiveImpact',
         responses: {
           '200': dataResponse(ArchiveImpactSchema),
@@ -1519,7 +1603,7 @@ export const organizationRoutes: AppApiRouteContribution<Application> =
           data: archiveImpact(snapshot, {
             unitId,
             assignments: await authz.permissionSets.listAssignments(),
-            stepsByUnit: await stepCounts(branch),
+            steps: await stepList(branch),
             limits: await organization().roleUnitLimitsIn(branch),
           }),
         });

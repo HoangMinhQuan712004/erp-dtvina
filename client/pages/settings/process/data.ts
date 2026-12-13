@@ -42,6 +42,13 @@ export interface ProcessTypeSummary {
   readonly stepCount?: number;
   /** The titles of the default flow's steps, in order: who approves, readable in the list. */
   readonly approvers?: readonly string[];
+  /** The active flows, cases first and the default last, each with the titles of its steps (the list's sub-rows). */
+  readonly flows?: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly isDefault: boolean;
+    readonly approvers: readonly string[];
+  }[];
   readonly waitingCount?: number;
 }
 
@@ -97,6 +104,14 @@ export interface ProcessTypeDetail {
     readonly attempts: number;
     readonly version: number;
   }[];
+  /** Waiting now, the oldest wait, approved and returned in 30 days, and the average time to approve. */
+  readonly stats?: {
+    readonly waitingCount: number;
+    readonly oldestWaitingAt: string | null;
+    readonly approvedCount30d: number;
+    readonly returnedCount30d: number;
+    readonly averageApprovalSeconds30d: number | null;
+  };
   readonly approval: {
     readonly submitLabel: 'submit' | 'confirm';
     readonly flows: readonly ApprovalFlowSummary[];

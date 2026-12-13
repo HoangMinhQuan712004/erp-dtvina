@@ -1,6 +1,6 @@
 import { useApiClient, useSubmission } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { CircleAlert } from 'lucide-react';
+import { Building2Icon, CircleAlert } from 'lucide-react';
 import { useRef, useState, type FormEvent, type ReactElement } from 'react';
 
 import { DatePicker } from '#components/date-picker';
@@ -37,9 +37,12 @@ const FIELD_OF: Readonly<Record<string, Field>> = {
 export function SetupForm({
   status,
   onDone,
+  framed = true,
 }: {
   readonly status: SetupStatus;
   readonly onDone: (status: SetupStatus) => void;
+  /** Drawn as a card of its own; false when a frame around it (the page of the first step) already is one. */
+  readonly framed?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -138,8 +141,21 @@ export function SetupForm({
     <section
       data-slot='home-setup'
       aria-labelledby='home-setup-title'
-      className='mx-auto w-full max-w-xl rounded-xl border border-border bg-card p-5 shadow-sm sm:p-8'
+      className={
+        framed
+          ? 'mx-auto w-full max-w-xl rounded-xl border border-border bg-card p-5 shadow-sm sm:p-8'
+          : 'w-full p-5 sm:p-8'
+      }
     >
+      {framed ? null : (
+        <p className='mb-2 flex items-center gap-1.5 text-sm font-semibold text-primary'>
+          <Building2Icon aria-hidden className='size-4' />
+          {t('homeSetup.first.step', {
+            step: 1,
+            total: (status.guide?.steps?.length ?? 6) + 1,
+          })}
+        </p>
+      )}
       <h1
         id='home-setup-title'
         className='font-heading text-xl font-semibold tracking-tight'

@@ -783,3 +783,127 @@ test('Recipients filter by how the role is received and count each way; the trai
     (await admin.fetch('/erp/permissions/log?kind=everything')).status,
   ).toBe(400);
 });
+
+test('a role reports its last editor and risky actions; delete impact and module holders are read-only figures', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { as, admin, ids } = await world(app, testApp, database);
+  const created = await as.quan!.fetch(
+    '/erp/permissions/roles',
+    send({ key: 'impactProbe', title: 'Impact probe' }),
+  );
+  expect(created.status).toBe(201);
+  const role = (await json<{ data: Role }>(created)).data;
+  const saved = await as.quan!.fetch(
+    '/erp/permissions/roles/impactProbe',
+    send(
+      {
+        expectedRevision: role.revision,
+        matrix: {
+          documents: {
+            A: {
+              actions: ['view', 'delete'],
+              scope: 'erp.all',
+              groups: {},
+            },
+          },
+          admin: [],
+        },
+      },
+      'PUT',
+    ),
+  );
+  expect(saved.status).toBe(200);
+
+  // The head's "Sửa ngày … bởi …": the newest role row of the trail, with who wrote it.
+  const detail = (
+    await json<{
+      data: {
+        lastEdit: { at: string; byId: string; byName: string } | null;
+      };
+    }>(await as.quan!.fetch('/erp/permissions/roles/impactProbe'))
+  ).data;
+  expect(detail.lastEdit?.byId).toBe(ids.quan);
+  expect(detail.lastEdit?.byName).toBe('quan');
+  expect(Number.isNaN(Date.parse(detail.lastEdit!.at))).toBe(false);
+
+  // The list marks a role that holds a high-risk action (Delete), and not one that holds none.
+  expect(
+    (
+      await as.quan!.fetch(
+        '/erp/permissions/roles',
+        send({ key: 'calmProbe', title: 'Calm probe' }),
+      )
+    ).status,
+  ).toBe(201);
+  const list = (
+    await json<{ data: { key: string; riskyActions: number }[] }>(
+      await as.quan!.fetch('/erp/permissions/roles'),
+    )
+  ).data;
+  expect(list.find((item) => item.key === 'impactProbe')?.riskyActions).toBe(1);
+  expect(list.find((item) => item.key === 'calmProbe')?.riskyActions).toBe(0);
+
+  // Binh holds no other role, so is left with only what everyone has; Lan keeps "sales".
+  const assigned = await as.quan!.fetch(
+    '/erp/permissions/roles/impactProbe/assignments',
+    send(
+      {
+        users: [ids.binh!, ids.lan!],
+        units: [],
+        heads: false,
+        deputies: false,
+      },
+      'PUT',
+    ),
+  );
+  expect(assigned.status).toBe(200);
+  const impactPath = '/erp/permissions/roles/impactProbe/deleteImpact';
+  const impact = (
+    await json<{
+      data: {
+        recipientCount: number;
+        onlyMemberCount: number;
+        people: { userId: string; onlyMember: boolean }[];
+      };
+    }>(await as.quan!.fetch(impactPath))
+  ).data;
+  expect(impact.recipientCount).toBe(2);
+  expect(
+    impact.people.find((person) => person.userId === ids.binh),
+  ).toMatchObject({ onlyMember: true });
+  expect(
+    impact.people.find((person) => person.userId === ids.lan),
+  ).toMatchObject({ onlyMember: false });
+  expect(impact.onlyMemberCount).toBe(
+    impact.people.filter((person) => person.onlyMember).length,
+  );
+  // Reading it changes nothing: the role is still there.
+  expect(
+    (await as.quan!.fetch('/erp/permissions/roles/impactProbe')).status,
+  ).toBe(200);
+  expect((await as.binh!.fetch(impactPath)).status).toBe(403);
+  expect((await testApp.request(impactPath)).status).toBe(401);
+  expect((await admin.fetch(impactPath)).status).toBe(200);
+  expect(
+    (await as.quan!.fetch('/erp/permissions/roles/nobodyHasThis/deleteImpact'))
+      .status,
+  ).toBe(404);
+
+  // The "Theo module" list: who holds each module, each role once, and how many people receive it.
+  const holdersPath = '/erp/permissions/moduleAccess/holders';
+  const holders = (
+    await json<{ data: Record<string, { roles: string[]; people: number }> }>(
+      await as.quan!.fetch(holdersPath),
+    )
+  ).data;
+  expect(holders['doc:A']?.roles).toContain('impactProbe');
+  expect(holders['doc:A']?.people).toBeGreaterThanOrEqual(2);
+  expect(new Set(holders['doc:A']?.roles).size).toBe(
+    holders['doc:A']?.roles.length,
+  );
+  expect((await as.binh!.fetch(holdersPath)).status).toBe(403);
+  expect((await testApp.request(holdersPath)).status).toBe(401);
+});

@@ -1,13 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { notificationSettingsToken } from '../../server/notification-settings/service.js';
 import AgentPage from '../../client/pages/me/agent.js';
 import PersonalKeysPage from '../../client/pages/me/api-keys/list.js';
-import NotificationsPage from '../../client/pages/me/notifications.js';
-import PushDevicesPage from '../../client/pages/me/push-devices.js';
-import SecurityPage from '../../client/pages/me/security.js';
 import agents from '@nocobase/app-plugin-agents/client';
 import { createAuthenticatedClientRenderer } from '../helpers/authenticated-client.js';
 
@@ -27,41 +23,11 @@ beforeEach(() => {
   }));
 });
 
-describe('Account and security', () => {
-  it('shows who is signed in, the password row and this device, and opens the change-password dialog', async () => {
-    await renderAuthenticatedClient(<SecurityPage />);
-    const user = userEvent.setup();
-    expect(
-      await screen.findByRole('heading', {
-        level: 1,
-        name: 'Account and security',
-      }),
-    ).toBeVisible();
-    // The session the test signed in with is the one marked as this device, and it has no sign-out button.
-    const rows = await screen.findAllByTestId('device-session');
-    expect(within(rows[0]!).getByText('This device')).toBeVisible();
-    expect(within(rows[0]!).queryByRole('button')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Change password' }));
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByLabelText('Current password')).toBeVisible();
-    // Two different new passwords are refused before any request.
-    await user.type(within(dialog).getByLabelText('Current password'), 'a');
-    await user.type(within(dialog).getByLabelText('New password'), 'abc12345');
-    await user.type(
-      within(dialog).getByLabelText('Repeat the new password'),
-      'abc1234',
-    );
-    expect(within(dialog).getByRole('alert')).toHaveTextContent(
-      'The two passwords differ',
-    );
-  });
-});
-
 describe('API keys', () => {
   it('says there are no keys yet and offers a new one to a person whose role may create keys', async () => {
     await renderAuthenticatedClient(<PersonalKeysPage />);
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'API keys' }),
+      await screen.findByRole('heading', { level: 1, name: /^API keys/ }),
     ).toBeVisible();
     await waitFor(() => expect(screen.getByText('No keys yet')).toBeVisible());
     // The header action opens the create page, a child route of this list.
@@ -117,73 +83,23 @@ describe('API keys', () => {
       },
     });
     const user = userEvent.setup();
-    const row = await screen.findByTestId('api-key-row');
+    const row = await screen.findByRole('row', { name: /Report sync/ });
     expect(within(row).getByText('Report sync')).toBeVisible();
     expect(within(row).getByText('1 permission')).toBeVisible();
-    await user.click(within(row).getByRole('button', { name: 'Revoke' }));
+    // The counter answers after the list; the menu is opened once the row has settled.
+    expect(await within(row).findByText(/calls? in 7 days/)).toBeVisible();
+    // A healthy key has no button of its own: the row opens its menu.
+    expect(within(row).getByText('Healthy')).toBeVisible();
+    await user.click(
+      within(row).getByRole('button', { name: 'Actions for key Report sync' }),
+    );
+    await user.click(await screen.findByRole('menuitem', { name: 'Revoke' }));
     const dialog = await screen.findByRole('alertdialog');
     expect(within(dialog).getByText('Revoke key Report sync?')).toBeVisible();
     await user.click(within(dialog).getByRole('button', { name: /^Revoke/ }));
-    await waitFor(() => expect(screen.queryByTestId('api-key-row')).toBeNull());
-  });
-});
-
-describe('Notifications', () => {
-  afterEach(() => vi.restoreAllMocks());
-
-  it('lists the kinds with the channels the administrator allows and turns one off for the signed-in person', async () => {
-    // The test server has no channel configured, so the service's two calls are answered here; the routes have their own server tests.
-    const kind = (enabled: boolean) => ({
-      id: 'erp2.approval.reminder',
-      group: 'approval',
-      category: 'Approvals',
-      name: 'Approval reminder',
-      trigger: 'A task waits for you',
-      channels: {
-        inbox: { required: false, enabled },
-        push: { required: false, enabled: true },
-        email: { required: true, enabled: true },
-      },
-    });
-    const puts: string[] = [];
-    const user = userEvent.setup();
-    await renderAuthenticatedClient(<NotificationsPage />, {
-      async prepare(server) {
-        const service = server.application.container.resolve(
-          notificationSettingsToken,
-        );
-        vi.spyOn(service, 'personalKinds').mockResolvedValue([
-          kind(true),
-        ] as never);
-        vi.spyOn(service, 'setPersonalChoice').mockImplementation(
-          async (_user, id, channel) => {
-            puts.push(`${id}/${channel}`);
-            return kind(false) as never;
-          },
-        );
-      },
-    });
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Notifications' }),
-    ).toBeVisible();
-    // The push devices are listed on Browser notifications only: one place for them.
-    expect(screen.queryByTestId('push-device')).toBeNull();
-    const row = await screen.findByTestId('notification-kind');
-    expect(within(row).getByText('Approval reminder')).toBeVisible();
-    // The required channel is a lock, not a switch.
-    const switches = within(row).getAllByRole('switch');
-    expect(switches).toHaveLength(2);
-    expect(switches[0]).toBeChecked();
-    await user.click(switches[0]!);
-    await waitFor(() => expect(switches[0]).not.toBeChecked());
-    expect(puts).toEqual(['erp2.approval.reminder/inbox']);
-  });
-
-  it('says so when no kind of notice reaches the person', async () => {
-    await renderAuthenticatedClient(<NotificationsPage />);
-    expect(
-      await screen.findByText('No kinds of notice to choose yet'),
-    ).toBeVisible();
+    await waitFor(() =>
+      expect(screen.queryByRole('row', { name: /Report sync/ })).toBeNull(),
+    );
   });
 });
 
@@ -193,31 +109,10 @@ describe('Agent', () => {
       namespaces: { [agentsPlugin.packageName]: agentsPlugin.locales! },
     });
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'Agent' }),
+      await screen.findByRole('heading', { level: 1, name: /^Agent/ }),
     ).toBeVisible();
     expect(await screen.findByText('Reasoning level')).toBeVisible();
     expect(screen.queryByText('My machines')).toBeNull();
     expect(screen.queryByText('Last 30 days')).toBeNull();
-  });
-});
-
-describe('Browser notifications', () => {
-  it('says why a browser cannot be turned on instead of leaving an active button', async () => {
-    await renderAuthenticatedClient(<PushDevicesPage />);
-    expect(
-      await screen.findByRole('heading', {
-        level: 1,
-        name: 'Browser notifications',
-      }),
-    ).toBeVisible();
-    // jsdom has no service worker, so the page names the reason and keeps the button off.
-    expect(
-      await screen.findByText(
-        'This browser does not support push notifications',
-      ),
-    ).toBeVisible();
-    expect(
-      screen.getByRole('button', { name: 'Turn on in this browser' }),
-    ).toBeDisabled();
   });
 });

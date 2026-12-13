@@ -23,6 +23,10 @@ import {
   templateDefinitions,
 } from '../approval/notify.js';
 import { NoticeOutbox, noticeOutboxToken } from '../approval/outbox.js';
+import {
+  ProcessDesignService,
+  processDesignServiceToken,
+} from '../approval/design.js';
 import { ApprovalService, approvalServiceToken } from '../approval/service.js';
 import { SETTINGS_SUBSYSTEM } from '../audit/modules.js';
 import { auditServiceToken } from '../audit/service.js';
@@ -131,6 +135,20 @@ export default class ApprovalProvider extends ServiceProvider<Application> {
         outbox: container.resolve(noticeOutboxToken),
       });
     });
+    container.singleton(
+      processDesignServiceToken,
+      () =>
+        new ProcessDesignService({
+          database: container.resolve(databaseManagerToken),
+          registry: container.resolve(documentRegistryToken),
+          approvals: () => container.resolve(approvalServiceToken),
+          organization: () => container.resolve(organizationServiceToken),
+          users: () =>
+            container.has(userAdministrationServiceToken)
+              ? container.resolve(userAdministrationServiceToken)
+              : undefined,
+        }),
+    );
     container.singleton(approvalGateToken, () =>
       container.resolve(approvalServiceToken),
     );

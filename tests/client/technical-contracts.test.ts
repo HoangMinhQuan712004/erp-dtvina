@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   findings,
+  memberKeyRow,
   statusOf,
   type SystemKey,
 } from '../../client/pages/settings/technical/api-keys-model';
@@ -46,6 +47,23 @@ const key = (over: Partial<SystemKey> = {}): SystemKey => ({
 });
 
 describe('API keys', () => {
+  it("lists a member's key with its owner, and does not call a key that acts as its member empty", () => {
+    const row = memberKeyRow({
+      id: 'm1',
+      name: 'Máy của Lan',
+      enabled: true,
+      createdAt: day(-5),
+      expiresAt: null,
+      lastUsedAt: day(-1),
+      permissions: null,
+      member: { id: 'u1', name: 'Lan', disabled: false },
+    });
+    expect(row.owner).toEqual({ id: 'u1', name: 'Lan' });
+    expect(row.personal).toBe(true);
+    expect(row.sameAsMember).toBe(true);
+    expect(row.identityId).not.toBe('m1');
+    expect(findings([row], NOW)).toEqual([]);
+  });
   it('names the state of a key', () => {
     expect(statusOf(key(), NOW)).toBe('active');
     expect(statusOf(key({ enabled: false }), NOW)).toBe('off');

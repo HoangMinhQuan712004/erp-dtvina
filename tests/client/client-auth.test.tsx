@@ -12,10 +12,11 @@ import LoginPage from '../../client/pages/auth/login.tsx';
 import ForgotPasswordPage from '../../client/pages/auth/forgot-password.tsx';
 import RegisterPage from '../../client/pages/auth/register.tsx';
 
-const passwordLoginAction = vi.hoisted(() => ({
-  error: undefined as { message: string } | undefined,
-  isPending: false,
-  submit: vi.fn(),
+// The sign-in page calls Better Auth's client itself (`useLoginFlow`), so the client is the seam.
+const authClient = vi.hoisted(() => ({
+  signInUsername: vi.fn(async (): Promise<unknown> => ({ user: {} })),
+  signInEmail: vi.fn(async (): Promise<unknown> => ({ user: {} })),
+  refresh: vi.fn(async () => undefined),
 }));
 
 const signUpAvailable = vi.hoisted(() => ({ value: true }));
@@ -33,15 +34,53 @@ const passwordResetRequest = vi.hoisted(() => ({
 }));
 
 vi.mock('@nocobase/app-plugin-authentication/client/actions', () => ({
-  usePasswordLogin: () => passwordLoginAction,
+  useAuthenticationErrorResolver: () => (error: unknown) => ({
+    message: (error as { message?: string }).message ?? 'Something went wrong.',
+  }),
   usePasswordRegistration: () => ({ isPending: false, submit: vi.fn() }),
   usePasswordResetRequest: () => passwordResetRequest,
 }));
 
+// The sign-in page loads the home page's code on success; the test needs only that it resolves.
+vi.mock('../../client/pages/home/index.js', () => ({ default: () => null }));
+
+// The login page's language picker reads the app's locale list, which only exists inside AppClientRoot; these tests
+// render the page alone, so it gets a fixed list (as tests/client/login-page.test.tsx does).
+vi.mock('@nocobase/app-plugin-i18n/client', () => ({
+  useAppLocale: () => ({
+    locale: 'en-US',
+    switching: false,
+    locales: [
+      { locale: 'en-US', label: 'English' },
+      { locale: 'vi-VN', label: 'Tiếng Việt' },
+    ],
+  }),
+}));
+vi.mock('../../client/layouts/components/use-locale-change.js', () => ({
+  useLocaleChange: () => vi.fn(),
+}));
+
 vi.mock('@nocobase/app-plugin-authentication/client', () => ({
+  useAuthentication: () => ({
+    client: {
+      signIn: {
+        username: authClient.signInUsername,
+        email: authClient.signInEmail,
+      },
+    },
+    refresh: authClient.refresh,
+  }),
   useSignUpAvailable: () => signUpAvailable.value,
   usePasswordResetCapability: () => resetCapability,
 }));
+
+// jsdom has no `matchMedia`; the sign-in page's picture panel asks it (screen width, reduced motion).
+window.matchMedia ??= ((query: string) => ({
+  matches: query === '(min-width: 600px)',
+  media: query,
+  addEventListener: () => undefined,
+  removeEventListener: () => undefined,
+})) as unknown as typeof window.matchMedia;
 
 const runtime = await createTestI18nRuntime({
   application: { namespace: 'app', resources: enUS },
@@ -61,11 +100,12 @@ function renderAt(path: string, page: ReactElement) {
 }
 
 describe('application authentication pages', () => {
-  it('wires the login form to the plugin authentication action', async () => {
-    passwordLoginAction.submit.mockClear();
+  it('wires the login form to Better Auth and remembers only the name', async () => {
+    window.localStorage.clear();
+    authClient.signInUsername.mockClear();
     renderAt('/', <LoginPage />);
 
-    expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeVisible();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Username or email'), {
       target: { value: 'alice' },
@@ -77,39 +117,59 @@ describe('application authentication pages', () => {
     expect(passwordInput).toHaveAttribute('type', 'text');
     fireEvent.click(screen.getByRole('button', { name: 'Hide password' }));
     expect(passwordInput).toHaveAttribute('type', 'password');
-    expect(passwordLoginAction.submit).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    await waitFor(() => {
-      expect(passwordLoginAction.submit).toHaveBeenCalledWith({
-        identifier: 'alice',
-        password: 'password',
-      });
-    });
+    expect(authClient.signInUsername).not.toHaveBeenCalled();
     expect(
       screen.getByRole('link', { name: 'Forgot password?' }),
     ).toHaveAttribute('href', '/forgot-password');
+
+    fireEvent.click(screen.getByRole('button', { name: /Sign in/ }));
+    await waitFor(() => {
+      expect(authClient.signInUsername).toHaveBeenCalledWith(
+        { username: 'alice', password: 'password' },
+        expect.objectContaining({ throw: true }),
+      );
+    });
+    await waitFor(() => expect(authClient.refresh).toHaveBeenCalled());
+    // The name is kept for next time; the password and any token are not.
+    expect(window.localStorage.getItem('erp2.login.identifier')).toBe('alice');
+    expect(JSON.stringify({ ...window.localStorage })).not.toContain(
+      'password',
+    );
   });
 
-  // Application change: the NocoBase brand panel was removed, so the sign-in page has no aside.
-  it('shows the form without the NocoBase brand panel', () => {
+  // Owner 2026-12-12: the sign-in page has a picture panel; the NocoBase brand panel stays removed.
+  it('shows the picture panel and not the NocoBase brand panel', () => {
     renderAt('/', <LoginPage />);
     expect(
-      screen.queryByRole('complementary', { name: 'About this application' }),
-    ).not.toBeInTheDocument();
+      screen.getByRole('complementary', { name: 'What the application does' }),
+    ).toBeVisible();
     expect(
       screen.queryByText('AI-native application platform'),
     ).not.toBeInTheDocument();
     expect(screen.queryByText(/Build reliable business systems/)).toBeNull();
   });
 
-  it('shows the action error', () => {
-    passwordLoginAction.error = { message: 'Invalid username or password.' };
+  it('shows the action error under the password and empties it', async () => {
+    window.localStorage.clear();
+    authClient.signInUsername.mockRejectedValueOnce({
+      message: 'Invalid username or password.',
+    });
     renderAt('/', <LoginPage />);
-    expect(screen.getByRole('alert')).toHaveTextContent(
+    fireEvent.change(screen.getByLabelText('Username or email'), {
+      target: { value: 'alice' },
+    });
+    fireEvent.change(screen.getByLabelText('Password'), {
+      target: { value: 'wrong' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Sign in/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
       'Invalid username or password.',
     );
-    passwordLoginAction.error = undefined;
+    expect(screen.getByLabelText('Password')).toHaveValue('');
+    expect(screen.getByLabelText('Password')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
   });
 
   it('offers sign-up only while the server accepts it', () => {

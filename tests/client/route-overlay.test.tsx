@@ -210,8 +210,11 @@ describe('route overlay presentation', () => {
     // The footer sits at the panel's edges, so the margins it uses inside `DialogContent` are reset.
     expect(footer).toHaveClass('mx-0', 'mb-0');
     expect(footer).not.toHaveClass('-mx-6', '-mb-6');
+    // The close button sits in the one-row head beside the title (acf91649, docs/design/lam-lai-5-module.md "Phần chung").
     expect(
-      dialog.querySelector(':scope > [data-slot="dialog-close"]'),
+      dialog.querySelector(
+        ':scope > [data-slot="route-overlay-header"] > [data-slot="dialog-close"]',
+      ),
     ).toHaveAccessibleName('Close');
   });
 

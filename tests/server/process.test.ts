@@ -14,6 +14,7 @@ import { createStandaloneServer } from '../../server/standalone.js';
 import { documentRegistryToken } from '../../server/documents/registry.js';
 import { approvalServiceToken } from '../../server/approval/service.js';
 import { processEngineToken } from '../../server/process/engine.js';
+import { processDesignServiceToken } from '../../server/approval/design.js';
 import {
   FAKE_TYPES,
   followUpProbe,
@@ -1161,4 +1162,481 @@ test('every registered type has its lifecycle, and B builds on A with lines', as
     .describe('doc.D.v1')
     .states.map((state) => state.name);
   expect(states).not.toContain('paused');
+});
+
+test('the overview reads: sample documents, who approves today for a sample, the 30-day figures and the delegation preview', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { admin, viewer, reader, stranger } = await world(
+    app,
+    testApp,
+    database,
+  );
+  const adminId = admin.user.id;
+  const approverId = viewer.user.id;
+  const tag = `RES${randomUUID().slice(0, 6)}`;
+  const created = await api(admin, '/documents/A/records', {
+    values: { title: tag },
+    lines: { items: [{ values: { product: 'P1', qty: 5 } }] },
+  });
+  expect(created.status).toBe(201);
+  const id = created.body.data!.id!;
+  const flowReply = await api(admin, '/approvals/flows', {
+    type: 'A',
+    title: tag,
+    definition: {
+      conditions: [{ field: 'title', op: 'eq', value: tag }],
+      levels: [
+        {
+          title: 'Bước một',
+          groups: [{ sources: [{ kind: 'user', userIds: [approverId] }] }],
+        },
+      ],
+    },
+  });
+  expect(flowReply.status).toBe(200);
+  const anonymous = (path: string, body: unknown) =>
+    testApp.request(path, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'http://localhost',
+      },
+      body: JSON.stringify(body),
+    });
+
+  // Sample documents: no session 401, no process grant 403, a reader may ask.
+  expect(
+    (await testApp.request('/process/types/A/sampleDocuments')).status,
+  ).toBe(401);
+  expect((await api(stranger, '/process/types/A/sampleDocuments')).status).toBe(
+    403,
+  );
+  const samples = await api(admin, '/process/types/A/sampleDocuments');
+  expect(samples.status).toBe(200);
+  expect(
+    (samples.body.data as unknown as { id: string }[]).map((item) => item.id),
+  ).toContain(id);
+  expect((await api(reader, '/process/types/A/sampleDocuments')).status).toBe(
+    200,
+  );
+
+  // Who approves today: the flow whose condition the sample meets, approvers by name.
+  const resolvePath = '/process/types/A/resolve';
+  expect((await anonymous(resolvePath, { documentId: id })).status).toBe(401);
+  expect((await api(stranger, resolvePath, { documentId: id })).status).toBe(
+    403,
+  );
+  // A reader with no view of A does not learn that the document exists.
+  expect((await api(reader, resolvePath, { documentId: id })).status).toBe(404);
+  const resolved = await api(admin, resolvePath, { documentId: id });
+  expect(resolved.status).toBe(200);
+  expect(resolved.body.data).toMatchObject({
+    flow: { title: tag },
+    sample: { id },
+    levels: [
+      {
+        index: 0,
+        title: 'Bước một',
+        status: 'waiting',
+        groups: [{ members: [{ id: approverId }] }],
+      },
+    ],
+  });
+  // A draft definition replaces the saved levels without saving anything.
+  const draft = await api(admin, resolvePath, {
+    documentId: id,
+    definition: {
+      levels: [
+        {
+          title: 'Chưa lưu',
+          groups: [{ sources: [{ kind: 'user', userIds: [approverId] }] }],
+        },
+      ],
+    },
+  });
+  expect({ s: draft.status, e: draft.body.error }).toMatchObject({ s: 200 });
+  expect(draft.body.data).toMatchObject({ levels: [{ title: 'Chưa lưu' }] });
+  expect(
+    (
+      await api(admin, resolvePath, {
+        documentId: id,
+        definition: { levels: 5 },
+      })
+    ).status,
+  ).toBe(400);
+  expect((await api(admin, resolvePath, { documentId: 'nope' })).status).toBe(
+    404,
+  );
+  // No document at all: the typed values stand for it, and the submitter is who was chosen.
+  const typed = await api(admin, resolvePath, {
+    values: { title: tag },
+    submitterId: admin.user.id,
+  });
+  expect(typed.status).toBe(200);
+  expect(typed.body.data).toMatchObject({
+    flow: { title: tag },
+    sample: null,
+    levels: [{ groups: [{ members: [{ id: approverId }] }] }],
+  });
+  // Values that miss the flow's condition take another flow (the default: no levels here).
+  const other = await api(admin, resolvePath, {
+    values: { title: 'something else' },
+  });
+  expect(other.body.data).toMatchObject({
+    flow: { title: expect.not.stringMatching(tag) },
+  });
+  // Values override the document's own, so a sample document can be tried with another amount.
+  const override = await api(admin, resolvePath, {
+    documentId: id,
+    values: { title: 'something else' },
+  });
+  expect(override.body.data).toMatchObject({
+    flow: { title: expect.not.stringMatching(tag) },
+  });
+  // Neither a document nor values is refused; so is a draft that is not a flow.
+  expect((await api(admin, resolvePath, {})).status).toBe(400);
+  // A reader may try values (it names no document), a stranger may not, nobody without a session.
+  expect(
+    (await api(reader, resolvePath, { values: { title: tag } })).status,
+  ).toBe(200);
+  expect(
+    (await api(stranger, resolvePath, { values: { title: tag } })).status,
+  ).toBe(403);
+  expect(
+    (await anonymous(resolvePath, { values: { title: tag } })).status,
+  ).toBe(401);
+
+  // The 30-day figures and the counts of the run history.
+  const detail = await api(admin, '/process/types/A');
+  expect(detail.body.data).toMatchObject({
+    stats: {
+      waitingCount: expect.any(Number),
+      approvedCount30d: expect.any(Number),
+    },
+    statusCounts: expect.anything(),
+  });
+  const runs = await api(admin, '/process/types/A/runs');
+  expect(runs.body.data).toMatchObject({
+    counts: { waiting: expect.any(Number), failed: expect.any(Number) },
+  });
+
+  // Delegation preview: writes nothing; the same person is refused; no `delegations` is 403.
+  const preview = '/approvals/admin/delegations/preview';
+  const body = {
+    fromUserId: adminId,
+    toUserId: reader.user.id,
+    startsAt: new Date(Date.now() + 86_400_000).toISOString(),
+    endsAt: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+  };
+  const before = await api(admin, '/approvals/admin/delegations');
+  const shown = await api(admin, preview, body);
+  expect(shown.status).toBe(200);
+  expect(shown.body.data).toMatchObject({
+    overlap: false,
+    moving: { total: expect.any(Number) },
+  });
+  expect((await api(admin, '/approvals/admin/delegations')).body.data).toEqual(
+    before.body.data,
+  );
+  expect(
+    (await api(admin, preview, { ...body, toUserId: adminId })).status,
+  ).toBe(400);
+  expect((await api(reader, preview, body)).status).toBe(403);
+  expect((await anonymous(preview, body)).status).toBe(401);
+});
+
+test('the flow design reads: value counts, step stats, impact of a draft, role and template suggestions', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { admin, viewer, reader, stranger } = await world(
+    app,
+    testApp,
+    database,
+  );
+  const tag = `DSN${randomUUID().slice(0, 6)}`;
+  for (const amount of [10, 20, 30, 400]) {
+    const made = await api(admin, '/documents/A/records', {
+      values: { title: tag, amount },
+      lines: { items: [{ values: { product: 'P1', qty: 1 } }] },
+    });
+    expect(made.status).toBe(201);
+  }
+  const anonymous = (path: string, body?: unknown) =>
+    testApp.request(path, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'http://localhost',
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+
+  // The figures of one field: a number as cells, a text as values; an unknown field is refused.
+  const counts = '/process/types/A/valueCounts';
+  expect((await anonymous(`${counts}?field=amount`)).status).toBe(401);
+  expect((await api(stranger, `${counts}?field=amount`)).status).toBe(403);
+  const numeric = await api(admin, `${counts}?field=amount`);
+  expect(numeric.status).toBe(200);
+  expect(numeric.body.data).toMatchObject({
+    field: 'amount',
+    kind: 'decimal',
+    buckets: expect.any(Array),
+  });
+  // Other tests of the file leave documents too: the spread covers at least the four made here.
+  expect(numeric.body.data!.min as number).toBeLessThanOrEqual(10);
+  expect(numeric.body.data!.max as number).toBeGreaterThanOrEqual(400);
+  expect(
+    (numeric.body.data!.buckets as { count: number }[]).reduce(
+      (sum, cell) => sum + cell.count,
+      0,
+    ),
+  ).toBeGreaterThanOrEqual(4);
+  const texts = await api(reader, `${counts}?field=title`);
+  expect(texts.status).toBe(200);
+  expect(texts.body.data).toMatchObject({
+    values: expect.arrayContaining([{ value: tag, count: 4 }]),
+  });
+  expect((await api(admin, `${counts}?field=nope`)).status).toBe(400);
+  expect(
+    (await api(admin, '/process/types/Z/valueCounts?field=a')).status,
+  ).toBe(404);
+
+  // Step figures: readable by whoever reads the process.
+  const stats = '/process/types/A/stepStats';
+  expect((await anonymous(stats)).status).toBe(401);
+  expect((await api(stranger, stats)).status).toBe(403);
+  expect((await api(reader, stats)).status).toBe(200);
+  expect((await api(admin, stats)).body.data).toMatchObject({
+    windowDays: 30,
+    steps: expect.any(Array),
+    people: expect.any(Array),
+  });
+
+  // The impact of a draft: lanes counted, nothing saved; it needs the right to edit flows.
+  const impact = '/process/types/A/impact';
+  const draft = {
+    flows: [
+      {
+        key: 'big',
+        isDefault: false,
+        title: 'Lớn',
+        definition: {
+          conditions: [{ field: 'amount', op: 'gte', value: 100 }],
+          levels: [
+            {
+              title: 'Bước một',
+              groups: [
+                { sources: [{ kind: 'user', userIds: [viewer.user.id] }] },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        key: 'rest',
+        isDefault: true,
+        definition: { conditions: [], levels: [] },
+      },
+    ],
+  };
+  expect((await anonymous(impact, draft)).status).toBe(401);
+  expect((await api(stranger, impact, draft)).status).toBe(403);
+  expect((await api(reader, impact, draft)).status).toBe(403);
+  const shown = await api(admin, impact, draft);
+  expect(shown.status).toBe(200);
+  const lanes = shown.body.data!.lanes as { key: string; count: number }[];
+  expect(
+    lanes.find((lane) => lane.key === 'big')!.count,
+  ).toBeGreaterThanOrEqual(1);
+  expect(lanes.reduce((sum, lane) => sum + lane.count, 0)).toBe(
+    shown.body.data!.sampled,
+  );
+  // With a saved flow, the change against it is counted: a new step on every document of the big lane.
+  const saved = await api(admin, '/approvals/flows', {
+    type: 'A',
+    title: `base ${tag}`,
+    definition: {
+      conditions: [{ field: 'title', op: 'eq', value: tag }],
+      levels: [],
+    },
+  });
+  expect(saved.status).toBe(200);
+  const changed = await api(admin, impact, draft);
+  expect(changed.body.data).toMatchObject({
+    hasCurrent: true,
+    changes: {
+      stepsAdded: expect.any(Number),
+      affected: expect.any(Number),
+    },
+    examples: expect.any(Array),
+  });
+  expect(
+    (changed.body.data!.changes as { stepsAdded: number }).stepsAdded,
+  ).toBeGreaterThanOrEqual(1);
+  expect(
+    (
+      await api(admin, impact, {
+        flows: [{ key: 'x', isDefault: true, definition: { levels: 5 } }],
+      })
+    ).status,
+  ).toBe(400);
+  expect(
+    (
+      await api(admin, impact, {
+        flows: [
+          {
+            key: 'x',
+            isDefault: false,
+            definition: {
+              conditions: [{ field: 'nope', op: 'eq', value: 1 }],
+              levels: [],
+            },
+          },
+        ],
+      })
+    ).status,
+  ).toBe(400);
+
+  // Roles that follow a role, and the templates: a reader may ask; no session and no grant are refused.
+  const roles = '/process/roleSuggestions?type=A&after=accountant';
+  expect((await anonymous(roles)).status).toBe(401);
+  expect((await api(stranger, roles)).status).toBe(403);
+  const hinted = await api(reader, roles);
+  expect(hinted.status).toBe(200);
+  expect(hinted.body.data).toMatchObject({
+    after: 'accountant',
+    roles: expect.any(Array),
+  });
+  const suggest = '/process/suggestions?type=A';
+  expect((await anonymous(suggest)).status).toBe(401);
+  expect((await api(stranger, suggest)).status).toBe(403);
+  const templates = await api(reader, suggest);
+  expect(templates.status).toBe(200);
+  const list = templates.body.data!.templates as {
+    kind: string;
+    flows: { definition: { levels: unknown[] } }[];
+  }[];
+  expect(list.at(-1)).toMatchObject({ kind: 'head' });
+  expect(list.at(-1)!.flows[0]!.definition.levels).toHaveLength(1);
+  expect((await api(reader, '/process/suggestions?type=Z')).status).toBe(404);
+});
+
+test('drafting from words and resolving a draft: refusals, a model answer built and checked, resolve over the draft lanes', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { admin, reader, stranger } = await world(app, testApp, database);
+  const roles = [{ key: 'boss', title: 'Boss' }];
+  const body = { text: 'above 100 the boss approves', roles };
+  const anonymous = await testApp.request('/process/types/A/draft', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      origin: 'http://localhost',
+    },
+    body: JSON.stringify(body),
+  });
+  expect(anonymous.status).toBe(401);
+  expect((await api(stranger, '/process/types/A/draft', body)).status).toBe(
+    403,
+  );
+  // Reading the process is not enough: a draft names flows, so it needs the right to edit them.
+  expect((await api(reader, '/process/types/A/draft', body)).status).toBe(403);
+  // The test application has no chat model: the answer is a refusal in the standard body, never a 500.
+  const refused = await api(admin, '/process/types/A/draft', body);
+  expect([412, 400, 503]).toContain(refused.status);
+  expect(refused.status).not.toBe(500);
+  expect(
+    (await api(admin, '/process/types/A/draft', { text: 'x', roles })).status,
+  ).toBe(400);
+
+  // The model's answer, built and checked as any draft: the lane order, the default last, the role named.
+  const design = app.container.resolve(processDesignServiceToken);
+  const answered = await design.draftFromWords(
+    'A',
+    'above 100 the boss approves',
+    roles,
+    () =>
+      Promise.resolve({
+        lanes: [
+          {
+            isDefault: true,
+            conditions: [],
+            steps: [{ role: null, headLevel: 1 }],
+          },
+          {
+            isDefault: false,
+            conditions: [{ field: 'amount', op: 'gte', value: '100' }],
+            steps: [
+              { role: 'boss', headLevel: null },
+              { role: 'nobody', headLevel: null },
+            ],
+          },
+        ],
+      }),
+  );
+  expect(answered.map((lane) => lane.isDefault)).toEqual([false, true]);
+  expect(answered[0]!.definition.conditions).toEqual([
+    { field: 'amount', op: 'gte', value: 100 },
+  ]);
+  // A role nobody listed is dropped; the one listed stays.
+  expect(answered[0]!.definition.levels).toHaveLength(1);
+  expect(
+    answered[1]!.definition.levels[0]!.groups[0]!.sources[0],
+  ).toMatchObject({ kind: 'head', level: 1 });
+  // A field the type lacks is refused, not passed on.
+  await expect(
+    design.draftFromWords('A', 'x y z', roles, () =>
+      Promise.resolve({
+        lanes: [
+          {
+            isDefault: false,
+            conditions: [{ field: 'nope', op: 'eq', value: '1' }],
+            steps: [{ role: 'boss', headLevel: null }],
+          },
+        ],
+      }),
+    ),
+  ).rejects.toMatchObject({ reason: 'FLOW_INVALID' });
+
+  // "Ai duyệt" over the draft lanes: a document of 500 takes the lane from 100 up.
+  const lanes = [
+    {
+      key: 'big',
+      isDefault: false,
+      title: 'Big',
+      definition: {
+        conditions: [{ field: 'amount', op: 'gte', value: 100 }],
+        levels: [
+          {
+            title: 'Boss',
+            groups: [{ sources: [{ kind: 'role', role: 'boss' }] }],
+          },
+        ],
+      },
+    },
+    {
+      key: 'rest',
+      isDefault: true,
+      title: 'Rest',
+      definition: { conditions: [], levels: [] },
+    },
+  ];
+  const resolved = await api(admin, '/process/types/A/resolve', {
+    values: { amount: 500 },
+    flows: lanes,
+  });
+  expect(resolved.status).toBe(200);
+  expect(resolved.body.data).toMatchObject({ flow: { key: 'big' } });
+  const small = await api(admin, '/process/types/A/resolve', {
+    values: { amount: 5 },
+    flows: lanes,
+  });
+  expect(small.body.data).toMatchObject({ flow: { key: 'rest' } });
 });

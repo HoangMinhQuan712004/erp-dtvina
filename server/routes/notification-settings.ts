@@ -19,6 +19,7 @@ import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 
 import { CONTENT_LIMITS } from '../notification-settings/content.js';
+import { pushReminderToken } from '../notification-settings/push-reminder.js';
 import {
   DELIVERY_STATUSES,
   HISTORY_PAGE_SIZE,
@@ -61,6 +62,9 @@ const STATUS: Record<
   TEST_RATE_LIMITED: 'RESOURCE_EXHAUSTED',
   DELIVERY_NOT_FOUND: 'NOT_FOUND',
   DELIVERY_NOT_RETRYABLE: 'ABORTED',
+  PUSH_NOT_CONFIGURED: 'FAILED_PRECONDITION',
+  NOTHING_TO_REMIND: 'FAILED_PRECONDITION',
+  REMINDER_RATE_LIMITED: 'RESOURCE_EXHAUSTED',
 };
 
 async function translate<T>(work: () => Promise<T>): Promise<T> {
@@ -278,8 +282,20 @@ const ChannelSchema = z.object({
   scenarios: z.object({ supported: z.number(), effective: z.number() }),
   devices: z.object({ mine: z.number(), total: z.number() }).optional(),
   myAddress: z.boolean().optional(),
+  recipients: z.object({ reached: z.number(), total: z.number() }).optional(),
   updatedAt: z.string().nullable(),
   updatedBy: PersonSchema,
+});
+const PushReminderStatusSchema = z.object({
+  configured: z.boolean(),
+  withoutDevice: z.number().int(),
+  lastSentAt: z.string().nullable(),
+  lastCount: z.number().int().nullable(),
+  nextAt: z.string().nullable(),
+});
+const PushReminderResultSchema = z.object({
+  count: z.number().int(),
+  sentAt: z.string(),
 });
 const ContentSchema = z.object({
   scenarioId: z.string(),
@@ -430,7 +446,7 @@ export const notificationSettingsRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The three channels and their application switches',
         description:
-          'Whether each channel is configured on the server and of which type (never its host, key or sender), its switch, how many kinds use it; for push the enabled devices of the caller and of everyone, for email whether the caller has an address. Needs `notification.settings` read.',
+          'Whether each channel is configured on the server and of which type (never its host, key or sender), its switch, how many kinds use it; for push the enabled devices of the caller and of everyone, for email whether the caller has an address; `recipients` counts the whole company: how many enabled people the channel reaches out of all enabled people. Needs `notification.settings` read.',
         operationId: 'listNotificationChannels',
         responses: { '200': dataResponse(z.array(ChannelSchema)), ...errors },
       }),
@@ -581,6 +597,44 @@ export const notificationSettingsRoutes: AppApiRouteContribution<Application> =
           settings().testChannel(callerOf(context), key, operationKey(context)),
         );
         return context.json({ data });
+      },
+    );
+
+    router.get(
+      `${BASE}/channels/push/reminder`,
+      allowed('read'),
+      describeRoute({
+        tags,
+        summary: 'Whether the reminder to turn on push can be sent now',
+        description:
+          'People with no device that receives push (the whole company), when the last reminder went and to how many, and when the next may go (`nextAt`, null when now). `configured` is false when Web Push is not set up. Needs `notification.settings` read.',
+        operationId: 'getPushReminder',
+        responses: { '200': dataResponse(PushReminderStatusSchema), ...errors },
+      }),
+      async (context) =>
+        context.json({
+          data: await app.container.resolve(pushReminderToken).status(),
+        }),
+    );
+
+    router.post(
+      `${BASE}/channels/push/reminder`,
+      allowed('update'),
+      describeRoute({
+        tags,
+        summary: 'Remind everyone without a push device to turn it on',
+        description: `One Inbox message to each enabled person with no device that receives push, sent with \`notify()\` through the notice outbox and written to the audit trail. At most one a day for the whole company: 429 \`REMINDER_RATE_LIMITED\` with \`metadata.retryAfterSeconds\`. 400 \`PUSH_NOT_CONFIGURED\` when Web Push is not set up, 400 \`NOTHING_TO_REMIND\` when everyone has a device. Needs \`notification.settings\` update.${keyNote}`,
+        operationId: 'sendPushReminder',
+        responses: { '200': dataResponse(PushReminderResultSchema), ...errors },
+      }),
+      async (context) => {
+        const done = await translate(() =>
+          app.container
+            .resolve(pushReminderToken)
+            .send(callerOf(context), operationKey(context)),
+        );
+        replayed(context, done.replayed);
+        return context.json({ data: done.result });
       },
     );
 

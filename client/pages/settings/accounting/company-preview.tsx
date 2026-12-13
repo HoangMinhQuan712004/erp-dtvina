@@ -1,10 +1,13 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { Building2, Globe, Mail, MapPin, Phone } from 'lucide-react';
-import type { ComponentType, ReactElement } from 'react';
+import type { ComponentType, ReactElement, ReactNode } from 'react';
 
 import { asText, type useAccountingForm } from './use-form.js';
 
 type Form = ReturnType<typeof useAccountingForm>;
+
+/** A value that is being edited. */
+const MARKED = 'rounded-sm bg-(--status-warning-background) px-0.5';
 
 /** One line of the header: the typed text, or a dashed box that says what is still missing. */
 function Line({
@@ -12,8 +15,11 @@ function Line({
   value,
   placeholder,
   label,
+  changed = false,
 }: {
   readonly icon: ComponentType<{ readonly className?: string }>;
+  /** The field is being edited: its text is marked, so the person sees which line answers the box they are typing in. */
+  readonly changed?: boolean;
   readonly value: string;
   readonly placeholder: string;
   readonly label: string;
@@ -22,7 +28,11 @@ function Line({
     <li className='flex min-w-0 items-start gap-2' aria-label={label}>
       <Icon className='mt-0.5 size-3.5 shrink-0 text-muted-foreground' />
       {value ? (
-        <span className='min-w-0 break-words text-foreground'>{value}</span>
+        <span
+          className={`min-w-0 break-words text-foreground ${changed ? MARKED : ''}`}
+        >
+          {value}
+        </span>
       ) : (
         <span className='min-w-0 rounded border border-dashed px-1.5 text-muted-foreground'>
           {placeholder}
@@ -39,8 +49,11 @@ function Line({
  */
 export function CompanyPreview({
   form,
+  footer,
 }: {
   readonly form: Form;
+  /** Under the page, inside the same box: which letter head the documents print with. */
+  readonly footer?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const text = (name: string): string => asText(form.value(name)).trim();
@@ -74,7 +87,11 @@ export function CompanyPreview({
           )}
           <div className='flex min-w-0 flex-col gap-1'>
             {name ? (
-              <p className='text-16 font-bold break-words uppercase'>{name}</p>
+              <p
+                className={`w-fit text-16 font-bold break-words uppercase ${form.changed('companyName') ? MARKED : ''}`}
+              >
+                {name}
+              </p>
             ) : (
               <p className='w-fit rounded border border-dashed px-1.5 text-14 text-muted-foreground'>
                 {t('soatLam.company.previewName')}
@@ -83,7 +100,11 @@ export function CompanyPreview({
             <p className='text-12 text-muted-foreground'>
               {t('soatLam.company.previewTaxId')}:{' '}
               {taxId ? (
-                <span className='font-medium text-foreground'>{taxId}</span>
+                <span
+                  className={`font-medium text-foreground ${form.changed('taxId') ? MARKED : ''}`}
+                >
+                  {taxId}
+                </span>
               ) : (
                 <span className='rounded border border-dashed px-1'>
                   {t('soatLam.company.previewTaxId')}
@@ -97,28 +118,33 @@ export function CompanyPreview({
             icon={MapPin}
             label={t('soatLam.company.previewAddress')}
             value={text('address')}
+            changed={form.changed('address')}
             placeholder={t('soatLam.company.previewAddress')}
           />
           <Line
             icon={Phone}
             label={t('soatLam.company.previewPhone')}
             value={text('phoneNo')}
+            changed={form.changed('phoneNo')}
             placeholder={t('soatLam.company.previewPhone')}
           />
           <Line
             icon={Mail}
             label={t('soatLam.company.previewEmail')}
             value={text('email')}
+            changed={form.changed('email')}
             placeholder={t('soatLam.company.previewEmail')}
           />
           <Line
             icon={Globe}
             label={t('soatLam.company.previewWebsite')}
             value={text('website')}
+            changed={form.changed('website')}
             placeholder={t('soatLam.company.previewWebsite')}
           />
         </ul>
       </div>
+      {footer}
     </aside>
   );
 }

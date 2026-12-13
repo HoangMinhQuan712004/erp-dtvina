@@ -24,6 +24,54 @@ export interface SetupAnswer {
 }
 
 export const SETUP_PATH = '/aiAssistant/setup';
+/** `GET /api/aiAssistant/activity`: the latest runs and each agent's runs in 30 days (never what was asked). */
+export const ACTIVITY_PATH = '/aiAssistant/activity';
+export interface AiActivityRun {
+  readonly id: string;
+  readonly at: string;
+  readonly person: string | null;
+  readonly agentId: string;
+  readonly agentName: string | null;
+  readonly status: string;
+  readonly durationMs: number | null;
+}
+export interface AiActivityAnswer {
+  readonly recent: readonly AiActivityRun[];
+  readonly runsByAgent: Readonly<Record<string, number>>;
+  readonly days: number;
+}
+/** `GET /api/aiAssistant/figures`: the calendar month and the one before, the people who may ask, the runs waiting. */
+export const FIGURES_PATH = '/aiAssistant/figures';
+export interface AiMonthFigures {
+  readonly from: string;
+  readonly to: string;
+  readonly runs: number;
+  readonly failedRuns: number;
+  readonly failuresByReason: Readonly<Record<string, number>>;
+  readonly cost: Costs | null;
+  readonly askers: number;
+  readonly runDurationP50Ms: number | null;
+  readonly daily: readonly number[];
+  readonly costByAgent: readonly { agentId: string; cost: Costs | null }[];
+}
+export interface AiFigures {
+  readonly month: AiMonthFigures;
+  readonly previous: AiMonthFigures;
+  readonly eligible: number;
+  readonly queuedByAgent: Readonly<Record<string, number>>;
+  readonly runsByAgent: Readonly<Record<string, number>>;
+  /** Who asked the most this month, with the main unit of each. */
+  readonly askers: {
+    readonly top: readonly {
+      readonly id: string;
+      readonly name: string;
+      readonly runs: number;
+      readonly unit?: string;
+    }[];
+    readonly otherPeople: number;
+    readonly otherRuns: number;
+  };
+}
 export const CHAT_SETTINGS_PATH = '/agents/chatSettings';
 
 export type TodoKind = 'place' | 'agent' | 'access';
@@ -392,3 +440,288 @@ export function machineText(os: string, arch: string): string {
  */
 export const plainAgentName = (name: string): string =>
   name.replace(/\s*·\s*/g, ' ').trim();
+
+/**
+ * Nơi chạy, theo bản phác v3 (vong-3/tinh-trang-ai/v3/ai-noi-chay): what is wrong with one runner, said once as a
+ * consequence under its name. Pure, so tests/client/ai-places.test.ts pins it.
+ */
+export type RunnerProblem =
+  | {
+      readonly kind: 'offline';
+      /** Names of the enabled agents that have no other place to run, and the runs waiting for them. */
+      readonly agents: readonly string[];
+      readonly waiting: number;
+    }
+  | { readonly kind: 'upgrade' }
+  | {
+      readonly kind: 'quota';
+      readonly tool: string;
+      readonly resetsAt: string | null;
+    }
+  | { readonly kind: 'signin'; readonly tool: string };
+
+export interface RunnerToolChip {
+  readonly tool: string;
+  readonly state: 'ok' | 'quota' | 'signin';
+}
+
+/** The tools a runner lets work run on, each with the one thing wrong with it (a spent quota beats a missing sign-in). */
+export function toolChips(
+  runner: Pick<
+    RunnerListItem,
+    'tools' | 'enabledTools' | 'quotaUsage' | 'status'
+  >,
+  now: number,
+): readonly RunnerToolChip[] {
+  const enabled = runner.enabledTools;
+  return runner.tools
+    .filter((tool) => !enabled || enabled.includes(tool.kind))
+    .map((tool) => {
+      const spent = (runner.quotaUsage ?? []).some(
+        (usage) =>
+          usage.tool === tool.kind &&
+          (usage.exhausted === true || (usage.usedPercent ?? 0) >= 100) &&
+          (!usage.resetsAt || Date.parse(usage.resetsAt) > now),
+      );
+      const state: RunnerToolChip['state'] = spent
+        ? 'quota'
+        : tool.authenticated
+          ? 'ok'
+          : 'signin';
+      return { tool: tool.kind, state };
+    });
+}
+
+/**
+ * The first problem of a runner, or null. An offline runner's agents are those enabled ones that use a tool this
+ * runner reports and that no online runner serves now (`agent.runners.names` is empty).
+ */
+export function runnerProblem(
+  runner: RunnerListItem,
+  agents: readonly AgentView[],
+  queuedByAgent: Readonly<Record<string, number>>,
+  now: number,
+): RunnerProblem | null {
+  if (runner.status === 'revoked') return null;
+  if (runner.status === 'upgrade_required') return { kind: 'upgrade' };
+  if (runner.status === 'offline') {
+    const kinds = new Set(runner.tools.map((tool) => tool.kind));
+    const stuck = agents.filter(
+      (agent) =>
+        agent.status === 'enabled' &&
+        agent.source === 'runner' &&
+        agent.tool !== null &&
+        kinds.has(agent.tool) &&
+        agent.runners.names.length === 0,
+    );
+    return {
+      kind: 'offline',
+      agents: stuck.map((agent) => plainAgentName(agent.name)),
+      waiting: stuck.reduce(
+        (sum, agent) => sum + (queuedByAgent[agent.id] ?? 0),
+        0,
+      ),
+    };
+  }
+  const chips = toolChips(runner, now);
+  const spent = chips.find((chip) => chip.state === 'quota');
+  if (spent) {
+    const times = (runner.quotaUsage ?? [])
+      .filter((usage) => usage.tool === spent.tool && usage.resetsAt)
+      .map((usage) => Date.parse(usage.resetsAt ?? ''))
+      .filter((time) => time > now);
+    return {
+      kind: 'quota',
+      tool: spent.tool,
+      resetsAt: times.length
+        ? new Date(Math.min(...times)).toISOString()
+        : null,
+    };
+  }
+  const signin = chips.find((chip) => chip.state === 'signin');
+  return signin ? { kind: 'signin', tool: signin.tool } : null;
+}
+
+/** Problems first, then by name: the runner that needs a person leads the table. */
+export function runnerOrder(
+  problems: ReadonlyMap<string, RunnerProblem | null>,
+  a: RunnerListItem,
+  b: RunnerListItem,
+): number {
+  const rank = (runner: RunnerListItem) =>
+    problems.get(runner.id) ? 0 : runner.status === 'revoked' ? 2 : 1;
+  return rank(a) - rank(b) || a.name.localeCompare(b.name);
+}
+
+/**
+ * The window a plan's limit runs over, as the runner reports it ("5h", "weekly", "7d"): a unit a person reads, or the
+ * raw text when the runner uses a window this does not know.
+ */
+export function windowOf(window: string): {
+  readonly unit: 'hour' | 'day' | 'week' | 'raw';
+  readonly count?: number;
+} {
+  const text = window.trim().toLowerCase();
+  const hours = /^(\d+)\s*h(our)?s?$/.exec(text);
+  if (hours) return { unit: 'hour', count: Number(hours[1]) };
+  if (/^(week|weekly|7\s*d(ay)?s?)$/.test(text)) return { unit: 'week' };
+  if (/^(day|daily|1\s*d(ay)?|24\s*h)$/.test(text)) return { unit: 'day' };
+  return { unit: 'raw' };
+}
+
+/** The reading that fills the "Hạn mức gói" cell: the tool whose plan is the most used, with its window. */
+export function planUsage(
+  runner: Pick<RunnerListItem, 'tools' | 'enabledTools' | 'quotaUsage'>,
+  now: number,
+): {
+  readonly tool: string;
+  readonly window: string;
+  readonly percent: number;
+} | null {
+  const enabled = runner.enabledTools;
+  let best: { tool: string; window: string; percent: number } | null = null;
+  for (const usage of runner.quotaUsage ?? []) {
+    if (typeof usage.usedPercent !== 'number') continue;
+    if (enabled && !enabled.includes(usage.tool)) continue;
+    if (usage.resetsAt && Date.parse(usage.resetsAt) <= now) continue;
+    const percent = percentOf(usage.usedPercent);
+    if (!best || percent > best.percent)
+      best = { tool: usage.tool, window: usage.window, percent };
+  }
+  return best;
+}
+
+/** The application's own agents (no coding tool) that use a model service: an entry naming one of its model ids. */
+export function agentsOfService(
+  agents: readonly AgentView[],
+  service: { readonly models: readonly { readonly value: string }[] },
+): readonly string[] {
+  const values = new Set(service.models.map((model) => model.value));
+  return agents
+    .filter(
+      (agent) =>
+        agent.status === 'enabled' &&
+        agent.tool === null &&
+        agent.modelEntries.some(
+          (entry) => entry.model !== null && values.has(entry.model),
+        ),
+    )
+    .map((agent) => plainAgentName(agent.name));
+}
+
+/** The three ranges the usage screen offers (vong-3/tinh-trang-ai v3); other presets stay valid in an old link. */
+export const USAGE_RANGES: readonly RangePreset[] = ['7d', 'month', '90d'];
+/** What the usage table can be viewed by. The report also groups by day, tool and type; the screen does not offer them. */
+export const USAGE_VIEWS: readonly UsageGroupBy[] = [
+  'person',
+  'agent',
+  'model',
+];
+
+/**
+ * The span the figures of a range are compared with: the calendar month before for "this month", else the same number of
+ * days right before the range. Pure, so a test pins it.
+ */
+export function previousRange(
+  preset: RangePreset,
+  range: { readonly from: string; readonly to: string },
+): { from: string; to: string; month?: number } {
+  const parse = (day: string) => new Date(`${day}T00:00:00`);
+  if (preset === 'month') {
+    const start = parse(range.from);
+    const from = new Date(start.getFullYear(), start.getMonth() - 1, 1);
+    const to = new Date(start.getFullYear(), start.getMonth(), 0);
+    return { from: isoDay(from), to: isoDay(to), month: from.getMonth() + 1 };
+  }
+  const start = parse(range.from);
+  const days =
+    Math.round((parse(range.to).getTime() - start.getTime()) / 86_400_000) + 1;
+  const to = new Date(start);
+  to.setDate(to.getDate() - 1);
+  const from = new Date(to);
+  from.setDate(from.getDate() - (days - 1));
+  return { from: isoDay(from), to: isoDay(to) };
+}
+
+/** How many of a report's runs carry no money figure: they ran on a plan, or their model has no price yet. */
+export function unpricedRuns(
+  totals: Pick<UsageRow, 'runs' | 'pricedRuns'>,
+): number {
+  return Math.max(0, totals.runs - totals.pricedRuns);
+}
+
+/** A run's average working time; null when nothing ran, so a screen says "-" and never "0 s". */
+export function averageDurationMs(
+  totals: Pick<UsageRow, 'runs' | 'durationMs'>,
+): number | null {
+  return totals.runs > 0 ? totals.durationMs / totals.runs : null;
+}
+
+/** The keys a stacked chart names: the biggest `count`, the rest as one "other" slot. */
+export interface StackKeys {
+  readonly named: readonly { readonly key: string; readonly name: string }[];
+  readonly hasOther: boolean;
+}
+
+/**
+ * Which groups of the chart get their own colour. The ones with the most runs take the first
+ * slots; every other group, and a key a day holds that no row names, goes to "other".
+ */
+export function stackKeys(
+  rows: readonly Pick<UsageRow, 'key' | 'name' | 'runs'>[],
+  count = 2,
+): StackKeys {
+  const used = rows
+    .filter((row) => row.key !== '' && row.runs > 0)
+    .sort((a, b) => b.runs - a.runs);
+  const named = used.slice(0, count).map((row) => ({
+    key: row.key,
+    name: row.name ?? row.key,
+  }));
+  return { named, hasOther: used.length > count };
+}
+
+/** One day's value split into the named slots and "other", from the report's `series` of that day. */
+export function stackDay(
+  point: UsagePoint,
+  keys: StackKeys,
+  metric: ChartMetric,
+): { readonly parts: readonly number[]; readonly other: number } {
+  const value = (series: NonNullable<UsagePoint['series']>[number]): number =>
+    metric === 'tokens'
+      ? series.inputTokens + series.outputTokens
+      : (costOf(series.cost)?.amount ?? 0);
+  const parts = keys.named.map(() => 0);
+  let other = 0;
+  for (const series of point.series ?? []) {
+    const at = keys.named.findIndex((item) => item.key === series.key);
+    if (at >= 0) parts[at] += value(series);
+    else other += value(series);
+  }
+  return { parts, other };
+}
+
+/** The lines of a skill's `SKILL.md` under its front matter (the `---` block), blank lines at both ends dropped. */
+export function skillBodyLines(content: string): string[] {
+  const text = content.replace(/\r\n/g, '\n');
+  const body = text.startsWith('---\n')
+    ? text.replace(/^---\n[\s\S]*?\n---\n?/, '')
+    : text;
+  const lines = body.split('\n');
+  while (lines.length > 0 && lines[0]?.trim() === '') lines.shift();
+  while (lines.length > 0 && lines[lines.length - 1]?.trim() === '')
+    lines.pop();
+  return lines;
+}
+
+/** The first `count` lines of a skill's text and how many more there are, for the panel's preview. */
+export function skillPreview(
+  content: string,
+  count = 7,
+): { readonly lines: readonly string[]; readonly more: number } {
+  const lines = skillBodyLines(content);
+  return {
+    lines: lines.slice(0, count),
+    more: Math.max(0, lines.length - count),
+  };
+}

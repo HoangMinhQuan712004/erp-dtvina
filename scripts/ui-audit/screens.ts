@@ -230,6 +230,28 @@ export async function buildScreens(
     { path: '/inbox', title: 'Hộp thư' },
     { path: '/inbox?tab=todo', title: 'Hộp thư, cần làm' },
     { path: '/todos', title: 'Việc của tôi' },
+    // Settings screens that the navigation walk does not reach (round 2 and 3 of the settings redo).
+    { path: '/settings/automation/schedules', title: 'Tác vụ định kỳ' },
+    { path: '/settings/file-storage', title: 'Lưu trữ tệp' },
+    { path: '/settings/authentication', title: 'Xác thực' },
+    { path: '/settings/api-keys', title: 'API key' },
+    { path: '/settings/plugins', title: 'Plugin' },
+    { path: '/settings/notifications/history', title: 'Lịch sử thông báo' },
+    { path: '/settings/process/delegations', title: 'Uỷ quyền duyệt' },
+    { path: '/settings/process/runs', title: 'Lịch sử chạy duyệt' },
+    { path: '/settings/print/tags', title: 'Thẻ dữ liệu in' },
+    { path: '/settings/print/log', title: 'Nhật ký in' },
+    // Added by hand (2026-12-12): `discover.mjs` run against the dev server did not reach these (its walk follows the menu
+    // links the page has drawn after 2.2s, and the dev server draws late), and the audit must measure them.
+    { path: '/settings/system-status', title: 'Tình trạng hệ thống' },
+    // Personal settings (ca-nhan-v4 bù): the menu's warning icons, the API key list and the new-key screen.
+    { path: '/me/security', title: 'Cá nhân, Kiểm tra bảo mật' },
+    { path: '/me/api-keys', title: 'Cá nhân, API key' },
+    { path: '/me/api-keys/create', title: 'Cá nhân, Khoá mới' },
+    { path: '/settings/agents', title: 'AI, Tổng quan' },
+    { path: '/settings/runtimes', title: 'AI, Nơi chạy' },
+    { path: '/settings/skills', title: 'AI, Skill' },
+    { path: '/settings/usage', title: 'AI, Mức sử dụng' },
   ]) {
     if (
       !screens.some(

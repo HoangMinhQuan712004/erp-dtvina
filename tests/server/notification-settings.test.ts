@@ -315,7 +315,8 @@ test('a switch turned off stops that channel in the real notifier; the applicati
     const global = await call(admin, '/channels/inbox', { enabled: false });
     expect(global.body.data).toMatchObject({
       enabled: false,
-      scenarios: { effective: 0 },
+      // Only the reminder to turn on push is left: its Inbox is required, so no switch stops it.
+      scenarios: { effective: 1 },
     });
     expect((await settings.gate('erp2.approval.assigned')).inbox).toBe(false);
     await call(admin, '/channels/inbox', { enabled: true });

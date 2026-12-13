@@ -1,6 +1,7 @@
 import { useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
+import { Lock } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -41,12 +42,25 @@ type Field = 'name' | 'username' | 'email';
 export function AccountTab({
   user,
   lastSignInAt,
+  passwordChangedAt,
   onSaved,
   onDirtyChange,
+  actions,
 }: {
   readonly user: ErpUser;
+  /**
+   * What the viewer may do with the account, drawn as the "Mật khẩu và đăng nhập" rows (03-ho-so-tai-khoan-1440.png).
+   * A missing callback hides its button; the ⋯ menu of the head keeps the same ways.
+   */
+  readonly actions?: {
+    readonly resetPassword?: () => void;
+    readonly lock?: () => void;
+    readonly unlock?: () => void;
+  };
   /** From the list row; null: never signed in, undefined: not known yet. */
   readonly lastSignInAt?: string | null;
+  /** From the list row; null: no change was recorded, undefined: not known yet. */
+  readonly passwordChangedAt?: string | null;
   readonly onSaved: () => void;
   /** Whether the fields differ from the saved account, so the drawer asks before closing. */
   readonly onDirtyChange?: (dirty: boolean) => void;
@@ -284,6 +298,63 @@ export function AccountTab({
             </FactRow>
           </PropertyGroup>
         </div>
+        {actions?.resetPassword || actions?.lock || actions?.unlock ? (
+          <PropertyGroup title={t('usersRedo.account.loginTitle')}>
+            <div
+              data-slot='account-login-rows'
+              className='divide-y rounded-lg border text-sm'
+            >
+              {actions.resetPassword ? (
+                <LoginRow
+                  title={t('usersRedo.account.password')}
+                  hint={passwordLine(t, passwordChangedAt)}
+                >
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    className='pointer-coarse:h-11'
+                    onClick={actions.resetPassword}
+                  >
+                    {t('userAdmin.actions.resetPassword')}
+                  </Button>
+                </LoginRow>
+              ) : null}
+              {user.disabledAt && actions.unlock ? (
+                <LoginRow
+                  title={t('usersRedo.account.locked')}
+                  hint={t('usersRedo.account.lockedHint', {
+                    date: formatDate(user.disabledAt, i18n.language, true),
+                  })}
+                >
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    className='pointer-coarse:h-11'
+                    onClick={actions.unlock}
+                  >
+                    {t('userAdmin.actions.enable')}
+                  </Button>
+                </LoginRow>
+              ) : null}
+              {!user.disabledAt && actions.lock ? (
+                <LoginRow
+                  title={t('usersRedo.account.open')}
+                  hint={t('usersRedo.account.openHint')}
+                >
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    className='pointer-coarse:h-11'
+                    onClick={actions.lock}
+                  >
+                    <Lock aria-hidden />
+                    {t('usersRedo.account.lock')}
+                  </Button>
+                </LoginRow>
+              ) : null}
+            </div>
+          </PropertyGroup>
+        ) : null}
       </TabBody>
       {canUpdate && dirty ? (
         <SaveBar
@@ -374,6 +445,45 @@ function AccountStatus({ user }: { readonly user: ErpUser }): ReactElement {
               })}
         </p>
       ) : null}
+    </div>
+  );
+}
+
+/** One row of "Mật khẩu và đăng nhập": what it is and its state on the left, the button that changes it on the right. */
+/**
+ * The line under "Mật khẩu": how many days ago it changed, from the server's record, or that no change was recorded for
+ * an account older than the record. It never guesses a date.
+ */
+function passwordLine(
+  t: ReturnType<typeof useTranslation>['t'],
+  changedAt: string | null | undefined,
+  now = Date.now(),
+): string {
+  if (changedAt === undefined) return '…';
+  const time = changedAt ? new Date(changedAt).getTime() : Number.NaN;
+  if (Number.isNaN(time)) return t('usersRedo.account.passwordNeverRecorded');
+  const days = Math.max(0, Math.floor((now - time) / 86_400_000));
+  return days === 0
+    ? t('usersRedo.account.passwordChangedToday')
+    : t('usersRedo.account.passwordChangedDays', { count: days });
+}
+
+function LoginRow({
+  title,
+  hint,
+  children,
+}: {
+  readonly title: string;
+  readonly hint: string;
+  readonly children: ReactNode;
+}): ReactElement {
+  return (
+    <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 p-3'>
+      <div className='flex min-w-0 flex-col'>
+        <span className='font-semibold'>{title}</span>
+        <span className='text-muted-foreground'>{hint}</span>
+      </div>
+      <div className='shrink-0'>{children}</div>
     </div>
   );
 }

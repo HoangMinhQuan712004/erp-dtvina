@@ -19,7 +19,7 @@ export const chungTu = {
       originalNone:
         'Loại này chưa có mẫu gốc để tải. Chọn một loại khác để lấy mẫu.',
       tags: 'Xem thẻ dữ liệu dùng được',
-      logo: 'Muốn có logo: dán sẵn ảnh vào tệp Word. Riêng hoá đơn bán và hoá đơn mua, ảnh đầu thư của công ty tự lên bản in khi mẫu có ảnh giữ chỗ {d.letterHeadImage}.',
+      logo: 'Muốn có biểu trưng: dán sẵn ảnh vào tệp Word. Riêng hoá đơn bán và hoá đơn mua, ảnh đầu thư của công ty tự lên bản in khi mẫu có ảnh giữ chỗ {d.letterHeadImage}.',
       done: 'Đã lưu mẫu {{name}}.',
       tryNow: 'Thử in ngay',
       later: 'Để sau',

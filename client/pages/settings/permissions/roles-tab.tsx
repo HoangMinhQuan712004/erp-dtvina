@@ -1,6 +1,13 @@
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useEffect, useState, type ReactElement } from 'react';
+import { Pencil } from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
 
 import {
   DetailHeader,
@@ -27,6 +34,7 @@ import { RoleHistory } from './log-tab.js';
 import { RolePermissions, type PermissionLayout } from './matrix/index.js';
 import type { Catalog, RoleDetail, RoleSummary } from './model.js';
 import { AssigneesPanel } from './assignees-panel.js';
+import { formatDate } from '../user-admin/model.js';
 import { RoleDeleteDialog } from './role-delete-dialog.js';
 import { RoleInfoDialog } from './role-info-dialog.js';
 import { PrivilegedLabel, RoleTile } from './role-nav.js';
@@ -45,6 +53,8 @@ export function RoleView({
   onLayoutChange,
   onRolesChanged,
   onCopy,
+  onCreate,
+  roleCount,
   onDeleted,
 }: {
   readonly role: RoleSummary;
@@ -56,9 +66,13 @@ export function RoleView({
   /** The role list is read again (a count, a name, a tone changed). */
   readonly onRolesChanged: () => void;
   readonly onCopy?: () => void;
+  /** "Tạo vai trò" of the hint on a role with nothing (04-vai-tro-moi), and how many roles exist. */
+  readonly onCreate?: () => void;
+  readonly roleCount?: number;
   readonly onDeleted: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.language;
   const { params, go, safeGo, onDirty, registerDiscard } = controls;
   const canUpdate = useRolePermission('update');
   const canDelete = useRolePermission('delete');
@@ -71,6 +85,13 @@ export function RoleView({
     detail.data?.data.key === selected.key ? detail.data.data : undefined;
   const [deleting, setDeleting] = useState(false);
   const [editing, setEditing] = useState(false);
+  // Whether the Quyền tab is in edit mode: the head's "Sửa quyền" shows only while it is not.
+  const [editingPermissions, setEditingPermissions] = useState(false);
+  // The Quyền tab hands over its "start editing" here, so the head's button needs no address key.
+  const startEditRef = useRef<(() => void) | undefined>(undefined);
+  const registerEditStart = useCallback((start: (() => void) | undefined) => {
+    startEditRef.current = start;
+  }, []);
 
   const goSub: Go = (next) => go({ ...clearSubParams(), ...next });
   // An old link (`sub=history`) shows the Nhật ký tab and its address becomes `sub=log`, filters kept.
@@ -88,6 +109,19 @@ export function RoleView({
             label: t('permissionAdmin.page.sub.assignees'),
             value: selected.recipientCount,
           },
+          ...(role?.lastEdit
+            ? [
+                {
+                  label: t('permissionAdmin.role.lastEdit'),
+                  value: role.lastEdit.byName
+                    ? t('permissionAdmin.role.lastEditBy', {
+                        date: formatDate(role.lastEdit.at, language),
+                        name: role.lastEdit.byName,
+                      })
+                    : formatDate(role.lastEdit.at, language),
+                },
+              ]
+            : []),
         ]}
         tile={<RoleTile role={selected} size={32} />}
         title={name}
@@ -98,6 +132,26 @@ export function RoleView({
             : (selected.description ?? t('permissionAdmin.role.noDescription'))
         }
         switchLabel={t('permissionAdmin.page.switchRole')}
+        actions={
+          sub === 'permissions' &&
+          role &&
+          !selected.unrestricted &&
+          !editingPermissions ? (
+            <Button
+              className='pointer-coarse:h-10'
+              disabled={!(canUpdate && selected.editable)}
+              title={
+                canUpdate && selected.editable
+                  ? undefined
+                  : t('permissionMatrix.edit.notAllowed')
+              }
+              onClick={() => startEditRef.current?.()}
+            >
+              <Pencil aria-hidden />
+              {t('permissionMatrix.edit.start')}
+            </Button>
+          ) : undefined
+        }
         menu={
           <RowActions
             label={t('settings.actionsFor', { name })}
@@ -172,6 +226,11 @@ export function RoleView({
               onDirty={onDirty}
               registerDiscard={registerDiscard}
               onReload={detail.reload}
+              onEditingChange={setEditingPermissions}
+              editFromHead
+              registerEditStart={registerEditStart}
+              onCreateRole={onCreate}
+              roleCount={roleCount}
               onSaved={(saved) => {
                 detail.replaceData({ data: saved });
                 onRolesChanged();
