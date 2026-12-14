@@ -7,6 +7,8 @@ import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 
 import { Button } from '#components/ui/button';
 
+import { useProcessTypes } from '../pages/settings/process/data.js';
+
 import {
   discardProposal,
   forcePlaceProposal,
@@ -321,6 +323,14 @@ export function ProposalCard({
     sameVisit && here && asked && asked.revision === here.revision,
   );
   const placement = placementOf(token);
+  // The name of the flow, for the note that says which page to open (a title is a translation key, as on the definitions list).
+  const types = useProcessTypes();
+  const titleKey = types.data?.data.find(
+    (row) => row.type === proposal.type,
+  )?.title;
+  const flowTitle = titleKey
+    ? t(titleKey, { defaultValue: proposal.type })
+    : proposal.type;
 
   // A live proposal asked of this very page, with no hand edit since the question, goes on the diagram by itself, once.
   const { graph, type } = proposal;
@@ -362,13 +372,13 @@ export function ProposalCard({
         >
           {verdict}
         </p>
-        {!placed && !placement?.discarded && !sameVisit ? (
+        {!placed && !here ? (
           <p className='text-muted-foreground'>
-            {t('luongDuyet.ai.propose.elsewhere')}
+            {t('luongDuyet.ai.propose.elsewhere', { title: flowTitle })}
           </p>
         ) : null}
       </div>
-      {placed || (sameVisit && !placement) ? (
+      {placed || here ? (
         <footer className='flex flex-wrap gap-2 border-t px-3 py-2'>
           {placed ? (
             <>

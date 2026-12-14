@@ -77,7 +77,15 @@ function Tail({
     setSeen(signature);
     setSeconds(0);
   }
-  const visible = running && last && !reportsItself(message.parts);
+  // Before the first visible part the plugin says "Đang suy nghĩ" itself.
+  const started = message.parts.some(
+    (part) =>
+      part.type === 'text' ||
+      part.type === 'reasoning' ||
+      part.type === 'dynamic-tool' ||
+      part.type.startsWith('tool-'),
+  );
+  const visible = running && last && started && !reportsItself(message.parts);
   useEffect(() => {
     if (!visible) return;
     const tick = setInterval(() => setSeconds((n) => n + 1), 1000);

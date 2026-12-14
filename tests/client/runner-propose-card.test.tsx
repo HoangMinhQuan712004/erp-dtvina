@@ -4,7 +4,14 @@ import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactElement } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const messages = vi.hoisted(() => ({ items: [] as unknown[] }));
+vi.mock('@nocobase/app-plugin-agents/client/chat', async (original) => ({
+  ...(await original<object>()),
+  useChatPanel: () => ({ conversationId: 'c1', closeChat: vi.fn() }),
+  useConversationMessages: () => ({ items: messages.items }),
+}));
 
 import {
   publishFlowPage,
@@ -132,6 +139,7 @@ const props = (
 afterEach(() => {
   resetFlowBridge();
   asked.length = 0;
+  messages.items = [];
 });
 
 async function live(
@@ -249,15 +257,6 @@ describe('the proposal card of an agent on a runner', () => {
     expect(page.placed).toHaveLength(0);
   });
 
-  it('offers the button instead when the page open is another visit, or was edited by hand after the question', async () => {
-    const other = pageOf({ visit: 'v2' });
-    await live(other);
-    expect(
-      await screen.findByText(/not for the diagram that is open/u),
-    ).toBeTruthy();
-    expect(other.placed).toHaveLength(0);
-  });
-
   it('offers the replacing button after a hand edit since the question', async () => {
     const page = pageOf({ revision: 5 });
     await live(page);
@@ -312,6 +311,78 @@ describe('the proposal card of an agent on a runner', () => {
     expect(
       await screen.findByText('Put on the diagram, not saved'),
     ).toBeTruthy();
+  });
+
+  it('reads the question from the user message before it when the plugin linked none, and places by itself', async () => {
+    const page = pageOf();
+    messages.items = [
+      {
+        id: 'u1',
+        role: 'user',
+        metadata: {
+          context: {
+            ui: {
+              items: [
+                {
+                  kind: 'approval-flow-draft',
+                  id: 'A',
+                  visit: 'v1',
+                  revision: 2,
+                },
+              ],
+            },
+          },
+        },
+      },
+      { id: 'm1', role: 'assistant', metadata: {} },
+    ];
+    const base = props('output-available', { output: result('P1') }) as {
+      context: Record<string, unknown>;
+    };
+    base.context.sourceContext = null;
+    publishFlowPage(page);
+    function Flip(): ReactElement {
+      const [done, setDone] = useState(false);
+      const current = props(done ? 'output-available' : 'input-available', {
+        output: result('P1'),
+      }) as { context: Record<string, unknown> };
+      current.context.sourceContext = null;
+      return (
+        <>
+          <button type='button' onClick={() => setDone(true)}>
+            finish
+          </button>
+          <BashCard {...(current as never)} />
+        </>
+      );
+    }
+    await renderWithApp(<Flip />, { route: '/', namespace, namespaces, fetch });
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: 'finish' }));
+    await waitFor(() => expect(page.placed).toHaveLength(1));
+  });
+
+  it('offers a one-click button when it cannot place by itself, and puts the proposal on the diagram', async () => {
+    const page = pageOf({ visit: 'v2' });
+    await live(page);
+    const button = await screen.findByRole('button', {
+      name: 'Put on the diagram (replacing unsaved edits)',
+    });
+    expect(page.placed).toHaveLength(0);
+    await userEvent.setup().click(button);
+    expect(page.placed).toHaveLength(1);
+  });
+
+  it('with no flow page of that type open, has no button and says which page to open', async () => {
+    publishFlowPage(pageOf({ type: 'B' }));
+    await live(pageOf({ type: 'B' }), {
+      output: result('P1', { type: 'A' }),
+    });
+    expect(await screen.findByText(/Open the A flow page/u)).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: /Put on the diagram/u }),
+    ).toBeNull();
   });
 
   it('uses the type the output names over the page open', async () => {

@@ -5,6 +5,7 @@ import type {
   FlowNode,
   Place,
 } from '@erp2/approval-graph';
+import { createUuid } from '@nocobase/app-client';
 import { useAgentContext } from '@nocobase/app-plugin-agents/client';
 import {
   useChatPanel,
@@ -211,7 +212,8 @@ export function useFlowAiPage(input: {
   readonly tryWith: (values: Readonly<Record<string, unknown>>) => void;
 }): void {
   const { t } = useTranslation();
-  const visit = useId();
+  // One visit is one mount of the page. `useId` repeats after a reload, so a card of an earlier visit would look like this one.
+  const [visit] = useState(() => createUuid());
   const latest = useRef(input);
   useLayoutEffect(() => {
     latest.current = input;

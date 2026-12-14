@@ -567,7 +567,7 @@ const luongDuyet = {
       place: 'Put on the diagram',
       replace: 'Put on the diagram (replacing unsaved edits)',
       elsewhere:
-        'This proposal is not for the diagram that is open, so it was not put on it.',
+        'Open the {{title}} flow page to put this proposal on the diagram.',
     },
     proposal: {
       strip:

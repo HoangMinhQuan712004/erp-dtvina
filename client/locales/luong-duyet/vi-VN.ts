@@ -560,7 +560,7 @@ const luongDuyet = {
       view: 'Xem sơ đồ',
       place: 'Đặt lên sơ đồ',
       replace: 'Đặt lên sơ đồ (thay các sửa chưa lưu)',
-      elsewhere: 'Đề xuất này không dành cho sơ đồ đang mở, nên chưa đặt lên.',
+      elsewhere: 'Mở trang luồng {{title}} để đặt đề xuất lên sơ đồ.',
     },
     proposal: {
       strip:

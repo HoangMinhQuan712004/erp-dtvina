@@ -1,6 +1,10 @@
 import { isGraph, type FlowIssue } from '@erp2/approval-graph';
 import { useApiClient } from '@nocobase/app-client';
-import type { AIToolRendererProps } from '@nocobase/app-plugin-agents/client/chat';
+import {
+  useChatPanel,
+  useConversationMessages,
+  type AIToolRendererProps,
+} from '@nocobase/app-plugin-agents/client/chat';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Loader2, Terminal } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
@@ -26,6 +30,38 @@ import { useProcessTypes } from '../pages/settings/process/data.js';
  * reaches the application through `erp2 approval ...`, so one line says what the command did instead of the plugin's JSON
  * card. No fold, no raw input, no raw output.
  */
+
+/** The page context of the user message that asked for this message: by its link, else the nearest user message before it. */
+function userContextBefore(
+  items: readonly {
+    readonly id: string;
+    readonly role: string;
+    readonly metadata?: unknown;
+  }[],
+  messageId: string,
+): AIToolRendererProps['context']['sourceContext'] {
+  const at = items.findIndex((item) => item.id === messageId);
+  const own = items[at]?.metadata as
+    { sourceUserMessageId?: string } | undefined;
+  const linked = own?.sourceUserMessageId
+    ? items.find((item) => item.id === own.sourceUserMessageId)
+    : undefined;
+  const user =
+    linked ??
+    (at < 0
+      ? undefined
+      : items
+          .slice(0, at)
+          .reverse()
+          .find((item) => item.role === 'user'));
+  return (
+    (
+      user?.metadata as
+        | { context?: AIToolRendererProps['context']['sourceContext'] }
+        | undefined
+    )?.context ?? null
+  );
+}
 
 /** What the detail dialog shows of one command. */
 interface Detail {
@@ -180,6 +216,7 @@ function ProposeLine({
   token,
   context,
   detail,
+  messageId,
   fallback,
 }: {
   readonly id: string;
@@ -188,11 +225,22 @@ function ProposeLine({
   readonly token: string;
   readonly context: AIToolRendererProps['context'];
   readonly detail: Detail;
+  readonly messageId: string;
   readonly fallback: (running: boolean) => ReactElement;
 }): ReactElement {
   const api = useApiClient();
   const { page } = useFlowBridge();
   const kind = type ?? page?.type;
+  // The snapshot the question was asked with: the plugin links it to the message by `sourceUserMessageId`, which a runner's
+  // message may not carry, so then it is read from the user message just before this one (the same turn).
+  const { conversationId } = useChatPanel();
+  const messages = useConversationMessages(conversationId ?? null);
+  const asked = context.sourceContext
+    ? context
+    : {
+        ...context,
+        sourceContext: userContextBefore(messages.items, messageId),
+      };
   const [loaded, setLoaded] = useState<
     { readonly id: string; readonly proposal: Proposal | null } | undefined
   >();
@@ -248,7 +296,7 @@ function ProposeLine({
           token={token}
           proposal={ready}
           live={live}
-          context={context}
+          context={asked}
         />
         <ViewCommand detail={detail} />
       </div>
@@ -325,6 +373,7 @@ export function BashCard({
         token={`${message.id}:${(part as { toolCallId?: string }).toolCallId ?? ''}`}
         context={context}
         detail={detail}
+        messageId={message.id}
         fallback={(loading) => (
           <Line
             icon={

@@ -621,12 +621,20 @@ describe('the proposal card', () => {
     ).toBeTruthy();
   });
 
-  it('says it was not put anywhere when the open page is another visit', async () => {
+  it('offers the button when the open page is another visit, and the click puts it on the diagram', async () => {
     const page = pageOf();
     await card(props('output-available', { visit: 'older' }), page);
-    expect(
-      await screen.findByText(/not for the diagram that is open/u),
-    ).toBeTruthy();
+    await userEvent.setup().click(
+      await screen.findByRole('button', {
+        name: 'Put on the diagram (replacing unsaved edits)',
+      }),
+    );
+    expect(page.placed).toHaveLength(1);
+  });
+
+  it('has no button, and says which page to open, when no flow page of that type is open', async () => {
+    await card(props('output-available'));
+    expect(await screen.findByText(/Open the A flow page/u)).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: /Put on the diagram/u }),
     ).toBeNull();

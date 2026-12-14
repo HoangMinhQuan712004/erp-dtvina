@@ -91,6 +91,8 @@ describe('the line under a quiet run', () => {
       unmount();
       return found;
     };
+    // Before the first visible part the plugin says it is thinking.
+    expect(none([])).toBeNull();
     expect(none([{ type: 'text', state: 'streaming' }])).toBeNull();
     expect(
       none([{ type: 'dynamic-tool', state: 'input-available' }]),

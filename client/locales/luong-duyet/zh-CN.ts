@@ -552,7 +552,7 @@ const luongDuyet = {
       view: '查看流程图',
       place: '放到流程图上',
       replace: '放到流程图上(替换未保存的修改)',
-      elsewhere: '这条建议不是针对当前打开的流程图,所以没有放上去。',
+      elsewhere: '请打开“{{title}}”的流程页面,再把这条建议放到流程图上。',
     },
     proposal: {
       strip:
