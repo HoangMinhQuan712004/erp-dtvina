@@ -3,6 +3,8 @@ import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { APPROVAL_FLOW_ACTION } from '../approval/ai-service.js';
+import { PROCESS_SETTINGS } from './process.js';
 import { AI_REPORT_ACTION } from '../ai-reports/catalog.js';
 import { REPORT_ACCESS } from '../accounting/reports/shared.js';
 
@@ -23,6 +25,12 @@ export const CLI_ACTIONS: Readonly<
   [AI_REPORT_ACTION]: {
     resource: { type: 'settings', id: REPORT_ACCESS.id },
     action: 'view',
+  },
+  // The approval flow commands (`erp2 approval …`): the permission of the Luồng duyệt pages, `settings:process` read. `approval propose`
+  // checks `approvalFlows` and "Dùng trợ lý AI" itself, as the chat tool does.
+  [APPROVAL_FLOW_ACTION]: {
+    resource: { type: 'settings', id: PROCESS_SETTINGS.id },
+    action: 'read',
   },
 };
 

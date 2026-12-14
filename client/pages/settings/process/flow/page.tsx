@@ -102,6 +102,7 @@ import {
 } from './model.js';
 import { NodePanel } from './panel.js';
 import { PhoneList } from './phone.js';
+import { useProposalOnPage } from './proposal.js';
 import { TryPanel } from './try-panel.js';
 import { EMPTY_TRY, pathOf, type TryState } from './try-model.js';
 import { useDescribe } from './use-describe.js';
@@ -284,6 +285,10 @@ function Editor({
 
   // The AI of the page (5b): who sees which door, what the chat panel is told, and what the tool cards may do here.
   const door = useFlowAiDoor(canEdit);
+  // No model service, only an agent on a runner: "Tả bằng lời" goes through the chat to that agent (`ai.tsx`).
+  const viaChat = door.model
+    ? {}
+    : { viaChat: { agentId: door.runnerAgentId } };
   const [describing, setDescribing] = useState<{
     place: Place;
     anchor: HTMLElement;
@@ -324,6 +329,13 @@ function Editor({
     place: placeProposal,
     undo: history.undo,
     tryWith,
+  });
+  // An AI agent on a runner proposed a flow and gave this page's link (`?proposal=`): it goes on the diagram as one unsaved edit.
+  const proposal = useProposalOnPage({
+    type,
+    graph,
+    place: placeProposal,
+    undo: history.undo,
   });
   const drawn = (draft: { readonly graph: FlowGraph }) => {
     history.edit(draft.graph);
@@ -404,6 +416,7 @@ function Editor({
           changed.size > 0 ? loaded.version + 1 : loaded.version,
         );
       toaster.show({ type: 'success', title: t('luongDuyet.saved') });
+      proposal.forget();
       reload();
     } catch (error) {
       if (error instanceof ApiClientError && error.reason === 'FLOW_CONFLICT')
@@ -610,7 +623,12 @@ function Editor({
                   </Button>
                 </>
               )}
-              {door.ask ? <AskAiButton type={type} /> : null}
+              {door.ask ? (
+                <AskAiButton
+                  type={type}
+                  agentId={door.model ? null : door.runnerAgentId}
+                />
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -631,6 +649,7 @@ function Editor({
           </TabsList>
         </Tabs>
       </header>
+      {view === 'flow' ? proposal.strip : null}
       {view === 'states' ? (
         <StatesTab
           detail={detail}
@@ -668,6 +687,8 @@ function Editor({
                   graph={graph}
                   action={t('luongDuyet.ai.describe.draw')}
                   onDone={drawn}
+                  type={type}
+                  {...viaChat}
                 />
               ) : null
             }
@@ -923,6 +944,8 @@ function Editor({
             drawn(draft);
           }}
           onClose={() => setDescribing(null)}
+          type={type}
+          {...viaChat}
         />
       ) : null}
       {rejectAt && rejectNode?.kind === 'step' ? (

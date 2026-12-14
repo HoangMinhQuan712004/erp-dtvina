@@ -494,6 +494,8 @@ const luongDuyet = {
         'Tả bằng lời. Ví dụ: dưới 5 triệu trưởng phòng duyệt, từ 5 triệu thêm giám đốc, kế toán trưởng duyệt cuối.',
       placeAt: 'Ví dụ: ở đây thêm giám đốc từ 50 triệu.',
       note: 'AI vẽ lên sơ đồ để bạn xem; chưa lưu gì cho tới khi bấm Lưu luồng.',
+      noteChat:
+        'Mở khung chat AI với câu bạn gõ và luồng này; bạn gửi ở đó. AI trả một đường dẫn để đặt đề xuất lên sơ đồ; chưa lưu gì cho tới khi bấm Lưu luồng.',
       draw: 'Vẽ luồng',
       add: 'Thêm',
       drawing: 'Đang vẽ…',
@@ -525,6 +527,16 @@ const luongDuyet = {
       place: 'Đặt lên sơ đồ',
       replace: 'Đặt lên sơ đồ (thay các sửa chưa lưu)',
       elsewhere: 'Đề xuất này không dành cho sơ đồ đang mở, nên chưa đặt lên.',
+    },
+    proposal: {
+      strip:
+        'Đề xuất của AI, {{count}} thay đổi. Mới nằm trên sơ đồ, chưa lưu: xem lại rồi bấm Lưu luồng nếu đúng.',
+      discard: 'Bỏ đề xuất',
+      expired:
+        'Đề xuất này đã hết hạn hoặc không dành cho bạn, nên chưa đặt gì lên sơ đồ.',
+      cannot:
+        'Bạn không có quyền sửa luồng này, nên chưa đặt đề xuất lên sơ đồ.',
+      close: 'Đóng',
     },
   },
 };

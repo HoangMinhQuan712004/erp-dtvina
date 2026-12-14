@@ -50,30 +50,53 @@ interface ModelService {
   readonly models: readonly { readonly value: string }[];
 }
 
+/** One row of `GET agents/chatAgents`: an agent this person may chat with, and whether it can answer now. */
+interface ChatAgentRow {
+  readonly id: string;
+  readonly availability?: { readonly online?: boolean };
+}
+
 /**
- * Which doors are open. `ask` ("Hỏi AI") needs the panel, a chat model and "Dùng trợ lý AI"; `build` (the sentence box of
- * an empty page and "Tả bằng lời…" of a "+") also needs the right to edit flows. Both are false while still loading.
+ * Which doors are open and which way they go. A door needs "Dùng trợ lý AI" and the panel, and at least one place to run: the
+ * application's model service (`model`), or an agent on a runner this person may chat with that is online now (`runner`,
+ * from the plugin's own list `GET agents/chatAgents`, which already applies each agent's `chatRoles` and says whether it can
+ * answer). `ask` ("Hỏi AI") opens the chat for either; `build` (the sentence box of an empty page and "Tả bằng lời…" of a "+")
+ * also needs the right to edit flows. With a model service "Tả bằng lời" asks the model through the server; with only a runner it
+ * opens the chat with the sentence in the composer for that agent (`runnerAgentId`). All false while still loading.
  */
 export function useFlowAiDoor(canEdit: boolean): {
   readonly ask: boolean;
   readonly build: boolean;
+  readonly model: boolean;
+  readonly runnerAgentId: string | null;
 } {
   const mayChat = useCan({
     resource: { type: 'settings', id: 'erp.assistant' },
     action: 'use',
   }).can;
   const panel = useChatPanel();
+  const active = mayChat && panel.available;
   // The plugin has no "default models" route; its rule for the model used now (effectiveChat) is the set default, else the
   // first chat model offered, so "a chat model exists" is "some enabled service offers one" (agents/models lists only those).
   const models = useListData<{ data: readonly ModelService[] }>(
     'agents/models',
-    { active: mayChat && panel.available },
+    { active },
   );
-  const ask =
-    mayChat &&
-    panel.available &&
+  const agents = useListData<{ data: readonly ChatAgentRow[] }>(
+    'agents/chatAgents',
+    { active },
+  );
+  const model =
+    active &&
     Boolean(models.data?.data.some((service) => service.models.length > 0));
-  return { ask, build: ask && canEdit };
+  const runnerAgentId =
+    (active &&
+      agents.data?.data.find(
+        (agent) => agent.id !== 'online' && agent.availability?.online === true,
+      )?.id) ||
+    null;
+  const ask = model || runnerAgentId !== null;
+  return { ask, build: ask && canEdit, model, runnerAgentId };
 }
 
 /** The line a "+" sends with the sentence: where on the diagram the person wants it. */
@@ -222,7 +245,14 @@ export function useFlowAiPage(input: {
 }
 
 /** "Hỏi AI" at the head of the page: opens the panel with the diagram being edited selected as context. */
-export function AskAiButton({ type }: { readonly type: string }): ReactElement {
+export function AskAiButton({
+  type,
+  agentId,
+}: {
+  readonly type: string;
+  /** Without a model service, the agent on a runner the question goes to. */
+  readonly agentId?: string | null;
+}): ReactElement {
   const { t } = useTranslation();
   const panel = useChatPanel();
   return (
@@ -234,6 +264,7 @@ export function AskAiButton({ type }: { readonly type: string }): ReactElement {
       onClick={() =>
         panel.openChat({
           uiSources: [{ kind: 'approval-flow-draft', id: type }],
+          ...(agentId ? { agentId } : {}),
         })
       }
     >
@@ -246,7 +277,9 @@ export function AskAiButton({ type }: { readonly type: string }): ReactElement {
 /**
  * The box where a sentence is typed (mock-v2 04, and the "Tả bằng lời…" of a "+"): the sentence goes to the draft route,
  * which answers a diagram to put on the page or a question. The question appears under the box and the text stays for
- * the person to add to it. Nothing is saved by this.
+ * the person to add to it. Nothing is saved by this. Without a model service (`viaChat`, only an agent on a runner) the
+ * sentence goes to the chat instead: the panel opens for that agent with the sentence in the composer and the flow of this
+ * page as context, and the agent answers with a link that puts its proposal on the diagram (`proposal.tsx`).
  */
 export function DescribeBox({
   api,
@@ -256,6 +289,9 @@ export function DescribeBox({
   focus = false,
   action,
   onDone,
+  type,
+  viaChat,
+  onSent,
 }: {
   readonly api: ReturnType<typeof useFlowApi>;
   readonly graph: FlowGraph;
@@ -264,8 +300,15 @@ export function DescribeBox({
   readonly focus?: boolean;
   readonly action: string;
   readonly onDone: (draft: Draft & { readonly graph: FlowGraph }) => void;
+  /** The document type of the page, for the chat's context; needed with `viaChat`. */
+  readonly type?: string;
+  /** No model service: go through the chat to this agent on a runner. */
+  readonly viaChat?: { readonly agentId: string | null };
+  /** After the chat was opened (a popover closes itself). */
+  readonly onSent?: () => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const panel = useChatPanel();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [question, setQuestion] = useState<string | null>(null);
@@ -276,6 +319,16 @@ export function DescribeBox({
   }, [focus]);
   const submit = useCallback(async () => {
     if (busy || text.trim().length < 3) return;
+    if (viaChat) {
+      panel.openChat({
+        draft: at ? `${at}. ${text.trim()}` : text.trim(),
+        uiSources: [{ kind: 'approval-flow-draft', id: type ?? '' }],
+        ...(viaChat.agentId ? { agentId: viaChat.agentId } : {}),
+      });
+      setText('');
+      onSent?.();
+      return;
+    }
     setBusy(true);
     setQuestion(null);
     setFailed(false);
@@ -291,7 +344,7 @@ export function DescribeBox({
     } finally {
       setBusy(false);
     }
-  }, [api, at, busy, graph, onDone, text]);
+  }, [api, at, busy, graph, onDone, onSent, panel, text, type, viaChat]);
   const hint = useId();
   return (
     <div className='grid gap-2' data-flow-describe=''>
@@ -317,7 +370,9 @@ export function DescribeBox({
       />
       <div className='flex items-start gap-3'>
         <p id={hint} className='min-w-0 flex-1 text-13 text-muted-foreground'>
-          {t('luongDuyet.ai.describe.note')}
+          {viaChat
+            ? t('luongDuyet.ai.describe.noteChat')
+            : t('luongDuyet.ai.describe.note')}
         </p>
         <Button
           type='button'
@@ -350,6 +405,8 @@ export function DescribePopover({
   at,
   onDone,
   onClose,
+  type,
+  viaChat,
 }: {
   readonly anchor: HTMLElement;
   readonly api: ReturnType<typeof useFlowApi>;
@@ -357,6 +414,8 @@ export function DescribePopover({
   readonly at: string;
   readonly onDone: (draft: Draft & { readonly graph: FlowGraph }) => void;
   readonly onClose: () => void;
+  readonly type?: string;
+  readonly viaChat?: { readonly agentId: string | null };
 }): ReactElement {
   const { t } = useTranslation();
   const box = useRef<HTMLDivElement>(null);
@@ -417,6 +476,8 @@ export function DescribePopover({
         focus
         action={t('luongDuyet.ai.describe.add')}
         onDone={onDone}
+        {...(type ? { type } : {})}
+        {...(viaChat ? { viaChat, onSent: onClose } : {})}
       />
     </div>
   );

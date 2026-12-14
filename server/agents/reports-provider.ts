@@ -48,6 +48,13 @@ export const extraAgentActions: {
   defaultOn?: boolean;
 }[] = [];
 
+/**
+ * What other providers tell every agent on a runner, beside the reports (`runnerReportInstructions`): each adds a function
+ * of the command line's name. Read when the defaults are applied, so a provider that boots later calls `applyDefaults()`
+ * again after adding its own.
+ */
+export const extraRunnerInstructions: ((cli: string) => string)[] = [];
+
 /** The person behind a chat tool call: the authorization of the conversation's owner, never anything the model supplied. */
 export const chatActor = (context: OnlineAgentToolContext): AiReportActor => ({
   userId: context.user.id,
@@ -182,8 +189,18 @@ export default class AiReportsProvider extends ServiceProvider<Application> {
         ...extraAgentActions,
       ]),
       agents.agents.setDefaults(() => ({
-        instructions: runnerReportInstructions(manifest.nocobase.cli.bin),
-        actions: [AI_REPORT_ACTION],
+        instructions: [
+          runnerReportInstructions(manifest.nocobase.cli.bin),
+          ...extraRunnerInstructions.map((make) =>
+            make(manifest.nocobase.cli.bin),
+          ),
+        ].join('\n\n'),
+        actions: [
+          AI_REPORT_ACTION,
+          ...extraAgentActions
+            .filter((action) => action.defaultOn)
+            .map((action) => action.key),
+        ],
       })),
     );
     // Agents found before this change get the same defaults. A host with no tables yet (a migration run) has nothing to write.

@@ -12,7 +12,10 @@ import { useState, type ReactElement } from 'react';
 import { Route, Routes } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-const chat = vi.hoisted(() => ({ available: true }));
+const chat = vi.hoisted(() => ({
+  available: true,
+  opened: [] as Record<string, unknown>[],
+}));
 vi.mock('@nocobase/app-plugin-agents/client', async (original) => ({
   ...(await original<object>()),
   useAgentContext: () => undefined,
@@ -21,7 +24,9 @@ vi.mock('@nocobase/app-plugin-agents/client/chat', async (original) => ({
   ...(await original<object>()),
   useChatPanel: () => ({
     available: chat.available,
-    openChat: vi.fn(),
+    openChat: (options: Record<string, unknown>) => {
+      chat.opened.push(options);
+    },
     closeChat: vi.fn(),
   }),
   useChatUIContextSource: () => undefined,
@@ -37,6 +42,7 @@ import {
   retireFlowPage,
   type FlowAiPage,
 } from '../../client/agents/approval-bridge.js';
+import { templateGraph } from '@erp2/approval-graph';
 import enUS from '../../client/locales/en-US.js';
 import ProcessFlowPage from '../../client/pages/settings/process/flow/page.js';
 
@@ -65,6 +71,10 @@ const grant = (id: string, actions: string[]) => ({
 async function renderPage(options: {
   permissions: unknown;
   model: boolean;
+  /** An agent on a runner this person may chat with: online (true), offline (false) or none (left out). */
+  runner?: boolean;
+  /** The address' `?proposal=` and what the server answers for it (an error when null). */
+  proposal?: { id: string; answer: unknown | null };
 }): Promise<void> {
   await renderWithApp(
     <Routes>
@@ -74,7 +84,7 @@ async function renderPage(options: {
       />
     </Routes>,
     {
-      route: '/settings/process/definitions/salesInvoice',
+      route: `/settings/process/definitions/salesInvoice${options.proposal ? `?proposal=${options.proposal.id}` : ''}`,
       namespace,
       namespaces,
       services,
@@ -94,6 +104,26 @@ async function renderPage(options: {
                 ]
               : [],
           };
+        if (call.path === 'agents/chatAgents')
+          return {
+            data: [
+              ...(options.model
+                ? [{ id: 'online', availability: { online: true } }]
+                : []),
+              ...(options.runner === undefined
+                ? []
+                : [
+                    {
+                      id: 'claude',
+                      availability: { online: options.runner },
+                    },
+                  ]),
+            ],
+          };
+        if (call.path.startsWith('ai/approval/proposals/')) {
+          if (!options.proposal?.answer) throw new Error('not found');
+          return { data: options.proposal.answer };
+        }
         if (call.path === 'approvals/types/salesInvoice/flow')
           return {
             data: {
@@ -159,6 +189,7 @@ beforeAll(() => {
 });
 afterEach(() => {
   chat.available = true;
+  chat.opened.length = 0;
   resetFlowBridge();
 });
 
@@ -210,6 +241,115 @@ describe('the AI doors of the flow page', () => {
     await new Promise((done) => setTimeout(done, 100));
     expect(screen.queryByRole('button', { name: 'Ask AI' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Draw the flow' })).toBeNull();
+  });
+});
+
+describe('the doors when the AI runs on a runner', () => {
+  it('opens the doors for who chats with an online agent on a runner, though there is no model service', async () => {
+    await renderPage({ permissions: ALL, model: false, runner: true });
+    expect(await screen.findByRole('button', { name: 'Ask AI' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Draw the flow' })).toBeTruthy();
+  });
+
+  it('shows nothing when the only runner agent is offline, or there is none', async () => {
+    await renderPage({ permissions: ALL, model: false, runner: false });
+    await new Promise((done) => setTimeout(done, 150));
+    expect(screen.queryByRole('button', { name: 'Ask AI' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Draw the flow' })).toBeNull();
+  });
+
+  it('shows nothing to who may not use the assistant, whatever runs', async () => {
+    await renderPage({
+      permissions: {
+        unrestricted: false,
+        permissions: [grant('process', ['read', 'approvalFlows'])],
+      },
+      model: true,
+      runner: true,
+    });
+    await new Promise((done) => setTimeout(done, 150));
+    expect(screen.queryByRole('button', { name: 'Ask AI' })).toBeNull();
+  });
+
+  it('"Tả bằng lời" with only a runner opens the chat for that agent with the sentence and the page, and asks no model', async () => {
+    const user = userEvent.setup();
+    await renderPage({ permissions: ALL, model: false, runner: true });
+    const box = await screen.findByPlaceholderText(/Describe it in words/u);
+    await user.type(box, 'Add the director from 50 million');
+    await user.click(screen.getByRole('button', { name: 'Draw the flow' }));
+    expect(chat.opened).toHaveLength(1);
+    expect(chat.opened[0]).toMatchObject({
+      draft: 'Add the director from 50 million',
+      agentId: 'claude',
+      uiSources: [{ kind: 'approval-flow-draft', id: 'salesInvoice' }],
+    });
+  });
+
+  it('with a model service "Tả bằng lời" still asks the server, not the chat', async () => {
+    const user = userEvent.setup();
+    await renderPage({ permissions: ALL, model: true, runner: true });
+    const box = await screen.findByPlaceholderText(/Describe it in words/u);
+    await user.type(box, 'Two steps please');
+    await user.click(screen.getByRole('button', { name: 'Draw the flow' }));
+    expect(chat.opened).toHaveLength(0);
+  });
+});
+
+describe('a proposal of an agent on a runner, opened from its link', () => {
+  const two = templateGraph('two', { head: 'Head', up: 'Up' });
+  const found = {
+    id: 'P1',
+    answer: { type: 'salesInvoice', graph: two, changes: ['One.', 'Two.'] },
+  };
+
+  it('puts it on the diagram as an unsaved edit with a strip, and "Bỏ đề xuất" is one undo', async () => {
+    const user = userEvent.setup();
+    await renderPage({
+      permissions: ALL,
+      model: false,
+      runner: true,
+      proposal: found,
+    });
+    expect(
+      await screen.findByText(/Proposal from the AI, 2 changes/u),
+    ).toBeTruthy();
+    // On the diagram: the steps of the proposal are drawn, and the flow is unsaved (the save bar is offered).
+    expect(await screen.findAllByText('Head')).not.toHaveLength(0);
+    expect(screen.getByRole('button', { name: /Save the flow/u })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Drop the proposal' }));
+    expect(screen.queryByText(/Proposal from the AI/u)).toBeNull();
+    // One undo: back to the saved diagram, with none of its steps.
+    await waitFor(() => expect(screen.queryAllByText('Head')).toHaveLength(0));
+  });
+
+  it('says so when it has expired or is not for this person, and puts nothing on the diagram', async () => {
+    await renderPage({
+      permissions: ALL,
+      model: false,
+      runner: true,
+      proposal: { id: 'P2', answer: null },
+    });
+    expect(await screen.findByText(/expired or is not for you/u)).toBeTruthy();
+    expect(
+      await screen.findByPlaceholderText(/Describe it in words/u),
+    ).toBeTruthy();
+  });
+
+  it('puts nothing on the diagram of a person who may not edit the flow', async () => {
+    await renderPage({
+      permissions: {
+        unrestricted: false,
+        permissions: [
+          grant('process', ['read']),
+          grant('erp.assistant', ['use']),
+        ],
+      },
+      model: false,
+      runner: true,
+      proposal: found,
+    });
+    expect(await screen.findByText(/may not edit this flow/u)).toBeTruthy();
+    expect(screen.queryByText(/Proposal from the AI/u)).toBeNull();
   });
 });
 

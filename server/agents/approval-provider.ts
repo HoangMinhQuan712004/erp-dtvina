@@ -5,23 +5,29 @@ import type {
   OnlineAgentToolContext,
 } from '@nocobase/app-plugin-agents/server/online-agent';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
-import type { FlowGraph } from '@erp2/approval-graph';
 import { z } from 'zod';
 
-import { checkAnswer, fieldsForModel, rolesOf } from '../approval/ai-flow.js';
-import { conditionFields } from '../approval/flow.js';
-import { approvalServiceToken } from '../approval/service.js';
 import {
-  documentRegistryToken,
-  type DocumentType,
-} from '../documents/registry.js';
+  ApprovalAiService,
+  APPROVAL_FLOW_ACTION,
+  approvalAiServiceToken,
+  FlowAiError,
+  ProposalStore,
+} from '../approval/ai-service.js';
+import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import { processEngineToken } from '../process/engine.js';
+import { approvalServiceToken } from '../approval/service.js';
 import { appText } from '../providers/audit.js';
 import { PROCESS_SETTINGS } from '../providers/process.js';
-import { ASSISTANT_ACCESS } from './chat-access.js';
-import { extraAgentActions, nativeChatScopes } from './reports-provider.js';
+import { runnerApprovalInstructions } from './approval-guide.js';
+import {
+  extraAgentActions,
+  extraRunnerInstructions,
+  nativeChatScopes,
+} from './reports-provider.js';
 
 /**
  * The AI of the approval flow page (docs/design/luong-duyet-dag.md, 5b; `.agents/rules/approval.md`, "AI trong trang
@@ -34,8 +40,8 @@ import { extraAgentActions, nativeChatScopes } from './reports-provider.js';
 export const APPROVAL_SCOPE = 'approval-flows';
 /** The page context kind of a flow page; its id is the document type key. */
 export const APPROVAL_CONTEXT_KIND = 'approvalFlow';
-/** The business action an agent may be given to use these tools. */
-export const APPROVAL_FLOW_ACTION = 'approval.flows';
+/** The business action an agent may be given to use these tools (defined with the service, which the commands share). */
+export { APPROVAL_FLOW_ACTION };
 /** The tool names, as the page's cards register them. */
 export const APPROVAL_TOOLS = {
   read: 'approval_flow_read',
@@ -45,8 +51,6 @@ export const APPROVAL_TOOLS = {
 } as const;
 
 const SETTINGS = { type: 'settings', id: PROCESS_SETTINGS.id } as const;
-const NO_DOCUMENT =
-  'Không tìm thấy chứng từ này, hoặc bạn không có quyền xem chứng từ này.';
 
 /** What the model sees when a tool is refused: one plain sentence, never a stack. */
 const refused = (message: string): Error => new Error(message);
@@ -108,73 +112,51 @@ const ProposeInput = z
 type Json = OnlineAgentJson;
 const asJson = (value: unknown): Json =>
   JSON.parse(JSON.stringify(value ?? null)) as Json;
-const iso = (value: unknown): string | null =>
-  value instanceof Date
-    ? value.toISOString()
-    : typeof value === 'string' && value
-      ? new Date(value).toISOString()
-      : null;
-
-/** A column value as text: strings and numbers as they are, anything else as the fallback. */
-function plain(value: unknown, fallback = ''): string {
-  return typeof value === 'string' || typeof value === 'number'
-    ? String(value)
-    : fallback;
-}
 
 export default class ApprovalAiProvider extends ServiceProvider<Application> {
   public readonly name = 'app/approval-ai';
   private releases: (() => void)[] = [];
+
+  /** The one service the chat tools and the commands of `server/routes/ai-approval.ts` both go through. */
+  public override register(): void {
+    const { container } = this.app;
+    container.singleton(
+      approvalAiServiceToken,
+      () =>
+        new ApprovalAiService({
+          approvals: () => container.resolve(approvalServiceToken),
+          registry: () => container.resolve(documentRegistryToken),
+          documents: () => container.resolve(documentServiceToken),
+          engine: () => container.resolve(processEngineToken),
+          roles: () => container.resolve(authorizationToken).permissionSets,
+          store: () =>
+            new ProposalStore(() =>
+              container.resolve(databaseManagerToken).connection(),
+            ),
+        }),
+    );
+  }
 
   public override async boot(): Promise<void> {
     const { container } = this.app;
     if (!container.has(agentsToken)) return;
     const agents = container.resolve(agentsToken);
     const online = agents.onlineAgent;
-    const approvals = () => container.resolve(approvalServiceToken);
     const registry = () => container.resolve(documentRegistryToken);
-    const documentType = (key: string): DocumentType => {
-      const type = registry().get(key);
-      if (!type || type.kind !== 'document')
-        throw refused(`Không có loại chứng từ "${key}".`);
-      return type;
-    };
-    /** `settings:process` read, the permission of the Luồng duyệt pages; every tool starts here. */
-    const requireRead = async (context: OnlineAgentToolContext) => {
-      if (
-        !(await context.authorization.can({
-          resource: SETTINGS,
-          action: 'read',
-        }))
-      )
-        throw refused('Bạn không có quyền xem luồng duyệt.');
-    };
+    const service = () => container.resolve(approvalAiServiceToken);
+    /** The person chatting: the authorization of the conversation's owner, never anything the model supplied. */
     const caller = (context: OnlineAgentToolContext) => ({
       authz: context.authorization,
       userId: context.user.id,
     });
-    /**
-     * The document of a number among those the person may view: the same scope as the list screen. A number that does
-     * not exist and one the person may not see answer the same, so the answer never says that a document exists.
-     */
-    const documentOf = async (
-      context: OnlineAgentToolContext,
-      type: DocumentType,
-      documentNo: string,
-    ): Promise<Record<string, unknown>> => {
-      const wanted = documentNo.trim().toLowerCase();
+    /** What the model sees when a tool is refused: one plain sentence, never a stack. */
+    const guard = async <T>(work: () => Promise<T>): Promise<T> => {
       try {
-        const page = await container
-          .resolve(documentServiceToken)
-          .list(caller(context), type.key, { q: documentNo.trim(), limit: 20 });
-        const found = page.items.find(
-          (item) => plain(item.number).trim().toLowerCase() === wanted,
-        );
-        if (found) return found;
-      } catch {
-        // No view permission on the type reads the same as no such document.
+        return await work();
+      } catch (error) {
+        if (error instanceof FlowAiError) throw refused(error.message);
+        throw error;
       }
-      throw refused(NO_DOCUMENT);
     };
 
     online.configurator.registerTool<z.infer<typeof TypeInput>, Json>(
@@ -185,29 +167,10 @@ export default class ApprovalAiProvider extends ServiceProvider<Application> {
           description:
             'Đọc luồng duyệt ĐÃ LƯU của một loại chứng từ: sơ đồ (schema 2), các trường điều kiện dùng được, vai trò của công ty và ai giữ vai trò hôm nay, kết quả kiểm (lỗi, lưu ý). Bản đang sửa trên trang thì đọc từ ngữ cảnh giao diện, không cần công cụ này.',
           inputSchema: TypeInput,
-          execute: async (input, { context }): Promise<Json> => {
-            await requireRead(context);
-            const type = documentType(input.type);
-            const saved = await approvals().getTypeFlow(type.key);
-            const holders = await approvals().roleHoldersOf(type.key);
-            return asJson({
-              type: type.key,
-              version: saved.version,
-              active: saved.active,
-              saved: Boolean(saved.flowId),
-              graph: saved.graph,
-              issues: saved.issues,
-              fields: fieldsForModel(type),
-              roles: await rolesOf(
-                container.resolve(authorizationToken).permissionSets,
-              ),
-              roleHolders: holders,
-              canPropose: await context.authorization.can({
-                resource: SETTINGS,
-                action: 'approvalFlows',
-              }),
-            });
-          },
+          execute: async (input, { context }): Promise<Json> =>
+            asJson(
+              await guard(() => service().read(caller(context), input.type)),
+            ),
           public: { input: (value) => asJson(value), output: (value) => value },
         }),
       },
@@ -221,52 +184,8 @@ export default class ApprovalAiProvider extends ServiceProvider<Application> {
           description:
             'Một chứng từ (documentNo) hoặc một bộ giá trị nhập (values, theo tên trường) đi qua luồng thế nào: nhánh được chọn, người duyệt từng bước hôm nay (kèm người nhận uỷ quyền). Có graph thì tính trên bản đang sửa, không thì trên bản đã lưu. Theo documentNo chỉ trả lời khi người hỏi được xem chứng từ đó.',
           inputSchema: RouteInput,
-          execute: async (input, { context }): Promise<Json> => {
-            await requireRead(context);
-            const type = documentType(input.type);
-            const names = new Set(Object.keys(conditionFields(type)));
-            let record: Record<string, unknown> = {};
-            let number: string | null = null;
-            if (input.documentNo) {
-              const found = await documentOf(context, type, input.documentNo);
-              record = found;
-              number = plain(found.number, input.documentNo);
-            } else if (!input.values)
-              throw refused('Cho số chứng từ hoặc giá trị cần thử.');
-            record = { ...record, ...(input.values ?? {}) };
-            let graph: FlowGraph | undefined;
-            if (input.graph !== undefined && input.graph !== null)
-              try {
-                graph = (await approvals().checkProposal(type.key, input.graph))
-                  .graph;
-              } catch (error) {
-                throw refused(
-                  `Bản đang sửa chưa hợp lệ để tính đường đi: ${error instanceof Error ? error.message : 'lỗi'}`,
-                );
-              }
-            const resolved = await approvals().resolve({
-              type: type.key,
-              record,
-              submitterId: plain(record.createdById, context.user.id),
-              ...(graph ? { graph } : {}),
-            });
-            return asJson({
-              type: type.key,
-              on: graph ? 'draft' : 'saved',
-              document: number,
-              /** The values the condition fields took, for "Xem trên sơ đồ". */
-              values: Object.fromEntries(
-                Object.entries(record).filter(
-                  ([key, value]) =>
-                    names.has(key) &&
-                    (typeof value === 'string' ||
-                      typeof value === 'number' ||
-                      typeof value === 'boolean'),
-                ),
-              ),
-              ...resolved,
-            });
-          },
+          execute: async (input, { context }): Promise<Json> =>
+            asJson(await guard(() => service().route(caller(context), input))),
           public: { input: (value) => asJson(value), output: (value) => value },
         }),
       },
@@ -280,78 +199,10 @@ export default class ApprovalAiProvider extends ServiceProvider<Application> {
           description:
             'Một chứng từ (documentNo) đang ở đâu trong luồng duyệt: bước đang chờ, ai, chờ bao lâu, hạn, việc làm tiếp bị lỗi. Chỉ trả lời khi người hỏi được xem chứng từ đó.',
           inputSchema: StatusInput,
-          execute: async (input, { context }): Promise<Json> => {
-            await requireRead(context);
-            const type = documentType(input.type);
-            const found = await documentOf(context, type, input.documentNo);
-            const id = String(found.id);
-            const rounds = await approvals().documentProgress(type.key, id);
-            const run = rounds[0] as
-              | (Record<string, unknown> & {
-                  levels: {
-                    index: number;
-                    title: string;
-                    status: string;
-                    tasks: {
-                      assignee: { name: string | null } | null;
-                      delegatedFrom: { name: string | null } | null;
-                      status: string;
-                      createdAt: string;
-                      dueAt: string | null;
-                    }[];
-                  }[];
-                })
-              | undefined;
-            const failed = await container
-              .resolve(processEngineToken)
-              .effectRuns.stuckCounts(type, [id]);
-            const now = Date.now();
-            const waiting = (run?.levels ?? []).flatMap((level) =>
-              level.tasks
-                .filter((task) => task.status === 'pending')
-                .map((task) => ({
-                  step: level.title,
-                  person: task.assignee?.name ?? null,
-                  ...(task.delegatedFrom
-                    ? { delegatedFrom: task.delegatedFrom.name }
-                    : {}),
-                  since: iso(task.createdAt),
-                  waitingHours: Math.max(
-                    0,
-                    Math.round(
-                      (now - new Date(task.createdAt).getTime()) / 3_600_000,
-                    ),
-                  ),
-                  dueAt: iso(task.dueAt),
-                  overdue: task.dueAt
-                    ? new Date(task.dueAt).getTime() < now
-                    : false,
-                })),
-            );
-            return asJson({
-              type: type.key,
-              document: plain(found.number, input.documentNo),
-              status: found.status ?? null,
-              run: run
-                ? {
-                    round: run.round,
-                    status: run.status,
-                    flow: run.flowTitle,
-                    submittedAt: iso(run.submittedAt),
-                    endedAt: iso(run.endedAt),
-                  }
-                : null,
-              waiting,
-              // A run waiting on nobody has nothing to move it: the stuck reasons of 6.6 build on this.
-              stuck:
-                run?.status === 'running' && waiting.length === 0
-                  ? 'nobodyWaiting'
-                  : waiting.some((item) => item.overdue)
-                    ? 'overdue'
-                    : null,
-              failedFollowUps: failed.get(id) ?? 0,
-            });
-          },
+          execute: async (input, { context }): Promise<Json> =>
+            asJson(
+              await guard(() => service().runStatus(caller(context), input)),
+            ),
           public: { input: (value) => asJson(value), output: (value) => value },
         }),
       },
@@ -365,40 +216,10 @@ export default class ApprovalAiProvider extends ServiceProvider<Application> {
           description:
             'Đề xuất sơ đồ luồng duyệt mới (TOÀN BỘ sơ đồ, schema 2) kèm một dòng tóm tắt mỗi thay đổi. Công cụ chạy cùng bước chuẩn hoá và kiểm như khi lưu rồi trả { graph, issues, changes, baseRevision }; sơ đồ được đặt lên trang để người dùng xem, KHÔNG được lưu. Vai trò hay trường lạ thì trả lỗi: hỏi lại người dùng, đừng đoán.',
           inputSchema: ProposeInput,
-          execute: async (input, { context }): Promise<Json> => {
-            await requireRead(context);
-            if (
-              !(await context.authorization.can({
-                resource: SETTINGS,
-                action: 'approvalFlows',
-              })) ||
-              !(await context.authorization.can({
-                resource: { type: 'settings', id: ASSISTANT_ACCESS.id },
-                action: 'use',
-              }))
-            )
-              throw refused(
-                'Bạn không có quyền sửa luồng duyệt, nên không đề xuất sửa được.',
-              );
-            const type = documentType(input.type);
-            const roles = await rolesOf(
-              container.resolve(authorizationToken).permissionSets,
-            );
-            const result = await checkAnswer(
-              { question: null, changes: input.changes, graph: input.graph },
-              roles,
-              (graph) => approvals().checkProposal(type.key, graph),
-            );
-            if (!result.ok || !result.draft.graph)
-              throw refused(result.ok ? 'Không có sơ đồ.' : result.message);
-            return asJson({
-              type: type.key,
-              graph: result.draft.graph,
-              issues: result.draft.issues,
-              changes: result.draft.changes,
-              baseRevision: input.baseRevision ?? null,
-            });
-          },
+          execute: async (input, { context }): Promise<Json> =>
+            asJson(
+              await guard(() => service().propose(caller(context), input)),
+            ),
           public: { input: (value) => asJson(value), output: (value) => value },
         }),
       },
@@ -477,6 +298,15 @@ export default class ApprovalAiProvider extends ServiceProvider<Application> {
       const at = extraAgentActions.indexOf(action);
       if (at >= 0) extraAgentActions.splice(at, 1);
     });
+    // The agents on a runner have no tools: they reach the same answers through `erp2 approval …` (`server/routes/ai-approval.ts`),
+    // and are told how in their instructions. The reports provider boots first and applied the defaults before this one added its
+    // action and words, so they are applied once more.
+    extraRunnerInstructions.push(runnerApprovalInstructions);
+    this.releases.push(() => {
+      const at = extraRunnerInstructions.indexOf(runnerApprovalInstructions);
+      if (at >= 0) extraRunnerInstructions.splice(at, 1);
+    });
+    await agents.agents.applyDefaults().catch(() => undefined);
   }
 
   public override shutdown(): Promise<void> {

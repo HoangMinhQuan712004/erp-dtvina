@@ -499,6 +499,8 @@ const luongDuyet = {
         'Describe it in words. For example: under 5 million the department head approves, from 5 million add the director, the chief accountant approves last.',
       placeAt: 'For example: add the director from 50 million here.',
       note: 'The AI draws it on the diagram for you to look at; nothing is saved until you press Save flow.',
+      noteChat:
+        'This opens the AI chat with your sentence and this flow; send it there. The AI gives you a link that puts its proposal on the diagram, and nothing is saved until you press Save flow.',
       draw: 'Draw the flow',
       add: 'Add',
       drawing: 'Drawing…',
@@ -532,6 +534,16 @@ const luongDuyet = {
       replace: 'Put on the diagram (replacing unsaved edits)',
       elsewhere:
         'This proposal is not for the diagram that is open, so it was not put on it.',
+    },
+    proposal: {
+      strip:
+        'Proposal from the AI, {{count}} changes. It is on the diagram only and not saved: look it over and press Save flow if it is right.',
+      discard: 'Drop the proposal',
+      expired:
+        'This proposal has expired or is not for you, so nothing was put on the diagram.',
+      cannot:
+        'You may not edit this flow, so the proposal was not put on the diagram.',
+      close: 'Close',
     },
   },
 };
