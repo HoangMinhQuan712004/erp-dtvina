@@ -507,6 +507,22 @@ const luongDuyet = {
       failed:
         'The AI could not draw it. Try describing it again, or pick a template.',
     },
+    bash: {
+      types: 'Looked at the document types that have an approval flow',
+      typesRunning: 'Looking at the document types that have an approval flow',
+      flow: 'Read the approval flow of {{type}}',
+      flowRunning: 'Reading the approval flow of {{type}}',
+      route: 'Tried the path of a document',
+      routeRunning: 'Trying the path of a document',
+      status: 'Looked at approval run {{number}}',
+      statusRunning: 'Looking at approval run {{number}}',
+      propose: 'Drafted a flow proposal',
+      proposeRunning: 'Drafting a flow proposal',
+      other: 'Ran a command',
+      otherRunning: 'Running a command',
+      failed: 'Command failed',
+      failedWith: 'Command failed: {{reason}}',
+    },
     route: {
       title: 'Path: {{what}}',
       reading: 'Working out the path…',

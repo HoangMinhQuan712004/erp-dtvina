@@ -1,5 +1,6 @@
 import agents from '@nocobase/app-plugin-agents/client';
 
+import { BashCard } from './bash-card.js';
 import { ProposeCard, RouteCard } from './approval-cards.js';
 import { ReportQuestions, ReportToolCard } from './report-cards.js';
 import { AI_REPORT_TOOLS } from './report-tools.js';
@@ -23,3 +24,7 @@ agents.toolRenderers.add({
   name: 'approval_flow_propose',
   component: ProposeCard,
 });
+
+// The runner agent reaches the application only through `erp2 approval ...` in its `Bash` tool: one line per command in
+// place of the plugin's JSON card (the runner's tool part is `dynamic-tool` with `toolName: 'Bash'`).
+agents.toolRenderers.add({ name: 'Bash', component: BashCard });

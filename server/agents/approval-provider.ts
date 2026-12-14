@@ -1,3 +1,4 @@
+import type { AppIdentityConfig } from '@nocobase/app-server/config';
 import type { Application } from '@nocobase/app-server/application';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import type {
@@ -129,6 +130,8 @@ export default class ApprovalAiProvider extends ServiceProvider<Application> {
           documents: () => container.resolve(documentServiceToken),
           engine: () => container.resolve(processEngineToken),
           roles: () => container.resolve(authorizationToken).permissionSets,
+          basePath: () =>
+            this.app.config.get<AppIdentityConfig>('app')?.publicBasePath ?? '',
           store: () =>
             new ProposalStore(() =>
               container.resolve(databaseManagerToken).connection(),

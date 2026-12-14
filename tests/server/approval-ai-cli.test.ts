@@ -13,7 +13,10 @@ import { databaseManagerToken, type DatabaseManager } from '@nocobase/db';
 import { templateGraph } from '@erp2/approval-graph';
 
 import { runnerApprovalInstructions } from '../../server/agents/approval-guide.js';
-import { approvalAiServiceToken } from '../../server/approval/ai-service.js';
+import {
+  approvalAiServiceToken,
+  vietnamTime,
+} from '../../server/approval/ai-service.js';
 import { APPROVAL_FLOW_ACTION } from '../../server/agents/approval-provider.js';
 import { approvalServiceToken } from '../../server/approval/service.js';
 import { CLI_ACTIONS } from '../../server/providers/cli-action-gate.js';
@@ -281,8 +284,25 @@ test('approval propose: needs the right to edit flows AND the assistant, is chec
     changes: ['Thêm bước Cấp trên.'],
     errors: expect.any(Number),
   });
+  // The path carries the base the application is served under (empty here, `/main` on staging).
+  const base = (
+    app.config.get<{ publicBasePath?: string }>('app')?.publicBasePath ?? ''
+  ).replace(/\/+$/u, '');
   expect(made.body.data.path).toBe(
-    `/settings/process/definitions/A?proposal=${made.body.data.proposalId}`,
+    `${base}/settings/process/definitions/A?proposal=${made.body.data.proposalId}`,
+  );
+  // The expiry in words for the person: minutes left, and the same moment in Vietnam's time (UTC+7, no summer time).
+  expect(made.body.data.expiresInMinutes).toBeGreaterThanOrEqual(119);
+  expect(made.body.data.expiresInMinutes).toBeLessThanOrEqual(120);
+  const expires = new Date(made.body.data.expiresAt as string);
+  expect(made.body.data.expiresAtLocal).toBe(vietnamTime(expires));
+  expect(made.body.data.expiresAtLocal).toMatch(
+    /^\d{2}:\d{2} ngày \d{2}\/\d{2}\/\d{4}$/u,
+  );
+  const shifted = new Date(expires.getTime() + 7 * 3_600_000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  expect(made.body.data.expiresAtLocal).toBe(
+    `${pad(shifted.getUTCHours())}:${pad(shifted.getUTCMinutes())} ngày ${pad(shifted.getUTCDate())}/${pad(shifted.getUTCMonth() + 1)}/${shifted.getUTCFullYear()}`,
   );
 
   // A role the company does not have: an error naming it, so the agent asks the person.
@@ -450,6 +470,9 @@ test('the gate and the manifest: commands are offered to who may read the flows,
   expect(text).toContain('Lưu luồng');
   expect(text).toContain('KHÔNG BAO GIỜ');
   expect(text).toContain('bao nhiêu là lớn');
+  expect(text).toContain('expiresAtLocal');
+  expect(text).toContain('anh/chị');
+  expect(text).toContain('python3');
   expect(text).toContain('{"schema":2');
 });
 

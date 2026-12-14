@@ -34,6 +34,24 @@ const NO_DOCUMENT =
 export const PROPOSAL_TTL_MS = 2 * 60 * 60_000;
 export const PROPOSALS_TABLE = 'aiFlowProposals';
 
+/** A time as a person in Vietnam reads it: "16:05 ngày 14/12/2026" (Asia/Ho_Chi_Minh, whatever the server's own zone). */
+export function vietnamTime(at: Date): string {
+  const part = new Map(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    })
+      .formatToParts(at)
+      .map((piece) => [piece.type, piece.value] as const),
+  );
+  return `${part.get('hour')}:${part.get('minute')} ngày ${part.get('day')}/${part.get('month')}/${part.get('year')}`;
+}
+
 /** A refusal in plain Vietnamese: the chat tool throws its message, the route turns it into a standard API error. */
 export class FlowAiError extends Error {
   constructor(
@@ -168,6 +186,8 @@ export interface ApprovalAiDependencies {
   readonly engine: () => ProcessEngine;
   readonly roles: () => Parameters<typeof rolesOf>[0];
   readonly store: () => ProposalStore;
+  /** The path the application is served under (`/main` on staging, empty in development): the chat opens links in a new tab, outside the router's base. */
+  readonly basePath?: () => string;
 }
 
 export class ApprovalAiService {
@@ -472,6 +492,9 @@ export class ApprovalAiService {
     readonly proposalId: string;
     readonly path: string;
     readonly expiresAt: string;
+    /** Whole minutes left, and the same moment in Vietnam's time: what an agent says to the person, never the UTC `expiresAt`. */
+    readonly expiresInMinutes: number;
+    readonly expiresAtLocal: string;
     readonly type: string;
     readonly changes: readonly string[];
     readonly issues: readonly FlowIssue[];
@@ -485,8 +508,17 @@ export class ApprovalAiService {
     });
     return {
       proposalId: stored.id,
-      path: proposalPath(checked.type, stored.id),
+      path: proposalPath(
+        checked.type,
+        stored.id,
+        this.deps.basePath?.() ?? '',
+      ),
       expiresAt: stored.expiresAt.toISOString(),
+      expiresInMinutes: Math.max(
+        0,
+        Math.round((stored.expiresAt.getTime() - Date.now()) / 60_000),
+      ),
+      expiresAtLocal: vietnamTime(stored.expiresAt),
       type: checked.type,
       changes: checked.changes,
       issues: checked.issues,
@@ -505,9 +537,13 @@ export class ApprovalAiService {
   }
 }
 
-/** The page that shows a proposal on the diagram; the client reads `proposal` from the address. */
-export const proposalPath = (type: string, id: string): string =>
-  `/settings/process/definitions/${encodeURIComponent(type)}?proposal=${encodeURIComponent(id)}`;
+/**
+ * The page that shows a proposal on the diagram; the client reads `proposal` from the address. With the application's base path in
+ * front (`/main/settings/...`), because an agent's answer is opened in a new tab, where no router adds it; the page's own client
+ * routes stay without it.
+ */
+export const proposalPath = (type: string, id: string, basePath = ''): string =>
+  `${basePath.replace(/\/+$/u, '')}/settings/process/definitions/${encodeURIComponent(type)}?proposal=${encodeURIComponent(id)}`;
 
 export const approvalAiServiceToken: ServiceToken<ApprovalAiService> =
   createServiceToken<ApprovalAiService>('app/approval-ai-service');
