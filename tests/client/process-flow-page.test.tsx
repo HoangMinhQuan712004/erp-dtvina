@@ -116,6 +116,26 @@ async function renderPage(options: { empty?: boolean } = {}) {
         if (call.path === 'process/types/salesInvoice/roleHolders')
           return { data: { accountant: { total: 2, people: [] } } };
         if (call.path === 'agents/models') return { data: [] };
+        if (call.path === 'process/types/salesInvoice/log')
+          return {
+            data: [
+              {
+                id: 'f:3',
+                kind: 'flowVersion',
+                at: '2026-12-02T03:00:00.000Z',
+                actor: { id: 'u1', name: 'An' },
+                flowId: 'f1',
+                version: 3,
+                schema: 2,
+                current: true,
+                steps: 2,
+                first: true,
+                changes: [],
+                more: 0,
+              },
+            ],
+            meta: { nextCursor: null },
+          };
         if (call.path.startsWith('approvals/types/salesInvoice/flowVersions'))
           return {
             data: [
@@ -208,7 +228,8 @@ describe('the flow page of one approval type', () => {
     await renderPage();
     await screen.findByText('Head of unit');
     await user.click(screen.getByRole('tab', { name: 'Log' }));
-    expect(await screen.findByText(/An, 2 steps/u)).toBeTruthy();
+    expect(await screen.findByText('Version 3')).toBeTruthy();
+    expect(screen.getByText('An')).toBeTruthy();
   });
 
   it('adds a step from a "+", counts the change and saves with the version it loaded', async () => {

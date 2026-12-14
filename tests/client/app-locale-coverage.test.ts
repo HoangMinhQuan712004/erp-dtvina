@@ -145,6 +145,8 @@ describe('audit action names', () => {
   const notActions = new Set([
     'approval.delegation',
     'approval.flow',
+    // The agents plugin action name of the approval tools (server/agents/approval-provider.ts), not an audit code.
+    'approval.flows',
     'audit.events',
     'audit.retention',
     'numbering.series',

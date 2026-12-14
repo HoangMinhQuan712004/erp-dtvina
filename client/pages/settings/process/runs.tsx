@@ -1,12 +1,18 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { AlertTriangle, History, Search } from 'lucide-react';
+import { History, Search } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Outlet, useNavigate } from 'react-router';
-import type { ColumnDef } from '@tanstack/react-table';
+import type {
+  ColumnDef,
+  OnChangeFn,
+  PaginationState,
+} from '@tanstack/react-table';
 
 import { ChoiceSelect } from '#components/approval/choice-select';
 import { DataTable, DataTableColumnHeader } from '#components/data-table';
 import { EmptyState } from '#components/empty-state';
+import { PersonAvatar } from '#components/person-avatar';
+import { SegmentedButtons } from '#components/segmented-buttons';
 import { StatusBadge } from '#components/status-badge';
 import { Button } from '#components/ui/button';
 import {
@@ -14,44 +20,41 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from '#components/ui/input-group';
-import { Skeleton } from '#components/ui/skeleton';
-import { Switch } from '#components/ui/switch';
-import { relativeTime } from '#extensions/nocobase-inbox/model';
+import { runStatusKey } from '#components/approval/model';
 import { useListData } from '#hooks/use-list-data';
 import { usePageSearch, usePageSearchParams } from '#hooks/use-page-search';
 
 import { SettingsModulePage } from '../settings-module-page.js';
 import { SettingsError } from '../shared.js';
+import { HintBar } from './hint-bar.js';
+import { PROCESS_TONE, useProcessTypes } from './data.js';
 import {
-  isDocumentStatus,
-  pickType,
-  PROCESS_TONE,
-  typePath,
-  useProcessTypes,
-} from './data.js';
+  RUN_VIEWS,
+  spanWords,
+  stuckReason,
+  whereWords,
+  type RunCounts,
+  type RunRow,
+  type RunsPage,
+  type RunView,
+} from './runs-model.js';
+import { useNow } from './use-now.js';
 
-interface RunItem {
-  readonly id: string;
-  readonly number?: string | null;
-  readonly status: string;
-  readonly statusChangedAt?: string | null;
-  readonly createdAt?: string | null;
-  readonly failedFollowUps: number;
+const PAGE_SIZE = 50;
+
+/** Time of sending as "09:14 12/12/26", the way the drawer's head writes it. */
+function sentAt(value: string, language: string): string {
+  return new Date(value).toLocaleString(language, {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  });
 }
-
-interface RunPage {
-  readonly items: readonly RunItem[];
-  readonly total: number;
-  readonly totalCapped: boolean;
-}
-
-const PAGE = 50;
 
 /**
- * Tab Lịch sử chạy (process.md, "Lịch sử chạy"): pick a type, then its documents newest first with the step each is
- * at, filtered to those in Đang duyệt or with a follow-up action that failed, or searched by number. A row opens the
- * document's run in a drawer: the diagram with the steps it took, every step, the follow-up actions and the approval
- * progress. Only documents the viewer may see are listed (the server applies the type's scopes).
+ * Tab Lượt chạy (docs/design/luong-duyet-dag.md, 5.8; mock-v2 20, 21): every approval run of every type, the ones
+ * waiting first. The filters carry the only operating numbers of the module (waiting, stuck, follow-up errors); the
+ * page has at most one suggestion, shown on "Kẹt" when several stuck runs share a reason. A row opens the run in a
+ * drawer (`run-detail.tsx`). Paged by cursor: the server keeps the keyset, the foot knows only "previous" and "next".
  */
 export default function ProcessRunsPage(): ReactElement {
   const { t, i18n } = useTranslation();
@@ -60,296 +63,410 @@ export default function ProcessRunsPage(): ReactElement {
   const pageSearch = usePageSearch();
   const navigate = useNavigate();
   const types = useProcessTypes();
-  const type = pickType(types.data?.data, params.get('type'));
-  const pending = params.get('pendingApproval') === 'true';
-  const failed = params.get('failed') === 'true';
+  const view: RunView = RUN_VIEWS.includes(params.get('view') as RunView)
+    ? (params.get('view') as RunView)
+    : 'waiting';
+  const type = params.get('type') ?? '';
   const q = params.get('q') ?? '';
   const [query, setQuery] = useState(q);
-  const [limit, setLimit] = useState(PAGE);
-  // Searching waits for a pause in typing, then writes `?q=` so the list can be shared and comes back on Back.
+  // The cursors of the pages already passed, so "previous" is one pop; a new filter starts again.
+  const [stack, setStack] = useState<readonly string[]>([]);
+  const cursor = stack.at(-1);
   useEffect(() => {
     if (query === q) return;
     const timer = setTimeout(() => set('q', query.trim() || null), 300);
     return () => clearTimeout(timer);
   });
   const search = new URLSearchParams({
-    ...(pending ? { pendingApproval: 'true' } : {}),
-    ...(failed ? { failed: 'true' } : {}),
-    ...(q ? { q } : {}),
-    limit: String(limit),
+    view,
+    limit: String(PAGE_SIZE),
+    ...(type ? { type } : {}),
+    ...(q ? { search: q } : {}),
+    ...(cursor ? { cursor } : {}),
   });
-  const runs = useListData<{ data: RunPage }>(
-    `${typePath(type?.type ?? '-')}/runs?${search.toString()}`,
-    {
-      active: Boolean(type),
-      keepPreviousData: true,
-    },
-  );
+  const runs = useListData<{ data: RunsPage }>(`process/runs?${search}`, {
+    keepPreviousData: true,
+  });
+  const counts = useListData<{ data: RunCounts }>('process/runs/counts', {
+    keepPreviousData: true,
+    // The numbers come back with the list, so a decision elsewhere shows after the next visit; nothing polls.
+    remember: false,
+  });
 
   function set(name: string, value: string | null): void {
     const next = new URLSearchParams(params);
     if (value === null) next.delete(name);
     else next.set(name, value);
-    setLimit(PAGE);
+    setStack([]);
     setParams(next, { replace: true });
   }
 
+  const now = useNow();
+  const typeTitle = useMemo(
+    () =>
+      new Map(
+        (types.data?.data ?? []).map((item) => [
+          item.type,
+          t(item.title, { defaultValue: item.type }),
+        ]),
+      ),
+    [types.data, t],
+  );
   const items = runs.data?.data.items ?? [];
-  const columns = useMemo<ColumnDef<RunItem>[]>(
+  const open = (id: string) =>
+    void navigate({ pathname: encodeURIComponent(id), search: pageSearch });
+
+  const columns = useMemo<ColumnDef<RunRow>[]>(
     () => [
       {
         id: 'number',
-        accessorFn: (item) => item.number ?? '',
+        accessorFn: (row) => row.number ?? '',
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
-            title={t('process.admin.runs.column.number')}
+            title={t('luotChay.column.document')}
           />
         ),
         meta: {
-          label: t('process.admin.runs.column.number'),
+          label: t('luotChay.column.document'),
           wrap: true,
-          minWidth: 160,
+          minWidth: 170,
         },
         enableHiding: false,
+        enableSorting: false,
         cell: ({ row }) => (
-          <span className='font-medium wrap-anywhere'>
-            {row.original.number ?? t('process.admin.runs.noNumber')}
-          </span>
-        ),
-      },
-      {
-        id: 'status',
-        accessorFn: (item) => item.status,
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={t('process.admin.runs.column.status')}
-          />
-        ),
-        meta: { label: t('process.admin.runs.column.status'), fitWidth: 130 },
-        cell: ({ row }) => (
-          <span className='flex flex-wrap items-center gap-1.5'>
-            {isDocumentStatus(row.original.status) ? (
-              <StatusBadge status={row.original.status} size='sm'>
-                {t(`docs.statuses.${row.original.status}`)}
-              </StatusBadge>
-            ) : (
-              <StatusBadge tone='neutral' size='sm'>
-                {row.original.status}
-              </StatusBadge>
-            )}
-            {row.original.failedFollowUps ? (
-              <StatusBadge tone='danger' size='sm'>
-                <AlertTriangle aria-hidden />
-                {t('process.admin.runs.failedCount', {
-                  count: row.original.failedFollowUps,
-                })}
-              </StatusBadge>
-            ) : null}
-          </span>
-        ),
-      },
-      {
-        id: 'since',
-        accessorFn: (item) => item.statusChangedAt ?? '',
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={t('process.admin.runs.column.since')}
-          />
-        ),
-        meta: { label: t('process.admin.runs.column.since'), fitWidth: 150 },
-        cell: ({ row }) =>
-          row.original.statusChangedAt ? (
-            <span className='text-muted-foreground'>
-              {t('process.admin.runs.since', {
-                when: relativeTime(row.original.statusChangedAt, i18n.language),
-              })}
+          <span className='grid min-w-0'>
+            <span className='font-medium text-primary wrap-anywhere'>
+              {row.original.number ?? t('process.admin.runs.noNumber')}
             </span>
-          ) : null,
+            <span className='text-12 text-muted-foreground wrap-anywhere'>
+              {typeTitle.get(row.original.type) ?? row.original.type}
+            </span>
+          </span>
+        ),
+      },
+      {
+        id: 'submitter',
+        accessorFn: (row) => row.submitter.name ?? '',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('luotChay.column.submitter')}
+          />
+        ),
+        meta: { label: t('luotChay.column.submitter'), minWidth: 160 },
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className='flex min-w-0 items-center gap-2'>
+            <PersonAvatar
+              id={row.original.submitter.id}
+              name={row.original.submitter.name}
+              size={24}
+              decorative
+            />
+            <span className='min-w-0 wrap-anywhere'>
+              {row.original.submitter.name ?? t('approval.progress.someone')}
+            </span>
+          </span>
+        ),
+      },
+      {
+        id: 'where',
+        accessorFn: (row) => whereWords(row, t),
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('luotChay.column.where')}
+          />
+        ),
+        meta: { label: t('luotChay.column.where'), wrap: true, minWidth: 240 },
+        enableSorting: false,
+        cell: ({ row }) =>
+          row.original.status === 'running' ? (
+            <span className='block whitespace-normal wrap-anywhere'>
+              {whereWords(row.original, t)}
+            </span>
+          ) : (
+            <StatusBadge tone='neutral' size='sm'>
+              {t(runStatusKey(row.original.status))}
+            </StatusBadge>
+          ),
+      },
+      {
+        id: 'wait',
+        accessorFn: (row) => row.waitingSince ?? '',
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('luotChay.column.wait')}
+          />
+        ),
+        meta: { label: t('luotChay.column.wait'), fitWidth: 190 },
+        enableSorting: false,
+        cell: ({ row }) => <WaitCell row={row.original} now={now} />,
+      },
+      {
+        id: 'sent',
+        accessorFn: (row) => row.submittedAt,
+        header: ({ column }) => (
+          <DataTableColumnHeader
+            column={column}
+            title={t('luotChay.column.sent')}
+          />
+        ),
+        meta: { label: t('luotChay.column.sent'), fitWidth: 120 },
+        enableSorting: false,
+        cell: ({ row }) => (
+          <span className='whitespace-nowrap'>
+            {sentAt(row.original.submittedAt, i18n.language)}
+          </span>
+        ),
       },
     ],
-    [t, i18n.language],
+    [t, i18n.language, typeTitle, now],
   );
-  const filtered = pending || failed || Boolean(q);
+
+  const paginationState: PaginationState = {
+    pageIndex: stack.length,
+    pageSize: PAGE_SIZE,
+  };
+  const onPaginationChange: OnChangeFn<PaginationState> = (updater) => {
+    const next =
+      typeof updater === 'function' ? updater(paginationState) : updater;
+    if (next.pageIndex === 0) setStack([]);
+    else if (next.pageIndex > stack.length && runs.data?.data.nextCursor)
+      setStack([...stack, runs.data.data.nextCursor]);
+    else if (next.pageIndex < stack.length)
+      setStack(stack.slice(0, next.pageIndex));
+  };
+
+  const figures = counts.data?.data;
+  const withCount = (key: RunView, count: number | undefined) =>
+    count === undefined
+      ? t(`luotChay.view.${key}`)
+      : `${t(`luotChay.view.${key}`)} ${count}`;
+  // Five short choices (segmented-buttons.tsx: more than four is a select, so the joined buttons only where they fit).
+  const viewOptions: { value: RunView; label: string }[] = [
+    { value: 'waiting', label: withCount('waiting', figures?.waiting) },
+    { value: 'stuck', label: withCount('stuck', figures?.stuck) },
+    { value: 'failed', label: withCount('failed', figures?.failed) },
+    { value: 'done', label: t('luotChay.view.done') },
+    { value: 'all', label: t('luotChay.view.all') },
+  ];
+  const hint = view === 'stuck' ? figures?.hint : null;
+  const filtered = Boolean(q || type);
+
   return (
-    <SettingsModulePage
-      toolbar={
-        type ? (
-          <>
-            <div className='w-full sm:w-64'>
-              <ChoiceSelect
-                id='process-runs-type'
-                value={type.type}
-                ariaLabel={t('process.admin.flows.type')}
-                onChange={(value) => {
-                  const next = new URLSearchParams();
-                  next.set('type', value);
-                  setLimit(PAGE);
-                  setParams(next, { replace: true });
-                }}
-                options={(types.data?.data ?? []).map((item) => ({
-                  value: item.type,
-                  label: t(item.title, { defaultValue: item.type }),
-                }))}
-              />
-            </div>
-            <InputGroup className='w-full sm:w-64'>
-              <InputGroupAddon>
-                <Search aria-hidden />
-              </InputGroupAddon>
-              <InputGroupInput
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={t('process.admin.runs.search')}
-                aria-label={t('process.admin.runs.search')}
-                className='pointer-coarse:min-h-11'
-              />
-            </InputGroup>
-            <label className='flex min-h-9 items-center gap-2 text-sm pointer-coarse:min-h-11'>
-              <Switch
-                checked={pending}
-                onCheckedChange={(checked) =>
-                  set('pendingApproval', checked ? 'true' : null)
+    <SettingsModulePage>
+      <div className='grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3'>
+        {hint ? (
+          <HintBar
+            label={t('luotChay.hint.label')}
+            action={
+              <Button
+                variant='outline'
+                onClick={() =>
+                  void navigate(
+                    hint.code === 'overdue'
+                      ? `/settings/process/definitions/${encodeURIComponent(hint.type)}`
+                      : '/settings/roles',
+                  )
                 }
-              />
-              {t('process.admin.runs.pendingApproval')}
-            </label>
-            <label className='flex min-h-9 items-center gap-2 text-sm pointer-coarse:min-h-11'>
-              <Switch
-                checked={failed}
-                onCheckedChange={(checked) =>
-                  set('failed', checked ? 'true' : null)
-                }
-              />
-              {t('quyTrinh5.runs.failed')}
-            </label>
-          </>
-        ) : undefined
-      }
-    >
-      <div className='grid gap-4'>
+              >
+                {t(
+                  hint.code === 'overdue'
+                    ? 'luotChay.hint.editStep'
+                    : 'luotChay.hint.pickHolder',
+                )}
+              </Button>
+            }
+          >
+            <strong className='font-semibold'>
+              {t('luotChay.hint.shared', {
+                count: hint.count,
+                of: hint.of,
+              })}
+            </strong>{' '}
+            {t(`luotChay.hint.reason.${hint.code}`, { step: hint.title })}
+          </HintBar>
+        ) : null}
         {types.error && !types.data ? (
           <SettingsError error={types.error} retry={types.reload} />
-        ) : !types.data ? (
-          <Skeleton className='h-11 w-full max-w-sm' />
-        ) : !type ? (
-          <EmptyState
-            icon={History}
-            tone={PROCESS_TONE}
-            title={t('process.admin.definitions.emptyTitle')}
-            description={t('process.admin.definitions.emptyDescription')}
-          />
+        ) : runs.error && !runs.data ? (
+          <SettingsError error={runs.error} retry={runs.reload} />
         ) : (
-          <>
-            {runs.error && !runs.data ? (
-              <SettingsError error={runs.error} retry={runs.reload} />
-            ) : !runs.data ? (
-              <div className='grid gap-2' aria-busy='true'>
-                <Skeleton className='h-16 w-full' />
-                <Skeleton className='h-16 w-full' />
-                <Skeleton className='h-16 w-full' />
-              </div>
-            ) : items.length === 0 ? (
-              filtered ? (
-                <EmptyState
-                  variant='filtered'
-                  icon={History}
-                  tone={PROCESS_TONE}
-                  description={t('process.admin.runs.noneFiltered')}
-                  onClearFilters={() => {
-                    setQuery('');
-                    setParams(new URLSearchParams({ type: type.type }), {
-                      replace: true,
-                    });
-                  }}
+          <DataTable<RunRow>
+            tableId='settings.process.runs'
+            tableLabel={t('process.admin.tabs.runs')}
+            columns={columns}
+            data={items}
+            getRowId={(row) => row.id}
+            loading={!runs.data}
+            loadingIdentity={search.toString()}
+            manualPagination
+            paginationState={paginationState}
+            onPaginationChange={onPaginationChange}
+            pageBounds={{
+              hasPrevious: stack.length > 0,
+              hasNext: Boolean(runs.data?.data.nextCursor),
+              countCapped: true,
+            }}
+            onRowClick={(row) => open(row.original.id)}
+            filtered={filtered}
+            onClearFilters={() => {
+              setQuery('');
+              setStack([]);
+              setParams(new URLSearchParams({ view }), { replace: true });
+            }}
+            search={
+              <InputGroup className='w-full'>
+                <InputGroupAddon>
+                  <Search aria-hidden />
+                </InputGroupAddon>
+                <InputGroupInput
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder={t('luotChay.search')}
+                  aria-label={t('luotChay.search')}
+                  className='pointer-coarse:min-h-11'
                 />
-              ) : (
-                <EmptyState
-                  icon={History}
-                  tone={PROCESS_TONE}
-                  title={t('process.admin.runs.emptyTitle')}
-                  description={t('process.admin.runs.emptyDescription')}
-                />
-              )
-            ) : (
+              </InputGroup>
+            }
+            toolbar={() => (
               <>
-                <p className='text-sm text-muted-foreground' aria-live='polite'>
-                  {t(
-                    runs.data.data.totalCapped
-                      ? 'process.admin.runs.countCapped'
-                      : 'process.admin.runs.count',
-                    {
-                      count: runs.data.data.total,
-                    },
-                  )}
-                </p>
-                <DataTable<RunItem>
-                  tableId='settings.process.runs'
-                  columns={columns}
-                  data={items}
-                  getRowId={(item) => item.id}
-                  pagination={false}
-                  onRowClick={(row) =>
-                    void navigate({
-                      pathname: `${encodeURIComponent(type.type)}/${encodeURIComponent(row.original.id)}`,
-                      search: pageSearch,
-                    })
-                  }
-                  renderCard={(row) => (
-                    <div
-                      role='button'
-                      tabIndex={0}
-                      onClick={() =>
-                        void navigate({
-                          pathname: `${encodeURIComponent(type.type)}/${encodeURIComponent(row.original.id)}`,
-                          search: pageSearch,
-                        })
-                      }
-                      className='bg-card flex min-h-11 flex-col gap-1 rounded-lg border px-3 py-2 text-[13px]'
-                    >
-                      <span className='flex flex-wrap items-center gap-2'>
-                        <span className='font-medium wrap-anywhere'>
-                          {row.original.number ??
-                            t('process.admin.runs.noNumber')}
-                        </span>
-                        <StatusBadge tone='neutral' size='sm'>
-                          {isDocumentStatus(row.original.status)
-                            ? t(`docs.statuses.${row.original.status}`)
-                            : row.original.status}
-                        </StatusBadge>
-                      </span>
-                      {row.original.statusChangedAt ? (
-                        <span className='text-muted-foreground'>
-                          {t('process.admin.runs.since', {
-                            when: relativeTime(
-                              row.original.statusChangedAt,
-                              i18n.language,
-                            ),
-                          })}
-                        </span>
-                      ) : null}
-                    </div>
-                  )}
-                />
-                {items.length < runs.data.data.total && limit < 200 ? (
-                  <Button
-                    variant='outline'
-                    className='justify-self-start pointer-coarse:min-h-11'
-                    onClick={() =>
-                      setLimit((value) => Math.min(200, value + PAGE))
+                {/* Five short choices: a select below 1024px (the buttons do not fit beside the search), joined buttons above. */}
+                <div className='w-full lg:hidden'>
+                  <ChoiceSelect
+                    id='runs-view'
+                    value={view}
+                    ariaLabel={t('luotChay.view.label')}
+                    onChange={(next) =>
+                      set('view', next === 'waiting' ? null : next)
                     }
-                  >
-                    {t('process.admin.runs.more')}
-                  </Button>
-                ) : null}
+                    options={viewOptions}
+                  />
+                </div>
+                <div className='hidden max-w-full overflow-x-auto lg:block'>
+                  <SegmentedButtons
+                    value={view}
+                    ariaLabel={t('luotChay.view.label')}
+                    className='[&_label]:whitespace-nowrap'
+                    options={viewOptions}
+                    onChange={(next) =>
+                      set('view', next === 'waiting' ? null : next)
+                    }
+                  />
+                </div>
+                <div className='w-full sm:w-56'>
+                  <ChoiceSelect
+                    id='runs-type'
+                    value={type}
+                    ariaLabel={t('luotChay.allTypes')}
+                    onChange={(value) => set('type', value || null)}
+                    options={[
+                      { value: '', label: t('luotChay.allTypes') },
+                      ...(types.data?.data ?? []).map((item) => ({
+                        value: item.type,
+                        label: t(item.title, { defaultValue: item.type }),
+                      })),
+                    ]}
+                  />
+                </div>
               </>
             )}
-          </>
+            emptyState={
+              <EmptyState
+                icon={History}
+                tone={PROCESS_TONE}
+                title={t(`luotChay.empty.${view}.title`)}
+                description={t(`luotChay.empty.${view}.description`)}
+              />
+            }
+            renderCard={(row) => (
+              <RunCard
+                row={row.original}
+                now={now}
+                typeTitle={
+                  typeTitle.get(row.original.type) ?? row.original.type
+                }
+                onOpen={() => open(row.original.id)}
+              />
+            )}
+          />
         )}
       </div>
       <Outlet />
     </SettingsModulePage>
+  );
+}
+
+/** "Chờ": how long the run has waited, then, in words and colour, that it is past its deadline or stuck. */
+function WaitCell({
+  row,
+  now,
+}: {
+  readonly row: RunRow;
+  readonly now: number;
+}): ReactElement | null {
+  const { t } = useTranslation();
+  if (row.status !== 'running') return null;
+  return (
+    <span className='flex flex-wrap items-center gap-x-2 gap-y-1'>
+      <span>{spanWords(row.waitingSince ?? row.submittedAt, now, t)}</span>
+      {row.stuck ? (
+        <StatusBadge tone='danger' size='sm'>
+          {t('luotChay.stuck.badge')}
+        </StatusBadge>
+      ) : row.overdueSince ? (
+        <span className='text-12 font-medium text-destructive'>
+          {t('luotChay.overdue', { span: spanWords(row.overdueSince, now, t) })}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** A run on a phone: number and wait on the first line, type and sender, then where it is. */
+function RunCard({
+  row,
+  now,
+  typeTitle,
+  onOpen,
+}: {
+  readonly row: RunRow;
+  readonly now: number;
+  readonly typeTitle: string;
+  readonly onOpen: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <div
+      role='button'
+      data-run-card=''
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(event) => event.key === 'Enter' && onOpen()}
+      className='flex min-h-11 flex-col gap-1 rounded-lg border bg-card px-3 py-2 text-[13px]'
+    >
+      <span className='flex items-start justify-between gap-2'>
+        <span className='font-medium text-primary wrap-anywhere'>
+          {row.number ?? t('process.admin.runs.noNumber')}
+        </span>
+        <WaitCell row={row} now={now} />
+      </span>
+      <span className='text-12 text-muted-foreground wrap-anywhere'>
+        {typeTitle}, {row.submitter.name ?? t('approval.progress.someone')}
+      </span>
+      <span className='wrap-anywhere'>
+        {row.status === 'running'
+          ? whereWords(row, t)
+          : t(runStatusKey(row.status))}
+      </span>
+      {row.stuck ? (
+        <span className='text-12 text-destructive'>
+          {stuckReason(row.stuck, t, now)}
+        </span>
+      ) : null}
+    </div>
   );
 }

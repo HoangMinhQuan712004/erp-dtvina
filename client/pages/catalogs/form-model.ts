@@ -1,4 +1,5 @@
-import { parseConditions } from '#components/data-table';
+// Straight from the file, not the barrel (perf-load, 2026-12-14): the barrel would put the whole data table in the first download.
+import { parseConditions } from '#components/data-table/filter-model';
 import type {
   DescribedField,
   DocumentTypeDescription,

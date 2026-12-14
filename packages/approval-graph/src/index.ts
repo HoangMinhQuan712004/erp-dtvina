@@ -125,3 +125,14 @@ export {
   type Locations,
   type Place,
 } from './edit.ts';
+export {
+  diffFlows,
+  mergeFlows,
+  type BranchField,
+  type ChangeOp,
+  type ChangeWhat,
+  type FlowChange,
+  type FlowMerge,
+  type ForkField,
+  type StepField,
+} from './diff.ts';

@@ -71,6 +71,35 @@ const fastJsxAlias = (): Record<string, string> => {
   };
 };
 
+// Application change (perf-load, 2026-12-14): react-router ships only its development build, and its `matchRoutes` compiles
+// the pattern of every registered route (about 600) with `compilePath` on every call: 25 to 40 ms at start-up and again on
+// each address change (the Roles page's delayed address write cost 35 ms in the middle of the next click). `compilePath` is
+// pure in its three arguments, so its answers are kept. Callers only read the returned `[matcher, params]`. If an upgrade
+// changes the function's first line nothing matches and react-router behaves as before (`tests/project/router-memo.test.ts`
+// fails, so the change is noticed). See .agents/rules/performance.md, "Tải lại trang".
+const memoizeRouterPaths = (): Plugin => ({
+  name: 'erp2:memoize-router-paths',
+  transform(code, id) {
+    if (!/\/react-router\/dist\/development\/chunk-[^/]+\.mjs$/u.test(id)) return null;
+    const head = 'function compilePath(path, caseSensitive = false, end = true) {';
+    if (!code.includes(head)) return null;
+    return code.replace(
+      head,
+      `const __compiledPaths = new Map();
+function compilePath(path, caseSensitive = false, end = true) {
+  const key = (caseSensitive ? "s" : "i") + (end ? "e" : "p") + path;
+  let found = __compiledPaths.get(key);
+  if (!found) {
+    found = __compilePath(path, caseSensitive, end);
+    __compiledPaths.set(key, found);
+  }
+  return found;
+}
+function __compilePath(path, caseSensitive = false, end = true) {`,
+    );
+  },
+});
+
 // Application change (perf-server round 4, 2026-12-04), build only: the client starts by loading the language files of
 // its plugins (about 26 small files for vi-VN and en-US, reached by `import()` from the entry), so on every page load they
 // were asked for only after the entry had been downloaded and run, one round trip behind it. This lists them in
@@ -135,10 +164,23 @@ export default createAppViteConfig(async (environment) => {
   return {
     root: __dirname,
     ...(command === 'build' ? { base: env.CDN_BASE_URL?.trim() || './' } : {}),
+    // Application change (perf-load, 2026-12-14): `APP_BUILD_SOURCEMAP=1` writes source maps beside the chunks so
+    // `scripts/perf/bundle-contents.mjs` and `profile-load.mjs` can name what is in a chunk and what runs at start-up. Off
+    // in every normal build (the image carries no maps).
+    // `APP_BUILD_MINIFY=0` keeps the names and lines, so a CPU profile can say which statement of a module ran at start-up.
+    ...(command === 'build' && env.APP_BUILD_SOURCEMAP === '1'
+      ? {
+          build: {
+            sourcemap: true,
+            ...(env.APP_BUILD_MINIFY === '0' ? { minify: false } : {}),
+          },
+        }
+      : {}),
     plugins: [
       ...(await loadAppVitePlugins({ appRoot: __dirname, environment })),
       ...(devClientConfig ? [devClientConfig] : []),
       preloadStartupLocales(),
+      memoizeRouterPaths(),
       ...(command === 'serve' && hmrClientPort !== undefined
         ? [hmrPortByProtocol(hmrClientPort, viteDevPort)]
         : []),

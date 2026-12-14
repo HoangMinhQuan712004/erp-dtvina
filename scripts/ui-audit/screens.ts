@@ -240,7 +240,7 @@ export async function buildScreens(
     { path: '/settings/plugins', title: 'Plugin' },
     { path: '/settings/notifications/history', title: 'Lịch sử thông báo' },
     { path: '/settings/process/delegations', title: 'Uỷ quyền duyệt' },
-    { path: '/settings/process/runs', title: 'Lịch sử chạy duyệt' },
+    { path: '/settings/process/runs', title: 'Lượt chạy duyệt' },
     // Density rule (mat-do): the flow editor frame has its own text and controls; flow-shots.mjs opens it the same way.
     {
       path: '/settings/process/definitions/purchaseInvoice',

@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { chromium } from '@playwright/test';
-import YAML from 'yaml';
+import { loadAdmin } from './creds.mjs';
 
 const BASE = process.env.BASE ?? 'http://127.0.0.1:13220/main';
 const rtts = (process.env.RTT ?? '0,100').split(',').map(Number);
@@ -16,7 +16,7 @@ const paths = (process.env.PATHS ?? '/').split(',');
 const DETAIL = process.env.DETAIL === '1';
 const modes = (process.env.MODES ?? 'cold,warm').split(',');
 const reps = Number(process.env.REPS ?? 1);
-const admin = YAML.parse(fs.readFileSync('config.yml', 'utf8')).users.initialAdmin;
+const admin = loadAdmin();
 const avail = Number(fs.readFileSync('/proc/meminfo', 'utf8').match(/MemAvailable:\s+(\d+)/)[1]) / 1024;
 console.log(`# waterfall base ${BASE} load ${os.loadavg().map((n) => n.toFixed(1)).join('/')} MemAvailable ${avail | 0} MB`);
 console.log('page\trtt\tmode\tquiet ms\trequests\tapi\tKB (wire)\trounds\tapi rounds\tended on');

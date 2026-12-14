@@ -6,16 +6,21 @@
  */
 export const COMPANY_TIME_ZONE = 'Asia/Ho_Chi_Minh';
 
-const FORMAT = new Intl.DateTimeFormat('en-CA', {
-  timeZone: COMPANY_TIME_ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
+// Application change (perf-load, 2026-12-14): built on first use, not when the module loads. Creating an
+// `Intl.DateTimeFormat` with a time zone loads the zone's data (about 28 ms in the start-up profile) and the entry
+// module ran it before the first draw, although only some pages ask for the day.
+let format: Intl.DateTimeFormat | undefined;
+const formatter = (): Intl.DateTimeFormat =>
+  (format ??= new Intl.DateTimeFormat('en-CA', {
+    timeZone: COMPANY_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }));
 
 /** `YYYY-MM-DD` of the instant `now` in the company's calendar. */
 export const companyToday = (now: Date = new Date()): string =>
-  FORMAT.format(now);
+  formatter().format(now);
 
 /**
  * The company's day of `now` as a local-midnight `Date`, so code that reads `getFullYear()`, `getMonth()` and `getDate()` (the

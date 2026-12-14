@@ -191,7 +191,7 @@ export const quyTrinh7 = {
   save: 'Save',
   done: 'Done',
   undo: 'Undo',
-  runs: 'Run history',
+  runs: 'Runs',
   saved: 'Flow saved',
   undoRemoved: 'A lane was removed.',
   undoMerged: 'Merged.',

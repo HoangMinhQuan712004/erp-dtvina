@@ -1,6 +1,6 @@
 import type { AppClientRouteDefinition } from '@nocobase/app-client/plugins';
 
-import { INVOICE_KINDS, type InvoiceKind } from './kinds.js';
+import { INVOICE_KINDS, type InvoiceKind } from './kind-defs.js';
 
 /**
  * One invoice kind under its module (docs/design/accounting-ui.md 9): the list, the add form and the invoice's drawer as the

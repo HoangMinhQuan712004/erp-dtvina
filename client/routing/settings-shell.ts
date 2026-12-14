@@ -60,6 +60,21 @@ const SHELLS: readonly ShellSpec[] = [
 export function withSettingsShell(
   routes: readonly AppClientRegisteredRoute[],
 ): readonly AppClientRegisteredRoute[] {
+  // Application change (perf-load round 2, 2026-12-14): one answer per route list, so every caller gets the same array and
+  // the navigation builders (`route-navigation.ts`) can keep their answers by it.
+  let gathered = gatheredShells.get(routes);
+  if (!gathered) gatheredShells.set(routes, (gathered = gatherShells(routes)));
+  return gathered;
+}
+
+const gatheredShells = new WeakMap<
+  readonly AppClientRegisteredRoute[],
+  readonly AppClientRegisteredRoute[]
+>();
+
+function gatherShells(
+  routes: readonly AppClientRegisteredRoute[],
+): readonly AppClientRegisteredRoute[] {
   // The application's own namespace holds the entries' titles; every application declares routes of its own.
   const packageName = routes.find(
     (route) => route.source === 'application',

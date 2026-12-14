@@ -1,0 +1,423 @@
+/* eslint-disable react-refresh/only-export-components -- the hooks and the box of one feature live together, as in the other flow files */
+import type {
+  FlowGraph,
+  FlowIssue,
+  FlowNode,
+  Place,
+} from '@erp2/approval-graph';
+import { useAgentContext } from '@nocobase/app-plugin-agents/client';
+import {
+  useChatPanel,
+  useChatUIContextSource,
+} from '@nocobase/app-plugin-agents/client/chat';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { Sparkles } from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from 'react';
+
+import {
+  publishFlowPage,
+  retireFlowPage,
+} from '../../../../agents/approval-bridge.js';
+import { Button } from '#components/ui/button';
+import { Textarea } from '#components/ui/textarea';
+import { useListData } from '#hooks/use-list-data';
+
+import type { Describe } from './canvas.js';
+import type { Draft, useFlowApi } from './data.js';
+import { stepNumbers } from './model.js';
+
+/**
+ * The AI doors of the flow page (docs/design/luong-duyet-dag.md, 5b.1, 5b.2, 5b.5): who sees them, what the page tells the
+ * chat panel about itself, and the box where a sentence is typed. No door is drawn disabled: a person without the right,
+ * or an application with no chat model, simply does not see it (mock-v2 05, 19).
+ */
+
+/** The size the browser snapshot may have (the plugin's own limit is 64 KiB of JSON; this stays a little under it). */
+const SNAPSHOT_LIMIT = 60_000;
+
+/** One row of `GET agents/models` (chat models by default): an enabled service with at least one model. */
+interface ModelService {
+  readonly name: string;
+  readonly models: readonly { readonly value: string }[];
+}
+
+/**
+ * Which doors are open. `ask` ("Hỏi AI") needs the panel, a chat model and "Dùng trợ lý AI"; `build` (the sentence box of
+ * an empty page and "Tả bằng lời…" of a "+") also needs the right to edit flows. Both are false while still loading.
+ */
+export function useFlowAiDoor(canEdit: boolean): {
+  readonly ask: boolean;
+  readonly build: boolean;
+} {
+  const mayChat = useCan({
+    resource: { type: 'settings', id: 'erp.assistant' },
+    action: 'use',
+  }).can;
+  const panel = useChatPanel();
+  // The plugin has no "default models" route; its rule for the model used now (effectiveChat) is the set default, else the
+  // first chat model offered, so "a chat model exists" is "some enabled service offers one" (agents/models lists only those).
+  const models = useListData<{ data: readonly ModelService[] }>(
+    'agents/models',
+    { active: mayChat && panel.available },
+  );
+  const ask =
+    mayChat &&
+    panel.available &&
+    Boolean(models.data?.data.some((service) => service.models.length > 0));
+  return { ask, build: ask && canEdit };
+}
+
+/** The line a "+" sends with the sentence: where on the diagram the person wants it. */
+export function placeText(
+  graph: FlowGraph,
+  place: Place,
+  describe: Describe,
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string {
+  const byId = new Map<string, FlowNode>(
+    graph.nodes.map((node) => [node.id, node]),
+  );
+  const node = byId.get(place.from);
+  if (!node) return '';
+  if (node.kind === 'start') return t('luongDuyet.ai.at.start');
+  if ((node.kind === 'condition' || node.kind === 'parallel') && place.branch) {
+    const index = node.branches.findIndex((item) => item.key === place.branch);
+    const branch = node.branches[index];
+    return branch
+      ? t('luongDuyet.ai.at.branch', {
+          branch: describe.branch(node, branch, index),
+          fork: describe.fork(node).title,
+        })
+      : '';
+  }
+  if (node.kind === 'step')
+    return t('luongDuyet.ai.at.step', {
+      step: describe.step(node, stepNumbers(graph).get(node.id) ?? 0).title,
+    });
+  if (node.kind === 'join') {
+    const fork = byId.get(node.of);
+    return fork && (fork.kind === 'condition' || fork.kind === 'parallel')
+      ? t('luongDuyet.ai.at.join', { fork: describe.fork(fork).title })
+      : '';
+  }
+  return '';
+}
+
+/**
+ * What the page gives the chat panel and the tool cards while it is open: the flow as page context, the diagram being
+ * edited as a browser snapshot the person may send ("Hỏi AI" selects it), and the bridge the cards act through. The
+ * snapshot is read when a message is sent, never before.
+ */
+export function useFlowAiPage(input: {
+  readonly door: { readonly ask: boolean };
+  readonly type: string;
+  readonly title: string;
+  readonly graph: FlowGraph;
+  readonly revision: number;
+  readonly issues: readonly FlowIssue[];
+  readonly canEdit: boolean;
+  readonly trying: Readonly<Record<string, unknown>> | null;
+  readonly issueText: (issue: FlowIssue) => string;
+  readonly fieldTitle: (name: string) => string;
+  readonly roleTitle: (role: string) => string;
+  readonly place: (graph: FlowGraph) => void;
+  readonly undo: () => void;
+  readonly tryWith: (values: Readonly<Record<string, unknown>>) => void;
+}): void {
+  const { t } = useTranslation();
+  const visit = useId();
+  const latest = useRef(input);
+  useLayoutEffect(() => {
+    latest.current = input;
+  });
+  useAgentContext({
+    items: input.door.ask
+      ? [
+          {
+            kind: 'approvalFlow',
+            id: input.type,
+            label: t('luongDuyet.ai.contextFlow', { title: input.title }),
+          },
+        ]
+      : [],
+  });
+  useChatUIContextSource(
+    input.door.ask
+      ? {
+          kind: 'approval-flow-draft',
+          id: input.type,
+          label: t('luongDuyet.ai.contextDraft', { title: input.title }),
+          getSnapshot: () => {
+            const now = latest.current;
+            const roles = new Set<string>();
+            const fields = new Set<string>();
+            for (const node of now.graph.nodes) {
+              if (node.kind === 'step')
+                for (const source of node.who) {
+                  if (source.kind === 'role') roles.add(source.role);
+                  if (source.alsoRole) roles.add(source.alsoRole);
+                }
+              if (node.kind === 'condition') {
+                if (node.rule.kind === 'ranges') fields.add(node.rule.field);
+                for (const branch of node.branches)
+                  for (const condition of branch.when ?? [])
+                    fields.add(condition.field);
+              }
+            }
+            const snapshot = {
+              kind: 'approval-flow-draft',
+              id: now.type,
+              visit,
+              revision: now.revision,
+              graph: JSON.parse(JSON.stringify(now.graph)) as never,
+              issues: now.issues.map((issue) => ({
+                code: issue.code,
+                level: issue.level,
+                ...(issue.node ? { node: issue.node } : {}),
+                ...(issue.branch ? { branch: issue.branch } : {}),
+                text: now.issueText(issue),
+              })),
+              names: {
+                roles: Object.fromEntries(
+                  [...roles].map((role) => [role, now.roleTitle(role)]),
+                ),
+                fields: Object.fromEntries(
+                  [...fields].map((name) => [name, now.fieldTitle(name)]),
+                ),
+              },
+            };
+            if (JSON.stringify(snapshot).length > SNAPSHOT_LIMIT)
+              throw new Error(t('luongDuyet.ai.tooBig'));
+            return snapshot;
+          },
+        }
+      : null,
+  );
+  // The bridge: published after each change so the cards in the panel see the page as it is now.
+  useEffect(() => {
+    publishFlowPage({
+      type: input.type,
+      visit,
+      revision: input.revision,
+      graph: input.graph,
+      canEdit: input.canEdit,
+      trying: input.trying,
+      issueText: input.issueText,
+      fieldTitle: input.fieldTitle,
+      place: input.place,
+      undo: input.undo,
+      tryWith: input.tryWith,
+    });
+  });
+  useEffect(() => () => retireFlowPage(visit), [visit]);
+}
+
+/** "Hỏi AI" at the head of the page: opens the panel with the diagram being edited selected as context. */
+export function AskAiButton({ type }: { readonly type: string }): ReactElement {
+  const { t } = useTranslation();
+  const panel = useChatPanel();
+  return (
+    <Button
+      type='button'
+      variant='outline'
+      className='border-border! text-foreground!'
+      data-flow-ask-ai=''
+      onClick={() =>
+        panel.openChat({
+          uiSources: [{ kind: 'approval-flow-draft', id: type }],
+        })
+      }
+    >
+      <Sparkles aria-hidden='true' />
+      {t('luongDuyet.ai.ask')}
+    </Button>
+  );
+}
+
+/**
+ * The box where a sentence is typed (mock-v2 04, and the "Tả bằng lời…" of a "+"): the sentence goes to the draft route,
+ * which answers a diagram to put on the page or a question. The question appears under the box and the text stays for
+ * the person to add to it. Nothing is saved by this.
+ */
+export function DescribeBox({
+  api,
+  graph,
+  at,
+  rows = 3,
+  focus = false,
+  action,
+  onDone,
+}: {
+  readonly api: ReturnType<typeof useFlowApi>;
+  readonly graph: FlowGraph;
+  readonly at?: string;
+  readonly rows?: number;
+  readonly focus?: boolean;
+  readonly action: string;
+  readonly onDone: (draft: Draft & { readonly graph: FlowGraph }) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [question, setQuestion] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const box = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    if (focus) box.current?.focus();
+  }, [focus]);
+  const submit = useCallback(async () => {
+    if (busy || text.trim().length < 3) return;
+    setBusy(true);
+    setQuestion(null);
+    setFailed(false);
+    try {
+      const answer = (
+        await api.draft({ text: text.trim(), graph, ...(at ? { at } : {}) })
+      ).data;
+      if (answer.graph) onDone({ ...answer, graph: answer.graph });
+      else if (answer.question) setQuestion(answer.question);
+      else setFailed(true);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }, [api, at, busy, graph, onDone, text]);
+  const hint = useId();
+  return (
+    <div className='grid gap-2' data-flow-describe=''>
+      <Textarea
+        ref={box}
+        rows={rows}
+        value={text}
+        readOnly={busy}
+        aria-describedby={hint}
+        aria-label={t('luongDuyet.ai.describe.label')}
+        placeholder={
+          at
+            ? t('luongDuyet.ai.describe.placeAt')
+            : t('luongDuyet.ai.describe.placeholder')
+        }
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault();
+            void submit();
+          }
+        }}
+      />
+      <div className='flex items-start gap-3'>
+        <p id={hint} className='min-w-0 flex-1 text-13 text-muted-foreground'>
+          {t('luongDuyet.ai.describe.note')}
+        </p>
+        <Button
+          type='button'
+          disabled={busy || text.trim().length < 3}
+          onClick={() => void submit()}
+        >
+          <Sparkles aria-hidden='true' />
+          {busy ? t('luongDuyet.ai.describe.drawing') : action}
+        </Button>
+      </div>
+      {question ? (
+        <p role='status' className='text-14' data-flow-question=''>
+          {question}
+        </p>
+      ) : null}
+      {failed ? (
+        <p role='alert' className='text-14 text-destructive'>
+          {t('luongDuyet.ai.describe.failed')}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** The "Tả bằng lời…" popover of a "+": the same box, drawn where the menu was, closed by Esc or a press outside. */
+export function DescribePopover({
+  anchor,
+  api,
+  graph,
+  at,
+  onDone,
+  onClose,
+}: {
+  readonly anchor: HTMLElement;
+  readonly api: ReturnType<typeof useFlowApi>;
+  readonly graph: FlowGraph;
+  readonly at: string;
+  readonly onDone: (draft: Draft & { readonly graph: FlowGraph }) => void;
+  readonly onClose: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const box = useRef<HTMLDivElement>(null);
+  const [style, setStyle] = useState<{ left: number; top: number }>({
+    left: 0,
+    top: 0,
+  });
+  useLayoutEffect(() => {
+    const rect = anchor.getBoundingClientRect();
+    const own = box.current?.getBoundingClientRect();
+    const width = own?.width ?? 320;
+    const height = own?.height ?? 200;
+    const below = rect.bottom + 4;
+    const top =
+      below + height > window.innerHeight - 8 ? rect.top - height - 4 : below;
+    setStyle({
+      left: Math.min(
+        Math.max(8, rect.left + rect.width / 2 - width / 2),
+        window.innerWidth - width - 8,
+      ),
+      top: Math.max(8, top),
+    });
+  }, [anchor]);
+  useEffect(() => {
+    const away = (event: PointerEvent) => {
+      if (!box.current?.contains(event.target as Node)) onClose();
+    };
+    const keys = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        onClose();
+        anchor.focus();
+      }
+    };
+    document.addEventListener('pointerdown', away, true);
+    document.addEventListener('keydown', keys, true);
+    return () => {
+      document.removeEventListener('pointerdown', away, true);
+      document.removeEventListener('keydown', keys, true);
+    };
+  }, [anchor, onClose]);
+  return (
+    <div
+      ref={box}
+      role='dialog'
+      aria-label={t('luongDuyet.ai.menu')}
+      data-describe-popover=''
+      style={style}
+      className='fixed z-50 grid w-[min(22rem,calc(100vw-1rem))] gap-2 rounded-lg border bg-popover p-3 text-popover-foreground shadow-md'
+    >
+      <p className='text-14 font-semibold'>{t('luongDuyet.ai.menu')}</p>
+      <p className='text-13 text-muted-foreground'>{at}</p>
+      <DescribeBox
+        api={api}
+        graph={graph}
+        at={at}
+        rows={3}
+        focus
+        action={t('luongDuyet.ai.describe.add')}
+        onDone={onDone}
+      />
+    </div>
+  );
+}

@@ -1,6 +1,7 @@
 import permissionAdmin from './permission-admin/vi-VN.js';
 import permissionMatrix from './permission-matrix/vi-VN.js';
 import luongDuyet from './luong-duyet/vi-VN.js';
+import luotChay from './luot-chay/vi-VN.js';
 import orgChart from './org-chart/vi-VN.js';
 import homeSetupWords from './home-setup/vi-VN.js';
 import homeDashboardWords from './home-daily/vi-VN.js';
@@ -2639,6 +2640,7 @@ const viVN: AppResource = {
   permissionAdmin,
   permissionMatrix,
   luongDuyet,
+  luotChay,
   orgChart,
   // System settings › Thông báo (docs/design/notification-settings.md).
   notificationSettings,
@@ -4573,12 +4575,12 @@ const viVN: AppResource = {
     // System settings › Quy trình (client/pages/settings/process, approval.md "Giao diện: chi tiết").
     admin: {
       title: 'Quy trình duyệt',
-      description: 'Quy trình chứng từ, luồng duyệt, uỷ quyền và lịch sử chạy.',
+      description: 'Quy trình chứng từ, luồng duyệt, uỷ quyền và lượt chạy.',
       tabs: {
         definitions: 'Quy trình',
         flows: 'Luồng duyệt',
         delegations: 'Uỷ quyền',
-        runs: 'Lịch sử chạy',
+        runs: 'Lượt chạy',
       },
       definitions: {
         description:
@@ -4926,8 +4928,8 @@ const viVN: AppResource = {
         more: 'Xem thêm',
       },
       run: {
-        title: 'Lịch sử chạy chứng từ',
-        titleOf: 'Lịch sử chạy {{type}}',
+        title: 'Lượt chạy chứng từ',
+        titleOf: 'Lượt chạy {{type}}',
         stuck: 'Việc kéo theo bị lỗi',
         attempts: 'Đã thử {{attempts}}/{{max}} lần',
         retry: 'Chạy lại',
@@ -6748,6 +6750,12 @@ const viVN: AppResource = {
       title: 'Đọc báo cáo kế toán',
       description:
         'Agent đọc các báo cáo kế toán (sổ cái, cân đối phát sinh, tuổi nợ, báo cáo tài chính) bằng quyền của người đang hỏi. Không sửa được gì.',
+    },
+    flowAction: {
+      group: 'Luồng duyệt',
+      title: 'Đọc và đề xuất luồng duyệt',
+      description:
+        'Agent đọc luồng duyệt, tính đường đi của một chứng từ và đề xuất sơ đồ mới lên trang bằng quyền của người đang hỏi. Không lưu được luồng.',
     },
   },
   // The words of the submission queue's notice types (System settings › Thông báo).

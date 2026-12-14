@@ -29,6 +29,25 @@ import { chatReportGuide, runnerReportInstructions } from './report-guide.js';
 /** The scope of the application's own chat that carries the report tools. */
 export const REPORT_SCOPE = 'accounting-reports';
 
+/**
+ * The scopes every new native conversation of the panel gets: the report tools and, from the providers that add theirs at
+ * boot, the approval flow tools (`approval-provider.ts`). A runner conversation gets none of them.
+ */
+export const nativeChatScopes: string[] = [REPORT_SCOPE];
+
+/**
+ * Actions other providers offer to agents. The plugin keeps ONE action source (`agents.actions.provide` replaces the one
+ * before it), so a second provider calling it would drop the report actions: they add here and this provider lists them.
+ */
+export const extraAgentActions: {
+  key: string;
+  group: string;
+  groupTitle: ReturnType<typeof appText>;
+  title: ReturnType<typeof appText>;
+  description?: ReturnType<typeof appText>;
+  defaultOn?: boolean;
+}[] = [];
+
 /** The person behind a chat tool call: the authorization of the conversation's owner, never anything the model supplied. */
 export const chatActor = (context: OnlineAgentToolContext): AiReportActor => ({
   userId: context.user.id,
@@ -133,7 +152,7 @@ export default class AiReportsProvider extends ServiceProvider<Application> {
       return original(
         context,
         native && !options?.sessionId && !options?.scope
-          ? { ...options, scope: [REPORT_SCOPE] }
+          ? { ...options, scope: [...nativeChatScopes] }
           : options,
         boundary,
       );
@@ -160,6 +179,7 @@ export default class AiReportsProvider extends ServiceProvider<Application> {
           description: appText('assistant.reportAction.description'),
           defaultOn: true,
         },
+        ...extraAgentActions,
       ]),
       agents.agents.setDefaults(() => ({
         instructions: runnerReportInstructions(manifest.nocobase.cli.bin),

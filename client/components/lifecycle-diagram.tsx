@@ -79,6 +79,8 @@ export interface LifecycleDiagramProps
   readonly onStateClick?: (
     state: LifecycleDescription['stateInfo'][number],
   ) => void;
+  /** The state the page has picked (by name): drawn with a ring on the process presentation; nothing else changes. */
+  readonly selectedState?: string | null;
   readonly onTransitionClick?: (
     transition: LifecycleDescription['transitions'][number],
   ) => void;
@@ -101,6 +103,7 @@ export function LifecycleDiagram({
   renderState,
   stateActions,
   configuration,
+  selectedState,
   onStateClick,
   onTransitionClick,
   ...props
@@ -429,6 +432,7 @@ export function LifecycleDiagram({
             description={nodeDescription?.(node)}
             actions={nodeActions(node)}
             linked={linked}
+            selected={Boolean(selectedState) && node.id === selectedState}
             outcome={isTerminatedHere ? terminatedOutcome : undefined}
             progress={
               isTerminatedHere || node.highlighted

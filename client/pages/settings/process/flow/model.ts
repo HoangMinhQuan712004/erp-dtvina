@@ -17,6 +17,12 @@ export interface History {
   readonly now: FlowGraph;
   readonly past: readonly FlowGraph[];
   readonly future: readonly FlowGraph[];
+  /**
+   * How many times the diagram changed since the page loaded (an edit, an undo, a redo, a discard). The AI's question
+   * carries it, so a proposal is placed on the page only when nothing changed by hand since the question
+   * (docs/design/luong-duyet-dag.md, 5b.4).
+   */
+  readonly revision: number;
 }
 
 type Action =
@@ -35,6 +41,7 @@ export function historyReducer(state: History, action: Action): History {
         now: action.graph,
         past: [...state.past, state.now].slice(-KEPT),
         future: [],
+        revision: state.revision + 1,
       };
     case 'undo': {
       const last = state.past.at(-1);
@@ -43,6 +50,7 @@ export function historyReducer(state: History, action: Action): History {
         now: last,
         past: state.past.slice(0, -1),
         future: [state.now, ...state.future].slice(0, KEPT),
+        revision: state.revision + 1,
       };
     }
     case 'redo': {
@@ -52,10 +60,16 @@ export function historyReducer(state: History, action: Action): History {
         now: next,
         past: [...state.past, state.now].slice(-KEPT),
         future: rest,
+        revision: state.revision + 1,
       };
     }
     case 'reset':
-      return { now: action.graph, past: [], future: [] };
+      return {
+        now: action.graph,
+        past: [],
+        future: [],
+        revision: state.revision + 1,
+      };
   }
 }
 
@@ -64,6 +78,7 @@ export function useHistory(initial: FlowGraph) {
     now: initial,
     past: [],
     future: [],
+    revision: 0,
   });
   const edit = useCallback(
     (graph: FlowGraph) => dispatch({ type: 'edit', graph }),
@@ -78,6 +93,7 @@ export function useHistory(initial: FlowGraph) {
   return useMemo(
     () => ({
       graph: state.now,
+      revision: state.revision,
       canUndo: state.past.length > 0,
       canRedo: state.future.length > 0,
       edit,

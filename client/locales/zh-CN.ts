@@ -1,6 +1,7 @@
 import permissionAdmin from './permission-admin/zh-CN.js';
 import permissionMatrix from './permission-matrix/zh-CN.js';
 import luongDuyet from './luong-duyet/zh-CN.js';
+import luotChay from './luot-chay/zh-CN.js';
 import orgChart from './org-chart/zh-CN.js';
 import homeSetupWords from './home-setup/zh-CN.js';
 import homeDashboardWords from './home-daily/zh-CN.js';
@@ -2450,6 +2451,7 @@ const zhCN: AppResource = {
   permissionAdmin,
   permissionMatrix,
   luongDuyet,
+  luotChay,
   orgChart,
   // System settings › Thông báo (docs/design/notification-settings.md).
   notificationSettings,
@@ -4308,12 +4310,12 @@ const zhCN: AppResource = {
     // System settings › Quy trình (client/pages/settings/process, approval.md "Giao diện: chi tiết").
     admin: {
       title: '流程',
-      description: '单据流程、审批流程、委托和运行历史。',
+      description: '单据流程、审批流程、委托和运行记录。',
       tabs: {
         definitions: '流程',
         flows: '审批流程',
         delegations: '委托',
-        runs: '运行历史',
+        runs: '运行',
       },
       definitions: {
         description: '每种单据的步骤、可调参数及其审批流程。',
@@ -4652,8 +4654,8 @@ const zhCN: AppResource = {
         more: '显示更多',
       },
       run: {
-        title: '单据运行记录',
-        titleOf: '{{type}} 运行记录',
+        title: '单据运行',
+        titleOf: '{{type}} 运行',
         stuck: '失败的后续动作',
         attempts: '已尝试 {{attempts}}/{{max}} 次',
         retry: '重新运行',
@@ -6346,6 +6348,12 @@ const zhCN: AppResource = {
       title: '读取会计报表',
       description:
         '代理以提问者的权限读取会计报表(总账、试算平衡表、账龄、财务报表),不能修改任何数据。',
+    },
+    flowAction: {
+      group: '审批流程',
+      title: '读取并建议审批流程',
+      description:
+        '代理以提问者的权限读取审批流程、计算单据的审批路径,并在页面上建议新的流程图。不能保存流程。',
     },
   },
   // The words of the submission queue's notice types (System settings › Thông báo).

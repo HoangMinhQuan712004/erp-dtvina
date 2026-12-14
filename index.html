@@ -312,8 +312,32 @@
           link.rel = 'preload';
           link.as = 'fetch';
           link.crossOrigin = 'use-credentials';
-          link.href = base.replace(/\/+$/, '') + '/auth/get-session';
+          var api = base.replace(/\/+$/, '');
+          link.href = api + '/auth/get-session';
           document.head.appendChild(link);
+          /* Application change (perf-load, 2026-12-14): the requests every signed-in page makes once the session is
+             known (permissions, accounting framework, assistant and inbox badges) waited one round trip each for the
+             render that asks for them. A device that has signed in before (the sign-in page remembers the login name)
+             asks for them now, in parallel with the bundle, as fetch preloads like the session above. None of them
+             needs the user id, so the address is final; a visitor who is not signed in gets 401s that nothing reads. */
+          if (
+            localStorage.getItem('erp2.login.identifier') &&
+            !/\/login\/?$/.test(location.pathname)
+          ) {
+            [
+              '/authorization/permissions',
+              '/accounting/financial/framework',
+              '/agents/conversationAttention',
+              '/notificationInApp/messages/unreadCount',
+            ].forEach(function (path) {
+              var early = document.createElement('link');
+              early.rel = 'preload';
+              early.as = 'fetch';
+              early.crossOrigin = 'use-credentials';
+              early.href = api + path;
+              document.head.appendChild(early);
+            });
+          }
         } catch (error) {
           /* the client asks for the session itself */
         }

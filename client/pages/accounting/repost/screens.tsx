@@ -10,7 +10,7 @@ import {
   REPOST_PAYMENT,
   type RepostKind,
 } from './config.js';
-import { RepostFields } from './fields.js';
+import { RepostFields } from './lazy-fields.js';
 import { filledRows } from './model.js';
 
 function fieldsOf(kind: RepostKind): ComponentType<ScreenFieldsProps> {

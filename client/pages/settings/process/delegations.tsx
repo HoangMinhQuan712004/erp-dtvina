@@ -1,10 +1,12 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { Plus } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
-import { useSearchParams } from 'react-router';
+import { useEffect, useState, type ReactElement } from 'react';
+import { Outlet, useNavigate, useSearchParams } from 'react-router';
 
+import { Button } from '#components/ui/button';
 import { Label } from '#components/ui/label';
 import { Switch } from '#components/ui/switch';
+import { useListData } from '#hooks/use-list-data';
 
 import {
   DelegationDialog,
@@ -13,7 +15,17 @@ import {
 import type { OrgPerson } from '../organization/model.js';
 import { UserPicker } from '../organization/user-picker.js';
 import { SettingsModulePage } from '../settings-module-page.js';
-import { useProcessTypes } from './data.js';
+import { useProcessCan, useProcessTypes } from './data.js';
+import { HintBar } from './hint-bar.js';
+import { APPROVER_REPLACED } from './runs-model.js';
+
+/** A locked account that is still counted on (`GET /approvals/admin/lockedApprovers`). */
+interface LockedApprover {
+  readonly userId: string;
+  readonly name: string;
+  readonly tasks: number;
+  readonly steps: readonly { readonly type: string; readonly title: string }[];
+}
 
 /**
  * Tab Uỷ quyền (approval.md, "Uỷ quyền duyệt"): every delegation, who hands their approvals to whom, when, for which
@@ -27,6 +39,23 @@ export default function ProcessDelegationsPage(): ReactElement {
   const [creating, setCreating] = useState(false);
   const [revision, setRevision] = useState(0);
   const [person, setPerson] = useState<OrgPerson[]>([]);
+  const navigate = useNavigate();
+  const canReplace = useProcessCan('approvalFlows');
+  const locked = useListData<{ data: readonly LockedApprover[] }>(
+    'approvals/admin/lockedApprovers',
+    { keepPreviousData: true },
+  );
+  // The page's one suggestion (design 5.8): the locked account that still holds the most.
+  const lockedFirst = locked.data?.data[0];
+  const { reload: reloadLocked } = locked;
+  useEffect(() => {
+    const again = () => {
+      reloadLocked();
+      setRevision((value) => value + 1);
+    };
+    window.addEventListener(APPROVER_REPLACED, again);
+    return () => window.removeEventListener(APPROVER_REPLACED, again);
+  }, [reloadLocked]);
   const includeEnded = params.get('includeEnded') === 'true';
   const titles = new Map(
     (types.data?.data ?? []).map((item) => [
@@ -40,6 +69,16 @@ export default function ProcessDelegationsPage(): ReactElement {
   });
   return (
     <SettingsModulePage
+      actions={
+        canReplace ? (
+          <Button
+            variant='outline'
+            onClick={() => void navigate({ pathname: 'replace' })}
+          >
+            {t('luotChay.replace.open')}
+          </Button>
+        ) : undefined
+      }
       primaryAction={{
         label: t('approval.delegation.newFor'),
         icon: Plus,
@@ -76,6 +115,32 @@ export default function ProcessDelegationsPage(): ReactElement {
       }
     >
       <div className='grid gap-4'>
+        {lockedFirst ? (
+          <HintBar
+            label={t('luotChay.locked.label')}
+            action={
+              canReplace ? (
+                <Button
+                  variant='outline'
+                  onClick={() =>
+                    void navigate({
+                      pathname: 'replace',
+                      search: `?from=${encodeURIComponent(lockedFirst.userId)}`,
+                    })
+                  }
+                >
+                  {t('luotChay.locked.action')}
+                </Button>
+              ) : undefined
+            }
+          >
+            <strong className='font-semibold'>{lockedFirst.name}</strong>{' '}
+            {t('luotChay.locked.sentence', {
+              steps: lockedFirst.steps.length,
+              tasks: lockedFirst.tasks,
+            })}
+          </HintBar>
+        ) : null}
         <DelegationList
           key={`${revision}:${query.toString()}`}
           path={`approvals/admin/delegations${query.size ? `?${query.toString()}` : ''}`}
@@ -99,6 +164,7 @@ export default function ProcessDelegationsPage(): ReactElement {
         }))}
         onSaved={() => setRevision((value) => value + 1)}
       />
+      <Outlet />
     </SettingsModulePage>
   );
 }

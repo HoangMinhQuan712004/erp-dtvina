@@ -244,13 +244,34 @@ async function waitHealthy() {
 async function main() {
   const api = createApi(base);
   await api.signIn();
-  const screens = (
-    await buildScreens(api, {
-      cacheFile: path.join(outDir, 'screens.json'),
-      fresh: flag('fresh') || flag('rebuild-screens'),
-      base,
-    })
-  ).filter((s) => !onlyScreens || onlyScreens.includes(s.id));
+  // `--paths id=/route,id=/route` audits exactly these screens: the list of every screen is not built (it reads staging and
+  // is the heavy part). `--fixture runs` answers the run endpoints from `fixtures/runs.mjs` where the database has no such rows.
+  const screens = opt('paths')
+    ? opt('paths')
+        .split(',')
+        .map((entry) => {
+          const [id, ...rest] = entry.split('=');
+          const route = rest.join('=');
+          return {
+            id,
+            title: route,
+            group: 'doc',
+            kind: 'other',
+            path: route,
+            full: true,
+            dark: true,
+          };
+        })
+    : (
+        await buildScreens(api, {
+          cacheFile: path.join(outDir, 'screens.json'),
+          fresh: flag('fresh') || flag('rebuild-screens'),
+          base,
+        })
+      ).filter((s) => !onlyScreens || onlyScreens.includes(s.id));
+  const fixture = opt('fixture')
+    ? await import(`./fixtures/${opt('fixture')}.mjs`)
+    : null;
   // `--path /sales/sales-invoices/<id> --mode edit --id name`: one screen by address (the trial on a known record).
   if (opt('path')) {
     screens.length = 0;
@@ -368,7 +389,12 @@ async function main() {
             continue;
           }
           // A screen that does not share the common frame runs at every width; the shared frames only at the two that matter.
-          if (pass.mainTabOnly && !screen.dark && process.env.AUDIT_ALL_DARK !== '1') continue;
+          if (
+            pass.mainTabOnly &&
+            !screen.dark &&
+            process.env.AUDIT_ALL_DARK !== '1'
+          )
+            continue;
           const widths = screen.full
             ? passWidths
             : passWidths.filter((w) => pass.wide.includes(w));
@@ -407,6 +433,7 @@ async function main() {
               const t0 = Date.now();
               const page = await (await contextFor(screen)).newPage();
               page.on('dialog', (d) => d.accept().catch(() => undefined));
+              if (fixture) await fixture.installRunsMocks(page);
               const consoleErrors = [];
               const badResponses = [];
               page.on(

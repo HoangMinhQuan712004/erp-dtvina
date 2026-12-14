@@ -143,15 +143,31 @@ export const rebrandZhCN = {
  */
 export function rebrand<T>(resource: T): T {
   if (typeof resource === 'string') {
-    return resource.replaceAll('NocoBase', 'Superbase') as T;
+    // Most strings never held the old name; skipping the copy keeps the walk cheap.
+    return (
+      resource.includes('NocoBase')
+        ? resource.replaceAll('NocoBase', 'Superbase')
+        : resource
+    ) as T;
   }
   if (Array.isArray(resource)) {
     return resource.map((item: unknown) => rebrand(item)) as T;
   }
   if (resource && typeof resource === 'object') {
-    return Object.fromEntries(
-      Object.entries(resource).map(([key, value]) => [key, rebrand(value)]),
-    ) as T;
+    // Application change (perf-load, 2026-12-14): the dictionary has tens of thousands of strings and only a few hold
+    // the old name; a plain loop that rewrites only the changed branches replaces `entries/fromEntries`, which built
+    // two arrays per node (about 40 ms at start-up). The result is the same object when nothing changed.
+    const source = resource as Record<string, unknown>;
+    let copy: Record<string, unknown> | undefined;
+    for (const key in source) {
+      const value = source[key];
+      const next = rebrand(value);
+      if (next !== value) {
+        copy ??= { ...source };
+        copy[key] = next;
+      }
+    }
+    return (copy ?? resource) as T;
   }
   return resource;
 }

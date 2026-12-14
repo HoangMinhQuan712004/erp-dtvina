@@ -1014,25 +1014,54 @@ function TodayLine({
   readonly node: StepNode;
   readonly holders: RoleHolders | undefined;
 }): ReactElement | null {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const lines: string[] = [];
+  const standIns: string[] = [];
   for (const source of node.who) {
-    if (source.kind !== 'role' || !source.role) continue;
-    const held = holders?.[source.role];
-    if (!held?.people.length) continue;
-    const more = held.total - held.people.length;
-    lines.push(
-      held.people.map((person) => person.name).join(', ') +
-        (more > 0 ? ` ${t('luongDuyet.today.more', { n: more })}` : ''),
-    );
+    const key =
+      source.kind === 'role'
+        ? source.role
+        : source.kind === 'user'
+          ? source.userIds.map((id) => `user:${id}`)
+          : undefined;
+    for (const one of key === undefined ? [] : [key].flat()) {
+      if (!one) continue;
+      const held = holders?.[one];
+      if (!held?.people.length) continue;
+      if (source.kind === 'role') {
+        const more = held.total - held.people.length;
+        lines.push(
+          held.people.map((person) => person.name).join(', ') +
+            (more > 0 ? ` ${t('luongDuyet.today.more', { n: more })}` : ''),
+        );
+      }
+      // "Đang uỷ quyền cho Ngô Thị Mai đến 14/12": from the delegations in force, for the people shown.
+      for (const person of held.people)
+        if (person.delegate)
+          standIns.push(
+            t('luongDuyet.today.delegate', {
+              to: person.delegate.name,
+              until: new Date(person.delegate.until).toLocaleDateString(
+                i18n.language,
+                { day: '2-digit', month: '2-digit' },
+              ),
+            }),
+          );
+    }
   }
-  if (!lines.length) return null;
+  if (!lines.length && !standIns.length) return null;
   return (
     <p className='text-13 text-muted-foreground' data-flow-today=''>
-      {t('luongDuyet.today.label')}{' '}
-      <strong className='font-semibold text-foreground'>
-        {lines.join('; ')}
-      </strong>
+      {lines.length ? (
+        <>
+          {t('luongDuyet.today.label')}{' '}
+          <strong className='font-semibold text-foreground'>
+            {lines.join('; ')}
+            {standIns.length ? '.' : ''}
+          </strong>{' '}
+        </>
+      ) : null}
+      {standIns.join(' ')}
     </p>
   );
 }

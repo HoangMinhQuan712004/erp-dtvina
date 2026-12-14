@@ -12,7 +12,7 @@ const allowed = (action: string) =>
 
 /**
  * System settings → Quy trình (process.md, "Giao diện"; approval.md, "Giao diện: chi tiết"): one module for everything
- * about document processes, three tabs (Theo loại chứng từ, Uỷ quyền, Lịch sử chạy; the flows sit in a type's page), drawn as the common tab strip
+ * about document processes, three tabs (Theo loại chứng từ, Uỷ quyền, Lượt chạy; the flows sit in a type's page), drawn as the common tab strip
  * (`#lib/page-tabs`, "process"). Each tab is authorized by the action of `settings:process` it needs, so a
  * person allowed only to set delegations on others' behalf sees only that tab. A type's page and a flow's editor are
  * child pages over their tab, so the tab keeps its type and scroll; a step, a case, the parameters and a delegation are
@@ -77,6 +77,19 @@ const processRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
             },
             componentLoader: () => import('./parameters-dialog.js'),
           },
+          {
+            // "Chi tiết thao tác" of a line of the Nhật ký tab that is not a version (Cần duyệt, parameters): the shared
+            // audit drawer, for a viewer who may read the audit trail (docs/design/luong-duyet-dag.md, 5.10).
+            name: 'processLogEvent',
+            path: 'log/:eventId',
+            auth: 'required',
+            authz: {
+              resource: { type: 'settings', id: 'audit.events' },
+              action: 'read',
+            },
+            presentation: { kind: 'drawer', title: 'audit.detail.title' },
+            componentLoader: () => import('../audit/event-detail.js'),
+          },
         ],
       },
       {
@@ -90,6 +103,19 @@ const processRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         },
         breadcrumb: { title: 'process.admin.tabs.delegations' },
         componentLoader: () => import('./delegations.js'),
+        children: [
+          {
+            // "Thay hẳn một người" (docs/design/luong-duyet-dag.md, 5.8; mock-v2 25): needs `approvalFlows` as well.
+            name: 'processReplaceApprover',
+            path: 'replace',
+            authz: allowed('approvalFlows'),
+            presentation: {
+              kind: 'drawer',
+              title: 'luotChay.replace.title',
+            },
+            componentLoader: () => import('./replace-approver.js'),
+          },
+        ],
       },
       {
         name: 'processRuns',
@@ -102,7 +128,8 @@ const processRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
         children: [
           {
             name: 'processRun',
-            path: ':type/:recordId',
+            // One run of the approval (design 8: `GET /process/runs/:id`), by the run's id.
+            path: ':id',
             presentation: { kind: 'drawer', title: 'process.admin.run.title' },
             componentLoader: () => import('./run-detail.js'),
           },

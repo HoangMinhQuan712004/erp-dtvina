@@ -62,6 +62,8 @@ export interface SubmittedItem {
   readonly number: string | null;
   readonly round: number;
   readonly level: { readonly index: number; readonly title: string } | null;
+  /** Every step waiting now (several under a Song song), for "Đang chờ A và B". Absent in older answers. */
+  readonly active?: readonly { readonly index: number; readonly title: string }[];
   readonly flowTitle: string | null;
   readonly submittedAt: string;
   readonly endedAt: string | null;
@@ -154,6 +156,10 @@ export interface ProgressLevel {
   readonly title: string;
   readonly status: LevelStatus;
   readonly skipReason: 'condition' | 'empty' | null;
+  /** The step of the diagram this level runs; null for a run of the first shape. */
+  readonly node?: string | null;
+  /** The levels right before this one (a Song song's branches share the same). Absent: a line, the one before. */
+  readonly after?: readonly number[];
   readonly pass: number;
   readonly groups: readonly ProgressGroup[];
   readonly tasks: readonly ProgressTask[];
@@ -170,7 +176,71 @@ export interface ProgressRound {
   readonly submittedAt: string;
   readonly endedAt: string | null;
   readonly currentLevel: number | null;
+  /** Every step waiting now: more than one while a Song song is open. Absent in older answers. */
+  readonly active?: readonly number[];
   readonly levels: readonly ProgressLevel[];
+}
+
+/** One row of the progress block: a step, or the branches of a Song song side by side (docs/design/luong-duyet-dag.md, 7). */
+export type ProgressRow =
+  | { readonly kind: 'single'; readonly level: ProgressLevel }
+  | { readonly kind: 'parallel'; readonly lanes: readonly (readonly ProgressLevel[])[] };
+
+/**
+ * The levels of a round as rows. Levels that start from the same earlier levels are the branches of a Song song; each
+ * branch goes on with the one step that follows it alone, so a branch of two steps stays one column. A run of the first
+ * shape has no `after` and reads as a line.
+ */
+export function progressRows(
+  levels: readonly ProgressLevel[],
+): readonly ProgressRow[] {
+  const afterOf = (level: ProgressLevel): readonly number[] =>
+    level.after ?? (level.index === 0 ? [] : [level.index - 1]);
+  const keyOf = (level: ProgressLevel) => afterOf(level).join(',');
+  const byKey = new Map<string, ProgressLevel[]>();
+  for (const level of levels)
+    byKey.set(keyOf(level), [...(byKey.get(keyOf(level)) ?? []), level]);
+  const used = new Set<number>();
+  const rows: ProgressRow[] = [];
+  for (const level of levels) {
+    if (used.has(level.index)) continue;
+    const siblings = byKey.get(keyOf(level)) ?? [];
+    if (siblings.length < 2) {
+      used.add(level.index);
+      rows.push({ kind: 'single', level });
+      continue;
+    }
+    const lanes = siblings.map((first) => {
+      const lane = [first];
+      used.add(first.index);
+      for (;;) {
+        const last = lane[lane.length - 1];
+        const next = levels.filter((item) => {
+          const after = afterOf(item);
+          return after.length === 1 && after[0] === last.index;
+        });
+        if (next.length !== 1 || (byKey.get(keyOf(next[0]))?.length ?? 0) > 1)
+          break;
+        lane.push(next[0]);
+        used.add(next[0].index);
+      }
+      return lane;
+    });
+    rows.push({ kind: 'parallel', lanes });
+  }
+  return rows;
+}
+
+/**
+ * The steps waiting now, for "Đang chờ A và B" (7): the title of each, up to two by name, then "N bước song song".
+ */
+export function waitingTitles(
+  active: readonly { readonly title: string }[],
+  t: (key: string, options?: Record<string, unknown>) => string,
+): string {
+  if (active.length <= 2)
+    return active.map((step) => step.title).join(t('luotChay.and'));
+  return t('luotChay.parallelCount', { count: active.length });
 }
 
 export type BadgeTone = 'neutral' | 'info' | 'warning' | 'success' | 'danger';

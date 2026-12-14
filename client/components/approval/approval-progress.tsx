@@ -1,6 +1,12 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { AlertCircle, GitBranch, RotateCcw } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactElement,
+} from 'react';
 
 import { EmptyState } from '#components/empty-state';
 import { PersonAvatar } from '#components/person-avatar';
@@ -17,6 +23,7 @@ import {
   levelTone,
   personName,
   progressPath,
+  progressRows,
   runDocumentStatus,
   runStatusKey,
   taskStatusKey,
@@ -96,6 +103,10 @@ export function ApprovalProgress({
   );
 }
 
+/** Whether a step of the round is waiting now (several are while a Song song is open). */
+const isCurrent = (round: ProgressRound, index: number): boolean =>
+  round.active ? round.active.includes(index) : round.currentLevel === index;
+
 /** The rounds of a document, newest first, one shown at a time. */
 export function ApprovalRounds({
   rounds,
@@ -131,13 +142,43 @@ export function ApprovalRounds({
         onRound={(id) => setChosen(id)}
       />
       <ol className='grid gap-2'>
-        {round.levels.map((level) => (
-          <LevelCard
-            key={level.index}
-            level={level}
-            current={round.currentLevel === level.index}
-          />
-        ))}
+        {progressRows(round.levels).map((row) =>
+          row.kind === 'single' ? (
+            <LevelCard
+              key={row.level.index}
+              level={row.level}
+              current={isCurrent(round, row.level.index)}
+            />
+          ) : (
+            <li
+              key={`parallel-${row.lanes[0][0].index}`}
+              data-parallel=''
+              className='grid gap-2'
+            >
+              <p className='text-xs font-medium text-muted-foreground'>
+                {t('luotChay.parallel')}
+              </p>
+              <ol
+                className='grid items-start gap-2 ps-3 sm:ps-0 sm:[grid-template-columns:repeat(var(--lanes),minmax(0,1fr))]'
+                style={{ '--lanes': row.lanes.length } as CSSProperties}
+              >
+                {row.lanes.map((lane) => (
+                  <li key={lane[0].index} className='min-w-0'>
+                    <ol className='grid gap-2'>
+                      {lane.map((level) => (
+                        <LevelCard
+                          key={level.index}
+                          level={level}
+                          current={isCurrent(round, level.index)}
+                        />
+                      ))}
+                    </ol>
+                  </li>
+                ))}
+              </ol>
+            </li>
+          ),
+        )}
       </ol>
       {round.levels.length === 0 ? (
         <p className='text-sm text-muted-foreground'>

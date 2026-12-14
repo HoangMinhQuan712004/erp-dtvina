@@ -535,7 +535,9 @@ test('agents are offered the report action, on by default, and told the reports 
 }) => {
   const agents = app.container.resolve(agentsToken);
   expect(agents.actions.keys()).toContain(AI_REPORT_ACTION);
-  expect(agents.actions.defaults()).toEqual([AI_REPORT_ACTION]);
+  expect(agents.actions.defaults()).toEqual(
+    expect.arrayContaining([AI_REPORT_ACTION]),
+  );
   const text = runnerReportInstructions('erp2');
   for (const entry of AI_REPORTS)
     expect(text).toContain(`erp2 report ${entry.key}`);

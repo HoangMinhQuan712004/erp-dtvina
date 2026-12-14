@@ -8,6 +8,7 @@ import { resolveAppRuntime } from '@nocobase/app-client/runtime';
 import { createRoot } from 'react-dom/client';
 
 import { startBrand } from './lib/brand-theme';
+import { shareDictionaries } from './lib/shared-dictionaries';
 import { revealScrollbarsWhileScrolling } from './lib/scrollbar';
 import { installDomMarkers } from './lib/dom-markers';
 import { focusPanelsOpenedByTouch } from './lib/touch-dialog-focus';
@@ -28,6 +29,8 @@ revealScrollbarsWhileScrolling();
 // A dialog or sheet opened by a finger focuses its panel, not its first control (client/lib/touch-dialog-focus.ts).
 focusPanelsOpenedByTouch();
 installDomMarkers();
+// The dictionaries go into i18next without a copy, and the language list is built once (client/lib/shared-dictionaries.ts).
+shareDictionaries();
 // The customer's accent colour and logo, before the first render (client/lib/brand-theme.ts).
 startBrand();
 

@@ -367,7 +367,115 @@ Tính ở trình duyệt bằng `routeOf` cộng luật 6.3, không gọi thêm 
 | 28-re-buoc-ket-thuc                     | Bản 2.1: rê lên Giám đốc tài chính (Từ chối → Kết thúc): đường tới "Bị từ chối"                                                     |
 | 29-thu-gia-su-tu-choi                   | Bản 2.1: thử HDM-2026-00418, giả sử Trưởng phòng Mua hàng từ chối: đường đỏ về người lập                                            |
 
-Bản vẽ trống của Lượt chạy, Uỷ quyền và ngăn Uỷ quyền mới không đổi so với bản 1 (`mock/15`, `21`, `22`). Tab Trạng thái và Nhật ký của trang luồng chưa vẽ (đợt 4).
+Bản vẽ trống của Lượt chạy, Uỷ quyền và ngăn Uỷ quyền mới không đổi so với bản 1 (`mock/15`, `21`, `22`). Tab Trạng thái và Nhật ký của trang luồng: mục 5.10, bản vẽ `mock-v4/`.
+
+### 5.10 Tab Trạng thái và Nhật ký (đợt 4, 14/12)
+
+Bản vẽ ở `storage/ui-workflow/vong-3/luong-duyet-ux/mock-v4/` (`node build.mjs`, `node shots.mjs`), ảnh `png/<tên>-{1440,1024,768,390}.png`. `build.mjs` dùng lại `lib.mjs` của `mock-v2`; `graph.mjs` chép từ `mock-v2` và thêm dấu so hai bản.
+
+#### Việc người dùng làm ở hai tab
+
+| #   | Việc                                                              | Cú bấm | Đường đi                                                                                      |
+| --- | ----------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------- |
+| 21  | Biết chứng từ loại này đi qua những trạng thái nào, cái gì đẩy nó | 1      | Tab Trạng thái (1): sơ đồ bên trái, cột "Theo trạng thái" ghi "Đi tiếp:" của từng trạng thái. |
+| 22  | Đổi một tham số (cho nhận vượt 5% thành 10%)                      | 3      | Tab Trạng thái (1), gõ vào ô của tham số (2), "Lưu tham số" (3). Không có nút "Sửa".          |
+| 23  | Biết tới Đã duyệt thì máy tự làm gì                               | 1      | Tab Trạng thái (1): dòng "Tự làm: Ghi bút toán kết chuyển" dưới Đã duyệt.                     |
+| 12  | Xem ai đổi luồng, đọc bản cũ (giữ từ bảng việc)                   | 2      | Tab Nhật ký (1): mỗi bản có tóm tắt bằng lời ngay trên dòng; bấm một bản (2) xem trên sơ đồ.  |
+| 24  | So bản đang dùng với bản trước                                    | 2      | Tab Nhật ký (1), "So với Bản 6" (2). So với bản khác: thêm chọn bản (3, 4).                   |
+| 25  | Biết ai tắt Cần duyệt, ai đổi tham số, lúc nào                    | 1–2    | Tab Nhật ký (1), dòng nằm cùng dòng thời gian với các bản; lọc Loại nếu dài (2).              |
+
+#### Tab Trạng thái
+
+**Dữ liệu là của loại chứng từ, không phải của luồng.** Trạng thái, bước đi giữa chúng và việc tự làm (`process.followUps`) khai báo trong mã của loại (`.agents/rules/process.md`); người dùng chỉ sửa được **tham số** (`process.parameters`: `percent`, `number`, `integer`, `days`, `boolean`, có `min`, `max`, gắn vào trạng thái hay bước bằng `bindings`). Tab không thêm khả năng nào mô hình chưa có (mục Cần điều phối quyết, Đ4-1).
+
+**Bố cục 1440** (`mock-v4/30`): dưới tab là hai cột, không khung lồng.
+
+- **Trái: sơ đồ trạng thái.** `LifecycleDiagram` như hôm nay (mục 11), chiều dọc, nền `--table-head`, thu phóng ở góc dưới trái. Trạng thái có tham số mang nút cấu hình sẵn của `LifecycleDiagram` (`configuration`), hiện số tham số ("2"). Khi tắt Cần duyệt, Chờ duyệt và Bị trả lại mờ, có cạnh "Xác nhận" từ Nháp thẳng tới Đã duyệt (`33`). Phần này chỉ đổi dữ liệu đưa vào (`stateKind`, `dim`), không đổi thành phần.
+- **Phải: cột "Theo trạng thái"**, 480px (400px dưới 1280), viền trái mảnh, cuộn riêng. Đầu cột một dòng: "Tham số đang dùng lưu 05/12/2026 bởi Phạm Quốc Bảo. Lưu mới chỉ áp cho chứng từ tạo sau đó." Sau đó **mỗi trạng thái một khối** theo thứ tự trên sơ đồ, các khối nối nhau bằng đường kẻ (không thẻ, không gập):
+  - Hàng đầu: chip trạng thái màu tươi có chấm (màu của `DocumentStatus`), bên phải tối đa một thứ: "Ai duyệt: xem Luồng duyệt" (Chờ duyệt, mở tab Luồng duyệt) hoặc "2 phần việc" (Đang thực hiện).
+  - "Đi tiếp:" một dòng 12 mờ, tên bước đậm: "Duyệt, Trả lại về người lập, Từ chối thành Đã huỷ". Bước tự động ghi "(tự động)" và vì sao ("khi có Phiếu nhập kho hoặc Hoá đơn mua hàng đầu tiên"). Đây là bản chữ của sơ đồ, nên trên điện thoại nó thay sơ đồ.
+  - Phần việc (khi loại có `execution.parts`): "Nhận hàng bằng Phiếu nhập kho, Lập hoá đơn bằng Hoá đơn mua hàng. Đủ cả hai thì Hoàn tất tự động."
+  - **Tham số**: tên (13/500), mô tả một dòng (12 mờ, lấy từ `description` của khai báo), ô bên phải 112px canh phải số, đơn vị trong ô ("%", "ngày"); `boolean` là công tắc. Ô gõ thẳng, không nút "Sửa". Tham số gắn vào bước (`{ transition }`) nằm ở khối của trạng thái mà bước đó đi ra.
+  - **Việc tự làm** (`followUps`, chỉ đọc): biểu tượng `Zap`, "Tự làm: **Ghi bút toán kết chuyển**", dòng hai "Chạy nền ngay sau khi duyệt. Lỗi thì tự thử lại 5 lần, rồi hiện ở Lượt chạy, lọc Lỗi việc làm tiếp." (`32`, dữ liệu thật của Phiếu kết chuyển cuối kỳ). Không số lỗi, không số lượt (luật bản 2).
+  - Hai trạng thái cuối không có gì thêm gộp một khối "Đã đóng, Đã huỷ: Kết thúc, không đi tiếp."
+- **Chọn hai chiều**: bấm một trạng thái trên sơ đồ (hoặc nút cấu hình của nó) thì khối của nó tô nền `--accent` và cuộn vào giữa cột, tiêu điểm vào ô tham số đầu; bấm khối thì nút trên sơ đồ có viền màu chính. Không mở ngăn kéo.
+- **Đang sửa** (`31`): ô đã sửa viền `--primary` và dòng "Trước: 5%" dưới ô; trạng thái có ô đã sửa viền màu chính trên sơ đồ. Ô sai (ngoài `min`/`max`, không nguyên với `integer`/`days`) viền đỏ và câu "Số ngày nguyên, từ 0 đến 90." ngay dưới, kiểm khi gõ. **Thanh lưu** ở chân cột, như tab Luồng duyệt: "Đã sửa 3 tham số." cùng "Bỏ thay đổi", "Lưu tham số"; còn ô sai thì "Còn 1 ô sai." đỏ và Lưu mờ. Ctrl/Cmd+S lưu. Rời tab hay rời trang khi chưa lưu: hỏi như tab Luồng duyệt (chung một bộ chặn rời trang). Bản sửa của tab Trạng thái và tab Luồng duyệt độc lập: mỗi tab một thanh lưu, lưu cái này không đụng cái kia.
+- **Người khác vừa lưu** (`37`): `PUT` trả 409 thì tải lại tham số đang dùng, đặt lại phần người này đã sửa lên trên, thanh lưu nói "Đỗ Thu Hà vừa lưu tham số lúc 10:12. Đã nạp bản của họ; phần bạn sửa (Cho nhận vượt 10%) vẫn giữ. Xem lại rồi lưu." Một ô cả hai cùng sửa: giữ giá trị của người đang sửa và ghi "Đỗ Thu Hà vừa đặt 8%" dưới ô.
+- **Chỉ xem** (`34`): người không có `settings:process` `parameters` thấy giá trị là chữ đậm (luật 32 của `record-layout.md`: không ô xám), không thanh lưu, đầu cột ghi "Bạn xem được, không sửa được. Sửa tham số cần quyền Tham số của Quy trình duyệt."
+- **Trống** (`33`, loại không tham số, không việc tự làm): cột vẫn liệt kê trạng thái và "Đi tiếp:", trên cùng một dòng có biểu tượng `Info`: "Phiếu nhập kho không có tham số hay việc tự làm. Các trạng thái dưới đây để tra; muốn đổi ai duyệt thì sang Luồng duyệt." Không nút giả.
+- **Đang tải** (`35`): khung xương sơ đồ (sáu hộp) và sáu khối cột; giữ đúng chỗ để không nhảy. **Lỗi** (`36`): một khối lỗi giữa vùng tab, câu có mã lỗi và "Thử lại"; đầu trang và các tab khác vẫn dùng được.
+- **Không số vận hành**: tab không hiện `statusCounts`, `stats` mà `GET /process/types/:type` đang trả (số chứng từ ở mỗi trạng thái là việc của Lượt chạy và danh sách chứng từ).
+
+**768** (`31-768`): sơ đồ ở trên cao 440px (kéo, thu phóng), cột ở dưới cả bề ngang, trang cuộn một lượt, thanh lưu dính đáy màn. **390**: không sơ đồ; cột "Theo trạng thái" là màn chính (danh sách thay sơ đồ, "Đi tiếp:" nói thay các cạnh), ô 44px, thanh lưu dính đáy, hai nút chia đôi bề ngang. **1024**: như 1440, cột 400px.
+
+#### Tab Nhật ký
+
+Theo luật Nhật ký (`components.md`, "A record's change log is its own Nhật ký tab"): một tab riêng, toàn bộ lịch sử của loại này, lọc thời gian, loại thay đổi, người làm (`FoldingFilterBar`), tải theo con trỏ khi cuộn tới, không lặp tên loại.
+
+**Bố cục 1440** (`40`): hai cột.
+
+- **Trái, 400px (340px dưới 1280): dòng thời gian.** Thanh lọc trên cùng: ô thời gian ("90 ngày") và nút "Lọc" (gấp sẵn vì cột hẹp hơn 50rem, đúng `FoldingFilterBar`; số bộ lọc đang bật trên nút). Dòng nhóm theo ngày ("Hôm nay", "13/12/2026", dính đầu khi cuộn). Mỗi dòng: ô biểu tượng loại thay đổi, tên đậm và giờ bên phải, tối đa **ba** câu thay đổi, rồi ảnh và tên người làm (12 mờ). Ba loại dòng:
+  - **Bản N** (lưu luồng): "Bản 7" và chip "Đang dùng" (xanh lá) ở bản đang dùng. Câu thay đổi so với bản liền trước, mỗi câu có dấu `+` xanh lá, `−` đỏ, bút chì hổ phách: "Thêm Song song sau Kế toán trưởng ở nhánh Từ 20 triệu: Giám đốc tài chính và Trưởng phòng Mua hàng", "Xoá bước Giám đốc ở nhánh Từ 20 triệu", "Kế toán trưởng (Từ 20 triệu): Từ chối → Bước ngay trước, trước là Người lập". Quá ba câu thì dòng thứ tư mờ "và 2 thay đổi khác" (chữ, không gập; đủ câu ở khung phải). Bản chuyển tự động (mục 4b) ghi "Chuyển sang sơ đồ từ luồng theo cấp, không đổi ai duyệt", người làm "Hệ thống". Bản lưu theo cách cũ (schema 1) ghi "Lưu theo cách cũ (theo cấp)".
+  - **Bật/Tắt Cần duyệt**: tên là việc; dòng Tắt có một câu hậu quả "Gửi duyệt thành Xác nhận; chứng từ đang chờ vẫn đi tiếp theo luồng".
+  - **Đổi tham số**: mỗi tham số một câu "Cho nhận vượt số lượng đặt: 5% → 10%" (`43`).
+- **Phải: khung xem bản** (bản được chọn; mở trang thì bản đang dùng chọn sẵn). Đầu khung một hàng: "Bản 7", chip, dòng phụ "Lưu 14/12/2026 09:40 bởi Phạm Quốc Bảo, 8 bước"; bên phải nút nhóm "Xem bản này | So với Bản 6" và, ở bản đang dùng, "Sửa ở Luồng duyệt" (sang tab Luồng duyệt). Dưới là **sơ đồ chỉ đọc** vẽ bằng đúng khung sơ đồ của tab Luồng duyệt (`canvas.tsx`, chế độ `readonly`: không "+", không menu từ chối, bấm thẻ không mở bảng cấu hình mà chỉ chọn; rê thẻ vẫn hiện đường từ chối).
+- **Bản cũ** (`41`): chip "Chỉ đọc" xám; dòng phụ nói nó đã chạy khi nào: "Dùng từ 02/12 đến 13/12/2026, lưu bởi Phạm Quốc Bảo. Chứng từ gửi trong khoảng đó đi theo bản này." Nút nhóm thành "Xem bản này | So với bản đang dùng".
+- **So hai bản** (`42`): bấm "So với …" thì đầu khung thành "Bản 7 so với [Bản 6 ▾]" (chọn được mọi bản schema 2). Một dải dưới đầu khung: chú giải "Thêm 3, Xoá 1, Sửa 1" (ô màu) và các câu thay đổi đầy đủ, mỗi câu bấm được để cuộn sơ đồ tới chỗ đó. Sơ đồ vẽ **bản hợp** của hai bản: nút thêm viền xanh lá 2px, nút xoá nằm đúng chỗ cũ viền đứt đỏ, tên gạch ngang, nút sửa viền hổ phách và dòng đã đổi tô hổ phách (dòng hai hay dòng "Từ chối →"); nhãn nhánh thêm hay đổi tô cùng màu. Ba màu này là màu trạng thái, không phải màu nhấn; `--primary` chỉ còn ở chỗ chọn. Bản schema 1 không so được: mục chọn bản mờ, gợi ý "Bản lưu theo cách cũ, chỉ xem được".
+- **Bản schema 1** (bản 1–3 của các loại có từ trước): khung phải là danh sách cấp đánh số (cấp, ai duyệt, điều kiện bỏ qua), không vẽ sơ đồ; luồng "trường hợp" cũ đã lưu trữ hiện như các bản của một luồng riêng tên cũ của nó.
+- **Dòng không phải bản** (Cần duyệt, tham số): theo luật Nhật ký, bấm mở ngăn chung "Chi tiết thao tác" (`event-detail.tsx`, route con `log/:eventId`, cần `settings:audit.events` `read`; không có thì dòng là chữ, không đường dẫn). `43` vẽ ngăn này với bảng Tham số, Trạng thái, Trước, Sau và câu "Chứng từ tạo từ 14/12/2026 10:12 dùng giá trị mới; chứng từ tạo trước giữ giá trị cũ." Khung phải giữ bản đang chọn.
+- **Không có nút khôi phục bản cũ.** Lý do: chủ dự án đã bỏ nút khôi phục (bộ nhớ "Reference, not copy"); và về an toàn thì không cần: lượt đang chạy giữ ảnh chụp riêng (6.5), nên muốn quay lại người dùng xem bản cũ cạnh bản đang sửa rồi sửa lại trên tab Luồng duyệt, hoặc hỏi AI "dựng lại như Bản 5" (đề xuất chưa lưu như mọi đề xuất AI). Nếu điều phối muốn có, phương án an toàn ở Đ4-3.
+- **Trống** (`44`, loại chưa từng có luồng, không đổi gì): khối dạy giữa vùng tab: biểu tượng lớn, "Chưa có thay đổi nào ở Phiếu nhập kho", ba việc sẽ ghi dòng ở đây, nút chính "Dựng luồng duyệt" (sang tab Luồng duyệt). Lọc không ra dòng nào: một dòng trong cột trái "Không có thay đổi nào khớp bộ lọc" và "Xoá bộ lọc".
+- **Đang tải** (`45`): sáu dòng khung xương bên trái, khung xương sơ đồ bên phải; hai nửa tải riêng. **Lỗi**: danh sách không tải được thì khối lỗi thay danh sách, có "Thử lại"; một bản không đọc được thì lỗi chỉ trong khung phải (`46`), danh sách vẫn dùng.
+- **Địa chỉ**: `…/flows/:type?tab=log&version=5&compare=6`; tải lại trang giữ bản và chỗ so. Ngăn chi tiết: `…/flows/:type/log/:eventId?tab=log`.
+
+**768** (`41-768`, `42-768`): danh sách cả bề ngang; bấm một bản thì khung xem bản nổi đè bên phải (`min(680px, 100% − 48px)`, có bóng, nút quay lại), như bảng cấu hình ở 768. Mở trang không tự mở khung. **390**: danh sách cả màn, dòng ≥ 44px; bấm một bản thì khung xem bản phủ toàn màn, có mũi tên về Nhật ký; sơ đồ thành danh sách dọc như tab Luồng duyệt (5.7), dòng thêm nền xanh lá nhạt, dòng xoá nền đỏ nhạt và tên gạch ngang, dòng sửa nền hổ phách nhạt; nút nhóm Xem/So chiếm cả hàng. **1024**: như 1440, cột trái 340px.
+
+#### Tóm tắt thay đổi bằng lời
+
+- Hàm thuần `diffFlows(before, after)` trong gói `packages/approval-graph` (cạnh `checkFlow`, `routeOf`): so theo id nút trên sơ đồ có cấu trúc, trả danh sách `{ op: 'add' | 'remove' | 'change', node, branch?, field?, from?, to? }`. Thêm một nút mở nhánh kèm các bước bên trong là **một** thay đổi ("Thêm Song song … : A và B"), không một câu mỗi bước. Đổi mốc Theo khoảng tiền là "Đổi mốc 10 triệu thành 20 triệu"; thêm mốc là "Thêm mốc 1 triệu ở Tổng thanh toán". Trường được so ở bước: tên, ai duyệt, cần một/tất cả, hạn và quá hạn thì, Từ chối →, gửi lại. Thứ tự câu theo thứ tự đọc của sơ đồ (mục 9).
+- Câu chữ dựng ở trình duyệt từ mã thay đổi (khoá dịch `luongDuyet.log.change.*` trong `client/locales/`), server không gửi câu tiếng Việt. Chỗ ghi một nhánh dùng nhãn nhánh của bản sau (bản trước, nếu nhánh bị xoá).
+- Bản hợp để so: `mergeFlows(before, after)` cũng trong gói, giữ nút xoá ở chỗ cũ của nó (sau nút đứng trước nó trong cùng nhánh), rồi đưa vào bố cục `layoutFlow` như mọi sơ đồ.
+
+#### API (theo `http-api.md`: camelCase, `{ data }`, `ApiError`, `apiValidator()`, `describeRoute()`, `auth.required()` và quyền trên đúng đường dẫn)
+
+Mới:
+
+- `GET /process/types/:type/log?cursor=&limit=30&kinds=flow,active,parameters&actorId=&from=&to=` (`settings:process` `read`; logic trong service của quy trình duyệt). Trả `{ data: [{ id, kind: 'flowVersion' | 'flowActive' | 'parameters', at, actor: { id, name } | null, flowId?, version?, schema?, current?, changes: Change[], more: number, eventId? }], meta: { nextCursor } }`. Ba nguồn gộp theo `(at, id)` giảm dần: `approvalFlowVersions` của mọi luồng của loại (kèm `changes` = `diffFlows` với bản liền trước, tối đa ba, `more` là số còn lại), dòng audit `approval.flowUpdate`/`approval.flowCreate` có `fields.active` (chỉ mục `(objectType, objectId, occurredAt)` đã có), `processParameterVersions` của loại (khác nhau từng tham số so với bản trước; chỉ mục unique `(type, version)` đã có). Mỗi nguồn đọc `limit + 1` dòng sau con trỏ rồi gộp, nên một trang là ba lần đọc theo chỉ mục. `eventId` là dòng audit để mở "Chi tiết thao tác". Lỗi: 404 `TYPE_NOT_FOUND`, 400 khi `kinds` sai. Test: đã đăng nhập, chưa đăng nhập (401), không có `read` (403), con trỏ qua ranh giới hai nguồn cùng giờ.
+- `GET /approvals/types/:type/flowVersions/:version/changes?against=` (`read`): đủ danh sách thay đổi của một bản so với `against` (mặc định bản liền trước), cho dải câu của khung so và chỗ "và 2 thay đổi khác". Trình duyệt cũng tự `diffFlows` được từ hai bản đã tải; route này để không phải tải hai sơ đồ chỉ để đọc câu, và để công cụ AI dùng chung.
+
+Đổi:
+
+- `GET /approvals/flows/:flowId/versions/:version`: thêm `savedByName`, `usedFrom`, `usedTo` (từ `savedAt` của bản này và bản sau) cho dòng "Dùng từ … đến …". Bản không đổi nên trả `Cache-Control: private, max-age=31536000, immutable`; trình duyệt giữ trong bộ nhớ đệm truy vấn không hạn.
+- `GET /approvals/types/:type/flowVersions`: giữ một bản phát hành rồi bỏ, vì tab Nhật ký chuyển sang `…/log`.
+- `PUT /process/types/:type/parameters` giữ nguyên hợp đồng (`values`, `expectedVersion`, 409 khi cũ, 400 `INVALID_VALUE`); thêm `Idempotency-Key` theo luật Standard submissions nếu chưa có, và 409 trả `details: { version, savedByName, savedAt, values }` để trang đặt lại phần đã sửa lên bản mới mà không gọi thêm.
+- `GET /process/types/:type`: thêm cho mỗi `followUps` dòng `retry.attempts` (đã có `attempts`) và `on` dạng mảng; bỏ `stats`, `statusCounts` khỏi phản hồi (chỉ chỗ cấu hình đọc route này; số vận hành ở Lượt chạy). `parameters[]` thêm `binding: { state } | { transition }` để cột xếp tham số vào khối mà không phải dò `parameterConfiguration`.
+
+#### Hiệu năng (≤ 100 ms mỗi thao tác, đo trên PG với dữ liệu thật như `.agents/rules/performance.md`)
+
+- Tab Trạng thái không gọi thêm route nào: `GET /process/types/:type` đã tải khi mở trang. Sơ đồ ELK tính một lần khi mở tab (bất đồng bộ, ngoài ngân sách thao tác), không tính lại khi gõ: gõ tham số chỉ vẽ lại một khối (`memo` theo tham số) và viền của một nút. Kiểm giá trị đồng bộ, dưới 1 ms.
+- Nhật ký: trang đầu 30 dòng là một yêu cầu (ba lần đọc theo chỉ mục, `diffFlows` trên ≤ 31 sơ đồ ≤ 80 nút: dưới 10 ms ở server). Trang sau tải khi cuộn tới đáy (`IntersectionObserver`, như `TrailList`); không vẽ ảo, vì nhật ký của một loại hiếm khi quá vài trăm dòng và mỗi dòng là chữ thường.
+- Chọn một bản: sơ đồ đã đệm thì vẽ ngay (`layoutFlow` dưới 1 ms với 80 nút); chưa thì tải trước khi rê hoặc tiêu điểm vào dòng (150 ms trễ), giữ sơ đồ cũ trên màn trong lúc chờ, không màn trắng. So hai bản: `mergeFlows` + `diffFlows` + bố cục dưới 3 ms với 80 nút.
+- Test chặn trong Playwright (cùng bộ đo đợt 2): chọn bản, bật So với, đổi bản so, gõ một tham số, đều dưới 100 ms với luồng 40 bước và 60 bản.
+
+#### Danh sách bản vẽ (`mock-v4/`)
+
+| File                        | Màn và trạng thái                                                                                                    |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| 30-trang-thai               | Đơn mua hàng (dữ liệu minh hoạ: hôm nay chưa loại nào khai báo `execution`), chọn Đang thực hiện, khối của nó tô nền |
+| 31-trang-thai-dang-sua      | Sửa ba tham số, một ô sai, thanh lưu "Còn 1 ô sai."; 768 và 390: thanh lưu dính đáy                                  |
+| 32-trang-thai-viec-lam-tiep | Phiếu kết chuyển cuối kỳ: không tham số, hai việc tự làm thật (Ghi bút toán kết chuyển, Hoàn tất việc huỷ)           |
+| 33-trang-thai-trong         | Phiếu nhập kho tắt Cần duyệt: không có gì để chỉnh; Chờ duyệt, Bị trả lại mờ; cạnh Xác nhận                          |
+| 34-trang-thai-chi-xem       | Không có quyền Tham số: giá trị là chữ, không thanh lưu                                                              |
+| 35-trang-thai-dang-tai      | Khung xương                                                                                                          |
+| 36-trang-thai-loi           | Không tải được                                                                                                       |
+| 37-trang-thai-xung-dot      | Người khác vừa lưu (409): đã nạp bản của họ, phần mình sửa còn                                                       |
+| 40-nhat-ky                  | Hoá đơn mua hàng: dòng thời gian bản, Cần duyệt; Bản 7 đang dùng trên sơ đồ chỉ đọc                                  |
+| 41-nhat-ky-ban-cu           | Bản 5, chỉ đọc, "Dùng từ 02/12 đến 13/12"; 768: khung nổi đè; 390: toàn màn                                          |
+| 42-nhat-ky-so-sanh          | Bản 7 so với Bản 6: thêm xanh lá, xoá đỏ đứt gạch, sửa hổ phách; dải câu bấm được                                    |
+| 43-nhat-ky-tham-so          | Đơn mua hàng lọc Tham số: dòng tham số mở "Chi tiết thao tác" (bảng Trước/Sau)                                       |
+| 44-nhat-ky-trong            | Loại chưa có thay đổi: khối dạy và "Dựng luồng duyệt"                                                                |
+| 45-nhat-ky-dang-tai         | Khung xương hai nửa                                                                                                  |
+| 46-nhat-ky-loi              | Danh sách dùng được, Bản 6 không đọc được: lỗi trong khung phải                                                      |
 
 ## 5b. AI trong trang luồng
 
@@ -375,7 +483,7 @@ Dùng plugin Agents đã có (`@nocobase/app-plugin-agents`, `.agents/rules/agen
 
 ### 5b.1 Ai thấy lối AI
 
-Nút "Hỏi AI", mục "Tả bằng lời…" của menu "+" và ô Tả bằng lời của trang trống chỉ hiện khi cả ba đúng: plugin chạy và có model chat (`GET agents/defaultModels` có `effectiveChat`); người dùng được chat (quyền `erp.assistant` `use`, cùng điều kiện với ✦ trong `client/agents/agent-header-action.tsx`); với hai lối dựng luồng thì thêm quyền sửa luồng (`settings:process` `approvalFlows`). Thiếu thì lối đó không có trên màn (bản vẽ 05, 19), không nút mờ. Người chỉ có quyền đọc luồng vẫn hỏi đáp được, AI nói rõ mình không đề xuất sửa được cho họ.
+Nút "Hỏi AI", mục "Tả bằng lời…" của menu "+" và ô Tả bằng lời của trang trống chỉ hiện khi cả ba đúng: plugin chạy và có model chat (`GET agents/models` có ít nhất một service có ít nhất một model chat, đúng luật effectiveChat của plugin; plugin beta.26 không có route `agents/defaultModels`); người dùng được chat (quyền `erp.assistant` `use`, cùng điều kiện với ✦ trong `client/agents/agent-header-action.tsx`); với hai lối dựng luồng thì thêm quyền sửa luồng (`settings:process` `approvalFlows`). Thiếu thì lối đó không có trên màn (bản vẽ 05, 19), không nút mờ. Người chỉ có quyền đọc luồng vẫn hỏi đáp được, AI nói rõ mình không đề xuất sửa được cho họ.
 
 ### 5b.2 Trang nói gì với khung AI
 
@@ -551,7 +659,14 @@ Bỏ (cùng bản dựng, chỉ ứng dụng này gọi): `POST /approvals/flows
 - Lượt chạy mọi loại, Kẹt, một lượt chạy (`mock-v2/20–23`); `ApprovalProgress` và Hộp thư hiện song song; "Hỏi AI" ở lượt chạy kẹt nếu đợt 2b đã có.
 - Uỷ quyền với gợi ý người bị khoá (24), Thay hẳn một người (25) và API của nó.
 
-**Đợt 4: tab Trạng thái và Nhật ký của trang luồng** (vẽ thêm trước khi dựng).
+**Đợt 4: tab Trạng thái và Nhật ký của trang luồng** (thiết kế 5.10, bản vẽ `mock-v4/30–46`; dựng sau khi điều phối duyệt và chốt Đ4-1 đến Đ4-5).
+
+- Gói `approval-graph`: `diffFlows`, `mergeFlows` thuần, kèm test: thêm nút mở nhánh là một thay đổi, đổi mốc, xoá nhánh, đổi Từ chối →, nút xoá giữ chỗ cũ trong bản hợp, hai bản giống nhau ra rỗng.
+- Server: `GET /process/types/:type/log` (gộp ba nguồn theo con trỏ), `GET …/flowVersions/:version/changes`, thêm `usedFrom`/`usedTo`/`savedByName` và `Cache-Control` cho `…/versions/:version`, 409 của `PUT …/parameters` trả bản mới trong `details`, `binding` cho `parameters[]`, bỏ `stats` và `statusCounts` khỏi `GET /process/types/:type` (kiểm không còn ai đọc). Test mỗi route: 200, 401, 403, và con trỏ qua ranh giới hai nguồn cùng giờ.
+- Tab Trạng thái (`client/pages/settings/process/flow/states-tab.tsx`, thay `StateTab` trong `tabs.tsx`): hai cột, khối mỗi trạng thái ("Đi tiếp:", phần việc, tham số sửa thẳng, việc tự làm), chọn hai chiều với `LifecycleDiagram` qua `configuration`, thanh lưu riêng, 409, chỉ xem, trống, tải, lỗi; 768 xếp chồng, 390 chỉ cột. Bỏ `ProcessParametersDialog inline` khỏi tab (hộp thoại vẫn dùng ở nơi khác nếu còn).
+- Tab Nhật ký (`log-tab.tsx`, thay `LogTab`): dòng thời gian với `FoldingFilterBar`, nhóm ngày dính, tải thêm khi cuộn; khung xem bản dùng `canvas.tsx` chế độ `readonly` và `phone.tsx` cho 390; chế độ so (bản hợp, ba màu, dải câu bấm được cuộn tới nút); dòng Cần duyệt/tham số mở "Chi tiết thao tác" qua route con `log/:eventId` (thêm tên quyền trang ở `page-permission-titles.ts`); địa chỉ `?tab=log&version=&compare=`.
+- Khoá dịch `luongDuyet.states.*`, `luongDuyet.log.*` (cả câu thay đổi `luongDuyet.log.change.*`) ở en-US, vi-VN, zh-CN.
+- Đo: bốn thao tác ở mục Hiệu năng của 5.10 dưới 100 ms trong Playwright; `scripts/ui-audit/run.mjs` 0 lỗi cho hai tab ở 4 khổ; bảng đối chiếu bản vẽ với bản dựng từng trạng thái trước khi báo xong.
 
 ## 13. Đối chiếu quy tắc
 
@@ -659,3 +774,21 @@ Chủ dự án hỏi "duyệt, từ chối đâu", rồi nói rõ: "ở chỗ n�
 2. **"Người lập rút lại" không vẽ lên sơ đồ: đồng ý.**
 3. **"Bị từ chối" luôn hiện ở đáy sơ đồ**, kể cả khi không bước nào đặt "Kết thúc". Chủ dự án hỏi "duyệt, từ chối đâu", nên hai kết cục luôn phải thấy được.
 4. **Khi dựng, sửa ảnh 28:** đường đỏ không đi sát mép thẻ. Giữ khoảng cách tối thiểu 12px với mọi thẻ.
+
+### Đợt 4 (14/12): tab Trạng thái và Nhật ký, cần điều phối quyết
+
+Thiết kế ở 5.10, bản vẽ `mock-v4/30–46`.
+
+1. **Đ4-1. Việc tự làm chỉ đọc.** Mô hình hôm nay không cho tắt hay đổi một việc làm tiếp (`process.followUps` nằm trong mã của loại), nên tab chỉ cho xem. Cho tắt từng việc là một khả năng mới của bộ máy quy trình (khai báo việc nào được tắt, lưu theo phiên bản như tham số), không làm trong đợt 4 nếu không có lệnh.
+2. **Đ4-2. Dữ liệu minh hoạ ở bản vẽ 30, 31, 34, 37, 43.** Hôm nay chưa loại nào khai báo `execution` hay `parameters` (chỉ có việc tự làm ở Phiếu kết chuyển cuối kỳ và hai loại ghi lại sổ). Thiết kế dựng từ khai báo nên đúng cho mọi loại; nhưng khi dựng, chỉ kiểm được với dữ liệu thật ở loại không tham số (32, 33). Đề nghị: khai báo thử một tham số ở một loại trong test máy chủ để kiểm cột tham số, không thêm tham số giả vào loại thật.
+3. **Đ4-3. Không có nút khôi phục bản cũ** (lý do ở 5.10). Nếu muốn có, phương án an toàn là "Mở bản này để sửa" trên một bản schema 2: đặt bản cũ làm bản đang sửa của tab Luồng duyệt, chưa lưu, thanh lưu ghi "Lấy lại Bản 5. Chứng từ đã gửi vẫn đi luồng cũ." và lưu ra bản mới (Bản 8), không ghi đè gì. Lượt đang chạy giữ ảnh chụp riêng (6.5) nên không lượt nào bị đổi.
+4. **Đ4-4. Bản schema 1 không vẽ sơ đồ, không so.** Bản 1–3 của các loại có từ trước là luồng theo cấp; khung phải hiện danh sách cấp. Vẽ chúng thành sơ đồ cần một bản chạy được của phép chuyển mục 4b (migration phải tự đủ, không dùng chung mã), tức là hai bản mã cùng việc. Đề nghị giữ danh sách cấp.
+5. **Đ4-5. Quyền của tab Nhật ký.** Đề nghị theo cách quyết định B của Tổ chức: tab theo quyền `settings:process` `read` (đã đọc được các bản luồng), route `…/log` chỉ trả dòng của loại này; mở "Chi tiết thao tác" vẫn cần quyền đọc nhật ký chung. Nếu điều phối muốn tab theo quyền nhật ký chung như luật gốc, người chỉ có `read` sẽ không thấy tab và không xem được bản cũ, điều hôm nay họ làm được.
+
+### Quyết định của điều phối cho đợt 4 (2026-12-14, bản vẽ `mock-v4/30–46` đã duyệt)
+
+1. Đ4-1: đồng ý, việc tự làm chỉ đọc.
+2. Đ4-2: đồng ý, khai báo thử tham số trong test máy chủ; không thêm tham số giả vào loại thật.
+3. Đ4-3: không có nút khôi phục trong đợt 4.
+4. Đ4-4: đồng ý, bản schema 1 hiện danh sách cấp.
+5. Đ4-5: đồng ý, tab theo `settings:process` `read`; "Chi tiết thao tác" vẫn cần quyền đọc nhật ký chung.

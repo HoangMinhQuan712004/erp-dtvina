@@ -5,7 +5,7 @@ import {
   PAYMENT_PATH,
   PAYMENT_ROUTE_NAME,
   PAYMENT_TYPE,
-} from './kinds.js';
+} from './kind-defs.js';
 
 const title = 'accountingPayment.title';
 

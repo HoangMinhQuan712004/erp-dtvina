@@ -7,6 +7,9 @@ export function clip(h: H, _ctx: CheckContext): Finding[] {
   for (const el of h.all2('*')) {
     if (!h.inPage(el) || el instanceof SVGElement) continue;
     if (!h.text(el)) continue;
+    // A diagram's pannable canvas (React Flow's wrapper, `role=application`) hides its overflow by design: the panes inside
+    // are wider than the frame (coordinator 2026-12-14, Trạng thái tab). The labels and cards inside it are still checked one by one.
+    if (el.matches('.react-flow')) continue;
     const s = h.style(el);
     const ellipsis = s.textOverflow === 'ellipsis';
     const clampValue = s.getPropertyValue('-webkit-line-clamp');

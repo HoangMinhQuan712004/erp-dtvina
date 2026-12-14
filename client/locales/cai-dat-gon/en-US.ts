@@ -9,7 +9,7 @@ export const pageTabs = {
     title: 'Approvals',
     types: 'Approval flows',
     delegations: 'Delegations',
-    runs: 'Run history',
+    runs: 'Runs',
   },
   inbox: {
     title: 'Inbox and my tasks',

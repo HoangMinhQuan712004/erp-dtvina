@@ -9,6 +9,7 @@ import type { InboxItem } from '@nocobase/app-plugin-notification-in-app/client/
 import {
   runStatusKey,
   taskStatusKey,
+  waitingTitles,
   type SubmittedItem,
   type TaskItem,
 } from '#components/approval/model';
@@ -348,7 +349,15 @@ export function buildRows(sources: RowSources): InboxRow[] {
       },
       at: run.submittedAt,
       title: documentTitle(run.type, run.typeTitle, run.number, t),
-      sentence: run.level && run.status === 'running' ? run.level.title : null,
+      // A Song song has several steps waiting: "A và B", or "3 bước song song" past two (design 7).
+      sentence:
+        run.status !== 'running'
+          ? null
+          : run.active && run.active.length > 1
+            ? t('luotChay.waitingOn', {
+                steps: waitingTitles(run.active, t),
+              })
+            : (run.level?.title ?? null),
       needsAction: false,
       unread: false,
       itemIds: [],

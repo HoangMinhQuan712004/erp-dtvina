@@ -61,6 +61,11 @@ export interface ProcessParameter {
   readonly min?: number;
   readonly max?: number;
   readonly value: number | boolean;
+  /** The state or transition of the diagram this parameter belongs to; null when it binds to none. */
+  readonly binding?: {
+    readonly state?: string;
+    readonly transition?: string;
+  } | null;
 }
 
 export interface ApprovalFlowSummary {
@@ -95,6 +100,8 @@ export interface ProcessTypeDetail {
     readonly id: string;
     readonly version: number;
     readonly savedById: string | null;
+    /** Who saved them, as the page names a person; null for a system save or someone no longer there. */
+    readonly savedByName?: string | null;
     readonly savedAt: string;
   } | null;
   readonly followUps: readonly {
@@ -102,16 +109,9 @@ export interface ProcessTypeDetail {
     readonly title: string;
     readonly on: string | readonly string[];
     readonly attempts: number;
+    readonly retry?: { readonly attempts: number };
     readonly version: number;
   }[];
-  /** Waiting now, the oldest wait, approved and returned in 30 days, and the average time to approve. */
-  readonly stats?: {
-    readonly waitingCount: number;
-    readonly oldestWaitingAt: string | null;
-    readonly approvedCount30d: number;
-    readonly returnedCount30d: number;
-    readonly averageApprovalSeconds30d: number | null;
-  };
   readonly approval: {
     readonly submitLabel: 'submit' | 'confirm';
     readonly flows: readonly ApprovalFlowSummary[];

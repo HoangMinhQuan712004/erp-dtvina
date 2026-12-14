@@ -32,6 +32,7 @@ import BackgroundJobsProvider from './background-jobs.js';
 import SystemStatusProvider from './system-status.js';
 import MeNoticesProvider from './me-notices.js';
 import AgentsAccessProvider from '../agents/access-provider.js';
+import ApprovalAiProvider from '../agents/approval-provider.js';
 import AiReportsProvider from '../agents/reports-provider.js';
 import CliActionGateProvider from './cli-action-gate.js';
 import ConversationSharingProvider from './conversation-sharing.js';
@@ -88,6 +89,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   AgentsAccessProvider,
   // The accounting reports as tools of the chat and commands of the command line (`.agents/rules/agents.md`); after the providers it reads.
   AiReportsProvider,
+  ApprovalAiProvider,
   ConversationSharingProvider,
   // Which business actions a command-line caller holds (`gate.set`): the report commands are offered by this. It was written with the
   // runner but never listed here until the report commands needed it.

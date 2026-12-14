@@ -1,6 +1,7 @@
 import permissionAdmin from './permission-admin/en-US.js';
 import permissionMatrix from './permission-matrix/en-US.js';
 import luongDuyet from './luong-duyet/en-US.js';
+import luotChay from './luot-chay/en-US.js';
 import orgChart from './org-chart/en-US.js';
 import homeSetupWords from './home-setup/en-US.js';
 import homeDashboardWords from './home-daily/en-US.js';
@@ -2718,6 +2719,7 @@ const enUS = {
   permissionAdmin,
   permissionMatrix,
   luongDuyet,
+  luotChay,
   orgChart,
   // System settings › Thông báo (docs/design/notification-settings.md).
   notificationSettings,
@@ -4669,7 +4671,7 @@ const enUS = {
         definitions: 'Processes',
         flows: 'Approval flows',
         delegations: 'Delegations',
-        runs: 'Run history',
+        runs: 'Runs',
       },
       definitions: {
         description:
@@ -6805,6 +6807,12 @@ const enUS = {
       title: 'Read accounting reports',
       description:
         'The agent reads the accounting reports (ledgers, trial balance, ageing, statements) with the rights of the person who asked. It cannot change anything.',
+    },
+    flowAction: {
+      group: 'Approval flows',
+      title: 'Read and propose approval flows',
+      description:
+        'The agent reads approval flows, works out the path of a document and proposes a new diagram on the page with the rights of the person who asked. It cannot save a flow.',
     },
   },
   // The words of the submission queue's notice types (System settings › Thông báo).

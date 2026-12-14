@@ -3,7 +3,9 @@ import {
   authorizationToken,
   type AuthorizationContext,
 } from '@nocobase/app-plugin-authorization/server';
+import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication/server';
 import type { Application } from '@nocobase/app-server/application';
+import { databaseManagerToken } from '@nocobase/db';
 import {
   ApiError,
   apiErrorResponse,
@@ -24,6 +26,7 @@ import {
   type ApprovalErrorReason,
 } from '../approval/service.js';
 import { conditionFields } from '../approval/flow.js';
+import { flowChanges, versionUse } from '../approval/log.js';
 import { documentRegistryToken } from '../documents/registry.js';
 import { documentServiceToken } from '../documents/service.js';
 import { userDirectoryToken } from '../users/directory.js';
@@ -97,6 +100,12 @@ const VersionParams = z
   .object({ flowId: id, version: z.coerce.number().int().min(1) })
   .strict();
 const TypeParams = z.object({ type: typeKey }).strict();
+const ChangesParams = z
+  .object({ type: typeKey, version: z.coerce.number().int().min(1) })
+  .strict();
+const ChangesQuery = z
+  .object({ against: z.coerce.number().int().min(1).optional() })
+  .strict();
 const DelegationParams = z.object({ delegationId: id }).strict();
 const TasksQuery = z
   .object({
@@ -172,6 +181,15 @@ const UserOptionsQuery = z
     page: z.coerce.number().int().min(1).optional(),
   })
   .strict();
+const ReplaceInput = z
+  .object({
+    fromUserId: id,
+    toUserId: id,
+    /** Move the tasks pending for `fromUserId` too (default yes). */
+    moveOpen: z.boolean().optional(),
+  })
+  .strict();
+const ReplacePreviewQuery = z.object({ fromUserId: id }).strict();
 const MineQuery = z
   .object({ includeEnded: z.enum(['true', 'false']).optional() })
   .strict();
@@ -206,6 +224,18 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
         await authzOf(context).require({ resource: SETTINGS, action });
         await next();
       });
+    /** Display names by user id; empty without the user administration service. */
+    const namesOf = async (
+      ids: readonly string[],
+    ): Promise<Record<string, string>> => {
+      const unique = [...new Set(ids.filter(Boolean))].slice(0, 100);
+      if (!unique.length || !app.container.has(userAdministrationServiceToken))
+        return {};
+      const page = await app.container
+        .resolve(userAdministrationServiceToken)
+        .list({ userIds: unique, pageSize: 100, kind: 'all' });
+      return Object.fromEntries(page.items.map((user) => [user.id, user.name]));
+    };
     const ok = (context: Context) => context.json({ data: { ok: true } });
     /** The caller's operation key for a decision or a change that must run once (approval.md, "Submission keys"). */
     const keyed = (context: Context) => {
@@ -792,13 +822,44 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
     );
 
     router.get(
+      '/approvals/types/:type/flowVersions/:version/changes',
+      allowed('read'),
+      describeRoute({
+        tags: ['Approvals'],
+        summary: 'What one version of a type’s flow changed',
+        description:
+          'Every change (`diffFlows`: `op`, `what`, `node`, …) of version `version` of the type’s current flow against `against` (the version before by default), in the order the diagram is read. `comparable` is false when either version is of the old shape (levels), with no changes. 404 `FLOW_NOT_FOUND` when a version does not exist.',
+        operationId: 'getApprovalTypeFlowChanges',
+        responses: { '200': dataResponse(Anything), ...errors },
+      }),
+      apiValidator('param', ChangesParams),
+      apiValidator('query', ChangesQuery),
+      async (context) => {
+        const { type, version } = context.req.valid('param');
+        const { against } = context.req.valid('query');
+        const connection = app.container
+          .resolve(databaseManagerToken)
+          .connection();
+        const found = await flowChanges(connection, type, version, against);
+        if (!found)
+          throw new ApiError({
+            status: 'NOT_FOUND',
+            reason: 'FLOW_NOT_FOUND',
+            domain: 'approval',
+            message: 'This flow version does not exist.',
+          });
+        return context.json({ data: found });
+      },
+    );
+
+    router.get(
       '/approvals/admin/lockedApprovers',
       allowed('delegations'),
       describeRoute({
         tags: ['Approvals'],
         summary: 'Locked accounts that are still counted on to approve',
         description:
-          'Read-only, for the suggestion of the tab Uỷ quyền: the people whose account is locked and who are still named by a "người cụ thể" step of a current flow (`steps`: type, step id and title) or still have pending approval tasks (`tasks`). Most tasks first. Needs `delegations`; nothing is written. The way to replace them is `POST /approvals/admin/replaceApprover` (a later build) or a delegation.',
+          'Read-only, for the suggestion of the tab Uỷ quyền: the people whose account is locked and who are still named by a "người cụ thể" step of a current flow (`steps`: type, step id and title) or still have pending approval tasks (`tasks`). Most tasks first. Needs `delegations`; nothing is written. The way to replace them is `POST /approvals/admin/replaceApprover` or a delegation.',
         operationId: 'listLockedApprovers',
         responses: { '200': dataResponse(z.array(Anything)), ...errors },
       }),
@@ -820,6 +881,71 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
             .filter((item) => item.tasks > 0 || item.steps.length > 0)
             .sort((a, b) => b.tasks - a.tasks || a.name.localeCompare(b.name))
             .slice(0, 100),
+        });
+      },
+    );
+
+    router.get(
+      '/approvals/admin/replaceApprover/preview',
+      allowed('approvalFlows'),
+      allowed('delegations'),
+      describeRoute({
+        tags: ['Approvals'],
+        summary: 'What "Thay hẳn một người" would touch',
+        description:
+          'Read-only. `steps` are the steps of the current flows that name `fromUserId` in a "người cụ thể" source (type, flow id, step id and title); `tasks` and `taskTypes` are the approval tasks pending for them; `peers` are up to twenty enabled people who approve the same types now (most pending tasks first), for the picker of the new person. Needs both `approvalFlows` and `delegations`.',
+        operationId: 'previewReplaceApprover',
+        responses: { '200': dataResponse(Anything), ...errors },
+      }),
+      apiValidator('query', ReplacePreviewQuery),
+      async (context) => {
+        const { fromUserId } = context.req.valid('query');
+        const { peerIds, ...found } = await translate(() =>
+          service().replacePreview(fromUserId),
+        );
+        // Who approves the same types now, by name and only enabled accounts: the picker lists them first.
+        const people = peerIds.length
+          ? await app.container.resolve(userDirectoryToken).people()
+          : [];
+        const byId = new Map(people.map((person) => [person.id, person]));
+        return context.json({
+          data: {
+            ...found,
+            peers: peerIds.flatMap((id) => {
+              const person = byId.get(id);
+              return person && !person.disabled
+                ? [{ id, name: person.name }]
+                : [];
+            }),
+          },
+        });
+      },
+    );
+
+    router.post(
+      '/approvals/admin/replaceApprover',
+      allowed('approvalFlows'),
+      allowed('delegations'),
+      describeRoute({
+        tags: ['Approvals'],
+        summary: 'Replace one approver by another everywhere',
+        description:
+          'For a person who leaves or changes job. In one transaction every current flow that names `fromUserId` in a "người cụ thể" source gets a new version naming `toUserId` (saved by the caller, so the flow’s Nhật ký shows it); with `moveOpen` the pending tasks of `fromUserId` move to `toUserId` like a transfer, with a reason on the document’s trail. A task whose new holder submitted the document stays (`kept`). Runs already open keep their own snapshot. Needs both `approvalFlows` and `delegations`; 400 when both ids are equal or the new person is not an active account.',
+        operationId: 'replaceApprover',
+        responses: { '200': dataResponse(Anything), ...errors },
+      }),
+      apiValidator('json', ReplaceInput),
+      async (context) => {
+        const input = context.req.valid('json');
+        const { userId } = keyed(context);
+        return context.json({
+          data: await translate(() =>
+            service().replaceApprover(userId, {
+              fromUserId: input.fromUserId,
+              toUserId: input.toUserId,
+              moveOpen: input.moveOpen ?? true,
+            }),
+          ),
         });
       },
     );
@@ -928,17 +1054,32 @@ export const approvalRoutes: AppApiRouteContribution<Application> =
       describeRoute({
         tags: ['Approvals'],
         summary: 'One saved version of a flow',
-        description: 'Versions never change; a run keeps the one it took.',
+        description:
+          'Versions never change; a run keeps the one it took, and the browser keeps the answer for good (`Cache-Control: immutable`). `savedByName`, and `usedFrom` / `usedTo`: when the version was saved and when the next one replaced it (`usedTo` is null while it is the latest).',
         operationId: 'getApprovalFlowVersion',
         responses: { '200': dataResponse(Anything), ...errors },
       }),
       apiValidator('param', VersionParams),
       async (context) => {
         const { flowId, version } = context.req.valid('param');
+        const found = await translate(() =>
+          service().getFlowVersion(flowId, version),
+        );
+        const connection = app.container
+          .resolve(databaseManagerToken)
+          .connection();
+        const use = await versionUse(connection, flowId, version);
+        const names = await namesOf(found.savedById ? [found.savedById] : []);
+        // A saved version never changes: the browser may keep it for good.
+        context.header('Cache-Control', 'private, max-age=31536000, immutable');
         return context.json({
-          data: await translate(() =>
-            service().getFlowVersion(flowId, version),
-          ),
+          data: {
+            ...found,
+            savedByName: found.savedById
+              ? (names[found.savedById] ?? null)
+              : null,
+            ...use,
+          },
         });
       },
     );

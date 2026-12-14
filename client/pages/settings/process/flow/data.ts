@@ -50,7 +50,16 @@ export interface Suggestion {
 export interface RoleHolders {
   readonly [role: string]: {
     readonly total: number;
-    readonly people: readonly { readonly id: string; readonly name: string }[];
+    readonly people: readonly {
+      readonly id: string;
+      readonly name: string;
+      /** Who stands in for this person now (a delegation in force) and until when (ISO). */
+      readonly delegate?: {
+        readonly id: string;
+        readonly name: string;
+        readonly until: string;
+      };
+    }[];
   };
 }
 
@@ -90,6 +99,14 @@ export interface Trial {
     readonly reset: readonly string[];
     readonly candidates?: readonly string[];
   } | null;
+}
+
+/** What `POST /process/types/:type/draft` answers: a checked diagram with one line per change, or the question to ask. */
+export interface Draft {
+  readonly graph?: FlowGraph;
+  readonly issues: readonly FlowIssue[];
+  readonly changes: readonly string[];
+  readonly question?: string;
 }
 
 export interface SampleDoc {
@@ -146,6 +163,14 @@ export function useFlowApi(type: string) {
     /** "Cần duyệt": whether documents of the type go through the flow at all (the diagram stays as it is). */
     setActive: (active: boolean, expectedVersion: number) =>
       put({ active, expectedVersion }),
+    /** "Tả bằng lời": nothing is saved; `at` says where on the diagram, `graph` is the diagram on the page. */
+    draft: (body: { text: string; at?: string; graph: FlowGraph }) =>
+      api.request<{ data: Draft }>({
+        path: `process/types/${enc(type)}/draft`,
+        method: 'POST',
+        json: body,
+        headers: { 'Idempotency-Key': key() },
+      }),
     trial: (body: {
       definition: FlowGraph;
       values?: Record<string, unknown>;

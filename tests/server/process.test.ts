@@ -1313,15 +1313,10 @@ test('the overview reads: sample documents, who approves today for a sample, the
     (await anonymous(resolvePath, { values: { title: tag } })).status,
   ).toBe(401);
 
-  // The 30-day figures and the counts of the run history.
+  // The process of a type carries no figure of documents any more (the Lượt chạy tab has them); the counts of the run history.
   const detail = await api(admin, '/process/types/A');
-  expect(detail.body.data).toMatchObject({
-    stats: {
-      waitingCount: expect.any(Number),
-      approvedCount30d: expect.any(Number),
-    },
-    statusCounts: expect.anything(),
-  });
+  expect(detail.body.data).not.toHaveProperty('stats');
+  expect(detail.body.data).not.toHaveProperty('statusCounts');
   const runs = await api(admin, '/process/types/A/runs');
   expect(runs.body.data).toMatchObject({
     counts: { waiting: expect.any(Number), failed: expect.any(Number) },
@@ -1357,11 +1352,7 @@ test('the flow design reads: step stats, role and template suggestions, no value
   testApp,
   database,
 }) => {
-  const { admin, reader, stranger } = await world(
-    app,
-    testApp,
-    database,
-  );
+  const { admin, reader, stranger } = await world(app, testApp, database);
   const tag = `DSN${randomUUID().slice(0, 6)}`;
   for (const amount of [10, 20, 30, 400]) {
     const made = await api(admin, '/documents/A/records', {
@@ -1381,12 +1372,16 @@ test('the flow design reads: step stats, role and template suggestions, no value
     });
 
   // `valueCounts` and `impact` left the configuration area with the diagram (docs/design/luong-duyet-dag.md, 8).
-  expect((await api(admin, '/process/types/A/valueCounts?field=amount')).status).toBe(404);
+  expect(
+    (await api(admin, '/process/types/A/valueCounts?field=amount')).status,
+  ).toBe(404);
 
   // The step figures left with the old design drawer: nothing serves them any more.
   expect((await api(reader, '/process/types/A/stepStats')).status).toBe(404);
 
-  expect((await api(admin, '/process/types/A/impact', { flows: [] })).status).toBe(404);
+  expect(
+    (await api(admin, '/process/types/A/impact', { flows: [] })).status,
+  ).toBe(404);
 
   // Roles that follow a role, and the templates: a reader may ask; no session and no grant are refused.
   const roles = '/process/roleSuggestions?type=A&after=accountant';
@@ -1417,7 +1412,7 @@ test('drafting from words and resolving a draft: refusals, a model answer built 
 }) => {
   const { admin, reader, stranger } = await world(app, testApp, database);
   const roles = [{ key: 'boss', title: 'Boss' }];
-  const body = { text: 'above 100 the boss approves', roles };
+  const body = { text: 'above 100 the boss approves' };
   const anonymous = await testApp.request('/process/types/A/draft', {
     method: 'POST',
     headers: {
@@ -1437,7 +1432,7 @@ test('drafting from words and resolving a draft: refusals, a model answer built 
   expect([412, 400, 503]).toContain(refused.status);
   expect(refused.status).not.toBe(500);
   expect(
-    (await api(admin, '/process/types/A/draft', { text: 'x', roles })).status,
+    (await api(admin, '/process/types/A/draft', { text: 'x' })).status,
   ).toBe(400);
 
   // The model's answer, built and checked as any draft: the lane order, the default last, the role named.
@@ -1523,4 +1518,36 @@ test('drafting from words and resolving a draft: refusals, a model answer built 
     flows: lanes,
   });
   expect(small.body.data).toMatchObject({ flow: { key: 'rest' } });
+});
+
+test('the type detail names who saved the parameters in force', async ({
+  app,
+  testApp,
+  database,
+}) => {
+  const { admin } = await world(app, testApp, database);
+  const first = await api(admin, '/process/types/A');
+  const expectedVersion = Number(
+    (first.body.data!.parameterVersion as { version: number } | null)
+      ?.version ?? 0,
+  );
+  const saved = await api(
+    admin,
+    '/process/types/A/parameters',
+    { values: { overrunB: 5 }, expectedVersion },
+    'PUT',
+  );
+  expect(saved.status).toBe(200);
+  const after = await api(admin, '/process/types/A');
+  const version = after.body.data!.parameterVersion as {
+    version: number;
+    savedById: string | null;
+    savedByName: string | null;
+  };
+  expect(version.version).toBe(expectedVersion + 1);
+  expect(version.savedById).toBeTruthy();
+  expect(typeof version.savedByName).toBe('string');
+  expect(version.savedByName).not.toBe('');
+  // Unauthenticated: refused, no name leaks.
+  expect((await testApp.request('/process/types/A')).status).toBe(401);
 });

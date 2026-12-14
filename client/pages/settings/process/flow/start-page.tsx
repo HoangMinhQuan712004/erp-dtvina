@@ -19,20 +19,23 @@ import { useSuggestions, type Suggestion, type TypeFlow } from './data.js';
 /**
  * A type with no flow yet (docs/design/luong-duyet-dag.md, 5.2; mock 04, 05): one question, "Ai duyệt …?", and the
  * ways to start: three ready-made flows, a copy of another type's flow, or an empty diagram. Whatever is picked lands on
- * the diagram unsaved; the save bar offers "Lưu luồng" after it. The place where a sentence is typed for the AI
- * (`Vẽ luồng`, đợt 2b) is not drawn until the AI door of the page is open.
+ * the diagram unsaved; the save bar offers "Lưu luồng" after it. Above the templates sits the box where a sentence is
+ * typed for the AI (`describe`, đợt 2b, mock 04): the page gives it only when the AI door for building flows is open.
  */
 export function StartPage({
   type,
   title,
   onStart,
   onLearn,
+  describe,
 }: {
   readonly type: string;
   readonly title: string;
   readonly onStart: (graph: FlowGraph) => void;
   /** Names of people and units a copied flow mentions, so its cards can say them. */
   readonly onLearn: (refs: TypeFlow['refs']) => void;
+  /** The sentence box (`DescribeBox`), when the person may use it. */
+  readonly describe?: ReactElement | null;
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
@@ -170,6 +173,7 @@ export function StartPage({
         </>
       ) : (
         <>
+          {describe}
           <p className='text-13 text-muted-foreground'>
             {t('luongDuyet.tpl.or')}
           </p>

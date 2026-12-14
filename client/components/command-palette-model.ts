@@ -52,16 +52,30 @@ const UNLISTED_TITLES: Readonly<Record<string, string>> = {
 /** Translates a route's title in the route's own package namespace. */
 export type RouteTitle = (title: string, packageName: string) => string;
 
+// Application change (perf-load round 2, 2026-12-14): one walk of the tree per route list; `palettePages` looks up a few
+// hundred names and each lookup walked the whole tree (12 ms at start-up). The first route of a name wins, as before.
+const routesByName = new WeakMap<
+  readonly AppClientRegisteredRoute[],
+  Map<string, AppClientRegisteredRoute>
+>();
+
 function findRouteByName(
   routes: readonly AppClientRegisteredRoute[],
   name: string,
 ): AppClientRegisteredRoute | undefined {
-  for (const route of routes) {
-    if (route.name === name) return route;
-    const nested = findRouteByName(route.children ?? [], name);
-    if (nested) return nested;
+  let index = routesByName.get(routes);
+  if (!index) {
+    const found = new Map<string, AppClientRegisteredRoute>();
+    const walk = (list: readonly AppClientRegisteredRoute[]): void => {
+      for (const route of list) {
+        if (route.name && !found.has(route.name)) found.set(route.name, route);
+        if (route.children) walk(route.children);
+      }
+    };
+    walk(routes);
+    routesByName.set(routes, (index = found));
   }
-  return undefined;
+  return index.get(name);
 }
 
 function subtreeKeys(route: AppClientRegisteredRoute): string[] {

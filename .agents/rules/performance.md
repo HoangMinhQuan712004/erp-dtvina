@@ -278,6 +278,60 @@ on hot paths", [perf-client.md](../../docs/design/perf-client.md) sections 9 to 
     "New …" entries) about 200 ms at CPU x4. Guards: the "Speed guards" tests of `tests/client/command-palette.test.tsx`
     and the read count in `tests/server/global-search.test.ts`.
 
+## Page reload (perf-load, 2026-12-14)
+
+F5 on any page took 1.6 to 1.9 s on staging. Where it went, measured on the production build (image `2c0a777c`, restored staging
+backup on a temporary PostgreSQL, own h2 Caddy; the box is shared, load 3 to 5, so compare builds only rep by rep):
+
+- The network is not the bottleneck: HTML 105 ms, the entry script (about 740 KB gzip) is cached on a reload, assets are already
+  `immutable`. The splash draws at about 800 ms, the shell at 1.1 s and the content at 1.4 to 1.5 s. The rest is the main thread:
+  the entry module's top level (230 to 360 ms), the vi-VN dictionary (`rebrand`, `addResourceBundle`'s JSON clone: 90 to 130 ms),
+  react-router compiling about 600 patterns, and the start-up requests that went one round trip each (session, brand, preferences
+  and locale, permissions/framework/badges, page data: about 300 ms apart).
+- Method (reuse it): `scripts/perf/measure-reload.mjs` (cold/warm, marks html, js, splash, shell, content; `BASES=a,b` alternates
+  builds rep by rep; `RTT=100` adds latency), `profile-load.mjs`, `load-frames.mjs`, `profile-lines.mjs`, `profile-window.mjs`
+  and `profile-stacks.mjs` (CPU profiles mapped to original sources), `bundle-output.mjs`, `bundle-graph.mjs` (what the entry
+  holds and which import edge pulls it in). Build for analysis with `APP_BUILD_SOURCEMAP=1` (add `APP_BUILD_MINIFY=0` for
+  line-level names). A client-only change needs no image: assemble the vite output with `dist/client/{extensions,locales,pages}`
+  and bind-mount it over `/app/dist/client` of the same image; the old client of that image is the "before".
+- Traps: Chrome keeps nothing in its HTTP cache for an origin whose certificate error was bypassed, so a "warm" load behind
+  `--ignore-certificate-errors` or `ignoreHTTPSErrors` is a cold one; pass `--ignore-certificate-errors-spki-list=<sha256 of
+  the key>` instead (the script does). `vite build` needs `NODE_OPTIONS=--max-old-space-size=3584` here.
+- Done: (1) the route files no longer pull screens into the entry chunk (`invoices/kind-defs.ts`, `payments/kind-defs.ts`,
+  `parseConditions` from `data-table/filter-model`, `RepostFields` and `LedgerMergeFields` behind `lazy`): entry 2459 to
+  1974 KB raw, 740 to 589 KB gzip. (2) `index.html` starts the four requests that need no user id (permissions, accounting
+  framework, assistant and inbox badges) as fetch preloads beside the bundle for a device that has signed in before
+  (`erp2.login.identifier`): they start at 250 ms instead of 1.1 s and are used once, not twice. (3) `rebrand` copies only what
+  changes (was two arrays per node). (4) `prefetchRouteModules` uses the memoized `matchRouteTree`. (5) `company-day.ts` builds
+  its `Intl.DateTimeFormat` on first use. (6) `vite.config.ts` memoizes react-router's `compilePath` (pure; it ran for every
+  route on every address change). Guard: `tests/project/startup-load.test.ts`.
+- Left, with the measured size: the agents plugin has no `sideEffects: false`, so its barrel pulls chat, `ai`, `@ai-sdk/react`
+  and zod into the entry (about 280 KB minified; needs a change in the plugin or a pnpm patch); the command palette builds its
+  page list eagerly (about 28 ms, the Home page's Recent block reads it too); i18next clones every bundle on load (about 50 ms
+  for a 940 KB dictionary: split the dictionary per module and load it with its route); Caddy: `encode zstd gzip` could add
+  `br` (about 15 % smaller than gzip for the entry), and `preload` hints for the entry chunk's own static imports could be
+  sent as `Link` headers (proposal only; Caddy was not edited).
+- **Round 2 (perf-load 2, 2026-12-14)**, same method, build of the working tree with and without the changes, two app
+  containers on one restored PostgreSQL, alternated rep by rep, 15 reps, warm: Home `content` 1079 to 1016 ms (long tasks 420 to
+  349), `/settings/permissions` 1085 to 945 ms. CPU profile (`profile-load.mjs`, `profile-stacks.mjs`) found, and now fixed:
+  (1) `addResourceBundle` of i18next 51 ms: `JSON.parse(JSON.stringify())` of the whole vi-VN and en-US bundle; (2) `getLocaleLabel` 30 ms:
+  `getLocaleDefinitions()` builds an `Intl.DisplayNames` per language (10 ms each cold) at start and in every `useLocale` render;
+  both in `client/lib/shared-dictionaries.ts` (a patch of `I18nRuntime.prototype` from the app, `node_modules` untouched; `skipCopy`
+  is i18next's own option, and the language names are written for the three shipped languages); (3) `buildRouteNavigation`,
+  `buildPageNavigation`, `buildSettingsCatalog` ran again for the same routes and denied set (sidebar, selection, palette, Home;
+  `withSettingsShell` returned a new array every call): now one answer per input pair (`route-navigation.ts`, `settings-shell.ts`);
+  (4) the palette's `findRouteByName` walked the whole tree per name (12 ms): one index per tree (`command-palette-model.ts`).
+  The palette's page list is no longer a cost worth moving (3 ms); Home's Recent block reads it, so it stays eager.
+  **Not fixed, by decision:** the agents plugin. Measured in the entry (`bundle-contents.mjs`): `ai` 709 KB, `zod` 361 KB,
+  `@ai-sdk/provider-utils` 152 KB, `@ai-sdk/react` 39 KB, plugin 282 KB of source before minifying (about 280 KB after, about 90
+  KB gzip) and about 25 to 30 ms of evaluation (zod `init` 6 to 19 ms) plus its parse. Cause: `sideEffects: false` is already set; the
+  eager edges are `shell/layout.js` -> `chat/provider.js` -> `chat/controller.js` (`import { Chat, useChat } from '@ai-sdk/react'`,
+  `isToolUIPart` from `ai`) and `chat/api.js` (`DefaultChatTransport`, `UI_MESSAGE_STREAM_HEADERS` from `ai`), reached by
+  `plugin.js` through the layout extension and the header button. A patch would make `ChatProvider` load `controller.js` and `api.js`
+  with `import()` when the panel opens or the first chat call happens (the header button and `shell/attention.js` need only
+  `chat/provider` state and `ChatApi.list`, which can use a plain `fetch` without `ai`). Risk: every plugin upgrade re-applies a
+  patch on four files of compiled output; `chatPanelPreloader` already loads the panel lazily, so the seam exists.
+
 ## Checklist for a new module
 
 - [ ] Server items 1 to 5 hold for every new endpoint, with a query-count test and an `EXPLAIN` on PostgreSQL for each

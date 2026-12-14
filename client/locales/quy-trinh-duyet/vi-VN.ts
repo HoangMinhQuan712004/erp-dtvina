@@ -191,7 +191,7 @@ export const quyTrinh7 = {
   save: 'Lưu',
   done: 'Xong',
   undo: 'Hoàn tác',
-  runs: 'Lịch sử chạy',
+  runs: 'Lượt chạy',
   saved: 'Đã lưu luồng',
   undoRemoved: 'Đã bỏ một làn.',
   undoMerged: 'Đã gộp.',

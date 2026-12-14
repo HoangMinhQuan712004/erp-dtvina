@@ -9,7 +9,7 @@ export const pageTabs = {
     title: 'Quy trình duyệt',
     types: 'Luồng duyệt',
     delegations: 'Uỷ quyền',
-    runs: 'Lịch sử chạy',
+    runs: 'Lượt chạy',
   },
   inbox: {
     title: 'Hộp thư và việc của tôi',

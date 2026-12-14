@@ -1,7 +1,14 @@
-import { LedgerMergeFields } from './fields.js';
+import { lazy } from 'react';
+
 import { MERGE_ICON, MERGE_KEY, MERGE_LINES, MERGE_PATH, MERGE_ROUTE_NAME } from './config.js';
 import { mergeEditable } from './model.js';
 import type { ScreenConfig } from '../doc-screen/types.js';
+
+// The fields load when the screen opens (perf-load, 2026-12-14): a static import put the editor of the lines and the data table
+// into the first download of every page, through the route file.
+const LedgerMergeFields = lazy(() =>
+  import('./fields.js').then((module) => ({ default: module.LedgerMergeFields })),
+);
 
 /**
  * Gộp tài khoản: a catalog-kind type (no approval) with its own screen. The body of the add request carries the target and the

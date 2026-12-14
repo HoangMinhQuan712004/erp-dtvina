@@ -14,10 +14,16 @@ import { SALES_TAXES_SPEC } from '../../catalogs/line-specs.js';
  * stands on the screen (`HEAD_SURFACE`, which a test compares with the server's list).
  */
 
-export const PAYMENT_TYPE = 'paymentEntry';
-export const PAYMENT_ROUTE_NAME = 'accountingPaymentEntries';
-export const PAYMENT_PATH = '/payment-entries';
-export const PAYMENT_ICON = Banknote;
+// The route's few constants are in `kind-defs.ts` (perf-load, 2026-12-14): the route file imports them from there, so it does not pull in
+// this file's line tables, which need the editor, the data table and the drag-and-drop library.
+import {
+  PAYMENT_ICON,
+  PAYMENT_PATH,
+  PAYMENT_ROUTE_NAME,
+  PAYMENT_TYPE,
+} from './kind-defs.js';
+
+export { PAYMENT_ICON, PAYMENT_PATH, PAYMENT_ROUTE_NAME, PAYMENT_TYPE };
 const KEY = PAYMENT_TYPE as unknown as CatalogKey;
 
 export const PAYMENT_KINDS = ['receive', 'pay', 'internalTransfer'] as const;

@@ -3,7 +3,7 @@ import type {
   AppClientRouteComponentModule,
 } from '@nocobase/app-client/plugins';
 import { useEffect } from 'react';
-import { matchPath, useHref } from 'react-router';
+import { useHref } from 'react-router';
 
 import { matchRouteTree } from './route-navigation.js';
 
@@ -43,21 +43,12 @@ export function loadRouteModule(
 export function prefetchRouteModules(
   routes: readonly AppClientRegisteredRoute[],
   pathname: string,
-  ancestors: readonly AppClientRegisteredRoute[] = [],
 ): void {
-  const matched = routes.filter(
-    (route) =>
-      route.path && matchPath({ path: route.path, end: true }, pathname),
-  );
-  // Among routes that all fit, the router takes the one without a parameter or a star (`/invoices/new` over
-  // `/invoices/:id`); loading the other would fetch a heavy page nobody opens.
-  const fixed = matched.filter((route) => !/[:*]/u.test(route.path));
-  for (const route of fixed.length ? fixed : matched)
-    for (const member of [...ancestors, route])
-      if (member.componentLoader) void loadRouteModule(member.componentLoader);
-  for (const route of routes)
-    if (route.children?.length)
-      prefetchRouteModules(route.children, pathname, [...ancestors, route]);
+  // Application change (perf-load, 2026-12-14): the matches come from `matchRouteTree`, which remembers them per route
+  // tree and address, instead of compiling a pattern per route (about 600 routes, 25 to 40 ms at start-up). The router's
+  // own ranking also picks `/invoices/new` over `/invoices/:id`, so no heavy page nobody opens is fetched.
+  for (const { route } of matchRouteTree(routes, pathname) ?? [])
+    if (route.componentLoader) void loadRouteModule(route.componentLoader);
 }
 
 /**

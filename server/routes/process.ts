@@ -21,8 +21,22 @@ import { createMiddleware } from 'hono/factory';
 import { isGraph, type FlowGraph } from '@erp2/approval-graph';
 import { z } from 'zod';
 
+import { draftFlow, rolesOf } from '../approval/ai-flow.js';
+import {
+  decodeLogCursor,
+  flowLog,
+  LOG_KINDS,
+  type LogKind,
+} from '../approval/log.js';
 import { normalizeDiagram } from '../approval/graph.js';
 import { moneyFieldOf } from '../approval/money.js';
+import {
+  listRuns,
+  runCounts,
+  runDetail,
+  type RunsContext,
+} from '../approval/runs.js';
+import { userDirectoryToken } from '../users/directory.js';
 import {
   FlowDefinitionError,
   normalizeFlow,
@@ -31,6 +45,7 @@ import {
 import { MEMBER_KINDS } from '../approval/state.js';
 import { approvalServiceToken } from '../approval/service.js';
 import { DesignError, processDesignServiceToken } from '../approval/design.js';
+import { organizationServiceToken } from '../organization/service.js';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import { ASSISTANT_ACCESS } from '../agents/chat-access.js';
 import { auditServiceToken } from '../audit/service.js';
@@ -47,6 +62,11 @@ import { processEngineToken } from '../process/engine.js';
 import { lifecycleNameOf } from '../process/lifecycle.js';
 import { ParameterError } from '../process/parameters.js';
 import { PROCESS_SETTINGS } from '../providers/process.js';
+import {
+  markReplayed,
+  operationReceipt,
+  RECEIPT_NOTE,
+} from '../shared/operation-receipt.js';
 import { callerOf, translate as translateDocuments } from './documents.js';
 
 const SETTINGS = { type: 'settings', id: PROCESS_SETTINGS.id } as const;
@@ -151,6 +171,16 @@ const ResolveInput = z
     rejectAt: z.string().min(1).max(64).optional(),
   })
   .strict();
+const RunListQuery = z
+  .object({
+    view: z.enum(['waiting', 'stuck', 'failed', 'done', 'all']).optional(),
+    type: typeKey.optional(),
+    search: z.string().trim().max(100).optional(),
+    cursor: z.string().max(400).optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+  })
+  .strict();
+const ApprovalRunParams = z.object({ id: z.string().min(1).max(64) }).strict();
 const SamplesQuery = z
   .object({ limit: z.coerce.number().int().min(1).max(20).optional() })
   .strict();
@@ -165,6 +195,27 @@ const ParametersInput = z
   })
   .strict();
 
+/** `kinds` is a comma list of `flow`, `active`, `parameters`; anything else is 400. */
+const LogQuery = z
+  .object({
+    cursor: z.string().min(1).max(512).optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+    kinds: z
+      .string()
+      .max(64)
+      .refine((value) =>
+        value
+          .split(',')
+          .every((kind) => (LOG_KINDS as readonly string[]).includes(kind)),
+      )
+      .transform((value) => [...new Set(value.split(','))] as LogKind[])
+      .optional(),
+    actorId: z.string().min(1).max(64).optional(),
+    from: z.iso.datetime({ offset: true }).optional(),
+    to: z.iso.datetime({ offset: true }).optional(),
+  })
+  .strict();
+
 const RoleSuggestionsQuery = z
   .object({
     type: typeKey,
@@ -176,18 +227,10 @@ const DraftInput = z
   .object({
     /** The flow in the person's own words. */
     text: z.string().trim().min(3).max(1000),
-    /** The roles the draft may name (key and display name); the model is told no others. */
-    roles: z
-      .array(
-        z
-          .object({
-            key: z.string().min(1).max(64),
-            title: z.string().min(1).max(200),
-          })
-          .strict(),
-      )
-      .min(1)
-      .max(300),
+    /** Where on the diagram to add ("cuối nhánh Từ 1 đến dưới 20 triệu"), from the "Tả bằng lời…" item of a "+". */
+    at: z.string().trim().min(1).max(300).optional(),
+    /** The diagram on the page (unsaved edits included), so a sentence can change it; the empty one when left out. */
+    graph: z.unknown().optional(),
   })
   .strict();
 
@@ -241,6 +284,7 @@ export const processRoutes: AppApiRouteContribution<Application> =
     const authz = app.container.resolve(authorizationToken);
     const engine = () => app.container.resolve(processEngineToken);
     const documents = () => app.container.resolve(documentServiceToken);
+    const approval = () => app.container.resolve(approvalServiceToken);
     /** Display names by user id; empty without the user administration service. */
     const namesOf = async (
       ids: readonly string[],
@@ -272,87 +316,6 @@ export const processRoutes: AppApiRouteContribution<Application> =
       return type;
     };
 
-    const DAY = 86_400_000;
-    /**
-     * The figures of one type (docs/design/vong-3-quy-trinh-danh-so.md): documents waiting and the oldest wait, and in
-     * the last 30 days how many were approved or returned and how long approving took on average. Counts are grouped
-     * in SQL; the average reads at most the 2000 newest approvals, so it is bounded however many runs exist.
-     */
-    const runStats = async (key: string) => {
-      const query = app.container
-        .resolve(databaseManagerToken)
-        .connection().query;
-      const since = new Date(Date.now() - 30 * DAY);
-      const waiting = await query
-        .selectFrom('approvalRuns')
-        .select((eb) => [
-          eb.fn.countAll().as('count'),
-          eb.fn.min('submittedAt').as('oldest'),
-        ])
-        .where('type', '=', key)
-        .where('status', '=', 'running')
-        .executeTakeFirst<{
-          count: number | string;
-          oldest: Date | string | null;
-        }>();
-      const ended = await query
-        .selectFrom('approvalRuns')
-        .select((eb) => ['status', eb.fn.countAll().as('count')])
-        .where('type', '=', key)
-        .where('status', 'in', ['approved', 'returned'])
-        .where('endedAt', '>=', since)
-        .groupBy('status')
-        .execute<{ status: string; count: number | string }>();
-      const durations = await query
-        .selectFrom('approvalRuns')
-        .select(['submittedAt', 'endedAt'])
-        .where('type', '=', key)
-        .where('status', '=', 'approved')
-        .where('endedAt', '>=', since)
-        .orderBy('endedAt', 'desc')
-        .limit(2000)
-        .execute<{
-          submittedAt: Date | string;
-          endedAt: Date | string | null;
-        }>();
-      const spans = durations
-        .filter((row) => row.endedAt)
-        .map(
-          (row) =>
-            new Date(row.endedAt!).getTime() -
-            new Date(row.submittedAt).getTime(),
-        )
-        .filter((span) => span >= 0);
-      const count = (status: string) =>
-        Number(ended.find((row) => row.status === status)?.count ?? 0);
-      return {
-        waitingCount: Number(waiting?.count ?? 0),
-        oldestWaitingAt: waiting?.oldest
-          ? new Date(waiting.oldest).toISOString()
-          : null,
-        approvedCount30d: count('approved'),
-        returnedCount30d: count('returned'),
-        averageApprovalSeconds30d: spans.length
-          ? Math.round(
-              spans.reduce((sum, span) => sum + span, 0) / spans.length / 1000,
-            )
-          : null,
-      };
-    };
-    /** Documents of the type by status (all of them, not by the caller's view scope): the numbers of the diagram. */
-    const statusCounts = async (type: DocumentType) => {
-      const rows = await app.container
-        .resolve(databaseManagerToken)
-        .connection()
-        .query.selectFrom(type.collection)
-        .select((eb) => ['status', eb.fn.countAll().as('count')])
-        .groupBy('status')
-        .execute<{ status: string; count: number | string }>();
-      return Object.fromEntries(
-        rows.map((row) => [row.status, Number(row.count)]),
-      );
-    };
-
     const designs = () => app.container.resolve(processDesignServiceToken);
 
     router.use('/process/*', auth.required(), authz.middleware());
@@ -364,7 +327,7 @@ export const processRoutes: AppApiRouteContribution<Application> =
         tags: ['Process'],
         summary: 'Document types and their processes',
         description:
-          "Every registered document type: its process version, whether it has an execution part, its parts and how many parameters it declares, and its approval flow in one line (`flow`): `active` (Cần duyệt), `version`, `steps`, `summary` (`kind` none, chain or branched, the step `titles` before the first fork, the `field` and `branches` of that fork) and `issues` (`errors`, `warnings` the checker finds). No figure about documents: the page that configures a flow carries none. Titles are translation keys.",
+          'Every registered document type: its process version, whether it has an execution part, its parts and how many parameters it declares, and its approval flow in one line (`flow`): `active` (Cần duyệt), `version`, `steps`, `summary` (`kind` none, chain or branched, the step `titles` before the first fork, the `field` and `branches` of that fork) and `issues` (`errors`, `warnings` the checker finds). No figure about documents: the page that configures a flow carries none. Titles are translation keys.',
         operationId: 'listProcessTypes',
         responses: { '200': dataResponse(z.array(Anything)), ...errors },
       }),
@@ -406,7 +369,7 @@ export const processRoutes: AppApiRouteContribution<Application> =
         tags: ['Process'],
         summary: 'The process of one document type',
         description:
-          "The diagram of its current version (`diagram.description` for the lifecycle diagram component, `diagram.mermaid` as text), the versions documents still run, the parts of its execution, each parameter with its bounds, default and current value, the parameter version new documents take, the follow-up actions with the step they run on, how it is created from each source, and the approval seam: Gửi duyệt's label and the flows (none before phase 9), `stats` (waiting now, the oldest wait, approved and returned in 30 days, the average approval time) and `statusCounts` (documents by status, all of them, not by the caller's view scope).",
+          "The diagram of its current version (`diagram.description` for the lifecycle diagram component, `diagram.mermaid` as text), the versions documents still run, the parts of its execution, each parameter with its bounds, default and current value, the parameter version new documents take (`parameterVersion`: `id`, `version`, `savedById`, `savedByName` (null for a person who is gone or a system save), `savedAt`), the follow-up actions with the steps they run on, how it is created from each source, and the approval seam: Gửi duyệt's label and the flows. Each parameter carries `binding` (the `state` or `transition` it governs, `null` when it names none) so the Trạng thái tab can put it in the block of its state. No figure about documents: the page that configures a process carries none (the Lượt chạy tab has them).",
         operationId: 'getProcessType',
         responses: { '200': dataResponse(Anything), ...errors },
       }),
@@ -419,6 +382,10 @@ export const processRoutes: AppApiRouteContribution<Application> =
           .resolve(databaseManagerToken)
           .connection();
         const current = await process.parameters.current(connection, type.key);
+        // Who saved the parameters in force, for "lưu 05/12/2026 bởi …" on the Trạng thái tab.
+        const savedBy = await namesOf(
+          current?.savedById ? [current.savedById] : [],
+        );
         const values = await process.parameters.valuesFor(
           connection,
           type,
@@ -429,6 +396,8 @@ export const processRoutes: AppApiRouteContribution<Application> =
           lifecycleNameOf(type.key, type.processModel.version),
         );
         const gate = process.approvalGate();
+        const configuration = diagramParameterConfiguration(type.processModel);
+        const bound = configuration?.groups[0]?.fields ?? {};
         return context.json({
           data: {
             type: type.key,
@@ -440,9 +409,7 @@ export const processRoutes: AppApiRouteContribution<Application> =
               // The type's parameter bindings, so the diagram offers the parameter editor on the steps they govern.
               description: {
                 ...view.description,
-                parameterConfiguration: diagramParameterConfiguration(
-                  type.processModel,
-                ),
+                parameterConfiguration: configuration,
               },
               mermaid: view.diagram,
             },
@@ -460,6 +427,7 @@ export const processRoutes: AppApiRouteContribution<Application> =
                 description: parameter.description ?? null,
                 default: parameter.default,
                 ...(parameter.type === 'boolean' ? {} : bounds(parameter)),
+                binding: bound[name]?.bindings[0] ?? null,
                 value: values[name],
               }),
             ),
@@ -468,6 +436,9 @@ export const processRoutes: AppApiRouteContribution<Application> =
                   id: current.id,
                   version: current.version,
                   savedById: current.savedById,
+                  savedByName: current.savedById
+                    ? (savedBy[current.savedById] ?? null)
+                    : null,
                   savedAt: current.savedAt,
                 }
               : null,
@@ -476,8 +447,9 @@ export const processRoutes: AppApiRouteContribution<Application> =
                 (version.followUps ?? []).map((item) => ({
                   name: item.name,
                   title: item.title,
-                  on: item.on,
+                  on: Array.isArray(item.on) ? item.on : [item.on],
                   attempts: item.retry?.attempts ?? 3,
+                  retry: { attempts: item.retry?.attempts ?? 3 },
                   version: version.version,
                 })),
               )
@@ -493,8 +465,6 @@ export const processRoutes: AppApiRouteContribution<Application> =
               submitLabel: await gate.submitLabel(type.key),
               flows: await gate.flowsOf(type.key),
             },
-            stats: await runStats(type.key),
-            statusCounts: await statusCounts(type),
           },
         });
       },
@@ -539,7 +509,8 @@ export const processRoutes: AppApiRouteContribution<Application> =
         tags: ['Process'],
         summary: 'Save a new version of the parameters of a type',
         description:
-          'Only new documents take it. Values left out keep their current value; each must fit its declaration (400 `INVALID_VALUE`). `expectedVersion` is the version the page showed; a newer one answers 409 `CONFLICT`. Written to the audit trail with each change, old → new.',
+          'Only new documents take it. Values left out keep their current value; each must fit its declaration (400 `INVALID_VALUE`). `expectedVersion` is the version the page showed; a newer one answers 409 `CONFLICT` with `error.metadata` = `{ version, savedByName, savedAt, values }`, the version in force now, so the page can show it without asking again. Written to the audit trail with each change, old → new.' +
+          RECEIPT_NOTE,
         operationId: 'saveProcessParameters',
         responses: {
           '200': dataResponse(Anything),
@@ -553,17 +524,235 @@ export const processRoutes: AppApiRouteContribution<Application> =
         const { type } = context.req.valid('param');
         const { values, expectedVersion } = context.req.valid('json');
         const caller = callerOf(context);
+        const receipt = operationReceipt(context, app.appName, caller.userId);
         documentType(type);
-        return context.json({
-          data: await translate(() =>
+        try {
+          const saved = await translate(() =>
             engine().parameters.save(
               type,
               values,
               expectedVersion,
               caller.userId,
+              receipt,
             ),
+          );
+          markReplayed(context, receipt);
+          return context.json({ data: saved });
+        } catch (error) {
+          const newer =
+            error instanceof ApiError && error.reason === 'CONFLICT'
+              ? await engine().parameters.current(
+                  app.container.resolve(databaseManagerToken).connection(),
+                  type,
+                )
+              : undefined;
+          if (!newer || !(error instanceof ApiError)) throw error;
+          const names = await namesOf(newer.savedById ? [newer.savedById] : []);
+          throw new ApiError({
+            status: 'ABORTED',
+            reason: 'CONFLICT',
+            domain: 'process',
+            message: error.message,
+            metadata: {
+              version: newer.version,
+              savedByName: newer.savedById
+                ? (names[newer.savedById] ?? null)
+                : null,
+              savedAt: newer.savedAt,
+              values: newer.values,
+            },
+          });
+        }
+      },
+    );
+
+    router.get(
+      '/process/types/:type/log',
+      allowed('read'),
+      describeRoute({
+        tags: ['Process'],
+        summary:
+          'Nhật ký of a document type: every change to how it is approved',
+        description:
+          'Newest first, 30 lines a page from `cursor` (`meta.nextCursor`), three sources merged by `(at, id)`: `flowVersion` (a saved version of any flow of the type, `version`, `schema` 1 or 2, `current`, `steps`, `first`, `previousSchema`, `auto` for the migration\'s, and `changes`: at most three of what changed since the version before, each `{ op: add|remove|change, what, node, … }` as `diffFlows` words them, `more` counting the rest), `flowActive` (Cần duyệt switched on or off: `active`, `eventId`) and `parameters` (a saved version of the parameters: `parameterVersion`, `parameters` each `{ name, from, to }`, `eventId`). `eventId` is the audit row that opens "Chi tiết thao tác" for a reader of the trail. `kinds` (comma list of `flow`, `active`, `parameters`), `actorId`, `from` and `to` narrow it; a wrong `kinds` is 400. Titles and sentences are the browser\'s: no text here. Requires `settings:process` read; it names only this type.',
+        operationId: 'listProcessTypeLog',
+        responses: { '200': dataResponse(z.array(Anything)), ...errors },
+      }),
+      apiValidator('param', TypeParams),
+      apiValidator('query', LogQuery),
+      async (context) => {
+        const { type: key } = context.req.valid('param');
+        const query = context.req.valid('query');
+        const type = documentType(key);
+        if (query.cursor && !decodeLogCursor(query.cursor))
+          throw new ApiError({
+            status: 'INVALID_ARGUMENT',
+            reason: 'INVALID_CURSOR',
+            domain: 'process',
+            message: 'This cursor does not belong to the log.',
+          });
+        const page = await flowLog(
+          {
+            connection: app.container
+              .resolve(databaseManagerToken)
+              .connection(),
+            type,
+            names: namesOf,
+          },
+          {
+            limit: query.limit ?? 30,
+            kinds: query.kinds ?? [...LOG_KINDS],
+            ...(query.cursor ? { cursor: query.cursor } : {}),
+            ...(query.actorId ? { actorId: query.actorId } : {}),
+            ...(query.from ? { from: new Date(query.from) } : {}),
+            ...(query.to ? { to: new Date(query.to) } : {}),
+          },
+        );
+        return context.json(page);
+      },
+    );
+
+    /** What the run readers need from the application, for the caller (their view scopes decide which documents show). */
+    const runsContext = (context: Context): RunsContext => {
+      const caller = callerOf(context);
+      const registry = app.container.resolve(documentRegistryToken);
+      return {
+        connection: app.container.resolve(databaseManagerToken).connection(),
+        now: new Date(),
+        people: async () => {
+          const people = await app.container
+            .resolve(userDirectoryToken)
+            .people();
+          // "Không còn trong đơn vị" (design 6.6): no seat of any kind in an active unit. An application whose
+          // organisation has no active unit yet has nobody to judge by, so nobody counts as out of it.
+          const org = await app.container
+            .resolve(organizationServiceToken)
+            .snapshot();
+          const inUnit = (id: string): boolean =>
+            [
+              ...(org.membershipsOf.get(id)?.map((row) => row.unitId) ?? []),
+              ...(org.headOf.get(id) ?? []),
+              ...(org.deputyOf.get(id) ?? []),
+            ].some((unitId) => org.effective.has(unitId));
+          return new Map(
+            people.map((person) => [
+              person.id,
+              {
+                name: person.name,
+                disabled: person.disabled,
+                noUnit: org.effective.size > 0 && !inUnit(person.id),
+              },
+            ]),
+          );
+        },
+        viewable: (type, ids) => documents().viewable(caller, type, ids),
+        failedRecords: async () => {
+          const out: { type: string; recordIds: readonly string[] }[] = [];
+          for (const type of registry.list()) {
+            if (type.kind !== 'document') continue;
+            const recordIds = await engine().effectRuns.stuckRecordIds(type);
+            if (recordIds.length) out.push({ type: type.key, recordIds });
+          }
+          return out;
+        },
+        typeOf: (key) => {
+          const type = registry.get(key);
+          return type?.kind === 'document' ? type : undefined;
+        },
+        graphOf: async (flowId, version) =>
+          (
+            await approval()
+              .getFlowVersion(flowId, version)
+              .catch(() => undefined)
+          )?.graph,
+      };
+    };
+
+    router.get(
+      '/process/runs/counts',
+      allowed('read'),
+      describeRoute({
+        tags: ['Process'],
+        summary: 'The numbers of the Lượt chạy filters',
+        description:
+          'How many runs wait (`waiting`), are stuck (`stuck`, read from at most 1000 running runs: `stuckCapped` says when that bound was reached) and how many documents have a follow-up action that failed every attempt (`failed`), plus `hint`: the one reason several stuck runs share, or null. Counted over every run, not by the caller’s document scopes (a number only; the list applies the scopes).',
+        operationId: 'countApprovalRuns',
+        responses: { '200': dataResponse(Anything), ...errors },
+      }),
+      async (context) => {
+        return context.json({ data: await runCounts(runsContext(context)) });
+      },
+    );
+
+    router.get(
+      '/process/runs',
+      allowed('read'),
+      describeRoute({
+        tags: ['Process'],
+        summary: 'Lượt chạy of every type',
+        description:
+          'The approval runs of all types, newest sent first, only for documents the caller may view. `view` is `waiting` (default), `stuck` (6.6 of the design: overdue with nothing set for it, a step nobody can take, or a wait far over the usual), `failed` (a follow-up action failed every attempt), `done` or `all`; `type` keeps one type, `search` a number or the sender’s name. Each row has `active` (the steps waiting now, several under a Song song, each with who it waits for), `waitingSince`, `overdueSince` and `stuck` (`code`, step, since). Pass `nextCursor` back as `cursor`.',
+        operationId: 'listApprovalRuns',
+        responses: {
+          '200': dataResponse(
+            z.object({
+              items: z.array(Anything),
+              nextCursor: z.string().nullable(),
+            }),
           ),
-        });
+          ...errors,
+        },
+      }),
+      apiValidator('query', RunListQuery),
+      async (context) => {
+        const query = context.req.valid('query');
+        const ctx = runsContext(context);
+        let submitterIds: string[] | undefined;
+        if (query.search) {
+          const matched = await app.container
+            .resolve(userDirectoryToken)
+            .match(query.search, { nameOnly: true });
+          submitterIds = (matched ?? [])
+            .slice(0, 50)
+            .map((person) => person.id);
+        }
+        const page = await translate(() =>
+          listRuns(ctx, {
+            view: query.view ?? 'waiting',
+            ...(query.type ? { type: query.type } : {}),
+            ...(query.search ? { search: query.search } : {}),
+            ...(submitterIds ? { submitterIds } : {}),
+            ...(query.cursor ? { cursor: query.cursor } : {}),
+            ...(query.limit ? { limit: query.limit } : {}),
+          }),
+        );
+        return context.json({ data: page });
+      },
+    );
+
+    router.get(
+      '/process/runs/:id',
+      allowed('read'),
+      describeRoute({
+        tags: ['Process'],
+        summary: 'One run in full',
+        description:
+          'The run of one Gửi duyệt: its row (as in the list), the diagram it took with the path the document went through, every step with who it waits for or who decided and when, the amount, and why it is stuck (`run.stuck`). 404 when the run does not exist or its document is outside the caller’s view scope. The follow-up actions and the history are read from `GET /process/types/:type/runs/:recordId`.',
+        operationId: 'getApprovalRun',
+        responses: { '200': dataResponse(Anything), ...errors },
+      }),
+      apiValidator('param', ApprovalRunParams),
+      async (context) => {
+        const { id } = context.req.valid('param');
+        const detail = await runDetail(runsContext(context), id);
+        if (!detail)
+          throw new ApiError({
+            status: 'NOT_FOUND',
+            reason: 'RUN_NOT_FOUND',
+            domain: 'process',
+            message: 'This run does not exist.',
+          });
+        return context.json({ data: detail });
       },
     );
 
@@ -956,7 +1145,7 @@ export const processRoutes: AppApiRouteContribution<Application> =
         tags: ['Process'],
         summary: 'Draft a flow from a sentence',
         description:
-          "Read-only: nothing is saved. The sentence (`text`) and the roles the draft may name go to the AI area's model as a background job with a fixed JSON Schema; the answer is built into lanes and checked by the same normalisation as any draft, so a field the type lacks or a role not in `roles` never comes back. Answers `{ flows }` in the shape `impact` and `resolve` take. Needs `approvalFlows` and the permission to use the assistant (`erp.assistant`); 412 `AI_NOT_CONFIGURED` when no chat model is set, 502 `AI_FAILED` when the model fails or answers something unusable.",
+          'Read-only: nothing is saved. The sentence (`text`), where to add it (`at`, from a "+"), the diagram on the page (`graph`, the saved flow when left out) and the company\'s roles go to the AI area\'s model as a background job with a fixed JSON Schema; the answer is built into a diagram (schema 2) and checked by `normalizeGraph` and `checkFlow` as a save would, so a field the type lacks or a role the company does not have never comes back. Answers `{ graph, issues, changes }`, or `{ issues, changes, question }` when the sentence leaves something out (the person is asked, nothing is drawn). Needs `approvalFlows` and the permission to use the assistant (`erp.assistant`); 412 `AI_NOT_CONFIGURED` when no chat model is set, 503 `AI_FAILED` when the model fails or answers something unusable twice.',
         operationId: 'draftProcessFlow',
         responses: { '200': dataResponse(Anything), ...errors },
       }),
@@ -964,7 +1153,7 @@ export const processRoutes: AppApiRouteContribution<Application> =
       apiValidator('json', DraftInput),
       async (context) => {
         const { type } = context.req.valid('param');
-        const { text, roles } = context.req.valid('json');
+        const { text, at, graph } = context.req.valid('json');
         const access = (
           context.var as unknown as { authz: AuthorizationContext }
         ).authz;
@@ -982,6 +1171,7 @@ export const processRoutes: AppApiRouteContribution<Application> =
             domain: 'process',
             message: 'The AI area is not set up.',
           });
+        const flowType = documentType(type);
         const online = app.container.resolve(agentsToken).onlineAgent;
         const ask = async (
           prompt: string,
@@ -1007,10 +1197,39 @@ export const processRoutes: AppApiRouteContribution<Application> =
             });
           }
         };
-        const flows = await design(() =>
-          designs().draftFromWords(type, text, roles, ask),
-        );
-        return context.json({ data: { flows } });
+        const approvals = app.container.resolve(approvalServiceToken);
+        const result = await draftFlow({
+          type: flowType,
+          text,
+          where: at,
+          graph:
+            graph === undefined
+              ? (await translate(() => approvals.getTypeFlow(type))).graph
+              : graph,
+          roles: await rolesOf(
+            app.container.resolve(authorizationToken).permissionSets,
+          ),
+          ask,
+          check: (candidate) =>
+            translate(() => approvals.checkProposal(type, candidate)),
+        });
+        if (!result.ok)
+          throw new ApiError({
+            status: 'UNAVAILABLE',
+            reason: 'AI_FAILED',
+            domain: 'process',
+            message: result.message.slice(0, 300),
+          });
+        return context.json({
+          data: {
+            ...(result.draft.graph ? { graph: result.draft.graph } : {}),
+            issues: result.draft.issues,
+            changes: result.draft.changes,
+            ...(result.draft.question
+              ? { question: result.draft.question }
+              : {}),
+          },
+        });
       },
     );
 

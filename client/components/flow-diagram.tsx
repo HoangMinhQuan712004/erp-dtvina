@@ -307,16 +307,29 @@ function TransitionLabel({
   const ref = useRef<SVGTextElement>(null);
   const backgroundRef = useRef<SVGRectElement>(null);
   useLayoutEffect(() => {
-    const box = ref.current?.getBBox();
-    if (!box || !backgroundRef.current) return;
-    for (const [key, value] of Object.entries({
-      x: box.x - 6,
-      y: box.y - 3,
-      width: box.width + 12,
-      height: box.height + 6,
-    })) {
-      backgroundRef.current.setAttribute(key, String(value));
-    }
+    const measure = () => {
+      const box = ref.current?.getBBox();
+      if (!box || !backgroundRef.current) return;
+      // The chip is a little roomier than the words: Vietnamese capitals and stacked marks ("Gửi duyệt") reach past the
+      // font's own box, and a chip that hugs the box cuts them.
+      for (const [key, value] of Object.entries({
+        x: box.x - 8,
+        y: box.y - 5,
+        width: box.width + 16,
+        height: box.height + 10,
+      })) {
+        backgroundRef.current.setAttribute(key, String(value));
+      }
+    };
+    measure();
+    // Measured with the fallback font, the chip would be narrower than the words once the real font arrives.
+    let alive = true;
+    void document.fonts?.ready.then(() => {
+      if (alive) measure();
+    });
+    return () => {
+      alive = false;
+    };
   }, [label, anchor]);
   return (
     <g transform={`translate(${x} ${y})`}>
@@ -335,7 +348,7 @@ function TransitionLabel({
                 // eslint-disable-next-line react/no-array-index-key
                 key={`${index}:${line}`}
                 x={0}
-                y={(index - (lines.length - 1) / 2) * 16}
+                y={(index - (lines.length - 1) / 2) * 18}
               >
                 {line}
               </tspan>
@@ -1084,6 +1097,8 @@ export interface FlowDiagramStepProps {
   readonly outcome?: FlowDiagramStepOutcome;
   /** Joined to the active state by a route left off the canvas. */
   readonly linked?: boolean;
+  /** Picked by the page (a block beside the diagram is open for it): a ring in the accent colour, nothing else changes. */
+  readonly selected?: boolean;
   readonly actions?: ReactNode;
   /** Supporting exits or details revealed by the canvas's active state. */
   readonly children?: ReactNode;
@@ -1098,6 +1113,7 @@ export function FlowDiagramStep({
   progress = 'plan',
   outcome,
   linked = false,
+  selected = false,
   actions,
   children,
 }: FlowDiagramStepProps): ReactElement {
@@ -1110,6 +1126,7 @@ export function FlowDiagramStep({
     <div
       data-execution-state={progress}
       data-exit-outcome={outcome ? outcomeKind : undefined}
+      data-selected={selected ? '' : undefined}
       className={cn(
         'relative flex h-full border bg-card text-card-foreground transition-[border-color,box-shadow,opacity]',
         card
@@ -1135,6 +1152,8 @@ export function FlowDiagramStep({
         progress === 'unreached' && 'border-dashed opacity-55',
         linked &&
           'opacity-100 outline-2 outline-offset-2 outline-primary/60 outline-dashed',
+        selected &&
+          'border-primary ring-2 ring-primary ring-offset-2 ring-offset-background',
       )}
     >
       <span

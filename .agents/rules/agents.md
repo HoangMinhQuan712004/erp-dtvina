@@ -97,7 +97,7 @@ The four AI tabs are application pages that replace the plugin's through `routeC
 - **Setup answers** still come from `GET /api/aiAssistant/setup` (`server/routes/ai-assistant.ts`, `server/agents/setup-status.ts`): booleans only. It reads the plugin's tables (`agRunners.lastSeenAt/status`, `agModelServices.enabled/models`, `agAgents.status/deletedAt/archivedAt`, `agSettings` keys `chat` and `models`): after an upgrade run `tests/server/ai-setup.test.ts`.
 - **Retired**: the "Bắt đầu" band (`ai-setup-band.tsx` deleted; `page-strip-extras.tsx` renders nothing), the usage note and the AI CSS block of `styles.css`. Their strings in `client/locales/cai-dat-gon/` are now unused.
 - **Plugin words still shown**: the Add runner dialog and the Skill editor are the plugin's, so their text, including "SKILL.md", comes from `client/locales/agents-vi-design.ts` overrides. Rewording them further means patching the plugin.
-- **Not offered**: choosing the default chat model (the plugin has `PUT agents/defaultModels/chat`, not used here).
+- **Not offered**: choosing the default chat model (the plugin keeps the default in its own settings, not used here).
 - **Tests**: `tests/client/ai-desk.test.ts` (pure logic, locale parity and coverage), `tests/client/ai-desk-wiring.test.ts` (overrides, `<Outlet />`, rules), `tests/client/page-tabs.test.tsx`, `tests/server/ai-setup.test.ts`.
 - **Checking in the browser**: dev has no runner or agent, so data states were checked with the plugin's JSON shapes returned by `page.route` (`storage/ui-workflow/soat-nham-nho/mock-ai.mjs`); the Add model service flow was done for real with a fake service (`127.0.0.1:9`, fake key) that was deleted. Never a real key.
 - **Chat** (`client/agents/ui.ts`, loaded by `agent-header-action.tsx`) is unchanged: report tool cards and sample questions.
@@ -128,3 +128,5 @@ Business actions and the application's own agents (`ensureSystem`; they are not 
 ## Tổng quan: bảng agent là DataTable (nguyên tắc 20, 2026-12-12)
 
 Bảng agent của Tổng quan là `DataTable` (`tableId='settings.ai.agents'`: cài đặt cột, kéo rộng, sắp xếp; thẻ trên điện thoại), không phải lưới tự vẽ. Câu "cần làm gì" của agent là dòng đỏ ngắn dưới tên (line-details.md), nút của nó ("Xem runner"...) là cột hành động của dòng. Dòng phụ "Ai hỏi được" và ô "Chưa máy nào cài..." xuống dòng, không cắt. Test của route `figures.askers` ở `tests/server/ai-setup.test.ts`.
+
+The approval-flow tools, cards and doors are in [approval.md](approval.md#ai-in-the-flow-page-đợt-2b-2026-12-14-docsdesignluong-duyet-dagmd-5b). The agents plugin keeps one action source: add an action through `extraAgentActions` in `server/agents/reports-provider.ts`, never a second `agents.actions.provide`.

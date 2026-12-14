@@ -1982,3 +1982,22 @@ html[data-phone-picker] [data-doc-detail-sheet] {
     --overlay-pad: 24px;
   }
 }
+
+/* The zoom and fullscreen stack of a diagram (React Flow draws its buttons 26px; .agents/rules/components.md, "Control shape
+   and touch size": 44px under a finger). 32px with a mouse, 44px with a finger; the stack and its corners stay as they are. */
+.react-flow .react-flow__controls-button {
+  width: 2rem;
+  height: 2rem;
+}
+.react-flow .react-flow__controls-button svg {
+  width: 1rem;
+  height: 1rem;
+  max-width: none;
+  max-height: none;
+}
+@media (pointer: coarse) {
+  .react-flow .react-flow__controls-button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+}

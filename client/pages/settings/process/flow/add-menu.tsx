@@ -1,5 +1,11 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { ClipboardPaste, GitBranch, Split, UserCheck } from 'lucide-react';
+import {
+  ClipboardPaste,
+  GitBranch,
+  Sparkles,
+  Split,
+  UserCheck,
+} from 'lucide-react';
 import {
   useEffect,
   useLayoutEffect,
@@ -13,8 +19,8 @@ import { cn } from '#lib/utils';
 /**
  * The menu a "+" opens (docs/design/luong-duyet-dag.md, 5.3): Bước duyệt, Điều kiện, Song song and, when a step was
  * copied, "Dán bước". It is drawn at the button that opened it, above it when there is no room below, and closes on
- * Esc, a press outside it or a choice. "Tả bằng lời…" (đợt 2b) has its place here and is not drawn until the AI door
- * of the page is open (`ai` is false).
+ * Esc, a press outside it or a choice. "Tả bằng lời…" (đợt 2b, mock-v2 07) comes last behind a rule and is drawn only
+ * when the page's AI door for building flows is open (`onDescribe` is given); there is no disabled copy of it.
  */
 export type AddKind = 'step' | 'condition' | 'parallel' | 'paste';
 
@@ -22,11 +28,13 @@ export function AddMenu({
   anchor,
   canPaste,
   onPick,
+  onDescribe,
   onClose,
 }: {
   readonly anchor: HTMLElement;
   readonly canPaste: boolean;
   readonly onPick: (kind: AddKind) => void;
+  readonly onDescribe?: () => void;
   readonly onClose: () => void;
 }): ReactElement {
   const { t } = useTranslation();
@@ -125,6 +133,26 @@ export function AddMenu({
           {item.label}
         </button>
       ))}
+      {onDescribe ? (
+        <>
+          <div role='separator' className='my-0.5 h-px bg-border' />
+          <button
+            type='button'
+            role='menuitem'
+            data-add-describe=''
+            className={cn(
+              'flex h-8 items-center gap-2 rounded-md px-2 text-left text-14 outline-none hover:bg-accent focus-visible:bg-accent pointer-coarse:h-11',
+            )}
+            onClick={onDescribe}
+          >
+            <Sparkles
+              aria-hidden='true'
+              className='size-4 text-muted-foreground'
+            />
+            {t('luongDuyet.ai.menu')}
+          </button>
+        </>
+      ) : null}
     </div>
   );
 }

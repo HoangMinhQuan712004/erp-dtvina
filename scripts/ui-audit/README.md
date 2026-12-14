@@ -34,6 +34,17 @@ Defaults: widths 1780 (drawer expanded), 1440, 1024 and 768, 390 by touch, view 
 
 `tsc -p scripts/ui-audit` type-checks the `.ts` files.
 
+## Only some routes, no screen list
+
+`--paths id=/route,id2=/route2` audits exactly those routes and does not build the list of every screen (the heavy part: it reads staging). `--fixture runs` answers the run endpoints (`process/runs`, counts, one run, locked approvers, the replacement preview) from `fixtures/runs.mjs`, for the dev database has no waiting or stuck run:
+
+```sh
+set -a; . /root/.config/erp2-e2e.env; set +a
+flock /tmp/erp2-heavy.lock node scripts/ui-audit/run.mjs --base http://127.0.0.1:13100/main --date 2026-12-14-luot-chay --fresh \
+  --fixture runs --widths 1440,1024,768,390 --themes light \
+  --paths luot-chay=/settings/process/runs,luot-chay-ket=/settings/process/runs?view=stuck,mot-luot=/settings/process/runs/run-1,mot-luot-ket=/settings/process/runs/run-4,uy-quyen=/settings/process/delegations,thay-han=/settings/process/delegations/replace?from=u5
+```
+
 ## Fixed data of the machine
 
 The records named `[e2e] audit …` (one draft for each type that has no record on staging, 18 of them, listed in `report.md`) are fixed data of the machine: the edit-mode runs open them. Do not clean them with `scripts/deploy/clean-test-data.mjs`; if they are gone, `run.mjs --rebuild-screens` creates them again (never confirmed, never approved).

@@ -7,6 +7,12 @@ import {
 } from '@nocobase/db';
 
 import type { AuditService } from '../audit/service.js';
+import {
+  receiptCall,
+  replayReceipt,
+  transactionUnder,
+  type OperationReceipt,
+} from '../shared/operation-receipt.js';
 import type { DocumentRegistry, DocumentType } from '../documents/registry.js';
 import {
   effectiveParameters,
@@ -34,6 +40,8 @@ export class ParameterError extends Error {
     readonly reason: ParameterErrorReason,
     message: string,
     readonly field?: string,
+    /** A CONFLICT: the version that is in force now, so the page can show it without asking again. */
+    readonly current?: ParameterVersion,
   ) {
     super(message);
     this.name = 'ParameterError';
@@ -158,13 +166,15 @@ export class ProcessParameters {
   /**
    * Saves a new version. `expectedVersion` is the version the page showed (0 before the first): a save over a newer
    * one is refused with CONFLICT, so two administrators never overwrite each other unseen. Parameters left out keep
-   * their current value. The audit row lists each change, old → new.
+   * their current value. The audit row lists each change, old → new. With a receipt (the caller's `Idempotency-Key`) a
+   * retry answers the first result and the version, the audit row and the receipt commit together.
    */
   async save(
     typeKey: string,
     input: Readonly<Record<string, unknown>>,
     expectedVersion: number,
     userId: string,
+    receipt?: OperationReceipt,
   ): Promise<ParameterVersion> {
     const type = this.type(typeKey);
     const declared = type.processModel.parameters;
@@ -186,13 +196,25 @@ export class ProcessParameters {
         );
       given[name] = value;
     }
+    const call = receiptCall(receipt, {
+      operation: `process.parametersSave:${type.key}`,
+      input: { values: input, expectedVersion },
+    });
+    // Before the version check: the first save moved the version past `expectedVersion`.
+    const prior = await replayReceipt<ParameterVersion>(
+      this.database.connection(),
+      call,
+    );
+    if (prior) return prior.data;
     try {
-      return await this.database.connection().transaction(async (tx) => {
+      return await transactionUnder(this.database.connection(), call, async (tx) => {
         const current = await this.current(tx, type.key);
         if ((current?.version ?? 0) !== expectedVersion)
           throw new ParameterError(
             'CONFLICT',
             'The parameters changed meanwhile; reload them.',
+            undefined,
+            current,
           );
         const before = effectiveParameters(declared, current?.values);
         const values = { ...before, ...given };
@@ -239,6 +261,8 @@ export class ProcessParameters {
         throw new ParameterError(
           'CONFLICT',
           'The parameters changed meanwhile; reload them.',
+          undefined,
+          await this.current(this.database.connection(), type.key),
         );
       throw error;
     }

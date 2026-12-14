@@ -150,6 +150,8 @@ export function verticalCut(h: H, _ctx: CheckContext): Finding[] {
       s.webkitLineClamp !== '';
     if (!hidden && !clamp) continue;
     if (['HTML', 'BODY', 'MAIN'].includes(el.tagName)) continue;
+    // A diagram's pannable canvas (React Flow's wrapper) hides its overflow by design; see the same exception in checks/text.ts.
+    if (el.matches('.react-flow')) continue;
     if (el.closest('[data-state=closed], [aria-hidden=true], .sr-only'))
       continue;
     if (el.scrollHeight <= el.clientHeight + 1) continue;

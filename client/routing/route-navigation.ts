@@ -52,47 +52,74 @@ export interface RouteNavigationItem {
 }
 
 /**
+ * Application change (perf-load round 2, 2026-12-14): the navigation builders are pure functions of the registered routes
+ * and the denied set, and the shell asks for the same answer several times in one load (the sidebar, the selection, the
+ * command palette, the Home page), about 30 ms each at start-up. The answer is kept per pair of objects, so a new
+ * permission answer (a new `denied` set) or a new route tree builds again. Callers must not change what they get back.
+ */
+function byRoutesAndDenied<T>(
+  build: (
+    registered: readonly AppClientRegisteredRoute[],
+    denied: ReadonlySet<string>,
+  ) => T,
+): typeof build {
+  const kept = new WeakMap<object, WeakMap<object, T>>();
+  return (registered, denied) => {
+    let byDenied = kept.get(registered);
+    if (!byDenied) kept.set(registered, (byDenied = new WeakMap()));
+    if (!byDenied.has(denied)) byDenied.set(denied, build(registered, denied));
+    return byDenied.get(denied) as T;
+  };
+}
+
+/**
  * Navigation helpers take the registered routes as they are or already gathered (`withSettingsShell`): settings pages
  * always appear under the application's Settings group.
  */
-export function buildRouteNavigation(
-  registered: readonly AppClientRegisteredRoute[],
-  denied: ReadonlySet<string>,
-): RouteNavigationItem[] {
-  const routes = withSettingsShell(registered);
-  // Personal settings open from the account menu, never from the application's menu.
-  return organizeNavigation(
-    visibleRouteNavigation(routes, denied).filter(
-      (item) => !isPersonalSettingsShell(item.route),
-    ),
-  );
-}
+export const buildRouteNavigation = byRoutesAndDenied(
+  function buildRouteNavigation(
+    registered: readonly AppClientRegisteredRoute[],
+    denied: ReadonlySet<string>,
+  ): RouteNavigationItem[] {
+    const routes = withSettingsShell(registered);
+    // Personal settings open from the account menu, never from the application's menu.
+    return organizeNavigation(
+      visibleRouteNavigation(routes, denied).filter(
+        (item) => !isPersonalSettingsShell(item.route),
+      ),
+    );
+  },
+);
 
 /** Every page once under its owner subsystem (`organizeCatalog`): what Ctrl+K and the role editor list. */
-export function buildPageNavigation(
-  registered: readonly AppClientRegisteredRoute[],
-  denied: ReadonlySet<string>,
-): RouteNavigationItem[] {
-  return organizeCatalog(
-    visibleRouteNavigation(withSettingsShell(registered), denied).filter(
-      (item) => !isPersonalSettingsShell(item.route),
-    ),
-  );
-}
+export const buildPageNavigation = byRoutesAndDenied(
+  function buildPageNavigation(
+    registered: readonly AppClientRegisteredRoute[],
+    denied: ReadonlySet<string>,
+  ): RouteNavigationItem[] {
+    return organizeCatalog(
+      visibleRouteNavigation(withSettingsShell(registered), denied).filter(
+        (item) => !isPersonalSettingsShell(item.route),
+      ),
+    );
+  },
+);
 
 /** The settings home's categories and modules the viewer may open (`settingsCatalog`). */
-export function buildSettingsCatalog(
-  registered: readonly AppClientRegisteredRoute[],
-  denied: ReadonlySet<string>,
-): SettingsCategory[] {
-  const routes = withSettingsShell(registered);
-  // Application change: order, short names and the Công ty shortcut of the four groups (`#lib/settings-arrangement`).
-  return arrangeSettingsCatalog(
-    settingsCatalog(visibleRouteNavigation(routes, denied)),
-    routes,
-    (route) => !denied.has(routeKey(route)),
-  );
-}
+export const buildSettingsCatalog = byRoutesAndDenied(
+  function buildSettingsCatalog(
+    registered: readonly AppClientRegisteredRoute[],
+    denied: ReadonlySet<string>,
+  ): SettingsCategory[] {
+    const routes = withSettingsShell(registered);
+    // Application change: order, short names and the Công ty shortcut of the four groups (`#lib/settings-arrangement`).
+    return arrangeSettingsCatalog(
+      settingsCatalog(visibleRouteNavigation(routes, denied)),
+      routes,
+      (route) => !denied.has(routeKey(route)),
+    );
+  },
+);
 
 /** The settings navigation (`settingsNavigation`) the viewer may open. */
 export function buildSettingsNavigation(

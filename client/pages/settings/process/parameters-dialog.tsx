@@ -1,4 +1,4 @@
-import { useApiClient, useToaster } from '@nocobase/app-client';
+import { createUuid, useApiClient, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import { useNavigate, useOutletContext, useSearchParams } from 'react-router';
@@ -21,44 +21,7 @@ import {
   type ProcessParameter,
 } from './data.js';
 import type { DefinitionOutlet } from './design-outlet.js';
-
-type Draft = Record<string, string | boolean>;
-
-function draftOf(parameters: readonly ProcessParameter[]): Draft {
-  return Object.fromEntries(
-    parameters.map((item) => [
-      item.name,
-      typeof item.value === 'boolean' ? item.value : String(item.value),
-    ]),
-  );
-}
-
-/** The problem of one number in the draft, as a translation key and its values; none when it fits. */
-function problemOf(
-  parameter: ProcessParameter,
-  value: string | boolean,
-): { key: string; values?: object } | null {
-  if (typeof value === 'boolean') return null;
-  if (value.trim() === '') return { key: 'process.admin.parameters.required' };
-  const number = Number(value);
-  if (!Number.isFinite(number))
-    return { key: 'process.admin.parameters.notNumber' };
-  if (
-    parameter.type !== 'number' &&
-    parameter.type !== 'percent' &&
-    !Number.isInteger(number)
-  )
-    return { key: 'process.admin.parameters.whole' };
-  if (
-    (parameter.min !== undefined && number < parameter.min) ||
-    (parameter.max !== undefined && number > parameter.max)
-  )
-    return {
-      key: 'process.admin.parameters.range',
-      values: { min: parameter.min, max: parameter.max },
-    };
-  return null;
-}
+import { draftOf, problemOf, type Draft } from './parameters-model.js';
 
 /**
  * Editing a type's parameters (process.md, "Tham số"): every value of the type in one form, the ones the diagram's step
@@ -134,6 +97,7 @@ export default function ProcessParametersDialog({
           ),
           expectedVersion: detail.parameterVersion?.version ?? 0,
         },
+        headers: { 'Idempotency-Key': `${Date.now()}.${createUuid()}` },
       });
       toaster.show({
         type: 'success',

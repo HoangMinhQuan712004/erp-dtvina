@@ -106,6 +106,8 @@ const RUNS_TABLE = 'approval_runs';
 /** The default flow sorts after every other: "Mỗi loại chứng từ phải có đúng một luồng mặc định ... nằm cuối." */
 const DEFAULT_SORT = 1_000_000;
 const SWEEP_BATCH = 500;
+/** The reason written on a task that "Thay hẳn một người" moved to someone else (the trail of the document shows it). */
+const REPLACE_REASON = 'Thay hẳn người duyệt';
 /** How many steps a diagram has (for the audit trail). */
 const stepCount = (graph: FlowGraph): number =>
   graph.nodes.filter((node) => node.kind === 'step').length;
@@ -906,40 +908,112 @@ export class ApprovalService implements ApprovalGate {
     return { roleHolders: facts };
   }
 
-  /** `GET /process/roleHolders`: how many people hold each role of a type's saved diagram. */
-  /** For every role the saved diagram names: how many people hold it now and the first three (the step card's second line). */
+  /**
+   * Who stands in now for each of these people on this type: the delegations in force (not cancelled, started, not
+   * ended, for every type or this one), the one ending last when there are two. The step panel says "Đang uỷ quyền cho …
+   * đến …" from it.
+   */
+  private async activeDelegates(
+    typeKey: string,
+    ids: readonly string[],
+  ): Promise<
+    Map<string, { readonly id: string; readonly name: string; readonly until: string }>
+  > {
+    const out = new Map<
+      string,
+      { id: string; name: string; until: string }
+    >();
+    if (!ids.length) return out;
+    const now = new Date();
+    const rows = await this.database
+      .connection()
+      .query.selectFrom(APPROVAL_TABLES.delegations)
+      .select(['fromUserId', 'toUserId', 'endsAt', 'types'])
+      .where('fromUserId', 'in', [...new Set(ids)])
+      .where('cancelledAt', 'is', null)
+      .where('startsAt', '<=', now)
+      .where('endsAt', '>', now)
+      .execute<{
+        fromUserId: string;
+        toUserId: string;
+        endsAt: Date | string;
+        types: unknown;
+      }>();
+    const found = rows.filter((row) => {
+      const types = json(row.types) as string[] | null;
+      return !types || types.includes(typeKey);
+    });
+    const names = await this.names(found.map((row) => row.toUserId));
+    for (const row of found) {
+      const until = iso(row.endsAt);
+      const known = out.get(row.fromUserId);
+      if (known && known.until >= until) continue;
+      out.set(row.fromUserId, {
+        id: row.toUserId,
+        name: names.get(row.toUserId) ?? row.toUserId,
+        until,
+      });
+    }
+    return out;
+  }
+
+  /**
+   * `GET /process/types/:type/roleHolders`: for every role the saved diagram names, how many people hold it now and the
+   * first three (the step card's second line), and, under `user:<id>`, each person a "người cụ thể" source names. A
+   * person standing in for another through a delegation in force is told as `delegate` (id, name, until).
+   */
   async roleHoldersOf(typeKey: string): Promise<
     Record<
       string,
       {
         readonly total: number;
-        readonly people: readonly { readonly id: string; readonly name: string }[];
+        readonly people: readonly {
+          readonly id: string;
+          readonly name: string;
+          readonly delegate?: {
+            readonly id: string;
+            readonly name: string;
+            readonly until: string;
+          };
+        }[];
       }
     >
   > {
     const { graph } = await this.getTypeFlow(typeKey);
     const roles = new Set<string>();
+    const users = new Set<string>();
     for (const node of graph.nodes)
       if (node.kind === 'step')
-        for (const source of node.who)
+        for (const source of node.who) {
           if (source.kind === 'role' && source.role) roles.add(source.role);
-    if (!roles.size) return {};
-    const snapshot = await this.deps.organization().snapshot();
+          if (source.kind === 'user')
+            for (const id of source.userIds) users.add(id);
+        }
+    if (!roles.size && !users.size) return {};
+    const snapshot = roles.size ? await this.deps.organization().snapshot() : undefined;
     const held = new Map<string, string[]>();
     for (const role of roles)
       held.set(
         role,
-        [...(await roleHolders(this.deps.authz(), snapshot, role))],
+        [...(await roleHolders(this.deps.authz(), snapshot!, role))],
       );
-    const names = await this.names(
-      [...held.values()].flatMap((ids) => ids.slice(0, 3)),
-    );
+    for (const id of users) held.set(`user:${id}`, [id]);
+    const shown = [...held.values()].flatMap((ids) => ids.slice(0, 3));
+    const names = await this.names(shown);
+    const delegates = await this.activeDelegates(typeKey, shown);
     return Object.fromEntries(
-      [...held].map(([role, ids]) => [
-        role,
+      [...held].map(([key, ids]) => [
+        key,
         {
           total: ids.length,
-          people: ids.slice(0, 3).map((id) => ({ id, name: names.get(id) ?? id })),
+          people: ids.slice(0, 3).map((id) => {
+            const delegate = delegates.get(id);
+            return {
+              id,
+              name: names.get(id) ?? id,
+              ...(delegate ? { delegate } : {}),
+            };
+          }),
         },
       ]),
     );
@@ -1244,6 +1318,23 @@ export class ApprovalService implements ApprovalGate {
       });
     }
     return graph;
+  }
+
+  /**
+   * What an AI proposal (the chat's `approval_flow_propose`, the draft route) says about itself before anyone sees it:
+   * its shape (`normalizeGraph`, a `FlowDefinitionError` when it does not hold together) and everything `checkFlow`
+   * finds, the same as a save. Nothing is written.
+   */
+  async checkProposal(
+    typeKey: string,
+    input: unknown,
+  ): Promise<{ readonly graph: FlowGraph; readonly issues: FlowIssue[] }> {
+    const type = this.documentType(typeKey);
+    const graph = normalizeDiagram(input, type);
+    return {
+      graph,
+      issues: diagramIssues(graph, type, await this.roleFacts(graph)),
+    };
   }
 
   /**
@@ -4248,6 +4339,262 @@ export class ApprovalService implements ApprovalGate {
       }
     }
     return { moved, kept, byDestination: [...tally.values()] };
+  }
+
+  // ---------------------------------------------------------------------------------------------------------------
+  // "Thay hẳn một người" (docs/design/luong-duyet-dag.md, 5.8 and 8; mock 25)
+  // ---------------------------------------------------------------------------------------------------------------
+
+  /** The current flows that name `fromUserId` in a "người cụ thể" source, with the diagram as it would become. */
+  private async replacementPlan(
+    connection: DatabaseConnection,
+    fromUserId: string,
+    toUserId: string | undefined,
+  ): Promise<
+    readonly {
+      readonly flow: FlowRow;
+      readonly steps: readonly { readonly node: string; readonly title: string }[];
+      readonly graph: FlowGraph;
+    }[]
+  > {
+    const flows = (
+      await connection.query
+        .selectFrom(APPROVAL_TABLES.flows)
+        .selectAll()
+        .where('archivedAt', 'is', null)
+        .limit(2000)
+        .execute<Record<string, unknown>>()
+    ).map(flowOf);
+    const versions = await this.versionsById(
+      connection,
+      flows.map((flow) => flow.versionId),
+    );
+    const out: {
+      flow: FlowRow;
+      steps: { node: string; title: string }[];
+      graph: FlowGraph;
+    }[] = [];
+    for (const flow of flows) {
+      const graph = versions.get(flow.versionId)?.graph;
+      if (!graph) continue;
+      const steps: { node: string; title: string }[] = [];
+      const nodes = graph.nodes.map((node) => {
+        if (node.kind !== 'step') return node;
+        let touched = false;
+        const who = node.who.map((source) => {
+          if (source.kind !== 'user' || !source.userIds.includes(fromUserId))
+            return source;
+          touched = true;
+          const rest = source.userIds.filter((id) => id !== fromUserId);
+          const userIds =
+            toUserId && !rest.includes(toUserId) ? [...rest, toUserId] : rest;
+          return { ...source, userIds };
+        });
+        if (!touched) return node;
+        steps.push({ node: node.id, title: node.title });
+        return { ...node, who };
+      });
+      if (steps.length) out.push({ flow, steps, graph: { ...graph, nodes } });
+    }
+    return out;
+  }
+
+  /**
+   * What "Thay hẳn" would touch (`GET /approvals/admin/replaceApprover/preview`): the steps of the current flows that
+   * name the person and the pending tasks they hold, by type. Writes nothing.
+   */
+  async replacePreview(fromUserId: string): Promise<{
+    readonly steps: readonly {
+      readonly type: string;
+      readonly flowId: string;
+      readonly node: string;
+      readonly title: string;
+    }[];
+    readonly tasks: number;
+    readonly taskTypes: readonly string[];
+    /** Ids of the people who now approve the same types (most pending tasks first, at most twenty): mock 25 "Xếp đầu". */
+    readonly peerIds: readonly string[];
+  }> {
+    const connection = this.database.connection();
+    const plan = await this.replacementPlan(connection, fromUserId, undefined);
+    const rows = await connection.query
+      .selectFrom(APPROVAL_TABLES.tasks)
+      .select((eb) => ['type', eb.fn.countAll().as('n')])
+      .where('assigneeId', '=', fromUserId)
+      .where('status', '=', 'pending')
+      .where('kind', 'in', [...MEMBER_KINDS])
+      .groupBy('type')
+      .execute<{ type: string; n: number | string }>();
+    const sameTypes = [
+      ...new Set([...plan.map(({ flow }) => flow.type), ...rows.map((row) => row.type)]),
+    ];
+    const peers = sameTypes.length
+      ? await connection.query
+          .selectFrom(APPROVAL_TABLES.tasks)
+          .select((eb) => ['assigneeId', eb.fn.countAll().as('n')])
+          .where('type', 'in', sameTypes)
+          .where('assigneeId', '!=', fromUserId)
+          .where('status', '=', 'pending')
+          .where('kind', 'in', [...MEMBER_KINDS])
+          .groupBy('assigneeId')
+          .orderBy('n', 'desc')
+          .limit(20)
+          .execute<{ assigneeId: string; n: number | string }>()
+      : [];
+    return {
+      steps: plan.flatMap(({ flow, steps }) =>
+        steps.map((step) => ({ type: flow.type, flowId: flow.id, ...step })),
+      ),
+      tasks: rows.reduce((sum, row) => sum + Number(row.n), 0),
+      taskTypes: rows.map((row) => row.type).sort(),
+      peerIds: peers.map((row) => row.assigneeId),
+    };
+  }
+
+  /**
+   * `POST /approvals/admin/replaceApprover`: the person is replaced by another in every current flow (one transaction;
+   * each changed flow gets a new version saved by the actor, so its Nhật ký says who and when) and, with `moveOpen`,
+   * their pending tasks go to the new person like a transfer, with a reason. A task whose new holder submitted the
+   * document stays where it is (`kept`); one document's refusal never stops the others. Saved diagrams only: a run
+   * already open keeps its own snapshot of the flow, so its steps that have not started are not changed.
+   */
+  async replaceApprover(
+    actorId: string,
+    input: {
+      readonly fromUserId: string;
+      readonly toUserId: string;
+      readonly moveOpen: boolean;
+    },
+  ): Promise<{
+    readonly flows: number;
+    readonly steps: number;
+    readonly moved: number;
+    readonly kept: number;
+  }> {
+    if (input.fromUserId === input.toUserId)
+      throw new ApprovalError(
+        'DELEGATION_INVALID',
+        'Pick two different people.',
+        'toUserId',
+      );
+    const users = this.deps.users();
+    if (users) {
+      const target = await users.list({
+        userIds: [input.toUserId],
+        pageSize: 1,
+        kind: 'person',
+      });
+      const person = target.items[0];
+      if (!person || person.disabledAt)
+        throw new ApprovalError(
+          'USER_NOT_FOUND',
+          'The new approver is not an active account.',
+          'toUserId',
+        );
+    }
+    const connection = this.database.connection();
+    const plan = await this.replacementPlan(
+      connection,
+      input.fromUserId,
+      input.toUserId,
+    );
+    let steps = 0;
+    await connection.transaction(async (tx) => {
+      for (const { flow, graph, steps: changed } of plan) {
+        const version = flow.version + 1;
+        const versionId = await this.insertVersion(
+          tx,
+          flow.id,
+          version,
+          flow.title,
+          graph,
+          actorId,
+        );
+        const updated = await tx.query
+          .updateTable(APPROVAL_TABLES.flows)
+          .set({ version, versionId, updatedAt: new Date() })
+          .where('id', '=', flow.id)
+          .where('version', '=', flow.version)
+          .execute();
+        if ((updated.updatedCount ?? 1) === 0)
+          throw new ApprovalError(
+            'FLOW_CONFLICT',
+            'The flow was changed meanwhile. Try again.',
+          );
+        steps += changed.length;
+        await this.flowAudit(
+          tx,
+          'approval.flowUpdate',
+          { id: flow.id, title: flow.title, type: flow.type },
+          actorId,
+          {
+            details: {
+              version,
+              previous: flow.version,
+              steps: stepCount(graph),
+              replacedApprover: {
+                from: input.fromUserId,
+                to: input.toUserId,
+                nodes: changed.map((step) => step.node),
+              },
+            },
+          },
+        );
+      }
+    });
+    let moved = 0;
+    let kept = 0;
+    if (input.moveOpen) {
+      let after = '';
+      for (;;) {
+        const page = (
+          await connection.query
+            .selectFrom(APPROVAL_TABLES.tasks)
+            .selectAll()
+            .where('assigneeId', '=', input.fromUserId)
+            .where('status', '=', 'pending')
+            .where('kind', 'in', [...MEMBER_KINDS])
+            .where('id', '>', after)
+            .orderBy('id')
+            .limit(SWEEP_BATCH)
+            .execute<Record<string, unknown>>()
+        ).map(taskOf);
+        if (!page.length) break;
+        after = page[page.length - 1].id;
+        for (const head of page) {
+          const done = await this.withRun(head, async (work) => {
+            if (work.run.submitterId === input.toUserId) return false;
+            const live = await this.liveTask(work, head.id).catch(
+              () => undefined,
+            );
+            if (!live || live.task.assigneeId !== input.fromUserId)
+              return false;
+            await this.moveTask(
+              work,
+              live.level,
+              live.task,
+              input.toUserId,
+              'transfer',
+              REPLACE_REASON,
+              { userId: actorId },
+            );
+            await this.recordAction(
+              work,
+              'approval.transfer',
+              live.task,
+              { userId: actorId },
+              { to: input.toUserId, replaced: true },
+              REPLACE_REASON,
+            );
+            await this.progress(work);
+            return true;
+          }).catch(() => false);
+          if (done) moved += 1;
+          else kept += 1;
+        }
+      }
+    }
+    return { flows: plan.length, steps, moved, kept };
   }
 
   // ---------------------------------------------------------------------------------------------------------------

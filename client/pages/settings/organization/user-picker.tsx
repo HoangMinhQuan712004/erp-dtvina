@@ -43,6 +43,7 @@ export function UserPicker({
   clearLabel,
   invalid,
   hiddenNote,
+  suggested = [],
   id: givenId,
 }: {
   readonly label: string;
@@ -70,6 +71,8 @@ export function UserPicker({
    * unselectable line at the end of the list.
    */
   readonly hiddenNote?: string;
+  /** People listed first while nothing is typed (the replacement's "người đang duyệt cùng loại"); a search lists the server's answer. */
+  readonly suggested?: readonly OrgPerson[];
   readonly id?: string;
 }): ReactElement {
   const { t } = useTranslation();
@@ -123,15 +126,21 @@ export function UserPicker({
 
   const known = useMemo(() => {
     const map = new Map<string, OrgPerson & { email?: string }>();
+    for (const person of suggested) map.set(person.id, person);
     for (const person of value) map.set(person.id, person);
     for (const option of result?.items ?? []) map.set(option.id, option);
     return map;
-  }, [result, value]);
+  }, [result, value, suggested]);
   const excluded = new Set(exclude);
   const selected = value.map((person) => person.id);
   const items = [
     ...new Set([
       ...selected,
+      ...(search.trim()
+        ? []
+        : suggested
+            .map((person) => person.id)
+            .filter((option) => !excluded.has(option))),
       ...(result?.items ?? [])
         .map((option) => option.id)
         .filter((option) => !excluded.has(option)),

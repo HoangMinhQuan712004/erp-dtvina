@@ -73,10 +73,19 @@ import {
 } from '../data.js';
 import { SettingsError } from '../../shared.js';
 import { AddMenu, type AddKind } from './add-menu.js';
+import {
+  AskAiButton,
+  DescribeBox,
+  DescribePopover,
+  placeText,
+  useFlowAiDoor,
+  useFlowAiPage,
+} from './ai.js';
 import { Canvas } from './canvas.js';
 import { RejectMenu } from './reject-menu.js';
 import { StartPage } from './start-page.js';
-import { LogTab, StateTab } from './tabs.js';
+import { LogTab } from './log-tab.js';
+import { StatesTab } from './states-tab.js';
 import {
   useFlowApi,
   useFlowVersions,
@@ -135,6 +144,7 @@ export default function ProcessFlowPage(): ReactElement {
       title={title}
       detail={detail.data?.data}
       reloadDetail={detail.reload}
+      detailError={detail.error}
       loaded={flow.data.data}
       env={env}
       reload={flow.reload}
@@ -149,6 +159,7 @@ function Editor({
   title,
   detail,
   reloadDetail,
+  detailError,
   loaded,
   env,
   reload,
@@ -157,6 +168,7 @@ function Editor({
   readonly title: string;
   readonly detail: ProcessTypeDetail | undefined;
   readonly reloadDetail: () => void;
+  readonly detailError?: unknown;
   readonly loaded: TypeFlow;
   readonly env: Env;
   readonly reload: () => void;
@@ -269,6 +281,61 @@ function Editor({
   );
   const dirty = changed.size > 0 || active !== loaded.active;
   const errors = hasErrors(issues) || !canSave(issues);
+
+  // The AI of the page (5b): who sees which door, what the chat panel is told, and what the tool cards may do here.
+  const door = useFlowAiDoor(canEdit);
+  const [describing, setDescribing] = useState<{
+    place: Place;
+    anchor: HTMLElement;
+  } | null>(null);
+  const placeProposal = useCallback(
+    (next: FlowGraph) => {
+      history.edit(next);
+      setSelected(null);
+      setMode('node');
+      setStarted(true);
+    },
+    [history.edit],
+  );
+  const tryWith = useCallback((values: Readonly<Record<string, unknown>>) => {
+    setTrial({ record: { ...values }, rejectAt: '' });
+    setMode('try');
+    setSelected(null);
+  }, []);
+  const fieldTitle = useCallback(
+    (name: string): string => {
+      const field = env.fields.find((item) => item.name === name);
+      return field ? t(field.title, { defaultValue: name }) : name;
+    },
+    [env.fields, t],
+  );
+  useFlowAiPage({
+    door,
+    type,
+    title,
+    graph,
+    revision: history.revision,
+    issues,
+    canEdit,
+    trying: mode === 'try' ? trial.record : null,
+    issueText,
+    fieldTitle,
+    roleTitle: (role) => env.sentenceNames.role(role),
+    place: placeProposal,
+    undo: history.undo,
+    tryWith,
+  });
+  const drawn = (draft: { readonly graph: FlowGraph }) => {
+    history.edit(draft.graph);
+    setSelected(null);
+    setMode('node');
+    setStarted(true);
+    toaster.show({
+      type: 'success',
+      title: t('luongDuyet.ai.drawn'),
+      duration: 4000,
+    });
+  };
 
   const stepNode = (id: string | null) =>
     graph.nodes.find((node) => node.id === id);
@@ -519,24 +586,31 @@ function Editor({
             {t('luongDuyet.needed')}
           </label>
           <span className='text-13 text-muted-foreground'>{note}</span>
-          {view === 'flow' && !empty ? (
+          {view === 'flow' && (!empty || door.ask) ? (
             <div className='ml-auto flex items-center gap-3'>
-              <StatusMenu
-                issues={issues}
-                issueText={issueText}
-                onPick={select}
-              />
-              <Button
-                type='button'
-                variant={mode === 'try' ? 'default' : 'outline'}
-                className={
-                  mode === 'try' ? undefined : 'border-border! text-foreground!'
-                }
-                onClick={() => setMode(mode === 'try' ? 'node' : 'try')}
-              >
-                <FlaskConical aria-hidden='true' />
-                {t('luongDuyet.try.open')}
-              </Button>
+              {empty ? null : (
+                <>
+                  <StatusMenu
+                    issues={issues}
+                    issueText={issueText}
+                    onPick={select}
+                  />
+                  <Button
+                    type='button'
+                    variant={mode === 'try' ? 'default' : 'outline'}
+                    className={
+                      mode === 'try'
+                        ? undefined
+                        : 'border-border! text-foreground!'
+                    }
+                    onClick={() => setMode(mode === 'try' ? 'node' : 'try')}
+                  >
+                    <FlaskConical aria-hidden='true' />
+                    {t('luongDuyet.try.open')}
+                  </Button>
+                </>
+              )}
+              {door.ask ? <AskAiButton type={type} /> : null}
             </div>
           ) : null}
         </div>
@@ -558,9 +632,25 @@ function Editor({
         </Tabs>
       </header>
       {view === 'states' ? (
-        <StateTab detail={detail} reload={reloadDetail} />
+        <StatesTab
+          detail={detail}
+          loading={!detailError}
+          error={detailError}
+          reload={reloadDetail}
+          onFlow={() => setView('flow')}
+        />
       ) : view === 'log' ? (
-        <LogTab type={type} />
+        <LogTab
+          type={type}
+          flowId={loaded.flowId}
+          fields={env.fields}
+          names={env.sentenceNames}
+          parameterTitle={(name) => {
+            const item = detail?.parameters.find((one) => one.name === name);
+            return item ? t(item.title, { defaultValue: name }) : name;
+          }}
+          onBuild={() => setView('flow')}
+        />
       ) : empty ? (
         <div className='min-h-0 flex-1 overflow-auto'>
           <StartPage
@@ -571,6 +661,16 @@ function Editor({
               history.edit(next);
               setStarted(true);
             }}
+            describe={
+              door.build ? (
+                <DescribeBox
+                  api={api}
+                  graph={graph}
+                  action={t('luongDuyet.ai.describe.draw')}
+                  onDone={drawn}
+                />
+              ) : null
+            }
           />
         </div>
       ) : (
@@ -801,7 +901,28 @@ function Editor({
           anchor={adding.anchor}
           canPaste={Boolean(clip)}
           onPick={add}
+          {...(door.build
+            ? {
+                onDescribe: () => {
+                  setDescribing(adding);
+                  setAdding(null);
+                },
+              }
+            : {})}
           onClose={() => setAdding(null)}
+        />
+      ) : null}
+      {describing && door.build ? (
+        <DescribePopover
+          anchor={describing.anchor}
+          api={api}
+          graph={graph}
+          at={placeText(graph, describing.place, describe, t)}
+          onDone={(draft) => {
+            setDescribing(null);
+            drawn(draft);
+          }}
+          onClose={() => setDescribing(null)}
         />
       ) : null}
       {rejectAt && rejectNode?.kind === 'step' ? (

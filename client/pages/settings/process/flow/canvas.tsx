@@ -51,6 +51,8 @@ export interface CardWords {
   readonly who: string;
   /** "Từ chối → Người lập"; empty for a step that is not drawn with one. */
   readonly reject: string;
+  /** A run's step (Lượt chạy): done is green, waiting amber, stuck red. Absent on the flow page. */
+  readonly tone?: 'done' | 'waiting' | 'stuck';
 }
 
 export interface Describe {
@@ -85,6 +87,14 @@ export interface CanvasProps {
   readonly changed: ReadonlySet<string>;
   /** The nodes of the path a trial document takes; the rest dims. */
   readonly path?: ReadonlySet<string>;
+  /** `fork:branch` ids drawn dimmed whatever the path says: the collapsed "2 nhánh khác: không khớp" of a run's diagram. */
+  readonly dimBranches?: ReadonlySet<string>;
+  /**
+   * Compare mode of the Nhật ký tab (docs/design/luong-duyet-dag.md, 5.10): node id (or `fork:branch`) to what changed
+   * there since the version compared with. Add is drawn with a green frame, remove with a dashed red one and a line
+   * through the words, change with an amber one. Nothing changes when it is absent.
+   */
+  readonly marks?: ReadonlyMap<string, 'add' | 'remove' | 'change'>;
   /** The step whose rejection path is drawn (hovered, selected or its menu open). */
   readonly rejectOf: string | null;
   readonly zoom: number;
@@ -114,6 +124,7 @@ function drawEdges(
     readonly d: string;
     readonly from: string;
     readonly to: string;
+    readonly branch: string | undefined;
   }[];
   readonly plus: readonly {
     readonly place: Place;
@@ -126,7 +137,13 @@ function drawEdges(
     layout.slots.map((slot) => [`${slot.fork}:${slot.branch}`, slot]),
   );
   const byId = indexNodes(graph);
-  const lines: { id: string; d: string; from: string; to: string }[] = [];
+  const lines: {
+    id: string;
+    d: string;
+    from: string;
+    to: string;
+    branch: string | undefined;
+  }[] = [];
   const plus: { place: Place; at: Point; always: boolean }[] = [];
   const centre = (node: PlacedNode): number => node.x + node.width / 2;
   for (const edge of layout.edges) {
@@ -149,7 +166,13 @@ function drawEdges(
     const mid = isFork ? y1 + SIZES.forkGap / 2 - 6 : (y1 + y2) / 2;
     const d =
       xs === x1 ? `M${x1} ${y1}V${y2}` : `M${x1} ${y1}V${mid}H${xs}V${y2}`;
-    lines.push({ id: edge.id, d, from: edge.from, to: edge.to });
+    lines.push({
+      id: edge.id,
+      d,
+      from: edge.from,
+      to: edge.to,
+      branch: edge.branch,
+    });
     const place: Place = isFork
       ? { from: edge.from, branch: edge.branch! }
       : { from: edge.from };
@@ -442,7 +465,10 @@ export const Canvas = memo(function Canvas(props: CanvasProps): ReactElement {
           <g transform={`translate(${pad} ${pad})`} fill='none'>
             {lines.map((line) => {
               const lit =
-                !dim || (props.path?.has(line.from) && props.path.has(line.to));
+                !dim ||
+                (props.path?.has(line.from) &&
+                  props.path.has(line.to) &&
+                  !props.dimBranches?.has(`${line.from}:${line.branch}`));
               return (
                 <path
                   key={line.id}
@@ -518,6 +544,7 @@ export const Canvas = memo(function Canvas(props: CanvasProps): ReactElement {
                   error={cards.get(node.id)!.error}
                   selected={props.selected === node.id}
                   changed={props.changed.has(node.id)}
+                  {...markOf(props.marks, node.id)}
                   dimmed={dim && !on(node.id)}
                   readOnly={props.readOnly || Boolean(props.touch)}
                   onSelect={props.onSelect}
@@ -536,6 +563,7 @@ export const Canvas = memo(function Canvas(props: CanvasProps): ReactElement {
                 error={found.some((issue) => issue.level === 'error')}
                 selected={props.selected === node.id}
                 changed={props.changed.has(node.id)}
+                {...markOf(props.marks, node.id)}
                 dimmed={dim && !on(node.id)}
                 readOnly={props.readOnly}
                 onSelect={props.onSelect}
@@ -562,6 +590,7 @@ export const Canvas = memo(function Canvas(props: CanvasProps): ReactElement {
                 type='button'
                 data-node-id={id}
                 data-branch=''
+                {...(props.marks?.has(id) ? { 'data-mark': props.marks.get(id) } : {})}
                 onClick={() => props.onSelect(id)}
                 onKeyDown={(event) => move(event, id)}
                 className={cx(
@@ -572,7 +601,13 @@ export const Canvas = memo(function Canvas(props: CanvasProps): ReactElement {
                       ? 'font-medium text-destructive'
                       : 'text-foreground',
                   !branch.active && 'line-through opacity-60',
-                  dim && !on(slot.fork) && 'opacity-40',
+                  props.marks?.get(id) === 'add' && 'text-(--status-success)',
+                  props.marks?.get(id) === 'remove' &&
+                    'text-destructive line-through',
+                  props.marks?.get(id) === 'change' &&
+                    'text-(--status-warning)',
+                  ((dim && !on(slot.fork)) || props.dimBranches?.has(id)) &&
+                    'opacity-40',
                 )}
                 style={{
                   left: slot.cx,
@@ -647,6 +682,8 @@ interface CardBase {
   readonly error: boolean;
   readonly selected: boolean;
   readonly changed: boolean;
+  /** Compare mode: what changed on this card since the version compared with. */
+  readonly mark?: 'add' | 'remove' | 'change';
   readonly dimmed: boolean;
   readonly readOnly: boolean;
   readonly onSelect: (id: string | null) => void;
@@ -659,10 +696,23 @@ const frame = (card: CardBase): string =>
   cx(
     'absolute grid cursor-pointer content-center gap-0.5 rounded-lg border bg-card px-3 py-2 text-left leading-4 outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-ring',
     card.changed && 'border-primary',
+    card.mark === 'add' && 'border-2 border-(--status-success)',
+    card.mark === 'remove' &&
+      'border-2 border-dashed border-destructive line-through',
+    card.mark === 'change' && 'border-2 border-(--status-warning)',
     card.error && 'border-destructive',
     card.selected && 'border-foreground/60 shadow-sm',
     card.dimmed && 'opacity-40',
   );
+
+/** The props of a card for its compare mark (none while the diagram is not compared). */
+const markOf = (
+  marks: CanvasProps['marks'],
+  id: string,
+): { readonly mark?: 'add' | 'remove' | 'change' } => {
+  const mark = marks?.get(id);
+  return mark ? { mark } : {};
+};
 
 const StepCard = memo(function StepCard(
   props: CardBase & {
@@ -679,8 +729,14 @@ const StepCard = memo(function StepCard(
       tabIndex={0}
       data-node-id={node.id}
       data-kind='step'
+      {...(props.mark ? { 'data-mark': props.mark } : {})}
       aria-pressed={props.selected}
-      className={frame(props)}
+      className={cx(
+        frame(props),
+        words.tone === 'waiting' &&
+          'border-(--status-warning) ring-1 ring-(--status-warning)/40',
+        words.tone === 'stuck' && 'border-destructive',
+      )}
       style={{ left: at.x, top: at.y, width: at.width, height: at.height }}
       onClick={() => props.onSelect(node.id)}
       onPointerEnter={() => props.onHover(node.id)}
@@ -708,9 +764,13 @@ const StepCard = memo(function StepCard(
       <span
         className={cx(
           'flex items-start gap-1 text-12 leading-4',
-          props.error
+          props.error || words.tone === 'stuck'
             ? 'font-medium text-destructive'
-            : 'text-muted-foreground',
+            : words.tone === 'waiting'
+              ? 'font-medium text-(--status-warning)'
+              : words.tone === 'done'
+                ? 'font-medium text-(--status-success)'
+                : 'text-muted-foreground',
         )}
       >
         {props.error ? (
@@ -759,6 +819,7 @@ const ForkCard = memo(function ForkCard(
       tabIndex={0}
       data-node-id={node.id}
       data-kind={node.kind}
+      {...(props.mark ? { 'data-mark': props.mark } : {})}
       aria-pressed={props.selected}
       className={frame(props)}
       style={{ left: at.x, top: at.y, width: at.width, height: at.height }}

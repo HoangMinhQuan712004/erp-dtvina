@@ -115,6 +115,25 @@ const OVERSCAN = 8;
 const FIRST_ROWS = 36;
 const ROW_HEIGHT = 41;
 
+/**
+ * Application change (perf-load round 2, 2026-12-14): the first render builds the rows the window can show, not the
+ * 36-row fallback. The first measure forced a layout of 44 rows (88 ms of the 143 ms after a click on "Lưới") and then
+ * built fewer: the table was laid out twice. The guess takes the page's height less the shell above the grid; a measure
+ * that finds more room adds rows as before. Without a layout (tests) the fallback stays.
+ */
+function firstView(): { first: number; visible: number } {
+  const height =
+    typeof document === 'undefined' ? 0 : document.documentElement.clientHeight;
+  if (!height) return { first: 0, visible: FIRST_ROWS };
+  return {
+    first: 0,
+    visible: Math.min(
+      FIRST_ROWS,
+      Math.ceil(Math.max(height - 230, 240) / ROW_HEIGHT) + 1,
+    ),
+  };
+}
+
 interface RowEntry {
   /** The number in `data-cell`: its place in the whole list, shown or not; it never changes with a filter. */
   readonly row: number;
@@ -161,7 +180,7 @@ export const Grid = memo(function Grid({
 
   const tableRef = useRef<HTMLTableElement>(null);
   // The rows on screen: where the first one is and how many fit. Not set until it is measured.
-  const [view, setView] = useState({ first: 0, visible: FIRST_ROWS });
+  const [view, setView] = useState(firstView);
   const [rowHeight, setRowHeight] = useState(ROW_HEIGHT);
   // What the arrow keys need to reach a row that is not built yet: the shown rows' places, kept from the last render.
   const placesRef = useRef<ReadonlyMap<number, number>>(new Map());
