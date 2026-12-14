@@ -74,7 +74,6 @@ import {
 import { SettingsError } from '../../shared.js';
 import { AddMenu, type AddKind } from './add-menu.js';
 import {
-  AskAiButton,
   DescribeBox,
   DescribePopover,
   placeText,
@@ -599,36 +598,24 @@ function Editor({
             {t('luongDuyet.needed')}
           </label>
           <span className='text-13 text-muted-foreground'>{note}</span>
-          {view === 'flow' && (!empty || door.ask) ? (
+          {view === 'flow' && !empty ? (
             <div className='ml-auto flex items-center gap-3'>
-              {empty ? null : (
-                <>
-                  <StatusMenu
-                    issues={issues}
-                    issueText={issueText}
-                    onPick={select}
-                  />
-                  <Button
-                    type='button'
-                    variant={mode === 'try' ? 'default' : 'outline'}
-                    className={
-                      mode === 'try'
-                        ? undefined
-                        : 'border-border! text-foreground!'
-                    }
-                    onClick={() => setMode(mode === 'try' ? 'node' : 'try')}
-                  >
-                    <FlaskConical aria-hidden='true' />
-                    {t('luongDuyet.try.open')}
-                  </Button>
-                </>
-              )}
-              {door.ask ? (
-                <AskAiButton
-                  type={type}
-                  agentId={door.model ? null : door.runnerAgentId}
-                />
-              ) : null}
+              <StatusMenu
+                issues={issues}
+                issueText={issueText}
+                onPick={select}
+              />
+              <Button
+                type='button'
+                variant={mode === 'try' ? 'default' : 'outline'}
+                className={
+                  mode === 'try' ? undefined : 'border-border! text-foreground!'
+                }
+                onClick={() => setMode(mode === 'try' ? 'node' : 'try')}
+              >
+                <FlaskConical aria-hidden='true' />
+                {t('luongDuyet.try.open')}
+              </Button>
             </div>
           ) : null}
         </div>

@@ -15,6 +15,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 const chat = vi.hoisted(() => ({
   available: true,
   opened: [] as Record<string, unknown>[],
+  /** What `useChatSources` answers: the sources the page registered, the ones selected and the chips taken off. */
+  registered: false,
+  removed: [] as string[],
+  selected: [] as unknown[],
 }));
 vi.mock('@nocobase/app-plugin-agents/client', async (original) => ({
   ...(await original<object>()),
@@ -30,6 +34,23 @@ vi.mock('@nocobase/app-plugin-agents/client/chat', async (original) => ({
     closeChat: vi.fn(),
   }),
   useChatUIContextSource: () => undefined,
+  useChatSources: () => ({
+    uiSources: chat.registered
+      ? [
+          {
+            kind: 'approval-flow-draft',
+            id: 'salesInvoice',
+            label: 'draft',
+            getSnapshot: () => ({}),
+          },
+        ]
+      : [],
+    selectedUIKeys: new Set<string>(),
+    removed: new Set(chat.removed),
+    selectUI: (source: unknown) => {
+      chat.selected.push(source);
+    },
+  }),
 }));
 
 import { ProposeCard } from '../../client/agents/approval-cards.js';
@@ -190,14 +211,20 @@ beforeAll(() => {
 afterEach(() => {
   chat.available = true;
   chat.opened.length = 0;
+  chat.registered = false;
+  chat.removed = [];
+  chat.selected.length = 0;
   resetFlowBridge();
 });
 
 describe('the AI doors of the flow page', () => {
   it('shows both doors to who may edit flows and use the assistant, when a chat model exists', async () => {
     await renderPage({ permissions: ALL, model: true });
-    expect(await screen.findByRole('button', { name: 'Ask AI' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Draw the flow' })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'Draw the flow' }),
+    ).toBeTruthy();
+    // The ✦ button of the header is the one door to the chat: the page has no "Ask AI" of its own.
+    expect(screen.queryByRole('button', { name: 'Ask AI' })).toBeNull();
   });
 
   it('shows nothing to a reader without the assistant', async () => {
@@ -215,7 +242,7 @@ describe('the AI doors of the flow page', () => {
     expect(screen.queryByRole('button', { name: 'Draw the flow' })).toBeNull();
   });
 
-  it('gives who has the assistant but may not edit flows only the question door, never a disabled one', async () => {
+  it('gives who has the assistant but may not edit flows no door on the page, never a disabled one', async () => {
     await renderPage({
       permissions: {
         unrestricted: false,
@@ -226,7 +253,8 @@ describe('the AI doors of the flow page', () => {
       },
       model: true,
     });
-    expect(await screen.findByRole('button', { name: 'Ask AI' })).toBeTruthy();
+    await new Promise((done) => setTimeout(done, 150));
+    expect(screen.queryByRole('button', { name: 'Ask AI' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Draw the flow' })).toBeNull();
     expect(screen.queryByPlaceholderText(/Describe it in words/u)).toBeNull();
   });
@@ -244,11 +272,50 @@ describe('the AI doors of the flow page', () => {
   });
 });
 
+describe('the draft the chat opened from the header carries', () => {
+  it('selects the diagram being edited for the chat by itself, once, as soon as the page registered it', async () => {
+    chat.registered = true;
+    await renderPage({ permissions: ALL, model: true });
+    await screen.findByRole('button', { name: 'Draw the flow' });
+    await waitFor(() => expect(chat.selected).toHaveLength(1));
+    expect(chat.selected[0]).toEqual({
+      kind: 'approval-flow-draft',
+      id: 'salesInvoice',
+    });
+    await new Promise((done) => setTimeout(done, 100));
+    expect(chat.selected).toHaveLength(1);
+  });
+
+  it('does not put the chip back when the person took it off', async () => {
+    chat.registered = true;
+    chat.removed = ['ui:["approval-flow-draft","salesInvoice"]'];
+    await renderPage({ permissions: ALL, model: true });
+    await screen.findByRole('button', { name: 'Draw the flow' });
+    await new Promise((done) => setTimeout(done, 100));
+    expect(chat.selected).toHaveLength(0);
+  });
+
+  it('selects nothing for a person with no door', async () => {
+    chat.registered = true;
+    await renderPage({
+      permissions: {
+        unrestricted: false,
+        permissions: [grant('process', ['read'])],
+      },
+      model: true,
+    });
+    await new Promise((done) => setTimeout(done, 150));
+    expect(chat.selected).toHaveLength(0);
+  });
+});
+
 describe('the doors when the AI runs on a runner', () => {
   it('opens the doors for who chats with an online agent on a runner, though there is no model service', async () => {
     await renderPage({ permissions: ALL, model: false, runner: true });
-    expect(await screen.findByRole('button', { name: 'Ask AI' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Draw the flow' })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'Draw the flow' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ask AI' })).toBeNull();
   });
 
   it('shows nothing when the only runner agent is offline, or there is none', async () => {

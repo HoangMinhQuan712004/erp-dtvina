@@ -247,7 +247,7 @@ export function RouteCard(props: AIToolRendererProps): ReactElement {
 
 /* --------------------------------------------------------------------- Đề xuất (approval_flow_propose) */
 
-interface Proposal {
+export interface Proposal {
   readonly type: string;
   readonly graph: FlowGraph;
   readonly issues: readonly FlowIssue[];
@@ -292,58 +292,41 @@ function askedOn(
     : null;
 }
 
-export function ProposeCard(props: AIToolRendererProps): ReactElement {
+/**
+ * What a proposal looks like and does in the panel, shared by the card of the application's own agent (`ProposeCard`) and the
+ * card of an agent on a runner (`bash-card.tsx`, which loads the stored proposal by its id): the changes, the verdict, the
+ * automatic placement on the open diagram, "Bỏ đề xuất". `live` is decided by the caller (first drawn before the call was
+ * finished, and not a shared reader view): history places nothing.
+ */
+export function ProposalCard({
+  token,
+  proposal,
+  live,
+  context,
+}: {
+  readonly token: string;
+  readonly proposal: Proposal;
+  readonly live: boolean;
+  readonly context: AIToolRendererProps['context'];
+}): ReactElement {
   const { t } = useTranslation();
-  const { part, message, context } = props;
-  const state = stateOf(part);
   const { page } = useFlowBridge();
   const chat = useChatPanel();
-  /** The state this card was first drawn in: a call that was already finished then is history, and history places nothing. */
-  const [first] = useState(state);
-  const proposal =
-    state === 'output-available' ? proposalOf(outputOf(part)) : null;
-  const token = `${message.id}:${(part as { toolCallId?: string }).toolCallId ?? ''}`;
-  const asked = proposal ? askedOn(context, proposal.type) : null;
+  const asked = askedOn(context, proposal.type);
   const here: FlowAiPage | null =
-    page && proposal && page.type === proposal.type && page.canEdit
-      ? page
-      : null;
+    page && page.type === proposal.type && page.canEdit ? page : null;
   const sameVisit = Boolean(here && asked && asked.visit === here.visit);
   // Seen being made, and by the person who asked (not a shared reader): only then may it go on the diagram without a click.
-  const live = first !== 'output-available' && !context.readOnly;
   const fresh = Boolean(
     sameVisit && here && asked && asked.revision === here.revision,
   );
   const placement = placementOf(token);
 
   // A live proposal asked of this very page, with no hand edit since the question, goes on the diagram by itself, once.
-  const graph = proposal?.graph;
-  const type = proposal?.type;
+  const { graph, type } = proposal;
   useEffect(() => {
-    if (graph && type && live && fresh && !placementOf(token))
-      placeProposal(token, type, graph);
+    if (live && fresh && !placementOf(token)) placeProposal(token, type, graph);
   }, [graph, type, live, fresh, token]);
-
-  if (state === 'output-error')
-    return (
-      <Note tone='error' slot='approval-propose-card'>
-        {t('luongDuyet.ai.propose.failed')}
-      </Note>
-    );
-  if (state === 'output-denied')
-    return (
-      <Note slot='approval-propose-card'>
-        {t('luongDuyet.ai.propose.denied')}
-      </Note>
-    );
-  if (!proposal)
-    return (
-      <Note slot='approval-propose-card'>
-        {state === 'output-available'
-          ? t('luongDuyet.ai.propose.failed')
-          : t('luongDuyet.ai.propose.drafting')}
-      </Note>
-    );
 
   const errors = proposal.issues.filter((issue) => issue.level === 'error');
   const firstError = errors[0];
@@ -426,5 +409,45 @@ export function ProposeCard(props: AIToolRendererProps): ReactElement {
         </footer>
       ) : null}
     </Frame>
+  );
+}
+
+export function ProposeCard(props: AIToolRendererProps): ReactElement {
+  const { t } = useTranslation();
+  const { part, message, context } = props;
+  const state = stateOf(part);
+  /** The state this card was first drawn in: a call that was already finished then is history, and history places nothing. */
+  const [first] = useState(state);
+  const proposal =
+    state === 'output-available' ? proposalOf(outputOf(part)) : null;
+  const token = `${message.id}:${(part as { toolCallId?: string }).toolCallId ?? ''}`;
+
+  if (state === 'output-error')
+    return (
+      <Note tone='error' slot='approval-propose-card'>
+        {t('luongDuyet.ai.propose.failed')}
+      </Note>
+    );
+  if (state === 'output-denied')
+    return (
+      <Note slot='approval-propose-card'>
+        {t('luongDuyet.ai.propose.denied')}
+      </Note>
+    );
+  if (!proposal)
+    return (
+      <Note slot='approval-propose-card'>
+        {state === 'output-available'
+          ? t('luongDuyet.ai.propose.failed')
+          : t('luongDuyet.ai.propose.drafting')}
+      </Note>
+    );
+  return (
+    <ProposalCard
+      token={token}
+      proposal={proposal}
+      live={first !== 'output-available' && !context.readOnly}
+      context={context}
+    />
   );
 }

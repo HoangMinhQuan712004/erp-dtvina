@@ -21,14 +21,21 @@ vi.mock('@nocobase/i18n/client', () => ({
           words.ai,
         );
       return typeof found === 'string'
-        ? found.replace(/\{\{(\w+)\}\}/gu, (_, name: string) => values[name] ?? '')
+        ? found.replace(
+            /\{\{(\w+)\}\}/gu,
+            (_, name: string) => values[name] ?? '',
+          )
         : key;
     },
   }),
 }));
 vi.mock('../../client/pages/settings/process/data.js', () => ({
   useProcessTypes: () => ({
-    data: { data: [{ type: 'purchaseInvoice', title: 'accounting.purchaseInvoice.title' }] },
+    data: {
+      data: [
+        { type: 'purchaseInvoice', title: 'accounting.purchaseInvoice.title' },
+      ],
+    },
   }),
 }));
 
@@ -40,7 +47,14 @@ function card(part: Record<string, unknown>): string {
   const { container } = render(
     <BashCard
       toolName='Bash'
-      part={{ type: 'dynamic-tool', toolName: 'Bash', toolCallId: 'x', ...part } as never}
+      part={
+        {
+          type: 'dynamic-tool',
+          toolName: 'Bash',
+          toolCallId: 'x',
+          ...part,
+        } as never
+      }
       message={{} as never}
       context={{} as never}
     />,
@@ -91,15 +105,14 @@ describe('the Bash card', () => {
     expect(container.querySelector('.animate-spin')).not.toBeNull();
   });
 
-  it('shows any other command as "Đã chạy một lệnh"', () => {
-    for (const command of [
-      'cat > de-xuat.json <<EOF',
-      'node tao.js',
-      'ls',
-      'echo {} > mau.json',
-      'erp2 report trial-balance',
-    ])
-      expect(done(command)).toBe('Đã chạy một lệnh');
+  it('shows any other command by what its text says it does (the detail has the rest)', () => {
+    expect(done('cat > de-xuat.json <<EOF')).toBe('Đã ghi tệp de-xuat.json');
+    expect(done('echo {} > mau.json')).toBe('Đã ghi tệp mau.json');
+    expect(done('node tao.js')).toBe('Đã xử lý dữ liệu');
+    expect(done('ls')).toBe('Đã xem thư mục');
+    expect(done('erp2 report trial-balance')).toBe(
+      'Đã chạy lệnherp2 report trial-balance',
+    );
   });
 
   it('shows a failure as one line "Lệnh lỗi" in the destructive colour', () => {

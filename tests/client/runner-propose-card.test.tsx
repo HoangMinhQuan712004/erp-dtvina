@@ -1,0 +1,279 @@
+// The card of `erp2 approval propose` of an agent on a runner (client/agents/bash-card.tsx): it is the proposal card of the
+// application's own agent, so a proposal seen being made goes on the open diagram by itself, once, under the same rules.
+import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState, type ReactElement } from 'react';
+import { afterEach, describe, expect, it } from 'vitest';
+
+import {
+  publishFlowPage,
+  resetFlowBridge,
+  type FlowAiPage,
+} from '../../client/agents/approval-bridge.js';
+import { BashCard } from '../../client/agents/bash-card.js';
+import { proposalRefOf } from '../../client/agents/bash-command.js';
+import enUS from '../../client/locales/en-US.js';
+
+const namespace = '@nocobase/runner-propose-test';
+const namespaces = {
+  [namespace]: { 'en-US': async () => ({ default: enUS }) },
+};
+
+const emptyGraph = {
+  schema: 2,
+  nodes: [
+    { id: 'start', kind: 'start', next: 'end' },
+    { id: 'end', kind: 'end' },
+  ],
+};
+const proposed = {
+  schema: 2,
+  nodes: [
+    { id: 'start', kind: 'start', next: 'a' },
+    {
+      id: 'a',
+      kind: 'step',
+      title: 'Head',
+      who: [{ kind: 'role', role: 'head' }],
+      next: 'end',
+    },
+    { id: 'end', kind: 'end' },
+  ],
+};
+
+const asked: string[] = [];
+const fetch = answerApi((call) => {
+  if (call.path.startsWith('ai/approval/proposals/')) {
+    asked.push(`${call.path}?type=${String(call.query?.type)}`);
+    if (call.path.endsWith('/GONE')) throw new Error('not found');
+    return {
+      data: {
+        type: 'A',
+        graph: proposed,
+        issues: [],
+        changes: ['Added Head.'],
+      },
+    };
+  }
+  return { data: [] };
+});
+
+function pageOf(partial: Partial<FlowAiPage> = {}): FlowAiPage & {
+  placed: unknown[];
+} {
+  const spy = { placed: [] as unknown[] };
+  return {
+    type: 'A',
+    visit: 'v1',
+    revision: 2,
+    graph: emptyGraph as never,
+    canEdit: true,
+    trying: null,
+    issueText: (issue) => issue.code,
+    fieldTitle: (name) => name,
+    place: (graph) => spy.placed.push(graph),
+    undo: () => undefined,
+    tryWith: () => undefined,
+    ...partial,
+    get placed() {
+      return spy.placed;
+    },
+  } as never;
+}
+
+const COMMAND = 'erp2 approval propose --file de-xuat.json --json';
+const result = (id: string, extra: Record<string, unknown> = {}) =>
+  JSON.stringify({ data: { proposalId: id, path: '/x', errors: 0, ...extra } });
+
+const props = (
+  state: string,
+  options: {
+    output?: unknown;
+    visit?: string;
+    revision?: number;
+    readOnly?: boolean;
+    errorText?: string;
+  } = {},
+) =>
+  ({
+    toolName: 'Bash',
+    part: {
+      type: 'dynamic-tool',
+      toolName: 'Bash',
+      toolCallId: 'c1',
+      state,
+      input: { command: COMMAND },
+      output: state === 'output-available' ? options.output : undefined,
+      errorText: options.errorText,
+    },
+    message: { id: 'm1' },
+    context: {
+      readOnly: options.readOnly ?? false,
+      streaming: false,
+      sourceContext: {
+        ui: {
+          items: [
+            {
+              kind: 'approval-flow-draft',
+              id: 'A',
+              visit: options.visit ?? 'v1',
+              revision: options.revision ?? 2,
+            },
+          ],
+        },
+      },
+    },
+  }) as never;
+
+afterEach(() => {
+  resetFlowBridge();
+  asked.length = 0;
+});
+
+async function live(
+  page: ReturnType<typeof pageOf>,
+  options: Parameters<typeof props>[1] = {},
+): Promise<void> {
+  publishFlowPage(page);
+  function Flip(): ReactElement {
+    const [done, setDone] = useState(false);
+    return (
+      <>
+        <button type='button' onClick={() => setDone(true)}>
+          finish
+        </button>
+        <BashCard
+          {...(props(done ? 'output-available' : 'input-available', {
+            output: result('P1'),
+            ...options,
+          }) as never)}
+        />
+      </>
+    );
+  }
+  await renderWithApp(<Flip />, {
+    route: '/',
+    namespace,
+    namespaces,
+    fetch,
+  });
+  await userEvent
+    .setup()
+    .click(await screen.findByRole('button', { name: 'finish' }));
+}
+
+describe('the proposal card of an agent on a runner', () => {
+  it('reads the proposal id from the output, whole or wrapped, or from text around it', () => {
+    expect(proposalRefOf(result('P1', { type: 'A' }))).toEqual({
+      id: 'P1',
+      type: 'A',
+    });
+    expect(
+      proposalRefOf(JSON.stringify({ proposalId: 'P2', type: 'B' })),
+    ).toEqual({
+      id: 'P2',
+      type: 'B',
+    });
+    expect(
+      proposalRefOf('log line\n{"proposalId": "P3", "x": 1} trailing'),
+    ).toEqual({
+      id: 'P3',
+    });
+    expect(proposalRefOf('{"data":[]}')).toBeNull();
+    expect(proposalRefOf(undefined)).toBeNull();
+  });
+
+  it('puts a proposal seen being made on the open diagram by itself, once, with the same card as the native agent', async () => {
+    const page = pageOf();
+    await live(page);
+    await waitFor(() => expect(page.placed).toHaveLength(1));
+    expect(page.placed[0]).toEqual(proposed);
+    expect(
+      await screen.findByText('Put on the diagram, not saved'),
+    ).toBeTruthy();
+    expect(screen.getByText('Added Head.')).toBeTruthy();
+    // The command that made it stays one click away.
+    expect(screen.getByRole('button', { name: 'Show command' })).toBeTruthy();
+    // Read from the stored proposal, for the type of the page open (the output named none).
+    expect(asked).toEqual(['ai/approval/proposals/P1?type=A']);
+    await new Promise((done) => setTimeout(done, 100));
+    expect(page.placed).toHaveLength(1);
+  });
+
+  it('places nothing of history (a command finished when the card was first drawn) but offers the button', async () => {
+    const page = pageOf();
+    publishFlowPage(page);
+    await renderWithApp(
+      <BashCard
+        {...(props('output-available', { output: result('P1') }) as never)}
+      />,
+      { route: '/', namespace, namespaces, fetch },
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Put on the diagram' }),
+    ).toBeTruthy();
+    expect(page.placed).toHaveLength(0);
+  });
+
+  it('places nothing for a shared reader view', async () => {
+    const page = pageOf();
+    await live(page, { readOnly: true });
+    expect(
+      await screen.findByRole('button', { name: 'Put on the diagram' }),
+    ).toBeTruthy();
+    expect(page.placed).toHaveLength(0);
+  });
+
+  it('offers the button instead when the page open is another visit, or was edited by hand after the question', async () => {
+    const other = pageOf({ visit: 'v2' });
+    await live(other);
+    expect(
+      await screen.findByText(/not for the diagram that is open/u),
+    ).toBeTruthy();
+    expect(other.placed).toHaveLength(0);
+  });
+
+  it('offers the replacing button after a hand edit since the question', async () => {
+    const page = pageOf({ revision: 5 });
+    await live(page);
+    expect(
+      await screen.findByRole('button', {
+        name: 'Put on the diagram (replacing unsaved edits)',
+      }),
+    ).toBeTruthy();
+    expect(page.placed).toHaveLength(0);
+  });
+
+  it('uses the type the output names over the page open', async () => {
+    const page = pageOf({ type: 'A' });
+    await live(page, { output: result('P1', { type: 'A' }) });
+    await waitFor(() => expect(page.placed).toHaveLength(1));
+    expect(asked).toEqual(['ai/approval/proposals/P1?type=A']);
+  });
+
+  it('keeps the plain line when the proposal cannot be read any more', async () => {
+    publishFlowPage(pageOf());
+    await renderWithApp(
+      <BashCard
+        {...(props('output-available', { output: result('GONE') }) as never)}
+      />,
+      { route: '/', namespace, namespaces, fetch },
+    );
+    expect(await screen.findByText('Drafted a flow proposal')).toBeTruthy();
+  });
+
+  it('says "Command failed" for a failing propose command', async () => {
+    publishFlowPage(pageOf());
+    await renderWithApp(
+      <BashCard
+        {...(props('output-error', {
+          errorText: 'Exit code 1\nboom',
+        }) as never)}
+      />,
+      { route: '/', namespace, namespaces, fetch },
+    );
+    expect(await screen.findByText(/Command failed/u)).toBeTruthy();
+    expect(asked).toHaveLength(0);
+  });
+});

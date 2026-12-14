@@ -8,11 +8,14 @@ import type {
 import { useAgentContext } from '@nocobase/app-plugin-agents/client';
 import {
   useChatPanel,
+  uiItemKey,
+  useChatSources,
   useChatUIContextSource,
 } from '@nocobase/app-plugin-agents/client/chat';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Sparkles } from 'lucide-react';
+import { useLocation } from 'react-router';
 import {
   useCallback,
   useEffect,
@@ -60,7 +63,7 @@ interface ChatAgentRow {
  * Which doors are open and which way they go. A door needs "Dùng trợ lý AI" and the panel, and at least one place to run: the
  * application's model service (`model`), or an agent on a runner this person may chat with that is online now (`runner`,
  * from the plugin's own list `GET agents/chatAgents`, which already applies each agent's `chatRoles` and says whether it can
- * answer). `ask` ("Hỏi AI") opens the chat for either; `build` (the sentence box of an empty page and "Tả bằng lời…" of a "+")
+ * answer). `ask` says the chat may be used with either (the ✦ button of the header is the one door; the page only gives it its draft); `build` (the sentence box of an empty page and "Tả bằng lời…" of a "+")
  * also needs the right to edit flows. With a model service "Tả bằng lời" asks the model through the server; with only a runner it
  * opens the chat with the sentence in the composer for that agent (`runnerAgentId`). All false while still loading.
  */
@@ -136,8 +139,29 @@ export function placeText(
 }
 
 /**
+ * Selects the page's own source for the chat once per path while `enabled`, unless the person took its chip off. A registered
+ * source is only available, never selected, and the plugin clears the selection on a path change.
+ */
+function useSelectedDraft(kind: string, id: string, enabled: boolean): void {
+  const { uiSources, selectUI, selectedUIKeys, removed } = useChatSources();
+  const { pathname } = useLocation();
+  const selectedAt = useRef<string | null>(null);
+  const registered = uiSources.some(
+    (source) => source.kind === kind && source.id === id,
+  );
+  useEffect(() => {
+    if (!enabled || !registered || selectedAt.current === pathname) return;
+    const key = uiItemKey({ kind, id });
+    selectedAt.current = pathname;
+    if (!selectedUIKeys.has(key) && !removed.has(key))
+      selectUI({ kind, id }, true);
+  }, [enabled, registered, pathname]); // eslint-disable-line react-hooks/exhaustive-deps -- selected once per path, on purpose
+}
+
+/**
  * What the page gives the chat panel and the tool cards while it is open: the flow as page context, the diagram being
- * edited as a browser snapshot the person may send ("Hỏi AI" selects it), and the bridge the cards act through. The
+ * edited as a browser snapshot (selected for the chat as soon as the page registers it, once per path: the ✦ button of the
+ * header opens the chat with it, and the chip removes it), and the bridge the cards act through. The
  * snapshot is read when a message is sent, never before.
  */
 export function useFlowAiPage(input: {
@@ -173,58 +197,61 @@ export function useFlowAiPage(input: {
         ]
       : [],
   });
-  useChatUIContextSource(
-    input.door.ask
-      ? {
-          kind: 'approval-flow-draft',
-          id: input.type,
-          label: t('luongDuyet.ai.contextDraft', { title: input.title }),
-          getSnapshot: () => {
-            const now = latest.current;
-            const roles = new Set<string>();
-            const fields = new Set<string>();
-            for (const node of now.graph.nodes) {
-              if (node.kind === 'step')
-                for (const source of node.who) {
-                  if (source.kind === 'role') roles.add(source.role);
-                  if (source.alsoRole) roles.add(source.alsoRole);
-                }
-              if (node.kind === 'condition') {
-                if (node.rule.kind === 'ranges') fields.add(node.rule.field);
-                for (const branch of node.branches)
-                  for (const condition of branch.when ?? [])
-                    fields.add(condition.field);
+  const draftSource = input.door.ask
+    ? {
+        kind: 'approval-flow-draft',
+        id: input.type,
+        label: t('luongDuyet.ai.contextDraft', { title: input.title }),
+        getSnapshot: () => {
+          const now = latest.current;
+          const roles = new Set<string>();
+          const fields = new Set<string>();
+          for (const node of now.graph.nodes) {
+            if (node.kind === 'step')
+              for (const source of node.who) {
+                if (source.kind === 'role') roles.add(source.role);
+                if (source.alsoRole) roles.add(source.alsoRole);
               }
+            if (node.kind === 'condition') {
+              if (node.rule.kind === 'ranges') fields.add(node.rule.field);
+              for (const branch of node.branches)
+                for (const condition of branch.when ?? [])
+                  fields.add(condition.field);
             }
-            const snapshot = {
-              kind: 'approval-flow-draft',
-              id: now.type,
-              visit,
-              revision: now.revision,
-              graph: JSON.parse(JSON.stringify(now.graph)) as never,
-              issues: now.issues.map((issue) => ({
-                code: issue.code,
-                level: issue.level,
-                ...(issue.node ? { node: issue.node } : {}),
-                ...(issue.branch ? { branch: issue.branch } : {}),
-                text: now.issueText(issue),
-              })),
-              names: {
-                roles: Object.fromEntries(
-                  [...roles].map((role) => [role, now.roleTitle(role)]),
-                ),
-                fields: Object.fromEntries(
-                  [...fields].map((name) => [name, now.fieldTitle(name)]),
-                ),
-              },
-            };
-            if (JSON.stringify(snapshot).length > SNAPSHOT_LIMIT)
-              throw new Error(t('luongDuyet.ai.tooBig'));
-            return snapshot;
-          },
-        }
-      : null,
-  );
+          }
+          const snapshot = {
+            kind: 'approval-flow-draft',
+            id: now.type,
+            visit,
+            revision: now.revision,
+            graph: JSON.parse(JSON.stringify(now.graph)) as never,
+            issues: now.issues.map((issue) => ({
+              code: issue.code,
+              level: issue.level,
+              ...(issue.node ? { node: issue.node } : {}),
+              ...(issue.branch ? { branch: issue.branch } : {}),
+              text: now.issueText(issue),
+            })),
+            names: {
+              roles: Object.fromEntries(
+                [...roles].map((role) => [role, now.roleTitle(role)]),
+              ),
+              fields: Object.fromEntries(
+                [...fields].map((name) => [name, now.fieldTitle(name)]),
+              ),
+            },
+          };
+          if (JSON.stringify(snapshot).length > SNAPSHOT_LIMIT)
+            throw new Error(t('luongDuyet.ai.tooBig'));
+          return snapshot;
+        },
+      }
+    : null;
+  useChatUIContextSource(draftSource);
+  // The ✦ button of the header opens the chat with no sources of its own, and a registered source is only available, never
+  // selected (`useChatSources`). So the page selects its own draft, once per path (the plugin clears the selection on a
+  // path change), and never again once the person took the chip off (`removed`).
+  useSelectedDraft('approval-flow-draft', input.type, input.door.ask);
   // The bridge: published after each change so the cards in the panel see the page as it is now.
   useEffect(() => {
     publishFlowPage({
@@ -242,36 +269,6 @@ export function useFlowAiPage(input: {
     });
   });
   useEffect(() => () => retireFlowPage(visit), [visit]);
-}
-
-/** "Hỏi AI" at the head of the page: opens the panel with the diagram being edited selected as context. */
-export function AskAiButton({
-  type,
-  agentId,
-}: {
-  readonly type: string;
-  /** Without a model service, the agent on a runner the question goes to. */
-  readonly agentId?: string | null;
-}): ReactElement {
-  const { t } = useTranslation();
-  const panel = useChatPanel();
-  return (
-    <Button
-      type='button'
-      variant='outline'
-      className='border-border! text-foreground!'
-      data-flow-ask-ai=''
-      onClick={() =>
-        panel.openChat({
-          uiSources: [{ kind: 'approval-flow-draft', id: type }],
-          ...(agentId ? { agentId } : {}),
-        })
-      }
-    >
-      <Sparkles aria-hidden='true' />
-      {t('luongDuyet.ai.ask')}
-    </Button>
-  );
 }
 
 /**
