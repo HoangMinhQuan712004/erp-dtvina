@@ -12,7 +12,10 @@ import {
   type FlowAiPage,
 } from '../../client/agents/approval-bridge.js';
 import { BashCard } from '../../client/agents/bash-card.js';
-import { proposalRefOf } from '../../client/agents/bash-command.js';
+import {
+  parseCommand,
+  proposalRefOf,
+} from '../../client/agents/bash-command.js';
 import enUS from '../../client/locales/en-US.js';
 
 const namespace = '@nocobase/runner-propose-test';
@@ -184,6 +187,27 @@ describe('the proposal card of an agent on a runner', () => {
     expect(proposalRefOf(undefined)).toBeNull();
   });
 
+  it('takes the last erp2 approval command of a script, and never one inside a heredoc', () => {
+    expect(
+      parseCommand(
+        `cat > a.json <<'EOF'\n{"x":"erp2 approval flow z"}\nEOF\nerp2 approval propose --file a.json --json`,
+      ).kind,
+    ).toBe('propose');
+    expect(
+      parseCommand('erp2 approval flow A && erp2 approval status A PI-1').kind,
+    ).toBe('status');
+    expect(parseCommand('echo hi; erp2 approval types').kind).toBe('types');
+    expect(parseCommand('cat a | erp2 approval types').kind).toBe('other');
+    expect(parseCommand(`cat > a <<EOF\nerp2 approval propose\nEOF`).kind).toBe(
+      'other',
+    );
+    expect(
+      proposalRefOf(
+        '{"ok":true,"command":"approval propose","result":{"data":{"proposalId":"Q","type":"B"}}}',
+      ),
+    ).toEqual({ id: 'Q', type: 'B' });
+  });
+
   it('puts a proposal seen being made on the open diagram by itself, once, with the same card as the native agent', async () => {
     const page = pageOf();
     await live(page);
@@ -243,6 +267,51 @@ describe('the proposal card of an agent on a runner', () => {
       }),
     ).toBeTruthy();
     expect(page.placed).toHaveLength(0);
+  });
+
+  it('reads a script that writes the file and runs the command in one go, with the CLI envelope as output', async () => {
+    const command = `cat > de-xuat.json <<'EOF'\n{"note":"erp2 approval flow x","type":"A"}\nEOF\nerp2 approval propose --file de-xuat.json --json`;
+    const envelope = JSON.stringify({
+      schemaVersion: 1,
+      ok: true,
+      command: 'approval propose',
+      status: 'success',
+      result: {
+        data: { proposalId: 'P1', path: '/main/x', type: 'A', changes: ['x'] },
+      },
+    });
+    const page = pageOf();
+    publishFlowPage(page);
+    function Flip(): ReactElement {
+      const [done, setDone] = useState(false);
+      const base = props(done ? 'output-available' : 'input-available', {
+        output: envelope,
+      }) as { part: Record<string, unknown> };
+      return (
+        <>
+          <button type='button' onClick={() => setDone(true)}>
+            finish
+          </button>
+          <BashCard
+            {...({
+              ...base,
+              part: {
+                ...base.part,
+                input: { command, description: 'Gửi đề xuất luồng' },
+              },
+            } as never)}
+          />
+        </>
+      );
+    }
+    await renderWithApp(<Flip />, { route: '/', namespace, namespaces, fetch });
+    await userEvent
+      .setup()
+      .click(await screen.findByRole('button', { name: 'finish' }));
+    await waitFor(() => expect(page.placed).toHaveLength(1));
+    expect(
+      await screen.findByText('Put on the diagram, not saved'),
+    ).toBeTruthy();
   });
 
   it('uses the type the output names over the page open', async () => {

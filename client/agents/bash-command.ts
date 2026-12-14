@@ -11,15 +11,35 @@ interface Parsed {
   readonly second?: string;
 }
 
-// Only the head of the command counts: what follows a pipe, a redirect or `&&` is not read.
+// A command of the script counts when it starts a line or follows `&&`, `||` or `;`; what follows a pipe or a redirect is not read.
 const APPROVAL =
   /^\s*(?:pnpm\s+)?erp2\s+approval\s+(types|flow|route|status|propose)\b([^|;&<>]*)/u;
 
 const unquote = (word: string): string => word.replace(/^['"]|['"]$/gu, '');
 
+/** The script without the bodies of its heredocs (`cat > f <<'EOF' ... EOF`): JSON in them may mention `erp2 approval`. */
+function withoutHeredocs(command: string): string {
+  const kept: string[] = [];
+  let end: string | null = null;
+  for (const line of command.split('\n')) {
+    if (end !== null) {
+      if (line.trim() === end) end = null;
+      continue;
+    }
+    kept.push(line);
+    const open = /<<-?\s*(["']?)([A-Za-z_][\w-]*)\1/u.exec(line);
+    if (open) end = open[2] ?? null;
+  }
+  return kept.join('\n');
+}
+
+/** The LAST `erp2 approval <x>` of a script decides what the card is (the agent writes a file, then runs the command). */
 export function parseCommand(command: unknown): Parsed {
   if (typeof command !== 'string') return { kind: 'other' };
-  const match = APPROVAL.exec(command);
+  let match: RegExpExecArray | null = null;
+  for (const part of withoutHeredocs(command).split(/\n|&&|\|\||;/u)) {
+    match = APPROVAL.exec(part) ?? match;
+  }
   if (!match) return { kind: 'other' };
   const words = (match[2] ?? '')
     .split(/\s+/u)
@@ -62,10 +82,13 @@ export function proposalRefOf(
       parsed && typeof parsed === 'object'
         ? (parsed as Record<string, unknown>)
         : null;
-    const inner =
-      top?.data && typeof top.data === 'object'
-        ? (top.data as Record<string, unknown>)
-        : top;
+    // The CLI's envelope `{ ok, command, result: { data } }`, `{ data }`, or the result itself.
+    const asRecord = (value: unknown): Record<string, unknown> | null =>
+      value && typeof value === 'object'
+        ? (value as Record<string, unknown>)
+        : null;
+    const result = asRecord(top?.result) ?? top;
+    const inner = asRecord(result?.data) ?? result;
     if (typeof inner?.proposalId === 'string') id = inner.proposalId;
     if (typeof inner?.type === 'string') type = inner.type;
   } catch {
@@ -153,4 +176,12 @@ export function resultText(output: unknown): {
   return text.length > LIMIT
     ? { text: text.slice(0, LIMIT), cut: true }
     : { text, cut: false };
+}
+
+/** True when the output is the CLI's envelope of `approval propose` (the command line was too tangled to read). */
+export function isProposeOutput(output: unknown): boolean {
+  return (
+    typeof output === 'string' &&
+    /"command"\s*:\s*"approval propose"/u.test(output)
+  );
 }

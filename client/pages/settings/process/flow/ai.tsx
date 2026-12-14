@@ -159,6 +159,36 @@ function useSelectedDraft(kind: string, id: string, enabled: boolean): void {
 }
 
 /**
+ * "Cuộc trò chuyện mới" (and picking another conversation) gives the composer a fresh start, and the plugin clears every chip
+ * with it: the object chip (`approvalFlow`) is marked removed and the selected UI source is dropped. The only public way back
+ * is `openChat` with `pin` (un-removes the object, shown as a pinned chip until sent) and `uiSources` (selects the draft), and
+ * `composerRevision` is the only sign of the fresh start. A chip the person took off by hand changes no revision, so it stays off.
+ */
+export function useRestoredOnFreshChat(
+  type: string,
+  label: string,
+  enabled: boolean,
+): void {
+  const panel = useChatPanel();
+  const revision = panel.composerRevision;
+  const seen = useRef(revision);
+  const latest = useRef({ openChat: panel.openChat, type, label, enabled });
+  useLayoutEffect(() => {
+    latest.current = { openChat: panel.openChat, type, label, enabled };
+  });
+  useEffect(() => {
+    if (seen.current === revision) return;
+    seen.current = revision;
+    const now = latest.current;
+    if (!now.enabled) return;
+    now.openChat({
+      pin: { kind: 'approvalFlow', id: now.type, label: now.label },
+      uiSources: [{ kind: 'approval-flow-draft', id: now.type }],
+    });
+  }, [revision]);
+}
+
+/**
  * What the page gives the chat panel and the tool cards while it is open: the flow as page context, the diagram being
  * edited as a browser snapshot (selected for the chat as soon as the page registers it, once per path: the ✦ button of the
  * header opens the chat with it, and the chip removes it), and the bridge the cards act through. The
@@ -252,6 +282,11 @@ export function useFlowAiPage(input: {
   // selected (`useChatSources`). So the page selects its own draft, once per path (the plugin clears the selection on a
   // path change), and never again once the person took the chip off (`removed`).
   useSelectedDraft('approval-flow-draft', input.type, input.door.ask);
+  useRestoredOnFreshChat(
+    input.type,
+    t('luongDuyet.ai.contextFlow', { title: input.title }),
+    input.door.ask,
+  );
   // The bridge: published after each change so the cards in the panel see the page as it is now.
   useEffect(() => {
     publishFlowPage({

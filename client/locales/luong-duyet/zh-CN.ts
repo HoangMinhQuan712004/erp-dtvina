@@ -468,6 +468,7 @@ const luongDuyet = {
   },
   // 流程页的 AI (docs/design/luong-duyet-dag.md, 5b)。
   ai: {
+    working: '正在继续处理',
     contextFlow: '审批流程:{{title}}',
     contextDraft: '审批流程:{{title}},正在编辑的版本',
     tooBig: '流程图太大,无法发给 AI。',

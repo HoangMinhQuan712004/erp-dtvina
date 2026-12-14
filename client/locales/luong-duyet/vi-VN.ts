@@ -476,6 +476,7 @@ const luongDuyet = {
   },
   // AI trong trang luồng (docs/design/luong-duyet-dag.md, 5b).
   ai: {
+    working: 'Đang làm tiếp',
     contextFlow: 'Luồng duyệt: {{title}}',
     contextDraft: 'Luồng duyệt: {{title}}, bản đang sửa',
     tooBig: 'Sơ đồ quá lớn để gửi cho AI.',

@@ -13,6 +13,7 @@ import {
   errorSummary,
   EXIT,
   inferCommand,
+  isProposeOutput,
   parseCommand,
   proposalRefOf,
 } from './bash-command.js';
@@ -312,7 +313,9 @@ export function BashCard({
     <Terminal className='size-4 shrink-0' />
   );
   const proposal =
-    parsed.kind === 'propose' && !running ? proposalRefOf(output) : null;
+    (parsed.kind === 'propose' || isProposeOutput(output)) && !running
+      ? proposalRefOf(output)
+      : null;
   if (proposal)
     return (
       <ProposeLine

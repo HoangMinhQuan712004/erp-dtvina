@@ -6,7 +6,7 @@ import {
   authorizationClientToken,
 } from '@nocobase/app-plugin-authorization/client';
 import { answerApi, renderWithApp } from '@nocobase/app-testing/client';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactElement } from 'react';
 import { Route, Routes } from 'react-router';
@@ -19,6 +19,7 @@ const chat = vi.hoisted(() => ({
   registered: false,
   removed: [] as string[],
   selected: [] as unknown[],
+  revision: 0,
 }));
 vi.mock('@nocobase/app-plugin-agents/client', async (original) => ({
   ...(await original<object>()),
@@ -28,6 +29,7 @@ vi.mock('@nocobase/app-plugin-agents/client/chat', async (original) => ({
   ...(await original<object>()),
   useChatPanel: () => ({
     available: chat.available,
+    composerRevision: chat.revision,
     openChat: (options: Record<string, unknown>) => {
       chat.opened.push(options);
     },
@@ -66,6 +68,7 @@ import {
 import { templateGraph } from '@erp2/approval-graph';
 import enUS from '../../client/locales/en-US.js';
 import ProcessFlowPage from '../../client/pages/settings/process/flow/page.js';
+import { useRestoredOnFreshChat } from '../../client/pages/settings/process/flow/ai.js';
 
 const namespace = '@nocobase/flow-ai-test';
 const namespaces = {
@@ -214,6 +217,7 @@ afterEach(() => {
   chat.registered = false;
   chat.removed = [];
   chat.selected.length = 0;
+  chat.revision = 0;
   resetFlowBridge();
 });
 
@@ -306,6 +310,40 @@ describe('the draft the chat opened from the header carries', () => {
     });
     await new Promise((done) => setTimeout(done, 150));
     expect(chat.selected).toHaveLength(0);
+  });
+});
+
+describe('a fresh chat ("Cuộc trò chuyện mới") on the flow page', () => {
+  function Page({ enabled = true }: { enabled?: boolean }): ReactElement {
+    useRestoredOnFreshChat('salesInvoice', 'Flow: Sales', enabled);
+    return <p>page</p>;
+  }
+
+  it('puts the flow object and the draft back when the plugin cleared them, and only then', () => {
+    const { rerender } = render(<Page />);
+    expect(chat.opened).toHaveLength(0);
+    rerender(<Page />);
+    expect(chat.opened).toHaveLength(0);
+    chat.revision = 1;
+    rerender(<Page />);
+    expect(chat.opened).toHaveLength(1);
+    expect(chat.opened[0]).toEqual({
+      pin: { kind: 'approvalFlow', id: 'salesInvoice', label: 'Flow: Sales' },
+      uiSources: [{ kind: 'approval-flow-draft', id: 'salesInvoice' }],
+    });
+    // Taking a chip off by hand changes no revision: nothing comes back.
+    rerender(<Page />);
+    expect(chat.opened).toHaveLength(1);
+    chat.revision = 2;
+    rerender(<Page />);
+    expect(chat.opened).toHaveLength(2);
+  });
+
+  it('restores nothing for a person with no door', () => {
+    const { rerender } = render(<Page enabled={false} />);
+    chat.revision = 1;
+    rerender(<Page enabled={false} />);
+    expect(chat.opened).toHaveLength(0);
   });
 });
 

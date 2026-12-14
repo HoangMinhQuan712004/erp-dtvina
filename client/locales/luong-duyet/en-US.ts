@@ -481,6 +481,7 @@ const luongDuyet = {
   },
   // The AI of the flow page (docs/design/luong-duyet-dag.md, 5b).
   ai: {
+    working: 'Still working',
     contextFlow: 'Approval flow: {{title}}',
     contextDraft: 'Approval flow: {{title}}, being edited',
     tooBig: 'The diagram is too large to send to the AI.',
