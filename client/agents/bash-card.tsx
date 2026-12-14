@@ -45,8 +45,9 @@ function FlowLine({
 }): ReactElement {
   const { t } = useTranslation();
   const types = useProcessTypes();
-  const title =
-    types.data?.data.find((row) => row.type === type)?.title ?? type ?? '';
+  // A type's title is a translation key, as on the definitions list.
+  const key = types.data?.data.find((row) => row.type === type)?.title;
+  const title = key ? t(key, { defaultValue: type }) : (type ?? '');
   return (
     <Line icon={icon}>
       {t(`luongDuyet.ai.bash.flow${running ? 'Running' : ''}`, { type: title })}

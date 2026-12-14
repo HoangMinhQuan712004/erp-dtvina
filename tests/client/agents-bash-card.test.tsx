@@ -11,6 +11,8 @@ const words = vi.hoisted(() => ({ ai: {} as Record<string, unknown> }));
 vi.mock('@nocobase/i18n/client', () => ({
   useTranslation: () => ({
     t: (key: string, values: Record<string, string> = {}) => {
+      // A type's title is a translation key (client/locales/vi-VN.ts).
+      if (key === 'accounting.purchaseInvoice.title') return 'Hoá đơn mua';
       const found = key
         .replace(/^luongDuyet\.ai\./u, '')
         .split('.')
@@ -26,7 +28,7 @@ vi.mock('@nocobase/i18n/client', () => ({
 }));
 vi.mock('../../client/pages/settings/process/data.js', () => ({
   useProcessTypes: () => ({
-    data: { data: [{ type: 'purchaseInvoice', title: 'Hoá đơn mua hàng' }] },
+    data: { data: [{ type: 'purchaseInvoice', title: 'accounting.purchaseInvoice.title' }] },
   }),
 }));
 
@@ -54,7 +56,7 @@ describe('the Bash card', () => {
       'Đã xem các loại chứng từ có luồng duyệt',
     );
     expect(done('erp2 approval flow purchaseInvoice | head -c 500')).toBe(
-      'Đã đọc luồng duyệt Hoá đơn mua hàng',
+      'Đã đọc luồng duyệt Hoá đơn mua',
     );
     expect(done('erp2 approval flow other')).toBe('Đã đọc luồng duyệt other');
     expect(done('erp2 approval route --file mau.json')).toBe(
@@ -85,7 +87,7 @@ describe('the Bash card', () => {
         context={{} as never}
       />,
     );
-    expect(container.textContent).toBe('Đang đọc luồng duyệt Hoá đơn mua hàng');
+    expect(container.textContent).toBe('Đang đọc luồng duyệt Hoá đơn mua');
     expect(container.querySelector('.animate-spin')).not.toBeNull();
   });
 
