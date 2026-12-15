@@ -244,7 +244,7 @@ describe('the form details', () => {
     ).toBeVisible();
     expect(screen.getByLabelText('Username or email')).toHaveAttribute(
       'placeholder',
-      'e.g. an.nguyen or an@company.com',
+      'Enter your login name or email',
     );
     fireEvent.change(screen.getByRole('combobox'), {
       target: { value: 'vi-VN' },

@@ -161,7 +161,7 @@ const enUS = {
     or: 'or',
     google: 'Sign in with Google',
     forgotUsername: 'Forgot your username? Ask your company administrator.',
-    identifierHint: 'e.g. an.nguyen or an@company.com',
+    identifierHint: 'Enter your login name or email',
     passwordHint: 'Your password',
     language: 'Language',
     blockedTitle: 'Too many attempts',
