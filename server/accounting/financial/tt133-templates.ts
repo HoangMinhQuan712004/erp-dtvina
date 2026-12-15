@@ -2376,7 +2376,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_70',
-        displayName: 'Tiền và tương đương tiền cuối kỳ',
+        displayName: 'Tiền và tương đương tiền cuối kỳ (70 = 50 + 60 + 61)',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,
@@ -2776,7 +2776,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_50',
-        displayName: 'Lưu chuyển tiền thuần trong kỳ',
+        displayName: 'Lưu chuyển tiền thuần trong kỳ (50 = 20 + 30 + 40)',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,
@@ -2814,7 +2814,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_70',
-        displayName: 'Tiền và tương đương tiền cuối kỳ',
+        displayName: 'Tiền và tương đương tiền cuối kỳ (70 = 50 + 60 + 61)',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,

@@ -647,8 +647,15 @@ for (const st of STATEMENTS) {
       add(S, 'thiếu', r.code, r.name);
       continue;
     }
-    const k = nameKind(r.name, m.displayName);
-    if (k) add(S, 'sai tên (' + k + ')', r.code, r.name, m.displayName);
+    // TT133 fixtures keep the printed "(50 = 20 + 30 + 40)" of a total row apart from its name in `formula`; the circular prints it in the
+    // name, so the name erp2 shows is name + " (" + formula + ")" (TT99 fixtures already carry it inside `name`). Only the cash-flow forms (B03) are checked so far: the totals of TT133 B01 and B02 lack the same
+    // part and are a recorded finding awaiting the owner (storage/ui-workflow/vong-3/du-lieu-mac-dinh/b03-doi-chieu.md).
+    const printed =
+      /b03/iu.test(st.file) && r.formula && !r.name.includes(r.formula)
+        ? `${r.name} (${r.formula})`
+        : r.name;
+    const k = nameKind(printed, m.displayName);
+    if (k) add(S, 'sai tên (' + k + ')', r.code, printed, m.displayName);
     if (/\(\*\)/u.test(r.name) !== /\(\*\)/u.test(m.displayName))
       add(S, 'sai dấu (*)', r.code, r.name, m.displayName);
   }
@@ -710,7 +717,13 @@ for (const st of STATEMENTS) {
             (m.dataSource === 'blankLine' && (m.displayName ?? '') !== '')),
       )
       .map((m) => nfc(m.displayName));
-    const formLines = fx.rows.map((r) => nfc(r.name));
+    const formLines = fx.rows.map((r) =>
+      nfc(
+        /b03/iu.test(st.file) && r.formula && !r.name.includes(r.formula)
+          ? `${r.name} (${r.formula})`
+          : r.name,
+      ),
+    );
     if (visible.join('\n') !== formLines.join('\n')) {
       const at = formLines.findIndex((l, i) => l !== visible[i]);
       add(
@@ -1068,7 +1081,12 @@ for (const p of PRINT) {
         undefined,
         l,
       );
-  for (const r of fx.rows) {
+  for (const row of fx.rows) {
+    // same rule as the statement check: a B03 total prints its formula in the name (TT133 fixtures keep it in `formula`)
+    const r =
+      /b03/iu.test(p.file) && row.formula && !row.name.includes(row.formula)
+        ? { ...row, name: `${row.name} (${row.formula})` }
+        : row;
     if (!has(r.name) && !hasLoose(r.name)) {
       add(S, 'thiếu/sai tên', r.code ?? '-', r.name, undefined);
       continue;

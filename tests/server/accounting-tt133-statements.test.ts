@@ -582,12 +582,15 @@ test('the fixtures: the rows of each template are those of the circular, with th
   };
   for (const [file, key] of Object.entries(names)) {
     const fixture = JSON.parse(readFileSync(path.join(dir, file), 'utf8')) as {
-      rows: { code: string | null; name: string }[];
+      rows: { code: string | null; name: string; formula?: string | null }[];
     };
+    // the cash-flow totals print their formula in the name ("(50 = 20 + 30 + 40)"); the fixture keeps it apart in `formula`
+    const printed = (r: { name: string; formula?: string | null }): string =>
+      key.startsWith('B03') && r.formula ? `${r.name} (${r.formula})` : r.name;
     const template = TT133_TEMPLATES.find((t) => t.key === key)!;
     const visible = template.rows.filter((r) => !r.hiddenCalculation);
     expect(visible.map((r) => r.displayName)).toEqual(
-      fixture.rows.map((r) => r.name),
+      fixture.rows.map(printed),
     );
     expect(visible.map((r) => r.referenceCode.replace(/^ms_/u, ''))).toEqual(
       fixture.rows.map((r, i) => r.code ?? visible[i].referenceCode),
