@@ -90,7 +90,7 @@ export const companyPage = {
   fill: { taxId: 'Điền mã số thuế', address: 'Điền địa chỉ' },
   tabs: { info: 'Thông tin', log: 'Nhật ký' },
   printedWith: 'Chứng từ đang in với đầu thư {{name}}',
-  noLetterHead: 'Chưa chọn đầu thư mặc định cho chứng từ',
+  noLetterHead: 'Chứng từ in với thông tin công ty ở trên',
   bar: {
     edited: 'Đã sửa {{name}}',
     editedMany: 'Đã sửa {{count}} ô',

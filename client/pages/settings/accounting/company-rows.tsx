@@ -5,6 +5,7 @@ import {
   BookMarked,
   Globe,
   ImageIcon,
+  Loader2,
   Lock,
   Mail,
   Phone,
@@ -35,7 +36,6 @@ import {
   type AccountFilter,
 } from './form.js';
 import { LinkValue, optionText } from './link-value.js';
-import { BrandColorRow } from './brand-color-row.js';
 import { companyHint, companyLabel, keyExists } from './row-text.js';
 import { createContext, useContext } from 'react';
 import { asText, type useAccountingForm } from './use-form.js';
@@ -387,108 +387,167 @@ function MasterRow({
   );
 }
 
-/** The brand colour row; the hint follows the same switch as the other rows. */
-function BrandRow({ form }: { readonly form: Form }): ReactElement {
-  const hint = useHint();
-  return <BrandColorRow form={form} hint={hint('brandColor')} />;
-}
+/** The formats a printed report can draw (server/print/letter-head.ts); WebP and SVG are refused before they are sent. */
+const LOGO_TYPES: readonly string[] = ['image/png', 'image/jpeg', 'image/gif'];
 
+/**
+ * The logo, a row of its own under the currency (owner, 2026-12-15): a 176x72 tile that shows the whole image in
+ * proportion (a wide wordmark is not squeezed), says where it is used and what it may be, and takes a click or a dropped
+ * file. "Thay ảnh" is the quiet secondary button, "Gỡ" a plain red text button.
+ */
 function LogoRow({ form }: { readonly form: Form }): ReactElement {
   const { t } = useTranslation();
-  const [tooBig, setTooBig] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  const [reading, setReading] = useState(false);
+  const [over, setOver] = useState(false);
   const label = companyLabel(t, keyExists(t), 'companyLogo');
   const picked = asText(form.value('companyLogo'));
+  const canPick = form.canUpdate;
   const change = (file: File | undefined): void => {
     if (!file) return;
-    if (file.size > LOGO_MAX_BYTES) {
-      form.set('companyLogo', '');
-      setTooBig(true);
+    if (!LOGO_TYPES.includes(file.type)) {
+      setProblem(t('accounting.company.logoBadType'));
       return;
     }
-    setTooBig(false);
+    if (file.size > LOGO_MAX_BYTES) {
+      setProblem(t('accounting.company.logoTooBig'));
+      return;
+    }
+    setProblem(undefined);
+    setReading(true);
     const reader = new FileReader();
-    reader.onload = () =>
+    reader.onload = () => {
+      setReading(false);
       form.set(
         'companyLogo',
         typeof reader.result === 'string' ? reader.result : '',
       );
+    };
+    reader.onerror = () => setReading(false);
     reader.readAsDataURL(file);
   };
+  const open = (): void =>
+    document.getElementById('company-companyLogo')?.click();
+  const tile = picked ? (
+    <img
+      data-slot='company-logo'
+      src={picked}
+      alt={label}
+      className='max-h-full max-w-full object-contain'
+    />
+  ) : (
+    <span className='flex flex-col items-center gap-1 px-2 text-center text-12 leading-tight text-muted-foreground'>
+      <ImageIcon aria-hidden className='size-5' />
+      {t('accounting.company.logoDrop')}
+    </span>
+  );
+  const frame = `relative grid h-18 w-full shrink-0 place-items-center overflow-hidden rounded-lg border p-2 sm:w-44 ${
+    picked ? 'bg-muted/40' : 'border-dashed bg-muted/40'
+  } ${over ? 'border-primary bg-accent' : ''}`;
   return (
     <SettingRow
       id='companyLogo'
       controlId='company-companyLogo'
       label={label}
-      // The format and size are said under the buttons even on this page, where the other rows carry no hint.
-      hint={companyHint(t, 'companyLogo')}
       changed={form.changed('companyLogo')}
       previous={
         asText(form.current?.companyLogo)
           ? t('accounting.company.logoSet')
           : t('accounting.company.unset')
       }
-      error={
-        tooBig ? t('accounting.company.logoTooBig') : form.error('companyLogo')
-      }
+      error={problem ?? form.error('companyLogo')}
       control={
-        <div className='flex flex-wrap items-center gap-3'>
-          {/* A 48px tile (cai-dat-5-man-v2/01-cong-ty-1440.png): the saved image, or a dashed frame while there is none. */}
-          {picked ? (
-            <img
-              data-slot='company-logo'
-              src={picked}
-              alt={label}
-              className='size-12 shrink-0 rounded-lg border border-border bg-background object-contain p-0.5'
-            />
-          ) : (
-            <span
-              data-slot='company-logo'
-              aria-hidden
-              className='grid size-12 shrink-0 place-items-center rounded-lg border border-dashed border-border bg-muted/40 text-muted-foreground'
-            >
-              <ImageIcon className='size-5' />
-            </span>
-          )}
-          {form.canUpdate ? (
+        <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4'>
+          {canPick ? (
             <>
-              {/* Only the formats a report can draw. */}
               <input
                 id='company-companyLogo'
                 type='file'
                 accept='image/png,image/jpeg,image/gif'
                 className='sr-only'
+                tabIndex={-1}
                 onChange={(event) => {
                   change(event.target.files?.[0]);
                   event.target.value = '';
                 }}
               />
-              <Button
+              <button
                 type='button'
-                variant='outline'
-                className='pointer-coarse:min-h-11'
-                onClick={() =>
-                  document.getElementById('company-companyLogo')?.click()
-                }
-              >
-                <Upload aria-hidden className='size-4' />
-                {t(
+                data-slot='company-logo-tile'
+                aria-label={t(
                   picked
                     ? 'accounting.company.logoChange'
                     : 'accounting.company.logoPick',
                 )}
-              </Button>
-              {picked ? (
+                className={`${frame} cursor-pointer outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50`}
+                onClick={open}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  setOver(true);
+                }}
+                onDragLeave={() => setOver(false)}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setOver(false);
+                  change(event.dataTransfer.files?.[0]);
+                }}
+              >
+                {tile}
+                {reading ? (
+                  <span
+                    role='status'
+                    aria-label={t('accounting.company.logoReading')}
+                    className='absolute inset-0 grid place-items-center bg-background/70'
+                  >
+                    <Loader2
+                      aria-hidden
+                      className='size-5 animate-spin text-muted-foreground'
+                    />
+                  </span>
+                ) : null}
+              </button>
+            </>
+          ) : (
+            <div className={frame}>{tile}</div>
+          )}
+          <div className='flex min-w-0 flex-col gap-2'>
+            <p className='text-13 leading-snug text-foreground'>
+              {t('accounting.company.logoUse')}
+            </p>
+            <p className='text-12 leading-snug text-muted-foreground'>
+              {companyHint(t, 'companyLogo')}
+            </p>
+            {canPick ? (
+              <div className='flex flex-wrap items-center gap-2'>
                 <Button
                   type='button'
                   variant='outline'
                   className='pointer-coarse:min-h-11'
-                  onClick={() => form.set('companyLogo', '')}
+                  onClick={open}
                 >
-                  {t('accounting.company.logoRemove')}
+                  <Upload aria-hidden className='size-4' />
+                  {t(
+                    picked
+                      ? 'accounting.company.logoChange'
+                      : 'accounting.company.logoPick',
+                  )}
                 </Button>
-              ) : null}
-            </>
-          ) : null}
+                {picked ? (
+                  <Button
+                    type='button'
+                    variant='ghost'
+                    className='text-destructive hover:text-destructive pointer-coarse:min-h-11'
+                    onClick={() => {
+                      setProblem(undefined);
+                      form.set('companyLogo', '');
+                    }}
+                  >
+                    {t('accounting.company.logoRemove')}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
         </div>
       }
     />
@@ -584,7 +643,6 @@ export function useCompanyRows(
     if (name in MASTER_PICKS)
       return <MasterRow key={name} name={name as MasterName} form={form} />;
     if (name === 'companyLogo') return <LogoRow key={name} form={form} />;
-    if (name === 'brandColor') return <BrandRow key={name} form={form} />;
     if (name === 'exceptionBudgetApproverRole')
       return <BudgetRoleRow key={name} form={form} />;
     if (name in TEXT_ROWS) {

@@ -8,13 +8,12 @@ import { useSettingsData, useSettingsLeave } from '../hooks.js';
 import { errorDetails } from '../user-admin/model.js';
 import { refreshBrand } from '../../../lib/brand-theme.js';
 import { keyExists } from './row-text.js';
+import { useErrorWords } from './words.js';
 
 const BRAND_FIELDS: ReadonlySet<string> = new Set([
-  'brandColor',
   'companyLogo',
   'companyName',
 ]);
-import { useErrorWords } from './words.js';
 
 export type Value = string | number | boolean | null;
 export type Draft = Record<string, Value>;
@@ -308,7 +307,7 @@ export function useAccountingForm(
           ),
         );
         request.reload();
-        // The accent colour, name and logo are the sign-in page's too (client/lib/brand-theme.ts).
+        // The name and logo are the sign-in page's too (client/lib/brand-theme.ts).
         if (fields.some((name) => BRAND_FIELDS.has(name))) void refreshBrand();
         announce(saved, fields);
       }

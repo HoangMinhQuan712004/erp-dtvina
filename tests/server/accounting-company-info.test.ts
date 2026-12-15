@@ -89,57 +89,41 @@ test('the company keeps its country, contact, registration, description and logo
 
 // A Vietnamese tax code has 10 digits, or 13 with the branch number; a refusal says how many digits it had, and a value that was
 // already saved is not refused again while something else is saved.
-test('the tax code is refused unless it has 10 or 13 digits', async ({ app, testApp }) => {
+test('the tax code is refused unless it has 10 or 13 digits', async ({
+  app,
+  testApp,
+}) => {
   const w = await world(app, testApp);
-  const refused = await call(w.admin, '/accounting/company', send({ taxId: '010987654' }, 'PUT'));
+  const refused = await call(
+    w.admin,
+    '/accounting/company',
+    send({ taxId: '010987654' }, 'PUT'),
+  );
   expect(refused.status).toBe(400);
   expect(refused.body.error).toMatchObject({
     reason: 'ACCOUNTING_COMPANY_TAX_ID_LENGTH',
     metadata: { digits: 9 },
   });
   for (const good of ['0109876543', '0109876543-001']) {
-    const saved = await call(w.admin, '/accounting/company', send({ taxId: good }, 'PUT'));
+    const saved = await call(
+      w.admin,
+      '/accounting/company',
+      send({ taxId: good }, 'PUT'),
+    );
     expect(saved.status).toBe(200);
   }
 });
 
-// The brand colour is stored as lower case #rrggbb, a bad code is refused, empty clears it, and the save is audited.
-test('the company keeps a brand colour, refuses a bad code and audits the change', async ({
-  app,
-  testApp,
-}) => {
+// The brand colour is gone (owner, 2026-12-15): the record does not show it and a write that names it is refused. The
+// column stays in the table, unused.
+test('the company has no brand colour any more', async ({ app, testApp }) => {
   const w = await world(app, testApp);
-  const saved = await call(
+  const refused = await call(
     w.admin,
     '/accounting/company',
     send({ brandColor: '#6D28D9' }, 'PUT'),
   );
-  expect(saved.status).toBe(200);
+  expect(refused.status).toBe(400);
   const read = await call(w.admin, '/accounting/company');
-  expect(read.body.data.brandColor).toBe('#6d28d9');
-  for (const bad of ['purple', '#fff', '#12345g', '6d28d9 ']) {
-    const refused = await call(
-      w.admin,
-      '/accounting/company',
-      send({ brandColor: bad }, 'PUT'),
-    );
-    expect(refused.status).toBe(400);
-  }
-  const rows = await app.container
-    .resolve(databaseManagerToken)
-    .connection()
-    .query.selectFrom('auditEvents')
-    .selectAll()
-    .where('action', '=', 'accounting.companyUpdate')
-    .execute<Record<string, unknown>>();
-  expect(JSON.stringify(rows)).toContain('brandColor');
-  const cleared = await call(
-    w.admin,
-    '/accounting/company',
-    send({ brandColor: '' }, 'PUT'),
-  );
-  expect(cleared.status).toBe(200);
-  expect(
-    (await call(w.admin, '/accounting/company')).body.data.brandColor,
-  ).toBeNull();
+  expect(read.body.data).not.toHaveProperty('brandColor');
 });

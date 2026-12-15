@@ -12,7 +12,8 @@
     -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter Variable',
     'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --font-serif:
-    ui-serif, Georgia, Cambria, 'Times New Roman', 'Songti SC', SimSun, serif;
+    'Times New Roman', 'Liberation Serif', 'Noto Serif', Cambria, ui-serif,
+    'Songti SC', SimSun, serif;
   --font-mono:
     ui-monospace, SFMono-Regular, 'JetBrains Mono Variable', Menlo, Consolas,
     'Liberation Mono', 'Courier New', monospace;

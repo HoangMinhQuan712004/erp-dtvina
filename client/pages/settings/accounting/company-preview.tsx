@@ -1,28 +1,61 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { Info } from 'lucide-react';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 
 import { asText, type useAccountingForm } from './use-form.js';
 
 type Form = ReturnType<typeof useAccountingForm>;
 
-/** The words of a field that is being edited are marked, so the person sees which line answers the box they are typing in. */
-const MARKED = 'rounded-xs bg-(--status-warning-background)';
+/**
+ * The value typed last is marked, so the person sees which words answer the box they are typing in. Only that one value,
+ * and only for a moment: after `COOL_MS` without typing the mark fades (a transition), so a sheet edited in eight boxes
+ * is not yellow all over. The paper is always white, so the mark is a pale yellow of its own, not a theme colour.
+ */
+const MARK = 'rounded-xs px-0.5 -mx-0.5 transition-colors duration-700';
+const marked = (hot: boolean): string =>
+  `${MARK} ${hot ? 'bg-yellow-100' : 'bg-transparent'}`;
+const COOL_MS = 1500;
+const WATCHED = [
+  'companyName',
+  'taxId',
+  'address',
+  'phoneNo',
+  'email',
+  'website',
+] as const;
+
+/** The field typed in last, or `undefined` once `COOL_MS` has passed without a keystroke. */
+function useLastTyped(values: readonly string[]): string | undefined {
+  const [last, setLast] = useState<string>();
+  const [seen, setSeen] = useState(values);
+  // A value that differs from the one drawn before is a keystroke (or a reset): noted while rendering, as React advises.
+  const moved = values.findIndex((value, index) => value !== seen[index]);
+  if (moved >= 0) {
+    setSeen(values);
+    setLast(WATCHED[moved]);
+  }
+  useEffect(() => {
+    if (last === undefined) return undefined;
+    const timer = window.setTimeout(() => setLast(undefined), COOL_MS);
+    return () => window.clearTimeout(timer);
+  }, [last, seen]);
+  return last;
+}
 
 /** One "Label: value" of the paper; a field with no value has no line. */
 function Part({
   label,
   value,
-  changed,
+  hot,
 }: {
   readonly label: string;
   readonly value: string;
-  readonly changed: boolean;
+  readonly hot: boolean;
 }): ReactElement | null {
   if (!value) return null;
   return (
     <span>
-      {label}: <span className={changed ? MARKED : ''}>{value}</span>
+      {label}: <span className={marked(hot)}>{value}</span>
     </span>
   );
 }
@@ -59,6 +92,7 @@ export function CompanyPreview({
     year: 'numeric',
   });
   const missing = taxId === '' || address === '';
+  const last = useLastTyped([name, taxId, address, phone, email, website]);
   return (
     <aside
       data-slot='company-preview'
@@ -78,15 +112,15 @@ export function CompanyPreview({
               <img
                 src={logo}
                 alt={t('soatLam.company.previewLogo')}
-                className={`size-11 shrink-0 object-contain ${form.changed('companyLogo') ? MARKED : ''}`}
+                // As on the print (server/print/letter-head.ts: at most 18 mm high, 50 mm wide): kept in proportion, no
+                // ground, no frame, and never marked.
+                className='max-h-11 max-w-30 shrink-0 object-contain'
               />
             ) : null}
             <div className='min-w-0 break-words'>
               {name ? (
-                <b
-                  className={`block text-13 uppercase ${form.changed('companyName') ? MARKED : ''}`}
-                >
-                  {name}
+                <b className='block text-13 uppercase'>
+                  <span className={marked(last === 'companyName')}>{name}</span>
                 </b>
               ) : (
                 <b className='block font-sans text-13 font-normal text-neutral-500'>
@@ -96,31 +130,31 @@ export function CompanyPreview({
               <Part
                 label={t('soatLam.company.paperTaxId')}
                 value={taxId}
-                changed={form.changed('taxId')}
+                hot={last === 'taxId'}
               />
               {taxId ? <br /> : null}
               <Part
                 label={t('soatLam.company.paperAddress')}
                 value={address}
-                changed={form.changed('address')}
+                hot={last === 'address'}
               />
               {address ? <br /> : null}
               <Part
                 label={t('soatLam.company.paperPhone')}
                 value={phone}
-                changed={form.changed('phoneNo')}
+                hot={last === 'phoneNo'}
               />
               {phone && email ? <span>&nbsp;&nbsp;</span> : null}
               <Part
                 label={t('soatLam.company.paperEmail')}
                 value={email}
-                changed={form.changed('email')}
+                hot={last === 'email'}
               />
               {phone || email ? <br /> : null}
               <Part
                 label={t('soatLam.company.paperWebsite')}
                 value={website}
-                changed={form.changed('website')}
+                hot={last === 'website'}
               />
             </div>
           </div>
@@ -142,7 +176,13 @@ export function CompanyPreview({
       {missing ? (
         <p className='flex items-start gap-1.5 px-3.5 pb-3 text-13 text-muted-foreground'>
           <Info aria-hidden className='mt-0.5 size-3.5 shrink-0' />
-          {t('soatLam.company.previewMissing')}
+          {t(
+            taxId === '' && address === ''
+              ? 'soatLam.company.previewMissing'
+              : taxId === ''
+                ? 'soatLam.company.previewMissingTaxId'
+                : 'soatLam.company.previewMissingAddress',
+          )}
         </p>
       ) : null}
       {footer}

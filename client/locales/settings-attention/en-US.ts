@@ -91,7 +91,7 @@ export const companyPage = {
   fill: { taxId: 'Enter the tax ID', address: 'Enter the address' },
   tabs: { info: 'Information', log: 'Log' },
   printedWith: 'Documents print with the letter head {{name}}',
-  noLetterHead: 'No default letter head is chosen for documents',
+  noLetterHead: 'Documents print with the company details above',
   bar: {
     edited: 'Edited {{name}}',
     editedMany: 'Edited {{count}} fields',
@@ -103,7 +103,7 @@ export const companyPage = {
     currencyPrecision: 'Decimals of money',
     floatPrecision: 'Decimals of quantity and unit price',
     roundingMethod: 'Rounding',
-    useNumberFormatFromCurrency: 'Follow the currency\'s format',
+    useNumberFormatFromCurrency: "Follow the currency's format",
     follow: 'Follow the format',
     on: 'On',
     off: 'Off',

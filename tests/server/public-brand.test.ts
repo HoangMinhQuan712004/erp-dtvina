@@ -46,17 +46,18 @@ test('public brand: four fields only, logo with ETag and 304, 404 without a logo
       .where('id', '=', 'main')
       .execute();
 
-  await set({ companyLogo: null, brandColor: null });
+  await set({ companyLogo: null });
   const none = await testApp.request('/public/brandLogo');
   expect(none.status).toBe(404);
   const plain = await testApp.request('/public/brand');
   expect(plain.status).toBe(200);
   const plainBody = (await plain.json()) as { data: Record<string, unknown> };
   expect(plainBody.data.hasLogo).toBe(false);
-  expect(plainBody.data.brandColor).toBeNull();
+  expect(plainBody.data).not.toHaveProperty('brandColor');
 
   await set({
     companyLogo: `data:image/png;base64,${PNG}`,
+    // Left in the column by an older version: it is never answered.
     brandColor: '#6d28d9',
     taxId: '0101010101',
     address: 'secret street',
@@ -67,13 +68,12 @@ test('public brand: four fields only, logo with ETag and 304, 404 without a logo
     data: Record<string, unknown>;
   };
   expect(Object.keys(data).sort()).toEqual([
-    'brandColor',
     'companyName',
     'hasLogo',
     'version',
   ]);
   expect(data.hasLogo).toBe(true);
-  expect(data.brandColor).toBe('#6d28d9');
+  expect(JSON.stringify(data)).not.toContain('#6d28d9');
   expect(JSON.stringify(data)).not.toContain('secret street');
   expect(JSON.stringify(data)).not.toContain('base64');
 
@@ -98,8 +98,8 @@ test('public brand: four fields only, logo with ETag and 304, 404 without a logo
   });
   expect(stale.status).toBe(200);
 
-  // The version moves with the colour.
-  await set({ brandColor: '#0e7490' });
+  // The version moves with the name.
+  await set({ companyName: 'Công ty khác' });
   const next = (await (await testApp.request('/public/brand')).json()) as {
     data: { version: string };
   };

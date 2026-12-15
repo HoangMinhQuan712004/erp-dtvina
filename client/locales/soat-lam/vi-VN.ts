@@ -19,7 +19,9 @@ export const soatLam = {
     paperTitle: 'HOÁ ĐƠN BÁN HÀNG',
     paperNumber: 'Số HDBH-{{year}}-00412, ngày {{date}}',
     paperTable: 'bảng hàng hoá của chứng từ',
-    previewMissing: 'Chưa có mã số thuế, địa chỉ nên đầu trang chỉ in tên.',
+    previewMissing: 'Chưa có mã số thuế và địa chỉ nên đầu trang thiếu hai dòng này.',
+    previewMissingTaxId: 'Chưa có mã số thuế nên đầu trang thiếu dòng này.',
+    previewMissingAddress: 'Chưa có địa chỉ nên đầu trang thiếu dòng này.',
   },
   roles: {
     empty: 'Vai trò này chưa được cấp quyền nào. Bấm "Sửa quyền" để cấp.',

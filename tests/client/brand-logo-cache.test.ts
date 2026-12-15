@@ -11,16 +11,15 @@ import {
 const state = {
   companyName: 'Minh An',
   hasLogo: true,
-  brandColor: '#dc2626',
   version: 'v1"x',
   wide: false,
 };
 
 describe('the brand cache', () => {
-  it('keeps the logo address with its version beside the colour', () => {
+  it('keeps the logo address with its version', () => {
     const payload = brandCachePayload(state, '/main/api');
     expect(payload.logo).toBe('/main/api/public/brandLogo?v=v1%22x');
-    expect(payload.css).toContain('--primary');
+    expect(payload).not.toHaveProperty('css');
     expect(payload.hasLogo).toBe(true);
   });
 

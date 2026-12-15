@@ -4097,7 +4097,6 @@ const enUS = {
         registrationDetails: 'Registration details',
         companyDescription: 'Company description',
         companyLogo: 'Company logo',
-        brandColor: 'Brand colour',
         reportingCurrency: 'Reporting currency',
         defaultCurrency: 'Accounting currency',
         costCenter: 'Default cost center',

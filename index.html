@@ -165,27 +165,6 @@
         }
       }
     </style>
-    <!-- Application change (owner, 2026-12-13; .agents/rules/components.md, "Brand colour"): the customer's accent colour is
-         put on the page before the first paint, so the sign-in page and the loading screen never flash the default blue.
-         client/lib/brand-theme.ts keeps the finished stylesheet text under this key each time it hears from the server;
-         a first visit has none and shows the default. The style element id must match BRAND_STYLE_ID there. -->
-    <script>
-      (function () {
-        try {
-          var cached = JSON.parse(
-            localStorage.getItem('erp2.brand.v1') || 'null',
-          );
-          if (!cached || !cached.css) return;
-          var style = document.createElement('style');
-          style.id = 'app-brand-theme';
-          style.textContent = cached.css;
-          document.head.appendChild(style);
-          document.documentElement.setAttribute('data-brand', '1');
-        } catch (error) {
-          /* no cache, or storage is blocked: the default colour shows */
-        }
-      })();
-    </script>
     <title>Superbase</title>
   </head>
   <body>

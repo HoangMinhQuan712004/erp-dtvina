@@ -79,7 +79,7 @@ export const companyPage = {
   fill: { taxId: '填写税号', address: '填写地址' },
   tabs: { info: '信息', log: '日志' },
   printedWith: '单据使用抬头 {{name}} 打印',
-  noLetterHead: '尚未选择单据的默认抬头',
+  noLetterHead: '单据按上方的公司信息打印',
   bar: {
     edited: '已修改 {{name}}',
     editedMany: '已修改 {{count}} 项',

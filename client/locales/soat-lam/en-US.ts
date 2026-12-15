@@ -19,7 +19,9 @@ export const soatLam = {
     paperTitle: 'SALES INVOICE',
     paperNumber: 'No. HDBH-{{year}}-00412, dated {{date}}',
     paperTable: 'the document\'s item table',
-    previewMissing: 'No tax ID or address yet, so the header prints the name only.',
+    previewMissing: 'No tax ID or address yet, so the header leaves both lines out.',
+    previewMissingTaxId: 'No tax ID yet, so the header leaves that line out.',
+    previewMissingAddress: 'No address yet, so the header leaves that line out.',
   },
   roles: {
     empty:

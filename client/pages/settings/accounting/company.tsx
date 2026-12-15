@@ -7,12 +7,7 @@ import {
   CircleCheck,
   ExternalLink,
 } from 'lucide-react';
-import {
-  useEffect,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
 import { ScrollTabs } from '#components/scroll-tabs';
@@ -316,11 +311,8 @@ export default function AccountingCompanyPage(): ReactElement {
                       <div className={SPAN_HALF}>
                         {rowFor('defaultCurrency')}
                       </div>
-                      {/* The logo, and under it the brand colour that follows from it. */}
-                      <div className={`${SPAN_HALF} flex flex-col gap-3`}>
-                        {rowFor('companyLogo')}
-                        {rowFor('brandColor')}
-                      </div>
+                      {/* The logo has a row to itself under the currency, so no column stands empty beside it. */}
+                      <div className={SPAN_FULL}>{rowFor('companyLogo')}</div>
                     </CompanySection>
                     <CompanySection
                       id='company-group-contact'

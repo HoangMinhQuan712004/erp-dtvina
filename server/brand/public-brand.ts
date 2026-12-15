@@ -4,21 +4,19 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 /**
  * What the sign-in page, the loading screen and the rail may know about the company without a session: its name, whether
- * it has a logo, its brand colour and a version for caching. Nothing else of the company leaves through here; the view is
+ * it has a logo and a version for caching. Nothing else of the company leaves through here; the view is
  * built field by field so a column added to `companies` later cannot leak by accident.
  */
 export interface PublicBrand {
   companyName: string;
   hasLogo: boolean;
-  brandColor: string | null;
-  /** Changes whenever the name, the colour or the logo does; the client uses it as the cache key of the logo. */
+  /** Changes whenever the name or the logo does; the client uses it as the cache key of the logo. */
   version: string;
 }
 
 interface BrandRow {
   companyName: string | null;
   companyLogo: string | null;
-  brandColor: string | null;
 }
 
 const LOGO_DATA_URL =
@@ -30,10 +28,10 @@ const hash = (...parts: readonly string[]): string =>
 async function readRow(connection: DatabaseConnection): Promise<BrandRow> {
   const row = await connection.query
     .selectFrom('companies')
-    .select(['companyName', 'companyLogo', 'brandColor'])
+    .select(['companyName', 'companyLogo'])
     .where('id', '=', 'main')
     .executeTakeFirst<BrandRow>();
-  return row ?? { companyName: null, companyLogo: null, brandColor: null };
+  return row ?? { companyName: null, companyLogo: null };
 }
 
 export async function readPublicBrand(
@@ -44,11 +42,7 @@ export async function readPublicBrand(
   return {
     companyName: row.companyName ?? '',
     hasLogo: LOGO_DATA_URL.test(logo),
-    brandColor: row.brandColor,
-    version: hash(row.companyName ?? '', row.brandColor ?? '', logo).slice(
-      0,
-      16,
-    ),
+    version: hash(row.companyName ?? '', logo).slice(0, 16),
   };
 }
 

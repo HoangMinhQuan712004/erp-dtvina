@@ -21,19 +21,15 @@ const PublicBrandSchema = z
   .object({
     companyName: z.string(),
     hasLogo: z.boolean(),
-    brandColor: z.string().nullable().meta({
-      description: 'The brand colour as #rrggbb, or null for the default.',
-    }),
     version: z.string().meta({
-      description:
-        'Changes when the name, the colour or the logo does; a cache key.',
+      description: 'Changes when the name or the logo does; a cache key.',
     }),
   })
   .meta({ ref: 'PublicBrand' });
 
 /**
  * The company's brand for people who have not signed in (the sign-in page, the loading screen). PUBLIC on purpose: no
- * `auth.required()`. It answers four fields and never a row: see `server/brand/public-brand.ts`.
+ * `auth.required()`. It answers three fields and never a row: see `server/brand/public-brand.ts`.
  */
 export const publicBrandRoutes: AppApiRouteContribution<Application> =
   defineApiRoutes((app) => {
@@ -45,10 +41,9 @@ export const publicBrandRoutes: AppApiRouteContribution<Application> =
       '/public/brand',
       describeRoute({
         tags: ['Brand'],
-        summary:
-          'The company name, brand colour and logo version, without signing in',
+        summary: 'The company name and logo version, without signing in',
         description:
-          'Public. Returns only the company name, whether a logo exists, the brand colour and a version for caching.',
+          'Public. Returns only the company name, whether a logo exists and a version for caching.',
         operationId: 'publicBrandGet',
         responses: {
           '200': dataResponse(PublicBrandSchema),

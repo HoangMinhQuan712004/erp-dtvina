@@ -111,10 +111,7 @@ export const company = {
     phoneNo: 'Phone number shown on prints.',
     email: 'Email shown on prints.',
     website: 'Website shown on prints.',
-    companyLogo:
-      'PNG, JPG or GIF, transparent background, 300 KB at most',
-    brandColor:
-      'The accent colour of the application (buttons, selection outlines, tags) for this company. Shades and contrast are worked out for you.',
+    companyLogo: 'PNG, JPG or GIF, transparent background, 300 KB at most',
     defaultLetterHead: 'New invoices take this letter head.',
     defaultLetterHeadReport: 'Printed reports carry this letter head.',
     defaultReceivableAccount:
@@ -191,23 +188,16 @@ export const company = {
     website: 'For example company.com',
   },
   currencyName: 'Vietnamese dong',
-  logoTooBig: 'The image is too big: 300 KB at most.',
+  logoTooBig: 'The image is too big: 300 KB at most. Choose a smaller one.',
+  logoBadType:
+    'Printing draws only PNG, JPG or GIF. Convert the image to one of these.',
+  logoUse: 'Printed at the top left of every document.',
+  logoDrop: 'Drop an image here or click to choose',
+  logoReading: 'Uploading the image',
   logoSet: 'A logo is set',
   logoChange: 'Replace image',
   logoPick: 'Upload logo',
   logoRemove: 'Remove',
-  brandSuggest: 'Suggested from the logo',
-  brandNone:
-    'The logo has no standout colour. Type a colour code, or leave it empty for the default.',
-  brandCode: 'Colour code',
-  brandInvalid: 'A colour code is # and 6 characters, like #6d28d9.',
-  brandAdjusted:
-    'This colour was too light, so it was darkened to {{to}} to keep white text on buttons readable (contrast {{ratio}} to 1; the minimum is 4.5).',
-  brandButton: 'Primary button',
-  brandChip: 'Tag',
-  brandReset: 'Use the default colour',
-  brandUnset: 'Not set: the Superb default colour is used.',
-  brandPreview: 'Preview',
   frequency: { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' },
   financeBookNoun: 'finance book',
   unit: 'VND',
@@ -496,7 +486,6 @@ export const search = {
     email: 'email, contact',
     website: 'website, web, contact',
     companyLogo: 'logo, image',
-    brandColor: 'brand colour, accent, theme',
     fetchPaymentScheduleInPaymentRequest:
       'payment request, payment schedule, instalment, terms',
     createPrInDraftStatus: 'payment request, draft, save',

@@ -1,34 +1,24 @@
 import { useSyncExternalStore } from 'react';
 
-import {
-  brandStyleText,
-  deriveBrandPalette,
-  normalizeHex,
-} from './brand-color';
-
 /**
- * The company's brand on the page: the accent colour on `:root`, the name, and whether a logo exists (owner, 2026-12-13;
- * rule in .agents/rules/components.md, "Brand colour"). It reads the public `GET /api/public/brand`, which needs no
- * session, so the loading screen and the sign-in page carry the customer's brand too.
+ * The company's brand on the page: the name and whether a logo exists (owner, 2026-12-13). It reads the public
+ * `GET /api/public/brand`, which needs no session, so the loading screen and the sign-in page carry the customer's
+ * name and logo too. There is no brand colour any more (owner, 2026-12-15): the accent is the theme's `--primary`.
  *
- * No flash: the last answer is kept in localStorage as the finished stylesheet text, and index.html applies it before
- * React runs (the same key and the same style element id). The fetch then only corrects it.
+ * No flash: the last answer is kept in localStorage and index.html reads the logo's address before React runs.
  */
 
 export const BRAND_CACHE_KEY = 'erp2.brand.v1';
-export const BRAND_STYLE_ID = 'app-brand-theme';
 
 export interface BrandState {
   readonly companyName: string;
   readonly hasLogo: boolean;
-  readonly brandColor: string | null;
   readonly version: string;
   /** Whether the logo is a wide wordmark (measured once when it loads, then remembered so the layout does not jump). */
   readonly wide: boolean;
 }
 
 interface Cached extends BrandState {
-  readonly css: string;
   /**
    * The logo's address with its version (`/api/public/brandLogo?v=…`), or empty. `index.html` reads it before React runs
    * to put the customer's logo on the loading screen; the version in it is the ETag the server answers 304 for.
@@ -39,7 +29,6 @@ interface Cached extends BrandState {
 const EMPTY: BrandState = {
   companyName: '',
   hasLogo: false,
-  brandColor: null,
   version: '',
   wide: false,
 };
@@ -55,10 +44,8 @@ function readCache(): Cached | null {
 
 /** What is kept in `localStorage` for `index.html` and the next start: the state, the stylesheet text and the logo's address. */
 export function brandCachePayload(state: BrandState, base = apiBase()): Cached {
-  const palette = deriveBrandPalette(state.brandColor);
   return {
     ...state,
-    css: palette ? brandStyleText(palette) : '',
     logo:
       state.hasLogo && state.version
         ? `${base}/public/brandLogo?v=${encodeURIComponent(state.version)}`
@@ -77,32 +64,12 @@ function writeCache(state: BrandState): void {
   }
 }
 
-/** Puts the colour on the page, or takes it off (the default theme colour then shows). */
-export function applyBrandColor(color: string | null): void {
-  if (typeof document === 'undefined') return;
-  const palette = deriveBrandPalette(color);
-  let style = document.getElementById(BRAND_STYLE_ID);
-  if (!palette) {
-    style?.remove();
-    delete document.documentElement.dataset.brand;
-    return;
-  }
-  if (!style) {
-    style = document.createElement('style');
-    style.id = BRAND_STYLE_ID;
-    document.head.appendChild(style);
-  }
-  style.textContent = brandStyleText(palette);
-  document.documentElement.dataset.brand = '1';
-}
-
 let state: BrandState = (() => {
   const cached = readCache();
   return cached
     ? {
         companyName: cached.companyName,
         hasLogo: cached.hasLogo,
-        brandColor: cached.brandColor,
         version: cached.version,
         wide: cached.wide,
       }
@@ -148,13 +115,10 @@ export async function refreshBrand(): Promise<void> {
     const { data } = (await response.json()) as {
       data: Omit<BrandState, 'wide'>;
     };
-    const color = normalizeHex(data.brandColor);
-    applyBrandColor(color);
     // A new logo has an unknown shape until it loads.
     set({
       companyName: data.companyName,
       hasLogo: data.hasLogo,
-      brandColor: color,
       version: data.version,
       wide: data.version === state.version ? state.wide : false,
     });
@@ -169,7 +133,9 @@ export function reportLogoShape(wide: boolean): void {
 
 /** Call once before the client renders. */
 export function startBrand(): void {
-  applyBrandColor(state.brandColor);
+  // Stylesheets an earlier version put on the page are not applied any more.
+  document.getElementById('app-brand-theme')?.remove();
+  delete document.documentElement.dataset.brand;
   void refreshBrand();
 }
 

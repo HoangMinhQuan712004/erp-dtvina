@@ -3793,7 +3793,6 @@ const zhCN: AppResource = {
         registrationDetails: '注册信息',
         companyDescription: '公司简介',
         companyLogo: '公司标志',
-        brandColor: '品牌色',
         reportingCurrency: '报告币种',
         defaultCurrency: '记账币种',
         costCenter: '默认成本中心',

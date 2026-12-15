@@ -321,7 +321,6 @@ describe('the rows and the search catalogue', () => {
       'country',
       'defaultCurrency',
       'companyLogo',
-      'brandColor',
       'phoneNo',
       'email',
       'website',
@@ -347,7 +346,9 @@ describe('the rows and the search catalogue', () => {
     // The three boxes the drawing marks as required carry a red star.
     for (const id of ['companyName', 'taxId', 'address'])
       expect(
-        document.querySelector(`[data-setting-id="${id}"] label span[aria-hidden]`),
+        document.querySelector(
+          `[data-setting-id="${id}"] label span[aria-hidden]`,
+        ),
       ).toHaveTextContent('*');
   });
 
@@ -372,7 +373,9 @@ describe('the rows and the search catalogue', () => {
       screen.getByRole('combobox', { name: 'Rounding' }),
     ).toHaveTextContent('Banker');
     expect(
-      screen.getByRole('combobox', { name: 'Decimals of quantity and unit price' }),
+      screen.getByRole('combobox', {
+        name: 'Decimals of quantity and unit price',
+      }),
     ).toHaveTextContent('3');
     // Off while the setting is false, and the long explanation is the label's tooltip, not text under the box.
     expect(screen.getByText('Off')).toBeVisible();

@@ -40,7 +40,7 @@ export const COMPANY_GROUPS: readonly FieldGroup[] = [
     id: 'general',
     tone: 'blue',
     icon: Building2,
-    // The logo and the brand colour stand beside the currency (cai-dat-5-man-v2/01-cong-ty-1440.png). The default letter
+    // The logo has a row of its own under the currency (cai-dat-bieu-trung, owner 2026-12-15: the brand colour is gone). The default letter
     // heads are not here: they are set in In ấn (the letter head catalog's "Mặc định" per use), see company.tsx.
     rows: [
       'companyName',
@@ -49,7 +49,6 @@ export const COMPANY_GROUPS: readonly FieldGroup[] = [
       'country',
       'defaultCurrency',
       'companyLogo',
-      'brandColor',
     ],
   },
   {

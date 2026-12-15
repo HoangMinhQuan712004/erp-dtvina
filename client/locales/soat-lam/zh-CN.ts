@@ -19,7 +19,9 @@ export const soatLam = {
     paperTitle: '销售发票',
     paperNumber: '编号 HDBH-{{year}}-00412，日期 {{date}}',
     paperTable: '单据的商品明细表',
-    previewMissing: '尚无税号和地址，页眉只打印名称。',
+    previewMissing: '尚无税号和地址，页眉缺少这两行。',
+    previewMissingTaxId: '尚无税号，页眉缺少这一行。',
+    previewMissingAddress: '尚无地址，页眉缺少这一行。',
   },
   roles: {
     empty: '此角色尚未授予任何权限。点击“编辑权限”进行授权。',

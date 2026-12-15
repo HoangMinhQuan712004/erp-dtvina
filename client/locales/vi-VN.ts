@@ -4023,7 +4023,6 @@ const viVN: AppResource = {
         registrationDetails: 'Thông tin đăng ký',
         companyDescription: 'Mô tả công ty',
         companyLogo: 'Biểu trưng công ty',
-        brandColor: 'Màu thương hiệu',
         reportingCurrency: 'Tiền tệ báo cáo',
         defaultCurrency: 'Tiền tệ hạch toán',
         costCenter: 'Trung tâm chi phí mặc định',

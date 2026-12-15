@@ -24,7 +24,7 @@ describe('company print header preview', () => {
       changed: () => false,
     }) as never;
 
-  it('draws a sheet of paper with what was typed and, with the tax code or the address missing, says the header prints the name only', async () => {
+  it('draws a sheet of paper with what was typed and, with the tax code or the address missing, names the missing line', async () => {
     await renderWithApp(
       <CompanyPreview
         form={form({ companyName: 'Minh An', taxId: '0312345673' })}
@@ -41,7 +41,7 @@ describe('company print header preview', () => {
     ).toBeInTheDocument();
     expect(
       within(preview).getByText(
-        'No tax ID or address yet, so the header prints the name only.',
+        'No address yet, so the header leaves that line out.',
       ),
     ).toBeInTheDocument();
     // Address, phone, email and website are not typed: no line, no box that looks like something to type in.
@@ -63,7 +63,7 @@ describe('company print header preview', () => {
     const preview = await screen.findByLabelText('Print header');
     expect(within(preview).getByText('12 Nguyễn Huệ')).toBeInTheDocument();
     expect(within(preview).getByText(/^Address:/u)).toBeInTheDocument();
-    expect(within(preview).queryByText(/the header prints the name only/u)).toBeNull();
+    expect(within(preview).queryByText(/the header leaves/u)).toBeNull();
   });
 });
 
