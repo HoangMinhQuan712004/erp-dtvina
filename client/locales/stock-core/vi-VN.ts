@@ -22,6 +22,18 @@ export const errors = {
   ACCOUNTING_STOCK_CLOSING_DATE: 'Ngày khoá sổ không hợp lệ.',
   ACCOUNTING_STOCK_CLOSING_STATE: 'Phiếu khoá sổ kho đang ở trạng thái không cho thao tác này.',
   ACCOUNTING_STOCK_SETTING_INVALID: 'Thiết lập kho này không hợp lệ.',
+  ACCOUNTING_STOCK_RETAIL_PRICE_MISSING: 'Mặt hàng chưa có giá bán (bảng giá hoặc giá chuẩn) để tính giá xuất theo phương pháp giá bán lẻ.',
+  ACCOUNTING_STOCK_RETAIL_MARGIN_MISSING: 'Chưa đặt tỷ lệ chênh lệch giá bán lẻ cho kho và nhóm hàng này ở ngày đó.',
+  ACCOUNTING_STOCK_BOOK_RATE_MISSING: 'Mặt hàng chưa có giá hạch toán hoặc chi phí chuẩn có hiệu lực ở ngày đó.',
+  ACCOUNTING_STOCK_RATE_INVALID: 'Giá hoặc tỷ lệ không hợp lệ.',
+  ACCOUNTING_STOCK_RATE_NOT_FOUND: 'Giá hoặc tỷ lệ không tồn tại.',
+  ACCOUNTING_STOCK_PERIOD_INVALID: 'Kỳ không hợp lệ.',
+  ACCOUNTING_STOCK_PERIOD_STATE: 'Kỳ đang ở trạng thái không cho làm việc này.',
+  ACCOUNTING_STOCK_PERIOD_PREVIOUS_OPEN: 'Kỳ trước chưa chốt giá.',
+  ACCOUNTING_STOCK_PERIOD_RATE: 'Không tính được giá của kỳ.',
+  ACCOUNTING_STOCK_PERIOD_INVENTORY_METHOD: 'Chỉ chốt giá cuối kỳ cho doanh nghiệp hạch toán hàng tồn kho theo kê khai thường xuyên.',
+  ACCOUNTING_STOCK_METHOD_CHANGE_INVALID: 'Việc đổi phương pháp không hợp lệ.',
+  ACCOUNTING_STOCK_METHOD_CHANGE_USED: 'Từ ngày đó đã có phiếu kho nên không đổi phương pháp từ ngày này được.',
 };
 
 export const permissions = {
@@ -29,6 +41,10 @@ export const permissions = {
   stockRepost: 'Lệnh tính lại giá vốn',
   stockClosing: 'Phiếu khoá sổ kho',
   warehouseTypes: 'Loại kho',
+  stockValuationPeriods: 'Chốt giá cuối kỳ',
+  stockRetailMargins: 'Tỷ lệ chênh lệch giá bán lẻ',
+  stockStandardCosts: 'Chi phí chuẩn và giá hạch toán',
+  stockMethodChange: 'Đổi phương pháp tính giá',
 };
 
 export const catalogFields = {

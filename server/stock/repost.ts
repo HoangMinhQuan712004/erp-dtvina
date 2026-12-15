@@ -230,6 +230,55 @@ export class RepostService {
     }
   }
 
+  /**
+   * Values a pair again from a day and waits for it: for a caller that goes on only when the figures are settled (the close of the price
+   * of a period). The order is made `In Progress` for this caller, so no sweep takes it. Throws the order's error when it fails.
+   */
+  async runNow(itemCode: string, warehouse: string, from: string, reason: string): Promise<void> {
+    const knex = await this.connection.client<Knex>();
+    const id = randomUUID();
+    const now = this.now();
+    await knex(REPOST_TABLE).insert({
+      id,
+      based_on: 'Item and Warehouse',
+      item_code: itemCode,
+      warehouse,
+      posting_date: from,
+      posting_time: '00:00:00',
+      status: 'In Progress',
+      allow_negative_stock: true,
+      dedupe_key: null,
+      reason,
+      created_at: now,
+      updated_at: now,
+    });
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const row = (await knex(REPOST_TABLE).where('id', id).first()) as Record<string, unknown>;
+      await this.run(orderOf(row));
+      const done = (await knex(REPOST_TABLE).where('id', id).first('status', 'error_log'));
+      if (done.status === 'Completed') return;
+      if (done.status === 'Failed') throw new Error(String(done.error_log ?? 'The stock could not be valued again.'));
+      // A lock that timed out put the order back in the queue: take it again.
+      await knex(REPOST_TABLE).where({ id, status: 'Queued' }).update({ status: 'In Progress', dedupe_key: null, updated_at: this.now() });
+    }
+    throw new Error(`The stock of ${itemCode} in ${warehouse} could not be valued again.`);
+  }
+
+  /** Runs the orders that wait for one item (the receiving legs of a transfer a revaluation queued), until none is left. */
+  async runItem(itemCode: string): Promise<void> {
+    const knex = await this.connection.client<Knex>();
+    for (let turn = 0; turn < 200; turn += 1) {
+      const next = await knex(REPOST_TABLE).where({ status: 'Queued', item_code: itemCode }).orderBy('created_at').first('id');
+      if (!next) return;
+      const won = await knex(REPOST_TABLE)
+        .where({ id: next.id, status: 'Queued' })
+        .update({ status: 'In Progress', dedupe_key: null, updated_at: this.now() });
+      if (!won) continue;
+      const row = (await knex(REPOST_TABLE).where('id', next.id).first()) as Record<string, unknown>;
+      await this.run(orderOf(row));
+    }
+  }
+
   /** An order of a voucher becomes an order for each pair it touched, from its date. */
   private async expandTransaction(order: RepostOrder): Promise<void> {
     await this.connection.transaction(async (tx) => {
@@ -337,6 +386,7 @@ export class RepostService {
       valuationRate: numberOf(row?.valuation_rate),
       standardPrice: numberOf(row?.standard_price),
       uom: (row?.uom as string | null) ?? null,
+      itemGroup: (row?.item_group as string | null) ?? null,
     };
   }
 

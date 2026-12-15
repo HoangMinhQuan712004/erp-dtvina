@@ -12,7 +12,16 @@ import {
   onRepostQueued,
   stockLedgerServiceToken,
 } from '../stock/ledger.js';
+import { StockMethodChangeService } from '../stock/method-change.js';
+import { StockPeriodService } from '../stock/period.js';
+import { StockRatesService } from '../stock/rates.js';
 import { RepostService } from '../stock/repost.js';
+import {
+  stockMethodChangeServiceToken,
+  stockPeriodServiceToken,
+  stockRatesServiceToken,
+} from '../stock/services.js';
+import { auditServiceToken } from '../audit/service.js';
 import { NUMBERING_TIME_ZONE } from '../numbering/service.js';
 import { appText } from './audit.js';
 
@@ -26,6 +35,10 @@ export const STOCK_SETTINGS = [
   { id: 'stock.repost', title: 'stockRepost', actions: ['read', 'update'] },
   { id: 'stock.closing', title: 'stockClosing', actions: ['read', 'create', 'update'] },
   { id: 'stock.warehouseTypes', title: 'warehouseTypes', actions: ['read', 'create', 'update'] },
+  { id: 'stock.valuationPeriods', title: 'stockValuationPeriods', actions: ['read', 'update'] },
+  { id: 'stock.retailMargins', title: 'stockRetailMargins', actions: ['read', 'create', 'update', 'delete'] },
+  { id: 'stock.standardCosts', title: 'stockStandardCosts', actions: ['read', 'create', 'update', 'delete'] },
+  { id: 'stock.methodChange', title: 'stockMethodChange', actions: ['read', 'update'] },
 ] as const;
 
 export default class StockProvider extends ServiceProvider<Application> {
@@ -45,6 +58,36 @@ export default class StockProvider extends ServiceProvider<Application> {
         new StockLedgerService({
           holdsRole: (userId, role) =>
             container.resolve(accountingServiceToken).holdsRole(userId, role),
+        }),
+    );
+    const audit = () =>
+      container.has(auditServiceToken) ? container.resolve(auditServiceToken) : undefined;
+    const database = () => this.database();
+    container.singleton(stockRatesServiceToken, () => new StockRatesService({ database, audit }));
+    container.singleton(
+      stockMethodChangeServiceToken,
+      () =>
+        new StockMethodChangeService({
+          database,
+          audit,
+          rates: () => container.resolve(stockRatesServiceToken),
+        }),
+    );
+    container.singleton(
+      stockPeriodServiceToken,
+      () =>
+        new StockPeriodService({
+          database,
+          audit,
+          repost: () => {
+            if (!this.repost) throw new Error('The repost service is not started.');
+            return this.repost;
+          },
+          onQueued: (tx) => {
+            tx.afterCommit(() => {
+              void container.resolve(stockPeriodServiceToken).runPending().catch(() => undefined);
+            });
+          },
         }),
     );
   }
@@ -93,6 +136,16 @@ export default class StockProvider extends ServiceProvider<Application> {
       payload: {},
       execute: async () => {
         await this.repost?.runPending();
+      },
+    });
+    await this.sweep.addJob({
+      name: 'period',
+      options: { cron: '* * * * *', tz: NUMBERING_TIME_ZONE },
+      payload: {},
+      execute: async () => {
+        const period = container.resolve(stockPeriodServiceToken);
+        await period.recoverStuck();
+        await period.runPending();
       },
     });
     await this.sweep.setup();

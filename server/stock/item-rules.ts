@@ -13,8 +13,8 @@ import { assertMethodAllowed, stockKindOf } from './methods.js';
  * docs/design/kho-fields/k1-phuong-phap.md 1.2):
  * - a method the regime does not allow for the kind of the item (from its stock account) is refused, and a method that is allowed but
  *   not computed yet is refused as "not supported" (only Moving Average and FIFO are kept);
- * - once the item has stock rows its method and its "kept in stock" switch cannot change (the change from the start of a fiscal year is
- *   a K1b voucher).
+ * - once the item has stock rows its method and its "kept in stock" switch cannot change here: the method changes only from the first day
+ *   of a fiscal year, by the command of `method-change.ts` (4.9), which writes the column itself.
  */
 export async function checkStockItem(
   tx: DatabaseConnection,
@@ -44,7 +44,7 @@ export async function checkStockItem(
   if (changedMethod)
     throw stockError(
       'ACCOUNTING_STOCK_METHOD_LOCKED',
-      'The valuation method of an item that has stock entries cannot be changed.',
+      'The valuation method of an item that has stock entries changes only from the first day of a fiscal year, by the change-of-method command.',
       'valuationMethod',
     );
   throw stockError(
@@ -54,7 +54,8 @@ export async function checkStockItem(
   );
 }
 
-async function kindOfItem(
+/** The kind of stock an item is (152, 153, 155, 156) from the stock account it would be kept in: its own default, its group's, the company's. */
+export async function kindOfItem(
   knex: Knex,
   id: string | undefined,
   merged: Readonly<Record<string, unknown>>,

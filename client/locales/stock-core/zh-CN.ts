@@ -22,6 +22,18 @@ export const errors = {
   ACCOUNTING_STOCK_CLOSING_DATE: '结账日期无效。',
   ACCOUNTING_STOCK_CLOSING_STATE: '库存结账单当前状态不允许此操作。',
   ACCOUNTING_STOCK_SETTING_INVALID: '此库存设置无效。',
+  ACCOUNTING_STOCK_RETAIL_PRICE_MISSING: '该物料没有售价（价目表或标准价），无法按售价法计价。',
+  ACCOUNTING_STOCK_RETAIL_MARGIN_MISSING: '当天该仓库和物料组没有设置零售毛利率。',
+  ACCOUNTING_STOCK_BOOK_RATE_MISSING: '该物料当天没有生效的计划价或标准成本。',
+  ACCOUNTING_STOCK_RATE_INVALID: '价格或比率无效。',
+  ACCOUNTING_STOCK_RATE_NOT_FOUND: '价格或比率不存在。',
+  ACCOUNTING_STOCK_PERIOD_INVALID: '期间无效。',
+  ACCOUNTING_STOCK_PERIOD_STATE: '期间当前状态不允许此操作。',
+  ACCOUNTING_STOCK_PERIOD_PREVIOUS_OPEN: '上一期间尚未结价。',
+  ACCOUNTING_STOCK_PERIOD_RATE: '无法计算期间价格。',
+  ACCOUNTING_STOCK_PERIOD_INVENTORY_METHOD: '仅对采用永续盘存制的企业做期末结价。',
+  ACCOUNTING_STOCK_METHOD_CHANGE_INVALID: '方法变更无效。',
+  ACCOUNTING_STOCK_METHOD_CHANGE_USED: '该日起已有库存单据，不能从该日变更方法。',
 };
 
 export const permissions = {
@@ -29,6 +41,10 @@ export const permissions = {
   stockRepost: '重新计价单',
   stockClosing: '库存结账单',
   warehouseTypes: '仓库类型',
+  stockValuationPeriods: '期末结价',
+  stockRetailMargins: '零售毛利率',
+  stockStandardCosts: '标准成本和计划价',
+  stockMethodChange: '变更计价方法',
 };
 
 export const catalogFields = {

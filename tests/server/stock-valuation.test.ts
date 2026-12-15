@@ -69,11 +69,13 @@ describe('stock valuation strategies', () => {
     expect(rows[2].stockValueDifference).toBe(-72);
   });
 
-  it('keeps only two strategies and refuses the others by name', () => {
+  it('knows six strategies and refuses the others by name', () => {
     expect(strategyOf('FIFO')).toBe(fifo);
     expect(strategyOf('Moving Average')).toBe(movingAverage);
+    for (const name of ['Weighted Average (Period)', 'Retail', 'Standard Cost', 'Book Rate'])
+      expect(strategyOf(name).name).toBe(name);
     expect(() => strategyOf('LIFO')).toThrow();
-    expect(() => strategyOf('Retail')).toThrow();
+    expect(() => strategyOf('Specific Identification')).toThrow();
   });
 });
 
@@ -101,5 +103,55 @@ describe('the method gate', () => {
       'goods',
       'other',
     ]);
+  });
+});
+
+describe('the method gate for the four methods of K1b', () => {
+  const kinds = {
+    material: stockKindOf('152'),
+    tools: stockKindOf('153'),
+    finished: stockKindOf('155'),
+    goods: stockKindOf('156'),
+    other: stockKindOf('211'),
+  };
+  const open = (framework: 'tt99' | 'tt133', kind: keyof typeof kinds, inventoryMethod: 'perpetual' | 'periodic' = 'perpetual') =>
+    allowedMethods(framework, kinds[kind], inventoryMethod);
+
+  it('Weighted Average (Period) is open to every named kind under both regimes and both inventory methods', () => {
+    for (const kind of ['material', 'tools', 'finished', 'goods'] as const)
+      for (const method of ['perpetual', 'periodic'] as const) {
+        expect(open('tt99', kind, method)).toContain('Weighted Average (Period)');
+        expect(open('tt133', kind, method)).toContain('Weighted Average (Period)');
+      }
+  });
+
+  it('Retail: TT99 every kind, TT133 the goods (156) only', () => {
+    expect(open('tt99', 'material')).toContain('Retail');
+    expect(open('tt133', 'goods')).toContain('Retail');
+    for (const kind of ['material', 'tools', 'finished'] as const) expect(open('tt133', kind)).not.toContain('Retail');
+  });
+
+  it('Standard Cost: TT99 and perpetual only', () => {
+    expect(open('tt99', 'goods')).toContain('Standard Cost');
+    expect(open('tt133', 'goods')).not.toContain('Standard Cost');
+    expect(open('tt99', 'goods', 'periodic')).not.toContain('Standard Cost');
+  });
+
+  it('Book Rate: 152 and 155 only, perpetual only, under both regimes', () => {
+    for (const framework of ['tt99', 'tt133'] as const) {
+      expect(open(framework, 'material')).toContain('Book Rate');
+      expect(open(framework, 'finished')).toContain('Book Rate');
+      expect(open(framework, 'goods')).not.toContain('Book Rate');
+      expect(open(framework, 'tools')).not.toContain('Book Rate');
+      expect(open(framework, 'material', 'periodic')).not.toContain('Book Rate');
+    }
+  });
+
+  it('refuses Book Rate on goods by the gate, and still says Specific Identification is not supported yet', () => {
+    const base = { framework: 'tt99' as const, inventoryMethod: 'perpetual' as const };
+    expect(() => assertMethodAllowed('Book Rate', { ...base, kind: kinds.goods })).toThrow(/not a method the circular allows/);
+    expect(() => assertMethodAllowed('Book Rate', { ...base, kind: kinds.material })).not.toThrow();
+    expect(() => assertMethodAllowed('Standard Cost', { ...base, framework: 'tt133', kind: kinds.goods })).toThrow(/not a method the circular allows/);
+    expect(() => assertMethodAllowed('Specific Identification', { ...base, kind: kinds.goods })).toThrow(/not supported yet/);
   });
 });

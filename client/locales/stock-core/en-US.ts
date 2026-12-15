@@ -22,6 +22,18 @@ export const errors = {
   ACCOUNTING_STOCK_CLOSING_DATE: 'The closing date is not valid.',
   ACCOUNTING_STOCK_CLOSING_STATE: 'The stock closing voucher is not in a state that allows this.',
   ACCOUNTING_STOCK_SETTING_INVALID: 'This stock setting is not valid.',
+  ACCOUNTING_STOCK_RETAIL_PRICE_MISSING: 'The item has no selling price (price list or standard price) to value an issue by the retail method.',
+  ACCOUNTING_STOCK_RETAIL_MARGIN_MISSING: 'No retail margin is set for this warehouse and item group on that day.',
+  ACCOUNTING_STOCK_BOOK_RATE_MISSING: 'The item has no book rate or standard cost in force on that day.',
+  ACCOUNTING_STOCK_RATE_INVALID: 'The rate or margin is not valid.',
+  ACCOUNTING_STOCK_RATE_NOT_FOUND: 'The rate or margin does not exist.',
+  ACCOUNTING_STOCK_PERIOD_INVALID: 'The period is not valid.',
+  ACCOUNTING_STOCK_PERIOD_STATE: 'The period is not in a state that allows this.',
+  ACCOUNTING_STOCK_PERIOD_PREVIOUS_OPEN: 'The previous period has not been closed.',
+  ACCOUNTING_STOCK_PERIOD_RATE: 'A price of the period could not be worked out.',
+  ACCOUNTING_STOCK_PERIOD_INVENTORY_METHOD: 'The period price is closed only for a company that keeps stock continuously (perpetual).',
+  ACCOUNTING_STOCK_METHOD_CHANGE_INVALID: 'The change of method is not valid.',
+  ACCOUNTING_STOCK_METHOD_CHANGE_USED: 'There are stock vouchers from that day on, so the method cannot change from it.',
 };
 
 export const permissions = {
@@ -29,6 +41,10 @@ export const permissions = {
   stockRepost: 'Stock valuation orders',
   stockClosing: 'Stock closing vouchers',
   warehouseTypes: 'Warehouse types',
+  stockValuationPeriods: 'Price periods',
+  stockRetailMargins: 'Retail margins',
+  stockStandardCosts: 'Standard costs and book rates',
+  stockMethodChange: 'Change of valuation method',
 };
 
 export const catalogFields = {

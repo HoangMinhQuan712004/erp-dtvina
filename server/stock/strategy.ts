@@ -5,8 +5,10 @@ import type { ValuationMethod } from './methods.js';
  * The valuation strategies of the stock ledger (docs/design/kho-fields/k1-loi.md 3.3 to 3.4, 8.5; k1-phuong-phap.md 2). A strategy
  * takes the state a pair (item, warehouse) was left in by the previous live row and the next entry, and gives the values the row
  * stores and the state after it. K1a has `Moving Average` (the average after every receipt: ERPNext `get_moving_average_values`,
- * stock_ledger.py 2131) and `FIFO` (`FIFOValuation`, valuation.py 55, and `update_queue_values`, stock_ledger.py 2170). The other names
- * of `methods.ts` join this file in K1b and K1c; the interface is the place they plug into.
+ * stock_ledger.py 2131) and `FIFO` (`FIFOValuation`, valuation.py 55, and `update_queue_values`, stock_ledger.py 2170). K1b adds the
+ * four that price an issue from a table or close the price at the end of the period (k1-phuong-phap.md 3.3, 3.5, 3.6, 3.7):
+ * `Weighted Average (Period)`, `Retail`, `Standard Cost` and `Book Rate`; they keep the state of Moving Average and only change the rate
+ * an issue leaves at. `Specific Identification` (K1c) is the name that still waits; the interface is the place it plugs into.
  */
 
 /** A layer of the FIFO queue: `[quantity, rate]`. */
@@ -27,6 +29,14 @@ export interface EntryInput {
   readonly actualQty: number;
   readonly incomingRate: number;
   readonly outgoingRate: number;
+  /** `Retail`: what the issue leaves at (selling price without tax times one minus the margin), read from the tables at the day. */
+  readonly pricedRate?: number;
+  /** `Retail`: the selling price the rate was worked out from, kept on the row. */
+  readonly retailPrice?: number;
+  /** `Book Rate`, `Standard Cost`: the rate of the table in force on the day, for a receipt and for an issue. */
+  readonly bookRate?: number;
+  /** The rate the close of the period gave this issue; set, the row is no longer provisional. */
+  readonly finalRate?: number;
 }
 
 /** The precision the rounding uses: `flt_precision` of the quantity and the precision of the currency (k1-loi.md 8.4). */
@@ -51,11 +61,28 @@ export interface Applied {
   readonly stockValueDifference: number;
   /** The queue as the row stores it (`stockQueue`), `null` when the method keeps none. */
   readonly queue: QueueLayer[] | null;
+  /** What a method that prices from a table or closes by the period adds to the row; absent for Moving Average and FIFO. */
+  readonly extras?: Extras;
 }
+
+export interface Extras {
+  /** The issue is at a price that the close of the period will replace. */
+  readonly isProvisionalRate: boolean;
+  readonly retailPrice?: number | null;
+  readonly bookRate?: number | null;
+  readonly bookValueDifference?: number | null;
+  /** `Retail`: the rate the issue was valued at, which the row keeps so a new valuation does not read the tables again. */
+  readonly outgoingRate?: number;
+}
+
+/** Which table a strategy reads a price from before it values a row. */
+export type PricingKind = 'retail' | 'book' | 'standard';
 
 export interface ValuationStrategy {
   /** The string stored in `valuationMethod`. */
   readonly name: ValuationMethod;
+  /** The table the price of a row comes from (`pricing.ts`), when the method has one. */
+  readonly pricing?: PricingKind;
   apply(state: PairState, entry: EntryInput, context: StrategyContext): Applied;
 }
 
@@ -189,6 +216,8 @@ export const fifo: ValuationStrategy = {
   name: 'FIFO',
   apply(prev, entry, context) {
     const queue: QueueLayer[] = prev.queue.map(([qty, rate]) => [qty, rate]);
+    // An item that took FIFO from the first day of a fiscal year (4.9) starts from stock a queue never saw: one layer at its average.
+    if (!queue.length && prev.qty > 0) queue.push([prev.qty, prev.rate]);
     const qty = nearZero(prev.qty + entry.actualQty);
     const before = totals(queue).value;
     if (entry.actualQty > 0) addStock(queue, entry.actualQty, entry.incomingRate);
@@ -204,9 +233,98 @@ export const fifo: ValuationStrategy = {
   },
 };
 
-const STRATEGIES: readonly ValuationStrategy[] = [movingAverage, fifo];
+const isIssue = (entry: EntryInput): boolean => entry.actualQty < 0;
+/** An issue the voucher gave a rate (a return of purchase, the leg of a transfer after its source): no method changes it. */
+const isForced = (entry: EntryInput): boolean => isIssue(entry) && entry.outgoingRate > 0;
 
-/** The strategy of a method name; a name K1a does not compute is a refusal, never a silent fallback to another method. */
+/** Moving Average with the issue at `outgoingRate` (what every method of K1b does; they differ in where the rate comes from). */
+function movingAt(
+  prev: PairState,
+  entry: EntryInput,
+  outgoingRate: number,
+  context: StrategyContext,
+): Applied {
+  return movingAverage.apply(prev, { ...entry, outgoingRate }, context);
+}
+
+/**
+ * The average of the period (`Weighted Average (Period)`; the circulars' "tính theo từng kỳ"). In the period an issue leaves at the
+ * moving average of its pair and is marked provisional; the close of the period (`period.ts`) works out one price for the item over all
+ * warehouses and gives each issue `finalRate`, after which the row is final.
+ */
+export const weightedAveragePeriod: ValuationStrategy = {
+  name: 'Weighted Average (Period)',
+  apply(prev, entry, context) {
+    const forced = isForced(entry);
+    const final = isIssue(entry) && !forced && entry.finalRate !== undefined;
+    const applied = final ? movingAt(prev, entry, entry.finalRate, context) : movingAverage.apply(prev, entry, context);
+    return { ...applied, extras: { isProvisionalRate: isIssue(entry) && !forced && !final } };
+  },
+};
+
+/**
+ * Selling price without tax minus the margin (`Retail`; TT99 9d, TT133 Điều 28 1.c; R1 of k1-phuong-phap.md 3.5): the issue leaves at
+ * `pricedRate`, which `valueRows` read from the tables of the day; the row keeps the price and the rate, so valuing again reads nothing.
+ */
+export const retail: ValuationStrategy = {
+  name: 'Retail',
+  pricing: 'retail',
+  apply(prev, entry, context) {
+    const issue = isIssue(entry);
+    // An issue with a price on it is one `valueRows` priced (or priced before and kept the price on the row); an issue with a rate and no
+    // price is one the voucher forced (a return of purchase).
+    const priced = issue && entry.retailPrice !== undefined;
+    const rate = priced ? (entry.pricedRate ?? entry.outgoingRate) : entry.outgoingRate;
+    const applied = issue ? movingAt(prev, entry, rate, context) : movingAverage.apply(prev, entry, context);
+    return {
+      ...applied,
+      extras: {
+        isProvisionalRate: false,
+        retailPrice: priced ? (entry.retailPrice) : null,
+        outgoingRate: priced ? rate : undefined,
+      },
+    };
+  },
+};
+
+/**
+ * `Standard Cost` (S1) and `Book Rate`: the table's rate in force on the day is the provisional price of an issue, and the row keeps the
+ * rate and the quantity times it (`bookValueDifference`), receipts too, for the factor of the close (3.6, 3.7).
+ */
+function tabled(name: 'Standard Cost' | 'Book Rate', pricing: 'standard' | 'book'): ValuationStrategy {
+  return {
+    name,
+    pricing,
+    apply(prev, entry, context) {
+      const book = entry.bookRate ?? 0;
+      const forced = isForced(entry);
+      const final = isIssue(entry) && !forced && entry.finalRate !== undefined;
+      const rate = forced ? entry.outgoingRate : final ? (entry.finalRate) : isIssue(entry) ? book : 0;
+      const applied = isIssue(entry) ? movingAt(prev, entry, rate, context) : movingAverage.apply(prev, entry, context);
+      return {
+        ...applied,
+        extras: {
+          isProvisionalRate: isIssue(entry) && !forced && !final,
+          bookRate: book,
+          bookValueDifference: flt(entry.actualQty * book, context.precision.money),
+        },
+      };
+    },
+  };
+}
+export const standardCost = tabled('Standard Cost', 'standard');
+export const bookRate = tabled('Book Rate', 'book');
+
+const STRATEGIES: readonly ValuationStrategy[] = [
+  movingAverage,
+  fifo,
+  weightedAveragePeriod,
+  retail,
+  standardCost,
+  bookRate,
+];
+
+/** The strategy of a method name; a name that is not computed yet (`Specific Identification`, K1c) is a refusal, never a silent fallback. */
 export function strategyOf(method: string): ValuationStrategy {
   const found = STRATEGIES.find((strategy) => strategy.name === method);
   if (!found)

@@ -12,11 +12,14 @@ import { numberOf } from '../accounting/posting-math.js';
 import { dateText } from '../accounting/records.js';
 import { readStockContext, methodOfItem, type StockContext } from './context.js';
 import { stockError } from './errors.js';
+import { isValuationMethod } from './methods.js';
+import { PricingReader } from './pricing.js';
 import {
   EMPTY_STATE,
   flt,
   strategyOf,
   type Applied,
+  type EntryInput,
   type PairState,
   type QueueLayer,
 } from './strategy.js';
@@ -67,7 +70,18 @@ export interface SleRow {
   readonly recalculateRate: boolean;
   readonly isAdjustmentEntry: boolean;
   readonly dependantSleVoucherDetailNo: string | null;
+  /** K1b: the issue is at a price the close of its period will replace. */
+  readonly isProvisionalRate: boolean;
+  /** K1b: the price the close of the period gave the issue; `null` before. */
+  readonly periodRate: number | null;
+  readonly retailPrice: number | null;
+  readonly bookRate: number | null;
+  readonly bookValueDifference: number | null;
+  readonly returnAgainstDetailNo: string | null;
 }
+
+const optionalNumber = (value: unknown): number | null =>
+  value === null || value === undefined ? null : numberOf(value);
 
 export function sleRowOf(row: Record<string, unknown>): SleRow {
   return {
@@ -96,6 +110,12 @@ export function sleRowOf(row: Record<string, unknown>): SleRow {
     isAdjustmentEntry: row.is_adjustment_entry === true || row.is_adjustment_entry === 1,
     dependantSleVoucherDetailNo:
       (row.dependant_sle_voucher_detail_no as string | null) ?? null,
+    isProvisionalRate: row.is_provisional_rate === true || row.is_provisional_rate === 1,
+    periodRate: optionalNumber(row.period_rate),
+    retailPrice: optionalNumber(row.retail_price),
+    bookRate: optionalNumber(row.book_rate),
+    bookValueDifference: optionalNumber(row.book_value_difference),
+    returnAgainstDetailNo: (row.return_against_detail_no as string | null) ?? null,
   };
 }
 
@@ -153,6 +173,7 @@ export interface ItemInfo {
   readonly valuationRate: number;
   readonly standardPrice: number;
   readonly uom: string | null;
+  readonly itemGroup: string | null;
 }
 
 /** Where a row belongs in its pair: after every row with a smaller `(postingDatetime, seq)`. */
@@ -341,17 +362,37 @@ export async function valueRows(
   },
 ): Promise<ValuedRows> {
   const method = methodOfItem(item, context);
-  const strategy = strategyOf(method);
+  const reader = new PricingReader(knex);
   const updates: { id: string; values: Record<string, unknown>; row: SleRow }[] = [];
   const shortages: Shortage[] = [];
   let state = start;
   let fallback: number | undefined;
   for (const row of rows) {
-    const input = {
+    // A row keeps the method it was valued by (4.9): an item that changed method from a fiscal year leaves the rows before it alone.
+    const strategy = strategyOf(
+      row.valuationMethod && isValuationMethod(row.valuationMethod) ? row.valuationMethod : method,
+    );
+    const input: { -readonly [K in keyof EntryInput]: EntryInput[K] } = {
       actualQty: row.actualQty,
       incomingRate: options.incomingOverride?.get(row.id) ?? row.incomingRate,
       outgoingRate: row.outgoingRate,
     };
+    const issue = row.actualQty < 0;
+    if (issue && !row.isProvisionalRate && row.periodRate !== null && row.outgoingRate <= 0)
+      input.finalRate = row.periodRate;
+    if (strategy.pricing === 'retail' && issue) {
+      if (row.retailPrice !== null && row.outgoingRate > 0) {
+        input.retailPrice = row.retailPrice;
+        input.pricedRate = row.outgoingRate;
+      } else if (row.outgoingRate <= 0) {
+        const priced = await reader.retail(item, row.warehouse, row.postingDate);
+        input.retailPrice = priced.price;
+        input.pricedRate = priced.rate;
+      }
+    } else if (strategy.pricing === 'book' || strategy.pricing === 'standard') {
+      input.bookRate =
+        row.bookRate ?? (await reader.requireRate(row.itemCode, strategy.pricing, row.postingDate));
+    }
     let applied: Applied;
     for (;;) {
       try {
@@ -398,11 +439,26 @@ export async function valueRows(
       stock_value_difference: applied.stockValueDifference,
       stock_queue: applied.queue ? JSON.stringify(applied.queue) : null,
       valuation_method: strategy.name,
+      is_provisional_rate: applied.extras?.isProvisionalRate ?? false,
     };
+    const extras = applied.extras;
+    if (extras) {
+      if (extras.retailPrice !== undefined) values.retail_price = extras.retailPrice;
+      if (extras.outgoingRate !== undefined) values.outgoing_rate = extras.outgoingRate;
+      if (extras.bookRate !== undefined) values.book_rate = extras.bookRate;
+      if (extras.bookValueDifference !== undefined)
+        values.book_value_difference = extras.bookValueDifference;
+    }
     updates.push({ id: row.id, values, row });
   }
   return { updates, shortages, last: state };
 }
+
+const differs = (have: number | null, want: unknown, fallback: number | null): boolean => {
+  const next = want === undefined ? fallback : want === null ? null : Number(want);
+  if (have === null || next === null) return have !== next;
+  return Math.abs(have - next) >= 1e-9;
+};
 
 /** Whether a row of the ledger differs from what it was valued to (the repost writes only what changed). */
 export function changed(row: SleRow, values: Record<string, unknown>): boolean {
@@ -414,7 +470,12 @@ export function changed(row: SleRow, values: Record<string, unknown>): boolean {
     !near(row.stockValue, Number(values.stock_value)) ||
     !near(row.stockValueDifference, Number(values.stock_value_difference)) ||
     (row.stockQueue ?? null) !== (values.stock_queue ?? null) ||
-    row.valuationMethod !== values.valuation_method
+    row.valuationMethod !== values.valuation_method ||
+    row.isProvisionalRate !== (values.is_provisional_rate ?? row.isProvisionalRate) ||
+    differs(row.retailPrice, values.retail_price, row.retailPrice) ||
+    differs(row.bookRate, values.book_rate, row.bookRate) ||
+    differs(row.bookValueDifference, values.book_value_difference, row.bookValueDifference) ||
+    (values.outgoing_rate !== undefined && Math.abs(row.outgoingRate - Number(values.outgoing_rate)) >= 1e-9)
   );
 }
 
@@ -490,6 +551,19 @@ export class StockLedgerService {
         'postingDate',
         { closedTo, closingEntry: closed?.number ?? null },
       );
+    // The price of a period being closed, or closed (K1b): its days are shut to stock vouchers until it is opened again.
+    const period = (await knex('stock_valuation_periods')
+      .whereIn('status', ['Queued', 'Running', 'Closed'])
+      .orderBy('end_date', 'desc')
+      .first('end_date', 'period', 'status'));
+    const periodTo = dateText(period?.end_date);
+    if (periodTo && day <= periodTo)
+      throw stockError(
+        'ACCOUNTING_STOCK_CLOSED',
+        `Stock transactions on or before ${periodTo} are closed: the price of ${String(period?.period)} is ${String(period?.status).toLowerCase()}.`,
+        'postingDate',
+        { closedTo: periodTo, period: period?.period ?? null, periodStatus: period?.status ?? null },
+      );
   }
 
   private async itemsOf(knex: Knex, codes: readonly string[]): Promise<Map<string, ItemInfo>> {
@@ -507,6 +581,7 @@ export class StockLedgerService {
           'valuation_rate',
           'standard_price',
           'uom',
+          'item_group',
         ));
       for (const row of rows)
         found.set(String(row.id), {
@@ -519,6 +594,7 @@ export class StockLedgerService {
           valuationRate: numberOf(row.valuation_rate),
           standardPrice: numberOf(row.standard_price),
           uom: (row.uom as string | null) ?? null,
+          itemGroup: (row.item_group as string | null) ?? null,
         });
     }
     return found;

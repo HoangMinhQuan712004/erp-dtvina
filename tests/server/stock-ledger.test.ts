@@ -279,9 +279,9 @@ test('the method gate and the lock of an item that has stock rows', async ({
   const lifo = await attempt('LIFO');
   expect(lifo.status).toBe(400);
   expect(JSON.stringify(lifo.body)).toContain('ACCOUNTING_STOCK_METHOD_INVALID');
-  const retail = await attempt('Retail');
-  expect(retail.status).toBe(400);
-  expect(JSON.stringify(retail.body)).toContain('ACCOUNTING_STOCK_METHOD_UNSUPPORTED');
+  const later = await attempt('Specific Identification');
+  expect(later.status).toBe(400);
+  expect(JSON.stringify(later.body)).toContain('ACCOUNTING_STOCK_METHOD_UNSUPPORTED');
   // An item that has rows in the ledger keeps its method.
   await post(app, w, 'm1', day(6), w.item, 1, 5);
   const change = await call(

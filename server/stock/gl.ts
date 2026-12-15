@@ -209,6 +209,25 @@ export async function buildStockGl(
   return lines;
 }
 
+/**
+ * The two sides of the entry a ledger row would make: the stock account of its item and warehouse and the account facing it (the voucher
+ * type's composer, else the company's adjustment account, `null` when there is none). What the preview of the close of a period groups
+ * its entries by.
+ */
+export async function stockGlAccounts(
+  tx: DatabaseConnection,
+  voucher: { readonly type: string; readonly id: string },
+  row: SleRow,
+  context: StockContext,
+  accounts: InventoryAccounts,
+): Promise<{ readonly stock: string; readonly counter: string | null }> {
+  const stock = await accounts.of(row.itemCode, row.warehouse);
+  const counter =
+    (await composers.get(voucher.type)?.counterAccount?.(tx, voucher, row)) ??
+    context.company.stockAdjustmentAccount;
+  return { stock, counter };
+}
+
 export interface StockGlLine {
   readonly account: string;
   readonly debit: number;

@@ -17,10 +17,21 @@ export const VALUATION_METHODS = [
 ] as const;
 export type ValuationMethod = (typeof VALUATION_METHODS)[number];
 
-/** What K1a computes. The other names are valid for a regime and refused as "not supported yet" (K1b, K1c). */
+/** What the application computes (K1a, K1b). `Specific Identification` is a valid name for a regime and refused as "not supported yet" (K1c). */
 export const SUPPORTED_METHODS: readonly ValuationMethod[] = [
   'Moving Average',
+  'Weighted Average (Period)',
   'FIFO',
+  'Retail',
+  'Standard Cost',
+  'Book Rate',
+];
+
+/** The methods that leave an issue at a price the close of the period replaces (`period.ts`). */
+export const PERIOD_METHODS: readonly ValuationMethod[] = [
+  'Weighted Average (Period)',
+  'Standard Cost',
+  'Book Rate',
 ];
 
 export const isValuationMethod = (value: unknown): value is ValuationMethod =>
