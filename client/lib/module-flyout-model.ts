@@ -8,6 +8,8 @@ export interface Point {
 /** A group's rows as one column holds them; `group` names them, and is absent for loose pages and a second half. */
 export interface FlyoutBlockModel {
   readonly group: RouteNavigationItem | undefined;
+  /** A heading for a block with no group: the first row's `heading` (System settings' blocks). */
+  readonly caption?: string;
   readonly items: readonly RouteNavigationItem[];
 }
 
@@ -45,8 +47,19 @@ export function packColumns(
   }
   if (loose.length) blocks.unshift({ group: undefined, items: loose });
   if (!blocks.length) return [];
-  // Pages with no group at all (System settings' rows) read down one column, as the sidebar lists them.
-  if (blocks.length === 1 && !blocks[0].group) return [[blocks[0]]];
+  // Pages with no group at all (System settings' rows): each block between lines is a column under its heading when
+  // the window has room for them side by side, otherwise they read down one column as the sidebar lists them.
+  if (blocks.length === 1 && !blocks[0].group) {
+    const parts: RouteNavigationItem[][] = [];
+    for (const row of blocks[0].items)
+      if (row.startGroup || !parts.length) parts.push([row]);
+      else parts.at(-1)!.push(row);
+    if (parts.length > 1 && parts.length <= maxColumns)
+      return parts.map((items) => [
+        { group: undefined, caption: items[0].heading, items },
+      ]);
+    return [[blocks[0]]];
+  }
   // A block's height in rows, its heading and the gap after it counting as one, each caption inside it too.
   const height = (block: FlyoutBlockModel) =>
     block.items.length +

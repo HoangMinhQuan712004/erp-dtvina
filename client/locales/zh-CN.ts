@@ -5370,6 +5370,7 @@ const zhCN: AppResource = {
   },
   // The System settings page and its five groups (`settings-home.tsx`, `settingsGroups`).
   settingsHome: {
+    openFromPanel: '打开系统设置',
     company: '公司',
     companyDescription: '名称、税号、地址、联系方式、打印',
     groups: {

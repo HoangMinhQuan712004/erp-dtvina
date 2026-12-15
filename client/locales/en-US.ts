@@ -5766,6 +5766,7 @@ const enUS = {
   },
   // The System settings page and its five groups (`settings-home.tsx`, `settingsGroups`).
   settingsHome: {
+    openFromPanel: 'Open System settings',
     company: 'Company',
     companyDescription: 'Name, tax ID, address, contact, printing',
     groups: {

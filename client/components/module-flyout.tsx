@@ -210,8 +210,8 @@ const FlyoutContent = memo(function FlyoutContent({
             className='flex h-8 shrink-0 items-center rounded-md px-2 text-sm text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11'
           >
             {item.route.name === SETTINGS_HOME
-              ? // System settings' own page is where a setting is searched for.
-                t('settingsHome.search.label')
+              ? // System settings' own page, where a setting is searched for.
+                t('settingsHome.openFromPanel')
               : t('moduleMap.openOverview', { module: titleOf(item) })}
           </Link>
         ) : null}
@@ -230,6 +230,10 @@ const FlyoutContent = memo(function FlyoutContent({
                   <p className='px-2 pb-1 text-xs font-semibold text-muted-foreground'>
                     {titleOf(block.group)}
                   </p>
+                ) : block.caption ? (
+                  <p className='px-2 pb-1 text-xs font-semibold text-muted-foreground'>
+                    {t(block.caption)}
+                  </p>
                 ) : !single && item.subsystem && block === columns[0][0] ? (
                   // The daily pages, which the column lists above its groups.
                   <p className='px-2 pb-1 text-xs font-semibold text-muted-foreground'>
@@ -245,7 +249,8 @@ const FlyoutContent = memo(function FlyoutContent({
                           className='mx-2 my-1 border-t border-border'
                         />
                       ) : null}
-                      {row.heading ? (
+                      {row.heading &&
+                      !(block.caption && row === block.items[0]) ? (
                         <li className='px-2 pt-2 pb-0.5 text-xs leading-4 text-muted-foreground'>
                           {t(row.heading)}
                         </li>

@@ -5665,6 +5665,7 @@ const viVN: AppResource = {
   },
   // Trang Cài đặt hệ thống và năm nhóm của nó (`settings-home.tsx`, `settingsGroups`).
   settingsHome: {
+    openFromPanel: 'Mở Cài đặt hệ thống',
     company: 'Công ty',
     companyDescription: 'Tên, mã số thuế, địa chỉ, liên hệ, bản in',
     groups: {

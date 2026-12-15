@@ -151,7 +151,15 @@ export function settingsSidebar(
       ...(index > 0 && at === 0 ? { startGroup: true } : {}),
     })),
   );
-  const groups = items;
+  // The rail's panel lays the three blocks side by side, each under its name (owner 12-15: like a module's panel).
+  const groups = sections.flatMap((section, index): RouteNavigationItem[] =>
+    section.entries.map((entry, at) => ({
+      route: entry.route,
+      children: [],
+      ...(index > 0 && at === 0 ? { startGroup: true } : {}),
+      ...(at === 0 ? { heading: section.title } : {}),
+    })),
+  );
 
   const entries = sections.flatMap((section) => section.entries);
   const keys = new Set(matched.map(routeKey));

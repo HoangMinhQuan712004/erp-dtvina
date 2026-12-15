@@ -268,6 +268,39 @@ describe('module flyout layout', () => {
     expect(packColumns([group('a', 4), group('b', 3)], 1)).toHaveLength(1);
   });
 
+  it("lays System settings' blocks side by side under their names when there is room", () => {
+    const row = (name: string, extra: object = {}) => ({
+      ...item(name),
+      ...extra,
+    });
+    const rows = [
+      row('company', { heading: 'settingsHome.groups.people' }),
+      row('users'),
+      row('numbering', {
+        startGroup: true,
+        heading: 'settingsHome.groups.work',
+      }),
+      row('print'),
+      row('status', {
+        startGroup: true,
+        heading: 'settingsHome.groups.system',
+      }),
+    ];
+    const columns = packColumns(rows, 4);
+    expect(
+      columns.map((column) => [
+        column[0].caption,
+        column[0].items.map((r) => r.route.name),
+      ]),
+    ).toEqual([
+      ['settingsHome.groups.people', ['company', 'users']],
+      ['settingsHome.groups.work', ['numbering', 'print']],
+      ['settingsHome.groups.system', ['status']],
+    ]);
+    // A narrow window: one column, as the sidebar lists them.
+    expect(packColumns(rows, 2)).toHaveLength(1);
+  });
+
   it('tells a pointer heading for the panel from one going down the rail', () => {
     const panelBox = { left: 60, top: 50, bottom: 500 };
     expect(aimsAt({ x: 20, y: 100 }, { x: 30, y: 112 }, panelBox)).toBe(true);
