@@ -8,7 +8,9 @@ import homeDashboardWords from './home-daily/en-US.js';
 import * as accountingSettings from './accounting-settings/en-US.js';
 import * as accountingControls from './accounting-controls/en-US.js';
 import * as stockCore from './stock-core/en-US.js';
+import { stockUi } from './stock-ui/en-US.js';
 import { stockVouchers } from './stock-vouchers/en-US.js';
+import { stockScreens } from './stock-screens/en-US.js';
 import * as accountingDimension from './accounting-dimension/en-US.js';
 import * as accountingNotes from './accounting-notes/en-US.js';
 import * as accountingB12 from './accounting-b12/en-US.js';
@@ -272,6 +274,8 @@ const enUS = {
   },
   // Phase 6i (build-plan.md): titles of the common columns `GET /api/documents/:type` describes.
   stockVouchers,
+  stockScreens,
+  stockUi,
   documents: {
     columns: {
       number: 'Number',
@@ -2112,6 +2116,7 @@ const enUS = {
       ACCOUNTING_COMPANY_TAX_ID_LENGTH: 'A tax code has 10 or 13 digits; this one has {{digits}}.',
       ACCOUNTING_COMPANY_COST_CENTER_INVALID:
         'Choose an active cost center that is not a group.',
+      ACCOUNTING_COMPANY_WAREHOUSE_INVALID: 'Choose an active warehouse that is not a group.',
       ACCOUNTING_SETTINGS_TAX_TEMPLATES_BOTH:
         'Taxes cannot come from both the item tax template and the taxes and charges template.',
       ACCOUNTING_SETTINGS_ROLE_NOT_FOUND: 'This role does not exist.',

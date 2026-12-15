@@ -141,7 +141,7 @@ export function DocBar({
     <button
       type='button'
       data-slot='doc-bar-errors'
-      className='text-left text-sm font-medium text-destructive underline-offset-2 hover:underline pointer-coarse:min-h-11'
+      className='min-h-6 text-left text-sm font-medium text-destructive underline-offset-2 hover:underline pointer-coarse:min-h-11'
       onClick={onNextError}
     >
       {t('doc.bar.errors', { count: errors })}

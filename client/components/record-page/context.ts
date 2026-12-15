@@ -9,6 +9,11 @@ export interface RecordSummaryItem {
   readonly value: ReactNode;
   /** The value as words, for the folded summary of a narrow page when `value` is not plain text (a link). */
   readonly text?: string;
+  /**
+   * A group of its own, drawn full width under the properties with `label` as its heading (application change for the stock fields
+   * of an item and a warehouse, docs/design/kho-ui.md mục 6 và 8): the controls need the width a label and value row has no room for.
+   */
+  readonly section?: boolean;
 }
 
 /** An icon of "Thao tác nhanh": the label is its tooltip and its accessible name. */

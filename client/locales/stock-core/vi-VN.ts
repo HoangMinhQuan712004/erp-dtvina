@@ -3,53 +3,81 @@
 export const errors = {
   ACCOUNTING_STOCK_NEGATIVE: 'Tồn kho sẽ xuống dưới 0.',
   ACCOUNTING_STOCK_FROZEN: 'Giao dịch kho ở ngày này đã bị đóng băng.',
-  ACCOUNTING_STOCK_BACKDATED: 'Bạn không được tạo hoặc sửa giao dịch kho có ngày trong quá khứ.',
-  ACCOUNTING_STOCK_CLOSED: 'Giao dịch kho ở ngày này đã bị khoá bởi phiếu khoá sổ kho.',
+  ACCOUNTING_STOCK_BACKDATED:
+    'Bạn không được tạo hoặc sửa giao dịch kho có ngày trong quá khứ.',
+  ACCOUNTING_STOCK_CLOSED:
+    'Giao dịch kho ở ngày này đã bị khoá bởi phiếu khoá sổ kho.',
   ACCOUNTING_STOCK_EMPTY: 'Phiếu kho chưa có dòng nào.',
   ACCOUNTING_STOCK_QTY_ZERO: 'Số lượng của dòng kho phải khác 0.',
   ACCOUNTING_STOCK_NOT_STOCK_ITEM: 'Mặt hàng này không quản lý tồn kho.',
   ACCOUNTING_STOCK_ITEM_EXPIRED: 'Mặt hàng đã quá ngày ngừng sử dụng.',
-  ACCOUNTING_STOCK_WAREHOUSE_GROUP: 'Kho nhóm không chứa hàng; hãy chọn một kho không phải kho nhóm.',
+  ACCOUNTING_STOCK_WAREHOUSE_GROUP:
+    'Kho nhóm không chứa hàng; hãy chọn một kho không phải kho nhóm.',
   ACCOUNTING_STOCK_RATE_MISSING: 'Thiếu đơn giá vốn của mặt hàng.',
-  ACCOUNTING_STOCK_ACCOUNT_MISSING: 'Chưa đặt tài khoản kho cho mặt hàng hoặc kho.',
+  ACCOUNTING_STOCK_ACCOUNT_MISSING:
+    'Chưa đặt tài khoản kho cho mặt hàng hoặc kho.',
   ACCOUNTING_STOCK_UNKNOWN_ITEM: 'Mặt hàng không tồn tại.',
   ACCOUNTING_STOCK_UNKNOWN_WAREHOUSE: 'Kho không tồn tại.',
-  ACCOUNTING_STOCK_METHOD_INVALID: 'Phương pháp tính giá này không được dùng cho mặt hàng theo chế độ kế toán hiện hành.',
-  ACCOUNTING_STOCK_METHOD_UNSUPPORTED: 'Phương pháp tính giá này chưa được hỗ trợ.',
-  ACCOUNTING_STOCK_METHOD_LOCKED: 'Mặt hàng đã có phát sinh kho thì không đổi được phương pháp tính giá.',
-  ACCOUNTING_STOCK_ITEM_LOCKED: 'Mặt hàng đã có phát sinh kho thì không đổi được trường này.',
-  ACCOUNTING_STOCK_REPOST_PENDING: 'Hệ thống đang tính lại giá vốn; thử lại khi xong.',
+  ACCOUNTING_STOCK_METHOD_INVALID:
+    'Phương pháp tính giá này không được dùng cho mặt hàng theo chế độ kế toán hiện hành.',
+  ACCOUNTING_STOCK_METHOD_UNSUPPORTED:
+    'Phương pháp tính giá này chưa được hỗ trợ.',
+  ACCOUNTING_STOCK_METHOD_LOCKED:
+    'Mặt hàng đã có phát sinh kho thì không đổi được phương pháp tính giá.',
+  ACCOUNTING_STOCK_ITEM_LOCKED:
+    'Mặt hàng đã có phát sinh kho thì không đổi được trường này.',
+  ACCOUNTING_STOCK_REPOST_PENDING:
+    'Hệ thống đang tính lại giá vốn; thử lại khi xong.',
   ACCOUNTING_STOCK_CLOSING_DATE: 'Ngày khoá sổ không hợp lệ.',
-  ACCOUNTING_STOCK_CLOSING_STATE: 'Phiếu khoá sổ kho đang ở trạng thái không cho thao tác này.',
+  ACCOUNTING_STOCK_CLOSING_STATE:
+    'Phiếu khoá sổ kho đang ở trạng thái không cho thao tác này.',
   ACCOUNTING_STOCK_SETTING_INVALID: 'Thiết lập kho này không hợp lệ.',
-  ACCOUNTING_STOCK_RETAIL_PRICE_MISSING: 'Mặt hàng chưa có giá bán (bảng giá hoặc giá chuẩn) để tính giá xuất theo phương pháp giá bán lẻ.',
-  ACCOUNTING_STOCK_RETAIL_MARGIN_MISSING: 'Chưa đặt tỷ lệ chênh lệch giá bán lẻ cho kho và nhóm hàng này ở ngày đó.',
-  ACCOUNTING_STOCK_BOOK_RATE_MISSING: 'Mặt hàng chưa có giá hạch toán hoặc chi phí chuẩn có hiệu lực ở ngày đó.',
+  ACCOUNTING_STOCK_RETAIL_PRICE_MISSING:
+    'Mặt hàng chưa có giá bán (bảng giá hoặc giá chuẩn) để tính giá xuất theo phương pháp giá bán lẻ.',
+  ACCOUNTING_STOCK_RETAIL_MARGIN_MISSING:
+    'Chưa đặt tỷ lệ chênh lệch giá bán lẻ cho kho và nhóm hàng này ở ngày đó.',
+  ACCOUNTING_STOCK_BOOK_RATE_MISSING:
+    'Mặt hàng chưa có giá hạch toán hoặc chi phí chuẩn có hiệu lực ở ngày đó.',
   ACCOUNTING_STOCK_RATE_INVALID: 'Giá hoặc tỷ lệ không hợp lệ.',
   ACCOUNTING_STOCK_RATE_NOT_FOUND: 'Giá hoặc tỷ lệ không tồn tại.',
   ACCOUNTING_STOCK_PERIOD_INVALID: 'Kỳ không hợp lệ.',
   ACCOUNTING_STOCK_PERIOD_STATE: 'Kỳ đang ở trạng thái không cho làm việc này.',
   ACCOUNTING_STOCK_PERIOD_PREVIOUS_OPEN: 'Kỳ trước chưa chốt giá.',
   ACCOUNTING_STOCK_PERIOD_RATE: 'Không tính được giá của kỳ.',
-  ACCOUNTING_STOCK_PERIOD_INVENTORY_METHOD: 'Chỉ chốt giá cuối kỳ cho doanh nghiệp hạch toán hàng tồn kho theo kê khai thường xuyên.',
+  ACCOUNTING_STOCK_PERIOD_INVENTORY_METHOD:
+    'Chỉ chốt giá cuối kỳ cho doanh nghiệp hạch toán hàng tồn kho theo kê khai thường xuyên.',
   ACCOUNTING_STOCK_METHOD_CHANGE_INVALID: 'Việc đổi phương pháp không hợp lệ.',
-  ACCOUNTING_STOCK_METHOD_CHANGE_USED: 'Từ ngày đó đã có phiếu kho nên không đổi phương pháp từ ngày này được.',
-  ACCOUNTING_STOCK_ENTRY_TYPE: 'Loại phiếu kho thiếu hoặc không dùng được cho phiếu này.',
-  ACCOUNTING_STOCK_ENTRY_WAREHOUSE: 'Kho của dòng không hợp với mục đích phiếu: nhập chỉ có kho nhập, xuất chỉ có kho xuất, chuyển có cả hai.',
-  ACCOUNTING_STOCK_ENTRY_SAME_WAREHOUSE: 'Kho xuất và kho nhập của phiếu chuyển trùng nhau.',
-  ACCOUNTING_STOCK_ENTRY_TRANSIT: 'Phiếu chuyển hai bước phải vào kho loại đang đi đường, và phiếu nhận phải lấy từ kho đó.',
-  ACCOUNTING_STOCK_ENTRY_UOM: 'Đơn vị tính của dòng khác đơn vị gốc của mặt hàng; đơn vị khác chờ bảng quy đổi.',
+  ACCOUNTING_STOCK_METHOD_CHANGE_USED:
+    'Từ ngày đó đã có phiếu kho nên không đổi phương pháp từ ngày này được.',
+  ACCOUNTING_STOCK_ENTRY_TYPE:
+    'Loại phiếu kho thiếu hoặc không dùng được cho phiếu này.',
+  ACCOUNTING_STOCK_ENTRY_WAREHOUSE:
+    'Kho của dòng không hợp với mục đích phiếu: nhập chỉ có kho nhập, xuất chỉ có kho xuất, chuyển có cả hai.',
+  ACCOUNTING_STOCK_ENTRY_SAME_WAREHOUSE:
+    'Kho xuất và kho nhập của phiếu chuyển trùng nhau.',
+  ACCOUNTING_STOCK_ENTRY_TRANSIT:
+    'Phiếu chuyển hai bước phải vào kho loại đang đi đường, và phiếu nhận phải lấy từ kho đó.',
+  ACCOUNTING_STOCK_ENTRY_UOM:
+    'Đơn vị tính của dòng khác đơn vị gốc của mặt hàng; đơn vị khác chờ bảng quy đổi.',
   ACCOUNTING_STOCK_ENTRY_QTY: 'Số lượng của dòng phải lớn hơn 0.',
-  ACCOUNTING_STOCK_ENTRY_ACCOUNT: 'Tài khoản đối ứng không được là tài khoản kho; phiếu đầu kỳ phải dùng tài khoản bảng cân đối.',
+  ACCOUNTING_STOCK_ENTRY_ACCOUNT:
+    'Tài khoản đối ứng không được là tài khoản kho; phiếu đầu kỳ phải dùng tài khoản bảng cân đối.',
   ACCOUNTING_STOCK_ENTRY_COSTS: 'Chi phí bổ sung chỉ dùng cho phiếu nhập kho.',
-  ACCOUNTING_STOCK_ENTRY_RECEIPT: 'Phiếu nhận không khớp phiếu đang đi đường: phải là phiếu đã duyệt, qua kho đang đi đường, và không nhận quá phần còn lại.',
-  ACCOUNTING_STOCK_ENTRY_HAS_RECEIPTS: 'Phiếu này còn phiếu nhận còn hiệu lực: huỷ các phiếu nhận trước.',
-  ACCOUNTING_STOCK_ENTRY_TYPE_LOCKED: 'Loại phiếu chuẩn không xoá được và không đổi được mục đích.',
-  ACCOUNTING_STOCK_COUNT_DUPLICATE: 'Một mặt hàng ở một kho xuất hiện hai lần trong phiếu kiểm kê.',
+  ACCOUNTING_STOCK_ENTRY_RECEIPT:
+    'Phiếu nhận không khớp phiếu đang đi đường: phải là phiếu đã duyệt, qua kho đang đi đường, và không nhận quá phần còn lại.',
+  ACCOUNTING_STOCK_ENTRY_HAS_RECEIPTS:
+    'Phiếu này còn phiếu nhận còn hiệu lực: huỷ các phiếu nhận trước.',
+  ACCOUNTING_STOCK_ENTRY_TYPE_LOCKED:
+    'Loại phiếu chuẩn không xoá được và không đổi được mục đích.',
+  ACCOUNTING_STOCK_COUNT_DUPLICATE:
+    'Một mặt hàng ở một kho xuất hiện hai lần trong phiếu kiểm kê.',
   ACCOUNTING_STOCK_COUNT_NEGATIVE: 'Số đếm và đơn giá không âm.',
-  ACCOUNTING_STOCK_COUNT_OPENING_USED: 'Tồn đầu kỳ chỉ nhập cho mặt hàng ở kho chưa có phát sinh.',
-  ACCOUNTING_STOCK_COUNT_ACCOUNT: 'Phiếu kiểm kê cần tài khoản cho hàng thiếu và hàng thừa (tồn đầu kỳ cần tài khoản đối ứng).',
-  ACCOUNTING_STOCK_COUNT_NO_CHANGE: 'Không dòng nào khác số sổ nên không có gì để ghi sổ.',
+  ACCOUNTING_STOCK_COUNT_OPENING_USED:
+    'Tồn đầu kỳ chỉ nhập cho mặt hàng ở kho chưa có phát sinh.',
+  ACCOUNTING_STOCK_COUNT_ACCOUNT:
+    'Phiếu kiểm kê cần tài khoản cho hàng thiếu và hàng thừa (tồn đầu kỳ cần tài khoản đối ứng).',
+  ACCOUNTING_STOCK_COUNT_NO_CHANGE:
+    'Không dòng nào khác số sổ nên không có gì để ghi sổ.',
 };
 
 export const permissions = {
@@ -71,4 +99,5 @@ export const catalogFields = {
   allowNegativeStock: 'Cho phép tồn âm',
   defaultInventoryAccount: 'Tài khoản kho',
   warehouseType: 'Loại kho',
+  defaultInTransitWarehouse: 'Kho đang đi đường mặc định',
 };

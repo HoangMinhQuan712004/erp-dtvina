@@ -195,6 +195,8 @@ export interface DocumentListContext {
   readonly refs: RecordsPage['refs'];
   /** How many comments each listed record has, by id; undefined until the page is read or when not asked for. */
   readonly commentCounts: RecordsPage['commentCounts'];
+  /** The ids of the records on the page now, for a view that reads one figure query for them all. */
+  readonly pageIds: readonly string[];
   /** The list's query string, to keep on a link into a record. */
   readonly search: string;
   /** The text searched for and the applied conditions. */
@@ -661,6 +663,8 @@ export function DocumentListPage({
     resetToolbar();
     clearFilters();
   }, [resetToolbar, clearFilters]);
+  const pageItems = page?.items;
+  const pageIds = useMemo(() => pageItems?.map((record) => record.id) ?? [], [pageItems]);
   const context = useMemo<DocumentListContext | undefined>(
     () =>
       description
@@ -668,6 +672,7 @@ export function DocumentListPage({
             description,
             refs,
             commentCounts: page?.commentCounts,
+            pageIds,
             search: listSearch,
             q,
             conditions,
@@ -682,6 +687,7 @@ export function DocumentListPage({
       description,
       refs,
       page?.commentCounts,
+      pageIds,
       listSearch,
       q,
       conditions,
@@ -872,6 +878,7 @@ export function DocumentListPage({
             description,
             refs,
             commentCounts: page?.commentCounts,
+            pageIds,
             search: listSearch,
             q: '',
             conditions: [],
@@ -887,6 +894,7 @@ export function DocumentListPage({
       description,
       refs,
       page?.commentCounts,
+      pageIds,
       listSearch,
       clear,
       setConditions,

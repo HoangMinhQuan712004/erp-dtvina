@@ -85,27 +85,36 @@
   <body>
     <div role="dialog">
       <div data-slot="record-page">
-        <div data-slot="record-header">
-          <span
-            data-slot="record-code"
-            style="font-size: 20px; font-weight: 700"
-            >HDM-2026-00003</span
+        <div
+          data-slot="record-header"
+          style="flex-direction: column; align-items: flex-start"
+        >
+          <p style="font-size: 12px; margin: 0">
+            Hoá đơn mua
+            <span data-slot="record-code">HDM-2026-00003</span>
+          </p>
+          <div
+            style="display: flex; gap: 8px; align-items: center; width: 100%"
           >
-          <span data-slot="badge" style="position: relative; top: 9px"
-            >Trả một phần</span
-          >
-          <span data-slot="badge">Quá hạn</span>
-          <span data-slot="record-unsaved" data-slot-extra>Chưa lưu</span>
-          <button data-slot="record-save">Lưu</button>
-          <button aria-label="Bản ghi trước" style="margin-left: 1500px">
-            ‹
-          </button>
-          <button id="gear-text">⚙ Cột</button>
-          <button id="svg-icon">
-            <svg width="16" height="16" viewBox="0 0 16 16">
-              <circle cx="8" cy="8" r="6" /></svg
-            >Tuỳ chọn
-          </button>
+            <h1 style="font-size: 20px; font-weight: 700; margin: 0">
+              Công ty ABC
+            </h1>
+            <span data-slot="badge" style="position: relative; top: 9px"
+              >Trả một phần</span
+            >
+            <span data-slot="badge">Quá hạn</span>
+            <span data-slot="record-unsaved" data-slot-extra>Chưa lưu</span>
+            <button data-slot="record-save">Lưu</button>
+            <button aria-label="Bản ghi trước" style="margin-left: 1500px">
+              ‹
+            </button>
+            <button id="gear-text">⚙ Cột</button>
+            <button id="svg-icon">
+              <svg width="16" height="16" viewBox="0 0 16 16">
+                <circle cx="8" cy="8" r="6" /></svg
+              >Tuỳ chọn
+            </button>
+          </div>
         </div>
         <div
           data-slot="record-facts"

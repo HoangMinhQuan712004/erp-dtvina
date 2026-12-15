@@ -8,7 +8,9 @@ import homeDashboardWords from './home-daily/zh-CN.js';
 import * as accountingSettings from './accounting-settings/zh-CN.js';
 import * as accountingControls from './accounting-controls/zh-CN.js';
 import * as stockCore from './stock-core/zh-CN.js';
+import { stockUi } from './stock-ui/zh-CN.js';
 import { stockVouchers } from './stock-vouchers/zh-CN.js';
+import { stockScreens } from './stock-screens/zh-CN.js';
 import * as accountingDimension from './accounting-dimension/zh-CN.js';
 import * as accountingNotes from './accounting-notes/zh-CN.js';
 import * as accountingB12 from './accounting-b12/zh-CN.js';
@@ -257,6 +259,8 @@ const zhCN: AppResource = {
   },
   // Phase 6i (build-plan.md): titles of the common columns `GET /api/documents/:type` describes.
   stockVouchers,
+  stockScreens,
+  stockUi,
   documents: {
     columns: {
       number: '编号',
@@ -2029,6 +2033,7 @@ const zhCN: AppResource = {
       ACCOUNTING_COMPANY_TAX_ID_LENGTH: '税号为 10 位或 13 位数字，当前为 {{digits}} 位。',
       ACCOUNTING_COMPANY_COST_CENTER_INVALID:
         '请选择一个启用且非分组的成本中心。',
+      ACCOUNTING_COMPANY_WAREHOUSE_INVALID: '请选择一个启用且非分组的仓库。',
       ACCOUNTING_SETTINGS_TAX_TEMPLATES_BOTH:
         '不能同时从商品税模板和税费模板取税。',
       ACCOUNTING_SETTINGS_ROLE_NOT_FOUND: '该角色不存在。',

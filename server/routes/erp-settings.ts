@@ -74,6 +74,20 @@ const INPUTS: Readonly<Record<SettingGroup, z.ZodType>> = {
       itemNamingBy: z.enum(['code', 'series']),
       itemGroup: id,
       stockUom: id,
+      // K1a and K2s fields (server/settings/erp-settings.ts): the page sends them, so the body names them; the service checks each one
+      // by its definition (the choice's options, the link's table, the date and the number range).
+      valuationMethod: z.string().min(1).max(64).nullable(),
+      allowNegativeStock: z.boolean(),
+      stockFrozenUpto: z.string().max(10).nullable(),
+      stockFrozenUptoDays: z.number().int().min(0).max(3650).nullable(),
+      stockAuthRole: z.string().max(64).nullable(),
+      roleAllowedToCreateEditBackDatedTransactions: z
+        .string()
+        .max(64)
+        .nullable(),
+      validateMaterialTransferWarehouses: z.boolean(),
+      stockCountShortageAccount: id,
+      stockCountSurplusAccount: id,
     })
     .partial()
     .strict(),
@@ -123,14 +137,19 @@ export const erpSettingsRoutes: AppApiRouteContribution<Application> =
         },
       }),
       async (context) =>
-        context.json({ data: await accounting().erpSettings(groupOf(context)) }),
+        context.json({
+          data: await accounting().erpSettings(groupOf(context)),
+        }),
     );
 
     router.put(
       '/settings/:group',
       createMiddleware(async (context, next) => {
         if (
-          !(await authzOf(context).can({ resource: SETTINGS, action: 'update' }))
+          !(await authzOf(context).can({
+            resource: SETTINGS,
+            action: 'update',
+          }))
         )
           throw new ApiError({
             status: 'PERMISSION_DENIED',
@@ -159,7 +178,8 @@ export const erpSettingsRoutes: AppApiRouteContribution<Application> =
             status: 'INVALID_ARGUMENT',
             reason: 'INVALID_BODY',
             domain: 'settings',
-            message: parsed.error.issues[0]?.message ?? 'The body is not valid.',
+            message:
+              parsed.error.issues[0]?.message ?? 'The body is not valid.',
           });
         const principal = authzOf(context).identity.principal;
         if (principal.type !== 'user')

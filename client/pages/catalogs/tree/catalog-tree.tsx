@@ -556,11 +556,7 @@ export function CatalogTreeView({
         },
         cell: ({ row }) =>
           row.original.item ? (
-            <KindCell
-              item={row.original.item}
-              options={options}
-              typed={used}
-            />
+            <KindCell item={row.original.item} options={options} typed={used} />
           ) : null,
       } satisfies ColumnDef<TreeTableRow>,
       // Out of use is told by the "Ngừng dùng" chip, which brings this column with it: otherwise every row says "Đang dùng".
@@ -1114,7 +1110,10 @@ function EmptyTree({
       }
       action={
         account ? (
-          <Button render={<Link to='/settings/accounting/chart' />} nativeButton={false}>
+          <Button
+            render={<Link to='/settings/accounting/chart' />}
+            nativeButton={false}
+          >
             {t('catalogs.tree.loadChart')}
           </Button>
         ) : undefined

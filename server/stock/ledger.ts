@@ -4,13 +4,20 @@
 import { randomUUID } from 'node:crypto';
 
 import type { DatabaseConnection } from '@nocobase/db';
-import { createServiceToken, type ServiceToken } from '@nocobase/service-provider';
+import {
+  createServiceToken,
+  type ServiceToken,
+} from '@nocobase/service-provider';
 import type { Knex } from 'knex';
 
 import { companyToday } from '../accounting/company-today.js';
 import { numberOf } from '../accounting/posting-math.js';
 import { dateText } from '../accounting/records.js';
-import { readStockContext, methodOfItem, type StockContext } from './context.js';
+import {
+  readStockContext,
+  methodOfItem,
+  type StockContext,
+} from './context.js';
 import { stockError } from './errors.js';
 import { isValuationMethod } from './methods.js';
 import { PricingReader } from './pricing.js';
@@ -106,16 +113,20 @@ export function sleRowOf(row: Record<string, unknown>): SleRow {
     stockQueue: (row.stock_queue as string | null) ?? null,
     valuationMethod: (row.valuation_method as string | null) ?? null,
     isCancelled: row.is_cancelled === true || row.is_cancelled === 1,
-    recalculateRate: row.recalculate_rate === true || row.recalculate_rate === 1,
-    isAdjustmentEntry: row.is_adjustment_entry === true || row.is_adjustment_entry === 1,
+    recalculateRate:
+      row.recalculate_rate === true || row.recalculate_rate === 1,
+    isAdjustmentEntry:
+      row.is_adjustment_entry === true || row.is_adjustment_entry === 1,
     dependantSleVoucherDetailNo:
       (row.dependant_sle_voucher_detail_no as string | null) ?? null,
-    isProvisionalRate: row.is_provisional_rate === true || row.is_provisional_rate === 1,
+    isProvisionalRate:
+      row.is_provisional_rate === true || row.is_provisional_rate === 1,
     periodRate: optionalNumber(row.period_rate),
     retailPrice: optionalNumber(row.retail_price),
     bookRate: optionalNumber(row.book_rate),
     bookValueDifference: optionalNumber(row.book_value_difference),
-    returnAgainstDetailNo: (row.return_against_detail_no as string | null) ?? null,
+    returnAgainstDetailNo:
+      (row.return_against_detail_no as string | null) ?? null,
   };
 }
 
@@ -154,7 +165,8 @@ export interface StockVoucher {
 }
 
 /** A pair of item and warehouse, and the key every process orders them by. */
-export const pairKey = (item: string, warehouse: string): string => `${item}\u0000${warehouse}`;
+export const pairKey = (item: string, warehouse: string): string =>
+  `${item}\u0000${warehouse}`;
 
 export interface LedgerDeps {
   /** Whether the person holds the role (the roles of Stock Settings are asked of the actor of a voucher). */
@@ -183,21 +195,30 @@ export interface RowKey {
 }
 
 /** The instant a voucher is dated: the date and the time as written, read as UTC (an ordering key, never shown). */
-export const instantOf = (date: string, time: string | null | undefined): Date =>
-  new Date(`${date}T${time && /^\d\d:\d\d(:\d\d)?$/u.test(time) ? (time.length === 5 ? `${time}:00` : time) : '00:00:00'}.000Z`);
+export const instantOf = (
+  date: string,
+  time: string | null | undefined,
+): Date =>
+  new Date(
+    `${date}T${time && /^\d\d:\d\d(:\d\d)?$/u.test(time) ? (time.length === 5 ? `${time}:00` : time) : '00:00:00'}.000Z`,
+  );
 
 const before = (key: RowKey) => (q: Knex.QueryBuilder) =>
   q
     .where('posting_datetime', '<', key.postingDatetime as Date)
     .orWhere((inner) =>
-      inner.where('posting_datetime', '=', key.postingDatetime as Date).where('seq', '<', key.seq),
+      inner
+        .where('posting_datetime', '=', key.postingDatetime as Date)
+        .where('seq', '<', key.seq),
     );
 
 const after = (key: RowKey) => (q: Knex.QueryBuilder) =>
   q
     .where('posting_datetime', '>', key.postingDatetime as Date)
     .orWhere((inner) =>
-      inner.where('posting_datetime', '=', key.postingDatetime as Date).where('seq', '>', key.seq),
+      inner
+        .where('posting_datetime', '=', key.postingDatetime as Date)
+        .where('seq', '>', key.seq),
     );
 
 /** The live row of the pair just before `key`, or none. */
@@ -217,7 +238,11 @@ export async function previousLive(
 }
 
 /** The last live row of the pair. */
-export async function lastLive(knex: Knex, item: string, warehouse: string): Promise<SleRow | undefined> {
+export async function lastLive(
+  knex: Knex,
+  item: string,
+  warehouse: string,
+): Promise<SleRow | undefined> {
   const row = await knex(LEDGER_TABLE)
     .where({ item_code: item, warehouse, is_cancelled: false })
     .orderBy('posting_datetime', 'desc')
@@ -233,7 +258,10 @@ export function stateOf(row: SleRow | undefined): PairState {
     try {
       const parsed = JSON.parse(row.stockQueue) as unknown;
       if (Array.isArray(parsed))
-        queue = parsed.map((layer) => [Number((layer as number[])[0]), Number((layer as number[])[1])]);
+        queue = parsed.map((layer) => [
+          Number((layer as number[])[0]),
+          Number((layer as number[])[1]),
+        ]);
     } catch {
       queue = [];
     }
@@ -249,11 +277,19 @@ export function stateOf(row: SleRow | undefined): PairState {
 /** The bin of the pair made if it is missing, then locked: `INSERT … ON CONFLICT DO NOTHING` and `SELECT … FOR UPDATE` (k1-loi.md 4.3). */
 export async function lockPairs(
   tx: DatabaseConnection,
-  pairs: readonly { readonly item: string; readonly warehouse: string; readonly uom?: string | null }[],
+  pairs: readonly {
+    readonly item: string;
+    readonly warehouse: string;
+    readonly uom?: string | null;
+  }[],
 ): Promise<Map<string, number>> {
   const knex = await tx.client<Knex>();
-  const sorted = [...new Map(pairs.map((pair) => [pairKey(pair.item, pair.warehouse), pair])).values()].sort(
-    (a, b) => (pairKey(a.item, a.warehouse) < pairKey(b.item, b.warehouse) ? -1 : 1),
+  const sorted = [
+    ...new Map(
+      pairs.map((pair) => [pairKey(pair.item, pair.warehouse), pair]),
+    ).values(),
+  ].sort((a, b) =>
+    pairKey(a.item, a.warehouse) < pairKey(b.item, b.warehouse) ? -1 : 1,
   );
   const now = new Date();
   for (let at = 0; at < sorted.length; at += 200)
@@ -312,7 +348,11 @@ export interface Shortage {
 
 /** What a pair's rows come to when valued: the updates to write and where negative stock was found. */
 export interface ValuedRows {
-  readonly updates: readonly { readonly id: string; readonly values: Record<string, unknown>; readonly row: SleRow }[];
+  readonly updates: readonly {
+    readonly id: string;
+    readonly values: Record<string, unknown>;
+    readonly row: SleRow;
+  }[];
   readonly shortages: readonly Shortage[];
   readonly last: PairState;
 }
@@ -323,19 +363,19 @@ export async function fallbackRateFor(
   item: ItemInfo,
   warehouse: string,
 ): Promise<number> {
-  const own = (await knex(LEDGER_TABLE)
+  const own = await knex(LEDGER_TABLE)
     .where({ item_code: item.id, warehouse, is_cancelled: false })
     .where('valuation_rate', '>', 0)
     .orderBy('posting_datetime', 'desc')
     .orderBy('seq', 'desc')
-    .first('valuation_rate'));
+    .first('valuation_rate');
   if (own) return numberOf(own.valuation_rate);
-  const any = (await knex(LEDGER_TABLE)
+  const any = await knex(LEDGER_TABLE)
     .where({ item_code: item.id, is_cancelled: false })
     .where('valuation_rate', '>', 0)
     .orderBy('posting_datetime', 'desc')
     .orderBy('seq', 'desc')
-    .first('valuation_rate'));
+    .first('valuation_rate');
   if (any) return numberOf(any.valuation_rate);
   return item.valuationRate || item.standardPrice || 0;
 }
@@ -361,16 +401,23 @@ export async function valueRows(
     readonly incomingOverride?: ReadonlyMap<string, number>;
   },
 ): Promise<ValuedRows> {
-  const method = methodOfItem(item, context);
   const reader = new PricingReader(knex);
-  const updates: { id: string; values: Record<string, unknown>; row: SleRow }[] = [];
+  const updates: {
+    id: string;
+    values: Record<string, unknown>;
+    row: SleRow;
+  }[] = [];
   const shortages: Shortage[] = [];
   let state = start;
   let fallback: number | undefined;
   for (const row of rows) {
     // A row keeps the method it was valued by (4.9): an item that changed method from a fiscal year leaves the rows before it alone.
+    // The method of the row's own posting day: a change set for a day to come does not reach the rows before it.
+    const method = methodOfItem(item, context, row.postingDate);
     const strategy = strategyOf(
-      row.valuationMethod && isValuationMethod(row.valuationMethod) ? row.valuationMethod : method,
+      row.valuationMethod && isValuationMethod(row.valuationMethod)
+        ? row.valuationMethod
+        : method,
     );
     const input: { -readonly [K in keyof EntryInput]: EntryInput[K] } = {
       actualQty: row.actualQty,
@@ -378,20 +425,34 @@ export async function valueRows(
       outgoingRate: row.outgoingRate,
     };
     const issue = row.actualQty < 0;
-    if (issue && !row.isProvisionalRate && row.periodRate !== null && row.outgoingRate <= 0)
+    if (
+      issue &&
+      !row.isProvisionalRate &&
+      row.periodRate !== null &&
+      row.outgoingRate <= 0
+    )
       input.finalRate = row.periodRate;
     if (strategy.pricing === 'retail' && issue) {
       if (row.retailPrice !== null && row.outgoingRate > 0) {
         input.retailPrice = row.retailPrice;
         input.pricedRate = row.outgoingRate;
       } else if (row.outgoingRate <= 0) {
-        const priced = await reader.retail(item, row.warehouse, row.postingDate);
+        const priced = await reader.retail(
+          item,
+          row.warehouse,
+          row.postingDate,
+        );
         input.retailPrice = priced.price;
         input.pricedRate = priced.rate;
       }
     } else if (strategy.pricing === 'book' || strategy.pricing === 'standard') {
       input.bookRate =
-        row.bookRate ?? (await reader.requireRate(row.itemCode, strategy.pricing, row.postingDate));
+        row.bookRate ??
+        (await reader.requireRate(
+          row.itemCode,
+          strategy.pricing,
+          row.postingDate,
+        ));
     }
     let applied: Applied;
     for (;;) {
@@ -443,8 +504,10 @@ export async function valueRows(
     };
     const extras = applied.extras;
     if (extras) {
-      if (extras.retailPrice !== undefined) values.retail_price = extras.retailPrice;
-      if (extras.outgoingRate !== undefined) values.outgoing_rate = extras.outgoingRate;
+      if (extras.retailPrice !== undefined)
+        values.retail_price = extras.retailPrice;
+      if (extras.outgoingRate !== undefined)
+        values.outgoing_rate = extras.outgoingRate;
       if (extras.bookRate !== undefined) values.book_rate = extras.bookRate;
       if (extras.bookValueDifference !== undefined)
         values.book_value_difference = extras.bookValueDifference;
@@ -454,8 +517,13 @@ export async function valueRows(
   return { updates, shortages, last: state };
 }
 
-const differs = (have: number | null, want: unknown, fallback: number | null): boolean => {
-  const next = want === undefined ? fallback : want === null ? null : Number(want);
+const differs = (
+  have: number | null,
+  want: unknown,
+  fallback: number | null,
+): boolean => {
+  const next =
+    want === undefined ? fallback : want === null ? null : Number(want);
   if (have === null || next === null) return have !== next;
   return Math.abs(have - next) >= 1e-9;
 };
@@ -471,11 +539,17 @@ export function changed(row: SleRow, values: Record<string, unknown>): boolean {
     !near(row.stockValueDifference, Number(values.stock_value_difference)) ||
     (row.stockQueue ?? null) !== (values.stock_queue ?? null) ||
     row.valuationMethod !== values.valuation_method ||
-    row.isProvisionalRate !== (values.is_provisional_rate ?? row.isProvisionalRate) ||
+    row.isProvisionalRate !==
+      (values.is_provisional_rate ?? row.isProvisionalRate) ||
     differs(row.retailPrice, values.retail_price, row.retailPrice) ||
     differs(row.bookRate, values.book_rate, row.bookRate) ||
-    differs(row.bookValueDifference, values.book_value_difference, row.bookValueDifference) ||
-    (values.outgoing_rate !== undefined && Math.abs(row.outgoingRate - Number(values.outgoing_rate)) >= 1e-9)
+    differs(
+      row.bookValueDifference,
+      values.book_value_difference,
+      row.bookValueDifference,
+    ) ||
+    (values.outgoing_rate !== undefined &&
+      Math.abs(row.outgoingRate - Number(values.outgoing_rate)) >= 1e-9)
   );
 }
 
@@ -517,8 +591,14 @@ export class StockLedgerService {
     const { settings } = context;
     const day = voucher.postingDate;
     const holds = async (role: string | null): Promise<boolean> =>
-      role && voucher.actorId ? this.deps.holdsRole(voucher.actorId, role) : false;
-    if (settings.frozenUpto && day <= settings.frozenUpto && !(await holds(settings.authRole)))
+      role && voucher.actorId
+        ? this.deps.holdsRole(voucher.actorId, role)
+        : false;
+    if (
+      settings.frozenUpto &&
+      day <= settings.frozenUpto &&
+      !(await holds(settings.authRole))
+    )
       throw stockError(
         'ACCOUNTING_STOCK_FROZEN',
         `Stock transactions on or before ${settings.frozenUpto} are frozen.`,
@@ -539,10 +619,10 @@ export class StockLedgerService {
           { days: settings.frozenUptoDays },
         );
     }
-    const closed = (await knex('stock_closing_entries')
+    const closed = await knex('stock_closing_entries')
       .where({ status: 'Completed' })
       .orderBy('to_date', 'desc')
-      .first('to_date', 'number'));
+      .first('to_date', 'number');
     const closedTo = dateText(closed?.to_date);
     if (closedTo && day <= closedTo)
       throw stockError(
@@ -552,24 +632,31 @@ export class StockLedgerService {
         { closedTo, closingEntry: closed?.number ?? null },
       );
     // The price of a period being closed, or closed (K1b): its days are shut to stock vouchers until it is opened again.
-    const period = (await knex('stock_valuation_periods')
+    const period = await knex('stock_valuation_periods')
       .whereIn('status', ['Queued', 'Running', 'Closed'])
       .orderBy('end_date', 'desc')
-      .first('end_date', 'period', 'status'));
+      .first('end_date', 'period', 'status');
     const periodTo = dateText(period?.end_date);
     if (periodTo && day <= periodTo)
       throw stockError(
         'ACCOUNTING_STOCK_CLOSED',
         `Stock transactions on or before ${periodTo} are closed: the price of ${String(period?.period)} is ${String(period?.status).toLowerCase()}.`,
         'postingDate',
-        { closedTo: periodTo, period: period?.period ?? null, periodStatus: period?.status ?? null },
+        {
+          closedTo: periodTo,
+          period: period?.period ?? null,
+          periodStatus: period?.status ?? null,
+        },
       );
   }
 
-  private async itemsOf(knex: Knex, codes: readonly string[]): Promise<Map<string, ItemInfo>> {
+  private async itemsOf(
+    knex: Knex,
+    codes: readonly string[],
+  ): Promise<Map<string, ItemInfo>> {
     const found = new Map<string, ItemInfo>();
     for (let at = 0; at < codes.length; at += 500) {
-      const rows = (await knex('items')
+      const rows = await knex('items')
         .whereIn('id', codes.slice(at, at + 500))
         .select(
           'id',
@@ -582,14 +669,15 @@ export class StockLedgerService {
           'standard_price',
           'uom',
           'item_group',
-        ));
+        );
       for (const row of rows)
         found.set(String(row.id), {
           id: String(row.id),
           active: row.active === true || row.active === 1,
           isStockItem: row.is_stock_item === true || row.is_stock_item === 1,
           valuationMethod: (row.valuation_method as string | null) ?? null,
-          allowNegativeStock: row.allow_negative_stock === true || row.allow_negative_stock === 1,
+          allowNegativeStock:
+            row.allow_negative_stock === true || row.allow_negative_stock === 1,
           endOfLife: dateText(row.end_of_life),
           valuationRate: numberOf(row.valuation_rate),
           standardPrice: numberOf(row.standard_price),
@@ -606,9 +694,9 @@ export class StockLedgerService {
   ): Promise<Map<string, { isGroup: boolean; active: boolean }>> {
     const found = new Map<string, { isGroup: boolean; active: boolean }>();
     for (let at = 0; at < ids.length; at += 500) {
-      const rows = (await knex('warehouses')
+      const rows = await knex('warehouses')
         .whereIn('id', ids.slice(at, at + 500))
-        .select('id', 'is_group', 'active'));
+        .select('id', 'is_group', 'active');
       for (const row of rows)
         found.set(String(row.id), {
           isGroup: row.is_group === true || row.is_group === 1,
@@ -623,9 +711,16 @@ export class StockLedgerService {
    * period is frozen or closed, an item or a warehouse cannot hold stock, a rate is missing, or the stock would go below zero.
    * The refusal for negative stock lists every place, not the first.
    */
-  async post(tx: DatabaseConnection, voucher: StockVoucher): Promise<WrittenRow[]> {
+  async post(
+    tx: DatabaseConnection,
+    voucher: StockVoucher,
+  ): Promise<WrittenRow[]> {
     if (!voucher.entries.length)
-      throw stockError('ACCOUNTING_STOCK_EMPTY', 'A stock voucher has no entries.', 'entries');
+      throw stockError(
+        'ACCOUNTING_STOCK_EMPTY',
+        'A stock voucher has no entries.',
+        'entries',
+      );
     const knex = await tx.client<Knex>();
     const context = await readStockContext(tx);
     await this.assertOpen(knex, context, voucher);
@@ -638,7 +733,11 @@ export class StockLedgerService {
       const item = items.get(entry.itemCode);
       const field = `entries.${index}`;
       if (!item)
-        throw stockError('ACCOUNTING_STOCK_UNKNOWN_ITEM', `Item ${entry.itemCode} does not exist.`, `${field}.itemCode`);
+        throw stockError(
+          'ACCOUNTING_STOCK_UNKNOWN_ITEM',
+          `Item ${entry.itemCode} does not exist.`,
+          `${field}.itemCode`,
+        );
       if (!item.isStockItem)
         throw stockError(
           'ACCOUNTING_STOCK_NOT_STOCK_ITEM',
@@ -665,7 +764,11 @@ export class StockLedgerService {
           `${field}.warehouse`,
         );
       if (!entry.actualQty)
-        throw stockError('ACCOUNTING_STOCK_QTY_ZERO', 'The quantity of a stock entry is not zero.', `${field}.actualQty`);
+        throw stockError(
+          'ACCOUNTING_STOCK_QTY_ZERO',
+          'The quantity of a stock entry is not zero.',
+          `${field}.actualQty`,
+        );
       if (entry.incomingRateFromIndex !== undefined) {
         const from = voucher.entries[entry.incomingRateFromIndex];
         if (!from || from.actualQty >= 0 || entry.actualQty <= 0)
@@ -678,14 +781,21 @@ export class StockLedgerService {
     });
 
     const datetime = instantOf(voucher.postingDate, voucher.postingTime);
-    const time = voucher.postingTime && /^\d\d:\d\d/u.test(voucher.postingTime)
-      ? voucher.postingTime.length === 5 ? `${voucher.postingTime}:00` : voucher.postingTime.slice(0, 8)
-      : '00:00:00';
+    const time =
+      voucher.postingTime && /^\d\d:\d\d/u.test(voucher.postingTime)
+        ? voucher.postingTime.length === 5
+          ? `${voucher.postingTime}:00`
+          : voucher.postingTime.slice(0, 8)
+        : '00:00:00';
     const pairs = [
       ...new Map(
         voucher.entries.map((entry) => [
           pairKey(entry.itemCode, entry.warehouse),
-          { item: entry.itemCode, warehouse: entry.warehouse, uom: items.get(entry.itemCode)?.uom ?? null },
+          {
+            item: entry.itemCode,
+            warehouse: entry.warehouse,
+            uom: items.get(entry.itemCode)?.uom ?? null,
+          },
         ]),
       ).values(),
     ];
@@ -693,7 +803,13 @@ export class StockLedgerService {
 
     // The role that may write before the last row of a pair (`validate_with_last_transaction_posting_time`).
     const backdatedRole = context.settings.backdatedRole;
-    if (backdatedRole && !(voucher.actorId && (await this.deps.holdsRole(voucher.actorId, backdatedRole))))
+    if (
+      backdatedRole &&
+      !(
+        voucher.actorId &&
+        (await this.deps.holdsRole(voucher.actorId, backdatedRole))
+      )
+    )
       for (const pair of pairs) {
         const last = await lastLive(knex, pair.item, pair.warehouse);
         if (last && instantOfRow(last) > datetime.getTime())
@@ -750,8 +866,10 @@ export class StockLedgerService {
       voucher_number: voucher.voucherNumber ?? null,
       voucher_detail_no: row.entry.voucherDetailNo ?? null,
       actual_qty: row.entry.actualQty,
-      incoming_rate: row.entry.actualQty > 0 ? (row.entry.incomingRate ?? 0) : 0,
-      outgoing_rate: row.entry.actualQty < 0 ? (row.entry.outgoingRate ?? 0) : 0,
+      incoming_rate:
+        row.entry.actualQty > 0 ? (row.entry.incomingRate ?? 0) : 0,
+      outgoing_rate:
+        row.entry.actualQty < 0 ? (row.entry.outgoingRate ?? 0) : 0,
       stock_uom: items.get(row.entry.itemCode)?.uom ?? null,
       qty_after_transaction: 0,
       valuation_rate: 0,
@@ -798,19 +916,35 @@ export class StockLedgerService {
         }
       }
       const key: RowKey = { postingDatetime: datetime, seq: list[0].seq };
-      const previous = await previousLive(knex, first.itemCode, first.warehouse, key);
-      const rows = (await knex(LEDGER_TABLE).whereIn('id', list.map((row) => row.id))).map(
-        (row) => sleRowOf(row as Record<string, unknown>),
+      const previous = await previousLive(
+        knex,
+        first.itemCode,
+        first.warehouse,
+        key,
       );
+      const rows = (
+        await knex(LEDGER_TABLE).whereIn(
+          'id',
+          list.map((row) => row.id),
+        )
+      ).map((row) => sleRowOf(row as Record<string, unknown>));
       rows.sort((a, b) => a.seq - b.seq);
-      const valued = await valueRows(knex, context, item, first.warehouse, stateOf(previous), rows, {
-        allowNegative:
-          voucher.allowNegativeStock === true ||
-          context.settings.allowNegativeStock ||
-          item.allowNegativeStock,
-        allowZeroRate: voucher.allowZeroRate === true,
-        incomingOverride,
-      });
+      const valued = await valueRows(
+        knex,
+        context,
+        item,
+        first.warehouse,
+        stateOf(previous),
+        rows,
+        {
+          allowNegative:
+            voucher.allowNegativeStock === true ||
+            context.settings.allowNegativeStock ||
+            item.allowNegativeStock,
+          allowZeroRate: voucher.allowZeroRate === true,
+          incomingOverride,
+        },
+      );
       shortages.push(...valued.shortages);
       let delta = 0;
       for (const update of valued.updates) {
@@ -818,10 +952,14 @@ export class StockLedgerService {
         if (update.row.recalculateRate && incomingOverride.has(update.row.id))
           values.incoming_rate = incomingOverride.get(update.row.id);
         await knex(LEDGER_TABLE).where('id', update.id).update(values);
-        const planRow = list.find((candidate) => candidate.id === update.id) as Planned;
+        const planRow = list.find(
+          (candidate) => candidate.id === update.id,
+        ) as Planned;
         const rate =
           update.row.actualQty < 0
-            ? Math.abs(Number(values.stock_value_difference) / update.row.actualQty)
+            ? Math.abs(
+                Number(values.stock_value_difference) / update.row.actualQty,
+              )
             : 0;
         if (update.row.actualQty < 0) issueRates.set(planRow.index, rate);
         delta += update.row.actualQty;
@@ -838,18 +976,38 @@ export class StockLedgerService {
       }
       // Rows already written after this voucher (a back-dated voucher): their quantity moves by what this one added, and their
       // value is put right by a queued order. Going below zero there is refused like going below zero here.
-      const lastKey: RowKey = { postingDatetime: datetime, seq: list[list.length - 1].seq };
+      const lastKey: RowKey = {
+        postingDatetime: datetime,
+        seq: list[list.length - 1].seq,
+      };
       const later = knex(LEDGER_TABLE)
-        .where({ item_code: first.itemCode, warehouse: first.warehouse, is_cancelled: false })
+        .where({
+          item_code: first.itemCode,
+          warehouse: first.warehouse,
+          is_cancelled: false,
+        })
         .andWhere((q) => after(lastKey)(q));
-      const laterCount = (await later.clone().count({ n: 'id' }).first()) as { n: unknown } | undefined;
+      const laterCount = (await later.clone().count({ n: 'id' }).first()) as
+        { n: unknown } | undefined;
       if (numberOf(laterCount?.n) > 0) {
         await knex(LEDGER_TABLE)
-          .where({ item_code: first.itemCode, warehouse: first.warehouse, is_cancelled: false })
+          .where({
+            item_code: first.itemCode,
+            warehouse: first.warehouse,
+            is_cancelled: false,
+          })
           .andWhere((q) => after(lastKey)(q))
-          .update({ qty_after_transaction: knex.raw('qty_after_transaction + ?', [delta]) });
+          .update({
+            qty_after_transaction: knex.raw('qty_after_transaction + ?', [
+              delta,
+            ]),
+          });
         const low = (await knex(LEDGER_TABLE)
-          .where({ item_code: first.itemCode, warehouse: first.warehouse, is_cancelled: false })
+          .where({
+            item_code: first.itemCode,
+            warehouse: first.warehouse,
+            is_cancelled: false,
+          })
           .andWhere((q) => after(lastKey)(q))
           .andWhere('qty_after_transaction', '<', -0.0001)
           .orderBy('posting_datetime')
@@ -857,7 +1015,11 @@ export class StockLedgerService {
           .first()) as Record<string, unknown> | undefined;
         if (
           low &&
-          !(voucher.allowNegativeStock === true || context.settings.allowNegativeStock || item.allowNegativeStock)
+          !(
+            voucher.allowNegativeStock === true ||
+            context.settings.allowNegativeStock ||
+            item.allowNegativeStock
+          )
         ) {
           const row = sleRowOf(low);
           shortages.push({
@@ -872,7 +1034,12 @@ export class StockLedgerService {
         }
         repost.push({ item: first.itemCode, warehouse: first.warehouse });
       }
-      await refreshBin(knex, first.itemCode, first.warehouse, counters.get(pairKey(first.itemCode, first.warehouse)));
+      await refreshBin(
+        knex,
+        first.itemCode,
+        first.warehouse,
+        counters.get(pairKey(first.itemCode, first.warehouse)),
+      );
     }
     if (shortages.length) throw shortageError(shortages);
     for (const pair of repost)
@@ -906,12 +1073,19 @@ export class StockLedgerService {
     const context = await readStockContext(tx);
     const rows = (
       (await knex(LEDGER_TABLE)
-        .where({ voucher_type: ref.voucherType, voucher_no: ref.voucherId, is_cancelled: false })
+        .where({
+          voucher_type: ref.voucherType,
+          voucher_no: ref.voucherId,
+          is_cancelled: false,
+        })
         .orderBy('posting_datetime')
         .orderBy('seq')) as Record<string, unknown>[]
     ).map(sleRowOf);
     if (!rows.length) return 0;
-    await this.assertOpen(knex, context, { postingDate: rows[0].postingDate, actorId: ref.actorId ?? null });
+    await this.assertOpen(knex, context, {
+      postingDate: rows[0].postingDate,
+      actorId: ref.actorId ?? null,
+    });
     const pending = await knex(REPOST_TABLE)
       .where({ voucher_type: ref.voucherType, voucher_no: ref.voucherId })
       .whereIn('status', ['Queued', 'In Progress'])
@@ -924,19 +1098,31 @@ export class StockLedgerService {
       );
     const pairs = [
       ...new Map(
-        rows.map((row) => [pairKey(row.itemCode, row.warehouse), { item: row.itemCode, warehouse: row.warehouse }]),
+        rows.map((row) => [
+          pairKey(row.itemCode, row.warehouse),
+          { item: row.itemCode, warehouse: row.warehouse },
+        ]),
       ).values(),
     ];
     const seqs = await lockPairs(tx, pairs);
     const counters = new Map(seqs);
     const createdAt = this.now();
-    const items = await this.itemsOf(knex, [...new Set(rows.map((row) => row.itemCode))]);
+    const items = await this.itemsOf(knex, [
+      ...new Set(rows.map((row) => row.itemCode)),
+    ]);
     const shortages: Shortage[] = [];
     for (const pair of pairs) {
-      const mine = rows.filter((row) => row.itemCode === pair.item && row.warehouse === pair.warehouse);
+      const mine = rows.filter(
+        (row) => row.itemCode === pair.item && row.warehouse === pair.warehouse,
+      );
       const item = items.get(pair.item);
       let counter = counters.get(pairKey(pair.item, pair.warehouse)) ?? 0;
-      await knex(LEDGER_TABLE).whereIn('id', mine.map((row) => row.id)).update({ is_cancelled: true });
+      await knex(LEDGER_TABLE)
+        .whereIn(
+          'id',
+          mine.map((row) => row.id),
+        )
+        .update({ is_cancelled: true });
       const mirrors = mine.map((row) => {
         counter += 1;
         return {
@@ -966,23 +1152,37 @@ export class StockLedgerService {
       await knex(LEDGER_TABLE).insert(mirrors);
       let anyLater = false;
       for (const row of mine) {
-        const key: RowKey = { postingDatetime: row.postingDatetime, seq: row.seq };
+        const key: RowKey = {
+          postingDatetime: row.postingDatetime,
+          seq: row.seq,
+        };
         const query = () =>
           knex(LEDGER_TABLE)
-            .where({ item_code: pair.item, warehouse: pair.warehouse, is_cancelled: false })
+            .where({
+              item_code: pair.item,
+              warehouse: pair.warehouse,
+              is_cancelled: false,
+            })
             .andWhere((q) => after(key)(q));
-        const count = (await query().count({ n: 'id' }).first()) as { n: unknown } | undefined;
+        const count = (await query().count({ n: 'id' }).first()) as
+          { n: unknown } | undefined;
         if (numberOf(count?.n) > 0) {
           anyLater = true;
           await query().update({
-            qty_after_transaction: knex.raw('qty_after_transaction - ?', [row.actualQty]),
+            qty_after_transaction: knex.raw('qty_after_transaction - ?', [
+              row.actualQty,
+            ]),
           });
         }
       }
       if (anyLater) {
         const first = mine[0];
         const low = (await knex(LEDGER_TABLE)
-          .where({ item_code: pair.item, warehouse: pair.warehouse, is_cancelled: false })
+          .where({
+            item_code: pair.item,
+            warehouse: pair.warehouse,
+            is_cancelled: false,
+          })
           .andWhere('qty_after_transaction', '<', -0.0001)
           .orderBy('posting_datetime')
           .orderBy('seq')
@@ -1022,7 +1222,9 @@ export class StockLedgerService {
 }
 
 /** The instant of a row as a number, however the dialect hands the datetime back (a `Date`, a number of milliseconds, or text). */
-export function instantOfRow(row: { readonly postingDatetime: unknown }): number {
+export function instantOfRow(row: {
+  readonly postingDatetime: unknown;
+}): number {
   const value = row.postingDatetime;
   if (value instanceof Date) return value.getTime();
   if (typeof value === 'number') return value;
@@ -1043,15 +1245,23 @@ export interface RepostRequest {
  * `Queued`): a second request moves the start of the waiting order earlier when it is, and makes none (ERPNext `deduplicate_similar_repost`).
  * The order is run by `RepostService` after the transaction commits, by any process.
  */
-export async function enqueueRepost(tx: DatabaseConnection, request: RepostRequest): Promise<void> {
+export async function enqueueRepost(
+  tx: DatabaseConnection,
+  request: RepostRequest,
+): Promise<void> {
   const knex = await tx.client<Knex>();
-  const instant = request.from.postingDatetime instanceof Date
-    ? request.from.postingDatetime
-    : new Date(instantOfRow({ postingDatetime: request.from.postingDatetime }));
+  const instant =
+    request.from.postingDatetime instanceof Date
+      ? request.from.postingDatetime
+      : new Date(
+          instantOfRow({ postingDatetime: request.from.postingDatetime }),
+        );
   const date = instant.toISOString().slice(0, 10);
   const time = instant.toISOString().slice(11, 19);
   const key = `${request.itemCode}|${request.warehouse}`;
-  const existing = (await knex(REPOST_TABLE).where({ dedupe_key: key }).first()) as Record<string, unknown> | undefined;
+  const existing = (await knex(REPOST_TABLE)
+    .where({ dedupe_key: key })
+    .first()) as Record<string, unknown> | undefined;
   const now = new Date();
   if (existing) {
     const current = `${dateText(existing.posting_date)} ${String(existing.posting_time ?? '00:00:00')}`;
@@ -1081,7 +1291,9 @@ export async function enqueueRepost(tx: DatabaseConnection, request: RepostReque
 
 /** Called in the transaction that queued an order, so the service can wake a worker once it commits. */
 let repostHook: ((tx: DatabaseConnection) => void) | undefined;
-export function onRepostQueued(hook: ((tx: DatabaseConnection) => void) | undefined): void {
+export function onRepostQueued(
+  hook: ((tx: DatabaseConnection) => void) | undefined,
+): void {
   repostHook = hook;
 }
 

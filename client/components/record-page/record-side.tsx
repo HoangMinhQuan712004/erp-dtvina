@@ -462,16 +462,30 @@ function PropertiesSection(): ReactElement | null {
   const { summary } = useRecordPage();
   // The owner is a row of the "Người" group (rule 25), drawn once, there.
   if (!summary.length) return null;
+  const rows = summary.filter((item) => !item.section);
+  const sections = summary.filter((item) => item.section);
   return (
-    <SideSection aria-label={t('recordPage.blocks.properties')}>
-      <PropertyList>
-        {summary.map((item) => (
-          <PropertyRow key={item.label} label={item.label}>
-            {item.value}
-          </PropertyRow>
-        ))}
-      </PropertyList>
-    </SideSection>
+    <>
+      {rows.length ? (
+        <SideSection aria-label={t('recordPage.blocks.properties')}>
+          <PropertyList>
+            {rows.map((item) => (
+              <PropertyRow key={item.label} label={item.label}>
+                {item.value}
+              </PropertyRow>
+            ))}
+          </PropertyList>
+        </SideSection>
+      ) : null}
+      {sections.map((item) => (
+        <SideSection key={item.label} aria-label={item.label}>
+          <h3 className='mb-1 text-xs font-medium text-muted-foreground'>
+            {item.label}
+          </h3>
+          {item.value}
+        </SideSection>
+      ))}
+    </>
   );
 }
 

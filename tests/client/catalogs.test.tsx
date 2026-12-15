@@ -26,6 +26,7 @@ import { clearDrawerSettingsCache } from '../../client/hooks/use-drawer-settings
 import enUS from '../../client/locales/en-US.js';
 import { CATALOG_CONFIGS } from '../../client/pages/catalogs/config.js';
 import { CatalogModulePage } from '../../client/pages/catalogs/home.js';
+import { CATALOG_PARTS } from '../../client/pages/catalogs/parts.js';
 import { catalogModule } from '../../client/pages/catalogs/modules.js';
 import { catalogRoutes } from '../../client/pages/catalogs/routes.js';
 import { RouteTreeProvider } from '../../client/routing/route-context.js';
@@ -146,7 +147,10 @@ const api = vi.fn((call: ApiCall) => {
   // The record the "add" tests make, read the way the server would give it.
   if (method === 'GET' && path === 'documents/uom/records/u2/page')
     return {
-      data: { ...bundle, record: { ...record, id: 'u2', code: 'DVT-002', name: 'Box' } },
+      data: {
+        ...bundle,
+        record: { ...record, id: 'u2', code: 'DVT-002', name: 'Box' },
+      },
     };
   if (method === 'GET' && path.startsWith('documents/uom/records/u2/'))
     return { data: { items: [], nextCursor: null } };
@@ -350,7 +354,11 @@ describe('"add" on a catalog', () => {
     const [call] = sent('POST', 'documents/uom/records');
     expect(call).toMatchObject({ json: { values: { name: 'Box' } } });
     // The new record opens read, not as a form: nothing is typed in until "Sửa" is pressed.
-    const drawer = await screen.findByRole('dialog', { name: copy.uom.title }, LOAD);
+    const drawer = await screen.findByRole(
+      'dialog',
+      { name: copy.uom.title },
+      LOAD,
+    );
     await within(drawer).findByRole('heading', { name: 'Box' }, LOAD);
     expect(within(drawer).queryByLabelText(/^Name/u)).toBeNull();
   });
@@ -424,7 +432,9 @@ describe("a catalog record's drawer", () => {
     // The save bar says what was edited, once.
     expect(within(drawer).getByText(/changed, not saved/u)).toBeInTheDocument();
     await user.click(
-      within(drawer).getByRole('button', { name: new RegExp(`^${enUS.recordPage.save}`, 'u') }),
+      within(drawer).getByRole('button', {
+        name: new RegExp(`^${enUS.recordPage.save}`, 'u'),
+      }),
     );
     await waitFor(() =>
       expect(sent('PATCH', 'documents/uom/records/u1')).toHaveLength(1),
@@ -444,7 +454,9 @@ describe("a catalog record's drawer", () => {
     const name = await within(drawer).findByLabelText(/^Name/u, {}, LOAD);
     await user.type(name, 'x');
     await user.keyboard('{Escape}');
-    expect(await screen.findByText(/Discard 1 unsaved change/u)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Discard 1 unsaved change/u),
+    ).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: /^Stay/u }));
     expect(location()).toBe('/stock/uoms/u1');
     expect(name).toHaveValue('Piecex');
@@ -464,7 +476,9 @@ describe("a catalog record's drawer", () => {
     const name = await within(drawer).findByLabelText(/^Name/u, {}, LOAD);
     await user.clear(name);
     await user.click(
-      within(drawer).getByRole('button', { name: new RegExp(`^${enUS.recordPage.save}`, 'u') }),
+      within(drawer).getByRole('button', {
+        name: new RegExp(`^${enUS.recordPage.save}`, 'u'),
+      }),
     );
     await waitFor(() => expect(name).toHaveAttribute('aria-invalid', 'true'));
     // Blank still: the error stays.
@@ -506,27 +520,45 @@ describe("a catalog record's drawer", () => {
       capped: false,
       usages: [
         { type: 'item', title: 'catalogs.types.item', field: 'uom', count: 2 },
-        { type: 'uom', title: 'catalogs.types.uom', field: 'baseUnit', count: 1 },
+        {
+          type: 'uom',
+          title: 'catalogs.types.uom',
+          field: 'baseUnit',
+          count: 1,
+        },
       ],
     };
     const { user } = await openDelete();
     const dialog = await screen.findByRole('dialog', { name: /Piece/u }, LOAD);
     expect(
-      await within(dialog).findByText(/It cannot be deleted because it is used in/u),
+      await within(dialog).findByText(
+        /It cannot be deleted because it is used in/u,
+      ),
     ).toBeInTheDocument();
     // Where it is used is a link to that list already filtered to this record (R4-4), as ERPNext lists the documents.
     const place = within(dialog).getByRole('link', { name: /1 .*unit/iu });
-    const filter = new URL(place.getAttribute('href') ?? '', 'http://x').searchParams.get('filter');
+    const filter = new URL(
+      place.getAttribute('href') ?? '',
+      'http://x',
+    ).searchParams.get('filter');
     expect(JSON.parse(filter ?? '[]')).toEqual([
       { field: 'baseUnit', op: 'in', value: ['u1'] },
     ]);
     // A place whose list this viewer cannot open is words, not a dead link.
-    expect(within(dialog).getByText(/2 item/u).closest('a')).toBeNull();
     expect(
-      within(dialog).queryByRole('button', { name: enUS.catalogForm.delete.remove }),
+      within(dialog)
+        .getByText(/2 item/u)
+        .closest('a'),
+    ).toBeNull();
+    expect(
+      within(dialog).queryByRole('button', {
+        name: enUS.catalogForm.delete.remove,
+      }),
     ).toBeNull();
     await user.click(
-      within(dialog).getByRole('button', { name: new RegExp(`^${copy.common.deactivate}`, 'u') }),
+      within(dialog).getByRole('button', {
+        name: new RegExp(`^${copy.common.deactivate}`, 'u'),
+      }),
     );
     await waitFor(() =>
       expect(sent('PUT', 'documents/uom/records/u1/active')).toHaveLength(1),
@@ -591,12 +623,16 @@ describe("a catalog record's drawer", () => {
       }),
     );
     expect(
-      await within(dialog).findByText(/It cannot be deleted because it is used in/u),
+      await within(dialog).findByText(
+        /It cannot be deleted because it is used in/u,
+      ),
     ).toBeInTheDocument();
     expect(within(dialog).getByText(/2 item/u)).toBeInTheDocument();
     expect(location()).toBe('/stock/uoms/u1');
     expect(
-      within(dialog).queryByRole('button', { name: enUS.catalogForm.delete.remove }),
+      within(dialog).queryByRole('button', {
+        name: enUS.catalogForm.delete.remove,
+      }),
     ).toBeNull();
   });
 
@@ -629,7 +665,10 @@ describe("a catalog record's drawer", () => {
     );
     // The toast stands outside the open drawer, which makes it inert to the accessibility tree.
     await user.click(
-      await screen.findByRole('button', { name: copy.common.undo, hidden: true }),
+      await screen.findByRole('button', {
+        name: copy.common.undo,
+        hidden: true,
+      }),
     );
     await waitFor(() =>
       expect(sent('PUT', 'documents/uom/records/u1/active')).toHaveLength(2),
@@ -637,5 +676,94 @@ describe("a catalog record's drawer", () => {
     expect(sent('PUT', 'documents/uom/records/u1/active')[1]).toMatchObject({
       json: { active: true },
     });
+  });
+});
+
+// Owner rule 12-13 (no edit-mode gate): a catalog whose part sets `liveEdit` (item, warehouse) opens with its fields live for
+// someone who may edit, with no "Sửa" button and no save bar until the first change; everyone else keeps reading. The unit of
+// measure stands in for the item here, its part switched on for the test.
+describe('a live-edit catalog record', () => {
+  beforeEach(() => {
+    CATALOG_PARTS.uom = { liveEdit: true };
+  });
+  afterEach(() => {
+    delete CATALOG_PARTS.uom;
+  });
+  const open = async () => {
+    const view = await renderAt('/stock/uoms/u1');
+    const drawer = await screen.findByRole(
+      'dialog',
+      { name: copy.uom.title },
+      LOAD,
+    );
+    await within(drawer).findByRole('heading', { name: 'Piece' }, LOAD);
+    return { ...view, drawer };
+  };
+
+  it('shows the boxes at once with no "Sửa" and no save bar, then the bar after the first change, and saves it', async () => {
+    const { user, drawer } = await open();
+    const name = await within(drawer).findByLabelText(/^Name/u, {}, LOAD);
+    expect(name).toHaveValue('Piece');
+    expect(drawer.querySelector('[data-slot="catalog-edit"]')).toBeNull();
+    expect(within(drawer).queryByRole('button', { name: /^Edit/u })).toBeNull();
+    expect(within(drawer).queryByText(/changed, not saved/u)).toBeNull();
+    await user.type(name, ' set');
+    expect(within(drawer).getByText(/changed, not saved/u)).toBeInTheDocument();
+    await user.click(
+      within(drawer).getByRole('button', {
+        name: new RegExp(`^${enUS.recordPage.save}`, 'u'),
+      }),
+    );
+    await waitFor(() =>
+      expect(sent('PATCH', 'documents/uom/records/u1')).toHaveLength(1),
+    );
+    expect(sent('PATCH', 'documents/uom/records/u1')[0]).toMatchObject({
+      json: { values: { name: 'Piece set' } },
+    });
+  });
+
+  it('asks before dropping a change with Esc, and closes with Esc when nothing was typed', async () => {
+    const { user, drawer } = await open();
+    const name = await within(drawer).findByLabelText(/^Name/u, {}, LOAD);
+    await user.type(name, 'x');
+    await user.keyboard('{Escape}');
+    expect(
+      await screen.findByText(/Discard 1 unsaved change/u),
+    ).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: /^Stay/u }));
+    expect(name).toHaveValue('Piecex');
+    await user.keyboard('{Escape}');
+    await user.click(
+      await screen.findByRole('button', { name: 'Discard changes' }),
+    );
+    await waitFor(() =>
+      expect(within(drawer).getByLabelText(/^Name/u)).toHaveValue('Piece'),
+    );
+    expect(location()).toBe('/stock/uoms/u1');
+  });
+
+  it('keeps reading for someone who may not edit: no box, no "Sửa"', async () => {
+    bundle.permissions.update = false;
+    try {
+      const { drawer } = await open();
+      expect(within(drawer).queryByRole('textbox')).toBeNull();
+      expect(
+        within(drawer).queryByRole('button', { name: /^Edit/u }),
+      ).toBeNull();
+    } finally {
+      bundle.permissions.update = true;
+    }
+  });
+
+  it('leaves a catalog without the option as it was: read first, "Sửa" opens the form', async () => {
+    delete CATALOG_PARTS.uom;
+    const { user, drawer } = await open();
+    expect(within(drawer).queryByLabelText(/^Name/u)).toBeNull();
+    await user.click(
+      within(drawer).getAllByRole('button', { name: /^Edit/u })[0]!,
+    );
+    expect(
+      await within(drawer).findByLabelText(/^Name/u, {}, LOAD),
+    ).toHaveValue('Piece');
   });
 });

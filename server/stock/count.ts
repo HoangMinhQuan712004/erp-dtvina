@@ -15,6 +15,7 @@ import {
 import { stockError } from './errors.js';
 import type { StockGlComposer } from './gl.js';
 import {
+  LEDGER_TABLE,
   instantOf,
   lastLive,
   lockPairs,
@@ -262,12 +263,26 @@ export async function reconciliationVoucher(
     const curQty = before?.qtyAfterTransaction ?? 0;
     const curRate = before?.valuationRate ?? 0;
     if (purpose === 'openingStock') {
-      if (await lastLive(knex, item, warehouse))
+      if (await lastLive(knex, item, warehouse)) {
+        // What the screen says at the line: the item, the warehouse and the day of the first movement ("đã có phát sinh từ …").
+        const first = await knex(LEDGER_TABLE)
+          .where({ item_code: item, warehouse, is_cancelled: false })
+          .orderBy('posting_datetime', 'asc')
+          .first('posting_date');
+        const named = await knex('warehouses').where({ id: warehouse }).first('name');
         throw stockError(
           'ACCOUNTING_STOCK_COUNT_OPENING_USED',
           'This item already moved in this warehouse: an opening stock goes only on a pair with no movement.',
           at('itemCode'),
+          {
+            itemCode: item,
+            itemName: info.get(item)?.name ?? item,
+            warehouse,
+            warehouseName: text(named?.name) ?? warehouse,
+            since: text(first?.posting_date),
+          },
         );
+      }
       if (!(qty !== null && qty > 0)) continue;
       const openingRate = rate ?? 0;
       if (!(openingRate > 0) && !flag(row.allowZeroValuationRate))

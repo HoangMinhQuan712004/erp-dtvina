@@ -1,0 +1,167 @@
+import { useTranslation } from '@nocobase/i18n/client';
+import type { ColumnDef } from '@tanstack/react-table';
+import { CircleAlert } from 'lucide-react';
+import { useMemo, type ReactElement } from 'react';
+import { cn } from 'cn';
+
+import { DataTable } from '#components/data-table';
+import { Alert, AlertDescription, AlertTitle } from '#components/ui/alert';
+import { Skeleton } from '#components/ui/skeleton';
+
+import { useStockLedgerRows, type LedgerRow } from './ledger-rows.js';
+import { formatAmount } from '../catalogs/form-model.js';
+
+
+/**
+ * The "Sổ kho" tab of a stock voucher (docs/design/kho-ui.md, mục 1, bước 8): what a draft would write to the ledger, worked out by the real
+ * posting and rolled back (a yellow note says nothing has been written), or the rows an approved voucher wrote (a cancelled one with its
+ * reversals dimmed). One read per tab; the server works every figure out.
+ */
+export function StockLedgerTab({
+  kind,
+  recordId,
+  status,
+  version,
+  dirty = false,
+}: {
+  readonly kind: 'entries' | 'reconciliations';
+  readonly recordId: string;
+  readonly status: string;
+  readonly version: number;
+  /** The form holds changes not saved yet: the preview is of the saved draft. */
+  readonly dirty?: boolean;
+}): ReactElement {
+  const { t, i18n } = useTranslation();
+  const draft = status === 'draft';
+  const { rows, ready, error, refused } = useStockLedgerRows(kind, recordId, status, version);
+  const columns = useMemo<ColumnDef<LedgerRow>[]>(() => {
+    const money = (value: number): string =>
+      formatAmount(String(Math.round(value * 100) / 100), i18n.language);
+    const head = (key: string): string => t(`stockScreens.ledger.${key}`);
+    const dim = (row: LedgerRow): string | false =>
+      Boolean(row.isCancelled) && 'text-muted-foreground';
+    const figure = (
+      id: string,
+      value: (row: LedgerRow) => number,
+      options: { readonly sign?: boolean; readonly fit?: number } = {},
+    ): ColumnDef<LedgerRow> => ({
+      id,
+      accessorFn: value,
+      header: head(id),
+      meta: {
+        label: head(id),
+        align: 'end',
+        fitWidth: options.fit ?? 120,
+        minWidth: 100,
+      },
+      cell: ({ row }) => {
+        const number = value(row.original);
+        return (
+          <span
+            className={cn(
+              'block text-right tabular-nums',
+              dim(row.original),
+              options.sign && number < 0 && 'text-destructive',
+            )}
+          >
+            {options.sign && number > 0 ? `+${money(number)}` : money(number)}
+          </span>
+        );
+      },
+    });
+    return [
+      {
+        id: 'item',
+        accessorFn: (row) => row.itemName,
+        header: head('item'),
+        meta: { label: head('item'), fitWidth: 260, minWidth: 240 },
+        cell: ({ row }) => (
+          <span
+            className={cn(
+              'min-w-0 break-words whitespace-normal',
+              dim(row.original),
+            )}
+          >
+            {row.original.itemName}
+          </span>
+        ),
+      },
+      {
+        id: 'warehouse',
+        accessorFn: (row) => row.warehouseName,
+        header: head('warehouse'),
+        meta: {
+          label: head('warehouse'),
+          wrap: true,
+          fitWidth: 170,
+          minWidth: 130,
+        },
+        cell: ({ row }) => (
+          <span
+            className={cn(
+              'min-w-0 break-words whitespace-normal',
+              dim(row.original),
+            )}
+          >
+            {row.original.warehouseName}
+          </span>
+        ),
+      },
+      figure('actualQty', (row) => row.actualQty, { sign: true }),
+      figure('valuationRate', (row) => row.valuationRate),
+      figure('stockValueDifference', (row) => row.stockValueDifference, {
+        sign: true,
+        fit: 140,
+      }),
+      figure('qtyAfterTransaction', (row) => row.qtyAfterTransaction),
+    ];
+  }, [t, i18n.language]);
+
+  return (
+    <div className='flex min-w-0 flex-col gap-3' data-slot='stock-ledger-tab'>
+      {draft ? (
+        <Alert
+          data-slot='stock-ledger-preview'
+          className='border-(--status-warning)/30 bg-(--status-warning-background)'
+        >
+          <CircleAlert />
+          <AlertTitle>{t('stockScreens.ledger.previewTitle')}</AlertTitle>
+          <AlertDescription>
+            {t('stockScreens.ledger.previewText')}
+            {dirty ? ` ${t('stockScreens.ledger.previewDirty')}` : ''}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {refused ? (
+        <Alert variant='destructive'>
+          <CircleAlert />
+          <AlertTitle>{t('stockScreens.ledger.refusedTitle')}</AlertTitle>
+          <AlertDescription>
+            {t(`docs.errors.${refused}`, { defaultValue: t('stockScreens.ledger.failed') })}
+          </AlertDescription>
+        </Alert>
+      ) : error ? (
+        <Alert variant='destructive'>
+          <CircleAlert />
+          <AlertTitle>{t('stockScreens.ledger.failed')}</AlertTitle>
+        </Alert>
+      ) : !ready ? (
+        <Skeleton className='h-32 w-full' />
+      ) : rows.length ? (
+        <DataTable
+          tableId='stock.voucher.ledger'
+          columns={columns}
+          data={rows}
+          pagination={false}
+          getRowId={(row, index) => `${row.id}-${index}`}
+          getColumnLabel={(column) => column.columnDef.meta?.label ?? column.id}
+          actionsColumnId={null}
+        />
+      ) : (
+        <p className='text-sm text-muted-foreground'>
+          {t('stockScreens.ledger.empty')}
+        </p>
+      )}
+    </div>
+  );
+}

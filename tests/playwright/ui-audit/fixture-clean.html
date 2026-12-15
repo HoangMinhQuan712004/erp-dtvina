@@ -113,14 +113,23 @@
   <body>
     <div role="dialog">
       <div data-slot="record-page">
-        <div data-slot="record-header">
-          <span
-            data-slot="record-code"
-            style="font-size: 20px; font-weight: 700"
-            >HDM-2026-00003</span
+        <div
+          data-slot="record-header"
+          style="flex-direction: column; align-items: flex-start"
+        >
+          <p style="font-size: 12px; margin: 0">
+            Hoá đơn mua
+            <span data-slot="record-code">HDM-2026-00003</span>
+          </p>
+          <div
+            style="display: flex; gap: 8px; align-items: center; width: 100%"
           >
-          <span data-slot="badge" data-dot>Quá hạn</span>
-          <button data-slot="record-save">Ghi nhận thanh toán</button>
+            <h1 style="font-size: 20px; font-weight: 700; margin: 0">
+              Công ty ABC
+            </h1>
+            <span data-slot="badge" data-dot>Quá hạn</span>
+            <button data-slot="record-save">Ghi nhận thanh toán</button>
+          </div>
         </div>
         <div
           data-slot="record-facts"
@@ -129,10 +138,22 @@
           <span>Khách hàng: Công ty A</span>
           <span>Hạn thanh toán: 12/12/2026</span>
         </div>
-        <div data-slot="draft-band" style="padding: 4px 16px; display: flex; gap: 12px; height: 60px">
-          <input style="height: 44px; border: 1px solid var(--input)" aria-label="a" />
-          <input style="height: 44px; border: 1px solid var(--input)" aria-label="b" />
-          <textarea style="height: 44px; border: 1px solid var(--input)" aria-label="d"></textarea>
+        <div
+          data-slot="draft-band"
+          style="padding: 4px 16px; display: flex; gap: 12px; height: 60px"
+        >
+          <input
+            style="height: 44px; border: 1px solid var(--input)"
+            aria-label="a"
+          />
+          <input
+            style="height: 44px; border: 1px solid var(--input)"
+            aria-label="b"
+          />
+          <textarea
+            style="height: 44px; border: 1px solid var(--input)"
+            aria-label="d"
+          ></textarea>
         </div>
         <div class="strip-holder">
           <div style="overflow-x: auto; border-bottom: 1px solid var(--border)">
@@ -197,7 +218,15 @@
               ></span>
               <span role="separator" aria-orientation="vertical"></span>
             </div>
-            <div data-doc-row="tall" style="display: flex; align-items: flex-start; gap: 8px; margin-top: 12px">
+            <div
+              data-doc-row="tall"
+              style="
+                display: flex;
+                align-items: flex-start;
+                gap: 8px;
+                margin-top: 12px;
+              "
+            >
               <div data-doc-role="name" data-doc-cell>
                 <input style="height: 70px; width: 160px" />
               </div>

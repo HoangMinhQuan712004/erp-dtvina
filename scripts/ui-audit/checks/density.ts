@@ -28,6 +28,8 @@ export function controlHeights(h: H, ctx: CheckContext): Finding[] {
       const box = el.getBoundingClientRect();
       if (box.height < 12 && box.width < 32) continue;
     }
+    // An error link of the strip says a whole sentence and wraps: a text link, not a control of the scale.
+    if (el.closest('[data-slot=doc-error-strip]')) continue;
     // A row's own picker (the line table's name column) may grow with its name (rule 23).
     if (el.closest('[data-doc-role="name"], [data-doc-name]')) continue;
     const r = el.getBoundingClientRect();

@@ -33,7 +33,7 @@ export function DocErrorStrip({
       role='alert'
       data-slot='doc-error-strip'
       className={cn(
-        'mb-4 rounded-xl border border-destructive bg-destructive/6 px-4 py-3 text-sm',
+        'mb-4 min-w-0 overflow-hidden rounded-xl border border-destructive bg-destructive/6 px-4 py-3 text-sm',
         className,
       )}
     >
@@ -41,12 +41,12 @@ export function DocErrorStrip({
         <CircleAlert aria-hidden className='size-4 shrink-0' />
         {t('doc.errors.title', { count: errors.length })}
       </p>
-      <ul className='mt-2 flex flex-wrap gap-x-4 gap-y-1'>
+      <ul className='mt-2 flex min-w-0 flex-wrap gap-x-4 gap-y-1'>
         {errors.map((error) => (
-          <li key={error.field}>
+          <li key={error.field} className='max-w-full min-w-0'>
             <button
               type='button'
-              className='min-h-6 rounded-sm text-left text-destructive underline underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
+              className='block min-h-6 max-w-full rounded-sm break-words text-left text-destructive underline underline-offset-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
               onClick={() => focusDocField(error.field, error.reveal)}
             >
               {error.label}

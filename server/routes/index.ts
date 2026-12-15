@@ -30,6 +30,7 @@ import { accountingReportsAssetsRoutes } from './accounting-reports-assets.js';
 import { accountingAutoReconcileRoutes } from './accounting-auto-reconcile.js';
 import { accountingBankRoutes } from './accounting-bank.js';
 import { accountingRepostRoutes } from './accounting-repost.js';
+import { stockPanelRoutes } from './stock-panels.js';
 import { stockValuationRoutes } from './stock-valuation.js';
 import { stockVoucherRoutes } from './stock-vouchers.js';
 import { accountingLetterRoutes } from './accounting-letters.js';
@@ -136,6 +137,7 @@ const routes: readonly AppRouteContribution<Application>[] = [
   accountingReportsB16Routes,
   accountingReportsAssetsRoutes,
   accountingRepostRoutes,
+  stockPanelRoutes,
   stockValuationRoutes,
   stockVoucherRoutes,
   accountingRequestRoutes,

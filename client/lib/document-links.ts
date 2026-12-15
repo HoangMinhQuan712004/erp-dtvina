@@ -40,6 +40,21 @@ export const DOCUMENT_TYPE_ROUTES: readonly DocumentTypeRoutes[] = [
       record: names.map((name) => `${name}Record`),
     };
   }),
+  // The vouchers of the Kho module (docs/design/kho-ui.md, mục 1 và 2).
+  {
+    type: 'stockEntry',
+    title: 'stockScreens.entry.new',
+    list: 'stockEntries',
+    create: 'stockEntriesNew',
+    record: 'stockEntriesRecord',
+  },
+  {
+    type: 'stockReconciliation',
+    title: 'stockScreens.count.new',
+    list: 'stockCounts',
+    create: 'stockCountsNew',
+    record: 'stockCountsRecord',
+  },
   // The accounting documents (docs/design/accounting-ui.md 4): a type adds its entry here.
   {
     type: 'journalEntry',

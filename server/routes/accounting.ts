@@ -107,6 +107,12 @@ const CompanyInput = z
     depreciationCostCenter: account,
     seriesForDepreciationEntry: text(64),
     defaultFinanceBook: account,
+    // K2u-b: the stock accounts and warehouses of the company (Thiết lập kho); the inventory method is not here, it changes by command.
+    defaultInventoryAccount: account,
+    stockAdjustmentAccount: account,
+    enableItemWiseInventoryAccount: z.boolean(),
+    defaultInTransitWarehouse: account,
+    defaultWarehouse: account,
     autoExchangeRateRevaluation: z.boolean(),
     autoErrFrequency: z.enum(['daily', 'weekly', 'monthly']).nullable(),
     submitErrJv: z.boolean(),

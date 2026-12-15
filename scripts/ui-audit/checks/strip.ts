@@ -166,21 +166,31 @@ export function narrowHead(h: H, _ctx: CheckContext): Finding[] {
   const buttons = Array.from(
     head.querySelectorAll<HTMLElement>('button, a'),
   ).filter((b) => h.visible(b));
-  // Code and status chips on one line from 480px of pane width.
-  const code = head.querySelector<HTMLElement>('[data-slot=record-code]');
+  // The main title and its status chips stand on one line from 480px of pane width. The title is measured, not the code: the code
+  // is the small line above it ("Phiếu kho" over the voucher number, "Mặt hàng K2U-F1" over the item's name), so a chip beside the
+  // title is on the title's line by design (coordinator 2026-12-16: the code line is not the line rule 36 means).
+  const title = head.querySelector<HTMLElement>('h1');
   const chip = head.querySelector<HTMLElement>(
     '[data-slot=badge], [data-slot=status-badge], [data-slot=record-status]',
   );
-  if (code && chip && hr.width >= 480 && h.visible(code) && h.visible(chip)) {
-    const dy = Math.abs(
-      code.getBoundingClientRect().top - chip.getBoundingClientRect().top,
-    );
+  if (title && chip && hr.width >= 480 && h.visible(title) && h.visible(chip)) {
+    // Centres, not tops: under a finger the chip is a 44px target beside a 28px title, and the row centres them.
+    // A title on several lines keeps the chip after its last line: the chip is measured against that line.
+    const last = (): DOMRect => {
+      const lines = title.getClientRects();
+      return lines.length ? lines[lines.length - 1] : title.getBoundingClientRect();
+    };
+    const mid = (r: DOMRect) => r.top + r.height / 2;
+    const chipBox = chip.getBoundingClientRect();
+    const titleBox = last();
+    const top = Math.abs(titleBox.top - chipBox.top);
+    const dy = Math.min(top, Math.abs(mid(titleBox) - mid(chipBox)));
     if (dy > 4)
       out.push(
         h.make(
           '36',
           'narrowHead',
-          `Mã và chip trạng thái không nằm trên một dòng: lệch đỉnh ${Math.round(dy)}px (luật 36: từ 480px phải một dòng)`,
+          `Tiêu đề và chip trạng thái không nằm trên một dòng: lệch đỉnh ${Math.round(dy)}px (luật 36: từ 480px phải một dòng)`,
           chip,
         ),
       );

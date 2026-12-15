@@ -12,6 +12,14 @@ import {
   SALES_INVOICE_ROUTE,
 } from '../accounting/invoices/routes.js';
 import { JOURNAL_ROUTE } from '../accounting/journal/routes.js';
+import {
+  STOCK_PERIODS_ROUTE,
+  STOCK_MARGINS_ROUTE,
+} from '../stock/valuation-routes.js';
+import {
+  STOCK_COUNT_ROUTE,
+  STOCK_ENTRY_ROUTE,
+} from '../stock/voucher-routes.js';
 import { PAYMENT_ROUTE } from '../accounting/payments/routes.js';
 import { ALLOCATION_ROUTE } from '../accounting/allocation/routes.js';
 import { CLOSING_ROUTE } from '../accounting/closing/routes.js';
@@ -292,6 +300,15 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
             },
             // The reports of the module (docs/design/accounting-ui.md 8, 9): a heading of their own under the documents.
             ...ACCOUNTING_REPORT_GROUPS.map(withFinancialNotes),
+          ]
+        : []),
+      // Phiếu kho and Kiểm kê, the first entries of the Kho menu (docs/design/kho-ui.md, mục 1 và 2).
+      ...(module.key === 'stock'
+        ? [
+            STOCK_ENTRY_ROUTE,
+            STOCK_COUNT_ROUTE,
+            STOCK_PERIODS_ROUTE,
+            STOCK_MARGINS_ROUTE,
           ]
         : []),
       // The invoices of the sales and the purchasing modules (docs/design/accounting-ui.md 5, 9).

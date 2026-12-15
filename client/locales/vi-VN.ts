@@ -8,7 +8,9 @@ import homeDashboardWords from './home-daily/vi-VN.js';
 import * as accountingSettings from './accounting-settings/vi-VN.js';
 import * as accountingControls from './accounting-controls/vi-VN.js';
 import * as stockCore from './stock-core/vi-VN.js';
+import { stockUi } from './stock-ui/vi-VN.js';
 import { stockVouchers } from './stock-vouchers/vi-VN.js';
+import { stockScreens } from './stock-screens/vi-VN.js';
 import * as accountingDimension from './accounting-dimension/vi-VN.js';
 import * as accountingNotes from './accounting-notes/vi-VN.js';
 import * as accountingB12 from './accounting-b12/vi-VN.js';
@@ -218,6 +220,8 @@ const viVN: AppResource = {
   },
   // Phase 6i (build-plan.md): titles of the common columns `GET /api/documents/:type` describes.
   stockVouchers,
+  stockScreens,
+  stockUi,
   documents: {
     columns: {
       number: 'Số',
@@ -2043,6 +2047,7 @@ const viVN: AppResource = {
       ACCOUNTING_COMPANY_TAX_ID_LENGTH: 'Mã số thuế có 10 hoặc 13 chữ số, đang có {{digits}}.',
       ACCOUNTING_COMPANY_COST_CENTER_INVALID:
         'Phải chọn một trung tâm chi phí chi tiết đang dùng.',
+      ACCOUNTING_COMPANY_WAREHOUSE_INVALID: 'Phải chọn một kho đang dùng và không phải kho nhóm.',
       ACCOUNTING_SETTINGS_TAX_TEMPLATES_BOTH:
         'Không thể cùng lấy thuế từ mẫu thuế mặt hàng và mẫu thuế và phí.',
       ACCOUNTING_SETTINGS_ROLE_NOT_FOUND: 'Vai trò này không tồn tại.',

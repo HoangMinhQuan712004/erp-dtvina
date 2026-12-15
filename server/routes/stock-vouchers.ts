@@ -18,16 +18,22 @@ import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
 import { documentRegistryToken } from '../documents/registry.js';
+import { documentServiceToken } from '../documents/service.js';
+import { DocumentError } from '../documents/values.js';
 import { STOCK_ENTRY, STOCK_RECONCILIATION } from '../stock/documents.js';
 import { stockLedgerServiceToken } from '../stock/ledger.js';
 import {
   countSummary,
   entryContext,
+  entryListFigures,
   fetchForCount,
   previewVoucher,
+  previewWithNames,
   receiveDraft,
+  resolveOpeningRows,
+  voucherLedger,
 } from '../stock/voucher-figures.js';
-import { translate } from './documents.js';
+import { callerOf, translate } from './documents.js';
 
 /**
  * `/api/stock/entries` and `/api/stock/reconciliations`: the figures the screens of the stock entry and the count read, one call per
@@ -61,6 +67,24 @@ const ContextBody = z
       )
       .max(500),
     excludeId: Id.nullable().optional(),
+  })
+  .strict();
+const ListFiguresQuery = z
+  .object({
+    ids: z
+      .string()
+      .min(1)
+      .max(4000)
+      .transform((value) => value.split(',').filter(Boolean))
+      .pipe(z.array(Id).min(1).max(100)),
+  })
+  .strict();
+const ResolveBody = z
+  .object({
+    rows: z
+      .array(z.object({ item: z.string().min(1).max(200), warehouse: z.string().max(200).nullable().optional() }).strict())
+      .min(1)
+      .max(500),
   })
   .strict();
 const FetchBody = z
@@ -124,6 +148,35 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
   );
 
   router.get(
+    '/stock/entries/listFigures',
+    describeRoute({
+      tags,
+      summary: 'The warehouses and the shortage of the entries of a list page',
+      description:
+        'For the entries named in `ids` (the page on screen, at most 100): the warehouses their lines touch and, for a draft, the number of lines whose source warehouse holds less than they take. One query however many entries.',
+      operationId: 'stockEntryListFigures',
+      responses: { '200': dataResponse(Any), ...errors },
+    }),
+    apiValidator('query', ListFiguresQuery),
+    async (context) => {
+      await may(context, STOCK_ENTRY, ['view']);
+      const { ids } = context.req.valid('query');
+      // Only the entries the caller's view scope reaches (the same scope as the list route): one id-only read, then the figures.
+      const visible = await translate(async () =>
+        (
+          await app.container
+            .resolve(documentServiceToken)
+            .list(callerOf(context), STOCK_ENTRY, { ids, limit: 100 }, { idsOnly: true })
+        ).items.map((item) => item.id),
+      );
+      const reachable = ids.filter((id) => visible.includes(id));
+      return context.json({
+        data: reachable.length ? await translate(() => entryListFigures(database(), reachable)) : {},
+      });
+    },
+  );
+
+  router.get(
     '/stock/entries/:id/receive-draft',
     describeRoute({
       tags,
@@ -156,9 +209,28 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
       const actorId = authzOf(context).identity.principal.id;
       const stock = app.container.resolve(stockLedgerServiceToken);
       return context.json({
-        data: await translate(() =>
-          previewVoucher(database(), stock, { type: STOCK_ENTRY, id, actorId }),
-        ),
+        data: await translate(async () => {
+          try {
+            return await previewWithNames(
+              database(),
+              await previewVoucher(database(), stock, { type: STOCK_ENTRY, id, actorId }),
+            );
+          } catch (caught) {
+            // A draft the posting would refuse (stock short, a frozen day) is an answer, not a failure of the call: the tab says why.
+            if (caught instanceof DocumentError)
+              return {
+                rows: [],
+                entries: [],
+                refused: {
+                  reason: caught.reason,
+                  message: caught.message,
+                  ...(caught.field ? { field: caught.field } : {}),
+                  ...(caught.metadata ? { metadata: caught.metadata } : {}),
+                },
+              };
+            throw caught;
+          }
+        }),
       });
     },
   );
@@ -178,6 +250,24 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
       await may(context, STOCK_RECONCILIATION, ['create', 'update']);
       const body = context.req.valid('json');
       return context.json({ data: await translate(() => fetchForCount(database(), body)) });
+    },
+  );
+
+  router.post(
+    '/stock/reconciliations/resolve',
+    describeRoute({
+      tags,
+      summary: 'Place rows pasted from a sheet into an opening stock',
+      description:
+        'For each row: the item (by code or by name) and the warehouse (by id or by name) it names, and the day of the first movement of that pair (`since`, when it has moved and an opening stock cannot go on it). At most 500 rows; three queries.',
+      operationId: 'stockReconciliationResolve',
+      responses: { '200': dataResponse(Any), ...errors },
+    }),
+    apiValidator('json', ResolveBody),
+    async (context) => {
+      await may(context, STOCK_RECONCILIATION, ['create', 'update']);
+      const body = context.req.valid('json');
+      return context.json({ data: await translate(() => resolveOpeningRows(database(), body.rows)) });
     },
   );
 
@@ -213,9 +303,66 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
       const actorId = authzOf(context).identity.principal.id;
       const stock = app.container.resolve(stockLedgerServiceToken);
       return context.json({
-        data: await translate(() =>
-          previewVoucher(database(), stock, { type: STOCK_RECONCILIATION, id, actorId }),
-        ),
+        data: await translate(async () => {
+          try {
+            return await previewWithNames(
+              database(),
+              await previewVoucher(database(), stock, { type: STOCK_RECONCILIATION, id, actorId }),
+            );
+          } catch (caught) {
+            // A draft the posting would refuse (stock short, a frozen day) is an answer, not a failure of the call: the tab says why.
+            if (caught instanceof DocumentError)
+              return {
+                rows: [],
+                entries: [],
+                refused: {
+                  reason: caught.reason,
+                  message: caught.message,
+                  ...(caught.field ? { field: caught.field } : {}),
+                  ...(caught.metadata ? { metadata: caught.metadata } : {}),
+                },
+              };
+            throw caught;
+          }
+        }),
+      });
+    },
+  );
+
+  router.get(
+    '/stock/entries/:id/ledger',
+    describeRoute({
+      tags,
+      summary: 'The stock ledger rows of an entry',
+      description: 'The rows the entry wrote to the stock ledger, with the names of the items and warehouses. Empty for a draft.',
+      operationId: 'stockEntryLedger',
+      responses: { '200': dataResponse(Any), ...errors },
+    }),
+    apiValidator('param', IdParams),
+    async (context) => {
+      await may(context, STOCK_ENTRY, ['view']);
+      const { id } = context.req.valid('param');
+      return context.json({
+        data: await translate(() => voucherLedger(database(), { type: STOCK_ENTRY, id })),
+      });
+    },
+  );
+
+  router.get(
+    '/stock/reconciliations/:id/ledger',
+    describeRoute({
+      tags,
+      summary: 'The stock ledger rows of a count',
+      description: 'The rows the count wrote to the stock ledger, with the names of the items and warehouses. Empty for a draft.',
+      operationId: 'stockReconciliationLedger',
+      responses: { '200': dataResponse(Any), ...errors },
+    }),
+    apiValidator('param', IdParams),
+    async (context) => {
+      await may(context, STOCK_RECONCILIATION, ['view']);
+      const { id } = context.req.valid('param');
+      return context.json({
+        data: await translate(() => voucherLedger(database(), { type: STOCK_RECONCILIATION, id })),
       });
     },
   );

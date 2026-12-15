@@ -401,10 +401,14 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
     tone: 'teal',
     home: 'stock',
     column: [
+      page('stockEntries'),
+      page('stockCounts'),
       page('stockItems'),
       page('stockWarehouses'),
+      page('stockPeriods'),
       group('setup', [
         page('generalStockSettings'),
+        page('stockRetailMargins'),
         heading('catalogs'),
         ...pages(words('stockItemGroups stockUoms stockUomCategories')),
       ]),

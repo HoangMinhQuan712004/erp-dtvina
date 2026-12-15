@@ -22,8 +22,10 @@ export const errors = {
   ACCOUNTING_STOCK_CLOSING_DATE: '结账日期无效。',
   ACCOUNTING_STOCK_CLOSING_STATE: '库存结账单当前状态不允许此操作。',
   ACCOUNTING_STOCK_SETTING_INVALID: '此库存设置无效。',
-  ACCOUNTING_STOCK_RETAIL_PRICE_MISSING: '该物料没有售价（价目表或标准价），无法按售价法计价。',
-  ACCOUNTING_STOCK_RETAIL_MARGIN_MISSING: '当天该仓库和物料组没有设置零售毛利率。',
+  ACCOUNTING_STOCK_RETAIL_PRICE_MISSING:
+    '该物料没有售价（价目表或标准价），无法按售价法计价。',
+  ACCOUNTING_STOCK_RETAIL_MARGIN_MISSING:
+    '当天该仓库和物料组没有设置零售毛利率。',
   ACCOUNTING_STOCK_BOOK_RATE_MISSING: '该物料当天没有生效的计划价或标准成本。',
   ACCOUNTING_STOCK_RATE_INVALID: '价格或比率无效。',
   ACCOUNTING_STOCK_RATE_NOT_FOUND: '价格或比率不存在。',
@@ -31,24 +33,32 @@ export const errors = {
   ACCOUNTING_STOCK_PERIOD_STATE: '期间当前状态不允许此操作。',
   ACCOUNTING_STOCK_PERIOD_PREVIOUS_OPEN: '上一期间尚未结价。',
   ACCOUNTING_STOCK_PERIOD_RATE: '无法计算期间价格。',
-  ACCOUNTING_STOCK_PERIOD_INVENTORY_METHOD: '仅对采用永续盘存制的企业做期末结价。',
+  ACCOUNTING_STOCK_PERIOD_INVENTORY_METHOD:
+    '仅对采用永续盘存制的企业做期末结价。',
   ACCOUNTING_STOCK_METHOD_CHANGE_INVALID: '方法变更无效。',
-  ACCOUNTING_STOCK_METHOD_CHANGE_USED: '该日起已有库存单据，不能从该日变更方法。',
+  ACCOUNTING_STOCK_METHOD_CHANGE_USED:
+    '该日起已有库存单据，不能从该日变更方法。',
   ACCOUNTING_STOCK_ENTRY_TYPE: '缺少库存单类型或该类型不适用。',
-  ACCOUNTING_STOCK_ENTRY_WAREHOUSE: '行的仓库与单据用途不符：入库只有目标仓，出库只有来源仓，调拨两者都要。',
+  ACCOUNTING_STOCK_ENTRY_WAREHOUSE:
+    '行的仓库与单据用途不符：入库只有目标仓，出库只有来源仓，调拨两者都要。',
   ACCOUNTING_STOCK_ENTRY_SAME_WAREHOUSE: '调拨的来源仓与目标仓相同。',
-  ACCOUNTING_STOCK_ENTRY_TRANSIT: '两步调拨必须进入在途仓，收货单必须从在途仓出。',
+  ACCOUNTING_STOCK_ENTRY_TRANSIT:
+    '两步调拨必须进入在途仓，收货单必须从在途仓出。',
   ACCOUNTING_STOCK_ENTRY_UOM: '行的单位不是物料的基本单位；其他单位需换算表。',
   ACCOUNTING_STOCK_ENTRY_QTY: '行数量必须大于0。',
-  ACCOUNTING_STOCK_ENTRY_ACCOUNT: '对方科目不能是库存科目；期初单据须用资产负债表科目。',
+  ACCOUNTING_STOCK_ENTRY_ACCOUNT:
+    '对方科目不能是库存科目；期初单据须用资产负债表科目。',
   ACCOUNTING_STOCK_ENTRY_COSTS: '附加费用只用于入库单。',
-  ACCOUNTING_STOCK_ENTRY_RECEIPT: '收货单与在途单不符：必须已批准、经在途仓，且不得超收。',
+  ACCOUNTING_STOCK_ENTRY_RECEIPT:
+    '收货单与在途单不符：必须已批准、经在途仓，且不得超收。',
   ACCOUNTING_STOCK_ENTRY_HAS_RECEIPTS: '该单仍有有效收货单：请先取消。',
   ACCOUNTING_STOCK_ENTRY_TYPE_LOCKED: '标准类型不可删除或更改用途。',
   ACCOUNTING_STOCK_COUNT_DUPLICATE: '盘点单中同一物料同一仓库出现两次。',
   ACCOUNTING_STOCK_COUNT_NEGATIVE: '盘点数量与单价不能为负。',
-  ACCOUNTING_STOCK_COUNT_OPENING_USED: '期初库存只能录入尚无库存交易的物料与仓库。',
-  ACCOUNTING_STOCK_COUNT_ACCOUNT: '盘点需短缺与盘盈科目（期初库存需对方科目）。',
+  ACCOUNTING_STOCK_COUNT_OPENING_USED:
+    '期初库存只能录入尚无库存交易的物料与仓库。',
+  ACCOUNTING_STOCK_COUNT_ACCOUNT:
+    '盘点需短缺与盘盈科目（期初库存需对方科目）。',
   ACCOUNTING_STOCK_COUNT_NO_CHANGE: '没有与账面不同的行，无需过账。',
 };
 
@@ -71,4 +81,5 @@ export const catalogFields = {
   allowNegativeStock: '允许负库存',
   defaultInventoryAccount: '库存科目',
   warehouseType: '仓库类型',
+  defaultInTransitWarehouse: '默认在途仓库',
 };

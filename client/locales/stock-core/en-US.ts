@@ -3,53 +3,85 @@
 export const errors = {
   ACCOUNTING_STOCK_NEGATIVE: 'Stock would go below zero.',
   ACCOUNTING_STOCK_FROZEN: 'Stock transactions on this date are frozen.',
-  ACCOUNTING_STOCK_BACKDATED: 'You are not allowed to create or change stock transactions with a past date.',
-  ACCOUNTING_STOCK_CLOSED: 'Stock transactions on this date are closed by a stock closing voucher.',
+  ACCOUNTING_STOCK_BACKDATED:
+    'You are not allowed to create or change stock transactions with a past date.',
+  ACCOUNTING_STOCK_CLOSED:
+    'Stock transactions on this date are closed by a stock closing voucher.',
   ACCOUNTING_STOCK_EMPTY: 'A stock voucher has no rows.',
   ACCOUNTING_STOCK_QTY_ZERO: 'The quantity of a stock row is not zero.',
   ACCOUNTING_STOCK_NOT_STOCK_ITEM: 'The item is not kept in stock.',
   ACCOUNTING_STOCK_ITEM_EXPIRED: 'The item is past its end of life.',
-  ACCOUNTING_STOCK_WAREHOUSE_GROUP: 'A group of warehouses cannot hold stock; choose a warehouse that is not a group.',
+  ACCOUNTING_STOCK_WAREHOUSE_GROUP:
+    'A group of warehouses cannot hold stock; choose a warehouse that is not a group.',
   ACCOUNTING_STOCK_RATE_MISSING: 'The valuation rate of the item is missing.',
-  ACCOUNTING_STOCK_ACCOUNT_MISSING: 'No stock account is set for the item or the warehouse.',
+  ACCOUNTING_STOCK_ACCOUNT_MISSING:
+    'No stock account is set for the item or the warehouse.',
   ACCOUNTING_STOCK_UNKNOWN_ITEM: 'The item does not exist.',
   ACCOUNTING_STOCK_UNKNOWN_WAREHOUSE: 'The warehouse does not exist.',
-  ACCOUNTING_STOCK_METHOD_INVALID: 'This valuation method is not allowed for this item under the accounting regime.',
-  ACCOUNTING_STOCK_METHOD_UNSUPPORTED: 'This valuation method is not supported yet.',
-  ACCOUNTING_STOCK_METHOD_LOCKED: 'The valuation method of an item that has stock entries cannot be changed.',
-  ACCOUNTING_STOCK_ITEM_LOCKED: 'This field of an item that has stock entries cannot be changed.',
-  ACCOUNTING_STOCK_REPOST_PENDING: 'Stock is still being valued again; try again when it is done.',
+  ACCOUNTING_STOCK_METHOD_INVALID:
+    'This valuation method is not allowed for this item under the accounting regime.',
+  ACCOUNTING_STOCK_METHOD_UNSUPPORTED:
+    'This valuation method is not supported yet.',
+  ACCOUNTING_STOCK_METHOD_LOCKED:
+    'The valuation method of an item that has stock entries cannot be changed.',
+  ACCOUNTING_STOCK_ITEM_LOCKED:
+    'This field of an item that has stock entries cannot be changed.',
+  ACCOUNTING_STOCK_REPOST_PENDING:
+    'Stock is still being valued again; try again when it is done.',
   ACCOUNTING_STOCK_CLOSING_DATE: 'The closing date is not valid.',
-  ACCOUNTING_STOCK_CLOSING_STATE: 'The stock closing voucher is not in a state that allows this.',
+  ACCOUNTING_STOCK_CLOSING_STATE:
+    'The stock closing voucher is not in a state that allows this.',
   ACCOUNTING_STOCK_SETTING_INVALID: 'This stock setting is not valid.',
-  ACCOUNTING_STOCK_RETAIL_PRICE_MISSING: 'The item has no selling price (price list or standard price) to value an issue by the retail method.',
-  ACCOUNTING_STOCK_RETAIL_MARGIN_MISSING: 'No retail margin is set for this warehouse and item group on that day.',
-  ACCOUNTING_STOCK_BOOK_RATE_MISSING: 'The item has no book rate or standard cost in force on that day.',
+  ACCOUNTING_STOCK_RETAIL_PRICE_MISSING:
+    'The item has no selling price (price list or standard price) to value an issue by the retail method.',
+  ACCOUNTING_STOCK_RETAIL_MARGIN_MISSING:
+    'No retail margin is set for this warehouse and item group on that day.',
+  ACCOUNTING_STOCK_BOOK_RATE_MISSING:
+    'The item has no book rate or standard cost in force on that day.',
   ACCOUNTING_STOCK_RATE_INVALID: 'The rate or margin is not valid.',
   ACCOUNTING_STOCK_RATE_NOT_FOUND: 'The rate or margin does not exist.',
   ACCOUNTING_STOCK_PERIOD_INVALID: 'The period is not valid.',
-  ACCOUNTING_STOCK_PERIOD_STATE: 'The period is not in a state that allows this.',
-  ACCOUNTING_STOCK_PERIOD_PREVIOUS_OPEN: 'The previous period has not been closed.',
-  ACCOUNTING_STOCK_PERIOD_RATE: 'A price of the period could not be worked out.',
-  ACCOUNTING_STOCK_PERIOD_INVENTORY_METHOD: 'The period price is closed only for a company that keeps stock continuously (perpetual).',
+  ACCOUNTING_STOCK_PERIOD_STATE:
+    'The period is not in a state that allows this.',
+  ACCOUNTING_STOCK_PERIOD_PREVIOUS_OPEN:
+    'The previous period has not been closed.',
+  ACCOUNTING_STOCK_PERIOD_RATE:
+    'A price of the period could not be worked out.',
+  ACCOUNTING_STOCK_PERIOD_INVENTORY_METHOD:
+    'The period price is closed only for a company that keeps stock continuously (perpetual).',
   ACCOUNTING_STOCK_METHOD_CHANGE_INVALID: 'The change of method is not valid.',
-  ACCOUNTING_STOCK_METHOD_CHANGE_USED: 'There are stock vouchers from that day on, so the method cannot change from it.',
-  ACCOUNTING_STOCK_ENTRY_TYPE: 'The type of entry is missing or is not one the entry can take.',
-  ACCOUNTING_STOCK_ENTRY_WAREHOUSE: 'The warehouses of the row do not suit the purpose of the entry: a receipt has only a target, an issue only a source, a transfer both.',
-  ACCOUNTING_STOCK_ENTRY_SAME_WAREHOUSE: 'The source and the target warehouse of a transfer are the same.',
-  ACCOUNTING_STOCK_ENTRY_TRANSIT: 'A transfer in two steps goes to a warehouse of type transit, and its receipt comes out of one.',
-  ACCOUNTING_STOCK_ENTRY_UOM: 'The unit of the row is not the unit of the item; other units wait for the conversion table.',
+  ACCOUNTING_STOCK_METHOD_CHANGE_USED:
+    'There are stock vouchers from that day on, so the method cannot change from it.',
+  ACCOUNTING_STOCK_ENTRY_TYPE:
+    'The type of entry is missing or is not one the entry can take.',
+  ACCOUNTING_STOCK_ENTRY_WAREHOUSE:
+    'The warehouses of the row do not suit the purpose of the entry: a receipt has only a target, an issue only a source, a transfer both.',
+  ACCOUNTING_STOCK_ENTRY_SAME_WAREHOUSE:
+    'The source and the target warehouse of a transfer are the same.',
+  ACCOUNTING_STOCK_ENTRY_TRANSIT:
+    'A transfer in two steps goes to a warehouse of type transit, and its receipt comes out of one.',
+  ACCOUNTING_STOCK_ENTRY_UOM:
+    'The unit of the row is not the unit of the item; other units wait for the conversion table.',
   ACCOUNTING_STOCK_ENTRY_QTY: 'The quantity of the row must be more than zero.',
-  ACCOUNTING_STOCK_ENTRY_ACCOUNT: 'The account facing the stock account may not be a stock account, and an opening entry takes a balance sheet account.',
+  ACCOUNTING_STOCK_ENTRY_ACCOUNT:
+    'The account facing the stock account may not be a stock account, and an opening entry takes a balance sheet account.',
   ACCOUNTING_STOCK_ENTRY_COSTS: 'Additional costs go only on a receipt.',
-  ACCOUNTING_STOCK_ENTRY_RECEIPT: 'The receipt does not match the entry it receives: it must be approved, in transit, and not take more than is left.',
-  ACCOUNTING_STOCK_ENTRY_HAS_RECEIPTS: 'Receipts of this entry are still in force: cancel them first.',
-  ACCOUNTING_STOCK_ENTRY_TYPE_LOCKED: 'A standard type of entry cannot be deleted or have its purpose changed.',
-  ACCOUNTING_STOCK_COUNT_DUPLICATE: 'An item and a warehouse appear twice in the count.',
-  ACCOUNTING_STOCK_COUNT_NEGATIVE: 'The counted quantity and the rate are not negative.',
-  ACCOUNTING_STOCK_COUNT_OPENING_USED: 'An opening stock is only for an item and warehouse with no stock transaction yet.',
-  ACCOUNTING_STOCK_COUNT_ACCOUNT: 'The count needs an account for the shortage and one for the surplus (an opening stock, one for its offset).',
-  ACCOUNTING_STOCK_COUNT_NO_CHANGE: 'Nothing in the count differs from the book, so there is nothing to post.',
+  ACCOUNTING_STOCK_ENTRY_RECEIPT:
+    'The receipt does not match the entry it receives: it must be approved, in transit, and not take more than is left.',
+  ACCOUNTING_STOCK_ENTRY_HAS_RECEIPTS:
+    'Receipts of this entry are still in force: cancel them first.',
+  ACCOUNTING_STOCK_ENTRY_TYPE_LOCKED:
+    'A standard type of entry cannot be deleted or have its purpose changed.',
+  ACCOUNTING_STOCK_COUNT_DUPLICATE:
+    'An item and a warehouse appear twice in the count.',
+  ACCOUNTING_STOCK_COUNT_NEGATIVE:
+    'The counted quantity and the rate are not negative.',
+  ACCOUNTING_STOCK_COUNT_OPENING_USED:
+    'An opening stock is only for an item and warehouse with no stock transaction yet.',
+  ACCOUNTING_STOCK_COUNT_ACCOUNT:
+    'The count needs an account for the shortage and one for the surplus (an opening stock, one for its offset).',
+  ACCOUNTING_STOCK_COUNT_NO_CHANGE:
+    'Nothing in the count differs from the book, so there is nothing to post.',
 };
 
 export const permissions = {
@@ -71,4 +103,5 @@ export const catalogFields = {
   allowNegativeStock: 'Allow negative stock',
   defaultInventoryAccount: 'Stock account',
   warehouseType: 'Warehouse type',
+  defaultInTransitWarehouse: 'Default in-transit warehouse',
 };

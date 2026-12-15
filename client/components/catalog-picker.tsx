@@ -454,7 +454,7 @@ export function CatalogPicker({
           '[&>svg]:opacity-0 hover:[&>svg]:opacity-100 focus-visible:[&>svg]:opacity-100 pointer-coarse:[&>svg]:opacity-60',
         bare &&
           'border-transparent bg-transparent hover:border-input focus-visible:border-ring aria-invalid:border-destructive',
-        emptyText && !current && 'min-h-9',
+        emptyText && !current && 'min-h-8',
         triggerClassName,
       )}
     />
@@ -616,7 +616,7 @@ export function CatalogPicker({
       type='button'
       data-slot='picker-clear'
       // Under a finger the button is 44px square and the visible chip inside it stays 28px.
-      className='group/clear absolute top-1.25 right-7.5 z-10 flex size-5.5 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:top-0 pointer-coarse:right-6 pointer-coarse:size-11 pointer-coarse:hover:bg-transparent'
+      className='group/clear absolute top-1 right-7.5 z-10 flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none pointer-coarse:top-0 pointer-coarse:right-6 pointer-coarse:size-11 pointer-coarse:hover:bg-transparent'
       aria-label={t('catalogs.picker.clear', { noun })}
       title={t('catalogs.picker.clear', { noun })}
       onClick={() => onChange(null)}

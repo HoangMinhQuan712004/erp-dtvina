@@ -3,7 +3,10 @@
 import { randomUUID } from 'node:crypto';
 
 import { ApiError } from '@nocobase/app-server/router';
-import { isUniqueConstraintViolation, type DatabaseConnection } from '@nocobase/db';
+import {
+  isUniqueConstraintViolation,
+  type DatabaseConnection,
+} from '@nocobase/db';
 import type { Knex } from 'knex';
 
 import { companyToday } from '../accounting/company-today.js';
@@ -15,7 +18,7 @@ import { readStockContext, methodOfItem } from './context.js';
 import { stockError } from './errors.js';
 import { enqueueRepost, instantOf, LEDGER_TABLE } from './ledger.js';
 import { lockedUpTo } from './lock.js';
-import { COST_TABLE, MARGIN_TABLE } from './pricing.js';
+import { COST_TABLE, MARGIN_TABLE, PricingReader } from './pricing.js';
 import { receipted } from './receipted.js';
 
 /**
@@ -55,7 +58,9 @@ export interface RatesDeps {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
 const isDay = (value: unknown): value is string =>
-  typeof value === 'string' && DAY.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+  typeof value === 'string' &&
+  DAY.test(value) &&
+  !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
 
 const marginOf = (row: Record<string, unknown>): RetailMarginView => ({
   id: String(row.id),
@@ -108,11 +113,104 @@ export class StockRatesService {
 
   // ------------------------------------------------------------------------------------------ retail margins
 
-  async listMargins(filter: { warehouse?: string } = {}): Promise<RetailMarginView[]> {
+  /**
+   * One worked example for the margin screen, from the data in the system: the first item priced by the retail method and the first
+   * warehouse with a margin that gives it a price on `day`, read with the very rules a posting uses (`PricingReader.retail`). `undefined`
+   * when no item uses the method or none has both a margin and a price.
+   */
+  async example(day: string = companyToday(this.now())): Promise<{
+    retailItems: number;
+    example:
+      | {
+          readonly itemCode: string;
+          readonly itemName: string | null;
+          readonly warehouse: string;
+          readonly warehouseName: string | null;
+          readonly day: string;
+          readonly marginId: string;
+          readonly marginPercent: number;
+          readonly price: number;
+          readonly priceSource: 'priceList' | 'standardPrice';
+          readonly priceList: string | null;
+          readonly priceListName: string | null;
+          readonly rate: number;
+        }
+      | undefined;
+  }> {
     const knex = await this.connection.client<Knex>();
-    const query = knex(MARGIN_TABLE).orderBy('warehouse').orderBy('item_group').orderBy('effective_from', 'desc');
+    const reader = new PricingReader(knex);
+    const counted = await knex('items')
+      .where('valuation_method', 'Retail')
+      .count({ n: 'id' })
+      .first();
+    const retailItems = numberOf(counted?.n);
+    const items = await knex('items')
+      .where('valuation_method', 'Retail')
+      .orderBy('id')
+      .limit(30)
+      .select('id', 'name', 'item_group', 'standard_price');
+    const houses = (await knex(MARGIN_TABLE)
+      .distinct('warehouse')
+      .limit(30)) as { warehouse: string }[];
+    for (const item of items)
+      for (const house of houses) {
+        try {
+          const found = await reader.retail(
+            {
+              id: String(item.id),
+              standardPrice: numberOf(item.standard_price),
+              itemGroup:
+                typeof item.item_group === 'string' ? item.item_group : null,
+            },
+            house.warehouse,
+            day,
+          );
+          const margin = await knex(MARGIN_TABLE)
+            .where('id', found.marginRateId)
+            .first('price_list');
+          const listId = (margin?.price_list as string | null) ?? null;
+          const list = listId
+            ? await knex('price_lists').where('id', listId).first('name')
+            : undefined;
+          const warehouse = await knex('warehouses')
+            .where('id', house.warehouse)
+            .first('name');
+          return {
+            retailItems,
+            example: {
+              itemCode: String(item.id),
+              itemName: typeof item.name === 'string' ? item.name : null,
+              warehouse: house.warehouse,
+              warehouseName: (warehouse?.name as string | undefined) ?? null,
+              day,
+              marginId: found.marginRateId,
+              marginPercent: found.marginPercent,
+              price: found.price,
+              priceSource: found.priceSource,
+              priceList: listId,
+              priceListName: (list?.name as string | undefined) ?? null,
+              rate: found.rate,
+            },
+          };
+        } catch {
+          // This pair has no margin or no price; the next one may.
+        }
+      }
+    return { retailItems, example: undefined };
+  }
+
+  async listMargins(
+    filter: { warehouse?: string } = {},
+  ): Promise<RetailMarginView[]> {
+    const knex = await this.connection.client<Knex>();
+    const query = knex(MARGIN_TABLE)
+      .orderBy('warehouse')
+      .orderBy('item_group')
+      .orderBy('effective_from', 'desc');
     if (filter.warehouse) query.where('warehouse', filter.warehouse);
-    return ((await query.limit(1000)) as Record<string, unknown>[]).map(marginOf);
+    return ((await query.limit(1000)) as Record<string, unknown>[]).map(
+      marginOf,
+    );
   }
 
   private async checkMargin(
@@ -126,7 +224,11 @@ export class StockRatesService {
     },
   ): Promise<void> {
     if (!isDay(input.effectiveFrom))
-      throw stockError('ACCOUNTING_STOCK_RATE_INVALID', 'The day is a date.', 'effectiveFrom');
+      throw stockError(
+        'ACCOUNTING_STOCK_RATE_INVALID',
+        'The day is a date.',
+        'effectiveFrom',
+      );
     if (!(input.marginPercent >= 0 && input.marginPercent < 100))
       throw stockError(
         'ACCOUNTING_STOCK_RATE_INVALID',
@@ -134,11 +236,29 @@ export class StockRatesService {
         'marginPercent',
       );
     if (!(await knex('warehouses').where('id', input.warehouse).first('id')))
-      throw stockError('ACCOUNTING_STOCK_UNKNOWN_WAREHOUSE', `Warehouse ${input.warehouse} does not exist.`, 'warehouse');
-    if (input.itemGroup && !(await knex('item_groups').where('id', input.itemGroup).first('id')))
-      throw stockError('ACCOUNTING_STOCK_RATE_NOT_FOUND', `Item group ${input.itemGroup} does not exist.`, 'itemGroup');
-    if (input.priceList && !(await knex('price_lists').where('id', input.priceList).first('id')))
-      throw stockError('ACCOUNTING_STOCK_RATE_NOT_FOUND', `Price list ${input.priceList} does not exist.`, 'priceList');
+      throw stockError(
+        'ACCOUNTING_STOCK_UNKNOWN_WAREHOUSE',
+        `Warehouse ${input.warehouse} does not exist.`,
+        'warehouse',
+      );
+    if (
+      input.itemGroup &&
+      !(await knex('item_groups').where('id', input.itemGroup).first('id'))
+    )
+      throw stockError(
+        'ACCOUNTING_STOCK_RATE_NOT_FOUND',
+        `Item group ${input.itemGroup} does not exist.`,
+        'itemGroup',
+      );
+    if (
+      input.priceList &&
+      !(await knex('price_lists').where('id', input.priceList).first('id'))
+    )
+      throw stockError(
+        'ACCOUNTING_STOCK_RATE_NOT_FOUND',
+        `Price list ${input.priceList} does not exist.`,
+        'priceList',
+      );
   }
 
   /**
@@ -152,9 +272,11 @@ export class StockRatesService {
     itemGroup: string,
     from: string,
   ): Promise<void> {
-    const house = await knex('warehouses').where('id', warehouse).first('lft', 'rgt');
+    const house = await knex('warehouses')
+      .where('id', warehouse)
+      .first('lft', 'rgt');
     if (!house) return;
-    const pairs = (await knex(LEDGER_TABLE)
+    const pairs = await knex(LEDGER_TABLE)
       .join('warehouses', 'warehouses.id', `${LEDGER_TABLE}.warehouse`)
       .join('items', 'items.id', `${LEDGER_TABLE}.item_code`)
       .where(`${LEDGER_TABLE}.is_cancelled`, false)
@@ -165,10 +287,17 @@ export class StockRatesService {
       .modify((q) => {
         if (itemGroup) q.where('items.item_group', itemGroup);
       })
-      .distinct(`${LEDGER_TABLE}.item_code as item_code`, `${LEDGER_TABLE}.warehouse as warehouse`));
+      .distinct(
+        `${LEDGER_TABLE}.item_code as item_code`,
+        `${LEDGER_TABLE}.warehouse as warehouse`,
+      );
     for (const pair of pairs) {
       await knex(LEDGER_TABLE)
-        .where({ item_code: pair.item_code, warehouse: pair.warehouse, is_cancelled: false })
+        .where({
+          item_code: pair.item_code,
+          warehouse: pair.warehouse,
+          is_cancelled: false,
+        })
         .whereNotNull('retail_price')
         .where('posting_date', '>=', from)
         .update({ retail_price: null, outgoing_rate: 0 });
@@ -193,54 +322,71 @@ export class StockRatesService {
     actorId: string | null,
     receipt?: OperationReceipt,
   ): Promise<RetailMarginView> {
-    return receipted(this.connection, receipt, 'stock.retailMarginCreate', input, async (tx) => {
-      const knex = await tx.client<Knex>();
-      const row = {
-        warehouse: input.warehouse,
-        itemGroup: input.itemGroup ?? '',
-        marginPercent: input.marginPercent,
-        priceList: input.priceList ?? null,
-        effectiveFrom: input.effectiveFrom,
-      };
-      await this.checkMargin(knex, row);
-      await this.shut(knex, row.effectiveFrom, 'effectiveFrom');
-      const id = randomUUID();
-      const now = this.now();
-      try {
-        await knex(MARGIN_TABLE).insert({
-          id,
-          warehouse: row.warehouse,
-          item_group: row.itemGroup,
-          margin_percent: row.marginPercent,
-          price_list: row.priceList,
-          effective_from: row.effectiveFrom,
-          note: input.note ?? null,
-          created_by_id: actorId,
-          updated_by_id: actorId,
-          created_at: now,
-          updated_at: now,
-        });
-      } catch (error) {
-        if (isUniqueConstraintViolation(error)) throw exists(row.warehouse);
-        throw error;
-      }
-      await this.retailChanged(tx, knex, row.warehouse, row.itemGroup, row.effectiveFrom);
-      await this.deps.audit()?.record(tx, {
-        category: 'admin',
-        action: 'accounting.stockMarginCreate',
-        objectType: 'accounting.retailMargin',
-        objectId: id,
-        objectLabel: `${row.warehouse} ${row.itemGroup || '*'} ${row.effectiveFrom}`,
-        changes: {
-          fields: {
-            marginPercent: { from: null, to: row.marginPercent },
-            priceList: { from: null, to: row.priceList },
-            effectiveFrom: { from: null, to: row.effectiveFrom },
+    return receipted(
+      this.connection,
+      receipt,
+      'stock.retailMarginCreate',
+      input,
+      async (tx) => {
+        const knex = await tx.client<Knex>();
+        const row = {
+          warehouse: input.warehouse,
+          itemGroup: input.itemGroup ?? '',
+          marginPercent: input.marginPercent,
+          priceList: input.priceList ?? null,
+          effectiveFrom: input.effectiveFrom,
+        };
+        await this.checkMargin(knex, row);
+        await this.shut(knex, row.effectiveFrom, 'effectiveFrom');
+        const id = randomUUID();
+        const now = this.now();
+        try {
+          await knex(MARGIN_TABLE).insert({
+            id,
+            warehouse: row.warehouse,
+            item_group: row.itemGroup,
+            margin_percent: row.marginPercent,
+            price_list: row.priceList,
+            effective_from: row.effectiveFrom,
+            note: input.note ?? null,
+            created_by_id: actorId,
+            updated_by_id: actorId,
+            created_at: now,
+            updated_at: now,
+          });
+        } catch (error) {
+          if (isUniqueConstraintViolation(error)) throw exists(row.warehouse);
+          throw error;
+        }
+        await this.retailChanged(
+          tx,
+          knex,
+          row.warehouse,
+          row.itemGroup,
+          row.effectiveFrom,
+        );
+        await this.deps.audit()?.record(tx, {
+          category: 'admin',
+          action: 'accounting.stockMarginCreate',
+          objectType: 'accounting.retailMargin',
+          objectId: id,
+          objectLabel: `${row.warehouse} ${row.itemGroup || '*'} ${row.effectiveFrom}`,
+          changes: {
+            fields: {
+              marginPercent: { from: null, to: row.marginPercent },
+              priceList: { from: null, to: row.priceList },
+              effectiveFrom: { from: null, to: row.effectiveFrom },
+            },
           },
-        },
-      });
-      return marginOf((await knex(MARGIN_TABLE).where({ id }).first()) as Record<string, unknown>);
-    });
+        });
+        return marginOf(
+          (await knex(MARGIN_TABLE).where({ id }).first()) as Record<
+            string,
+            unknown
+          >,
+        );
+      },
+    );
   }
 
   async updateMargin(
@@ -253,88 +399,143 @@ export class StockRatesService {
     actorId: string | null,
     receipt?: OperationReceipt,
   ): Promise<RetailMarginView> {
-    return receipted(this.connection, receipt, `stock.retailMarginUpdate:${id}`, changes, async (tx) => {
-      const knex = await tx.client<Knex>();
-      const before = (await knex(MARGIN_TABLE).where({ id }).first()) as Record<string, unknown> | undefined;
-      if (!before) throw stockError('ACCOUNTING_STOCK_RATE_NOT_FOUND', 'The margin does not exist.', 'id');
-      const old = marginOf(before);
-      const next = {
-        warehouse: old.warehouse,
-        itemGroup: old.itemGroup,
-        marginPercent: changes.marginPercent ?? old.marginPercent,
-        priceList: changes.priceList === undefined ? old.priceList : changes.priceList,
-        effectiveFrom: old.effectiveFrom,
-      };
-      await this.checkMargin(knex, next);
-      await this.shut(knex, old.effectiveFrom, 'effectiveFrom');
-      await knex(MARGIN_TABLE)
-        .where({ id })
-        .update({
-          margin_percent: next.marginPercent,
-          price_list: next.priceList,
-          note: changes.note === undefined ? old.note : changes.note,
-          updated_by_id: actorId,
-          updated_at: this.now(),
-        });
-      await this.retailChanged(tx, knex, old.warehouse, old.itemGroup, old.effectiveFrom);
-      await this.deps.audit()?.record(tx, {
-        category: 'admin',
-        action: 'accounting.stockMarginUpdate',
-        objectType: 'accounting.retailMargin',
-        objectId: id,
-        objectLabel: `${old.warehouse} ${old.itemGroup || '*'} ${old.effectiveFrom}`,
-        changes: {
-          fields: {
-            marginPercent: { from: old.marginPercent, to: next.marginPercent },
-            priceList: { from: old.priceList, to: next.priceList },
+    return receipted(
+      this.connection,
+      receipt,
+      `stock.retailMarginUpdate:${id}`,
+      changes,
+      async (tx) => {
+        const knex = await tx.client<Knex>();
+        const before = (await knex(MARGIN_TABLE).where({ id }).first()) as
+          Record<string, unknown> | undefined;
+        if (!before)
+          throw stockError(
+            'ACCOUNTING_STOCK_RATE_NOT_FOUND',
+            'The margin does not exist.',
+            'id',
+          );
+        const old = marginOf(before);
+        const next = {
+          warehouse: old.warehouse,
+          itemGroup: old.itemGroup,
+          marginPercent: changes.marginPercent ?? old.marginPercent,
+          priceList:
+            changes.priceList === undefined ? old.priceList : changes.priceList,
+          effectiveFrom: old.effectiveFrom,
+        };
+        await this.checkMargin(knex, next);
+        await this.shut(knex, old.effectiveFrom, 'effectiveFrom');
+        await knex(MARGIN_TABLE)
+          .where({ id })
+          .update({
+            margin_percent: next.marginPercent,
+            price_list: next.priceList,
+            note: changes.note === undefined ? old.note : changes.note,
+            updated_by_id: actorId,
+            updated_at: this.now(),
+          });
+        await this.retailChanged(
+          tx,
+          knex,
+          old.warehouse,
+          old.itemGroup,
+          old.effectiveFrom,
+        );
+        await this.deps.audit()?.record(tx, {
+          category: 'admin',
+          action: 'accounting.stockMarginUpdate',
+          objectType: 'accounting.retailMargin',
+          objectId: id,
+          objectLabel: `${old.warehouse} ${old.itemGroup || '*'} ${old.effectiveFrom}`,
+          changes: {
+            fields: {
+              marginPercent: {
+                from: old.marginPercent,
+                to: next.marginPercent,
+              },
+              priceList: { from: old.priceList, to: next.priceList },
+            },
           },
-        },
-      });
-      return marginOf((await knex(MARGIN_TABLE).where({ id }).first()) as Record<string, unknown>);
-    });
+        });
+        return marginOf(
+          (await knex(MARGIN_TABLE).where({ id }).first()) as Record<
+            string,
+            unknown
+          >,
+        );
+      },
+    );
   }
 
   async deleteMargin(id: string, receipt?: OperationReceipt): Promise<void> {
-    await receipted(this.connection, receipt, `stock.retailMarginDelete:${id}`, {}, async (tx) => {
-      const knex = await tx.client<Knex>();
-      const before = (await knex(MARGIN_TABLE).where({ id }).first()) as Record<string, unknown> | undefined;
-      if (!before) throw stockError('ACCOUNTING_STOCK_RATE_NOT_FOUND', 'The margin does not exist.', 'id');
-      const old = marginOf(before);
-      await this.shut(knex, old.effectiveFrom, 'effectiveFrom');
-      await knex(MARGIN_TABLE).where({ id }).delete();
-      await this.retailChanged(tx, knex, old.warehouse, old.itemGroup, old.effectiveFrom);
-      await this.deps.audit()?.record(tx, {
-        category: 'admin',
-        action: 'accounting.stockMarginDelete',
-        objectType: 'accounting.retailMargin',
-        objectId: id,
-        objectLabel: `${old.warehouse} ${old.itemGroup || '*'} ${old.effectiveFrom}`,
-        changes: {
-          fields: {
-            marginPercent: { from: old.marginPercent, to: null },
-            effectiveFrom: { from: old.effectiveFrom, to: null },
+    await receipted(
+      this.connection,
+      receipt,
+      `stock.retailMarginDelete:${id}`,
+      {},
+      async (tx) => {
+        const knex = await tx.client<Knex>();
+        const before = (await knex(MARGIN_TABLE).where({ id }).first()) as
+          Record<string, unknown> | undefined;
+        if (!before)
+          throw stockError(
+            'ACCOUNTING_STOCK_RATE_NOT_FOUND',
+            'The margin does not exist.',
+            'id',
+          );
+        const old = marginOf(before);
+        await this.shut(knex, old.effectiveFrom, 'effectiveFrom');
+        await knex(MARGIN_TABLE).where({ id }).delete();
+        await this.retailChanged(
+          tx,
+          knex,
+          old.warehouse,
+          old.itemGroup,
+          old.effectiveFrom,
+        );
+        await this.deps.audit()?.record(tx, {
+          category: 'admin',
+          action: 'accounting.stockMarginDelete',
+          objectType: 'accounting.retailMargin',
+          objectId: id,
+          objectLabel: `${old.warehouse} ${old.itemGroup || '*'} ${old.effectiveFrom}`,
+          changes: {
+            fields: {
+              marginPercent: { from: old.marginPercent, to: null },
+              effectiveFrom: { from: old.effectiveFrom, to: null },
+            },
           },
-        },
-      });
-    });
+        });
+      },
+    );
   }
 
   // ------------------------------------------------------------------------------------------ standard cost and book price
 
-  async listCosts(filter: { itemCode?: string; kind?: 'standard' | 'book' } = {}): Promise<StandardCostView[]> {
+  async listCosts(
+    filter: { itemCode?: string; kind?: 'standard' | 'book' } = {},
+  ): Promise<StandardCostView[]> {
     const knex = await this.connection.client<Knex>();
-    const query = knex(COST_TABLE).orderBy('item_code').orderBy('kind').orderBy('effective_date', 'desc');
+    const query = knex(COST_TABLE)
+      .orderBy('item_code')
+      .orderBy('kind')
+      .orderBy('effective_date', 'desc');
     if (filter.itemCode) query.where('item_code', filter.itemCode);
     if (filter.kind) query.where('kind', filter.kind);
     return ((await query.limit(1000)) as Record<string, unknown>[]).map(costOf);
   }
 
   /** The rows of an item from `from` on lose the rate they kept; the pairs are queued to be valued again. */
-  private async costChanged(tx: DatabaseConnection, knex: Knex, itemCode: string, from: string): Promise<void> {
-    const pairs = (await knex(LEDGER_TABLE)
+  private async costChanged(
+    tx: DatabaseConnection,
+    knex: Knex,
+    itemCode: string,
+    from: string,
+  ): Promise<void> {
+    const pairs = await knex(LEDGER_TABLE)
       .where({ item_code: itemCode, is_cancelled: false })
       .where('posting_date', '>=', from)
-      .distinct('warehouse'));
+      .distinct('warehouse');
     await knex(LEDGER_TABLE)
       .where({ item_code: itemCode, is_cancelled: false })
       .where('posting_date', '>=', from)
@@ -350,14 +551,31 @@ export class StockRatesService {
   }
 
   /** The method an item is valued by now, and whether it is kept in stock. */
-  private async itemMethod(tx: DatabaseConnection, knex: Knex, itemCode: string): Promise<string> {
-    const item = await knex('items').where('id', itemCode).first('is_stock_item', 'valuation_method');
+  private async itemMethod(
+    tx: DatabaseConnection,
+    knex: Knex,
+    itemCode: string,
+  ): Promise<string> {
+    const item = await knex('items')
+      .where('id', itemCode)
+      .first('is_stock_item', 'valuation_method');
     if (!item)
-      throw stockError('ACCOUNTING_STOCK_UNKNOWN_ITEM', `Item ${itemCode} does not exist.`, 'itemCode');
+      throw stockError(
+        'ACCOUNTING_STOCK_UNKNOWN_ITEM',
+        `Item ${itemCode} does not exist.`,
+        'itemCode',
+      );
     if (!(item.is_stock_item === true || item.is_stock_item === 1))
-      throw stockError('ACCOUNTING_STOCK_NOT_STOCK_ITEM', `Item ${itemCode} is not kept in stock.`, 'itemCode');
+      throw stockError(
+        'ACCOUNTING_STOCK_NOT_STOCK_ITEM',
+        `Item ${itemCode} is not kept in stock.`,
+        'itemCode',
+      );
     return methodOfItem(
-      { valuationMethod: (item.valuation_method as string | null) ?? null },
+      {
+        id: itemCode,
+        valuationMethod: (item.valuation_method as string | null) ?? null,
+      },
       await readStockContext(tx),
     );
   }
@@ -373,8 +591,12 @@ export class StockRatesService {
     actorId: string | null,
     receipt?: OperationReceipt,
   ): Promise<StandardCostView> {
-    return receipted(this.connection, receipt, 'stock.standardCostCreate', input, (tx) =>
-      this.insertCost(tx, input, actorId),
+    return receipted(
+      this.connection,
+      receipt,
+      'stock.standardCostCreate',
+      input,
+      (tx) => this.insertCost(tx, input, actorId),
     );
   }
 
@@ -392,11 +614,23 @@ export class StockRatesService {
   ): Promise<StandardCostView> {
     const knex = await tx.client<Knex>();
     if (!(input.rate > 0))
-      throw stockError('ACCOUNTING_STOCK_RATE_INVALID', 'The rate is above zero.', 'rate');
+      throw stockError(
+        'ACCOUNTING_STOCK_RATE_INVALID',
+        'The rate is above zero.',
+        'rate',
+      );
     if (!isDay(input.effectiveDate))
-      throw stockError('ACCOUNTING_STOCK_RATE_INVALID', 'The day is a date.', 'effectiveDate');
+      throw stockError(
+        'ACCOUNTING_STOCK_RATE_INVALID',
+        'The day is a date.',
+        'effectiveDate',
+      );
     if (input.effectiveDate > companyToday(this.now()))
-      throw stockError('ACCOUNTING_STOCK_RATE_INVALID', 'The day is not in the future.', 'effectiveDate');
+      throw stockError(
+        'ACCOUNTING_STOCK_RATE_INVALID',
+        'The day is not in the future.',
+        'effectiveDate',
+      );
     const want = input.kind === 'book' ? 'Book Rate' : 'Standard Cost';
     const method = await this.itemMethod(tx, knex, input.itemCode);
     if (method !== want)
@@ -453,7 +687,9 @@ export class StockRatesService {
         },
       },
     });
-    return costOf((await knex(COST_TABLE).where({ id }).first()) as Record<string, unknown>);
+    return costOf(
+      (await knex(COST_TABLE).where({ id }).first()) as Record<string, unknown>,
+    );
   }
 
   async updateCost(
@@ -462,52 +698,86 @@ export class StockRatesService {
     actorId: string | null,
     receipt?: OperationReceipt,
   ): Promise<StandardCostView> {
-    return receipted(this.connection, receipt, `stock.standardCostUpdate:${id}`, changes, async (tx) => {
-      const knex = await tx.client<Knex>();
-      const before = (await knex(COST_TABLE).where({ id }).first()) as Record<string, unknown> | undefined;
-      if (!before) throw stockError('ACCOUNTING_STOCK_RATE_NOT_FOUND', 'The rate does not exist.', 'id');
-      const old = costOf(before);
-      const rate = changes.rate ?? old.rate;
-      if (!(rate > 0)) throw stockError('ACCOUNTING_STOCK_RATE_INVALID', 'The rate is above zero.', 'rate');
-      await this.shut(knex, old.effectiveDate, 'effectiveDate');
-      await knex(COST_TABLE)
-        .where({ id })
-        .update({
-          rate,
-          note: changes.note === undefined ? old.note : changes.note,
-          updated_by_id: actorId,
-          updated_at: this.now(),
+    return receipted(
+      this.connection,
+      receipt,
+      `stock.standardCostUpdate:${id}`,
+      changes,
+      async (tx) => {
+        const knex = await tx.client<Knex>();
+        const before = (await knex(COST_TABLE).where({ id }).first()) as
+          Record<string, unknown> | undefined;
+        if (!before)
+          throw stockError(
+            'ACCOUNTING_STOCK_RATE_NOT_FOUND',
+            'The rate does not exist.',
+            'id',
+          );
+        const old = costOf(before);
+        const rate = changes.rate ?? old.rate;
+        if (!(rate > 0))
+          throw stockError(
+            'ACCOUNTING_STOCK_RATE_INVALID',
+            'The rate is above zero.',
+            'rate',
+          );
+        await this.shut(knex, old.effectiveDate, 'effectiveDate');
+        await knex(COST_TABLE)
+          .where({ id })
+          .update({
+            rate,
+            note: changes.note === undefined ? old.note : changes.note,
+            updated_by_id: actorId,
+            updated_at: this.now(),
+          });
+        await this.costChanged(tx, knex, old.itemCode, old.effectiveDate);
+        await this.deps.audit()?.record(tx, {
+          category: 'admin',
+          action: 'accounting.stockCostUpdate',
+          objectType: 'accounting.standardCost',
+          objectId: id,
+          objectLabel: `${old.itemCode} ${old.kind} ${old.effectiveDate}`,
+          changes: { fields: { rate: { from: old.rate, to: rate } } },
         });
-      await this.costChanged(tx, knex, old.itemCode, old.effectiveDate);
-      await this.deps.audit()?.record(tx, {
-        category: 'admin',
-        action: 'accounting.stockCostUpdate',
-        objectType: 'accounting.standardCost',
-        objectId: id,
-        objectLabel: `${old.itemCode} ${old.kind} ${old.effectiveDate}`,
-        changes: { fields: { rate: { from: old.rate, to: rate } } },
-      });
-      return costOf((await knex(COST_TABLE).where({ id }).first()) as Record<string, unknown>);
-    });
+        return costOf(
+          (await knex(COST_TABLE).where({ id }).first()) as Record<
+            string,
+            unknown
+          >,
+        );
+      },
+    );
   }
 
   async deleteCost(id: string, receipt?: OperationReceipt): Promise<void> {
-    await receipted(this.connection, receipt, `stock.standardCostDelete:${id}`, {}, async (tx) => {
-      const knex = await tx.client<Knex>();
-      const before = (await knex(COST_TABLE).where({ id }).first()) as Record<string, unknown> | undefined;
-      if (!before) throw stockError('ACCOUNTING_STOCK_RATE_NOT_FOUND', 'The rate does not exist.', 'id');
-      const old = costOf(before);
-      await this.shut(knex, old.effectiveDate, 'effectiveDate');
-      await knex(COST_TABLE).where({ id }).delete();
-      await this.costChanged(tx, knex, old.itemCode, old.effectiveDate);
-      await this.deps.audit()?.record(tx, {
-        category: 'admin',
-        action: 'accounting.stockCostDelete',
-        objectType: 'accounting.standardCost',
-        objectId: id,
-        objectLabel: `${old.itemCode} ${old.kind} ${old.effectiveDate}`,
-        changes: { fields: { rate: { from: old.rate, to: null } } },
-      });
-    });
+    await receipted(
+      this.connection,
+      receipt,
+      `stock.standardCostDelete:${id}`,
+      {},
+      async (tx) => {
+        const knex = await tx.client<Knex>();
+        const before = (await knex(COST_TABLE).where({ id }).first()) as
+          Record<string, unknown> | undefined;
+        if (!before)
+          throw stockError(
+            'ACCOUNTING_STOCK_RATE_NOT_FOUND',
+            'The rate does not exist.',
+            'id',
+          );
+        const old = costOf(before);
+        await this.shut(knex, old.effectiveDate, 'effectiveDate');
+        await knex(COST_TABLE).where({ id }).delete();
+        await this.costChanged(tx, knex, old.itemCode, old.effectiveDate);
+        await this.deps.audit()?.record(tx, {
+          category: 'admin',
+          action: 'accounting.stockCostDelete',
+          objectType: 'accounting.standardCost',
+          objectId: id,
+          objectLabel: `${old.itemCode} ${old.kind} ${old.effectiveDate}`,
+          changes: { fields: { rate: { from: old.rate, to: null } } },
+        });
+      },
+    );
   }
 }

@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 
 import type {
   CatalogRefs,
@@ -32,7 +32,14 @@ import {
   FINANCIAL_NOTE_TABS,
   useNoteSummary,
 } from '../accounting/notes/note-tab.js';
-import { useItemSummary } from './item-summary.js';
+import { createElement } from 'react';
+import { WarehouseChildrenTab } from '../stock/warehouse-children-tab.js';
+import { WarehouseStockTab } from '../stock/warehouse-stock-tab.js';
+import { useWarehouseHead } from '../stock/warehouse-head.js';
+import { useWarehouseSummary } from '../stock/warehouse-summary.js';
+import { ItemStockTab } from '../stock/item-stock-tab.js';
+import { useItemHead } from '../stock/item-head.js';
+import { useItemStockSummary } from '../stock/item-summary.js';
 import type { CatalogPlace } from './modules.js';
 import {
   ITEM_DEFAULTS_SPEC,
@@ -113,6 +120,16 @@ export interface CatalogParts {
   readonly Actions?: ComponentType<{ readonly page: RecordPageContextValue }>;
   /** Under the fields, live while the form is typed in: the page as it will read (a letter head, the terms). */
   readonly Preview?: ComponentType<{ readonly draft: CatalogDraft }>;
+  /**
+   * What the stock part adds to the record drawer's head (application change, docs/design/kho-ui.md mục 6 và 7): a chip, the line under
+   * the code, and the numbers of tabs that count something. A hook, so it may read the panel of the record.
+   */
+  readonly useHead?: (bundle: RecordPageBundle | undefined) => CatalogHead;
+  /**
+   * Owner rule 12-13 (no edit-mode gate): the record's fields are live for anyone who may change it, with no "Sửa" button; the save bar
+   * stands up after the first change. Off for every other catalog, which keeps the read drawer and its "Sửa" (application change).
+   */
+  readonly liveEdit?: boolean;
   /** The figures of the record drawer's "Tóm tắt"; a hook, so it may read more. */
   readonly useSummary?: (
     bundle: RecordPageBundle | undefined,
@@ -120,11 +137,51 @@ export interface CatalogParts {
   ) => readonly RecordSummaryItem[];
 }
 
+export interface CatalogHead {
+  /** A chip after the name ("Đang dùng"). */
+  readonly badge?: ReactNode;
+  /** The muted line under the code, and the facts row under it. */
+  readonly purpose?: ReactNode;
+  /** The count of a part tab, by the tab's value. */
+  readonly counts?: Readonly<Record<string, number>>;
+  /** Why "Ngừng dùng" and Xoá cannot be used now (stock is still held): the menu keeps them, disabled, with the reason. */
+  readonly deactivateBlocked?: string;
+  readonly deleteBlocked?: string;
+  /** Tabs of the part that this record does not have (the "Kho con" tab of a warehouse that is not a group). */
+  readonly hiddenTabs?: readonly string[];
+}
+
 /** Only the lazy pages import this, so a catalog's components stay out of the startup bundle. */
 export const CATALOG_PARTS: Partial<Record<CatalogKey, CatalogParts>> = {
+  warehouse: {
+    liveEdit: true,
+    useSummary: (bundle) => useWarehouseSummary(bundle),
+    useHead: useWarehouseHead,
+    tabs: (t) => [
+      {
+        value: 'stock',
+        label: t('stockUi.warehouse.tab'),
+        content: (page) => createElement(WarehouseStockTab, { page }),
+      },
+      {
+        value: 'children',
+        label: t('stockUi.warehouse.childrenTab'),
+        content: (page) => createElement(WarehouseChildrenTab, { page }),
+      },
+    ],
+  },
   item: {
+    liveEdit: true,
     Lead: ItemImage,
-    useSummary: useItemSummary,
+    useSummary: useItemStockSummary,
+    useHead: useItemHead,
+    tabs: (t) => [
+      {
+        value: 'stock',
+        label: t('stockUi.item.tab'),
+        content: (page) => createElement(ItemStockTab, { page }),
+      },
+    ],
     Lines: linesFor('item', {
       itemDefaults: ITEM_DEFAULTS_SPEC,
       taxes: ITEM_TAXES_SPEC,

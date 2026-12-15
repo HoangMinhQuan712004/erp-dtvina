@@ -284,7 +284,13 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
             'terms-and-conditions',
             true,
           ),
-          place('accounting', 'letterHead', 'LetterHeads', 'letter-heads', true),
+          place(
+            'accounting',
+            'letterHead',
+            'LetterHeads',
+            'letter-heads',
+            true,
+          ),
           place(
             'accounting',
             'printHeading',

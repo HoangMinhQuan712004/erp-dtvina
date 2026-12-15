@@ -15,6 +15,7 @@ import { readStockContext, type StockContext } from './context.js';
 import { stockError } from './errors.js';
 import type { StockErrorReason } from './error-reasons.js';
 import { InventoryAccounts, stockGlAccounts } from './gl.js';
+import { stockAccountFor } from './panels.js';
 import {
   LEDGER_TABLE,
   REPOST_TABLE,
@@ -56,7 +57,13 @@ export const PERIOD_ITEMS_TABLE = 'stock_valuation_period_items';
 export const STUCK_MS = 15 * 60 * 1000;
 const CLUSTER = 20;
 
-export const PERIOD_STATUSES = ['Open', 'Queued', 'Running', 'Closed', 'Failed'] as const;
+export const PERIOD_STATUSES = [
+  'Open',
+  'Queued',
+  'Running',
+  'Closed',
+  'Failed',
+] as const;
 export type PeriodStatus = (typeof PERIOD_STATUSES)[number];
 
 const PERIOD_FORMAT = /^\d{4}-(0[1-9]|1[0-2])$/u;
@@ -70,7 +77,11 @@ export interface PeriodBounds {
 
 export function periodBounds(period: string): PeriodBounds {
   if (!PERIOD_FORMAT.test(period))
-    throw stockError('ACCOUNTING_STOCK_PERIOD_INVALID', 'A period is a month, YYYY-MM.', 'period');
+    throw stockError(
+      'ACCOUNTING_STOCK_PERIOD_INVALID',
+      'A period is a month, YYYY-MM.',
+      'period',
+    );
   const [year, month] = period.split('-').map(Number);
   const start = new Date(Date.UTC(year, month - 1, 1));
   const next = new Date(Date.UTC(year, month, 1));
@@ -130,19 +141,30 @@ export interface ItemPlan {
   readonly issueValueProvisional: number;
   readonly issueValueFinal: number;
   /** The issues given a final price (the legs of transfers among them), by row id. */
-  readonly finals: ReadonlyMap<string, { readonly rate: number; readonly value: number }>;
+  readonly finals: ReadonlyMap<
+    string,
+    { readonly rate: number; readonly value: number }
+  >;
   /** The rows of issues that change the entries (not the legs of a transfer). */
   readonly issues: readonly SleRow[];
-  readonly error?: { readonly reason: StockErrorReason; readonly message: string };
+  readonly error?: {
+    readonly reason: StockErrorReason;
+    readonly message: string;
+  };
 }
 
-const isLeg = (row: SleRow): boolean => row.recalculateRate || row.dependantSleVoucherDetailNo !== null;
+const isLeg = (row: SleRow): boolean =>
+  row.recalculateRate || row.dependantSleVoucherDetailNo !== null;
 
 function nine(value: number): number {
   return Number(value.toFixed(9));
 }
 
-async function rowsOf(knex: Knex, itemCode: string, bounds: PeriodBounds): Promise<SleRow[]> {
+async function rowsOf(
+  knex: Knex,
+  itemCode: string,
+  bounds: PeriodBounds,
+): Promise<SleRow[]> {
   const rows = (await knex(LEDGER_TABLE)
     .where({ item_code: itemCode, is_cancelled: false })
     .where('posting_date', '>=', bounds.start)
@@ -159,15 +181,18 @@ async function balanceAt(
   itemCode: string,
   at: Date,
 ): Promise<{ qty: number; value: number }> {
-  const houses = (await knex(LEDGER_TABLE)
+  const houses = await knex(LEDGER_TABLE)
     .where({ item_code: itemCode, is_cancelled: false })
     .where('posting_datetime', '<', at)
-    .distinct('warehouse'));
+    .distinct('warehouse');
   let qty = 0;
   let value = 0;
   for (const house of houses) {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-argument -- a raw knex row
-    const last = await previousLive(knex, itemCode, house.warehouse, { postingDatetime: at, seq: -1 });
+    const last = await previousLive(knex, itemCode, house.warehouse, {
+      postingDatetime: at,
+      seq: -1,
+    });
     if (!last) continue;
     qty += last.qtyAfterTransaction;
     value += last.stockValue;
@@ -189,8 +214,16 @@ export async function planItem(
 ): Promise<ItemPlan> {
   const money = context.precision.money;
   const rows = await rowsOf(knex, itemCode, bounds);
-  const opening = await balanceAt(knex, itemCode, instantOf(bounds.start, '00:00:00'));
-  const closing = await balanceAt(knex, itemCode, instantOf(bounds.nextStart, '00:00:00'));
+  const opening = await balanceAt(
+    knex,
+    itemCode,
+    instantOf(bounds.start, '00:00:00'),
+  );
+  const closing = await balanceAt(
+    knex,
+    itemCode,
+    instantOf(bounds.nextStart, '00:00:00'),
+  );
   const kind = method === 'Book Rate' ? 'book' : 'standard';
   const byBook = method === 'Book Rate' || method === 'Standard Cost';
 
@@ -198,7 +231,12 @@ export async function planItem(
   let receiptValue = 0;
   let bookReceiptValue = 0;
   const bookOf = async (row: SleRow): Promise<number> =>
-    row.bookValueDifference ?? flt(row.actualQty * (await reader.requireRate(itemCode, kind, row.postingDate)), money);
+    row.bookValueDifference ??
+    flt(
+      row.actualQty *
+        (await reader.requireRate(itemCode, kind, row.postingDate)),
+      money,
+    );
   const toRate: SleRow[] = [];
   for (const row of rows) {
     if (isLeg(row)) {
@@ -218,7 +256,10 @@ export async function planItem(
   }
   const issues = toRate.filter((row) => !isLeg(row));
   const issueQty = issues.reduce((total, row) => total + -row.actualQty, 0);
-  const issueValueProvisional = issues.reduce((total, row) => total + Math.abs(row.stockValueDifference), 0);
+  const issueValueProvisional = issues.reduce(
+    (total, row) => total + Math.abs(row.stockValueDifference),
+    0,
+  );
   const plan = (patch: Partial<Mutable<ItemPlan>>): ItemPlan => ({
     itemCode,
     method,
@@ -257,9 +298,16 @@ export async function planItem(
       });
     periodRate = (opening.value + receiptValue) / quantity;
     unit = (row) => Promise.resolve(-row.actualQty * periodRate);
-    target = flt(opening.value + receiptValue - flt(closing.qty * periodRate, money), money);
+    target = flt(
+      opening.value + receiptValue - flt(closing.qty * periodRate, money),
+      money,
+    );
   } else {
-    if (opening.qty) bookOpeningValue = flt(opening.qty * (await reader.requireRate(itemCode, kind, bounds.start)), money);
+    if (opening.qty)
+      bookOpeningValue = flt(
+        opening.qty * (await reader.requireRate(itemCode, kind, bounds.start)),
+        money,
+      );
     const book = bookOpeningValue + bookReceiptValue;
     if (!(book > 0))
       return plan({
@@ -274,7 +322,10 @@ export async function planItem(
     for (const row of toRate) books.set(row.id, Math.abs(await bookOf(row)));
     unit = (row) => Promise.resolve((books.get(row.id) ?? 0) * factor);
     target = flt(
-      issues.reduce((total, row) => total + (books.get(row.id) ?? 0) * factor, 0),
+      issues.reduce(
+        (total, row) => total + (books.get(row.id) ?? 0) * factor,
+        0,
+      ),
       money,
     );
   }
@@ -292,8 +343,17 @@ export async function planItem(
     const found = finals.get(row.id)!;
     found.rate = nine(found.value / -row.actualQty);
   }
-  const issueValueFinal = issues.reduce((total, row) => total + (finals.get(row.id)?.value ?? 0), 0);
-  return plan({ periodRate, factor, bookOpeningValue, finals, issueValueFinal });
+  const issueValueFinal = issues.reduce(
+    (total, row) => total + (finals.get(row.id)?.value ?? 0),
+    0,
+  );
+  return plan({
+    periodRate,
+    factor,
+    bookOpeningValue,
+    finals,
+    issueValueFinal,
+  });
 }
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -330,10 +390,16 @@ export interface PeriodPreview {
   readonly provisionalValue: number;
   readonly finalValue: number;
   readonly delta: number;
-  readonly byMethod: Readonly<Record<string, { readonly items: number; readonly rows: number }>>;
+  readonly byMethod: Readonly<
+    Record<string, { readonly items: number; readonly rows: number }>
+  >;
   readonly topChanges: readonly {
     readonly itemCode: string;
     readonly itemName: string | null;
+    /** The code people read (`items.code`); `itemCode` is the id the ledger keeps. */
+    readonly itemNumber: string | null;
+    /** The stock account number the item posts to ("155"). */
+    readonly stockAccountNumber: string | null;
     readonly method: ValuationMethod;
     readonly issueQty: number;
     readonly provisionalRate: number;
@@ -345,15 +411,24 @@ export interface PeriodPreview {
   readonly factors: readonly {
     readonly itemCode: string;
     readonly itemName: string | null;
+    readonly itemNumber: string | null;
+    readonly stockAccountNumber: string | null;
     readonly method: ValuationMethod;
     readonly bookValue: number;
     readonly actualValue: number;
     readonly factor: number;
   }[];
   readonly entries: readonly PreviewEntry[];
-  readonly itemErrors: readonly { readonly itemCode: string; readonly reason: string; readonly message: string }[];
+  readonly itemErrors: readonly {
+    readonly itemCode: string;
+    readonly reason: string;
+    readonly message: string;
+  }[];
   /** "Luật không quy định, phần mềm làm như sau": what the screen says about each thing the law leaves open. */
-  readonly lawNotes: readonly { readonly code: string; readonly message: string }[];
+  readonly lawNotes: readonly {
+    readonly code: string;
+    readonly message: string;
+  }[];
 }
 
 export const LAW_NOTES = [
@@ -381,7 +456,10 @@ export const LAW_NOTES = [
 
 /** A stored instant as text; SQLite hands a timestamp back as the digits of its milliseconds. */
 const instantText = (value: unknown): string => {
-  const raw = typeof value === 'string' && /^\d+(\.\d+)?$/u.test(value) ? Number(value) : value;
+  const raw =
+    typeof value === 'string' && /^\d+(\.\d+)?$/u.test(value)
+      ? Number(value)
+      : value;
   return new Date(raw as string | number | Date).toISOString();
 };
 
@@ -420,18 +498,30 @@ export class StockPeriodService {
   // ------------------------------------------------------------------------------------------ reading
 
   /** The items of a month that a close prices: those with a row of a period method in it, by the method the row was valued by. */
-  private async itemsOf(knex: Knex, bounds: PeriodBounds): Promise<{ itemCode: string; method: ValuationMethod }[]> {
+  private async itemsOf(
+    knex: Knex,
+    bounds: PeriodBounds,
+  ): Promise<{ itemCode: string; method: ValuationMethod }[]> {
     const rows = (await knex(LEDGER_TABLE)
       .where('is_cancelled', false)
       .where('posting_datetime', '>=', instantOf(bounds.start, '00:00:00'))
       .where('posting_datetime', '<', instantOf(bounds.nextStart, '00:00:00'))
       .whereIn('valuation_method', PERIOD_METHODS as unknown as string[])
       .distinct('item_code', 'valuation_method')
-      .orderBy('item_code')) as { item_code: string; valuation_method: string }[];
-    return rows.map((row) => ({ itemCode: row.item_code, method: row.valuation_method as ValuationMethod }));
+      .orderBy('item_code')) as {
+      item_code: string;
+      valuation_method: string;
+    }[];
+    return rows.map((row) => ({
+      itemCode: row.item_code,
+      method: row.valuation_method as ValuationMethod,
+    }));
   }
 
-  private async issueRowCount(knex: Knex, bounds: PeriodBounds): Promise<{ rows: number; provisional: number }> {
+  private async issueRowCount(
+    knex: Knex,
+    bounds: PeriodBounds,
+  ): Promise<{ rows: number; provisional: number }> {
     const found = (await knex(LEDGER_TABLE)
       .where('is_cancelled', false)
       .where('actual_qty', '<', 0)
@@ -442,29 +532,49 @@ export class StockPeriodService {
       .count({ n: 'id' })
       .sum({ v: 'stock_value_difference' })
       .first()) as { n: unknown; v: unknown } | undefined;
-    return { rows: numberOf(found?.n), provisional: Math.abs(numberOf(found?.v)) };
+    return {
+      rows: numberOf(found?.n),
+      provisional: Math.abs(numberOf(found?.v)),
+    };
   }
 
-  private async rowOf(knex: Knex, period: string): Promise<Record<string, unknown> | undefined> {
-    return (await knex(PERIOD_TABLE).where({ company: 'main', period }).first()) as Record<string, unknown> | undefined;
+  private async rowOf(
+    knex: Knex,
+    period: string,
+  ): Promise<Record<string, unknown> | undefined> {
+    return (await knex(PERIOD_TABLE)
+      .where({ company: 'main', period })
+      .first()) as Record<string, unknown> | undefined;
   }
 
   /** The months of the ledger, newest first: those with a row of the table as they are, the others open. At most `limit` months. */
   async list(limit = 24): Promise<PeriodView[]> {
     const knex = await this.connection.client<Knex>();
-    const first = await knex(LEDGER_TABLE).where('is_cancelled', false).min({ day: 'posting_date' }).first();
+    const first = await knex(LEDGER_TABLE)
+      .where('is_cancelled', false)
+      .min({ day: 'posting_date' })
+      .first();
     const firstDay = dateText(first?.day);
     const today = companyToday(this.now());
     const months: string[] = [];
     if (firstDay) {
-      for (let month = monthOf(today); month >= monthOf(firstDay) && months.length < limit; month = previousPeriod(month))
+      for (
+        let month = monthOf(today);
+        month >= monthOf(firstDay) && months.length < limit;
+        month = previousPeriod(month)
+      )
         months.push(month);
     }
     const out: PeriodView[] = [];
     for (const month of months) {
       const bounds = periodBounds(month);
       const stored = await this.rowOf(knex, month);
-      if (stored && (stored.status === 'Closed' || stored.status === 'Queued' || stored.status === 'Running')) {
+      if (
+        stored &&
+        (stored.status === 'Closed' ||
+          stored.status === 'Queued' ||
+          stored.status === 'Running')
+      ) {
         out.push(viewOf(stored));
         continue;
       }
@@ -520,7 +630,10 @@ export class StockPeriodService {
     const knex = await this.connection.client<Knex>();
     const out: Blocker[] = [];
     const stored = await this.rowOf(knex, period);
-    if (stored && ['Queued', 'Running', 'Closed'].includes(String(stored.status)))
+    if (
+      stored &&
+      ['Queued', 'Running', 'Closed'].includes(String(stored.status))
+    )
       out.push({
         reason: 'ACCOUNTING_STOCK_PERIOD_STATE',
         message: `The price of ${period} is ${String(stored.status).toLowerCase()}.`,
@@ -530,7 +643,8 @@ export class StockPeriodService {
     if (!context.company.perpetual)
       out.push({
         reason: 'ACCOUNTING_STOCK_PERIOD_INVENTORY_METHOD',
-        message: 'A company that counts stock at the end of the period closes by the count of the period, not here.',
+        message:
+          'A company that counts stock at the end of the period closes by the count of the period, not here.',
       });
     if (bounds.end > companyToday(this.now()))
       out.push({
@@ -538,7 +652,10 @@ export class StockPeriodService {
         message: `${period} is not over yet.`,
         metadata: { endDate: bounds.end },
       });
-    const first = await knex(LEDGER_TABLE).where('is_cancelled', false).min({ day: 'posting_date' }).first();
+    const first = await knex(LEDGER_TABLE)
+      .where('is_cancelled', false)
+      .min({ day: 'posting_date' })
+      .first();
     const firstDay = dateText(first?.day);
     if (firstDay && firstDay < bounds.start) {
       const before = previousPeriod(period);
@@ -558,7 +675,8 @@ export class StockPeriodService {
     if (numberOf(waiting?.n) > 0)
       out.push({
         reason: 'ACCOUNTING_STOCK_REPOST_PENDING',
-        message: 'Stock is being valued again for days up to the end of the month; try again when it is done.',
+        message:
+          'Stock is being valued again for days up to the end of the month; try again when it is done.',
         metadata: { orders: numberOf(waiting?.n) },
       });
     return out;
@@ -576,21 +694,58 @@ export class StockPeriodService {
     const reader = new PricingReader(knex);
     const accounts = new InventoryAccounts(knex, context);
     const names = new Map<string, string | null>();
-    const nameRows = items.length
-      ? ((await knex('items').whereIn('id', items.map((item) => item.itemCode).slice(0, 5000)).select('id', 'name')))
+    const nameRows: Record<string, unknown>[] = items.length
+      ? await knex('items')
+          .whereIn('id', items.map((item) => item.itemCode).slice(0, 5000))
+          .select('id', 'name', 'code', 'item_group', 'default_warehouse')
       : [];
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-argument -- a raw knex row
-    for (const row of nameRows) names.set(String(row.id), row.name ?? null);
-    const groups = new Map<string, { counter: string; stock: string; amount: number; rows: number }>();
+    const numbers = new Map<string, string | null>();
+    const itemRows = new Map<string, Record<string, unknown>>();
+    for (const row of nameRows) {
+      names.set(String(row.id), typeof row.name === 'string' ? row.name : null);
+      numbers.set(
+        String(row.id),
+        typeof row.code === 'string' ? row.code : null,
+      );
+      itemRows.set(String(row.id), row);
+    }
+    const accountNumbers = new Map<string, string | null>();
+    const accountOf = async (itemId: string): Promise<string | null> => {
+      if (accountNumbers.has(itemId)) return accountNumbers.get(itemId) ?? null;
+      const row = itemRows.get(itemId);
+      const found = await stockAccountFor(
+        knex,
+        context,
+        itemId,
+        typeof row?.item_group === 'string' ? row.item_group : null,
+        typeof row?.default_warehouse === 'string'
+          ? row.default_warehouse
+          : null,
+      );
+      accountNumbers.set(itemId, found?.number ?? null);
+      return found?.number ?? null;
+    };
+    const groups = new Map<
+      string,
+      { counter: string; stock: string; amount: number; rows: number }
+    >();
     const byMethod: Record<string, { items: number; rows: number }> = {};
     const changes: PeriodPreview['topChanges'][number][] = [];
     const factors: PeriodPreview['factors'][number][] = [];
-    const itemErrors: { itemCode: string; reason: string; message: string }[] = [];
+    const itemErrors: { itemCode: string; reason: string; message: string }[] =
+      [];
     let rowCount = 0;
     let provisionalValue = 0;
     let finalValue = 0;
     for (const item of items) {
-      const plan = await planItem(knex, context, reader, item.itemCode, item.method, bounds).catch((error: unknown) => {
+      const plan = await planItem(
+        knex,
+        context,
+        reader,
+        item.itemCode,
+        item.method,
+        bounds,
+      ).catch((error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);
         itemErrors.push({
           itemCode: item.itemCode,
@@ -601,7 +756,11 @@ export class StockPeriodService {
       });
       if (!plan) continue;
       if (plan.error) {
-        itemErrors.push({ itemCode: item.itemCode, reason: plan.error.reason, message: plan.error.message });
+        itemErrors.push({
+          itemCode: item.itemCode,
+          reason: plan.error.reason,
+          message: plan.error.message,
+        });
         continue;
       }
       const slot = (byMethod[item.method] ??= { items: 0, rows: 0 });
@@ -614,9 +773,13 @@ export class StockPeriodService {
         changes.push({
           itemCode: item.itemCode,
           itemName: names.get(item.itemCode) ?? null,
+          itemNumber: numbers.get(item.itemCode) ?? null,
+          stockAccountNumber: await accountOf(item.itemCode),
           method: item.method,
           issueQty: plan.issueQty,
-          provisionalRate: plan.issueQty ? plan.issueValueProvisional / plan.issueQty : 0,
+          provisionalRate: plan.issueQty
+            ? plan.issueValueProvisional / plan.issueQty
+            : 0,
           finalRate: plan.issueQty ? plan.issueValueFinal / plan.issueQty : 0,
           provisionalValue: plan.issueValueProvisional,
           finalValue: plan.issueValueFinal,
@@ -626,13 +789,17 @@ export class StockPeriodService {
         factors.push({
           itemCode: item.itemCode,
           itemName: names.get(item.itemCode) ?? null,
+          itemNumber: numbers.get(item.itemCode) ?? null,
+          stockAccountNumber: await accountOf(item.itemCode),
           method: item.method,
           bookValue: plan.bookOpeningValue + plan.bookReceiptValue,
           actualValue: plan.openingValue + plan.receiptValue,
           factor: plan.factor,
         });
       for (const row of plan.issues) {
-        const delta = (plan.finals.get(row.id)?.value ?? 0) - Math.abs(row.stockValueDifference);
+        const delta =
+          (plan.finals.get(row.id)?.value ?? 0) -
+          Math.abs(row.stockValueDifference);
         if (!delta) continue;
         const sides = await stockGlAccounts(
           this.connection,
@@ -643,15 +810,26 @@ export class StockPeriodService {
         ).catch(() => undefined);
         if (!sides?.counter) continue;
         const key = `${sides.counter}\u0000${sides.stock}`;
-        const group = groups.get(key) ?? { counter: sides.counter, stock: sides.stock, amount: 0, rows: 0 };
+        const group = groups.get(key) ?? {
+          counter: sides.counter,
+          stock: sides.stock,
+          amount: 0,
+          rows: 0,
+        };
         group.amount += delta;
         group.rows += 1;
         groups.set(key, group);
       }
     }
-    const ids = [...new Set([...groups.values()].flatMap((group) => [group.counter, group.stock]))];
+    const ids = [
+      ...new Set(
+        [...groups.values()].flatMap((group) => [group.counter, group.stock]),
+      ),
+    ];
     const accountRows = ids.length
-      ? ((await knex('accounts').whereIn('id', ids).select('id', 'account_number', 'name')))
+      ? await knex('accounts')
+          .whereIn('id', ids)
+          .select('id', 'account_number', 'name')
       : [];
     const account = new Map(accountRows.map((row) => [String(row.id), row]));
     const entries: PreviewEntry[] = [...groups.values()]
@@ -678,7 +856,9 @@ export class StockPeriodService {
       finalValue,
       delta: finalValue - provisionalValue,
       byMethod,
-      topChanges: changes.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)).slice(0, 10),
+      topChanges: changes
+        .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
+        .slice(0, 10),
       factors: factors.sort((a, b) => a.itemCode.localeCompare(b.itemCode)),
       entries,
       itemErrors,
@@ -689,125 +869,163 @@ export class StockPeriodService {
   // ------------------------------------------------------------------------------------------ closing
 
   /** Queues the close of a month. Refused (with the first reason) when a condition is not met. */
-  async request(period: string, actorId: string | null, receipt?: OperationReceipt): Promise<PeriodView> {
+  async request(
+    period: string,
+    actorId: string | null,
+    receipt?: OperationReceipt,
+  ): Promise<PeriodView> {
     periodBounds(period);
     // The conditions are read on the root connection, before the transaction opens (on SQLite a read through it inside one waits forever).
     const check = async (): Promise<void> => {
       const [first] = await this.blockers(period);
-      if (first) throw stockError(first.reason, first.message, 'period', first.metadata);
+      if (first)
+        throw stockError(first.reason, first.message, 'period', first.metadata);
     };
-    return receipted(this.connection, receipt, `stock.periodClose:${period}`, {}, async (tx) => {
-      const bounds = periodBounds(period);
-      const knex = await tx.client<Knex>();
-      const now = this.now();
-      const stored = await this.rowOf(knex, period);
-      if (stored)
-        await knex(PERIOD_TABLE)
-          .where({ id: stored.id as string })
-          .update({
+    return receipted(
+      this.connection,
+      receipt,
+      `stock.periodClose:${period}`,
+      {},
+      async (tx) => {
+        const bounds = periodBounds(period);
+        const knex = await tx.client<Knex>();
+        const now = this.now();
+        const stored = await this.rowOf(knex, period);
+        if (stored)
+          await knex(PERIOD_TABLE)
+            .where({ id: stored.id as string })
+            .update({
+              status: 'Queued',
+              items_total: 0,
+              items_done: 0,
+              error_log: null,
+              requested_by_id: actorId,
+              requested_at: now,
+              updated_at: now,
+            });
+        else
+          await knex(PERIOD_TABLE).insert({
+            id: randomUUID(),
+            company: 'main',
+            period,
+            start_date: bounds.start,
+            end_date: bounds.end,
             status: 'Queued',
-            items_total: 0,
-            items_done: 0,
-            error_log: null,
             requested_by_id: actorId,
             requested_at: now,
+            created_at: now,
             updated_at: now,
           });
-      else
-        await knex(PERIOD_TABLE).insert({
-          id: randomUUID(),
-          company: 'main',
-          period,
-          start_date: bounds.start,
-          end_date: bounds.end,
-          status: 'Queued',
-          requested_by_id: actorId,
-          requested_at: now,
-          created_at: now,
-          updated_at: now,
+        await this.deps.audit()?.record(tx, {
+          category: 'admin',
+          action: 'accounting.stockPeriodClose',
+          objectType: 'accounting.stockPeriod',
+          objectId: period,
+          objectLabel: period,
+          changes: {
+            fields: {
+              status: { from: stored?.status ?? 'Open', to: 'Queued' },
+            },
+          },
         });
-      await this.deps.audit()?.record(tx, {
-        category: 'admin',
-        action: 'accounting.stockPeriodClose',
-        objectType: 'accounting.stockPeriod',
-        objectId: period,
-        objectLabel: period,
-        changes: { fields: { status: { from: stored?.status ?? 'Open', to: 'Queued' } } },
-      });
-      this.deps.onQueued?.(tx);
-      return viewOf((await this.rowOf(knex, period)) as Record<string, unknown>);
-    }, check);
+        this.deps.onQueued?.(tx);
+        return viewOf(
+          (await this.rowOf(knex, period)) as Record<string, unknown>,
+        );
+      },
+      check,
+    );
   }
 
   /** Opens a closed month again, only while the next month is not closed; its issues are provisional again and valued by the queue. */
-  async reopen(period: string, actorId: string | null, receipt?: OperationReceipt): Promise<PeriodView> {
+  async reopen(
+    period: string,
+    actorId: string | null,
+    receipt?: OperationReceipt,
+  ): Promise<PeriodView> {
     const bounds = periodBounds(period);
-    return receipted(this.connection, receipt, `stock.periodReopen:${period}`, {}, async (tx) => {
-      const knex = await tx.client<Knex>();
-      const stored = await this.rowOf(knex, period);
-      if (!stored || !['Closed', 'Failed'].includes(String(stored.status)))
-        throw stockError('ACCOUNTING_STOCK_PERIOD_STATE', `The price of ${period} is not closed.`, 'period', {
-          period,
-          status: stored?.status ?? 'Open',
+    return receipted(
+      this.connection,
+      receipt,
+      `stock.periodReopen:${period}`,
+      {},
+      async (tx) => {
+        const knex = await tx.client<Knex>();
+        const stored = await this.rowOf(knex, period);
+        if (!stored || !['Closed', 'Failed'].includes(String(stored.status)))
+          throw stockError(
+            'ACCOUNTING_STOCK_PERIOD_STATE',
+            `The price of ${period} is not closed.`,
+            'period',
+            {
+              period,
+              status: stored?.status ?? 'Open',
+            },
+          );
+        const later = await knex(PERIOD_TABLE)
+          .where('period', '>', period)
+          .whereIn('status', ['Queued', 'Running', 'Closed'])
+          .orderBy('period')
+          .first('period');
+        if (later)
+          throw stockError(
+            'ACCOUNTING_STOCK_PERIOD_STATE',
+            `${String(later.period)} is closed: open the later month first.`,
+            'period',
+            { period: later.period },
+          );
+        const now = this.now();
+        const pairs = await knex(LEDGER_TABLE)
+          .where({ is_cancelled: false })
+          .where('posting_date', '>=', bounds.start)
+          .where('posting_date', '<=', bounds.end)
+          .whereNotNull('period_rate')
+          .distinct('item_code', 'warehouse');
+        await knex(LEDGER_TABLE)
+          .where({ is_cancelled: false })
+          .where('posting_date', '>=', bounds.start)
+          .where('posting_date', '<=', bounds.end)
+          .whereNotNull('period_rate')
+          .update({ period_rate: null, is_provisional_rate: true });
+        await knex(PERIOD_ITEMS_TABLE).where({ period }).delete();
+        await knex(PERIOD_TABLE)
+          .where({ id: stored.id as string })
+          .update({
+            status: 'Open',
+            items_done: 0,
+            provisional_value: 0,
+            final_value: 0,
+            closed_by_id: null,
+            closed_at: null,
+            error_log: null,
+            reopened_by_id: actorId,
+            reopened_at: now,
+            updated_at: now,
+          });
+        for (const pair of pairs)
+          await enqueueRepost(tx, {
+            itemCode: pair.item_code,
+            warehouse: pair.warehouse,
+            from: {
+              postingDatetime: instantOf(bounds.start, '00:00:00'),
+              seq: 0,
+            },
+            reason: 'Period reopened',
+            actorId,
+          });
+        await this.deps.audit()?.record(tx, {
+          category: 'admin',
+          action: 'accounting.stockPeriodReopen',
+          objectType: 'accounting.stockPeriod',
+          objectId: period,
+          objectLabel: period,
+          changes: { fields: { status: { from: stored.status, to: 'Open' } } },
         });
-      const later = await knex(PERIOD_TABLE)
-        .where('period', '>', period)
-        .whereIn('status', ['Queued', 'Running', 'Closed'])
-        .orderBy('period')
-        .first('period');
-      if (later)
-        throw stockError(
-          'ACCOUNTING_STOCK_PERIOD_STATE',
-          `${String(later.period)} is closed: open the later month first.`,
-          'period',
-          { period: later.period },
+        return viewOf(
+          (await this.rowOf(knex, period)) as Record<string, unknown>,
         );
-      const now = this.now();
-      const pairs = (await knex(LEDGER_TABLE)
-        .where({ is_cancelled: false })
-        .where('posting_date', '>=', bounds.start)
-        .where('posting_date', '<=', bounds.end)
-        .whereNotNull('period_rate')
-        .distinct('item_code', 'warehouse'));
-      await knex(LEDGER_TABLE)
-        .where({ is_cancelled: false })
-        .where('posting_date', '>=', bounds.start)
-        .where('posting_date', '<=', bounds.end)
-        .whereNotNull('period_rate')
-        .update({ period_rate: null, is_provisional_rate: true });
-      await knex(PERIOD_ITEMS_TABLE).where({ period }).delete();
-      await knex(PERIOD_TABLE)
-        .where({ id: stored.id as string })
-        .update({
-          status: 'Open',
-          items_done: 0,
-          provisional_value: 0,
-          final_value: 0,
-          closed_by_id: null,
-          closed_at: null,
-          error_log: null,
-          reopened_by_id: actorId,
-          reopened_at: now,
-          updated_at: now,
-        });
-      for (const pair of pairs)
-        await enqueueRepost(tx, {
-          itemCode: pair.item_code,
-          warehouse: pair.warehouse,
-          from: { postingDatetime: instantOf(bounds.start, '00:00:00'), seq: 0 },
-          reason: 'Period reopened',
-          actorId,
-        });
-      await this.deps.audit()?.record(tx, {
-        category: 'admin',
-        action: 'accounting.stockPeriodReopen',
-        objectType: 'accounting.stockPeriod',
-        objectId: period,
-        objectLabel: period,
-        changes: { fields: { status: { from: stored.status, to: 'Open' } } },
-      });
-      return viewOf((await this.rowOf(knex, period)) as Record<string, unknown>);
-    });
+      },
+    );
   }
 
   /** Months that were `Running` and have not moved for too long go back to the queue and go on from the items already done. */
@@ -825,7 +1043,10 @@ export class StockPeriodService {
     const knex = await this.connection.client<Knex>();
     let ran = 0;
     while (ran < max) {
-      const next = await knex(PERIOD_TABLE).where('status', 'Queued').orderBy('period').first('id', 'period');
+      const next = await knex(PERIOD_TABLE)
+        .where('status', 'Queued')
+        .orderBy('period')
+        .first('id', 'period');
       if (!next) break;
       const won = await knex(PERIOD_TABLE)
         .where({ id: next.id, status: 'Queued' })
@@ -837,7 +1058,11 @@ export class StockPeriodService {
     return ran;
   }
 
-  private async touch(knex: Knex, period: string, patch: Record<string, unknown> = {}): Promise<void> {
+  private async touch(
+    knex: Knex,
+    period: string,
+    patch: Record<string, unknown> = {},
+  ): Promise<void> {
     await knex(PERIOD_TABLE)
       .where({ company: 'main', period })
       .update({ ...patch, updated_at: this.now() });
@@ -851,33 +1076,56 @@ export class StockPeriodService {
       const context = await readStockContext(this.connection);
       const items = await this.itemsOf(knex, bounds);
       const counts = await this.issueRowCount(knex, bounds);
-      await this.touch(knex, period, { items_total: items.length, rows_total: counts.rows });
+      await this.touch(knex, period, {
+        items_total: items.length,
+        rows_total: counts.rows,
+      });
       const done = new Set(
-        ((await knex(PERIOD_ITEMS_TABLE).where({ period }).select('item_code'))).map((row) =>
-          String(row.item_code),
-        ),
+        (
+          await knex(PERIOD_ITEMS_TABLE).where({ period }).select('item_code')
+        ).map((row) => String(row.item_code)),
       );
-      const errors: { itemCode: string; reason: string; message: string }[] = [];
+      const errors: { itemCode: string; reason: string; message: string }[] =
+        [];
       const todo = items.filter((item) => !done.has(item.itemCode));
       for (let at = 0; at < todo.length; at += CLUSTER) {
         for (const item of todo.slice(at, at + CLUSTER)) {
-          const failure = await this.closeItem(knex, context, item.itemCode, item.method, bounds);
+          const failure = await this.closeItem(
+            knex,
+            context,
+            item.itemCode,
+            item.method,
+            bounds,
+          );
           if (failure) errors.push({ itemCode: item.itemCode, ...failure });
           else {
-            const finished = (await knex(PERIOD_ITEMS_TABLE).where({ period }).count({ n: 'id' }).first()) as { n: unknown };
-            await this.touch(knex, period, { items_done: numberOf(finished.n) });
+            const finished = (await knex(PERIOD_ITEMS_TABLE)
+              .where({ period })
+              .count({ n: 'id' })
+              .first()) as { n: unknown };
+            await this.touch(knex, period, {
+              items_done: numberOf(finished.n),
+            });
           }
         }
       }
       if (errors.length) {
-        await this.touch(knex, period, { status: 'Failed', error_log: JSON.stringify(errors).slice(0, 8000) });
+        await this.touch(knex, period, {
+          status: 'Failed',
+          error_log: JSON.stringify(errors).slice(0, 8000),
+        });
         return;
       }
       const totals = (await knex(PERIOD_ITEMS_TABLE)
         .where({ period })
-        .sum({ provisional: 'issue_value_provisional', final: 'issue_value_final' })
+        .sum({
+          provisional: 'issue_value_provisional',
+          final: 'issue_value_final',
+        })
         .first()) as { provisional: unknown; final: unknown };
-      const closer = await knex(PERIOD_TABLE).where({ company: 'main', period }).first('requested_by_id');
+      const closer = await knex(PERIOD_TABLE)
+        .where({ company: 'main', period })
+        .first('requested_by_id');
       await this.touch(knex, period, {
         status: 'Closed',
         provisional_value: numberOf(totals.provisional),
@@ -888,8 +1136,15 @@ export class StockPeriodService {
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      const transient = /deadlock|lock timeout|could not serialize|SQLITE_BUSY/iu.test(message);
-      await this.touch(knex, period, transient ? { status: 'Queued' } : { status: 'Failed', error_log: message.slice(0, 8000) });
+      const transient =
+        /deadlock|lock timeout|could not serialize|SQLITE_BUSY/iu.test(message);
+      await this.touch(
+        knex,
+        period,
+        transient
+          ? { status: 'Queued' }
+          : { status: 'Failed', error_log: message.slice(0, 8000) },
+      );
     }
   }
 
@@ -925,9 +1180,14 @@ export class StockPeriodService {
         pairs.map((warehouse) => ({ item: itemCode, warehouse })),
       );
       for (const [id, final] of plan.finals)
-        await inner(LEDGER_TABLE).where({ id }).update({ period_rate: final.rate, is_provisional_rate: false });
+        await inner(LEDGER_TABLE)
+          .where({ id })
+          .update({ period_rate: final.rate, is_provisional_rate: false });
     });
-    for (const warehouse of pairs) await this.deps.repost().runNow(itemCode, warehouse, bounds.start, 'Period close');
+    for (const warehouse of pairs)
+      await this.deps
+        .repost()
+        .runNow(itemCode, warehouse, bounds.start, 'Period close');
     await this.deps.repost().runItem(itemCode);
     await knex(PERIOD_ITEMS_TABLE).insert({
       id: randomUUID(),
@@ -957,7 +1217,9 @@ export class StockPeriodService {
   async items(period: string): Promise<Record<string, unknown>[]> {
     periodBounds(period);
     const knex = await this.connection.client<Knex>();
-    const rows = (await knex(PERIOD_ITEMS_TABLE).where({ period }).orderBy('item_code')) as Record<string, unknown>[];
+    const rows = (await knex(PERIOD_ITEMS_TABLE)
+      .where({ period })
+      .orderBy('item_code')) as Record<string, unknown>[];
     return rows.map((row) => ({
       itemCode: String(row.item_code),
       method: String(row.method),

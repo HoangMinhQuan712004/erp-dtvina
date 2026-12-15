@@ -3,7 +3,7 @@
  "lists": [
   {
    "path": "/accounting",
-   "title": "Trang chủ"
+   "title": "Kế toán"
   },
   {
    "path": "/accounting/account-categories",
@@ -394,12 +394,16 @@
    "title": "Nhập và xuất Excel"
   },
   {
+   "path": "/fixed-assets",
+   "title": "Tài sản"
+  },
+  {
    "path": "/inbox",
    "title": "Cần làm0Không có việc chờ bạn"
   },
   {
    "path": "/purchasing",
-   "title": "Trang chủ"
+   "title": "Mua hàng"
   },
   {
    "path": "/purchasing/purchase-invoices",
@@ -415,7 +419,7 @@
   },
   {
    "path": "/sales",
-   "title": "Trang chủ"
+   "title": "Bán hàng"
   },
   {
    "path": "/sales/customer-groups",
@@ -460,6 +464,10 @@
   {
    "path": "/settings/accounting/company",
    "title": "Kế toán"
+  },
+  {
+   "path": "/settings/agents",
+   "title": "AI"
   },
   {
    "path": "/settings/audit/events",
@@ -507,19 +515,27 @@
   },
   {
    "path": "/settings/print/templates",
-   "title": "Mẫu in"
+   "title": "In ấn"
   },
   {
    "path": "/settings/process/definitions",
    "title": "Quy trình"
   },
   {
+   "path": "/settings/system-status",
+   "title": "Xem"
+  },
+  {
    "path": "/settings/users",
    "title": "Người dùng"
   },
   {
+   "path": "/settings/users/invitations",
+   "title": "Gửi lại"
+  },
+  {
    "path": "/stock",
-   "title": "Trang chủ"
+   "title": "Kho"
   },
   {
    "path": "/stock/item-groups",
@@ -549,25 +565,25 @@
  "typeRoutes": {
   "account": {
    "path": "/accounting/accounts",
-   "records": 201,
+   "records": 198,
    "kind": "catalog",
-   "fields": 20
+   "fields": 25
   },
   "costCenter": {
    "path": "/accounting/cost-centers",
-   "records": 12,
+   "records": 35,
    "kind": "catalog",
    "fields": 11
   },
   "fiscalYear": {
    "path": "/accounting/fiscal-years",
-   "records": 7,
+   "records": 8,
    "kind": "catalog",
-   "fields": 12
+   "fields": 18
   },
   "bank": {
-   "path": "/accounting/banks",
-   "records": 6,
+   "path": "/accounting/banks/default-bank-woori",
+   "records": 65,
    "kind": "catalog",
    "fields": 10
   },
@@ -584,32 +600,32 @@
    "fields": 8
   },
   "modeOfPayment": {
-   "path": "/accounting/modes-of-payment",
-   "records": 3,
+   "path": "/accounting/modes-of-payment/default-mode-the-tin-dung",
+   "records": 5,
    "kind": "catalog",
    "fields": 9
   },
   "bankAccount": {
    "path": "/accounting/bank-accounts",
-   "records": 3,
+   "records": 4,
    "kind": "catalog",
    "fields": 21
   },
   "paymentTerm": {
-   "path": "/accounting/payment-terms",
-   "records": 10,
+   "path": "/accounting/payment-terms/default-term-thanh-toan-ngay",
+   "records": 15,
    "kind": "catalog",
    "fields": 18
   },
   "paymentTermsTemplate": {
-   "path": "/accounting/payment-terms-templates",
-   "records": 8,
+   "path": "/accounting/payment-terms-templates/default-termtpl-thanh-toan-ngay",
+   "records": 13,
    "kind": "catalog",
    "fields": 9
   },
   "salesTaxesAndChargesTemplate": {
    "path": "/accounting/sales-tax-templates",
-   "records": 1,
+   "records": 53,
    "kind": "catalog",
    "fields": 10
   },
@@ -633,13 +649,13 @@
   },
   "project": {
    "path": "/accounting/projects",
-   "records": 15,
+   "records": 13,
    "kind": "catalog",
    "fields": 16
   },
   "accountingDimension": {
    "path": "/accounting/accounting-dimensions",
-   "records": 18,
+   "records": 11,
    "kind": "catalog",
    "fields": 10
   },
@@ -681,7 +697,7 @@
   },
   "assetCategory": {
    "path": "/accounting/asset-categories",
-   "records": 4,
+   "records": 112,
    "kind": "catalog",
    "fields": 10
   },
@@ -693,7 +709,7 @@
   },
   "assetMaintenance": {
    "path": "/accounting/asset-maintenances",
-   "records": 1,
+   "records": 3,
    "kind": "catalog",
    "fields": 15
   },
@@ -705,13 +721,13 @@
   },
   "taxCategory": {
    "path": "/accounting/tax-categories",
-   "records": 1,
+   "records": 41,
    "kind": "catalog",
    "fields": 8
   },
   "taxRule": {
    "path": "/accounting/tax-rules",
-   "records": 1,
+   "records": 82,
    "kind": "catalog",
    "fields": 21
   },
@@ -729,25 +745,25 @@
   },
   "subscriptionPlan": {
    "path": "/accounting/subscription-plans",
-   "records": 1,
+   "records": 8,
    "kind": "catalog",
    "fields": 16
   },
   "subscription": {
    "path": "/accounting/subscriptions",
-   "records": 1,
+   "records": 8,
    "kind": "catalog",
    "fields": 33
   },
   "processSubscription": {
    "path": "/search",
-   "records": 19,
+   "records": 18,
    "kind": "document",
    "fields": 12
   },
   "dunningType": {
    "path": "/accounting/dunning-types",
-   "records": 1,
+   "records": 8,
    "kind": "catalog",
    "fields": 13
   },
@@ -765,13 +781,13 @@
   },
   "paymentRequest": {
    "path": "/search",
-   "records": 1,
+   "records": 5,
    "kind": "document",
    "fields": 41
   },
   "journalEntry": {
    "path": "/accounting/journal-entries",
-   "records": 36,
+   "records": 68,
    "kind": "document",
    "fields": 39
   },
@@ -801,13 +817,13 @@
   },
   "language": {
    "path": "/accounting/languages",
-   "records": 95,
+   "records": 121,
    "kind": "catalog",
    "fields": 15
   },
   "country": {
-   "path": "/accounting/countries/country-zw",
-   "records": 250,
+   "path": "/accounting/countries",
+   "records": 255,
    "kind": "catalog",
    "fields": 12
   },
@@ -831,103 +847,103 @@
   },
   "letterHead": {
    "path": "/accounting/letter-heads",
-   "records": 1,
+   "records": 32,
    "kind": "catalog",
    "fields": 25
   },
   "printHeading": {
    "path": "/accounting/print-headings",
-   "records": 1,
+   "records": 30,
    "kind": "catalog",
    "fields": 9
   },
   "termsAndConditions": {
    "path": "/accounting/terms-and-conditions",
-   "records": 1,
+   "records": 44,
    "kind": "catalog",
    "fields": 12
   },
   "uom": {
-   "path": "/stock/uoms",
-   "records": 15,
+   "path": "/stock/uoms/default-uom-yen",
+   "records": 63,
    "kind": "catalog",
    "fields": 13
   },
   "itemGroup": {
-   "path": "/stock/item-groups",
-   "records": 36,
+   "path": "/stock/item-groups/default-itemgroup-san-pham",
+   "records": 31,
    "kind": "catalog",
    "fields": 10
   },
   "warehouse": {
-   "path": "/stock/warehouses",
-   "records": 2,
+   "path": "/stock/warehouses/default-warehouse-kho-thanh-pham",
+   "records": 30,
    "kind": "catalog",
-   "fields": 18
+   "fields": 20
   },
   "territory": {
-   "path": "/sales/territories",
-   "records": 18,
+   "path": "/sales/territories/default-territory-vinh-long",
+   "records": 44,
    "kind": "catalog",
    "fields": 10
   },
   "item": {
    "path": "/stock/items",
-   "records": 70,
+   "records": 242,
    "kind": "catalog",
-   "fields": 27
+   "fields": 32
   },
   "priceList": {
-   "path": "/sales/price-lists",
-   "records": 3,
+   "path": "/sales/price-lists/default-pricelist-bang-gia-mua-chuan",
+   "records": 5,
    "kind": "catalog",
    "fields": 10
   },
   "customerGroup": {
-   "path": "/sales/customer-groups",
-   "records": 13,
+   "path": "/sales/customer-groups/default-customergroup-thuong-mai",
+   "records": 16,
    "kind": "catalog",
    "fields": 12
   },
   "customer": {
    "path": "/sales/customers",
-   "records": 103,
+   "records": 203,
    "kind": "catalog",
-   "fields": 31
+   "fields": 32
   },
   "supplierGroup": {
-   "path": "/purchasing/supplier-groups",
-   "records": 8,
+   "path": "/purchasing/supplier-groups/default-suppliergroup-trong-nuoc",
+   "records": 14,
    "kind": "catalog",
    "fields": 11
   },
   "supplier": {
    "path": "/purchasing/suppliers",
-   "records": 21,
+   "records": 34,
    "kind": "catalog",
-   "fields": 24
+   "fields": 25
   },
   "salesInvoice": {
    "path": "/sales/sales-invoices",
-   "records": 223,
+   "records": 38,
    "kind": "document",
-   "fields": 103
+   "fields": 96
   },
   "purchaseInvoice": {
    "path": "/purchasing/purchase-invoices",
-   "records": 8,
+   "records": 26,
    "kind": "document",
-   "fields": 116
+   "fields": 114
   },
   "paymentEntry": {
    "path": "/search",
-   "records": 18,
+   "records": 12,
    "kind": "document",
-   "fields": 78
+   "fields": 72
   },
   "unreconcilePayment": {
    "path": "/search",
-   "records": 4,
+   "records": 130,
    "kind": "document",
    "fields": 12
   },
@@ -951,7 +967,7 @@
   },
   "processDeferredAccounting": {
    "path": "/accounting/process-deferred",
-   "records": 12,
+   "records": 9,
    "kind": "document",
    "fields": 15
   },
@@ -969,15 +985,15 @@
   },
   "assetMovement": {
    "path": "/accounting/asset-movements",
-   "records": 4,
+   "records": 29,
    "kind": "document",
    "fields": 14
   },
   "asset": {
    "path": "/accounting/assets",
-   "records": 5,
+   "records": 30,
    "kind": "document",
-   "fields": 70
+   "fields": 63
   },
   "assetCapitalization": {
    "path": "/accounting/asset-capitalizations",
@@ -1017,15 +1033,39 @@
   },
   "accountCategory": {
    "path": "/accounting/account-categories",
-   "records": 108,
+   "records": 161,
    "kind": "catalog",
    "fields": 10
   },
   "financialReportTemplate": {
    "path": "/accounting/financial-report-templates",
+   "records": 13,
+   "kind": "catalog",
+   "fields": 12
+  },
+  "financialNote": {
+   "path": null,
+   "records": 0,
+   "kind": "catalog",
+   "fields": 14
+  },
+  "stockEntryType": {
+   "path": "/search",
    "records": 4,
    "kind": "catalog",
    "fields": 12
+  },
+  "stockEntry": {
+   "path": "/stock/entries",
+   "records": 21,
+   "kind": "document",
+   "fields": 30
+  },
+  "stockReconciliation": {
+   "path": "/stock/counts",
+   "records": 3,
+   "kind": "document",
+   "fields": 21
   }
  }
 }

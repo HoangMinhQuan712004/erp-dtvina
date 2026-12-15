@@ -83,6 +83,14 @@ export interface CompanyView {
   seriesForDepreciationEntry: string | null;
   /** B17: the finance book a report and the ledger take when none is picked (`default_finance_book`). */
   defaultFinanceBook: string | null;
+  /**
+   * K2u-b (màn Thiết lập kho): the stock columns of the company. `inventoryAccountingMethod` (`perpetual` or `periodic`) is read
+   * only: it changes only by the command of `stock/method-change.ts`. The other three are written with the form.
+   */
+  inventoryAccountingMethod: string;
+  enableItemWiseInventoryAccount: boolean;
+  defaultInTransitWarehouse: string | null;
+  defaultWarehouse: string | null;
   /** B17: the revaluation makes itself every `autoErrFrequency` and its journals are approved at once when `submitErrJv`. */
   autoExchangeRateRevaluation: boolean;
   autoErrFrequency: string | null;
@@ -147,6 +155,9 @@ export const COMPANY_FIELDS = [
   'chartOfAccounts',
   ...COMPANY_ACCOUNT_FIELDS,
   'defaultFinanceBook',
+  'enableItemWiseInventoryAccount',
+  'defaultInTransitWarehouse',
+  'defaultWarehouse',
   'autoExchangeRateRevaluation',
   'autoErrFrequency',
   'submitErrJv',
@@ -203,6 +214,11 @@ export function companyView(row: Record<string, unknown>): CompanyView {
     ),
     accountsFrozenTillDate: dateText(row.accountsFrozenTillDate),
     defaultFinanceBook: text(row.defaultFinanceBook),
+    inventoryAccountingMethod:
+      row.inventoryAccountingMethod === 'periodic' ? 'periodic' : 'perpetual',
+    enableItemWiseInventoryAccount: flag(row.enableItemWiseInventoryAccount),
+    defaultInTransitWarehouse: text(row.defaultInTransitWarehouse),
+    defaultWarehouse: text(row.defaultWarehouse),
     autoExchangeRateRevaluation: flag(row.autoExchangeRateRevaluation),
     autoErrFrequency: text(row.autoErrFrequency),
     submitErrJv: flag(row.submitErrJv),
@@ -459,6 +475,22 @@ async function check(
       'The automatic revaluation needs how often it runs.',
       'autoErrFrequency',
     );
+  // K2u-b: the two warehouses of the company are warehouses that exist and hold stock (never a group).
+  for (const field of ['defaultInTransitWarehouse', 'defaultWarehouse'] as const) {
+    const id = next[field];
+    if (!id || id === before[field]) continue;
+    const row = await tx.query
+      .selectFrom('warehouses')
+      .select(['id', 'isGroup', 'active'])
+      .where('id', '=', id)
+      .executeTakeFirst<Record<string, unknown>>();
+    if (!row || flag(row.isGroup) || !flag(row.active))
+      throw new AccountingError(
+        'ACCOUNTING_COMPANY_WAREHOUSE_INVALID',
+        'The warehouse must be an active warehouse that is not a group.',
+        field,
+      );
+  }
   for (const field of [
     'roundOffCostCenter',
     'costCenter',

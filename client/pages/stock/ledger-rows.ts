@@ -1,0 +1,50 @@
+import { useMemo } from 'react';
+
+import { useListData } from '#hooks/use-list-data';
+
+/** A row of the stock ledger (`GET /api/stock/<kind>/:id/ledger`) or of a draft's preview (`.../preview`, rows with names). */
+export interface LedgerRow {
+  readonly id: string;
+  readonly itemCode: string;
+  readonly itemName: string;
+  readonly warehouse: string;
+  readonly warehouseName: string;
+  readonly actualQty: number;
+  readonly stockValueDifference: number;
+  readonly valuationRate: number;
+  readonly qtyAfterTransaction: number;
+  readonly isCancelled?: boolean;
+}
+
+export interface Refusal {
+  readonly reason: string;
+  readonly message?: string;
+  readonly field?: string;
+  readonly metadata?: Readonly<Record<string, unknown>>;
+}
+
+/** The rows of a voucher's stock ledger (or its draft's preview): one read, shared by the tab and its count. */
+export function useStockLedgerRows(
+  kind: 'entries' | 'reconciliations',
+  recordId: string,
+  status: string,
+  version: number,
+  active = true,
+): {
+  readonly rows: readonly LedgerRow[];
+  readonly ready: boolean;
+  readonly error: boolean;
+  /** A draft the posting would refuse: why (the reason code of the refusal). */
+  readonly refused: string | undefined;
+  /** The whole refusal: its reason, the line field it points at and the facts it carries (the item, the warehouse, the day). */
+  readonly refusal: Refusal | undefined;
+} {
+  const path = `stock/${kind}/${encodeURIComponent(recordId)}/${status === 'draft' ? 'preview' : 'ledger'}?v=${version}`;
+  const read = useListData<{ data: { rows: readonly LedgerRow[]; refused?: Refusal } }>(path, {
+    scopes: [`documents/${kind === 'entries' ? 'stockEntry' : 'stockReconciliation'}`],
+    active,
+  });
+  const rows = useMemo(() => read.data?.data.rows ?? [], [read.data]);
+  return { rows, ready: read.data !== undefined, error: Boolean(read.error), refused: read.data?.data.refused?.reason, refusal: read.data?.data.refused };
+}
+

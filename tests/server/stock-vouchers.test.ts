@@ -6,6 +6,7 @@ import {
   DEFAULT_ADMIN_CREDENTIALS,
   signIn,
 } from '@nocobase/app-plugin-authentication/testing';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
 import type { Knex } from 'knex';
 import { expect } from 'vitest';
@@ -574,4 +575,129 @@ test('the standard types of entry cannot be deleted or change purpose; the route
   ).toBe(403);
   expect((await call(member, '/stock/reconciliations/fetch', send({ warehouse: w.warehouse }))).status).toBe(403);
   void app;
+});
+
+test('the list figures give the warehouses of the lines and the shortage of a draft in one call; the resolver places pasted rows', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const item = await newItem(w);
+  // A draft issue of 5 from a warehouse that holds none: one short line, the warehouse only on the line.
+  const draft = await entry(w, 'issue', [{ itemCode: item, qty: 5, sWarehouse: w.warehouse }]);
+  expect(draft.status).toBe(201);
+  const draftId = draft.body.data!.id;
+  // The preview of a draft the posting would refuse answers 200 with the reason, not a 400 (the tab says why).
+  const preview = await call(w.admin, `/stock/entries/${draftId}/preview`);
+  expect(preview.status).toBe(200);
+  expect((preview.body.data as unknown as { refused?: { reason: string }; rows: unknown[] }).refused?.reason).toMatch(/^ACCOUNTING_STOCK_/);
+  const stocked = await newItem(w);
+  const receipt = await approved(w, 'receipt', [{ itemCode: stocked, qty: 10, tWarehouse: w.other, basicRate: 4 }]);
+  const figures = await call(w.admin, `/stock/entries/listFigures?ids=${draftId},${receipt}`);
+  expect(figures.status).toBe(200);
+  const byId = figures.body.data as unknown as Record<string, { fromWarehouses: string[]; toWarehouses: string[]; shortLines: number }>;
+  expect(byId[draftId]).toEqual({ fromWarehouses: [w.warehouse], toWarehouses: [], shortLines: 1 });
+  expect(byId[receipt]).toEqual({ fromWarehouses: [], toWarehouses: [w.other], shortLines: 0 });
+  expect((await call(w.admin, '/stock/entries/listFigures?ids=')).status).toBe(400);
+
+  const knex = await connectionOf(app).client<Knex>();
+  const name = String((await knex('items').where({ id: stocked }).first('name')).name);
+  const houseName = String((await knex('warehouses').where({ id: w.other }).first('name')).name);
+  const placed = await call(
+    w.admin,
+    '/stock/reconciliations/resolve',
+    send({
+      rows: [
+        { item: name.toUpperCase(), warehouse: houseName },
+        { item: stocked, warehouse: w.warehouse },
+        { item: 'không có hàng này', warehouse: w.warehouse },
+      ],
+    }),
+  );
+  expect(placed.status).toBe(200);
+  const rows = (placed.body.data as unknown as { rows: Row[] }).rows;
+  expect(rows[0]).toMatchObject({ itemCode: stocked, warehouse: w.other, since: today });
+  expect(rows[1]).toMatchObject({ itemCode: stocked, warehouse: w.warehouse, since: null });
+  expect(rows[2]).toMatchObject({ itemCode: null, warehouse: w.warehouse });
+});
+
+test('an opening line on a pair that already moved is refused with the item, the warehouse and the day of the first movement', async ({
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const item = await newItem(w);
+  await approved(w, 'receipt', [{ itemCode: item, qty: 4, tWarehouse: w.warehouse, basicRate: 2 }]);
+  const made = await call(
+    w.admin,
+    '/documents/stockReconciliation/records',
+    send({
+      values: { purpose: 'openingStock', postingDate: today },
+      lines: { items: [{ values: { itemCode: item, warehouse: w.warehouse, qty: 3, valuationRate: 5 } }] },
+    }),
+  );
+  const refused = await step(w.admin, 'stockReconciliation', made.body.data!.id, 'submit');
+  const error = refused.body.error as unknown as { reason: string; metadata?: Record<string, unknown> };
+  expect(error.reason).toBe('ACCOUNTING_STOCK_COUNT_OPENING_USED');
+  expect(error.metadata).toMatchObject({ itemCode: item, warehouse: w.warehouse, since: today });
+  expect(typeof error.metadata?.warehouseName).toBe('string');
+  // The draft's preview says the same before anyone presses "Xác nhận": the line it points at and the facts of the refusal.
+  const preview = await call(w.admin, `/stock/reconciliations/${made.body.data!.id}/preview`);
+  expect(preview.status).toBe(200);
+  const answer = preview.body.data as unknown as {
+    refused?: { reason: string; field?: string; metadata?: Record<string, unknown> };
+  };
+  expect(answer.refused?.reason).toBe('ACCOUNTING_STOCK_COUNT_OPENING_USED');
+  expect(answer.refused?.field).toMatch(/^lines\.items\.0\./u);
+  expect(answer.refused?.metadata).toMatchObject({ itemCode: item, warehouse: w.warehouse, since: today });
+});
+
+test('the list figures of a role that views only its own entries leave out the entries outside that scope', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(testApp);
+  const authz = app.container.resolve(authorizationToken);
+  const tag = randomUUID().replaceAll('-', '').slice(0, 6);
+  await authz.permissionSets.create({
+    key: `stockOwn${tag}`,
+    grants: [
+      {
+        resource: { type: 'composite', id: 'doc.stockEntry' },
+        actions: [
+          { action: 'view', policy: { type: 'composite', scopes: { records: 'erp.personal' } } },
+          { action: 'create', policy: { type: 'composite', scopes: {} } },
+        ],
+      },
+    ] as never,
+  });
+  const username = `narrow${tag}`;
+  const made = await w.admin.fetch(
+    '/users',
+    send({ name: `Narrow ${tag}`, username, email: `${username}@example.test`, password: 'Passw0rd!narrow-1' }),
+  );
+  expect(made.status).toBe(201);
+  const { data } = (await made.json()) as { data: { id: string } };
+  await authz.permissionSets.assign({ permissionSet: `stockOwn${tag}`, subject: { type: 'user', id: data.id } });
+  const narrow = await signIn(testApp, { username, password: 'Passw0rd!narrow-1' });
+
+  const item = await newItem(w);
+  const theirs = await call(
+    narrow,
+    '/documents/stockEntry/records',
+    send({
+      values: { stockEntryType: 'stock-entry-type-receipt', postingDate: today },
+      lines: { items: [{ values: { itemCode: item, qty: 2, tWarehouse: w.warehouse, basicRate: 3 } }] },
+    }),
+  );
+  expect(theirs.status).toBe(201);
+  const mine = await entry(w, 'receipt', [{ itemCode: item, qty: 1, tWarehouse: w.warehouse, basicRate: 3 }]);
+  expect(mine.status).toBe(201);
+  const inside = theirs.body.data!.id;
+  const outside = mine.body.data!.id;
+
+  const asNarrow = await call(narrow, `/stock/entries/listFigures?ids=${inside},${outside}`);
+  expect(asNarrow.status).toBe(200);
+  expect(Object.keys(asNarrow.body.data as object)).toEqual([inside]);
+  const asAdmin = await call(w.admin, `/stock/entries/listFigures?ids=${inside},${outside}`);
+  expect(Object.keys(asAdmin.body.data as object).sort()).toEqual([inside, outside].sort());
 });

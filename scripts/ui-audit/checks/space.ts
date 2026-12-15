@@ -300,6 +300,8 @@ export function inputSurface(h: H, _ctx: CheckContext): Finding[] {
   // One form: the nearest section or fold that holds several editable inputs. A surface that differs from its neighbours' is the odd one.
   const groups = new Map<Element, HTMLElement[]>();
   for (const el of editable) {
+    // A line the form marks invalid (`data-invalid`) is tinted on purpose: its inputs are not the odd ones out.
+    if (el.closest('[data-invalid]')) continue;
     const g =
       el.closest('form, [data-slot=doc-fold], section, [data-slot=card]') ??
       h.scope;

@@ -13,11 +13,18 @@ import {
   emptyResponse,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
+import { databaseManagerToken } from '@nocobase/db';
 import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
+import type { Knex } from 'knex';
 import { z } from 'zod';
 
-import { markReplayed, operationReceipt, RECEIPT_NOTE } from '../shared/operation-receipt.js';
+import { userDirectoryToken } from '../users/directory.js';
+import {
+  markReplayed,
+  operationReceipt,
+  RECEIPT_NOTE,
+} from '../shared/operation-receipt.js';
 import {
   stockMethodChangeServiceToken,
   stockPeriodServiceToken,
@@ -41,7 +48,8 @@ const errors = {
 };
 const authzOf = (context: Context) =>
   (context.var as unknown as { authz: AuthorizationContext }).authz;
-const actorOf = (context: Context): string => authzOf(context).identity.principal.id;
+const actorOf = (context: Context): string =>
+  authzOf(context).identity.principal.id;
 
 const Any = z.record(z.string(), z.unknown());
 const Rows = z.array(Any);
@@ -97,6 +105,14 @@ const CompanyChange = z
   })
   .strict();
 
+const ValuationChange = z
+  .object({
+    toMethod: z.string().min(1).max(64),
+    effectiveDate: Day,
+    reason: z.string().max(500).nullable().optional(),
+  })
+  .strict();
+
 export const stockValuationRoutes: AppApiRouteContribution<Application> =
   defineApiRoutes((app) => {
     const router = new Hono();
@@ -105,9 +121,15 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
     const periods = () => app.container.resolve(stockPeriodServiceToken);
     const rates = () => app.container.resolve(stockRatesServiceToken);
     const changes = () => app.container.resolve(stockMethodChangeServiceToken);
-    const allowed = (id: string, action: 'read' | 'create' | 'update' | 'delete') =>
+    const allowed = (
+      id: string,
+      action: 'read' | 'create' | 'update' | 'delete',
+    ) =>
       createMiddleware(async (context, next) => {
-        await authzOf(context).require({ resource: { type: 'settings', id }, action });
+        await authzOf(context).require({
+          resource: { type: 'settings', id },
+          action,
+        });
         await next();
       });
     const receiptOf = (context: Context) =>
@@ -122,11 +144,27 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
       describeRoute({
         tags,
         summary: 'List the price periods',
-        description: 'Months with stock rows, newest first, each with its status (Open, Queued, Running, Closed, Failed) and what the close did.',
+        description:
+          'Months with stock rows, newest first, each with its status (Open, Queued, Running, Closed, Failed) and what the close did.',
         operationId: 'listStockValuationPeriods',
         responses: { '200': dataResponse(Rows), ...errors },
       }),
-      async (context) => context.json({ data: await translate(() => periods().list()) }),
+      async (context) => {
+        const rows = await translate(() => periods().list());
+        // The name of whoever closed a month, from the user directory (the table keeps only the id).
+        const people = app.container.has(userDirectoryToken)
+          ? await app.container.resolve(userDirectoryToken).people()
+          : [];
+        const names = new Map(people.map((person) => [person.id, person.name]));
+        return context.json({
+          data: rows.map((row) => ({
+            ...row,
+            closedByName: row.closedById
+              ? (names.get(row.closedById) ?? null)
+              : null,
+          })),
+        });
+      },
     );
 
     router.get(
@@ -141,7 +179,9 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
       apiValidator('param', PeriodParams),
       async (context) => {
         const { period } = context.req.valid('param');
-        return context.json({ data: await translate(() => periods().get(period)) });
+        return context.json({
+          data: await translate(() => periods().get(period)),
+        });
       },
     );
 
@@ -159,7 +199,9 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
       apiValidator('param', PeriodParams),
       async (context) => {
         const { period } = context.req.valid('param');
-        return context.json({ data: await translate(() => periods().preview(period)) });
+        return context.json({
+          data: await translate(() => periods().preview(period)),
+        });
       },
     );
 
@@ -175,7 +217,9 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
       apiValidator('param', PeriodParams),
       async (context) => {
         const { period } = context.req.valid('param');
-        return context.json({ data: await translate(() => periods().items(period)) });
+        return context.json({
+          data: await translate(() => periods().items(period)),
+        });
       },
     );
 
@@ -195,7 +239,9 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const { period } = context.req.valid('param');
         const receipt = receiptOf(context);
-        const view = await translate(() => periods().request(period, actorOf(context), receipt));
+        const view = await translate(() =>
+          periods().request(period, actorOf(context), receipt),
+        );
         markReplayed(context, receipt);
         return context.json({ data: view }, 202);
       },
@@ -215,7 +261,9 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const { period } = context.req.valid('param');
         const receipt = receiptOf(context);
-        const view = await translate(() => periods().reopen(period, actorOf(context), receipt));
+        const view = await translate(() =>
+          periods().reopen(period, actorOf(context), receipt),
+        );
         markReplayed(context, receipt);
         return context.json({ data: view });
       },
@@ -235,8 +283,26 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const { warehouse } = context.req.valid('query');
         return context.json({
-          data: await translate(() => rates().listMargins(warehouse ? { warehouse } : {})),
+          data: await translate(() =>
+            rates().listMargins(warehouse ? { warehouse } : {}),
+          ),
         });
+      },
+    );
+
+    router.get(
+      '/stock/valuation/retail-margins/example',
+      allowed('stock.retailMargins', 'read'),
+      describeRoute({
+        tags,
+        summary: 'A worked example of the retail method',
+        description:
+          'How many items use the retail method, and the first item and warehouse with a margin and a price today priced the way a posting would (`example`, `null` when there is none).',
+        operationId: 'exampleStockRetailMargin',
+        responses: { '200': dataResponse(Any), ...errors },
+      }),
+      async (context) => {
+        return context.json({ data: await translate(() => rates().example()) });
       },
     );
 
@@ -246,7 +312,9 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
       describeRoute({
         tags,
         summary: 'Add a retail margin',
-        description: 'By warehouse (or its parent), item group (empty = all) and day; the issue rate is the price without tax less this margin.' + RECEIPT_NOTE,
+        description:
+          'By warehouse (or its parent), item group (empty = all) and day; the issue rate is the price without tax less this margin.' +
+          RECEIPT_NOTE,
         operationId: 'createStockRetailMargin',
         responses: { '201': dataResponse(Any), ...errors },
       }),
@@ -254,7 +322,9 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const input = context.req.valid('json');
         const receipt = receiptOf(context);
-        const view = await translate(() => rates().createMargin(input, actorOf(context), receipt));
+        const view = await translate(() =>
+          rates().createMargin(input, actorOf(context), receipt),
+        );
         markReplayed(context, receipt);
         return context.json({ data: view }, 201);
       },
@@ -275,7 +345,9 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
         const { id } = context.req.valid('param');
         const input = context.req.valid('json');
         const receipt = receiptOf(context);
-        const view = await translate(() => rates().updateMargin(id, input, actorOf(context), receipt));
+        const view = await translate(() =>
+          rates().updateMargin(id, input, actorOf(context), receipt),
+        );
         markReplayed(context, receipt);
         return context.json({ data: view });
       },
@@ -312,7 +384,12 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
       }),
       apiValidator(
         'query',
-        z.object({ itemCode: Id.optional(), kind: z.enum(['standard', 'book']).optional() }).strict(),
+        z
+          .object({
+            itemCode: Id.optional(),
+            kind: z.enum(['standard', 'book']).optional(),
+          })
+          .strict(),
       ),
       async (context) => {
         const query = context.req.valid('query');
@@ -333,7 +410,9 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
       describeRoute({
         tags,
         summary: 'Add a standard cost or book rate',
-        description: 'From a day on; the item must be valued by the method of the kind (Standard Cost or Book Rate).' + RECEIPT_NOTE,
+        description:
+          'From a day on; the item must be valued by the method of the kind (Standard Cost or Book Rate).' +
+          RECEIPT_NOTE,
         operationId: 'createStockStandardCost',
         responses: { '201': dataResponse(Any), ...errors },
       }),
@@ -341,7 +420,9 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const input = context.req.valid('json');
         const receipt = receiptOf(context);
-        const view = await translate(() => rates().createCost(input, actorOf(context), receipt));
+        const view = await translate(() =>
+          rates().createCost(input, actorOf(context), receipt),
+        );
         markReplayed(context, receipt);
         return context.json({ data: view }, 201);
       },
@@ -362,7 +443,9 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
         const { id } = context.req.valid('param');
         const input = context.req.valid('json');
         const receipt = receiptOf(context);
-        const view = await translate(() => rates().updateCost(id, input, actorOf(context), receipt));
+        const view = await translate(() =>
+          rates().updateCost(id, input, actorOf(context), receipt),
+        );
         markReplayed(context, receipt);
         return context.json({ data: view });
       },
@@ -393,14 +476,21 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
       allowed('stock.methodChange', 'read'),
       describeRoute({
         tags,
-        summary: 'The changes of method made, and the days one may take effect on',
-        description: '`dates` are the first days of the fiscal years that have begun.',
+        summary:
+          'The changes of method made, and the days one may take effect on',
+        description:
+          '`dates` are the first days of the fiscal years; a `future` one has not come, and a change set for it waits (`pending`).',
         operationId: 'listStockMethodChanges',
         responses: { '200': dataResponse(Any), ...errors },
       }),
       apiValidator(
         'query',
-        z.object({ scope: z.enum(['item', 'company']).optional(), itemCode: Id.optional() }).strict(),
+        z
+          .object({
+            scope: z.enum(['item', 'company', 'companyValuation']).optional(),
+            itemCode: Id.optional(),
+          })
+          .strict(),
       ),
       async (context) => {
         const query = context.req.valid('query');
@@ -413,7 +503,15 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
             changes().dates(),
           ]),
         );
-        return context.json({ data: { changes: list, dates } });
+        // K2u-b: whether the ledger has any row yet, which is what locks the method choices of Thiết lập kho.
+        const knex = await app.container
+          .resolve(databaseManagerToken)
+          .connection()
+          .client<Knex>();
+        const used: unknown = await knex('stock_ledger_entries').first('id');
+        return context.json({
+          data: { changes: list, dates, hasLedger: used !== undefined },
+        });
       },
     );
 
@@ -433,7 +531,9 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const input = context.req.valid('json');
         const receipt = receiptOf(context);
-        const view = await translate(() => changes().changeItem(input, actorOf(context), receipt));
+        const view = await translate(() =>
+          changes().changeItem(input, actorOf(context), receipt),
+        );
         markReplayed(context, receipt);
         return context.json({ data: view }, 201);
       },
@@ -455,9 +555,53 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const input = context.req.valid('json');
         const receipt = receiptOf(context);
-        const view = await translate(() => changes().changeCompany(input, actorOf(context), receipt));
+        const view = await translate(() =>
+          changes().changeCompany(input, actorOf(context), receipt),
+        );
         markReplayed(context, receipt);
         return context.json({ data: view }, 201);
+      },
+    );
+
+    router.post(
+      '/stock/valuation/method-changes/company-valuation',
+      allowed('stock.methodChange', 'update'),
+      describeRoute({
+        tags,
+        summary: 'Change the default valuation method of the company',
+        description:
+          'The method the items without one of their own are valued by, from the first day of a fiscal year with no stock voucher from that day on but opening stock. A day to come is kept as a change that waits and takes effect on that day; nothing is valued again backwards.' +
+          RECEIPT_NOTE,
+        operationId: 'changeStockCompanyValuationMethod',
+        responses: { '201': dataResponse(Any), ...errors },
+      }),
+      apiValidator('json', ValuationChange),
+      async (context) => {
+        const input = context.req.valid('json');
+        const receipt = receiptOf(context);
+        const view = await translate(() =>
+          changes().changeCompanyValuation(input, actorOf(context), receipt),
+        );
+        markReplayed(context, receipt);
+        return context.json({ data: view }, 201);
+      },
+    );
+
+    router.delete(
+      '/stock/valuation/method-changes/:id',
+      allowed('stock.methodChange', 'update'),
+      describeRoute({
+        tags,
+        summary: 'Cancel a change of method that waits for its day',
+        description: 'A change already in force is history and is refused.',
+        operationId: 'cancelStockMethodChange',
+        responses: { '200': dataResponse(Any), ...errors },
+      }),
+      apiValidator('param', z.object({ id: Id }).strict()),
+      async (context) => {
+        const { id } = context.req.valid('param');
+        await translate(() => changes().cancel(id, actorOf(context)));
+        return context.json({ data: { id } });
       },
     );
 

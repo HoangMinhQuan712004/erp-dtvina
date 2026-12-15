@@ -12,7 +12,7 @@ import { cn } from 'cn';
 
 import { DatePicker } from '#components/date-picker';
 import { FieldError, FieldHint } from '#components/overlay';
-import { Input } from '#components/ui/input';
+import { TimeInput } from '#components/time-input';
 import { Switch } from '#components/ui/switch';
 import {
   Tooltip,
@@ -524,13 +524,11 @@ export function LockedDate({
         className={cn('min-w-0 flex-1', invalid && DOC_INVALID_CLASS)}
       />
       {unlocked ? (
-        <Input
-          type='time'
-          aria-label={t('doc.lock.time')}
+        <TimeInput
+          label={t('doc.lock.time')}
           value={time ?? ''}
           disabled={disabled}
-          onChange={(event) => onTimeChange?.(event.target.value)}
-          className='w-28 shrink-0 tabular-nums'
+          onChange={(next) => onTimeChange?.(next)}
         />
       ) : null}
     </div>

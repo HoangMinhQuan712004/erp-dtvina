@@ -55,6 +55,7 @@ import {
 import { documentTypeTone } from '#components/command-palette-model';
 import { useDrawerHeadControls } from '#components/drawer-head';
 import { HeadTile } from '#components/head-tile';
+import { IconTile } from '#components/icon-tile';
 import { RecordTabStrip } from '#components/record-frame/tab-strip';
 import {
   RecordPeopleContext,
@@ -159,6 +160,8 @@ export interface RecordMenuItem {
   readonly icon?: LucideIcon;
   readonly onSelect: () => void;
   readonly disabled?: boolean;
+  /** A muted line under the label; with `disabled`, the reason (application change for the warehouse's menu, docs/design/kho-ui.md). */
+  readonly description?: string;
   /** A line above the entry, so the menu reads in groups (Nhân bản and the link; the type's own; Xoá). */
   readonly separatorBefore?: boolean;
 }
@@ -265,6 +268,8 @@ export interface RecordPageProps {
   readonly presentation?: 'page' | 'drawer';
   /** The header's icon; a document's by default. */
   readonly icon?: LucideIcon;
+  /** The header tile's colour when the record's own kind sets it (a stock entry: in, out or transfer); the type's by default. */
+  readonly tone?: ReturnType<typeof documentTypeTone>;
   /** Labels beside the name, in the header and in "Tóm tắt". */
   readonly badges?: (bundle: RecordPageBundle) => ReactNode;
   /** True when the type's `badges` already say the status (an approved invoice: its payment status): the status path is then not drawn, so a page has one status label. */
@@ -281,6 +286,8 @@ export interface RecordPageProps {
   ) => ReactNode;
   /** Xoá as the type asks it, in place of the page's own confirmation. */
   readonly onDelete?: (bundle: RecordPageBundle) => void;
+  /** Why Xoá cannot be used now: the entry stays in the menu, disabled, with this reason under it. */
+  readonly deleteBlocked?: (bundle: RecordPageBundle) => string | undefined;
   /** Data scopes whose announced changes read this record again (`announceDataChange`). */
   readonly watch?: readonly string[];
   /** What the type does around the submit step: ask first, show a refusal at its cell (accounting documents). */
@@ -334,7 +341,7 @@ function usePageFrame(sideFromPx: number): {
   readonly wide: boolean;
   /** From 64rem of page: the document frame's two columns (the frame's own rule, `DocumentFrame`). */
   readonly wideFrame: boolean;
-  /** Under 36rem of page the head does not fit its arrows: ‹ › move into "…" (rule 36). */
+  /** Under 42rem of page the head does not fit its arrows: ‹ › move into "…" (rule 36). */
   readonly narrowHead: boolean;
   /** The bar under both columns reports its height, so the columns leave it room. */
   readonly attachBar: (node: HTMLElement | null) => void;
@@ -388,9 +395,11 @@ function usePageFrame(sideFromPx: number): {
             (parseFloat(getComputedStyle(document.documentElement).fontSize) ||
               16),
       );
+      // 42rem, not 36: a tablet's drawer (about 40rem) with ‹ › beside "…" and × leaves the number and its status chip
+      // less than their 16rem, so the chip dropped under the number (rule 36, K2u-a review 2026-12-16).
       setNarrowHead(
         root.clientWidth <
-          36 *
+          42 *
             (parseFloat(getComputedStyle(document.documentElement).fontSize) ||
               16),
       );
@@ -627,6 +636,7 @@ function LoadedRecordPage({
   feed,
   activity,
   icon,
+  tone: toneOverride,
   badges: badgesOf,
   singleStatus: singleStatusOf,
   blocks,
@@ -640,6 +650,7 @@ function LoadedRecordPage({
   dirtyCount,
   stateActions,
   onDelete,
+  deleteBlocked,
   watch,
   submitGate,
   saveInHeader = true,
@@ -1007,7 +1018,7 @@ function LoadedRecordPage({
 
   const status = record.status;
   const neighbours = neighboursOf(type, recordId);
-  const tone = documentTypeTone(type, data.type.tone);
+  const tone = toneOverride ?? documentTypeTone(type, data.type.tone);
   const process = data.process;
   const isDocument = data.type.kind === 'document';
   const creates =
@@ -1385,7 +1396,16 @@ function LoadedRecordPage({
                 disabled={item.disabled}
               >
                 {Icon ? <Icon /> : null}
-                {item.label}
+                {item.description ? (
+                  <span className='flex flex-col'>
+                    {item.label}
+                    <span className='text-xs font-normal whitespace-normal text-muted-foreground'>
+                      {item.description}
+                    </span>
+                  </span>
+                ) : (
+                  item.label
+                )}
               </DropdownMenuItem>
             </Fragment>
           );
@@ -1395,12 +1415,22 @@ function LoadedRecordPage({
             <DropdownMenuSeparator />
             <DropdownMenuItem
               variant='destructive'
+              disabled={Boolean(deleteBlocked?.(data))}
               onClick={() =>
                 onDelete ? onDelete(data) : setConfirmDelete(true)
               }
             >
               <Trash2 />
-              {t('docs.actions.delete')}
+              {deleteBlocked?.(data) ? (
+                <span className='flex flex-col'>
+                  {t('docs.actions.delete')}
+                  <span className='text-xs font-normal whitespace-normal text-muted-foreground'>
+                    {deleteBlocked(data)}
+                  </span>
+                </span>
+              ) : (
+                t('docs.actions.delete')
+              )}
             </DropdownMenuItem>
           </>
         ) : null}
@@ -1442,12 +1472,22 @@ function LoadedRecordPage({
       {drawerStart ? (
         <div className='col-start-1 row-start-1 self-start'>{drawerStart}</div>
       ) : null}
-      <HeadTile
-        icon={icon ?? FileText}
-        tone={tone}
-        size={40}
-        className='row-span-1 @max-xl/record:hidden'
-      />
+      {/* A page that gives its own tone (the stock entry: green in, orange out, teal transfer) skips the subsystem's tone of HeadTile. */}
+      {toneOverride ? (
+        <IconTile
+          icon={icon ?? FileText}
+          tone={tone}
+          size={40}
+          className='row-span-1 @max-[42rem]/record:hidden'
+        />
+      ) : (
+        <HeadTile
+          icon={icon ?? FileText}
+          tone={tone}
+          size={40}
+          className='row-span-1 @max-[42rem]/record:hidden'
+        />
+      )}
       <div
         className={cn(
           'min-w-0',
@@ -1475,24 +1515,47 @@ function LoadedRecordPage({
           ) : null}
         </p>
         <div className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
-          <h1
-            className={cn(
-              'min-w-0 font-heading text-20 font-bold break-words',
-              // A number such as HDB-2026-00003 is one word: never broken at its hyphens. A long word (a stored id of 40
-              // characters) is not a number: it may break anywhere, or it runs under the close button (390, rule 36).
-              typeof title === 'string' && !/\s/u.test(title)
-                ? title.length <= 24
-                  ? 'whitespace-nowrap'
-                  : '[overflow-wrap:anywhere]'
-                : null,
-            )}
-          >
-            {title}
-          </h1>
-          {context.singleStatus ? null : (
-            <StatusPath status={status} process={process} />
-          )}
-          {context.badges}
+          {/* The title and its chips flow as one run of text: a title on several lines keeps the chip after its last word (rule 36). */}
+          <div className='min-w-0'>
+            {(() => {
+              const chips = (
+                <span className='contents [&>*]:ml-2 [&>*]:align-middle'>
+                  {context.singleStatus ? null : (
+                    <StatusPath status={status} process={process} />
+                  )}
+                  {context.badges}
+                </span>
+              );
+              const cut =
+                typeof title === 'string' ? title.search(/\s\S+$/u) : -1;
+              const oneWord = typeof title === 'string' && cut < 0;
+              const headClass = cn(
+                'min-w-0 inline font-heading text-20 font-bold break-words',
+                // A number such as HDB-2026-00003 is one word: never broken at its hyphens. A long word (a stored id of 40
+                // characters) is not a number: it may break anywhere, or it runs under the close button (390, rule 36).
+                oneWord
+                  ? title.length <= 24
+                    ? 'whitespace-nowrap'
+                    : '[overflow-wrap:anywhere]'
+                  : null,
+              );
+              // A name of several words keeps its chips glued to the last word: when the line is full the last word moves down with
+              // the chips (a word joiner glues them), so the chip stands on the last line of the name and never on a row of its own (rule 36).
+              return typeof title === 'string' && cut >= 0 ? (
+                <h1 className={headClass}>
+                  {title}
+                  {/* U+2060 forbids a break between the last word and the first chip. */}
+                  {'\u2060'}
+                  {chips}
+                </h1>
+              ) : (
+                <>
+                  <h1 className={headClass}>{title}</h1>
+                  {chips}
+                </>
+              );
+            })()}
+          </div>
           {bandSummary && bandOut ? (
             <SummaryLine items={bandSummary} onClick={scrollToTop} />
           ) : null}

@@ -65,7 +65,7 @@ import { RecordPeopleGroup } from '#components/record-page/record-people';
 import { useCatalogLinks } from './links.js';
 import { STATE_TONES, stateOf } from './list-model.js';
 import type { CatalogPlace } from './modules.js';
-import { CATALOG_PARTS } from './parts.js';
+import { CATALOG_PARTS, type CatalogHead } from './parts.js';
 
 /** A form being edited, and the version of the record it started from. */
 interface Edits {
@@ -75,6 +75,7 @@ interface Edits {
 }
 
 const noSummary = () => [];
+const noHead = (): CatalogHead => ({});
 
 /** How many boxes and line tables an edit has changed since the record was read. */
 function changedCount(
@@ -103,6 +104,7 @@ function InfoTab({
   edits,
   onEdit,
   editing,
+  live,
   sideHolds,
   onStartEdit,
   onLeaveEdit,
@@ -115,6 +117,8 @@ function InfoTab({
   readonly onEdit: (edits: Edits) => void;
   /** The tab shows the form (true) or the record read (false, how a drawer opens). */
   readonly editing: boolean;
+  /** The form is always open for the person who may edit (`CatalogParts.liveEdit`): the save bar shows only once something changed. */
+  readonly live?: boolean;
   /** The side column is drawn and holds numbers: "Người" stands in it from 48rem. */
   readonly sideHolds: boolean;
   readonly onStartEdit: () => void;
@@ -192,7 +196,7 @@ function InfoTab({
       // short (wave 6a: it floated mid-screen), the way the invoice's bar does.
       className='flex min-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-2.5rem)] flex-col gap-5 @container/doc @xl/record:min-h-[calc(var(--record-viewport-height,100dvh)-var(--record-sticky-height,0px)-3.5rem)]'
       onKeyDownCapture={
-        editing
+        editing && (!live || changed)
           ? (event) => {
               // Esc steps back to reading (asking first when something was typed) instead of closing the drawer. A list
               // that is open takes the key for itself first, and so does a dialog above this one.
@@ -231,7 +235,7 @@ function InfoTab({
         mode='edit'
         idPrefix={`catalog-${place.key}`}
         recordId={String(record.id)}
-        autoFocus={editing ? firstBox(config) : undefined}
+        autoFocus={editing && !live ? firstBox(config) : undefined}
       />
       {Preview ? <Preview draft={draft} /> : null}
       {/* A page with no side column ends in "Người" (rule 27), above the bar. */}
@@ -242,7 +246,7 @@ function InfoTab({
       >
         <RecordPeopleGroup assignments={config.drawer !== 'simple'} />
       </div>
-      {editing && canEdit ? (
+      {editing && canEdit && live && !changed ? null : editing && canEdit ? (
         <DocBar
           className='mt-auto -mx-4 -mb-4 @xl/record:-mx-6 @xl/record:-mb-6'
           edited={changed}
@@ -412,11 +416,16 @@ function CatalogRecord({
   const useSummary = CATALOG_PARTS[type]?.useSummary ?? noSummary;
   const [bundle, setBundle] = useState<RecordPageBundle>();
   const summary = useSummary(bundle, place);
+  const head = (CATALOG_PARTS[type]?.useHead ?? noHead)(bundle);
   // The record's own answer to "may this person change it", read from the bundle the page holds.
   const mayEdit = bundle ? isEditable(bundle) : false;
+  // A live-edit catalog (item, warehouse) has no "Sửa": the form is open for whoever may edit a record still in use.
+  const live = Boolean(CATALOG_PARTS[type]?.liveEdit);
+  const formOpen =
+    editing || (live && mayEdit && bundle?.record.active !== false);
   // `E` opens the form while the record is read, unless the cursor is in a box or a dialog is open.
   useEffect(() => {
-    if (editing || !mayEdit) return;
+    if (editing || !mayEdit || live) return;
     const onKey = (event: KeyboardEvent) => {
       if (
         event.key.toLowerCase() !== 'e' ||
@@ -445,7 +454,7 @@ function CatalogRecord({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [editing, mayEdit]);
+  }, [editing, mayEdit, live]);
 
   // "Ngừng dùng", or "Tạm khoá" for a customer on hold; a record in use and free of holds shows nothing.
   const stateBadge = (page: RecordPageBundle) => {
@@ -488,6 +497,7 @@ function CatalogRecord({
               })
             : textOf(record.name)
         }
+        purpose={() => head.purpose}
         // The code is not a box (it never changes): it is the small line above the name.
         code={({ record }) => (hideCode ? null : textOf(record.code))}
         // The head is drawn on every tab, so the summary also reads when the drawer opens on "Nhật ký".
@@ -495,6 +505,7 @@ function CatalogRecord({
           <>
             <BundleReport bundle={current} onBundle={setBundle} />
             {stateBadge(current)}
+            {current.record.active === false ? null : head.badge}
           </>
         )}
         // A catalog shows who is responsible, except the accounting set-up ones (`noOwner`, owner 2026-11-28); only the
@@ -548,7 +559,8 @@ function CatalogRecord({
                 description={description}
                 edits={edits}
                 onEdit={setEdits}
-                editing={editing}
+                editing={formOpen}
+                live={live}
                 sideHolds={summary.length > 0}
                 onStartEdit={() => setEditing(true)}
                 onLeaveEdit={(discard) => {
@@ -558,7 +570,13 @@ function CatalogRecord({
               />
             ),
           },
-          ...(CATALOG_PARTS[type]?.tabs?.((key) => t(key)) ?? []),
+          ...(CATALOG_PARTS[type]?.tabs?.((key) => t(key)) ?? []).map(
+            (tab) => ({
+              ...tab,
+              count: head.counts?.[tab.value] ?? tab.count,
+              hidden: head.hiddenTabs?.includes(tab.value) ?? tab.hidden,
+            }),
+          ),
         ]}
         saveInHeader={false}
         stateActions={(page, head) => {
@@ -570,6 +588,7 @@ function CatalogRecord({
             // A narrow head does not draw it at all (the bar at the pane's foot edits): a button hidden by CSS would still count
             // as an action on the head's row and keep "…" on a row of its own under the close button (rule 36).
             !editing &&
+            !live &&
             editable &&
             !head.narrowHead &&
             current.record.active !== false ? (
@@ -631,7 +650,15 @@ function CatalogRecord({
                   icon: record.active === false ? RotateCcw : CircleOff,
                   separatorBefore: partyReports.length === 0,
                   // Unsaved changes would be lost to a record that then reads only.
-                  disabled: dirty && record.active !== false,
+                  disabled:
+                    Boolean(
+                      head.deactivateBlocked && record.active !== false,
+                    ) ||
+                    (dirty && record.active !== false),
+                  description:
+                    record.active === false
+                      ? undefined
+                      : head.deactivateBlocked,
                   onSelect: () =>
                     void actions.setActive(
                       subjectOf(record),
@@ -642,6 +669,7 @@ function CatalogRecord({
             : []),
         ]}
         onDelete={({ record }) => actions.askDelete(subjectOf(record))}
+        deleteBlocked={() => head.deleteBlocked}
         dirty={dirty}
         onSave={save}
         onDiscard={() => setEdits(undefined)}

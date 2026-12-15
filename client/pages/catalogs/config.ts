@@ -332,7 +332,16 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
     card: ['parentWarehouse', 'addressLine1', 'city'],
     // warehouse.json "Contact" section: the email and the two phones, then the address by line; a fold, like the party's.
     form: [
-      { rows: ['code', 'name', 'parentWarehouse', 'isGroup'] },
+      {
+        rows: [
+          'code',
+          'name',
+          'parentWarehouse',
+          'isGroup',
+          'warehouseType',
+          'account',
+        ],
+      },
       {
         title: 'catalogForm.groups.contact',
         fold: true,

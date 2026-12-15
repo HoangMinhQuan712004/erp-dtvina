@@ -321,7 +321,7 @@ function Composer({
             className={
               expanded
                 ? 'max-h-60 min-h-20'
-                : 'max-h-9 min-h-9 pointer-coarse:max-h-11 pointer-coarse:min-h-11'
+                : 'max-h-8 min-h-8 pointer-coarse:max-h-11 pointer-coarse:min-h-11'
             }
             onChange={(event) => {
               setBody(event.target.value);

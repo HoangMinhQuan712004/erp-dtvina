@@ -218,7 +218,7 @@ export function rightAlignedParagraph(h: H, _ctx: CheckContext): Finding[] {
     if (s.textAlign !== 'right' && s.textAlign !== 'end') continue;
     if (
       el.closest(
-        'table, [role=grid], [data-slot=doc-lines], [data-slot=data-table], input, textarea',
+        'table, [role=grid], [data-slot=doc-lines], [data-slot=doc-lines-head-grid], [data-slot=data-table], input, textarea',
       )
     )
       continue;

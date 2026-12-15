@@ -136,7 +136,8 @@ describe('the form of every catalog', () => {
     // The UOM category came with the catalog masters (2026-12-01).
     uom: 7,
     itemGroup: 4,
-    warehouse: 12,
+    // K2u-b added the warehouse type and the warehouse's own account (stock UI): 12 -> 14.
+    warehouse: 14,
     customerGroup: 6,
     territory: 4,
     item: 21,

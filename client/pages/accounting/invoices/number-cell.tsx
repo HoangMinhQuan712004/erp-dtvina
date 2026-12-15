@@ -20,6 +20,7 @@ export function NumberCell({
   last = false,
   className,
   id,
+  placeholder,
 }: {
   readonly value: string;
   readonly onChange: (value: string) => void;
@@ -31,6 +32,8 @@ export function NumberCell({
   readonly last?: boolean;
   readonly className?: string;
   readonly id?: string;
+  /** What an empty cell says ("Chưa đếm" in a stock count). */
+  readonly placeholder?: string;
 }): ReactElement {
   const { i18n } = useTranslation();
   const [typed, setTyped] = useState<string>();
@@ -45,6 +48,7 @@ export function NumberCell({
       inputMode={unit === 'money' ? 'numeric' : 'decimal'}
       enterKeyHint={last ? 'done' : 'next'}
       autoComplete='off'
+      placeholder={placeholder}
       readOnly={readOnly}
       aria-invalid={invalid || undefined}
       className={cn(

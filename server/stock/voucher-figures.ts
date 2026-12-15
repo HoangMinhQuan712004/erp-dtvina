@@ -143,6 +143,141 @@ export async function entryContext(
   };
 }
 
+
+/** What a list of stock entries shows besides the header: the warehouses the lines touch and, for a draft, how many lines are short. */
+export interface EntryListFigures {
+  readonly fromWarehouses: readonly string[];
+  readonly toWarehouses: readonly string[];
+  readonly shortLines: number;
+}
+
+/**
+ * The figures for the vouchers of ONE page of the entry list, in one query however many vouchers there are (performance.md): the lines of
+ * the vouchers joined to the bin of their source warehouse. A line is short when its source warehouse holds less than it takes; a voucher
+ * that is not a draft has none (its stock is posted). Warehouses come from the lines, so an entry whose header has none still shows them.
+ */
+export async function entryListFigures(
+  connection: DatabaseConnection,
+  ids: readonly string[],
+): Promise<Record<string, EntryListFigures>> {
+  const found: Record<string, EntryListFigures> = {};
+  const unique = [...new Set(ids)];
+  if (!unique.length) return found;
+  const knex = await connection.client<Knex>();
+  const rows = (await knex(`${snake(STOCK_ENTRY_ITEMS_COLLECTION)} as i`)
+    .join(`${snake(STOCK_ENTRY_COLLECTION)} as h`, 'h.id', 'i.document_id')
+    .leftJoin('stock_bins as b', function join() {
+      this.on('b.item_code', 'i.item_code').andOn('b.warehouse', 'i.s_warehouse');
+    })
+    .whereIn('h.id', unique)
+    .select(
+      'h.id as id',
+      'h.status as status',
+      'i.s_warehouse as s',
+      'i.t_warehouse as t',
+      'i.qty as qty',
+      'b.actual_qty as onHand',
+    ));
+  const from = new Map<string, Set<string>>();
+  const to = new Map<string, Set<string>>();
+  const short = new Map<string, number>();
+  for (const row of rows) {
+    const id = String(row.id);
+    if (text(row.s)) (from.get(id) ?? from.set(id, new Set()).get(id)!).add(text(row.s)!);
+    if (text(row.t)) (to.get(id) ?? to.set(id, new Set()).get(id)!).add(text(row.t)!);
+    if (row.status === 'draft' && text(row.s) && numberOf(row.qty) > numberOf(row.onHand))
+      short.set(id, (short.get(id) ?? 0) + 1);
+  }
+  for (const id of unique)
+    found[id] = {
+      fromWarehouses: [...(from.get(id) ?? [])],
+      toWarehouses: [...(to.get(id) ?? [])],
+      shortLines: short.get(id) ?? 0,
+    };
+  return found;
+}
+
+export interface ResolvedOpeningRow {
+  readonly itemCode: string | null;
+  readonly itemName: string | null;
+  readonly stockUom: string | null;
+  readonly warehouse: string | null;
+  readonly warehouseName: string | null;
+  /** The day of the first movement of the pair, when it has moved: an opening stock cannot go on it. */
+  readonly since: string | null;
+}
+
+/**
+ * Rows pasted from a sheet into an opening stock: each item (by code or by name) and each warehouse (by id or by name) is found, and the
+ * day of the first movement of every pair is given, in three queries however many rows (performance.md). A text that matches nothing, or
+ * more than one name, comes back null: the screen says which rows it could not place.
+ */
+export async function resolveOpeningRows(
+  connection: DatabaseConnection,
+  rows: readonly { readonly item: string; readonly warehouse?: string | null }[],
+): Promise<{ readonly rows: readonly ResolvedOpeningRow[] }> {
+  const knex = await connection.client<Knex>();
+  const lower = (value: string): string => value.trim().toLowerCase();
+  const itemKeys = [...new Set(rows.map((row) => row.item.trim()).filter(Boolean))];
+  const houseKeys = [
+    ...new Set(rows.map((row) => (row.warehouse ?? '').trim()).filter(Boolean)),
+  ];
+  const items = itemKeys.length
+    ? ((await knex('items')
+        .where('is_stock_item', true)
+        .where((q) =>
+          q
+            .whereIn('id', itemKeys)
+            .orWhereIn('code', itemKeys)
+            .orWhereIn(knex.raw('lower(name)') as never, itemKeys.map(lower)),
+        )
+        .select('id', 'name', 'uom')))
+    : [];
+  const houses = houseKeys.length
+    ? ((await knex('warehouses')
+        .where((q) =>
+          q.whereIn('id', houseKeys).orWhereIn(knex.raw('lower(name)') as never, houseKeys.map(lower)),
+        )
+        .select('id', 'name')))
+    : [];
+  const pick = (list: readonly Row[], key: string): Row | undefined => {
+    const byId = list.find((row) => String(row.id) === key.trim() || text(row.code) === key.trim());
+    if (byId) return byId;
+    const named = list.filter((row) => lower(String(text(row.name) ?? '')) === lower(key));
+    return named.length === 1 ? named[0] : undefined;
+  };
+  const placed = rows.map((row) => ({
+    item: pick(items, row.item),
+    warehouse: row.warehouse ? pick(houses, row.warehouse) : undefined,
+  }));
+  const codes = [...new Set(placed.map((row) => (row.item ? String(row.item.id) : '')).filter(Boolean))];
+  const ids = [...new Set(placed.map((row) => (row.warehouse ? String(row.warehouse.id) : '')).filter(Boolean))];
+  const moved = new Map<string, string>();
+  if (codes.length && ids.length) {
+    const firsts = (await knex('stock_ledger_entries')
+      .whereIn('item_code', codes)
+      .whereIn('warehouse', ids)
+      .where('is_cancelled', false)
+      .groupBy('item_code', 'warehouse')
+      .select('item_code', 'warehouse')
+      .min('posting_date as since'));
+    for (const row of firsts) moved.set(`${String(row.item_code)}\u0000${String(row.warehouse)}`, String(text(row.since) ?? ''));
+  }
+  return {
+    rows: placed.map((row) => ({
+      itemCode: row.item ? String(row.item.id) : null,
+      itemName: row.item ? text(row.item.name) : null,
+      stockUom: row.item ? text(row.item.uom) : null,
+      warehouse: row.warehouse ? String(row.warehouse.id) : null,
+      warehouseName: row.warehouse ? text(row.warehouse.name) : null,
+      since:
+        row.item && row.warehouse
+          ? (moved.get(`${String(row.item.id)}\u0000${String(row.warehouse.id)}`) ?? null)
+          : null,
+    })),
+  };
+}
+
 /** "Lấy hàng từ kho": the items a warehouse holds (of a group, or the ones named), with their book figure, for a count to start from. */
 export async function fetchForCount(
   connection: DatabaseConnection,
@@ -304,6 +439,114 @@ export async function receiveDraft(connection: DatabaseConnection, outgoingId: s
         steDetail: String(line.id),
       }))
       .filter((line) => line.qty > 0),
+  };
+}
+
+/** A row of the stock ledger as the "Sổ kho" tab of a voucher reads it, with the names of its item and warehouse. */
+export interface VoucherLedgerRow {
+  readonly id: string;
+  readonly itemCode: string;
+  readonly itemName: string;
+  readonly warehouse: string;
+  readonly warehouseName: string;
+  readonly voucherDetailNo: string | null;
+  readonly actualQty: number;
+  readonly stockValueDifference: number;
+  readonly valuationRate: number;
+  readonly qtyAfterTransaction: number;
+  readonly stockValue: number;
+  readonly stockUom: string | null;
+  readonly isCancelled: boolean;
+  readonly postingDate: string | null;
+}
+
+/** The names of the items and warehouses of some rows, in two reads however many rows there are. */
+async function namesOf(
+  connection: DatabaseConnection,
+  rows: readonly { readonly itemCode: string; readonly warehouse: string }[],
+): Promise<{ item: Map<string, string>; warehouse: Map<string, string> }> {
+  const knex = await connection.client<Knex>();
+  const itemIds = [...new Set(rows.map((row) => row.itemCode))];
+  const warehouseIds = [...new Set(rows.map((row) => row.warehouse))];
+  const items = itemIds.length
+    ? ((await knex('items').whereIn('id', itemIds).select('id', 'name')))
+    : [];
+  const warehouses = warehouseIds.length
+    ? ((await knex('warehouses').whereIn('id', warehouseIds).select('id', 'name')))
+    : [];
+  return {
+    item: new Map(items.map((row) => [String(row.id), String(text(row.name) ?? row.id)])),
+    warehouse: new Map(warehouses.map((row) => [String(row.id), String(text(row.name) ?? row.id)])),
+  };
+}
+
+/**
+ * The ledger rows a voucher wrote (a cancelled voucher's rows and their reversals both stay), oldest first, for the "Sổ kho" tab of an
+ * approved or cancelled voucher. One read of the voucher's index and two for the names.
+ */
+export async function voucherLedger(
+  connection: DatabaseConnection,
+  input: { readonly type: string; readonly id: string },
+): Promise<{ readonly rows: readonly VoucherLedgerRow[] }> {
+  const knex = await connection.client<Knex>();
+  const found = (await knex('stock_ledger_entries')
+    .where({ voucher_type: input.type, voucher_no: input.id })
+    .orderBy('posting_datetime')
+    .orderBy('seq')
+    .select(
+      'id',
+      'item_code',
+      'warehouse',
+      'voucher_detail_no',
+      'actual_qty',
+      'stock_value_difference',
+      'valuation_rate',
+      'qty_after_transaction',
+      'stock_value',
+      'stock_uom',
+      'is_cancelled',
+      'posting_date',
+    ));
+  const names = await namesOf(
+    connection,
+    found.map((row) => ({ itemCode: String(row.item_code), warehouse: String(row.warehouse) })),
+  );
+  return {
+    rows: found.map((row) => ({
+      id: String(row.id),
+      itemCode: String(row.item_code),
+      itemName: names.item.get(String(row.item_code)) ?? String(row.item_code),
+      warehouse: String(row.warehouse),
+      warehouseName: names.warehouse.get(String(row.warehouse)) ?? String(row.warehouse),
+      voucherDetailNo: text(row.voucher_detail_no),
+      actualQty: numberOf(row.actual_qty),
+      stockValueDifference: numberOf(row.stock_value_difference),
+      valuationRate: numberOf(row.valuation_rate),
+      qtyAfterTransaction: numberOf(row.qty_after_transaction),
+      stockValue: numberOf(row.stock_value),
+      stockUom: text(row.stock_uom),
+      isCancelled: row.is_cancelled === true || row.is_cancelled === 1,
+      postingDate: text(row.posting_date),
+    })),
+  };
+}
+
+/** What a draft's preview rows say with names added, so the tab reads like the ledger of an approved voucher. */
+export async function previewWithNames(
+  connection: DatabaseConnection,
+  view: PreviewView,
+): Promise<{
+  readonly rows: readonly (WrittenRow & { readonly itemName: string; readonly warehouseName: string })[];
+  readonly entries: PreviewView['entries'];
+}> {
+  const names = await namesOf(connection, view.rows);
+  return {
+    entries: view.entries,
+    rows: view.rows.map((row) => ({
+      ...row,
+      itemName: names.item.get(row.itemCode) ?? row.itemCode,
+      warehouseName: names.warehouse.get(row.warehouse) ?? row.warehouse,
+    })),
   };
 }
 

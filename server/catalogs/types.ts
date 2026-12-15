@@ -324,7 +324,10 @@ export const catalog = (
   // A short Vietnamese prefix: the framework default `<KEY>{#####}` gives codes like CUSTOMERGROUP00001.
   ...(prefix === null
     ? { naming: naming ?? namedByName }
-    : { numbering: { pattern: `${prefix}{#####}` }, ...(naming ? { naming } : {}) }),
+    : {
+        numbering: { pattern: `${prefix}{#####}` },
+        ...(naming ? { naming } : {}),
+      }),
   fields: { name: nameField, ...tree?.fields, ...fields },
   ...(tree ? { tree: tree.tree } : {}),
   ...(lines ? { lines } : {}),
@@ -348,7 +351,10 @@ export const LANGUAGE_DATE_FORMATS = [
   'monthDayYearSlash',
   'monthDayYearDash',
 ] as const;
-export const LANGUAGE_TIME_FORMATS = ['hoursMinutesSeconds', 'hoursMinutes'] as const;
+export const LANGUAGE_TIME_FORMATS = [
+  'hoursMinutesSeconds',
+  'hoursMinutes',
+] as const;
 export const LANGUAGE_WEEK_DAYS = [
   'sunday',
   'monday',
@@ -372,8 +378,15 @@ export const LANGUAGE_NUMBER_FORMATS = [
   'comma0',
 ] as const;
 
-const optionalChoice = (key: string, values: readonly string[], fallback?: string) =>
-  choice(key, values, { required: false, ...(fallback ? { default: fallback } : {}) });
+const optionalChoice = (
+  key: string,
+  values: readonly string[],
+  fallback?: string,
+) =>
+  choice(key, values, {
+    required: false,
+    ...(fallback ? { default: fallback } : {}),
+  });
 
 /** `title_field` of the doctype (language.json: `language_name`): a link to the record shows this field's value. */
 const withTitleField = (
@@ -383,21 +396,27 @@ const withTitleField = (
 
 const MASTER_TYPES: readonly DocumentTypeDefinition[] = [
   // language.json: the name is the code (`autoname: field:language_code`); `enabled` is the record's `active`.
-  withTitleField('languageName', catalog('language', 'languages', 'accounting', null, {
-    languageName: field('languageName', {
-      type: 'string',
-      required: true,
-      maxLength: 140,
-      searchable: true,
+  withTitleField(
+    'languageName',
+    catalog('language', 'languages', 'accounting', null, {
+      languageName: field('languageName', {
+        type: 'string',
+        required: true,
+        maxLength: 140,
+        searchable: true,
+      }),
+      flag: field('flag', { type: 'string', maxLength: 140 }),
+      // `based_on` names another language by its code; a catalog names itself only through a tree's parent, so it is the code as text.
+      basedOn: field('basedOn', { type: 'string', maxLength: 64 }),
+      dateFormat: optionalChoice('dateFormat', LANGUAGE_DATE_FORMATS),
+      timeFormat: optionalChoice('timeFormat', LANGUAGE_TIME_FORMATS),
+      numberFormat: optionalChoice('numberFormat', LANGUAGE_NUMBER_FORMATS),
+      firstDayOfTheWeek: optionalChoice(
+        'firstDayOfTheWeek',
+        LANGUAGE_WEEK_DAYS,
+      ),
     }),
-    flag: field('flag', { type: 'string', maxLength: 140 }),
-    // `based_on` names another language by its code; a catalog names itself only through a tree's parent, so it is the code as text.
-    basedOn: field('basedOn', { type: 'string', maxLength: 64 }),
-    dateFormat: optionalChoice('dateFormat', LANGUAGE_DATE_FORMATS),
-    timeFormat: optionalChoice('timeFormat', LANGUAGE_TIME_FORMATS),
-    numberFormat: optionalChoice('numberFormat', LANGUAGE_NUMBER_FORMATS),
-    firstDayOfTheWeek: optionalChoice('firstDayOfTheWeek', LANGUAGE_WEEK_DAYS),
-  })),
+  ),
   // country.json: the name is the country's name; `code` (ISO 3166 alpha-2) is required and checked (country.py:validate).
   catalog('country', 'countries', 'accounting', null, {
     countryCode: field('countryCode', {
@@ -526,9 +545,18 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
       // warehouse.json 132 to 195 (G33): the contact (`email_id`, `phone_no`, `mobile_no`) and the address by line (`address_line_1`,
       // `address_line_2`, `city`, `state`, `pin`), all Data of 140 characters at most, none required.
       // warehouse.json `account` (K1a): the stock account of this warehouse; only a stock account is picked.
-      account: link('account', { key: 'account', pickWhere: { accountType: 'stock' } }),
+      account: link('account', {
+        key: 'account',
+        pickWhere: { accountType: 'stock' },
+      }),
       // The kind of warehouse by name (`warehouseTypes`); the transit kind is the one the stock code knows.
       warehouseType: field('warehouseType', { type: 'string', maxLength: 140 }),
+      // warehouse.json `default_in_transit_warehouse`: where a transfer out of this warehouse waits (a leaf the transfer code reads first).
+      // Another warehouse by id; the catalog cannot link to itself outside its tree, so the warehouse's side column picks it.
+      defaultInTransitWarehouse: field('defaultInTransitWarehouse', {
+        type: 'string',
+        maxLength: 64,
+      }),
       emailId: field('emailId', { type: 'string', maxLength: 140 }),
       phoneNo: field('phoneNo', { type: 'string', maxLength: 140 }),
       mobileNo: field('mobileNo', { type: 'string', maxLength: 140 }),
@@ -580,12 +608,26 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
       note: field('note', { type: 'text' }),
       // item.json (K1a): whether the item is kept in stock, the way its cost is valued, the valuation rate it opens with, the day it
       // is no longer used, and whether its stock may go below zero. `isStockItem` starts as `itemType = 'goods'`.
-      isStockItem: field('isStockItem', { type: 'boolean', default: true, filterable: true }),
+      isStockItem: field('isStockItem', {
+        type: 'boolean',
+        default: true,
+        filterable: true,
+      }),
       // A name such as "Moving Average" is no identifier a choice field takes, so it is text; `checkStockItem` holds it to the regime's list.
-      valuationMethod: field('valuationMethod', { type: 'string', maxLength: 64 }),
-      valuationRate: field('valuationRate', { type: 'decimal', min: 0, digits: [21, 9] }),
+      valuationMethod: field('valuationMethod', {
+        type: 'string',
+        maxLength: 64,
+      }),
+      valuationRate: field('valuationRate', {
+        type: 'decimal',
+        min: 0,
+        digits: [21, 9],
+      }),
       endOfLife: field('endOfLife', { type: 'date' }),
-      allowNegativeStock: field('allowNegativeStock', { type: 'boolean', default: false }),
+      allowNegativeStock: field('allowNegativeStock', {
+        type: 'boolean',
+        default: false,
+      }),
       // item.json `is_purchase_item` and `is_sales_item` (both start on). `is_stock_item` is `itemType` here: goods are kept in
       // stock, a service is not, so no second column says the same.
       isPurchaseItem: field('isPurchaseItem', {
@@ -761,14 +803,20 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
         maxLength: 64,
         ref: 'user',
       }),
-      defaultCurrency: field('defaultCurrency', { type: 'string', maxLength: 8 }),
+      defaultCurrency: field('defaultCurrency', {
+        type: 'string',
+        maxLength: 8,
+      }),
       defaultBankAccount: link('bankAccount', {
         key: 'defaultBankAccount',
         pickWhere: { isCompanyAccount: true },
         late: true,
       }),
       website: field('website', { type: 'string', maxLength: 255 }),
-      customerDetails: field('customerDetails', { type: 'text', maxLength: 5000 }),
+      customerDetails: field('customerDetails', {
+        type: 'text',
+        maxLength: 5000,
+      }),
     },
     [
       ...partyAccountLines('customerAccounts', 'receivable'),

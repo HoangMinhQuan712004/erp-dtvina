@@ -12,6 +12,11 @@ export const pagePermissionTitles: PagePermissionTitles = {
   printTemplateReplace: 'print.admin.templatesTab',
   // A notification's drawer shares the delivery history's grant (`page:notification.logs`).
   notificationLog: 'notificationSettings.history.tab',
+  // The add forms and drawers of the stock entry and the count share their list's grant.
+  stockEntriesNew: 'stockScreens.entry.title',
+  stockEntriesRecord: 'stockScreens.entry.title',
+  stockCountsNew: 'stockScreens.count.title',
+  stockCountsRecord: 'stockScreens.count.title',
   // A journal entry's add form and drawer share their list's grant.
   accountingJournalEntriesNew: 'accountingDocument.journal.title',
   accountingJournalEntriesRecord: 'accountingDocument.journal.title',
