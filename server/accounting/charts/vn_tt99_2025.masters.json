@@ -4,5 +4,11 @@
     "Thẻ tín dụng": "112",
     "Chuyển khoản": "112",
     "Hối phiếu ngân hàng": "112"
+  },
+  "inventoryAccountsByItemGroup": {
+    "Nguyên vật liệu": "152",
+    "Vật tư tiêu hao": "152",
+    "Sản phẩm": "155",
+    "Bán thành phẩm": "155"
   }
 }

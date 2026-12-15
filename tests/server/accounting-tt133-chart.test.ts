@@ -269,11 +269,8 @@ test('the TT133 chart loads into an empty ledger and the company reports the reg
   const result = ((await loaded.json()) as { data: any }).data;
   // 123 accounts of the circular and the five roots, the company's defaults filled; the keys the loader does not know are reported.
   expect(result.accounts).toBe(123 + 5);
-  // The two keys the company has no column for are reported, as the TT99 chart reports them.
-  expect([...result.defaultsMissing].sort()).toEqual([
-    'defaultInventoryAccount',
-    'stockAdjustmentAccount',
-  ]);
+  // The stock accounts have their company columns since K1a (stock core), so no key is reported missing.
+  expect([...result.defaultsMissing]).toEqual([]);
   const company = await get('/accounting/company');
   expect(company.chartOfAccounts).toBe('vn_tt133_2016');
   expect(company.framework).toBe('tt133');

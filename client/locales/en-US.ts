@@ -7,6 +7,7 @@ import homeSetupWords from './home-setup/en-US.js';
 import homeDashboardWords from './home-daily/en-US.js';
 import * as accountingSettings from './accounting-settings/en-US.js';
 import * as accountingControls from './accounting-controls/en-US.js';
+import * as stockCore from './stock-core/en-US.js';
 import * as accountingDimension from './accounting-dimension/en-US.js';
 import * as accountingNotes from './accounting-notes/en-US.js';
 import * as accountingB12 from './accounting-b12/en-US.js';
@@ -1675,6 +1676,7 @@ const enUS = {
     },
     fields: {
       ...accountingPeriod.catalogFields,
+      ...stockCore.catalogFields,
       ...accountingDimension.catalogFields,
       ...accountingB15.catalogFields,
       ...accountingB20.catalogFields,
@@ -2294,6 +2296,7 @@ const enUS = {
       ACCOUNTING_RECON_UNRECONCILE_FORBIDDEN:
         'You are not allowed to unreconcile.',
       ...accountingControls.errors,
+      ...stockCore.errors,
       ...accountingPeriod.errors,
       ...accountingDimension.errors,
       ...accountingB12.errors,
@@ -4060,6 +4063,7 @@ const enUS = {
       settings: 'Accounting settings',
       reconciliation: 'Payment reconciliation',
       ...accountingControls.permissions,
+      ...stockCore.permissions,
       ...accountingB15.permissions,
       actions: {
         ...accountingB15.permissionActions,

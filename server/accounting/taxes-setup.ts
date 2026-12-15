@@ -258,7 +258,15 @@ export async function releaseAccountReferences(
         incomeAccount: null,
         buyingCostCenter: null,
         sellingCostCenter: null,
+        // K1a: the stock account of an item or of a group; the masters file of the new chart sets them again.
+        defaultInventoryAccount: null,
       })
       .allowAllRows()
       .execute();
+  // K1a: the stock account of a warehouse names an account of the chart that goes.
+  await tx.query
+    .updateTable('warehouses')
+    .set({ account: null })
+    .allowAllRows()
+    .execute();
 }

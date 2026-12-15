@@ -71,8 +71,53 @@ const modesOfPayment: MasterHandler = async (tx, value, context) => {
   return done;
 };
 
+/**
+ * `inventoryAccountsByItemGroup` (K1a, D2): `{ "<item group name>": "<account number>" }`. The group is looked up by name and its
+ * default row gets the stock account (152 nguyên liệu, 153 công cụ dụng cụ, 155 sản phẩm, 156 hàng hoá of the circulars) the company
+ * uses for it when `enableItemWiseInventoryAccount` is on. A group or an account that is missing is skipped.
+ */
+const inventoryAccountsByItemGroup: MasterHandler = async (tx, value, context) => {
+  const done: string[] = [];
+  for (const [name, number] of Object.entries(
+    (value ?? {}) as Record<string, string>,
+  )) {
+    const account = context.accounts.get(String(number));
+    if (!account) continue;
+    const group = await tx.query
+      .selectFrom('itemGroups')
+      .select('id')
+      .where('name', '=', name)
+      .executeTakeFirst<{ id: string }>();
+    if (!group) continue;
+    const has = await tx.query
+      .selectFrom('itemGroupDefaultRows')
+      .select('id')
+      .where('documentId', '=', group.id)
+      .executeTakeFirst();
+    if (has)
+      await tx.query
+        .updateTable('itemGroupDefaultRows')
+        .set({ defaultInventoryAccount: account })
+        .where('documentId', '=', group.id)
+        .execute();
+    else
+      await tx.query
+        .insertInto('itemGroupDefaultRows')
+        .values({
+          id: randomUUID(),
+          documentId: group.id,
+          sort: 0,
+          defaultInventoryAccount: account,
+        })
+        .execute();
+    done.push(name);
+  }
+  return done;
+};
+
 export const MASTER_HANDLERS: Readonly<Record<string, MasterHandler>> = {
   modesOfPayment,
+  inventoryAccountsByItemGroup,
 };
 
 export async function applyChartMasters(

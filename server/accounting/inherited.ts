@@ -299,6 +299,7 @@ const ITEM_CATALOG: Readonly<Record<ItemDefaultField, string>> = {
   incomeAccount: 'account',
   deferredRevenueAccount: 'account',
   deferredExpenseAccount: 'account',
+  defaultInventoryAccount: 'account',
 };
 
 /**

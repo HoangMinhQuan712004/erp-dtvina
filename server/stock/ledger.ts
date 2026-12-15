@@ -1,0 +1,1015 @@
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-misused-promises, @typescript-eslint/no-base-to-string --
+   The stock core reads the ledger with raw knex (FOR UPDATE, ON CONFLICT, keyset paging, which the typed query builder cannot say); knex rows are
+   untyped, so each value is narrowed where it is read (`numberOf`, `dateText`, `String`). */
+import { randomUUID } from 'node:crypto';
+
+import type { DatabaseConnection } from '@nocobase/db';
+import { createServiceToken, type ServiceToken } from '@nocobase/service-provider';
+import type { Knex } from 'knex';
+
+import { companyToday } from '../accounting/company-today.js';
+import { numberOf } from '../accounting/posting-math.js';
+import { dateText } from '../accounting/records.js';
+import { readStockContext, methodOfItem, type StockContext } from './context.js';
+import { stockError } from './errors.js';
+import {
+  EMPTY_STATE,
+  flt,
+  strategyOf,
+  type Applied,
+  type PairState,
+  type QueueLayer,
+} from './strategy.js';
+
+/**
+ * The stock ledger (`stockLedgerEntries`) and the balance of every pair (item, warehouse) in `stockBins`: ERPNext's `make_sl_entries`,
+ * `update_entries_after` and `update_bin` (stock_ledger.py 232, 772, 2353), in the order of docs/design/kho-fields/k1-loi.md 3.1.
+ *
+ * - A voucher writes its rows and cancels them through this service, inside the transaction of its step. Nothing else writes the
+ *   ledger or a bin.
+ * - The row of a pair is ordered by `(postingDatetime, seq)`. `seq` is a counter kept in the bin and raised under the row lock, so two
+ *   processes never write the same number and a clock that is off changes nothing (D5).
+ * - Every bin a voucher touches is locked first, in one fixed order (`pairKey`), so two vouchers never wait on each other in a circle
+ *   (D8). SQLite has one writer, so there it is not a lock at all (as `server/process/progress.ts`).
+ * - A row written before rows that already exist (a back-dated voucher) gets its own figures at once; the rows after it have their
+ *   quantity moved by one UPDATE and their value put right by a queued order of `repostItemValuations` (3.6).
+ *
+ * Rows are written with knex and the physical (snake case) names, as `server/accounting/ledger-sql.ts` does for the general ledger.
+ */
+
+export const LEDGER_TABLE = 'stock_ledger_entries';
+export const BIN_TABLE = 'stock_bins';
+export const REPOST_TABLE = 'repost_item_valuations';
+
+/** A row of the ledger as the service reads it. Numbers are numbers; `postingDatetime` is handed back to SQL as read. */
+export interface SleRow {
+  readonly id: string;
+  readonly itemCode: string;
+  readonly warehouse: string;
+  readonly postingDate: string;
+  readonly postingTime: string;
+  readonly postingDatetime: unknown;
+  readonly seq: number;
+  readonly voucherType: string;
+  readonly voucherNo: string;
+  readonly voucherNumber: string | null;
+  readonly voucherDetailNo: string | null;
+  readonly actualQty: number;
+  readonly incomingRate: number;
+  readonly outgoingRate: number;
+  readonly qtyAfterTransaction: number;
+  readonly valuationRate: number;
+  readonly stockValue: number;
+  readonly stockValueDifference: number;
+  readonly stockQueue: string | null;
+  readonly valuationMethod: string | null;
+  readonly isCancelled: boolean;
+  readonly recalculateRate: boolean;
+  readonly isAdjustmentEntry: boolean;
+  readonly dependantSleVoucherDetailNo: string | null;
+}
+
+export function sleRowOf(row: Record<string, unknown>): SleRow {
+  return {
+    id: String(row.id),
+    itemCode: String(row.item_code),
+    warehouse: String(row.warehouse),
+    postingDate: dateText(row.posting_date) ?? '',
+    postingTime: String(row.posting_time ?? '00:00:00'),
+    postingDatetime: row.posting_datetime,
+    seq: Number(row.seq),
+    voucherType: String(row.voucher_type),
+    voucherNo: String(row.voucher_no),
+    voucherNumber: (row.voucher_number as string | null) ?? null,
+    voucherDetailNo: (row.voucher_detail_no as string | null) ?? null,
+    actualQty: numberOf(row.actual_qty),
+    incomingRate: numberOf(row.incoming_rate),
+    outgoingRate: numberOf(row.outgoing_rate),
+    qtyAfterTransaction: numberOf(row.qty_after_transaction),
+    valuationRate: numberOf(row.valuation_rate),
+    stockValue: numberOf(row.stock_value),
+    stockValueDifference: numberOf(row.stock_value_difference),
+    stockQueue: (row.stock_queue as string | null) ?? null,
+    valuationMethod: (row.valuation_method as string | null) ?? null,
+    isCancelled: row.is_cancelled === true || row.is_cancelled === 1,
+    recalculateRate: row.recalculate_rate === true || row.recalculate_rate === 1,
+    isAdjustmentEntry: row.is_adjustment_entry === true || row.is_adjustment_entry === 1,
+    dependantSleVoucherDetailNo:
+      (row.dependant_sle_voucher_detail_no as string | null) ?? null,
+  };
+}
+
+/** What a voucher asks the ledger to write for one line. `actualQty` is signed: positive receives, negative issues. */
+export interface StockEntryDraft {
+  readonly itemCode: string;
+  readonly warehouse: string;
+  readonly actualQty: number;
+  /** The cost of a receipt, per unit of the stock unit. An issue takes its value from the method. */
+  readonly incomingRate?: number;
+  /** A rate the issue is forced to (a return of purchase, the leg of a transfer); leave it out to value by the method. */
+  readonly outgoingRate?: number;
+  readonly voucherDetailNo?: string | null;
+  readonly project?: string | null;
+  /**
+   * The index (in `entries`) of the issue leg this receipt takes its rate from: the receiving leg of a transfer. The receipt is
+   * marked `recalculateRate`, and its issue leg `dependantSleVoucherDetailNo`, so a revaluation of the issue reaches it (3.2).
+   */
+  readonly incomingRateFromIndex?: number;
+  readonly isAdjustmentEntry?: boolean;
+  readonly returnAgainstDetailNo?: string | null;
+}
+
+export interface StockVoucher {
+  readonly voucherType: string;
+  readonly voucherId: string;
+  readonly voucherNumber?: string | null;
+  /** `YYYY-MM-DD` and `HH:mm:ss`. */
+  readonly postingDate: string;
+  readonly postingTime?: string | null;
+  /** The person taking the step; the frozen date and the back-dated role are asked of them. `null` for the system. */
+  readonly actorId?: string | null;
+  readonly entries: readonly StockEntryDraft[];
+  readonly allowNegativeStock?: boolean;
+  readonly allowZeroRate?: boolean;
+}
+
+/** A pair of item and warehouse, and the key every process orders them by. */
+export const pairKey = (item: string, warehouse: string): string => `${item}\u0000${warehouse}`;
+
+export interface LedgerDeps {
+  /** Whether the person holds the role (the roles of Stock Settings are asked of the actor of a voucher). */
+  readonly holdsRole: (userId: string, role: string) => Promise<boolean>;
+  /** The clock of "today" (the days of `stockFrozenUptoDays`); the tests set it. */
+  readonly now?: () => Date;
+}
+
+export interface ItemInfo {
+  readonly id: string;
+  readonly active: boolean;
+  readonly isStockItem: boolean;
+  readonly valuationMethod: string | null;
+  readonly allowNegativeStock: boolean;
+  readonly endOfLife: string | null;
+  readonly valuationRate: number;
+  readonly standardPrice: number;
+  readonly uom: string | null;
+}
+
+/** Where a row belongs in its pair: after every row with a smaller `(postingDatetime, seq)`. */
+export interface RowKey {
+  readonly postingDatetime: unknown;
+  readonly seq: number;
+}
+
+/** The instant a voucher is dated: the date and the time as written, read as UTC (an ordering key, never shown). */
+export const instantOf = (date: string, time: string | null | undefined): Date =>
+  new Date(`${date}T${time && /^\d\d:\d\d(:\d\d)?$/u.test(time) ? (time.length === 5 ? `${time}:00` : time) : '00:00:00'}.000Z`);
+
+const before = (key: RowKey) => (q: Knex.QueryBuilder) =>
+  q
+    .where('posting_datetime', '<', key.postingDatetime as Date)
+    .orWhere((inner) =>
+      inner.where('posting_datetime', '=', key.postingDatetime as Date).where('seq', '<', key.seq),
+    );
+
+const after = (key: RowKey) => (q: Knex.QueryBuilder) =>
+  q
+    .where('posting_datetime', '>', key.postingDatetime as Date)
+    .orWhere((inner) =>
+      inner.where('posting_datetime', '=', key.postingDatetime as Date).where('seq', '>', key.seq),
+    );
+
+/** The live row of the pair just before `key`, or none. */
+export async function previousLive(
+  knex: Knex,
+  item: string,
+  warehouse: string,
+  key: RowKey,
+): Promise<SleRow | undefined> {
+  const row = await knex(LEDGER_TABLE)
+    .where({ item_code: item, warehouse, is_cancelled: false })
+    .andWhere(before(key))
+    .orderBy('posting_datetime', 'desc')
+    .orderBy('seq', 'desc')
+    .first();
+  return row ? sleRowOf(row as Record<string, unknown>) : undefined;
+}
+
+/** The last live row of the pair. */
+export async function lastLive(knex: Knex, item: string, warehouse: string): Promise<SleRow | undefined> {
+  const row = await knex(LEDGER_TABLE)
+    .where({ item_code: item, warehouse, is_cancelled: false })
+    .orderBy('posting_datetime', 'desc')
+    .orderBy('seq', 'desc')
+    .first();
+  return row ? sleRowOf(row as Record<string, unknown>) : undefined;
+}
+
+export function stateOf(row: SleRow | undefined): PairState {
+  if (!row) return EMPTY_STATE();
+  let queue: QueueLayer[] = [];
+  if (row.stockQueue) {
+    try {
+      const parsed = JSON.parse(row.stockQueue) as unknown;
+      if (Array.isArray(parsed))
+        queue = parsed.map((layer) => [Number((layer as number[])[0]), Number((layer as number[])[1])]);
+    } catch {
+      queue = [];
+    }
+  }
+  return {
+    qty: row.qtyAfterTransaction,
+    value: row.stockValue,
+    rate: row.valuationRate,
+    queue,
+  };
+}
+
+/** The bin of the pair made if it is missing, then locked: `INSERT … ON CONFLICT DO NOTHING` and `SELECT … FOR UPDATE` (k1-loi.md 4.3). */
+export async function lockPairs(
+  tx: DatabaseConnection,
+  pairs: readonly { readonly item: string; readonly warehouse: string; readonly uom?: string | null }[],
+): Promise<Map<string, number>> {
+  const knex = await tx.client<Knex>();
+  const sorted = [...new Map(pairs.map((pair) => [pairKey(pair.item, pair.warehouse), pair])).values()].sort(
+    (a, b) => (pairKey(a.item, a.warehouse) < pairKey(b.item, b.warehouse) ? -1 : 1),
+  );
+  const now = new Date();
+  for (let at = 0; at < sorted.length; at += 200)
+    await knex(BIN_TABLE)
+      .insert(
+        sorted.slice(at, at + 200).map((pair) => ({
+          id: randomUUID(),
+          item_code: pair.item,
+          warehouse: pair.warehouse,
+          stock_uom: pair.uom ?? null,
+          updated_at: now,
+        })),
+      )
+      .onConflict(['item_code', 'warehouse'])
+      .ignore();
+  const seqs = new Map<string, number>();
+  for (const pair of sorted) {
+    const query = knex(BIN_TABLE)
+      .select('last_seq')
+      .where({ item_code: pair.item, warehouse: pair.warehouse });
+    if (tx.dialect !== 'sqlite') void query.forUpdate();
+    const row = (await query.first()) as { last_seq: unknown } | undefined;
+    seqs.set(pairKey(pair.item, pair.warehouse), numberOf(row?.last_seq));
+  }
+  return seqs;
+}
+
+/** `update_bin`: the bin of a pair is the last live row of it, read back (a pair with none has nothing in stock). */
+export async function refreshBin(
+  knex: Knex,
+  item: string,
+  warehouse: string,
+  lastSeq?: number,
+): Promise<void> {
+  const last = await lastLive(knex, item, warehouse);
+  const values: Record<string, unknown> = {
+    actual_qty: last?.qtyAfterTransaction ?? 0,
+    projected_qty: last?.qtyAfterTransaction ?? 0,
+    valuation_rate: last?.valuationRate ?? 0,
+    stock_value: last?.stockValue ?? 0,
+    updated_at: new Date(),
+  };
+  if (lastSeq !== undefined) values.last_seq = lastSeq;
+  await knex(BIN_TABLE).where({ item_code: item, warehouse }).update(values);
+}
+
+export interface Shortage {
+  readonly itemCode: string;
+  readonly warehouse: string;
+  readonly postingDate: string;
+  readonly postingTime: string;
+  readonly shortBy: number;
+  readonly voucherType: string;
+  readonly voucherNo: string;
+}
+
+/** What a pair's rows come to when valued: the updates to write and where negative stock was found. */
+export interface ValuedRows {
+  readonly updates: readonly { readonly id: string; readonly values: Record<string, unknown>; readonly row: SleRow }[];
+  readonly shortages: readonly Shortage[];
+  readonly last: PairState;
+}
+
+/** The rate a row that leaves stock that is not there (or enters at no rate) takes (`get_fallback_rate`, k1-loi.md 3.3). */
+export async function fallbackRateFor(
+  knex: Knex,
+  item: ItemInfo,
+  warehouse: string,
+): Promise<number> {
+  const own = (await knex(LEDGER_TABLE)
+    .where({ item_code: item.id, warehouse, is_cancelled: false })
+    .where('valuation_rate', '>', 0)
+    .orderBy('posting_datetime', 'desc')
+    .orderBy('seq', 'desc')
+    .first('valuation_rate'));
+  if (own) return numberOf(own.valuation_rate);
+  const any = (await knex(LEDGER_TABLE)
+    .where({ item_code: item.id, is_cancelled: false })
+    .where('valuation_rate', '>', 0)
+    .orderBy('posting_datetime', 'desc')
+    .orderBy('seq', 'desc')
+    .first('valuation_rate'));
+  if (any) return numberOf(any.valuation_rate);
+  return item.valuationRate || item.standardPrice || 0;
+}
+
+class NeedFallback extends Error {}
+
+/**
+ * Values a run of rows of one pair, in order, from the state the row before them left. `rows` are live and sorted by
+ * `(postingDatetime, seq)`; each is valued by the method of the item. A row that issues more than is there is a shortage unless
+ * the item, Stock Settings or the order lets stock go negative. The rows that need a fallback rate read it once and go on.
+ */
+export async function valueRows(
+  knex: Knex,
+  context: StockContext,
+  item: ItemInfo,
+  warehouse: string,
+  start: PairState,
+  rows: readonly SleRow[],
+  options: {
+    readonly allowNegative: boolean;
+    readonly allowZeroRate: boolean;
+    /** The rate a receipt row takes when its row names none, by row id (the receiving leg of a transfer). */
+    readonly incomingOverride?: ReadonlyMap<string, number>;
+  },
+): Promise<ValuedRows> {
+  const method = methodOfItem(item, context);
+  const strategy = strategyOf(method);
+  const updates: { id: string; values: Record<string, unknown>; row: SleRow }[] = [];
+  const shortages: Shortage[] = [];
+  let state = start;
+  let fallback: number | undefined;
+  for (const row of rows) {
+    const input = {
+      actualQty: row.actualQty,
+      incomingRate: options.incomingOverride?.get(row.id) ?? row.incomingRate,
+      outgoingRate: row.outgoingRate,
+    };
+    let applied: Applied;
+    for (;;) {
+      try {
+        applied = strategy.apply(state, input, {
+          precision: context.precision,
+          fallbackRate: () => {
+            if (fallback === undefined) throw new NeedFallback();
+            if (!fallback && !options.allowZeroRate)
+              throw stockError(
+                'ACCOUNTING_STOCK_RATE_MISSING',
+                `The valuation rate of ${row.itemCode} is missing.`,
+                'itemCode',
+                { itemCode: row.itemCode, warehouse },
+              );
+            return fallback;
+          },
+        });
+        break;
+      } catch (error) {
+        if (!(error instanceof NeedFallback)) throw error;
+        fallback = await fallbackRateFor(knex, item, warehouse);
+      }
+    }
+    if (
+      !options.allowNegative &&
+      row.actualQty < 0 &&
+      applied.qtyAfter < -0.0001
+    )
+      shortages.push({
+        itemCode: row.itemCode,
+        warehouse,
+        postingDate: row.postingDate,
+        postingTime: row.postingTime,
+        shortBy: -applied.qtyAfter,
+        voucherType: row.voucherType,
+        voucherNo: row.voucherNo,
+      });
+    state = applied.state;
+    const values: Record<string, unknown> = {
+      incoming_rate: applied.incomingRate,
+      qty_after_transaction: applied.qtyAfter,
+      valuation_rate: applied.valuationRate,
+      stock_value: applied.stockValue,
+      stock_value_difference: applied.stockValueDifference,
+      stock_queue: applied.queue ? JSON.stringify(applied.queue) : null,
+      valuation_method: strategy.name,
+    };
+    updates.push({ id: row.id, values, row });
+  }
+  return { updates, shortages, last: state };
+}
+
+/** Whether a row of the ledger differs from what it was valued to (the repost writes only what changed). */
+export function changed(row: SleRow, values: Record<string, unknown>): boolean {
+  const near = (a: number, b: number): boolean => Math.abs(a - b) < 1e-9;
+  return (
+    !near(row.incomingRate, Number(values.incoming_rate)) ||
+    !near(row.qtyAfterTransaction, Number(values.qty_after_transaction)) ||
+    !near(row.valuationRate, Number(values.valuation_rate)) ||
+    !near(row.stockValue, Number(values.stock_value)) ||
+    !near(row.stockValueDifference, Number(values.stock_value_difference)) ||
+    (row.stockQueue ?? null) !== (values.stock_queue ?? null) ||
+    row.valuationMethod !== values.valuation_method
+  );
+}
+
+const shortageError = (shortages: readonly Shortage[]) =>
+  stockError(
+    'ACCOUNTING_STOCK_NEGATIVE',
+    `The stock of ${[...new Set(shortages.map((shortage) => shortage.itemCode))].join(', ')} would go below zero.`,
+    'entries',
+    { shortages: shortages.map((shortage) => ({ ...shortage })) },
+  );
+
+export interface WrittenRow {
+  readonly id: string;
+  readonly itemCode: string;
+  readonly warehouse: string;
+  readonly voucherDetailNo: string | null;
+  readonly actualQty: number;
+  readonly stockValueDifference: number;
+  readonly valuationRate: number;
+  readonly qtyAfterTransaction: number;
+}
+
+export class StockLedgerService {
+  constructor(private readonly deps: LedgerDeps) {}
+
+  private now(): Date {
+    return this.deps.now?.() ?? new Date();
+  }
+
+  /**
+   * `check_stock_frozen_date`: no row before the frozen date, nor older than the days Stock Settings allow, unless the actor holds the
+   * authorised role; and the closing entry of stock: nothing on or before the day of the last completed one.
+   */
+  private async assertOpen(
+    knex: Knex,
+    context: StockContext,
+    voucher: { readonly postingDate: string; readonly actorId?: string | null },
+  ): Promise<void> {
+    const { settings } = context;
+    const day = voucher.postingDate;
+    const holds = async (role: string | null): Promise<boolean> =>
+      role && voucher.actorId ? this.deps.holdsRole(voucher.actorId, role) : false;
+    if (settings.frozenUpto && day <= settings.frozenUpto && !(await holds(settings.authRole)))
+      throw stockError(
+        'ACCOUNTING_STOCK_FROZEN',
+        `Stock transactions on or before ${settings.frozenUpto} are frozen.`,
+        'postingDate',
+        { frozenUpto: settings.frozenUpto },
+      );
+    if (settings.frozenUptoDays) {
+      const limit = new Date(`${day}T00:00:00Z`);
+      limit.setUTCDate(limit.getUTCDate() + settings.frozenUptoDays);
+      if (
+        limit.toISOString().slice(0, 10) <= companyToday(this.now()) &&
+        !(await holds(settings.authRole))
+      )
+        throw stockError(
+          'ACCOUNTING_STOCK_FROZEN',
+          `Stock transactions older than ${settings.frozenUptoDays} days are frozen.`,
+          'postingDate',
+          { days: settings.frozenUptoDays },
+        );
+    }
+    const closed = (await knex('stock_closing_entries')
+      .where({ status: 'Completed' })
+      .orderBy('to_date', 'desc')
+      .first('to_date', 'number'));
+    const closedTo = dateText(closed?.to_date);
+    if (closedTo && day <= closedTo)
+      throw stockError(
+        'ACCOUNTING_STOCK_CLOSED',
+        `Stock transactions on or before ${closedTo} are closed by a stock closing entry.`,
+        'postingDate',
+        { closedTo, closingEntry: closed?.number ?? null },
+      );
+  }
+
+  private async itemsOf(knex: Knex, codes: readonly string[]): Promise<Map<string, ItemInfo>> {
+    const found = new Map<string, ItemInfo>();
+    for (let at = 0; at < codes.length; at += 500) {
+      const rows = (await knex('items')
+        .whereIn('id', codes.slice(at, at + 500))
+        .select(
+          'id',
+          'active',
+          'is_stock_item',
+          'valuation_method',
+          'allow_negative_stock',
+          'end_of_life',
+          'valuation_rate',
+          'standard_price',
+          'uom',
+        ));
+      for (const row of rows)
+        found.set(String(row.id), {
+          id: String(row.id),
+          active: row.active === true || row.active === 1,
+          isStockItem: row.is_stock_item === true || row.is_stock_item === 1,
+          valuationMethod: (row.valuation_method as string | null) ?? null,
+          allowNegativeStock: row.allow_negative_stock === true || row.allow_negative_stock === 1,
+          endOfLife: dateText(row.end_of_life),
+          valuationRate: numberOf(row.valuation_rate),
+          standardPrice: numberOf(row.standard_price),
+          uom: (row.uom as string | null) ?? null,
+        });
+    }
+    return found;
+  }
+
+  private async warehousesOf(
+    knex: Knex,
+    ids: readonly string[],
+  ): Promise<Map<string, { isGroup: boolean; active: boolean }>> {
+    const found = new Map<string, { isGroup: boolean; active: boolean }>();
+    for (let at = 0; at < ids.length; at += 500) {
+      const rows = (await knex('warehouses')
+        .whereIn('id', ids.slice(at, at + 500))
+        .select('id', 'is_group', 'active'));
+      for (const row of rows)
+        found.set(String(row.id), {
+          isGroup: row.is_group === true || row.is_group === 1,
+          active: row.active === true || row.active === 1,
+        });
+    }
+    return found;
+  }
+
+  /**
+   * Writes the rows of a voucher and values them, in the order of k1-loi.md 3.1. Throws `AccountingError` (nothing written) when the
+   * period is frozen or closed, an item or a warehouse cannot hold stock, a rate is missing, or the stock would go below zero.
+   * The refusal for negative stock lists every place, not the first.
+   */
+  async post(tx: DatabaseConnection, voucher: StockVoucher): Promise<WrittenRow[]> {
+    if (!voucher.entries.length)
+      throw stockError('ACCOUNTING_STOCK_EMPTY', 'A stock voucher has no entries.', 'entries');
+    const knex = await tx.client<Knex>();
+    const context = await readStockContext(tx);
+    await this.assertOpen(knex, context, voucher);
+    const codes = [...new Set(voucher.entries.map((entry) => entry.itemCode))];
+    const items = await this.itemsOf(knex, codes);
+    const warehouses = await this.warehousesOf(knex, [
+      ...new Set(voucher.entries.map((entry) => entry.warehouse)),
+    ]);
+    voucher.entries.forEach((entry, index) => {
+      const item = items.get(entry.itemCode);
+      const field = `entries.${index}`;
+      if (!item)
+        throw stockError('ACCOUNTING_STOCK_UNKNOWN_ITEM', `Item ${entry.itemCode} does not exist.`, `${field}.itemCode`);
+      if (!item.isStockItem)
+        throw stockError(
+          'ACCOUNTING_STOCK_NOT_STOCK_ITEM',
+          `Item ${entry.itemCode} is not kept in stock.`,
+          `${field}.itemCode`,
+        );
+      if (item.endOfLife && item.endOfLife < voucher.postingDate)
+        throw stockError(
+          'ACCOUNTING_STOCK_ITEM_EXPIRED',
+          `Item ${entry.itemCode} passed its end of life on ${item.endOfLife}.`,
+          `${field}.itemCode`,
+        );
+      const warehouse = warehouses.get(entry.warehouse);
+      if (!warehouse)
+        throw stockError(
+          'ACCOUNTING_STOCK_UNKNOWN_WAREHOUSE',
+          `Warehouse ${entry.warehouse} does not exist.`,
+          `${field}.warehouse`,
+        );
+      if (warehouse.isGroup)
+        throw stockError(
+          'ACCOUNTING_STOCK_WAREHOUSE_GROUP',
+          `Warehouse ${entry.warehouse} is a group: stock is kept in a warehouse that is not one.`,
+          `${field}.warehouse`,
+        );
+      if (!entry.actualQty)
+        throw stockError('ACCOUNTING_STOCK_QTY_ZERO', 'The quantity of a stock entry is not zero.', `${field}.actualQty`);
+      if (entry.incomingRateFromIndex !== undefined) {
+        const from = voucher.entries[entry.incomingRateFromIndex];
+        if (!from || from.actualQty >= 0 || entry.actualQty <= 0)
+          throw stockError(
+            'ACCOUNTING_STOCK_QTY_ZERO',
+            'The receiving leg of a transfer takes its rate from an issue.',
+            `${field}.incomingRateFromIndex`,
+          );
+      }
+    });
+
+    const datetime = instantOf(voucher.postingDate, voucher.postingTime);
+    const time = voucher.postingTime && /^\d\d:\d\d/u.test(voucher.postingTime)
+      ? voucher.postingTime.length === 5 ? `${voucher.postingTime}:00` : voucher.postingTime.slice(0, 8)
+      : '00:00:00';
+    const pairs = [
+      ...new Map(
+        voucher.entries.map((entry) => [
+          pairKey(entry.itemCode, entry.warehouse),
+          { item: entry.itemCode, warehouse: entry.warehouse, uom: items.get(entry.itemCode)?.uom ?? null },
+        ]),
+      ).values(),
+    ];
+    const seqs = await lockPairs(tx, pairs);
+
+    // The role that may write before the last row of a pair (`validate_with_last_transaction_posting_time`).
+    const backdatedRole = context.settings.backdatedRole;
+    if (backdatedRole && !(voucher.actorId && (await this.deps.holdsRole(voucher.actorId, backdatedRole))))
+      for (const pair of pairs) {
+        const last = await lastLive(knex, pair.item, pair.warehouse);
+        if (last && instantOfRow(last) > datetime.getTime())
+          throw stockError(
+            'ACCOUNTING_STOCK_BACKDATED',
+            `The last stock transaction of ${pair.item} in ${pair.warehouse} is later than this one.`,
+            'postingDate',
+            { itemCode: pair.item, warehouse: pair.warehouse },
+          );
+      }
+
+    const fiscal = (await knex('fiscal_years')
+      .select('id')
+      .where('year_start_date', '<=', voucher.postingDate)
+      .where('year_end_date', '>=', voucher.postingDate)
+      .orderBy('year_start_date', 'desc')
+      .first()) as { id?: string } | undefined;
+    const createdAt = this.now();
+
+    // The rows, numbered under the lock of their pair.
+    interface Planned {
+      readonly entry: StockEntryDraft;
+      readonly index: number;
+      readonly id: string;
+      seq: number;
+    }
+    const planned: Planned[] = voucher.entries.map((entry, index) => ({
+      entry,
+      index,
+      id: randomUUID(),
+      seq: 0,
+    }));
+    const counters = new Map(seqs);
+    for (const row of planned) {
+      const key = pairKey(row.entry.itemCode, row.entry.warehouse);
+      const next = (counters.get(key) ?? 0) + 1;
+      counters.set(key, next);
+      row.seq = next;
+    }
+    const dependants = new Set(
+      planned
+        .map((row) => row.entry.incomingRateFromIndex)
+        .filter((index): index is number => index !== undefined),
+    );
+    const rowsToInsert = planned.map((row) => ({
+      id: row.id,
+      item_code: row.entry.itemCode,
+      warehouse: row.entry.warehouse,
+      posting_date: voucher.postingDate,
+      posting_time: time,
+      posting_datetime: datetime,
+      voucher_type: voucher.voucherType,
+      voucher_no: voucher.voucherId,
+      voucher_number: voucher.voucherNumber ?? null,
+      voucher_detail_no: row.entry.voucherDetailNo ?? null,
+      actual_qty: row.entry.actualQty,
+      incoming_rate: row.entry.actualQty > 0 ? (row.entry.incomingRate ?? 0) : 0,
+      outgoing_rate: row.entry.actualQty < 0 ? (row.entry.outgoingRate ?? 0) : 0,
+      stock_uom: items.get(row.entry.itemCode)?.uom ?? null,
+      qty_after_transaction: 0,
+      valuation_rate: 0,
+      stock_value: 0,
+      stock_value_difference: 0,
+      project: row.entry.project ?? null,
+      fiscal_year: fiscal?.id ?? null,
+      is_cancelled: false,
+      recalculate_rate: row.entry.incomingRateFromIndex !== undefined,
+      dependant_sle_voucher_detail_no: dependants.has(row.index)
+        ? (row.entry.voucherDetailNo ?? null)
+        : null,
+      is_adjustment_entry: row.entry.isAdjustmentEntry ?? false,
+      return_against_detail_no: row.entry.returnAgainstDetailNo ?? null,
+      seq: row.seq,
+      created_at: createdAt,
+    }));
+    for (let at = 0; at < rowsToInsert.length; at += 200)
+      await knex(LEDGER_TABLE).insert(rowsToInsert.slice(at, at + 200));
+
+    // Value the rows pair by pair: the pairs that feed a transfer's receipt first.
+    const byPair = new Map<string, Planned[]>();
+    for (const row of planned) {
+      const key = pairKey(row.entry.itemCode, row.entry.warehouse);
+      byPair.set(key, [...(byPair.get(key) ?? []), row]);
+    }
+    const isReceivingLeg = (list: readonly Planned[]): boolean =>
+      list.some((row) => row.entry.incomingRateFromIndex !== undefined);
+    const order = [...byPair.entries()].sort(
+      (a, b) => Number(isReceivingLeg(a[1])) - Number(isReceivingLeg(b[1])),
+    );
+    const issueRates = new Map<number, number>();
+    const incomingOverride = new Map<string, number>();
+    const written: WrittenRow[] = [];
+    const shortages: Shortage[] = [];
+    const repost: { item: string; warehouse: string }[] = [];
+    for (const [, list] of order) {
+      const first = list[0].entry;
+      const item = items.get(first.itemCode) as ItemInfo;
+      for (const row of list) {
+        if (row.entry.incomingRateFromIndex !== undefined) {
+          const rate = issueRates.get(row.entry.incomingRateFromIndex);
+          if (rate !== undefined) incomingOverride.set(row.id, rate);
+        }
+      }
+      const key: RowKey = { postingDatetime: datetime, seq: list[0].seq };
+      const previous = await previousLive(knex, first.itemCode, first.warehouse, key);
+      const rows = (await knex(LEDGER_TABLE).whereIn('id', list.map((row) => row.id))).map(
+        (row) => sleRowOf(row as Record<string, unknown>),
+      );
+      rows.sort((a, b) => a.seq - b.seq);
+      const valued = await valueRows(knex, context, item, first.warehouse, stateOf(previous), rows, {
+        allowNegative:
+          voucher.allowNegativeStock === true ||
+          context.settings.allowNegativeStock ||
+          item.allowNegativeStock,
+        allowZeroRate: voucher.allowZeroRate === true,
+        incomingOverride,
+      });
+      shortages.push(...valued.shortages);
+      let delta = 0;
+      for (const update of valued.updates) {
+        const values: Record<string, unknown> = { ...update.values };
+        if (update.row.recalculateRate && incomingOverride.has(update.row.id))
+          values.incoming_rate = incomingOverride.get(update.row.id);
+        await knex(LEDGER_TABLE).where('id', update.id).update(values);
+        const planRow = list.find((candidate) => candidate.id === update.id) as Planned;
+        const rate =
+          update.row.actualQty < 0
+            ? Math.abs(Number(values.stock_value_difference) / update.row.actualQty)
+            : 0;
+        if (update.row.actualQty < 0) issueRates.set(planRow.index, rate);
+        delta += update.row.actualQty;
+        written.push({
+          id: update.id,
+          itemCode: update.row.itemCode,
+          warehouse: update.row.warehouse,
+          voucherDetailNo: update.row.voucherDetailNo,
+          actualQty: update.row.actualQty,
+          stockValueDifference: Number(values.stock_value_difference),
+          valuationRate: Number(values.valuation_rate),
+          qtyAfterTransaction: Number(values.qty_after_transaction),
+        });
+      }
+      // Rows already written after this voucher (a back-dated voucher): their quantity moves by what this one added, and their
+      // value is put right by a queued order. Going below zero there is refused like going below zero here.
+      const lastKey: RowKey = { postingDatetime: datetime, seq: list[list.length - 1].seq };
+      const later = knex(LEDGER_TABLE)
+        .where({ item_code: first.itemCode, warehouse: first.warehouse, is_cancelled: false })
+        .andWhere((q) => after(lastKey)(q));
+      const laterCount = (await later.clone().count({ n: 'id' }).first()) as { n: unknown } | undefined;
+      if (numberOf(laterCount?.n) > 0) {
+        await knex(LEDGER_TABLE)
+          .where({ item_code: first.itemCode, warehouse: first.warehouse, is_cancelled: false })
+          .andWhere((q) => after(lastKey)(q))
+          .update({ qty_after_transaction: knex.raw('qty_after_transaction + ?', [delta]) });
+        const low = (await knex(LEDGER_TABLE)
+          .where({ item_code: first.itemCode, warehouse: first.warehouse, is_cancelled: false })
+          .andWhere((q) => after(lastKey)(q))
+          .andWhere('qty_after_transaction', '<', -0.0001)
+          .orderBy('posting_datetime')
+          .orderBy('seq')
+          .first()) as Record<string, unknown> | undefined;
+        if (
+          low &&
+          !(voucher.allowNegativeStock === true || context.settings.allowNegativeStock || item.allowNegativeStock)
+        ) {
+          const row = sleRowOf(low);
+          shortages.push({
+            itemCode: row.itemCode,
+            warehouse: row.warehouse,
+            postingDate: row.postingDate,
+            postingTime: row.postingTime,
+            shortBy: -row.qtyAfterTransaction,
+            voucherType: row.voucherType,
+            voucherNo: row.voucherNo,
+          });
+        }
+        repost.push({ item: first.itemCode, warehouse: first.warehouse });
+      }
+      await refreshBin(knex, first.itemCode, first.warehouse, counters.get(pairKey(first.itemCode, first.warehouse)));
+    }
+    if (shortages.length) throw shortageError(shortages);
+    for (const pair of repost)
+      await enqueueRepost(tx, {
+        itemCode: pair.item,
+        warehouse: pair.warehouse,
+        from: { postingDatetime: datetime, seq: 0 },
+        reason: 'Back-dated',
+        actorId: voucher.actorId ?? null,
+      });
+    // The issue legs of a transfer tell the receiving legs after them if a later repost changes the issue's value (3.2): the flag
+    // `dependantSleVoucherDetailNo` is already on the issue rows.
+    return written;
+  }
+
+  /**
+   * Cancels the live rows of a voucher: they stay in the book, marked cancelled, with a row of opposite quantity beside each (ERPNext
+   * `make_sl_entries` with `is_cancelled`), the quantity of the rows after them is put right and their value is queued for a repost.
+   * Refused when the voucher itself is waiting to be valued again (`validate_cancellation`), or the period is frozen or closed.
+   */
+  async cancel(
+    tx: DatabaseConnection,
+    ref: {
+      readonly voucherType: string;
+      readonly voucherId: string;
+      readonly actorId?: string | null;
+      readonly allowNegativeStock?: boolean;
+    },
+  ): Promise<number> {
+    const knex = await tx.client<Knex>();
+    const context = await readStockContext(tx);
+    const rows = (
+      (await knex(LEDGER_TABLE)
+        .where({ voucher_type: ref.voucherType, voucher_no: ref.voucherId, is_cancelled: false })
+        .orderBy('posting_datetime')
+        .orderBy('seq')) as Record<string, unknown>[]
+    ).map(sleRowOf);
+    if (!rows.length) return 0;
+    await this.assertOpen(knex, context, { postingDate: rows[0].postingDate, actorId: ref.actorId ?? null });
+    const pending = await knex(REPOST_TABLE)
+      .where({ voucher_type: ref.voucherType, voucher_no: ref.voucherId })
+      .whereIn('status', ['Queued', 'In Progress'])
+      .first('id');
+    if (pending)
+      throw stockError(
+        'ACCOUNTING_STOCK_REPOST_PENDING',
+        'This voucher is waiting to be valued again; cancel it after that.',
+        'voucherId',
+      );
+    const pairs = [
+      ...new Map(
+        rows.map((row) => [pairKey(row.itemCode, row.warehouse), { item: row.itemCode, warehouse: row.warehouse }]),
+      ).values(),
+    ];
+    const seqs = await lockPairs(tx, pairs);
+    const counters = new Map(seqs);
+    const createdAt = this.now();
+    const items = await this.itemsOf(knex, [...new Set(rows.map((row) => row.itemCode))]);
+    const shortages: Shortage[] = [];
+    for (const pair of pairs) {
+      const mine = rows.filter((row) => row.itemCode === pair.item && row.warehouse === pair.warehouse);
+      const item = items.get(pair.item);
+      let counter = counters.get(pairKey(pair.item, pair.warehouse)) ?? 0;
+      await knex(LEDGER_TABLE).whereIn('id', mine.map((row) => row.id)).update({ is_cancelled: true });
+      const mirrors = mine.map((row) => {
+        counter += 1;
+        return {
+          id: randomUUID(),
+          item_code: row.itemCode,
+          warehouse: row.warehouse,
+          posting_date: row.postingDate,
+          posting_time: row.postingTime,
+          posting_datetime: row.postingDatetime,
+          voucher_type: row.voucherType,
+          voucher_no: row.voucherNo,
+          voucher_number: row.voucherNumber,
+          voucher_detail_no: row.voucherDetailNo,
+          actual_qty: -row.actualQty,
+          incoming_rate: 0,
+          outgoing_rate: 0,
+          qty_after_transaction: 0,
+          valuation_rate: row.valuationRate,
+          stock_value: 0,
+          stock_value_difference: -row.stockValueDifference,
+          is_cancelled: true,
+          valuation_method: row.valuationMethod,
+          seq: counter,
+          created_at: createdAt,
+        };
+      });
+      await knex(LEDGER_TABLE).insert(mirrors);
+      let anyLater = false;
+      for (const row of mine) {
+        const key: RowKey = { postingDatetime: row.postingDatetime, seq: row.seq };
+        const query = () =>
+          knex(LEDGER_TABLE)
+            .where({ item_code: pair.item, warehouse: pair.warehouse, is_cancelled: false })
+            .andWhere((q) => after(key)(q));
+        const count = (await query().count({ n: 'id' }).first()) as { n: unknown } | undefined;
+        if (numberOf(count?.n) > 0) {
+          anyLater = true;
+          await query().update({
+            qty_after_transaction: knex.raw('qty_after_transaction - ?', [row.actualQty]),
+          });
+        }
+      }
+      if (anyLater) {
+        const first = mine[0];
+        const low = (await knex(LEDGER_TABLE)
+          .where({ item_code: pair.item, warehouse: pair.warehouse, is_cancelled: false })
+          .andWhere('qty_after_transaction', '<', -0.0001)
+          .orderBy('posting_datetime')
+          .orderBy('seq')
+          .first()) as Record<string, unknown> | undefined;
+        if (
+          low &&
+          !(
+            ref.allowNegativeStock === true ||
+            context.settings.allowNegativeStock ||
+            item?.allowNegativeStock
+          )
+        ) {
+          const found = sleRowOf(low);
+          shortages.push({
+            itemCode: found.itemCode,
+            warehouse: found.warehouse,
+            postingDate: found.postingDate,
+            postingTime: found.postingTime,
+            shortBy: -found.qtyAfterTransaction,
+            voucherType: found.voucherType,
+            voucherNo: found.voucherNo,
+          });
+        }
+        await enqueueRepost(tx, {
+          itemCode: pair.item,
+          warehouse: pair.warehouse,
+          from: { postingDatetime: first.postingDatetime, seq: 0 },
+          reason: 'Cancelled',
+          actorId: ref.actorId ?? null,
+        });
+      }
+      await refreshBin(knex, pair.item, pair.warehouse, counter);
+    }
+    if (shortages.length) throw shortageError(shortages);
+    return rows.length;
+  }
+}
+
+/** The instant of a row as a number, however the dialect hands the datetime back (a `Date`, a number of milliseconds, or text). */
+export function instantOfRow(row: { readonly postingDatetime: unknown }): number {
+  const value = row.postingDatetime;
+  if (value instanceof Date) return value.getTime();
+  if (typeof value === 'number') return value;
+  const parsed = new Date(String(value)).getTime();
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+export interface RepostRequest {
+  readonly itemCode: string;
+  readonly warehouse: string;
+  readonly from: RowKey;
+  readonly reason: string;
+  readonly actorId?: string | null;
+}
+
+/**
+ * Queues a repost order for a pair from a point in time. One waiting order per pair (`dedupeKey` is unique while an order is
+ * `Queued`): a second request moves the start of the waiting order earlier when it is, and makes none (ERPNext `deduplicate_similar_repost`).
+ * The order is run by `RepostService` after the transaction commits, by any process.
+ */
+export async function enqueueRepost(tx: DatabaseConnection, request: RepostRequest): Promise<void> {
+  const knex = await tx.client<Knex>();
+  const instant = request.from.postingDatetime instanceof Date
+    ? request.from.postingDatetime
+    : new Date(instantOfRow({ postingDatetime: request.from.postingDatetime }));
+  const date = instant.toISOString().slice(0, 10);
+  const time = instant.toISOString().slice(11, 19);
+  const key = `${request.itemCode}|${request.warehouse}`;
+  const existing = (await knex(REPOST_TABLE).where({ dedupe_key: key }).first()) as Record<string, unknown> | undefined;
+  const now = new Date();
+  if (existing) {
+    const current = `${dateText(existing.posting_date)} ${String(existing.posting_time ?? '00:00:00')}`;
+    if (`${date} ${time}` < current)
+      await knex(REPOST_TABLE)
+        .where({ id: existing.id as string })
+        .update({ posting_date: date, posting_time: time, updated_at: now });
+    return;
+  }
+  await knex(REPOST_TABLE).insert({
+    id: randomUUID(),
+    based_on: 'Item and Warehouse',
+    item_code: request.itemCode,
+    warehouse: request.warehouse,
+    posting_date: date,
+    posting_time: time,
+    status: 'Queued',
+    allow_negative_stock: true,
+    dedupe_key: key,
+    reason: request.reason,
+    created_by_id: request.actorId ?? null,
+    created_at: now,
+    updated_at: now,
+  });
+  repostHook?.(tx);
+}
+
+/** Called in the transaction that queued an order, so the service can wake a worker once it commits. */
+let repostHook: ((tx: DatabaseConnection) => void) | undefined;
+export function onRepostQueued(hook: ((tx: DatabaseConnection) => void) | undefined): void {
+  repostHook = hook;
+}
+
+export const stockLedgerServiceToken: ServiceToken<StockLedgerService> =
+  createServiceToken<StockLedgerService>('erp2.stockLedger');
+
+export { flt };

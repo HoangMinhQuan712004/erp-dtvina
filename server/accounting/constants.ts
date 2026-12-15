@@ -189,6 +189,12 @@ export const COMPANY_ACCOUNT_FIELDS: readonly string[] = [
   'importVatAccount',
   'importVatDeductibleAccount',
   'importVatAssetAccount',
+  // K1a (company.json): the stock accounts. `defaultInventoryAccount` is the last stop of the lookup of a warehouse's account
+  // (156 in both charts), `stockAdjustmentAccount` the counter account of a stock revaluation or count (632), and
+  // `stockReceivedButNotBilled` the account of goods received and not yet invoiced (K4; no default in the charts' files).
+  'defaultInventoryAccount',
+  'stockAdjustmentAccount',
+  'stockReceivedButNotBilled',
 ];
 
 /**
@@ -230,6 +236,8 @@ export const DEFAULT_ACCOUNT_BY_FILE: readonly string[] = [
   'importVatAccount',
   'importVatDeductibleAccount',
   'importVatAssetAccount',
+  'defaultInventoryAccount',
+  'stockAdjustmentAccount',
 ];
 
 /** snake_case ERPNext fieldname → the camelCase column (`write_off_account` → `writeOffAccount`). */

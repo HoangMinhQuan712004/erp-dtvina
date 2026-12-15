@@ -4,5 +4,10 @@
     "Thẻ tín dụng": "1121",
     "Chuyển khoản": "1121",
     "Hối phiếu ngân hàng": "1121"
+  },
+  "inventoryAccountsByItemGroup": {
+    "Nguyên vật liệu": "152",
+    "Vật tư tiêu hao": "152",
+    "Sản phẩm": "155"
   }
 }

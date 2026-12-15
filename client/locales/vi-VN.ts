@@ -7,6 +7,7 @@ import homeSetupWords from './home-setup/vi-VN.js';
 import homeDashboardWords from './home-daily/vi-VN.js';
 import * as accountingSettings from './accounting-settings/vi-VN.js';
 import * as accountingControls from './accounting-controls/vi-VN.js';
+import * as stockCore from './stock-core/vi-VN.js';
 import * as accountingDimension from './accounting-dimension/vi-VN.js';
 import * as accountingNotes from './accounting-notes/vi-VN.js';
 import * as accountingB12 from './accounting-b12/vi-VN.js';
@@ -1608,6 +1609,7 @@ const viVN: AppResource = {
     },
     fields: {
       ...accountingPeriod.catalogFields,
+      ...stockCore.catalogFields,
       ...accountingDimension.catalogFields,
       ...accountingB15.catalogFields,
       ...accountingB20.catalogFields,
@@ -2227,6 +2229,7 @@ const viVN: AppResource = {
       ACCOUNTING_RECON_UNRECONCILE_FORBIDDEN:
         'Bạn không có quyền bỏ đối chiếu.',
       ...accountingControls.errors,
+      ...stockCore.errors,
       ...accountingPeriod.errors,
       ...accountingDimension.errors,
       ...accountingB12.errors,
@@ -3985,6 +3988,7 @@ const viVN: AppResource = {
       settings: 'Thiết lập kế toán',
       reconciliation: 'Đối trừ công nợ',
       ...accountingControls.permissions,
+      ...stockCore.permissions,
       ...accountingB15.permissions,
       actions: {
         ...accountingB15.permissionActions,

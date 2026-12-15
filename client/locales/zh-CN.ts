@@ -7,6 +7,7 @@ import homeSetupWords from './home-setup/zh-CN.js';
 import homeDashboardWords from './home-daily/zh-CN.js';
 import * as accountingSettings from './accounting-settings/zh-CN.js';
 import * as accountingControls from './accounting-controls/zh-CN.js';
+import * as stockCore from './stock-core/zh-CN.js';
 import * as accountingDimension from './accounting-dimension/zh-CN.js';
 import * as accountingNotes from './accounting-notes/zh-CN.js';
 import * as accountingB12 from './accounting-b12/zh-CN.js';
@@ -1612,6 +1613,7 @@ const zhCN: AppResource = {
     },
     fields: {
       ...accountingPeriod.catalogFields,
+      ...stockCore.catalogFields,
       ...accountingDimension.catalogFields,
       ...accountingB15.catalogFields,
       ...accountingB20.catalogFields,
@@ -2148,6 +2150,7 @@ const zhCN: AppResource = {
       ACCOUNTING_RECON_UNRECONCILE_NOT_LINKED: '凭证已不再关联该发票。',
       ACCOUNTING_RECON_UNRECONCILE_FORBIDDEN: '您无权取消核销。',
       ...accountingControls.errors,
+      ...stockCore.errors,
       ...accountingPeriod.errors,
       ...accountingDimension.errors,
       ...accountingB12.errors,
@@ -3756,6 +3759,7 @@ const zhCN: AppResource = {
       settings: '会计设置',
       reconciliation: '往来核销',
       ...accountingControls.permissions,
+      ...stockCore.permissions,
       ...accountingB15.permissions,
       actions: {
         ...accountingB15.permissionActions,

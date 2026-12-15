@@ -1,0 +1,368 @@
+/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-base-to-string --
+   The stock core reads the ledger with raw knex (FOR UPDATE, ON CONFLICT, keyset paging, which the typed query builder cannot say); knex rows are
+   untyped, so each value is narrowed where it is read (`numberOf`, `dateText`, `String`). */
+import type { DatabaseConnection } from '@nocobase/db';
+import type { Knex } from 'knex';
+
+import { GL_TABLE, glRow, insertGl, liveGlOf, markGlCancelled, newId, type GlRow } from '../accounting/ledger-sql.js';
+import { numberOf, roundTo } from '../accounting/posting-math.js';
+import type { PostingLine } from '../accounting/posting-types.js';
+import type { PostingRequest, PostingService } from '../accounting/posting.js';
+import { stockKindOf, type StockKind } from './methods.js';
+import { readStockContext, type StockContext } from './context.js';
+import { stockError } from './errors.js';
+import { sleRowOf, LEDGER_TABLE, type SleRow, type StockLedgerService, type StockVoucher } from './ledger.js';
+
+/**
+ * The accounting of stock (docs/design/kho-fields/k1-loi.md 5 and 6; ERPNext `BaseStockGLComposer.compose`,
+ * base_stock_gl_composer.py 27). The number of every entry is `stockValueDifference` of the ledger row, never worked out again:
+ * a row that adds value is Nợ the stock account of its warehouse and Có the other side; a row that takes value away is the reverse.
+ *
+ * Only a company that keeps stock by `perpetual` (kê khai thường xuyên) has entries; a `periodic` company counts at the end of
+ * the period (K1c) and its ledger rows carry no entry.
+ *
+ * What the other side is depends on the voucher: the expense account of an issue, the adjustment account of a count. A voucher type
+ * says so with a composer; without one the other side is `stockAdjustmentAccount` of the company.
+ */
+
+export interface StockGlComposer {
+  /** The account that faces the stock account on this row, or `null` for the company's `stockAdjustmentAccount`. */
+  counterAccount?(
+    tx: DatabaseConnection,
+    voucher: { readonly type: string; readonly id: string },
+    row: SleRow,
+  ): Promise<string | null>;
+  /** The cost centre of the counter line (the company's main one when absent). */
+  costCenter?(
+    tx: DatabaseConnection,
+    voucher: { readonly type: string; readonly id: string },
+    row: SleRow,
+  ): Promise<string | null>;
+}
+
+const composers = new Map<string, StockGlComposer>();
+
+/** Registers how a voucher type chooses the other side of its stock entries. Returns the way back. */
+export function useStockGlComposer(type: string, composer: StockGlComposer): () => void {
+  composers.set(type, composer);
+  return () => {
+    if (composers.get(type) === composer) composers.delete(type);
+  };
+}
+
+/**
+ * The stock account of an item in a warehouse (k1-loi.md 6): when the company keeps accounts by item, the item's default row then its
+ * group's; then the account of the warehouse, of its nearest ancestor that has one, the company's `defaultInventoryAccount`, and last
+ * the one account of type Stock the company has, if it has only one. None of them: a refusal.
+ */
+export class InventoryAccounts {
+  private readonly cache = new Map<string, string>();
+  private single: string | null | undefined;
+
+  constructor(
+    private readonly knex: Knex,
+    private readonly context: StockContext,
+  ) {}
+
+  async of(itemCode: string, warehouse: string): Promise<string> {
+    const key = `${itemCode}\u0000${warehouse}`;
+    const known = this.cache.get(key);
+    if (known) return known;
+    const found = await this.find(itemCode, warehouse);
+    if (!found)
+      throw stockError(
+        'ACCOUNTING_STOCK_ACCOUNT_MISSING',
+        `No stock account for ${itemCode} in ${warehouse}: set one on the warehouse or the company.`,
+        'warehouse',
+        { itemCode, warehouse },
+      );
+    this.cache.set(key, found);
+    return found;
+  }
+
+  private async find(itemCode: string, warehouse: string): Promise<string | null> {
+    if (this.context.company.itemWiseAccounts) {
+      const own = (await this.knex('item_default_rows')
+        .where('document_id', itemCode)
+        .whereNotNull('default_inventory_account')
+        .orderBy('sort')
+        .first('default_inventory_account'));
+      if (own) return own.default_inventory_account;
+      const item = (await this.knex('items').where('id', itemCode).first('item_group'));
+      if (item?.item_group) {
+        const group = (await this.knex('item_group_default_rows')
+          .where('document_id', item.item_group)
+          .whereNotNull('default_inventory_account')
+          .orderBy('sort')
+          .first('default_inventory_account'));
+        if (group) return group.default_inventory_account;
+      }
+    }
+    const house = (await this.knex('warehouses')
+      .where('id', warehouse)
+      .first('account', 'lft', 'rgt'));
+    if (house?.account) return house.account;
+    if (house) {
+      const ancestor = (await this.knex('warehouses')
+        .where('lft', '<', numberOf(house.lft))
+        .andWhere('rgt', '>', numberOf(house.rgt))
+        .whereNotNull('account')
+        .orderBy('lft', 'desc')
+        .first('account'));
+      if (ancestor) return ancestor.account;
+    }
+    if (this.context.company.defaultInventoryAccount) return this.context.company.defaultInventoryAccount;
+    if (this.single === undefined) {
+      const rows = (await this.knex('accounts')
+        .where({ account_type: 'stock', is_group: false, active: true })
+        .limit(2)
+        .select('id'));
+      this.single = rows.length === 1 ? String(rows[0].id) : null;
+    }
+    return this.single ?? null;
+  }
+}
+
+/** The kind of stock an item is in the books (152, 153, 155, 156), from the number of its stock account: what the gate of methods reads. */
+export async function stockKindOfItem(
+  tx: DatabaseConnection,
+  itemCode: string,
+  warehouse: string | null,
+  context?: StockContext,
+): Promise<StockKind> {
+  const knex = await tx.client<Knex>();
+  const ctx = context ?? (await readStockContext(tx));
+  const resolver = new InventoryAccounts(knex, ctx);
+  let account: string;
+  try {
+    account = await resolver.of(itemCode, warehouse ?? '');
+  } catch {
+    return 'goods';
+  }
+  const row = (await knex('accounts').where('id', account).first('account_number'));
+  return stockKindOf(row?.account_number);
+}
+
+/** The live rows of a voucher, in the order they were written. */
+export async function liveRowsOf(
+  knex: Knex,
+  voucherType: string,
+  voucherId: string,
+): Promise<SleRow[]> {
+  const rows = (await knex(LEDGER_TABLE)
+    .where({ voucher_type: voucherType, voucher_no: voucherId, is_cancelled: false })
+    .orderBy('posting_datetime')
+    .orderBy('seq')) as Record<string, unknown>[];
+  return rows.map(sleRowOf);
+}
+
+/**
+ * The lines of a voucher's stock entries, from its live ledger rows. The voucher type's `accounting.build` returns these (with
+ * `toPostingLines`), and the repost compares them with what is in the general ledger. Empty for a `periodic` company.
+ */
+export async function buildStockGl(
+  tx: DatabaseConnection,
+  voucher: { readonly type: string; readonly id: string },
+  context?: StockContext,
+): Promise<StockGlLine[]> {
+  const knex = await tx.client<Knex>();
+  const ctx = context ?? (await readStockContext(tx));
+  if (!ctx.company.perpetual) return [];
+  const rows = await liveRowsOf(knex, voucher.type, voucher.id);
+  const composer = composers.get(voucher.type);
+  const accounts = new InventoryAccounts(knex, ctx);
+  const company = (await knex('companies').where('id', 'main').first('cost_center'));
+  const lines: StockGlLine[] = [];
+  for (const row of rows) {
+    const diff = roundTo(row.stockValueDifference, ctx.precision.money);
+    if (!diff) continue;
+    const stock = await accounts.of(row.itemCode, row.warehouse);
+    const counter =
+      (await composer?.counterAccount?.(tx, voucher, row)) ?? ctx.company.stockAdjustmentAccount;
+    if (!counter)
+      throw stockError(
+        'ACCOUNTING_STOCK_ACCOUNT_MISSING',
+        'The company has no stock adjustment account, and the voucher names no other side for its stock entries.',
+        'stockAdjustmentAccount',
+      );
+    if (counter === stock) continue;
+    const costCenter = (await composer?.costCenter?.(tx, voucher, row)) ?? company?.cost_center ?? null;
+    const amount = Math.abs(diff);
+    const increases = diff > 0;
+    lines.push({
+      account: stock,
+      debit: increases ? amount : 0,
+      credit: increases ? 0 : amount,
+      against: counter,
+      voucherDetailNo: row.voucherDetailNo,
+      costCenter: null,
+    });
+    lines.push({
+      account: counter,
+      debit: increases ? 0 : amount,
+      credit: increases ? amount : 0,
+      against: stock,
+      voucherDetailNo: row.voucherDetailNo,
+      costCenter,
+    });
+  }
+  return lines;
+}
+
+export interface StockGlLine {
+  readonly account: string;
+  readonly debit: number;
+  readonly credit: number;
+  readonly against: string;
+  readonly voucherDetailNo: string | null;
+  readonly costCenter: string | null;
+}
+
+/** The lines as the posting path takes them (a type's `accounting.build`). */
+export const toPostingLines = (lines: readonly StockGlLine[]): PostingLine[] =>
+  lines.map((line) => ({
+    account: line.account,
+    debit: line.debit,
+    credit: line.credit,
+    voucherDetailNo: line.voucherDetailNo,
+    costCenter: line.costCenter,
+  }));
+
+const sum = (rows: readonly { debit: unknown; credit: unknown }[], places: number): [number, number] => [
+  roundTo(rows.reduce((total, row) => total + numberOf(row.debit), 0), places),
+  roundTo(rows.reduce((total, row) => total + numberOf(row.credit), 0), places),
+];
+
+/** `[account, voucherDetailNo]` → net debit minus credit, to the precision of the money. */
+function netOf(
+  rows: readonly { account: string; voucherDetailNo: string | null; debit: unknown; credit: unknown }[],
+  places: number,
+): Map<string, number> {
+  const net = new Map<string, number>();
+  for (const row of rows) {
+    const key = `${row.account}\u0000${row.voucherDetailNo ?? ''}`;
+    net.set(key, (net.get(key) ?? 0) + numberOf(row.debit) - numberOf(row.credit));
+  }
+  for (const [key, value] of net) net.set(key, roundTo(value, places));
+  return net;
+}
+
+/**
+ * `compare_existing_and_expected_gle` and the rewrite that follows (accounts/utils.py 1878): when the entries of the general ledger
+ * differ from what the stock rows now say, they are replaced, and only then. Writes a reversal and the new lines, in the way
+ * `PostingService.reverse` and `post` write them (an immutable ledger keeps the old lines and adds the reversal on today's date).
+ * Returns whether anything was written. A voucher with no live entries (never posted, or a `periodic` company) is left alone.
+ */
+export async function rewriteStockGl(
+  tx: DatabaseConnection,
+  voucher: { readonly type: string; readonly id: string },
+  options: { readonly immutable?: boolean; readonly today?: string } = {},
+): Promise<boolean> {
+  const context = await readStockContext(tx);
+  const live = await liveGlOf(tx, voucher.type, voucher.id, true);
+  if (!live.length) return false;
+  const expected = await buildStockGl(tx, voucher, context);
+  const places = context.precision.money;
+  const have = netOf(
+    live.map((row) => ({
+      account: String(row.account),
+      voucherDetailNo: (row.voucher_detail_no as string | null) ?? null,
+      debit: row.debit,
+      credit: row.credit,
+    })),
+    places,
+  );
+  const want = netOf(expected, places);
+  const same =
+    have.size === want.size &&
+    [...want].every(([key, value]) => Math.abs((have.get(key) ?? NaN) - value) < 1e-9);
+  if (same) return false;
+  const first = live[0];
+  const immutable = options.immutable === true;
+  const day = immutable && options.today ? options.today : String(first.posting_date).slice(0, 10);
+  const createdAt = new Date();
+  if (!immutable) await markGlCancelled(tx, voucher.type, voucher.id);
+  const reversal = live.map((row, index) => ({
+    ...reversedGl(row),
+    id: newId(),
+    remarks: `On repost of ${String(first.voucher_number ?? voucher.id)}`,
+    is_cancelled: !immutable,
+    posting_date: day,
+    sort: index,
+    created_at: createdAt,
+  }));
+  const template = first;
+  const fresh = expected.map((line, index) => ({
+    ...(template),
+    id: newId(),
+    account: line.account,
+    debit: line.debit,
+    credit: line.credit,
+    debit_in_account_currency: line.debit,
+    credit_in_account_currency: line.credit,
+    debit_in_transaction_currency: line.debit,
+    credit_in_transaction_currency: line.credit,
+    against: line.against,
+    voucher_detail_no: line.voucherDetailNo,
+    cost_center: line.costCenter,
+    party_type: null,
+    party: null,
+    posting_date: day,
+    is_cancelled: false,
+    remarks: null,
+    sort: reversal.length + index,
+    created_at: createdAt,
+  }));
+  await insertGl(tx, [...reversal, ...fresh]);
+  return true;
+}
+
+/** The entry that cancels another: Nợ and Có swapped, in every currency (`posting.ts` `reversed`). */
+function reversedGl(row: GlRow): GlRow {
+  return {
+    ...row,
+    debit: row.credit,
+    credit: row.debit,
+    debit_in_account_currency: row.credit_in_account_currency,
+    credit_in_account_currency: row.debit_in_account_currency,
+    debit_in_transaction_currency: row.credit_in_transaction_currency,
+    credit_in_transaction_currency: row.debit_in_transaction_currency,
+  };
+}
+
+export { glRow, GL_TABLE, sum };
+
+/**
+ * D1: a document type of stock posts through `PostingService.useStepHandler`. At the step that approves the voucher the handler
+ * writes its ledger rows (`load` says which), then, for a company that keeps stock by `perpetual`, has the posting path write the
+ * entries (the type's `accounting.build` returns `buildStockGl`); at the step that cancels it the entries are reversed first, then the
+ * ledger rows. All in the transaction of the step: a refusal anywhere rolls the whole step back.
+ */
+export function registerStockVoucherType(
+  posting: PostingService,
+  stock: StockLedgerService,
+  definition: {
+    readonly type: string;
+    /** The rows the voucher asks of the ledger, read from the saved document. */
+    readonly load: (tx: DatabaseConnection, id: string) => Promise<StockVoucher>;
+  },
+): () => void {
+  return posting.useStepHandler(definition.type, async (tx, step, plan) => {
+    const request: PostingRequest = {
+      type: step.type,
+      id: step.id,
+      actorId: step.system ? null : step.actorId,
+      plan,
+    };
+    if (step.to === 'approved' && (step.transition === 'submit' || step.transition === 'approve')) {
+      const voucher = await definition.load(tx, step.id);
+      await stock.post(tx, { ...voucher, actorId: request.actorId });
+      const context = await readStockContext(tx);
+      if (context.company.perpetual) await posting.post(tx, request);
+    } else if (step.to === 'cancelled' && step.transition === 'cancel') {
+      const context = await readStockContext(tx);
+      if (context.company.perpetual) await posting.reverse(tx, request);
+      await stock.cancel(tx, { voucherType: step.type, voucherId: step.id, actorId: request.actorId });
+    }
+  });
+}

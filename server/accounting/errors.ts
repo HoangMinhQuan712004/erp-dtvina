@@ -19,6 +19,7 @@ import { FX_ERRORS } from './fx-errors.js';
 import { BANK_ERRORS } from './bank-errors.js';
 import { FINANCIAL_ERRORS } from './financial-errors.js';
 import { MASTER_ERRORS } from './master-errors.js';
+import { STOCK_ERRORS } from '../stock/error-reasons.js';
 
 /**
  * The refusals of the accounting rules, each with a reason of its own (`ACCOUNTING_<NAME>`), which the client translates
@@ -230,6 +231,8 @@ export const ACCOUNTING_ERRORS = {
   ...FINANCIAL_ERRORS,
   // The language, country, letter head and terms and conditions masters: `ACCOUNTING_LANGUAGE_*`, `ACCOUNTING_COUNTRY_*`, `ACCOUNTING_LETTER_HEAD_*`, `ACCOUNTING_TERMS_*`.
   ...MASTER_ERRORS,
+  // K1a: the stock ledger (server/stock/error-reasons.ts).
+  ...STOCK_ERRORS,
   // The bank transaction, the reconciliation tool, the clearance date, the rules and the statement import (B15): `ACCOUNTING_BANK_*`.
   ...BANK_ERRORS,
 } as const;

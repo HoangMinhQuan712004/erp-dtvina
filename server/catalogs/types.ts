@@ -231,6 +231,11 @@ export const itemDefaultLines = (
         key: 'deferredExpenseAccount',
         pickWhere: { reportType: 'balanceSheet' },
       }),
+      // item_default.json `default_inventory_account` (K1a): the stock account of an item kept in stock; only a stock account is picked.
+      defaultInventoryAccount: link('account', {
+        key: 'defaultInventoryAccount',
+        pickWhere: { accountType: 'stock' },
+      }),
     },
   },
 ];
@@ -520,6 +525,10 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
     {
       // warehouse.json 132 to 195 (G33): the contact (`email_id`, `phone_no`, `mobile_no`) and the address by line (`address_line_1`,
       // `address_line_2`, `city`, `state`, `pin`), all Data of 140 characters at most, none required.
+      // warehouse.json `account` (K1a): the stock account of this warehouse; only a stock account is picked.
+      account: link('account', { key: 'account', pickWhere: { accountType: 'stock' } }),
+      // The kind of warehouse by name (`warehouseTypes`); the transit kind is the one the stock code knows.
+      warehouseType: field('warehouseType', { type: 'string', maxLength: 140 }),
       emailId: field('emailId', { type: 'string', maxLength: 140 }),
       phoneNo: field('phoneNo', { type: 'string', maxLength: 140 }),
       mobileNo: field('mobileNo', { type: 'string', maxLength: 140 }),
@@ -569,6 +578,14 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
       }),
       description: field('description', { type: 'text' }),
       note: field('note', { type: 'text' }),
+      // item.json (K1a): whether the item is kept in stock, the way its cost is valued, the valuation rate it opens with, the day it
+      // is no longer used, and whether its stock may go below zero. `isStockItem` starts as `itemType = 'goods'`.
+      isStockItem: field('isStockItem', { type: 'boolean', default: true, filterable: true }),
+      // A name such as "Moving Average" is no identifier a choice field takes, so it is text; `checkStockItem` holds it to the regime's list.
+      valuationMethod: field('valuationMethod', { type: 'string', maxLength: 64 }),
+      valuationRate: field('valuationRate', { type: 'decimal', min: 0, digits: [21, 9] }),
+      endOfLife: field('endOfLife', { type: 'date' }),
+      allowNegativeStock: field('allowNegativeStock', { type: 'boolean', default: false }),
       // item.json `is_purchase_item` and `is_sales_item` (both start on). `is_stock_item` is `itemType` here: goods are kept in
       // stock, a service is not, so no second column says the same.
       isPurchaseItem: field('isPurchaseItem', {

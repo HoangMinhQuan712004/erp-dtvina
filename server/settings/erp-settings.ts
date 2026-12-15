@@ -5,6 +5,9 @@ import {
   setSystemPrecision,
   type SystemPrecision,
 } from '../accounting/posting-math.js';
+import { dateText } from '../accounting/records.js';
+import { stockError } from '../stock/errors.js';
+import { SUPPORTED_METHODS, VALUATION_METHODS } from '../stock/methods.js';
 import { AccountingError, type AccountingErrorReason } from '../accounting/errors.js';
 import type { AuditService } from '../audit/service.js';
 import { diffFields } from '../audit/service.js';
@@ -20,7 +23,7 @@ import { NUMBER_FORMAT_DECIMALS } from '@erp2/accounting-calc';
 export const SETTING_GROUPS = ['system', 'selling', 'buying', 'stock'] as const;
 export type SettingGroup = (typeof SETTING_GROUPS)[number];
 
-type Kind = 'choice' | 'link' | 'int';
+type Kind = 'choice' | 'link' | 'int' | 'date' | 'text';
 
 interface FieldDefinition {
   readonly kind: Kind;
@@ -33,6 +36,8 @@ interface FieldDefinition {
   readonly min?: number;
   readonly max?: number;
   readonly nullable?: boolean;
+  /** `choice`: the options that are computed; the others are valid names and are refused as "not supported yet". */
+  readonly supported?: readonly string[];
   readonly boolean?: boolean;
   readonly default?: unknown;
 }
@@ -125,6 +130,19 @@ const DEFINITIONS: Readonly<Record<SettingGroup, GroupDefinition>> = {
         nullable: true,
       },
       stockUom: { kind: 'link', table: 'uoms', nullable: true },
+      // K1a (stock_settings.json): the valuation method of an item that names none, negative stock, the frozen date and days, and the
+      // roles that may write into the frozen days and write back-dated vouchers (docs/design/kho-fields/k-thiet-lap.md).
+      valuationMethod: {
+        kind: 'choice',
+        options: VALUATION_METHODS,
+        supported: SUPPORTED_METHODS,
+        nullable: true,
+      },
+      allowNegativeStock: { kind: 'choice', boolean: true },
+      stockFrozenUpto: { kind: 'date', nullable: true },
+      stockFrozenUptoDays: { kind: 'int', min: 0, max: 3650, nullable: true },
+      stockAuthRole: { kind: 'text', nullable: true },
+      roleAllowedToCreateEditBackDatedTransactions: { kind: 'text', nullable: true },
     },
   },
 };
@@ -144,6 +162,7 @@ function viewOf(group: SettingGroup, row: Record<string, unknown>): SettingsValu
     if (field.boolean) view[name] = value === true || value === 1 || value === 't';
     else if (field.kind === 'int')
       view[name] = value === null || value === undefined ? null : Number(value);
+    else if (field.kind === 'date') view[name] = dateText(value);
     else view[name] = value === undefined || value === '' ? null : (value as string);
   }
   return view;
@@ -222,6 +241,21 @@ export async function updateSettingsGroup(
           `${name} must be one of ${field.options?.join(', ')}.`,
           name,
         );
+      if (field.supported && !field.supported.includes(String(raw)))
+        throw stockError(
+          'ACCOUNTING_STOCK_METHOD_UNSUPPORTED',
+          `${String(raw)} is not supported yet.`,
+          name,
+        );
+      after[name] = String(raw);
+    } else if (field.kind === 'date') {
+      if (!/^\d{4}-\d{2}-\d{2}$/u.test(String(raw)) || Number.isNaN(Date.parse(`${String(raw)}T00:00:00Z`)))
+        throw invalid('ACCOUNTING_STOCK_SETTING_INVALID', `${name} is a date.`, name);
+      after[name] = String(raw);
+    } else if (field.kind === 'text') {
+      // A role key; whether anybody holds it is read when a voucher is written (`holdsRole`), so a key that names no role closes the gate to all.
+      if (String(raw).length > 64)
+        throw invalid('ACCOUNTING_STOCK_SETTING_INVALID', `${name} is a role key of at most 64 characters.`, name);
       after[name] = String(raw);
     } else if (field.kind === 'int') {
       const number = Number(raw);

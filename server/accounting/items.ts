@@ -4,6 +4,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import type { DocumentRules } from '../documents/rules.js';
 import { AccountingError } from './errors.js';
+import { checkStockItem } from '../stock/item-rules.js';
 import { flag, readCompanyRow, rowOf, text } from './records.js';
 
 /**
@@ -189,13 +190,17 @@ async function addItemPrice(tx: DatabaseConnection, id: string): Promise<void> {
 export function itemRules(): DocumentRules {
   return {
     afterCreate: ({ tx }, { id }) => addItemPrice(tx, id),
-    beforeCreate: (context, values) =>
-      checkFixedAsset(context.tx, undefined, values),
-    beforeUpdate: (context, change) =>
-      checkFixedAsset(context.tx, change.id, {
-        ...change.before,
-        ...change.values,
-      }),
+    beforeCreate: async (context, values) => {
+      // item.json `is_stock_item`: a service is never kept in stock (D3); goods start kept unless the form says otherwise.
+      if (values.itemType === 'service') values.isStockItem = false;
+      await checkFixedAsset(context.tx, undefined, values);
+      await checkStockItem(context.tx, undefined, values);
+    },
+    beforeUpdate: async (context, change) => {
+      const merged = { ...change.before, ...change.values };
+      await checkFixedAsset(context.tx, change.id, merged);
+      await checkStockItem(context.tx, change.id, merged, change.before);
+    },
     lines: async (_context, { lines }) => {
       if (lines?.itemDefaults)
         checkDefaultRows(lines.itemDefaults, 'itemDefaults');
@@ -228,6 +233,8 @@ export const ITEM_DEFAULT_FIELDS = [
   // B19 (item_default.json): the holding account a deferred row of an invoice books to.
   'deferredRevenueAccount',
   'deferredExpenseAccount',
+  // K1a (item_default.json): the stock account of the item.
+  'defaultInventoryAccount',
 ] as const;
 export type ItemDefaultField = (typeof ITEM_DEFAULT_FIELDS)[number];
 
@@ -255,6 +262,7 @@ const COMPANY_FALLBACK: Readonly<Partial<Record<ItemDefaultField, string>>> = {
   incomeAccount: 'defaultIncomeAccount',
   deferredRevenueAccount: 'defaultDeferredRevenueAccount',
   deferredExpenseAccount: 'defaultDeferredExpenseAccount',
+  defaultInventoryAccount: 'defaultInventoryAccount',
 };
 
 async function defaultsRow(
