@@ -52,9 +52,10 @@ describe('bootstrap loading in index.html', () => {
     );
   });
 
-  it('keeps the brand mark still for reduced motion', () => {
+  it('stops the bar for reduced motion and never spins the mark', () => {
     expect(html).toMatch(
-      /prefers-reduced-motion: reduce\)\s*\{\s*\.app-bootstrap-loading \.nocobase-loading-orbit\s*\{\s*animation: none;/u,
+      /prefers-reduced-motion: reduce\)\s*\{\s*\.app-bootstrap-bar::after\s*\{\s*animation: none;/u,
     );
+    expect(bootstrapRoot()).not.toContain('nocobase-loading-orbit');
   });
 });

@@ -34,40 +34,62 @@
         /* The orbit and the bar take the company colour once the brand cache has set --primary, the default blue before. */
         color: var(--primary, #1d4ed8);
         flex-direction: column;
-        gap: 0.75rem;
-        font:
-          14px system-ui,
+        gap: 0;
+        /* Owner 12-15 ("font chữ, cỡ chữ xấu"): the app's Inter is not loaded yet, so the closest well-drawn system
+           faces with full Vietnamese: Segoe UI Variable (Windows 11), the Apple system face, then Inter if installed. */
+        font-family:
+          'Segoe UI Variable Text',
+          'Segoe UI Variable',
+          -apple-system,
+          BlinkMacSystemFont,
+          'Inter Variable',
+          Inter,
+          'Segoe UI',
+          Roboto,
+          'Noto Sans',
+          system-ui,
           sans-serif;
+        font-size: 14px;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
       }
 
+      /* One progress sign only, the bar: the mark is still, with no orbit around it (owner 12-15). The svg's viewBox
+         crops to the tile, so the mark is 3.5rem with a soft shadow of its own purple. */
       .app-bootstrap-loading [data-slot='loading-indicator'] {
-        width: 4.5rem;
-        height: 4.5rem;
+        width: 3.5rem;
+        height: 3.5rem;
+        filter: drop-shadow(0 8px 18px rgba(91, 69, 219, 0.22));
       }
       /* Round 3 (the approved sketch of the loading screen): the company name and the product name under the mark, from the
          brand cache; hidden until the cache has a name. Sizes on the app's scale: 16 and 13. */
       .app-bootstrap-name {
         display: none;
-        margin: 0;
+        margin: 1.25rem 0 0;
+        max-width: 22rem;
+        padding: 0 1.5rem;
         text-align: center;
-        line-height: 1.4;
       }
       .app-bootstrap-name strong {
         display: block;
-        font-size: 1rem;
-        font-weight: 650;
-        color: #18181b;
+        font-size: 15px;
+        line-height: 1.35;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        color: #0f172a;
       }
       .app-bootstrap-name span {
-        font-size: 0.8125rem;
-        color: #52525b;
+        display: block;
+        margin-top: 0.25rem;
+        font-size: 12px;
+        line-height: 1.4;
+        font-weight: 500;
+        letter-spacing: 0.02em;
+        color: #64748b;
       }
       .app-bootstrap-loading.has-name .app-bootstrap-name {
         display: block;
-      }
-      .app-bootstrap-loading .nocobase-loading-orbit {
-        transform-origin: 32px 32px;
-        animation: app-bootstrap-spin 1.1s linear infinite;
       }
 
       html,
@@ -78,12 +100,12 @@
       /* A thin indeterminate bar under the mark: transform only. */
       .app-bootstrap-bar {
         position: relative;
-        width: 10rem;
-        height: 3px;
-        margin-top: 0.5rem;
+        width: 7.5rem;
+        height: 2px;
+        margin-top: 1.5rem;
         overflow: hidden;
         border-radius: 999px;
-        background: rgba(100, 116, 139, 0.2);
+        background: rgba(100, 116, 139, 0.16);
       }
       .app-bootstrap-bar::after {
         content: '';
@@ -103,8 +125,8 @@
       .app-bootstrap-logo {
         display: none;
         box-sizing: border-box;
-        width: 4.5rem;
-        height: 4.5rem;
+        width: 3.5rem;
+        height: 3.5rem;
         align-items: center;
         justify-content: center;
         overflow: hidden;
@@ -143,12 +165,6 @@
         }
       }
 
-      @keyframes app-bootstrap-spin {
-        to {
-          transform: rotate(360deg);
-        }
-      }
-
       @keyframes app-bootstrap-reveal {
         to {
           opacity: 1;
@@ -156,9 +172,6 @@
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .app-bootstrap-loading .nocobase-loading-orbit {
-          animation: none;
-        }
         .app-bootstrap-bar::after {
           animation: none;
           width: 100%;
@@ -186,26 +199,10 @@
         /></span>
         <svg
           data-slot="loading-indicator"
-          viewBox="0 0 64 64"
+          viewBox="14 14 36 36"
           fill="none"
           aria-hidden="true"
         >
-          <circle
-            cx="32"
-            cy="32"
-            r="28"
-            stroke="currentColor"
-            stroke-width="2"
-            opacity=".12"
-          />
-          <g class="nocobase-loading-orbit">
-            <path
-              d="M32 4a28 28 0 0 1 28 28"
-              stroke="currentColor"
-              stroke-width="3"
-              stroke-linecap="round"
-            />
-          </g>
           <!-- The Superb mark, the same drawing as client/components/brand-bolt-geometry.ts (36 units in a 64 box). -->
           <defs>
             <linearGradient id="app-bootstrap-mark" x1="0" y1="0" x2="1" y2="1">
