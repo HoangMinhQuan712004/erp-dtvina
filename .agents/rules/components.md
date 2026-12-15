@@ -1849,3 +1849,29 @@ inside one page.
 - A side panel that opens beside content makes the content reflow (columns drop, cards re-wrap) or overlays it; it never
   squeezes a table until the head overlaps text or a scrollbar appears.
 - A hint strip is one line and a button; it does not take a band as tall as the content it comments on.
+
+## Fields line up on the grid: half-row boxes under half-row boxes, switches on the box line (owner, 2026-12-15)
+
+The owner saw this in many modules. In the bank account form, the "Là tài khoản của công ty" switch (one quarter) sat beside "Loại tài khoản" (half). Two things went wrong:
+
+- The half-row select spanned parts two and three, so its box stood out of line with "Ngân hàng" and "Số tài khoản" above it.
+- The switch box sat on the label line of its neighbour, not on its box line.
+
+The rules for every form built on `FIELD_GRID`:
+
+1. **A half-row field (2 of 4 parts) starts on part one or part three.** After a lone quarter cell, it moves to part three and the second part stays empty.
+2. **A bare switch drops one label line when it shares a row with labelled fields.** A bare switch is one whose words sit inside its box, with no label above. The drop is the 13px/20px label plus the 6px gap, so its box lines up with their boxes. A row of switches only does not drop.
+3. **Both rules hold at both widths.** In the four-part grid, and in the two-part grid under 36rem of the form's own width.
+
+Do not pair fields by hand in a configuration to fix a row. The placement is computed:
+
+- The catalog form (`client/pages/catalogs/fields.tsx`) packs its cells with `placeCells` (`client/pages/catalogs/field-layout.ts`) and applies the classes from `placementClass`.
+- Any other form that puts switches or mixed spans on `FIELD_GRID` must use the same helper.
+
+**States to open before calling a form done:**
+
+- a form with a quarter switch followed by a half-row field;
+- a form with a half-row field followed by two quarter switches;
+- each one at 1440 and at 390 (two-part grid).
+
+On each, check that the left and right edges of every box line up down the form.

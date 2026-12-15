@@ -83,3 +83,72 @@ export function readingOrder(names: readonly string[]): readonly string[] {
   next[name] = 'code';
   return next;
 }
+
+/** One cell of a form grid as the placement reads it: its share of a four-part row and whether it is a bare switch. */
+export interface GridCell {
+  readonly name: string;
+  readonly span: FieldSpan;
+  /** A switch carries its words inside its box and has no label line above it. */
+  readonly bare: boolean;
+}
+
+/** Where a cell goes beyond the grid's own flow (components.md, "Fields line up on the grid", owner 2026-12-15). */
+export interface CellPlacement {
+  /** Four parts: start on the third part, so a half-row field lines up under the half-row fields above it. */
+  readonly startHalf: boolean;
+  /** Four parts: a bare switch shares its row with labelled fields and drops by one label line to sit on their boxes. */
+  readonly dropWide: boolean;
+  /** Two parts (a narrow form): the same drop. */
+  readonly dropNarrow: boolean;
+}
+
+/**
+ * Packs the cells the way the grid flows them, at both widths. A two-part field never starts on the second or fourth part:
+ * after a lone quarter cell it moves to the third part, leaving the second empty, so its box stands under the half-row boxes
+ * above (the bank account form put "Loại tài khoản" across parts two and three). A bare switch in a row with labelled fields
+ * drops by one label line, so its box lines up with their boxes rather than with their labels.
+ */
+export function placeCells(
+  cells: readonly GridCell[],
+): ReadonlyMap<string, CellPlacement> {
+  const startHalf = new Set<string>();
+  const pack = (
+    columns: 2 | 4,
+    widthOf: (cell: GridCell) => number,
+  ): Set<string> => {
+    const dropped = new Set<string>();
+    let row: GridCell[] = [];
+    let used = 0;
+    const close = () => {
+      if (row.some((cell) => !cell.bare))
+        for (const cell of row) if (cell.bare) dropped.add(cell.name);
+      row = [];
+      used = 0;
+    };
+    for (const cell of cells) {
+      const width = widthOf(cell);
+      if (used + width > columns) close();
+      if (columns === 4 && width === 2 && used === 1) {
+        startHalf.add(cell.name);
+        used = 2;
+      }
+      row.push(cell);
+      used += width;
+      if (used === columns) close();
+    }
+    close();
+    return dropped;
+  };
+  const wide = pack(4, (cell) => cell.span);
+  const narrow = pack(2, (cell) => (cell.span === 1 ? 1 : 2));
+  return new Map(
+    cells.map((cell) => [
+      cell.name,
+      {
+        startHalf: startHalf.has(cell.name),
+        dropWide: wide.has(cell.name),
+        dropNarrow: narrow.has(cell.name),
+      },
+    ]),
+  );
+}

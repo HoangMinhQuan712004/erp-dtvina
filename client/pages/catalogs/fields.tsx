@@ -52,7 +52,13 @@ import {
   YesNoField,
 } from './inputs.js';
 import { yesNoOf } from './choice-rules.js';
-import { isSwitch, readingOrder, spanOf } from './field-layout.js';
+import {
+  type CellPlacement,
+  isSwitch,
+  placeCells,
+  readingOrder,
+  spanOf,
+} from './field-layout.js';
 import { ACCOUNT_TYPE_HEADINGS, ACCOUNT_TYPE_ROOTS } from './account-types.js';
 import { DocCurrencyProvider } from '../../hooks/doc-currency.js';
 import { useMoneyUnit } from '../../hooks/use-money-unit.js';
@@ -105,6 +111,17 @@ export interface CatalogFieldsProps {
 
 /** The shared field grid with tighter rows: a customer's edit page has to stay near one screen (design table, "Làm lại 4"). */
 const CATALOG_GRID = cn(FIELD_GRID, 'gap-y-3');
+
+/**
+ * The classes of a cell's placement (`placeCells`): a half-row field starts on the third part, a bare switch beside labelled
+ * fields drops by one label line (the 13px/20px label and the 6px gap of `FormField`). Written out whole for Tailwind.
+ */
+const placementClass = (place: CellPlacement | undefined): string =>
+  cn(
+    place?.startHalf && '@min-[36rem]/overlay:col-start-3',
+    place?.dropWide && '@min-[36rem]/overlay:pt-[1.625rem]',
+    place?.dropNarrow && '@max-[36rem]/overlay:pt-[1.625rem]',
+  );
 /** The read view: facts on one wrapping line, no grid of cells (rules 3 and 28). */
 const FACTS_LINE = 'flex flex-wrap items-baseline gap-x-6 gap-y-2';
 
@@ -339,7 +356,7 @@ export function CatalogFields({
     return value === (yes?.on ?? (field.type === 'choice' ? 'yes' : 'true'));
   };
 
-  const control = (name: string): ReactNode => {
+  const control = (name: string, place?: CellPlacement): ReactNode => {
     const field = byName.get(name);
     if (!field || !shown(name)) return null;
     if (mode !== 'create' && config.createOnly?.includes(name)) return null;
@@ -705,7 +722,13 @@ export function CatalogFields({
         <div
           key={name}
           data-field={name}
-          className={cn('flex min-w-0 flex-col gap-1.5', SPAN_CLASS[span])}
+          className={cn(
+            'flex min-w-0 flex-col gap-1.5',
+            SPAN_CLASS[span],
+            placementClass(place),
+            // Switches alone on a row are as tall as the tallest of them (a label that wraps on a phone).
+            'self-stretch',
+          )}
         >
           <label
             htmlFor={id}
@@ -713,6 +736,9 @@ export function CatalogFields({
             title={lockedByRule ? t('catalogForm.lockedHint') : undefined}
             className={cn(
               'flex min-h-8 cursor-pointer items-center justify-between gap-3 rounded-lg border border-input px-2.5 text-[13px] leading-5 pointer-coarse:min-h-11',
+              // A switch alone on a row stretches to the row; beside labelled fields it keeps its own height on their box line.
+              !place?.dropWide && '@min-[36rem]/overlay:flex-1',
+              !place?.dropNarrow && '@max-[36rem]/overlay:flex-1',
               // A locked switch is not greyed like a broken one: it shows a padlock and says why (rules 14 and 32).
               lockedByRule &&
                 'cursor-default bg-muted/40 text-muted-foreground',
@@ -750,6 +776,7 @@ export function CatalogFields({
         fieldName={name}
         label={label}
         span={span}
+        className={placementClass(place)}
         required={needed && !code}
         markOptional={false}
         hint={notes?.[name] ?? hint}
@@ -766,6 +793,28 @@ export function CatalogFields({
     );
   };
 
+  /**
+   * The cells of one grid, each with its placement while editing (reading draws a line of facts, not a grid). The cells are
+   * the ones `control` draws, so the packing sees the rows the screen shows.
+   */
+  const controls = (names: readonly string[]): ReactNode[] => {
+    if (!onChange) return names.map((name) => control(name));
+    const drawn = names.flatMap((name) => {
+      const field = byName.get(name);
+      if (!field || !shown(name)) return [];
+      if (mode !== 'create' && config.createOnly?.includes(name)) return [];
+      return [
+        {
+          name,
+          span: spanOf(field, config, codeShown),
+          bare: isSwitch(field, config),
+        },
+      ];
+    });
+    const places = placeCells(drawn);
+    return drawn.map((cell) => control(cell.name, places.get(cell.name)));
+  };
+
   /** The fields of a group that are on the form now, in reading order. */
   const namesOf = (group: CatalogConfig['form'][number]): string[] =>
     [...readingOrder(group.rows.flat())].filter(
@@ -776,16 +825,17 @@ export function CatalogFields({
   // Open groups run together in one four-part grid; a fold (docs/design/accounting-ui.md, "Làm lại 4") closes its fields
   // behind a title and a line of what they hold. Config order is kept, so a fold sits where its group does.
   const blocks: ReactNode[] = [];
-  let run: ReactNode[] = [];
+  let run: string[] = [];
   const flush = (key: string) => {
-    if (run.length)
+    const nodes = controls(run).filter((node) => node !== null);
+    if (nodes.length)
       blocks.push(
         <div
           key={`grid-${key}`}
           data-slot='catalog-grid'
           className={onChange ? CATALOG_GRID : FACTS_LINE}
         >
-          {run}
+          {nodes}
         </div>,
       );
     run = [];
@@ -794,7 +844,7 @@ export function CatalogFields({
     const names = namesOf(group);
     if (!names.length) return;
     if (!group.fold || !group.title) {
-      run.push(...names.map(control).filter((node) => node !== null));
+      run.push(...names);
       return;
     }
     flush(String(at));
@@ -828,7 +878,7 @@ export function CatalogFields({
           </p>
         ) : null}
         <div className={onChange ? CATALOG_GRID : FACTS_LINE}>
-          {names.map(control)}
+          {controls(names)}
         </div>
       </section>,
     );
