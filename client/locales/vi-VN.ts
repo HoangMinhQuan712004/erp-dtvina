@@ -110,7 +110,7 @@ const viVN: AppResource = {
     or: 'hoặc',
     google: 'Đăng nhập bằng Google',
     forgotUsername: 'Quên tên đăng nhập? Hỏi quản trị công ty bạn.',
-    identifierHint: 'vd. thong.le hoặc thong@congty.vn',
+    identifierHint: 'Ví dụ an.nguyen hoặc an@congty.vn',
     passwordHint: 'Mật khẩu của bạn',
     language: 'Ngôn ngữ',
     blockedTitle: 'Thử quá nhiều lần',

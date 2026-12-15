@@ -152,7 +152,7 @@ const zhCN: AppResource = {
     or: '或',
     google: '使用 Google 登录',
     forgotUsername: '忘记用户名？请联系公司管理员。',
-    identifierHint: '例如 thong.le 或 thong@company.com',
+    identifierHint: '例如 an.nguyen 或 an@company.com',
     passwordHint: '你的密码',
     language: '语言',
     blockedTitle: '尝试次数过多',
