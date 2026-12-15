@@ -2948,6 +2948,7 @@ export class DocumentService {
             undefined)
           : await numbering.plan(type.key, {
               ...values,
+              ...((await this.rules.get(type.key)?.forNumbering?.(values)) ?? {}),
               unitId,
               ownerId,
               referenceNo: input.referenceNo ?? null,

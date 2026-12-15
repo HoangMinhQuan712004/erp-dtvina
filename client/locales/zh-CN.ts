@@ -8,6 +8,7 @@ import homeDashboardWords from './home-daily/zh-CN.js';
 import * as accountingSettings from './accounting-settings/zh-CN.js';
 import * as accountingControls from './accounting-controls/zh-CN.js';
 import * as stockCore from './stock-core/zh-CN.js';
+import { stockVouchers } from './stock-vouchers/zh-CN.js';
 import * as accountingDimension from './accounting-dimension/zh-CN.js';
 import * as accountingNotes from './accounting-notes/zh-CN.js';
 import * as accountingB12 from './accounting-b12/zh-CN.js';
@@ -255,6 +256,7 @@ const zhCN: AppResource = {
     unnamedPerson: '未命名用户',
   },
   // Phase 6i (build-plan.md): titles of the common columns `GET /api/documents/:type` describes.
+  stockVouchers,
   documents: {
     columns: {
       number: '编号',

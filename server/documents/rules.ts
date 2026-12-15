@@ -26,6 +26,13 @@ export interface DocumentRules {
    */
   readonly prepare?: (caller: DocumentCaller) => Promise<unknown>;
   /**
+   * Values the numbering conditions of a new document read besides what was sent (a field the rules derive later, such as the purpose
+   * its type gives a stock entry). Read before the number is planned, with the values sent; never stored.
+   */
+  readonly forNumbering?: (
+    values: Readonly<Record<string, unknown>>,
+  ) => Promise<Readonly<Record<string, unknown>>>;
+  /**
    * The values a `choice` field of the head offers now, by field name, when the company's settings narrow them (the forms of its
    * accounting circular): the type's description lists only these. The rules still check what is written.
    */

@@ -34,6 +34,22 @@ export const errors = {
   ACCOUNTING_STOCK_PERIOD_INVENTORY_METHOD: 'The period price is closed only for a company that keeps stock continuously (perpetual).',
   ACCOUNTING_STOCK_METHOD_CHANGE_INVALID: 'The change of method is not valid.',
   ACCOUNTING_STOCK_METHOD_CHANGE_USED: 'There are stock vouchers from that day on, so the method cannot change from it.',
+  ACCOUNTING_STOCK_ENTRY_TYPE: 'The type of entry is missing or is not one the entry can take.',
+  ACCOUNTING_STOCK_ENTRY_WAREHOUSE: 'The warehouses of the row do not suit the purpose of the entry: a receipt has only a target, an issue only a source, a transfer both.',
+  ACCOUNTING_STOCK_ENTRY_SAME_WAREHOUSE: 'The source and the target warehouse of a transfer are the same.',
+  ACCOUNTING_STOCK_ENTRY_TRANSIT: 'A transfer in two steps goes to a warehouse of type transit, and its receipt comes out of one.',
+  ACCOUNTING_STOCK_ENTRY_UOM: 'The unit of the row is not the unit of the item; other units wait for the conversion table.',
+  ACCOUNTING_STOCK_ENTRY_QTY: 'The quantity of the row must be more than zero.',
+  ACCOUNTING_STOCK_ENTRY_ACCOUNT: 'The account facing the stock account may not be a stock account, and an opening entry takes a balance sheet account.',
+  ACCOUNTING_STOCK_ENTRY_COSTS: 'Additional costs go only on a receipt.',
+  ACCOUNTING_STOCK_ENTRY_RECEIPT: 'The receipt does not match the entry it receives: it must be approved, in transit, and not take more than is left.',
+  ACCOUNTING_STOCK_ENTRY_HAS_RECEIPTS: 'Receipts of this entry are still in force: cancel them first.',
+  ACCOUNTING_STOCK_ENTRY_TYPE_LOCKED: 'A standard type of entry cannot be deleted or have its purpose changed.',
+  ACCOUNTING_STOCK_COUNT_DUPLICATE: 'An item and a warehouse appear twice in the count.',
+  ACCOUNTING_STOCK_COUNT_NEGATIVE: 'The counted quantity and the rate are not negative.',
+  ACCOUNTING_STOCK_COUNT_OPENING_USED: 'An opening stock is only for an item and warehouse with no stock transaction yet.',
+  ACCOUNTING_STOCK_COUNT_ACCOUNT: 'The count needs an account for the shortage and one for the surplus (an opening stock, one for its offset).',
+  ACCOUNTING_STOCK_COUNT_NO_CHANGE: 'Nothing in the count differs from the book, so there is nothing to post.',
 };
 
 export const permissions = {

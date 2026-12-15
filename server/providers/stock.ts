@@ -5,7 +5,15 @@ import { databaseManagerToken } from '@nocobase/db';
 import type { ScheduleExecutor } from '@nocobase/jobs';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { postingServiceToken } from '../accounting/posting.js';
 import { accountingServiceToken } from '../accounting/service.js';
+import { documentRegistryToken } from '../documents/registry.js';
+import { documentServiceToken } from '../documents/service.js';
+import { afterCountStep, reconciliationVoucher, stockReconciliationComposer, stockReconciliationRules } from '../stock/count.js';
+import { stockVoucherTypes, STOCK_ENTRY, STOCK_ENTRY_TYPE, STOCK_RECONCILIATION } from '../stock/documents.js';
+import { stockEntryTypeRules } from '../stock/entry-types.js';
+import { afterEntryStep, assertNoReceipts, entryVoucher, stockEntryComposer, stockEntryRules } from '../stock/entry.js';
+import { registerStockVoucherType, useStockGlComposer } from '../stock/gl.js';
 import { StockClosingService } from '../stock/closing.js';
 import {
   StockLedgerService,
@@ -45,6 +53,7 @@ export default class StockProvider extends ServiceProvider<Application> {
   readonly name = 'erp2/stock';
   private sweep: ScheduleExecutor | undefined;
   private repost: RepostService | undefined;
+  private readonly releases: (() => void)[] = [];
 
   private database() {
     return this.app.container.resolve(databaseManagerToken).connection();
@@ -101,6 +110,7 @@ export default class StockProvider extends ServiceProvider<Application> {
         void this.repost?.runPending().catch(() => undefined);
       });
     });
+    this.registerVouchers();
     if (container.has(authorizationToken)) {
       const authz = container.resolve(authorizationToken);
       for (const item of STOCK_SETTINGS) {
@@ -116,6 +126,34 @@ export default class StockProvider extends ServiceProvider<Application> {
       }
     }
     return Promise.resolve();
+  }
+
+  /** The stock entry, the count and the type of entry (K2s): their types, rules, the entries facing their stock accounts, their steps. */
+  private registerVouchers(): void {
+    const container = this.app.container;
+    const registry = container.resolve(documentRegistryToken);
+    const documents = container.resolve(documentServiceToken);
+    const posting = container.resolve(postingServiceToken);
+    const stock = container.resolve(stockLedgerServiceToken);
+    for (const type of stockVoucherTypes()) this.releases.push(registry.add(type));
+    this.releases.push(
+      documents.useRules(STOCK_ENTRY_TYPE, stockEntryTypeRules()),
+      documents.useRules(STOCK_ENTRY, stockEntryRules(() => this.database())),
+      documents.useRules(STOCK_RECONCILIATION, stockReconciliationRules()),
+      useStockGlComposer(STOCK_ENTRY, stockEntryComposer()),
+      useStockGlComposer(STOCK_RECONCILIATION, stockReconciliationComposer()),
+      registerStockVoucherType(posting, stock, {
+        type: STOCK_ENTRY,
+        load: entryVoucher,
+        beforeCancel: assertNoReceipts,
+        after: afterEntryStep,
+      }),
+      registerStockVoucherType(posting, stock, {
+        type: STOCK_RECONCILIATION,
+        load: reconciliationVoucher,
+        after: afterCountStep,
+      }),
+    );
   }
 
   /** The service of the closing vouchers, made on demand; it holds no state. */
@@ -152,6 +190,7 @@ export default class StockProvider extends ServiceProvider<Application> {
   }
 
   override async shutdown(): Promise<void> {
+    for (const release of this.releases.splice(0).reverse()) release();
     onRepostQueued(undefined);
     await this.sweep?.shutdown();
   }

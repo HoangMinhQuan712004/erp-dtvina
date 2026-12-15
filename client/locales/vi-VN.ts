@@ -8,6 +8,7 @@ import homeDashboardWords from './home-daily/vi-VN.js';
 import * as accountingSettings from './accounting-settings/vi-VN.js';
 import * as accountingControls from './accounting-controls/vi-VN.js';
 import * as stockCore from './stock-core/vi-VN.js';
+import { stockVouchers } from './stock-vouchers/vi-VN.js';
 import * as accountingDimension from './accounting-dimension/vi-VN.js';
 import * as accountingNotes from './accounting-notes/vi-VN.js';
 import * as accountingB12 from './accounting-b12/vi-VN.js';
@@ -216,6 +217,7 @@ const viVN: AppResource = {
     unnamedPerson: 'Người dùng chưa có tên',
   },
   // Phase 6i (build-plan.md): titles of the common columns `GET /api/documents/:type` describes.
+  stockVouchers,
   documents: {
     columns: {
       number: 'Số',

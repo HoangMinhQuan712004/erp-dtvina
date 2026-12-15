@@ -8,6 +8,7 @@ import homeDashboardWords from './home-daily/en-US.js';
 import * as accountingSettings from './accounting-settings/en-US.js';
 import * as accountingControls from './accounting-controls/en-US.js';
 import * as stockCore from './stock-core/en-US.js';
+import { stockVouchers } from './stock-vouchers/en-US.js';
 import * as accountingDimension from './accounting-dimension/en-US.js';
 import * as accountingNotes from './accounting-notes/en-US.js';
 import * as accountingB12 from './accounting-b12/en-US.js';
@@ -270,6 +271,7 @@ const enUS = {
     unnamedPerson: 'Unnamed user',
   },
   // Phase 6i (build-plan.md): titles of the common columns `GET /api/documents/:type` describes.
+  stockVouchers,
   documents: {
     columns: {
       number: 'Number',

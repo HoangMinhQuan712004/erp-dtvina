@@ -146,7 +146,14 @@ export class StockMethodChangeService {
     const query = knex(LEDGER_TABLE)
       .where('is_cancelled', false)
       .where('posting_date', '>=', day)
-      .whereNotIn('voucher_type', OPENING_STOCK_TYPES as string[]);
+      .whereNotIn('voucher_type', OPENING_STOCK_TYPES as string[])
+      // An opening stock is a Stock Reconciliation of purpose "openingStock" (K2s): its rows carry the voucher type of the count.
+      .whereNotExists(
+        knex('stock_reconciliations')
+          .select(knex.raw('1'))
+          .whereRaw('stock_reconciliations.id = stock_ledger_entries.voucher_no')
+          .where('stock_reconciliations.purpose', 'openingStock'),
+      );
     if (itemCode) query.where('item_code', itemCode);
     const row = await query.first('voucher_type', 'voucher_no');
     return row ? { voucherType: String(row.voucher_type), voucherNo: String(row.voucher_no) } : undefined;

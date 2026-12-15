@@ -38,6 +38,16 @@ export interface StockGlComposer {
     voucher: { readonly type: string; readonly id: string },
     row: SleRow,
   ): Promise<string | null>;
+  /**
+   * The counter side split over several accounts (a receipt with additional costs: the basic part faces the row's account, every cost its
+   * own). The parts add up to `amount`; `null` leaves the whole to `counterAccount`.
+   */
+  counterParts?(
+    tx: DatabaseConnection,
+    voucher: { readonly type: string; readonly id: string },
+    row: SleRow,
+    amount: number,
+  ): Promise<readonly { account: string; amount: number; costCenter: string | null }[] | null>;
 }
 
 const composers = new Map<string, StockGlComposer>();
@@ -197,14 +207,18 @@ export async function buildStockGl(
       voucherDetailNo: row.voucherDetailNo,
       costCenter: null,
     });
-    lines.push({
-      account: counter,
-      debit: increases ? 0 : amount,
-      credit: increases ? amount : 0,
-      against: stock,
-      voucherDetailNo: row.voucherDetailNo,
-      costCenter,
-    });
+    const parts = (await composer?.counterParts?.(tx, voucher, row, amount)) ?? [
+      { account: counter, amount, costCenter },
+    ];
+    for (const part of parts)
+      lines.push({
+        account: part.account,
+        debit: increases ? 0 : part.amount,
+        credit: increases ? part.amount : 0,
+        against: stock,
+        voucherDetailNo: row.voucherDetailNo,
+        costCenter: part.costCenter ?? costCenter,
+      });
   }
   return lines;
 }
@@ -364,6 +378,13 @@ export function registerStockVoucherType(
     readonly type: string;
     /** The rows the voucher asks of the ledger, read from the saved document. */
     readonly load: (tx: DatabaseConnection, id: string) => Promise<StockVoucher>;
+    /** Before the voucher is cancelled (a refusal rolls the step back). */
+    readonly beforeCancel?: (tx: DatabaseConnection, id: string) => Promise<void>;
+    /** After the ledger rows and the entries are written or reversed, in the same transaction. */
+    readonly after?: (
+      tx: DatabaseConnection,
+      step: { readonly id: string; readonly cancelling: boolean },
+    ) => Promise<void>;
   },
 ): () => void {
   return posting.useStepHandler(definition.type, async (tx, step, plan) => {
@@ -378,10 +399,13 @@ export function registerStockVoucherType(
       await stock.post(tx, { ...voucher, actorId: request.actorId });
       const context = await readStockContext(tx);
       if (context.company.perpetual) await posting.post(tx, request);
+      await definition.after?.(tx, { id: step.id, cancelling: false });
     } else if (step.to === 'cancelled' && step.transition === 'cancel') {
+      await definition.beforeCancel?.(tx, step.id);
       const context = await readStockContext(tx);
       if (context.company.perpetual) await posting.reverse(tx, request);
       await stock.cancel(tx, { voucherType: step.type, voucherId: step.id, actorId: request.actorId });
+      await definition.after?.(tx, { id: step.id, cancelling: true });
     }
   });
 }

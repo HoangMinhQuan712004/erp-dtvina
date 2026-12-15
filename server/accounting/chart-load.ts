@@ -6,6 +6,7 @@ import type { AuditService } from '../audit/service.js';
 import type { DocumentType } from '../documents/registry.js';
 import { searchTextOf } from '../documents/search.js';
 import { assertChartComplete, type ChartNode } from './chart.js';
+import { ensureStockEntryTypeDefaults } from '../stock/entry-types.js';
 import { applyChartMasters, type ChartMasters } from './chart-masters.js';
 import {
   COMPANY_ACCOUNT_FIELDS,
@@ -270,6 +271,9 @@ export async function loadChart(
         ),
       })
     : { applied: {}, unknown: [] };
+
+  // The types of stock entry the chart's circular gives an account to (K2s).
+  await ensureStockEntryTypeDefaults(tx, source.key);
 
   const result: ChartLoadResult = {
     accounts: rows.length,
