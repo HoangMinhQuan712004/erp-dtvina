@@ -11,6 +11,15 @@ export const soatLam = {
     previewNone: 'none yet',
     previewEmpty: 'No address, phone, email or website yet.',
     previewLogo: 'Logo',
+    paperTaxId: 'Tax ID',
+    paperAddress: 'Address',
+    paperPhone: 'Phone',
+    paperEmail: 'Email',
+    paperWebsite: 'Website',
+    paperTitle: 'SALES INVOICE',
+    paperNumber: 'No. HDBH-{{year}}-00412, dated {{date}}',
+    paperTable: 'the document\'s item table',
+    previewMissing: 'No tax ID or address yet, so the header prints the name only.',
   },
   roles: {
     empty:

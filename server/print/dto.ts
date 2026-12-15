@@ -290,7 +290,6 @@ export function documentTags(type: DocumentType): TagInfo[] {
         { tag: '{d.termsText}', kind: 'text', titleKey: null, example: 'Thanh toán trong 30 ngày.' },
         { tag: '{d.letterHeadHeader}', kind: 'text', titleKey: null, example: 'Công ty TNHH Ánh Dương' },
         { tag: '{d.letterHeadFooter}', kind: 'text', titleKey: null, example: 'Cảm ơn quý khách' },
-        { tag: '{d.letterHeadImage}', kind: 'text', titleKey: null, example: '' },
         { tag: '{d.letterHeadFooterImage}', kind: 'text', titleKey: null, example: '' },
       ]
     : [];

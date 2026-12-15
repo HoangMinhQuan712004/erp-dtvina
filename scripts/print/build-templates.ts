@@ -43,6 +43,7 @@ import {
   table,
   type Cell,
 } from './office.js';
+import { pageHead } from './page-head.js';
 import { sheet, translated } from './words.js';
 import type { InterimForm } from '../../server/accounting/financial/interim.js';
 import { INTERIM_CONDENSED } from '../../server/accounting/financial/tt99-interim-rows.js';
@@ -105,15 +106,14 @@ async function fixture133(name: string): Promise<Form133> {
   ) as Form133;
 }
 
-/** The company's header: name, address and tax code, empty when the person prints without a header. */
-const companyBlock = (): string[] => [
-  para([
-    run(`${sheet('unit')}: `, { b: true }),
-    run('{d.company.name}', { b: true }),
-  ]),
-  para([run(`${sheet('address')}: `), run('{d.company.address}')]),
-  para([run(`${sheet('taxId')}: `), run('{d.company.taxId}')]),
-];
+/** The words of the page head's labels (the sheet words of the language of the print). */
+const headWords = () => ({
+  taxId: sheet('taxId'),
+  address: sheet('address'),
+  phone: sheet('phone'),
+  email: sheet('email'),
+  website: sheet('website'),
+});
 
 /** The unit and the address only: the forms of the circular (01-TT, 02-TT, B01 to B03) have no tax code line. */
 const unitBlock = (label: string): string[] => [
@@ -339,29 +339,14 @@ async function journal(): Promise<Buffer> {
     shade: 'F2F2F2',
   });
   const body = [
-    table({
-      widths: [Math.round(width * 0.55), width - Math.round(width * 0.55)],
-      rows: [
-        [
-          { content: companyBlock(), vAlign: 'top' },
-          {
-            content: [
-              para(sheet('journalTitle'), {
-                align: 'center',
-                run: { b: true, size: 30 },
-              }),
-              dateLine('postingDate'),
-              para(
-                [run(`${sheet('number')}: `), run('{d.number}', { b: true })],
-                {
-                  align: 'center',
-                },
-              ),
-            ],
-            vAlign: 'top',
-          },
-        ],
-      ],
+    ...pageHead(width, headWords()),
+    para(sheet('journalTitle'), {
+      align: 'center',
+      run: { b: true, size: 30 },
+    }),
+    dateLine('postingDate'),
+    para([run(`${sheet('number')}: `), run('{d.number}', { b: true })], {
+      align: 'center',
     }),
     leaderLine(`${sheet('voucherType')}: `, '{d.voucherType.label}', width, {
       before: 120,
@@ -461,10 +446,10 @@ async function invoice(kind: 'sales' | 'purchase'): Promise<Buffer> {
     para(`{d.${tag}:hideEnd}`),
   ];
   const picture = { width: 2160000, height: 720000 };
+  // The picture and the words of the company head come from `pageHead`; the letter head's own words (when its content is
+  // words and not a picture) stay a line under it.
   const letterHead = [
-    ...optional('letterHeadImage', [
-      imagePara('{d.letterHeadImage}', 101, picture),
-    ]),
+    ...pageHead(width, headWords()),
     ...optional('letterHeadHeader', [
       para('{d.letterHeadHeader}', { after: 80 }),
     ]),
@@ -483,33 +468,14 @@ async function invoice(kind: 'sales' | 'purchase'): Promise<Buffer> {
   ]);
   const body = [
     ...letterHead,
-    table({
-      widths: [Math.round(width * 0.5), width - Math.round(width * 0.5)],
-      rows: [
-        [
-          { content: companyBlock(), vAlign: 'top' },
-          {
-            content: [
-              para('{d.invoiceTitle}', {
-                align: 'center',
-                run: { b: true, size: 30 },
-              }),
-              para(sheet('internalNote'), {
-                align: 'center',
-                run: { i: true, size: 22 },
-              }),
-              dateLine('postingDate'),
-              para(
-                [run(`${sheet('number')}: `), run('{d.number}', { b: true })],
-                {
-                  align: 'center',
-                },
-              ),
-            ],
-            vAlign: 'top',
-          },
-        ],
-      ],
+    para('{d.invoiceTitle}', { align: 'center', run: { b: true, size: 30 } }),
+    para(sheet('internalNote'), {
+      align: 'center',
+      run: { i: true, size: 22 },
+    }),
+    dateLine('postingDate'),
+    para([run(`${sheet('number')}: `), run('{d.number}', { b: true })], {
+      align: 'center',
     }),
     ...party,
     para('', { after: 80 }),

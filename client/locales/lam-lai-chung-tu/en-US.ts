@@ -19,7 +19,7 @@ export const chungTu = {
       originalNone:
         'This type has no original to download. Pick another type to get one.',
       tags: 'See the data tags you can use',
-      logo: 'For a logo, paste the picture into the Word file. For sales and purchase invoices only, the company letterhead picture is placed on the print where the template has a placeholder picture {d.letterHeadImage}.',
+      logo: 'For a logo, put a placeholder picture in the Word file with the alt text {d.letterHeadImage}. Every document print has this tag: the picture of the letter head the document uses, else the company logo in System settings › Company; empty when there is neither. The tags company.name, taxId, address, phone, email and website work too.',
       done: 'Template {{name}} saved.',
       tryNow: 'Try printing now',
       later: 'Later',

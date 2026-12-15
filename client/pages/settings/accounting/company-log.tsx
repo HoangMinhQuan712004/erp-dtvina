@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components -- the query hook is read by the page for the tab's count */
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -44,16 +45,10 @@ function ChangeLines({ row }: { readonly row: CompanyLogRow }): ReactElement {
   );
 }
 
-/**
- * Company › Nhật ký (components.md, "A record's change log is its own Nhật ký tab"): each save of the company
- * information, newest first, with who saved it and what each field was before and after. Fifty at a time by the
- * server's cursor. The audit permission is not needed: the server answers to the one who may read the company.
- */
-export function CompanyLog(): ReactElement {
-  const { t } = useTranslation();
+export function useCompanyLog(enabled = true) {
   const api = useApiClient();
-  const labels = useAuditLabels();
-  const log = useInfiniteQuery({
+  return useInfiniteQuery({
+    enabled,
     queryKey: ['company-log'],
     initialPageParam: '',
     queryFn: async ({ pageParam, signal }) =>
@@ -64,10 +59,28 @@ export function CompanyLog(): ReactElement {
       }),
     getNextPageParam: (last) => last.meta.nextCursor ?? undefined,
   });
-  const rows = useMemo(
-    () => log.data?.pages.flatMap((page) => page.data) ?? [],
-    [log.data],
-  );
+}
+
+/** The saves loaded so far, newest first; the page reads it for the count beside the tab's name. */
+export function companyLogRows(
+  log: ReturnType<typeof useCompanyLog>,
+): CompanyLogRow[] {
+  return log.data?.pages.flatMap((page) => page.data) ?? [];
+}
+
+/**
+ * Company › Nhật ký (components.md, "A record's change log is its own Nhật ký tab"): each save of the company
+ * information, newest first, with who saved it and what each field was before and after. Fifty at a time by the
+ * server's cursor. The audit permission is not needed: the server answers to the one who may read the company.
+ */
+export function CompanyLog({
+  log,
+}: {
+  readonly log: ReturnType<typeof useCompanyLog>;
+}): ReactElement {
+  const { t } = useTranslation();
+  const labels = useAuditLabels();
+  const rows = useMemo(() => companyLogRows(log), [log]);
   const columns = useMemo<ColumnDef<CompanyLogRow>[]>(
     () => [
       {

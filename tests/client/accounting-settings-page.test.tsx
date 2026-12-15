@@ -309,39 +309,46 @@ describe('the rows and the search catalogue', () => {
   const tabRows = (tab: string) =>
     index.filter((entry) => entry.tab === tab).map((entry) => entry.id);
 
-  it('Công ty draws its twelve rows and the five number rows in four groups with no index, and each company row is in the catalogue', async () => {
+  it('Công ty draws its ten rows and the five number rows in three groups with no index, and each company row is in the catalogue', async () => {
     await render('company');
     await loaded();
     const declared = COMPANY_GROUPS.flatMap((group) => group.rows);
+    // The default letter heads are not on this page: they are chosen in In ấn by the "Mặc định" mark of each use.
     expect(declared).toEqual([
       'companyName',
       'taxId',
       'address',
       'country',
       'defaultCurrency',
+      'companyLogo',
+      'brandColor',
       'phoneNo',
       'email',
       'website',
-      'companyLogo',
-      'brandColor',
-      'defaultLetterHead',
-      'defaultLetterHeadReport',
     ]);
+    expect(declared).not.toContain('defaultLetterHead');
+    expect(declared).not.toContain('defaultLetterHeadReport');
     const numbers = [
-      'roundingMethod',
       'numberFormat',
-      'useNumberFormatFromCurrency',
       'currencyPrecision',
       'floatPrecision',
+      'roundingMethod',
+      'useNumberFormatFromCurrency',
     ];
-    // The page reads in the drawing's order (cai-dat-5-man-v2/01-cong-ty): the country beside the tax code, then the address.
+    // The page reads in the drawing's order (cai-dat-5-man-v2/01-cong-ty): the country beside the tax code, then the
+    // address, the currency, the logo with the brand colour under it.
     const drawn = declared.map((id) =>
       id === 'address' ? 'country' : id === 'country' ? 'address' : id,
     );
     expect(rowIds()).toEqual([...drawn, ...numbers]);
     expect(new Set(tabRows('accountingCompany'))).toEqual(new Set(declared));
-    expect(document.querySelectorAll('[data-settings-group]')).toHaveLength(4);
+    expect(document.querySelectorAll('[data-settings-group]')).toHaveLength(3);
     expect(document.querySelector('[data-slot="group-index"]')).toBeNull();
+    // The three boxes the drawing marks as required carry a red star.
+    for (const id of ['companyName', 'taxId', 'address'])
+      expect(
+        document.querySelector(`[data-setting-id="${id}"] label span[aria-hidden]`),
+      ).toHaveTextContent('*');
   });
 
   it('Công ty says in one line that what prints is complete, and asks for the missing tax ID and address when it is not', async () => {
@@ -353,6 +360,33 @@ describe('the rows and the search catalogue', () => {
       ),
     ).toBeVisible();
     expect(document.querySelector('[data-slot="company-missing"]')).toBeNull();
+  });
+
+  it('Công ty writes the number format as an example, the rounding as a choice box and the currency switch as Off / On', async () => {
+    await render('company');
+    await loaded();
+    expect(
+      screen.getByRole('combobox', { name: 'Number format' }),
+    ).toHaveTextContent('1.234.567,89');
+    expect(
+      screen.getByRole('combobox', { name: 'Rounding' }),
+    ).toHaveTextContent('Banker');
+    expect(
+      screen.getByRole('combobox', { name: 'Decimals of quantity and unit price' }),
+    ).toHaveTextContent('3');
+    // Off while the setting is false, and the long explanation is the label's tooltip, not text under the box.
+    expect(screen.getByText('Off')).toBeVisible();
+    expect(screen.getByText('Number format')).toHaveAttribute('title');
+  });
+
+  it('Công ty names the box that was edited in the save bar and says the sheet on the right changed with it', async () => {
+    const { user } = await render('company');
+    await loaded();
+    await user.type(document.getElementById('company-phoneNo')!, '1');
+    expect(await screen.findByText('Edited Phone')).toBeVisible();
+    expect(
+      screen.getByText('The header on the right changed with it'),
+    ).toBeVisible();
   });
 
   it('Công ty names what is missing and what that stops, and its button goes to the box', async () => {
@@ -406,16 +440,19 @@ describe('the rows and the search catalogue', () => {
       },
     });
     await loaded();
-    expect(
-      calls.some((call) => call.path === 'erp/settingsFigures/companyLog'),
-    ).toBe(false);
-    await user.click(screen.getByRole('tab', { name: 'Log' }));
+    // The saves are read once the form is shown, only to count them beside the tab's name.
+    await waitFor(() =>
+      expect(
+        calls.filter((call) => call.path === 'erp/settingsFigures/companyLog'),
+      ).toHaveLength(1),
+    );
+    await user.click(screen.getByRole('tab', { name: /^Log/u }));
     expect(await screen.findByText('Trần Minh Tâm')).toBeVisible();
     const row = screen.getByText('Trần Minh Tâm').closest('tr')!;
     expect(row).toHaveTextContent(
       'Changed Phone: 024 3888 6600 → 024 3888 6688',
     );
-    expect(row).toHaveTextContent('Filled in Company logo');
+    expect(row).toHaveTextContent('Filled in Logo');
     expect(row).not.toHaveTextContent('data:image');
   });
 

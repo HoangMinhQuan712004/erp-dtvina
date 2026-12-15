@@ -1,5 +1,7 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { pictureSize } from './pictures.js';
+
 const ENTITIES: Readonly<Record<string, string>> = {
   '&nbsp;': ' ',
   '&amp;': '&',
@@ -126,4 +128,50 @@ export async function reportLogo(
   return company?.companyLogo
     ? { text: '', image: company.companyLogo, height: LOGO_HEIGHT, width: 0 }
     : undefined;
+}
+
+/** The tallest and widest the picture of the page head may be, in pixels at 96 dpi: 18 mm high, 50 mm wide. */
+const HEAD_MAX_HEIGHT = 68;
+const HEAD_MAX_WIDTH = 189;
+
+export interface HeadPicture {
+  readonly letterHeadImage: string;
+  readonly letterHeadImageWidth: number;
+  readonly letterHeadImageHeight: number;
+}
+
+/**
+ * The picture at the left of the page head every document print has: the picture of the letter head the document uses when that has
+ * one, else the company's logo (System settings, Company, Biểu trưng), else none (the words of the head then start at the left).
+ * `letterhead` false (the "Company header" switch of the print box off) gives none. The size is read from the picture itself, so its
+ * shape is kept: at most 18 mm high and 50 mm wide. A picture the converter cannot draw is dropped.
+ */
+export function headPicture(
+  ownImage: unknown,
+  companyLogo: unknown,
+  letterhead: boolean,
+): HeadPicture {
+  const none = {
+    letterHeadImage: '',
+    letterHeadImageWidth: 0,
+    letterHeadImageHeight: 0,
+  };
+  if (!letterhead) return none;
+  for (const candidate of [ownImage, companyLogo]) {
+    const url = text(candidate);
+    const match = /^data:image\/[a-z+.-]+;base64,([A-Za-z0-9+/=\s]+)$/u.exec(url);
+    if (!match?.[1]) continue;
+    const size = pictureSize(Buffer.from(match[1], 'base64'));
+    if (!size || !size.width || !size.height) continue;
+    const scale = Math.min(
+      HEAD_MAX_HEIGHT / size.height,
+      HEAD_MAX_WIDTH / size.width,
+    );
+    return {
+      letterHeadImage: url,
+      letterHeadImageWidth: Math.max(1, Math.round(size.width * scale)),
+      letterHeadImageHeight: Math.max(1, Math.round(size.height * scale)),
+    };
+  }
+  return none;
 }

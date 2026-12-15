@@ -1,7 +1,7 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
 import { AccountingError } from '../accounting/errors.js';
-import { flag, text } from '../accounting/records.js';
+import { flag, forgetCompanyRow, text } from '../accounting/records.js';
 import { termsTemplateProblem } from '../accounting/terms.js';
 import type { DocumentRules } from '../documents/rules.js';
 
@@ -139,6 +139,26 @@ export function letterHeadRules(): DocumentRules {
       .where('isDefault', '=', true)
       .execute();
   };
+  // Application change (owner order 2026-12-15, Công ty page): the default letter heads are chosen in In ấn by the "Mặc định"
+  // mark of each use, no longer in two boxes of the Công ty page. The company's own two fields (read by `invoice-rules`
+  // and `reportLetterHead` first) follow the mark, so a head set as the default there is the one the documents print with.
+  const followCompany = async (
+    tx: DatabaseConnection,
+    id: string,
+    kind: unknown,
+  ): Promise<void> => {
+    await tx.query
+      .updateTable('companies')
+      .set(
+        String(kind) === 'report'
+          ? { defaultLetterHeadReport: id }
+          : { defaultLetterHead: id },
+      )
+      .where('id', '=', 'main')
+      .execute();
+    // The company row is read through a cache for the rest of the transaction's reads.
+    forgetCompanyRow(tx);
+  };
   return {
     beforeCreate: async ({ tx }, values) => {
       const merged: Row = { letterHeadFor: 'docType', ...values };
@@ -164,7 +184,10 @@ export function letterHeadRules(): DocumentRules {
         .select(['isDefault', 'letterHeadFor'])
         .where('id', '=', created.id)
         .executeTakeFirst<Row>();
-      if (row && flag(row.isDefault)) await clearOthers(tx, created.id, row.letterHeadFor);
+      if (row && flag(row.isDefault)) {
+        await clearOthers(tx, created.id, row.letterHeadFor);
+        await followCompany(tx, created.id, row.letterHeadFor);
+      }
     },
     afterUpdate: async ({ tx }, change) => {
       const row = await tx.query
@@ -172,7 +195,10 @@ export function letterHeadRules(): DocumentRules {
         .select(['isDefault', 'letterHeadFor'])
         .where('id', '=', change.id)
         .executeTakeFirst<Row>();
-      if (row && flag(row.isDefault)) await clearOthers(tx, change.id, row.letterHeadFor);
+      if (row && flag(row.isDefault)) {
+        await clearOthers(tx, change.id, row.letterHeadFor);
+        await followCompany(tx, change.id, row.letterHeadFor);
+      }
     },
     beforeActive: async (_context, change) => {
       if (!change.active && flag(change.before.isDefault)) throw bothError();

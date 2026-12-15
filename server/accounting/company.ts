@@ -344,6 +344,18 @@ async function check(
         );
     }
   }
+  // A Vietnamese tax code has 10 digits, or 13 with the branch number (cai-dat-5-man-v2/01-cong-ty-loi-1440.png). A saved
+  // value that is already wrong is not refused again while the person edits something else.
+  if (next.taxId && next.taxId !== before.taxId) {
+    const digits = next.taxId.replace(/\D/gu, '').length;
+    if (digits !== 10 && digits !== 13)
+      throw new AccountingError(
+        'ACCOUNTING_COMPANY_TAX_ID_LENGTH',
+        'A tax code has 10 or 13 digits.',
+        'taxId',
+        { digits },
+      );
+  }
   if (next.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next.email))
     throw new AccountingError(
       'ACCOUNTING_COMPANY_INFO_INVALID',

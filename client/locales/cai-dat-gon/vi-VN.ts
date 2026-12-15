@@ -103,7 +103,7 @@ export const ownPages = {
   company: {
     description: 'Tên, địa chỉ, mã số thuế, biểu trưng và cách hiện số tiền.',
     numbers: {
-      title: 'Cách hiện số',
+      title: 'Cách hiện số trên mọi màn và bản in',
       description: 'Số tiền và số lượng hiện thế nào trên màn hình và bản in.',
     },
   },

@@ -195,8 +195,12 @@ export function useAccountingForm(
                 ? 'accounting.errors.required'
                 : 'accounting.errors.invalid',
             )
-          : i18n.exists(`docs.errors.${violation.reason}`)
-            ? t(`docs.errors.${violation.reason}`)
+          : i18n.exists(`docs.errors.${violation.reason || error.reason}`)
+            ? // A refusal may carry numbers its words use ("đang có 9").
+              t(
+                `docs.errors.${violation.reason || error.reason}`,
+                errorDetails(error).metadata,
+              )
             : words(error);
       mapped.push({ field: violation.field, text });
     }

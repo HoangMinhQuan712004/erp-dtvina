@@ -102,6 +102,7 @@ export function SettingsModulePage({
   moduleTabs,
   toolbar,
   bare = false,
+  wide = false,
   children,
 }: {
   /** Defaults to the module group's navigation title. */
@@ -134,6 +135,11 @@ export function SettingsModulePage({
   readonly toolbar?: ReactNode;
   /** Draws no head block although the page is not in a headless strip (a module of one view such as Đánh số chứng từ). */
   readonly bare?: boolean;
+  /**
+   * Form layout without the 70rem cap: the column takes the whole content area (cai-dat-5-man-v2/01-cong-ty-*.png: form
+   * card on the left, the preview on the right, to the page's edges at 1440 and 1858). Only the Công ty page uses it.
+   */
+  readonly wide?: boolean;
   readonly children: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
@@ -270,7 +276,10 @@ export function SettingsModulePage({
         data-slot={form ? 'settings-form-frame' : undefined}
         className={cn(
           form &&
-            '@container/settings mx-auto w-full max-w-[70rem] space-y-4 sm:space-y-6',
+            cn(
+              '@container/settings mx-auto w-full space-y-4 sm:space-y-6',
+              wide ? 'max-w-none' : 'max-w-[70rem]',
+            ),
         )}
       >
         {headless ? null : header}

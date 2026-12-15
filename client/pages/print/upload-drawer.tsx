@@ -382,6 +382,9 @@ function UploadForm({
                 {t('chungTu.print.upload.tags')}
               </Link>
             </div>
+            <p className='text-xs text-muted-foreground'>
+              {t('chungTu.print.upload.logo')}
+            </p>
           </>
         )}
       </FeedbackForm>

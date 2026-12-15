@@ -57,7 +57,7 @@ export function FormFrame({
   /** The loading state when it is not the generic one. */
   readonly skeleton?: ReactNode;
   /** Says what saving does in the tab's own words (Khoá sổ: "Khoá thêm tháng 11/2026") in place of "Đã sửa N ô". */
-  readonly barTitle?: string;
+  readonly barTitle?: ReactNode;
   /** The sentence under `barTitle`, before the group names. */
   readonly barText?: ReactNode;
 }): ReactElement {

@@ -91,6 +91,22 @@ export const companyPage = {
   tabs: { info: 'Thông tin', log: 'Nhật ký' },
   printedWith: 'Chứng từ đang in với đầu thư {{name}}',
   noLetterHead: 'Chưa chọn đầu thư mặc định cho chứng từ',
+  bar: {
+    edited: 'Đã sửa {{name}}',
+    editedMany: 'Đã sửa {{count}} ô',
+    follows: 'Đầu trang bên phải đã đổi theo',
+    failed: 'Chưa lưu được: sửa {{count}} ô có lỗi',
+  },
+  numbers: {
+    numberFormat: 'Định dạng số',
+    currencyPrecision: 'Số lẻ của tiền',
+    floatPrecision: 'Số lẻ của số lượng, đơn giá',
+    roundingMethod: 'Cách làm tròn',
+    useNumberFormatFromCurrency: 'Theo định dạng của tiền tệ',
+    follow: 'Theo định dạng số',
+    on: 'Bật',
+    off: 'Tắt',
+  },
   changeLetterHead: 'Đổi đầu thư ở In ấn',
   log: {
     fill: 'Điền',

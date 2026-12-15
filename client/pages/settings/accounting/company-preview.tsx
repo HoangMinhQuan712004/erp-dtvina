@@ -1,145 +1,150 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import { Building2, Globe, Mail, MapPin, Phone } from 'lucide-react';
-import type { ComponentType, ReactElement, ReactNode } from 'react';
+import { Info } from 'lucide-react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 
 import { asText, type useAccountingForm } from './use-form.js';
 
 type Form = ReturnType<typeof useAccountingForm>;
 
-/** A value that is being edited. */
-const MARKED = 'rounded-sm bg-(--status-warning-background) px-0.5';
+/** The words of a field that is being edited are marked, so the person sees which line answers the box they are typing in. */
+const MARKED = 'rounded-xs bg-(--status-warning-background)';
 
-/** One line of the header; a field with no value has no line (an empty box would look like something to type in). */
-function Line({
-  icon: Icon,
-  value,
+/** One "Label: value" of the paper; a field with no value has no line. */
+function Part({
   label,
-  changed = false,
+  value,
+  changed,
 }: {
-  readonly icon: ComponentType<{ readonly className?: string }>;
-  /** The field is being edited: its text is marked, so the person sees which line answers the box they are typing in. */
-  readonly changed?: boolean;
-  readonly value: string;
   readonly label: string;
+  readonly value: string;
+  readonly changed: boolean;
 }): ReactElement | null {
   if (!value) return null;
   return (
-    <li className='flex min-w-0 items-start gap-2' aria-label={label}>
-      <Icon className='mt-0.5 size-3.5 shrink-0 text-muted-foreground' />
-      <span
-        className={`min-w-0 break-words text-foreground ${changed ? MARKED : ''}`}
-      >
-        {value}
-      </span>
-    </li>
+    <span>
+      {label}: <span className={changed ? MARKED : ''}>{value}</span>
+    </span>
   );
 }
 
 /**
- * What the typed values look like at the top of a printed page (docs/design/soat-phien-truoc-lam.md, Công ty): the
- * logo, the name, the tax code, the address and the contacts, redrawn at every keystroke from the form's draft. An empty
- * field shows as a dashed box in its place, so the person sees what a print would be missing.
+ * What the typed values look like at the top of a printed page (cai-dat-5-man-v2/01-cong-ty-*.png): a small sheet of
+ * paper in the serif face of a print, the logo on the left, the name in capitals with the tax code, the address and the
+ * contacts beside it, a rule, then the title of a sample sales invoice and the dashed place of its item table. It is
+ * redrawn at every keystroke from the form's draft, and the words being edited are marked. A line with no value is not
+ * drawn, so nothing on the sheet looks like a box to type in. Without the tax code or the address one sentence under the
+ * sheet says the header then prints the name only.
  */
 export function CompanyPreview({
   form,
   footer,
 }: {
   readonly form: Form;
-  /** Under the page, inside the same box: which letter head the documents print with. */
+  /** Under the sheet, inside the same card, after a rule: which letter head the documents print with. */
   readonly footer?: ReactNode;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const text = (name: string): string => asText(form.value(name)).trim();
   const logo = text('companyLogo');
   const name = text('companyName');
   const taxId = text('taxId');
-  const hasContact = ['address', 'phoneNo', 'email', 'website'].some(
-    (field) => text(field) !== '',
-  );
+  const address = text('address');
+  const phone = text('phoneNo');
+  const email = text('email');
+  const website = text('website');
+  const [today] = useState(() => new Date());
+  const date = today.toLocaleDateString(i18n.language, {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+  const missing = taxId === '' || address === '';
   return (
     <aside
       data-slot='company-preview'
       aria-label={t('soatLam.company.previewTitle')}
-      className='flex min-w-0 flex-col gap-2'
+      className='flex min-w-0 flex-col rounded-xl border bg-card'
     >
-      <h2 className='text-12 font-medium text-muted-foreground'>
+      <h2 className='px-4 pt-3.5 text-13 font-semibold text-muted-foreground'>
         {t('soatLam.company.previewTitle')}
       </h2>
-      <div className='flex flex-col gap-3 rounded-lg border bg-card p-4 text-13 shadow-xs'>
-        <div className='flex items-start gap-3'>
-          {logo ? (
-            <img
-              src={logo}
-              alt={t('soatLam.company.previewLogo')}
-              className='h-14 max-w-28 shrink-0 object-contain'
-            />
-          ) : (
-            <span
-              aria-label={t('soatLam.company.previewLogo')}
-              className='grid size-14 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground'
-            >
-              <Building2 aria-hidden className='size-6' />
-            </span>
-          )}
-          <div className='flex min-w-0 flex-col gap-1'>
-            {name ? (
-              <p
-                className={`w-fit text-16 font-bold break-words uppercase ${form.changed('companyName') ? MARKED : ''}`}
-              >
-                {name}
-              </p>
-            ) : (
-              <p className='w-fit text-14 text-muted-foreground'>
-                {t('soatLam.company.previewName')}
-              </p>
-            )}
-            <p className='text-12 text-muted-foreground'>
-              {t('soatLam.company.previewTaxId')}:{' '}
-              {taxId ? (
-                <span
-                  className={`font-medium text-foreground ${form.changed('taxId') ? MARKED : ''}`}
+      <div className='p-3.5'>
+        <div
+          data-slot='company-paper'
+          className='rounded-md border bg-white p-4 pb-3 font-serif text-12 leading-[1.45] text-black shadow-xs'
+        >
+          <div className='flex items-start gap-3'>
+            {logo ? (
+              <img
+                src={logo}
+                alt={t('soatLam.company.previewLogo')}
+                className={`size-11 shrink-0 object-contain ${form.changed('companyLogo') ? MARKED : ''}`}
+              />
+            ) : null}
+            <div className='min-w-0 break-words'>
+              {name ? (
+                <b
+                  className={`block text-13 uppercase ${form.changed('companyName') ? MARKED : ''}`}
                 >
-                  {taxId}
-                </span>
+                  {name}
+                </b>
               ) : (
-                <span>{t('soatLam.company.previewNone')}</span>
+                <b className='block font-sans text-13 font-normal text-neutral-500'>
+                  {t('soatLam.company.previewName')}
+                </b>
               )}
-            </p>
+              <Part
+                label={t('soatLam.company.paperTaxId')}
+                value={taxId}
+                changed={form.changed('taxId')}
+              />
+              {taxId ? <br /> : null}
+              <Part
+                label={t('soatLam.company.paperAddress')}
+                value={address}
+                changed={form.changed('address')}
+              />
+              {address ? <br /> : null}
+              <Part
+                label={t('soatLam.company.paperPhone')}
+                value={phone}
+                changed={form.changed('phoneNo')}
+              />
+              {phone && email ? <span>&nbsp;&nbsp;</span> : null}
+              <Part
+                label={t('soatLam.company.paperEmail')}
+                value={email}
+                changed={form.changed('email')}
+              />
+              {phone || email ? <br /> : null}
+              <Part
+                label={t('soatLam.company.paperWebsite')}
+                value={website}
+                changed={form.changed('website')}
+              />
+            </div>
+          </div>
+          <div className='mt-2.5 mb-2 border-t-[1.5px] border-black' />
+          <h3 className='text-center font-serif text-13 font-bold'>
+            {t('soatLam.company.paperTitle')}
+          </h3>
+          <p className='text-center text-12 text-neutral-600'>
+            {t('soatLam.company.paperNumber', {
+              year: today.getFullYear(),
+              date,
+            })}
+          </p>
+          <div className='mt-2 grid h-11 place-items-center rounded-sm border border-dashed border-neutral-300 font-sans text-12 text-neutral-500'>
+            {t('soatLam.company.paperTable')}
           </div>
         </div>
-        {hasContact ? (
-          <ul className='flex flex-col gap-1.5 border-t pt-3 text-12'>
-            <Line
-              icon={MapPin}
-              label={t('soatLam.company.previewAddress')}
-              value={text('address')}
-              changed={form.changed('address')}
-            />
-            <Line
-              icon={Phone}
-              label={t('soatLam.company.previewPhone')}
-              value={text('phoneNo')}
-              changed={form.changed('phoneNo')}
-            />
-            <Line
-              icon={Mail}
-              label={t('soatLam.company.previewEmail')}
-              value={text('email')}
-              changed={form.changed('email')}
-            />
-            <Line
-              icon={Globe}
-              label={t('soatLam.company.previewWebsite')}
-              value={text('website')}
-              changed={form.changed('website')}
-            />
-          </ul>
-        ) : (
-          <p className='border-t pt-3 text-12 text-muted-foreground'>
-            {t('soatLam.company.previewEmpty')}
-          </p>
-        )}
       </div>
+      {missing ? (
+        <p className='flex items-start gap-1.5 px-3.5 pb-3 text-13 text-muted-foreground'>
+          <Info aria-hidden className='mt-0.5 size-3.5 shrink-0' />
+          {t('soatLam.company.previewMissing')}
+        </p>
+      ) : null}
       {footer}
     </aside>
   );

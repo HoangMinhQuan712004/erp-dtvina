@@ -19,7 +19,7 @@ export interface ScrollTab {
   readonly label: ReactNode;
   readonly icon?: ComponentType<{ readonly className?: string }>;
   /** A count after the label, such as the number of assignees. */
-  readonly count?: number;
+  readonly count?: number | string;
 }
 
 /**

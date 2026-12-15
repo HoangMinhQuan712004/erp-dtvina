@@ -29,6 +29,7 @@ export function TextInput({
   invalid,
   describedBy,
   className,
+  placeholder,
 }: {
   readonly id: string;
   readonly value: string;
@@ -38,12 +39,14 @@ export function TextInput({
   readonly invalid?: boolean;
   readonly describedBy?: string;
   readonly className?: string;
+  readonly placeholder?: string;
 }): ReactElement {
   return (
     <Input
       id={id}
       value={value}
       disabled={disabled}
+      {...(placeholder ? { placeholder } : {})}
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
       className={cn('pointer-coarse:h-11', className)}

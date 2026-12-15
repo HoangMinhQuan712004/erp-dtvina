@@ -35,8 +35,11 @@ export function SettingRow({
   badge,
   explain,
   className,
+  required = false,
 }: {
   readonly id?: string;
+  /** The row must be filled: a red `*` follows the label (the Công ty page). */
+  readonly required?: boolean;
   /** The id of the control, so the label names it. */
   readonly controlId?: string;
   readonly label: ReactNode;
@@ -88,6 +91,11 @@ export function SettingRow({
             className='text-sm leading-snug font-medium'
           >
             {label}
+            {required ? (
+              <span aria-hidden className='ml-1 text-destructive'>
+                *
+              </span>
+            ) : null}
           </label>
           {badge ? (
             <span

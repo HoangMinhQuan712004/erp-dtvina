@@ -24,7 +24,7 @@ describe('company print header preview', () => {
       changed: () => false,
     }) as never;
 
-  it('draws what was typed and, with no contact typed, says so in one sentence instead of empty boxes', async () => {
+  it('draws a sheet of paper with what was typed and, with the tax code or the address missing, says the header prints the name only', async () => {
     await renderWithApp(
       <CompanyPreview
         form={form({ companyName: 'Minh An', taxId: '0312345673' })}
@@ -34,24 +34,36 @@ describe('company print header preview', () => {
     const preview = await screen.findByLabelText('Print header');
     expect(within(preview).getByText('Minh An')).toBeInTheDocument();
     expect(within(preview).getByText('0312345673')).toBeInTheDocument();
-    // Address, phone, email and website are not typed: one sentence, no box that looks like something to type in.
+    // The sample invoice under the header and the dashed place of its item table.
+    expect(within(preview).getByText('SALES INVOICE')).toBeInTheDocument();
     expect(
-      within(preview).getByText(/No address, phone, email or website yet/u),
+      within(preview).getByText("the document's item table"),
     ).toBeInTheDocument();
-    for (const label of ['Address', 'Phone', 'Email', 'Website'])
-      expect(within(preview).queryByText(label)).toBeNull();
+    expect(
+      within(preview).getByText(
+        'No tax ID or address yet, so the header prints the name only.',
+      ),
+    ).toBeInTheDocument();
+    // Address, phone, email and website are not typed: no line, no box that looks like something to type in.
+    for (const label of ['Address:', 'Phone:', 'Email:', 'Website:'])
+      expect(within(preview).queryByText(label, { exact: false })).toBeNull();
   });
 
-  it('shows a typed address in place of its box', async () => {
+  it('shows a typed address on its line and no sentence when the tax code and the address are both there', async () => {
     await renderWithApp(
       <CompanyPreview
-        form={form({ companyName: 'Minh An', address: '12 Nguyễn Huệ' })}
+        form={form({
+          companyName: 'Minh An',
+          taxId: '0312345673',
+          address: '12 Nguyễn Huệ',
+        })}
       />,
       { namespace, namespaces },
     );
     const preview = await screen.findByLabelText('Print header');
     expect(within(preview).getByText('12 Nguyễn Huệ')).toBeInTheDocument();
-    expect(within(preview).queryByText('Address')).toBeNull();
+    expect(within(preview).getByText(/^Address:/u)).toBeInTheDocument();
+    expect(within(preview).queryByText(/the header prints the name only/u)).toBeNull();
   });
 });
 

@@ -8,7 +8,7 @@ export const company = {
       description: 'The name, tax ID and address printed on documents.',
     },
     contact: {
-      title: 'Contact',
+      title: 'Contact printed in the header',
       short: 'Contact',
       description: 'How to reach the company, printed with its address.',
     },
@@ -64,6 +64,7 @@ export const company = {
     },
   },
   labels: {
+    companyLogo: 'Logo',
     address: 'Address',
     importDutyAccount: 'Import duty account',
     importExciseAccount: 'Excise tax account',
@@ -111,7 +112,7 @@ export const company = {
     email: 'Email shown on prints.',
     website: 'Website shown on prints.',
     companyLogo:
-      'Printed at the top of reports when the report letter head has no picture. PNG, JPEG or GIF, up to 300 KB.',
+      'PNG, JPG or GIF, transparent background, 300 KB at most',
     brandColor:
       'The accent colour of the application (buttons, selection outlines, tags) for this company. Shades and contrast are worked out for you.',
     defaultLetterHead: 'New invoices take this letter head.',
@@ -182,12 +183,19 @@ export const company = {
     defaultSellingTerms: 'New sales invoices take these terms.',
     defaultBuyingTerms: 'New purchase invoices take these terms.',
   },
+  placeholders: {
+    taxId: 'For example 0109876543',
+    address: 'House number, street, ward, province or city',
+    phoneNo: 'For example 024 3888 6688',
+    email: 'For example accounts@company.com',
+    website: 'For example company.com',
+  },
   currencyName: 'Vietnamese dong',
   logoTooBig: 'The image is too big: 300 KB at most.',
   logoSet: 'A logo is set',
-  logoChange: 'Change image',
-  logoPick: 'Choose image',
-  logoRemove: 'Remove logo',
+  logoChange: 'Replace image',
+  logoPick: 'Upload logo',
+  logoRemove: 'Remove',
   brandSuggest: 'Suggested from the logo',
   brandNone:
     'The logo has no standout colour. Type a colour code, or leave it empty for the default.',

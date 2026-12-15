@@ -2036,6 +2036,7 @@ const viVN: AppResource = {
         'Sơ đồ tài khoản này không có trong ứng dụng.',
       ACCOUNTING_COMPANY_ROLE_NOT_FOUND: 'Vai trò này không tồn tại.',
       ACCOUNTING_COMPANY_INFO_INVALID: 'Thông tin công ty chưa hợp lệ.',
+      ACCOUNTING_COMPANY_TAX_ID_LENGTH: 'Mã số thuế có 10 hoặc 13 chữ số, đang có {{digits}}.',
       ACCOUNTING_COMPANY_COST_CENTER_INVALID:
         'Phải chọn một trung tâm chi phí chi tiết đang dùng.',
       ACCOUNTING_SETTINGS_TAX_TEMPLATES_BOTH:

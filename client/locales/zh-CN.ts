@@ -2022,6 +2022,7 @@ const zhCN: AppResource = {
       ACCOUNTING_COMPANY_CHART_SOURCE: '应用中没有此科目表。',
       ACCOUNTING_COMPANY_ROLE_NOT_FOUND: '该角色不存在。',
       ACCOUNTING_COMPANY_INFO_INVALID: '公司信息无效。',
+      ACCOUNTING_COMPANY_TAX_ID_LENGTH: '税号为 10 位或 13 位数字，当前为 {{digits}} 位。',
       ACCOUNTING_COMPANY_COST_CENTER_INVALID:
         '请选择一个启用且非分组的成本中心。',
       ACCOUNTING_SETTINGS_TAX_TEMPLATES_BOTH:

@@ -80,6 +80,22 @@ export const companyPage = {
   tabs: { info: '信息', log: '日志' },
   printedWith: '单据使用抬头 {{name}} 打印',
   noLetterHead: '尚未选择单据的默认抬头',
+  bar: {
+    edited: '已修改 {{name}}',
+    editedMany: '已修改 {{count}} 项',
+    follows: '右侧页眉已随之更新',
+    failed: '未能保存：{{count}} 项需修改',
+  },
+  numbers: {
+    numberFormat: '数字格式',
+    currencyPrecision: '金额小数位',
+    floatPrecision: '数量、单价小数位',
+    roundingMethod: '舍入方式',
+    useNumberFormatFromCurrency: '跟随币种的格式',
+    follow: '跟随格式',
+    on: '开',
+    off: '关',
+  },
   changeLetterHead: '在打印中更改抬头',
   log: {
     fill: '填写',

@@ -18,7 +18,7 @@ export const chungTu = {
       original: '下载原始模板',
       originalNone: '此类型没有可下载的原始模板，请选其他类型获取。',
       tags: '查看可用的数据标签',
-      logo: '需要标志时，请把图片直接放进 Word 文件。仅销售发票和采购发票：模板中有占位图片 {d.letterHeadImage} 时，公司信头图片会自动放到打印件上。',
+      logo: '需要标志时，请在 Word 文件中放一张占位图片，其替代文字为 {d.letterHeadImage}。所有单据打印都有此标签：单据所用信头的图片，没有则用「系统设置 › 公司」中的公司标志，两者都没有则为空。标签 company.name、taxId、address、phone、email、website 同样可用。',
       done: '已保存模板 {{name}}。',
       tryNow: '立即试打',
       later: '稍后',

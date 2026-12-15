@@ -13,7 +13,6 @@ import {
   Percent,
   Phone,
   PiggyBank,
-  Printer,
   Ship,
   Repeat,
   ShieldAlert,
@@ -41,24 +40,23 @@ export const COMPANY_GROUPS: readonly FieldGroup[] = [
     id: 'general',
     tone: 'blue',
     icon: Building2,
-    rows: ['companyName', 'taxId', 'address', 'country', 'defaultCurrency'],
+    // The logo and the brand colour stand beside the currency (cai-dat-5-man-v2/01-cong-ty-1440.png). The default letter
+    // heads are not here: they are set in In ấn (the letter head catalog's "Mặc định" per use), see company.tsx.
+    rows: [
+      'companyName',
+      'taxId',
+      'address',
+      'country',
+      'defaultCurrency',
+      'companyLogo',
+      'brandColor',
+    ],
   },
   {
     id: 'contact',
     tone: 'cyan',
     icon: Phone,
     rows: ['phoneNo', 'email', 'website'],
-  },
-  {
-    id: 'print',
-    tone: 'rose',
-    icon: Printer,
-    rows: [
-      'companyLogo',
-      'brandColor',
-      'defaultLetterHead',
-      'defaultLetterHeadReport',
-    ],
   },
 ];
 

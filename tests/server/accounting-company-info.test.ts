@@ -87,6 +87,22 @@ test('the company keeps its country, contact, registration, description and logo
   expect(after.body.data.companyLogo).toBeNull();
 });
 
+// A Vietnamese tax code has 10 digits, or 13 with the branch number; a refusal says how many digits it had, and a value that was
+// already saved is not refused again while something else is saved.
+test('the tax code is refused unless it has 10 or 13 digits', async ({ app, testApp }) => {
+  const w = await world(app, testApp);
+  const refused = await call(w.admin, '/accounting/company', send({ taxId: '010987654' }, 'PUT'));
+  expect(refused.status).toBe(400);
+  expect(refused.body.error).toMatchObject({
+    reason: 'ACCOUNTING_COMPANY_TAX_ID_LENGTH',
+    metadata: { digits: 9 },
+  });
+  for (const good of ['0109876543', '0109876543-001']) {
+    const saved = await call(w.admin, '/accounting/company', send({ taxId: good }, 'PUT'));
+    expect(saved.status).toBe(200);
+  }
+});
+
 // The brand colour is stored as lower case #rrggbb, a bad code is refused, empty clears it, and the save is audited.
 test('the company keeps a brand colour, refuses a bad code and audits the change', async ({
   app,

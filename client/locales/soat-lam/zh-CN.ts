@@ -1,7 +1,7 @@
 /** docs/design/soat-phien-truoc-lam.md 的文字：系统设置六个页面。 */
 export const soatLam = {
   company: {
-    previewTitle: '打印抬头',
+    previewTitle: '打印页眉',
     previewName: '公司名称',
     previewTaxId: '税号',
     previewAddress: '地址',
@@ -11,6 +11,15 @@ export const soatLam = {
     previewNone: '暂无',
     previewEmpty: '尚未填写地址、电话、邮箱或网站。',
     previewLogo: '标志',
+    paperTaxId: '税号',
+    paperAddress: '地址',
+    paperPhone: '电话',
+    paperEmail: '邮箱',
+    paperWebsite: '网站',
+    paperTitle: '销售发票',
+    paperNumber: '编号 HDBH-{{year}}-00412，日期 {{date}}',
+    paperTable: '单据的商品明细表',
+    previewMissing: '尚无税号和地址，页眉只打印名称。',
   },
   roles: {
     empty: '此角色尚未授予任何权限。点击“编辑权限”进行授权。',

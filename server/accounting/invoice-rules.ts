@@ -427,8 +427,22 @@ export async function checkInvoice(
   // F87: the print language is the party's (`fetch_from: customer.language`; the purchase invoice copies it, party.py:382).
   set('language', party.language);
   // F87: a letter head left empty is the company's (`set_default_letter_head`, accounts_controller.py:425).
-  if (!text(header.letterHead) && company.defaultLetterHead)
-    set('letterHead', company.defaultLetterHead);
+  // The company's own is read first; when it has none, the "Mặc định" letter head of In ấn for documents (owner order 2026-12-15).
+  if (!text(header.letterHead)) {
+    const letterHead =
+      company.defaultLetterHead ??
+      (
+        await tx.query
+          .selectFrom('letterHeads')
+          .select(['id'])
+          .where('letterHeadFor', '=', 'docType')
+          .where('isDefault', '=', true)
+          .where('active', '=', true)
+          .limit(1)
+          .executeTakeFirst<{ id: string }>()
+      )?.id;
+    if (letterHead) set('letterHead', letterHead);
+  }
   await applyTerms(ctx, header, set);
   const priceListField = spec.priceListField;
   if (!text(header[priceListField]))

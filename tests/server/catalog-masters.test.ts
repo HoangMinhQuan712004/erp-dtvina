@@ -92,6 +92,13 @@ test('a letter head is the default of its kind; a disabled one cannot be (letter
   // Making the second the default takes the mark off the first.
   expect((await rowOf(app, 'letterHeads', one)).isDefault).toBeFalsy();
   expect((await rowOf(app, 'letterHeads', two)).isDefault).toBeTruthy();
+  // The company's own default follows the mark (the Công ty page has no box for it any more), so documents print with it.
+  const company = await connectionOf(app)
+    .query.selectFrom('companies')
+    .select(['defaultLetterHead'])
+    .where('id', '=', 'main')
+    .executeTakeFirst<{ defaultLetterHead: string | null }>();
+  expect(company?.defaultLetterHead).toBe(two);
   // The default cannot be turned off.
   const off = await call(w.admin, `/documents/letterHead/records/${two}/active`, send({ active: false }, 'PUT'));
   expect(off.status).toBeGreaterThanOrEqual(400);

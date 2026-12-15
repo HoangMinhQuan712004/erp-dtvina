@@ -138,11 +138,13 @@ Một bản ghi `companies`, chia theo người dùng nó. Ô mới của công 
 
 | Trang | Chứa | Khai ở |
 | --- | --- | --- |
-| Công ty (`/settings/accounting/company`, Cài đặt hệ thống) | tên, mã số thuế, địa chỉ, liên hệ, logo, đầu thư | `COMPANY_GROUPS` |
+| Công ty (`/settings/accounting/company`, Cài đặt hệ thống) | tên, mã số thuế, địa chỉ, liên hệ, logo, màu thương hiệu (đầu thư mặc định không còn ở đây, xem dưới) | `COMPANY_GROUPS` |
 | Tài khoản mặc định (`/settings/accounting/default-accounts`, Kế toán › Thiết lập) | mọi tài khoản và trung tâm chi phí mặc định | `DEFAULT_ACCOUNT_GROUPS` |
 | Thiết lập kế toán | các ô còn lại là lựa chọn nghiệp vụ (hạn mức công nợ, đánh giá lại tỷ giá, sổ tài chính mặc định…) | `COMPANY_ROWS_IN_SETTINGS` trong `SETTINGS_GROUPS` |
 | Thiết lập bán hàng, mua hàng | điều khoản mặc định | `companyRow` trong `general/groups.ts` |
 
+- **Trang Công ty khớp bản vẽ (owner, 2026-12-15, `storage/ui-workflow/vong-3/cong-ty-khop-mock/doi-chieu.md`):** nhãn xám nhỏ nằm trên ô, dấu `*` đỏ ở tên, mã số thuế, địa chỉ (`SettingRow required`); Biểu trưng ở cột phải cạnh Tiền tệ, Màu thương hiệu ngay dưới; "Cách hiện số" là 5 ô chọn/công tắc trong `company-numbers.tsx` (ví dụ `1.234.567,89` thay mẫu thô, giải thích dài là chú thích của nhãn); xem trước là một trang giấy (`company-preview.tsx`) có logo thật, mã số thuế, địa chỉ, điện thoại, email, website, hoá đơn mẫu, chữ vừa sửa tô vàng. Cột nội dung không bị chặn 70rem (`SettingsModulePage wide`). Tab Nhật ký có số đếm (`useCompanyLog`, đọc sau khi biểu mẫu hiện). Mã số thuế phải có 10 hoặc 13 chữ số (`ACCOUNTING_COMPANY_TAX_ID_LENGTH`, chỉ khi giá trị đổi). Khối "Còn thiếu" giữ một dòng một nút theo luật mật độ của `components.md`.
+- **Đầu thư mặc định đặt ở In ấn:** hai ô `defaultLetterHead` / `defaultLetterHeadReport` đã bỏ khỏi trang Công ty. Dấu "Mặc định" của từng loại ở danh mục Đầu thư (In ấn) là nguồn duy nhất: đặt dấu thì `letterHeadRules` (`server/catalogs/master-rules.ts`) ghi luôn id vào hai cột của `companies`, và hoá đơn mới không có đầu thư lấy đầu thư mặc định của danh mục khi công ty chưa có (`invoice-rules.ts`). Trường vẫn nằm trong API `accounting/company`.
 - Hàng của ô công ty vẽ bằng `useCompanyRows` (`company-rows.tsx`) ở mọi trang; đừng chép.
 - Trang lưu hai bản ghi dùng `useAccountingForm(..., { also })`: một nút Lưu chỉ gọi API có ô đổi, bên nào lưu được thì
   giữ, bên bị từ chối báo lỗi ngay tại ô, Hoàn tác trả lại những gì đã lưu. Trang bán hàng, mua hàng chỉ đọc công ty khi

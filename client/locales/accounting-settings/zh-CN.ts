@@ -8,7 +8,7 @@ export const company = {
       description: '打印在单据上的名称、税号和地址。',
     },
     contact: {
-      title: '联系方式',
+      title: '页眉打印的联系方式',
       short: '联系方式',
       description: '公司的联系方式，与地址一起打印。',
     },
@@ -59,6 +59,7 @@ export const company = {
     },
   },
   labels: {
+    companyLogo: '标志',
     address: '地址',
     importDutyAccount: '关税科目',
     importExciseAccount: '消费税科目',
@@ -104,7 +105,7 @@ export const company = {
     email: '打印件上显示的邮箱。',
     website: '打印件上显示的网站。',
     companyLogo:
-      '当报表抬头没有图片时打印在报表顶部。PNG、JPEG 或 GIF，最大 300 KB。',
+      'PNG、JPG 或 GIF，透明背景，最大 300 KB',
     brandColor:
       '此公司的应用强调色（按钮、选中边框、标签）。系统会自动计算色阶并检查对比度。',
     defaultLetterHead: '新发票使用此抬头。',
@@ -154,12 +155,19 @@ export const company = {
     defaultSellingTerms: '新销售发票使用这些条款。',
     defaultBuyingTerms: '新采购发票使用这些条款。',
   },
+  placeholders: {
+    taxId: '例如 0109876543',
+    address: '门牌号、街道、坊、省或市',
+    phoneNo: '例如 024 3888 6688',
+    email: '例如 accounts@company.com',
+    website: '例如 company.com',
+  },
   currencyName: '越南盾',
   logoTooBig: '图片太大，最大 300 KB。',
   logoSet: '已设置标志',
   logoChange: '更换图片',
-  logoPick: '选择图片',
-  logoRemove: '移除标志',
+  logoPick: '上传标志',
+  logoRemove: '移除',
   brandSuggest: '根据标志提取的建议',
   brandNone: '标志中没有突出的颜色。请输入色值，或留空使用默认色。',
   brandCode: '色值',

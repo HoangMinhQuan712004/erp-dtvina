@@ -58,6 +58,7 @@ import {
   table,
   type Cell,
 } from './office.js';
+import { pageHead } from './page-head.js';
 import { lookup, sheet, translated, usedOutsideSheet, word, wordsOf } from './words.js';
 import viVN from '../../client/locales/vi-VN.js';
 
@@ -224,11 +225,13 @@ const ALIAS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
 
 const FONT_SIZE = 22;
 
-const companyBlock = (): string[] => [
-  para([run(`${sheet('unit')}: `, { b: true }), run('{d.company.name}', { b: true })]),
-  para([run(`${sheet('address')}: `), run('{d.company.address}')]),
-  para([run(`${sheet('taxId')}: `), run('{d.company.taxId}')]),
-];
+const headWords = () => ({
+  taxId: sheet('taxId'),
+  address: sheet('address'),
+  phone: sheet('phone'),
+  email: sheet('email'),
+  website: sheet('website'),
+});
 
 /** A field's line: shown only when it has a value. */
 const fieldLine = (label: string, tag: string): string =>
@@ -252,7 +255,7 @@ function standardBody(type: DocumentType, erp: string): Built {
   const title = words(type.title) || type.key.toUpperCase();
   const skipped: string[] = [];
   const body: string[] = [
-    ...companyBlock(),
+    ...pageHead(width, headWords()),
     para(title, { align: 'center', before: 200, run: { b: true, size: 30, caps: true } }),
     para(
       [
@@ -385,6 +388,7 @@ function dunningLetter(): string[] {
     (text): Cell => ({ content: text, align: 'center', b: true, shade: 'F2F2F2', size: 20 }),
   );
   return [
+    ...pageHead(width, headWords()),
     table({
       widths: [half, width - half],
       rows: [

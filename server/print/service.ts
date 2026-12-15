@@ -42,6 +42,7 @@ import {
   invoiceExtras,
 } from './invoice-print.js';
 import { dateParts, dateTimeText } from './format.js';
+import { headPicture } from './letter-head.js';
 import {
   REPORT_TARGETS,
   reportTags,
@@ -1441,6 +1442,7 @@ export class PrintService {
   private async common(
     actor: PrintActor,
     letterhead: boolean,
+    document?: Readonly<Record<string, unknown>>,
   ): Promise<Record<string, unknown>> {
     const now = new Date();
     const parts = dateParts(now);
@@ -1458,6 +1460,10 @@ export class PrintService {
     return {
       company,
       letterhead,
+      // A document's page head has the picture of its letter head, else the company logo (letter-head.ts `headPicture`).
+      ...(document
+        ? headPicture(document.letterHeadImage, record.companyLogo, letterhead)
+        : {}),
       printedAt: dateTimeText(now),
       printedAtDay: parts?.day ?? '',
       printedAtMonth: parts?.month ?? '',
@@ -1723,7 +1729,10 @@ export class PrintService {
     }
     const rendered = await this.render(
       chosen,
-      { ...data, ...(await this.common(actor, request.options.letterhead)) },
+      {
+        ...data,
+        ...(await this.common(actor, request.options.letterhead, data)),
+      },
       request.options.output,
       language,
     );

@@ -1,7 +1,7 @@
 /** Chữ của docs/design/soat-phien-truoc-lam.md: sáu màn Cài đặt hệ thống (Công ty, Tổ chức, Người dùng, Vai trò, Thông báo, Nhật ký). */
 export const soatLam = {
   company: {
-    previewTitle: 'Đầu trang bản in',
+    previewTitle: 'Đầu trang khi in',
     previewName: 'Tên công ty',
     previewTaxId: 'Mã số thuế',
     previewAddress: 'Địa chỉ',
@@ -11,6 +11,15 @@ export const soatLam = {
     previewNone: 'chưa có',
     previewEmpty: 'Chưa điền địa chỉ, điện thoại, email hay trang web.',
     previewLogo: 'Biểu trưng',
+    paperTaxId: 'Mã số thuế',
+    paperAddress: 'Địa chỉ',
+    paperPhone: 'Điện thoại',
+    paperEmail: 'Email',
+    paperWebsite: 'Website',
+    paperTitle: 'HOÁ ĐƠN BÁN HÀNG',
+    paperNumber: 'Số HDBH-{{year}}-00412, ngày {{date}}',
+    paperTable: 'bảng hàng hoá của chứng từ',
+    previewMissing: 'Chưa có mã số thuế, địa chỉ nên đầu trang chỉ in tên.',
   },
   roles: {
     empty: 'Vai trò này chưa được cấp quyền nào. Bấm "Sửa quyền" để cấp.',

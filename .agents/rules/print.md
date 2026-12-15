@@ -32,8 +32,9 @@ The PDF is the default; the filled Word or Excel file is the second choice. Noth
   `GET /api/print/runs/:id`, file kept 7 days). Several records become one PDF in the order given.
 - The letterhead (`company.name`, `taxId`, `address`, `phone`, `email`, `website`) is read from the company record,
   edited at System settings › Công ty; there are no print settings of their own. The dialog has a switch for "no header".
-- Carbone's community edition cannot place a picture from data, so the company logo is not on Word or Excel templates;
-  a template that wants it carries the picture itself. Accounting reports do draw it (accounting.md).
+- Carbone's community edition cannot place a picture from data; `server/print/pictures.ts` does it on the filled Word file (below),
+  so the company logo is on every document print through `{d.letterHeadImage}`. An Excel template still cannot carry it.
+  Accounting reports draw it their own way (accounting.md).
 - The preview is `pdfjs-dist` (a `devDependency`, pinned `5.6.205`, the "legacy" build for older phones) drawing every page on a
   canvas, not the browser's PDF viewer in a frame: Chrome on Android does not draw a frame's PDF, Safari on iOS shows only
   its first page and headless Chromium has none. "In" opens the PDF in a new tab for the browser to print (a frame's
@@ -104,7 +105,7 @@ Carbone 3.2.3 (community) cannot place a picture from data: it fills only the `d
 (`placePictures`, called by `renderer.ts` for `docx`) runs on the filled file and puts the real picture (PNG, JPEG or GIF from a data URL)
 in place of every picture whose alt text became a `data:image/…` URL, sized by `letterHeadImageWidth/Height` and
 `letterHeadFooterImageWidth/Height` of the data (ids 101 header, 102 footer, as `scripts/print/office.ts imagePara` builds them); an
-unreadable value removes the picture. Only the invoice print supplies these (`server/print/invoice-print.ts`). A template author marks a
+unreadable value removes the picture. Every document print supplies `letterHeadImage` and its size (`PrintService.common` through `headPicture` in `server/print/letter-head.ts`); the invoice also brings its letter head's words and footer picture (`invoice-print.ts`). A template author marks a
 picture with alt text `{d.letterHeadImage}`; the upload drawer says so. Test: `tests/server/print-pictures.test.ts`. The upload drawer
 (`upload-drawer.tsx`, routes `upload` and `:templateId/replace`) offers the original template of the chosen type, the tag list and, after saving, "Thử in ngay". The strip In ấn
 keeps Đầu thư, Điều khoản and Tiêu đề in as three separate tabs, each with its own title.
@@ -199,3 +200,16 @@ Báo cáo Thông tư 133 có khoá in riêng `tt133.b01a|b01b|b02|b03|f01` (mẫ
 ### Vòng 3 đợt hai: mật độ còn lại
 
 Bảng ngắn (Nhật ký in, Thẻ dữ liệu) dùng `DenseTable` (`#components/dense-table`): dòng 38px (44px khi chạm), chữ 13px. Ngăn mẫu in: từ `@2xl` hai cột (xem trước bên trái, nút/công tắc/số lượt in/các mẫu cùng loại bên phải), nút "In thử/Tải về/Thay tệp" xếp dọc ở cột phải; điện thoại một cột, khung xem trước cao tối đa 42dvh. Danh sách mẫu in ở 390 là dòng 44px trở lên (`data-testid='print-row'`): tên, số lượt in 30 ngày, mẫu đang dùng (hoặc "Mẫu chuẩn").
+
+## Đầu trang của chứng từ in (2026-12-15, storage/ui-workflow/vong-3/dau-trang-ban-in/)
+
+Chứng từ in thật có cùng "Đầu trang khi in" với thẻ ở trang Công ty: logo bên trái; bên phải tên công ty in hoa đậm (14 pt), rồi Mã số thuế, Địa chỉ, Điện thoại cùng Email trên một dòng, Website (10 pt); một đường kẻ ngang dưới cùng.
+
+- **Một khối dùng chung**: `scripts/print/page-head.ts` (`pageHead(width, words)`), gọi từ `build-templates.ts` (`phieu-ke-toan`, `hoa-don-ban`, `hoa-don-mua`) và `build-document-templates.ts` (mọi `*-chuan.docx`, `dunning-thu-nhac-no`). Nhãn đi qua `sheet('taxId'|'address'|'phone'|'email'|'website')`, nên theo ngôn ngữ in. Khối cũ "Đơn vị/Địa chỉ/Mã số thuế" ở các mẫu này đã bỏ.
+- **Mẫu biểu của Thông tư KHÔNG dùng khối này**: phiếu thu 01-TT, phiếu chi 02-TT (cả hai chế độ), B01 đến B09, F01 và ba báo cáo theo cây tài khoản giữ đầu mẫu Thông tư quy định ("Đơn vị", "Địa chỉ", "Mẫu số"). Test `print-page-head.test.ts` khoá điều này: chỉ `*-chuan`, `hoa-don-*`, `phieu-ke-toan`, `dunning-thu-nhac-no` có `{d.letterHeadImage}`.
+- **Dòng không có dữ liệu thì ẩn cả nhãn** (`{d.company.x:ifEM():hideBegin}`; các cặp ẩn lồng nhau chạy được trên Carbone 3.2.3). Điện thoại và Email chung một dòng: Email nằm trong cùng đoạn, có cặp ẩn riêng; khi không có điện thoại, Email thành dòng riêng (`ifNEM`). Có logo thì khối là bảng 2 cột không viền; không có thì các dòng chữ dồn trái. Tắt "In tiêu đề công ty" (`letterhead: false`) làm `company` rỗng và `headPicture` trả ảnh rỗng, nên cả khối, đường kẻ cũng mất.
+- **Ảnh**: `headPicture(ownImage, companyLogo, letterhead)`: ảnh của Đầu thư đang dùng cho chứng từ (hoá đơn có `letterHead`), nếu không thì `companyLogo` của công ty, nếu không thì không ảnh. Cỡ lấy từ chính ảnh (giữ tỉ lệ): cao tối đa 18 mm (68 px), rộng tối đa 50 mm (189 px); `pictureSizes` đọc `letterHeadImageWidth/Height`. `{...data, ...common}`: `common()` ghi đè `letterHeadImage` của hoá đơn bằng kết quả này.
+- **Giới hạn đã kiểm**: ảnh PNG, JPEG, GIF được vẽ. WebP (công ty cho phép tải lên) và SVG thì LibreOffice không vẽ trong tệp Word: `headPicture` bỏ ảnh đó, thử ảnh kế tiếp, rồi in chữ dồn trái. Muốn logo WebP lên bản in thì tải lại PNG hay JPEG ở trang Công ty.
+- **Mẫu tự tải lên**: dùng được `{d.letterHeadImage}` (alt text của ảnh giữ chỗ, id 101) và `{d.company.*}`; câu hướng dẫn ở ngăn tải mẫu (`lam-lai-chung-tu` › `logo`) đã nói đúng. Thẻ `{d.letterHeadImage}` nằm trong `COMMON_TAGS` (`tags.ts`) nên mọi đích đều nhận.
+- **Dựng lại**: `pnpm exec tsx scripts/print/build-templates.ts` rồi `pnpm exec tsx scripts/print/build-document-templates.ts`; mẫu đã gieo nhận bản mới qua `seedNow` (mẫu chuẩn chưa sửa), mẫu riêng không bị đè. Ảnh trang đầu ở trang Mẫu in dựng từ dữ liệu mẫu (không logo) nên chỉ thấy phần chữ.
+- Test: `tests/server/print-page-head.test.ts`.

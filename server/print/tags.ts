@@ -15,6 +15,8 @@ export const COMMON_TAGS: readonly TagInfo[] = [
   { tag: '{d.company.email}', kind: 'text', titleKey: null, example: 'ketoan@anhduong.vn' },
   { tag: '{d.company.website}', kind: 'text', titleKey: null, example: 'www.anhduong.vn' },
   { tag: '{d.letterhead}', kind: 'boolean', titleKey: null, example: 'true' },
+  // The picture at the head of a document's page: its letter head's picture, else the company logo; empty when there is none.
+  { tag: '{d.letterHeadImage}', kind: 'text', titleKey: null, example: '' },
   { tag: '{d.printedAt}', kind: 'date', titleKey: null, example: '29/11/2026 14:05' },
   { tag: '{d.printedAtDay}', kind: 'text', titleKey: null, example: '29' },
   { tag: '{d.printedAtMonth}', kind: 'text', titleKey: null, example: '11' },

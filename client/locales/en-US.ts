@@ -2105,6 +2105,7 @@ const enUS = {
         'This chart of accounts is not in the application.',
       ACCOUNTING_COMPANY_ROLE_NOT_FOUND: 'This role does not exist.',
       ACCOUNTING_COMPANY_INFO_INVALID: 'The company details are not valid.',
+      ACCOUNTING_COMPANY_TAX_ID_LENGTH: 'A tax code has 10 or 13 digits; this one has {{digits}}.',
       ACCOUNTING_COMPANY_COST_CENTER_INVALID:
         'Choose an active cost center that is not a group.',
       ACCOUNTING_SETTINGS_TAX_TEMPLATES_BOTH:

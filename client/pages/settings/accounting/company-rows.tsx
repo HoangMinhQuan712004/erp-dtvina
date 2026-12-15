@@ -1,7 +1,18 @@
 /* eslint-disable react-refresh/only-export-components -- a hook and the rows only it renders */
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { BookMarked, Globe, Lock, ScrollText, Stamp } from 'lucide-react';
+import {
+  BookMarked,
+  Globe,
+  ImageIcon,
+  Lock,
+  Mail,
+  Phone,
+  ScrollText,
+  Stamp,
+  Upload,
+  type LucideIcon,
+} from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
@@ -107,6 +118,21 @@ export const FILTERS: Readonly<Record<string, AccountFilter>> = {
   disposalLossAccount: { rootType: ['expense'] },
 };
 
+/**
+ * The plain text rows of the company record: which are required (a red `*`, cai-dat-5-man-v2/01-cong-ty-1440.png) and which
+ * carry an icon in the box. The server needs only the name; the tax code and the address are what a document prints.
+ */
+const TEXT_ROWS: Readonly<
+  Record<string, { readonly required?: boolean; readonly icon?: LucideIcon }>
+> = {
+  companyName: { required: true },
+  taxId: { required: true },
+  address: { required: true },
+  phoneNo: { icon: Phone },
+  email: { icon: Mail },
+  website: { icon: Globe },
+};
+
 /** Where the pickers of the company's links to the masters read their choices, and what they are called. */
 const MASTER_PICKS = {
   country: {
@@ -159,7 +185,7 @@ const CATALOG_PATHS = {
 } as const;
 
 /** The name of a saved record a link points at: what a reader sees, and what an edited row held before. */
-function useOptionName(source: string, id: string): string {
+export function useOptionName(source: string, id: string): string {
   const api = useApiClient();
   const [found, setFound] = useState<{ id: string; name: string }>();
   useEffect(() => {
@@ -369,7 +395,6 @@ function BrandRow({ form }: { readonly form: Form }): ReactElement {
 
 function LogoRow({ form }: { readonly form: Form }): ReactElement {
   const { t } = useTranslation();
-  const hint = useHint();
   const [tooBig, setTooBig] = useState(false);
   const label = companyLabel(t, keyExists(t), 'companyLogo');
   const picked = asText(form.value('companyLogo'));
@@ -394,7 +419,8 @@ function LogoRow({ form }: { readonly form: Form }): ReactElement {
       id='companyLogo'
       controlId='company-companyLogo'
       label={label}
-      hint={hint('companyLogo')}
+      // The format and size are said under the buttons even on this page, where the other rows carry no hint.
+      hint={companyHint(t, 'companyLogo')}
       changed={form.changed('companyLogo')}
       previous={
         asText(form.current?.companyLogo)
@@ -406,17 +432,22 @@ function LogoRow({ form }: { readonly form: Form }): ReactElement {
       }
       control={
         <div className='flex flex-wrap items-center gap-3'>
+          {/* A 48px tile (cai-dat-5-man-v2/01-cong-ty-1440.png): the saved image, or a dashed frame while there is none. */}
           {picked ? (
             <img
               data-slot='company-logo'
               src={picked}
               alt={label}
-              className='h-14 max-w-40 rounded-md border border-border bg-background object-contain p-1'
+              className='size-12 shrink-0 rounded-lg border border-border bg-background object-contain p-0.5'
             />
-          ) : form.canUpdate ? null : (
-            <ReadOnlyValue empty={t('accounting.company.unset')}>
-              {undefined}
-            </ReadOnlyValue>
+          ) : (
+            <span
+              data-slot='company-logo'
+              aria-hidden
+              className='grid size-12 shrink-0 place-items-center rounded-lg border border-dashed border-border bg-muted/40 text-muted-foreground'
+            >
+              <ImageIcon className='size-5' />
+            </span>
           )}
           {form.canUpdate ? (
             <>
@@ -439,6 +470,7 @@ function LogoRow({ form }: { readonly form: Form }): ReactElement {
                   document.getElementById('company-companyLogo')?.click()
                 }
               >
+                <Upload aria-hidden className='size-4' />
                 {t(
                   picked
                     ? 'accounting.company.logoChange'
@@ -448,7 +480,7 @@ function LogoRow({ form }: { readonly form: Form }): ReactElement {
               {picked ? (
                 <Button
                   type='button'
-                  variant='ghost'
+                  variant='outline'
                   className='pointer-coarse:min-h-11'
                   onClick={() => form.set('companyLogo', '')}
                 >
@@ -555,32 +587,40 @@ export function useCompanyRows(
     if (name === 'brandColor') return <BrandRow key={name} form={form} />;
     if (name === 'exceptionBudgetApproverRole')
       return <BudgetRoleRow key={name} form={form} />;
-    if (
-      name === 'companyName' ||
-      name === 'taxId' ||
-      name === 'address' ||
-      name === 'phoneNo' ||
-      name === 'email' ||
-      name === 'website'
-    )
+    if (name in TEXT_ROWS) {
+      const { required, icon: Icon } = TEXT_ROWS[name];
+      const placeholder = exists(`accounting.company.placeholders.${name}`)
+        ? t(`accounting.company.placeholders.${name}`)
+        : undefined;
       return (
         <SettingRow
           key={name}
           id={name}
           controlId={`company-${name}`}
           label={label(name)}
+          required={required === true}
           hint={hint(name)}
           changed={form.changed(name)}
           previous={savedText(name) || unset()}
           error={form.error(name)}
           control={
             canUpdate ? (
-              <TextInput
-                id={`company-${name}`}
-                value={asText(form.value(name))}
-                invalid={form.error(name) !== undefined}
-                onChange={(next) => form.set(name, next)}
-              />
+              <div className='relative'>
+                {Icon ? (
+                  <Icon
+                    aria-hidden
+                    className='pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground'
+                  />
+                ) : null}
+                <TextInput
+                  id={`company-${name}`}
+                  value={asText(form.value(name))}
+                  invalid={form.error(name) !== undefined}
+                  {...(placeholder ? { placeholder } : {})}
+                  {...(Icon ? { className: 'pl-8' } : {})}
+                  onChange={(next) => form.set(name, next)}
+                />
+              </div>
             ) : (
               <ReadOnlyValue empty={unset()}>
                 {savedText(name) || undefined}
@@ -589,22 +629,22 @@ export function useCompanyRows(
           }
         />
       );
+    }
     if (name === 'defaultCurrency')
       return (
         <SettingRow
           key={name}
           id={name}
           label={label(name)}
-          hint={hint(name)}
+          // The reason the currency cannot be changed is said under the box on every page that shows it.
+          hint={companyHint(t, name)}
           control={
             <span
               data-slot='currency-value'
-              className='flex min-h-8 items-center gap-2 rounded-lg border border-input bg-muted/60 px-2.5 text-sm pointer-coarse:min-h-11'
+              className='flex min-h-8 items-center gap-2 rounded-lg border border-input bg-card px-2.5 text-sm pointer-coarse:min-h-11'
             >
-              <b className='rounded-sm bg-background px-1.5 py-0.5 text-xs font-semibold'>
-                {savedText('defaultCurrency') || t('accounting.company.unit')}
-              </b>
-              <span className='min-w-0 flex-1'>
+              <span className='min-w-0 flex-1 truncate'>
+                {savedText('defaultCurrency') || t('accounting.company.unit')},{' '}
                 {t('accounting.company.currencyName')}
               </span>
               <Lock aria-hidden className='size-3.5 text-muted-foreground' />

@@ -12,7 +12,7 @@ export const company = {
       description: 'Tên, mã số thuế và địa chỉ in trên chứng từ.',
     },
     contact: {
-      title: 'Liên hệ',
+      title: 'Liên hệ in ở đầu trang',
       short: 'Liên hệ',
       description: 'Cách liên hệ với công ty, in cùng địa chỉ trên bản in.',
     },
@@ -65,6 +65,7 @@ export const company = {
   },
   /** The label of a row: the field's name without the word "mặc định" every row would repeat. */
   labels: {
+    companyLogo: 'Biểu trưng',
     address: 'Địa chỉ',
     importDutyAccount: 'Tài khoản thuế nhập khẩu',
     importExciseAccount: 'Tài khoản thuế tiêu thụ đặc biệt',
@@ -112,7 +113,7 @@ export const company = {
     email: 'Email in trên bản in.',
     website: 'Trang web in trên bản in.',
     companyLogo:
-      'In ở đầu báo cáo khi đầu thư của báo cáo không có ảnh. Ảnh PNG, JPEG hoặc GIF, tối đa 300 KB.',
+      'PNG, JPG hoặc GIF, nền trong, tối đa 300 KB',
     brandColor:
       'Màu nhấn của cả ứng dụng (nút, viền chọn, nhãn) cho công ty này. Máy tự tính các sắc độ và kiểm độ tương phản.',
     defaultLetterHead: 'Hoá đơn mới lấy đầu thư này.',
@@ -181,12 +182,19 @@ export const company = {
     defaultSellingTerms: 'Hoá đơn bán mới lấy điều khoản này.',
     defaultBuyingTerms: 'Hoá đơn mua mới lấy điều khoản này.',
   },
+  placeholders: {
+    taxId: 'Ví dụ 0109876543',
+    address: 'Số nhà, đường, phường, tỉnh hoặc thành phố',
+    phoneNo: 'Ví dụ 024 3888 6688',
+    email: 'Ví dụ ketoan@congty.vn',
+    website: 'Ví dụ congty.vn',
+  },
   currencyName: 'Đồng Việt Nam',
   logoTooBig: 'Ảnh quá lớn, tối đa 300 KB.',
   logoSet: 'Đã có biểu trưng',
-  logoChange: 'Đổi ảnh',
-  logoPick: 'Chọn ảnh',
-  logoRemove: 'Bỏ biểu trưng',
+  logoChange: 'Thay ảnh',
+  logoPick: 'Tải biểu trưng',
+  logoRemove: 'Gỡ',
   brandSuggest: 'Gợi ý từ biểu trưng',
   brandNone:
     'Biểu trưng không có màu nổi bật. Nhập mã màu, hoặc để trống để dùng màu mặc định.',

@@ -103,7 +103,7 @@ export const ownPages = {
   company: {
     description: 'Name, address, tax ID, logo and how amounts are shown.',
     numbers: {
-      title: 'Number display',
+      title: 'How numbers show on every screen and print',
       description: 'How amounts and quantities show on screen and in print.',
     },
   },

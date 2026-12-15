@@ -100,7 +100,7 @@ export const ownPages = {
   company: {
     description: '名称、地址、税号、徽标和金额显示方式。',
     numbers: {
-      title: '数字显示',
+      title: '所有界面和打印件中的数字显示方式',
       description: '金额和数量在屏幕和打印件上的显示方式。',
     },
   },

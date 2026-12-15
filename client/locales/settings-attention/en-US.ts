@@ -92,6 +92,22 @@ export const companyPage = {
   tabs: { info: 'Information', log: 'Log' },
   printedWith: 'Documents print with the letter head {{name}}',
   noLetterHead: 'No default letter head is chosen for documents',
+  bar: {
+    edited: 'Edited {{name}}',
+    editedMany: 'Edited {{count}} fields',
+    follows: 'The header on the right changed with it',
+    failed: 'Not saved: {{count}} field to fix',
+  },
+  numbers: {
+    numberFormat: 'Number format',
+    currencyPrecision: 'Decimals of money',
+    floatPrecision: 'Decimals of quantity and unit price',
+    roundingMethod: 'Rounding',
+    useNumberFormatFromCurrency: 'Follow the currency\'s format',
+    follow: 'Follow the format',
+    on: 'On',
+    off: 'Off',
+  },
   changeLetterHead: 'Change letter heads in Printing',
   log: {
     fill: 'Filled in',
