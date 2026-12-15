@@ -396,3 +396,17 @@ POSTGRES_PORT=<port> POSTGRES_USER=nocobase POSTGRES_PASSWORD=nocobase POSTGRES_
     built from the address (the history's lines) read the page's params, not `useLocation`. Do not put a `key` on a panel that returns a fragment
     in the tab switch of `roles-tab.tsx`: its old DOM stayed beside the new tab (`tests/playwright/permission-matrix.test.ts`, "one tab body").
     Measured on the build: open tab 89 / 68, switch role 90 / 94, Theo mô-đun 96 / 111 (was 147, 149, 185).
+
+19. **A table row is its own paint layer: hover and scroll over a `DataTable` repaint one row, not the table (2026-12-15, Đánh số chứng từ,
+    owner: "lướt rất lag")**. Measured in headless Chromium, CPU x4, a mouse sweep over the rows (`page.mouse.move`) and wheel scroll, with a
+    CDP `Tracing` of `devtools.timeline` and `cc`; the same page next to `/settings/users` showed the page itself was no worse than another
+    table. Idle: no paint. Wheel only: 17 paints. Mouse sweep only: 159 paints, one per move, 15-20 ms each (x4) on the root document, although
+    the style invalidation (`disabled-by-default-devtools.timeline.invalidationTracking`) touched only the hovered row and its cells. A
+    `<tr>` is not a paint layer, so Chromium re-recorded every cell of the table when one row changed its background. Making each body row
+    a stacking context (`position: relative; z-index: 0`, `client/styles.css`) lets Chromium reuse the unchanged rows' paint: paint time
+    over the whole run 840-1008 ms -> 367-492 ms on the 31-row numbering table (DPR 1 and 2), 1050-1300 -> 612-814 ms on Người dùng.
+    Tried and no better than noise: removing the sticky filler cells when the table fits (69 -> 38 sticky elements), `contain: paint` on the
+    container, `backdrop-filter: none` on the header, a flat page background instead of the radial gradient, no transitions (already off
+    in `DataTable`). `will-change: transform` on the body halved the paint count but not the time. The software compositor of headless
+    Chromium cannot show GPU raster or DPR cost; to check a scroll complaint there, measure paint time per hover, not frame time. Measure with
+    the same sweep before and after: `Paint` count and ms from the trace, `HitTest`, `UpdateLayoutTree`, layer count (`LayerTree`).

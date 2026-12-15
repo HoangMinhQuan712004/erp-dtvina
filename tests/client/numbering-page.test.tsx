@@ -20,11 +20,13 @@ import SeriesDrawer from '../../client/pages/settings/numbering/series-drawer.js
 import {
   buildPattern,
   DEFAULT_PIECES,
+  filterFactsOf,
   parsePieces,
   samplePattern,
   splitPattern,
 } from '../../client/pages/settings/numbering/model.js';
 import enUS from '../../client/locales/en-US.js';
+import { serializeConditions } from '../../client/components/data-table/index.js';
 
 const namespace = '@nocobase/numbering-page-test';
 const namespaces = {
@@ -422,5 +424,106 @@ describe('document numbering', () => {
     expect(
       await screen.findByText('No document types or catalogs yet'),
     ).toBeInTheDocument();
+  });
+
+  describe('filter', () => {
+    const stock = () => ({
+      type: 'receipt',
+      kind: 'document',
+      title: 'Receipt',
+      subsystem: 'stock',
+      manualNumber: true,
+      manualSetting: null,
+      series: [
+        series('receipt:default', {
+          type: 'receipt',
+          pattern: 'PN-{YYYY}{MM}-{####}',
+          conditions: [],
+          isDefault: true,
+          reset: 'day',
+          usedInPeriod: 0,
+          nearlyFull: true,
+        }),
+      ],
+    });
+    const overview = (call: ApiCall) =>
+      call.path === 'numbering/overview'
+        ? { data: [invoice(), stock()] }
+        : undefined;
+    const url = (...conditions: Parameters<typeof serializeConditions>[0]) =>
+      `/settings/numbering?filter=${encodeURIComponent(serializeConditions(conditions) ?? '')}`;
+    const shown = () =>
+      Array.from(document.querySelectorAll<HTMLElement>('[data-type]')).map(
+        (row) => row.dataset.type,
+      );
+
+    it('reads what a type is from the overview alone', () => {
+      expect(filterFactsOf(invoice() as never)).toEqual({
+        module: 'sales',
+        resets: ['month', 'year'],
+        manual: 'off',
+        status: ['several', 'used'],
+      });
+      expect(filterFactsOf(stock() as never)).toEqual({
+        module: 'stock',
+        resets: ['day'],
+        manual: 'on',
+        status: ['nearlyFull', 'unused'],
+      });
+    });
+
+    it('keeps only the types of a module, from the address, without a request', async () => {
+      const calls = await renderNumbering(
+        url({ field: 'module', op: 'in', value: ['stock'] }),
+        overview,
+      );
+      await waitFor(() => expect(shown()).toEqual(['receipt']));
+      expect(
+        calls.filter((call) => call.path === 'numbering/overview'),
+      ).toHaveLength(1);
+    });
+
+    it('filters on the reset rhythm, the manual switch and the status', async () => {
+      await renderNumbering(
+        url({ field: 'reset', op: 'in', value: ['month'] }),
+        overview,
+      );
+      await waitFor(() => expect(shown()).toEqual(['invoice']));
+      await renderNumbering(
+        url({ field: 'manual', op: 'in', value: ['on'] }),
+        overview,
+      );
+      await waitFor(() => expect(shown()).toContain('receipt'));
+    });
+
+    it('says so and offers "Clear filters" when nothing matches, and the address loses the filter', async () => {
+      const user = userEvent.setup();
+      await renderNumbering(
+        url(
+          { field: 'status', op: 'in', value: ['nearlyFull'] },
+          { field: 'module', op: 'in', value: ['sales'] },
+        ),
+        overview,
+      );
+      expect(
+        await screen.findByText('No type matches the filter.'),
+      ).toBeInTheDocument();
+      expect(screen.getByTestId('location').textContent).toContain('filter=');
+      const clear = screen
+        .getAllByRole('button', { name: 'Clear filters' })
+        .at(-1) as HTMLElement;
+      await user.click(clear);
+      await waitFor(() =>
+        expect(screen.getByTestId('location').textContent).not.toContain(
+          'filter=',
+        ),
+      );
+      await waitFor(() => expect(shown()).toContain('invoice'));
+    });
+
+    it('keeps "Danh mục" on the address and filters inside it', async () => {
+      await renderNumbering('/settings/numbering?kind=catalog');
+      await waitFor(() => expect(shown()).toEqual(['customer']));
+    });
   });
 });

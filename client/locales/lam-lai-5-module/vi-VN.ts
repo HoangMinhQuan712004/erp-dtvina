@@ -43,6 +43,21 @@ export const numberingRedo = {
   typed: 'Gõ mẫu',
   replaceNote: 'Mẫu cũ ngừng dùng khi lưu.',
   historyEmpty: 'Chưa có thay đổi nào.',
+  filters: {
+    module: 'Phân hệ',
+    reset: 'Đặt lại',
+    manual: 'Cho nhập tay',
+    status: 'Tình trạng',
+    manualOn: 'Bật',
+    manualOff: 'Tắt',
+    nearlyFull: 'Sắp hết số',
+    several: 'Có nhiều mẫu',
+    inactive: 'Có mẫu ngừng dùng',
+    used: 'Đã dùng kỳ này',
+    unused: 'Chưa dùng kỳ này',
+    none: 'Không có loại nào khớp với bộ lọc.',
+    clear: 'Xoá lọc',
+  },
 };
 
 export const printRedo = {

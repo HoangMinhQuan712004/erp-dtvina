@@ -5,9 +5,14 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { cn } from 'cn';
 import { BookMarked, FileText, PlusIcon, SearchX } from 'lucide-react';
 import { useMemo, useState, type ReactElement } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 
-import { DataTable, DataTableSearch } from '#components/data-table';
+import {
+  DataTable,
+  DataTableSearch,
+  matchesConditions,
+  type DataTableFilterField,
+} from '#components/data-table';
 import { EmptyState } from '#components/empty-state';
 import { IconTile } from '#components/icon-tile';
 import { RowActions, type RowAction } from '#components/row-actions';
@@ -28,6 +33,7 @@ import {
   PopoverTrigger,
 } from '#components/ui/popover';
 import { Switch } from '#components/ui/switch';
+import { useTableFilterUrlState } from '#hooks/use-table-url-state';
 import { matchesSearch } from '#lib/search-text';
 
 import { ConfirmAction } from '../shared.js';
@@ -41,6 +47,9 @@ import {
 } from './data.js';
 import {
   countsPerUnit,
+  filterFactsOf,
+  NUMBERING_RESET_ORDER,
+  NUMBERING_STATUS_ORDER,
   PARAM,
   samplePattern,
   seriesPath,
@@ -394,7 +403,20 @@ export function NumberingTable({
     action: 'read',
   }).can;
   const change = useChange(reload);
-  const [kind, setKind] = useState<'document' | 'catalog'>('document');
+  const [urlParams, setUrlParams] = useSearchParams();
+  // "Chứng từ / Danh mục" stays on the address (`?kind=catalog`) with the filter, so Back and a shared link keep it.
+  const kind: 'document' | 'catalog' =
+    urlParams.get(PARAM.kind) === 'catalog' ? 'catalog' : 'document';
+  const setKind = (next: 'document' | 'catalog') =>
+    setUrlParams(
+      (old) => {
+        const result = new URLSearchParams(old);
+        if (next === 'catalog') result.set(PARAM.kind, next);
+        else result.delete(PARAM.kind);
+        return result;
+      },
+      { replace: true },
+    );
   const [removing, setRemoving] = useState<NumberingSeries>();
   const needle = query.trim();
   const searching = Boolean(needle);
@@ -402,7 +424,7 @@ export function NumberingTable({
     document: types.filter((item) => item.kind === 'document').length,
     catalog: types.filter((item) => item.kind === 'catalog').length,
   };
-  const matched = useMemo(
+  const scoped = useMemo(
     () =>
       types.filter(
         (item) =>
@@ -418,6 +440,111 @@ export function NumberingTable({
             )),
       ),
     [types, searching, kind, needle, titleOf],
+  );
+  // The filter (docs/design/vong-3-day-dan.md; the standard `DataTable` conditions, kept on the address as `?filter=`):
+  // it runs here on the 81 types of the overview, never as a request. Each choice shows how many types of the list
+  // before the filter (the chosen kind and search) carry it.
+  const facts = useMemo(
+    () => new Map(scoped.map((item) => [item.type, filterFactsOf(item)])),
+    [scoped],
+  );
+  const fields = useMemo<DataTableFilterField[]>(() => {
+    const count = (
+      pick: (fact: ReturnType<typeof filterFactsOf>) => readonly string[],
+    ) => {
+      const amounts = new Map<string, number>();
+      for (const fact of facts.values())
+        for (const value of new Set(pick(fact)))
+          amounts.set(value, (amounts.get(value) ?? 0) + 1);
+      return amounts;
+    };
+    const withCount = (amounts: Map<string, number>) =>
+      function renderOption(option: { value: string; label: string }) {
+        return (
+          <span className='flex w-full min-w-0 items-baseline justify-between gap-3'>
+            <span className='truncate'>{option.label}</span>
+            <span className='text-muted-foreground tabular-nums'>
+              {amounts.get(option.value) ?? 0}
+            </span>
+          </span>
+        );
+      };
+    const modules = count((fact) => [fact.module]);
+    const resets = count((fact) => fact.resets);
+    const manual = count((fact) => [fact.manual]);
+    const statuses = count((fact) => fact.status);
+    const subsystems = [...new Set(types.map((item) => item.subsystem))];
+    return [
+      {
+        name: 'module',
+        label: t('numberingRedo.filters.module'),
+        kind: 'string',
+        common: 1,
+        options: subsystems.map((key) => ({
+          value: key,
+          label: known(`docs.subsystems.${key}`, key),
+        })),
+        renderOption: withCount(modules),
+      },
+      {
+        name: 'status',
+        label: t('numberingRedo.filters.status'),
+        kind: 'string',
+        common: 2,
+        options: NUMBERING_STATUS_ORDER.filter(
+          (key) => key !== 'inactive' || (statuses.get(key) ?? 0) > 0,
+        ).map((key) => ({
+          value: key,
+          label: t(`numberingRedo.filters.${key}`),
+        })),
+        renderOption: withCount(statuses),
+      },
+      {
+        name: 'reset',
+        label: t('numberingRedo.filters.reset'),
+        kind: 'string',
+        common: 3,
+        options: NUMBERING_RESET_ORDER.map((key) => ({
+          value: key,
+          label: t(`numberingV2.reset.${key}`),
+        })),
+        renderOption: withCount(resets),
+      },
+      {
+        name: 'manual',
+        label: t('numberingRedo.filters.manual'),
+        kind: 'string',
+        common: 4,
+        operators: ['in'],
+        options: [
+          { value: 'on', label: t('numberingRedo.filters.manualOn') },
+          { value: 'off', label: t('numberingRedo.filters.manualOff') },
+        ],
+        renderOption: withCount(manual),
+      },
+    ];
+  }, [facts, types, known, t]);
+  const filter = useTableFilterUrlState({ fields });
+  const matched = useMemo(
+    () =>
+      filter.conditions.length === 0
+        ? scoped
+        : scoped.filter((item) => {
+            const fact = facts.get(item.type);
+            return (
+              !fact ||
+              matchesConditions(filter.conditions, fields, (name) =>
+                name === 'module'
+                  ? fact.module
+                  : name === 'reset'
+                    ? fact.resets
+                    : name === 'manual'
+                      ? fact.manual
+                      : fact.status,
+              )
+            );
+          }),
+    [scoped, facts, fields, filter.conditions],
   );
   // Grouped by subsystem in the order the registry lists them; a type with several patterns is followed by them.
   const live = useMemo<Live>(
@@ -684,14 +811,35 @@ export function NumberingTable({
             ];
           },
         }}
-        emptyState={
+        conditions={{
+          fields,
+          value: filter.conditions,
+          onChange: filter.setConditions,
+        }}
+        filtered={filter.conditions.length > 0 || searching}
+        onClearFilters={filter.clear}
+        // Rows the filter or the search took away: the table is told so, or it would call an empty list "empty".
+        listState={
+          rows.length === 0 && (filter.conditions.length > 0 || searching)
+            ? 'no-results'
+            : undefined
+        }
+        noResultsState={
           <EmptyState
             icon={SearchX}
             tone={NUMBERING_TONE}
-            title={t('numbering.admin.noResults')}
+            title={t(
+              filter.conditions.length > 0
+                ? 'numberingRedo.filters.none'
+                : 'numbering.admin.noResults',
+            )}
             action={
-              <Button variant='outline' onClick={() => onQuery('')}>
-                {t('numbering.admin.clearSearch')}
+              <Button variant='outline' onClick={filter.clear}>
+                {t(
+                  filter.conditions.length > 0
+                    ? 'numberingRedo.filters.clear'
+                    : 'numbering.admin.clearSearch',
+                )}
               </Button>
             }
           />

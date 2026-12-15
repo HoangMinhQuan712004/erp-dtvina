@@ -1298,6 +1298,15 @@ label[data-focus-visible],
 [data-slot='data-table'] [data-slot='table-cell'] {
   transition: none;
 }
+/* Perf (performance.md, "Hàng của bảng là một lớp vẽ riêng"): a body row is its own stacking context. A table row is not a
+   paint layer, so a hover on one row re-recorded every cell of the table in one go (the whole viewport's paint list); as a
+   stacking context each row's paint is cached and only the hovered row is drawn again. Measured on /settings/numbering
+   (31 rows, CPU x4, mouse sweep over the rows): paint time 840-946 ms -> 310-367 ms, frames over 50 ms 27-32 -> 3-12.
+   Nothing moves: rows never overlap, and a pinned or filler cell's z-index only has to beat its own row's cells. */
+[data-slot='data-table'] [data-slot='table-body'] [data-slot='table-row'] {
+  position: relative;
+  z-index: 0;
+}
 /* Perf (docs/design/perf-client.md, section 15): nothing inside a list or a lines grid fades. Every primitive carries a
    `transition-colors` (checkbox, badge, button, input); a state change on a row or a new row started one fade on each of
    them, and the browser drew every frame of them for 150 ms. Measured on the build, CPU x1: choosing all 54 rows of a

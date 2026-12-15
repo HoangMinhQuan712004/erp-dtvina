@@ -43,6 +43,21 @@ export const numberingRedo = {
   typed: '手写模板',
   replaceNote: '保存后旧模板停用。',
   historyEmpty: '还没有改动。',
+  filters: {
+    module: '模块',
+    reset: '重置',
+    manual: '允许手工录入',
+    status: '状态',
+    manualOn: '开',
+    manualOff: '关',
+    nearlyFull: '即将用完',
+    several: '有多个编号规则',
+    inactive: '有已停用的规则',
+    used: '本期已使用',
+    unused: '本期未使用',
+    none: '没有符合筛选条件的类型。',
+    clear: '清除筛选',
+  },
 };
 
 export const printRedo = {

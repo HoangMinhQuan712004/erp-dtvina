@@ -43,6 +43,21 @@ export const numberingRedo = {
   typed: 'Type pattern',
   replaceNote: 'The old pattern is turned off when you save.',
   historyEmpty: 'No changes yet.',
+  filters: {
+    module: 'Module',
+    reset: 'Reset',
+    manual: 'Manual entry',
+    status: 'Status',
+    manualOn: 'On',
+    manualOff: 'Off',
+    nearlyFull: 'Almost out',
+    several: 'Has several patterns',
+    inactive: 'Has a stopped pattern',
+    used: 'Used this period',
+    unused: 'Not used this period',
+    none: 'No type matches the filter.',
+    clear: 'Clear filters',
+  },
 };
 
 export const printRedo = {

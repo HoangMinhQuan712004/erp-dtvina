@@ -95,3 +95,12 @@ This replaces the two-column layout above. `client/pages/settings/numbering/inde
 
 `series-drawer.tsx` theo bản vẽ `10-ngan-day-so-1440.png`: tiêu đề "Sửa mẫu số: <tên>" (tên = giá trị điều kiện, "Mẫu mặc định" cho mẫu mặc định), dòng phụ "<loại>: Khi ... là ...". Cột trái là form (Tiền tố, Số chạy, Thêm vào số, Nối bằng, Gõ mẫu, Đặt lại, Áp dụng khi); cột phải `ResultColumn` là "Số tiếp theo sẽ cấp" (số lớn và hai số kế tiếp, từ `GET numbering/series/:id/nextNumbers`), "Đã dùng <kỳ>", nút "Đặt số tiếp theo" (mở `next/:seriesId`), liên kết "Lịch sử thay đổi (N)" (N từ `useNumberingHistory` trong `data.ts`, ẩn nếu không đọc được nhật ký). Chân ngăn: "Ngừng dùng mẫu"/"Dùng lại mẫu" bên trái (PATCH `active`), Huỷ và Lưu bên phải. Điện thoại: một cột, cột phải lên trên (`order-first`). Độ rộng `DRAWER_WIDTH.numberingSeries`.
 Chưa làm: "cấp gần nhất cho phiếu của ai": bộ đếm chỉ biết số và giờ, không biết chứng từ; muốn có phải lưu thêm chứng từ lúc cấp số (cần migration thêm cột).
+
+## Bộ lọc của trang (2026-12-15, docs: storage/ui-workflow/vong-3/danh-so-lag-loc/brief.md)
+
+- Bảng dùng bộ lọc chuẩn của `DataTable` (`conditions`, nút "Lọc" và các chip, ở 390 là sheet từ dưới lên), điều kiện nằm trên địa chỉ ở `?filter=` (JSON, như mọi bảng khác) cùng `?q=` cho ô tìm; "Chứng từ / Danh mục" nằm ở `?kind=catalog` (vắng = chứng từ). Không có tham số riêng `?module=`, `?reset=`.
+- Bốn trường, lọc ngay trên máy khách từ `GET /numbering/overview`, không thêm request: Phân hệ (`module`), Tình trạng (`status`: Sắp hết số, Có nhiều mẫu, Có mẫu ngừng dùng, Đã dùng kỳ này, Chưa dùng kỳ này; "Có mẫu ngừng dùng" chỉ hiện khi có loại như vậy), Đặt lại (`reset`: Hằng năm, Hằng tháng, Hằng ngày, Không đặt lại) và Cho nhập tay (`manual`: Bật, Tắt). Mỗi lựa chọn có số đếm bên phải, đếm trên danh sách trước khi lọc (đã theo Chứng từ/Danh mục và ô tìm). `filterFactsOf` trong `model.ts` là nơi duy nhất nói một loại thuộc những lựa chọn nào; loại chỉ có mẫu `{DV}` (không có số đơn vị) không tính vào "Đã dùng" lẫn "Chưa dùng".
+- Hết dòng vì lọc hoặc tìm: bảng được báo `listState='no-results'` (không thì nó tự coi là rỗng và bỏ qua `noResultsState`), hiện "Không có loại nào khớp với bộ lọc." cùng nút "Xoá lọc" (xoá `filter`, `q`, giữ `kind`).
+- Chữ ở `numberingRedo.filters` của `locales/lam-lai-5-module/{vi-VN,en-US,zh-CN}.ts`.
+- Cuộn mượt: xem `performance.md` mục 19 (mỗi hàng thân bảng là một lớp vẽ, `client/styles.css`). Trang này không nặng hơn các bảng khác; lag phần lớn đến từ việc rê chuột làm vẽ lại cả bảng.
+

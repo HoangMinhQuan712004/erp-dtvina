@@ -78,7 +78,58 @@ export const PARAM = {
   unit: 'unit',
   /** The pattern a new one replaces ("Đổi mẫu số"). */
   replace: 'replace',
+  /** "Chứng từ / Danh mục": absent for documents, `catalog` for catalogs. */
+  kind: 'kind',
 } as const;
+
+/** What the filter of the page reads from a type (docs/design/vong-3-day-dan.md): one value or a list of choices. */
+export interface NumberingFilterFacts {
+  readonly module: string;
+  readonly resets: readonly NumberingReset[];
+  readonly manual: 'on' | 'off';
+  readonly status: readonly NumberingStatus[];
+}
+export type NumberingStatus =
+  'nearlyFull' | 'several' | 'inactive' | 'used' | 'unused';
+/** The order the "Tình trạng" choices are listed in. */
+export const NUMBERING_STATUS_ORDER: readonly NumberingStatus[] = [
+  'nearlyFull',
+  'several',
+  'inactive',
+  'used',
+  'unused',
+];
+/** The order the "Đặt lại" choices are listed in: the rhythm from the longest to none. */
+export const NUMBERING_RESET_ORDER: readonly NumberingReset[] = [
+  'year',
+  'month',
+  'day',
+  'never',
+];
+
+/**
+ * The facts the filter tests, from the overview alone. "Đã dùng kỳ này" is the sum over the patterns; a type whose
+ * patterns all count per unit has no figure without a unit, so it is neither used nor unused.
+ */
+export function filterFactsOf(type: NumberingTypeState): NumberingFilterFacts {
+  const series = type.series;
+  const status: NumberingStatus[] = [];
+  if (series.some((item) => item.nearlyFull)) status.push('nearlyFull');
+  if (series.length > 1) status.push('several');
+  if (series.some((item) => !item.active)) status.push('inactive');
+  if (series.some((item) => item.usedInPeriod > 0)) status.push('used');
+  else if (
+    !series.length ||
+    series.some((item) => !countsPerUnit(item.pattern))
+  )
+    status.push('unused');
+  return {
+    module: type.subsystem,
+    resets: [...new Set(series.map((item) => item.reset))],
+    manual: type.manualNumber ? 'on' : 'off',
+    status,
+  };
+}
 
 export const typePath = (type: string): string =>
   `numbering/types/${encodeURIComponent(type)}`;
