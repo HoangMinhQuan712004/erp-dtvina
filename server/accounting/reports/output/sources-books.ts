@@ -1,7 +1,14 @@
 import type { AgingFilters } from '../aging.js';
-import type { LedgerFilters, LedgerResult, LedgerRow } from '../general-ledger.js';
+import type {
+  LedgerFilters,
+  LedgerResult,
+  LedgerRow,
+} from '../general-ledger.js';
 import type { LedgerCheckFilters } from '../ledger-check.js';
-import type { AccountingReportService, PartyLedgerFilters } from '../service.js';
+import type {
+  AccountingReportService,
+  PartyLedgerFilters,
+} from '../service.js';
 import type { TaxStatementFilters } from '../tax-statement.js';
 import { RATE_GROUPS } from '../tax-statement.js';
 import type { TrialBalanceInput } from '../trial-balance.js';
@@ -25,7 +32,28 @@ export type Translate = (
 export interface BookDeps {
   readonly service: AccountingReportService;
   readonly t: Translate;
+  /** The screen's words sent with the export (`voucherType:<key>`); a key the screen does not name falls to the server's words. */
+  readonly labels?: Readonly<Record<string, string>> | undefined;
 }
+
+/**
+ * The name of a voucher type in a file: the screen's word, then the server's word (`accountingReports.voucherTypes.*`, three
+ * languages), else "Other voucher". Never the key (`asset`, `accountingReports.voucherTypes.asset`).
+ */
+export const voucherTypeName = (
+  deps: {
+    readonly t: Translate;
+    readonly labels?: Readonly<Record<string, string>> | undefined;
+  },
+  type: string | null | undefined,
+): string => {
+  if (!type) return '';
+  const own = deps.labels?.[`voucherType:${type}`];
+  if (own) return own;
+  const key = `accountingReports.voucherTypes.${type}`;
+  const word = deps.t(key);
+  return word === key ? deps.t('accountingReports.rows.otherVoucher') : word;
+};
 
 const PAGE = 1000;
 const dash = (value: string | null | undefined): string => value ?? '';
@@ -51,8 +79,8 @@ export const column = (
   ...extra,
 });
 
-const money = (t: Translate, key: string): OutColumn =>
-  column(t, key, 'money');
+const money = (t: Translate, key: string, width?: number): OutColumn =>
+  column(t, key, 'money', width ? { width } : {});
 
 const names = (
   parts: readonly (string | null | undefined)[],
@@ -85,21 +113,21 @@ export async function ledgerSource(
   const words = (kind: string, value: string | null): string =>
     value ? t(`accountingReports.${kind}.${value}`) : '';
   const columns: OutColumn[] = [
-    column(t, 'postingDate', 'date'),
-    column(t, 'voucherNumber'),
-    column(t, 'voucherType'),
-    column(t, 'account', 'text', { width: 36 }),
-    money(t, 'debit'),
-    money(t, 'credit'),
-    money(t, 'balance'),
-    column(t, 'against'),
-    column(t, 'partyType'),
-    column(t, 'party'),
-    column(t, 'costCenter'),
-    column(t, 'dueDate', 'date'),
-    column(t, 'remarks'),
-    column(t, 'againstVoucher'),
-    column(t, 'billNo'),
+    column(t, 'postingDate', 'date', { width: 11 }),
+    column(t, 'voucherNumber', 'text', { width: 14 }),
+    column(t, 'voucherType', 'text', { width: 17 }),
+    column(t, 'account', 'text', { width: 28 }),
+    money(t, 'debit', 14),
+    money(t, 'credit', 14),
+    money(t, 'balance', 14),
+    column(t, 'against', 'text', { width: 12 }),
+    column(t, 'partyType', 'text', { width: 11, printHidden: true }),
+    column(t, 'party', 'text', { width: 18 }),
+    column(t, 'costCenter', 'text', { width: 14, printHidden: true }),
+    column(t, 'dueDate', 'date', { width: 11, printHidden: true }),
+    column(t, 'remarks', 'text', { width: 20 }),
+    column(t, 'againstVoucher', 'text', { width: 14, printHidden: true }),
+    column(t, 'billNo', 'text', { width: 12, printHidden: true }),
   ];
   const side = (
     label: string,
@@ -118,7 +146,7 @@ export async function ledgerSource(
     cells: {
       postingDate: row.postingDate,
       voucherNumber: dash(row.voucherNumber ?? row.voucherNo),
-      voucherType: words('voucherTypes', row.voucherType) || row.voucherType,
+      voucherType: voucherTypeName(deps, row.voucherType),
       account: names([row.accountNumber, row.accountName]),
       debit: row.debit,
       credit: row.credit,
@@ -305,7 +333,11 @@ export async function agingSource(
           : []),
         column(t, 'costCenter'),
         ...(filters.showFuturePayments
-          ? [column(t, 'futureRef'), money(t, 'futureAmount'), money(t, 'remainingBalance')]
+          ? [
+              column(t, 'futureRef'),
+              money(t, 'futureAmount'),
+              money(t, 'remainingBalance'),
+            ]
           : []),
       ],
       async *rows() {
@@ -314,7 +346,7 @@ export async function agingSource(
             cells: {
               postingDate: row.postingDate,
               party: dash(row.partyName ?? row.party),
-              voucherType: t(`accountingReports.voucherTypes.${row.voucherType}`),
+              voucherType: voucherTypeName(deps, row.voucherType),
               voucherNumber: dash(row.voucherNumber ?? row.voucherNo),
               dueDate: row.dueDate,
               invoiced: row.invoiced,
@@ -395,7 +427,10 @@ export async function agingSource(
             glBalance: row.glBalance,
             difference: row.difference,
             ...(filters.showFuturePayments
-              ? { futureAmount: row.futureAmount, remainingBalance: row.remainingBalance }
+              ? {
+                  futureAmount: row.futureAmount,
+                  remainingBalance: row.remainingBalance,
+                }
               : {}),
           },
         };
@@ -519,7 +554,7 @@ export async function checkSource(
           cells: {
             account: dash(row.accountNumber),
             party: dash(row.partyName ?? row.party),
-            voucherType: t(`accountingReports.voucherTypes.${row.voucherType}`),
+            voucherType: voucherTypeName(deps, row.voucherType),
             voucherNo: row.voucherNo,
             againstVoucher: row.againstVoucherNo,
             glBalance: row.glBalance,

@@ -21,6 +21,8 @@ export interface OutColumn {
   readonly width?: number;
   /** ERPNext's hidden columns: written only with "Include hidden columns". */
   readonly hidden?: boolean;
+  /** Left out of a PDF that has no "Pick columns" choice (a wide book prints its main columns); an Excel file keeps it. */
+  readonly printHidden?: boolean;
   /** A tree report indents this column (ERPNext's first column); the first text column when none is marked. */
   readonly tree?: boolean;
   /** A heading over this and the neighbouring columns that share it (a form's "Quý II" over two columns); a second header line is written. */
@@ -127,6 +129,8 @@ export interface OutOptions {
   readonly orientation?: 'portrait' | 'landscape';
   /** The columns a print picks (ERPNext "Pick columns"); every visible column when absent. */
   readonly pick?: readonly string[];
+  /** The language of the person who exports (`vi-VN`): a PDF in Vietnamese groups thousands with "." and splits decimals with ",". */
+  readonly locale?: string;
 }
 
 export const DEFAULT_CSV: CsvOptions = {

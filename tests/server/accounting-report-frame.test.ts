@@ -329,6 +329,57 @@ describe('a form of a Thông tư', () => {
     expect(formSpecOf('trialBalance')).toBeUndefined();
   });
 
+  it('names the locale in a Vietnamese PDF so the separators are "." and ","; Excel keeps the plain format', async () => {
+    const sheetOf = async (
+      format: 'pdf' | 'xlsx',
+      locale: string,
+    ): Promise<ExcelJS.Worksheet> => {
+      const built = await buildPrintWorkbook(
+        formSource(),
+        { ...defaultOptions(format), orientation: 'portrait', locale },
+        { company: '', printedAt: '15/12/2026 10:00' },
+        1000,
+      );
+      const workbook = new ExcelJS.Workbook();
+      await workbook.xlsx.load(
+        Buffer.from(built.bytes) as unknown as ExcelJS.Buffer,
+      );
+      return workbook.worksheets[0]!;
+    };
+    const cashOf = (sheet: ExcelJS.Worksheet) =>
+      rowOf(sheet, 'I. Tiền và các khoản tương đương tiền').getCell(4);
+    expect(cashOf(await sheetOf('pdf', 'vi-VN')).numFmt).toBe(
+      '[$-42A]#,##0;[Red](#,##0);',
+    );
+    expect(cashOf(await sheetOf('pdf', 'en-US')).numFmt).toBe(
+      '#,##0;[Red](#,##0);',
+    );
+    // The Excel file is never tied to a language: the person's own Excel shows the separators.
+    expect(cashOf(await sheetOf('xlsx', 'vi-VN')).numFmt).toBe(
+      '#,##0;[Red](#,##0);',
+    );
+  });
+
+  it('sets the main headings of a form one size above its detail lines', async () => {
+    const built = await buildPrintWorkbook(
+      formSource(),
+      { ...defaultOptions('pdf'), orientation: 'portrait' },
+      { company: '', printedAt: '15/12/2026 10:00' },
+      1000,
+    );
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(
+      Buffer.from(built.bytes) as unknown as ExcelJS.Buffer,
+    );
+    const sheet = workbook.worksheets[0]!;
+    const big = rowOf(sheet, 'I. Tiền và các khoản tương đương tiền').getCell(
+      1,
+    );
+    const small = rowOf(sheet, '2. Trả trước cho người bán').getCell(1);
+    expect(big.font?.size).toBe(12);
+    expect(small.font?.size).toBe(11);
+  });
+
   it('writes the same frame into the print workbook that LibreOffice turns into the PDF', async () => {
     const built = await buildPrintWorkbook(
       formSource(),

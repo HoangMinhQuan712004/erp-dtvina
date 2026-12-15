@@ -259,7 +259,11 @@ export class AccountingReportExporter implements ReportExporter {
     request: ReportExportRequest,
     t: Translate,
   ): Promise<OutSource> {
-    const book = { service: this.deps.service(), t };
+    const book = {
+      service: this.deps.service(),
+      t,
+      labels: request.labels ?? {},
+    };
     const filters = request.filters;
     switch (request.report) {
       case 'generalLedger':

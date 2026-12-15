@@ -51,6 +51,16 @@ export const figureFormat = (value: number): string => {
   return fixed(Math.min(6, Math.max(2, decimals)));
 };
 
+/**
+ * The format as the printing converter should read it. LibreOffice shows separators by the language of the converter's own
+ * profile, so a Vietnamese PDF names the locale in the format (`[$-42A]` is vi-VN, on the first section; the others follow);
+ * an Excel file keeps the plain format and shows the numbers as the person's own Excel does.
+ */
+const localized = (format: string, options: OutOptions): string =>
+  options.format === 'pdf' && /^vi/iu.test(options.locale ?? '')
+    ? `[$-42A]${format}`
+    : format;
+
 const visibleColumns = (
   source: OutSource,
   options: OutOptions,
@@ -59,7 +69,9 @@ const visibleColumns = (
   return source.columns.filter(
     (column) =>
       (options.includeHiddenColumns || !column.hidden) &&
-      (!picked || picked.includes(column.key)),
+      (picked
+        ? picked.includes(column.key)
+        : !(options.format === 'pdf' && column.printHidden)),
   );
 };
 
@@ -197,9 +209,9 @@ export async function writeSheet(
         lines = Math.max(
           lines,
           Math.ceil(
-            (value.length * 1.1 +
+            (value.length * 0.95 +
               (index === indentAt ? (line.indent ?? 0) * 3 : 0)) /
-              ((frame.widths[index] ?? 16) * 1.1),
+              (frame.widths[index] ?? 16),
           ),
         );
     });
@@ -208,15 +220,23 @@ export async function writeSheet(
     columns.forEach((column, index) => {
       const cell = row.getCell(index + 1);
       const value = cells[index];
-      cell.font = bold ? { ...DATA_FONT, bold: true } : DATA_FONT;
+      // A form's main headings (TÀI SẢN, I., II., the grand totals) stand one size above its detail lines.
+      const heading = bold && !!source.form;
+      cell.font = bold
+        ? { ...DATA_FONT, bold: true, ...(heading ? { size: 12 } : {}) }
+        : DATA_FONT;
       cell.border = BORDER;
       const numeric =
         column.type === 'money' ||
         column.type === 'number' ||
         column.type === 'percent';
       if (numeric && typeof value === 'number') {
-        cell.numFmt = column.type === 'percent' ? PERCENT : figureFormat(value);
-        cell.alignment = { vertical: 'middle', horizontal: 'right' };
+        cell.numFmt = localized(
+          column.type === 'percent' ? PERCENT : figureFormat(value),
+          options,
+        );
+        // One indent of room on the right: a figure otherwise touches the cell line and runs into the next column's text.
+        cell.alignment = { vertical: 'middle', horizontal: 'right', indent: 1 };
       } else if (column.type === 'date') {
         cell.numFmt = DATE;
         cell.alignment = { vertical: 'middle', horizontal: 'center' };

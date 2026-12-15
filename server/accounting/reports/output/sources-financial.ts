@@ -215,7 +215,7 @@ export function templateSource(
       key: 'name',
       label: spec?.head || t('accountingReports.columns.item'),
       type: 'text',
-      width: 52,
+      width: spec ? 44 : 52,
       tree: true,
     },
     ...(statutory
@@ -224,7 +224,7 @@ export function templateSource(
             key: 'indicator',
             label: t('accountingReports.columns.indicator'),
             type: 'text' as const,
-            width: 9,
+            width: spec ? 7 : 9,
             align: 'center' as const,
           },
           {
@@ -233,13 +233,17 @@ export function templateSource(
               ? 'Thuyết minh'
               : t('accountingReports.columns.noteRef'),
             type: 'text' as const,
-            width: 12,
+            width: spec ? 10 : 12,
             align: 'center' as const,
           },
         ]
       : []),
+    // A form's columns are as wide as the page allows at full size (about 90 units on A4 portrait), so the PDF is not shrunk.
     ...(spec
-      ? formValueColumns(of?.report, result, spec, labels)
+      ? formValueColumns(of?.report, result, spec, labels).map((item) => ({
+          ...item,
+          width: 15,
+        }))
       : result.columns.map((item) => ({
           key: `v:${item.key}`,
           label:

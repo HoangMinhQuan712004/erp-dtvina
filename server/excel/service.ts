@@ -1675,7 +1675,7 @@ export class ExcelService {
           );
         const built = await buildPrintWorkbook(
           source,
-          choices,
+          { ...choices, locale },
           { company: '', printedAt: printedAt(new Date()) },
           PDF_ROWS_MAX,
         ).catch((error: unknown) => {

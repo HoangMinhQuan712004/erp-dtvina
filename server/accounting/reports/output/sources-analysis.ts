@@ -22,17 +22,14 @@ import {
   type StatementRunner,
 } from '../analysis-b16.js';
 import { loadAccounts, partyNames, type ReportContext } from '../shared.js';
-import {
-  computeVatReturn,
-  type VatInput,
-} from '../vat-return.js';
+import { computeVatReturn, type VatInput } from '../vat-return.js';
 import {
   dayText,
   type OutColumn,
   type OutRow,
   type OutSource,
 } from './model.js';
-import { column, type Translate } from './sources-books.js';
+import { column, type Translate, voucherTypeName } from './sources-books.js';
 import type { Labels } from './sources-financial.js';
 
 /**
@@ -56,17 +53,7 @@ const accountText = (
   node: { number: string | null; name: string } | undefined,
 ): string => (node ? [node.number, node.name].filter(Boolean).join(' ') : '');
 
-/** The name of a voucher type: the screen's word, then the server's, else "Other voucher" (never the key). */
-export const voucherTypeName = (
-  deps: Pick<AnalysisDeps, 't' | 'labels'>,
-  type: string,
-): string => {
-  const own = deps.labels[`voucherType:${type}`];
-  if (own) return own;
-  const key = `accountingReports.voucherTypes.${type}`;
-  const word = deps.t(key);
-  return word === key ? deps.t('accountingReports.rows.otherVoucher') : word;
-};
+export { voucherTypeName };
 
 // ---------------------------------------------------------------------------------------------- day book
 
