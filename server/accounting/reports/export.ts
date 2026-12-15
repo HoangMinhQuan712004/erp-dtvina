@@ -30,7 +30,12 @@ import {
   budgetSource,
 } from './output/sources-other.js';
 import type { LedgerFilters } from './general-ledger.js';
-import type { OutFilter, OutSource } from './output/model.js';
+import type {
+  FrameWords,
+  OutCompany,
+  OutFilter,
+  OutSource,
+} from './output/model.js';
 import {
   agingSource,
   checkSource,
@@ -40,11 +45,14 @@ import {
   type Translate,
 } from './output/sources-books.js';
 import {
+  formOf,
+  formSpecOf,
   isTemplate,
   statementSource,
   templateSource,
   type Labels,
 } from './output/sources-financial.js';
+import { readCompanyRow } from '../records.js';
 import { noteFrameworkOf, noteReportKey } from '../notes/note-types.js';
 import { ReportError, type ReportContext } from './shared.js';
 import type { AccountingReportService, PartyLedgerFilters } from './service.js';
@@ -146,6 +154,18 @@ export type ReportExportRequest = ReportOutputChoices & {
 
 export type { Translate };
 
+/** The words of the common frame (signatures, tax code, unit) in the person's language. */
+const frameWords = (t: Translate): FrameWords => ({
+  taxId: t('accountingReports.frame.taxId'),
+  unit: t('accountingReports.frame.unit'),
+  madeOn: t('accountingReports.frame.madeOn'),
+  preparer: t('accountingReports.frame.preparer'),
+  accountant: t('accountingReports.frame.accountant'),
+  director: t('accountingReports.frame.director'),
+  sign: t('accountingReports.frame.sign'),
+  signStamp: t('accountingReports.frame.signStamp'),
+});
+
 export interface ReportExporter {
   /** The table of the report for the request's filters, every row. */
   source(request: ReportExportRequest, t: Translate): Promise<OutSource>;
@@ -210,10 +230,28 @@ export class AccountingReportExporter implements ReportExporter {
     if (request.format === 'csv') return source;
     const letterHead = await reportLetterHead(this.deps.connection());
     const logo = await reportLogo(this.deps.connection(), letterHead);
+    const company = await this.company();
     return {
       ...source,
+      company,
+      words: frameWords(t),
       ...(logo ? { logo } : {}),
       ...(letterHead && request.format === 'pdf' ? { letterHead } : {}),
+    };
+  }
+
+  /** The company lines at the top of the file: what the Company page holds; a line it has not filled is not written. */
+  private async company(): Promise<OutCompany> {
+    const row: Record<string, unknown> = await readCompanyRow(
+      this.deps.connection(),
+    ).catch((): Record<string, unknown> => ({}));
+    const text = (value: unknown): string =>
+      typeof value === 'string' ? value.trim() : '';
+    return {
+      name: text(row.companyName),
+      address: text(row.address),
+      taxId: text(row.taxId),
+      currency: text(row.defaultCurrency) || 'VND',
     };
   }
 
@@ -390,10 +428,14 @@ export class AccountingReportExporter implements ReportExporter {
             'ACCOUNTING_REPORT_BASIS_MISMATCH',
             'The note is not of the form this report names.',
           );
+        const spec = formSpecOf(request.report);
         return noteSource(
           view,
           t(`accountingReports.reports.${request.report}`),
           t,
+          spec
+            ? formOf(spec, { from: view.note.start, to: view.note.end })
+            : undefined,
         );
       }
       case 'tt99b01':
@@ -434,6 +476,7 @@ export class AccountingReportExporter implements ReportExporter {
           t(`accountingReports.reports.${request.report}`),
           request.labels ?? {},
           t,
+          { report: request.report, method: request.method ?? 'indirect' },
         );
       }
     }

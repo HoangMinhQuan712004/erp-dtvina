@@ -241,7 +241,18 @@ const enUS = {
   systemStatus,
   meNotices,
   accountingReports: {
+    frame: {
+      taxId: 'Tax code',
+      unit: 'Unit',
+      madeOn: 'Prepared on ... / ... / ......',
+      preparer: 'Prepared by',
+      accountant: 'Chief accountant',
+      director: 'Director',
+      sign: '(Signature, full name)',
+      signStamp: '(Signature, full name, stamp)',
+    },
     columns: {
+      noteRef: 'Notes',
       referenceNo: 'Reference no.',
       code: 'Code',
       ledger: 'Ledger',

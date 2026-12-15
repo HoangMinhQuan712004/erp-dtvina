@@ -127,3 +127,28 @@ out. The receipt helper and its rules are in `server/shared/operation-receipt.ts
   confirm and undo.
 - Tests: the last two tests of `tests/server/excel.test.ts` (the second covers a failed hand-over, two requests with
   one key at the same time, and a swept preview) and `tests/database/excel-dispatched-migration.test.ts`.
+
+## Mẫu xuất báo cáo (Excel và PDF của báo cáo kế toán, 2026-12-15)
+
+Mọi báo cáo có nút xuất chung (`REPORT_KEYS` ở `server/accounting/reports/export.ts`) ra cùng một khung; CSV không đổi (dữ liệu thô).
+
+- **Khung** là `server/accounting/reports/output/frame.ts` (`buildFrame`, thuần: nói các dòng phía trên và phía dưới bảng; `drawTop`/`drawBottom` ghi
+  chúng). `writers.ts` gọi nó cho cả ba đường: dòng chảy (`writeXlsx`, sổ cái hàng trăm nghìn dòng vẫn không nạp hết vào bộ nhớ; các ô gộp được ghi
+  trước khi commit hàng đầu), file có logo (`buildLogoXlsx`) và bản dựng để in PDF (`buildPrintWorkbook`, LibreOffice). Khung gồm: đầu trang công ty bên
+  trái (tên, địa chỉ, mã số thuế từ trang Công ty, dòng nào trống thì bỏ), tên báo cáo in hoa đậm giữa trang, dòng kỳ nghiêng, bộ lọc đang áp dụng
+  thành MỘT dòng nhỏ nghiêng (khi chọn "Include filters"), "Đơn vị tính" bên phải (biểu Thông tư luôn có, báo cáo khác khi có cột tiền), bảng kẻ mảnh mọi
+  ô, hàng tiêu đề đậm căn giữa (nền xám nhạt với báo cáo thường), dòng nhóm và dòng tổng đậm, rồi chỗ ký (Người lập biểu / Kế toán trưởng / Giám đốc, chữ
+  qua khoá `accountingReports.frame.*` ba ngôn ngữ). Cột có `group` ghi hai hàng tiêu đề gộp ô (biểu giữa niên độ "Quý II" / "Luỹ kế").
+- **Biểu theo Thông tư** (B01, B02, B03, B09 của TT99 và TT133): `OutSource.form` mang chữ pháp định (Mẫu số, dòng ban hành, tên, các dòng dưới tên, hàng ký,
+  ghi chú), giữ tiếng Việt cho mọi ngôn ngữ; `numberRow` thêm hàng số cột 1, 2, 3, 4, 5. Cột đúng thứ tự Thông tư: Chỉ tiêu, Mã số, Thuyết minh, các cột số. Cột
+  Thuyết minh để trống chừng nào engine chưa có mã thuyết minh (cột vẫn giữ). Chữ lấy từ các mẫu docx "In theo mẫu" trong `server/print/templates/` bằng
+  `scripts/print/build-report-form-specs.py`, ghi ra `output/form-specs.ts` (file sinh, không sửa tay; sửa docx rồi chạy lại script và `prettier --write`).
+  `formSpecOf(khoá báo cáo, phương pháp)` tìm biểu; B03 có hai biểu theo phương pháp. Báo cáo theo cây tài khoản (`balanceSheet`, `profitAndLoss`, `cashFlow`,
+  `grossNet`), mẫu báo cáo tự đặt (`financialStatement`) và cân đối phát sinh không có biểu của Thông tư nên lấy khung chung (F01-DNN không nằm trong `REPORT_KEYS`).
+- **Số**: ô số vẫn là số thật, ngày vẫn là ngày. Định dạng theo từng giá trị (`figureFormat`): số nguyên `#,##0;[Red](#,##0);` (âm trong ngoặc đỏ, 0 để trống), số
+  lẻ giữ số lẻ của nó (tối thiểu 2, tối đa 6), phần trăm `#,##0.00"%"`; không còn `#,##0.##` (sinh "0."). Font Times New Roman, 11.
+- **In**: A4, vừa một trang ngang, hàng tiêu đề (và hàng số cột) lặp mỗi trang, số trang "1/4" ở chân, khung cố định ngay dưới hàng tiêu đề. Hướng giấy: người chọn
+  thì theo, không chọn thì từ 7 cột trở lên là ngang.
+- **Hàng cao**: chỗ có văn bản dài thì `writeSheet` đặt chiều cao theo số dòng (trình chuyển đổi không luôn tự co giãn).
+- Test: `tests/server/accounting-report-frame.test.ts` (khung, số, khung kẻ, ký, dòng chảy 6.000 dòng), `tests/server/accounting-reports.test.ts` (đọc bảng bằng
+  `textOf` chỉ lấy các hàng có viền; khung đọc bằng `frameText`).

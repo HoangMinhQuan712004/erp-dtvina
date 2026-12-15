@@ -1,6 +1,14 @@
 import ExcelJS from 'exceljs';
 
 import {
+  BORDER,
+  buildFrame,
+  drawBottom,
+  drawTop,
+  FONT,
+  type Frame,
+} from './frame.js';
+import {
   dayText,
   type OutCell,
   type OutColumn,
@@ -21,10 +29,27 @@ import {
  *   text with the chosen decimal separator, quoting as `csv.QUOTE_*`, a text that starts with `= + - @` gets a leading `'`.
  */
 
-const MONEY = '#,##0.##;[Red]-#,##0.##';
-const NUMBER = '#,##0.##;[Red]-#,##0.##';
-const PERCENT = '#,##0.00"%"';
+/**
+ * Number formats: a figure is a real number, a negative one is red in brackets and a zero is left blank, as on the paper forms of a
+ * Thông tư. The decimals belong to the figure, not the column (a whole amount has none, a rate keeps its own), so no cell ends in a
+ * bare "." (`#,##0.##` writes "0." for a whole number).
+ */
+const fixed = (decimals: number): string => {
+  const zeros = decimals ? `.${'0'.repeat(decimals)}` : '';
+  return `#,##0${zeros};[Red](#,##0${zeros});`;
+};
+const PERCENT = '#,##0.00"%";[Red]-#,##0.00"%";';
 const DATE = 'dd/mm/yyyy';
+
+/** The format of one figure: no decimals for a whole number, otherwise its own decimals (at least two, at most six). */
+export const figureFormat = (value: number): string => {
+  if (Number.isInteger(value)) return fixed(0);
+  const decimals = (String(value).split('.')[1] ?? '').replace(
+    /e.*$/u,
+    '',
+  ).length;
+  return fixed(Math.min(6, Math.max(2, decimals)));
+};
 
 const visibleColumns = (
   source: OutSource,
@@ -51,27 +76,76 @@ const widthOf = (column: OutColumn): number =>
 const dayDate = (text: string): Date | string => {
   const match = /^(\d{4})-(\d{2})-(\d{2})/u.exec(text);
   return match
-    ? new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
+    ? new Date(
+        Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])),
+      )
     : text;
 };
 
 /** The first text column carries the indentation. */
 const indentColumn = (columns: readonly OutColumn[]): string | undefined =>
-  (columns.find((column) => column.tree) ??
-    columns.find((column) => column.type === 'text'))?.key;
+  (
+    columns.find((column) => column.tree) ??
+    columns.find((column) => column.type === 'text')
+  )?.key;
 
 /** A sheet name Excel accepts: at most 31 characters, none of `[]:*?/\`. */
 const sheetName = (title: string): string =>
-  title.replace(/[[\]:*?/\\]/gu, ' ').trim().slice(0, 31) || 'Report';
+  title
+    .replace(/[[\]:*?/\\]/gu, ' ')
+    .trim()
+    .slice(0, 31) || 'Report';
 
 const filtersOf = (options: OutOptions) =>
   options.includeFilters
     ? options.appliedFilters.filter((filter) => filter.value.trim() !== '')
     : [];
 
+/** The page and the panes of the sheet: A4, one page wide, the header rows on every page, "1/4" in the foot, the panes frozen under the header. */
+function pageOf(
+  columns: readonly OutColumn[],
+  options: OutOptions,
+  frame: Frame,
+  base: number,
+) {
+  return {
+    views: [
+      {
+        state: 'frozen' as const,
+        ySplit: base + frame.above,
+        showGridLines: false,
+      },
+    ],
+    pageSetup: {
+      // A PDF takes the orientation the person chose; a file is laid out by its width.
+      orientation:
+        options.orientation ??
+        (columns.length >= 7 ? ('landscape' as const) : ('portrait' as const)),
+      paperSize: 9,
+      fitToPage: true,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      horizontalCentered: true,
+      printTitlesRow: `${base + frame.repeatFrom}:${base + frame.repeatTo}`,
+      margins: {
+        left: 0.6,
+        right: 0.4,
+        top: 0.6,
+        bottom: 0.8,
+        header: 0.3,
+        footer: 0.4,
+      },
+    },
+    headerFooter: { oddFooter: '&R&P/&N' },
+  };
+}
+
+const DATA_FONT = { name: FONT, size: 11 };
+
 /**
  * One worksheet of the report on `sheet`, rows committed as they come. Returns the number of data lines written
- * (headings and filters are not counted).
+ * (the frame is not counted). A streaming sheet takes its panes and page setup when it is added (`writeXlsx`); a sheet built in
+ * memory takes them here.
  */
 export async function writeSheet(
   sheet: ExcelJS.Worksheet,
@@ -81,51 +155,30 @@ export async function writeSheet(
   stream = true,
 ): Promise<number> {
   const columns = visibleColumns(source, options);
-  const filters = filtersOf(options);
-  const headerRow = filters.length ? filters.length + 2 : 1;
-  // A streaming sheet takes its views when it is added (`writeXlsx`); only a sheet built in memory sets them here, under
-  // whatever already stands above the table.
-  if (!stream)
-    sheet.views = [{ state: 'frozen', ySplit: sheet.rowCount + headerRow }];
-  sheet.columns = columns.map((column) => ({
+  const frame = buildFrame(source, columns, filtersOf(options));
+  const base = stream ? 0 : sheet.rowCount;
+  if (!stream) {
+    const page = pageOf(columns, options, frame, base);
+    sheet.views = page.views;
+    sheet.pageSetup = page.pageSetup;
+    sheet.headerFooter = page.headerFooter;
+  }
+  sheet.columns = columns.map((column, index) => ({
     key: column.key,
-    width: widthOf(column),
-    ...(column.type === 'money'
-      ? { style: { numFmt: MONEY } }
-      : column.type === 'number'
-        ? { style: { numFmt: NUMBER } }
-        : column.type === 'percent'
-          ? { style: { numFmt: PERCENT } }
-          : column.type === 'date'
-            ? { style: { numFmt: DATE } }
-            : {}),
+    width: frame.widths[index] ?? widthOf(column),
   }));
   const commit = (row: ExcelJS.Row): void => {
     if (stream) row.commit();
   };
-  for (const filter of filters) {
-    const row = sheet.addRow([filter.label, filter.value]);
-    row.getCell(1).font = { bold: true };
-    commit(row);
-  }
-  if (filters.length) commit(sheet.addRow([]));
-  const head = sheet.addRow(columns.map((column) => column.label));
-  head.font = { bold: true };
-  head.alignment = { vertical: 'middle', wrapText: true };
-  head.eachCell((cell, index) => {
-    const type = columns[index - 1]?.type;
-    cell.alignment = {
-      vertical: 'middle',
-      wrapText: true,
-      horizontal:
-        type === 'money' || type === 'number' || type === 'percent'
-          ? 'right'
-          : 'left',
-    };
-    cell.border = { bottom: { style: 'thin' } };
-  });
-  commit(head);
-  const indentKey = options.includeIndentation ? indentColumn(columns) : undefined;
+  drawTop(sheet, frame, commit);
+  // A form of a Thông tư is always indented as printed; another tree report only with "Include indentation".
+  const indentKey =
+    options.includeIndentation || source.form
+      ? indentColumn(columns)
+      : undefined;
+  const indentAt = indentKey
+    ? columns.findIndex((column) => column.key === indentKey)
+    : -1;
   let written = 0;
   for await (const line of source.rows()) {
     const cells = columns.map((column) => {
@@ -136,16 +189,51 @@ export async function writeSheet(
       return value;
     });
     const row = sheet.addRow(cells);
-    if (line.kind === 'group' || line.kind === 'total') row.font = { bold: true };
-    if (indentKey && line.indent) {
-      const index = columns.findIndex((column) => column.key === indentKey) + 1;
-      row.getCell(index).alignment = { indent: line.indent };
-    }
+    // A converter does not always fit a wrapped line's height by itself: a long text gets the height of its lines.
+    let lines = 1;
+    columns.forEach((column, index) => {
+      const value = cells[index];
+      if (column.type === 'text' && typeof value === 'string')
+        lines = Math.max(
+          lines,
+          Math.ceil(
+            (value.length * 1.1 +
+              (index === indentAt ? (line.indent ?? 0) * 3 : 0)) /
+              ((frame.widths[index] ?? 16) * 1.1),
+          ),
+        );
+    });
+    if (lines > 1) row.height = lines * 15.5;
+    const bold = line.kind === 'group' || line.kind === 'total';
+    columns.forEach((column, index) => {
+      const cell = row.getCell(index + 1);
+      const value = cells[index];
+      cell.font = bold ? { ...DATA_FONT, bold: true } : DATA_FONT;
+      cell.border = BORDER;
+      const numeric =
+        column.type === 'money' ||
+        column.type === 'number' ||
+        column.type === 'percent';
+      if (numeric && typeof value === 'number') {
+        cell.numFmt = column.type === 'percent' ? PERCENT : figureFormat(value);
+        cell.alignment = { vertical: 'middle', horizontal: 'right' };
+      } else if (column.type === 'date') {
+        cell.numFmt = DATE;
+        cell.alignment = { vertical: 'middle', horizontal: 'center' };
+      } else
+        cell.alignment = {
+          vertical: 'middle',
+          wrapText: true,
+          horizontal: column.align ?? (numeric ? 'right' : 'left'),
+          ...(index === indentAt && line.indent ? { indent: line.indent } : {}),
+        };
+    });
     commit(row);
     written += 1;
     if (written % 500 === 0) await tick(written);
   }
   await tick(written);
+  drawBottom(sheet, frame, commit);
   if (stream) sheet.commit();
   return written;
 }
@@ -157,9 +245,13 @@ export async function writeXlsx(
   options: OutOptions,
   tick: (rows: number) => Promise<void>,
 ): Promise<number> {
-  const filters = filtersOf(options);
+  const columns = visibleColumns(source, options);
+  const frame = buildFrame(source, columns, filtersOf(options));
+  const page = pageOf(columns, options, frame, 0);
   const sheet = workbook.addWorksheet(sheetName(source.title), {
-    views: [{ state: 'frozen', ySplit: filters.length ? filters.length + 2 : 1 }],
+    views: page.views,
+    pageSetup: page.pageSetup,
+    headerFooter: page.headerFooter,
   });
   return writeSheet(sheet, source, options, tick);
 }
@@ -254,15 +346,18 @@ export async function writeCsv(
   const columns = visibleColumns(source, options);
   const csv = options.csv;
   const line = (cells: readonly { text: string; numeric: boolean }[]): string =>
-    cells.map((cell) => field(cell.text, cell.numeric, csv)).join(csv.delimiter) +
-    '\r\n';
+    cells
+      .map((cell) => field(cell.text, cell.numeric, csv))
+      .join(csv.delimiter) + '\r\n';
   const text = (value: string) => ({ text: value, numeric: false });
   const filters = filtersOf(options);
   for (const filter of filters)
     await write(line([text(filter.label), text(filter.value)]));
   if (filters.length) await write(line([]));
   await write(line(columns.map((column) => text(column.label))));
-  const indentKey = options.includeIndentation ? indentColumn(columns) : undefined;
+  const indentKey = options.includeIndentation
+    ? indentColumn(columns)
+    : undefined;
   let written = 0;
   let pending = '';
   for await (const row of source.rows()) {
@@ -300,28 +395,32 @@ export async function buildPrintWorkbook(
 ): Promise<{ bytes: Uint8Array; rows: number }> {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet(sheetName(source.title));
-  const filters = filtersOf(options);
-  // The title block sits above the table, in its own lines.
-  const top: string[] = [];
-  if (heading.company) top.push(heading.company);
-  top.push(source.title);
-  if (source.period) top.push(source.period);
-  for (const filter of filters) top.push(`${filter.label}: ${filter.value}`);
-  // The letter head of the reports (`default_letter_head_report`) stands above the title, as ERPNext's report print draws it.
+  // The letter head of the reports (`default_letter_head_report`) stands above the title, as ERPNext's report print draws it; its
+  // words replace the company lines of the frame (they are the company's own heading), its pictures come first.
   const head = source.letterHead;
+  const headText = head?.header.text.split('\n').filter(Boolean) ?? [];
   if (source.logo) addLetterImage(workbook, sheet, source.logo);
   if (head?.header.image) addLetterImage(workbook, sheet, head.header);
-  for (const line of head?.header.text.split('\n').filter(Boolean) ?? [])
-    sheet.addRow([line]).font = { bold: true };
-  top.forEach((text, index) => {
-    const row = sheet.addRow([text]);
-    row.font = { bold: index < 2 };
-  });
-  sheet.addRow([]);
-  const headRow = sheet.rowCount + 1;
+  for (const line of headText) {
+    const row = sheet.addRow([line]);
+    row.font = { name: FONT, size: 11, bold: true };
+  }
   let rows = 0;
   const guarded: OutSource = {
     ...source,
+    // A company named in the heading only (an email with no company row) still shows its name.
+    ...(headText.length
+      ? { company: undefined }
+      : !source.company && heading.company
+        ? {
+            company: {
+              name: heading.company,
+              address: '',
+              taxId: '',
+              currency: 'VND',
+            },
+          }
+        : {}),
     async *rows() {
       for await (const row of source.rows()) {
         rows += 1;
@@ -330,38 +429,27 @@ export async function buildPrintWorkbook(
       }
     },
   };
-  // `writeSheet` appends the title row and the lines under the block; its own filters are in the block.
+  // `writeSheet` draws the frame, the table and the signatures; its own filters line stays when the person asked for it.
   await writeSheet(
     sheet,
     guarded,
     // A print of a tree report is indented, as ERPNext's print tree is.
-    { ...options, includeFilters: false, includeIndentation: source.tree },
+    { ...options, includeIndentation: source.tree },
     async () => undefined,
     false,
   );
-  sheet.views = [];
-  const data = sheet;
   if (head?.footer.image) {
     sheet.addRow([]);
     addLetterImage(workbook, sheet, head.footer);
   }
-  data.pageSetup = {
-    orientation: options.orientation,
-    paperSize: 9,
-    fitToPage: true,
-    fitToWidth: 1,
-    fitToHeight: 0,
-    printTitlesRow: `${headRow}:${headRow}`,
-    margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.6, header: 0.2, footer: 0.3 },
-  };
   // A page footer cannot hold HTML or a picture: the footer of the letter head is its words, on every page.
   const footerWords = (head?.footer.text ?? '')
     .split('\n')
     .filter(Boolean)
     .join(' - ')
     .replace(/&/gu, '&&');
-  data.headerFooter = {
-    oddFooter: `&L${heading.printedAt}${footerWords ? `&C${footerWords}` : ''}&R&P / &N`,
+  sheet.headerFooter = {
+    oddFooter: `&L&8${heading.printedAt}${footerWords ? `&C&8${footerWords}` : ''}&R&P/&N`,
   };
   const buffer = await workbook.xlsx.writeBuffer();
   return { bytes: new Uint8Array(buffer), rows };
@@ -377,12 +465,19 @@ function imageSize(
   if (bytes.length > 10 && view.getUint32(0) === 0x47494638)
     return { width: view.getUint16(6, true), height: view.getUint16(8, true) };
   if (bytes[0] === 0xff && bytes[1] === 0xd8) {
-    for (let at = 2; at + 9 < bytes.length; ) {
+    for (let at = 2; at + 9 < bytes.length;) {
       if (bytes[at] !== 0xff) return undefined;
       const marker = bytes[at + 1] ?? 0;
       const length = view.getUint16(at + 2);
-      if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker))
-        return { height: view.getUint16(at + 5), width: view.getUint16(at + 7) };
+      if (
+        marker >= 0xc0 &&
+        marker <= 0xcf &&
+        ![0xc4, 0xc8, 0xcc].includes(marker)
+      )
+        return {
+          height: view.getUint16(at + 5),
+          width: view.getUint16(at + 7),
+        };
       at += 2 + length;
     }
   }
@@ -396,9 +491,15 @@ function imageSize(
 function addLetterImage(
   workbook: ExcelJS.Workbook,
   sheet: ExcelJS.Worksheet,
-  part: { readonly image: string; readonly height: number; readonly width: number },
+  part: {
+    readonly image: string;
+    readonly height: number;
+    readonly width: number;
+  },
 ): void {
-  const match = /^data:image\/(png|jpeg|gif);base64,([A-Za-z0-9+/=]+)$/u.exec(part.image);
+  const match = /^data:image\/(png|jpeg|gif);base64,([A-Za-z0-9+/=]+)$/u.exec(
+    part.image,
+  );
   if (!match) return;
   const bytes = Buffer.from(match[2], 'base64');
   const natural = imageSize(bytes) ?? { width: 4, height: 1 };

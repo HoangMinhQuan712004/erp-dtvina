@@ -428,7 +428,10 @@ export class ExcelService {
     orientation: 'portrait' | 'landscape',
   ): Promise<Uint8Array> {
     if (!this.deps.toPdf)
-      throw new ExcelError('PDF_UNAVAILABLE', 'The PDF converter is not available.');
+      throw new ExcelError(
+        'PDF_UNAVAILABLE',
+        'The PDF converter is not available.',
+      );
     const built = await buildPrintWorkbook(
       source,
       { ...defaultOptions('pdf'), orientation },
@@ -1588,13 +1591,18 @@ export class ExcelService {
       processed: 0,
     });
     const extension =
-      request.format === 'csv' ? 'csv' : request.format === 'pdf' ? 'pdf' : 'xlsx';
+      request.format === 'csv'
+        ? 'csv'
+        : request.format === 'pdf'
+          ? 'pdf'
+          : 'xlsx';
     const key = `excel/exports/${id}.${extension}`;
     let choices = outputChoices(request);
     let rows: number;
     try {
       const exporter = this.deps.reports?.();
-      if (!exporter) throw new Error('The accounting reports are not available.');
+      if (!exporter)
+        throw new Error('The accounting reports are not available.');
       await actor.authz.require({
         resource: { type: 'settings', id: 'accounting.reports' },
         action: 'view',
@@ -1661,7 +1669,10 @@ export class ExcelService {
         await upload;
       } else {
         if (!this.deps.toPdf)
-          throw new ExcelError('PDF_UNAVAILABLE', 'The PDF converter is not available.');
+          throw new ExcelError(
+            'PDF_UNAVAILABLE',
+            'The PDF converter is not available.',
+          );
         const built = await buildPrintWorkbook(
           source,
           choices,
@@ -3503,7 +3514,8 @@ function outputChoices(request: ReportExportRequest): OutOptions {
     includeHiddenColumns: Boolean(request.includeHiddenColumns),
     appliedFilters: request.appliedFilters ?? [],
     csv: request.csv ?? base.csv,
-    orientation: request.orientation ?? 'portrait',
+    // No choice: the file is laid out by its width (`writers.ts`, `pageOf`).
+    ...(request.orientation ? { orientation: request.orientation } : {}),
     ...(request.pick ? { pick: request.pick } : {}),
   };
 }

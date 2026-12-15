@@ -1180,7 +1180,9 @@ test('the invoice list by VAT rate lists approved invoices only, as ERPNext Sale
     ...range,
   });
   expect(plain.rows.length).toBeGreaterThan(0);
-  expect(plain.rows.some((row: Row) => row.cancelled !== undefined)).toBe(false);
+  expect(plain.rows.some((row: Row) => row.cancelled !== undefined)).toBe(
+    false,
+  );
 });
 
 test('the ageing builds its rows once for the same filters: the next page or age tab reads memory, a ledger write or the export builds again', async ({
@@ -1303,7 +1305,10 @@ async function outputOf(
     if (Date.now() - begun > 90_000) throw new Error('The file did not end.');
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  expect({ status: task.status, error: task.error ?? task.errorMessage }).toEqual({
+  expect({
+    status: task.status,
+    error: task.error ?? task.errorMessage,
+  }).toEqual({
     status: 'completed',
     error: undefined,
   });
@@ -1318,9 +1323,14 @@ const sheetLines = async (bytes: Buffer): Promise<ExcelJS.Worksheet> => {
   await workbook.xlsx.load(bytes as unknown as ExcelJS.Buffer);
   return workbook.worksheets[0]!;
 };
+/**
+ * The lines of the TABLE only (its header row, its lines): the frame above and below it (company, title, filters, signatures) is
+ * merged cells, so it is read by `frameText`. The table is the rows whose first cell has a border.
+ */
 const textOf = (sheet: ExcelJS.Worksheet): string[][] => {
   const lines: string[][] = [];
-  sheet.eachRow({ includeEmpty: true }, (row) =>
+  sheet.eachRow({ includeEmpty: true }, (row) => {
+    if (!row.getCell(1).border?.top) return;
     lines.push(
       (row.values as unknown[])
         .slice(1)
@@ -1331,8 +1341,24 @@ const textOf = (sheet: ExcelJS.Worksheet): string[][] => {
               ? `date:${value.toISOString().slice(0, 10)}`
               : String(value),
         ),
-    ),
-  );
+    );
+  });
+  return lines;
+};
+
+/** The first cell of every row of the sheet, frame included. */
+/** The last row of the table (the signatures stand under it). */
+const lastTableRow = (sheet: ExcelJS.Worksheet): ExcelJS.Row => {
+  let last = sheet.getRow(1);
+  sheet.eachRow((row) => {
+    if (row.getCell(1).border?.top) last = row;
+  });
+  return last;
+};
+
+const frameText = (sheet: ExcelJS.Worksheet): string[] => {
+  const lines: string[] = [];
+  sheet.eachRow((row) => lines.push(String(row.getCell(1).value ?? '')));
   return lines;
 };
 
@@ -1356,11 +1382,11 @@ test('the output of the general ledger in Excel: applied filters first, typed ce
   expect(file.headers.get('content-type')).toContain('spreadsheetml');
   const sheet = await sheetLines(bytes);
   const lines = textOf(sheet);
-  // The two filters with a value, a blank line, then the titles; the empty filter is left out.
-  expect(lines[0]!.slice(0, 2)).toEqual(['From date', `01/01/${YEAR}`]);
-  expect(lines[1]!.slice(0, 2)).toEqual(['To date', `31/12/${YEAR}`]);
-  expect(lines[2]!.every((cell) => cell === '')).toBe(true);
-  expect(lines[3]!.slice(0, 7)).toEqual([
+  // The filters with a value are one small line in the frame above the table (the empty one is left out); the table starts with its titles.
+  expect(frameText(sheet)).toContain(
+    `From date: 01/01/${YEAR}; To date: 31/12/${YEAR}`,
+  );
+  expect(lines[0]!.slice(0, 7)).toEqual([
     'Posting date',
     'Voucher no.',
     'Voucher type',
@@ -1369,23 +1395,31 @@ test('the output of the general ledger in Excel: applied filters first, typed ce
     'Credit',
     'Balance',
   ]);
-  const body = lines.slice(4);
+  const body = lines.slice(1);
   // A posting date is a date cell, never the ISO text; money is a number.
   expect(body.some((line) => line[0]?.startsWith('date:'))).toBe(true);
   expect(JSON.stringify(lines)).not.toMatch(/"\d{4}-\d{2}-\d{2}"/u);
-  const dataRow = sheet.getRow(5 + body.findIndex((line) => line[0]?.startsWith('date:')));
+  let dataRow!: ExcelJS.Row;
+  sheet.eachRow((row) => {
+    if (!dataRow && row.getCell(1).value instanceof Date) dataRow = row;
+  });
   expect(dataRow.getCell(1).value).toBeInstanceOf(Date);
-  expect(typeof dataRow.getCell(5).value === 'number' || dataRow.getCell(5).value === null).toBe(true);
+  expect(
+    typeof dataRow.getCell(5).value === 'number' ||
+      dataRow.getCell(5).value === null,
+  ).toBe(true);
   expect(body.map((line) => line[3]).join('|')).toContain('Total');
   expect(body.map((line) => line[3]).join('|')).toContain('Closing balance');
-  // Without "Include filters" the file starts with the titles.
+  // Without "Include filters" the frame has no filters line.
   const plain = await outputOf(w.viewer, {
     report: 'generalLedger',
     format: 'xlsx',
     appliedFilters: [{ label: 'From date', value: '01/01' }],
     filters: { from: at('01', '01'), to: at('12', '31') },
   });
-  expect(textOf(await sheetLines(plain.bytes))[0]![0]).toBe('Posting date');
+  expect(frameText(await sheetLines(plain.bytes)).join('\n')).not.toContain(
+    'From date:',
+  );
 });
 
 test('the output of the general ledger as CSV: the delimiter, the quoting and the date as the person reads it', async ({
@@ -1407,7 +1441,9 @@ test('the output of the general ledger as CSV: the delimiter, the quoting and th
   const text = semicolon.bytes.toString('utf8');
   const lines = text.trim().split('\r\n');
   // Non-numeric quoting: every text is quoted, a number is not.
-  expect(lines[0]).toMatch(/^"Posting date";"Voucher no.";"Voucher type";"Account";"Debit";"Credit";"Balance"/u);
+  expect(lines[0]).toMatch(
+    /^"Posting date";"Voucher no.";"Voucher type";"Account";"Debit";"Credit";"Balance"/u,
+  );
   expect(text).not.toMatch(/\d{4}-\d{2}-\d{2}/u);
   expect(text).toMatch(new RegExp(`"\\d{2}/\\d{2}/${YEAR}"`, 'u'));
   expect(lines.some((line) => /;2000000;/u.test(line))).toBe(true);
@@ -1424,7 +1460,9 @@ test('the output of the general ledger as CSV: the delimiter, the quoting and th
     ...base,
     csv: { delimiter: '\t', quoting: 3, decimalSep: '.' },
   });
-  expect(none.bytes.toString('utf8').split('\r\n')[0]).toMatch(/^Posting date\tVoucher no\./u);
+  expect(none.bytes.toString('utf8').split('\r\n')[0]).toMatch(
+    /^Posting date\tVoucher no\./u,
+  );
 });
 
 test('the output of a tree report: the trial balance indents its accounts only with "Include indentation"', async ({
@@ -1463,7 +1501,7 @@ test('the output of a tree report: the trial balance indents its accounts only w
     'Opening credit',
   ]);
   // The last line is the total, with the figures as numbers.
-  const last = indented.getRow(indented.rowCount);
+  const last = lastTableRow(indented);
   expect(last.getCell(2).value).toBe('Total');
   expect(typeof last.getCell(3).value).toBe('number');
   // CSV: four spaces for each level in the first text column.
@@ -1493,7 +1531,7 @@ test('the output of the receivable ageing and the permission to take it', async 
   const lines = textOf(sheet);
   expect(lines[0]).toContain('Party');
   expect(lines.map((line) => line[0]).join('|')).toContain('Khách A');
-  expect(sheet.getRow(sheet.rowCount).getCell(1).value).toBe('Total');
+  expect(lastTableRow(sheet).getCell(1).value).toBe('Total');
   // Signed out, and a person without the right to see the reports: refused, nothing queued.
   const signedOut = await request(`${BASE}/export`, {
     method: 'POST',
@@ -1512,7 +1550,7 @@ test('the output of the receivable ageing and the permission to take it', async 
   expect(unknown.status).toBe(400);
 });
 
-test('the output of a balance sheet in Excel carries the screen\'s own words for its rows', async ({
+test("the output of a balance sheet in Excel carries the screen's own words for its rows", async ({
   app,
   testApp,
 }) => {
@@ -1560,12 +1598,14 @@ test('the output of a report as a PDF: a print of the table with its title, its 
     (await import('node:fs')).writeFileSync(process.env.REPORT_PDF_OUT, bytes);
 }, 120_000);
 
-test('the PDF of a report carries the company\'s letter head for reports (default_letter_head_report)', async ({
+test("the PDF of a report carries the company's letter head for reports (default_letter_head_report)", async ({
   app,
   testApp,
 }) => {
   const w = await world(app, testApp);
-  const mark = randomUUID().slice(0, 6).replace(/[^a-z]/gu, 'x');
+  const mark = randomUUID()
+    .slice(0, 6)
+    .replace(/[^a-z]/gu, 'x');
   const head = await create(w.admin, 'letterHead', {
     name: `Đầu thư báo cáo ${mark}`,
     letterHeadFor: 'report',
@@ -1641,7 +1681,9 @@ const statementYear = {
 /** No raw id or ISO day in a file: a person reads names and `dd/MM/yyyy`. */
 const readable = (lines: string[][]): void => {
   const text = JSON.stringify(lines);
-  expect(text).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/iu);
+  expect(text).not.toMatch(
+    /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/iu,
+  );
   expect(text).not.toMatch(/"\d{4}-\d{2}-\d{2}"/u);
   expect(text).not.toMatch(/accountingReports\.|undefined|NaN/u);
 };
@@ -1675,12 +1717,17 @@ test('the output of the day book: a line for each voucher with its lines under i
   expect(body.map((line) => line[1]).join('|')).toContain('Hoá đơn bán hàng');
   expect(body.map((line) => line[1]).join('|')).toContain('Purchase invoice');
   expect(body.some((line) => line[0]?.startsWith('date:'))).toBe(true);
-  const last = sheet.getRow(sheet.rowCount);
+  const last = lastTableRow(sheet);
   expect(last.getCell(4).value).toBe('Total');
   expect(typeof last.getCell(7).value).toBe('number');
-  expect(Math.abs(Number(last.getCell(7).value) - Number(last.getCell(8).value))).toBeLessThan(0.01);
+  expect(
+    Math.abs(Number(last.getCell(7).value) - Number(last.getCell(8).value)),
+  ).toBeLessThan(0.01);
   // Money is a number cell in a debit or credit column.
-  const first = sheet.getRow(2);
+  let first!: ExcelJS.Row;
+  sheet.eachRow((row) => {
+    if (!first && row.getCell(1).value instanceof Date) first = row;
+  });
   expect(first.getCell(1).value).toBeInstanceOf(Date);
 });
 
@@ -1726,7 +1773,12 @@ test('the output of the summary of the parties, the profitability and the balanc
     ).bytes,
   );
   const profitLines = textOf(profit);
-  expect(profitLines[0]).toEqual(['Trung tâm chi phí', 'Income', 'Expense', 'Profit']);
+  expect(profitLines[0]).toEqual([
+    'Trung tâm chi phí',
+    'Income',
+    'Expense',
+    'Profit',
+  ]);
   expect(profitLines[profitLines.length - 1]![0]).toBe('Total');
   readable(profitLines);
 
@@ -1748,7 +1800,7 @@ test('the output of the summary of the parties, the profitability and the balanc
   readable(dimension);
 });
 
-test('the output of the financial ratios and the gross and net profit: the screen\'s words and a tree', async ({
+test("the output of the financial ratios and the gross and net profit: the screen's words and a tree", async ({
   app,
   testApp,
 }) => {
@@ -1767,7 +1819,9 @@ test('the output of the financial ratios and the gross and net profit: the scree
     ),
   );
   expect(ratios[0]![0]).toBe('Ratio');
-  expect(ratios.map((line) => line[0]).join('|')).toContain('Hệ số thanh toán hiện hành');
+  expect(ratios.map((line) => line[0]).join('|')).toContain(
+    'Hệ số thanh toán hiện hành',
+  );
   expect(ratios.map((line) => line[0]).join('|')).toContain('Quick ratio');
   readable(ratios);
 
@@ -1820,7 +1874,13 @@ test('the output of the VAT return, the two ledger checks, the budget and the ba
       ).bytes,
     ),
   );
-  expect(balance[0]).toEqual(['Voucher type', 'Voucher no.', 'Debit', 'Credit', 'Difference']);
+  expect(balance[0]).toEqual([
+    'Voucher type',
+    'Voucher no.',
+    'Debit',
+    'Credit',
+    'Difference',
+  ]);
   readable(balance);
   const invalid = textOf(
     await sheetLines(
@@ -1908,7 +1968,12 @@ test('the output of the three asset reports: titles, typed figures and a total r
       ).bytes,
     ),
   );
-  expect(cards[0]!.slice(0, 4)).toEqual(['Asset no.', 'Asset name', 'Asset category', 'Status']);
+  expect(cards[0]!.slice(0, 4)).toEqual([
+    'Asset no.',
+    'Asset name',
+    'Asset category',
+    'Status',
+  ]);
   readable(cards);
   const ledger = textOf(
     await sheetLines(
@@ -1965,7 +2030,10 @@ test('every new report file needs the right to view the reports; a filter the re
       period: 'yearly',
       budgetAgainst: 'costCenter',
     },
-    bankReconciliation: { account: Object.values(w.acc)[0], reportDate: REPORT },
+    bankReconciliation: {
+      account: Object.values(w.acc)[0],
+      reportDate: REPORT,
+    },
     assetRegister: {},
     assetDepreciationLedger: wholeYear,
     assetBalances: wholeYear,
@@ -1974,10 +2042,16 @@ test('every new report file needs the right to view the reports; a filter the re
     const body = { report, format: 'xlsx', filters };
     const signedOut = await request(`${BASE}/export`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', origin: 'http://localhost' },
+      headers: {
+        'content-type': 'application/json',
+        origin: 'http://localhost',
+      },
       body: JSON.stringify(body),
     });
-    expect({ report, status: signedOut.status }).toEqual({ report, status: 401 });
+    expect({ report, status: signedOut.status }).toEqual({
+      report,
+      status: 401,
+    });
     const denied = await call(w.stranger, `${BASE}/export`, send(body));
     expect({ report, status: denied.status }).toEqual({ report, status: 403 });
     const unknown = await call(
@@ -2074,7 +2148,11 @@ test('the ageing shows future payments, groups by voucher and includes revaluati
   const exported = await outputOf(w.viewer, {
     report: 'agingDetail',
     format: 'csv',
-    filters: { accountType: 'receivable', reportDate: REPORT, showFuturePayments: true },
+    filters: {
+      accountType: 'receivable',
+      reportDate: REPORT,
+      showFuturePayments: true,
+    },
   });
   expect(exported.bytes.toString('utf8')).toContain(`UNC-E2/${at('05', '10')}`);
   // Group by voucher and the revaluation switch keep every row of a one-account ledger.

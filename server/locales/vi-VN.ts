@@ -236,7 +236,18 @@ const viVN: AppServerResource = {
   systemStatus,
   meNotices,
   accountingReports: {
+    frame: {
+      taxId: 'Mã số thuế',
+      unit: 'Đơn vị tính',
+      madeOn: 'Lập, ngày ... tháng ... năm ...',
+      preparer: 'Người lập biểu',
+      accountant: 'Kế toán trưởng',
+      director: 'Giám đốc',
+      sign: '(Ký, họ tên)',
+      signStamp: '(Ký, họ tên, đóng dấu)',
+    },
     columns: {
+      noteRef: 'Thuyết minh',
       referenceNo: 'Số tham chiếu',
       code: 'Mã chỉ tiêu',
       ledger: 'Sổ',

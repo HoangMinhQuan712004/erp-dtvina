@@ -233,7 +233,18 @@ const zhCN: AppServerResource = {
   systemStatus,
   meNotices,
   accountingReports: {
+    frame: {
+      taxId: '税号',
+      unit: '计量单位',
+      madeOn: '编制日期：____年__月__日',
+      preparer: '制表人',
+      accountant: '会计主管',
+      director: '负责人',
+      sign: '（签字、姓名）',
+      signStamp: '（签字、姓名、盖章）',
+    },
     columns: {
+      noteRef: '附注',
       referenceNo: '参考号',
       code: '代码',
       ledger: '账簿',

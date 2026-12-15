@@ -1,5 +1,5 @@
 import type { NoteView } from '../../notes/note-service.js';
-import type { OutColumn, OutRow, OutSource } from './model.js';
+import type { OutColumn, OutForm, OutRow, OutSource } from './model.js';
 import { dayText } from './model.js';
 import type { Translate } from './sources-books.js';
 
@@ -26,6 +26,8 @@ export function noteSource(
   view: NoteView,
   title: string,
   t: Translate,
+  /** The form of the circular (Mẫu số, issuing line, signatures); the common frame when none. */
+  form?: OutForm,
 ): OutSource {
   const width = Math.max(
     1,
@@ -120,6 +122,7 @@ export function noteSource(
   return {
     title,
     tree: true,
+    ...(form ? { form } : {}),
     columns,
     rows,
     period: `${dayText(view.note.start)} - ${dayText(view.note.end)}`,
