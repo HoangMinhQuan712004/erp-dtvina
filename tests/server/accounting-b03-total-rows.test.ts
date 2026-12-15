@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TT133_TEMPLATES } from '../../server/accounting/financial/tt133-templates.js';
+import { TT133_SET_TEMPLATES } from '../../server/accounting/financial/tt133-sets-templates.js';
 import { TT99_TEMPLATES } from '../../server/accounting/financial/tt99-templates.js';
 
 /**
@@ -51,4 +52,65 @@ describe('B03 total rows carry the circular formula in their name', () => {
       ]);
     }
   });
+});
+
+/**
+ * TT133 B01 and B02 total rows carry the formula the circular prints under the name (Công báo 1103+1104, checked line by line, owner
+ * 2026-12-15): 20 rows, every character as printed. B02-DNN code 10 keeps the form's own spacing "(10= 01- 02)".
+ */
+describe('TT133 B01 and B02 total rows carry the circular formula in their name', () => {
+  const ALL = [...TT133_TEMPLATES, ...TT133_SET_TEMPLATES];
+  const EXPECTED: Record<string, Record<string, string>> = {
+    'B01a-DNN': {
+      '200': 'TỔNG CỘNG TÀI SẢN (200 = 110 + 120 + 130 + 140 + 150 + 160 + 170 + 180)',
+      '500': 'TỔNG CỘNG NGUỒN VỐN (500 = 300 + 400)',
+    },
+    'B01b-DNN': {
+      '100': 'A. TÀI SẢN NGẮN HẠN (100 = 110 + 120 + 130 + 140 + 150)',
+      '200': 'B. TÀI SẢN DÀI HẠN (200 = 210 + 220 + 230 + 240 + 250 + 260)',
+      '300': 'TỔNG CỘNG TÀI SẢN (300 = 100 + 200)',
+      '400': 'C. NỢ PHẢI TRẢ (400 = 410 + 420)',
+      '500': 'D. VỐN CHỦ SỞ HỮU (500 = 511 + 512 + 513 + 514 + 515 + 516 + 517)',
+      '600': 'TỔNG CỘNG NGUỒN VỐN (600 = 400 + 500)',
+    },
+    'B01-DNNKLT': {
+      '200': 'TỔNG CỘNG TÀI SẢN (200 = 110 + 120 + 130 + 140 + 150 + 160 + 170)',
+      '500': 'TỔNG CỘNG NGUỒN VỐN (500 = 300 + 400)',
+    },
+    'B01-DNSN': {
+      '200': 'TỔNG CỘNG TÀI SẢN (200 = 110 + 120 + 130 + 140 + 150 + 160)',
+      '500': 'TỔNG CỘNG NGUỒN VỐN (500 = 300 + 400)',
+    },
+    'B02-DNN': {
+      '10': '3. Doanh thu thuần về bán hàng và cung cấp dịch vụ (10= 01- 02)',
+      '20': '5. Lợi nhuận gộp về bán hàng và cung cấp dịch vụ (20 = 10 - 11)',
+      '30': '9. Lợi nhuận thuần từ hoạt động kinh doanh (30 = 20 + 21 - 22 - 24)',
+      '40': '12. Lợi nhuận khác (40 = 31 - 32)',
+      '50': '13. Tổng lợi nhuận kế toán trước thuế (50 = 30 + 40)',
+      '60': '15. Lợi nhuận sau thuế thu nhập doanh nghiệp (60 = 50 - 51)',
+    },
+    'B02-DNSN': {
+      '05': '5. Lợi nhuận kế toán trước thuế (05 = 01 - 02 - 03 + 04)',
+      '07': '7. Lợi nhuận sau thuế thu nhập doanh nghiệp (07 = 05 - 06)',
+    },
+  };
+  it('has exactly the 20 rows of the circular', () => {
+    expect(
+      Object.values(EXPECTED).reduce((n, m) => n + Object.keys(m).length, 0),
+    ).toBe(20);
+  });
+  for (const [form, rows] of Object.entries(EXPECTED)) {
+    it(`TT133 ${form}`, () => {
+      const template = `TT133 ${form} `;
+      for (const [code, name] of Object.entries(rows)) {
+        const found = ALL.filter((t) => t.templateName.startsWith(template)).flatMap(
+          (t) =>
+            t.rows
+              .filter((r) => r.referenceCode === `ms_${code}`)
+              .map((r) => r.displayName),
+        );
+        expect(found, `${form} ${code}`).toEqual([name]);
+      }
+    });
+  }
 });

@@ -64,9 +64,11 @@ def printed_formula(code, fx_row, fallback_row=None):
 def visible(code, fx_row, src, formula=None, **kw):
     """Dòng hiện của mẫu: sao nguồn từ dòng đã có `src` (dict) nhưng đổi mã, tên, mức thụt."""
     name = fx_row['name']
+    f = fx_row.get('formulaPrinted') or fx_row.get('formula')  # the form prints a total's formula under its name
+    shown = f'{name} ({f})' if f and f not in name else name
     r = dict(src) if src else {}
     r.update(
-        referenceCode=f'ms_{code}', displayName=name, indentationLevel=level_of(name), boldText=is_bold(name), italicText=False,
+        referenceCode=f'ms_{code}', displayName=shown, indentationLevel=level_of(name), boldText=is_bold(name), italicText=False,
         hiddenCalculation=False, hideWhenEmpty=False,
     )
     r.setdefault('reverseSign', False)

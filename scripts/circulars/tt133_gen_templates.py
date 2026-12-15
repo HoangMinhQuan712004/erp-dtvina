@@ -93,6 +93,13 @@ def printed_formula(r):
     return re.sub(r'\s+', '', out)
 
 
+def printed_name(r):
+    """Tên in trên mẫu: mẫu TT133 in công thức của dòng tổng ngay dưới tên, fixture tách nó ra `formula` (khoảng trắng đúng bản in ở
+    `formulaPrinted` nếu khác), nên tên hiện = tên + " (" + công thức + ")"."""
+    f = r.get('formulaPrinted') or r.get('formula')
+    return f"{r['name']} ({f})" if f and f not in r['name'] else r['name']
+
+
 def build_form(fx, data, *, bold_total=None, extra_hidden_after=None):
     """Dòng của mẫu theo thứ tự. `data`: mã số → (nguồn, công thức, kwargs) cho dòng lấy từ sổ; dòng tổng lấy công thức in trên mẫu."""
     rows = []
@@ -108,12 +115,12 @@ def build_form(fx, data, *, bold_total=None, extra_hidden_after=None):
             kw = dict(kw)
             kw.setdefault('indent', level_of(name))
             kw.setdefault('bold', is_bold(name))
-            rows.append(row(ref, name, source, formula, **kw))
+            rows.append(row(ref, printed_name(r), source, formula, **kw))
         else:
             f = printed_formula(r)
             if f is None:
                 raise SystemExit(f'chỉ tiêu {code} ({name}) chưa có nguồn số liệu và mẫu không ghi công thức')
-            rows.append(row(ref, name, 'calculatedAmount', f, indent=level_of(name), bold=is_bold(name) or name.startswith('Lưu chuyển') or name.startswith('Tiền và tương đương')))
+            rows.append(row(ref, printed_name(r), 'calculatedAmount', f, indent=level_of(name), bold=is_bold(name) or name.startswith('Lưu chuyển') or name.startswith('Tiền và tương đương')))
     return rows
 
 

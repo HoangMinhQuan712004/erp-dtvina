@@ -248,7 +248,7 @@ export const TT133_SET_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_200',
-        displayName: 'TỔNG CỘNG TÀI SẢN',
+        displayName: 'TỔNG CỘNG TÀI SẢN (200 = 110 + 120 + 130 + 140 + 150 + 160 + 170)',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,
@@ -524,7 +524,7 @@ export const TT133_SET_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_500',
-        displayName: 'TỔNG CỘNG NGUỒN VỐN',
+        displayName: 'TỔNG CỘNG NGUỒN VỐN (500 = 300 + 400)',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,
@@ -698,7 +698,7 @@ export const TT133_SET_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_200',
-        displayName: 'TỔNG CỘNG TÀI SẢN',
+        displayName: 'TỔNG CỘNG TÀI SẢN (200 = 110 + 120 + 130 + 140 + 150 + 160)',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,
@@ -859,7 +859,7 @@ export const TT133_SET_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_500',
-        displayName: 'TỔNG CỘNG NGUỒN VỐN',
+        displayName: 'TỔNG CỘNG NGUỒN VỐN (500 = 300 + 400)',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,
@@ -1395,7 +1395,7 @@ export const TT133_SET_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_05',
-        displayName: '5. Lợi nhuận kế toán trước thuế',
+        displayName: '5. Lợi nhuận kế toán trước thuế (05 = 01 - 02 - 03 + 04)',
         indentationLevel: 2,
         dataSource: 'calculatedAmount',
         boldText: false,
@@ -1421,7 +1421,7 @@ export const TT133_SET_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_07',
-        displayName: '7. Lợi nhuận sau thuế thu nhập doanh nghiệp',
+        displayName: '7. Lợi nhuận sau thuế thu nhập doanh nghiệp (07 = 05 - 06)',
         indentationLevel: 2,
         dataSource: 'calculatedAmount',
         boldText: false,

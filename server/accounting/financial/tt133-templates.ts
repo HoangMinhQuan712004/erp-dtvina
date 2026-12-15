@@ -368,7 +368,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_200',
-        displayName: 'TỔNG CỘNG TÀI SẢN',
+        displayName: 'TỔNG CỘNG TÀI SẢN (200 = 110 + 120 + 130 + 140 + 150 + 160 + 170 + 180)',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,
@@ -645,7 +645,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_500',
-        displayName: 'TỔNG CỘNG NGUỒN VỐN',
+        displayName: 'TỔNG CỘNG NGUỒN VỐN (500 = 300 + 400)',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,
@@ -745,7 +745,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_100',
-        displayName: 'A. TÀI SẢN NGẮN HẠN',
+        displayName: 'A. TÀI SẢN NGẮN HẠN (100 = 110 + 120 + 130 + 140 + 150)',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,
@@ -978,7 +978,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_200',
-        displayName: 'B. TÀI SẢN DÀI HẠN',
+        displayName: 'B. TÀI SẢN DÀI HẠN (200 = 210 + 220 + 230 + 240 + 250 + 260)',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,
@@ -1228,7 +1228,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_300',
-        displayName: 'TỔNG CỘNG TÀI SẢN',
+        displayName: 'TỔNG CỘNG TÀI SẢN (300 = 100 + 200)',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,
@@ -1252,7 +1252,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_400',
-        displayName: 'C. NỢ PHẢI TRẢ',
+        displayName: 'C. NỢ PHẢI TRẢ (400 = 410 + 420)',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,
@@ -1487,7 +1487,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_500',
-        displayName: 'D. VỐN CHỦ SỞ HỮU',
+        displayName: 'D. VỐN CHỦ SỞ HỮU (500 = 511 + 512 + 513 + 514 + 515 + 516 + 517)',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,
@@ -1593,7 +1593,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_600',
-        displayName: 'TỔNG CỘNG NGUỒN VỐN',
+        displayName: 'TỔNG CỘNG NGUỒN VỐN (600 = 400 + 500)',
         indentationLevel: 0,
         dataSource: 'calculatedAmount',
         boldText: true,
@@ -1708,7 +1708,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_10',
-        displayName: '3. Doanh thu thuần về bán hàng và cung cấp dịch vụ',
+        displayName: '3. Doanh thu thuần về bán hàng và cung cấp dịch vụ (10= 01- 02)',
         indentationLevel: 2,
         dataSource: 'calculatedAmount',
         boldText: false,
@@ -1734,7 +1734,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_20',
-        displayName: '5. Lợi nhuận gộp về bán hàng và cung cấp dịch vụ',
+        displayName: '5. Lợi nhuận gộp về bán hàng và cung cấp dịch vụ (20 = 10 - 11)',
         indentationLevel: 2,
         dataSource: 'calculatedAmount',
         boldText: false,
@@ -1799,7 +1799,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_30',
-        displayName: '9. Lợi nhuận thuần từ hoạt động kinh doanh',
+        displayName: '9. Lợi nhuận thuần từ hoạt động kinh doanh (30 = 20 + 21 - 22 - 24)',
         indentationLevel: 2,
         dataSource: 'calculatedAmount',
         boldText: false,
@@ -1837,7 +1837,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_40',
-        displayName: '12. Lợi nhuận khác',
+        displayName: '12. Lợi nhuận khác (40 = 31 - 32)',
         indentationLevel: 2,
         dataSource: 'calculatedAmount',
         boldText: false,
@@ -1849,7 +1849,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_50',
-        displayName: '13. Tổng lợi nhuận kế toán trước thuế',
+        displayName: '13. Tổng lợi nhuận kế toán trước thuế (50 = 30 + 40)',
         indentationLevel: 2,
         dataSource: 'calculatedAmount',
         boldText: false,
@@ -1875,7 +1875,7 @@ export const TT133_TEMPLATES: readonly TemplateSeed[] = [
       },
       {
         referenceCode: 'ms_60',
-        displayName: '15. Lợi nhuận sau thuế thu nhập doanh nghiệp',
+        displayName: '15. Lợi nhuận sau thuế thu nhập doanh nghiệp (60 = 50 - 51)',
         indentationLevel: 2,
         dataSource: 'calculatedAmount',
         boldText: false,
