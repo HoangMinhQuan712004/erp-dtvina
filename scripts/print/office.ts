@@ -108,6 +108,8 @@ export interface Cell {
   readonly size?: number;
   readonly shade?: string;
   readonly vAlign?: 'top' | 'center' | 'bottom';
+  /** A cell that spans the rows below it: `restart` on the first row, `continue` (empty content) on each row it covers. */
+  readonly vMerge?: 'restart' | 'continue';
 }
 
 export interface TableOptions {
@@ -115,8 +117,8 @@ export interface TableOptions {
   readonly rows: readonly (readonly Cell[])[];
   /** Thin lines on every cell, or none. */
   readonly grid?: boolean;
-  /** The first row repeats on every page. */
-  readonly header?: boolean;
+  /** The first row repeats on every page; a number repeats that many rows (a head of several rows). */
+  readonly header?: boolean | number;
   readonly rowHeight?: number;
 }
 
@@ -157,6 +159,11 @@ export function table(options: TableOptions): string {
           return (
             `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/>` +
             (span > 1 ? `<w:gridSpan w:val="${span}"/>` : '') +
+            (cell.vMerge === 'restart'
+              ? '<w:vMerge w:val="restart"/>'
+              : cell.vMerge === 'continue'
+                ? '<w:vMerge/>'
+                : '') +
             (cell.shade
               ? `<w:shd w:val="clear" w:color="auto" w:fill="${cell.shade}"/>`
               : '') +
@@ -165,7 +172,7 @@ export function table(options: TableOptions): string {
         })
         .join('');
       const trPr =
-        (options.header && index === 0 ? '<w:tblHeader/>' : '') +
+        (options.header && index < (options.header === true ? 1 : options.header) ? '<w:tblHeader/>' : '') +
         '<w:cantSplit/>' +
         (options.rowHeight
           ? `<w:trHeight w:val="${options.rowHeight}" w:hRule="atLeast"/>`

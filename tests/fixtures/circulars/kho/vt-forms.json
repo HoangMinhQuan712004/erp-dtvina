@@ -1,0 +1,249 @@
+{
+  "_comment": "Chính tả: TT99 theo ẢNH trang gốc (hoá, Uỷ viên; lớp chữ viết hóa, Ủy viên), TT133 theo lớp chữ vì không có ảnh; forms[x].columns của một chế độ ghi đè tên cột chung. Lớp chữ của mẫu 01-VT, 02-VT và 05-VT: TT99 (Phụ lục I, Công báo 1563 + 1564 trang 67 đến 71) và TT133 (Phụ lục 3, Công báo 1105 + 1106 trang 47 đến 51). Chép từ storage/ui-workflow/kho/luat/chung-tu-so-tt99.md mục 4 và chung-tu-so-tt133.md mục 3. scripts/print/build-stock-templates.ts dựng mẫu từ file này; tests/server/stock-print.test.ts và storage/ui-workflow/kho/k2p/doi-chieu.mjs đối chiếu từng chữ với lớp chữ của Thông tư.",
+  "tt99": {
+    "issuedLine": "(Kèm theo Thông tư số 99/2025/TT-BTC ngày 27 tháng 10 năm 2025 của Bộ trưởng Bộ Tài chính)",
+    "note": "Ghi chú: Tùy theo đặc điểm hoạt động sản xuất kinh doanh và yêu cầu quản lý của đơn vị mình, doanh nghiệp được xây dựng, thiết kế biểu mẫu chứng từ kế toán.",
+    "forms": {
+      "01-VT": {
+        "formLine": "Mẫu số 01 - VT",
+        "title": "PHIẾU NHẬP KHO",
+        "layout": "numberRight",
+        "columns": { "name": "Tên, nhãn hiệu, quy cách, phẩm chất vật tư, dụng cụ sản phẩm, hàng hoá" },
+        "numberLabel": "Số:",
+        "debitLabel": "Nợ",
+        "creditLabel": "Có",
+        "info": [
+          { "dash": true, "segments": ["- Họ và tên người giao:"] },
+          { "segments": ["- Theo", "số", "ngày", "tháng", "năm", "của"] },
+          { "segments": ["Nhập tại kho:", "địa điểm"] }
+        ],
+        "signers": [
+          { "title": "Người lập phiếu", "hint": "(Ký, họ tên)" },
+          { "title": "Người giao hàng", "hint": "(Ký, họ tên)" },
+          { "title": "Thủ kho", "hint": "(Ký, họ tên)" },
+          {
+            "title": "Kế toán trưởng",
+            "extra": "(Hoặc bộ phận có nhu cầu nhập)",
+            "hint": "(Ký, họ tên)"
+          }
+        ]
+      },
+      "02-VT": {
+        "formLine": "Mẫu số 02 - VT",
+        "title": "PHIẾU XUẤT KHO",
+        "layout": "numberRight",
+        "columns": { "name": "Tên, nhãn hiệu, quy cách, phẩm chất vật tư, dụng cụ, sản phẩm, hàng hoá" },
+        "numberLabel": "Số:",
+        "debitLabel": "Nợ",
+        "creditLabel": "Có",
+        "info": [
+          { "segments": ["- Họ và tên người nhận hàng:", "Địa chỉ (bộ phận)"] },
+          { "segments": ["- Lý do xuất kho:"] },
+          { "segments": ["- Xuất tại kho (ngăn lô):", "Địa điểm"] }
+        ],
+        "signers": [
+          { "title": "Người lập phiếu", "hint": "(Ký, họ tên)" },
+          { "title": "Người nhận hàng", "hint": "(Ký, họ tên)" },
+          { "title": "Thủ kho", "hint": "(Ký, họ tên)" },
+          {
+            "title": "Kế toán trưởng",
+            "extra": "(Hoặc bộ phận có nhu cầu nhập)",
+            "hint": "(Ký, họ tên)"
+          },
+          { "title": "Giám đốc", "hint": "(Ký, họ tên)" }
+        ]
+      },
+      "05-VT": {
+        "formLine": "Mẫu số 05 - VT",
+        "title": "BIÊN BẢN TỔNG HỢP KIỂM KÊ VẬT TƯ, CÔNG CỤ, SẢN PHẨM, HÀNG HOÁ",
+        "numberLabel": "Số:",
+        "info": [
+          {
+            "segments": ["- Thời điểm kiểm kê", "giờ", "ngày", "tháng", "năm"]
+          },
+          { "plain": "- Ban kiểm kê/Hội đồng kiểm kê gồm :" }
+        ],
+        "members": [
+          { "role": "Trưởng ban/Chủ tịch Hội đồng" },
+          { "role": "Uỷ viên" },
+          { "role": "Uỷ viên" }
+        ],
+        "memberSegments": ["Ông/Bà:", "Chức vụ", "Đại diện:"],
+        "afterMembers": "- Đã kiểm kê kho có những mặt hàng dưới đây:",
+        "signers": [
+          {
+            "title": "Giám đốc",
+            "extra": "(Ý kiến giải quyết số chênh lệch)",
+            "hint": "(Ký, họ tên)"
+          },
+          { "title": "Kế toán trưởng", "hint": "(Ký, họ tên)" },
+          { "title": "Thủ kho", "hint": "(Ký, họ tên)" },
+          {
+            "title": "Trưởng ban/Chủ tịch Hội đồng kiểm kê",
+            "hint": "(Ký, họ tên)"
+          }
+        ]
+      }
+    }
+  },
+  "tt133": {
+    "issuedLine": "(Ban hành theo Thông tư số 133/2016/TT-BTC ngày 26/8/2016 của Bộ Tài chính)",
+    "note": null,
+    "forms": {
+      "01-VT": {
+        "formLine": "Mẫu số 01 - VT",
+        "title": "PHIẾU NHẬP KHO",
+        "layout": "numberLeft",
+        "numberLabel": "Số:",
+        "debitLabel": "Nợ",
+        "creditLabel": "Có",
+        "info": [
+          { "dash": true, "segments": ["- Họ và tên người giao:"] },
+          { "segments": ["- Theo", "số", "ngày", "tháng", "năm", "của"] },
+          { "segments": ["Nhập tại kho:", "địa điểm"] }
+        ],
+        "signers": [
+          { "title": "Người lập phiếu", "hint": "(Ký, họ tên)" },
+          { "title": "Người giao hàng", "hint": "(Ký, họ tên)" },
+          { "title": "Thủ kho", "hint": "(Ký, họ tên)" },
+          {
+            "title": "Kế toán trưởng",
+            "extra": "(Hoặc bộ phận có nhu cầu nhập)",
+            "hint": "(Ký, họ tên)"
+          }
+        ]
+      },
+      "02-VT": {
+        "formLine": "Mẫu số 02 - VT",
+        "title": "PHIẾU XUẤT KHO",
+        "layout": "numberLeft",
+        "numberLabel": "Số:",
+        "debitLabel": "Nợ",
+        "creditLabel": "Có",
+        "info": [
+          { "segments": ["- Họ và tên người nhận hàng:", "Địa chỉ (bộ phận)"] },
+          { "segments": ["- Lý do xuất kho:"] },
+          { "segments": ["- Xuất tại kho (ngăn lô):", "Địa điểm"] }
+        ],
+        "signers": [
+          { "title": "Người lập phiếu", "hint": "(Ký, họ tên)" },
+          { "title": "Người nhận hàng", "hint": "(Ký, họ tên)" },
+          { "title": "Thủ kho", "hint": "(Ký, họ tên)" },
+          {
+            "title": "Kế toán trưởng",
+            "extra": "(Hoặc bộ phận có nhu cầu nhập)",
+            "hint": "(Ký, họ tên)"
+          },
+          { "title": "Giám đốc", "hint": "(Ký, họ tên)" }
+        ]
+      },
+      "05-VT": {
+        "formLine": "Mẫu số 05 - VT",
+        "title": "BIÊN BẢN KIỂM KÊ VẬT TƯ, CÔNG CỤ, SẢN PHẨM, HÀNG HÓA",
+        "numberLabel": null,
+        "info": [
+          {
+            "segments": ["- Thời điểm kiểm kê", "giờ", "ngày", "tháng", "năm"]
+          },
+          { "plain": "- Ban kiểm kê gồm:" }
+        ],
+        "members": [
+          { "role": "Trưởng ban" },
+          { "role": "Ủy viên" },
+          { "role": "Ủy viên" }
+        ],
+        "memberSegments": ["Ông/Bà:", "Chức vụ", "Đại diện:"],
+        "afterMembers": "- Đã kiểm kê kho có những mặt hàng dưới đây:",
+        "signers": [
+          {
+            "title": "Giám đốc",
+            "extra": "(Ý kiến giải quyết số chênh lệch)",
+            "hint": "(Ký, họ tên)"
+          },
+          { "title": "Kế toán trưởng", "hint": "(Ký, họ tên)" },
+          { "title": "Thủ kho", "hint": "(Ký, họ tên)" },
+          { "title": "Trưởng ban kiểm kê", "hint": "(Ký, họ tên)" }
+        ]
+      }
+    }
+  },
+  "common": {
+    "cornerLeft": ["Đơn vị:", "Bộ phận:"],
+    "dateLabels": ["Ngày", "tháng", "năm"],
+    "signedDate": "Ngày... tháng... năm...",
+    "total": "Cộng",
+    "totalLines": [
+      "- Tổng số tiền (viết bằng chữ):",
+      "- Số chứng từ gốc kèm theo:"
+    ],
+    "01-VT": {
+      "columns": {
+        "stt": "STT",
+        "name": "Tên, nhãn hiệu, quy cách, phẩm chất vật tư, dụng cụ sản phẩm, hàng hóa",
+        "code": "Mã số",
+        "uom": "Đơn vị tính",
+        "quantity": "Số lượng",
+        "byDocument": "Theo chứng từ",
+        "actual": "Thực nhập",
+        "rate": "Đơn giá",
+        "amount": "Thành tiền"
+      },
+      "numbers": ["A", "B", "C", "D", "1", "2", "3", "4"],
+      "crossed": ["C", "D", "1", "2", "3"]
+    },
+    "02-VT": {
+      "columns": {
+        "stt": "STT",
+        "name": "Tên, nhãn hiệu, quy cách, phẩm chất vật tư, dụng cụ, sản phẩm, hàng hóa",
+        "code": "Mã số",
+        "uom": "Đơn vị tính",
+        "quantity": "Số lượng",
+        "byDocument": "Yêu cầu",
+        "actual": "Thực xuất",
+        "rate": "Đơn giá",
+        "amount": "Thành tiền"
+      },
+      "numbers": ["A", "B", "C", "D", "1", "2", "3", "4"],
+      "crossed": ["C", "D", "1", "2", "3"]
+    },
+    "05-VT": {
+      "columns": {
+        "stt": "STT",
+        "name": "Tên, nhãn hiệu, quy cách vật tư, dụng cụ,...",
+        "code": "Mã số",
+        "uom": "Đơn vị tính",
+        "rate": "Đơn giá",
+        "book": "Theo sổ kế toán",
+        "counted": "Theo kiểm kê",
+        "difference": "Chênh lệch",
+        "surplus": "Thừa",
+        "shortage": "Thiếu",
+        "quantity": "Số lượng",
+        "amount": "Thành tiền",
+        "quality": "Phẩm chất",
+        "good": "Còn tốt 100%",
+        "poor": "Kém phẩm chất",
+        "lost": "Mất phẩm chất"
+      },
+      "numbers": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12"
+      ],
+      "crossed": ["C", "D", "1", "2", "4", "6", "8", "10", "11", "12"]
+    }
+  }
+}

@@ -8,6 +8,7 @@ import { INVOICE_TYPES } from './invoice-print.js';
 import { dateParts, dateTimeText, numberText, wordsText } from './format.js';
 import type { PrintLanguage } from './language.js';
 import { sheetWord } from './sheet-words.js';
+import { STOCK_PRINT_TYPES, stockTags } from './stock-print.js';
 
 /**
  * The plain data a template is rendered with (`.agents/rules/print.md`, "Dữ liệu của mẫu"). Built from a record the
@@ -303,5 +304,9 @@ export function documentTags(type: DocumentType): TagInfo[] {
     },
     ...tagsOf(line.fields, (name) => `${line.key}[i].${name}`, line.key),
   ]);
-  return [...standard, ...invoice, ...header, ...lines];
+  // A stock voucher's print reads the figures of its forms under `vt` (stock-print.ts).
+  const stock: TagInfo[] = STOCK_PRINT_TYPES.has(type.key)
+    ? [...stockTags(type.key)]
+    : [];
+  return [...standard, ...invoice, ...stock, ...header, ...lines];
 }

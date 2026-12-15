@@ -32,6 +32,13 @@ export const REGIME_SEEDS: Readonly<Record<string, 'tt99' | 'tt133'>> = {
   'paymentEntry.payment': 'tt99',
   'paymentEntry.receipt.tt133': 'tt133',
   'paymentEntry.payment.tt133': 'tt133',
+  // The stock forms 01 - VT, 02 - VT and 05 - VT, each in the words of its circular (scripts/print/build-stock-templates.ts).
+  'stockEntry.receipt': 'tt99',
+  'stockEntry.issue': 'tt99',
+  'stockReconciliation.count': 'tt99',
+  'stockEntry.receipt.tt133': 'tt133',
+  'stockEntry.issue.tt133': 'tt133',
+  'stockReconciliation.count.tt133': 'tt133',
 };
 
 /** The templates written by hand (`scripts/print/build-templates.ts`), then the standard format of the other accounting documents. */
@@ -83,6 +90,89 @@ const HAND_MADE: readonly SeedTemplate[] = [
     format: 'docx',
     whenField: 'paymentType',
     whenValue: 'pay',
+  },
+  // The stock forms. 01 - VT is for a receipt; 02 - VT has no condition, so an issue and a transfer fall to it (the circular has no
+  // form for a transfer between two warehouses of one unit: it is written on 02 - VT, the warehouse it goes to in the reason).
+  {
+    seedKey: 'stockEntry.receipt',
+    targetKind: 'document',
+    targetKey: 'stockEntry',
+    name: 'Phiếu nhập kho (Mẫu số 01 - VT)',
+    description:
+      'Phiếu nhập kho theo Thông tư 99/2025/TT-BTC, dùng cho phiếu kho mục đích Nhập kho.',
+    file: 'phieu-nhap-kho-01-vt.docx',
+    format: 'docx',
+    whenField: 'purpose',
+    whenValue: 'materialReceipt',
+  },
+  {
+    seedKey: 'stockEntry.issue',
+    targetKind: 'document',
+    targetKey: 'stockEntry',
+    name: 'Phiếu xuất kho (Mẫu số 02 - VT)',
+    description:
+      'Phiếu xuất kho theo Thông tư 99/2025/TT-BTC, dùng cho phiếu kho mục đích Xuất kho và Chuyển kho.',
+    file: 'phieu-xuat-kho-02-vt.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'stockReconciliation.count',
+    targetKind: 'document',
+    targetKey: 'stockReconciliation',
+    name: 'Biên bản tổng hợp kiểm kê (Mẫu số 05 - VT)',
+    description:
+      'Biên bản tổng hợp kiểm kê vật tư, công cụ, sản phẩm, hàng hóa theo Thông tư 99/2025/TT-BTC.',
+    file: 'bien-ban-kiem-ke-05-vt.docx',
+    format: 'docx',
+    whenField: 'purpose',
+    whenValue: 'stockReconciliation',
+  },
+  {
+    seedKey: 'stockEntry.receipt.tt133',
+    targetKind: 'document',
+    targetKey: 'stockEntry',
+    name: 'Phiếu nhập kho (Mẫu số 01 - VT, Thông tư 133)',
+    description:
+      'Phiếu nhập kho theo Thông tư 133/2016/TT-BTC, dùng cho phiếu kho mục đích Nhập kho của doanh nghiệp theo chế độ kế toán 133.',
+    file: 'phieu-nhap-kho-01-vt-133.docx',
+    format: 'docx',
+    whenField: 'purpose',
+    whenValue: 'materialReceipt',
+  },
+  {
+    seedKey: 'stockEntry.issue.tt133',
+    targetKind: 'document',
+    targetKey: 'stockEntry',
+    name: 'Phiếu xuất kho (Mẫu số 02 - VT, Thông tư 133)',
+    description:
+      'Phiếu xuất kho theo Thông tư 133/2016/TT-BTC, dùng cho phiếu kho mục đích Xuất kho và Chuyển kho của doanh nghiệp theo chế độ kế toán 133.',
+    file: 'phieu-xuat-kho-02-vt-133.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'stockReconciliation.count.tt133',
+    targetKind: 'document',
+    targetKey: 'stockReconciliation',
+    name: 'Biên bản kiểm kê (Mẫu số 05 - VT, Thông tư 133)',
+    description:
+      'Biên bản kiểm kê vật tư, công cụ, sản phẩm, hàng hóa theo Thông tư 133/2016/TT-BTC.',
+    file: 'bien-ban-kiem-ke-05-vt-133.docx',
+    format: 'docx',
+    whenField: 'purpose',
+    whenValue: 'stockReconciliation',
+  },
+  // An opening stock is no count: it prints on the application's standard sheet, one file for both regimes.
+  {
+    seedKey: 'stockReconciliation.opening',
+    targetKind: 'document',
+    targetKey: 'stockReconciliation',
+    name: 'Phiếu nhập tồn đầu kỳ (mẫu in chuẩn)',
+    description:
+      'Phiếu nhập tồn đầu kỳ: đầu trang công ty, số và ngày, bảng mặt hàng theo kho với số lượng, đơn giá, thành tiền và dòng cộng.',
+    file: 'openingStock-chuan.docx',
+    format: 'docx',
+    whenField: 'purpose',
+    whenValue: 'openingStock',
   },
   {
     seedKey: 'tt133.b01a',

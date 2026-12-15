@@ -69,6 +69,7 @@ import {
 import { ofOtherFramework } from '../accounting/framework.js';
 import { REGIME_SEEDS, SEED_TEMPLATES, shippedTemplate } from './seeds.js';
 import { sheetWord } from './sheet-words.js';
+import { STOCK_PRINT_TYPES, stockPrint } from './stock-print.js';
 import { firstPagePng, inThumbnailLine } from './thumbnail.js';
 import { sampleData, tagPaths, COMMON_TAGS } from './tags.js';
 import { checkTemplate } from './template-check.js';
@@ -1547,6 +1548,18 @@ export class PrintService {
       id,
     );
     const refs = await documents.refsFor(typeKey, [record]);
+    // A stock voucher also brings the figures of the forms 01 - VT, 02 - VT and 05 - VT (stock-print.ts).
+    if (STOCK_PRINT_TYPES.has(typeKey))
+      return {
+        ...documentData({ type, record, refs, labels, language }),
+        ...(await stockPrint(
+          this.connection(),
+          typeKey,
+          record,
+          refs,
+          language,
+        )),
+      };
     if (!INVOICE_TYPES.has(typeKey))
       return documentData({ type, record, refs, labels, language });
     // An invoice also reads its letter head, print heading, terms and the grouping of equal items (invoice-print.ts).
