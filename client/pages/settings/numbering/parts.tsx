@@ -7,6 +7,8 @@ import { valueText, type NumberingCondition } from './model.js';
 /**
  * When a pattern applies, in words: "Khi loại thanh toán là Thu tiền và …", or "Mọi chứng từ" for the default pattern.
  * Fields read as their titles and values as the names `valueLabel` knows (a unit's or person's name, Yes or No).
+ * While the type's fields are still loading (`loading`), a grey bar stands where the words will be: the field's code
+ * (`paymenttype`) and the choice's code (`receive`) are never shown as if they were the words.
  */
 export function ConditionSummary({
   conditions,
@@ -14,12 +16,14 @@ export function ConditionSummary({
   kind,
   fields,
   valueLabel,
+  loading = false,
 }: {
   readonly conditions: readonly NumberingCondition[];
   readonly isDefault: boolean;
   readonly kind: 'document' | 'catalog';
   readonly fields?: readonly ConditionField[];
   readonly valueLabel?: ValueLabel;
+  readonly loading?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   if (isDefault || !conditions.length)
@@ -31,6 +35,15 @@ export function ConditionSummary({
             : 'numberingRedo.allDocuments',
         )}
       </span>
+    );
+  if (loading)
+    // The same grey bar as `Skeleton`, as a span: this text sits inside spans and table cells.
+    return (
+      <span
+        data-slot='condition-summary-loading'
+        aria-hidden='true'
+        className='inline-block h-3.5 w-48 max-w-full animate-pulse rounded-md bg-muted align-middle'
+      />
     );
   const titleOf = (name: string) =>
     fields?.find((field) => field.name === name)?.title ??

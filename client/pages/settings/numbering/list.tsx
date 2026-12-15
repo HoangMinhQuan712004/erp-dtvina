@@ -224,7 +224,7 @@ function PatternWhen({
   readonly ordered: readonly NumberingSeries[];
 }): ReactElement {
   const { t } = useTranslation();
-  const fields = useConditionFields(state.type, state.kind).fields;
+  const { fields, loading } = useConditionFields(state.type, state.kind);
   const valueLabel = useValueLabels(
     state.type,
     fields,
@@ -241,6 +241,7 @@ function PatternWhen({
           kind={state.kind}
           fields={fields}
           valueLabel={valueLabel}
+          loading={loading}
         />
       )}
     </span>
@@ -741,8 +742,19 @@ export function NumberingTable({
     />
   );
 
+  // The drawer's code is loaded once the pointer or the keyboard reaches a pattern row, so the click opens it at once
+  // (brief-2, Lỗi 2). The row's own handlers stay as they are.
+  const preloadOnReach = (target: EventTarget) => {
+    if (target instanceof Element && target.closest('tr[data-series]'))
+      void import('./series-drawer.js');
+  };
+
   return (
-    <div className='flex min-w-0 flex-col gap-3'>
+    <div
+      className='flex min-w-0 flex-col gap-3'
+      onPointerOver={(event) => preloadOnReach(event.target)}
+      onFocus={(event) => preloadOnReach(event.target)}
+    >
       <DataTable<NumberingRow>
         tableId='settings.numbering'
         columns={columns}

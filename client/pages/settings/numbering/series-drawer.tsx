@@ -21,7 +21,6 @@ import {
 } from 'react-router';
 
 import { FeedbackForm } from '#components/feedback-form';
-import { Loading } from '#components/loading';
 import {
   ConditionSentences,
   type SentenceCondition,
@@ -35,6 +34,7 @@ import { RouteDrawer } from '#components/route-drawer';
 import { SegmentedButtons } from '#components/segmented-buttons';
 import { TouchSwitch } from '#components/touch-switch';
 import { Alert, AlertDescription } from '#components/ui/alert';
+import { Skeleton } from '#components/ui/skeleton';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
@@ -173,6 +173,38 @@ type Preview =
       readonly key: string;
       readonly field?: string;
     };
+
+/**
+ * The drawer's shape while its type is still read (brief-2, Lỗi 2): the fields on the left and the "Số tiếp theo sẽ cấp"
+ * block on the right, in the same grid as the loaded form, so nothing jumps and the panel is never empty.
+ */
+function SeriesSkeleton(): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <div
+      data-slot='series-skeleton'
+      aria-busy='true'
+      className='grid gap-4 md:grid-cols-[minmax(0,1fr)_15.5rem] md:gap-0'
+    >
+      <div className='flex min-w-0 flex-col gap-4 md:pr-5'>
+        {[0, 1, 2].map((index) => (
+          <div key={index} className='flex flex-col gap-1.5'>
+            <Skeleton className='h-4 w-28' />
+            <Skeleton className='h-9 w-full' />
+          </div>
+        ))}
+      </div>
+      <aside className='order-first flex min-w-0 flex-col gap-3 md:order-none md:border-l md:pl-5'>
+        <div className='bg-muted/60 flex flex-col gap-2 rounded-lg border p-3'>
+          <span className='text-center text-xs text-muted-foreground'>
+            {t('numberingRedo.nextLabel')}
+          </span>
+          <Skeleton className='mx-auto h-7 w-40' />
+        </div>
+      </aside>
+    </div>
+  );
+}
 
 /**
  * Opened without a type (a link to `new` alone, an old bookmark) or on a type that could not be read, the drawer has
@@ -505,6 +537,7 @@ function SeriesForm(): ReactElement {
         kind={state?.kind ?? 'document'}
         fields={outlet?.fields}
         valueLabel={valueLabel}
+        loading={outlet?.fieldsLoading ?? false}
       />
     </span>
   ) : undefined;
@@ -568,7 +601,7 @@ function SeriesForm(): ReactElement {
       }
     >
       {!state ? (
-        <Loading />
+        <SeriesSkeleton />
       ) : missing ? (
         <Alert variant='destructive'>
           <AlertDescription className='text-pretty'>
@@ -755,6 +788,7 @@ function SeriesForm(): ReactElement {
                 type={state.type}
                 conditions={work.conditions}
                 fields={outlet?.fields}
+                loading={outlet?.fieldsLoading ?? false}
                 message={conditionsMessage}
                 onChange={(conditions) => {
                   setWork({ ...work, conditions });
@@ -1099,6 +1133,7 @@ function ConditionsEditor({
   type,
   conditions,
   fields,
+  loading,
   message,
   onChange,
 }: {
@@ -1106,6 +1141,8 @@ function ConditionsEditor({
   readonly type: string;
   readonly conditions: readonly ConditionDraft[];
   readonly fields: readonly ConditionField[] | undefined;
+  /** The type's fields are still being read: the sentences wait for their names rather than show codes. */
+  readonly loading: boolean;
   readonly message: ReactNode;
   readonly onChange: (conditions: readonly ConditionDraft[]) => void;
 }): ReactElement {
@@ -1163,6 +1200,19 @@ function ConditionsEditor({
       })),
     [conditions],
   );
+  if (loading)
+    return (
+      <fieldset className='flex flex-col gap-2'>
+        <legend className='mb-1 text-sm font-medium'>
+          {t('numbering.admin.columns.appliesWhen')}
+        </legend>
+        <Skeleton
+          data-slot='conditions-loading'
+          aria-hidden='true'
+          className='h-9 w-full'
+        />
+      </fieldset>
+    );
   return (
     <fieldset
       className='flex flex-col gap-2'

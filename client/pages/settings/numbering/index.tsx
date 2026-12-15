@@ -27,6 +27,8 @@ export interface NumberingOutlet {
   readonly date: string;
   readonly unitId: string | null;
   readonly fields: readonly ConditionField[] | undefined;
+  /** The type's fields are still being read: a condition shows a placeholder, never its field and choice codes. */
+  readonly fieldsLoading: boolean;
   readonly reload: () => void;
   /** Why the type could not be read; a drawer opened on it goes back to the page, which explains it. */
   readonly error: unknown;
@@ -59,7 +61,10 @@ export default function NumberingPage(): ReactElement {
   const listed = overview.data?.data ?? [];
   const summary = listed.find((item) => item.type === type);
   const title = summary ? titleOf(summary) : (type ?? '');
-  const fields = useConditionFields(type, summary?.kind).fields;
+  const { fields, loading: fieldsLoading } = useConditionFields(
+    type,
+    summary?.kind,
+  );
 
   usePageBreadcrumb(null);
 
@@ -73,6 +78,7 @@ export default function NumberingPage(): ReactElement {
     date,
     unitId,
     fields,
+    fieldsLoading,
     reload,
     error: state.error,
   };

@@ -514,7 +514,7 @@ function RouteOverlayFrame({
                     : [
                         // The frame of `DialogContent` (position, surface, ring, motion), laid out as a column so the header and
                         // footer stay fixed while only the body scrolls within the viewport cap.
-                        'fixed top-1/2 left-1/2 z-50 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95',
+                        'fixed top-1/2 left-1/2 z-50 w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl bg-popover text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:zoom-in-95',
                         // Route dialogs hold the 5-8 field forms of guideline I1, hence wider than the plain dialog's default.
                         'flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl',
                       ],
@@ -531,6 +531,10 @@ function RouteOverlayFrame({
                   // owner asked. Reduced motion skips the slide.
                   // Only the entrance animation is timed: no transition on the panel, so its width follows a dragged edge
                   // frame by frame (`transition: all 200ms` left the edge up to 93px behind the pointer, 2026-11-22).
+                  // Application change (numbering, brief-2): a dialog still fades in, but a drawer never does. Its panel
+                  // was see-through (opacity 0.44 at the first frame, measured 2026-12-15), so the page showed through the
+                  // drawer while it slid in; a drawer's background is solid from its first frame.
+                  drawer ? 'data-open:fade-in-100' : 'data-open:fade-in-0',
                   drawer &&
                     'transition-none duration-200 ease-out motion-reduce:data-open:animate-none',
                   // The resize handle sits half outside the left edge; a drawer has no rounded corners to clip.

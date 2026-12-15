@@ -221,8 +221,9 @@ describe('document numbering', () => {
       'hy',
       'invoice:default',
     ]);
-    // Conditions read as words; the default pattern applies to every other case.
-    expect(rows[1]).toHaveTextContent('kind is one of Y, Z');
+    // Conditions read as words once the type's description has answered (refused here: the field's own name is the
+    // words); the default pattern applies to every other case.
+    await waitFor(() => expect(rows[1]).toHaveTextContent('kind is one of Y, Z'));
     expect(rows[2]).toHaveTextContent('Every other case');
     // The next number is the big text of each row.
     expect(rows[1]).toHaveTextContent('HY-2026-0042');
@@ -256,6 +257,69 @@ describe('document numbering', () => {
         }),
       ),
     );
+  });
+
+  it('shows no field or choice codes while the type is still being read', async () => {
+    let described!: () => void;
+    const released = new Promise<void>((resolve) => {
+      described = resolve;
+    });
+    // Two patterns: a type with several patterns lists each as its own row, and only those rows say when they apply.
+    const payment = {
+      ...invoice(),
+      series: [
+        series('pt', {
+          pattern: 'PT-{YYYY}-{#####}',
+          conditions: [{ field: 'paymenttype', op: 'eq', value: 'receive' }],
+        }),
+        series('invoice:default', {
+          pattern: 'IV-{#####}',
+          conditions: [],
+          isDefault: true,
+          reset: 'never',
+        }),
+      ],
+    };
+    await renderNumbering('/settings/numbering', (call) => {
+      if (call.path === 'numbering/overview') return { data: [payment] };
+      // The type's description (its field names and choice names) arrives only once `released` resolves.
+      if (call.path === 'documents/invoice')
+        return released.then(() => ({
+          data: {
+            fields: [
+              {
+                name: 'paymenttype',
+                title: 'Loại thanh toán',
+                common: false,
+                type: 'string',
+                // The server sends translation keys for choice names; `receive` reads as the key's text.
+                options: [
+                  { value: 'receive', title: 'numbering.admin.values.true' },
+                  { value: 'pay', title: 'numbering.admin.values.false' },
+                ],
+              },
+            ],
+          },
+        }));
+      return undefined;
+    });
+    await waitFor(() =>
+      expect(document.querySelector('[data-series="pt"]')).not.toBeNull(),
+    );
+    const row = document.querySelector<HTMLElement>('[data-series="pt"]')!;
+    // Waiting: a grey bar stands where the condition's words will be; the codes never show.
+    expect(
+      row.querySelector('[data-slot="condition-summary-loading"]'),
+    ).not.toBeNull();
+    expect(row).not.toHaveTextContent('paymenttype');
+    expect(row).not.toHaveTextContent('receive');
+    // Once the names arrive, the condition reads as words.
+    described();
+    await waitFor(() => expect(row).toHaveTextContent('Yes'));
+    expect(row).not.toHaveTextContent('paymenttype');
+    expect(
+      row.querySelector('[data-slot="condition-summary-loading"]'),
+    ).toBeNull();
   });
 
   it('warns when a pattern is nearly out of numbers', async () => {
