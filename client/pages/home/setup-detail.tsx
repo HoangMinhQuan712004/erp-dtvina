@@ -37,6 +37,7 @@ const OWN_ROUTES = [
   { type: 'userCreate', title: '', list: 'settingsUserCreate' },
   { type: 'users', title: '', list: 'settingsUsers' },
   { type: 'company', title: '', list: 'accountingCompany' },
+  { type: 'chart', title: '', list: 'accountingChartLoader' },
 ];
 
 type Way =
@@ -185,7 +186,14 @@ export function SetupDetail({
           )}
         </div>
       ) : (
-        <Company status={status} to={links.listPath('company')} />
+        <Company
+          status={status}
+          links={{
+            company: links.listPath('company'),
+            chart: links.listPath('chart'),
+            year: links.listPath('fiscalYear'),
+          }}
+        />
       )}
       <div className='mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-3'>
         <Button
@@ -371,62 +379,103 @@ function OpenWay({
   );
 }
 
+/** Each line of the Company step opens the page where that line is edited (owner 2026-12-15: one shared button went to a page without the regime or the year). */
 function Company({
   status,
-  to,
+  links,
 }: {
   readonly status: SetupStatus;
-  readonly to: string | undefined;
+  readonly links: {
+    readonly company: string | undefined;
+    readonly chart: string | undefined;
+    readonly year: string | undefined;
+  };
 }): ReactElement {
   const { t, i18n } = useTranslation();
   const origin = useOriginState(t('navigation.home'));
+  // The regime cannot change once an entry names the accounts (same fact the chart page shows); only asked when the chart page can open.
+  const chartStatus = useListData<{ data: { hasEntries: boolean } }>(
+    'accounting/charts/status',
+    { active: Boolean(links.chart), remember: true },
+  ).data?.data;
+  const chartLocked = chartStatus?.hasEntries === true;
   const start = status.fiscalYear?.start;
-  const rows = [
-    ['name', status.company.name],
-    ['taxId', status.company.taxId],
-    [
-      'chart',
-      status.chart.key === 'vn_tt99_2025'
-        ? t('homeSetup.company.tt99')
-        : status.chart.key === 'vn_tt133_2016'
-          ? t('homeSetup.company.tt133')
-          : t('homeSetup.company.fromFile'),
-    ],
-    [
-      'year',
-      start &&
+  const rows: readonly {
+    key: 'name' | 'taxId' | 'chart' | 'year';
+    value: string | undefined | null;
+    to: string | undefined;
+    note?: string;
+    fill?: string;
+  }[] = [
+    {
+      key: 'name',
+      value: status.company.name,
+      to: links.company && `${links.company}#name`,
+    },
+    {
+      key: 'taxId',
+      value: status.company.taxId,
+      to: links.company && `${links.company}#taxId`,
+      fill: t('homeSetup.company.fillTaxId'),
+    },
+    {
+      key: 'chart',
+      value:
+        status.chart.key === 'vn_tt99_2025'
+          ? t('homeSetup.company.tt99')
+          : status.chart.key === 'vn_tt133_2016'
+            ? t('homeSetup.company.tt133')
+            : t('homeSetup.company.fromFile'),
+      to: chartLocked ? undefined : links.chart,
+      ...(chartLocked ? { note: t('homeSetup.company.chartLocked') } : {}),
+    },
+    {
+      key: 'year',
+      value:
+        start &&
         new Intl.DateTimeFormat(i18n.language, {
           day: '2-digit',
           month: '2-digit',
           year: 'numeric',
           timeZone: 'UTC',
         }).format(new Date(`${start}T00:00:00Z`)),
-    ],
-  ] as const;
+      to: links.year,
+    },
+  ];
   return (
-    <div className='my-4 flex flex-col items-start gap-3'>
-      <dl className='grid gap-x-8 gap-y-2 text-sm sm:grid-cols-[max-content_1fr]'>
-        {rows.map(([key, value]) => (
-          <div key={key} className='sm:col-span-2 sm:grid sm:grid-cols-subgrid'>
-            <dt className='text-muted-foreground'>
-              {t(`homeSetup.company.${key}`)}
-            </dt>
-            <dd className='font-medium break-words'>
-              {value || t('homeSetup.company.none')}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {to ? (
-        <Button
-          variant='outline'
-          className={TOUCH}
-          nativeButton={false}
-          render={<Link to={to} state={origin} />}
-        >
-          {t('homeSetup.company.edit')}
-        </Button>
-      ) : null}
-    </div>
+    <dl className='my-4 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-[max-content_1fr]'>
+      {rows.map(({ key, value, to, note, fill }) => (
+        <div key={key} className='sm:col-span-2 sm:grid sm:grid-cols-subgrid'>
+          <dt className='text-muted-foreground'>
+            {t(`homeSetup.company.${key}`)}
+          </dt>
+          <dd className='flex min-w-0 flex-col'>
+            <span className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+              <span
+                className={cn(
+                  'font-medium break-words',
+                  !value && fill && 'text-(--status-warning)',
+                )}
+              >
+                {value || t('homeSetup.company.none')}
+              </span>
+              {to ? (
+                <Link
+                  to={to}
+                  state={origin}
+                  data-slot={`company-${key}-link`}
+                  className='inline-flex items-center font-medium text-primary outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:min-h-11'
+                >
+                  {!value && fill ? fill : t('homeSetup.company.editRow')}
+                </Link>
+              ) : null}
+            </span>
+            {note ? (
+              <span className='text-xs text-muted-foreground'>{note}</span>
+            ) : null}
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }

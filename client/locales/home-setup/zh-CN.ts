@@ -112,7 +112,9 @@ const homeSetup = {
     tt99: '第 99/2025/TT-BTC 号通知',
     tt133: '第 133/2016/TT-BTC 号通知',
     fromFile: '从文件导入的会计科目表',
-    edit: '在会计设置中修改',
+    editRow: '修改',
+    fillTaxId: '填写税号',
+    chartLocked: '已有记账凭证后不能更改',
   },
   excel: {
     title: '从 Excel 导入',

@@ -118,7 +118,9 @@ const homeSetup = {
     tt99: 'Thông tư 99/2025/TT-BTC',
     tt133: 'Thông tư 133/2016/TT-BTC',
     fromFile: 'Sơ đồ tài khoản nạp từ tệp',
-    edit: 'Sửa trong Thiết lập kế toán',
+    editRow: 'Sửa',
+    fillTaxId: 'Điền mã số thuế',
+    chartLocked: 'Không đổi được khi đã có chứng từ ghi sổ',
   },
   excel: {
     title: 'Nhập từ Excel',

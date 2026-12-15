@@ -43,6 +43,8 @@ const ROUTES = vi.hoisted(() => {
     route('accountingBankAccounts', '/accounting/bank-accounts'),
     route('salesCustomers', '/sales/customers'),
     route('accountingCompany', '/settings/accounting/company'),
+    route('accountingChartLoader', '/settings/accounting/chart'),
+    route('accountingFiscalYears', '/accounting/fiscal-years'),
     route('purchasingSuppliers', '/purchasing/suppliers'),
     route('stockWarehouses', '/stock/warehouses'),
     route('stockItems', '/stock/items'),
@@ -141,11 +143,13 @@ function renderHome(
   permissions: AuthorizationSnapshot = admin,
   post: (body: unknown) => unknown = () => ({ data: twoDone }),
 ) {
-  const server = { status };
+  const server = { status, hasEntries: false };
   const calls: { method: string; path: string; body?: unknown }[] = [];
   const api = ({ method, path, json: body }: ApiCall) => {
     calls.push({ method, path, body });
     if (path === 'authorization/permissions') return { data: permissions };
+    if (path === 'accounting/charts/status')
+      return { data: { hasEntries: server.hasEntries } };
     if (path === 'erp/setup')
       return method === 'POST' ? post(body) : { data: server.status };
     if (path === 'erp/setup/guideState') {
@@ -345,9 +349,21 @@ describe('the first setup on the home page', () => {
     ).not.toBeInTheDocument();
     await user.click(line('company'));
     expect(screen.getByText('Acme')).toBeVisible();
+    // Every line opens the page where it is edited; the tax code is empty, so its link asks to fill it and aims at that row.
     expect(
-      screen.getByRole('button', { name: copy.company.edit }),
-    ).toHaveAttribute('href', '/settings/accounting/company');
+      screen.getByRole('link', { name: copy.company.fillTaxId }),
+    ).toHaveAttribute('href', '/settings/accounting/company#taxId');
+    const links = screen
+      .getAllByRole('link', { name: copy.company.editRow })
+      .map((link) => link.getAttribute('href'));
+    expect(links).toEqual([
+      '/settings/accounting/company#name',
+      '/settings/accounting/chart',
+      '/accounting/fiscal-years',
+    ]);
+    expect(
+      screen.queryByText(copy.company.chartLocked),
+    ).not.toBeInTheDocument();
     await user.click(line('opening'));
     expect(
       screen.getByRole('button', { name: copy.ways.openingJournal.action }),
@@ -358,6 +374,31 @@ describe('the first setup on the home page', () => {
     expect(calls.filter((call) => call.path === 'erp/setup')).toHaveLength(
       reads,
     );
+  });
+
+  it('gives the accounting regime no link once entries name the accounts, and says why', async () => {
+    const user = userEvent.setup();
+    const { server, rendered } = renderHome({
+      ...twoDone,
+      company: { name: 'Acme', taxId: '0312345678' },
+    });
+    server.hasEntries = true;
+    await rendered;
+    await screen.findByRole('region', { name: copy.guide.title });
+    await user.click(line('company'));
+    expect(await screen.findByText(copy.company.chartLocked)).toBeVisible();
+    expect(
+      screen.queryByRole('link', { name: copy.company.fillTaxId }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen
+        .getAllByRole('link', { name: copy.company.editRow })
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([
+      '/settings/accounting/company#name',
+      '/settings/accounting/company#taxId',
+      '/accounting/fiscal-years',
+    ]);
   });
 
   it('lists the bank accounts of the company in a table on the bank step and offers to add one', async () => {

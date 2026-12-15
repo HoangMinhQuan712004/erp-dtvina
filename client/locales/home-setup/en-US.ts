@@ -118,7 +118,9 @@ const homeSetup = {
     tt99: 'Circular 99/2025/TT-BTC',
     tt133: 'Circular 133/2016/TT-BTC',
     fromFile: 'Chart of accounts loaded from a file',
-    edit: 'Edit in Accounting settings',
+    editRow: 'Edit',
+    fillTaxId: 'Enter the tax code',
+    chartLocked: 'Cannot be changed once there are posted documents',
   },
   excel: {
     title: 'Import from Excel',
