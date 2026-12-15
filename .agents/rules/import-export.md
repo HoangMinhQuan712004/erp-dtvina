@@ -156,6 +156,17 @@ Mọi báo cáo có nút xuất chung (`REPORT_KEYS` ở `server/accounting/repo
   - Cỡ chữ: dòng đậm của biểu Thông tư (TÀI SẢN, I., II., tổng cộng) cỡ 12, dòng chi tiết 11. Biểu Thông tư dùng cột hẹp (Chỉ tiêu 44, Mã số 7, Thuyết minh 10, mỗi cột số 15 ≈ 90 đơn vị) để A4 dọc không phải co chữ (PDF in ở khoảng 93% thay vì 75%).
   - Sổ cái: cột có độ rộng đặt tay (tổng ≈ 160 đơn vị trong 10 cột chính). PDF bỏ các cột `printHidden` (loại đối tượng, trung tâm chi phí, hạn, chứng từ đối ứng, số hoá đơn) khi người xuất không chọn "Pick columns"; Excel vẫn đủ 15 cột. ERPNext không có cột chọn sẵn (`report_print.js` chỉ cho người dùng tự chọn).
   - Chức danh ký: biểu Thông tư giữ chữ mẫu ("Người đại diện theo pháp luật"); các mẫu sổ của TT133 cũng ghi như vậy, nhưng báo cáo thường của app dùng "Giám đốc".
-- **Hàng cao**: chỗ có văn bản dài thì `writeSheet` đặt chiều cao theo số dòng (trình chuyển đổi không luôn tự co giãn).
+- **Hàng cao (2026-12-15, đo chữ thật)**: chiều cao dòng tính bằng hàm đo `server/accounting/reports/output/text-width.ts` (`linesIn`, `rowHeightFor`), **không đếm
+  ký tự**. Hàm đo bề rộng chữ thật bằng bảng độ rộng glyph của Times New Roman (số đo của Liberation Serif, font LibreOffice dùng khi máy không có Times; bản thường,
+  đậm, nghiêng, đậm nghiêng; chữ có dấu đo theo chữ gốc qua NFD), tách dòng theo dấu cách và sau dấu gạch nối như LibreOffice, rồi `rowHeightFor` ra point. Dùng cho
+  MỌI chỗ đặt chiều cao: dòng dữ liệu (`writers.ts`, theo cỡ 11 hoặc 12 của dòng đề mục, chữ đậm, thụt lề), và `frame.ts` (`linesOf`: đầu trang, tiêu đề cỡ 16, dòng
+  dưới tên, dòng lọc, nhãn cột, "Lập, ngày", chức danh ký, ghi chú). Dòng chỉ một dòng **không** đặt chiều cao (hoặc dùng hằng một dòng của loại dòng đó), nên mọi dòng
+  một dòng cao đúng bằng nhau; chỉ dòng nhiều dòng mới có chiều cao tính ra. Cấm thêm hệ số "cho chắc" kiểu `chars * 1.1`.
+  - Hiệu chỉnh lại khi đổi font hoặc cỡ chữ: dựng một xlsx thử (nhiều độ rộng cột 8 đến 55, chữ thường, đậm, nghiêng, cỡ 12, thụt lề 1 và 2, mỗi ô một chuỗi, mỗi dòng cao
+    120pt để không đè nhau, ô căn trên, ô bọc chữ), đổi ra PDF bằng `soffice --headless --convert-to pdf` (cách gọi ở `server/print/renderer.ts`), đếm số dòng thật của
+    mỗi chuỗi bằng `pdftotext -bbox` (nhóm chữ theo toạ độ y trong hàng của ô mã số). Đo lại bảng glyph từ file font (advance trong bảng `hmtx`), rồi dò `COLUMN_POINT`,
+    `CELL_PAD`, `INDENT_POINT` cho số chuỗi đoán đúng nhiều nhất. Ghi kết quả vào `tests/server/fixtures/report-text-lines.json` (cột, cỡ, kiểu, thụt lề, số dòng thật,
+    chuỗi). Lần đo 2026-12-15: 1.554 chuỗi, 1.524 đúng (98 %), phần còn lại lệch một dòng ở chỗ chữ vừa khít bề rộng (LibreOffice co khoảng cách chữ khác chút).
+  - Test: `tests/server/accounting-report-text-width.test.ts` (đo so với số dòng LibreOffice ra, ít nhất 97 % đúng và không lệch quá một dòng ở cột từ 10 trở lên).
 - Test: `tests/server/accounting-report-frame.test.ts` (khung, số, khung kẻ, ký, dòng chảy 6.000 dòng), `tests/server/accounting-reports.test.ts` (đọc bảng bằng
   `textOf` chỉ lấy các hàng có viền; khung đọc bằng `frameText`).

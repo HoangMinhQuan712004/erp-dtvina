@@ -16,6 +16,7 @@ import {
   type OutRow,
   type OutSource,
 } from './model.js';
+import { linesIn, rowHeightFor } from './text-width.js';
 
 /**
  * The files of the common report output, written the way ERPNext's `export_query` / `build_xlsx_data` write them
@@ -201,22 +202,26 @@ export async function writeSheet(
       return value;
     });
     const row = sheet.addRow(cells);
-    // A converter does not always fit a wrapped line's height by itself: a long text gets the height of its lines.
+    const bold = line.kind === 'group' || line.kind === 'total';
+    // A converter does not fit a wrapped line's height by itself: a row holding a longer text gets the height of its lines, measured with
+    // the real width of the text (text-width.ts); a one-line row gets no height, so every one of them is the same.
+    const dataSize = bold && !!source.form ? 12 : 11;
     let lines = 1;
     columns.forEach((column, index) => {
       const value = cells[index];
       if (column.type === 'text' && typeof value === 'string')
         lines = Math.max(
           lines,
-          Math.ceil(
-            (value.length * 0.95 +
-              (index === indentAt ? (line.indent ?? 0) * 3 : 0)) /
-              (frame.widths[index] ?? 16),
+          linesIn(
+            value,
+            frame.widths[index] ?? 16,
+            dataSize,
+            bold ? 'b' : 'r',
+            index === indentAt ? (line.indent ?? 0) : 0,
           ),
         );
     });
-    if (lines > 1) row.height = lines * 15.5;
-    const bold = line.kind === 'group' || line.kind === 'total';
+    if (lines > 1) row.height = rowHeightFor(lines, dataSize);
     columns.forEach((column, index) => {
       const cell = row.getCell(index + 1);
       const value = cells[index];

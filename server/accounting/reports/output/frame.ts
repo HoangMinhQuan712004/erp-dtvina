@@ -1,6 +1,7 @@
 import type ExcelJS from 'exceljs';
 
 import type { OutColumn, OutFilter, OutSource } from './model.js';
+import { linesIn, rowHeightFor } from './text-width.js';
 
 /**
  * The frame every Excel and PDF report has, the way the paper form of a Thông tư is laid out (see
@@ -64,24 +65,22 @@ const font = (extra: Partial<ExcelJS.Font> = {}): Partial<ExcelJS.Font> => ({
   ...extra,
 });
 
-/** How many lines a text takes in `chars` characters of width; Times is a little narrower than the width unit, a bold text wider. */
-const linesOf = (text: string, chars: number, bold = false): number =>
-  Math.max(
-    1,
-    text
-      .split('\n')
-      .reduce(
-        (sum, line) =>
-          sum +
-          Math.max(
-            1,
-            Math.ceil(
-              (line.length * (bold ? 1.12 : 1)) / Math.max(chars * 1.1, 1),
-            ),
-          ),
-        0,
-      ),
-  );
+/**
+ * How many lines a text takes in `chars` of column width: the real width of the text in Times New Roman (text-width.ts), never a count
+ * of characters. `size` is the font size of the cell.
+ */
+const linesOf = (
+  text: string,
+  chars: number,
+  bold = false,
+  size = SIZE,
+  italic = false,
+): number =>
+  linesIn(text, chars, size, bold ? (italic ? 'bi' : 'b') : italic ? 'i' : 'r');
+
+/** The height of a row of `lines` lines: `one` for a single line (every one-line row of a kind is the same height), else measured. */
+const tall = (lines: number, size: number, one: number): number =>
+  lines <= 1 ? one : rowHeightFor(lines, size);
 
 const LINE = 15.5;
 
@@ -162,7 +161,9 @@ export function buildFrame(
   const rightChars = rightSpan ? sum(widths, rightFrom, n) : 0;
   if (left.length || form) {
     const rows = Math.max(left.length, form ? 3 : 0);
-    const issuedLines = form ? linesOf(form.issued, rightChars) : 0;
+    const issuedLines = form
+      ? linesOf(form.issued, rightChars, false, SIZE - 1, true)
+      : 0;
     for (let at = 0; at < rows; at += 1) {
       const spans: Span[] = [];
       const text = left[at];
@@ -175,7 +176,7 @@ export function buildFrame(
           font: font({ bold: at === 0 }),
           align: { vertical: 'middle', wrapText: true, horizontal: 'left' },
         });
-        height = linesOf(text, leftChars, at === 0) * LINE;
+        height = tall(linesOf(text, leftChars, at === 0), SIZE, LINE);
       }
       if (form && at === 0)
         spans.push({
@@ -202,7 +203,7 @@ export function buildFrame(
       const held = top
         .slice(1, rows)
         .reduce((total, row) => total + (row.height ?? LINE), 0);
-      const need = issuedLines * (LINE - 1.5) + 2;
+      const need = issuedLines * (SIZE - 1) * 1.11 + 4;
       const lastRow = top[rows - 1];
       if (held < need)
         top[rows - 1] = {
@@ -225,7 +226,10 @@ export function buildFrame(
         align: { horizontal: 'center', vertical: 'middle', wrapText: true },
       },
     ],
-    height: Math.max(26, linesOf(title, sum(widths, 1, n) / 1.5, true) * 22),
+    height: Math.max(
+      26,
+      tall(linesOf(title, sum(widths, 1, n), true, 16), 16, 26),
+    ),
   });
   const under = form ? [...form.lines] : source.period ? [source.period] : [];
   for (const line of under)
@@ -239,7 +243,11 @@ export function buildFrame(
           align: { horizontal: 'center', vertical: 'middle', wrapText: true },
         },
       ],
-      height: linesOf(line, sum(widths, 1, n)) * LINE,
+      height: tall(
+        linesOf(line, sum(widths, 1, n), !form, SIZE, true),
+        SIZE,
+        LINE,
+      ),
     });
   const filter = filterLine(filters);
   if (filter)
@@ -253,7 +261,11 @@ export function buildFrame(
           align: { horizontal: 'center', vertical: 'middle', wrapText: true },
         },
       ],
-      height: linesOf(filter, sum(widths, 1, n) * 1.2) * 13.5,
+      height: tall(
+        linesOf(filter, sum(widths, 1, n), false, SIZE - 2, true),
+        SIZE - 2,
+        13.5,
+      ),
     });
   if (hasUnit(source, columns)) {
     const unit = `${source.words?.unit ?? 'Đơn vị tính'}: ${company?.currency || 'VND'}`;
@@ -294,7 +306,8 @@ export function buildFrame(
     Math.max(
       24,
       ...labels.map(
-        (label, at) => linesOf(label, widths[at] ?? 12, true) * LINE + 6,
+        (label, at) =>
+          tall(linesOf(label, widths[at] ?? 12, true), SIZE, LINE) + 6,
       ),
     );
   if (grouped) {
@@ -350,18 +363,35 @@ export function buildFrame(
   const groups = thirds(widths);
   if (groups) {
     const last = groups[2];
+    // "Lập, ngày ... tháng ... năm ..." stays on one line: when the director's third is too narrow for it, the line takes
+    // columns to its left and keeps to the right edge instead of breaking "năm ..." onto a line of its own (owner).
+    let signFrom = last[0];
+    while (
+      signFrom > groups[1][0] &&
+      linesOf(signOff, sum(widths, signFrom, last[1]), false, SIZE, true) > 1
+    )
+      signFrom -= 1;
+    const widened = signFrom < last[0];
     if (signOff)
       bottom.push({
         spans: [
           {
-            from: last[0],
+            from: signFrom,
             to: last[1],
             text: signOff,
             font: font({ italic: true }),
-            align: { horizontal: 'center', vertical: 'middle', wrapText: true },
+            align: {
+              horizontal: widened ? 'right' : 'center',
+              vertical: 'middle',
+              wrapText: true,
+            },
           },
         ],
-        height: LINE + 2,
+        height: tall(
+          linesOf(signOff, sum(widths, signFrom, last[1]), false, SIZE, true),
+          SIZE,
+          LINE + 2,
+        ),
       });
     bottom.push({
       spans: signers.map(([name], at) => ({
@@ -371,12 +401,15 @@ export function buildFrame(
         font: font({ bold: true }),
         align: { horizontal: 'center', vertical: 'middle', wrapText: true },
       })),
-      height:
+      height: tall(
         Math.max(
           ...signers.map(([name], at) =>
             linesOf(name, sum(widths, groups[at][0], groups[at][1]), true),
           ),
-        ) * LINE,
+        ),
+        SIZE,
+        LINE,
+      ),
     });
     bottom.push({
       spans: signers.map(([, hint], at) => ({
@@ -384,9 +417,23 @@ export function buildFrame(
         to: groups[at][1],
         text: hint,
         font: font({ italic: true }),
-        align: { horizontal: 'center', vertical: 'middle' },
+        align: { horizontal: 'center', vertical: 'middle', wrapText: true },
       })),
-      height: LINE,
+      height: tall(
+        Math.max(
+          ...signers.map(([, hint], at) =>
+            linesOf(
+              hint,
+              sum(widths, groups[at][0], groups[at][1]),
+              false,
+              SIZE,
+              true,
+            ),
+          ),
+        ),
+        SIZE,
+        LINE,
+      ),
     });
     bottom.push({ spans: [], height: 64 });
   } else {
@@ -432,7 +479,17 @@ export function buildFrame(
           align: { horizontal: 'left', vertical: 'top', wrapText: true },
         },
       ],
-      height: linesOf(note, sum(widths, 1, n) * 1.15) * 14.5,
+      height: tall(
+        linesOf(
+          note,
+          sum(widths, 1, n),
+          /^Ghi chú:?$/u.test(note),
+          SIZE - 1,
+          !/^\(\d\)|^\(\*\)|^Ghi chú/u.test(note),
+        ),
+        SIZE - 1,
+        14.5,
+      ),
     });
 
   const above = top.length + head.length;
