@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mặt hàng, phần kho</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="kho.css" />
+    <script src="icons.js"></script>
+    <script src="kho.js"></script>
+    <style>
+      .rel { position: relative; }
+      .menu { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); background: var(--card); border: 1px solid var(--b); border-radius: 10px; box-shadow: 0 12px 32px rgb(15 23 42 / 0.18); padding: 4px; }
+      .menu .o { display: flex; gap: 8px; align-items: flex-start; padding: 7px 8px; border-radius: 6px; font-size: 13px; }
+      .menu .o .ck { width: 16px; flex: none; color: var(--pri); padding-top: 2px; }
+      .menu .o .s { display: block; font-size: 12px; line-height: 16px; color: var(--mut); }
+      .menu .o.on { background: var(--acc); }
+      .menu .o.off { color: var(--mut); }
+      .menu .ft { border-top: 1px solid var(--bl); margin-top: 4px; padding: 8px 8px 4px; font-size: 12px; line-height: 16px; color: var(--mut); }
+      .tbl td .in { height: 28px; }
+      .lay { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 8px; }
+    </style>
+  </head>
+  <body>
+    <script>
+      // Phần kho trên màn một mặt hàng. Không có nút "Sửa": ô nào sửa được thì sửa thẳng, thanh lưu hiện sau thay đổi đầu tiên.
+      const { I, chip, money, qty, shell, page, rhead, tabs } = K;
+
+      let W = [
+        // [kho, tồn, giá trị, mức tối thiểu, đặt thêm, đủ dùng, phát sinh cuối]
+        ['Kho tổng Thủ Đức', 198.5, 36206400, 150, 200, 'khoảng 7 ngày', '15/12 KK-2026-00004'],
+        ['Kho xưởng rang Bình Dương', 235, 42770000, 100, 300, 'khoảng 12 ngày', '13/12 PXK-2026-00041'],
+        ['Kho đang đi đường', 20, 3648000, null, null, '', '11/12 PCK-2026-00006'],
+      ];
+      let TQ = W.reduce((a, w) => a + w[1], 0), TV = W.reduce((a, w) => a + w[2], 0);
+      // Trạng thái giá hạch toán: mặt hàng khác (Catimor), giá trị tồn trong tháng theo giá hạch toán 182.000.
+      const WB = [
+        ['Kho tổng Thủ Đức', 64, 11648000, null, null, '', '12/12 PNK-2026-00120'],
+        ['Kho xưởng rang Bình Dương', 96, 17472000, null, null, '', '14/12 PXK-2026-00042'],
+        ['Kho đang đi đường', 12, 2184000, null, null, '', '11/12 PCK-2026-00006'],
+      ];
+
+      function listBg() {
+        return `<div class="ph"><div class="tile g">${I('package')}</div><h1>Mặt hàng</h1></div>
+          <div class="tools"><div class="search">${I('search', 's14')}Tìm mặt hàng</div></div>`;
+      }
+
+      // mode: 'ton' (đủ, gồm phần K5), 'sua' (vừa sửa mức tối thiểu), 'k2' (bản dựng ở K2, chưa có phần K5), 'book' (giá hạch toán)
+      function stockTab(mode) {
+        const edited = mode === 'sua';
+        const k5 = mode !== 'k2' && mode !== 'book';
+        const rows = W.map((w, i) => `<tr><td class="nm"><span class="op">${I('map-pin-house', 's14')}</span>${w[0]}</td>
+          <td class="r b5 nw">${qty(w[1])} <span class="mut">kg</span></td><td class="r">${money(w[2])}</td><td class="r">${money(w[2] / w[1])}</td>
+          ${k5 ? `<td style="width:80px">${w[3] === null ? '' : `<div class="in r ${edited && i === 0 ? 'focus' : ''}">${edited && i === 0 ? '180' : qty(w[3])}</div>`}</td>
+          <td style="width:80px">${w[4] === null ? '' : `<div class="in r">${qty(w[4])}</div>`}</td>
+          <td class="${i === 0 ? 'amb b5' : ''}">${w[5]}</td>` : `<td><a class="link">${w[6].split(' ')[1]}</a><span class="sub">${w[6].split(' ')[0]}/2026</span></td>`}</tr>`).join('');
+        const table = `<div class="shead">Tồn theo kho <span class="n">3 kho</span><span class="sp"></span><a class="link t13">Mở báo cáo tồn kho ${I('chevron-right', 's14')}</a></div>
+          <div class="tw desk"><table class="tbl"><thead><tr><th>Kho</th><th class="r">Tồn</th><th class="r">Giá trị</th><th class="r">Đơn giá bình quân</th>${k5 ? '<th class="r">Mức tối thiểu</th><th class="r">Đặt thêm</th><th>Đủ dùng</th>' : '<th>Phát sinh cuối</th>'}</tr></thead>
+          <tbody>${rows}<tr class="tot"><td>Cộng</td><td class="r nw">${qty(TQ)} kg</td><td class="r">${money(TV)}</td><td class="r">${money(TV / TQ)}</td>${k5 ? '<td></td><td></td><td></td>' : '<td></td>'}</tr></tbody></table>
+          ${k5 ? `<div class="addrow"><button class="btn">${I('plus', 's14')}Đặt mức tối thiểu cho kho khác</button></div>` : ''}</div>
+          <div class="phone pcards">${W.map((w, i) => `<div class="pcard"><div class="l1"><b style="flex:1">${w[0]}</b><b class="num">${qty(w[1])} kg</b></div>
+            <div class="l2"><span class="mut">Giá trị</span><span>${money(w[2])}</span></div>
+            ${w[3] === null || !k5 ? '' : `<div class="l2"><span class="mut">Mức tối thiểu, đặt thêm</span><span>${qty(w[3])}, ${qty(w[4])}</span></div><div class="l2"><span class="mut">Đủ dùng</span><span class="${i === 0 ? 'amb b5' : ''}">${w[5]}</span></div>`}</div>`).join('')}</div>`;
+        const hint = k5 ? `<div class="note warn" style="margin-top:12px">${I('triangle-alert')}<div class="nb"><span class="nt">Kho tổng Thủ Đức sắp xuống dưới mức tối thiểu.</span> 15 ngày qua kho này xuất bình quân 28 kg mỗi ngày, còn khoảng 2 ngày là chạm 150 kg. Kho xưởng rang Bình Dương đang dư 135 kg so với mức của nó.</div></div>` : '';
+        if (mode === 'book') {
+          const book = `<div class="shead">Giá hạch toán <span class="n">2 mức</span></div>
+            <div class="tw desk"><table class="tbl"><thead><tr><th>Hiệu lực từ</th><th class="r">Đơn giá hạch toán</th><th>Ghi chú</th><th class="bin"></th></tr></thead><tbody>
+            <tr><td>01/10/2026</td><td class="r">180.000</td><td>Giá kế hoạch quý 4</td><td class="bin"></td></tr>
+            <tr class="hl"><td>01/12/2026</td><td class="r b5">182.000</td><td>Theo giá mua bình quân tháng 11<span class="sub">Đang dùng cho phiếu xuất tháng 12</span></td><td class="bin"></td></tr>
+            <tr><td style="width:150px"><div class="in ph">Chọn ngày</div></td><td style="width:150px"><div class="in r ph">Đơn giá</div></td><td><div class="in ph">Ghi chú</div></td><td class="bin"></td></tr></tbody></table>
+            <div class="addrow"><button class="btn">${I('plus', 's14')}Thêm giá hạch toán</button><span class="t12 mut">Ngày hiệu lực không ở tương lai và phải sau mức trước</span></div></div>
+            <div class="phone pcards"><div class="pcard"><div class="l1"><b style="flex:1">01/12/2026</b><b>182.000</b></div><div class="t12 mut">Đang dùng cho phiếu xuất tháng 12</div></div><div class="pcard"><div class="l1"><b style="flex:1">01/10/2026</b><b>180.000</b></div></div>
+              <button class="btn out" style="justify-content:center">${I('plus', 's14')}Thêm giá hạch toán</button></div>
+            <div class="pg" style="margin-top:14px"><div class="gt">Hệ số chênh lệch các tháng đã chốt</div>
+              <div class="pr"><span>Tháng 11/2026</span><span>1,0123</span></div><div class="pr"><span>Tháng 10/2026</span><span>0,9971</span></div>
+              <div class="pnote">Trong tháng, phiếu xuất ghi theo giá hạch toán. Chốt tháng thì nhân với hệ số chênh lệch giữa giá thực tế và giá hạch toán (TT133 Điều 24 khoản 1 điểm d).</div></div>`;
+          return table + hint + book;
+        }
+        const layers = `<div class="shead">Còn trong tồn theo từng lần nhập <span class="n">Kho tổng Thủ Đức</span><span class="sp"></span><button class="btn out sm">Kho tổng Thủ Đức${I('chevron-down', 's14')}</button></div>
+          <div class="tw desk"><table class="tbl"><thead><tr><th>Ngày nhập</th><th>Chứng từ</th><th class="r">Còn lại</th><th class="r">Đơn giá nhập</th><th class="r">Giá trị</th></tr></thead><tbody>
+          <tr class="hl"><td>02/12/2026</td><td><a class="link">PNK-2026-00117</a><span class="sub">Xuất tới sẽ lấy lần nhập này trước</span></td><td class="r">38,5 kg</td><td class="r">185.600</td><td class="r">7.145.600</td></tr>
+          <tr><td>10/12/2026</td><td><a class="link">PNK-2026-00119</a></td><td class="r">160 kg</td><td class="r">181.630</td><td class="r">29.060.800</td></tr>
+          <tr class="tot"><td>Cộng</td><td></td><td class="r">198,5 kg</td><td></td><td class="r">36.206.400</td></tr></tbody></table></div>
+          <div class="phone pcards"><div class="pcard"><div class="l1"><a class="link" style="flex:1">PNK-2026-00117</a><b>38,5 kg</b></div><div class="l2"><span class="mut">02/12, xuất tới lấy trước</span><span>185.600</span></div></div>
+          <div class="pcard"><div class="l1"><a class="link" style="flex:1">PNK-2026-00119</a><b>160 kg</b></div><div class="l2"><span class="mut">10/12</span><span>181.630</span></div></div></div>
+          <div class="pnote" style="margin-top:8px">Chỉ hiện với cách tính Nhập trước, xuất trước. Cách bình quân không chia theo lần nhập.</div>`;
+        return table + hint + layers;
+      }
+
+      function emptyTab() {
+        return `<div class="card" style="text-align:center;padding:32px 16px;margin-top:4px"><div class="tile t" style="width:40px;height:40px;border-radius:12px;display:inline-grid;place-items:center">${I('boxes', 's20')}</div>
+          <div class="t15 b6" style="margin-top:10px">Chưa có tồn ở kho nào</div>
+          <div class="mut" style="margin-top:4px">Hàng vào kho qua phiếu nhập, hoá đơn mua có nhập kho, hoặc phiếu kiểm kê với mục đích "Tồn đầu kỳ".</div></div>`;
+      }
+
+      // Chỉ hiện các cách hợp lệ theo chế độ và tài khoản kho của mặt hàng (k1-phuong-phap 1.2, 4.10); cách bị loại ghi lý do ở chân.
+      function methodMenu(regime) {
+        const O = [
+          ['Theo công ty: Bình quân cuối kỳ', 'Để trống thì dùng cách của công ty', true],
+          ['Đích danh', 'Mỗi dòng xuất chọn lô nhập, giá xuất là giá của lô'],
+          ['Bình quân sau mỗi lần nhập', 'Đơn giá bình quân tính lại mỗi khi có hàng vào'],
+          ['Bình quân cuối kỳ', 'Chốt một lần cuối tháng, trong tháng dùng giá tạm'],
+          ['Nhập trước, xuất trước', 'Hàng nhập trước được xuất ra trước'],
+          ['Giá bán lẻ', regime === 'tt99' ? 'Giá bán trừ lợi nhuận biên. Luật dành cho ngành bán lẻ' : 'Giá bán trừ lợi nhuận biên theo tỷ lệ của kho'],
+        ];
+        if (regime === 'tt99') {
+          O.push(['Chi phí chuẩn', 'Giá chuẩn trong kỳ, cuối tháng chốt theo hệ số chênh lệch']);
+          O.push(['Giá hạch toán', 'Giá hạch toán trong kỳ, cuối tháng chốt theo hệ số chênh lệch']);
+        }
+        const foot = regime === 'tt99'
+          ? 'Theo Thông tư 99/2025, cho thành phẩm (155). Không có Nhập sau, xuất trước vì luật không liệt kê.'
+          : 'Theo Thông tư 133/2016, cho hàng hoá (156). Không có Giá hạch toán (chỉ dùng cho 152 và 155), Chi phí chuẩn (Thông tư 133 không có) và Nhập sau, xuất trước.';
+        return `<div class="menu" role="listbox">${O.map((o) => `<div class="o ${o[2] ? 'on' : ''}"><span class="ck">${o[2] ? I('check', 's14') : ''}</span><span>${o[0]}<span class="s">${o[1]}</span></span></div>`).join('')}
+          <div class="ft">${foot}</div></div>`;
+      }
+
+      function drawer(s) {
+        const isNew = s === 'moi' || s === 'moi99';
+        const tt99 = s === 'moi99';
+        const name = isNew ? (tt99 ? 'Cà phê rang xay Mộc 1kg' : 'Bột matcha Uji 500g') : s === 'book' ? 'Cà phê nhân Catimor Sơn La' : 'Cà phê nhân Arabica Cầu Đất';
+        const group = isNew ? (tt99 ? 'Thành phẩm' : 'Hàng hoá') : 'Nguyên vật liệu';
+        const head = rhead({ tile: 'g', icon: 'package', kind: isNew ? 'Mặt hàng, vừa tạo' : 'Mặt hàng', code: name, chips: chip('ok', 'Đang dùng'),
+          acts: `<button class="ib bd">${I('ellipsis')}</button>${isNew ? '' : `<button class="btn out hide-n">${I('book-open', 's14')}Xem sổ kho</button>`}` });
+        const facts = `<div class="purpose">${isNew ? (tt99 ? 'TP-MOC-1K, thành phẩm tính bằng gói' : 'HH-MAT-500, hàng hoá tính bằng gói') : s === 'book' ? 'CF-CAT-03, nguyên vật liệu tính bằng kg' : 'CF-ARA-01, nguyên vật liệu tính bằng kg'}</div>
+          <div class="facts"><span class="f"><span>Nhóm hàng</span><b>${group}</b></span><span class="f"><span>Đơn vị tính</span><b>${isNew ? 'gói' : 'kg'}</b></span>
+          ${isNew ? '<span class="f"><span>Tồn</span><b>Chưa có</b></span>' : `<span class="f"><span>Tồn</span><b>${qty(TQ)} kg ở 3 kho</b></span>`}</div>`;
+        const sum = isNew
+          ? `<div class="pg"><div class="gt">Tồn kho</div><div class="pr"><span>Tồn</span><span class="mut">Chưa có</span></div></div>`
+          : `<div class="pg"><div class="gt">Tồn kho</div><div class="pr big"><span>Giá trị tồn</span><span class="num">${money(TV)} đ</span></div>
+            <div class="pr"><span>Tồn</span><span>${qty(TQ)} kg</span></div><div class="pr"><span>Đơn giá bình quân</span><span>${money(TV / TQ)}</span></div></div>`;
+        const method = isNew
+          ? `<div class="pr stack rel"><span>Cách tính giá</span><div class="in sel focus"><span class="v mut">Theo công ty: Bình quân cuối kỳ</span></div>${methodMenu(tt99 ? 'tt99' : 'tt133')}</div>`
+          : `<div class="pr stack"><span>Cách tính giá</span><div class="in lock">${I('lock', 's14')}<span class="v">${s === 'book' ? 'Giá hạch toán' : 'Nhập trước, xuất trước'}</span></div>
+              <div class="pnote">Đã có dòng sổ kho nên khoá đến hết năm. <a class="link">Đổi từ 01/01/2027</a></div></div>`;
+        const stock = `<div class="pg"><div class="gt">Kho</div>
+          <div class="pr"><span>Quản lý tồn kho</span><span style="display:inline-flex;gap:6px;align-items:center">${isNew ? '' : I('lock', 's14')}<span class="sw on"></span></span></div>
+          ${isNew ? '' : '<div class="pnote" style="margin-top:-4px">Đã có 128 dòng sổ kho, không tắt được.</div>'}
+          ${method}
+          <div class="pr stack"><span>Kho mặc định</span><div class="in sel"><span class="v">${isNew ? 'Kho tổng Thủ Đức' : 'Kho xưởng rang Bình Dương'}</span></div></div>
+          <div class="pr"><span>Đơn giá dự phòng</span><div class="in r" style="min-width:120px">${isNew ? '<span class="mut">Không có</span>' : '182.000'}</div></div>
+          <div class="pnote" style="margin-top:-4px">Dùng khi một kho chưa có dòng sổ nào của mặt hàng này.</div>
+          <div class="pr"><span>Ngừng dùng từ</span><div class="in sel" style="min-width:120px"><span class="v mut">Không đặt</span></div></div></div>`;
+        const acct = `<div class="pg"><div class="gt">Kế toán</div><div class="pr stack"><span>Tài khoản kho</span><div class="in lock"><span class="v">${isNew ? (tt99 ? '155 Thành phẩm' : '156 Hàng hoá') : '152 Nguyên liệu, vật liệu'}</span></div>
+          <div class="pnote">Theo nhóm hàng ${group}, vì công ty tách tài khoản kho theo loại hàng.</div></div></div>`;
+        const people = `<div class="pg"><div class="gt">Người</div><div class="pr"><span>Người tạo</span><span>Trần Thu Hà</span></div><div class="pr"><span>Sửa lần cuối</span><span>${isNew ? 'Vừa xong' : '10/12/2026'}</span></div></div>`;
+        const props = `<aside class="props"><div class="summary">${sum}</div>${stock}${acct}${people}</aside>`;
+        const left = isNew ? emptyTab() : stockTab(s);
+        const bar = s === 'sua'
+          ? `<footer class="rbar"><span class="mut cnt">1 thay đổi: mức tối thiểu ở Kho tổng Thủ Đức</span><span class="sp"></span><button class="btn gh">Bỏ thay đổi <span class="kbd">Esc</span></button><button class="btn pri">Lưu <span class="kbd">Ctrl S</span></button></footer>`
+          : '';
+        return `<div class="scrim"></div><section class="drawer"><div class="rscroll">${head}${facts}<div class="above-sum">${sum}</div>
+          ${tabs([['tt', 'Thông tin'], ['tk', 'Tồn kho', isNew ? 0 : 3], ['sk', 'Sổ kho', isNew ? 0 : 128], ['bg', 'Bảng giá', isNew ? 0 : 2], ['f', 'Tệp đính kèm', 0], ['c', 'Bình luận', 0], ['log', 'Nhật ký', isNew ? 1 : 6]], 'tk')}
+          <div class="rbody"><div class="left">${left}</div>${props}</div></div>${bar}</section>`;
+      }
+
+      function changeDialog() {
+        return `<div class="scrim2"></div><div class="dlg" role="dialog" aria-label="Đổi cách tính giá">
+          <div class="dh"><div style="flex:1"><div class="t12 mut">Cà phê nhân Arabica Cầu Đất</div><div class="t16 b6">Đổi cách tính giá</div></div><button class="ib">${I('x')}</button></div>
+          <div class="db"><div class="g2">
+            <div class="fl"><label>Áp dụng từ</label><div class="in lock">${I('lock', 's14')}<span class="v">01/01/2027, đầu năm tài chính 2027</span></div></div>
+            <div class="fl"><label>Cách tính giá mới <span class="st">*</span></label><div class="in sel focus"><span class="v">Bình quân cuối kỳ</span></div></div></div>
+            <div class="pg"><div class="gt">Khi đổi</div>
+              <div class="pr"><span>Đến hết 31/12/2026</span><span>Vẫn tính Nhập trước, xuất trước</span></div>
+              <div class="pr"><span>Tồn cuối 31/12/2026 thành tồn đầu theo cách mới</span><span>Giữ nguyên giá trị</span></div>
+              <div class="pr"><span>Tồn hiện nay, để ước lượng</span><span>${qty(TQ)} kg, ${money(TV)} đ</span></div></div>
+            <div class="note info">${I('info')}<div class="nb">Chỉ đổi được từ đầu năm tài chính để số liệu các kỳ trong năm so sánh được. Lệnh đổi được ghi vào Nhật ký và có thể huỷ trước 01/01/2027.</div></div></div>
+          <div class="df"><span class="sp"></span><button class="btn gh">Huỷ</button><button class="btn pri">Đặt lịch đổi</button></div></div>`;
+      }
+
+      page({
+        states: [['ton', 'Tab Tồn kho'], ['k2', 'Bản dựng K2, chưa có phần K5'], ['sua', 'Vừa sửa mức tối thiểu'], ['book', 'Giá hạch toán'], ['moi', 'Mặt hàng mới, TT133'], ['moi99', 'Mặt hàng mới, TT99'], ['doi', 'Đổi cách tính giá']],
+        render: (s) => { if (s === 'book') { W = WB; TQ = W.reduce((a, w) => a + w[1], 0); TV = W.reduce((a, w) => a + w[2], 0); } return shell({ active: 'mat-hang', crumb: ['Kho', 'Mặt hàng'], body: listBg(), overlay: drawer(s === 'doi' ? 'ton' : s) + (s === 'doi' ? changeDialog() : '') }); },
+      });
+    </script>
+  </body>
+</html>

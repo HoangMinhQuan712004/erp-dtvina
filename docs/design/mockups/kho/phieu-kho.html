@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Phiếu kho</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="kho.css" />
+    <script src="icons.js"></script>
+    <script src="kho.js"></script>
+  </head>
+  <body>
+    <script>
+      // Phiếu kho: danh sách và màn một phiếu (nhập, xuất, chuyển kho). Dữ liệu giả.
+      const { I, chip, money, qty, shell, page, rhead, tabs } = K;
+
+      // ---------- danh sách ----------
+      const ROWS = [
+        ['PXK-2026-00042', 'draft', '', '15/12/2026', 'Xuất dùng nội bộ', 'Xuất kho', ['Kho tổng Thủ Đức'], 29503000, 'Xuất nhân cho xưởng rang tuần 51', 'Thiếu tồn 1 dòng'],
+        ['PNK-2026-00121', 'draft', '', '15/12/2026', 'Nhập kho', '', ['Kho tổng Thủ Đức'], 8150000, 'Nhập hàng mẫu nhà cung cấp gửi'],
+        ['PCK-2026-00011', 'draft', '', '14/12/2026', 'Chuyển kho', '', ['Kho tổng Thủ Đức', 'Cửa hàng Thảo Điền'], 4320000, 'Bổ sung ly giấy và siro cho cửa hàng'],
+        ['PCK-2026-00007', 'appr', 'part', '12/12/2026', 'Chuyển kho', '', ['Kho tổng Thủ Đức', 'Cửa hàng Lê Lợi'], 17460000, 'Chuyển hàng bổ sung cho cửa hàng Lê Lợi'],
+        ['PXK-2026-00041', 'appr', '', '12/12/2026', 'Xuất huỷ hàng hỏng', 'Xuất kho', ['Cửa hàng Lê Lợi'], 612000, 'Sữa đặc hết hạn lô tháng 11'],
+        ['PNK-2026-00120', 'appr', '', '11/12/2026', 'Nhập thành phẩm rang xay', 'Nhập kho', ['Kho xưởng rang Bình Dương'], 24600000, 'Thành phẩm tuần 50'],
+        ['PCK-2026-00006', 'appr', 'ok', '10/12/2026', 'Chuyển kho', '', ['Kho xưởng rang Bình Dương', 'Kho tổng Thủ Đức'], 24600000, ''],
+        ['PCK-2026-00005', 'appr', 'transit', '08/12/2026', 'Chuyển kho', '', ['Kho tổng Thủ Đức', 'Cửa hàng Thảo Điền'], 6980000, '', 'Đi đường 7 ngày'],
+        ['PXK-2026-00040', 'appr', '', '09/12/2026', 'Xuất dùng nội bộ', 'Xuất kho', ['Kho tổng Thủ Đức'], 31120000, 'Xuất nhân cho xưởng rang tuần 50'],
+        ['PNK-2026-00119', 'appr', '', '05/12/2026', 'Nhập kho', '', ['Kho tổng Thủ Đức'], 1450000, 'Hàng tặng kèm của nhà cung cấp'],
+        ['PXK-2026-00039', 'appr', '', '03/12/2026', 'Xuất dùng nội bộ', 'Xuất kho', ['Cửa hàng Thảo Điền'], 845000, 'Dùng thử pha chế'],
+      ];
+      const STATUS = { draft: ['draft', 'Nháp'], appr: ['appr', 'Đã duyệt'], cancel: ['cancel', 'Đã huỷ'] };
+      const TRANSIT = { part: ['part', 'Nhận một phần'], ok: ['ok', 'Đã nhận đủ'], transit: ['transit', 'Đang đi đường'] };
+      const PURPOSE_ICON = { 'Xuất kho': 'arrow-up-from-line', 'Nhập kho': 'arrow-down-to-line', 'Chuyển kho': 'arrow-left-right' };
+      const purposeOf = (r) => r[5] || r[4];
+      const whCell = (w) =>
+        w.length === 2 ? `<span class="nw">${w[0]}</span> <span class="nw"><span class="op">${I('arrow-right', 's14')}</span>${w[1]}</span>` : `<span class="nw">${w[0]}</span>`;
+
+      function listPage(kind) {
+        const empty = kind === 'empty';
+        const head = `<div class="ph"><div class="tile a">${I('arrow-left-right')}</div><h1>Phiếu kho</h1><div class="sp"></div>
+          <button class="btn pri">${I('plus', 's14')}Lập phiếu kho</button></div>
+          <nav class="qtabs"><a class="on">Tất cả</a><a>Nhập kho</a><a>Xuất kho</a><a>Chuyển kho</a></nav>
+          <div class="tools"><div class="search">${I('search', 's14')}Số phiếu, mặt hàng, diễn giải</div>
+          <button class="btn sec">${I('list-filter', 's14')}Lọc</button><button class="tchip">${I('eye-off', 's14')}Đã huỷ</button>
+          <button class="btn gh desk-l">Bộ lọc đã lưu</button><div style="flex:1" class="desk-l"></div><button class="btn sec desk-l">${I('file-spreadsheet', 's14')}Xuất Excel</button></div>`;
+        if (empty)
+          return (
+            head +
+            `<div class="card" style="max-width:640px;margin:40px auto;text-align:center;padding:32px 24px">
+              <div class="tile a" style="width:44px;height:44px;border-radius:12px;display:grid;place-items:center;margin:0 auto 12px">${I('package', 's24')}</div>
+              <div class="t16 b6">Kho chưa có hàng</div>
+              <p class="mut" style="margin:6px 0 16px">Chưa có tồn đầu kỳ ở kho nào. Nhập tồn đầu kỳ bằng một phiếu kiểm kê trước, rồi mới lập phiếu xuất hay chuyển kho được.</p>
+              <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="btn pri">${I('clipboard-check', 's14')}Nhập tồn đầu kỳ</button><button class="btn sec">${I('plus', 's14')}Lập phiếu nhập kho</button></div>
+            </div>`
+          );
+        const desk = `<div class="tw desk-l"><table class="tbl"><thead><tr><th class="sel"><span class="cb"></span></th><th>Số</th><th>Trạng thái</th><th>Ngày hạch toán</th><th>Loại phiếu</th><th>Kho</th><th class="r">Giá trị</th></tr></thead><tbody>
+          ${ROWS.map((r) => {
+            const s = STATUS[r[1]];
+            const t = r[2] ? chip(...TRANSIT[r[2]]) : '';
+            const hint = r[9] ? `<span class="sub ${r[1] === 'draft' ? 'red' : 'amb'}">${r[9]}</span>` : '';
+            return `<tr><td class="sel"><span class="cb"></span></td><td style="min-width:150px;max-width:240px"><span class="b6 nw">${r[0]}</span>${r[8] ? `<span class="sub">${r[8]}</span>` : ''}</td>
+              <td><span style="display:inline-flex;gap:4px;flex-wrap:wrap">${chip(...s)}${t}</span>${hint}</td><td class="nw">${r[3]}</td>
+              <td title="${purposeOf(r)}"><span class="op">${I(PURPOSE_ICON[purposeOf(r)], 's14')}</span>${r[4]}</td>
+              <td style="min-width:150px">${whCell(r[6])}</td><td class="r nw">${money(r[7])}</td></tr>`;
+          }).join('')}</tbody></table></div>
+          <div class="t12 mut desk-l" style="margin-top:8px">11 phiếu, ẩn 1 phiếu đã huỷ</div>`;
+        const phone = `<div class="pcards phone-l">${ROWS.map((r) => {
+          const s = STATUS[r[1]];
+          return `<div class="pcard"><div class="l1"><b>${r[0]}</b>${chip(...s)}${r[2] ? chip(...TRANSIT[r[2]]) : ''}<span class="sp"></span><span class="b6 num">${money(r[7])}</span></div>
+            <div class="l2"><span><span class="op">${I(PURPOSE_ICON[purposeOf(r)], 's14')}</span>${r[4]}</span><span class="mut">${r[3]}</span></div>
+            <div class="t12 mut">${whCell(r[6])}</div>${r[9] ? `<div class="t12 ${r[1] === 'draft' ? 'red' : 'amb'}">${r[9]}</div>` : ''}</div>`;
+        }).join('')}</div>`;
+        return head + desk + phone;
+      }
+
+      // ---------- màn một phiếu ----------
+      const XUAT = [
+        { n: 'Cà phê nhân Arabica Cầu Đất', c: 'CF-ARA-01', u: 'kg', ton: 198.5, sl: 120, g: 182904, m: 'FIFO' },
+        { n: 'Cà phê nhân Robusta Đắk Lắk', c: 'CF-ROB-02', u: 'kg', ton: 48, sl: 60, g: 96500, m: 'FIFO', short: 12 },
+        { n: 'Túi zip giấy kraft 500g', c: 'BB-ZIP-500', u: 'cái', ton: 2400, sl: 500, g: 1150, tam: true },
+        { n: 'Cân điện tử 30 kg', c: 'CC-CAN-30', u: 'cái', ton: 3, sl: 1, g: 1250000, kho: 'Cửa hàng Lê Lợi' },
+      ];
+      const xuatTotal = XUAT.reduce((a, r) => a + r.sl * r.g, 0);
+
+      function xuatLines(sel) {
+        const rows = XUAT.map((r, i) => {
+          const amt = r.sl * r.g;
+          return `<tr class="${sel === i ? 'selrow' : ''}"><td class="no">${i + 1}</td>
+            <td class="nm"><span class="op">${I('chevron-right', 's14')}</span>${r.n}${r.kho ? `<div style="padding-left:22px"><span class="gchip">${I('map-pin-house', 's12')}${r.kho}</span></div>` : ''}</td>
+            <td class="r">${r.short ? `<span class="red b5">${qty(r.ton)}</span><span class="sub red">thiếu ${qty(r.short)}</span>` : qty(r.ton)}</td>
+            <td style="width:150px"><div style="display:flex;gap:6px;align-items:center"><div class="in r ${r.short ? 'err' : ''}" style="width:84px">${qty(r.sl)}</div><span class="mut">${r.u}</span></div></td>
+            <td class="r">${money(r.g)}${r.tam ? '<span class="tag tam">tạm</span>' : ''}</td>
+            <td class="r b6">${money(amt)}</td><td class="bin">${I('trash-2', 's14')}</td></tr>`;
+        }).join('');
+        return `<div class="tw desk"><table class="tbl"><thead><tr><th class="no">#</th><th>Mặt hàng</th><th class="r">Tồn ở kho xuất</th><th class="r">Số lượng</th><th class="r">Đơn giá vốn</th><th class="r">Thành tiền</th><th class="bin">${I('settings-2', 's14')}</th></tr></thead>
+          <tbody>${rows}<tr><td class="no">5</td><td class="nm"><div class="in sel ph" style="width:100%">Chọn mặt hàng</div></td><td></td><td></td><td class="r mut">Chưa tính</td><td></td><td></td></tr></tbody></table>
+          <div class="addrow"><button class="btn">${I('plus', 's14')}Thêm dòng hàng</button><span class="t12 mut">Tab ở ô cuối cũng thêm dòng</span></div></div>
+          <div class="phone pcards">${XUAT.map((r, i) => `<div class="pcard ${sel === i ? 'sel' : ''}"><div class="l1"><span class="mut">${i + 1}</span><b style="flex:1">${r.n}</b>${I('chevron-right', 's14')}</div>
+            ${r.kho ? `<div><span class="gchip">${I('map-pin-house', 's12')}${r.kho}</span></div>` : ''}
+            <div class="l2"><span class="mut">Tồn ở kho xuất</span><span class="${r.short ? 'red b5' : ''}">${qty(r.ton)} ${r.u}${r.short ? `, thiếu ${qty(r.short)}` : ''}</span></div>
+            <div class="l2" style="align-items:center"><span class="mut">Số lượng</span><div style="display:flex;gap:6px;align-items:center"><div class="in r ${r.short ? 'err' : ''}" style="width:110px;height:44px">${qty(r.sl)}</div><span class="mut">${r.u}</span></div></div>
+            <div class="l2"><span class="mut">${money(r.g)} ${r.tam ? '<span class="tag tam">tạm</span>' : ''} x ${qty(r.sl)}</span><b>${money(r.sl * r.g)}</b></div></div>`).join('')}
+            <button class="btn out" style="justify-content:center">${I('plus', 's14')}Thêm dòng hàng</button></div>`;
+      }
+
+      function xuatDraft(withPopup) {
+        const head = rhead({
+          tile: 'a', icon: 'arrow-up-from-line', kind: 'Phiếu kho', code: 'PXK-2026-00042', chips: chip('draft', 'Nháp'),
+          acts: `<button class="ib bd">${I('ellipsis')}</button><button class="btn pri">${I('send', 's14')}Xác nhận</button>`,
+        });
+        const band = `<div class="band">
+          <div class="fl"><label>Loại phiếu <span class="st">*</span></label><div class="in sel">Xuất dùng nội bộ</div><div class="hint">Xuất kho</div></div>
+          <div class="fl"><label>Kho xuất <span class="st">*</span></label><div class="in sel">Kho tổng Thủ Đức</div></div>
+          <div class="fl"><label>Ngày hạch toán <span class="st">*</span></label><div class="in lock">15/12/2026<span style="margin-left:auto" class="mut">${I('lock', 's12')}</span></div><div class="hint">Hôm nay</div></div>
+          <div class="fl wide"><label>Diễn giải</label><div class="in grow">Xuất nhân cho xưởng rang tuần 51</div></div></div>`;
+        const sum = `<div class="pg"><div class="gt">Giá trị</div><div class="pr big"><span>Giá trị xuất</span><span class="num">${money(xuatTotal)} đ</span></div>
+          <div class="pnote">Theo giá vốn lúc 10:42 hôm nay. Máy tính lại khi xác nhận.</div></div>`;
+        const left = `<div class="note err">${I('triangle-alert')}<div class="nb"><div class="nt">Dòng 2 vượt tồn ở kho xuất</div>
+          <div>Công ty không cho tồn âm, nên chưa xác nhận được. Giảm số lượng, hoặc chọn kho khác cho dòng đó trong chi tiết dòng.</div></div>
+          <button class="btn sec sm">Mở dòng 2</button></div>
+          <div class="shead">Dòng hàng <span class="n">4</span></div>${xuatLines(withPopup ? 1 : -1)}`;
+        const props = `<aside class="props"><div class="summary">${sum}</div>
+          <div class="pg"><div class="gt">Kế toán</div>
+            <div class="pr stack"><span>Tài khoản đối ứng</span><div class="in sel"><span class="v">154 Chi phí sản xuất, kinh doanh dở dang</span></div></div>
+            <div class="pr"><span>Trung tâm chi phí</span><div class="in sel">Xưởng rang</div></div>
+            <div class="pr"><span>Dự án</span><span class="dash">Chọn dự án</span></div>
+            <div class="pr"><span>Tài khoản kho</span><span>theo mặt hàng</span></div>
+            <div class="pnote">152 cho nguyên vật liệu, 153 cho công cụ dụng cụ. Xem ở tab Bút toán.</div></div>
+          <div class="pg"><div class="gt">Người</div>
+            <div class="pr"><span>Người lập</span><span>Trần Thu Hà</span></div>
+            <div class="pr"><span>Được giao</span><span class="dash">Giao cho…</span></div></div></aside>`;
+        const drawer = `<div class="scrim"></div><section class="drawer"><div class="rscroll">${head}${band}
+          <div class="above-sum">${sum}</div>
+          ${tabs([['l', 'Dòng hàng', 4], ['sk', 'Sổ kho', 4], ['bt', 'Bút toán', 3], ['lk', 'Liên kết', 0], ['f', 'Tệp đính kèm', 0], ['c', 'Bình luận', 0], ['log', 'Nhật ký', 2]], 'l')}
+          <div class="rbody"><div class="left">${left}</div>${props}</div></div>
+          <footer class="rbar"><span class="mut cnt">4 dòng hàng</span><span class="sp"></span><button class="btn gh">Bỏ thay đổi <span class="kbd">Esc</span></button><button class="btn pri">Lưu nháp <span class="kbd">Ctrl S</span></button></footer></section>`;
+        const popup = withPopup
+          ? `<div class="scrim2"></div><div class="dlg" role="dialog" aria-label="Chi tiết dòng 2">
+            <div class="dh"><div style="flex:1;min-width:0"><div class="t12 mut">Dòng 2 của 4</div><div class="t16 b6">Cà phê nhân Robusta Đắk Lắk</div><div class="t12 mut">CF-ROB-02</div></div>
+              <button class="ib bd">${I('arrow-up', 's14')}</button><button class="ib bd">${I('arrow-down', 's14')}</button><button class="ib">${I('x')}</button></div>
+            <div class="db">
+              <div class="pg"><div class="gt">Sửa được</div><div class="g2">
+                <div class="fl"><label>Kho xuất</label><div class="in sel focus">Kho tổng Thủ Đức</div></div>
+                <div class="fl"><label>Số lượng</label><div class="in r err">60 <span class="u">kg</span></div><div class="hint red">Kho tổng Thủ Đức còn 48 kg</div></div>
+                <div class="fl"><label>Tài khoản đối ứng</label><div class="in sel"><span class="v">154 Chi phí sản xuất, kinh doanh dở dang</span></div><div class="hint">Theo phiếu</div></div>
+                <div class="fl"><label>Trung tâm chi phí</label><div class="in sel">Xưởng rang</div></div></div></div>
+              <div class="pg"><div class="gt">Tồn của mặt hàng ở các kho</div>
+                <div class="pr"><span>Kho tổng Thủ Đức</span><span class="red">48 kg</span></div>
+                <div class="pr"><span>Kho xưởng rang Bình Dương</span><span>35 kg</span></div>
+                <div class="pr"><span>Kho đang đi đường</span><span>20 kg</span></div>
+                <div class="pnote">Tính đến 15/12/2026 10:42. Kho không có hàng này không liệt kê.</div></div>
+              <div class="pg"><div class="gt">Thông tin</div>
+                <div class="pr"><span>Nhóm hàng</span><span>Nguyên vật liệu</span></div>
+                <div class="pr"><span>Cách tính giá</span><span>Nhập trước, xuất trước</span></div>
+                <div class="pr"><span>Tài khoản kho</span><span>152 Nguyên liệu, vật liệu</span></div></div>
+            </div>
+            <div class="df"><span class="t12 mut">Enter ở ô cuối, Esc để đóng</span><span class="sp"></span><button class="btn pri">Xong</button></div></div>`
+          : '';
+        return drawer + popup;
+      }
+
+      // Nhập kho nháp: đơn giá nhập, chi phí bổ sung chia vào dòng
+      const NHAP = [
+        { n: 'Cà phê nhân Arabica Cầu Đất', u: 'kg', sl: 20, g: 185000, src: 'gõ tay', cp: 214900 },
+        { n: 'Siro đường nâu 750ml', u: 'chai', sl: 24, g: 62000, src: 'theo giá vốn hiện tại', cp: 32300 },
+        { n: 'Ly giấy 12oz in logo', u: 'cái', sl: 1000, g: 2650, src: 'gõ tay', cp: 52800 },
+        { n: 'Túi zip giấy kraft 500g', u: 'cái', sl: 300, g: 0, zero: true, cp: 0 },
+      ];
+      function nhapDraft() {
+        const tot = NHAP.reduce((a, r) => a + r.sl * r.g + r.cp, 0);
+        const head = rhead({ tile: 'g', icon: 'arrow-down-to-line', kind: 'Phiếu kho', code: 'PNK-2026-00121', chips: chip('draft', 'Nháp'),
+          acts: `<button class="ib bd">${I('ellipsis')}</button><button class="btn pri">${I('send', 's14')}Xác nhận</button>` });
+        const band = `<div class="band">
+          <div class="fl"><label>Loại phiếu <span class="st">*</span></label><div class="in sel">Nhập kho</div></div>
+          <div class="fl"><label>Kho nhập <span class="st">*</span></label><div class="in sel">Kho tổng Thủ Đức</div></div>
+          <div class="fl"><label>Ngày hạch toán <span class="st">*</span></label><div class="in lock">15/12/2026<span style="margin-left:auto" class="mut">${I('lock', 's12')}</span></div><div class="hint">Hôm nay</div></div>
+          <div class="fl wide"><label>Diễn giải</label><div class="in grow">Nhập hàng mẫu nhà cung cấp gửi</div></div></div>`;
+        const rows = NHAP.map((r, i) => `<tr><td class="no">${i + 1}</td><td class="nm"><span class="op">${I('chevron-right', 's14')}</span>${r.n}</td>
+          <td style="width:140px"><div style="display:flex;gap:6px;align-items:center"><div class="in r" style="width:80px">${qty(r.sl)}</div><span class="mut">${r.u}</span></div></td>
+          <td style="width:150px">${r.zero ? `<div class="in r" style="width:130px">0</div>` : `<div class="in r" style="width:130px">${money(r.g)}</div>`}</td>
+          <td class="r">${r.cp ? money(r.cp) : '<span class="mut">Không</span>'}</td>
+          <td class="r b6">${r.zero ? '<span class="mut b5">Giá vốn 0</span>' : money(r.sl * r.g + r.cp)}</td><td class="bin">${I('trash-2', 's14')}</td></tr>`).join('');
+        const sum = `<div class="pg"><div class="gt">Giá trị</div><div class="pr"><span>Tiền hàng</span><span class="num">${money(NHAP.reduce((a, r) => a + r.sl * r.g, 0))}</span></div>
+          <div class="pr"><span>Chi phí bổ sung</span><span class="num">300.000</span></div>
+          <div class="pr big"><span>Giá trị nhập</span><span class="num">${money(tot)} đ</span></div></div>`;
+        const left = `<div class="shead">Dòng hàng <span class="n">4</span></div>
+          <div class="tw desk"><table class="tbl"><thead><tr><th class="no">#</th><th>Mặt hàng</th><th class="r">Số lượng</th><th class="r">Đơn giá nhập</th><th class="r">Chi phí bổ sung</th><th class="r">Thành tiền</th><th class="bin">${I('settings-2', 's14')}</th></tr></thead><tbody>${rows}</tbody></table>
+          <div class="addrow"><button class="btn">${I('plus', 's14')}Thêm dòng hàng</button><span class="t12 mut">Tab ở ô cuối cũng thêm dòng</span></div></div>
+          <div class="phone pcards">${NHAP.map((r, i) => `<div class="pcard"><div class="l1"><span class="mut">${i + 1}</span><b style="flex:1">${r.n}</b>${I('chevron-right', 's14')}</div>
+            <div class="l2" style="align-items:center"><span class="mut">Số lượng</span><div style="display:flex;gap:6px;align-items:center"><div class="in r" style="width:110px;height:44px">${qty(r.sl)}</div><span class="mut">${r.u}</span></div></div>
+            <div class="l2" style="align-items:center"><span class="mut">Đơn giá nhập</span><div class="in r" style="width:140px;height:44px">${money(r.g)}</div></div>
+            <div class="l2"><span class="mut">${r.cp ? 'Gồm chi phí bổ sung ' + money(r.cp) : ''}</span><b>${r.zero ? 'Giá vốn 0' : money(r.sl * r.g + r.cp)}</b></div></div>`).join('')}</div>
+          <div class="note info" style="margin-top:12px">${I('info')}<div class="nb">Dòng 4 có đơn giá 0. Hàng tặng không có giá vốn thì mở chi tiết dòng và bật "Cho phép giá vốn bằng 0"; nếu không, máy chủ sẽ từ chối khi xác nhận.</div></div>
+          <div class="shead">Chi phí bổ sung <span class="n">1</span><span class="sp"></span><span class="t12 mut" style="font-weight:400">Chia vào dòng theo tiền hàng</span></div>
+          <div class="tw"><table class="tbl"><thead><tr><th class="no">#</th><th>Diễn giải</th><th>Tài khoản chi phí</th><th class="r">Số tiền</th><th class="bin"></th></tr></thead>
+          <tbody><tr><td class="no">1</td><td><div class="in">Cước xe giao hàng mẫu</div></td><td style="width:220px"><div class="in sel">6421 Chi phí bán hàng</div></td><td style="width:140px"><div class="in r">300.000</div></td><td class="bin">${I('trash-2', 's14')}</td></tr></tbody></table>
+          <div class="addrow"><button class="btn">${I('plus', 's14')}Thêm chi phí</button></div></div>`;
+        const props = `<aside class="props"><div class="summary">${sum}</div>
+          <div class="pg"><div class="gt">Kế toán</div>
+            <div class="pr stack"><span>Tài khoản đối ứng</span><div class="in sel"><span class="v">711 Thu nhập khác</span></div></div>
+            <div class="pr"><span>Trung tâm chi phí</span><div class="in sel">Chính</div></div>
+            <div class="pr"><span>Phiếu đầu kỳ</span><span class="sw"></span></div></div>
+          <div class="pg"><div class="gt">Người</div><div class="pr"><span>Người lập</span><span>Trần Thu Hà</span></div><div class="pr"><span>Được giao</span><span class="dash">Giao cho…</span></div></div></aside>`;
+        return `<div class="scrim"></div><section class="drawer"><div class="rscroll">${head}${band}<div class="above-sum">${sum}</div>
+          ${tabs([['l', 'Dòng hàng', 4], ['sk', 'Sổ kho', 4], ['bt', 'Bút toán', 4], ['lk', 'Liên kết', 0], ['f', 'Tệp đính kèm', 1], ['c', 'Bình luận', 0], ['log', 'Nhật ký', 1]], 'l')}
+          <div class="rbody"><div class="left">${left}</div>${props}</div></div>
+          <footer class="rbar"><span class="mut cnt">4 dòng hàng</span><span class="sp"></span><button class="btn pri">Lưu nháp <span class="kbd">Ctrl S</span></button></footer></section>`;
+      }
+
+      // Chuyển kho đã duyệt, đi qua kho đang đi đường, đã nhận một phần
+      const CHUYEN = [
+        { n: 'Cà phê rang xay Mộc 500g', c: 'TP-RX-500', u: 'gói', sl: 40, nhan: 40, g: 214000 },
+        { n: 'Sữa đặc có đường 380g', c: 'HH-SUA-380', u: 'lon', sl: 96, nhan: 96, g: 21500 },
+        { n: 'Ly giấy 12oz in logo', c: 'HH-LY-12', u: 'cái', sl: 2000, nhan: 1000, g: 2680 },
+        { n: 'Siro đường nâu 750ml', c: 'HH-SIRO-750', u: 'chai', sl: 24, nhan: 0, g: 61500 },
+      ];
+      function chuyen(tab) {
+        const total = CHUYEN.reduce((a, r) => a + r.sl * r.g, 0);
+        const head = rhead({ tile: 'b', icon: 'arrow-left-right', kind: 'Phiếu kho', code: 'PCK-2026-00007', chips: chip('appr', 'Đã duyệt') + chip('part', 'Nhận một phần'),
+          acts: `<button class="ib bd hide-n">${I('chevron-left', 's14')}</button><button class="ib bd hide-n">${I('chevron-right', 's14')}</button><button class="ib bd">${I('ellipsis')}</button><button class="btn pri">${I('package-check', 's14')}Nhận hàng</button>` });
+        const facts = `<div class="purpose">Chuyển hàng bổ sung cho cửa hàng Lê Lợi</div>
+          <div class="facts"><span class="f"><span>Loại phiếu</span><b>Chuyển kho</b></span><span class="f"><span>Từ</span><b>Kho tổng Thủ Đức</b></span><span class="f"><span>Đến</span><b>Cửa hàng Lê Lợi</b></span><span class="f"><span>Qua</span><b>Kho đang đi đường</b></span><span class="f"><span>Ngày hạch toán</span><b>12/12/2026</b></span></div>`;
+        const sum = `<div class="pg"><div class="gt">Giá trị</div><div class="pr big"><span>Giá trị chuyển</span><span class="num">${money(total)} đ</span></div></div>
+          <div class="pg"><div class="gt">Nhận hàng</div><div class="pr"><span>Đã nhận ở Lê Lợi</span><span class="num">${money(40 * 214000 + 96 * 21500 + 1000 * 2680)}</span></div><div class="bar part"><i style="width:76%"></i></div>
+          <div class="pr"><span>Còn đi đường</span><span class="num">${money(1000 * 2680 + 24 * 61500)}</span></div></div>`;
+        let left = '';
+        if (tab === 'l') {
+          const rows = CHUYEN.map((r, i) => {
+            const still = r.sl - r.nhan;
+            const st = still === 0 ? '<span class="grn b5">Đủ</span>' : r.nhan === 0 ? `<span class="amb b5">Chưa nhận</span>` : `<span class="amb b5">${qty(r.nhan)}</span><span class="sub">còn ${qty(still)}</span>`;
+            return `<tr><td class="no">${i + 1}</td><td class="nm">${r.n}<span class="sub">${r.c}</span></td><td class="r">${qty(r.sl)} <span class="mut">${r.u}</span></td><td class="r">${st}</td><td class="r">${money(r.g)}</td><td class="r b6">${money(r.sl * r.g)}</td></tr>`;
+          }).join('');
+          left = `<div class="shead">Dòng hàng <span class="n">4</span></div><div class="tw desk"><table class="tbl"><thead><tr><th class="no">#</th><th>Mặt hàng</th><th class="r">Số lượng</th><th class="r">Đã nhận ở Lê Lợi</th><th class="r">Đơn giá vốn</th><th class="r">Thành tiền</th></tr></thead><tbody>${rows}</tbody></table></div>
+            <div class="phone pcards">${CHUYEN.map((r, i) => `<div class="pcard"><div class="l1"><span class="mut">${i + 1}</span><b style="flex:1">${r.n}</b><b class="num">${money(r.sl * r.g)}</b></div>
+              <div class="l2"><span class="mut">${qty(r.sl)} ${r.u} x ${money(r.g)}</span>${r.sl === r.nhan ? '<span class="grn b5">Đủ</span>' : r.nhan ? `<span class="amb b5">Nhận ${qty(r.nhan)}, còn ${qty(r.sl - r.nhan)}</span>` : '<span class="amb b5">Chưa nhận</span>'}</div></div>`).join('')}</div>
+            <div class="note info" style="margin-top:12px">${I('info')}<div class="nb">Không có bút toán: Kho tổng Thủ Đức, Kho đang đi đường và Cửa hàng Lê Lợi cùng dùng tài khoản 156. Sổ kho vẫn ghi hai chân xuất và nhập.</div></div>`;
+        } else if (tab === 'lk') {
+          left = `<div class="shead">Phiếu nhận hàng <span class="n">1</span></div>
+            <div class="tw"><table class="tbl"><thead><tr><th>Số</th><th>Trạng thái</th><th>Ngày hạch toán</th><th>Nhận</th><th class="r">Giá trị</th></tr></thead><tbody>
+            <tr><td><a class="link">PCK-2026-00009</a></td><td>${chip('appr', 'Đã duyệt')}</td><td>13/12/2026</td><td>3 dòng, đủ 2 dòng</td><td class="r">${money(40 * 214000 + 96 * 21500 + 1000 * 2680)}</td></tr></tbody></table></div>
+            <div class="pnote" style="margin-top:8px">Nhận phần còn lại bằng nút "Nhận hàng": máy lập một phiếu nhận mới, lấy sẵn 2 dòng chưa đủ.</div>
+            <div class="shead">Chứng từ gốc <span class="n">0</span></div><div class="mut">Phiếu này được lập tay, không từ yêu cầu vật tư nào.</div>`;
+        } else if (tab === 'log') {
+          left = `<div class="tools" style="margin-top:0"><button class="btn sec sm">${I('calendar', 's14')}Mọi lúc</button><button class="btn sec sm">Mọi thay đổi</button><button class="btn sec sm">Mọi người</button></div>
+            <div class="log"><div class="day">13/12/2026</div>
+            <div class="ev"><div class="av">LQ</div><div class="tx">Lê Minh Quân lập phiếu nhận <a class="link">PCK-2026-00009</a> và xác nhận, nhận 3 dòng<div class="chg">Trạng thái nhận <s>Đang đi đường</s> ${I('arrow-right', 's12')} <b>Nhận một phần</b></div></div><span class="tm">16:05</span></div>
+            <div class="day">12/12/2026</div>
+            <div class="ev"><div class="av">TH</div><div class="tx">Trần Thu Hà xác nhận phiếu, ghi sổ kho 4 dòng vào Kho đang đi đường<div class="chg">Trạng thái <s>Nháp</s> ${I('arrow-right', 's12')} <b>Đã duyệt</b></div></div><span class="tm">09:32</span></div>
+            <div class="ev"><div class="av">TH</div><div class="tx">Trần Thu Hà sửa dòng 3 Ly giấy 12oz in logo<div class="chg">Số lượng <s>1.500</s> ${I('arrow-right', 's12')} <b>2.000</b></div></div><span class="tm">09:28</span></div>
+            <div class="ev"><div class="av">TH</div><div class="tx">Trần Thu Hà lập phiếu</div><span class="tm">09:10</span></div></div>`;
+        }
+        const props = `<aside class="props"><div class="summary">${sum}</div>
+          <div class="pg"><div class="gt">Kế toán</div><div class="pr"><span>Tài khoản kho</span><span>156 Hàng hoá</span></div><div class="pr"><span>Bút toán</span><span class="mut">Không có</span></div></div>
+          <div class="pg"><div class="gt">Người</div><div class="pr"><span>Người lập</span><span>Trần Thu Hà</span></div><div class="pr"><span>Người nhận</span><span>Lê Minh Quân</span></div><div class="pr"><span>Được giao</span><span class="dash">Giao cho…</span></div></div></aside>`;
+        return `<div class="scrim"></div><section class="drawer"><div class="rscroll">${head}${facts}<div class="above-sum">${sum}</div>
+          ${tabs([['l', 'Dòng hàng', 4], ['sk', 'Sổ kho', 8], ['bt', 'Bút toán', 0], ['lk', 'Liên kết', 1], ['f', 'Tệp đính kèm', 0], ['c', 'Bình luận', 1], ['log', 'Nhật ký', 4]], tab)}
+          <div class="rbody"><div class="left">${left}</div>${props}</div></div></section>`;
+      }
+
+      // Nhập kho đã huỷ
+      function nhapHuy() {
+        const L = [
+          { n: 'Sữa đặc có đường 380g', u: 'lon', sl: 48, g: 21000 },
+          { n: 'Siro đường nâu 750ml', u: 'chai', sl: 12, g: 60500 },
+          { n: 'Ly giấy 12oz in logo', u: 'cái', sl: 500, g: 2600 },
+        ];
+        const tot = L.reduce((a, r) => a + r.sl * r.g, 0);
+        const head = rhead({ tile: 'g', icon: 'arrow-down-to-line', kind: 'Phiếu kho', code: 'PNK-2026-00118', chips: chip('cancel', 'Đã huỷ'),
+          acts: `<button class="ib bd">${I('ellipsis')}</button><button class="btn pri">Sửa đổi</button>` });
+        const facts = `<div class="purpose">Nhập hàng khuyến mại nhà cung cấp tặng</div>
+          <div class="facts"><span class="f"><span>Loại phiếu</span><b>Nhập kho</b></span><span class="f"><span>Kho nhập</span><b>Cửa hàng Lê Lợi</b></span><span class="f"><span>Ngày hạch toán</span><b>04/12/2026</b></span><span class="f"><span>Huỷ</span><b>06/12/2026 bởi Phạm Đức Anh</b></span></div>`;
+        const sum = `<div class="pg"><div class="gt">Giá trị</div><div class="pr big"><span>Giá trị nhập</span><span class="num">${money(tot)} đ</span></div></div>`;
+        const left = `<div class="note">${I('undo-2')}<div class="nb">Phiếu đã huỷ. Sổ kho và bút toán đã được ghi đảo ngày 06/12/2026, nên tồn của Cửa hàng Lê Lợi không còn tính các dòng này. Lý do huỷ: "Nhập nhầm kho, đúng ra là Kho tổng".</div></div>
+          <div class="shead">Dòng hàng <span class="n">3</span></div>
+          <div class="tw desk"><table class="tbl"><thead><tr><th class="no">#</th><th>Mặt hàng</th><th class="r">Số lượng</th><th class="r">Đơn giá nhập</th><th class="r">Thành tiền</th></tr></thead><tbody>
+          ${L.map((r, i) => `<tr><td class="no">${i + 1}</td><td class="nm">${r.n}</td><td class="r">${qty(r.sl)} <span class="mut">${r.u}</span></td><td class="r">${money(r.g)}</td><td class="r b6">${money(r.sl * r.g)}</td></tr>`).join('')}</tbody></table></div>
+          <div class="phone pcards">${L.map((r, i) => `<div class="pcard"><div class="l1"><span class="mut">${i + 1}</span><b style="flex:1">${r.n}</b><b>${money(r.sl * r.g)}</b></div><div class="t12 mut">${qty(r.sl)} ${r.u} x ${money(r.g)}</div></div>`).join('')}</div>`;
+        const props = `<aside class="props"><div class="summary">${sum}</div>
+          <div class="pg"><div class="gt">Kế toán</div><div class="pr"><span>Tài khoản đối ứng</span><span>711 Thu nhập khác</span></div><div class="pr"><span>Tài khoản kho</span><span>156 Hàng hoá</span></div></div>
+          <div class="pg"><div class="gt">Người</div><div class="pr"><span>Người lập</span><span>Phạm Đức Anh</span></div><div class="pr"><span>Được giao</span><span class="mut">Không ai</span></div></div></aside>`;
+        return `<div class="scrim"></div><section class="drawer"><div class="rscroll">${head}${facts}<div class="above-sum">${sum}</div>
+          ${tabs([['l', 'Dòng hàng', 3], ['sk', 'Sổ kho', 6], ['bt', 'Bút toán', 4], ['lk', 'Liên kết', 0], ['f', 'Tệp đính kèm', 0], ['c', 'Bình luận', 2], ['log', 'Nhật ký', 3]], 'l')}
+          <div class="rbody"><div class="left">${left}</div>${props}</div></div></section>`;
+      }
+
+      // Phiếu xuất có mặt hàng tính giá đích danh: mỗi dòng chọn đúng một lô nhập, đơn giá vốn = đơn giá lô (k1-phuong-phap 3.1).
+      const LOTS = [
+        ['PNK-2026-00098', '21/11/2026', 12, 1420000],
+        ['PNK-2026-00113', '06/12/2026', 8, 1385000],
+        ['PNK-2026-00071', '02/10/2026', 0.5, 1460000],
+      ];
+      const XLO = [
+        { n: 'Cà phê nhân Geisha Panama', u: 'kg', lot: LOTS[0], sl: 5, m: 'Đích danh' },
+        { n: 'Cà phê nhân Geisha Panama', u: 'kg', lot: LOTS[1], sl: 2, m: 'Đích danh', open: true },
+        { n: 'Cà phê nhân Arabica Cầu Đất', u: 'kg', ton: 235, sl: 20, g: 182000, m: 'Nhập trước, xuất trước' },
+      ];
+      function xuatLo() {
+        const rate = (r) => (r.lot ? r.lot[3] : r.g);
+        const total = XLO.reduce((a, r) => a + r.sl * rate(r), 0);
+        const lotMenu = `<div class="menu" role="listbox" style="width:340px">${LOTS.map((l, i) => `<div class="o ${i === 1 ? 'on' : ''}"><span class="ck">${i === 1 ? I('check', 's14') : ''}</span>
+            <span style="flex:1">${l[0]}<span class="s">Nhập ${l[1]}, còn ${qty(i === 0 ? l[2] - 5 : l[2])} kg${i === 0 ? ' sau dòng 1' : ''}</span></span><span class="num b5">${money(l[3])}</span></div>`).join('')}
+            <div class="ft">Chọn đúng lô đã nhập. Một dòng một lô; cần lấy nhiều lô thì thêm dòng. Không xuất quá số còn của lô.</div></div>`;
+        const lotCell = (r) => r.lot
+          ? `<div class="rel"><div class="in sel ${r.open ? 'focus' : ''}"><span class="v">${r.lot[0]}</span></div>${r.open ? lotMenu : ''}</div>`
+          : '';
+        const rows = XLO.map((r, i) => `<tr><td class="no">${i + 1}</td>
+            <td class="nm" style="min-width:150px"><span class="op">${I('chevron-right', 's14')}</span>${r.n}</td>
+            <td style="width:168px">${lotCell(r)}</td>
+            <td class="r nw">${r.lot ? `${qty(i === 1 ? r.lot[2] : r.lot[2])}<span class="sub">còn của lô</span>` : qty(r.ton)}</td>
+            <td style="width:112px"><div style="display:flex;gap:6px;align-items:center"><div class="in r" style="width:60px">${qty(r.sl)}</div><span class="mut">${r.u}</span></div></td>
+            <td class="r">${money(rate(r))}</td><td class="r b6">${money(r.sl * rate(r))}</td><td class="bin">${I('trash-2', 's14')}</td></tr>`).join('');
+        const table = `<div class="tw desk" style="overflow:visible"><table class="tbl"><thead><tr><th class="no">#</th><th>Mặt hàng</th><th>Lô nhập</th><th class="r">Tồn ở kho xuất</th><th class="r">Số lượng</th><th class="r">Đơn giá vốn</th><th class="r">Thành tiền</th><th class="bin">${I('settings-2', 's14')}</th></tr></thead>
+            <tbody>${rows}</tbody></table>
+            <div class="addrow"><button class="btn">${I('plus', 's14')}Thêm dòng hàng</button><span class="t12 mut">Cột Lô nhập chỉ có ô với mặt hàng tính giá đích danh</span></div></div>
+          <div class="phone pcards">${XLO.map((r, i) => `<div class="pcard"><div class="l1"><span class="mut">${i + 1}</span><b style="flex:1">${r.n}</b>${I('chevron-right', 's14')}</div>
+            ${r.lot ? `<div class="l2" style="align-items:center"><span class="mut">Lô nhập</span><div class="in sel ${r.open ? 'focus' : ''}" style="width:190px;height:44px"><span class="v">${r.lot[0]}</span></div></div>` : ''}
+            <div class="l2"><span class="mut">${r.lot ? 'Còn của lô' : 'Tồn ở kho xuất'}</span><span>${qty(r.lot ? r.lot[2] : r.ton)} ${r.u}</span></div>
+            <div class="l2" style="align-items:center"><span class="mut">Số lượng</span><div style="display:flex;gap:6px;align-items:center"><div class="in r" style="width:110px;height:44px">${qty(r.sl)}</div><span class="mut">${r.u}</span></div></div>
+            <div class="l2"><span class="mut">${money(rate(r))} x ${qty(r.sl)}</span><b>${money(r.sl * rate(r))}</b></div></div>`).join('')}
+            <button class="btn out" style="justify-content:center">${I('plus', 's14')}Thêm dòng hàng</button></div>`;
+        const head = rhead({ tile: 'a', icon: 'arrow-up-from-line', kind: 'Phiếu kho', code: 'PXK-2026-00043', chips: chip('draft', 'Nháp'),
+          acts: `<button class="ib bd">${I('ellipsis')}</button><button class="btn pri">${I('send', 's14')}Xác nhận</button>` });
+        const band = `<div class="band">
+          <div class="fl"><label>Loại phiếu <span class="st">*</span></label><div class="in sel">Xuất dùng nội bộ</div><div class="hint">Xuất kho</div></div>
+          <div class="fl"><label>Kho xuất <span class="st">*</span></label><div class="in sel">Kho xưởng rang Bình Dương</div></div>
+          <div class="fl"><label>Ngày hạch toán <span class="st">*</span></label><div class="in lock">15/12/2026<span style="margin-left:auto" class="mut">${I('lock', 's12')}</span></div><div class="hint">Hôm nay</div></div>
+          <div class="fl wide"><label>Diễn giải</label><div class="in grow">Rang mẻ thử Geisha phối Arabica cho khách sỉ</div></div></div>`;
+        const sum = `<div class="pg"><div class="gt">Giá trị</div><div class="pr big"><span>Giá trị xuất</span><span class="num">${money(total)} đ</span></div>
+          <div class="pnote">Hai dòng Geisha lấy đúng giá của lô đã chọn, không phải giá tạm.</div></div>`;
+        const props = `<aside class="props"><div class="summary">${sum}</div>
+          <div class="pg"><div class="gt">Kế toán</div>
+            <div class="pr stack"><span>Tài khoản đối ứng</span><div class="in sel"><span class="v">154 Chi phí sản xuất, kinh doanh dở dang</span></div></div>
+            <div class="pr"><span>Trung tâm chi phí</span><div class="in sel">Xưởng rang</div></div>
+            <div class="pr"><span>Tài khoản kho</span><span>theo mặt hàng</span></div></div>
+          <div class="pg"><div class="gt">Người</div><div class="pr"><span>Người lập</span><span>Trần Thu Hà</span></div></div></aside>`;
+        return `<div class="scrim"></div><section class="drawer"><div class="rscroll">${head}${band}<div class="above-sum">${sum}</div>
+          ${tabs([['l', 'Dòng hàng', 3], ['sk', 'Sổ kho', 3], ['bt', 'Bút toán', 2], ['lk', 'Liên kết', 0], ['f', 'Tệp đính kèm', 0], ['c', 'Bình luận', 0], ['log', 'Nhật ký', 1]], 'l')}
+          <div class="rbody"><div class="left"><div class="shead">Dòng hàng <span class="n">3</span></div>${table}</div>${props}</div></div>
+          <footer class="rbar"><span class="mut cnt">3 dòng hàng</span><span class="sp"></span><button class="btn gh">Bỏ thay đổi <span class="kbd">Esc</span></button><button class="btn pri">Lưu nháp <span class="kbd">Ctrl S</span></button></footer></section>`;
+      }
+
+      // Tab Sổ kho của một phiếu (xem trước khi còn nháp)
+      function xuatSoKho() {
+        const base = xuatDraft(false);
+        const rows = [
+          ['Kho tổng Thủ Đức', 'Cà phê nhân Arabica Cầu Đất', -120, 182904, 78.5, 'kg'],
+          ['Kho tổng Thủ Đức', 'Cà phê nhân Robusta Đắk Lắk', -60, 96500, -12, 'kg'],
+          ['Kho tổng Thủ Đức', 'Túi zip giấy kraft 500g', -500, 1150, 1900, 'cái'],
+          ['Cửa hàng Lê Lợi', 'Cân điện tử 30 kg', -1, 1250000, 2, 'cái'],
+        ];
+        const table = `<div class="note warn">${I('eye')}<div class="nb">Xem trước: sổ kho sẽ ghi các dòng này khi phiếu được xác nhận. Chưa có gì được ghi.</div></div>
+          <div class="tw" style="margin-top:12px"><table class="tbl"><thead><tr><th>Kho</th><th>Mặt hàng</th><th class="r">Nhập, xuất</th><th class="r">Đơn giá vốn</th><th class="r">Giá trị thay đổi</th><th class="r">Tồn sau</th></tr></thead><tbody>
+          ${rows.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td><td class="r red">${qty(r[2])} <span class="mut">${r[5]}</span></td><td class="r">${money(r[3])}</td><td class="r">${money(r[2] * r[3])}</td><td class="r ${r[4] < 0 ? 'red b6' : ''}">${qty(r[4])}</td></tr>`).join('')}</tbody></table></div>`;
+        return base.replace(/<div class="left">[\s\S]*?<\/div><aside/, `<div class="left">${table}</div><aside`).replace('<a class="on ">Dòng hàng', '<a class=" ">Dòng hàng').replace('<a class=" ">Sổ kho', '<a class="on ">Sổ kho');
+      }
+
+      const listBg = () => listPage('list');
+      page({
+        states: [
+          ['list', 'Danh sách'], ['empty', 'Danh sách trống'], ['xuat-nhap', 'Xuất kho nháp'], ['xuat-dong', 'Xuất: chi tiết dòng'], ['xuat-sokho', 'Xuất: tab Sổ kho'], ['xuat-lo', 'Xuất: lô đích danh'],
+          ['nhap-nhap', 'Nhập kho nháp'], ['chuyen', 'Chuyển kho đã duyệt'], ['chuyen-lienket', 'Chuyển: Liên kết'], ['chuyen-nhatky', 'Chuyển: Nhật ký'], ['nhap-huy', 'Nhập kho đã huỷ'],
+        ],
+        render: (s) => {
+          const crumb = ['Kho', 'Phiếu kho'];
+          if (s === 'list' || s === 'empty') return shell({ active: 'phieu-kho', crumb, body: listPage(s) });
+          const ov = { 'xuat-nhap': () => xuatDraft(false), 'xuat-dong': () => xuatDraft(true), 'xuat-sokho': xuatSoKho, 'xuat-lo': xuatLo, 'nhap-nhap': nhapDraft, chuyen: () => chuyen('l'), 'chuyen-lienket': () => chuyen('lk'), 'chuyen-nhatky': () => chuyen('log'), 'nhap-huy': nhapHuy }[s]();
+          return shell({ active: 'phieu-kho', crumb, body: listBg(), overlay: ov });
+        },
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kho, tổng quan</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="kho.css" />
+    <script src="icons.js"></script>
+    <script src="kho.js"></script>
+    <style>
+      /* Trang chủ phân hệ theo client/pages/subsystem-home/overview.tsx: sơ đồ quy trình bên trái, cột 340px bên phải
+         cho "Cần chú ý" và "Mới cập nhật". Hẹp hơn 920px: sơ đồ chiếm cả hàng, hai khối kia đứng cạnh nhau; điện thoại
+         theo thứ tự Cần chú ý, sơ đồ, Mới cập nhật. */
+      .ovw { container-type: inline-size; margin-top: 16px; }
+      .ov { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+      .ov > .flows { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+      @container (min-width: 600px) {
+        .ov { grid-template-columns: 1fr 1fr; gap: 20px; }
+        .ov > .flows { order: -1; grid-column: span 2; }
+      }
+      @container (min-width: 920px) {
+        .ov { grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto 1fr; align-items: start; }
+        .ov > .flows { grid-column: 1; grid-row: 1 / span 2; }
+        .ov > .side { grid-column: 2; }
+      }
+      .lane { container-type: inline-size; border: 1px solid var(--b); border-radius: 12px; background: var(--card); padding: 12px 16px 8px; }
+      .lane h2 { margin: 0; font-size: 14px; font-weight: 600; }
+      .lg { position: relative; margin-top: 12px; --row: 5.75rem; --tile: 2.75rem; }
+      @container (min-width: 30rem) { .lg { --row: 6rem; --tile: 3.5rem; } }
+      .lg ul { display: grid; margin: 0; padding: 0; list-style: none; }
+      .lg li { display: flex; justify-content: center; align-items: flex-start; min-width: 0; }
+      .lg .st { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; max-width: 11rem; padding-top: 4px; }
+      .lg .tl { width: var(--tile); height: var(--tile); border-radius: 16px; display: grid; place-items: center; background: color-mix(in srgb, var(--t-teal) 16%, var(--card)); color: #0f766e; }
+      .lg .tl.dsh { outline: 1px dashed currentColor; outline-offset: 3px; }
+      .lg .tl.hov { box-shadow: 0 0 0 2px currentColor; }
+      .lg .nm { font-size: 13px; line-height: 18px; font-weight: 500; text-align: center; white-space: nowrap; }
+      .lg .nm.u { text-decoration: underline; text-underline-offset: 2px; }
+      .lg .w { position: absolute; pointer-events: none; border-color: color-mix(in srgb, var(--mut) 65%, var(--card)); border-style: solid; border-width: 0; }
+      .lg .w.h { border-top-width: 1.5px; }
+      .lg .w.v { border-left-width: 1.5px; }
+      .lg .w.hd { width: 7px; height: 7px; border-top-width: 1.5px; border-right-width: 1.5px; transform: translate(-100%, -50%) rotate(45deg); margin-top: 0.75px; }
+      :root[data-theme='dark'] .lg .tl { color: #5eead4; }
+      .sec { border: 1px solid var(--b); border-radius: 12px; background: var(--card); padding: 12px 0 6px; min-width: 0; }
+      .sec h2 { margin: 0 16px 6px; font-size: 14px; font-weight: 600; display: flex; gap: 8px; align-items: baseline; }
+      .sec h2 .sp { flex: 1; }
+      .ln { display: flex; align-items: center; gap: 10px; padding: 7px 16px; min-height: 40px; font-size: 13px; }
+      .ln + .ln { border-top: 1px solid var(--bl); }
+      .ln .gr { flex: 1; min-width: 0; }
+      .ln .gr .s { display: block; font-size: 12px; line-height: 16px; color: var(--mut); }
+      .cnt { min-width: 26px; height: 22px; padding: 0 6px; border-radius: 6px; display: inline-grid; place-items: center; font-size: 12px; font-weight: 600; flex: none; background: color-mix(in srgb, var(--c) var(--mix), var(--card)); color: var(--f); }
+      .cnt.rose { --c: var(--c-cancel); --f: var(--f-cancel); }
+      .cnt.amber { --c: var(--c-transit); --f: var(--f-transit); }
+      .cnt.blue { --c: var(--c-draft); --f: var(--f-draft); }
+      .cnt.violet { --c: var(--c-open); --f: var(--f-open); }
+      .cnt.teal { --c: var(--c-closed); --f: var(--f-closed); }
+      .ln .amt { font-variant-numeric: tabular-nums; font-weight: 500; white-space: nowrap; }
+      .ln > svg:last-child { color: var(--mut); }
+      .val .big { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+      .gbar { display: grid; grid-template-columns: minmax(8rem, 13rem) minmax(0, 1fr) 7.5rem; gap: 6px 12px; align-items: center; margin-top: 14px; font-size: 13px; }
+      .gbar .tr { height: 10px; border-radius: 3px; background: var(--bl); overflow: hidden; }
+      .gbar .tr > i { display: block; height: 100%; background: color-mix(in srgb, var(--t-teal) 70%, var(--card)); border-radius: 3px; }
+      .gbar .r { text-align: right; font-variant-numeric: tabular-nums; }
+      @media (max-width: 639px) { .gbar { grid-template-columns: minmax(0, 1fr) 6.5rem; } .gbar .tr { grid-column: 1 / -1; order: 0; } }
+    </style>
+  </head>
+  <body>
+    <script>
+      // Trang chủ phân hệ Kho. Dữ liệu giả: công ty rang xay cà phê, chế độ TT133, kê khai thường xuyên.
+      const { I, chip, money, shell, page } = K;
+
+      // Một thẻ quy trình: lưới ô bằng nhau, mũi tên vuông góc, vẽ bằng calc() như process-diagram.tsx.
+      function lane({ title, cols, rows, steps, edges, hover }) {
+        const at = Object.fromEntries(steps.map((s) => [s[0], s]));
+        const x = (c) => ((c + 0.5) / cols) * 100;
+        const y = (r) => `calc(var(--row) * ${r} + var(--tile) / 2 + 0.25rem)`;
+        const GAP = '(var(--tile) / 2 + 5px)';
+        const wires = edges.map(([a, b]) => {
+          const f = at[a], t = at[b];
+          const fans = edges.filter(([id]) => id === a).length > 1;
+          const turn = ((fans ? f[3] + 1 : t[3]) / cols) * 100;
+          const start = `calc(${x(f[3])}% + ${GAP})`, end = `calc(${100 - x(t[3])}% + ${GAP})`;
+          const line = f[4] === t[4]
+            ? `<span class="w h" style="top:${y(t[4])};left:${start};right:${end}"></span>`
+            : `<span class="w h" style="top:${y(f[4])};left:${start};right:${100 - turn}%"></span>
+               <span class="w v" style="top:${y(Math.min(f[4], t[4]))};left:${turn}%;height:calc(var(--row) * ${Math.abs(t[4] - f[4])})"></span>
+               <span class="w h" style="top:${y(t[4])};left:${turn}%;right:${end}"></span>`;
+          return line + `<span class="w hd" style="top:${y(t[4])};left:calc(${x(t[3])}% - ${GAP})"></span>`;
+        }).join('');
+        const cells = steps.map(([id, icon, name, c, r, dashed]) => `<li style="grid-column:${c + 1};grid-row:${r + 1}"><a class="st">
+            <span class="tl ${dashed ? 'dsh' : ''} ${hover === id ? 'hov' : ''}">${I(icon, 's24')}</span><span class="nm ${hover === id ? 'u' : ''}">${name}</span></a></li>`).join('');
+        return `<section class="lane"><h2>${title}</h2><div class="lg"><div aria-hidden="true">${wires}</div>
+          <ul style="grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},var(--row))">${cells}</ul></div></section>`;
+      }
+
+      const flowMain = (hover) => lane({
+        title: 'Nhập, xuất và tồn kho',
+        cols: 4, rows: 2, hover,
+        steps: [
+          ['pk', 'arrow-left-right', 'Phiếu kho', 0, 0],
+          ['kk', 'clipboard-check', 'Kiểm kê', 0, 1],
+          ['sk', 'book-open', 'Sổ kho', 1, 0],
+          ['tk', 'boxes', 'Tồn kho', 2, 0],
+          ['ck', 'calendar-check', 'Cuối kỳ kho', 3, 0, true],
+        ],
+        edges: [['pk', 'sk'], ['kk', 'sk'], ['sk', 'tk'], ['tk', 'ck']],
+      });
+      const flowCat = lane({
+        title: 'Danh mục của kho',
+        cols: 3, rows: 2,
+        steps: [
+          ['ng', 'folder-tree', 'Nhóm hàng', 0, 0],
+          ['dv', 'ruler', 'Đơn vị tính', 0, 1],
+          ['mh', 'package', 'Mặt hàng', 1, 0],
+          ['kh', 'map-pin-house', 'Kho', 1, 1],
+          ['pk2', 'arrow-left-right', 'Phiếu kho', 2, 0],
+        ],
+        edges: [['ng', 'mh'], ['dv', 'mh'], ['mh', 'pk2'], ['kh', 'pk2']],
+      });
+
+      const GROUPS = [
+        ['Thành phẩm', '155', 486000000],
+        ['Nguyên vật liệu', '152', 412000000],
+        ['Hàng hoá', '156', 298000000],
+        ['Công cụ dụng cụ', '153', 88560000],
+      ];
+      const value = `<section class="card val"><div class="ct">Giá trị tồn kho<span class="sp"></span><a class="link t13">Mở báo cáo tồn kho ${I('chevron-right', 's14')}</a></div>
+        <div class="big"><span class="t28 num">1.284.560.000 đ</span><span class="mut t14">142 mặt hàng ở 5 kho, đến 15/12/2026</span></div>
+        <div class="t13 mut" style="margin-top:4px">Tăng 62.400.000 đ so với cuối tháng 11. 18 mặt hàng đang tính đơn giá tạm, chờ chốt tháng 12.</div>
+        <div class="gbar">${GROUPS.map(([g, tk, v]) => `<span>${g} <span class="mut">TK ${tk}</span></span><span class="tr"><i style="width:${(v / GROUPS[0][2]) * 100}%"></i></span><span class="r b5">${money(v)}</span>`).join('')}</div></section>`;
+
+      const ATT = [
+        ['rose', '7', 'Mặt hàng dưới mức tồn tối thiểu', 'Ở 4 kho, nhiều nhất Thảo Điền', ''],
+        ['amber', '2', 'Phiếu chuyển còn đi đường', 'Lâu nhất 7 ngày', '6.836.000'],
+        ['violet', '1', 'Tháng 11 chưa chốt giá bình quân', '18 mặt hàng, 214 dòng xuất giá tạm', ''],
+        ['blue', '4', 'Phiếu nháp chưa xác nhận', '3 phiếu kho, 1 phiếu kiểm kê', ''],
+        ['rose', '1', 'Giá trị kho lệch sổ cái', 'TK 152 lệch đến 30/11', '1.250.000'],
+      ];
+      const attention = (empty) => `<section class="sec side"><h2>Cần chú ý</h2>${(empty
+        ? [['blue', '5', 'Kho chưa có tồn đầu kỳ', 'Lập phiếu kiểm kê với mục đích "Tồn đầu kỳ"', ''], ['amber', '1', 'Chưa chọn cách tính giá mặc định', 'Đang dùng Bình quân cuối kỳ, đổi được tới khi có phiếu đầu tiên', '']]
+        : ATT).map(([c, n, t, s, a]) => `<a class="ln"><span class="cnt ${c}">${n}</span><span class="gr">${t}<span class="s">${s}</span></span>${a ? `<span class="amt">${a}</span>` : ''}${I('chevron-right', 's14')}</a>`).join('')}</section>`;
+
+      const REC = [
+        ['PXK-2026-00042', 'Xuất dùng nội bộ, Kho tổng Thủ Đức', chip('draft', 'Nháp'), '12 phút trước'],
+        ['KK-2026-00004', 'Kiểm kê Kho tổng Thủ Đức, 38/52 đã đếm', chip('draft', 'Nháp'), '40 phút trước'],
+        ['PCK-2026-00007', 'Kho tổng Thủ Đức sang Cửa hàng Lê Lợi', chip('part', 'Nhận một phần'), '1 giờ trước'],
+        ['PNK-2026-00121', 'Nhập thành phẩm từ xưởng rang', chip('appr', 'Đã duyệt'), '2 giờ trước'],
+        ['PNK-2026-00118', 'Nhập trả lại từ Cửa hàng Thảo Điền', chip('cancel', 'Đã huỷ'), 'Hôm qua'],
+      ];
+      const recent = (empty) => `<section class="sec side"><h2>Mới cập nhật</h2>${empty
+        ? '<div class="ln mut">Chưa có phiếu kho nào. Phiếu vừa lập hay vừa đổi sẽ hiện ở đây.</div>'
+        : REC.map(([c, s, ch, tm]) => `<a class="ln"><span class="gr"><b class="b6">${c}</b><span class="s">${s}</span><span class="s">${tm}</span></span>${ch}</a>`).join('')}</section>`;
+
+      function body(s) {
+        const empty = s === 'moi';
+        const head = `<div class="ph"><div class="tile t">${I('warehouse')}</div><div><h1>Kho</h1><div class="mut t13">Nhập, xuất, chuyển kho, kiểm kê và giá trị hàng tồn</div></div></div>`;
+        const flows = `<div class="flows">${flowMain(s === 'hover' ? 'sk' : '')}${empty ? '' : value}${flowCat}</div>`;
+        return head + `<div class="ovw"><div class="ov">${attention(empty)}${flows}${recent(empty)}</div></div>`;
+      }
+
+      page({
+        states: [['mac-dinh', 'Đang dùng'], ['hover', 'Rê chuột vào Sổ kho'], ['moi', 'Công ty mới, chưa có hàng']],
+        render: (s) => shell({ active: 'tong-quan', crumb: ['Kho', 'Tổng quan'], body: body(s) }),
+      });
+    </script>
+  </body>
+</html>

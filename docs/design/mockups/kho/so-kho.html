@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sổ kho</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="kho.css" />
+    <script src="icons.js"></script>
+    <script src="kho.js"></script>
+  </head>
+  <body>
+    <script>
+      // Sổ kho: mỗi lần hàng vào hoặc ra kho một dòng. Dữ liệu giả.
+      const { I, chip, money, qty, shell, page } = K;
+
+      const filterBar = (one) => `<div class="tools" style="margin-top:14px">
+          <button class="btn out">${I('calendar-range', 's14')}01/12/2026 – 15/12/2026</button>
+          <button class="btn out">${one ? 'Kho tổng Thủ Đức' : 'Mọi kho'}${I('chevron-down', 's14')}</button>
+          <button class="btn out">${one ? 'Cà phê nhân Arabica Cầu Đất' : 'Mọi mặt hàng'}${I('chevron-down', 's14')}</button>
+          <button class="btn sec">${I('list-filter', 's14')}Lọc</button><button class="btn gh desk-l">Báo cáo đã lưu</button>
+          <div style="flex:1" class="desk-l"></div><button class="btn sec desk-l">${I('file-spreadsheet', 's14')}Xuất Excel</button><button class="ib bd">${I('ellipsis')}</button></div>`;
+
+      function oneCard() {
+        // một mặt hàng ở một kho: thẻ kho
+        const R = [
+          ['02/12/2026', 'PNK-2026-00117', 'Nhập kho', 'Nhập theo hoá đơn mua HDM-2026-00052', 200, 0, 185600],
+          ['04/12/2026', 'PXK-2026-00038', 'Xuất kho', 'Xuất nhân cho xưởng rang tuần 49', 0, 180, null],
+          ['09/12/2026', 'PXK-2026-00040', 'Xuất kho', 'Xuất nhân cho xưởng rang tuần 50', 0, 160, null],
+          ['10/12/2026', 'PNK-2026-00119', 'Nhập kho', 'Nhập bổ sung', 160, 0, 181630],
+          ['12/12/2026', 'PCK-2026-00008', 'Chuyển kho', 'Sang Kho xưởng rang Bình Dương', 0, 80, null],
+          ['15/12/2026', 'KK-2026-00004', 'Kiểm kê', 'Kiểm kê cuối tháng 12, ca chiều', 0, 1.5, null],
+        ];
+        // FIFO: lớp tồn đầu 260 kg giá 182.000
+        let q = 260, v = 260 * 182000;
+        const layers = [[260, 182000]];
+        const rows = R.map((r) => {
+          let dv;
+          if (r[4]) { layers.push([r[4], r[6]]); dv = r[4] * r[6]; }
+          else { let need = r[5]; dv = 0; while (need > 0) { const L = layers[0]; const t = Math.min(need, L[0]); dv -= t * L[1]; L[0] -= t; need -= t; if (!L[0]) layers.shift(); } }
+          q += r[4] - r[5]; v += dv;
+          return { r, dv, q, v, rate: q ? v / q : 0 };
+        });
+        const inQ = R.reduce((a, r) => a + r[4], 0), outQ = R.reduce((a, r) => a + r[5], 0);
+        const inV = rows.filter((x) => x.dv > 0).reduce((a, x) => a + x.dv, 0), outV = rows.filter((x) => x.dv < 0).reduce((a, x) => a + x.dv, 0);
+        const strip = `<div class="card" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;padding:12px 0;margin-bottom:12px">
+            <div style="padding:0 16px"><div class="t12 mut">Nhập trong kỳ</div><div class="t16 b6 num">+${qty(inQ)} kg <span class="mut b5 t14">${money(inV)}</span></div></div>
+            <div style="padding:0 16px;border-left:1px solid var(--b)"><div class="t12 mut">Xuất trong kỳ</div><div class="t16 b6 num">−${qty(outQ)} kg <span class="mut b5 t14">${money(-outV)}</span></div></div></div>`;
+        const desk = `<div class="tw desk-l"><table class="tbl"><thead><tr><th>Ngày</th><th>Chứng từ</th><th class="r">Nhập</th><th class="r">Xuất</th><th class="r">Tồn</th><th class="r">Đơn giá vốn</th><th class="r">Giá trị thay đổi</th><th class="r">Giá trị tồn</th></tr></thead><tbody>
+          <tr class="grp"><td>01/12/2026</td><td class="b6">Tồn đầu kỳ</td><td></td><td></td><td class="r b6">260</td><td class="r">182.000</td><td></td><td class="r b6">${money(260 * 182000)}</td></tr>
+          ${rows.map(({ r, dv, q, v, rate }) => `<tr><td>${r[0]}</td><td><a class="link">${r[1]}</a><span class="sub">${r[2]}: ${r[3]}</span></td>
+            <td class="r">${r[4] ? qty(r[4]) : ''}</td><td class="r">${r[5] ? qty(r[5]) : ''}</td><td class="r">${qty(q)}</td><td class="r">${money(rate)}</td>
+            <td class="r ${dv < 0 ? 'red' : 'grn'}">${dv > 0 ? '+' : ''}${money(dv)}</td><td class="r b5">${money(v)}</td></tr>`).join('')}
+          <tr class="tot"><td>15/12/2026</td><td>Tồn cuối kỳ</td><td></td><td></td><td class="r">${qty(q)}</td><td class="r">${money(v / q)}</td><td></td><td class="r">${money(v)}</td></tr></tbody></table></div>
+          <div class="pcards phone-l">${rows.map(({ r, dv, q }) => `<div class="pcard"><div class="l1"><a class="link">${r[1]}</a><span class="sp"></span><span class="${dv < 0 ? 'red' : 'grn'} b6 num">${r[4] ? '+' + qty(r[4]) : '−' + qty(r[5])} kg</span></div><div class="l2"><span class="mut">${r[0]} ${r[2]}</span><span class="mut">Tồn ${qty(q)}</span></div><div class="l2"><span class="t12 mut">${r[3]}</span><span class="t12 ${dv < 0 ? 'red' : 'grn'} num">${dv > 0 ? '+' : ''}${money(dv)}</span></div></div>`).join('')}</div>`;
+        return `<div class="ph"><div class="tile t">${I('book-open')}</div><h1>Sổ kho</h1><div class="sp"></div><button class="btn sec desk-l">${I('printer', 's14')}In thẻ kho</button></div>
+          ${filterBar(true)}
+          <div class="tools" style="margin-top:-4px"><span class="cchip"><span class="k">Cách tính giá</span><b>Nhập trước, xuất trước</b></span><span class="t12 mut">Tài khoản 152 Nguyên liệu, vật liệu</span></div>
+          ${strip}${desk}`;
+      }
+
+      function all() {
+        const R = [
+          ['15/12/2026 17:00', 'KK-2026-00004', 'Kiểm kê', 'Cà phê rang xay Mộc 500g', 'Kho tổng Thủ Đức', 1, 0, 187, 214000],
+          ['15/12/2026 17:00', 'KK-2026-00004', 'Kiểm kê', 'Túi zip giấy kraft 500g', 'Kho tổng Thủ Đức', 0, 50, 1850, 1150, true],
+          ['15/12/2026 17:00', 'KK-2026-00004', 'Kiểm kê', 'Sữa đặc có đường 380g', 'Kho tổng Thủ Đức', 0, 24, 288, 21500],
+          ['14/12/2026 10:15', 'HDB-2026-01301', 'Hoá đơn bán', 'Cà phê rang xay Mộc 500g', 'Cửa hàng Thảo Điền', 0, 12, 36, 213600],
+          ['13/12/2026 16:05', 'PCK-2026-00009', 'Chuyển kho', 'Cà phê rang xay Mộc 500g', 'Cửa hàng Lê Lợi', 40, 0, 58, 214000],
+          ['13/12/2026 16:05', 'PCK-2026-00009', 'Chuyển kho', 'Cà phê rang xay Mộc 500g', 'Kho đang đi đường', 0, 40, 0, 214000],
+          ['12/12/2026 09:32', 'PCK-2026-00007', 'Chuyển kho', 'Ly giấy 12oz in logo', 'Kho đang đi đường', 2000, 0, 2000, 2680],
+          ['12/12/2026 09:32', 'PCK-2026-00007', 'Chuyển kho', 'Ly giấy 12oz in logo', 'Kho tổng Thủ Đức', 0, 2000, 6400, 2680],
+          ['12/12/2026 08:40', 'PXK-2026-00041', 'Xuất kho', 'Sữa đặc có đường 380g', 'Cửa hàng Lê Lợi', 0, 28, 44, 21857],
+          ['11/12/2026 15:20', 'PNK-2026-00120', 'Nhập kho', 'Cà phê rang xay Mộc 500g', 'Kho xưởng rang Bình Dương', 120, 0, 340, 205000, true],
+          ['10/12/2026 11:00', 'PNK-2026-00119', 'Nhập kho', 'Cà phê nhân Arabica Cầu Đất', 'Kho tổng Thủ Đức', 160, 0, 240, 184300],
+          ['09/12/2026 08:10', 'PXK-2026-00040', 'Xuất kho', 'Cà phê nhân Arabica Cầu Đất', 'Kho tổng Thủ Đức', 0, 160, 80, 182000],
+        ];
+        const desk = `<div class="tw desk-l"><table class="tbl"><thead><tr><th>Thời điểm</th><th>Chứng từ</th><th>Mặt hàng</th><th>Kho</th><th class="r">Nhập</th><th class="r">Xuất</th><th class="r">Tồn sau</th><th class="r">Đơn giá vốn</th><th class="r">Giá trị thay đổi</th></tr></thead><tbody>
+          ${R.map((r) => { const dv = (r[5] - r[6]) * r[8]; return `<tr><td class="nw">${r[0]}</td><td class="nw"><a class="link">${r[1]}</a><span class="sub">${r[2]}</span></td><td>${r[3]}</td><td class="nw">${r[4]}</td>
+            <td class="r">${r[5] ? qty(r[5]) : ''}</td><td class="r">${r[6] ? qty(r[6]) : ''}</td><td class="r">${qty(r[7])}</td><td class="r nw">${money(r[8])}${r[9] ? '<span class="tag tam">tạm</span>' : ''}</td><td class="r ${dv < 0 ? 'red' : 'grn'}">${dv > 0 ? '+' : ''}${money(dv)}</td></tr>`; }).join('')}
+          </tbody></table></div>
+          <div class="tools desk-l" style="justify-content:flex-end"><span class="mut">1–50 trên 1.284 dòng</span><button class="btn out sm">50 dòng một trang${I('chevron-down', 's14')}</button><button class="ib bd" disabled>${I('chevron-left', 's14')}</button><span class="btn out sm" style="background:var(--acc)">1</span><span class="btn gh sm">2</span><span class="btn gh sm">3</span><span class="mut">…</span><span class="btn gh sm">26</span><button class="ib bd">${I('chevron-right', 's14')}</button></div>
+          <div class="pcards phone-l">${R.slice(0, 8).map((r) => { const dv = (r[5] - r[6]) * r[8]; return `<div class="pcard"><div class="l1"><b style="flex:1">${r[3]}</b><span class="${dv < 0 ? 'red' : 'grn'} b6 num">${r[5] ? '+' + qty(r[5]) : '−' + qty(r[6])}</span></div><div class="l2"><span class="mut">${r[4]}</span><span class="mut">Tồn ${qty(r[7])}</span></div><div class="l2"><span class="t12"><a class="link">${r[1]}</a> <span class="mut">${r[0]}</span></span><span class="t12 num">${money(r[8])}${r[9] ? '<span class="tag tam">tạm</span>' : ''}</span></div></div>`; }).join('')}</div>`;
+        return `<div class="ph"><div class="tile t">${I('book-open')}</div><h1>Sổ kho</h1></div>${filterBar(false)}
+          <div class="note info" style="margin-bottom:12px">${I('info')}<div class="nb">Đơn giá có chữ "tạm" thuộc mặt hàng tính giá bình quân cuối kỳ. Tháng 12 chưa chốt, nên giá vốn các dòng xuất này sẽ đổi khi chốt giá kỳ.</div><button class="btn sec sm">Cuối kỳ kho</button></div>${desk}`;
+      }
+
+      page({
+        states: [['the', 'Một mặt hàng ở một kho'], ['all', 'Mọi mặt hàng']],
+        render: (s) => shell({ active: 'bao-cao', crumb: ['Kho', 'Báo cáo', 'Sổ kho'], body: s === 'the' ? oneCard() : all() }),
+      });
+    </script>
+  </body>
+</html>

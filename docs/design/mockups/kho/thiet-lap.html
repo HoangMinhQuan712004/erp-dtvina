@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Thiết lập kho, Cuối kỳ kho</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="kho.css" />
+    <script src="icons.js"></script>
+    <script src="kho.js"></script>
+    <style>
+      /* Trang thiết lập dạng form: một cột tối đa 70rem, nhóm là thẻ, mỗi dòng nhãn trái, ô 26rem phải (components.md, Settings forms). */
+      .sf { max-width: 70rem; margin: 0 auto; container-type: inline-size; }
+      .grp { border: 1px solid var(--b); border-radius: 12px; background: var(--card); margin-top: 16px; }
+      .grp > .gh { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--bl); }
+      .grp > .gh .tile { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex: none; }
+      .grp > .gh .t { font-size: 15px; font-weight: 600; }
+      .grp > .gh .d { font-size: 13px; color: var(--mut); }
+      .row { display: grid; grid-template-columns: minmax(0, 1fr) 26rem; gap: 8px 24px; padding: 14px 16px; align-items: start; }
+      .row + .row { border-top: 1px solid var(--bl); }
+      .row .lb { font-size: 14px; font-weight: 500; }
+      .row .hn { font-size: 13px; color: var(--mut); margin-top: 2px; }
+      .row .ctl { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+      .row .swr { display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-size: 13px; }
+      .rad { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--b); border-radius: 8px; }
+      .rad .o { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--input); flex: none; margin-top: 2px; }
+      .rad.on { border-color: var(--pri); background: var(--acc); }
+      .rad.on .o { border: 5px solid var(--pri); }
+      .rad.dis { opacity: 0.6; }
+      .rad .s { display: block; font-size: 12px; line-height: 16px; color: var(--mut); }
+      @container (max-width: 640px) { .row { grid-template-columns: minmax(0, 1fr); } }
+      .cmds { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 16px; margin-top: 16px; }
+      @media (max-width: 767px) { .cmds { grid-template-columns: minmax(0, 1fr); } }
+      .cmd .fig { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 4px 0 14px; }
+      .cmd .fig .k { font-size: 12px; color: var(--mut); }
+      .cmd .fig .v { font-size: 16px; font-weight: 600; }
+      .cmd .acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+      /* Ba bước kiểm kê định kỳ: mỗi bước một khối có số, nội dung thụt theo số. */
+      .kstep { padding: 12px 0; }
+      .kstep + .kstep { border-top: 1px solid var(--bl); }
+      .kstep .kh { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+      .kstep .kb { padding-left: 34px; min-width: 0; }
+      @media (max-width: 767px) { .kstep .kb { padding-left: 0; } }
+      .nb2 { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 600; background: var(--bl); flex: none; }
+      .nb2.ok { background: color-mix(in srgb, var(--c-ok) 20%, var(--card)); color: var(--f-ok); }
+      .badge { font-size: 12px; padding: 0 6px; border-radius: 4px; background: var(--bl); color: var(--mut); font-weight: 500; line-height: 20px; white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <script>
+      // Thiết lập kho (trang form) và Cuối kỳ kho (chốt giá bình quân tháng, kiểm kê định kỳ). Dữ liệu giả, công ty TT133.
+      const { I, chip, money, qty, shell, page } = K;
+
+      const row = (label, hint, ctl) => `<div class="row"><div><div class="lb">${label}</div>${hint ? `<div class="hn">${hint}</div>` : ''}</div><div class="ctl">${ctl}</div></div>`;
+      const sw = (on, lock) => `<div class="swr">${lock ? I('lock', 's14') : ''}<span class="sw ${on ? 'on' : ''}"></span><span>${on ? 'Có' : 'Không'}</span></div>`;
+      const sel = (v, lock, mut) => `<div class="in ${lock ? 'lock' : 'sel'}">${lock ? I('lock', 's14') : ''}<span class="v ${mut ? 'mut' : ''}">${v}</span></div>`;
+      const grp = (tile, icon, t, d, rows) => `<section class="grp"><div class="gh"><div class="tile ${tile}">${I(icon)}</div><div><div class="t">${t}</div><div class="d">${d}</div></div></div>${rows}</section>`;
+
+      function settings(periodic) {
+        const head = `<div class="ph"><div class="tile t">${I('settings-2')}</div><div><h1>Thiết lập kho</h1><div class="mut t13">Cách tính giá vốn, khoá sổ kho và các mặc định khi lập phiếu</div></div></div>`;
+        const g1 = grp('a', 'calculator', 'Giá vốn', 'Cách công ty ghi hàng tồn kho và tính giá xuất',
+          row('Phương pháp kế toán hàng tồn kho', 'Cả năm dùng một phương pháp. Chỉ đổi được từ đầu niên độ.',
+            `<div class="rad ${periodic ? '' : 'on'}"><span class="o"></span><span>Kê khai thường xuyên<span class="s">Mỗi lần nhập, xuất ghi ngay vào sổ kho và tài khoản kho</span></span></div>
+             <div class="rad ${periodic ? 'on' : ''}"><span class="o"></span><span>Kiểm kê định kỳ<span class="s">Nhập trong kỳ ghi vào 611. Giá trị xuất tính cuối kỳ: tồn đầu cộng nhập trừ tồn cuối</span></span></div>
+             <div class="pnote">${I('lock', 's12')} Đang dùng cho năm 2026. <a class="link">Đổi từ 01/01/2027</a></div>`) +
+          row('Cách tính giá mặc định', 'Mặt hàng không chọn cách riêng dùng cách này. Danh sách theo Thông tư 133/2016.',
+            `${sel('Bình quân cuối kỳ', true)}<div class="pnote">Đã có dòng sổ kho. <a class="link">Đổi từ 01/01/2027</a></div>`) +
+          row('Kỳ tính bình quân cuối kỳ', 'Trong kỳ, phiếu xuất dùng đơn giá tạm; chốt kỳ thì tính lại.', `<div class="in lock"><span class="v">Tháng</span></div>`) +
+          row('Cho xuất âm kho', 'Tắt thì phiếu xuất vượt tồn bị chặn lúc xác nhận.', sw(false)) +
+          row('Tài khoản kho theo loại hàng', 'Mỗi mặt hàng ghi vào 152, 153, 155 hay 156 theo nhóm hàng của nó. Tắt thì theo kho.', sw(true)) +
+          row('Tài khoản kho mặc định', 'Dùng khi mặt hàng, nhóm hàng và kho đều không đặt tài khoản.', sel('156 Hàng hoá')) +
+          row('Tài khoản cho hàng thiếu khi kiểm kê', 'Mặc định của phiếu kiểm kê. Chưa rõ nguyên nhân thì để 1381, xử lý sau bằng chứng từ kế toán.', sel('1381 Tài sản thiếu chờ xử lý')) +
+          row('Tài khoản cho hàng thừa khi kiểm kê', 'Mặc định của phiếu kiểm kê. Chưa rõ nguyên nhân thì để 3381.', sel('3381 Tài sản thừa chờ giải quyết')));
+        const g2 = grp('v', 'lock', 'Khoá sổ kho', 'Chặn lập, sửa, huỷ phiếu kho ở những ngày đã khoá',
+          row('Khoá đến ngày', 'Chốt giá bình quân một tháng cũng khoá tháng đó.', `<div class="in sel"><span class="v">30/11/2026</span></div>`) +
+          row('Luôn khoá các ngày cũ hơn', 'Tính lùi từ hôm nay. Để trống thì không khoá theo số ngày.', `<div class="in r" style="max-width:10rem"><span class="mut">Không đặt</span><span class="u">ngày</span></div>`) +
+          row('Vai trò được ghi vào ngày đã khoá', '', sel('Kế toán trưởng')) +
+          row('Vai trò được ghi lùi ngày', 'Người khác chỉ ghi được phiếu ngày hôm nay hoặc sau.', sel('Kế toán kho')));
+        const g3 = grp('b', 'arrow-left-right', 'Chuyển kho', 'Mặc định của phiếu chuyển kho',
+          row('Không cho kho xuất trùng kho nhận', '', sw(true)) +
+          row('Kho đang đi đường mặc định', 'Phiếu chuyển hai bước đi qua kho này nếu kho nhận không đặt kho riêng.', sel('Kho đang đi đường')));
+        const g4 = grp('g', 'package', 'Mặt hàng', 'Mặc định khi tạo mặt hàng mới',
+          row('Đặt mã mặt hàng', '', `<div class="rad on"><span class="o"></span><span>Gõ tay</span></div><div class="rad"><span class="o"></span><span>Theo dãy số<span class="s">Đặt ở Đánh số chứng từ</span></span></div>`) +
+          row('Nhóm hàng mặc định', '', sel('Hàng hoá')) +
+          row('Đơn vị tính mặc định', '', sel('cái')) +
+          row('Kho mặc định', 'Phiếu và hoá đơn lấy kho này khi mặt hàng không đặt kho riêng.', sel('Kho tổng Thủ Đức')));
+        return `<div class="sf">${head}${g1}${g2}${g3}${g4}</div>`;
+      }
+
+      // ---------- Cuối kỳ kho: một thẻ việc chính theo phương pháp kế toán hàng tồn kho của công ty ----------
+      const MONTHS_KT = [
+        ['12/2026', 'open', 'Đang mở', 21, 96, null, 'Chốt được từ 01/01/2027'],
+        ['11/2026', 'transit', 'Chưa chốt', 21, 214, 1842000, ''],
+        ['10/2026', 'closed', 'Đã chốt', 20, 198, -624000, 'Trần Thu Hà, 03/11/2026'],
+        ['09/2026', 'closed', 'Đã chốt', 20, 176, 312500, 'Trần Thu Hà, 02/10/2026'],
+      ];
+      const MONTHS_KD = [
+        ['12/2026', 'open', 'Đang mở', '1/5 kho', null, null, 'Kết chuyển được từ 31/12/2026'],
+        ['11/2026', 'transit', 'Chưa kết chuyển', '5/5 kho', 98660000, 286000, ''],
+        ['10/2026', 'closed', 'Đã kết chuyển', '5/5 kho', 94210000, 312000, 'Trần Thu Hà, 02/11/2026'],
+        ['09/2026', 'closed', 'Đã kết chuyển', '5/5 kho', 91875000, 198000, 'Trần Thu Hà, 03/10/2026'],
+      ];
+
+      // Bút toán ghi lại khi chốt: mỗi dòng xuất giữ tài khoản đối ứng của chính nó, chỉ đổi số tiền (k1-loi 8.5, k1-phuong-phap 3.3).
+      const CHOT_GL = [
+        ['154 Chi phí sản xuất, kinh doanh dở dang', '152', 868000, '96 dòng xuất nguyên liệu cho xưởng rang'],
+        ['632 Giá vốn hàng bán', '155', 540000, '58 dòng bán thành phẩm'],
+        ['641 Chi phí bán hàng', '155', 72000, '6 dòng xuất hàng mẫu'],
+        ['632 Giá vốn hàng bán', '156', 320000, '49 dòng bán hàng hoá'],
+        ['642 Chi phí quản lý doanh nghiệp', '152', 42000, '5 dòng dùng ở văn phòng'],
+      ];
+
+      function monthsTable(periodic, running) {
+        const M = periodic ? MONTHS_KD : MONTHS_KT;
+        const head = periodic
+          ? '<th>Tháng</th><th>Trạng thái</th><th class="r">Kho đã kiểm kê</th><th class="r">Giá trị xuất</th><th class="r">Thất thoát chưa có phiếu</th><th>Người kết chuyển</th>'
+          : '<th>Tháng</th><th>Trạng thái</th><th class="r">Mặt hàng</th><th class="r">Dòng xuất</th><th class="r">Giá trị xuất đổi khi chốt</th><th>Người chốt</th>';
+        const cell = (m) => periodic
+          ? `<td class="r">${m[3]}</td><td class="r">${m[4] === null ? '<span class="mut">Chưa tính</span>' : money(m[4])}</td><td class="r">${m[5] === null ? '' : money(m[5])}</td>`
+          : `<td class="r">${m[3]}</td><td class="r">${m[4]}</td><td class="r">${m[5] === null ? '<span class="mut">Giá tạm</span>' : `<span class="${m[1] === 'closed' ? '' : 'mut'}">${m[5] > 0 ? '+' : ''}${money(m[5])}</span>${m[1] === 'closed' ? '' : '<span class="tag">dự kiến</span>'}`}</td>`;
+        return `<div class="shead">Các tháng <span class="n">năm 2026</span></div>
+          <div class="tw desk-l"><table class="tbl"><thead><tr>${head}</tr></thead><tbody>
+          ${M.map((m) => `<tr class="${m[0] === '11/2026' ? 'hl' : ''}"><td class="b5">Tháng ${m[0]}</td><td>${running && m[0] === '11/2026' ? chip('draft', 'Đang chốt') : chip(m[1], m[2])}</td>${cell(m)}
+            <td class="${m[1] === 'closed' ? '' : 'mut'}">${m[6] || (m[0] === '11/2026' ? 'Chưa ' + (periodic ? 'kết chuyển' : 'chốt') : '')}</td></tr>`).join('')}</tbody></table></div>
+          <div class="pcards phone-l">${M.map((m) => `<div class="pcard"><div class="l1"><b style="flex:1">Tháng ${m[0]}</b>${chip(m[1], m[2])}</div>
+            <div class="l2"><span class="mut">${periodic ? `Kiểm kê ${m[3]}` : `${m[3]} mặt hàng, ${m[4]} dòng xuất`}</span><span>${periodic ? (m[4] === null ? 'Chưa tính' : money(m[4])) : m[5] === null ? 'Giá tạm' : (m[5] > 0 ? '+' : '') + money(m[5])}</span></div>${m[6] ? `<div class="t12 mut">${m[6]}</div>` : ''}</div>`).join('')}</div>
+          <div class="pnote" style="margin-top:8px">${periodic
+            ? 'Phải kết chuyển lần lượt từng tháng. Kết chuyển xong tháng đó bị khoá.'
+            : 'Phải chốt lần lượt từng tháng. Chốt ghi lại bút toán của từng phiếu xuất với đúng tài khoản đối ứng của phiếu đó, chỉ đổi số tiền.'}</div>`;
+      }
+
+      function perpetualCard(running) {
+        return `<section class="card cmd"><div class="ct">${I('calculator', 's14')}Chốt giá cuối kỳ<span class="sp"></span>${running ? chip('draft', 'Đang chốt tháng 11') : chip('transit', 'Tháng 11 chưa chốt')}</div>
+          <div class="fig"><div><div class="k">Mặt hàng tính lại</div><div class="v">21</div><div class="t12 mut">18 bình quân cuối kỳ, 3 giá hạch toán</div></div>
+            <div><div class="k">Dòng xuất đang giá tạm</div><div class="v">214</div></div>
+            <div><div class="k">Giá trị xuất dự kiến đổi</div><div class="v red num">+${money(1842000)}</div></div></div>
+          ${running
+            ? `<div class="bar" style="margin-bottom:6px"><i style="width:64%"></i></div><div class="pnote">Đã tính 138 trên 214 dòng. Chạy nền, có thể rời trang; xong sẽ báo ở Hộp thư.</div>`
+            : `<div class="acts"><button class="btn pri">${I('calendar-check', 's14')}Chốt tháng 11</button><button class="btn gh">Xem 214 dòng</button></div>
+               <div class="pnote" style="margin-top:8px">Chốt xong, tháng 11 bị khoá. Còn 3 phiếu kho nháp ngày trong tháng 11. <a class="link">Xem 3 phiếu</a></div>`}</section>`;
+      }
+
+      // Kiểm kê định kỳ (TT133): ba bước theo k1-phuong-phap 4.7.
+      const KD_ITEMS = [
+        // [mặt hàng, tk, đvt, [đầu sl, đầu gt], [nhập sl, nhập gt], [cuối sl, cuối gt], xuất có phiếu sl, đơn giá]
+        ['Sữa đặc có đường 380g', '156', 'lon', [312, 6708000], [600, 12900000], [338, 7267000], 568, 21500],
+        ['Ly giấy 12oz in logo', '156', 'cái', [7200, 19296000], [10000, 26800000], [6400, 17152000], 10750, 2680],
+        ['Cà phê nhân Robusta Đắk Lắk', '152', 'kg', [260, 25220000], [500, 48500000], [210, 20370000], 550, 97000],
+        ['Túi zip giấy kraft 500g', '152', 'cái', [2400, 2760000], [3000, 3450000], [1900, 2185000], 3480, 1150],
+      ];
+      const KD_SPLIT = [
+        ['632 Giá vốn hàng bán', 'Hàng hoá xuất bán, theo 186 dòng xuất', 41022000],
+        ['631 Giá thành sản xuất', 'Nguyên liệu xuất cho xưởng rang, theo 42 dòng xuất', 57352000],
+        ['632 Giá vốn hàng bán', 'Thất thoát hàng hoá chưa có phiếu, mặc định của hàng hoá', 263000],
+        ['631 Giá thành sản xuất', 'Thất thoát nguyên liệu chưa có phiếu, mặc định của nguyên liệu', 23000],
+      ];
+      const KD_GL133 = [
+        ['611', '152', 27980000, 'Kết chuyển nguyên liệu tồn đầu kỳ'],
+        ['611', '156', 26004000, 'Kết chuyển hàng hoá tồn đầu kỳ'],
+        ['152', '611', 22555000, 'Nguyên liệu tồn cuối kỳ theo kiểm kê'],
+        ['156', '611', 24419000, 'Hàng hoá tồn cuối kỳ theo kiểm kê'],
+        ['632', '611', 41285000, 'Giá vốn hàng hoá xuất bán, kể cả thất thoát'],
+        ['631', '611', 57375000, 'Nguyên liệu xuất dùng, kể cả thất thoát'],
+      ];
+      const KD_GL99 = [
+        ['632', '156', 41285000, 'Giá vốn hàng hoá xuất bán, kể cả thất thoát'],
+        ['621', '152', 57352000, 'Nguyên liệu xuất cho xưởng rang'],
+        ['632', '152', 23000, 'Thất thoát nguyên liệu chưa có phiếu'],
+      ];
+      const glTable = (rows, cap) => `<div class="tw desk-l"><table class="tbl"><thead><tr><th>Nợ</th><th>Có</th><th class="r">Số tiền</th><th>Nội dung</th></tr></thead><tbody>
+          ${rows.map((g) => `<tr><td class="b5">${g[0]}</td><td class="b5">${g[1]}</td><td class="r">${money(g[2])}</td><td>${g[3]}</td></tr>`).join('')}</tbody></table></div>
+          <div class="pcards phone-l">${rows.map((g) => `<div class="pcard"><div class="l1"><b style="flex:1">Nợ ${g[0]}, Có ${g[1]}</b><b class="num">${money(g[2])}</b></div><div class="t12 mut">${g[3]}</div></div>`).join('')}</div>
+          ${cap ? `<div class="pnote" style="margin-top:8px">${cap}</div>` : ''}`;
+
+      function periodicCard(s) {
+        const missing = s === 'kkdk-thieu';
+        const step = (n, done, title, body) => `<div class="kstep"><div class="kh"><span class="nb2 ${done ? 'ok' : ''}">${done ? I('check', 's12') : n}</span><span class="b6 t14">${title}</span></div><div class="kb">${body}</div></div>`;
+        const s1 = missing
+          ? `<div class="note warn">${I('triangle-alert')}<div class="nb"><span class="nt">Còn 6 cặp kho và mặt hàng chưa có phiếu kiểm kê cuối kỳ đã xác nhận.</span> Cặp nào có tồn đầu kỳ hoặc có phát sinh trong tháng đều phải kiểm kê ngày 30/11/2026.</div><button class="btn sec sm">Xem 6 cặp</button></div>
+             <div class="tw desk-l" style="margin-top:10px"><table class="tbl"><thead><tr><th>Kho</th><th>Mặt hàng</th><th>Vì sao phải kiểm</th></tr></thead><tbody>
+               <tr><td>Cửa hàng Thảo Điền</td><td>Sữa đặc có đường 380g</td><td>Có tồn đầu kỳ 24 lon</td></tr>
+               <tr><td>Cửa hàng Thảo Điền</td><td>Ly giấy 12oz in logo</td><td>Có 3 phiếu trong tháng</td></tr>
+               <tr><td>Kho xưởng rang Bình Dương</td><td>Túi zip giấy kraft 500g</td><td>Có 1 phiếu trong tháng</td></tr>
+               <tr class="dim"><td colspan="3">3 cặp nữa</td></tr></tbody></table></div>`
+          : `<div class="t13">5 trên 5 kho đã có phiếu kiểm kê cuối kỳ ngày 30/11/2026, đủ 64 cặp kho và mặt hàng. <a class="link">Xem 5 phiếu</a></div>`;
+        const totX = KD_ITEMS.reduce((a, r) => a + r[3][1] + r[4][1] - r[5][1], 0);
+        const s2 = missing ? '<div class="mut t13">Có số khi bước 1 xong.</div>'
+          : `<div class="tw desk-l"><table class="tbl"><thead><tr><th>Mặt hàng</th><th class="r">Tồn đầu</th><th class="r">Nhập</th><th class="r">Tồn cuối theo kiểm kê</th><th class="r">Xuất = đầu + nhập − cuối</th><th class="r">Thất thoát chưa có phiếu</th></tr></thead><tbody>
+            ${KD_ITEMS.map((r) => { const xq = r[3][0] + r[4][0] - r[5][0]; const xv = r[3][1] + r[4][1] - r[5][1]; const loss = xq - r[6];
+              return `<tr><td class="nm">${r[0]}<span class="sub">Tài khoản ${r[1]}</span></td><td class="r">${money(r[3][1])}<span class="sub">${qty(r[3][0])} ${r[2]}</span></td><td class="r">${money(r[4][1])}<span class="sub">${qty(r[4][0])} ${r[2]}</span></td>
+                <td class="r">${money(r[5][1])}<span class="sub">${qty(r[5][0])} ${r[2]}</span></td><td class="r b6">${money(xv)}<span class="sub">${qty(xq)} ${r[2]}</span></td>
+                <td class="r ${loss ? 'red' : 'mut'}">${loss ? money(loss * r[7]) : 'Không có'}${loss ? `<span class="sub">${qty(loss)} ${r[2]}, phiếu ghi ${qty(r[6])}</span>` : ''}</td></tr>`; }).join('')}
+            <tr class="tot"><td>Cộng 4 mặt hàng</td><td></td><td></td><td></td><td class="r">${money(totX)}</td><td class="r">${money(286000)}</td></tr></tbody></table></div>
+            <div class="pcards phone-l">${KD_ITEMS.map((r) => { const xv = r[3][1] + r[4][1] - r[5][1]; const loss = r[3][0] + r[4][0] - r[5][0] - r[6];
+              return `<div class="pcard"><div class="l1"><b style="flex:1">${r[0]}</b><b class="num">${money(xv)}</b></div><div class="l2"><span class="mut">Đầu ${qty(r[3][0])}, nhập ${qty(r[4][0])}, cuối ${qty(r[5][0])} ${r[2]}</span></div>${loss ? `<div class="t12 red">Thất thoát ${qty(loss)} ${r[2]}, ${money(loss * r[7])}</div>` : ''}</div>`; }).join('')}</div>
+            <div class="pnote" style="margin-top:8px">Tồn cuối = số đếm nhân đơn giá theo cách tính giá của từng mặt hàng. Thất thoát = xuất theo công thức trừ xuất đã có phiếu.</div>`;
+        const s3 = missing ? '<div class="mut t13">Có số khi bước 1 xong.</div>'
+          : `<div class="tw desk-l"><table class="tbl"><thead><tr><th>Tài khoản Nợ</th><th>Phần xuất</th><th class="r">Số tiền</th></tr></thead><tbody>
+            ${KD_SPLIT.map((r, i) => `<tr><td style="width:260px"><div class="in sel"><span class="v">${r[0]}</span></div></td><td>${r[1]}</td><td style="width:150px"><div class="in r ${i === 2 ? 'focus' : ''}">${money(r[2])}</div></td></tr>`).join('')}
+            <tr class="tot"><td>Cộng</td><td><span class="grn">${I('check', 's12')} Khớp giá trị xuất ở bước 2</span></td><td class="r">${money(98660000)}</td></tr></tbody></table></div>
+            <div class="pcards phone-l">${KD_SPLIT.map((r) => `<div class="pcard"><div class="l1"><b style="flex:1">${r[0]}</b></div><div class="t12 mut">${r[1]}</div><div class="in r" style="height:44px">${money(r[2])}</div></div>`).join('')}</div>
+            <div class="pnote" style="margin-top:8px">Luật không quy định cách chia giá trị xuất cuối kỳ theo nơi dùng. Phần mềm đề xuất theo các phiếu xuất trong tháng, phần thất thoát vào tài khoản mặc định của loại hàng. Sửa số ngay trong bảng; tổng phải bằng giá trị xuất.</div>
+            <div class="shead">Bút toán sẽ ghi ngày 30/11/2026 <span class="n">Thông tư 133</span></div>${glTable(KD_GL133, 'Sau các bút toán này 611 hết số dư: Nợ 145.634.000, Có 145.634.000.')}`;
+        return `<section class="card cmd"><div class="ct">${I('clipboard-list', 's14')}Kiểm kê và kết chuyển cuối kỳ<span class="sp"></span>${chip('transit', 'Tháng 11 chưa kết chuyển')}</div>
+          ${step(1, !missing, 'Kiểm kê', s1)}${step(2, false, 'Tính giá trị xuất theo mặt hàng', s2)}${step(3, false, 'Chia giá trị xuất theo tài khoản đối ứng', s3)}
+          <div class="acts" style="margin-top:14px"><button class="btn pri" ${missing ? 'disabled' : ''}>${I('calendar-check', 's14')}Kết chuyển tháng 11</button>${missing ? '<span class="t12 mut">Khoá cho tới khi đủ phiếu kiểm kê cuối kỳ</span>' : ''}</div></section>`;
+      }
+
+      function period(s) {
+        const periodic = s.startsWith('kkdk');
+        const running = s === 'chay';
+        const head = `<div class="ph"><div class="tile v">${I('calendar-check')}</div><div><h1>Cuối kỳ kho</h1><div class="mut t13">Các việc phải làm khi hết tháng để giá vốn và tồn kho đúng</div></div></div>`;
+        const mode = `<div class="tools" style="margin:14px 0 0"><span class="cchip"><span class="k">Phương pháp kế toán hàng tồn kho</span><b>${periodic ? 'Kiểm kê định kỳ' : 'Kê khai thường xuyên'}</b></span>
+          <span class="t12 mut">${periodic ? 'Phiếu xuất trong tháng ghi số lượng vào sổ kho, giá trị có sau kết chuyển.' : 'Mỗi phiếu ghi sổ kho và bút toán ngay; cuối tháng chốt các mặt hàng tính giá theo kỳ.'}</span></div>`;
+        if (s === 'kkdk99') {
+          return head + `<div class="tools" style="margin:14px 0 0"><span class="cchip"><span class="k">Cách xác định hàng xuất</span><b>Trên cơ sở tồn cuối kỳ</b></span><span class="t12 mut">Thông tư 99, khoản 13 điểm b</span></div>
+            <section class="card cmd" style="margin-top:16px"><div class="ct">Bút toán sẽ ghi ngày 30/11/2026<span class="sp"></span><span class="badge">Thông tư 99</span></div>
+            ${glTable(KD_GL99, 'Thông tư 99 không có tài khoản 611, 631. Nhập trong kỳ đã ghi Nợ 152, 156 như thường; cuối kỳ chỉ ghi một lần các bút toán xuất, số tiền theo bước 2 và bảng chia ở bước 3.')}</section>`;
+        }
+        return head + mode + `<div style="margin-top:16px">${periodic ? periodicCard(s) : perpetualCard(running)}</div>` + monthsTable(periodic, running);
+      }
+
+      function chotDialog() {
+        const P = [
+          ['Cà phê rang xay Mộc 500g', 'Kho 155', 213800, 214900, 520],
+          ['Cà phê nhân Robusta Đắk Lắk', 'Kho 152', 96500, 97140, 310],
+          ['Sữa đặc có đường 380g', 'Kho 156', 21500, 21360, -180],
+          ['Ly giấy 12oz in logo', 'Kho 156', 2680, 2702, 290],
+          ['Túi zip giấy kraft 500g', 'Kho 152', 1150, 1162, 260],
+        ];
+        const B = [
+          ['Cà phê nhân Catimor Sơn La', '152', 54400000, 55070000],
+          ['Cà phê rang Blend Sáng 1kg', '155', 126000000, 124950000],
+          ['Hạt cacao lên men Bến Tre', '152', 15000000, 15450000],
+        ];
+        const k = (b) => (b[3] / b[2]).toFixed(4).replace('.', ',');
+        return `<div class="scrim2"></div><div class="dlg" role="dialog" aria-label="Chốt giá cuối kỳ tháng 11/2026" style="width:min(48rem,calc(100vw - 32px))">
+          <div class="dh"><div style="flex:1"><div class="t12 mut">Cuối kỳ kho</div><div class="t16 b6">Chốt giá cuối kỳ tháng 11/2026</div></div><button class="ib">${I('x')}</button></div>
+          <div class="db">
+            <div class="g2"><div class="pg"><div class="pr"><span>Mặt hàng tính lại</span><span>21</span></div><div class="pr"><span>Dòng xuất tính lại</span><span>214</span></div></div>
+              <div class="pg"><div class="pr"><span>Giá trị xuất tạm đã ghi</span><span>${money(612450000)}</span></div><div class="pr big"><span>Giá trị xuất sau khi chốt</span><span class="num">${money(614292000)}</span></div></div></div>
+            <div><div class="shead" style="margin-top:0">Bút toán ghi lại, ngày 30/11/2026</div>
+              <div class="tw desk-l"><table class="tbl"><thead><tr><th>Nợ</th><th>Có</th><th class="r">Số tiền</th><th>Từ các dòng xuất</th></tr></thead><tbody>
+              ${CHOT_GL.map((g) => `<tr><td>${g[0]}</td><td>${g[1]}</td><td class="r">${money(g[2])}</td><td class="mut">${g[3]}</td></tr>`).join('')}
+              <tr class="tot"><td>Cộng</td><td></td><td class="r">${money(1842000)}</td><td>214 dòng</td></tr></tbody></table></div>
+              <div class="pcards phone-l">${CHOT_GL.map((g) => `<div class="pcard"><div class="l1"><b style="flex:1">Nợ ${g[0].split(' ')[0]}, Có ${g[1]}</b><b class="num">${money(g[2])}</b></div><div class="t12 mut">${g[3]}</div></div>`).join('')}</div>
+              <div class="pnote" style="margin-top:6px">Mỗi phiếu xuất giữ tài khoản đối ứng của nó; chốt chỉ ghi lại số tiền.</div></div>
+            <div><div class="shead" style="margin-top:0">Bình quân cuối kỳ, đổi nhiều nhất <span class="n">5 trên 18 mặt hàng</span></div>
+              <div class="tw desk-l"><table class="tbl"><thead><tr><th>Mặt hàng</th><th class="r">Đơn giá tạm</th><th class="r">Đơn giá kỳ</th><th class="r">Giá trị xuất đổi</th></tr></thead><tbody>
+              ${P.map((p) => `<tr><td class="nm">${p[0]}<span class="sub">${p[1]}</span></td><td class="r">${money(p[2])}</td><td class="r b5">${money(p[3])}</td><td class="r ${p[4] < 0 ? 'grn' : 'red'}">${p[4] > 0 ? '+' : ''}${money(p[4] * 1000)}</td></tr>`).join('')}</tbody></table></div>
+              <div class="pcards phone-l">${P.map((p) => `<div class="pcard"><div class="l1"><b style="flex:1">${p[0]}</b><span class="${p[4] < 0 ? 'grn' : 'red'} b6">${p[4] > 0 ? '+' : ''}${money(p[4] * 1000)}</span></div><div class="l2"><span class="mut">${money(p[2])} thành ${money(p[3])}</span><span class="mut">${p[1]}</span></div></div>`).join('')}</div></div>
+            <div><div class="shead" style="margin-top:0">Hệ số chênh lệch <span class="n">3 mặt hàng giá hạch toán</span></div>
+              <div class="tw desk-l"><table class="tbl"><thead><tr><th>Mặt hàng</th><th class="r">Giá hạch toán tồn đầu + nhập</th><th class="r">Giá thực tế tồn đầu + nhập</th><th class="r">Hệ số</th></tr></thead><tbody>
+              ${B.map((b) => `<tr><td class="nm">${b[0]}<span class="sub">Kho ${b[1]}</span></td><td class="r">${money(b[2])}</td><td class="r">${money(b[3])}</td><td class="r b6">${k(b)}</td></tr>`).join('')}</tbody></table></div>
+              <div class="pcards phone-l">${B.map((b) => `<div class="pcard"><div class="l1"><b style="flex:1">${b[0]}</b><b>${k(b)}</b></div><div class="t12 mut">Hạch toán ${money(b[2])}, thực tế ${money(b[3])}</div></div>`).join('')}</div>
+              <div class="pnote" style="margin-top:6px">Hệ số = giá thực tế (tồn đầu + nhập) chia giá hạch toán (tồn đầu + nhập). Giá thực tế xuất = giá hạch toán xuất nhân hệ số (TT133 Điều 24 khoản 1 điểm d).</div></div>
+            <div class="note warn">${I('triangle-alert')}<div class="nb"><span class="nt">Chốt xong, tháng 11 bị khoá.</span> 3 phiếu kho nháp ngày trong tháng 11 sẽ không xác nhận được nữa; hãy xác nhận hoặc đổi ngày trước. <a class="link">Xem 3 phiếu</a></div></div></div>
+          <div class="df"><span class="sp"></span><button class="btn gh">Huỷ</button><button class="btn pri">Chốt tháng 11</button></div></div>`;
+      }
+
+      // ---------- Tỷ lệ lợi nhuận biên cho giá bán lẻ (k1-phuong-phap 3.5) ----------
+      function retail() {
+        const R = [
+          ['Các cửa hàng', 'kho nhóm', 'Mọi nhóm hàng', 32, 'Giá bán lẻ cửa hàng', '01/01/2026', 'Tỷ lệ chung'],
+          ['Các cửa hàng', 'kho nhóm', 'Hàng hoá', 28, 'Giá bán lẻ cửa hàng', '01/07/2026', 'Sau đợt giảm giá hè'],
+          ['Cửa hàng Thảo Điền', '', 'Hàng hoá', 25, 'Giá bán lẻ Thảo Điền', '01/11/2026', 'Khuyến mại mở lại cửa hàng'],
+          ['Cửa hàng Lê Lợi', '', 'Mọi nhóm hàng', 30, '', '01/01/2026', ''],
+        ];
+        return `<div class="ph"><div class="tile a">${I('percent')}</div><div><h1>Tỷ lệ lợi nhuận biên</h1><div class="mut t13">Cho mặt hàng tính giá xuất theo giá bán lẻ. Có vì công ty đang có 6 mặt hàng dùng cách này.</div></div></div>
+          <div class="note info" style="margin-top:14px">${I('info')}<div class="nb">Giá xuất = giá bán chưa thuế nhân (1 − tỷ lệ). <b>Luật không quy định cách tìm tỷ lệ, phần mềm làm như sau:</b> lấy dòng đúng kho và nhóm hàng của dòng xuất; không có thì dòng "Mọi nhóm hàng" của kho đó; vẫn không có thì lên kho cha. Trong các dòng hợp, lấy dòng có ngày hiệu lực gần nhất không sau ngày ghi sổ. Giá bán lấy ở bảng giá của dòng; để trống thì lấy giá bán chuẩn của mặt hàng; không có cả hai thì phiếu không ghi sổ được.</div></div>
+          <div class="tools"><div class="search">${I('search', 's14')}Tìm kho, nhóm hàng</div></div>
+          <div class="tw desk-l"><table class="tbl"><thead><tr><th>Kho</th><th>Nhóm hàng</th><th class="r">Tỷ lệ</th><th>Bảng giá bán</th><th>Hiệu lực từ</th><th>Ghi chú</th><th class="bin"></th></tr></thead><tbody>
+            ${R.map((r) => `<tr><td>${r[0]}${r[1] ? `<span class="sub">${r[1]}</span>` : ''}</td><td class="${r[2] === 'Mọi nhóm hàng' ? 'mut' : ''}">${r[2]}</td><td class="r b5">${r[3]}%</td>
+              <td class="${r[4] ? '' : 'mut'}">${r[4] || 'Giá bán chuẩn của mặt hàng'}</td><td>${r[5]}</td><td>${r[6]}</td><td class="bin">${I('trash-2', 's14')}</td></tr>`).join('')}
+            <tr><td style="width:200px"><div class="in sel ph">Chọn kho</div></td><td style="width:170px"><div class="in sel ph">Mọi nhóm hàng</div></td><td style="width:96px"><div class="in r ph">%</div></td><td><div class="in sel ph">Giá bán chuẩn</div></td><td style="width:130px"><div class="in ph">Ngày</div></td><td><div class="in ph">Ghi chú</div></td><td class="bin"></td></tr></tbody></table>
+            <div class="addrow"><button class="btn">${I('plus', 's14')}Thêm tỷ lệ</button><span class="t12 mut">Tỷ lệ từ 0 đến dưới 100</span></div></div>
+          <div class="pcards phone-l">${R.map((r) => `<div class="pcard"><div class="l1"><b style="flex:1">${r[0]}</b><b>${r[3]}%</b></div><div class="l2"><span class="mut">${r[2]}</span><span class="mut">từ ${r[5]}</span></div><div class="t12 mut">${r[4] || 'Giá bán chuẩn của mặt hàng'}</div></div>`).join('')}
+            <button class="btn out" style="justify-content:center">${I('plus', 's14')}Thêm tỷ lệ</button></div>
+          <div class="card" style="margin-top:16px"><div class="ct">Ví dụ từ dữ liệu hiện có</div>
+            <div class="pr"><span class="mut">Sữa đặc có đường 380g, xuất ở Cửa hàng Thảo Điền ngày 15/12/2026</span><span>Dòng 3, tỷ lệ 25%</span></div>
+            <div class="pr"><span class="mut">Giá bán chưa thuế trong "Giá bán lẻ Thảo Điền"</span><span>28.000</span></div>
+            <div class="pr big"><span>Giá xuất</span><span>21.000</span></div></div>`;
+      }
+
+      page({
+        states: [['form', 'Thiết lập kho'], ['ban-le', 'Tỷ lệ lợi nhuận biên'], ['ky', 'Cuối kỳ: kê khai thường xuyên'], ['chot', 'Hộp chốt tháng 11'], ['chay', 'Đang chốt'],
+          ['kkdk', 'Cuối kỳ: kiểm kê định kỳ, đủ kiểm kê'], ['kkdk-thieu', 'Kiểm kê định kỳ, thiếu kiểm kê'], ['kkdk99', 'Bút toán TT99']],
+        render: (s) => s === 'form'
+          ? shell({ active: 'thiet-lap', crumb: ['Kho', 'Thiết lập', 'Thiết lập kho'], body: settings(false) })
+          : s === 'ban-le'
+            ? shell({ active: 'thiet-lap', crumb: ['Kho', 'Thiết lập', 'Tỷ lệ lợi nhuận biên'], body: retail() })
+            : shell({ active: 'cuoi-ky', crumb: ['Kho', 'Cuối kỳ kho'], body: period(s), overlay: s === 'chot' ? chotDialog() : '' }),
+      });
+    </script>
+  </body>
+</html>

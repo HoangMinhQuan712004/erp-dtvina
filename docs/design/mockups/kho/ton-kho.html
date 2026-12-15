@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tồn kho</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="kho.css" />
+    <script src="icons.js"></script>
+    <script src="kho.js"></script>
+  </head>
+  <body>
+    <script>
+      // Tồn kho theo mặt hàng và kho. Bấm một dòng: mở Sổ kho của đúng mặt hàng và kho đó. Dữ liệu giả.
+      const { I, chip, money, qty, shell, page } = K;
+      // [tên, nhóm, đvt, [[kho, tồn, giá trị, mức tối thiểu của kho]], đơn giá tạm]
+      const D = [
+        ['Cà phê nhân Arabica Cầu Đất', 'Nguyên vật liệu', 'kg', [['Kho tổng Thủ Đức', 198.5, 36206400, 150], ['Kho xưởng rang Bình Dương', 235, 42770000, 100], ['Kho đang đi đường', 20, 3648000]]],
+        ['Cà phê rang xay Mộc 500g', 'Thành phẩm', 'gói', [['Kho tổng Thủ Đức', 187, 40018000, 120], ['Kho xưởng rang Bình Dương', 340, 69700000], ['Cửa hàng Lê Lợi', 58, 12412000, 40], ['Cửa hàng Thảo Điền', 36, 7689600, 40]], true],
+        ['Bột cacao nguyên chất 1kg', 'Hàng hoá', 'gói', [['Kho tổng Thủ Đức', 24, 4032000, 30]]],
+        ['Sữa đặc có đường 380g', 'Hàng hoá', 'lon', [['Kho tổng Thủ Đức', 288, 6192000, 120], ['Cửa hàng Lê Lợi', 44, 961700, 24], ['Cửa hàng Thảo Điền', 6, 129000, 24]]],
+        ['Túi zip giấy kraft 500g', 'Nguyên vật liệu', 'cái', [['Kho tổng Thủ Đức', 1850, 2127500, 1000]], true],
+        ['Ly giấy 12oz in logo', 'Hàng hoá', 'cái', [['Kho tổng Thủ Đức', 4400, 11792000, 3000], ['Kho đang đi đường', 1000, 2680000], ['Cửa hàng Lê Lợi', 1000, 2680000, 1500]]],
+        ['Cân điện tử 30 kg', 'Công cụ dụng cụ', 'cái', [['Kho tổng Thủ Đức', 2, 2500000], ['Cửa hàng Lê Lợi', 2, 2500000]]],
+      ];
+      const tot = (d) => d[3].reduce((a, w) => [a[0] + w[1], a[1] + w[2]], [0, 0]);
+      const lowOf = (d) => d[3].filter((w) => w[3] && w[1] < w[3]);
+      const minCell = (w) => (w[3] ? (w[1] < w[3] ? `<span class="red b5">Dưới mức ${qty(w[3])}</span>` : `<span class="mut">${qty(w[3])}</span>`) : '');
+
+      function body(view) {
+        const strip = `<div class="card strip" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:12px 0;margin:14px 0 12px">
+          <div style="padding:0 16px"><div class="t12 mut">Giá trị tồn</div><div class="t16 b6 num">1.284.560.000 đ</div></div>
+          <div style="padding:0 16px;border-left:1px solid var(--b)"><div class="t12 mut">Mặt hàng có tồn</div><div class="t16 b6">142 <span class="t13 mut b5">ở 5 kho</span></div></div>
+          <a style="padding:0 16px;border-left:1px solid var(--b)"><div class="t12 mut">Dưới mức tồn tối thiểu</div><div class="t16 b6 red">7 mặt hàng</div></a>
+          <a style="padding:0 16px;border-left:1px solid var(--b)"><div class="t12 mut">Đơn giá tạm, chờ chốt tháng 12</div><div class="t16 b6 amb">18 mặt hàng</div></a></div>`;
+        const head = `<div class="ph"><div class="tile t">${I('boxes')}</div><h1>Tồn kho</h1></div>
+          <div class="tools" style="margin-top:14px"><button class="btn out">${I('calendar', 's14')}Tồn đến 15/12/2026</button><button class="btn out">Mọi kho${I('chevron-down', 's14')}</button><button class="btn out">Mọi nhóm hàng${I('chevron-down', 's14')}</button>
+          <button class="btn sec">${I('list-filter', 's14')}Lọc</button><button class="tchip">${I('eye-off', 's14')}Hàng hết tồn</button><div style="flex:1" class="desk-l"></div><button class="btn sec desk-l">${I('file-spreadsheet', 's14')}Xuất Excel</button></div>
+          <nav class="qtabs" style="margin-top:0"><a class="${view === 'item' ? 'on' : ''}">Theo mặt hàng</a><a class="${view === 'kho' ? 'on' : ''}">Theo kho</a></nav>`;
+        const rows = D.map((d, di) => {
+          const [q, v] = tot(d);
+          const open = di < 2 || di === 3;
+          const low = lowOf(d);
+          const top = `<tr class="${open ? 'grp' : ''}"><td class="nm"><span class="op">${I(open ? 'chevron-down' : 'chevron-right', 's14')}</span><span class="b5">${d[0]}</span> <span class="t12 mut">${d[3].length} kho</span></td><td>${d[1]}</td>
+            <td class="r b5">${qty(q)} <span class="mut">${d[2]}</span></td><td class="r b5">${money(v)}</td><td class="r">${money(q ? v / q : 0)}${d[4] ? '<span class="tag tam">tạm</span>' : ''}</td>
+            <td class="r">${!open && low.length ? `<span class="red b5">${low.length} kho dưới mức</span>` : ''}</td></tr>`;
+          const kids = open ? d[3].map((w, wi) => `<tr class="${di === 0 && wi === 0 ? 'hl' : ''}"><td style="padding-left:36px"><span class="op">${I('map-pin-house', 's14')}</span>${w[0]}</td><td></td><td class="r">${qty(w[1])} <span class="mut">${d[2]}</span></td><td class="r">${money(w[2])}</td><td class="r">${money(w[1] ? w[2] / w[1] : 0)}</td>
+            <td class="r">${di === 0 && wi === 0 ? `<span class="link t12">Mở sổ kho ${I('chevron-right', 's12')}</span>` : minCell(w)}</td></tr>`).join('') : '';
+          return top + kids;
+        }).join('');
+        const desk = `<div class="tw desk-l"><table class="tbl"><thead><tr><th>Mặt hàng, kho</th><th>Nhóm hàng</th><th class="r">Tồn</th><th class="r">Giá trị</th><th class="r">Đơn giá bình quân</th><th class="r">Mức tồn tối thiểu</th></tr></thead><tbody>${rows}
+          <tr class="tot"><td>Cộng 142 mặt hàng</td><td></td><td></td><td class="r">1.284.560.000</td><td></td><td></td></tr></tbody></table></div>
+          <div class="t12 mut desk-l" style="margin-top:8px">Bấm một dòng kho để mở sổ kho của mặt hàng ở kho đó. Đơn giá bình quân = giá trị tồn chia số tồn, ở mọi cách tính giá.</div>`;
+        const phone = `<div class="pcards phone-l">${D.map((d) => {
+          const [q, v] = tot(d);
+          return `<div class="pcard"><div class="l1"><b style="flex:1">${d[0]}</b><b class="num">${money(v)}</b></div><div class="l2"><span class="mut">${d[1]}</span><span>${qty(q)} ${d[2]}</span></div>
+            ${d[3].map((w) => `<div class="l2 t12"><span class="mut">${w[0]}</span><span class="${w[3] && w[1] < w[3] ? 'red' : 'mut'}">${qty(w[1])}${w[3] && w[1] < w[3] ? ', dưới mức ' + qty(w[3]) : ''}</span></div>`).join('')}${d[4] ? '<div class="t12 amb">Đơn giá tạm, chờ chốt tháng 12</div>' : ''}</div>`;
+        }).join('')}</div>`;
+        return head + strip + desk + phone;
+      }
+
+      page({
+        states: [['item', 'Theo mặt hàng']],
+        render: (s) => shell({ active: 'bao-cao', crumb: ['Kho', 'Báo cáo', 'Tồn kho'], body: body(s) }),
+      });
+    </script>
+  </body>
+</html>
