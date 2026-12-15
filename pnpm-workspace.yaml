@@ -59,6 +59,21 @@ minimumReleaseAgeExclude:
   - '@pydantic/logfire-node@0.24.0'
   - logfire@0.26.2
 
+# Every patched package is pinned to the version its patch is for. The deployable dist/ installs without this lockfile
+# (build-server-dist-package copies only overrides and patches), so a patched package that is only a transitive
+# dependency floats to the newest release there and its patch is silently unused: on 2026-12-15 @nocobase/mailer
+# 1.0.0-beta.4 came in, lost MAIL_ATTACHMENTS_MAX_BYTES, and the image failed to start. Bump a pin together with its patch.
+overrides:
+  '@nocobase/app-client': 4.0.0-beta.17
+  '@nocobase/app-plugin-api-keys': 1.0.0-beta.32
+  '@nocobase/app-plugin-authorization': 1.0.0-beta.44
+  '@nocobase/app-plugin-file': 1.0.0-beta.37
+  '@nocobase/app-plugin-notification-providers': 1.0.0-beta.23
+  '@nocobase/app-plugin-notification-web-push': 0.1.0-beta.15
+  '@nocobase/authorization': 1.0.0-beta.19
+  '@nocobase/db': 1.0.0-beta.32
+  '@nocobase/mailer': 1.0.0-beta.3
+
 # Application patch: @nocobase/app-client's navigation guard remembered a single approved navigation; see
 # .agents/rules/shell.md, "Navigation guard patch", before upgrading it.
 # Application patch: email attachments (a message may carry files by reference into the drive). The notification providers
