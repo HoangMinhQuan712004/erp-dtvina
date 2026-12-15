@@ -295,6 +295,9 @@ const simple = (
 
 export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   uom: simple('uom', Ruler, {
+    // By name, ascending: with no sort the server lists newest first, and the default units are all made in one run, so the
+    // list started at "Yard". Only this catalog: the other lists keep the shared order (owner 2026-12-15).
+    defaultSort: 'name',
     // uom.json: the name, symbol, common code and description, then the whole-number flag (`enabled` is the status of the record).
     form: [
       {

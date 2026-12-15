@@ -33,6 +33,9 @@ const taken = (
 
 const slug = (text: string): string =>
   normal(text)
+    // "m²" and "m³" must not slug to the id of "m" (the superscript is not an accent).
+    .replace(/²/gu, '2')
+    .replace(/³/gu, '3')
     .replace(/[^a-z0-9]+/gu, '-')
     .replace(/^-|-$/gu, '');
 
@@ -252,12 +255,12 @@ export async function installCommonMasters(
   }
   const units = await existingNames(query, 'uoms');
   count.uoms = 0;
-  for (const [name, category, symbol, commonCode, whole] of UNITS) {
+  for (const [name, category, symbol, commonCode, whole, words] of UNITS) {
     if (taken(units, 'uom', name)) continue;
     await query
       .insertInto('uoms')
       .values({
-        ...catalogRow('uom', name, [symbol, commonCode], now),
+        ...catalogRow('uom', name, [symbol, commonCode, words], now),
         wholeNumber: whole === 1,
         symbol: symbol || null,
         commonCode: commonCode || null,

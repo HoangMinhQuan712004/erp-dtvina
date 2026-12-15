@@ -8,9 +8,12 @@ import {
 import type { MigrationContext } from '@nocobase/db';
 
 import migration from '../../database/main/migrations/202612151000_default_masters.js';
+import shortUnits from '../../database/main/migrations/202612151815_default_units_short.js';
 import {
   BANKS,
   PROVINCES,
+  UNIT_CONVERSIONS,
+  UNIT_SOURCES,
   UNITS,
 } from '../../server/catalogs/default-masters/data.js';
 import {
@@ -64,7 +67,8 @@ test('the migration fills a declared company, adds nothing twice, spares edited 
   expect((await load(admin, 'vn_tt99_2025')).status).toBe(200);
   // The chart load made the modes' accounts for the modes that exist: none yet.
   await migration.up(context);
-  expect(await count('uoms')).toBe(UNITS.length);
+  // That migration ran with the list of its day: 250 units (the short list is `202612151815_default_units_short`).
+  expect(await count('uoms')).toBe(250);
   expect(await count('banks')).toBe(BANKS.length);
   expect(await count('orgUnits')).toBe(12);
   expect(await count('paymentTerms')).toBe(5);
@@ -240,4 +244,122 @@ test('the installers add only what is missing, and a second call adds nothing', 
   expect(Object.values(second).every((value) => value === 0)).toBe(true);
   const secondCompany = await installCompanyMasters(query);
   expect(Object.values(secondCompany).every((value) => value === 0)).toBe(true);
+});
+
+test('the default units are the short list, named by their standard symbol', () => {
+  expect(UNITS).toHaveLength(55);
+  const names = UNITS.map((unit) => unit[0]);
+  expect(new Set(names).size).toBe(names.length);
+  for (const symbol of ['cm', 'mm', 'km', 'm²', 'm³', 'kg', 'g', 'mg', 'tấn', 'L', 'mL', 'kW • h', 'ha', 'giờ'])
+    expect(names).toContain(symbol);
+  for (const gone of ['Xentimét', 'Yard', 'Versta', 'Torr', 'Tấn-lực (Anh)', 'Diện tích', 'Kg'])
+    expect(names).not.toContain(gone);
+  // A measure shows its symbol; the full name is only searchable.
+  const cm = UNITS.find((unit) => unit[0] === 'cm')!;
+  expect(cm[5]).toContain('xentimét');
+  // A measure has a category and a legal source; a counting unit has neither.
+  for (const unit of UNITS) {
+    if (unit[1] === null) expect(unit[0] in UNIT_SOURCES).toBe(false);
+    if (unit[1] !== null) expect(UNIT_SOURCES[unit[0]]).toBeTruthy();
+  }
+  // The factors name only units of the list, in their own category.
+  for (const [category, from, to, factor] of UNIT_CONVERSIONS) {
+    const a = UNITS.find((unit) => unit[0] === from);
+    const b = UNITS.find((unit) => unit[0] === to);
+    expect(a?.[1]).toBe(category);
+    expect(b?.[1]).toBe(category);
+    expect(factor).toBeGreaterThan(0);
+  }
+});
+
+test('the short units migration renames, deletes what nothing uses, spares edited and used rows, and goes back', async ({
+  testApp,
+  connection,
+}) => {
+  const query = connection.query;
+  const context = { query } as unknown as MigrationContext;
+  const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  expect((await load(admin, 'vn_tt99_2025')).status).toBe(200);
+  const units = async (): Promise<
+    { id: string; name: string; code: string; symbol: string | null; searchText: string }[]
+  > =>
+    (await query
+      .selectFrom('uoms')
+      .select(['id', 'name', 'code', 'symbol', 'searchText'])
+      .execute()) as never;
+  const byName = async (name: string) =>
+    (await units()).find((row) => row.name === name);
+
+  // The state the old migration left: its 250 units (the declare may have made the short list first).
+  await query.deleteFrom('uoms').where('id', 'like', 'default-uom-%').execute();
+  await migration.up(context);
+  const old = await units();
+  expect(old.filter((row) => row.id.startsWith('default-uom-'))).toHaveLength(250);
+  expect(await byName('Xentimét')).toBeDefined();
+  expect(await byName('Yard')).toBeDefined();
+
+  // A person's rows: a unit of their own, an edited default unit, a default unit something uses, an edited rename target.
+  const stamp = new Date();
+  await query
+    .insertInto('uoms')
+    .values({
+      id: 'mine-uom',
+      code: 'Thước',
+      active: true,
+      name: 'Thước',
+      searchText: '|thuoc|',
+      createdAt: stamp,
+      updatedAt: stamp,
+      wholeNumber: false,
+    })
+    .execute();
+  await query.updateTable('uoms').set({ name: 'Torr riêng' }).where('name', '=', 'Torr').execute();
+  await query.updateTable('stockSettings').set({ stockUom: 'default-uom-versta' }).where('id', '=', 'main').execute();
+  await query.updateTable('uoms').set({ name: 'Cm của tôi' }).where('name', '=', 'Xentimét').execute();
+  const metreId = (await byName('Mét'))!.id;
+
+  await shortUnits.up(context);
+  const after = await units();
+  const names = after.map((row) => row.name);
+  // Dropped and unused: gone, with the unit "Diện tích" the old load made by mistake.
+  for (const gone of ['Yard', 'Diện tích', 'Pound', 'Tấn-lực (Anh)', 'Đơn vị'])
+    expect(names).not.toContain(gone);
+  // Dropped but edited, used, or a person's: kept as they are.
+  expect(names).toContain('Torr riêng');
+  expect(names).toContain('Versta');
+  expect(names).toContain('Cm của tôi');
+  expect(names).toContain('Thước');
+  // Renamed in place, same id, with the symbol and the search text of the new list.
+  const metre = after.find((row) => row.id === metreId)!;
+  expect(metre.name).toBe('m');
+  expect(metre.code).toBe('m');
+  expect(metre.symbol).toBe('m');
+  expect((await byName('kg'))!.id).toBe('default-uom-kg');
+  expect((await byName('m²'))!.searchText).toContain('|met vuong');
+  expect((await byName('m³'))!.id).not.toBe(metreId);
+  // The edited row was not renamed, so "cm" is made as a new unit; the others of the list are there.
+  expect((await byName('cm'))!.id).not.toBe((await byName('Cm của tôi'))!.id);
+  expect((await byName('cm'))!.searchText).toContain('xentimet');
+  for (const unit of UNITS) expect(names).toContain(unit[0]);
+  expect(after.filter((row) => row.id.startsWith('default-uom-'))).toHaveLength(55 + 3);
+  expect((await byName('tạ'))!.id).toBe('default-uom-ta');
+
+  // A second run changes nothing.
+  await shortUnits.up(context);
+  expect(await units()).toHaveLength(after.length);
+
+  // Back: the old names and rows return, the units it added go, the person's rows stay.
+  await shortUnits.down(context);
+  const back = await units();
+  const backNames = back.map((row) => row.name);
+  expect(back.filter((row) => row.id.startsWith('default-uom-'))).toHaveLength(250);
+  for (const name of ['Mét', 'Kg', 'Mét vuông', 'Kilôoát giờ', 'Yard', 'Diện tích', 'Tấn-lực (Anh)'])
+    expect(backNames).toContain(name);
+  for (const name of ['m', 'kg', 'yến', 'Túi', 'cm'])
+    expect(backNames).not.toContain(name);
+  expect(backNames).toContain('Thước');
+  expect(backNames).toContain('Torr riêng');
+  expect((await byName('Mét'))!.symbol).toBeNull();
+  expect((await byName('Kg'))!.searchText).toBe('|kg|kg|||');
+  await query.updateTable('stockSettings').set({ stockUom: null }).where('id', '=', 'main').execute();
 });

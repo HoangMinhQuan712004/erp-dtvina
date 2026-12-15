@@ -1044,11 +1044,11 @@ const viVN: AppResource = {
     uom: {
       title: 'Đơn vị tính',
       description:
-        'Cách đếm hàng như Cái, Hộp, Kg; mỗi mặt hàng dùng một đơn vị.',
+        'Cách đếm hàng như Cái, Hộp, kg; mỗi mặt hàng dùng một đơn vị.',
       new: 'Thêm đơn vị tính',
       newTitle: 'Đơn vị tính mới',
       emptyTitle: 'Chưa có đơn vị tính nào',
-      emptyText: 'Thêm các đơn vị như Cái, Hộp, Kg trước khi thêm mặt hàng.',
+      emptyText: 'Thêm các đơn vị như Cái, Hộp, kg trước khi thêm mặt hàng.',
     },
     itemGroup: {
       title: 'Nhóm hàng',

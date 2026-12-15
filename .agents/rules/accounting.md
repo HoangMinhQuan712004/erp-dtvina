@@ -1414,16 +1414,26 @@ biết bắt đầu từ đâu, bấm nút là bị đưa đi không về, "Ẩn
 
 ## Danh mục theo chế độ kế toán và dữ liệu mặc định (2026-12-15, `docs/design/du-lieu-mac-dinh.md`)
 
-**Dữ liệu mặc định** (`server/catalogs/default-masters/`: `data.ts` là dữ liệu, `install.ts` là bộ cài). Đơn vị tính (239 của ERPNext và 11 đơn vị Việt Nam,
+**Dữ liệu mặc định** (`server/catalogs/default-masters/`: `data.ts` là dữ liệu, `install.ts` là bộ cài). Đơn vị tính (danh sách GỌN 55 đơn vị, xem dưới; KHÔNG dùng 239 đơn vị của ERPNext,
 gắn 17 nhóm), nhóm hàng, nhóm khách, nhóm nhà cung cấp, khu vực (Việt Nam, phần còn lại của thế giới, 34 tỉnh thành), ngân hàng,
 điều khoản thanh toán (và mẫu cùng tên), kho, bảng giá, hình thức thanh toán, 12 phòng ban (đơn vị cấp cao nhất, không trưởng, không thành viên).
 Mỗi dòng chỉ thêm khi chưa có dòng cùng tên hoặc cùng id mặc định (`default-<loại>-<slug>`); không bao giờ sửa dòng có sẵn. Chạy ở hai chỗ:
 `SetupService.declare` (công ty mới khai báo) và migration `202612151000_default_masters` (công ty đã khai báo, tức đã nạp sơ đồ;
 công ty chưa khai báo thì migration không làm gì, để cài mới không đầy dữ liệu trước thiết lập). Migration chép nguyên `data.ts` và
-`install.ts` (migration phải tự chứa): sửa dữ liệu thì sửa cả hai, và thêm migration mới nếu muốn công ty cũ nhận thêm. `down` xoá đúng các dòng
+`install.ts` (migration phải tự chứa): sửa dữ liệu thì thêm migration mới (không sửa migration đã chạy) để công ty cũ nhận thay đổi. `down` xoá đúng các dòng
 có id mặc định mà không bảng nào trỏ tới (danh sách bảng trỏ tới ở `USES` trong migration); phòng ban dùng mã làm id nên chỉ xoá khi mã và tên còn như lúc tạo.
 
-Chưa có chỗ chứa: hệ số quy đổi đơn vị (`UNIT_CONVERSIONS` trong `data.ts` giữ 231 dòng đã dịch, chưa nạp vì app chưa có bảng), tên đầy đủ và mã BIN Napas
+**Đơn vị tính (chủ dự án 2026-12-15: "sao nhiều cái lại thế?", "xentimet phải là cm chứ").** 55 đơn vị trong `UNITS`: 28 đơn vị đo lường (khối lượng, chiều dài, diện tích,
+thể tích, thời gian, kW • h) và 27 đơn vị đếm (Cái, Chiếc, Bộ, Đôi, Hộp, Thùng... không thuộc luật đo lường, viết hoa chữ đầu, không nhóm). Đơn vị đo lường lấy
+KÝ HIỆU làm tên hiển thị (kg, g, mg, tấn, m, cm, mm, km, m², m³, L, mL, giờ, phút, giây, ngày, kW • h...); tên đầy đủ (kilôgam, xentimét...) chỉ nằm trong
+trường thứ 6 của dòng (`searchText`) để gõ tìm. Ký hiệu theo Nghị định 86/2012/NĐ-CP (Luật đo lường 04/2011/QH13 Điều 8 khoản 3 cho đơn vị cơ bản; Phụ lục I
+đơn vị dẫn xuất, II tiền tố, III đơn vị theo thông lệ quốc tế, IV đơn vị chuyên ngành và tập quán, V cách viết: ký hiệu chữ thường, riêng lít là "L"; đơn vị dạng tích viết có " • " như "kW • h", không viết liền "kWh"); `UNIT_SOURCES` ghi nguồn
+từng đơn vị, và đơn vị ngoài hệ pháp định (tạ, yến, lạng, tuần, tháng, năm) được đánh dấu như vậy. Thêm một đơn vị đo lường: đọc lại phụ lục, ghi nguồn vào
+`UNIT_SOURCES`, ký hiệu đúng nguyên văn. `slug` đổi ² ³ thành 2 3 để m² và m³ không trùng id với m. Danh mục Đơn vị tính xếp mặc định theo tên tăng dần
+(`defaultSort: 'name'` trong `config.ts`, chỉ danh mục này). Công ty đã nạp danh sách cũ được đưa về danh sách gọn bằng migration `202612151815_default_units_short`
+(đổi tên dòng mặc định còn nguyên tên cũ, xoá dòng bỏ đi mà chưa ai dùng và chưa ai sửa, thêm dòng mới; không đụng đơn vị người dùng tự tạo).
+
+Chưa có chỗ chứa: hệ số quy đổi đơn vị (`UNIT_CONVERSIONS` trong `data.ts` giữ 21 dòng cho các đơn vị còn lại, chưa nạp vì app chưa có bảng), tên đầy đủ và mã BIN Napas
 của ngân hàng (chỉ nằm trong `searchText`), kiểu kho Transit, tiền của bảng giá. Thêm cột hay bảng là việc riêng.
 
 **`<chart>.masters.json`** (`server/accounting/chart-masters.ts`): file thứ ba cạnh `<chart>.defaults.json` và `<chart>.taxes.json`, giữ phần danh mục có gắn tài khoản.
