@@ -11,6 +11,7 @@ import {
   ROOT_TYPE_NAMES,
   ROOT_TYPES,
 } from './constants.js';
+import { parseChartMasters, type ChartMasters } from './chart-masters.js';
 import { AccountingError } from './errors.js';
 import { parseTaxSeed, type TaxSeed } from './taxes-setup.js';
 import { normalizeSearch } from '../documents/search.js';
@@ -52,6 +53,8 @@ export interface ChartTemplate {
   readonly defaults: Readonly<Record<string, string>>;
   /** The tax templates made with the chart, from `<key>.taxes.json` (taxes-setup.ts). */
   readonly taxes?: TaxSeed;
+  /** The catalog rows tied to accounts, from `<key>.masters.json` (chart-masters.ts); absent when the file is. */
+  readonly masters?: ChartMasters;
 }
 
 /** chart_of_accounts.py 287 to 297 `get_chart_metadata_fields`: the keys of a node that are not children. */
@@ -189,11 +192,12 @@ function balanceOf(value: unknown): string | null {
   return text;
 }
 
-/** A chart's own file: `<key>.json`, not its `<key>.defaults.json` or `<key>.taxes.json`. */
+/** A chart's own file: `<key>.json`, not its `<key>.defaults.json`, `<key>.taxes.json` or `<key>.masters.json`. */
 const isChartFile = (file: string): boolean =>
   file.endsWith('.json') &&
   !file.endsWith('.defaults.json') &&
-  !file.endsWith('.taxes.json');
+  !file.endsWith('.taxes.json') &&
+  !file.endsWith('.masters.json');
 
 /** The keys of the charts in a directory, from the file names alone (no file is read). */
 export function listChartKeys(directory = chartsDirectory()): string[] {
@@ -234,6 +238,7 @@ export function listChartTemplates(
         if (cstr(number)) defaults[camelField(field)] = cstr(number);
     }
     const taxesFile = path.join(directory, `${key}.taxes.json`);
+    const mastersFile = path.join(directory, `${key}.masters.json`);
     templates.push({
       key,
       name: content.name ?? key,
@@ -242,6 +247,9 @@ export function listChartTemplates(
       defaults,
       taxes: existsSync(taxesFile)
         ? parseTaxSeed(JSON.parse(readFileSync(taxesFile, 'utf8')))
+        : undefined,
+      masters: existsSync(mastersFile)
+        ? parseChartMasters(JSON.parse(readFileSync(mastersFile, 'utf8')))
         : undefined,
     });
   }

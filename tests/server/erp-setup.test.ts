@@ -99,6 +99,8 @@ async function blank(app: App) {
       chartOfAccounts: null,
       costCenter: null,
       roundOffCostCenter: null,
+      // Migration 202612111400_company_page_split copies the company's cost centre here; the cost centres are gone above.
+      depreciationCostCenter: null,
       ...Object.fromEntries(
         COMPANY_ACCOUNT_FIELDS.map((field) => [field, null]),
       ),

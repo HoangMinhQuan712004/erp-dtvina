@@ -1,3 +1,7 @@
+import {
+  installCommonMasters,
+  installCompanyMasters,
+} from '../catalogs/default-masters/install.js';
 import type { DatabaseConnection } from '@nocobase/db';
 
 import {
@@ -181,6 +185,13 @@ export class SetupService {
       await this.deps.accounting.updateCompany(caller.userId, {
         companyName,
         taxId: input.taxId?.trim() || null,
+      });
+      // The default masters ERPNext installs with a company (warehouses, price lists, modes of payment, departments) and the
+      // common ones (units, groups, banks, payment terms, provinces); a row that exists by name is left alone. Before the chart
+      // so that its masters file can point the modes of payment at accounts.
+      await connection.transaction(async (tx) => {
+        await installCommonMasters(tx.query);
+        await installCompanyMasters(tx.query);
       });
       if (!before.chart.loaded)
         await this.deps.accounting.loadTemplate(caller.userId, chart as string);

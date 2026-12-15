@@ -6,6 +6,7 @@ import type { AuditService } from '../audit/service.js';
 import type { DocumentType } from '../documents/registry.js';
 import { searchTextOf } from '../documents/search.js';
 import { assertChartComplete, type ChartNode } from './chart.js';
+import { applyChartMasters, type ChartMasters } from './chart-masters.js';
 import {
   COMPANY_ACCOUNT_FIELDS,
   DEFAULT_ACCOUNT_BY_TYPE,
@@ -36,6 +37,8 @@ export interface ChartSource {
   readonly defaults: Readonly<Record<string, string>>;
   /** The tax templates made with the chart (`<key>.taxes.json`); an uploaded file has none. */
   readonly taxes?: TaxSeed;
+  /** The catalog rows tied to accounts (`<key>.masters.json`); an uploaded file has none. */
+  readonly masters?: ChartMasters;
 }
 
 export interface ChartLoadContext {
@@ -60,6 +63,9 @@ export interface ChartLoadResult {
     readonly created: readonly string[];
     readonly skipped: readonly string[];
   };
+  /** Per `<key>.masters.json` key, the names of the rows given an account; keys no handler knows are in `unknownMasters`. */
+  readonly masters: Readonly<Record<string, readonly string[]>>;
+  readonly unknownMasters: readonly string[];
 }
 
 interface Row extends Record<string, unknown> {
@@ -253,12 +259,26 @@ export async function loadChart(
       })
     : { created: [], skipped: [] };
 
+  // The catalog rows tied to accounts (the modes of payment...), pointed at the accounts just made.
+  const masters = source.masters
+    ? await applyChartMasters(tx, source.masters, {
+        userId: context.userId,
+        accounts: new Map(
+          [...byNumber]
+            .filter(([, row]) => !row.isGroup)
+            .map(([number, row]) => [number, row.id]),
+        ),
+      })
+    : { applied: {}, unknown: [] };
+
   const result: ChartLoadResult = {
     accounts: rows.length,
     costCenters: 2,
     defaultsSet: Object.keys(found),
     defaultsMissing: missing,
     taxTemplates,
+    masters: masters.applied,
+    unknownMasters: masters.unknown,
   };
   await context.audit?.record(tx, {
     category: 'admin',

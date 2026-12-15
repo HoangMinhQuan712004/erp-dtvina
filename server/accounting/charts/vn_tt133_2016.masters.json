@@ -1,0 +1,8 @@
+{
+  "modesOfPayment": {
+    "Tiền mặt": "1111",
+    "Thẻ tín dụng": "1121",
+    "Chuyển khoản": "1121",
+    "Hối phiếu ngân hàng": "1121"
+  }
+}

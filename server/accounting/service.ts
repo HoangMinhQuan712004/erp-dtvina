@@ -430,6 +430,7 @@ export class AccountingService {
         tree: template.tree,
         defaults: template.defaults,
         ...(template.taxes ? { taxes: template.taxes } : {}),
+        ...(template.masters ? { masters: template.masters } : {}),
       },
       { operation: `accounting.chartLoad:${key}`, input: { template: key } },
       receipt,

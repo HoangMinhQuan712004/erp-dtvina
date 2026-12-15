@@ -1411,3 +1411,26 @@ biết bắt đầu từ đâu, bấm nút là bị đưa đi không về, "Ẩn
   `tests/client/home-setup.test.tsx`.
 - Chữ trên màn: tên màn là "Thiết lập công ty"; chủ không nhận "Khai báo ban đầu" (2026-12-11). Dùng từ quen của phần mềm
   nghiệp vụ ("Thiết lập", "Hoàn thành", "Vui lòng thử lại"), không dùng văn nói ("Đã xong 2 trên 5", "Chưa ẩn được").
+
+## Danh mục theo chế độ kế toán và dữ liệu mặc định (2026-12-15, `docs/design/du-lieu-mac-dinh.md`)
+
+**Dữ liệu mặc định** (`server/catalogs/default-masters/`: `data.ts` là dữ liệu, `install.ts` là bộ cài). Đơn vị tính (239 của ERPNext và 11 đơn vị Việt Nam,
+gắn 17 nhóm), nhóm hàng, nhóm khách, nhóm nhà cung cấp, khu vực (Việt Nam, phần còn lại của thế giới, 34 tỉnh thành), ngân hàng,
+điều khoản thanh toán (và mẫu cùng tên), kho, bảng giá, hình thức thanh toán, 12 phòng ban (đơn vị cấp cao nhất, không trưởng, không thành viên).
+Mỗi dòng chỉ thêm khi chưa có dòng cùng tên hoặc cùng id mặc định (`default-<loại>-<slug>`); không bao giờ sửa dòng có sẵn. Chạy ở hai chỗ:
+`SetupService.declare` (công ty mới khai báo) và migration `202612151000_default_masters` (công ty đã khai báo, tức đã nạp sơ đồ;
+công ty chưa khai báo thì migration không làm gì, để cài mới không đầy dữ liệu trước thiết lập). Migration chép nguyên `data.ts` và
+`install.ts` (migration phải tự chứa): sửa dữ liệu thì sửa cả hai, và thêm migration mới nếu muốn công ty cũ nhận thêm. `down` xoá đúng các dòng
+có id mặc định mà không bảng nào trỏ tới (danh sách bảng trỏ tới ở `USES` trong migration); phòng ban dùng mã làm id nên chỉ xoá khi mã và tên còn như lúc tạo.
+
+Chưa có chỗ chứa: hệ số quy đổi đơn vị (`UNIT_CONVERSIONS` trong `data.ts` giữ 231 dòng đã dịch, chưa nạp vì app chưa có bảng), tên đầy đủ và mã BIN Napas
+của ngân hàng (chỉ nằm trong `searchText`), kiểu kho Transit, tiền của bảng giá. Thêm cột hay bảng là việc riêng.
+
+**`<chart>.masters.json`** (`server/accounting/chart-masters.ts`): file thứ ba cạnh `<chart>.defaults.json` và `<chart>.taxes.json`, giữ phần danh mục có gắn tài khoản.
+Bộ nạp sơ đồ (`loadChart`) đọc nó cùng sơ đồ; sau khi ghi tài khoản mới, mỗi khoá được giao cho hàm xử lý cùng tên trong `MASTER_HANDLERS`.
+- Định dạng: `{ "<khoá>": <giá trị hàm xử lý đọc> }`. Hàm xử lý: `(tx, value, { userId, accounts }) => Promise<string[]>`, trong đó `accounts` là bảng
+  số tài khoản → id của các tài khoản lá vừa nạp; trả về tên các dòng đã được gắn tài khoản. Gắn theo SỐ tài khoản; thiếu tài khoản thì bỏ trống, không lỗi.
+- Đổi chế độ khi chưa có chứng từ: `releaseAccountReferences` đã xoá mọi dòng trỏ tài khoản cũ, nên hàm xử lý luôn bắt đầu từ trống và trỏ lại theo sơ đồ mới.
+- Khoá không có hàm xử lý bị bỏ qua và báo ở `unknownMasters` của kết quả nạp. Sơ đồ tự tải lên không có file này.
+- Đã có `modesOfPayment`: `{ "Tiền mặt": "111", "Thẻ tín dụng": "112", "Chuyển khoản": "112", "Hối phiếu ngân hàng": "112" }` (TT99);
+  1111 và 1121 (TT133). Thêm loại danh mục mới (`assetCategories`, `costItems`, `cashFlowItems`): thêm khoá vào hai file JSON và một hàm vào `MASTER_HANDLERS`.
