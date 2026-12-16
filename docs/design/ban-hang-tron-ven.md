@@ -139,3 +139,14 @@ Mỗi đợt làm như các phân hệ trước:
 - có quy trình duyệt và sơ đồ cho chứng từ có trạng thái;
 - có quyền theo vai trò;
 - kiểm ở 4 khổ màn hình.
+
+## Đã hẹn với chủ, phải có khi làm Bán hàng (16/12/2026)
+
+Gom từ các tài liệu khác để không sót. Khi bắt đầu Bán hàng, đối chiếu từng dòng.
+
+- Tắt Kế toán vẫn chạy đủ: hoá đơn, công nợ khách, thu tiền ([tat-phan-he.md](tat-phan-he.md)).
+- Màn bán tại quầy gọn ([loai-cong-ty.md](loai-cong-ty.md)).
+- Nhóm ngành tính thuế trên mặt hàng và dòng bán; danh sách địa điểm kinh doanh của công ty; doanh thu tách theo hai thứ đó ([loai-cong-ty.md](loai-cong-ty.md)).
+- Thuế GTGT trực tiếp trên doanh thu: bán ra dùng hoá đơn bán hàng không tách thuế ([loai-cong-ty.md](loai-cong-ty.md)).
+- Ngoại tệ trên báo giá và đơn bán ([ngoai-te.md](ngoai-te.md)).
+- Hoá đơn điện tử làm ngay sau bước loại công ty; chứng từ bán phải để sẵn chỗ cho số và trạng thái hoá đơn.
