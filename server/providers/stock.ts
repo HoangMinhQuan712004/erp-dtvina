@@ -57,6 +57,8 @@ export const STOCK_SETTINGS = [
   { id: 'stock.standardCosts', title: 'stockStandardCosts', actions: ['read', 'create', 'update', 'delete'] },
   { id: 'stock.methodChange', title: 'stockMethodChange', actions: ['read', 'update'] },
   { id: 'stock.periodClosing', title: 'stockPeriodClosing', actions: ['read', 'update'] },
+  // Stock Settings; `accounting.settings` still works for it (server/routes/erp-settings.ts).
+  { id: 'stock.settings', title: 'stockSettings', actions: ['read', 'update'] },
 ] as const;
 
 export default class StockProvider extends ServiceProvider<Application> {
@@ -135,6 +137,12 @@ export default class StockProvider extends ServiceProvider<Application> {
     this.registerVouchers();
     if (container.has(authorizationToken)) {
       const authz = container.resolve(authorizationToken);
+      // The stock items are under Kho on the role page, so switching Kế toán off leaves them there.
+      authz.ui.sections.add({
+        name: 'erp2.stock',
+        title: appText('accounting.permissions.stockSection'),
+        parent: 'administration',
+      });
       for (const item of STOCK_SETTINGS) {
         authz.settings.add({
           id: item.id,
@@ -144,7 +152,7 @@ export default class StockProvider extends ServiceProvider<Application> {
             title: appText(`accounting.permissions.actions.${name}`),
           })),
         });
-        authz.ui.place({ type: 'settings', id: item.id }, { section: 'erp2.accounting' });
+        authz.ui.place({ type: 'settings', id: item.id }, { section: 'erp2.stock' });
       }
     }
     return Promise.resolve();

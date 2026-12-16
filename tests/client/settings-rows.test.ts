@@ -26,7 +26,7 @@ const names = new Set(all.map((route) => route.name));
 describe('the System settings rows', () => {
   it(`are at most ${MAX_SETTINGS_ROWS}, and every one names pages that exist`, () => {
     expect(SETTINGS_ROWS.length).toBeLessThanOrEqual(MAX_SETTINGS_ROWS);
-    expect(SETTINGS_ROWS).toHaveLength(11);
+    expect(SETTINGS_ROWS).toHaveLength(12);
     const missing = SETTINGS_ROWS.flatMap((row) =>
       [...row.pages, ...(row.hidden ?? [])]
         .filter((name) => !names.has(name))

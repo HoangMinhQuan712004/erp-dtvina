@@ -1,3 +1,5 @@
+import { booksOff } from '../features/company-access.js';
+import { featuresServiceToken } from '../features/service.js';
 import { withSizedStreams } from '../shared/sized-stream-disk.js';
 import { userAdministrationServiceToken } from '@nocobase/app-plugin-authentication/server';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
@@ -112,6 +114,7 @@ export default class ExcelProvider extends ServiceProvider<Application> {
       });
       this.notifier = notifier;
       return new ExcelService({
+        closed: async () => container.resolve(featuresServiceToken).closed(),
         database: container.resolve(databaseManagerToken),
         registry: container.resolve(documentRegistryToken),
         documents: () => container.resolve(documentServiceToken),
@@ -128,7 +131,7 @@ export default class ExcelProvider extends ServiceProvider<Application> {
             ? container.resolve(userAdministrationServiceToken)
             : undefined,
         organization: () => container.resolve(organizationServiceToken),
-        stockReport: (request) =>
+        stockReport: async (request) =>
           stockReportWorkbook(
             container.resolve(databaseManagerToken).connection(),
             request.report,
@@ -140,6 +143,7 @@ export default class ExcelProvider extends ServiceProvider<Application> {
                 : null,
             },
             request.language,
+            await booksOff(this.app),
           ),
         reports: () =>
           container.has(accountingReportServiceToken) &&

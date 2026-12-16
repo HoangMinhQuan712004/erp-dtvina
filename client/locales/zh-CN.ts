@@ -8,6 +8,7 @@ import homeDashboardWords from './home-daily/zh-CN.js';
 import * as accountingSettings from './accounting-settings/zh-CN.js';
 import * as accountingControls from './accounting-controls/zh-CN.js';
 import * as stockCore from './stock-core/zh-CN.js';
+import { features } from './features/zh-CN.js';
 import { stockUi } from './stock-ui/zh-CN.js';
 import { stockVouchers } from './stock-vouchers/zh-CN.js';
 import { stockReports } from './stock-reports/zh-CN.js';
@@ -90,6 +91,7 @@ import { rebrand, rebrandZhCN } from './rebrand.js';
 import systemZhCN from './system/zh-CN.js';
 
 const zhCN: AppResource = {
+  features,
   // The template's own copy; see `./en-US.ts`.
   ...systemZhCN,
   ...fileUi,
@@ -454,6 +456,7 @@ const zhCN: AppResource = {
       process: '单据流程',
       print: printWords.auditModule,
       excel: 'Excel 导入导出',
+      features: '模块与功能',
       jobs: '后台任务',
       notifications: '通知',
       accounting: '会计',
@@ -579,6 +582,7 @@ const zhCN: AppResource = {
         settingsUpdate: '修改 Excel 导入导出设置',
       },
       jobs: { retry: '重试失败的后台任务' },
+      features: { update: '修改模块与功能' },
       accounting: {
         autoEmailReportCreate: '创建自动邮件报表',
         autoEmailReportDelete: '删除自动邮件报表',
@@ -1123,6 +1127,7 @@ const zhCN: AppResource = {
     item: {
       title: '物料',
       description: '您销售的商品和服务；每个物料有一个组和一个单位。',
+      descriptionPlain: '您销售的货物和服务，每个物料一个计量单位。',
       new: '添加物料',
       newTitle: '新物料',
       emptyTitle: '还没有物料',
@@ -2032,7 +2037,8 @@ const zhCN: AppResource = {
       ACCOUNTING_COMPANY_CHART_SOURCE: '应用中没有此科目表。',
       ACCOUNTING_COMPANY_ROLE_NOT_FOUND: '该角色不存在。',
       ACCOUNTING_COMPANY_INFO_INVALID: '公司信息无效。',
-      ACCOUNTING_COMPANY_TAX_ID_LENGTH: '税号为 10 位或 13 位数字，当前为 {{digits}} 位。',
+      ACCOUNTING_COMPANY_TAX_ID_LENGTH:
+        '税号为 10 位或 13 位数字，当前为 {{digits}} 位。',
       ACCOUNTING_COMPANY_COST_CENTER_INVALID:
         '请选择一个启用且非分组的成本中心。',
       ACCOUNTING_COMPANY_WAREHOUSE_INVALID: '请选择一个启用且非分组的仓库。',
@@ -5411,6 +5417,7 @@ const zhCN: AppResource = {
     descriptions: {
       systemStatus: '一切是否正常运行',
       accountingCompany: '名称、税号、地址、联系方式、打印',
+      settingsFeatures: '开启或关闭模块和项目',
       settingsOrganization: '部门树、负责人、副职和成员',
       settingsUsers: '登录账号和邀请',
       settingsPermissions: '按工作分配的权限及人员',

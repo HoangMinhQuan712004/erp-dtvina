@@ -46,7 +46,11 @@ import {
   textOf,
   type CatalogDraft,
 } from '../../catalogs/form-model.js';
-import { ENTRY_KEY, ENTRY_PATH, type TransitStatus } from '../voucher-config.js';
+import {
+  ENTRY_KEY,
+  ENTRY_PATH,
+  type TransitStatus,
+} from '../voucher-config.js';
 import { useStockLedgerRows } from '../ledger-rows.js';
 import { StockLedgerTab } from '../ledger-tab.js';
 import { EntryLinksTab } from '../links-tab.js';
@@ -57,6 +61,8 @@ import { PrintButton } from '#components/print/print-button';
 import { iconOf, toneOf } from './purpose.js';
 import { EntryFields } from './fields.js';
 import { editedCells } from './model.js';
+import { useFeatureOff } from '#lib/features';
+import { useVisibleDescription } from '#lib/visible-type';
 
 interface Edits {
   readonly stamp: string;
@@ -84,6 +90,7 @@ function InfoTab({
   readonly recordId: string;
 }): ReactElement {
   const { t } = useTranslation();
+  const noAccounting = useFeatureOff('accounting');
   const warehouses = useCatalogRows('warehouse');
   const types = useCatalogRows('stockEntryType');
   const rootRef = useRef<HTMLDivElement>(null);
@@ -119,7 +126,12 @@ function InfoTab({
       draft: next,
     });
     if (Object.keys(page.errors).length) {
-      const found = problemsOf(description, next, (field) => field.name, HEAD_RULES);
+      const found = problemsOf(
+        description,
+        next,
+        (field) => field.name,
+        HEAD_RULES,
+      );
       const still = Object.fromEntries(
         Object.entries(page.errors).filter(([path]) => found[path]),
       );
@@ -128,7 +140,7 @@ function InfoTab({
     }
   };
   const status = textOf(record.status);
-    const type = types.byId.get(textOf(record.stockEntryType));
+  const type = types.byId.get(textOf(record.stockEntryType));
   const facts: DocMetaItem[] = [
     {
       key: 'type',
@@ -138,7 +150,11 @@ function InfoTab({
     },
     {
       key: 'date',
-      label: t('stockVouchers.stockEntry.fields.postingDate'),
+      label: t(
+        noAccounting
+          ? 'stockScreens.documentDate'
+          : 'stockVouchers.stockEntry.fields.postingDate',
+      ),
       value: dayText(textOf(record.postingDate)),
     },
     ...(record.fromWarehouse
@@ -188,23 +204,28 @@ function InfoTab({
         status={status}
         recordId={recordId}
         facts={facts}
-        cancelledNote={t('stockScreens.entry.cancelled', {
-          date: dayText(stamp.slice(0, 10)),
-          warehouses: [
-            ...new Set(
-              [
-                record.fromWarehouse,
-                record.toWarehouse,
-                ...(stored.lines.items ?? []).flatMap((row) => [
-                  row.values.sWarehouse,
-                  row.values.tWarehouse,
-                ]),
-              ]
-                .map((id) => warehouses.name(id))
-                .filter(Boolean),
-            ),
-          ].join(', '),
-        })}
+        cancelledNote={t(
+          noAccounting
+            ? 'stockScreens.entry.cancelledPlain'
+            : 'stockScreens.entry.cancelled',
+          {
+            date: dayText(stamp.slice(0, 10)),
+            warehouses: [
+              ...new Set(
+                [
+                  record.fromWarehouse,
+                  record.toWarehouse,
+                  ...(stored.lines.items ?? []).flatMap((row) => [
+                    row.values.sWarehouse,
+                    row.values.tWarehouse,
+                  ]),
+                ]
+                  .map((id) => warehouses.name(id))
+                  .filter(Boolean),
+              ),
+            ].join(', '),
+          },
+        )}
         editingStamp={new Date().toLocaleTimeString('en-GB', {
           hour: '2-digit',
           minute: '2-digit',
@@ -238,7 +259,8 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
   const described = useListData<{ data: DocumentTypeDescription }>(
     `documents/${ENTRY_KEY}`,
   );
-  const description = described.data?.data;
+  const description = useVisibleDescription(ENTRY_KEY, described.data?.data);
+  const noAccounting = useFeatureOff('accounting');
   const listTo = `${ENTRY_PATH}${withoutRecordTab(search)}`;
   const problems = useFormProblems(description);
   const submission = useSubmission();
@@ -256,7 +278,12 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
     const body = changesOf(description, edits.base, edits.draft);
     if (!body) return;
     const found = problems.local(
-      problemsOf(description, edits.draft, (field) => t(field.title), HEAD_RULES),
+      problemsOf(
+        description,
+        edits.draft,
+        (field) => t(field.title),
+        HEAD_RULES,
+      ),
     );
     if (Object.keys(found).length) throw invalidForm(found);
     const path = recordPath(ENTRY_KEY, id);
@@ -313,7 +340,13 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
 
   // A draft's count would be the real posting worked out and rolled back on every open (preview): only the posted ledger is counted here.
   const status = textOf(bundle?.record.status);
-  const ledger = useStockLedgerRows('entries', id, status, 0, Boolean(bundle) && status !== 'draft');
+  const ledger = useStockLedgerRows(
+    'entries',
+    id,
+    status,
+    0,
+    Boolean(bundle) && status !== 'draft',
+  );
   const links = useEntryLinks({
     recordId: id,
     outgoing: textOf(bundle?.record.outgoingStockEntry),
@@ -343,7 +376,9 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
       icon={iconOf(textOf(bundle?.record.purpose))}
       tone={toneOf(textOf(bundle?.record.purpose))}
       list={{ label: t('stockScreens.entry.title'), to: listTo }}
-      recordHref={(other) => `${ENTRY_PATH}/${encodeURIComponent(other)}${search}`}
+      recordHref={(other) =>
+        `${ENTRY_PATH}/${encodeURIComponent(other)}${search}`
+      }
       title={({ record }) => textOf(record.number)}
       badges={(current) => (
         <>
@@ -391,7 +426,9 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
               ? draftOf(description, bundle.record).lines.items?.length
               : undefined),
           fields: [
-            ...(description ? formFields(description).map((field) => field.name) : []),
+            ...(description
+              ? formFields(description).map((field) => field.name)
+              : []),
             'lines',
           ],
           content: (page) => {
@@ -424,6 +461,7 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
         {
           value: 'ledger',
           label: t('accountingDocument.ledger.tab'),
+          hidden: noAccounting,
           content: (page) => (
             <LedgerTab
               type={ENTRY_KEY}
@@ -437,7 +475,9 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
         {
           value: 'links',
           label: t('stockScreens.entry.links.tab'),
-          count: links.ready ? (links.source ? 1 : 0) + links.receipts.length : undefined,
+          count: links.ready
+            ? (links.source ? 1 : 0) + links.receipts.length
+            : undefined,
           content: (page) => (
             <EntryLinksTab
               recordId={id}
@@ -483,8 +523,10 @@ function EntryRecord({ id }: { readonly id: string }): ReactElement {
       }}
       submitGate={gate}
       frame='document'
-      ledgerType={ENTRY_KEY}
-      dirtyCount={description && edits ? editedCells(edits.base, edits.draft) : 0}
+      {...(noAccounting ? {} : { ledgerType: ENTRY_KEY })}
+      dirtyCount={
+        description && edits ? editedCells(edits.base, edits.draft) : 0
+      }
       dirty={dirty}
       onSave={save}
       onDiscard={() => setEdits(undefined)}

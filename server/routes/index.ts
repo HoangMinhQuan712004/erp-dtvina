@@ -16,6 +16,7 @@ import { accountingHomeRoutes } from './accounting-home.js';
 import { accountingDimensionRoutes } from './accounting-dimensions.js';
 import { accountingPeriodRoutes } from './accounting-periods.js';
 import { approvalRoutes } from './approval.js';
+import { featureRoutes } from './features.js';
 import { assignmentRoutes } from './assignment.js';
 import { auditRoutes } from './audit.js';
 import { journalEntryRoutes } from './journal-entry.js';
@@ -81,6 +82,7 @@ import { publicBrandRoutes } from './public-brand.js';
 
 const routes: readonly AppRouteContribution<Application>[] = [
   publicBrandRoutes,
+  featureRoutes,
   dimensionSyncRoutes,
   clientErrorRoutes,
   auditRoutes,

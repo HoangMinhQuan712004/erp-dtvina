@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import { useListData } from '#hooks/use-list-data';
+import { useTypeClosed } from '#lib/features';
 
 interface Named {
   readonly id: string;
@@ -18,9 +19,10 @@ export function useCatalogRows(type: string): {
   readonly byId: ReadonlyMap<string, Named>;
   readonly name: (id: unknown) => string;
 } {
+  const closed = useTypeClosed(type);
   const read = useListData<{ data: { items: readonly Named[] } }>(
     `documents/${encodeURIComponent(type)}/records?limit=200`,
-    { remember: true },
+    { remember: true, active: !closed },
   );
   const rows = useMemo(() => read.data?.data.items ?? [], [read.data]);
   const byId = useMemo(

@@ -437,3 +437,32 @@ test('routes: Stock Settings takes the stock fields its page sends, and a waitin
     ).status,
   ).toBe(400);
 });
+
+test('the default method chosen on Thiết lập kho is the one items without a method are valued by', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(testApp, app);
+  const knex = await connectionOf(app).client<Knex>();
+  const save = (valuationMethod: string | null) =>
+    call(
+      w.admin,
+      '/settings/stock',
+      send({ valuationMethod }, 'PUT'),
+    );
+  const used = async () =>
+    methodOfItem(
+      { id: 'nobody', valuationMethod: null },
+      await readStockContext(connectionOf(app)),
+      '2026-06-01',
+    );
+  await knex('stock_ledger_entries').delete();
+  await knex('inventory_method_changes').delete();
+  for (const method of ['Moving Average', 'FIFO', 'Moving Average']) {
+    expect((await save(method)).status).toBe(200);
+    expect(await used()).toBe(method);
+  }
+  // Nothing chosen: FIFO, as ERPNext.
+  expect((await save(null)).status).toBe(200);
+  expect(await used()).toBe('FIFO');
+});

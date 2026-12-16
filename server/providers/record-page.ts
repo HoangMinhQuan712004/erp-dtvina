@@ -14,6 +14,7 @@ import { loggingToken } from '@nocobase/app-server/logging';
 import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider, type ServiceToken } from '@nocobase/service-provider';
 
+import { featuresServiceToken } from '../features/service.js';
 import { channelsOf } from '../approval/notify.js';
 import { noticeOutboxToken } from '../approval/outbox.js';
 import { approvalServiceToken } from '../approval/service.js';
@@ -97,6 +98,8 @@ export default class RecordPageProvider extends ServiceProvider<Application> {
         ? container.resolve(loggingToken).getLogger('todos')
         : undefined;
       return new TodoService({
+        closedTypes: async () =>
+          (await container.resolve(featuresServiceToken).closed()).types,
         database: container.resolve(databaseManagerToken),
         documents: () => container.resolve(documentServiceToken),
         comments: () => container.resolve(recordCommentServiceToken),

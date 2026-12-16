@@ -13,6 +13,7 @@ import { loggingToken } from '@nocobase/app-server/logging';
 import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { featuresServiceToken } from '../features/service.js';
 import { noticeOutboxToken } from '../approval/outbox.js';
 import { approvalServiceToken } from '../approval/service.js';
 import {
@@ -81,6 +82,8 @@ export default class AssignmentProvider extends ServiceProvider<Application> {
         },
       );
       return new AssignmentService({
+        closedTypes: async () =>
+          (await container.resolve(featuresServiceToken).closed()).types,
         database: container.resolve(databaseManagerToken),
         registry: container.resolve(documentRegistryToken),
         organization: () => container.resolve(organizationServiceToken),

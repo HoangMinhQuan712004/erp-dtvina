@@ -1,11 +1,7 @@
 import { moneyInWords } from '@erp2/accounting-calc';
 import { useTranslation } from '@nocobase/i18n/client';
 import { Lock } from 'lucide-react';
-import {
-  useMemo,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import { useMemo, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from 'cn';
 import { Link } from 'react-router';
@@ -60,6 +56,7 @@ import { useDimensions } from '../dimensions/use-dimensions.js';
 import { invoiceTotals, shownValue } from './totals.js';
 import { goodsCost, IMPORT_HEAD_FIELDS, isImportTaxed } from './import-form.js';
 import { ImportTaxSection, StateTaxGroup } from './import-sections.js';
+import { useFeatureOff } from '#lib/features';
 
 /**
  * An approved or cancelled invoice read on the document frame (docs/design/accounting-ui.md "Làm lại 2"): the meta of a paper
@@ -105,6 +102,7 @@ export function InvoiceView({
   readonly paymentsNode?: HTMLElement | null;
 }): ReactElement {
   const { t, i18n } = useTranslation();
+  const noGroups = useFeatureOff('itemGroup');
   const language = i18n.language;
   const values = draft.values;
   const places = kind.key === 'sales' ? SALES_PLACES : PURCHASE_PLACES;
@@ -187,6 +185,7 @@ export function InvoiceView({
       // An editable field of an approved invoice stands in the head meta, as an input (Frappe's `allow_on_submit`).
       if (allow?.spec.head.some((item) => item.key === name)) return [];
       if (surface === 's' || skip.has(name) || FLAGS.has(name)) return [];
+      if (noGroups && name === 'itemGroup') return [];
       const found = field(name);
       if (!found) return [];
       // A zero that only restates "nothing" is not drawn (rule 18): ERPNext shows the write-off and the paid amount only when set.

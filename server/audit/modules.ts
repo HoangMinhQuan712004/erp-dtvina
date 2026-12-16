@@ -31,6 +31,8 @@ export const SETTINGS_MODULES = [
   'accounting',
   // Print templates and print settings (System settings › Mẫu in); a print of a record stays in that type's module.
   'print',
+  // Parts of the application switched on and off (System settings › Phân hệ và chức năng).
+  'features',
 ] as const;
 export type SettingsModule = (typeof SETTINGS_MODULES)[number];
 
@@ -58,6 +60,7 @@ const ROUTE_MODULES: readonly (readonly [string, SettingsModule])[] = [
   ['/api/notificationSettings', 'notifications'],
   ['/api/accounting', 'accounting'],
   ['/api/print', 'print'],
+  ['/api/features', 'features'],
 ];
 
 const settings = (module: SettingsModule): AuditPlace => ({
@@ -79,6 +82,7 @@ export function classifyAudit(
     objectType === 'authorization'
   )
     return settings('permissions');
+  if (action.startsWith('features.')) return settings('features');
   if (action.startsWith('org.') || objectType === 'orgUnit')
     return settings('organization');
   if (action.startsWith('numbering.') || objectType === 'numbering.series')

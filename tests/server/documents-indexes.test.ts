@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { expect } from 'vitest';
 import { createAppTest } from '@nocobase/app-testing/server';
-import type { DatabaseConnection } from '@nocobase/db';
+import type { DatabaseConnection, MigrationContext } from '@nocobase/db';
 
 import { createStandaloneServer } from '../../server/standalone.js';
 import {
@@ -10,6 +10,7 @@ import {
   catalogRelation,
 } from '../../server/documents/registry.js';
 import { filterableColumns, registerFakeTypes } from './documents-fixture.js';
+import listIndexes from '../../database/main/migrations/202612162200_stock_list_indexes.js';
 
 /**
  * Every column a list filters on has an index (build-plan.md, phase 6g; `.agents/rules/documents.md`): each registered
@@ -197,4 +198,23 @@ test('every filterable column of every registered type has an index', async ({
   expect(withoutTrigram(await missingIndexes(connection, a))).toEqual([
     'testDocA: (created_at, id)',
   ]);
+});
+
+test('the stock list indexes go down and up', async ({
+  app,
+  database,
+  connection,
+}) => {
+  const registry = app.container.resolve(documentRegistryToken);
+  const batch = registry.get('batch')!;
+  const context = {
+    builder: database.builder(),
+    connection,
+  } as unknown as MigrationContext;
+  await listIndexes.down(context);
+  expect(await missingIndexes(connection, batch)).toEqual(
+    expect.arrayContaining(['batches.name']),
+  );
+  await listIndexes.up(context);
+  expect(await missingIndexes(connection, batch)).toEqual([]);
 });

@@ -1,6 +1,8 @@
 import { useApiClient, type ApiClient } from '@nocobase/app-client';
 import { useEffect, useState } from 'react';
 
+import { useFeatures } from '#lib/features';
+
 /**
  * Which circular the company keeps its books under (docs/design/accounting-fields/tt133.md 5): `tt99` (Thông tư 99/2025) or `tt133`
  * (Thông tư 133/2016). The server reads it from the company's chart of accounts; the menu and the statement pages ask once per
@@ -63,7 +65,12 @@ export function useAccountingStatements(): AccountingStatements | undefined {
     api: ApiClient;
     value: AccountingStatements;
   }>();
+  // Kế toán off (.agents/rules/features.md, "Phần client"): there are no statements and the path is closed; nothing is
+  // asked before the answer about the switches is known.
+  const { status, answer } = useFeatures();
+  const skip = status === 'pending' || answer.disabled.includes('accounting');
   useEffect(() => {
+    if (skip) return;
     let active = true;
     const read = () =>
       void statementsOf(api).then((value) => {
@@ -75,8 +82,8 @@ export function useAccountingStatements(): AccountingStatements | undefined {
       active = false;
       listeners.delete(read);
     };
-  }, [api]);
-  return state?.api === api ? state.value : undefined;
+  }, [api, skip]);
+  return !skip && state?.api === api ? state.value : undefined;
 }
 
 export function useAccountingFramework(): AccountingFramework | undefined {

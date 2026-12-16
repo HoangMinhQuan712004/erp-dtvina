@@ -17,6 +17,7 @@ import {
   type ServiceToken,
 } from '@nocobase/service-provider';
 
+import type { Closed } from '../features/closed.js';
 import type { StatutoryReport } from '../accounting/financial/template.js';
 import { readCompanyRow } from '../accounting/records.js';
 import type { AuditService } from '../audit/service.js';
@@ -123,6 +124,8 @@ export interface PrintDeps {
   readonly renderer: TemplateRenderer;
   readonly disk: () => PrintDisk;
   readonly newId?: () => string;
+  /** What is switched off (.agents/rules/features.md). */
+  readonly closed?: () => Promise<Closed>;
   /** The report engine, when the accounting reports are registered. */
   readonly reports?: () => ReportEngine | undefined;
   /** The readers of the stock books (K3) as the person's view scope reaches them; `undefined` when the person may not view the stock. */
@@ -312,6 +315,12 @@ function documentLanguage(
   return printLanguage(held);
 }
 
+/** Whether a print target belongs to something switched off: a type, a stock book, or an accounting report. */
+export function targetOff(off: Closed, kind: string, key: string): boolean {
+  if (kind === 'document') return off.types.has(key);
+  return off.has(stockBookTarget(key) ? 'stock' : 'accounting');
+}
+
 export class PrintService {
   private seeded?: Promise<void>;
 
@@ -367,19 +376,29 @@ export class PrintService {
     reports: readonly { key: string; titleKey: string }[];
   }> {
     const framework = await this.documentFramework();
+    const off = await this.deps.closed?.();
     return {
       documents: this.deps.registry
         .list()
-        .filter((type) => type.kind === 'document')
+        .filter((type) => type.kind === 'document' && !off?.types.has(type.key))
         .map((type) => ({
           key: type.key,
           titleKey: type.title,
           subsystem: type.subsystem,
         })),
       reports: REPORT_TARGETS.filter(
-        ({ key }) => !framework || !ofOtherFramework(key, framework),
+        ({ key }) =>
+          (!framework || !ofOtherFramework(key, framework)) &&
+          !(off && targetOff(off, 'report', key)),
       ).map(({ key, titleKey }) => ({ key, titleKey })),
     };
+  }
+
+  /** A target of something switched off answers like one that does not exist. */
+  async assertOn(kind: string, key: string): Promise<void> {
+    const off = await this.deps.closed?.();
+    if (off && targetOff(off, kind, key))
+      throw new PrintError('TARGET_UNKNOWN', `No ${kind} target ${key}.`);
   }
 
   private assertTarget(kind: string, key: string): void {
@@ -717,10 +736,14 @@ export class PrintService {
       .orderBy('targetKey')
       .orderBy('name')
       .execute<TemplateRow>();
-    if (!templates.length) return [];
-    const ids = templates
-      .map((row) => text(row.currentRevisionId))
-      .filter(Boolean);
+    const off = await this.deps.closed?.();
+    const open = off?.keys.length
+      ? templates.filter(
+          (row) => !targetOff(off, text(row.targetKind), text(row.targetKey)),
+        )
+      : templates;
+    if (!open.length) return [];
+    const ids = open.map((row) => text(row.currentRevisionId)).filter(Boolean);
     const revisions = ids.length
       ? await connection.query
           .selectFrom('printTemplateRevisions')
@@ -729,7 +752,7 @@ export class PrintService {
           .execute<TemplateRow>()
       : [];
     const byId = new Map(revisions.map((row) => [text(row.id), row]));
-    return templates.map((row) =>
+    return open.map((row) =>
       this.view(row, byId.get(text(row.currentRevisionId))),
     );
   }
@@ -856,6 +879,7 @@ export class PrintService {
     if (await replayReceipt(this.connection(), call))
       return this.get(actor, id);
     this.assertTarget(input.targetKind, input.targetKey);
+    await this.assertOn(input.targetKind, input.targetKey);
     const format = extensionOf(input.fileName);
     const name = input.name.trim();
     if (!name)
@@ -1569,17 +1593,24 @@ export class PrintService {
     );
     const refs = await documents.refsFor(typeKey, [record]);
     // A stock voucher also brings the figures of the forms 01 - VT, 02 - VT and 05 - VT (stock-print.ts).
-    if (STOCK_PRINT_TYPES.has(typeKey))
+    if (STOCK_PRINT_TYPES.has(typeKey)) {
+      const figures = await stockPrint(
+        this.connection(),
+        typeKey,
+        record,
+        refs,
+        language,
+      );
+      // The Ministry's forms keep their "Nợ" and "Có" with nothing written while Kế toán is off (Q3).
+      if ((await this.deps.closed?.())?.has('accounting')) {
+        const vt = figures.vt as Record<string, unknown>;
+        if ('debit' in vt) Object.assign(vt, { debit: '', credit: '' });
+      }
       return {
         ...documentData({ type, record, refs, labels, language }),
-        ...(await stockPrint(
-          this.connection(),
-          typeKey,
-          record,
-          refs,
-          language,
-        )),
+        ...figures,
       };
+    }
     if (!INVOICE_TYPES.has(typeKey))
       return documentData({ type, record, refs, labels, language });
     // An invoice also reads its letter head, print heading, terms and the grouping of equal items (invoice-print.ts).
@@ -2203,6 +2234,9 @@ export class PrintService {
       .where('userId', '=', actor.userId)
       .executeTakeFirst<TemplateRow>();
     if (!row) throw new PrintError('RUN_NOT_FOUND', 'No such run.');
+    const off = await this.deps.closed?.();
+    if (off && targetOff(off, text(row.targetKind), text(row.targetKey)))
+      throw new PrintError('RUN_NOT_FOUND', 'No such run.');
     return this.runView(row);
   }
 
@@ -2217,6 +2251,9 @@ export class PrintService {
       .where('userId', '=', actor.userId)
       .executeTakeFirst<TemplateRow>();
     if (!row) throw new PrintError('RUN_NOT_FOUND', 'No such run.');
+    const off = await this.deps.closed?.();
+    if (off && targetOff(off, text(row.targetKind), text(row.targetKey)))
+      throw new PrintError('RUN_NOT_FOUND', 'No such run.');
     if (text(row.status) !== 'done' || !row.fileKey)
       throw new PrintError('RUN_NOT_READY', 'The file is not ready.');
     if (!(await this.deps.disk().exists(text(row.fileKey))))

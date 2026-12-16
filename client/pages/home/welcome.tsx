@@ -22,6 +22,9 @@ import { useFailedAt } from './hooks.js';
 import { useFormats } from './format.js';
 import { useHomeLinks } from './links.js';
 import type { Welcome } from './model.js';
+import { useFeatures } from '#lib/features';
+
+import { closedBy } from '../../../server/features/closed.js';
 
 /** An icon for each page `WELCOME_PAGES` (server/accounting/home-people.ts) can list; anything else is a sheet. */
 const PAGE_ICON: Readonly<Record<string, LucideIcon>> = {
@@ -63,10 +66,18 @@ export function HomeWelcome({
 }): ReactElement {
   const { t } = useTranslation();
   const links = useHomeLinks();
+  // A page of a switched-off part is left out, and a module with nothing left with it.
+  const { answer } = useFeatures();
+  const closed = closedBy(new Set(answer.disabled)).types;
   const formats = useFormats();
   const failedAt = useFailedAt(Boolean(read.error) && !read.data);
   const title = t('homeDashboard.welcome.title');
-  const modules = read.data?.data.modules;
+  const modules = read.data?.data.modules
+    .map((entry) => ({
+      ...entry,
+      pages: entry.pages.filter((page) => !closed.has(page.type)),
+    }))
+    .filter((entry) => entry.pages.length > 0);
   if (!modules)
     return read.error ? (
       <BlockError

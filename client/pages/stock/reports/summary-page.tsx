@@ -24,6 +24,7 @@ import {
   useStockReport,
   type Account,
 } from './model.js';
+import { useFeatureOff } from '#lib/features';
 
 /**
  * Bảng tổng hợp chi tiết vật liệu, dụng cụ, sản phẩm, hàng hoá (S11-DN of TT99, S07-DNN of TT133; docs/design/kho-ui.md, mục 5): one row an
@@ -65,6 +66,8 @@ const KEYS = ['opening', 'debit', 'credit', 'closing'] as const;
 
 export function StockSummaryPage(): ReactElement {
   const { t, i18n } = useTranslation();
+  // Kế toán off: no contra account, no account lines, no check against the ledger (tat-phan-he-kiem-ke 2.24, 2.25, 2.27).
+  const noAccounting = useFeatureOff('accounting');
   const language = i18n.language;
   const defaults = useMemo(
     () => ({ from: monthStart(), to: today(), account: '', warehouse: '' }),
@@ -249,7 +252,7 @@ export function StockSummaryPage(): ReactElement {
                 renderCard={renderCard}
               />
             )}
-            {check && data.account && data.perpetual ? (
+            {check && data.account && data.perpetual && !noAccounting ? (
               <Alert
                 data-slot='stock-summary-check'
                 variant={off ? 'destructive' : 'default'}

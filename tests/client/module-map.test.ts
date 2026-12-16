@@ -310,9 +310,9 @@ describe('the subsystem on screen', () => {
       byName('accountingCountries').path,
       byName,
     );
-    // Since docs/design/cai-dat-gon.md the column is eleven rows: a page beside a settings module lights its row, and a
+    // Since docs/design/cai-dat-gon.md the column is twelve rows: a page beside a settings module lights its row, and a
     // page the owner took off the menu (Quốc gia, Ngôn ngữ in) lights the row it belongs to without being a row.
-    expect(sidebar.items).toHaveLength(11);
+    expect(sidebar.items).toHaveLength(12);
     const selected = sidebar.items.find(
       (item) => routeKey(item.route) === sidebar.selectedKey,
     );

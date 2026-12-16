@@ -40,7 +40,7 @@ const permissionAdmin = {
     eyebrow: 'Máy gợi ý',
     title_one: 'Mới có {{count}} vai trò có sẵn',
     title_other: 'Mới có {{count}} vai trò có sẵn',
-    body: 'Nên tạo mỗi công việc một vai trò, ví dụ Kế toán viên hay Thủ kho, rồi gán cho người ở Người dùng.',
+    body: 'Nên tạo mỗi công việc một vai trò, ví dụ Thủ kho hay Trưởng phòng, rồi gán cho người ở Người dùng.',
     create: 'Tạo vai trò',
   },
   riskHint: {

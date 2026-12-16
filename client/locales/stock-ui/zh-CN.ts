@@ -41,7 +41,11 @@ export const stockUi = {
   settings: {
     description: '成本计价、库存冻结、调拨以及物料默认值。',
     groups: {
-      cost: { title: '成本', description: '存货核算方法及发出计价方式。' },
+      cost: {
+        title: '成本',
+        description: '存货核算方法及发出计价方式。',
+        descriptionPlain: '出库价格的计算方法。',
+      },
       lock: { title: '库存冻结', description: '禁止修改过期期间的库存单据。' },
       transfer: { title: '调拨', description: '调拨时的仓库校验和在途仓。' },
       items: { title: '物料', description: '新建物料的默认值。' },
@@ -147,10 +151,18 @@ export const stockUi = {
     kind: '结转期间',
     period: '期间',
     kinds: { month: '月', quarter: '季', year: '年' },
-    ruleTt133: '依第133号通知第60、61、62条：发出价值 = 期初 + 本期入库 - 盘点期末，借632或使用科目，贷611。',
-    ruleTt99: '依第99号通知第13款b点：发出价值 = 期初 + 本期入库 - 盘点期末，借使用科目，贷库存科目，不经611、631。',
-    unregulated: '法规未规定发出价值按用途如何分摊；软件按出库单上的费用科目分摊，其余计入632（商品、成品）或631/632（材料、工具）。过账前可修改分摊表。',
-    totals: { openingValue: '期初库存', receiptValue: '本期入库', closingValue: '期末库存', issueValue: '发出价值' },
+    ruleTt133:
+      '依第133号通知第60、61、62条：发出价值 = 期初 + 本期入库 - 盘点期末，借632或使用科目，贷611。',
+    ruleTt99:
+      '依第99号通知第13款b点：发出价值 = 期初 + 本期入库 - 盘点期末，借使用科目，贷库存科目，不经611、631。',
+    unregulated:
+      '法规未规定发出价值按用途如何分摊；软件按出库单上的费用科目分摊，其余计入632（商品、成品）或631/632（材料、工具）。过账前可修改分摊表。',
+    totals: {
+      openingValue: '期初库存',
+      receiptValue: '本期入库',
+      closingValue: '期末库存',
+      issueValue: '发出价值',
+    },
     missing: '有{{count}}个物料在期末最后一天没有已批准的盘点，暂不能结转。',
     splitTitle: '发出价值按用途分摊',
     splitHint: '每个库存科目的合计必须等于该科目的发出价值。',
@@ -163,9 +175,17 @@ export const stockUi = {
     saveSplits: '保存分摊',
     cancel: '取消结转',
     cancelTitle: '取消本期结转？',
-    cancelBody: '分录将被冲回，本期重新开放库存单据。仅当下一期尚未结转时可取消。',
+    cancelBody:
+      '分录将被冲回，本期重新开放库存单据。仅当下一期尚未结转时可取消。',
     cancelReason: '从库存期末页面取消',
-    status: { none: '未结转', draft: '未计算', running: '计算中', ready: '已计算，待过账', failed: '计算出错', posted: '已结转' },
+    status: {
+      none: '未结转',
+      draft: '未计算',
+      running: '计算中',
+      ready: '已计算，待过账',
+      failed: '计算出错',
+      posted: '已结转',
+    },
     previewFailed: '无法预览此期间。',
     failed: '未能完成。',
   },
@@ -173,6 +193,7 @@ export const stockUi = {
     title: '月末结账',
     description: '月底需要做的事，使成本和库存准确。',
     perpetualNote: '每张单据立即记库存账和会计分录；月底对按期计价的物料结账。',
+    perpetualNotePlain: '每张单据立即记入库存账；月末结算按期间计价的物料。',
     periodicNote: '本月发出只记数量，金额在结转后产生。',
     periodicNext: '期末结转将在下一步提供。',
     card: '期末价格结账',
@@ -226,6 +247,8 @@ export const stockUi = {
     reopenBody: '本月发出回到暂定价并解除锁定；再次结账会从头重算。',
     reopenFailed: '无法重新打开。',
     closeFailed: '无法结账。',
+    orderPlain:
+      '必须按月依次结账。结账时重新计算每张出库单的出库单价，只改金额。',
     order:
       '月份必须依次结账。结账会按每张发出单自己的对方科目重写分录，只改金额。',
     dialog: {
@@ -347,7 +370,8 @@ export const stockUi = {
     figures: { value: '库存金额', none: '暂无' },
     groups: { figures: '库存', stock: '仓储', accounting: '会计' },
     hasBatchNo: '按批次管理',
-    hasBatchNoHint: '每个批次有自己的批号和价格；出库、调拨和盘点必须选择批次。使用个别计价前必须开启；已有库存单据后不可更改。',
+    hasBatchNoHint:
+      '每个批次有自己的批号和价格；出库、调拨和盘点必须选择批次。使用个别计价前必须开启；已有库存单据后不可更改。',
     isStockItem: '管理库存',
     lockedStock: '已有 {{formatted}} 行库存账，不能关闭。',
     valuationMethod: '计价方式',

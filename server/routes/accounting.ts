@@ -1,3 +1,8 @@
+import {
+  booksOff,
+  COMPANY_OPEN_FIELDS,
+  companySettingsItem,
+} from '../features/company-access.js';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import {
   authorizationToken,
@@ -30,6 +35,7 @@ import {
   EXCHANGE_GAIN_LOSS_POSTING_DATES,
 } from '../accounting/settings.js';
 import { REPORT_ACCESS } from '../accounting/reports/shared.js';
+import { documentServiceToken } from '../documents/service.js';
 import { ACCOUNTING_SETTINGS } from '../providers/accounting.js';
 import { receiveUpload } from '../shared/file-transfer.js';
 import {
@@ -202,6 +208,10 @@ const SettingsInput = z
   .partial()
   .strict();
 
+const CountryQuery = z.object({
+  search: z.string().max(200).optional(),
+  ids: z.string().max(7000).optional(),
+});
 const LoadInput = z
   .object({ template: z.string().regex(/^[A-Za-z0-9_.-]{1,100}$/u) })
   .strict();
@@ -318,6 +328,36 @@ export const accountingRoutes: AppApiRouteContribution<Application> =
         await next();
       });
 
+    /** The company itself stays with Kế toán off, under the System settings item, with the fields of the books left out. */
+    const allowedCompany = (action: 'read' | 'update') =>
+      createMiddleware(async (context, next) => {
+        const item = await companySettingsItem(app);
+        if (
+          !(await authzOf(context).can({
+            resource: { type: 'settings', id: item },
+            action,
+          }))
+        )
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            reason: 'ACCOUNTING_SETTINGS_FORBIDDEN',
+            domain: 'accounting',
+            message: `Needs ${item} ${action}.`,
+          });
+        await next();
+      });
+    /** The currency stays readable: amounts are printed with it. */
+    const shownCompany = async (company: object) =>
+      (await booksOff(app))
+        ? Object.fromEntries(
+            Object.entries(company).filter(
+              ([name]) =>
+                name === 'defaultCurrency' ||
+                COMPANY_OPEN_FIELDS.includes(name),
+            ),
+          )
+        : company;
+
     /**
      * The read-only choice lists a report's filter bar uses are open to whoever may view the reports as well as to whoever may
      * read the settings: a person who only reads reports must be able to pick the account, party or cost centre to filter by.
@@ -345,7 +385,7 @@ export const accountingRoutes: AppApiRouteContribution<Application> =
 
     router.get(
       `${BASE}/company`,
-      allowed('read'),
+      allowedCompany('read'),
       describeRoute({
         tags,
         summary: 'The company',
@@ -354,12 +394,47 @@ export const accountingRoutes: AppApiRouteContribution<Application> =
         operationId: 'getAccountingCompany',
         responses: { '200': dataResponse(CompanySchema), ...errors },
       }),
-      async (context) => context.json({ data: await accounting().company() }),
+      async (context) =>
+        context.json({
+          data: await shownCompany(await accounting().company()),
+        }),
+    );
+
+    router.get(
+      `${BASE}/company/countries`,
+      allowedCompany('read'),
+      describeRoute({
+        tags,
+        summary: 'Countries for the company',
+        description:
+          'Countries in use by name, twenty at a time; `search` narrows them, `ids` (comma-separated, at most 100) names those a company carries. Needs what reading the company needs.',
+        operationId: 'listAccountingCompanyCountries',
+        responses: {
+          '200': dataResponse(
+            z.array(z.object({ id: z.string(), name: z.string() })),
+          ),
+          ...errors,
+        },
+      }),
+      apiValidator('query', CountryQuery),
+      async (context) => {
+        const { search, ids } = context.req.valid('query');
+        const options = await app.container
+          .resolve(documentServiceToken)
+          .countryOptions(
+            search ?? '',
+            (ids ?? '')
+              .split(',')
+              .map((one) => one.trim())
+              .filter(Boolean),
+          );
+        return context.json({ data: options });
+      },
     );
 
     router.put(
       `${BASE}/company`,
-      allowed('update'),
+      allowedCompany('update'),
       describeRoute({
         tags,
         summary: 'Save the company',
@@ -370,13 +445,24 @@ export const accountingRoutes: AppApiRouteContribution<Application> =
       }),
       apiValidator('json', CompanyInput),
       async (context) => {
+        const input = context.req.valid('json');
+        const off = await booksOff(app);
+        const hidden = off
+          ? Object.keys(input).find(
+              (name) => !COMPANY_OPEN_FIELDS.includes(name),
+            )
+          : undefined;
+        if (hidden)
+          throw new ApiError({
+            status: 'INVALID_ARGUMENT',
+            reason: 'FIELD_NOT_ALLOWED',
+            domain: 'accounting',
+            message: `Unknown field ${hidden}.`,
+          });
         const company = await translate(() =>
-          accounting().updateCompany(
-            userOf(context),
-            context.req.valid('json') as never,
-          ),
+          accounting().updateCompany(userOf(context), input as never),
         );
-        return context.json({ data: company });
+        return context.json({ data: await shownCompany(company) });
       },
     );
 

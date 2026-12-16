@@ -114,7 +114,12 @@ export function palettePages(
     for (const item of items) {
       const name = named(item.route);
       const tone = declaredTone(item.route) ?? inherited;
-      if (item.route.componentLoader && name)
+      // The home of a subsystem switched off only redirects (`routing/feature-routes.ts`): no page to find.
+      if (
+        item.route.componentLoader &&
+        name &&
+        !('featureClosed' in item.route)
+      )
         add({
           key: routeKey(item.route),
           matchKeys: [routeKey(item.route)],

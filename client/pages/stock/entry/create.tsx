@@ -38,6 +38,7 @@ import { today } from '../../accounting/invoices/draft.js';
 import { ENTRY_KEY, ENTRY_PATH } from '../voucher-config.js';
 import { EntryFields } from './fields.js';
 import { editedCells } from './model.js';
+import { useVisibleDescription } from '#lib/visible-type';
 
 interface Created {
   readonly id: string;
@@ -65,10 +66,16 @@ function CreateHead({
   return (
     <header className='sticky top-0 z-10 flex items-center gap-3 border-b bg-popover px-4 py-3 sm:px-6'>
       {controls?.start}
-      {purpose ? <IconTile icon={iconOf(purpose)} tone={tone} size={40} /> : <HeadTile icon={iconOf(purpose)} tone={tone} size={40} />}
+      {purpose ? (
+        <IconTile icon={iconOf(purpose)} tone={tone} size={40} />
+      ) : (
+        <HeadTile icon={iconOf(purpose)} tone={tone} size={40} />
+      )}
       <div className='min-w-0 flex-1'>
         <p className='text-xs text-muted-foreground'>{eyebrow}</p>
-        <h2 className='font-heading text-xl font-semibold break-words'>{title}</h2>
+        <h2 className='font-heading text-xl font-semibold break-words'>
+          {title}
+        </h2>
       </div>
       {controls?.end}
     </header>
@@ -155,7 +162,9 @@ function CreateForm({
 
   function edit(next: CatalogDraft): void {
     setTyped(next);
-    setProblems((held) => (draft ? untouchedProblems(held, draft, next) : held));
+    setProblems((held) =>
+      draft ? untouchedProblems(held, draft, next) : held,
+    );
   }
 
   const edited = draft && initial ? editedCells(initial, draft) : 0;
@@ -248,9 +257,16 @@ function CreateForm({
       resizeKey={`documents.${ENTRY_KEY}`}
       className={DRAWER_WIDTH.invoice}
     >
-      <div className='@container/overlay flex min-h-full flex-col' data-slot='stock-entry-create-drawer'>
+      <div
+        className='@container/overlay flex min-h-full flex-col'
+        data-slot='stock-entry-create-drawer'
+      >
         {leave.dialog}
-        <CreateHead eyebrow={t('stockScreens.entry.new')} title={title} purpose={purpose} />
+        <CreateHead
+          eyebrow={t('stockScreens.entry.new')}
+          title={title}
+          purpose={purpose}
+        />
         {failure || receiveFailure ? (
           <div className='px-3 pt-3 @min-[40rem]/overlay:px-6'>
             <Alert variant='destructive'>
@@ -310,5 +326,6 @@ export function EntryCreatePage(): ReactElement {
   const described = useListData<{ data: DocumentTypeDescription }>(
     `documents/${ENTRY_KEY}`,
   );
-  return <CreateForm description={described.data?.data} />;
+  const description = useVisibleDescription(ENTRY_KEY, described.data?.data);
+  return <CreateForm description={description} />;
 }

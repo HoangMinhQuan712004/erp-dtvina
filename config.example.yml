@@ -339,3 +339,12 @@ logging:
 # push:
 #   privateKey: replace-with-a-vapid-private-key
 #   contact: mailto:admin@example.com
+
+# Parts this project does not have (docs/design/tat-phan-he.md). The administrator can switch more off on screen, never
+# one of these back on. Keys: accounting, purchasing, sales, stock, fixedAssets, itemGroup. An unknown key stops the start.
+# accountingRegime (TT99 or TT133, default TT133) is what the hidden ledger follows when accounting is off.
+# FEATURES_DISABLED (comma separated) and FEATURES_ACCOUNTING_REGIME set them from the environment instead.
+# features:
+#   disabled:
+#     - accounting
+#   accountingRegime: TT133

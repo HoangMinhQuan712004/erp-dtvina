@@ -33,6 +33,7 @@ import {
   useStockReport,
   voucherPath,
 } from './model.js';
+import { useFeatureOff } from '#lib/features';
 
 /**
  * Sổ kho (docs/design/kho-ui.md, mục 3; mock so-kho-the, so-kho-tat-ca): every movement of the stock ledger in a range. With one item in
@@ -98,6 +99,8 @@ const SIZES = [25, 50, 100, 200] as const;
 
 export function StockLedgerPage(): ReactElement {
   const { t, i18n } = useTranslation();
+  // Kế toán off: no contra account, no account lines, no check against the ledger (tat-phan-he-kiem-ke 2.24, 2.25, 2.27).
+  const noAccounting = useFeatureOff('accounting');
   const navigate = useNavigate();
   const language = i18n.language;
   const defaults = useMemo(
@@ -524,7 +527,7 @@ export function StockLedgerPage(): ReactElement {
                   </span>
                 </span>
               ) : null}
-              {facts_.account?.number ? (
+              {facts_.account?.number && !noAccounting ? (
                 <span className='text-muted-foreground'>
                   {t('stockReports.ledger.valuation', {
                     account:

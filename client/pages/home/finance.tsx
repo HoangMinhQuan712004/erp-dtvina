@@ -30,6 +30,7 @@ import {
   type Debt,
   type Finance,
 } from './model.js';
+import { useFeatureOff } from '#lib/features';
 
 export type { Finance } from './model.js';
 
@@ -73,6 +74,8 @@ const TREND_HEIGHT = 'h-[4.75rem]';
 
 export function HomeFinance(): ReactElement | null {
   const reports = useCan(REPORTS_VIEW);
+  const noAccounting = useFeatureOff('accounting');
+  if (noAccounting) return null;
   // While the permission is still being answered the strip keeps its place as the placeholder: leaving it out and then
   // drawing it pushed the whole page below it down (CLS).
   return reports.can || reports.isPending ? (

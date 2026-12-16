@@ -21,6 +21,7 @@ import { createMiddleware } from 'hono/factory';
 import { isGraph, type FlowGraph } from '@erp2/approval-graph';
 import { z } from 'zod';
 
+import { featuresServiceToken } from '../features/service.js';
 import { draftFlow, rolesOf } from '../approval/ai-flow.js';
 import {
   decodeLogCursor,
@@ -332,10 +333,13 @@ export const processRoutes: AppApiRouteContribution<Application> =
         responses: { '200': dataResponse(z.array(Anything)), ...errors },
       }),
       async (context) => {
+        const off = await app.container.resolve(featuresServiceToken).closed();
         const types = app.container
           .resolve(documentRegistryToken)
           .list()
-          .filter((type) => type.kind === 'document');
+          .filter(
+            (type) => type.kind === 'document' && !off.types.has(type.key),
+          );
         // One read of every type's flow (three statements however many types there are).
         const flows = await app.container
           .resolve(approvalServiceToken)

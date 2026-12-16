@@ -1,3 +1,4 @@
+import type { Closed } from '../features/closed.js';
 import type {
   ReportExporter,
   ReportExportRequest,
@@ -341,6 +342,8 @@ export interface ExcelNotice {
 }
 
 export interface ExcelDependencies {
+  /** What is switched off. */
+  readonly closed?: () => Promise<Closed>;
   readonly database: DatabaseManager;
   readonly registry: DocumentRegistry;
   readonly documents: () => DocumentService;
@@ -433,6 +436,17 @@ export type ImportListener = (
 
 export class ExcelService {
   constructor(private readonly deps: ExcelDependencies) {}
+
+  /** The `typeKey`s of tasks that are not there while something is switched off (.agents/rules/features.md). */
+  private async hiddenTypes(): Promise<string[]> {
+    const off = await this.deps.closed?.();
+    if (!off?.keys.length) return [];
+    return [
+      ...off.types,
+      ...(off.has('accounting') ? [REPORT_EXPORT] : []),
+      ...(off.has('stock') ? [STOCK_REPORT_EXPORT] : []),
+    ];
+  }
 
   /** The accounting reports' table builder, for the Auto Email Report (`accounting/auto-email-report.ts`). */
   reportExporter(): ReportExporter | undefined {
@@ -536,7 +550,10 @@ export class ExcelService {
       .selectAll()
       .where('id', '=', id)
       .execute<Record<string, unknown>>();
-    return rows[0];
+    const found = rows[0];
+    if (found && (await this.hiddenTypes()).includes(String(found.typeKey)))
+      return undefined;
+    return found;
   }
 
   private async patch(
@@ -593,6 +610,8 @@ export class ExcelService {
     if (query.kind) statement = statement.where('kind', '=', query.kind);
     if (query.typeKey)
       statement = statement.where('typeKey', '=', query.typeKey);
+    const hidden = await this.hiddenTypes();
+    if (hidden.length) statement = statement.where('typeKey', 'not in', hidden);
     const limit = Math.min(Math.max(query.limit ?? 20, 1), 100);
     const rows = await statement
       .selectAll()
@@ -1441,7 +1460,7 @@ export class ExcelService {
     let columns: ExcelColumn[];
     if (request.forEdit) {
       const access = await documents.fieldAccess(caller, typeKey);
-      columns = editColumns(type, access.writable, titles, {
+      columns = editColumns(type, access.writable, access.lineFields, titles, {
         manualNumber: await this.manualNumber(type),
         keyTitle: t(
           type.kind === 'catalog'
@@ -1980,16 +1999,22 @@ export class ExcelService {
     await this.assertAction(actor, type, 'import');
     const { t, words } = await this.words(this.locale(options.locale));
     const access = await documents.fieldAccess(this.caller(actor), typeKey);
-    const columns = editColumns(type, access.writable, options.titles ?? {}, {
-      manualNumber: await this.manualNumber(type),
-      keyTitle: t(
-        type.kind === 'catalog'
-          ? 'excel.columns.code'
-          : 'excel.columns.referenceNo',
-      ),
-      numberTitle: t('excel.columns.number'),
-      unitTitle: t('excel.columns.unitId'),
-    });
+    const columns = editColumns(
+      type,
+      access.writable,
+      access.lineFields,
+      options.titles ?? {},
+      {
+        manualNumber: await this.manualNumber(type),
+        keyTitle: t(
+          type.kind === 'catalog'
+            ? 'excel.columns.code'
+            : 'excel.columns.referenceNo',
+        ),
+        numberTitle: t('excel.columns.number'),
+        unitTitle: t('excel.columns.unitId'),
+      },
+    );
     const workbook = new ExcelJS.Workbook();
     const sheet = workbook.addWorksheet(
       safeName(options.typeTitle ?? type.key).slice(0, 31),
@@ -2040,16 +2065,22 @@ export class ExcelService {
     const locale = this.locale(options.locale);
     const { t, words } = await this.words(locale);
     const access = await documents.fieldAccess(caller, typeKey);
-    const layout = editColumns(type, access.writable, options.titles ?? {}, {
-      manualNumber: await this.manualNumber(type),
-      keyTitle: t(
-        type.kind === 'catalog'
-          ? 'excel.columns.code'
-          : 'excel.columns.referenceNo',
-      ),
-      numberTitle: t('excel.columns.number'),
-      unitTitle: t('excel.columns.unitId'),
-    });
+    const layout = editColumns(
+      type,
+      access.writable,
+      access.lineFields,
+      options.titles ?? {},
+      {
+        manualNumber: await this.manualNumber(type),
+        keyTitle: t(
+          type.kind === 'catalog'
+            ? 'excel.columns.code'
+            : 'excel.columns.referenceNo',
+        ),
+        numberTitle: t('excel.columns.number'),
+        unitTitle: t('excel.columns.unitId'),
+      },
+    );
     const workbook = new ExcelJS.Workbook();
     try {
       await workbook.xlsx.load(
@@ -2106,6 +2137,7 @@ export class ExcelService {
       columns,
       dataRows,
       access.writable,
+      access.lineFields,
     );
     const counts = countsOf(plan.items);
     // The files first, under the id the task will have, then the task with them in one insert: a task never points at
@@ -2296,6 +2328,7 @@ export class ExcelService {
     columns: readonly ExcelColumn[],
     dataRows: readonly { row: number; cells: unknown[] }[],
     writable: readonly string[],
+    lineFields: readonly string[],
   ): Promise<StoredPlan> {
     const documents = this.deps.documents();
     const caller = this.caller(actor);
@@ -2636,10 +2669,7 @@ export class ExcelService {
           )?.[lineKey] ?? []
         ).map((line) =>
           Object.fromEntries(
-            Object.keys(definitions).map((name) => [
-              name,
-              plain(line[name] ?? null),
-            ]),
+            lineFields.map((name) => [name, plain(line[name] ?? null)]),
           ),
         );
         const merged: Record<string, unknown>[] = [];

@@ -8,6 +8,7 @@ import homeDashboardWords from './home-daily/vi-VN.js';
 import * as accountingSettings from './accounting-settings/vi-VN.js';
 import * as accountingControls from './accounting-controls/vi-VN.js';
 import * as stockCore from './stock-core/vi-VN.js';
+import { features } from './features/vi-VN.js';
 import { stockUi } from './stock-ui/vi-VN.js';
 import { stockVouchers } from './stock-vouchers/vi-VN.js';
 import { stockReports } from './stock-reports/vi-VN.js';
@@ -94,6 +95,7 @@ import agentsViPlugin from './agents-vi-plugin.js';
 import * as pluginsVi from './plugins-vi.js';
 
 const viVN: AppResource = {
+  features,
   // The template's own copy; see `./en-US.ts`.
   ...systemViVN,
   ...fileUi,
@@ -416,6 +418,7 @@ const viVN: AppResource = {
       process: 'Quy trình chứng từ',
       print: printWords.auditModule,
       excel: 'Nhập và xuất Excel',
+      features: 'Phân hệ và tính năng',
       jobs: 'Việc nền',
       notifications: 'Thông báo',
       accounting: 'Kế toán',
@@ -543,6 +546,7 @@ const viVN: AppResource = {
         settingsUpdate: 'Đổi cài đặt nhập và xuất Excel',
       },
       jobs: { retry: 'Chạy lại việc nền bị hỏng' },
+      features: { update: 'Đổi phân hệ và tính năng' },
       accounting: {
         autoEmailReportCreate: 'Tạo báo cáo gửi tự động',
         autoEmailReportDelete: 'Xoá báo cáo gửi tự động',
@@ -1096,6 +1100,8 @@ const viVN: AppResource = {
       title: 'Mặt hàng',
       description:
         'Hàng hoá và dịch vụ bạn bán; mỗi mặt hàng một nhóm và một đơn vị tính.',
+      descriptionPlain:
+        'Hàng hoá và dịch vụ bạn bán, mỗi mặt hàng một đơn vị tính.',
       new: 'Thêm mặt hàng',
       newTitle: 'Mặt hàng mới',
       emptyTitle: 'Chưa có mặt hàng nào',
@@ -2046,14 +2052,16 @@ const viVN: AppResource = {
         'Sơ đồ tài khoản này không có trong ứng dụng.',
       ACCOUNTING_COMPANY_ROLE_NOT_FOUND: 'Vai trò này không tồn tại.',
       ACCOUNTING_COMPANY_INFO_INVALID: 'Thông tin công ty chưa hợp lệ.',
-      ACCOUNTING_COMPANY_TAX_ID_LENGTH: 'Mã số thuế có 10 hoặc 13 chữ số, đang có {{digits}}.',
+      ACCOUNTING_COMPANY_TAX_ID_LENGTH:
+        'Mã số thuế có 10 hoặc 13 chữ số, đang có {{digits}}.',
       ACCOUNTING_COMPANY_COST_CENTER_INVALID:
         'Phải chọn một trung tâm chi phí chi tiết đang dùng.',
-      ACCOUNTING_COMPANY_WAREHOUSE_INVALID: 'Phải chọn một kho đang dùng và không phải kho nhóm.',
+      ACCOUNTING_COMPANY_WAREHOUSE_INVALID:
+        'Phải chọn một kho đang dùng và không phải kho nhóm.',
       ACCOUNTING_SETTINGS_TAX_TEMPLATES_BOTH:
         'Không thể cùng lấy thuế từ mẫu thuế mặt hàng và mẫu thuế và phí.',
       ACCOUNTING_SETTINGS_ROLE_NOT_FOUND: 'Vai trò này không tồn tại.',
-      ACCOUNTING_GL_POSTING_DATE: 'Chứng từ chưa có ngày hạch toán.',
+      ACCOUNTING_GL_POSTING_DATE: 'Chứng từ chưa có ngày ghi sổ.',
       ACCOUNTING_GL_NO_FISCAL_YEAR:
         'Không có năm tài chính nào chứa ngày hạch toán.',
       ACCOUNTING_GL_ACCOUNT_NOT_FOUND:
@@ -5706,6 +5714,7 @@ const viVN: AppResource = {
     descriptions: {
       systemStatus: 'Mọi thứ có đang chạy không',
       accountingCompany: 'Tên, mã số thuế, địa chỉ, liên hệ, bản in',
+      settingsFeatures: 'Bật tắt phân hệ và mục nhỏ',
       settingsOrganization: 'Cây đơn vị, trưởng đơn vị',
       settingsUsers: 'Tài khoản đăng nhập và lời mời',
       settingsPermissions: 'Quyền và người được gán',

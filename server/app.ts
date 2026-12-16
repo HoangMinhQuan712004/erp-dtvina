@@ -34,6 +34,7 @@ import { requestTelemetryMiddleware } from './telemetry/middleware.js';
 import { accountGuardMiddleware } from './users/account-guard.js';
 import { initialPasswordMiddleware } from './users/initial-password.js';
 import { assistantAccessMiddleware } from './agents/chat-access.js';
+import { featuresMiddleware } from './features/http.js';
 import { assignmentGuardMiddleware } from './permissions/assignment-guard.js';
 
 export function createApp(runtime: AppRuntimeContext): Application {
@@ -86,6 +87,8 @@ export function createApp(runtime: AppRuntimeContext): Application {
   app.addHttpMiddleware(assignmentGuardMiddleware);
   // Application change (2026-12-08, .agents/rules/agents.md): chatting with the AI assistant needs "Dùng trợ lý AI".
   app.addHttpMiddleware(assistantAccessMiddleware);
+  // Before every route: a path of something switched off answers 404 (.agents/rules/features.md).
+  app.addHttpMiddleware(featuresMiddleware);
   app.addHttpMiddleware(sessionHttpMiddleware);
   app.addHttpMiddleware(i18nHttpMiddleware);
   // Application change (perf-client.md S1): the build marks every file under `/assets/` immutable for a year, also the

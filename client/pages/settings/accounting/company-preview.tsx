@@ -2,6 +2,8 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { Info } from 'lucide-react';
 import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 
+import { useFeatureOff } from '#lib/features';
+
 import { asText, type useAccountingForm } from './use-form.js';
 
 type Form = ReturnType<typeof useAccountingForm>;
@@ -77,6 +79,8 @@ export function CompanyPreview({
   readonly footer?: ReactNode;
 }): ReactElement {
   const { t, i18n } = useTranslation();
+  // The sample sheet is a sales invoice; with Bán hàng off, a goods receipt.
+  const noSales = useFeatureOff('sales');
   const text = (name: string): string => asText(form.value(name)).trim();
   const logo = text('companyLogo');
   const name = text('companyName');
@@ -160,13 +164,19 @@ export function CompanyPreview({
           </div>
           <div className='mt-2.5 mb-2 border-t-[1.5px] border-black' />
           <h3 className='text-center font-serif text-13 font-bold'>
-            {t('soatLam.company.paperTitle')}
+            {t(
+              noSales
+                ? 'soatLam.company.paperTitleStock'
+                : 'soatLam.company.paperTitle',
+            )}
           </h3>
           <p className='text-center text-12 text-neutral-600'>
-            {t('soatLam.company.paperNumber', {
-              year: today.getFullYear(),
-              date,
-            })}
+            {t(
+              noSales
+                ? 'soatLam.company.paperNumberStock'
+                : 'soatLam.company.paperNumber',
+              { year: today.getFullYear(), date },
+            )}
           </p>
           <div className='mt-2 grid h-11 place-items-center rounded-sm border border-dashed border-neutral-300 font-sans text-12 text-neutral-500'>
             {t('soatLam.company.paperTable')}

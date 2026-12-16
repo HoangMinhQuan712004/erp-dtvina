@@ -1,3 +1,5 @@
+import { booksOff } from '../features/company-access.js';
+import { withoutBookAccounts } from '../features/stock-views.js';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
 import { driveManagerToken } from '@nocobase/app-server/drive';
@@ -12,6 +14,7 @@ import {
 } from '@nocobase/jobs';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { featuresServiceToken } from '../features/service.js';
 import { reportRunServiceToken } from '../accounting/financial/runs.js';
 import {
   companyFramework,
@@ -114,13 +117,17 @@ export default class PrintProvider extends ServiceProvider<Application> {
           book: async (actor, filters) => {
             const reach = await readerOf(actor);
             if (!reach) return undefined;
-            return bookDetail(database.connection(), {
+            const book = await bookDetail(database.connection(), {
               item: text(filters.item),
               warehouse: text(filters.warehouse),
               from: text(filters.from),
               to: text(filters.to),
               reach,
             });
+            // The printed form keeps its columns and leaves the account numbers empty.
+            return (await booksOff(this.app))
+              ? withoutBookAccounts(book)
+              : book;
           },
           summary: async (actor, filters) => {
             const reach = await readerOf(actor);
@@ -130,6 +137,7 @@ export default class PrintProvider extends ServiceProvider<Application> {
               warehouse: text(filters.warehouse) || undefined,
               from: text(filters.from),
               to: text(filters.to),
+              everyAccount: await booksOff(this.app),
               reach,
             });
           },
@@ -137,6 +145,7 @@ export default class PrintProvider extends ServiceProvider<Application> {
       };
       return new PrintService({
         stockBooks,
+        closed: async () => container.resolve(featuresServiceToken).closed(),
         database: container.resolve(databaseManagerToken),
         registry: container.resolve(documentRegistryToken),
         documents: () => container.resolve(documentServiceToken),

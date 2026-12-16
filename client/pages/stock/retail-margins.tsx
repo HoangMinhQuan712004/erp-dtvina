@@ -41,6 +41,7 @@ import {
   useStockWrite,
   type RetailMargin,
 } from './data.js';
+import { useFeatureOff } from '#lib/features';
 
 /**
  * Tỷ lệ lợi nhuận biên (docs/design/kho-ui.md, mục 6; mock thiet-lap.html ?s=ban-le): the margin the retail method takes off the selling
@@ -105,6 +106,10 @@ export function RetailMarginsPage(): ReactElement {
   }>('stock/valuation/retail-margins/example', { scopes: [...SCOPES] });
   const warehouses = useCatalogRows('warehouse');
   const groups = useCatalogRows('itemGroup');
+  // Nhóm hàng off: a new margin stands for every group; the column stays only while a saved row still names one.
+  const noGroups = useFeatureOff('itemGroup');
+  const showGroup =
+    !noGroups || (margins.data?.data ?? []).some((row) => row.itemGroup);
   const lists = useCatalogRows('priceList');
   const retailItems = example.data?.data.retailItems ?? 0;
 
@@ -323,7 +328,9 @@ export function RetailMarginsPage(): ReactElement {
           <TableHeader>
             <TableRow>
               <TableHead>{t('stockUi.margins.columns.warehouse')}</TableHead>
-              <TableHead>{t('stockUi.margins.columns.group')}</TableHead>
+              {showGroup ? (
+                <TableHead>{t('stockUi.margins.columns.group')}</TableHead>
+              ) : null}
               <TableHead className='w-24 text-right'>
                 {t('stockUi.margins.columns.percent')}
               </TableHead>
@@ -337,7 +344,9 @@ export function RetailMarginsPage(): ReactElement {
             {rows.map((row) => (
               <TableRow key={row.id}>
                 <TableCell>{warehouseLabel(row.warehouse)}</TableCell>
-                <TableCell>{groupText(row.itemGroup)}</TableCell>
+                {showGroup ? (
+                  <TableCell>{groupText(row.itemGroup)}</TableCell>
+                ) : null}
                 <TableCell className='text-right'>
                   <div className='flex items-center justify-end gap-1'>
                     <Input
@@ -412,15 +421,22 @@ export function RetailMarginsPage(): ReactElement {
                     (next) => setDraft((old) => ({ ...old, warehouse: next })),
                   )}
                 </TableCell>
-                <TableCell>
-                  {pick(
-                    'margin-group',
-                    t('stockUi.margins.columns.group'),
-                    draft.itemGroup,
-                    groupOptions,
-                    (next) => setDraft((old) => ({ ...old, itemGroup: next })),
-                  )}
-                </TableCell>
+                {noGroups ? (
+                  showGroup ? (
+                    <TableCell />
+                  ) : null
+                ) : (
+                  <TableCell>
+                    {pick(
+                      'margin-group',
+                      t('stockUi.margins.columns.group'),
+                      draft.itemGroup,
+                      groupOptions,
+                      (next) =>
+                        setDraft((old) => ({ ...old, itemGroup: next })),
+                    )}
+                  </TableCell>
+                )}
                 <TableCell>
                   <div className='flex items-center gap-1'>
                     <Input
@@ -505,7 +521,7 @@ export function RetailMarginsPage(): ReactElement {
               </strong>
             </div>
             <div className='flex items-baseline justify-between gap-3 text-muted-foreground'>
-              {groupText(row.itemGroup)}
+              {showGroup ? groupText(row.itemGroup) : <span />}
               <span>
                 {t('stockUi.margins.fromDay', {
                   day: dayText(row.effectiveFrom),
@@ -625,18 +641,20 @@ export function RetailMarginsPage(): ReactElement {
               (next) => setDraft((old) => ({ ...old, warehouse: next })),
             )}
           </FormField>
-          <FormField
-            label={t('stockUi.margins.columns.group')}
-            id='margin-m-group'
-          >
-            {pick(
-              'margin-m-group',
-              t('stockUi.margins.columns.group'),
-              draft.itemGroup,
-              groupOptions,
-              (next) => setDraft((old) => ({ ...old, itemGroup: next })),
-            )}
-          </FormField>
+          {noGroups ? null : (
+            <FormField
+              label={t('stockUi.margins.columns.group')}
+              id='margin-m-group'
+            >
+              {pick(
+                'margin-m-group',
+                t('stockUi.margins.columns.group'),
+                draft.itemGroup,
+                groupOptions,
+                (next) => setDraft((old) => ({ ...old, itemGroup: next })),
+              )}
+            </FormField>
+          )}
           <FormField
             label={t('stockUi.margins.columns.percent')}
             id='margin-m-percent'

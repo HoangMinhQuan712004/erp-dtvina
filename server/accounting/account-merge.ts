@@ -46,6 +46,9 @@ export const STATIC_ACCOUNT_COLUMNS: readonly AccountColumn[] = [
   { table: 'unreconcile_payment_entries', column: 'account' },
   // The account an auto-reconciliation allocation booked its exchange difference to (Link Account of ERPNext's log allocation).
   { table: 'process_payment_reconciliation_log_allocations', column: 'difference_account' },
+  // Where a stock count books what is missing and what is over (Thiết lập kho).
+  { table: 'stock_settings', column: 'stock_count_shortage_account' },
+  { table: 'stock_settings', column: 'stock_count_surplus_account' },
   ...COMPANY_ACCOUNT_FIELDS.map((name) => ({
     table: 'companies',
     column: snake(name),

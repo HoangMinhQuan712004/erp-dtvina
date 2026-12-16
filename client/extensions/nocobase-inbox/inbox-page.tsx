@@ -73,6 +73,7 @@ import { Skeleton } from '#components/ui/skeleton';
 import { Spinner } from '#components/ui/spinner';
 import { Tabs, TabsList, TabsTrigger } from '#components/ui/tabs';
 import { TONE_CLASSES } from '#components/tone';
+import { useFeatureOff } from '#lib/features';
 import { cn } from 'cn';
 
 import { DelegationsSheet } from '../../pages/approval/inbox.js';
@@ -241,6 +242,7 @@ function InboxContent({
   failed,
 }: InboxPageProps & { readonly failed: readonly string[] }): ReactElement {
   const { t, i18n } = useTranslation();
+  const noAccounting = useFeatureOff('accounting');
   const language = i18n.language;
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -1057,7 +1059,9 @@ function InboxContent({
             className='flex flex-wrap gap-1.5'
           >
             {INBOX_KINDS.filter(
-              (value) => value !== 'sent' || tab === 'done',
+              (value) =>
+                (value !== 'sent' || tab === 'done') &&
+                (value !== 'accounting' || !noAccounting),
             ).map((value) => (
               <Chip
                 key={value}
@@ -1210,7 +1214,9 @@ function InboxContent({
               className='flex gap-2 overflow-x-auto px-4 pt-1.5 pb-2 [scrollbar-width:none] md:pt-0 md:pb-3 md:px-6 [&::-webkit-scrollbar]:hidden'
             >
               {INBOX_KINDS.filter(
-                (value) => value !== 'sent' || tab === 'done',
+                (value) =>
+                  (value !== 'sent' || tab === 'done') &&
+                  (value !== 'accounting' || !noAccounting),
               ).map((value) => (
                 <Chip
                   key={value}

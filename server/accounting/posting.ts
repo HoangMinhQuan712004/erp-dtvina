@@ -145,6 +145,11 @@ export interface PostingDeps {
   readonly registry: DocumentRegistry;
   /** Whether the person holds the role: the people who may write to frozen accounts. */
   readonly holdsRole: (userId: string, role: string) => Promise<boolean>;
+  /** Makes the fiscal year of a day that has none, when the installation does that itself (Kế toán off). */
+  readonly openYear?: (
+    connection: DatabaseConnection,
+    day: string,
+  ) => Promise<void>;
 }
 
 /** Splits `'2026-11-28'`-like date text; a `Date` goes through the company's calendar day. */
@@ -2090,12 +2095,18 @@ export class PostingService implements PostingGate {
     day: string,
   ): Promise<string | null> {
     const knex = await connection.client<Knex>();
-    const row = (await knex('fiscal_years')
-      .select('id')
-      .where('year_start_date', '<=', day)
-      .where('year_end_date', '>=', day)
-      .orderBy('year_start_date', 'desc')
-      .first()) as { id?: string } | undefined;
+    const find = async () =>
+      (await knex('fiscal_years')
+        .select('id')
+        .where('year_start_date', '<=', day)
+        .where('year_end_date', '>=', day)
+        .orderBy('year_start_date', 'desc')
+        .first()) as { id?: string } | undefined;
+    let row = await find();
+    if (!row && this.deps.openYear) {
+      await this.deps.openYear(connection, day);
+      row = await find();
+    }
     return row?.id ?? null;
   }
 

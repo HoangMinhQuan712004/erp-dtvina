@@ -417,7 +417,9 @@ export const MODULE_MAP: readonly ModuleDefinition[] = [
         page('generalStockSettings'),
         page('stockRetailMargins'),
         heading('catalogs'),
-        ...pages(words('stockItemGroups stockBatches stockUoms stockUomCategories')),
+        ...pages(
+          words('stockItemGroups stockBatches stockUoms stockUomCategories'),
+        ),
       ]),
     ],
   },
@@ -649,6 +651,9 @@ export function arrangeModules(
 ): RouteNavigationItem[] {
   return MODULE_MAP.flatMap((module): RouteNavigationItem[] => {
     if (!ownedPages(module).some((name) => index.has(name))) return [];
+    // A subsystem switched off shows nowhere, though another may still list one of its pages (`feature-routes`).
+    const home = index.get(module.home);
+    if (home && 'featureClosed' in home) return [];
     const children = module.column.flatMap((entry): RouteNavigationItem[] => {
       if (entry.kind !== 'group') {
         const item = rowItem(module, entry, index);

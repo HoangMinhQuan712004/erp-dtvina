@@ -252,6 +252,10 @@ export class NumberingService {
     private readonly registry: DocumentRegistry,
     private readonly audit: () => AuditService | undefined,
     readonly timeZone = NUMBERING_TIME_ZONE,
+    /** Types switched off: their patterns are not found by id. */
+    private readonly closedTypes: () => Promise<
+      ReadonlySet<string>
+    > = async () => new Set(),
   ) {}
 
   private type(typeKey: string): DocumentType {
@@ -826,7 +830,7 @@ export class NumberingService {
       .selectAll()
       .where('id', '=', id)
       .executeTakeFirst<Record<string, unknown>>();
-    if (!row)
+    if (!row || (await this.closedTypes()).has(String(row.type)))
       throw new NumberingError(
         'NUMBERING_SERIES_NOT_FOUND',
         `There is no numbering pattern ${id}.`,

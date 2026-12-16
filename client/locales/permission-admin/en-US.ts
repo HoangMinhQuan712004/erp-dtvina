@@ -41,7 +41,7 @@ const permissionAdmin = {
     eyebrow: 'Suggestion',
     title_one: 'Only {{count}} role so far',
     title_other: 'Only {{count}} roles so far',
-    body: 'Create one role per kind of work, such as Accountant or Storekeeper, then give it to people under Users.',
+    body: 'Create one role per kind of work, such as Storekeeper or Head of department, then give it to people under Users.',
     create: 'Create role',
   },
   riskHint: {

@@ -30,6 +30,17 @@ import type { UserDirectory } from '../users/directory.js';
 import { DocumentProcess, type PreparedLines } from '../process/documents.js';
 import { memoizePerRequest } from '../telemetry/request-store.js';
 import { readColumnsOf } from './access.js';
+import { defaultItemGroup } from '../features/item-group.js';
+import type { Closed } from '../features/closed.js';
+import {
+  carryHidden,
+  hiddenColumn,
+  hiddenHeader,
+  hiddenTable,
+  namedHidden,
+  withoutHidden,
+} from '../features/hidden.js';
+import { isLent, type HiddenFields } from '../features/manifest.js';
 import {
   receiptCall,
   replayReceipt,
@@ -546,6 +557,10 @@ export class DocumentService {
      */
     private readonly directory: () => UserDirectory | undefined = () =>
       undefined,
+    /** What is switched off: types nobody opens, and fields of open types nobody reads or writes. */
+    private readonly features: () => Promise<
+      Pick<Closed, 'types' | 'hiddenFields'>
+    > = async () => ({ types: new Set(), hiddenFields: {} }),
   ) {
     installJoinedTransaction(database);
     this.process = new DocumentProcess(database, registry, chain, engine);
@@ -845,6 +860,7 @@ export class DocumentService {
     caller: DocumentCaller,
     type: DocumentType,
   ): Promise<Scope | false> {
+    if ((await this.features()).types.has(type.key)) return false;
     return anyScope([
       await this.roleScope(caller, type, 'view'),
       await this.automaticScope(caller, type),
@@ -871,6 +887,7 @@ export class DocumentService {
   private visibleFields(
     type: DocumentType,
     levels: ReadonlyMap<string, GroupLevel>,
+    hidden: HiddenFields | undefined,
   ): string[] {
     return [
       ...readColumnsOf(type),
@@ -878,7 +895,45 @@ export class DocumentService {
       ...type.fieldGroups
         .filter((group) => levels.get(group.key) !== 'hidden')
         .flatMap((group) => group.fields),
-    ];
+    ].filter((name) => !hiddenHeader(hidden, name));
+  }
+
+  private async hiddenOf(
+    type: DocumentType,
+  ): Promise<HiddenFields | undefined> {
+    return (await this.features()).hiddenFields[type.key];
+  }
+
+  /**
+   * What the server puts in a hidden field a new record cannot do without. Today one: an item's group while Nhóm hàng is
+   * off, the default group of Stock Settings (ERPNext's `item_group` of Stock Settings).
+   */
+  private async hiddenDefaults(
+    type: DocumentType,
+    hidden: HiddenFields | undefined,
+  ): Promise<Record<string, unknown>> {
+    if (type.key !== 'item' || !hiddenHeader(hidden, 'itemGroup')) return {};
+    const group = await defaultItemGroup(this.database.connection());
+    return group ? { itemGroup: group } : {};
+  }
+
+  /** A record as it leaves the service. */
+  private async shown(
+    type: DocumentType,
+    record: DocumentRecord,
+  ): Promise<DocumentRecord> {
+    return withoutHidden(await this.hiddenOf(type), record);
+  }
+
+  /** A client may not name a hidden field or table: it answers as one that does not exist. */
+  private assertNotHidden(
+    hidden: HiddenFields | undefined,
+    values: Readonly<Record<string, unknown>>,
+    lines?: DocumentLinesInput,
+  ): void {
+    const found = namedHidden(hidden, values, lines);
+    if (found)
+      throw new DocumentError('FIELD_NOT_ALLOWED', found.message, found.field);
   }
 
   private assertReadable(
@@ -890,6 +945,12 @@ export class DocumentService {
       this.fieldType(type, field) === undefined ||
       INTERNAL_COLUMNS.includes(field)
     )
+      throw new DocumentError(
+        'FIELD_NOT_ALLOWED',
+        `Unknown field ${field}.`,
+        field,
+      );
+    if (!visible.has(field) && !type.groupOf.has(field))
       throw new DocumentError(
         'FIELD_NOT_ALLOWED',
         `Unknown field ${field}.`,
@@ -911,13 +972,14 @@ export class DocumentService {
     type: DocumentType,
     field: string,
     visible: ReadonlySet<string>,
+    hidden?: HiddenFields,
   ): FilterTarget {
     const dot = field.indexOf('.');
     if (dot > 0) {
       const line = type.lines.find((item) => item.key === field.slice(0, dot));
       const name = field.slice(dot + 1);
       const definition = line?.fields[name];
-      if (!line || !definition)
+      if (!line || !definition || hiddenColumn(hidden, line.key, name))
         throw new DocumentError(
           'FIELD_NOT_ALLOWED',
           `Unknown field ${field}.`,
@@ -1297,11 +1359,12 @@ export class DocumentService {
     if (scope === false)
       throw new DocumentError('ACTION_DENIED', `You may not view ${type.key}.`);
     const levels = await this.groupLevels(caller, type);
-    const visible = this.visibleFields(type, levels);
+    const hidden = await this.hiddenOf(type);
+    const visible = this.visibleFields(type, levels, hidden);
     const visibleSet = new Set(visible);
     const conditions = query.filter ?? [];
     const targets = conditions.map((item) =>
-      this.filterTarget(type, item.field, visibleSet),
+      this.filterTarget(type, item.field, visibleSet, hidden),
     );
     const lineRelations = this.lineRelations(targets);
     const sort = (query.sort?.length ? query.sort : ['-createdAt']).map(
@@ -1683,16 +1746,39 @@ export class DocumentService {
     return result;
   }
 
+  /** The countries, as a picker reads them. No right is checked here: callers do (the company screen). */
+  countryOptions(
+    search: string,
+    ids: readonly string[],
+  ): Promise<DocumentRefOption[]> {
+    const country = this.type('country');
+    return this.catalogOptions(
+      country,
+      country,
+      search.trim(),
+      [...new Set(ids)].slice(0, MAX_IN_VALUES),
+    );
+  }
+
   /**
    * The choices of a catalog field: records in use by code, searched like the catalog's own list with an exact code
    * first, or the chosen `ids` whatever their state.
    */
   private async catalogOptions(
+    asking: DocumentType,
     target: DocumentType,
     search: string,
     ids: readonly string[],
     pick?: TreePick,
   ): Promise<DocumentRefOption[]> {
+    // An open form's field may point at a switched-off catalog (an item's account): it offers nothing.
+    // Accounting documents still pick a party when Bán hàng or Mua hàng is off (an accounting document is refused
+    // itself when Kế toán is).
+    if (
+      !isLent(asking.key, target.key) &&
+      (await this.features()).types.has(target.key)
+    )
+      return [];
     const words = searchWords(search);
     const repository = this.database
       .connection()
@@ -1911,7 +1997,13 @@ export class DocumentService {
       this.assertReadable(
         type,
         field,
-        new Set(this.visibleFields(type, await this.groupLevels(caller, type))),
+        new Set(
+          this.visibleFields(
+            type,
+            await this.groupLevels(caller, type),
+            await this.hiddenOf(type),
+          ),
+        ),
       );
     const ids = [...new Set(input.ids ?? [])].slice(0, MAX_IN_VALUES);
     const search = input.search?.trim() ?? '';
@@ -1921,6 +2013,7 @@ export class DocumentService {
         ([name]) => name === field,
       )![1];
       return this.catalogOptions(
+        type,
         target,
         search,
         ids,
@@ -1999,7 +2092,13 @@ export class DocumentService {
       this.assertReadable(
         type,
         field,
-        new Set(this.visibleFields(type, await this.groupLevels(caller, type))),
+        new Set(
+          this.visibleFields(
+            type,
+            await this.groupLevels(caller, type),
+            await this.hiddenOf(type),
+          ),
+        ),
       );
     if (!link.targets.includes(target))
       throw new DocumentError(
@@ -2008,6 +2107,7 @@ export class DocumentService {
         link.typeField,
       );
     return this.catalogOptions(
+      type,
       this.type(target),
       input.search?.trim() ?? '',
       [...new Set(input.ids ?? [])].slice(0, MAX_IN_VALUES),
@@ -2055,7 +2155,8 @@ export class DocumentService {
     if ((await this.viewScope(caller, type)) === false)
       throw new DocumentError('ACTION_DENIED', `You may not view ${type.key}.`);
     const levels = await this.groupLevels(caller, type);
-    const visible = new Set(this.visibleFields(type, levels));
+    const hidden = await this.hiddenOf(type);
+    const visible = new Set(this.visibleFields(type, levels, hidden));
     const filterable = new Set([
       ...(type.kind === 'document' ? DOCUMENT_FILTERABLE : CATALOG_FILTERABLE),
       ...type.processModel.progressColumns,
@@ -2126,12 +2227,16 @@ export class DocumentService {
           visible.has(field.name),
         ),
       ],
-      lines: type.lines.map((line) => ({
-        key: line.key,
-        title: line.title,
-        fields: business(line.fields),
-        ...(line.unique?.length ? { unique: line.unique } : {}),
-      })),
+      lines: type.lines
+        .filter((line) => !hiddenTable(hidden, line.key))
+        .map((line) => ({
+          key: line.key,
+          title: line.title,
+          fields: business(line.fields).filter(
+            (field) => !hiddenColumn(hidden, line.key, field.name),
+          ),
+          ...(line.unique?.length ? { unique: line.unique } : {}),
+        })),
     };
   }
 
@@ -2147,16 +2252,25 @@ export class DocumentService {
   ): Promise<{
     readonly visible: readonly string[];
     readonly writable: readonly string[];
+    /** The columns of the first line table a file may hold: all of them unless a part switched off hides some. */
+    readonly lineFields: readonly string[];
     readonly levels: ReadonlyMap<string, GroupLevel>;
   }> {
     const type = this.type(typeKey);
     const levels = await this.groupLevels(caller, type);
+    const hidden = await this.hiddenOf(type);
     return {
-      visible: this.visibleFields(type, levels),
+      visible: this.visibleFields(type, levels, hidden),
       writable: Object.keys(type.fields).filter((name) => {
+        if (hiddenHeader(hidden, name)) return false;
         const group = type.groupOf.get(name);
         return !group || levels.get(group) === 'edit';
       }),
+      lineFields: type.lines.length
+        ? Object.keys(type.lines[0].fields).filter(
+            (name) => !hiddenColumn(hidden, type.lines[0].key, name),
+          )
+        : [],
       levels,
     };
   }
@@ -2214,7 +2328,7 @@ export class DocumentService {
     const view = await this.viewScope(caller, type);
     const update = await this.roleScope(caller, type, 'update');
     const levels = await this.groupLevels(caller, type);
-    const visible = this.visibleFields(type, levels);
+    const visible = this.visibleFields(type, levels, await this.hiddenOf(type));
     const ids = [...byKey.values()].flat();
     const seen = new Map<string, DocumentRecord>();
     const updatable = new Set<string>();
@@ -2250,7 +2364,7 @@ export class DocumentService {
       result.set(key, {
         hidden: false,
         ids: found,
-        record,
+        record: await this.shown(type, record),
         updatable: updatable.has(found[0]),
       });
     }
@@ -2273,7 +2387,7 @@ export class DocumentService {
     const type = this.type(typeKey);
     const scope = await this.viewScope(caller, type);
     const levels = await this.groupLevels(caller, type);
-    const visible = this.visibleFields(type, levels);
+    const visible = this.visibleFields(type, levels, await this.hiddenOf(type));
     const connection = this.database.connection();
     const found =
       scope === false
@@ -2302,7 +2416,7 @@ export class DocumentService {
     if (type.lines.length)
       record.lines =
         (await this.process.readLines(connection, type, [id])).get(id) ?? {};
-    return this.stripInternal(record);
+    return this.shown(type, this.stripInternal(record));
   }
 
   /** Throws 404; when the record exists, first leaves the denied row of "Gọi thẳng API ngoài phạm vi". */
@@ -2874,6 +2988,8 @@ export class DocumentService {
         'SOURCE_NOT_ALLOWED',
         'A catalog has no sources.',
       );
+    const hidden = await this.hiddenOf(type);
+    this.assertNotHidden(hidden, input.values, input.lines);
     const levels = await this.groupLevels(caller, type);
     this.assertGroupsWritable(type, levels, Object.keys(input.values));
     // Fields the type copies from its sources (process.md, "Chuỗi chứng từ"), under what was typed, and only where the
@@ -2892,7 +3008,15 @@ export class DocumentService {
               ]),
           )
         : {};
-    const values = this.validate(type, { ...copied, ...input.values }, true);
+    const values = this.validate(
+      type,
+      {
+        ...(await this.hiddenDefaults(type, hidden)),
+        ...copied,
+        ...input.values,
+      },
+      true,
+    );
     const snapshot = await this.organization().snapshot();
     const id = randomUUID();
     const now = new Date();
@@ -2948,7 +3072,8 @@ export class DocumentService {
             undefined)
           : await numbering.plan(type.key, {
               ...values,
-              ...((await this.rules.get(type.key)?.forNumbering?.(values)) ?? {}),
+              ...((await this.rules.get(type.key)?.forNumbering?.(values)) ??
+                {}),
               unitId,
               ownerId,
               referenceNo: input.referenceNo ?? null,
@@ -3235,7 +3360,7 @@ export class DocumentService {
               : {}),
           },
         });
-        const saved = this.stripInternal(record);
+        const saved = await this.shown(type, this.stripInternal(record));
         await hooks?.inTransaction?.(tx, saved);
         return saved;
       });
@@ -3375,6 +3500,8 @@ export class DocumentService {
       call,
     );
     if (prior) return prior.data;
+    const hidden = await this.hiddenOf(type);
+    this.assertNotHidden(hidden, input, lines);
     const values = this.validate(type, input, false);
     if (!Object.keys(values).length && !lines)
       throw new DocumentError('INVALID_VALUE', 'Nothing to change.');
@@ -3436,6 +3563,18 @@ export class DocumentService {
             creating: false,
             exclude: key,
           });
+        }
+        if (prepared && hidden && Object.keys(hidden.lines).length) {
+          const stored = (await this.process.readLines(tx, type, [id])).get(id);
+          prepared = {
+            ...prepared,
+            lines: Object.fromEntries(
+              Object.entries(prepared.lines).map(([key, rows]) => [
+                key,
+                carryHidden(hidden, key, stored?.[key] ?? [], rows),
+              ]),
+            ),
+          };
         }
         const made = new Map<string, readonly Record<string, unknown>[]>();
         await own?.rules.lines?.(own.context, {
@@ -3543,13 +3682,16 @@ export class DocumentService {
             ...(written ? { details: { lines: Object.keys(written) } } : {}),
           },
         });
-        const saved = this.stripInternal({
-          ...before,
-          ...values,
-          updatedById: caller.userId,
-          updatedAt: now,
-          ...(written ? { lines: written } : {}),
-        });
+        const saved = await this.shown(
+          type,
+          this.stripInternal({
+            ...before,
+            ...values,
+            updatedById: caller.userId,
+            updatedAt: now,
+            ...(written ? { lines: written } : {}),
+          }),
+        );
         await hooks?.inTransaction?.(tx, saved);
         return saved;
       }),
@@ -3659,7 +3801,8 @@ export class DocumentService {
           });
       }
     }
-    if (!changed.length) return this.stripInternal({ ...before });
+    if (!changed.length)
+      return this.shown(type, this.stripInternal({ ...before }));
     for (const patch of patches)
       await tx.query
         .updateTable(patch.collection)
@@ -3705,12 +3848,15 @@ export class DocumentService {
         details: { afterApproval: [...new Set(changed)] },
       },
     });
-    return this.stripInternal({
-      ...before,
-      ...values,
-      updatedById: caller.userId,
-      updatedAt: now,
-    });
+    return this.shown(
+      type,
+      this.stripInternal({
+        ...before,
+        ...values,
+        updatedById: caller.userId,
+        updatedAt: now,
+      }),
+    );
   }
 
   /**
@@ -4574,7 +4720,9 @@ export class DocumentService {
       this.forAction(connection, scopes, type, id, 'duplicate'),
     );
     const values: Record<string, unknown> = {};
+    const hidden = await this.hiddenOf(type);
     for (const [name, field] of Object.entries(type.fields)) {
+      if (hiddenHeader(hidden, name)) continue;
       const group = type.groupOf.get(name);
       if (group && levels.get(group) !== 'edit') continue;
       const value = source[name];
@@ -4586,10 +4734,13 @@ export class DocumentService {
       const own = (await this.process.readLines(connection, type, [id])).get(
         id,
       );
-      for (const line of type.lines)
+      for (const line of type.lines.filter(
+        (item) => !hiddenTable(hidden, item.key),
+      ))
         lines[line.key] = (own?.[line.key] ?? []).map((row) => ({
           values: Object.fromEntries(
             Object.entries(line.fields)
+              .filter(([name]) => !hiddenColumn(hidden, line.key, name))
               .filter(([name]) => row[name] !== null && row[name] !== undefined)
               .map(([name, field]) => [name, copiedValue(field, row[name])]),
           ),
@@ -4836,18 +4987,25 @@ export class DocumentService {
             ?.workGate()
             ?.itemLines(caller.userId, workItemId, sources[0])
         : undefined;
+    const hidden = await this.hiddenOf(type);
     const lines: Record<string, DocumentLineInput[]> = {};
-    for (const [key, rows] of Object.entries(prepared.lines))
+    for (const [key, rows] of Object.entries(prepared.lines).filter(
+      ([name]) => !hiddenTable(hidden, name),
+    ))
       lines[key] = rows
         .filter(
           (row) => !only || (row.source && only.includes(row.source.lineId)),
         )
         .map((row) => ({
-          values: row.values,
+          values: Object.fromEntries(
+            Object.entries(row.values).filter(
+              ([name]) => !hiddenColumn(hidden, key, name),
+            ),
+          ),
           ...(row.source ? { source: row.source } : {}),
         }));
     return {
-      values,
+      values: withoutHidden(hidden, values),
       lines,
       room: (room ?? []).map((item) => ({
         source: parseDocKey(item.sourceKey),

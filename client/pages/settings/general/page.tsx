@@ -2,10 +2,7 @@ import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, type ReactElement } from 'react';
 
-import {
-  SettingsGroup,
-  SettingsLayout,
-} from '#components/settings-form';
+import { SettingsGroup, SettingsLayout } from '#components/settings-form';
 import { forgetErpSettings } from '#hooks/use-erp-settings';
 import { forgetCurrencies } from '#hooks/use-currencies';
 
@@ -16,6 +13,8 @@ import { useAccountingForm } from '../accounting/use-form.js';
 import { SettingsModulePage } from '../settings-module-page.js';
 import { SETTING_GROUPS, type SettingGroupKey } from './groups.js';
 import { useGeneralRows } from './rows.js';
+import { useHiddenSettings } from '#lib/features';
+import { useCompanyItem } from '#lib/features';
 
 /**
  * One of System Settings, Selling Settings, Buying Settings and Stock Settings (docs/design/catalogs.md, "Cài đặt"): the rows of its group
@@ -30,8 +29,9 @@ export function GeneralSettingsPage({
 }): ReactElement {
   const { t } = useTranslation();
   const group = SETTING_GROUPS.find((item) => item.key === key)!;
+  const companyItem = useCompanyItem();
   const readsAccounting = useCan({
-    resource: { type: 'settings', id: 'accounting.settings' },
+    resource: { type: 'settings', id: companyItem },
     action: 'read',
   }).can;
   const terms = group.companyRow;
@@ -52,6 +52,7 @@ export function GeneralSettingsPage({
     fields: terms ? [terms] : [],
   });
   const rowFor = useGeneralRows(form, key);
+  const hidden = useHiddenSettings(key);
   const { current } = form;
   // What other screens read of these settings (the digits of an amount, the group a new customer starts in) is read again after
   // the tab is left, so a saved change is there on the next form.
@@ -74,7 +75,9 @@ export function GeneralSettingsPage({
               title={t(`generalSettings.${key}.tab`)}
               description={t(`generalSettings.${key}.description`)}
             >
-              {group.rows.map((row) => rowFor(row))}
+              {group.rows
+                .filter((row) => !hidden.has(row.name))
+                .map((row) => rowFor(row))}
               {terms && readsAccounting ? companyRowFor(terms) : null}
             </SettingsGroup>
           </SettingsLayout>

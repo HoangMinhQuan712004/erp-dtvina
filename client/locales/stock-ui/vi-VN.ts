@@ -50,6 +50,7 @@ export const stockUi = {
       cost: {
         title: 'Giá vốn',
         description: 'Phương pháp kế toán hàng tồn kho và cách tính giá xuất.',
+        descriptionPlain: 'Cách tính giá xuất.',
       },
       lock: {
         title: 'Khoá sổ kho',
@@ -166,13 +167,23 @@ export const stockUi = {
     kind: 'Kỳ kết chuyển',
     period: 'Kỳ',
     kinds: { month: 'Tháng', quarter: 'Quý', year: 'Năm' },
-    ruleTt133: 'Theo Thông tư 133, Điều 60, 61 và 62: trị giá xuất kho bằng tồn đầu kỳ cộng nhập trong kỳ trừ tồn cuối kỳ kiểm kê, ghi Nợ 632 hoặc nơi dùng, Có 611.',
-    ruleTt99: 'Theo Thông tư 99, khoản 13 điểm b: trị giá xuất kho bằng tồn đầu kỳ cộng nhập trong kỳ trừ tồn cuối kỳ kiểm kê, ghi Nợ nơi dùng, Có tài khoản kho, không qua 611 và 631.',
-    unregulated: 'Luật không quy định cách chia trị giá xuất theo nơi dùng; phần mềm chia theo tài khoản chi phí ghi trên các phiếu xuất kho, phần còn lại vào 632 (hàng hoá, thành phẩm) hoặc 631/632 (nguyên vật liệu, công cụ). Bạn sửa được bảng chia trước khi ghi sổ.',
-    totals: { openingValue: 'Tồn đầu kỳ', receiptValue: 'Nhập trong kỳ', closingValue: 'Tồn cuối kỳ', issueValue: 'Trị giá xuất' },
-    missing: '{{count}} mặt hàng chưa có phiếu kiểm kê đã duyệt vào ngày cuối kỳ, nên chưa kết chuyển được.',
+    ruleTt133:
+      'Theo Thông tư 133, Điều 60, 61 và 62: trị giá xuất kho bằng tồn đầu kỳ cộng nhập trong kỳ trừ tồn cuối kỳ kiểm kê, ghi Nợ 632 hoặc nơi dùng, Có 611.',
+    ruleTt99:
+      'Theo Thông tư 99, khoản 13 điểm b: trị giá xuất kho bằng tồn đầu kỳ cộng nhập trong kỳ trừ tồn cuối kỳ kiểm kê, ghi Nợ nơi dùng, Có tài khoản kho, không qua 611 và 631.',
+    unregulated:
+      'Luật không quy định cách chia trị giá xuất theo nơi dùng; phần mềm chia theo tài khoản chi phí ghi trên các phiếu xuất kho, phần còn lại vào 632 (hàng hoá, thành phẩm) hoặc 631/632 (nguyên vật liệu, công cụ). Bạn sửa được bảng chia trước khi ghi sổ.',
+    totals: {
+      openingValue: 'Tồn đầu kỳ',
+      receiptValue: 'Nhập trong kỳ',
+      closingValue: 'Tồn cuối kỳ',
+      issueValue: 'Trị giá xuất',
+    },
+    missing:
+      '{{count}} mặt hàng chưa có phiếu kiểm kê đã duyệt vào ngày cuối kỳ, nên chưa kết chuyển được.',
     splitTitle: 'Bảng chia trị giá xuất theo nơi dùng',
-    splitHint: 'Tổng mỗi tài khoản kho phải bằng trị giá xuất của tài khoản đó.',
+    splitHint:
+      'Tổng mỗi tài khoản kho phải bằng trị giá xuất của tài khoản đó.',
     stockAccount: 'Tài khoản kho',
     useAccount: 'Nơi dùng',
     amount: 'Số tiền',
@@ -182,9 +193,17 @@ export const stockUi = {
     saveSplits: 'Lưu bảng chia',
     cancel: 'Huỷ kết chuyển',
     cancelTitle: 'Huỷ kết chuyển kỳ này?',
-    cancelBody: 'Bút toán kết chuyển được đảo lại và kỳ được mở lại cho phiếu kho. Chỉ huỷ được khi kỳ sau chưa kết chuyển.',
+    cancelBody:
+      'Bút toán kết chuyển được đảo lại và kỳ được mở lại cho phiếu kho. Chỉ huỷ được khi kỳ sau chưa kết chuyển.',
     cancelReason: 'Huỷ từ màn Cuối kỳ kho',
-    status: { none: 'Chưa kết chuyển', draft: 'Chưa tính số', running: 'Đang tính số', ready: 'Đã tính, chờ ghi sổ', failed: 'Tính số lỗi', posted: 'Đã kết chuyển' },
+    status: {
+      none: 'Chưa kết chuyển',
+      draft: 'Chưa tính số',
+      running: 'Đang tính số',
+      ready: 'Đã tính, chờ ghi sổ',
+      failed: 'Tính số lỗi',
+      posted: 'Đã kết chuyển',
+    },
     previewFailed: 'Không xem trước được kỳ này.',
     failed: 'Không làm được.',
   },
@@ -193,6 +212,8 @@ export const stockUi = {
     description: 'Các việc phải làm khi hết tháng để giá vốn và tồn kho đúng.',
     perpetualNote:
       'Mỗi phiếu ghi sổ kho và bút toán ngay; cuối tháng chốt các mặt hàng tính giá theo kỳ.',
+    perpetualNotePlain:
+      'Mỗi phiếu ghi sổ kho ngay; cuối tháng chốt các mặt hàng tính giá theo kỳ.',
     periodicNote:
       'Phiếu xuất trong tháng ghi số lượng vào sổ kho, giá trị có sau kết chuyển.',
     periodicNext: 'Kết chuyển cuối kỳ sẽ có ở bước sau.',
@@ -248,6 +269,8 @@ export const stockUi = {
       'Giá xuất của tháng trở về giá tạm và tháng được mở khoá; chốt lại sẽ tính lại từ đầu.',
     reopenFailed: 'Không mở lại được.',
     closeFailed: 'Không chốt được.',
+    orderPlain:
+      'Phải chốt lần lượt từng tháng. Chốt tính lại đơn giá xuất của từng phiếu xuất, chỉ đổi số tiền.',
     order:
       'Phải chốt lần lượt từng tháng. Chốt ghi lại bút toán của từng phiếu xuất với đúng tài khoản đối ứng của phiếu đó, chỉ đổi số tiền.',
     dialog: {
@@ -371,7 +394,8 @@ export const stockUi = {
     figures: { value: 'Giá trị tồn', none: 'Chưa có' },
     groups: { figures: 'Tồn kho', stock: 'Kho', accounting: 'Kế toán' },
     hasBatchNo: 'Quản lý theo lô',
-    hasBatchNoHint: 'Mỗi lô có một số lô và một giá riêng; phiếu xuất, chuyển và kiểm kê phải chọn lô. Cần bật trước khi dùng giá đích danh; đã có phiếu kho thì không đổi được.',
+    hasBatchNoHint:
+      'Mỗi lô có một số lô và một giá riêng; phiếu xuất, chuyển và kiểm kê phải chọn lô. Cần bật trước khi dùng giá đích danh; đã có phiếu kho thì không đổi được.',
     isStockItem: 'Quản lý tồn kho',
     lockedStock: 'Đã có {{formatted}} dòng sổ kho, không tắt được.',
     valuationMethod: 'Cách tính giá',

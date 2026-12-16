@@ -8,6 +8,7 @@ import homeDashboardWords from './home-daily/en-US.js';
 import * as accountingSettings from './accounting-settings/en-US.js';
 import * as accountingControls from './accounting-controls/en-US.js';
 import * as stockCore from './stock-core/en-US.js';
+import { features } from './features/en-US.js';
 import { stockUi } from './stock-ui/en-US.js';
 import { stockVouchers } from './stock-vouchers/en-US.js';
 import { stockReports } from './stock-reports/en-US.js';
@@ -91,6 +92,7 @@ import { rebrand, rebrandEnUS } from './rebrand.js';
 import systemEnUS from './system/en-US.js';
 
 const enUS = {
+  features,
   // The template's own copy: the shell, the sign-in pages, shared components and the homepage. Keep it in
   // `./system/` so a template upgrade can replace it without touching the application's copy below.
   ...systemEnUS,
@@ -470,6 +472,7 @@ const enUS = {
       process: 'Document process',
       print: printWords.auditModule,
       excel: 'Excel import and export',
+      features: 'Modules and features',
       jobs: 'Background jobs',
       notifications: 'Notifications',
       accounting: 'Accounting',
@@ -597,6 +600,7 @@ const enUS = {
         settingsUpdate: 'Change Excel settings',
       },
       jobs: { retry: 'Retry a failed background job' },
+      features: { update: 'Change modules and features' },
       accounting: {
         autoEmailReportCreate: 'Create an automatic e-mail report',
         autoEmailReportDelete: 'Delete an automatic e-mail report',
@@ -1063,7 +1067,8 @@ const enUS = {
       },
       stock: {
         title: 'Stock',
-        description: 'Receipts, issues, transfers, counts and the value of the stock.',
+        description:
+          'Receipts, issues, transfers, counts and the value of the stock.',
       },
       accounting: {
         title: 'Accounting',
@@ -1151,6 +1156,8 @@ const enUS = {
       title: 'Items',
       description:
         'Goods and services you sell; each item has one group and one unit.',
+      descriptionPlain:
+        'The goods and services you sell, each with one unit of measure.',
       new: 'Add item',
       newTitle: 'New item',
       emptyTitle: 'No items yet',
@@ -2115,10 +2122,12 @@ const enUS = {
         'This chart of accounts is not in the application.',
       ACCOUNTING_COMPANY_ROLE_NOT_FOUND: 'This role does not exist.',
       ACCOUNTING_COMPANY_INFO_INVALID: 'The company details are not valid.',
-      ACCOUNTING_COMPANY_TAX_ID_LENGTH: 'A tax code has 10 or 13 digits; this one has {{digits}}.',
+      ACCOUNTING_COMPANY_TAX_ID_LENGTH:
+        'A tax code has 10 or 13 digits; this one has {{digits}}.',
       ACCOUNTING_COMPANY_COST_CENTER_INVALID:
         'Choose an active cost center that is not a group.',
-      ACCOUNTING_COMPANY_WAREHOUSE_INVALID: 'Choose an active warehouse that is not a group.',
+      ACCOUNTING_COMPANY_WAREHOUSE_INVALID:
+        'Choose an active warehouse that is not a group.',
       ACCOUNTING_SETTINGS_TAX_TEMPLATES_BOTH:
         'Taxes cannot come from both the item tax template and the taxes and charges template.',
       ACCOUNTING_SETTINGS_ROLE_NOT_FOUND: 'This role does not exist.',
@@ -5808,6 +5817,7 @@ const enUS = {
     descriptions: {
       systemStatus: 'Whether everything is running',
       accountingCompany: 'Name, tax ID, address, contact, printing',
+      settingsFeatures: 'Switch modules and items on and off',
       settingsOrganization: 'Unit tree, heads and members',
       settingsUsers: 'Sign-in accounts and invitations',
       settingsPermissions: 'Access by job, and who holds it',

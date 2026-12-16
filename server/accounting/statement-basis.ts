@@ -1,5 +1,6 @@
 import type { DatabaseConnection } from '@nocobase/db';
 
+import { companyToday } from './company-today.js';
 import { isStatementBasis, type StatementBasis } from './framework.js';
 
 /**
@@ -36,7 +37,7 @@ export interface BasisFilters {
 export async function statementBasisOf(
   connection: DatabaseConnection,
   filters: BasisFilters,
-  today: string = new Date().toISOString().slice(0, 10),
+  today: string = companyToday(),
 ): Promise<StatementBasis> {
   if (filters.toFiscalYear) {
     const year = await connection.query

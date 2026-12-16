@@ -17,6 +17,7 @@ import { HomeDashboard } from './dashboard.js';
 import { SetupForm } from './setup-form.js';
 import { SetupGuide, SetupStrip } from './setup-guide.js';
 import { useSetup } from './use-setup.js';
+import { useFeatureOff } from '#lib/features';
 
 /**
  * The landing page: "Trang chủ" and today's date on one line, then, inside the signed-in shell, the everyday part
@@ -49,8 +50,41 @@ export default function HomeRoute(): ReactElement {
   // Until the permissions answer, nobody knows whether this page is the one to show.
   if (loading) return <Loading />;
   if (only)
-    return <Navigate replace to={only.to} state={openState(only.from)} />;
+    return (
+      <OnlyModule>
+        <Navigate replace to={only.to} state={openState(only.from)} />
+      </OnlyModule>
+    );
   return <HomePage />;
+}
+
+/**
+ * One subsystem to open (a role's, or a project with the others switched off): straight there, except for whoever still
+ * has to declare the company, who would otherwise never be asked. Nobody else waits for that answer.
+ */
+function OnlyModule({ children }: { readonly children: ReactNode }): ReactNode {
+  // The first setup belongs to the signed-in shell, as on the home page itself.
+  return useCommandPalette() ? (
+    <DeclareFirst>{children}</DeclareFirst>
+  ) : (
+    children
+  );
+}
+
+function DeclareFirst({
+  children,
+}: {
+  readonly children: ReactNode;
+}): ReactNode {
+  const setup = useSetup();
+  if (setup.waiting) return <Loading />;
+  if (setup.status && !setup.status.declared)
+    return (
+      <PageContainer className='mx-auto max-w-6xl'>
+        <FirstSetup status={setup.status} onDone={setup.take} />
+      </PageContainer>
+    );
+  return children;
 }
 
 function HomePage(): ReactElement {
@@ -125,6 +159,8 @@ function FirstSetup({
 }): ReactElement {
   const { t } = useTranslation();
   const wide = useMediaQuery('(min-width: 768px)');
+  // Kế toán off: nothing follows the declaration, so no list of steps and the form stands alone.
+  const noAccounting = useFeatureOff('accounting');
   const rest = (status.guide?.steps ?? []).map((step) => step.key);
   const names = rest.length
     ? rest
@@ -137,9 +173,14 @@ function FirstSetup({
         'users',
       ] as const);
   return (
-    <div className='grid overflow-hidden rounded-xl border bg-card md:grid-cols-[1.08fr_1fr]'>
+    <div
+      className={cn(
+        'grid overflow-hidden rounded-xl border bg-card',
+        noAccounting ? 'mx-auto w-full max-w-xl' : 'md:grid-cols-[1.08fr_1fr]',
+      )}
+    >
       <SetupForm status={status} onDone={onDone} framed={false} />
-      {wide ? (
+      {wide && !noAccounting ? (
         <aside
           data-slot='home-setup-aside'
           className='relative flex flex-col gap-3 border-l bg-muted/60 px-8 py-6'

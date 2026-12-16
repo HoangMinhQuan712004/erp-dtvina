@@ -353,6 +353,8 @@ export async function bookDetail(
 
 export interface SummaryQuery {
   readonly account?: string | undefined;
+  /** Every item whatever account holds it, with no account named and no ledger beside: Kế toán is off. */
+  readonly everyAccount?: boolean | undefined;
   readonly warehouse?: string | undefined;
   readonly from: string;
   readonly to: string;
@@ -448,12 +450,16 @@ export async function bookSummary(
   const context = await readStockContext(connection);
   const accounts = await accountMap(knex, context);
   const all = accounts.all();
-  const chosen =
-    all.find((candidate) => candidate.id === query.account) ?? all[0] ?? null;
+  const chosen = query.everyAccount
+    ? null
+    : (all.find((candidate) => candidate.id === query.account) ??
+      all[0] ??
+      null);
   const warehouses = query.warehouse
     ? await warehouseTree(knex, query.warehouse)
     : undefined;
   const inAccount = (item: string, warehouse: string): boolean =>
+    query.everyAccount === true ||
     (accounts.of(item, warehouse)?.id ?? null) === (chosen?.id ?? null);
   const opening = await balancesAt(knex, shiftDay(query.from, -1), {
     reach: query.reach,
@@ -545,7 +551,7 @@ export async function bookSummary(
     from: query.from,
     to: query.to,
     account: chosen,
-    accounts: all,
+    accounts: query.everyAccount ? [] : all,
     rows: kept,
     totals,
     check,

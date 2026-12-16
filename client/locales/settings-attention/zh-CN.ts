@@ -45,12 +45,14 @@ const settingsAttention = {
     titleBoth: '还没有税号和地址',
     title: { taxId: '还没有税号', address: '还没有地址' },
     effect: '缺少这些信息，销售发票无法开具，增值税申报表也无法编制。',
+    effectPlain: '缺少此信息时，打印单据的抬头不完整。',
     button: '填写',
   },
   fresh: {
     label: '从这里开始',
     title: '填写公司的真实名称、税号和地址',
     effect: '这些信息会印在每张发票、收付款凭证和税务申报表上。',
+    effectPlain: '这三项会印在每张单据的抬头。',
   },
   noUnit: {
     say_one: '{{count}} 人没有分配到任何单位',

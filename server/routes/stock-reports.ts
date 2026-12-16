@@ -1,3 +1,9 @@
+import { booksOff } from '../features/company-access.js';
+import { featuresServiceToken } from '../features/service.js';
+import {
+  withoutBookAccounts,
+  withoutHomeParts,
+} from '../features/stock-views.js';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import {
   authorizationToken,
@@ -18,6 +24,7 @@ import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 
+import { companyToday } from '../accounting/company-today.js';
 import { documentServiceToken } from '../documents/service.js';
 import {
   bookDetail,
@@ -264,10 +271,11 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
         const query = context.req.valid('query');
         range(query.from, query.to);
         const reach = await reachOf(context);
+        const book = await translate(() =>
+          bookDetail(database(), { ...query, reach }),
+        );
         return context.json({
-          data: await translate(() =>
-            bookDetail(database(), { ...query, reach }),
-          ),
+          data: (await booksOff(app)) ? withoutBookAccounts(book) : book,
         });
       },
     );
@@ -288,9 +296,10 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
         const query = context.req.valid('query');
         range(query.from, query.to);
         const reach = await reachOf(context);
+        const everyAccount = await booksOff(app);
         return context.json({
           data: await translate(() =>
-            bookSummary(database(), { ...query, reach }),
+            bookSummary(database(), { ...query, everyAccount, reach }),
           ),
         });
       },
@@ -311,7 +320,7 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const query = context.req.valid('query');
         const reach = await reachOf(context);
-        const asOf = query.asOf ?? new Date().toISOString().slice(0, 10);
+        const asOf = query.asOf ?? companyToday();
         if (query.from) range(query.from, asOf);
         return context.json({
           data: await translate(() =>
@@ -355,11 +364,11 @@ export const stockReportRoutes: AppApiRouteContribution<Application> =
           });
         const reach =
           ledger || comparison ? await reachOf(context) : EVERYTHING;
-        return context.json({
-          data: await translate(() =>
-            stockHome(database(), { ledger, comparison, vouchers }, reach),
-          ),
-        });
+        const home = await translate(() =>
+          stockHome(database(), { ledger, comparison, vouchers }, reach),
+        );
+        const off = await app.container.resolve(featuresServiceToken).closed();
+        return context.json({ data: withoutHomeParts(home, off) });
       },
     );
 

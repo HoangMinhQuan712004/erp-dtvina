@@ -20,6 +20,11 @@ import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 
+import {
+  isResourceClosed,
+  visibleAdminOptions,
+} from '../features/authz.js';
+import { featuresServiceToken } from '../features/service.js';
 import { DOCUMENT_IDENTITY_TONES } from '../documents/tone.js';
 import { ORG_SETTINGS } from '../providers/organization.js';
 import { PERMISSION_LOG_SETTINGS } from '../providers/permissions.js';
@@ -277,6 +282,14 @@ const errors = {
   '500': apiErrorResponse(500),
 };
 
+const switchedOff = () =>
+  new ApiError({
+    status: 'NOT_FOUND',
+    reason: 'FEATURE_OFF',
+    domain: 'features',
+    message: 'There is nothing here: this part is switched off.',
+  });
+
 type OptionsHost = Parameters<typeof authorizationOptions>[0];
 
 /**
@@ -354,6 +367,7 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
     const auth = app.container.resolve(authenticationToken);
     const authz = app.container.resolve(authorizationToken);
     const service = () => app.container.resolve(permissionAdminServiceToken);
+    const features = () => app.container.resolve(featuresServiceToken);
 
     router.use('/erp/permissions/*', auth.required(), authz.middleware());
 
@@ -367,7 +381,16 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
         operationId: 'getPermissionCatalog',
         responses: { '200': dataResponse(Any), ...errors },
       }),
-      (context) => context.json({ data: service().catalog() }),
+      async (context) => {
+        const catalog = service().catalog();
+        const off = await features().closed();
+        return context.json({
+          data: {
+            ...catalog,
+            types: catalog.types.filter((type) => !off.types.has(type.key)),
+          },
+        });
+      },
     );
 
     router.get(
@@ -380,7 +403,13 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
         operationId: 'getPermissionAdminItems',
         responses: { '200': dataResponse(Any), ...errors },
       }),
-      async (context) => context.json({ data: await adminItemsOptions(authz) }),
+      async (context) =>
+        context.json({
+          data: visibleAdminOptions(
+            await adminItemsOptions(authz),
+            await features().closed(),
+          ),
+        }),
     );
 
     // What the caller may give an API key: the plugin's route describes every collection on each call (3.4 s on
@@ -401,7 +430,10 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
         ]);
         return context.json({
           data: grantableAuthorizationOptions(
-            options as Parameters<typeof grantableAuthorizationOptions>[0],
+            visibleAdminOptions(
+              options,
+              await features().closed(),
+            ) as Parameters<typeof grantableAuthorizationOptions>[0],
             snapshot,
           ),
         });
@@ -918,8 +950,18 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
       apiValidator('param', UserParams),
       async (context) => {
         const { userId } = context.req.valid('param');
+        const access = await translate(() => service().effective(userId));
+        const off = await features().closed();
         return context.json({
-          data: await translate(() => service().effective(userId)),
+          data: {
+            ...access,
+            documents: access.documents.filter(
+              (item) => !off.types.has(item.type),
+            ),
+            admin: access.admin.filter(
+              (item) => !isResourceClosed(off, item.resource),
+            ),
+          },
         });
       },
     );
@@ -941,6 +983,8 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const { userId } = context.req.valid('param');
         const { number, type } = context.req.valid('query');
+        if (type && (await features().closed()).types.has(type))
+          throw switchedOff();
         return context.json({
           data: await translate(() => service().check(userId, number, type)),
         });

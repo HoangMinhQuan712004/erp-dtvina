@@ -37,7 +37,7 @@ const permissionAdmin = {
     eyebrow: '系统建议',
     title_one: '目前只有 {{count}} 个内置角色',
     title_other: '目前只有 {{count}} 个内置角色',
-    body: '按工作类型各建一个角色，例如会计或仓管，再在“用户”中分配给相应的人。',
+    body: '按工作类型各建一个角色，例如仓管或部门主管，再在“用户”中分配给相应的人。',
     create: '创建角色',
   },
   riskHint: {

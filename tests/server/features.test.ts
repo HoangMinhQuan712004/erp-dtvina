@@ -1,0 +1,750 @@
+// @vitest-environment node
+import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+
+import { createAppTest } from '@nocobase/app-testing/server';
+import {
+  DEFAULT_ADMIN_CREDENTIALS,
+  signIn,
+} from '@nocobase/app-plugin-authentication/testing';
+import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import type { MigrationContext } from '@nocobase/db';
+import { expect } from 'vitest';
+
+import migration from '../../database/main/migrations/202612162100_feature_toggles.js';
+import { documentRegistryToken } from '../../server/documents/registry.js';
+import { closedBy, isPathClosed } from '../../server/features/closed.js';
+import {
+  CORE_TYPES,
+  FEATURES,
+  SHARED_TYPES,
+} from '../../server/features/manifest.js';
+import { featuresServiceToken } from '../../server/features/service.js';
+import {
+  isSettingGroup,
+  settingFields,
+} from '../../server/settings/erp-settings.js';
+import { createStandaloneServer } from '../../server/standalone.js';
+import {
+  call,
+  connectionOf,
+  create,
+  glOf,
+  send,
+  step,
+  type Row,
+  type Session,
+} from './accounting-fx-world.js';
+
+/** Switching parts off (docs/design/tat-phan-he.md): the ceiling, the toggles and every way in. */
+const test = createAppTest({
+  createServer: createStandaloneServer,
+  config: {
+    app: { publicOrigin: 'http://localhost' },
+    auth: { secret: 'test-auth-secret-at-least-32-characters' },
+  },
+});
+
+const today = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Ho_Chi_Minh',
+}).format(new Date());
+const mark = randomUUID().slice(0, 6);
+
+interface World {
+  admin: Session;
+  member: Session;
+  uom: string;
+  itemGroup: string;
+  warehouse: string;
+  journal: string;
+}
+let built: Promise<World> | undefined;
+
+async function person(
+  app: { container: { resolve: (token: never) => unknown } },
+  testApp: Parameters<typeof signIn>[0],
+  admin: Session,
+  grants: { type: string; id: string; actions: string[] }[],
+): Promise<Session> {
+  const tag = randomUUID().replaceAll('-', '').slice(0, 8);
+  const username = `u${tag}`;
+  const password = 'Member-test-123!';
+  const made = await call(
+    admin,
+    '/users',
+    send({
+      name: username,
+      username,
+      email: `${username}@example.test`,
+      password,
+    }),
+  );
+  expect(made.status).toBe(201);
+  if (grants.length) {
+    const authz = (
+      app.container.resolve as (token: unknown) => {
+        permissionSets: {
+          create: (set: unknown) => Promise<unknown>;
+          assign: (input: unknown) => Promise<unknown>;
+        };
+      }
+    )(authorizationToken);
+    await authz.permissionSets.create({
+      key: `f${tag}`,
+      grants: grants.map((grant) => ({
+        resource: { type: grant.type, id: grant.id },
+        actions: grant.actions.map((action) => ({ action })),
+      })),
+    });
+    await authz.permissionSets.assign({
+      permissionSet: `f${tag}`,
+      subject: { type: 'user', id: made.body.data!.id },
+    });
+  }
+  return signIn(testApp, { username, password });
+}
+
+function world(
+  app: Parameters<typeof person>[0],
+  testApp: Parameters<typeof signIn>[0],
+): Promise<World> {
+  built ??= (async () => {
+    const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+    expect(
+      (
+        await call(
+          admin,
+          '/accounting/charts/load',
+          send({ template: 'vn_tt99_2025' }),
+        )
+      ).status,
+    ).toBe(200);
+    const year = Number(today.slice(0, 4));
+    await create(admin, 'fiscalYear', {
+      name: String(year),
+      yearStartDate: `${year}-01-01`,
+      yearEndDate: `${year}-12-31`,
+    });
+    const uom = await create(admin, 'uom', { name: `Cái ${mark}` });
+    const itemGroup = await create(admin, 'itemGroup', {
+      name: `Nhóm ${mark}`,
+    });
+    const warehouse = await create(admin, 'warehouse', { name: `Kho ${mark}` });
+    const member = await person(app, testApp, admin, []);
+    const journal = await create(admin, 'modeOfPayment', {
+      name: `Tiền ${mark}`,
+    });
+    return { admin, member, uom, itemGroup, warehouse, journal };
+  })();
+  return built;
+}
+
+const state = async (session: Session) =>
+  (await call(session, '/features/settings')).body.data as unknown as {
+    version: number;
+    items: (Row & { key: string; blockers: { code: string }[] })[];
+  };
+const save = async (session: Session, body: Row) =>
+  call(
+    session,
+    '/features/settings',
+    send({ version: (await state(session)).version, ...body }, 'PUT'),
+  );
+const disabled = async (session: Session) =>
+  (
+    (await call(session, '/features')).body.data as unknown as {
+      disabled: string[];
+    }
+  ).disabled;
+const allOn = async (admin: Session) =>
+  expect((await save(admin, { disabled: [] })).status).toBe(200);
+
+test('every registered type is declared, and nothing declared is missing', async ({
+  app,
+}) => {
+  const registered = app.container
+    .resolve(documentRegistryToken)
+    .list()
+    .map((type) => type.key)
+    .sort();
+  const declared = [
+    ...FEATURES.flatMap((feature) => [...feature.types]),
+    ...Object.keys(SHARED_TYPES),
+    ...CORE_TYPES,
+  ];
+  expect(new Set(declared).size).toBe(declared.length);
+  expect(declared.filter((key) => !registered.includes(key))).toEqual([]);
+  expect(registered.filter((key) => !declared.includes(key))).toEqual([]);
+});
+
+test('every hidden field and child table exists in the registry or the settings', ({
+  app,
+}) => {
+  const registry = app.container.resolve(documentRegistryToken);
+  const missing: string[] = [];
+  for (const feature of FEATURES) {
+    for (const [key, hidden] of Object.entries(feature.hiddenFields ?? {})) {
+      const type = registry.get(key);
+      if (!type) {
+        missing.push(key);
+        continue;
+      }
+      for (const field of hidden.fields ?? [])
+        if (!type.fields[field]) missing.push(`${key}.${field}`);
+      for (const [name, fields] of Object.entries(hidden.lines ?? {})) {
+        const line = type.lines.find((item) => item.key === name);
+        if (!line) missing.push(`${key}.${name}`);
+        else if (fields !== '*')
+          for (const field of fields)
+            if (!line.fields[field]) missing.push(`${key}.${name}.${field}`);
+      }
+    }
+    for (const [group, fields] of Object.entries(
+      feature.hiddenSettings ?? {},
+    )) {
+      for (const field of fields)
+        if (!isSettingGroup(group) || !settingFields(group).includes(field))
+          missing.push(`settings.${group}.${field}`);
+    }
+  }
+  expect(missing).toEqual([]);
+  expect(closedBy(['accounting']).hiddenFields.item?.lines.taxes).toBe('*');
+  expect(closedBy(['accounting']).hiddenFields.account).toBeUndefined();
+});
+
+test('with accounting off every documented accounting path is closed but the listed ones', async ({
+  testApp,
+  app,
+}) => {
+  const w = await world(app, testApp);
+  const document = (await call(w.admin, '/swagger')).body as unknown as {
+    paths: Record<string, unknown>;
+  };
+  const closed = closedBy(['accounting']);
+  const open = Object.keys(document.paths)
+    .map((route) =>
+      route
+        .replace(/^.*?\/api\//u, '')
+        .replace(/^\//u, '')
+        .replace(/\{[^}]+\}/gu, 'x'),
+    )
+    .filter((route) => /^accounting(\/|$)/u.test(route))
+    .filter((route) => !isPathClosed(closed, route))
+    .sort();
+  expect(open).toEqual([
+    'accounting/company',
+    'accounting/company/countries',
+    'accounting/controls',
+    'accounting/homeSummary',
+    'accounting/homeWelcome',
+    'accounting/inherited',
+  ]);
+});
+
+test('nothing switched off: the list is empty and the paths answer as before', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  expect((await call(w.member, '/features')).body.data).toEqual({
+    disabled: [],
+    hiddenFields: {},
+    hiddenSettings: {},
+  });
+  expect((await call(w.admin, '/accounting/settings')).status).toBe(200);
+  expect(
+    (await call(w.admin, `/documents/modeOfPayment/records/${w.journal}`))
+      .status,
+  ).toBe(200);
+  expect((await call(w.admin, '/settings/stock')).status).toBe(200);
+});
+
+test('the toggle API: signed out, without the permission, with it, and a stale version', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const signedOut = {
+    fetch: (url: string, init?: RequestInit) =>
+      testApp.fetch(
+        new Request(
+          `http://localhost${testApp.publicBasePath.replace(/\/$/u, '')}/api${url}`,
+          init,
+        ),
+      ),
+  } as unknown as Session;
+  expect((await call(signedOut, '/features')).status).toBe(401);
+  expect((await call(signedOut, '/features/settings')).status).toBe(401);
+  expect(
+    (
+      await call(
+        signedOut,
+        '/features/settings',
+        send({ version: 0, disabled: [] }, 'PUT'),
+      )
+    ).status,
+  ).toBe(401);
+  expect((await call(w.member, '/features')).status).toBe(200);
+  expect((await call(w.member, '/features/settings')).status).toBe(403);
+  expect((await call(w.member, '/features/settings/itemGroup')).status).toBe(
+    403,
+  );
+  expect(
+    (
+      await call(
+        w.member,
+        '/features/settings',
+        send({ version: 0, disabled: [] }, 'PUT'),
+      )
+    ).status,
+  ).toBe(403);
+
+  const keeper = await person(app, testApp, w.admin, [
+    { type: 'settings', id: 'erp.features', actions: ['read', 'update'] },
+  ]);
+  const before = await state(keeper);
+  const saved = await call(
+    keeper,
+    '/features/settings',
+    send({ version: before.version, disabled: ['sales'] }, 'PUT'),
+  );
+  expect(saved.status).toBe(200);
+  expect(await disabled(w.member)).toEqual(['sales']);
+  const stale = await call(
+    keeper,
+    '/features/settings',
+    send({ version: before.version, disabled: [] }, 'PUT'),
+  );
+  expect(stale.status).toBe(409);
+  expect(stale.body.error?.reason).toBe('FEATURES_STALE');
+  expect((await save(keeper, { disabled: ['nothing'] })).status).toBe(400);
+  const audit = await connectionOf(app)
+    .query.selectFrom('auditEvents')
+    .select(['action'])
+    .where('objectType', '=', 'features')
+    .execute();
+  expect(audit.length).toBeGreaterThan(0);
+  await allOn(w.admin);
+});
+
+test('accounting off: nobody reaches it, by path, by id or by picker; stock vouchers still post', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const knex = await connectionOf(app).client<any>();
+  const account = async (number: string) =>
+    String(
+      (
+        await knex('accounts')
+          .where({ account_number: number, is_group: false })
+          .first('id')
+      ).id,
+    );
+  const counter = await account('3388');
+  // Made while it is on, asked for by id once it is off.
+  const exported = await call(
+    w.admin,
+    '/excel/types/modeOfPayment/exports',
+    send({ mode: 'all' }),
+  );
+  expect([exported.status < 300, exported.body.error]).toEqual([
+    true,
+    undefined,
+  ]);
+  const taskId = exported.body.data!.id;
+  const templates = (await call(w.admin, '/print/templates')).body
+    .data as unknown as {
+    id: string;
+    targetKey: string;
+  }[];
+  const template = templates.find((item) => item.targetKey === 'journalEntry')!;
+  const series = (
+    (await call(w.admin, '/numbering/types/journalEntry')).body
+      .data as unknown as {
+      series: { id: string }[];
+    }
+  ).series[0];
+  const byId = [
+    `/excel/tasks/${taskId}`,
+    `/print/templates/${template.id}`,
+    `/numbering/series/${series.id}/nextNumbers`,
+  ];
+  for (const url of byId)
+    expect([url, (await call(w.admin, url)).status]).toEqual([url, 200]);
+
+  const saved = await save(w.admin, { disabled: ['accounting'] });
+  expect(saved.status).toBe(200);
+  for (const url of byId)
+    expect([url, (await call(w.admin, url)).status]).toEqual([url, 404]);
+  expect(await disabled(w.admin)).toEqual([
+    'accounting',
+    'purchasing',
+    'sales',
+    'fixedAssets',
+  ]);
+
+  for (const url of [
+    '/accounting/settings',
+    '/accounting/charts/status',
+    '/accounting/reports/aging',
+    `/documents/modeOfPayment/records/${w.journal}`,
+    `/documents/account/records/${counter}`,
+    '/documents/journalEntry/records',
+    '/documents/journalEntry/records/x/page',
+    '/documents/salesInvoice/records',
+    '/numbering/types/journalEntry',
+    '/stock/reports/comparison',
+    '/settings/selling',
+  ])
+    for (const session of [w.admin, w.member])
+      expect([url, (await call(session, url)).status]).toEqual([url, 404]);
+  // Written percent-encoded, the same route and the same refusal.
+  for (const url of [
+    '/%61ccounting/settings',
+    '/accounting/%72eports/aging',
+    '/documents/%61ccount/records',
+    `/documents/journal%45ntry/records`,
+    '/settings/s%65lling',
+  ]) {
+    const answer = await call(w.admin, url);
+    expect([url, answer.status, answer.body.error?.reason]).toEqual([
+      url,
+      404,
+      'FEATURE_OFF',
+    ]);
+  }
+  expect((await call(w.admin, '/accounting/company')).status).toBe(200);
+  // The company keeps its country, though the supplier form that had the same picker is closed.
+  const countries = await call(
+    w.admin,
+    '/accounting/company/countries?ids=country-vn',
+  );
+  expect([countries.status, countries.body.data.length]).toEqual([200, 1]);
+  expect((await call(w.admin, '/settings/stock')).status).toBe(200);
+
+  // An open form's account field offers nothing.
+  const options = await call(
+    w.admin,
+    '/documents/item/options/taxes.itemTaxTemplate',
+  );
+  expect([options.status, options.body.data]).toEqual([200, []]);
+  // The service refuses without the HTTP layer too (jobs, AI tools).
+  const off = await app.container.resolve(featuresServiceToken).closed();
+  expect(off.types.has('account')).toBe(true);
+  const listed = await call(w.admin, '/documents');
+  const keys = (listed.body.data as unknown as { key: string }[]).map(
+    (type) => type.key,
+  );
+  expect(keys).toContain('stockEntry');
+  expect(keys).not.toContain('account');
+  expect(keys).not.toContain('salesInvoice');
+  const search = await call(w.admin, `/search?q=${mark}`);
+  expect(JSON.stringify(search.body)).not.toContain('modeOfPayment');
+  const excel = await call(w.admin, '/excel/types');
+  expect(
+    (excel.body.data as unknown as { key: string }[]).map((t) => t.key),
+  ).not.toContain('account');
+  const targets = await call(w.admin, '/print/targets');
+  expect(JSON.stringify(targets.body)).not.toContain('journalEntry');
+  expect(JSON.stringify(targets.body)).not.toContain('tt99.b01');
+  const access = await call(w.admin, '/me/access');
+  expect(access.status).toBe(200);
+  expect(JSON.stringify(access.body)).not.toContain('journalEntry');
+  // The toggle is in the log under Cài đặt hệ thống; a closed type is not offered as a filter though its rows stay.
+  const modules = JSON.stringify((await call(w.admin, '/audit/modules')).body);
+  expect(modules).toContain('"module":"features"');
+  expect(modules).not.toContain('doc.modeOfPayment');
+  // Quy trình duyệt and Thông báo name nothing of the books.
+  const processes = await call(w.admin, '/process/types');
+  expect(processes.body.data.map((one: Row) => one.type)).toContain(
+    'stockEntry',
+  );
+  expect(processes.body.data.map((one: Row) => one.type)).not.toContain(
+    'journalEntry',
+  );
+  const kinds = await call(w.admin, '/notificationSettings/scenarios');
+  expect(kinds.status).toBe(200);
+  expect(JSON.stringify(kinds.body)).not.toContain('erp2.accounting.');
+  const catalog = await call(w.admin, '/erp/permissions/catalog');
+  expect(JSON.stringify(catalog.body)).not.toContain('"journalEntry"');
+  const items = await call(w.admin, '/erp/permissions/adminItems');
+  expect(JSON.stringify(items.body)).not.toContain('accounting.reports');
+  expect(JSON.stringify(items.body)).toContain('stock.settings');
+
+  // Hidden posting does not ask anyone's role.
+  const item = await create(w.admin, 'item', {
+    name: `Hàng ${mark}`,
+    uom: w.uom,
+    itemGroup: w.itemGroup,
+    valuationMethod: 'Moving Average',
+  });
+  const made = await call(
+    w.admin,
+    '/documents/stockEntry/records',
+    send({
+      values: {
+        stockEntryType: 'stock-entry-type-receipt',
+        postingDate: today,
+      },
+      lines: {
+        items: [
+          {
+            values: {
+              itemCode: item,
+              qty: 2,
+              tWarehouse: w.warehouse,
+              basicRate: 100,
+            },
+          },
+        ],
+      },
+    }),
+  );
+  expect([made.status, made.body.error]).toEqual([201, undefined]);
+  const id = made.body.data!.id;
+  const done = await step(w.admin, 'stockEntry', id, 'submit');
+  expect([done.status, done.body.error]).toEqual([200, undefined]);
+  expect((await glOf(app, id)).length).toBeGreaterThan(0);
+  const after = await state(w.admin);
+  expect(
+    after.items.find((i) => i.key === 'accounting')!.stockVouchersPosted,
+  ).toBe(1);
+  expect(
+    after.items.find((i) => i.key === 'accounting')!.turnsBackOnWith,
+  ).toEqual(['purchasing', 'sales', 'fixedAssets']);
+
+  // Back on, keeping two of the three off.
+  const back = await save(w.admin, {
+    disabled: [],
+    alsoEnable: ['purchasing'],
+  });
+  expect(back.status).toBe(200);
+  expect(await disabled(w.admin)).toEqual(['sales', 'fixedAssets']);
+  expect(
+    (await call(w.admin, `/documents/account/records/${counter}`)).status,
+  ).toBe(200);
+  await allOn(w.admin);
+});
+
+test('sales and purchasing off: accounting documents still pick a party; the catalog pages stay closed', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const customer = await create(w.admin, 'customer', {
+    name: `Khách ${mark}`,
+  });
+  const supplier = await create(w.admin, 'supplier', {
+    name: `Nguồn ${mark}`,
+  });
+  expect(
+    (await save(w.admin, { disabled: ['sales', 'purchasing'] })).status,
+  ).toBe(200);
+  for (const type of ['paymentEntry', 'journalEntry'])
+    for (const [target, id] of [
+      ['customer', customer],
+      ['supplier', supplier],
+    ]) {
+      const field = type === 'paymentEntry' ? 'party' : 'accounts.party';
+      const options = await call(
+        w.admin,
+        `/documents/${type}/options/${field}/linked?target=${target}`,
+      );
+      expect([type, target, options.status]).toEqual([type, target, 200]);
+      expect(JSON.stringify(options.body.data)).toContain(id);
+    }
+  for (const url of [
+    '/documents/customer/records',
+    `/documents/supplier/records/${supplier}`,
+  ])
+    expect([url, (await call(w.admin, url)).status]).toEqual([url, 404]);
+  await allOn(w.admin);
+});
+
+test('stock and system settings have their own permission, and the old one still works', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const keeper = await person(app, testApp, w.admin, [
+    { type: 'settings', id: 'stock.settings', actions: ['update'] },
+  ]);
+  const put = (session: Session, group: string) =>
+    call(session, `/settings/${group}`, send({}, 'PUT'));
+  expect((await put(keeper, 'stock')).status).toBe(200);
+  expect((await put(keeper, 'system')).status).toBe(403);
+  expect((await put(keeper, 'selling')).status).toBe(403);
+  const old = await person(app, testApp, w.admin, [
+    { type: 'settings', id: 'accounting.settings', actions: ['update'] },
+  ]);
+  for (const group of ['stock', 'system', 'selling', 'buying'])
+    expect([group, (await put(old, group)).status]).toEqual([group, 200]);
+});
+
+test('a frozen date blocks switching accounting off', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const company = connectionOf(app).query.updateTable('companies');
+  await company
+    .set({ accountsFrozenTillDate: '2020-01-31' })
+    .where('id', '=', 'main')
+    .execute();
+  const view = await state(w.admin);
+  expect(
+    view.items.find((i) => i.key === 'accounting')!.blockers.map((b) => b.code),
+  ).toEqual(['FROZEN_DATE']);
+  const refused = await save(w.admin, { disabled: ['accounting'] });
+  expect([refused.status, refused.body.error?.reason]).toEqual([
+    409,
+    'FEATURE_BLOCKED',
+  ]);
+  expect(await disabled(w.admin)).toEqual([]);
+  await connectionOf(app)
+    .query.updateTable('companies')
+    .set({ accountsFrozenTillDate: null })
+    .where('id', '=', 'main')
+    .execute();
+});
+
+test('item group: needs a default group, which the same save may set', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  await connectionOf(app)
+    .query.updateTable('stockSettings')
+    .set({ itemGroup: null })
+    .where('id', '=', 'main')
+    .execute();
+  const refused = await save(w.admin, { disabled: ['itemGroup'] });
+  expect([refused.status, refused.body.error?.reason]).toEqual([
+    409,
+    'FEATURE_BLOCKED',
+  ]);
+  expect(
+    (await save(w.admin, { disabled: ['itemGroup'], itemGroupDefault: 'none' }))
+      .status,
+  ).toBe(400);
+  const preview = await call(w.admin, '/features/settings/itemGroup');
+  expect(preview.status).toBe(200);
+  expect(
+    (preview.body.data as unknown as { groups: number }).groups,
+  ).toBeGreaterThan(0);
+  const saved = await save(w.admin, {
+    disabled: ['itemGroup'],
+    itemGroupDefault: w.itemGroup,
+  });
+  expect(saved.status).toBe(200);
+  const kept = await connectionOf(app)
+    .query.selectFrom('stockSettings')
+    .select(['itemGroup'])
+    .where('id', '=', 'main')
+    .executeTakeFirst<{ itemGroup: string }>();
+  expect(kept?.itemGroup).toBe(w.itemGroup);
+  // Kept underneath, not shown while Nhóm hàng is off.
+  const settings = await call(w.admin, '/settings/stock');
+  expect(settings.body.data).not.toHaveProperty('itemGroup');
+  expect((await call(w.admin, '/documents/itemGroup/records')).status).toBe(
+    404,
+  );
+  await allOn(w.admin);
+});
+
+test('a second process sees the toggle, and the project ceiling closes from the configuration', async ({
+  app,
+  testApp,
+}) => {
+  const w = await world(app, testApp);
+  const base = `http://localhost${testApp.publicBasePath.replace(/\/$/u, '')}/api`;
+  const env = (extra: Record<string, string>) => ({
+    viteDevUrl: false as const,
+    configPath: testApp.config.path,
+    env: {
+      APP_STORAGE_DIR: path.join(
+        testApp.config.directory,
+        `storage-${randomUUID().slice(0, 6)}`,
+      ),
+      SNOWFLAKE_WORKER_ID: '1',
+      ...extra,
+    },
+  });
+  const signInOn = async (server: {
+    fetch: (r: Request) => Promise<Response> | Response;
+  }) => {
+    const response = await server.fetch(
+      new Request(`${base}/auth/sign-in/username`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          origin: 'http://localhost',
+        },
+        body: JSON.stringify(DEFAULT_ADMIN_CREDENTIALS),
+      }),
+    );
+    expect(response.status).toBe(200);
+    const cookie = response.headers
+      .getSetCookie()
+      .map((value) => value.split(';')[0])
+      .join('; ');
+    return async (url: string) =>
+      server.fetch(new Request(`${base}${url}`, { headers: { cookie } }));
+  };
+
+  const peer = await createStandaloneServer(env({}));
+  try {
+    const onPeer = await signInOn(peer);
+    expect((await onPeer('/documents/customer/records')).status).toBe(200);
+    expect((await save(w.admin, { disabled: ['sales'] })).status).toBe(200);
+    expect((await onPeer('/documents/customer/records')).status).toBe(404);
+    await allOn(w.admin);
+    expect((await onPeer('/documents/customer/records')).status).toBe(200);
+  } finally {
+    await peer.close();
+  }
+
+  const capped = await createStandaloneServer(
+    env({ FEATURES_DISABLED: 'accounting' }),
+  );
+  try {
+    const onCapped = await signInOn(capped);
+    expect((await onCapped('/accounting/settings')).status).toBe(404);
+    expect((await onCapped('/documents/journalEntry/records')).status).toBe(
+      404,
+    );
+    const view = (await (await onCapped('/features/settings')).json()) as {
+      data: {
+        items: { key: string; lockedByCeiling: boolean; offBecause: string }[];
+      };
+    };
+    expect(view.data.items.find((i) => i.key === 'accounting')).toMatchObject({
+      lockedByCeiling: true,
+      offBecause: 'ceiling',
+    });
+    expect(view.data.items.find((i) => i.key === 'sales')).toMatchObject({
+      lockedByCeiling: true,
+      offBecause: 'requirement',
+    });
+  } finally {
+    await capped.close();
+  }
+
+  await expect(
+    createStandaloneServer(env({ FEATURES_DISABLED: 'accountng' })),
+  ).rejects.toThrow(/accountng/u);
+});
+
+test('the migration runs down and up', async ({ app, database }) => {
+  const context = {
+    builder: database.builder(),
+  } as unknown as MigrationContext;
+  await migration.down(context);
+  await migration.up(context);
+  const rows = await connectionOf(app)
+    .query.selectFrom('featureToggles')
+    .selectAll()
+    .execute();
+  expect(rows).toEqual([]);
+});

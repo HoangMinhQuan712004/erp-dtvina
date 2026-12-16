@@ -35,6 +35,7 @@ import { today } from '../../accounting/invoices/draft.js';
 import { COUNT_KEY, COUNT_PATH } from '../voucher-config.js';
 import { CountFields } from './fields.js';
 import { editedCells } from './model.js';
+import { useVisibleDescription } from '#lib/visible-type';
 
 interface Created {
   readonly id: string;
@@ -58,7 +59,9 @@ function CreateHead({
       <HeadTile icon={ClipboardCheck} tone={tone} size={40} />
       <div className='min-w-0 flex-1'>
         <p className='text-xs text-muted-foreground'>{eyebrow}</p>
-        <h2 className='font-heading text-xl font-semibold break-words'>{title}</h2>
+        <h2 className='font-heading text-xl font-semibold break-words'>
+          {title}
+        </h2>
       </div>
       {controls?.end}
     </header>
@@ -99,7 +102,10 @@ function CreateForm({
         ? draftOf(description, amend.draft.record)
         : draftOf(description, undefined, {
             postingDate: today(),
-            purpose: params.get('purpose') === 'openingStock' ? 'openingStock' : 'stockReconciliation',
+            purpose:
+              params.get('purpose') === 'openingStock'
+                ? 'openingStock'
+                : 'stockReconciliation',
             setPostingTime: 'true',
             postingTime: new Date().toTimeString().slice(0, 5),
           })
@@ -108,7 +114,9 @@ function CreateForm({
 
   function edit(next: CatalogDraft): void {
     setTyped(next);
-    setProblems((held) => (draft ? untouchedProblems(held, draft, next) : held));
+    setProblems((held) =>
+      draft ? untouchedProblems(held, draft, next) : held,
+    );
   }
 
   const edited = draft && initial ? editedCells(initial, draft) : 0;
@@ -195,7 +203,10 @@ function CreateForm({
       resizeKey={`documents.${COUNT_KEY}`}
       className={DRAWER_WIDTH.invoice}
     >
-      <div className='@container/overlay flex min-h-full flex-col' data-slot='stock-count-create-drawer'>
+      <div
+        className='@container/overlay flex min-h-full flex-col'
+        data-slot='stock-count-create-drawer'
+      >
         {leave.dialog}
         <CreateHead eyebrow={t('stockScreens.count.new')} title={title} />
         {failure ? (
@@ -258,5 +269,6 @@ export function CountCreatePage(): ReactElement {
   const described = useListData<{ data: DocumentTypeDescription }>(
     `documents/${COUNT_KEY}`,
   );
-  return <CreateForm description={described.data?.data} />;
+  const description = useVisibleDescription(COUNT_KEY, described.data?.data);
+  return <CreateForm description={description} />;
 }

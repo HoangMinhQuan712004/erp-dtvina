@@ -186,3 +186,74 @@ export async function autoCreateFiscalYears(
 
 const isDuplicate = (error: unknown): boolean =>
   /unique|duplicate/iu.test(String((error as Error)?.message ?? ''));
+
+/** Past this many years back or ahead a date is a typing mistake, not a voucher: the posting keeps refusing it. */
+const MOST_YEARS_ADDED = 30;
+
+/**
+ * Makes the fiscal years that are missing up to `day`, backwards or forwards from the ones there are (none: the calendar
+ * year of the day). Used only while Kế toán is off, where nobody can make a year by hand. Two processes making the same
+ * year meet in the unique name, which the savepoint turns into a skip.
+ */
+export async function ensureFiscalYearFor(
+  connection: DatabaseConnection,
+  type: DocumentType,
+  day: string,
+): Promise<void> {
+  for (let step = 0; step < MOST_YEARS_ADDED; step += 1) {
+    const years = (
+      await connection.query
+        .selectFrom('fiscalYears')
+        .select(['yearStartDate', 'yearEndDate'])
+        .orderBy('yearStartDate')
+        .execute<{ yearStartDate: unknown; yearEndDate: unknown }>()
+    ).map((row) => ({
+      start: dateText(row.yearStartDate) ?? '',
+      end: dateText(row.yearEndDate) ?? '',
+    }));
+    if (years.some((year) => year.start <= day && day <= year.end)) return;
+    const first = years[0];
+    let start: string;
+    let end: string;
+    if (!first) {
+      start = `${day.slice(0, 4)}-01-01`;
+      end = fullYearEnd(start);
+    } else if (day < first.start) {
+      start = addYears(first.start, -1);
+      end = addDays(first.start, -1);
+    } else {
+      const before = years.filter((year) => year.end < day).at(-1)!;
+      const next = years.find((year) => year.start > day);
+      start = addDays(before.end, 1);
+      end = fullYearEnd(start);
+      if (next && next.start <= end) end = addDays(next.start, -1);
+    }
+    try {
+      await connection.transaction(async (tx) => {
+        await assertNoOverlap(tx, { start, end });
+        const now = new Date();
+        const record = {
+          id: randomUUID(),
+          code: null,
+          active: true,
+          ownerId: null,
+          createdById: null,
+          updatedById: null,
+          createdAt: now,
+          updatedAt: now,
+          name: fiscalYearName(start, end),
+          yearStartDate: start,
+          yearEndDate: end,
+          isShortYear: end !== fullYearEnd(start),
+          autoCreated: true,
+          statementBasis: 'goingConcern',
+        } as Record<string, unknown>;
+        record.searchText = searchTextOf(type, record);
+        await tx.query.insertInto('fiscalYears').values(record).execute();
+      });
+    } catch (error) {
+      if (!(error instanceof AccountingError) && !isDuplicate(error))
+        throw error;
+    }
+  }
+}

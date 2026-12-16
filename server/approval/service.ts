@@ -150,6 +150,8 @@ export class ApprovalError extends Error {
 }
 
 export interface ApprovalDependencies {
+  /** Types switched off: their tasks are not listed or opened (.agents/rules/features.md). */
+  readonly closedTypes?: () => Promise<ReadonlySet<string>>;
   readonly database: DatabaseManager;
   readonly registry: DocumentRegistry;
   readonly organization: () => OrganizationService;
@@ -474,6 +476,7 @@ export class ApprovalService implements ApprovalGate {
     })[]
   > {
     this.documentType(typeKey);
+    if ((await this.closedTypes()).includes(typeKey)) return [];
     const connection = this.database.connection();
     const flows = await this.flowRows(connection, typeKey);
     const versions = await this.versionsById(
@@ -549,7 +552,7 @@ export class ApprovalService implements ApprovalGate {
       .selectAll()
       .where('id', '=', id)
       .executeTakeFirst<Record<string, unknown>>();
-    if (!row)
+    if (!row || (await this.closedTypes()).includes(String(row.type)))
       throw new ApprovalError('FLOW_NOT_FOUND', 'This flow no longer exists.');
     const flow = flowOf(row);
     const versions = (
@@ -3199,7 +3202,9 @@ export class ApprovalService implements ApprovalGate {
       .selectAll()
       .where('id', '=', taskId)
       .executeTakeFirst<Record<string, unknown>>();
-    return row ? taskOf(row) : undefined;
+    if (!row || (await this.closedTypes()).includes(String(row.type)))
+      return undefined;
+    return taskOf(row);
   }
 
   /** The caller's own task; anybody else's reads as not found ("Server kiểm theo việc duyệt, không theo vai trò"). */
@@ -4962,15 +4967,22 @@ export class ApprovalService implements ApprovalGate {
   // Views (the Inbox's "Việc duyệt", the "Tiến trình duyệt" block)
   // ---------------------------------------------------------------------------------------------------------------
 
+  /** `[]` when nothing is switched off; a type column is compared with it. */
+  private async closedTypes(): Promise<string[]> {
+    return [...((await this.deps.closedTypes?.()) ?? [])];
+  }
+
   /** The number on the Inbox icon: one indexed count of the person's pending tasks. */
   async pendingCount(userId: string): Promise<number> {
-    const row = await this.database
+    const closed = await this.closedTypes();
+    let statement = this.database
       .connection()
       .query.selectFrom(APPROVAL_TABLES.tasks)
       .select((eb) => [eb.fn.countAll().as('count')])
       .where('assigneeId', '=', userId)
-      .where('status', '=', 'pending')
-      .executeTakeFirst<{ count: number | string }>();
+      .where('status', '=', 'pending');
+    if (closed.length) statement = statement.where('type', 'not in', closed);
+    const row = await statement.executeTakeFirst<{ count: number | string }>();
     return Number(row?.count ?? 0);
   }
 
@@ -4981,11 +4993,14 @@ export class ApprovalService implements ApprovalGate {
     const connection = this.database.connection();
     const count = await this.pendingCount(userId);
     if (!count) return { count, oldest: null };
-    const first = await connection.query
+    const closed = await this.closedTypes();
+    let oldest = connection.query
       .selectFrom(APPROVAL_TABLES.tasks)
       .select('createdAt')
       .where('assigneeId', '=', userId)
-      .where('status', '=', 'pending')
+      .where('status', '=', 'pending');
+    if (closed.length) oldest = oldest.where('type', 'not in', closed);
+    const first = await oldest
       .orderBy('createdAt', 'asc')
       .limit(1)
       .executeTakeFirst<{ createdAt: unknown }>();
@@ -5013,6 +5028,7 @@ export class ApprovalService implements ApprovalGate {
     const connection = this.database.connection();
     const now = new Date();
     const after = input.cursor ? decodeCursor(input.cursor) : undefined;
+    const closed = await this.closedTypes();
     if (input.view === 'submitted') {
       let query = connection.query
         .selectFrom(APPROVAL_TABLES.runs)
@@ -5022,6 +5038,7 @@ export class ApprovalService implements ApprovalGate {
         .orderBy('id', 'desc')
         .limit(limit + 1);
       if (input.type) query = query.where('type', '=', input.type);
+      if (closed.length) query = query.where('type', 'not in', closed);
       if (after)
         query = query.where((eb) =>
           eb.or([
@@ -5087,6 +5104,7 @@ export class ApprovalService implements ApprovalGate {
           .where('auto', 'is', null)
       : query.where('status', '=', 'pending');
     if (input.type) query = query.where('type', '=', input.type);
+    if (closed.length) query = query.where('type', 'not in', closed);
     if (input.overdue) query = query.where('dueAt', '<', now);
     if (after)
       query = query.where((eb) =>

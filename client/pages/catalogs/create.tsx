@@ -36,7 +36,8 @@ import {
   settleSubmission,
 } from '#hooks/use-submissions';
 
-import { CATALOG_CONFIGS, type CatalogConfig } from './config.js';
+import type { CatalogConfig } from './config.js';
+import { useCatalogConfig } from './visible-config.js';
 import { focusFirstInvalid, useFormProblems } from './errors.js';
 import { CatalogFields } from './fields.js';
 import { CATALOG_PARTS } from './parts.js';
@@ -53,6 +54,7 @@ import {
 import { useCatalogLinks } from './links.js';
 import { catalogModule, type CatalogPlace } from './modules.js';
 import { readSettingDefaults, SETTING_DEFAULTS } from './setting-defaults.js';
+import { useVisibleDescription } from '#lib/visible-type';
 
 const MORE_KEY = 'catalogs.createMore';
 
@@ -524,13 +526,8 @@ function CatalogCreate({
   const described = useListData<{ data: DocumentTypeDescription }>(
     `documents/${config.key}`,
   );
-  return (
-    <CreateForm
-      place={place}
-      config={config}
-      description={described.data?.data}
-    />
-  );
+  const description = useVisibleDescription(config.key, described.data?.data);
+  return <CreateForm place={place} config={config} description={description} />;
 }
 
 /** The add form of one catalog under one module: a dialog, or a drawer for the long ones. */
@@ -539,5 +536,6 @@ export function CatalogCreatePage({
 }: {
   readonly place: CatalogPlace;
 }): ReactElement {
-  return <CatalogCreate place={place} config={CATALOG_CONFIGS[place.key]!} />;
+  const config = useCatalogConfig(place.key);
+  return <CatalogCreate place={place} config={config} />;
 }

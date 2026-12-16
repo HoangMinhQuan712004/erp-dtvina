@@ -9,7 +9,11 @@ import { companyToday } from '../accounting/company-today.js';
 import { dateText } from '../accounting/records.js';
 import type { AuditService } from '../audit/service.js';
 import type { OperationReceipt } from '../shared/operation-receipt.js';
-import { readStockContext, methodOfItem } from './context.js';
+import {
+  methodOfItem,
+  readStockContext,
+  writeDefaultMethod,
+} from './context.js';
 import { stockError } from './errors.js';
 import { kindOfItem } from './item-rules.js';
 import { LEDGER_TABLE, enqueueRepost, instantOf } from './ledger.js';
@@ -596,9 +600,7 @@ export class StockMethodChangeService {
     actorId: string | null,
   ): Promise<void> {
     const knex = await tx.client<Knex>();
-    await knex('companies')
-      .where('id', 'main')
-      .update({ valuation_method: toMethod, updated_at: this.now() });
+    await writeDefaultMethod(tx, toMethod, this.now());
     const followers = await knex('items')
       .where('is_stock_item', true)
       .where((builder) => {

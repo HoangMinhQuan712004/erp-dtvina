@@ -1,3 +1,4 @@
+import { featuresServiceToken } from '../features/service.js';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import type { Application } from '@nocobase/app-server/application';
@@ -75,6 +76,15 @@ const LinkedQuery = z
   })
   .strict();
 
+/** A hint keeps its value and says it comes from the company or from nowhere a person can open. */
+const withoutGroupNames = <T extends Record<string, object>>(fields: T) =>
+  Object.fromEntries(
+    Object.entries(fields).map(([name, hint]) => [
+      name,
+      'fromName' in hint ? { ...hint, fromName: null } : hint,
+    ]),
+  );
+
 /**
  * Two reads that help an accounting form:
  *
@@ -119,10 +129,24 @@ export const accountingHintRoutes: AppApiRouteContribution<Application> =
               { field: 'group', description: 'Not for an item group.' },
             ],
           });
+        const off = await app.container.resolve(featuresServiceToken).closed();
+        // With Kế toán off there is no cell to say anything about; with Nhóm hàng off no group is named.
+        if (off.has('accounting'))
+          return context.json({
+            data: {
+              fields: {},
+              showAdvanceAccount: false,
+              showOverdueThreshold: false,
+            },
+          });
+        const values = await app.container
+          .resolve(accountingServiceToken)
+          .inherited(type, group ?? null);
         return context.json({
-          data: await app.container
-            .resolve(accountingServiceToken)
-            .inherited(type, group ?? null),
+          data:
+            off.has('itemGroup') && type === 'item'
+              ? { ...values, fields: withoutGroupNames(values.fields) }
+              : values,
         });
       },
     );

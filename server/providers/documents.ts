@@ -22,6 +22,7 @@ import {
   numberingServiceToken,
 } from '../numbering/service.js';
 import { roleUnitLimitsToken } from '../organization/role-units.js';
+import { featuresServiceToken } from '../features/service.js';
 import { organizationServiceToken } from '../organization/service.js';
 import { processEngineToken } from '../process/engine.js';
 import { userDirectoryToken } from '../users/directory.js';
@@ -72,6 +73,10 @@ export default class DocumentsProvider extends ServiceProvider<Application> {
             container.has(userDirectoryToken)
               ? container.resolve(userDirectoryToken)
               : undefined,
+          async () =>
+            container.has(featuresServiceToken)
+              ? container.resolve(featuresServiceToken).closed()
+              : { types: new Set<string>(), hiddenFields: {} },
         ),
     );
     container.singleton(
@@ -84,6 +89,11 @@ export default class DocumentsProvider extends ServiceProvider<Application> {
             container.has(auditServiceToken)
               ? container.resolve(auditServiceToken)
               : undefined,
+          undefined,
+          async () =>
+            container.has(featuresServiceToken)
+              ? (await container.resolve(featuresServiceToken).closed()).types
+              : new Set<string>(),
         ),
     );
     container.singleton(

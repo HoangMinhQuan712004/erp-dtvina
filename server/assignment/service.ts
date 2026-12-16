@@ -90,6 +90,8 @@ export class WorkError extends Error {
 }
 
 export interface WorkDependencies {
+  /** Types switched off: their tasks are not listed or opened (.agents/rules/features.md). */
+  readonly closedTypes?: () => Promise<ReadonlySet<string>>;
   readonly database: DatabaseManager;
   readonly registry: DocumentRegistry;
   readonly organization: () => OrganizationService;
@@ -1818,10 +1820,16 @@ export class AssignmentService implements WorkGate {
   async counts(userId: string): Promise<{ assigned: number; queue: number }> {
     const snapshot = await this.deps.organization().snapshot();
     const { dispatch, pool } = this.queueUnits(snapshot, userId);
+    const closed = [...((await this.deps.closedTypes?.()) ?? [])];
     // One grouped statement: mine on (assigneeId, status), the queues on (holderUnitId, status).
-    const rows = await this.database
+    let items = this.database
       .connection()
-      .query.selectFrom(WORK_TABLES.items)
+      .query.selectFrom(WORK_TABLES.items);
+    if (closed.length)
+      items = items
+        .where('sourceType', 'not in', closed)
+        .where('targetType', 'not in', closed);
+    const rows = await items
       .select((eb) => ['status', eb.fn.countAll().as('count')])
       .where((eb) =>
         eb.or([
@@ -1917,6 +1925,11 @@ export class AssignmentService implements WorkGate {
           ]),
         );
     }
+    const closed = [...((await this.deps.closedTypes?.()) ?? [])];
+    if (closed.length)
+      query = query
+        .where('sourceType', 'not in', closed)
+        .where('targetType', 'not in', closed);
     const column = options.view === 'queue' ? 'arrivedAt' : 'updatedAt';
     const cursor = parseCursor(options.cursor);
     if (cursor)

@@ -1,6 +1,7 @@
 /** Titles and words of the stock entry and stock count screens (K2u-a). */
 export const stockScreens = {
   currency: '越南盾',
+  documentDate: '单据日期',
   ledger: {
     refusedTitle: '这张单据暂时不能过账',
     tab: '库存台账',
@@ -30,7 +31,10 @@ export const stockScreens = {
     createFailed: '无法创建库存单据。',
     receiveFailed: '无法加载调出单据。',
     created: '已创建单据 {{number}}。',
-    cancelled: '单据已作废。库存账和分录已于 {{date}} 冲回，{{warehouses}} 的库存不再计入这些行。用“修订”建立新单据。',
+    cancelled:
+      '单据已作废。库存账和分录已于 {{date}} 冲回，{{warehouses}} 的库存不再计入这些行。用“修订”建立新单据。',
+    cancelledPlain:
+      '单据已作废。库存账已于 {{date}} 冲回，{{warehouses}} 的库存不再计入这些行。用“修订”建立新单据。',
     openingBadge: '期初单据',
     list: {
       number: '单号',
@@ -52,7 +56,8 @@ export const stockScreens = {
     },
     empty: {
       title: '还没有库存单据',
-      description: '库存单据记录入库、出库和仓库之间的调拨。可从期初库存或入库单开始。',
+      description:
+        '库存单据记录入库、出库和仓库之间的调拨。可从期初库存或入库单开始。',
       opening: '录入期初库存',
       receipt: '新建入库单',
     },
@@ -189,11 +194,13 @@ export const stockScreens = {
       newRateHint: '留空则沿用账面单价。',
     },
     errors: {
-      openingUsed: '不能作期初库存：在 {{warehouse}} 自 {{since}} 起已有交易。期初库存只接受尚无交易的物料与仓库组合；此行请用盘点单。',
+      openingUsed:
+        '不能作期初库存：在 {{warehouse}} 自 {{since}} 起已有交易。期初库存只接受尚无交易的物料与仓库组合；此行请用盘点单。',
       row: '第 {{row}} 行 {{item}}:{{message}}',
     },
     view: {
-      dropped: '此视图已隐藏 {{count}} 行相符或未盘的行;盘点单只记录有差异的行。',
+      dropped:
+        '此视图已隐藏 {{count}} 行相符或未盘的行;盘点单只记录有差异的行。',
     },
     drafts: {
       title: '{{warehouse}} 还有 {{count}} 张草稿单',

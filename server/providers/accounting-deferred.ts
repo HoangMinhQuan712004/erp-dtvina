@@ -5,6 +5,7 @@ import { databaseManagerToken } from '@nocobase/db';
 import type { ScheduleExecutor } from '@nocobase/jobs';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { unlessOff } from '../features/jobs.js';
 import { accountingMailerToken } from '../accounting/accounting-mail.js';
 import { runDeferredJob } from '../accounting/deferred-auto.js';
 import {
@@ -87,13 +88,13 @@ export default class AccountingDeferredProvider extends ServiceProvider<Applicat
       name: 'book',
       options: { cron: '35 * * * *', tz: NUMBERING_TIME_ZONE },
       payload: {},
-      execute: async () => {
+      execute: unlessOff(this.app.container, 'deferred', async () => {
         await runDeferredJob({
           database: () => container.resolve(databaseManagerToken).connection(),
           documents: () => container.resolve(documentServiceToken),
           callerFor: (userId) => this.callerFor(userId),
         });
-      },
+      }),
     });
     await this.job.setup();
   }

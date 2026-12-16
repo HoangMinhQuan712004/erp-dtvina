@@ -63,6 +63,7 @@ import {
   useTableFilterUrlState,
   useTableUrlState,
 } from '#hooks/use-table-url-state';
+import { useVisibleDescription } from '#lib/visible-type';
 
 /** A field as `GET /api/documents/:type` describes it. */
 export interface DescribedField {
@@ -356,7 +357,7 @@ export function DocumentListPage({
   useEffect(() => {
     prefetchTableSettings(api, settingsTableId);
   }, [api, settingsTableId]);
-  const description = describe.data?.data;
+  const description = useVisibleDescription(type, describe.data?.data);
   // The unit picker reads the document's unit, or the first unit field a catalog declares.
   const unitField = description?.fields.some((field) => field.name === 'unitId')
     ? 'unitId'
@@ -664,7 +665,10 @@ export function DocumentListPage({
     clearFilters();
   }, [resetToolbar, clearFilters]);
   const pageItems = page?.items;
-  const pageIds = useMemo(() => pageItems?.map((record) => record.id) ?? [], [pageItems]);
+  const pageIds = useMemo(
+    () => pageItems?.map((record) => record.id) ?? [],
+    [pageItems],
+  );
   const context = useMemo<DocumentListContext | undefined>(
     () =>
       description

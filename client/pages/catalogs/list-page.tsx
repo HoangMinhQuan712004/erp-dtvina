@@ -21,6 +21,7 @@ import {
   isCompactPlace,
   useTablePlace,
 } from '#components/data-table';
+import { useFeatureOff } from '#lib/features';
 import { CellStack } from '#components/data-table/cells';
 import {
   DocumentListPage,
@@ -48,11 +49,7 @@ import {
   useCatalogActions,
   useCatalogPermissions,
 } from './actions.js';
-import {
-  CATALOG_CONFIGS,
-  canDisableCatalog,
-  type CatalogConfig,
-} from './config.js';
+import { canDisableCatalog, type CatalogConfig } from './config.js';
 import { useCatalogNoun } from './noun.js';
 import { formatAmount, textOf } from './form-model.js';
 import { useCatalogLinks } from './links.js';
@@ -63,6 +60,8 @@ import { DynamicLinkText } from './dynamic-link.js';
 import { SourceText } from './source-field.js';
 import { catalogModule, type CatalogPlace } from './modules.js';
 import { CatalogTreeView } from './tree/catalog-tree.js';
+import { useCatalogConfig } from './visible-config.js';
+import { useHiddenFields } from '#lib/features';
 
 /** The width rules of a column (`ColumnMeta`): what it needs, its floor, and its place in the order columns leave. */
 interface FitMeta {
@@ -260,7 +259,9 @@ function CatalogList({
   /** The "Cây | Bảng" switch of a tree catalog. */
   readonly switcher?: ReactNode;
 }): ReactElement {
+  const hiddenFields = useHiddenFields(config.key);
   const { t, i18n } = useTranslation();
+  const noGroups = useFeatureOff('itemGroup');
   const links = useCatalogLinks(place.module);
   const search = usePageSearch();
   const permissions = useCatalogPermissions(config.key);
@@ -335,6 +336,7 @@ function CatalogList({
       setActive,
       askDelete,
       hideCode,
+      config.key,
     ],
   );
 
@@ -813,7 +815,11 @@ function CatalogList({
   const header = (
     <PageHeader
       title={t(`catalogs.${config.key}.title`)}
-      description={t(`catalogs.${config.key}.description`)}
+      description={t(
+        noGroups && config.key === 'item'
+          ? 'catalogs.item.descriptionPlain'
+          : `catalogs.${config.key}.description`,
+      )}
       icon={config.icon}
       tone={tone}
       primaryAction={
@@ -867,7 +873,9 @@ function CatalogList({
     hideByDefault: 'inactive',
     savedViews: true,
     // ERPNext's "in_standard_filter" fields, first in the Filter popover (they were boxes on the toolbar).
-    common: commonFieldsOf(config.key),
+    common: commonFieldsOf(config.key).filter(
+      (field) => !hiddenFields.field(field),
+    ),
     bulkActions:
       changeOwner && !config.noOwner
         ? [
@@ -991,7 +999,7 @@ export function CatalogListPage({
 }: {
   readonly place: CatalogPlace;
 }): ReactElement {
-  const config = CATALOG_CONFIGS[place.key]!;
+  const config = useCatalogConfig(place.key);
   const [view, setView] = useState(() => rememberedView(config));
   if (!config.tree) return <CatalogList place={place} config={config} />;
   const choose = (next: 'tree' | 'table'): void => {

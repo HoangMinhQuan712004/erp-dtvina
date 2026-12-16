@@ -203,6 +203,8 @@ export const AUDIT_ACTIONS = {
   audit: ['audit.retentionUpdate', 'audit.purge', 'audit.export'],
   // Phase 12 (.agents/rules/import-export.md): System settings › Nhập và xuất Excel.
   excel: ['excel.settingsUpdate'],
+  // System settings › Phân hệ và tính năng.
+  features: ['features.update'],
   // System settings › Mẫu in (.agents/rules/print.md).
   print: [
     'print.templateUpload',

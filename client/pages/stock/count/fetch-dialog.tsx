@@ -5,12 +5,17 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { DocDialog, DocField } from '#components/document-form';
 import { Switch } from '#components/ui/switch';
 
-import { CATALOG_ICONS, CATALOG_SUBSYSTEM, type CatalogKey } from '../../catalogs/config.js';
+import {
+  CATALOG_ICONS,
+  CATALOG_SUBSYSTEM,
+  type CatalogKey,
+} from '../../catalogs/config.js';
 import { LinkPicker } from '../../catalogs/link-picker.js';
 import { catalogModule } from '../../catalogs/modules.js';
 import { useCatalogNoun } from '../../catalogs/noun.js';
 import { COUNT_KEY, FETCH_LIMIT } from '../voucher-config.js';
 import type { FetchedRow } from './model.js';
+import { useFeatureOff } from '#lib/features';
 
 export interface FetchAnswer {
   readonly rows: readonly FetchedRow[];
@@ -82,6 +87,7 @@ export function FetchDialog({
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
+  const noGroups = useFeatureOff('itemGroup');
   const [warehouse, setWarehouse] = useState(initialWarehouse);
   const [itemGroup, setItemGroup] = useState('');
   const [item, setItem] = useState('');
@@ -147,7 +153,9 @@ export function FetchDialog({
         },
       }}
     >
-      <p className='text-13 text-muted-foreground'>{t('stockScreens.count.fetch.text')}</p>
+      <p className='text-13 text-muted-foreground'>
+        {t('stockScreens.count.fetch.text')}
+      </p>
       <div className='mt-3 grid gap-3'>
         <PickField
           id='fetch-warehouse'
@@ -158,15 +166,17 @@ export function FetchDialog({
           onChange={setWarehouse}
           empty={t('stockScreens.count.fetch.pickWarehouse')}
         />
-        <PickField
-          id='fetch-group'
-          label={t('stockScreens.count.fetch.group')}
-          target='itemGroup'
-          source='documents/item/options/itemGroup'
-          value={itemGroup}
-          onChange={setItemGroup}
-          empty={t('stockScreens.count.fetch.anyGroup')}
-        />
+        {noGroups ? null : (
+          <PickField
+            id='fetch-group'
+            label={t('stockScreens.count.fetch.group')}
+            target='itemGroup'
+            source='documents/item/options/itemGroup'
+            value={itemGroup}
+            onChange={setItemGroup}
+            empty={t('stockScreens.count.fetch.anyGroup')}
+          />
+        )}
         <PickField
           id='fetch-item'
           label={t('stockScreens.count.fetch.item')}

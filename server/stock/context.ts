@@ -144,6 +144,24 @@ export async function readStockContext(
   };
 }
 
+/**
+ * The default method is one choice kept in two columns: Thiết lập kho edits `stock_settings`, the ledger reads `companies` first
+ * (`get_valuation_method`). Whoever writes it writes both, or the screen would show a method nothing is valued by.
+ */
+export async function writeDefaultMethod(
+  tx: DatabaseConnection,
+  method: string | null,
+  now: Date = new Date(),
+): Promise<void> {
+  const knex = await tx.client<Knex>();
+  await knex('companies')
+    .where('id', 'main')
+    .update({ valuation_method: method ?? 'FIFO', updated_at: now });
+  await knex('stock_settings')
+    .where('id', 'main')
+    .update({ valuation_method: method, updated_at: now });
+}
+
 /** The method an item is valued by: its own, else the company's, else the one of Stock Settings (`get_valuation_method`, utils.py 524). */
 export function methodOfItem(
   item: { readonly id?: string; readonly valuationMethod: string | null },

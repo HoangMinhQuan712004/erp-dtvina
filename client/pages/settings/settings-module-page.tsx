@@ -69,6 +69,7 @@ function useSettingsModuleTabs(): SettingsModuleTabsState {
 /** Modules whose page head is a plain title (cai-dat-5-man-v2: Công ty, Tổ chức, Người dùng, Vai trò, Thông báo). */
 const PLAIN_HEAD: ReadonlySet<string> = new Set([
   'accountingCompany',
+  'settingsFeatures',
   'settingsOrganization',
   'settingsUsers',
   'settingsPermissions',

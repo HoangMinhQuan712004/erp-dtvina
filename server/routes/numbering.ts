@@ -19,6 +19,7 @@ import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 
 import { documentRegistryToken } from '../documents/registry.js';
+import { featuresServiceToken } from '../features/service.js';
 import {
   NumberingError,
   numberingServiceToken,
@@ -232,10 +233,12 @@ export const numberingRoutes: AppApiRouteContribution<Application> =
       apiValidator('query', z.object({ date: day }).strict()),
       async (context) => {
         const { date } = context.req.valid('query');
+        const off = await app.container.resolve(featuresServiceToken).closed();
         const keys = app.container
           .resolve(documentRegistryToken)
           .list()
-          .map((type) => type.key);
+          .map((type) => type.key)
+          .filter((key) => !off.types.has(key));
         // A few types at a time: each one reads its counters, and the page asks for all of them at once.
         const data = [];
         for (let from = 0; from < keys.length; from += 8)

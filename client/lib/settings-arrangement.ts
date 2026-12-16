@@ -166,9 +166,17 @@ export function arrangeSettingsCatalog(
     else if (declared)
       categories = [{ route: declared, modules: [company] }, ...categories];
   }
+  // Kế toán switched off takes the tabs of Thiết lập kế toán away; the company stays as its own entry.
+  const noAccounting = !ACCOUNTING_SETTINGS_TABS.some((name) =>
+    find(routes, name),
+  );
   return categories.map((category) => ({
     ...category,
     modules: category.modules
+      .filter(
+        (module) =>
+          !(noAccounting && module.route.name === 'accountingSettings'),
+      )
       .map((module) => arranged(module, mayOpen))
       .sort((a, b) => rank(a) - rank(b)),
   }));
@@ -234,6 +242,13 @@ export const SETTINGS_ROWS: readonly RowDefinition[] = [
     tone: 'blue',
     pages: ['accountingCompany', 'generalSystemSettings'],
     hidden: ['accountingCountries'],
+  },
+  {
+    // Right under Công ty (docs/design/tat-phan-he.md, Q17): the twelfth row.
+    key: 'settingsFeatures',
+    block: 'people',
+    tone: 'blue',
+    pages: ['settingsFeatures'],
   },
   {
     key: 'settingsOrganization',

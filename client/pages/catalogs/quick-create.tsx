@@ -26,12 +26,7 @@ import {
   settleSubmission,
 } from '#hooks/use-submissions';
 
-import {
-  CATALOG_CONFIGS,
-  CATALOG_ICONS,
-  CATALOG_SUBSYSTEM,
-  type CatalogKey,
-} from './config.js';
+import { CATALOG_ICONS, CATALOG_SUBSYSTEM, type CatalogKey } from './config.js';
 import { focusFirstInvalid, useFormProblems } from './errors.js';
 import { CatalogFields } from './fields.js';
 import {
@@ -43,6 +38,8 @@ import {
   type CatalogDraft,
 } from './form-model.js';
 import { catalogModule } from './modules.js';
+import { useCatalogConfig } from './visible-config.js';
+import { useVisibleDescription } from '#lib/visible-type';
 
 export interface QuickCreateDialogProps {
   readonly target: CatalogKey;
@@ -64,18 +61,19 @@ export interface QuickCreateDialogProps {
 export default function QuickCreateDialog({
   target,
   name,
-  description,
+  description: described,
   defaults,
   onClose,
   onCreated,
 }: QuickCreateDialogProps): ReactElement {
+  const description = useVisibleDescription(target, described);
   const { t } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
   const submission = useSubmission();
   const problemsText = useFormProblems(description);
   const rootRef = useRef<HTMLFieldSetElement>(null);
-  const config = CATALOG_CONFIGS[target]!;
+  const config = useCatalogConfig(target);
   const module = CATALOG_SUBSYSTEM[target];
   const tone = catalogModule(module).tone;
   const [initial] = useState(() =>

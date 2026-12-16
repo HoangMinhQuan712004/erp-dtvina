@@ -30,6 +30,8 @@ import {
 import { arrangeSettingsCatalog } from '#lib/settings-arrangement';
 
 import { canAccess } from './document-view-access.js';
+import { isSwitchableRoute } from './feature-routes.js';
+import { useFeatures } from '#lib/features';
 
 export interface RouteNavigationItem {
   /** Begin a separate sidebar group before this entry. */
@@ -307,12 +309,28 @@ export function useRouteNavigation(
       active = false;
     };
   }, [api, client, guards, revision]);
-  const loading = Boolean(
-    guards.length &&
-    (result?.client !== client ||
-      result.guards !== guards ||
-      result.revision !== revision),
-  );
+  // Application change (.agents/rules/features.md): until what is off is known the menu waits with the permissions;
+  // when it cannot be read, what a switch could remove is left out.
+  const features = useFeatures().status;
+  const loading =
+    features === 'pending' ||
+    Boolean(
+      guards.length &&
+      (result?.client !== client ||
+        result.guards !== guards ||
+        result.revision !== revision),
+    );
+  const unreadHidden = useMemo(() => {
+    const keys: string[] = [];
+    const walk = (nodes: readonly AppClientRegisteredRoute[]) => {
+      for (const route of nodes) {
+        if (isSwitchableRoute(route)) keys.push(routeKey(route));
+        walk(route.children ?? EMPTY_ARRAY);
+      }
+    };
+    if (features === 'failed') walk(routes);
+    return keys;
+  }, [features, routes]);
   // Application change (docs/design/accounting-fields/tt133.md 5, .agents/rules/accounting.md "Hai chế độ kế toán"): the statements of the
   // other accounting regime are kept from the viewer like a page the permissions refuse, so the menu shows one set only.
   // The statements also follow the basis of the current fiscal year (bctc-bo-sung.md 1): going concern, not a going concern, micro.
@@ -333,8 +351,10 @@ export function useRouteNavigation(
   const granted = (guards.length && result?.denied) || NONE_DENIED;
   const denied = useMemo(
     () =>
-      regimeHidden.size ? new Set([...granted, ...regimeHidden]) : granted,
-    [granted, regimeHidden],
+      regimeHidden.size || unreadHidden.length
+        ? new Set([...granted, ...regimeHidden, ...unreadHidden])
+        : granted,
+    [granted, regimeHidden, unreadHidden],
   );
   return {
     loading,

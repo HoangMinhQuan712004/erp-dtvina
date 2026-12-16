@@ -25,6 +25,7 @@ import type { CatalogModule } from '../../catalogs/modules.js';
 import { CARD } from '../../catalogs/module-home.js';
 import { COUNT_PATH, ENTRY_PATH } from '../voucher-config.js';
 import { figure, useStockBreadcrumb, useStockReport } from './model.js';
+import { useFeatureOff } from '#lib/features';
 
 /**
  * The Kho overview (docs/design/kho-ui.md, mục 6; mock tong-quan): the flow diagram of `MODULE_PROCESSES.stock`, "Cần chú ý" and "Mới
@@ -124,6 +125,8 @@ export function StockHome({
   readonly module: CatalogModule;
 }): ReactElement {
   const { t, i18n } = useTranslation();
+  // Kế toán off: no contra account, no account lines, no check against the ledger (tat-phan-he-kiem-ke 2.24, 2.25, 2.27).
+  const noAccounting = useFeatureOff('accounting');
   const language = i18n.language;
   useStockBreadcrumb(null);
   const read = useStockReport<Home>('home', {}, { keepPrevious: true });
@@ -179,7 +182,7 @@ export function StockHome({
         counts: a.drafts.counts,
       }),
     });
-  if (a?.glGap) {
+  if (a?.glGap && !noAccounting) {
     const accountNumbers = a.glGap.accounts
       .map((account) => account.number)
       .filter(Boolean)
@@ -396,7 +399,7 @@ export function StockHome({
             >
               <span className='min-w-0 truncate'>
                 {group.name}
-                {group.accounts.length > 0 ? (
+                {group.accounts.length > 0 && !noAccounting ? (
                   <span className='text-muted-foreground'>
                     {' '}
                     {t('stockReports.home.account', {

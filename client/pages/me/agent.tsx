@@ -8,6 +8,7 @@ import { Laptop } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
 
 import { IconTile } from '#components/icon-tile';
+import { useFeatureOff } from '#lib/features';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { SegmentedButtons } from '#components/segmented-buttons';
@@ -125,6 +126,7 @@ function AgentHint({
   const { t, i18n } = useTranslation();
   const api = useApiClient();
   const toaster = useToaster();
+  const noAccounting = useFeatureOff('accounting');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   if (!usage) return null;
@@ -137,9 +139,12 @@ function AgentHint({
         effect={
           // Suggestion renders `effect` inside a <p>, so the samples are spans, never <ul>/<li> (hydration error).
           <span className='block'>
-            {[1, 2, 3].map((index) => (
-              <span key={index} className='block'>
-                {t(`personal.me.agent.sample${index}`)}
+            {(noAccounting
+              ? ['sample1Plain', 'sample3']
+              : ['sample1', 'sample2', 'sample3']
+            ).map((key) => (
+              <span key={key} className='block'>
+                {t(`personal.me.agent.${key}`)}
               </span>
             ))}
           </span>

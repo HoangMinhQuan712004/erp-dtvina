@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import type { RecordSummaryItem } from '#components/record-page/context';
 import type { RecordPageBundle } from '#components/record-page/model';
 import { buildListPath, useListData } from '#hooks/use-list-data';
+import { useTypeClosed } from '#lib/features';
 
 import { useCatalogLinks } from './links.js';
 import type { CatalogPlace } from './modules.js';
@@ -23,6 +24,8 @@ export function useItemSummary(
   const filter = JSON.stringify([
     { field: 'items.item', op: 'in', value: [id] },
   ]);
+  // No price lists with both Mua and Bán off.
+  const noPriceLists = useTypeClosed('priceList');
   const counted = useListData<{
     data: { total?: number; totalCapped?: boolean };
   }>(
@@ -31,7 +34,7 @@ export function useItemSummary(
       limit: 1,
       count: 'true',
     }),
-    { active: id !== '', scopes: ['documents/priceList'] },
+    { active: id !== '' && !noPriceLists, scopes: ['documents/priceList'] },
   );
   const total = counted.data?.data.total;
   if (!id || total === undefined) return [];

@@ -5,6 +5,7 @@ import type { Application } from '@nocobase/app-server/application';
 import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { unlessOff } from '../features/jobs.js';
 import {
   ExchangeGainLossService,
   exchangeGainLossServiceToken,
@@ -136,14 +137,14 @@ export default class ForeignCurrencyProvider extends ServiceProvider<Application
       name: 'revalue',
       options: { cron: '20 * * * *', tz: NUMBERING_TIME_ZONE },
       payload: {},
-      execute: async () => {
+      execute: unlessOff(this.app.container, 'revaluation', async () => {
         await runAutoRevaluation({
           database: () => container.resolve(databaseManagerToken).connection(),
           documents: () => container.resolve(documentServiceToken),
           revaluation: () => container.resolve(revaluationServiceToken),
           callerFor: (userId) => this.callerFor(userId),
         });
-      },
+      }),
     });
     await this.revalueJob.setup();
   }

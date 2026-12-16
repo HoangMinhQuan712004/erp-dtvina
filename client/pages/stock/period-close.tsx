@@ -20,6 +20,7 @@ import {
 } from '#components/ui/table';
 import { useListData } from '#hooks/use-list-data';
 import { dayText } from '#lib/day-text';
+import { useFeatureOff } from '#lib/features';
 
 import {
   METHOD_KEY,
@@ -94,6 +95,7 @@ export function PeriodClosePage(): ReactElement {
     resource: { type: 'settings', id: 'stock.valuationPeriods' },
     action: 'update',
   }).can;
+  const noAccounting = useFeatureOff('accounting');
   const mayCarry = useCan({
     resource: { type: 'settings', id: 'stock.periodClosing' },
     action: 'read',
@@ -281,27 +283,33 @@ export function PeriodClosePage(): ReactElement {
         description={t('stockUi.period.description')}
       />
       <div className='flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4'>
-        <div className='flex flex-wrap gap-x-3 rounded-md border px-3 py-1.5 text-sm'>
-          <span className='text-muted-foreground'>
-            {t('stockUi.settings.inventoryMethod.label')}
-          </span>
-          <strong className='font-semibold'>
-            {t(
-              `stockUi.inventoryMethods.${periodic ? 'periodic' : 'perpetual'}.label`,
-            )}
-          </strong>
-        </div>
+        {noAccounting ? null : (
+          <div className='flex flex-wrap gap-x-3 rounded-md border px-3 py-1.5 text-sm'>
+            <span className='text-muted-foreground'>
+              {t('stockUi.settings.inventoryMethod.label')}
+            </span>
+            <strong className='font-semibold'>
+              {t(
+                `stockUi.inventoryMethods.${periodic ? 'periodic' : 'perpetual'}.label`,
+              )}
+            </strong>
+          </div>
+        )}
         <p className='text-sm text-muted-foreground'>
           {t(
             periodic
               ? 'stockUi.period.periodicNote'
-              : 'stockUi.period.perpetualNote',
+              : noAccounting
+                ? 'stockUi.period.perpetualNotePlain'
+                : 'stockUi.period.perpetualNote',
           )}
         </p>
       </div>
 
       {periodic ? (
-        mayCarry ? <PeriodClosingCard today={today()} /> : null
+        mayCarry ? (
+          <PeriodClosingCard today={today()} />
+        ) : null
       ) : (
         <section
           className='flex flex-col gap-4 rounded-xl border p-4 sm:p-5'
@@ -541,7 +549,11 @@ export function PeriodClosePage(): ReactElement {
             ))}
           </ul>
           <p className='text-xs text-muted-foreground'>
-            {t('stockUi.period.order')}
+            {t(
+              noAccounting
+                ? 'stockUi.period.orderPlain'
+                : 'stockUi.period.order',
+            )}
           </p>
         </section>
       ) : null}

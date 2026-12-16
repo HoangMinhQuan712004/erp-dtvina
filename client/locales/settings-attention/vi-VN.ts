@@ -55,6 +55,7 @@ const settingsAttention = {
     title: { taxId: 'Chưa có mã số thuế', address: 'Chưa có địa chỉ' },
     effect:
       'Thiếu thông tin này thì hoá đơn bán hàng không phát hành được và tờ khai thuế GTGT không lập được.',
+    effectPlain: 'Thiếu thông tin này thì đầu trang chứng từ in ra bị thiếu.',
     button: 'Điền thông tin',
   },
   fresh: {
@@ -62,6 +63,7 @@ const settingsAttention = {
     title: 'Điền tên thật, mã số thuế và địa chỉ của công ty',
     effect:
       'Ba thông tin này in trên mọi hoá đơn, phiếu thu chi và tờ khai thuế.',
+    effectPlain: 'Ba thông tin này in ở đầu mọi chứng từ.',
   },
   noUnit: {
     say_one: '{{count}} người chưa được xếp vào đơn vị nào',

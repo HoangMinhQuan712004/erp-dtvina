@@ -296,6 +296,8 @@ export function describeEvent(
         to: String(levels.to),
       });
     }
+    case 'features.update':
+      return compose(labels, 'featuresUpdate', {});
     case 'accounting.settingsUpdate':
     case 'accounting.companyUpdate':
       return object ? fieldsSentence(labels, event, object) : null;

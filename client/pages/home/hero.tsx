@@ -19,6 +19,7 @@ import { HeroArt, type ArtName } from './art.js';
 import { Tile } from './block.js';
 import { useHomeLinks } from './links.js';
 import { dayPart, givenName, type QuickItem } from './model.js';
+import { useFeatureOff } from '#lib/features';
 
 /** What a quick-create button is drawn with, by the type it creates; any other type has a plus. */
 const QUICK_ICONS: Readonly<Record<string, LucideIcon>> = {
@@ -106,9 +107,10 @@ export function Hero({
 function QuickCreate(): ReactElement | null {
   const { t } = useTranslation();
   const links = useHomeLinks();
+  const noAccounting = useFeatureOff('accounting');
   const read = useListData<{ data: readonly QuickItem[] }>(
     'accounting/homeQuickCreate',
-    { scopes: SCOPES, remember: true },
+    { scopes: SCOPES, remember: true, active: !noAccounting },
   );
   const items = useMemo(
     () =>
@@ -119,7 +121,8 @@ function QuickCreate(): ReactElement | null {
     [read.data, links],
   );
   // A block that failed or has nothing to offer leaves no hole: the rest of the strip is as it was.
-  if (read.error || (read.data && items.length === 0)) return null;
+  if (noAccounting || read.error || (read.data && items.length === 0))
+    return null;
   return (
     <div data-slot='home-quick' className='min-w-0 max-md:hidden'>
       <p className='mb-1.5 text-xs font-semibold text-muted-foreground'>
@@ -164,15 +167,16 @@ function QuickCreate(): ReactElement | null {
 export function QuickBar(): ReactElement | null {
   const { t } = useTranslation();
   const links = useHomeLinks();
+  const noAccounting = useFeatureOff('accounting');
   const read = useListData<{ data: readonly QuickItem[] }>(
     'accounting/homeQuickCreate',
-    { scopes: SCOPES, remember: true },
+    { scopes: SCOPES, remember: true, active: !noAccounting },
   );
   const items = (read.data?.data ?? []).flatMap((item) => {
     const path = links.creates.find((c) => c.type === item.type)?.path;
     return path ? [{ ...item, path }] : [];
   });
-  if (!items.length) return null;
+  if (noAccounting || !items.length) return null;
   return (
     <nav
       aria-label={t('homeDashboard.quick.title')}

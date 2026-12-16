@@ -371,9 +371,10 @@ export const printRoutes: AppApiRouteContribution<Application> =
           });
         const query = context.req.valid('query');
         return context.json({
-          data: await printTranslate(async () =>
-            print().tags(query.kind, query.key),
-          ),
+          data: await printTranslate(async () => {
+            await print().assertOn(query.kind, query.key);
+            return print().tags(query.kind, query.key);
+          }),
           meta: {
             conditions:
               query.kind === 'document'

@@ -1,5 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 
+import { useFeatureOff } from '#lib/features';
 import { useListData } from '#hooks/use-list-data';
 
 import type { CatalogConfig } from './config.js';
@@ -54,6 +55,8 @@ export function useInheritedHints(
 ): InheritedHints {
   const { t, i18n } = useTranslation();
   const inherits = config.inherits;
+  // Nhóm hàng switched off: an item still takes the group's value, but the group is not named (tat-phan-he-kiem-ke 4.7).
+  const unnamed = useFeatureOff('itemGroup') && config.key === 'item';
   const group = inherits?.group ? (values[inherits.group] ?? '') : '';
   const path = inherits
     ? `accounting/inherited?type=${config.key}${group ? `&group=${encodeURIComponent(group)}` : ''}`
@@ -80,12 +83,14 @@ export function useInheritedHints(
         ? `${formatAmount(hint.amount ?? '', i18n.language)} ${t('catalogs.common.currency')}`
         : (hint.text ?? '');
     texts[field] =
-      hint.from === 'company' || !hint.fromName
-        ? t('catalogForm.inherited.fromCompany', { value })
-        : t(`catalogForm.inherited.fromGroup.${config.key}`, {
-            name: hint.fromName,
-            value,
-          });
+      unnamed && hint.from === 'group'
+        ? t('features.inheritedDefault', { value })
+        : hint.from === 'company' || !hint.fromName
+          ? t('catalogForm.inherited.fromCompany', { value })
+          : t(`catalogForm.inherited.fromGroup.${config.key}`, {
+              name: hint.fromName,
+              value,
+            });
   }
   const hidden = [
     ...(answer.showAdvanceAccount ? [] : [ADVANCE]),

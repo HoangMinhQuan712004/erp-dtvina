@@ -6,6 +6,7 @@ import {
   type SystemPrecision,
 } from '../accounting/posting-math.js';
 import { dateText } from '../accounting/records.js';
+import { writeDefaultMethod } from '../stock/context.js';
 import { stockError } from '../stock/errors.js';
 import { SUPPORTED_METHODS, VALUATION_METHODS } from '../stock/methods.js';
 import { AccountingError, type AccountingErrorReason } from '../accounting/errors.js';
@@ -143,6 +144,11 @@ const DEFINITIONS: Readonly<Record<SettingGroup, GroupDefinition>> = {
       stockFrozenUptoDays: { kind: 'int', min: 0, max: 3650, nullable: true },
       stockAuthRole: { kind: 'text', nullable: true },
       roleAllowedToCreateEditBackDatedTransactions: { kind: 'text', nullable: true },
+      // K2s (k-thiet-lap.md): the source warehouse of a transfer may not be the target; the two accounts a stock count writes its
+      // difference to (decision of 2026-12-15: 1381 for a shortage, 3381 for a surplus; TT99 TK152 3.13 b), the default of a count.
+      validateMaterialTransferWarehouses: { kind: 'choice', boolean: true },
+      stockCountShortageAccount: { kind: 'link', table: 'accounts', where: { isGroup: false }, nullable: true },
+      stockCountSurplusAccount: { kind: 'link', table: 'accounts', where: { isGroup: false }, nullable: true },
     },
   },
 };
@@ -307,6 +313,24 @@ export async function updateSettingsGroup(
   );
   const names = Object.keys(changed);
   if (!names.length) return { before, after: before };
+  if (group === 'stock' && names.includes('valuationMethod')) {
+    // company.py `cant_change_valuation_method`: with stock rows written, only a change set for a day (method-change.ts) moves it.
+    const used = await tx.query
+      .selectFrom('stockLedgerEntries')
+      .select(['id'])
+      .limit(1)
+      .executeTakeFirst();
+    if (
+      used &&
+      (before.valuationMethod ?? 'FIFO') !== (after.valuationMethod ?? 'FIFO')
+    )
+      throw stockError(
+        'ACCOUNTING_STOCK_METHOD_LOCKED',
+        'The default method of valuation cannot change here: there are stock ledger rows.',
+        'valuationMethod',
+      );
+    await writeDefaultMethod(tx, after.valuationMethod as string | null);
+  }
   const values: Record<string, unknown> = {
     updatedById: context.userId,
     updatedAt: new Date(),

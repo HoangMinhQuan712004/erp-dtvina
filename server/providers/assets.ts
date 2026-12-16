@@ -6,6 +6,7 @@ import { databaseManagerToken } from '@nocobase/db';
 import type { ScheduleExecutor } from '@nocobase/jobs';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { unlessOff } from '../features/jobs.js';
 import {
   assetCategoryRules,
   assetShiftFactorRules,
@@ -300,7 +301,7 @@ export default class AssetsProvider extends ServiceProvider<Application> {
       name: 'book',
       options: { cron: '20 1 * * *', tz: NUMBERING_TIME_ZONE },
       payload: {},
-      execute: async () => {
+      execute: unlessOff(this.app.container, 'assets', async () => {
         await runDepreciationJob({
           database: () => container.resolve(databaseManagerToken).connection(),
           documents: () => container.resolve(documentServiceToken),
@@ -332,17 +333,17 @@ export default class AssetsProvider extends ServiceProvider<Application> {
               .warn({ error: String(error) }, message);
           },
         });
-      },
+      }),
     });
     await this.job.addJob({
       name: 'maintenance',
       options: { cron: '10 1 * * *', tz: NUMBERING_TIME_ZONE },
       payload: {},
-      execute: async () => {
+      execute: unlessOff(this.app.container, 'assets', async () => {
         await runMaintenanceStatusJob({
           database: () => container.resolve(databaseManagerToken).connection(),
         });
-      },
+      }),
     });
     await this.job.setup();
   }

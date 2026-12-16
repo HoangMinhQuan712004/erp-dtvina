@@ -1,4 +1,9 @@
-import { ApiClientError, useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
+import {
+  ApiClientError,
+  useApiClient,
+  useSubmission,
+  useToaster,
+} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { ClipboardCheck } from 'lucide-react';
 import {
@@ -50,6 +55,8 @@ import { StockLedgerTab } from '../ledger-tab.js';
 import { useCatalogRows } from '../catalog-rows.js';
 import { CountFields } from './fields.js';
 import { editedCells, openingUsedProblems } from './model.js';
+import { useFeatureOff } from '#lib/features';
+import { useVisibleDescription } from '#lib/visible-type';
 
 interface Edits {
   readonly stamp: string;
@@ -106,7 +113,12 @@ function InfoTab({
       draft: next,
     });
     if (Object.keys(page.errors).length) {
-      const found = problemsOf(description, next, (field) => field.name, HEAD_RULES);
+      const found = problemsOf(
+        description,
+        next,
+        (field) => field.name,
+        HEAD_RULES,
+      );
       const still = Object.fromEntries(
         Object.entries(page.errors).filter(([path]) => found[path]),
       );
@@ -127,7 +139,8 @@ function InfoTab({
     {
       key: 'date',
       label: t('stockScreens.count.fields.countedAt'),
-      value: `${dayText(textOf(record.postingDate))} ${textOf(record.postingTime).slice(0, 5)}`.trim(),
+      value:
+        `${dayText(textOf(record.postingDate))} ${textOf(record.postingTime).slice(0, 5)}`.trim(),
     },
     {
       key: 'warehouse',
@@ -175,7 +188,8 @@ function CountRecord({ id }: { readonly id: string }): ReactElement {
   const described = useListData<{ data: DocumentTypeDescription }>(
     `documents/${COUNT_KEY}`,
   );
-  const description = described.data?.data;
+  const description = useVisibleDescription(COUNT_KEY, described.data?.data);
+  const noAccounting = useFeatureOff('accounting');
   const listTo = `${COUNT_PATH}${withoutRecordTab(search)}`;
   const problems = useFormProblems(description);
   const submission = useSubmission();
@@ -192,7 +206,12 @@ function CountRecord({ id }: { readonly id: string }): ReactElement {
     const body = changesOf(description, edits.base, edits.draft);
     if (!body) return;
     const found = problems.local(
-      problemsOf(description, edits.draft, (field) => t(field.title), HEAD_RULES),
+      problemsOf(
+        description,
+        edits.draft,
+        (field) => t(field.title),
+        HEAD_RULES,
+      ),
     );
     if (Object.keys(found).length) throw invalidForm(found);
     const path = recordPath(COUNT_KEY, id);
@@ -257,7 +276,9 @@ function CountRecord({ id }: { readonly id: string }): ReactElement {
     id,
     textOf(bundle?.record.status),
     0,
-    Boolean(bundle) && (textOf(bundle?.record.status) !== 'draft' || textOf(bundle?.record.purpose) === 'openingStock'),
+    Boolean(bundle) &&
+      (textOf(bundle?.record.status) !== 'draft' ||
+        textOf(bundle?.record.purpose) === 'openingStock'),
   );
 
   // An opening stock on a pair that already moved says so at its line as soon as the draft is saved, not at "Xác nhận": the preview
@@ -280,13 +301,18 @@ function CountRecord({ id }: { readonly id: string }): ReactElement {
       payload: {
         error: {
           metadata: refusal.metadata,
-          fieldViolations: refusal.field ? [{ field: refusal.field, description: refusal.message ?? '' }] : [],
+          fieldViolations: refusal.field
+            ? [{ field: refusal.field, description: refusal.message ?? '' }]
+            : [],
         },
       },
     });
     const shown = openingUsedProblems(
       error,
-      problems.server(error, edits?.draft ?? draftOf(description, bundle.record)),
+      problems.server(
+        error,
+        edits?.draft ?? draftOf(description, bundle.record),
+      ),
       (values) => t('stockScreens.count.errors.openingUsed', values),
       dayText,
     );
@@ -309,7 +335,9 @@ function CountRecord({ id }: { readonly id: string }): ReactElement {
       }
       icon={ClipboardCheck}
       list={{ label: t('stockScreens.count.title'), to: listTo }}
-      recordHref={(other) => `${COUNT_PATH}/${encodeURIComponent(other)}${search}`}
+      recordHref={(other) =>
+        `${COUNT_PATH}/${encodeURIComponent(other)}${search}`
+      }
       title={({ record }) => textOf(record.number)}
       badges={(current) => (
         <>
@@ -345,7 +373,9 @@ function CountRecord({ id }: { readonly id: string }): ReactElement {
               ? draftOf(description, bundle.record).lines.items?.length
               : undefined),
           fields: [
-            ...(description ? formFields(description).map((field) => field.name) : []),
+            ...(description
+              ? formFields(description).map((field) => field.name)
+              : []),
             'lines',
           ],
           content: (page) => {
@@ -378,6 +408,7 @@ function CountRecord({ id }: { readonly id: string }): ReactElement {
         {
           value: 'ledger',
           label: t('accountingDocument.ledger.tab'),
+          hidden: noAccounting,
           content: (page) => (
             <LedgerTab
               type={COUNT_KEY}
@@ -405,8 +436,10 @@ function CountRecord({ id }: { readonly id: string }): ReactElement {
       }
       submitGate={gate}
       frame='document'
-      ledgerType={COUNT_KEY}
-      dirtyCount={description && edits ? editedCells(edits.base, edits.draft) : 0}
+      {...(noAccounting ? {} : { ledgerType: COUNT_KEY })}
+      dirtyCount={
+        description && edits ? editedCells(edits.base, edits.draft) : 0
+      }
       dirty={dirty}
       onSave={save}
       onDiscard={() => setEdits(undefined)}

@@ -35,6 +35,7 @@ import { COMPANY_GROUPS } from './fields.js';
 import { FormFrame } from './form-frame.js';
 import { companyLabel, keyExists } from './row-text.js';
 import { useAccountingForm } from './use-form.js';
+import { useCompanyItem, useFeatureOff } from '#lib/features';
 
 const FIELDS = COMPANY_GROUPS.flatMap((group) => group.rows);
 const NUMBERS = SETTING_GROUPS.find((group) => group.key === 'system')!;
@@ -138,8 +139,11 @@ function useDocumentLetterHead(id: string): string {
  */
 export default function AccountingCompanyPage(): ReactElement {
   const { t } = useTranslation();
+  const companyItem = useCompanyItem();
+  // Kế toán off (.agents/rules/features.md, "Phần client"): no books' currency.
+  const noAccounting = useFeatureOff('accounting');
   const readsNumbers = useCan({
-    resource: { type: 'settings', id: 'accounting.settings' },
+    resource: { type: 'settings', id: companyItem },
     action: 'read',
   }).can;
   const title = t('settingsHome.company');
@@ -253,7 +257,11 @@ export default function AccountingCompanyPage(): ReactElement {
                       : t(`settingsAttention.company.title.${missing[0]}`)}
                   </h2>
                   <p className='text-12 text-muted-foreground'>
-                    {t('settingsAttention.company.effect')}
+                    {t(
+                      noAccounting
+                        ? 'settingsAttention.company.effectPlain'
+                        : 'settingsAttention.company.effect',
+                    )}
                   </p>
                 </div>
                 <Button
@@ -308,9 +316,11 @@ export default function AccountingCompanyPage(): ReactElement {
                       <div className={SPAN_HALF}>{rowFor('taxId')}</div>
                       <div className={SPAN_HALF}>{rowFor('country')}</div>
                       <div className={SPAN_FULL}>{rowFor('address')}</div>
-                      <div className={SPAN_HALF}>
-                        {rowFor('defaultCurrency')}
-                      </div>
+                      {noAccounting ? null : (
+                        <div className={SPAN_HALF}>
+                          {rowFor('defaultCurrency')}
+                        </div>
+                      )}
                       {/* The logo has a row to itself under the currency, so no column stands empty beside it. */}
                       <div className={SPAN_FULL}>{rowFor('companyLogo')}</div>
                     </CompanySection>

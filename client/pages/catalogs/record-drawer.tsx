@@ -44,11 +44,7 @@ import { cn } from 'cn';
 import { useRoutePaths } from '../accounting/home/use-route-paths.js';
 
 import { subjectOf, useCatalogActions } from './actions.js';
-import {
-  CATALOG_CONFIGS,
-  canDisableCatalog,
-  type CatalogConfig,
-} from './config.js';
+import { canDisableCatalog, type CatalogConfig } from './config.js';
 import { focusFirstInvalid, invalidForm, useFormProblems } from './errors.js';
 import { CatalogFields } from './fields.js';
 import { readingOrder } from './field-layout.js';
@@ -66,6 +62,8 @@ import { useCatalogLinks } from './links.js';
 import { STATE_TONES, stateOf } from './list-model.js';
 import type { CatalogPlace } from './modules.js';
 import { CATALOG_PARTS, type CatalogHead } from './parts.js';
+import { useVisibleDescription } from '#lib/visible-type';
+import { useCatalogConfig } from './visible-config.js';
 
 /** A form being edited, and the version of the record it started from. */
 interface Edits {
@@ -315,7 +313,7 @@ function CatalogRecord({
   const described = useListData<{ data: DocumentTypeDescription }>(
     `documents/${type}`,
   );
-  const description = described.data?.data;
+  const description = useVisibleDescription(type, described.data?.data);
   const links = useCatalogLinks(place.module);
   const listPath = links.listPath(type) ?? `/${place.module}${place.path}`;
   const listTo = `${listPath}${withoutRecordTab(search)}`;
@@ -699,13 +697,7 @@ export function CatalogRecordPage({
   readonly place: CatalogPlace;
 }): ReactElement {
   const { id = '' } = useParams();
+  const config = useCatalogConfig(place.key);
   // Another record is another form: nothing typed follows along.
-  return (
-    <CatalogRecord
-      key={id}
-      place={place}
-      config={CATALOG_CONFIGS[place.key]!}
-      id={id}
-    />
-  );
+  return <CatalogRecord key={id} place={place} config={config} id={id} />;
 }

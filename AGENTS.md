@@ -168,6 +168,7 @@ Standard Repository writes require an operation key through the registered submi
 | [.agents/rules/database.md](.agents/rules/database.md)                   | The patched `@nocobase/db` (shared Collection resolutions), raw DDL, or upgrading `@nocobase/db`                       |
 | [.agents/rules/print.md](.agents/rules/print.md)                         | Printing on Word/Excel templates: template store, tags, PDF conversion, the Print button, permissions, admin module    |
 | [.agents/rules/accounting.md](.agents/rules/accounting.md)               | Accounting setup: accounts, cost centres, fiscal years, the company, Accounts Settings, the chart loader and its build |
+| [.agents/rules/features.md](.agents/rules/features.md)                   | Adding a type, `/accounting` path or job; switching subsystems or items off                                            |
 | [.agents/rules/stock.md](.agents/rules/stock.md)                         | The stock core: ledger, bins, valuation methods, repost job, stock closing, stock entries, the method gate              |
 | [.agents/rules/i18n-vi.md](.agents/rules/i18n-vi.md)                     | Vietnamese text: the words that may stay English, the Vietnamese name of each business term, the scans                 |
 | [.agents/rules/record-layout.md](.agents/rules/record-layout.md)         | Any screen or table of one record or its lines (read FIRST, wins over older rules): head, tabs, no folds, keep-list    |

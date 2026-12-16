@@ -235,7 +235,7 @@ const me = {
       '为该密钥添加 {{resource}} 上的 {{action}} 权限，不添加其他权限。',
     addPermission: '添加权限',
     added: '已为密钥添加权限',
-    emptyExample: '例如：只能查看发票、90 天后过期的“报表同步”密钥。',
+    emptyExample: '例如：只能查看报表、90 天后过期的“报表同步”密钥。',
   },
   profile: {
     title: '个人资料',
@@ -317,6 +317,7 @@ const me = {
     scopeRule: '只有您能看到，且只对您自己的对话生效。',
     newHeadline: '您还没有向助手提过问题。可以试试：',
     sample1: '有哪些付款单在等我审批？',
+    sample1Plain: '哪些单据等我审批？',
     sample2: '本月有哪些应收账款已逾期？',
     sample3: '汇总我分派给别人的任务。',
     gotIt: '知道了',

@@ -30,6 +30,7 @@ import {
 } from './data.js';
 import { Qty } from './qty.js';
 import { MethodChangeDialog } from './method-change-dialog.js';
+import { useFeatureOff } from '#lib/features';
 
 /**
  * The stock fields of an item, live in the drawer's side column (docs/design/kho-ui.md, mục 8; mock mat-hang.html ?s=k2): the "Kho" group
@@ -89,6 +90,8 @@ export function ItemStockFields({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
   const [changing, setChanging] = useState(false);
+  const noAccounting = useFeatureOff('accounting');
+  const noSales = useFeatureOff('sales');
   const saved = draftOf(panel);
   const draft = edit ?? saved;
   const set = <K extends keyof Draft>(key: K, value: Draft[K]): void =>
@@ -128,16 +131,20 @@ export function ItemStockFields({
     }
   };
 
+  // Book Rate is settled against the books, Retail against a selling price: neither is offered while its part is off (an
+  // item that already has it keeps it).
+  const listed = (method: (typeof METHOD_ORDER)[number]): boolean =>
+    SUPPORTED_METHODS.includes(method) &&
+    !(noAccounting && method === 'Book Rate') &&
+    !(noSales && method === 'Retail');
   const offered = METHOD_ORDER.filter(
     (method) =>
-      SUPPORTED_METHODS.includes(method) &&
+      listed(method) &&
       (method !== 'Specific Identification' || draft.hasBatchNo) &&
       panel.allowedMethods.includes(method),
   );
   const missing = METHOD_ORDER.filter(
-    (method) =>
-      SUPPORTED_METHODS.includes(method) &&
-      !panel.allowedMethods.includes(method),
+    (method) => listed(method) && !panel.allowedMethods.includes(method),
   );
   const methodName = (value: string): string =>
     t(`stockUi.methods.${METHOD_KEY[value] ?? value}.label`);
@@ -262,11 +269,19 @@ export function ItemStockFields({
           <>
             <div className='flex flex-col gap-1'>
               <div className='flex items-center justify-between gap-2'>
-                <label htmlFor='item-batch-switch' className='text-sm text-muted-foreground'>
+                <label
+                  htmlFor='item-batch-switch'
+                  className='text-sm text-muted-foreground'
+                >
                   {t('stockUi.item.hasBatchNo')}
                 </label>
                 <span className='flex items-center gap-2'>
-                  {locked ? <Lock className='size-3.5 text-muted-foreground' aria-hidden /> : null}
+                  {locked ? (
+                    <Lock
+                      className='size-3.5 text-muted-foreground'
+                      aria-hidden
+                    />
+                  ) : null}
                   <Switch
                     id='item-batch-switch'
                     checked={draft.hasBatchNo}

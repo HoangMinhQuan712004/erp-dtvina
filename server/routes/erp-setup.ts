@@ -21,7 +21,13 @@ import { z } from 'zod';
 import { accountingServiceToken } from '../accounting/service.js';
 import { SETUP_STEPS, SetupService } from '../accounting/setup.js';
 import { documentServiceToken } from '../documents/service.js';
-import { ACCOUNTING_SETTINGS } from '../providers/accounting.js';
+import { documentRegistryToken } from '../documents/registry.js';
+import { ensureFiscalYearFor } from '../accounting/fiscal-year.js';
+import { FRAMEWORK_CHART_KEY } from '../accounting/framework.js';
+import { postingServiceToken } from '../accounting/posting.js';
+import type { FeaturesConfig } from '../config/features.js';
+import { booksOff, companySettingsItem } from '../features/company-access.js';
+import { writeDefaultMethod } from '../stock/context.js';
 import {
   markReplayed,
   operationReceipt,
@@ -29,7 +35,6 @@ import {
 } from '../shared/operation-receipt.js';
 import { callerOf, translate } from './documents.js';
 
-const SETTINGS = { type: 'settings', id: ACCOUNTING_SETTINGS.id } as const;
 const BASE = '/erp/setup';
 const tags = ['Settings'];
 const errors = {
@@ -90,18 +95,57 @@ export const erpSetupRoutes: AppApiRouteContribution<Application> =
           app.container.resolve(databaseManagerToken).connection(),
         accounting: app.container.resolve(accountingServiceToken),
         documents: app.container.resolve(documentServiceToken),
+        unattended: async () => {
+          if (!(await booksOff(app))) return undefined;
+          const connection = () =>
+            app.container.resolve(databaseManagerToken).connection();
+          const regime =
+            app.config.get<FeaturesConfig>('features')?.accountingRegime;
+          return {
+            chart: FRAMEWORK_CHART_KEY[regime === 'TT99' ? 'tt99' : 'tt133'],
+            openYear: async (day) => {
+              const type = app.container
+                .resolve(documentRegistryToken)
+                .get('fiscalYear');
+              if (type) await ensureFiscalYearFor(connection(), type, day);
+            },
+            stockDefaults: async () => {
+              await connection()
+                .query.updateTable('companies')
+                .set({ enableItemWiseInventoryAccount: true })
+                .where('id', '=', 'main')
+                .execute();
+              // Only where nobody chose one on Thiết lập kho.
+              const chosen = await connection()
+                .query.selectFrom('stockSettings')
+                .select(['valuationMethod'])
+                .where('id', '=', 'main')
+                .executeTakeFirst<{ valuationMethod: string | null }>();
+              if (!chosen?.valuationMethod)
+                await writeDefaultMethod(connection(), 'Moving Average');
+              app.container.resolve(postingServiceToken).forget();
+            },
+          };
+        },
       });
+
     const allowed = (action: 'read' | 'update') =>
       createMiddleware(async (context, next) => {
         const person = (
           context.var as unknown as { authz: AuthorizationContext }
         ).authz;
-        if (!(await person.can({ resource: SETTINGS, action })))
+        const item = await companySettingsItem(app);
+        if (
+          !(await person.can({
+            resource: { type: 'settings', id: item },
+            action,
+          }))
+        )
           throw new ApiError({
             status: 'PERMISSION_DENIED',
             reason: 'ACCOUNTING_SETTINGS_FORBIDDEN',
             domain: 'accounting',
-            message: `Needs ${ACCOUNTING_SETTINGS.id} ${action}.`,
+            message: `Needs ${item} ${action}.`,
           });
         await next();
       });
@@ -116,7 +160,7 @@ export const erpSetupRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Where the first setup stands',
         description:
-          'Whether a chart of accounts and a fiscal year exist (`declared`), what the declaration form starts with, and, once declared, whether the setup is open, put off or finished (`guide.state`) and how far each step is (`guide.steps`, null once finished; `count` stops at 1000). A setup whose steps are all done or skipped is finished from this read on. Needs `accounting.settings` read.',
+          'Whether a chart of accounts and a fiscal year exist (`declared`), what the declaration form starts with, and, once declared, whether the setup is open, put off or finished (`guide.state`) and how far each step is (`guide.steps`, null once finished; `count` stops at 1000). A setup whose steps are all done or skipped is finished from this read on. Needs `accounting.settings` read. With Kế toán off the permission is `erp.systemSettings`, `guide` is always null, and declaring takes only the name and tax code: the chart of the configured regime, the fiscal year of this calendar year and the stock accounting are set by the server.',
         operationId: 'getErpSetup',
         responses: { '200': dataResponse(Status), ...errors },
       }),

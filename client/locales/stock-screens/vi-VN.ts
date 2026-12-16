@@ -1,6 +1,7 @@
 /** Titles and words of the stock entry and stock count screens (K2u-a). */
 export const stockScreens = {
   currency: 'đ',
+  documentDate: 'Ngày phiếu',
   ledger: {
     refusedTitle: 'Chưa ghi sổ được phiếu này',
     tab: 'Sổ kho',
@@ -30,7 +31,10 @@ export const stockScreens = {
     createFailed: 'Chưa lập được phiếu kho.',
     receiveFailed: 'Không tải được phiếu chuyển đi để nhận hàng.',
     created: 'Đã lập phiếu {{number}}.',
-    cancelled: 'Phiếu đã huỷ. Sổ kho và bút toán đã được ghi đảo ngày {{date}}, nên tồn của {{warehouses}} không còn tính các dòng này. Dùng Sửa đổi để lập bản mới.',
+    cancelled:
+      'Phiếu đã huỷ. Sổ kho và bút toán đã được ghi đảo ngày {{date}}, nên tồn của {{warehouses}} không còn tính các dòng này. Dùng Sửa đổi để lập bản mới.',
+    cancelledPlain:
+      'Phiếu đã huỷ. Sổ kho đã được ghi đảo ngày {{date}}, nên tồn của {{warehouses}} không còn tính các dòng này. Dùng Sửa đổi để lập bản mới.',
     openingBadge: 'Phiếu đầu kỳ',
     list: {
       number: 'Số phiếu',
@@ -52,7 +56,8 @@ export const stockScreens = {
     },
     empty: {
       title: 'Chưa có phiếu kho nào',
-      description: 'Phiếu kho ghi hàng vào, hàng ra và hàng chuyển giữa các kho. Bắt đầu bằng tồn đầu kỳ hoặc một phiếu nhập kho.',
+      description:
+        'Phiếu kho ghi hàng vào, hàng ra và hàng chuyển giữa các kho. Bắt đầu bằng tồn đầu kỳ hoặc một phiếu nhập kho.',
       opening: 'Nhập tồn đầu kỳ',
       receipt: 'Lập phiếu nhập kho',
     },
@@ -105,7 +110,8 @@ export const stockScreens = {
       goods: 'Tiền hàng',
       costs: 'Chi phí thêm',
       estimate: 'Ước tính lúc {{time}}',
-      byBatch: '{{count}} dòng lấy đúng giá của lô đã chọn, không phải giá tạm.',
+      byBatch:
+        '{{count}} dòng lấy đúng giá của lô đã chọn, không phải giá tạm.',
       received: 'Đã nhận',
       onTheRoad: 'Đang đi đường',
     },
@@ -150,7 +156,8 @@ export const stockScreens = {
     },
     empty: {
       title: 'Chưa có phiếu kiểm kê nào',
-      description: 'Kiểm kê so số đếm thực tế với số trên sổ; chỗ lệch được ghi thừa hoặc thiếu khi xác nhận.',
+      description:
+        'Kiểm kê so số đếm thực tế với số trên sổ; chỗ lệch được ghi thừa hoặc thiếu khi xác nhận.',
     },
     fields: {
       countedAt: 'Thời điểm kiểm kê',
@@ -178,7 +185,8 @@ export const stockScreens = {
       diffValue: 'Chênh lệch giá trị',
       keep: 'Giữ số sổ',
       match: 'Khớp',
-      emptyOpening: 'Chưa có dòng nào. Bấm Thêm dòng, hoặc dán các dòng từ Excel.',
+      emptyOpening:
+        'Chưa có dòng nào. Bấm Thêm dòng, hoặc dán các dòng từ Excel.',
       openWarehouse: 'Kho',
       openQty: 'Số lượng',
       openRate: 'Đơn giá',
@@ -189,11 +197,13 @@ export const stockScreens = {
       newRateHint: 'Để trống thì giữ đơn giá trên sổ.',
     },
     errors: {
-      openingUsed: 'Không nhập tồn đầu kỳ được: đã có giao dịch ở {{warehouse}} từ {{since}}. Tồn đầu kỳ chỉ nhận cặp mặt hàng và kho chưa có giao dịch; dòng này dùng phiếu kiểm kê.',
+      openingUsed:
+        'Không nhập tồn đầu kỳ được: đã có giao dịch ở {{warehouse}} từ {{since}}. Tồn đầu kỳ chỉ nhận cặp mặt hàng và kho chưa có giao dịch; dòng này dùng phiếu kiểm kê.',
       row: 'Dòng {{row}} {{item}}: {{message}}',
     },
     view: {
-      dropped: '{{count}} dòng khớp hoặc chưa đếm đã bỏ khỏi bản xem; phiếu chỉ ghi các dòng lệch.',
+      dropped:
+        '{{count}} dòng khớp hoặc chưa đếm đã bỏ khỏi bản xem; phiếu chỉ ghi các dòng lệch.',
     },
     drafts: {
       title: '{{warehouse}} đang có {{count}} phiếu nháp khác',
@@ -216,7 +226,8 @@ export const stockScreens = {
       needWarehouse: 'Chọn kho để xem có bao nhiêu mặt hàng.',
       loading: 'Đang đếm số mặt hàng…',
       preview: '{{count}} mặt hàng, {{kept}} dòng đã đếm được giữ lại.',
-      truncated: 'Chỉ lấy tối đa {{count}} mặt hàng một lần; hãy lọc theo nhóm.',
+      truncated:
+        'Chỉ lấy tối đa {{count}} mặt hàng một lần; hãy lọc theo nhóm.',
       submit: 'Lấy {{count}} mặt hàng',
       submitBlank: 'Lấy hàng',
     },
@@ -246,11 +257,13 @@ export const stockScreens = {
       surplus: 'Tài khoản hàng thừa',
       openingAccount: 'Tài khoản tạm đối ứng tồn đầu kỳ',
       hint: 'Để trống thì dùng tài khoản mặc định; chưa rõ nguyên nhân thì xử lý sau bằng chứng từ kế toán.',
-      periodic: 'Số đếm dùng cho kết chuyển cuối kỳ, không ghi bút toán thừa thiếu.',
+      periodic:
+        'Số đếm dùng cho kết chuyển cuối kỳ, không ghi bút toán thừa thiếu.',
     },
     opening: {
       pasteHint: 'Dán nhiều dòng từ Excel vào bảng bằng Ctrl V',
-      pasted: 'Đã thêm {{count}} dòng từ bảng tính. {{missed}} dòng không tìm thấy mặt hàng hoặc kho.',
+      pasted:
+        'Đã thêm {{count}} dòng từ bảng tính. {{missed}} dòng không tìm thấy mặt hàng hoặc kho.',
       pasteFailed: 'Không dán được các dòng từ bảng tính.',
       value: 'Giá trị tồn đầu kỳ',
     },

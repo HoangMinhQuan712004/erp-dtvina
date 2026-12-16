@@ -1,5 +1,6 @@
 import type { LocalizedText } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { useFeatureOff } from '#lib/features';
 import { useMemo } from 'react';
 
 import type { AdminItem } from '../data.js';
@@ -14,6 +15,7 @@ import {
 /** The translated texts the model is built with; a new object only when the language changes. */
 export function useTexts(): Texts {
   const { t } = useTranslation();
+  const noAccounting = useFeatureOff('accounting');
   return useMemo(
     (): Texts => ({
       type: (title) => t(title, { defaultValue: title }),
@@ -26,19 +28,25 @@ export function useTexts(): Texts {
           { defaultValue: name },
         );
       },
-      subsystem: (key) => t(`docs.subsystems.${key}`, { defaultValue: key }),
+      // Kế toán off: what is left in its group is the catalogs every part borrows (countries, letter heads).
+      subsystem: (key) =>
+        noAccounting && key === 'accounting'
+          ? t('features.sharedCatalogs')
+          : t(`docs.subsystems.${key}`, { defaultValue: key }),
       admin: t('permissionMatrix.adminSection'),
       adminText: (value: LocalizedText | undefined) =>
         value === undefined
           ? ''
-          : typeof value === 'string'
-            ? t(value, { defaultValue: value })
-            : t(value.key, {
-                ns: value.ns,
-                defaultValue: value.defaultValue ?? value.key,
-              }),
+          : noAccounting && JSON.stringify(value).includes('stockStandardCosts')
+            ? t('features.standardCosts')
+            : typeof value === 'string'
+              ? t(value, { defaultValue: value })
+              : t(value.key, {
+                  ns: value.ns,
+                  defaultValue: value.defaultValue ?? value.key,
+                }),
     }),
-    [t],
+    [t, noAccounting],
   );
 }
 

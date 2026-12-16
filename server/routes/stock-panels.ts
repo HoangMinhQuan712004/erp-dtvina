@@ -1,3 +1,5 @@
+import { withoutAccounts } from '../features/stock-views.js';
+import { featuresServiceToken } from '../features/service.js';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import {
   authorizationToken,
@@ -93,7 +95,13 @@ export const stockPanelRoutes: AppApiRouteContribution<Application> = defineApiR
       const { id } = context.req.valid('param');
       const panel = await itemPanel(database(), id);
       if (!panel) throw notFound('item');
-      return context.json({ data: panel });
+      const off = (await app.container.resolve(featuresServiceToken).closed());
+      return context.json({
+        data: {
+          ...(off.has('accounting') ? withoutAccounts(panel) : panel),
+          ...(off.has('itemGroup') ? { groupName: null } : {}),
+        },
+      });
     },
   );
 
@@ -132,7 +140,10 @@ export const stockPanelRoutes: AppApiRouteContribution<Application> = defineApiR
       const { id } = context.req.valid('param');
       const panel = await warehousePanel(database(), id);
       if (!panel) throw notFound('warehouse');
-      return context.json({ data: panel });
+      const off = (await app.container.resolve(featuresServiceToken).closed());
+      return context.json({
+        data: off.has('accounting') ? withoutAccounts(panel) : panel,
+      });
     },
   );
 

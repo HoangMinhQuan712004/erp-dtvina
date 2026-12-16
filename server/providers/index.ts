@@ -2,6 +2,7 @@ import AccountingProvider from './accounting.js';
 import ApprovalProvider from './approval.js';
 import AssignmentProvider from './assignment.js';
 import AuditProvider from './audit.js';
+import FeaturesProvider from './features.js';
 import CatalogsProvider from './catalogs.js';
 import DocumentsProvider from './documents.js';
 import ExcelProvider from './excel.js';
@@ -42,6 +43,7 @@ import type { ApplicationServiceProviderConstructor } from '@nocobase/app-server
 const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   SubmissionProvider,
   AuditProvider,
+  FeaturesProvider,
   TableSettingsProvider,
   OrganizationProvider,
   DocumentsProvider,

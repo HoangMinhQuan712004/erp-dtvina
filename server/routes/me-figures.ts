@@ -21,6 +21,8 @@ import { z } from 'zod';
 
 import { auditServiceToken } from '../audit/service.js';
 import { documentRegistryToken } from '../documents/registry.js';
+import { isResourceClosed } from '../features/authz.js';
+import { featuresServiceToken } from '../features/service.js';
 import { AgentFigures, EFFORT_LEVELS } from '../me/agent-figures.js';
 import {
   DeviceFigures,
@@ -38,6 +40,7 @@ import {
   type PersonalKindView,
 } from '../notification-settings/service.js';
 import { USERS_PATH } from '../me/notices.js';
+import { companyToday } from '../accounting/company-today.js';
 import { organizationServiceToken } from '../organization/service.js';
 import { permissionAdminServiceToken } from '../permissions/service.js';
 import { meNotifierToken } from '../providers/me-notices.js';
@@ -398,9 +401,10 @@ export const meFiguresRoutes: AppApiRouteContribution<Application> =
             custom: { name: string; title: string }[];
           }[]
         >();
+        const off = await app.container.resolve(featuresServiceToken).closed();
         for (const entry of effective.documents) {
           const type = registry.get(entry.type);
-          if (!type) continue;
+          if (!type || off.types.has(entry.type)) continue;
           const list = bySubsystem.get(type.subsystem) ?? [];
           list.push({
             type: entry.type,
@@ -415,10 +419,16 @@ export const meFiguresRoutes: AppApiRouteContribution<Application> =
           bySubsystem.set(type.subsystem, list);
         }
         const keys = app.container.resolve(scopedApiKeysToken);
-        const [rules, grantable] = await Promise.all([
+        const [rules, held] = await Promise.all([
           keys.rules(),
           keys.grantable(me.userId),
         ]);
+        const grantable = {
+          ...held,
+          grants: held.grants.filter(
+            (grant) => !isResourceClosed(off, grant.resource),
+          ),
+        };
         return context.json({
           data: {
             unrestricted: effective.unrestricted,
@@ -687,7 +697,7 @@ export const meFiguresRoutes: AppApiRouteContribution<Application> =
         const admins = await app.container
           .resolve(userAdminServiceToken)
           .administratorRecipients();
-        const day = new Date().toISOString().slice(0, 10);
+        const day = companyToday();
         const result = await app.container.resolve(meNotifierToken).deliver(
           admins
             .filter((admin) => admin.id !== me.userId)

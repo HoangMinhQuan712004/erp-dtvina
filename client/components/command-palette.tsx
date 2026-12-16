@@ -1,7 +1,6 @@
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog';
 import { useApiClient } from '@nocobase/app-client';
 import type {
-  AppClientRegisteredRoute,
   AppClientRouteIcon,
 } from '@nocobase/app-client/plugins';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
@@ -75,6 +74,7 @@ import { SHELL_PAGE_TONES } from '#lib/module-tone';
 import { originState } from '#lib/return-origin';
 import { openState } from '#lib/subsystem';
 import { matchesSearch } from '#lib/search-text';
+import { useFeatures } from '#lib/features';
 
 import { useRouteAccess, useRouteTree } from '../routing/route-context.js';
 import { matchRouteTree, routeKey } from '../routing/route-navigation.js';
@@ -90,6 +90,18 @@ import {
   type SearchItem,
   type SearchResult,
 } from './command-palette-model.js';
+
+/** Every path of a route tree. */
+function routePaths(
+  routes: ReturnType<typeof useRouteTree>,
+  into = new Set<string>(),
+): Set<string> {
+  for (const route of routes) {
+    if (route.path) into.add(route.path);
+    routePaths(route.children ?? [], into);
+  }
+  return into;
+}
 
 /**
  * The command palette of global search (docs/design/sidebar.md, "Tìm kiếm chung"; build-plan.md, 6l). Ctrl+K (Cmd+K on
@@ -558,13 +570,20 @@ const PaletteResults = memo(function PaletteResults({
   // language at hand once, when a search first needs it (not again on every key), and searched in the browser like the
   // pages.
   const searching = q.length >= 2;
+  // Application change (.agents/rules/features.md, "Phần client"): a tab of a part switched off is gone from the route
+  // tree although a sibling page keeps its folder open.
+  const { disabled } = useFeatures().answer;
+  const tree = useRouteTree();
   const settingsEntries = useMemo(() => {
     if (!searching) return [];
-    return openableSettings(
+    const found = openableSettings(
       t,
       pages.map((page) => page.path),
     );
-  }, [searching, pages, t]);
+    if (!disabled.length) return found;
+    const open = routePaths(tree);
+    return found.filter((item) => open.has(item.path));
+  }, [searching, pages, t, disabled, tree]);
   const settingsHits = useMemo(() => {
     if (!settingsEntries.length) return [];
     const found = new Set(

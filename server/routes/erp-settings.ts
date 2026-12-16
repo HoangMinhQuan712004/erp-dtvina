@@ -22,6 +22,8 @@ import {
 } from '../accounting/service.js';
 import { ROUNDING_METHODS } from '../accounting/settings.js';
 import { ACCOUNTING_SETTINGS } from '../providers/accounting.js';
+import { SYSTEM_SETTINGS } from '../providers/features.js';
+import { featuresServiceToken } from '../features/service.js';
 import {
   isSettingGroup,
   NUMBER_FORMATS,
@@ -30,6 +32,11 @@ import {
 import { translate } from './documents.js';
 
 const SETTINGS = { type: 'settings', id: ACCOUNTING_SETTINGS.id } as const;
+/** The group's own item; who holds `accounting.settings` keeps what they could do. */
+const OWN_ITEM: Partial<Record<SettingGroup, string>> = {
+  system: SYSTEM_SETTINGS.id,
+  stock: 'stock.settings',
+};
 const tags = ['Settings'];
 const errors = {
   '400': apiErrorResponse(400),
@@ -122,6 +129,31 @@ export const erpSettingsRoutes: AppApiRouteContribution<Application> =
     };
 
     router.use('/settings/:group', auth.required(), authz.middleware());
+    // The settings of a subsystem that is switched off are not there.
+    router.use('/settings/:group', async (context, next) => {
+      const off = await app.container.resolve(featuresServiceToken).closed();
+      if (off.settingsGroups.has(context.req.param('group') ?? ''))
+        throw new ApiError({
+          status: 'NOT_FOUND',
+          reason: 'FEATURE_OFF',
+          domain: 'features',
+          message: 'There is nothing here: this part is switched off.',
+        });
+      await next();
+    });
+
+    /** The fields a part switched off hides from this group: not shown, not saved, their stored values still used. */
+    const hiddenIn = async (group: string): Promise<readonly string[]> =>
+      (await app.container.resolve(featuresServiceToken).closed())
+        .hiddenSettings[group] ?? [];
+    const shown = async (group: string, values: unknown) => {
+      const hidden = await hiddenIn(group);
+      return Object.fromEntries(
+        Object.entries(values as object).filter(
+          ([name]) => !hidden.includes(name),
+        ),
+      );
+    };
 
     router.get(
       '/settings/:group',
@@ -136,26 +168,32 @@ export const erpSettingsRoutes: AppApiRouteContribution<Application> =
           ...errors,
         },
       }),
-      async (context) =>
-        context.json({
-          data: await accounting().erpSettings(groupOf(context)),
-        }),
+      async (context) => {
+        const group = groupOf(context);
+        return context.json({
+          data: await shown(group, await accounting().erpSettings(group)),
+        });
+      },
     );
 
     router.put(
       '/settings/:group',
       createMiddleware(async (context, next) => {
-        if (
-          !(await authzOf(context).can({
-            resource: SETTINGS,
-            action: 'update',
-          }))
-        )
+        const own = OWN_ITEM[groupOf(context)];
+        const authzContext = authzOf(context);
+        const may =
+          (await authzContext.can({ resource: SETTINGS, action: 'update' })) ||
+          (own !== undefined &&
+            (await authzContext.can({
+              resource: { type: 'settings', id: own },
+              action: 'update',
+            })));
+        if (!may)
           throw new ApiError({
             status: 'PERMISSION_DENIED',
             reason: 'ACCOUNTING_SETTINGS_FORBIDDEN',
             domain: 'accounting',
-            message: `Needs ${ACCOUNTING_SETTINGS.id} update.`,
+            message: `Needs ${own ? `${own} or ` : ''}${ACCOUNTING_SETTINGS.id} update.`,
           });
         await next();
       }),
@@ -163,7 +201,7 @@ export const erpSettingsRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Save System, Selling, Buying or Stock Settings',
         description:
-          'The fields sent change, the rest stay. A choice must be one of its options and a link must name a record that is on (400 `ACCOUNTING_ERP_SETTINGS_*`). Written to the audit trail. Needs `accounting.settings` update.',
+          'The fields sent change, the rest stay. A choice must be one of its options and a link must name a record that is on (400 `ACCOUNTING_ERP_SETTINGS_*`). Written to the audit trail. Needs `accounting.settings` update; `system` also takes `erp.systemSettings` update, `stock` also `stock.settings` update.',
         operationId: 'updateErpSettings',
         responses: {
           '200': dataResponse(z.record(z.string(), z.unknown())),
@@ -189,6 +227,17 @@ export const erpSettingsRoutes: AppApiRouteContribution<Application> =
             domain: 'settings',
             message: 'Settings are changed by people.',
           });
+        const hidden = await hiddenIn(group);
+        const named = Object.keys(parsed.data as object).find((name) =>
+          hidden.includes(name),
+        );
+        if (named)
+          throw new ApiError({
+            status: 'INVALID_ARGUMENT',
+            reason: 'FIELD_NOT_ALLOWED',
+            domain: 'settings',
+            message: `Unknown field ${named}.`,
+          });
         const saved = await translate(() =>
           accounting().updateErpSettings(
             group,
@@ -196,7 +245,7 @@ export const erpSettingsRoutes: AppApiRouteContribution<Application> =
             parsed.data as Record<string, unknown>,
           ),
         );
-        return context.json({ data: saved });
+        return context.json({ data: await shown(group, saved) });
       },
     );
 

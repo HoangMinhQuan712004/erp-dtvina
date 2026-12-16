@@ -1,7 +1,15 @@
+import { useFeatureOff } from '#lib/features';
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CircleAlert, ClipboardList, Search } from 'lucide-react';
-import { useEffect, useMemo, useState, type ClipboardEvent, type ReactElement, type ReactNode } from 'react';
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type ClipboardEvent,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 
@@ -27,10 +35,20 @@ import type {
   DescribedField,
   DocumentTypeDescription,
 } from '#components/document-list';
-import { FigureRow, PropertyGroup, ReadRow } from '#components/record-frame/groups';
+import {
+  FigureRow,
+  PropertyGroup,
+  ReadRow,
+} from '#components/record-frame/groups';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
 import { useListData } from '#hooks/use-list-data';
 import { useLatest } from '#hooks/use-latest';
 import { dayText } from '#lib/day-text';
@@ -38,7 +56,11 @@ import { dayText } from '#lib/day-text';
 import { BAND_FRAME, BAND_ROW } from '../../accounting/band-grid.js';
 import { NumberCell } from '../../accounting/invoices/number-cell.js';
 import { DocControl } from '../../accounting/payments/doc-control.js';
-import { formatAmount, type CatalogDraft, type LineDraft } from '../../catalogs/form-model.js';
+import {
+  formatAmount,
+  type CatalogDraft,
+  type LineDraft,
+} from '../../catalogs/form-model.js';
 import { fieldId } from '../../catalogs/noun.js';
 import { BatchCell } from '../batch-cell.js';
 import { useBatchTracked } from '../use-batch-tracked.js';
@@ -90,15 +112,19 @@ interface Company {
   readonly inventoryAccountingMethod?: string;
 }
 
-const money = (value: number, language: string): string => formatAmount(String(value), language);
+const money = (value: number, language: string): string =>
+  formatAmount(String(value), language);
 const signed = (value: number, language: string): string =>
   value > 0 ? `+${money(value, language)}` : money(value, language);
 /** Amounts of money are whole dong; the quantities and the rates keep their decimals. */
-const cash = (value: number, language: string): string => money(Math.round(value), language);
-const signedCash = (value: number, language: string): string => signed(Math.round(value), language);
+const cash = (value: number, language: string): string =>
+  money(Math.round(value), language);
+const signedCash = (value: number, language: string): string =>
+  signed(Math.round(value), language);
 
 /** "15/12/2026 17:00" from the posting date and time of the form. */
-const timeOf = (draft: CatalogDraft): string => (draft.values.postingTime ?? '').slice(0, 5);
+const timeOf = (draft: CatalogDraft): string =>
+  (draft.values.postingTime ?? '').slice(0, 5);
 
 /**
  * The stock count (Kiểm kê) and the opening stock as one frame (docs/design/kho-ui.md, mục 2): the count typed straight in the table,
@@ -120,6 +146,8 @@ export function CountFields({
   openFetch,
 }: CountFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
+  // Kế toán off: no accounts, no entries (tat-phan-he-kiem-ke 2.5).
+  const noAccounting = useFeatureOff('accounting');
   const api = useApiClient();
   const language = i18n.language;
   const values = draft.values;
@@ -127,12 +155,17 @@ export function CountFields({
   const live = Boolean(onChange) && status === 'draft';
   const opening = values.purpose === 'openingStock';
   const warehouses = useCatalogRows('warehouse');
-  const batchItems = useBatchTracked(rows.map((row) => row.values.itemCode ?? ''));
-  const showBatch = batchItems.size > 0 || rows.some((row) => Boolean(row.values.batchNo));
+  const batchItems = useBatchTracked(
+    rows.map((row) => row.values.itemCode ?? ''),
+  );
+  const showBatch =
+    batchItems.size > 0 || rows.some((row) => Boolean(row.values.batchNo));
   const uoms = useCatalogRows('uom');
   const openRow = useOpenRowControl();
   const draftNow = useLatest(draft);
-  const company = useListData<{ data: Company }>('accounting/company', { remember: true });
+  const company = useListData<{ data: Company }>('accounting/company', {
+    remember: true,
+  });
   const periodic = company.data?.data.inventoryAccountingMethod === 'periodic';
   const [filter, setFilter] = useState<CountFilter>('all');
   const [query, setQuery] = useState('');
@@ -158,7 +191,8 @@ export function CountFields({
   const set = (name: string, value: string): void => {
     const now = draftNow();
     // An opening stock: the warehouse of the head fills the lines that have none ("Chọn để điền mọi dòng").
-    const fill = name === 'setWarehouse' && now.values.purpose === 'openingStock' && value;
+    const fill =
+      name === 'setWarehouse' && now.values.purpose === 'openingStock' && value;
     commit({
       ...now,
       values: { ...now.values, [name]: value },
@@ -166,7 +200,9 @@ export function CountFields({
         ? {
             ...now.lines,
             items: (now.lines.items ?? []).map((row) =>
-              row.values.warehouse ? row : { ...row, values: { ...row.values, warehouse: value } },
+              row.values.warehouse
+                ? row
+                : { ...row, values: { ...row.values, warehouse: value } },
             ),
           }
         : now.lines,
@@ -180,14 +216,24 @@ export function CountFields({
   /** Ctrl V of rows copied from a sheet onto an opening stock: the rows are placed by the server and added (one request). */
   const onPaste = (event: ClipboardEvent<HTMLDivElement>): void => {
     if (!live || !opening) return;
-    const pasted = parsePasted(event.clipboardData.getData('text/plain'), values.setWarehouse ?? '');
+    const pasted = parsePasted(
+      event.clipboardData.getData('text/plain'),
+      values.setWarehouse ?? '',
+    );
     if (!pasted) return;
     event.preventDefault();
     void api
       .request<{ data: { rows: readonly ResolvedRow[] } }>({
         path: 'stock/reconciliations/resolve',
         method: 'POST',
-        json: { rows: pasted.slice(0, 500).map((row) => ({ item: row.item, warehouse: row.warehouse || null })) },
+        json: {
+          rows: pasted
+            .slice(0, 500)
+            .map((row) => ({
+              item: row.item,
+              warehouse: row.warehouse || null,
+            })),
+        },
       })
       .then(({ data }) => {
         const added: LineDraft[] = [];
@@ -206,21 +252,31 @@ export function CountFields({
               warehouse: placed.warehouse,
               stockUom: placed.stockUom ?? '',
               qty: source.qty === undefined ? '' : String(source.qty),
-              valuationRate: source.rate === undefined ? '' : String(source.rate),
+              valuationRate:
+                source.rate === undefined ? '' : String(source.rate),
             },
           });
         });
         const now = draftNow();
-        const kept = (now.lines.items ?? []).filter((row) => row.values.itemCode || row.values.qty);
+        const kept = (now.lines.items ?? []).filter(
+          (row) => row.values.itemCode || row.values.qty,
+        );
         commit({ ...now, lines: { ...now.lines, items: [...kept, ...added] } });
-        setPasteNote(t('stockScreens.count.opening.pasted', { count: added.length, missed }));
+        setPasteNote(
+          t('stockScreens.count.opening.pasted', {
+            count: added.length,
+            missed,
+          }),
+        );
       })
       .catch(() => setPasteNote(t('stockScreens.count.opening.pasteFailed')));
   };
   const patchRow = (key: string, name: string, value: string): void =>
     setRows(
       (draftNow().lines.items ?? []).map((row) =>
-        row.key === key ? { ...row, values: { ...row.values, [name]: value } } : row,
+        row.key === key
+          ? { ...row, values: { ...row.values, [name]: value } }
+          : row,
       ),
     );
 
@@ -252,7 +308,10 @@ export function CountFields({
   const numberList = others.map((item) => item.number ?? '').filter(Boolean);
   const draftNumbers =
     numberList.length > 2
-      ? t('stockScreens.count.drafts.more', { numbers: numberList.slice(0, 2).join(' / '), count: numberList.length - 2 })
+      ? t('stockScreens.count.drafts.more', {
+          numbers: numberList.slice(0, 2).join(' / '),
+          count: numberList.length - 2,
+        })
       : numberList.join(' / ');
 
   // ---- The table ---------------------------------------------------------------------------------------------------------
@@ -267,29 +326,40 @@ export function CountFields({
         (!needle || (row.values.itemName ?? '').toLowerCase().includes(needle)),
     );
   }, [rows, filter, query]);
-  const shownForView = live || opening
-    ? shownRows
-    : rows.filter((row) => {
-        const state = figuresOf(row).state;
-        return state === 'over' || state === 'short';
-      });
+  const shownForView =
+    live || opening
+      ? shownRows
+      : rows.filter((row) => {
+          const state = figuresOf(row).state;
+          return state === 'over' || state === 'short';
+        });
   const dropped = live || opening ? 0 : rows.length - shownForView.length;
-  const indexOf = (key: string): number => rows.findIndex((row) => row.key === key);
+  const indexOf = (key: string): number =>
+    rows.findIndex((row) => row.key === key);
 
   /** An opening stock picks its items in the table: the item and its unit (one read of the item). */
   const pickItem = (key: string, id: string): void => {
     patchRow(key, 'itemCode', id);
     if (!id) return;
     void api
-      .request<{ data: Record<string, unknown> }>({ path: `documents/item/records/${encodeURIComponent(id)}` })
+      .request<{ data: Record<string, unknown> }>({
+        path: `documents/item/records/${encodeURIComponent(id)}`,
+      })
       .then(({ data }) => {
-        const found = (draftNow().lines.items ?? []).find((item) => item.key === key);
+        const found = (draftNow().lines.items ?? []).find(
+          (item) => item.key === key,
+        );
         if (found?.values.itemCode !== id) return;
         const unit = typeof data.uom === 'string' ? data.uom : '';
         const name = typeof data.name === 'string' ? data.name : '';
         setRows(
           (draftNow().lines.items ?? []).map((row) =>
-            row.key === key ? { ...row, values: { ...row.values, stockUom: unit, itemName: name } } : row,
+            row.key === key
+              ? {
+                  ...row,
+                  values: { ...row.values, stockUom: unit, itemName: name },
+                }
+              : row,
           ),
         );
       })
@@ -300,7 +370,9 @@ export function CountFields({
     key === 'item' ? (
       <div className='min-w-0 pt-1.5 pointer-coarse:pt-3'>{node}</div>
     ) : (
-      <div className='flex min-h-8 w-full items-center justify-end pointer-coarse:min-h-11'>{node}</div>
+      <div className='flex min-h-8 w-full items-center justify-end pointer-coarse:min-h-11'>
+        {node}
+      </div>
     );
 
   const renderCell = (
@@ -310,7 +382,8 @@ export function CountFields({
     const figures = figuresOf(row);
     const at = indexOf(row.key);
     const id = fieldId(idPrefix, `items-${at}-${column.key}`);
-    const openingField = (name: string): DescribedField | undefined => lineField(name);
+    const openingField = (name: string): DescribedField | undefined =>
+      lineField(name);
     switch (column.key) {
       case 'item': {
         const field = openingField('itemCode');
@@ -336,7 +409,12 @@ export function CountFields({
       }
       case 'batch': {
         const code = row.values.itemCode ?? '';
-        if (!code || !batchItems.has(code)) return <span className='block w-full text-left text-muted-foreground'>{row.values.batchNo ? row.values.batchNo : '-'}</span>;
+        if (!code || !batchItems.has(code))
+          return (
+            <span className='block w-full text-left text-muted-foreground'>
+              {row.values.batchNo ? row.values.batchNo : '-'}
+            </span>
+          );
         return live ? (
           <BatchCell
             id={id}
@@ -349,7 +427,9 @@ export function CountFields({
             label={t('stockScreens.entry.batch.label')}
           />
         ) : (
-          <span className='block w-full text-left'>{row.values.batchNo ?? ''}</span>
+          <span className='block w-full text-left'>
+            {row.values.batchNo ?? ''}
+          </span>
         );
       }
       case 'openWarehouse': {
@@ -370,7 +450,9 @@ export function CountFields({
             clamp={1}
           />
         ) : (
-          <span className='w-full text-left'>{warehouses.name(row.values.warehouse)}</span>
+          <span className='w-full text-left'>
+            {warehouses.name(row.values.warehouse)}
+          </span>
         );
       }
       case 'openQty':
@@ -389,7 +471,8 @@ export function CountFields({
           </span>
         ) : (
           <span className='tabular-nums'>
-            {money(numberOf(row.values.qty), language)} <span className='text-muted-foreground'>{unitOf(row)}</span>
+            {money(numberOf(row.values.qty), language)}{' '}
+            <span className='text-muted-foreground'>{unitOf(row)}</span>
           </span>
         );
       case 'openRate':
@@ -404,12 +487,17 @@ export function CountFields({
             className='pointer-coarse:h-11'
           />
         ) : (
-          <span className='tabular-nums'>{money(numberOf(row.values.valuationRate), language)}</span>
+          <span className='tabular-nums'>
+            {money(numberOf(row.values.valuationRate), language)}
+          </span>
         );
       case 'openAmount':
         return (
           <span className='font-medium tabular-nums'>
-            {cash(numberOf(row.values.qty) * numberOf(row.values.valuationRate), language)}
+            {cash(
+              numberOf(row.values.qty) * numberOf(row.values.valuationRate),
+              language,
+            )}
           </span>
         );
       case 'book':
@@ -432,25 +520,52 @@ export function CountFields({
             className='pointer-coarse:h-11'
           />
         ) : figures.counted === null ? (
-          <span className='text-muted-foreground'>{t('stockScreens.count.lines.notCounted')}</span>
+          <span className='text-muted-foreground'>
+            {t('stockScreens.count.lines.notCounted')}
+          </span>
         ) : (
-          <span className='tabular-nums'>{money(figures.counted, language)}</span>
+          <span className='tabular-nums'>
+            {money(figures.counted, language)}
+          </span>
         );
       case 'diff':
         return figures.state === 'uncounted' ? (
-          <span className='text-muted-foreground'>{t('stockScreens.count.lines.keep')}</span>
+          <span className='text-muted-foreground'>
+            {t('stockScreens.count.lines.keep')}
+          </span>
         ) : figures.state === 'match' ? (
-          <span className='font-medium text-tone-green-foreground'>{t('stockScreens.count.lines.match')}</span>
+          <span className='font-medium text-tone-green-foreground'>
+            {t('stockScreens.count.lines.match')}
+          </span>
         ) : (
-          <span className={cn('font-medium tabular-nums', figures.diffQty < 0 || figures.diffValue < 0 ? 'text-destructive' : 'text-tone-green-foreground')}>
+          <span
+            className={cn(
+              'font-medium tabular-nums',
+              figures.diffQty < 0 || figures.diffValue < 0
+                ? 'text-destructive'
+                : 'text-tone-green-foreground',
+            )}
+          >
             {signed(figures.diffQty, language)}
           </span>
         );
       case 'rate':
-        return <span className='tabular-nums'>{money(Math.round(figures.rate * 100) / 100, language)}</span>;
+        return (
+          <span className='tabular-nums'>
+            {money(Math.round(figures.rate * 100) / 100, language)}
+          </span>
+        );
       case 'diffValue':
-        return figures.state === 'uncounted' || figures.diffValue === 0 ? null : (
-          <span className={cn('font-medium tabular-nums', figures.diffValue < 0 ? 'text-destructive' : 'text-tone-green-foreground')}>
+        return figures.state === 'uncounted' ||
+          figures.diffValue === 0 ? null : (
+          <span
+            className={cn(
+              'font-medium tabular-nums',
+              figures.diffValue < 0
+                ? 'text-destructive'
+                : 'text-tone-green-foreground',
+            )}
+          >
             {signedCash(figures.diffValue, language)}
           </span>
         );
@@ -459,21 +574,112 @@ export function CountFields({
     }
   };
   const openingColumns: DocLineColumn[] = [
-    { key: 'item', header: t('stockScreens.entry.lines.item'), role: 'name', width: 'minmax(11rem,1fr)', keepFloor: true },
-    ...(showBatch ? [{ key: 'batch', header: t('stockScreens.entry.batch.label'), role: 'text' as const, width: '9rem', card: 'full' as const }] : []),
-    { key: 'openWarehouse', header: t('stockScreens.count.lines.openWarehouse'), role: 'text', width: 'minmax(7.5rem,9rem)', required: true, card: 'full' },
-    { key: 'openQty', header: t('stockScreens.count.lines.openQty'), role: 'quantity', width: '6.5rem', required: true, card: 'pair' },
-    { key: 'openRate', header: t('stockScreens.count.lines.openRate'), role: 'rate', width: '6rem', required: true, card: 'pair' },
-    { key: 'openAmount', header: t('stockScreens.count.lines.openAmount'), role: 'amount', width: '6.5rem', card: 'pair' },
+    {
+      key: 'item',
+      header: t('stockScreens.entry.lines.item'),
+      role: 'name',
+      width: 'minmax(11rem,1fr)',
+      keepFloor: true,
+    },
+    ...(showBatch
+      ? [
+          {
+            key: 'batch',
+            header: t('stockScreens.entry.batch.label'),
+            role: 'text' as const,
+            width: '9rem',
+            card: 'full' as const,
+          },
+        ]
+      : []),
+    {
+      key: 'openWarehouse',
+      header: t('stockScreens.count.lines.openWarehouse'),
+      role: 'text',
+      width: 'minmax(7.5rem,9rem)',
+      required: true,
+      card: 'full',
+    },
+    {
+      key: 'openQty',
+      header: t('stockScreens.count.lines.openQty'),
+      role: 'quantity',
+      width: '6.5rem',
+      required: true,
+      card: 'pair',
+    },
+    {
+      key: 'openRate',
+      header: t('stockScreens.count.lines.openRate'),
+      role: 'rate',
+      width: '6rem',
+      required: true,
+      card: 'pair',
+    },
+    {
+      key: 'openAmount',
+      header: t('stockScreens.count.lines.openAmount'),
+      role: 'amount',
+      width: '6.5rem',
+      card: 'pair',
+    },
   ];
   const countColumns: DocLineColumn[] = [
-    { key: 'item', header: t('stockScreens.entry.lines.item'), role: 'name', width: 'minmax(11rem,1fr)', keepFloor: true },
-    ...(showBatch ? [{ key: 'batch', header: t('stockScreens.entry.batch.label'), role: 'text' as const, width: '9rem', card: 'full' as const }] : []),
-    { key: 'book', header: t('stockScreens.count.lines.book'), role: 'quantity', width: '5.5rem', card: 'pair' },
-    { key: 'counted', header: t('stockScreens.count.lines.counted'), role: 'quantity', width: '6.25rem', required: true, card: 'pair' },
-    { key: 'diff', header: t('stockScreens.count.lines.diff'), role: 'quantity', width: '5.5rem', card: 'pair' },
-    { key: 'rate', header: t('stockScreens.count.lines.rate'), role: 'rate', width: '5.5rem', card: 'pair' },
-    { key: 'diffValue', header: t('stockScreens.count.lines.diffValue'), role: 'amount', width: '8rem', wrapHeader: true, card: 'pair' },
+    {
+      key: 'item',
+      header: t('stockScreens.entry.lines.item'),
+      role: 'name',
+      width: 'minmax(11rem,1fr)',
+      keepFloor: true,
+    },
+    ...(showBatch
+      ? [
+          {
+            key: 'batch',
+            header: t('stockScreens.entry.batch.label'),
+            role: 'text' as const,
+            width: '9rem',
+            card: 'full' as const,
+          },
+        ]
+      : []),
+    {
+      key: 'book',
+      header: t('stockScreens.count.lines.book'),
+      role: 'quantity',
+      width: '5.5rem',
+      card: 'pair',
+    },
+    {
+      key: 'counted',
+      header: t('stockScreens.count.lines.counted'),
+      role: 'quantity',
+      width: '6.25rem',
+      required: true,
+      card: 'pair',
+    },
+    {
+      key: 'diff',
+      header: t('stockScreens.count.lines.diff'),
+      role: 'quantity',
+      width: '5.5rem',
+      card: 'pair',
+    },
+    {
+      key: 'rate',
+      header: t('stockScreens.count.lines.rate'),
+      role: 'rate',
+      width: '5.5rem',
+      card: 'pair',
+    },
+    {
+      key: 'diffValue',
+      header: t('stockScreens.count.lines.diffValue'),
+      role: 'amount',
+      width: '8rem',
+      wrapHeader: true,
+      card: 'pair',
+    },
   ];
   const columns = opening ? openingColumns : countColumns;
 
@@ -490,14 +696,21 @@ export function CountFields({
           label: t('stockScreens.count.lines.newRate'),
           kind: 'edit',
           node: (
-            <DocField label={t('stockScreens.count.lines.newRate')} hint={t('stockScreens.count.lines.newRateHint')} htmlFor={id}>
+            <DocField
+              label={t('stockScreens.count.lines.newRate')}
+              hint={t('stockScreens.count.lines.newRateHint')}
+              htmlFor={id}
+            >
               <NumberCell
                 id={id}
                 value={row.values.valuationRate ?? ''}
                 onChange={(next) => patchRow(row.key, 'valuationRate', next)}
                 unit='money'
                 label={t('stockScreens.count.lines.newRate')}
-                placeholder={money(Math.round(figures.rate * 100) / 100, language)}
+                placeholder={money(
+                  Math.round(figures.rate * 100) / 100,
+                  language,
+                )}
               />
             </DocField>
           ),
@@ -505,7 +718,12 @@ export function CountFields({
       }
     }
     if (row.values.warehouse && row.values.warehouse !== warehouse)
-      found.push({ key: 'warehouse', label: t('stockVouchers.stockReconciliationItem.fields.warehouse'), kind: 'info', value: warehouses.name(row.values.warehouse) });
+      found.push({
+        key: 'warehouse',
+        label: t('stockVouchers.stockReconciliationItem.fields.warehouse'),
+        kind: 'info',
+        value: warehouses.name(row.values.warehouse),
+      });
     return found;
   };
 
@@ -529,7 +747,10 @@ export function CountFields({
         },
       };
     }
-    return { field: path, label: `${byName.has(path) ? label(path) : path}: ${message}` };
+    return {
+      field: path,
+      label: `${byName.has(path) ? label(path) : path}: ${message}`,
+    };
   });
   const rowErrors: Record<string, string> = {};
   for (const [path, message] of Object.entries(problems)) {
@@ -539,20 +760,38 @@ export function CountFields({
   }
 
   // ---- The band --------------------------------------------------------------------------------------------------------------
-  const cell = (name: string, options: { readonly required?: boolean; readonly hint?: string } = {}): ReactElement | null => {
+  const cell = (
+    name: string,
+    options: { readonly required?: boolean; readonly hint?: string } = {},
+  ): ReactElement | null => {
     const field = byName.get(name);
     if (!field) return null;
     const id = fieldId(idPrefix, name);
     return (
-      <DocField key={name} name={name} label={label(name)} required={options.required} error={problems[name]} hint={options.hint} htmlFor={id}>
+      <DocField
+        key={name}
+        name={name}
+        label={label(name)}
+        required={options.required}
+        error={problems[name]}
+        hint={options.hint}
+        htmlFor={id}
+      >
         <div className='min-w-0 [&>*]:max-w-full'>
           {name === 'purpose' ? (
             <Select
-              items={PURPOSES.map((value) => ({ value, label: t(`stockVouchers.options.purpose.${value}`) }))}
+              items={PURPOSES.map((value) => ({
+                value,
+                label: t(`stockVouchers.options.purpose.${value}`),
+              }))}
               value={values.purpose || null}
               onValueChange={(next) => set('purpose', next ? String(next) : '')}
             >
-              <SelectTrigger id={id} className='w-full min-w-0 pointer-coarse:h-11' aria-label={label(name)}>
+              <SelectTrigger
+                id={id}
+                className='w-full min-w-0 pointer-coarse:h-11'
+                aria-label={label(name)}
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -564,41 +803,67 @@ export function CountFields({
               </SelectContent>
             </Select>
           ) : (
-          <DocControl
-            docType={COUNT_KEY}
-            field={field}
-            id={id}
-            label={label(name)}
-            value={values[name] ?? ''}
-            onChange={(next) => set(name, next)}
-            head={values}
-            refs={refs}
-            invalid={Boolean(problems[name])}
-            clearable={!options.required}
-            oneLine={name === 'remarks'}
-            className='w-full min-w-0'
-          />
+            <DocControl
+              docType={COUNT_KEY}
+              field={field}
+              id={id}
+              label={label(name)}
+              value={values[name] ?? ''}
+              onChange={(next) => set(name, next)}
+              head={values}
+              refs={refs}
+              invalid={Boolean(problems[name])}
+              clearable={!options.required}
+              oneLine={name === 'remarks'}
+              className='w-full min-w-0'
+            />
           )}
         </div>
       </DocField>
     );
   };
   const timeCell = (
-    <DocField key='postingDate' name='postingDate' label={t('stockScreens.count.fields.countedAt')} required error={problems.postingDate} hint={t('stockScreens.count.fields.countedAtHint')} htmlFor={fieldId(idPrefix, 'postingDate')}>
+    <DocField
+      key='postingDate'
+      name='postingDate'
+      label={t('stockScreens.count.fields.countedAt')}
+      required
+      error={problems.postingDate}
+      hint={t('stockScreens.count.fields.countedAtHint')}
+      htmlFor={fieldId(idPrefix, 'postingDate')}
+    >
       {/* One field: the day and the hour in one frame ("30/11/2026 23:59"), the hour in 24 hours. */}
       <div className='flex min-w-0 items-center overflow-hidden rounded-lg border border-input focus-within:ring-2 focus-within:ring-ring/50 [&_button]:rounded-none [&_button]:border-0 [&_input]:rounded-none [&_input]:border-0 [&_input]:shadow-none [&_input]:focus-visible:ring-0'>
         <DatePicker
           id={fieldId(idPrefix, 'postingDate')}
           label={label('postingDate')}
           value={values.postingDate ?? ''}
-          onChange={(next) => commit({ ...draftNow(), values: { ...draftNow().values, postingDate: next, setPostingTime: 'true' } })}
+          onChange={(next) =>
+            commit({
+              ...draftNow(),
+              values: {
+                ...draftNow().values,
+                postingDate: next,
+                setPostingTime: 'true',
+              },
+            })
+          }
           clearable={false}
           className='min-w-0 flex-1'
         />
         <TimeInput
           label={label('postingTime')}
           value={timeOf(draft)}
-          onChange={(next) => commit({ ...draftNow(), values: { ...draftNow().values, postingTime: next, setPostingTime: 'true' } })}
+          onChange={(next) =>
+            commit({
+              ...draftNow(),
+              values: {
+                ...draftNow().values,
+                postingTime: next,
+                setPostingTime: 'true',
+              },
+            })
+          }
         />
       </div>
     </DocField>
@@ -609,7 +874,15 @@ export function CountFields({
       <div data-slot='required-row' className={BAND_FRAME}>
         <div className={BAND_ROW}>
           {cell('purpose', { required: true })}
-          {cell('setWarehouse', opening ? { hint: t('stockScreens.count.fields.warehouseFillHint') } : { required: true, hint: t('stockScreens.count.fields.warehouseHint') })}
+          {cell(
+            'setWarehouse',
+            opening
+              ? { hint: t('stockScreens.count.fields.warehouseFillHint') }
+              : {
+                  required: true,
+                  hint: t('stockScreens.count.fields.warehouseHint'),
+                },
+          )}
           {timeCell}
           {cell('remarks')}
         </div>
@@ -617,18 +890,32 @@ export function CountFields({
     </div>
   ) : (
     <div data-slot='stock-count-fields' className='min-w-0'>
-      <DocView facts cancelled={status === 'cancelled' ? cancelledNote : undefined} meta={facts ?? []} />
+      <DocView
+        facts
+        cancelled={status === 'cancelled' ? cancelledNote : undefined}
+        meta={facts ?? []}
+      />
     </div>
   );
 
   // ---- The banner of drafts, the toolbar of the table ---------------------------------------------------------------------
   const banner =
     live && others.length ? (
-      <div role='alert' data-slot='stock-count-drafts' className='flex items-start gap-3 rounded-lg border border-(--status-warning)/30 bg-(--status-warning-background) px-3 py-2.5'>
-        <CircleAlert className='mt-0.5 size-4 shrink-0 text-(--status-warning)' aria-hidden />
+      <div
+        role='alert'
+        data-slot='stock-count-drafts'
+        className='flex items-start gap-3 rounded-lg border border-(--status-warning)/30 bg-(--status-warning-background) px-3 py-2.5'
+      >
+        <CircleAlert
+          className='mt-0.5 size-4 shrink-0 text-(--status-warning)'
+          aria-hidden
+        />
         <div className='min-w-0 flex-1 text-13'>
           <p className='font-semibold'>
-            {t('stockScreens.count.drafts.title', { count: others.length, warehouse: warehouses.name(warehouse) })}
+            {t('stockScreens.count.drafts.title', {
+              count: others.length,
+              warehouse: warehouses.name(warehouse),
+            })}
           </p>
           <p className='text-muted-foreground'>
             {t('stockScreens.count.drafts.text', {
@@ -642,7 +929,9 @@ export function CountFields({
           size='sm'
           className='shrink-0 pointer-coarse:h-11'
           nativeButton={false}
-          render={<Link to={{ pathname: ENTRY_PATH, search: `?status=draft` }} />}
+          render={
+            <Link to={{ pathname: ENTRY_PATH, search: `?status=draft` }} />
+          }
         >
           {t('stockScreens.count.drafts.open', { count: others.length })}
         </Button>
@@ -657,42 +946,64 @@ export function CountFields({
       onClick={() => setFilter(value)}
       className={cn(
         'inline-flex h-8 items-center gap-1 rounded-md px-3 text-13 pointer-coarse:h-11',
-        filter === value ? 'bg-primary/10 font-medium text-primary' : 'bg-muted text-muted-foreground hover:text-foreground',
+        filter === value
+          ? 'bg-primary/10 font-medium text-primary'
+          : 'bg-muted text-muted-foreground hover:text-foreground',
       )}
     >
       {t(`stockScreens.count.filters.${value}`)} {count}
     </button>
   );
-  const toolbar = live && !opening ? (
-    <div data-slot='stock-count-toolbar' className='flex flex-wrap items-center gap-2'>
-      <div role='group' aria-label={t('stockScreens.count.filters.label')} className='flex flex-wrap items-center gap-2'>
-        {chip('all', totals.total)}
-        {chip('uncounted', totals.uncounted)}
-        {chip('differing', totals.differing)}
-        {chip('match', totals.match)}
-      </div>
-      <div className='ml-auto flex flex-wrap items-center gap-2'>
-        <div className='relative'>
-          <Search className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground' aria-hidden />
-          <Input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('stockScreens.count.filters.search')}
-            aria-label={t('stockScreens.count.filters.search')}
-            className='w-56 pl-8 pointer-coarse:h-11'
-          />
+  const toolbar =
+    live && !opening ? (
+      <div
+        data-slot='stock-count-toolbar'
+        className='flex flex-wrap items-center gap-2'
+      >
+        <div
+          role='group'
+          aria-label={t('stockScreens.count.filters.label')}
+          className='flex flex-wrap items-center gap-2'
+        >
+          {chip('all', totals.total)}
+          {chip('uncounted', totals.uncounted)}
+          {chip('differing', totals.differing)}
+          {chip('match', totals.match)}
         </div>
-        <Button type='button' variant='secondary' size='sm' className='pointer-coarse:h-11' onClick={() => setFetching(true)}>
-          <ClipboardList data-icon='inline-start' />
-          {t('stockScreens.count.fetch.button')}
-        </Button>
+        <div className='ml-auto flex flex-wrap items-center gap-2'>
+          <div className='relative'>
+            <Search
+              className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
+              aria-hidden
+            />
+            <Input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={t('stockScreens.count.filters.search')}
+              aria-label={t('stockScreens.count.filters.search')}
+              className='w-56 pl-8 pointer-coarse:h-11'
+            />
+          </div>
+          <Button
+            type='button'
+            variant='secondary'
+            size='sm'
+            className='pointer-coarse:h-11'
+            onClick={() => setFetching(true)}
+          >
+            <ClipboardList data-icon='inline-start' />
+            {t('stockScreens.count.fetch.button')}
+          </Button>
+        </div>
       </div>
-    </div>
-  ) : null;
+    ) : null;
 
   const droppedNote =
     dropped > 0 ? (
-      <p role='status' className='rounded-lg border bg-muted/40 px-3 py-2 text-13 text-muted-foreground'>
+      <p
+        role='status'
+        className='rounded-lg border bg-muted/40 px-3 py-2 text-13 text-muted-foreground'
+      >
         {t('stockScreens.count.view.dropped', { count: dropped })}
       </p>
     ) : null;
@@ -703,29 +1014,66 @@ export function CountFields({
       <DocSection
         title={t('stockScreens.count.lines.title')}
         count={totals.total || rows.length}
-        action={live && opening ? <span className='text-12 text-muted-foreground'>{t('stockScreens.count.opening.pasteHint')}</span> : undefined}
+        action={
+          live && opening ? (
+            <span className='text-12 text-muted-foreground'>
+              {t('stockScreens.count.opening.pasteHint')}
+            </span>
+          ) : undefined
+        }
       >
         <div className='grid min-w-0 gap-3' onPaste={onPaste}>
-          {pasteNote ? <p role='status' className='text-13 text-muted-foreground'>{pasteNote}</p> : null}
+          {pasteNote ? (
+            <p role='status' className='text-13 text-muted-foreground'>
+              {pasteNote}
+            </p>
+          ) : null}
           {toolbar}
           {droppedNote}
           <DocLines<LineDraft & { readonly id: string }>
             mode={live ? 'edit' : 'view'}
             rows={shownForView.map((row) => ({ ...row, id: row.key }))}
             columns={columns}
-            renderCell={(row, column) => cellBox(column.key, renderCell(row, column))}
-            renderDetails={(row, index) => details(row, indexOf(row.key) >= 0 ? indexOf(row.key) : index)}
+            renderCell={(row, column) =>
+              cellBox(column.key, renderCell(row, column))
+            }
+            renderDetails={(row, index) =>
+              details(row, indexOf(row.key) >= 0 ? indexOf(row.key) : index)
+            }
             cellDeps={[t, language, refs, live, problems, uoms.rows]}
-            onRemove={live ? (row) => setRows(rows.filter((item) => item.key !== row.id)) : undefined}
+            onRemove={
+              live
+                ? (row) => setRows(rows.filter((item) => item.key !== row.id))
+                : undefined
+            }
             rowErrors={rowErrors}
-            addLabel={live && opening ? t('stockScreens.count.lines.addRow') : undefined}
-            onAdd={live && opening ? () => setRows([...rows, { key: `new-open-${Date.now()}-${rows.length}`, values: { warehouse: warehouse } }]) : undefined}
+            addLabel={
+              live && opening ? t('stockScreens.count.lines.addRow') : undefined
+            }
+            onAdd={
+              live && opening
+                ? () =>
+                    setRows([
+                      ...rows,
+                      {
+                        key: `new-open-${Date.now()}-${rows.length}`,
+                        values: { warehouse: warehouse },
+                      },
+                    ])
+                : undefined
+            }
             openControl={openRow}
             rowLabel={(row) => nameOf(row)}
             rowTitle={(row) => nameOf(row)}
           />
           {live && !rows.length ? (
-            <p className='text-13 text-muted-foreground'>{t(opening ? 'stockScreens.count.lines.emptyOpening' : 'stockScreens.count.lines.empty')}</p>
+            <p className='text-13 text-muted-foreground'>
+              {t(
+                opening
+                  ? 'stockScreens.count.lines.emptyOpening'
+                  : 'stockScreens.count.lines.empty',
+              )}
+            </p>
           ) : null}
         </div>
       </DocSection>
@@ -733,30 +1081,98 @@ export function CountFields({
   );
 
   // ---- Right column -----------------------------------------------------------------------------------------------------------
-  const sum = (value: number): string => `${cash(value, language)} ${t('stockScreens.currency')}`;
+  const sum = (value: number): string =>
+    `${cash(value, language)} ${t('stockScreens.currency')}`;
   const accountOf = (id: string): string => {
     const found = refs?.account?.[id];
     return found ? [found.number, found.name].filter(Boolean).join(' ') : '';
   };
-  const shortage = values.shortageAccount ? accountOf(values.shortageAccount).split(' ')[0] : '1381';
-  const surplus = values.surplusAccount ? accountOf(values.surplusAccount).split(' ')[0] : '3381';
-  const progress = totals.total ? Math.round((totals.counted / totals.total) * 100) : 0;
+  const shortage = values.shortageAccount
+    ? accountOf(values.shortageAccount).split(' ')[0]
+    : '1381';
+  const surplus = values.surplusAccount
+    ? accountOf(values.surplusAccount).split(' ')[0]
+    : '3381';
+  const progress = totals.total
+    ? Math.round((totals.counted / totals.total) * 100)
+    : 0;
   const differenceGroup = (
     <PropertyGroup title={t('stockScreens.count.groups.difference')}>
       {opening ? (
-        <FigureRow big name='total' label={t('stockScreens.count.opening.value')} value={sum(rows.reduce((total, row) => total + numberOf(row.values.qty) * (numberOf(row.values.valuationRate) || figuresOf(row).rate), 0))} />
+        <FigureRow
+          big
+          name='total'
+          label={t('stockScreens.count.opening.value')}
+          value={sum(
+            rows.reduce(
+              (total, row) =>
+                total +
+                numberOf(row.values.qty) *
+                  (numberOf(row.values.valuationRate) || figuresOf(row).rate),
+              0,
+            ),
+          )}
+        />
       ) : (
         <>
-          <FigureRow name='over' label={t('stockScreens.count.difference.over', { count: totals.over.lines })} value={<span className='text-tone-green-foreground'>{signedCash(totals.over.value, language)}</span>} />
-          <FigureRow name='short' label={t('stockScreens.count.difference.short', { count: totals.short.lines })} value={<span className='text-destructive'>{signedCash(-totals.short.value, language)}</span>} />
-          <FigureRow big name='net' label={t('stockScreens.count.difference.net')} value={<span className={totals.net < 0 ? 'text-destructive' : totals.net > 0 ? 'text-tone-green-foreground' : undefined}>{signedCash(totals.net, language)} {t('stockScreens.currency')}</span>} tone={totals.net < 0 ? 'danger' : undefined} />
+          <FigureRow
+            name='over'
+            label={t('stockScreens.count.difference.over', {
+              count: totals.over.lines,
+            })}
+            value={
+              <span className='text-tone-green-foreground'>
+                {signedCash(totals.over.value, language)}
+              </span>
+            }
+          />
+          <FigureRow
+            name='short'
+            label={t('stockScreens.count.difference.short', {
+              count: totals.short.lines,
+            })}
+            value={
+              <span className='text-destructive'>
+                {signedCash(-totals.short.value, language)}
+              </span>
+            }
+          />
+          <FigureRow
+            big
+            name='net'
+            label={t('stockScreens.count.difference.net')}
+            value={
+              <span
+                className={
+                  totals.net < 0
+                    ? 'text-destructive'
+                    : totals.net > 0
+                      ? 'text-tone-green-foreground'
+                      : undefined
+                }
+              >
+                {signedCash(totals.net, language)} {t('stockScreens.currency')}
+              </span>
+            }
+            tone={totals.net < 0 ? 'danger' : undefined}
+          />
         </>
       )}
-      {!opening && !periodic ? (
+      {!opening && !periodic && !noAccounting ? (
         <div data-slot='count-entries' className='grid gap-1 pt-2'>
-          <h4 className='text-xs font-semibold text-muted-foreground'>{t('stockScreens.count.groups.entries')}</h4>
-          <FigureRow name='entryShort' label={t('stockScreens.count.entries.short', { account: shortage })} value={cash(totals.short.value, language)} />
-          <FigureRow name='entryOver' label={t('stockScreens.count.entries.over', { account: surplus })} value={cash(totals.over.value, language)} />
+          <h4 className='text-xs font-semibold text-muted-foreground'>
+            {t('stockScreens.count.groups.entries')}
+          </h4>
+          <FigureRow
+            name='entryShort'
+            label={t('stockScreens.count.entries.short', { account: shortage })}
+            value={cash(totals.short.value, language)}
+          />
+          <FigureRow
+            name='entryOver'
+            label={t('stockScreens.count.entries.over', { account: surplus })}
+            value={cash(totals.over.value, language)}
+          />
         </div>
       ) : null}
     </PropertyGroup>
@@ -764,47 +1180,109 @@ export function CountFields({
 
   const progressGroup = !opening ? (
     <PropertyGroup title={t('stockScreens.count.groups.progress')}>
-      <FigureRow name='counted' label={t('stockScreens.count.progress.counted')} value={t('stockScreens.count.progress.of', { counted: totals.counted, total: totals.total })} />
-      <div className='h-1.5 overflow-hidden rounded-full bg-muted' role='progressbar' aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-        <div className={cn('h-full rounded-full', progress >= 100 ? 'bg-bar-ok' : 'bg-bar-partial')} style={{ width: `${progress}%` }} />
+      <FigureRow
+        name='counted'
+        label={t('stockScreens.count.progress.counted')}
+        value={t('stockScreens.count.progress.of', {
+          counted: totals.counted,
+          total: totals.total,
+        })}
+      />
+      <div
+        className='h-1.5 overflow-hidden rounded-full bg-muted'
+        role='progressbar'
+        aria-valuenow={progress}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <div
+          className={cn(
+            'h-full rounded-full',
+            progress >= 100 ? 'bg-bar-ok' : 'bg-bar-partial',
+          )}
+          style={{ width: `${progress}%` }}
+        />
       </div>
-      <p className='text-12 leading-5 text-muted-foreground'>{t('stockScreens.count.progress.hint')}</p>
+      <p className='text-12 leading-5 text-muted-foreground'>
+        {t('stockScreens.count.progress.hint')}
+      </p>
     </PropertyGroup>
   ) : null;
 
-  const accountField = (name: 'shortageAccount' | 'surplusAccount' | 'expenseAccount', title: string): ReactNode => {
+  const accountField = (
+    name: 'shortageAccount' | 'surplusAccount' | 'expenseAccount',
+    title: string,
+  ): ReactNode => {
     const field = byName.get(name);
     if (!field) return null;
     const id = fieldId(idPrefix, name);
     return live ? (
       <DocField label={title} error={problems[name]} htmlFor={id}>
-        <DocControl docType={COUNT_KEY} field={field} id={id} label={title} value={values[name] ?? ''} onChange={(next) => set(name, next)} head={values} refs={refs} invalid={Boolean(problems[name])} clearable clamp={2} />
+        <DocControl
+          docType={COUNT_KEY}
+          field={field}
+          id={id}
+          label={title}
+          value={values[name] ?? ''}
+          onChange={(next) => set(name, next)}
+          head={values}
+          refs={refs}
+          invalid={Boolean(problems[name])}
+          clearable
+          clamp={2}
+        />
       </DocField>
     ) : values[name] ? (
       <ReadRow label={title}>{accountOf(values[name])}</ReadRow>
     ) : null;
   };
-  const accountingGroup = (
+  const accountingGroup = noAccounting ? null : (
     <PropertyGroup title={t('stockScreens.count.groups.accounting')}>
       {periodic && !opening ? (
-        <p className='text-13 leading-5 text-muted-foreground'>{t('stockScreens.count.accounting.periodic')}</p>
+        <p className='text-13 leading-5 text-muted-foreground'>
+          {t('stockScreens.count.accounting.periodic')}
+        </p>
       ) : opening ? (
-        accountField('expenseAccount', t('stockScreens.count.accounting.openingAccount'))
+        accountField(
+          'expenseAccount',
+          t('stockScreens.count.accounting.openingAccount'),
+        )
       ) : (
         <>
-          {accountField('shortageAccount', t('stockScreens.count.accounting.shortage'))}
-          {accountField('surplusAccount', t('stockScreens.count.accounting.surplus'))}
-          <p className='text-12 leading-5 text-muted-foreground'>{t('stockScreens.count.accounting.hint')}</p>
+          {accountField(
+            'shortageAccount',
+            t('stockScreens.count.accounting.shortage'),
+          )}
+          {accountField(
+            'surplusAccount',
+            t('stockScreens.count.accounting.surplus'),
+          )}
+          <p className='text-12 leading-5 text-muted-foreground'>
+            {t('stockScreens.count.accounting.hint')}
+          </p>
         </>
       )}
-      {live ? cell('costCenter') : values.costCenter ? <ReadRow label={label('costCenter')}>{refs?.costCenter?.[values.costCenter]?.name ?? ''}</ReadRow> : null}
+      {live ? (
+        cell('costCenter')
+      ) : values.costCenter ? (
+        <ReadRow label={label('costCenter')}>
+          {refs?.costCenter?.[values.costCenter]?.name ?? ''}
+        </ReadRow>
+      ) : null}
     </PropertyGroup>
   );
 
   const barNode = bar ? (
     <DocBar
       shortcuts={!bar.pageSaves}
-      summary={opening ? t('stockScreens.count.lines.count', { count: totals.total }) : t('stockScreens.count.progress.bar', { counted: totals.counted, total: totals.total })}
+      summary={
+        opening
+          ? t('stockScreens.count.lines.count', { count: totals.total })
+          : t('stockScreens.count.progress.bar', {
+              counted: totals.counted,
+              total: totals.total,
+            })
+      }
       edited={bar.edited}
       errors={errors.length}
       onNextError={() => {
@@ -813,7 +1291,11 @@ export function CountFields({
       }}
       onDiscard={bar.onDiscard}
       busy={bar.busy}
-      primary={{ label: t('stockScreens.entry.save'), shortcut: 'Ctrl S', onSelect: bar.onSave }}
+      primary={{
+        label: t('stockScreens.entry.save'),
+        shortcut: 'Ctrl S',
+        onSelect: bar.onSave,
+      }}
     />
   ) : undefined;
 
@@ -831,7 +1313,9 @@ export function CountFields({
   const summary = [
     values.purpose ? t(`stockVouchers.options.purpose.${values.purpose}`) : '',
     warehouses.name(warehouse),
-    values.postingDate ? `${dayText(values.postingDate)} ${timeOf(draft)}`.trim() : '',
+    values.postingDate
+      ? `${dayText(values.postingDate)} ${timeOf(draft)}`.trim()
+      : '',
   ].filter(Boolean);
 
   return (

@@ -67,6 +67,7 @@ export function displayColumns(
 export function editColumns(
   type: DocumentType,
   writable: readonly string[],
+  lineFields: readonly string[],
   titles: Titles,
   options: {
     readonly manualNumber: boolean;
@@ -133,6 +134,7 @@ export function editColumns(
   const line = type.kind === 'document' ? type.lines[0] : undefined;
   if (line)
     for (const [name, definition] of Object.entries(line.fields)) {
+      if (!lineFields.includes(name)) continue;
       const key = `${line.key}.${name}`;
       columns.push({
         key,

@@ -155,6 +155,8 @@ function decodeCursor(cursor: string): { createdAt: Date; id: string } {
 }
 
 export interface TodoServiceDependencies {
+  /** Types switched off: their tasks are not listed or opened (.agents/rules/features.md). */
+  readonly closedTypes?: () => Promise<ReadonlySet<string>>;
   readonly database: DatabaseManager;
   readonly documents: () => DocumentService;
   readonly comments: () => RecordCommentService;
@@ -575,6 +577,9 @@ export class TodoService {
       .orderBy('id', 'desc')
       .limit(limit + 1);
     if (input.status) query = query.where('status', '=', input.status);
+    const closed = [...((await this.deps.closedTypes?.()) ?? [])];
+    if (closed.length)
+      query = query.where('referenceType', 'not in', closed);
     if (input.cursor) {
       const after = decodeCursor(input.cursor);
       query = query.where((eb) =>

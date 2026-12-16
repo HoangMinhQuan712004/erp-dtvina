@@ -2,6 +2,8 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { useFeatures } from '#lib/features';
+
 /** One dimension as `GET /api/accounting/dimensions` gives it. */
 export interface DimensionDefinition {
   readonly id: string;
@@ -31,7 +33,8 @@ let known: ReadonlySet<string> = new Set();
 export const knownDimensionFieldnames = (): readonly string[] => [...known];
 
 /** One read for every form open in the page; a form does not wait on it (the cells appear when it arrives). */
-let cache: { readonly at: number; readonly view: Promise<DimensionsView> } | undefined;
+let cache:
+  { readonly at: number; readonly view: Promise<DimensionsView> } | undefined;
 const FRESH_MS = 20_000;
 
 /**
@@ -50,7 +53,12 @@ export function useDimensions(): {
   const api = useApiClient();
   const { i18n } = useTranslation();
   const [view, setView] = useState<DimensionsView>();
+  // Kế toán off: there are no dimensions and the path is closed (.agents/rules/features.md).
+  const { status, answer } = useFeatures();
+  const off = answer.disabled.includes('accounting');
+  const skip = off || status === 'pending';
   useEffect(() => {
+    if (skip) return;
     let live = true;
     if (!cache || Date.now() - cache.at > FRESH_MS)
       cache = {
@@ -76,8 +84,8 @@ export function useDimensions(): {
     return () => {
       live = false;
     };
-  }, [api, i18n]);
-  const current = view ?? NONE;
+  }, [api, i18n, skip]);
+  const current = skip ? NONE : (view ?? NONE);
   // Kept by the answer they come from: a form whose line cells list what they read (`DocLines` `cellDeps`) draws its old lines
   // again only when this changes, so a new array on every draw would defeat it.
   const active = useMemo(
@@ -95,7 +103,7 @@ export function useDimensions(): {
   return {
     enabled: current.enabled,
     active,
-    ready: view !== undefined,
+    ready: off || view !== undefined,
     isCell,
   };
 }

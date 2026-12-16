@@ -262,7 +262,7 @@ const me = {
     addPermission: 'Thêm quyền',
     added: 'Đã thêm quyền vào khoá',
     emptyExample:
-      'Ví dụ: một khoá “Đồng bộ báo cáo” chỉ xem được hoá đơn, hết hạn sau 90 ngày.',
+      'Ví dụ: một khoá “Đồng bộ báo cáo” chỉ xem được báo cáo, hết hạn sau 90 ngày.',
   },
   profile: {
     title: 'Hồ sơ',
@@ -347,6 +347,7 @@ const me = {
     scopeRule: 'Chỉ bạn thấy và chỉ áp cho các cuộc trò chuyện của bạn.',
     newHeadline: 'Bạn chưa hỏi trợ lý lần nào. Thử một trong các câu này:',
     sample1: 'Phiếu chi nào chờ tôi duyệt?',
+    sample1Plain: 'Phiếu nào chờ tôi duyệt?',
     sample2: 'Tháng này công nợ phải thu nào quá hạn?',
     sample3: 'Tóm tắt các việc tôi đang giao cho người khác.',
     gotIt: 'Đã hiểu',

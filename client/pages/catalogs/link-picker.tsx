@@ -18,6 +18,8 @@ import {
 
 import { useDocumentCan } from '../../routing/document-view-access.js';
 import type { CatalogKey } from './config.js';
+import { useHiddenFields } from '#lib/features';
+import { visibleDescription } from '#lib/visible-type';
 import { useFormProblems } from './errors.js';
 import { createBody, draftOf, needsMoreThanName } from './form-model.js';
 
@@ -56,6 +58,7 @@ export function LinkPicker({
   const submission = useSubmission();
   const { can } = useDocumentCan(target, 'create');
   const { server: serverProblems } = useFormProblems(undefined);
+  const hidden = useHiddenFields(target);
   const [dialog, setDialog] = useState<{
     readonly name: string;
     readonly description: DocumentTypeDescription;
@@ -69,11 +72,14 @@ export function LinkPicker({
       create: async (name) => {
         let description: DocumentTypeDescription;
         try {
-          description = (
-            await api.request<{ data: DocumentTypeDescription }>({
-              path: `documents/${target}`,
-            })
-          ).data;
+          description = visibleDescription(
+            (
+              await api.request<{ data: DocumentTypeDescription }>({
+                path: `documents/${target}`,
+              })
+            ).data,
+            hidden,
+          );
         } catch (cause) {
           throw new Error(t('catalogs.common.createFailed'), { cause });
         }
@@ -126,7 +132,17 @@ export function LinkPicker({
         }
       },
     };
-  }, [can, noCreate, api, target, submission, toaster, t, serverProblems]);
+  }, [
+    can,
+    noCreate,
+    api,
+    target,
+    hidden,
+    submission,
+    toaster,
+    t,
+    serverProblems,
+  ]);
 
   return (
     <>

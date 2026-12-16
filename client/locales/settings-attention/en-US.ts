@@ -57,12 +57,14 @@ const settingsAttention = {
     title: { taxId: 'No tax ID', address: 'No address' },
     effect:
       'Without it sales invoices cannot be issued and the VAT return cannot be made.',
+    effectPlain: 'Without it the header of printed documents is incomplete.',
     button: 'Fill in',
   },
   fresh: {
     label: 'Start here',
     title: 'Enter the company’s real name, tax ID and address',
     effect: 'These print on every invoice, payment voucher and tax return.',
+    effectPlain: 'These print at the head of every document.',
   },
   noUnit: {
     say_one: '{{count}} person is in no unit',

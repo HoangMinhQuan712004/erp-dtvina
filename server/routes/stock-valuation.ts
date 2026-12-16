@@ -1,3 +1,5 @@
+import { withoutPeriodEntries } from '../features/stock-views.js';
+import { featuresServiceToken } from '../features/service.js';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import {
   authorizationToken,
@@ -199,8 +201,10 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
       apiValidator('param', PeriodParams),
       async (context) => {
         const { period } = context.req.valid('param');
+        const view = await translate(() => periods().preview(period));
+        const off = (await app.container.resolve(featuresServiceToken).closed());
         return context.json({
-          data: await translate(() => periods().preview(period)),
+          data: off.has('accounting') ? withoutPeriodEntries(view) : view,
         });
       },
     );

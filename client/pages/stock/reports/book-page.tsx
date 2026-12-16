@@ -24,6 +24,7 @@ import {
   useStockReport,
   voucherPath,
 } from './model.js';
+import { useFeatureOff } from '#lib/features';
 
 /**
  * Sổ chi tiết vật liệu, dụng cụ, sản phẩm, hàng hoá (S10-DN of TT99, S06-DNN of TT133; docs/design/kho-ui.md, mục 5): one item in one
@@ -77,6 +78,8 @@ interface Book {
 
 export function StockBookPage(): ReactElement {
   const { t, i18n } = useTranslation();
+  // Kế toán off: no contra account, no account lines, no check against the ledger (tat-phan-he-kiem-ke 2.24, 2.25, 2.27).
+  const noAccounting = useFeatureOff('accounting');
   const navigate = useNavigate();
   const language = i18n.language;
   const defaults = useMemo(
@@ -175,13 +178,18 @@ export function StockBookPage(): ReactElement {
           </span>
         ),
       },
-      {
-        id: 'counter',
-        accessorFn: (line) => line.counterAccounts,
-        header: head('counter'),
-        meta: { label: head('counter'), fitWidth: 72, minWidth: 60 },
-        cell: ({ row }) => row.original.counterAccounts,
-      },
+      ...(noAccounting
+        ? []
+        : [
+            {
+              id: 'counter',
+              accessorFn: (line: Line) => line.counterAccounts,
+              header: head('counter'),
+              meta: { label: head('counter'), fitWidth: 72, minWidth: 60 },
+              cell: ({ row }: { row: { original: Line } }) =>
+                row.original.counterAccounts,
+            },
+          ]),
       num('rate', (line) => line.rate),
       num('inQty', (line) => line.inQty, { digits: 6 }),
       num('inValue', (line) => line.inValue),
@@ -190,7 +198,7 @@ export function StockBookPage(): ReactElement {
       num('qty', (line) => line.qtyAfter, { digits: 6 }),
       num('value', (line) => line.valueAfter, { pending: true }),
     ];
-  }, [t, language]);
+  }, [t, language, noAccounting]);
 
   const renderCard = useCallback(
     (tableRow: TableRow<Line>) => {
@@ -251,7 +259,7 @@ export function StockBookPage(): ReactElement {
           aside={line.date ? dayText(line.date) : undefined}
           note={
             line.kind === 'voucher'
-              ? [line.description, line.counterAccounts]
+              ? [line.description, noAccounting ? '' : line.counterAccounts]
                   .filter(Boolean)
                   .join(', ')
               : undefined
@@ -265,7 +273,7 @@ export function StockBookPage(): ReactElement {
         />
       );
     },
-    [t, language],
+    [t, language, noAccounting],
   );
 
   const top = useMemo<DataTableLine[]>(
@@ -367,7 +375,7 @@ export function StockBookPage(): ReactElement {
                   data.item.name,
                   data.item.uomName,
                   data.warehouse.name,
-                  data.account?.number
+                  data.account?.number && !noAccounting
                     ? t('stockReports.ledger.valuation', {
                         account: data.account.number,
                       })

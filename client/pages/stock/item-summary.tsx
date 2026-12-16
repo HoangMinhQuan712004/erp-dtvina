@@ -10,6 +10,7 @@ import {
   ItemStockFields,
 } from './item-stock-fields.js';
 import { useItemPanel } from './item-panel.js';
+import { useFeatureOff } from '#lib/features';
 
 /**
  * The side column of an item: "Có trong bảng giá" as before, then the stock fields as two groups of their own once the item is a stock
@@ -20,6 +21,7 @@ export function useItemStockSummary(
   place: CatalogPlace,
 ): readonly RecordSummaryItem[] {
   const { t } = useTranslation();
+  const noAccounting = useFeatureOff('accounting');
   const base = useItemSummary(bundle, place);
   const id = bundle ? String(bundle.record.id) : '';
   const panel = useItemPanel(id).data?.data;
@@ -47,7 +49,7 @@ export function useItemStockSummary(
         />
       ),
     },
-    ...(panel.isStockItem
+    ...(panel.isStockItem && !noAccounting
       ? [
           {
             label: t('stockUi.item.groups.accounting'),

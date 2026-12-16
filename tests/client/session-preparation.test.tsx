@@ -78,7 +78,13 @@ async function setup() {
   services.instance(realtimeClientToken, realtime as never);
   services.instance(authorizationClientToken, authz);
   // A route's page access (`useRouteCan`) reads the API client for the types the person may view.
-  services.instance(apiClientToken, { request } as never);
+  // The switched-off parts are read beside the handshake (.agents/rules/features.md), not as part of it.
+  services.instance(apiClientToken, {
+    request: (options: { path: string }) =>
+      options.path === 'features'
+        ? Promise.resolve({ data: { disabled: [] } })
+        : request(options),
+  } as never);
   const mounted = vi.fn();
   const cleaned = vi.fn();
   const accepted = vi.fn();

@@ -17,6 +17,8 @@ import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 
+import { isResourceClosed } from '../features/authz.js';
+import { featuresServiceToken } from '../features/service.js';
 import {
   PermissionAdminError,
   permissionAdminServiceToken,
@@ -175,6 +177,33 @@ export const permissionModuleRoutes: AppApiRouteContribution<Application> =
     const auth = app.container.resolve(authenticationToken);
     const authz = app.container.resolve(authorizationToken);
     const service = () => app.container.resolve(permissionAdminServiceToken);
+    const closed = () => app.container.resolve(featuresServiceToken).closed();
+    /** A module of something switched off is not there; its grants stay as they are. */
+    const assertOpen = async (module: string | { type: string; id: string }) => {
+      const off = await closed();
+      if (
+        typeof module === 'string'
+          ? off.types.has(module)
+          : isResourceClosed(off, module)
+      )
+        throw new ApiError({
+          status: 'NOT_FOUND',
+          reason: 'FEATURE_OFF',
+          domain: 'features',
+          message: 'There is nothing here: this part is switched off.',
+        });
+    };
+    const openHolders = async <T>(holders: Record<string, T>) => {
+      const off = await closed();
+      return Object.fromEntries(
+        Object.entries(holders).filter(([key]) => {
+          const [kind, type, id] = key.split(':');
+          return kind === 'doc'
+            ? !off.types.has(type)
+            : !isResourceClosed(off, { type, id });
+        }),
+      );
+    };
 
     router.use(PATH, auth.required(), authz.middleware());
 
@@ -200,7 +229,9 @@ export const permissionModuleRoutes: AppApiRouteContribution<Application> =
       }),
       async (context) =>
         context.json({
-          data: await translate(() => service().moduleHolders()),
+          data: await openHolders(
+            await translate(() => service().moduleHolders()),
+          ),
         }),
     );
 
@@ -218,6 +249,12 @@ export const permissionModuleRoutes: AppApiRouteContribution<Application> =
       apiValidator('query', ModuleQuery),
       async (context) => {
         const query = context.req.valid('query');
+        await assertOpen(
+          query.type ?? {
+            type: query.resourceType!,
+            id: query.resourceId!,
+          },
+        );
         const module = query.type
           ? { type: query.type }
           : { resource: { type: query.resourceType!, id: query.resourceId! } };
@@ -245,6 +282,7 @@ export const permissionModuleRoutes: AppApiRouteContribution<Application> =
       apiValidator('json', SaveModuleAccess),
       async (context) => {
         const input = context.req.valid('json');
+        await assertOpen('type' in input ? input.type : input.resource);
         const access = authzOf(context);
         const actor = {
           userId: access.identity.principal.id,

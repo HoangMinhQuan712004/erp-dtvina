@@ -1472,7 +1472,9 @@ test('performance: Gửi duyệt with 4 levels and 10 approvers, the Inbox count
   // The database layer reads a table's schema once into its metadata cache; those reads are not the submit's.
   const metadata =
     /sqlite_schema|pragma_|__nocobase_collection_metadata|information_schema|pg_catalog|pg_class|pg_index|pg_attribute/u;
+  // The switched-off list is read outside a request here; a real request has it from the middleware already.
   const listener = (query: { sql: string }) => {
+    if (/feature_?toggles/iu.test(query.sql)) return;
     if (depth > 0 && !metadata.test(query.sql)) count += 1;
   };
   const counted = <K extends 'prepareSubmit' | 'openRun'>(name: K) => {

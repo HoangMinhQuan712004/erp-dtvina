@@ -23,7 +23,7 @@ export const errors = {
   ACCOUNTING_STOCK_METHOD_UNSUPPORTED:
     'Phương pháp tính giá này chưa được hỗ trợ.',
   ACCOUNTING_STOCK_METHOD_LOCKED:
-    'Mặt hàng đã có phát sinh kho thì không đổi được phương pháp tính giá.',
+    'Đã có phát sinh kho thì không đổi được phương pháp tính giá.',
   ACCOUNTING_STOCK_ITEM_LOCKED:
     'Mặt hàng đã có phát sinh kho thì không đổi được trường này.',
   ACCOUNTING_STOCK_REPOST_PENDING:
@@ -78,21 +78,34 @@ export const errors = {
     'Phiếu kiểm kê cần tài khoản cho hàng thiếu và hàng thừa (tồn đầu kỳ cần tài khoản đối ứng).',
   ACCOUNTING_STOCK_COUNT_NO_CHANGE:
     'Không dòng nào khác số sổ nên không có gì để ghi sổ.',
-  ACCOUNTING_STOCK_BATCH_REQUIRED: 'Mặt hàng quản lý theo lô: dòng phải chọn lô.',
-  ACCOUNTING_STOCK_BATCH_UNKNOWN: 'Lô này chưa có cho mặt hàng. Lô chỉ được tạo khi nhập.',
-  ACCOUNTING_STOCK_BATCH_SHORTAGE: 'Lô không đủ hàng để xuất ở kho này. Giá đích danh không cho xuất âm theo lô.',
-  ACCOUNTING_STOCK_BATCH_RATE: 'Mỗi lô một giá. Nhập thêm vào lô đã có phải đúng giá của lô, hoặc tạo lô mới.',
-  ACCOUNTING_STOCK_BATCH_NOT_TRACKED: 'Giá đích danh tính theo lô: hãy bật \"Quản lý theo lô\" cho mặt hàng trước.',
-  ACCOUNTING_STOCK_CLOSING_COUNT_MISSING: 'Còn mặt hàng chưa có phiếu kiểm kê cuối kỳ đã ghi sổ.',
+  ACCOUNTING_STOCK_BATCH_REQUIRED:
+    'Mặt hàng quản lý theo lô: dòng phải chọn lô.',
+  ACCOUNTING_STOCK_BATCH_UNKNOWN:
+    'Lô này chưa có cho mặt hàng. Lô chỉ được tạo khi nhập.',
+  ACCOUNTING_STOCK_BATCH_SHORTAGE:
+    'Lô không đủ hàng để xuất ở kho này. Giá đích danh không cho xuất âm theo lô.',
+  ACCOUNTING_STOCK_BATCH_RATE:
+    'Mỗi lô một giá. Nhập thêm vào lô đã có phải đúng giá của lô, hoặc tạo lô mới.',
+  ACCOUNTING_STOCK_BATCH_NOT_TRACKED:
+    'Giá đích danh tính theo lô: hãy bật \"Quản lý theo lô\" cho mặt hàng trước.',
+  ACCOUNTING_STOCK_CLOSING_COUNT_MISSING:
+    'Còn mặt hàng chưa có phiếu kiểm kê cuối kỳ đã ghi sổ.',
   ACCOUNTING_STOCK_CLOSING_PERIOD: 'Kỳ kết chuyển không hợp lệ.',
-  ACCOUNTING_STOCK_CLOSING_NOT_PERIODIC: 'Chỉ công ty kiểm kê định kỳ mới kết chuyển cuối kỳ.',
-  ACCOUNTING_STOCK_CLOSING_BUSY: 'Còn lệnh tính lại hoặc lệnh kết chuyển khác đang chạy tới cuối kỳ.',
-  ACCOUNTING_STOCK_CLOSING_ORDER: 'Kỳ trước chưa kết chuyển, hoặc kỳ sau đã kết chuyển.',
-  ACCOUNTING_STOCK_CLOSING_SPLIT: 'Bảng chia trị giá xuất theo nơi dùng phải cộng đúng bằng trị giá xuất.',
-  ACCOUNTING_STOCK_CLOSING_BALANCE: 'Tài khoản 611 còn số dư sau kết chuyển, nên không ghi sổ.',
+  ACCOUNTING_STOCK_CLOSING_NOT_PERIODIC:
+    'Chỉ công ty kiểm kê định kỳ mới kết chuyển cuối kỳ.',
+  ACCOUNTING_STOCK_CLOSING_BUSY:
+    'Còn lệnh tính lại hoặc lệnh kết chuyển khác đang chạy tới cuối kỳ.',
+  ACCOUNTING_STOCK_CLOSING_ORDER:
+    'Kỳ trước chưa kết chuyển, hoặc kỳ sau đã kết chuyển.',
+  ACCOUNTING_STOCK_CLOSING_SPLIT:
+    'Bảng chia trị giá xuất theo nơi dùng phải cộng đúng bằng trị giá xuất.',
+  ACCOUNTING_STOCK_CLOSING_BALANCE:
+    'Tài khoản 611 còn số dư sau kết chuyển, nên không ghi sổ.',
 };
 
 export const permissions = {
+  stockSettings: 'Thiết lập kho',
+  stockSection: 'Kho',
   stockPeriodClosing: 'Kết chuyển cuối kỳ kho',
   stockLedger: 'Sổ kho',
   stockComparison: 'Giá trị kho so với sổ cái',

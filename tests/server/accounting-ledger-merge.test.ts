@@ -384,6 +384,8 @@ test('every column of the schema that names an account is moved by a merge', asy
     'purchase_invoices.letter_head',
     'customers.account_manager',
     'payment_requests.account',
+    // A switch, not an account.
+    'companies.enable_item_wise_inventory_account',
   ]);
   const candidates = columns.filter(
     ({ table, column }) =>

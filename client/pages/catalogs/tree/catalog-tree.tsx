@@ -55,6 +55,7 @@ import {
 } from './model.js';
 import { useTreeActions } from './tree-actions.js';
 import { useCatalogTree } from './use-tree.js';
+import { useVisibleDescription } from '#lib/visible-type';
 
 export type TreeConfig = CatalogConfig & {
   readonly tree: NonNullable<CatalogConfig['tree']>;
@@ -245,7 +246,7 @@ export function CatalogTreeView({
   const described = useListData<{ data: DocumentTypeDescription }>(
     `documents/${config.key}`,
   );
-  const description = described.data?.data;
+  const description = useVisibleDescription(config.key, described.data?.data);
   const options = useMemo(() => {
     const byValue = new Map<string, string>();
     for (const field of description?.fields ?? [])

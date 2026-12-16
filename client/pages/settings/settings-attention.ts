@@ -37,6 +37,8 @@ export interface AttentionInput {
     readonly taxId?: unknown;
     readonly address?: unknown;
   };
+  /** Kế toán off: the sentences name no invoice and no tax return. */
+  readonly noBooks?: boolean;
   /** Where each button leads, from the registered routes. */
   readonly to: {
     readonly organization?: string;
@@ -149,7 +151,11 @@ export function attentionItems(input: AttentionInput): AttentionItem[] {
         ? {
             label: 'settingsAttention.fresh.label',
             title: { key: 'settingsAttention.fresh.title' },
-            effect: { key: 'settingsAttention.fresh.effect' },
+            effect: {
+              key: input.noBooks
+                ? 'settingsAttention.fresh.effectPlain'
+                : 'settingsAttention.fresh.effect',
+            },
           }
         : {
             label: 'settingsAttention.company.label',
@@ -159,7 +165,11 @@ export function attentionItems(input: AttentionInput): AttentionItem[] {
                   ? 'settingsAttention.company.titleBoth'
                   : `settingsAttention.company.title.${missing[0]}`,
             },
-            effect: { key: 'settingsAttention.company.effect' },
+            effect: {
+              key: input.noBooks
+                ? 'settingsAttention.company.effectPlain'
+                : 'settingsAttention.company.effect',
+            },
           },
     });
   }

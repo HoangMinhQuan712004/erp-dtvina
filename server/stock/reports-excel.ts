@@ -1,6 +1,7 @@
 import type { DatabaseConnection } from '@nocobase/db';
 import ExcelJS from 'exceljs';
 
+import { companyToday } from '../accounting/company-today.js';
 import { bookDetail, bookSummary, valueComparison } from './reports-books.js';
 import type { Reach } from './reports-shared.js';
 import { balanceReport, ledgerReport } from './reports.js';
@@ -168,8 +169,9 @@ async function table(
   filters: Record<string, string>,
   reach: Reach,
   w: Record<string, string>,
+  booksOff: boolean,
 ): Promise<Table> {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = companyToday();
   if (report === 'ledger') {
     const data = await ledgerReport(connection, {
       from: filters.from,
@@ -429,12 +431,13 @@ async function table(
       warehouse: filters.warehouse,
       from: filters.from ?? today,
       to: filters.to ?? today,
+      everyAccount: booksOff,
       reach,
     });
     return {
       title: w.summary,
       lines: [
-        `${w.account}: ${data.account?.number ?? ''}`,
+        ...(booksOff ? [] : [`${w.account}: ${data.account?.number ?? ''}`]),
         `${data.from} - ${data.to}`,
       ],
       head: ['STT', w.item, w.opening, w.inValue, w.outValue, w.closing],
@@ -501,15 +504,33 @@ export function stockReportTitle(
   return WORDS[language][report] ?? report;
 }
 
+function withoutCounterColumn(table: Table, w: Record<string, string>): Table {
+  const at = table.head.indexOf(w.counter);
+  const cut = <T>(list: readonly T[]): T[] =>
+    list.filter((_, index) => index !== at);
+  return {
+    ...table,
+    lines: table.lines.filter((line) => !line.startsWith(`${w.account}:`)),
+    head: cut(table.head),
+    formats: cut(table.formats),
+    widths: cut(table.widths),
+    rows: table.rows.map((row) => cut(row)),
+  };
+}
+
 export async function stockReportWorkbook(
   connection: DatabaseConnection,
   report: StockReportKey,
   filters: Record<string, string>,
   reach: Reach,
   language: Language,
+  booksOff = false,
 ): Promise<{ bytes: Buffer; name: string; rows: number }> {
   const w = WORDS[language];
-  const content = await table(connection, report, filters, reach, w);
+  const full = await table(connection, report, filters, reach, w, booksOff);
+  // The detail book's column of the accounts opposite, and the line naming the stock account.
+  const content =
+    booksOff && report === 'book' ? withoutCounterColumn(full, w) : full;
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet(content.title.slice(0, 31));
   const title = sheet.addRow([content.title]);

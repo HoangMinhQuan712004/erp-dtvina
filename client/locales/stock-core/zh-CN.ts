@@ -62,9 +62,12 @@ export const errors = {
   ACCOUNTING_STOCK_COUNT_NO_CHANGE: '没有与账面不同的行，无需过账。',
   ACCOUNTING_STOCK_BATCH_REQUIRED: '该物料按批次管理：行必须填写批次。',
   ACCOUNTING_STOCK_BATCH_UNKNOWN: '该物料没有此批次。批次只能由入库创建。',
-  ACCOUNTING_STOCK_BATCH_SHORTAGE: '该批次库存不足，个别计价法不允许批次负库存。',
-  ACCOUNTING_STOCK_BATCH_RATE: '一批一价。向已有批次入库须按其单价，或新建批次。',
-  ACCOUNTING_STOCK_BATCH_NOT_TRACKED: '个别计价按批次计价：请先为该物料开启“按批次管理”。',
+  ACCOUNTING_STOCK_BATCH_SHORTAGE:
+    '该批次库存不足，个别计价法不允许批次负库存。',
+  ACCOUNTING_STOCK_BATCH_RATE:
+    '一批一价。向已有批次入库须按其单价，或新建批次。',
+  ACCOUNTING_STOCK_BATCH_NOT_TRACKED:
+    '个别计价按批次计价：请先为该物料开启“按批次管理”。',
   ACCOUNTING_STOCK_CLOSING_COUNT_MISSING: '仍有物料没有已过账的期末盘点。',
   ACCOUNTING_STOCK_CLOSING_PERIOD: '结转期间无效。',
   ACCOUNTING_STOCK_CLOSING_NOT_PERIODIC: '只有定期盘存的公司才做期末结转。',
@@ -75,6 +78,8 @@ export const errors = {
 };
 
 export const permissions = {
+  stockSettings: '库存设置',
+  stockSection: '库存',
   stockPeriodClosing: '库存期末结转',
   stockLedger: '库存分类账',
   stockComparison: '库存价值与总账对比',

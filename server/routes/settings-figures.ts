@@ -1,3 +1,8 @@
+import {
+  booksOff,
+  companySettingsItem,
+  withoutBooks,
+} from '../features/company-access.js';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import {
   authorizationToken,
@@ -19,12 +24,7 @@ import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 
-import { ACCOUNTING_SETTINGS } from '../providers/accounting.js';
-import {
-  AuditCursorError,
-  auditServiceToken,
-  type AuditEventRow,
-} from '../audit/service.js';
+import { AuditCursorError, auditServiceToken } from '../audit/service.js';
 import { organizationServiceToken } from '../organization/service.js';
 import { ORG_SETTINGS } from '../providers/organization.js';
 import { NOTIFICATION_SETTINGS } from '../notification-settings/service.js';
@@ -260,7 +260,13 @@ export const settingsFiguresRoutes: AppApiRouteContribution<Application> =
 
     router.get(
       `${BASE}/companyLog`,
-      requires({ type: 'settings', id: ACCOUNTING_SETTINGS.id }, 'read'),
+      createMiddleware(async (context, next) => {
+        await authzOf(context).require({
+          resource: { type: 'settings', id: await companySettingsItem(app) },
+          action: 'read',
+        });
+        await next();
+      }),
       describeRoute({
         tags: ['SettingsFigures'],
         summary: 'M3: the change log of the company',
@@ -284,16 +290,19 @@ export const settingsFiguresRoutes: AppApiRouteContribution<Application> =
             },
             () => true,
           );
+          const off = await booksOff(app);
           return context.json({
-            data: page.data.map((row: AuditEventRow) => ({
-              id: row.id,
-              occurredAt: row.occurredAt,
-              actorId: row.actorId,
-              actorName: row.actorName,
-              action: row.action,
-              result: row.result,
-              fields: (row.changes?.fields ?? {}) as Record<string, unknown>,
-            })),
+            data: (off ? page.data.map(withoutBooks) : page.data).map(
+              (row) => ({
+                id: row.id,
+                occurredAt: row.occurredAt,
+                actorId: row.actorId,
+                actorName: row.actorName,
+                action: row.action,
+                result: row.result,
+                fields: (row.changes?.fields ?? {}),
+              }),
+            ),
             meta: { nextCursor: page.nextCursor },
           });
         } catch (error) {

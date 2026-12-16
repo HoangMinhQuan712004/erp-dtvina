@@ -15,6 +15,7 @@ import {
   runReceipt,
   type OperationReceipt,
 } from '../shared/operation-receipt.js';
+import { companyToday } from './company-today.js';
 import { AccountingError } from './errors.js';
 import { fiscalYearName, fullYearEnd } from './fiscal-year.js';
 import { FRAMEWORK_CHART_KEY } from './framework.js';
@@ -85,6 +86,21 @@ export interface SetupServiceDeps {
   readonly connection: () => DatabaseConnection;
   readonly accounting: AccountingService;
   readonly documents: DocumentService;
+  /**
+   * With Kế toán off (.agents/rules/features.md) the books are kept underneath and nobody is asked about them: the
+   * declaration is the company's name and tax code, and the chart, the fiscal year and the stock accounting are these.
+   * `undefined` while Kế toán is on.
+   */
+  readonly unattended?: () => Promise<UnattendedBooks | undefined>;
+}
+
+export interface UnattendedBooks {
+  /** The chart of the regime the project's configuration names. */
+  readonly chart: string;
+  /** Makes the fiscal year of today; nobody may create one as a document while Kế toán is off. */
+  readonly openYear: (day: string) => Promise<void>;
+  /** The stock accounting of a company whose chart was just loaded. */
+  readonly stockDefaults: () => Promise<void>;
 }
 
 /** `YYYY-MM-DD` of a day that exists. */
@@ -126,7 +142,11 @@ export class SetupService {
         key: loaded ? (company?.chartOfAccounts ?? null) : null,
       },
       fiscalYear: year,
-      guide: declared ? await this.guide() : null,
+      // The steps after the declaration are the books' own (bank, opening balances): none while they are not shown.
+      guide:
+        declared && !(await this.deps.unattended?.())
+          ? await this.guide()
+          : null,
     };
   }
 
@@ -155,7 +175,10 @@ export class SetupService {
           'The company needs a name.',
           'companyName',
         );
-      const chart = before.chart.loaded ? before.chart.key : input.chart;
+      const books = await this.deps.unattended?.();
+      const chart = before.chart.loaded
+        ? before.chart.key
+        : (books?.chart ?? input.chart);
       if (
         !before.chart.loaded &&
         !Object.values(FRAMEWORK_CHART_KEY).includes(chart ?? '')
@@ -166,7 +189,7 @@ export class SetupService {
           'chart',
         );
       const start = input.fiscalYearStart ?? '';
-      if (!before.fiscalYear) {
+      if (!books && !before.fiscalYear) {
         if (!isDay(start))
           throw new AccountingError(
             'ACCOUNTING_SETUP_START',
@@ -193,9 +216,15 @@ export class SetupService {
         await installCommonMasters(tx.query);
         await installCompanyMasters(tx.query);
       });
-      if (!before.chart.loaded)
+      if (!before.chart.loaded) {
         await this.deps.accounting.loadTemplate(caller.userId, chart as string);
-      if (!before.fiscalYear) await this.makeYear(caller, start);
+        // A company that already had its chart keeps the method it uses.
+        await books?.stockDefaults();
+      }
+      if (!before.fiscalYear) {
+        if (books) await books.openYear(companyToday());
+        else await this.makeYear(caller, start);
+      }
     }
 
     // Read before the receipt's transaction opens: SQLite holds one connection.

@@ -5,12 +5,14 @@ import type { RecordPageBundle } from '#components/record-page/model';
 
 import { useWarehousePanel } from './warehouse-panel.js';
 import { Account, Figures, Place } from './warehouse-summary-blocks.js';
+import { useFeatureOff } from '#lib/features';
 
 /** The side column of a warehouse: the figures, the place and the account, each a group of its own (docs/design/kho-ui.md, mục 7). */
 export function useWarehouseSummary(
   bundle: RecordPageBundle | undefined,
 ): readonly RecordSummaryItem[] {
   const { t } = useTranslation();
+  const noAccounting = useFeatureOff('accounting');
   const id = bundle ? String(bundle.record.id) : '';
   const panel = useWarehousePanel(id).data?.data;
   if (!bundle || !panel) return [];
@@ -32,10 +34,14 @@ export function useWarehouseSummary(
         />
       ),
     },
-    {
-      label: t('stockUi.item.groups.accounting'),
-      section: true,
-      value: <Account panel={panel} />,
-    },
+    ...(noAccounting
+      ? []
+      : [
+          {
+            label: t('stockUi.item.groups.accounting'),
+            section: true,
+            value: <Account panel={panel} />,
+          },
+        ]),
   ];
 }

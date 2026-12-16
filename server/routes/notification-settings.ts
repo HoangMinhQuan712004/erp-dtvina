@@ -18,6 +18,7 @@ import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 
+import { booksOff } from '../features/company-access.js';
 import { CONTENT_LIMITS } from '../notification-settings/content.js';
 import { pushReminderToken } from '../notification-settings/push-reminder.js';
 import {
@@ -406,8 +407,16 @@ export const notificationSettingsRoutes: AppApiRouteContribution<Application> =
         operationId: 'listNotificationScenarios',
         responses: { '200': dataResponse(z.array(ScenarioSchema)), ...errors },
       }),
-      async (context) =>
-        context.json({ data: await settings().listScenarios() }),
+      async (context) => {
+        const scenarios = await settings().listScenarios();
+        // The kinds the books send stop with them (.agents/rules/features.md).
+        const off = await booksOff(app);
+        return context.json({
+          data: off
+            ? scenarios.filter(({ id }) => !id.startsWith('erp2.accounting.'))
+            : scenarios,
+        });
+      },
     );
 
     router.put(

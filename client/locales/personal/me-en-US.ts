@@ -259,7 +259,7 @@ const me = {
     addPermission: 'Add permission',
     added: 'Permission added to the key',
     emptyExample:
-      'For example: a key “Report sync” that can only view invoices and ends after 90 days.',
+      'For example: a key “Report sync” that can only view reports and ends after 90 days.',
   },
   profile: {
     title: 'Profile',
@@ -347,6 +347,7 @@ const me = {
     scopeRule: 'Only you see this and it applies only to your own chats.',
     newHeadline: 'You have not asked the assistant yet. Try one of these:',
     sample1: 'Which payment vouchers wait for my approval?',
+    sample1Plain: 'Which documents wait for my approval?',
     sample2: 'Which receivables are overdue this month?',
     sample3: 'Summarise the tasks I have given to others.',
     gotIt: 'Got it',

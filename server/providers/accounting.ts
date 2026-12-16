@@ -1,3 +1,6 @@
+import { ensureFiscalYearFor } from '../accounting/fiscal-year.js';
+import { featuresServiceToken } from '../features/service.js';
+import { unlessOff } from '../features/jobs.js';
 import { FX_CATALOGS } from '../accounting/fx-types.js';
 import { ASSET_CATALOGS } from '../accounting/asset-types.js';
 import { MAINTENANCE_CATALOGS } from '../accounting/maintenance-types.js';
@@ -261,6 +264,17 @@ export default class AccountingProvider extends ServiceProvider<Application> {
           registry: container.resolve(documentRegistryToken),
           holdsRole: (userId, role) =>
             container.resolve(accountingServiceToken).holdsRole(userId, role),
+          openYear: async (connection, day) => {
+            if (!container.has(featuresServiceToken)) return;
+            const off = await container
+              .resolve(featuresServiceToken)
+              .closed(connection);
+            if (!off.has('accounting')) return;
+            const type = container
+              .resolve(documentRegistryToken)
+              .get('fiscalYear');
+            if (type) await ensureFiscalYearFor(connection, type, day);
+          },
         }),
     );
     // The period closing voucher's own path (B10): the days of the period, the entries and the closing balances.
@@ -787,25 +801,25 @@ export default class AccountingProvider extends ServiceProvider<Application> {
     // The automatic reconciliation (B13): carries on a document whose process died, and at the minutes `0/N * * * *` names starts the
     // queued ones. Any process may run it: a document is held by a lease taken with an atomic update.
     await this.repostJob.addJob(
-      autoReconcileScheduleJob(() =>
+      this.gated('autoReconcile', autoReconcileScheduleJob(() =>
         this.app.container.resolve(autoReconcileServiceToken),
-      ),
+      )),
     );
     // B14: the auto repeat's and the subscription's daily work. The auto repeat runs every hour (safe to repeat: a date is made once);
     // the subscription's sweep runs once a day as ERPNext's `create_subscription_process` does (hooks.py:570, `daily_long`), and its first
     // invoice is made on the save (`after_insert`, the rule's `afterCreate`).
     await this.repostJob.addJob(
-      autoRepeatScheduleJob(() =>
+      this.gated('autoRepeat', autoRepeatScheduleJob(() =>
         this.app.container.resolve(autoRepeatServiceToken),
-      ),
+      )),
     );
     await this.repostJob.addJob(
-      subscriptionScheduleJob(() =>
+      this.gated('subscription', subscriptionScheduleJob(() =>
         this.app.container.resolve(subscriptionServiceToken),
-      ),
+      )),
     );
     await this.repostJob.addJob(
-      autoEmailReportScheduleJob(
+      this.gated('autoEmailReport', autoEmailReportScheduleJob(
         () => this.app.container.resolve(autoEmailReportServiceToken),
         (message, error) => {
           const c = this.app.container;
@@ -814,9 +828,17 @@ export default class AccountingProvider extends ServiceProvider<Application> {
               .getLogger('accounting-auto-email')
               .warn({ error: String(error) }, message);
         },
-      ),
+      )),
     );
     await this.repostJob.setup();
+  }
+
+  /** A job of a part that can be switched off: skipped while it is (.agents/rules/features.md). */
+  private gated<J extends { execute: (...args: never[]) => Promise<void> }>(
+    name: string,
+    job: J,
+  ): J {
+    return { ...job, execute: unlessOff(this.app.container, name, job.execute) };
   }
 
   override async shutdown(): Promise<void> {

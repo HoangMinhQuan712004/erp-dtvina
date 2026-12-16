@@ -136,7 +136,8 @@ const TEXT_ROWS: Readonly<
 /** Where the pickers of the company's links to the masters read their choices, and what they are called. */
 const MASTER_PICKS = {
   country: {
-    source: 'documents/supplier/options/country',
+    // Its own path, not a supplier's field: the company stays when Mua hàng is off or not granted.
+    source: 'accounting/company/countries',
     icon: Globe,
     tone: 'blue',
     noun: 'country',

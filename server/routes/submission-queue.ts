@@ -1,3 +1,4 @@
+import { companySettingsItem } from '../features/company-access.js';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import {
   authorizationToken,
@@ -75,9 +76,9 @@ export const submissionQueueRoutes: AppApiRouteContribution<Application> =
         });
       return { userId: principal.id, ctx };
     };
-    const isManager = (ctx: AuthorizationContext): Promise<boolean> =>
+    const isManager = async (ctx: AuthorizationContext): Promise<boolean> =>
       ctx.can({
-        resource: { type: 'settings', id: 'accounting.settings' },
+        resource: { type: 'settings', id: await companySettingsItem(app) },
         action: 'update',
       });
     /** Whoever may read the reports or the accounting settings opens the page; the rest of the rule is whose rows they see. */
@@ -88,7 +89,7 @@ export const submissionQueueRoutes: AppApiRouteContribution<Application> =
           action: 'view',
         })) ||
         (await ctx.can({
-          resource: { type: 'settings', id: 'accounting.settings' },
+          resource: { type: 'settings', id: await companySettingsItem(app) },
           action: 'read',
         }))
       )

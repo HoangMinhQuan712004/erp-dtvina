@@ -3,6 +3,8 @@ import { TriangleAlert } from 'lucide-react';
 import { Link } from 'react-router';
 import { useState, type ReactElement } from 'react';
 
+import { useFeatureOff } from '#lib/features';
+
 import { FormDialog, OverlayFooter, OverlayHeader } from '#components/overlay';
 import {
   Table,
@@ -63,6 +65,8 @@ export function PeriodCloseDialog({
   const write = useStockWrite();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
+  // Kế toán off: the dialog keeps the averages and says nothing of the entries it rewrites underneath.
+  const noAccounting = useFeatureOff('accounting');
   const language = i18n.language;
   const num = (value: number): string => numberText(value, language);
   const itemLine = (row: {
@@ -70,7 +74,7 @@ export function PeriodCloseDialog({
     itemNumber: string | null;
     stockAccountNumber: string | null;
   }): string =>
-    row.stockAccountNumber
+    row.stockAccountNumber && !noAccounting
       ? t('stockUi.period.dialog.itemLine', {
           code: row.itemNumber ?? row.itemCode,
           account: row.stockAccountNumber,
@@ -165,94 +169,98 @@ export function PeriodCloseDialog({
             </ul>
           ) : null}
 
-          <section className='flex flex-col gap-2'>
-            <h3 className='text-sm font-semibold'>
-              {t('stockUi.period.dialog.entries', {
-                day: dayText(preview.endDate),
-              })}
-            </h3>
-            <div className='hidden rounded-lg border sm:block'>
-              <Table data-column-lines>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t('stockUi.period.dialog.debit')}</TableHead>
-                    <TableHead>{t('stockUi.period.dialog.credit')}</TableHead>
-                    <TableHead className='text-right'>
-                      {t('stockUi.period.dialog.amount')}
-                    </TableHead>
-                    <TableHead>{t('stockUi.period.dialog.from')}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {preview.entries.map((entry) => (
-                    <TableRow
-                      key={`${entry.counterAccount}-${entry.stockAccount}`}
-                    >
-                      <TableCell>
-                        {[entry.counterNumber, entry.counterName]
-                          .filter(Boolean)
-                          .join(' ')}
+          {noAccounting ? null : (
+            <section className='flex flex-col gap-2'>
+              <h3 className='text-sm font-semibold'>
+                {t('stockUi.period.dialog.entries', {
+                  day: dayText(preview.endDate),
+                })}
+              </h3>
+              <div className='hidden rounded-lg border sm:block'>
+                <Table data-column-lines>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t('stockUi.period.dialog.debit')}</TableHead>
+                      <TableHead>{t('stockUi.period.dialog.credit')}</TableHead>
+                      <TableHead className='text-right'>
+                        {t('stockUi.period.dialog.amount')}
+                      </TableHead>
+                      <TableHead>{t('stockUi.period.dialog.from')}</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {preview.entries.map((entry) => (
+                      <TableRow
+                        key={`${entry.counterAccount}-${entry.stockAccount}`}
+                      >
+                        <TableCell>
+                          {[entry.counterNumber, entry.counterName]
+                            .filter(Boolean)
+                            .join(' ')}
+                        </TableCell>
+                        <TableCell>{entry.stockNumber}</TableCell>
+                        <TableCell className='text-right tabular-nums'>
+                          {num(entry.amount)}
+                        </TableCell>
+                        <TableCell className='text-muted-foreground'>
+                          {t('stockUi.period.dialog.rowsFrom', {
+                            count: entry.rows,
+                          })}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                  <TableFooter>
+                    <TableRow>
+                      <TableCell className='font-medium'>
+                        {t('stockUi.period.dialog.total')}
                       </TableCell>
-                      <TableCell>{entry.stockNumber}</TableCell>
-                      <TableCell className='text-right tabular-nums'>
-                        {num(entry.amount)}
+                      <TableCell />
+                      <TableCell className='text-right font-medium tabular-nums'>
+                        {num(
+                          preview.entries.reduce(
+                            (sum, entry) => sum + entry.amount,
+                            0,
+                          ),
+                        )}
                       </TableCell>
-                      <TableCell className='text-muted-foreground'>
+                      <TableCell className='font-medium'>
                         {t('stockUi.period.dialog.rowsFrom', {
-                          count: entry.rows,
+                          count: preview.rowCount,
                         })}
                       </TableCell>
                     </TableRow>
-                  ))}
-                </TableBody>
-                <TableFooter>
-                  <TableRow>
-                    <TableCell className='font-medium'>
-                      {t('stockUi.period.dialog.total')}
-                    </TableCell>
-                    <TableCell />
-                    <TableCell className='text-right font-medium tabular-nums'>
-                      {num(
-                        preview.entries.reduce(
-                          (sum, entry) => sum + entry.amount,
-                          0,
-                        ),
-                      )}
-                    </TableCell>
-                    <TableCell className='font-medium'>
+                  </TableFooter>
+                </Table>
+              </div>
+              <ul className='flex flex-col gap-2 sm:hidden'>
+                {preview.entries.map((entry) => (
+                  <li
+                    key={`${entry.counterAccount}-${entry.stockAccount}`}
+                    className='rounded-lg border p-3 text-sm'
+                  >
+                    <div className='flex justify-between gap-3 font-medium'>
+                      <span>
+                        {t('stockUi.period.dialog.pair', {
+                          debit: entry.counterNumber ?? '',
+                          credit: entry.stockNumber ?? '',
+                        })}
+                      </span>
+                      <span className='tabular-nums'>{num(entry.amount)}</span>
+                    </div>
+                    <p className='text-xs text-muted-foreground'>
                       {t('stockUi.period.dialog.rowsFrom', {
-                        count: preview.rowCount,
+                        count: entry.rows,
                       })}
-                    </TableCell>
-                  </TableRow>
-                </TableFooter>
-              </Table>
-            </div>
-            <ul className='flex flex-col gap-2 sm:hidden'>
-              {preview.entries.map((entry) => (
-                <li
-                  key={`${entry.counterAccount}-${entry.stockAccount}`}
-                  className='rounded-lg border p-3 text-sm'
-                >
-                  <div className='flex justify-between gap-3 font-medium'>
-                    <span>
-                      {t('stockUi.period.dialog.pair', {
-                        debit: entry.counterNumber ?? '',
-                        credit: entry.stockNumber ?? '',
-                      })}
-                    </span>
-                    <span className='tabular-nums'>{num(entry.amount)}</span>
-                  </div>
-                  <p className='text-xs text-muted-foreground'>
-                    {t('stockUi.period.dialog.rowsFrom', { count: entry.rows })}
-                  </p>
-                </li>
-              ))}
-            </ul>
-            <p className='text-xs text-muted-foreground'>
-              {t('stockUi.period.dialog.keeps')}
-            </p>
-          </section>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              <p className='text-xs text-muted-foreground'>
+                {t('stockUi.period.dialog.keeps')}
+              </p>
+            </section>
+          )}
 
           {preview.topChanges.length > 0 ? (
             <section className='flex flex-col gap-2'>

@@ -4,6 +4,7 @@ import { useCallback } from 'react';
 
 import { useListData } from '#hooks/use-list-data';
 import { remember } from '#lib/remembered-answers';
+import { useCompanyItem } from '#lib/features';
 
 /** The steps after the declaration, in the order the server sends them (server/accounting/setup.ts). */
 export type SetupStepKey =
@@ -35,11 +36,6 @@ export interface SetupStatus {
 
 export const SETUP_PATH = 'erp/setup';
 
-const SETUP_UPDATE = {
-  resource: { type: 'settings', id: 'accounting.settings' },
-  action: 'update',
-} as const;
-
 /**
  * The first setup, for whoever may do it; nobody else asks the server. `waiting` is true until it is known what the home
  * page should show, so the ordinary page never flashes before the declaration form. A failed read leaves the ordinary page.
@@ -53,7 +49,11 @@ export function useSetup(): {
   readonly reload: () => void;
 } {
   const api = useApiClient();
-  const may = useCan(SETUP_UPDATE);
+  const companyItem = useCompanyItem();
+  const may = useCan({
+    resource: { type: 'settings', id: companyItem },
+    action: 'update',
+  });
   const read = useListData<{ data: SetupStatus }>(SETUP_PATH, {
     active: may.can,
     remember: true,

@@ -14,11 +14,13 @@ import {
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
+import { booksOff, withoutBooks } from '../features/company-access.js';
 import {
   documentModule,
   SETTINGS_MODULES,
   SETTINGS_SUBSYSTEM,
 } from '../audit/modules.js';
+import { featuresServiceToken } from '../features/service.js';
 import {
   AUDIT_CATEGORIES,
   AUDIT_MAX_VALUES,
@@ -292,6 +294,10 @@ export const auditRoutes: AppApiRouteContribution<Application> =
       return {
         ...rest,
         ...preset,
+        // Kế toán off: the chart the machine loads by itself is nobody's doing to read about.
+        ...((await booksOff(app))
+          ? { withoutActions: ['accounting.chartLoad'] }
+          : {}),
         ...(hideRoutine === 'true' ? { hideRoutine: true } : {}),
         categories: rest.categories?.filter((item): item is AuditCategory =>
           (AUDIT_CATEGORIES as readonly string[]).includes(item),
@@ -346,8 +352,9 @@ export const auditRoutes: AppApiRouteContribution<Application> =
             groupVisibility(access),
           ),
         );
+        const off = await booksOff(app);
         return context.json({
-          data: page.data,
+          data: off ? page.data.map(withoutBooks) : page.data,
           meta: {
             nextCursor: page.nextCursor,
             prevCursor: page.prevCursor,
@@ -421,7 +428,7 @@ export const auditRoutes: AppApiRouteContribution<Application> =
         tags: ['Audit'],
         summary: 'The subsystems and modules that have audit rows',
         description:
-          "For the Phân hệ / module picker: System settings modules and document types, in the picker's order, each listed only when at least one row belongs to it (one index probe per module, kept for a minute). `title` is a translation key. Requires `settings:audit.events` read.",
+          "For the Phân hệ / module picker: System settings modules and document types, in the picker's order, each listed only when at least one row belongs to it (one index probe per module, kept for a minute); document types switched off are left out. `title` is a translation key. Requires `settings:audit.events` read.",
         operationId: 'listAuditModules',
         responses: {
           '200': dataResponse(
@@ -440,7 +447,12 @@ export const auditRoutes: AppApiRouteContribution<Application> =
       }),
       async (context) => {
         await authzOf(context).require({ resource: events, action: 'read' });
-        return context.json({ data: await modules() });
+        // Rows of a switched-off type stay readable; the picker no longer offers its module.
+        const off = await app.container.resolve(featuresServiceToken).closed();
+        const data = (await modules()).filter(
+          (entry) => !off.types.has(entry.module.replace(/^doc\./u, '')),
+        );
+        return context.json({ data });
       },
     );
 

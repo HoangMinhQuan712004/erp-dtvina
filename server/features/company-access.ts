@@ -1,0 +1,55 @@
+/**
+ * Who reads and saves the company and what hangs on it: `accounting.settings`, and with Kế toán off (that item is then
+ * refused to everyone) the System settings item instead.
+ */
+import type { Application } from '@nocobase/app-server/application';
+
+import type { AuditEventRow } from '../audit/service.js';
+import { ACCOUNTING_SETTINGS } from '../providers/accounting.js';
+import { SYSTEM_SETTINGS } from '../providers/features.js';
+import { featuresServiceToken } from './service.js';
+
+export const booksOff = async (app: Application): Promise<boolean> =>
+  (await app.container.resolve(featuresServiceToken).closed()).has(
+    'accounting',
+  );
+
+export async function companySettingsItem(app: Application): Promise<string> {
+  return (await booksOff(app)) ? SYSTEM_SETTINGS.id : ACCOUNTING_SETTINGS.id;
+}
+
+/** What the Company screen still shows and saves with Kế toán off; the rest of the row is the books'. */
+export const COMPANY_OPEN_FIELDS: readonly string[] = [
+  'companyName',
+  'taxId',
+  'country',
+  'dateOfEstablishment',
+  'address',
+  'phoneNo',
+  'email',
+  'website',
+  'registrationDetails',
+  'companyDescription',
+  'companyLogo',
+  'defaultLetterHead',
+  'defaultLetterHeadReport',
+  'defaultWarehouse',
+  'defaultInTransitWarehouse',
+];
+
+/** Kế toán off: a change of the company without the fields that are the books' own. */
+export function withoutBooks(row: AuditEventRow): AuditEventRow {
+  const fields = row.changes?.fields;
+  if (row.action !== 'accounting.companyUpdate' || !fields) return row;
+  return {
+    ...row,
+    changes: {
+      ...row.changes,
+      fields: Object.fromEntries(
+        Object.entries(fields).filter(([name]) =>
+          COMPANY_OPEN_FIELDS.includes(name),
+        ),
+      ),
+    },
+  };
+}

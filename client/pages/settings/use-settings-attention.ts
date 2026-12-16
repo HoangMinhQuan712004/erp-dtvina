@@ -3,6 +3,7 @@ import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { useMemo } from 'react';
 
 import { useListData } from '#hooks/use-list-data';
+import { useFeatureOff } from '#lib/features';
 import type { SettingsGroup } from '#lib/settings-arrangement';
 
 import { findRoute } from './find-route.js';
@@ -78,6 +79,7 @@ export function useSettingsAttention(
     ([on, read]) => on && !read.error && read.data === undefined,
   );
   const unknown = reads.some(([on, read]) => on && failed(read.error));
+  const noBooks = useFeatureOff('accounting');
   const to = useMemo(
     () => ({
       organization: entries.get('settingsOrganization')?.route.path,
@@ -101,6 +103,7 @@ export function useSettingsAttention(
             (row) => row.status === 'expired',
           ).length,
           company: company.data?.data,
+          noBooks,
           units: units.data?.data.length,
           roles: roles.data?.data.filter((role) => role.editable).length,
           to,
@@ -112,6 +115,7 @@ export function useSettingsAttention(
       invitations.data,
       push.data,
       company.data,
+      noBooks,
       units.data,
       roles.data,
       to,

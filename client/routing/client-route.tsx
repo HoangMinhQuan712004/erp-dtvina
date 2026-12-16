@@ -18,6 +18,7 @@ import {
 import { ErrorBoundary } from 'react-error-boundary';
 
 import { Loading } from '#components/loading';
+import { useFeatures } from '#lib/features';
 import {
   RouteChildPageHost,
   RouteChildPageHostBoundary,
@@ -31,6 +32,7 @@ import { Button } from '#components/ui/button';
 import { cn } from 'cn';
 
 import { useRouteCan } from './document-view-access.js';
+import { isSwitchableRoute } from './feature-routes.js';
 import { PageRouteScope } from './page-route-scope.js';
 import { loadRouteModule } from './route-modules.js';
 
@@ -55,6 +57,10 @@ export function ClientRoute({ route }: ClientRouteProps): ReactElement {
   const { can: allowed, isPending: accessLoading } = useRouteCan(
     authz === 'skip' ? undefined : authz,
   );
+  // Application change (.agents/rules/features.md): a page some switch could remove is not shown before the answer to
+  // what is off; the read runs beside the permission check, so it adds no wait after it.
+  const features = useFeatures();
+  const unknown = features.status !== 'ready' && isSwitchableRoute(route);
   const [componentModule, setComponentModule] =
     useState<AppClientRouteComponentModule>();
   const [loadError, setLoadError] = useState<unknown>();
@@ -125,11 +131,14 @@ export function ClientRoute({ route }: ClientRouteProps): ReactElement {
       : kind === 'child-page'
         ? 'child-page'
         : 'page';
-  const checking = checkAccess && accessLoading;
+  const checking =
+    (checkAccess && accessLoading) || (unknown && features.status !== 'failed');
   const denied = checkAccess && !accessLoading && !allowed;
+  const unread = unknown && features.status === 'failed';
   const Component = componentModule?.default;
   const [mounted, setMounted] = useState(false);
-  const present = Boolean(Component) && !denied && !loadError && !renderFailed;
+  const present =
+    Boolean(Component) && !denied && !unread && !loadError && !renderFailed;
   if (!checking && mounted !== present) setMounted(present);
   const rechecking = checking && mounted && !loadError && !renderFailed;
   // Activity disconnects form effects, including dirty registrations. This guard stays outside it and refuses
@@ -148,6 +157,15 @@ export function ClientRoute({ route }: ClientRouteProps): ReactElement {
   let content: ReactNode;
   // A settled denial wins over an older load failure: the viewer may not see this page at all.
   if (denied) content = <ClientPageDenied route={route} region={region} />;
+  else if (unread)
+    // What is off could not be read: nothing that might be off is opened.
+    content = (
+      <ClientPageError
+        route={route}
+        region={region}
+        onRetry={() => void features.reload()}
+      />
+    );
   else if (loadError)
     content = (
       <ClientPageError

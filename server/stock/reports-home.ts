@@ -117,7 +117,8 @@ export async function stockHome(
     Boolean(await knex<Row>('stock_reconciliations').first('id'));
   const isNew = !hasLedger && !anyVoucher;
   if (!hasLedger) attention.noOpening = true;
-  if (!context.settings.valuationMethod) attention.noMethod = true;
+  if (!context.settings.valuationMethod && !context.company.valuationMethod)
+    attention.noMethod = true;
   let recent: StockHome['recent'];
   if (flags.vouchers) {
     const transit: Row | undefined = await knex<Row>('stock_entries')

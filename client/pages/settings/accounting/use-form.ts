@@ -9,6 +9,7 @@ import { errorDetails } from '../user-admin/model.js';
 import { refreshBrand } from '../../../lib/brand-theme.js';
 import { keyExists } from './row-text.js';
 import { useErrorWords } from './words.js';
+import { useCompanyItem } from '#lib/features';
 
 const BRAND_FIELDS: ReadonlySet<string> = new Set([
   'companyLogo',
@@ -90,8 +91,16 @@ export function useAccountingForm(
   const navigate = useNavigate();
   const toaster = useToaster();
   const words = useErrorWords();
+  const companyItem = useCompanyItem();
   const canUpdate = useCan({
-    resource: { type: 'settings', id: 'accounting.settings' },
+    // Kho's settings have an item of their own, which is what is left to ask with Kế toán off.
+    resource: {
+      type: 'settings',
+      id:
+        path === 'settings/stock' && companyItem !== 'accounting.settings'
+          ? 'stock.settings'
+          : companyItem,
+    },
     action: 'update',
   }).can;
   const main = useSettingsData<{ data: Draft }>(path);

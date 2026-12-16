@@ -4,8 +4,7 @@ export const stockUi = {
   methods: {
     specific: {
       label: 'Specific identification',
-      description:
-        'Each issue takes the price of its own lot.',
+      description: 'Each issue takes the price of its own lot.',
     },
     movingAverage: {
       label: 'Moving average',
@@ -54,6 +53,7 @@ export const stockUi = {
         title: 'Costing',
         description:
           'The inventory accounting method and how issues are priced.',
+        descriptionPlain: 'How issue prices are calculated.',
       },
       lock: {
         title: 'Stock freeze',
@@ -168,13 +168,23 @@ export const stockUi = {
     kind: 'Period kind',
     period: 'Period',
     kinds: { month: 'Month', quarter: 'Quarter', year: 'Year' },
-    ruleTt133: 'Under Circular 133, Articles 60, 61 and 62: the value issued is opening plus receipts less the counted closing stock, posted Dr 632 or the use, Cr 611.',
-    ruleTt99: 'Under Circular 99, clause 13 point b: the value issued is opening plus receipts less the counted closing stock, posted Dr the use, Cr the stock account, without 611 or 631.',
-    unregulated: 'The law does not say how to split the value issued by use; the software splits it by the expense account on the issue vouchers, the rest to 632 (goods, finished goods) or 631/632 (materials, tools). You can change the split before posting.',
-    totals: { openingValue: 'Opening stock', receiptValue: 'Receipts in the period', closingValue: 'Closing stock', issueValue: 'Value issued' },
-    missing: '{{count}} items have no approved count on the last day of the period, so it cannot be carried over yet.',
+    ruleTt133:
+      'Under Circular 133, Articles 60, 61 and 62: the value issued is opening plus receipts less the counted closing stock, posted Dr 632 or the use, Cr 611.',
+    ruleTt99:
+      'Under Circular 99, clause 13 point b: the value issued is opening plus receipts less the counted closing stock, posted Dr the use, Cr the stock account, without 611 or 631.',
+    unregulated:
+      'The law does not say how to split the value issued by use; the software splits it by the expense account on the issue vouchers, the rest to 632 (goods, finished goods) or 631/632 (materials, tools). You can change the split before posting.',
+    totals: {
+      openingValue: 'Opening stock',
+      receiptValue: 'Receipts in the period',
+      closingValue: 'Closing stock',
+      issueValue: 'Value issued',
+    },
+    missing:
+      '{{count}} items have no approved count on the last day of the period, so it cannot be carried over yet.',
     splitTitle: 'Value issued split by use',
-    splitHint: 'The total of each stock account must equal the value issued from it.',
+    splitHint:
+      'The total of each stock account must equal the value issued from it.',
     stockAccount: 'Stock account',
     useAccount: 'Use',
     amount: 'Amount',
@@ -184,9 +194,17 @@ export const stockUi = {
     saveSplits: 'Save the split',
     cancel: 'Cancel carry-over',
     cancelTitle: 'Cancel the carry-over of this period?',
-    cancelBody: 'Its entries are reversed and the period opens again to stock vouchers. Only possible while the next period has no carry-over.',
+    cancelBody:
+      'Its entries are reversed and the period opens again to stock vouchers. Only possible while the next period has no carry-over.',
     cancelReason: 'Cancelled from the stock period-end page',
-    status: { none: 'Not carried over', draft: 'Figures not worked out', running: 'Working out', ready: 'Worked out, ready to post', failed: 'Working out failed', posted: 'Carried over' },
+    status: {
+      none: 'Not carried over',
+      draft: 'Figures not worked out',
+      running: 'Working out',
+      ready: 'Worked out, ready to post',
+      failed: 'Working out failed',
+      posted: 'Carried over',
+    },
     previewFailed: 'This period cannot be previewed.',
     failed: 'It could not be done.',
   },
@@ -196,6 +214,8 @@ export const stockUi = {
       'What to do when a month ends so that costs and stock are right.',
     perpetualNote:
       'Every voucher posts to the stock ledger and the GL at once; at month end the items priced by the period are closed.',
+    perpetualNotePlain:
+      'Each voucher posts to the stock ledger at once; at month end, close the items priced by period.',
     periodicNote:
       'Issues in the month post quantities to the stock ledger; the value follows the carry-over.',
     periodicNext: 'The period-end carry-over comes in the next step.',
@@ -251,6 +271,8 @@ export const stockUi = {
       "The month's issues go back to the provisional price and the month is unfrozen; closing again re-prices from the start.",
     reopenFailed: 'Could not reopen.',
     closeFailed: 'Could not close.',
+    orderPlain:
+      'Months are closed one after another. Closing works out the issue rate of each issue again and changes only amounts.',
     order:
       "Months close one after another. The close rewrites the entry of each issue with that voucher's own counter account and changes only the amount.",
     dialog: {
@@ -382,7 +404,8 @@ export const stockUi = {
       accounting: 'Accounting',
     },
     hasBatchNo: 'Kept by batch',
-    hasBatchNoHint: 'Each batch has its own number and price; issues, transfers and counts must pick a batch. Needed before specific identification is used; fixed once the item has stock entries.',
+    hasBatchNoHint:
+      'Each batch has its own number and price; issues, transfers and counts must pick a batch. Needed before specific identification is used; fixed once the item has stock entries.',
     isStockItem: 'Keep in stock',
     lockedStock:
       '{{formatted}} stock ledger rows exist, so this cannot be turned off.',

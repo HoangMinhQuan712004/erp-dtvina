@@ -37,6 +37,7 @@ import { Skeleton } from '#components/ui/skeleton';
 import type { Tone } from '#components/tone';
 
 import { useStockBreadcrumb, useStockExport, type Params } from './model.js';
+import { useFeatureOff } from '#lib/features';
 
 export type StockReportKey =
   'ledger' | 'balance' | 'book' | 'summary' | 'comparison';
@@ -70,9 +71,14 @@ export function ReportPicker({
   readonly kind: Kind;
   readonly value: string;
   readonly onChange: (id: string) => void;
-}): ReactElement {
+}): ReactElement | null {
   const { t } = useTranslation();
+  const noGroups = useFeatureOff('itemGroup');
+  const noAccounting = useFeatureOff('accounting');
   const own = KIND[kind];
+  // Application change (.agents/rules/features.md): no filter on a switched-off part.
+  if ((kind === 'group' && noGroups) || (kind === 'account' && noAccounting))
+    return null;
   return (
     <div
       className={cn('w-full min-w-0', kind === 'item' ? 'sm:w-64' : 'sm:w-44')}
@@ -162,6 +168,8 @@ export function ReportFrame({
   readonly strip?: ReactNode;
   readonly children: ReactNode;
 }): ReactElement {
+  // Saved reports are kept by the books' own path, closed with Kế toán off (.agents/rules/features.md).
+  const noBooks = useFeatureOff('accounting');
   const { t } = useTranslation();
   const toaster = useToaster();
   const [, setSearch] = useSearchParams();
@@ -229,7 +237,7 @@ export function ReportFrame({
           </Popover>
         ) : null}
         {inline}
-        {saved ? (
+        {saved && !noBooks ? (
           <CustomReportsMenu
             reportKey={`stock.${reportKey}`}
             query={query}

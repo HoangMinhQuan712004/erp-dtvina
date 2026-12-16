@@ -213,6 +213,7 @@ describe('System settings navigation', () => {
           ['settingsOrganization', '/settings/organization'],
           ['settingsUsers', '/settings/users'],
           ['settingsPermissions', '/settings/permissions'],
+          ['settingsFeatures', '/settings/features'],
         ],
       ],
       [
@@ -312,6 +313,7 @@ describe('the four groups of System settings', () => {
           'settingsOrganization',
           'settingsUsers',
           'settingsPermissions',
+          'settingsFeatures',
         ],
       ],
       [
@@ -380,9 +382,12 @@ describe('the four groups of System settings', () => {
   it('still shows the company to a viewer of the accounting settings alone', async () => {
     const { routes } = await resolveAppRuntime(appRuntime);
     const denied = new Set(
-      ['settingsOrganization', 'settingsUsers', 'settingsPermissions'].map(
-        (name) => routeKey(find(routes, name)),
-      ),
+      [
+        'settingsFeatures',
+        'settingsOrganization',
+        'settingsUsers',
+        'settingsPermissions',
+      ].map((name) => routeKey(find(routes, name))),
     );
     const company = buildSettingsCatalog(routes, denied)[0]!;
     expect(company.route.name).toBe('systemSettings.account');

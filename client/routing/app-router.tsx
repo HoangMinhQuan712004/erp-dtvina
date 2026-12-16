@@ -16,6 +16,9 @@ import { renderRouteTree } from './route-tree.js';
 import { StandalonePageLayout } from './standalone-page-layout.js';
 import { SessionPreparation } from './session-preparation.js';
 import { SettingsRedirect } from './settings-redirect.js';
+import { openRoutes } from './feature-routes.js';
+import { FeaturesProvider } from './features-provider.js';
+import { useFeatures } from '#lib/features';
 import { SETTINGS_REDIRECTS } from '#lib/settings-redirects';
 import { forgetAnswers } from '#lib/remembered-answers';
 
@@ -54,9 +57,24 @@ function RequiredPageLayout({
 }
 
 export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
+  const { session } = useAuthentication();
+  return (
+    <FeaturesProvider userId={session?.user.id}>
+      <AppRoutes clientRoutes={clientRoutes} />
+    </FeaturesProvider>
+  );
+}
+
+function AppRoutes({ clientRoutes }: AppRouterProps): ReactElement {
+  // Application change (.agents/rules/features.md): what is switched off has no route here.
+  const { answer } = useFeatures();
+  const offered = useMemo(
+    () => openRoutes(clientRoutes, answer.disabled),
+    [clientRoutes, answer],
+  );
   const routeGroups = useMemo(() => {
     // Settings pages render in the same shell, under the application's own Settings group.
-    const routes = withSettingsShell(clientRoutes);
+    const routes = withSettingsShell(offered);
     const required = filterRouteTree(
       routes,
       (route) => route.auth === 'required',
@@ -67,7 +85,7 @@ export function AppRouter({ clientRoutes }: AppRouterProps): ReactElement {
       required,
       hasStandalone: hasStandaloneRoutes(required),
     };
-  }, [clientRoutes]);
+  }, [offered]);
 
   // Application change (docs/design/perf-server.md, "Đợt 4"): once the session is known, the modules of the pages the
   // address names start loading, beside the permissions, not after them and their parents are drawn.

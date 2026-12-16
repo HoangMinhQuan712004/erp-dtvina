@@ -1,3 +1,5 @@
+import { withoutHidden } from '../features/hidden.js';
+import { featuresServiceToken } from '../features/service.js';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import {
   authorizationToken,
@@ -189,7 +191,14 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
     async (context) => {
       await may(context, STOCK_ENTRY, ['create']);
       const { id } = context.req.valid('param');
-      return context.json({ data: await translate(() => receiveDraft(database(), id)) });
+      const draft = await translate(() => receiveDraft(database(), id));
+      const off = (await app.container.resolve(featuresServiceToken).closed());
+      return context.json({
+        data: {
+          ...draft,
+          header: withoutHidden(off.hiddenFields[STOCK_ENTRY], draft.header),
+        },
+      });
     },
   );
 
@@ -211,10 +220,14 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
       return context.json({
         data: await translate(async () => {
           try {
-            return await previewWithNames(
+            const view = await previewWithNames(
               database(),
               await previewVoucher(database(), stock, { type: STOCK_ENTRY, id, actorId }),
             );
+            // With Kế toán off the entries are made underneath and shown to nobody.
+            return (await app.container.resolve(featuresServiceToken).closed()).has('accounting')
+              ? { ...view, entries: [] }
+              : view;
           } catch (caught) {
             // A draft the posting would refuse (stock short, a frozen day) is an answer, not a failure of the call: the tab says why.
             if (caught instanceof DocumentError)
@@ -305,10 +318,13 @@ export const stockVoucherRoutes: AppApiRouteContribution<Application> = defineAp
       return context.json({
         data: await translate(async () => {
           try {
-            return await previewWithNames(
+            const view = await previewWithNames(
               database(),
               await previewVoucher(database(), stock, { type: STOCK_RECONCILIATION, id, actorId }),
             );
+            return (await app.container.resolve(featuresServiceToken).closed()).has('accounting')
+              ? { ...view, entries: [] }
+              : view;
           } catch (caught) {
             // A draft the posting would refuse (stock short, a frozen day) is an answer, not a failure of the call: the tab says why.
             if (caught instanceof DocumentError)

@@ -17,11 +17,15 @@ export const soatLam = {
     paperEmail: 'Email',
     paperWebsite: 'Website',
     paperTitle: 'SALES INVOICE',
+    paperTitleStock: 'GOODS RECEIPT',
     paperNumber: 'No. HDBH-{{year}}-00412, dated {{date}}',
-    paperTable: 'the document\'s item table',
-    previewMissing: 'No tax ID or address yet, so the header leaves both lines out.',
+    paperNumberStock: 'No. PNK-{{year}}-00412, dated {{date}}',
+    paperTable: "the document's item table",
+    previewMissing:
+      'No tax ID or address yet, so the header leaves both lines out.',
     previewMissingTaxId: 'No tax ID yet, so the header leaves that line out.',
-    previewMissingAddress: 'No address yet, so the header leaves that line out.',
+    previewMissingAddress:
+      'No address yet, so the header leaves that line out.',
   },
   roles: {
     empty:
@@ -56,6 +60,7 @@ export const soatLam = {
       seriesCreate: 'created the number series {{what}}',
       seriesDelete: 'deleted the number series {{what}}',
       seriesUpdate: 'changed the number series {{what}} ({{fields}})',
+      featuresUpdate: 'changed which modules and features are on',
       printDefaultOn: 'made {{what}} the default print template',
       printDefaultOff: 'removed the default from print template {{what}}',
       printUpload: 'uploaded print template {{what}} for {{type}}',

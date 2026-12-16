@@ -1,3 +1,4 @@
+import { useFeatureOff } from '#lib/features';
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CircleAlert, Store } from 'lucide-react';
@@ -10,7 +11,13 @@ import {
 } from 'react';
 import { cn } from 'cn';
 
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '#components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '#components/ui/select';
 
 import {
   DocBar,
@@ -34,7 +41,11 @@ import type {
   DescribedField,
   DocumentTypeDescription,
 } from '#components/document-list';
-import { PropertyGroup, FigureRow, ReadRow } from '#components/record-frame/groups';
+import {
+  PropertyGroup,
+  FigureRow,
+  ReadRow,
+} from '#components/record-frame/groups';
 import { Button } from '#components/ui/button';
 import { useLatest } from '#hooks/use-latest';
 import { dayText } from '#lib/day-text';
@@ -100,7 +111,8 @@ const COLUMN_WIDTH = {
 } as const;
 
 /** The figures of the voucher's row that the server wrote at confirmation (read only). */
-const stored = (row: LineDraft, name: string): number => numberOf(row.values[name]);
+const stored = (row: LineDraft, name: string): number =>
+  numberOf(row.values[name]);
 
 /**
  * The stock entry as one frame, for the add form, the draft and the read view alike (docs/design/kho-ui.md, mục 1; record-layout.md).
@@ -124,6 +136,8 @@ export function EntryFields({
 }: EntryFieldsProps): ReactElement {
   const { t, i18n } = useTranslation();
   const api = useApiClient();
+  // Kế toán off: nothing of the accounts, cost centres or the books (tat-phan-he-kiem-ke 2.3, 2.4).
+  const noAccounting = useFeatureOff('accounting');
   const language = i18n.language;
   const editing = Boolean(onChange);
   const values = draft.values;
@@ -133,13 +147,21 @@ export function EntryFields({
   const warehouses = useCatalogRows('warehouse');
   const uoms = useCatalogRows('uom');
   const type = types.byId.get(values.stockEntryType ?? '');
-  const batchItems = useBatchTracked(items.map((row) => row.values.itemCode ?? ''));
-  const showBatch = batchItems.size > 0 || items.some((row) => Boolean(row.values.batchNo));
-  const purpose = ((type?.purpose as EntryPurpose | undefined) ??
+  const batchItems = useBatchTracked(
+    items.map((row) => row.values.itemCode ?? ''),
+  );
+  const showBatch =
+    batchItems.size > 0 || items.some((row) => Boolean(row.values.batchNo));
+  const purpose =
+    (type?.purpose as EntryPurpose | undefined) ??
     (values.purpose as EntryPurpose | undefined) ??
-    'materialIssue');
+    'materialIssue';
   const [openedAt] = useState(() =>
-    new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }),
+    new Date().toLocaleTimeString('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }),
   );
   const twoStep = type?.addToTransit === true || values.addToTransit === 'true';
   const receipt = Boolean(values.outgoingStockEntry);
@@ -155,7 +177,9 @@ export function EntryFields({
     [description],
   );
   const costFields = useMemo(
-    () => description.lines.find((line) => line.key === 'additionalCosts')?.fields ?? [],
+    () =>
+      description.lines.find((line) => line.key === 'additionalCosts')
+        ?.fields ?? [],
     [description],
   );
   const label = (name: string): string => {
@@ -164,7 +188,8 @@ export function EntryFields({
   };
   const lineField = (name: string): DescribedField | undefined =>
     lineFields.find((field) => field.name === name);
-  const money = (value: number | string): string => formatAmount(String(value || 0), language);
+  const money = (value: number | string): string =>
+    formatAmount(String(value || 0), language);
   /** A rate shows to two places (the company's money precision), never the raw 52333.073048. */
   const rate2 = (value: number): string => money(Math.round(value * 100) / 100);
 
@@ -177,13 +202,25 @@ export function EntryFields({
   });
   // A line that names a lot is worth the lot's own price and is short against the lot's stock, not the warehouse's (K1c; the server
   // does the same when confirming). The lot's figures come from its cell as soon as it is chosen.
-  const [lots, setLots] = useState<Readonly<Record<string, { readonly qty: number; readonly unitCost: number } | null>>>({});
-  const settleLot = useCallback((rowKey: string, lot: { readonly qty: number; readonly unitCost: number } | null): void => {
-    setLots((held) => {
-      const was = held[rowKey] ?? null;
-      return was?.qty === lot?.qty && was?.unitCost === lot?.unitCost ? held : { ...held, [rowKey]: lot };
-    });
-  }, []);
+  const [lots, setLots] = useState<
+    Readonly<
+      Record<string, { readonly qty: number; readonly unitCost: number } | null>
+    >
+  >({});
+  const settleLot = useCallback(
+    (
+      rowKey: string,
+      lot: { readonly qty: number; readonly unitCost: number } | null,
+    ): void => {
+      setLots((held) => {
+        const was = held[rowKey] ?? null;
+        return was?.qty === lot?.qty && was?.unitCost === lot?.unitCost
+          ? held
+          : { ...held, [rowKey]: lot };
+      });
+    },
+    [],
+  );
   const byRow = useMemo(() => {
     const merged = new Map(context.byRow);
     let before = new Map<string, number>();
@@ -215,7 +252,10 @@ export function EntryFields({
   const commit = (next: CatalogDraft): void => onChange?.(next);
   const set = (name: string, value: string): void =>
     commit({ ...draftNow(), values: { ...draftNow().values, [name]: value } });
-  const setRows = (key: 'items' | 'additionalCosts', next: readonly LineDraft[]): void => {
+  const setRows = (
+    key: 'items' | 'additionalCosts',
+    next: readonly LineDraft[],
+  ): void => {
     const now = draftNow();
     commit({ ...now, lines: { ...now.lines, [key]: next } });
   };
@@ -245,7 +285,9 @@ export function EntryFields({
         path: `documents/item/records/${encodeURIComponent(id)}`,
       })
       .then(({ data }) => {
-        const found = (draftNow().lines.items ?? []).find((item) => item.key === row.key);
+        const found = (draftNow().lines.items ?? []).find(
+          (item) => item.key === row.key,
+        );
         if (found?.values.itemCode !== id) return;
         patchRow('items', row.key, (held) => ({
           ...held,
@@ -264,15 +306,22 @@ export function EntryFields({
     problems[`lines.items.${index}.${name}`];
 
   /** What the lines above a line already take from each lot of the same item and warehouse, for the list's "còn N sau dòng k". */
-  const takenBefore = (index: number): ReadonlyMap<string, { readonly qty: number; readonly line: number }> => {
+  const takenBefore = (
+    index: number,
+  ): ReadonlyMap<string, { readonly qty: number; readonly line: number }> => {
     const me = items[index];
     const taken = new Map<string, { qty: number; line: number }>();
     const here = me?.values.sWarehouse || values.fromWarehouse || '';
     items.slice(0, index).forEach((row, at) => {
-      if (!row.values.batchNo || row.values.itemCode !== me?.values.itemCode) return;
-      if ((row.values.sWarehouse || values.fromWarehouse || '') !== here) return;
+      if (!row.values.batchNo || row.values.itemCode !== me?.values.itemCode)
+        return;
+      if ((row.values.sWarehouse || values.fromWarehouse || '') !== here)
+        return;
       const held = taken.get(row.values.batchNo);
-      taken.set(row.values.batchNo, { qty: (held?.qty ?? 0) + (Number(row.values.qty) || 0), line: at + 1 });
+      taken.set(row.values.batchNo, {
+        qty: (held?.qty ?? 0) + (Number(row.values.qty) || 0),
+        line: at + 1,
+      });
     });
     return taken;
   };
@@ -288,13 +337,22 @@ export function EntryFields({
       );
     }
     const found = byRow.get(row.key);
-    if (!found) return <span className='text-muted-foreground'>{context.loading ? '' : '-'}</span>;
+    if (!found)
+      return (
+        <span className='text-muted-foreground'>
+          {context.loading ? '' : '-'}
+        </span>
+      );
     if (found.shortBy > 0)
       return (
         <span className='flex flex-col items-end leading-tight' data-short=''>
-          <span className='font-medium text-destructive tabular-nums'>{money(found.onHand)}</span>
+          <span className='font-medium text-destructive tabular-nums'>
+            {money(found.onHand)}
+          </span>
           <span className='text-12 text-destructive'>
-            {t('stockScreens.entry.lines.short', { count: money(found.shortBy) })}
+            {t('stockScreens.entry.lines.short', {
+              count: money(found.shortBy),
+            })}
           </span>
         </span>
       );
@@ -302,7 +360,9 @@ export function EntryFields({
       return (
         <span className='flex flex-col items-end leading-tight'>
           <span className='tabular-nums'>{money(found.onHand)}</span>
-          <span className='text-12 text-muted-foreground'>{t('stockScreens.entry.batch.left')}</span>
+          <span className='text-12 text-muted-foreground'>
+            {t('stockScreens.entry.batch.left')}
+          </span>
         </span>
       );
     return <span className='tabular-nums'>{money(found.onHand)}</span>;
@@ -318,19 +378,39 @@ export function EntryFields({
         <span className='flex flex-col items-end leading-tight'>
           <span className='tabular-nums'>{rate2(found.estimatedRate)}</span>
           {found.provisional ? (
-            <span className='text-12 text-tone-amber-foreground'>{t('stockScreens.entry.lines.provisional')}</span>
+            <span className='text-12 text-tone-amber-foreground'>
+              {t('stockScreens.entry.lines.provisional')}
+            </span>
           ) : null}
         </span>
       );
     }
-    return <span className='tabular-nums'>{rate2(stored(row, 'valuationRate'))}</span>;
+    return (
+      <span className='tabular-nums'>
+        {rate2(stored(row, 'valuationRate'))}
+      </span>
+    );
   };
 
   const amountCell = (row: LineDraft): ReactNode => {
-    if (!row.values.itemCode) return <span className='text-muted-foreground'>{t('stockScreens.entry.lines.notCalculated')}</span>;
-    if (!live) return <span className='font-medium tabular-nums'>{money(Math.round(stored(row, 'amount')))}</span>;
+    if (!row.values.itemCode)
+      return (
+        <span className='text-muted-foreground'>
+          {t('stockScreens.entry.lines.notCalculated')}
+        </span>
+      );
+    if (!live)
+      return (
+        <span className='font-medium tabular-nums'>
+          {money(Math.round(stored(row, 'amount')))}
+        </span>
+      );
     const value = rowAmount(row, purpose, byRow.get(row.key));
-    return <span className='font-semibold tabular-nums'>{money(Math.round(value))}</span>;
+    return (
+      <span className='font-semibold tabular-nums'>
+        {money(Math.round(value))}
+      </span>
+    );
   };
 
   const receivedCell = (row: LineDraft): ReactNode => {
@@ -339,14 +419,18 @@ export function EntryFields({
     const at = warehouses.name(values.toWarehouse);
     if (!sent) return '';
     return got >= sent ? (
-      <span className='font-medium text-tone-green-foreground'>{t('stockScreens.entry.lines.receivedFull')}</span>
+      <span className='font-medium text-tone-green-foreground'>
+        {t('stockScreens.entry.lines.receivedFull')}
+      </span>
     ) : got > 0 ? (
       <span className='font-medium text-tone-amber-foreground tabular-nums'>
         {money(got)} / {money(sent)}
         {at ? <span className='sr-only'> {at}</span> : null}
       </span>
     ) : (
-      <span className='text-muted-foreground'>{t('stockScreens.entry.lines.notReceived')}</span>
+      <span className='text-muted-foreground'>
+        {t('stockScreens.entry.lines.notReceived')}
+      </span>
     );
   };
 
@@ -356,10 +440,12 @@ export function EntryFields({
       live ? (
         <div className='min-w-0'>{node}</div>
       ) : (
-      <div className='min-w-0 pt-1.5 pointer-coarse:pt-3'>{node}</div>
+        <div className='min-w-0 pt-1.5 pointer-coarse:pt-3'>{node}</div>
       )
     ) : (
-      <div className='flex min-h-8 w-full items-center justify-end pointer-coarse:min-h-11'>{node}</div>
+      <div className='flex min-h-8 w-full items-center justify-end pointer-coarse:min-h-11'>
+        {node}
+      </div>
     );
 
   const renderCell = (
@@ -388,7 +474,9 @@ export function EntryFields({
         if (!live)
           return (
             <span className='flex min-w-0 flex-col'>
-              <span className='break-words'>{name ?? row.values.itemName ?? ''}</span>
+              <span className='break-words'>
+                {name ?? row.values.itemName ?? ''}
+              </span>
               {tag}
             </span>
           );
@@ -415,16 +503,35 @@ export function EntryFields({
       }
       case 'batch': {
         const code = row.values.itemCode ?? '';
-        if (!code || !batchItems.has(code)) return <span className='block w-full text-left text-muted-foreground'>{row.values.batchNo ? row.values.batchNo : '-'}</span>;
-        const receives = purpose === 'materialReceipt' || (!row.values.sWarehouse && Boolean(row.values.tWarehouse));
-        if (!live) return <span className='block w-full text-left'>{row.values.batchNo ?? ''}</span>;
+        if (!code || !batchItems.has(code))
+          return (
+            <span className='block w-full text-left text-muted-foreground'>
+              {row.values.batchNo ? row.values.batchNo : '-'}
+            </span>
+          );
+        const receives =
+          purpose === 'materialReceipt' ||
+          (!row.values.sWarehouse && Boolean(row.values.tWarehouse));
+        if (!live)
+          return (
+            <span className='block w-full text-left'>
+              {row.values.batchNo ?? ''}
+            </span>
+          );
         return (
           <BatchCell
             id={id}
             itemCode={code}
-            warehouse={(receives ? row.values.tWarehouse : row.values.sWarehouse) || values.fromWarehouse || values.toWarehouse || ''}
+            warehouse={
+              (receives ? row.values.tWarehouse : row.values.sWarehouse) ||
+              values.fromWarehouse ||
+              values.toWarehouse ||
+              ''
+            }
             value={row.values.batchNo ?? ''}
-            onChange={(next) => patchRow('items', row.key, (held) => ({ ...held, batchNo: next }))}
+            onChange={(next) =>
+              patchRow('items', row.key, (held) => ({ ...held, batchNo: next }))
+            }
             canCreate={receives}
             invalid={Boolean(cellError(index, 'batchNo'))}
             label={t('stockScreens.entry.batch.label')}
@@ -447,10 +554,17 @@ export function EntryFields({
               }
               unit='number'
               label={t('stockVouchers.stockEntryItem.fields.qty')}
-              invalid={shortKeys.has(row.key) || Boolean(cellError(index, 'qty'))}
-              className={cn(showBatch ? 'w-[5.25rem]' : 'w-24', 'pointer-coarse:h-11')}
+              invalid={
+                shortKeys.has(row.key) || Boolean(cellError(index, 'qty'))
+              }
+              className={cn(
+                showBatch ? 'w-[5.25rem]' : 'w-24',
+                'pointer-coarse:h-11',
+              )}
             />
-            <span className='w-8 text-left text-muted-foreground'>{unitOf(row)}</span>
+            <span className='w-8 text-left text-muted-foreground'>
+              {unitOf(row)}
+            </span>
           </span>
         ) : (
           <span className='tabular-nums'>
@@ -464,7 +578,10 @@ export function EntryFields({
             id={id}
             value={row.values.basicRate ?? ''}
             onChange={(next) =>
-              patchRow('items', row.key, (held) => ({ ...held, basicRate: next }))
+              patchRow('items', row.key, (held) => ({
+                ...held,
+                basicRate: next,
+              }))
             }
             unit='money'
             label={t('stockVouchers.stockEntryItem.fields.basicRate')}
@@ -472,13 +589,19 @@ export function EntryFields({
             className='pointer-coarse:h-11'
           />
         ) : (
-          <span className='tabular-nums'>{money(stored(row, 'basicRate'))}</span>
+          <span className='tabular-nums'>
+            {money(stored(row, 'basicRate'))}
+          </span>
         );
       case 'rate':
         return rateCell(row);
       case 'cost': {
         const share = live ? figures.share(row) : stored(row, 'additionalCost');
-        return share ? <span className='tabular-nums'>{money(share)}</span> : <span className='text-muted-foreground'>-</span>;
+        return share ? (
+          <span className='tabular-nums'>{money(share)}</span>
+        ) : (
+          <span className='text-muted-foreground'>-</span>
+        );
       }
       case 'amount':
         return amountCell(row);
@@ -490,7 +613,13 @@ export function EntryFields({
   };
 
   const columns: DocLineColumn[] = [
-    { key: 'item', header: t('stockScreens.entry.lines.item'), role: 'name', width: 'minmax(9rem,1fr)', keepFloor: true },
+    {
+      key: 'item',
+      header: t('stockScreens.entry.lines.item'),
+      role: 'name',
+      width: 'minmax(9rem,1fr)',
+      keepFloor: true,
+    },
     ...(showBatch
       ? [
           {
@@ -592,7 +721,10 @@ export function EntryFields({
               label={t(field.title)}
               value={row.values[name] ?? ''}
               onChange={(next) =>
-                patchRow('items', row.key, (held) => ({ ...held, [name]: next }))
+                patchRow('items', row.key, (held) => ({
+                  ...held,
+                  [name]: next,
+                }))
               }
               head={row.values}
               refs={refs}
@@ -605,8 +737,10 @@ export function EntryFields({
     };
     const found1 = byRow.get(row.key);
     if (editing) {
-      if (purpose !== 'materialReceipt') typed('sWarehouse', t('stockScreens.entry.details.editable'));
-      if (purpose !== 'materialIssue' && !twoStep) typed('tWarehouse', t('stockScreens.entry.details.editable'));
+      if (purpose !== 'materialReceipt')
+        typed('sWarehouse', t('stockScreens.entry.details.editable'));
+      if (purpose !== 'materialIssue' && !twoStep)
+        typed('tWarehouse', t('stockScreens.entry.details.editable'));
       const qtyId = fieldId(idPrefix, `items-${index}-qty-detail`);
       const shortHere = short.find((item) => item.key === row.key);
       found.push({
@@ -682,7 +816,10 @@ export function EntryFields({
         },
       };
     }
-    return { field: path, label: `${byName.has(path) ? label(path) : path}: ${message}` };
+    return {
+      field: path,
+      label: `${byName.has(path) ? label(path) : path}: ${message}`,
+    };
   });
 
   const shortBanner =
@@ -692,12 +829,20 @@ export function EntryFields({
         data-slot='stock-short'
         className='flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/8 px-3 py-2.5'
       >
-        <CircleAlert className='mt-0.5 size-4 shrink-0 text-destructive' aria-hidden />
+        <CircleAlert
+          className='mt-0.5 size-4 shrink-0 text-destructive'
+          aria-hidden
+        />
         <div className='min-w-0 flex-1 text-13'>
           <p className='font-semibold'>
-            {t('stockScreens.entry.short.title', { count: short.length, row: short[0].index + 1 })}
+            {t('stockScreens.entry.short.title', {
+              count: short.length,
+              row: short[0].index + 1,
+            })}
           </p>
-          <p className='text-muted-foreground'>{t('stockScreens.entry.short.text')}</p>
+          <p className='text-muted-foreground'>
+            {t('stockScreens.entry.short.text')}
+          </p>
         </div>
         <Button
           type='button'
@@ -712,50 +857,76 @@ export function EntryFields({
     ) : null;
 
   // ---- The band of a draft, the facts of a voucher in view -----------------------------------------------------------------
-  const cell = (name: string, options: { readonly required?: boolean; readonly wide?: boolean } = {}): ReactElement | null => {
+  const cell = (
+    name: string,
+    options: { readonly required?: boolean; readonly wide?: boolean } = {},
+  ): ReactElement | null => {
     const field = byName.get(name);
     if (!field) return null;
     const id = fieldId(idPrefix, name);
     const error = problems[name];
     return (
-      <DocField key={name} name={name} label={label(name)} required={options.required} error={error} htmlFor={id}
-        hint={name === 'stockEntryType' ? (purpose ? t(`stockVouchers.options.purpose.${purpose}`) : undefined) : undefined}>
+      <DocField
+        key={name}
+        name={name}
+        label={label(name)}
+        required={options.required}
+        error={error}
+        htmlFor={id}
+        hint={
+          name === 'stockEntryType'
+            ? purpose
+              ? t(`stockVouchers.options.purpose.${purpose}`)
+              : undefined
+            : undefined
+        }
+      >
         <div className='min-w-0 [&>*]:max-w-full'>
           {name === 'stockEntryType' ? (
             // The entry types are a short list the person picks from; they have no catalog page of their own in the app (yet),
             // so the shared catalog picker has no module to take its icon and tone from. A plain list does the job.
             <Select
-              items={types.rows.map((row) => ({ value: row.id, label: (typeof row.name === 'string' ? row.name : '') }))}
+              items={types.rows.map((row) => ({
+                value: row.id,
+                label: typeof row.name === 'string' ? row.name : '',
+              }))}
               value={values.stockEntryType || null}
-              onValueChange={(next) => set('stockEntryType', next ? String(next) : '')}
+              onValueChange={(next) =>
+                set('stockEntryType', next ? String(next) : '')
+              }
             >
-              <SelectTrigger id={id} className='w-full min-w-0 pointer-coarse:h-11' aria-label={label(name)} aria-invalid={Boolean(error)}>
+              <SelectTrigger
+                id={id}
+                className='w-full min-w-0 pointer-coarse:h-11'
+                aria-label={label(name)}
+                aria-invalid={Boolean(error)}
+              >
                 <SelectValue placeholder={label(name)} />
               </SelectTrigger>
               <SelectContent>
                 {types.rows.map((row) => (
                   <SelectItem key={row.id} value={row.id}>
-                    {(typeof row.name === 'string' ? row.name : '')}
+                    {typeof row.name === 'string' ? row.name : ''}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           ) : (
-          <DocControl
-            docType={ENTRY_KEY}
-            field={field}
-            id={id}
-            label={label(name)}
-            value={values[name] ?? ''}
-            onChange={(next) => set(name, next)}
-            head={values}
-            refs={refs}
-            invalid={Boolean(error)}
-            describedBy={error ? `${id}-error` : undefined}
-            clearable={!options.required}
-            oneLine={name === 'remarks'}
-            className='w-full min-w-0'
-          />
+            <DocControl
+              docType={ENTRY_KEY}
+              field={field}
+              id={id}
+              label={label(name)}
+              value={values[name] ?? ''}
+              onChange={(next) => set(name, next)}
+              head={values}
+              refs={refs}
+              invalid={Boolean(error)}
+              describedBy={error ? `${id}-error` : undefined}
+              clearable={!options.required}
+              oneLine={name === 'remarks'}
+              className='w-full min-w-0'
+            />
           )}
         </div>
       </DocField>
@@ -763,7 +934,15 @@ export function EntryFields({
   };
   const isToday = values.postingDate === today();
   const dateCell = (
-    <DocField key='postingDate' name='postingDate' label={label('postingDate')} required error={problems.postingDate} hint={isToday ? t('stockScreens.entry.today') : undefined} htmlFor={fieldId(idPrefix, 'postingDate')}>
+    <DocField
+      key='postingDate'
+      name='postingDate'
+      label={label('postingDate')}
+      required
+      error={problems.postingDate}
+      hint={isToday ? t('stockScreens.entry.today') : undefined}
+      htmlFor={fieldId(idPrefix, 'postingDate')}
+    >
       <DatePicker
         id={fieldId(idPrefix, 'postingDate')}
         label={label('postingDate')}
@@ -773,7 +952,10 @@ export function EntryFields({
           set('setPostingTime', next && next !== today() ? 'true' : '');
         }}
         clearable={false}
-        className={cn('w-full min-w-0', problems.postingDate && DOC_INVALID_CLASS)}
+        className={cn(
+          'w-full min-w-0',
+          problems.postingDate && DOC_INVALID_CLASS,
+        )}
       />
     </DocField>
   );
@@ -783,8 +965,16 @@ export function EntryFields({
       <div data-slot='required-row' className={BAND_FRAME}>
         <div className={BAND_ROW}>
           {cell('stockEntryType', { required: true })}
-          {purpose !== 'materialReceipt' ? cell('fromWarehouse', { required: !values.outgoingStockEntry }) : null}
-          {purpose !== 'materialIssue' ? cell('toWarehouse', { required: purpose === 'materialTransfer' || purpose === 'materialReceipt' }) : null}
+          {purpose !== 'materialReceipt'
+            ? cell('fromWarehouse', { required: !values.outgoingStockEntry })
+            : null}
+          {purpose !== 'materialIssue'
+            ? cell('toWarehouse', {
+                required:
+                  purpose === 'materialTransfer' ||
+                  purpose === 'materialReceipt',
+              })
+            : null}
           {dateCell}
           {cell('remarks')}
         </div>
@@ -792,7 +982,11 @@ export function EntryFields({
     </div>
   ) : (
     <div data-slot='stock-entry-fields' className='min-w-0'>
-      <DocView facts cancelled={status === 'cancelled' ? cancelledNote : undefined} meta={facts ?? []} />
+      <DocView
+        facts
+        cancelled={status === 'cancelled' ? cancelledNote : undefined}
+        meta={facts ?? []}
+      />
     </div>
   );
 
@@ -806,35 +1000,82 @@ export function EntryFields({
   const savedTotal = numberOf(values.totalAmount);
   const totalShown = live ? figures.total : savedTotal;
   const done = numberOf(values.perTransferred);
-  const progress = twoStep && status === 'approved' ? Math.min(100, Math.max(0, done)) : null;
-  const money1 = (value: number): string => `${money(Math.round(value))} ${t('stockScreens.currency')}`;
+  const progress =
+    twoStep && status === 'approved' ? Math.min(100, Math.max(0, done)) : null;
+  const money1 = (value: number): string =>
+    `${money(Math.round(value))} ${t('stockScreens.currency')}`;
   const valueGroup = (
     <PropertyGroup title={t('stockScreens.entry.groups.value')}>
-      <FigureRow big name='total' label={amountWord} value={money1(totalShown)} />
-      {purpose === 'materialReceipt' && (live ? figures.costs > 0 : numberOf(values.totalAdditionalCosts) > 0) ? (
+      <FigureRow
+        big
+        name='total'
+        label={amountWord}
+        value={money1(totalShown)}
+      />
+      {purpose === 'materialReceipt' &&
+      (live ? figures.costs > 0 : numberOf(values.totalAdditionalCosts) > 0) ? (
         <>
-          <FigureRow name='lines' label={t('stockScreens.entry.value.goods')} value={money1(live ? figures.lines : savedTotal - numberOf(values.totalAdditionalCosts))} />
-          <FigureRow name='costs' label={t('stockScreens.entry.value.costs')} value={money1(live ? figures.costs : numberOf(values.totalAdditionalCosts))} />
+          <FigureRow
+            name='lines'
+            label={t('stockScreens.entry.value.goods')}
+            value={money1(
+              live
+                ? figures.lines
+                : savedTotal - numberOf(values.totalAdditionalCosts),
+            )}
+          />
+          <FigureRow
+            name='costs'
+            label={t('stockScreens.entry.value.costs')}
+            value={money1(
+              live ? figures.costs : numberOf(values.totalAdditionalCosts),
+            )}
+          />
         </>
       ) : null}
       {live && purpose !== 'materialReceipt' && lotLines < items.length ? (
         <p className='text-12 leading-5 text-muted-foreground'>
-          {t('stockScreens.entry.value.estimate', { time: editingStamp ?? openedAt })}
+          {t('stockScreens.entry.value.estimate', {
+            time: editingStamp ?? openedAt,
+          })}
         </p>
       ) : null}
       {live && purpose !== 'materialReceipt' && lotLines > 0 ? (
-        <p className='text-12 leading-5 text-muted-foreground' data-slot='by-batch-note'>
+        <p
+          className='text-12 leading-5 text-muted-foreground'
+          data-slot='by-batch-note'
+        >
           {t('stockScreens.entry.value.byBatch', { count: lotLines })}
         </p>
       ) : null}
       {progress !== null ? (
         <div data-slot='transit-progress' className='grid gap-1'>
-          <FigureRow name='received' label={t('stockScreens.entry.value.received')} value={`${money(done)}%`} />
-          <div className='h-1.5 overflow-hidden rounded-full bg-muted' role='progressbar' aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-            <div className={cn('h-full rounded-full', progress >= 100 ? 'bg-bar-ok' : 'bg-bar-partial')} style={{ width: `${progress}%` }} />
+          <FigureRow
+            name='received'
+            label={t('stockScreens.entry.value.received')}
+            value={`${money(done)}%`}
+          />
+          <div
+            className='h-1.5 overflow-hidden rounded-full bg-muted'
+            role='progressbar'
+            aria-valuenow={progress}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div
+              className={cn(
+                'h-full rounded-full',
+                progress >= 100 ? 'bg-bar-ok' : 'bg-bar-partial',
+              )}
+              style={{ width: `${progress}%` }}
+            />
           </div>
           {progress < 100 ? (
-            <FigureRow name='onTheRoad' label={t('stockScreens.entry.value.onTheRoad')} value={money1(round(savedTotal * (1 - progress / 100)))} />
+            <FigureRow
+              name='onTheRoad'
+              label={t('stockScreens.entry.value.onTheRoad')}
+              value={money1(round(savedTotal * (1 - progress / 100)))}
+            />
           ) : null}
         </div>
       ) : null}
@@ -842,7 +1083,8 @@ export function EntryFields({
   );
 
   const accountId = fieldId(idPrefix, 'expenseAccount');
-  const lineAccount = items.find((row) => row.values.expenseAccount)?.values.expenseAccount ?? '';
+  const lineAccount =
+    items.find((row) => row.values.expenseAccount)?.values.expenseAccount ?? '';
   const accountField = lineField('expenseAccount');
   const setAllAccounts = (next: string): void =>
     setRows(
@@ -852,10 +1094,13 @@ export function EntryFields({
         values: { ...row.values, expenseAccount: next },
       })),
     );
-  const group = (
+  const group = noAccounting ? null : (
     <PropertyGroup title={t('stockScreens.entry.groups.accounting')}>
       {live && accountField && purpose !== 'materialTransfer' ? (
-        <DocField label={t('stockScreens.entry.accounting.counterAccount')} htmlFor={accountId}>
+        <DocField
+          label={t('stockScreens.entry.accounting.counterAccount')}
+          htmlFor={accountId}
+        >
           <DocControl
             docType={ENTRY_KEY}
             field={accountField}
@@ -871,7 +1116,8 @@ export function EntryFields({
         </DocField>
       ) : purpose !== 'materialTransfer' ? (
         <ReadRow label={t('stockScreens.entry.accounting.counterAccount')}>
-          {refs?.account?.[lineAccount || textOf(type?.expenseAccount)]?.name ?? ''}
+          {refs?.account?.[lineAccount || textOf(type?.expenseAccount)]?.name ??
+            ''}
         </ReadRow>
       ) : null}
       {live ? (
@@ -881,21 +1127,33 @@ export function EntryFields({
         </>
       ) : (
         <>
-          {values.costCenter ? <ReadRow label={label('costCenter')}>{refs?.costCenter?.[values.costCenter]?.name ?? ''}</ReadRow> : null}
-          {values.project ? <ReadRow label={label('project')}>{refs?.project?.[values.project]?.name ?? ''}</ReadRow> : null}
+          {values.costCenter ? (
+            <ReadRow label={label('costCenter')}>
+              {refs?.costCenter?.[values.costCenter]?.name ?? ''}
+            </ReadRow>
+          ) : null}
+          {values.project ? (
+            <ReadRow label={label('project')}>
+              {refs?.project?.[values.project]?.name ?? ''}
+            </ReadRow>
+          ) : null}
         </>
       )}
       <ReadRow label={t('stockScreens.entry.accounting.stockAccount')}>
         {t('stockScreens.entry.accounting.byItem')}
       </ReadRow>
-      <p className='text-12 leading-5 text-muted-foreground'>{t('stockScreens.entry.accounting.hint')}</p>
+      <p className='text-12 leading-5 text-muted-foreground'>
+        {t('stockScreens.entry.accounting.hint')}
+      </p>
       {purpose === 'materialReceipt' && live ? (
         <DocField label={label('isOpening')}>
           <label className='flex min-h-8 items-center gap-2 text-13'>
             <input
               type='checkbox'
               checked={values.isOpening === 'true'}
-              onChange={(event) => set('isOpening', event.target.checked ? 'true' : '')}
+              onChange={(event) =>
+                set('isOpening', event.target.checked ? 'true' : '')
+              }
             />
             {label('isOpening')}
           </label>
@@ -908,33 +1166,92 @@ export function EntryFields({
   const linesSection = (
     <>
       {shortBanner}
-      <DocSection title={t('stockScreens.entry.lines.title')} count={items.length}>
+      <DocSection
+        title={t('stockScreens.entry.lines.title')}
+        count={items.length}
+      >
         <div data-slot='stock-entry-lines' className='min-w-0'>
           <DocLines<LineDraft & { readonly id: string }>
             mode={live ? 'edit' : 'view'}
             rows={items.map((row) => ({ ...row, id: row.key }))}
             columns={columns}
-            renderCell={(row, column, index) => cellBox(column.key, renderCell(row, column, index))}
+            renderCell={(row, column, index) =>
+              cellBox(column.key, renderCell(row, column, index))
+            }
             renderDetails={(row, index) => details(row, index)}
-            cellDeps={[t, language, refs, live, purpose, byRow, lots, problems, figures.lines, figures.costs, warehouses.rows, uoms.rows, receipt, twoStep]}
+            cellDeps={[
+              t,
+              language,
+              refs,
+              live,
+              purpose,
+              byRow,
+              lots,
+              problems,
+              figures.lines,
+              figures.costs,
+              warehouses.rows,
+              uoms.rows,
+              receipt,
+              twoStep,
+            ]}
             addLabel={live ? t('stockScreens.entry.lines.add') : undefined}
             onAdd={live ? addRow : undefined}
-            onRemove={live ? (row) => setRows('items', items.filter((item) => item.key !== row.id)) : undefined}
+            onRemove={
+              live
+                ? (row) =>
+                    setRows(
+                      'items',
+                      items.filter((item) => item.key !== row.id),
+                    )
+                : undefined
+            }
             openControl={openRow}
-            rowLabel={(_row, index) => t('stockScreens.entry.lines.rowLabel', { number: index + 1 })}
-            rowTitle={(row) => refs?.item?.[row.values.itemCode ?? '']?.name ?? row.values.itemName ?? ''}
+            rowLabel={(_row, index) =>
+              t('stockScreens.entry.lines.rowLabel', { number: index + 1 })
+            }
+            rowTitle={(row) =>
+              refs?.item?.[row.values.itemCode ?? '']?.name ??
+              row.values.itemName ??
+              ''
+            }
           />
         </div>
       </DocSection>
       {purpose === 'materialReceipt' && (live || costs.length) ? (
-        <DocSection title={t('stockScreens.entry.costs.title')} count={costs.length}>
+        <DocSection
+          title={t('stockScreens.entry.costs.title')}
+          count={costs.length}
+        >
           <DocLines<LineDraft & { readonly id: string }>
             mode={live ? 'edit' : 'view'}
             rows={costs.map((row) => ({ ...row, id: row.key }))}
             columns={[
-              { key: 'description', header: t('stockVouchers.stockEntryCost.fields.description'), role: 'name', width: 'minmax(0,1.4fr)' },
-              { key: 'expenseAccount', header: t('stockVouchers.stockEntryCost.fields.expenseAccount'), role: 'text', width: 'minmax(0,1fr)' },
-              { key: 'amount', header: t('stockVouchers.stockEntryCost.fields.amount'), role: 'amount', width: COLUMN_WIDTH.amount, required: true },
+              {
+                key: 'description',
+                header: t('stockVouchers.stockEntryCost.fields.description'),
+                role: 'name',
+                width: 'minmax(0,1.4fr)',
+              },
+              ...(noAccounting
+                ? []
+                : [
+                    {
+                      key: 'expenseAccount',
+                      header: t(
+                        'stockVouchers.stockEntryCost.fields.expenseAccount',
+                      ),
+                      role: 'text' as const,
+                      width: 'minmax(0,1fr)',
+                    },
+                  ]),
+              {
+                key: 'amount',
+                header: t('stockVouchers.stockEntryCost.fields.amount'),
+                role: 'amount',
+                width: COLUMN_WIDTH.amount,
+                required: true,
+              },
             ]}
             renderCell={(row, column, index) => {
               const field = costFields.find((item) => item.name === column.key);
@@ -942,11 +1259,19 @@ export function EntryFields({
               const id = fieldId(idPrefix, `costs-${index}-${column.key}`);
               if (!live)
                 return (
-                  <div className={cn('flex min-h-8 w-full items-center pointer-coarse:min-h-11', column.key === 'amount' && 'justify-end')}>
+                  <div
+                    className={cn(
+                      'flex min-h-8 w-full items-center pointer-coarse:min-h-11',
+                      column.key === 'amount' && 'justify-end',
+                    )}
+                  >
                     {column.key === 'amount' ? (
-                      <span className='tabular-nums'>{money(numberOf(row.values.amount))}</span>
+                      <span className='tabular-nums'>
+                        {money(numberOf(row.values.amount))}
+                      </span>
                     ) : column.key === 'expenseAccount' ? (
-                      (refs?.account?.[row.values.expenseAccount ?? '']?.name ?? '')
+                      (refs?.account?.[row.values.expenseAccount ?? '']?.name ??
+                      '')
                     ) : (
                       (row.values[column.key] ?? '')
                     )}
@@ -956,10 +1281,17 @@ export function EntryFields({
                 <NumberCell
                   id={id}
                   value={row.values.amount ?? ''}
-                  onChange={(next) => patchRow('additionalCosts', row.key, (held) => ({ ...held, amount: next }))}
+                  onChange={(next) =>
+                    patchRow('additionalCosts', row.key, (held) => ({
+                      ...held,
+                      amount: next,
+                    }))
+                  }
                   unit='money'
                   label={t(field.title)}
-                  invalid={Boolean(problems[`lines.additionalCosts.${index}.amount`])}
+                  invalid={Boolean(
+                    problems[`lines.additionalCosts.${index}.amount`],
+                  )}
                 />
               ) : (
                 <DocControl
@@ -969,20 +1301,48 @@ export function EntryFields({
                   id={id}
                   label={t(field.title)}
                   value={row.values[column.key] ?? ''}
-                  onChange={(next) => patchRow('additionalCosts', row.key, (held) => ({ ...held, [column.key]: next }))}
+                  onChange={(next) =>
+                    patchRow('additionalCosts', row.key, (held) => ({
+                      ...held,
+                      [column.key]: next,
+                    }))
+                  }
                   head={row.values}
                   refs={refs}
-                  invalid={Boolean(problems[`lines.additionalCosts.${index}.${column.key}`])}
+                  invalid={Boolean(
+                    problems[`lines.additionalCosts.${index}.${column.key}`],
+                  )}
                   bare
                   oneLine
                 />
               );
             }}
-            cellDeps={[t, language, refs, live, problems]}
+            cellDeps={[t, language, refs, live, problems, noAccounting]}
             addLabel={live ? t('stockScreens.entry.costs.add') : undefined}
-            onAdd={live ? () => setRows('additionalCosts', [...costs, { key: `new-cost-${Date.now()}-${costs.length}`, values: {} }]) : undefined}
-            onRemove={live ? (row) => setRows('additionalCosts', costs.filter((item) => item.key !== row.id)) : undefined}
-            rowLabel={(_row, index) => t('stockScreens.entry.costs.rowLabel', { number: index + 1 })}
+            onAdd={
+              live
+                ? () =>
+                    setRows('additionalCosts', [
+                      ...costs,
+                      {
+                        key: `new-cost-${Date.now()}-${costs.length}`,
+                        values: {},
+                      },
+                    ])
+                : undefined
+            }
+            onRemove={
+              live
+                ? (row) =>
+                    setRows(
+                      'additionalCosts',
+                      costs.filter((item) => item.key !== row.id),
+                    )
+                : undefined
+            }
+            rowLabel={(_row, index) =>
+              t('stockScreens.entry.costs.rowLabel', { number: index + 1 })
+            }
           />
         </DocSection>
       ) : null}
@@ -1000,7 +1360,11 @@ export function EntryFields({
       }}
       onDiscard={bar.onDiscard}
       busy={bar.busy}
-      summary={items.length > 0 ? t('stockScreens.entry.lines.count', { count: items.length }) : undefined}
+      summary={
+        items.length > 0
+          ? t('stockScreens.entry.lines.count', { count: items.length })
+          : undefined
+      }
       primary={{
         label: bar.primaryLabel ?? t('stockScreens.entry.save'),
         shortcut: 'Ctrl S',

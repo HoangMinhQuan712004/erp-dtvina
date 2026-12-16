@@ -30,6 +30,7 @@ import users from './users.js';
 import knowledge from './knowledge.js';
 import push from './push.js';
 import agents from './agents.js';
+import features from './features.js';
 
 const audit = defineAuditConfig();
 
@@ -62,6 +63,7 @@ const defaultConfigs: AppConfigFactory<{
   knowledge: ReturnType<typeof knowledge>;
   push: ReturnType<typeof push>;
   agents: ReturnType<typeof agents>;
+  features: ReturnType<typeof features>;
 }> = defaultAppConfigs({
   mailers,
   auth,
@@ -94,6 +96,7 @@ const defaultConfigs: AppConfigFactory<{
   // Registered 2026-12-08: until then server/config/agents.ts was never read, so runners saw the application id as the
   // command line's name and no tarballs (.agents/rules/agents.md, "Runner").
   agents,
+  features,
 });
 
 export default defaultConfigs;

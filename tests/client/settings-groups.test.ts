@@ -49,9 +49,9 @@ const names = (items: readonly RouteNavigationItem[]) =>
   items.map((item) => item.route.name);
 
 describe('System settings', () => {
-  it('shows eleven flat rows in three blocks, with no panel (docs/design/cai-dat-gon.md)', () => {
+  it('shows twelve flat rows in three blocks, with no panel (docs/design/cai-dat-gon.md)', () => {
     const { items, groups } = settings();
-    expect(items).toHaveLength(11);
+    expect(items).toHaveLength(12);
     expect(
       items.every((item) => !item.panel && item.children.length === 0),
     ).toBe(true);
@@ -59,7 +59,7 @@ describe('System settings', () => {
     expect(names(groups)).toEqual(names(items));
     // A line before the second and the third block.
     expect(items.flatMap((item, at) => (item.startGroup ? [at] : []))).toEqual([
-      4, 9,
+      5, 10,
     ]);
     const blocks = settingsGroups(
       buildSettingsCatalog(routes, new Set()),
@@ -70,6 +70,7 @@ describe('System settings', () => {
     ).toEqual([
       [
         'accountingCompany',
+        'settingsFeatures',
         'settingsOrganization',
         'settingsUsers',
         'settingsPermissions',

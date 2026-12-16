@@ -1,12 +1,15 @@
 /** Titles and words of the stock entry and stock count screens (K2u-a). */
 export const stockScreens = {
   currency: 'VND',
+  documentDate: 'Voucher date',
   ledger: {
     refusedTitle: 'This voucher cannot be posted yet',
     tab: 'Stock ledger',
     previewTitle: 'Nothing is in the stock ledger yet',
-    previewText: 'These are the rows that will be posted when the entry is confirmed.',
-    previewDirty: 'There are unsaved changes, so the figures may be out of date.',
+    previewText:
+      'These are the rows that will be posted when the entry is confirmed.',
+    previewDirty:
+      'There are unsaved changes, so the figures may be out of date.',
     failed: 'The stock ledger could not be loaded.',
     empty: 'No stock ledger rows yet.',
     item: 'Item',
@@ -26,11 +29,15 @@ export const stockScreens = {
     receive: 'Receive goods',
     print: 'Print voucher',
     save: 'Save draft',
-    saveFirstFailed: 'The latest changes could not be saved, so the entry was not confirmed.',
+    saveFirstFailed:
+      'The latest changes could not be saved, so the entry was not confirmed.',
     createFailed: 'The stock entry could not be created.',
     receiveFailed: 'The outgoing entry could not be loaded.',
     created: 'Entry {{number}} created.',
-    cancelled: 'Voucher cancelled. The stock ledger and journal entries were reversed on {{date}}, so the stock of {{warehouses}} no longer counts these lines. Use Amend to make a new one.',
+    cancelled:
+      'Voucher cancelled. The stock ledger and journal entries were reversed on {{date}}, so the stock of {{warehouses}} no longer counts these lines. Use Amend to make a new one.',
+    cancelledPlain:
+      'Voucher cancelled. The stock ledger was reversed on {{date}}, so the stock of {{warehouses}} no longer counts these lines. Use Amend to make a new one.',
     openingBadge: 'Opening entry',
     list: {
       number: 'Number',
@@ -52,7 +59,8 @@ export const stockScreens = {
     },
     empty: {
       title: 'No stock entries yet',
-      description: 'Stock entries record goods in, goods out and transfers between warehouses. Start with opening stock or a receipt.',
+      description:
+        'Stock entries record goods in, goods out and transfers between warehouses. Start with opening stock or a receipt.',
       opening: 'Enter opening stock',
       receipt: 'New receipt',
     },
@@ -61,7 +69,8 @@ export const stockScreens = {
       pickPlaceholder: 'Pick a batch with stock',
       newPlaceholder: 'Batch no. (new or existing)',
       option: 'Received {{date}}, {{qty}} {{unit}} left',
-      optionAfter: 'Received {{date}}, {{qty}} {{unit}} left after line {{line}}',
+      optionAfter:
+        'Received {{date}}, {{qty}} {{unit}} left after line {{line}}',
       optionPlain: 'On hand {{qty}}, cost {{cost}}',
       help: 'Pick the batch that was received. One batch a line; add lines to take several. Never more than the batch holds.',
       left: 'left in the batch',
@@ -105,7 +114,8 @@ export const stockScreens = {
       goods: 'Goods',
       costs: 'Additional costs',
       estimate: 'Estimated at {{time}}',
-      byBatch: '{{count}} line(s) take the exact cost of the chosen batch, not a provisional cost.',
+      byBatch:
+        '{{count}} line(s) take the exact cost of the chosen batch, not a provisional cost.',
       received: 'Received',
       onTheRoad: 'In transit',
     },
@@ -150,7 +160,8 @@ export const stockScreens = {
     },
     empty: {
       title: 'No stock counts yet',
-      description: 'A count compares the quantity counted with the books; differences are posted as surplus or shortage on confirming.',
+      description:
+        'A count compares the quantity counted with the books; differences are posted as surplus or shortage on confirming.',
     },
     fields: {
       countedAt: 'Counted at',
@@ -189,11 +200,13 @@ export const stockScreens = {
       newRateHint: 'Leave empty to keep the rate in the books.',
     },
     errors: {
-      openingUsed: 'Cannot be an opening stock: it already moved in {{warehouse}} since {{since}}. An opening stock takes only an item and warehouse with no movement; use a count for this line.',
+      openingUsed:
+        'Cannot be an opening stock: it already moved in {{warehouse}} since {{since}}. An opening stock takes only an item and warehouse with no movement; use a count for this line.',
       row: 'Row {{row}} {{item}}: {{message}}',
     },
     view: {
-      dropped: '{{count}} matching or uncounted rows are left out of this view; the count posts only the differing rows.',
+      dropped:
+        '{{count}} matching or uncounted rows are left out of this view; the count posts only the differing rows.',
     },
     drafts: {
       title: '{{warehouse}} has {{count}} other draft entries',
@@ -216,7 +229,8 @@ export const stockScreens = {
       needWarehouse: 'Choose a warehouse to see how many items there are.',
       loading: 'Counting items…',
       preview: '{{count}} items, {{kept}} counted rows are kept.',
-      truncated: 'At most {{count}} items are fetched at once; filter by group.',
+      truncated:
+        'At most {{count}} items are fetched at once; filter by group.',
       submit: 'Fetch {{count}} items',
       submitBlank: 'Fetch',
     },
@@ -246,11 +260,13 @@ export const stockScreens = {
       surplus: 'Surplus account',
       openingAccount: 'Temporary opening account',
       hint: 'Leave empty to use the default account; if the cause is unknown, settle it later with an accounting voucher.',
-      periodic: 'The counts feed the period-end carry-over; no surplus or shortage entries are posted.',
+      periodic:
+        'The counts feed the period-end carry-over; no surplus or shortage entries are posted.',
     },
     opening: {
       pasteHint: 'Paste many rows from Excel into the table with Ctrl V',
-      pasted: 'Added {{count}} rows from the sheet. {{missed}} rows had no matching item or warehouse.',
+      pasted:
+        'Added {{count}} rows from the sheet. {{missed}} rows had no matching item or warehouse.',
       pasteFailed: 'The rows from the sheet could not be pasted.',
       value: 'Opening stock value',
     },

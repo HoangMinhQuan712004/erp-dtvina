@@ -13,6 +13,7 @@ import { forgetAccountingFramework } from '#hooks/use-accounting-framework';
 import { cn } from 'cn';
 
 import { SETUP_PATH, type SetupStatus } from './use-setup.js';
+import { useFeatureOff } from '#lib/features';
 
 const CHARTS = [
   {
@@ -55,6 +56,8 @@ export function SetupForm({
   const { t } = useTranslation();
   const api = useApiClient();
   const submission = useSubmission();
+  // Kế toán off: the company's name and tax code are all that is asked; the server keeps the books underneath.
+  const noAccounting = useFeatureOff('accounting');
   const formRef = useRef<HTMLFormElement>(null);
   const [companyName, setCompanyName] = useState(status.company.name);
   const [taxId, setTaxId] = useState(status.company.taxId ?? '');
@@ -69,7 +72,10 @@ export function SetupForm({
   const chart = status.chart.loaded ? (status.chart.key ?? '') : pickedChart;
   const start = status.fiscalYear?.start ?? pickedStart;
   const tooEarly =
-    !status.fiscalYear && chart === 'vn_tt99_2025' && start < TT99_FIRST_DAY;
+    !noAccounting &&
+    !status.fiscalYear &&
+    chart === 'vn_tt99_2025' &&
+    start < TT99_FIRST_DAY;
   const startProblem = tooEarly
     ? t('docs.errors.ACCOUNTING_SETUP_TT99_START')
     : problems.fiscalYearStart;
@@ -89,15 +95,14 @@ export function SetupForm({
     const found: Partial<Record<Field, string>> = {};
     if (!companyName.trim())
       found.companyName = t('docs.errors.ACCOUNTING_SETUP_COMPANY_NAME');
-    if (!status.chart.loaded && !chart)
+    if (!noAccounting && !status.chart.loaded && !chart)
       found.chart = t('docs.errors.ACCOUNTING_SETUP_CHART');
     setProblems(found);
     if (Object.keys(found).length || tooEarly) return focusFirst();
     const body = {
       companyName: companyName.trim(),
       taxId: taxId.trim() || null,
-      chart: chart || null,
-      fiscalYearStart: start,
+      ...(noAccounting ? {} : { chart: chart || null, fiscalYearStart: start }),
     };
     try {
       const answer = await submission.run(body, (key, signal, input) =>
@@ -156,7 +161,7 @@ export function SetupForm({
           : 'w-full p-5 sm:p-8'
       }
     >
-      {framed ? null : (
+      {framed || noAccounting ? null : (
         <p className='mb-2 flex items-center gap-1.5 text-sm font-semibold text-primary'>
           <Building2Icon aria-hidden className='size-4' />
           {t('homeSetup.first.step', {
@@ -210,88 +215,97 @@ export function SetupForm({
             onChange={(event) => setTaxId(event.target.value)}
           />
         </FormField>
-        <FormField
-          id='setup-chart'
-          label={t('homeSetup.form.chart')}
-          required
-          error={problems.chart}
-          hint={
-            status.chart.loaded ? t('homeSetup.form.chartLocked') : undefined
-          }
-        >
-          {status.chart.loaded && !status.chart.key ? (
-            <Input
+        {noAccounting ? null : (
+          <>
+            <FormField
               id='setup-chart'
-              value={t('homeSetup.form.chartFromFile')}
-              disabled
-              readOnly
-            />
-          ) : (
-            <RadioGroup
-              id='setup-chart'
-              aria-label={t('homeSetup.form.chart')}
-              className='grid gap-3 sm:grid-cols-2'
-              value={chart}
-              disabled={busy || status.chart.loaded}
-              onValueChange={(value) => {
-                setPickedChart(String(value));
-                setProblems((held) => ({
-                  ...held,
-                  chart: undefined,
-                  fiscalYearStart: undefined,
-                }));
-              }}
+              label={t('homeSetup.form.chart')}
+              required
+              error={problems.chart}
+              hint={
+                status.chart.loaded
+                  ? t('homeSetup.form.chartLocked')
+                  : undefined
+              }
             >
-              {CHARTS.map((option) => (
-                <label
-                  key={option.value}
-                  className={cn(
-                    'flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-border px-3 py-2.5 text-[0.8125rem] transition-colors hover:bg-hover has-data-checked:border-primary has-data-checked:bg-primary/5',
-                    (busy || status.chart.loaded) &&
-                      'cursor-default hover:bg-transparent',
-                  )}
+              {status.chart.loaded && !status.chart.key ? (
+                <Input
+                  id='setup-chart'
+                  value={t('homeSetup.form.chartFromFile')}
+                  disabled
+                  readOnly
+                />
+              ) : (
+                <RadioGroup
+                  id='setup-chart'
+                  aria-label={t('homeSetup.form.chart')}
+                  className='grid gap-3 sm:grid-cols-2'
+                  value={chart}
+                  disabled={busy || status.chart.loaded}
+                  onValueChange={(value) => {
+                    setPickedChart(String(value));
+                    setProblems((held) => ({
+                      ...held,
+                      chart: undefined,
+                      fiscalYearStart: undefined,
+                    }));
+                  }}
                 >
-                  <RadioGroupItem
-                    value={option.value}
-                    aria-invalid={Boolean(problems.chart)}
-                  />
-                  <span className='grid min-w-0'>
-                    <b className='font-semibold whitespace-nowrap'>
-                      {t(option.title)}
-                    </b>
-                    <span className='text-muted-foreground'>
-                      {t(option.sub)}
-                    </span>
-                  </span>
-                </label>
-              ))}
-            </RadioGroup>
-          )}
-        </FormField>
-        <FormField
-          id='setup-start'
-          label={t('homeSetup.form.start')}
-          required
-          error={startProblem}
-          hint={
-            status.fiscalYear
-              ? t('homeSetup.form.startLocked')
-              : t('homeSetup.form.startHint')
-          }
-        >
-          <DatePicker
-            id='setup-start'
-            label={t('homeSetup.form.start')}
-            value={start}
-            clearable={false}
-            disabled={busy || Boolean(status.fiscalYear)}
-            className='w-full'
-            onChange={(value) => {
-              setPickedStart(value);
-              setProblems((held) => ({ ...held, fiscalYearStart: undefined }));
-            }}
-          />
-        </FormField>
+                  {CHARTS.map((option) => (
+                    <label
+                      key={option.value}
+                      className={cn(
+                        'flex min-h-14 cursor-pointer items-center gap-3 rounded-lg border border-border px-3 py-2.5 text-[0.8125rem] transition-colors hover:bg-hover has-data-checked:border-primary has-data-checked:bg-primary/5',
+                        (busy || status.chart.loaded) &&
+                          'cursor-default hover:bg-transparent',
+                      )}
+                    >
+                      <RadioGroupItem
+                        value={option.value}
+                        aria-invalid={Boolean(problems.chart)}
+                      />
+                      <span className='grid min-w-0'>
+                        <b className='font-semibold whitespace-nowrap'>
+                          {t(option.title)}
+                        </b>
+                        <span className='text-muted-foreground'>
+                          {t(option.sub)}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </RadioGroup>
+              )}
+            </FormField>
+            <FormField
+              id='setup-start'
+              label={t('homeSetup.form.start')}
+              required
+              error={startProblem}
+              hint={
+                status.fiscalYear
+                  ? t('homeSetup.form.startLocked')
+                  : t('homeSetup.form.startHint')
+              }
+            >
+              <DatePicker
+                id='setup-start'
+                label={t('homeSetup.form.start')}
+                value={start}
+                clearable={false}
+                disabled={busy || Boolean(status.fiscalYear)}
+                className='w-full'
+                onChange={(value) => {
+                  setPickedStart(value);
+                  setProblems((held) => ({
+                    ...held,
+                    fiscalYearStart: undefined,
+                  }));
+                }}
+              />
+            </FormField>
+          </>
+        )}
         {failure ? (
           <Alert variant='destructive'>
             <CircleAlert />

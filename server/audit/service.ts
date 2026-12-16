@@ -236,6 +236,8 @@ export interface AuditQuery {
   readonly module?: string;
   /** Primary units at the time, already widened to sub-units by the caller when asked. */
   readonly unitIds?: readonly string[];
+  /** Rows of these actions are left out. */
+  readonly withoutActions?: readonly string[];
   /** Words, each contained in the search text (name, account, API key, object label, IP). */
   readonly q?: string;
   readonly from?: Date;
@@ -918,6 +920,8 @@ export class AuditService {
     // A prefix of fixed codes (`permission.`): letters and dots only, so no LIKE wildcard needs escaping.
     if (query.actionPrefix && /^[a-z][A-Za-z.]*$/u.test(query.actionPrefix))
       select = select.where('action', 'like', `${query.actionPrefix}%`);
+    if (query.withoutActions?.length)
+      select = select.where('action', 'not in', [...query.withoutActions]);
     if (query.hideRoutine)
       select = select.where((eb) =>
         eb.not(

@@ -46,6 +46,7 @@ import { SettingsModulePage } from '../settings/settings-module-page.js';
 import { METHOD_KEY, type MethodDates } from './data.js';
 import { MethodChangeDialog } from './method-change-dialog.js';
 import { defaultChoices } from './methods.js';
+import { useFeatureOff, useHiddenSettings } from '#lib/features';
 
 /** The company's stock columns the form reads and saves with the settings (server `accounting/company`); the first two are read only. */
 const COMPANY_FIELDS = [
@@ -201,6 +202,10 @@ export function StockSettingsPage(): ReactElement {
     },
   });
   const items = SETTING_GROUPS.find((group) => group.key === 'stock')!;
+  // Kế toán off: the books keep the perpetual method and pick their accounts themselves (tat-phan-he-kiem-ke 2.9, 2.10).
+  const noAccounting = useFeatureOff('accounting');
+  const noSales = useFeatureOff('sales');
+  const hiddenSettings = useHiddenSettings('stock');
   const generalRow = useGeneralRows(form, 'stock');
   const changes = useListData<{ data: MethodDates & { hasLedger: boolean } }>(
     'stock/valuation/method-changes',
@@ -223,7 +228,11 @@ export function StockSettingsPage(): ReactElement {
     (change) => change.scope === 'companyValuation' && change.pending === true,
   );
   const [changingValuation, setChangingValuation] = useState(false);
-  const choices = defaultChoices(framework, inventory);
+  const choices = defaultChoices(framework, inventory).filter(
+    (method) =>
+      !(noAccounting && method === 'Book Rate') &&
+      !(noSales && method === 'Retail'),
+  );
   const methodItems = [
     { value: NONE, label: t('stockUi.settings.defaultMethod.none') },
     ...choices.map((method) => ({
@@ -327,35 +336,41 @@ export function StockSettingsPage(): ReactElement {
               tone='orange'
               icon={Calculator}
               title={t('stockUi.settings.groups.cost.title')}
-              description={t('stockUi.settings.groups.cost.description')}
+              description={t(
+                noAccounting
+                  ? 'stockUi.settings.groups.cost.descriptionPlain'
+                  : 'stockUi.settings.groups.cost.description',
+              )}
             >
-              <SettingRow
-                id='inventoryAccountingMethod'
-                controlId='stock-inventoryMethod'
-                label={t('stockUi.settings.inventoryMethod.label')}
-                hint={t('stockUi.settings.inventoryMethod.hint')}
-                control={
-                  <>
-                    <InventoryChoices value={inventory} />
-                    {begunDay ? (
-                      <LockNote
-                        {...(mayChange
-                          ? {
-                              action: t('stockUi.change.link', {
-                                day: dayText(begunDay),
-                              }),
-                              onAction: () => setChanging(true),
-                            }
-                          : {})}
-                      >
-                        {t('stockUi.settings.inventoryMethod.using', {
-                          year: begunDay.slice(0, 4),
-                        })}
-                      </LockNote>
-                    ) : null}
-                  </>
-                }
-              />
+              {noAccounting ? null : (
+                <SettingRow
+                  id='inventoryAccountingMethod'
+                  controlId='stock-inventoryMethod'
+                  label={t('stockUi.settings.inventoryMethod.label')}
+                  hint={t('stockUi.settings.inventoryMethod.hint')}
+                  control={
+                    <>
+                      <InventoryChoices value={inventory} />
+                      {begunDay ? (
+                        <LockNote
+                          {...(mayChange
+                            ? {
+                                action: t('stockUi.change.link', {
+                                  day: dayText(begunDay),
+                                }),
+                                onAction: () => setChanging(true),
+                              }
+                            : {})}
+                        >
+                          {t('stockUi.settings.inventoryMethod.using', {
+                            year: begunDay.slice(0, 4),
+                          })}
+                        </LockNote>
+                      ) : null}
+                    </>
+                  }
+                />
+              )}
               {fieldRow(
                 'valuationMethod',
                 hasLedger ? (
@@ -408,7 +423,10 @@ export function StockSettingsPage(): ReactElement {
                         </LockNote>
                       ) : null}
                       <LockNote
-                        {...(mayChange && firstDay && !pendingValuation
+                        {...(mayChange &&
+                        !noAccounting &&
+                        firstDay &&
+                        !pendingValuation
                           ? {
                               action: t('stockUi.change.link', {
                                 day: dayText(firstDay),
@@ -432,16 +450,20 @@ export function StockSettingsPage(): ReactElement {
                   )
                 : null}
               {switchRow('allowNegativeStock')}
-              {switchRow('enableItemWiseInventoryAccount')}
-              {accountRow('defaultInventoryAccount', {
-                accountType: ['stock'],
-              })}
-              {!periodic
+              {noAccounting
+                ? null
+                : switchRow('enableItemWiseInventoryAccount')}
+              {noAccounting
+                ? null
+                : accountRow('defaultInventoryAccount', {
+                    accountType: ['stock'],
+                  })}
+              {!periodic && !noAccounting
                 ? accountRow('stockCountShortageAccount', {
                     rootType: ['asset'],
                   })
                 : null}
-              {!periodic
+              {!periodic && !noAccounting
                 ? accountRow('stockCountSurplusAccount', {
                     rootType: ['liability'],
                   })
@@ -550,7 +572,9 @@ export function StockSettingsPage(): ReactElement {
               title={t('stockUi.settings.groups.items.title')}
               description={t('stockUi.settings.groups.items.description')}
             >
-              {items.rows.map((row) => generalRow(row))}
+              {items.rows
+                .filter((row) => !hiddenSettings.has(row.name))
+                .map((row) => generalRow(row))}
               {warehouseRow('defaultWarehouse', Warehouse)}
             </SettingsGroup>
           </SettingsLayout>

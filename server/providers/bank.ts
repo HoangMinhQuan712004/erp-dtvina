@@ -8,6 +8,7 @@ import { databaseManagerToken } from '@nocobase/db';
 import type { ScheduleExecutor } from '@nocobase/jobs';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { unlessOff } from '../features/jobs.js';
 import { bankAccountBalanceRules } from '../accounting/bank-balance.js';
 import { BANK_CATALOGS } from '../accounting/bank-catalogs.js';
 import { removeFromBankTransactions } from '../accounting/bank-reconcile.js';
@@ -146,12 +147,12 @@ export default class BankProvider extends ServiceProvider<Application> {
       name: 'evaluate',
       options: { every: HOUR_MS },
       payload: {},
-      execute: async () => {
+      execute: unlessOff(this.app.container, 'bank', async () => {
         const connection = container.resolve(databaseManagerToken).connection();
         if (!(await readSettings(connection)).automaticallyRunRulesOnUnreconciledTransactions)
           return;
         await container.resolve(bankServiceToken).runRules(false);
-      },
+      }),
     });
     await this.ruleJob.setup();
   }

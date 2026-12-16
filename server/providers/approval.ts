@@ -16,6 +16,7 @@ import { databaseManagerToken } from '@nocobase/db';
 import { Job, type JobExecutor } from '@nocobase/jobs';
 import { ServiceProvider } from '@nocobase/service-provider';
 
+import { featuresServiceToken } from '../features/service.js';
 import {
   ApprovalNotifier,
   channelsOf,
@@ -118,6 +119,8 @@ export default class ApprovalProvider extends ServiceProvider<Application> {
           : {}),
       });
       return new ApprovalService({
+        closedTypes: async () =>
+          (await container.resolve(featuresServiceToken).closed()).types,
         database: container.resolve(databaseManagerToken),
         registry: container.resolve(documentRegistryToken),
         organization: () => container.resolve(organizationServiceToken),
