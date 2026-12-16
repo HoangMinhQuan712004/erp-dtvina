@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trang chủ sau khi thiết lập</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../kho/kho.css" />
+    <link rel="stylesheet" href="../mua-hang/mua.css" />
+    <link rel="stylesheet" href="lct.css" />
+    <script src="../kho/icons.js"></script>
+    <script src="../mua-hang/mua-icons.js"></script>
+    <script src="lct-icons.js"></script>
+    <script src="../kho/kho.js"></script>
+    <script src="lct.js"></script>
+  </head>
+  <body>
+    <script>
+      const { I, shell, sheet, flyout, page } = L;
+      const way = (tile, ic, t, tx, btn, main, extra = '') => `<div class="way"><div class="w1"><span class="tl tile ${tile}">${I(ic)}</span><b>${t}</b></div><div class="tx">${tx}</div><div class="bt"><button class="btn ${main ? 'pri' : 'out'}">${btn}</button>${extra}</div></div>`;
+      const excel = (tx) => way('g', 'file-spreadsheet', 'Nhập từ Excel', tx, 'Tải tệp lên', 1, '<button class="btn gh">Tải tệp mẫu</button>');
+      // Bảng mẫu ngắn: cột chữ và cột số, cột số có tiền tố "#".
+      const sample = (cap, head, rows) => `<div class="smp"><div class="c">${cap}</div><div class="tw"><table class="tbl"><tr>${head.map((h) => `<th class="${h[0] === '#' ? 'r' : ''}">${h.replace('#', '')}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((c, i) => `<td class="${head[i][0] === '#' ? 'r' : ''}">${c}</td>`).join('')}</tr>`).join('')}</table></div></div>`;
+
+      const T = {
+        'thuong-mai': {
+          mods: ['Mua hàng', 'Bán hàng', 'Kho', 'Kế toán'],
+          steps: [['Công ty', 'TT133, năm 2026'], ['Nhà cung cấp'], ['Khách hàng'], ['Hàng hoá'], ['Tồn kho và công nợ ban đầu'], ['Đơn mua đầu tiên'], ['Tài khoản ngân hàng'], ['Người dùng']], done: 1,
+          title: 'Nhà cung cấp', text: 'Người bán hàng cho công ty. Dùng khi nhập hàng và theo dõi tiền còn phải trả.',
+          ways: excel('Đã có danh sách thì tải lên một lần.') + way('b', 'plus', 'Thêm từng nhà cung cấp', 'Chỉ cần tên là bắt đầu được.', 'Thêm nhà cung cấp'),
+          smp: ['Tệp mẫu trông như thế này', ['Tên nhà cung cấp', 'Mã số thuế', '#Còn nợ'], [['Điện lạnh Hoàng Phát', '0309 112 845', '42.600.000'], ['Gia dụng Sao Việt', '0312 774 019', '0']]],
+          fly: ['Mua hàng', 148, [['Hằng ngày', ['Hoá đơn mua', 'Trả tiền', 'Trả lại hàng mua']], ['Danh mục', ['Nhà cung cấp', 'Mặt hàng']], ['Báo cáo', ['Công nợ phải trả', 'Tất cả báo cáo']]]],
+        },
+        'ho-ban-le': {
+          mods: ['Bán hàng', 'Mua hàng', 'Kho', 'Sổ và thuế'],
+          steps: [['Cửa hàng', 'Hộ kinh doanh'], ['Hàng hoá'], ['Tồn kho'], ['Bán đơn đầu tiên'], ['Tài khoản ngân hàng'], ['Người dùng']], done: 1,
+          title: 'Hàng hoá', text: 'Những món cửa hàng đang bán. Có giá bán thì lúc bán khỏi gõ lại.',
+          ways: excel('Đã có danh sách thì tải lên một lần.') + way('b', 'plus', 'Thêm từng món', 'Chỉ cần tên và giá bán.', 'Thêm hàng'),
+          smp: ['Tệp mẫu trông như thế này', ['Tên hàng', 'Đơn vị', '#Giá bán', '#Đang có'], [['Nước mắm 500 ml', 'chai', '38.000', '24'], ['Gạo ST25', 'kg', '36.000', '150'], ['Mì gói thùng 30', 'thùng', '118.000', '12']]],
+          fly: ['Bán hàng', 148, [['Hằng ngày', ['Bán tại quầy', 'Hoá đơn bán', 'Thu nợ']], ['Danh mục', ['Khách hàng', 'Hàng hoá']]]],
+        },
+        'san-xuat': {
+          mods: ['Bán hàng', 'Mua hàng', 'Kho', 'Sản xuất', 'Kế toán'],
+          steps: [['Công ty', 'TT133, năm 2026'], ['Nguyên liệu, thành phẩm', '46 mã'], ['Định mức'], ['Tồn kho'], ['Lệnh sản xuất đầu tiên'], ['Tài khoản ngân hàng'], ['Người dùng']], done: 2,
+          title: 'Định mức', text: 'Làm ra một sản phẩm thì tốn bao nhiêu nguyên liệu. App dựa vào đây để tính cần mua gì và giá thành.',
+          ways: way('a', 'plus', 'Lập định mức', 'Chọn thành phẩm rồi ghi nguyên liệu cho một đơn vị.', 'Lập định mức', 1) + way('g', 'file-spreadsheet', 'Nhập từ Excel', 'Đã có bảng định mức thì tải lên một lần.', 'Tải tệp lên', 0, '<button class="btn gh">Tải tệp mẫu</button>'),
+          smp: ['Ví dụ: 1 áo sơ mi nam', ['Nguyên liệu', 'Đơn vị', '#Cần cho 1 áo', '#Hao hụt'], [['Vải cotton trắng', 'm', '1,6', '3%'], ['Cúc áo', 'cái', '8', '0%'], ['Chỉ may', 'm', '120', '5%']]],
+          fly: ['Sản xuất', 264, [['Hằng ngày', ['Lệnh sản xuất', 'Nguyên liệu cần mua']], ['Danh mục', ['Định mức']], ['Báo cáo', ['Giá thành sản phẩm', 'Tất cả báo cáo']]]],
+        },
+      };
+      const detail = (t) => `<div class="gd"><h2>${t.title}</h2><div class="d">${t.text}</div><div class="ways">${t.ways}</div>${sample(...t.smp)}<div class="gf"><button class="btn gh">Bỏ qua bước này</button><button class="btn gh">Làm sau</button></div></div>`;
+      function home(key, menu) {
+        const t = T[key];
+        const step = ([n, v], i) => `<div class="gs ${i < t.done ? 'ok' : i === t.done ? 'on' : ''}"><span class="n">${i < t.done ? I('check', 's12') : i + 1}</span><span>${n}</span><span class="sp"></span><span class="v">${v || ''}</span></div>`;
+        const list = t.steps.map((s, i) => step(s, i) + (i === t.done ? `<div class="shs">${detail(t)}</div>` : '')).join('');
+        const body = `<div class="home"><div class="hh"><h1>Trang chủ</h1><span class="mut t14">Thứ Tư, 16 tháng 12, 2026</span></div>
+          <section class="guide"><div class="gl"><div class="gt"><b>Thiết lập ban đầu</b><span class="mut t13">Đã hoàn thành ${t.done}/${t.steps.length}</span><div class="pbar"><i style="width:${(t.done / t.steps.length) * 100}%"></i></div></div>${list}</div><div class="dt">${detail(t)}</div></section></div>`;
+        return shell({ mods: t.mods, crumb: ['Trang chủ'], body, hover: menu ? t.fly[0] : '', overlay: menu ? flyout(...t.fly) + sheet(t.mods) : '' });
+      }
+      const st = Object.keys(T).flatMap((k) => [[k, k], [k + '-menu', k + ' menu']]);
+      page({ states: st, render: (s) => home(s.replace('-menu', ''), s.endsWith('-menu')) });
+    </script>
+  </body>
+</html>

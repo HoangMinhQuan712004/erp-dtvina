@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Menu Kế toán trước và sau khi chia ba lớp</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../kho/kho.css" />
+    <link rel="stylesheet" href="../mua-hang/mua.css" />
+    <link rel="stylesheet" href="lct.css" />
+    <script src="../kho/icons.js"></script>
+    <script src="../mua-hang/mua-icons.js"></script>
+    <script src="lct-icons.js"></script>
+    <script src="../kho/kho.js"></script>
+    <script src="lct.js"></script>
+  </head>
+  <body>
+    <script>
+      const { I, shell, mmenu, page } = L;
+      // Mục thật của client/lib/module-map.ts, tên theo vi-VN, công ty TT133 (bỏ 6 mẫu B01 đến B03 của TT99 vì công ty không thấy).
+      // Mỗi mục: tên, rồi nơi nó về. Trống là luôn có; "?tên" là bật khi cần; "!" là chỉ quản trị; "~" là nằm trong Tất cả báo cáo.
+      const CT = '?Đối chiếu ngân hàng', NT = '?Ngoại tệ', NS = '?Ngân sách, trung tâm chi phí', TD = '?Thanh toán nhiều đợt';
+      const FLAT = ['Hệ thống tài khoản', 'Hoá đơn bán', 'Hoá đơn mua', 'Thu, chi tiền', 'Phiếu kế toán'];
+      const FI = ['list-ordered', 'receipt-text', 'receipt', 'banknote', 'book-open'];
+      const G = [
+        ['Ngân hàng', 'landmark', [['Giao dịch ngân hàng', CT], ['Nhập sao kê', CT], ['Đối chiếu ngân hàng', CT], ['Ngày tiền về', CT], ['Yêu cầu thanh toán', TD], ['Bảo lãnh ngân hàng', '?Bảo lãnh ngân hàng'], ['Báo cáo đối chiếu ngân hàng', CT], ['Tài khoản ngân hàng'], ['Ngân hàng', '!'], ['Luật giao dịch ngân hàng', '!'], ['Loại tài khoản ngân hàng', '!'], ['Phân loại tài khoản ngân hàng', '!'], ['Số dư theo sao kê', CT]]],
+        ['Thuế', 'percent', [['Tờ khai thuế GTGT (01/GTGT)'], ['Bảng kê hoá đơn theo thuế suất'], ['Mẫu thuế bán hàng', '!'], ['Mẫu thuế mua hàng', '!'], ['Mẫu thuế theo mặt hàng', '!'], ['Nhóm thuế', '!'], ['Luật thuế', '!']]],
+        ['Tổng hợp', 'arrow-left-right', [['Đối trừ chứng từ'], ['Bỏ đối trừ', '!'], ['Đối trừ tự động', '!'], ['Lặp lại tự động', '!'], ['Chạy phân bổ', '?Phân bổ dần doanh thu, chi phí'], ['Đánh giá lại tỷ giá', NT], ['Kết chuyển cuối kỳ'], ['Khoá sổ']]],
+        ['Ngân sách', 'target', [['Ngân sách', NS], ['Phân bổ trung tâm chi phí', NS], ['Ngân sách và thực tế', NS]]],
+        ['Báo cáo', 'chart-column', [['B01a Tình hình tài chính'], ['B01b Tình hình tài chính', '~'], ['B01 Tình hình tài chính (không hoạt động liên tục)', '~'], ['B01 Tình hình tài chính (siêu nhỏ)', '~'], ['B02 Kết quả kinh doanh'], ['B02 Kết quả kinh doanh (siêu nhỏ)', '~'], ['B03 Lưu chuyển tiền tệ'], ['Thuyết minh báo cáo tài chính'], ['Sổ nhật ký chung'], ['Sổ chi tiết các tài khoản'], ['Bảng cân đối số phát sinh'], ['Gửi báo cáo qua email', '!'], ['Tất cả báo cáo']]],
+        ['Thiết lập', 'settings-2', [['Thiết lập kế toán'], ['Số dư ban đầu'], ['Năm tài chính'], ['Kỳ kế toán', '!'], ['Trung tâm chi phí', NS], ['Dự án', '?Dự án'], ['Chiều kế toán', '!'], ['Bộ lọc chiều kế toán', '!'], ['Nhóm tài khoản', '!'], ['Sổ tài chính', '!'], ['Mẫu bút toán', '!'], ['Hình thức thanh toán'], ['Điều khoản thanh toán', TD], ['Mẫu điều khoản thanh toán', TD], ['Tiền tệ', NT], ['Tỷ giá', NT], ['Khuôn báo cáo', '!'], ['Ghi lại sổ cái', '!'], ['Ghi lại sổ công nợ', '!'], ['Gộp tài khoản', '!']]],
+      ];
+      const all = G.flatMap((g) => g[2]);
+      const keep = G.map(([n, ic, rows]) => [n, ic, rows.filter((r) => !r[1])]).filter((g) => g[2].length);
+      // Nhóm chỉ còn một trang thì đứng phẳng (luật sẵn có của menu).
+      const lone = keep.filter((g) => g[2].length === 1).map((g) => g[2][0][0]);
+      const groups = keep.filter((g) => g[2].length > 1);
+      const nBefore = FLAT.length + all.length;
+      const nAfter = FLAT.length + all.filter((r) => !r[1]).length;
+      const block = (t, ic, rows) => `<div class="mg2"><div class="g">${I(ic, 's14')}${t}</div>${rows.map((r) => `<div class="e">${r}</div>`).join('')}</div>`;
+      const opt = [...new Set(all.map((r) => r[1]).filter((x) => x && x[0] === '?'))];
+      const of = (k) => all.filter((r) => r[1] === k).map((r) => r[0]);
+      const low = (list) => list.map((t, i) => (i && !/^B0|^B1/.test(t) ? t[0].toLowerCase() + t.slice(1) : t)).join(', ');
+      const lay = (t, n, rows) => `<div class="lay"><div class="lt">${t} <span class="mut" style="font-weight:400">${n} mục</span></div>${rows.map(([a, b]) => `<div class="lr"><span>${a}</span><span>${b}</span></div>`).join('')}</div>`;
+
+      const compare = () => `<div style="max-width:86rem;margin:0 auto"><div class="ph"><h1>Menu Kế toán của một công ty thương mại nhỏ</h1></div>
+        <div class="cmp"><section class="side"><div class="sd"><b>Hiện nay</b><span class="c">${nBefore} mục</span></div><div class="mcols">${block('Không thuộc nhóm', 'calculator', FLAT)}${G.map((g) => block(g[0], g[1], g[2].map((r) => r[0]))).join('')}</div></section>
+        <section class="side"><div class="sd"><b>Sau khi chia ba lớp</b><span class="c" style="color:var(--pri)">${nAfter} mục</span></div><div class="mcols">${block('Không thuộc nhóm', 'calculator', [...FLAT, ...lone])}${groups.map((g) => block(g[0], g[1], g[2].map((r) => r[0]))).join('')}</div>
+        ${lay('Bật khi cần', opt.reduce((a, k) => a + of(k).length, 0), opt.map((k) => [k.slice(1), low(of(k))]))}
+        ${lay('Chỉ quản trị thấy', of('!').length, [['Danh mục có sẵn', low(of('!').filter((t) => /ngân hàng$|thuế|^Nhóm|^Ngân|mặt hàng|Mẫu|Khuôn|Sổ tài|Chiều|Bộ lọc|Kỳ/.test(t) && !/^Luật/.test(t)))], ['Quy tắc tự động', low(of('!').filter((t) => /^Luật|tự động|email/.test(t)))], ['Công cụ sửa sổ', low(of('!').filter((t) => /^Ghi lại|^Gộp|^Bỏ/.test(t)))]])}
+        ${lay('Nằm trong Tất cả báo cáo', of('~').length, [['Mẫu chọn thay', low(of('~'))]])}</section></div></div>`;
+
+      // Menu trong khung app thật, đang rê chuột vào nhóm Thiết lập.
+      const real = (after) => {
+        const gs = after ? groups : G;
+        const rows = [['layout-grid', 'Tổng quan', 'on'], ...FLAT.map((t, i) => [FI[i], t]), ...(after ? lone.map((t) => ['landmark', t]) : []), '-', ...gs.map((g) => [g[1], g[0], g[0] === 'Thiết lập' ? 'hv' : '', 1])];
+        const list = gs.find((g) => g[0] === 'Thiết lập')[2].map((r) => r[0]);
+        const n = Math.ceil(list.length / (after ? 1 : 3));
+        const cols = []; for (let i = 0; i < list.length; i += n) cols.push(list.slice(i, i + n));
+        const top = 46 + (FLAT.length + 1 + (after ? lone.length : 0)) * 32 + 17 + (gs.length - 1) * 32;
+        const fly = `<div class="fly" style="left:281px;top:${Math.min(top, 560)}px"><div class="fh"><span class="tl tile g s">${I('settings-2', 's14')}</span>Thiết lập</div><div class="cols">${cols.map((c) => `<div class="col" style="width:208px">${c.map((t) => `<a>${t}</a>`).join('')}</div>`).join('')}</div></div>`;
+        const phone = `<div class="scrim shs"></div><nav class="sheet"><div class="sh">Kế toán<button class="ib">${I('x')}</button></div>${rows.filter((r) => r !== '-').map((r) => `<a ${r[2] === 'on' ? 'style="background:var(--card);font-weight:500"' : ''}><span class="tl tile n">${I(r[0])}</span>${r[1]}${r[3] ? I('chevron-right', 's14') : ''}</a>`).join('')}</nav>`;
+        const attn = [['cancel', 'Hoá đơn khách quá hạn trả', '3 hoá đơn', '38.600.000'], ['transit', 'Hoá đơn mua tới hạn tuần này', '2 hoá đơn', '42.600.000'], ['draft', 'Phiếu kế toán còn nháp', '1 phiếu', '']];
+        const body = `<div class="ph"><div class="tile g">${I('calculator')}</div><h1>Kế toán</h1></div><section class="card" style="margin-top:16px;max-width:44rem"><div class="ct">Cần chú ý</div><div class="lst" style="border:0;border-radius:0">${attn.map(([c, t, s, v]) => `<div class="pend" style="padding:8px 0"><b>${t}</b><span class="s">${s}</span><span class="num b5" style="grid-row:1/span 2;grid-column:2">${v}</span></div>`).join('')}</div></section>`;
+        return shell({ mods: ['Mua hàng', 'Bán hàng', 'Kho', 'Kế toán'], on: 'Kế toán', menu: mmenu('Kế toán', rows), crumb: ['Kế toán', 'Tổng quan'], body, overlay: fly + phone });
+      };
+      page({
+        states: [['so-sanh', 'So sánh'], ['truoc', 'Trước'], ['sau', 'Sau']],
+        render: (s) => (s === 'so-sanh' ? `<main class="page">${compare()}</main>` : real(s === 'sau')),
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Thiết lập công ty</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../kho/kho.css" />
+    <link rel="stylesheet" href="../mua-hang/mua.css" />
+    <link rel="stylesheet" href="lct.css" />
+    <script src="../kho/icons.js"></script>
+    <script src="../mua-hang/mua-icons.js"></script>
+    <script src="lct-icons.js"></script>
+    <script src="../kho/kho.js"></script>
+    <script src="lct.js"></script>
+  </head>
+  <body>
+    <script>
+      const { I, MOD, IND, tl, use, sw, tick, seg, ops, ck, fct, wizard, page } = L;
+      const back = `<button class="btn gh">${I('arrow-left', 's14')}Quay lại</button>`;
+      const next = (t = 'Tiếp tục', off) => `<button class="btn pri" ${off ? 'disabled' : ''}>${t}${I('arrow-right', 's14')}</button>`;
+
+      // ---------- 1. Ngành nghề ----------
+      const ORDER = ['Mua hàng', 'Kho', 'Sản xuất', 'Bán hàng', 'Dự án', 'Công trình'];
+      const need = (on) => ORDER.filter((m) => on.some((k) => IND[k][3].includes(m)));
+      const footN = (on) => `${on.length ? use(need(on)) : '<span class="mut nt2">Chọn ít nhất một ngành</span>'}<span class="sp"></span>${next('Tiếp tục', !on.length)}`;
+      const nganh = (on) => wizard({
+        at: 0,
+        body: `<h1 class="wh">Công ty bạn làm gì?</h1><p class="wp">Chọn mọi ngành công ty đang làm. Sau này thêm bớt được.</p>
+          <div class="inds">${Object.entries(IND).map(([k, [ic, eg, flow]]) => `<button class="ind ${on.includes(k) ? 'on' : ''}" data-k="${k}" role="checkbox" aria-checked="${on.includes(k)}">
+            <span class="h"><span class="tl tile ${on.includes(k) ? 'p' : 'n'}">${I(ic)}</span><span class="x"><b>${k}</b><span class="s">${eg}</span></span>${tick(on.includes(k))}</span>
+            <span class="flow">${flow.map(([i, t]) => `<span class="f"><span class="ic">${I(i)}</span>${t}</span>`).join('')}</span></button>`).join('')}</div>`,
+        foot: footN(on),
+      });
+      // Mẫu bấm thử được: chọn ngành thì dòng "App sẽ có" đổi ngay.
+      document.addEventListener('click', (e) => {
+        const b = e.target.closest('.ind');
+        if (!b) return;
+        const on = [...document.querySelectorAll('.ind.on')].map((x) => x.dataset.k);
+        const k = b.dataset.k;
+        document.body.firstElementChild.outerHTML = nganh(on.includes(k) ? on.filter((x) => x !== k) : [...on, k]);
+      });
+
+      // ---------- 2. Quy mô ----------
+      const q = (l, ctl, h) => `<div class="q"><div class="ql">${l}</div>${h ? `<div class="qh">${h}</div>` : ''}${ctl}</div>`;
+      const kind = (i) => q('Giấy đăng ký kinh doanh của bạn là', ops([['Công ty', 'TNHH, cổ phần, doanh nghiệp tư nhân'], ['Hộ kinh doanh', 'Cửa hàng, hộ gia đình, cá nhân kinh doanh']], i, 1));
+      const people = (i) => q('Số người đóng bảo hiểm xã hội', seg(['Không quá 10 người', 'Trên 10 người'], i), 'Bình quân năm trước');
+      const books = (i, micro) => q('Ai ghi sổ kế toán?', ops([
+        ...(micro ? [['Tôi tự ghi, chỉ cần sổ đơn giản', 'App lập sổ từ hoá đơn và phiếu thu chi. Không phải biết kế toán']] : []),
+        ['Kế toán làm trên app này', 'Có thêm phân hệ Kế toán'],
+        ['Kế toán làm ở phần mềm khác, hoặc thuê ngoài', 'Phân hệ Kế toán được ẩn. Sau này bật lại thì sổ đã có sẵn từ ngày đầu'],
+      ], i));
+      const reg = () => q('Kiểu sổ kế toán', ops([['Doanh nghiệp nhỏ và vừa', 'Thông tư 133/2016, sổ và báo cáo gọn'], ['Doanh nghiệp lớn', 'Thông tư 99/2025, cỡ nào cũng dùng được']], 0, 1));
+      const res = (k, h, law, why, ...secs) => `<aside class="res"><div class="k">${k}</div><h2>${h}</h2><div class="law">${law}</div>${why ? `<div class="why">${why}</div>` : ''}${secs.map((s) => `<div class="sec">${s}</div>`).join('')}</aside>`;
+      const k = (t) => `<div class="k">${t}</div>`;
+      const quy = (qs, r) => wizard({ at: 1, body: `<h1 class="wh">Công ty bạn cỡ nào?</h1><p class="wp">Trả lời vài câu, app chọn kiểu sổ sách đúng quy định cho bạn.</p><div class="two"><div class="qs">${qs.join('')}</div>${r}</div>`, foot: `${back}<span class="sp"></span>${next()}` });
+      const r133 = (why) => res('App chọn cho bạn', 'Sổ kế toán doanh nghiệp nhỏ và vừa', 'Thông tư 133/2016/TT-BTC', why,
+        k('App làm sẵn') + ck('Hệ thống tài khoản') + ck('Sổ nhật ký chung, sổ chi tiết các tài khoản') + ck('Báo cáo tài chính năm') + ck('Tờ khai thuế GTGT'),
+        `<div class="t13">Đã ghi sổ thì phải chờ đầu năm tài chính sau mới đổi được kiểu sổ.</div>`);
+
+      const quyMo = () => quy([kind(0), people(1), books(0), reg()], r133('Vì công ty có trên 10 người đóng bảo hiểm xã hội.'));
+      const sieuNho = () => quy([kind(0), people(0), q('Doanh thu cả năm', seg(['Dưới 1 tỷ', 'Từ 1 đến 10 tỷ', 'Trên 10 tỷ đồng'], 1), 'Năm trước'), books(0, 1)],
+        res('App chọn cho bạn', 'Sổ đơn giản cho doanh nghiệp siêu nhỏ', 'Thông tư 58/2026/TT-BTC', 'Vì công ty không quá 10 người và doanh thu không quá 10 tỷ đồng. Sổ ghi theo từng khoản thu chi, không có Nợ và Có.',
+          k('App làm sẵn') + ck('Sổ doanh thu, chi phí') + ck('Sổ hàng hoá') + ck('Sổ tiền mặt và tiền gửi') + ck('Sổ thuế GTGT'),
+          k('Bắt đầu từ') + `<div class="t14b" style="margin-top:2px">01/01/2027</div><div class="t13" style="margin-top:2px">Sổ năm 2026 vẫn làm theo cách công ty đang dùng. Từ nay đến đó bạn nhập trước hàng hoá, khách hàng.</div>`));
+      const haiNganh = () => quy([kind(0), q('Ngành chính trên giấy đăng ký', seg(['Thương mại', 'Sản xuất'], 1), 'Bạn chọn hai ngành, mức doanh thu tính theo ngành chính'), people(0), q('Doanh thu cả năm', seg(['Dưới 1 tỷ', 'Từ 1 đến 3 tỷ', 'Trên 3 tỷ đồng'], 2), 'Năm trước'), q('Tổng nguồn vốn', seg(['Không quá 3 tỷ đồng', 'Trên 3 tỷ đồng'], 1), 'Trên báo cáo tài chính năm trước'), books(0), reg()],
+        r133('Vì doanh thu và nguồn vốn đều trên 3 tỷ đồng, công ty không còn thuộc loại siêu nhỏ.'));
+      const rr = (list, on) => `<div class="lst" style="margin-top:8px">${list.map(([t, s], i) => `<div class="rr ${i === on ? 'on' : ''}"><span class="o"></span><b>${t}</b><span class="s">${s}</span></div>`).join('')}</div>`;
+      const quyHo = () => quy([kind(1),
+        q('Doanh thu cả năm khoảng bao nhiêu?', rr([
+          ['Không quá 1 tỷ đồng', 'Không phải nộp thuế GTGT và thuế thu nhập cá nhân'],
+          ['Trên 1 đến 3 tỷ đồng', 'Khai thuế theo quý, được chọn cách tính thuế thu nhập'],
+          ['Trên 3 đến 50 tỷ đồng', 'Khai thuế theo quý, thuế thu nhập tính trên lãi'],
+          ['Trên 50 tỷ đồng', 'Khai thuế GTGT theo tháng, thuế thu nhập tính trên lãi'],
+        ], 1)),
+        q('Thuế thu nhập cá nhân tính theo', ops([['Doanh thu', '0,5% phần doanh thu vượt 1 tỷ đồng. Không cần ghi chi phí'], ['Lãi', '15% của doanh thu trừ chi phí. Phải giữ đủ hoá đơn mua hàng và dùng liên tục 2 năm']], 0, 1))],
+        res('App chọn cho bạn', 'Sổ hộ kinh doanh, chỉ một sổ doanh thu', 'Thông tư 152/2025/TT-BTC, mẫu S2a-HKD', '',
+          k('Thuế phải nộp') + fct('Thuế GTGT', '1% doanh thu') + fct('Thuế thu nhập', '0,5% phần vượt 1 tỷ') + fct('Năm 2026, 2027', 'giảm 30% thuế thu nhập') + fct('Khai thuế', 'theo quý'),
+          k('App làm sẵn') + ck('Sổ doanh thu, tự lấy từ hoá đơn bán') + ck('Số thuế phải nộp mỗi quý') + '<div class="t13 mut" style="margin-top:10px">Phân hệ Kế toán được ẩn vì hộ kinh doanh không cần.</div>'));
+
+      // ---------- 3. Thông tin công ty ----------
+      const fl = (l, v, o = {}) => `<div class="fl"><label>${l}${o.req ? ' <span class="st">*</span>' : ''}</label><div class="in ${o.grow ? 'grow' : ''}"><span class="v">${v}</span>${o.icon ? `<span style="margin-left:auto;display:inline-flex" class="mut">${I(o.icon, 's14')}</span>` : ''}</div>${o.hint ? `<div class="hint">${o.hint}</div>` : ''}</div>`;
+      const part = (m) => `<div class="mr">${tl(m)}<span class="x"><b>${m}</b></span>${sw(true)}</div>`;
+      const ex = (t, s, on) => `<div class="mr ${on ? '' : 'off'}"><span class="x"><b>${t}</b><span class="s">${s}</span></span>${sw(on)}</div>`;
+      const GIA = [['Nhập trước, xuất trước', 'Bán ra lấy giá của lần nhập cũ nhất'], ['Bình quân sau mỗi lần nhập', 'Mỗi lần nhập, giá vốn được chia đều lại'], ['Bình quân cuối kỳ', 'Hết kỳ mới tính một giá chung'], ['Thực tế đích danh', 'Món nào lấy đúng giá nhập của món đó']];
+      const THUE = [['Khấu trừ', 'Bắt buộc khi doanh thu từ 1 tỷ đồng một năm. Nộp thuế bán ra trừ thuế mua vào'], ['Trực tiếp trên doanh thu', 'Chỉ dành cho công ty dưới 1 tỷ đồng một năm. Nộp theo phần trăm doanh thu']];
+      const one = (t, s) => `<div class="op1 only">${I('check')}<span><b>${t}</b><span class="s">${s}</span></span></div>`;
+      const tien = `<div class="money">${seg(['VND', 'USD', 'Đồng tiền khác'], 0)}<span class="cbl">${tick(0)}Có mua bán bằng ngoại tệ</span></div>`;
+      const buoc3 = ({ title, fields, gia, thue, mods, extra }) => wizard({ at: 2,
+        body: `<h1 class="wh">${title}</h1>
+        <div class="two b s3"><div class="flds" style="margin-top:0">${fields}</div>
+        <div class="qs">${gia}${thue}${q('Đồng tiền hạch toán', tien)}</div></div>
+        <div class="sect" style="margin-top:24px">Phần sẽ bật</div><div class="lst parts"><div class="p4">${mods.map(part).join('')}</div><div class="p3">${extra.join('')}</div></div>`,
+        foot: `${back}<span class="sp"></span><button class="btn pri">Hoàn thành</button>` });
+      const congTy = () => buoc3({ title: 'Thông tin công ty',
+        fields: fl('Tên công ty', 'Công ty TNHH Điện máy Minh An', { req: 1, grow: 1 }) + fl('Mã số thuế', '0318 245 967') + fl('Địa chỉ', '214 Lê Văn Sỹ, phường Nhiêu Lộc, TP. Hồ Chí Minh', { grow: 1 }) + fl('Ngày bắt đầu dùng', '01/12/2026', { req: 1, icon: 'calendar', hint: 'Tồn kho và công nợ ban đầu tính đến hết 30/11/2026' }),
+        gia: q('Phương pháp tính giá xuất kho', ops(GIA, 0, 1), 'Chọn kỹ, vì đã có phiếu nhập hay xuất kho thì không đổi ở đây được nữa'),
+        thue: q('Phương pháp tính thuế GTGT', ops(THUE, 0, 1)),
+        mods: ['Mua hàng', 'Kho', 'Bán hàng', 'Kế toán'],
+        extra: [ex('Đặt hàng trước khi nhận', 'Đơn mua, hàng về nhiều lần'), ex('Đối chiếu ngân hàng', 'So sao kê với sổ', 1), ex('Tài sản cố định', 'Khấu hao xe, máy, thiết bị'), ex('Hàng theo lô', 'Nhập, xuất, tồn từng lô'), ex('Ngân sách', 'Báo khi chi vượt mức'), ex('Dự án', 'Lãi lỗ của từng dự án')] });
+      const congTyHo = () => buoc3({ title: 'Thông tin hộ kinh doanh',
+        fields: fl('Tên hộ kinh doanh', 'Tạp hoá Cô Ba', { req: 1 }) + fl('Mã số thuế', '079 184 006 215') + fl('Địa chỉ', '37 Nguyễn Thượng Hiền, phường Hạnh Thông, TP. Hồ Chí Minh', { grow: 1 }) + fl('Ngày bắt đầu dùng', '01/01/2027', { req: 1, icon: 'calendar', hint: 'Tồn kho ban đầu tính đến hết 31/12/2026' }),
+        gia: q('Phương pháp tính giá xuất kho', `<div class="ops">${one('Bình quân cuối kỳ', 'Hết kỳ tính một giá chung. Hộ kinh doanh chỉ được dùng cách này')}</div>`),
+        thue: q('Phương pháp tính thuế GTGT', `<div class="ops">${one('Trực tiếp trên doanh thu', 'Nộp theo phần trăm doanh thu. Hộ kinh doanh chỉ được dùng cách này')}</div>`),
+        mods: ['Bán hàng', 'Mua hàng', 'Kho', 'Sổ và thuế'],
+        extra: [ex('Hàng theo lô', 'Nhập, xuất, tồn từng lô'), ex('Đối chiếu ngân hàng', 'So sao kê với sổ'), ex('Đặt hàng trước khi nhận', 'Đơn mua, hàng về nhiều lần')] });
+
+      // ---------- đang nạp ----------
+      const ld = (st, t, v) => `<div class="ld ${st}"><span class="m">${st === 'ok' ? I('check', '') : st === 'run' ? I('loader-circle', 'spin') : st === 'bad' ? `<span class="red" style="display:grid">${I('circle-alert')}</span>` : ''}</span><span>${t}</span><span class="sp"></span><span class="v ${st === 'bad' ? 'red' : ''}">${v || ''}</span></div>`;
+      const nap = (bad) => wizard({ at: 3, body: `<div class="load"><h1 class="wh">${bad ? 'Còn hai phần chưa nạp xong' : 'Đang chuẩn bị app cho công ty'}</h1><p class="wp">${bad ? 'Những phần đã xong được giữ nguyên.' : 'Đừng đóng trang này. Xong là vào thẳng Trang chủ.'}</p>
+        <div class="pbar"><i style="width:67%"></i></div>
+        <div class="lst">${ld('ok', 'Thông tin công ty')}${ld('ok', 'Hệ thống tài khoản', 'doanh nghiệp nhỏ và vừa')}${ld('ok', 'Năm tài chính', '2026')}${ld('ok', 'Đơn vị tính')}${ld(bad ? 'bad' : 'run', 'Thuế suất và mẫu thuế', bad ? 'Mất kết nối' : '')}${ld(bad ? 'wait' : 'wait', 'Kho và cách tính giá vốn')}</div>
+        ${bad ? `<div style="display:flex;justify-content:flex-end;margin-top:16px"><button class="btn pri">Nạp tiếp</button></div>` : ''}</div>` });
+
+      page({
+        states: [['nganh', 'Ngành'], ['nganh-trong', 'Chưa chọn'], ['nganh-nhieu', 'Nhiều ngành'], ['quy-mo', 'Quy mô'], ['quy-mo-sieu-nho', 'Siêu nhỏ'], ['quy-mo-hai-nganh', 'Hai ngành'], ['quy-mo-ho', 'Hộ kinh doanh'], ['cong-ty', 'Công ty'], ['cong-ty-ho', 'Công ty, hộ'], ['dang-nap', 'Đang nạp'], ['nap-loi', 'Nạp lỗi']],
+        render: (s) => ({ nganh: () => nganh(['Thương mại']), 'nganh-trong': () => nganh([]), 'nganh-nhieu': () => nganh(['Thương mại', 'Sản xuất']), 'quy-mo': quyMo, 'quy-mo-sieu-nho': sieuNho, 'quy-mo-hai-nganh': haiNganh, 'quy-mo-ho': quyHo, 'cong-ty': congTy, 'cong-ty-ho': congTyHo, 'dang-nap': () => nap(0), 'nap-loi': () => nap(1) })[s](),
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Loại công ty</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../kho/kho.css" />
+    <link rel="stylesheet" href="../mua-hang/mua.css" />
+    <link rel="stylesheet" href="lct.css" />
+    <script src="../kho/icons.js"></script>
+    <script src="../mua-hang/mua-icons.js"></script>
+    <script src="lct-icons.js"></script>
+    <script src="../kho/kho.js"></script>
+    <script src="lct.js"></script>
+  </head>
+  <body>
+    <script>
+      // Cùng công ty Điện máy Minh An, chín tháng sau khi thiết lập (thứ Ba 14/09/2027), đã thêm Dịch vụ lắp đặt.
+      const { I, IND, tl, tick, shell, mmenu, page } = L;
+      const MENU = [['building-2', 'Công ty'], ['store', 'Loại công ty', 'on'], ['blocks', 'Phân hệ và tính năng'], ['network', 'Tổ chức'], ['users', 'Người dùng'], ['shield-check', 'Vai trò'], '-', ['workflow', 'Quy trình duyệt'], ['list-ordered', 'Đánh số chứng từ'], ['printer', 'In ấn'], ['bell', 'Thông báo'], ['history', 'Nhật ký'], '-', ['sparkles', 'AI'], ['heart-pulse', 'Tình trạng hệ thống']];
+      const USE = { 'Thương mại': ['1.284 hoá đơn', 'gần nhất hôm nay'], 'Dịch vụ': ['17 dự án', 'gần nhất hôm qua'] };
+      const row = (k, on, cls = '') => `<div class="irow ${cls}">${tick(on)}<span class="tl tile ${on ? 'p' : 'n'}">${I(IND[k][0])}</span><span><b>${k}</b><span class="s">${IND[k][2].map((f, i) => (i ? f[1].toLowerCase() : f[1])).join(', ')}</span></span><span class="v">${cls === 'new' ? '<span style="color:var(--pri);font-weight:500">Sẽ thêm</span>' : cls === 'del' ? '<span class="red b5">Sẽ bớt</span>' : USE[k] && on ? `<b style="color:var(--fg)">${USE[k][0]}</b>${USE[k][1]}` : ''}</span></div>`;
+      const pre = `<section class="pv"><div class="pt">${tl('Sản xuất', 's')}Thêm Sản xuất thì hiện thêm</div><div class="pc">
+        <div><div class="gg">${tl('Sản xuất', 's')}Sản xuất</div>${['Lệnh sản xuất', 'Nguyên liệu cần mua', 'Định mức', 'Giá thành sản phẩm'].map((t) => `<div class="li">${t}</div>`).join('')}</div>
+        <div><div class="gg">${tl('Kho', 's')}Kho</div>${['Xuất nguyên liệu cho lệnh', 'Nhập thành phẩm từ lệnh'].map((t) => `<div class="li">${t}</div>`).join('')}</div>
+        <div><div class="gg"><span class="tl tile p s">${I('users', 's14')}</span>Ai thấy</div><div class="li">Bạn và quản trị hệ thống</div><div class="li m">Người khác thấy khi được cấp quyền</div><button class="btn lk" style="padding:0">Cấp quyền ở Vai trò</button></div></div></section>`;
+      const body = (s) => {
+        const on = { 'Thương mại': 1, 'Dịch vụ': s !== 'bot', 'Sản xuất': s === 'them-nganh', 'Xây dựng': 0 };
+        const cls = { 'Sản xuất': s === 'them-nganh' ? 'new' : '', 'Dịch vụ': s === 'bot' ? 'del' : '' };
+        const rows = Object.keys(IND).map((k) => row(k, on[k], cls[k])).join('');
+        const size = `<section class="blk"><div class="sect">Quy mô và sổ sách</div><div class="lst">
+          <div class="krow"><span>Loại hình</span><span class="v">Công ty nhỏ và vừa</span></div>
+          <div class="krow"><span>Sổ kế toán</span><span class="v">Doanh nghiệp nhỏ và vừa<span class="s">Thông tư 133/2016/TT-BTC, dùng từ 01/12/2026</span></span><button class="btn out sm">Đổi cho năm 2028</button></div>
+          <div class="krow"><span>Người ghi sổ</span><span class="v">Kế toán làm trên app này</span><button class="btn out sm">Đổi</button></div></div></section>`;
+        const save = s === 'them-nganh' ? `<div class="save"><span class="mut nt2">Chứng từ và số liệu đang có giữ nguyên</span><span class="sp"></span><button class="btn gh">Bỏ thay đổi</button><button class="btn pri">Thêm Sản xuất</button></div>` : '';
+        return `<div class="set"><div class="ph"><div><h1>Loại công ty</h1><div class="mut t14">Quyết định app hiện những việc gì và ghi sổ theo kiểu nào.</div></div></div>
+          <section class="blk"><div class="sect">Ngành nghề</div><div class="lst">${rows}</div></section>${s === 'them-nganh' ? pre : ''}${size}${save}</div>`;
+      };
+      const pend = (t, s, b) => `<div class="pend"><b>${t}</b><span class="s">${s}</span><button class="btn out sm">${b}</button></div>`;
+      const dlg = `<div class="scrim2"></div><div class="dlg" role="dialog" aria-label="Bớt Dịch vụ"><div class="dh"><div style="flex:1"><div class="t16 b6">Bớt Dịch vụ</div><div class="mut t13">Còn 7 việc chưa xong. Nên làm nốt trước, vì bớt rồi thì không ai mở được.</div></div><button class="ib" aria-label="Đóng">${I('x')}</button></div>
+        <div class="db"><div><div class="sect">Chưa xong</div><div class="lst">${pend('2 dự án đang làm', 'Lắp điều hoà toà nhà Phú An, Bảo trì chuỗi Cà phê Mộc', 'Mở dự án')}${pend('5 bảng ghi giờ chưa lập hoá đơn', '18.400.000 đ, lâu nhất từ 02/09/2027', 'Lập hoá đơn')}</div></div>
+        <div><div class="sect">Sau khi bớt</div>
+          <div class="fct" style="margin-top:0"><span>Sẽ ẩn</span><span>Dự án, giao việc, ghi giờ</span></div>
+          <div class="fct"><span>Vẫn dùng</span><span>Bán hàng, vì ngành Thương mại cần</span></div>
+          <div class="fct"><span>Dữ liệu</span><span>Giữ nguyên, thêm lại Dịch vụ là thấy đủ</span></div></div></div>
+        <div class="df"><span class="sp"></span><button class="btn out">Huỷ</button><button class="btn" style="background:var(--red);color:var(--bg)">Vẫn bớt Dịch vụ</button></div></div>`;
+      page({
+        states: [['xem', 'Xem'], ['them-nganh', 'Thêm ngành'], ['bot', 'Bớt ngành']],
+        render: (s) => shell({ mods: ['Mua hàng', 'Bán hàng', 'Kho', 'Dự án', 'Kế toán'], on: 'set', menu: mmenu('Cài đặt hệ thống', MENU), crumb: ['Cài đặt hệ thống', 'Loại công ty'], body: body(s), overlay: s === 'bot' ? dlg : '' }),
+      });
+    </script>
+  </body>
+</html>

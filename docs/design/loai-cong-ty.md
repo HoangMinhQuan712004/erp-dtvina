@@ -83,6 +83,24 @@ Loại nào cũng có thêm tài khoản ngân hàng và người dùng.
 
 Ngành nào chưa dựng xong phân hệ thì chưa hiện ở bước 1.
 
+## Quyết định của điều phối sau khi xem mẫu (16/12/2026)
+
+Mẫu: [loai-cong-ty-ui.md](loai-cong-ty-ui.md). Mục này thắng khi hai tài liệu khác nhau.
+
+1. **TT133 hay TT99**: bày cả hai, chọn sẵn TT133, không hỏi thêm. Đổi từ đầu năm tài chính.
+2. **Siêu nhỏ tự ghi sổ, doanh thu không quá 3 tỷ** thì hỏi thêm "Thuế thu nhập doanh nghiệp tính theo": Lãi (chọn sẵn) hoặc Doanh thu. Chỉ mức này mới được tính theo doanh thu, khi không xác
+   định được chi phí (NĐ320 Điều 11, `mua-hang/nd320-2025-1.txt:448`). Cùng cách tính GTGT, câu trả lời quyết định bộ sổ S1, S2, S3 hay S2 kèm S3b (TT58 Điều 5 đến 8). Trên 3 tỷ thì theo lãi, không hỏi.
+3. **Siêu nhỏ bắt đầu trong năm 2026**: vẫn lập chứng từ được ngay, sổ theo TT58 tính từ 01/01/2027. Công ty thành lập từ 01/07/2026 có năm tài chính đầu bắt đầu sau ngày đó nên dùng TT58 ngay
+   (TT58 dòng 637).
+4. **Hộ kinh doanh**: bỏ câu "Đồng tiền hạch toán", luôn là VND vì sổ và tờ khai đều ghi "Đơn vị tiền: Đồng Việt Nam"; giữ ô "Có mua bán bằng ngoại tệ". Địa điểm kinh doanh đầu tiên
+   lấy từ địa chỉ; nhóm ngành tính thuế mặc định lấy theo ngành ở bước 1, sửa được trên từng mặt hàng. Không thêm câu hỏi. Phân hệ tên "Sổ và thuế".
+5. **Thực tế đích danh** thì "Hàng theo lô" tự bật và không tắt riêng được.
+6. **Lớp quản trị** nằm ở một mục "Công cụ kế toán" cuối nhóm Thiết lập, chỉ người quản trị kế toán thấy; mở ra một trang ba nhóm như mẫu. Vẫn tìm được bằng ô tìm kiếm. Nhận nhóm
+   "Thanh toán nhiều đợt"; hạn thanh toán trên hoá đơn luôn có, không phụ thuộc nhóm này.
+7. **Mặc định của "Phần sẽ bật"**: công ty Thương mại, Sản xuất, Xây dựng bật "Đặt hàng trước khi nhận", hộ kinh doanh tắt. "Đối chiếu ngân hàng" tắt, vì không cần để chạy trọn luồng.
+8. **Đồng tiền hạch toán khác VND** chỉ hiện khi đã làm và kiểm phần chuyển báo cáo tài chính sang VND. Trước đó chỉ có VND và ô ngoại tệ.
+9. Menu Sản xuất trong mẫu là tạm, chốt khi thiết kế phân hệ đó.
+
 ## Thứ tự
 
 Mua hàng, Bán hàng (kèm bán tại quầy gọn), bước chọn loại công ty cùng kế toán ba lớp và sổ hộ, siêu nhỏ, hoá đơn điện tử, Dự án, Sản xuất, Xây dựng.
