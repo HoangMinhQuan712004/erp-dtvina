@@ -58,7 +58,6 @@ const COMPANY_FIELDS = [
   'defaultWarehouse',
 ] as const;
 
-const NONE = '__none__';
 const LIST_CLASS =
   'w-auto min-w-(--anchor-width) max-w-[min(24rem,var(--available-width))]';
 
@@ -188,17 +187,15 @@ export function StockSettingsPage(): ReactElement {
       !(noAccounting && method === 'Book Rate') &&
       !(noSales && method === 'Retail'),
   );
-  const methodItems = [
-    { value: NONE, label: t('stockUi.settings.defaultMethod.none') },
-    ...choices.map((method) => ({
-      value: method,
-      label: t(`stockUi.methods.${METHOD_KEY[method] ?? method}.label`),
-    })),
-  ];
-  const methodText = (stored: string): string =>
-    stored
-      ? t(`stockUi.methods.${METHOD_KEY[stored] ?? stored}.label`)
-      : t('stockUi.settings.defaultMethod.none');
+  const methodItems = choices.map((method) => ({
+    value: method,
+    label: t(`stockUi.methods.${METHOD_KEY[method] ?? method}.label`),
+  }));
+  // Nothing stored means FIFO to the ledger (server/stock/context.ts), so the screen says so.
+  const methodText = (stored: string): string => {
+    const method = stored || 'FIFO';
+    return t(`stockUi.methods.${METHOD_KEY[method] ?? method}.label`);
+  };
 
   const fieldRow = (
     name: string,
@@ -377,18 +374,15 @@ export function StockSettingsPage(): ReactElement {
                 'valuationMethod',
                 hasLedger && canUpdate ? (
                   <LockedValue id='stock-valuationMethod'>
-                    {methodText(asText(current.valuationMethod) || 'FIFO')}
+                    {methodText(asText(current.valuationMethod))}
                   </LockedValue>
                 ) : canUpdate ? (
                   <Select
-                    value={asText(value('valuationMethod')) || NONE}
+                    value={asText(value('valuationMethod')) || 'FIFO'}
                     items={methodItems}
-                    onValueChange={(next) =>
-                      set(
-                        'valuationMethod',
-                        next && next !== NONE ? String(next) : null,
-                      )
-                    }
+                    onValueChange={(next) => {
+                      if (next) set('valuationMethod', String(next));
+                    }}
                   >
                     <SelectTrigger
                       id='stock-valuationMethod'
@@ -410,10 +404,7 @@ export function StockSettingsPage(): ReactElement {
                   </Select>
                 ) : (
                   <ReadOnlyValue>
-                    {methodText(
-                      asText(current.valuationMethod) ||
-                        (hasLedger ? 'FIFO' : ''),
-                    )}
+                    {methodText(asText(current.valuationMethod))}
                   </ReadOnlyValue>
                 ),
                 {

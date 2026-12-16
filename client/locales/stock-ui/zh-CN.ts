@@ -59,7 +59,6 @@ export const stockUi = {
       label: '默认计价方式',
       locked: '库存账已有记录。',
     },
-    defaultMethod: { none: '未选择' },
     allowNegativeStock: {
       label: '允许负库存',
       hint: '库存不足也可发出，按最近的单价。',

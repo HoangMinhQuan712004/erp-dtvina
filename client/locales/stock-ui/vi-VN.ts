@@ -74,7 +74,6 @@ export const stockUi = {
       label: 'Cách tính giá xuất mặc định',
       locked: 'Đã có dòng sổ kho.',
     },
-    defaultMethod: { none: 'Chưa chọn' },
     allowNegativeStock: {
       label: 'Cho phép xuất âm kho',
       hint: 'Cho xuất khi tồn không đủ; giá lấy theo giá gần nhất.',

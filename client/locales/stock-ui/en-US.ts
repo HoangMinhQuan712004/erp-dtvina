@@ -75,7 +75,6 @@ export const stockUi = {
       label: 'Default valuation method',
       locked: 'The ledger has rows already.',
     },
-    defaultMethod: { none: 'Not chosen' },
     allowNegativeStock: {
       label: 'Allow negative stock',
       hint: 'Issue even when stock is short; the last known price is used.',
