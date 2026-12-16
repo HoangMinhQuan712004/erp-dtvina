@@ -43,18 +43,57 @@
       const low = (list) => list.map((t, i) => (i && !/^B0|^B1/.test(t) ? t[0].toLowerCase() + t.slice(1) : t)).join(', ');
       const lay = (t, n, rows) => `<div class="lay"><div class="lt">${t} <span class="mut" style="font-weight:400">${n} mục</span></div>${rows.map(([a, b]) => `<div class="lr"><span>${a}</span><span>${b}</span></div>`).join('')}</div>`;
 
+      // Trang "Công cụ kế toán": chỗ ở của mọi mục chỉ quản trị thấy. Mỗi mục: tên, dùng khi nào.
+      const CC = 'Công cụ kế toán';
+      const TOOLS = [
+        ['Danh mục có sẵn', [
+          ['Ngân hàng', 'Thiếu ngân hàng công ty đang mở tài khoản'],
+          ['Loại tài khoản ngân hàng', 'Cần thêm loại ngoài thanh toán, tiết kiệm'],
+          ['Phân loại tài khoản ngân hàng', 'Cần chia nhỏ hơn loại tài khoản'],
+          ['Mẫu thuế bán hàng', 'Thuế trên hoá đơn bán khác mẫu có sẵn'],
+          ['Mẫu thuế mua hàng', 'Thuế trên hoá đơn mua khác mẫu có sẵn'],
+          ['Mẫu thuế theo mặt hàng', 'Một mặt hàng có thuế suất riêng'],
+          ['Nhóm thuế', 'Chia khách, nhà cung cấp, hàng để áp thuế khác nhau'],
+          ['Nhóm tài khoản', 'Đổi tài khoản nào vào dòng nào của báo cáo'],
+          ['Khuôn báo cáo', 'Thêm, sửa dòng của báo cáo tài chính'],
+          ['Mẫu bút toán', 'Hay lập cùng một kiểu phiếu kế toán'],
+          ['Kỳ kế toán', 'Chặn từng loại chứng từ trong một khoảng ngày'],
+          ['Chiều kế toán', 'Theo dõi thu chi theo một tiêu chí riêng'],
+          ['Bộ lọc chiều kế toán', 'Giới hạn tài khoản nào dùng được tiêu chí nào'],
+          ['Sổ tài chính', 'Giữ hai bộ số song song cho cùng công ty'],
+        ]],
+        ['Quy tắc tự động', [
+          ['Luật thuế', 'Tự chọn mẫu thuế theo khách, hàng, ngày'],
+          ['Luật giao dịch ngân hàng', 'Tự hạch toán dòng sao kê lặp lại'],
+          ['Đối trừ tự động', 'Nhiều phiếu thu chưa gắn với hoá đơn'],
+          ['Lặp lại tự động', 'Phiếu kế toán, phiếu thu chi lập đều mỗi kỳ'],
+          ['Gửi báo cáo qua email', 'Có người cần nhận báo cáo đều đặn'],
+        ]],
+        ['Công cụ sửa sổ', [
+          ['Bỏ đối trừ', 'Phiếu thu, chi đã gắn nhầm hoá đơn'],
+          ['Ghi lại sổ cái', 'Sổ cái lệch với chứng từ đã duyệt'],
+          ['Ghi lại sổ công nợ', 'Công nợ lệch với hoá đơn, phiếu thu chi'],
+          ['Gộp tài khoản', 'Hai tài khoản trùng nghĩa, muốn còn một'],
+        ]],
+      ];
+      const toolNames = (i) => low(TOOLS[i][1].map((x) => x[0]));
+      // Mục mới thêm vào menu phải có chỗ ở đây; lệch thì báo ngay khi mở mẫu.
+      const miss = of('!').filter((t) => !TOOLS.some((g) => g[1].some((x) => x[0] === t)));
+      if (miss.length || TOOLS.flatMap((g) => g[1]).length !== of('!').length) throw new Error('Công cụ kế toán lệch với menu: ' + miss.join(', '));
+
       const compare = () => `<div style="max-width:86rem;margin:0 auto"><div class="ph"><h1>Menu Kế toán của một công ty thương mại nhỏ</h1></div>
         <div class="cmp"><section class="side"><div class="sd"><b>Hiện nay</b><span class="c">${nBefore} mục</span></div><div class="mcols">${block('Không thuộc nhóm', 'calculator', FLAT)}${G.map((g) => block(g[0], g[1], g[2].map((r) => r[0]))).join('')}</div></section>
-        <section class="side"><div class="sd"><b>Sau khi chia ba lớp</b><span class="c" style="color:var(--pri)">${nAfter} mục</span></div><div class="mcols">${block('Không thuộc nhóm', 'calculator', [...FLAT, ...lone])}${groups.map((g) => block(g[0], g[1], g[2].map((r) => r[0]))).join('')}</div>
+        <section class="side"><div class="sd"><b>Sau khi chia ba lớp</b><span class="c" style="color:var(--pri)">${nAfter} mục</span></div><div class="mcols">${block('Không thuộc nhóm', 'calculator', [...FLAT, ...lone])}${groups.map((g) => block(g[0], g[1], [...g[2].map((r) => r[0]), ...(g[0] === 'Thiết lập' ? [`${CC} <span class="mut">(quản trị)</span>`] : [])])).join('')}</div>
         ${lay('Bật khi cần', opt.reduce((a, k) => a + of(k).length, 0), opt.map((k) => [k.slice(1), low(of(k))]))}
-        ${lay('Chỉ quản trị thấy', of('!').length, [['Danh mục có sẵn', low(of('!').filter((t) => /ngân hàng$|thuế|^Nhóm|^Ngân|mặt hàng|Mẫu|Khuôn|Sổ tài|Chiều|Bộ lọc|Kỳ/.test(t) && !/^Luật/.test(t)))], ['Quy tắc tự động', low(of('!').filter((t) => /^Luật|tự động|email/.test(t)))], ['Công cụ sửa sổ', low(of('!').filter((t) => /^Ghi lại|^Gộp|^Bỏ/.test(t)))]])}
+        ${lay('Trong Công cụ kế toán, chỉ quản trị thấy', of('!').length, TOOLS.map((g, i) => [g[0], toolNames(i)]))}
         ${lay('Nằm trong Tất cả báo cáo', of('~').length, [['Mẫu chọn thay', low(of('~'))]])}</section></div></div>`;
 
       // Menu trong khung app thật, đang rê chuột vào nhóm Thiết lập.
-      const real = (after) => {
+      const tools = () => `<div class="cckt"><div class="ph"><h1>${CC}</h1></div><p class="wp">Việc của người quản trị kế toán. Hằng ngày không cần tới.</p>${TOOLS.map(([t, rows]) => `<section class="blk"><div class="sect">${t}</div><div class="lst tg">${rows.map(([n, w]) => `<a class="tr1"><span class="x"><b>${n}</b><span class="s">${w}</span></span>${I('chevron-right', 's14')}</a>`).join('')}</div></section>`).join('')}</div>`;
+      const real = (after, page) => {
         const gs = after ? groups : G;
-        const rows = [['layout-grid', 'Tổng quan', 'on'], ...FLAT.map((t, i) => [FI[i], t]), ...(after ? lone.map((t) => ['landmark', t]) : []), '-', ...gs.map((g) => [g[1], g[0], g[0] === 'Thiết lập' ? 'hv' : '', 1])];
-        const list = gs.find((g) => g[0] === 'Thiết lập')[2].map((r) => r[0]);
+        const rows = [['layout-grid', 'Tổng quan', page ? '' : 'on'], ...FLAT.map((t, i) => [FI[i], t]), ...(after ? lone.map((t) => ['landmark', t]) : []), '-', ...gs.map((g) => [g[1], g[0], g[0] === 'Thiết lập' ? (page ? 'on' : 'hv') : '', 1])];
+        const list = gs.find((g) => g[0] === 'Thiết lập')[2].map((r) => r[0]).concat(after ? CC : []);
         const n = Math.ceil(list.length / (after ? 1 : 3));
         const cols = []; for (let i = 0; i < list.length; i += n) cols.push(list.slice(i, i + n));
         const top = 46 + (FLAT.length + 1 + (after ? lone.length : 0)) * 32 + 17 + (gs.length - 1) * 32;
@@ -62,11 +101,11 @@
         const phone = `<div class="scrim shs"></div><nav class="sheet"><div class="sh">Kế toán<button class="ib">${I('x')}</button></div>${rows.filter((r) => r !== '-').map((r) => `<a ${r[2] === 'on' ? 'style="background:var(--card);font-weight:500"' : ''}><span class="tl tile n">${I(r[0])}</span>${r[1]}${r[3] ? I('chevron-right', 's14') : ''}</a>`).join('')}</nav>`;
         const attn = [['cancel', 'Hoá đơn khách quá hạn trả', '3 hoá đơn', '38.600.000'], ['transit', 'Hoá đơn mua tới hạn tuần này', '2 hoá đơn', '42.600.000'], ['draft', 'Phiếu kế toán còn nháp', '1 phiếu', '']];
         const body = `<div class="ph"><div class="tile g">${I('calculator')}</div><h1>Kế toán</h1></div><section class="card" style="margin-top:16px;max-width:44rem"><div class="ct">Cần chú ý</div><div class="lst" style="border:0;border-radius:0">${attn.map(([c, t, s, v]) => `<div class="pend" style="padding:8px 0"><b>${t}</b><span class="s">${s}</span><span class="num b5" style="grid-row:1/span 2;grid-column:2">${v}</span></div>`).join('')}</div></section>`;
-        return shell({ mods: ['Mua hàng', 'Bán hàng', 'Kho', 'Kế toán'], on: 'Kế toán', menu: mmenu('Kế toán', rows), crumb: ['Kế toán', 'Tổng quan'], body, overlay: fly + phone });
+        return shell({ mods: ['Mua hàng', 'Bán hàng', 'Kho', 'Kế toán'], on: 'Kế toán', menu: mmenu('Kế toán', rows), crumb: page ? ['Kế toán', 'Thiết lập', CC] : ['Kế toán', 'Tổng quan'], body: page || body, overlay: page ? '' : fly + phone });
       };
       page({
-        states: [['so-sanh', 'So sánh'], ['truoc', 'Trước'], ['sau', 'Sau']],
-        render: (s) => (s === 'so-sanh' ? `<main class="page">${compare()}</main>` : real(s === 'sau')),
+        states: [['so-sanh', 'So sánh'], ['truoc', 'Trước'], ['sau', 'Sau'], ['cong-cu', 'Công cụ kế toán']],
+        render: (s) => (s === 'so-sanh' ? `<main class="page">${compare()}</main>` : s === 'cong-cu' ? real(true, tools()) : real(s === 'sau')),
       });
     </script>
   </body>
