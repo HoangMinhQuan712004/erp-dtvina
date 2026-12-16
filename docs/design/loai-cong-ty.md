@@ -52,6 +52,20 @@ Nối vào màn "Thiết lập công ty" đang có, quản trị làm một lầ
 2. **Quy mô nào?** Máy chọn chế độ kế toán phù hợp, và hỏi có dùng phần Kế toán trong app không.
 3. **Thông tin công ty**: tên, mã số thuế, địa chỉ, ngày bắt đầu dùng. Kèm danh sách phần sẽ bật, gạt thêm bớt tại chỗ.
 
+Bước 3 hỏi thẳng các lựa chọn dưới đây **ngay trên màn, bày đủ các cách, chọn sẵn một cách** (chủ, 16/12/2026: "sao cái gì bạn cũng ẩn về sau rồi mặc định thế"; đối chiếu màn "Thêm
+dữ liệu" của MISA). Không giấu trong danh sách xổ xuống, sau nút "Thay đổi" hay ở trang cài đặt. Luật chung: thứ gì dùng rồi thì khó đổi phải hỏi ở thiết lập ban đầu.
+
+- **Phương pháp tính giá xuất kho** (khi có Kho): bốn cách, chọn sẵn Nhập trước, xuất trước. Đã phát sinh kho thì không đổi được bằng lưu thường. Hộ và siêu nhỏ chỉ có bình quân cả
+  kỳ theo luật nên hiện đúng một cách đó.
+- **Phương pháp tính thuế GTGT**: khấu trừ hay trực tiếp trên doanh thu. Chọn sẵn theo quy mô: công ty doanh thu từ 1 tỷ đồng một năm là khấu trừ; dưới 1 tỷ là trực tiếp, trừ khi
+  tự nguyện khấu trừ; hộ là trực tiếp (Luật thuế GTGT, VBHN114 Điều 11 khoản 2, Điều 12 khoản 2). App chưa có thông tin này: công ty thêm trường phương pháp thuế; trực tiếp thì thuế
+  trên hoá đơn mua vào giá nhập, bán ra dùng hoá đơn bán hàng không tách thuế.
+- **Đồng tiền hạch toán**: chọn sẵn VND, kèm ô "Có mua bán bằng ngoại tệ" (không chọn thì ẩn ô tiền tệ và tỷ giá).
+
+Không chờ tới bước chọn loại công ty: màn "Thiết lập công ty" đang chạy thêm hai câu giá xuất kho và thuế GTGT cùng đợt 2 Mua hàng, là lúc hoá đơn mua bắt đầu tính theo phương pháp thuế.
+
+Không đưa Thông tư 200 vào lựa chọn vì Thông tư 99 đã thay thế từ 01/01/2026. Hoá đơn điện tử thêm vào màn này khi đã có kết nối nhà cung cấp.
+
 "Hoàn thành" thì máy nạp tài khoản, năm tài chính, thuế, đơn vị tính, kho, cách tính giá vốn. Trang chủ dẫn các bước đầu theo loại:
 
 | Loại       | Bước                                                                            |

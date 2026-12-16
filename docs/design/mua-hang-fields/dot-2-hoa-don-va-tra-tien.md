@@ -366,3 +366,6 @@ Thắng mọi chỗ khác trong file này.
 8. Các cột `rejectedWarehouse` ở §1.1 và §1.2 bỏ theo quyết định của đợt 1.
 9. **Nhãn "Chờ hoá đơn điều chỉnh"** cho hoá đơn có dòng "người bán sẽ điều chỉnh", lọc được ở danh sách, gỡ khi nhập hoá đơn điều chỉnh.
 10. **`isPaid`** ("Trả tiền luôn") theo cùng quy tắc tiền mặt từ 5 triệu như phiếu chi.
+11. **Phương pháp tính thuế GTGT của công ty** (chủ, 16/12/2026; `docs/design/loai-cong-ty.md` mục "Luồng thiết lập"). Thêm trường ở công ty: khấu trừ hoặc trực tiếp trên doanh
+    thu; công ty đang có là khấu trừ. Trực tiếp thì thuế GTGT trên hoá đơn mua không vào 1331 mà vào giá nhập (hàng) hoặc chi phí. Màn "Thiết lập công ty" đang chạy thêm hai câu bày
+    đủ các cách và chọn sẵn: giá xuất kho (khi có Kho) và thuế GTGT.

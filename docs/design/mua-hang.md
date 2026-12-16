@@ -195,6 +195,8 @@ S32-DN và S13-DNN.
 3. Yêu cầu vật tư, tự nhắc khi sắp hết hàng, hỏi giá, so sánh.
 4. Trả hàng, phân bổ chi phí mua, bảng kê thu mua, báo cáo.
 
+Ngoại tệ (công tắc, tỷ giá ngân hàng, hoá đơn ngoại tệ với tài khoản công nợ VND) đi cùng đợt 1 và 2: [ngoai-te.md](ngoai-te.md).
+
 Đợt 1 chỉ đưa lên bản thử cùng phần hoá đơn nối với phiếu nhận của đợt 2. Nếu không, phiếu nhận sẽ để lại nợ tạm tính mà không hoá đơn nào tất
 toán được.
 
