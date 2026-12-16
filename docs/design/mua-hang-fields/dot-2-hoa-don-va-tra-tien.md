@@ -369,3 +369,5 @@ Thắng mọi chỗ khác trong file này.
 11. **Phương pháp tính thuế GTGT của công ty** (chủ, 16/12/2026; `docs/design/loai-cong-ty.md` mục "Luồng thiết lập"). Thêm trường ở công ty: khấu trừ hoặc trực tiếp trên doanh
     thu; công ty đang có là khấu trừ. Trực tiếp thì thuế GTGT trên hoá đơn mua không vào 1331 mà vào giá nhập (hàng) hoặc chi phí. Màn "Thiết lập công ty" đang chạy thêm hai câu bày
     đủ các cách và chọn sẵn: giá xuất kho (khi có Kho) và thuế GTGT.
+
+12. **Hai việc để lại từ đợt 0** (điều phối chốt 17/12): (a) mặt hàng có quản lý tồn kho mà mua thẳng bằng hoá đơn đang ghi ngầm vào chi phí mặc định, đợt này phải vào kho và tài khoản kho; (b) màn hoá đơn mua khi dựng lại phải hết lỗi của máy chấm giao diện (báo cáo `storage/ui-workflow/ui-audit/mh0b/report.md`: ô bị cắt chữ, ô nhập lệch chiều cao, dải trên tab cao 102px, nút 26px); khi Kế toán tắt vẫn phải có nút ghi nhận thanh toán, đề nghị thanh toán.

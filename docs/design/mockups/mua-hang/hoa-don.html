@@ -15,7 +15,7 @@
   <body>
     <script>
       const { I, chip, money, qty, page } = K;
-      const { fl, date, facts, pr, pg, people, more, drawer, draftBar, addCard, listHead, tools, opts, sum, MP, HG, DT, TC, PT, NO } = M;
+      const { fl, date, facts, pr, pg, people, nav, more, moreMenu, drawer, draftBar, addCard, listHead, tools, opts, sum, MP, HG, DT, TC, PT, NO } = M;
 
       // ---------- danh sách: quá hạn, tới hạn trong tuần, rồi nháp ----------
       const SK = { qua: ['cancel', 'Quá hạn'], chua: ['appr', 'Chưa trả'], nhap: ['draft', 'Nháp'], dc: ['open', 'Chờ hoá đơn điều chỉnh'], tra: ['ok', 'Đã trả'] };
@@ -124,9 +124,66 @@
         });
       }
 
-      const S = { list: () => '', 'tu-phieu': () => tuPhieu(), thieu: () => thieu(), 'thieu-kt': () => thieu(true), 'kiem-nhap': kiemNhap, kt: () => tuPhieu(true) };
+      // ---------- đã xác nhận, chưa trả: "Trả hàng" nằm trong trình đơn ba chấm ----------
+      const D35 = [
+        { n: 'Đá 1x2', sl: 50, u: 'm³', g: 380000 },
+        { n: 'Cát vàng xây tô', sl: 50, u: 'm³', g: 420000 },
+        { n: 'Gạch ống 8x8x18', sl: 16000, u: 'viên', g: 1250 },
+      ];
+      function tra() {
+        const net = sum(D35, (r) => r.sl * r.g), vat = net * 0.08;
+        const menu = moreMenu([['undo-2', 'Trả hàng', 'Trừ vào nợ của hoá đơn này'], ['split', 'Phân bổ chi phí mua', 'Tiền vận chuyển, bốc xếp biết sau'], ['circle-x', 'Huỷ hoá đơn', '', 1]]);
+        return drawer({
+          head: { tile: 'v', icon: 'receipt-text', kind: 'Hoá đơn mua hàng', code: 'HDM-2026-00035', chips: chip('appr', 'Chưa trả'), files: 1, logs: 3, acts: `${nav()}${menu}<button class="btn pri">${I('banknote', 's14')}Trả tiền</button>` },
+          above: facts([['Nhà cung cấp', `<a class="link">${MP}</a>`], ['Số hoá đơn', '0000437'], ['Ngày hoá đơn', '20/11/2026'], ['Phiếu nhận', '<a class="link">PNH-2026-00053</a>'], ['Đơn mua', '<a class="link">DMH-2026-00027</a>']]),
+          sum: pg('Tiền', pr('Tiền hàng', money(net)), pr('Thuế giá trị gia tăng 8%', money(vat)), pr('Còn phải trả', money(net + vat) + ' đ', 'big')),
+          tabs: [['l', 'Dòng hàng', 3], ['lk', 'Chứng từ', 2]],
+          left: `<div class="tw desk"><table class="tbl"><thead><tr><th class="no">#</th><th>Mặt hàng</th><th class="r">Số lượng</th><th class="r">Đơn giá</th><th class="r">Thành tiền</th></tr></thead><tbody>${D35.map((r, i) => `<tr><td class="no">${i + 1}</td><td class="nm"><span class="op">${I('chevron-right', 's14')}</span>${r.n}</td><td class="r nw">${qty(r.sl)} <span class="mut">${r.u}</span></td><td class="r">${money(r.g)}</td><td class="r b6">${money(r.sl * r.g)}</td></tr>`).join('')}</tbody></table></div>
+            <div class="phone pcards">${D35.map((r) => `<div class="pcard"><div class="l1"><b style="flex:1">${r.n}</b><b class="num">${money(r.sl * r.g)}</b></div><div class="l2"><span>${qty(r.sl)} ${r.u}</span><span class="mut">${money(r.g)} một ${r.u}</span></div></div>`).join('')}</div>`,
+          props: pg('Thanh toán', pr('Hạn trả', '20/12/2026, <span class="amb">còn 4 ngày</span>')) + people('Nguyễn Bích Ngọc'),
+        });
+      }
+
+      // ---------- bảng kê thu mua: người bán không lập hoá đơn. Đủ ô của mẫu 02/TNDN, không có thuế. ----------
+      const BK = {
+        'bang-ke': {
+          so: 'HDM-2026-00049', ban: 'Nguyễn Văn Bảy', dc: 'Ấp Tân Hoà, xã Tân Long, tỉnh Đồng Tháp', cc: '087063004215', dt: '0918 555 036', hint: 'Đã mua 3 lần, gần nhất 02/12/2026',
+          L: [{ n: 'Gạo tẻ IR 50404', sl: 250, u: 'kg', g: 14500 }, { n: 'Nếp cái hoa vàng', sl: 30, u: 'kg', g: 22000 }],
+        },
+        'bang-ke-tien-mat': {
+          so: 'HDM-2026-00051', ban: 'Trần Thị Sáu', dc: 'Ấp Phú Thạnh, xã Tân Long, tỉnh Đồng Tháp', cc: '087168002934', dt: '0918 555 041', hint: 'Đã mua 5 lần, gần nhất hôm nay', truoc: 3770000,
+          L: [{ n: 'Gạo tẻ IR 50404', sl: 120, u: 'kg', g: 14500 }],
+        },
+      };
+      function bangKe(s) {
+        const d = BK[s], L = d.L, n = L.length, t = sum(L, (r) => r.sl * r.g);
+        // điện thoại: bốn ô của người bán nằm dưới dòng hàng, vì người bán quen thì đã điền sẵn
+        const ban = `${fl('Địa chỉ người bán', d.dc, { req: 1, wide: 1 })}${fl('Số căn cước', d.cc, { req: 1 })}${fl('Số điện thoại', d.dt)}${fl('Nơi thu mua', 'Trạm Tân Long', { req: 1, sel: 1 })}`;
+        const warn = d.truoc
+          ? `<div class="note warn" style="margin-bottom:12px">${I('triangle-alert')}<div class="nb"><div class="nt">Hôm nay mua của ${d.ban} tổng cộng ${money(t + d.truoc)} đ, phải trả qua ngân hàng.</div>
+              <div>Gồm ${money(d.truoc)} đ ở <a class="link">HDM-2026-00050</a> chưa trả và ${money(t)} đ lần này. Mua của một người từ 5 triệu đồng một ngày mà trả tiền mặt thì khoản chi không được trừ khi tính thuế thu nhập doanh nghiệp.</div></div><button class="btn pri">${I('landmark', 's14')}Trả qua ngân hàng</button></div>`
+          : '';
+        const left = warn + `<div class="tw desk"><table class="tbl"><thead><tr><th class="no">#</th><th>Mặt hàng</th><th class="r">Số lượng</th><th class="r">Đơn giá</th><th class="r">Thành tiền</th><th class="bin">${I('settings-2', 's14')}</th></tr></thead><tbody>
+          ${L.map((r, i) => `<tr><td class="no">${i + 1}</td><td class="nm"><span class="op">${I('chevron-right', 's14')}</span>${r.n}</td><td><div class="qbox"><div class="in r" style="width:84px">${qty(r.sl)}</div><span class="u" style="width:24px">${r.u}</span></div></td><td><div class="in r" style="width:110px;margin-left:auto">${money(r.g)}</div></td><td class="r b6 nw">${money(r.sl * r.g)}</td><td class="bin">${I('trash-2', 's14')}</td></tr>`).join('')}
+          <tr><td class="no">${n + 1}</td><td class="nm"><div class="in sel ph">Gõ tên hoặc mã mặt hàng</div></td><td></td><td></td><td></td><td></td></tr></tbody></table>${row2('Thêm dòng hàng')}</div>
+          <div class="phone pcards">${L.map((r, i) => `<div class="pcard"><div class="l1"><span class="mut">${i + 1}</span><b style="flex:1">${r.n}</b><b class="num">${money(r.sl * r.g)}</b></div><div class="qgrid"><label>Số lượng<span class="in r">${qty(r.sl)} <span class="u">${r.u}</span></span></label><label>Đơn giá<span class="in r">${money(r.g)}</span></label></div></div>`).join('')}${addCard}</div>
+          <div class="phone ban-ph"><div class="shead">Thông tin người bán</div><div class="band b4 ban">${ban}</div></div>`;
+        return drawer({
+          head: { ...head(d.so), kind: 'Bảng kê thu mua', files: 0, ...(d.truoc ? { acts: `${more}<button class="btn out">${I('send', 's14')}Vẫn trả tiền mặt</button>` } : {}) },
+          above: `<div class="band b5 bk">${fl('Người bán', d.ban, { req: 1, sel: 1, hint: d.hint })}${fl('Loại', 'Bảng kê thu mua', { req: 1, sel: 1 })}${date('Ngày mua', '16/12/2026', { req: 1 })}<div class="fl"><label>Nhập kho luôn</label><div class="swl"><span class="sw on"></span><span class="b5">Có</span></div></div>${fl('Kho nhận', 'Kho Bình Chánh', { req: 1, sel: 1 })}${ban}</div>`,
+          sum: pg('Tiền', pr('Trả người bán', money(t) + ' đ', 'big'), '<div class="pnote">Mua không có hoá đơn nên không có thuế được khấu trừ.</div>'),
+          tabs: [['l', 'Dòng hàng', n], ['lk', 'Chứng từ', 0]],
+          left,
+          props:
+            pg('Thanh toán', `<div class="pr"><span>Trả tiền luôn</span><span class="swl" style="min-height:0"><span class="sw on"></span>Có</span></div>`, `<div class="pr"><span>Nguồn tiền</span><div class="in sel">Tiền mặt</div></div>`, `<div class="pr"><span>Số tiền trả</span><div class="in r">${money(t)}</div></div>`) +
+            pg('Người', pr('Người lập bảng kê', 'Trần Thu Hà'), `<div class="pr"><span>Người ký duyệt</span><div class="in sel">Phạm Quốc Hưng</div></div>`, pr('Được giao', '<span class="dash">Giao cho…</span>')),
+          bar: draftBar(`${n} dòng hàng`),
+        });
+      }
+
+      const S = { tra, 'bang-ke': () => bangKe('bang-ke'), 'bang-ke-tien-mat': () => bangKe('bang-ke-tien-mat'), list: () => '', 'tu-phieu': () => tuPhieu(), thieu: () => thieu(), 'thieu-kt': () => thieu(true), 'kiem-nhap': kiemNhap, kt: () => tuPhieu(true) };
       page({
-        states: [['list', 'Danh sách'], ['tu-phieu', 'Lập từ hai phiếu nhận'], ['thieu', 'Hoá đơn nhiều hơn đã nhận'], ['kiem-nhap', 'Kiêm nhập kho'], ['kt', 'Lập từ phiếu, bật Kế toán'], ['thieu-kt', 'Thiếu hàng, bật Kế toán']],
+        states: [['list', 'Danh sách'], ['tu-phieu', 'Lập từ hai phiếu nhận'], ['thieu', 'Hoá đơn nhiều hơn đã nhận'], ['kiem-nhap', 'Kiêm nhập kho'], ['bang-ke', 'Bảng kê thu mua'], ['bang-ke-tien-mat', 'Bảng kê, tiền mặt từ 5 triệu một ngày'], ['tra', 'Đã xác nhận, nút Trả hàng'],['kt', 'Lập từ phiếu, bật Kế toán'], ['thieu-kt', 'Thiếu hàng, bật Kế toán']],
         render: (s) => M.shell({ active: 'hoa-don', crumb: ['Mua hàng', 'Hoá đơn mua hàng'], body: list(), overlay: S[s](), kt: s.endsWith('kt') }),
       });
     </script>

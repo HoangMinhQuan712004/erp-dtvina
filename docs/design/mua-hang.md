@@ -132,8 +132,9 @@ lượng theo đơn vị kho. Hệ số chụp vào dòng, sau này đổi bản
   số thuế sẽ mất khấu trừ, gợi ý trả qua ngân hàng, vẫn cho trả. Đã trả tiền mặt thì máy chuyển phần thuế đó khỏi 133 vào giá hàng theo 3.2,
   vào ngày trả, và tờ khai kỳ đó giảm theo (luật mục 5, 5a). Huỷ phiếu chi thì đảo lại.
 - "Trả tiền luôn" trên hoá đơn kiêm nhập kho theo cùng quy tắc tiền mặt từ 5 triệu.
-- Cộng các hoá đơn cùng ngày chỉ áp cho thuế GTGT. Thuế thu nhập doanh nghiệp xét từng lần mua (NĐ 320 Điều 9 khoản 1.c), nên khi chỉ vượt
-  mức do cộng lại thì câu báo không nhắc tới thuế này.
+- Cộng các hoá đơn cùng ngày áp cho cả hai thuế: thuế GTGT (luật mục 5) và thuế thu nhập doanh nghiệp (NĐ 320 Điều 9 khoản 1 điểm c1: mua
+  nhiều lần trong cùng một ngày của một người bán, cộng lại từ 5 triệu thì phải trả không dùng tiền mặt). Câu báo nói cả hai. Mua chịu rồi
+  mới trả tiền mặt thì khoản chi bị loại ở kỳ trả tiền (điểm c3).
 - Khoản trả trước hiện sẵn trên hoá đơn mới và được đề nghị trừ. Phiếu chi là chứng từ đang có, Kế toán bật thì thấy thêm tài khoản và
   bút toán.
 - Chiết khấu thanh toán vào 515, không giảm giá hàng.
@@ -157,6 +158,25 @@ không được khấu trừ) vào giá nhập.
 
 Hoá đơn mua có loại "Bảng kê thu mua": đủ ô của mẫu 02/TNDN (tên, địa chỉ, số căn cước người bán), không có thuế được khấu trừ, in 02/TNDN và
 06-VT. Cùng một người bán trong ngày từ 5 triệu mà trả tiền mặt thì cảnh báo.
+
+### 3.11 Trả hàng, chi phí mua, bảng kê: điều phối chốt sau khi duyệt mẫu (17/12)
+
+1. **Phiếu nhận đã nằm trong hoá đơn nháp.** Không tự sửa hoá đơn nháp của người khác: hoá đơn giấy của người bán có thể vẫn ghi đủ số. Màn trả
+   hàng báo có hoá đơn nháp; mở hoá đơn đó thì thấy số đã đổi và chọn _lấy lại số lượng_ hoặc _người bán sẽ điều chỉnh hoá đơn_ (3.4). Chưa chọn
+   thì không xác nhận được hoá đơn.
+2. **Còn trả được** là số nhỏ hơn giữa số đã nhận chưa trả và tồn ở kho đó; hàng theo lô thì tính theo lô. Ô trả để 0.
+3. **Trả hàng sau khi đã phân bổ chi phí.** Kho giảm theo giá đã gồm chi phí, nợ giảm theo giá mua, phần chi phí chênh vào 632.
+4. **Cước đã có hoá đơn.** "Lấy từ hoá đơn" lấy dòng dịch vụ của hoá đơn đã xác nhận, ghi Có đúng tài khoản mà hoá đơn đã ghi Nợ ở dòng đó, không ghi
+   331 lần hai. Dòng chỉ lấy được phần chưa phân bổ; huỷ hoá đơn khi dòng đã phân bổ thì chặn và nêu số phiếu. Gõ tay và chưa trả tiền thì ghi Có 331
+   của người được trả, nên khi đó phải chọn một nhà cung cấp; trả ngay thì ghi Có 111 hoặc 112.
+5. **Thuế nhập khẩu** ghi Có 3333 và giữ số tờ khai. Phiếu nhận hoặc hoá đơn đã có dòng thuế nhập khẩu, hoặc tờ khai đã nằm ở phiếu phân bổ khác, thì
+   chặn và chỉ ra chứng từ đó. Gõ theo từng mặt hàng vì mỗi mặt hàng một thuế suất.
+6. **Chia theo số lượng** chỉ mở khi mọi dòng quy được về cùng một đơn vị (tấn và kg thì được). Không được thì nút khoá kèm lý do.
+7. **Vào từ đâu.** Trình đơn trái có thêm "Chi phí mua hàng" dưới "Hoá đơn mua hàng", là một mục bật tắt được; danh sách theo mẫu danh sách chung. Trả
+   hàng nằm trong danh sách phiếu nhận và hoá đơn, lọc bằng "Loại".
+8. **Bảng kê 02/TNDN** in được từng chứng từ và in gộp: ở danh sách hoá đơn, lọc loại "Bảng kê thu mua", chọn tháng và nơi thu mua. Mẫu yêu cầu
+   ghi theo thứ tự ngày mua, tổng hợp hằng tháng, mỗi trạm một bảng và một bảng chung.
+9. **Tiền mặt cho người bán không có hoá đơn** xét theo tổng mua trong ngày của từng người (NĐ 320 Điều 9 khoản 1 điểm b).
 
 ## 4. Trường chính của từng chứng từ
 

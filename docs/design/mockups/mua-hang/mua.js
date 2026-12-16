@@ -9,6 +9,7 @@
     ['don-mua', 'shopping-basket', 'Đơn mua hàng'],
     ['phieu-nhan', 'package-check', 'Phiếu nhận hàng'],
     ['hoa-don', 'receipt-text', 'Hoá đơn mua hàng'],
+    ['chi-phi', 'split', 'Chi phí mua hàng'],
     ['tra-tien', 'banknote', 'Trả tiền'],
     ['cong-no', 'hand-coins', 'Công nợ phải trả'],
     ['nha-cung-cap', 'store', 'Nhà cung cấp'],
@@ -46,6 +47,28 @@
   const people = (who) => pg('Người', pr('Người lập', who), pr('Được giao', '<span class="dash">Giao cho…</span>'));
   const nav = () => `<button class="ib bd hide-n">${I('chevron-left', 's14')}</button><button class="ib bd hide-n">${I('chevron-right', 's14')}</button>`;
   const more = `<button class="ib bd" aria-label="Thao tác khác">${I('ellipsis')}</button>`;
+  // trình đơn ba chấm đang mở: [biểu tượng, tên, câu phụ, có vạch ngăn phía trên]
+  const moreMenu = (list) => `<span class="rel"><button class="ib bd on" aria-label="Thao tác khác" aria-expanded="true">${I('ellipsis')}</button><div class="menu more">${list.map(([ic, t, s, sep]) => `${sep ? '<hr>' : ''}<div class="o">${I(ic)}<span>${t}${s ? `<span class="s">${s}</span>` : ''}</span></div>`).join('')}</div></span>`;
+  const seg = (list, on) => `<span class="seg">${list.map((t, i) => `<button class="${i === on ? 'on' : ''}">${t}</button>`).join('')}</span>`;
+  // `units`: các đơn vị không cộng chung được; có thì khoá nút "Số lượng" và nói lý do.
+  const splitBy = (units) => units ? seg(['Giá trị hàng', 'Số lượng', 'Gõ tay'], 0).replace('<button class="">Số lượng', '<button class="" disabled>Số lượng') : seg(['Giá trị hàng', 'Số lượng', 'Gõ tay'], 0);
+  const splitNote = (units) => units ? `<p class="splitnote">Không chia theo số lượng được vì ${units} không cộng chung với nhau.</p>` : '';
+  // Các khoản chi của chi phí mua, dùng ở phiếu phân bổ và phiếu nhận. hd: số lấy từ hoá đơn hay tờ khai nên không gõ lại ở đây.
+  function costs(rows, { read, total } = {}) {
+    const cong = total ? money(sum(rows, (r) => r.t)) : '';
+    const bin = `<td class="bin">${I('trash-2', 's14')}</td>`;
+    const tr = (r) => {
+      const fix = read || r.hd;
+      return `<tr><td>${fix ? r.k : `<div class="in sel">${r.k}</div>`}</td><td>${fix ? r.to : `<div class="in">${r.to}</div>`}</td><td class="nw">${r.hd ? `<a class="link">${r.src}</a>` : fix ? r.src : `<div class="in sel">${r.src}</div>`}</td><td class="r b6 nw">${fix ? money(r.t) : `<div class="in r" style="width:120px;margin-left:auto">${money(r.t)}</div>`}</td>${read ? '' : bin}</tr>`;
+    };
+    const card = (r) =>
+      read || r.hd
+        ? `<div class="pcard"><div class="l1"><b style="flex:1">${r.k}</b><b class="num">${money(r.t)}</b></div><div class="l2"><span>${r.to}</span>${r.hd ? `<a class="link">${r.src}</a>` : `<span class="mut">${r.src}</span>`}</div></div>`
+        : `<div class="pcard"><div class="qgrid"><label>Khoản chi<span class="in sel tx">${r.k}</span></label><label>Số tiền, chưa thuế<span class="in r">${money(r.t)}</span></label><label>Trả cho<span class="in tx">${r.to}</span></label><label>Nguồn tiền<span class="in sel tx">${r.src}</span></label></div></div>`;
+    const add = (cls) => `<button class="btn ${cls}">${I('plus', 's14')}Thêm khoản chi</button><button class="btn ${cls}">${I('receipt-text', 's14')}Lấy từ hoá đơn</button>`;
+    return `<div class="tw desk"><table class="tbl"><thead><tr><th>Khoản chi</th><th>Trả cho</th><th>Hoá đơn, nguồn tiền</th><th class="r">Số tiền, chưa thuế</th>${read ? '' : '<th class="bin"></th>'}</tr></thead><tbody>${rows.map(tr).join('')}${total ? `<tr class="tot"><td>Cộng</td><td></td><td></td><td class="r">${cong}</td><td></td></tr>` : ''}</tbody></table>${read ? '' : `<div class="addrow">${add('')}</div>`}</div>
+      <div class="phone pcards">${rows.map(card).join('')}${total ? `<div class="between"><span class="mut">Cộng</span><b class="num">${cong}</b></div>` : ''}${read ? '' : `<div class="two">${add('out mid')}</div>`}</div>`;
+  }
   const opts = (list, on) => `<div class="opts">${list.map(([t, s, off], i) => `<div class="opt ${i === on ? 'on' : ''} ${off ? 'off' : ''}" ${off ? 'aria-disabled="true"' : ''}><span class="o"></span><span><b>${t}</b><span class="s">${s}</span></span></div>`).join('')}</div>`;
   const tick = (on) => `<span class="cbx ${on ? 'on' : ''}">${on ? I('check', 's12') : ''}</span>`;
 
@@ -99,5 +122,5 @@
   };
   const sum = (rows, f) => rows.reduce((a, r) => a + f(r), 0);
 
-  window.M = { shell, fl, date, facts, pr, pg, prog, people, nav, more, opts, tick, drawer, draftBar, addRow, addCard, listHead, tools, sum, MP, HG, DT, TC, TP, HB, PT, DMH31, NO, I, money, chip };
+  window.M = { shell, fl, date, facts, pr, pg, prog, people, nav, more, moreMenu, seg, splitBy, splitNote, costs, opts, tick, drawer, draftBar, addRow, addCard, listHead, tools, sum, MP, HG, DT, TC, TP, HB, PT, DMH31, NO, I, money, chip };
 })();

@@ -321,9 +321,10 @@ Hai phiếu nháp cùng 10: lưu được cả hai; duyệt phiếu thứ hai b�
 
 | tên                                       | làm gì                                                                                                                                                                                                                        |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `202612170300_purchase_orders`            | ba bảng đơn mua, `paymentSchedule`, `itemWiseTaxDetails`, chỉ mục, dãy số `DMH`                                                                                                                                               |
-| `202612170400_purchase_receipts`          | bảng phiếu nhận, thuế, dãy số `PNH`; `paymentLedgerEntries.is_provisional` boolean not null default false                                                                                                                     |
-| `202612170500_buying_settings_purchasing` | `buyingSettings`: `poRequired`, `prRequired`, `maintainSameRate`, `maintainSameRateAction`, `overrideRateRole`, `overReceiptAllowance`, `overBillingAllowance`, `allowMultipleItems`, `autoFillLastRate`, `rejectedWarehouse` |
+| `202612170500_purchase_orders`            | ba bảng đơn mua, `paymentSchedule`, `itemWiseTaxDetails`, chỉ mục, dãy số `DMH`                                                                                                                                               |
+| `202612170600_purchase_receipts`          | bảng phiếu nhận, thuế, dãy số `PNH`; `paymentLedgerEntries.is_provisional` boolean not null default false                                                                                                                     |
+| `202612170700_buying_settings_purchasing` | `buyingSettings`: `poRequired`, `prRequired`, `maintainSameRate`, `maintainSameRateAction`, `overrideRateRole`, `overReceiptAllowance`, `overBillingAllowance`, `allowMultipleItems`, `autoFillLastRate`, `overReceiptRole` |
+| `202612170800_purchase_receipt_advance` | `purchaseReceipts.advanceAmount`: phần tiền hàng đã trả trước |
 
 Mỗi migration có `down` ngược lại. Mặc định theo mã ERPNext (`buying_settings.py`), phần trăm 0.
 

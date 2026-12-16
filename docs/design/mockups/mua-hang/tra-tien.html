@@ -85,7 +85,7 @@
       }
 
       // ---------- ba hoá đơn cùng ngày, mỗi cái dưới 5 triệu, cộng lại từ 5 triệu ----------
-      // Chi phí tính thuế thu nhập xét "từng lần" mua (NĐ 320), nên ở đây chỉ nói thuế giá trị gia tăng.
+      // Cả hai thuế đều cộng các lần mua trong một ngày: thuế thu nhập theo NĐ 320 Điều 9 khoản 1 điểm c1.
       function tienMatGop() {
         const rows = NO[TC].map((r) => [r, r[2] === '23/11/2026' ? r[4] : 0]);
         const pay = sum(rows, (r) => r[1]), owe = sum(rows, (r) => r[0][4]), vat = pay - pay / 1.08;
@@ -94,7 +94,7 @@
           sum: pg('Công nợ', pr('Nợ theo hoá đơn', money(owe)), pr('Còn nợ sau khi trả', money(owe - pay) + ' đ', 'big')),
           tabs: [['l', 'Hoá đơn được trả', 3]],
           left: `<div class="note warn" style="margin-bottom:12px">${I('triangle-alert')}<div class="nb"><div class="nt">Trả tiền mặt thì mất ${money(vat)} đ thuế được khấu trừ.</div>
-              <div>Ba hoá đơn cùng ngày 23/11/2026 của một người bán cộng lại ${money(pay)} đ. Từ 5 triệu đồng thì phải trả qua ngân hàng mới được khấu trừ thuế. Nếu vẫn trả tiền mặt, máy chuyển ${money(vat)} đ này vào giá hàng.</div></div><button class="btn pri">${I('landmark', 's14')}Trả qua ngân hàng</button></div>` + table(rows),
+              <div>Ba hoá đơn cùng ngày 23/11/2026 của một người bán cộng lại ${money(pay)} đ. Từ 5 triệu đồng thì phải trả qua ngân hàng mới được khấu trừ thuế. Nếu vẫn trả tiền mặt, máy chuyển ${money(vat)} đ này vào giá hàng, và khoản chi ${money(pay)} đ không được trừ khi tính thuế thu nhập doanh nghiệp.</div></div><button class="btn pri">${I('landmark', 's14')}Trả qua ngân hàng</button></div>` + table(rows),
           props: pg('Phiếu chi tiền mặt', `<div class="pr"><span>Người nhận tiền</span><span class="dash">Gõ tên</span></div>`) + people('Nguyễn Bích Ngọc'),
           bar: draftBar('3 trên 4 hoá đơn'),
         });

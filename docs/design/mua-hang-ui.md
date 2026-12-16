@@ -8,18 +8,20 @@ Nghiệp vụ ở [mua-hang.md](mua-hang.md). Khung, bảng, ngăn bản ghi và
 Mặc định vẽ **bản tắt Kế toán**: không có tài khoản, bút toán, kỳ kê khai. Trạng thái có đuôi `kt` là bản bật Kế toán,
 chỉ chụp khổ 1440.
 
-| Màn                | File                | Trạng thái (`?s=`)                                                       |
-| ------------------ | ------------------- | ------------------------------------------------------------------------ |
-| Trang chủ          | `trang-chu.html`    | `mac-dinh`, `moi`                                                        |
-| Yêu cầu vật tư     | `yeu-cau.html`      | `list`, `duyet`                                                          |
-| So sánh báo giá    | `so-sanh.html`      | `mac-dinh`                                                               |
-| Đơn mua hàng       | `don-mua.html`      | `list`, `nhap`, `nhan-mot-phan`, `co-phieu-nhap`, `dong`                 |
-| Phiếu nhận hàng    | `phieu-nhan.html`   | `list`, `nhap`, `qua-so`, `qua-so-khoa`, `qua-so-kt`, `duyet`, `tra-lai` |
-| Hoá đơn mua hàng   | `hoa-don.html`      | `list`, `tu-phieu`, `thieu`, `kiem-nhap`, `kt`, `thieu-kt`               |
-| Trả tiền           | `tra-tien.html`     | `list`, `nhap`, `tien-mat`, `tien-mat-gop`, `tra-truoc`, `kt`            |
-| Công nợ phải trả   | `cong-no.html`      | `list`                                                                   |
-| Nhà cung cấp       | `nha-cung-cap.html` | `cong-no`, `hang-mua`                                                    |
-| Thiết lập mua hàng | `thiet-lap.html`    | `form`                                                                   |
+| Màn                 | File                   | Trạng thái (`?s=`)                                                                               |
+| ------------------- | ---------------------- | ------------------------------------------------------------------------------------------------ |
+| Trang chủ           | `trang-chu.html`       | `mac-dinh`, `moi`                                                                                |
+| Yêu cầu vật tư      | `yeu-cau.html`         | `list`, `duyet`                                                                                  |
+| So sánh báo giá     | `so-sanh.html`         | `mac-dinh`                                                                                       |
+| Đơn mua hàng        | `don-mua.html`         | `list`, `nhap`, `nhan-mot-phan`, `co-phieu-nhap`, `dong`                                         |
+| Phiếu nhận hàng     | `phieu-nhan.html`      | `list`, `nhap`, `qua-so`, `qua-so-khoa`, `qua-so-kt`, `duyet`, `tra-lai`, `tren-phieu`, `tra`    |
+| Hoá đơn mua hàng    | `hoa-don.html`         | `list`, `tu-phieu`, `thieu`, `kiem-nhap`, `kt`, `thieu-kt`, `tra`, `bang-ke`, `bang-ke-tien-mat` |
+| Trả hàng            | `tra-hang.html`        | `tu-phieu`, `co-hoa-don`, `da-tra-tien`, `qua-so`, `duyet`                                       |
+| Phân bổ chi phí mua | `phan-bo-chi-phi.html` | `nhap`, `hang-da-ban`, `nhap-khau`, `duyet`                                                      |
+| Trả tiền            | `tra-tien.html`        | `list`, `nhap`, `tien-mat`, `tien-mat-gop`, `tra-truoc`, `kt`                                    |
+| Công nợ phải trả    | `cong-no.html`         | `list`                                                                                           |
+| Nhà cung cấp        | `nha-cung-cap.html`    | `cong-no`, `hang-mua`                                                                            |
+| Thiết lập mua hàng  | `thiet-lap.html`       | `form`                                                                                           |
 
 ## Dữ liệu giả
 
@@ -102,8 +104,8 @@ hàng, 5.400.000 đ không được trừ khi tính thuế thu nhập doanh nghi
 là nút phụ.
 
 **Gộp hoá đơn cùng ngày** (`tien-mat-gop`): ba hoá đơn cùng ngày của một người bán, mỗi cái dưới 5 triệu, cộng lại 12.960.000 đ. Hộp
-báo nói lý do là cộng các hoá đơn cùng ngày và số thuế mất khấu trừ là 960.000 đ. Không nhắc thuế thu nhập doanh nghiệp, vì
-luật thuế đó xét từng lần mua chứ không cộng cả ngày.
+báo nói lý do là cộng các hoá đơn cùng ngày và số thuế mất khấu trừ là 960.000 đ. Hộp cũng nói 12.960.000 đ không
+được trừ khi tính thuế thu nhập doanh nghiệp, vì NĐ 320 Điều 9 khoản 1 điểm c1 cũng cộng cả ngày.
 
 **Trả trước** (`tra-truoc`): mở từ đơn mua, số tiền điền theo điều khoản 30%. Cột phải nhắc nhà này còn hoá đơn hạn ngày mai.
 
@@ -152,6 +154,71 @@ ghi rõ chữ và không chọn được.
 
 Theo khuôn form thiết lập: sửa thẳng, gợi ý chỉ ở ô dễ hiểu sai. Không có ô kho hàng loại. "Cho nhận vượt" là 0%, và "Vai trò
 được nhận quá số" quyết ai được bấm "Mua luôn" ở phiếu nhận.
+
+## 11. Trả hàng
+
+Mẫu mục 11 đến 13 đã duyệt 17/12/2026. Các điểm nghiệp vụ chốt thêm ở `mua-hang.md` mục 3.11.
+
+**Đến để làm gì.** Trả lại hàng đã vào kho, và biết ngay trả xong còn nợ bao nhiêu, đơn còn thiếu bao nhiêu.
+
+**Các bước.** Mở phiếu nhận hoặc hoá đơn đã xác nhận, vào trình đơn ba chấm, chọn "Trả hàng" (trạng thái `tra` ở hai mẫu đó). Dòng hàng
+có sẵn số còn trả được. Gõ số trả, chọn lý do, bấm Xác nhận. Số còn trả được là số nhỏ hơn giữa "đã nhận trừ đã trả" và tồn trong kho.
+Chứng từ dùng dãy số của chứng từ gốc: PNH khi trả từ phiếu, HDM khi trả từ hoá đơn.
+
+Phiếu nhận có hai việc dễ lẫn. "Ghi đã trả lại" ở cột phải là cho hàng không đạt, chưa từng vào kho. "Trả hàng" là cho hàng đạt đã vào
+kho; câu phụ trong trình đơn nói rõ điều này.
+
+**Trạng thái.**
+
+- `tu-phieu`: chưa có hoá đơn. Cột phải trừ thẳng vào nợ tạm tính của phiếu, 81.500.000 đ còn 77.675.000 đ.
+- `co-hoa-don`: trừ vào nợ hoá đơn gốc. Chưa có hoá đơn điều chỉnh thì nay mới bớt 2.900.000 đ tiền hàng, có rồi bớt tiếp 232.000 đ thuế.
+  Ô số hoá đơn được để trống. Lựa chọn thứ hai là công ty mình lập hoá đơn khi hai bên đã thoả thuận.
+- `da-tra-tien`: hoá đơn gốc đã trả đủ nên thành khoản Minh Phát nợ lại 3.412.800 đ, lần trả tiền sau được đề nghị trừ.
+- `qua-so`: ô sai viền đỏ, câu báo nói số tối đa và vì sao, có nút điền lại. Chưa sửa thì nút Xác nhận tắt và cột phải ghi "Chưa tính".
+- `duyet`: nhãn "Chờ hoá đơn điều chỉnh", nút chính "Nhập hoá đơn điều chỉnh".
+
+Người không có quyền xem giá vẫn lập được phiếu trả từ phiếu nhận, chỉ không thấy khối nợ ở cột phải.
+
+**Khác ERPNext.** ERPNext bắt gõ số âm và để treo hai số dư riêng; ở đây gõ số dương và trừ thẳng. ERPNext điền sẵn trả hết mọi
+dòng; ở đây ô trả để 0, số còn trả được nằm ở cột bên cạnh, để khỏi trả nhầm cả phiếu.
+
+## 12. Phân bổ chi phí mua
+
+**Đến để làm gì.** Đưa tiền vận chuyển, bốc xếp vào giá hàng để biết giá nhập thật.
+
+**Các bước.** Vào từ trình đơn ba chấm của phiếu nhận hoặc hoá đơn, hoặc từ mục "Chi phí mua hàng" ở trình đơn trái. Thêm khoản chi: gõ tay khi trả tiền ngay, hoặc "Lấy từ hoá đơn" khi đơn vị
+vận chuyển đã gửi hoá đơn. Chọn chia theo giá trị hàng, số lượng hoặc gõ tay. Bảng dưới cho thấy từng mặt hàng thêm bao nhiêu, giá nhập mới
+là bao nhiêu. Chọn "Gõ tay" thì cột "Thêm chi phí" thành ô nhập.
+
+**Trạng thái.**
+
+- `nhap`: hàng còn nguyên trong kho.
+- `hang-da-ban`: hai cột tách phần vào hàng còn trong kho (439.200 đ) và phần vào giá vốn hàng đã xuất (1.190.800 đ).
+- `nhap-khau`: thuế nhập khẩu có cột riêng, gõ theo từng mặt hàng trên tờ khai vì mỗi mặt hàng một thuế suất; chi phí còn lại mới chia. Thuế
+  giá trị gia tăng khâu nhập khẩu được khấu trừ nên không vào đây.
+- `duyet`: chỉ đọc.
+- `tren-phieu` (ở `phieu-nhan.html`): bấm "Thêm tiền vận chuyển, bốc xếp" dưới bảng hàng của phiếu nhận. Thủ kho gõ khoản chi, không thấy giá
+  hàng sau khi chia. Liên kết này cũng được thêm vào trạng thái `nhap` đã duyệt.
+
+**Khác ERPNext.** ERPNext phải bấm "Get Items" rồi mới thấy dòng hàng, và không cho biết giá nhập mới. Phần của hàng đã xuất ghi vào ngày
+của phiếu phân bổ, không tính lại từ ngày nhận.
+
+## 13. Bảng kê thu mua
+
+**Đến để làm gì.** Mua của người không lập hoá đơn mà vẫn đủ giấy tờ cho thuế.
+
+**Các bước.** Lập hoá đơn, ô "Loại" chọn "Bảng kê thu mua". Chọn người bán quen thì địa chỉ, số căn cước, số điện thoại và nơi thu mua điền sẵn từ
+lần trước; người mới thì gõ, lần sau khỏi gõ. Gõ số lượng, đơn giá, bấm Xác nhận. Nhập kho và trả tiền nằm trong cùng lần bấm đó.
+Trên điện thoại, bốn ô của người bán nằm dưới dòng hàng để tới chỗ gõ số lượng nhanh hơn.
+
+Cột ghi chú của mẫu 02/TNDN nằm trong chi tiết dòng. Sau khi xác nhận, nút in có hai mẫu: 02/TNDN và 06-VT. Tên, mã số thuế, địa chỉ, điện thoại
+của công ty lấy từ trang Công ty. Khi dựng, ô "Loại" có ở mọi hoá đơn không lập từ phiếu nhận, kể cả `kiem-nhap`.
+
+**Trạng thái.** `bang-ke`: 4.285.000 đ, trả tiền mặt được. `bang-ke-tien-mat`: sáng mua 3.770.000 đ, chiều mua thêm 1.740.000 đ của cùng một người, cộng
+5.510.000 đ. Hộp báo gợi ý trả qua ngân hàng, "Vẫn trả tiền mặt" là nút phụ, giống màn Trả tiền. Câu báo chỉ nhắc thuế thu nhập doanh nghiệp
+vì bảng kê không có thuế được khấu trừ.
+
+**Khác ERPNext.** ERPNext không có loại chứng từ này.
 
 ## Tham khảo
 

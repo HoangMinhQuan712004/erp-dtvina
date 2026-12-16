@@ -26,6 +26,8 @@
 .seg button { height: 32px; padding: 0 12px; border: 1px solid var(--b); background: var(--card); font-size: 13px; font-weight: 500; margin-left: -1px; }
 .seg button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; }
 .seg button:last-child { border-radius: 0 8px 8px 0; }
+.seg button:disabled { color: var(--mut); opacity: .55; cursor: not-allowed; }
+.splitnote { margin: -2px 0 10px; font-size: 13px; color: var(--mut); }
 .seg button.on { background: var(--acc); border-color: var(--pri); color: var(--pri); position: relative; z-index: 1; }
 .lead { display: flex; align-items: center; gap: 12px 24px; flex-wrap: wrap; margin: 16px 0 12px; }
 .lead .sp { flex: 1; }
@@ -132,3 +134,39 @@
 @media (max-width: 767px) { .ph { gap: 8px; } .ph .btn.pri { padding: 0 10px; } }
 :root[data-theme='dark'] .bar { background: var(--b); }
 .ph-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* lượt vẽ 2 (17/12/2026): trả hàng, phân bổ chi phí mua, bảng kê thu mua */
+.ib.bd.on { border-color: var(--pri); background: var(--acc); color: var(--pri); }
+.menu.more { left: auto; right: 0; min-width: 290px; }
+.menu.more .o { font-size: 14px; }
+.menu.more .o > svg { margin-top: 2px; color: var(--mut); }
+.menu.more .o .s { white-space: normal; }
+.menu.more hr { border: 0; border-top: 1px solid var(--bl); margin: 4px 0; }
+.seghead { align-items: center; flex-wrap: wrap; }
+.seghead .by { font-size: 13px; font-weight: 500; color: var(--mut); }
+.tbl th.w { white-space: normal; line-height: 15px; }
+.between { display: flex; justify-content: space-between; padding: 0 12px; }
+.btn.mid { justify-content: center; padding: 0 8px; }
+.qgrid .in.tx { font-size: 14px; font-weight: 500; }
+.band.hd { grid-template-columns: repeat(2, minmax(0, 15rem)); padding: 12px 0 0; }
+.opts.flat { margin-top: 0; }
+@media (max-width: 767px) { .menu.more { right: auto; left: 0; } .menu.more .o { min-height: 44px; align-items: center; } }
+@container rec (max-width: 640px) {
+  .seghead .sp { display: none; }
+  .seghead > span:first-child { flex: 1 1 100%; }
+  .band.hd { grid-template-columns: 1fr 1fr; }
+}
+/* bảng kê: mười ô. Rộng: hai hàng năm ô. Vừa: ba hàng bốn cột. Điện thoại: bốn ô người bán xuống dưới dòng hàng. */
+.ban-ph { flex-direction: column; }
+.band.ban { padding: 0; }
+@container rec (min-width: 641px) and (max-width: 1023px) {
+  .band.bk { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .band.bk > :first-child { grid-column: span 2; }
+  .band.bk > :nth-child(6) { grid-column: span 3; }
+  .band.bk > :nth-child(4), .band.bk > :nth-child(5) { order: 2; }
+  .band.bk > :nth-child(8), .band.bk > :nth-child(9) { order: 1; }
+}
+@container rec (max-width: 640px) {
+  .band.bk > :nth-child(n + 6) { display: none; }
+  .band.ban > :last-child { grid-column: 1 / -1; }
+}

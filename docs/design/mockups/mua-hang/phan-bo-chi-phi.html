@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Phân bổ chi phí mua</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../kho/kho.css" />
+    <link rel="stylesheet" href="mua.css" />
+    <script src="../kho/icons.js"></script>
+    <script src="mua-icons.js"></script>
+    <script src="../kho/kho.js"></script>
+    <script src="mua.js"></script>
+  </head>
+  <body>
+    <script>
+      const { I, chip, money, qty, page } = K;
+      const { fl, date, facts, pr, pg, people, nav, more, costs, splitBy, splitNote, drawer, draftBar, listHead, sum, MP, HG } = M;
+
+      // C: khoản chi. L: sl và g theo đơn vị mua; thue: thuế nhập khẩu theo tờ khai; ton trên nhan: phần còn trong kho.
+      const D = {
+        nhap: {
+          so: 'PBCP-2026-00007', phieu: 'PNH-2026-00055', ncc: HG, ngay: '08/12/2026', ghi: 'Xe cẩu chở thép từ Hoàng Gia',
+          C: [{ k: 'Vận chuyển', to: 'Vận tải Bình An', src: 'Hoá đơn 0000212', hd: 1, t: 1600000 }, { k: 'Bốc xếp', to: 'Tổ bốc xếp An Phú', src: 'Tiền mặt', t: 417000 }],
+          L: [{ n: 'Thép thanh vằn D16, cây 11,7 m', sl: 95, u: 'cây', g: 295000 }, { n: 'Thép thanh vằn D10, cây 11,7 m', sl: 200, u: 'cây', g: 112000 }],
+        },
+        'hang-da-ban': {
+          so: 'PBCP-2026-00008', khac: 'bao, m³ và viên', phieu: 'PNH-2026-00057', ncc: MP, ngay: '09/12/2026', ghi: 'Cước xe ngày 09/12, nhận hoá đơn muộn',
+          C: [{ k: 'Vận chuyển', to: 'Vận tải Bình An', src: 'Hoá đơn 0000219', hd: 1, t: 1200000 }, { k: 'Bốc xếp', to: 'Tổ bốc xếp An Phú', src: 'Tiền mặt', t: 430000 }],
+          L: [
+            { n: 'Xi măng PCB40, bao 50 kg', sl: 30, u: 'tấn', g: 1600000, nhan: 600, ton: 130, uk: 'bao' },
+            { n: 'Cát vàng xây tô', sl: 50, u: 'm³', g: 420000, nhan: 50, ton: 18, uk: 'm³' },
+            { n: 'Gạch ống 8x8x18', sl: 10000, u: 'viên', g: 1250, nhan: 10000, ton: 3200, uk: 'viên' },
+          ],
+        },
+        // 10.000 USD, tỷ giá ghi sổ 26.300, tỷ giá hải quan 26.150; thuế nhập khẩu máy hàn 10%, que hàn 20%.
+        'nhap-khau': {
+          so: 'PBCP-2026-00009', khac: 'cái và thùng', phieu: 'PNH-2026-00061', ncc: 'Sunrise Tools (Trung Quốc)', ngay: '15/12/2026', ghi: 'Lô máy hàn về cảng Cát Lái', nk: 1,
+          C: [{ k: 'Thuế nhập khẩu', to: 'Ngân sách nhà nước', src: 'Tờ khai 107312468850', hd: 1, t: 36610000 }, { k: 'Thủ tục hải quan', to: 'Giao nhận Cảng Xanh', src: 'Hoá đơn 0000873', hd: 1, t: 1660000 }, { k: 'Vận chuyển', to: 'Vận tải Bình An', src: 'Hoá đơn 0000226', hd: 1, t: 3600000 }],
+          L: [{ n: 'Máy hàn điện tử 200 A', sl: 40, u: 'cái', g: 3945000, thue: 15690000 }, { n: 'Que hàn 2,5 mm, thùng 20 kg', sl: 200, u: 'thùng', g: 526000, thue: 20920000 }],
+        },
+      };
+      function calc(d) {
+        const truoc = sum(d.L, (r) => r.sl * r.g), tong = sum(d.C, (r) => r.t), chia = tong - sum(d.L, (r) => r.thue || 0);
+        const L = d.L.map((r) => {
+          const them = (chia * r.sl * r.g) / truoc, all = them + (r.thue || 0);
+          return { ...r, them, all, moi: r.g + all / r.sl, con: r.ton === undefined ? all : (all * r.ton) / r.nhan };
+        });
+        return { L, truoc, tong, con: sum(L, (r) => r.con) };
+      }
+
+      function chiaTable(d, L) {
+        const sold = L[0].ton !== undefined;
+        const cols = sold ? ['Đã nhận', 'Còn trong&nbsp;kho', 'Thêm chi&nbsp;phí', 'Vào hàng còn&nbsp;trong&nbsp;kho', 'Vào giá&nbsp;vốn hàng&nbsp;đã&nbsp;xuất'] : d.nk ? ['Số lượng', 'Giá nhập cũ', 'Thuế nhập khẩu', 'Chi phí khác'] : ['Số lượng', 'Giá nhập cũ', 'Thêm chi phí'];
+        const cells = (r) =>
+          sold
+            ? [`${qty(r.nhan)} <span class="mut">${r.uk}</span>`, qty(r.ton), money(r.all), money(r.con), money(r.all - r.con)]
+            : [`${qty(r.sl)} <span class="mut">${r.u}</span>`, money(r.g), ...(d.nk ? [`<div class="in r" style="width:104px;margin-left:auto">${money(r.thue)}</div>`] : []), money(r.them)];
+        return `<div class="tw desk"><table class="tbl"><thead><tr><th class="no">#</th><th>Mặt hàng</th>${cols.map((c) => `<th class="r ${sold ? 'w' : ''}">${c}</th>`).join('')}<th class="r">Giá nhập mới</th></tr></thead><tbody>
+          ${L.map((r, i) => `<tr><td class="no">${i + 1}</td><td style="min-width:${sold ? 130 : 160}px">${r.n}</td>${cells(r).map((c) => `<td class="r nw">${c}</td>`).join('')}<td class="r nw"><b class="b6">${money(r.moi)}</b><span class="sub">tăng ${money(r.moi - r.g)}${sold ? ` một ${r.u}` : ''}</span></td></tr>`).join('')}</tbody></table></div>
+        <div class="phone pcards">${L.map((r) => `<div class="pcard"><div class="l1"><b style="flex:1">${r.n}</b></div>
+            <div class="l2"><span class="mut">${sold ? 'Còn trong kho' : 'Số lượng'}</span><span>${sold ? `${qty(r.ton)} trên ${qty(r.nhan)} ${r.uk}` : `${qty(r.sl)} ${r.u}`}</span></div>
+            ${d.nk ? `<div class="l2" style="align-items:center"><span class="mut">Thuế nhập khẩu</span><div class="in r" style="width:150px">${money(r.thue)}</div></div>` : ''}
+            <div class="l2"><span class="mut">${d.nk ? 'Chi phí khác' : 'Thêm chi phí'}</span><span class="num">${money(r.them)}</span></div>
+            ${sold ? `<div class="l2"><span class="mut">Vào hàng còn trong kho</span><span class="num">${money(r.con)}</span></div><div class="l2"><span class="mut">Vào giá vốn hàng đã xuất</span><span class="num">${money(r.all - r.con)}</span></div>` : ''}
+            <div class="l2"><span class="mut">Giá nhập một ${r.u}</span><span class="num">${money(r.g)} lên <b>${money(r.moi)}</b></span></div></div>`).join('')}</div>`;
+      }
+
+      function screen(s) {
+        const read = s === 'duyet', d = D[read ? 'nhap' : s], { L, truoc, tong, con } = calc(d), sold = s === 'hang-da-ban';
+        const left = `<div class="shead" style="margin-top:0">Các khoản chi</div>${costs(d.C, { read })}
+          ${d.nk ? '<div class="pnote" style="margin-top:6px">Thuế giá trị gia tăng khâu nhập khẩu được khấu trừ nên không tính vào giá hàng.</div>' : ''}
+          <div class="shead seghead" style="margin-top:22px"><span>Giá nhập sau khi thêm chi phí</span><span class="sp"></span><span class="by">${d.nk ? 'Chia chi phí khác theo' : 'Chia theo'}${read ? ' giá trị hàng' : ''}</span>${read ? '' : splitBy(d.khac)}</div>${read ? '' : splitNote(d.khac)}
+          ${sold ? `<div class="note info" style="margin-bottom:12px">${I('info')}<div class="nb">Hàng của phiếu này đã xuất bớt. Phần chi phí của hàng đã xuất tính vào giá vốn, không dồn lên hàng còn trong kho.</div></div>` : ''}${chiaTable(d, L)}`;
+        return drawer({
+          head: { tile: 'a', icon: 'split', kind: 'Phân bổ chi phí mua', code: d.so, chips: read ? chip('ok', 'Đã xác nhận') : chip('draft', 'Nháp'), files: 1, logs: read ? 2 : 1, acts: read ? `${nav()}${more}` : `${more}<button class="btn pri">${I('send', 's14')}Xác nhận</button>` },
+          above: read
+            ? facts([['Phiếu nhận', `<a class="link">${d.phieu}</a>`], ['Nhà cung cấp', `<a class="link">${d.ncc}</a>`], ['Nhận ngày', d.ngay], ['Ghi sổ ngày', '16/12/2026']])
+            : facts([['Nhà cung cấp', `<a class="link">${d.ncc}</a>`], ['Nhận ngày', d.ngay], ['Kho', 'Kho Bình Chánh']]) + `<div class="band b4">${fl('Phiếu nhận', `<span class="gchip">${d.phieu} ${I('x', 's12')}</span>`, { req: 1, sel: 1 })}${date('Ngày ghi sổ', '16/12/2026', { req: 1 })}${fl('Diễn giải', d.ghi, { wide: 1 })}</div>`,
+          sum: sold
+            ? pg('Chi phí tính vào đâu', pr('Hàng còn trong kho', money(con)), pr('Giá vốn hàng đã xuất', money(tong - con)), pr('Tổng chi phí', money(tong) + ' đ', 'big'))
+            : pg('Giá trị lô hàng', pr('Tiền hàng', money(truoc)), pr(d.nk ? 'Thuế và chi phí' : 'Chi phí thêm', money(tong)), pr('Giá trị nhập kho', money(truoc + tong) + ' đ', 'big')),
+          tabs: [['l', 'Chi phí', d.C.length], ...(read ? [['sk', 'Sổ kho', L.length]] : []), ['lk', 'Chứng từ', 1 + d.C.filter((r) => r.hd).length]],
+          left,
+          props: (read ? pg('Khác', `<div class="pr stack"><span>Diễn giải</span><span>${d.ghi}</span></div>`) : '') + people('Nguyễn Bích Ngọc'),
+          bar: read ? '' : draftBar(`${d.C.length} khoản chi`),
+        });
+      }
+
+      page({
+        states: [['nhap', 'Chia chi phí'], ['hang-da-ban', 'Một phần hàng đã xuất'], ['nhap-khau', 'Hàng nhập khẩu'], ['duyet', 'Đã xác nhận']],
+        render: (s) => M.shell({ active: 'chi-phi', crumb: ['Mua hàng', 'Phân bổ chi phí mua'], body: listHead({ tile: 'a', icon: 'split', title: 'Phân bổ chi phí mua' }), overlay: screen(s), who: 'NN' }),
+      });
+    </script>
+  </body>
+</html>
