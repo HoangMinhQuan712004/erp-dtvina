@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mua hàng, tổng quan</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../kho/kho.css" />
+    <link rel="stylesheet" href="mua.css" />
+    <script src="../kho/icons.js"></script>
+    <script src="mua-icons.js"></script>
+    <script src="../kho/kho.js"></script>
+    <script src="mua.js"></script>
+    <style>
+      /* Trang chủ phân hệ theo client/pages/subsystem-home/overview.tsx: sơ đồ quy trình bên trái, cột 340px bên phải
+         cho "Cần chú ý" và "Mới cập nhật". Hẹp hơn 920px: sơ đồ chiếm cả hàng, hai khối kia đứng cạnh nhau; điện thoại
+         theo thứ tự Cần chú ý, sơ đồ, Mới cập nhật. */
+      .ovw { container-type: inline-size; margin-top: 16px; }
+      .ov { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+      .ov > .flows { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+      @container (min-width: 600px) {
+        .ov { grid-template-columns: 1fr 1fr; gap: 20px; }
+        .ov > .flows { order: -1; grid-column: span 2; }
+      }
+      @container (min-width: 920px) {
+        .ov { grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: auto 1fr; align-items: start; }
+        .ov > .flows { grid-column: 1; grid-row: 1 / span 2; }
+        .ov > .side { grid-column: 2; }
+      }
+      @container (max-width: 30rem) { .lg { --row: 6.75rem !important; } .lg .nm { white-space: normal !important; font-size: 12px !important; line-height: 16px !important; max-width: 5rem; } }
+      .lane { container-type: inline-size; border: 1px solid var(--b); border-radius: 12px; background: var(--card); padding: 12px 16px 8px; }
+      .lane h2 { margin: 0; font-size: 14px; font-weight: 600; }
+      .lg { position: relative; margin-top: 12px; --row: 5.75rem; --tile: 2.75rem; }
+      @container (min-width: 30rem) { .lg { --row: 6rem; --tile: 3.5rem; } }
+      .lg ul { display: grid; margin: 0; padding: 0; list-style: none; }
+      .lg li { display: flex; justify-content: center; align-items: flex-start; min-width: 0; }
+      .lg .st { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100%; max-width: 11rem; padding-top: 4px; }
+      .lg .tl { width: var(--tile); height: var(--tile); border-radius: 16px; display: grid; place-items: center; background: color-mix(in srgb, var(--t-blue) 16%, var(--card)); color: #1d4ed8; }
+      .lg .tl.dsh { outline: 1px dashed currentColor; outline-offset: 3px; }
+      .lg .tl.hov { box-shadow: 0 0 0 2px currentColor; }
+      .lg .nm { font-size: 13px; line-height: 18px; font-weight: 500; text-align: center; white-space: nowrap; }
+      .lg .nm.u { text-decoration: underline; text-underline-offset: 2px; }
+      .lg .w { position: absolute; pointer-events: none; border-color: color-mix(in srgb, var(--mut) 65%, var(--card)); border-style: solid; border-width: 0; }
+      .lg .w.h { border-top-width: 1.5px; }
+      .lg .w.v { border-left-width: 1.5px; }
+      .lg .w.hd { width: 7px; height: 7px; border-top-width: 1.5px; border-right-width: 1.5px; transform: translate(-100%, -50%) rotate(45deg); margin-top: 0.75px; }
+      :root[data-theme='dark'] .lg .tl { color: #93c5fd; }
+      .sec { border: 1px solid var(--b); border-radius: 12px; background: var(--card); padding: 12px 0 6px; min-width: 0; }
+      .sec h2 { margin: 0 16px 6px; font-size: 14px; font-weight: 600; display: flex; gap: 8px; align-items: baseline; }
+      .sec h2 .sp { flex: 1; }
+      .ln { display: flex; align-items: center; gap: 10px; padding: 7px 16px; min-height: 40px; font-size: 13px; }
+      .ln + .ln { border-top: 1px solid var(--bl); }
+      .ln .gr { flex: 1; min-width: 0; }
+      .ln .gr .s { display: block; font-size: 12px; line-height: 16px; color: var(--mut); }
+      .cnt { min-width: 26px; height: 22px; padding: 0 6px; border-radius: 6px; display: inline-grid; place-items: center; font-size: 12px; font-weight: 600; flex: none; background: color-mix(in srgb, var(--c) var(--mix), var(--card)); color: var(--f); }
+      .cnt.rose { --c: var(--c-cancel); --f: var(--f-cancel); }
+      .cnt.amber { --c: var(--c-transit); --f: var(--f-transit); }
+      .cnt.blue { --c: var(--c-draft); --f: var(--f-draft); }
+      .cnt.violet { --c: var(--c-open); --f: var(--f-open); }
+      .cnt.teal { --c: var(--c-closed); --f: var(--f-closed); }
+      .ln .amt { font-variant-numeric: tabular-nums; font-weight: 500; white-space: nowrap; }
+      .ln > svg:last-child { color: var(--mut); }
+      .val .big { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+      .gbar { display: grid; grid-template-columns: minmax(8rem, 13rem) minmax(0, 1fr) 7.5rem; gap: 6px 12px; align-items: center; margin-top: 14px; font-size: 13px; }
+      .gbar .tr { height: 10px; border-radius: 3px; background: var(--bl); overflow: hidden; }
+      .gbar .tr > i { display: block; height: 100%; background: color-mix(in srgb, var(--t-blue) 70%, var(--card)); border-radius: 3px; }
+      .gbar .r { text-align: right; font-variant-numeric: tabular-nums; }
+      @media (max-width: 639px) { .gbar { grid-template-columns: minmax(0, 1fr) 6.5rem; } .gbar .tr { grid-column: 1 / -1; order: 0; } }
+    </style>
+  </head>
+  <body>
+    <script>
+      const { I, chip, page } = K;
+      const { MP, HG } = M;
+
+      // Một thẻ quy trình: lưới ô bằng nhau, mũi tên vuông góc, vẽ bằng calc() như process-diagram.tsx.
+      function lane({ title, cols, rows, steps, edges, hover }) {
+        const at = Object.fromEntries(steps.map((s) => [s[0], s]));
+        const x = (c) => ((c + 0.5) / cols) * 100;
+        const y = (r) => `calc(var(--row) * ${r} + var(--tile) / 2 + 0.25rem)`;
+        const GAP = '(var(--tile) / 2 + 5px)';
+        const wires = edges.map(([a, b]) => {
+          const f = at[a], t = at[b];
+          const fans = edges.filter(([id]) => id === a).length > 1;
+          const turn = ((fans ? f[3] + 1 : t[3]) / cols) * 100;
+          const start = `calc(${x(f[3])}% + ${GAP})`, end = `calc(${100 - x(t[3])}% + ${GAP})`;
+          const line = f[4] === t[4]
+            ? `<span class="w h" style="top:${y(t[4])};left:${start};right:${end}"></span>`
+            : `<span class="w h" style="top:${y(f[4])};left:${start};right:${100 - turn}%"></span>
+               <span class="w v" style="top:${y(Math.min(f[4], t[4]))};left:${turn}%;height:calc(var(--row) * ${Math.abs(t[4] - f[4])})"></span>
+               <span class="w h" style="top:${y(t[4])};left:${turn}%;right:${end}"></span>`;
+          return line + `<span class="w hd" style="top:${y(t[4])};left:calc(${x(t[3])}% - ${GAP})"></span>`;
+        }).join('');
+        const cells = steps.map(([id, icon, name, c, r, dashed]) => `<li style="grid-column:${c + 1};grid-row:${r + 1}"><a class="st">
+            <span class="tl ${dashed ? 'dsh' : ''} ${hover === id ? 'hov' : ''}">${I(icon, 's24')}</span><span class="nm ${hover === id ? 'u' : ''}">${name}</span></a></li>`).join('');
+        return `<section class="lane"><h2>${title}</h2><div class="lg"><div aria-hidden="true">${wires}</div>
+          <ul style="grid-template-columns:repeat(${cols},minmax(0,1fr));grid-template-rows:repeat(${rows},var(--row))">${cells}</ul></div></section>`;
+      }
+
+
+      const flow1 = lane({
+        title: 'Từ đơn mua đến trả tiền', cols: 4, rows: 2,
+        steps: [
+          ['dm', 'shopping-basket', 'Đơn mua hàng', 0, 0],
+          ['pn', 'package-check', 'Phiếu nhận hàng', 1, 0],
+          ['hd', 'receipt-text', 'Hoá đơn mua hàng', 2, 0],
+          ['tt', 'banknote', 'Trả tiền', 3, 0],
+          ['cn', 'hand-coins', 'Công nợ phải trả', 3, 1],
+        ],
+        edges: [['dm', 'pn'], ['pn', 'hd'], ['hd', 'tt'], ['hd', 'cn']],
+      });
+      const flow2 = lane({
+        title: 'Trước khi đặt hàng', cols: 4, rows: 1,
+        steps: [
+          ['yc', 'clipboard-list', 'Yêu cầu vật tư', 0, 0],
+          ['hg', 'message-square-quote', 'Yêu cầu báo giá', 1, 0],
+          ['bg', 'tags', 'Báo giá', 2, 0],
+          ['ss', 'git-compare', 'So sánh báo giá', 3, 0],
+        ],
+        edges: [['yc', 'hg'], ['hg', 'bg'], ['bg', 'ss']],
+      });
+      const ATT = [
+        ['rose', '2', 'Hoá đơn quá hạn trả', 'Lâu nhất 6 ngày, Vật liệu Minh Phát', '55.040.000'],
+        ['amber', '3', 'Hoá đơn tới hạn tuần này', 'Gần nhất ngày mai, Thép Hoàng Gia', '141.700.000'],
+        ['rose', '3', 'Đơn mua trễ hẹn', 'Lâu nhất 8 ngày, DMH-2026-00029', ''],
+        ['violet', '4', 'Phiếu nhận chưa có hoá đơn', 'Tạm tính, chưa thuế', '211.425.000'],
+        ['violet', '1', 'Hoá đơn chờ người bán điều chỉnh', 'HDM-2026-00036, Thép Hoàng Gia', ''],
+        ['blue', '3', 'Yêu cầu vật tư còn phải đặt', 'Cần sớm nhất 18/12/2026', ''],
+      ];
+      const NEW = [
+        ['blue', '1', 'Thêm nhà cung cấp', 'Gõ tay hoặc nhập từ Excel', ''],
+        ['blue', '2', 'Thêm mặt hàng và đơn vị mua', 'Ví dụ: mua theo tấn, kho tính theo bao', ''],
+        ['blue', '3', 'Nhập công nợ đầu kỳ', 'Hoá đơn còn nợ trước ngày dùng phần mềm', ''],
+      ];
+      const attention = (e) => `<section class="sec side"><h2>${e ? 'Bắt đầu' : 'Cần chú ý'}</h2>${(e ? NEW : ATT).map(([c, n, t, s, a]) => `<a class="ln"><span class="cnt ${c}">${n}</span><span class="gr">${t}<span class="s">${s}</span></span>${a ? `<span class="amt">${a}</span>` : ''}${I('chevron-right', 's14')}</a>`).join('')}</section>`;
+      const REC = [
+        ['PNH-2026-00062', 'Nhận hàng ' + MP, chip('draft', 'Nháp'), '8 phút trước'],
+        ['DMH-2026-00034', 'Đơn mua ' + MP, chip('draft', 'Nháp'), '25 phút trước'],
+        ['HDM-2026-00040', 'Hoá đơn ' + MP, chip('draft', 'Nháp'), '1 giờ trước'],
+        ['DMH-2026-00033', 'Đơn mua ' + HG, chip('appr', 'Chờ nhận hàng'), 'Hôm qua'],
+        ['YCVT-2026-00019', 'Máy tự lập vì sắp hết thép', chip('part', 'Đặt một phần'), 'Hôm qua'],
+      ];
+      const recent = (e) => `<section class="sec side"><h2>Mới cập nhật</h2>${e ? '<div class="ln mut">Chứng từ vừa lập hay vừa đổi sẽ hiện ở đây.</div>' : REC.map(([c, s, ch, tm]) => `<a class="ln"><span class="gr"><b class="b6">${c}</b><span class="s">${s}</span><span class="s">${tm}</span></span>${ch}</a>`).join('')}</section>`;
+
+      page({
+        states: [['mac-dinh', 'Đang dùng'], ['moi', 'Công ty mới']],
+        render: (s) => {
+          const e = s === 'moi';
+          return M.shell({ active: 'tong-quan', crumb: ['Mua hàng', 'Tổng quan'], body: `<div class="ph"><div class="tile b">${I('shopping-basket')}</div><h1>Mua hàng</h1></div><div class="ovw"><div class="ov">${attention(e)}<div class="flows">${flow1}${flow2}</div>${recent(e)}</div></div>` });
+        },
+      });
+    </script>
+  </body>
+</html>

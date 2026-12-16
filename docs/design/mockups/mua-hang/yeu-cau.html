@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Yêu cầu vật tư</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../kho/kho.css" />
+    <link rel="stylesheet" href="mua.css" />
+    <script src="../kho/icons.js"></script>
+    <script src="mua-icons.js"></script>
+    <script src="../kho/kho.js"></script>
+    <script src="mua.js"></script>
+  </head>
+  <body>
+    <script>
+      const { I, chip, money, qty, page } = K;
+      const { facts, pr, pg, prog, nav, more, drawer, listHead, tools, sum, MP, HG } = M;
+      const ST = { nhap: ['draft', 'Nháp'], cho: ['appr', 'Chờ đặt hàng'], mot: ['part', 'Đặt một phần'], dat: ['transit', 'Đã đặt, chờ hàng'], xong: ['ok', 'Đã nhận đủ'] };
+      const auto = `<span class="op" title="Máy tự lập">${I('refresh-cw', 's14')}</span>Máy tự lập`;
+      // số, hàng, mục đích, người yêu cầu, ngày cần, số ngày nữa, trạng thái, đã đặt %
+      const ROWS = [
+        ['YCVT-2026-00021', 'Que hàn 3,2 mm, đá cắt', 'Mua', 'Phạm Quốc Bảo', '18/12/2026', 'cho', 0],
+        ['YCVT-2026-00019', 'Thép D10, thép D16, dây thép buộc', 'Mua', auto, '22/12/2026', 'mot', 63],
+        ['YCVT-2026-00020', 'Xi măng, cát, đá, gạch', 'Mua', 'Phạm Quốc Bảo', '26/12/2026', 'cho', 0],
+        ['YCVT-2026-00022', 'Ván ép phủ phim 18 mm', 'Mua', 'Trần Thu Hà', '28/12/2026', 'nhap', null],
+        ['YCVT-2026-00018', 'Xi măng', 'Chuyển kho', 'Lê Văn Khoa', '17/12/2026', 'dat', 100],
+        ['YCVT-2026-00017', 'Ống nhựa, dây điện', 'Mua', 'Phạm Quốc Bảo', '18/12/2026', 'dat', 100],
+        ['YCVT-2026-00016', 'Cát vàng, đá 1x2, gạch ống', 'Mua', auto, '13/12/2026', 'dat', 100],
+        ['YCVT-2026-00015', 'Sơn nước nội thất', 'Mua', 'Trần Thu Hà', '20/11/2026', 'xong', 100],
+      ];
+      const bar = (v) => v === null ? '' : v === 100 ? '<span class="grn b5">Đủ</span>' : v === 0 ? '<span class="mut">Chưa đặt</span>' : `<span class="pct"><span class="bar part"><i style="width:${v}%"></i></span><span class="r">${v}%</span></span>`;
+      const list = () =>
+        listHead({ tile: 'a', icon: 'clipboard-list', title: 'Yêu cầu vật tư', btn: 'Lập yêu cầu' }) +
+        `<nav class="qtabs"><a class="on">Tất cả</a><a>Còn phải đặt <b class="amb">3</b></a><a>Chờ hàng</a><a>Nháp</a></nav>` + tools('Số yêu cầu, mặt hàng, người yêu cầu') +
+        `<div class="tw desk-l"><table class="tbl"><thead><tr><th class="sel"><span class="cb"></span></th><th>Số</th><th>Hàng cần</th><th>Mục đích</th><th>Người yêu cầu</th><th>Ngày cần</th><th>Trạng thái</th><th>Đã đặt</th></tr></thead><tbody>${ROWS.map((r) => `<tr><td class="sel"><span class="cb"></span></td><td class="b6 nw">${r[0]}</td><td style="min-width:190px">${r[1]}</td><td class="nw">${r[2]}</td><td class="nw">${r[3]}</td><td class="nw">${r[4]}</td><td>${chip(...ST[r[5]])}</td><td>${bar(r[6])}</td></tr>`).join('')}</tbody></table></div>
+        <div class="t12 mut desk-l" style="margin-top:8px">8 yêu cầu, việc còn phải đặt đứng trước</div>
+        <div class="pcards phone-l">${ROWS.map((r) => `<div class="pcard"><div class="l1"><b>${r[0]}</b>${chip(...ST[r[5]])}</div><div>${r[1]}</div><div class="l2"><span class="mut">${r[3]}</span><span class="mut">Cần ${r[4]}</span></div></div>`).join('')}</div>`;
+
+      const L = [
+        { n: 'Thép thanh vằn D16, cây 11,7 m', u: 'cây', ton: 25, muc: 80, can: 300, dat: 200, don: 'DMH-2026-00033', ncc: HG },
+        { n: 'Dây thép buộc 1 ly', u: 'kg', ton: 12, muc: 50, can: 100, dat: 0, ncc: MP },
+        { n: 'Thép thanh vằn D10, cây 11,7 m', u: 'cây', ton: 40, muc: 150, can: 500, dat: 500, don: 'DMH-2026-00033' },
+      ];
+      function duyet() {
+        const con = (r) => r.can - r.dat;
+        const left = `<div class="tw desk"><table class="tbl"><thead><tr><th class="no">#</th><th>Mặt hàng</th><th class="r">Tồn khi lập</th><th class="r">Cần</th><th class="r">Đã đặt</th><th class="r">Còn phải đặt</th><th>Đặt tiếp ở</th></tr></thead><tbody>
+          ${L.map((r, i) => `<tr><td class="no">${i + 1}</td><td class="nm" style="min-width:150px"><span class="op">${I('chevron-right', 's14')}</span>${r.n}</td><td class="r nw"><span class="red b5">${r.ton}</span><span class="sub">mức đặt lại ${r.muc}</span></td><td class="r nw">${qty(r.can)} <span class="mut">${r.u}</span></td><td class="r nw">${r.dat ? `${qty(r.dat)}<span class="sub"><a class="link">${r.don}</a></span>` : '<span class="mut">Chưa đặt</span>'}</td><td class="r nw">${con(r) ? `<span class="amb b6">${qty(con(r))} ${r.u}</span>` : '<span class="grn b5">Đủ</span>'}</td><td style="width:170px">${con(r) ? `<div class="in sel">${r.ncc}</div>` : ''}</td></tr>`).join('')}</tbody></table></div>
+          <div class="phone pcards">${L.map((r) => `<div class="pcard"><div class="l1"><b style="flex:1">${r.n}</b>${con(r) ? `<b class="amb">Còn ${qty(con(r))} ${r.u}</b>` : '<span class="grn b5">Đủ</span>'}</div><div class="l2"><span class="mut">Cần ${qty(r.can)}, đã đặt ${qty(r.dat)}</span><span class="mut">Tồn ${r.ton}, mức ${r.muc}</span></div>${con(r) ? `<div class="in sel">${r.ncc}</div>` : ''}</div>`).join('')}</div>`;
+        return drawer({
+          head: { tile: 'a', icon: 'clipboard-list', kind: 'Yêu cầu vật tư', code: 'YCVT-2026-00019', chips: chip('part', 'Đặt một phần'), logs: 2, acts: `${nav()}${more}<button class="btn out">${I('message-square-quote', 's14')}Hỏi giá</button><button class="btn pri">${I('shopping-basket', 's14')}Lập 2 đơn mua</button>` },
+          above: `<div class="purpose">Máy tự lập lúc 06:00 ngày 14/12/2026 vì ba mặt hàng xuống dưới mức đặt lại</div>` + facts([['Mục đích', 'Mua'], ['Ngày cần', '22/12/2026'], ['Kho', 'Kho Bình Chánh']]),
+          tabs: [['l', 'Hàng cần', 3], ['lk', 'Chứng từ', 1]],
+          left,
+          props: pg('Tiến độ', prog('Mặt hàng đặt đủ', '1 trên 3', 33, 'part'), prog('Đã nhận hàng', 'Chưa có', 0, '')) + pg('Người', pr('Được giao', 'Trần Thu Hà')),
+        });
+      }
+      page({ states: [['list', 'Danh sách'], ['duyet', 'Máy tự lập, đặt một phần']], render: (s) => M.shell({ active: 'yeu-cau', crumb: ['Mua hàng', 'Yêu cầu vật tư'], body: list(), overlay: s === 'duyet' ? duyet() : '' }) });
+    </script>
+  </body>
+</html>

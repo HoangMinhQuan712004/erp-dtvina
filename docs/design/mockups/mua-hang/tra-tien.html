@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trả tiền nhà cung cấp</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../kho/kho.css" />
+    <link rel="stylesheet" href="mua.css" />
+    <script src="../kho/icons.js"></script>
+    <script src="mua-icons.js"></script>
+    <script src="../kho/kho.js"></script>
+    <script src="mua.js"></script>
+  </head>
+  <body>
+    <script>
+      const { I, chip, money, page } = K;
+      const { fl, date, facts, pr, pg, people, more, drawer, draftBar, listHead, tools, tick, sum, MP, HG, HB, TC, TP, NO } = M;
+
+      // ---------- danh sách: nháp đứng trước, rồi ngày trả mới nhất ----------
+      const ROWS = [
+        ['TT-2026-00091', TC, 'nhap', '16/12/2026', 'Tiền mặt', '3 hoá đơn', 12960000],
+        ['TT-2026-00090', HG, 'nhap', '16/12/2026', 'Vietcombank', 'Trả trước DMH-2026-00033', 37950000],
+        ['TT-2026-00089', HB, 'nhap', '16/12/2026', 'Tiền mặt', 'HDM-2026-00039', 5400000],
+        ['TT-2026-00088', MP, 'nhap', '16/12/2026', 'Vietcombank', '2 hoá đơn', 111200000],
+        ['TT-2026-00087', HG, 'xong', '11/12/2026', 'Vietcombank', 'HDM-2026-00026', 22000000],
+        ['TT-2026-00086', MP, 'xong', '08/12/2026', 'Vietcombank', 'HDM-2026-00031', 40000000],
+        ['TT-2026-00085', TC, 'xong', '04/12/2026', 'Vietcombank', 'HDM-2026-00032', 2160000],
+        ['TT-2026-00084', HB, 'xong', '03/12/2026', 'Tiền mặt', 'HDM-2026-00025', 1080000],
+        ['TT-2026-00079', MP, 'xong', '02/12/2026', 'Vietcombank', 'Trả trước DMH-2026-00031', 50000000],
+        ['TT-2026-00078', TP, 'xong', '30/11/2026', 'Vietcombank', 'Trả trước DMH-2026-00030', 10000000],
+      ];
+      const ST = { nhap: ['draft', 'Nháp'], xong: ['ok', 'Đã trả'] };
+      const list = () =>
+        listHead({ tile: 'g', icon: 'banknote', title: 'Trả tiền', btn: 'Trả tiền' }) +
+        `<nav class="qtabs"><a class="on">Tất cả</a><a>Nháp <b class="b6">4</b></a><a>Trả trước</a><a>Tiền mặt</a><a>Ngân hàng</a></nav>` +
+        tools('Số phiếu, nhà cung cấp, hoá đơn') +
+        `<div class="tw desk-l"><table class="tbl"><thead><tr><th class="sel"><span class="cb"></span></th><th>Số</th><th>Nhà cung cấp</th><th>Trạng thái</th><th>Ngày trả</th><th>Nguồn tiền</th><th>Trả cho</th><th class="r">Số tiền</th></tr></thead><tbody>
+          ${ROWS.map((r) => `<tr><td class="sel"><span class="cb"></span></td><td class="b6 nw">${r[0]}</td><td class="nw">${r[1]}</td><td>${chip(...ST[r[2]])}</td><td class="nw">${r[3]}</td><td class="nw">${r[4]}</td><td class="nw">${r[5]}</td><td class="r nw b6">${money(r[6])}</td></tr>`).join('')}</tbody></table></div>
+        <div class="t12 mut desk-l" style="margin-top:8px">${ROWS.length} trên 91 phiếu, phiếu nháp đứng trước</div>
+        <div class="pcards phone-l">${ROWS.map((r) => `<div class="pcard"><div class="l1"><b>${r[0]}</b>${chip(...ST[r[2]])}</div>
+          <div class="l2"><span>${r[1]}</span><b class="num">${money(r[6])}</b></div>
+          <div class="l2"><span class="mut">${r[5]}</span><span class="mut">${r[4]}, ${r[3].slice(0, 5)}</span></div></div>`).join('')}</div>`;
+
+      const BANK = 'Vietcombank 0071000234518';
+      const head = (code, weak) => ({ tile: 'g', icon: 'banknote', kind: 'Trả tiền nhà cung cấp', code, chips: chip('draft', 'Nháp'), acts: `${more}<button class="btn ${weak ? 'out' : 'pri'}">${I('send', 's14')}${weak ? 'Vẫn trả tiền mặt' : 'Xác nhận'}</button>` });
+      const band = (ncc, src, amt) => `<div class="band b4 pay">${fl('Nhà cung cấp', ncc, { req: 1, sel: 1 })}${fl('Nguồn tiền', src, { req: 1, sel: 1 })}${fl('Số tiền', `<b>${money(amt)}</b>`, { req: 1, r: 1 })}${date('Ngày trả', '16/12/2026', { req: 1 })}</div>`;
+      const bankBox = pg('Giao dịch ngân hàng', `<div class="pr"><span>Số giao dịch</span><span class="dash">Gõ khi đã chuyển</span></div>`, `<div class="pr"><span>Ngày giao dịch</span><span class="dash">Chọn ngày</span></div>`);
+      const han = (r) => `${r[3]}${r[5] ? `<span class="sub ${r[6] === 'qua' ? 'red' : 'amb'}">${r[5]}</span>` : ''}`;
+
+      // rows: [dòng hoá đơn, trả lần này]
+      function table(rows) {
+        return `<div class="tw desk"><table class="tbl"><thead><tr><th class="sel"></th><th>Số hoá đơn</th><th>Chứng từ</th><th>Ngày hoá đơn</th><th>Hạn trả</th><th class="r">Còn nợ</th><th class="r">Trả lần này</th></tr></thead><tbody>
+          ${rows.map(([r, p]) => `<tr class="${p ? 'hl' : ''}"><td class="sel">${tick(p)}</td><td class="b6">${r[1]}</td><td class="nw"><a class="link">${r[0]}</a></td><td class="nw">${r[2]}</td><td class="nw">${han(r)}</td><td class="r nw">${money(r[4])}</td><td style="width:150px"><div class="in r ${p ? '' : 'ph'}" style="width:130px;margin-left:auto">${p ? money(p) : '0'}</div></td></tr>`).join('')}</tbody></table></div>
+          <div class="phone pcards">${rows.map(([r, p]) => `<div class="pcard ${p ? 'sel' : ''}"><div class="l1">${tick(p)}<b style="flex:1">Hoá đơn ${r[1]}</b><b class="num">${money(r[4])}</b></div>
+            <div class="l2"><span class="${r[6] === 'qua' ? 'red b5' : r[6] === 'tuan' ? 'amb b5' : 'mut'}">Hạn ${r[3]}${r[5] ? `, ${r[5]}` : ''}</span></div>${p ? `<div class="l2" style="align-items:center"><span class="mut">Trả lần này</span><div class="in r" style="width:150px">${money(p)}</div></div>` : ''}</div>`).join('')}</div>`;
+      }
+
+      // ---------- máy gợi ý trả các khoản tới hạn trong tuần ----------
+      function nhap(kt) {
+        const rows = NO[MP].map((r) => [r, r[6] === 'sau' ? 0 : r[4]]);
+        const pay = sum(rows, (r) => r[1]), owe = sum(rows, (r) => r[0][4]);
+        return drawer({
+          head: head('TT-2026-00088'), above: band(MP, BANK, pay),
+          sum: pg('Công nợ', pr('Nợ theo hoá đơn', money(owe)), pr('Còn nợ sau khi trả', money(owe - pay) + ' đ', 'big')),
+          tabs: [['l', 'Hoá đơn được trả', 2], ...(kt ? [['bt', 'Bút toán', 2]] : [])],
+          left: `<div style="display:flex;gap:10px 12px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span class="b5">Trả các khoản</span><span class="seg"><button>Quá hạn</button><button class="on">Đến hết tuần này</button><button>Tất cả</button></span></div>` + table(rows),
+          props: bankBox + (kt ? pg('Bút toán khi xác nhận', pr('Nợ 331 Phải trả người bán', money(pay)), pr('Có 1121 Tiền gửi ngân hàng', money(pay))) : '') + pg('Đã trả trước', pr('<a class="link">DMH-2026-00031</a>', '50.000.000'), `<div class="pnote">Trừ vào hoá đơn của đơn này khi lập.</div>`) + people('Nguyễn Bích Ngọc'),
+          bar: draftBar('2 trên 3 hoá đơn'),
+        });
+      }
+
+      // ---------- trả tiền mặt hoá đơn từ 5 triệu ----------
+      function tienMat() {
+        const r = NO[HB][0];
+        return drawer({
+          head: head('TT-2026-00089', true), above: band(HB, 'Tiền mặt', 5400000),
+          sum: pg('Công nợ', pr('Còn nợ sau khi trả', '0 đ', 'big')),
+          tabs: [['l', 'Hoá đơn được trả', 1]],
+          left: `<div class="note warn" style="margin-bottom:12px">${I('triangle-alert')}<div class="nb"><div class="nt">Trả tiền mặt thì mất 400.000 đ thuế được khấu trừ.</div>
+              <div>Hoá đơn từ 5 triệu đồng phải trả qua ngân hàng mới được khấu trừ thuế. Nếu vẫn trả tiền mặt, máy chuyển 400.000 đ này vào giá hàng, và khoản chi 5.400.000 đ không được trừ khi tính thuế thu nhập doanh nghiệp.</div></div><button class="btn pri">${I('landmark', 's14')}Trả qua ngân hàng</button></div>` + table([[r, 5400000]]),
+          props: pg('Phiếu chi tiền mặt', `<div class="pr"><span>Người nhận tiền</span><span class="dash">Gõ tên</span></div>`) + people('Nguyễn Bích Ngọc'),
+          bar: draftBar('1 hoá đơn'),
+        });
+      }
+
+      // ---------- ba hoá đơn cùng ngày, mỗi cái dưới 5 triệu, cộng lại từ 5 triệu ----------
+      // Chi phí tính thuế thu nhập xét "từng lần" mua (NĐ 320), nên ở đây chỉ nói thuế giá trị gia tăng.
+      function tienMatGop() {
+        const rows = NO[TC].map((r) => [r, r[2] === '23/11/2026' ? r[4] : 0]);
+        const pay = sum(rows, (r) => r[1]), owe = sum(rows, (r) => r[0][4]), vat = pay - pay / 1.08;
+        return drawer({
+          head: head('TT-2026-00091', true), above: band(TC, 'Tiền mặt', pay),
+          sum: pg('Công nợ', pr('Nợ theo hoá đơn', money(owe)), pr('Còn nợ sau khi trả', money(owe - pay) + ' đ', 'big')),
+          tabs: [['l', 'Hoá đơn được trả', 3]],
+          left: `<div class="note warn" style="margin-bottom:12px">${I('triangle-alert')}<div class="nb"><div class="nt">Trả tiền mặt thì mất ${money(vat)} đ thuế được khấu trừ.</div>
+              <div>Ba hoá đơn cùng ngày 23/11/2026 của một người bán cộng lại ${money(pay)} đ. Từ 5 triệu đồng thì phải trả qua ngân hàng mới được khấu trừ thuế. Nếu vẫn trả tiền mặt, máy chuyển ${money(vat)} đ này vào giá hàng.</div></div><button class="btn pri">${I('landmark', 's14')}Trả qua ngân hàng</button></div>` + table(rows),
+          props: pg('Phiếu chi tiền mặt', `<div class="pr"><span>Người nhận tiền</span><span class="dash">Gõ tên</span></div>`) + people('Nguyễn Bích Ngọc'),
+          bar: draftBar('3 trên 4 hoá đơn'),
+        });
+      }
+
+      // ---------- trả trước theo đơn mua ----------
+      function traTruoc() {
+        const left = `<div style="display:flex;gap:10px 12px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span class="b5">Trả trước</span><span class="seg"><button class="on">30% theo điều khoản</button><button>Cả đơn</button></span></div>
+          <div class="tw desk"><table class="tbl"><thead><tr><th>Đơn mua</th><th>Ngày đặt</th><th>Ngày cần hàng</th><th class="r">Tổng đơn</th><th class="r">Trả lần này</th><th class="r">Còn lại của đơn</th></tr></thead><tbody><tr><td><a class="link">DMH-2026-00033</a></td><td>15/12/2026</td><td>22/12/2026</td><td class="r">126.500.000</td><td style="width:150px"><div class="in r" style="width:130px;margin-left:auto">37.950.000</div></td><td class="r b6">88.550.000</td></tr></tbody></table></div>
+          <div class="phone pcards"><div class="pcard"><div class="l1"><a class="link" style="flex:1">DMH-2026-00033</a><b class="num">126.500.000</b></div><div class="l2"><span class="mut">Cần hàng 22/12/2026</span></div><div class="l2" style="align-items:center"><span class="mut">Trả lần này</span><div class="in r" style="width:150px">37.950.000</div></div><div class="l2"><span class="mut">Còn lại của đơn</span><b class="num">88.550.000</b></div></div></div>`;
+        return drawer({
+          head: head('TT-2026-00090'), above: band(HG, BANK, 37950000),
+          tabs: [['l', 'Đơn được trả trước', 1]],
+          left,
+          props: bankBox + pg('Nợ theo hoá đơn, chưa trả', pr('Hạn 17/12/2026', '<span class="red">71.500.000</span>'), pr('Hạn 28/12/2026', '33.000.000'), `<a class="lnk" style="align-self:flex-start">Trả luôn khoản hạn ngày mai</a>`) + people('Nguyễn Bích Ngọc'),
+          bar: draftBar('Trả trước cho 1 đơn'),
+        });
+      }
+
+      const S = { list: () => '', nhap: () => nhap(), kt: () => nhap(true), 'tien-mat': tienMat, 'tien-mat-gop': tienMatGop, 'tra-truoc': traTruoc };
+      page({
+        states: [['list', 'Danh sách'], ['nhap', 'Trả theo hạn'], ['tien-mat', 'Tiền mặt từ 5 triệu'], ['tien-mat-gop', 'Tiền mặt, gộp hoá đơn cùng ngày'], ['tra-truoc', 'Trả trước theo đơn'], ['kt', 'Trả theo hạn, bật Kế toán']],
+        render: (s) => M.shell({ active: 'tra-tien', crumb: ['Mua hàng', 'Trả tiền'], body: list(), overlay: S[s](), kt: s === 'kt', who: 'NN' }),
+      });
+    </script>
+  </body>
+</html>

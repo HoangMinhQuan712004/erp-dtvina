@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>So sánh báo giá</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../kho/kho.css" />
+    <link rel="stylesheet" href="mua.css" />
+    <script src="../kho/icons.js"></script>
+    <script src="mua-icons.js"></script>
+    <script src="../kho/kho.js"></script>
+    <script src="mua.js"></script>
+    <style>
+      .cmp th { height: auto; padding: 10px; vertical-align: top; white-space: normal; font-weight: 400; line-height: 18px; }
+      .cmp th b { display: block; font-size: 14px; font-weight: 600; color: var(--fg); }
+      .cmp td.q { padding: 8px 10px; cursor: pointer; }
+      .cmp td.q.on { background: var(--acc); box-shadow: inset 0 0 0 1.5px var(--pri); }
+      .qc { display: flex; gap: 10px; align-items: center; }
+      .qc .o { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--input); flex: none; background: var(--card); }
+      .on > .qc .o, .qc.on .o { border: 5px solid var(--pri); }
+      .qc .p { flex: 1; font-variant-numeric: tabular-nums; }
+      .qc .a { text-align: right; font-variant-numeric: tabular-nums; }
+      .qc.row { min-height: 44px; padding: 4px 0; border-top: 1px solid var(--bl); font-size: 13px; }
+      .dock { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--b); margin: 16px -32px -48px; padding: 12px 32px; display: flex; gap: 8px 32px; align-items: center; flex-wrap: wrap; }
+      .dock .sp { flex: 1; }
+      @media (max-width: 767px) { .dock { margin: 16px -16px -40px; padding: 10px 16px; } .dock .btn { width: 100%; justify-content: center; } .dock .od { display: flex; justify-content: space-between; width: 100%; } }
+    </style>
+  </head>
+  <body>
+    <script>
+      const { I, money, qty, page } = K;
+      const { facts, sum, MP, DT, PT } = M;
+      const NCC = [
+        { n: MP, g: 'Giao trong 3 ngày', t: 'Trả sau 30 ngày', h: 'Giá giữ đến 22/12' },
+        { n: DT, g: 'Giao trong 5 ngày', t: 'Trả sau 15 ngày', h: 'Giá giữ đến 25/12' },
+        { n: PT, g: 'Giao trong 4 ngày', t: 'Trả khi nhận hàng', h: 'Giá giữ đến 20/12' },
+      ];
+      // giá chưa thuế, quy về đơn vị kho
+      const L = [
+        { n: 'Xi măng PCB40, bao 50 kg', sl: 1600, u: 'bao', p: [80000, 79000, 81000] },
+        { n: 'Cát vàng xây tô', sl: 60, u: 'm³', p: [420000, 405000, 410000] },
+        { n: 'Đá 1x2', sl: 60, u: 'm³', p: [380000, 372000, null] },
+        { n: 'Gạch ống 8x8x18', sl: 20000, u: 'viên', p: [1250, 1280, 1220] },
+      ];
+      const best = (r) => r.p.indexOf(Math.min(...r.p.filter((v) => v !== null)));
+      const pick = L.map(best);
+      const all = (k) => sum(L, (r) => (r.p[k] || 0) * r.sl);
+      const part = (k) => L.reduce((a, r, i) => a + (pick[i] === k ? r.p[k] * r.sl : 0), 0);
+      const orders = [0, 1, 2].filter((k) => part(k));
+      const total = sum(orders, part);
+      const cell = (r, i, k) => r.p[k] === null ? `<td class="mut" style="padding:8px 10px 8px 36px">Không báo giá</td>`
+        : `<td class="q ${pick[i] === k ? 'on' : ''}"><div class="qc"><span class="o"></span><span class="p"><b class="b6">${money(r.p[k])}</b>${best(r) === k ? ' <span class="grn b5">thấp nhất</span>' : ''}</span><span class="a mut">${money(r.p[k] * r.sl)}</span></div></td>`;
+
+      function body() {
+        return `<div class="ph"><div class="tile v">${I('git-compare')}</div><h1>So sánh báo giá</h1></div>
+          <div class="facts" style="padding:8px 0 0"><span class="f"><span>Yêu cầu báo giá</span><b><a class="link">YCBG-2026-00008</a></b></span><span class="f"><span>Cần hàng</span><b>26/12/2026</b></span><span class="f"><span>Giao tới</span><b>Kho công trình Nhơn Trạch</b></span></div>
+          <div class="note info" style="margin:14px 0 12px">${I('lightbulb')}<div class="nb"><span class="nt">Mua hết của Đồng Tâm chỉ đắt hơn ${money(all(1) - total)} đ</span> và nhận hàng một chuyến, thay vì chia cho hai nhà.</div><button class="btn out sm">Chọn hết Đồng Tâm</button></div>
+          <div class="tw desk-l"><table class="tbl cmp"><thead><tr><th style="width:230px">Giá chưa thuế, theo đơn vị kho</th>${NCC.map((s) => `<th><b>${s.n}</b>${s.g}<br>${s.t}<br>${s.h}</th>`).join('')}</tr></thead><tbody>
+            ${L.map((r, i) => `<tr><td><span class="b5">${r.n}</span><span class="sub">${qty(r.sl)} ${r.u}</span></td>${[0, 1, 2].map((k) => cell(r, i, k)).join('')}</tr>`).join('')}
+            <tr class="tot"><td>Nếu mua hết của một nhà</td>${[0, 1, 2].map((k) => `<td class="r">${k === 2 ? '<span class="mut" style="font-weight:400">thiếu đá 1x2</span> ' : ''}${money(all(k))}</td>`).join('')}</tr></tbody></table></div>
+          <div class="pcards phone-l">${L.map((r, i) => `<div class="pcard"><div class="l1"><b style="flex:1">${r.n}</b><span class="mut">${qty(r.sl)} ${r.u}</span></div>
+            ${[0, 1, 2].map((k) => r.p[k] === null ? `<div class="qc row mut" style="padding-left:26px">${NCC[k].n}: không báo giá</div>` : `<div class="qc row ${pick[i] === k ? 'on' : ''}"><span class="o"></span><span class="p">${NCC[k].n}${best(r) === k ? ' <span class="grn b5">thấp nhất</span>' : ''}</span><span class="a"><b class="b6">${money(r.p[k])}</b></span></div>`).join('')}</div>`).join('')}</div>
+          <div class="dock">${orders.map((k) => `<span class="od"><span class="mut">${NCC[k].n}</span> <b class="b6 num">${money(part(k))}</b></span>`).join('')}<span class="od"><span class="mut">Tổng chưa thuế</span> <b class="num t16">${money(total)} đ</b></span><span class="sp"></span><button class="btn pri">${I('shopping-basket', 's14')}Lập ${orders.length} đơn mua</button></div>`;
+      }
+      page({ states: [['mac-dinh', 'Ba nhà cung cấp']], render: () => M.shell({ active: 'bao-gia', crumb: ['Mua hàng', 'So sánh báo giá'], body: body() }) });
+    </script>
+  </body>
+</html>

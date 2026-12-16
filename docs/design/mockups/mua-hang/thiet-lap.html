@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Thiết lập mua hàng</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../kho/kho.css" />
+    <link rel="stylesheet" href="mua.css" />
+    <script src="../kho/icons.js"></script>
+    <script src="mua-icons.js"></script>
+    <script src="../kho/kho.js"></script>
+    <script src="mua.js"></script>
+    <style>
+      /* Kit Settings forms (components.md): cột 70rem, nhóm là thẻ, nhãn trái, ô 26rem phải, gợi ý chỉ ở ô dễ hiểu sai. */
+      .sf { max-width: 70rem; margin: 0 auto; container-type: inline-size; }
+      .grp { border: 1px solid var(--b); border-radius: 12px; background: var(--card); margin-top: 16px; }
+      .grp > .gh { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--bl); }
+      .grp > .gh .tile { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex: none; }
+      .grp > .gh .t { font-size: 15px; font-weight: 600; }
+      .row { display: grid; grid-template-columns: minmax(0, 1fr) 26rem; gap: 6px 24px; padding: 10px 16px; align-items: center; }
+      .row + .row { border-top: 1px solid var(--bl); }
+      .row .lb { font-size: 14px; font-weight: 500; }
+      .row .hn { font-size: 13px; color: var(--mut); margin-top: 2px; }
+      .swr { display: flex; justify-content: flex-end; align-items: center; gap: 8px; font-size: 13px; }
+      @container (max-width: 640px) { .row { grid-template-columns: minmax(0, 1fr); } .row.s { grid-template-columns: minmax(0, 1fr) auto; } }
+    </style>
+  </head>
+  <body>
+    <script>
+      const { I, page } = K;
+      const row = (l, ctl, h, s) => `<div class="row ${s ? 's' : ''}"><div><div class="lb">${l}</div>${h ? `<div class="hn">${h}</div>` : ''}</div><div>${ctl}</div></div>`;
+      const sw = (l, on, h) => row(l, `<div class="swr"><span class="sw ${on ? 'on' : ''}"></span><span style="width:40px">${on ? 'Có' : 'Không'}</span></div>`, h, 1);
+      const sel = (v, ph) => `<div class="in sel ${ph ? 'ph' : ''}"><span class="v">${v}</span></div>`;
+      const num = (v) => `<div class="in r" style="width:7rem">${v}<span class="u">%</span></div>`;
+      const seg = (list, on) => `<span class="seg">${list.map((t, i) => `<button class="${i === on ? 'on' : ''}">${t}</button>`).join('')}</span>`;
+      const grp = (tile, icon, t, rows) => `<section class="grp"><div class="gh"><div class="tile ${tile}">${I(icon)}</div><div class="t">${t}</div></div>${rows.join('')}</section>`;
+      const body = () => `<div class="sf"><div class="ph"><div class="tile b">${I('settings-2')}</div><h1>Thiết lập mua hàng</h1></div>
+        ${grp('b', 'shopping-basket', 'Chứng từ phải có trước', [
+          sw('Bắt buộc có đơn mua hàng', false, 'Chặn phiếu nhận và hoá đơn không lập từ đơn mua, kể cả hoá đơn dịch vụ.'),
+          sw('Bắt buộc có phiếu nhận hàng', false, 'Chặn hoá đơn không lập từ phiếu nhận. Hoá đơn nhập kho luôn thì không bị chặn.'),
+          sw('Kiểm trùng số hoá đơn của cùng nhà cung cấp', true),
+        ])}
+        ${grp('a', 'tags', 'Giá mua', [
+          row('Giá trên hoá đơn khác giá trên đơn', seg(['Không kiểm', 'Cảnh báo', 'Chặn'], 1)),
+          row('Vai trò được xác nhận khi bị chặn', sel('Chọn vai trò', 1)),
+          sw('Điền sẵn giá mua gần nhất', true),
+          row('Bảng giá mua mặc định', sel('Giá mua chuẩn')),
+        ])}
+        ${grp('g', 'package-check', 'Nhận và lập hoá đơn vượt số đặt', [
+          row('Cho nhận vượt', num('0'), 'So với số lượng của từng dòng đơn mua. 0 là không cho vượt.'),
+          row('Vai trò được nhận quá số', sel('Quản lý kho')),
+          row('Cho lập hoá đơn vượt', num('0')),
+          sw('Cho một mặt hàng nằm ở nhiều dòng', true),
+        ])}
+        ${grp('v', 'store', 'Nhà cung cấp mới', [
+          row('Đặt tên nhà cung cấp theo', seg(['Tên nhà cung cấp', 'Mẫu số'], 0)),
+          row('Nhóm mặc định', sel('Vật liệu xây dựng')),
+        ])}</div>`;
+      page({ states: [['form', 'Thiết lập']], render: () => M.shell({ active: 'thiet-lap', crumb: ['Mua hàng', 'Thiết lập mua hàng'], body: body() }) });
+    </script>
+  </body>
+</html>

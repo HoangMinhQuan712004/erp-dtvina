@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Công nợ phải trả</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../kho/kho.css" />
+    <link rel="stylesheet" href="mua.css" />
+    <script src="../kho/icons.js"></script>
+    <script src="mua-icons.js"></script>
+    <script src="../kho/kho.js"></script>
+    <script src="mua.js"></script>
+  </head>
+  <body>
+    <script>
+      const { I, money, page } = K;
+      const { tools, sum, MP, HG, DT, TC, TP, HB, NO } = M;
+      // nhà cung cấp, quá hạn, tới hạn trong tuần (đến 20/12), tuần sau (đến 27/12), sau đó, chưa có hoá đơn, đã trả trước, câu về hạn
+      const R = [
+        { n: MP, qua: 46400000, tuan: 64800000, toi: 0, sau: 37800000, chua: 129500000, truoc: 50000000, c: 'quá hạn 46.400.000, lâu nhất 6 ngày', red: 1 },
+        { n: HG, qua: 0, tuan: 71500000, toi: 0, sau: 33000000, chua: 50425000, truoc: 0, c: 'hạn ngày mai' },
+        { n: TC, qua: 8640000, tuan: 0, toi: 12960000, sau: 0, chua: 0, truoc: 0, c: 'quá hạn 2 ngày', red: 1 },
+        { n: HB, qua: 0, tuan: 5400000, toi: 0, sau: 0, chua: 0, truoc: 0, c: 'hạn thứ Sáu 18/12' },
+        { n: DT, qua: 0, tuan: 0, toi: 22680000, sau: 0, chua: 31500000, truoc: 0 },
+        { n: TP, qua: 0, tuan: 0, toi: 0, sau: 16200000, chua: 0, truoc: 10000000 },
+      ];
+      const now = (r) => r.qua + r.tuan, tong = (r) => now(r) + r.toi + r.sau;
+      const z = (v) => (v ? money(v) : '');
+      const due = R.filter((r) => now(r));
+
+      function body() {
+        const head = `<div class="ph"><div class="tile g">${I('hand-coins')}</div><h1>Công nợ phải trả</h1><div class="sp"></div><button class="btn sec desk-l">${I('file-spreadsheet', 's14')}Xuất Excel</button></div>
+          <div class="lead"><div><div class="mut">Phải trả đến hết tuần này, Chủ nhật 20/12</div><div class="t28 num">${money(sum(R, now))} đ</div></div><span class="sp"></span>
+          <span class="seg"><button class="on">Theo nhà cung cấp</button><button>Theo từng hoá đơn</button></span></div>`;
+        const row = (r, i) => `<tr class="${i ? '' : 'hl'}"><td class="nm" style="min-width:190px"><span class="op">${I(i ? 'chevron-right' : 'chevron-down', 's14')}</span><b class="b6">${r.n}</b></td>
+          <td class="r nw">${now(r) ? `<b class="b6 t14">${money(now(r))}</b><span class="sub ${r.red ? 'red' : 'amb'}">${r.c}</span>` : ''}</td><td class="r">${z(r.toi)}</td><td class="r">${z(r.sau)}</td><td class="r b5">${money(tong(r))}</td><td class="r">${z(r.chua)}</td><td class="r">${z(r.truoc)}</td>
+          <td style="width:96px">${now(r) ? `<a class="lnk">${I('banknote', 's14')}Trả tiền</a>` : ''}</td></tr>
+          ${i ? '' : NO[MP].map((h) => `<tr class="kid"><td style="padding-left:34px" class="nw"><a class="link">${h[1]}</a> <span class="mut">hạn ${h[3]}</span></td><td class="r ${h[6] === 'qua' ? 'red' : ''}">${h[6] === 'sau' ? '' : money(h[4])}</td><td></td><td class="r">${h[6] === 'sau' ? money(h[4]) : ''}</td><td></td><td></td><td></td><td></td></tr>`).join('')}`;
+        const rest = R.filter((r) => !now(r));
+        const t = (f) => money(sum(R, f));
+        return head + `<div class="tw desk-l"><table class="tbl"><thead><tr><th>Nhà cung cấp</th><th class="r">Đến hết tuần này</th><th class="r">Tuần sau</th><th class="r">Sau 27/12</th><th class="r">Tổng nợ theo hoá đơn</th><th class="r">Chưa có hoá đơn</th><th class="r">Đã trả trước</th><th></th></tr></thead><tbody>
+            ${due.map(row).join('')}<tr class="sep"><td colspan="8">Chưa có khoản nào tới hạn</td></tr>${rest.map((r) => row(r, 1)).join('')}
+            <tr class="tot"><td>Cộng</td><td class="r">${t(now)}</td><td class="r">${t((r) => r.toi)}</td><td class="r">${t((r) => r.sau)}</td><td class="r">${t(tong)}</td><td class="r">${t((r) => r.chua)}</td><td class="r">${t((r) => r.truoc)}</td><td></td></tr></tbody></table></div>
+          <div class="pcards phone-l">${due.map((r) => `<div class="pcard"><div class="l1"><b style="flex:1;font-size:14px">${r.n}</b><b class="num t16">${money(now(r))}</b></div><div class="l2" style="align-items:center"><span class="${r.red ? 'red' : 'amb'} b5">${r.c}</span><button class="btn out">${I('banknote', 's14')}Trả tiền</button></div><div class="mut">Tổng nợ theo hoá đơn ${money(tong(r))}</div></div>`).join('')}
+            <div class="shead" style="margin:8px 0 0">Chưa có khoản nào tới hạn</div>${rest.map((r) => `<div class="pcard"><div class="l1"><b style="flex:1">${r.n}</b><span class="num">${money(tong(r))}</span></div></div>`).join('')}</div>`;
+      }
+      page({ states: [['list', 'Cả công ty']], render: () => M.shell({ active: 'cong-no', crumb: ['Mua hàng', 'Công nợ phải trả'], body: body(), who: 'NN' }) });
+    </script>
+  </body>
+</html>

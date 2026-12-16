@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nhà cung cấp</title>
+    <link rel="stylesheet" href="../../../../node_modules/@fontsource-variable/inter/index.css" />
+    <link rel="stylesheet" href="../kho/kho.css" />
+    <link rel="stylesheet" href="mua.css" />
+    <script src="../kho/icons.js"></script>
+    <script src="mua-icons.js"></script>
+    <script src="../kho/kho.js"></script>
+    <script src="mua.js"></script>
+  </head>
+  <body>
+    <script>
+      const { I, chip, money, page } = K;
+      const { facts, pr, pg, nav, more, drawer, listHead, tools, sum, MP, HG, DT, TC, TP, HB, PT, NO } = M;
+
+      const list = () =>
+        listHead({ tile: 'b', icon: 'store', title: 'Nhà cung cấp', btn: 'Thêm nhà cung cấp' }) + tools('Tên, mã số thuế, điện thoại') +
+        `<div class="tw desk-l"><table class="tbl"><thead><tr><th>Nhà cung cấp</th><th>Nhóm</th></tr></thead><tbody>${[MP, HG, DT, TC, TP, HB, PT].map((n) => `<tr><td class="b6">${n}</td><td>Vật liệu xây dựng</td></tr>`).join('')}</tbody></table></div>`;
+
+      const RECV = [
+        ['PNH-2026-00057', '09/12/2026', 'Xi măng, cát vàng, gạch ống', 81500000],
+        ['PNH-2026-00060', '12/12/2026', 'Xi măng', 48000000],
+      ];
+      const owe = sum(NO[MP], (r) => r[4]), recv = sum(RECV, (r) => r[3]), adv = 50000000;
+
+      function congNo() {
+        const han = (r) => `${r[3]}${r[5] ? `<span class="sub ${r[6] === 'qua' ? 'red' : 'amb'}">${r[5]}</span>` : ''}`;
+        return `<div class="shead" style="margin-top:0">Hoá đơn còn nợ</div>
+          <div class="tw desk"><table class="tbl"><thead><tr><th>Số hoá đơn</th><th>Chứng từ</th><th>Ngày hoá đơn</th><th>Hạn trả</th><th class="r">Còn nợ</th></tr></thead><tbody>${NO[MP].map((r) => `<tr><td class="b6">${r[1]}</td><td><a class="link">${r[0]}</a></td><td>${r[2]}</td><td>${han(r)}</td><td class="r b6">${money(r[4])}</td></tr>`).join('')}</tbody></table></div>
+          <div class="phone pcards">${NO[MP].map((r) => `<div class="pcard"><div class="l1"><b style="flex:1">Hoá đơn ${r[1]}</b><b class="num">${money(r[4])}</b></div><div class="${r[6] === 'qua' ? 'red b5' : r[6] === 'tuan' ? 'amb b5' : 'mut'}">Hạn ${r[3]}${r[5] ? `, ${r[5]}` : ''}</div></div>`).join('')}</div>
+          <div class="shead">Hàng nhận chưa có hoá đơn<span class="sp"></span><a class="lnk t13">${I('receipt-text', 's14')}Lập hoá đơn</a></div>
+          <div class="tw desk"><table class="tbl"><thead><tr><th>Phiếu nhận</th><th>Ngày nhận</th><th>Hàng</th><th class="r">Tạm tính, chưa thuế</th></tr></thead><tbody>${RECV.map((r) => `<tr><td><a class="link">${r[0]}</a></td><td>${r[1]}</td><td>${r[2]}</td><td class="r b6">${money(r[3])}</td></tr>`).join('')}</tbody></table></div>
+          <div class="phone pcards">${RECV.map((r) => `<div class="pcard"><div class="l1"><a class="link" style="flex:1">${r[0]}</a><b class="num">${money(r[3])}</b></div><div class="l2"><span>${r[2]}</span><span class="mut">${r[1]}</span></div></div>`).join('')}</div>
+          <div class="shead">Đã trả trước, chưa trừ vào hoá đơn</div>
+          <div class="tw desk"><table class="tbl"><thead><tr><th>Phiếu trả tiền</th><th>Ngày trả</th><th>Cho đơn mua</th><th class="r">Số tiền</th></tr></thead><tbody><tr><td><a class="link">TT-2026-00079</a></td><td>02/12/2026</td><td><a class="link">DMH-2026-00031</a></td><td class="r b6">${money(adv)}</td></tr></tbody></table></div>
+          <div class="phone pcards"><div class="pcard"><div class="l1"><a class="link" style="flex:1">TT-2026-00079</a><b class="num">${money(adv)}</b></div><div class="l2"><span class="mut">Cho đơn DMH-2026-00031</span><span class="mut">02/12/2026</span></div></div></div>`;
+      }
+
+      // giá các lần mua, cũ trước mới sau
+      const ITEMS = [
+        { n: 'Xi măng PCB40, bao 50 kg', u: 'tấn', lan: '12/12/2026', p: [1550000, 1550000, 1580000, 1600000, 1600000], khac: [DT, 1580000] },
+        { n: 'Cát vàng xây tô', u: 'm³', lan: '09/12/2026', p: [430000, 425000, 420000, 420000, 420000], khac: [DT, 405000] },
+        { n: 'Đá 1x2', u: 'm³', lan: '20/11/2026', p: [370000, 380000, 380000, 380000], khac: [DT, 372000] },
+        { n: 'Gạch ống 8x8x18', u: 'viên', lan: '09/12/2026', p: [1200, 1200, 1250, 1250, 1250], khac: [PT, 1220] },
+        { n: 'Dây thép buộc 1 ly', u: 'kg', lan: '04/12/2026', p: [23500, 23000, 22500] },
+      ];
+      const HIST = [
+        ['12/12/2026', 'PNH-2026-00060', '30 tấn', 1600000],
+        ['09/12/2026', 'PNH-2026-00057', '30 tấn', 1600000],
+        ['20/10/2026', 'PNH-2026-00041', '40 tấn', 1580000],
+        ['14/08/2026', 'PNH-2026-00029', '25 tấn', 1550000],
+      ];
+      const spark = (p) => {
+        const lo = Math.min(...p), hi = Math.max(...p), y = (v) => (hi === lo ? 11 : 19 - ((v - lo) / (hi - lo)) * 16), x = (i) => 4 + (i * 64) / (p.length - 1);
+        return `<svg width="72" height="22" viewBox="0 0 72 22" aria-hidden="true" style="display:block"><polyline fill="none" stroke="var(--mut)" stroke-width="1.5" points="${p.map((v, i) => `${x(i)},${y(v)}`).join(' ')}"/><circle cx="${x(p.length - 1)}" cy="${y(p.at(-1))}" r="3" fill="var(--pri)"/></svg>`;
+      };
+      const doi = (p) => {
+        const d = ((p.at(-1) - p[0]) / p[0]) * 100;
+        return d === 0 ? '<span class="mut">Không đổi</span>' : `<span class="${d > 0 ? 'red' : 'grn'} b5">${d > 0 ? 'tăng' : 'giảm'} ${Math.abs(d).toFixed(1).replace('.', ',')}%</span>`;
+      };
+      function hangMua() {
+        return `<div class="tw desk"><table class="tbl"><thead><tr><th>Mặt hàng</th><th>Mua lần cuối</th><th class="r">Giá lần cuối</th><th>Sáu tháng qua</th><th>Thay đổi</th><th>Nơi khác rẻ hơn</th></tr></thead><tbody>
+          ${ITEMS.map((r, i) => `<tr class="${i ? '' : 'hl'}"><td class="nm" style="min-width:190px"><span class="op">${I(i ? 'chevron-right' : 'chevron-down', 's14')}</span>${r.n}</td><td class="nw">${r.lan}</td><td class="r nw"><b class="b6">${money(r.p.at(-1))}</b> <span class="mut">một ${r.u}</span></td><td>${spark(r.p)}</td><td class="nw">${doi(r.p)}</td><td class="nw">${r.khac ? `${r.khac[0]}<span class="sub">${money(r.khac[1])}</span>` : '<span class="mut">Không có</span>'}</td></tr>${i ? '' : HIST.map((h) => `<tr class="kid"><td style="padding-left:34px"><a class="link">${h[1]}</a> <span class="mut">${h[2]}</span></td><td class="nw">${h[0]}</td><td class="r">${money(h[3])}</td><td></td><td></td><td></td></tr>`).join('')}`).join('')}</tbody></table></div>
+          <div class="phone pcards">${ITEMS.map((r) => `<div class="pcard"><div class="l1"><b style="flex:1">${r.n}</b>${I('chevron-right', 's14')}</div><div class="l2"><span><b class="b6 num">${money(r.p.at(-1))}</b> <span class="mut">một ${r.u}</span></span>${doi(r.p)}</div><div class="l2" style="align-items:center"><span class="mut">${r.lan}</span>${spark(r.p)}</div>${r.khac ? `<div class="grn b5">${r.khac[0]} bán ${money(r.khac[1])}</div>` : ''}</div>`).join('')}</div>`;
+      }
+
+      page({
+        states: [['cong-no', 'Công nợ'], ['hang-mua', 'Hàng mua']],
+        render: (s) => {
+          const sumBox = pg('Công nợ', pr('Nợ theo hoá đơn', money(owe)), pr('Chưa có hoá đơn', money(recv)), pr('Trừ đã trả trước', '−' + money(adv)), pr('Còn phải trả', money(owe + recv - adv) + ' đ', 'big'));
+          return M.shell({
+            active: 'nha-cung-cap', crumb: ['Mua hàng', 'Nhà cung cấp'], body: list(),
+            overlay: drawer({
+              head: { tile: 'b', icon: 'store', kind: 'Nhà cung cấp', code: MP, logs: 12, files: 2, acts: `${nav()}${more}<button class="btn out">${I('shopping-basket', 's14')}Lập đơn mua</button><button class="btn pri">${I('banknote', 's14')}Trả tiền</button>` },
+              above: facts([['Mã số thuế', '0312555018'], ['Nhóm', 'Vật liệu xây dựng'], ['Trả trong', '30 ngày từ ngày hoá đơn']]),
+              sum: s === 'cong-no' ? sumBox : '',
+              tabs: [['i', 'Thông tin'], ['cong-no', 'Công nợ', 3], ['hang-mua', 'Hàng mua', 5], ['lk', 'Chứng từ', 27]], on: s,
+              left: s === 'cong-no' ? congNo() : hangMua(),
+              props: (s === 'cong-no' ? '' : sumBox) + pg('Liên hệ', pr('Nguyễn Văn Phát', `<a class="lnk">${I('phone', 's14')}0903 555 018</a>`), pr('Kế toán Lý Thu', `<a class="lnk">${I('phone', 's14')}0903 555 027</a>`)) + pg('Nhận tiền qua', `<div class="pr stack"><span>Techcombank</span><span class="num">19035550180018</span></div>`) + pg('Người', pr('Được giao', 'Trần Thu Hà')),
+            }),
+          });
+        },
+      });
+    </script>
+  </body>
+</html>
