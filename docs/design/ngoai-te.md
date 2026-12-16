@@ -41,3 +41,24 @@ Kết quả phải đạt, dù chọn cách nào:
 
 Hai hướng phải so bằng mã thật: (a) máy dùng tài khoản công nợ chi tiết theo loại tiền, như ERPNext khuyên; (b) sổ cái và sổ công nợ giữ nguyên tệ của từng khoản nợ trên tài khoản VND. Điều
 phối chốt sau khi có đặc tả `docs/design/ngoai-te-dac-ta.md`.
+
+## Quyết định của điều phối (16/12/2026)
+
+Căn cứ [ngoai-te-dac-ta.md](ngoai-te-dac-ta.md). Mục này thắng khi hai tài liệu khác nhau.
+
+1. **Hướng b2**: dòng công nợ trên 131, 331 (và tài khoản loại Phải thu, Phải trả khác) mang loại tiền của khoản nợ; tài khoản không đổi, không thêm tài khoản con. Bỏ cài đặt
+   `allowMultiCurrencyInvoicesAgainstSinglePartyAccount` khỏi màn. Mọi chỗ chọn, ghép, cấn chứng từ phải lọc theo loại tiền; ghép khác loại tiền thì máy chủ từ chối bằng mã lỗi riêng, không cộng lẫn.
+   Bắt buộc có test một nhà cung cấp vừa nợ VND vừa nợ USD đi qua mọi màn chọn chứng từ.
+2. **Trả nợ sau khi đánh giá lại: không đảo bút toán.** Chênh lệch tính từ tỷ giá ghi sổ đã đánh giá lại, vì TT99 1.2.2.a (dòng 2746) định nghĩa tỷ giá ghi sổ là "tỷ giá đã được đánh giá lại cuối
+   kỳ trước", TT133 1.3 tính theo giá trị ghi sổ chia số nguyên tệ. Tỷ giá ghi sổ của một khoản nợ = số VND còn lại của khoản đó, gồm phần đánh giá lại của nó, chia số nguyên tệ còn lại. Phần đánh
+   giá lại của một đối tượng được chia xuống từng chứng từ còn nợ theo số nguyên tệ và lưu lại. Ví dụ trên: cuối kỳ lỗ 400.000, lúc trả lỗ 600.000, 331 về 0 ngay ở cả USD và VND. Nút "Đảo" giữ cho
+   trường hợp lập nhầm; phiếu đã đảo coi như chưa có.
+3. **TT99 ghi đánh giá lại thẳng vào 515, 635** (1.5.2, dòng 2864), thay quyết định cũ của B17. TK 413 theo TT99 chỉ dành cho doanh nghiệp nhà nước giai đoạn trước hoạt động. **TT133 qua 413 rồi kết
+   chuyển ngay** số thuần vào 515 hoặc 635 trong cùng lần lập, vì "Tài khoản 413 không có số dư" (dòng 3802).
+4. **Loại khỏi đánh giá lại**: tiền trả trước cho người bán và người mua trả trước (người dùng thêm lại được khi chắc chắn phải hoàn), nợ phải thu đã lập dự phòng (phần đã lập).
+5. **Tài khoản ngân hàng ngoại tệ theo cùng cách với mục 1**: loại tiền là của **tài khoản ngân hàng** công ty khai, dòng sổ 112 mang loại tiền đó cùng `bankAccount`. TT99 ghi 112, TT133 ghi 1122. Không tạo tài khoản con. Nhờ vậy trả bằng USD được cả khi tắt Kế toán: người dùng chọn tài khoản ngân hàng, không chọn số hiệu. Làm ngay trong đợt này, vì hàng nhập khẩu thường trả bằng
+   USD. Mua USD bằng VND là phiếu chuyển tiền giữa hai tài khoản ngân hàng, dùng tỷ giá ngân hàng bán.
+6. **Vietcombank**: hôm nay đọc tệp XML ngân hàng công bố; đường JSON chỉ dùng bù ngày bị lỡ. Giữ số lấy đầu tiên trong ngày từ 08:30, không ghi đè số người dùng nhập.
+7. **Phiếu chênh lệch tỷ giá do máy ghi** không phụ thuộc quyền lập phiếu kế toán của người duyệt và chạy khi tắt Kế toán. Viết test tái hiện lỗi trước rồi mới sửa.
+
+Chia việc: lõi (1, 2, 3, 4, 5, 7) làm trước phần hoá đơn và trả tiền của đợt 2 Mua hàng vì cùng sửa các tệp đó; công tắc và tỷ giá ngân hàng làm song song với đợt 1; sổ S32, S33 sau đợt 2.
