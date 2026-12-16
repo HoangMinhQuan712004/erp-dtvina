@@ -9,13 +9,6 @@ import applicationRoutes, {
   createApplicationRoutes,
 } from '../../client/routes.ts';
 
-// A catalog page opens for whoever may view its records (owner decision 2026-11-25), not through a page grant.
-const catalogPages = (name: string, key: string) =>
-  [name, `${name}New`, `${name}Record`].map((route) => ({
-    name: route,
-    authorizedAs: `composite:doc.${key}`,
-  }));
-
 const byName = (a: { name: string }, b: { name: string }): number =>
   a.name.localeCompare(b.name);
 
@@ -91,7 +84,10 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   { name: 'stockComparison', authorizedAs: 'settings:stock.comparison' },
   { name: 'stockCounts', authorizedAs: 'composite:doc.stockReconciliation' },
   { name: 'stockCountsNew', authorizedAs: 'composite:doc.stockReconciliation' },
-  { name: 'stockCountsRecord', authorizedAs: 'composite:doc.stockReconciliation' },
+  {
+    name: 'stockCountsRecord',
+    authorizedAs: 'composite:doc.stockReconciliation',
+  },
   { name: 'stockEntries', authorizedAs: 'composite:doc.stockEntry' },
   { name: 'stockEntriesNew', authorizedAs: 'composite:doc.stockEntry' },
   { name: 'stockEntriesRecord', authorizedAs: 'composite:doc.stockEntry' },
@@ -1117,7 +1113,7 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   },
   {
     name: 'generalSystemSettings',
-    authorizedAs: 'settings:accounting.settings',
+    authorizedAs: 'settings:erp.systemSettings',
   },
   {
     name: 'generalSellingSettings',
@@ -1131,7 +1127,7 @@ const PAGE_AUTHORIZATIONS: { name: string; authorizedAs: string | null }[] = [
   },
   {
     name: 'generalStockSettings',
-    authorizedAs: 'settings:accounting.settings',
+    authorizedAs: 'settings:stock.settings',
   },
   { name: 'auditEvents', authorizedAs: 'settings:audit.events' },
   { name: 'auditEvent', authorizedAs: 'settings:audit.events' },
@@ -1372,29 +1368,6 @@ describe('app client routes', () => {
     ).not.toHaveProperty('navigation');
   });
 });
-
-/** Users and Permission management, registered by this application (client/routes.ts). */
-const USERS_AND_ROLES = [
-  { name: 'settingsUsers', authorizedAs: 'user:*' },
-  { name: 'settingsUserCreate', authorizedAs: 'user:*' },
-  { name: 'settingsUserInvitations', authorizedAs: 'user:*' },
-  { name: 'settingsUser', authorizedAs: 'user:*' },
-  { name: 'settingsUserEdit', authorizedAs: 'user:*' },
-  {
-    name: 'settingsPermissions',
-    authorizedAs: 'settings:authorization.permission-sets',
-  },
-  {
-    name: 'settingsRoleNew',
-    authorizedAs: 'settings:authorization.permission-sets',
-  },
-  { name: 'settingsPermissionUser', authorizedAs: 'user:*' },
-  // A Nhật ký line's "Chi tiết thao tác" over Vai trò needs the audit's grant.
-  {
-    name: 'settingsPermissionAuditEvent',
-    authorizedAs: 'settings:audit.events',
-  },
-];
 
 /** This application's own contribution, registered the way the client runtime registers it. */
 function resolveRoutes() {

@@ -73,26 +73,19 @@ export const stockUi = {
     },
     valuationMethod: {
       label: 'Default valuation method',
-      hint: 'Items without their own choice use this one.',
       locked: 'The ledger has rows already.',
     },
     defaultMethod: { none: 'Not chosen' },
-    averagePeriod: {
-      label: 'Averaging period',
-      hint: 'Weighted average is per month, one price for all warehouses.',
-      month: 'Month',
-    },
     allowNegativeStock: {
       label: 'Allow negative stock',
       hint: 'Issue even when stock is short; the last known price is used.',
     },
     enableItemWiseInventoryAccount: {
       label: 'Stock account per item group',
-      hint: 'Each item group may post to a different stock account.',
     },
     defaultInventoryAccount: {
       label: 'Default stock account',
-      hint: 'Used when the warehouse, item group and item name no account.',
+      hint: 'Used when the warehouse and the item have no account of their own.',
     },
     stockCountShortageAccount: {
       label: 'Count shortage account',
@@ -113,15 +106,14 @@ export const stockUi = {
     },
     stockAuthRole: {
       label: 'Role allowed to post in a frozen period',
-      hint: 'People with this role can still post into a frozen period.',
     },
     roleAllowedToCreateEditBackDatedTransactions: {
       label: 'Role allowed to back-date',
-      hint: 'Only this role can create or edit back-dated stock vouchers.',
+      hint: 'Empty: anyone who can post stock vouchers may back-date.',
     },
     validateMaterialTransferWarehouses: {
       label: 'Check warehouses on material transfers',
-      hint: 'Source and target must be in the same company and differ.',
+      hint: 'Source and target must differ.',
     },
     defaultInTransitWarehouse: {
       label: 'Default in-transit warehouse',
@@ -129,7 +121,6 @@ export const stockUi = {
     },
     defaultWarehouse: {
       label: 'Default warehouse for items',
-      hint: 'New items take this warehouse when none is chosen.',
     },
     warehouseNoun: 'warehouse',
   },
@@ -315,13 +306,13 @@ export const stockUi = {
   },
   margins: {
     title: 'Retail margin rates',
-    description:
-      'For items issued at the retail price. Shown because the company has {{count}} items using this method.',
+    description: 'For the {{count}} items issued at the retail price.',
     formula: 'Issue price = price without tax × (1 − rate).',
-    lawLead:
-      'The law does not say how to find the rate; the software does this:',
-    rule: 'it takes the row for the warehouse and item group of the issue; else the "All item groups" row of that warehouse; else it goes up to the parent warehouse. Among the matching rows it takes the one with the latest effective day not after the posting day. The selling price comes from the price list of the row; empty means the standard selling price of the item; with neither, the voucher cannot be posted.',
+    rule: 'The law sets no way to find the rate. The row for the warehouse and item group is taken, else the one of the parent warehouse.',
     search: 'Search warehouse, item group',
+    rulePlain:
+      'The law sets no way to find the rate. The row for the warehouse is taken, else the one of the parent warehouse.',
+    searchPlain: 'Search warehouse',
     groupWarehouse: 'group warehouse',
     allGroups: 'All item groups',
     standardPrice: 'Standard price of the item',

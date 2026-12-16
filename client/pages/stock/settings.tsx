@@ -6,12 +6,11 @@ import {
   Lock,
   Package,
   Warehouse,
-  type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useState, type ReactElement } from 'react';
-import { cn } from 'cn';
 
 import { CatalogPicker } from '#components/catalog-picker';
+import { PickedValue } from '#components/picked-value';
 import {
   ReadOnlyValue,
   SettingRow,
@@ -38,6 +37,7 @@ import {
   DateField,
   RoleField,
 } from '../settings/accounting/form.js';
+import { RoleText } from '../catalogs/maintenance-role.js';
 import { useAccountingForm, asText } from '../settings/accounting/use-form.js';
 import { useGeneralRows } from '../settings/general/rows.js';
 import { SETTING_GROUPS } from '../settings/general/groups.js';
@@ -117,7 +117,6 @@ function LockNote({
       data-slot='lock-note'
       className='flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground'
     >
-      <Lock aria-hidden className='size-3' />
       <span>{children}</span>
       {action && onAction ? (
         <button
@@ -130,51 +129,6 @@ function LockNote({
         </button>
       ) : null}
     </span>
-  );
-}
-
-/** The two inventory accounting methods as round choices that cannot be picked here: the change is a command from the first day of a year. */
-function InventoryChoices({ value }: { readonly value: string }): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <div
-      role='radiogroup'
-      aria-label={t('stockUi.settings.inventoryMethod.label')}
-      className='flex flex-col gap-2'
-    >
-      {(['perpetual', 'periodic'] as const).map((method) => {
-        const on = method === value;
-        return (
-          <div
-            key={method}
-            role='radio'
-            aria-checked={on}
-            aria-disabled
-            data-state={on ? 'checked' : 'unchecked'}
-            className={cn(
-              'flex items-start gap-2.5 rounded-lg border p-2.5',
-              on ? 'border-primary bg-accent' : 'opacity-60',
-            )}
-          >
-            <span
-              aria-hidden
-              className={cn(
-                'mt-0.5 size-4 shrink-0 rounded-full border',
-                on ? 'border-[5px] border-primary' : 'border-input',
-              )}
-            />
-            <span className='flex min-w-0 flex-col'>
-              <span className='text-sm font-medium'>
-                {t(`stockUi.inventoryMethods.${method}.label`)}
-              </span>
-              <span className='text-xs text-muted-foreground'>
-                {t(`stockUi.inventoryMethods.${method}.description`)}
-              </span>
-            </span>
-          </div>
-        );
-      })}
-    </div>
   );
 }
 
@@ -205,6 +159,7 @@ export function StockSettingsPage(): ReactElement {
   // Kế toán off: the books keep the perpetual method and pick their accounts themselves (tat-phan-he-kiem-ke 2.9, 2.10).
   const noAccounting = useFeatureOff('accounting');
   const noSales = useFeatureOff('sales');
+  const noItemGroups = useFeatureOff('itemGroup');
   const hiddenSettings = useHiddenSettings('stock');
   const generalRow = useGeneralRows(form, 'stock');
   const changes = useListData<{ data: MethodDates & { hasLedger: boolean } }>(
@@ -270,6 +225,7 @@ export function StockSettingsPage(): ReactElement {
       readonly accountType?: readonly string[];
       readonly rootType?: readonly string[];
     },
+    extra?: { readonly hint: false },
   ): ReactElement =>
     fieldRow(
       name,
@@ -284,16 +240,21 @@ export function StockSettingsPage(): ReactElement {
           onChange={(next) => set(name, next)}
         />
       ) : (
-        <ReadOnlyValue empty={t('stockUi.unset')} />
+        <PickedValue
+          source='accounting/options/account'
+          value={asText(value(name))}
+          empty={t('stockUi.unset')}
+        />
       ),
+      extra,
     );
-  const switchRow = (name: string): ReactElement => (
+  const switchRow = (name: string, hint = true): ReactElement => (
     <SwitchSettingRow
       key={name}
       id={name}
       controlId={`stock-${name}`}
       label={t(`stockUi.settings.${name}.label`)}
-      hint={t(`stockUi.settings.${name}.hint`)}
+      {...(hint ? { hint: t(`stockUi.settings.${name}.hint`) } : {})}
       checked={value(name) === true}
       readOnly={!canUpdate}
       changed={form.changed(name)}
@@ -304,22 +265,55 @@ export function StockSettingsPage(): ReactElement {
       onChange={(next) => set(name, next)}
     />
   );
-  const warehouseRow = (name: string, icon: LucideIcon): ReactElement =>
+  const warehouseRow = (
+    name: string,
+    extra?: { readonly hint: false },
+  ): ReactElement =>
     fieldRow(
       name,
-      <CatalogPicker
-        id={`stock-${name}`}
-        label={t(`stockUi.settings.${name}.label`)}
-        noun={t('stockUi.settings.warehouseNoun')}
-        source='documents/item/options/defaultWarehouse'
-        invalid={error(name) !== undefined}
-        value={(value(name) as string | null) || null}
-        icon={icon}
-        tone='teal'
-        clearable
-        disabled={!canUpdate}
-        onChange={(next) => set(name, next)}
-      />,
+      canUpdate ? (
+        <CatalogPicker
+          id={`stock-${name}`}
+          label={t(`stockUi.settings.${name}.label`)}
+          noun={t('stockUi.settings.warehouseNoun')}
+          source='documents/item/options/defaultWarehouse'
+          invalid={error(name) !== undefined}
+          value={(value(name) as string | null) || null}
+          icon={Warehouse}
+          tone='teal'
+          clearable
+          onChange={(next) => set(name, next)}
+        />
+      ) : (
+        <PickedValue
+          source='documents/item/options/defaultWarehouse'
+          value={asText(value(name))}
+          empty={t('stockUi.unset')}
+        />
+      ),
+      extra,
+    );
+  const roleRow = (
+    name: string,
+    extra?: { readonly hint: false },
+  ): ReactElement =>
+    fieldRow(
+      name,
+      canUpdate ? (
+        <RoleField
+          id={`stock-${name}`}
+          label={t(`stockUi.settings.${name}.label`)}
+          value={asText(value(name))}
+          onChange={(next) => set(name, next || null)}
+        />
+      ) : (
+        <ReadOnlyValue empty={t('stockUi.unset')}>
+          {asText(value(name)) ? (
+            <RoleText value={asText(value(name))} />
+          ) : undefined}
+        </ReadOnlyValue>
+      ),
+      extra,
     );
 
   return (
@@ -349,8 +343,16 @@ export function StockSettingsPage(): ReactElement {
                   label={t('stockUi.settings.inventoryMethod.label')}
                   hint={t('stockUi.settings.inventoryMethod.hint')}
                   control={
-                    <>
-                      <InventoryChoices value={inventory} />
+                    <div className='flex flex-col gap-1.5'>
+                      {canUpdate ? (
+                        <LockedValue id='stock-inventoryMethod'>
+                          {t(`stockUi.inventoryMethods.${inventory}.label`)}
+                        </LockedValue>
+                      ) : (
+                        <ReadOnlyValue>
+                          {t(`stockUi.inventoryMethods.${inventory}.label`)}
+                        </ReadOnlyValue>
+                      )}
                       {begunDay ? (
                         <LockNote
                           {...(mayChange
@@ -367,13 +369,13 @@ export function StockSettingsPage(): ReactElement {
                           })}
                         </LockNote>
                       ) : null}
-                    </>
+                    </div>
                   }
                 />
               )}
               {fieldRow(
                 'valuationMethod',
-                hasLedger ? (
+                hasLedger && canUpdate ? (
                   <LockedValue id='stock-valuationMethod'>
                     {methodText(asText(current.valuationMethod) || 'FIFO')}
                   </LockedValue>
@@ -408,10 +410,14 @@ export function StockSettingsPage(): ReactElement {
                   </Select>
                 ) : (
                   <ReadOnlyValue>
-                    {methodText(asText(current.valuationMethod))}
+                    {methodText(
+                      asText(current.valuationMethod) ||
+                        (hasLedger ? 'FIFO' : ''),
+                    )}
                   </ReadOnlyValue>
                 ),
                 {
+                  hint: false,
                   note: hasLedger ? (
                     <>
                       {pendingValuation ? (
@@ -441,18 +447,10 @@ export function StockSettingsPage(): ReactElement {
                   ) : undefined,
                 },
               )}
-              {!periodic
-                ? fieldRow(
-                    'averagePeriod',
-                    <LockedValue>
-                      {t('stockUi.settings.averagePeriod.month')}
-                    </LockedValue>,
-                  )
-                : null}
               {switchRow('allowNegativeStock')}
-              {noAccounting
+              {noAccounting || noItemGroups
                 ? null
-                : switchRow('enableItemWiseInventoryAccount')}
+                : switchRow('enableItemWiseInventoryAccount', false)}
               {noAccounting
                 ? null
                 : accountRow('defaultInventoryAccount', {
@@ -522,36 +520,8 @@ export function StockSettingsPage(): ReactElement {
                   </ReadOnlyValue>
                 ),
               )}
-              {fieldRow(
-                'stockAuthRole',
-                <RoleField
-                  id='stock-stockAuthRole'
-                  label={t('stockUi.settings.stockAuthRole.label')}
-                  value={asText(value('stockAuthRole'))}
-                  disabled={!canUpdate}
-                  onChange={(next) => set('stockAuthRole', next || null)}
-                />,
-                { hint: false },
-              )}
-              {fieldRow(
-                'roleAllowedToCreateEditBackDatedTransactions',
-                <RoleField
-                  id='stock-roleAllowedToCreateEditBackDatedTransactions'
-                  label={t(
-                    'stockUi.settings.roleAllowedToCreateEditBackDatedTransactions.label',
-                  )}
-                  value={asText(
-                    value('roleAllowedToCreateEditBackDatedTransactions'),
-                  )}
-                  disabled={!canUpdate}
-                  onChange={(next) =>
-                    set(
-                      'roleAllowedToCreateEditBackDatedTransactions',
-                      next || null,
-                    )
-                  }
-                />,
-              )}
+              {roleRow('stockAuthRole', { hint: false })}
+              {roleRow('roleAllowedToCreateEditBackDatedTransactions')}
             </SettingsGroup>
 
             <SettingsGroup
@@ -562,7 +532,7 @@ export function StockSettingsPage(): ReactElement {
               description={t('stockUi.settings.groups.transfer.description')}
             >
               {switchRow('validateMaterialTransferWarehouses')}
-              {warehouseRow('defaultInTransitWarehouse', Warehouse)}
+              {warehouseRow('defaultInTransitWarehouse')}
             </SettingsGroup>
 
             <SettingsGroup
@@ -575,7 +545,7 @@ export function StockSettingsPage(): ReactElement {
               {items.rows
                 .filter((row) => !hiddenSettings.has(row.name))
                 .map((row) => generalRow(row))}
-              {warehouseRow('defaultWarehouse', Warehouse)}
+              {warehouseRow('defaultWarehouse', { hint: false })}
             </SettingsGroup>
           </SettingsLayout>
         ) : null}

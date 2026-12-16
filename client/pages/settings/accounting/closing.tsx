@@ -37,7 +37,7 @@ import { cn } from 'cn';
 import { useCatalogLinks } from '../../catalogs/links.js';
 import { useSettingsData } from '../hooks.js';
 import { SettingsModulePage } from '../settings-module-page.js';
-import { useRoles, useTitle } from '../permissions/data.js';
+import { useRoleNames, useTitle } from '../permissions/data.js';
 import { DateField, RoleField } from './form.js';
 import { FormFrame } from './form-frame.js';
 import {
@@ -140,7 +140,7 @@ export default function AccountingClosingPage(): ReactElement {
       : t('accounting.closing.none');
   };
 
-  const roles = useRoles().data?.data;
+  const roles = useRoleNames().data?.data;
   const roleTitle = useTitle();
   const showRole = (raw: unknown): string => {
     const key = asText(raw);

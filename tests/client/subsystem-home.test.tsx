@@ -96,11 +96,23 @@ describe('the process diagrams', () => {
   });
 
   it('put each page once on a cell of its own, with arrows between its steps, left to right', () => {
-    for (const lanes of Object.values(MODULE_PROCESSES)) {
-      const nodes = lanes.flatMap((lane) => Object.values(lane.nodes));
-      const pages = nodes.map((node) => [node.route].flat()[0]);
-      expect(new Set(pages).size).toBe(pages.length);
+    // The one page drawn twice: Kho's catalog card ends in "Phiếu kho", which also starts its stock card
+    // (docs/design/kho-ui.md, mục 5).
+    const repeated: Partial<Record<string, string[]>> = {
+      stock: ['stockEntries'],
+    };
+    const pageOf = (node: { route: string | readonly string[] }) =>
+      [node.route].flat()[0];
+    for (const [module, lanes] of Object.entries(MODULE_PROCESSES)) {
+      const pages = lanes.flatMap((lane) =>
+        Object.values(lane.nodes).map(pageOf),
+      );
+      expect(pages.filter((page, at) => pages.indexOf(page) !== at)).toEqual(
+        repeated[module] ?? [],
+      );
       for (const lane of lanes) {
+        const own = Object.values(lane.nodes).map(pageOf);
+        expect(new Set(own).size).toBe(own.length);
         const cells = Object.values(lane.nodes).map(
           (node) => `${node.col},${node.row}`,
         );

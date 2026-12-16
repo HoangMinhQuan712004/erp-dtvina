@@ -27,6 +27,8 @@ export interface SettingRowDefinition {
   readonly source?: string;
   readonly icon?: LucideIcon;
   readonly tone?: Tone;
+  /** Its label (and its options) already say it all: no line under the label. */
+  readonly plain?: boolean;
 }
 
 export type SettingGroupKey = 'system' | 'selling' | 'buying' | 'stock';
@@ -63,7 +65,11 @@ export const SETTING_GROUPS: readonly SettingGroupDefinition[] = [
     icon: Calculator,
     tone: 'blue',
     rows: [
-      { name: 'roundingMethod', kind: 'choice', options: ['bankers', 'commercial'] },
+      {
+        name: 'roundingMethod',
+        kind: 'choice',
+        options: ['bankers', 'commercial'],
+      },
       { name: 'numberFormat', kind: 'choice', options: NUMBER_FORMAT_OPTIONS },
       { name: 'useNumberFormatFromCurrency', kind: 'switch' },
       { name: 'currencyPrecision', kind: 'digits', from: 0 },
@@ -77,9 +83,21 @@ export const SETTING_GROUPS: readonly SettingGroupDefinition[] = [
     companyRow: 'defaultSellingTerms',
     rows: [
       { name: 'custMasterName', kind: 'choice', options: ['name', 'series'] },
-      { name: 'customerGroup', kind: 'link', source: 'documents/customer/options/customerGroup' },
-      { name: 'territory', kind: 'link', source: 'documents/customer/options/territory' },
-      { name: 'sellingPriceList', kind: 'link', source: 'documents/customer/options/defaultPriceList' },
+      {
+        name: 'customerGroup',
+        kind: 'link',
+        source: 'documents/customer/options/customerGroup',
+      },
+      {
+        name: 'territory',
+        kind: 'link',
+        source: 'documents/customer/options/territory',
+      },
+      {
+        name: 'sellingPriceList',
+        kind: 'link',
+        source: 'documents/customer/options/defaultPriceList',
+      },
     ],
   },
   {
@@ -89,8 +107,16 @@ export const SETTING_GROUPS: readonly SettingGroupDefinition[] = [
     companyRow: 'defaultBuyingTerms',
     rows: [
       { name: 'suppMasterName', kind: 'choice', options: ['name', 'series'] },
-      { name: 'supplierGroup', kind: 'link', source: 'documents/supplier/options/supplierGroup' },
-      { name: 'buyingPriceList', kind: 'link', source: 'documents/supplier/options/defaultPriceList' },
+      {
+        name: 'supplierGroup',
+        kind: 'link',
+        source: 'documents/supplier/options/supplierGroup',
+      },
+      {
+        name: 'buyingPriceList',
+        kind: 'link',
+        source: 'documents/supplier/options/defaultPriceList',
+      },
     ],
   },
   {
@@ -98,9 +124,24 @@ export const SETTING_GROUPS: readonly SettingGroupDefinition[] = [
     icon: Boxes,
     tone: 'teal',
     rows: [
-      { name: 'itemNamingBy', kind: 'choice', options: ['code', 'series'] },
-      { name: 'itemGroup', kind: 'link', source: 'documents/item/options/itemGroup' },
-      { name: 'stockUom', kind: 'link', source: 'documents/item/options/uom' },
+      {
+        name: 'itemNamingBy',
+        kind: 'choice',
+        options: ['code', 'series'],
+        plain: true,
+      },
+      {
+        name: 'itemGroup',
+        kind: 'link',
+        source: 'documents/item/options/itemGroup',
+        plain: true,
+      },
+      {
+        name: 'stockUom',
+        kind: 'link',
+        source: 'documents/item/options/uom',
+        plain: true,
+      },
     ],
   },
 ];

@@ -31,7 +31,7 @@ import {
   InputGroupInput,
 } from '#components/ui/input-group';
 
-import { useRoles, useTitle } from '../permissions/data.js';
+import { useRoleNames, useTitle } from '../permissions/data.js';
 import { ageingRangeIsValid } from './ageing.js';
 import { companyBody } from './company-body.js';
 import { useCompanyRows } from './company-rows.js';
@@ -325,7 +325,7 @@ export default function AccountingAccountsSettingsPage(): ReactElement {
     fields: COMPANY_ROWS_IN_SETTINGS,
   });
   const { current, canUpdate, value, set, error } = form;
-  const roles = useRoles().data?.data;
+  const roles = useRoleNames().data?.data;
   const roleTitle = useTitle();
   const showRole = (raw: unknown): string => {
     const key = asText(raw);

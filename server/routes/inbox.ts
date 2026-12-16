@@ -12,6 +12,8 @@ import { databaseManagerToken } from '@nocobase/db';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
+import { openNotices } from '../features/inbox.js';
+import { featuresServiceToken } from '../features/service.js';
 import { normalizeSearch, MAX_SEARCH_LENGTH } from '../documents/search.js';
 
 /**
@@ -102,8 +104,11 @@ export const inboxRoutes: AppApiRouteContribution<Application> =
       }),
       apiValidator('query', SearchQuery),
       async (context) => {
-        const { q, offset = 0, pageSize = INBOX_SEARCH_PAGE } =
-          context.req.valid('query');
+        const {
+          q,
+          offset = 0,
+          pageSize = INBOX_SEARCH_PAGE,
+        } = context.req.valid('query');
         // `auth.required()` answered 401 without a session; the viewer comes only from it.
         const userId = (
           context.get('auth' as never) as { user: { id: string } }
@@ -116,17 +121,31 @@ export const inboxRoutes: AppApiRouteContribution<Application> =
           .connection();
         const scanned = await connection.query
           .selectFrom('notificationInAppItems')
-          .select(['id', 'title', 'body'])
+          .select(['id', 'title', 'body', 'kind', 'target'])
           .where('userId', '=', userId)
           .orderBy('createdAt', 'desc')
           .orderBy('id', 'desc')
           .limit(INBOX_SEARCH_SCAN)
-          .execute<{ id: string; title: string | null; body: string }>();
-        const matches = scanned.filter((row) => {
+          .execute<{
+            id: string;
+            title: string | null;
+            body: string;
+            kind: string | null;
+            target: unknown;
+          }>();
+        const found = scanned.filter((row) => {
           const text = normalizeSearch(`${row.title ?? ''} ${row.body}`);
           return words.every((word) => text.includes(word));
         });
-        const ids = matches.slice(offset, offset + pageSize).map((row) => row.id);
+        // Without those about a part that is switched off.
+        const matches = await openNotices(
+          connection,
+          await app.container.resolve(featuresServiceToken).closed(),
+          found,
+        );
+        const ids = matches
+          .slice(offset, offset + pageSize)
+          .map((row) => row.id);
         const rows = ids.length
           ? await connection.query
               .selectFrom('notificationInAppItems')

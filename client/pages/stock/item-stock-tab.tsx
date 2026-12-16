@@ -26,6 +26,7 @@ import {
   TableRow,
 } from '#components/ui/table';
 import { useListData } from '#hooks/use-list-data';
+import { companyToday } from '#lib/company-day';
 import { dayText } from '#lib/day-text';
 
 import { Qty } from './qty.js';
@@ -411,7 +412,7 @@ function Rates({
       ),
     [costs.data],
   );
-  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  const [today] = useState(() => companyToday());
   const current = [...rows].reverse().find((row) => row.effectiveDate <= today);
   const [day, setDay] = useState('');
   const [rate, setRate] = useState('');

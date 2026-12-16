@@ -41,7 +41,7 @@ export const generalSettings = {
           label: '# ###,##',
         },
         apostropheDot2: {
-          label: '#\'###.##',
+          label: "#'###.##",
         },
         commaSpaceDot2: {
           label: '#, ###.##',
@@ -142,7 +142,6 @@ export const generalSettings = {
     description: '物料的命名方式和新物料的默认值。',
     itemNamingBy: {
       label: '物料命名方式',
-      hint: '按物料编码：手工输入且必填。按编号：自动编号。',
       options: {
         code: {
           label: '物料编码',
@@ -156,12 +155,10 @@ export const generalSettings = {
     },
     itemGroup: {
       label: '默认物料组',
-      hint: '新物料默认属于该组。',
       noun: '物料组',
     },
     stockUom: {
       label: '默认计量单位',
-      hint: '新物料默认使用该单位。',
       noun: '计量单位',
     },
   },

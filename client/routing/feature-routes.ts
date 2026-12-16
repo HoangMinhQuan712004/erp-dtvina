@@ -26,13 +26,11 @@ const ACCOUNTING_RETIRED = [
 ];
 
 /**
- * The pages that stay with Kế toán off although the books' item guards them: that item is then refused to everyone, so
- * the route asks for the one the server asks for instead (server/features/company-access.ts, routes/erp-settings.ts).
+ * The page that stays with Kế toán off although the books' item guards it: that item is then refused to everyone, so the
+ * route asks for the one the server asks for instead (server/features/company-access.ts).
  */
 const MOVED: Readonly<Record<string, string>> = {
   accountingCompany: 'erp.systemSettings',
-  generalSystemSettings: 'erp.systemSettings',
-  generalStockSettings: 'stock.settings',
 };
 
 function movedTo(

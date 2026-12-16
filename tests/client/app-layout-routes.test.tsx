@@ -111,10 +111,10 @@ it('shows the route trail of a nested page in its header', async () => {
     'href',
     '/orders',
   );
-  expect(within(trail).getByText('Detail')).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
+  // The title is cut text with its tooltip (record-layout.md rule 22) inside the current page's level.
+  expect(
+    within(trail).getByRole('link', { name: 'Detail', current: 'page' }),
+  ).toBeInTheDocument();
   // The header carries the only trail: the page renders none of its own.
   expect(
     screen.getAllByRole('navigation', { name: 'Breadcrumb' }),
@@ -128,9 +128,9 @@ it('shows the trail a page declares, with its record names, in place of the rout
     'href',
     '/orders?status=open',
   );
-  expect(within(trail).getByText('Order #42')).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
+  // The title is cut text with its tooltip (record-layout.md rule 22) inside the current page's level.
+  expect(
+    within(trail).getByRole('link', { name: 'Order #42', current: 'page' }),
+  ).toBeInTheDocument();
   expect(within(trail).queryByText('Detail')).toBeNull();
 });

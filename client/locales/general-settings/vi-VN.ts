@@ -9,14 +9,16 @@ export const generalSettings = {
   system: {
     tab: 'Hệ thống',
     title: 'Định dạng số',
-    description: 'Cách làm tròn tiền và số chữ số thập phân, dùng cho mọi màn hình.',
+    description:
+      'Cách làm tròn tiền và số chữ số thập phân, dùng cho mọi màn hình.',
     roundingMethod: {
       label: 'Cách làm tròn',
       hint: 'Cách làm tròn khi phần lẻ đúng một nửa, trong hoá đơn và phiếu thanh toán.',
       options: {
         bankers: {
           label: 'Làm tròn ngân hàng',
-          description: 'Phần lẻ một nửa về chữ số chẵn: 2,5 thành 2, 3,5 thành 4.',
+          description:
+            'Phần lẻ một nửa về chữ số chẵn: 2,5 thành 2, 3,5 thành 4.',
         },
         commercial: {
           label: 'Làm tròn thương mại',
@@ -41,7 +43,7 @@ export const generalSettings = {
           label: '# ###,##',
         },
         apostropheDot2: {
-          label: '#\'###.##',
+          label: "#'###.##",
         },
         commaSpaceDot2: {
           label: '#, ###.##',
@@ -76,7 +78,8 @@ export const generalSettings = {
   selling: {
     tab: 'Bán hàng',
     title: 'Thiết lập bán hàng',
-    description: 'Cách đặt tên khách hàng và giá trị mặc định cho khách mới và bán hàng.',
+    description:
+      'Cách đặt tên khách hàng và giá trị mặc định cho khách mới và bán hàng.',
     custMasterName: {
       label: 'Đặt tên khách hàng theo',
       hint: 'Theo tên: khách mang chính tên của nó; khách thứ hai trùng tên thành "tên - 1". Theo mẫu số: cấp số tự động.',
@@ -110,7 +113,8 @@ export const generalSettings = {
   buying: {
     tab: 'Mua hàng',
     title: 'Thiết lập mua hàng',
-    description: 'Cách đặt tên nhà cung cấp và giá trị mặc định cho nhà cung cấp mới.',
+    description:
+      'Cách đặt tên nhà cung cấp và giá trị mặc định cho nhà cung cấp mới.',
     suppMasterName: {
       label: 'Đặt tên nhà cung cấp theo',
       hint: 'Theo tên: nhà cung cấp mang chính tên của nó, trùng tên thì bị chặn. Theo mẫu số: cấp số tự động.',
@@ -142,7 +146,6 @@ export const generalSettings = {
     description: 'Cách đặt tên mặt hàng và giá trị mặc định cho mặt hàng mới.',
     itemNamingBy: {
       label: 'Đặt tên mặt hàng theo',
-      hint: 'Theo mã mặt hàng: gõ tay, bắt buộc. Theo mẫu số: cấp số tự động.',
       options: {
         code: {
           label: 'Mã mặt hàng',
@@ -156,12 +159,10 @@ export const generalSettings = {
     },
     itemGroup: {
       label: 'Nhóm hàng mặc định',
-      hint: 'Mặt hàng mới bắt đầu ở nhóm này.',
       noun: 'nhóm hàng',
     },
     stockUom: {
       label: 'Đơn vị tính mặc định',
-      hint: 'Mặt hàng mới bắt đầu với đơn vị này.',
       noun: 'đơn vị tính',
     },
   },

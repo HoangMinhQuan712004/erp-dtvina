@@ -256,7 +256,8 @@ opened from and narrows the party reports to its side. `/funds`, `/tax`, `/budge
 
 The diagram is data in `client/lib/module-process.ts`: one card per flow, each step on a grid cell (`col`, `row`) with
 its arrows listed. Add an arrow only after finding the code that hands one record or figure to the next, and write that
-down in the file's comment. A page appears once in a subsystem's diagram; arrows go left to right; a step with no arrow
+down in the file's comment. A page appears once in a subsystem's diagram (one exception, from `docs/design/kho-ui.md` mục 5:
+Kho's catalog card ends in "Phiếu kho", which also starts its stock card); arrows go left to right; a step with no arrow
 in the definition is drawn dashed. A step the viewer may not open is dropped and its neighbours join; a lane left with
 one connected step goes, and fewer than two steps means no diagram. A step may have a shorter `label`, while
 `aria-label` and the tooltip stay the page's own name. `process-diagram.tsx` places the arrows with `calc()` from the

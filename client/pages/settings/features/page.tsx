@@ -234,20 +234,22 @@ export default function FeaturesPage(): ReactElement {
               </p>
             ) : null}
             {/* What the project was set up without is not there at all (owner, 2026-12-16): not a locked row. */}
-            {view.items
-              .filter(
-                (item) => item.kind === 'subsystem' && !item.lockedByCeiling,
-              )
-              .map((item) => (
-                <Card
-                  key={item.key}
-                  item={item}
-                  view={view}
-                  mayChange={mayChange}
-                  busy={busy}
-                  onSwitch={ask}
-                />
-              ))}
+            <div className='divide-y rounded-xl border bg-card'>
+              {view.items
+                .filter(
+                  (item) => item.kind === 'subsystem' && !item.lockedByCeiling,
+                )
+                .map((item) => (
+                  <Row
+                    key={item.key}
+                    item={item}
+                    view={view}
+                    mayChange={mayChange}
+                    busy={busy}
+                    onSwitch={ask}
+                  />
+                ))}
+            </div>
           </TabsContent>
           {readsLog ? (
             <TabsContent value='log'>
@@ -362,9 +364,11 @@ function Control({
   const { t } = useTranslation();
   const word = t(item.enabled ? 'features.page.on' : 'features.page.off');
   if (!mayChange)
-    return <span className='text-13 text-muted-foreground'>{word}</span>;
+    return (
+      <span className='text-right text-13 text-muted-foreground'>{word}</span>
+    );
   return (
-    <span className='flex min-h-11 items-center justify-end gap-2'>
+    <span className='flex min-h-8 items-center justify-end gap-2 pointer-coarse:min-h-11'>
       <span className='text-13 text-muted-foreground max-sm:sr-only'>
         {word}
       </span>
@@ -378,7 +382,8 @@ function Control({
   );
 }
 
-function Card({
+/** One subsystem as a line of the list; its small items follow it, indented under its name. */
+function Row({
   item,
   view,
   mayChange,
@@ -405,16 +410,12 @@ function Card({
       ? t('features.page.accountingOff')
       : t(`features.parts.${item.key}`);
   return (
-    <section
-      aria-label={name}
-      data-slot={`feature-${item.key}`}
-      className='rounded-xl border bg-card'
-    >
-      <div className='grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 p-4 md:grid-cols-[auto_minmax(0,1fr)_9rem_10rem]'>
+    <section aria-label={name} data-slot={`feature-${item.key}`}>
+      <div className='grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-4 py-2 lg:grid-cols-[auto_minmax(0,1fr)_14rem_8rem]'>
         <IconTile
           icon={module.icon}
           tone={TONES_OF[item.key]}
-          size={40}
+          size={32}
           className={item.enabled ? undefined : 'opacity-60'}
         />
         <div className='min-w-0'>
@@ -432,12 +433,12 @@ function Card({
           </div>
           <p className='text-13 text-muted-foreground'>{description}</p>
         </div>
-        <div className='order-last col-span-2 col-start-2 text-13 md:order-none md:col-span-1 md:col-start-auto'>
+        <div className='order-last col-span-2 col-start-2 text-13 lg:order-none lg:col-span-1 lg:col-start-auto'>
           {item.documents ? (
-            <span className='flex flex-wrap items-baseline gap-x-2 md:block'>
-              <b className='font-semibold tabular-nums md:block'>
+            <span className='flex flex-wrap items-baseline gap-x-2'>
+              <span className='font-medium tabular-nums'>
                 {documents(item)}
-              </b>
+              </span>
               {item.documents.lastAt ? (
                 <span className='text-12 text-muted-foreground'>
                   {latestText(item.documents.lastAt, t)}
@@ -455,33 +456,31 @@ function Card({
         />
       </div>
       {items.length && item.enabled ? (
-        <div className='border-t px-4 py-3 md:pl-[4.25rem]'>
-          <h3 className='mb-1 text-12 font-medium text-muted-foreground'>
-            {t('features.page.itemsIn', { name })}
-          </h3>
-          <ul className='flex flex-col gap-2'>
-            {items.map((part) => (
-              <li
-                key={part.key}
-                className='flex items-center justify-between gap-3'
-              >
-                <span className='min-w-0'>
-                  <span className='block text-13 font-semibold'>
-                    {t(titleKey(part.key))}
-                  </span>
-                  <ItemLine part={part} />
+        <ul
+          aria-label={t('features.page.itemsIn', { name })}
+          className='ml-[3.75rem] divide-y border-t'
+        >
+          {items.map((part) => (
+            <li
+              key={part.key}
+              className='grid grid-cols-[minmax(0,1fr)_auto] min-h-9 items-center gap-x-3 py-1 pr-4'
+            >
+              <span className='flex min-w-0 flex-wrap items-baseline gap-x-3'>
+                <span className='text-13 font-medium'>
+                  {t(titleKey(part.key))}
                 </span>
-                <Control
-                  item={part}
-                  name={t(titleKey(part.key))}
-                  mayChange={mayChange}
-                  busy={busy}
-                  onSwitch={onSwitch}
-                />
-              </li>
-            ))}
-          </ul>
-        </div>
+                <ItemLine part={part} />
+              </span>
+              <Control
+                item={part}
+                name={t(titleKey(part.key))}
+                mayChange={mayChange}
+                busy={busy}
+                onSwitch={onSwitch}
+              />
+            </li>
+          ))}
+        </ul>
       ) : null}
     </section>
   );
@@ -499,7 +498,7 @@ function ItemLine({
   const num = (value: number): string =>
     new Intl.NumberFormat(i18n.language).format(value);
   return (
-    <span className='block text-12 text-muted-foreground'>
+    <span className='text-12 text-muted-foreground'>
       {part.enabled
         ? t('features.page.groups', {
             groups: num(figures.groups),

@@ -71,6 +71,11 @@ interface Part {
 
 const TOAST_MS = 10_000;
 const TOAST_ID = 'accounting-settings-saved';
+
+const OWN_ITEM: Readonly<Record<string, string>> = {
+  'settings/stock': 'stock.settings',
+  'settings/system': 'erp.systemSettings',
+};
 const LOG_PATH = '/settings/audit/events?module=accounting';
 
 /**
@@ -92,17 +97,16 @@ export function useAccountingForm(
   const toaster = useToaster();
   const words = useErrorWords();
   const companyItem = useCompanyItem();
-  const canUpdate = useCan({
-    // Kho's settings have an item of their own, which is what is left to ask with Kế toán off.
-    resource: {
-      type: 'settings',
-      id:
-        path === 'settings/stock' && companyItem !== 'accounting.settings'
-          ? 'stock.settings'
-          : companyItem,
-    },
+  const byCompany = useCan({
+    resource: { type: 'settings', id: companyItem },
     action: 'update',
   }).can;
+  // Kho's settings and the number settings have an item of their own; the server takes either (routes/erp-settings.ts).
+  const byOwn = useCan({
+    resource: { type: 'settings', id: OWN_ITEM[path] ?? companyItem },
+    action: 'update',
+  }).can;
+  const canUpdate = byCompany || byOwn;
   const main = useSettingsData<{ data: Draft }>(path);
   const also = options.also;
   const withAlso = also !== undefined && also.active !== false;

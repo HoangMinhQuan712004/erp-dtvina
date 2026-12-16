@@ -281,6 +281,10 @@ export function RetailMarginsPage(): ReactElement {
     ? rows.findIndex((row) => row.id === sample.marginId) + 1
     : 0;
 
+  const searchText = t(
+    `stockUi.margins.${showGroup ? 'search' : 'searchPlain'}`,
+  );
+
   return (
     <PageContainer>
       <PageHeader
@@ -289,14 +293,11 @@ export function RetailMarginsPage(): ReactElement {
         title={t('stockUi.margins.title')}
         description={t('stockUi.margins.description', { count: retailItems })}
       />
-      <div className='flex gap-3 rounded-xl border p-4 text-sm'>
+      <div className='flex gap-3 rounded-lg border px-3 py-2 text-13'>
         <Info className='mt-0.5 size-4 shrink-0 text-primary' aria-hidden />
         <p>
           {t('stockUi.margins.formula')}{' '}
-          <strong className='font-semibold'>
-            {t('stockUi.margins.lawLead')}
-          </strong>{' '}
-          {t('stockUi.margins.rule')}
+          {t(`stockUi.margins.${showGroup ? 'rule' : 'rulePlain'}`)}
         </p>
       </div>
 
@@ -308,8 +309,8 @@ export function RetailMarginsPage(): ReactElement {
         <Input
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder={t('stockUi.margins.search')}
-          aria-label={t('stockUi.margins.search')}
+          placeholder={searchText}
+          aria-label={searchText}
           className='pl-9'
         />
       </div>

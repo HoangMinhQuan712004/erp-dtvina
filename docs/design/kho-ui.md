@@ -12,22 +12,23 @@ loại hàng (152, 153, 155, 156). Có năm kho: Kho tổng Thủ Đức, Kho x�
 đúng số đó.
 
 Khung dùng chung:
+
 - `kho.css`: token, khung app, bảng, ngăn bản ghi, hộp thoại, thẻ điện thoại.
 - `kho.js`: khung app, đầu ngăn, tab, định dạng số.
 - `icons.js`: biểu tượng lucide trích từ `node_modules`.
 
 Ngôn ngữ hình ảnh theo `record-layout.html` và `line-details.html`.
 
-| Màn | File | Trạng thái (`?s=`) |
-|---|---|---|
-| Phiếu kho | `phieu-kho.html` | `list`, `empty`, `xuat-nhap`, `xuat-dong`, `xuat-sokho`, `xuat-lo`, `nhap-nhap`, `chuyen`, `chuyen-lienket`, `chuyen-nhatky`, `nhap-huy` |
-| Kiểm kê | `kiem-ke.html` | `dem`, `dem-lech`, `lay-hang`, `dau-ky`, `duyet`, `dem-kkdk` |
-| Sổ kho | `so-kho.html` | `the` (một mặt hàng ở một kho), `all` |
-| Tồn kho | `ton-kho.html` | `item` |
-| Trang chủ Kho | `trang-chu.html` | `mac-dinh`, `hover`, `moi` |
-| Mặt hàng | `mat-hang.html` | `ton`, `k2`, `sua`, `book`, `moi`, `moi99`, `doi` |
-| Kho | `kho.html` | `ton`, `menu`, `nhom` |
-| Thiết lập kho, Cuối kỳ kho | `thiet-lap.html` | `form`, `ban-le`, `ky`, `chot`, `chay`, `kkdk`, `kkdk-thieu`, `kkdk99` |
+| Màn                        | File             | Trạng thái (`?s=`)                                                                                                                       |
+| -------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Phiếu kho                  | `phieu-kho.html` | `list`, `empty`, `xuat-nhap`, `xuat-dong`, `xuat-sokho`, `xuat-lo`, `nhap-nhap`, `chuyen`, `chuyen-lienket`, `chuyen-nhatky`, `nhap-huy` |
+| Kiểm kê                    | `kiem-ke.html`   | `dem`, `dem-lech`, `lay-hang`, `dau-ky`, `duyet`, `dem-kkdk`                                                                             |
+| Sổ kho                     | `so-kho.html`    | `the` (một mặt hàng ở một kho), `all`                                                                                                    |
+| Tồn kho                    | `ton-kho.html`   | `item`                                                                                                                                   |
+| Trang chủ Kho              | `trang-chu.html` | `mac-dinh`, `hover`, `moi`                                                                                                               |
+| Mặt hàng                   | `mat-hang.html`  | `ton`, `k2`, `sua`, `book`, `moi`, `moi99`, `doi`                                                                                        |
+| Kho                        | `kho.html`       | `ton`, `menu`, `nhom`                                                                                                                    |
+| Thiết lập kho, Cuối kỳ kho | `thiet-lap.html` | `form`, `ban-le`, `ky`, `chot`, `chay`, `kkdk`, `kkdk-thieu`, `kkdk99`                                                                   |
 
 **Phần K5.** Mức tồn tối thiểu, số đặt thêm, "Đủ dùng", cảnh báo dưới mức và dòng "Đặt mức tối thiểu cho kho khác" thuộc
 K5 (đặt hàng lại). Bản dựng K2 không có các phần đó; mẫu `mat-hang.html?s=k2` vẽ tab Tồn kho của bản K2. Ở các màn khác,
@@ -39,6 +40,7 @@ chỗ nào ghi "(K5)" dưới đây là phần chỉ hiện khi K5 làm xong.
 phiếu đã lập. Xem phiếu chuyển nào còn hàng đang đi đường.
 
 **Danh sách.**
+
 - Thẻ lọc nhanh: Tất cả, Nhập kho, Xuất kho, Chuyển kho.
 - Thanh công cụ: tìm, Lọc, nút bật "Đã huỷ" (mặc định ẩn phiếu đã huỷ, chân bảng ghi "ẩn 1 phiếu đã huỷ"), Bộ lọc đã lưu,
   Xuất Excel.
@@ -50,6 +52,7 @@ phiếu đã lập. Xem phiếu chuyển nào còn hàng đang đi đường.
 - Danh sách trống có hai lối bắt đầu: "Nhập tồn đầu kỳ" (mở phiếu kiểm kê mục đích Tồn đầu kỳ) và "Lập phiếu nhập kho".
 
 **Lập phiếu xuất** (`xuat-nhap`):
+
 1. Bấm Thêm. Phiếu mở ở trạng thái nháp, ô nào cũng sửa thẳng được, không có bước "Sửa".
 2. Chọn Loại phiếu, ví dụ "Xuất dùng nội bộ". Loại phiếu quyết mục đích (nhập, xuất, chuyển), tài khoản đối ứng mặc định
    và tiền tố số phiếu.
@@ -70,6 +73,7 @@ phiếu đã lập. Xem phiếu chuyển nào còn hàng đang đi đường.
 9. Lưu nháp bằng Ctrl S. Xác nhận bằng nút chính.
 
 **Phiếu nhập** (`nhap-nhap`):
+
 - Đơn giá nhập gõ tay.
 - Có cột "Chi phí bổ sung". Bảng chi phí bổ sung (cước xe, tài khoản 6421) chia vào các dòng nhập theo giá trị.
 - Dòng giá 0 có hộp giải thích cờ "Cho phép giá vốn 0".
@@ -77,6 +81,7 @@ phiếu đã lập. Xem phiếu chuyển nào còn hàng đang đi đường.
 - Đối ứng 711.
 
 **Phiếu chuyển hai bước** (`chuyen`):
+
 - Chip "Đã duyệt" và "Nhận một phần". Nút chính là "Nhận hàng".
 - Cột "Đã nhận ở Lê Lợi" ghi Đủ, một phần, hoặc Chưa nhận.
 - Hộp thông tin ghi phiếu này không sinh bút toán vì mọi kho cùng tài khoản 156.
@@ -85,6 +90,7 @@ phiếu đã lập. Xem phiếu chuyển nào còn hàng đang đi đường.
 - Tab Nhật ký (`chuyen-nhatky`): lọc theo thời gian, loại thay đổi, người; mỗi thay đổi ghi cũ → mới.
 
 **Xuất mặt hàng tính giá đích danh** (`xuat-lo`, PXK-2026-00043 ở Kho xưởng rang Bình Dương):
+
 - Bảng dòng có thêm cột "Lô nhập". Mặt hàng tính cách khác thì ô này ghi "Không theo lô" mờ.
 - Bấm ô lô mở danh sách ngay trong bảng: số phiếu nhập, ngày nhập, số còn của lô, đơn giá lô. Lô đã hết không có trong danh
   sách; lô đã chọn ở dòng khác vẫn chọn được nếu còn hàng.
@@ -98,11 +104,13 @@ phiếu đã lập. Xem phiếu chuyển nào còn hàng đang đi đường.
 gợi ý xuống dòng trong ô.
 
 **Phiếu đã huỷ** (`nhap-huy`):
+
 - Chip "Đã huỷ". Nút chính "Sửa đổi" tạo bản sửa đổi.
 - Hộp ghi sổ kho và bút toán đã ghi đảo ngày nào, kèm lý do huỷ.
 - Dòng hàng chỉ đọc.
 
 **Trạng thái phải mở khi kiểm:**
+
 - Danh sách và danh sách trống.
 - Phiếu xuất nháp có dòng thiếu tồn, ở 1440, 1024 và 390.
 - Chi tiết dòng 2, ở 1440 (hộp) và 390 (tấm đáy).
@@ -112,6 +120,7 @@ gợi ý xuống dòng trong ô.
 - Phiếu đã huỷ.
 
 **Khác ERPNext và vì sao.**
+
 - ERPNext Stock Entry có hơn mười mục đích, phần lớn cho sản xuất và gia công. K2 chỉ có nhập, xuất, chuyển và chuyển hai
   bước, theo `kho-plan.md`. Ô "Loại phiếu" giữ như Stock Entry Type nên sau này thêm loại được.
 - ERPNext chỉ hiện tồn và đơn giá trong form chi tiết dòng, và báo thiếu tồn lúc Submit. Ở đây cột tồn và đơn giá có sẵn
@@ -129,6 +138,7 @@ gợi ý xuống dòng trong ô.
 **Đến để làm gì.** Đếm hàng thực tế và ghi phần thừa thiếu vào sổ, hoặc nhập tồn đầu kỳ khi bắt đầu dùng phần mềm.
 
 **Các bước kiểm kê** (`dem`):
+
 1. Tạo phiếu, mục đích "Kiểm kê". Chọn kho và thời điểm kiểm.
 2. Bấm "Lấy hàng từ kho" (`lay-hang`): chọn kho, thời điểm, nhóm hàng, mặt hàng, và có bỏ qua hàng đang hết tồn hay không.
    Nút ghi "Lấy 52 mặt hàng". Máy điền tồn sổ và đơn giá.
@@ -147,17 +157,20 @@ gợi ý xuống dòng trong ô.
 7. Xác nhận. Phiếu đã duyệt (`duyet`) chỉ còn các dòng có thay đổi. Hộp ghi 47 dòng khớp đã bỏ. Có nút "In biên bản".
 
 **Tồn đầu kỳ** (`dau-ky`):
+
 - Mục đích "Tồn đầu kỳ", đối ứng 33882 "Tài khoản tạm đầu kỳ".
 - Dòng của mặt hàng đã có phát sinh ở kho đó bị báo lỗi ngay ("đã có phát sinh từ 03/12").
 - Gợi ý dán từ Excel.
 
 **Công ty kiểm kê định kỳ** (`dem-kkdk`): phiếu kiểm kê cuối kỳ vẫn đếm như trên, nhưng không ghi bút toán thừa thiếu.
+
 - Cột phải không có nhóm "Bút toán khi xác nhận".
 - Nhóm Kế toán chỉ còn dòng chữ "Số đếm dùng cho kết chuyển cuối kỳ, không ghi bút toán thừa thiếu".
 - Tab Bút toán đếm 0.
 - Số đếm đi vào bước 2 của Cuối kỳ kho (mục 8).
 
 **Trạng thái phải mở:**
+
 - Phiếu đang đếm, ở 1440, 1024 và 390.
 - Đang lọc dòng lệch.
 - Hộp lấy hàng.
@@ -166,6 +179,7 @@ gợi ý xuống dòng trong ô.
 - Đang đếm ở công ty kiểm kê định kỳ, ở 1440 và 390.
 
 **Khác ERPNext và vì sao.**
+
 - ERPNext Stock Reconciliation bắt gõ số lượng ở mọi dòng và chỉ tính chênh lệch khi lưu. Ở đây chênh lệch hiện ngay và có
   tiến độ đếm, vì kiểm kê thật kéo dài nhiều giờ và người đếm cần biết còn bao nhiêu dòng.
 - Ô trống là "Giữ số sổ", ứng với việc ERPNext bỏ dòng không đổi khi Submit. Hai cách cho cùng kết quả, cách này đỡ phải gõ
@@ -177,6 +191,7 @@ gợi ý xuống dòng trong ô.
 **Đến để làm gì.** Lần lại từng lần hàng vào ra. Đối chiếu với thủ kho (thẻ kho). Tìm vì sao tồn hay giá vốn lệch.
 
 **Các bước:**
+
 1. Chọn khoảng ngày, kho và mặt hàng ở thanh lọc. Có Lọc, Báo cáo đã lưu, Xuất Excel và ⋯.
 2. Nếu chọn đúng một mặt hàng ở một kho (`the`), báo cáo thành thẻ kho:
    - nút "In thẻ kho";
@@ -200,6 +215,7 @@ vì không có bình quân cuối kỳ.
 **Đến để làm gì.** Biết hàng nào còn bao nhiêu, ở kho nào, đáng bao nhiêu tiền. Thấy hàng sắp hết.
 
 **Các bước:**
+
 1. Chọn ngày "Tồn đến", kho, nhóm hàng. Hai thẻ xem: Theo mặt hàng và Theo kho.
 2. Dải 4 ô số, mỗi ô bấm được để lọc:
    - giá trị tồn;
@@ -216,6 +232,7 @@ vì không có bình quân cuối kỳ.
 **Trạng thái phải mở:** `item` ở 1440 và 390.
 
 **Khác ERPNext.**
+
 - ERPNext Stock Balance là bảng phẳng mỗi cặp mặt hàng và kho một dòng, khoảng 20 cột tồn đầu, nhập, xuất, tồn cuối. Ở đây
   là cây mặt hàng rồi đến kho, vì câu hỏi đầu tiên là "hàng này còn bao nhiêu", câu sau mới là "ở đâu".
 - Số nhập xuất trong kỳ xem ở Sổ kho.
@@ -251,6 +268,7 @@ cho "Cần chú ý" và "Mới cập nhật". Hẹp hơn 920px thì sơ đồ ch
 **Trạng thái phải mở:** `mac-dinh` ở 1440, 1024 và 390; `hover` (rê chuột vào Sổ kho); `moi`.
 
 **Khác ERPNext và khác brief.**
+
 - Workspace Stock của ERPNext có ba ô số (Total Stock Value, Total Warehouses, Total Active Items), biểu đồ giá trị theo kho,
   lối tắt và danh sách báo cáo.
 - Luật trang tổng quan của chủ dự án (12-11) cấm dải ô số, danh sách trang và nút tạo. Vì vậy ba ô số của brief gộp thành
@@ -264,6 +282,7 @@ cho "Cần chú ý" và "Mới cập nhật". Hẹp hơn 920px thì sơ đồ ch
 **Đến để làm gì.** Xem một mặt hàng còn ở đâu, đủ dùng bao lâu. Đặt mức tối thiểu. Chọn cách tính giá khi tạo mặt hàng mới.
 
 **Tab Tồn kho** (`ton`):
+
 - **Bảng "Tồn theo kho"**: tồn, giá trị, đơn giá bình quân, mức tối thiểu, số đặt thêm, và "Đủ dùng" (khoảng 7 ngày, tính
   từ lượng xuất 15 ngày qua).
   - Mức tối thiểu và số đặt thêm là ô sửa thẳng.
@@ -286,6 +305,7 @@ trạng thái `sua`.
 "Phát sinh cuối". Không có hộp gợi ý.
 
 **Giá hạch toán** (`book`, Cà phê nhân Catimor Sơn La, CF-CAT-03, tài khoản 152, bản K2 không có phần K5):
+
 - Bảng "Tồn theo kho" trong tháng ghi giá trị theo giá hạch toán 182.000 (172 kg, 31.304.000); chốt tháng mới nhân hệ số.
 - Bảng nhỏ "Giá hạch toán": Hiệu lực từ, Đơn giá, Ghi chú. Mức đang dùng tô nền, ghi "Đang dùng cho phiếu xuất tháng 12".
 - Dòng trống để gõ thẳng mức mới, nút "Thêm giá hạch toán". Ràng buộc: ngày hiệu lực không ở tương lai và phải sau mức trước.
@@ -294,6 +314,7 @@ trạng thái `sua`.
   "Chi phí chuẩn", không có nhóm hệ số; mẫu không vẽ riêng vì chỉ khác tên.
 
 **Mặt hàng mới** (`moi` cho TT133 hàng hoá 156, `moi99` cho TT99 thành phẩm 155):
+
 - Ô Cách tính giá mở danh sách. Dòng đầu là "Theo công ty: Bình quân cuối kỳ", nghĩa là để trống thì lấy cách của công ty.
 - Danh sách chỉ có cách hợp lệ với chế độ và tài khoản kho của mặt hàng (k1-phuong-phap 1.2). Cách không hợp lệ ẩn hẳn,
   chân danh sách ghi lý do:
@@ -307,6 +328,7 @@ trạng thái `sua`.
   xuyên, k1-phuong-phap 4.10).
 
 **Đổi cách tính giá** (`doi`):
+
 - Hộp có "Áp dụng từ 01/01/2027" (khoá vào đầu năm tài chính) và cách mới.
 - Phần "Khi đổi": đến hết năm vẫn tính cách cũ; tồn cuối năm thành tồn đầu theo cách mới, giữ nguyên giá trị.
 - Nút "Đặt lịch đổi". Lệnh vào Nhật ký và huỷ được trước ngày áp dụng.
@@ -314,6 +336,7 @@ trạng thái `sua`.
 **Trạng thái phải mở:** `ton`, `k2`, `book`, `moi`, `moi99` ở 1440 và 390; `sua`; `doi` (tấm đáy ở 390).
 
 **Khác ERPNext.**
+
 - Tab Inventory của ERPNext là một dãy ô (is_stock_item, valuation_method, valuation_rate, end_of_life, bảng reorder theo kho,
   hạn dùng, lô, serial…), còn tồn theo kho nằm ở biểu đồ Stock Levels phần Connections.
 - Ở đây tồn theo kho và mức tối thiểu gộp vào một bảng, vì người đặt mức tối thiểu cần thấy tồn và tốc độ xuất ngay bên cạnh.
@@ -327,6 +350,7 @@ trạng thái `sua`.
 nào.
 
 **Một kho** (`ton`):
+
 - Đầu ngăn: loại kho, kho cha, địa chỉ.
 - Tab Tồn kho:
   - tìm mặt hàng trong kho; thẻ lọc "Dưới mức tối thiểu 3" (K5) và "Hàng hết tồn";
@@ -350,15 +374,18 @@ nào.
 **Trạng thái phải mở:** `ton` ở 1440 và 390, `menu`, `nhom`.
 
 **Khác ERPNext.**
+
 - Form Warehouse của ERPNext chỉ có ô và cây kho. Tồn phải mở báo cáo khác. Ở đây tồn là tab chính của kho.
 - ERPNext báo lỗi khi lưu nếu tắt kho còn tồn. Ở đây lệnh bị mờ sẵn, kèm lý do.
 
 ## 8. Thiết lập kho và Cuối kỳ kho
 
 **Thiết lập kho** (`form`) là trang form theo kit Settings forms: thẻ nhóm, nhãn bên trái, ô 26rem bên phải.
+(2026-12-16, dọn theo nguyên tắc 16 của vong-3-day-dan.md: phương pháp kế toán hàng tồn kho là một ô khoá kèm lối "Đổi từ…" thay cho hai
+ô chọn không bấm được; bỏ dòng "Kỳ tính bình quân" vì không đổi được; gợi ý chỉ còn ở ô dễ hiểu sai.)
 
 - **Giá vốn:**
-  - Phương pháp kế toán hàng tồn kho: hai lựa chọn tròn, kê khai thường xuyên hoặc kiểm kê định kỳ. Khoá cả năm, có lối
+  - Phương pháp kế toán hàng tồn kho (kê khai thường xuyên hoặc kiểm kê định kỳ): ô khoá cả năm, có lối
     "Đổi từ 01/01/2027" (k1 10c).
   - Cách tính giá mặc định: khoá vì đã có dòng sổ, đổi từ đầu năm sau.
   - Kỳ tính bình quân: tháng.
@@ -373,6 +400,7 @@ nào.
 
 **Tỷ lệ lợi nhuận biên** (`ban-le`, Kho › Thiết lập › Tỷ lệ lợi nhuận biên): chỉ có khi công ty có mặt hàng tính giá bán lẻ
 (mẫu: 6 mặt hàng).
+
 - Bảng sửa thẳng: Kho (hoặc kho nhóm), Nhóm hàng (trống là mọi nhóm), Tỷ lệ %, Bảng giá bán, Hiệu lực từ, Ghi chú. Dòng
   trống cuối bảng để gõ mức mới; nút "Thêm tỷ lệ", tỷ lệ từ 0 đến dưới 100.
 - Hộp hướng dẫn ghi rõ "Luật không quy định cách tìm tỷ lệ, phần mềm làm như sau": giá xuất = giá bán chưa thuế × (1 − tỷ
@@ -386,6 +414,7 @@ việc chính, theo phương pháp đó.
 
 **Kê khai thường xuyên** (`ky`): thẻ "Chốt giá cuối kỳ", gộp mọi mặt hàng tính giá theo kỳ (bình quân cuối kỳ, giá hạch toán,
 chi phí chuẩn).
+
 - 21 mặt hàng tính lại (18 bình quân cuối kỳ, 3 giá hạch toán), 214 dòng xuất đang giá tạm, giá trị xuất dự kiến đổi
   +1.842.000.
 - Nút "Chốt tháng 11" và "Xem 214 dòng"; dòng nhắc còn 3 phiếu nháp trong tháng 11.
@@ -394,6 +423,7 @@ chi phí chuẩn).
   tiền."
 
 **Hộp chốt** (`chot`):
+
 - Số mặt hàng và số dòng tính lại; giá trị xuất tạm đã ghi 612.450.000, sau chốt 614.292.000.
 - "Bình quân cuối kỳ, đổi nhiều nhất": 5 trên 18 mặt hàng, đơn giá tạm, đơn giá kỳ, giá trị xuất đổi.
 - "Hệ số chênh lệch" cho 3 mặt hàng giá hạch toán: giá hạch toán (tồn đầu + nhập), giá thực tế (tồn đầu + nhập), hệ số
@@ -407,6 +437,7 @@ chi phí chuẩn).
 
 **Kiểm kê định kỳ, TT133** (`kkdk`): thẻ "Kiểm kê và kết chuyển cuối kỳ", ba bước trong một thẻ. Không có thẻ chốt giá.
 Phiếu xuất trong tháng vẫn ghi số lượng vào sổ kho (k1-phuong-phap 4.6), giá trị có sau kết chuyển.
+
 1. **Kiểm kê.** Đủ thì ghi "5 trên 5 kho đã có phiếu kiểm kê cuối kỳ ngày 30/11/2026, đủ 64 cặp kho và mặt hàng".
 2. **Tính giá trị xuất theo mặt hàng.** Bảng: tồn đầu, nhập, tồn cuối theo kiểm kê, xuất = đầu + nhập − cuối, "Thất thoát chưa
    có phiếu" (xuất theo công thức trừ xuất đã có phiếu). Mỗi ô có giá trị và số lượng ở dòng phụ. Cộng xuất 98.660.000, thất
@@ -417,6 +448,7 @@ Phiếu xuất trong tháng vẫn ghi số lượng vào sổ kho (k1-phuong-pha
    - Bút toán sẽ ghi ngày 30/11/2026 (4.4): Nợ 611/Có 152 27.980.000; Nợ 611/Có 156 26.004.000; Nợ 152/Có 611 22.555.000;
      Nợ 156/Có 611 24.419.000; Nợ 632/Có 611 41.285.000; Nợ 631/Có 611 57.375.000. Dòng dưới: 611 hết số dư (Nợ = Có =
      145.634.000).
+
 - Nút duy nhất "Kết chuyển tháng 11".
 - Bảng các tháng đổi cột: Tháng, Trạng thái, Kho đã kiểm kê, Giá trị xuất, Thất thoát chưa có phiếu, Người kết chuyển.
 
@@ -430,6 +462,7 @@ toán xuất (4.5, Q9): Nợ 632/Có 156 41.285.000; Nợ 621/Có 152 57.352.000
 **Trạng thái phải mở:** `form`, `ban-le`, `ky`, `chot`, `chay`, `kkdk`, `kkdk-thieu`, `kkdk99` ở 1440 và 390.
 
 **Khác ERPNext.**
+
 - Stock Settings của ERPNext có khoảng 40 ô trên nhiều tab, phần lớn cho lô, serial, giữ hàng, kiểm tra chất lượng (K4–K7).
   Ở đây chỉ vẽ ô của K1, K2. Ô của đợt sau thêm vào nhóm tương ứng khi đợt đó làm.
 - Ô thuộc Công ty (phương pháp mặc định, tài khoản mặc định, tách tài khoản theo loại hàng) gộp vào trang này để người

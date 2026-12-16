@@ -1,11 +1,11 @@
 import type { ReactElement } from 'react';
 
 import { RoleField } from '../settings/accounting/form.js';
-import { useRoles, useTitle } from '../settings/permissions/data.js';
+import { useRoleNames, useTitle } from '../settings/permissions/data.js';
 
 /** A saved role as its title (the key while the roles load or cannot be listed). */
 export function RoleText({ value }: { readonly value: string }): ReactElement {
-  const roles = useRoles();
+  const roles = useRoleNames();
   const title = useTitle();
   const found = roles.data?.data?.find((role) => role.key === value);
   return (

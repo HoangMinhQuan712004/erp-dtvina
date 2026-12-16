@@ -1162,6 +1162,10 @@ Sessions A and B. The kit is `client/components/settings-form/` (import `#compon
    shows only because another is on sits in `RevealRows` (a muted band with a line saying why). A reader gets `ReadOnlyValue`,
    text where the control would be. `id` of a row is the setting's id (the field's name): `#<id>` in the address and the
    settings search reach it through `data-setting-id`.
+   Tidied 2026-12-16 (owner: "bạn nhớ quy tắc gọn gàng về ui lúc trước đã đặt không"): **a hint only where the label can be
+   read wrong**, never one that repeats the label or the group's line; a value that can never be changed is not a row; a reader
+   sees every value as `ReadOnlyValue` (a linked record through `PickedValue`, `#components/picked-value`), never a faded
+   picker or a padlock box; one padlock per row. Rows have 10px above and below; a label without a hint stands on its control's middle line.
 3. **A group is a card** (`SettingsGroup`): thin border on all four sides, radius 12px, the group's tone on its 32px icon tile
    only (never on the card's ground or text), a title and one sentence on what the group is for. The index (`GroupIndex`,
    from 960px of the frame, sticky) says per group, in this order, "lỗi N", "đã sửa N", "thiếu N", then the count.

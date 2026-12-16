@@ -25,7 +25,7 @@ import {
 } from '#components/settings-form';
 import { Button } from '#components/ui/button';
 
-import { useRoles, useTitle } from '../permissions/data.js';
+import { useRoleNames, useTitle } from '../permissions/data.js';
 import { LINK_KINDS } from './fields.js';
 import {
   AccountPicker,
@@ -561,7 +561,7 @@ function BudgetRoleRow({ form }: { readonly form: Form }): ReactElement {
   const hint = useHint();
   const name = 'exceptionBudgetApproverRole';
   const label = companyLabel(t, keyExists(t), name);
-  const roles = useRoles().data?.data;
+  const roles = useRoleNames().data?.data;
   const title = useTitle();
   const saved = asText(form.current?.[name]);
   const found = roles?.find((role) => role.key === saved);
@@ -700,7 +700,7 @@ export function useCompanyRows(
           control={
             <span
               data-slot='currency-value'
-              className='flex min-h-8 items-center gap-2 rounded-lg border border-input bg-card px-2.5 text-sm pointer-coarse:min-h-11'
+              className='flex min-h-8 items-center gap-2 rounded-(--radius-control) border border-input bg-card px-2.5 text-sm pointer-coarse:min-h-11'
             >
               <span className='min-w-0 flex-1 truncate'>
                 {savedText('defaultCurrency') || t('accounting.company.unit')},{' '}

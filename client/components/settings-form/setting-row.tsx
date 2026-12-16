@@ -68,7 +68,7 @@ export function SettingRow({
       data-invalid={error ? true : undefined}
       data-target={target ? true : undefined}
       className={cn(
-        'relative grid scroll-mt-24 gap-x-7 gap-y-2 border-t px-4 py-3.5 first:border-t-0 @[640px]/settings:px-5 @[640px]/settings:grid-cols-[minmax(12rem,1fr)_minmax(0,26rem)]',
+        'group/row relative grid scroll-mt-24 gap-x-7 gap-y-2 border-t px-4 py-2.5 first:border-t-0 @[640px]/settings:px-5 @[640px]/settings:grid-cols-[minmax(12rem,1fr)_minmax(0,26rem)]',
         changed && 'bg-accent',
         target && 'z-[1] ring-2 ring-primary ring-inset',
         className,
@@ -85,7 +85,15 @@ export function SettingRow({
               : t('settingsForm.resultHere')}
           </span>
         ) : null}
-        <div className='flex flex-wrap items-baseline gap-x-2'>
+        {/* Nothing under the label: it stands on the middle line of its control. */}
+        <div
+          className={cn(
+            'flex flex-wrap items-baseline gap-x-2',
+            !hint &&
+              !explain &&
+              '@[640px]/settings:min-h-8 content-center group-has-data-[slot=read-only-value]/row:min-h-0! @[640px]/settings:pointer-coarse:min-h-11',
+          )}
+        >
           <label
             htmlFor={controlId}
             className='text-sm leading-snug font-medium'
@@ -380,7 +388,7 @@ export function ReadOnlyValue({
     <span
       data-slot='read-only-value'
       className={cn(
-        'flex min-h-8 items-center text-sm break-words',
+        'block text-sm leading-snug break-words',
         !has && 'text-muted-foreground',
       )}
     >

@@ -34,7 +34,9 @@ const BEFORE: Record<string, string[]> = {
   itemGroup: ['code', 'isGroup', 'name', 'parentItemGroup'],
   // G33 (2026-11-30): the one `address` box became the address by line and the contact (warehouse.json 132 to 195).
   // add-e4 made the warehouse a tree (parent, group); G33 the contact and address by line.
+  // Kho K2u (docs/design/kho-ui.md, the warehouse drawer) added the warehouse type and its stock account.
   warehouse: [
+    'account',
     'addressLine1',
     'addressLine2',
     'city',
@@ -47,6 +49,7 @@ const BEFORE: Record<string, string[]> = {
     'phoneNo',
     'pin',
     'state',
+    'warehouseType',
   ],
   customerGroup: [
     'code',

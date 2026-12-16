@@ -360,17 +360,18 @@ describe('the four groups of System settings', () => {
 
   it('keeps the address and the permission of every page that moved', async () => {
     const { routes } = await resolveAppRuntime(appRuntime);
-    const settings = {
-      resource: { type: 'settings', id: 'accounting.settings' },
-      action: 'read',
-    };
-    for (const group of ['system', 'selling', 'buying', 'stock']) {
+    for (const [group, id] of [
+      ['system', 'erp.systemSettings'],
+      ['selling', 'accounting.settings'],
+      ['buying', 'accounting.settings'],
+      ['stock', 'stock.settings'],
+    ] as const) {
       const name = `general${group[0]!.toUpperCase()}${group.slice(1)}Settings`;
       const route = find(routes, name);
       expect([route.id, route.path, route.authz]).toEqual([
         `erp2:${name}`,
         `/settings/general/${group}`,
-        settings,
+        { resource: { type: 'settings', id }, action: 'read' },
       ]);
     }
     expect(find(routes, 'authenticationSettings').id).toBe(

@@ -2,6 +2,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 
 import { CatalogPicker } from '#components/catalog-picker';
+import { PickedValue } from '#components/picked-value';
 import {
   ChoiceSettingRow,
   ReadOnlyValue,
@@ -42,8 +43,13 @@ export function useGeneralRows(
 
   const label = (row: SettingRowDefinition): string =>
     t(`generalSettings.${key}.${row.name}.label`);
-  const hint = (row: SettingRowDefinition): string =>
-    t(`generalSettings.${key}.${row.name}.hint`);
+  // Only a setting easily read wrong has a line under its label (vong-3-day-dan.md, 16).
+  const hint = (row: SettingRowDefinition): string | undefined =>
+    row.plain ? undefined : t(`generalSettings.${key}.${row.name}.hint`);
+  const hinted = (row: SettingRowDefinition): { hint?: string } => {
+    const text = hint(row);
+    return text ? { hint: text } : {};
+  };
   const optionLabel = (row: SettingRowDefinition, option: string): string =>
     t(`generalSettings.${key}.${row.name}.options.${option}.label`);
 
@@ -57,7 +63,7 @@ export function useGeneralRows(
           id={name}
           controlId={id}
           label={label(row)}
-          hint={hint(row)}
+          {...hinted(row)}
           checked={value(name) === true}
           readOnly={!canUpdate}
           changed={form.changed(name)}
@@ -77,7 +83,7 @@ export function useGeneralRows(
           id={name}
           controlId={id}
           label={label(row)}
-          hint={hint(row)}
+          {...hinted(row)}
           value={asText(value(name)) || row.options[0]}
           readOnly={!canUpdate}
           changed={form.changed(name)}
@@ -124,7 +130,7 @@ export function useGeneralRows(
           id={name}
           controlId={id}
           label={label(row)}
-          hint={hint(row)}
+          {...hinted(row)}
           changed={form.changed(name)}
           previous={textOfSaved()}
           error={error(name)}
@@ -180,23 +186,30 @@ export function useGeneralRows(
         id={name}
         controlId={id}
         label={label(row)}
-        hint={hint(row)}
+        {...hinted(row)}
         changed={form.changed(name)}
         error={error(name)}
         control={
-          <CatalogPicker
-            id={id}
-            label={label(row)}
-            noun={t(`generalSettings.${key}.${name}.noun`)}
-            source={row.source!}
-            invalid={error(name) !== undefined}
-            value={chosen}
-            icon={group.icon}
-            tone={group.tone}
-            clearable
-            disabled={!canUpdate}
-            onChange={(next) => set(name, next)}
-          />
+          canUpdate ? (
+            <CatalogPicker
+              id={id}
+              label={label(row)}
+              noun={t(`generalSettings.${key}.${name}.noun`)}
+              source={row.source!}
+              invalid={error(name) !== undefined}
+              value={chosen}
+              icon={group.icon}
+              tone={group.tone}
+              clearable
+              onChange={(next) => set(name, next)}
+            />
+          ) : (
+            <PickedValue
+              source={row.source!}
+              value={chosen ?? ''}
+              empty={t('generalSettings.unset')}
+            />
+          )
         }
       />
     );

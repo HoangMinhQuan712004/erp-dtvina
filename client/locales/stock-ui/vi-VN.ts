@@ -72,26 +72,19 @@ export const stockUi = {
     },
     valuationMethod: {
       label: 'Cách tính giá xuất mặc định',
-      hint: 'Mặt hàng chưa chọn riêng sẽ dùng cách này.',
       locked: 'Đã có dòng sổ kho.',
     },
     defaultMethod: { none: 'Chưa chọn' },
-    averagePeriod: {
-      label: 'Kỳ tính bình quân',
-      hint: 'Bình quân cuối kỳ tính theo tháng, một giá cho mọi kho.',
-      month: 'Tháng',
-    },
     allowNegativeStock: {
       label: 'Cho phép xuất âm kho',
       hint: 'Cho xuất khi tồn không đủ; giá lấy theo giá gần nhất.',
     },
     enableItemWiseInventoryAccount: {
       label: 'Tài khoản kho riêng cho từng nhóm hàng',
-      hint: 'Mỗi nhóm hàng có thể ghi vào tài khoản kho khác nhau.',
     },
     defaultInventoryAccount: {
       label: 'Tài khoản kho mặc định',
-      hint: 'Dùng khi kho, nhóm hàng và mặt hàng không chỉ định tài khoản.',
+      hint: 'Dùng khi kho và mặt hàng không có tài khoản riêng.',
     },
     stockCountShortageAccount: {
       label: 'Tài khoản thiếu khi kiểm kê',
@@ -112,15 +105,14 @@ export const stockUi = {
     },
     stockAuthRole: {
       label: 'Vai trò được ghi phiếu trong kỳ khoá',
-      hint: 'Người có vai trò này vẫn ghi được vào kỳ đã khoá.',
     },
     roleAllowedToCreateEditBackDatedTransactions: {
       label: 'Vai trò được ghi phiếu lùi ngày',
-      hint: 'Chỉ vai trò này được tạo hoặc sửa phiếu kho lùi ngày.',
+      hint: 'Để trống thì ai ghi được phiếu kho cũng lùi ngày được.',
     },
     validateMaterialTransferWarehouses: {
       label: 'Kiểm tra kho khi chuyển vật tư',
-      hint: 'Kho xuất và kho nhập phải cùng công ty và khác nhau.',
+      hint: 'Kho xuất và kho nhập phải khác nhau.',
     },
     defaultInTransitWarehouse: {
       label: 'Kho đang đi đường mặc định',
@@ -128,7 +120,6 @@ export const stockUi = {
     },
     defaultWarehouse: {
       label: 'Kho mặc định của mặt hàng',
-      hint: 'Mặt hàng mới lấy kho này khi chưa chọn kho.',
     },
     warehouseNoun: 'kho',
   },
@@ -313,12 +304,13 @@ export const stockUi = {
   },
   margins: {
     title: 'Tỷ lệ lợi nhuận biên',
-    description:
-      'Cho mặt hàng tính giá xuất theo giá bán lẻ. Có vì công ty đang có {{count}} mặt hàng dùng cách này.',
+    description: 'Cho {{count}} mặt hàng tính giá xuất theo giá bán lẻ.',
     formula: 'Giá xuất = giá bán chưa thuế nhân (1 − tỷ lệ).',
-    lawLead: 'Luật không quy định cách tìm tỷ lệ, phần mềm làm như sau:',
-    rule: 'lấy dòng đúng kho và nhóm hàng của dòng xuất; không có thì dòng "Mọi nhóm hàng" của kho đó; vẫn không có thì lên kho cha. Trong các dòng hợp, lấy dòng có ngày hiệu lực gần nhất không sau ngày ghi sổ. Giá bán lấy ở bảng giá của dòng; để trống thì lấy giá bán chuẩn của mặt hàng; không có cả hai thì phiếu không ghi sổ được.',
+    rule: 'Luật không quy định cách tìm tỷ lệ. Phần mềm lấy dòng đúng kho và nhóm hàng, không có thì lên kho cha.',
     search: 'Tìm kho, nhóm hàng',
+    rulePlain:
+      'Luật không quy định cách tìm tỷ lệ. Phần mềm lấy dòng đúng kho, không có thì lên kho cha.',
+    searchPlain: 'Tìm kho',
     groupWarehouse: 'kho nhóm',
     allGroups: 'Mọi nhóm hàng',
     standardPrice: 'Giá bán chuẩn của mặt hàng',

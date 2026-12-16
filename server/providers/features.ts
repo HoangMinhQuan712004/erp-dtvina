@@ -1,4 +1,5 @@
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
+import { inAppNotificationStoreToken } from '@nocobase/app-plugin-notification-in-app/server';
 import type { Application } from '@nocobase/app-server/application';
 import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
@@ -6,6 +7,7 @@ import { ServiceProvider } from '@nocobase/service-provider';
 import { auditServiceToken } from '../audit/service.js';
 import type { FeaturesConfig } from '../config/features.js';
 import { guardAuthorization } from '../features/authz.js';
+import { guardInbox } from '../features/inbox.js';
 import {
   FeatureError,
   featuresServiceToken,
@@ -31,6 +33,7 @@ export const SYSTEM_SETTINGS = {
 export default class FeaturesProvider extends ServiceProvider<Application> {
   readonly name = 'erp2/features';
   private release: (() => void) | undefined;
+  private releaseInbox: (() => void) | undefined;
 
   override register(): void {
     const container = this.app.container;
@@ -74,6 +77,12 @@ export default class FeaturesProvider extends ServiceProvider<Application> {
 
   override boot(): Promise<void> {
     const container = this.app.container;
+    if (container.has(inAppNotificationStoreToken))
+      this.releaseInbox = guardInbox(
+        container.resolve(inAppNotificationStoreToken),
+        () => container.resolve(featuresServiceToken).closed(),
+        () => container.resolve(databaseManagerToken).connection(),
+      );
     if (!container.has(authorizationToken)) return Promise.resolve();
     const authz = container.resolve(authorizationToken);
     this.release = guardAuthorization(
@@ -109,6 +118,7 @@ export default class FeaturesProvider extends ServiceProvider<Application> {
 
   override shutdown(): Promise<void> {
     this.release?.();
+    this.releaseInbox?.();
     return Promise.resolve();
   }
 }

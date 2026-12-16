@@ -71,8 +71,9 @@ Trạng thái đọc lại mỗi request (`memoizePerRequest`), không giữ tro
 
 ## Chưa lọc
 
-Số chưa đọc và thông báo cũ trong Hộp thư là của plugin, chưa lọc theo phần đã tắt. Số việc chờ duyệt và việc được giao
-đã lọc.
+Thông báo cũ về phần đã tắt rời Hộp thư (danh sách, số chưa đọc, tìm kiếm) và trở lại khi bật lại: `server/features/inbox.ts`
+bọc kho thông báo của plugin. Thông báo mới dẫn tới một địa chỉ kiểu khác thì khai cách nhận ra loại ở `aboutOf`. "Đọc hết"
+không đánh dấu các thông báo đang ẩn. Số việc chờ duyệt và việc được giao cũng đã lọc.
 
 ## Phần client
 
@@ -104,3 +105,12 @@ tắt được (`isSwitchableRoute`) không được vẽ.
 - With Bán hàng off the item has no selling price, so the Retail method and its margins page go too.
 - Lists that name types or kinds filter by `closed()`: process types, notification kinds (`erp2.accounting.*`), the audit list (no `accounting.chartLoad`, `withoutBooks` on the company's rows). A new such list does the same.
 - To look for leftovers, start an app with `FEATURES_DISABLED=accounting` on its own database and read every page for accounting words, the settings pages included.
+- Thiết lập kho and the number settings open with their own items (`stock.settings`, `erp.systemSettings`) with Kế toán on or off. Who holds
+  only `stock.settings` reads and saves the company's stock columns through `/accounting/company` (`COMPANY_STOCK_*` in
+  `server/features/company-access.ts`), and nothing else of the company.
+- Check a screen as a person with few rights, not only as the administrator: it showed a set account as "Chưa đặt" and a locked
+  method as a free choice.
+- "Phân hệ và tính năng" is one bordered list with ruled lines, not a card per subsystem; a small item is an indented line
+  under its subsystem (vong-3-day-dan.md, 17).
+- A field that names a role reads `erp/permissions/roleNames` (`useRoleNames`: key and title, everyone signed in). `useRoles` needs
+  "Vai trò" read and is only for the screens about roles: it turned the role fields of Thiết lập kho into empty text boxes.

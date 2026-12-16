@@ -4,6 +4,10 @@ import {
   AuthorizationClient,
   authorizationClientToken,
 } from '@nocobase/app-plugin-authorization/client';
+import {
+  AuthenticationProvider,
+  authenticationClientToken,
+} from '@nocobase/app-plugin-authentication/client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -34,6 +38,17 @@ const userRow = {
   roleScopes: {},
 };
 const options = { data: { roleScopes: [] } };
+/** What "Khoá tài khoản" reads before it may be confirmed: nothing waits for the person. */
+const lockReads: Record<string, unknown> = {
+  'erp/settingsFigures/lockPreview': {
+    data: {
+      approvals: { total: 0, destinations: [], samples: [] },
+      work: { assigned: 0, units: [] },
+    },
+  },
+  'erp/users/alice/sessions': { data: [] },
+};
+const locked = { data: { moved: { total: 0, destinations: [] }, kept: 0 } };
 
 describe.each([
   ['en-US', enUS],
@@ -72,8 +87,7 @@ describe.each([
         );
       expect(
         screen.queryByRole('button', {
-          name:
-            kind === 'users' ? copy.settings.newUser : copy.settings.newRole,
+          name: copy.userAdmin.addPerson.title,
         }),
       ).not.toBeInTheDocument();
       expect(
@@ -87,15 +101,25 @@ describe.each([
     'keeps a single creation entry for an authorized empty %s list',
     async (kind) => {
       await renderWithApp(
-        <Routes>
-          <Route path={`/settings/${kind}`} element={<UsersPage />} />
-        </Routes>,
+        // The "Tạo tài khoản ngay" form of the dialog reads the session.
+        <AuthenticationProvider>
+          <Routes>
+            <Route path={`/settings/${kind}`} element={<UsersPage />} />
+          </Routes>
+        </AuthenticationProvider>,
         {
           route: `/settings/${kind}`,
           locale: language,
           namespace,
           namespaces,
-          services,
+          services: (app: ClientApplication) => {
+            services(app);
+            app.container.instance(authenticationClientToken, {
+              getSession: async () => ({
+                data: { user: { id: 'admin' }, session: { id: 'session-1' } },
+              }),
+            } as never);
+          },
           fetch: answerApi(({ path }) => {
             if (path === 'authorization/permissions')
               return { data: { unrestricted: true, permissions: [] } };
@@ -104,21 +128,16 @@ describe.each([
           }),
         },
       );
-      expect(
-        (
-          await screen.findAllByRole('button', {
-            name:
-              kind === 'users' ? copy.settings.newUser : copy.settings.newRole,
-          })
-        )[0],
-      ).toHaveAttribute('href', `/settings/${kind}/create`);
+      // One "Thêm người" since 2026-12-13 (users-permissions.md): one dialog holding the invitation and the account.
+      const entry = (
+        await screen.findAllByRole('button', {
+          name: copy.userAdmin.addPerson.title,
+        })
+      )[0];
       // The page header's phone button is the same entry shown only below `sm`.
       expect(
         screen
-          .getAllByRole('button', {
-            name:
-              kind === 'users' ? copy.settings.newUser : copy.settings.newRole,
-          })
+          .getAllByRole('button', { name: copy.userAdmin.addPerson.title })
           .filter(
             (element) =>
               element.getAttribute('data-slot') !==
@@ -131,6 +150,15 @@ describe.each([
         expect(screen.getByRole('status').textContent).toBe(
           copy.listFeedback.empty,
         );
+      await userEvent.click(entry);
+      const dialog = await screen.findByRole('dialog', {
+        name: copy.userAdmin.addPerson.title,
+      });
+      expect(within(dialog).getAllByRole('radio')).toHaveLength(2);
+      for (const way of ['invite', 'create'] as const)
+        expect(
+          within(dialog).getByText(copy.userAdmin.addPerson[way].title),
+        ).toBeVisible();
     },
   );
 
@@ -222,12 +250,15 @@ it.each(['disable', 'enable', 'revokeSessions'] as const)(
     const response = new Promise((resolve) => {
       complete = resolve;
     });
-    const endpoint = action;
+    // "Disable" locks the account through the application's own route, after its preview.
+    const endpoint =
+      action === 'disable' ? 'erp/users/alice/lock' : `users/alice/${action}`;
     const calls = vi.fn(({ path }: { path: string }) => {
       if (path === 'authorization/permissions')
         return { data: { unrestricted: true, permissions: [] } };
       if (path === 'users/options') return options;
-      if (path === `users/alice/${endpoint}`) return response;
+      if (path === endpoint) return response;
+      if (path in lockReads) return lockReads[path];
       return {
         data: [
           {
@@ -260,39 +291,42 @@ it.each(['disable', 'enable', 'revokeSessions'] as const)(
       await screen.findByRole('menuitem', { name: label, exact: true }),
     );
     const dialog = await screen.findByRole('alertdialog');
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: label, exact: true }),
-    );
+    const confirm = within(dialog).getByRole('button', {
+      name: action === 'disable' ? enUS.usersRedo.lock.confirm : label,
+      exact: true,
+    });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await userEvent.click(confirm);
     await waitFor(() =>
       expect(calls).toHaveBeenCalledWith(
-        expect.objectContaining({ path: `users/alice/${endpoint}` }),
+        expect.objectContaining({ path: endpoint }),
       ),
     );
     expect(view.toasts()).toHaveLength(0);
-    expect(
-      within(dialog).getByRole('button', { name: label, exact: true }),
-    ).toBeDisabled();
+    expect(confirm).toBeDisabled();
     expect(
       within(dialog).getByRole('button', { name: enUS.settings.cancel }),
     ).toBeDisabled();
     complete(
-      action === 'revokeSessions'
-        ? { data: null }
-        : {
-            data: {
-              ...userRow,
-              disabledAt: action === 'disable' ? '2026-10-21T00:00:00Z' : null,
+      action === 'disable'
+        ? locked
+        : action === 'revokeSessions'
+          ? { data: null }
+          : {
+              data: {
+                ...userRow,
+                disabledAt: null,
+              },
             },
-          },
     );
     await waitFor(() =>
       expect(view.toasts()).toMatchObject([
         {
           type: 'success',
-          title: enUS.settings.userActionSaved[action].replace(
-            '{{name}}',
-            'Alice',
-          ),
+          title: (action === 'disable'
+            ? enUS.usersRedo.lock.done
+            : enUS.settings.userActionSaved[action]
+          ).replace('{{name}}', 'Alice'),
         },
       ]),
     );
@@ -300,9 +334,7 @@ it.each(['disable', 'enable', 'revokeSessions'] as const)(
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
     );
     expect(
-      calls.mock.calls.filter(
-        ([call]) => call.path === `users/alice/${endpoint}`,
-      ),
+      calls.mock.calls.filter(([call]) => call.path === endpoint),
     ).toHaveLength(1);
   },
 );
@@ -317,7 +349,8 @@ it('keeps a failed account action in its dialog with no success toast', async ()
       if (path === 'authorization/permissions')
         return { data: { unrestricted: true, permissions: [] } };
       if (path === 'users/options') return options;
-      if (path === 'users/alice/disable')
+      if (path in lockReads) return lockReads[path];
+      if (path === 'erp/users/alice/lock')
         return Response.json(
           { error: { code: 'FORBIDDEN', message: 'internal details' } },
           { status: 403 },
@@ -335,9 +368,11 @@ it('keeps a failed account action in its dialog with no success toast', async ()
     await screen.findByRole('menuitem', { name: 'Disable', exact: true }),
   );
   const dialog = await screen.findByRole('alertdialog');
-  await userEvent.click(
-    within(dialog).getByRole('button', { name: 'Disable', exact: true }),
-  );
+  const confirm = within(dialog).getByRole('button', {
+    name: enUS.usersRedo.lock.confirm,
+  });
+  await waitFor(() => expect(confirm).toBeEnabled());
+  await userEvent.click(confirm);
   expect(await within(dialog).findByText(enUS.settings.denied)).toBeVisible();
   expect(view.toasts()).toHaveLength(0);
   expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeEnabled();

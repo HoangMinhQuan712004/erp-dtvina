@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#components/ui/select';
-import { useRoles, useTitle } from '../permissions/data.js';
+import { useRoleNames, useTitle } from '../permissions/data.js';
 import { MoneyInput } from '../../catalogs/money-input.js';
 import { filterQuery } from './use-has-choices.js';
 import { BookOpenText, CalendarClock, Landmark } from 'lucide-react';
@@ -193,7 +193,7 @@ export function RoleField({
   readonly label?: string;
 }): ReactElement {
   const { t } = useTranslation();
-  const roles = useRoles();
+  const roles = useRoleNames();
   const title = useTitle();
   const list = roles.data?.data;
   if (!list)

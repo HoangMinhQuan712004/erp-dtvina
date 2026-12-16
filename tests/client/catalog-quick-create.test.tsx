@@ -9,7 +9,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Shapes } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
   DescribedField,
@@ -175,6 +175,12 @@ async function renderForm(view: ReactElement = <Form />) {
 const field_ = (name: string) => screen.getByRole('combobox', { name });
 const search = () => screen.findByRole('combobox', { name: copy.search });
 
+// The picker loads the Add dialog on demand. Transforming that module for the first time takes longer than a `findBy`
+// waits, so it is loaded once before the tests.
+beforeAll(async () => {
+  await import('../../client/pages/catalogs/quick-create.js');
+}, 60_000);
+
 beforeEach(() => {
   actions = ['view', 'create'];
   refuse = false;
@@ -188,7 +194,9 @@ describe('the creating row of a catalog picker', () => {
     const user = await renderForm();
     await user.click(field_('Group'));
     await screen.findByRole('option', { name: /Pro tools/u });
-    expect(screen.queryByRole('option', { name: /Create item group/u })).toBeNull();
+    expect(
+      screen.queryByRole('option', { name: /Create item group/u }),
+    ).toBeNull();
     await user.type(await search(), 'pro');
     const row = await screen.findByRole('option', {
       name: 'Create item group “pro”',

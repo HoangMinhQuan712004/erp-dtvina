@@ -57,26 +57,19 @@ export const stockUi = {
     },
     valuationMethod: {
       label: '默认计价方式',
-      hint: '未单独选择的物料使用此方式。',
       locked: '库存账已有记录。',
     },
     defaultMethod: { none: '未选择' },
-    averagePeriod: {
-      label: '平均期间',
-      hint: '加权平均按月计算，所有仓库一个单价。',
-      month: '月',
-    },
     allowNegativeStock: {
       label: '允许负库存',
       hint: '库存不足也可发出，按最近的单价。',
     },
     enableItemWiseInventoryAccount: {
       label: '按物料组设库存科目',
-      hint: '每个物料组可记入不同的库存科目。',
     },
     defaultInventoryAccount: {
       label: '默认库存科目',
-      hint: '仓库、物料组和物料均未指定科目时使用。',
+      hint: '仓库和物料没有自己的科目时使用。',
     },
     stockCountShortageAccount: {
       label: '盘亏科目',
@@ -97,15 +90,14 @@ export const stockUi = {
     },
     stockAuthRole: {
       label: '可在冻结期间记账的角色',
-      hint: '拥有此角色的人仍可记入冻结期间。',
     },
     roleAllowedToCreateEditBackDatedTransactions: {
       label: '可补记过去日期的角色',
-      hint: '只有此角色能创建或修改倒签的库存单据。',
+      hint: '留空表示能记库存单据的人都可倒签。',
     },
     validateMaterialTransferWarehouses: {
       label: '调拨时校验仓库',
-      hint: '发出仓和收入仓须属同一公司且不同。',
+      hint: '发出仓和收入仓必须不同。',
     },
     defaultInTransitWarehouse: {
       label: '默认在途仓',
@@ -113,7 +105,6 @@ export const stockUi = {
     },
     defaultWarehouse: {
       label: '物料默认仓库',
-      hint: '新物料未选仓库时使用此仓库。',
     },
     warehouseNoun: '仓库',
   },
@@ -290,12 +281,13 @@ export const stockUi = {
   },
   margins: {
     title: '零售毛利率',
-    description:
-      '用于按零售价计价发出的物料。因为公司有 {{count}} 个物料使用此方式而显示。',
+    description: '用于 {{count}} 个按零售价计价发出的物料。',
     formula: '发出价 = 不含税售价 ×（1 − 毛利率）。',
-    lawLead: '法规未规定如何取得毛利率，软件按以下方式处理：',
-    rule: '取与发出行的仓库和物料组一致的行；没有则取该仓库的“所有物料组”行；仍没有则向上取父仓库。在符合的行中，取生效日期不晚于记账日且最近的一行。售价取该行的价目表；留空则取物料的标准售价；两者都没有则单据无法记账。',
+    rule: '法规未规定如何取得毛利率。软件取该仓库和物料组的行，没有则取父仓库的行。',
     search: '搜索仓库、物料组',
+    rulePlain:
+      '法规未规定如何取得毛利率。软件取该仓库的行，没有则取父仓库的行。',
+    searchPlain: '搜索仓库',
     groupWarehouse: '仓库组',
     allGroups: '所有物料组',
     standardPrice: '物料标准售价',

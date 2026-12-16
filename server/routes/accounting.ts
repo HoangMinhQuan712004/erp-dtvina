@@ -1,6 +1,8 @@
 import {
   booksOff,
   COMPANY_OPEN_FIELDS,
+  COMPANY_STOCK_READ,
+  COMPANY_STOCK_WRITE,
   companySettingsItem,
 } from '../features/company-access.js';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
@@ -46,6 +48,9 @@ import {
 import { translate } from './documents.js';
 
 const SETTINGS = { type: 'settings', id: ACCOUNTING_SETTINGS.id } as const;
+const STOCK_SETTINGS = 'stock.settings';
+/** Set on a request let in by `stock.settings` alone. */
+const STOCK_ONLY = 'companyStockOnly';
 const BASE = '/accounting';
 const tags = ['Accounting'];
 /** A chart file is a few hundred rows; two megabytes is far above any real one. */
@@ -332,31 +337,36 @@ export const accountingRoutes: AppApiRouteContribution<Application> =
     const allowedCompany = (action: 'read' | 'update') =>
       createMiddleware(async (context, next) => {
         const item = await companySettingsItem(app);
-        if (
-          !(await authzOf(context).can({
-            resource: { type: 'settings', id: item },
-            action,
-          }))
-        )
+        const may = (id: string) =>
+          authzOf(context).can({ resource: { type: 'settings', id }, action });
+        const whole = await may(item);
+        if (!whole && !(await may(STOCK_SETTINGS)))
           throw new ApiError({
             status: 'PERMISSION_DENIED',
             reason: 'ACCOUNTING_SETTINGS_FORBIDDEN',
             domain: 'accounting',
             message: `Needs ${item} ${action}.`,
           });
+        context.set(STOCK_ONLY as never, !whole as never);
         await next();
       });
+    const stockOnly = (context: Context) =>
+      context.get(STOCK_ONLY as never) === true;
     /** The currency stays readable: amounts are printed with it. */
-    const shownCompany = async (company: object) =>
-      (await booksOff(app))
+    const shownCompany = async (context: Context, company: object) => {
+      const off = await booksOff(app);
+      const narrow = stockOnly(context);
+      return off || narrow
         ? Object.fromEntries(
             Object.entries(company).filter(
               ([name]) =>
                 name === 'defaultCurrency' ||
-                COMPANY_OPEN_FIELDS.includes(name),
+                ((!off || COMPANY_OPEN_FIELDS.includes(name)) &&
+                  (!narrow || COMPANY_STOCK_READ.includes(name))),
             ),
           )
         : company;
+    };
 
     /**
      * The read-only choice lists a report's filter bar uses are open to whoever may view the reports as well as to whoever may
@@ -370,7 +380,13 @@ export const accountingRoutes: AppApiRouteContribution<Application> =
         (await authz.can({
           resource: { type: 'settings', id: REPORT_ACCESS.id },
           action: 'view',
-        }));
+        })) ||
+        // Thiết lập kho picks the inventory and count accounts.
+        (context.req.param('kind') === 'account' &&
+          (await authz.can({
+            resource: { type: 'settings', id: STOCK_SETTINGS },
+            action: 'read',
+          })));
       if (!reads)
         throw new ApiError({
           status: 'PERMISSION_DENIED',
@@ -390,13 +406,13 @@ export const accountingRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'The company',
         description:
-          'The one company: its name, currency, default accounts and the accounting options of its form. Dates are `YYYY-MM-DD`. Needs `accounting.settings` read.',
+          'The one company: its name, currency, default accounts and the accounting options of its form. Dates are `YYYY-MM-DD`. Needs `accounting.settings` read; with only `stock.settings` read it answers the stock columns Thiết lập kho shows.',
         operationId: 'getAccountingCompany',
         responses: { '200': dataResponse(CompanySchema), ...errors },
       }),
       async (context) =>
         context.json({
-          data: await shownCompany(await accounting().company()),
+          data: await shownCompany(context, await accounting().company()),
         }),
     );
 
@@ -439,7 +455,7 @@ export const accountingRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Save the company',
         description:
-          'The fields sent change, the rest stay. A default account must be an active ledger account in the company currency (400 `ACCOUNTING_COMPANY_ACCOUNT_INVALID`); the currency cannot change once there are entries (409 `ACCOUNTING_COMPANY_CURRENCY_LOCKED`). The root cost centre follows the name. Written to the audit trail. Needs `accounting.settings` update.',
+          'The fields sent change, the rest stay. A default account must be an active ledger account in the company currency (400 `ACCOUNTING_COMPANY_ACCOUNT_INVALID`); the currency cannot change once there are entries (409 `ACCOUNTING_COMPANY_CURRENCY_LOCKED`). The root cost centre follows the name. Written to the audit trail. Needs `accounting.settings` update; `stock.settings` update saves the stock columns only.',
         operationId: 'updateAccountingCompany',
         responses: { '200': dataResponse(CompanySchema), ...errors },
       }),
@@ -447,11 +463,12 @@ export const accountingRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const input = context.req.valid('json');
         const off = await booksOff(app);
-        const hidden = off
-          ? Object.keys(input).find(
-              (name) => !COMPANY_OPEN_FIELDS.includes(name),
-            )
-          : undefined;
+        const narrow = stockOnly(context);
+        const hidden = Object.keys(input).find(
+          (name) =>
+            (off && !COMPANY_OPEN_FIELDS.includes(name)) ||
+            (narrow && !COMPANY_STOCK_WRITE.includes(name)),
+        );
         if (hidden)
           throw new ApiError({
             status: 'INVALID_ARGUMENT',
@@ -462,7 +479,7 @@ export const accountingRoutes: AppApiRouteContribution<Application> =
         const company = await translate(() =>
           accounting().updateCompany(userOf(context), input as never),
         );
-        return context.json({ data: await shownCompany(company) });
+        return context.json({ data: await shownCompany(context, company) });
       },
     );
 

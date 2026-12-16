@@ -202,7 +202,7 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
       async (context) => {
         const { period } = context.req.valid('param');
         const view = await translate(() => periods().preview(period));
-        const off = (await app.container.resolve(featuresServiceToken).closed());
+        const off = await app.container.resolve(featuresServiceToken).closed();
         return context.json({
           data: off.has('accounting') ? withoutPeriodEntries(view) : view,
         });
@@ -477,7 +477,17 @@ export const stockValuationRoutes: AppApiRouteContribution<Application> =
     // Change of method ------------------------------------------------------------------------------------------------------
     router.get(
       '/stock/valuation/method-changes',
-      allowed('stock.methodChange', 'read'),
+      // Thiết lập kho reads whether the ledger locks its default method, so its own item is enough to see them.
+      createMiddleware(async (context, next) => {
+        const authz = authzOf(context);
+        const read = (id: string) => ({
+          resource: { type: 'settings', id },
+          action: 'read',
+        });
+        if (!(await authz.can(read('stock.settings'))))
+          await authz.require(read('stock.methodChange'));
+        await next();
+      }),
       describeRoute({
         tags,
         summary:

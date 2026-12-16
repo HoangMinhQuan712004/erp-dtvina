@@ -1,7 +1,8 @@
 /** System, Selling, Buying and Stock Settings (`client/pages/settings/general`); the three languages carry the same keys. */
 export const generalSettings = {
   title: 'General settings',
-  description: 'System, Selling, Buying and Stock Settings, as ERPNext keeps them.',
+  description:
+    'System, Selling, Buying and Stock Settings, as ERPNext keeps them.',
   on: 'On',
   off: 'Off',
   unset: 'Not set',
@@ -9,13 +10,14 @@ export const generalSettings = {
   system: {
     tab: 'System',
     title: 'Number format',
-    description: 'How amounts are rounded and how many digits they have, for every screen.',
+    description:
+      'How amounts are rounded and how many digits they have, for every screen.',
     roundingMethod: {
       label: 'Rounding method',
       hint: 'How the half is rounded in invoices and payments.',
       options: {
         bankers: {
-          label: 'Banker\'s Rounding',
+          label: "Banker's Rounding",
           description: 'The half goes to the even digit: 2.5 is 2, 3.5 is 4.',
         },
         commercial: {
@@ -41,7 +43,7 @@ export const generalSettings = {
           label: '# ###,##',
         },
         apostropheDot2: {
-          label: '#\'###.##',
+          label: "#'###.##",
         },
         commaSpaceDot2: {
           label: '#, ###.##',
@@ -76,14 +78,15 @@ export const generalSettings = {
   selling: {
     tab: 'Selling',
     title: 'Selling settings',
-    description: 'How a customer is named and what a new customer and a sale start with.',
+    description:
+      'How a customer is named and what a new customer and a sale start with.',
     custMasterName: {
       label: 'Customer naming by',
       hint: 'By name, the customer is called by its name; a second one with the same name becomes "name - 1". By series, a number is issued.',
       options: {
         name: {
           label: 'Customer name',
-          description: 'The name is the customer\'s code.',
+          description: "The name is the customer's code.",
         },
         series: {
           label: 'Naming series',
@@ -103,7 +106,7 @@ export const generalSettings = {
     },
     sellingPriceList: {
       label: 'Default selling price list',
-      hint: 'The price list a new item\'s standard price is written to when the item and its group name none.',
+      hint: "The price list a new item's standard price is written to when the item and its group name none.",
       noun: 'price list',
     },
   },
@@ -117,7 +120,7 @@ export const generalSettings = {
       options: {
         name: {
           label: 'Supplier name',
-          description: 'The name is the supplier\'s code.',
+          description: "The name is the supplier's code.",
         },
         series: {
           label: 'Naming series',
@@ -142,11 +145,11 @@ export const generalSettings = {
     description: 'How an item is named and what a new item starts with.',
     itemNamingBy: {
       label: 'Item naming by',
-      hint: 'By item code, the code is typed and required. By series, a number is issued.',
       options: {
         code: {
           label: 'Item code',
-          description: 'The code is typed when the item is made and cannot repeat.',
+          description:
+            'The code is typed when the item is made and cannot repeat.',
         },
         series: {
           label: 'Naming series',
@@ -156,12 +159,10 @@ export const generalSettings = {
     },
     itemGroup: {
       label: 'Default item group',
-      hint: 'A new item starts in this group.',
       noun: 'item group',
     },
     stockUom: {
       label: 'Default unit of measure',
-      hint: 'A new item starts with this unit.',
       noun: 'unit of measure',
     },
   },

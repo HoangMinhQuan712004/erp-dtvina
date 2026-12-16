@@ -762,6 +762,19 @@ export class PermissionAdminService {
     return via;
   }
 
+  /** Key and title of every role, for a field that names one; who holds them and what they grant stays with `listRoles`. */
+  async roleNames(): Promise<Pick<RoleSummary, 'key' | 'title'>[]> {
+    return (await this.sets.list())
+      .filter((set) => !this.sets.protection(set.key)?.hidden)
+      .map((set) => ({ key: set.key, title: set.title }))
+      .sort((a, b) =>
+        titleText(a.title, a.key).localeCompare(
+          titleText(b.title, b.key),
+          'vi',
+        ),
+      );
+  }
+
   async listRoles(): Promise<RoleSummary[]> {
     const sets = (await this.sets.list()).filter(
       (set) => !this.sets.protection(set.key)?.hidden,

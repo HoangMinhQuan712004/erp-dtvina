@@ -19,6 +19,7 @@ import {
   TableRow,
 } from '#components/ui/table';
 import { useListData } from '#hooks/use-list-data';
+import { companyToday } from '#lib/company-day';
 import { dayText } from '#lib/day-text';
 import { useFeatureOff } from '#lib/features';
 
@@ -46,7 +47,6 @@ const NEXT_DAY = (end: string): string => {
   next.setUTCDate(next.getUTCDate() + 1);
   return next.toISOString().slice(0, 10);
 };
-const today = (): string => new Date().toISOString().slice(0, 10);
 
 type Shown = 'open' | 'pending' | 'running' | 'closed' | 'failed';
 
@@ -55,7 +55,7 @@ function shownOf(row: PeriodView): Shown {
   if (row.status === 'Closed') return 'closed';
   if (row.status === 'Queued' || row.status === 'Running') return 'running';
   if (row.status === 'Failed') return 'failed';
-  return row.endDate >= today() ? 'open' : 'pending';
+  return row.endDate >= companyToday() ? 'open' : 'pending';
 }
 
 const CHIP = {
@@ -187,7 +187,9 @@ export function PeriodClosePage(): ReactElement {
 
   const monthNumber = (period: string): string =>
     monthText(period).split('/')[0].replace(/^0/u, '');
-  const year = rows[0] ? rows[0].period.slice(0, 4) : today().slice(0, 4);
+  const year = rows[0]
+    ? rows[0].period.slice(0, 4)
+    : companyToday().slice(0, 4);
   const chip = (row: PeriodView): ReactElement => {
     const shown = shownOf(row);
     return (
@@ -308,7 +310,7 @@ export function PeriodClosePage(): ReactElement {
 
       {periodic ? (
         mayCarry ? (
-          <PeriodClosingCard today={today()} />
+          <PeriodClosingCard today={companyToday()} />
         ) : null
       ) : (
         <section

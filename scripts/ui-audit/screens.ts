@@ -261,6 +261,12 @@ export async function buildScreens(
     { path: '/settings/runtimes', title: 'AI, Nơi chạy' },
     { path: '/settings/skills', title: 'AI, Skill' },
     { path: '/settings/usage', title: 'AI, Mức sử dụng' },
+    // The settings forms and the switch page (2026-12-16): the rows of `SettingRow` in each of their uses.
+    { path: '/settings/features', title: 'Phân hệ và tính năng' },
+    { path: '/settings/general/stock', title: 'Thiết lập kho' },
+    { path: '/stock/retail-margins', title: 'Tỷ lệ lợi nhuận biên' },
+    { path: '/settings/accounting/company', title: 'Công ty' },
+    { path: '/settings/accounting/settings', title: 'Cách hạch toán' },
     // Round 3 (vong-3): Trang chủ is the first page of every signed-in person; the sign-in page is measured with no session.
     { path: '/', title: 'Trang chủ' },
     { path: '/login', title: 'Đăng nhập', signedOut: true },

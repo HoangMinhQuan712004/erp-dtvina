@@ -18,6 +18,19 @@ export async function companySettingsItem(app: Application): Promise<string> {
   return (await booksOff(app)) ? SYSTEM_SETTINGS.id : ACCOUNTING_SETTINGS.id;
 }
 
+/** The company's columns Thiết lập kho reads (the first three) and saves: open to whoever holds `stock.settings` as well. */
+export const COMPANY_STOCK_READ: readonly string[] = [
+  'companyName',
+  'framework',
+  'inventoryAccountingMethod',
+  'enableItemWiseInventoryAccount',
+  'defaultInventoryAccount',
+  'defaultInTransitWarehouse',
+  'defaultWarehouse',
+];
+export const COMPANY_STOCK_WRITE: readonly string[] =
+  COMPANY_STOCK_READ.slice(3);
+
 /** What the Company screen still shows and saves with Kế toán off; the rest of the row is the books'. */
 export const COMPANY_OPEN_FIELDS: readonly string[] = [
   'companyName',

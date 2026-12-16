@@ -36,7 +36,7 @@ export function SettingsGroup({
       aria-labelledby={headingId}
       className='scroll-mt-4 overflow-hidden rounded-xl border bg-card text-card-foreground'
     >
-      <header className='flex items-start gap-3 p-4'>
+      <header className='flex items-start gap-3 px-4 py-3'>
         <IconTile icon={icon} tone={tone} size={32} />
         <div className='flex min-w-0 flex-col gap-0.5'>
           <h2

@@ -442,6 +442,8 @@ export function CatalogPicker({
         // (44px touch) of the inputs beside it (py-1 / py-2.5 + a 20px line + the border stay under the minimum).
         // The arrow, and the × when there is one, sit inside the box at its right edge: the text leaves room for them.
         '[&>svg]:absolute [&>svg]:top-2 [&>svg]:right-2.5 pointer-coarse:[&>svg]:top-3.5 relative h-auto min-h-8 w-full min-w-0 flex-1 justify-between py-1 pr-9 font-normal whitespace-normal pointer-coarse:min-h-11 pointer-coarse:py-2.5',
+        // The same line as the inputs and selects beside it in a form (the outline button's own is fainter).
+        !bare && 'border-input',
         hasClear && 'pr-[3.75rem] pointer-coarse:pr-[4.5rem]',
         clamp === 1 && 'whitespace-nowrap',
         // A chosen value of a bare cell reads as text, so it keeps only 24px at its right edge: the arrow and the × show on hover

@@ -8,15 +8,18 @@ import {
 import type { Tone } from '#components/tone';
 import { withTone } from '#lib/module-tone';
 
-// The settings are the same item as Accounts Settings: whoever may read or save those reads and saves these (no grant is made).
-const SETTINGS_READ = {
-  resource: { type: 'settings', id: 'accounting.settings' },
-  action: 'read',
+// Kho's and the number settings have a permission item of their own (server/routes/erp-settings.ts); Bán hàng's and Mua
+// hàng's are the books' (those two need Kế toán).
+const ITEMS = {
+  system: 'erp.systemSettings',
+  selling: 'accounting.settings',
+  buying: 'accounting.settings',
+  stock: 'stock.settings',
 } as const;
 
 /**
  * System Settings, Selling Settings, Buying Settings and Stock Settings of ERPNext/Frappe (docs/design/catalogs.md,
- * "Cài đặt"), all four under the settings item `accounting.settings`.
+ * "Cài đặt"), each under the settings item `ITEMS` names.
  *
  * They were the four tabs of one module, Cài đặt chung, which mixed the system's settings with those of three business
  * modules (docs/design/quy-hoach-erp.md, L6). Each is now a page of its own: Định dạng số among the shared
@@ -35,7 +38,10 @@ const page = (
   name,
   path: `/general/${group}`,
   auth: 'required' as const,
-  authz: SETTINGS_READ,
+  authz: {
+    resource: { type: 'settings', id: ITEMS[group] },
+    action: 'read',
+  } as const,
   navigation: withTone({
     title: `generalSettings.${group}.title`,
     description: `generalSettings.${group}.description`,

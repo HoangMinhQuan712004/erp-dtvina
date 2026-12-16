@@ -465,9 +465,17 @@ it('refreshes a filtered list after disabling a user, corrects an empty last pag
         if (path === 'authorization/permissions')
           return { data: { unrestricted: true, permissions: [] } };
         if (path === 'users/options') return options;
-        if (path === 'users/alice/disable') {
+        if (path === 'erp/settingsFigures/lockPreview')
+          return {
+            data: {
+              approvals: { total: 0, destinations: [], samples: [] },
+              work: { assigned: 0, units: [] },
+            },
+          };
+        if (path === 'erp/users/alice/sessions') return { data: [] };
+        if (path === 'erp/users/alice/lock') {
           disabled = true;
-          return { data: { ...row, disabledAt: '2026-10-21T00:00:00Z' } };
+          return { data: { moved: { total: 0, destinations: [] }, kept: 0 } };
         }
         return {
           data: disabled ? [] : [row],
@@ -485,12 +493,11 @@ it('refreshes a filtered list after disabling a user, corrects an empty last pag
   await user.click(
     await screen.findByRole('menuitem', { name: 'Disable', exact: true }),
   );
-  await user.click(
-    within(screen.getByRole('alertdialog')).getByRole('button', {
-      name: 'Disable',
-      exact: true,
-    }),
-  );
+  const confirm = within(screen.getByRole('alertdialog')).getByRole('button', {
+    name: enUS.usersRedo.lock.confirm,
+  });
+  await waitFor(() => expect(confirm).toBeEnabled());
+  await user.click(confirm);
   await waitFor(() =>
     expect(
       screen.queryByText('Alice', { exact: true }),

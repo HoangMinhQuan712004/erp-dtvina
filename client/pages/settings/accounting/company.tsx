@@ -61,7 +61,7 @@ const LETTER_HEAD_SOURCE = 'documents/salesInvoice/options/letterHead';
  */
 const STACKED_ROWS =
   '[&_[data-slot=setting-row]]:grid-cols-1 [&_[data-slot=setting-row]]:gap-y-1.5 [&_[data-slot=setting-row]]:border-0 [&_[data-slot=setting-row]]:bg-transparent [&_[data-slot=setting-row]]:p-0 ' +
-  '[&_[data-slot=setting-row]>div:first-child]:contents [&_[data-slot=setting-row]>div:first-child>p]:order-1 [&_[data-slot=setting-row]>div:first-child>button]:order-1 ' +
+  '[&_[data-slot=setting-row]>div:first-child]:contents [&_[data-slot=setting-row]>div:first-child>div]:min-h-0! [&_[data-slot=setting-row]>div:first-child>p]:order-1 [&_[data-slot=setting-row]>div:first-child>button]:order-1 ' +
   '[&_[data-slot=setting-row]_label]:text-13 [&_[data-slot=setting-row]_label]:font-medium [&_[data-slot=setting-row]_label]:text-muted-foreground ' +
   '[&_[data-slot=changed-chip]]:hidden [&_[data-slot=previous-value]]:hidden';
 const SPAN_HALF = 'col-span-6 @[600px]/settings:col-span-3';

@@ -25,6 +25,14 @@ export function useCatalog() {
   return useSettingsData<{ data: Catalog }>('erp/permissions/catalog');
 }
 
+/** The roles as key and title, for a field that names one: open to everyone signed in, unlike `useRoles`. */
+export function useRoleNames() {
+  return useSettingsData<{ data: Pick<RoleSummary, 'key' | 'title'>[] }>(
+    'erp/permissions/roleNames',
+    true,
+  );
+}
+
 export function useRoles() {
   return useSettingsData<{ data: RoleSummary[] }>(ROLES_PATH, true);
 }

@@ -159,15 +159,25 @@ describe('the routes of the record drawers', () => {
       path: 'edit/:seriesId',
       presentation: { kind: 'drawer' },
     });
-    // A type's page is the right column of the list of types since 2026-12-12; only "Thêm bước duyệt" is a drawer over it.
+    // A type's flow is a page of its own since 2026-12-13 (docs/design/luong-duyet-dag.md, 5.2): steps are added on the
+    // diagram, so no "new step" drawer is left; the state diagram and the parameters are drawers over it.
     expect(routeNamed(processRoutes, 'processDefinition')).toMatchObject({
-      path: ':type',
+      path: '/process/definitions/:type',
     });
     expect(routeNamed(processRoutes, 'processDefinition')).not.toHaveProperty(
       'presentation',
     );
-    expect(routeNamed(processRoutes, 'processStepNew')).toMatchObject({
-      path: 'steps/new',
+    expect(routeNamed(processRoutes, 'processStepNew')).toBeUndefined();
+    expect(routeNamed(processRoutes, 'processDiagram')).toMatchObject({
+      path: 'diagram',
+      presentation: { kind: 'drawer' },
+    });
+    expect(routeNamed(processRoutes, 'processParameters')).toMatchObject({
+      path: 'parameters',
+      authz: {
+        resource: { type: 'settings', id: 'process' },
+        action: 'parameters',
+      },
       presentation: { kind: 'drawer' },
     });
     // The profile is a drawer over the page it opens from (owner, 2026-11-24, roles-page-ui.md, mục 4, "Biến thể"):
@@ -284,7 +294,25 @@ const series = (id: string, overrides: Record<string, unknown> = {}) => ({
   periodKey: '2026',
   ...overrides,
 });
+const invoiceNumbering = {
+  type: 'invoice',
+  kind: 'document',
+  title: 'Invoice',
+  subsystem: 'sales',
+  manualNumber: false,
+  manualSetting: null,
+  series: [
+    series('hy', { used: true, usedInPeriod: 0 }),
+    series('invoice:default', {
+      pattern: 'INVOICE-{YYYY}-{#####}',
+      next: 'INVOICE-2026-00001',
+      isDefault: true,
+      usedInPeriod: 0,
+    }),
+  ],
+};
 const answerNumbering = (call: ApiCall) => {
+  if (call.path === 'numbering/overview') return { data: [invoiceNumbering] };
   if (call.path === 'numbering/types')
     return {
       data: [
@@ -297,23 +325,7 @@ const answerNumbering = (call: ApiCall) => {
       ],
     };
   if (call.path === 'numbering/types/invoice' && call.method === 'GET')
-    return {
-      data: {
-        type: 'invoice',
-        kind: 'document',
-        title: 'Invoice',
-        subsystem: 'sales',
-        manualNumber: false,
-        manualSetting: null,
-        series: [
-          series('hy', { used: true }),
-          series('invoice:default', {
-            pattern: 'INVOICE-{YYYY}-{#####}',
-            isDefault: true,
-          }),
-        ],
-      },
-    };
+    return { data: invoiceNumbering };
   if (call.path === 'documents/invoice')
     return { data: { key: 'invoice', fields: [] } };
   return { data: [] };
@@ -335,15 +347,21 @@ describe('a numbering pattern', () => {
       '/settings/numbering?type=invoice',
       answerNumbering,
     );
-    const list = await screen.findByRole(
-      'list',
-      { name: 'Patterns of Invoice' },
-      LOAD,
+    // One table of every type since 2026-12-12 (docs/design/lam-lai-5-module.md, "Vòng 2"): a type's patterns are rows
+    // under it, and a click on one opens it.
+    await screen.findByText('HY-2026-0001', {}, LOAD);
+    // A row opens only once the right to edit is known; the type's switch is enabled from then on. The rows are drawn
+    // again then, so the pattern is looked up after the wait.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('switch', { name: /: Invoice$/u }),
+      ).not.toHaveAttribute('data-disabled'),
     );
-    const row = within(list).getAllByRole('listitem')[0];
-    await user.click(row);
+    await user.click(screen.getByText('HY-2026-0001'));
     expect(location()).toBe('/settings/numbering/edit/hy?type=invoice');
-    const drawer = await screen.findByRole('dialog', { name: 'Edit pattern' });
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Edit pattern: Default pattern',
+    });
     expect(drawer).toHaveAttribute('data-presentation', 'drawer');
     await user.click(within(drawer).getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>

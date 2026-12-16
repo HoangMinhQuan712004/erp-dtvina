@@ -20,10 +20,7 @@ import { Hono, type Context } from 'hono';
 import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
 
-import {
-  isResourceClosed,
-  visibleAdminOptions,
-} from '../features/authz.js';
+import { isResourceClosed, visibleAdminOptions } from '../features/authz.js';
 import { featuresServiceToken } from '../features/service.js';
 import { DOCUMENT_IDENTITY_TONES } from '../documents/tone.js';
 import { ORG_SETTINGS } from '../providers/organization.js';
@@ -438,6 +435,20 @@ export const permissionRoutes: AppApiRouteContribution<Application> =
           ),
         });
       },
+    );
+
+    // Signed in is enough (router.use above): the same names stand in every approval's progress. A settings or catalog form has fields
+    // that name a role, and whoever may edit that form need not hold "Vai trò".
+    router.get(
+      '/erp/permissions/roleNames',
+      describeRoute({
+        tags: ['Permissions'],
+        summary: 'Key and title of every role, for fields that name a role',
+        operationId: 'listErpRoleNames',
+        responses: { '200': dataResponse(z.array(Any)), ...errors },
+      }),
+      async (context) =>
+        context.json({ data: await translate(() => service().roleNames()) }),
     );
 
     router.get(
