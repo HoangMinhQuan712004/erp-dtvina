@@ -34,7 +34,23 @@ export async function checkStockItem(
       field: 'valuationMethod',
     });
   }
+  // K1c: Specific Identification names a batch on every row, so the item must be kept by batch (k1-phuong-phap.md 3.1).
+  if (method === 'Specific Identification' && !merged.hasBatchNo)
+    throw stockError(
+      'ACCOUNTING_STOCK_BATCH_NOT_TRACKED',
+      'Specific Identification prices an issue by its batch: turn on "managed by batch" for the item first.',
+      'hasBatchNo',
+    );
   if (!id || !before) return;
+  if (Boolean(before.hasBatchNo) !== Boolean(merged.hasBatchNo)) {
+    const knex = await tx.client<Knex>();
+    if (await knex('stock_ledger_entries').where({ item_code: id }).first('id'))
+      throw stockError(
+        'ACCOUNTING_STOCK_ITEM_LOCKED',
+        'An item that has stock entries keeps its batch setting: the rows already written name no batch.',
+        'hasBatchNo',
+      );
+  }
   const changedMethod = (before.valuationMethod ?? null) !== (merged.valuationMethod ?? null);
   const changedStock = Boolean(before.isStockItem) !== Boolean(merged.isStockItem);
   if (!changedMethod && !changedStock) return;

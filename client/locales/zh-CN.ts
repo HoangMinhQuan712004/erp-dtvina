@@ -10,6 +10,7 @@ import * as accountingControls from './accounting-controls/zh-CN.js';
 import * as stockCore from './stock-core/zh-CN.js';
 import { stockUi } from './stock-ui/zh-CN.js';
 import { stockVouchers } from './stock-vouchers/zh-CN.js';
+import { stockReports } from './stock-reports/zh-CN.js';
 import { stockScreens } from './stock-screens/zh-CN.js';
 import * as accountingDimension from './accounting-dimension/zh-CN.js';
 import * as accountingNotes from './accounting-notes/zh-CN.js';
@@ -259,6 +260,7 @@ const zhCN: AppResource = {
   },
   // Phase 6i (build-plan.md): titles of the common columns `GET /api/documents/:type` describes.
   stockVouchers,
+  stockReports,
   stockScreens,
   stockUi,
   documents: {
@@ -1037,7 +1039,7 @@ const zhCN: AppResource = {
       },
       stock: {
         title: '库存',
-        description: '物料、仓库和计量单位。',
+        description: '入库、出库、调拨、盘点和库存价值。',
       },
       accounting: {
         title: '会计',

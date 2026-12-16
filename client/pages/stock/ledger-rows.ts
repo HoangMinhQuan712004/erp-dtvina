@@ -9,6 +9,7 @@ export interface LedgerRow {
   readonly itemName: string;
   readonly warehouse: string;
   readonly warehouseName: string;
+  readonly batchNo?: string | null;
   readonly actualQty: number;
   readonly stockValueDifference: number;
   readonly valuationRate: number;

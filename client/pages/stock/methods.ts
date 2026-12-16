@@ -41,5 +41,6 @@ export function defaultChoices(
   return kinds
     .map((kind) => allowedFor(framework, kind, inventory))
     .reduce((left, right) => left.filter((method) => right.includes(method)))
-    .filter((method) => SUPPORTED_METHODS.includes(method));
+    // A company-wide default cannot be specific identification: it needs each item kept by batch.
+    .filter((method) => SUPPORTED_METHODS.includes(method) && method !== 'Specific Identification');
 }

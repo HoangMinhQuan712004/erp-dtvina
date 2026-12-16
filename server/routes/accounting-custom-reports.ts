@@ -25,7 +25,9 @@ import { REPORT_ACCESS } from '../accounting/reports/shared.js';
 const tags = ['Accounting custom reports'];
 const DOMAIN = 'accounting';
 const TABLE = 'accounting_custom_reports';
-const reportKey = z.string().regex(/^accounting\.[A-Za-z0-9._-]{1,110}$/u);
+const reportKey = z
+  .string()
+  .regex(/^(accounting|stock)\.[A-Za-z0-9._-]{1,110}$/u);
 
 const ListQuery = z.object({ report: reportKey }).strict();
 const SaveBody = z
@@ -47,12 +49,17 @@ const errors = {
 const authzOf = (context: Context) =>
   (context.var as unknown as { authz: AuthorizationContext }).authz;
 
-async function needs(context: Context): Promise<string> {
+/** The reports of the Kho module (`stock.<report>`, K3) are saved the same way and need the grant of Sổ kho instead (`stock.ledger` read). */
+async function needs(context: Context, report: string): Promise<string> {
   const authz = authzOf(context);
+  const stock = report.startsWith('stock.');
   if (
     !(await authz.can({
-      resource: { type: 'settings', id: REPORT_ACCESS.id },
-      action: 'view',
+      resource: {
+        type: 'settings',
+        id: stock ? 'stock.ledger' : REPORT_ACCESS.id,
+      },
+      action: stock ? 'read' : 'view',
     }))
   )
     throw new ApiError({
@@ -105,8 +112,8 @@ export const accountingCustomReportRoutes: AppApiRouteContribution<Application> 
       }),
       apiValidator('query', ListQuery),
       async (context) => {
-        await needs(context);
         const { report } = context.req.valid('query');
+        await needs(context, report);
         const rows = (await (
           await knex()
         )(TABLE)
@@ -131,8 +138,8 @@ export const accountingCustomReportRoutes: AppApiRouteContribution<Application> 
       }),
       apiValidator('json', SaveBody),
       async (context) => {
-        const userId = await needs(context);
         const body = context.req.valid('json');
+        const userId = await needs(context, body.report);
         const db = await knex();
         const now = new Date();
         const found = (await db(TABLE).where('name', body.name).first()) as

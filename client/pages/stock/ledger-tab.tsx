@@ -107,15 +107,29 @@ export function StockLedgerTab({
           </span>
         ),
       },
+      ...(rows.some((row) => row.batchNo)
+        ? [
+            {
+              id: 'batchNo',
+              accessorFn: (row: LedgerRow) => row.batchNo ?? '',
+              header: head('batchNo'),
+              meta: { label: head('batchNo'), fitWidth: 120, minWidth: 90 },
+              cell: ({ row }: { row: { original: LedgerRow } }) => (
+                <span className={cn('block break-words whitespace-normal', dim(row.original))}>{row.original.batchNo ?? ''}</span>
+              ),
+            } as ColumnDef<LedgerRow>,
+          ]
+        : []),
       figure('actualQty', (row) => row.actualQty, { sign: true }),
-      figure('valuationRate', (row) => row.valuationRate),
+      // A row of a batch shows the price of its batch (value over quantity); the pair's average that the ledger keeps is not what the batch costs.
+      figure('valuationRate', (row) => (row.batchNo && row.actualQty ? Math.abs(row.stockValueDifference / row.actualQty) : row.valuationRate)),
       figure('stockValueDifference', (row) => row.stockValueDifference, {
         sign: true,
         fit: 140,
       }),
       figure('qtyAfterTransaction', (row) => row.qtyAfterTransaction),
     ];
-  }, [t, i18n.language]);
+  }, [t, i18n.language, rows]);
 
   return (
     <div className='flex min-w-0 flex-col gap-3' data-slot='stock-ledger-tab'>

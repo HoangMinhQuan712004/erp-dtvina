@@ -14,6 +14,8 @@ export interface RowContext {
   }[];
   readonly estimatedRate: number;
   readonly provisional: boolean;
+  /** Set by the screen when the row names a lot: the stock and the rate are the lot's. */
+  readonly byBatch?: boolean;
   readonly shortBy: number;
   readonly drafts: readonly {
     readonly id: string;

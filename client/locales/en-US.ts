@@ -10,6 +10,7 @@ import * as accountingControls from './accounting-controls/en-US.js';
 import * as stockCore from './stock-core/en-US.js';
 import { stockUi } from './stock-ui/en-US.js';
 import { stockVouchers } from './stock-vouchers/en-US.js';
+import { stockReports } from './stock-reports/en-US.js';
 import { stockScreens } from './stock-screens/en-US.js';
 import * as accountingDimension from './accounting-dimension/en-US.js';
 import * as accountingNotes from './accounting-notes/en-US.js';
@@ -274,6 +275,7 @@ const enUS = {
   },
   // Phase 6i (build-plan.md): titles of the common columns `GET /api/documents/:type` describes.
   stockVouchers,
+  stockReports,
   stockScreens,
   stockUi,
   documents: {
@@ -1061,7 +1063,7 @@ const enUS = {
       },
       stock: {
         title: 'Stock',
-        description: 'Items, warehouses and units of measure.',
+        description: 'Receipts, issues, transfers, counts and the value of the stock.',
       },
       accounting: {
         title: 'Accounting',

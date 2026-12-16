@@ -1,4 +1,6 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-member-access -- raw knex rows, narrowed by text() and numberOf() */
+import { randomUUID } from 'node:crypto';
+
 import type { DatabaseConnection } from '@nocobase/db';
 import type { Knex } from 'knex';
 
@@ -218,7 +220,17 @@ export async function deriveEntry(
     const source = text(row.sWarehouse);
     if (source && code) {
       // An issue or the issuing leg of a transfer is valued by the ledger; the person sees an estimate and cannot change it.
-      row.basicRate = await estimatedRate(tx, code, source, itemInfo.get(code)?.valuationRate ?? 0);
+      // A batch is valued at its own cost (K1c); the rate is rounded like a typed one so the stored value always saves again.
+      const lot = text(row.batchNo);
+      const lotBin = lot
+        ? await (await tx.client<Knex>())('stock_batch_bins').where({ item_code: code, warehouse: source, batch_no: lot }).first('valuation_rate')
+        : undefined;
+      row.basicRate = roundTo(
+        numberOf(lotBin?.valuation_rate) > 0
+          ? numberOf(lotBin?.valuation_rate)
+          : await estimatedRate(tx, code, source, itemInfo.get(code)?.valuationRate ?? 0),
+        places + 3,
+      );
     } else {
       row.basicRate = roundTo(numberOf(row.basicRate), places + 3);
     }
@@ -247,7 +259,9 @@ export async function deriveEntry(
   const fallbackAccount = type.expenseAccount ?? context.company.stockAdjustmentAccount;
   for (const [index, row] of items.entries()) {
     const single = enters(row) !== leaves(row);
-    if (single && context.company.perpetual) row.expenseAccount = text(row.expenseAccount) ?? fallbackAccount;
+    // A company that counts at the end of the period still enters the receipt of a purchase, so its account facing 611 is needed too (K1c).
+    if (single && (context.company.perpetual || purpose === 'materialReceipt'))
+      row.expenseAccount = text(row.expenseAccount) ?? fallbackAccount;
     else if (!single) row.expenseAccount = null;
     const account = text(row.expenseAccount);
     if (account)
@@ -443,6 +457,21 @@ export function stockEntryRules(connection: () => DatabaseConnection): DocumentR
 }
 
 /** The entry as the ledger takes it. Refreshes the posting date and time of an entry that does not fix them (`validate_posting_time`). */
+/**
+ * A receipt line of a batch item that names no batch: the batch is named as ERPNext does (`batch.py` `get_name_from_hash`, the default when
+ * "Use Naming Series" is off): seven upper-case hexadecimal characters, drawn again while the item already has one of that name.
+ * Null for an item not kept by batch.
+ */
+async function nameNewBatch(tx: DatabaseConnection, itemCode: string): Promise<string | null> {
+  const knex = await tx.client<Knex>();
+  const item = await knex('items').where({ id: itemCode }).first('has_batch_no');
+  if (!(item && (item.has_batch_no === true || item.has_batch_no === 1 || item.has_batch_no === '1'))) return null;
+  for (;;) {
+    const name = randomUUID().replaceAll('-', '').slice(0, 7).toUpperCase();
+    if (!(await knex('batches').where({ item_code: itemCode, name }).first('id'))) return name;
+  }
+}
+
 export async function entryVoucher(
   tx: DatabaseConnection,
   id: string,
@@ -473,6 +502,15 @@ export async function entryVoucher(
     const qty = numberOf(row.transferQty) || numberOf(row.qty);
     const detail = String(row.id);
     const project = text(row.project) ?? text(header.project);
+    let batchNo = text(row.batchNo);
+    if (!batchNo && purpose === 'materialReceipt') {
+      batchNo = await nameNewBatch(tx, String(row.itemCode));
+      // The line keeps the number the batch was given, so the page and the ledger say the same.
+      if (batchNo) {
+        row.batchNo = batchNo;
+        await tx.query.updateTable(STOCK_ENTRY_ITEMS_COLLECTION).set({ batchNo }).where('id', '=', detail).execute();
+      }
+    }
     if (purpose === 'materialReceipt')
       entries.push({
         itemCode: String(row.itemCode),
@@ -481,6 +519,7 @@ export async function entryVoucher(
         incomingRate: numberOf(row.valuationRate),
         voucherDetailNo: detail,
         project,
+        batchNo,
       });
     else if (purpose === 'materialIssue')
       entries.push({
@@ -489,6 +528,7 @@ export async function entryVoucher(
         actualQty: -qty,
         voucherDetailNo: detail,
         project,
+        batchNo,
       });
     else {
       const issueAt = entries.length;
@@ -498,6 +538,7 @@ export async function entryVoucher(
         actualQty: -qty,
         voucherDetailNo: detail,
         project,
+        batchNo,
       });
       entries.push({
         itemCode: String(row.itemCode),
@@ -506,6 +547,7 @@ export async function entryVoucher(
         incomingRateFromIndex: issueAt,
         voucherDetailNo: detail,
         project,
+        batchNo,
       });
     }
   }

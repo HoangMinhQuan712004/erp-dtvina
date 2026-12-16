@@ -2,6 +2,7 @@ import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { CircleAlert, Store } from 'lucide-react';
 import {
+  useCallback,
   useMemo,
   useState,
   type ReactElement,
@@ -50,6 +51,8 @@ import {
 } from '../../catalogs/form-model.js';
 import { fieldId } from '../../catalogs/noun.js';
 import { ENTRY_KEY, type EntryPurpose } from '../voucher-config.js';
+import { BatchCell } from '../batch-cell.js';
+import { useBatchTracked } from '../use-batch-tracked.js';
 import { useCatalogRows } from '../catalog-rows.js';
 import {
   entryFigures,
@@ -89,8 +92,8 @@ export interface EntryFieldsProps {
 
 const COLUMN_WIDTH = {
   stock: '5.5rem',
-  qty: '8rem',
-  rate: '8.5rem',
+  qty: '9rem',
+  rate: '9.5rem',
   amount: '7.5rem',
   cost: '6.5rem',
   received: '7rem',
@@ -130,6 +133,8 @@ export function EntryFields({
   const warehouses = useCatalogRows('warehouse');
   const uoms = useCatalogRows('uom');
   const type = types.byId.get(values.stockEntryType ?? '');
+  const batchItems = useBatchTracked(items.map((row) => row.values.itemCode ?? ''));
+  const showBatch = batchItems.size > 0 || items.some((row) => Boolean(row.values.batchNo));
   const purpose = ((type?.purpose as EntryPurpose | undefined) ??
     (values.purpose as EntryPurpose | undefined) ??
     'materialIssue');
@@ -170,8 +175,40 @@ export function EntryFields({
     excludeId: recordId,
     active: live && purpose !== 'materialReceipt',
   });
-  const figures = entryFigures(items, costs, purpose, context.byRow);
-  const short = shortRows(items, purpose, context.byRow);
+  // A line that names a lot is worth the lot's own price and is short against the lot's stock, not the warehouse's (K1c; the server
+  // does the same when confirming). The lot's figures come from its cell as soon as it is chosen.
+  const [lots, setLots] = useState<Readonly<Record<string, { readonly qty: number; readonly unitCost: number } | null>>>({});
+  const settleLot = useCallback((rowKey: string, lot: { readonly qty: number; readonly unitCost: number } | null): void => {
+    setLots((held) => {
+      const was = held[rowKey] ?? null;
+      return was?.qty === lot?.qty && was?.unitCost === lot?.unitCost ? held : { ...held, [rowKey]: lot };
+    });
+  }, []);
+  const byRow = useMemo(() => {
+    const merged = new Map(context.byRow);
+    let before = new Map<string, number>();
+    for (const row of items) {
+      const lot = row.values.batchNo ? lots[row.key] : null;
+      const found = merged.get(row.key);
+      if (!lot || !found) continue;
+      const slot = `${row.values.itemCode ?? ''}\u0000${row.values.sWarehouse || values.fromWarehouse || ''}\u0000${row.values.batchNo ?? ''}`;
+      const used = before.get(slot) ?? 0;
+      const qty = Number(row.values.qty) || 0;
+      before = new Map(before).set(slot, used + qty);
+      merged.set(row.key, {
+        ...found,
+        onHand: lot.qty,
+        estimatedRate: lot.unitCost,
+        provisional: false,
+        byBatch: true,
+        shortBy: Math.max(0, Math.round((used + qty - lot.qty) * 1000) / 1000),
+      });
+    }
+    return merged;
+  }, [context.byRow, items, lots, values.fromWarehouse]);
+  const lotLines = items.filter((row) => byRow.get(row.key)?.byBatch).length;
+  const figures = entryFigures(items, costs, purpose, byRow);
+  const short = shortRows(items, purpose, byRow);
   const shortKeys = new Set(short.map((row) => row.key));
 
   // ---- Changes ---------------------------------------------------------------------------------------------------
@@ -226,6 +263,20 @@ export function EntryFields({
   const cellError = (index: number, name: string): string | undefined =>
     problems[`lines.items.${index}.${name}`];
 
+  /** What the lines above a line already take from each lot of the same item and warehouse, for the list's "còn N sau dòng k". */
+  const takenBefore = (index: number): ReadonlyMap<string, { readonly qty: number; readonly line: number }> => {
+    const me = items[index];
+    const taken = new Map<string, { qty: number; line: number }>();
+    const here = me?.values.sWarehouse || values.fromWarehouse || '';
+    items.slice(0, index).forEach((row, at) => {
+      if (!row.values.batchNo || row.values.itemCode !== me?.values.itemCode) return;
+      if ((row.values.sWarehouse || values.fromWarehouse || '') !== here) return;
+      const held = taken.get(row.values.batchNo);
+      taken.set(row.values.batchNo, { qty: (held?.qty ?? 0) + (Number(row.values.qty) || 0), line: at + 1 });
+    });
+    return taken;
+  };
+
   const stockCell = (row: LineDraft): ReactNode => {
     if (!row.values.itemCode) return '';
     if (!live) {
@@ -236,7 +287,7 @@ export function EntryFields({
         ''
       );
     }
-    const found = context.byRow.get(row.key);
+    const found = byRow.get(row.key);
     if (!found) return <span className='text-muted-foreground'>{context.loading ? '' : '-'}</span>;
     if (found.shortBy > 0)
       return (
@@ -247,6 +298,13 @@ export function EntryFields({
           </span>
         </span>
       );
+    if (found.byBatch)
+      return (
+        <span className='flex flex-col items-end leading-tight'>
+          <span className='tabular-nums'>{money(found.onHand)}</span>
+          <span className='text-12 text-muted-foreground'>{t('stockScreens.entry.batch.left')}</span>
+        </span>
+      );
     return <span className='tabular-nums'>{money(found.onHand)}</span>;
   };
 
@@ -254,10 +312,10 @@ export function EntryFields({
     if (!row.values.itemCode) return '';
     if (purpose === 'materialReceipt') return null;
     if (live) {
-      const found = context.byRow.get(row.key);
+      const found = byRow.get(row.key);
       if (!found) return '';
       return (
-        <span className='flex items-baseline justify-end gap-1.5'>
+        <span className='flex flex-col items-end leading-tight'>
           <span className='tabular-nums'>{rate2(found.estimatedRate)}</span>
           {found.provisional ? (
             <span className='text-12 text-tone-amber-foreground'>{t('stockScreens.entry.lines.provisional')}</span>
@@ -271,7 +329,7 @@ export function EntryFields({
   const amountCell = (row: LineDraft): ReactNode => {
     if (!row.values.itemCode) return <span className='text-muted-foreground'>{t('stockScreens.entry.lines.notCalculated')}</span>;
     if (!live) return <span className='font-medium tabular-nums'>{money(Math.round(stored(row, 'amount')))}</span>;
-    const value = rowAmount(row, purpose, context.byRow.get(row.key));
+    const value = rowAmount(row, purpose, byRow.get(row.key));
     return <span className='font-semibold tabular-nums'>{money(Math.round(value))}</span>;
   };
 
@@ -355,6 +413,27 @@ export function EntryFields({
           </span>
         );
       }
+      case 'batch': {
+        const code = row.values.itemCode ?? '';
+        if (!code || !batchItems.has(code)) return <span className='block w-full text-left text-muted-foreground'>{row.values.batchNo ? row.values.batchNo : '-'}</span>;
+        const receives = purpose === 'materialReceipt' || (!row.values.sWarehouse && Boolean(row.values.tWarehouse));
+        if (!live) return <span className='block w-full text-left'>{row.values.batchNo ?? ''}</span>;
+        return (
+          <BatchCell
+            id={id}
+            itemCode={code}
+            warehouse={(receives ? row.values.tWarehouse : row.values.sWarehouse) || values.fromWarehouse || values.toWarehouse || ''}
+            value={row.values.batchNo ?? ''}
+            onChange={(next) => patchRow('items', row.key, (held) => ({ ...held, batchNo: next }))}
+            canCreate={receives}
+            invalid={Boolean(cellError(index, 'batchNo'))}
+            label={t('stockScreens.entry.batch.label')}
+            unit={unitOf(row)}
+            taken={takenBefore(index)}
+            onResolve={(lot) => settleLot(row.key, lot)}
+          />
+        );
+      }
       case 'stock':
         return stockCell(row);
       case 'qty':
@@ -369,7 +448,7 @@ export function EntryFields({
               unit='number'
               label={t('stockVouchers.stockEntryItem.fields.qty')}
               invalid={shortKeys.has(row.key) || Boolean(cellError(index, 'qty'))}
-              className='w-24 pointer-coarse:h-11'
+              className={cn(showBatch ? 'w-[5.25rem]' : 'w-24', 'pointer-coarse:h-11')}
             />
             <span className='w-8 text-left text-muted-foreground'>{unitOf(row)}</span>
           </span>
@@ -412,13 +491,24 @@ export function EntryFields({
 
   const columns: DocLineColumn[] = [
     { key: 'item', header: t('stockScreens.entry.lines.item'), role: 'name', width: 'minmax(9rem,1fr)', keepFloor: true },
+    ...(showBatch
+      ? [
+          {
+            key: 'batch',
+            header: t('stockScreens.entry.batch.label'),
+            role: 'text' as const,
+            width: '7rem',
+            card: 'full' as const,
+          },
+        ]
+      : []),
     ...(purpose !== 'materialReceipt' && live
       ? [
           {
             key: 'stock',
             header: t('stockScreens.entry.lines.stock'),
             role: 'quantity' as const,
-            width: COLUMN_WIDTH.stock,
+            width: showBatch ? '5rem' : COLUMN_WIDTH.stock,
             card: 'pair' as const,
           },
         ]
@@ -427,7 +517,7 @@ export function EntryFields({
       key: 'qty',
       header: t('stockVouchers.stockEntryItem.fields.qty'),
       role: 'quantity',
-      width: COLUMN_WIDTH.qty,
+      width: showBatch ? '8.5rem' : COLUMN_WIDTH.qty,
       required: true,
       card: 'pair',
     },
@@ -466,7 +556,7 @@ export function EntryFields({
             key: 'rate',
             header: t('stockScreens.entry.lines.rate'),
             role: 'rate' as const,
-            width: COLUMN_WIDTH.rate,
+            width: showBatch ? '8.5rem' : COLUMN_WIDTH.rate,
             card: 'pair' as const,
           },
         ]),
@@ -513,7 +603,7 @@ export function EntryFields({
         ),
       });
     };
-    const found1 = context.byRow.get(row.key);
+    const found1 = byRow.get(row.key);
     if (editing) {
       if (purpose !== 'materialReceipt') typed('sWarehouse', t('stockScreens.entry.details.editable'));
       if (purpose !== 'materialIssue' && !twoStep) typed('tWarehouse', t('stockScreens.entry.details.editable'));
@@ -727,9 +817,14 @@ export function EntryFields({
           <FigureRow name='costs' label={t('stockScreens.entry.value.costs')} value={money1(live ? figures.costs : numberOf(values.totalAdditionalCosts))} />
         </>
       ) : null}
-      {live && purpose !== 'materialReceipt' ? (
+      {live && purpose !== 'materialReceipt' && lotLines < items.length ? (
         <p className='text-12 leading-5 text-muted-foreground'>
           {t('stockScreens.entry.value.estimate', { time: editingStamp ?? openedAt })}
+        </p>
+      ) : null}
+      {live && purpose !== 'materialReceipt' && lotLines > 0 ? (
+        <p className='text-12 leading-5 text-muted-foreground' data-slot='by-batch-note'>
+          {t('stockScreens.entry.value.byBatch', { count: lotLines })}
         </p>
       ) : null}
       {progress !== null ? (
@@ -821,7 +916,7 @@ export function EntryFields({
             columns={columns}
             renderCell={(row, column, index) => cellBox(column.key, renderCell(row, column, index))}
             renderDetails={(row, index) => details(row, index)}
-            cellDeps={[t, language, refs, live, purpose, context.byRow, problems, figures.lines, figures.costs, warehouses.rows, uoms.rows, receipt, twoStep]}
+            cellDeps={[t, language, refs, live, purpose, byRow, lots, problems, figures.lines, figures.costs, warehouses.rows, uoms.rows, receipt, twoStep]}
             addLabel={live ? t('stockScreens.entry.lines.add') : undefined}
             onAdd={live ? addRow : undefined}
             onRemove={live ? (row) => setRows('items', items.filter((item) => item.key !== row.id)) : undefined}

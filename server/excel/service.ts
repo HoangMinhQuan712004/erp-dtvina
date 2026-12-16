@@ -2,6 +2,7 @@ import type {
   ReportExporter,
   ReportExportRequest,
 } from '../accounting/reports/export.js';
+import { stockReportTitle } from '../stock/reports-excel.js';
 import {
   defaultOptions,
   type OutOptions,
@@ -96,6 +97,19 @@ export const MAX_ROWS_LIMIT = 50_000;
 export const AUDIT_EXPORT = '@audit';
 /** The `typeKey` of an export of an accounting report (`server/accounting/reports/export.ts`). */
 export const REPORT_EXPORT = '@report';
+/** The `typeKey` of an export of a stock report (`server/stock/reports-excel.ts`, K3). */
+export const STOCK_REPORT_EXPORT = '@stock-report';
+
+/** What a stock report's export carries: the screen's filters and the ids the caller's view scope reaches (read when it is queued). */
+export interface StockExportRequest {
+  readonly report: 'ledger' | 'balance' | 'book' | 'summary' | 'comparison';
+  readonly filters: Record<string, string>;
+  readonly language: 'vi' | 'en' | 'zh';
+  readonly reach: {
+    readonly items: readonly string[] | null;
+    readonly warehouses: readonly string[] | null;
+  };
+}
 /** A PDF of a report holds at most this many lines (LibreOffice lays out each of them). */
 const PDF_ROWS_MAX = 10_000;
 /** A preview nobody confirmed is removed after a day; files of finished tasks after this many days. */
@@ -337,6 +351,12 @@ export interface ExcelDependencies {
   readonly numbering: () => NumberingService | undefined;
   /** Writes the accounting reports (B9); without it a report export fails. */
   readonly reports?: () => ReportExporter | undefined;
+  /** Builds the workbook of a stock report (K3); without it a stock report export fails. */
+  readonly stockReport?: (request: StockExportRequest) => Promise<{
+    readonly bytes: Uint8Array;
+    readonly name: string;
+    readonly rows: number;
+  }>;
   /** A report built as a workbook, turned into a PDF (LibreOffice, `server/print/renderer.ts`); without it a PDF fails. */
   readonly toPdf?: (bytes: Uint8Array) => Promise<Uint8Array>;
   /** The drive disk the files live on. */
@@ -1052,6 +1072,50 @@ export class ExcelService {
     );
   }
 
+  /** "Xuất Excel" of a stock report: the filters of the screen, in the background like every export. */
+  async startStockExport(
+    actor: ExcelActor,
+    request: StockExportRequest,
+    receipt?: OperationReceipt,
+  ): Promise<ExcelTask> {
+    await actor.authz.require({
+      resource: {
+        type: 'settings',
+        id:
+          request.report === 'comparison' ? 'stock.comparison' : 'stock.ledger',
+      },
+      action: 'read',
+    });
+    const call = receiptCall(receipt, {
+      operation: `excel.export:${STOCK_REPORT_EXPORT}:${request.report}`,
+      input: request,
+    });
+    const prior = await replayReceipt<ExcelTask>(this.connection, call);
+    if (prior) {
+      await this.ensureDispatched(prior.data.id);
+      return prior.data;
+    }
+    const title = stockReportTitle(request.report, request.language);
+    return this.queueTask(call, async (connection) =>
+      this.createTask(
+        'export',
+        STOCK_REPORT_EXPORT,
+        actor,
+        {
+          status: 'queued',
+          fileName: `${safeName(title)}-${stamp(new Date())}.xlsx`,
+          options: {
+            mode: 'all',
+            forEdit: false,
+            typeTitle: title,
+            request,
+          },
+        },
+        connection,
+      ),
+    );
+  }
+
   /**
    * The columns of an accounting report's table for the filters of a screen ("Pick columns" of ERPNext's print view). Builds
    * the table the way an export does and gives its titles; no row is written.
@@ -1164,6 +1228,15 @@ export class ExcelService {
       },
     );
     const request = options.request;
+    if (row.typeKey === STOCK_REPORT_EXPORT) {
+      await this.runStockReport(
+        row,
+        id,
+        actor,
+        request as unknown as StockExportRequest,
+      );
+      return;
+    }
     const isReport = row.typeKey === REPORT_EXPORT;
     if (isReport) {
       await this.runReport(
@@ -1571,6 +1644,61 @@ export class ExcelService {
       for (const user of page.items)
         known.set(user.id, user.username || user.email);
     }
+  }
+
+  /** A stock report as a workbook (K3). The permission is read again when the task runs; the reach is the one read when it was queued. */
+  private async runStockReport(
+    row: Record<string, unknown>,
+    id: string,
+    actor: ExcelActor,
+    request: StockExportRequest,
+  ): Promise<void> {
+    await this.patch(id, {
+      status: 'running',
+      startedAt: new Date(),
+      processed: 0,
+    });
+    const build = this.deps.stockReport;
+    if (!build) throw new Error('The stock reports are not available.');
+    await actor.authz.require({
+      resource: {
+        type: 'settings',
+        id:
+          request.report === 'comparison' ? 'stock.comparison' : 'stock.ledger',
+      },
+      action: 'read',
+    });
+    const key = `excel/exports/${id}.xlsx`;
+    let rows: number;
+    try {
+      const file = await build(request);
+      rows = file.rows;
+      await this.deps.disk().put(key, file.bytes);
+    } catch (error) {
+      await this.removeFiles([key]);
+      throw error;
+    }
+    await this.patch(id, {
+      status: 'completed',
+      fileKey: key,
+      processed: rows,
+      total: rows,
+      counts: { rows },
+      finishedAt: new Date(),
+    });
+    const audit = this.deps.audit();
+    if (audit)
+      await audit.recordStandalone({
+        category: 'export',
+        action: 'excel.export',
+        objectType: 'stock.reports',
+        objectId: id,
+        objectLabel: textOf(row.fileName),
+        changes: {
+          details: { report: request.report, rows, filters: request.filters },
+        },
+      });
+    await this.notifyFinished(id);
   }
 
   /**

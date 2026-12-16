@@ -5,6 +5,7 @@ export const catalogTypes = {
   country: '国家',
   marketSegment: '细分市场',
   industryType: '行业',
+  batch: '批次',
   uomCategory: '计量单位类别',
   letterHead: '信头',
   printHeading: '打印标题',
@@ -44,6 +45,14 @@ export const catalogScreens = {
     newTitle: '新建行业',
     emptyTitle: '还没有行业',
     emptyText: '添加行业来给客户分类。',
+  },
+  batch: {
+    title: '批次',
+    description: '物料的批次，由入库单产生；每个批次一个价格。',
+    new: '添加批次',
+    newTitle: '新建批次',
+    emptyTitle: '还没有批次',
+    emptyText: '入库按批次管理的物料时会产生批次。',
   },
   uomCategory: {
     title: '计量单位类别',

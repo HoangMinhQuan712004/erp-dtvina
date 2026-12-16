@@ -28,6 +28,8 @@ export interface ProcessNode {
   readonly label?: string;
   readonly col: number;
   readonly row: number;
+  /** A step done by period, not by voucher: drawn with a dashed outline though it has an arrow (Cuối kỳ kho). */
+  readonly periodic?: boolean;
 }
 
 export interface ProcessLane {
@@ -47,7 +49,14 @@ const at = (
   row: number,
   route: ProcessNode['route'],
   label?: string,
-): ProcessNode => ({ route, col, row, ...(label ? { label } : {}) });
+  periodic = false,
+): ProcessNode => ({
+  route,
+  col,
+  row,
+  ...(label ? { label } : {}),
+  ...(periodic ? { periodic } : {}),
+});
 
 export const MODULE_PROCESSES: Partial<
   Record<ModuleKey, readonly ProcessLane[]>
@@ -92,24 +101,38 @@ export const MODULE_PROCESSES: Partial<
     },
   ],
   stock: [
+    // Receipts, issues and stock (docs/design/kho-ui.md, mục 5; mock trang-chu): the vouchers write the stock book, the book gives the
+    // balance and the month close (a step done by period, dashed) re-prices the issues.
     {
-      title: lane('itemToDocuments'),
+      title: lane('stockFlow'),
+      nodes: {
+        entry: at(0, 0, 'stockEntries'),
+        count: at(0, 1, 'stockCounts'),
+        ledger: at(1, 0, 'stockLedger'),
+        balance: at(2, 0, 'stockBalance'),
+        period: at(3, 0, 'stockPeriods', undefined, true),
+      },
+      edges: [
+        ['entry', 'ledger'],
+        ['count', 'ledger'],
+        ['ledger', 'balance'],
+        ['balance', 'period'],
+      ],
+    },
+    {
+      title: lane('stockCatalog'),
       nodes: {
         group: at(0, 0, 'stockItemGroups'),
         uom: at(0, 1, 'stockUoms'),
-        warehouse: at(0, 2, 'stockWarehouses'),
-        item: at(1, 1, 'stockItems'),
-        purchase: at(2, 0, 'purchaseInvoices'),
-        sale: at(2, 1, 'salesInvoices'),
-        asset: at(2, 2, 'accountingAssets', step('asset')),
+        item: at(1, 0, 'stockItems'),
+        warehouse: at(1, 1, 'stockWarehouses'),
+        entry: at(2, 0, 'stockEntries'),
       },
       edges: [
         ['group', 'item'],
         ['uom', 'item'],
-        ['warehouse', 'item'],
-        ['item', 'purchase'],
-        ['item', 'sale'],
-        ['item', 'asset'],
+        ['item', 'entry'],
+        ['warehouse', 'entry'],
       ],
     },
   ],
@@ -208,6 +231,8 @@ export interface OpenStep<T> {
   readonly row: number;
   /** The definition gives it no arrow at all: it is done on its own. */
   readonly alone: boolean;
+  /** Done by period: the same dashed outline as a step done on its own. */
+  readonly periodic: boolean;
   readonly page: T;
 }
 
@@ -255,6 +280,7 @@ export function openProcess<T>(
         col: node.col,
         row: node.row,
         alone: !definition.edges.some((edge) => edge.includes(id)),
+        periodic: node.periodic === true,
         page,
       });
     }

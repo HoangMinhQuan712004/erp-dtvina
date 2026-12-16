@@ -98,6 +98,7 @@ export const CATALOG_MODULES: readonly CatalogModule[] = [
         places: [
           place('stock', 'item', 'Items', 'items'),
           place('stock', 'itemGroup', 'ItemGroups', 'item-groups'),
+          place('stock', 'batch', 'Batches', 'batches'),
         ],
       },
       {

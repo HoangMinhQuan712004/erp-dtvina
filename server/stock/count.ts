@@ -17,6 +17,7 @@ import type { StockGlComposer } from './gl.js';
 import {
   LEDGER_TABLE,
   instantOf,
+  batchStateBefore,
   lastLive,
   lockPairs,
   previousLive,
@@ -123,7 +124,8 @@ export async function deriveCount(
       row.stockUom = item.uom;
       row.itemGroup = item.itemGroupName ?? item.itemGroup;
     }
-    const key = `${code}\u0000${String(text(row.warehouse))}`;
+    // An item kept by batch is counted once per batch.
+    const key = `${code}\u0000${String(text(row.warehouse))}\u0000${String(text(row.batchNo) ?? '')}`;
     if (code && row.warehouse) {
       if (seen.has(key))
         throw stockError(
@@ -147,10 +149,16 @@ export async function deriveCount(
     row.qty = qty;
     row.valuationRate = rate;
     // The book figure the screen shows beside what is counted: the bin as it stands now (the approval re-reads it at the posting instant).
+    // An item kept by batch has the book figure of its batch (K1c), not the one of the pair.
+    const lot = text(row.batchNo);
     const bin = (code && row.warehouse
-      ? await knex('stock_bins')
-          .where({ item_code: code, warehouse: String(text(row.warehouse)) })
-          .first('actual_qty', 'valuation_rate')
+      ? lot
+        ? await knex('stock_batch_bins')
+            .where({ item_code: code, warehouse: String(text(row.warehouse)), batch_no: lot })
+            .first('actual_qty', 'valuation_rate')
+        : await knex('stock_bins')
+            .where({ item_code: code, warehouse: String(text(row.warehouse)) })
+            .first('actual_qty', 'valuation_rate')
       : undefined);
     const curQty = numberOf(bin?.actual_qty);
     const curRate = numberOf(bin?.valuation_rate);
@@ -259,9 +267,23 @@ export async function reconciliationVoucher(
     const qty = row.qty === null || row.qty === undefined ? null : numberOf(row.qty);
     const rate = row.valuationRate === null || row.valuationRate === undefined ? null : numberOf(row.valuationRate);
     if (qty === null && rate === null) continue;
-    const before = await previousLive(knex, item, warehouse, key);
-    const curQty = before?.qtyAfterTransaction ?? 0;
-    const curRate = before?.valuationRate ?? 0;
+    // K1c: an item kept by batch is counted batch by batch: the book figures are those of the batch the line names.
+    const batchNo = info.get(item)?.hasBatchNo ? text(row.batchNo) : null;
+    if (info.get(item)?.hasBatchNo && !batchNo)
+      throw stockError('ACCOUNTING_STOCK_BATCH_REQUIRED', 'A line of an item kept by batch names its batch.', at('batchNo'), {
+        itemCode: item,
+      });
+    let curQty: number;
+    let curRate: number;
+    if (batchNo) {
+      const state = await batchStateBefore(knex, item, warehouse, batchNo, key);
+      curQty = state.qty;
+      curRate = state.qty ? state.value / state.qty : 0;
+    } else {
+      const before = await previousLive(knex, item, warehouse, key);
+      curQty = before?.qtyAfterTransaction ?? 0;
+      curRate = before?.valuationRate ?? 0;
+    }
     if (purpose === 'openingStock') {
       if (await lastLive(knex, item, warehouse)) {
         // What the screen says at the line: the item, the warehouse and the day of the first movement ("đã có phát sinh từ …").
@@ -293,6 +315,7 @@ export async function reconciliationVoucher(
         actualQty: qty,
         incomingRate: openingRate,
         voucherDetailNo: String(row.id),
+        batchNo: text(row.batchNo),
       });
       continue;
     }
@@ -300,9 +323,9 @@ export async function reconciliationVoucher(
     const rated = rate !== null && rate > 0;
     const detail = String(row.id);
     if (rated && curQty > 0 && Math.abs(rate - curRate) > 1e-9) {
-      entries.push({ itemCode: item, warehouse, actualQty: -curQty, voucherDetailNo: detail });
+      entries.push({ itemCode: item, warehouse, actualQty: -curQty, voucherDetailNo: detail, batchNo });
       if (newQty > 0)
-        entries.push({ itemCode: item, warehouse, actualQty: newQty, incomingRate: rate, voucherDetailNo: detail });
+        entries.push({ itemCode: item, warehouse, actualQty: newQty, incomingRate: rate, voucherDetailNo: detail, batchNo });
     } else if (newQty > curQty) {
       let incoming = rated ? rate : curRate;
       if (!(incoming > 0)) incoming = info.get(item)?.valuationRate ?? 0;
@@ -314,6 +337,7 @@ export async function reconciliationVoucher(
         actualQty: roundTo(newQty - curQty, 9),
         incomingRate: incoming,
         voucherDetailNo: detail,
+        batchNo,
       });
     } else if (newQty < curQty) {
       entries.push({
@@ -321,6 +345,7 @@ export async function reconciliationVoucher(
         warehouse,
         actualQty: -roundTo(curQty - newQty, 9),
         voucherDetailNo: detail,
+        batchNo,
       });
     }
   }
@@ -386,6 +411,8 @@ export async function afterCountStep(
     .orderBy('seq')
     .select(
       'voucher_detail_no',
+      'posting_datetime',
+      'seq',
       'actual_qty',
       'qty_after_transaction',
       'stock_value',
@@ -403,8 +430,21 @@ export async function afterCountStep(
     if (!mine.length) continue;
     const first = mine[0];
     const last = mine[mine.length - 1];
-    const curQty = roundTo(numberOf(first.qty_after_transaction) - numberOf(first.actual_qty), 9);
-    const curAmount = roundTo(numberOf(first.stock_value) - numberOf(first.stock_value_difference), places);
+    // A batch line is counted against its own batch: the pair's running figures on the row would mix in the other batches,
+    // so the book figure is the batch's own state just before the voucher's first row.
+    const lot = text(line.batchNo);
+    const lotBefore = lot
+      ? await batchStateBefore(knex, String(text(line.itemCode)), String(text(line.warehouse)), lot, {
+          postingDatetime: first.posting_datetime,
+          seq: numberOf(first.seq),
+        })
+      : null;
+    const curQty = lotBefore
+      ? roundTo(lotBefore.qty, 9)
+      : roundTo(numberOf(first.qty_after_transaction) - numberOf(first.actual_qty), 9);
+    const curAmount = lotBefore
+      ? roundTo(lotBefore.value, places)
+      : roundTo(numberOf(first.stock_value) - numberOf(first.stock_value_difference), places);
     const delta = roundTo(
       mine.reduce((all, row) => all + numberOf(row.stock_value_difference), 0),
       places,

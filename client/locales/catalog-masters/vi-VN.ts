@@ -6,6 +6,7 @@ export const catalogTypes = {
   country: 'Quốc gia',
   marketSegment: 'Phân khúc thị trường',
   industryType: 'Ngành',
+  batch: 'Lô',
   uomCategory: 'Nhóm đơn vị tính',
   letterHead: 'Đầu thư',
   printHeading: 'Tiêu đề in',
@@ -46,6 +47,14 @@ export const catalogScreens = {
     newTitle: 'Ngành mới',
     emptyTitle: 'Chưa có ngành nào',
     emptyText: 'Thêm ngành để phân loại khách hàng.',
+  },
+  batch: {
+    title: 'Lô',
+    description: 'Các lô của mặt hàng, do phiếu nhập kho tạo ra; mỗi lô có một giá.',
+    new: 'Thêm lô',
+    newTitle: 'Lô mới',
+    emptyTitle: 'Chưa có lô nào',
+    emptyText: 'Lô được tạo khi nhập kho một mặt hàng quản lý theo lô.',
   },
   uomCategory: {
     title: 'Nhóm đơn vị tính',

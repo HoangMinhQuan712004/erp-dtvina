@@ -259,6 +259,7 @@ export interface ItemPanel {
   readonly groupName: string | null;
   readonly uomName: string | null;
   readonly isStockItem: boolean;
+  readonly hasBatchNo: boolean;
   readonly valuationMethod: string | null;
   readonly effectiveMethod: string;
   readonly endOfLife: string | null;
@@ -346,6 +347,10 @@ export async function itemPanel(
       item.is_stock_item === true ||
       item.is_stock_item === 1 ||
       item.is_stock_item === '1',
+    hasBatchNo:
+      item.has_batch_no === true ||
+      item.has_batch_no === 1 ||
+      item.has_batch_no === '1',
     valuationMethod: (item.valuation_method as string | null) ?? null,
     effectiveMethod: methodOfItem(
       {

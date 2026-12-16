@@ -60,10 +60,24 @@ export const errors = {
   ACCOUNTING_STOCK_COUNT_ACCOUNT:
     '盘点需短缺与盘盈科目（期初库存需对方科目）。',
   ACCOUNTING_STOCK_COUNT_NO_CHANGE: '没有与账面不同的行，无需过账。',
+  ACCOUNTING_STOCK_BATCH_REQUIRED: '该物料按批次管理：行必须填写批次。',
+  ACCOUNTING_STOCK_BATCH_UNKNOWN: '该物料没有此批次。批次只能由入库创建。',
+  ACCOUNTING_STOCK_BATCH_SHORTAGE: '该批次库存不足，个别计价法不允许批次负库存。',
+  ACCOUNTING_STOCK_BATCH_RATE: '一批一价。向已有批次入库须按其单价，或新建批次。',
+  ACCOUNTING_STOCK_BATCH_NOT_TRACKED: '个别计价按批次计价：请先为该物料开启“按批次管理”。',
+  ACCOUNTING_STOCK_CLOSING_COUNT_MISSING: '仍有物料没有已过账的期末盘点。',
+  ACCOUNTING_STOCK_CLOSING_PERIOD: '结转期间无效。',
+  ACCOUNTING_STOCK_CLOSING_NOT_PERIODIC: '只有定期盘存的公司才做期末结转。',
+  ACCOUNTING_STOCK_CLOSING_BUSY: '直到期末仍有重算或其他结转正在运行。',
+  ACCOUNTING_STOCK_CLOSING_ORDER: '上一期未结转，或下一期已结转。',
+  ACCOUNTING_STOCK_CLOSING_SPLIT: '按用途分摊的发出金额必须等于发出金额。',
+  ACCOUNTING_STOCK_CLOSING_BALANCE: '结转后 611 科目仍有余额，不予过账。',
 };
 
 export const permissions = {
+  stockPeriodClosing: '库存期末结转',
   stockLedger: '库存分类账',
+  stockComparison: '库存价值与总账对比',
   stockRepost: '重新计价单',
   stockClosing: '库存结账单',
   warehouseTypes: '仓库类型',
@@ -74,6 +88,11 @@ export const permissions = {
 };
 
 export const catalogFields = {
+  itemCode: '物料',
+  unitCost: '批次成本',
+  receiptVoucherType: '入库类型',
+  receiptVoucherNo: '入库单号',
+  hasBatchNo: '按批次管理',
   isStockItem: '管理库存',
   valuationMethod: '计价方法',
   valuationRate: '计价单价',

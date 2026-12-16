@@ -1,5 +1,10 @@
 import { useTranslation } from '@nocobase/i18n/client';
-import type { CSSProperties, ReactElement } from 'react';
+import {
+  Fragment,
+  type CSSProperties,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { Link } from 'react-router';
 import { cn } from 'cn';
 
@@ -92,16 +97,19 @@ function Arrows({ lane }: { readonly lane: Lane }): ReactElement {
 export function ProcessDiagram({
   lanes,
   tone,
+  afterFirst,
 }: {
   readonly lanes: ReturnType<typeof useProcess>;
   readonly tone: Tone;
+  /** What stands between the first card and the second (the card of a module's own figures). */
+  readonly afterFirst?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   return (
     <>
-      {lanes.map((lane) => {
+      {lanes.map((lane, index) => {
         const colour = TONE_CLASSES[lane.tone ?? tone].soft;
-        return (
+        const card = (
           <section
             key={lane.title}
             aria-label={t(lane.title)}
@@ -121,54 +129,64 @@ export function ProcessDiagram({
                   gridTemplateRows: `repeat(${lane.rows}, var(--row))`,
                 }}
               >
-                {lane.steps.map(({ page, label, col, row, alone, id }) => {
-                  const { route } = page;
-                  const title = route.navigation?.title ?? '';
-                  const name = t(title, {
-                    ns: route.packageName,
-                    defaultValue: title,
-                  });
-                  const Icon = route.navigation?.icon;
-                  const cell: CSSProperties = {
-                    gridColumn: col + 1,
-                    gridRow: row + 1,
-                  };
-                  return (
-                    <li
-                      key={id}
-                      style={cell}
-                      className='flex min-w-0 items-start justify-center'
-                    >
-                      {/* The card may call a step by a shorter name; the page's own name is what is read out and shown on hover. */}
-                      <Link
-                        to={page.to}
-                        aria-label={name}
-                        title={name}
-                        data-alone={alone || undefined}
-                        className='group relative flex min-h-11 w-full max-w-44 min-w-0 flex-col items-center gap-1 rounded-xl pt-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 @[30rem]:gap-1.5'
+                {lane.steps.map(
+                  ({ page, label, col, row, alone, periodic, id }) => {
+                    const { route } = page;
+                    const title = route.navigation?.title ?? '';
+                    const name = t(title, {
+                      ns: route.packageName,
+                      defaultValue: title,
+                    });
+                    const Icon = route.navigation?.icon;
+                    const cell: CSSProperties = {
+                      gridColumn: col + 1,
+                      gridRow: row + 1,
+                    };
+                    return (
+                      <li
+                        key={id}
+                        style={cell}
+                        className='flex min-w-0 items-start justify-center'
                       >
-                        <span
-                          className={cn(
-                            'flex size-(--tile) shrink-0 items-center justify-center rounded-xl ring-current group-hover:ring-2 @[30rem]:rounded-2xl',
-                            colour,
-                            alone &&
-                              'outline-1 outline-offset-3 outline-current outline-dashed',
-                          )}
+                        {/* The card may call a step by a shorter name; the page's own name is what is read out and shown on hover. */}
+                        <Link
+                          to={page.to}
+                          aria-label={name}
+                          title={name}
+                          data-alone={alone || periodic || undefined}
+                          className='group relative flex min-h-11 w-full max-w-44 min-w-0 flex-col items-center gap-1 rounded-xl pt-1 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 @[30rem]:gap-1.5'
                         >
-                          {Icon ? (
-                            <Icon className='size-5 @[30rem]:size-6' />
-                          ) : null}
-                        </span>
-                        <span className='line-clamp-2 max-w-full text-center text-[0.71875rem] leading-[0.875rem] font-medium underline-offset-2 group-hover:underline @[30rem]:text-[0.8125rem] @[30rem]:leading-[1.125rem]'>
-                          {label ? t(label) : name}
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
+                          <span
+                            className={cn(
+                              'flex size-(--tile) shrink-0 items-center justify-center rounded-xl ring-current group-hover:ring-2 @[30rem]:rounded-2xl',
+                              colour,
+                              (alone || periodic) &&
+                                'outline-1 outline-offset-3 outline-current outline-dashed',
+                            )}
+                          >
+                            {Icon ? (
+                              <Icon className='size-5 @[30rem]:size-6' />
+                            ) : null}
+                          </span>
+                          <span className='line-clamp-2 max-w-full text-center text-12 leading-4 font-medium underline-offset-2 group-hover:underline @[30rem]:text-[0.8125rem] @[30rem]:leading-[1.125rem]'>
+                            {label ? t(label) : name}
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  },
+                )}
               </ul>
             </div>
           </section>
+        );
+        return index === 0 && afterFirst ? (
+          <Fragment key={lane.title}>
+            {card}
+            {afterFirst}
+          </Fragment>
+        ) : (
+          card
         );
       })}
     </>

@@ -19,6 +19,7 @@ const IDENTITY_DIALOGS: Readonly<Record<string, OverlaySize>> = {
   stockItemsNew: 'md',
   salesItemGroupsNew: 'md',
   stockItemGroupsNew: 'md',
+  stockBatchesNew: 'md',
   stockWarehousesNew: 'md',
   stockUomsNew: 'md',
   salesCustomerGroupsNew: 'md',

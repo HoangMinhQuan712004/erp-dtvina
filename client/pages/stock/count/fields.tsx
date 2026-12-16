@@ -40,6 +40,8 @@ import { NumberCell } from '../../accounting/invoices/number-cell.js';
 import { DocControl } from '../../accounting/payments/doc-control.js';
 import { formatAmount, type CatalogDraft, type LineDraft } from '../../catalogs/form-model.js';
 import { fieldId } from '../../catalogs/noun.js';
+import { BatchCell } from '../batch-cell.js';
+import { useBatchTracked } from '../use-batch-tracked.js';
 import { useCatalogRows } from '../catalog-rows.js';
 import { COUNT_KEY, ENTRY_PATH } from '../voucher-config.js';
 import { FetchDialog, type FetchAnswer } from './fetch-dialog.js';
@@ -125,6 +127,8 @@ export function CountFields({
   const live = Boolean(onChange) && status === 'draft';
   const opening = values.purpose === 'openingStock';
   const warehouses = useCatalogRows('warehouse');
+  const batchItems = useBatchTracked(rows.map((row) => row.values.itemCode ?? ''));
+  const showBatch = batchItems.size > 0 || rows.some((row) => Boolean(row.values.batchNo));
   const uoms = useCatalogRows('uom');
   const openRow = useOpenRowControl();
   const draftNow = useLatest(draft);
@@ -330,6 +334,24 @@ export function CountFields({
           <span className='break-words'>{nameOf(row)}</span>
         );
       }
+      case 'batch': {
+        const code = row.values.itemCode ?? '';
+        if (!code || !batchItems.has(code)) return <span className='block w-full text-left text-muted-foreground'>{row.values.batchNo ? row.values.batchNo : '-'}</span>;
+        return live ? (
+          <BatchCell
+            id={id}
+            itemCode={code}
+            warehouse={row.values.warehouse || values.setWarehouse || ''}
+            value={row.values.batchNo ?? ''}
+            onChange={(next) => patchRow(row.key, 'batchNo', next)}
+            canCreate={opening}
+            invalid={Boolean(problems[`lines.items.${at}.batchNo`])}
+            label={t('stockScreens.entry.batch.label')}
+          />
+        ) : (
+          <span className='block w-full text-left'>{row.values.batchNo ?? ''}</span>
+        );
+      }
       case 'openWarehouse': {
         const field = openingField('warehouse');
         return live && field ? (
@@ -438,6 +460,7 @@ export function CountFields({
   };
   const openingColumns: DocLineColumn[] = [
     { key: 'item', header: t('stockScreens.entry.lines.item'), role: 'name', width: 'minmax(11rem,1fr)', keepFloor: true },
+    ...(showBatch ? [{ key: 'batch', header: t('stockScreens.entry.batch.label'), role: 'text' as const, width: '9rem', card: 'full' as const }] : []),
     { key: 'openWarehouse', header: t('stockScreens.count.lines.openWarehouse'), role: 'text', width: 'minmax(7.5rem,9rem)', required: true, card: 'full' },
     { key: 'openQty', header: t('stockScreens.count.lines.openQty'), role: 'quantity', width: '6.5rem', required: true, card: 'pair' },
     { key: 'openRate', header: t('stockScreens.count.lines.openRate'), role: 'rate', width: '6rem', required: true, card: 'pair' },
@@ -445,6 +468,7 @@ export function CountFields({
   ];
   const countColumns: DocLineColumn[] = [
     { key: 'item', header: t('stockScreens.entry.lines.item'), role: 'name', width: 'minmax(11rem,1fr)', keepFloor: true },
+    ...(showBatch ? [{ key: 'batch', header: t('stockScreens.entry.batch.label'), role: 'text' as const, width: '9rem', card: 'full' as const }] : []),
     { key: 'book', header: t('stockScreens.count.lines.book'), role: 'quantity', width: '5.5rem', card: 'pair' },
     { key: 'counted', header: t('stockScreens.count.lines.counted'), role: 'quantity', width: '6.25rem', required: true, card: 'pair' },
     { key: 'diff', header: t('stockScreens.count.lines.diff'), role: 'quantity', width: '5.5rem', card: 'pair' },

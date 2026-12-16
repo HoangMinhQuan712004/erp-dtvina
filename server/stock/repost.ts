@@ -21,6 +21,7 @@ import {
   instantOfRow,
   lockPairs,
   previousLive,
+  refreshBatchBins,
   refreshBin,
   sleRowOf,
   stateOf,
@@ -333,6 +334,7 @@ export class RepostService {
         ).map(sleRowOf);
         if (!rows.length) {
           await refreshBin(knex, item, warehouse);
+          if ((await this.itemInfo(knex, item)).hasBatchNo) await refreshBatchBins(knex, item, warehouse);
           return null;
         }
         const context = await readStockContext(tx);
@@ -366,7 +368,10 @@ export class RepostService {
             cursor_seq: last.seq,
             updated_at: this.now(),
           });
-        if (rows.length < CHUNK) await refreshBin(knex, item, warehouse);
+        if (rows.length < CHUNK) {
+          await refreshBin(knex, item, warehouse);
+          if (info.hasBatchNo) await refreshBatchBins(knex, item, warehouse);
+        }
         return rows.length < CHUNK ? null : nextCursor;
       });
       if (!next) return;
@@ -387,6 +392,7 @@ export class RepostService {
       standardPrice: numberOf(row?.standard_price),
       uom: (row?.uom as string | null) ?? null,
       itemGroup: (row?.item_group as string | null) ?? null,
+      hasBatchNo: row?.has_batch_no === true || row?.has_batch_no === 1,
     };
   }
 

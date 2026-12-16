@@ -6,6 +6,7 @@ export const catalogTypes = {
   country: 'Country',
   marketSegment: 'Market segment',
   industryType: 'Industry',
+  batch: 'Batch',
   uomCategory: 'Unit category',
   letterHead: 'Letter head',
   printHeading: 'Print heading',
@@ -47,6 +48,14 @@ export const catalogScreens = {
     newTitle: 'New industry',
     emptyTitle: 'No industries yet',
     emptyText: 'Add an industry to classify customers.',
+  },
+  batch: {
+    title: 'Batch',
+    description: 'The batches of an item, made by stock receipts; each batch has one price.',
+    new: 'Add batch',
+    newTitle: 'New batch',
+    emptyTitle: 'No batches yet',
+    emptyText: 'A batch is made when an item kept by batch is received.',
   },
   uomCategory: {
     title: 'Unit categories',

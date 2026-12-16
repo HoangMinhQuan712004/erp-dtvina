@@ -110,6 +110,7 @@ export type CatalogKey =
   | 'marketSegment'
   | 'industryType'
   | 'uomCategory'
+  | 'batch'
   | 'letterHead'
   | 'printHeading'
   | 'termsAndConditions';
@@ -1500,6 +1501,24 @@ export const CATALOG_CONFIGS: Partial<Record<CatalogKey, CatalogConfig>> = {
   marketSegment: simple('marketSegment', ChartPie, { noOwner: true }),
   industryType: simple('industryType', Factory, { noOwner: true }),
   uomCategory: simple('uomCategory', Ruler, { noOwner: true }),
+  // K1c: the batches an item is kept in; the receipts make them, so the list is read first (item, cost, receipt) and the form is small.
+  batch: simple('batch', Boxes, {
+    defaultSort: 'name',
+    columns: [
+      { field: 'name' },
+      { field: 'itemCode' },
+      { field: 'unitCost' },
+      { field: 'receiptVoucherNo' },
+    ],
+    card: ['itemCode', 'unitCost'],
+    money: ['unitCost'],
+    // The batch number is its name; the receipt that made it is its owner, so neither a code nor a person column.
+    hideCode: true,
+    noOwner: true,
+    form: [{ rows: ['name', 'itemCode', 'unitCost', 'receiptVoucherNo'] }],
+    filters: ['itemCode'],
+    createAs: 'drawer',
+  }),
   printHeading: simple('printHeading', Heading, {
     noOwner: true,
     form: [{ rows: ['name', 'description'] }],
@@ -2043,6 +2062,7 @@ export const CATALOG_ICONS: Readonly<Record<CatalogKey, LucideIcon>> = {
   marketSegment: ChartPie,
   industryType: Factory,
   uomCategory: Ruler,
+  batch: Boxes,
   letterHead: Stamp,
   printHeading: Heading,
   termsAndConditions: ScrollText,
@@ -2103,6 +2123,7 @@ export const CATALOG_SUBSYSTEM: Readonly<Record<CatalogKey, CatalogModuleKey>> =
     marketSegment: 'sales',
     industryType: 'sales',
     uomCategory: 'stock',
+    batch: 'stock',
     letterHead: 'accounting',
     printHeading: 'accounting',
     termsAndConditions: 'accounting',

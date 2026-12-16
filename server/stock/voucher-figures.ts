@@ -295,6 +295,8 @@ export async function fetchForCount(
     readonly bookQty: number;
     readonly valuationRate: number;
     readonly stockUom: string | null;
+    /** An item kept by batch comes one row per batch (ERPNext `get_items` of the Stock Reconciliation). */
+    readonly batchNo: string | null;
   }[];
   readonly truncated: boolean;
   readonly drafts: readonly { readonly id: string; readonly number: string | null; readonly type: string }[];
@@ -313,11 +315,37 @@ export async function fetchForCount(
       'b.actual_qty as qty',
       'b.valuation_rate as rate',
       'i.uom as uom',
+      'i.has_batch_no as batched',
     );
   if (input.skipZero) query.where('b.actual_qty', '<>', 0);
   if (input.itemGroup) query.where('i.item_group', input.itemGroup);
   if (input.items?.length) query.whereIn('b.item_code', [...input.items]);
-  const found = (await query) as Row[];
+  const bins = (await query) as Row[];
+  // An item kept by batch: one row per batch of the warehouse, with the batch's own quantity and cost; none when the warehouse holds no batch.
+  const batched = bins.filter((row) => row.batched === true || row.batched === 1);
+  const perBatch = new Map<string, Row[]>();
+  if (batched.length) {
+    const lots = (await knex('stock_batch_bins')
+      .where('warehouse', input.warehouse)
+      .whereIn('item_code', batched.map((row) => String(row.code)))
+      .orderBy('batch_no')
+      .select('item_code', 'batch_no', 'actual_qty', 'valuation_rate'));
+    for (const lot of lots) {
+      if (input.skipZero && numberOf(lot.actual_qty) === 0) continue;
+      const key = String(lot.item_code);
+      perBatch.set(key, [...(perBatch.get(key) ?? []), lot]);
+    }
+  }
+  const found: Row[] = bins.flatMap((row) =>
+    row.batched === true || row.batched === 1
+      ? (perBatch.get(String(row.code)) ?? []).map((lot) => ({
+          ...row,
+          qty: lot.actual_qty,
+          rate: lot.valuation_rate,
+          batch_no: lot.batch_no,
+        }))
+      : [row],
+  );
   const entryDrafts = (await knex('stock_entry_items as i')
     .join('stock_entries as h', 'h.id', 'i.document_id')
     .where('h.status', 'draft')
@@ -337,6 +365,7 @@ export async function fetchForCount(
       bookQty: numberOf(row.qty),
       valuationRate: numberOf(row.rate),
       stockUom: text(row.uom),
+      batchNo: text(row.batch_no),
     })),
     drafts: [
       ...entryDrafts.map((row) => ({ id: String(row.id), number: text(row.number), type: STOCK_ENTRY })),
@@ -450,6 +479,8 @@ export interface VoucherLedgerRow {
   readonly warehouse: string;
   readonly warehouseName: string;
   readonly voucherDetailNo: string | null;
+  /** The batch of the row (K1c), or `null` for an item not kept by batch. */
+  readonly batchNo: string | null;
   readonly actualQty: number;
   readonly stockValueDifference: number;
   readonly valuationRate: number;
@@ -498,6 +529,7 @@ export async function voucherLedger(
       'item_code',
       'warehouse',
       'voucher_detail_no',
+      'batch_no',
       'actual_qty',
       'stock_value_difference',
       'valuation_rate',
@@ -519,6 +551,7 @@ export async function voucherLedger(
       warehouse: String(row.warehouse),
       warehouseName: names.warehouse.get(String(row.warehouse)) ?? String(row.warehouse),
       voucherDetailNo: text(row.voucher_detail_no),
+      batchNo: text(row.batch_no),
       actualQty: numberOf(row.actual_qty),
       stockValueDifference: numberOf(row.stock_value_difference),
       valuationRate: numberOf(row.valuation_rate),

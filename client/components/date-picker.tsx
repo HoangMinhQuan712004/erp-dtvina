@@ -20,6 +20,8 @@ export interface DatePickerProps {
   readonly label: string;
   /** What the empty field says where the label is too long for it (a cell of a table); the label otherwise. */
   readonly placeholder?: string;
+  /** A few words before the picked day inside the field ("Tồn đến 15/12/2026"), in the muted colour. */
+  readonly prefix?: string;
   readonly id?: string;
   readonly className?: string;
   readonly disabled?: boolean;
@@ -55,6 +57,7 @@ export function DatePicker({
   onChange,
   label,
   placeholder,
+  prefix,
   id,
   className,
   disabled,
@@ -161,6 +164,9 @@ export function DatePicker({
               selected ? undefined : 'text-muted-foreground',
             )}
           >
+            {selected && prefix ? (
+              <span className='text-muted-foreground'>{prefix} </span>
+            ) : null}
             {selected ? format.format(selected) : (placeholder ?? pattern)}
           </span>
         </PopoverTrigger>

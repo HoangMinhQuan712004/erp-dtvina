@@ -201,6 +201,8 @@ const stockEntry = (): DocumentTypeDefinition => ({
         steDetail: lineField('steDetail', { type: 'string', maxLength: 64 }),
         transferredQty: lineMoney('transferredQty'),
         itemGroup: lineField('itemGroup', { type: 'string', maxLength: 255 }),
+        // K1c: the batch of the line, a number the person writes (a receipt makes the batch) or picks from the batches with stock.
+        batchNo: lineField('batchNo', { type: 'string', maxLength: 140, filterable: true }),
         project: lineLink('project', 'project'),
       },
     },
@@ -273,6 +275,7 @@ const stockReconciliation = (): DocumentTypeDefinition => ({
         amountDifference: reconLineMoney('amountDifference'),
         allowZeroValuationRate: reconLineField('allowZeroValuationRate', { type: 'boolean', default: false }),
         itemGroup: reconLineField('itemGroup', { type: 'string', maxLength: 255 }),
+        batchNo: reconLineField('batchNo', { type: 'string', maxLength: 140, filterable: true }),
       },
     },
   ],

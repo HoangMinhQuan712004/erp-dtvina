@@ -143,6 +143,7 @@ export interface FetchedRow {
   readonly bookQty: number;
   readonly valuationRate: number;
   readonly stockUom: string | null;
+  readonly batchNo?: string | null;
 }
 
 /**
@@ -154,12 +155,12 @@ export function mergeFetched(
   fetched: readonly FetchedRow[],
 ): { readonly rows: readonly LineDraft[]; readonly kept: number; readonly added: number } {
   const byPair = new Map<string, FetchedRow>(
-    fetched.map((row): [string, FetchedRow] => [`${row.itemCode}\u0000${row.warehouse}`, row]),
+    fetched.map((row): [string, FetchedRow] => [`${row.itemCode}\u0000${row.warehouse}\u0000${row.batchNo ?? ''}`, row]),
   );
   let kept = 0;
   const seen = new Set<string>();
   const merged = rows.map((row) => {
-    const key = `${row.values.itemCode ?? ''}\u0000${row.values.warehouse ?? ''}`;
+    const key = `${row.values.itemCode ?? ''}\u0000${row.values.warehouse ?? ''}\u0000${row.values.batchNo ?? ''}`;
     const found = byPair.get(key);
     if (!found) return row;
     seen.add(key);
@@ -174,7 +175,7 @@ export function mergeFetched(
     };
   });
   const added = fetched.filter(
-    (row) => !seen.has(`${row.itemCode}\u0000${row.warehouse}`),
+    (row) => !seen.has(`${row.itemCode}\u0000${row.warehouse}\u0000${row.batchNo ?? ''}`),
   );
   return {
     rows: [
@@ -185,6 +186,7 @@ export function mergeFetched(
           itemCode: row.itemCode,
           itemName: row.itemName,
           warehouse: row.warehouse,
+          ...(row.batchNo ? { batchNo: row.batchNo } : {}),
           stockUom: row.stockUom ?? '',
           bookQty: String(row.bookQty),
           bookRate: String(row.valuationRate),

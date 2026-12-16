@@ -40,6 +40,7 @@ import { MethodChangeDialog } from './method-change-dialog.js';
  */
 interface Draft {
   isStockItem: boolean;
+  hasBatchNo: boolean;
   valuationMethod: string;
   defaultWarehouse: string;
   valuationRate: string;
@@ -48,6 +49,7 @@ interface Draft {
 
 const draftOf = (panel: ItemPanel): Draft => ({
   isStockItem: panel.isStockItem,
+  hasBatchNo: panel.hasBatchNo,
   valuationMethod: panel.valuationMethod ?? '',
   defaultWarehouse: panel.defaultWarehouse ?? '',
   valuationRate:
@@ -129,6 +131,7 @@ export function ItemStockFields({
   const offered = METHOD_ORDER.filter(
     (method) =>
       SUPPORTED_METHODS.includes(method) &&
+      (method !== 'Specific Identification' || draft.hasBatchNo) &&
       panel.allowedMethods.includes(method),
   );
   const missing = METHOD_ORDER.filter(
@@ -181,6 +184,8 @@ export function ItemStockFields({
       const values: Record<string, unknown> = {};
       if (edit.isStockItem !== saved.isStockItem)
         values.isStockItem = edit.isStockItem;
+      if (edit.hasBatchNo !== saved.hasBatchNo)
+        values.hasBatchNo = edit.hasBatchNo;
       if (edit.valuationMethod !== saved.valuationMethod)
         values.valuationMethod = edit.valuationMethod || null;
       if (edit.defaultWarehouse !== saved.defaultWarehouse)
@@ -255,6 +260,23 @@ export function ItemStockFields({
 
         {draft.isStockItem ? (
           <>
+            <div className='flex flex-col gap-1'>
+              <div className='flex items-center justify-between gap-2'>
+                <label htmlFor='item-batch-switch' className='text-sm text-muted-foreground'>
+                  {t('stockUi.item.hasBatchNo')}
+                </label>
+                <span className='flex items-center gap-2'>
+                  {locked ? <Lock className='size-3.5 text-muted-foreground' aria-hidden /> : null}
+                  <Switch
+                    id='item-batch-switch'
+                    checked={draft.hasBatchNo}
+                    disabled={!canEdit || locked}
+                    onCheckedChange={(next) => set('hasBatchNo', next === true)}
+                  />
+                </span>
+              </div>
+              <Hint>{t('stockUi.item.hasBatchNoHint')}</Hint>
+            </div>
             <div className='flex flex-col gap-1'>
               <span
                 className='text-sm text-muted-foreground'

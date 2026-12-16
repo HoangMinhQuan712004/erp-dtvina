@@ -19,6 +19,7 @@ export type ValuationMethod = (typeof VALUATION_METHODS)[number];
 
 /** What the application computes (K1a, K1b). `Specific Identification` is a valid name for a regime and refused as "not supported yet" (K1c). */
 export const SUPPORTED_METHODS: readonly ValuationMethod[] = [
+  'Specific Identification',
   'Moving Average',
   'Weighted Average (Period)',
   'FIFO',

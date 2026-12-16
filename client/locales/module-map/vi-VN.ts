@@ -26,6 +26,8 @@ export const moduleMap = {
       subscriptionToCash: 'Từ thuê bao đến thu tiền',
       invoiceToPayment: 'Từ hoá đơn đến trả tiền',
       itemToDocuments: 'Mặt hàng đi vào chứng từ',
+      stockFlow: 'Nhập, xuất và tồn kho',
+      stockCatalog: 'Danh mục của kho',
       assetChanges: 'Ghi tăng và biến động',
       assetUpkeep: 'Hằng tháng và bảo trì',
     },

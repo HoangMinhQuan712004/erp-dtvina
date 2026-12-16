@@ -1,0 +1,159 @@
+{
+  "_comment": "Chữ của ba mẫu sổ kho: thẻ kho (TT99 S12-DN, TT133 S08-DNN), sổ chi tiết vật liệu, dụng cụ, sản phẩm, hàng hoá (S10-DN, S06-DNN) và bảng tổng hợp chi tiết (S11-DN, S07-DNN). TT99 theo ẢNH trang gốc (storage/ui-workflow/kho/luat/anh/tt99-mau-S10-DN, S11-DN, S12-DN; kể cả 'cụng cụ' của S10-DN và 'qui cách' của S11-DN, giữ đúng như ảnh); TT133 theo lớp chữ (chung-tu-so-tt133.md mục 'các mẫu sổ S06-DNN, S07-DNN, S08-DNN'). scripts/print/build-stock-book-templates.ts dựng mẫu từ file này; tests/server/stock-book-print.test.ts đối chiếu từng chữ của mẫu đã dựng với file này, và storage/ui-workflow/kho/k3/doi-chieu-mau-in.mjs đối chiếu file này với lớp chữ của Thông tư.",
+  "tt99": {
+    "issuedLine": "(Kèm theo Thông tư số 99/2025/TT-BTC ngày 27 tháng 10 năm 2025 của Bộ trưởng Bộ Tài chính)",
+    "corner": ["Đơn vị:", "Địa chỉ:"],
+    "signedDate": "Ngày..... tháng.... năm .......",
+    "signers": [
+      { "title": "Người ghi sổ", "hint": "(Ký, họ tên)" },
+      { "title": "Kế toán trưởng", "hint": "(Ký, họ tên)" },
+      { "title": "Người đại diện theo pháp luật", "hint": "(Ký, họ tên, đóng dấu)" }
+    ],
+    "note": null,
+    "card": {
+      "formLine": "Mẫu số S12-DN",
+      "title": "THẺ KHO (SỔ KHO)",
+      "madeBy": "Ngày lập thẻ:",
+      "sheet": "Tờ số",
+      "info": ["- Tên, nhãn hiệu, quy cách vật tư:", "- Đơn vị tính:", "- Mã số:"],
+      "columns": {
+        "no": "Số TT",
+        "date": "Ngày, tháng",
+        "voucher": "Số hiệu chứng từ",
+        "in": "Nhập",
+        "out": "Xuất",
+        "description": "Diễn giải",
+        "moved": "Ngày nhập, xuất",
+        "quantity": "Số lượng",
+        "balance": "Tồn",
+        "confirm": "Ký xác nhận của kế toán"
+      },
+      "letters": ["A", "B", "C", "D", "E", "F", "1", "2", "3", "G"],
+      "totalLabel": "Cộng cuối kỳ",
+      "crossed": ["F", "G"],
+      "footer": ["- Sổ này có ... trang, đánh số từ trang 01 đến trang ...", "- Ngày mở sổ: ..."]
+    },
+    "book": {
+      "formLine": "Mẫu số S10-DN",
+      "title": "SỔ CHI TIẾT VẬT LIỆU, DỤNG CỤ (SẢN PHẨM, HÀNG HOÁ)",
+      "year": "Năm",
+      "accountLine": ["Tài khoản:", "Tên kho:"],
+      "itemLine": "Tên, quy cách nguyên liệu, vật liệu, cụng cụ, dụng cụ (sản phẩm, hàng hoá)",
+      "uomLine": "Đơn vị tính:",
+      "columns": {
+        "voucher": "Chứng từ",
+        "number": "Số hiệu",
+        "date": "Ngày, tháng",
+        "description": "Diễn giải",
+        "counter": "Tài khoản đối ứng",
+        "rate": "Đơn giá",
+        "in": "Nhập",
+        "out": "Xuất",
+        "balance": "Tồn",
+        "quantity": "Số lượng",
+        "amount": "Thành tiền",
+        "note": "Ghi chú"
+      },
+      "letters": ["A", "B", "C", "D", "1", "2", "3 =1x2", "4", "5=(1x4)", "6", "7=(1x6)", "8"],
+      "openingLabel": "Số dư đầu kỳ",
+      "totalLabel": "Cộng tháng",
+      "crossed": ["D", "1"],
+      "footer": ["- Sổ này có ... trang, đánh số từ trang 01 đến trang ...", "- Ngày mở sổ: ..."]
+    },
+    "summary": {
+      "formLine": "Mẫu số S11-DN",
+      "title": ["BẢNG TỔNG HỢP CHI TIẾT", "VẬT LIỆU, DỤNG CỤ, SẢN PHẨM, HÀNG HOÁ"],
+      "accountLine": "Tài khoản:",
+      "monthLine": ["Tháng", "năm"],
+      "columns": {
+        "no": "STT",
+        "name": "Tên, qui cách vật liệu, dụng cụ, sản phẩm hàng hoá",
+        "amount": "Số tiền",
+        "opening": "Tồn đầu kỳ",
+        "in": "Nhập trong kỳ",
+        "out": "Xuất trong kỳ",
+        "closing": "Tồn cuối kỳ"
+      },
+      "letters": ["A", "B", "1", "2", "3", "4"],
+      "totalLabel": "Cộng"
+    }
+  },
+  "tt133": {
+    "issuedLine": "(Ban hành theo Thông tư số 133/2016/TT-BTC ngày 26/8/2016 của Bộ Tài chính)",
+    "corner": ["Đơn vị:", "Địa chỉ:"],
+    "signedDate": "Ngày... tháng... năm...",
+    "signers": [
+      { "title": "Người lập biểu", "hint": "(Ký, họ tên)" },
+      { "title": "Kế toán trưởng", "hint": "(Ký, họ tên)" },
+      { "title": "Người đại diện theo pháp luật", "hint": "(Ký, họ tên, đóng dấu)" }
+    ],
+    "note": "Ghi chú: Đối với trường hợp thuê dịch vụ làm kế toán, làm kế toán trưởng thì phải ghi rõ số Giấy chứng nhận đăng ký hành nghề dịch vụ kế toán, tên đơn vị cung cấp dịch vụ kế toán.",
+    "card": {
+      "formLine": "Mẫu số S08-DNN",
+      "title": "THẺ KHO (SỔ KHO)",
+      "madeBy": "Người lập thẻ:",
+      "sheet": "Tờ số",
+      "info": ["- Tên, nhãn hiệu, quy cách vật tư:", "- Đơn vị tính:", "- Mã số:"],
+      "columns": {
+        "no": "Số TT",
+        "date": "Ngày, tháng",
+        "voucher": "Số hiệu chứng từ",
+        "in": "Nhập",
+        "out": "Xuất",
+        "description": "Diễn giải",
+        "moved": "Ngày nhập, xuất",
+        "quantity": "Số lượng",
+        "balance": "Tồn",
+        "confirm": "Ký xác nhận của kế toán"
+      },
+      "letters": ["A", "B", "C", "D", "E", "F", "1", "2", "3", "G"],
+      "totalLabel": "Cộng cuối kỳ",
+      "crossed": ["F", "G"],
+      "footer": ["- Sổ này có... trang, đánh số từ trang 01 đến trang...", "- Ngày mở sổ:..."]
+    },
+    "book": {
+      "formLine": "Mẫu số S06-DNN",
+      "title": "SỔ CHI TIẾT VẬT LIỆU, DỤNG CỤ (SẢN PHẨM, HÀNG HÓA)",
+      "year": "Năm",
+      "accountLine": ["Tài khoản:", "Tên kho:"],
+      "itemLine": "Tên, quy cách nguyên liệu, vật liệu, công cụ, dụng cụ (sản phẩm, hàng hóa)",
+      "uomLine": "Đơn vị tính:",
+      "columns": {
+        "voucher": "Chứng từ",
+        "number": "Số hiệu",
+        "date": "Ngày, tháng",
+        "description": "Diễn giải",
+        "counter": "Tài khoản đối ứng",
+        "rate": "Đơn giá",
+        "in": "Nhập",
+        "out": "Xuất",
+        "balance": "Tồn",
+        "quantity": "Số lượng",
+        "amount": "Thành tiền",
+        "note": "Ghi chú"
+      },
+      "letters": ["A", "B", "C", "D", "1", "2", "3=1x2", "4", "5 = (1 x 4)", "6", "7 = (1 x 6)", "8"],
+      "openingLabel": "Số dư đầu kỳ",
+      "totalLabel": "Cộng tháng",
+      "crossed": ["D", "1"],
+      "footer": ["- Sổ này có... trang, đánh số từ trang 01 đến trang...", "- Ngày mở sổ:..."]
+    },
+    "summary": {
+      "formLine": "Mẫu số S07-DNN",
+      "title": ["BẢNG TỔNG HỢP CHI TIẾT", "VẬT LIỆU, DỤNG CỤ, SẢN PHẨM, HÀNG HÓA"],
+      "accountLine": "Tài khoản:",
+      "monthLine": ["Tháng", "năm"],
+      "columns": {
+        "no": "STT",
+        "name": "Tên, quy cách vật liệu, dụng cụ, sản phẩm hàng hóa",
+        "amount": "Số tiền",
+        "opening": "Tồn đầu kỳ",
+        "in": "Nhập trong kỳ",
+        "out": "Xuất trong kỳ",
+        "closing": "Tồn cuối kỳ"
+      },
+      "letters": ["A", "B", "1", "2", "3", "4"],
+      "totalLabel": "Cộng"
+    }
+  }
+}

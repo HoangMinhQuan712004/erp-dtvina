@@ -69,13 +69,13 @@ describe('stock valuation strategies', () => {
     expect(rows[2].stockValueDifference).toBe(-72);
   });
 
-  it('knows six strategies and refuses the others by name', () => {
+  it('knows seven strategies (K1c adds Specific Identification) and refuses the others by name', () => {
     expect(strategyOf('FIFO')).toBe(fifo);
     expect(strategyOf('Moving Average')).toBe(movingAverage);
     for (const name of ['Weighted Average (Period)', 'Retail', 'Standard Cost', 'Book Rate'])
       expect(strategyOf(name).name).toBe(name);
     expect(() => strategyOf('LIFO')).toThrow();
-    expect(() => strategyOf('Specific Identification')).toThrow();
+    expect(strategyOf('Specific Identification').name).toBe('Specific Identification');
   });
 });
 
@@ -147,11 +147,11 @@ describe('the method gate for the four methods of K1b', () => {
     }
   });
 
-  it('refuses Book Rate on goods by the gate, and still says Specific Identification is not supported yet', () => {
+  it('refuses Book Rate on goods by the gate, and lets Specific Identification through (K1c; the item must be kept by batch)', () => {
     const base = { framework: 'tt99' as const, inventoryMethod: 'perpetual' as const };
     expect(() => assertMethodAllowed('Book Rate', { ...base, kind: kinds.goods })).toThrow(/not a method the circular allows/);
     expect(() => assertMethodAllowed('Book Rate', { ...base, kind: kinds.material })).not.toThrow();
     expect(() => assertMethodAllowed('Standard Cost', { ...base, framework: 'tt133', kind: kinds.goods })).toThrow(/not a method the circular allows/);
-    expect(() => assertMethodAllowed('Specific Identification', { ...base, kind: kinds.goods })).toThrow(/not supported yet/);
+    expect(() => assertMethodAllowed('Specific Identification', { ...base, kind: kinds.goods })).not.toThrow();
   });
 });

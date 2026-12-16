@@ -37,6 +37,8 @@ export interface EntryInput {
   readonly bookRate?: number;
   /** The rate the close of the period gave this issue; set, the row is no longer provisional. */
   readonly finalRate?: number;
+  /** `Specific Identification`: the rate of the batch the issue names (its stock value over its quantity), read by `valueRows`. */
+  readonly batchRate?: number;
 }
 
 /** The precision the rounding uses: `flt_precision` of the quantity and the precision of the currency (k1-loi.md 8.4). */
@@ -315,7 +317,25 @@ function tabled(name: 'Standard Cost' | 'Book Rate', pricing: 'standard' | 'book
 export const standardCost = tabled('Standard Cost', 'standard');
 export const bookRate = tabled('Book Rate', 'book');
 
+/**
+ * `Specific Identification` (K1c; TT99 khoản 9a, TT133 Điều 22 khoản 8a): the issue leaves at the cost of the batch it names, the rate
+ * `valueRows` read from the batch of the pair (`batchRate`). The pair keeps the state of Moving Average, so its stock value is the sum of
+ * its batches. The row keeps the rate in `outgoingRate`; a valuation again never reads it, it reads the batch.
+ */
+export const specificIdentification: ValuationStrategy = {
+  name: 'Specific Identification',
+  apply(prev, entry, context) {
+    if (!isIssue(entry)) return movingAverage.apply(prev, entry, context);
+    const rate = entry.batchRate ?? entry.outgoingRate;
+    return {
+      ...movingAt(prev, entry, rate, context),
+      extras: { isProvisionalRate: false, outgoingRate: rate },
+    };
+  },
+};
+
 const STRATEGIES: readonly ValuationStrategy[] = [
+  specificIdentification,
   movingAverage,
   fifo,
   weightedAveragePeriod,

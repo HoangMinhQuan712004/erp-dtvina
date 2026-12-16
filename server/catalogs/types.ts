@@ -628,6 +628,12 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
         type: 'boolean',
         default: false,
       }),
+      // K1c (item.json `has_batch_no`): the item is kept by batch; Specific Identification needs it, and it cannot change once the ledger has rows.
+      hasBatchNo: field('hasBatchNo', {
+        type: 'boolean',
+        default: false,
+        filterable: true,
+      }),
       // item.json `is_purchase_item` and `is_sales_item` (both start on). `is_stock_item` is `itemType` here: goods are kept in
       // stock, a service is not, so no second column says the same.
       isPurchaseItem: field('isPurchaseItem', {
@@ -825,5 +831,19 @@ export const CATALOG_TYPES: readonly DocumentType[] = [
     undefined,
     // Customer Naming By: the customer's name, or the series (selling_settings.json `cust_master_name`).
     customerNaming,
+  ),
+  // K1c: the batch of an item (ERPNext `Batch`). The batches are made by the stock receipts that name them; the list and the page of one
+  // batch show its item, its one cost and the receipt that brought it. `name` is the batch number the vouchers and the ledger carry.
+  catalog(
+    'batch',
+    'batches',
+    'stock',
+    'LO',
+    {
+      itemCode: link('item', { key: 'itemCode', required: true }),
+      unitCost: field('unitCost', { type: 'decimal', min: 0, digits: [21, 9] }),
+      receiptVoucherType: field('receiptVoucherType', { type: 'string', maxLength: 64 }),
+      receiptVoucherNo: field('receiptVoucherNo', { type: 'string', maxLength: 64 }),
+    },
   ),
 ].map(defineDocumentType);

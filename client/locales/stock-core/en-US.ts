@@ -82,10 +82,24 @@ export const errors = {
     'The count needs an account for the shortage and one for the surplus (an opening stock, one for its offset).',
   ACCOUNTING_STOCK_COUNT_NO_CHANGE:
     'Nothing in the count differs from the book, so there is nothing to post.',
+  ACCOUNTING_STOCK_BATCH_REQUIRED: 'The item is kept by batch: the row must name a batch.',
+  ACCOUNTING_STOCK_BATCH_UNKNOWN: 'This batch does not exist for the item. A batch is made only by a receipt.',
+  ACCOUNTING_STOCK_BATCH_SHORTAGE: 'The batch does not hold enough to issue here. Specific identification allows no negative stock in a batch.',
+  ACCOUNTING_STOCK_BATCH_RATE: 'A batch has one price. A receipt into an existing batch must be at its price, or start a new batch.',
+  ACCOUNTING_STOCK_BATCH_NOT_TRACKED: 'Specific identification prices by batch: turn on \"Managed by batch\" for the item first.',
+  ACCOUNTING_STOCK_CLOSING_COUNT_MISSING: 'Some items have no posted count for the end of the period.',
+  ACCOUNTING_STOCK_CLOSING_PERIOD: 'The period to close is not valid.',
+  ACCOUNTING_STOCK_CLOSING_NOT_PERIODIC: 'Only a company that counts at the end of the period closes the period.',
+  ACCOUNTING_STOCK_CLOSING_BUSY: 'A repost or another closing is still running up to the end of the period.',
+  ACCOUNTING_STOCK_CLOSING_ORDER: 'The period before is not closed, or the one after already is.',
+  ACCOUNTING_STOCK_CLOSING_SPLIT: 'The split of the issued value by use must add up to the issued value.',
+  ACCOUNTING_STOCK_CLOSING_BALANCE: 'Account 611 still has a balance after the closing, so it is not posted.',
 };
 
 export const permissions = {
+  stockPeriodClosing: 'Stock period-end closing',
   stockLedger: 'Stock ledger',
+  stockComparison: 'Stock value against the general ledger',
   stockRepost: 'Stock valuation orders',
   stockClosing: 'Stock closing vouchers',
   warehouseTypes: 'Warehouse types',
@@ -96,6 +110,11 @@ export const permissions = {
 };
 
 export const catalogFields = {
+  itemCode: 'Item',
+  unitCost: 'Batch cost',
+  receiptVoucherType: 'Receipt type',
+  receiptVoucherNo: 'Receipt no.',
+  hasBatchNo: 'Managed by batch',
   isStockItem: 'Kept in stock',
   valuationMethod: 'Valuation method',
   valuationRate: 'Valuation rate',

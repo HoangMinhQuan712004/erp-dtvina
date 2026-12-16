@@ -177,16 +177,24 @@ export async function buildStockGl(
 ): Promise<StockGlLine[]> {
   const knex = await tx.client<Knex>();
   const ctx = context ?? (await readStockContext(tx));
-  if (!ctx.company.perpetual) return [];
+  const periodic = !ctx.company.perpetual;
+  // K1c (k1-phuong-phap.md 4.6, rows 11 and 14): a company that counts at the end of the period writes no entry for an issue, a transfer or a count; only the
+  // receipt of a purchase is entered in the period (TT133 Điều 22 khoản 12b: "mọi biến động ... không theo dõi, phản ánh trên các tài khoản kế toán
+  // hàng tồn kho"; the purchase goes to account 611, Điều 60 khoản 1.d). The issue is entered once, by the closing of the period.
+  if (periodic && !(await isPurchaseReceipt(knex, voucher))) return [];
   const rows = await liveRowsOf(knex, voucher.type, voucher.id);
   const composer = composers.get(voucher.type);
   const accounts = new InventoryAccounts(knex, ctx);
+  const purchases = periodic && ctx.company.framework === 'tt133' ? await purchasesAccounts(knex) : null;
   const company = (await knex('companies').where('id', 'main').first('cost_center'));
   const lines: StockGlLine[] = [];
   for (const row of rows) {
     const diff = roundTo(row.stockValueDifference, ctx.precision.money);
     if (!diff) continue;
-    const stock = await accounts.of(row.itemCode, row.warehouse);
+    if (periodic && diff < 0) continue;
+    const realStock = await accounts.of(row.itemCode, row.warehouse);
+    // TT133 Điều 60: the cost of what is bought goes to 611 "Mua hàng" (finished goods, which the circular enters at 632, Điều 62).
+    const stock = purchases ? purchases.of(await accountNumberOf(knex, realStock), realStock) : realStock;
     const counter =
       (await composer?.counterAccount?.(tx, voucher, row)) ?? ctx.company.stockAdjustmentAccount;
     if (!counter)
@@ -205,7 +213,8 @@ export async function buildStockGl(
       credit: increases ? 0 : amount,
       against: counter,
       voucherDetailNo: row.voucherDetailNo,
-      costCenter: null,
+      // 611 and 632 are accounts of profit and loss: they take the cost center a balance sheet account does not.
+      costCenter: purchases ? costCenter : null,
     });
     const parts = (await composer?.counterParts?.(tx, voucher, row, amount)) ?? [
       { account: counter, amount, costCenter },
@@ -221,6 +230,42 @@ export async function buildStockGl(
       });
   }
   return lines;
+}
+
+const STOCK_ENTRY_TYPE_KEY = 'stockEntry';
+
+/** Whether a voucher is the receipt of a stock entry (the only entry a company that counts at the end of the period writes in the period). */
+async function isPurchaseReceipt(knex: Knex, voucher: { readonly type: string; readonly id: string }): Promise<boolean> {
+  if (voucher.type !== STOCK_ENTRY_TYPE_KEY) return false;
+  const header = (await knex('stock_entries').where({ id: voucher.id }).first('purpose'));
+  return header?.purpose === 'materialReceipt';
+}
+
+async function accountNumberOf(knex: Knex, id: string): Promise<string> {
+  const row = (await knex('accounts').where({ id }).first('account_number'));
+  return row?.account_number ?? '';
+}
+
+/** The accounts TT133 enters a purchase at: 611 for what the circular keeps in 152, 153, 156 (and the rest), 632 for finished goods (155). */
+async function purchasesAccounts(knex: Knex): Promise<{ of: (number: string, stock: string) => string }> {
+  const find = async (number: string): Promise<string | null> => {
+    const row = (await knex('accounts').where({ account_number: number, is_group: false }).first('id'));
+    return row?.id ?? null;
+  };
+  const buying = await find('611');
+  const cost = await find('632');
+  return {
+    of: (number, _stock) => {
+      const target = stockKindOf(number) === 'finished' ? cost : buying;
+      if (!target)
+        throw stockError(
+          'ACCOUNTING_STOCK_ACCOUNT_MISSING',
+          'The chart has no account 611 (Mua hàng) for the purchases of a company that counts at the end of the period.',
+          'stockAdjustmentAccount',
+        );
+      return target;
+    },
+  };
 }
 
 /**
@@ -365,6 +410,12 @@ function reversedGl(row: GlRow): GlRow {
 
 export { glRow, GL_TABLE, sum };
 
+/** A company that counts at the end of the period still enters the receipt of a purchase (see `buildStockGl`). */
+async function postsInPeriod(tx: DatabaseConnection, step: { readonly type: string; readonly id: string }): Promise<boolean> {
+  const knex = await tx.client<Knex>();
+  return isPurchaseReceipt(knex, { type: step.type, id: step.id });
+}
+
 /**
  * D1: a document type of stock posts through `PostingService.useStepHandler`. At the step that approves the voucher the handler
  * writes its ledger rows (`load` says which), then, for a company that keeps stock by `perpetual`, has the posting path write the
@@ -398,12 +449,12 @@ export function registerStockVoucherType(
       const voucher = await definition.load(tx, step.id);
       await stock.post(tx, { ...voucher, actorId: request.actorId });
       const context = await readStockContext(tx);
-      if (context.company.perpetual) await posting.post(tx, request);
+      if (context.company.perpetual || (await postsInPeriod(tx, step))) await posting.post(tx, request);
       await definition.after?.(tx, { id: step.id, cancelling: false });
     } else if (step.to === 'cancelled' && step.transition === 'cancel') {
       await definition.beforeCancel?.(tx, step.id);
       const context = await readStockContext(tx);
-      if (context.company.perpetual) await posting.reverse(tx, request);
+      if (context.company.perpetual || (await postsInPeriod(tx, step))) await posting.reverse(tx, request);
       await stock.cancel(tx, { voucherType: step.type, voucherId: step.id, actorId: request.actorId });
       await definition.after?.(tx, { id: step.id, cancelling: true });
     }

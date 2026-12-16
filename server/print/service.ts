@@ -70,6 +70,12 @@ import { ofOtherFramework } from '../accounting/framework.js';
 import { REGIME_SEEDS, SEED_TEMPLATES, shippedTemplate } from './seeds.js';
 import { sheetWord } from './sheet-words.js';
 import { STOCK_PRINT_TYPES, stockPrint } from './stock-print.js';
+import type { Book, Summary } from '../stock/reports-books.js';
+import {
+  STOCK_BOOK_PRINT_ROWS,
+  stockBookData,
+  stockBookTarget,
+} from './stock-book-data.js';
 import { firstPagePng, inThumbnailLine } from './thumbnail.js';
 import { sampleData, tagPaths, COMMON_TAGS } from './tags.js';
 import { checkTemplate } from './template-check.js';
@@ -119,6 +125,8 @@ export interface PrintDeps {
   readonly newId?: () => string;
   /** The report engine, when the accounting reports are registered. */
   readonly reports?: () => ReportEngine | undefined;
+  /** The readers of the stock books (K3) as the person's view scope reaches them; `undefined` when the person may not view the stock. */
+  readonly stockBooks?: () => StockBookReader | undefined;
   /** The accounting regime of the company (`companyFramework`): a document print picks the issued template of that regime only. */
   readonly framework?: () => Promise<'tt99' | 'tt133'>;
   readonly authorization?: () => AuthorizationFor | undefined;
@@ -149,6 +157,18 @@ function otherRegime(
     return ofOtherFramework(template.targetKey, framework);
   const seed = REGIME_SEEDS[template.id.replace(/^seed-/u, '')];
   return seed !== undefined && seed !== framework;
+}
+
+/** What the print of a stock book reads: the books of the screens, for one person. */
+export interface StockBookReader {
+  book(
+    actor: PrintActor,
+    filters: Record<string, unknown>,
+  ): Promise<Book | undefined>;
+  summary(
+    actor: PrintActor,
+    filters: Record<string, unknown>,
+  ): Promise<Summary | undefined>;
 }
 
 /** What a report print needs of the report engine (`ReportRunService`, `seedTt99`, the row labels of the tree). */
@@ -1802,6 +1822,7 @@ export class PrintService {
       report: string;
       method?: 'indirect' | 'direct' | undefined;
       filters: Record<string, unknown>;
+      actor?: PrintActor | undefined;
     },
     labels: PrintLabels,
     language?: PrintLanguage,
@@ -1809,8 +1830,18 @@ export class PrintService {
     const target = reportTarget(request.report);
     if (!target)
       throw new PrintError('TARGET_UNKNOWN', `No report ${request.report}.`);
-    const engine = this.reportEngine();
     const title = labels.$type?.title ?? target.key;
+    if (target.kind === 'stock')
+      return {
+        data: await this.stockBookData(
+          request.actor,
+          target.key,
+          request.filters,
+          title,
+        ),
+        title,
+      };
+    const engine = this.reportEngine();
     if (target.kind === 'note') {
       const id = request.filters.noteId;
       if (typeof id !== 'string' || !engine.noteView)
@@ -1888,8 +1919,45 @@ export class PrintService {
     };
   }
 
-  /** Whether the person may read the accounting reports (the screens' own check). */
-  private async mayReadReports(actor: PrintActor): Promise<boolean> {
+  /** The figures of a stock book: the screens' own readers, for what the person's view scope reaches. */
+  private async stockBookData(
+    actor: PrintActor | undefined,
+    key: string,
+    filters: Record<string, unknown>,
+    title: string,
+  ): Promise<Record<string, unknown>> {
+    const target = stockBookTarget(key);
+    const reader = this.deps.stockBooks?.();
+    if (!target || !actor || !reader)
+      throw new PrintError(
+        'TARGET_UNKNOWN',
+        'The stock books are not available.',
+      );
+    const source =
+      target.kind === 'summary'
+        ? await reader.summary(actor, filters)
+        : await reader.book(actor, filters);
+    if (!source)
+      throw new PrintError('PRINT_DENIED', 'You may not view this stock.');
+    const lines = 'lines' in source ? source.lines.length : source.rows.length;
+    if (source.truncated || lines > STOCK_BOOK_PRINT_ROWS)
+      throw new PrintError(
+        'REPORT_TOO_LARGE',
+        `A stock book prints at most ${STOCK_BOOK_PRINT_ROWS} lines; narrow the days or export it to Excel.`,
+      );
+    return stockBookData(target.kind, source, title);
+  }
+
+  /** Whether the person may read the report (the screens' own check): the accounting reports, or the stock ledger for a stock book. */
+  private async mayReadReports(
+    actor: PrintActor,
+    key: string,
+  ): Promise<boolean> {
+    if (stockBookTarget(key))
+      return actor.authz.can({
+        resource: { type: 'settings', id: 'stock.ledger' },
+        action: 'read',
+      });
     return actor.authz.can({
       resource: { type: 'settings', id: 'accounting.reports' },
       action: 'view',
@@ -1910,8 +1978,13 @@ export class PrintService {
     },
   ): Promise<PrintResult> {
     await this.require(actor, request.preview ? 'manage' : 'print');
-    if (!(await this.mayReadReports(actor)))
-      throw new PrintError('PRINT_DENIED', 'Needs accounting.reports view.');
+    if (!(await this.mayReadReports(actor, request.report)))
+      throw new PrintError(
+        'PRINT_DENIED',
+        stockBookTarget(request.report)
+          ? 'Needs stock.ledger read.'
+          : 'Needs accounting.reports view.',
+      );
     const target = reportTarget(request.report);
     if (!target)
       throw new PrintError('TARGET_UNKNOWN', `No report ${request.report}.`);
@@ -1929,7 +2002,8 @@ export class PrintService {
           'That template is not available for this report.',
         );
     }
-    if (request.background) {
+    // A stock book is read as the person and printed at once: it has its own cap, and a run in the background would read it again later.
+    if (request.background && !stockBookTarget(request.report)) {
       if (request.options.output === 'native')
         throw new PrintError(
           'NOTHING_TO_PRINT',
@@ -1961,7 +2035,7 @@ export class PrintService {
       chosen?.defaultPrintLanguage,
     );
     let { data } = await this.reportData(
-      request,
+      { ...request, actor },
       request.options.labels,
       first,
     );
@@ -1977,8 +2051,13 @@ export class PrintService {
     );
     // The template was picked from the figures; when its own default language differs, the words of the figures follow it.
     if (language !== first)
-      data = (await this.reportData(request, request.options.labels, language))
-        .data;
+      data = (
+        await this.reportData(
+          { ...request, actor },
+          request.options.labels,
+          language,
+        )
+      ).data;
     const rendered = await this.render(
       chosen,
       { ...data, ...(await this.common(actor, request.options.letterhead)) },

@@ -20,10 +20,13 @@ export function Overview({
   module,
   attention,
   recent,
+  afterFirstCard,
 }: {
   readonly module: ModuleKey;
   readonly attention?: ReactNode;
   readonly recent?: ReactNode;
+  /** A card of the module's own that stands between the first flow card and the next one, in the left column (Kho: "Giá trị tồn kho"). */
+  readonly afterFirstCard?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   const lanes = useProcess(module);
@@ -46,7 +49,11 @@ export function Overview({
             data-slot='module-home-process'
             className='flex min-w-0 flex-col gap-4 sm:gap-5 @[600px]:order-first @[600px]:col-span-2 @[920px]:col-span-1 @[920px]:col-start-1 @[920px]:row-span-2 @[920px]:row-start-1'
           >
-            <ProcessDiagram lanes={lanes} tone={moduleOf(module).tone} />
+            <ProcessDiagram
+              lanes={lanes}
+              tone={moduleOf(module).tone}
+              afterFirst={afterFirstCard}
+            />
           </section>
         ) : null}
         {recent}

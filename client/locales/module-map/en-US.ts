@@ -26,6 +26,8 @@ export const moduleMap = {
       subscriptionToCash: 'From subscription to cash',
       invoiceToPayment: 'From invoice to payment',
       itemToDocuments: 'Where items are used',
+      stockFlow: 'Receipts, issues and stock',
+      stockCatalog: 'Catalogs of the stock',
       assetChanges: 'Acquisition and changes',
       assetUpkeep: 'Monthly work and maintenance',
     },

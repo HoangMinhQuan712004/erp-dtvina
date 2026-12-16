@@ -85,6 +85,8 @@ export interface SleRow {
   readonly bookRate: number | null;
   readonly bookValueDifference: number | null;
   readonly returnAgainstDetailNo: string | null;
+  /** K1c: the batch the row is of (`batches.name` of its item); `null` for an item that is not kept by batch. */
+  readonly batchNo: string | null;
 }
 
 const optionalNumber = (value: unknown): number | null =>
@@ -127,6 +129,7 @@ export function sleRowOf(row: Record<string, unknown>): SleRow {
     bookValueDifference: optionalNumber(row.book_value_difference),
     returnAgainstDetailNo:
       (row.return_against_detail_no as string | null) ?? null,
+    batchNo: (row.batch_no as string | null) ?? null,
   };
 }
 
@@ -148,6 +151,8 @@ export interface StockEntryDraft {
   readonly incomingRateFromIndex?: number;
   readonly isAdjustmentEntry?: boolean;
   readonly returnAgainstDetailNo?: string | null;
+  /** K1c: the batch of the row. An item kept by batch needs it; a receipt into a batch that does not exist makes it. */
+  readonly batchNo?: string | null;
 }
 
 export interface StockVoucher {
@@ -186,6 +191,8 @@ export interface ItemInfo {
   readonly standardPrice: number;
   readonly uom: string | null;
   readonly itemGroup: string | null;
+  /** K1c: kept by batch (`items.hasBatchNo`). */
+  readonly hasBatchNo: boolean;
 }
 
 /** Where a row belongs in its pair: after every row with a smaller `(postingDatetime, seq)`. */
@@ -380,6 +387,77 @@ export async function fallbackRateFor(
   return item.valuationRate || item.standardPrice || 0;
 }
 
+export const BATCH_TABLE = 'batches';
+export const BATCH_BIN_TABLE = 'stock_batch_bins';
+
+/** The quantity and value a batch held in a pair just before `key`: the live rows of the batch added up (K1c, k1-phuong-phap.md 3.1). */
+export async function batchStateBefore(
+  knex: Knex,
+  item: string,
+  warehouse: string,
+  batchNo: string,
+  key: RowKey,
+): Promise<{ qty: number; value: number }> {
+  const sums = (await knex(LEDGER_TABLE)
+    .where({
+      item_code: item,
+      warehouse,
+      batch_no: batchNo,
+      is_cancelled: false,
+    })
+    .andWhere(before(key))
+    .sum({ qty: 'actual_qty', value: 'stock_value_difference' })
+    .first()) as { qty: unknown; value: unknown } | undefined;
+  return { qty: numberOf(sums?.qty), value: numberOf(sums?.value) };
+}
+
+/** `stockBatchBins` of a pair read back from the ledger, like `refreshBin`: one row per batch the pair has had, none left stale. */
+export async function refreshBatchBins(
+  knex: Knex,
+  item: string,
+  warehouse: string,
+): Promise<void> {
+  const rows = (await knex(LEDGER_TABLE)
+    .where({ item_code: item, warehouse, is_cancelled: false })
+    .whereNotNull('batch_no')
+    .groupBy('batch_no')
+    .select('batch_no')
+    .sum({ qty: 'actual_qty', value: 'stock_value_difference' })) as Array<{
+    batch_no: unknown;
+    qty: unknown;
+    value: unknown;
+  }>;
+  const now = new Date();
+  const seen = new Set<string>();
+  for (const row of rows) {
+    const batchNo = String(row.batch_no);
+    seen.add(batchNo);
+    const qty = numberOf(row.qty);
+    const value = Math.abs(qty) < 1e-9 ? 0 : numberOf(row.value);
+    await knex(BATCH_BIN_TABLE)
+      .insert({
+        id: randomUUID(),
+        item_code: item,
+        warehouse,
+        batch_no: batchNo,
+        actual_qty: qty,
+        stock_value: value,
+        valuation_rate: qty ? value / qty : 0,
+        updated_at: now,
+      })
+      .onConflict(['item_code', 'warehouse', 'batch_no'])
+      .merge(['actual_qty', 'stock_value', 'valuation_rate', 'updated_at']);
+  }
+  const stale = knex(BATCH_BIN_TABLE).where({ item_code: item, warehouse });
+  if (seen.size) void stale.whereNotIn('batch_no', [...seen]);
+  await stale.update({
+    actual_qty: 0,
+    stock_value: 0,
+    valuation_rate: 0,
+    updated_at: now,
+  });
+}
+
 class NeedFallback extends Error {}
 
 /**
@@ -410,6 +488,25 @@ export async function valueRows(
   const shortages: Shortage[] = [];
   let state = start;
   let fallback: number | undefined;
+  // K1c: the state of each batch the rows name, from the live rows before the first of them; moved by every row valued here.
+  const batches = new Map<string, { qty: number; value: number }>();
+  const batchOf = async (
+    row: SleRow,
+  ): Promise<{ qty: number; value: number }> => {
+    const name = row.batchNo as string;
+    let found = batches.get(name);
+    if (!found) {
+      found = await batchStateBefore(
+        knex,
+        row.itemCode,
+        warehouse,
+        name,
+        rows[0],
+      );
+      batches.set(name, found);
+    }
+    return found;
+  };
   for (const row of rows) {
     // A row keeps the method it was valued by (4.9): an item that changed method from a fiscal year leaves the rows before it alone.
     // The method of the row's own posting day: a change set for a day to come does not reach the rows before it.
@@ -425,6 +522,36 @@ export async function valueRows(
       outgoingRate: row.outgoingRate,
     };
     const issue = row.actualQty < 0;
+    let batchState: { qty: number; value: number } | undefined;
+    if (item.hasBatchNo) {
+      if (!row.batchNo)
+        throw stockError(
+          'ACCOUNTING_STOCK_BATCH_REQUIRED',
+          `A row of ${row.itemCode} names no batch.`,
+          'batchNo',
+          { itemCode: row.itemCode, warehouse },
+        );
+      batchState = await batchOf(row);
+      if (issue) {
+        // One batch never goes below zero, whatever the switches of negative stock say (3.1: a price exists only for stock that is there).
+        if (batchState.qty + row.actualQty < -0.0001)
+          throw stockError(
+            'ACCOUNTING_STOCK_BATCH_SHORTAGE',
+            `Batch ${row.batchNo} of ${item.id} in ${warehouse} holds ${batchState.qty}, ${-row.actualQty} are asked.`,
+            'batchNo',
+            {
+              itemCode: row.itemCode,
+              warehouse,
+              batchNo: row.batchNo,
+              short: -row.actualQty - batchState.qty,
+            },
+          );
+        if (strategy.name === 'Specific Identification')
+          input.batchRate = batchState.qty
+            ? batchState.value / batchState.qty
+            : 0;
+      }
+    }
     if (
       issue &&
       !row.isProvisionalRate &&
@@ -492,6 +619,13 @@ export async function valueRows(
         voucherNo: row.voucherNo,
       });
     state = applied.state;
+    if (batchState) {
+      batchState.qty += row.actualQty;
+      batchState.value =
+        Math.abs(batchState.qty) < 1e-9
+          ? 0
+          : batchState.value + applied.stockValueDifference;
+    }
     const values: Record<string, unknown> = {
       incoming_rate: applied.incomingRate,
       qty_after_transaction: applied.qtyAfter,
@@ -566,6 +700,7 @@ export interface WrittenRow {
   readonly itemCode: string;
   readonly warehouse: string;
   readonly voucherDetailNo: string | null;
+  readonly batchNo?: string | null;
   readonly actualQty: number;
   readonly stockValueDifference: number;
   readonly valuationRate: number;
@@ -648,6 +783,19 @@ export class StockLedgerService {
           periodStatus: period?.status ?? null,
         },
       );
+    // K1c: a closing of the period of a company that counts at the end of it, once approved, shuts the days up to its end.
+    const counted = await knex('stock_period_closings')
+      .where({ status: 'approved' })
+      .orderBy('end_date', 'desc')
+      .first('end_date', 'number');
+    const countedTo = dateText(counted?.end_date);
+    if (countedTo && day <= countedTo)
+      throw stockError(
+        'ACCOUNTING_STOCK_CLOSED',
+        `Stock transactions on or before ${countedTo} are closed by the period closing ${String(counted?.number)}.`,
+        'postingDate',
+        { closedTo: countedTo, closingEntry: counted?.number ?? null },
+      );
   }
 
   private async itemsOf(
@@ -669,6 +817,7 @@ export class StockLedgerService {
           'standard_price',
           'uom',
           'item_group',
+          'has_batch_no',
         );
       for (const row of rows)
         found.set(String(row.id), {
@@ -683,9 +832,88 @@ export class StockLedgerService {
           standardPrice: numberOf(row.standard_price),
           uom: (row.uom as string | null) ?? null,
           itemGroup: (row.item_group as string | null) ?? null,
+          hasBatchNo: row.has_batch_no === true || row.has_batch_no === 1,
         });
     }
     return found;
+  }
+
+  /**
+   * The batches of the rows of a voucher (K1c, k1-phuong-phap.md 3.1): an item kept by batch names one on every row; an issue names a batch
+   * that exists; a receipt makes the batch when it is new (its cost is the rate of the receipt) and, for Specific Identification, goes
+   * into an existing batch only at the cost the batch has (one batch, one price). The receiving leg of a transfer carries the batch of
+   * its issue at the rate of the issue, so it is not held to the cost.
+   */
+  private async registerBatches(
+    knex: Knex,
+    context: StockContext,
+    voucher: StockVoucher,
+    items: ReadonlyMap<string, ItemInfo>,
+  ): Promise<void> {
+    for (const [index, entry] of voucher.entries.entries()) {
+      const item = items.get(entry.itemCode);
+      if (!item?.hasBatchNo) continue;
+      const field = `entries.${index}.batchNo`;
+      const name = entry.batchNo?.trim();
+      if (!name)
+        throw stockError(
+          'ACCOUNTING_STOCK_BATCH_REQUIRED',
+          `${item.id} is kept by batch: the row names none.`,
+          field,
+          {
+            itemCode: item.id,
+          },
+        );
+      const found = await knex(BATCH_TABLE)
+        .where({ item_code: item.id, name })
+        .first('id', 'unit_cost');
+      if (entry.actualQty < 0 || entry.incomingRateFromIndex !== undefined) {
+        if (!found)
+          throw stockError(
+            'ACCOUNTING_STOCK_BATCH_UNKNOWN',
+            `Batch ${name} of ${item.id} does not exist.`,
+            field,
+            {
+              itemCode: item.id,
+              batchNo: name,
+            },
+          );
+        continue;
+      }
+      if (!found) {
+        const now = this.now();
+        await knex(BATCH_TABLE).insert({
+          id: randomUUID(),
+          name,
+          item_code: item.id,
+          unit_cost: entry.incomingRate ?? 0,
+          receipt_voucher_type: voucher.voucherType,
+          // The number people read (PNK-…), not the row's id: the list and the page of a batch show it as it is.
+          receipt_voucher_no: voucher.voucherNumber ?? voucher.voucherId,
+          active: true,
+          search_text: name,
+          created_by_id: voucher.actorId ?? null,
+          // Text like the document layer writes it, so the catalog of batches reads and sorts the same column.
+          created_at: now.toISOString().slice(0, 23),
+          updated_at: now.toISOString().slice(0, 23),
+        });
+      } else if (
+        methodOfItem(item, context, voucher.postingDate) ===
+          'Specific Identification' &&
+        Math.abs(numberOf(found.unit_cost) - (entry.incomingRate ?? 0)) > 1e-6
+      )
+        throw stockError(
+          'ACCOUNTING_STOCK_BATCH_RATE',
+          `Batch ${name} of ${item.id} costs ${numberOf(found.unit_cost)}; this receipt is at ${entry.incomingRate ?? 0}.`,
+          field,
+          {
+            itemCode: item.id,
+            batchNo: name,
+            unitCost: numberOf(found.unit_cost),
+            rate: entry.incomingRate ?? 0,
+          },
+        );
+    }
   }
 
   private async warehousesOf(
@@ -779,6 +1007,8 @@ export class StockLedgerService {
           );
       }
     });
+
+    await this.registerBatches(knex, context, voucher, items);
 
     const datetime = instantOf(voucher.postingDate, voucher.postingTime);
     const time =
@@ -884,6 +1114,10 @@ export class StockLedgerService {
         : null,
       is_adjustment_entry: row.entry.isAdjustmentEntry ?? false,
       return_against_detail_no: row.entry.returnAgainstDetailNo ?? null,
+      batch_no: items.get(row.entry.itemCode)?.hasBatchNo
+        ? (row.entry.batchNo?.trim() ?? null)
+        : null,
+      has_batch_no: items.get(row.entry.itemCode)?.hasBatchNo ?? false,
       seq: row.seq,
       created_at: createdAt,
     }));
@@ -968,6 +1202,7 @@ export class StockLedgerService {
           itemCode: update.row.itemCode,
           warehouse: update.row.warehouse,
           voucherDetailNo: update.row.voucherDetailNo,
+          batchNo: update.row.batchNo ?? null,
           actualQty: update.row.actualQty,
           stockValueDifference: Number(values.stock_value_difference),
           valuationRate: Number(values.valuation_rate),
@@ -1040,6 +1275,8 @@ export class StockLedgerService {
         first.warehouse,
         counters.get(pairKey(first.itemCode, first.warehouse)),
       );
+      if (item.hasBatchNo)
+        await refreshBatchBins(knex, first.itemCode, first.warehouse);
     }
     if (shortages.length) throw shortageError(shortages);
     for (const pair of repost)
@@ -1145,6 +1382,8 @@ export class StockLedgerService {
           stock_value_difference: -row.stockValueDifference,
           is_cancelled: true,
           valuation_method: row.valuationMethod,
+          batch_no: row.batchNo,
+          has_batch_no: row.batchNo !== null,
           seq: counter,
           created_at: createdAt,
         };
@@ -1215,6 +1454,8 @@ export class StockLedgerService {
         });
       }
       await refreshBin(knex, pair.item, pair.warehouse, counter);
+      if (item?.hasBatchNo)
+        await refreshBatchBins(knex, pair.item, pair.warehouse);
     }
     if (shortages.length) throw shortageError(shortages);
     return rows.length;

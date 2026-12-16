@@ -169,6 +169,7 @@ export interface ItemPanel {
   readonly groupName: string | null;
   readonly uomName: string | null;
   readonly isStockItem: boolean;
+  readonly hasBatchNo: boolean;
   readonly valuationMethod: string | null;
   readonly effectiveMethod: string;
   readonly endOfLife: string | null;
@@ -255,10 +256,8 @@ export const METHOD_KEY: Readonly<Record<string, string>> = {
   'Book Rate': 'bookRate',
 };
 
-/** The methods the server computes today (`SUPPORTED_METHODS`); the specific identification is K1c. */
-export const SUPPORTED_METHODS: readonly string[] = METHOD_ORDER.filter(
-  (name) => name !== 'Specific Identification',
-);
+/** The methods the server computes (`SUPPORTED_METHODS`); the specific identification (K1c) needs the item kept by batch. */
+export const SUPPORTED_METHODS: readonly string[] = METHOD_ORDER;
 
 /** Stored month `2026-11` as `11/2026`. */
 export function monthText(period: string): string {

@@ -32,6 +32,7 @@ import {
   type PeriodView,
 } from './data.js';
 import { PeriodCloseDialog } from './period-close-dialog.js';
+import { PeriodClosingCard } from './period-closing-card.js';
 
 /**
  * Cuối kỳ kho (docs/design/kho-ui.md, mục 7; mock thiet-lap.html ?s=ky, chot, chay): one card for the work of the month end and the
@@ -92,6 +93,10 @@ export function PeriodClosePage(): ReactElement {
   const mayClose = useCan({
     resource: { type: 'settings', id: 'stock.valuationPeriods' },
     action: 'update',
+  }).can;
+  const mayCarry = useCan({
+    resource: { type: 'settings', id: 'stock.periodClosing' },
+    action: 'read',
   }).can;
   const company = useListData<{ data: { inventoryAccountingMethod: string } }>(
     'accounting/company',
@@ -296,9 +301,7 @@ export function PeriodClosePage(): ReactElement {
       </div>
 
       {periodic ? (
-        <p className='rounded-xl border p-4 text-sm text-muted-foreground'>
-          {t('stockUi.period.periodicNext')}
-        </p>
+        mayCarry ? <PeriodClosingCard today={today()} /> : null
       ) : (
         <section
           className='flex flex-col gap-4 rounded-xl border p-4 sm:p-5'

@@ -12,6 +12,7 @@ import {
   SALES_INVOICE_ROUTE,
 } from '../accounting/invoices/routes.js';
 import { JOURNAL_ROUTE } from '../accounting/journal/routes.js';
+import { STOCK_REPORT_ROUTES } from '../stock/reports/routes.js';
 import {
   STOCK_PERIODS_ROUTE,
   STOCK_MARGINS_ROUTE,
@@ -307,6 +308,7 @@ function moduleRoute(module: CatalogModule): AppClientRouteDefinition {
         ? [
             STOCK_ENTRY_ROUTE,
             STOCK_COUNT_ROUTE,
+            ...STOCK_REPORT_ROUTES,
             STOCK_PERIODS_ROUTE,
             STOCK_MARGINS_ROUTE,
           ]

@@ -42,6 +42,8 @@ export interface VoucherItem {
   readonly active: boolean;
   readonly valuationRate: number;
   readonly valuationMethod: string | null;
+  /** K1c: kept by batch. */
+  readonly hasBatchNo: boolean;
 }
 
 export async function readItems(
@@ -65,6 +67,7 @@ export async function readItems(
         'items.active as active',
         'items.valuation_rate as valuation_rate',
         'items.valuation_method as valuation_method',
+        'items.has_batch_no as has_batch_no',
       ));
     for (const row of rows)
       found.set(String(row.id), {
@@ -77,6 +80,7 @@ export async function readItems(
         active: flag(row.active),
         valuationRate: numberOf(row.valuation_rate),
         valuationMethod: text(row.valuation_method),
+        hasBatchNo: flag(row.has_batch_no),
       });
   }
   return found;

@@ -161,6 +161,67 @@ const HAND_MADE: readonly SeedTemplate[] = [
     whenField: 'purpose',
     whenValue: 'stockReconciliation',
   },
+  // The stock books of the circulars (scripts/print/build-stock-book-templates.ts): each report target is of one circular, so no regime table.
+  {
+    seedKey: 'tt99.s12dn',
+    targetKind: 'report',
+    targetKey: 'tt99.s12dn',
+    name: 'Thẻ kho (Mẫu số S12-DN)',
+    description:
+      'Thẻ kho (sổ kho) của một mặt hàng ở một kho theo Thông tư 99/2025/TT-BTC.',
+    file: 'the-kho-s12-dn.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'tt133.s08dnn',
+    targetKind: 'report',
+    targetKey: 'tt133.s08dnn',
+    name: 'Thẻ kho (Mẫu số S08-DNN)',
+    description:
+      'Thẻ kho (sổ kho) của một mặt hàng ở một kho theo Thông tư 133/2016/TT-BTC.',
+    file: 'the-kho-s08-dnn.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'tt99.s10dn',
+    targetKind: 'report',
+    targetKey: 'tt99.s10dn',
+    name: 'Sổ chi tiết vật liệu, dụng cụ, sản phẩm, hàng hoá (Mẫu số S10-DN)',
+    description:
+      'Sổ chi tiết của một mặt hàng ở một kho theo Thông tư 99/2025/TT-BTC.',
+    file: 'so-chi-tiet-s10-dn.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'tt133.s06dnn',
+    targetKind: 'report',
+    targetKey: 'tt133.s06dnn',
+    name: 'Sổ chi tiết vật liệu, dụng cụ, sản phẩm, hàng hóa (Mẫu số S06-DNN)',
+    description:
+      'Sổ chi tiết của một mặt hàng ở một kho theo Thông tư 133/2016/TT-BTC.',
+    file: 'so-chi-tiet-s06-dnn.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'tt99.s11dn',
+    targetKind: 'report',
+    targetKey: 'tt99.s11dn',
+    name: 'Bảng tổng hợp chi tiết vật liệu, dụng cụ, sản phẩm, hàng hoá (Mẫu số S11-DN)',
+    description:
+      'Bảng tổng hợp giá trị từng mặt hàng của một tài khoản kho theo Thông tư 99/2025/TT-BTC.',
+    file: 'bang-tong-hop-s11-dn.docx',
+    format: 'docx',
+  },
+  {
+    seedKey: 'tt133.s07dnn',
+    targetKind: 'report',
+    targetKey: 'tt133.s07dnn',
+    name: 'Bảng tổng hợp chi tiết vật liệu, dụng cụ, sản phẩm, hàng hóa (Mẫu số S07-DNN)',
+    description:
+      'Bảng tổng hợp giá trị từng mặt hàng của một tài khoản kho theo Thông tư 133/2016/TT-BTC.',
+    file: 'bang-tong-hop-s07-dnn.docx',
+    format: 'docx',
+  },
   // An opening stock is no count: it prints on the application's standard sheet, one file for both regimes.
   {
     seedKey: 'stockReconciliation.opening',

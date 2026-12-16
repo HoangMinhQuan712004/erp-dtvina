@@ -11,6 +11,7 @@ import type { TagInfo } from './dto.js';
 import type { PrintLanguage } from './language.js';
 import { sheetWord } from './sheet-words.js';
 import { dateParts, numberText, statementText } from './format.js';
+import { STOCK_BOOK_TARGETS, stockBookTags } from './stock-book-data.js';
 import { NOTE_FORMS } from '../accounting/notes/note-forms.js';
 import {
   noteFrameworkOf,
@@ -34,10 +35,14 @@ export interface ReportTarget {
   readonly titleKey: string;
   /** `tt99` and `tt133`: a statutory statement of the circular; `f01`: the trial balance of Circular 133; `tree`: by the account tree. */
   /** `note`: the Thuyết minh (B09) of one saved note, asked for by `filters.noteId`. */
-  readonly kind: 'tt99' | 'tt133' | 'f01' | 'tree' | 'note';
+  readonly kind: 'tt99' | 'tt133' | 'f01' | 'tree' | 'note' | 'stock';
 }
 
 export const REPORT_TARGETS: readonly ReportTarget[] = [
+  // The stock books of the circulars (K3): thẻ kho, sổ chi tiết and bảng tổng hợp, read with `stock.ledger` (not `accounting.reports`).
+  ...STOCK_BOOK_TARGETS.map(
+    ({ key, titleKey }): ReportTarget => ({ key, titleKey, kind: 'stock' }),
+  ),
   { key: 'tt99.b01', titleKey: 'print.reports.b01', kind: 'tt99' },
   { key: 'tt99.b02', titleKey: 'print.reports.b02', kind: 'tt99' },
   { key: 'tt99.b03', titleKey: 'print.reports.b03', kind: 'tt99' },
@@ -142,6 +147,7 @@ const tag = (
 export function reportTags(key: string): TagInfo[] {
   const target = reportTarget(key);
   if (!target) return [];
+  if (target.kind === 'stock') return stockBookTags(key);
   const common: TagInfo[] = [
     tag('period.yearText', '2026'),
     ...(/^tt99\.b0[123][ab]$/u.test(key)

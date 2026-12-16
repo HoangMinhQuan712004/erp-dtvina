@@ -28,6 +28,7 @@ const CATALOG_DRAWERS: Readonly<Record<string, string>> = Object.fromEntries([
     'stockItemGroups',
     'stockWarehouses',
     'stockUoms',
+    'stockBatches',
     'salesCustomerGroups',
     'salesTerritories',
   ].map((list): [string, string] => [

@@ -5,7 +5,7 @@ export const stockUi = {
     specific: {
       label: 'Specific identification',
       description:
-        'Each issue takes the price of its own lot (not supported yet).',
+        'Each issue takes the price of its own lot.',
     },
     movingAverage: {
       label: 'Moving average',
@@ -162,6 +162,33 @@ export const stockUi = {
     noteItem:
       'Only from the start of a fiscal year, so the periods of a year compare. The change is written to the log and can be cancelled before {{day}}.',
     failed: 'Could not change.',
+  },
+  closing: {
+    card: 'Period-end carry-over',
+    kind: 'Period kind',
+    period: 'Period',
+    kinds: { month: 'Month', quarter: 'Quarter', year: 'Year' },
+    ruleTt133: 'Under Circular 133, Articles 60, 61 and 62: the value issued is opening plus receipts less the counted closing stock, posted Dr 632 or the use, Cr 611.',
+    ruleTt99: 'Under Circular 99, clause 13 point b: the value issued is opening plus receipts less the counted closing stock, posted Dr the use, Cr the stock account, without 611 or 631.',
+    unregulated: 'The law does not say how to split the value issued by use; the software splits it by the expense account on the issue vouchers, the rest to 632 (goods, finished goods) or 631/632 (materials, tools). You can change the split before posting.',
+    totals: { openingValue: 'Opening stock', receiptValue: 'Receipts in the period', closingValue: 'Closing stock', issueValue: 'Value issued' },
+    missing: '{{count}} items have no approved count on the last day of the period, so it cannot be carried over yet.',
+    splitTitle: 'Value issued split by use',
+    splitHint: 'The total of each stock account must equal the value issued from it.',
+    stockAccount: 'Stock account',
+    useAccount: 'Use',
+    amount: 'Amount',
+    make: 'Create carry-over',
+    run: 'Work out the figures',
+    post: 'Post the carry-over',
+    saveSplits: 'Save the split',
+    cancel: 'Cancel carry-over',
+    cancelTitle: 'Cancel the carry-over of this period?',
+    cancelBody: 'Its entries are reversed and the period opens again to stock vouchers. Only possible while the next period has no carry-over.',
+    cancelReason: 'Cancelled from the stock period-end page',
+    status: { none: 'Not carried over', draft: 'Figures not worked out', running: 'Working out', ready: 'Worked out, ready to post', failed: 'Working out failed', posted: 'Carried over' },
+    previewFailed: 'This period cannot be previewed.',
+    failed: 'It could not be done.',
   },
   period: {
     title: 'Month-end close',
@@ -354,6 +381,8 @@ export const stockUi = {
       stock: 'Inventory control',
       accounting: 'Accounting',
     },
+    hasBatchNo: 'Kept by batch',
+    hasBatchNoHint: 'Each batch has its own number and price; issues, transfers and counts must pick a batch. Needed before specific identification is used; fixed once the item has stock entries.',
     isStockItem: 'Keep in stock',
     lockedStock:
       '{{formatted}} stock ledger rows exist, so this cannot be turned off.',

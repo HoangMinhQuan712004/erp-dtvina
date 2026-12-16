@@ -17,7 +17,12 @@ export async function lockedUpTo(knex: Knex): Promise<string | null> {
     .whereIn('status', ['Queued', 'Running', 'Closed'])
     .orderBy('end_date', 'desc')
     .first('end_date'));
-  const days = [dateText(closing?.to_date), dateText(period?.end_date)].filter(
+  // K1c: a closing of the period of a company that counts at the end of it, once posted, shuts the days up to its end.
+  const counted = (await knex('stock_period_closings')
+    .where({ status: 'approved' })
+    .orderBy('end_date', 'desc')
+    .first('end_date'));
+  const days = [dateText(closing?.to_date), dateText(period?.end_date), dateText(counted?.end_date)].filter(
     (day): day is string => Boolean(day),
   );
   return days.length ? days.sort().at(-1) ?? null : null;

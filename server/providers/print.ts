@@ -30,8 +30,12 @@ import {
   PRINT_ACCESS,
   PrintService,
   printServiceToken,
+  type PrintActor,
   type ReportEngine,
+  type StockBookReader,
 } from '../print/service.js';
+import { bookDetail, bookSummary } from '../stock/reports-books.js';
+import { reachFor } from '../stock/reports-reach.js';
 import { APP_NAMESPACE, appText } from './audit.js';
 
 const JOB_NAME = 'erp2/print-run';
@@ -96,7 +100,43 @@ export default class PrintProvider extends ServiceProvider<Application> {
             : {}),
         };
       };
+      // The stock books (K3): read as the person, with the items and warehouses their view scope reaches, the way the screens read them.
+      const stockBooks = (): StockBookReader => {
+        const database = container.resolve(databaseManagerToken);
+        const readerOf = async (actor: PrintActor) =>
+          reachFor(container.resolve(documentServiceToken), {
+            authz: actor.authz,
+            userId: actor.userId,
+          });
+        const text = (value: unknown): string =>
+          typeof value === 'string' ? value : '';
+        return {
+          book: async (actor, filters) => {
+            const reach = await readerOf(actor);
+            if (!reach) return undefined;
+            return bookDetail(database.connection(), {
+              item: text(filters.item),
+              warehouse: text(filters.warehouse),
+              from: text(filters.from),
+              to: text(filters.to),
+              reach,
+            });
+          },
+          summary: async (actor, filters) => {
+            const reach = await readerOf(actor);
+            if (!reach) return undefined;
+            return bookSummary(database.connection(), {
+              account: text(filters.account) || undefined,
+              warehouse: text(filters.warehouse) || undefined,
+              from: text(filters.from),
+              to: text(filters.to),
+              reach,
+            });
+          },
+        };
+      };
       return new PrintService({
+        stockBooks,
         database: container.resolve(databaseManagerToken),
         registry: container.resolve(documentRegistryToken),
         documents: () => container.resolve(documentServiceToken),

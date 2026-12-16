@@ -10,6 +10,7 @@ import * as accountingControls from './accounting-controls/vi-VN.js';
 import * as stockCore from './stock-core/vi-VN.js';
 import { stockUi } from './stock-ui/vi-VN.js';
 import { stockVouchers } from './stock-vouchers/vi-VN.js';
+import { stockReports } from './stock-reports/vi-VN.js';
 import { stockScreens } from './stock-screens/vi-VN.js';
 import * as accountingDimension from './accounting-dimension/vi-VN.js';
 import * as accountingNotes from './accounting-notes/vi-VN.js';
@@ -220,6 +221,7 @@ const viVN: AppResource = {
   },
   // Phase 6i (build-plan.md): titles of the common columns `GET /api/documents/:type` describes.
   stockVouchers,
+  stockReports,
   stockScreens,
   stockUi,
   documents: {
@@ -1007,7 +1009,7 @@ const viVN: AppResource = {
       },
       stock: {
         title: 'Kho',
-        description: 'Mặt hàng, kho và đơn vị tính.',
+        description: 'Nhập, xuất, chuyển kho, kiểm kê và giá trị tồn kho.',
       },
       accounting: {
         title: 'Kế toán',

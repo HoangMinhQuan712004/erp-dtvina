@@ -219,6 +219,12 @@ const ReportParams = z
       'tt99.b09dn',
       'tt99.b09dnklt',
       'tt99.b09a',
+      'tt99.s12dn',
+      'tt133.s08dnn',
+      'tt99.s10dn',
+      'tt133.s06dnn',
+      'tt99.s11dn',
+      'tt133.s07dnn',
       'balanceSheet',
       'profitAndLoss',
       'cashFlow',
@@ -873,7 +879,7 @@ export const printRoutes: AppApiRouteContribution<Application> =
         tags,
         summary: 'Print a financial report from a template',
         description:
-          'The same figures the report screen shows for the same `filters` (and `method` for B03). Answered as the file itself, or, with `background: true`, as a queued PDF run (202); a report too big for one answer is 413 `REPORT_TOO_LARGE`, and the client repeats it with `background`. Needs `erp.print` `print` (`manage` for `preview`) and `accounting.reports` `view`.',
+          'The same figures the report screen shows for the same `filters` (and `method` for B03). Answered as the file itself, or, with `background: true`, as a queued PDF run (202); a report too big for one answer is 413 `REPORT_TOO_LARGE`, and the client repeats it with `background`. Needs `erp.print` `print` (`manage` for `preview`) and `accounting.reports` `view` (the stock books, thẻ kho, sổ chi tiết and bảng tổng hợp, `stock.ledger` `read` instead).',
         operationId: 'printReport',
         responses: {
           '200': { description: 'The file.' },

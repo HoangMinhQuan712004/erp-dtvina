@@ -22,10 +22,18 @@ import {
 } from '../stock/ledger.js';
 import { StockMethodChangeService } from '../stock/method-change.js';
 import { StockPeriodService } from '../stock/period.js';
+import {
+  registerClosingStep,
+  STOCK_PERIOD_CLOSING,
+  stockPeriodClosingRules,
+  stockPeriodClosingType,
+  StockPeriodClosingService,
+} from '../stock/period-closing.js';
 import { StockRatesService } from '../stock/rates.js';
 import { RepostService } from '../stock/repost.js';
 import {
   stockMethodChangeServiceToken,
+  stockPeriodClosingServiceToken,
   stockPeriodServiceToken,
   stockRatesServiceToken,
 } from '../stock/services.js';
@@ -40,6 +48,7 @@ import { appText } from './audit.js';
  */
 export const STOCK_SETTINGS = [
   { id: 'stock.ledger', title: 'stockLedger', actions: ['read'] },
+  { id: 'stock.comparison', title: 'stockComparison', actions: ['read'] },
   { id: 'stock.repost', title: 'stockRepost', actions: ['read', 'update'] },
   { id: 'stock.closing', title: 'stockClosing', actions: ['read', 'create', 'update'] },
   { id: 'stock.warehouseTypes', title: 'warehouseTypes', actions: ['read', 'create', 'update'] },
@@ -47,6 +56,7 @@ export const STOCK_SETTINGS = [
   { id: 'stock.retailMargins', title: 'stockRetailMargins', actions: ['read', 'create', 'update', 'delete'] },
   { id: 'stock.standardCosts', title: 'stockStandardCosts', actions: ['read', 'create', 'update', 'delete'] },
   { id: 'stock.methodChange', title: 'stockMethodChange', actions: ['read', 'update'] },
+  { id: 'stock.periodClosing', title: 'stockPeriodClosing', actions: ['read', 'update'] },
 ] as const;
 
 export default class StockProvider extends ServiceProvider<Application> {
@@ -80,6 +90,18 @@ export default class StockProvider extends ServiceProvider<Application> {
           database,
           audit,
           rates: () => container.resolve(stockRatesServiceToken),
+        }),
+    );
+    container.singleton(
+      stockPeriodClosingServiceToken,
+      () =>
+        new StockPeriodClosingService({
+          database,
+          onQueued: (tx) => {
+            tx.afterCommit(() => {
+              void container.resolve(stockPeriodClosingServiceToken).runPending().catch(() => undefined);
+            });
+          },
         }),
     );
     container.singleton(
@@ -136,10 +158,13 @@ export default class StockProvider extends ServiceProvider<Application> {
     const posting = container.resolve(postingServiceToken);
     const stock = container.resolve(stockLedgerServiceToken);
     for (const type of stockVoucherTypes()) this.releases.push(registry.add(type));
+    this.releases.push(registry.add(stockPeriodClosingType()));
     this.releases.push(
       documents.useRules(STOCK_ENTRY_TYPE, stockEntryTypeRules()),
       documents.useRules(STOCK_ENTRY, stockEntryRules(() => this.database())),
       documents.useRules(STOCK_RECONCILIATION, stockReconciliationRules()),
+      documents.useRules(STOCK_PERIOD_CLOSING, stockPeriodClosingRules()),
+      registerClosingStep(posting),
       useStockGlComposer(STOCK_ENTRY, stockEntryComposer()),
       useStockGlComposer(STOCK_RECONCILIATION, stockReconciliationComposer()),
       registerStockVoucherType(posting, stock, {
@@ -184,6 +209,9 @@ export default class StockProvider extends ServiceProvider<Application> {
         const period = container.resolve(stockPeriodServiceToken);
         await period.recoverStuck();
         await period.runPending();
+        const closing = container.resolve(stockPeriodClosingServiceToken);
+        await closing.recoverStuck();
+        await closing.runPending();
       },
     });
     await this.sweep.setup();

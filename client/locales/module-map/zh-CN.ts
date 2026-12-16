@@ -26,6 +26,8 @@ export const moduleMap = {
       subscriptionToCash: '从订阅到收款',
       invoiceToPayment: '从发票到付款',
       itemToDocuments: '物料的去向',
+      stockFlow: '入库、出库与库存',
+      stockCatalog: '库存的基础资料',
       assetChanges: '资产增加与变动',
       assetUpkeep: '月度工作与保养',
     },

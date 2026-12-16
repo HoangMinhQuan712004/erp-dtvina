@@ -25,15 +25,16 @@ import { PeriodClosePage } from '../../client/pages/stock/period-close.js';
 import { RetailMarginsPage } from '../../client/pages/stock/retail-margins.js';
 import packageMetadata from '../../package.json' with { type: 'json' };
 
-const permissions: AuthorizationSnapshot = {
-  roles: [],
-  pages: [],
-  resources: [],
-} as unknown as AuthorizationSnapshot;
+let carry = true;
+const permissions = (): AuthorizationSnapshot =>
+  ({
+    unrestricted: false,
+    permissions: carry ? [{ resource: { type: 'settings', id: 'stock.periodClosing' }, actions: ['read'] }] : [],
+  }) as unknown as AuthorizationSnapshot;
 
 let method = 'perpetual';
 const api = vi.fn(({ path }: ApiCall) => {
-  if (path === 'authorization/permissions') return { data: permissions };
+  if (path === 'authorization/permissions') return { data: permissions() };
   if (path === 'accounting/company')
     return { data: { inventoryAccountingMethod: method } };
   if (path === 'stock/valuation/periods')
@@ -77,6 +78,20 @@ const api = vi.fn(({ path }: ApiCall) => {
         lawNotes: [],
       },
     };
+  if (path === 'stock/period-closings/preview')
+    return {
+      data: {
+        framework: 'tt133',
+        accounts: { a152: { number: '152', name: 'Nguyên liệu' }, a642: { number: '642', name: 'Chi phí quản lý' } },
+        totals: { openingValue: 1000, receiptValue: 2400, closingValue: 360, issueValue: 3040 },
+        itemCount: 1,
+        splits: [{ stockAccount: 'a152', useAccount: 'a642', amount: 3040 }],
+        missing: [],
+        missingCount: 0,
+      },
+    };
+  if (path.startsWith('documents/stockPeriodClosing/records'))
+    return { data: { items: [], total: 0 } };
   if (path === 'stock/valuation/retail-margins') return { data: [] };
   if (path === 'stock/valuation/retail-margins/example')
     return { data: { retailItems: 0 } };
@@ -116,6 +131,7 @@ describe('stock valuation pages', () => {
   beforeEach(() => {
     api.mockClear();
     method = 'perpetual';
+    carry = true;
   });
 
   it('reads the preview of the oldest open month for a perpetual company', async () => {
@@ -125,13 +141,31 @@ describe('stock valuation pages', () => {
     );
   });
 
-  it('reads no preview and says the carry-over comes later for a periodic company', async () => {
+  it('shows the carry-over card for a periodic company: the preview, the split and the button to make the closing', async () => {
     method = 'periodic';
     await renderPage(<PeriodClosePage />);
-    expect(
-      await screen.findByText(/period-end carry-over comes in the next step/i),
-    ).toBeTruthy();
+    expect(await screen.findByText('Period-end carry-over')).toBeTruthy();
+    await waitFor(() => expect(called('stock/period-closings/preview')).toBe(true));
+    expect(await screen.findByText('152 Nguyên liệu')).toBeTruthy();
+    expect(screen.getByText(/Articles 60, 61 and 62/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create carry-over' })).toBeTruthy();
     expect(called('stock/valuation/periods/2026-11/preview')).toBe(false);
+  });
+
+  it('hides the carry-over card from a person without the closing permission, with no 403 shown', async () => {
+    method = 'periodic';
+    carry = false;
+    await renderPage(<PeriodClosePage />);
+    await waitFor(() => expect(called('accounting/company')).toBe(true));
+    expect(screen.queryByText('Period-end carry-over')).toBeNull();
+    expect(called('stock/period-closings/preview')).toBe(false);
+  });
+
+  it('shows no carry-over card for a perpetual company', async () => {
+    await renderPage(<PeriodClosePage />);
+    await waitFor(() => expect(called('stock/valuation/periods/2026-11/preview')).toBe(true));
+    expect(screen.queryByText('Period-end carry-over')).toBeNull();
+    expect(called('stock/period-closings/preview')).toBe(false);
   });
 
   it('reads the rates and the example', async () => {

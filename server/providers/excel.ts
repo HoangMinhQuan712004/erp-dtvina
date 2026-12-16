@@ -25,6 +25,7 @@ import { reportRunServiceToken } from '../accounting/financial/runs.js';
 import { reportSourceRegistryToken } from '../accounting/financial/sources.js';
 import { NoteService } from '../accounting/notes/note-service.js';
 import { statutoryFor } from '../accounting/financial/statutory.js';
+import { stockReportWorkbook } from '../stock/reports-excel.js';
 import { AccountingReportExporter } from '../accounting/reports/export.js';
 import { CarboneRenderer } from '../print/renderer.js';
 import { accountingReportServiceToken } from '../accounting/reports/service.js';
@@ -127,6 +128,19 @@ export default class ExcelProvider extends ServiceProvider<Application> {
             ? container.resolve(userAdministrationServiceToken)
             : undefined,
         organization: () => container.resolve(organizationServiceToken),
+        stockReport: (request) =>
+          stockReportWorkbook(
+            container.resolve(databaseManagerToken).connection(),
+            request.report,
+            request.filters,
+            {
+              items: request.reach.items ? new Set(request.reach.items) : null,
+              warehouses: request.reach.warehouses
+                ? new Set(request.reach.warehouses)
+                : null,
+            },
+            request.language,
+          ),
         reports: () =>
           container.has(accountingReportServiceToken) &&
           container.has(reportRunServiceToken)
