@@ -7,3 +7,23 @@ import { vi } from 'vitest';
  * The tests that measure time assert their own budgets; this only stops the runner killing a slow boot.
  */
 vi.setConfig({ hookTimeout: 280_000, testTimeout: 300_000 });
+
+// The applications of tests start on a copy of an installed database (`database-template.ts`).
+vi.mock('@nocobase/app-testing/server', async (original) => {
+  const testing =
+    await original<typeof import('@nocobase/app-testing/server')>();
+  const { withDatabaseTemplate } = await import('./database-template.js');
+  return {
+    ...testing,
+    createTestApp: (options: Parameters<typeof testing.createTestApp>[0]) =>
+      testing.createTestApp({
+        ...options,
+        createServer: withDatabaseTemplate(options.createServer),
+      }),
+    createAppTest: (options: Parameters<typeof testing.createAppTest>[0]) =>
+      testing.createAppTest({
+        ...options,
+        createServer: withDatabaseTemplate(options.createServer),
+      }),
+  };
+});
