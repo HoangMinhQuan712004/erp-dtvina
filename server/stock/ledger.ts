@@ -471,12 +471,12 @@ export async function refreshBatchBins(
   item: string,
   warehouse: string,
 ): Promise<void> {
-  const rows = (await knex(LEDGER_TABLE)
+  const rows: Record<string, unknown>[] = await knex(LEDGER_TABLE)
     .where({ item_code: item, warehouse, is_cancelled: false })
     .whereNotNull('batch_no')
     .groupBy('batch_no')
     .select('batch_no')
-    .sum({ qty: 'actual_qty', value: 'stock_value_difference' }));
+    .sum({ qty: 'actual_qty', value: 'stock_value_difference' });
   const now = new Date();
   const seen = new Set<string>();
   for (const row of rows) {
